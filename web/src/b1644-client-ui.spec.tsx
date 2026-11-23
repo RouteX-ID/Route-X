@@ -1,0 +1,264 @@
+/**
+ * b1644-client-ui.spec.tsx — spesifikasi pengunci B-1644 (paket
+ * review UI Client dari sensus peramban live + referensi luar,
+ * persetujuan Arpay 24 Nov 2026).
+ *
+ * Yang dikunci:
+ *  UKURAN — tombol aksi halaman membawa sm:min-h-[44px] (44px di
+ *    semua lebar, mengalahkan bawaan desktop Button khusus halaman
+ *    ini); "Cabut" terpisah ke ujung kanan baris aksi (ml-auto).
+ *  SAKELAR — kartu kunci aktif/nonaktif memuat Toggle; mematikan
+ *    lewat konfirmasi lalu apiKeys.toggle(id, false); mengaktifkan
+ *    langsung tanpa konfirmasi.
+ *  PUTAR — tombol "Putar Kunci": konfirmasi → apiKeys.rotate →
+ *    wizard terbuka dengan nilai mentah baru siap di paket setup.
+ *  PENANDA — kunci dorman > 30 hari berlabel jujur; kedaluwarsa
+ *    ≤ 7 hari disebut sisa waktunya.
+ *  MODAL — footer Ubah rata kanan (justify-end).
+ */
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { Client } from './pages/Client';
+import { api } from './api/client';
+import type { APIKey, CLITool, Model, Provider, User } from './types';
+
+const baca = (rel: string) => readFileSync(resolve(process.cwd(), 'src', rel), 'utf8');
+const HARI = 86_400_000;
+const hariLalu = (n: number) => new Date(Date.now() - n * HARI).toISOString();
+const hariDepan = (n: number) => new Date(Date.now() + n * HARI).toISOString();
+
+const PEMILIK: User = {
+  id: 'u-1',
+  email: 'pemilik@routex.local',
+  display_name: 'Pemilik Uji',
+  status: 'active',
+  must_change_password: false,
+  created_at: hariLalu(90),
+  updated_at: hariLalu(90),
+};
+
+const PENYEDIA_UJI: Provider = {
+  id: 'p-1',
+  name: 'Penyedia Uji',
+  kind: 'openai',
+  base_url: 'https://penyedia.uji',
+  enabled: true,
+  created_at: hariLalu(90),
+  updated_at: hariLalu(90),
+} as unknown as Provider;
+
+const dasar = (sebagian: Partial<APIKey>): APIKey =>
+  ({
+    masked_key: 'sk_test_••••0000',
+    prefix: 'sk_test_',
+    owner_user_id: 'u-1',
+    status: 'active',
+    scopes: ['inference'],
+    allowed_models: [],
+    allowed_providers: [],
+    ip_allowlist: [],
+    enabled: true,
+    ...sebagian,
+  }) as APIKey;
+
+const KUNCI_DORMAN = dasar({
+  id: 'k-dorman',
+  name: 'Laptop Dorman',
+  last4: 'd001',
+  created_at: hariLalu(50),
+  updated_at: hariLalu(45),
+  last_used_at: hariLalu(45),
+});
+
+const KUNCI_SEGERA = dasar({
+  id: 'k-segera',
+  name: 'Laptop Segera',
+  last4: 's002',
+  created_at: hariLalu(10),
+  updated_at: hariLalu(1),
+  last_used_at: hariLalu(1),
+  expires_at: hariDepan(3),
+});
+
+const KUNCI_NONAKTIF = dasar({
+  id: 'k-nonaktif',
+  name: 'Laptop Nonaktif',
+  last4: 'n003',
+  status: 'disabled',
+  enabled: false,
+  created_at: hariLalu(5),
+  updated_at: hariLalu(1),
+  last_used_at: hariLalu(1),
+});
+
+const TOOL_UJI: CLITool = {
+  id: 'claude',
+  name: 'Claude Code',
+  description: 'Tool uji.',
+  category: 'Coding Agent',
+  installed: false,
+  supported_modes: ['model_only'],
+  active_mode: 'model_only',
+  active_target: '',
+  env_vars: { ANTHROPIC_BASE_URL: 'https://api.anthropic.com' },
+  env_var_api_key: 'ANTHROPIC_API_KEY',
+  export_snippet: '',
+  gateway_supported: true,
+};
+
+const MODEL_UJI: Model = {
+  id: 'm-1',
+  model_id: 'model-uji',
+  display_name: 'Model Uji',
+  capabilities: [],
+  enabled: true,
+  routing_priority: 0,
+  created_at: hariLalu(90),
+  updated_at: hariLalu(90),
+};
+
+const confirmModalMock = vi.fn(async () => true);
+const { toggleMock, rotateMock } = vi.hoisted(() => ({
+  toggleMock: vi.fn(async () => ({})),
+  rotateMock: vi.fn(async () => ({
+    key: { id: 'k-dorman', name: 'Laptop Dorman' },
+    masked: 'sk_test_••••d999',
+    raw_key: 'sk_test_RAWPUTAR456',
+  })),
+}));
+
+vi.mock('./api/client', () => ({
+  ApiError: class ApiError extends Error {
+    status: number;
+    code: string;
+    constructor(status: number, code: string, message: string) {
+      super(message);
+      this.status = status;
+      this.code = code;
+    }
+  },
+  setCsrfToken: vi.fn(),
+  getCsrfToken: vi.fn(() => ''),
+  api: {
+    cli: {
+      detected: vi.fn(async () => ({ tools: [TOOL_UJI] })),
+      exportScript: vi.fn(async () => ({ content: '# skrip uji' })),
+    },
+    models: { listAll: vi.fn(async () => ({ items: [MODEL_UJI] })) },
+    users: { listAll: vi.fn(async () => ({ items: [PEMILIK] })) },
+    providers: { listAll: vi.fn(async () => ({ items: [PENYEDIA_UJI] })) },
+    observability: { breakdown: vi.fn(async () => ({ items: [] })) },
+    apiKeys: {
+      listAll: vi.fn(async () => ({ items: [KUNCI_DORMAN, KUNCI_SEGERA, KUNCI_NONAKTIF] })),
+      create: vi.fn(async () => ({
+        key: KUNCI_DORMAN,
+        masked: 'sk_test_••••9999',
+        raw_key: 'sk_test_RAWBARU123',
+      })),
+      update: vi.fn(async () => KUNCI_DORMAN),
+      remove: vi.fn(async () => ({ status: 'ok' })),
+      getAllowed: vi.fn(async () => ({ model_ids: [], provider_ids: [] })),
+      setAllowed: vi.fn(async () => KUNCI_DORMAN),
+      toggle: toggleMock,
+      rotate: rotateMock,
+    },
+  },
+}));
+
+vi.mock('./context/ToastContext', () => ({
+  useToast: () => ({
+    toast: { success: vi.fn(), error: vi.fn(), warn: vi.fn(), info: vi.fn() },
+    confirmModal: confirmModalMock,
+  }),
+}));
+
+const kartuDariNama = async (nama: string) => {
+  const judul = await screen.findByRole('heading', { name: nama });
+  const kartu = judul.closest('article');
+  if (!kartu) throw new Error('kartu tidak ditemukan');
+  return within(kartu as HTMLElement);
+};
+
+describe('B-1644 (sumber): ukuran, pemisahan destruktif, siklus hidup', () => {
+  it('Client.tsx memuat perbaikan paket', () => {
+    const src = baca('pages/Client.tsx');
+    expect(src).toContain('sm:min-h-[44px]');
+    expect(src).toContain('ml-auto');
+    expect(src).toContain('justify-end');
+    expect(src).toContain('Putar Kunci');
+    expect(src).toContain("from '../components/common/Toggle'");
+    expect(src).toContain('catatanDorman');
+    expect(src).toContain('sisaKedaluwarsa');
+    expect(src).toContain('apiKeys.rotate');
+    expect(src).toContain('apiKeys.toggle');
+  });
+});
+
+describe('B-1644 (render): penanda, sakelar, putar', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    confirmModalMock.mockResolvedValue(true);
+  });
+
+  it('penanda dorman + kedaluwarsa dini tampil jujur di kartu', async () => {
+    render(<Client />);
+    const dorman = await kartuDariNama('Laptop Dorman');
+    expect(dorman.getByText(/Tidak aktif 45 hari terakhir/)).toBeTruthy();
+    const segera = await kartuDariNama('Laptop Segera');
+    expect(segera.getByText(/dalam 3 hari/)).toBeTruthy();
+    const nonaktif = await kartuDariNama('Laptop Nonaktif');
+    expect(nonaktif.queryByText(/Tidak aktif|Belum pernah dipakai/)).toBeNull();
+  });
+
+  it('sakelar: mematikan lewat konfirmasi; mengaktifkan langsung', async () => {
+    render(<Client />);
+    const dorman = await kartuDariNama('Laptop Dorman');
+    const sakelar = dorman.getByRole('switch');
+    expect(sakelar.getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(sakelar);
+    await waitFor(() => expect(confirmModalMock).toHaveBeenCalled());
+    await waitFor(() => expect(toggleMock).toHaveBeenCalledWith('k-dorman', false));
+
+    confirmModalMock.mockClear();
+    toggleMock.mockClear();
+    const nonaktif = await kartuDariNama('Laptop Nonaktif');
+    const sakelarMati = nonaktif.getByRole('switch');
+    expect(sakelarMati.getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(sakelarMati);
+    await waitFor(() => expect(toggleMock).toHaveBeenCalledWith('k-nonaktif', true));
+    expect(confirmModalMock).not.toHaveBeenCalled();
+  });
+
+  it('cabut terpisah di ujung kanan baris aksi (ml-auto)', async () => {
+    render(<Client />);
+    const dorman = await kartuDariNama('Laptop Dorman');
+    const cabut = dorman.getByRole('button', { name: /Cabut/ });
+    expect(cabut.className).toContain('ml-auto');
+    const ubah = dorman.getByRole('button', { name: /Ubah/ });
+    expect(ubah.className).not.toContain('ml-auto');
+  });
+
+  it('putar kunci: konfirmasi → rotate → paket setup membawa nilai baru', async () => {
+    render(<Client />);
+    const dorman = await kartuDariNama('Laptop Dorman');
+    fireEvent.click(dorman.getByRole('button', { name: /Putar Kunci/ }));
+    await waitFor(() => expect(rotateMock).toHaveBeenCalledWith('k-dorman'));
+    expect(
+      await screen.findByText(/Kunci terpilih untuk paket setup/),
+    ).toBeTruthy();
+    expect(
+      screen.getByText((teks) => teks.includes('sk_test_RAWPUTAR456')),
+    ).toBeTruthy();
+    expect(api.apiKeys.rotate).toBeDefined();
+  });
+
+  it('footer modal Ubah rata kanan', async () => {
+    render(<Client />);
+    const dorman = await kartuDariNama('Laptop Dorman');
+    fireEvent.click(dorman.getByRole('button', { name: /Ubah/ }));
+    const simpan = await screen.findByRole('button', { name: /Simpan Perubahan/ });
+    expect(simpan.parentElement?.className).toContain('justify-end');
+  });
+});
