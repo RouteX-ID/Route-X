@@ -1,8 +1,29 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+@config "../tailwind.config.js";
+
+@theme {
+  /* B-1034 (migrasi Tailwind v4): preflight v4 tidak lagi membaca
+     ringColor.DEFAULT dari config untuk warna cincin bawaan —
+     bawaannya kini currentcolor. Variabel bawaan v4 ini memulihkan
+     nilai era v3 persis: aksen token (#0070E0) pada 50%. */
+  --default-ring-color: rgb(0 112 224 / 0.5);
+}
 
 @layer base {
+  /* B-1035 (migrasi Tailwind v4): preflight v4 tidak lagi menetapkan
+     warna batas bawaan dari tema (borderColor.DEFAULT era v3) —
+     tanpa aturan ini semua elemen ber-border jatuh ke currentcolor.
+     Aturan universal ini adalah resep resmi panduan upgrade v4 dan
+     memulihkan token border #2A2A2A sebagai warna batas bawaan;
+     utilitas warna batas tetap menang lewat lapisan utilities. */
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: #2A2A2A;
+  }
+
   body {
     background-color: #181818;
     color: #ECECEC;
