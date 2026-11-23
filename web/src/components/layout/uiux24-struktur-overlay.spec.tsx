@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest';
 import { render, screen, act, waitFor } from '@testing-library/react';
 import { useState } from 'react';
 import { Sidebar } from './Sidebar';
@@ -96,7 +96,7 @@ function ubahLebar(kecil: boolean) {
 // drawer (bukan mock yang membiarkan prop tetap true), sehingga kunci
 // body + FocusTrap ikut berubah seperti di App. Spy mencatat panggilan
 // penutup untuk diasertikan.
-function renderDrawerTerbuka(setSpy: ReturnType<typeof vi.fn>) {
+function renderDrawerTerbuka(setSpy: Mock<(v: boolean) => void>) {
   function Pembungkus() {
     const [terbuka, setTerbuka] = useState(true);
     return (
@@ -141,7 +141,7 @@ describe('B-1191 — drawer ponsel menutup saat viewport membesar ke desktop', (
   });
 
   it('ponsel + terbuka: kunci body aktif dan fokus terkurung (kontrol pra-peralihan)', async () => {
-    const setSpy = vi.fn();
+    const setSpy = vi.fn<(v: boolean) => void>();
     renderDrawerTerbuka(setSpy);
     await act(async () => {});
 
@@ -155,7 +155,7 @@ describe('B-1191 — drawer ponsel menutup saat viewport membesar ke desktop', (
   });
 
   it('peralihan ponsel→desktop: drawer menutup, kunci body lepas, fokus bebas', async () => {
-    const setSpy = vi.fn();
+    const setSpy = vi.fn<(v: boolean) => void>();
     renderDrawerTerbuka(setSpy);
     await act(async () => {});
 
@@ -184,7 +184,7 @@ describe('B-1191 — drawer ponsel menutup saat viewport membesar ke desktop', (
   });
 
   it('kontrol: tetap di ponsel, drawer tidak menutup sendiri', async () => {
-    const setSpy = vi.fn();
+    const setSpy = vi.fn<(v: boolean) => void>();
     renderDrawerTerbuka(setSpy);
     await act(async () => {});
 
@@ -201,7 +201,7 @@ describe('B-1191 — drawer ponsel menutup saat viewport membesar ke desktop', (
 
   it('kontrol: desktop sejak awal + tertutup: tidak ada panggilan tutup, body tidak terkunci', async () => {
     layarKecil = false;
-    const setSpy = vi.fn();
+    const setSpy = vi.fn<(v: boolean) => void>();
     function PembungkusTertutup() {
       const [terbuka, setTerbuka] = useState(false);
       return (
