@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { CredentialsTab } from '../components/providers/CredentialsTab';
 import type { api as ApiClient } from '../api/client';
@@ -51,7 +51,7 @@ const KREDENSIAL_ADA = [
 
 const apiStub = {} as unknown as typeof ApiClient;
 
-const renderTab = (onKotorChange: ReturnType<typeof vi.fn>, credentials: Credential[] = []) =>
+const renderTab = (onKotorChange: Mock<(kotor: boolean) => void>, credentials: Credential[] = []) =>
   render(
     <CredentialsTab
       selectedProvider={PROVIDER}
@@ -79,7 +79,7 @@ const pilihPoolAlpha = async () => {
   fireEvent.click(await screen.findByRole('option', { name: /Pool Alpha/ }));
 };
 
-const kotorTerakhir = (onKotorChange: ReturnType<typeof vi.fn>) =>
+const kotorTerakhir = (onKotorChange: Mock<(kotor: boolean) => void>) =>
   onKotorChange.mock.calls.length > 0
     ? onKotorChange.mock.calls[onKotorChange.mock.calls.length - 1][0]
     : undefined;
@@ -90,7 +90,7 @@ describe('CredentialsTab — formKotor menghitung inlineEgressPoolId (B-1244)', 
   });
 
   it('(a) memilih pool egress SAJA (tanpa ketikan apa pun) → onKotorChange melaporkan true', async () => {
-    const onKotorChange = vi.fn();
+    const onKotorChange = vi.fn<(kotor: boolean) => void>();
     renderTab(onKotorChange);
     await bukaFormInline();
     await waitFor(() => expect(kotorTerakhir(onKotorChange)).toBe(false));
@@ -102,7 +102,7 @@ describe('CredentialsTab — formKotor menghitung inlineEgressPoolId (B-1244)', 
   });
 
   it('(b) NEGATIF: form dibuka tanpa perubahan apa pun → tetap bersih, termasuk label awal Akun Cadangan #2', async () => {
-    const onKotorChange = vi.fn();
+    const onKotorChange = vi.fn<(kotor: boolean) => void>();
     renderTab(onKotorChange, KREDENSIAL_ADA);
     await bukaFormInline();
 
@@ -116,7 +116,7 @@ describe('CredentialsTab — formKotor menghitung inlineEgressPoolId (B-1244)', 
   });
 
   it('(b2) NEGATIF: provider tanpa kredensial, form dibuka tanpa perubahan → tetap bersih', async () => {
-    const onKotorChange = vi.fn();
+    const onKotorChange = vi.fn<(kotor: boolean) => void>();
     renderTab(onKotorChange);
     await bukaFormInline();
 
@@ -126,7 +126,7 @@ describe('CredentialsTab — formKotor menghitung inlineEgressPoolId (B-1244)', 
   });
 
   it('(c) memilih pool lalu mengembalikan ke pilihan awal (kosong) → bersih lagi', async () => {
-    const onKotorChange = vi.fn();
+    const onKotorChange = vi.fn<(kotor: boolean) => void>();
     renderTab(onKotorChange);
     await bukaFormInline();
     await waitFor(() => expect(kotorTerakhir(onKotorChange)).toBe(false));
@@ -144,7 +144,7 @@ describe('CredentialsTab — formKotor menghitung inlineEgressPoolId (B-1244)', 
   });
 
   it('(d) KONTROL: mengetik secret → kotor (perilaku lama tetap)', async () => {
-    const onKotorChange = vi.fn();
+    const onKotorChange = vi.fn<(kotor: boolean) => void>();
     renderTab(onKotorChange);
     await bukaFormInline();
     await waitFor(() => expect(kotorTerakhir(onKotorChange)).toBe(false));

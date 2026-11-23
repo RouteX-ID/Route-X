@@ -1,5 +1,10 @@
 // Setup global tes frontend: matcher jest-dom untuk assert DOM.
-import "@testing-library/jest-dom";
+// Entri /vitest adalah jalur resmi jest-dom untuk Vitest — ia
+// mendaftarkan matcher pada expect Vitest sekaligus membawa
+// augmentasi tipe Assertion-nya (impor polos '@testing-library/jest-dom'
+// menargetkan Jest dan sejak Vitest 5 augmentasi tipenya tidak lagi
+// menempel, memerahkan tsc di semua berkas spec).
+import "@testing-library/jest-dom/vitest";
 import { configure } from "@testing-library/dom";
 
 // B-788/B-789 (Fase 43): timeout bawaan utilitas asinkron
