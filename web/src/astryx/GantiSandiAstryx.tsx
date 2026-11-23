@@ -43,7 +43,7 @@ export function GantiSandiAstryx({ onSelesai }: { onSelesai: () => void }) {
       setGalat(
         err instanceof ApiError
           ? err.message
-          : 'Gagal mengganti kata sandi. Coba lagi.',
+          : 'Gagal mengganti kata sandi. Silakan ulangi.',
       );
     } finally {
       setMemuat(false);
