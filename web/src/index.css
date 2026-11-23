@@ -1,4 +1,20 @@
+/* Fondasi Astryx (Sprint 0e): urutan lapisan kaskade dinyatakan
+   SEKALI di sini, di atas impor Tailwind — resep resmi dokumen
+   Astryx untuk aplikasi Tailwind v4 yang sudah berjalan (docs
+   styling-libraries/tailwind, seksi aplikasi yang sudah memakai
+   Tailwind). Posisinya adalah kontrak, bukan gaya: baris @layer
+   yang ditaruh DI BAWAH impor Tailwind hanya dapat menambahkan
+   lapisan baru sesudah utilities, membalik kaskade diam-diam
+   (reset Astryx akan mengalahkan utilitas aplikasi) tanpa galat
+   build apa pun. Jembatan tailwind-theme.css SENGAJA tidak
+   dipakai: ia memetakan nama kelas Tailwind ke token Astryx dan
+   akan mengubah lukisan kelas milik aplikasi sendiri. */
+@layer reset, theme, base, astryx-base, astryx-theme, components, utilities;
+
 @import "tailwindcss";
+@import "@astryxdesign/core/reset.css";
+@import "@astryxdesign/core/astryx.css";
+@import "@astryxdesign/theme-neutral/theme.css";
 @config "../tailwind.config.js";
 
 @theme {

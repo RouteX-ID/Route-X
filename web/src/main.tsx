@@ -1,3 +1,4 @@
+import './index.css';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import '@fontsource/noto-sans/400.css';
@@ -11,7 +12,8 @@ import { App } from './App';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { GlobalErrorBoundary } from './components/common/GlobalErrorBoundary';
 import { bolehReloadChunk } from './lib/penjagaReload';
-import './index.css';
+import { Theme } from '@astryxdesign/core/theme';
+import { themes, defaultThemeSlug } from './astryx-themes';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -50,10 +52,19 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <GlobalErrorBoundary>
-      <QueryClientProvider client={queryClient}>
-        <App />
-      </QueryClientProvider>
-    </GlobalErrorBoundary>
+    {/* Fondasi Astryx (Sprint 0e): seluruh aplikasi dibungkus Theme
+        agar komponen Astryx membaca satu set token yang sama. Mode
+        dikunci 'dark' — produk ini memang hanya bertema gelap
+        (kunci Calm Console); mode terang tidak ditawarkan.
+        index.css WAJIB tetap menjadi impor pertama berkas ini:
+        urutan lapisan kaskade di dalamnya hanya berlaku bila
+        stylesheet itu yang pertama dimuat halaman. */}
+    <Theme theme={themes[defaultThemeSlug]} mode="dark">
+      <GlobalErrorBoundary>
+        <QueryClientProvider client={queryClient}>
+          <App />
+        </QueryClientProvider>
+      </GlobalErrorBoundary>
+    </Theme>
   </React.StrictMode>
 );
