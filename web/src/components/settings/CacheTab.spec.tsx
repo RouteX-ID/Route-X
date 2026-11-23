@@ -1,0 +1,306 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { CacheTab } from './CacheTab';
+import { ApiError } from '../../api/client';
+
+// CacheTab (Fase 2 R3): kontrol cache respons tinggal di Settings.
+// Uji ini mengunci perilaku sesudah Batch C1: aktivasi DITERIMA server
+// (kebijakan sidik kunci sudah diterapkan), jadi tombol Aktifkan ada dan
+// berfungsi; TTL tersimpan dengan enabled apa adanya; menonaktifkan
+// memanggil update dengan enabled=false.
+
+const mockStatsFn = vi.fn();
+const mockUpdateFn = vi.fn();
+const mockFlushFn = vi.fn();
+const mockConfirmModal = vi.fn(async () => true);
+const mockToastSuccess = vi.fn();
+const mockToastError = vi.fn();
+const mockToastInfo = vi.fn();
+
+vi.mock('../../api/client', async () => {
+  const actual = await vi.importActual<typeof import('../../api/client')>('../../api/client');
+  return {
+    ...actual,
+    api: {
+      system: {
+        cacheStats: () => mockStatsFn(),
+        updateCacheSettings: (enabled: boolean, ttl: number) => mockUpdateFn(enabled, ttl),
+        flushCache: () => mockFlushFn(),
+      },
+    },
+  };
+});
+
+vi.mock('../../context/ToastContext', () => ({
+  useToast: () => ({
+    toast: {
+      success: mockToastSuccess,
+      error: mockToastError,
+      info: mockToastInfo,
+      warn: vi.fn(),
+    },
+    confirmModal: mockConfirmModal,
+  }),
+}));
+
+const STATS_NONAKTIF = {
+  enabled: false,
+  ttl_seconds: 3600,
+  hits: 12,
+  misses: 8,
+  total_entries: 5,
+};
+
+describe('CacheTab — Performa & Cache (Settings)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockStatsFn.mockResolvedValue(STATS_NONAKTIF);
+    mockUpdateFn.mockResolvedValue(undefined);
+    mockFlushFn.mockResolvedValue({ deleted: 5, message: 'Berhasil menghapus 5 entri' });
+  });
+
+  it('menampilkan statistik, banner batas tahap awal, dan tombol aktifkan saat nonaktif', async () => {
+    render(<CacheTab />);
+
+    // B-455: tunggu BADGE dan RASIO async itu sendiri — versi lama
+    // hanya menunggu judul statis 'Cache Respons Redis' (selalu ada
+    // sejak render pertama) lalu mengassert badge/rasio secara
+    // sinkron, sehingga lari paralel berbeban bisa mengassert
+    // sebelum mock statistik selesai.
+    expect(await screen.findByText('NONAKTIF')).toBeInTheDocument();
+    // Rasio hit: 12/(12+8) = 60.0%
+    expect(await screen.findByText('60.0%')).toBeInTheDocument();
+    expect(screen.getByText(/Cache nonaktif — aktifkan/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /aktifkan cache/i })).toBeInTheDocument();
+  });
+
+  it('rasio terukur-nol (penyebut nol) tampil netral —, bukan 0.0% emerald (B-453)', async () => {
+    mockStatsFn.mockResolvedValue({ ...STATS_NONAKTIF, hits: 0, misses: 0 });
+    render(<CacheTab />);
+
+    expect(await screen.findByText('NONAKTIF')).toBeInTheDocument();
+    expect(screen.queryByText('0.0%')).not.toBeInTheDocument();
+    expect(screen.getByText('0 kena / 0 total')).toBeInTheDocument();
+  });
+
+  it('muatan statistik GAGAL → badge dan angka netral, bukan NONAKTIF/0.0% (B-405)', async () => {
+    mockStatsFn.mockRejectedValue(new Error('jaringan putus'));
+    render(<CacheTab />);
+
+    expect(await screen.findByText('BELUM TERUKUR')).toBeInTheDocument();
+    expect(screen.queryByText('NONAKTIF')).not.toBeInTheDocument();
+    expect(screen.queryByText('0.0%')).not.toBeInTheDocument();
+    expect(screen.getByText(/Statistik cache belum dapat dimuat/)).toBeInTheDocument();
+    expect(screen.getByText(/Gagal memuat statistik cache/)).toBeInTheDocument();
+  });
+
+  it('mengaktifkan cache dengan TTL dari kolom (menit -> detik)', async () => {
+    render(<CacheTab />);
+
+    fireEvent.click(await screen.findByRole('button', { name: /aktifkan cache/i }));
+
+    await waitFor(() => {
+      expect(mockUpdateFn).toHaveBeenCalledWith(true, 3600);
+    });
+    expect(mockToastSuccess).toHaveBeenCalled();
+  });
+
+  it('menampilkan tombol nonaktifkan dan banner aktif saat cache menyala', async () => {
+    mockStatsFn.mockResolvedValue({ ...STATS_NONAKTIF, enabled: true });
+    render(<CacheTab />);
+
+    fireEvent.click(await screen.findByRole('button', { name: /nonaktifkan cache/i }));
+
+    await waitFor(() => {
+      expect(mockUpdateFn).toHaveBeenCalledWith(false, 3600);
+    });
+    expect(screen.getByText(/Cache aktif — hanya respons sukses non-streaming/i)).toBeInTheDocument();
+  });
+
+  it('menyimpan TTL dengan enabled apa adanya (nonaktif) dalam detik', async () => {
+    render(<CacheTab />);
+
+    const input = await screen.findByLabelText(/durasi simpan cache dalam menit/i);
+    fireEvent.change(input, { target: { value: '30' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan TTL' }));
+
+    await waitFor(() => {
+      expect(mockUpdateFn).toHaveBeenCalledWith(false, 1800);
+    });
+    expect(mockToastSuccess).toHaveBeenCalled();
+  });
+
+  // Audit3 V-FF-18: TTL di luar rentang dulu dijepit diam-diam saat simpan
+  // (ketik 2000 -> tersimpan 1440). Kini ditolak dengan pesan dan API tidak
+  // dipanggil sama sekali.
+  it('menolak TTL di atas 1440 menit tanpa memanggil API', async () => {
+    render(<CacheTab />);
+
+    const input = await screen.findByLabelText(/durasi simpan cache dalam menit/i);
+    fireEvent.change(input, { target: { value: '2000' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan TTL' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(/antara 1 dan 1440 menit/);
+    });
+    expect(mockUpdateFn).not.toHaveBeenCalled();
+    expect(mockToastError).toHaveBeenCalled();
+  });
+
+  // B-840: setengah pola lama (aria-invalid + alert tanpa id) dilengkapi —
+  // pesan kini GalatField ber-id dan input merujuknya.
+  it('galat TTL terhubung ke field lewat id pesan + aria-describedby (B-840)', async () => {
+    render(<CacheTab />);
+
+    const input = await screen.findByLabelText(/durasi simpan cache dalam menit/i);
+    fireEvent.change(input, { target: { value: '2000' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan TTL' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveAttribute('id', 'cache-ttl-galat');
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(input).toHaveAttribute('aria-describedby', 'cache-ttl-galat');
+  });
+
+  it('kegagalan simpan tampil sebagai toast, bukan penjelasan kebijakan menetap', async () => {
+    mockUpdateFn.mockRejectedValue(new ApiError(500, 'internal_error', 'server bermasalah'));
+
+    render(<CacheTab />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Simpan TTL' }));
+
+    await waitFor(() => {
+      expect(mockToastError).toHaveBeenCalled();
+    });
+    expect(screen.queryByText(/Server menolak perubahan ini/i)).not.toBeInTheDocument();
+  });
+});
+
+describe('CacheTab — keadaan basi (B-650)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockStatsFn.mockResolvedValue({ ...STATS_NONAKTIF, enabled: true });
+    mockUpdateFn.mockResolvedValue(undefined);
+    mockFlushFn.mockResolvedValue({ deleted: 5, message: 'Berhasil menghapus 5 entri' });
+  });
+
+  it('muat ulang gagal sesudah sukses → penanda data-terakhir tampil dan aksi atas keadaan basi digerbang', async () => {
+    render(<CacheTab />);
+    expect(await screen.findByText('AKTIF')).toBeInTheDocument();
+
+    // Muat ulang otomatis sesudah flush: statistik berikutnya GAGAL,
+    // sementara data lama masih tampil.
+    mockStatsFn.mockRejectedValue(new Error('jaringan putus'));
+    fireEvent.click(screen.getByRole('button', { name: /kosongkan cache/i }));
+    expect(await screen.findByText(/Gagal memuat statistik cache/)).toBeInTheDocument();
+
+    // Penanda basi persisten ala B-638/B-546 mengaitkan angka lama.
+    expect(
+      screen.getByText(/data terakhir yang berhasil dimuat, bukan keadaan terukur saat ini/i),
+    ).toBeInTheDocument();
+
+    // Tombol yang bertindak atas keadaan basi digerbang selama basi.
+    expect(screen.getByRole('button', { name: /nonaktifkan cache/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /simpan ttl/i })).toBeDisabled();
+  });
+
+  // B-886: judul konfirmasi pengosongan menyelaraskan istilah tab
+  // seberkas ("Cache Respons Redis") — "Response Cache" adalah sisa
+  // istilah Inggris polos pada permukaan yang sama.
+  it('konfirmasi pengosongan memakai judul "Kosongkan Cache Respons?" (B-886)', async () => {
+    render(<CacheTab />);
+    expect(await screen.findByText('AKTIF')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /kosongkan cache/i }));
+
+    await waitFor(() => {
+      expect(mockConfirmModal).toHaveBeenCalledWith(
+        expect.objectContaining({ title: 'Kosongkan Cache Respons?' }),
+      );
+    });
+  });
+
+  // B-897 (Putaran Bersih UI/UX #8): fallback toast sesudah flush
+  // TANPA pesan dari server memakai rumusan sensus "Cache respons
+  // berhasil dibersihkan." — string lama "Response cache berhasil
+  // dibersihkan." tidak boleh kembali.
+  it('fallback toast flush berbunyi "Cache respons berhasil dibersihkan." (B-897)', async () => {
+    mockFlushFn.mockResolvedValueOnce({ deleted: 5 });
+    render(<CacheTab />);
+    expect(await screen.findByText('AKTIF')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /kosongkan cache/i }));
+
+    await waitFor(() => {
+      expect(mockToastSuccess).toHaveBeenCalledWith(
+        'Cache respons berhasil dibersihkan.',
+        'Cache Dikosongkan',
+      );
+    });
+    expect(mockToastSuccess).not.toHaveBeenCalledWith(
+      'Response cache berhasil dibersihkan.',
+      expect.anything(),
+    );
+  });
+
+  // B-865 (konvensi heading): judul tab Pengaturan = h2. CacheTab
+  // sebelumnya h3 sendiri di antara saudara-saudara tabnya yang h2
+  // (DomainTab, BackupTab, AdvancedSettingsTab).
+  it('judul tab adalah heading tingkat 2 sejajar tab Pengaturan lain (B-865)', async () => {
+    render(<CacheTab />);
+    expect(
+      await screen.findByRole('heading', { level: 2, name: 'Cache Respons Redis' }),
+    ).toBeInTheDocument();
+  });
+});
+
+// B-1031 (Putaran Bersih UI/UX #18, L5-K01): galat muat statistik
+// cache dulu berupa <p> polos tanpa role/aria-live dan tanpa toast
+// pendamping — satu-satunya permukaan galat muat asinkron yang tidak
+// memakai pola QueryError/role="alert", sehingga pengguna AT tidak
+// pernah diumumkan kegagalan muat awal maupun muat-ulang.
+describe('CacheTab — galat muat diumumkan sebagai alert (B-1031)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockStatsFn.mockResolvedValue(STATS_NONAKTIF);
+    mockUpdateFn.mockResolvedValue(undefined);
+    mockFlushFn.mockResolvedValue({ deleted: 5, message: 'Berhasil menghapus 5 entri' });
+  });
+
+  it('B-1031: muat awal gagal → galat tampil sebagai role=alert dengan tombol Coba Lagi', async () => {
+    mockStatsFn.mockRejectedValue(new Error('jaringan putus'));
+    render(<CacheTab />);
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(/Gagal memuat statistik cache/);
+    expect(alert).toHaveTextContent(/jaringan putus/);
+    expect(screen.getByRole('button', { name: /coba lagi/i })).toBeInTheDocument();
+  });
+
+  it('B-1031: muat ulang gagal sesudah sukses → galat juga role=alert (penanda basi tetap role=status)', async () => {
+    mockStatsFn.mockResolvedValue({ ...STATS_NONAKTIF, enabled: true });
+    render(<CacheTab />);
+    expect(await screen.findByText('AKTIF')).toBeInTheDocument();
+
+    mockStatsFn.mockRejectedValue(new Error('jaringan putus'));
+    fireEvent.click(screen.getByRole('button', { name: /kosongkan cache/i }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(/Gagal memuat statistik cache/);
+    expect(
+      screen.getByText(/data terakhir yang berhasil dimuat, bukan keadaan terukur saat ini/i),
+    ).toBeInTheDocument();
+  });
+
+  it('B-1031: klik Coba Lagi pada alert memuat ulang statistik', async () => {
+    mockStatsFn.mockRejectedValueOnce(new Error('jaringan putus'));
+    render(<CacheTab />);
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(/Gagal memuat statistik cache/);
+    fireEvent.click(screen.getByRole('button', { name: /coba lagi/i }));
+
+    expect(await screen.findByText('NONAKTIF')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+});

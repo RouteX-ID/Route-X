@@ -1,0 +1,670 @@
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen, within, fireEvent, act } from '@testing-library/react';
+import { CredentialsTab } from './CredentialsTab';
+import type { api as ApiClient } from '../../api/client';
+import type { Credential, OAuthSession, Provider } from '../../types';
+
+// B-899 (Putaran Bersih UI/UX #8): title tombol segarkan sesi OAuth
+// disamakan persis dengan aria-labelnya — "Segarkan token akses
+// OAuth sekarang" (B-1195, Putaran #24: "access token" generik menjadi
+// "token akses"). Title lama "Refresh Access Token Sekarang via
+// Google OAuth" memberi nama berbeda untuk kontrol yang sama dan
+// tidak boleh kembali.
+
+const PROVIDER = {
+  id: 'prov-uji',
+  name: 'uji-provider',
+  display_name: 'Provider Uji',
+  kind: 'openai',
+  base_url: 'https://api.example.com/v1',
+  enabled: true,
+  credential_strategy: 'round_robin',
+  created_at: '2026-01-01T00:00:00Z',
+  updated_at: '2026-01-01T00:00:00Z',
+} as unknown as Provider;
+
+const SESI_OAUTH = {
+  id: 'sesi-1',
+  provider_id: 'prov-uji',
+  credential_id: 'cred-1',
+  account_email: 'akun@example.com',
+  client_id: 'client-uji',
+  redirect_uri: 'https://example.com/callback',
+  scopes: [],
+  enabled: true,
+  created_at: '2026-01-01T00:00:00Z',
+  updated_at: '2026-01-01T00:00:00Z',
+} as unknown as OAuthSession;
+
+const apiStub = {
+  credentials: { setEgressPool: vi.fn(async () => ({})) },
+  providers: {
+    setCredentialStrategy: vi.fn(async () => ({})),
+    refreshOAuth: vi.fn(async () => ({})),
+    oauthSessionQuota: vi.fn(async () => ({})),
+    toggleOAuthSession: vi.fn(async () => ({})),
+    deleteOAuthSession: vi.fn(async () => ({})),
+  },
+} as unknown as typeof ApiClient;
+
+describe('CredentialsTab — tooltip tombol segarkan OAuth (B-899)', () => {
+  it('title tombol segarkan persis sama dengan aria-labelnya', () => {
+    render(
+      <CredentialsTab
+        selectedProvider={PROVIDER}
+        credentials={[]}
+        oauthSessions={[SESI_OAUTH]}
+        handleToggleKey={vi.fn()}
+        handleDeleteKey={vi.fn()}
+        loadProviderDetails={vi.fn(async () => {})}
+        toast={{ success: vi.fn(), error: vi.fn(), info: vi.fn() }}
+        confirmModal={vi.fn(async () => true)}
+        api={apiStub}
+        copyWithFeedback={vi.fn()}
+      />,
+    );
+
+    const tombol = screen.getByRole('button', {
+      name: 'Segarkan token akses OAuth sekarang',
+    });
+    expect(tombol).toHaveAttribute('title', 'Segarkan token akses OAuth sekarang');
+    expect(tombol.getAttribute('title')).toBe(tombol.getAttribute('aria-label'));
+  });
+});
+
+// B-902 (Putaran Bersih UI/UX #10): status aktif/standby pada daftar
+// API Key Reguler sebelumnya disampaikan WARNA SEMATA — titik
+// emerald/abu di samping label + opasitas kartu — tanpa kata status,
+// sementara pola benar titik+teks "Aktif/Standby" ada di berkas yang
+// sama (lencana sesi OAuth). Kata status wajib terbaca sebagai teks
+// di baris kredensial itu sendiri, selalu tampil (tidak tersembunyi
+// di lebar ponsel seperti teks tombol aksi), di samping titiknya.
+// Tombol aksi di kartu menuliskan kata yang BERLAWANAN (aksi
+// "Standby" pada kartu aktif, aksi "Aktif" pada kartu standby),
+// sehingga teks status di dalam kartu tidak dapat tertukar dengannya.
+const KREDENSIAL_UJI = [
+  {
+    id: 'cred-aktif',
+    provider_id: 'prov-uji',
+    label: 'Kunci Uji Aktif',
+    masked_hint: 'sk-****aaaa',
+    enabled: true,
+    weight: 1,
+    created_at: '2026-01-01T00:00:00Z',
+    updated_at: '2026-01-01T00:00:00Z',
+  },
+  {
+    id: 'cred-standby',
+    provider_id: 'prov-uji',
+    label: 'Kunci Uji Standby',
+    masked_hint: 'sk-****bbbb',
+    enabled: false,
+    weight: 1,
+    created_at: '2026-01-01T00:00:00Z',
+    updated_at: '2026-01-01T00:00:00Z',
+  },
+] as unknown as Credential[];
+
+describe('CredentialsTab — kata status kredensial reguler (B-902)', () => {
+  const renderDaftar = () =>
+    render(
+      <CredentialsTab
+        selectedProvider={PROVIDER}
+        credentials={KREDENSIAL_UJI}
+        oauthSessions={[]}
+        handleToggleKey={vi.fn()}
+        handleDeleteKey={vi.fn()}
+        loadProviderDetails={vi.fn(async () => {})}
+        toast={{ success: vi.fn(), error: vi.fn(), info: vi.fn() }}
+        confirmModal={vi.fn(async () => true)}
+        api={apiStub}
+        copyWithFeedback={vi.fn()}
+      />,
+    );
+
+  const kartuUntuk = (label: string): HTMLElement => {
+    const kartu = screen.getByText(label).closest('div.rounded-xl');
+    if (!kartu) throw new Error(`kartu untuk ${label} tidak ditemukan`);
+    return kartu as HTMLElement;
+  };
+
+  it('kredensial aktif membawa kata status "Aktif" di samping titiknya', () => {
+    renderDaftar();
+    const kartu = kartuUntuk('Kunci Uji Aktif');
+    const status = within(kartu).getByText('Aktif');
+    expect(status.querySelector('span.rounded-full')).not.toBeNull();
+    expect(status.className).not.toMatch(/(^|\s)hidden(\s|$)/);
+  });
+
+  it('kredensial standby membawa kata status "Standby" di samping titiknya', () => {
+    renderDaftar();
+    const kartu = kartuUntuk('Kunci Uji Standby');
+    const status = within(kartu).getByText('Standby');
+    expect(status.querySelector('span.rounded-full')).not.toBeNull();
+    expect(status.className).not.toMatch(/(^|\s)hidden(\s|$)/);
+  });
+});
+
+// B-907 (Putaran Bersih UI/UX #11): textarea tempel URL redirect /
+// kode OAuth pada formulir hubungkan akun sebelumnya hanya
+// didahului paragraf instruksi tanpa asosiasi programatik — nama
+// aksesibelnya kosong. Kembarannya di CreateProviderModal
+// berlabel htmlFor sungguhan ("Salin URL Redirect / Kode
+// Otorisasi:"); textarea ini kini ber-aria-label dengan rumusan
+// yang sama, tanpa mengubah rupa.
+describe('CredentialsTab — nama aksesibel textarea OAuth (B-907)', () => {
+  it('textarea tempel URL/kode bernama "Salin URL redirect atau kode otorisasi"', async () => {
+    render(
+      <CredentialsTab
+        selectedProvider={PROVIDER}
+        credentials={[]}
+        oauthSessions={[SESI_OAUTH]}
+        handleToggleKey={vi.fn()}
+        handleDeleteKey={vi.fn()}
+        loadProviderDetails={vi.fn(async () => {})}
+        toast={{ success: vi.fn(), error: vi.fn(), info: vi.fn() }}
+        confirmModal={vi.fn(async () => true)}
+        api={apiStub}
+        copyWithFeedback={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Hubungkan Akun Google/ }));
+
+    const area = await screen.findByLabelText('Salin URL redirect atau kode otorisasi');
+    expect(area.tagName).toBe('TEXTAREA');
+  });
+});
+
+// B-911 (Putaran Bersih UI/UX #12): Select jalur keluar per baris
+// sebelumnya tanpa label/aria-label — keterangan visual "Jalur
+// Keluar (Proxy):" hanya <span> tak terasosiasi, sehingga nama
+// aksesibel pemicu hanya nilai terpilihnya dan Select antarbaris
+// tak terbedakan bagi teknologi bantu. Kini ber-aria-label dinamis
+// per entitas (akun sesi / label kredensial).
+describe('CredentialsTab — nama aksesibel Select egress per entitas (B-911)', () => {
+  it('Select sesi bernama per akun dan Select kredensial bernama per label', () => {
+    render(
+      <CredentialsTab
+        selectedProvider={PROVIDER}
+        credentials={KREDENSIAL_UJI}
+        oauthSessions={[SESI_OAUTH]}
+        handleToggleKey={vi.fn()}
+        handleDeleteKey={vi.fn()}
+        loadProviderDetails={vi.fn(async () => {})}
+        toast={{ success: vi.fn(), error: vi.fn(), info: vi.fn() }}
+        confirmModal={vi.fn(async () => true)}
+        api={apiStub}
+        copyWithFeedback={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByRole('button', { name: 'Jalur Keluar (Proxy) untuk akun akun@example.com' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Jalur Keluar (Proxy) untuk kredensial Kunci Uji Aktif' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Jalur Keluar (Proxy) untuk kredensial Kunci Uji Standby' }),
+    ).toBeInTheDocument();
+  });
+});
+
+// B-1024 (Putaran #18) MENGGANTIKAN penguncian B-916 untuk field ini:
+// asterisk B-916 terbukti penanda wajib SEMU — handler mengganti label
+// kosong dengan nama bawaan, jadi perilaku nyata adalah
+// opsional-berbawaan. Penanda disamakan dengan perilaku: tanpa '*',
+// tanpa required, bawaan dinyatakan di teks bantu. (Secret di formulir
+// yang sama tetap wajib sungguhan dan tetap berasterisk.)
+describe('CredentialsTab — penanda label kredensial jujur (B-1024)', () => {
+  it('label tanpa asterisk, input tanpa required, teks bantu menyatakan bawaan', () => {
+    render(
+      <CredentialsTab
+        selectedProvider={PROVIDER}
+        credentials={[]}
+        oauthSessions={[]}
+        handleToggleKey={vi.fn()}
+        handleDeleteKey={vi.fn()}
+        loadProviderDetails={vi.fn(async () => {})}
+        toast={{ success: vi.fn(), error: vi.fn(), info: vi.fn() }}
+        confirmModal={vi.fn(async () => true)}
+        api={apiStub}
+        copyWithFeedback={vi.fn()}
+        egressPools={[]}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Tambah API Key Pertama/ }));
+    expect(screen.getByText('Label Kredensial')).toBeInTheDocument();
+    expect(screen.queryByText('Label Kredensial *')).toBeNull();
+    const input = document.getElementById('cred-label') as HTMLInputElement;
+    expect(input).not.toBeNull();
+    expect(input.required).toBe(false);
+    expect(screen.getByText(/Boleh dikosongkan/)).toBeInTheDocument();
+  });
+});
+
+// B-952 (Putaran #16): sub-tab autentikasi inline (API key / auth
+// login) adalah kelompok pilihan — keadaan aktif wajib terumumkan
+// lewat aria-pressed (keputusan induk: aria-pressed pola berkas yang
+// sama di pemilih strategi, BUKAN role=tab).
+describe('CredentialsTab — aria-pressed sub-tab autentikasi inline (B-952)', () => {
+  it('sub-tab aktif ber-aria-pressed true, yang lain false, dan berganti saat diklik', () => {
+    render(
+      <CredentialsTab
+        selectedProvider={PROVIDER}
+        credentials={[]}
+        oauthSessions={[]}
+        handleToggleKey={vi.fn()}
+        handleDeleteKey={vi.fn()}
+        loadProviderDetails={vi.fn(async () => {})}
+        toast={{ success: vi.fn(), error: vi.fn(), info: vi.fn() }}
+        confirmModal={vi.fn(async () => true)}
+        api={apiStub}
+        copyWithFeedback={vi.fn()}
+        egressPools={[]}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Tambah API Key Pertama/ }));
+    const tabApiKey = screen.getByRole('button', { name: /Masukkan API Key Manual/ });
+    const tabAuthLogin = screen.getByRole('button', { name: /Auth Masuk \/ Salin Redirect URL/ });
+    expect(tabApiKey).toHaveAttribute('aria-pressed', 'true');
+    expect(tabAuthLogin).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(tabAuthLogin);
+    expect(tabAuthLogin).toHaveAttribute('aria-pressed', 'true');
+    expect(tabApiKey).toHaveAttribute('aria-pressed', 'false');
+  });
+});
+
+// B-921: menyalin kredensial B dalam <2 dtk setelah A tidak boleh
+// dihapus timer milik A — umpan-balik mengikuti salin terakhir.
+describe('CredentialsTab — timer salin lintas-item (B-921)', () => {
+  it('salin B sebelum timer A selesai: centang B bertahan sampai 2 dtk setelah salin B', async () => {
+    vi.useFakeTimers();
+    try {
+      render(
+        <CredentialsTab
+          selectedProvider={PROVIDER}
+          credentials={KREDENSIAL_UJI}
+          oauthSessions={[]}
+          handleToggleKey={vi.fn()}
+          handleDeleteKey={vi.fn()}
+          loadProviderDetails={vi.fn(async () => {})}
+          toast={{ success: vi.fn(), error: vi.fn(), info: vi.fn() }}
+          confirmModal={vi.fn(async () => true)}
+          api={apiStub}
+          copyWithFeedback={async (_t: string, _m: string, onCopied?: () => void) => { onCopied?.(); }}
+          egressPools={[]}
+        />,
+      );
+      const barisA = screen.getByText('Kunci Uji Aktif').closest('div');
+      const barisB = screen.getByText('Kunci Uji Standby').closest('div');
+      const tombolA = within(barisA as HTMLElement).getByRole('button', { name: 'Salin petunjuk token' });
+      const tombolB = within(barisB as HTMLElement).getByRole('button', { name: 'Salin petunjuk token' });
+      fireEvent.click(tombolA);
+      await act(async () => {});
+      act(() => { vi.advanceTimersByTime(1500); });
+      fireEvent.click(tombolB);
+      await act(async () => {});
+      act(() => { vi.advanceTimersByTime(1500); });
+      // Timer A (t=2000) sudah lewat; centang B wajib masih tampil.
+      expect((barisB as HTMLElement).querySelector('svg.lucide-check, svg[class*="check"]')).toBeTruthy();
+      act(() => { vi.advanceTimersByTime(600); });
+      expect((barisB as HTMLElement).querySelector('svg.lucide-check, svg[class*="check"]')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+// B-967: lencana kedaluwarsa sesi/token OAuth beku sejak render —
+// formatExpiry() menilai Date.now() saat render tanpa detak, jadi
+// lencana terus mengklaim "Kedaluwarsa dlm Nm (Segera disegarkan)"
+// lama sesudah token sesungguhnya kedaluwarsa. Pola B-924/B-925:
+// detak periodik menilai ulang status temporal tanpa render ulang
+// dari induk. Spec fake-timer ini membuktikan lencana BERUBAH
+// status saat waktu melewati kedaluwarsa.
+describe('CredentialsTab — lencana kedaluwarsa sesi OAuth berdetak (B-967)', () => {
+  it('melewati batas kedaluwarsa: lencana berubah menjadi Kedaluwarsa tanpa render ulang induk', () => {
+    vi.useFakeTimers();
+    try {
+      const dasar = new Date('2026-11-12T00:00:00Z').getTime();
+      vi.setSystemTime(dasar);
+      const sesi = {
+        ...SESI_OAUTH,
+        expires_at: new Date(dasar + 10 * 60_000).toISOString(),
+      } as unknown as OAuthSession;
+      render(
+        <CredentialsTab
+          selectedProvider={PROVIDER}
+          credentials={[]}
+          oauthSessions={[sesi]}
+          handleToggleKey={vi.fn()}
+          handleDeleteKey={vi.fn()}
+          loadProviderDetails={vi.fn(async () => {})}
+          toast={{ success: vi.fn(), error: vi.fn(), info: vi.fn() }}
+          confirmModal={vi.fn(async () => true)}
+          api={apiStub}
+          copyWithFeedback={vi.fn()}
+        />,
+      );
+      expect(screen.getByText('Kedaluwarsa dlm 10m (Segera disegarkan)')).toBeInTheDocument();
+      act(() => { vi.advanceTimersByTime(11 * 60_000); });
+      expect(screen.getByText('Kedaluwarsa (Menunggu Segarkan-Otomatis)')).toBeInTheDocument();
+      expect(screen.queryByText('Kedaluwarsa dlm 10m (Segera disegarkan)')).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+// B-946 (Putaran Bersih UI/UX #16): secret/token wajib pada form tambah
+// kredensial wajib tampil sebagai galat inline GalatField terasosiasi ke
+// field-nya (pola B-812) — bukan toast saja. Pesan persis pesan toast lama.
+describe('CredentialsTab — galat inline secret wajib (B-946)', () => {
+  it('secret kosong saat simpan → galat terhubung ke cred-secret', async () => {
+    render(
+      <CredentialsTab
+        selectedProvider={PROVIDER}
+        credentials={[]}
+        oauthSessions={[]}
+        handleToggleKey={vi.fn()}
+        handleDeleteKey={vi.fn()}
+        loadProviderDetails={vi.fn(async () => {})}
+        toast={{ success: vi.fn(), error: vi.fn(), info: vi.fn() }}
+        confirmModal={vi.fn(async () => true)}
+        api={apiStub}
+        copyWithFeedback={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Tambah API Key Pertama/ }));
+    const secret = await screen.findByLabelText(/Secret API Key/);
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Kredensial/ }));
+    const galat = await screen.findByText(
+      'Secret token atau URL redirect / kode otorisasi wajib diisi'
+    );
+    expect(galat.id).toBe('cred-secret-galat');
+    expect(galat).toHaveAttribute('role', 'alert');
+    expect(secret).toHaveAttribute('aria-invalid', 'true');
+    expect(secret.getAttribute('aria-describedby')).toContain('cred-secret-galat');
+  });
+});
+
+// B-998 (Putaran #17, L4-K11): email sesi + nama akun + label kredensial
+// terpotong tanpa jalur baca penuh — nilai penuhnya tidak tampil di mana
+// pun (tidak ada permukaan detail, tidak ada UI ubah label), jadi ketiga
+// span truncate itu wajib membawa title dengan nilai penuhnya.
+describe('CredentialsTab — title pengenal terpotong (B-998)', () => {
+  const EMAIL_PANJANG = 'akun-sangat-panjang-yang-membedakan-dua-sesi-mirip@example.com';
+  const NAMA_AKUN_PANJANG = 'Nama Akun Sangat Panjang Sekali';
+  const SESI_PANJANG = {
+    ...SESI_OAUTH,
+    account_email: EMAIL_PANJANG,
+    account_name: NAMA_AKUN_PANJANG,
+  } as unknown as OAuthSession;
+
+  const LABEL_PANJANG = 'Kunci API Produksi Cadangan Kedua Provider Utama Sekali';
+  const KREDENSIAL_PANJANG = [
+    {
+      id: 'cred-panjang',
+      provider_id: 'prov-uji',
+      label: LABEL_PANJANG,
+      masked_hint: 'sk-****cccc',
+      enabled: true,
+      weight: 1,
+      created_at: '2026-01-01T00:00:00Z',
+      updated_at: '2026-01-01T00:00:00Z',
+    },
+  ] as unknown as Credential[];
+
+  function renderTab(credentials: Credential[], oauthSessions: OAuthSession[]) {
+    render(
+      <CredentialsTab
+        selectedProvider={PROVIDER}
+        credentials={credentials}
+        oauthSessions={oauthSessions}
+        handleToggleKey={vi.fn()}
+        handleDeleteKey={vi.fn()}
+        loadProviderDetails={vi.fn(async () => {})}
+        toast={{ success: vi.fn(), error: vi.fn(), info: vi.fn() }}
+        confirmModal={vi.fn(async () => true)}
+        api={apiStub}
+        copyWithFeedback={vi.fn()}
+      />,
+    );
+  }
+
+  it('B-998: email sesi membawa title == email penuh', () => {
+    renderTab([], [SESI_PANJANG]);
+    expect(screen.getByText(EMAIL_PANJANG).getAttribute('title')).toBe(EMAIL_PANJANG);
+  });
+
+  it('B-998: nama akun sesi membawa title == nama akun penuh', () => {
+    renderTab([], [SESI_PANJANG]);
+    expect(screen.getByText(`(${NAMA_AKUN_PANJANG})`).getAttribute('title')).toBe(
+      NAMA_AKUN_PANJANG,
+    );
+  });
+
+  it('B-998: label kredensial membawa title == label penuh', () => {
+    renderTab(KREDENSIAL_PANJANG, []);
+    expect(screen.getByText(LABEL_PANJANG).getAttribute('title')).toBe(LABEL_PANJANG);
+  });
+});
+
+// B-1007 (Putaran Bersih UI/UX #17, Lane 5 K-07): hasil kuota sesi
+// OAuth cabang SUKSES dan MEMUAT wajib live region sopan
+// (role="status" + aria-live="polite"); cabang galat SUDAH
+// role="alert" dan tidak disentuh.
+describe('CredentialsTab — live region hasil kuota (B-1007)', () => {
+  const KUOTA_OK = {
+    session_id: 'sesi-1',
+    account_email: 'akun@example.com',
+    status: 'ok',
+    diambil_pada: new Date().toISOString(),
+    dari_cache: false,
+    groups: [],
+  };
+
+  const buatApiKuota = (oauthSessionQuota: unknown) =>
+    ({
+      credentials: { setEgressPool: vi.fn(async () => ({})) },
+      providers: {
+        setCredentialStrategy: vi.fn(async () => ({})),
+        refreshOAuth: vi.fn(async () => ({})),
+        oauthSessionQuota,
+        toggleOAuthSession: vi.fn(async () => ({})),
+        deleteOAuthSession: vi.fn(async () => ({})),
+      },
+    }) as unknown as typeof ApiClient;
+
+  const renderTab = (apiKuota: ReturnType<typeof buatApiKuota>) =>
+    render(
+      <CredentialsTab
+        selectedProvider={PROVIDER}
+        credentials={[]}
+        oauthSessions={[SESI_OAUTH]}
+        handleToggleKey={vi.fn()}
+        handleDeleteKey={vi.fn()}
+        loadProviderDetails={vi.fn(async () => {})}
+        toast={{ success: vi.fn(), error: vi.fn(), info: vi.fn() }}
+        confirmModal={vi.fn(async () => true)}
+        api={apiKuota}
+        copyWithFeedback={vi.fn()}
+      />,
+    );
+
+  it('cabang memuat kuota terumumkan lewat role=status aria-live=polite', async () => {
+    renderTab(buatApiKuota(vi.fn(() => new Promise(() => {}))));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Lihat kuota akun akun@example.com' }),
+    );
+    const memuat = await screen.findByText('Memuat kuota…');
+    expect(memuat).toHaveAttribute('role', 'status');
+    expect(memuat).toHaveAttribute('aria-live', 'polite');
+  });
+
+  it('cabang sukses kuota berada di dalam live region sopan', async () => {
+    renderTab(buatApiKuota(vi.fn(async () => KUOTA_OK)));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Lihat kuota akun akun@example.com' }),
+    );
+    const isi = await screen.findByText('Tidak ada grup kuota pada respons ini.');
+    const region = isi.closest('[role="status"]');
+    expect(region).not.toBeNull();
+    expect(region).toHaveAttribute('aria-live', 'polite');
+  });
+
+  it('cabang galat kuota tetap role=alert (tidak berubah)', async () => {
+    renderTab(
+      buatApiKuota(
+        vi.fn(async () => {
+          throw new Error('jaringan putus');
+        }),
+      ),
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Lihat kuota akun akun@example.com' }),
+    );
+    const galat = await screen.findByText('Gagal memuat kuota; coba lagi');
+    expect(galat).toHaveAttribute('role', 'alert');
+  });
+});
+
+// B-1255: lencana "Utama" pada strategi priority wajib mengikuti
+// penanda is_primary dari server (hasil logika seleksi Active()),
+// BUKAN indeks daftar — daftar tampil terbaru-dulu, jadi kredensial
+// cadangan yang dibuat terakhir tampil PERTAMA tetapi tidak boleh
+// berlabel "Utama".
+describe('CredentialsTab — lencana utama dari penanda seleksi (B-1255)', () => {
+  const PROVIDER_PRIORITY = {
+    ...PROVIDER,
+    credential_strategy: 'priority',
+  } as unknown as Provider;
+
+  const KREDENSIAL_B1255 = [
+    {
+      id: 'cred-cadangan-b1255',
+      provider_id: 'prov-uji',
+      label: 'Kunci Cadangan B1255',
+      masked_hint: 'sk-****cad1',
+      enabled: true,
+      is_primary: false,
+      weight: 1,
+      created_at: '2026-01-02T00:00:00Z',
+      updated_at: '2026-01-02T00:00:00Z',
+    },
+    {
+      id: 'cred-utama-b1255',
+      provider_id: 'prov-uji',
+      label: 'Kunci Utama B1255',
+      masked_hint: 'sk-****uta1',
+      enabled: true,
+      is_primary: true,
+      weight: 1,
+      created_at: '2026-01-01T00:00:00Z',
+      updated_at: '2026-01-01T00:00:00Z',
+    },
+  ] as unknown as Credential[];
+
+  const kartuUntuk = (label: string): HTMLElement => {
+    const kartu = screen.getByText(label).closest('div.rounded-xl');
+    if (!kartu) throw new Error(`kartu untuk ${label} tidak ditemukan`);
+    return kartu as HTMLElement;
+  };
+
+  it('kredensial bertanda is_primary berlabel "Utama" walau tampil kedua', () => {
+    render(
+      <CredentialsTab
+        selectedProvider={PROVIDER_PRIORITY}
+        credentials={KREDENSIAL_B1255}
+        oauthSessions={[]}
+        handleToggleKey={vi.fn()}
+        handleDeleteKey={vi.fn()}
+        loadProviderDetails={vi.fn(async () => {})}
+        toast={{ success: vi.fn(), error: vi.fn(), info: vi.fn() }}
+        confirmModal={vi.fn(async () => true)}
+        api={apiStub}
+        copyWithFeedback={vi.fn()}
+      />,
+    );
+    expect(within(kartuUntuk('Kunci Utama B1255')).getByText('Utama')).toBeTruthy();
+    expect(within(kartuUntuk('Kunci Cadangan B1255')).getByText('Cadangan #1')).toBeTruthy();
+    expect(within(kartuUntuk('Kunci Cadangan B1255')).queryByText('Utama')).toBeNull();
+  });
+});
+
+// B-1293: nomor "Cadangan #N" wajib mengikuti urutan failover
+// Active() untuk strategi 'priority' (priority asc, auth_failures
+// asc, created_at asc), BUKAN posisi pada daftar tampil yang
+// terbaru-dulu. Sebelum perbaikan, cadangan prioritas terendah
+// (paling akhir diambil alih) justru bernomor #1 karena ia dibuat
+// paling baru dan tampil pertama.
+describe('CredentialsTab — nomor cadangan mengikuti urutan failover (B-1293)', () => {
+  const PROVIDER_PRIORITY = {
+    ...PROVIDER,
+    credential_strategy: 'priority',
+  } as unknown as Provider;
+
+  const buatKredensial = (id: string, label: string, ekstra: Record<string, unknown>) => ({
+    id,
+    provider_id: 'prov-uji',
+    label,
+    masked_hint: `sk-****${id.slice(-4)}`,
+    enabled: true,
+    is_primary: false,
+    weight: 1,
+    updated_at: '2026-01-01T00:00:00Z',
+    ...ekstra,
+  });
+
+  const renderTab = (credentials: Credential[]) => render(
+    <CredentialsTab
+      selectedProvider={PROVIDER_PRIORITY}
+      credentials={credentials}
+      oauthSessions={[]}
+      handleToggleKey={vi.fn()}
+      handleDeleteKey={vi.fn()}
+      loadProviderDetails={vi.fn(async () => {})}
+      toast={{ success: vi.fn(), error: vi.fn(), info: vi.fn() }}
+      confirmModal={vi.fn(async () => true)}
+      api={apiStub}
+      copyWithFeedback={vi.fn()}
+    />,
+  );
+
+  const kartuUntuk = (label: string): HTMLElement => {
+    const kartu = screen.getByText(label).closest('div.rounded-xl');
+    if (!kartu) throw new Error(`kartu untuk ${label} tidak ditemukan`);
+    return kartu as HTMLElement;
+  };
+
+  it('prioritas menengah bernomor #1 walau tampil kedua (daftar terbaru-dulu)', () => {
+    // Urutan backend: created_at desc → C3 (p3, terbaru), C2 (p2), C1 (p1, utama).
+    // Urutan failover: C1 utama, lalu C2 (#1), lalu C3 (#2).
+    const kredensial = [
+      buatKredensial('cred-c3-b1293', 'Kunci C3 B1293', { priority: 3, auth_failures: 0, created_at: '2026-01-03T00:00:00Z' }),
+      buatKredensial('cred-c2-b1293', 'Kunci C2 B1293', { priority: 2, auth_failures: 0, created_at: '2026-01-02T00:00:00Z' }),
+      buatKredensial('cred-c1-b1293', 'Kunci C1 B1293', { priority: 1, auth_failures: 0, is_primary: true, created_at: '2026-01-01T00:00:00Z' }),
+    ] as unknown as Credential[];
+    renderTab(kredensial);
+    expect(within(kartuUntuk('Kunci C1 B1293')).getByText('Utama')).toBeTruthy();
+    expect(within(kartuUntuk('Kunci C2 B1293')).getByText('Cadangan #1')).toBeTruthy();
+    expect(within(kartuUntuk('Kunci C3 B1293')).getByText('Cadangan #2')).toBeTruthy();
+  });
+
+  it('auth_failures memecah seri prioritas yang sama, bukan umur kredensial', () => {
+    // Prioritas sama (2): D2 lebih tua tetapi bersih (auth_failures 0),
+    // D3 lebih baru tetapi kotor (auth_failures 7). Failover memilih
+    // D2 lebih dulu → D2 #1, D3 #2, walau daftar menaruh D3 pertama.
+    const kredensial = [
+      buatKredensial('cred-d3-b1293', 'Kunci D3 B1293', { priority: 2, auth_failures: 7, created_at: '2026-01-03T00:00:00Z' }),
+      buatKredensial('cred-d2-b1293', 'Kunci D2 B1293', { priority: 2, auth_failures: 0, created_at: '2026-01-02T00:00:00Z' }),
+      buatKredensial('cred-d1-b1293', 'Kunci D1 B1293', { priority: 1, auth_failures: 0, is_primary: true, created_at: '2026-01-01T00:00:00Z' }),
+    ] as unknown as Credential[];
+    renderTab(kredensial);
+    expect(within(kartuUntuk('Kunci D2 B1293')).getByText('Cadangan #1')).toBeTruthy();
+    expect(within(kartuUntuk('Kunci D3 B1293')).getByText('Cadangan #2')).toBeTruthy();
+  });
+});

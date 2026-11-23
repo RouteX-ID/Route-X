@@ -1,0 +1,85 @@
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import { RequestInspectorModal } from './RequestInspectorModal';
+import type { RequestLog } from '../../types';
+
+// Spec pengunci B-612: selama events/payload MASIH dimuat (prop
+// `memuat`), timeline + tab payload menampilkan "Memuat…", BUKAN
+// klaim kosong definitif ("Tidak ada rekaman event sekunder." /
+// "Payload tidak tersedia untuk request ini.") dan BUKAN
+// penanda gagal — keduanya hanya sah sesudah fetch selesai.
+
+vi.mock('focus-trap-react', () => ({
+  default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+}));
+
+vi.mock('../../context/ToastContext', () => ({
+  useToast: () => ({
+    toast: { success: vi.fn(), error: vi.fn(), warn: vi.fn(), info: vi.fn() },
+  }),
+}));
+
+const MOCK_REQUEST: RequestLog = {
+  id: 'req-1',
+  request_id: 'req-uuid-1',
+  provider_id: 'openai-main',
+  provider_name: 'OpenAI Production',
+  model_id: 'gpt-4o',
+  requested_model: 'gpt-4o',
+  status_code: 200,
+  duration_ms: 180,
+  prompt_tokens: 150,
+  completion_tokens: 200,
+  total_tokens: 350,
+  cost_usd: '0.000700',
+  client_ip: '192.168.1.10',
+  is_stream: false,
+  created_at: '2026-09-25T10:00:00Z',
+};
+
+const KLAIM_KOSONG_TIMELINE = 'Tidak ada rekaman event sekunder.';
+const KLAIM_KOSONG_PAYLOAD = 'Payload tidak tersedia untuk request ini.';
+const PENANDA_GAGAL = 'Riwayat event belum dapat dimuat.';
+
+function renderModal(props: { memuat?: boolean; eventsGagal?: boolean }) {
+  return render(
+    <RequestInspectorModal
+      isOpen
+      onClose={() => {}}
+      request={MOCK_REQUEST}
+      events={[]}
+      payload={null}
+      eventsGagal={props.eventsGagal ?? false}
+      memuat={props.memuat ?? false}
+      error={null}
+    />,
+  );
+}
+
+describe('RequestInspectorModal — status muat inspector (B-612)', () => {
+  it('memuat=true → timeline + tab payload menampilkan "Memuat…", klaim kosong TIDAK tampil', () => {
+    renderModal({ memuat: true });
+
+    // Dua permukaan: timeline (selalu terlihat) + tab Payload (aktif).
+    const memuat = screen.getAllByText('Memuat…');
+    expect(memuat.length).toBe(2);
+    expect(screen.queryByText(KLAIM_KOSONG_TIMELINE)).not.toBeInTheDocument();
+    expect(screen.queryByText(KLAIM_KOSONG_PAYLOAD)).not.toBeInTheDocument();
+    expect(screen.queryByText(PENANDA_GAGAL)).not.toBeInTheDocument();
+  });
+
+  it('memuat=true mengalahkan penanda gagal — fetch belum selesai, jadi gagal belum boleh diklaim', () => {
+    renderModal({ memuat: true, eventsGagal: true });
+
+    expect(screen.getAllByText('Memuat…').length).toBe(2);
+    expect(screen.queryByText(PENANDA_GAGAL)).not.toBeInTheDocument();
+  });
+
+  it('kontrol: memuat=false + events=[] → klaim kosong tampil, "Memuat…" TIDAK tampil', () => {
+    renderModal({ memuat: false });
+
+    expect(screen.getByText(KLAIM_KOSONG_TIMELINE)).toBeInTheDocument();
+    expect(screen.getByText(KLAIM_KOSONG_PAYLOAD)).toBeInTheDocument();
+    expect(screen.queryByText('Memuat…')).not.toBeInTheDocument();
+  });
+});

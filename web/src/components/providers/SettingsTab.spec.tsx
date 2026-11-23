@@ -1,0 +1,156 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { SettingsTab } from './SettingsTab';
+import type { SettingsTabProps } from './SettingsTab';
+import type { Provider, EgressPool } from '../../types';
+
+// B-879 (Putaran Bersih UI/UX #7): ubin pemilih pool egress dulu div
+// onClick polos — tak terjangkau keyboard. Spec ini merender primitif
+// SettingsTab NYATA langsung dengan props (jalur pilih pool diamati
+// lewat mock handleSelectProxyPreset, yaitu handler yang sama persis
+// dengan yang dipanggil klik & yang diteruskan Providers ke
+// providers.update) — lebih langsung daripada merender halaman
+// Providers penuh dengan seluruh mock drawer-nya.
+
+const PROVIDER: Provider = {
+  id: 'prov-1',
+  name: 'provider-uji',
+  display_name: 'Provider Uji',
+  kind: 'openai',
+  base_url: 'https://api.example.com',
+  enabled: true,
+  priority: 100,
+  weight: 100,
+  timeout_ms: 5000,
+  max_retries: 3,
+  consecutive_failures: 0,
+  egress_pool_id: 'pool-1',
+  created_at: new Date().toISOString(),
+  updated_at: new Date().toISOString(),
+};
+
+const POOLS: EgressPool[] = [
+  {
+    id: 'pool-1',
+    name: 'Pool Jakarta',
+    description: '',
+    kind: 'proxy',
+    enabled: true,
+    weight: 1,
+    created_at: new Date().toISOString(),
+  },
+  {
+    id: 'pool-2',
+    name: 'Pool Singapura',
+    description: '',
+    kind: 'proxy',
+    enabled: true,
+    weight: 1,
+    created_at: new Date().toISOString(),
+  },
+];
+
+const mockSelect = vi.fn(async (_poolId: string | null, _poolName: string) => {});
+
+const propsDasar = (): SettingsTabProps => ({
+  selectedProvider: PROVIDER,
+  isManualProvider: false,
+  egressPools: POOLS,
+  poolsTerkunci: false,
+  handleSelectProxyPreset: mockSelect,
+  handleDeleteProvider: vi.fn(async () => {}),
+  loadData: vi.fn(async () => {}),
+  handleOpenDrawer: vi.fn(),
+  toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
+  api: {
+    providers: { update: vi.fn(async () => ({})) },
+  } as unknown as SettingsTabProps['api'],
+});
+
+describe('SettingsTab — ubin pool egress terjangkau keyboard (B-879)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('ubin punya role button, tabIndex 0 saat tak terkunci, aria-pressed sesuai pilihan aktif', () => {
+    render(<SettingsTab {...propsDasar()} />);
+    const ubinDirect = screen.getByRole('button', { name: /Direct \(Tanpa Proxy\)/ });
+    expect(ubinDirect).toHaveAttribute('tabIndex', '0');
+    // Provider terikat pool-1, jadi Direct TIDAK terpilih.
+    expect(ubinDirect).toHaveAttribute('aria-pressed', 'false');
+    const ubinAktif = screen.getByRole('button', { name: /Pool Jakarta/ });
+    expect(ubinAktif).toHaveAttribute('tabIndex', '0');
+    expect(ubinAktif).toHaveAttribute('aria-pressed', 'true');
+    const ubinLain = screen.getByRole('button', { name: /Pool Singapura/ });
+    expect(ubinLain).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('Enter pada ubin pool lain memanggil jalur pilih pool yang sama dengan klik', () => {
+    render(<SettingsTab {...propsDasar()} />);
+    fireEvent.keyDown(screen.getByRole('button', { name: /Pool Singapura/ }), { key: 'Enter' });
+    expect(mockSelect).toHaveBeenCalledWith('pool-2', 'Pool Singapura');
+  });
+
+  it('Spasi pada ubin Direct memanggil jalur pilih Direct', () => {
+    render(<SettingsTab {...propsDasar()} />);
+    fireEvent.keyDown(screen.getByRole('button', { name: /Direct \(Tanpa Proxy\)/ }), { key: ' ' });
+    expect(mockSelect).toHaveBeenCalledWith(null, 'Langsung (Tanpa Proxy)');
+  });
+
+  it('saat terkunci: tabIndex -1, aria-disabled dipertahankan, Enter tidak memanggil apa pun', () => {
+    render(<SettingsTab {...propsDasar()} poolsTerkunci={true} />);
+    const ubin = screen.getByRole('button', { name: /Pool Singapura/ });
+    expect(ubin).toHaveAttribute('tabIndex', '-1');
+    expect(ubin).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.keyDown(ubin, { key: 'Enter' });
+    fireEvent.keyDown(ubin, { key: ' ' });
+    expect(mockSelect).not.toHaveBeenCalled();
+  });
+});
+
+describe('SettingsTab — sakelar mitigasi Antigravity (B-1267)', () => {
+  const providerGoogle = (systemAsUser: boolean): Provider => ({
+    ...PROVIDER,
+    kind: 'google',
+    name: 'antigravity-uji',
+    base_url: 'https://daily-cloudcode-pa.googleapis.com',
+    system_as_user: systemAsUser,
+  });
+
+  const propsGoogle = (systemAsUser: boolean, update: ReturnType<typeof vi.fn>) => ({
+    ...propsDasar(),
+    selectedProvider: providerGoogle(systemAsUser),
+    api: {
+      providers: { update },
+    } as unknown as SettingsTabProps['api'],
+  });
+
+  it('provider google: sakelar tampil dengan aria-checked sesuai keadaan tersimpan', () => {
+    const update = vi.fn(async () => ({}));
+    render(<SettingsTab {...propsGoogle(false, update)} />);
+    const sakelar = screen.getByRole('switch', { name: /System prompt sebagai pesan user/ });
+    expect(sakelar).toHaveAttribute('aria-checked', 'false');
+  });
+
+  it('klik sakelar mati memanggil providers.update dengan system_as_user true', async () => {
+    const update = vi.fn(async () => ({}));
+    render(<SettingsTab {...propsGoogle(false, update)} />);
+    fireEvent.click(screen.getByRole('switch', { name: /System prompt sebagai pesan user/ }));
+    await waitFor(() => expect(update).toHaveBeenCalledWith('prov-1', { system_as_user: true }));
+  });
+
+  it('klik sakelar nyala memanggil providers.update dengan system_as_user false', async () => {
+    const update = vi.fn(async () => ({}));
+    render(<SettingsTab {...propsGoogle(true, update)} />);
+    const sakelar = screen.getByRole('switch', { name: /System prompt sebagai pesan user/ });
+    expect(sakelar).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(sakelar);
+    await waitFor(() => expect(update).toHaveBeenCalledWith('prov-1', { system_as_user: false }));
+  });
+
+  it('provider non-google: sakelar tidak ditampilkan sama sekali', () => {
+    render(<SettingsTab {...propsDasar()} />);
+    expect(screen.queryByRole('switch', { name: /System prompt sebagai pesan user/ })).toBeNull();
+    expect(screen.queryByText('Mitigasi Antigravity')).toBeNull();
+  });
+});

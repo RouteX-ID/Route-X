@@ -1,0 +1,1187 @@
+import React, { useEffect, useState, useMemo, useRef } from 'react';
+import type { Provider, Credential, EgressPool, OAuthSession, KuotaSesi } from '../../types';
+import { KuotaSesiPanel } from './KuotaSesiPanel';
+import type { api as apiClient } from '../../api/client';
+import { Button } from '../common/Button';
+import { Badge } from '../common/Badge';
+import { Select } from '../common/Select';
+import { GalatField } from '../common/GalatField';
+import {
+  Plus,
+  Power,
+  RefreshCw,
+  Trash2,
+  Globe,
+  Eye,
+  EyeOff,
+  Copy,
+  Check,
+  Shield,
+  KeyRound,
+  Sliders,
+  ArrowUpRight,
+  ExternalLink,
+  Lock,
+  Users,
+  Layers,
+  Clock,
+  RotateCcw,
+  Gauge,
+} from 'lucide-react';
+import {
+  type KnownProviderPreset,
+} from './ProviderIcons';
+import { matchPresetForProvider } from './providerMatching';
+import { extractAuthTokenFromInput } from '../../utils/authExtractor';
+
+export interface CredentialsTabProps {
+  selectedProvider: Provider;
+  credentials: Credential[];
+  oauthSessions?: OAuthSession[];
+  egressPools?: EgressPool[];
+  handleToggleKey: (cred: Credential) => void | Promise<void>;
+  handleDeleteKey: (cred: Credential) => void | Promise<void>;
+  loadProviderDetails: (providerId: string) => Promise<void>;
+  toast: {
+    success: (msg: string, title?: string) => void;
+    error: (msg: string, title?: string) => void;
+    info?: (msg: string) => void;
+  };
+  confirmModal: (opts: {
+    title: string;
+    message: string;
+    confirmText?: string;
+    danger?: boolean;
+  }) => Promise<boolean>;
+  api: typeof apiClient;
+  copyWithFeedback: (text: string, message: string, onCopied?: () => void) => Promise<void> | void;
+  onUpdateProvider?: (updated: Provider) => void;
+  // B-414: muatan rincian provider GAGAL — daftar kosong berarti
+  // belum terukur, bukan "belum ada kredensial". Pemanggil sudah
+  // menampilkan QueryError-nya di drawer; tab hanya wajib berhenti
+  // mengklaim kosong.
+  gagalMuat?: boolean;
+  // B-682 (Fase 34): sumber egressPools sedang gagal dimuat
+  // (basi atau belum terukur) — ketiga pemilih jalur egress di
+  // tab ini menulis SEKETIKA (credentials.setEgressPool), jadi
+  // selama sumber pools gagal ketiganya dinonaktifkan, sejajar
+  // gerbang B-488 pada modal buat provider.
+  poolsTerkunci?: boolean;
+  // B-984: kredensial yang sedang ditoggle (PUT berjalan) —
+  // diteruskan induk (Providers) yang memiliki handler-nya;
+  // tombol alihkan kredensial itu nonaktif selama pending,
+  // mengikuti pola isToggling ProviderCard.
+  togglingKeyId?: string | null;
+  // B-1072 (Putaran #20 K-02): kredensial yang sedang dihapus
+  // (konfirmasi/DELETE berjalan) — diteruskan induk (Providers)
+  // yang memiliki handler-nya; tombol Hapus kredensial itu
+  // nonaktif selama pending, mengikuti pola togglingKeyId.
+  deletingKeyId?: string | null;
+  // B-1236 (Putaran #27): laporan keadaan kotor form kunci inline
+  // ke induk (Providers) — sejajar onKotorChange SettingsTab
+  // (B-1053); drawer yang menaungi tab ini memakai laporan ini
+  // untuk penjaga tutup + pindah tabnya, karena tab ini tidak
+  // memiliki kendali tutup/pindah sendiri dan pindah tab
+  // meng-unmount-nya.
+  onKotorChange?: (kotor: boolean) => void;
+}
+
+export const CredentialsTab: React.FC<CredentialsTabProps> = ({
+  selectedProvider,
+  credentials,
+  oauthSessions = [],
+  egressPools = [],
+  handleToggleKey,
+  handleDeleteKey,
+  loadProviderDetails,
+  toast,
+  confirmModal,
+  api,
+  copyWithFeedback,
+  onUpdateProvider,
+  gagalMuat = false,
+  poolsTerkunci = false,
+  // B-984: kredensial yang sedang ditoggle oleh induk (Providers)
+  // — tombol alihkan kredensial itu nonaktif selama PUT berjalan.
+  togglingKeyId = null,
+  // B-1072 (Putaran #20 K-02): kredensial yang sedang dihapus
+  // oleh induk (Providers) — tombol Hapus kredensial itu
+  // nonaktif selama DELETE berjalan.
+  deletingKeyId = null,
+  // B-1236: pelapor keadaan kotor form kunci inline ke induk.
+  onKotorChange,
+}) => {
+  const [isAddingKeyInline, setIsAddingKeyInline] = useState(false);
+  const [inlineAuthTab, setInlineAuthTab] = useState<'apikey' | 'authlogin'>('apikey');
+  const [newKeyForm, setNewKeyForm] = useState({ label: 'Kunci API Utama', api_key: '' });
+  const [authFallbackInput, setAuthFallbackInput] = useState('');
+  const [authExtractedToken, setAuthExtractedToken] = useState('');
+  const [authExtractionHint, setAuthExtractionHint] = useState('');
+  const [inlineEgressPoolId, setInlineEgressPoolId] = useState<string>('');
+  const [showNewKeySecret, setShowNewKeySecret] = useState(false);
+  // B-946: galat secret/token wajib tampil inline terasosiasi ke
+  // field-nya (GalatField pola B-812); toast dipertahankan (B-926).
+  const [galatSecret, setGalatSecret] = useState<string | null>(null);
+  const [isSavingKey, setIsSavingKey] = useState(false);
+  const [copiedTokenId, setCopiedTokenId] = useState<string | null>(null);
+  const [isUpdatingStrategy, setIsUpdatingStrategy] = useState(false);
+  const [isRefreshingOAuth, setIsRefreshingOAuth] = useState<string | null>(null);
+  // B-1045 (Putaran #19 K-04): pending PUT jalur egress per target
+  // (kredensial/sesi) — sebelumnya handler ini tanpa state pending
+  // sama sekali. Nilai state ini id target yang rantainya berjalan;
+  // penjaga balapannya ref di bawah.
+  const [egressPendingId, setEgressPendingId] = useState<string | null>(null);
+  // B-1045: rantai serial per target — PUT yang sedang berjalan per
+  // credId + pilihan TERAKHIR yang diminta operator untuk target
+  // itu. Penggantian cepat tidak menerbitkan PUT balapan: pilihan
+  // terakhir dikirim sesudah PUT berjalan selesai, sehingga yang
+  // menang di server selalu pilihan terakhir operator (bukan
+  // respons yang kebetulan tiba belakangan).
+  const egressBerjalanRef = useRef<Set<string>>(new Set());
+  const egressPilihanTerakhirRef = useRef<Map<string, string | null>>(new Map());
+  // B-1051 (K-10): ref sinkron penjaga lapis 1 untuk strategi &
+  // refresh OAuth — state pending saja tidak menahan klik kedua
+  // yang tiba sebelum render ulang menonaktifkan tombolnya.
+  const strategiBerjalanRef = useRef(false);
+  const refreshBerjalanRef = useRef<string | null>(null);
+  const kuotaBerjalanRef = useRef<Set<string>>(new Set());
+  // B-984: sesi OAuth yang sedang dialihkan (PUT berjalan) —
+  // tombol Standby/Aktifkan sesi itu nonaktif selama pending,
+  // mengikuti pola togglingProviderId di Providers.
+  const [togglingSessionId, setTogglingSessionId] = useState<string | null>(null);
+  // B-1072 (Putaran #20 K-02): sesi OAuth yang sedang dihapus —
+  // pola B-1050: ref sinkron menahan klik kedua bahkan sebelum
+  // render ulang; state-nya menonaktifkan tombol Hapus sesi.
+  const [deletingSessionId, setDeletingSessionId] = useState<string | null>(null);
+  const deletingSessionIdRef = useRef<string | null>(null);
+  // B-967: detak waktu kini agar lencana kedaluwarsa sesi/token OAuth
+  // dinilai ulang dalam sesi panjang (tab ini tidak memolling data).
+  // Interval 60 dtk mengikuti APIKeyCard (B-925) — permukaan lencana
+  // kedaluwarsa yang sama: teks kedaluwarsa beresolusi menit dengan
+  // ambang "segera" 15 menit, jadi detak semenit menjamin status
+  // berbalik paling lambat ±1 menit sesudah batas dilewati.
+  const [sekarang, setSekarang] = useState<number>(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setSekarang(Date.now()), 60_000);
+    return () => clearInterval(id);
+  }, []);
+  // Kuota per sesi OAuth: diambil SESUAI PERMINTAAN per sesi (klik tombol
+  // Kuota), tidak pernah otomatis untuk semua sesi saat tab dibuka —
+  // sesuai desain backend dan agar upstream tidak dibebani.
+  const [kuotaPerSesi, setKuotaPerSesi] = useState<
+    Record<string, { memuat: boolean; data?: KuotaSesi; galat?: string }>
+  >({});
+  // B-921: SATU timer umpan-balik salin (state copiedTokenId tunggal)
+  // dengan clear-before-set — larik timer per-klik membiarkan timer
+  // milik item A menghapus centang item B.
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
+  // B-1236 (perbaikan presisi): potret keadaan form tepat saat
+  // dibuka — {label, api_key, authFallbackInput, inlineEgressPoolId}
+  // (B-1244: pool egress inline ikut payload simpan, jadi wajib
+  // ikut dinilai). Label awal
+  // TIDAK selalu label bawaan utama: provider yang sudah
+  // berkredensial mendapat 'Akun Cadangan #N' dan Antigravity
+  // 'Token Sesi Antigravity', jadi membandingkan label ke satu
+  // literal membuat form yang baru dibuka (tanpa satu ketikan
+  // pun) terbaca kotor dan dialog buang muncul tanpa edit nyata.
+  // Kekotoran kini dinilai melawan potret ini, bukan literal.
+  const potretFormAwalRef = useRef<{
+    label: string;
+    api_key: string;
+    authFallbackInput: string;
+    inlineEgressPoolId: string;
+  } | null>(null);
+  const formInlineTerbukaRef = useRef(false);
+  useEffect(() => {
+    if (isAddingKeyInline && !formInlineTerbukaRef.current) {
+      // Transisi buka (false → true): tombol pembuka memasang
+      // label awal dan isAddingKeyInline dalam satu batch render,
+      // jadi pada efek sesudah render ini label awal final sudah
+      // terpasang dan aman ditangkap sebagai potret. Efek lanjutan
+      // selama form terbuka TIDAK menangkap ulang (penjaga ref
+      // terbuka), agar ketikan pengguna tidak menjadi potret baru.
+      potretFormAwalRef.current = {
+        label: newKeyForm.label,
+        api_key: newKeyForm.api_key,
+        authFallbackInput,
+        inlineEgressPoolId,
+      };
+    }
+    formInlineTerbukaRef.current = isAddingKeyInline;
+    if (!isAddingKeyInline) potretFormAwalRef.current = null;
+  }, [isAddingKeyInline, newKeyForm.label, newKeyForm.api_key, authFallbackInput, inlineEgressPoolId]);
+
+  // Form kotor hanya selama terbuka dan keadaannya menyimpang
+  // dari potret saat dibuka; sebelum potret tertangkap (render
+  // pembuka itu sendiri) form dinilai bersih. Membatalkan/
+  // menyimpan tetap lewat resetInlineForm seperti sebelumnya —
+  // perilaku reset itu tidak diubah.
+  const potretFormAwal = potretFormAwalRef.current;
+  const formKotor =
+    isAddingKeyInline &&
+    potretFormAwal !== null &&
+    (newKeyForm.label !== potretFormAwal.label ||
+      newKeyForm.api_key !== potretFormAwal.api_key ||
+      authFallbackInput !== potretFormAwal.authFallbackInput ||
+      inlineEgressPoolId !== potretFormAwal.inlineEgressPoolId);
+  useEffect(() => {
+    onKotorChange?.(formKotor);
+  }, [formKotor, onKotorChange]);
+
+  const tandaiTersalinToken = (id: string) => {
+    setCopiedTokenId(id);
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = setTimeout(() => setCopiedTokenId(null), 2000);
+  };
+
+  const matchedPreset = useMemo<KnownProviderPreset | null>(() => {
+    return matchPresetForProvider(selectedProvider);
+  }, [selectedProvider]);
+
+  const isAntigravity =
+    matchedPreset?.id === 'antigravity' ||
+    (selectedProvider?.name || '').toLowerCase().includes('antigravity') ||
+    (selectedProvider?.display_name || '').toLowerCase().includes('antigravity') ||
+    (oauthSessions && oauthSessions.length > 0);
+  const isCustomProvider = !matchedPreset;
+
+  const directCredentials = useMemo(
+    () => (credentials || []).filter(
+      (c: Credential) => !c.label.startsWith('oauth:') && !(oauthSessions || []).some((s: OAuthSession) => s.credential_id === c.id)
+    ),
+    [credentials, oauthSessions]
+  );
+
+  // B-1293: nomor "Cadangan #N" mengikuti urutan failover Active()
+  // untuk strategi 'priority' — priority asc, auth_failures asc,
+  // created_at asc — BUKAN posisi pada daftar tampil. Backend
+  // mengirim daftar terbaru-dulu (created_at desc), jadi penomoran
+  // dari posisi daftar terbalik dari urutan failover sebenarnya:
+  // cadangan yang paling dulu diambil alih justru bernomor besar.
+  // Kredensial is_primary tidak dinomori (berlabel "Utama").
+  const peringkatCadangan = useMemo(() => {
+    const urut = [...(credentials || [])].sort((a, b) =>
+      (a.priority ?? 0) - (b.priority ?? 0) ||
+      (a.auth_failures ?? 0) - (b.auth_failures ?? 0) ||
+      a.created_at.localeCompare(b.created_at));
+    const peta = new Map<string, number>();
+    let n = 0;
+    for (const c of urut) {
+      if (c.is_primary) continue;
+      n += 1;
+      peta.set(c.id, n);
+    }
+    return peta;
+  }, [credentials]);
+
+  const handleInlineFallbackChange = (val: string) => {
+    setAuthFallbackInput(val);
+    const res = extractAuthTokenFromInput(val);
+    setAuthExtractedToken(res.token);
+    setAuthExtractionHint(res.cleanHint || '');
+    if (res.token) {
+      setNewKeyForm((prev) => ({ ...prev, api_key: res.token }));
+    }
+  };
+
+  const resetInlineForm = () => {
+    setGalatSecret(null);
+    setIsAddingKeyInline(false);
+    setInlineAuthTab(isAntigravity ? 'authlogin' : 'apikey');
+    setAuthFallbackInput('');
+    setAuthExtractedToken('');
+    setAuthExtractionHint('');
+    setInlineEgressPoolId('');
+    setNewKeyForm({
+      label: isAntigravity
+        ? 'Token Sesi Antigravity'
+        : directCredentials.length === 0 ? 'Kunci API Utama' : `Akun Cadangan #${directCredentials.length + 1}`,
+      api_key: '',
+    });
+  };
+
+  const handleUpdateAccountEgress = async (credId: string, poolId: string | null) => {
+    // B-682: pertahanan lapis kedua di belakang Select yang
+    // nonaktif — tidak ada tulis jalur egress di atas daftar
+    // pool yang gagal dimuat.
+    if (poolsTerkunci) return;
+    if (!selectedProvider) return;
+    // B-1045: catat pilihan terakhir untuk target ini. Bila rantai
+    // PUT target ini sudah berjalan, pilihan ini TIDAK diterbitkan
+    // sebagai PUT balapan — rantai yang berjalan mengambilnya
+    // sesudah PUT-nya selesai (pilihan terakhir yang menang).
+    egressPilihanTerakhirRef.current.set(credId, poolId);
+    if (egressBerjalanRef.current.has(credId)) return;
+    egressBerjalanRef.current.add(credId);
+    setEgressPendingId(credId);
+    let galatTerakhir: unknown = null;
+    try {
+      let target = poolId;
+      for (;;) {
+        try {
+          await api.credentials.setEgressPool(selectedProvider.id, credId, target);
+          galatTerakhir = null;
+        } catch (err: unknown) {
+          galatTerakhir = err;
+        }
+        const berikutnya = egressPilihanTerakhirRef.current.get(credId);
+        if (berikutnya === undefined || berikutnya === target) break;
+        target = berikutnya;
+      }
+      // Hanya penyelesaian rantai terakhir yang mengumumkan hasil
+      // dan memuat ulang — penyelesaian PUT usang tidak menimpa
+      // keadaan pilihan terakhir.
+      if (galatTerakhir) {
+        const errMsg = galatTerakhir instanceof Error ? galatTerakhir.message : String(galatTerakhir);
+        toast.error('Gagal mengubah jalur keluar: ' + errMsg);
+      } else {
+        toast.success('Jalur keluar akun berhasil diperbarui', 'Jalur Keluar Diperbarui');
+        await loadProviderDetails(selectedProvider.id);
+      }
+    } finally {
+      egressBerjalanRef.current.delete(credId);
+      egressPilihanTerakhirRef.current.delete(credId);
+      setEgressPendingId((prev) => (prev === credId ? null : prev));
+    }
+  };
+
+  const handleStrategyChange = async (newStrategy: 'round_robin' | 'priority') => {
+    if (!selectedProvider) return;
+    // B-1051 (K-10): lapis 1 di belakang tombol strategi yang
+    // nonaktif selama pembaruan (pola B-1027) — ref sinkron agar
+    // klik kedua sebelum render ulang pun tertahan.
+    if (strategiBerjalanRef.current) return;
+    strategiBerjalanRef.current = true;
+    setIsUpdatingStrategy(true);
+    try {
+      await api.providers.setCredentialStrategy(selectedProvider.id, newStrategy);
+      toast.success(`Strategi antar-akun diubah ke: ${newStrategy === 'round_robin' ? 'Round Robin (Beban Seimbang)' : 'Priority Failover (Utama -> Cadangan)'}`, 'Strategi Diubah');
+      if (onUpdateProvider) {
+        onUpdateProvider({ ...selectedProvider, credential_strategy: newStrategy });
+      }
+    } catch (err: unknown) {
+      const errMsg = err instanceof Error ? err.message : String(err);
+      toast.error('Gagal memperbarui strategi: ' + errMsg);
+    } finally {
+      strategiBerjalanRef.current = false;
+      setIsUpdatingStrategy(false);
+    }
+  };
+
+  const handleRefreshOAuthSession = async (sessionId: string) => {
+    if (!selectedProvider) return;
+    // B-1051 (K-10): lapis 1 per sesi di belakang tombol segarkan
+    // yang nonaktif selama refresh (pola B-1027, ref sinkron).
+    if (refreshBerjalanRef.current === sessionId) return;
+    refreshBerjalanRef.current = sessionId;
+    setIsRefreshingOAuth(sessionId);
+    try {
+      await api.providers.refreshOAuth(selectedProvider.id, sessionId);
+      toast.success('Token akun berhasil diperbarui oleh mesin OAuth!', 'Token Diperbarui');
+      await loadProviderDetails(selectedProvider.id);
+    } catch (err: unknown) {
+      const errMsg = err instanceof Error ? err.message : String(err);
+      toast.error('Gagal menyegarkan token: ' + errMsg);
+    } finally {
+      if (refreshBerjalanRef.current === sessionId) refreshBerjalanRef.current = null;
+      setIsRefreshingOAuth(null);
+    }
+  };
+
+  const handleMuatKuota = async (sessionId: string, refresh: boolean) => {
+    if (!selectedProvider) return;
+    // B-1051 (keluarga K-10, temuan enumerasi kode): tombol Kuota/
+    // Segarkan kuota hanya berpenjaga lapis 2 (disabled saat
+    // memuat) — lapis 1 per sesi ditambahkan dengan pola yang sama.
+    if (kuotaBerjalanRef.current.has(sessionId)) return;
+    kuotaBerjalanRef.current.add(sessionId);
+    setKuotaPerSesi((prev) => ({
+      ...prev,
+      [sessionId]: { ...prev[sessionId], memuat: true, galat: undefined },
+    }));
+    try {
+      const data = await api.providers.oauthSessionQuota(selectedProvider.id, sessionId, refresh);
+      setKuotaPerSesi((prev) => ({ ...prev, [sessionId]: { memuat: false, data } }));
+    } catch {
+      // Kegagalan jaringan/request: DTO kuota tidak tiba sama sekali.
+      // Tampilkan galat lokal yang jujur menggantikan panel — status
+      // gagal DI DALAM DTO (respons 200) ditangani KuotaSesiPanel.
+      setKuotaPerSesi((prev) => ({
+        ...prev,
+        [sessionId]: { ...prev[sessionId], memuat: false, galat: 'Gagal memuat kuota; coba lagi' },
+      }));
+    } finally {
+      kuotaBerjalanRef.current.delete(sessionId);
+    }
+  };
+
+  const handleToggleOAuthSession = async (session: OAuthSession) => {
+    if (!selectedProvider) return;
+    // B-984: pertahanan lapis kedua di belakang tombol sesi yang
+    // nonaktif — tidak ada PUT toggle kedua atas sesi yang sama
+    // selama PUT pertamanya berjalan.
+    if (togglingSessionId === session.id) return;
+    setTogglingSessionId(session.id);
+    try {
+      await api.providers.toggleOAuthSession(selectedProvider.id, session.id, !session.enabled);
+      toast.success(`Akun ${session.account_email} ${!session.enabled ? 'diaktifkan' : 'dialihkan ke Standby'}`, 'Status Akun Diubah');
+      await loadProviderDetails(selectedProvider.id);
+    } catch (err: unknown) {
+      const errMsg = err instanceof Error ? err.message : String(err);
+      toast.error('Gagal mengubah status akun: ' + errMsg);
+    } finally {
+      setTogglingSessionId(null);
+    }
+  };
+
+  const handleDeleteOAuthSession = async (session: OAuthSession) => {
+    if (!selectedProvider) return;
+    // B-1072 (Putaran #20 K-02): lapis 1 dipasang SEBELUM
+    // konfirmasi, pola B-1050 — hapus kedua selagi konfirmasi/
+    // DELETE pertama berjalan tidak membuka konfirmasi tandingan
+    // dan tidak menerbitkan DELETE kedua.
+    if (deletingSessionIdRef.current !== null) return;
+    deletingSessionIdRef.current = session.id;
+    setDeletingSessionId(session.id);
+    try {
+      const confirmed = await confirmModal({
+        title: `Hapus Akun "${session.account_email}"?`,
+        message: 'Sesi OAuth dan kredensial akses untuk akun ini akan dihapus dari pool. Gateway tidak akan lagi menggunakan akun ini.',
+        confirmText: 'Hapus Akun',
+        danger: true,
+      });
+      if (!confirmed) return;
+      await api.providers.deleteOAuthSession(selectedProvider.id, session.id);
+      toast.success(`Akun ${session.account_email} berhasil dihapus dari pool`, 'Akun Dihapus');
+      await loadProviderDetails(selectedProvider.id);
+    } catch (err: unknown) {
+      const errMsg = err instanceof Error ? err.message : String(err);
+      toast.error('Gagal menghapus akun: ' + errMsg);
+    } finally {
+      deletingSessionIdRef.current = null;
+      setDeletingSessionId(null);
+    }
+  };
+
+  const handleCreateKey = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    // B-1044 (Putaran #19): penjaga lapis 1 — submit kedua saat
+    // penyimpanan kredensial pertama berjalan ditolak di handler.
+    if (isSavingKey) return;
+    if (!selectedProvider) return;
+    // B-690 (Fase 35): pertahanan lapis kedua di belakang tombol
+    // submit yang nonaktif — submit formulir inline adalah tulis
+    // yang membawa egress_pool_id pilihan operator; selama
+    // sumber pools terkunci (B-682), pilihan itu bisa berasal
+    // dari daftar basi, jadi tidak ada tulis kredensial dari
+    // formulir ini sama sekali. Pilihan TIDAK dikosongkan
+    // diam-diam: kredensial tersimpan tanpa pool yang operator
+    // kira terpilih adalah sukses yang tidak jujur.
+    if (poolsTerkunci) return;
+    const keyLabel = newKeyForm.label.trim() || (isAntigravity ? 'Token Sesi Antigravity' : inlineAuthTab === 'authlogin' ? 'Kredensial Masuk Auth' : 'Kunci API Utama');
+    const keySecret = inlineAuthTab === 'apikey'
+      ? newKeyForm.api_key.trim()
+      : (authExtractedToken.trim() || authFallbackInput.trim());
+
+    if (!keySecret) {
+      setGalatSecret('Secret token atau URL redirect / kode otorisasi wajib diisi');
+      toast.error('Secret token atau URL redirect / kode otorisasi wajib diisi', 'Data Kredensial Tidak Lengkap');
+      return;
+    }
+    setGalatSecret(null);
+
+    setIsSavingKey(true);
+    try {
+      if (isAntigravity) {
+        const oauthRes = await api.providers.oauthExchange(selectedProvider.id, {
+          code: keySecret,
+          egress_pool_id: inlineEgressPoolId || undefined,
+        });
+        toast.success(`Akun Google (${oauthRes.account_email || 'Antigravity'}) berhasil dihubungkan ke pool! Segarkan-otomatis aktif.`, 'Akun Dihubungkan');
+      } else {
+        await api.credentials.create(selectedProvider.id, {
+          label: keyLabel,
+          api_key: keySecret,
+          egress_pool_id: inlineEgressPoolId || undefined,
+        });
+        toast.success('Kredensial berhasil ditambahkan dengan enkripsi AES-256-GCM', 'Kredensial Ditambahkan');
+      }
+      resetInlineForm();
+      await loadProviderDetails(selectedProvider.id);
+    } catch (err: unknown) {
+      const errMsg = err instanceof Error ? err.message : String(err);
+      toast.error('Gagal menambahkan kredensial: ' + errMsg);
+    } finally {
+      setIsSavingKey(false);
+    }
+  };
+
+  const formatExpiry = (expiresAtStr?: string) => {
+    if (!expiresAtStr) return null;
+    const expiresAt = new Date(expiresAtStr).getTime();
+    // B-967: nilai terhadap state detak `sekarang`, bukan Date.now()
+    // sesaat — lencana berubah status saat detak melewati kedaluwarsa.
+    const diffMs = expiresAt - sekarang;
+    if (diffMs <= 0) {
+      return { text: 'Kedaluwarsa (Menunggu Segarkan-Otomatis)', color: 'text-red-400 bg-red-500/10 border-red-500/30' };
+    }
+    const diffMins = Math.round(diffMs / 60000);
+    if (diffMins <= 15) {
+      return { text: `Kedaluwarsa dlm ${diffMins}m (Segera disegarkan)`, color: 'text-amber-400 bg-amber-500/10 border-amber-500/30' };
+    }
+    const hours = Math.floor(diffMins / 60);
+    const mins = diffMins % 60;
+    return {
+      text: hours > 0 ? `Aktif dlm ${hours}j ${mins}m` : `Aktif dlm ${mins}m`,
+      color: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30',
+    };
+  };
+
+  const currentStrategy = selectedProvider?.credential_strategy || 'round_robin';
+
+  return (
+    <div className="space-y-3">
+      {/* Header Row */}
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-bold text-text-primary flex items-center gap-1.5 min-w-0">
+          <KeyRound className="w-3.5 h-3.5 text-accent-text flex-shrink-0" />
+          <span className="truncate">Kredensial & Pool Akun · AES-256-GCM</span>
+        </span>
+        {!isAddingKeyInline && (
+          <button
+            type="button"
+            onClick={() => {
+              setInlineAuthTab(isAntigravity ? 'authlogin' : 'apikey');
+              setNewKeyForm({
+                label: isAntigravity
+                  ? 'Token Sesi Antigravity'
+                  : directCredentials.length === 0 ? 'Kunci API Utama' : `Akun Cadangan #${directCredentials.length + 1}`,
+                api_key: '',
+              });
+              setIsAddingKeyInline(true);
+            }}
+            className="px-2.5 py-1.5 rounded-lg bg-accent text-white font-bold hover:bg-accent-hover transition-colors flex items-center gap-1 text-xs"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>{isAntigravity ? 'Hubungkan Akun Google' : 'Tambah Kunci'}</span>
+          </button>
+        )}
+      </div>
+
+      {/* Universal Credential Strategy Control */}
+      <div className="p-3 rounded-xl border border-border bg-bg-surface-2/60 space-y-2">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Layers className="w-4 h-4 text-accent-text flex-shrink-0" />
+            <div>
+              <span className="text-xs font-bold text-text-primary block">Strategi Rotasi Antar-Akun</span>
+              <span className="text-[10px] text-text-muted">
+                Aturan pemilihan akun / kredensial aktif saat inferensi
+              </span>
+            </div>
+          </div>
+          <div className="flex items-center gap-1 bg-bg-surface p-1 rounded-lg border border-border">
+            <button
+              type="button"
+              aria-pressed={currentStrategy === 'round_robin'}
+              disabled={isUpdatingStrategy}
+              onClick={() => handleStrategyChange('round_robin')}
+              className={`px-2 py-1 rounded-md text-[11px] font-semibold transition-colors flex items-center gap-1.5 ${
+                currentStrategy === 'round_robin'
+                  ? 'bg-accent text-white shadow-sm'
+                  : 'text-text-muted hover:text-white'
+              }`}
+            >
+              <RotateCcw className="w-3 h-3" />
+              Round Robin (50:50)
+            </button>
+            <button
+              type="button"
+              aria-pressed={currentStrategy === 'priority'}
+              disabled={isUpdatingStrategy}
+              onClick={() => handleStrategyChange('priority')}
+              className={`px-2 py-1 rounded-md text-[11px] font-semibold transition-colors flex items-center gap-1.5 ${
+                currentStrategy === 'priority'
+                  ? 'bg-accent text-white shadow-sm'
+                  : 'text-text-muted hover:text-white'
+              }`}
+            >
+              <Sliders className="w-3 h-3" />
+              Priority Failover
+            </button>
+          </div>
+        </div>
+        <p className="text-[11px] text-text-secondary leading-relaxed pl-6">
+          {currentStrategy === 'round_robin'
+            ? 'Round Robin: Permintaan LLM dibagi merata secara bergantian ke seluruh akun aktif untuk memaksimalkan laju permintaan bersamaan.'
+            : 'Priority Failover: Menggunakan Akun Utama terlebih dahulu. Jika kuota habis atau terkena rate limit (429), otomatis beralih ke akun Cadangan.'}
+        </p>
+      </div>
+
+      {/* Form Tambah Kredensial / Akun Baru Inline */}
+      {isAddingKeyInline && (
+        <div className="p-3 rounded-xl border border-accent/40 bg-accent/5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-text-primary">
+              {isAntigravity ? 'Hubungkan Akun Google Antigravity Tambahan' : 'Tambah Kredensial Baru'}
+            </span>
+            <button type="button" onClick={resetInlineForm} className="text-[11px] text-text-muted hover:text-white">Batal</button>
+          </div>
+
+          {/* Mode Switcher Tabs: Hanya untuk Provider Resmi NON-Antigravity */}
+          {!isAntigravity && !isCustomProvider && (
+            <div className="flex border-b border-border/60 gap-3 text-xs">
+              {/* B-952: keadaan sub-tab terumumkan lewat aria-pressed
+                  (pola pemilih strategi di berkas ini), bukan warna saja. */}
+              <button
+                type="button"
+                aria-pressed={inlineAuthTab === 'apikey'}
+                onClick={() => setInlineAuthTab('apikey')}
+                className={`pb-1.5 font-medium transition-colors flex items-center gap-1 ${
+                  inlineAuthTab === 'apikey'
+                    ? 'border-b-2 border-accent text-accent-text font-semibold'
+                    : 'text-text-muted hover:text-white'
+                }`}
+              >
+                <KeyRound className="w-3 h-3" /> Masukkan API Key Manual
+              </button>
+              <button
+                type="button"
+                aria-pressed={inlineAuthTab === 'authlogin'}
+                onClick={() => setInlineAuthTab('authlogin')}
+                className={`pb-1.5 font-medium transition-colors flex items-center gap-1 ${
+                  inlineAuthTab === 'authlogin'
+                    ? 'border-b-2 border-accent text-accent-text font-semibold'
+                    : 'text-text-muted hover:text-white'
+                }`}
+              >
+                <ArrowUpRight className="w-3 h-3" /> Auth Masuk / Salin Redirect URL
+              </button>
+            </div>
+          )}
+
+          {/* Banner Khusus Google Antigravity */}
+          {isAntigravity && (
+            <div className="p-2.5 rounded-lg bg-accent/10 border border-accent/20 text-xs text-text-secondary flex items-start gap-2">
+              <Shield className="w-4 h-4 text-accent-text shrink-0 mt-0.5" />
+              <div>
+                <span className="font-semibold text-text-primary block">Mesin Pertukaran Token OAuth</span>
+                <span className="text-[11px] text-text-muted">
+                  Buka halaman masuk Google di bawah, beri izin, lalu salin seluruh URL redirect browser (mis. http://localhost:4567/?code=...) atau kodenya ke kolom di bawah. Backend Route-X otomatis menukarkan token dan mengaktifkan segarkan-otomatis tanpa input Client ID/Secret.
+                </span>
+              </div>
+            </div>
+          )}
+
+          <form noValidate onSubmit={handleCreateKey} className="space-y-2.5 text-xs">
+            {!isAntigravity && (
+              <div>
+                {/* B-1024: penanda wajib semu dicabut — label memang
+                    opsional-oleh-perilaku (handler mengganti kosong
+                    dengan nama bawaan), jadi '*' dan required dibuang
+                    dan bawaannya dinyatakan di teks bantu. */}
+                <label htmlFor="cred-label" className="block text-[11px] font-medium text-text-secondary mb-1">Label Kredensial</label>
+                <input
+                  id="cred-label"
+                  type="text"
+                  placeholder="mis. Kunci API Utama"
+                  value={newKeyForm.label}
+                  onChange={(e) => setNewKeyForm({ ...newKeyForm, label: e.target.value })}
+                  className="w-full px-2.5 py-1.5 bg-bg-surface border border-border rounded-lg text-text-primary font-mono text-xs placeholder:text-text-muted outline-none focus:border-accent"
+                />
+                <p className="text-[10px] text-text-muted mt-1">
+                  Boleh dikosongkan — nama bawaan akan dipakai otomatis.
+                </p>
+              </div>
+            )}
+
+            {inlineAuthTab === 'apikey' && !isAntigravity ? (
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label htmlFor="cred-secret" className="text-[11px] font-medium text-text-secondary">Secret API Key *</label>
+                  {matchedPreset?.apiKeyHelp && (
+                    <span className="text-[10px] text-accent-text font-mono">{matchedPreset.apiKeyHelp}</span>
+                  )}
+                </div>
+                <div className="relative">
+                  <input
+                    id="cred-secret"
+                    type={showNewKeySecret ? 'text' : 'password'}
+                    required
+                    autoComplete="off"
+                    placeholder={matchedPreset?.apiKeyPlaceholder || 'sk-... atau Secret Key'}
+                    value={newKeyForm.api_key}
+                    onChange={(e) => setNewKeyForm({ ...newKeyForm, api_key: e.target.value })}
+                    aria-invalid={galatSecret ? true : undefined}
+                    aria-describedby={galatSecret ? 'cred-secret-galat' : undefined}
+                    className="w-full px-2.5 py-1.5 pr-9 bg-bg-surface border border-border rounded-lg text-text-primary font-mono text-xs placeholder:text-text-muted outline-none focus:border-accent"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowNewKeySecret(!showNewKeySecret)}
+                    aria-pressed={showNewKeySecret}
+                    aria-label={showNewKeySecret ? "Sembunyikan API key" : "Tampilkan API key"}
+                    className="absolute right-2 top-2 text-text-muted hover:text-white"
+                  >
+                    {showNewKeySecret ? <EyeOff className="w-3.5 h-3.5" aria-hidden="true" /> : <Eye className="w-3.5 h-3.5" aria-hidden="true" />}
+                  </button>
+                </div>
+                {galatSecret && (
+                  <GalatField id="cred-secret-galat" className="text-[11px] text-status-error mt-1">
+                    {galatSecret}
+                  </GalatField>
+                )}
+              </div>
+            ) : (
+              <div className="space-y-2 pt-0.5">
+                {matchedPreset?.authLoginUrl && (
+                  <div className="flex items-center justify-between p-2 rounded-lg bg-bg-surface/80 border border-border/60">
+                    <span className="text-[11px] text-text-secondary truncate">{matchedPreset.authLoginLabel || 'Buka Halaman Masuk'}</span>
+                    <a
+                      href={matchedPreset.authLoginUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="px-2.5 py-1 rounded bg-accent text-white font-semibold text-[11px] flex items-center gap-1 hover:opacity-90 flex-shrink-0"
+                    >
+                      Buka Portal <ExternalLink className="w-3 h-3" />
+                    </a>
+                  </div>
+                )}
+                <p className="text-[11px] text-text-muted">
+                  {matchedPreset?.authInstructions || 'Salin URL redirect / callback atau token yang didapatkan dari portal masuk dan tempelkan ke bawah.'}
+                </p>
+                <div>
+                  <textarea
+                    rows={2}
+                    aria-label="Salin URL redirect atau kode otorisasi"
+                    placeholder="Tempel seluruh URL redirect (misal: http://localhost:4567/?code=...) atau kode di sini…"
+                    value={authFallbackInput}
+                    onChange={(e) => handleInlineFallbackChange(e.target.value)}
+                    aria-invalid={galatSecret ? true : undefined}
+                    aria-describedby={galatSecret ? 'cred-secret-galat' : undefined}
+                    className="w-full px-2.5 py-1.5 bg-bg-surface border border-border rounded-lg text-text-primary font-mono text-xs placeholder:text-text-muted outline-none focus:border-accent"
+                  />
+                  {galatSecret && (
+                    <GalatField id="cred-secret-galat" className="text-[11px] text-status-error mt-1">
+                      {galatSecret}
+                    </GalatField>
+                  )}
+                  {authExtractedToken && (
+                    <div className="mt-1.5 p-1.5 rounded bg-emerald-500/10 border border-emerald-500/30 text-[11px] font-mono text-emerald-400 flex items-center gap-1.5">
+                      <Check className="w-3.5 h-3.5 flex-shrink-0" />
+                      <span className="truncate">
+                        Kode Terdeteksi ({authExtractionHint}):{' '}
+                        <strong className="text-text-primary">
+                          {authExtractedToken.length > 20 ? `${authExtractedToken.slice(0, 8)}...${authExtractedToken.slice(-6)}` : authExtractedToken}
+                        </strong>
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Opsi Jalur Keluar (Egress Proxy) */}
+            <div>
+              <label htmlFor="cred-egress" className="block text-[11px] font-medium text-text-secondary mb-1 flex items-center gap-1">
+                <Globe className="w-3 h-3 text-accent-text" />
+                Jalur Keluar / Proxy Egress (Opsional)
+              </label>
+              <Select
+                id="cred-egress"
+                disabled={poolsTerkunci}
+                value={inlineEgressPoolId}
+                onChange={(val) => setInlineEgressPoolId(val)}
+                placeholder="Ikuti Provider / Langsung (Bawaan)"
+                options={[
+                  { value: '', label: 'Ikuti Provider / Langsung (Bawaan)', description: 'Mengikuti konfigurasi bawaan provider atau koneksi langsung' },
+                  ...egressPools.map((ep) => ({
+                    value: ep.id,
+                    label: `${ep.name} (${ep.kind.toUpperCase()})`,
+                    description: `Protokol: ${ep.kind} · Region: ${ep.region || 'Bawaan'}`,
+                  })),
+                ]}
+              />
+            </div>
+
+            <div className="flex items-center justify-between pt-1">
+              <span className="text-[10px] text-text-muted flex items-center gap-1">
+                <Lock className="w-3 h-3 text-accent-text flex-shrink-0" /> Enkripsi AES-256-GCM
+              </span>
+              <div className="flex gap-1.5">
+                <button type="button" onClick={resetInlineForm} className="px-2.5 py-1.5 text-xs rounded-lg bg-bg-surface-2 text-text-primary border border-border hover:text-white transition-colors">Batal</button>
+                <button type="submit" disabled={isSavingKey || poolsTerkunci} className="px-2.5 py-1.5 text-xs rounded-lg bg-accent text-white font-bold hover:bg-accent-hover transition-colors disabled:opacity-50 flex items-center gap-1">
+                  {isSavingKey ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
+                  {isAntigravity ? 'Verifikasi & Hubungkan Akun' : 'Simpan Kredensial'}
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* POOL 1: OAuth Sessions (Google Antigravity & Multi-Account OAuth) */}
+      {oauthSessions.length > 0 && (
+        <div className="space-y-2">
+          <div className="flex items-center justify-between text-xs px-0.5">
+            <span className="font-semibold text-text-primary flex items-center gap-1.5">
+              <Users className="w-3.5 h-3.5 text-accent-text" />
+              Pool Akun Google ({oauthSessions.length} Terdaftar · {oauthSessions.filter((s) => s.enabled).length} Aktif)
+            </span>
+            <span className="text-[10px] text-emerald-400 flex items-center gap-1 font-mono">
+              <Clock className="w-3 h-3" /> Worker Segarkan-Otomatis (10 mnt)
+            </span>
+          </div>
+
+          <div className="space-y-2">
+            {oauthSessions.map((session, index: number) => {
+              const expiry = formatExpiry(session.expires_at);
+              const isRefreshing = isRefreshingOAuth === session.id;
+              const kuota = kuotaPerSesi[session.id];
+
+              return (
+                // B-1064: baris nonaktif TIDAK lagi diredam opacity-70
+                // utuh (teks redup efektif gugur ke ±3,5:1 di atas latar
+                // drawer). Keadaan nonaktif dikodekan lencana/teks
+                // status; teks token PENUH lulus AA di atas latar
+                // efektif baris: redup ≥5,64:1, sekunder ≥8,50:1
+                // (dikunci kontras-token.spec.ts B-1064). Berlaku juga
+                // untuk baris kredensial langsung nonaktif di bawah.
+                <div
+                  key={session.id}
+                  className={`p-3 rounded-xl border transition-all ${
+                    session.enabled
+                      ? 'border-border bg-bg-surface-2/70 shadow-sm'
+                      : 'border-border/60 bg-bg-surface-2/20'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2.5">
+                    <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                      {/* B-1437: backend tidak pernah menerbitkan avatar_url —
+                          avatar selalu inisial huruf dari email akun. */}
+                      <div className="w-8 h-8 rounded-full bg-accent/20 border border-accent/40 flex items-center justify-center font-bold text-accent-text text-xs shrink-0">
+                        {(session.account_email || 'G')[0].toUpperCase()}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5">
+                          {/* B-998: email sesi terpotong tanpa jalur baca
+                              penuh — nilai penuhnya tidak tampil di mana
+                              pun, jadi span ini membawa title. */}
+                          <span className="font-bold text-text-primary text-xs truncate" title={session.account_email || undefined}>
+                            {session.account_email || 'Akun Google'}
+                          </span>
+                          {session.account_name && (
+                            <span className="text-[10px] text-text-muted truncate hidden sm:inline" title={session.account_name}>
+                              ({session.account_name})
+                            </span>
+                          )}
+                          {currentStrategy === 'priority' && (
+                            <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase ${
+                              credentials.some((c) => c.id === session.credential_id && c.is_primary) ? 'bg-accent/20 text-accent-text border border-accent/40' : 'bg-bg-surface text-text-muted border border-border'
+                            }`}>
+                              {/* B-1255: "Utama" dari penanda seleksi server
+                                  (is_primary pada kredensial sesi ini),
+                                  bukan indeks daftar yang terbaru-dulu.
+                                  B-1293: nomor cadangan dari peringkat
+                                  failover kredensial sesi ini; cadangan
+                                  terakhir adalah hitungan posisional lama,
+                                  hanya untuk sesi yang kredensialnya
+                                  tidak ada pada daftar termuat. */}
+                              {credentials.some((c) => c.id === session.credential_id && c.is_primary)
+                                ? 'Utama'
+                                : `Cadangan #${peringkatCadangan.get(session.credential_id) ?? oauthSessions.slice(0, index + 1).filter((s) => !credentials.some((c) => c.id === s.credential_id && c.is_primary)).length}`}
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1.5 flex-wrap mt-1">
+                          {/* Polesan P-14: lencana status memakai Badge
+                              bersama (dulu buatan tangan di berkas ini). */}
+                          <Badge variant={session.enabled ? 'success' : 'neutral'} dot>
+                            {session.enabled ? 'Aktif' : 'Standby'}
+                          </Badge>
+
+                          {expiry && (
+                            <span className={`px-1.5 py-0.5 rounded text-[10px] font-mono border ${expiry.color}`}>
+                              {expiry.text}
+                            </span>
+                          )}
+
+                          {session.last_refresh_error ? (
+                            <span className="px-1.5 py-0.5 rounded text-[10px] bg-red-500/10 text-red-400 border border-red-500/30 truncate max-w-[200px]" title={session.last_refresh_error}>
+                              Gagal Refresh: {session.last_refresh_error}
+                            </span>
+                          ) : (
+                            <span className="text-[10px] text-text-muted hidden md:inline">
+                              Segarkan-otomatis aktif
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Actions: Standby Toggle, Refresh Now, Delete */}
+                    <div className="flex items-center gap-1 shrink-0 pt-0.5">
+                      <button
+                        type="button"
+                        onClick={() => handleToggleOAuthSession(session)}
+                        disabled={togglingSessionId === session.id}
+                        title={session.enabled ? 'Alihkan ke Standby (Nonaktifkan sementara tanpa menghapus)' : 'Aktifkan Akun'}
+                        aria-label={session.enabled ? "Nonaktifkan akun OAuth ke mode standby" : "Aktifkan akun OAuth"}
+                        className={`p-1.5 rounded-lg border text-xs transition-colors cursor-pointer flex items-center gap-1 disabled:opacity-50 disabled:cursor-not-allowed ${
+                          session.enabled
+                            ? 'bg-bg-surface border-border text-amber-400 hover:bg-amber-500/10 hover:border-amber-500/30'
+                            : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/20'
+                        }`}
+                      >
+                        <Power className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span className="text-[10px] font-medium hidden sm:inline">
+                          {session.enabled ? 'Standby' : 'Aktifkan'}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleRefreshOAuthSession(session.id)}
+                        disabled={isRefreshing}
+                        title="Segarkan token akses OAuth sekarang"
+                        aria-label="Segarkan token akses OAuth sekarang"
+                        className="p-1.5 rounded-lg border border-border bg-bg-surface text-text-muted hover:text-white hover:bg-bg-surface-2 transition-colors cursor-pointer disabled:opacity-50"
+                      >
+                        <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin text-accent-text' : ''}`} aria-hidden="true" />
+                      </button>
+
+                      {/* Kuota: klik pertama memuat (cache backend), sesudah
+                          data tampil tombol yang sama menjadi Segarkan
+                          (refresh=true) — satu tombol, bukan dua. */}
+                      <button
+                        type="button"
+                        onClick={() => void handleMuatKuota(session.id, Boolean(kuota?.data))}
+                        disabled={kuota?.memuat}
+                        title={kuota?.data ? 'Segarkan kuota dari upstream' : 'Lihat kuota akun'}
+                        aria-label={kuota?.data ? `Segarkan kuota akun ${session.account_email}` : `Lihat kuota akun ${session.account_email}`}
+                        className="p-1.5 rounded-lg border border-border bg-bg-surface text-text-muted hover:text-white hover:bg-bg-surface-2 transition-colors cursor-pointer disabled:opacity-50 flex items-center gap-1"
+                      >
+                        {kuota?.memuat ? (
+                          <RefreshCw className="w-3.5 h-3.5 animate-spin text-accent-text" aria-hidden="true" />
+                        ) : (
+                          <Gauge className="w-3.5 h-3.5" aria-hidden="true" />
+                        )}
+                        <span className="text-[10px] font-medium hidden sm:inline">
+                          {kuota?.data ? 'Segarkan' : 'Kuota'}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteOAuthSession(session)}
+                        disabled={deletingSessionId === session.id}
+                        title="Hapus Akun dari Pool"
+                        aria-label="Hapus akun OAuth dari pool"
+                        className="p-1.5 rounded-lg border border-border bg-bg-surface text-text-muted hover:text-red-400 hover:bg-red-500/10 hover:border-red-500/30 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Selector Jalur Keluar (Egress Proxy) */}
+                  <div className="mt-2.5 pt-2 border-t border-border/40 flex flex-col sm:flex-row sm:items-center justify-between text-xs gap-1.5 sm:gap-2">
+                    <span className="text-text-muted text-[11px] flex items-center gap-1 shrink-0">
+                      <Globe className="w-3 h-3 text-accent-text" aria-hidden="true" />
+                      Jalur Keluar (Proxy):
+                    </span>
+                    <div className="w-full sm:w-56 shrink-0" aria-busy={egressPendingId === session.credential_id}>
+                      <Select
+                        disabled={poolsTerkunci}
+                        variant="compact"
+                        aria-label={`Jalur Keluar (Proxy) untuk akun ${session.account_email || 'Akun Google'}`}
+                        value={session.egress_pool_id || ''}
+                        onChange={(val) => handleUpdateAccountEgress(session.credential_id, val || null)}
+                        placeholder="Ikuti Provider / Langsung (Bawaan)"
+                        options={[
+                          { value: '', label: 'Ikuti Provider / Langsung (Bawaan)' },
+                          ...egressPools.map((ep) => ({
+                            value: ep.id,
+                            label: `${ep.name} (${ep.kind.toUpperCase()})`,
+                            description: `Protokol: ${ep.kind} · Region: ${ep.region || 'Bawaan'}`,
+                          })),
+                        ]}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Panel Kuota: seksi di dalam kartu sesi yang sama
+                      (tanpa kartu bertumpuk baru), hanya tampil sesudah
+                      tombol Kuota diklik untuk sesi ini. */}
+                  {kuota && (
+                    <div className="mt-2.5 pt-2.5 border-t border-border/40">
+                      {kuota.galat ? (
+                        <div className="p-2 rounded-lg border text-[11px] leading-relaxed bg-red-500/10 text-red-400 border-red-500/30" role="alert">
+                          {kuota.galat}
+                        </div>
+                      ) : kuota.data ? (
+                        // B-1007: hasil kuota sukses tiba asinkron
+                        // sesudah klik — bungkus panel dalam live
+                        // region sopan (role="status" +
+                        // aria-live="polite", pola B-968) agar
+                        // terumumkan. Cabang galat di atas SUDAH
+                        // role="alert" dan tidak disentuh.
+                        <div role="status" aria-live="polite">
+                          <KuotaSesiPanel data={kuota.data} />
+                        </div>
+                      ) : (
+                        <p role="status" aria-live="polite" className="text-[11px] text-text-muted">Memuat kuota…</p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* POOL 2: Kredensial Standard (Non-OAuth atau API Key Reguler) */}
+      {directCredentials.length > 0 && (
+        <div className="space-y-2">
+          {oauthSessions.length > 0 && (
+            <div className="flex items-center justify-between text-xs px-0.5 pt-2">
+              <span className="font-semibold text-text-primary flex items-center gap-1.5">
+                <KeyRound className="w-3.5 h-3.5 text-accent-text" aria-hidden="true" />
+                API Key Reguler ({directCredentials.length} Kunci · {directCredentials.filter((c) => c.enabled).length} Aktif)
+              </span>
+            </div>
+          )}
+          {directCredentials.map((cred, index: number) => (
+            <div
+              key={cred.id}
+              className={`px-3 py-2 rounded-xl border flex flex-col gap-1.5 transition-all ${
+                cred.enabled
+                  ? 'border-border bg-bg-surface-2/40'
+                  : 'border-border/60 bg-bg-surface-2/15'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                  {/* B-902: kata status titik+teks mengikuti pola lencana
+                      sesi di berkas ini — status tidak lagi warna semata. */}
+                  <Badge variant={cred.enabled ? 'success' : 'neutral'} dot className="shrink-0">
+                    {cred.enabled ? 'Aktif' : 'Standby'}
+                  </Badge>
+                  {/* B-998: label kredensial terpotong tanpa jalur baca
+                      penuh — tidak ada UI ubah label, jadi span ini
+                      membawa title dengan label penuhnya. */}
+                  <span className="font-bold text-text-primary text-xs truncate" title={cred.label}>{cred.label}</span>
+                  {currentStrategy === 'priority' && (
+                    <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase shrink-0 ${
+                      cred.is_primary ? 'bg-accent/20 text-accent-text border border-accent/40' : 'bg-bg-surface text-text-muted border border-border'
+                    }`}>
+                      {/* B-1255: "Utama" dari penanda seleksi server
+                          (is_primary), bukan indeks daftar terbaru-dulu.
+                          B-1293: nomor cadangan dari peringkat failover
+                          (peringkatCadangan), bukan posisi daftar. */}
+                      {cred.is_primary
+                        ? 'Utama'
+                        : `Cadangan #${peringkatCadangan.get(cred.id)}`}
+                    </span>
+                  )}
+                  <span className="text-[11px] text-text-muted font-mono truncate hidden sm:inline">{cred.masked_hint || 'sk-****'}</span>
+                  <button
+                    type="button"
+                    onClick={() => void copyWithFeedback(cred.masked_hint || '', 'Kunci bertopeng disalin', () => tandaiTersalinToken(cred.id))}
+                    aria-label="Salin petunjuk token"
+                    className="text-text-muted hover:text-white flex-shrink-0 min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] flex items-center justify-center cursor-pointer"
+                  >
+                    {copiedTokenId === cred.id ? <Check className="w-3 h-3 text-emerald-400" aria-hidden="true" /> : <Copy className="w-3 h-3" aria-hidden="true" />}
+                  </button>
+                </div>
+                <div className="flex items-center gap-1 flex-shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => handleToggleKey(cred)}
+                    disabled={togglingKeyId === cred.id}
+                    title={cred.enabled ? 'Alihkan ke Standby' : 'Aktifkan'}
+                    aria-label={cred.enabled ? "Nonaktifkan API key ke mode standby" : "Aktifkan API key"}
+                    className={`p-1.5 rounded-md transition-colors cursor-pointer flex items-center gap-1 text-[11px] min-h-[44px] sm:min-h-[36px] min-w-[44px] sm:min-w-0 justify-center disabled:opacity-50 disabled:cursor-not-allowed ${
+                      cred.enabled
+                        ? 'text-amber-400 hover:bg-amber-500/10'
+                        : 'text-emerald-400 hover:bg-emerald-500/10'
+                    }`}
+                  >
+                    <Power className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span className="text-[10px] hidden sm:inline">{cred.enabled ? 'Standby' : 'Aktif'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteKey(cred)}
+                    disabled={deletingKeyId === cred.id}
+                    aria-label="Hapus API key"
+                    className="p-1.5 rounded-md text-text-muted hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+              <div className="pt-1.5 border-t border-border/40 flex flex-col sm:flex-row sm:items-center justify-between text-xs gap-1.5 sm:gap-2">
+                <span className="text-text-muted text-[11px] flex items-center gap-1 shrink-0">
+                  <Globe className="w-3 h-3 text-accent-text" aria-hidden="true" />
+                  Jalur Keluar (Proxy):
+                </span>
+                <div className="w-full sm:w-56 shrink-0" aria-busy={egressPendingId === cred.id}>
+                  <Select
+                    disabled={poolsTerkunci}
+                    variant="compact"
+                    aria-label={`Jalur Keluar (Proxy) untuk kredensial ${cred.label}`}
+                    value={cred.egress_pool_id || ''}
+                    onChange={(val) => handleUpdateAccountEgress(cred.id, val || null)}
+                    placeholder="Ikuti Provider / Langsung (Bawaan)"
+                    options={[
+                      { value: '', label: 'Ikuti Provider / Langsung (Bawaan)' },
+                      ...egressPools.map((ep) => ({
+                        value: ep.id,
+                        label: `${ep.name} (${ep.kind.toUpperCase()})`,
+                        description: `Protokol: ${ep.kind} · Region: ${ep.region || 'Bawaan'}`,
+                      })),
+                    ]}
+                  />
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Empty State */}
+      {directCredentials.length === 0 && oauthSessions.length === 0 && !isAddingKeyInline && (
+        <div className="p-5 rounded-xl border border-dashed border-border text-center space-y-2">
+          <KeyRound className="w-8 h-8 text-text-muted mx-auto" aria-hidden="true" />
+          <p className="text-xs text-text-secondary">
+            {gagalMuat
+              ? 'Kredensial belum dapat dimuat.'
+              : isAntigravity
+                ? 'Belum ada akun Google Antigravity yang terhubung ke pool.'
+                : 'Belum ada kredensial API key untuk provider ini.'}
+          </p>
+          {!gagalMuat && (
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => setIsAddingKeyInline(true)}
+              icon={<Plus className="w-3.5 h-3.5" aria-hidden="true" />}
+              className="min-h-[44px] sm:min-h-[38px]"
+            >
+              {isAntigravity ? 'Hubungkan Akun Google Pertama' : 'Tambah API Key Pertama'}
+            </Button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};

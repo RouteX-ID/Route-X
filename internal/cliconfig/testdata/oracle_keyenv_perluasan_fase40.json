@@ -1,0 +1,247 @@
+[
+  {
+    "id": "E01-kond-bracket",
+    "content": "[[ -f \"$HOME/.routex/key.env\" ]] && . \"$HOME/.routex/key.env\"\n",
+    "memuat": true,
+    "bash": true,
+    "catatan": ""
+  },
+  {
+    "id": "E02-test-source",
+    "content": "test -f \"$HOME/.routex/key.env\" && source \"$HOME/.routex/key.env\"\n",
+    "memuat": true,
+    "bash": true,
+    "catatan": ""
+  },
+  {
+    "id": "E03-or-sesudah-muat",
+    "content": ". \"$HOME/.routex/key.env\" || true\n",
+    "memuat": true,
+    "bash": true,
+    "catatan": ""
+  },
+  {
+    "id": "E04-or-fallback-lain-sukses",
+    "content": ". \"$HOME/other.sh\" || . \"$HOME/.routex/key.env\"\n",
+    "memuat": false,
+    "bash": false,
+    "catatan": ""
+  },
+  {
+    "id": "E05-or-fallback-lain-hilang",
+    "content": ". \"$HOME/tidak-ada.sh\" || . \"$HOME/.routex/key.env\"\n",
+    "memuat": false,
+    "bash": true,
+    "catatan": "Divergensi yang dinyatakan di kop penilai_pemuat.go: perintah titik berargumen dikenal dinilai SUKSES-dikenal, sehingga fallback-nya tidak dihitung. Bash memuat key.env di sini justru karena berkas pertama TIDAK ada; arah selisihnya negatif-palsu jinak (Configure memasang pemuat kanonis di sampingnya — duplikat idempoten), dan bentuk sebaliknya (E04, berkas pertama ada) adalah kelas sukses-tanpa-fungsi yang dibasmi B-762."
+  },
+  {
+    "id": "E06-alih-stdout",
+    "content": ". \"$HOME/.routex/key.env\" >/dev/null\n",
+    "memuat": true,
+    "bash": true,
+    "catatan": ""
+  },
+  {
+    "id": "E07-alih-stderr-fd",
+    "content": ". \"$HOME/.routex/key.env\" 2>/dev/null\n",
+    "memuat": true,
+    "bash": true,
+    "catatan": ""
+  },
+  {
+    "id": "E08-alih-stdin",
+    "content": ". \"$HOME/.routex/key.env\" </dev/null\n",
+    "memuat": true,
+    "bash": true,
+    "catatan": ""
+  },
+  {
+    "id": "E09-var-D-kuotip",
+    "content": "D=\"$HOME/.routex\"\n. \"$D/key.env\"\n",
+    "memuat": false,
+    "bash": true,
+    "catatan": "Batas yang dinyatakan sejak Fase 39: ekspansi variabel selain $HOME/${HOME}/~ tidak dinilai (kata takDikenal) — bash memuat lewat $D yang didefinisikan di berkas yang sama; arahnya negatif-palsu jinak."
+  },
+  {
+    "id": "E10-var-D-brace",
+    "content": "D=\"$HOME/.routex\"\n. \"${D}/key.env\"\n",
+    "memuat": false,
+    "bash": true,
+    "catatan": "Batas yang sama dengan E09 untuk ejaan ${D}."
+  },
+  {
+    "id": "E11-fungsi-transitif-dipanggil",
+    "content": "f() { . \"$HOME/.routex/key.env\"; }\ng() { f; }\ng\n",
+    "memuat": true,
+    "bash": true,
+    "catatan": ""
+  },
+  {
+    "id": "E12-fungsi-transitif-tak-dipanggil",
+    "content": "f() { . \"$HOME/.routex/key.env\"; }\ng() { f; }\n",
+    "memuat": false,
+    "bash": false,
+    "catatan": ""
+  },
+  {
+    "id": "E13-eval-langsung",
+    "content": "eval \". \\\"$HOME/.routex/key.env\\\"\"\n",
+    "memuat": true,
+    "bash": true,
+    "catatan": ""
+  },
+  {
+    "id": "E14-eval-cat",
+    "content": "eval \"$(cat \"$HOME/.routex/muat.txt\")\"\n",
+    "memuat": false,
+    "bash": true,
+    "catatan": "Batas B-764 yang dinyatakan: eval berargumen dinamis ($(…)) tak terputuskan statis — bash memuat isi berkas yang dibaca $(cat …); hanya eval berargumen string harfiah yang dikenal yang ditokenisasi ulang (E13 sepakat)."
+  },
+  {
+    "id": "E15-backslash-dalam-kuotip-ganda",
+    "content": ". \"$HOME/.routex/key.\\\nenv\"\n",
+    "memuat": true,
+    "bash": true,
+    "catatan": ""
+  },
+  {
+    "id": "E16-backslash-dalam-kuotip-tunggal",
+    "content": ". '.routex/key.\\\nenv'\n",
+    "memuat": false,
+    "bash": false,
+    "catatan": ""
+  },
+  {
+    "id": "E17-komentar-sesudah-titik-koma",
+    "content": ". \"$HOME/.routex/key.env\"; # muat kunci di sini\n",
+    "memuat": true,
+    "bash": true,
+    "catatan": ""
+  },
+  {
+    "id": "E18-komentar-antara-perintah",
+    "content": "export TAHAP=awal\n# . ini hanya komentar, bukan pemuat\n. \"$HOME/.routex/key.env\"\n",
+    "memuat": true,
+    "bash": true,
+    "catatan": ""
+  },
+  {
+    "id": "E19-crlf-campuran-pemuat-LF",
+    "content": "export A=1\r\n. \"$HOME/.routex/key.env\"\nexport B=2\r\n",
+    "memuat": true,
+    "bash": true,
+    "catatan": ""
+  },
+  {
+    "id": "E20-crlf-campuran-pemuat-CRLF",
+    "content": "export A=1\n. \"$HOME/.routex/key.env\"\r\nexport B=2\n",
+    "memuat": false,
+    "bash": false,
+    "catatan": ""
+  },
+  {
+    "id": "E21-if-benar",
+    "content": "if true; then . \"$HOME/.routex/key.env\"; fi\n",
+    "memuat": true,
+    "bash": true,
+    "catatan": ""
+  },
+  {
+    "id": "E22-if-salah",
+    "content": "if false; then . \"$HOME/.routex/key.env\"; fi\n",
+    "memuat": false,
+    "bash": false,
+    "catatan": ""
+  },
+  {
+    "id": "E23-while-salah",
+    "content": "while false; do . \"$HOME/.routex/key.env\"; done\n",
+    "memuat": false,
+    "bash": false,
+    "catatan": ""
+  },
+  {
+    "id": "E24-until-benar",
+    "content": "until true; do . \"$HOME/.routex/key.env\"; done\n",
+    "memuat": false,
+    "bash": false,
+    "catatan": ""
+  },
+  {
+    "id": "E25-for-satu",
+    "content": "for i in 1; do . \"$HOME/.routex/key.env\"; done\n",
+    "memuat": true,
+    "bash": true,
+    "catatan": ""
+  },
+  {
+    "id": "E26-while-jalan-sekali",
+    "content": "n=0\nwhile [ \"$n\" -lt 1 ]; do . \"$HOME/.routex/key.env\"; n=1; done\n",
+    "memuat": true,
+    "bash": true,
+    "catatan": ""
+  },
+  {
+    "id": "E27-negasi-ganda",
+    "content": "! ! . \"$HOME/.routex/key.env\"\n",
+    "memuat": true,
+    "bash": true,
+    "catatan": ""
+  },
+  {
+    "id": "E28-builtin-source",
+    "content": "builtin source \"$HOME/.routex/key.env\"\n",
+    "memuat": true,
+    "bash": true,
+    "catatan": ""
+  },
+  {
+    "id": "E29-alih-depan-fd",
+    "content": "2>/dev/null . \"$HOME/.routex/key.env\"\n",
+    "memuat": true,
+    "bash": true,
+    "catatan": ""
+  },
+  {
+    "id": "E30-alih-depan-pol",
+    "content": ">/dev/null . \"$HOME/.routex/key.env\"\n",
+    "memuat": true,
+    "bash": true,
+    "catatan": ""
+  },
+  {
+    "id": "E31-heredoc-badan-pemuat",
+    "content": "cat <<EOF\n. \"$HOME/.routex/key.env\"\nEOF\n",
+    "memuat": false,
+    "bash": false,
+    "catatan": ""
+  },
+  {
+    "id": "E32-heredoc-lalu-pemuat",
+    "content": "cat <<EOF\nteks biasa saja\nEOF\n. \"$HOME/.routex/key.env\"\n",
+    "memuat": true,
+    "bash": true,
+    "catatan": ""
+  },
+  {
+    "id": "E33-and-gagal",
+    "content": "false && . \"$HOME/.routex/key.env\"\n",
+    "memuat": false,
+    "bash": false,
+    "catatan": ""
+  },
+  {
+    "id": "E34-or-benar",
+    "content": "true || . \"$HOME/.routex/key.env\"\n",
+    "memuat": false,
+    "bash": false,
+    "catatan": ""
+  },
+  {
+    "id": "E35-for-kosong",
+    "content": "for i in; do . \"$HOME/.routex/key.env\"; done\n",
+    "memuat": false,
+    "bash": false,
+    "catatan": ""
+  }
+]

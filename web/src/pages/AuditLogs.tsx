@@ -1,0 +1,428 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { api } from '../api/client';
+import type { AuditLogEntry } from '../types';
+import { getErrorMessage } from '../utils/error';
+import { DataTableShell, kelasSelKepala, kelasSelIsi } from '../components/common/DataTableShell';
+import { Button } from '../components/common/Button';
+import { PageHeader } from '../components/common/PageHeader';
+import { QueryError } from '../components/common/QueryError';
+import { PenandaDataTerakhir } from '../components/common/PenandaDataTerakhir';
+import { EmptyState } from '../components/common/EmptyState';
+import { Skeleton } from '../components/common/Skeleton';
+import { keadaanMuat } from '../lib/keadaanMuat';
+import { formatTanggalWaktu } from '../lib/formatWaktu';
+import { labelPeran, labelAksiAudit, labelSumberDayaAudit } from '../lib/labelStatus';
+import { Drawer } from '../components/common/Drawer';
+import { RefreshCw, ScrollText, Search } from 'lucide-react';
+
+// Halaman Log Audit (B-108): endpoint GET /api/admin/system/audit-logs dan
+// klien `api.system.auditLogs` sudah lama ada, tetapi tidak ada UI yang
+// mengonsumsinya — jejak audit hanya bisa dibaca lewat API mentah.
+//
+// Filter yang ditawarkan persis yang didukung handler-nya: `action`
+// (kecocokan persis), `resource_type` (kecocokan persis),
+// `actor_user_id` (UUID pelaku, kecocokan persis — dihubungkan handler
+// pada B-139), dan rentang waktu (`window` atau `from` eksplisit).
+
+type JendelaAudit = '24h' | '7d' | '30d' | 'semua';
+
+const PILIHAN_JENDELA: Array<{ nilai: JendelaAudit; label: string }> = [
+  { nilai: '24h', label: '24 Jam' },
+  { nilai: '7d', label: '7 Hari' },
+  { nilai: '30d', label: '30 Hari' },
+  { nilai: 'semua', label: 'Semua Waktu' },
+];
+
+// Awal rentang untuk pilihan "Semua Waktu": dikirim sebagai from eksplisit
+// agar backend tidak diam-diam memakai bawaan 24 jamnya (pola yang sama
+// dengan halaman Permintaan).
+const AWAL_SEMUA_WAKTU = '1970-01-01T00:00:00Z';
+
+// P-01: format waktu kini dari formatter terpusat id-ID 24 jam
+// (lib/formatWaktu) — sebelumnya locale bawaan peramban (en-US).
+const formatWaktu = formatTanggalWaktu;
+
+const labelAktor = (e: AuditLogEntry): string =>
+  e.actor_email || e.actor_user_id || 'Sistem / tidak tercatat';
+
+export const AuditLogs: React.FC = () => {
+  const [entries, setEntries] = useState<AuditLogEntry[]>([]);
+  const [nextCursor, setNextCursor] = useState<string | undefined>();
+  const [jendela, setJendela] = useState<JendelaAudit>('24h');
+  const [aksi, setAksi] = useState('');
+  const [jenisSumberDaya, setJenisSumberDaya] = useState('');
+  const [aktor, setAktor] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [selected, setSelected] = useState<AuditLogEntry | null>(null);
+
+  // Penjaga race daftar: abaikan respons basi bila filter sudah berganti.
+  const listReqRef = useRef(0);
+
+  const loadEntries = async (cursor?: string) => {
+    const reqId = ++listReqRef.current;
+    if (cursor) setIsLoadingMore(true);
+    else setIsLoading(true);
+    try {
+      const params: Record<string, string> = {};
+      // R-08 (Polesan #3): ukuran muat disamakan dengan Permintaan
+      // (25 per muat) — sebelumnya halaman ini memakai bawaan
+      // server 50 sehingga pola muat antarpermukaan tak seragam.
+      // Endpoint sudah menghormati parameter limit.
+      params.limit = '25';
+      if (cursor) params.cursor = cursor;
+      if (jendela === 'semua') params.from = AWAL_SEMUA_WAKTU;
+      else params.window = jendela;
+      if (aksi.trim()) params.action = aksi.trim();
+      if (jenisSumberDaya.trim()) params.resource_type = jenisSumberDaya.trim();
+      if (aktor.trim()) params.actor_user_id = aktor.trim();
+
+      const res = await api.system.auditLogs(params);
+      if (listReqRef.current !== reqId) return;
+      if (cursor) {
+        setEntries((prev) => [...prev, ...(res.items || [])]);
+      } else {
+        setEntries(res.items || []);
+      }
+      setNextCursor(res.next_cursor);
+      setLoadError(null);
+    } catch (err: unknown) {
+      if (listReqRef.current !== reqId) return;
+      setLoadError(getErrorMessage(err, 'Gagal memuat log audit.'));
+    } finally {
+      if (listReqRef.current === reqId) {
+        setIsLoading(false);
+        setIsLoadingMore(false);
+      }
+    }
+  };
+
+  // Muat ulang dari halaman pertama setiap kali jendela berubah; filter
+  // teks diterapkan lewat tombol Terapkan Filter / Enter (bukan per ketik)
+  // karena keduanya kecocokan persis di backend.
+  useEffect(() => {
+    void loadEntries();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [jendela]);
+
+  const terapkanFilter = () => {
+    void loadEntries();
+  };
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        description="Jejak aksi administratif pada panel ini: siapa melakukan apa, pada sumber daya mana, dan kapan. Data dibaca dari endpoint audit yang sama yang dicatat setiap mutasi admin."
+        actions={
+          <Button
+            variant="secondary"
+            size="sm"
+            className="min-h-[36px]"
+            onClick={() => void loadEntries()}
+            isLoading={isLoading}
+            icon={<RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />}
+          >
+            Segarkan
+          </Button>
+        }
+      />
+
+      {/* Bilah filter: jendela waktu + kecocokan persis aksi & jenis sumber daya */}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
+        <div
+          role="group"
+          aria-label="Pilih rentang waktu log audit"
+          className="flex items-center overflow-x-auto max-w-full bg-bg-surface-1 p-0.5 rounded-md border border-border text-[11px] font-mono scrollbar-none self-start"
+        >
+          {PILIHAN_JENDELA.map((p) => (
+            <button
+              key={p.nilai}
+              type="button"
+              onClick={() => setJendela(p.nilai)}
+              aria-pressed={jendela === p.nilai}
+              className={`px-2.5 py-1 min-h-[28px] rounded transition-colors whitespace-nowrap focus:outline-none focus-visible:ring-1 focus-visible:ring-accent cursor-pointer ${
+                jendela === p.nilai
+                  ? 'bg-bg-surface-2 text-accent-text font-medium border border-accent/30'
+                  : 'text-text-secondary hover:text-white'
+              }`}
+            >
+              {p.label}
+            </button>
+          ))}
+        </div>
+
+        <form
+          className="flex flex-col sm:flex-row gap-2 flex-1"
+          onSubmit={(e) => {
+            e.preventDefault();
+            terapkanFilter();
+          }}
+        >
+          <label className="flex-1">
+            <span className="sr-only">Filter aksi (kecocokan persis)</span>
+            <input
+              type="text"
+              value={aksi}
+              onChange={(e) => setAksi(e.target.value)}
+              placeholder="provider.create"
+              className="input-ringkas min-h-[34px] w-full bg-bg-surface-1 border border-border rounded-md px-3 py-1.5 sm:py-2 text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+            />
+          </label>
+          <label className="flex-1">
+            <span className="sr-only">Filter jenis sumber daya (kecocokan persis)</span>
+            <input
+              type="text"
+              value={jenisSumberDaya}
+              onChange={(e) => setJenisSumberDaya(e.target.value)}
+              placeholder="provider"
+              className="input-ringkas min-h-[34px] w-full bg-bg-surface-1 border border-border rounded-md px-3 py-1.5 sm:py-2 text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+            />
+          </label>
+          <label className="flex-1">
+            <span className="sr-only">Filter aktor (ID pengguna, kecocokan persis)</span>
+            <input
+              type="text"
+              value={aktor}
+              onChange={(e) => setAktor(e.target.value)}
+              placeholder="UUID pengguna"
+              className="input-ringkas min-h-[34px] w-full bg-bg-surface-1 border border-border rounded-md px-3 py-1.5 sm:py-2 text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+            />
+          </label>
+          <Button
+            variant="secondary"
+            size="sm"
+            type="submit"
+            icon={<Search className="w-3.5 h-3.5" aria-hidden="true" />}
+            className="min-h-[36px]"
+          >
+            Terapkan Filter
+          </Button>
+        </form>
+      </div>
+
+      {/* B04: pola baku galat — QueryError sebaris + penanda data
+          terakhir; daftar lama TIDAK di-unmount saat muat-ulang
+          gagal (samakan Requests). */}
+      {loadError && (
+        <QueryError message={loadError} onRetry={() => void loadEntries()} />
+      )}
+      {loadError != null && entries.length > 0 && <PenandaDataTerakhir />}
+
+      {/* B-1006: pengumum live sopan JUMLAH hasil filter log audit
+          — pola B-970 di Requests: role="status" +
+          aria-live="polite" sr-only; daftarnya sendiri bukan live
+          region agar tidak bising. */}
+      <span role="status" aria-live="polite" className="sr-only">
+        {isLoading
+          ? 'Memuat hasil filter log audit…'
+          : `${entries.length} catatan audit ditampilkan.`}
+      </span>
+
+      {entries.length > 0 ? (
+        // B-1631 (arahan Arpay): SATU box samar membungkus
+        // KESELURUHAN hasil log — tabel desktop + daftar ponsel +
+        // baris muat-lebih — bukan box per entri log.
+        <div className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">
+          {/* Tabel dari sm ke atas; di bawah itu daftar kartu mobile. */}
+          <DataTableShell testId="tabel-log-audit" className="hidden sm:block">
+            <thead>
+              <tr className="border-b border-border/60">
+                <th scope="col" className={kelasSelKepala}>Waktu</th>
+                <th scope="col" className={kelasSelKepala}>Aktor</th>
+                <th scope="col" className={kelasSelKepala}>Aksi</th>
+                <th scope="col" className={kelasSelKepala}>Sumber Daya</th>
+                <th scope="col" className={kelasSelKepala}>IP</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border/50">
+              {entries.map((e) => (
+                <tr key={e.id} className="hover:bg-bg-surface-2/50">
+                  <td className={`${kelasSelIsi} whitespace-nowrap text-text-secondary`}>
+                    {formatWaktu(e.occurred_at)}
+                  </td>
+                  <td className={kelasSelIsi}>
+                    <span className="block max-w-[220px] truncate text-text-primary" title={labelAktor(e)}>
+                      {labelAktor(e)}
+                    </span>
+                    {e.actor_role && (
+                      <span className="block text-[10px] text-text-muted font-mono">{labelPeran(e.actor_role)}</span>
+                    )}
+                  </td>
+                  <td className={kelasSelIsi}>
+                    {/* W3-14: detail dibuka lewat tombol teks di
+                        dalam sel agar tercapai keyboard. Q-10: teks
+                        tombol adalah label Indonesia; nilai enum
+                        mentah (kunci filter persis) tetap tampil
+                        sebagai subteks mono di bawahnya. */}
+                    <button
+                      type="button"
+                      onClick={() => setSelected(e)}
+                      aria-label={`Lihat detail catatan audit ${e.action}`}
+                      className="text-text-primary hover:text-accent-text hover:underline underline-offset-2 cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent rounded text-left"
+                    >
+                      {labelAksiAudit(e.action)}
+                    </button>
+                    {labelAksiAudit(e.action) !== e.action && (
+                      <span className="block text-[10px] text-text-muted font-mono">{e.action}</span>
+                    )}
+                  </td>
+                  <td className={kelasSelIsi}>
+                    {/* Q-10: jenis sumber daya berlabel Indonesia,
+                        nilai mentah tetap terlihat sebagai subteks. */}
+                    <span className="text-text-secondary">{labelSumberDayaAudit(e.resource_type)}</span>
+                    {labelSumberDayaAudit(e.resource_type) !== e.resource_type && (
+                      <span className="block text-[10px] text-text-muted font-mono">{e.resource_type}</span>
+                    )}
+                    {e.resource_id && (
+                      <span className="block max-w-[200px] truncate text-[10px] text-text-muted font-mono" title={e.resource_id}>
+                        {e.resource_id}
+                      </span>
+                    )}
+                  </td>
+                  <td className={`${kelasSelIsi} font-mono text-text-secondary`}>{e.ip || '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </DataTableShell>
+
+          {/* B07: padanan mobile <sm meniru resep kartu Users —
+              waktu + aksi sebagai judul, aktor/IP sebagai meta. */}
+          <div className="sm:hidden divide-y divide-border/60">
+            {entries.map((e) => (
+              <div key={e.id} className="py-3 space-y-1">
+                <div className="flex items-baseline justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSelected(e)}
+                    aria-label={`Lihat detail catatan audit ${e.action}`}
+                    className="py-1.5 -my-1.5 text-xs font-semibold text-text-primary hover:text-accent-text hover:underline underline-offset-2 cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent rounded text-left truncate"
+                  >
+                    {labelAksiAudit(e.action)}
+                  </button>
+                  <span className="text-[11px] text-text-muted whitespace-nowrap shrink-0">
+                    {formatWaktu(e.occurred_at)}
+                  </span>
+                </div>
+                <p className="text-[11px] text-text-secondary truncate">
+                  {labelAktor(e)}
+                  {e.actor_role ? ` · ${labelPeran(e.actor_role)}` : ''} · {labelSumberDayaAudit(e.resource_type)}
+                  {e.resource_id ? ` · ${e.resource_id}` : ''}
+                </p>
+                <p className="text-[11px] text-text-muted font-mono">IP {e.ip || '—'}</p>
+              </div>
+            ))}
+          </div>
+
+          {nextCursor && (
+            <div className="p-3 border-t border-border/60 flex justify-center">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => void loadEntries(nextCursor)}
+                isLoading={isLoadingMore}
+              >
+                Muat Lebih Banyak…
+              </Button>
+            </div>
+          )}
+        </div>
+      ) : isLoading ? (
+        // W3-13/B06: skeleton baris tabel, bukan teks polos.
+        <div className="animate-pulse divide-y divide-border/60" role="status" aria-label="Memuat log audit">
+          {[...Array(4)].map((_, i) => (
+            <div key={i} className="flex items-center gap-4 py-3">
+              <Skeleton className="h-3.5 w-24 shrink-0" />
+              <Skeleton className="h-3.5 flex-1" />
+              <Skeleton className="h-3.5 w-20 shrink-0" />
+              <Skeleton className="h-3.5 w-16 shrink-0 hidden sm:block" />
+            </div>
+          ))}
+        </div>
+      ) : keadaanMuat({ memuat: isLoading, gagal: loadError != null, jumlah: entries.length }) === 'gagal' ? (
+        <div className="py-12 px-4 text-center space-y-3">
+          <ScrollText className="w-8 h-8 mx-auto text-text-muted/40" aria-hidden="true" />
+          {/* B-865: judul blok keadaan = h3, sejajar judul keadaan Egress. */}
+          <h3 className="text-sm font-semibold text-text-primary">Catatan audit belum dapat dimuat</h3>
+          <p className="text-xs text-text-muted max-w-sm mx-auto">
+            Daftar catatan audit belum terukur karena muatan gagal. Gunakan tombol coba lagi di pesan galat di atas.
+          </p>
+        </div>
+      ) : (
+        <EmptyState
+          icon={<ScrollText className="w-5 h-5" aria-hidden="true" />}
+          title="Belum ada catatan audit"
+          description="Tidak ada catatan audit pada rentang dan filter ini. Coba rentang waktu yang lebih panjang atau longgarkan filter."
+        />
+      )}
+
+      {/* Detail satu catatan: metadata lengkap lewat drawer (Calm Console) */}
+      <Drawer
+        isOpen={selected !== null}
+        onClose={() => setSelected(null)}
+        title="Detail Catatan Audit"
+        subtitle={selected ? formatWaktu(selected.occurred_at) : undefined}
+        lebar="standar"
+      >
+        {selected && (
+          <dl className="space-y-3 text-xs">
+            <div>
+              <dt className="text-text-muted font-mono text-[10px] uppercase tracking-wide">Aksi</dt>
+              <dd className="mt-0.5 text-text-primary break-all">
+                {labelAksiAudit(selected.action)}
+                {labelAksiAudit(selected.action) !== selected.action && (
+                  <span className="block font-mono text-[11px] text-text-muted">{selected.action}</span>
+                )}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-text-muted font-mono text-[10px] uppercase tracking-wide">Aktor</dt>
+              <dd className="mt-0.5 text-text-primary break-all">
+                {labelAktor(selected)}
+                {selected.actor_role ? ` · ${labelPeran(selected.actor_role)}` : ''}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-text-muted font-mono text-[10px] uppercase tracking-wide">Sumber Daya</dt>
+              <dd className="mt-0.5 text-text-primary break-all">
+                {labelSumberDayaAudit(selected.resource_type)}
+                {labelSumberDayaAudit(selected.resource_type) !== selected.resource_type && (
+                  <span className="font-mono text-[11px] text-text-muted"> ({selected.resource_type})</span>
+                )}
+                {selected.resource_id ? ` · ${selected.resource_id}` : ''}
+              </dd>
+            </div>
+            {selected.ip && (
+              <div>
+                <dt className="text-text-muted font-mono text-[10px] uppercase tracking-wide">Alamat IP</dt>
+                <dd className="mt-0.5 font-mono text-text-primary">{selected.ip}</dd>
+              </div>
+            )}
+            {selected.request_id && (
+              <div>
+                <dt className="text-text-muted font-mono text-[10px] uppercase tracking-wide">ID Permintaan</dt>
+                <dd className="mt-0.5 font-mono text-text-primary break-all">{selected.request_id}</dd>
+              </div>
+            )}
+            {selected.user_agent && (
+              <div>
+                <dt className="text-text-muted font-mono text-[10px] uppercase tracking-wide">User Agent</dt>
+                <dd className="mt-0.5 text-text-secondary break-all">{selected.user_agent}</dd>
+              </div>
+            )}
+            {selected.metadata && Object.keys(selected.metadata).length > 0 && (
+              <div>
+                <dt className="text-text-muted font-mono text-[10px] uppercase tracking-wide">Metadata</dt>
+                <dd className="mt-0.5">
+                  <pre className="bg-bg-surface-2/60 border border-border/60 rounded-md p-3 font-mono text-[11px] text-text-secondary overflow-x-auto whitespace-pre-wrap break-all">
+                    {JSON.stringify(selected.metadata, null, 2)}
+                  </pre>
+                </dd>
+              </div>
+            )}
+          </dl>
+        )}
+      </Drawer>
+    </div>
+  );
+};

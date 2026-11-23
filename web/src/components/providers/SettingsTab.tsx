@@ -1,0 +1,411 @@
+import React, { useEffect, useState } from 'react';
+import type { Provider, EgressPool } from '../../types';
+import type { api as apiClient } from '../../api/client';
+import { Button } from '../common/Button';
+import { GalatField } from '../common/GalatField';
+import { Toggle } from '../common/Toggle';
+import { InputBilangan } from '../common/InputBilangan';
+import { Tooltip } from '../common/Tooltip';
+import { Globe, Trash2, Check, AlertTriangle } from 'lucide-react';
+
+export interface SettingsTabProps {
+  selectedProvider: Provider | null;
+  isManualProvider: boolean;
+  egressPools: EgressPool[];
+  // B-682 (Fase 34): sumber egressPools sedang gagal dimuat
+  // (basi atau belum terukur) — klik kartu jalur egress adalah
+  // TULIS LANGSUNG (providers.update seketika), jadi selama
+  // sumbernya gagal seluruh kartu jalur egress dinonaktifkan,
+  // sejajar gerbang B-488 pada modal buat provider.
+  poolsTerkunci?: boolean;
+  // B-987: preset jalur egress yang sedang dipilih (PUT berjalan)
+  // — id pool, atau 'direct' untuk Direct (Tanpa Proxy);
+  // diteruskan induk (Providers). Selama ada preset pending
+  // seluruh ubin ber-aria-disabled dan diam (klik + keyboard),
+  // mengikuti pola penjaga per-item.
+  selectingProxyPresetId?: string | null;
+  handleSelectProxyPreset: (poolId: string | null, poolName: string) => void | Promise<void>;
+  handleDeleteProvider: (provider: Provider) => void | Promise<void>;
+  // B-1072 (Putaran #20 K-02): provider yang sedang dihapus
+  // (konfirmasi/DELETE berjalan) — diteruskan induk (Providers)
+  // yang memiliki handler-nya; tombol Hapus provider nonaktif
+  // selama pending, mengikuti pola selectingProxyPresetId.
+  deletingProviderId?: string | null;
+  loadData: () => Promise<void>;
+  handleOpenDrawer: (prov: Provider, tab?: 'models' | 'credentials' | 'settings') => void;
+  toast: {
+    success: (msg: string, title?: string) => void;
+    error: (msg: string, title?: string) => void;
+    info?: (msg: string) => void;
+  };
+  api: typeof apiClient;
+  // B-1053 (Putaran #19 K-12): laporan keadaan kotor form
+  // konfigurasi ke induk (Providers) — drawer yang menaungi tab
+  // ini memakai laporan ini untuk penjaga tutupnya, karena tab
+  // tidak memiliki kendali tutup sendiri.
+  onKotorChange?: (kotor: boolean) => void;
+}
+
+export const SettingsTab: React.FC<SettingsTabProps> = ({
+  selectedProvider,
+  isManualProvider,
+  egressPools,
+  poolsTerkunci = false,
+  selectingProxyPresetId = null,
+  handleSelectProxyPreset,
+  handleDeleteProvider,
+  deletingProviderId = null,
+  loadData,
+  handleOpenDrawer,
+  toast,
+  api,
+  onKotorChange,
+}) => {
+  const [configForm, setConfigForm] = useState({
+    display_name: selectedProvider?.display_name || '',
+    base_url: selectedProvider?.base_url || '',
+    // ?? bukan || (audit3 V-FF-02): prioritas 0 SAH di server (rentang
+    // 0..100000) dan tidak boleh berubah menjadi 100 hanya karena falsy.
+    priority: selectedProvider?.priority ?? 100,
+    weight: selectedProvider?.weight ?? 100,
+  });
+  const [isSavingConfig, setIsSavingConfig] = useState(false);
+  // B-1267: sakelar mitigasi Antigravity adalah TULIS LANGSUNG
+  // (providers.update seketika), sejajar kartu jalur egress di bawah —
+  // bukan bagian form konfigurasi, karena form itu hanya tampil untuk
+  // provider manual sedangkan provider Antigravity lahir dari OAuth.
+  const [menyimpanSystemAsUser, setMenyimpanSystemAsUser] = useState(false);
+  // B-1043 (Putaran #19): galat validasi klien per-field (pola
+  // GalatField B-812, mencerminkan aturan field yang sama di
+  // CreateProviderModal/providerMatching) + galat server yang kini
+  // menetap inline di form, bukan hanya toast sesaat.
+  const [galatNamaTampilan, setGalatNamaTampilan] = useState<string | null>(null);
+  const [galatBaseUrl, setGalatBaseUrl] = useState<string | null>(null);
+  const [galatSimpan, setGalatSimpan] = useState<string | null>(null);
+
+  // B-987: ada preset jalur egress yang sedang dipilih (PUT
+  // berjalan) — seluruh ubin preset diam (klik + keyboard) sampai
+  // pemilihan itu selesai; keadaan visual ubin tidak berubah.
+  const presetSedangDipilih = selectingProxyPresetId != null;
+
+  // Form hanya diinisialisasi ulang saat provider yang DIPILIH berganti
+  // (audit F7), bukan setiap identitas objek selectedProvider berubah
+  // karena refetch — kalau tidak, edit yang belum disimpan selalu hilang
+  // sebelum operator sempat menekan Simpan.
+  const prevProviderIdRef = React.useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (selectedProvider && prevProviderIdRef.current !== selectedProvider.id) {
+      prevProviderIdRef.current = selectedProvider.id;
+      setConfigForm({
+        display_name: selectedProvider.display_name || '',
+        base_url: selectedProvider.base_url || '',
+        priority: selectedProvider.priority ?? 100,
+        weight: selectedProvider.weight ?? 100,
+      });
+    }
+  }, [selectedProvider]);
+
+  const handleSaveConfig = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    // B-1044 (Putaran #19): penjaga lapis 1 di kepala handler.
+    if (isSavingConfig) return;
+    if (!selectedProvider) return;
+
+    // B-1043: validasi klien sebelum PUT — nama tampilan dan base URL
+    // kosong/tidak sah ditolak di sini dan submit tidak sah tidak
+    // memanggil API sama sekali, sama seperti modal buat provider.
+    const namaTampilan = configForm.display_name.trim();
+    const baseUrl = configForm.base_url.trim();
+    const galatNama = namaTampilan ? null : 'Nama tampilan provider wajib diisi.';
+    let galatUrl: string | null = null;
+    if (!baseUrl) {
+      galatUrl = 'Base URL endpoint wajib diisi.';
+    } else {
+      try {
+        const parsed = new URL(baseUrl);
+        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+          galatUrl = 'Base URL harus diawali http:// atau https://.';
+        }
+      } catch {
+        galatUrl = `Base URL "${baseUrl}" bukan URL yang valid — contoh: https://api.openai.com/v1.`;
+      }
+    }
+    setGalatNamaTampilan(galatNama);
+    setGalatBaseUrl(galatUrl);
+    setGalatSimpan(null);
+    if (galatNama || galatUrl) return;
+
+    setIsSavingConfig(true);
+    try {
+      await api.providers.update(selectedProvider.id, configForm);
+      toast.success('Konfigurasi teknis berhasil diperbarui', 'Konfigurasi Diperbarui');
+      await loadData();
+      handleOpenDrawer(
+        { ...selectedProvider, ...configForm },
+        'settings'
+      );
+    } catch (err: unknown) {
+      const errMsg = err instanceof Error ? err.message : String(err);
+      // B-1043: galat server menetap inline di form (role="alert"
+      // lewat GalatField); toast dipertahankan sebagai pengumuman.
+      setGalatSimpan('Gagal menyimpan konfigurasi: ' + errMsg);
+      toast.error('Gagal menyimpan konfigurasi: ' + errMsg);
+    } finally {
+      setIsSavingConfig(false);
+    }
+  };
+
+  const handleToggleSystemAsUser = async () => {
+    if (!selectedProvider || menyimpanSystemAsUser) return;
+    const berikut = !(selectedProvider.system_as_user ?? false);
+    setMenyimpanSystemAsUser(true);
+    try {
+      await api.providers.update(selectedProvider.id, { system_as_user: berikut });
+      toast.success(
+        berikut
+          ? 'Mitigasi system-sebagai-user diaktifkan untuk provider ini'
+          : 'Mitigasi system-sebagai-user dimatikan untuk provider ini',
+        'Mitigasi Diubah'
+      );
+      await loadData();
+      handleOpenDrawer({ ...selectedProvider, system_as_user: berikut }, 'settings');
+    } catch (err: unknown) {
+      const errMsg = err instanceof Error ? err.message : String(err);
+      toast.error('Gagal mengubah mitigasi Antigravity: ' + errMsg);
+    } finally {
+      setMenyimpanSystemAsUser(false);
+    }
+  };
+
+  // B-1053: form kotor bila berbeda dari nilai provider terpilih
+  // (pembanding yang sama dengan inisialisasi form di atas).
+  const formKotor =
+    selectedProvider !== null &&
+    (configForm.display_name !== (selectedProvider.display_name || '') ||
+      configForm.base_url !== (selectedProvider.base_url || '') ||
+      configForm.priority !== (selectedProvider.priority ?? 100) ||
+      configForm.weight !== (selectedProvider.weight ?? 100));
+  useEffect(() => {
+    onKotorChange?.(formKotor);
+  }, [formKotor, onKotorChange]);
+
+  return (
+    <div className="space-y-4">
+      {isManualProvider && (
+        <form noValidate onSubmit={handleSaveConfig} className="space-y-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label htmlFor="provider-settings-display-name" className="block text-[11px] uppercase tracking-[0.09em] text-text-muted font-semibold mb-1.5">Nama Tampilan</label>
+              <input
+                id="provider-settings-display-name"
+                type="text"
+                value={configForm.display_name}
+                onChange={(e) => {
+                  setConfigForm({ ...configForm, display_name: e.target.value });
+                  if (galatNamaTampilan) setGalatNamaTampilan(null);
+                }}
+                aria-invalid={galatNamaTampilan ? true : undefined}
+                aria-describedby={galatNamaTampilan ? 'provider-settings-display-name-galat' : undefined}
+                className="w-full px-2.5 py-1.5 text-xs bg-bg-surface border border-border rounded-lg text-text-primary outline-none focus:border-accent"
+              />
+              {galatNamaTampilan && (
+                <GalatField id="provider-settings-display-name-galat" className="text-[11px] text-status-error mt-1">
+                  {galatNamaTampilan}
+                </GalatField>
+              )}
+            </div>
+            <div>
+              <label htmlFor="provider-settings-base-url" className="block text-[11px] uppercase tracking-[0.09em] text-text-muted font-semibold mb-1.5">Base URL Endpoint</label>
+              <input
+                id="provider-settings-base-url"
+                type="text"
+                value={configForm.base_url}
+                onChange={(e) => {
+                  setConfigForm({ ...configForm, base_url: e.target.value });
+                  if (galatBaseUrl) setGalatBaseUrl(null);
+                }}
+                aria-invalid={galatBaseUrl ? true : undefined}
+                aria-describedby={galatBaseUrl ? 'provider-settings-base-url-galat' : undefined}
+                className="w-full px-2.5 py-1.5 text-xs bg-bg-surface border border-border rounded-lg text-text-primary font-mono outline-none focus:border-accent"
+              />
+              {galatBaseUrl && (
+                <GalatField id="provider-settings-base-url-galat" className="text-[11px] text-status-error mt-1">
+                  {galatBaseUrl}
+                </GalatField>
+              )}
+            </div>
+            <div>
+              <label htmlFor="provider-settings-priority" className="block text-[11px] uppercase tracking-[0.09em] text-text-muted font-semibold mb-1.5">Prioritas Routing</label>
+              <InputBilangan
+                id="provider-settings-priority"
+                ariaLabel="Prioritas Routing"
+                value={configForm.priority}
+                onChange={(n) => setConfigForm({ ...configForm, priority: n })}
+                min={0}
+                max={100000}
+                className="w-full px-2.5 py-1.5 text-xs bg-bg-surface border border-border rounded-lg text-text-primary font-mono outline-none focus:border-accent"
+              />
+            </div>
+            <div>
+              <label htmlFor="provider-settings-weight" className="block text-[11px] uppercase tracking-[0.09em] text-text-muted font-semibold mb-1.5">Bobot Penyeimbang Beban</label>
+              <InputBilangan
+                id="provider-settings-weight"
+                ariaLabel="Bobot Penyeimbang Beban"
+                value={configForm.weight}
+                onChange={(n) => setConfigForm({ ...configForm, weight: n })}
+                min={1}
+                className="w-full px-2.5 py-1.5 text-xs bg-bg-surface border border-border rounded-lg text-text-primary font-mono outline-none focus:border-accent"
+              />
+            </div>
+          </div>
+          {galatSimpan && (
+            <GalatField id="provider-settings-simpan-galat" className="text-[11px] text-status-error">
+              {galatSimpan}
+            </GalatField>
+          )}
+          <div className="flex justify-end pt-1">
+            <Button type="submit" variant="primary" size="sm" isLoading={isSavingConfig} icon={<Check className="w-3.5 h-3.5" />}>
+              Simpan Konfigurasi
+            </Button>
+          </div>
+        </form>
+      )}
+
+      {selectedProvider?.kind === 'google' && (
+        <div>
+          <span className="block text-[11px] uppercase tracking-[0.09em] text-text-muted font-semibold mb-2">Mitigasi Antigravity</span>
+          <div className="px-2.5 py-2 rounded-lg border border-border bg-bg-surface-2/40 flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <span className="font-bold text-text-primary">System prompt sebagai pesan user</span>
+              <p className="text-[11px] text-text-muted mt-0.5">
+                Khusus permukaan Antigravity: Code Assist menolak (429) isi instruksi agen pada peran system,
+                jadi system prompt klien diteruskan sebagai pesan user pertama menggantikan systemInstruction.
+                Provider Google biasa tidak terpengaruh oleh sakelar ini.
+              </p>
+            </div>
+            <Toggle
+              checked={selectedProvider.system_as_user ?? false}
+              onToggle={handleToggleSystemAsUser}
+              disabled={menyimpanSystemAsUser}
+              ariaLabel="System prompt sebagai pesan user (mitigasi Antigravity)"
+            />
+          </div>
+        </div>
+      )}
+
+      <div>
+        <span className="block text-[11px] uppercase tracking-[0.09em] text-text-muted font-semibold mb-2">Jalur Egress Outbound</span>
+        {/* B-1074: redaman ubin terkunci TIDAK lagi opacity-60 pada
+            akar ubin — grup opacity itu ikut meredupkan lencana
+            "Aktif" (putih atas aksen) ke 3,35:1. Redaman kini hanya
+            pada span kiri (ikon + nama pool; nama tetap 5,69:1 /
+            5,79:1), lencana di luar grup opacity: putih penuh atas
+            aksen penuh 4,78:1. Ubin tetap terkunci: cursor-not-allowed
+            + aria-disabled + tabIndex -1; kode terpilih (border +
+            tint aksen) tidak berubah. Dikunci kontras-token.spec.ts. */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+          <div
+            role="button"
+            tabIndex={poolsTerkunci ? -1 : 0}
+            aria-pressed={!selectedProvider?.egress_pool_id}
+            onClick={() => {
+              if (!poolsTerkunci && !presetSedangDipilih) void handleSelectProxyPreset(null, 'Langsung (Tanpa Proxy)');
+            }}
+            onKeyDown={(e) => {
+              // B-879: jalur keyboard memanggil handler yang sama
+              // persis dengan klik; ubin terkunci tetap diam.
+              // B-987: ubin yang sedang memilih preset juga diam —
+              // Enter/Spasi tidak boleh mengirim PUT kedua.
+              if (poolsTerkunci || presetSedangDipilih) return;
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                void handleSelectProxyPreset(null, 'Langsung (Tanpa Proxy)');
+              }
+            }}
+            aria-disabled={poolsTerkunci || presetSedangDipilih || undefined}
+            className={`px-2.5 py-2 rounded-lg border transition-all flex items-center justify-between gap-2 focus:outline-none focus-visible:ring-1 focus-visible:ring-accent ${
+              poolsTerkunci
+                ? 'cursor-not-allowed'
+                : 'cursor-pointer'
+            } ${
+              !selectedProvider?.egress_pool_id
+                ? 'border-accent bg-accent/10 shadow-sm'
+                : 'border-border bg-bg-surface-2/40 hover:border-border/80'
+            }`}
+          >
+            <span className={`flex items-center gap-1.5 min-w-0 ${poolsTerkunci ? 'opacity-60' : ''}`}>
+              <Globe className="w-3.5 h-3.5 text-accent-text flex-shrink-0" />
+              <span className="font-bold text-text-primary truncate">Direct (Tanpa Proxy)</span>
+            </span>
+            {!selectedProvider?.egress_pool_id && (
+              <span className="px-1.5 py-0.5 text-[10px] rounded bg-accent text-white font-bold flex-shrink-0">Aktif</span>
+            )}
+          </div>
+          {egressPools.map((pool) => {
+            const isSelected = selectedProvider?.egress_pool_id === pool.id;
+            return (
+              <div
+                key={pool.id}
+                role="button"
+                tabIndex={poolsTerkunci ? -1 : 0}
+                aria-pressed={isSelected}
+                onClick={() => {
+                  if (!poolsTerkunci && !presetSedangDipilih) void handleSelectProxyPreset(pool.id, pool.name);
+                }}
+                onKeyDown={(e) => {
+                  // B-879: jalur keyboard memanggil handler yang sama
+                  // persis dengan klik; ubin terkunci tetap diam.
+                  // B-987: ubin yang sedang memilih preset juga diam —
+                  // Enter/Spasi tidak boleh mengirim PUT kedua.
+                  if (poolsTerkunci || presetSedangDipilih) return;
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    void handleSelectProxyPreset(pool.id, pool.name);
+                  }
+                }}
+                aria-disabled={poolsTerkunci || presetSedangDipilih || undefined}
+                className={`px-2.5 py-2 rounded-lg border transition-all flex items-center justify-between gap-2 focus:outline-none focus-visible:ring-1 focus-visible:ring-accent ${
+                  poolsTerkunci
+                    ? 'cursor-not-allowed'
+                    : 'cursor-pointer'
+                } ${
+                  isSelected
+                    ? 'border-accent bg-accent/10 shadow-sm'
+                    : 'border-border bg-bg-surface-2/40 hover:border-border/80'
+                }`}
+              >
+                <span className={`flex items-center gap-1.5 min-w-0 ${poolsTerkunci ? 'opacity-60' : ''}`}>
+                  <Globe className="w-3.5 h-3.5 text-accent-text flex-shrink-0" />
+                  <span className="font-bold text-text-primary truncate">{pool.name}</span>
+                </span>
+                {isSelected && (
+                  <span className="px-1.5 py-0.5 text-[10px] rounded bg-accent text-white font-bold flex-shrink-0">Aktif</span>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="pt-3 border-t border-border">
+        <div className="px-2.5 py-2 rounded-lg border border-red-500/30 bg-red-500/10 flex items-center justify-between gap-2">
+          <span className="text-[11px] text-red-400 font-bold flex items-center gap-1.5 min-w-0">
+            <AlertTriangle className="w-3.5 h-3.5 text-red-400 flex-shrink-0" />
+            <span className="truncate">Hapus · permanen, ikut key + model</span>
+          </span>
+          <Tooltip content="Hapus Penyedia Permanen" position="left">
+            <button
+              type="button"
+              onClick={() => selectedProvider && handleDeleteProvider(selectedProvider)}
+              disabled={deletingProviderId === selectedProvider?.id}
+              aria-label="Hapus provider"
+              className="p-1.5 rounded-md bg-red-500/15 text-red-400 border border-red-500/30 hover:bg-red-500/25 transition-colors cursor-pointer flex-shrink-0 focus:outline-none focus-visible:ring-1 focus-visible:ring-red-500 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          </Tooltip>
+        </div>
+      </div>
+    </div>
+  );
+};

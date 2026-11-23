@@ -1,0 +1,96 @@
+import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+// Putaran Bersih UI/UX #25 — MR-3 (B-1210..B-1214, B-1216): Bahasa besar —
+// kata/istilah Inggris yang lolos dari sensus #24 di toast simpan cakupan
+// kunci API, toast + pesan validasi target anggaran, label + aria-label
+// bobot penyeimbang beban, teks setel ulang kuota sesi, lencana format
+// cadangan, dan judul pemulihan database.
+// Spec pengunci ditulis MERAH-DULU di atas basis bf5f7892: sensus sumber
+// (frasa lama hilang, padanan Indonesia tampil) TANPA vi.mock apa pun
+// di berkas ini.
+//
+// Catatan cakupan (kepemilikan ditulis di brief, bukan di sini):
+// - B-1211 mencakup DUA situs di Budgets.tsx (toast + pesan validasi).
+// - B-1212 mencakup DUA situs di SettingsTab.tsx (label + ariaLabel).
+// - B-1213 mencakup DUA situs di KuotaSesiPanel.tsx (template tanggal
+//   setel ulang + pesan waktu tidak diketahui).
+// - B-1216 hanya menghapus parenthetical "(Restore SQL)" pada judul
+//   :255; "(SQL)" pada judul :53 dipertahankan (nama format).
+// - Kata "reset" sebagai pengenal kode/endpoint BOLEH tetap — asersi
+//   negatif di sini menarget string tampil persis, bukan grep buta.
+
+const baca = (rel: string) => readFileSync(join(process.cwd(), 'src', rel), 'utf8');
+
+describe('B-1210: "Scope Hak Akses Kunci API" di toast simpan cakupan', () => {
+  it('toast memakai "Cakupan Hak Akses Kunci API"', () => {
+    const src = baca('pages/APIKeys.tsx');
+    expect(src).not.toContain('Scope Hak Akses Kunci API');
+    expect(src).toContain("toast.success('Cakupan Hak Akses Kunci API berhasil diperbarui.', 'Cakupan Kunci Diperbarui');");
+  });
+});
+
+describe('B-1211: "target scope" di toast + pesan validasi anggaran', () => {
+  it('toast galat memakai "target cakupan"', () => {
+    const src = baca('pages/Budgets.tsx');
+    expect(src).not.toContain('target scope');
+    // B-1613: panggilan kini membawa judul "Data Anggaran Tidak Lengkap"
+    // (patokan teks sumber diperbarui mengikuti bentuk panggilan baru;
+    // kekuatan asersi sama — teks panggilan persis).
+    expect(src).toContain("toast.error('Pilih atau masukkan target cakupan.', 'Data Anggaran Tidak Lengkap');");
+  });
+
+  it('pesan validasi memakai "target cakupan"', () => {
+    const src = baca('pages/Budgets.tsx');
+    expect(src).toContain("pesan: 'Pilih atau masukkan target cakupan.'");
+  });
+});
+
+describe('B-1212: "Bobot Load Balance" di label + aria-label', () => {
+  it('label memakai "Bobot Penyeimbang Beban"', () => {
+    const src = baca('components/providers/SettingsTab.tsx');
+    expect(src).not.toContain('Bobot Load Balance');
+    expect(src).toContain('>Bobot Penyeimbang Beban</label>');
+  });
+
+  it('aria-label memakai "Bobot Penyeimbang Beban"', () => {
+    const src = baca('components/providers/SettingsTab.tsx');
+    expect(src).toContain('ariaLabel="Bobot Penyeimbang Beban"');
+  });
+});
+
+describe('B-1213: "Reset ..." / "Waktu reset tidak diketahui" di kuota sesi', () => {
+  it('template tanggal memakai "Setel ulang ..."', () => {
+    const src = baca('components/providers/KuotaSesiPanel.tsx');
+    expect(src).not.toContain('Reset ${');
+    expect(src).toContain('`Setel ulang ${tanggal.toLocaleString(\'id-ID\')} (${teksRelatifReset(tanggal, sekarang)})`');
+  });
+
+  it('pesan waktu tidak diketahui memakai "Waktu setel ulang tidak diketahui"', () => {
+    const src = baca('components/providers/KuotaSesiPanel.tsx');
+    expect(src).not.toContain('Waktu reset tidak diketahui');
+    expect(src).toContain("return 'Waktu setel ulang tidak diketahui';");
+  });
+});
+
+describe('B-1214: lencana "PostgreSQL Native" di BackupTab', () => {
+  it('lencana memakai "PostgreSQL Bawaan"', () => {
+    const src = baca('components/settings/BackupTab.tsx');
+    expect(src).not.toContain('PostgreSQL Native');
+    expect(src).toContain('PostgreSQL Bawaan');
+  });
+});
+
+describe('B-1216: judul "Pemulihan Database (Restore SQL)" di BackupTab', () => {
+  it('judul kolom kanan memakai "Pemulihan Database" tanpa parenthetical', () => {
+    const src = baca('components/settings/BackupTab.tsx');
+    expect(src).not.toContain('Pemulihan Database (Restore SQL)');
+    expect(src).toContain('<span>Pemulihan Database</span>');
+  });
+
+  it('"(SQL)" pada judul halaman dipertahankan (nama format)', () => {
+    const src = baca('components/settings/BackupTab.tsx');
+    expect(src).toContain('Pencadangan & Pemulihan Database (SQL)');
+  });
+});

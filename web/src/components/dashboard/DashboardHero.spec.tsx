@@ -1,0 +1,195 @@
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import { DashboardHero } from './DashboardHero';
+import type { SystemOverview } from '../../types';
+
+// Spec B-285: DashboardHero tidak boleh mengklaim "Beroperasi"
+// dengan titik emerald — apalagi "0/0 upstream sehat" — selama
+// muatan pertama, sebelum satu pun data tiba. Klaim sehat hanya
+// sah sesudah data benar-benar dimuat.
+
+const propsDasar = {
+  loadError: null,
+  healthyProvidersCount: 0,
+  totalProvidersCount: 0,
+  providersTerukur: false,
+  overview: null,
+  isRefreshing: false,
+  onRefresh: vi.fn(),
+  onNavigate: vi.fn(),
+};
+
+describe('DashboardHero — kejujuran status selama muatan pertama (B-285)', () => {
+  it('isLoading → "Memuat Status…", BUKAN "Beroperasi", dan telemetri belum terukur', () => {
+    render(<DashboardHero {...propsDasar} isLoading={true} />);
+
+    expect(screen.getByText('Memuat Status…')).toBeInTheDocument();
+    expect(screen.queryByText('Beroperasi')).not.toBeInTheDocument();
+    expect(screen.queryByText('0/0')).not.toBeInTheDocument();
+  });
+
+  it('muatan selesai → "Beroperasi" + hitungan upstream nyata tampil', () => {
+    render(
+      <DashboardHero
+        {...propsDasar}
+        isLoading={false}
+        providersTerukur={true}
+        healthyProvidersCount={2}
+        totalProvidersCount={3}
+        overview={{ in_flight_requests: 4 } as SystemOverview}
+      />,
+    );
+
+    expect(screen.getByText('Beroperasi')).toBeInTheDocument();
+    expect(screen.getByText('2/3')).toBeInTheDocument();
+    expect(screen.getByText('4')).toBeInTheDocument();
+  });
+
+  it('loadError → "Gateway Tidak Tersedia" (mengalahkan cabang muat)', () => {
+    render(<DashboardHero {...propsDasar} isLoading={false} loadError="jaringan putus" />);
+
+    expect(screen.getByText('Gateway Tidak Tersedia')).toBeInTheDocument();
+    expect(screen.queryByText('Beroperasi')).not.toBeInTheDocument();
+  });
+});
+
+// Spec B-1537: sisa B-1532 pada label hero — loadError yang lahir
+// dari penolakan izin 403 (non-admin, B-102) BUKAN kegagalan
+// koneksi; menyebut gateway "Tidak Tersedia" menyesatkan diagnosis
+// karena gateway-nya hidup, akunnya saja yang tidak berizin. Pola
+// yang sama dengan strip KPI: penanda loadErrorIzin memilih teks.
+describe('DashboardHero — kejujuran sebab loadError izin (B-1537)', () => {
+  it('loadError + loadErrorIzin → "Akses Ditolak", BUKAN "Gateway Tidak Tersedia"', () => {
+    render(
+      <DashboardHero {...propsDasar} isLoading={false} loadError="Forbidden" loadErrorIzin={true} />,
+    );
+
+    expect(screen.getByText('Akses Ditolak')).toBeInTheDocument();
+    expect(screen.queryByText('Gateway Tidak Tersedia')).not.toBeInTheDocument();
+    expect(screen.queryByText('Beroperasi')).not.toBeInTheDocument();
+  });
+
+  it('loadError jaringan (loadErrorIzin false) → tetap "Gateway Tidak Tersedia"', () => {
+    render(
+      <DashboardHero {...propsDasar} isLoading={false} loadError="jaringan putus" loadErrorIzin={false} />,
+    );
+
+    expect(screen.getByText('Gateway Tidak Tersedia')).toBeInTheDocument();
+    expect(screen.queryByText('Akses Ditolak')).not.toBeInTheDocument();
+  });
+});
+
+// Spec Putaran Bersih UI/UX (sasaran B-1540): WARNA status hero
+// wajib mengikuti sebab yang sama dengan labelnya. Keadaan izin
+// 403 yang sama dirender NETRAL muted oleh Header/Sidebar
+// (keadaan 'terbatas', keputusan rancangan B-1540: server menjawab,
+// jadi bukan kegagalan ketersediaan) — hero versi lama memakai
+// rose (keluarga error/ketidaktersediaan) untuk "Akses Ditolak",
+// mengklaim makna yang sudah dibuktikan salah oleh data 403.
+// Oracle peramban nyata putaran ini mengukurnya: teks #F26D6D +
+// titik #E45757 pada keadaan izin, identik dengan keadaan offline.
+describe('DashboardHero — warna status mengikuti sebab (Putaran UI/UX B-1540)', () => {
+  const wadahStatus = (label: string) =>
+    screen.getByText(label).closest('[role="status"]') as HTMLElement;
+  const titikStatus = (wadah: HTMLElement) =>
+    wadah.querySelector('span[aria-hidden="true"]') as HTMLElement;
+
+  it('loadError izin → netral muted (text/bg-text-muted), BUKAN rose', () => {
+    render(
+      <DashboardHero {...propsDasar} isLoading={false} loadError="Forbidden" loadErrorIzin={true} />,
+    );
+
+    const wadah = wadahStatus('Akses Ditolak');
+    expect(wadah.className).toContain('text-text-muted');
+    expect(wadah.className).not.toContain('text-rose-400');
+    expect(titikStatus(wadah).className).toContain('bg-text-muted');
+    expect(titikStatus(wadah).className).not.toContain('bg-rose-500');
+  });
+
+  it('loadError jaringan → rose DIPERTAHANKAN (pengunci perilaku sah)', () => {
+    render(
+      <DashboardHero {...propsDasar} isLoading={false} loadError="jaringan putus" loadErrorIzin={false} />,
+    );
+
+    const wadah = wadahStatus('Gateway Tidak Tersedia');
+    expect(wadah.className).toContain('text-rose-400');
+    expect(titikStatus(wadah).className).toContain('bg-rose-500');
+  });
+
+  it('sehat → emerald DIPERTAHANKAN (pengunci perilaku sah)', () => {
+    render(
+      <DashboardHero
+        {...propsDasar}
+        isLoading={false}
+        providersTerukur={true}
+        healthyProvidersCount={1}
+        totalProvidersCount={1}
+        overview={{ in_flight_requests: 0 } as SystemOverview}
+      />,
+    );
+
+    const wadah = wadahStatus('Beroperasi');
+    expect(wadah.className).toContain('text-emerald-400');
+    expect(titikStatus(wadah).className).toContain('bg-emerald-500');
+  });
+});
+
+// Spec B-346: muatan PARSIAL — Dashboard hanya menyetel loadError
+// untuk kegagalan ringkasan atau kegagalan total, jadi sumber
+// provider/overview yang gagal sendirian mencapai hero dengan
+// loadError null dan isLoading false. Hero versi lama mengklaim
+// "Beroperasi" + "0/0 upstream sehat" + in-flight 0 dari data yang
+// tidak pernah tiba. Kini klaim digerbangi keberadaan datanya:
+// hitungan upstream pada providersTerukur, status + in-flight pada
+// overview.
+// B-898 (Putaran Bersih UI/UX #8): tombol navigasi hero memakai
+// nama kanonis halaman "Permintaan" (sama dengan Sidebar/MobileNav/
+// Palette) — teks "Request Log" dan aria-label lamanya tidak boleh
+// kembali.
+describe('DashboardHero — nama kanonis halaman Permintaan (B-898)', () => {
+  it('tombol berbunyi "Permintaan" dengan aria-label "Buka halaman Permintaan"', () => {
+    render(<DashboardHero {...propsDasar} isLoading={false} />);
+
+    const tombol = screen.getByRole('button', { name: 'Buka halaman Permintaan' });
+    expect(tombol).toHaveTextContent('Permintaan');
+    expect(screen.queryByText('Request Log')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Buka halaman Request Log' })).not.toBeInTheDocument();
+  });
+});
+
+describe('DashboardHero — kejujuran muatan parsial (B-346)', () => {
+  it('provider belum pernah tiba (overview ada) → hitungan "—", status tetap dari overview', () => {
+    render(
+      <DashboardHero
+        {...propsDasar}
+        isLoading={false}
+        providersTerukur={false}
+        healthyProvidersCount={0}
+        totalProvidersCount={0}
+        overview={{ in_flight_requests: 7 } as SystemOverview}
+      />,
+    );
+
+    expect(screen.getByText('Beroperasi')).toBeInTheDocument();
+    expect(screen.queryByText('0/0')).not.toBeInTheDocument();
+    expect(screen.getByText('7')).toBeInTheDocument();
+  });
+
+  it('overview tidak tiba (bukan loadError, bukan loading) → "Status Tidak Diketahui", in-flight "—"', () => {
+    render(
+      <DashboardHero
+        {...propsDasar}
+        isLoading={false}
+        providersTerukur={true}
+        healthyProvidersCount={1}
+        totalProvidersCount={2}
+        overview={null}
+      />,
+    );
+
+    expect(screen.getByText('Status Tidak Diketahui')).toBeInTheDocument();
+    expect(screen.queryByText('Beroperasi')).not.toBeInTheDocument();
+    expect(screen.getByText('1/2')).toBeInTheDocument();
+    expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(1);
+  });
+});

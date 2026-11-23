@@ -1,0 +1,490 @@
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen, fireEvent } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { CLIToolCard } from './components/cli/CLIToolCard';
+import { CLIFilterToolbar } from './components/cli/CLIFilterToolbar';
+import { CircuitBreakersPanel } from './components/routing/CircuitBreakersPanel';
+import type { ToolConfig } from './components/cli/types';
+import type { CircuitBreakerStatus, Model, Provider } from './types';
+import type { CLITool } from './types';
+
+// Putaran Bersih UI/UX #22 — MR-4 Label, kartu & penamaan
+// (B-1103, B-1104, B-1105, B-1106, B-1112, B-1113, B-1121, B-1122,
+// B-1125, B-1126, B-1129, B-1132, B-1133, B-1134, B-1135, B-1136,
+// B-1138): spec pengunci ditulis MERAH-DULU di atas basis 2ad13750.
+// Pola sensus sumber mengikuti uiux21-label-mode.spec.tsx (per berkas:
+// frasa lama hilang, padanan Indonesia tampil), ditambah render nyata
+// tanpa mock: CLIToolCard + CLIFilterToolbar + CircuitBreakersPanel
+// dirender lewat @testing-library/react dengan pustaka asli
+// (FocusTrap/Select apa adanya — TIDAK di-mock).
+//
+// Keputusan yang dikunci eksplisit di spec ini (bukan sekadar teks):
+// - B-1121: parenthetical "(Open)"/"(Half-Open)" DIHAPUS (preseden
+//   B-1094), bukan dipertahankan sebagai glos.
+// - B-1122: "Terdegradasi" (sejajar labelKesehatan('degraded') di
+//   lib/labelStatus.ts, bukan "Ada Degradasi").
+// - B-1132: "Kaskade Combo Cerdas" DISELARASKAN ke "Failover &
+//   Kaskade Combo Cerdas" (satu-label B-1084), bukan ditetapkan
+//   sebagai nama konsep target yang berbeda.
+// - B-1134: aria-label "Breadcrumb" menjadi "Jalur navigasi"
+//   (kebijakan Indonesia-primer menang atas konvensi nama landmark).
+// - B-1138: placeholder contoh nama auto DIPERTAHANKAN sebagai
+//   contoh slug ("direct-gpt4o" / "failover-smart-combo") —
+//   placeholder mencontohkan pola slug mesin, dan generator
+//   `direct-${modelName}` dipertahankan eksplisit di Lane 4
+//   ("Yang dipertahankan"); menerjemahkan contoh sementara
+//   generator tetap mengeluarkan `direct-…` membuat contohnya
+//   salah. Beda dengan preseden B-1100 yang mencontohkan nama
+//   pilihan pengguna bebas.
+//   DIPERBARUI B-1148 (Putaran Bersih UI/UX #23): keputusan induk
+//   menyamakan placeholder combo ke pola generator (`combo-gpt4o`)
+//   — "failover-smart-combo" tidak lagi menjadi contoh; generator
+//   `combo-${models[0]}` tetap tidak disentuh. "direct-gpt4o"
+//   dipertahankan sebagai contoh mode model_only.
+// - B-1112 :480 "Command R+ & Embeddings" menjadi "Command R+ &
+//   Embedding" (loanword tunggal, sama dengan deskripsi preset
+//   yang sama "embedding multi-bahasa"); :388/:568 keduanya
+//   menjadi "GPU Laju Tinggi" (dua preset berbagi satu teks tag;
+//   tag adalah teks tampil, bukan identitas preset).
+// - B-1125: NILAI kategori tetap kunci Inggris (CATEGORIES tak
+//   berubah) — hanya label yang dipetakan ke Indonesia di
+//   CLIFilterToolbar, supaya pencocokan `tool.category` utuh.
+
+const baca = (rel: string) => readFileSync(join(process.cwd(), 'src', rel), 'utf8');
+
+describe('B-1103: nama bawaan kredensial "Primary API Key" menjadi "Kunci API Utama"', () => {
+  it('sumber: fallback Inggris hilang, "Kunci API Utama" tampil', () => {
+    const src = baca('components/providers/CreateProviderModal.tsx');
+    expect(src).not.toContain('Primary API Key');
+    expect(src).toContain("const finalLabel = accountLabel.trim() || 'Kunci API Utama';");
+  });
+
+  it('penjaga: 4 situs "Kunci API Utama" di CredentialsTab TIDAK disentuh', () => {
+    const kred = baca('components/providers/CredentialsTab.tsx');
+    // 4 bawaan (:106, :220, :403, :480) + 1 placeholder (:609) = 5
+    // situs asli B-1103 — kelimanya TIDAK disentuh. DIPERBARUI
+    // B-1236 (Putaran #27): sempat 6 saat definisi formKotor form
+    // kunci inline membandingkan label ke literal ini, lalu
+    // perbaikan presisi B-1236 mengganti pembanding itu dengan
+    // potret label saat form dibuka (label awal berkredensial
+    // adalah 'Akun Cadangan #N', bukan literal ini) — situs
+    // pembanding hilang dan total kembali 5.
+    expect(kred.match(/Kunci API Utama/g)?.length).toBe(5);
+  });
+});
+
+describe('B-1104: "Pembaruan live gagal" menjadi "Pembaruan langsung gagal"', () => {
+  it('sumber: banner role="status" Dashboard berbahasa Indonesia', () => {
+    const src = baca('pages/Dashboard.tsx');
+    expect(src).not.toContain('Pembaruan live gagal');
+    expect(src).toContain('Pembaruan langsung gagal: {pesan}. Data terakhir tetap ditampilkan.');
+  });
+});
+
+describe('B-1105: nama halaman "Dashboard" menjadi "Dasbor" app-wide', () => {
+  it('sumber: judulUntukPath (kanonis <h1> + document.title) memakai "Dasbor"', () => {
+    const src = baca('App.tsx');
+    expect(src).not.toContain("return 'Dashboard';");
+    expect(src).toContain("return 'Dasbor';");
+  });
+
+  it('sumber: nav desktop + nav ponsel + palet memakai "Dasbor"', () => {
+    expect(baca('components/layout/Sidebar.tsx')).toContain(
+      "{ name: 'Dasbor', path: '/', icon: LayoutDashboard },",
+    );
+    expect(baca('components/layout/Sidebar.tsx')).not.toContain("{ name: 'Dashboard'");
+    expect(baca('components/layout/MobileNav.tsx')).toContain(
+      "{ name: 'Dasbor', path: '/', icon: LayoutDashboard },",
+    );
+    expect(baca('components/layout/MobileNav.tsx')).not.toContain("{ name: 'Dashboard'");
+    expect(baca('components/layout/CommandPalette.tsx')).toContain("title: 'Dasbor',");
+    expect(baca('components/layout/CommandPalette.tsx')).not.toContain("title: 'Dashboard',");
+  });
+
+  it('sumber: tombol kembali PageErrorBoundary memakai "Dasbor"', () => {
+    const src = baca('components/common/PageErrorBoundary.tsx');
+    expect(src).not.toContain('Kembali ke Dashboard');
+    expect(src).toContain('aria-label="Kembali ke Dasbor"');
+    expect(src).toMatch(/>\s*Dasbor\s*<\/Button>/);
+  });
+
+  it('sumber: prosa GlobalErrorBoundary memakai "Dasbor" (bukan nama halaman Inggris)', () => {
+    const src = baca('components/common/GlobalErrorBoundary.tsx');
+    expect(src).not.toContain('Dashboard dicegah dari crash total');
+    expect(src).toContain('Dasbor dicegah dari kegagalan total');
+  });
+});
+
+describe('B-1106: pesan konfirmasi Users.handleStatus memakai label Indonesia', () => {
+  it('sumber: nilai mentah hilang, labelStatusPengguna tampil (seperti toast sesudahnya)', () => {
+    const src = baca('pages/Users.tsx');
+    expect(src).not.toContain('akan diubah statusnya menjadi ${status}.');
+    expect(src).toContain('akan diubah statusnya menjadi ${labelStatusPengguna(status)}.');
+  });
+});
+
+describe('B-1112: 11 tag preset provider Inggris menjadi Indonesia', () => {
+  const PADANAN: Array<[string, string]> = [
+    ["tag: 'V3 & R1 Reasoner'", "tag: 'V3 & R1 Penalar'"],
+    ["tag: 'Global Edge Network'", "tag: 'Jaringan Edge Global'"],
+    ["tag: 'Meta Aggregator 100+'", "tag: 'Agregator Meta 100+'"],
+    ["tag: 'GPU Throughput Tinggi'", "tag: 'GPU Laju Tinggi'"],
+    ["tag: 'Open Source Cloud'", "tag: 'Cloud Sumber Terbuka'"],
+    ["tag: 'Sonar Real-Time Web'", "tag: 'Sonar Web Waktu-Nyata'"],
+    ["tag: 'Command R+ & Embeddings'", "tag: 'Command R+ & Embedding'"],
+    ["tag: 'Enterprise Managed Cloud'", "tag: 'Cloud Terkelola Enterprise'"],
+    ["tag: 'Offline / Self-Hosted'", "tag: 'Luring / Host Sendiri'"],
+    ["tag: 'Desktop Server (1234)'", "tag: 'Server Desktop (1234)'"],
+    ["tag: 'High-Throughput GPU'", "tag: 'GPU Laju Tinggi'"],
+  ];
+
+  it('sumber: kesebelas tag Inggris hilang, padanan Indonesia tampil', () => {
+    const src = baca('components/providers/ProviderIcons.tsx');
+    for (const [lama, baru] of PADANAN) {
+      expect(src).not.toContain(lama);
+      expect(src).toContain(baru);
+    }
+  });
+
+  it('sumber: tag nama produk/model dipertahankan', () => {
+    const src = baca('components/providers/ProviderIcons.tsx');
+    expect(src).toContain("tag: 'GPT-4o & o3-mini'");
+    expect(src).toContain("tag: 'Claude 3.7 Sonnet & Opus'");
+    expect(src).toContain("tag: 'Gemini 2.5 Pro & 2.0 Flash'");
+    expect(src).toContain("tag: 'Grok-2 & Grok Beta'");
+  });
+});
+
+describe('B-1113: tooltip "icon custom provider" menjadi Indonesia', () => {
+  it('sumber: tooltip cabang kustom berbahasa Indonesia', () => {
+    const src = baca('components/providers/ProviderCard.tsx');
+    expect(src).not.toContain('Klik icon custom provider');
+    expect(src).toContain(
+      'Klik ikon penyedia kustom ini untuk membuka drawer konfigurasi & kelola',
+    );
+  });
+});
+
+describe('B-1121: parenthetical "(Open)"/"(Half-Open)" dihapus dari lencana breaker', () => {
+  it('sumber: lencana "Terisolasi"/"Uji Coba"/"Normal" tanpa parenthetical', () => {
+    const src = baca('components/routing/CircuitBreakersPanel.tsx');
+    expect(src).not.toContain('(Open)');
+    expect(src).not.toContain('(Half-Open)');
+    expect(src).toContain("{isTrip ? 'Terisolasi' : isHalf ? 'Uji Coba' : 'Normal'}");
+  });
+
+  it('render: kartu open menampilkan "Terisolasi" tanpa "(Open)"', () => {
+    render(
+      <CircuitBreakersPanel
+        {...propsDasarBreaker}
+        breakers={[BREAKER_OPEN]}
+        breakersError={null}
+      />,
+    );
+    expect(screen.getByText('Terisolasi')).toBeInTheDocument();
+    expect(screen.queryByText('Terisolasi (Open)')).not.toBeInTheDocument();
+  });
+
+  it('render: kartu half-open menampilkan "Uji Coba" tanpa "(Half-Open)"', () => {
+    render(
+      <CircuitBreakersPanel
+        {...propsDasarBreaker}
+        breakers={[{ ...BREAKER_OPEN, state: 'half_open' }]}
+        breakersError={null}
+      />,
+    );
+    expect(screen.getByText('Uji Coba')).toBeInTheDocument();
+    expect(screen.queryByText('Uji Coba (Half-Open)')).not.toBeInTheDocument();
+  });
+});
+
+describe('B-1122: lencana "Degraded" menjadi "Terdegradasi"', () => {
+  it('sumber: "Degraded" hilang, "Terdegradasi" tampil (pasangan "Nominal" tetap)', () => {
+    const src = baca('pages/Observability.tsx');
+    expect(src).not.toContain("'Degraded'");
+    expect(src).toContain("{errorRate > 5 ? 'Terdegradasi' : 'Nominal'}");
+  });
+});
+
+describe('B-1125: label kategori filter CLI Inggris menjadi Indonesia, nilai tetap kunci Inggris', () => {
+  it('sumber: CATEGORIES tetap kunci Inggris (pencocokan tool.category utuh)', () => {
+    const src = baca('pages/CLIIntegrations.tsx');
+    for (const kunci of [
+      "'Coding Agent'",
+      "'Terminal Assistant'",
+      "'Local LLM'",
+      "'Git Automation'",
+      "'Workflow & Prompts'",
+      "'DevOps & SRE'",
+    ]) {
+      expect(src).toContain(kunci);
+    }
+  });
+
+  it('sumber: CLIFilterToolbar memetakan keenam label ke Indonesia', () => {
+    const src = baca('components/cli/CLIFilterToolbar.tsx');
+    for (const label of [
+      "'Agen Koding'",
+      "'Asisten Terminal'",
+      "'LLM Lokal'",
+      "'Otomasi Git'",
+      "'Alur Kerja & Prompt'",
+      "'DevOps & SRE'",
+    ]) {
+      expect(src).toContain(label);
+    }
+  });
+
+  it('render: dropdown menampilkan label Indonesia; memilih "Agen Koding" mengirim nilai "Coding Agent"', () => {
+    const setKategori = vi.fn();
+    render(
+      <CLIFilterToolbar
+        mainTab="installed"
+        setMainTab={vi.fn()}
+        installedCount={5}
+        totalCount={11}
+        searchQuery=""
+        setSearchQuery={vi.fn()}
+        selectedCategory="all"
+        setSelectedCategory={setKategori}
+        categories={[
+          'all',
+          'Coding Agent',
+          'Terminal Assistant',
+          'Local LLM',
+          'Git Automation',
+          'Workflow & Prompts',
+          'DevOps & SRE',
+        ]}
+      />,
+    );
+    const pemicu = screen.getByText('Semua Kategori').closest('button');
+    expect(pemicu).not.toBeNull();
+    fireEvent.click(pemicu!);
+    expect(screen.getByRole('option', { name: 'Agen Koding' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Asisten Terminal' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'LLM Lokal' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Otomasi Git' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Alur Kerja & Prompt' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'DevOps & SRE' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'Coding Agent' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'Terminal Assistant' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('option', { name: 'Agen Koding' }));
+    expect(setKategori).toHaveBeenCalledWith('Coding Agent');
+  });
+});
+
+describe('B-1126: judul halaman "Webhooks" menjadi "Webhook"', () => {
+  it('sumber: judulUntukPath + nav memakai "Webhook"', () => {
+    const app = baca('App.tsx');
+    expect(app).not.toContain("return 'Webhooks';");
+    expect(app).toContain("return 'Webhook';");
+    const sidebar = baca('components/layout/Sidebar.tsx');
+    expect(sidebar).toContain("{ name: 'Webhook', path: '/system/webhooks', icon: Webhook },");
+    expect(sidebar).not.toContain("{ name: 'Webhooks'");
+  });
+});
+
+describe('B-1129: label "Target Rule Routing:" menjadi "Target Aturan Perutean:"', () => {
+  it('sumber: label Inggris hilang, padanan tampil', () => {
+    const src = baca('components/cli/CLIToolCard.tsx');
+    expect(src).not.toContain('Target Rule Routing:');
+    expect(src).toContain("{config.mode === 'routing' && 'Target Aturan Perutean:'}");
+  });
+
+  it('render: kartu mode routing menampilkan "Target Aturan Perutean:"', () => {
+    renderKartu('routing', []);
+    bukaKonfigurasi();
+    expect(screen.getByText('Target Aturan Perutean:')).toBeInTheDocument();
+    expect(screen.queryByText('Target Rule Routing:')).not.toBeInTheDocument();
+  });
+});
+
+describe('B-1132: varian "Kaskade Combo Cerdas" diselaraskan ke "Failover & Kaskade Combo Cerdas"', () => {
+  it('sumber: tooltip + label target memakai prefix kanonis "Failover &"', () => {
+    const src = baca('components/cli/CLIToolCard.tsx');
+    expect(src).not.toContain('title="Kaskade Combo Cerdas (Hemat/Cepat → Cadangan Unggulan)"');
+    expect(src).toContain(
+      'title="Failover & Kaskade Combo Cerdas (Hemat/Cepat → Cadangan Unggulan)"',
+    );
+    expect(src).not.toContain("'Target Kaskade Combo Cerdas:'");
+    expect(src).toContain("'Target Failover & Kaskade Combo Cerdas:'");
+  });
+
+  it('render: kartu combo menampilkan tooltip + label target selaras', () => {
+    renderKartu('combo', []);
+    bukaKonfigurasi();
+    expect(screen.getByText('Target Failover & Kaskade Combo Cerdas:')).toBeInTheDocument();
+    expect(screen.queryByText('Target Kaskade Combo Cerdas:')).not.toBeInTheDocument();
+    const tombolCombo = screen.getByRole('button', { name: '3. Combo' });
+    expect(tombolCombo.getAttribute('title')).toBe(
+      'Failover & Kaskade Combo Cerdas (Hemat/Cepat → Cadangan Unggulan)',
+    );
+  });
+
+  it('penjaga: fallback "Aturan Kaskade Combo Cerdas" di types.ts TIDAK disentuh (kunci B-1088)', () => {
+    expect(baca('components/cli/types.ts')).toContain(
+      "let description = 'Aturan Kaskade Combo Cerdas';",
+    );
+  });
+});
+
+describe('B-1133: toast "Error tidak diketahui" menjadi "Galat tidak diketahui"', () => {
+  it('sumber: fallback galat berbahasa Indonesia', () => {
+    const src = baca('pages/CLIIntegrations.tsx');
+    expect(src).not.toContain('Error tidak diketahui');
+    expect(src).toContain("${msg || 'Galat tidak diketahui'}");
+  });
+});
+
+describe('B-1134: aria-label "Breadcrumb" menjadi "Jalur navigasi"', () => {
+  it('sumber: landmark remah roti berlabel Indonesia', () => {
+    const src = baca('components/layout/Header.tsx');
+    expect(src).not.toContain('aria-label="Breadcrumb"');
+    expect(src).toContain('aria-label="Jalur navigasi"');
+  });
+});
+
+describe('B-1135: judul widget error "Command Palette" menjadi "Palette Perintah Cepat"', () => {
+  it('sumber: WidgetErrorBoundary palet berjudul Indonesia', () => {
+    const src = baca('App.tsx');
+    expect(src).not.toContain('<WidgetErrorBoundary title="Command Palette">');
+    expect(src).toContain('<WidgetErrorBoundary title="Palette Perintah Cepat">');
+  });
+});
+
+describe('B-1136: judul widget error "Feed Permintaan Terbaru" menjadi "Umpan Permintaan Terbaru"', () => {
+  it('sumber: WidgetErrorBoundary feed berjudul Indonesia', () => {
+    const src = baca('pages/Dashboard.tsx');
+    expect(src).not.toContain('title="Feed Permintaan Terbaru"');
+    expect(src).toContain('title="Umpan Permintaan Terbaru"');
+  });
+});
+
+describe('B-1138/B-1148: placeholder contoh nama auto mengikuti pola generator (keputusan tercatat, diperbarui #23)', () => {
+  it('sumber: placeholder tetap mencontohkan pola slug mesin di kedua drawer', () => {
+    expect(baca('components/routing/CreateRuleDrawer.tsx')).toContain(
+      "placeholder={mode === 'model_only' ? 'direct-gpt4o' : 'combo-gpt4o'}",
+    );
+    expect(baca('components/routing/EditRuleDrawer.tsx')).toContain(
+      "placeholder={editMode === 'model_only' ? 'direct-gpt4o' : 'combo-gpt4o'}",
+    );
+    // B-1148: "failover-smart-combo" sebagai contoh sudah diganti
+    // pola generator — tidak boleh kembali.
+    expect(baca('components/routing/CreateRuleDrawer.tsx')).not.toContain(
+      'failover-smart-combo',
+    );
+    expect(baca('components/routing/EditRuleDrawer.tsx')).not.toContain(
+      'failover-smart-combo',
+    );
+    expect(baca('components/routing/CreateRuleDrawer.tsx')).not.toContain('langsung-gpt4o');
+    expect(baca('components/routing/CreateRuleDrawer.tsx')).not.toContain('failover-cerdas-kombo');
+    expect(baca('components/routing/EditRuleDrawer.tsx')).not.toContain('langsung-gpt4o');
+    expect(baca('components/routing/EditRuleDrawer.tsx')).not.toContain('failover-cerdas-kombo');
+  });
+
+  it('sumber: generator nama auto tetap memakai slug `direct-` (pasangan placeholder yang dipertahankan)', () => {
+    expect(baca('components/routing/CreateRuleDrawer.tsx')).toContain(
+      'name: newRule.name || `direct-${modelName.replace',
+    );
+    expect(baca('components/routing/EditRuleDrawer.tsx')).toContain(
+      'name: editRuleForm.name || `direct-${modelName.replace',
+    );
+  });
+});
+
+// ---- Fixture render (pola uiux21-label-mode.spec.tsx /
+// CircuitBreakersPanel.fase32.spec.tsx — pustaka asli, tanpa mock) ----
+
+const TOOL: CLITool = {
+  id: 'claude-code',
+  name: 'Claude Code',
+  description: 'CLI uji',
+  category: 'cli',
+  installed: true,
+  supported_modes: ['model_only', 'routing', 'combo'],
+  active_mode: 'model_only',
+  active_target: '',
+  env_vars: {},
+  env_var_api_key: 'API_KEY',
+  export_snippet: '',
+  gateway_supported: true,
+};
+
+const MODELS: Model[] = [
+  {
+    id: 'm-1',
+    model_id: 'gpt-5',
+    display_name: 'GPT-5',
+    capabilities: [],
+    enabled: true,
+    routing_priority: 0,
+    created_at: '2026-01-01T00:00:00Z',
+    updated_at: '2026-01-01T00:00:00Z',
+  } as Model,
+];
+
+const renderKartu = (
+  mode: ToolConfig['mode'],
+  dynamicComboOptions: Array<{ value: string; label: string; description: string }>,
+) =>
+  render(
+    <CLIToolCard
+      tool={TOOL}
+      config={{ mode, target: '', apiKey: '' } satisfies ToolConfig}
+      models={MODELS}
+      rules={[]}
+      dynamicComboOptions={dynamicComboOptions}
+      userApiKey=""
+      publicBaseURL=""
+      isApplying={false}
+      successMsg={undefined}
+      diag={undefined}
+      copiedKey={null}
+      onModeChange={vi.fn()}
+      onTargetChange={vi.fn()}
+      onApiKeyChange={vi.fn()}
+      onApply={vi.fn()}
+      onTestConnection={vi.fn()}
+      onCopy={vi.fn()}
+    />,
+  );
+
+const bukaKonfigurasi = () => {
+  fireEvent.click(screen.getByRole('button', { name: 'Buka konfigurasi target' }));
+};
+
+const PROVIDER: Provider = {
+  id: 'prov-1',
+  name: 'openai-main',
+  display_name: 'OpenAI Main',
+  kind: 'openai',
+  base_url: 'https://api.openai.com/v1',
+  enabled: true,
+} as unknown as Provider;
+
+const MODEL: Model = {
+  id: 'model-uuid-1',
+  model_id: 'gpt-5',
+  display_name: 'GPT-5',
+  capabilities: [],
+  enabled: true,
+} as unknown as Model;
+
+const BREAKER_OPEN: CircuitBreakerStatus = {
+  provider_id: 'prov-1',
+  model: 'gpt-5',
+  state: 'open',
+  failure_count: 9,
+  next_probe_at: new Date(Date.now() + 45000).toISOString(),
+};
+
+const propsDasarBreaker = {
+  providers: [PROVIDER],
+  models: [MODEL],
+  rules: [],
+  isBreakersLoading: false,
+  loadBreakers: vi.fn(async () => undefined),
+  handleResetBreaker: vi.fn(async () => undefined),
+};

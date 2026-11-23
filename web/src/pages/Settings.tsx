@@ -1,0 +1,696 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { api } from '../api/client';
+import type { DomainConfig, BackupStatusResponse } from '../types';
+import { PageHeader } from '../components/common/PageHeader';
+import { QueryError } from '../components/common/QueryError';
+import { Globe, Sliders, Database, Zap } from 'lucide-react';
+import { useToast } from '../context/ToastContext';
+import { usePenjagaPerubahan } from '../lib/usePenjagaPerubahan';
+import { useDaftarkanPemeriksaKotor } from '../lib/useDaftarkanPemeriksaKotor';
+import { validasiDomain } from '../utils/domain';
+import {
+  DomainTab,
+  CacheTab,
+  BackupTab,
+  AdvancedSettingsTab,
+  CreateSettingModal,
+  RestoreConfirmModal,
+  type SettingsTab,
+  type SSLProviderMode,
+  type RuntimeSettingItem,
+  type DomainFeedback,
+  type BackupFeedback,
+  type NewSettingForm,
+  formatSettingValue,
+  isReservedSetting,
+  getErrorMessage,
+  modeSSLFormDariDTO,
+} from '../components/settings';
+
+export const Settings: React.FC = () => {
+  const { toast, confirmModal } = useToast();
+
+  // Tab Navigasi: 'domain' | 'backup' | 'advanced'
+  const [activeTab, setActiveTab] = useState<SettingsTab>('domain');
+  // B-1188 (Putaran #23): kekotoran draf TTL CacheTab — dilaporkan
+  // CacheTab lewat onKotorChange; dipakai penjaga pindah tab di bawah.
+  const [cacheKotor, setCacheKotor] = useState(false);
+
+  // B-1188: pindah tab saat draf TTL CacheTab kotor meminta
+  // konfirmasi — KEPUTUSAN DESAIN (a), mengikuti pola
+  // usePenjagaPerubahan B-1069 di drawer Providers: konfirmasi, bukan
+  // mengangkat state TTL ke induk. Alasan: logika muat/reset TTL
+  // terikat pada statistik server di dalam CacheTab (muat() menulis
+  // ttlTeks dari ttl_seconds tiap muat ulang); mengangkatnya berarti
+  // memindah separuh CacheTab ke induk dan mengubah semantik menjadi
+  // "draf bertahan senyap lintas tab", berbeda dari penjaga tutup yang
+  // sudah disepakati dan dikunci spec di permukaan lain.
+  const mintaPindahTab = usePenjagaPerubahan(
+    confirmModal,
+    activeTab === 'cache' && cacheKotor,
+    {
+      title: 'Buang Perubahan Belum Tersimpan?',
+      message:
+        'Performa & Cache memiliki perubahan TTL yang belum disimpan. Pindah tab sekarang akan membuang perubahan itu.',
+      confirmText: 'Buang Perubahan & Pindah',
+      cancelText: 'Tetap di Sini',
+      danger: true,
+    },
+  );
+  const pindahTabBerpenjaga = (tab: SettingsTab) => {
+    // Klik tab yang sudah aktif adalah no-op — tanpa konfirmasi.
+    if (tab === activeTab) return;
+    void mintaPindahTab(() => setActiveTab(tab));
+  };
+
+  // Pengaturan Runtime state
+  const [settings, setSettings] = useState<RuntimeSettingItem[]>([]);
+  const [editValues, setEditValues] = useState<Record<string, string>>({});
+  const [isLoading, setIsLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  // Sisa W4-B04 (Tahap Redesain): waktu muat PENUH daftar
+  // parameter terakhir yang BERHASIL — dicantumkan pada penanda
+  // data terakhir di tab Lanjutan saat muat ulang gagal dan
+  // daftar lama tetap tampil (kondisi loadError != null &&
+  // settings.length > 0). Penyegaran satu baris di handleSave
+  // SENGAJA tidak memperbarui cap ini: cap adalah waktu muatan
+  // penuh terakhir, bukan keberhasilan parsial satu baris.
+  const [settingsDimuatPada, setSettingsDimuatPada] = useState<number | null>(null);
+  const [savingKey, setSavingKey] = useState<string | null>(null);
+  // B-1072 (Putaran #20 K-02): parameter yang sedang dihapus —
+  // pola B-1050: ref sinkron menahan klik kedua bahkan sebelum
+  // render ulang; state-nya menonaktifkan tombol Hapus baris.
+  const [deletingSettingKey, setDeletingSettingKey] = useState<string | null>(null);
+  const deletingSettingKeyRef = useRef<string | null>(null);
+  const [isCreateSettingOpen, setIsCreateSettingOpen] = useState(false);
+  const [newSetting, setNewSetting] = useState<NewSettingForm>({ key: '', value: '', description: '' });
+  // B-947: galat validasi CreateSettingModal terhubung ke field
+  // pemiliknya di dalam modal (GalatField pola B-812) — validasi tetap
+  // di handler induk ini; toast dipertahankan (pola B-926).
+  const [galatSetting, setGalatSetting] = useState<{ field: 'key' | 'value'; pesan: string } | null>(null);
+  // B-1052 (Putaran #19): galat validasi nilai kosong pada jalur EDIT
+  // parameter runtime — tampil inline terasosiasi ke textarea baris
+  // pemiliknya di AdvancedSettingsTab (pola GalatField B-812).
+  const [galatNilaiSetting, setGalatNilaiSetting] = useState<{ key: string; pesan: string } | null>(null);
+  const [isCreatingSetting, setIsCreatingSetting] = useState(false);
+
+  // Domain & HTTPS state
+  const [domainConfig, setDomainConfig] = useState<DomainConfig | null>(null);
+  const [inputDomain, setInputDomain] = useState('');
+  const [inputMode, setInputMode] = useState<SSLProviderMode>('letsencrypt');
+  const [isDomainLoading, setIsDomainLoading] = useState(false);
+  const [isDomainSaving, setIsDomainSaving] = useState(false);
+  // Flag lepas-domain terpisah (audit3 V-FF-19): tombol Simpan dan Lepas
+  // dulu berbagi satu flag, jadi keduanya berputar bersama dan yang tidak
+  // diklik pun tampak sibuk/disabled.
+  const [isDomainDeleting, setIsDomainDeleting] = useState(false);
+  const [domainFeedback, setDomainFeedback] = useState<DomainFeedback>(null);
+  // B-451: galat muat konfigurasi domain sebagai keadaan persisten
+  // untuk tab — dulu hanya toast, sehingga domain terpasang tampak
+  // "belum ada domain" sesudah toast hilang.
+  const [domainError, setDomainError] = useState<string | null>(null);
+
+  // Backup & Disaster Recovery state
+  const [backupStatus, setBackupStatus] = useState<BackupStatusResponse | null>(null);
+  const [isBackupLoading, setIsBackupLoading] = useState(false);
+  // B-412: galat muat status backup — dulu kegagalannya hanya
+  // console.error, jadi tab menampilkan status tak-terukur sebagai
+  // klaim definitif.
+  const [backupError, setBackupError] = useState<string | null>(null);
+  const [exportFormat, setExportFormat] = useState<'sql.gz' | 'sql'>('sql.gz');
+  const [selectedBackupFile, setSelectedBackupFile] = useState<File | null>(null);
+  const [isExporting, setIsExporting] = useState(false);
+  const [isRestoring, setIsRestoring] = useState(false);
+  const [isRestoreModalOpen, setIsRestoreModalOpen] = useState(false);
+  const [backupFeedback, setBackupFeedback] = useState<BackupFeedback>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const loadSettings = async () => {
+    setIsLoading(true);
+    try {
+      const res = await api.system.settings();
+      setSettings(res.items || []);
+      const map: Record<string, string> = {};
+      (res.items || []).forEach((s) => {
+        map[s.key] = formatSettingValue(s.value);
+      });
+      setEditValues(map);
+      setLoadError(null);
+      setSettingsDimuatPada(Date.now());
+    } catch (err: unknown) {
+      setLoadError(getErrorMessage(err));
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const loadDomainConfig = async () => {
+    setIsDomainLoading(true);
+    try {
+      const res = await api.system.domain.get();
+      setDomainConfig(res);
+      setDomainError(null);
+      if (res.domain) {
+        setInputDomain(res.domain);
+        setInputMode(modeSSLFormDariDTO(res.mode));
+      }
+    } catch (err: unknown) {
+      setDomainError(getErrorMessage(err));
+      toast.error('Gagal memuat status domain: ' + getErrorMessage(err));
+    } finally {
+      setIsDomainLoading(false);
+    }
+  };
+
+  const loadBackupStatus = async () => {
+    setIsBackupLoading(true);
+    try {
+      const res = await api.system.backup.status();
+      setBackupStatus(res);
+      setBackupError(null);
+    } catch (err: unknown) {
+      // B-412: kegagalan TIDAK lagi ditelan ke console saja —
+      // tanpa keadaan galat, BackupTab menampilkan status null
+      // sebagai "Belum ada / Sistem siap di-backup" yang definitif
+      // padahal statusnya tidak pernah terukur.
+      console.error('Gagal memuat status backup:', err);
+      setBackupError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setIsBackupLoading(false);
+    }
+  };
+
+  const handleExportBackup = async () => {
+    setIsExporting(true);
+    try {
+      await api.system.backup.download(exportFormat);
+    } catch (err: unknown) {
+      toast.error('Gagal mengunduh cadangan: ' + getErrorMessage(err));
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files[0]) {
+      const file = e.target.files[0];
+      const name = file.name.toLowerCase();
+      // B-1023: penolakan berkas kini MENGISI slot umpan balik menetap
+      // backupFeedback (dulu hanya toast, dan slot itu tak pernah
+      // diisi non-null) — pada operasi destruktif, kegagalan pilihan
+      // berkas harus meninggalkan jejak menetap di tab. Berkas
+      // tertolak juga membatalkan pilihan lama dan mengosongkan
+      // input, agar berkas lama tidak tampil sebagai terpilih tanpa
+      // penanda dan berkas yang sama dapat dipilih ulang.
+      if (!name.endsWith('.sql') && !name.endsWith('.sql.gz')) {
+        toast.error('Berkas cadangan harus berupa format .sql atau .sql.gz', 'Berkas Cadangan Tidak Valid');
+        setBackupFeedback({
+          type: 'error',
+          message: 'Berkas cadangan harus berupa format .sql atau .sql.gz',
+        });
+        setSelectedBackupFile(null);
+        e.target.value = '';
+        return;
+      }
+      if (file.size > 50 * 1024 * 1024) {
+        toast.error('Ukuran berkas melebihi batas 50 MB.', 'Berkas Cadangan Tidak Valid');
+        setBackupFeedback({ type: 'error', message: 'Ukuran berkas melebihi batas 50 MB.' });
+        setSelectedBackupFile(null);
+        e.target.value = '';
+        return;
+      }
+      setSelectedBackupFile(file);
+      setBackupFeedback(null);
+    }
+  };
+
+  const handleExecuteRestore = async () => {
+    if (!selectedBackupFile) return;
+    setIsRestoring(true);
+    setBackupFeedback(null);
+    try {
+      const hasil = await api.system.backup.restore(selectedBackupFile);
+      toast.success('Basis data berhasil dipulihkan!', 'Basis Data Dipulihkan');
+      if (hasil.peringatan) {
+        // B-1444: restore berhasil TETAPI langkah pendampingnya gagal
+        // (peringatan backend, B-475). Operator wajib tahu di samping
+        // kabar suksesnya: toast peringatan + umpan balik menetap di tab.
+        toast.warn(hasil.peringatan, 'Pemulihan Berhasil Dengan Peringatan');
+        setBackupFeedback({ type: 'warning', message: hasil.peringatan });
+      } else {
+        setBackupFeedback(null);
+      }
+      setIsRestoreModalOpen(false);
+      setSelectedBackupFile(null);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+      void loadBackupStatus();
+      void loadSettings();
+    } catch (err: unknown) {
+      const msg = getErrorMessage(err);
+      toast.error('Gagal memulihkan database: ' + msg);
+      // B-1023: galat restore menetap di slot backupFeedback (tab
+      // Backup), bukan hanya toast yang lenyap.
+      setBackupFeedback({ type: 'error', message: 'Gagal memulihkan database: ' + msg });
+    } finally {
+      setIsRestoring(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadSettings();
+    void loadDomainConfig();
+    void loadBackupStatus();
+  }, []);
+
+  // B-1208 (Putaran #25): draf parameter runtime kotor = ada nilai
+  // edit yang berbeda dari nilai tersimpan terakhir (perbandingan per
+  // kunci, sama seperti pembanding TTL di CacheTab).
+  const editValuesKotor = settings.some(
+    (s) => (editValues[s.key] ?? '') !== formatSettingValue(s.value),
+  );
+
+  // B-1226 (Putaran #26): draf Domain kotor = input domain/mode
+  // berbeda dari konfigurasi domain yang termuat. Perbandingan
+  // domain dinormalisasi persis seperti handleSaveDomain (trim +
+  // huruf kecil) agar nilai yang setara sesudah normalisasi simpan
+  // tidak dihitung perubahan. Gerbang `domainConfig != null`
+  // sejajar pola `cache != null` di CacheTab: sebelum muatan domain
+  // pertama BERHASIL, input masih bawaan dan keadaan gagal-muat
+  // tidak boleh memblokir navigasi.
+  const domainKotor =
+    domainConfig != null &&
+    (inputDomain.trim().toLowerCase() !== domainConfig.domain.trim().toLowerCase() ||
+      inputMode !== modeSSLFormDariDTO(domainConfig.mode));
+
+  // B-1232 (Putaran #27): draf Tambah Parameter kotor = ada field
+  // newSetting yang terisi. TANPA gerbang isCreateSettingOpen:
+  // newSetting hidup di state induk halaman ini dan BERTAHAN walau
+  // modal ditutup, jadi navigasi sesudah modal tertutup pun tetap
+  // membuang drafnya — penjaga tutup modal saja tidak cukup.
+  const newSettingKotor =
+    newSetting.key !== '' || newSetting.value !== '' || newSetting.description !== '';
+
+  // B-1208: daftarkan pemeriksa-kotor ke penjaga navigasi global
+  // selama halaman terpasang — `navigate` App berkonsultasi ke sini
+  // sebelum keluar halaman. Kotor bila draf TTL CacheTab kotor (tab
+  // cache aktif) ATAU ada edit parameter runtime yang belum disimpan
+  // ATAU (B-1226) draf Domain kotor ATAU (B-1232) draf Tambah
+  // Parameter kotor.
+  // B-1232: pendaftaran bermigrasi dari useEffect manual ke hook
+  // bersama useDaftarkanPemeriksaKotor (mekanisme yang sama dengan
+  // permukaan lain di Putaran #27) — semantik pemeriksanya tidak
+  // berubah; pendaftaran dilepas otomatis saat halaman ter-unmount,
+  // jadi penjaga tidak pernah menahan navigasi dari halaman lain.
+  useDaftarkanPemeriksaKotor(
+    true,
+    (activeTab === 'cache' && cacheKotor) || editValuesKotor || domainKotor || newSettingKotor,
+  );
+
+  const handleSave = async (key: string) => {
+    // B-1052 (Putaran #19): penjaga lapis 1 — savingKey adalah state
+    // bersama seluruh baris; simpan kedua (baris mana pun) saat satu
+    // simpan masih berjalan ditolak di handler.
+    if (savingKey) return;
+    // B-716 (Fase 36): simpan parameter atas muatan basi
+    // ditolak di handler — nilai/deskripsi yang dikirim
+    // berasal dari daftar yang penandanya menyatakan data
+    // terakhir, bukan keadaan terukur.
+    if (loadError != null && settings.length > 0) return;
+    if (isReservedSetting(key)) {
+      toast.error('Parameter ini dicadangkan untuk subsistem internal dan tidak dapat diubah dari sini.', 'Parameter Dicadangkan');
+      return;
+    }
+    // B-1052: nilai kosong ditolak di jalur edit dengan alasan yang
+    // sama seperti jalur buat (V-FF-15) — dulu jalur edit mengirim
+    // '' ke API secara diam-diam.
+    if (!(editValues[key] ?? '').trim()) {
+      const pesan = 'Nilai parameter tidak boleh kosong — isi nilai yang akan disimpan, atau batalkan pengeditan.';
+      setGalatNilaiSetting({ key, pesan });
+      toast.error(pesan, 'Data Parameter Tidak Lengkap');
+      return;
+    }
+    setGalatNilaiSetting((prev) => (prev?.key === key ? null : prev));
+    setSavingKey(key);
+    try {
+      const original = settings.find((s) => s.key === key);
+      await api.system.updateSetting(key, editValues[key] || '', original?.description);
+      toast.success(`Parameter "${key}" berhasil diperbarui.`, 'Parameter Diperbarui');
+      // Segarkan HANYA baris yang disimpan (audit F7): loadSettings()
+      // penuh membangun ulang seluruh editValues dari server dan
+      // menghapus edit parameter LAIN yang belum disimpan operator.
+      try {
+        const res = await api.system.settings();
+        const fresh = (res.items || []).find((s) => s.key === key);
+        if (fresh) {
+          setSettings((prev) => prev.map((s) => (s.key === key ? fresh : s)));
+          setEditValues((prev) => ({ ...prev, [key]: formatSettingValue(fresh.value) }));
+        }
+      } catch {
+        // Nilai sudah tersimpan; kegagalan menyegarkan satu baris tidak
+        // perlu menggagalkan operasi yang berhasil.
+      }
+    } catch (err: unknown) {
+      toast.error('Gagal menyimpan pengaturan: ' + getErrorMessage(err));
+    } finally {
+      setSavingKey(null);
+    }
+  };
+
+  const handleDeleteSetting = async (key: string) => {
+    // B-716: hapus parameter atas muatan basi — gerbang yang
+    // sama dengan simpan.
+    if (loadError != null && settings.length > 0) return;
+    // B-1072 (Putaran #20 K-02): lapis 1 dipasang SEBELUM
+    // konfirmasi, pola B-1050 — hapus kedua selagi konfirmasi/
+    // DELETE pertama berjalan tidak membuka konfirmasi tandingan
+    // dan tidak menerbitkan DELETE kedua.
+    if (deletingSettingKeyRef.current !== null) return;
+    deletingSettingKeyRef.current = key;
+    setDeletingSettingKey(key);
+    try {
+      const ok = await confirmModal({
+        title: 'Hapus Parameter Runtime?',
+        message: `Hapus parameter "${key}" dari basis data? Pengaturan akan kembali ke nilai bawaan sistem.`,
+        confirmText: 'Ya, Hapus',
+        danger: true,
+      });
+      if (!ok) return;
+
+      await api.system.deleteSetting(key);
+      toast.success(`Parameter "${key}" berhasil dihapus.`, 'Parameter Dihapus');
+      // Bedah lokal seperti handleSave (audit F7): jangan muat ulang
+      // seluruh daftar dan menghapus edit lain yang belum disimpan.
+      setSettings((prev) => prev.filter((s) => s.key !== key));
+      setEditValues((prev) => {
+        const sisa = { ...prev };
+        delete sisa[key];
+        return sisa;
+      });
+    } catch (err: unknown) {
+      toast.error('Gagal menghapus parameter: ' + getErrorMessage(err));
+    } finally {
+      deletingSettingKeyRef.current = null;
+      setDeletingSettingKey(null);
+    }
+  };
+
+  const handleCreateSetting = async (e: React.FormEvent) => {
+    e.preventDefault();
+    // B-1044 (Putaran #19): penjaga lapis 1 di kepala handler.
+    if (isCreatingSetting) return;
+    const key = newSetting.key.trim();
+    if (!key) {
+      setGalatSetting({ field: 'key', pesan: 'Kunci parameter tidak boleh kosong.' });
+      toast.error('Kunci parameter tidak boleh kosong.', 'Data Parameter Tidak Lengkap');
+      return;
+    }
+    if (isReservedSetting(key)) {
+      setGalatSetting({
+        field: 'key',
+        pesan: 'Kunci awalan "cli:config:" dan "system:" dicadangkan untuk modul internal.',
+      });
+      toast.error('Kunci awalan "cli:config:" dan "system:" dicadangkan untuk modul internal.', 'Parameter Dicadangkan');
+      return;
+    }
+    // Nilai kosong ditolak (audit3 V-FF-15): parameter baru bernilai kosong
+    // hampir pasti kesalahan tempel, dan server menerimanya tanpa bunyi.
+    if (!newSetting.value.trim()) {
+      setGalatSetting({
+        field: 'value',
+        pesan: 'Nilai parameter tidak boleh kosong — isi nilai yang akan disimpan, atau batalkan pembuatan.',
+      });
+      toast.error('Nilai parameter tidak boleh kosong — isi nilai yang akan disimpan, atau batalkan pembuatan.', 'Data Parameter Tidak Lengkap');
+      return;
+    }
+    setGalatSetting(null);
+    // Upsert senyap ditutup (V-FF-15): endpoint yang sama dipakai untuk
+    // membuat dan memperbarui, jadi kunci yang SUDAH ada akan menimpa nilai
+    // lama. Dulu toast tetap berkata "berhasil dibuat". Kini penimpaan
+    // meminta konfirmasi eksplisit dan toast-nya berkata "diperbarui".
+    const sudahAda = settings.some((s) => s.key === key);
+    if (sudahAda) {
+      const ok = await confirmModal({
+        title: 'Parameter Sudah Ada?',
+        message: `Parameter "${key}" sudah ada — melanjutkan akan MENIMPA nilai lamanya dengan nilai baru ini. Lanjutkan?`,
+        confirmText: 'Ya, Timpa Nilainya',
+        cancelText: 'Batal',
+        danger: true,
+      });
+      if (!ok) return;
+    }
+    setIsCreatingSetting(true);
+    try {
+      await api.system.updateSetting(key, newSetting.value, newSetting.description.trim() || undefined);
+      toast.success(
+        sudahAda
+          ? `Parameter "${key}" berhasil diperbarui (nilai lama tertimpa).`
+          : `Parameter "${key}" berhasil dibuat.`,
+        sudahAda ? 'Parameter Diperbarui' : 'Parameter Dibuat'
+      );
+      setIsCreateSettingOpen(false);
+      setNewSetting({ key: '', value: '', description: '' });
+      void loadSettings();
+    } catch (err: unknown) {
+      toast.error('Gagal membuat parameter: ' + getErrorMessage(err));
+    } finally {
+      setIsCreatingSetting(false);
+    }
+  };
+
+  const handleSaveDomain = async (e: React.FormEvent) => {
+    e.preventDefault();
+    // B-1044 (Putaran #19): penjaga lapis 1 di kepala handler.
+    if (isDomainSaving) return;
+    const domain = inputDomain.trim().toLowerCase();
+    // Validasi per label (V-FF-19): regex lama menolak semua label ber-"--"
+    // termasuk punycode sah seperti xn--mnchen-3ya.de. validasiDomain
+    // memberi pesan spesifik per pelanggaran.
+    const galatDomain = validasiDomain(domain);
+    if (galatDomain) {
+      setDomainFeedback({ type: 'error', message: galatDomain });
+      return;
+    }
+
+    setIsDomainSaving(true);
+    setDomainFeedback(null);
+    try {
+      const res = await api.system.domain.update({
+        domain,
+        mode: inputMode,
+      });
+      setDomainConfig(res);
+      setDomainFeedback({
+        type: 'success',
+        message: res.message || 'Domain berhasil diverifikasi dan HTTPS otomatis telah diaktifkan!',
+      });
+    } catch (err: unknown) {
+      setDomainFeedback({
+        type: 'error',
+        message: getErrorMessage(err, 'Gagal mengonfigurasi domain. Periksa kembali DNS Record Anda.'),
+      });
+    } finally {
+      setIsDomainSaving(false);
+    }
+  };
+
+  const handleDeleteDomain = async () => {
+    // B-717 (Fase 36): lepas domain adalah keputusan
+    // destruktif yang diambil dari status domain yang tampil
+    // — saat segarkan konfigurasi gagal (data terakhir),
+    // domain terpasang sebenarnya bisa sudah berbeda.
+    if (domainError != null && domainConfig != null) return;
+    const confirmed = await confirmModal({
+      title: 'Lepas Domain Kustom',
+      message: 'Apakah Anda yakin ingin melepas domain dan mengembalikan akses ke IP publik bawaan?',
+      danger: true,
+      confirmText: 'Ya, Lepas Domain',
+    });
+    if (!confirmed) {
+      return;
+    }
+
+    setIsDomainDeleting(true);
+    setDomainFeedback(null);
+    try {
+      await api.system.domain.delete();
+      setInputDomain('');
+      setDomainFeedback({
+        type: 'info',
+        message: 'Domain kustom berhasil dilepas. Sistem kembali menggunakan alamat IP server.',
+      });
+      void loadDomainConfig();
+    } catch (err: unknown) {
+      setDomainFeedback({
+        type: 'error',
+        message: 'Gagal menghapus domain: ' + getErrorMessage(err),
+      });
+    } finally {
+      setIsDomainDeleting(false);
+    }
+  };
+
+  const serverIP = domainConfig?.server_ip || null;
+
+  return (
+    <div className="space-y-6">
+      <PageHeader description="Pengaturan gateway: domain dan HTTPS, performa dan cache, cadangan dan pemulihan, serta parameter runtime." />
+
+      {loadError && (
+        <QueryError message={loadError} onRetry={() => void loadSettings()} />
+      )}
+
+      {/* Subnav Pengaturan — Fase 4: tab garis bawah di mobile, kolom kiri ala Linear di desktop */}
+      <div className="lg:flex lg:gap-10 lg:items-start">
+      <div className="flex flex-wrap lg:flex-col border-b lg:border-b-0 border-border/80 gap-1 mb-6 lg:mb-0 lg:w-52 lg:shrink-0">
+        <button
+          type="button"
+          aria-pressed={activeTab === 'domain'}
+          onClick={() => pindahTabBerpenjaga('domain')}
+          className={`min-h-[44px] lg:min-h-0 px-4 py-2.5 lg:px-3 lg:py-2 text-xs font-semibold rounded-t-lg lg:rounded-lg lg:w-full transition-colors flex items-center gap-2 cursor-pointer text-left ${
+            activeTab === 'domain'
+              ? 'border-b-2 lg:border-b-0 border-accent text-text-primary bg-bg-surface-2'
+              : 'text-text-muted hover:text-text-primary hover:bg-bg-surface-2/40'
+          }`}
+        >
+          <Globe className="w-4 h-4 text-accent-text" />
+          <span>Domain & HTTPS</span>
+        </button>
+        <button
+          type="button"
+          aria-pressed={activeTab === 'cache'}
+          onClick={() => pindahTabBerpenjaga('cache')}
+          className={`min-h-[44px] lg:min-h-0 px-4 py-2.5 lg:px-3 lg:py-2 text-xs font-semibold rounded-t-lg lg:rounded-lg lg:w-full transition-colors flex items-center gap-2 cursor-pointer text-left ${
+            activeTab === 'cache'
+              ? 'border-b-2 lg:border-b-0 border-accent text-text-primary bg-bg-surface-2'
+              : 'text-text-muted hover:text-text-primary hover:bg-bg-surface-2/40'
+          }`}
+        >
+          <Zap className="w-4 h-4 text-accent-text" />
+          <span>Performa &amp; Cache</span>
+        </button>
+        <button
+          type="button"
+          aria-pressed={activeTab === 'backup'}
+          onClick={() => pindahTabBerpenjaga('backup')}
+          className={`min-h-[44px] lg:min-h-0 px-4 py-2.5 lg:px-3 lg:py-2 text-xs font-semibold rounded-t-lg lg:rounded-lg lg:w-full transition-colors flex items-center gap-2 cursor-pointer text-left ${
+            activeTab === 'backup'
+              ? 'border-b-2 lg:border-b-0 border-accent text-text-primary bg-bg-surface-2'
+              : 'text-text-muted hover:text-text-primary hover:bg-bg-surface-2/40'
+          }`}
+        >
+          <Database className="w-4 h-4 text-accent-text" />
+          <span>Cadangan & Pemulihan</span>
+        </button>
+        <button
+          type="button"
+          aria-pressed={activeTab === 'advanced'}
+          onClick={() => pindahTabBerpenjaga('advanced')}
+          className={`min-h-[44px] lg:min-h-0 px-4 py-2.5 lg:px-3 lg:py-2 text-xs font-semibold rounded-t-lg lg:rounded-lg lg:w-full transition-colors flex items-center gap-2 cursor-pointer text-left ${
+            activeTab === 'advanced'
+              ? 'border-b-2 lg:border-b-0 border-accent text-text-primary bg-bg-surface-2'
+              : 'text-text-muted hover:text-text-primary hover:bg-bg-surface-2/40'
+          }`}
+        >
+          <Sliders className="w-4 h-4 text-accent-text" />
+          <span>Pengaturan Lanjutan</span>
+        </button>
+      </div>
+
+      <div className="flex-1 min-w-0">
+      {/* 1. Pengaturan Domain & HTTPS Otomatis */}
+      {activeTab === 'domain' && (
+        <DomainTab
+          domainConfig={domainConfig}
+          inputDomain={inputDomain}
+          inputMode={inputMode}
+          isDomainLoading={isDomainLoading}
+          isDomainSaving={isDomainSaving}
+          isDomainDeleting={isDomainDeleting}
+          domainFeedback={domainFeedback}
+          domainError={domainError}
+          serverIP={serverIP}
+          setInputDomain={setInputDomain}
+          setInputMode={setInputMode}
+          onRefresh={() => void loadDomainConfig()}
+          onSaveDomain={handleSaveDomain}
+          onDeleteDomain={() => void handleDeleteDomain()}
+        />
+      )}
+
+      {/* 2. Performa & Cache Respons (Fase 2 R3 — dipindah dari Diagnostics) */}
+      {activeTab === 'cache' && <CacheTab onKotorChange={setCacheKotor} />}
+
+      {/* 3. Pencadangan & Pemulihan Database (SQL Backup & Disaster Recovery) */}
+      {activeTab === 'backup' && (
+        <BackupTab
+          backupStatus={backupStatus}
+          isBackupLoading={isBackupLoading}
+          backupError={backupError}
+          exportFormat={exportFormat}
+          selectedBackupFile={selectedBackupFile}
+          isRestoring={isRestoring}
+          backupFeedback={backupFeedback}
+          fileInputRef={fileInputRef}
+          setExportFormat={setExportFormat}
+          onRefresh={() => void loadBackupStatus()}
+          onFileChange={handleFileChange}
+          onOpenRestoreModal={() => setIsRestoreModalOpen(true)}
+          onExport={() => void handleExportBackup()}
+          isExporting={isExporting}
+        />
+      )}
+
+      {/* 3. Runtime Parameters Section (Pengaturan Lanjutan) */}
+      {activeTab === 'advanced' && (
+        <AdvancedSettingsTab
+          settings={settings}
+          editValues={editValues}
+          isLoading={isLoading}
+          gagalMuat={loadError != null}
+          dimuatPada={settingsDimuatPada}
+          savingKey={savingKey}
+          deletingKey={deletingSettingKey}
+          galatNilaiSetting={galatNilaiSetting}
+          onRefresh={() => void loadSettings()}
+          onOpenCreateModal={() => setIsCreateSettingOpen(true)}
+          onEditChange={(key, val) => {
+            setEditValues((prev) => ({ ...prev, [key]: val }));
+            setGalatNilaiSetting((prev) => (prev?.key === key ? null : prev));
+          }}
+          onSaveSetting={(key) => void handleSave(key)}
+          onDeleteSetting={(key) => void handleDeleteSetting(key)}
+        />
+      )}
+
+      </div>
+      </div>
+
+      {/* Modal Tambah Parameter Runtime */}
+      <CreateSettingModal
+        isOpen={isCreateSettingOpen}
+        isCreating={isCreatingSetting}
+        newSetting={newSetting}
+        galatKunci={galatSetting?.field === 'key' ? galatSetting.pesan : undefined}
+        galatNilai={galatSetting?.field === 'value' ? galatSetting.pesan : undefined}
+        onClose={() => { setIsCreateSettingOpen(false); setGalatSetting(null); }}
+        onChange={(field, value) => {
+          setNewSetting((prev) => ({ ...prev, [field]: value }));
+          setGalatSetting((prev) => (prev && prev.field === field ? null : prev));
+        }}
+        onSubmit={handleCreateSetting}
+      />
+
+      {/* Modal Konfirmasi Pemulihan Database */}
+      <RestoreConfirmModal
+        isOpen={isRestoreModalOpen}
+        isRestoring={isRestoring}
+        selectedBackupFile={selectedBackupFile}
+        databaseName={backupStatus?.database_name}
+        onClose={() => setIsRestoreModalOpen(false)}
+        onConfirmRestore={() => void handleExecuteRestore()}
+      />
+    </div>
+  );
+};

@@ -1,0 +1,80 @@
+import React from 'react';
+import { LayoutDashboard, Terminal, Server, KeyRound, LayoutGrid } from 'lucide-react';
+
+export interface MobileNavProps {
+  currentPath: string;
+  onNavigate: (path: string) => void;
+  onOpenMore: () => void;
+  // B-1157: keadaan drawer navigasi — tombol "Lainnya" adalah pemicu
+  // kedua untuk drawer yang sama dengan hamburger Header, jadi ia
+  // membawa aria-expanded + aria-controls yang sama (pola Header
+  // B-1061). Bawaan false = drawer tertutup.
+  mobileMenuOpen?: boolean;
+}
+
+interface MobileNavItem {
+  name: string;
+  path: string;
+  icon: React.ComponentType<{ className?: string }>;
+}
+
+// Navigasi bawah ala aplikasi mobile Muse: 4 tujuan utama + tombol "Lainnya"
+// yang membuka drawer berisi seluruh grup navigasi sidebar.
+const ITEMS: MobileNavItem[] = [
+  { name: 'Dasbor', path: '/', icon: LayoutDashboard },
+  { name: 'Permintaan', path: '/requests', icon: Terminal },
+  { name: 'Penyedia', path: '/upstreams/providers', icon: Server },
+  { name: 'Kunci API', path: '/access/api-keys', icon: KeyRound },
+];
+
+export const MobileNav: React.FC<MobileNavProps> = ({ currentPath, onNavigate, onOpenMore, mobileMenuOpen = false }) => {
+  return (
+    <nav
+      aria-label="Navigasi Bawah Mobile"
+      className="fixed bottom-0 inset-x-0 z-40 md:hidden bg-bg-sidebar border-t border-border pb-[env(safe-area-inset-bottom,0px)]"
+    >
+      <div className="grid grid-cols-5">
+        {ITEMS.map((item) => {
+          const Icon = item.icon;
+          const isActive = currentPath === item.path;
+          return (
+            <button
+              key={item.path}
+              type="button"
+              onClick={() => onNavigate(item.path)}
+              aria-label={item.name}
+              aria-current={isActive ? 'page' : undefined}
+              className="flex flex-col items-center justify-center gap-1 min-h-[64px] h-16 py-1.5 cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+            >
+              <span
+                className={`inline-flex items-center justify-center transition-colors ${
+                  isActive ? 'text-accent-text' : 'text-text-muted'
+                }`}
+              >
+                <Icon className="w-5 h-5" aria-hidden="true" />
+              </span>
+              <span
+                className={`text-[10px] leading-none ${isActive ? 'text-white font-medium' : 'text-text-muted'}`}
+              >
+                {item.name}
+              </span>
+            </button>
+          );
+        })}
+        <button
+          type="button"
+          onClick={onOpenMore}
+          aria-label="Lainnya, buka semua menu"
+          aria-expanded={mobileMenuOpen}
+          aria-controls="drawer-navigasi-mobile"
+          className="flex flex-col items-center justify-center gap-1 min-h-[64px] h-16 py-1.5 cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+        >
+          <span className="inline-flex items-center justify-center text-text-muted">
+            <LayoutGrid className="w-5 h-5" aria-hidden="true" />
+          </span>
+          <span className="text-[10px] leading-none text-text-muted">Lainnya</span>
+        </button>
+      </div>
+    </nav>
+  );
+};

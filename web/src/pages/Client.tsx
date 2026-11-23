@@ -1,0 +1,1173 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Laptop,
+  KeyRound,
+  Copy,
+  Check,
+  ExternalLink,
+  ShieldAlert,
+  FileCode,
+  Plus,
+  Pencil,
+  Trash2,
+} from 'lucide-react';
+import { api } from '../api/client';
+import { Button } from '../components/common/Button';
+import { Checkbox } from '../components/common/Checkbox';
+import { Modal } from '../components/common/Modal';
+import { PageHeader } from '../components/common/PageHeader';
+import { QueryError } from '../components/common/QueryError';
+import { useToast } from '../context/ToastContext';
+import { copyTextToClipboard } from '../utils/clipboard';
+import { formatTanggal } from '../lib/formatWaktu';
+import { formatToken } from '../lib/formatToken';
+import type { APIKey, BreakdownItem, CLITool, Model, Provider, User } from '../types';
+import { getToolCompleteSnippet } from '../components/cli/types';
+import { CLIExportModal } from '../components/cli/CLIExportModal';
+
+// B-1639: halaman Client — orientasi klien LUAR server (laptop/PC),
+// dipisah dari Integrasi CLI (murni Server Host) atas keputusan Arpay
+// 23 Nov 2026. B-1640 (keputusan Arpay 23 Nov 2026 ±19:32 WITA):
+// halaman ini menjadi pusat PENGELOLAAN klien — daftar kunci API
+// terkelompok per pemilik dengan scope model/penyedia, batas, dan
+// info pemakaiannya — sedangkan alur setup B-1639 turun menjadi
+// lipatan "Hubungkan Perangkat Baru". Panel penjelasan lama dibuang
+// atas permintaan Arpay (mengulang subtitel; peringatan kuncinya
+// tetap di dalam lipatan wizard). Lapisan penyajian murni: tidak ada
+// perilaku endpoint/DTO yang diubah; jalur ubah/cabut memakai
+// endpoint kunci yang sudah ada.
+interface KunciTerpilih {
+  id: string;
+  name: string;
+  raw: string;
+}
+
+// Status tampil kartu: status tersimpan backend adalah
+// active|disabled|revoked; "Kedaluwarsa" adalah turunan dari
+// expires_at yang sudah lampau, bukan status tersimpan.
+type StatusKlien = 'Aktif' | 'Nonaktif' | 'Dicabut' | 'Kedaluwarsa';
+
+const statusKlien = (k: APIKey): StatusKlien => {
+  if (k.status === 'revoked' || k.revoked_at) return 'Dicabut';
+  if (k.expires_at && new Date(k.expires_at).getTime() <= Date.now()) return 'Kedaluwarsa';
+  if (!k.enabled || k.status === 'disabled') return 'Nonaktif';
+  return 'Aktif';
+};
+
+const kelasLencanaStatus: Record<StatusKlien, string> = {
+  Aktif: 'text-emerald-300 border-emerald-500/30 bg-emerald-500/10',
+  Nonaktif: 'text-text-muted border-border bg-bg-surface-2',
+  Dicabut: 'text-red-300 border-red-500/30 bg-red-500/10',
+  Kedaluwarsa: 'text-amber-300 border-amber-500/30 bg-amber-500/10',
+};
+
+// Ringkasan batas: HANYA field yang terpasang (tidak nil). Batas nol
+// dari DTO berarti "tidak disebut" pada kontrak backend, jadi <= 0
+// diperlakukan sebagai tidak terpasang.
+const ringkasanBatas = (k: APIKey): string[] => {
+  const positif = (v?: number) => (typeof v === 'number' && v > 0 ? v : undefined);
+  const bagian: string[] = [];
+  const rps = positif(k.rate_limit_rps);
+  if (rps) bagian.push(`RPS ${rps}`);
+  const rpm = positif(k.rate_limit_rpm ?? k.rpm_limit);
+  if (rpm) bagian.push(`RPM ${rpm}`);
+  const tpm = positif(k.rate_limit_tpm ?? k.tpm_limit);
+  if (tpm) bagian.push(`TPM ${formatToken(tpm)}`);
+  const harian = positif(k.daily_request_limit);
+  if (harian) bagian.push(`Permintaan harian ${harian.toLocaleString('id-ID')}`);
+  const bulanan = positif(k.monthly_request_limit);
+  if (bulanan) bagian.push(`Permintaan bulanan ${bulanan.toLocaleString('id-ID')}`);
+  const tokenHarian = positif(k.daily_token_limit);
+  if (tokenHarian) bagian.push(`Token harian ${formatToken(tokenHarian)}`);
+  const tokenBulanan = positif(k.monthly_token_limit);
+  if (tokenBulanan) bagian.push(`Token bulanan ${formatToken(tokenBulanan)}`);
+  return bagian;
+};
+
+// Keadaan formulir ubah: semua angka sebagai string ('' = kosong).
+interface FormUbah {
+  nama: string;
+  rps: string;
+  rpm: string;
+  tpm: string;
+  reqHarian: string;
+  reqBulanan: string;
+  tokenHarian: string;
+  tokenBulanan: string;
+  ip: string;
+  kedaluwarsa: string;
+}
+
+const formUbahDariKunci = (k: APIKey): FormUbah => ({
+  nama: k.name,
+  rps: k.rate_limit_rps ? String(k.rate_limit_rps) : '',
+  rpm: k.rate_limit_rpm ? String(k.rate_limit_rpm) : '',
+  tpm: k.rate_limit_tpm ? String(k.rate_limit_tpm) : '',
+  reqHarian: k.daily_request_limit ? String(k.daily_request_limit) : '',
+  reqBulanan: k.monthly_request_limit ? String(k.monthly_request_limit) : '',
+  tokenHarian: k.daily_token_limit ? String(k.daily_token_limit) : '',
+  tokenBulanan: k.monthly_token_limit ? String(k.monthly_token_limit) : '',
+  ip: (k.ip_allowlist || []).join('\n'),
+  // datetime-local memakai 16 karakter pertama ISO (tanpa zona) —
+  // cukup untuk menyemai isian; nilai simpan dikonversi ulang ke
+  // RFC3339 lewat toISOString.
+  kedaluwarsa: k.expires_at ? k.expires_at.slice(0, 16) : '',
+});
+
+export const Client: React.FC = () => {
+  const { toast, confirmModal } = useToast();
+  const [keys, setKeys] = useState<APIKey[]>([]);
+  const [tools, setTools] = useState<CLITool[]>([]);
+  const [models, setModels] = useState<Model[]>([]);
+  const [users, setUsers] = useState<User[]>([]);
+  const [providers, setProviders] = useState<Provider[]>([]);
+  const [pemakaian, setPemakaian] = useState<Map<string, BreakdownItem>>(new Map());
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [sumberGagal, setSumberGagal] = useState<string[]>([]);
+
+  // Lipatan wizard "Hubungkan Perangkat Baru" (B-1640): bawaan
+  // tertutup — isi utama halaman adalah daftar klien di bawah.
+  const [wizardTerbuka, setWizardTerbuka] = useState(false);
+
+  // Langkah kunci wizard: 'baru' (bawaan yang disarankan) atau 'lama'
+  // (pilihan eksplisit atas kunci aktif yang sudah ada).
+  const [modeKunci, setModeKunci] = useState<'baru' | 'lama'>('baru');
+  const [namaPerangkat, setNamaPerangkat] = useState('');
+  const [tambahModelsRead, setTambahModelsRead] = useState(false);
+  const [membuatKunci, setMembuatKunci] = useState(false);
+  const [idKunciLama, setIdKunciLama] = useState('');
+  const [tempelRaw, setTempelRaw] = useState('');
+  const [kunciTerpilih, setKunciTerpilih] = useState<KunciTerpilih | null>(null);
+
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [isExportModalOpen, setIsExportModalOpen] = useState(false);
+
+  // Formulir ubah klien (B-1640).
+  const [kunciUbah, setKunciUbah] = useState<APIKey | null>(null);
+  const [formUbah, setFormUbah] = useState<FormUbah | null>(null);
+  const [potretUbah, setPotretUbah] = useState<FormUbah | null>(null);
+  const [modelTerpilih, setModelTerpilih] = useState<string[]>([]);
+  const [penyediaTerpilih, setPenyediaTerpilih] = useState<string[]>([]);
+  const [potretScope, setPotretScope] = useState<{ models: string[]; providers: string[] } | null>(
+    null,
+  );
+  const [memuatScope, setMemuatScope] = useState(false);
+  const [scopeGagal, setScopeGagal] = useState<string | null>(null);
+  const [menyimpanUbah, setMenyimpanUbah] = useState(false);
+  const scopeReqRef = useRef(0);
+  const scopeEditedRef = useRef(false);
+
+  // Penjaga anti cabut ganda (pola B-1072 halaman Kunci API).
+  const deletingKeyIdRef = useRef<string | null>(null);
+  const [deletingKeyId, setDeletingKeyId] = useState<string | null>(null);
+
+  const publicBaseURL = useMemo(() => {
+    if (typeof window !== 'undefined') {
+      return window.location.origin;
+    }
+    return 'http://localhost:8080';
+  }, []);
+
+  const muatDaftarKunci = async () => {
+    const segar = await api.apiKeys.listAll().catch(() => null);
+    if (segar) setKeys(segar.items || []);
+    return segar;
+  };
+
+  const loadData = async () => {
+    setLoading(true);
+    const [keysRes, cliRes, modelsRes, usersRes, providersRes, pakaiRes] =
+      await Promise.allSettled([
+        api.apiKeys.listAll(),
+        api.cli.detected(),
+        api.models.listAll(),
+        api.users.listAll(),
+        api.providers.listAll(),
+        api.observability.breakdown('api_key', '24h'),
+      ]);
+    const gagal: string[] = [];
+    if (keysRes.status === 'fulfilled') {
+      setKeys(keysRes.value?.items || []);
+    } else {
+      gagal.push('kunci API');
+    }
+    if (cliRes.status === 'fulfilled' && cliRes.value) {
+      setTools(cliRes.value.tools || []);
+    } else {
+      gagal.push('katalog perkakas');
+    }
+    if (modelsRes.status === 'fulfilled') {
+      setModels(modelsRes.value?.items || []);
+    } else {
+      gagal.push('model');
+    }
+    if (usersRes.status === 'fulfilled') {
+      setUsers(usersRes.value?.items || []);
+    } else {
+      gagal.push('pengguna');
+    }
+    if (providersRes.status === 'fulfilled') {
+      setProviders(providersRes.value?.items || []);
+    } else {
+      gagal.push('penyedia');
+    }
+    if (pakaiRes.status === 'fulfilled') {
+      const peta = new Map<string, BreakdownItem>();
+      for (const item of pakaiRes.value?.items || []) peta.set(item.id, item);
+      setPemakaian(peta);
+    } else {
+      gagal.push('pemakaian');
+    }
+    setSumberGagal(gagal);
+    // Galat utama hanya bila sumber INTI (daftar kunci = isi utama
+    // halaman) gagal; sumber lain menurunkan fiturnya secara jujur
+    // lewat banner + penanda per bagian.
+    if (gagal.includes('kunci API')) {
+      setLoadError('Gagal memuat data halaman Client.');
+    } else {
+      setLoadError(null);
+    }
+    setLoading(false);
+  };
+
+  useEffect(() => {
+    void loadData();
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleCopy = async (text: string, key: string) => {
+    if (!text) {
+      toast.error('Tidak ada teks untuk disalin.', 'Tidak Ada Teks');
+      return;
+    }
+    try {
+      await copyTextToClipboard(text);
+      setCopiedKey(key);
+      toast.success('Teks berhasil disalin.', 'Disalin');
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopiedKey(null), 2000);
+    } catch (err: unknown) {
+      toast.error('Gagal menyalin: ' + (err instanceof Error ? err.message : String(err)));
+    }
+  };
+
+  const handleBuatKunci = async () => {
+    const nama = namaPerangkat.trim();
+    if (!nama) {
+      toast.error('Isi dulu label perangkatnya, misalnya "Laptop Arpay".', 'Label Kosong');
+      return;
+    }
+    if (membuatKunci) return;
+    setMembuatKunci(true);
+    try {
+      const scopes = tambahModelsRead ? ['inference', 'models:read'] : ['inference'];
+      const res = await api.apiKeys.create({ name: nama, scopes });
+      const raw = res.raw_key || '';
+      setKunciTerpilih({ id: res.key?.id || '', name: res.key?.name || nama, raw });
+      toast.success(
+        `Kunci khusus perangkat "${nama}" dibuat. Nilai mentahnya hanya tampil saat ini — salin ke laptop Anda lewat paket setup di bawah.`,
+        'Kunci Perangkat Dibuat',
+      );
+      // Segarkan daftar kunci agar kunci baru tampil juga sebagai
+      // kartu klien di daftar bawah.
+      await muatDaftarKunci();
+    } catch (err: unknown) {
+      toast.error(
+        'Gagal membuat kunci: ' + (err instanceof Error ? err.message : String(err)),
+        'Gagal Membuat Kunci',
+      );
+    } finally {
+      setMembuatKunci(false);
+    }
+  };
+
+  const pilihKunciLama = (id: string) => {
+    setIdKunciLama(id);
+    const k = keys.find((x) => x.id === id);
+    if (!k) {
+      setKunciTerpilih(null);
+      return;
+    }
+    // Kunci lama TIDAK membawa nilai mentah dari daftar — pengguna
+    // menempel salinannya sendiri bila punya; tanpa itu cuplikan
+    // memakai penanda tempat yang harus diganti di laptop.
+    setTempelRaw('');
+    setKunciTerpilih({ id: k.id, name: k.name, raw: k.raw_key || '' });
+  };
+
+  const rawDipakai = kunciTerpilih?.raw || '';
+  const kunciAktif = useMemo(() => keys.filter((k) => k.enabled), [keys]);
+
+  const perintahSatuBaris = `export ANTHROPIC_BASE_URL="${publicBaseURL}"\nexport OPENAI_API_BASE="${publicBaseURL}/v1"\nexport ROUTEX_API_KEY="${rawDipakai || '<KUNCI_API_ROUTEX>'}"`;
+
+  // Pemilik: petakan owner_user_id ke pengguna; id kosong ATAU tak
+  // ditemukan di daftar pengguna = kelompok "Tanpa Pemilik" (jujur,
+  // tanpa nama karangan — termasuk saat sumber pengguna gagal).
+  const petaPengguna = useMemo(() => {
+    const peta = new Map<string, User>();
+    for (const u of users) peta.set(u.id, u);
+    return peta;
+  }, [users]);
+
+  const kelompokKlien = useMemo(() => {
+    const perPemilik = new Map<string, APIKey[]>();
+    const tanpaPemilik: APIKey[] = [];
+    for (const k of keys) {
+      const pemilik = k.owner_user_id ? petaPengguna.get(k.owner_user_id) : undefined;
+      if (pemilik) {
+        const daftar = perPemilik.get(pemilik.id) || [];
+        daftar.push(k);
+        perPemilik.set(pemilik.id, daftar);
+      } else {
+        tanpaPemilik.push(k);
+      }
+    }
+    const urutNama = (a: APIKey, b: APIKey) => a.name.localeCompare(b.name, 'id-ID');
+    const kelompok: { id: string; judul: string; email?: string; kunci: APIKey[] }[] = [];
+    for (const [id, daftar] of perPemilik) {
+      const u = petaPengguna.get(id);
+      if (!u) continue;
+      kelompok.push({
+        id,
+        judul: u.display_name || u.email,
+        email: u.display_name ? u.email : undefined,
+        kunci: [...daftar].sort(urutNama),
+      });
+    }
+    kelompok.sort((a, b) => a.judul.localeCompare(b.judul, 'id-ID'));
+    if (tanpaPemilik.length > 0) {
+      kelompok.push({
+        id: '__tanpa_pemilik',
+        judul: 'Tanpa Pemilik',
+        kunci: [...tanpaPemilik].sort(urutNama),
+      });
+    }
+    return kelompok;
+  }, [keys, petaPengguna]);
+
+  const pemakaianTermuat = !sumberGagal.includes('pemakaian');
+
+  // --- Aksi kartu: Paket Setup membuka lipatan wizard dan memilih
+  // kunci itu sebagai kunci lama (alur B-1639 utuh).
+  const bukaPaketSetup = (k: APIKey) => {
+    setWizardTerbuka(true);
+    setModeKunci('lama');
+    pilihKunciLama(k.id);
+  };
+
+  // --- Aksi kartu: Cabut = DELETE permanen (satu-satunya aksi
+  // terminal yang ada; pola konfirmasi jujur halaman Kunci API).
+  const handleCabut = async (k: APIKey) => {
+    if (deletingKeyIdRef.current !== null) return;
+    deletingKeyIdRef.current = k.id;
+    setDeletingKeyId(k.id);
+    try {
+      const ok = await confirmModal({
+        title: 'Cabut Kunci Klien?',
+        message: `Cabut kunci "${k.name}" secara permanen? Tindakan ini tidak bisa dibatalkan: seluruh klien dan skrip yang memakainya akan langsung ditolak, dan kunci tidak bisa dipulihkan. Riwayat permintaan milik kunci ini tetap tersimpan. Untuk mematikan sementara tanpa menghapus, gunakan Nonaktifkan di menu Kunci API.`,
+        confirmText: 'Ya, Cabut Permanen',
+        cancelText: 'Batal',
+        danger: true,
+      });
+      if (!ok) return;
+      await api.apiKeys.remove(k.id);
+      toast.success(`Kunci klien "${k.name}" berhasil dicabut secara permanen.`, 'Kunci Dicabut');
+      if (kunciTerpilih?.id === k.id) setKunciTerpilih(null);
+      await muatDaftarKunci();
+    } catch (err: unknown) {
+      toast.error(
+        'Gagal mencabut kunci: ' + (err instanceof Error ? err.message : String(err)),
+        'Gagal Mencabut',
+      );
+    } finally {
+      deletingKeyIdRef.current = null;
+      setDeletingKeyId(null);
+    }
+  };
+
+  // --- Formulir ubah: buka + semai scope dari getAllowed (penjaga
+  // respons basi pola APIKeys.tsx), simpan = PUT tri-state hanya
+  // field berubah + setAllowed hanya bila scope berubah.
+  const bukaUbah = (k: APIKey) => {
+    const form = formUbahDariKunci(k);
+    setKunciUbah(k);
+    setFormUbah(form);
+    setPotretUbah(form);
+    const modelAwal = k.allowed_models || k.model_ids || [];
+    const penyediaAwal = k.allowed_providers || k.provider_ids || [];
+    setModelTerpilih(modelAwal);
+    setPenyediaTerpilih(penyediaAwal);
+    setPotretScope({ models: modelAwal, providers: penyediaAwal });
+    scopeEditedRef.current = false;
+    setScopeGagal(null);
+    setMemuatScope(true);
+    const reqId = ++scopeReqRef.current;
+    api.apiKeys
+      .getAllowed(k.id)
+      .then((res) => {
+        if (scopeReqRef.current !== reqId) return;
+        if (res && !scopeEditedRef.current) {
+          const m = res.model_ids || [];
+          const p = res.provider_ids || [];
+          setModelTerpilih(m);
+          setPenyediaTerpilih(p);
+          setPotretScope({ models: m, providers: p });
+        }
+      })
+      .catch((err: unknown) => {
+        if (scopeReqRef.current !== reqId) return;
+        setScopeGagal(err instanceof Error ? err.message : String(err));
+      })
+      .finally(() => {
+        if (scopeReqRef.current === reqId) setMemuatScope(false);
+      });
+  };
+
+  const tutupUbah = () => {
+    scopeReqRef.current++;
+    setKunciUbah(null);
+    setFormUbah(null);
+    setPotretUbah(null);
+    setPotretScope(null);
+  };
+
+  const ubahField = (field: keyof FormUbah, nilai: string) => {
+    setFormUbah((prev) => (prev ? { ...prev, [field]: nilai } : prev));
+  };
+
+  const toggleModel = (modelId: string, checked: boolean) => {
+    scopeEditedRef.current = true;
+    setModelTerpilih((prev) =>
+      checked ? [...prev, modelId] : prev.filter((m) => m !== modelId),
+    );
+  };
+
+  const togglePenyedia = (providerId: string, checked: boolean) => {
+    scopeEditedRef.current = true;
+    setPenyediaTerpilih((prev) =>
+      checked ? [...prev, providerId] : prev.filter((p) => p !== providerId),
+    );
+  };
+
+  const handleSimpanUbah = async () => {
+    if (!kunciUbah || !formUbah || !potretUbah || menyimpanUbah) return;
+    // Bangun muatan tri-state: hanya field yang berubah dari potret.
+    const muatan: Record<string, unknown> = {};
+    if (formUbah.nama.trim() !== potretUbah.nama) muatan.name = formUbah.nama.trim();
+    const angka = (
+      field: keyof FormUbah,
+      kolom: string,
+      nilaiPotret: string,
+    ) => {
+      const kini = (formUbah[field] as string).trim();
+      if (kini === nilaiPotret) return;
+      if (kini === '') {
+        muatan[kolom] = null;
+        return;
+      }
+      const n = Number(kini);
+      if (!Number.isFinite(n) || n <= 0) {
+        throw new Error(`Isian ${kolom} harus berupa angka lebih dari 0, atau kosongkan untuk menghapus batas.`);
+      }
+      muatan[kolom] = n;
+    };
+    try {
+      angka('rps', 'rate_limit_rps', potretUbah.rps);
+      angka('rpm', 'rate_limit_rpm', potretUbah.rpm);
+      angka('tpm', 'rate_limit_tpm', potretUbah.tpm);
+      angka('reqHarian', 'daily_request_limit', potretUbah.reqHarian);
+      angka('reqBulanan', 'monthly_request_limit', potretUbah.reqBulanan);
+      angka('tokenHarian', 'daily_token_limit', potretUbah.tokenHarian);
+      angka('tokenBulanan', 'monthly_token_limit', potretUbah.tokenBulanan);
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : String(err), 'Isian Tidak Sah');
+      return;
+    }
+    const ipKini = formUbah.ip
+      .split('\n')
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .sort();
+    const ipPotret = potretUbah.ip
+      .split('\n')
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .sort();
+    if (ipKini.join('\n') !== ipPotret.join('\n')) muatan.ip_allowlist = ipKini;
+    if (formUbah.kedaluwarsa !== potretUbah.kedaluwarsa) {
+      muatan.expires_at = formUbah.kedaluwarsa
+        ? new Date(formUbah.kedaluwarsa).toISOString()
+        : null;
+    }
+    const scopeBerubah =
+      potretScope !== null &&
+      (modelTerpilih.slice().sort().join('\n') !== potretScope.models.slice().sort().join('\n') ||
+        penyediaTerpilih.slice().sort().join('\n') !==
+          potretScope.providers.slice().sort().join('\n'));
+    if (Object.keys(muatan).length === 0 && !scopeBerubah) {
+      toast.info('Tidak ada perubahan untuk disimpan.', 'Tanpa Perubahan');
+      return;
+    }
+    setMenyimpanUbah(true);
+    try {
+      if (Object.keys(muatan).length > 0) {
+        await api.apiKeys.update(kunciUbah.id, muatan);
+      }
+      if (scopeBerubah) {
+        await api.apiKeys.setAllowed(kunciUbah.id, {
+          model_ids: modelTerpilih,
+          provider_ids: penyediaTerpilih,
+        });
+      }
+      toast.success(`Klien "${kunciUbah.name}" berhasil diperbarui.`, 'Klien Diperbarui');
+      tutupUbah();
+      await muatDaftarKunci();
+    } catch (err: unknown) {
+      toast.error(
+        'Gagal menyimpan perubahan: ' + (err instanceof Error ? err.message : String(err)),
+        'Gagal Menyimpan',
+      );
+    } finally {
+      setMenyimpanUbah(false);
+    }
+  };
+
+  const renderKartuKlien = (k: APIKey) => {
+    const status = statusKlien(k);
+    const batas = ringkasanBatas(k);
+    const pakai = pemakaian.get(k.id);
+    const modelDibatasi = (k.allowed_models || k.model_ids || []).length;
+    const penyediaDibatasi = (k.allowed_providers || k.provider_ids || []).length;
+    return (
+      <article
+        key={k.id}
+        className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5 space-y-3"
+      >
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <h3 className="text-sm font-semibold text-text-primary truncate">{k.name}</h3>
+            <p className="text-[11px] font-mono text-text-muted">
+              {k.prefix || ''}
+              ••••{k.last4 || k.masked_key?.slice(-4) || ''}
+            </p>
+          </div>
+          <span
+            className={`text-[11px] px-2 py-0.5 rounded-full border shrink-0 ${kelasLencanaStatus[status]}`}
+          >
+            {status}
+          </span>
+        </div>
+
+        <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1.5 text-xs">
+          <div>
+            <dt className="text-text-muted inline">Scope akses: </dt>
+            <dd className="inline text-text-secondary">{(k.scopes || []).join(', ') || '—'}</dd>
+          </div>
+          <div>
+            <dt className="text-text-muted inline">Scope model: </dt>
+            <dd className="inline text-text-secondary">
+              {modelDibatasi > 0 ? `${modelDibatasi} model diizinkan` : 'Semua model'}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-text-muted inline">Scope penyedia: </dt>
+            <dd className="inline text-text-secondary">
+              {penyediaDibatasi > 0 ? `${penyediaDibatasi} penyedia diizinkan` : 'Semua penyedia'}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-text-muted inline">Terakhir dipakai: </dt>
+            <dd className="inline text-text-secondary">
+              {k.last_used_at ? formatTanggal(k.last_used_at) : 'Belum pernah'}
+            </dd>
+          </div>
+          <div className="sm:col-span-2">
+            <dt className="text-text-muted inline">Batas: </dt>
+            <dd className="inline text-text-secondary">
+              {batas.length > 0 ? batas.join(' · ') : 'Tanpa batas tambahan'}
+            </dd>
+          </div>
+          {(k.ip_allowlist || []).length > 0 && (
+            <div className="sm:col-span-2">
+              <dt className="text-text-muted inline">IP diizinkan: </dt>
+              <dd className="inline text-text-secondary font-mono text-[11px]">
+                {(k.ip_allowlist || []).join(', ')}
+              </dd>
+            </div>
+          )}
+          {k.expires_at && (
+            <div>
+              <dt className="text-text-muted inline">Kedaluwarsa: </dt>
+              <dd className="inline text-text-secondary">{formatTanggal(k.expires_at)}</dd>
+            </div>
+          )}
+          <div>
+            <dt className="text-text-muted inline">Dibuat: </dt>
+            <dd className="inline text-text-secondary">{formatTanggal(k.created_at)}</dd>
+          </div>
+          {pemakaianTermuat && (
+            <div className="sm:col-span-2">
+              <dt className="text-text-muted inline">Pemakaian 24 jam terakhir: </dt>
+              <dd className="inline text-text-secondary">
+                {pakai
+                  ? `${pakai.requests.toLocaleString('id-ID')} permintaan · ${formatToken(pakai.tokens)} token`
+                  : 'Belum ada pemakaian pada 24 jam terakhir'}
+              </dd>
+            </div>
+          )}
+        </dl>
+
+        <div className="flex flex-wrap gap-2 pt-1">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="gap-1.5 min-h-[36px]"
+            onClick={() => bukaPaketSetup(k)}
+          >
+            <FileCode className="w-3.5 h-3.5" />
+            Paket Setup
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="gap-1.5 min-h-[36px]"
+            onClick={() => bukaUbah(k)}
+          >
+            <Pencil className="w-3.5 h-3.5" />
+            Ubah
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="gap-1.5 min-h-[36px] text-red-300 hover:text-red-200"
+            disabled={deletingKeyId === k.id}
+            onClick={() => void handleCabut(k)}
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+            Cabut
+          </Button>
+        </div>
+      </article>
+    );
+  };
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        description="Hubungkan laptop atau PC di luar server ke gateway ini dengan kunci khusus perangkat."
+        actions={
+          <Button
+            variant="primary"
+            className="gap-1.5 min-h-[44px]"
+            aria-expanded={wizardTerbuka}
+            aria-controls="wizard-klien"
+            onClick={() => setWizardTerbuka((v) => !v)}
+          >
+            <Plus className="w-4 h-4" />
+            Hubungkan Perangkat Baru
+          </Button>
+        }
+      />
+
+      {loadError && <QueryError message={loadError} onRetry={() => void loadData()} />}
+      {sumberGagal.length > 0 && !loadError && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="text-xs text-amber-300 border border-amber-500/30 bg-amber-500/10 rounded-xl p-3 flex items-center gap-2"
+        >
+          <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" aria-hidden="true" />
+          <span>
+            Sebagian data gagal dimuat: {sumberGagal.join(', ')}. Bagian terkait tampil kosong karena
+            datanya tidak termuat — bukan karena datanya tidak ada.
+          </span>
+        </div>
+      )}
+
+      {/* Lipatan wizard "Hubungkan Perangkat Baru" (B-1640): alur
+          B-1639 utuh — kunci khusus perangkat + peringatan + paket
+          setup — kini hanya tampil saat dibuka. */}
+      {wizardTerbuka && (
+        <div id="wizard-klien" className="space-y-6">
+          {/* Seksi kunci khusus perangkat + peringatan */}
+          <section className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5 space-y-4">
+            <h2 className="text-sm font-semibold text-text-primary flex items-center gap-2">
+              <KeyRound className="w-4 h-4 text-accent-text" aria-hidden="true" />
+              Kunci Khusus Perangkat
+            </h2>
+
+            <div
+              role="alert"
+              className="text-xs text-amber-300 border border-amber-500/30 bg-amber-500/10 rounded-xl p-3 flex items-start gap-2"
+            >
+              <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+              <span>
+                Kunci yang dipilih di halaman ini akan <strong>tersalin ke mesin lain</strong> —
+                perlakukan seperti kata sandi. Jangan memakai kunci yang dipakai server itu sendiri
+                untuk perangkat luar. Bila kunci perangkat bocor, cabut segera dari menu{' '}
+                <button
+                  type="button"
+                  className="underline font-semibold text-amber-200 hover:text-amber-100"
+                  onClick={() => {
+                    window.location.hash = '#/access/api-keys';
+                  }}
+                >
+                  Kunci API
+                </button>
+                .
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                aria-pressed={modeKunci === 'baru'}
+                onClick={() => setModeKunci('baru')}
+                className={`text-xs px-3 min-h-[36px] rounded-lg font-medium border transition-all ${
+                  modeKunci === 'baru'
+                    ? 'bg-accent text-white font-bold border-accent'
+                    : 'bg-bg-surface-2 text-text-muted border-border hover:text-white'
+                }`}
+              >
+                Buat Kunci Baru (disarankan)
+              </button>
+              <button
+                type="button"
+                aria-pressed={modeKunci === 'lama'}
+                onClick={() => setModeKunci('lama')}
+                className={`text-xs px-3 min-h-[36px] rounded-lg font-medium border transition-all ${
+                  modeKunci === 'lama'
+                    ? 'bg-accent text-white font-bold border-accent'
+                    : 'bg-bg-surface-2 text-text-muted border-border hover:text-white'
+                }`}
+              >
+                Pakai Kunci yang Sudah Ada
+              </button>
+            </div>
+
+            {modeKunci === 'baru' ? (
+              <div className="space-y-3">
+                <div className="flex flex-col sm:flex-row gap-2 sm:items-end">
+                  <label className="flex-1 space-y-1">
+                    <span className="text-xs text-text-muted">Label perangkat</span>
+                    <input
+                      type="text"
+                      value={namaPerangkat}
+                      onChange={(e) => setNamaPerangkat(e.target.value)}
+                      placeholder='misalnya "Laptop Arpay"'
+                      autoComplete="off"
+                      className="w-full bg-bg-surface-2 border border-border rounded-md px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
+                    />
+                  </label>
+                  <Button
+                    variant="primary"
+                    onClick={() => void handleBuatKunci()}
+                    disabled={membuatKunci || !namaPerangkat.trim()}
+                    className="gap-1.5"
+                  >
+                    <KeyRound className="w-3.5 h-3.5" />
+                    {membuatKunci ? 'Membuat…' : 'Buat Kunci Perangkat'}
+                  </Button>
+                </div>
+                <Checkbox
+                  checked={tambahModelsRead}
+                  onChange={(e) => setTambahModelsRead(e.target.checked)}
+                  label={
+                    <span className="text-xs text-text-secondary">
+                      Tambahkan scope <code>models:read</code> (bawaan: hanya <code>inference</code>)
+                    </span>
+                  }
+                />
+                <p className="text-[11px] text-text-muted">
+                  Kunci baru dibuat khusus untuk perangkat ini dengan scope bawaan{' '}
+                  <code>inference</code>. Nilai mentahnya hanya tampil satu kali — paket setup di
+                  bawah langsung memakainya selama halaman ini terbuka.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <p className="text-[11px] text-text-muted">
+                  Memakai kunci lama hanya lewat pilihan eksplisit di daftar ini. Kunci yang sedang
+                  dipakai konteks Server Host tidak dipilihkan diam-diam untuk Anda.
+                </p>
+                <label className="block space-y-1">
+                  <span className="text-xs text-text-muted">Kunci yang dapat dipakai klien</span>
+                  <select
+                    value={idKunciLama}
+                    onChange={(e) => pilihKunciLama(e.target.value)}
+                    className="w-full bg-bg-surface-2 border border-border rounded-md px-3 py-2 text-sm text-text-primary focus:border-accent focus:outline-none"
+                  >
+                    <option value="">— Pilih kunci aktif —</option>
+                    {kunciAktif.map((k) => (
+                      <option key={k.id} value={k.id}>
+                        {k.name} ({k.masked_key}) — terakhir dipakai:{' '}
+                        {k.last_used_at ? formatTanggal(k.last_used_at) : 'belum pernah'}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {kunciTerpilih && modeKunci === 'lama' && (
+                  <label className="block space-y-1">
+                    <span className="text-xs text-text-muted">
+                      Nilai mentah kunci "{kunciTerpilih.name}" (daftar kunci tidak menyimpannya —
+                      tempel salinan Anda bila punya; kosongkan untuk memakai penanda tempat)
+                    </span>
+                    <input
+                      type="password"
+                      value={tempelRaw}
+                      autoComplete="off"
+                      onChange={(e) => {
+                        const v = e.target.value.trim();
+                        setTempelRaw(v);
+                        setKunciTerpilih((prev) => (prev ? { ...prev, raw: v } : prev));
+                      }}
+                      placeholder="sk_..."
+                      className="w-full bg-bg-surface-2 border border-border rounded-md px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none font-mono"
+                    />
+                  </label>
+                )}
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="text-xs gap-1 text-text-muted hover:text-white"
+                  onClick={() => {
+                    window.location.hash = '#/access/api-keys';
+                  }}
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  Kelola &amp; cabut kunci di Kunci API
+                </Button>
+              </div>
+            )}
+
+            {kunciTerpilih && (
+              <p role="status" className="text-xs text-text-secondary">
+                Kunci terpilih untuk paket setup: <strong>{kunciTerpilih.name}</strong>
+                {kunciTerpilih.raw
+                  ? ' — nilai mentah siap disalin lewat cuplikan di bawah.'
+                  : ' — nilai mentah belum diisi; cuplikan memakai penanda tempat <KUNCI_API_ROUTEX> yang harus Anda ganti di laptop.'}
+              </p>
+            )}
+          </section>
+
+          {/* Seksi paket setup — hanya sesudah kunci dipilih/dibuat */}
+          {kunciTerpilih && (
+            <section className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5 space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-sm font-semibold text-text-primary flex items-center gap-2">
+                  <FileCode className="w-4 h-4 text-accent-text" aria-hidden="true" />
+                  Paket Setup untuk "{kunciTerpilih.name}"
+                </h2>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setIsExportModalOpen(true)}
+                  className="text-xs h-7 gap-1 text-text-muted hover:text-white"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  Lihat Skrip Penuh
+                </Button>
+              </div>
+
+              <div className="space-y-2">
+                <h3 className="text-xs font-semibold text-text-muted uppercase tracking-wider">
+                  Ekspor Cepat Terminal Laptop
+                </h3>
+                <p className="text-xs text-text-secondary">
+                  Jalankan perintah ini di terminal komputer/laptop Anda untuk mengarahkan semua
+                  CLI ke Route-X Gateway:
+                </p>
+                <div className="flex items-center gap-2 bg-bg-surface-2 border border-border p-2 rounded-lg">
+                  <code className="text-[11px] font-mono text-accent-text flex-1 truncate select-all">
+                    export ANTHROPIC_BASE_URL="{publicBaseURL}" OPENAI_API_BASE="{publicBaseURL}/v1"{' '}
+                    ROUTEX_API_KEY="{rawDipakai || '<KUNCI_API>'}"
+                  </code>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 px-2 text-xs gap-1 text-text-muted hover:text-white"
+                    onClick={() => void handleCopy(perintahSatuBaris, 'laptop-snippet')}
+                  >
+                    {copiedKey === 'laptop-snippet' ? (
+                      <Check className="w-3.5 h-3.5 text-accent-text" />
+                    ) : (
+                      <Copy className="w-3.5 h-3.5" />
+                    )}
+                    {copiedKey === 'laptop-snippet' ? 'Tersalin' : 'Salin'}
+                  </Button>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <h3 className="text-xs font-semibold text-text-muted uppercase tracking-wider">
+                  Cuplikan per Perkakas
+                </h3>
+                {loading && <p className="text-xs text-text-muted">Memuat katalog perkakas…</p>}
+                {!loading && tools.length === 0 && (
+                  <p className="text-xs text-text-muted">
+                    Katalog perkakas tidak termuat — cuplikan per perkakas belum dapat disusun.
+                  </p>
+                )}
+                <div className="divide-y divide-border/60">
+                  {tools.map((tool) => {
+                    const snippet = getToolCompleteSnippet(
+                      tool,
+                      {
+                        mode: 'model_only',
+                        target: models[0]?.model_id || tool.active_target || '',
+                        apiKey: rawDipakai,
+                      },
+                      models,
+                      rawDipakai,
+                      publicBaseURL,
+                    );
+                    return (
+                      <div key={tool.id} className="py-3 space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <h4 className="text-xs font-semibold text-text-primary">{tool.name}</h4>
+                          {snippet && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-7 px-2 text-xs gap-1 text-text-muted hover:text-white"
+                              onClick={() => void handleCopy(snippet, `snippet-${tool.id}`)}
+                            >
+                              {copiedKey === `snippet-${tool.id}` ? (
+                                <Check className="w-3.5 h-3.5 text-accent-text" />
+                              ) : (
+                                <Copy className="w-3.5 h-3.5" />
+                              )}
+                              {copiedKey === `snippet-${tool.id}` ? 'Tersalin' : 'Salin Cuplikan'}
+                            </Button>
+                          )}
+                        </div>
+                        {snippet ? (
+                          <code className="block text-[11px] font-mono text-accent-text whitespace-nowrap overflow-x-auto select-all">
+                            {snippet.split('\n')[0]}
+                          </code>
+                        ) : (
+                          <p className="text-[11px] text-text-muted">
+                            Perkakas ini tidak memakai variabel lingkungan untuk diarahkan ke
+                            gateway — atur berkas konfigurasinya di laptop mengikuti dokumentasi
+                            perkakasnya, memakai URL {publicBaseURL}/v1 dan kunci perangkat
+                            terpilih.
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </section>
+          )}
+        </div>
+      )}
+
+      {/* Daftar klien terdaftar, terkelompok per pemilik (B-1640) */}
+      <section aria-label="Daftar Klien" className="space-y-4">
+        <h2 className="text-sm font-semibold text-text-primary flex items-center gap-2">
+          <Laptop className="w-4 h-4 text-accent-text" aria-hidden="true" />
+          Klien Terdaftar
+        </h2>
+        {loading && keys.length === 0 && (
+          <p className="text-xs text-text-muted">Memuat daftar klien…</p>
+        )}
+        {!loading && !loadError && keys.length === 0 && (
+          <div className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">
+            <p className="text-xs text-text-secondary">
+              Belum ada kunci API terdaftar. Pakai tombol "Hubungkan Perangkat Baru" di atas untuk
+              membuat kunci khusus perangkat pertama Anda.
+            </p>
+          </div>
+        )}
+        {kelompokKlien.map((grup) => (
+          <section key={grup.id} aria-label={`Klien milik ${grup.judul}`} className="space-y-3">
+            <div className="flex items-baseline gap-2">
+              <h3 className="text-xs font-semibold text-text-primary">{grup.judul}</h3>
+              {grup.email && <span className="text-[11px] text-text-muted">{grup.email}</span>}
+              <span className="text-[11px] text-text-muted">· {grup.kunci.length} klien</span>
+            </div>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-4">
+              {grup.kunci.map((k) => renderKartuKlien(k))}
+            </div>
+          </section>
+        ))}
+      </section>
+
+      {/* Modal ubah klien (B-1640): PUT tri-state hanya field berubah
+          + setAllowed hanya bila scope berubah. */}
+      <Modal
+        isOpen={kunciUbah !== null && formUbah !== null}
+        onClose={tutupUbah}
+        title={kunciUbah ? `Ubah Klien "${kunciUbah.name}"` : 'Ubah Klien'}
+        maxWidth="lg"
+        footer={
+          <>
+            <Button variant="ghost" onClick={tutupUbah} disabled={menyimpanUbah}>
+              Batal
+            </Button>
+            <Button
+              variant="primary"
+              onClick={() => void handleSimpanUbah()}
+              disabled={menyimpanUbah}
+            >
+              {menyimpanUbah ? 'Menyimpan…' : 'Simpan Perubahan'}
+            </Button>
+          </>
+        }
+      >
+        {kunciUbah && formUbah && (
+          <div className="space-y-4">
+            <label className="block space-y-1">
+              <span className="text-xs text-text-muted">Nama klien</span>
+              <input
+                type="text"
+                value={formUbah.nama}
+                onChange={(e) => ubahField('nama', e.target.value)}
+                autoComplete="off"
+                className="w-full bg-bg-surface-2 border border-border rounded-md px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
+              />
+            </label>
+
+            <p className="text-xs text-text-secondary">
+              Scope akses (tetap):{' '}
+              <strong>{(kunciUbah.scopes || []).join(', ') || '—'}</strong> — scope akses tidak
+              dapat diubah dari formulir ini.
+            </p>
+
+            <fieldset className="space-y-2">
+              <legend className="text-xs font-semibold text-text-muted uppercase tracking-wider">
+                Scope Model
+              </legend>
+              {memuatScope && <p className="text-xs text-text-muted">Memuat scope tersimpan…</p>}
+              {scopeGagal && (
+                <p className="text-xs text-amber-300">
+                  Scope tersimpan gagal dimuat ({scopeGagal}) — pilihan di bawah memakai nilai dari
+                  daftar kunci.
+                </p>
+              )}
+              {models.length === 0 ? (
+                <p className="text-xs text-text-muted">
+                  Daftar model tidak termuat — pemilih scope model tampil kosong.
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-48 overflow-y-auto">
+                  {models.map((m) => (
+                    <Checkbox
+                      key={m.id}
+                      checked={modelTerpilih.includes(m.model_id)}
+                      onChange={(e) => toggleModel(m.model_id, e.target.checked)}
+                      label={<span className="text-xs text-text-secondary">{m.display_name}</span>}
+                    />
+                  ))}
+                </div>
+              )}
+              <p className="text-[11px] text-text-muted">
+                Kosong = semua model diizinkan. Pilihan membatasi kunci ini hanya ke model yang
+                dicentang.
+              </p>
+            </fieldset>
+
+            <fieldset className="space-y-2">
+              <legend className="text-xs font-semibold text-text-muted uppercase tracking-wider">
+                Scope Penyedia
+              </legend>
+              {providers.length === 0 ? (
+                <p className="text-xs text-text-muted">
+                  Daftar penyedia tidak termuat — pemilih scope penyedia tampil kosong; nilai
+                  tersimpan dipertahankan.
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-40 overflow-y-auto">
+                  {providers.map((p) => (
+                    <Checkbox
+                      key={p.id}
+                      checked={penyediaTerpilih.includes(p.id)}
+                      onChange={(e) => togglePenyedia(p.id, e.target.checked)}
+                      label={<span className="text-xs text-text-secondary">{p.name}</span>}
+                    />
+                  ))}
+                </div>
+              )}
+              <p className="text-[11px] text-text-muted">
+                Kosong = semua penyedia diizinkan.
+              </p>
+            </fieldset>
+
+            <fieldset className="space-y-2">
+              <legend className="text-xs font-semibold text-text-muted uppercase tracking-wider">
+                Batas Laju &amp; Kuota
+              </legend>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                {(
+                  [
+                    ['rps', 'Batas RPS'],
+                    ['rpm', 'Batas RPM'],
+                    ['tpm', 'Batas TPM'],
+                    ['reqHarian', 'Permintaan / hari'],
+                    ['reqBulanan', 'Permintaan / bulan'],
+                    ['tokenHarian', 'Token / hari'],
+                    ['tokenBulanan', 'Token / bulan'],
+                  ] as [keyof FormUbah, string][]
+                ).map(([field, label]) => (
+                  <label key={field} className="block space-y-1">
+                    <span className="text-xs text-text-muted">{label}</span>
+                    <input
+                      type="number"
+                      min={1}
+                      value={formUbah[field]}
+                      onChange={(e) => ubahField(field, e.target.value)}
+                      placeholder="Tanpa batas"
+                      className="w-full bg-bg-surface-2 border border-border rounded-md px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
+                    />
+                  </label>
+                ))}
+              </div>
+              <p className="text-[11px] text-text-muted">
+                Kosongkan isian untuk menghapus batas itu.
+              </p>
+            </fieldset>
+
+            <label className="block space-y-1">
+              <span className="text-xs text-text-muted">
+                Daftar IP yang diizinkan (satu alamat/CIDR per baris; kosong = dari mana saja)
+              </span>
+              <textarea
+                value={formUbah.ip}
+                onChange={(e) => ubahField('ip', e.target.value)}
+                rows={3}
+                autoComplete="off"
+                className="w-full bg-bg-surface-2 border border-border rounded-md px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none font-mono"
+              />
+            </label>
+
+            <label className="block space-y-1">
+              <span className="text-xs text-text-muted">Kedaluwarsa (kosong = tanpa kedaluwarsa)</span>
+              <input
+                type="datetime-local"
+                value={formUbah.kedaluwarsa}
+                onChange={(e) => ubahField('kedaluwarsa', e.target.value)}
+                className="w-full bg-bg-surface-2 border border-border rounded-md px-3 py-2 text-sm text-text-primary focus:border-accent focus:outline-none"
+              />
+            </label>
+          </div>
+        )}
+      </Modal>
+
+      {/* Modal Skrip Ekspor Gabungan — bingkai konteks klien (B-1639) */}
+      <CLIExportModal
+        isOpen={isExportModalOpen}
+        onClose={() => setIsExportModalOpen(false)}
+        userApiKey={rawDipakai}
+        copiedKey={copiedKey}
+        onCopy={(text, key) => void handleCopy(text, key)}
+        konteks="klien"
+      />
+    </div>
+  );
+};

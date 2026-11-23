@@ -1,0 +1,75 @@
+# Padanan `services:` GitLab CI untuk step Buildkite yang butuh layanan
+# pendamping (go dan e2e). Dipakai .buildkite/pipeline.yml dan .buildkite/pipeline-e2e.yml lewat
+# `docker compose -f .buildkite/ci-compose.yml -p <proyek-per-step>`.
+#
+# Kesetiaan pada .gitlab-ci.yml:
+# - Image layanan persis sama: postgres:16 dan redis:8.2 (bukan varian
+#   alpine dari docker-compose.yml produksi — konteksnya beda).
+# - Nama service `postgres`/`redis` menjadi nama host di jaringan compose,
+#   persis alias service GitLab; DSN di skrip tidak berubah sehuruf pun.
+# - POSTGRES_DB diinterpolasi per step: bawaan routex_test (step go);
+#   step e2e menyetel POSTGRES_DB=routex_e2e lewat env step Buildkite.
+# - Auth trust sama seperti GitLab (POSTGRES_HOST_AUTH_METHOD=trust).
+# - Healthcheck + depends_on service_healthy menggantikan FF_NETWORK_PER_BUILD
+#   + mekanisme tunggu GitLab: kontainer aplikasi baru mulai sesudah
+#   postgres/redis sehat (perintah `up -d --wait` di berkas pipeline juga
+#   menunggu healthcheck ini).
+# - Volume cache Go adalah volume bernama Docker (di LUAR pohon checkout),
+#   meneladani aturan /ci-cache pada .gitlab-ci.yml: cache di dalam checkout
+#   terbukti meracuni pemindai pohon-penuh repo ini. Di agen hosted volume
+#   ini hanya hidup selama satu step (agen efemeral) — pemanasan lintas-lari
+#   adalah pertanyaan optimasi Tahap B, bukan draf pertama.
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: routex
+      POSTGRES_HOST_AUTH_METHOD: trust
+      POSTGRES_DB: ${POSTGRES_DB:-routex_test}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U routex"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+  redis:
+    image: redis:8.2
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+  go:
+    image: golang:1.27.4
+    working_dir: /work
+    volumes:
+      - ..:/work
+      - gocache:/ci-cache/go-build
+      - gomodcache:/ci-cache/go-mod
+    environment:
+      TEST_DATABASE_URL: "postgres://routex:test_secret_pw@postgres:5432/routex_test?sslmode=disable"
+      TEST_REDIS_URL: "redis://redis:6379/0"
+      GOCACHE: "/ci-cache/go-build"
+      GOMODCACHE: "/ci-cache/go-mod"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  e2e:
+    image: mcr.microsoft.com/playwright:v1.64.1-noble
+    working_dir: /work
+    volumes:
+      - ..:/work
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+volumes:
+  gocache:
+  gomodcache:

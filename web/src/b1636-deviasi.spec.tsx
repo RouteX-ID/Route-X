@@ -1,0 +1,95 @@
+/**
+ * b1636-deviasi.spec.tsx — spesifikasi pengunci batch deviasi Sensus
+ * Simetri #1 (B-1636), paket disetujui pemilik 23 Nov 2026 (DS-10 opsi A).
+ *
+ *  DS-02 padding desktop kartu SystemHealthSection 16 → 20px.
+ *  DS-03 strip ringkasan Provider: padding vertikal desktop 16 → 20px.
+ *  DS-05 radius dialog/sheet seragam 20px di SEMUA lebar (Modal,
+ *        Drawer kartu ponsel, Palet Perintah) — tidak ada lagi satu
+ *        komponen dua radius lintas breakpoint.
+ *  DS-09 kartu Drawer ponsel: tinggi maks 92dvh → 90dvh.
+ *  DS-10 opsi A: tab Pengaturan (kontrol utama) berlantai 44px di
+ *        ponsel; kelas permukaan padat berlantai 28px — sakelar
+ *        bersama 22 → 28px, sakelar mode CLI 21 → 28, chip jendela
+ *        Audit + tombol rentang Dasbor 25–27 → 28, tombol mata kunci
+ *        API 14 → 28 (bantalan klik, ikon tetap).
+ *  DS-11 judul seksi ProviderHealthMatrix 13px → 14px (text-sm).
+ *  DS-12 tinggi kotak pencarian/filter seragam minimum 34px di ponsel.
+ */
+import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+const baca = (rel: string) =>
+  readFileSync(resolve(process.cwd(), 'src', rel), 'utf8');
+
+describe('B-1636 batch deviasi sensus simetri', () => {
+  it('DS-05: Modal beradius 20px di semua lebar', () => {
+    const m = baca('components/common/Modal.tsx');
+    expect(m).toContain('rounded-[20px] max-h-[85dvh] sm:max-h-[90dvh]');
+    expect(m).toContain('rounded-[20px] max-h-[90dvh]');
+    expect(m).not.toContain('sm:rounded-card');
+    expect(m).not.toContain('rounded-card max-h-[90dvh]');
+  });
+
+  it('DS-05/DS-09: kartu Drawer ponsel radius 20px, tinggi maks 90dvh', () => {
+    const d = baca('components/common/Drawer.tsx');
+    expect(d).toContain('max-sm:max-h-[90dvh]');
+    expect(d).toContain('max-sm:rounded-[20px]');
+    expect(d).not.toContain('max-sm:max-h-[92dvh]');
+  });
+
+  it('DS-05: Palet Perintah beradius 20px', () => {
+    const p = baca('components/layout/CommandPalette.tsx');
+    expect(p).toContain('rounded-[20px]');
+    expect(p).not.toContain('rounded-[14px]');
+  });
+
+  it('DS-02: kartu SystemHealthSection ber-padding 12 ponsel / 20 desktop', () => {
+    const s = baca('components/observability/SystemHealthSection.tsx');
+    expect(s).not.toContain('p-3 sm:p-4');
+    expect(s).toContain('p-3 sm:p-5');
+  });
+
+  it('DS-03: strip ringkasan Provider ber-padding vertikal desktop 20px', () => {
+    const p = baca('pages/Providers.tsx');
+    expect(p).toContain('px-3 py-3 sm:px-5 sm:py-5');
+    expect(p).not.toContain('px-3 py-3 sm:px-5 sm:py-4');
+  });
+
+  it('DS-10: sakelar bersama setinggi 28px (kelas padat)', () => {
+    const t = baca('components/common/Toggle.tsx');
+    expect(t).toContain('h-[28px] w-[46px]');
+    expect(t).not.toContain('h-[22px] w-[38px]');
+  });
+
+  it('DS-10: chip jendela Audit + rentang Dasbor ≥28px', () => {
+    // B-1639: klausa sakelar mode CLI di CLIEnvBanner gugur — sakelar
+    // itu DIHAPUS oleh desain B-1639 (bukan dilonggarkan ukurannya);
+    // ketiadaan sakelar dikunci spec b1639-client.
+    expect(baca('pages/AuditLogs.tsx')).toContain('min-h-[28px]');
+    expect(baca('components/dashboard/TrafficChart.tsx')).toContain('min-h-[28px]');
+  });
+
+  it('DS-10: tombol mata kunci API punya area klik 28px', () => {
+    expect(baca('components/cli/CLIApiKeyToolbar.tsx')).toContain('p-[7px]');
+    expect(baca('components/cli/CLIToolCard.tsx')).toContain('p-[7px]');
+  });
+
+  it('DS-10 opsi A: tab Pengaturan berlantai 44px di ponsel', () => {
+    const s = baca('pages/Settings.tsx');
+    expect(s.match(/min-h-\[44px\] lg:min-h-0/g)?.length).toBeGreaterThanOrEqual(4);
+  });
+
+  it('DS-11: judul seksi matriks kesehatan provider 14px', () => {
+    const m = baca('components/dashboard/ProviderHealthMatrix.tsx');
+    expect(m).not.toContain('text-[13px]');
+    expect(m).toContain('text-sm font-medium');
+  });
+
+  it('DS-12: kotak pencarian CLI + filter Audit setinggi minimum 34px', () => {
+    expect(baca('components/cli/CLIFilterToolbar.tsx')).toContain('min-h-[34px]');
+    expect(baca('pages/AuditLogs.tsx').match(/min-h-\[34px\]/g)?.length)
+      .toBeGreaterThanOrEqual(3);
+  });
+});

@@ -1,0 +1,290 @@
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen, fireEvent } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { EgressPoolCard } from './components/egress/EgressPoolCard';
+import { LiveRequestsFeed } from './components/dashboard/LiveRequestsFeed';
+import { RuleProvidersDrawer } from './components/routing/RuleProvidersDrawer';
+import { ToastProvider } from './context/ToastContext';
+import type { EgressPool, Provider, RequestLog, RoutingRule } from './types';
+
+// Putaran Bersih UI/UX #19 — Lane 4 (B-1054..B-1062, B-1065):
+// spec pengunci ditulis MERAH-DULU di atas basis 21064052.
+// Pola sensus sumber mengikuti tombol-sakelar.spec.tsx /
+// bahasaStatus18.spec.ts (per blok tombol, bukan sekadar per berkas);
+// perilaku dibuktikan dengan render perpustakaan asli.
+
+const baca = (rel: string) => readFileSync(join(process.cwd(), 'src', rel), 'utf8');
+
+const blokTombol = (src: string, penanda: string): string[] => {
+  const blok: string[] = [];
+  let dari = 0;
+  for (;;) {
+    const i = src.indexOf(penanda, dari);
+    if (i < 0) break;
+    const awal = src.lastIndexOf('<button', i);
+    const akhir = src.indexOf('>', i);
+    if (awal >= 0 && akhir > i) blok.push(src.slice(awal, akhir + 1));
+    dari = i + penanda.length;
+  }
+  return blok;
+};
+
+describe('B-1054: badge status kunci API lewat helper labelStatus', () => {
+  it('APIKeyCard merender badge lewat labelStatusEgress (pola EgressPoolCard)', () => {
+    const src = baca('components/apikeys/APIKeyCard.tsx');
+    expect(src).toContain("labelStatusEgress(apiKey.enabled ? 'active' : 'disabled')");
+  });
+});
+
+describe('B-1055: lencana peran lewat labelPeran', () => {
+  it('Users tidak lagi merender teks mentah "User" pada lencana peran', () => {
+    const src = baca('pages/Users.tsx');
+    expect(src).not.toContain('<Shield className="w-3 h-3" /> User');
+    expect(src).toContain('labelPeran(');
+  });
+
+  it('AuditLogs merender actor_role lewat labelPeran di tabel dan kartu mobile', () => {
+    const src = baca('pages/AuditLogs.tsx');
+    expect(src).not.toContain('{e.actor_role}');
+    expect(src).not.toContain('${e.actor_role}');
+    expect(src.split('labelPeran(e.actor_role)').length - 1).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe('B-1056: fallback wilayah/jenis egress berbahasa antarmuka', () => {
+  it('pool tanpa kind/region tampil PROKSI • Global, bukan PROXY • global', () => {
+    const pool = {
+      id: 'p1',
+      name: 'Pool Uji',
+      kind: '',
+      region: '',
+      enabled: true,
+      weight: 1,
+    } as unknown as EgressPool;
+    render(
+      <EgressPoolCard pool={pool} isTesting={false} onTestProbe={vi.fn()} onEdit={vi.fn()} onDelete={vi.fn()} />,
+    );
+    expect(screen.getByText(/PROKSI • Global/)).toBeInTheDocument();
+  });
+
+  it('sumber EgressPoolCard memakai fallback Global/PROKSI', () => {
+    const src = baca('components/egress/EgressPoolCard.tsx');
+    expect(src).toContain("pool.region || 'Global'");
+    expect(src).toContain("pool.kind || 'PROKSI'");
+  });
+});
+
+describe('B-1057: label mode/strategi Inggris polos menjadi Bahasa Indonesia', () => {
+  const kasus: Array<{ berkas: string; hilang: string[]; tampil: string[] }> = [
+    {
+      berkas: 'components/routing/CreateRuleDrawer.tsx',
+      hilang: ['>Model Only<', 'Failover &amp; Combo Cascade'],
+      tampil: ['>Model Saja<', 'Failover &amp; Kaskade Combo'],
+    },
+    {
+      berkas: 'components/routing/EditRuleDrawer.tsx',
+      hilang: ['>Model Only<', 'Failover &amp; Combo Cascade'],
+      tampil: ['>Model Saja<', 'Failover &amp; Kaskade Combo'],
+    },
+    {
+      berkas: 'components/routing/RuleCard.tsx',
+      hilang: ['<span>Priority Failover</span>', 'Direct 1:1 Passthrough', 'Providers\n          </Button>'],
+      tampil: ['{LABEL_STRATEGI.priority.label}', 'Terusan Langsung 1:1', 'Provider\n          </Button>'],
+    },
+    {
+      berkas: 'components/providers/ProviderCard.tsx',
+      hilang: ["'Direct Outbound'", "'Priority Failover'"],
+      tampil: ["'Langsung (Tanpa Proxy)'", "'Prioritas'"],
+    },
+    {
+      berkas: 'components/cli/CLIToolCard.tsx',
+      hilang: ["routing: 'Smart Routing'", "combo: 'Combo Cascade'", "'Smart Combo Cascade:'"],
+      tampil: ["model_only: 'Model Saja'", "routing: 'Perutean Cerdas'", "combo: 'Failover & Kaskade Combo'", "'Target Failover & Kaskade Combo Cerdas:'"],
+    },
+    {
+      berkas: 'components/providers/ModelsTab.tsx',
+      hilang: ["brand = 'Local'", "'Local Host'"],
+      tampil: ["brand = 'Lokal'", "'Host Lokal'"],
+    },
+    {
+      berkas: 'components/dashboard/SystemTelemetrySection.tsx',
+      hilang: ['Direct Routing'],
+      tampil: ['Perutean Langsung'],
+    },
+  ];
+
+  for (const { berkas, hilang, tampil } of kasus) {
+    it(`${berkas}: label Inggris hilang, padanan Indonesia tampil`, () => {
+      const src = baca(berkas);
+      for (const s of hilang) expect(src, `${berkas} :: ${s}`).not.toContain(s);
+      for (const s of tampil) expect(src, `${berkas} :: ${s}`).toContain(s);
+    });
+  }
+});
+
+describe('B-1058: bawaan terprogram modal buat provider berbahasa Indonesia', () => {
+  it('CreateProviderModal bersih dari bawaan Inggris jalur manual', () => {
+    const src = baca('components/providers/CreateProviderModal.tsx');
+    expect(src).not.toContain("'Primary Key'");
+    expect(src).not.toContain("'Custom Provider'");
+    expect(src).not.toContain("'Custom Engine'");
+    expect(src).not.toContain('proprietary');
+    expect(src).toContain("'Kunci Utama'");
+    expect(src).toContain("'Provider Kustom'");
+    expect(src).toContain("'Mesin Kustom'");
+    expect(src).toContain("'Kompatibel OpenAI'");
+  });
+});
+
+describe('B-1059: tombol uji webhook berlabel "Uji"', () => {
+  it('Webhooks tidak lagi merender tombol teks "Test"', () => {
+    const src = baca('pages/Webhooks.tsx');
+    expect(src).not.toMatch(/>\s*Test\s*<\/Button>/);
+    expect(src).toMatch(/>\s*Uji\s*<\/Button>/);
+  });
+});
+
+describe('B-1060: 16 tombol mata membawa aria-pressed yang mengikuti keadaan', () => {
+  const situs: Array<{ berkas: string; penanda: string[] }> = [
+    { berkas: 'components/apikeys/APIKeyCard.tsx', penanda: ['setIsRevealed(!isRevealed)'] },
+    { berkas: 'components/cli/CLIApiKeyToolbar.tsx', penanda: ['setShowGlobalKey(!showGlobalKey)'] },
+    { berkas: 'components/cli/CLIToolCard.tsx', penanda: ['setShowKey(!showKey)'] },
+    {
+      berkas: 'components/egress/CloudProvisionDrawer.tsx',
+      penanda: ['setShowCfToken(!showCfToken)', 'setShowDenoToken(!showDenoToken)'],
+    },
+    { berkas: 'components/egress/CreateEgressDrawer.tsx', penanda: ['setShowProxyUrl(!showProxyUrl)'] },
+    { berkas: 'components/egress/EditEgressDrawer.tsx', penanda: ['setShowProxyUrl(!showProxyUrl)'] },
+    { berkas: 'components/providers/CreateProviderModal.tsx', penanda: ['setShowApiKey(!showApiKey)'] },
+    { berkas: 'components/providers/CredentialsTab.tsx', penanda: ['setShowNewKeySecret(!showNewKeySecret)'] },
+    {
+      berkas: 'pages/ChangePassword.tsx',
+      penanda: [
+        'setShowCurrentPassword(!showCurrentPassword)',
+        'setShowNewPassword(!showNewPassword)',
+        'setShowConfirmPassword(!showConfirmPassword)',
+      ],
+    },
+    { berkas: 'pages/Login.tsx', penanda: ['setShowPassword(!showPassword)'] },
+    {
+      berkas: 'pages/Users.tsx',
+      penanda: ['setShowNewUserPassword(!showNewUserPassword)', 'setShowResetPassword(!showResetPassword)'],
+    },
+    { berkas: 'pages/Webhooks.tsx', penanda: ['setShowSecret(!showSecret)'] },
+  ];
+
+  for (const { berkas, penanda } of situs) {
+    it(`${berkas}: setiap tombol mata membawa aria-pressed={...}`, () => {
+      const src = baca(berkas);
+      for (const p of penanda) {
+        const blok = blokTombol(src, p);
+        expect(blok.length, `${berkas} :: ${p}`).toBeGreaterThan(0);
+        for (const b of blok) expect(b, `${berkas} :: ${p}`).toContain('aria-pressed={');
+      }
+    });
+  }
+});
+
+describe('B-1061: hamburger Header mengumumkan drawer navigasi', () => {
+  it('tombol hamburger membawa aria-expanded dan aria-controls ke drawer', () => {
+    const header = baca('components/layout/Header.tsx');
+    const blok = blokTombol(header, 'onOpenMobileMenu');
+    expect(blok.length).toBeGreaterThan(0);
+    expect(blok[0]).toContain('aria-expanded={');
+    expect(blok[0]).toContain('aria-controls="drawer-navigasi-mobile"');
+  });
+
+  it('Sidebar memberi id drawer-navigasi-mobile pada <aside>', () => {
+    expect(baca('components/layout/Sidebar.tsx')).toContain('id="drawer-navigasi-mobile"');
+  });
+});
+
+describe('B-1062: label LiveRequestsFeed jujur — klik menavigasi, bukan menginspeksi', () => {
+  const buatRequest = (overrides: Partial<RequestLog>): RequestLog => ({
+    id: 'req-1',
+    request_id: 'req-1',
+    model_id: 'gpt-5',
+    requested_model: 'gpt-5',
+    status_code: 200,
+    duration_ms: 120,
+    prompt_tokens: 10,
+    completion_tokens: 5,
+    total_tokens: 15,
+    cost_usd: '0.001',
+    client_ip: '127.0.0.1',
+    is_stream: false,
+    created_at: new Date().toISOString(),
+    ...overrides,
+  });
+
+  it('aria-label dan title baris menyatakan navigasi ke halaman Permintaan', () => {
+    render(<LiveRequestsFeed recentRequests={[buatRequest({})]} onNavigate={vi.fn()} />);
+    const baris = screen.getByRole('button', { name: /Buka permintaan gpt-5 di halaman Permintaan/ });
+    expect(baris).toHaveAttribute('title', 'Buka halaman Permintaan');
+    expect(screen.queryByRole('button', { name: /Inspeksi permintaan/ })).toBeNull();
+  });
+
+  it('klik baris tetap menavigasi ke /requests', () => {
+    const onNavigate = vi.fn();
+    render(<LiveRequestsFeed recentRequests={[buatRequest({})]} onNavigate={onNavigate} />);
+    fireEvent.click(screen.getByRole('button', { name: /Buka permintaan gpt-5 di halaman Permintaan/ }));
+    expect(onNavigate).toHaveBeenCalledWith('/requests');
+  });
+});
+
+describe('B-1065: klik nama provider di RuleProvidersDrawer mengalihkan checkbox', () => {
+  const buatProvider = (id: string, display_name: string): Provider => ({
+    id,
+    name: display_name.toLowerCase(),
+    display_name,
+    kind: 'openai',
+    base_url: 'https://api.example.com/v1',
+    enabled: true,
+    priority: 0,
+    weight: 1,
+    timeout_ms: 1000,
+    max_retries: 0,
+    consecutive_failures: 0,
+    created_at: '2026-01-01T00:00:00Z',
+    updated_at: '2026-01-01T00:00:00Z',
+  });
+
+  const RULE: RoutingRule = {
+    id: 'rule-1',
+    name: 'Aturan Uji',
+    priority: 1,
+    match_capabilities: [],
+    strategy: 'priority',
+    max_attempts: 3,
+    backoff_ms: 0,
+    failure_threshold: 3,
+    open_duration_ms: 0,
+    half_open_probes: 1,
+    enabled: true,
+    created_at: '2026-01-01T00:00:00Z',
+    updated_at: '2026-01-01T00:00:00Z',
+    providers: [],
+  };
+
+  it('klik pada teks nama provider mencentang dan membatalkan checkbox-nya', () => {
+    render(
+      <ToastProvider>
+        <RuleProvidersDrawer
+          isOpen
+          onClose={vi.fn()}
+          rule={RULE}
+          models={[]}
+          providers={[buatProvider('prov-1', 'OpenAI'), buatProvider('prov-2', 'Anthropic')]}
+          onSuccess={vi.fn()}
+        />
+      </ToastProvider>,
+    );
+    const kotak = screen.getByRole('checkbox', { name: 'Pilih provider Anthropic' });
+    expect(kotak).not.toBeChecked();
+    fireEvent.click(screen.getByText('Anthropic'));
+    expect(kotak).toBeChecked();
+    fireEvent.click(screen.getByText('Anthropic'));
+    expect(kotak).not.toBeChecked();
+  });
+});

@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#181818" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Route-X" />
+    <meta name="description" content="Route-X AI Gateway — konsol proxy inferensi multi-provider, routing, dan observabilitas." />
+    <title>Route-X — AI Gateway</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'><rect x='2' y='2' width='44' height='44' rx='11' fill='%230070E0'/><path d='M12 31 H21 L26 17 H36' stroke='white' stroke-width='4' stroke-linecap='round' stroke-linejoin='round' fill='none'/><circle cx='12' cy='31' r='3.4' fill='white'/><circle cx='36' cy='17' r='3.4' fill='white'/></svg>" />
+  </head>
+  <body class="bg-bg-base text-text-primary antialiased min-h-dvh overflow-x-hidden font-sans">
+    <!-- Penanda statis pra-JS (audit W4 A14): logo terkunci yang sama
+         dengan favicon + teks memuat berwarna token. Seluruh isi #root
+         tergantikan otomatis saat React mount; bila JS lambat/gagal,
+         pengunjung tetap melihat penanda, bukan bidang kosong. -->
+    <div id="root">
+      <div
+        role="status"
+        style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#181818;color:#B9B9B9;font-family:'Noto Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;"
+      >
+        <svg width="40" height="40" viewBox="0 0 48 48" aria-hidden="true"><rect x="2" y="2" width="44" height="44" rx="11" fill="#0070E0"/><path d="M12 31 H21 L26 17 H36" stroke="white" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="12" cy="31" r="3.4" fill="white"/><circle cx="36" cy="17" r="3.4" fill="white"/></svg>
+        <p style="margin:0;font-size:14px;">Memuat Konsol Route-X…</p>
+      </div>
+    </div>
+    <noscript>
+      <p style="margin:0;padding:16px;background:#181818;color:#ECECEC;font-family:'Noto Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;font-size:14px;text-align:center;">
+        JavaScript perlu diaktifkan untuk memakai Konsol Route-X.
+      </p>
+    </noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

@@ -1,0 +1,113 @@
+import { describe, it, expect } from 'vitest';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+// Batch W-02 + W-03 (Polesan UI/UX #9; W-02 = B-1618 H-02..H-05 +
+// 5 situs baru sensus #9; W-03 = B-1619).
+//
+// W-02: keluarga placeholder panjang terpotong. Aturan anti-zoom
+// index.css memaksa font-size 16px untuk input pada ≤768px, sehingga
+// placeholder yang dianggarkan pada 12px meluber melewati clientWidth
+// kolomnya (pengukuran canvas sensus #9: mis. INPUT CACHE 310 vs
+// 266px @390; ID Model AddModelModal ±528 vs 292px — terpotong di
+// SEMUA lebar). Pola perbaikan tunggal: persingkat menjadi contoh
+// pendek; label di atas kolom sudah memuat penjelasannya. Spec ini
+// mengunci string placeholder BARU per berkas dan ketiadaan string
+// LAMA di seluruh sumber produksi web/src.
+//
+// W-03: span petunjuk kunci tersamar `(sk_live_****…)` di
+// CLIApiKeyToolbar memakai text-text-muted #969696 11px di atas chip
+// rgb(50,50,50) → kontras terhitung 4,33:1 < 4,5. Diganti ke
+// text-text-secondary #B9B9B9 → ±6,4:1 di atas chip yang sama
+// (dihitung ulang oleh uji di bawah dari rumus luminansi WCAG).
+
+
+// DEVIASI TERCATAT (situs Webhook): tabel sensus #9 menulis target
+// 'Untuk validasi signature', tetapi string itu menghapus nama header
+// dari placeholder — bertabrakan dengan spec pengunci P46
+// (pages/Webhooks.spec.tsx) yang mewajibkan placeholder secret memuat
+// nama header yang benar 'X-RouteX-Signature' (skema terkunci Grup
+// 7–9; operator penerima webhook harus tahu header itu). Target yang
+// diterapkan: 'X-RouteX-Signature' saja (19 huruf ≈ 182px pada mono
+// 16px — muat di semua lebar, tujuan anti-terpotong W-02 tercapai)
+// dan P46 tetap utuh tanpa dilonggarkan.
+
+const diSini = path.dirname(fileURLToPath(import.meta.url));
+
+const baca = (rel: string) => readFileSync(path.join(diSini, rel), 'utf8');
+
+function* jalan(dir: string): Generator<string> {
+  for (const nama of readdirSync(dir)) {
+    const p = path.join(dir, nama);
+    if (statSync(p).isDirectory()) yield* jalan(p);
+    else if (/\.tsx?$/.test(nama) && !/\.spec\.tsx?$/.test(nama)) yield p;
+  }
+}
+
+const semuaSumber = () =>
+  Array.from(jalan(diSini))
+    .map((p) => readFileSync(p, 'utf8'))
+    .join('\n');
+
+// [berkas, placeholder lama, placeholder baru]
+const SITUS: Array<[string, string, string]> = [
+  ['components/providers/PricingDrawer.tsx', 'kosongkan untuk mengikuti input', 'mis. 0,25'],
+  ['components/providers/AddModelModal.tsx', 'claude-3-7-sonnet, gpt-4o, atau deepseek/deepseek-chat', 'mis. gpt-4o'],
+  ['components/providers/CreateProviderModal.tsx', 'mis. Akun Tim Kantor, Key Cadangan, Akun Tier-2', 'mis. Akun Tim Kantor'],
+  ['components/providers/CredentialsTab.tsx', 'mis. Kunci API Utama atau Token Cadangan', 'mis. Kunci API Utama'],
+  ['components/requests/RequestFilterBar.tsx', 'Cari ID permintaan, model, atau provider…', 'Cari permintaan…'],
+  ['pages/APIKeys.tsx', 'Cari berdasarkan nama atau prefix kunci…', 'Cari kunci API…'],
+  ['components/cli/CLIFilterToolbar.tsx', 'Cari (misal: claude, opencode)…', 'Cari CLI…'],
+  ['pages/AuditLogs.tsx', 'Aksi persis, mis. provider.create', 'provider.create'],
+  ['pages/AuditLogs.tsx', 'Jenis sumber daya, mis. provider', 'provider'],
+  ['pages/AuditLogs.tsx', 'ID pengguna aktor (UUID)', 'UUID pengguna'],
+  ['pages/Webhooks.tsx', 'Untuk validasi signature (X-RouteX-Signature)', 'X-RouteX-Signature'],
+];
+
+describe('W-02 — placeholder dipersingkat di 10 situs (11 string)', () => {
+  for (const [berkas, lama, baru] of SITUS) {
+    it(`${berkas}: "${baru}"`, () => {
+      const src = baca(berkas);
+      expect(src).toContain(baru);
+      expect(src).not.toContain(lama);
+    });
+  }
+
+  it('sapuan: tidak ada placeholder lama yang tersisa di sumber produksi mana pun', () => {
+    const gabungan = semuaSumber();
+    for (const [, lama] of SITUS) {
+      expect(gabungan).not.toContain(lama);
+    }
+  });
+});
+
+// Luminansi relatif WCAG 2.x + rasio kontras, untuk mendokumentasikan
+// W-03 dengan angka, bukan kesan.
+function luminansi(hex: string): number {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const v = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+function rasio(fg: string, bg: string): number {
+  const [l1, l2] = [luminansi(fg), luminansi(bg)].sort((a, b) => b - a);
+  return (l1 + 0.05) / (l2 + 0.05);
+}
+
+describe('W-03 — kontras petunjuk kunci tersamar di toolbar CLI', () => {
+  it('span masked_key memakai text-text-secondary, bukan text-text-muted', () => {
+    const src = baca('components/cli/CLIApiKeyToolbar.tsx');
+    const baris = src.split('\n').find((b) => b.includes('masked_key') && b.includes('span'));
+    expect(baris).toBeDefined();
+    expect(baris!).toContain('text-text-secondary');
+    expect(baris!).not.toContain('text-text-muted');
+  });
+
+  it('angka terdokumentasi: #B9B9B9 di atas chip rgb(50,50,50) ≥ 4,5:1; #969696 < 4,5:1', () => {
+    // chip rgb(50,50,50) = #323232 (bg-bg-surface-2 di atas permukaan).
+    expect(rasio('#B9B9B9', '#323232')).toBeGreaterThanOrEqual(4.5);
+    expect(rasio('#969696', '#323232')).toBeLessThan(4.5);
+  });
+});

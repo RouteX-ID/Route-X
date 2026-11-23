@@ -1,0 +1,201 @@
+import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import {
+  labelKesehatan,
+  labelStatusPengguna,
+  labelStatusPengiriman,
+  labelStatusEgress,
+  labelStatusBiaya,
+} from './labelStatus';
+
+// B-955..B-960 (Putaran Bersih UI/UX #16): helper lokalisasi status
+// bersama. Kontrak kejujuran: nilai enum yang TIDAK dikenal helper
+// tampil apa adanya (nilai mentah) — tidak dikarang terjemahannya
+// dan tidak diganti label umum yang menyembunyikan nilai asli.
+
+describe('labelKesehatan (B-955, B-959)', () => {
+  it('memetakan enum kesehatan API ke kosakata StatusDot', () => {
+    expect(labelKesehatan('healthy')).toBe('Sehat');
+    expect(labelKesehatan('degraded')).toBe('Terdegradasi');
+    expect(labelKesehatan('unhealthy')).toBe('Terganggu');
+    expect(labelKesehatan('disabled')).toBe('Nonaktif');
+    expect(labelKesehatan('active')).toBe('Aktif');
+    // B-988: enum lengkap SystemHealthSection — 'offline' dan
+    // 'unknown' adalah nilai yang dikenal, bukan nilai tak dikenal.
+    expect(labelKesehatan('offline')).toBe('Luring');
+    expect(labelKesehatan('unknown')).toBe('Belum Diuji');
+  });
+
+  it('nilai tak dikenal tampil mentah apa adanya', () => {
+    expect(labelKesehatan('maintenance')).toBe('maintenance');
+  });
+
+  it('nilai kosong menjadi string kosong, bukan label karangan', () => {
+    expect(labelKesehatan('')).toBe('');
+    expect(labelKesehatan(null)).toBe('');
+    expect(labelKesehatan(undefined)).toBe('');
+  });
+});
+
+describe('labelStatusPengguna (B-956)', () => {
+  it('memetakan status pengguna API', () => {
+    expect(labelStatusPengguna('active')).toBe('Aktif');
+    expect(labelStatusPengguna('disabled')).toBe('Nonaktif');
+    expect(labelStatusPengguna('locked')).toBe('Terkunci');
+  });
+
+  it('nilai tak dikenal tampil mentah apa adanya', () => {
+    expect(labelStatusPengguna('suspended')).toBe('suspended');
+  });
+});
+
+describe('labelStatusPengiriman (B-957)', () => {
+  // Nilai yang benar-benar dikirim API dibuktikan dari konstanta
+  // backend internal/webhooks/webhooks.go: pending, delivering,
+  // delivered, failed, abandoned.
+  it('memetakan status pengiriman webhook API', () => {
+    expect(labelStatusPengiriman('pending')).toBe('Menunggu');
+    expect(labelStatusPengiriman('delivering')).toBe('Sedang Dikirim');
+    expect(labelStatusPengiriman('delivered')).toBe('Terkirim');
+    expect(labelStatusPengiriman('failed')).toBe('Gagal');
+    expect(labelStatusPengiriman('abandoned')).toBe('Ditinggalkan');
+  });
+
+  it('nilai tak dikenal tampil mentah apa adanya', () => {
+    // 'success' TIDAK pernah dikirim API untuk pengiriman webhook —
+    // ia tidak boleh dikarang menjadi label Indonesia.
+    expect(labelStatusPengiriman('success')).toBe('success');
+    expect(labelStatusPengiriman('queued')).toBe('queued');
+  });
+});
+
+describe('labelStatusEgress (B-958)', () => {
+  it('memetakan status aktif pool egress', () => {
+    expect(labelStatusEgress('active')).toBe('Aktif');
+    expect(labelStatusEgress('disabled')).toBe('Nonaktif');
+  });
+
+  it('nilai tak dikenal tampil mentah apa adanya', () => {
+    expect(labelStatusEgress('paused')).toBe('paused');
+  });
+});
+
+describe('labelStatusBiaya (B-960)', () => {
+  it('memetakan keadaan belum berharga ke label Indonesia', () => {
+    expect(labelStatusBiaya('UNPRICED')).toBe('Belum Ada Harga');
+  });
+
+  it('nilai tak dikenal tampil mentah apa adanya', () => {
+    expect(labelStatusBiaya('FREE')).toBe('FREE');
+  });
+});
+
+// Spec sensus: setiap permukaan yang dienumerasi B-955..B-960 WAJIB
+// memakai helper bersama — spec gagal bila ada permukaan tertinggal
+// yang masih merender nilai mentah / string Inggris keras.
+const bacaSrc = (rel: string) => readFileSync(join(process.cwd(), 'src', rel), 'utf8');
+
+describe('sensus permukaan pemakai helper labelStatus (B-955..B-960)', () => {
+  it('B-955: ProviderHealthMatrix memakai labelKesehatan, bukan label mentah API', () => {
+    const src = bacaSrc('components/dashboard/ProviderHealthMatrix.tsx');
+    expect(src).toContain("from '../../lib/labelStatus'");
+    expect(src).toContain('labelKesehatan(');
+    expect(src).not.toContain('label={p.last_health_status');
+    expect(src).not.toContain("'unknown'");
+  });
+
+  it('B-956: Users memakai labelStatusPengguna di kedua badge status', () => {
+    const src = bacaSrc('pages/Users.tsx');
+    expect(src).toContain("from '../lib/labelStatus'");
+    expect(src.match(/labelStatusPengguna\(u\.status\)/g)?.length).toBe(2);
+    expect(src).not.toContain('>{u.status}</Badge>');
+  });
+
+  it('B-957: Webhooks memakai labelStatusPengiriman; tanpa Disabled/N-A keras', () => {
+    const src = bacaSrc('pages/Webhooks.tsx');
+    expect(src).toContain("from '../lib/labelStatus'");
+    expect(src).toContain('labelStatusPengiriman(d.status)');
+    expect(src).toContain('labelStatusPengiriman(deliveryDetails.status)');
+    expect(src).not.toContain('>{d.status}</Badge>');
+    expect(src).not.toContain('>{deliveryDetails.status}</Badge>');
+    expect(src).not.toContain('>Disabled</Badge>');
+    expect(src).not.toContain("'N/A'");
+  });
+
+  it('B-958: EgressPoolCard memakai labelStatusEgress; fallback bertopeng Indonesia', () => {
+    const src = bacaSrc('components/egress/EgressPoolCard.tsx');
+    expect(src).toContain('labelStatus');
+    expect(src).toContain('labelStatusEgress(');
+    expect(src).not.toContain("{pool.enabled ? 'active' : 'disabled'}");
+    expect(src).not.toContain('[ENCRYPTED AT REST]');
+    expect(src).toContain('[Terenkripsi]');
+  });
+
+  it('B-959: badge kesehatan drawer Providers seluruhnya dari labelKesehatan', () => {
+    const src = bacaSrc('pages/Providers.tsx');
+    expect(src).toContain('labelStatus');
+    expect(src).toContain('labelKesehatan(');
+    expect(src).not.toContain("teks: 'HEALTHY");
+    expect(src).not.toContain("teks: 'DEGRADED'");
+    expect(src).not.toContain("teks: 'UNHEALTHY'");
+  });
+
+  it('B-960: tiga permukaan permintaan memakai labelStatusBiaya, tanpa teks UNPRICED', () => {
+    for (const rel of [
+      'components/requests/RequestCardMobile.tsx',
+      'components/requests/RequestTableRow.tsx',
+      'components/requests/RequestInspectorModal.tsx',
+    ]) {
+      const src = bacaSrc(rel);
+      expect(src, rel).toContain('labelStatusBiaya(');
+      expect(src, rel).not.toMatch(/^\s*UNPRICED\s*$/m);
+    }
+  });
+});
+
+describe('sensus kanonisasi label lain (B-953, B-954, B-961, B-962)', () => {
+  it('B-953: Observability memakai satu label kanonis Tingkat Kesalahan', () => {
+    const src = bacaSrc('pages/Observability.tsx');
+    expect(src).not.toContain('Tingkat Error');
+    expect(src).not.toContain('(Error Rate)');
+    expect(src).toContain("error_rate: 'Tingkat Kesalahan'");
+  });
+
+  it('B-954: permukaan log permintaan memakai kanonis Permintaan', () => {
+    const umpan = bacaSrc('components/dashboard/LiveRequestsFeed.tsx');
+    expect(umpan).toContain('Umpan Permintaan Langsung');
+    expect(umpan).not.toContain('Live Requests Feed');
+    expect(umpan).not.toContain('Inspeksi request');
+    expect(umpan).not.toContain('Jejak Audit Request');
+    expect(bacaSrc('pages/Requests.tsx')).toContain('Status &amp; ID Permintaan');
+    expect(bacaSrc('components/requests/RequestTableSkeleton.tsx')).toContain(
+      'Status &amp; ID Permintaan',
+    );
+  });
+
+  it('B-961: RuleCard mengambil label strategi dari LABEL_STRATEGI kanonis', () => {
+    const src = bacaSrc('components/routing/RuleCard.tsx');
+    expect(src).toContain('LABEL_STRATEGI');
+    expect(src).not.toContain('Weighted Probabilistic');
+    expect(src).not.toContain('Lowest-Latency First');
+    expect(src).not.toContain('Lowest-Cost First');
+  });
+
+  it('B-962: sisa string Inggris permukaan utama terlokalisasi', () => {
+    expect(bacaSrc('components/dashboard/DashboardHero.tsx')).toContain('Kontrol Gateway Route-X');
+    expect(bacaSrc('components/layout/Header.tsx')).not.toContain('<span>API Docs</span>');
+    const ikon = bacaSrc('components/providers/ProviderIcons.tsx');
+    expect(ikon).not.toContain('Default port:');
+    expect(ikon).toContain('Port bawaan:');
+    const grafik = bacaSrc('components/dashboard/TrafficChart.tsx');
+    expect(grafik).not.toContain('P95 Latency (ms)');
+    // Label metrik dipersingkat "Latensi" (instruksi Arpay 22 Nov
+    // 2026) — nama tooltip kini 'Latensi (ms)', nilai tetap p95.
+    expect(grafik).toContain('Latensi (ms)');
+    const kred = bacaSrc('components/providers/CredentialsTab.tsx');
+    expect(kred).not.toContain("'Antigravity Session Token'");
+    expect(kred).not.toContain("'Auth Login Credential'");
+    expect(kred).not.toContain("'Primary API Key'");
+  });
+});

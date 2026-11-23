@@ -1,0 +1,71 @@
+import { describe, it, expect } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import { PerformanceMetricsRibbon } from './PerformanceMetricsRibbon';
+import type { ObservabilitySummary } from '../../types';
+
+// Spec pengunci B-617 (Dashboard): sel error-rate/P95 digerbang
+// `total_requests > 0` — summary nol-trafik menampilkan "—" netral,
+// BUKAN "0.0% err" emerald + P95 "0 ms" + rata-rata "0 ms".
+
+const RINGKASAN_NOL: ObservabilitySummary = {
+  window: '24h',
+  total_requests: 0,
+  success_requests: 0,
+  error_requests: 0,
+  error_rate: 0,
+  total_tokens: 0,
+  prompt_tokens: 0,
+  completion_tokens: 0,
+  total_cost_usd: '0.00000000',
+  avg_latency_ms: 0,
+  p95_latency_ms: 0,
+  active_providers: 0,
+  circuit_breakers_open: 0,
+};
+
+const RINGKASAN_ADA: ObservabilitySummary = {
+  ...RINGKASAN_NOL,
+  total_requests: 1250,
+  success_requests: 1230,
+  error_requests: 20,
+  error_rate: 1.6,
+  total_tokens: 450000,
+  prompt_tokens: 300000,
+  completion_tokens: 150000,
+  total_cost_usd: '0.04500000',
+  avg_latency_ms: 180,
+  p95_latency_ms: 320,
+};
+
+describe('PerformanceMetricsRibbon — gerbang nol-trafik (B-617)', () => {
+  it('total_requests 0 → "err —" + P95 "—" + "Rata-rata: —", TANPA "0.0% err" / "0 ms" emerald', () => {
+    const { container } = render(<PerformanceMetricsRibbon summary={RINGKASAN_NOL} />);
+
+    expect(screen.getByText('err —')).toBeInTheDocument();
+    expect(screen.getByText('—')).toBeInTheDocument();
+    expect(screen.getByText(/Rata-rata: —/)).toBeInTheDocument();
+    expect(screen.queryByText('0.0% err')).not.toBeInTheDocument();
+    expect(screen.queryByText('0 ms')).not.toBeInTheDocument();
+    // Tidak ada klaim sehat dari nol pengukuran: tidak satu pun
+    // span error-rate berwarna emerald.
+    expect(container.querySelector('.text-emerald-400')).toBeNull();
+  });
+
+  it('kontrol: ada trafik → "1,6% err" emerald + P95 "320 ms" + "Rata-rata: 180 ms"', () => {
+    render(<PerformanceMetricsRibbon summary={RINGKASAN_ADA} />);
+
+    expect(screen.getByText('1,6% err')).toBeInTheDocument();
+    expect(screen.getByText('320 ms')).toBeInTheDocument();
+    expect(screen.getByText(/Rata-rata: 180 ms/)).toBeInTheDocument();
+  });
+
+  it('kontrol: hitungan "0" permintaan tetap tampil (angka cacah adalah fakta, bukan rasio)', () => {
+    render(<PerformanceMetricsRibbon summary={RINGKASAN_NOL} />);
+
+    // Polesan P-07: token 0 kini juga tampil polos "0" (formatToken),
+    // jadi pencocok tunggal ambigu — kontrolnya: setidaknya satu "0"
+    // persis tampil (hitungan permintaan di antaranya) + "0 ok".
+    expect(screen.getAllByText('0').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText('0 ok')).toBeInTheDocument();
+  });
+});

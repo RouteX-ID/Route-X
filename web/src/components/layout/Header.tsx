@@ -1,0 +1,191 @@
+import React from 'react';
+import { Menu, Search, BookOpen } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
+import { Tooltip } from '../common/Tooltip';
+import { useGatewayStatus } from '../../lib/useGatewayStatus';
+import { labelPeran } from '../../lib/labelStatus';
+
+export interface HeaderProps {
+  title: string;
+  subtitle?: string;
+  onOpenMobileMenu: () => void;
+  onOpenCommandPalette?: () => void;
+  // B-1061: keadaan drawer navigasi mobile milik App — hamburger
+  // mengumumkannya lewat aria-expanded/aria-controls.
+  mobileMenuOpen?: boolean;
+}
+
+export const Header: React.FC<HeaderProps> = ({
+  title,
+  subtitle,
+  onOpenMobileMenu,
+  onOpenCommandPalette,
+  mobileMenuOpen = false,
+}) => {
+  const { principal } = useAuth();
+  const statusGateway = useGatewayStatus();
+
+  return (
+    <header className="sticky top-0 z-30 h-14 border-b border-border bg-bg-base px-4 sm:px-6 flex items-center justify-between transition-colors">
+      {/* Kiri: Mobile Hamburger + Breadcrumb tipis minimalis */}
+      <div className="flex items-center gap-3 min-w-0">
+        <button
+          type="button"
+          onClick={onOpenMobileMenu}
+          aria-expanded={mobileMenuOpen}
+          aria-controls="drawer-navigasi-mobile"
+          className="md:hidden min-w-[44px] min-h-[44px] flex items-center justify-center p-1.5 text-text-secondary hover:text-white rounded-full bg-bg-surface-1 border border-border hover:bg-bg-surface-2 shrink-0 cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+          aria-label="Buka menu navigasi"
+        >
+          <Menu className="w-4 h-4" aria-hidden="true" />
+        </button>
+
+        <nav aria-label="Jalur navigasi" className="min-w-0 flex items-center gap-2 text-xs">
+          {/* B-839: brand TIDAK boleh membelah kata. Tanda hubung pada
+              "Route-X" adalah peluang patah baris lunak CSS, sehingga
+              tanpa nowrap span flex ini menyusut sampai lebar "Route-"
+              dan membelah menjadi dua baris ("Route-" / "X") di header
+              ponsel (terbukti sapuan perangkat). shrink-0 + nowrap
+              membuat lebar minimumnya selebar nama utuh; tekanan ruang
+              diserap judul halaman yang memang ber-truncate. */}
+          <span className="text-text-muted font-normal select-none shrink-0 whitespace-nowrap">Route-X</span>
+          <span className="text-text-muted/60 select-none" aria-hidden="true">
+            /
+          </span>
+          <h1 className="font-semibold text-text-primary tracking-tight truncate" title={title}>
+            {title}
+          </h1>
+          {subtitle && (
+            <>
+              <span className="text-text-muted/60 select-none" aria-hidden="true">
+                /
+              </span>
+              <span className="hidden md:inline-block text-text-muted truncate font-mono">
+                {subtitle}
+              </span>
+            </>
+          )}
+        </nav>
+      </div>
+
+      {/* Kanan: Minimalist Status Dot + Search Keycap Pill + Actions */}
+      <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+        {/* Status Gateway: titik status saja — versi tinggal di Login & Pengaturan (Fase 4).
+            Statusnya DITURUNKAN dari endpoint overview nyata (B-224), bukan
+            klaim hijau hardcoded: gagal memuat tampil sebagai tidak tersedia.
+            Penolakan izin 403 (non-admin, B-102) tampil netral sebagai
+            "Akses Ditolak" — gateway hidup, akun saja yang tak berizin
+            membaca status (B-1540). */}
+        <div
+          role="status"
+          aria-label="Status Telemetri Gateway"
+          className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-bg-surface-1 border border-border text-xs font-mono"
+        >
+          <span
+            className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+              statusGateway === 'online'
+                ? 'bg-status-success'
+                : statusGateway === 'offline'
+                  ? 'bg-status-error'
+                  : 'bg-text-muted'
+            }`}
+            aria-hidden="true"
+          />
+          <span
+            className={`hidden sm:inline font-medium ${
+              statusGateway === 'online'
+                ? 'text-emerald-400'
+                : statusGateway === 'offline'
+                  ? 'text-rose-400'
+                  : 'text-text-muted'
+            }`}
+          >
+            {statusGateway === 'online'
+              ? 'Gateway Aktif'
+              : statusGateway === 'offline'
+                ? 'Gateway Tidak Tersedia'
+                : statusGateway === 'terbatas'
+                  ? 'Akses Ditolak'
+                  : 'Memeriksa Gateway…'}
+          </span>
+          <span
+            className={`sm:hidden font-medium ${
+              statusGateway === 'online'
+                ? 'text-emerald-400'
+                : statusGateway === 'offline'
+                  ? 'text-rose-400'
+                  : 'text-text-muted'
+            }`}
+          >
+            {statusGateway === 'online'
+              ? 'Aktif'
+              : statusGateway === 'offline'
+                ? 'Terputus'
+                : statusGateway === 'terbatas'
+                  ? 'Terbatas'
+                  : '…'}
+          </span>
+        </div>
+
+        {/* Search button: clean minimal keycap pill (⌘K) */}
+        {onOpenCommandPalette && (
+          <>
+            {/* B-935: tombol di dalam tooltip ini ber-kelas sm:hidden
+                (hanya tampil di ponsel) — hideOnMobile mengikuti
+                keluarga B-874 agar gelembung hover (yang menjanjikan
+                ⌘K) tidak tampil di konteks sentuh tanpa papan ketik. */}
+            <Tooltip content="Cari Cepat (⌘K)" position="bottom" hideOnMobile>
+              <button
+                type="button"
+                onClick={onOpenCommandPalette}
+                className="sm:hidden min-w-[44px] min-h-[44px] flex items-center justify-center p-2 rounded-full bg-bg-surface-1 hover:bg-bg-surface-2 border border-border text-text-secondary hover:text-white transition-colors cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+                aria-label="Buka Palette Perintah Cepat"
+              >
+                <Search className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            </Tooltip>
+            <button
+              type="button"
+              onClick={onOpenCommandPalette}
+              className="hidden sm:inline-flex items-center gap-2 h-9 w-[280px] max-w-full px-3 rounded-[9px] bg-bg-surface hover:bg-bg-surface-2 border border-border hover:border-border-hover text-xs text-text-secondary hover:text-white transition-colors group cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+              aria-label="Buka Palette Perintah Cepat (Ctrl+K atau ⌘K)"
+            >
+              <Search
+                className="w-3.5 h-3.5 text-text-muted group-hover:text-white transition-colors"
+                aria-hidden="true"
+              />
+              <span className="text-text-secondary group-hover:text-white text-xs">Cari cepat…</span>
+              <kbd
+                className="ml-auto text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-bg-surface-2 text-text-secondary border border-border group-hover:text-white transition-colors"
+                aria-hidden="true"
+              >
+                ⌘K
+              </kbd>
+            </button>
+          </>
+        )}
+
+        {/* API Docs link */}
+        <a
+          href="/docs"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-bg-surface-1 hover:bg-bg-surface-2 border border-border hover:border-border-hover text-xs font-mono text-text-secondary hover:text-white transition-colors"
+          aria-label="Dokumentasi API Gateway (buka tab baru)"
+        >
+          <BookOpen className="w-3.5 h-3.5 text-text-secondary" aria-hidden="true" />
+          <span>Dokumentasi API</span>
+        </a>
+
+        {/* Principal Role Badge — Clean Zinc Pill */}
+        {principal && (
+          <div className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-bg-surface-2 text-text-secondary border border-border">
+            <span className="truncate max-w-[80px] min-[480px]:max-w-[120px] sm:max-w-none">
+              {labelPeran(principal.roles[0])}
+            </span>
+          </div>
+        )}
+      </div>
+    </header>
+  );
+};

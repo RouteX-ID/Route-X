@@ -1,0 +1,606 @@
+import React, { useEffect, useId, useRef, useState } from 'react';
+import { Drawer } from '../common/Drawer';
+import { Button } from '../common/Button';
+import { GalatField } from '../common/GalatField';
+import { Checkbox } from '../common/Checkbox';
+import { useDaftarkanPemeriksaKotor } from '../../lib/useDaftarkanPemeriksaKotor';
+import { api } from '../../api/client';
+import { useToast } from '../../context/ToastContext';
+import { copyTextToClipboard } from '../../utils/clipboard';
+import {
+  Cloud,
+  Zap,
+  ExternalLink,
+  CheckCircle2,
+  AlertCircle,
+  Copy,
+  Check,
+  Eye,
+  EyeOff,
+  Sparkles,
+} from 'lucide-react';
+
+interface CloudProvisionDrawerProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onSuccess: () => void;
+}
+
+type TabType = 'cloudflare' | 'deno';
+
+export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
+  isOpen,
+  onClose,
+  onSuccess,
+}) => {
+  const { toast } = useToast();
+  const [activeTab, setActiveTab] = useState<TabType>('cloudflare');
+
+  // Cloudflare state
+  const [cfAccountId, setCfAccountId] = useState('');
+  const [cfApiToken, setCfApiToken] = useState('');
+  const [cfGatewayId, setCfGatewayId] = useState('routex-ai-gateway');
+  const [cfPoolName, setCfPoolName] = useState('');
+  const [cfCollectLogs, setCfCollectLogs] = useState(true);
+  const [cfEnableCache, setCfEnableCache] = useState(true);
+  const [showCfToken, setShowCfToken] = useState(false);
+
+  // Deno state
+  const [denoToken, setDenoToken] = useState('');
+  const [denoProjectName, setDenoProjectName] = useState(() => `routex-relay-${Math.random().toString(36).substring(2, 7)}`);
+  const [denoPoolName, setDenoPoolName] = useState('');
+  const [showDenoToken, setShowDenoToken] = useState(false);
+
+  // Execution state
+  const [isLoading, setIsLoading] = useState(false);
+  const [progressMsg, setProgressMsg] = useState('');
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  // B-840: pola GalatField (B-812) — banner galat ber-id dirujuk
+  // aria-describedby field penyebabnya; errorField mencatat field mana
+  // yang ditarget pesan saat ini (null untuk galat API umum).
+  const idGalat = `provision-galat-${useId().replace(/:/g, '')}`;
+  const [errorField, setErrorField] = useState<string | null>(null);
+  const setGalat = (msg: string | null, field: string | null = null) => {
+    setErrorMsg(msg);
+    setErrorField(field);
+  };
+  const [successResult, setSuccessResult] = useState<{
+    provider: string;
+    url: string;
+    name: string;
+    alreadyExist?: boolean;
+  } | null>(null);
+  const [isCopied, setIsCopied] = useState(false);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // B-1234 (Putaran Bersih UI/UX #27): daftarkan kekotoran drawer ke
+  // penjaga navigasi global selama drawer terbuka. Kotor = field
+  // form/token mana pun berbeda dari keadaan awalnya: Cloudflare —
+  // cfAccountId/cfApiToken/cfPoolName tak-kosong, cfGatewayId ≠
+  // bawaan 'routex-ai-gateway', cfCollectLogs/cfEnableCache ≠ true;
+  // Deno — denoToken/denoPoolName tak-kosong, denoProjectName ≠ nama
+  // acak awalnya (ditangkap ref pada render pertama). Tab aktif dan
+  // sakelar tampil-token BUKAN field, jadi tidak dihitung. Perilaku
+  // draf-bertahan (resetForm/retensi token, temuan T-10) TIDAK
+  // diubah — pendaftaran ini hanya membuat navigasi eksternal
+  // bertanya sebelum membuang draf itu.
+  const denoProjectAwalRef = useRef(denoProjectName);
+  useDaftarkanPemeriksaKotor(
+    isOpen,
+    cfAccountId !== '' ||
+      cfApiToken !== '' ||
+      cfGatewayId !== 'routex-ai-gateway' ||
+      cfPoolName !== '' ||
+      cfCollectLogs !== true ||
+      cfEnableCache !== true ||
+      denoToken !== '' ||
+      denoProjectName !== denoProjectAwalRef.current ||
+      denoPoolName !== '',
+  );
+
+  // B-927: bersihkan timer salin saat drawer terlepas.
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
+  const resetForm = () => {
+    setIsLoading(false);
+    setProgressMsg('');
+    setGalat(null);
+    setSuccessResult(null);
+    setIsCopied(false);
+  };
+
+  const handleClose = () => {
+    resetForm();
+    onClose();
+  };
+
+  // B-1082 (Putaran #20 K-01, pola B-1067): klaim "Tersalin"
+  // WAJIB menunggu hasil clipboard — state tersalin + toast
+  // sukses hanya disetel SESUDAH salin berhasil; kegagalan
+  // dilaporkan jujur lewat toast galat, tanpa klaim tersalin
+  // dan tanpa unhandled rejection. Timer reset label 2 detik
+  // tetap clear-before-set (pola B-921).
+  const handleCopy = async (text: string) => {
+    try {
+      await copyTextToClipboard(text);
+      setIsCopied(true);
+      toast.success('URL proxy berhasil disalin.', 'Disalin');
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setIsCopied(false), 2000);
+    } catch (err: unknown) {
+      toast.error(
+        'Gagal menyalin: ' + (err instanceof Error ? err.message : String(err)),
+      );
+    }
+  };
+
+  const handleProvisionCloudflare = async (e: React.FormEvent) => {
+    e.preventDefault();
+    // B-1044 (Putaran #19): penjaga lapis 1 — state isLoading dipakai
+    // bersama dua form di drawer ini; submit kedua ditolak di handler.
+    if (isLoading) return;
+    if (!cfAccountId.trim()) {
+      setGalat('Cloudflare Account ID wajib diisi.', 'cf-account-id');
+      return;
+    }
+    if (!cfApiToken.trim()) {
+      setGalat('Cloudflare API Token wajib diisi.', 'cf-api-token');
+      return;
+    }
+
+    setIsLoading(true);
+    setGalat(null);
+    setProgressMsg('Menghubungi Cloudflare API v4…');
+
+    try {
+      setProgressMsg('Mendaftarkan AI Gateway di Cloudflare Edge…');
+      const res = await api.egress.provisionCloudflare({
+        account_id: cfAccountId.trim(),
+        api_token: cfApiToken.trim(),
+        gateway_id: cfGatewayId.trim() || 'routex-ai-gateway',
+        name: cfPoolName.trim() || undefined,
+        collect_logs: cfCollectLogs,
+        enable_cache: cfEnableCache,
+      });
+
+      setProgressMsg('Menyimpan ke Pool Egress Route-X…');
+      setSuccessResult({
+        provider: 'Cloudflare AI Gateway',
+        url: res.target_url,
+        name: res.pool.name,
+        alreadyExist: res.already_exist,
+      });
+      toast.success(
+        res.already_exist
+          ? 'AI Gateway yang sudah ada di Cloudflare berhasil dihubungkan.'
+          : 'AI Gateway baru berhasil dibuat di Cloudflare.',
+        'Cloudflare Terhubung'
+      );
+      onSuccess();
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : String(err);
+      setGalat(message || 'Gagal membuat Cloudflare AI Gateway. Pastikan token dan account ID benar.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleProvisionDeno = async (e: React.FormEvent) => {
+    e.preventDefault();
+    // B-1044 (Putaran #19): penjaga lapis 1 (state bersama Cloudflare).
+    if (isLoading) return;
+    if (!denoToken.trim()) {
+      setGalat('Deno Deploy Access Token wajib diisi.', 'deno-token');
+      return;
+    }
+
+    setIsLoading(true);
+    setGalat(null);
+    setProgressMsg('Menghubungi Deno Deploy API…');
+
+    try {
+      setProgressMsg('Mengunggah skrip streaming proxy ke Deno Edge…');
+      const res = await api.egress.provisionDeno({
+        access_token: denoToken.trim(),
+        project_name: denoProjectName.trim() || undefined,
+        name: denoPoolName.trim() || undefined,
+      });
+
+      setProgressMsg('Menyimpan ke Pool Egress Route-X…');
+      setSuccessResult({
+        provider: 'Deno Deploy Streaming Relay',
+        url: res.target_url,
+        name: res.pool.name,
+      });
+      toast.success('Skrip relay streaming berhasil disebarkan ke Deno.', 'Deno Terhubung');
+      onSuccess();
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : String(err);
+      setGalat(message || 'Gagal menyebarkan ke Deno Deploy. Pastikan token akses valid.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <Drawer
+      isOpen={isOpen}
+      onClose={handleClose}
+      lebar="lebar"
+      title={
+        <div className="flex items-center gap-2">
+          <Zap className="w-5 h-5 text-accent-text" />
+          <span>Sebarkan Otomatis Relay Proksi Cloud</span>
+        </div>
+      }
+    >
+      {/* Jika Berhasil (Success View) */}
+      {successResult ? (
+        <div className="space-y-5 py-4">
+          <div className="p-4 bg-emerald-500/10 border border-emerald-500/30 rounded-nav text-emerald-300 space-y-2">
+            <div className="flex items-center gap-2 text-sm font-semibold">
+              <CheckCircle2 className="w-5 h-5 text-emerald-400" />
+              <span>{successResult.provider} Berhasil Dikonfigurasi!</span>
+            </div>
+            <p className="text-xs text-emerald-400/90 leading-relaxed">
+              Jalur proxy egress baru dengan nama <strong>{successResult.name}</strong> telah aktif dan tersimpan terenkripsi di Route-X.
+              {successResult.alreadyExist && ' (Menggunakan AI Gateway yang sudah terdaftar di Cloudflare Anda).'}
+            </p>
+          </div>
+
+          <div className="p-4 bg-bg-surface-2 border border-border rounded-nav space-y-2">
+            {/* B-940: judul keluaran, BUKAN <label> — <code> di bawah
+                bukan elemen labelable, jadi htmlFor semu; <span>
+                berkelas identik (pola B-831). */}
+            <span className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">
+              URL Endpoint Proxy:
+            </span>
+            <div className="flex items-center gap-2">
+              <code id="cloud-success-url" className="flex-1 px-3 py-2 bg-bg-surface-1 border border-border rounded text-xs text-accent-text font-mono break-all select-all">
+                {successResult.url}
+              </code>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => handleCopy(successResult.url)}
+                icon={isCopied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+              >
+                {isCopied ? 'Tersalin' : 'Salin'}
+              </Button>
+            </div>
+          </div>
+
+          <div className="p-4 bg-bg-surface-1 border border-border rounded-nav text-xs text-text-muted space-y-2">
+            {/* B-865: judul seksi di dalam Drawer (judul dialog h2) = h3. */}
+            <h3 className="font-semibold text-text-primary flex items-center gap-1.5">
+              <Sparkles className="w-4 h-4 text-accent-text" /> Langkah Selanjutnya:
+            </h3>
+            <p>
+              Buka menu <strong>AI Providers</strong>, ubah provider yang Anda inginkan (misal OpenAI atau Anthropic), lalu pilih <strong>{successResult.name}</strong> pada kolom <em>Jalur Egress Outbound</em>.
+            </p>
+          </div>
+
+          <div className="flex justify-end gap-2 pt-4">
+            <Button variant="secondary" onClick={resetForm}>
+              Tambah Lagi
+            </Button>
+            <Button variant="primary" onClick={handleClose}>
+              Selesai & Tutup
+            </Button>
+          </div>
+        </div>
+      ) : (
+        /* Form View */
+        <div className="space-y-6">
+          {/* B-1068: langkah progres provisioning terumumkan lewat
+              live region sopan (role="status", pola savingStep
+              CreateProviderModal) — sebelumnya langkah multi-langkah
+              ini hanya hidup sebagai label tombol submit, sehingga
+              pengguna teknologi bantu tidak mendengar langkah yang
+              sedang berjalan selama deploy belasan detik. */}
+          {isLoading && progressMsg && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="p-3 rounded-lg bg-accent/10 border border-accent/20 text-accent-text text-xs flex items-center gap-2"
+            >
+              <Zap className="w-4 h-4 animate-pulse flex-shrink-0" aria-hidden="true" />
+              <span>{progressMsg}</span>
+            </div>
+          )}
+
+          {/* Tab Selector */}
+          <div className="flex border-b border-border gap-2">
+            <button
+              type="button"
+              aria-pressed={activeTab === 'cloudflare'}
+              onClick={() => { setActiveTab('cloudflare'); setGalat(null); }}
+              className={`pb-3 px-3 text-xs font-semibold flex items-center gap-2 border-b-2 transition-colors ${
+                activeTab === 'cloudflare'
+                  ? 'border-accent text-text-primary'
+                  : 'border-transparent text-text-muted hover:text-white'
+              }`}
+            >
+              <Cloud className="w-4 h-4 text-amber-400" />
+              <span>Cloudflare AI Gateway</span>
+              <span className="text-[10px] font-normal px-1.5 py-0.5 bg-emerald-500/20 text-emerald-300 rounded">
+                Rekomendasi
+              </span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={activeTab === 'deno'}
+              onClick={() => { setActiveTab('deno'); setGalat(null); }}
+              className={`pb-3 px-3 text-xs font-semibold flex items-center gap-2 border-b-2 transition-colors ${
+                activeTab === 'deno'
+                  ? 'border-accent text-text-primary'
+                  : 'border-transparent text-text-muted hover:text-white'
+              }`}
+            >
+              <span>Deno Deploy Relay</span>
+              <span className="text-[10px] font-normal px-1.5 py-0.5 bg-accent/20 text-status-info rounded">
+                Streaming V8
+              </span>
+            </button>
+          </div>
+
+          {/* Error Banner — B-840: pesan kini komponen GalatField ber-id
+              (role="alert") yang dirujuk aria-describedby field penyebabnya */}
+          {errorMsg && (
+            <div className="p-3 bg-rose-500/10 border border-rose-500/30 rounded-nav text-rose-300 text-xs flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 text-rose-400 flex-shrink-0 mt-0.5" />
+              <GalatField id={idGalat} className="flex-1">
+                {errorMsg}
+              </GalatField>
+            </div>
+          )}
+
+          {/* Tab Content: Cloudflare */}
+          {activeTab === 'cloudflare' && (
+            // noValidate (B-847): validasi kosong adalah milik handler
+            // (pesan rancangan yang terhubung ke field oleh B-840);
+            // tanpa ini validasi native peramban menghentikan klik/Enter
+            // pada field required sebelum handler berjalan — sejajar
+            // CreateEgressDrawer dan formulir lain.
+            <form noValidate onSubmit={handleProvisionCloudflare} className="space-y-4 text-xs">
+              <div className="p-3.5 bg-amber-500/10 border border-amber-500/20 rounded-nav text-amber-200/90 text-xs space-y-1.5">
+                <div className="font-semibold flex items-center gap-1.5 text-amber-300">
+                  <Cloud className="w-4 h-4" />
+                  <span>Keunggulan Cloudflare AI Gateway:</span>
+                </div>
+                <p className="text-[11px] leading-relaxed text-amber-200/80">
+                  Kuota gratis tanpa batas, fitur auto-caching prompt, dan koneksi peering langsung ke OpenAI/Azure.
+                </p>
+              </div>
+
+              <div>
+                <label htmlFor="cf-account-id" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">
+                  Cloudflare Account ID *
+                </label>
+                <input
+                  id="cf-account-id"
+                  type="text"
+                  required
+                  aria-invalid={errorField === 'cf-account-id' ? true : undefined}
+                  aria-describedby={errorField === 'cf-account-id' ? idGalat : undefined}
+                  placeholder="Contoh: 8f3a92b04c8172948e9102cba8471..."
+                  value={cfAccountId}
+                  onChange={(e) => setCfAccountId(e.target.value)}
+                  className="w-full px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
+                />
+                <span className="text-[11px] text-text-muted mt-1 block">
+                  Dapat disalin dari URL dashboard Cloudflare (setelah dash.cloudflare.com/...).
+                </span>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label htmlFor="cf-api-token" className="text-[11px] font-medium uppercase tracking-wider text-text-muted">
+                    Cloudflare API Token *
+                  </label>
+                  <a
+                    href="https://dash.cloudflare.com/profile/api-tokens"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-[11px] text-accent-text hover:underline flex items-center gap-1"
+                  >
+                    <span>Buat Token di Cloudflare</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
+                </div>
+                <div className="relative">
+                  <input
+                    id="cf-api-token"
+                    type={showCfToken ? 'text' : 'password'}
+                    required
+                    autoComplete="off"
+                    aria-invalid={errorField === 'cf-api-token' ? true : undefined}
+                    aria-describedby={errorField === 'cf-api-token' ? idGalat : undefined}
+                    placeholder="Token dengan izin 'AI Gateway: Edit'"
+                    value={cfApiToken}
+                    onChange={(e) => setCfApiToken(e.target.value)}
+                    className="w-full px-3 py-2 pr-10 bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowCfToken(!showCfToken)}
+                    aria-pressed={showCfToken}
+                    aria-label={showCfToken ? 'Sembunyikan token API Cloudflare' : 'Tampilkan token API Cloudflare'}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted hover:text-white"
+                  >
+                    {showCfToken ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="cf-gateway-id" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">
+                    Gateway ID (Cloudflare)
+                  </label>
+                  <input
+                    id="cf-gateway-id"
+                    type="text"
+                    placeholder="routex-ai-gateway"
+                    value={cfGatewayId}
+                    onChange={(e) => setCfGatewayId(e.target.value)}
+                    className="w-full px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-text-primary focus:outline-none focus:border-accent"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="cf-pool-name" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">
+                    Nama Pool di Route-X (Opsional)
+                  </label>
+                  <input
+                    id="cf-pool-name"
+                    type="text"
+                    placeholder="Cloudflare AI Gateway"
+                    value={cfPoolName}
+                    onChange={(e) => setCfPoolName(e.target.value)}
+                    className="w-full px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-text-primary focus:outline-none focus:border-accent"
+                  />
+                </div>
+              </div>
+
+              <div className="p-3 bg-bg-surface-1 border border-border rounded-nav space-y-2">
+                <Checkbox
+                  id="cf-cache"
+                  label="Aktifkan Edge Cache"
+                  checked={cfEnableCache}
+                  onChange={(e) => setCfEnableCache(e.target.checked)}
+                />
+                <span className="text-[11px] text-text-muted block pl-6">
+                  Menyimpan respons prompt yang identik di CDN Cloudflare untuk menghemat saldo OpenAI Anda.
+                </span>
+
+                <div className="pt-1">
+                  <Checkbox
+                    id="cf-logs"
+                    label="Kumpulkan Log & Analytics di Cloudflare"
+                    checked={cfCollectLogs}
+                    onChange={(e) => setCfCollectLogs(e.target.checked)}
+                  />
+                </div>
+              </div>
+
+              <div className="pt-2">
+                <Button
+                  type="submit"
+                  variant="primary"
+                  className="w-full justify-center"
+                  isLoading={isLoading}
+                  icon={<Zap className="w-4 h-4" />}
+                >
+                  {isLoading ? progressMsg : 'Sebarkan & Hubungkan Cloudflare Otomatis'}
+                </Button>
+              </div>
+            </form>
+          )}
+
+          {/* Tab Content: Deno */}
+          {activeTab === 'deno' && (
+            // noValidate (B-847): alasan yang sama seperti tab Cloudflare.
+            <form noValidate onSubmit={handleProvisionDeno} className="space-y-4 text-xs">
+              <div className="p-3.5 bg-accent/10 border border-status-info/20 rounded-nav text-status-info/90 text-xs space-y-1.5">
+                <div className="font-semibold flex items-center gap-1.5 text-status-info">
+                  <span>Keunggulan Deno Deploy Relay:</span>
+                </div>
+                <p className="text-[11px] leading-relaxed text-status-info/80">
+                  Didukung Web Streams API bawaan tanpa batas timeout 30 detik. Sangat stabil untuk streaming SSE percakapan panjang.
+                </p>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label htmlFor="deno-token" className="text-[11px] font-medium uppercase tracking-wider text-text-muted">
+                    Deno Deploy Access Token *
+                  </label>
+                  <a
+                    href="https://dash.deno.com/account#access-tokens"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-[11px] text-accent-text hover:underline flex items-center gap-1"
+                  >
+                    <span>Dapatkan Token Deno</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
+                </div>
+                <div className="relative">
+                  <input
+                    id="deno-token"
+                    type={showDenoToken ? 'text' : 'password'}
+                    required
+                    autoComplete="off"
+                    aria-invalid={errorField === 'deno-token' ? true : undefined}
+                    aria-describedby={errorField === 'deno-token' ? idGalat : undefined}
+                    placeholder="ddp_xxxxxxxxxxxxxxxxxxxxxxxx"
+                    value={denoToken}
+                    onChange={(e) => setDenoToken(e.target.value)}
+                    className="w-full px-3 py-2 pr-10 bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowDenoToken(!showDenoToken)}
+                    aria-pressed={showDenoToken}
+                    aria-label={showDenoToken ? 'Sembunyikan token Deno' : 'Tampilkan token Deno'}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted hover:text-white"
+                  >
+                    {showDenoToken ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="deno-project-name" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">
+                    Nama Project Deno
+                  </label>
+                  <input
+                    id="deno-project-name"
+                    type="text"
+                    placeholder="routex-relay-xxxx"
+                    value={denoProjectName}
+                    onChange={(e) => setDenoProjectName(e.target.value)}
+                    className="w-full px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
+                  />
+                  <span className="text-[10px] text-text-muted mt-1 block">
+                    Domain akhir: {denoProjectName || 'project'}.deno.dev
+                  </span>
+                </div>
+                <div>
+                  <label htmlFor="deno-pool-name" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">
+                    Nama Pool di Route-X (Opsional)
+                  </label>
+                  <input
+                    id="deno-pool-name"
+                    type="text"
+                    placeholder="Deno Relay"
+                    value={denoPoolName}
+                    onChange={(e) => setDenoPoolName(e.target.value)}
+                    className="w-full px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-text-primary focus:outline-none focus:border-accent"
+                  />
+                </div>
+              </div>
+
+              <div className="pt-2">
+                <Button
+                  type="submit"
+                  variant="primary"
+                  className="w-full justify-center"
+                  isLoading={isLoading}
+                  icon={<Zap className="w-4 h-4" />}
+                >
+                  {isLoading ? progressMsg : 'Sebarkan & Hubungkan Deno Otomatis'}
+                </Button>
+              </div>
+            </form>
+          )}
+        </div>
+      )}
+    </Drawer>
+  );
+};

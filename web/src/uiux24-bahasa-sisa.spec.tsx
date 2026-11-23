@@ -1,0 +1,129 @@
+import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+// Putaran Bersih UI/UX #24 — MR-3 (B-1195, B-1197..B-1205): Bahasa
+// permukaan sisa — kata/istilah Inggris yang lolos dari sensus #23 di
+// tooltip/aria-label segarkan OAuth, toast simpan cakupan, prosa panduan
+// cepat, prosa cadangan, label Select jenis provider, lencana format
+// ekspor, sub-label telemetri, toast salin kunci bertopeng, parenthetical
+// strategi antar-akun, dan toast segarkan token.
+// Spec pengunci ditulis MERAH-DULU di atas basis d5cd4997: sensus sumber
+// (frasa lama hilang, padanan Indonesia tampil) TANPA vi.mock apa pun
+// di berkas ini.
+//
+// Keputusan yang dikunci di sini (keputusan koordinator):
+// - B-1201 lencana format "Plain" -> "Polos" (BUKAN "Mentah").
+// - B-1202 sub-label "Proxies" -> "Proxy" (loanword tunggal, preseden
+//   B-1126 Webhooks->Webhook; BUKAN "Proksi").
+// - B-1204 parenthetical dipertahankan dalam terjemahan:
+//   "Round Robin (Beban Seimbang)" / "Round Robin (Beban Seimbang 50:50)".
+// - B-1196 ("Gagal mendeploy ke Deno Deploy", CloudProvisionDrawer.tsx:197)
+//   BUKAN jatah MR-3 — satu string dengan situs B-1195 di berkas itu,
+//   dikerjakan MR-2; berkas itu TIDAK disentuh dan TIDAK dikunci di sini.
+// - B-1203 situs APIKeyCard.tsx:75 juga jatah MR-2 — hanya situs
+//   CredentialsTab.tsx:1015 yang dikunci di sini.
+// - "Priority Failover (Utama -> Cadangan)" / "(Utama → Cadangan)" adalah
+//   string terglos batas terdeklarasi #7 — dipertahankan utuh (penjaga).
+// - "Deno Deploy Access Token" (nama field produk) dan "User Access Token"
+//   (nama jenis token Hugging Face) dipertahankan — yang diterjemahkan
+//   hanya "access token" di prosa generik.
+// - Nama perintah/opsi "pg_dump", "--clean", "--if-exists" dipertahankan.
+
+const baca = (rel: string) => readFileSync(join(process.cwd(), 'src', rel), 'utf8');
+
+describe('B-1195: "access token" generik menjadi "token akses"', () => {
+  it('title + aria-label tombol segarkan sesi OAuth memakai "token akses"', () => {
+    const src = baca('components/providers/CredentialsTab.tsx');
+    expect(src).not.toContain('Segarkan access token OAuth sekarang');
+    expect(src).toContain('title="Segarkan token akses OAuth sekarang"');
+    expect(src).toContain('aria-label="Segarkan token akses OAuth sekarang"');
+  });
+});
+
+describe('B-1197: "Gagal menyimpan allowed scope"', () => {
+  it('toast galat simpan cakupan memakai "cakupan yang diizinkan"', () => {
+    const src = baca('pages/APIKeys.tsx');
+    expect(src).not.toContain('Gagal menyimpan allowed scope: ');
+    expect(src).toContain("toast.error('Gagal menyimpan cakupan yang diizinkan: ' + getErrorMessage(err));");
+  });
+});
+
+describe('B-1198: "Dual-Protocol native" di prosa panduan cepat', () => {
+  it('prosa panduan memakai "Dua-Protokol bawaan"', () => {
+    const src = baca('components/dashboard/QuickStartGuide.tsx');
+    expect(src).not.toContain('<strong>Dual-Protocol</strong> native:');
+    expect(src).toContain('<strong>Dua-Protokol</strong> bawaan:');
+  });
+});
+
+describe('B-1199: "utilitas native pg_dump" di prosa cadangan', () => {
+  it('prosa cadangan memakai "utilitas bawaan pg_dump"', () => {
+    const src = baca('components/settings/BackupTab.tsx');
+    expect(src).not.toContain('utilitas native <code');
+    expect(src).toContain('utilitas bawaan <code');
+    // Nama perintah/opsi dipertahankan.
+    expect(src).toContain('pg_dump');
+    expect(src).toContain('--clean --if-exists');
+  });
+});
+
+describe('B-1200: label Select "Kind"', () => {
+  it('label pemilih jenis provider memakai "Jenis"', () => {
+    const src = baca('components/providers/CreateProviderModal.tsx');
+    expect(src).not.toContain('label="Kind"');
+    expect(src).toContain('label="Jenis"');
+  });
+});
+
+describe('B-1201: lencana format "Plain"', () => {
+  it('lencana opsi .sql memakai "Polos" (bukan "Mentah")', () => {
+    const src = baca('components/settings/BackupTab.tsx');
+    expect(src).not.toContain('>Plain<');
+    expect(src).toContain('>Polos<');
+    expect(src).not.toContain('>Mentah<');
+  });
+});
+
+describe('B-1202: sub-label "Proxies"', () => {
+  it('sub-label telemetri memakai loanword tunggal "Proxy" (bukan "Proksi")', () => {
+    const src = baca('components/dashboard/SystemTelemetrySection.tsx');
+    expect(src).not.toContain('>Proxies<');
+    expect(src).toContain('>Proxy<');
+    expect(src).not.toContain('>Proksi<');
+  });
+});
+
+describe('B-1203: toast "Masked key disalin"', () => {
+  it('umpan-balik salin kunci memakai "Kunci bertopeng disalin"', () => {
+    const src = baca('components/providers/CredentialsTab.tsx');
+    expect(src).not.toContain("'Masked key disalin'");
+    expect(src).toContain("'Kunci bertopeng disalin'");
+  });
+});
+
+describe('B-1204: parenthetical "(Load Balanced)"', () => {
+  it('toast strategi memakai "Round Robin (Beban Seimbang)"', () => {
+    const src = baca('components/providers/CredentialsTab.tsx');
+    expect(src).not.toContain('Round Robin (Load Balanced)');
+    expect(src).toContain("'Round Robin (Beban Seimbang)'");
+    // String terglos batas #7 dipertahankan utuh.
+    expect(src).toContain("'Priority Failover (Utama -> Cadangan)'");
+  });
+
+  it('prosa modal memakai "Round Robin (Beban Seimbang 50:50)"', () => {
+    const src = baca('components/providers/CreateProviderModal.tsx');
+    expect(src).not.toContain('Round Robin (Load Balanced 50:50)');
+    expect(src).toContain("'Round Robin (Beban Seimbang 50:50)'");
+    // String terglos batas #7 dipertahankan utuh.
+    expect(src).toContain("'Priority Failover (Utama → Cadangan)'");
+  });
+});
+
+describe('B-1205: "Gagal merefresh token"', () => {
+  it('toast galat segarkan token memakai "Gagal menyegarkan token"', () => {
+    const src = baca('components/providers/CredentialsTab.tsx');
+    expect(src).not.toContain('Gagal merefresh token: ');
+    expect(src).toContain("toast.error('Gagal menyegarkan token: ' + errMsg);");
+  });
+});

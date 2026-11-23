@@ -1,0 +1,230 @@
+import React from 'react';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { Settings } from './Settings';
+import { api } from '../api/client';
+import type { DomainConfig, BackupStatusResponse } from '../types';
+
+// FASE 36 — B-716/B-717/B-718 (W4-K5/K6/K7, Putaran Bersih
+// #23): sensus mekanis gerbang aksi tulis Settings per TAB ×
+// sumber. Halaman Settings belum pernah masuk enumerasi
+// gerbang putaran mana pun sebelum #23; probe menemukan
+// Simpan/Hapus parameter (tab Lanjutan), Lepas Domain (tab
+// Domain), dan Kosongkan Cache (tab Cache — sisa gerbang
+// parsial B-650) tetap menembak dari keadaan basi. Fase 36
+// menggerbang ketiganya di tombol DAN handler.
+
+vi.mock('focus-trap-react', () => ({
+  default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+}));
+
+const MOCK_DOMAIN_CONFIG: DomainConfig = {
+  domain: 'ai.routex.io',
+  mode: 'letsencrypt',
+  status: 'active',
+  public_url: 'https://ai.routex.io',
+  base_url: 'https://ai.routex.io/v1',
+  server_ip: '203.0.113.10',
+  dns_matched: true,
+};
+
+const MOCK_BACKUP_STATUS: BackupStatusResponse = {
+  database_name: 'routex_prod',
+  database_size: '12.4 MB',
+  database_bytes: 13002342,
+  total_tables: 24,
+  models_count: 8,
+  providers_count: 4,
+  routing_rules_count: 6,
+  api_keys_count: 12,
+  last_server_backup: {
+    file_name: 'backup_2026-09-25.sql.gz',
+    file_size_bytes: 1887437,
+    created_at: '2026-09-25T12:00:00Z',
+  },
+};
+
+const MOCK_SETTINGS = [
+  { key: 'custom:timeout_threshold', value: 5000, description: 'Custom global timeout' },
+  { key: 'cli:config:version', value: '1.2.0', description: 'CLI Subsystem Config' },
+  { key: 'system:instance_id', value: 'rtx-prod-01', description: 'Internal System ID' },
+];
+
+const MOCK_CACHE_STATS = {
+  enabled: true,
+  ttl_seconds: 3600,
+  total_entries: 5,
+  hits: 3,
+  misses: 1,
+  hit_ratio: 0.75,
+};
+
+const mockConfirmModal = vi.fn(async () => true);
+
+vi.mock('../context/ToastContext', () => ({
+  useToast: () => ({
+    toast: { success: vi.fn(), error: vi.fn(), warn: vi.fn(), info: vi.fn() },
+    confirmModal: mockConfirmModal,
+  }),
+}));
+
+vi.mock('../api/client', () => ({
+  // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
+  // binding yang hilang di factory mock melempar saat diakses kode bersama.
+  ApiError: class ApiError extends Error {
+    status: number;
+    code: string;
+    constructor(status: number, code: string, message: string) {
+      super(message);
+      this.status = status;
+      this.code = code;
+    }
+  },
+  setCsrfToken: vi.fn(),
+  getCsrfToken: vi.fn(() => ''),
+  api: {
+    system: {
+      settings: vi.fn(async () => ({ items: MOCK_SETTINGS })),
+      updateSetting: vi.fn(async () => {}),
+      deleteSetting: vi.fn(async () => {}),
+      cacheStats: vi.fn(async () => MOCK_CACHE_STATS),
+      updateCacheSettings: vi.fn(async () => ({})),
+      flushCache: vi.fn(async () => ({ status: 'ok' })),
+      domain: {
+        get: vi.fn(async () => MOCK_DOMAIN_CONFIG),
+        update: vi.fn(async (payload: { domain: string; mode: string }) => ({
+          ...MOCK_DOMAIN_CONFIG,
+          domain: payload.domain,
+          mode: payload.mode,
+          message: 'Domain berhasil diverifikasi!',
+        })),
+        delete: vi.fn(async () => ({ status: 'ok' })),
+      },
+      backup: {
+        status: vi.fn(async () => MOCK_BACKUP_STATUS),
+        download: vi.fn(async () => {}),
+        restore: vi.fn(async () => ({ status: 'ok' })),
+      },
+    },
+  },
+}));
+
+describe('Settings — sensus gerbang aksi tulis per tab atas keadaan basi (B-716/B-717/B-718)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockConfirmModal.mockResolvedValue(true);
+    vi.mocked(api.system.settings).mockResolvedValue({ items: [...MOCK_SETTINGS] });
+    vi.mocked(api.system.domain.get).mockResolvedValue({ ...MOCK_DOMAIN_CONFIG });
+    vi.mocked(api.system.backup.status).mockResolvedValue({ ...MOCK_BACKUP_STATUS });
+    vi.mocked(api.system.cacheStats).mockResolvedValue({ ...MOCK_CACHE_STATS });
+  });
+
+  it('B-716: muat ulang settings gagal sesudah Tambah Parameter → Simpan Perubahan + Hapus baris TERKUNCI', async () => {
+    render(<Settings />);
+    expect(await screen.findByText('Pengaturan gateway: domain dan HTTPS, performa dan cache, cadangan dan pemulihan, serta parameter runtime.')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Pengaturan Lanjutan/i }));
+    expect(await screen.findByText('custom:timeout_threshold')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Simpan Perubahan' })).not.toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Hapus' })).not.toBeDisabled();
+
+    // Induksi basi: Tambah Parameter berhasil (updateSetting
+    // lolos) lalu loadSettings() penuh yang dipicu sesudahnya
+    // GAGAL — daftar lama tetap tampil sebagai data terakhir.
+    vi.mocked(api.system.settings).mockRejectedValue(new Error('daftar settings 502'));
+    fireEvent.click(screen.getAllByRole('button', { name: /Tambah Parameter/i })[0]);
+    expect(await screen.findByText('Kunci Parameter (Key) *')).toBeInTheDocument();
+    // Putaran #60 (K-1): penyeleksi diselaraskan ke placeholder
+    // catatan netral — contoh kunci fungsional lama menyiratkan
+    // kunci kustom diterapkan sistem, padahal tidak dibaca.
+    // W11-01/W11-03 (B-1621): kedua placeholder dipersingkat lagi
+    // (terpotong pada fon 16px anti-zoom) — penyeleksi mengikuti.
+    fireEvent.change(screen.getByPlaceholderText(/catatan:jadwal-pemeliharaan/i), {
+      target: { value: 'feature:smart_routing' },
+    });
+    fireEvent.change(screen.getByPlaceholderText(/Fungsi atau tujuan parameter…/i), {
+      target: { value: 'Enable smart routing engine' },
+    });
+    fireEvent.change(screen.getByPlaceholderText(/Masukkan teks biasa, angka, boolean, atau format JSON…/i), {
+      target: { value: 'true' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Parameter/i }));
+    await waitFor(() => {
+      expect(api.system.updateSetting).toHaveBeenCalledWith(
+        'feature:smart_routing',
+        'true',
+        'Enable smart routing engine',
+      );
+    });
+
+    expect(await screen.findByText(/data terakhir yang berhasil dimuat/)).toBeInTheDocument();
+    const simpan = screen.getByRole('button', { name: 'Simpan Perubahan' });
+    expect(simpan).toBeDisabled();
+    fireEvent.click(simpan);
+    expect(api.system.updateSetting).toHaveBeenCalledTimes(1);
+    const hapus = screen.getByRole('button', { name: 'Hapus' });
+    expect(hapus).toBeDisabled();
+    fireEvent.click(hapus);
+    expect(api.system.deleteSetting).not.toHaveBeenCalled();
+  });
+
+  it('Sisa W4-B04: muat ulang settings gagal sesudah sukses → penanda data terakhir BERCAP WAKTU tampil dan baris lama tetap ada', async () => {
+    render(<Settings />);
+    expect(await screen.findByText('Pengaturan gateway: domain dan HTTPS, performa dan cache, cadangan dan pemulihan, serta parameter runtime.')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Pengaturan Lanjutan/i }));
+    expect(await screen.findByText('custom:timeout_threshold')).toBeInTheDocument();
+    // Keadaan sehat: belum ada penanda basi.
+    expect(screen.queryByText(/data terakhir yang berhasil dimuat/)).not.toBeInTheDocument();
+
+    // Segarkan daftar parameter GAGAL — daftar lama tetap tampil
+    // dan penandanya kini mencantumkan waktu muat-sukses terakhir.
+    vi.mocked(api.system.settings).mockRejectedValue(new Error('daftar settings 502'));
+    fireEvent.click(screen.getByRole('button', { name: 'Segarkan' }));
+
+    const penanda = await screen.findByText(/data terakhir yang berhasil dimuat pada/);
+    expect(penanda).toHaveTextContent(/bukan keadaan terukur saat ini/);
+    expect(screen.getByText('custom:timeout_threshold')).toBeInTheDocument();
+  });
+
+  it('B-717: Segarkan konfigurasi domain gagal → Lepas Domain TERKUNCI dan delete tidak terkirim', async () => {
+    render(<Settings />);
+    const lepas = await screen.findByRole('button', { name: /Lepas Domain/i });
+    expect(lepas).not.toBeDisabled();
+
+    vi.mocked(api.system.domain.get).mockRejectedValue(new Error('domain 502'));
+    fireEvent.click(screen.getByRole('button', { name: /Segarkan/ }));
+    // Cabang basi B-546: konfigurasi lama tampil + penanda
+    // "Segarkan terakhir gagal" menetap.
+    expect(
+      await screen.findByText(/Segarkan terakhir gagal: domain 502/),
+    ).toBeInTheDocument();
+
+    const lepasBasi = screen.getByRole('button', { name: /Lepas Domain/i });
+    expect(lepasBasi).toBeDisabled();
+    fireEvent.click(lepasBasi);
+    expect(api.system.domain.delete).not.toHaveBeenCalled();
+  });
+
+  it('B-718: Nonaktifkan Cache berhasil lalu statistik gagal dimuat ulang → Kosongkan Cache TERKUNCI (menutup sisa B-650)', async () => {
+    render(<Settings />);
+    expect(await screen.findByText('Pengaturan gateway: domain dan HTTPS, performa dan cache, cadangan dan pemulihan, serta parameter runtime.')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Performa & Cache/i }));
+    expect(await screen.findByRole('button', { name: 'Kosongkan Cache' })).not.toBeDisabled();
+
+    // Induksi basi persis probe W4-K7: Nonaktifkan berhasil di
+    // server, muat ulang statistik sesudahnya gagal.
+    vi.mocked(api.system.cacheStats).mockRejectedValue(new Error('statistik cache 502'));
+    fireEvent.click(screen.getByRole('button', { name: 'Nonaktifkan Cache' }));
+    await waitFor(() => {
+      expect(api.system.updateCacheSettings).toHaveBeenCalledWith(false, 3600);
+    });
+    expect(await screen.findByText(/data terakhir yang berhasil dimuat/)).toBeInTheDocument();
+
+    const kosongkan = screen.getByRole('button', { name: 'Kosongkan Cache' });
+    expect(kosongkan).toBeDisabled();
+    fireEvent.click(kosongkan);
+    expect(api.system.flushCache).not.toHaveBeenCalled();
+  });
+});

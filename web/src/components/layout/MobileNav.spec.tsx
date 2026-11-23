@@ -1,0 +1,29 @@
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import { MobileNav } from './MobileNav';
+
+// MR-E (Putaran Bersih UI/UX #1): navigasi bawah adalah permukaan
+// rezim mobile kerangka — ia harus menghilang mulai md (768px),
+// bukan lg (1024px), sejajar dengan sidebar persisten yang mulai
+// tampil pada lebar yang sama.
+describe('MobileNav (MR-E)', () => {
+  it('navigasi bawah bergerbang md:hidden, bukan lg:hidden', () => {
+    render(
+      <MobileNav currentPath="/" onNavigate={vi.fn()} onOpenMore={vi.fn()} />
+    );
+    const nav = screen.getByRole('navigation', { name: 'Navigasi Bawah Mobile' });
+    expect(nav.classList.contains('md:hidden')).toBe(true);
+    expect(nav.classList.contains('lg:hidden')).toBe(false);
+  });
+
+  // B-845: env() safe-area kini bercadangan eksplisit ,0px — konsisten
+  // dengan seluruh permukaan lain; tanpa cadangan, peramban yang tidak
+  // mengenal variabel env itu membatalkan seluruh deklarasi padding.
+  it('padding bawah safe-area bercadangan ,0px (B-845)', () => {
+    render(
+      <MobileNav currentPath="/" onNavigate={vi.fn()} onOpenMore={vi.fn()} />
+    );
+    const nav = screen.getByRole('navigation', { name: 'Navigasi Bawah Mobile' });
+    expect(nav.className).toContain('pb-[env(safe-area-inset-bottom,0px)]');
+  });
+});

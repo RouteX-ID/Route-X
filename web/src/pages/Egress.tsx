@@ -1,0 +1,266 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { api } from '../api/client';
+import type { EgressPool } from '../types';
+import { Card } from '../components/common/Card';
+import { EmptyState } from '../components/common/EmptyState';
+import { PenandaDataTerakhir } from '../components/common/PenandaDataTerakhir';
+import { Button } from '../components/common/Button';
+import { PageHeader } from '../components/common/PageHeader';
+import { Network, Plus, RefreshCw, Zap } from 'lucide-react';
+import { useToast } from '../context/ToastContext';
+import { QueryError } from '../components/common/QueryError';
+import { keadaanMuat } from '../lib/keadaanMuat';
+import {
+  EgressProbeFeedback,
+  EgressPoolCard,
+  CreateEgressDrawer,
+  EditEgressDrawer,
+  CloudProvisionDrawer,
+  type EgressProbeFeedbackData,
+} from '../components/egress';
+
+export const Egress: React.FC = () => {
+  const { toast, confirmModal } = useToast();
+  const [pools, setPools] = useState<EgressPool[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [isProvisionOpen, setIsProvisionOpen] = useState(false);
+  const [editingPool, setEditingPool] = useState<EgressPool | null>(null);
+
+  // State hasil uji koneksi live probe
+  const [testingId, setTestingId] = useState<string | null>(null);
+  // B-1072 (Putaran #20 K-02): pool yang sedang dihapus — pola
+  // B-1050: ref sinkron menahan klik kedua bahkan sebelum render
+  // ulang; state-nya menonaktifkan tombol Hapus kartu.
+  const [deletingPoolId, setDeletingPoolId] = useState<string | null>(null);
+  const deletingPoolIdRef = useRef<string | null>(null);
+  const [probeFeedback, setProbeFeedback] = useState<EgressProbeFeedbackData | null>(null);
+
+  const loadPools = async () => {
+    setIsLoading(true);
+    try {
+      const res = await api.egress.list();
+      setPools(res.items || []);
+      setLoadError(null);
+    } catch (err: unknown) {
+      setLoadError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadPools();
+  }, []);
+
+  // B-691 (Fase 35): sumber utama basi = muat ulang gagal
+  // sesudah sukses pertama dan daftar lama masih tampil
+  // (penanda B-668 di bawah). Dalam keadaan ini aksi tulis
+  // kartu dibekukan — daftarnya sendiri dinyatakan basi,
+  // jadi Edit/Hapus atas barisnya tidak boleh dieksekusi.
+  const sumberBasi = loadError != null && pools.length > 0;
+
+  const handleDelete = async (id: string, name: string) => {
+    // Pertahanan lapis kedua di belakang tombol yang nonaktif.
+    if (sumberBasi) return;
+    // B-1072 (Putaran #20 K-02): lapis 1 dipasang SEBELUM
+    // konfirmasi, pola B-1050 — hapus kedua selagi konfirmasi/
+    // DELETE pertama berjalan tidak membuka konfirmasi tandingan
+    // dan tidak menerbitkan DELETE kedua.
+    if (deletingPoolIdRef.current !== null) return;
+    deletingPoolIdRef.current = id;
+    setDeletingPoolId(id);
+    try {
+      const ok = await confirmModal({
+        title: 'Hapus Egress Pool?',
+        message: `Hapus egress pool "${name}"? Upstream provider terkait akan beralih ke koneksi langsung secara otomatis.`,
+        confirmText: 'Ya, Hapus',
+        cancelText: 'Batal',
+        danger: true,
+      });
+      if (!ok) return;
+
+      await api.egress.delete(id);
+      toast.success(`Egress pool "${name}" berhasil dihapus.`, 'Egress Dihapus');
+      void loadPools();
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : String(err);
+      toast.error('Gagal menghapus egress pool: ' + message);
+    } finally {
+      deletingPoolIdRef.current = null;
+      setDeletingPoolId(null);
+    }
+  };
+
+  const handleTestProbe = async (id: string) => {
+    // B-1027 (preseden B-985): pertahanan lapis kedua di belakang
+    // tombol Uji Ping yang nonaktif — tidak ada uji kedua atas
+    // pool yang sama selama uji pertamanya berjalan.
+    if (testingId === id) return;
+    setTestingId(id);
+    setProbeFeedback(null);
+    try {
+      const res = await api.egress.test(id);
+
+      const isHealthy =
+        (res.status === 'healthy' || res.success === true) &&
+        typeof res.latency_ms === 'number';
+
+      if (isHealthy) {
+        // Tampilkan panel telemetri kaya di halaman (Exit IP, Edge PoP, Region, Latensi)
+        setProbeFeedback({ poolId: id, result: res });
+      } else {
+        // Redam banner error in-page; pusatkan notifikasi kegagalan secara tunggal ke Toast
+        setProbeFeedback(null);
+        const errorDetail =
+          res.message || res.error || 'Proxy tidak merespons atau rute koneksi terputus.';
+        toast.error(errorDetail, 'Uji Egress Gagal', { dedupeKey: `probe-${id}` });
+      }
+      void loadPools();
+    } catch (err: unknown) {
+      setProbeFeedback(null);
+      const message = err instanceof Error ? err.message : String(err);
+      toast.error('Uji koneksi egress gagal: ' + message, 'Uji Egress Gagal', { dedupeKey: `probe-${id}` });
+    } finally {
+      setTestingId(null);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Header Halaman */}
+      <PageHeader
+        description="Kelola pool proxy keluar untuk koneksi gateway ke penyedia, termasuk penyediaan relay dan uji koneksi."
+        actions={
+          <div className="flex items-center gap-2">
+            {/* B-852: tombol ikon-saja wajib bernama aksesibel (aria-label
+                + title), ikonnya dekoratif bagi teknologi bantu. */}
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => void loadPools()}
+              isLoading={isLoading}
+              aria-label="Muat ulang daftar pool egress"
+              title="Muat ulang daftar pool egress"
+            >
+              <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setIsProvisionOpen(true)}
+              icon={<Zap className="w-3.5 h-3.5 text-accent-text" />}
+              className="border-accent/40 hover:border-accent"
+            >
+              Sebarkan Otomatis Relay Proksi Cloud
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => setIsCreateOpen(true)}
+              icon={<Plus className="w-4 h-4" />}
+            >
+              Tambah Pool
+            </Button>
+          </div>
+        }
+      />
+
+      {loadError && <QueryError message={loadError} onRetry={() => void loadPools()} />}
+
+      {/* B-668: penanda "data terakhir" persisten standar B-650 —
+          QueryError di atas persisten tetapi tidak menyatakan
+          kartu pool di bawahnya adalah data terakhir saat muat
+          ulang gagal sesudah sukses pertama. */}
+      {loadError != null && pools.length > 0 && <PenandaDataTerakhir />}
+
+      {/* Notifikasi Hasil Test Probe */}
+      <EgressProbeFeedback feedback={probeFeedback} onDismiss={() => setProbeFeedback(null)} />
+
+      {/* Daftar Baris Egress Pool (W3-04) */}
+      {isLoading ? (
+        <div className="divide-y divide-border/60 animate-pulse" aria-hidden="true">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="flex items-center gap-3 py-3.5">
+              <div className="w-9 h-9 rounded-md bg-bg-surface-2 shrink-0" />
+              <div className="space-y-1.5 flex-1">
+                <div className="h-4 bg-bg-surface-2 rounded w-1/3" />
+                <div className="h-3 bg-bg-surface-2 rounded w-1/4" />
+              </div>
+              <div className="h-3 bg-bg-surface-2 rounded w-24" />
+              <div className="h-8 bg-bg-surface-2 rounded w-40" />
+            </div>
+          ))}
+        </div>
+      ) : keadaanMuat({ memuat: isLoading, gagal: loadError != null, jumlah: pools.length }) === 'gagal' ? (
+        // B-407: muatan gagal — daftar kosong berarti belum
+        // terukur, bukan "belum ada pool". QueryError di atas sudah
+        // membawa rincian + coba lagi; di sini cukup teks netral
+        // tanpa CTA buat-baru yang menyiratkan kekosongan.
+        <Card className="p-12 text-center">
+          <h3 className="text-base font-bold text-text-primary">Pool Egress Belum Dapat Dimuat</h3>
+          <p className="text-xs text-text-secondary mt-1 max-w-md mx-auto">
+            Daftar pool belum terukur karena muatan gagal. Gunakan tombol coba lagi di pesan galat di atas.
+          </p>
+        </Card>
+      ) : pools.length === 0 ? (
+        <EmptyState
+          icon={<Network className="w-5 h-5" />}
+          title="Belum Ada Egress Proxy Pool"
+          description="Tambahkan proxy keluar (seperti BrightData, Smartproxy, atau VPS) untuk menyembunyikan IP gateway atau melewati pemblokiran wilayah AI."
+          action={
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => setIsCreateOpen(true)}
+              icon={<Plus className="w-4 h-4" />}
+            >
+              Tambah Egress Pool Sekarang
+            </Button>
+          }
+        />
+      ) : (
+        <div className="divide-y divide-border/60 border-y border-border/60">
+          {pools.map((p) => (
+            <EgressPoolCard
+              key={p.id}
+              pool={p}
+              isTesting={testingId === p.id}
+              onTestProbe={handleTestProbe}
+              onEdit={(pool) => {
+                // B-691: jangan buka drawer edit dengan payload
+                // pool basi (lapis kedua di belakang tombol).
+                if (!sumberBasi) setEditingPool(pool);
+              }}
+              onDelete={handleDelete}
+              aksiTerkunci={sumberBasi}
+              isDeleting={deletingPoolId === p.id}
+            />
+          ))}
+        </div>
+      )}
+
+      {/* Modal Tambah Egress Pool */}
+      <CreateEgressDrawer
+        isOpen={isCreateOpen}
+        onClose={() => setIsCreateOpen(false)}
+        onSuccess={() => void loadPools()}
+      />
+
+      {/* Modal Edit Egress Pool */}
+      <EditEgressDrawer
+        pool={editingPool}
+        onClose={() => setEditingPool(null)}
+        onSuccess={() => void loadPools()}
+      />
+
+      {/* Drawer Sebarkan Otomatis Relay Proksi Cloud (Cloudflare & Deno) */}
+      <CloudProvisionDrawer
+        isOpen={isProvisionOpen}
+        onClose={() => setIsProvisionOpen(false)}
+        onSuccess={() => void loadPools()}
+      />
+    </div>
+  );
+};

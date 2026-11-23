@@ -1,0 +1,384 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent } from '@testing-library/react';
+import { Webhooks } from './Webhooks';
+import { ToastProvider } from '../context/ToastContext';
+import type { Webhook, WebhookDelivery } from '../types';
+
+// B-452: muatan ULANG riwayat pengiriman yang gagal tidak boleh
+// meninggalkan daftar basi tanpa penanda — banner kesegaran wajib
+// tampil di atas daftar lama.
+
+const WH: Webhook = {
+  id: 'wh-1',
+  name: 'Webhook Uji',
+  url: 'https://example.com/hook',
+  events: ['*'],
+  masked_hint: '****abcd',
+  enabled: true,
+  max_retries: 3,
+  timeout_ms: 5000,
+  consecutive_failures: 0,
+  created_at: new Date().toISOString(),
+  updated_at: new Date().toISOString(),
+};
+
+const DELIVERY: WebhookDelivery = {
+  id: 1,
+  webhook_id: 'wh-1',
+  event: 'request.completed',
+  status: 'delivered',
+  attempt_count: 1,
+  next_attempt_at: new Date().toISOString(),
+  response_status_code: 200,
+  created_at: new Date().toISOString(),
+};
+
+const mockList = vi.fn(async () => ({ items: [WH] as Webhook[] }));
+const mockDeliveries = vi.fn();
+const mockTest = vi.fn(async (_id: string) => ({ status: 'success', duration_ms: 12 }));
+
+vi.mock('../api/client', () => ({
+  // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
+  // binding yang hilang di factory mock melempar saat diakses kode bersama.
+  ApiError: class ApiError extends Error {
+    status: number;
+    code: string;
+    constructor(status: number, code: string, message: string) {
+      super(message);
+      this.status = status;
+      this.code = code;
+    }
+  },
+  setCsrfToken: vi.fn(),
+  getCsrfToken: vi.fn(() => ''),
+  api: {
+    webhooks: {
+      list: () => mockList(),
+      getDeliveries: (id: string) => mockDeliveries(id),
+      test: (id: string) => mockTest(id),
+      create: async () => ({}),
+      toggle: async () => ({}),
+      delete: async () => ({}),
+      getDelivery: async () => DELIVERY,
+    },
+  },
+}));
+
+describe('Webhooks — muatan ulang riwayat gagal (B-452)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockList.mockResolvedValue({ items: [WH] });
+    mockTest.mockResolvedValue({ status: 'success', duration_ms: 12 });
+  });
+
+  it('daftar lama tetap tampil DENGAN penanda basi sesudah muatan ulang gagal', async () => {
+    mockDeliveries
+      .mockResolvedValueOnce({ items: [DELIVERY] })
+      .mockRejectedValueOnce(new Error('jaringan putus'));
+    render(
+      <ToastProvider>
+        <Webhooks />
+      </ToastProvider>
+    );
+
+    // Buka drawer riwayat lewat kartu webhook.
+    fireEvent.click(await screen.findByText('Webhook Uji'));
+    expect(await screen.findByText('request.completed')).toBeInTheDocument();
+    expect(screen.queryByText(/mungkin basi/)).toBeNull();
+
+    // Picu muatan ulang lewat tombol Test pada kartu yang sama.
+    fireEvent.click(screen.getByRole('button', { name: /^uji$/i }));
+
+    expect(await screen.findByText(/Riwayat di bawah mungkin basi/)).toBeInTheDocument();
+    // Daftar lama masih ada — kini berpenanda, bukan seolah terkini.
+    expect(screen.getByText('request.completed')).toBeInTheDocument();
+  });
+});
+
+describe('Webhooks — pola baku galat halaman (B04)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockTest.mockResolvedValue({ status: 'success', duration_ms: 12 });
+  });
+
+  it('galat awal: PageHeader + QueryError sebaris tetap tampil, tanpa klaim kosong', async () => {
+    mockList.mockRejectedValueOnce(new Error('server webhook tidak terjangkau'));
+    render(
+      <ToastProvider>
+        <Webhooks />
+      </ToastProvider>
+    );
+    expect(await screen.findByText('Data gagal dimuat')).toBeInTheDocument();
+    expect(screen.getByText(/server webhook tidak terjangkau/)).toBeInTheDocument();
+    // Kepala halaman tidak ikut hilang (bukan layar-penuh galat).
+    expect(screen.getByRole('button', { name: /Buat Webhook/ })).toBeInTheDocument();
+    expect(screen.getByText('Daftar webhook belum dapat dimuat.')).toBeInTheDocument();
+    expect(screen.queryByText('Belum Ada Webhook Terkonfigurasi')).toBeNull();
+  });
+
+  it('muat ulang gagal: daftar lama tetap tampil dengan penanda data terakhir', async () => {
+    mockList
+      .mockResolvedValueOnce({ items: [WH] })
+      .mockRejectedValueOnce(new Error('jaringan putus'));
+    render(
+      <ToastProvider>
+        <Webhooks />
+      </ToastProvider>
+    );
+    expect(await screen.findByText('Webhook Uji')).toBeInTheDocument();
+    // Toggle memicu loadWebhooks ulang — kali ini gagal.
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Nonaktifkan webhook Webhook Uji' })
+    );
+    expect(
+      await screen.findByText(/data terakhir yang berhasil dimuat/)
+    ).toBeInTheDocument();
+    expect(screen.getByText('Data gagal dimuat')).toBeInTheDocument();
+    // Daftar lama tidak di-unmount.
+    expect(screen.getByText('Webhook Uji')).toBeInTheDocument();
+  });
+});
+
+// B-831: judul grup langganan event pada formulir buat webhook
+// adalah judul grup centang, bukan <label> satu kontrol — dirender
+// sebagai <span> berkelas identik (preseden MR-4).
+// B-869: teksnya kini "Langganan Event" (Indonesia-primer).
+describe('Webhooks — judul grup Langganan Event (B-831, B-869)', () => {
+  it('judul grup dirender sebagai SPAN, bukan LABEL', async () => {
+    render(
+      <ToastProvider>
+        <Webhooks />
+      </ToastProvider>
+    );
+    fireEvent.click(await screen.findByRole('button', { name: /Buat Webhook/ }));
+    const judul = await screen.findByText('Langganan Event');
+    expect(judul.tagName).toBe('SPAN');
+  });
+});
+
+// B-819: ikon Plus pada tombol primer keadaan-kosong tidak boleh
+// membawa text-black (terbukti dari render: ikon hitam di atas biru);
+// ikon mewarisi text-white tombol.
+describe('Webhooks — ikon tombol keadaan kosong (B-819)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockList.mockResolvedValue({ items: [] });
+    mockTest.mockResolvedValue({ status: 'success', duration_ms: 12 });
+  });
+
+  it('ikon pada "Buat Webhook Pertama" tanpa text-black dan tombol ber-text-white', async () => {
+    render(
+      <ToastProvider>
+        <Webhooks />
+      </ToastProvider>
+    );
+    const tombol = await screen.findByRole('button', { name: 'Buat Webhook Pertama' });
+    expect(tombol.className).toContain('text-white');
+    const svg = tombol.querySelector('svg');
+    expect(svg).not.toBeNull();
+    expect(svg!.getAttribute('class') ?? '').not.toContain('text-black');
+  });
+});
+
+// B-861 (Putaran Bersih UI/UX #5): tombol alih secret formulir webhook
+// adalah satu dari tiga sakelar rahasia teks yang membuang garis
+// fokus tanpa pengganti (focus:outline-none telanjang) — satu-satunya
+// kelas tombol yang tak terjangkau keyboard secara terlihat. Pola
+// saudara sefungsi (Login/ChangePassword): cincin focus-visible.
+// B-878 (Putaran Bersih UI/UX #7): baris webhook adalah satu-satunya
+// pemanggil openWebhookDeliveries tetapi dulu div onClick polos —
+// tak terjangkau keyboard. Pola RequestTableRow: role button +
+// tabIndex 0 + aria-label + Enter/Spasi dengan PENJAGA TARGET
+// (e.target === e.currentTarget) agar tombol bersarang (toggle,
+// Test, Hapus) tidak ikut memicu baris.
+describe('Webhooks — baris terjangkau keyboard (B-878)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockList.mockResolvedValue({ items: [WH] });
+    mockDeliveries.mockResolvedValue({ items: [] });
+    mockTest.mockResolvedValue({ status: 'success', duration_ms: 12 });
+  });
+
+  const renderHalaman = async () => {
+    render(
+      <ToastProvider>
+        <Webhooks />
+      </ToastProvider>
+    );
+    return screen.findByRole('button', {
+      name: 'Lihat riwayat pengiriman webhook Webhook Uji',
+    });
+  };
+
+  it('baris ter-render dengan role button dan tabIndex 0', async () => {
+    const baris = await renderHalaman();
+    expect(baris).toHaveAttribute('tabIndex', '0');
+  });
+
+  it('Enter pada baris membuka riwayat pengiriman', async () => {
+    const baris = await renderHalaman();
+    fireEvent.keyDown(baris, { key: 'Enter' });
+    expect(mockDeliveries).toHaveBeenCalledWith('wh-1');
+    expect(await screen.findByText('Pengiriman Webhook')).toBeInTheDocument();
+  });
+
+  it('Spasi pada baris membuka riwayat pengiriman', async () => {
+    const baris = await renderHalaman();
+    fireEvent.keyDown(baris, { key: ' ' });
+    expect(mockDeliveries).toHaveBeenCalledWith('wh-1');
+  });
+
+  it('Enter pada tombol toggle bersarang TIDAK membuka riwayat (penjaga target)', async () => {
+    const baris = await renderHalaman();
+    expect(baris).toHaveAttribute('tabIndex', '0');
+    const toggle = screen.getByRole('button', {
+      name: 'Nonaktifkan webhook Webhook Uji',
+    });
+    fireEvent.keyDown(toggle, { key: 'Enter' });
+    expect(mockDeliveries).not.toHaveBeenCalled();
+  });
+});
+
+describe('Webhooks — judul detail pengiriman Indonesia-primer (B-883)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockList.mockResolvedValue({ items: [WH] });
+    mockDeliveries.mockResolvedValue({ items: [DELIVERY] });
+  });
+
+  it('modal detail pengiriman memakai judul "Respons / Galat"', async () => {
+    render(
+      <ToastProvider>
+        <Webhooks />
+      </ToastProvider>
+    );
+    fireEvent.click(await screen.findByText('Webhook Uji'));
+    const tombolDetail = await screen.findByRole('button', {
+      name: 'Lihat detail pengiriman request.completed',
+    });
+    fireEvent.click(tombolDetail);
+    expect(
+      await screen.findByRole('heading', { name: 'Respons / Galat' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Response / Error' })).not.toBeInTheDocument();
+  });
+});
+
+describe('Webhooks — fokus terlihat sakelar secret (B-861)', () => {
+  it('tombol alih secret membawa cincin focus-visible pola saudara', async () => {
+    render(
+      <ToastProvider>
+        <Webhooks />
+      </ToastProvider>
+    );
+    fireEvent.click(await screen.findByRole('button', { name: /Buat Webhook/ }));
+    const tombol = await screen.findByRole('button', { name: 'Tampilkan secret webhook' });
+    expect(tombol).toHaveClass('focus-visible:ring-2', 'focus-visible:ring-accent');
+  });
+});
+
+// Putaran Bersih #46 (K-1): placeholder field secret dulu menyebut header
+// "X-Webhook-Signature" — header itu tidak pernah dikirim; yang benar
+// X-RouteX-Signature (skema terkunci Grup 7–9). Operator yang membangun
+// penerima dari teks UI akan memverifikasi header yang tidak pernah tiba.
+describe('Webhooks — placeholder secret menyebut header tanda tangan yang benar (P46)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockList.mockResolvedValue({ items: [WH] });
+  });
+
+  it('placeholder wh-secret memuat X-RouteX-Signature, bukan X-Webhook-Signature', async () => {
+    render(
+      <ToastProvider>
+        <Webhooks />
+      </ToastProvider>
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: /Buat Webhook/ }));
+
+    const input = await screen.findByLabelText(/^Secret/);
+    const placeholder = input.getAttribute('placeholder') ?? '';
+    expect(placeholder).toContain('X-RouteX-Signature');
+    expect(placeholder).not.toContain('X-Webhook-Signature');
+    expect(document.body.textContent ?? '').not.toContain('X-Webhook-Signature');
+  });
+});
+
+// B-908 (Putaran Bersih UI/UX #12): label "Secret *" berasterisk dan
+// validasi menolak secret kosong, tetapi input wh-secret tanpa
+// `required` — sementara dua saudara seformulirnya (wh-name, wh-url)
+// sama-sama ber-required. Kanal programatik wajib menyamai penanda
+// visual + validasinya agar teknologi bantu membaca kewajiban yang
+// sama.
+describe('Webhooks — input secret wajib ber-required (B-908)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockList.mockResolvedValue({ items: [WH] });
+  });
+
+  it('wh-secret ber-required menyamai wh-name dan wh-url', async () => {
+    render(
+      <ToastProvider>
+        <Webhooks />
+      </ToastProvider>
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: /Buat Webhook/ }));
+
+    expect(await screen.findByLabelText(/^Secret/)).toBeRequired();
+    expect(screen.getByLabelText(/^Nama/)).toBeRequired();
+    expect(screen.getByLabelText(/^URL Endpoint/)).toBeRequired();
+  });
+});
+
+// B-942 (Putaran Bersih UI/UX #16): validasi nama/URL/secret form buat
+// webhook wajib tampil sebagai galat inline GalatField terasosiasi ke
+// field-nya (pola B-812) — bukan toast saja. Pesan persis pesan toast lama.
+describe('Webhooks — galat inline form buat webhook (B-942)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockList.mockResolvedValue({ items: [WH] });
+  });
+
+  it('nama kosong → galat inline terhubung ke wh-name; URL tidak valid → wh-url; secret kosong → wh-secret', async () => {
+    render(
+      <ToastProvider>
+        <Webhooks />
+      </ToastProvider>
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: /Buat Webhook/ }));
+    const nama = await screen.findByLabelText(/^Nama/);
+    const url = screen.getByLabelText(/^URL Endpoint/);
+    const secret = screen.getByLabelText(/^Secret/);
+
+    // Nama kosong.
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Webhook/ }));
+    const galatNama = await screen.findByText('Nama webhook wajib diisi.');
+    expect(galatNama.id).toBe('wh-name-galat');
+    expect(galatNama).toHaveAttribute('role', 'alert');
+    expect(nama).toHaveAttribute('aria-invalid', 'true');
+    expect(nama.getAttribute('aria-describedby')).toContain('wh-name-galat');
+
+    // URL tidak valid.
+    fireEvent.change(nama, { target: { value: 'Hook Uji' } });
+    fireEvent.change(url, { target: { value: 'bukan-url' } });
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Webhook/ }));
+    const galatUrl = await screen.findByText('URL webhook tidak valid.');
+    expect(galatUrl.id).toBe('wh-url-galat');
+    expect(galatUrl).toHaveAttribute('role', 'alert');
+    expect(url).toHaveAttribute('aria-invalid', 'true');
+    expect(url.getAttribute('aria-describedby')).toContain('wh-url-galat');
+
+    // Secret kosong.
+    fireEvent.change(url, { target: { value: 'https://example.com/hook' } });
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Webhook/ }));
+    const galatSecret = await screen.findByText(
+      'Secret wajib diisi: payload webhook selalu ditandatangani dengan secret ini.'
+    );
+    expect(galatSecret.id).toBe('wh-secret-galat');
+    expect(galatSecret).toHaveAttribute('role', 'alert');
+    expect(secret).toHaveAttribute('aria-invalid', 'true');
+    expect(secret.getAttribute('aria-describedby')).toContain('wh-secret-galat');
+  });
+});

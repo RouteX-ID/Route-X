@@ -1,0 +1,270 @@
+import React, { useEffect, useState } from 'react';
+import type { RoutingRule, Model, Provider } from '../../types';
+import { Drawer } from '../common/Drawer';
+import { Button } from '../common/Button';
+import { GalatField } from '../common/GalatField';
+import { InputBilangan } from '../common/InputBilangan';
+import { Checkbox } from '../common/Checkbox';
+import { useToast } from '../../context/ToastContext';
+import { usePenjagaPerubahan } from '../../lib/usePenjagaPerubahan';
+import { useDaftarkanPemeriksaKotor } from '../../lib/useDaftarkanPemeriksaKotor';
+import { api } from '../../api/client';
+import { getErrorMessage } from '../../utils/error';
+import { BannerSumberGagal } from './BannerSumberGagal';
+
+export interface RuleProvidersDrawerProps {
+  isOpen: boolean;
+  onClose: () => void;
+  rule: RoutingRule | null;
+  models: Model[];
+  providers: Provider[];
+  onSuccess: () => void;
+  // B-449: nama sumber (model/provider) yang gagal dimuat di halaman
+  // induk — daftar kosong di drawer berarti belum terukur.
+  sumberGagal?: string | null;
+  // B-679: keadaan per sumber dari halaman induk untuk banner
+  // drawer yang sadar-keadaan (basi vs kosong), sejajar banner
+  // halaman B-674.
+  sumberBasi?: string | null;
+  sumberKosong?: string | null;
+}
+
+export const RuleProvidersDrawer: React.FC<RuleProvidersDrawerProps> = ({
+  isOpen,
+  onClose,
+  rule,
+  models,
+  providers,
+  onSuccess,
+  sumberGagal,
+  sumberBasi,
+  sumberKosong,
+}) => {
+  const { toast, confirmModal } = useToast();
+  const [ruleProviders, setRuleProviders] = useState<string[]>([]);
+  const [ruleWeights, setRuleWeights] = useState<Record<string, number>>({});
+  // B-1235 (Putaran Bersih UI/UX #27): potret pilihan + bobot saat
+  // drawer dibuka (diturunkan dari `rule` tersimpan oleh efek
+  // resinkron di bawah) — pembanding keadaan kotor penjaga tutup.
+  const [potretProviders, setPotretProviders] = useState<string[]>([]);
+  const [potretWeights, setPotretWeights] = useState<Record<string, number>>({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  // B-1022: cermin penolakan V-FF-11 di drawer ini kini inline
+  // (setGalatProvider + GalatField), sejajar dua cermin lain di
+  // CreateRuleDrawer/EditRuleDrawer — dulu hanya toast, sehingga
+  // alasan penolakan hilang bersama toast. Id provider penyebab
+  // disimpan agar checkbox-nya membawa aria-invalid/aria-describedby.
+  const [galatProvider, setGalatProvider] = useState<string | null>(null);
+  const [galatProviderIds, setGalatProviderIds] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (!rule || !isOpen) return;
+    const pIds = rule.providers ? rule.providers.map((p) => p.provider_id) : [];
+    const pWeights: Record<string, number> = {};
+    if (rule.providers) {
+      rule.providers.forEach((p) => {
+        if (p.weight) pWeights[p.provider_id] = p.weight;
+      });
+    }
+    setRuleProviders(pIds);
+    setRuleWeights(pWeights);
+    setPotretProviders(pIds);
+    setPotretWeights(pWeights);
+    setGalatProvider(null);
+    setGalatProviderIds([]);
+  }, [rule, isOpen]);
+
+  const toggleProvider = (pid: string) => {
+    // Mengubah pilihan membersihkan galat cermin — daftar penyebabnya
+    // dinilai ulang pada simpan berikutnya.
+    setGalatProvider(null);
+    setGalatProviderIds([]);
+    setRuleProviders((prev) =>
+      prev.includes(pid) ? prev.filter((p) => p !== pid) : [...prev, pid],
+    );
+  };
+
+  const updateWeight = (pid: string, w: number) => {
+    setRuleWeights((prev) => ({ ...prev, [pid]: w }));
+  };
+
+  const handleSaveProviders = async (e: React.FormEvent) => {
+    e.preventDefault();
+    // B-1044 (Putaran #19): penjaga lapis 1 di kepala handler.
+    if (isSubmitting) return;
+    if (!rule) return;
+    setGalatProvider(null);
+    setGalatProviderIds([]);
+    // B-490: banner sumberGagal saja tidak cukup — simpan WAJIB
+    // terblokir selama daftar model/provider belum terukur (pola
+    // penjaga simpan B-445). Tanpa ini operator bisa menyimpan
+    // himpunan provider dari daftar kosong-palsu dan menimpa
+    // ikatan aturan yang sebenarnya.
+    if (sumberGagal) {
+      toast.error(
+        `Belum dapat menyimpan: daftar ${sumberGagal} gagal dimuat — pilihan provider belum terukur. Muat ulang halaman lebih dulu.`,
+        'Daftar Gagal Dimuat'
+      );
+      return;
+    }
+    // Cermin penolakan server (V-FF-11): provider terpilih yang tidak
+    // memetakan model target aturan akan ditolak — sampaikan di sini dengan
+    // nama providernya, bukan menunggu error umum dari server. Lencana
+    // "Model tidak tersedia" di daftar sudah menunjukkan hal yang sama.
+    const targetM = models.find(
+      (m) => m.id === rule.match_model_id || m.model_id === rule.match_model_id,
+    );
+    if (targetM?.providers) {
+      const tanpaPemetaan = ruleProviders
+        .map((pid) => providers.find((p) => p.id === pid))
+        .filter(
+          (p): p is Provider =>
+            !!p && !targetM.providers!.some((mp) => mp.provider_id === p.id),
+        );
+      if (tanpaPemetaan.length > 0) {
+        // B-1022: inline (pola setGalatProvider dua cermin lain),
+        // bukan lagi hanya toast — pesan menetap di atas daftar dan
+        // checkbox provider penyebab terasosiasi ke pesan ini.
+        setGalatProvider(
+          `Provider berikut tidak memetakan model ${targetM.model_id}: ${tanpaPemetaan
+            .map((p) => p.display_name || p.name)
+            .join(', ')}. Lepas centangnya atau petakan dulu modelnya di halaman Penyedia.`
+        );
+        setGalatProviderIds(tanpaPemetaan.map((p) => p.id));
+        return;
+      }
+    }
+    setIsSubmitting(true);
+    try {
+      await api.routing.setProviders(rule.id, {
+        provider_ids: ruleProviders,
+        weights: ruleWeights,
+      });
+      toast.success('Penyedia & bobot aturan berhasil diperbarui.', 'Aturan Diperbarui');
+      onSuccess();
+      onClose();
+    } catch (err: unknown) {
+      toast.error('Gagal menyimpan providers: ' + getErrorMessage(err));
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // B-1235: efek [rule, isOpen] me-resinkron pilihan/bobot tiap
+  // buka, jadi menutup drawer yang kotor membuang edit tanpa
+  // tanya. Kotor = pilihan (sebagai himpunan, urutan tak berarti)
+  // atau bobot kini berbeda dari potret saat dibuka. Jalur simpan
+  // sukses di handleSaveProviders memanggil onClose LANGSUNG —
+  // tidak melewati penjaga ini.
+  const urutBobot = (bobot: Record<string, number>) =>
+    JSON.stringify(
+      Object.entries(bobot).sort(([a], [b]) => a.localeCompare(b)),
+    );
+  const formKotor =
+    JSON.stringify([...ruleProviders].sort()) !==
+      JSON.stringify([...potretProviders].sort()) ||
+    urutBobot(ruleWeights) !== urutBobot(potretWeights);
+  const mintaTutup = usePenjagaPerubahan(confirmModal, formKotor);
+  useDaftarkanPemeriksaKotor(isOpen, formKotor);
+  const handleClose = () => {
+    void mintaTutup(onClose);
+  };
+
+  return (
+    <Drawer
+      isOpen={isOpen}
+      onClose={handleClose}
+      title="Ubah Penyedia & Bobot"
+      footer={
+        <div className="flex items-center justify-between gap-3 w-full">
+          <Button type="button" variant="ghost" size="md" onClick={handleClose}>
+            Batal
+          </Button>
+          <Button
+            type="submit"
+            form="providers-routing-rule-form"
+            variant="primary"
+            size="md"
+            isLoading={isSubmitting}
+            disabled={!!sumberGagal}
+            className="flex-1 sm:flex-initial"
+          >
+            Simpan Provider
+          </Button>
+        </div>
+      }
+    >
+      <form
+        id="providers-routing-rule-form"
+        noValidate
+        onSubmit={handleSaveProviders}
+        className="space-y-4 text-xs"
+      >
+<BannerSumberGagal sumberBasi={sumberBasi} sumberKosong={sumberKosong} sumberGagal={sumberGagal} />
+        {galatProvider && (
+          <GalatField id="rule-providers-galat" className="text-[11px] text-status-error">
+            {galatProvider}
+          </GalatField>
+        )}
+                <div className="space-y-2">
+          {providers.map((p) => {
+            const targetM = models.find(
+              (m) =>
+                m.id === rule?.match_model_id ||
+                m.model_id === rule?.match_model_id,
+            );
+            const matchedUpstream = targetM?.providers?.find((mp) => mp.provider_id === p.id);
+            const isChecked = ruleProviders.includes(p.id);
+            return (
+              <div
+                key={p.id}
+                className={`p-2.5 rounded-lg border transition-all ${
+                  isChecked
+                    ? 'bg-accent/10 border-accent/40'
+                    : 'bg-bg-surface-1 border-border/70 hover:border-border'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 font-semibold text-text-primary cursor-pointer min-w-0">
+                    <Checkbox id={`rule-provider-${p.id}`} checked={isChecked} onChange={() => toggleProvider(p.id)} aria-label={`Pilih provider ${p.display_name || p.name}`} aria-invalid={galatProviderIds.includes(p.id) ? true : undefined} aria-describedby={galatProviderIds.includes(p.id) ? 'rule-providers-galat' : undefined} />
+                    <label htmlFor={`rule-provider-${p.id}`} className="truncate cursor-pointer">{p.display_name || p.name}</label>
+                    <span className="text-[10px] text-text-muted font-mono">({p.kind})</span>
+                  </div>
+                  {targetM ? (
+                    matchedUpstream ? (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 shrink-0">
+                        ✓ {matchedUpstream.upstream_model_name}
+                      </span>
+                    ) : (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-bg-surface-2 text-text-muted border border-border/60 shrink-0">
+                        Model tidak tersedia
+                      </span>
+                    )
+                  ) : null}
+                </div>
+                {isChecked && (
+                  <div className="pl-6 flex items-center gap-2 mt-2 pt-2 border-t border-border/40">
+                    {/* B-831: label kini terasosiasi sungguhan — InputBilangan
+                        menerima id unik per provider dan label merujuknya
+                        lewat htmlFor (sebelumnya label tanpa target). */}
+                    <label htmlFor={`bobot-provider-${p.id}`} className="text-[11px] font-medium uppercase tracking-wider text-text-muted">Bobot (Weight):</label>
+                    <div className="w-24">
+                      <InputBilangan
+                        id={`bobot-provider-${p.id}`}
+                        ariaLabel={`Bobot ${p.display_name || p.name}`}
+                        value={ruleWeights[p.id] ?? 1}
+                        onChange={(n) => updateWeight(p.id, n)}
+                        min={1}
+                        className="w-full px-2 py-0.5 bg-bg-surface-2 border border-border rounded text-text-primary text-xs font-mono focus:outline-none focus:border-accent"
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </form>
+    </Drawer>
+  );
+};

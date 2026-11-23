@@ -1,0 +1,192 @@
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen, fireEvent } from '@testing-library/react';
+import { CreateBudgetDrawer } from './CreateBudgetDrawer';
+import type { APIKey, Model } from '../../types';
+
+// B-1053 (Putaran #19): CreateBudgetDrawer kini memakai useToast
+// untuk confirmModal penjaga perubahan belum tersimpan — spec lama
+// merender drawer tanpa ToastProvider, jadi konteks toast di-mock
+// di sini (assertions B-856/B-904/B-948 tidak berubah).
+vi.mock('../../context/ToastContext', () => ({
+  useToast: () => ({
+    toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warn: vi.fn() },
+    confirmModal: vi.fn(async () => true),
+  }),
+}));
+
+// B-856 (Putaran Bersih UI/UX #5): placeholder nama anggaran memakai
+// text-muted/50 = 2,28:1 — menyimpang dari 27 placeholder lain yang
+// memakai muted penuh (4,85:1 di surface-2). Placeholder disamakan
+// penuh; rasio standarnya dikunci di kontras-token.spec.ts.
+
+describe('CreateBudgetDrawer — placeholder nama anggaran (B-856)', () => {
+  it('input nama memakai placeholder:text-text-muted penuh tanpa pecahan opasitas', () => {
+    render(
+      <CreateBudgetDrawer
+        isOpen={true}
+        onClose={vi.fn()}
+        onSubmit={vi.fn()}
+        apiKeys={[]}
+        models={[]}
+      />,
+    );
+    const input = screen.getByPlaceholderText('Anggaran Bulanan Tim Internal');
+    expect(input.className).toContain('placeholder:text-text-muted');
+    expect(input.className).not.toContain('placeholder:text-text-muted/');
+  });
+});
+
+// B-904 (Putaran Bersih UI/UX #11): Select target pada drawer ini
+// sebelumnya hanya ditandai asterisk yang DIBAKAR ke string label
+// ("Target Kunci API *") tanpa prop required — pemicu primitif
+// merender aria-required={false} dan asterisk primitif tidak
+// pernah terbit. Pola benar P2 hidup di CreateRuleDrawer /
+// EditRuleDrawer: label polos + prop required; asterisk
+// diterbitkan primitif dan pemicu mengumumkan aria-required.
+const KUNCI_UJI = [
+  {
+    id: 'key-uji-1',
+    name: 'Kunci Uji',
+    masked_key: 'sk-****9999',
+    scopes: [],
+    allowed_models: [],
+    allowed_providers: [],
+    enabled: true,
+    created_at: '2026-01-01T00:00:00Z',
+    updated_at: '2026-01-01T00:00:00Z',
+  },
+] as unknown as APIKey[];
+
+const MODEL_UJI = [
+  {
+    id: 'model-uji-1',
+    model_id: 'model-uji',
+    display_name: 'Model Uji',
+    capabilities: [],
+    enabled: true,
+    routing_priority: 1,
+    created_at: '2026-01-01T00:00:00Z',
+    updated_at: '2026-01-01T00:00:00Z',
+  },
+] as unknown as Model[];
+
+describe('CreateBudgetDrawer — Select target wajib ber-required (B-904)', () => {
+  it('Select Target Kunci API: pemicu ber-aria-required=true', () => {
+    render(
+      <CreateBudgetDrawer
+        isOpen={true}
+        onClose={vi.fn()}
+        onSubmit={vi.fn()}
+        apiKeys={KUNCI_UJI}
+        models={MODEL_UJI}
+        initialValues={{ scope: 'api_key', name: 'Anggaran Uji' }}
+      />,
+    );
+    const pemicu = screen.getByLabelText(/Target Kunci API/);
+    expect(pemicu).toHaveAttribute('aria-required', 'true');
+  });
+
+  it('Select Target Model: pemicu ber-aria-required=true', () => {
+    render(
+      <CreateBudgetDrawer
+        isOpen={true}
+        onClose={vi.fn()}
+        onSubmit={vi.fn()}
+        apiKeys={KUNCI_UJI}
+        models={MODEL_UJI}
+        initialValues={{ scope: 'model' }}
+      />,
+    );
+    const pemicu = screen.getByLabelText(/Target Model/);
+    expect(pemicu).toHaveAttribute('aria-required', 'true');
+  });
+});
+
+
+// B-948 (Putaran Bersih UI/UX #16): validasi induk Budgets.tsx wajib
+// tampil sebagai galat inline terasosiasi ke field-nya di dalam drawer
+// — sebelumnya hanya toast. Validasi tetap satu sumber di induk: induk
+// mengembalikan deskriptor {field, pesan} dari onSubmit (toast induk
+// tetap terpicu persis seperti sebelumnya, dikunci Budgets.b848.spec),
+// drawer menampilkannya lewat GalatField / prop error Select pola
+// B-926. Pesan persis pesan toast induk.
+// Penyesuaian Putaran #19 (B-1042): ketiga render kini memberi nama
+// sah lewat initialValues — validasi nama drawer berjalan lebih dulu,
+// jadi tanpa nama sah submit tidak pernah mencapai deskriptor induk.
+// Asersi pemetaan deskriptor di bawah tidak berubah.
+describe('CreateBudgetDrawer — galat inline dari deskriptor induk (B-948)', () => {
+  it('field batas → galat terhubung ke budget-batas-usd', async () => {
+    const onSubmit = vi.fn(async () => ({
+      field: 'batas' as const,
+      pesan: 'Batas maksimal wajib angka lebih dari 0 USD.',
+    }));
+    render(
+      <CreateBudgetDrawer
+        isOpen={true}
+        onClose={vi.fn()}
+        onSubmit={onSubmit}
+        apiKeys={[]}
+        models={[]}
+        initialValues={{ name: 'Anggaran Uji' }}
+      />,
+    );
+    const batas = screen.getByLabelText(/Batas Maksimal/);
+    fireEvent.change(batas, { target: { value: '0' } });
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Anggaran/ }));
+    const galat = await screen.findByText('Batas maksimal wajib angka lebih dari 0 USD.');
+    expect(galat.id).toBe('budget-batas-galat');
+    expect(galat).toHaveAttribute('role', 'alert');
+    expect(batas).toHaveAttribute('aria-invalid', 'true');
+    expect(batas.getAttribute('aria-describedby')).toContain('budget-batas-galat');
+    expect(onSubmit).toHaveBeenCalled();
+  });
+
+  it('field ambang → galat terhubung ke budget-ambang', async () => {
+    const onSubmit = vi.fn(async () => ({
+      field: 'ambang' as const,
+      pesan: 'Ambang peringatan wajib 1-100 persen.',
+    }));
+    render(
+      <CreateBudgetDrawer
+        isOpen={true}
+        onClose={vi.fn()}
+        onSubmit={onSubmit}
+        apiKeys={[]}
+        models={[]}
+        initialValues={{ name: 'Anggaran Uji' }}
+      />,
+    );
+    const ambang = screen.getByLabelText(/Ambang Peringatan/);
+    fireEvent.change(ambang, { target: { value: '150' } });
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Anggaran/ }));
+    const galat = await screen.findByText('Ambang peringatan wajib 1-100 persen.');
+    expect(galat.id).toBe('budget-ambang-galat');
+    expect(galat).toHaveAttribute('role', 'alert');
+    expect(ambang).toHaveAttribute('aria-invalid', 'true');
+    expect(ambang.getAttribute('aria-describedby')).toContain('budget-ambang-galat');
+  });
+
+  it('field target → galat terhubung ke field target (input teks)', async () => {
+    const onSubmit = vi.fn(async () => ({
+      field: 'target' as const,
+      pesan: 'Pilih target Kunci API.',
+    }));
+    render(
+      <CreateBudgetDrawer
+        isOpen={true}
+        onClose={vi.fn()}
+        onSubmit={onSubmit}
+        apiKeys={[]}
+        models={[]}
+        initialValues={{ scope: 'api_key', name: 'Anggaran Uji' }}
+      />,
+    );
+    const target = screen.getByLabelText(/Target Kunci API/);
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Anggaran/ }));
+    const galat = await screen.findByText('Pilih target Kunci API.');
+    expect(galat.id).toBe('budget-target-galat');
+    expect(galat).toHaveAttribute('role', 'alert');
+    expect(target).toHaveAttribute('aria-invalid', 'true');
+    expect(target.getAttribute('aria-describedby')).toContain('budget-target-galat');
+  });
+});

@@ -1,0 +1,124 @@
+# Gerbang merge Route-X sejak flip jembatan cermin (keputusan Arpay
+# 19 Nov 2026, opsi c; DIPULIHKAN 22 Nov 2026 di organisasi Buildkite
+# baru `arpayid` atas keputusan Arpay hari itu): pipeline GitLab
+# SENGAJA tipis — satu-satunya job
+# gerbang adalah `jembatan`, yang mencerminkan vonis pipeline Buildkite
+# `route-x`. Seluruh kerja CI berat (go, web, docker, dan rantai e2e
+# terjadwal) berjalan di Buildkite hosted lewat berkas .buildkite/
+# (pipeline `route-x` untuk gerbang MR, `route-x-e2e` untuk jadwal
+# mingguan — keputusan B-1458). Definisi job berat GitLab terakhir hidup
+# di riwayat berkas ini sebelum MR flip; pemetaannya 1:1 ada di
+# .buildkite/pipeline.yml. Penegak merge: setelan proyek
+# only_allow_merge_if_pipeline_succeeds atas pipeline MR yang hanya
+# berisi jembatan ini. Runner VPS tetap terdaftar dan menjalankan
+# jembatan (beban polling tidur saja); ia TIDAK lagi menjalankan tes.
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+
+stages:
+  - test
+
+# Jembatan cermin Buildkite (keputusan Arpay 19 Nov 2026, opsi c;
+# dipulihkan 22 Nov 2026 untuk org arpayid): job ini
+# TIDAK menjalankan tes apa pun. Ia menunggu vonis pipeline Buildkite
+# `route-x` untuk commit pipeline ini (CI_COMMIT_SHA — pada pipeline
+# hasil-gabungan, persis commit yang dibangun Buildkite lewat
+# build_pull_request_merge; pada pipeline MR biasa, head cabang yang sama
+# yang dibangun build PR Buildkite), lalu mencerminkan vonisnya sebagai
+# sukses/gagal job ini: build passed -> lulus; failed/canceled -> gagal;
+# belum final sesudah 45 menit -> gagal (timeout jujur, tidak pernah lulus
+# diam-diam). Penegak merge-nya adalah setelan proyek
+# only_allow_merge_if_pipeline_succeeds: pipeline MR hanya hijau bila
+# jembatan hijau, dan jembatan hanya hijau bila Buildkite hijau.
+#
+# Mengapa polling ke API Buildkite, bukan membaca status commit GitLab:
+# jalur utama (GET repository/commits/:sha/statuses memakai CI_JOB_TOKEN)
+# TERBUKTI 401 pada 19 Nov 2026 — endpoint statuses tidak termasuk daftar
+# yang boleh diakses job token (sesuai dokumentasi GitLab soal CI job
+# token). Jalur status gabungan (GET commits/:sha, boleh diakses job
+# token) terbukti SIRKULER: field status-nya mencakup pipeline GitLab
+# commit itu sendiri (membaca 'running' padahal status Buildkite sudah
+# success), sehingga jembatan akan menunggu dirinya sendiri. Satu-satunya
+# sumber cermin yang bekerja adalah API Buildkite sendiri, memakai token
+# dari variabel CI proyek BUILDKITE_API_TOKEN (masked; nilai tidak pernah
+# dicetak). Beban runner hanya polling tidur 30 detik — kerja berat tetap
+# di Buildkite. Tahap 1 (MR !315) membuktikan jembatan MENYAMPINGI job
+# go/web/docker; tahap 2 (MR ini) menghapus job berat itu — sejak merge
+# MR ini, job di bawah adalah SATU-SATUNYA job gerbang yang tersisa.
+jembatan:
+  tags:
+    - routex-vps
+  stage: test
+  image: python:3.12-alpine
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  script:
+    - |
+      python3 - <<'PYEOF'
+      import json, os, sys, time, urllib.request, urllib.error, urllib.parse
+      sha = os.environ["CI_COMMIT_SHA"]
+      iid = os.environ.get("CI_MERGE_REQUEST_IID", "")
+      cabang = os.environ.get("CI_MERGE_REQUEST_SOURCE_BRANCH_NAME", "")
+      token = os.environ.get("BUILDKITE_API_TOKEN", "")
+      dasar = "https://api.buildkite.com/v2/organizations/arpayid/pipelines/route-x/builds"
+      batas = 45 * 60
+      jeda = 30
+      mulai = time.time()
+      percobaan = 0
+      ditolak = 0
+      terakhir = None
+      print(f"jembatan: menunggu vonis Buildkite route-x untuk commit {sha}", flush=True)
+      print(f"jembatan: token Buildkite tersedia di job: {bool(token)}", flush=True)
+      if not token:
+          print("jembatan: GAGAL - variabel BUILDKITE_API_TOKEN tidak tersedia di job ini.", flush=True)
+          sys.exit(1)
+      def ambil(params):
+          url = dasar + "?" + urllib.parse.urlencode(params)
+          req = urllib.request.Request(url, headers={"Authorization": "Bearer " + token})
+          with urllib.request.urlopen(req, timeout=20) as r:
+              return json.loads(r.read().decode())
+      while True:
+          percobaan += 1
+          kandidat = {}
+          try:
+              for params in ({"commit": sha, "per_page": 20},
+                             {"branch": f"refs/merge-requests/{iid}/merge", "per_page": 5},
+                             {"branch": cabang, "per_page": 5}):
+                  for b in ambil(params):
+                      if b.get("commit") == sha:
+                          kandidat[b["number"]] = b
+          except urllib.error.HTTPError as e:
+              print(f"jembatan: API Buildkite menjawab HTTP {e.code} (percobaan {percobaan})", flush=True)
+              if e.code in (401, 403):
+                  ditolak += 1
+                  if ditolak >= 3:
+                      print("jembatan: GAGAL - token Buildkite ditolak berulang; berhenti.", flush=True)
+                      sys.exit(1)
+              kandidat = None
+          except Exception as e:
+              print(f"jembatan: galat jaringan {e!r} (percobaan {percobaan})", flush=True)
+              kandidat = None
+          if kandidat:
+              b = kandidat[max(kandidat)]
+              st = b.get("state")
+              tanda = (b["number"], st)
+              if tanda != terakhir:
+                  print(f"jembatan: build #{b['number']} ({b.get('branch')}) = {st} ({b.get('web_url')})", flush=True)
+                  terakhir = tanda
+              if st == "passed":
+                  print("jembatan: vonis Buildkite HIJAU - jembatan lulus.", flush=True)
+                  sys.exit(0)
+              if st in ("failed", "canceled"):
+                  print("jembatan: vonis Buildkite MERAH - jembatan gagal.", flush=True)
+                  sys.exit(1)
+          elif kandidat is not None and terakhir is None:
+              print("jembatan: build untuk commit ini belum terlihat di Buildkite", flush=True)
+              terakhir = (0, "belum-terlihat")
+          if time.time() - mulai > batas:
+              print("jembatan: GAGAL - batas 45 menit tanpa vonis final Buildkite (timeout jujur).", flush=True)
+              sys.exit(1)
+          time.sleep(jeda)
+      PYEOF
+  timeout: 50m

@@ -1,0 +1,112 @@
+// Package cliconfig mengelola deteksi otomatis perkakas AI CLI di sistem operasi lokal
+// serta konfigurasi terpadu 3-Mode (Model Only, Routing, Combo Routing).
+package cliconfig
+
+import (
+	"time"
+)
+
+// Mode konfigurasi CLI yang didukung oleh Route-X.
+const (
+	// ModeModelOnly mengarahkan CLI langsung ke model target tanpa failover multi-provider.
+	ModeModelOnly = "model_only"
+
+	// ModeRouting mengarahkan CLI ke aturan routing dinamis / load balancer Route-X.
+	ModeRouting = "routing"
+
+	// ModeCombo mengarahkan CLI ke Smart Tiered Cascade (Tier 1 Cepat/Hemat -> Tier 2 Flagship Fallback).
+	ModeCombo = "combo"
+)
+
+// ToolDef merepresentasikan definisi dan aturan deteksi satu perkakas AI CLI.
+type ToolDef struct {
+	ID            string   // Pengidentifikasi unik tool, misalnya "claude", "codex"
+	Name          string   // Nama tampilan perkakas
+	Category      string   // Kategori tool: "Coding Agent", "Terminal Chat", "Workflow"
+	Description   string   // Penjelasan ringkas fungsionalitas tool
+	BinaryNames   []string // Nama-nama biner eksekusi untuk pencarian di PATH
+	ConfigPaths   []string // Jalur relatif berkas konfigurasi di bawah direktori $HOME
+	VersionArg    string   // Argumen baris perintah untuk memeriksa versi (misal "--version"); kosong = tool tidak punya jalur versi yang sah, versi ditampilkan kosong secara jujur
+	EnvVarBaseURL string   // Nama variabel lingkungan untuk base URL API
+	EnvVarAPIKey  string   // Nama variabel lingkungan untuk API key
+	EnvVarModel   string   // Nama variabel lingkungan untuk model bawaan
+	DefaultMode   string   // Mode bawaan saat pertama kali terdeteksi
+	DefaultTarget string   // Target model/rule bawaan
+	// UnsupportedReason diisi (non-kosong) bila tool secara arsitektur
+	// TIDAK dapat diarahkan ke gateway Route-X — terikat akun/protokol
+	// vendor, wajib server eksternal sendiri, atau perbedaan protokol
+	// prinsip. Tool seperti ini tetap terdaftar dan terdeteksi apa
+	// adanya, tetapi Configure DITOLAK dengan alasan ini: produk tidak
+	// boleh lagi mengklaim "berhasil diterapkan" untuk integrasi yang
+	// tidak ada. Kosong = didukung. (Mekanisme ini pernah dipakai
+	// SATU kali secara SEMENTARA untuk codex (B-153): penolakan
+	// Configure-nya berakhir begitu gateway mendukung streaming
+	// pada /v1/responses dan gerbang uji live Codex lulus, lalu
+	// alasannya dicabut dan B-153 ditutup (16 Nov 2026). Kini TIDAK
+	// ada entri yang membawanya — seluruh entri terdaftar didukung;
+	// mekanisme ini dipertahankan sebagai penjaga kejujuran untuk
+	// tool masa depan yang secara arsitektur memang tidak dapat
+	// diarahkan ke gateway.)
+	UnsupportedReason string
+}
+
+// ToolStatus adalah hasil pemindaian dan status terkini satu perkakas AI CLI.
+type ToolStatus struct {
+	ID             string            `json:"id"`
+	Name           string            `json:"name"`
+	Description    string            `json:"description"`
+	Category       string            `json:"category"`
+	Installed      bool              `json:"installed"`
+	Path           string            `json:"path,omitempty"`
+	Version        string            `json:"version,omitempty"`
+	ConfigPath     string            `json:"config_path,omitempty"`
+	SupportedModes []string          `json:"supported_modes"`
+	ActiveMode     string            `json:"active_mode"`
+	ActiveTarget   string            `json:"active_target"`
+	EnvVars        map[string]string `json:"env_vars"`
+	EnvVarAPIKey   string            `json:"env_var_api_key,omitempty"`
+	ExportSnippet  string            `json:"export_snippet"`
+	UpdatedAt      time.Time         `json:"updated_at,omitempty"`
+	// GatewaySupported false berarti tool tidak dapat diarahkan ke
+	// gateway (lihat ToolDef.UnsupportedReason); UI menampilkannya apa
+	// adanya dan tidak menawarkan Configure.
+	GatewaySupported  bool   `json:"gateway_supported"`
+	UnsupportedReason string `json:"unsupported_reason,omitempty"`
+	// TidakBerubah (B-633) berarti Configure ini tidak mengubah
+	// konfigurasi semantik apa pun: mode/target/gateway_url/kunci
+	// yang diminta sudah sama persis dengan yang tersimpan, jadi
+	// tidak ada Put ke settings dan pemanggil (handler HTTP) wajib
+	// melewati audit "configure" untuk ulangan ini. Perbaikan drift
+	// berkas (bila ada) tetap berjalan di dalam Configure, tetapi
+	// berkas yang isinya sudah sama tidak ditulis ulang (mtime
+	// utuh). Penanda ini sengaja json:"-" (bukan bagian kontrak API).
+	TidakBerubah bool `json:"-"`
+}
+
+// ConfigureParams memuat parameter mutasi konfigurasi CLI dari admin request.
+type ConfigureParams struct {
+	ToolID     string `json:"tool_id"`
+	Mode       string `json:"mode"`   // "model_only", "routing", "combo"
+	Target     string `json:"target"` // nama model, rule, atau combo
+	APIKey     string `json:"api_key,omitempty"`
+	GatewayURL string `json:"gateway_url,omitempty"`
+}
+
+// ValidationError menandai galat Configure yang sebabnya ada di
+// sisi pemanggil — masukan tak sah (tool tak dikenal, mode tak sah,
+// karakter terlarang, URL tak sah) ATAU keadaan berkas/instalasi
+// milik pengguna yang bisa ia perbaiki dari pesannya (berkas
+// konfigurasi tak terurai, berkas .env berkode non-UTF8, CLI belum
+// terpasang; kelas panduan berkas pengguna, B-1547) — sehingga
+// pesannya AMAN dan MEMANG dimaksud untuk ditampilkan ke pemanggil
+// (handler menjawab 400 dengan pesan ini). Galat Configure lainnya
+// adalah kegagalan sisi server (enkripsi, database, berkas) yang
+// teks mentahnya memuat rincian internal; handler wajib menjawabnya
+// 500 generik (Putaran #44, C-K3). Error() mengembalikan Message
+// apa adanya supaya teks galat yang sudah dikunci tes-tes manajer
+// tidak berubah.
+type ValidationError struct {
+	Message string
+}
+
+func (e *ValidationError) Error() string { return e.Message }

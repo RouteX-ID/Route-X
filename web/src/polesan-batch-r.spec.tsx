@@ -1,0 +1,389 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { ToastProvider } from './context/ToastContext';
+import { TrafficChart } from './components/dashboard/TrafficChart';
+import { PerformanceMetricsRibbon } from './components/dashboard/PerformanceMetricsRibbon';
+import { LiveRequestsFeed } from './components/dashboard/LiveRequestsFeed';
+import { ProviderHealthMatrix } from './components/dashboard/ProviderHealthMatrix';
+import { SystemHealthSection } from './components/observability/SystemHealthSection';
+import { CLIFilterToolbar } from './components/cli/CLIFilterToolbar';
+import { CreateAPIKeyDrawer } from './components/apikeys/CreateAPIKeyDrawer';
+import { APIKeys } from './pages/APIKeys';
+import { AuditLogs } from './pages/AuditLogs';
+import type { APIKey } from './types';
+
+// Spec pengunci Batch Polesan R (Putaran Polesan UI/UX #3,
+// kandidat R-01..R-08). Setiap asersi menarget perilaku BARU:
+// di pohon pra-batch asersi-asersi ini GAGAL oleh asersi (kelas/
+// teks lama terdeteksi, pola baru belum ada).
+
+const mockAuditLogs = vi.fn();
+const mockJobs = vi.fn();
+const mockDiagnostics = vi.fn();
+const mockCacheStats = vi.fn();
+const mockHealth = vi.fn();
+const mockKeysList = vi.fn();
+const mockModelsList = vi.fn();
+const mockBudgetsList = vi.fn();
+
+vi.mock('./api/client', () => {
+  class MockApiError extends Error {
+    status: number;
+    code: string;
+    constructor(status: number, code: string, message: string) {
+      super(message);
+      this.status = status;
+      this.code = code;
+    }
+  }
+  return {
+    ApiError: MockApiError,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      system: {
+        auditLogs: (params?: Record<string, string>) => mockAuditLogs(params),
+        diagnostics: () => mockDiagnostics(),
+        jobs: () => mockJobs(),
+        cacheStats: () => mockCacheStats(),
+        triggerJob: vi.fn(),
+      },
+      observability: {
+        health: () => mockHealth(),
+      },
+      apiKeys: {
+        listAll: () => mockKeysList(),
+        getAllowed: vi.fn(async () => ({ model_ids: [], provider_ids: [] })),
+        setAllowed: vi.fn(async () => ({})),
+      },
+      models: {
+        listAll: () => mockModelsList(),
+      },
+      budgets: {
+        list: () => mockBudgetsList(),
+      },
+    },
+  };
+});
+
+const bacaSumber = (rel: string) => readFileSync(join(process.cwd(), 'src', rel), 'utf8');
+const kelas = (el: Element) => el.className.split(/\s+/);
+
+const buatKunci = (i: number): APIKey => ({
+  id: `key-${i}`,
+  name: `Kunci ${i}`,
+  masked_key: `sk-****${1000 + i}`,
+  scopes: ['inference'],
+  allowed_models: [],
+  allowed_providers: [],
+  enabled: true,
+  created_at: new Date().toISOString(),
+  updated_at: new Date().toISOString(),
+});
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  mockDiagnostics.mockResolvedValue({
+    version: 'v-test',
+    num_goroutine: 42,
+    db_pool: { max_conns: 10, acquired_conns: 2 },
+  });
+  mockCacheStats.mockResolvedValue({
+    enabled: true,
+    total_entries: 5,
+    hits: 3,
+    misses: 1,
+    hit_ratio: 0.75,
+  });
+  mockHealth.mockResolvedValue({ providers: [{ status: 'healthy' }] });
+  mockJobs.mockResolvedValue({ items: [] });
+  mockAuditLogs.mockResolvedValue({ items: [], next_cursor: undefined });
+  mockKeysList.mockResolvedValue({ items: [] });
+  mockModelsList.mockResolvedValue({ items: [] });
+  mockBudgetsList.mockResolvedValue({ items: [] });
+});
+
+// ---------------------------------------------------------------- R-01
+describe('R-01 — kontrol grafik Dasbor menumpuk di bawah judul pada lebar menengah', () => {
+  it('wadah judul+k kontrol memakai lg:flex-row (bukan sm:flex-row)', () => {
+    render(
+      <TrafficChart
+        series={[]}
+        metricType="requests"
+        setMetricType={vi.fn()}
+        timeWindow="24h"
+        setTimeWindow={vi.fn()}
+      />,
+    );
+    const grup = screen.getByRole('group', {
+      name: 'Pilih jenis metrik dan rentang waktu grafik',
+    });
+    const wadah = grup.parentElement!;
+    expect(kelas(wadah)).toContain('lg:flex-row');
+    expect(kelas(wadah)).not.toContain('sm:flex-row');
+  });
+});
+
+// ---------------------------------------------------------------- R-02
+describe('R-02 — lencana status pekerja Observabilitas tidak terpotong pada tablet', () => {
+  it('baris judul kartu pekerja membungkus (flex-wrap) + blok judul min-w-0', async () => {
+    mockJobs.mockResolvedValue({
+      items: [
+        {
+          name: 'partition_maintainer',
+          interval: 'every 12h',
+          last_status: 'ok',
+          last_run_at: '2026-11-20T01:00:00Z',
+          last_duration_ms: 12,
+        },
+      ],
+    });
+    render(
+      <ToastProvider>
+        <SystemHealthSection />
+      </ToastProvider>,
+    );
+    const lencana = await screen.findByText('BERHASIL');
+    // Naik ke baris header kartu: leluhur flex terdekat yang memuat judul.
+    let baris: Element | null = lencana;
+    while (baris && !(baris.className.includes('justify-between') && baris.className.includes('flex'))) {
+      baris = baris.parentElement;
+    }
+    expect(baris).not.toBeNull();
+    expect(kelas(baris!)).toContain('flex-wrap');
+    const judul = screen.getByText('Pemelihara Partisi');
+    expect(kelas(judul.parentElement!)).toContain('min-w-0');
+  });
+
+  it('R-07: judul seksi memakai "Daftar Periksa Kesehatan"', async () => {
+    render(
+      <ToastProvider>
+        <SystemHealthSection />
+      </ToastProvider>,
+    );
+    expect(
+      await screen.findByText('Daftar Periksa Kesehatan Gateway & Komponen Inti'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Checklist Kesehatan Gateway & Komponen Inti')).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------- R-03
+describe('R-03 — bilah filter katalog CLI membungkus pada desktop sempit', () => {
+  it('wadah toolbar memuat flex-wrap', () => {
+    const { container } = render(
+      <CLIFilterToolbar
+        mainTab="all"
+        setMainTab={vi.fn()}
+        installedCount={3}
+        totalCount={11}
+        searchQuery=""
+        setSearchQuery={vi.fn()}
+        selectedCategory="all"
+        setSelectedCategory={vi.fn()}
+        categories={['all', 'ai']}
+        statusCounts={undefined}
+      />,
+    );
+    expect(kelas(container.firstElementChild!)).toContain('flex-wrap');
+  });
+});
+
+// ---------------------------------------------------------------- R-04
+describe('R-04 — judul toast validasi formulir spesifik per formulir', () => {
+  it('CreateAPIKeyDrawer: submit kosong → toast "Data Kunci API Tidak Lengkap"', async () => {
+    render(
+      <ToastProvider>
+        <CreateAPIKeyDrawer isOpen onClose={vi.fn()} onSubmit={vi.fn(async () => {})} />
+      </ToastProvider>,
+    );
+    const tombol = screen.getByRole('button', { name: 'Hasilkan Kunci API' });
+    fireEvent.click(tombol);
+    expect(await screen.findByText('Data Kunci API Tidak Lengkap')).toBeInTheDocument();
+  });
+
+  it('CreateProviderModal & Webhooks memakai judul pola yang sama (penjaga sumber)', () => {
+    expect(bacaSumber('components/providers/CreateProviderModal.tsx')).toContain(
+      "'Data Penyedia Tidak Lengkap'",
+    );
+    expect(bacaSumber('pages/Webhooks.tsx')).toContain("'Data Webhook Tidak Lengkap'");
+  });
+});
+
+// ---------------------------------------------------------------- R-05
+describe('R-05 — elipsis satu karakter "…" di semua teks dinamis', () => {
+  const situs: Array<[string, string[], string[]]> = [
+    // [berkas, string lama yang harus hilang, string baru yang harus ada]
+    ['App.tsx', ['Memuat modul {title}...'], ['Memuat modul {title}…']],
+    ['pages/Observability.tsx', ['Memuat data telemetri...'], ['Memuat data telemetri…']],
+    ['pages/Requests.tsx', ['Muat Lebih Banyak...'], ['Muat Lebih Banyak…']],
+    ['pages/AuditLogs.tsx', [], ['Muat Lebih Banyak…']],
+    [
+      'pages/Webhooks.tsx',
+      ['Menyimpan...', 'Memuat riwayat pengiriman...', 'Memuat detail...'],
+      ['Menyimpan…', 'Memuat riwayat pengiriman…', 'Muat Lebih Banyak…'],
+    ],
+    ['components/layout/Header.tsx', ['Cari cepat...'], ['Cari cepat…']],
+    [
+      'components/apikeys/APIKeyScopeDrawer.tsx',
+      ['Cari model atau penyedia AI...', 'Memuat daftar model...'],
+      ['Cari model atau penyedia AI…', 'Memuat daftar model…'],
+    ],
+    [
+      'components/settings/BackupTab.tsx',
+      ["'Memuat...'", 'Mulai Pemulihan Database...'],
+      ["'Memuat…'", 'Mulai Pemulihan Database…'],
+    ],
+    ['pages/Users.tsx', ['Memuat detail...'], ['Memuat detail…']],
+    ['pages/ChangePassword.tsx', ['Mengalihkan...'], ['Mengalihkan…']],
+    ['components/cli/CLIExportModal.tsx', ['Memuat skrip...'], ['Memuat skrip…']],
+    [
+      'components/observability/SystemHealthSection.tsx',
+      ['Menguji Gateway...'],
+      ['Menguji Gateway…'],
+    ],
+    // W-02 (Polesan #9): tiga placeholder pencarian di bawah ini
+    // dipersingkat teksnya; yang dikunci R-05 tetap pasangan
+    // elipsisnya (titik-tiga lama hilang, "…" tunggal tampil).
+    [
+      'components/cli/CLIFilterToolbar.tsx',
+      ['Cari CLI...'],
+      ['Cari CLI…'],
+    ],
+    [
+      'components/common/Select.tsx',
+      ['Ketik untuk memfilter...'],
+      ['Ketik untuk memfilter…'],
+    ],
+    [
+      'components/layout/CommandPalette.tsx',
+      ["'Cache')..."],
+      ["'Cache')…"],
+    ],
+    [
+      'pages/APIKeys.tsx',
+      ['Cari kunci API...'],
+      ['Cari kunci API…'],
+    ],
+    [
+      'components/requests/RequestFilterBar.tsx',
+      ['Cari permintaan...'],
+      ['Cari permintaan…'],
+    ],
+  ];
+
+  it.each(situs)('%s: elipsis lama hilang, elipsis tunggal tampil', (berkas, lama, baru) => {
+    const isi = bacaSumber(berkas);
+    for (const s of lama) expect(isi).not.toContain(s);
+    for (const s of baru) expect(isi).toContain(s);
+  });
+});
+
+// ---------------------------------------------------------------- R-06
+describe('R-06 — bahasa memuat Dasbor: skeleton pulse + teks pendamping', () => {
+  it('PerformanceMetricsRibbon saat memuat menampilkan kerangka pulse', () => {
+    const { container } = render(
+      <PerformanceMetricsRibbon summary={null} isLoading loadError={null} />,
+    );
+    expect(container.querySelector('.animate-pulse')).not.toBeNull();
+    expect(screen.getByText('Memuat data…')).toBeInTheDocument();
+  });
+
+  it('LiveRequestsFeed saat memuat menampilkan kerangka pulse', () => {
+    const { container } = render(
+      <LiveRequestsFeed recentRequests={[]} memuat onNavigate={vi.fn()} />,
+    );
+    expect(container.querySelector('.animate-pulse')).not.toBeNull();
+    expect(screen.getByText('Memuat permintaan terbaru…')).toBeInTheDocument();
+  });
+
+  it('ProviderHealthMatrix saat memuat menampilkan kerangka pulse', () => {
+    const { container } = render(
+      <ProviderHealthMatrix providers={[]} providersTerukur={false} memuat onNavigate={vi.fn()} />,
+    );
+    expect(container.querySelector('.animate-pulse')).not.toBeNull();
+    expect(screen.getByText('Memuat status provider…')).toBeInTheDocument();
+  });
+});
+
+// ---------------------------------------------------------------- R-07
+describe('R-07 — sisa istilah Inggris tombol/label', () => {
+  it('halaman Kunci API: tombol "Buat Kunci API" (bukan "Buat API Key")', () => {
+    const isi = bacaSumber('pages/APIKeys.tsx');
+    expect(isi).toContain('Buat Kunci API');
+    expect(isi).not.toContain('Buat API Key');
+  });
+
+  it('kartu penyedia & tab kredensial: "Tambah Kunci" (bukan "Tambah Key")', () => {
+    const kartu = bacaSumber('components/providers/ProviderCard.tsx');
+    expect(kartu).toContain('+ Tambah Kunci');
+    expect(kartu).not.toContain('Tambah Key');
+    const tab = bacaSumber('components/providers/CredentialsTab.tsx');
+    expect(tab).toContain('Tambah Kunci');
+    expect(tab).not.toContain("'Tambah Key'");
+  });
+});
+
+// ---------------------------------------------------------------- R-08
+describe('R-08 — muat bertahap seragam (25) di Kunci API & Log Audit', () => {
+  const renderKunci = () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    return render(
+      <QueryClientProvider client={queryClient}>
+        <ToastProvider>
+          <APIKeys />
+        </ToastProvider>
+      </QueryClientProvider>,
+    );
+  };
+
+  it('57 kunci: tampil 25 dulu, tombol memuat sisanya bertahap sampai habis', async () => {
+    mockKeysList.mockResolvedValue({
+      items: Array.from({ length: 57 }, (_, i) => buatKunci(i + 1)),
+    });
+    renderKunci();
+    expect(await screen.findByText('Kunci 25')).toBeInTheDocument();
+    expect(screen.queryByText('Kunci 26')).toBeNull();
+    const tombol = screen.getByRole('button', { name: 'Muat Lebih Banyak…' });
+    fireEvent.click(tombol);
+    expect(await screen.findByText('Kunci 50')).toBeInTheDocument();
+    expect(screen.queryByText('Kunci 51')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Muat Lebih Banyak…' }));
+    expect(await screen.findByText('Kunci 57')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Muat Lebih Banyak…' })).toBeNull(),
+    );
+  });
+
+  it('Log Audit meminta limit 25 dan tombolnya berelipsis tunggal', async () => {
+    mockAuditLogs.mockResolvedValue({
+      items: [
+        {
+          id: 'a1',
+          created_at: '2026-11-20T01:00:00Z',
+          actor_email: 'admin@routex.local',
+          actor_role: 'admin',
+          action: 'auth.login',
+          resource_type: 'session',
+          resource_id: '',
+          ip: '127.0.0.1',
+        },
+      ],
+      next_cursor: 'kursor-berikutnya',
+    });
+    render(
+      <ToastProvider>
+        <AuditLogs />
+      </ToastProvider>,
+    );
+    expect(await screen.findByRole('button', { name: 'Muat Lebih Banyak…' })).toBeInTheDocument();
+    expect(mockAuditLogs).toHaveBeenCalled();
+    const params = mockAuditLogs.mock.calls[0][0] as Record<string, string>;
+    expect(params.limit).toBe('25');
+  });
+});

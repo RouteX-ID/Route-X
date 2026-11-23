@@ -1,0 +1,192 @@
+import React from 'react';
+import { Activity, ExternalLink, Eye } from 'lucide-react';
+import { Button } from '../common/Button';
+import { Skeleton } from '../common/Skeleton';
+import type { RequestLog } from '../../types';
+import { formatTimeAgo } from './utils';
+import { formatAngka } from '../../lib/formatToken';
+import { keadaanMuat } from '../../lib/keadaanMuat';
+import { labelModel } from '../../lib/labelStatus';
+
+export interface LiveRequestsFeedProps {
+  recentRequests: RequestLog[];
+  onNavigate: (path: string) => void;
+  // B-376: selama muatan pertama berjalan, daftar kosong belum
+  // berarti "belum ada permintaan" — tampilkan keadaan memuat,
+  // bukan klaim definitif.
+  memuat?: boolean;
+  // B-395: muatan sumber log ini GAGAL — daftar kosong berarti
+  // "belum terukur", bukan "belum ada permintaan". Digerbang
+  // bersama lewat keadaanMuat (patokan bersama Fase 18).
+  gagal?: boolean;
+}
+
+export const LiveRequestsFeed: React.FC<LiveRequestsFeedProps> = ({
+  recentRequests,
+  onNavigate,
+  memuat = false,
+  gagal = false,
+}) => {
+  const keadaan = keadaanMuat({ memuat, gagal, jumlah: recentRequests.length });
+  return (
+    <div className="flex flex-col justify-between h-full bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">
+      <div>
+        {/* Header — clean minimal dot + title */}
+        <div className="flex items-center justify-between mb-3">
+          <div className="flex items-center gap-2">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" aria-hidden="true" />
+            <h3 className="text-sm font-medium text-text-primary tracking-tight">
+              Umpan Permintaan Langsung
+            </h3>
+          </div>
+          <span className="text-[10px] font-mono text-text-muted">
+            Segarkan-otomatis (5 dtk)
+          </span>
+        </div>
+
+        {/* Tabular List of recent requests */}
+        {keadaan !== 'ada' ? (
+          keadaan === 'memuat' ? (
+            // R-06 (Polesan #3): kerangka pulse meniru baris final
+            // (pola W3-13) + teks pendamping — bahasa memuat yang
+            // sama dengan Observabilitas/Permintaan.
+            <div>
+              <div className="divide-y divide-border/70 animate-pulse" aria-hidden="true">
+                {[0, 1, 2].map((i) => (
+                  <div key={i} className="flex items-center gap-3 py-2.5">
+                    <Skeleton className="h-3 w-24 shrink-0" />
+                    <Skeleton className="h-3 flex-1" />
+                    <Skeleton className="h-3 w-10 shrink-0" />
+                  </div>
+                ))}
+              </div>
+              <p className="pt-4 pb-2 text-center text-xs text-text-muted">Memuat permintaan terbaru…</p>
+            </div>
+          ) : keadaan === 'gagal' ? (
+            <div className="py-10 text-center text-xs text-text-muted space-y-2">
+              <Activity className="w-4 h-4 mx-auto text-text-muted" aria-hidden="true" />
+              <p>Permintaan terbaru belum dapat dimuat.</p>
+            </div>
+          ) : (
+            <div className="py-10 text-center text-xs text-text-muted space-y-2">
+              <Activity className="w-4 h-4 mx-auto text-text-muted" aria-hidden="true" />
+              <p>Belum ada permintaan inferensi yang tercatat.</p>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => onNavigate('/cli-integrations')}
+                className="mt-2 text-xs"
+              >
+                Buka Panduan Integrasi
+              </Button>
+            </div>
+          )
+        ) : (
+          <div className="divide-y divide-border/70">
+            {recentRequests.map((req) => {
+              const is2xx = req.status_code >= 200 && req.status_code < 300;
+              const is4xx = req.status_code >= 400 && req.status_code < 500;
+              const is5xx = req.status_code >= 500;
+              const statusBadgeClass = is2xx
+                ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20'
+                : is4xx
+                ? 'text-amber-400 bg-amber-500/10 border-amber-500/20'
+                : is5xx
+                ? 'text-rose-400 bg-rose-500/10 border-rose-500/20'
+                : 'text-text-secondary bg-bg-surface-2 border-border';
+
+              // Satu baris = SATU kontrol: seluruh baris adalah <button>
+              // asli (audit3 B-006). Pola lama div role="button" yang di
+              // dalamnya ada tombol mata melanggar axe nested-interactive —
+              // pembaca layar/keyboard bingung ada dua kontrol bertumpuk.
+              // Ikon mata kini dekoratif di dalam tombol yang sama.
+              return (
+                <button
+                  key={req.id || req.request_id}
+                  type="button"
+                  onClick={() => onNavigate('/requests')}
+                  aria-label={`Buka permintaan ${labelModel(req.requested_model || req.model_id)} di halaman Permintaan`}
+                  title="Buka halaman Permintaan"
+                  className="w-full py-2 px-1 flex items-center justify-between gap-2 text-left text-xs hover:bg-bg-surface-2/30 transition-colors cursor-pointer group focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+                >
+                  {/* Kiri: Status code, Model Name, Protocol */}
+                  <span className="flex items-center gap-2 min-w-0">
+                    <span className={`font-mono font-medium text-[11px] tabular-nums shrink-0 px-1.5 py-0.5 rounded border ${statusBadgeClass}`}>
+                      {req.status_code}
+                    </span>
+                    {/* B-1063: title nilai penuh pada model terpotong
+                        (pola B-890/B-963); nilai PENUH tampil di
+                        inspektor Requests sebagai baris detail Model. */}
+                    {/* Polesan P-13: nama selebar tetap + slot badge
+                        SSE yang selalu dirender — titik potong nama
+                        dan posisi meta sejajar antarbaris.
+                        V-02 (Polesan #7): nama kini min-w-0 tanpa
+                        shrink-0 — w-24 tetap berlaku saat ruang
+                        cukup (kesejajaran P-13 utuh), tetapi nama
+                        menyusut lebih dulu saat panel terdesak
+                        agar slot SSE tidak menimpa latensi. */}
+                    <span
+                      className="font-mono text-xs text-text-primary truncate group-hover:text-white transition-colors w-24 min-w-0"
+                      title={labelModel(req.requested_model || req.model_id)}
+                    >
+                      {labelModel(req.requested_model || req.model_id)}
+                    </span>
+                    <span className="inline-flex w-[34px] shrink-0">
+                      {req.is_stream && (
+                        <span className="text-[10px] font-mono px-1.5 py-0.5 rounded text-accent-text bg-bg-surface-3 border border-border/50 shrink-0">
+                          SSE
+                        </span>
+                      )}
+                    </span>
+                  </span>
+
+                  {/* Kanan: Latency, Tokens, Time */}
+                  <span className="flex items-center gap-2 shrink-0 font-mono text-[11px] text-text-secondary">
+                    <span className="tabular-nums">{req.duration_ms}ms</span>
+                    <span className="text-text-muted select-none" aria-hidden="true">·</span>
+                    {/* W2-12: format sama dengan tabel Requests
+                        (formatAngka id-ID — Polesan Q-04 memusatkan
+                        locale yang dulu toLocaleString polos); nilai
+                        absen tampil '—', bukan 0 karangan dari `|| 0`.
+                        W2-01: penanda lantai redup yang sama seperti
+                        tabel/kartu. */}
+                    <span className="text-text-muted tabular-nums hidden sm:inline">
+                      {req.total_tokens != null ? `${formatAngka(req.total_tokens)} tok` : '—'}
+                      {req.usage_source === 'lantai' && (
+                        <span
+                          className="ml-1.5 font-mono text-[10px] text-text-muted"
+                          title="Sebagian angka token adalah taksiran (lantai), bukan laporan upstream"
+                        >
+                          lantai
+                        </span>
+                      )}
+                    </span>
+                    <span className="text-text-muted select-none hidden sm:inline" aria-hidden="true">·</span>
+                    <span className="text-text-muted text-[10px] whitespace-nowrap">
+                      {formatTimeAgo(req.created_at)}
+                    </span>
+                    <span className="p-1 text-text-muted group-hover:text-white transition-colors" aria-hidden="true">
+                      <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Footer — inspeksi button */}
+      <div className="mt-3 pt-2">
+        <button
+          type="button"
+          onClick={() => onNavigate('/requests')}
+          className="w-full py-1.5 text-center text-xs text-accent-text hover:text-white font-medium rounded-md transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+        >
+          <span>Inspeksi Seluruh Jejak Audit Permintaan</span>
+          <ExternalLink className="w-3 h-3 text-text-muted" aria-hidden="true" />
+        </button>
+      </div>
+    </div>
+  );
+};

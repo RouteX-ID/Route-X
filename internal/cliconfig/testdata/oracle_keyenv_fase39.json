@@ -1,0 +1,272 @@
+[
+ {
+  "id": "P01-other-tilde",
+  "content": ". ~/other/key.env\n",
+  "memuat": false
+ },
+ {
+  "id": "P02-etc",
+  "content": ". /etc/key.env\n",
+  "memuat": false
+ },
+ {
+  "id": "P03-bak",
+  "content": ". \"$HOME/.routex/key.env.bak\"\n",
+  "memuat": false
+ },
+ {
+  "id": "P04-keyenv2",
+  "content": ". \"$HOME/.routex/key.env2\"\n",
+  "memuat": false
+ },
+ {
+  "id": "P05-sub-relatif",
+  "content": ". sub/.routex/key.env\n",
+  "memuat": false
+ },
+ {
+  "id": "P06-KEYENV-besar",
+  "content": ". \"$HOME/.routex/KEY.ENV\"\n",
+  "memuat": false
+ },
+ {
+  "id": "P07-spasi-di-kuotip",
+  "content": ". \"$HOME/.routex/key.env \"\n",
+  "memuat": false
+ },
+ {
+  "id": "P08-keyenv-dot",
+  "content": ". \"$HOME/.routex/key.env/.\"\n",
+  "memuat": false
+ },
+ {
+  "id": "P09-lintas-segmen",
+  "content": ". \"$HOME/other.sh\"; echo \"$HOME/.routex/key.env\"\n",
+  "memuat": false
+ },
+ {
+  "id": "P10-lintas-segmen-balik",
+  "content": "echo \"$HOME/.routex/key.env\"; . \"$HOME/other.sh\"\n",
+  "memuat": false
+ },
+ {
+  "id": "P11-source-bak",
+  "content": "source \"$HOME/.routex/key.env.bak\"\n",
+  "memuat": false
+ },
+ {
+  "id": "S01-dot-slash",
+  "content": ". ./.routex/key.env\n",
+  "memuat": true
+ },
+ {
+  "id": "S02-dot-di-tengah",
+  "content": ". .routex/./key.env\n",
+  "memuat": true
+ },
+ {
+  "id": "S03-slash-ganda",
+  "content": ". \"$HOME/.routex//key.env\"\n",
+  "memuat": true
+ },
+ {
+  "id": "S04-kanonis-kuotip",
+  "content": ". \"$HOME/.routex/key.env\"\n",
+  "memuat": true
+ },
+ {
+  "id": "S05-brace-home",
+  "content": ". ${HOME}/.routex/key.env\n",
+  "memuat": true
+ },
+ {
+  "id": "S06-kuotip-tunggal-dollar",
+  "content": ". '$HOME/.routex/key.env'\n",
+  "memuat": false
+ },
+ {
+  "id": "S07-kuotip-ganda-tilde",
+  "content": ". \"~/.routex/key.env\"\n",
+  "memuat": false
+ },
+ {
+  "id": "S08-kuotip-tunggal-tilde",
+  "content": ". '~/.routex/key.env'\n",
+  "memuat": false
+ },
+ {
+  "id": "S09-tilde-polos",
+  "content": ". ~/.routex/key.env\n",
+  "memuat": true
+ },
+ {
+  "id": "S10-relatif-polos",
+  "content": ". .routex/key.env\n",
+  "memuat": true
+ },
+ {
+  "id": "S11-tilde-suffix-kuotip",
+  "content": ". ~\"/.routex/key.env\"\n",
+  "memuat": false
+ },
+ {
+  "id": "S12-dot-home-di-tengah",
+  "content": ". \"$HOME/./.routex/key.env\"\n",
+  "memuat": true
+ },
+ {
+  "id": "C01-atau-atau",
+  "content": "false || . \"$HOME/.routex/key.env\"\n",
+  "memuat": true
+ },
+ {
+  "id": "C02-subshell",
+  "content": "( . \"$HOME/.routex/key.env\" )\n",
+  "memuat": false
+ },
+ {
+  "id": "C03-exec",
+  "content": "exec . \"$HOME/.routex/key.env\"\n",
+  "memuat": false
+ },
+ {
+  "id": "C04-command-subst",
+  "content": "x=$(. \"$HOME/.routex/key.env\"; printf hi)\n",
+  "memuat": false
+ },
+ {
+  "id": "C05-awalan-tugas",
+  "content": "FOO=1 . \"$HOME/.routex/key.env\"\n",
+  "memuat": true
+ },
+ {
+  "id": "C06-fungsi-saja",
+  "content": "muat() { . \"$HOME/.routex/key.env\"; }\n",
+  "memuat": false
+ },
+ {
+  "id": "C06b-fungsi-dipanggil",
+  "content": "muat() { . \"$HOME/.routex/key.env\"; }\nmuat\n",
+  "memuat": true
+ },
+ {
+  "id": "C07-case",
+  "content": "case a in a) . \"$HOME/.routex/key.env\";; esac\n",
+  "memuat": true
+ },
+ {
+  "id": "C08-if-multibaris",
+  "content": "if [ -f \"$HOME/.routex/key.env\" ]\nthen\n. \"$HOME/.routex/key.env\"\nfi\n",
+  "memuat": true
+ },
+ {
+  "id": "C09-backslash-path",
+  "content": ". \"$HOME/.routex/\\\nkey.env\"\n",
+  "memuat": true
+ },
+ {
+  "id": "C10-backslash-sesudah-titik",
+  "content": ". \\\n\"$HOME/.routex/key.env\"\n",
+  "memuat": true
+ },
+ {
+  "id": "C11-builtin",
+  "content": "builtin . \"$HOME/.routex/key.env\"\n",
+  "memuat": true
+ },
+ {
+  "id": "C12-negasi",
+  "content": "! . \"$HOME/.routex/key.env\"\n",
+  "memuat": true
+ },
+ {
+  "id": "C13-command",
+  "content": "command . \"$HOME/.routex/key.env\"\n",
+  "memuat": true
+ },
+ {
+  "id": "C14-if-sebaris",
+  "content": "if [ -f \"$HOME/.routex/key.env\" ]; then . \"$HOME/.routex/key.env\"; fi\n",
+  "memuat": true
+ },
+ {
+  "id": "N01-penetapan-path",
+  "content": "KEY_ENV_PATH=.routex/key.env\n",
+  "memuat": false
+ },
+ {
+  "id": "N02-grep",
+  "content": "grep -q .routex/key.env \"$HOME/.routex/cli-env.sh\"\n",
+  "memuat": false
+ },
+ {
+  "id": "N03-echo-pol",
+  "content": "echo \". ~/.routex/key.env\"\n",
+  "memuat": false
+ },
+ {
+  "id": "N04-string-tugas",
+  "content": "CATATAN=\"muat dengan . ~/.routex/key.env dulu\"\n",
+  "memuat": false
+ },
+ {
+  "id": "N05-komentar-sebagian",
+  "content": "true # . ~/.routex/key.env\n",
+  "memuat": false
+ },
+ {
+  "id": "N06-pemeriksa",
+  "content": "[ -s \"$HOME/.routex/key.env\" ] && echo ada\n",
+  "memuat": false
+ },
+ {
+  "id": "N07-dikomentari",
+  "content": "# . \"$HOME/.routex/key.env\"\n",
+  "memuat": false
+ },
+ {
+  "id": "N08-pemuat-plus-komentar",
+  "content": ". \"$HOME/.routex/key.env\" # muat kunci\n",
+  "memuat": true
+ },
+ {
+  "id": "N09-echo-pemisah-di-kuotip",
+  "content": "echo \"awal; . ~/.routex/key.env\"\n",
+  "memuat": false
+ },
+ {
+  "id": "N10-echo-and-di-kuotip",
+  "content": "echo 'awal && . ~/.routex/key.env'\n",
+  "memuat": false
+ },
+ {
+  "id": "D01-dua-rusak",
+  "content": ". \"$HOME/.routex/key.env.bak\"\n. \"$HOME/.routex/key.env2\"\n",
+  "memuat": false
+ },
+ {
+  "id": "D02-crlf",
+  "content": ". \"$HOME/.routex/key.env\"\r\n",
+  "memuat": false
+ },
+ {
+  "id": "D03-source-argumen",
+  "content": "source \"$HOME/.routex/key.env\" --flag\n",
+  "memuat": true
+ },
+ {
+  "id": "D04-tab",
+  "content": ".\t\"$HOME/.routex/key.env\"\n",
+  "memuat": true
+ },
+ {
+  "id": "D05-spasi-ganda",
+  "content": ".  \"$HOME/.routex/key.env\"\n",
+  "memuat": true
+ },
+ {
+  "id": "D06-asli-plus-bak",
+  "content": ". \"$HOME/.routex/key.env\"\n. \"$HOME/.routex/key.env.bak\"\n",
+  "memuat": true
+ }
+]

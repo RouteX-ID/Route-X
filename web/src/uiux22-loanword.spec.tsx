@@ -1,0 +1,463 @@
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen, fireEvent } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { BudgetCard } from './components/budgets/BudgetCard';
+import { CreateBudgetDrawer } from './components/budgets/CreateBudgetDrawer';
+import { RequestFilterBar } from './components/requests/RequestFilterBar';
+import { QuickStartGuide } from './components/dashboard/QuickStartGuide';
+import { CLIEnvBanner } from './components/cli/CLIEnvBanner';
+import { ToastProvider } from './context/ToastContext';
+import type { Budget } from './types';
+
+// Putaran Bersih UI/UX #22 — Keluarga loanword (B-1117, B-1118, B-1119,
+// B-1120, B-1123, B-1124, B-1130, B-1131, B-1137): spec pengunci
+// ditulis MERAH-DULU di atas basis 2ad13750. Pola sensus sumber
+// mengikuti uiux21-kosakata.spec.tsx (per berkas: frasa Inggris lama
+// hilang, padanan Indonesia tampil), ditambah render komponen yang
+// tampil tanpa mock API — pustaka asli (ToastProvider & FocusTrap
+// nyata, tanpa mock).
+// Keputusan yang dikunci di sini:
+// - B-1124: kelima nama pemeriksa DITERJEMAHKAN (bukan dipertahankan
+//   sebagai nama komponen teknis) — kategori + detail sudah Indonesia.
+// - B-1130: nama fitur "Auto-Loader Shell Host" DITERJEMAHKAN (bukan
+//   dipertahankan) — cabang tetangga "Ekspor Cepat Terminal Laptop"
+//   sudah Indonesia penuh.
+// - "Worker", "Circuit Breaker", "Pool", "Shell Host" dipertahankan
+//   sebagai glos teknis di dalam frasa Indonesia.
+// Yang TIDAK disentuh ikut dikunci sebagai penjaga: tag ProviderIcons
+// :388/:568 (jatah B-1112 pekerja MR-4), deskripsi preset ProviderIcons
+// (data mati), pengenal kode (onReset/handleResetBudget/authLoginType,
+// avgThroughputRps, kunci 'throughput', 'laptop-snippet',
+// getToolCompleteSnippet), kutipan "Create API key" + "Client ID /
+// Secret", dan "Auto Failover" (glos yang dipertahankan).
+
+const baca = (rel: string) => readFileSync(join(process.cwd(), 'src', rel), 'utf8');
+
+describe('B-1117: keluarga "Auto-Refresh" menjadi "segarkan-otomatis"', () => {
+  it('CredentialsTab: toast + lencana + label worker memakai padanan Indonesia', () => {
+    const src = baca('components/providers/CredentialsTab.tsx');
+    expect(src).not.toContain('Auto-refresh aktif');
+    expect(src).not.toContain('Menunggu Auto-Refresh');
+    expect(src).not.toContain('Segera direfresh');
+    expect(src).not.toContain('Worker Auto-Refresh');
+    expect(src).toContain('Segarkan-otomatis aktif');
+    expect(src).toContain('Kedaluwarsa (Menunggu Segarkan-Otomatis)');
+    expect(src).toContain('Segera disegarkan');
+    // "Worker" dipertahankan sebagai istilah teknis.
+    expect(src).toContain('Worker Segarkan-Otomatis (10 mnt)');
+  });
+
+  it('CreateProviderModal: toast + langkah progres memakai padanan Indonesia', () => {
+    const src = baca('components/providers/CreateProviderModal.tsx');
+    expect(src).not.toContain('Auto-refresh aktif');
+    expect(src).not.toContain('mengaktifkan auto-refresh worker');
+    expect(src).toContain('Segarkan-otomatis aktif');
+    expect(src).toContain('mengaktifkan worker segarkan-otomatis');
+  });
+
+  it('situs tambahan (terlewat sensus): label LiveRequestsFeed memakai "Segarkan-otomatis"', () => {
+    const src = baca('components/dashboard/LiveRequestsFeed.tsx');
+    expect(src).not.toContain('Auto-refresh (5s)');
+    expect(src).toContain('Segarkan-otomatis (5 dtk)');
+  });
+});
+
+describe('B-1118: keluarga "Reset" menjadi "Setel Ulang"', () => {
+  it('BudgetCard: lencana periode + tombol + tooltip memakai "Setel Ulang"', () => {
+    const src = baca('components/budgets/BudgetCard.tsx');
+    expect(src).not.toContain('Reset Harian');
+    expect(src).not.toContain('Reset Mingguan');
+    expect(src).not.toContain('Reset Bulanan');
+    expect(src).not.toContain('Reset Periode');
+    expect(src).not.toContain('Frekuensi siklus reset:');
+    expect(src).toContain('Setel Ulang Harian');
+    expect(src).toContain('Setel Ulang Mingguan');
+    expect(src).toContain('Setel Ulang Bulanan');
+    expect(src).toContain('Setel Ulang Periode');
+    expect(src).toContain('Frekuensi siklus setel ulang:');
+  });
+
+  it('CreateBudgetDrawer: label + deskripsi opsi memakai "Setel Ulang"', () => {
+    const src = baca('components/budgets/CreateBudgetDrawer.tsx');
+    expect(src).not.toContain('Periode Reset');
+    expect(src).not.toContain('Reset pagu setiap');
+    expect(src).toContain('Periode Setel Ulang');
+    expect(src).toContain('Setel ulang pagu setiap 24 jam');
+    expect(src).toContain('Setel ulang pagu setiap awal pekan');
+    expect(src).toContain('Setel ulang pagu setiap tanggal 1 bulan');
+  });
+
+  it('Budgets: dialog konfirmasi + toast memakai "Setel Ulang"', () => {
+    const src = baca('pages/Budgets.tsx');
+    expect(src).not.toContain("title: 'Reset Pemakaian Anggaran?'");
+    expect(src).not.toContain('Reset pemakaian anggaran periode ini');
+    expect(src).not.toContain("confirmText: 'Ya, Reset'");
+    expect(src).not.toContain('berhasil direset ke nol');
+    expect(src).not.toContain("'Anggaran Direset'");
+    expect(src).not.toContain('Gagal reset anggaran');
+    expect(src).toContain("title: 'Setel Ulang Pemakaian Anggaran?'");
+    expect(src).toContain('Setel ulang pemakaian anggaran periode ini');
+    expect(src).toContain("confirmText: 'Ya, Setel Ulang'");
+    expect(src).toContain('berhasil disetel ulang ke nol');
+    expect(src).toContain("'Anggaran Disetel Ulang'");
+    expect(src).toContain('Gagal menyetel ulang anggaran');
+  });
+
+  it('RoutingRules: dialog breaker memakai "Setel Ulang Circuit Breaker"', () => {
+    const src = baca('pages/RoutingRules.tsx');
+    expect(src).not.toContain("title: 'Reset Circuit Breaker'");
+    expect(src).not.toContain('Reset circuit breaker');
+    expect(src).not.toContain("confirmText: 'Ya, Reset Breaker'");
+    expect(src).not.toContain('berhasil direset');
+    expect(src).not.toContain('Gagal mereset circuit breaker');
+    expect(src).toContain("title: 'Setel Ulang Circuit Breaker'");
+    expect(src).toContain('Setel ulang circuit breaker');
+    expect(src).toContain("confirmText: 'Ya, Setel Ulang Breaker'");
+    expect(src).toContain('Circuit breaker berhasil disetel ulang');
+    expect(src).toContain('Gagal menyetel ulang circuit breaker');
+  });
+
+  it('Users: dialog + label + tombol + toast reset kata sandi memakai "Setel Ulang"', () => {
+    const src = baca('pages/Users.tsx');
+    expect(src).not.toContain("title: 'Reset Kata Sandi Paksa?'");
+    expect(src).not.toContain("confirmText: 'Ya, Reset'");
+    expect(src).not.toContain('Kata sandi direset');
+    expect(src).not.toContain("toast.error('Gagal reset: '");
+    expect(src).not.toContain('Reset Kata Sandi Paksa *');
+    expect(src).toContain("title: 'Setel Ulang Kata Sandi Paksa?'");
+    expect(src).toContain("confirmText: 'Ya, Setel Ulang'");
+    expect(src).toContain('Kata sandi disetel ulang');
+    expect(src).toContain("toast.error('Gagal menyetel ulang: '");
+    expect(src).toContain('Setel Ulang Kata Sandi Paksa *');
+    // Keempat situs "Setel Ulang" di berkas ini (judul + konfirmasi +
+    // label + tombol kirim) — tombol kirim :988 tanpa teks lain.
+    expect(src.split('Setel Ulang').length - 1).toBe(4);
+  });
+
+  it('RequestFilterBar: aria-label + tombol memakai "Setel Ulang"', () => {
+    const src = baca('components/requests/RequestFilterBar.tsx');
+    expect(src).not.toContain('aria-label="Reset semua filter permintaan"');
+    expect(src).not.toContain('Reset Filter');
+    expect(src).toContain('aria-label="Setel ulang semua filter permintaan"');
+    expect(src).toContain('Setel Ulang Filter');
+  });
+
+  it('penjaga: pengenal kode reset dipertahankan (bukan teks tampil)', () => {
+    expect(baca('pages/Budgets.tsx')).toContain('handleResetBudget');
+    expect(baca('pages/Budgets.tsx')).toContain('api.budgets.reset(id)');
+    expect(baca('pages/RoutingRules.tsx')).toContain('handleResetBreaker');
+    expect(baca('components/budgets/BudgetCard.tsx')).toContain('onReset');
+  });
+});
+
+describe('B-1119: keluarga "Login" di instruksi auth menjadi "Masuk"', () => {
+  it('ProviderIcons: ke-16 instruksi "Login ke/dengan" menjadi "Masuk ke/dengan"', () => {
+    const src = baca('components/providers/ProviderIcons.tsx');
+    expect(src).not.toContain('Login ke ');
+    expect(src).not.toContain('Login dengan ');
+    expect(src.split('Masuk ke ').length - 1).toBe(15);
+    expect(src.split('Masuk dengan ').length - 1).toBe(2);
+    expect(src).toContain('Masuk ke platform OpenAI');
+    expect(src).toContain('Masuk dengan Akun Google Anda');
+    expect(src).toContain('Masuk dengan Akun Google Antigravity');
+    expect(src).toContain('Masuk ke Azure Portal');
+  });
+
+  it('CredentialsTab: tab + label bawaan + teks bantuan memakai "Masuk"', () => {
+    const src = baca('components/providers/CredentialsTab.tsx');
+    expect(src).not.toContain('Auth Login / Salin Redirect URL');
+    expect(src).not.toContain('Kredensial Login Auth');
+    expect(src).not.toContain('Buka login Google di bawah');
+    expect(src).not.toContain('Buka Halaman Login');
+    expect(src).not.toContain('portal login dan tempelkan');
+    expect(src).toContain('Auth Masuk / Salin Redirect URL');
+    expect(src).toContain('Kredensial Masuk Auth');
+    expect(src).toContain('Buka halaman masuk Google di bawah');
+    expect(src).toContain('Buka Halaman Masuk');
+    expect(src).toContain('portal masuk dan tempelkan');
+  });
+
+  it('CreateProviderModal: aria-label + label cadangan tombol OAuth memakai "Masuk"', () => {
+    const src = baca('components/providers/CreateProviderModal.tsx');
+    expect(src).not.toContain('aria-label="Login dengan Akun Google Otorisasi"');
+    expect(src).not.toContain("'Login dengan Akun Google'");
+    expect(src).toContain('aria-label="Masuk dengan Akun Google Otorisasi"');
+    expect(src).toContain("'Masuk dengan Akun Google'");
+  });
+
+  it('penjaga: pengenal kode authLogin + kutipan pihak ketiga dipertahankan', () => {
+    const src = baca('components/providers/ProviderIcons.tsx');
+    expect(src).toContain('authLoginType');
+    expect(src).toContain('authLoginUrl');
+    expect(src).toContain('authLoginLabel');
+    expect(src).toContain('Create API key');
+    expect(src).toContain('Client ID / Secret');
+  });
+});
+
+describe('B-1120: "fallback" di prosa panduan menjadi "cadangan"', () => {
+  it('QuickStartGuide: "fallback cerdas" menjadi "cadangan cerdas"', () => {
+    const src = baca('components/dashboard/QuickStartGuide.tsx');
+    expect(src).not.toContain('fallback cerdas');
+    expect(src).toContain('cadangan cerdas ke model unggulan');
+  });
+
+  it('situs tambahan se-kata di berkas yang sudah disentuh MR ini', () => {
+    expect(baca('components/providers/ProviderIcons.tsx')).not.toContain('URL redirect fallback');
+    expect(baca('components/providers/ProviderIcons.tsx')).toContain('URL redirect cadangan');
+    expect(baca('pages/Budgets.tsx')).not.toContain('Kebijakan fallback default');
+    expect(baca('pages/Budgets.tsx')).toContain('Kebijakan cadangan bawaan');
+    expect(baca('pages/RoutingRules.tsx')).not.toContain('Jalur fallback akan');
+    expect(baca('pages/RoutingRules.tsx')).toContain('Jalur cadangan akan');
+  });
+});
+
+describe('B-1123: keluarga "Throughput" menjadi "Laju Permintaan" / "Laju I/O"', () => {
+  it('Observability: label metrik + tooltip + tab memakai "Laju Permintaan"', () => {
+    const src = baca('pages/Observability.tsx');
+    // Asersi per bentuk tampil (bukan file-wide): pengenal kode
+    // avgThroughputRps dipertahankan, sejajar liveTestLatency di #21.
+    expect(src).not.toContain("'Throughput'");
+    expect(src).not.toContain('Throughput &amp; Permintaan');
+    expect(src).not.toContain('Perhitungan Throughput rata-rata');
+    expect(src).not.toContain('Throughput per titik memakai');
+    expect(src).not.toContain('mendukung throughput & error rate');
+    expect(src).toContain('avgThroughputRps');
+    expect(src.split("'Laju Permintaan'").length - 1).toBe(3);
+    expect(src).toContain('Laju &amp; Jumlah Permintaan');
+    expect(src).toContain('Perhitungan Laju Permintaan rata-rata');
+  });
+
+  it('SystemTelemetrySection: "Throughput I/O" menjadi "Laju I/O"', () => {
+    const src = baca('components/dashboard/SystemTelemetrySection.tsx');
+    expect(src).not.toContain('Throughput I/O');
+    expect(src).toContain('Laju I/O');
+  });
+
+  it('situs tambahan: teks bantu Round Robin CredentialsTab memakai "laju permintaan"', () => {
+    const src = baca('components/providers/CredentialsTab.tsx');
+    expect(src).not.toContain('throughput bersamaan');
+    expect(src).toContain('laju permintaan bersamaan');
+  });
+
+  it('penjaga: tag ProviderIcons :388/:568 jatah B-1112 kini diselesaikan !165 (MR-2) — padanan "GPU Laju Tinggi" 2×', () => {
+    const src = baca('components/providers/ProviderIcons.tsx');
+    expect(src).not.toContain("tag: 'GPU Throughput Tinggi'");
+    expect(src).not.toContain("tag: 'High-Throughput GPU'");
+    expect(src.match(/tag: 'GPU Laju Tinggi'/g)).toHaveLength(2);
+  });
+});
+
+describe('B-1124: nama pemeriksa kesehatan memakai padanan Indonesia', () => {
+  it('kelima nama diterjemahkan di kedua situs definisi SystemHealthSection', () => {
+    const src = baca('components/observability/SystemHealthSection.tsx');
+    expect(src).not.toContain('Gateway Core & HTTP Proxy');
+    expect(src).not.toContain('Redis Response Caching Engine');
+    expect(src).not.toContain('PostgreSQL Database & Pool');
+    expect(src).not.toContain('Upstream Circuit Breakers');
+    expect(src).not.toContain('Background Task Supervisor');
+    for (const nama of [
+      'Inti Gateway & Proksi HTTP',
+      'Mesin Cache Respons Redis',
+      'Basis Data & Pool PostgreSQL',
+      'Circuit Breaker Upstream',
+      'Supervisor Pekerja Latar',
+    ]) {
+      expect(src.split(`name: '${nama}'`).length - 1).toBe(2);
+    }
+  });
+});
+
+describe('B-1130: "Mode Server Host" / "Mode Remote Client" / "Auto-Loader Shell Host"', () => {
+  it('CLIEnvBanner: nama mode server memakai padanan Indonesia', () => {
+    const src = baca('components/cli/CLIEnvBanner.tsx');
+    expect(src).not.toContain('Mode Server Host:');
+    expect(src).not.toContain('Mode Remote Client:');
+    expect(src).not.toContain('Auto-Loader');
+    expect(src).toContain('Mode Host Server:');
+    expect(src).toContain('Pemuatan-Otomatis Shell Host');
+    expect(src).toContain('dilengkapi <strong>Pemuatan-Otomatis</strong>');
+    // B-1639: "Mode Klien Remote:" PINDAH dari banner ke halaman
+    // Client — banner tidak lagi memuat konteks remote sama sekali.
+    // B-1640: frasa itu MATI bersama panel penjelasan yang dibuang
+    // Arpay — kini tidak ada di Client.tsx juga.
+    expect(src).not.toContain('Mode Klien Remote:');
+    expect(baca('pages/Client.tsx')).not.toContain('Mode Klien Remote:');
+  });
+});
+
+describe('B-1131: "Salin Snippet" menjadi "Salin Cuplikan"', () => {
+  it('CLIEnvBanner + Client: rujukan prosa memakai "Salin Cuplikan"', () => {
+    const src = baca('components/cli/CLIEnvBanner.tsx');
+    expect(src).not.toContain('Salin Snippet');
+    // B-1639: rujukan "Salin Cuplikan" konteks remote kini hidup di
+    // halaman Client (di banner lama ia berada di cabang remote).
+    const klien = baca('pages/Client.tsx');
+    expect(klien).not.toContain('Salin Snippet');
+    expect(klien).toContain('Salin Cuplikan');
+  });
+
+  it('QuickStartGuide: tombol + toast memakai "Cuplikan"', () => {
+    const src = baca('components/dashboard/QuickStartGuide.tsx');
+    expect(src).not.toContain('Salin Snippet');
+    expect(src).not.toContain('Snippet resep disalin');
+    expect(src).toContain('Salin Cuplikan');
+    expect(src).toContain('Cuplikan resep disalin.');
+  });
+
+  it('penjaga: pengenal kode snippet dipertahankan (bukan teks tampil)', () => {
+    // B-1639: pengenal 'laptop-snippet' pindah bersama perintah
+    // satu-barisnya ke halaman Client.
+    expect(baca('pages/Client.tsx')).toContain("'laptop-snippet'");
+    expect(baca('components/dashboard/QuickStartGuide.tsx')).toContain('handleCopyCodeSnippet');
+  });
+});
+
+describe('B-1137: "provisioning relay" menjadi "penyediaan relay"', () => {
+  it('Egress: deskripsi halaman memakai "penyediaan relay"', () => {
+    const src = baca('pages/Egress.tsx');
+    expect(src).not.toContain('provisioning relay');
+    expect(src).toContain('penyediaan relay dan uji koneksi');
+  });
+});
+
+// ---- Render (pustaka asli, tanpa mock API) ----
+
+const buatBudget = (overrides: Partial<Budget>): Budget => ({
+  id: 'b-1',
+  name: 'Anggaran Uji',
+  scope: 'global',
+  period: 'monthly',
+  max_spend_usd: '100.00',
+  spent_usd: '25.00',
+  alert_threshold: 80,
+  action: 'block',
+  period_start: '2026-09-01T00:00:00Z',
+  period_end: '2026-10-01T00:00:00Z',
+  enabled: true,
+  created_at: '2026-09-01T00:00:00Z',
+  updated_at: '2026-09-01T00:00:00Z',
+  ...overrides,
+});
+
+describe('B-1118 (render): BudgetCard menampilkan "Setel Ulang Bulanan" + "Setel Ulang Periode"', () => {
+  it('lencana + tombol + tooltip memakai padanan Indonesia', () => {
+    const noop = () => {};
+    render(
+      <BudgetCard
+        budget={buatBudget({})}
+        scopeDisplay={{ label: 'Global', isRaw: false }}
+        onToggle={noop}
+        onReset={noop}
+        onDelete={noop}
+      />,
+    );
+    expect(screen.getByText('Setel Ulang Bulanan')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Setel Ulang Periode' })).toBeInTheDocument();
+    expect(screen.getByTitle('Frekuensi siklus setel ulang: Bulanan')).toBeInTheDocument();
+    expect(screen.queryByText(/Reset Harian|Reset Bulanan|Reset Periode/)).not.toBeInTheDocument();
+  });
+});
+
+const propsFilterDasar = {
+  activeTab: 'all' as const,
+  onTabChange: vi.fn(),
+  search: 'gpt',
+  onSearchChange: vi.fn(),
+  onProviderFilterChange: vi.fn(),
+  providers: [],
+  onResetFilters: vi.fn(),
+};
+
+describe('B-1118 (render): RequestFilterBar menampilkan "Setel Ulang Filter"', () => {
+  it('tombol reset filter memakai aria-label + teks Indonesia', () => {
+    render(<RequestFilterBar {...propsFilterDasar} />);
+    expect(
+      screen.getByRole('button', { name: 'Setel ulang semua filter permintaan' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Setel Ulang Filter')).toBeInTheDocument();
+    expect(screen.queryByText('Reset Filter')).not.toBeInTheDocument();
+  });
+});
+
+describe('B-1118 (render): CreateBudgetDrawer menampilkan "Periode Setel Ulang"', () => {
+  it('label Select periode memakai padanan Indonesia', () => {
+    render(
+      <ToastProvider>
+        <CreateBudgetDrawer
+          isOpen={true}
+          onClose={vi.fn()}
+          onSubmit={vi.fn()}
+          apiKeys={[]}
+          models={[]}
+        />
+      </ToastProvider>,
+    );
+    expect(screen.getByText('Periode Setel Ulang')).toBeInTheDocument();
+    expect(screen.queryByText('Periode Reset')).not.toBeInTheDocument();
+  });
+});
+
+// Pola uiux19-baca-live.spec.tsx: kendalikan clipboard peramban agar
+// klaim "Tersalin!" hanya muncul bila salin sungguhan berhasil.
+let writeTextMock: ReturnType<typeof vi.fn>;
+const pasangClipboard = (impl: (teks: string) => Promise<void>) => {
+  writeTextMock = vi.fn(impl);
+  Object.defineProperty(window.navigator, 'clipboard', {
+    value: { writeText: writeTextMock },
+    configurable: true,
+  });
+  document.execCommand = vi.fn(() => false);
+};
+
+describe('B-1120 + B-1131 (render): QuickStartGuide memakai "cadangan cerdas" + "Salin Cuplikan"', () => {
+  it('kartu resep menampilkan "cadangan cerdas", bukan "fallback cerdas"', () => {
+    render(
+      <ToastProvider>
+        <QuickStartGuide onNavigate={vi.fn()} collapsed={false} onToggleCollapse={vi.fn()} />
+      </ToastProvider>,
+    );
+    expect(screen.getByText(/cadangan cerdas ke model unggulan/)).toBeInTheDocument();
+    expect(screen.queryByText(/fallback cerdas/)).not.toBeInTheDocument();
+  });
+
+  it('tombol salin resep: "Salin Cuplikan" → "Tersalin!" + toast "Cuplikan resep disalin"', async () => {
+    pasangClipboard(() => Promise.resolve());
+    render(
+      <ToastProvider>
+        <QuickStartGuide onNavigate={vi.fn()} collapsed={false} onToggleCollapse={vi.fn()} />
+      </ToastProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Coding Asisten/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Salin Cuplikan/ }));
+    expect(await screen.findByText('Tersalin!')).toBeInTheDocument();
+    expect(await screen.findByText(/Cuplikan resep disalin\./)).toBeInTheDocument();
+    expect(screen.queryByText(/Salin Snippet/)).not.toBeInTheDocument();
+  });
+});
+
+const propsBannerDasar = {
+  installedCount: 1,
+  totalCount: 3,
+  publicBaseURL: 'https://contoh.internal',
+  copiedKey: null,
+  onCopy: vi.fn(),
+  onOpenExportModal: vi.fn(),
+  onRefresh: vi.fn(),
+  refreshing: false,
+};
+
+describe('B-1130 + B-1131 (render): CLIEnvBanner memakai nama mode Indonesia', () => {
+  it('banner server: "Mode Host Server:" + "Pemuatan-Otomatis Shell Host"', () => {
+    render(<CLIEnvBanner {...propsBannerDasar} />);
+    expect(screen.getByText('Mode Host Server:')).toBeInTheDocument();
+    expect(screen.getByText('Pemuatan-Otomatis Shell Host')).toBeInTheDocument();
+    // "dilengkapi" + <strong>Pemuatan-Otomatis</strong> adalah dua simpul
+    // teks — cocokkan elemen strong-nya, bukan frasa lintas simpul.
+    expect(screen.getByText('Pemuatan-Otomatis')).toBeInTheDocument();
+    expect(screen.queryByText(/Mode Server Host|Auto-Loader/)).not.toBeInTheDocument();
+    // B-1639: tidak ada lagi konteks remote di banner ini.
+    expect(screen.queryByText(/Mode Klien Remote|Mode Remote Client|Salin Snippet/)).not.toBeInTheDocument();
+  });
+});

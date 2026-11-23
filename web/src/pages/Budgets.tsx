@@ -1,0 +1,684 @@
+import React, { useEffect, useRef, useState, useCallback } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { api } from '../api/client';
+import type { Budget, APIKey, Model, RateLimit } from '../types';
+import { Card } from '../components/common/Card';
+import { EmptyState } from '../components/common/EmptyState';
+import { Button } from '../components/common/Button';
+import { PageHeader } from '../components/common/PageHeader';
+import { Coins, Plus, Sparkles, Gauge, AlertCircle } from 'lucide-react';
+import { useToast } from '../context/ToastContext';
+import { QueryError } from '../components/common/QueryError';
+import { PenandaDataTerakhir } from '../components/common/PenandaDataTerakhir';
+import { PeringatanDaftarTerpotong } from '../components/common/PeringatanDaftarTerpotong';
+import {
+  type BudgetTab,
+  type BudgetFormData,
+  type RateLimitFormData,
+  getScopeDisplay,
+  getErrorMessage,
+  BudgetCard,
+  RateLimitCard,
+  CreateBudgetDrawer,
+  CreateRateLimitDrawer,
+} from '../components/budgets';
+
+export interface BudgetsProps {
+  initialTab?: BudgetTab;
+}
+
+export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
+  const { toast, confirmModal } = useToast();
+  const queryClient = useQueryClient();
+
+  // Halaman Kunci API membaca anggaran lewat React Query ['budgets']
+  // (staleTime 5 menit): mutasi di halaman ini WAJIB menginvalidasinya,
+  // kalau tidak lencana anggaran per kunci menampilkan data basi sampai
+  // lima menit (audit3 V-FJ-09). Daftar lokal halaman ini sendiri tetap
+  // dimuat ulang lewat loadData seperti biasa.
+  const segarkanCacheAnggaran = useCallback(() => {
+    void queryClient.invalidateQueries({ queryKey: ['budgets'] });
+  }, [queryClient]);
+  const [activeTab, setActiveTab] = useState<BudgetTab>(initialTab);
+  const [budgets, setBudgets] = useState<Budget[]>([]);
+  const [limits, setLimits] = useState<RateLimit[]>([]);
+  const [apiKeys, setApiKeys] = useState<APIKey[]>([]);
+  const [models, setModels] = useState<Model[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  // B-691 (Fase 35): keadaan basi PER SUMBER untuk daftar
+  // anggaran — loadError halaman berbagi dengan daftar limits,
+  // jadi gerbang toggle anggaran tidak boleh membaca loadError
+  // mentah (kegagalan limits akan membekukan anggaran yang
+  // segar). budgetsAdaRef mengingat apakah daftar lama tampil
+  // saat muatan terakhir gagal (loadData ber-deps [] tidak bisa
+  // membaca state budgets terkini dari closure-nya).
+  const budgetsAdaRef = useRef(false);
+  useEffect(() => {
+    budgetsAdaRef.current = budgets.length > 0;
+  }, [budgets]);
+  const [budgetsBasi, setBudgetsBasi] = useState(false);
+  // B-984: anggaran yang sedang ditoggle (PUT berjalan) — tombol
+  // toggle kartu itu nonaktif selama pending, mengikuti pola
+  // togglingProviderId di Providers.
+  const [togglingBudgetId, setTogglingBudgetId] = useState<string | null>(null);
+  // B-1072 (Putaran #20 K-02): anggaran yang sedang dihapus —
+  // pola B-1050: ref sinkron menahan klik kedua bahkan sebelum
+  // render ulang; state-nya menonaktifkan tombol Hapus kartu.
+  const [deletingBudgetId, setDeletingBudgetId] = useState<string | null>(null);
+  const deletingBudgetIdRef = useRef<string | null>(null);
+  // B-1090 (Putaran #21 K-01): anggaran yang sedang direset —
+  // pola B-1050/B-1072: ref sinkron menahan klik kedua bahkan sebelum
+  // render ulang; state-nya menonaktifkan tombol Reset kartu.
+  const [resettingBudgetId, setResettingBudgetId] = useState<string | null>(null);
+  const resettingBudgetIdRef = useRef<string | null>(null);
+  // B-713 (Fase 36): keadaan basi PER SUMBER untuk daftar
+  // limits — sejajar budgetsBasi; sebelumnya halaman ini tidak
+  // mencatat basi limits sama sekali sehingga Hapus limit
+  // tidak punya gerbang apa pun.
+  const limitsAdaRef = useRef(false);
+  useEffect(() => {
+    limitsAdaRef.current = limits.length > 0;
+  }, [limits]);
+  const [limitsBasi, setLimitsBasi] = useState(false);
+  // B-1072 (Putaran #20 K-02): aturan limit yang sedang dihapus —
+  // pola yang sama dengan hapus anggaran di halaman ini.
+  const [deletingLimitId, setDeletingLimitId] = useState<string | null>(null);
+  const deletingLimitIdRef = useRef<string | null>(null);
+  // Sumber referensi formulir (kunci/model) yang terpotong saat dimuat
+  // (sisa V-FF-28): pilihan cakupan anggaran/batas yang tidak terbaca
+  // utuh wajib menampilkan peringatan.
+  const [sumberTerpotong, setSumberTerpotong] = useState<string[]>([]);
+  // Sumber referensi (kunci/model) yang GAGAL dimuat (B-554) —
+  // terpisah dari penanda terpotong: label cakupan pada kartu dan
+  // pilihan target pada formulir diturunkan dari dua daftar ini,
+  // jadi kegagalan muatnya wajib berpenanda, bukan diam-diam
+  // memakai data terakhir (atau kosong) seolah terukur.
+  const [sumberGagal, setSumberGagal] = useState<string[]>([]);
+
+  // Drawer States
+  const [isCreateBudgetOpen, setIsCreateBudgetOpen] = useState(false);
+  const [budgetInitialValues, setBudgetInitialValues] = useState<Partial<BudgetFormData> | undefined>(undefined);
+
+  const [isCreateLimitOpen, setIsCreateLimitOpen] = useState(false);
+  const [limitInitialValues, setLimitInitialValues] = useState<Partial<RateLimitFormData> | undefined>(undefined);
+
+  useEffect(() => {
+    if (initialTab) {
+      setActiveTab(initialTab);
+    }
+  }, [initialTab]);
+
+  const loadData = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const [bRes, lRes, kRes, mRes] = await Promise.allSettled([
+        api.budgets.list(),
+        api.rateLimits.list(),
+        api.apiKeys.listAll(),
+        api.models.listAll(),
+      ]);
+
+      if (bRes.status === 'fulfilled' && bRes.value) {
+        setBudgets(bRes.value.items || []);
+      }
+      if (lRes.status === 'fulfilled' && lRes.value) {
+        setLimits(lRes.value.items || []);
+      }
+      if (kRes.status === 'fulfilled' && kRes.value) {
+        setApiKeys(kRes.value.items || []);
+      }
+      if (mRes.status === 'fulfilled' && mRes.value) {
+        setModels(mRes.value.items || []);
+      }
+
+      const terpotong: string[] = [];
+      if (kRes.status === 'fulfilled' && kRes.value?.terpotong) terpotong.push('kunci API');
+      if (mRes.status === 'fulfilled' && mRes.value?.terpotong) terpotong.push('model');
+      // B-1441: daftar anggaran & batas laju di halaman ini hanya membaca
+      // halaman pertama; next_cursor pada jawabannya berarti butir ke-51+
+      // tidak tampil. Dulu kursor itu gugur di tipe klien ({items} saja)
+      // sehingga pemotongan kedua sumber ini tidak pernah ditandai.
+      if (bRes.status === 'fulfilled' && bRes.value?.next_cursor) terpotong.push('anggaran');
+      if (lRes.status === 'fulfilled' && lRes.value?.next_cursor) terpotong.push('batas laju');
+      setSumberTerpotong(terpotong);
+
+      // B-554: kegagalan sumber sekunder dicatat per sumber pada
+      // muatan ini juga (sebelumnya ditelan: daftar lama bertahan
+      // tanpa penanda dan label cakupan dibaca sebagai terukur).
+      const gagal: string[] = [];
+      if (kRes.status === 'rejected') gagal.push('kunci API');
+      if (mRes.status === 'rejected') gagal.push('model');
+      setSumberGagal(gagal);
+
+      if (bRes.status === 'rejected') {
+        setLoadError(getErrorMessage(bRes.reason));
+      } else if (lRes.status === 'rejected') {
+        setLoadError(getErrorMessage(lRes.reason));
+      } else {
+        setLoadError(null);
+      }
+      // B-691: daftar anggaran basi hanya bila SUMBER ANGGARAN
+      // yang gagal sementara daftar lamanya tampil.
+      setBudgetsBasi(bRes.status === 'rejected' && budgetsAdaRef.current);
+      // B-713: hal yang sama untuk daftar limits.
+      setLimitsBasi(lRes.status === 'rejected' && limitsAdaRef.current);
+    } catch (err: unknown) {
+      setLoadError(getErrorMessage(err));
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadData();
+  }, [loadData]);
+
+  // Handler Anggaran
+  const handleResetBudget = async (id: string) => {
+    // B-713: reset adalah tulis destruktif atas kartu basi —
+    // gerbang lapis kedua di belakang tombol yang nonaktif.
+    if (budgetsBasi) return;
+    // B-1090 (Putaran #21 K-01): lapis 1 dipasang SEBELUM
+    // konfirmasi, pola B-1050 — reset kedua selagi konfirmasi/
+    // reset pertama berjalan tidak membuka konfirmasi tandingan
+    // dan tidak menerbitkan reset kedua.
+    if (resettingBudgetIdRef.current !== null) return;
+    resettingBudgetIdRef.current = id;
+    setResettingBudgetId(id);
+    try {
+      const ok = await confirmModal({
+        title: 'Setel Ulang Pemakaian Anggaran?',
+        message: 'Setel ulang pemakaian anggaran periode ini kembali ke nol? Tindakan ini akan membuka kembali akses jika sebelumnya terblokir.',
+        confirmText: 'Ya, Setel Ulang',
+        cancelText: 'Batal',
+        danger: true,
+      });
+      if (!ok) return;
+
+      await api.budgets.reset(id);
+      toast.success('Pemakaian anggaran periode ini berhasil disetel ulang ke nol.', 'Anggaran Disetel Ulang');
+      segarkanCacheAnggaran();
+      void loadData();
+    } catch (err: unknown) {
+      toast.error('Gagal menyetel ulang anggaran: ' + getErrorMessage(err));
+    } finally {
+      resettingBudgetIdRef.current = null;
+      setResettingBudgetId(null);
+    }
+  };
+
+  const handleToggleBudget = async (b: Budget) => {
+    // B-691: pertahanan lapis kedua di belakang tombol kartu
+    // yang nonaktif — tidak ada toggle atas kartu anggaran basi.
+    if (budgetsBasi) return;
+    // B-984: pertahanan lapis kedua di belakang tombol kartu yang
+    // nonaktif — tidak ada PUT toggle kedua atas anggaran yang sama
+    // selama PUT pertamanya berjalan.
+    if (togglingBudgetId === b.id) return;
+    setTogglingBudgetId(b.id);
+    try {
+      await api.budgets.toggle(b.id, !b.enabled);
+      toast.success(`Anggaran "${b.name}" ${!b.enabled ? 'diaktifkan' : 'dinonaktifkan'}.`, 'Status Anggaran Diubah');
+      segarkanCacheAnggaran();
+      void loadData();
+    } catch (err: unknown) {
+      toast.error('Gagal mengubah status anggaran: ' + getErrorMessage(err));
+    } finally {
+      setTogglingBudgetId(null);
+    }
+  };
+
+  const handleDeleteBudget = async (id: string) => {
+    // B-713: hapus atas kartu basi ditolak di lapis handler.
+    if (budgetsBasi) return;
+    // B-1072 (Putaran #20 K-02): lapis 1 dipasang SEBELUM
+    // konfirmasi, pola B-1050 — hapus kedua selagi konfirmasi/
+    // DELETE pertama berjalan tidak membuka konfirmasi tandingan
+    // dan tidak menerbitkan DELETE kedua.
+    if (deletingBudgetIdRef.current !== null) return;
+    deletingBudgetIdRef.current = id;
+    setDeletingBudgetId(id);
+    try {
+      const target = budgets.find((b) => b.id === id);
+      const confirmed = await confirmModal({
+        title: 'Hapus Alokasi Anggaran?',
+        message: target
+          ? `Apakah Anda yakin ingin menghapus alokasi anggaran "${target.name}"? Batas pengeluaran untuk target ini tidak akan berlaku lagi.`
+          : 'Apakah Anda yakin ingin menghapus alokasi anggaran ini? Batas pengeluaran untuk target ini tidak akan berlaku lagi.',
+        confirmText: 'Ya, Hapus Anggaran',
+        cancelText: 'Batal',
+        danger: true,
+      });
+      if (!confirmed) return;
+
+      await api.budgets.delete(id);
+      toast.success('Alokasi anggaran berhasil dihapus.', 'Anggaran Dihapus');
+      segarkanCacheAnggaran();
+      void loadData();
+    } catch (err: unknown) {
+      toast.error('Gagal menghapus anggaran: ' + getErrorMessage(err));
+    } finally {
+      deletingBudgetIdRef.current = null;
+      setDeletingBudgetId(null);
+    }
+  };
+
+  const handleCreateBudget = async (formData: BudgetFormData) => {
+    // B-1042 (Putaran #19): nama anggaran diperiksa di sini sebagai
+    // lapis kedua di belakang validasi drawer — dulu tidak diperiksa
+    // di lapis mana pun, jadi anggaran bernama kosong lolos ke API.
+    if (!formData.name.trim()) {
+      toast.error('Nama anggaran wajib diisi.', 'Data Anggaran Tidak Lengkap');
+      return { field: 'nama' as const, pesan: 'Nama anggaran wajib diisi.' };
+    }
+    // B-948: pesan validasi yang sama kini juga dikembalikan sebagai
+    // deskriptor agar drawer menampilkannya inline terasosiasi ke
+    // field-nya; toast tetap terpicu persis seperti sebelumnya.
+    const limit = Number(formData.max_spend_usd);
+    if (!Number.isFinite(limit) || limit <= 0) {
+      toast.error('Batas maksimal wajib angka lebih dari 0 USD.', 'Data Anggaran Tidak Lengkap');
+      return { field: 'batas' as const, pesan: 'Batas maksimal wajib angka lebih dari 0 USD.' };
+    }
+    if (!Number.isInteger(formData.alert_threshold) || formData.alert_threshold < 1 || formData.alert_threshold > 100) {
+      toast.error('Ambang peringatan wajib 1-100 persen.', 'Data Anggaran Tidak Lengkap');
+      return { field: 'ambang' as const, pesan: 'Ambang peringatan wajib 1-100 persen.' };
+    }
+    if (formData.scope !== 'global' && !formData.scope_id.trim()) {
+      const pesan = `Pilih target ${formData.scope === 'api_key' ? 'Kunci API' : 'Model'}.`;
+      toast.error(pesan, 'Data Anggaran Tidak Lengkap');
+      return { field: 'target' as const, pesan };
+    }
+    try {
+      await api.budgets.create({
+        name: formData.name.trim(),
+        scope: formData.scope,
+        scope_id: formData.scope === 'global' ? undefined : (formData.scope_id.trim() || undefined),
+        period: formData.period,
+        limit_usd: formData.max_spend_usd,
+        alert_threshold_pct: formData.alert_threshold,
+        action_on_exceed: formData.action,
+      });
+      setIsCreateBudgetOpen(false);
+      setBudgetInitialValues(undefined);
+      toast.success('Alokasi anggaran baru berhasil disimpan.', 'Anggaran Dibuat');
+      segarkanCacheAnggaran();
+      void loadData();
+    } catch (err: unknown) {
+      toast.error('Gagal membuat anggaran: ' + getErrorMessage(err));
+    }
+  };
+
+  // Handler Rate Limits
+  const handleCreateLimit = async (formData: RateLimitFormData) => {
+    const num = (v: number) => (Number.isFinite(v) ? v : 0);
+    const rpm = num(formData.requests_per_minute);
+    const tpm = num(formData.tokens_per_minute);
+    const rps = num(formData.requests_per_second);
+    if (rpm < 0 || tpm < 0 || rps < 0) {
+      toast.error('RPM/TPM/RPS tidak boleh negatif.', 'Data Anggaran Tidak Lengkap');
+      return { field: 'batas' as const, pesan: 'RPM/TPM/RPS tidak boleh negatif.' };
+    }
+    if (rpm === 0 && tpm === 0 && rps === 0) {
+      toast.error('Isi minimal satu batas (RPM/TPM/RPS) lebih dari 0.', 'Data Anggaran Tidak Lengkap');
+      return { field: 'batas' as const, pesan: 'Isi minimal satu batas (RPM/TPM/RPS) lebih dari 0.' };
+    }
+    const finalScopeId = formData.scope === 'global' ? 'global' : formData.scope_id.trim();
+    if (!finalScopeId) {
+      toast.error('Pilih atau masukkan target cakupan.', 'Data Anggaran Tidak Lengkap');
+      return { field: 'target' as const, pesan: 'Pilih atau masukkan target cakupan.' };
+    }
+    try {
+      await api.rateLimits.create({
+        ...formData,
+        scope_id: finalScopeId,
+        requests_per_minute: rpm,
+        tokens_per_minute: tpm,
+        requests_per_second: rps,
+      });
+      setIsCreateLimitOpen(false);
+      setLimitInitialValues(undefined);
+      toast.success('Aturan batas laju berhasil dibuat', 'Batas Laju Dibuat');
+      void loadData();
+    } catch (err: unknown) {
+      toast.error('Gagal membuat batas laju: ' + getErrorMessage(err));
+    }
+  };
+
+  const handleDeleteLimit = async (id: string) => {
+    // B-713: hapus limit atas daftar limits basi ditolak di
+    // lapis handler (keadaan basi per sumber limits).
+    if (limitsBasi) return;
+    // B-1072 (Putaran #20 K-02): lapis 1 dipasang SEBELUM
+    // konfirmasi, pola B-1050 — lihat handleDeleteBudget.
+    if (deletingLimitIdRef.current !== null) return;
+    deletingLimitIdRef.current = id;
+    setDeletingLimitId(id);
+    try {
+      const target = limits.find((l) => l.id === id);
+      const labelTarget = target
+        ? getScopeDisplay(target.scope, target.scope_id, apiKeys, models).label
+        : null;
+      const confirmed = await confirmModal({
+        title: 'Hapus Aturan Batas Laju?',
+        message: labelTarget
+          ? `Apakah Anda yakin ingin menghapus aturan batas laju untuk ${labelTarget}? Kebijakan cadangan bawaan akan berlaku.`
+          : 'Apakah Anda yakin ingin menghapus aturan pembatasan laju ini? Kebijakan cadangan bawaan akan berlaku.',
+        danger: true,
+        confirmText: 'Ya, Hapus Aturan',
+        cancelText: 'Batal',
+      });
+      if (!confirmed) return;
+
+      await api.rateLimits.delete(id);
+      toast.success('Aturan batas laju berhasil dihapus', 'Batas Laju Dihapus');
+      void loadData();
+    } catch (err: unknown) {
+      toast.error('Gagal menghapus: ' + getErrorMessage(err));
+    } finally {
+      deletingLimitIdRef.current = null;
+      setDeletingLimitId(null);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        description={
+          activeTab === 'budgets'
+            ? 'Batas Anggaran & Kendali Biaya — plafon pengeluaran per periode untuk seluruh gateway, per kunci API, atau per model.'
+            : 'Batas Laju Trafik — batas permintaan dan token per menit (RPM/TPM) untuk seluruh gateway atau per kunci API.'
+        }
+        actions={
+          activeTab === 'budgets' ? (
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => {
+                setBudgetInitialValues(undefined);
+                setIsCreateBudgetOpen(true);
+              }}
+              icon={<Plus className="w-4 h-4" />}
+              className="w-full sm:w-auto justify-center"
+            >
+              Alokasikan Anggaran
+            </Button>
+          ) : (
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => {
+                setLimitInitialValues(undefined);
+                setIsCreateLimitOpen(true);
+              }}
+              icon={<Plus className="w-4 h-4" />}
+              className="w-full sm:w-auto justify-center"
+            >
+              Tambah Batas Laju
+            </Button>
+          )
+        }
+      />
+
+      {/* Tab Switcher Pills */}
+      <div className="flex flex-wrap border-b border-border/80 gap-1" role="tablist">
+        <button
+          type="button"
+          role="tab"
+          id="tab-budgets"
+          aria-controls="panel-budgets"
+          aria-selected={activeTab === 'budgets'}
+          onClick={() => setActiveTab('budgets')}
+          className={`px-4 py-2.5 text-xs font-semibold rounded-t-lg transition-colors flex items-center gap-2 cursor-pointer ${
+            activeTab === 'budgets'
+              ? 'border-b-2 border-accent text-text-primary bg-bg-surface-2'
+              : 'text-text-muted hover:text-white hover:bg-bg-surface-2/40'
+          }`}
+        >
+          <Coins className="w-4 h-4 text-accent-text" />
+          <span>Batas Anggaran (USD)</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          id="tab-limits"
+          aria-controls="panel-limits"
+          aria-selected={activeTab === 'limits'}
+          onClick={() => setActiveTab('limits')}
+          className={`px-4 py-2.5 text-xs font-semibold rounded-t-lg transition-colors flex items-center gap-2 cursor-pointer ${
+            activeTab === 'limits'
+              ? 'border-b-2 border-accent text-text-primary bg-bg-surface-2'
+              : 'text-text-muted hover:text-white hover:bg-bg-surface-2/40'
+          }`}
+        >
+          <Gauge className="w-4 h-4 text-accent-text" />
+          <span>Batas Laju Trafik (RPM / TPM)</span>
+        </button>
+      </div>
+
+      {loadError && <QueryError message={loadError} onRetry={() => void loadData()} />}
+
+      {/* B-668: penanda "data terakhir" persisten standar B-650 —
+          QueryError di atas tidak menyatakan daftar anggaran/batas
+          di bawahnya adalah data terakhir saat muat ulang gagal. */}
+      {loadError != null && (budgets.length > 0 || limits.length > 0) && <PenandaDataTerakhir />}
+
+      {sumberTerpotong.length > 0 && (
+        <PeringatanDaftarTerpotong sumber={sumberTerpotong.join(', ')} className="mb-4" />
+      )}
+
+      {/* B-554: penanda kegagalan sumber referensi sekunder. */}
+      {sumberGagal.length > 0 && (
+        <div
+          role="alert"
+          className="mb-4 p-3.5 rounded-lg text-xs flex items-start gap-2.5 border bg-amber-500/10 text-amber-300 border-amber-500/30"
+        >
+          <AlertCircle className="w-4 h-4 shrink-0 text-amber-400 mt-0.5" />
+          <div className="flex-1">
+            Daftar referensi gagal dimuat: {sumberGagal.join(', ')}. Label cakupan dan pilihan
+            target pada formulir memakai data terakhir yang berhasil dimuat (atau kosong bila
+            belum pernah termuat), bukan keadaan terukur saat ini.
+          </div>
+        </div>
+      )}
+
+      {/* ===================== TAB 1: BATAS ANGGARAN (USD) ===================== */}
+      {activeTab === 'budgets' && (
+        <div role="tabpanel" id="panel-budgets" aria-labelledby="tab-budgets" className="space-y-6">
+          {isLoading ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" data-testid="budgets-loading-skeleton">
+              {[1, 2, 3].map((i) => (
+                <Card key={i} className="p-5 space-y-4 animate-pulse">
+                  <div className="flex items-center gap-3">
+                    <div className="w-9 h-9 rounded-full bg-bg-surface-2" />
+                    <div className="space-y-1.5 flex-1">
+                      <div className="h-4 bg-bg-surface-2 rounded w-1/2" />
+                      <div className="h-3 bg-bg-surface-2 rounded w-1/3" />
+                    </div>
+                  </div>
+                  <div className="h-2 bg-bg-surface-2 rounded-full" />
+                  <div className="space-y-2">
+                    <div className="h-3 bg-bg-surface-2 rounded w-3/4" />
+                    <div className="h-3 bg-bg-surface-2 rounded w-1/2" />
+                  </div>
+                </Card>
+              ))}
+            </div>
+          ) : loadError && budgets.length === 0 ? (
+            // W2-10: muat GAGAL + daftar kosong — bukan "belum ada
+            // anggaran", melainkan belum terukur. Teks netral sejajar
+            // pola B-410 Requests; QueryError di atas membawa rincian
+            // + tombol coba lagi. Cabang ini mencegah jatuh ke grid
+            // kosong tanpa penanda.
+            <div className="py-12 px-4 text-center space-y-3" data-testid="budgets-error-state">
+              <Coins className="w-8 h-8 mx-auto text-text-muted/40" aria-hidden="true" />
+              {/* B-865: judul blok keadaan = h3, sejajar judul keadaan Egress. */}
+              <h3 className="text-sm font-semibold text-text-primary">
+                Daftar anggaran belum dapat dimuat
+              </h3>
+              <p className="text-xs text-text-muted max-w-sm mx-auto">
+                Daftar anggaran belum terukur karena muatan gagal. Gunakan tombol coba lagi di pesan galat di atas.
+              </p>
+            </div>
+          ) : budgets.length === 0 && !loadError ? (
+            <EmptyState
+              data-testid="budgets-empty-state"
+              icon={<Coins className="w-5 h-5" />}
+              title="Belum Ada Anggaran yang Dialokasikan"
+              description="Tetapkan pagu pengeluaran inferensi USD (harian, mingguan, atau bulanan) untuk mencegah lonjakan biaya upstream tanpa terduga."
+              action={
+                <div className="flex flex-col sm:flex-row items-center justify-center gap-2">
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={() => {
+                      setBudgetInitialValues(undefined);
+                      setIsCreateBudgetOpen(true);
+                    }}
+                    icon={<Plus className="w-4 h-4" />}
+                  >
+                    Alokasikan Anggaran
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      setBudgetInitialValues({
+                        name: 'Pagu Dev Santai',
+                        scope: 'global',
+                        scope_id: '',
+                        period: 'monthly',
+                        max_spend_usd: '10.00',
+                        alert_threshold: 80,
+                        action: 'block',
+                      });
+                      setIsCreateBudgetOpen(true);
+                    }}
+                    icon={<Sparkles className="w-3.5 h-3.5 text-accent-text" />}
+                  >
+                    Template Dev $10/bln
+                  </Button>
+                </div>
+              }
+            />
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" data-testid="budgets-grid">
+              {budgets.map((b) => (
+                <BudgetCard
+                  key={b.id}
+                  budget={b}
+                  scopeDisplay={getScopeDisplay(b.scope, b.scope_id, apiKeys, models)}
+                  onToggle={handleToggleBudget}
+                  onReset={handleResetBudget}
+                  onDelete={handleDeleteBudget}
+                  toggleTerkunci={budgetsBasi}
+                  aksiTerkunci={budgetsBasi}
+                  isToggling={togglingBudgetId === b.id}
+                  isDeleting={deletingBudgetId === b.id}
+                  isResetting={resettingBudgetId === b.id}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ===================== TAB 2: BATAS LAJU TRAFIK (RATE LIMITS) ===================== */}
+      {activeTab === 'limits' && (
+        <div role="tabpanel" id="panel-limits" aria-labelledby="tab-limits" className="space-y-6">
+          {isLoading ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" data-testid="limits-loading-skeleton">
+              {[1, 2, 3].map((i) => (
+                <Card key={i} className="p-5 space-y-4 animate-pulse">
+                  <div className="flex items-center gap-3">
+                    <div className="w-9 h-9 rounded-full bg-bg-surface-2" />
+                    <div className="space-y-1.5 flex-1">
+                      <div className="h-4 bg-bg-surface-2 rounded w-1/2" />
+                      <div className="h-3 bg-bg-surface-2 rounded w-1/3" />
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <div className="h-3 bg-bg-surface-2 rounded w-3/4" />
+                    <div className="h-3 bg-bg-surface-2 rounded w-1/2" />
+                  </div>
+                </Card>
+              ))}
+            </div>
+          ) : loadError && limits.length === 0 ? (
+            // W2-10: cabang gagal+kosong yang sama untuk tab limits.
+            <div className="py-12 px-4 text-center space-y-3" data-testid="limits-error-state">
+              <Gauge className="w-8 h-8 mx-auto text-text-muted/40" aria-hidden="true" />
+              {/* B-865: judul blok keadaan = h3. */}
+              <h3 className="text-sm font-semibold text-text-primary">
+                Daftar batas laju belum dapat dimuat
+              </h3>
+              <p className="text-xs text-text-muted max-w-sm mx-auto">
+                Daftar batas laju belum terukur karena muatan gagal. Gunakan tombol coba lagi di pesan galat di atas.
+              </p>
+            </div>
+          ) : limits.length === 0 && !loadError ? (
+            <EmptyState
+              data-testid="limits-empty-state"
+              icon={<Gauge className="w-5 h-5" />}
+              title="Belum Ada Aturan Batas Laju"
+              description="Atur batas laju permintaan per menit (RPM) atau token per menit (TPM) terdistribusi via Redis sliding-window untuk melindungi stabilitas gateway."
+              action={
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => {
+                    setLimitInitialValues(undefined);
+                    setIsCreateLimitOpen(true);
+                  }}
+                  icon={<Plus className="w-4 h-4" />}
+                >
+                  Tambah Batas Laju
+                </Button>
+              }
+            />
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" data-testid="limits-grid">
+              {limits.map((l) => (
+                <RateLimitCard
+                  key={l.id}
+                  limit={l}
+                  scopeDisplay={getScopeDisplay(l.scope, l.scope_id, apiKeys, models)}
+                  onDelete={handleDeleteLimit}
+                  hapusTerkunci={limitsBasi}
+                  isDeleting={deletingLimitId === l.id}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Drawers */}
+      <CreateBudgetDrawer
+        isOpen={isCreateBudgetOpen}
+        onClose={() => {
+          setIsCreateBudgetOpen(false);
+          setBudgetInitialValues(undefined);
+        }}
+        onSubmit={handleCreateBudget}
+        apiKeys={apiKeys}
+        models={models}
+        initialValues={budgetInitialValues}
+        apiKeysGagal={sumberGagal.includes('kunci API')}
+        modelsGagal={sumberGagal.includes('model')}
+      />
+
+      <CreateRateLimitDrawer
+        isOpen={isCreateLimitOpen}
+        onClose={() => {
+          setIsCreateLimitOpen(false);
+          setLimitInitialValues(undefined);
+        }}
+        onSubmit={handleCreateLimit}
+        apiKeys={apiKeys}
+        initialValues={limitInitialValues}
+        apiKeysGagal={sumberGagal.includes('kunci API')}
+      />
+    </div>
+  );
+};

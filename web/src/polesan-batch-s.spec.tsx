@@ -1,0 +1,376 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { ToastProvider } from './context/ToastContext';
+import { RequestTableRow } from './components/requests/RequestTableRow';
+import { RequestCardMobile } from './components/requests/RequestCardMobile';
+import { RequestInspectorModal } from './components/requests/RequestInspectorModal';
+import { ProviderCard } from './components/providers/ProviderCard';
+import { CreateRuleDrawer } from './components/routing/CreateRuleDrawer';
+import { APIKeys } from './pages/APIKeys';
+import { formatTanggal, formatTanggalWaktu, formatWaktu } from './lib/formatWaktu';
+import type { APIKey, Provider, RequestLog } from './types';
+
+// Spec pengunci Batch Polesan S (Putaran Polesan UI/UX #4,
+// kandidat S-01..S-08). Setiap asersi menarget perilaku BARU:
+// di pohon pra-batch asersi-asersi ini GAGAL oleh asersi.
+
+const mockKeysList = vi.fn();
+const mockToggle = vi.fn();
+const mockModelsList = vi.fn();
+const mockBudgetsList = vi.fn();
+
+vi.mock('./api/client', () => {
+  class MockApiError extends Error {
+    status: number;
+    code: string;
+    constructor(status: number, code: string, message: string) {
+      super(message);
+      this.status = status;
+      this.code = code;
+    }
+  }
+  return {
+    ApiError: MockApiError,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      apiKeys: {
+        listAll: () => mockKeysList(),
+        toggle: (id: string, enabled: boolean) => mockToggle(id, enabled),
+        getAllowed: vi.fn(async () => ({ model_ids: [], provider_ids: [] })),
+        setAllowed: vi.fn(async () => ({})),
+        create: vi.fn(async () => ({})),
+        delete: vi.fn(async () => ({})),
+        rotate: vi.fn(async () => ({})),
+      },
+      models: { listAll: () => mockModelsList() },
+      budgets: { list: () => mockBudgetsList() },
+      providers: { listAll: vi.fn(async () => ({ items: [] })) },
+    },
+  };
+});
+
+const bacaSumber = (rel: string) => readFileSync(join(process.cwd(), 'src', rel), 'utf8');
+
+function semuaSumberNonSpec(dir: string): string[] {
+  const hasil: string[] = [];
+  for (const nama of readdirSync(dir)) {
+    const p = join(dir, nama);
+    if (statSync(p).isDirectory()) hasil.push(...semuaSumberNonSpec(p));
+    else if (/\.(tsx?|ts)$/.test(nama) && !nama.includes('.spec.')) hasil.push(p);
+  }
+  return hasil;
+}
+
+// Fixture waktu RELATIF terhadap waktu jalan uji (S-01): hari ini
+// pukul 08.15.00 lokal dan 7 hari lalu pukul yang sama.
+function pukul815(d: Date): string {
+  const x = new Date(d);
+  x.setHours(8, 15, 0, 0);
+  return x.toISOString();
+}
+const hariIni815 = pukul815(new Date());
+const tujuhHariLalu = new Date();
+tujuhHariLalu.setDate(tujuhHariLalu.getDate() - 7);
+const lama815 = pukul815(tujuhHariLalu);
+
+const buatRequest = (overrides: Partial<RequestLog>): RequestLog => ({
+  id: 'req-1',
+  request_id: 'req-uuid-1',
+  provider_id: 'openai-main',
+  provider_name: 'OpenAI Production',
+  model_id: 'gpt-4o',
+  requested_model: 'gpt-4o',
+  status_code: 200,
+  duration_ms: 180,
+  prompt_tokens: 150,
+  completion_tokens: 200,
+  total_tokens: 350,
+  cost_usd: '0.000700',
+  client_ip: '192.168.1.10',
+  is_stream: false,
+  created_at: lama815,
+  ...overrides,
+});
+
+// ---------------------------------------------------------------- S-01
+describe('S-01 — Permintaan menampilkan tanggal', () => {
+  it('baris tabel 7 hari lalu menampilkan tanggal penuh (formatter Log Audit)', () => {
+    render(
+      <table>
+        <tbody>
+          <RequestTableRow request={buatRequest({})} onInspect={() => {}} />
+        </tbody>
+      </table>,
+    );
+    expect(screen.getByText(formatTanggalWaktu(lama815))).toBeTruthy();
+  });
+
+  it('baris tabel hari ini tetap jam saja', () => {
+    render(
+      <table>
+        <tbody>
+          <RequestTableRow
+            request={buatRequest({ created_at: hariIni815 })}
+            onInspect={() => {}}
+          />
+        </tbody>
+      </table>,
+    );
+    expect(screen.getByText(formatWaktu(hariIni815))).toBeTruthy();
+    expect(screen.queryByText(formatTanggalWaktu(hariIni815))).toBeNull();
+  });
+
+  it('modal inspektur memuat bidang Waktu bertanggal penuh berdetik', () => {
+    render(
+      <ToastProvider>
+        <RequestInspectorModal
+          isOpen
+          onClose={() => {}}
+          request={buatRequest({})}
+          events={[]}
+          payload={null}
+          error={null}
+        />
+      </ToastProvider>,
+    );
+    expect(screen.getByText('Waktu')).toBeTruthy();
+    expect(
+      screen.getByText(`${formatTanggal(lama815)}, ${formatWaktu(lama815)}`),
+    ).toBeTruthy();
+  });
+
+  it('kartu ponsel memakai formatter terpusat (bertahun)', () => {
+    render(<RequestCardMobile request={buatRequest({})} onInspect={() => {}} />);
+    expect(
+      screen.getByText(`${formatTanggal(lama815)}, ${formatWaktu(lama815)}`),
+    ).toBeTruthy();
+  });
+});
+
+// ---------------------------------------------------------------- S-02 (sapuan sumber)
+describe('S-02 — pola teks dialog konfirmasi', () => {
+  it('dialog hapus anggaran menyebut nama + batas laju berjudul tanya bernama cakupan', () => {
+    const isi = bacaSumber('pages/Budgets.tsx');
+    expect(isi).toContain('menghapus alokasi anggaran "${target.name}"');
+    expect(isi).toContain("title: 'Hapus Aturan Batas Laju?'");
+    expect(isi).toContain('menghapus aturan batas laju untuk ${labelTarget}');
+  });
+
+  it('dialog hapus aturan berjudul tanya dan menyebut nama aturan', () => {
+    const isi = bacaSumber('pages/RoutingRules.tsx');
+    expect(isi).toContain("title: 'Hapus Aturan Routing?'");
+    expect(isi).toContain('menghapus aturan perutean "${target.name}"');
+  });
+
+  it('label konfirmasi pengguna/webhook/penyedia berawalan Ya', () => {
+    expect(bacaSumber('pages/Users.tsx')).toContain(
+      "status === 'active' ? 'Ya, Aktifkan' : 'Ya, Nonaktifkan'",
+    );
+    expect(bacaSumber('pages/Webhooks.tsx')).toContain("confirmText: 'Ya, Hapus'");
+    expect(bacaSumber('pages/Providers.tsx')).toContain(
+      "confirmText: 'Ya, Hapus Permanen'",
+    );
+  });
+});
+
+// ---------------------------------------------------------------- S-03
+const buatKunci = (overrides: Partial<APIKey>): APIKey => ({
+  id: 'key-1',
+  name: 'Kunci Uji',
+  masked_key: 'sk-****1234',
+  scopes: ['inference'],
+  allowed_models: [],
+  allowed_providers: [],
+  enabled: true,
+  created_at: new Date().toISOString(),
+  updated_at: new Date().toISOString(),
+  ...overrides,
+});
+
+function renderKunci() {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={qc}>
+      <ToastProvider>
+        <APIKeys />
+      </ToastProvider>
+    </QueryClientProvider>,
+  );
+}
+
+describe('S-03 — Nonaktifkan Kunci API memakai dialog', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockToggle.mockResolvedValue({});
+    mockModelsList.mockResolvedValue({ items: [] });
+    mockBudgetsList.mockResolvedValue({ items: [] });
+  });
+
+  it('menonaktifkan meminta konfirmasi SEBELUM PUT; Ya -> PUT terkirim', async () => {
+    mockKeysList.mockResolvedValue({ items: [buatKunci({})] });
+    renderKunci();
+    fireEvent.click(await screen.findByRole('button', { name: 'Nonaktifkan kunci API Kunci Uji' }));
+    expect(await screen.findByText('Nonaktifkan Kunci API?')).toBeTruthy();
+    expect(mockToggle).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Ya, Nonaktifkan' }));
+    await waitFor(() => expect(mockToggle).toHaveBeenCalledTimes(1));
+    expect(mockToggle).toHaveBeenCalledWith('key-1', false);
+  });
+
+  it('membatalkan dialog tidak mengirim PUT', async () => {
+    mockKeysList.mockResolvedValue({ items: [buatKunci({})] });
+    renderKunci();
+    fireEvent.click(await screen.findByRole('button', { name: 'Nonaktifkan kunci API Kunci Uji' }));
+    expect(await screen.findByText('Nonaktifkan Kunci API?')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Batal' }));
+    await waitFor(() =>
+      expect(screen.queryByText('Nonaktifkan Kunci API?')).toBeNull(),
+    );
+    expect(mockToggle).not.toHaveBeenCalled();
+  });
+
+  it('mengaktifkan kembali tetap langsung tanpa dialog', async () => {
+    mockKeysList.mockResolvedValue({ items: [buatKunci({ enabled: false })] });
+    renderKunci();
+    fireEvent.click(await screen.findByRole('button', { name: 'Aktifkan kunci API Kunci Uji' }));
+    await waitFor(() => expect(mockToggle).toHaveBeenCalledTimes(1));
+    expect(mockToggle).toHaveBeenCalledWith('key-1', true);
+    expect(screen.queryByText('Nonaktifkan Kunci API?')).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------- S-04 (sapuan sumber)
+describe('S-04 — toast sukses satu struktur berjudul', () => {
+  it('judul Kelas A/B hadir di berkasnya; judul Inggris hilang', () => {
+    const pasangan: Array<[string, string]> = [
+      ['pages/Users.tsx', "'Pengguna Dibuat'"],
+      ['pages/Users.tsx', "'Pengguna Dihapus'"],
+      ['pages/Users.tsx', "'Kata Sandi Disetel Ulang'"],
+      ['pages/Providers.tsx', "'Penyedia Dihapus'"],
+      ['pages/Providers.tsx', "'Disalin'"],
+      ['pages/Providers.tsx', "'Probe Selesai'"],
+      ['components/providers/CredentialsTab.tsx', "'Token Diperbarui'"],
+      ['components/providers/AddModelModal.tsx', "'Model Ditambahkan'"],
+      ['pages/Webhooks.tsx', "'Webhook Dibuat'"],
+      ['pages/Webhooks.tsx', "'Uji Webhook Terkirim'"],
+      ['components/routing/CreateRuleDrawer.tsx', "'Aturan Dibuat'"],
+      ['pages/RoutingRules.tsx', "'Aturan Dihapus'"],
+      ['pages/Budgets.tsx', "'Batas Laju Dibuat'"],
+      ['pages/APIKeys.tsx', "'Cakupan Kunci Diperbarui'"],
+      ['pages/Settings.tsx', "'Basis Data Dipulihkan'"],
+      ['components/apikeys/APIKeyCard.tsx', "'Disalin'"],
+      ['pages/Login.tsx', "'Disalin'"],
+    ];
+    for (const [berkas, judul] of pasangan) {
+      expect(bacaSumber(berkas), `${berkas} memuat ${judul}`).toContain(judul);
+    }
+    expect(bacaSumber('pages/APIKeys.tsx')).not.toContain("'API Key Dibuat'");
+    expect(bacaSumber('pages/APIKeys.tsx')).toContain("'Kunci API Dibuat'");
+  });
+});
+
+// ---------------------------------------------------------------- S-05
+describe('S-05 — title teks penuh pada nama terpotong', () => {
+  it('nama panjang kartu penyedia membawa title = nama penuh', () => {
+    const namaPanjang = 'Penyedia ' + 'X'.repeat(58);
+    const provider = {
+      id: 'p1',
+      name: namaPanjang,
+      display_name: namaPanjang,
+      kind: 'custom',
+      base_url: 'https://example.com',
+      enabled: true,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    } as unknown as Provider;
+    render(
+      <ProviderCard
+        provider={provider}
+        isCustom
+        onOpenDrawer={() => {}}
+        onProbe={() => {}}
+        onQuickAddAccount={() => {}}
+        onCopyBaseUrl={() => {}}
+        onToggle={() => {}}
+      />,
+    );
+    const judul = screen.getByRole('heading', { name: namaPanjang });
+    expect(judul.getAttribute('title')).toBe(namaPanjang);
+  });
+
+  it('nama model dan banner penyedia membawa title (sapuan sumber)', () => {
+    expect(bacaSumber('components/providers/ModelsTab.tsx')).toContain(
+      'title={model.upstream_model_name}',
+    );
+    const modal = bacaSumber('components/providers/CreateProviderModal.tsx');
+    expect(modal).toContain('Sudah Terdaftar`}');
+    expect(modal).toContain('Provider sudah ada di sistem (${');
+  });
+});
+
+// ---------------------------------------------------------------- S-06
+describe('S-06 — fokus awal drawer Aturan pada tombol tutup', () => {
+  it('fokus awal = tombol Tutup panel; urutan DOM mengikuti urutan visual', async () => {
+    render(
+      <ToastProvider>
+        <CreateRuleDrawer
+          isOpen
+          onClose={() => {}}
+          models={[]}
+          providers={[]}
+          onSuccess={() => {}}
+        />
+      </ToastProvider>,
+    );
+    const tutup = await screen.findByRole('button', { name: 'Tutup panel' });
+    await waitFor(() => expect(document.activeElement).toBe(tutup));
+    const mode = screen.getByRole('button', { name: /Model Saja/ });
+    const nama = screen.getByLabelText(/Nama Aturan/);
+    const simpan = screen.getByRole('button', { name: 'Simpan Aturan' });
+    const posisi = (a: Node, b: Node) =>
+      a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING;
+    expect(posisi(tutup, mode)).toBeTruthy();
+    expect(posisi(mode, nama)).toBeTruthy();
+    expect(posisi(nama, simpan)).toBeTruthy();
+  });
+
+  it('Drawer membawa prop opt-in dan kedua drawer Aturan mengaktifkannya', () => {
+    expect(bacaSumber('components/common/Drawer.tsx')).toContain(
+      'fokusAwalPadaTutup',
+    );
+    expect(bacaSumber('components/routing/CreateRuleDrawer.tsx')).toContain(
+      'fokusAwalPadaTutup',
+    );
+    expect(bacaSumber('components/routing/EditRuleDrawer.tsx')).toContain(
+      'fokusAwalPadaTutup',
+    );
+  });
+});
+
+// ---------------------------------------------------------------- S-07 + S-08 (sapuan sumber global)
+describe('S-07/S-08 — sapuan sumber global', () => {
+  it('tidak ada sisa label "Coba lagi" huruf kecil di sumber non-spec', () => {
+    const berkas = semuaSumberNonSpec(join(process.cwd(), 'src'));
+    const pelanggar = berkas.filter((p) =>
+      readFileSync(p, 'utf8').includes('Coba lagi'),
+    );
+    expect(pelanggar).toEqual([]);
+  });
+
+  it('tidak ada glif ⚙️ tersisa; toggle Aturan memakai ikon Settings', () => {
+    const berkas = semuaSumberNonSpec(join(process.cwd(), 'src'));
+    const pelanggar = berkas.filter((p) =>
+      readFileSync(p, 'utf8').includes('\u2699'),
+    );
+    expect(pelanggar).toEqual([]);
+    const buat = bacaSumber('components/routing/CreateRuleDrawer.tsx');
+    expect(buat).toContain('Settings,');
+    expect(buat).toContain(
+      'Pengaturan Lanjutan (Coba Lagi, Prioritas & Circuit Breaker)',
+    );
+  });
+});

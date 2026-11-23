@@ -1,0 +1,257 @@
+import React from 'react';
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen, fireEvent } from '@testing-library/react';
+import { CreateProviderModal } from './CreateProviderModal';
+import { KNOWN_PROVIDERS } from './ProviderIcons';
+import type { api as ApiClient } from '../../api/client';
+
+// B-488: modal buat provider menerima gerbang galat sumbernya —
+// saat daftar provider/pool gagal dimuat, modal tidak boleh
+// bekerja atas daftar kosong-palsu (validasi nama ganda dan
+// pencocokan pool belum terukur): banner tampil dan simpan mati.
+
+vi.mock('focus-trap-react', () => ({
+  default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+}));
+
+// Modal memanggil useToast sendiri (di luar prop toast).
+vi.mock('../../context/ToastContext', () => ({
+  useToast: () => ({
+    toast: { success: vi.fn(), error: vi.fn(), warn: vi.fn(), info: vi.fn() },
+    confirmModal: vi.fn(async () => true),
+  }),
+}));
+
+const toastStub = {
+  success: vi.fn(),
+  error: vi.fn(),
+  warn: vi.fn(),
+  info: vi.fn(),
+};
+
+function renderModal(tambahan: Partial<React.ComponentProps<typeof CreateProviderModal>> = {}) {
+  return render(
+    <CreateProviderModal
+      isOpen={true}
+      onClose={vi.fn()}
+      selectedPreset={null}
+      providers={[]}
+      egressPools={[]}
+      loadData={vi.fn(async () => undefined)}
+      handleOpenDrawer={vi.fn()}
+      toast={toastStub}
+      api={{} as unknown as typeof ApiClient}
+      {...tambahan}
+    />
+  );
+}
+
+describe('CreateProviderModal — gerbang galat sumber (B-488)', () => {
+  it('daftar provider gagal → banner belum-terukur tampil dan simpan nonaktif', () => {
+    renderModal({ isProvidersError: true });
+    expect(screen.getByText(/pemeriksaan nama ganda dan pilihan pool di bawah belum terukur/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Daftarkan Provider/ })).toBeDisabled();
+  });
+
+  it('daftar pool gagal → simpan nonaktif juga', () => {
+    renderModal({ isPoolsError: true });
+    expect(screen.getByText(/daftar egress pool/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Daftarkan Provider/ })).toBeDisabled();
+  });
+
+  it('kedua sumber sehat → tidak ada banner dan simpan aktif', () => {
+    renderModal();
+    expect(screen.queryByText(/belum terukur, bukan daftar kosong/)).toBeNull();
+    expect(screen.getByRole('button', { name: /Daftarkan Provider/ })).not.toBeDisabled();
+  });
+});
+
+// B-827: label "Jalur Keluar" wajib terasosiasi ke Select-nya —
+// getByLabelText hanya menemukan kontrol bila pasangan htmlFor/id
+// benar (sebelumnya label tanpa htmlFor dan Select tanpa id).
+describe('CreateProviderModal — asosiasi label Jalur Keluar (B-827)', () => {
+  it('label Jalur Keluar terhubung ke tombol Select provider-egress', () => {
+    renderModal();
+    const kontrol = screen.getByLabelText(/Jalur Keluar \(Egress Proxy\) Opsional/);
+    expect(kontrol.id).toBe('provider-egress');
+  });
+});
+
+// B-825: pada lebar kecil grid chip preset 4 kolom memotong label
+// "Google Gemini" dan "Google Antigravity" menjadi "Google ..." yang
+// sama persis (terbukti di peramban perangkat) — grid 3 kolom di bawah
+// sm. Lanjutan Putaran Bersih UI/UX #1 (B-825 dibuka kembali + B-833):
+// render desktop 1920px membuktikan 7 kolom di sm+ tetap memotong
+// label yang sama ("Google …" ×2, "Ollama …") dan kartu pemilih
+// memotong "Kustom Manual" menjadi "Custom Man..." — kini sm+ 4
+// kolom dan SEMUA label preset (chip + kartu pemilih + kartu kustom)
+// membungkus line-clamp-2, bukan truncate.
+describe('CreateProviderModal — grid chip preset (B-825)', () => {
+  it('grid chip memakai 3 kolom di layar kecil dan 4 di sm+ (bukan 7)', () => {
+    renderModal();
+    const chipGemini = screen.getByRole('button', { name: 'Pilih preset Google Gemini' });
+    const chipAntigravity = screen.getByRole('button', { name: 'Pilih preset Google Antigravity' });
+    const grid = chipGemini.parentElement;
+    expect(grid).not.toBeNull();
+    expect(chipAntigravity.parentElement).toBe(grid);
+    expect(grid!.classList.contains('grid-cols-3')).toBe(true);
+    expect(grid!.classList.contains('sm:grid-cols-4')).toBe(true);
+    expect(grid!.classList.contains('sm:grid-cols-7')).toBe(false);
+  });
+
+  it('label chip preset membungkus dua baris (line-clamp-2), bukan truncate', () => {
+    renderModal();
+    for (const nama of ['Google Gemini', 'Google Antigravity']) {
+      const chip = screen.getByRole('button', { name: `Pilih preset ${nama}` });
+      const label = Array.from(chip.querySelectorAll('span')).find(
+        (s) => s.textContent === nama,
+      );
+      expect(label).toBeDefined();
+      expect(label!.classList.contains('line-clamp-2')).toBe(true);
+      expect(label!.classList.contains('truncate')).toBe(false);
+    }
+  });
+
+  it('B-833: label kartu pemilih penuh + kartu Kustom Manual membungkus, bukan truncate', () => {
+    renderModal();
+    // Panel pemilih bisa mulai terbuka (selectedPreset null) atau
+    // tertutup — buka hanya bila kartu kustom belum tampil.
+    let kartuKustom = screen.queryByRole('button', { name: 'Pilih Kustom Manual Provider' });
+    if (!kartuKustom) {
+      fireEvent.click(screen.getByRole('button', { name: 'Lihat semua preset' }));
+      kartuKustom = screen.getByRole('button', { name: 'Pilih Kustom Manual Provider' });
+    }
+    const labelKustom = Array.from(kartuKustom.querySelectorAll('span')).find(
+      (s) => s.textContent === 'Kustom Manual',
+    );
+    expect(labelKustom).toBeDefined();
+    expect(labelKustom!.classList.contains('line-clamp-2')).toBe(true);
+    expect(labelKustom!.classList.contains('truncate')).toBe(false);
+    // Seluruh label di panel pemilih tidak ada yang truncate lagi.
+    const panel = kartuKustom.parentElement!;
+    for (const span of Array.from(panel.querySelectorAll('span'))) {
+      expect(span.classList.contains('truncate')).toBe(false);
+    }
+  });
+});
+
+describe('CreateProviderModal — disclosure preset & lanjutan (B-859)', () => {
+  it('pemicu pemilih preset membawa aria-expanded yang mengikuti state', () => {
+    renderModal();
+    // Panel pemilih dapat mulai terbuka atau tertutup bergantung
+    // state awal; yang dikunci adalah atributnya hidup dan terikat.
+    const pemicu = screen.getByRole('button', {
+      name: /Lihat semua preset|Sembunyikan preset/,
+    });
+    const awal = pemicu.getAttribute('aria-expanded');
+    expect(awal === 'true' || awal === 'false').toBe(true);
+    fireEvent.click(pemicu);
+    expect(pemicu).toHaveAttribute('aria-expanded', awal === 'true' ? 'false' : 'true');
+  });
+
+  it('pemicu Pengaturan Lanjutan membawa aria-expanded yang mengikuti state', () => {
+    renderModal({ selectedPreset: KNOWN_PROVIDERS[0] });
+    const pemicu = screen.getByRole('button', {
+      name: /Tampilkan Pengaturan Lanjutan|Sembunyikan Pengaturan Lanjutan/,
+    });
+    expect(pemicu).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(pemicu);
+    expect(pemicu).toHaveAttribute('aria-expanded', 'true');
+  });
+});
+
+describe('CreateProviderModal — penanda wajib label preset (B-916)', () => {
+  it('label Nama Label di Route-X berasterisk menyamai Base URL seformulirnya', () => {
+    renderModal({ selectedPreset: KNOWN_PROVIDERS[0] });
+    expect(screen.getByText('Nama Label di Route-X *')).toBeInTheDocument();
+  });
+});
+
+// B-945 (Putaran Bersih UI/UX #16): pesan validasi per-field
+// validasiProviderBaru + token pool wajib tampil sebagai galat inline
+// terasosiasi ke field-nya (pola B-812/B-926) — bukan toast saja.
+// Pesan persis pesan toast lama.
+describe('CreateProviderModal — galat inline per field (B-945)', () => {
+  it('nama teknis kosong → galat terhubung ke provider-unique-id', async () => {
+    renderModal();
+    const nama = screen.getByLabelText(/ID Unik/);
+    // Modal tanpa preset mengisi awal 'custom-provider' — kosongkan
+    // dulu agar validasi nama yang terpicu.
+    fireEvent.change(nama, { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: /Daftarkan Provider/ }));
+    const galat = await screen.findByText('Nama teknis provider wajib diisi.');
+    expect(galat.id).toBe('provider-unique-id-galat');
+    expect(galat).toHaveAttribute('role', 'alert');
+    expect(nama).toHaveAttribute('aria-invalid', 'true');
+    expect(nama.getAttribute('aria-describedby')).toContain('provider-unique-id-galat');
+  });
+
+  it('base URL bukan URL → galat terhubung ke provider-base-url', async () => {
+    renderModal();
+    fireEvent.change(screen.getByLabelText(/ID Unik/), { target: { value: 'provider-uji' } });
+    fireEvent.change(screen.getByLabelText(/Nama Tampilan/), { target: { value: 'Provider Uji' } });
+    const baseUrl = screen.getByLabelText(/Base URL/);
+    fireEvent.change(baseUrl, { target: { value: 'bukan url' } });
+    fireEvent.click(screen.getByRole('button', { name: /Daftarkan Provider/ }));
+    const galat = await screen.findByText(/bukan URL yang valid/);
+    expect(galat.id).toBe('provider-base-url-galat');
+    expect(galat).toHaveAttribute('role', 'alert');
+    expect(baseUrl).toHaveAttribute('aria-invalid', 'true');
+    expect(baseUrl.getAttribute('aria-describedby')).toContain('provider-base-url-galat');
+  });
+
+  it('mode pool: token kosong → galat terhubung ke quick-api-key', async () => {
+    const existing = {
+      id: 'prov-openai',
+      name: 'openai',
+      display_name: 'OpenAI',
+      kind: 'openai',
+      base_url: 'https://api.openai.com/v1',
+      enabled: true,
+      created_at: '2026-01-01T00:00:00Z',
+      updated_at: '2026-01-01T00:00:00Z',
+    } as unknown as import('../../types').Provider;
+    renderModal({ selectedPreset: KNOWN_PROVIDERS[0], providers: [existing] });
+    const token = await screen.findByLabelText(/Secret API Key/);
+    fireEvent.click(screen.getByRole('button', { name: /Tambahkan ke Pool/ }));
+    const galat = await screen.findByText('Token, URL redirect, atau API Key wajib diisi');
+    expect(galat.id).toBe('quick-api-key-galat');
+    expect(galat).toHaveAttribute('role', 'alert');
+    expect(token).toHaveAttribute('aria-invalid', 'true');
+    expect(token.getAttribute('aria-describedby')).toContain('quick-api-key-galat');
+  });
+});
+
+// B-1001 (Putaran Bersih UI/UX #17, Lane 5 K-01): hasil uji socket
+// tiba asinkron dan handleTestSocket TIDAK memakai toast — wadah
+// hasilnya wajib live region sopan (role="status" +
+// aria-live="polite", pola B-968) agar terumumkan ke AT.
+describe('CreateProviderModal — live region hasil uji socket (B-1001)', () => {
+  const presetOllama = KNOWN_PROVIDERS.find((p) => p.id === 'ollama');
+
+  it('hasil uji socket sukses berada di role=status aria-live=polite', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true })));
+    try {
+      renderModal({ selectedPreset: presetOllama ?? null });
+      fireEvent.click(screen.getByRole('button', { name: 'Uji respons socket server lokal' }));
+      const hasil = await screen.findByText(/Tersambung \(\d+ ms\)/);
+      expect(hasil).toHaveAttribute('role', 'status');
+      expect(hasil).toHaveAttribute('aria-live', 'polite');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('hasil uji socket gagal juga berada di live region yang sama', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false })));
+    try {
+      renderModal({ selectedPreset: presetOllama ?? null });
+      fireEvent.click(screen.getByRole('button', { name: 'Uji respons socket server lokal' }));
+      const hasil = await screen.findByText('Gagal tersambung ke socket');
+      expect(hasil).toHaveAttribute('role', 'status');
+      expect(hasil).toHaveAttribute('aria-live', 'polite');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});

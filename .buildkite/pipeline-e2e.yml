@@ -1,0 +1,86 @@
+# Pipeline Buildkite e2e TERJADWAL — Route-X (cutover 19 Nov 2026).
+#
+# Berkas ini diunggah oleh step bootstrap pipeline `route-x-e2e` di
+# Buildkite (queue hosted linux-medium). Isi: rantai Playwright penuh
+# melawan instance goresan dari pohon yang sama (B-1458) — e2e-web ->
+# e2e-bin -> e2e — dipisah dari pipeline gerbang `route-x`
+# (.buildkite/pipeline.yml) sesuai keputusan Arpay 18 Nov 2026: e2e
+# berjalan pada JADWAL MINGGUAN (cron 0 3 * * 1, Asia/Makassar, ref main)
+# + pemicu manual, BUKAN sebagai gerbang MR.
+#
+# Terbukti hijau penuh pada build spike #9 (18 Nov 2026): 227 tes —
+# 221 lulus, 6 skip by design, 0 gagal; step e2e ±500 dtk.
+#
+# Catatan warisan spike yang berlaku juga di sini:
+# - Checkout per-step memakai checkout.ssh_secret routex_gitlab_deploy_key
+#   (deploy key GitLab 22077160); fail-closed bila secret tidak ada.
+# - Semua $ di blok command ditulis $$ (interpolasi upload pipeline).
+# - Glob unduh artefak "dir/*" + "dir/**/*" berpasangan: pola tunggal
+#   melewatkan berkas tepat di akar dir/; unduh rekursif yang sah kosong
+#   diganjar || true karena nol artefak berakibat fatal bagi
+#   buildkite-agent, sedangkan pola akar tetap fatal bila kosong.
+
+steps:
+  - label: "e2e-web — build web untuk instance goresan"
+    key: e2e-web
+    agents:
+      queue: linux-medium
+    checkout:
+      ssh_secret: "routex_gitlab_deploy_key"
+    timeout_in_minutes: 15
+    command: |
+      set -e
+      docker run --rm -v "$$BUILDKITE_BUILD_CHECKOUT_PATH:/work" -w /work/web -e npm_config_cache=/work/.npm node:24 bash -ec 'npm ci && npm run build'
+      buildkite-agent artifact upload "web/dist/**/*"
+
+  - label: "e2e-bin — build biner gateway dengan web/dist tertanam"
+    key: e2e-bin
+    agents:
+      queue: linux-medium
+    checkout:
+      ssh_secret: "routex_gitlab_deploy_key"
+    depends_on:
+      - e2e-web
+    timeout_in_minutes: 20
+    command: |
+      set -e
+      buildkite-agent artifact download "web/dist/*" .
+      buildkite-agent artifact download "web/dist/**/*" . || true
+      docker run --rm -v "$$BUILDKITE_BUILD_CHECKOUT_PATH:/work" -w /work golang:1.27.4 bash -e /work/.buildkite/e2e-bin.sh
+      buildkite-agent artifact upload "e2e-bin/**/*"
+
+  - label: "e2e — Playwright melawan instance goresan (B-1458)"
+    key: e2e
+    agents:
+      queue: linux-medium
+    checkout:
+      ssh_secret: "routex_gitlab_deploy_key"
+    depends_on:
+      - e2e-bin
+    env:
+      POSTGRES_DB: routex_e2e
+    timeout_in_minutes: 90
+    artifact_paths:
+      - "web/test-results/**/*"
+      - "gateway.log"
+      - "echo-sisa.log"
+      - "echo-konten.log"
+    command: |
+      set -e
+      buildkite-agent artifact download "e2e-bin/*" .
+      buildkite-agent artifact download "e2e-bin/**/*" . || true
+      chmod +x e2e-bin/ai-gateway
+      if docker compose version >/dev/null 2>&1; then
+        DC="docker compose"
+      else
+        mkdir -p "$$HOME/.local/bin"
+        curl -fsSL "https://github.com/docker/compose/releases/download/v2.32.4/docker-compose-linux-x86_64" -o "$$HOME/.local/bin/docker-compose"
+        chmod +x "$$HOME/.local/bin/docker-compose"
+        DC="$$HOME/.local/bin/docker-compose"
+      fi
+      set +e
+      $$DC -f .buildkite/ci-compose.yml -p routex-bk-e2e up -d --wait postgres redis
+      $$DC -f .buildkite/ci-compose.yml -p routex-bk-e2e run --rm e2e bash -e /work/.buildkite/e2e.sh
+      ec=$$?
+      $$DC -f .buildkite/ci-compose.yml -p routex-bk-e2e down -v || true
+      exit $$ec

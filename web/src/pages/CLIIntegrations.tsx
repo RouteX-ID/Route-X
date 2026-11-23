@@ -1,0 +1,860 @@
+import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { Terminal, RefreshCw } from 'lucide-react';
+import { api } from '../api/client';
+import { Button } from '../components/common/Button';
+import { EmptyState } from '../components/common/EmptyState';
+import { PageHeader } from '../components/common/PageHeader';
+import type { CLITool, CLIDetectedResponse, Model, RoutingRule, APIKey } from '../types';
+import { useToast } from '../context/ToastContext';
+import { copyTextToClipboard } from '../utils/clipboard';
+import { QueryError } from '../components/common/QueryError';
+import { PeringatanDaftarTerpotong } from '../components/common/PeringatanDaftarTerpotong';
+import { PenandaDataTerakhir } from '../components/common/PenandaDataTerakhir';
+import { Skeleton } from '../components/common/Skeleton';
+import type { ToolConfig, DiagStatus } from '../components/cli/types';
+import { extractDynamicComboOptions } from '../components/cli/types';
+import { CLIEnvBanner } from '../components/cli/CLIEnvBanner';
+import { CLIApiKeyToolbar } from '../components/cli/CLIApiKeyToolbar';
+import { CLIFilterToolbar } from '../components/cli/CLIFilterToolbar';
+import { statusKonfigurasiTool, verifikasiHasilApply } from '../components/cli/statusTool';
+import { useDaftarkanPemeriksaKotor } from '../lib/useDaftarkanPemeriksaKotor';
+import { CLIToolCard } from '../components/cli/CLIToolCard';
+import { CLIExportModal } from '../components/cli/CLIExportModal';
+
+const CATEGORIES = [
+  'all',
+  'Coding Agent',
+  'Terminal Assistant',
+  'Local LLM',
+  'Git Automation',
+  'Workflow & Prompts',
+  'DevOps & SRE',
+];
+
+export const CLIIntegrations: React.FC = () => {
+  const { toast } = useToast();
+  const [data, setData] = useState<CLIDetectedResponse | null>(null);
+  const [models, setModels] = useState<Model[]>([]);
+  const [rules, setRules] = useState<RoutingRule[]>([]);
+  const [registeredKeys, setRegisteredKeys] = useState<APIKey[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  // Sumber data pilihan (model/aturan/kunci) yang terpotong saat dimuat
+  // (sisa V-FF-28): pilihan konfigurasi yang tidak terbaca utuh wajib
+  // menampilkan peringatan, bukan tampil seolah lengkap.
+  const [sumberTerpotong, setSumberTerpotong] = useState<string[]>([]);
+  // Daftar pendamping yang GAGAL dimuat (B-225) — terpisah dari
+  // penanda terpotong: gagal ≠ terpotong ≠ kosong betulan.
+  const [sumberGagal, setSumberGagal] = useState<string[]>([]);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState<string>('all');
+  const [mainTab, setMainTab] = useState<'installed' | 'all'>('installed');
+  // B-489: tujuan tool dari Command Palette (App menyimpannya di
+  // sessionStorage sesaat sebelum navigasi ke halaman ini) —
+  // dikonsumsi SATU kali: saring tampilan ke tool itu pada tab
+  // "semua" supaya kartu konfigurasinya langsung terlihat.
+  //
+  // B-513: konsumsi tidak lagi hanya saat mount. Bila operator
+  // SUDAH berada di halaman ini, navigasi palet tidak mengubah
+  // path dan halaman tidak ter-mount ulang — pilihan dulu hilang
+  // senyap dan entri storage tertinggal basi untuk kunjungan
+  // berikutnya. Kini konsumsi yang sama berjalan juga pada event
+  // 'routex:cli-tujuan' (ditembakkan App tepat sesudah menulis
+  // storage) dan saat jendela kembali fokus.
+  useEffect(() => {
+    const konsumsiTujuan = () => {
+      let tujuan: string | null = null;
+      try {
+        tujuan = sessionStorage.getItem('routex_cli_tujuan');
+        if (tujuan) sessionStorage.removeItem('routex_cli_tujuan');
+      } catch {
+        tujuan = null;
+      }
+      if (tujuan) {
+        setMainTab('all');
+        setSelectedCategory('all');
+        setSearchQuery(tujuan);
+      }
+    };
+    konsumsiTujuan();
+    window.addEventListener('routex:cli-tujuan', konsumsiTujuan);
+    window.addEventListener('focus', konsumsiTujuan);
+    return () => {
+      window.removeEventListener('routex:cli-tujuan', konsumsiTujuan);
+      window.removeEventListener('focus', konsumsiTujuan);
+    };
+  }, []);
+
+  // Kunci API global pengguna untuk menghasilkan skrip terminal siap pakai
+  const [userApiKey, setUserApiKey] = useState<string>(() => {
+    try {
+      const legacy = localStorage.getItem('routex_cli_apikey');
+      if (legacy !== null) {
+        sessionStorage.setItem('routex_cli_apikey', legacy);
+        localStorage.removeItem('routex_cli_apikey');
+      }
+      return sessionStorage.getItem('routex_cli_apikey') || '';
+    } catch {
+      return '';
+    }
+  });
+  const [showGlobalKey, setShowGlobalKey] = useState(false);
+
+  // Status form lokal per tool { [toolId]: { mode, target, apiKey } }
+  const [toolConfigs, setToolConfigs] = useState<Record<string, ToolConfig>>({});
+  // B-1233 (Putaran #27): potret awal per tool — konfigurasi form
+  // saat terakhir termuat (loadData) atau terakhir berhasil
+  // diterapkan (handleApply). Edit form yang menyimpang dari potret
+  // adalah perubahan belum diterapkan yang didaftarkan ke penjaga
+  // navigasi global di bawah; tool tanpa potret tidak kotor.
+  const [toolConfigsAwal, setToolConfigsAwal] = useState<Record<string, ToolConfig>>({});
+
+  // B-1630: ingatan target per mode per tool. Mengganti tab Mode
+  // menulis ulang target ke bawaan mode tujuan, jadi tanpa ingatan
+  // ini perjalanan pulang-pergi (model → routing → model) tidak
+  // memulihkan target awal dan penanda kotor B-1233 tidak pernah
+  // pulih walau operator tidak menyunting apa pun. Target yang
+  // tampil pada suatu mode dicatat saat mode itu ditinggalkan dan
+  // dipulihkan setia saat operator kembali ke mode itu.
+  const [targetPerMode, setTargetPerMode] = useState<
+    Record<string, Partial<Record<ToolConfig['mode'], string>>>
+  >({});
+
+  // B-1233: kotor per tool = field mode/target/apiKey form berbeda
+  // dari potret awalnya. Terdaftar selama halaman terpasang lewat
+  // hook bersama penjaga navigasi (Putaran #27).
+  const adaToolKotor = Object.keys(toolConfigs).some((toolId) => {
+    const awal = toolConfigsAwal[toolId];
+    if (!awal) return false;
+    const kini = toolConfigs[toolId];
+    return kini.mode !== awal.mode || kini.target !== awal.target || kini.apiKey !== awal.apiKey;
+  });
+  useDaftarkanPemeriksaKotor(true, adaToolKotor);
+  const [applyingTool, setApplyingTool] = useState<string | null>(null);
+  // B-1047 (Putaran #19 K-06): ref sinkron kembaran applyingTool —
+  // lapis 1 handleApply, sejajar guard B-1027 pada handleTestConnection
+  // di berkas yang sama (state saja tak menahan klik sebelum render).
+  const [applySuccess, setApplySuccess] = useState<Record<string, string>>({});
+  // Peringatan verifikasi sesudah apply (Fase 2 R4): konfigurasi tersimpan
+  // tetapi pindai ulang tidak cocok — tidak boleh tertutup pesan sukses.
+  const [applyWarning, setApplyWarning] = useState<Record<string, string>>({});
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  // B-928: timer sukses apply disimpan sebagai peta per toolId —
+  // apply ulang tool yang sama membersihkan timer lamanya dulu
+  // (clear per kunci, selaras pola clear-before-set B-921). Larik
+  // push lama menumpuk timer kunci-sama: timer apply pertama dapat
+  // menghapus pesan sukses apply kedua sebelum genap 4 detik.
+  const applyTimersRef = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  const applyingToolRef = useRef<string | null>(null);
+  // B-921: timer umpan-balik salin kunci tunggal (clear-before-set).
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      applyTimersRef.current.forEach((t) => clearTimeout(t));
+      applyTimersRef.current.clear();
+      // B-927: timer salin tunggal ikut dibersihkan saat halaman
+      // terlepas (cleanup lama hanya membersihkan timer apply).
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
+  // Live Protocol Diagnostics status: menguji langsung endpoint inferensi asli
+  const [diagStatus, setDiagStatus] = useState<Record<string, DiagStatus>>({});
+
+  // B-1639: halaman ini MURNI konteks Server Host — tidak ada lagi
+  // pilihan konteks lingkungan. Alur laptop/PC (klien luar) pindah ke
+  // halaman Client dengan kunci khusus perangkatnya sendiri.
+
+  const publicBaseURL = useMemo(() => {
+    if (typeof window !== 'undefined') {
+      return window.location.origin;
+    }
+    return 'http://localhost:8080';
+  }, []);
+
+  // Temukan aturan combo dinamis dari database
+  const dynamicComboOptions = useMemo(() => extractDynamicComboOptions(rules), [rules]);
+
+  // Modal skrip ekspor global
+  const [isExportModalOpen, setIsExportModalOpen] = useState(false);
+
+  const loadData = async () => {
+    try {
+      setRefreshing(true);
+      const [cliRes, modelsRes, rulesRes, apiKeysRes] = await Promise.allSettled([
+        api.cli.detected(),
+        api.models.listAll(),
+        api.routing.listAll(),
+        api.apiKeys.listAll(),
+      ]);
+
+      // B-545: keadaan kesegaran sumber PENDAMPING diperbarui dari
+      // hasil sumber itu sendiri, INDEPENDEN dari nasib sumber
+      // utama. Versi lama memproses hasil pendamping hanya di
+      // cabang cli berhasil — kegagalan SERENTAK cli+pendamping
+      // membuang hasil pendamping seluruhnya, sehingga banner
+      // "sebagian data gagal dimuat" tidak pernah muncul dan
+      // gerbang klaim (B-512/B-525, yang membaca sumberGagal)
+      // menilai dari keadaan BASI muatan sebelumnya: sumber yang
+      // baru saja gagal bisa terbaca "tidak gagal" dan klaim
+      // definitif atas katalog hidup lagi. Kini tiap sumber
+      // dicatat/dibersihkan pada muatan yang benar-benar
+      // menyangkutnya, dua arah.
+      const modelsList = modelsRes.status === 'fulfilled' ? modelsRes.value?.items || [] : [];
+      const rulesList = rulesRes.status === 'fulfilled' ? rulesRes.value?.items || [] : [];
+      const keysList = apiKeysRes.status === 'fulfilled' ? apiKeysRes.value?.items || [] : [];
+
+      setModels(modelsList);
+      setRules(rulesList);
+      setRegisteredKeys(keysList);
+
+      const terpotong: string[] = [];
+      if (modelsRes.status === 'fulfilled' && modelsRes.value?.terpotong) terpotong.push('model');
+      if (rulesRes.status === 'fulfilled' && rulesRes.value?.terpotong) terpotong.push('aturan routing');
+      if (apiKeysRes.status === 'fulfilled' && apiKeysRes.value?.terpotong) terpotong.push('kunci API');
+      setSumberTerpotong(terpotong);
+
+      // Kegagalan memuat daftar pendamping harus TERLIHAT (B-225):
+      // versi lama mengubahnya menjadi daftar kosong tanpa jejak,
+      // sehingga pemilih target tampil kosong seolah memang tidak
+      // ada model/aturan/kunci yang terdaftar.
+      const gagal: string[] = [];
+      if (modelsRes.status === 'rejected') gagal.push('model');
+      if (rulesRes.status === 'rejected') gagal.push('aturan routing');
+      if (apiKeysRes.status === 'rejected') gagal.push('kunci API');
+      setSumberGagal(gagal);
+
+      if (cliRes.status === 'fulfilled' && cliRes.value) {
+        setData(cliRes.value);
+
+        const comboOpts = extractDynamicComboOptions(rulesList);
+        const initialConfigs: Record<string, ToolConfig> = {};
+        cliRes.value.tools.forEach((t: CLITool) => {
+          const mode = t.active_mode || 'model_only';
+          const fallback =
+            mode === 'routing'
+              ? rulesList[0]?.name || ''
+              : mode === 'combo'
+              ? comboOpts[0]?.value || ''
+              : modelsList[0]?.model_id || '';
+          initialConfigs[t.id] = {
+            mode,
+            target: t.active_target || fallback,
+            apiKey: '',
+          };
+        });
+        // Gabung, jangan bangun ulang (audit F7): "Pindai Ulang" versi
+        // lama mengganti seluruh toolConfigs dari data server sehingga
+        // pilihan mode/target/API key per-tool yang BELUM diterapkan
+        // operator hilang. Konfigurasi yang sudah ada dipertahankan;
+        // initialConfigs hanya menjadi bawaan untuk tool baru.
+        setToolConfigs((prev) => {
+          const merged: Record<string, ToolConfig> = {};
+          cliRes.value.tools.forEach((t: CLITool) => {
+            merged[t.id] = prev[t.id] ?? initialConfigs[t.id];
+          });
+          return merged;
+        });
+        // B-1233: potret awal mengikuti pola gabung yang sama —
+        // potret tool yang sudah ada PERTAHANKAN (menimpanya dengan
+        // keadaan server pada Pindai Ulang akan menghapus status
+        // kotor edit yang belum diterapkan, dan menimpanya dengan
+        // toolConfigs berjalan akan menandai edit itu bersih);
+        // tool baru berpotret initialConfigs-nya.
+        setToolConfigsAwal((prev) => {
+          const merged: Record<string, ToolConfig> = {};
+          cliRes.value.tools.forEach((t: CLITool) => {
+            merged[t.id] = prev[t.id] ?? initialConfigs[t.id];
+          });
+          return merged;
+        });
+        setLoadError(null);
+      } else {
+        const err = cliRes.status === 'rejected' ? cliRes.reason : new Error('Gagal memuat status CLI.');
+        setLoadError(err instanceof Error ? err.message : String(err));
+      }
+    } catch (err: unknown) {
+      setLoadError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadData();
+  }, []);
+
+  const handleModeChange = (toolId: string, mode: 'model_only' | 'routing' | 'combo') => {
+    const current = toolConfigs[toolId];
+    if (!current) return;
+    // B-1630: catat target mode yang ditinggalkan ke ingatan per
+    // mode, lalu tentukan target mode tujuan: dari ingatan bila
+    // mode itu pernah dikunjungi, dari potret awal bila modenya
+    // sama dengan mode potret, selain itu bawaan daftar mode itu
+    // (perilaku lama untuk kunjungan pertama).
+    const ingatan: Partial<Record<ToolConfig['mode'], string>> = {
+      ...(targetPerMode[toolId] ?? {}),
+      [current.mode]: current.target,
+    };
+    let newTarget = ingatan[mode];
+    if (newTarget === undefined) {
+      const awal = toolConfigsAwal[toolId];
+      if (awal && awal.mode === mode) {
+        newTarget = awal.target;
+      } else if (mode === 'model_only') {
+        newTarget = models[0]?.model_id || '';
+      } else if (mode === 'routing') {
+        newTarget = rules[0]?.name || '';
+      } else {
+        newTarget = dynamicComboOptions[0]?.value || '';
+      }
+    }
+    setTargetPerMode((prev) => ({ ...prev, [toolId]: ingatan }));
+    setToolConfigs((prev) => ({
+      ...prev,
+      [toolId]: {
+        ...prev[toolId],
+        mode,
+        target: newTarget,
+      },
+    }));
+  };
+
+  const handleTargetChange = (toolId: string, target: string) => {
+    setToolConfigs((prev) => ({
+      ...prev,
+      [toolId]: {
+        ...prev[toolId],
+        target,
+      },
+    }));
+  };
+
+  const handleApiKeyChange = (toolId: string, apiKey: string) => {
+    setToolConfigs((prev) => ({
+      ...prev,
+      [toolId]: {
+        ...prev[toolId],
+        apiKey,
+      },
+    }));
+  };
+
+  const handleApply = async (toolId: string) => {
+    const config = toolConfigs[toolId];
+    if (!config) return;
+    // B-1047: pertahanan lapis kedua di belakang tombol Terapkan
+    // yang nonaktif di CLIToolCard — tidak ada cli.configure kedua
+    // atas tool yang sama selama apply pertamanya berjalan (pola
+    // B-1027 pada handleTestConnection; ref sinkron agar klik
+    // sebelum render ulang pun tertahan).
+    if (applyingToolRef.current === toolId) return;
+    // B-692 (Fase 35): pertahanan lapis kedua di belakang
+    // tombol Terapkan yang nonaktif di CLIToolCard — mode
+    // model_only tidak boleh mengirim cli.configure dengan
+    // target dari daftar model yang gagal dimuat.
+    if (config.mode === 'model_only' && sumberGagal.includes('model')) return;
+    // B-712 (Fase 36): simetri per mode — target routing/combo
+    // berasal dari rules; rules gagal berarti target basi.
+    if ((config.mode === 'routing' || config.mode === 'combo') && sumberGagal.includes('aturan routing')) return;
+
+    applyingToolRef.current = toolId;
+    try {
+      setApplyingTool(toolId);
+      const effectiveKey = config.apiKey || userApiKey || undefined;
+      const res = await api.cli.configure({
+        tool_id: toolId,
+        mode: config.mode,
+        target: config.target,
+        api_key: effectiveKey,
+      });
+
+      if (res.success) {
+        // B-1233: konfigurasi yang baru diterapkan menjadi potret
+        // bersih tool ini — penjaga navigasi tidak lagi menahan
+        // perpindahan atas edit yang sudah diterapkan ini.
+        setToolConfigsAwal((prev) => ({ ...prev, [toolId]: { ...toolConfigs[toolId] } }));
+        // Verifikasi sesudah apply (Fase 2 R4): pindai ulang daftar tool
+        // dan cocokkan keadaan tool ini dengan yang baru diterapkan.
+        // Pesan sukses penuh hanya bila pindai ulang membuktikannya;
+        // ketidakcocokan tampil sebagai peringatan berisi keadaan aktual.
+        setApplyWarning((prev) => {
+          const next = { ...prev };
+          delete next[toolId];
+          return next;
+        });
+        let terverifikasi = false;
+        let pesanVerifikasi = '';
+        try {
+          const segar = await api.cli.detected();
+          setData(segar);
+          // B-553: pindaian ulang verifikasi adalah muatan SEGAR
+          // sumber utama yang BERHASIL — banner basi sumber itu
+          // (dari Pindai Ulang yang gagal sebelumnya) dibersihkan,
+          // sama seperti loadData membersihkannya pada muatan
+          // penuh yang berhasil. Kesegaran dicatat per sumber:
+          // keberhasilan satu muatan membersihkan penanda sumber
+          // itu sendiri, bukan menunggu muatan penuh berikutnya.
+          setLoadError(null);
+          const ver = verifikasiHasilApply(
+            segar.tools.find((t) => t.id === toolId),
+            config.mode,
+            config.target,
+          );
+          terverifikasi = ver.ok;
+          pesanVerifikasi = ver.pesan ?? '';
+        } catch {
+          pesanVerifikasi = 'pindaian ulang untuk verifikasi tidak tersedia';
+          // Pindai ulang gagal: tampilkan hasil respons configure apa
+          // adanya, tetapi tetap tandai belum terverifikasi di bawah.
+          setData((prev) => {
+            if (!prev) return prev;
+            return {
+              ...prev,
+              tools: prev.tools.map((t) => (t.id === toolId ? res.tool : t)),
+            };
+          });
+        }
+
+        if (terverifikasi) {
+          setApplySuccess((prev) => ({
+            ...prev,
+            [toolId]: 'Konfigurasi berhasil disimpan dan terverifikasi dari pindaian ulang.',
+          }));
+          // B-928: clear per kunci sebelum memasang timer baru —
+          // apply ulang < 4 dtk memulai hitung mundur pesan sukses
+          // dari awal, bukan mewarisi deadline apply sebelumnya.
+          const timerLama = applyTimersRef.current.get(toolId);
+          if (timerLama) clearTimeout(timerLama);
+          applyTimersRef.current.set(
+            toolId,
+            setTimeout(() => {
+              applyTimersRef.current.delete(toolId);
+              setApplySuccess((prev) => {
+                const next = { ...prev };
+                delete next[toolId];
+                return next;
+              });
+            }, 4000),
+          );
+        } else {
+          setApplyWarning((prev) => ({
+            ...prev,
+            [toolId]: `Konfigurasi tersimpan, tetapi belum terverifikasi: ${pesanVerifikasi}. Periksa keadaan tool sebelum mengandalkannya.`,
+          }));
+          toast.warn(
+            `Konfigurasi ${toolId} tersimpan tetapi verifikasi gagal: ${pesanVerifikasi}`,
+            'Verifikasi Konfigurasi',
+          );
+        }
+      }
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      toast.error(`Gagal menerapkan konfigurasi: ${msg || 'Galat tidak diketahui'}`, 'Gagal Konfigurasi');
+    } finally {
+      if (applyingToolRef.current === toolId) applyingToolRef.current = null;
+      setApplyingTool(null);
+    }
+  };
+
+  // Uji Sambungan Nyata (Live Protocol Diagnostics)
+  const handleTestConnection = async (tool: CLITool) => {
+    const toolId = tool.id;
+    // B-1027 (preseden B-985): uji koneksi menjalankan inferensi
+    // live nyata berbayar — pertahanan lapis kedua di belakang
+    // tombol Uji yang nonaktif, agar klik ganda tidak menerbitkan
+    // inferensi kedua atas tool yang sama.
+    if (diagStatus[toolId]?.testing) return;
+    setDiagStatus((prev) => ({ ...prev, [toolId]: { testing: true } }));
+    const start = performance.now();
+    const cfg = toolConfigs[toolId];
+    // B-227: target uji HARUS model nyata — dari konfigurasi tool,
+    // target aktifnya, atau kepala katalog. Versi lama jatuh ke
+    // literal 'Atria-Dawn-Preview' bila ketiganya kosong: model itu
+    // TIDAK ada di katalog (sudah deprecated, penggantinya intern-s2),
+    // sehingga uji "live" menembak model karangan dan hasilnya
+    // menyesatkan. Tanpa target nyata, uji dibatalkan dengan pesan
+    // eksplisit SEBELUM fetch apa pun diterbitkan.
+    const targetModel = cfg?.target || tool.active_target || models[0]?.model_id;
+    if (!targetModel) {
+      // B-525: klaim "belum ada model terdaftar di katalog" hanya
+      // sah bila daftar model benar-benar termuat dan kosong. Bila
+      // sumber model GAGAL dimuat, keadaan katalog belum terukur —
+      // pesan harus menyatakan kegagalan muat itu, bukan keadaan
+      // katalog yang definitif (saudara gerbang B-512 di
+      // CLIToolCard untuk permukaan diagnostik yang sama).
+      const modelsGagal = sumberGagal.includes('model');
+      setDiagStatus((prev) => ({
+        ...prev,
+        [toolId]: {
+          testing: false,
+          // B-592: uji dibatalkan SEBELUM fetch apa pun — tidak ada
+          // latensi yang terukur, jadi `latency` dibiarkan undefined
+          // agar chip `ms` tidak mengarang angka (dulu `latency: 0`).
+          ok: false,
+          message: modelsGagal
+            ? 'Uji koneksi dibatalkan: daftar model gagal dimuat, jadi keadaan katalog belum dapat dipastikan. Muat ulang halaman lalu coba lagi.'
+            : 'Uji koneksi dibatalkan: belum ada model terdaftar di katalog untuk diuji. Sinkronkan model dari provider terlebih dahulu.',
+        },
+      }));
+      return;
+    }
+    const effectiveKey = cfg?.apiKey || userApiKey || '';
+
+    // Tenggat uji koneksi (audit3 V-FF-30): fetch mentah versi lama tanpa
+    // timeout — gateway yang menggantung membuat status "menguji..." tidak
+    // pernah selesai. 20 detik cukup untuk ping max_tokens=5.
+    const kontroler = new AbortController();
+    const timerBatal = setTimeout(() => kontroler.abort(), 20_000);
+    try {
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+      };
+      if (effectiveKey) {
+        headers['Authorization'] = `Bearer ${effectiveKey}`;
+        headers['x-api-key'] = effectiveKey;
+      }
+
+      let res: Response;
+      if (toolId === 'claude') {
+        headers['anthropic-version'] = '2023-06-01';
+        res = await fetch('/v1/messages', {
+          method: 'POST',
+          headers,
+          signal: kontroler.signal,
+          body: JSON.stringify({
+            model: targetModel,
+            max_tokens: 5,
+            messages: [{ role: 'user', content: 'ping' }],
+          }),
+        });
+      } else {
+        res = await fetch('/v1/chat/completions', {
+          method: 'POST',
+          headers,
+          signal: kontroler.signal,
+          body: JSON.stringify({
+            model: targetModel,
+            max_tokens: 5,
+            messages: [{ role: 'user', content: 'ping' }],
+          }),
+        });
+      }
+
+      const latency = Math.round(performance.now() - start);
+      if (res.ok) {
+        setDiagStatus((prev) => ({
+          ...prev,
+          [toolId]: {
+            testing: false,
+            latency,
+            ok: true,
+            message: `200 OK • Terhubung (${latency}ms)`,
+          },
+        }));
+      } else {
+        let errDetail = `HTTP ${res.status}`;
+        try {
+          const errJson = await res.json();
+          if (errJson?.error?.message) errDetail = errJson.error.message;
+          else if (errJson?.message) errDetail = errJson.message;
+        } catch {}
+        setDiagStatus((prev) => ({
+          ...prev,
+          [toolId]: {
+            testing: false,
+            latency,
+            ok: false,
+            message: errDetail,
+          },
+        }));
+      }
+    } catch (err: unknown) {
+      setDiagStatus((prev) => ({
+        ...prev,
+        [toolId]: {
+          testing: false,
+          // B-592: cabang `catch` (galat jaringan/abort/timeout) tidak
+          // pernah mengukur latensi — `latency` dibiarkan undefined
+          // agar chip `ms` tidak mengarang `0ms` (dulu `latency: 0`).
+          // Cabang HTTP non-ok di atas tetap memakai latensi round-trip
+          // terukur yang nyata.
+          ok: false,
+          message:
+            err instanceof Error && err.name === 'AbortError'
+              ? 'Uji koneksi melewati batas waktu 20 detik — gateway tidak menjawab.'
+              : err instanceof Error
+                ? err.message
+                : 'Koneksi gagal',
+        },
+      }));
+    } finally {
+      clearTimeout(timerBatal);
+    }
+  };
+
+  const handleCopy = async (text: string, key: string) => {
+    if (!text) {
+      toast.error('Tidak ada teks untuk disalin.', 'Tidak Ada Teks');
+      return;
+    }
+    try {
+      await copyTextToClipboard(text);
+      setCopiedKey(key);
+      toast.success('Teks berhasil disalin.', 'Disalin');
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopiedKey(null), 2000);
+    } catch (err: unknown) {
+      toast.error('Gagal menyalin: ' + (err instanceof Error ? err.message : String(err)));
+    }
+  };
+
+  const installedCount = useMemo(
+    () => (data?.tools || []).filter((t) => t.installed).length,
+    [data],
+  );
+  const totalCount = useMemo(() => (data?.tools || []).length, [data]);
+
+  const filteredTools = useMemo(() => {
+    return (data?.tools || []).filter((tool) => {
+      const q = searchQuery.toLowerCase();
+      const matchesSearch =
+        (tool.name || '').toLowerCase().includes(q) ||
+        (tool.id || '').toLowerCase().includes(q) ||
+        (tool.description || '').toLowerCase().includes(q);
+
+      const matchesCategory =
+        selectedCategory === 'all' ||
+        (tool.category || '').toLowerCase() === selectedCategory.toLowerCase();
+
+      const matchesTab = mainTab === 'all' || tool.installed;
+
+      return matchesSearch && matchesCategory && matchesTab;
+    });
+  }, [data, searchQuery, selectedCategory, mainTab]);
+
+  // W3-13: loading bukan spinner layar-penuh — skeleton daftar
+  // baris yang bentuknya sama dengan daftar finalnya.
+  if (loading && !data) {
+    return (
+      <div className="space-y-6">
+        <PageHeader description="Pindai perkakas CLI koding yang terpasang di server ini dan kelola konfigurasinya agar terhubung ke gateway." />
+        <div className="divide-y divide-border/60 animate-pulse" role="status" aria-label="Memindai perkakas AI CLI di sistem host…">
+          {[1, 2, 3, 4].map((i) => (
+            <div key={i} className="flex items-center gap-3 py-5">
+              <Skeleton className="w-10 h-10 rounded-inner shrink-0" />
+              <div className="space-y-1.5 flex-1">
+                <Skeleton className="h-4 w-1/4" />
+                <Skeleton className="h-3 w-1/2" />
+              </div>
+              <Skeleton className="h-6 w-24" />
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  // B-534 lanjutan (W3-13): TIDAK ada lagi return-dini galat.
+  // Halaman tetap ter-render (pola Requests): galat muat tampil
+  // sebagai QueryError sebaris di bawah, dan daftar lama — bila
+  // ada — tetap tampil dengan penanda basi, tidak di-unmount.
+
+  return (
+    <div className="space-y-6">
+      {sumberTerpotong.length > 0 && (
+        <PeringatanDaftarTerpotong sumber={sumberTerpotong.join(', ')} />
+      )}
+      {sumberGagal.length > 0 && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="text-xs text-amber-300 border border-amber-500/30 bg-amber-500/10 rounded-xl p-3 flex items-center gap-2"
+        >
+          <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" aria-hidden="true" />
+          <span>
+            Sebagian data gagal dimuat: {sumberGagal.join(', ')}. Pemilih target untuk sumber tersebut tampil
+            kosong karena datanya tidak termuat — bukan karena datanya tidak ada.
+          </span>
+        </div>
+      )}
+      {/* B-534: kegagalan sumber UTAMA (cli.detected) pada Pindai
+          Ulang dulu tertelan total — loadError hanya dirender pada
+          cabang !data di atas, jadi begitu data pertama ada, kartu,
+          lencana, dan hitungan basi tampil definitif tanpa penanda
+          (kelas B-518 di sumber utama halaman). Semantik
+          keadaanMuat tetap: data lama menang untuk DITAMPILKAN,
+          tetapi kegagalannya wajib TERLIHAT — banner ini menandai
+          daftar sebagai hasil pindai sebelumnya. */}
+      {loadError && data && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="text-xs text-amber-300 border border-amber-500/30 bg-amber-500/10 rounded-xl p-3 flex items-center gap-2"
+        >
+          <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" aria-hidden="true" />
+          <span>
+            Pindai ulang gagal: {loadError}. Daftar di bawah adalah hasil pindai sebelumnya — bukan hasil pindai
+            terkini.
+          </span>
+        </div>
+      )}
+      {loadError && data && <PenandaDataTerakhir />}
+      {loadError && !data && (
+        <QueryError message={loadError} onRetry={() => void loadData()} />
+      )}
+      <PageHeader
+        description="Pindai perkakas CLI koding yang terpasang di server ini dan kelola konfigurasinya agar terhubung ke gateway."
+        actions={
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => void loadData()}
+            disabled={refreshing}
+            className="gap-1.5 h-8 text-xs"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+            Pindai Ulang
+          </Button>
+        }
+      />
+
+      {/* Top Banner: keadaan perkakas di server ini (B-1639: murni
+          Server Host; konteks klien luar tinggal di halaman Client) */}
+      <CLIEnvBanner
+        installedCount={installedCount}
+        totalCount={totalCount}
+        publicBaseURL={publicBaseURL}
+        copiedKey={copiedKey}
+        onCopy={handleCopy}
+        onOpenExportModal={() => setIsExportModalOpen(true)}
+        onRefresh={() => void loadData()}
+        refreshing={refreshing}
+      />
+
+      {/* Global API Key Helper Toolbar dengan Pilihan Cepat */}
+      <CLIApiKeyToolbar
+        userApiKey={userApiKey}
+        setUserApiKey={setUserApiKey}
+        showGlobalKey={showGlobalKey}
+        setShowGlobalKey={setShowGlobalKey}
+        registeredKeys={registeredKeys}
+      />
+
+      {/* Tab Filter Hierarkis & Pencarian */}
+      <CLIFilterToolbar
+        mainTab={mainTab}
+        setMainTab={setMainTab}
+        installedCount={installedCount}
+        totalCount={totalCount}
+        searchQuery={searchQuery}
+        setSearchQuery={setSearchQuery}
+        selectedCategory={selectedCategory}
+        setSelectedCategory={setSelectedCategory}
+        categories={CATEGORIES}
+        statusCounts={{
+          terkonfigurasi: (data?.tools ?? []).filter(
+            (t) => statusKonfigurasiTool(t) === 'terkonfigurasi-routex',
+          ).length,
+          belumDikonfigurasi: (data?.tools ?? []).filter(
+            (t) => statusKonfigurasiTool(t) === 'belum-dikonfigurasi',
+          ).length,
+        }}
+      />
+
+      {/* B-1004: pengumum live sopan JUMLAH hasil pencarian/filter
+          perkakas CLI — pola B-970 (Requests/CommandPalette):
+          role="status" + aria-live="polite" sr-only; yang
+          diumumkan hanya perubahan hitungannya. */}
+      <span role="status" aria-live="polite" className="sr-only">
+        {!data
+          ? loadError
+            ? 'Perkakas CLI gagal dimuat.'
+            : 'Memuat perkakas CLI…'
+          : `${filteredTools.length} perkakas CLI ditampilkan.`}
+      </span>
+
+      {/* Daftar Baris Perkakas CLI (W3-06: baris polos berpemisah
+          garis; konfigurasi baris aktif mengembang ke bawah) */}
+      <div className="divide-y divide-border/60 border-y border-border/60">
+        {filteredTools.map((tool) => (
+          <CLIToolCard
+            key={tool.id}
+            tool={tool}
+            config={
+              toolConfigs[tool.id] || {
+                mode: tool.active_mode || 'model_only',
+                target: tool.active_target || models[0]?.model_id || '',
+                apiKey: '',
+              }
+            }
+            models={models}
+            rules={rules}
+            dynamicComboOptions={dynamicComboOptions}
+            modelsGagal={sumberGagal.includes('model')}
+            rulesGagal={sumberGagal.includes('aturan routing')}
+            userApiKey={userApiKey}
+            publicBaseURL={publicBaseURL}
+            isApplying={applyingTool === tool.id}
+            successMsg={applySuccess[tool.id]}
+            warningMsg={applyWarning[tool.id]}
+            diag={diagStatus[tool.id]}
+            copiedKey={copiedKey}
+            onModeChange={handleModeChange}
+            onTargetChange={handleTargetChange}
+            onApiKeyChange={handleApiKeyChange}
+            onApply={handleApply}
+            onTestConnection={handleTestConnection}
+            onCopy={handleCopy}
+          />
+        ))}
+      </div>
+
+      {/* Tampilan Kosong Jika Tidak Ada Perkakas yang Cocok */}
+      {filteredTools.length === 0 && !(loadError && !data) && (
+        // B-863: dimigrasikan ke primitif EmptyState bersama (skala
+        // baku p-6/sm:p-8, kotak ikon aksen, judul H3 text-sm,
+        // deskripsi text-secondary) — judul/deskripsi/aksi kedua mode
+        // dipertahankan kata per kata dari kartu kustom lama.
+        <EmptyState
+          icon={<Terminal className="w-5 h-5" />}
+          title={
+            mainTab === 'installed'
+              ? 'Belum ada perkakas CLI yang terdeteksi terpasang di host'
+              : 'Tidak ada perkakas CLI yang cocok dengan pencarian'
+          }
+          description={
+            mainTab === 'installed'
+              ? 'Periksa tab "Katalog Lengkap" untuk melihat seluruh perkakas AI CLI yang didukung Route-X.'
+              : 'Coba ubah kata kunci pencarian atau ganti filter kategori.'
+          }
+          action={
+            mainTab === 'installed' ? (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setMainTab('all')}
+                className="text-xs gap-1.5"
+              >
+                <Terminal className="w-3.5 h-3.5" />
+                Buka Katalog Lengkap ({totalCount})
+              </Button>
+            ) : undefined
+          }
+        />
+      )}
+
+      {/* Modal Skrip Ekspor Gabungan */}
+      <CLIExportModal
+        isOpen={isExportModalOpen}
+        onClose={() => setIsExportModalOpen(false)}
+        userApiKey={userApiKey}
+        copiedKey={copiedKey}
+        onCopy={handleCopy}
+      />
+    </div>
+  );
+};

@@ -1,0 +1,72 @@
+# Standar Tata Letak Route-X
+
+Dokumen ini adalah **hukum tata letak** antarmuka Route-X, disetujui
+pemilik proyek pada 22 Nov 2026 (B-1636). Ia lahir dari riset referensi
+resmi terverifikasi — Material Design 3 (m3.material.io), Apple Human
+Interface Guidelines (developer.apple.com), dan IBM Carbon Design
+System (carbondesignsystem.com) — agar nilai mobile dan desktop
+diturunkan dari **satu sistem yang sama**, bukan diimprovisasi per
+komponen. Setiap perubahan UI wajib mematuhi tabel di bawah; deviasi
+yang ditemukan sensus adalah temuan yang harus diperbaiki atau dicatat
+sebagai penyimpangan sadar di dokumen ini.
+
+Kelas lebar (acuan ukur sensus):
+
+- **Kompak** — < 768px (acuan 390px)
+- **Sedang** — 768–1199px (acuan 768px)
+- **Lebar** — ≥ 1200px (acuan 1440px)
+
+**Jenis baris:** KEWAJIBAN = semua referensi sepakat; menyimpang adalah
+cacat konsistensi. PUTUSAN = referensi memberi lebih dari satu pola
+sah dan pemilik proyek sudah memutuskan sekali; putusan berlaku
+sebagai kewajiban internal.
+
+| # | Aspek | Kompak | Sedang | Lebar | Acuan |
+|---|---|---|---|---|---|
+| 1 | Token spasi tata letak — satu-satunya nilai untuk margin/gap/padding antar-blok: skala 2/4/8/12/16/24/32/40/48/64 (grid basis 4px). Padding INTERNAL komponen (di dalam tombol/chip/input) boleh memakai half-step Tailwind (6/10/14) — bukan spasi tata letak | sama | sama | sama | KEWAJIBAN untuk spasi tata letak — M3 grid 4dp; Carbon $spacing-01…13. Cakupan diperjelas oleh Sensus Simetri #1 (DS-01, 23 Nov 2026) |
+| 2 | Margin halaman | 16px | 24px | 24px | KEWAJIBAN (pola berundak) — M3 16 compact, 24 medium+ |
+| 3 | Padding panel/kartu samar | **12px** | 20px | 20px | PUTUSAN pemilik (22 Nov 2026): 12px di ponsel menyimpang sadar dari Carbon (16px di semua breakpoint) karena 16px terbukti terlalu besar di layar ponsel pemilik; desktop mengikuti praktik proyek 20px |
+| 4 | Gap antar-panel — tiga kelas: (a) antar-seksi halaman 24px; (b) grid komposisi panel utama 16px (Kompak) / 24px (Sedang, Lebar); (c) gutter grid kartu di dalam seksi + daftar kartu entitas 16px. Celah internal di dalam satu panel (mis. antar-sel pita KPI) adalah spasi internal komponen (baris 1), bukan gap antar-panel | sama | sama | sama | PUTUSAN pemilik 23 Nov 2026 (DS-13 opsi A, B-1638) menggantikan angka tunggal versi awal: bukti penutup B-1636 mengukur pola tiga lapis yang konsisten per struktur, dan tidak ada satu angka per lebar yang menggambarkan ketiganya dengan jujur |
+| 5 | Bentuk dialog (konfirmasi, formulir pendek) | kartu tengah, margin sisi 16px | kartu tengah | kartu tengah | KEWAJIBAN — satu bentuk konsisten lintas breakpoint (M3 basic dialog; Apple sheet terpusat di iPad) |
+| 6 | Lebar dialog biasa | min 280px, maks 576px | maks 576px | maks 576px (konten besar: varian lebar maks 768px). Kelas overlay terdokumentasi: Palet Perintah maks 640px; Inspector maks 672px | KEWAJIBAN untuk batas 576 — Carbon sm maks 576px; M3 280–560dp. Angka diselaraskan oleh Sensus Simetri #1 (DS-06/07/08, 23 Nov 2026): 576 mengikuti Carbon, dan Palet + Inspector adalah kelas lebar sendiri yang terdokumentasi, bukan penyimpangan |
+| 7 | Padding dalam dialog/drawer | **16px** | **24px** | **24px** | PUTUSAN pemilik (22 Nov 2026): mengikuti rentang referensi (M3 dialog 24dp; Carbon header/isi 16px). Cangkang Modal dan Drawer memakai angka yang sama persis |
+| 8 | Bentuk permukaan detail panjang (Inspector) | kartu bermargin berjangkar bawah (satu bentuk untuk semua permukaan sejenis) | kartu tengah maks 672px (kelas Inspector, baris 6) | kartu tengah maks 672px (kelas Inspector, baris 6) | KEWAJIBAN konsistensinya — M3 sheet; Apple detents; Carbon modal menempel di bawah pada breakpoint kecil. Bentuk Sedang/Lebar diselaraskan oleh Sensus Simetri #1 (DS-06, 23 Nov 2026): Inspector adalah kartu tengah di semua lebar besar, bukan panel sisi |
+| 9 | Tinggi sheet di ponsel | maks **85dvh** (tidak pernah menutup 100% layar; selalu ada scrim terlihat) | maks 100dvh − 56px | n/a | KEWAJIBAN prinsipnya — M3 margin atas 56/72dp; Apple detent large < penuh. Angka 85dvh = PUTUSAN (B-1635) di dalam amplop referensi |
+| 10 | Radius sudut | panel 12px; dialog/sheet 20px | sama | sama | PUTUSAN dalam rentang token bentuk referensi (M3 kartu 12, dialog 28, sheet 28) |
+| 11 | Drag handle sheet | wajib bila sheet bisa diubah ukurannya; 32×4px | sama | n/a | KEWAJIBAN bila resizable — M3; Apple grabber |
+| 12 | Target sentuh minimum | kontrol utama (tab, tombol aksi halaman/dialog) ≥ 44px; kelas permukaan data padat (chip, sakelar, tombol aksi baris, input filter) ≥ 28px; jarak antar-target ≥ 8px | sama | sama | KEWAJIBAN lantainya — Apple 44×44pt; M3 48×48dp. **Dua tingkat = PUTUSAN pemilik 23 Nov 2026 (DS-10 opsi A):** konsol data padat memakai lantai 28px untuk kontrol di dalam permukaan datanya; 44px tetap mengikat kontrol utama. **Penyimpangan diterima:** tombol Segarkan Log Audit 36px (di bawah lantai kontrol utama, PUTUSAN 22 Nov 2026) |
+| 13 | Safe area | hormati `env(safe-area-inset-*)` untuk konten dan footer lengket | sama | sama | KEWAJIBAN — Apple HIG Layout |
+| 14 | Skala teks | label 11–12px; isi 12px pada permukaan data padat (14px pada permukaan baca); judul seksi 14–16px; judul halaman di bilah atas 12–14px; nilai KPI 24px | sama | nilai KPI 28px | PUTUSAN mengikuti pola konsol data padat terukur (Sensus Simetri #1, DS-11, 23 Nov 2026) di dalam rentang referensi — Carbon label-01 12 / body-01 14; M3 body medium 14 / label medium 12. Permukaan padat Route-X berjalan satu stop di bawah body referensi demi kepadatan, konsisten di semua halaman |
+| 15 | Lebar konten maksimum | penuh (margin baris 2) | penuh | grid maks 1584px, terpusat bila terlampaui | PUTUSAN — Carbon grid maks 1584px |
+
+## Cara menguji simetri
+
+Sebuah perubahan UI lolos uji simetri bila, untuk setiap baris tabel
+yang disentuhnya, nilai di ketiga kelas lebar berasal dari baris yang
+sama — hanya stop-nya yang boleh berbeda. Nilai spasi di luar baris 1
+adalah temuan otomatis. Sensus simetri keseluruhan proyek (semua menu
++ semua overlay pada 390/768/1440) adalah gerbang sebelum deploy
+untuk setiap batch perubahan UI.
+
+## Penyimpangan sadar yang berlaku
+
+1. Padding panel ponsel 12px (baris 3) — di bawah acuan Carbon 16px,
+   atas putusan pemilik.
+2. Tombol Segarkan Log Audit 36px (baris 12) — di bawah lantai 44px
+   kontrol utama, diterima tercatat atas putusan pemilik. (Tombol
+   label aksi audit 28px bukan lagi penyimpangan sejak 23 Nov 2026:
+   ia tepat di lantai kelas permukaan data padat baris 12.)
+
+Di luar dua butir ini, tidak ada penyimpangan yang disetujui.
+
+## Penjelasan cakupan (dari Sensus Simetri #1, 23 Nov 2026)
+
+- Wadah lipatan yang padding-nya hidup di elemen anak (mis. lipatan
+  Runtime Telemetri, seksi Daftar Periksa Kesehatan) bukan "panel"
+  dalam pengertian baris 3 — padding diukur pada permukaan visualnya.
+- Gulir horizontal INTERNAL tabel data pada kelas Sedang (mis. tabel
+  Permintaan pada 768px) adalah perilaku responsif yang benar, bukan
+  luberan dokumen, selama lebar dokumen tidak melewati viewport.
+- Lencana hitung di dalam tombol (mis. angka pada tab filter CLI)
+  bukan target sentuh mandiri; yang dinilai baris 12 adalah tombol
+  induknya.

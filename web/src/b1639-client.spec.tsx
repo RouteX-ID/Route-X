@@ -1,0 +1,244 @@
+/**
+ * b1639-client.spec.tsx — spesifikasi pengunci B-1639 (keputusan Arpay
+ * 23 Nov 2026): pisah menu "Client" dari Integrasi CLI.
+ *
+ * Yang dikunci:
+ *  LAMA HILANG — Integrasi CLI murni Server Host: tidak ada state
+ *    envContext, tidak ada sakelar/teks "Laptop/PC"/"Klien Remote"/
+ *    "Ekspor Cepat" di CLIIntegrations.tsx maupun CLIEnvBanner.tsx.
+ *  BARU ADA — menu Client di grup "Penyedia AI & Perutean" tepat
+ *    sesudah Integrasi CLI; rute + judul di App; halaman Client dengan
+ *    alur kunci khusus perangkat (bawaan buat-baru scope inference,
+ *    kunci lama hanya pilihan eksplisit), kotak peringatan kunci
+ *    meninggalkan server + tautan cabut ke Kunci API, dan paket setup
+ *    (perintah satu-baris + modal konteks klien + cuplikan per tool).
+ *  PAGAR — halaman Client TIDAK memakai toolbar kunci global bersama
+ *    (CLIApiKeyToolbar) dan TIDAK membaca kunci sesi Server Host
+ *    (sessionStorage routex_cli_apikey); tidak ada daftar "perangkat
+ *    terhubung" karangan.
+ */
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { Client } from './pages/Client';
+import { api } from './api/client';
+import type { APIKey, CLITool, Model } from './types';
+
+const baca = (rel: string) =>
+  readFileSync(resolve(process.cwd(), 'src', rel), 'utf8');
+
+const KUNCI_LAMA: APIKey = {
+  id: 'k-lama',
+  name: 'Kunci Lama Uji',
+  masked_key: 'sk_test_••••1234',
+  prefix: 'sk_test_',
+  scopes: ['inference'],
+  allowed_models: [],
+  allowed_providers: [],
+  enabled: true,
+  created_at: '2026-11-01T00:00:00Z',
+  updated_at: '2026-11-01T00:00:00Z',
+  last_used_at: '2026-11-20T00:00:00Z',
+};
+
+const TOOL_UJI: CLITool = {
+  id: 'claude',
+  name: 'Claude Code',
+  description: 'Tool uji.',
+  category: 'Coding Agent',
+  installed: false,
+  supported_modes: ['model_only'],
+  active_mode: 'model_only',
+  active_target: '',
+  env_vars: { ANTHROPIC_BASE_URL: 'https://api.anthropic.com' },
+  env_var_api_key: 'ANTHROPIC_API_KEY',
+  export_snippet: '',
+  gateway_supported: true,
+};
+
+const MODEL_UJI: Model = {
+  id: 'm-1',
+  model_id: 'model-uji',
+  display_name: 'Model Uji',
+  capabilities: [],
+  enabled: true,
+  routing_priority: 0,
+  created_at: '2026-11-01T00:00:00Z',
+  updated_at: '2026-11-01T00:00:00Z',
+};
+
+vi.mock('./api/client', () => ({
+  ApiError: class ApiError extends Error {
+    status: number;
+    code: string;
+    constructor(status: number, code: string, message: string) {
+      super(message);
+      this.status = status;
+      this.code = code;
+    }
+  },
+  setCsrfToken: vi.fn(),
+  getCsrfToken: vi.fn(() => ''),
+  api: {
+    cli: {
+      detected: vi.fn(async () => ({ tools: [TOOL_UJI] })),
+      exportScript: vi.fn(async () => ({ content: '# skrip uji' })),
+    },
+    models: {
+      listAll: vi.fn(async () => ({ items: [MODEL_UJI] })),
+    },
+    apiKeys: {
+      listAll: vi.fn(async () => ({ items: [KUNCI_LAMA] })),
+      create: vi.fn(async (data: { name: string; scopes: string[] }) => ({
+        key: { ...KUNCI_LAMA, id: 'k-baru', name: data.name, scopes: data.scopes },
+        masked: 'sk_test_••••9999',
+        raw_key: 'sk_test_RAWBARU123',
+      })),
+      // B-1640: loadData v2 juga memanggil sumber-sumber ini.
+      update: vi.fn(async () => KUNCI_LAMA),
+      remove: vi.fn(async () => ({ status: 'ok' })),
+      getAllowed: vi.fn(async () => ({ model_ids: [], provider_ids: [] })),
+      setAllowed: vi.fn(async () => KUNCI_LAMA),
+    },
+    users: {
+      listAll: vi.fn(async () => ({ items: [] })),
+    },
+    providers: {
+      listAll: vi.fn(async () => ({ items: [] })),
+    },
+    observability: {
+      breakdown: vi.fn(async () => ({ items: [] })),
+    },
+  },
+}));
+
+vi.mock('./context/ToastContext', () => ({
+  useToast: () => ({
+    toast: { success: vi.fn(), error: vi.fn(), warn: vi.fn(), info: vi.fn() },
+    confirmModal: vi.fn(async () => true),
+  }),
+}));
+
+describe('B-1639: perilaku LAMA hilang dari Integrasi CLI', () => {
+  it('CLIIntegrations.tsx: tidak ada envContext / konteks remote', () => {
+    const src = baca('pages/CLIIntegrations.tsx');
+    expect(src).not.toContain('envContext');
+    expect(src).not.toContain("'remote'");
+    expect(src).not.toContain('isLocalGateway');
+    // Toolbar kunci Server Host TETAP di halaman ini (konteks server).
+    expect(src).toContain('CLIApiKeyToolbar');
+    expect(src).toContain('di server ini dan kelola konfigurasinya');
+  });
+
+  it('CLIEnvBanner.tsx: murni server — tanpa sakelar, tanpa cabang remote', () => {
+    const src = baca('components/cli/CLIEnvBanner.tsx');
+    expect(src).not.toContain('envContext');
+    expect(src).not.toContain('setEnvContext');
+    expect(src).not.toContain('Laptop/PC');
+    expect(src).not.toContain('Klien Remote');
+    expect(src).not.toContain('Ekspor Cepat');
+    expect(src).not.toContain('laptop-snippet');
+    expect(src).toContain('Mode Host Server:');
+    expect(src).toContain('Pemuatan-Otomatis Shell Host');
+    expect(src).toContain('source ~/.routex/cli-env.sh');
+  });
+});
+
+describe('B-1639: perilaku BARU — menu, rute, halaman Client', () => {
+  it('Sidebar: Client di grup Penyedia AI & Perutean, tepat sesudah Integrasi CLI', () => {
+    const src = baca('components/layout/Sidebar.tsx');
+    const grup = src.indexOf("title: 'Penyedia AI & Perutean'");
+    const cli = src.indexOf("path: '/cli-integrations'", grup);
+    const klien = src.indexOf("path: '/client'", grup);
+    const egress = src.indexOf("path: '/upstreams/egress'", grup);
+    expect(grup).toBeGreaterThanOrEqual(0);
+    expect(cli).toBeGreaterThan(grup);
+    expect(klien).toBeGreaterThan(cli);
+    expect(egress).toBeGreaterThan(klien);
+    expect(src).toContain("{ name: 'Client', path: '/client', icon: Laptop }");
+  });
+
+  it('App: rute /client terdaftar dengan judul Client', () => {
+    const src = baca('App.tsx');
+    expect(src).toContain("case '/client':");
+    expect(src).toContain("return 'Client';");
+    expect(src).toContain('<Client />');
+  });
+
+  it('Client.tsx: alur kunci khusus + peringatan + paket setup; tanpa toolbar bersama', () => {
+    const src = baca('pages/Client.tsx');
+    // Alur kunci khusus perangkat.
+    expect(src).toContain('Kunci Khusus Perangkat');
+    expect(src).toContain('Buat Kunci Perangkat');
+    expect(src).toContain("'inference'");
+    expect(src).toContain('Pakai Kunci yang Sudah Ada');
+    // Peringatan + tautan cabut ke Kunci API.
+    expect(src).toContain('tersalin ke mesin lain');
+    expect(src).toContain('#/access/api-keys');
+    // Paket setup: perintah satu-baris yang dipindah dari banner lama,
+    // modal konteks klien, cuplikan per tool.
+    expect(src).toContain('Ekspor Cepat Terminal Laptop');
+    expect(src).toContain("'laptop-snippet'");
+    expect(src).toContain('konteks="klien"');
+    expect(src).toContain('Salin Cuplikan');
+    expect(src).toContain('getToolCompleteSnippet');
+    // Pagar keamanan & kejujuran.
+    expect(src).not.toContain('CLIApiKeyToolbar');
+    expect(src).not.toContain('routex_cli_apikey');
+    expect(src).not.toContain('Terapkan ke CLI');
+    expect(src).not.toContain('Perangkat Terhubung');
+    // B-1640: panel penjelasan lama DIBUANG atas permintaan Arpay —
+    // kalimat kejujuran itu hanya hidup di panel itu, jadi kini
+    // dikunci TIDAK ada (dibalik dari assertion B-1639).
+    expect(src).not.toContain('Untuk Perangkat di Luar Server');
+    expect(src).not.toContain('tidak dapat mengetahui perangkat mana yang sudah terhubung');
+    // Kunci yang dapat dipakai klien dibingkai apa adanya + last_used.
+    expect(src).toContain('Kunci yang dapat dipakai klien');
+    expect(src).toContain('last_used_at');
+  });
+
+  it('CLIExportModal: konteks klien membingkai skrip sebagai bahan salin ke laptop', () => {
+    const src = baca('components/cli/CLIExportModal.tsx');
+    expect(src).toContain("konteks?: 'server' | 'klien'");
+    expect(src).toContain('Salin skrip ini ke laptop Anda');
+  });
+});
+
+describe('B-1639 (render): halaman Client', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('peringatan tampil; paket setup BELUM tampil sebelum kunci dipilih', async () => {
+    render(<Client />);
+    // B-1640: wizard kini lipatan — buka lebih dulu.
+    fireEvent.click(await screen.findByRole('button', { name: /Hubungkan Perangkat Baru/ }));
+    expect(await screen.findByText(/tersalin ke mesin lain/)).toBeInTheDocument();
+    expect(screen.getByText('Kunci Khusus Perangkat')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Buat Kunci Baru/ })).toBeInTheDocument();
+    expect(screen.queryByText(/Paket Setup untuk/)).not.toBeInTheDocument();
+  });
+
+  it('buat kunci baru: create terpanggil scope inference; paket setup memakai raw_key', async () => {
+    render(<Client />);
+    // B-1640: wizard kini lipatan — buka lebih dulu.
+    fireEvent.click(await screen.findByRole('button', { name: /Hubungkan Perangkat Baru/ }));
+    const input = await screen.findByPlaceholderText(/misalnya "Laptop Arpay"/);
+    fireEvent.change(input, { target: { value: 'Laptop Arpay' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Buat Kunci Perangkat' }));
+
+    await waitFor(() => {
+      expect(vi.mocked(api.apiKeys.create)).toHaveBeenCalledWith({
+        name: 'Laptop Arpay',
+        scopes: ['inference'],
+      });
+    });
+    expect(await screen.findByText(/Paket Setup untuk "Laptop Arpay"/)).toBeInTheDocument();
+    expect(screen.getByText('Ekspor Cepat Terminal Laptop')).toBeInTheDocument();
+    // Perintah satu-baris membawa nilai mentah kunci yang baru dibuat.
+    expect(screen.getByText(/ROUTEX_API_KEY="sk_test_RAWBARU123"/)).toBeInTheDocument();
+    // Cuplikan per tool tampil untuk tool katalog.
+    expect(screen.getByText('Claude Code')).toBeInTheDocument();
+  });
+});
