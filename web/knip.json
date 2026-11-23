@@ -1,10 +1,15 @@
 {
   "$schema": "https://unpkg.com/knip@latest/schema.json",
   "entry": [
-    "e2e/auth.setup.ts"
+    "e2e/auth.setup.ts",
+    "themes/routex/routex.theme.ts"
   ],
   "ignore": [
     "public/sw.js",
-    "src/astryx-themes.ts"
+    "src/astryx-themes.ts",
+    "src/themes/**",
+    "themes/routex/routex.css",
+    "themes/routex/routex.d.ts",
+    "themes/routex/routex.js"
   ]
 }

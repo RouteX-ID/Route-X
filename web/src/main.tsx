@@ -14,6 +14,7 @@ import { GlobalErrorBoundary } from './components/common/GlobalErrorBoundary';
 import { bolehReloadChunk } from './lib/penjagaReload';
 import { Theme } from '@astryxdesign/core/theme';
 import { themes, defaultThemeSlug } from './astryx-themes';
+import { PratinjauAstryx } from './astryx/PratinjauAstryx';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -62,7 +63,15 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
     <Theme theme={themes[defaultThemeSlug]} mode="dark">
       <GlobalErrorBoundary>
         <QueryClientProvider client={queryClient}>
-          <App />
+          {/* Jahitan pratinjau kerangka Astryx (Sprint 0f): hanya
+              aktif bila URL membawa ?tampilan=astryx; tanpa parameter
+              itu aplikasi produksi berjalan persis seperti biasa. */}
+          {new URLSearchParams(window.location.search).get('tampilan') ===
+          'astryx' ? (
+            <PratinjauAstryx />
+          ) : (
+            <App />
+          )}
         </QueryClientProvider>
       </GlobalErrorBoundary>
     </Theme>
