@@ -1,8 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import tailwindPostcss from '@tailwindcss/postcss';
 import postcss from 'postcss';
-import tailwindcss from 'tailwindcss';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 // Pengunci preflight & token Calm Console (Putaran Bersih UI/UX #19,
@@ -24,6 +23,16 @@ import { beforeAll, describe, expect, it } from 'vitest';
 // nilai bawaan mana pun akan memerahkan spec ini. Nilai token dibaca
 // dari tailwind.config.js (pola kontras-token.spec.ts), bukan disalin
 // sebagai angka lepas.
+//
+// Migrasi Tailwind v4 (23 Nov 2026, PR Dependabot #4): mekanisme
+// bawaannya berubah dan kunci ini menyesuaikan jalurnya, bukan
+// nilainya — preflight v4 tidak lagi membaca gray-400 (placeholder
+// kini color-mix currentcolor; yang melukis placeholder tetap aturan
+// basis index.css), tidak lagi menetapkan warna batas bawaan (dipulihkan
+// lewat aturan universal @layer base di index.css, resep resmi panduan
+// upgrade v4), dan warna cincin bawaan dipulihkan lewat variabel tema
+// --default-ring-color. Harness kini memproses index.css yang
+// sebenarnya — artefak yang sama dengan produksi.
 //
 // cwd saat vitest berjalan adalah direktori web/.
 const configTekst = readFileSync(join(process.cwd(), 'tailwind.config.js'), 'utf8');
@@ -75,42 +84,63 @@ describe('preflight token — jangkar config (B-1033, B-1034, B-1035)', () => {
     expect(blokBasis).toContain('::placeholder');
     expect(blokBasis.toLowerCase()).toContain(`color: ${TEXT_MUTED}`);
   });
+
+  it('B-1035: lapisan basis index.css menetapkan warna batas bawaan dari token border', () => {
+    // Jalur v4 untuk B-1035 (lihat catatan migrasi di kepala berkas):
+    // aturan universal di @layer base index.css, bukan lagi preflight.
+    expect(cssSumber).toContain('::file-selector-button');
+    expect(cssSumber.toLowerCase()).toContain(`border-color: ${BORDER_TOKEN}`);
+  });
+
+  it('B-1034: tema CSS index.css menetapkan --default-ring-color ke aksen @ 50%', () => {
+    expect(cssSumber).toContain(
+      `--default-ring-color: rgb(${rgbSpasi(ACCENT)} / 0.5)`,
+    );
+  });
 });
 
 describe('preflight token — CSS basis yang dibangkitkan Tailwind', () => {
   let css = '';
 
   beforeAll(async () => {
-    const urlConfig = pathToFileURL(join(process.cwd(), 'tailwind.config.js')).href;
-    const configRepo = (await import(urlConfig)).default as Record<string, unknown>;
-    // Konten mentah hanya sebagai pemicu utilitas ring-1/border agar
-    // blok variabel bawaan cincin ikut ter-emit; config-nya sendiri
-    // adalah config repo yang sebenarnya.
-    const config = {
-      ...configRepo,
-      content: [{ raw: '<div class="ring-1 border"></div>' }],
-    };
-    const hasil = await postcss([tailwindcss(config)]).process(
-      '@tailwind base; @tailwind utilities;',
-      { from: undefined },
-    );
+    // Tailwind v4: plugin PostCSS tidak lagi menerima config sebagai
+    // argumen. Yang diproses adalah index.css yang sebenarnya (impor
+    // + @config + lapisan basis repo) — CSS yang sama dengan yang
+    // dikirim ke produksi, dibangkitkan tanpa mock.
+    const hasil = await postcss([tailwindPostcss()]).process(cssSumber, {
+      from: join(process.cwd(), 'src/index.css'),
+    });
     css = hasil.css.toLowerCase();
   }, 60000);
 
-  it('B-1033: aturan placeholder preflight memakai text-muted, bukan #9ca3af', () => {
-    const aturan = css.match(/input::placeholder,\s*textarea::placeholder\s*\{([^}]*)\}/);
-    expect(aturan, 'aturan placeholder preflight tidak ditemukan').not.toBeNull();
+  it('B-1033: aturan placeholder yang efektif memakai text-muted, bukan #9ca3af', () => {
+    // Preflight v4 melukis ::placeholder dengan color-mix currentcolor;
+    // aturan basis index.css (spesifisitas lebih tinggi, urutan lebih
+    // akhir di lapisan yang sama) yang menang dan melukis text-muted.
+    const aturan = css.match(/input::placeholder[^{]*\{([^}]*)\}/);
+    expect(aturan, 'aturan placeholder index.css tidak ditemukan di CSS terbit').not.toBeNull();
     expect(aturan?.[1]).toContain(`color: ${TEXT_MUTED}`);
     expect(css).not.toContain('#9ca3af');
   });
 
-  it('B-1035: reset batas preflight memakai token border, bukan #e5e7eb', () => {
-    expect(css).toContain(`border-color: ${BORDER_TOKEN}`);
+  it('B-1035: warna batas bawaan yang efektif memakai token border, bukan #e5e7eb', () => {
+    // Salah satu aturan universal lapisan basis harus membawa
+    // border-color token (aturan index.css; aturan preflight v4
+    // sendiri tidak menetapkan warna batas sama sekali).
+    const aturanUniversal = [
+      ...css.matchAll(/\*,\s*::after,\s*::before,\s*::backdrop,\s*::file-selector-button\s*\{([^}]*)\}/g),
+    ];
+    expect(
+      aturanUniversal.some((m) => m[1].includes(`border-color: ${BORDER_TOKEN}`)),
+      'aturan universal ber-border-color token tidak ditemukan di CSS terbit',
+    ).toBe(true);
     expect(css).not.toContain('#e5e7eb');
   });
 
-  it('B-1034: variabel bawaan cincin adalah aksen @ 50%, bukan blue-500 bawaan', () => {
-    expect(css).toContain(`--tw-ring-color: rgb(${rgbSpasi(ACCENT)} / 0.5)`);
+  it('B-1034: warna cincin bawaan adalah aksen @ 50%, bukan blue-500 bawaan', () => {
+    // Utilitas cincin v4 membaca var(--tw-ring-color, <bawaan>) —
+    // bawaannya harus aksen @ 50% dari --default-ring-color.
+    expect(css).toContain(`--tw-ring-color, rgb(${rgbSpasi(ACCENT)} / 0.5)`);
     expect(css).not.toContain('rgb(59 130 246');
     expect(css).not.toContain('#3b82f6');
   });
