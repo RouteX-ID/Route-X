@@ -9,11 +9,13 @@ import {
   FileCode,
   Plus,
   Pencil,
+  RefreshCw,
   Trash2,
 } from 'lucide-react';
 import { api } from '../api/client';
 import { Button } from '../components/common/Button';
 import { Checkbox } from '../components/common/Checkbox';
+import { Toggle } from '../components/common/Toggle';
 import { Modal } from '../components/common/Modal';
 import { PageHeader } from '../components/common/PageHeader';
 import { QueryError } from '../components/common/QueryError';
@@ -36,6 +38,16 @@ import { CLIExportModal } from '../components/cli/CLIExportModal';
 // tetap di dalam lipatan wizard). Lapisan penyajian murni: tidak ada
 // perilaku endpoint/DTO yang diubah; jalur ubah/cabut memakai
 // endpoint kunci yang sudah ada.
+// B-1644 (paket review UI Client, persetujuan Arpay 24 Nov 2026):
+// siklus hidup kunci dilengkapi di halaman ini — sakelar
+// aktif/nonaktif + Putar Kunci memakai endpoint toggle/rotate yang
+// sama dengan halaman Kunci API (pola konfirmasi meniru halaman
+// itu); penanda dorman (>30 hari) dan kedaluwarsa dini (≤7 hari)
+// diturunkan dari field yang sudah ada; "Cabut" dipisah ke ujung
+// kanan baris aksi; footer modal Ubah rata kanan; tombol aksi
+// halaman dipatok 44px di semua lebar (mengalahkan sm:min-h-[38px]
+// bawaan Button khusus halaman ini); teks peringatan wizard dipecah
+// konsekuensi + tindakan.
 interface KunciTerpilih {
   id: string;
   name: string;
@@ -82,6 +94,33 @@ const ringkasanBatas = (k: APIKey): string[] => {
   const tokenBulanan = positif(k.monthly_token_limit);
   if (tokenBulanan) bagian.push(`Token bulanan ${formatToken(tokenBulanan)}`);
   return bagian;
+};
+
+// Penanda dorman (B-1644): kunci yang tidak dipakai > 30 hari —
+// belum pernah dipakai sejak dibuat, atau terakhir dipakai sudah
+// lama — diberi catatan agar operator meninjau keperluannya.
+// Diturunkan murni dari created_at/last_used_at; ambang 30 hari.
+const catatanDorman = (k: APIKey): string | null => {
+  const HARI = 86_400_000;
+  const kini = Date.now();
+  if (!k.last_used_at) {
+    const sejakBuat = Math.floor((kini - new Date(k.created_at).getTime()) / HARI);
+    return sejakBuat > 30 ? `Belum pernah dipakai sejak dibuat ${sejakBuat} hari lalu.` : null;
+  }
+  const sejakPakai = Math.floor((kini - new Date(k.last_used_at).getTime()) / HARI);
+  return sejakPakai > 30 ? `Tidak aktif ${sejakPakai} hari terakhir.` : null;
+};
+
+// Peringatan kedaluwarsa dini (B-1644): sisa ≤ 7 hari sebelum
+// expires_at (dan belum lewat) disebut eksplisit di baris
+// kedaluwarsa kartu — status "Kedaluwarsa" saja terlambat memberi
+// tahu. Null di luar jendela itu.
+const sisaKedaluwarsa = (k: APIKey): string | null => {
+  if (!k.expires_at) return null;
+  const sisaMs = new Date(k.expires_at).getTime() - Date.now();
+  if (sisaMs <= 0 || sisaMs > 7 * 86_400_000) return null;
+  if (sisaMs < 86_400_000) return `dalam ${Math.max(1, Math.ceil(sisaMs / 3_600_000))} jam`;
+  return `dalam ${Math.ceil(sisaMs / 86_400_000)} hari`;
 };
 
 // Keadaan formulir ubah: semua angka sebagai string ('' = kosong).
@@ -162,6 +201,11 @@ export const Client: React.FC = () => {
   // Penjaga anti cabut ganda (pola B-1072 halaman Kunci API).
   const deletingKeyIdRef = useRef<string | null>(null);
   const [deletingKeyId, setDeletingKeyId] = useState<string | null>(null);
+
+  // Penjaga anti putar/sakelar ganda (B-1644, pola yang sama).
+  const rotatingKeyIdRef = useRef<string | null>(null);
+  const [rotatingKeyId, setRotatingKeyId] = useState<string | null>(null);
+  const [togglingKeyId, setTogglingKeyId] = useState<string | null>(null);
 
   const publicBaseURL = useMemo(() => {
     if (typeof window !== 'undefined') {
@@ -390,6 +434,86 @@ export const Client: React.FC = () => {
     }
   };
 
+  // --- Aksi kartu: Putar Kunci (B-1644) = rotate endpoint yang sama
+  // dengan halaman Kunci API. Nilai baru tampil SATU KALI lewat
+  // paket setup: wizard dibuka dengan kunci ini terpilih dan nilai
+  // mentah barunya, menutup alur "salinan kunci lama hilang" yang
+  // dulu buntu ke cabut + buat baru.
+  const handlePutar = async (k: APIKey) => {
+    if (rotatingKeyIdRef.current !== null) return;
+    rotatingKeyIdRef.current = k.id;
+    setRotatingKeyId(k.id);
+    try {
+      const ok = await confirmModal({
+        title: 'Putar Kunci Klien?',
+        message: `Putar kunci "${k.name}"? Kunci lama langsung tidak berlaku dan klien yang memakainya harus memakai kunci baru. Nilai kunci baru hanya tampil satu kali — salin lewat paket setup yang terbuka sesudah ini.`,
+        confirmText: 'Ya, Putar Kunci',
+        cancelText: 'Batal',
+        danger: true,
+      });
+      if (!ok) return;
+      const res = await api.apiKeys.rotate(k.id);
+      const raw = res.raw_key || '';
+      setWizardTerbuka(true);
+      setModeKunci('lama');
+      setIdKunciLama(k.id);
+      setTempelRaw('');
+      setKunciTerpilih({ id: k.id, name: res.key?.name || k.name, raw });
+      toast.success(
+        `Kunci klien "${k.name}" berhasil diputar. Salin nilai barunya dari paket setup di atas — nilai itu tidak tampil lagi sesudah halaman ini ditutup.`,
+        'Kunci Diputar',
+      );
+      await muatDaftarKunci();
+      setTimeout(() => {
+        document.getElementById('wizard-klien')?.scrollIntoView({ behavior: 'smooth' });
+      }, 50);
+    } catch (err: unknown) {
+      toast.error(
+        'Gagal memutar kunci: ' + (err instanceof Error ? err.message : String(err)),
+        'Gagal Memutar Kunci',
+      );
+    } finally {
+      rotatingKeyIdRef.current = null;
+      setRotatingKeyId(null);
+    }
+  };
+
+  // --- Aksi kartu: sakelar aktif/nonaktif (B-1644) = toggle endpoint
+  // yang sama dengan halaman Kunci API. Menonaktifkan berdampak
+  // seketika → konfirmasi dulu (pola S-03 halaman Kunci API);
+  // mengaktifkan kembali langsung tanpa dialog.
+  const handleSakelar = async (k: APIKey) => {
+    if (togglingKeyId === k.id) return;
+    setTogglingKeyId(k.id);
+    try {
+      if (k.enabled) {
+        const ok = await confirmModal({
+          title: 'Nonaktifkan Klien?',
+          message: `Nonaktifkan kunci "${k.name}"? Klien dan skrip yang memakainya akan langsung ditolak sampai kunci ini diaktifkan kembali. Kunci tidak dihapus — aktifkan lagi kapan saja dari kartu ini.`,
+          confirmText: 'Ya, Nonaktifkan',
+          cancelText: 'Batal',
+          danger: true,
+        });
+        if (!ok) return;
+      }
+      await api.apiKeys.toggle(k.id, !k.enabled);
+      toast.success(
+        k.enabled
+          ? `Klien "${k.name}" dinonaktifkan. Klien yang memakainya akan ditolak sampai diaktifkan kembali.`
+          : `Klien "${k.name}" diaktifkan kembali.`,
+        k.enabled ? 'Klien Nonaktif' : 'Klien Aktif',
+      );
+      await muatDaftarKunci();
+    } catch (err: unknown) {
+      toast.error(
+        'Gagal mengubah status klien: ' + (err instanceof Error ? err.message : String(err)),
+        'Gagal Mengubah Status',
+      );
+    } finally {
+      setTogglingKeyId(null);
+    }
+  };
+
   // --- Formulir ubah: buka + semai scope dari getAllowed (penjaga
   // respons basi pola APIKeys.tsx), simpan = PUT tri-state hanya
   // field berubah + setAllowed hanya bila scope berubah.
@@ -543,6 +667,11 @@ export const Client: React.FC = () => {
     const pakai = pemakaian.get(k.id);
     const modelDibatasi = (k.allowed_models || k.model_ids || []).length;
     const penyediaDibatasi = (k.allowed_providers || k.provider_ids || []).length;
+    const dorman = catatanDorman(k);
+    const sisa = sisaKedaluwarsa(k);
+    // Sakelar hanya untuk kunci yang masih bisa dihidup-matikan:
+    // dicabut/kedaluwarsa adalah keadaan akhir dari sisi tampil.
+    const bisaDisakelar = status === 'Aktif' || status === 'Nonaktif';
     return (
       <article
         key={k.id}
@@ -556,11 +685,22 @@ export const Client: React.FC = () => {
               ••••{k.last4 || k.masked_key?.slice(-4) || ''}
             </p>
           </div>
-          <span
-            className={`text-[11px] px-2 py-0.5 rounded-full border shrink-0 ${kelasLencanaStatus[status]}`}
-          >
-            {status}
-          </span>
+          <div className="flex items-center gap-2 shrink-0">
+            {bisaDisakelar && (
+              <Toggle
+                checked={!!k.enabled}
+                disabled={togglingKeyId === k.id}
+                onToggle={() => void handleSakelar(k)}
+                ariaLabel={`Aktifkan atau nonaktifkan klien ${k.name}`}
+                title={k.enabled ? 'Nonaktifkan klien ini' : 'Aktifkan klien ini'}
+              />
+            )}
+            <span
+              className={`text-[11px] px-2 py-0.5 rounded-full border shrink-0 ${kelasLencanaStatus[status]}`}
+            >
+              {status}
+            </span>
+          </div>
         </div>
 
         <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1.5 text-xs">
@@ -603,7 +743,10 @@ export const Client: React.FC = () => {
           {k.expires_at && (
             <div>
               <dt className="text-text-muted inline">Kedaluwarsa: </dt>
-              <dd className="inline text-text-secondary">{formatTanggal(k.expires_at)}</dd>
+              <dd className="inline text-text-secondary">
+                {formatTanggal(k.expires_at)}
+                {sisa && <span className="text-amber-300 font-medium"> — {sisa}</span>}
+              </dd>
             </div>
           )}
           <div>
@@ -622,6 +765,13 @@ export const Client: React.FC = () => {
           )}
         </dl>
 
+        {dorman && (
+          <p className="text-[11px] text-amber-300/90 flex items-center gap-1.5">
+            <span className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" aria-hidden="true" />
+            {dorman} Tinjau lagi apakah klien ini masih diperlukan.
+          </p>
+        )}
+
         <div className="flex flex-wrap gap-2 pt-1">
           <Button
             variant="ghost"
@@ -636,15 +786,28 @@ export const Client: React.FC = () => {
             variant="ghost"
             size="sm"
             className="gap-1.5 min-h-[36px]"
+            disabled={rotatingKeyId === k.id}
+            onClick={() => void handlePutar(k)}
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            Putar Kunci
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="gap-1.5 min-h-[36px]"
             onClick={() => bukaUbah(k)}
           >
             <Pencil className="w-3.5 h-3.5" />
             Ubah
           </Button>
+          {/* Cabut dipisah ke ujung kanan baris aksi (B-1644): aksi
+              destruktif tidak duduk menempel setara di antara aksi
+              aman yang sering dipakai. */}
           <Button
             variant="ghost"
             size="sm"
-            className="gap-1.5 min-h-[36px] text-red-300 hover:text-red-200"
+            className="gap-1.5 min-h-[36px] ml-auto text-red-300 hover:text-red-200"
             disabled={deletingKeyId === k.id}
             onClick={() => void handleCabut(k)}
           >
@@ -663,7 +826,7 @@ export const Client: React.FC = () => {
         actions={
           <Button
             variant="primary"
-            className="gap-1.5 min-h-[44px]"
+            className="gap-1.5 min-h-[44px] sm:min-h-[44px]"
             aria-expanded={wizardTerbuka}
             aria-controls="wizard-klien"
             onClick={() => setWizardTerbuka((v) => !v)}
@@ -706,20 +869,25 @@ export const Client: React.FC = () => {
               className="text-xs text-amber-300 border border-amber-500/30 bg-amber-500/10 rounded-xl p-3 flex items-start gap-2"
             >
               <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-              <span>
-                Kunci yang dipilih di halaman ini akan <strong>tersalin ke mesin lain</strong> —
-                perlakukan seperti kata sandi. Jangan memakai kunci yang dipakai server itu sendiri
-                untuk perangkat luar. Bila kunci perangkat bocor, cabut segera dari menu{' '}
-                <button
-                  type="button"
-                  className="underline font-semibold text-amber-200 hover:text-amber-100"
-                  onClick={() => {
-                    window.location.hash = '#/access/api-keys';
-                  }}
-                >
-                  Kunci API
-                </button>
-                .
+              <span className="space-y-1">
+                <span className="block">
+                  Kunci yang dipilih di halaman ini akan <strong>tersalin ke mesin lain</strong> —
+                  perlakukan seperti kata sandi. Jangan memakai kunci yang dipakai server itu
+                  sendiri untuk perangkat luar.
+                </span>
+                <span className="block">
+                  Bila kunci perangkat bocor, cabut segera dari menu{' '}
+                  <button
+                    type="button"
+                    className="underline font-semibold text-amber-200 hover:text-amber-100"
+                    onClick={() => {
+                      window.location.hash = '#/access/api-keys';
+                    }}
+                  >
+                    Kunci API
+                  </button>
+                  .
+                </span>
               </span>
             </div>
 
@@ -1007,7 +1175,10 @@ export const Client: React.FC = () => {
         title={kunciUbah ? `Ubah Klien "${kunciUbah.name}"` : 'Ubah Klien'}
         maxWidth="lg"
         footer={
-          <>
+          // Rata kanan (B-1644): aksi utama paling kanan, sekunder di
+          // kirinya — konvensi dialog Material/Apple; dibungkus di
+          // halaman ini agar komponen Modal bersama tidak berubah.
+          <div className="flex w-full flex-wrap items-center justify-end gap-3">
             <Button variant="ghost" onClick={tutupUbah} disabled={menyimpanUbah}>
               Batal
             </Button>
@@ -1018,7 +1189,7 @@ export const Client: React.FC = () => {
             >
               {menyimpanUbah ? 'Menyimpan…' : 'Simpan Perubahan'}
             </Button>
-          </>
+          </div>
         }
       >
         {kunciUbah && formUbah && (
