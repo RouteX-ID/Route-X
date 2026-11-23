@@ -1,5 +1,10 @@
 {
   "$schema": "https://unpkg.com/knip@latest/schema.json",
-  "entry": ["e2e/auth.setup.ts"],
-  "ignore": ["public/sw.js"]
+  "entry": [
+    "e2e/auth.setup.ts"
+  ],
+  "ignore": [
+    "public/sw.js",
+    "src/astryx-themes.ts"
+  ]
 }
