@@ -25,7 +25,7 @@ export const RateLimitCard: React.FC<RateLimitCardProps> = ({
   // konfigurasi nyata di grid di bawah.
 
   return (
-    <Card className="p-5 flex flex-col justify-between" data-testid={`rate-limit-card-${limit.id}`}>
+    <Card bodyClassName="p-3 sm:p-5 h-full flex flex-col justify-between" data-testid={`rate-limit-card-${limit.id}`}>
       <div>
         <div className="flex items-start justify-between">
           <div className="flex items-center gap-3">

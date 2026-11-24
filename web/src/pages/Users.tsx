@@ -631,7 +631,7 @@ export const UsersPage: React.FC = () => {
             tabel memotong keduanya di viewport kecil (Fase 3 P5). */}
         <div className="sm:hidden space-y-3">
           {users.map((u) => (
-            <Card key={u.id} className="p-4 space-y-3">
+            <Card key={u.id} bodyClassName="p-3 sm:p-5 space-y-3">
               <div className="flex items-center gap-3 min-w-0">
                 <div className="w-9 h-9 rounded-full bg-accent/15 border border-accent/20 flex items-center justify-center flex-shrink-0">
                   <span className="text-xs font-bold text-accent-text">

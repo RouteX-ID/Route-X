@@ -67,8 +67,9 @@ export const DomainTab: React.FC<DomainTabProps> = ({
           isLoading={isDomainLoading}
           icon={<RefreshCw className="w-4 h-4" />}
           title="Segarkan Konfigurasi Domain"
+          className="self-start md:self-auto"
         >
-          <span className="hidden sm:inline">Segarkan</span>
+          <span>Segarkan</span>
         </Button>
       </div>
 

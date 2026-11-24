@@ -245,7 +245,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
               }
             }}
             onClick={() => onNavigate('/upstreams/providers')}
-            className="p-3.5 rounded-lg bg-bg-surface-1/60 border border-border/80 hover:border-border-hover hover:bg-bg-surface-2/50 cursor-pointer transition-colors space-y-1.5 group"
+            className="p-3 rounded-lg hover:bg-bg-surface-2/50 cursor-pointer transition-colors space-y-1.5 group"
           >
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-bg-surface-2 text-text-secondary border border-border-hover/60 font-medium">
@@ -261,7 +261,9 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
             </p>
           </div>
 
-          {/* Step 2 */}
+          {/* Step 2 — B-1658: ubin langkah & resep di dalam panel
+              Panduan kini TANPA bingkai/latar sendiri (satu tingkat
+              kartu); affordance klik cukup dari tint hover. */}
           <div
             role="button"
             tabIndex={0}
@@ -272,7 +274,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
               }
             }}
             onClick={() => onNavigate('/access/api-keys')}
-            className="p-3.5 rounded-lg bg-bg-surface-1/60 border border-border/80 hover:border-border-hover hover:bg-bg-surface-2/50 cursor-pointer transition-colors space-y-1.5 group"
+            className="p-3 rounded-lg hover:bg-bg-surface-2/50 cursor-pointer transition-colors space-y-1.5 group"
           >
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-bg-surface-2 text-text-secondary border border-border-hover/60 font-medium">
@@ -299,7 +301,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
               }
             }}
             onClick={() => onNavigate('/cli-integrations')}
-            className="p-3.5 rounded-lg bg-bg-surface-1/60 border border-border/80 hover:border-border-hover hover:bg-bg-surface-2/50 cursor-pointer transition-colors space-y-1.5 group"
+            className="p-3 rounded-lg hover:bg-bg-surface-2/50 cursor-pointer transition-colors space-y-1.5 group"
           >
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-bg-surface-2 text-text-secondary border border-border-hover/60 font-medium">
@@ -385,7 +387,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
             <button
               type="button"
               onClick={() => setSelectedRecipe('coding')}
-              className="p-3 rounded-lg bg-bg-surface-1/60 border border-border/80 hover:border-border-hover hover:bg-bg-surface-2/50 transition-colors text-left group cursor-pointer"
+              className="p-3 rounded-lg hover:bg-bg-surface-2/50 transition-colors text-left group cursor-pointer"
             >
               <div className="flex items-center justify-between mb-1">
                 <span className="text-xs font-medium text-text-primary group-hover:text-white transition-colors inline-flex items-center gap-1.5">
@@ -404,7 +406,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
             <button
               type="button"
               onClick={() => setSelectedRecipe('budget')}
-              className="p-3 rounded-lg bg-bg-surface-1/60 border border-border/80 hover:border-border-hover hover:bg-bg-surface-2/50 transition-colors text-left group cursor-pointer"
+              className="p-3 rounded-lg hover:bg-bg-surface-2/50 transition-colors text-left group cursor-pointer"
             >
               <div className="flex items-center justify-between mb-1">
                 <span className="text-xs font-medium text-text-primary group-hover:text-white transition-colors inline-flex items-center gap-1.5">
@@ -423,7 +425,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
             <button
               type="button"
               onClick={() => setSelectedRecipe('uptime')}
-              className="p-3 rounded-lg bg-bg-surface-1/60 border border-border/80 hover:border-border-hover hover:bg-bg-surface-2/50 transition-colors text-left group cursor-pointer"
+              className="p-3 rounded-lg hover:bg-bg-surface-2/50 transition-colors text-left group cursor-pointer"
             >
               <div className="flex items-center justify-between mb-1">
                 <span className="text-xs font-medium text-text-primary group-hover:text-white transition-colors inline-flex items-center gap-1.5">
