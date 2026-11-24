@@ -31,6 +31,20 @@
     -moz-osx-font-smoothing: grayscale;
   }
 
+  /* B-1649: pemutar langkah (stepper) bawaan browser pada input angka
+     disembunyikan — semua render UI milik aplikasi, bukan bawaan
+     browser (aturan Arpay 24 Nov 2026). Isian angka tetap dapat diketik
+     dan dinaik-turunkan lewat keyboard. */
+  input[type='number']::-webkit-outer-spin-button,
+  input[type='number']::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  input[type='number'] {
+    -moz-appearance: textfield;
+    appearance: textfield;
+  }
+
   /* Universal Selection Color — Electric Indigo */
   ::selection {
     background-color: #0070E0;

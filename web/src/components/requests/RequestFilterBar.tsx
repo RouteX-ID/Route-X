@@ -1,5 +1,6 @@
 import React, { useId, useState } from 'react';
 import { Search, Filter, Clock, Server, CheckCircle2, AlertCircle, ChevronDown, X } from 'lucide-react';
+import { Select } from '../common/Select';
 import type { RequestTabFilter } from './utils';
 
 export interface RequestFilterBarProps {
@@ -74,7 +75,8 @@ export const RequestFilterBar: React.FC<RequestFilterBarProps> = ({
   onResetFilters,
 }) => {
   // B-840: span galat muat provider ber-id, dirujuk aria-describedby
-  // <select> provider selama galatnya tampil (pola GalatField B-812).
+  // Select provider selama galatnya tampil (pola GalatField B-812;
+  // sejak B-1649 pemicunya Select kustom proyek, bukan select native).
   const idGalatProvider = `provider-galat-${useId().replace(/:/g, '')}`;
   // Filter lanjutan terlipat bawaan di viewport kecil (Fase 3 P5):
   // panel filter dulu memakan ±45% layar pertama di mobile. Dari sm ke
@@ -183,73 +185,60 @@ export const RequestFilterBar: React.FC<RequestFilterBarProps> = ({
           <span>Filter Lanjutan:</span>
         </div>
 
-        {/* Dropdown Provider */}
+        {/* Dropdown Provider — B-1649: Select kustom proyek menggantikan
+            elemen select native (render bawaan browser dilarang; temuan
+            Arpay di preview 24 Nov 2026). Galat daftar provider tetap tampil
+            sebagai span alert di samping + aria-describedby ke pemicu. */}
         {onProviderFilterChange && (
-          <div className="relative inline-flex items-center">
-            <Server className="w-3.5 h-3.5 absolute left-2.5 text-text-muted pointer-events-none" aria-hidden="true" />
-            <select
-              value={providerFilter}
-              onChange={(e) => onProviderFilterChange(e.target.value)}
-              aria-label="Filter berdasarkan upstream provider"
-              aria-describedby={providersError ? idGalatProvider : undefined}
-              className="min-h-[44px] sm:min-h-[32px] pl-7 pr-7 py-1 bg-bg-surface-2 border border-border rounded-inner text-[11px] font-mono text-text-primary focus:outline-none focus:border-accent appearance-none cursor-pointer hover:border-border-hover transition-colors"
-            >
-              <option value="" className="bg-bg-surface text-text-primary">
-                Semua Provider
-              </option>
-              {providersError && (
-                <option value="" disabled className="bg-bg-surface text-text-primary">
-                  Daftar provider gagal dimuat
-                </option>
-              )}
-              {providers.map((p) => (
-                <option key={p.id} value={p.id} className="bg-bg-surface text-text-primary">
-                  {p.name}
-                </option>
-              ))}
-            </select>
+          <div className="flex items-center gap-1.5 min-w-[190px]">
+            <Server className="w-3.5 h-3.5 text-text-muted flex-shrink-0" aria-hidden="true" />
+            <div className="flex-1 min-w-0">
+              <Select
+                variant="compact"
+                value={providerFilter}
+                onChange={onProviderFilterChange}
+                options={[
+                  { value: '', label: 'Semua Provider' },
+                  ...providers.map((p) => ({ value: p.id, label: p.name })),
+                ]}
+                aria-label="Filter berdasarkan upstream provider"
+                aria-describedby={providersError ? idGalatProvider : undefined}
+              />
+            </div>
             {providersError && (
-              <span id={idGalatProvider} role="alert" className="text-[10px] text-red-400 ml-1">
+              <span id={idGalatProvider} role="alert" className="text-[10px] text-red-400">
                 Daftar provider gagal dimuat
               </span>
             )}
           </div>
         )}
 
-        {/* Dropdown Status Code */}
+        {/* Dropdown Status Code — B-1649: Select kustom proyek. */}
         {onStatusFilterChange && (
-          <div className="relative inline-flex items-center">
-            <select
+          <div className="min-w-[170px]">
+            <Select
+              variant="compact"
               value={statusFilter}
-              onChange={(e) => onStatusFilterChange(e.target.value)}
+              onChange={onStatusFilterChange}
+              options={STATUS_OPTIONS}
               aria-label="Filter berdasarkan kode status HTTP"
-              className="min-h-[44px] sm:min-h-[32px] px-3 py-1 bg-bg-surface-2 border border-border rounded-inner text-[11px] font-mono text-text-primary focus:outline-none focus:border-accent appearance-none cursor-pointer hover:border-border-hover transition-colors"
-            >
-              {STATUS_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value} className="bg-bg-surface text-text-primary">
-                  {opt.label}
-                </option>
-              ))}
-            </select>
+            />
           </div>
         )}
 
-        {/* Dropdown Rentang Waktu */}
+        {/* Dropdown Rentang Waktu — B-1649: Select kustom proyek. */}
         {onTimeRangeFilterChange && (
-          <div className="relative inline-flex items-center">
-            <Clock className="w-3.5 h-3.5 absolute left-2.5 text-text-muted pointer-events-none" aria-hidden="true" />
-            <select
-              value={timeRangeFilter}
-              onChange={(e) => onTimeRangeFilterChange(e.target.value)}
-              aria-label="Filter berdasarkan rentang waktu"
-              className="min-h-[44px] sm:min-h-[32px] pl-7 pr-7 py-1 bg-bg-surface-2 border border-border rounded-inner text-[11px] font-mono text-text-primary focus:outline-none focus:border-accent appearance-none cursor-pointer hover:border-border-hover transition-colors"
-            >
-              {TIME_RANGES.map((opt) => (
-                <option key={opt.value} value={opt.value} className="bg-bg-surface text-text-primary">
-                  {opt.label}
-                </option>
-              ))}
-            </select>
+          <div className="flex items-center gap-1.5 min-w-[180px]">
+            <Clock className="w-3.5 h-3.5 text-text-muted flex-shrink-0" aria-hidden="true" />
+            <div className="flex-1 min-w-0">
+              <Select
+                variant="compact"
+                value={timeRangeFilter}
+                onChange={onTimeRangeFilterChange}
+                options={TIME_RANGES}
+                aria-label="Filter berdasarkan rentang waktu"
+              />
+            </div>
           </div>
         )}
 
