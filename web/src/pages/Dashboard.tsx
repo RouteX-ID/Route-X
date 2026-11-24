@@ -538,7 +538,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
           <button
             type="button"
             onClick={() => setTelemetryExpanded((v) => !v)}
-            className="w-full flex items-center justify-between px-3 sm:px-5 py-3 hover:bg-bg-surface-2/40 transition-colors text-left cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent min-h-[40px]"
+            className="w-full flex items-center justify-between px-3 sm:px-5 py-3 hover:bg-bg-surface-2/40 transition-colors text-left cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent min-h-[44px] sm:min-h-[40px]"
             aria-expanded={telemetryExpanded}
             aria-label="Tampilkan atau sembunyikan runtime telemetri gateway"
           >

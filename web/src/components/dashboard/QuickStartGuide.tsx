@@ -200,8 +200,8 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
     <>
       <div className="bg-bg-surface-1/40 border border-border/80 rounded-card p-3 sm:p-5 shadow-sm relative transition-colors">
         <div className="flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2.5">
-            <div className="w-6 h-6 rounded bg-bg-surface-2 border border-border-hover/60 flex items-center justify-center text-text-secondary">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-6 h-6 shrink-0 rounded bg-bg-surface-2 border border-border-hover/60 flex items-center justify-center text-text-secondary">
               <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
             </div>
             <h3 className="text-sm font-medium text-text-primary tracking-tight">

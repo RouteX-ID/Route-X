@@ -1,0 +1,56 @@
+// B-1668 — spec pengunci Paket D (sisa verifikasi live PR #14/#15 +
+// susulan review PR #17). Perilaku lama dinyatakan tiada, yang baru
+// terkunci pada berkas produksi.
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+const AKAR = resolve(__dirname);
+const baca = (rel: string) => readFileSync(resolve(AKAR, rel), 'utf8');
+
+describe('B-1668: kontrol utama ponsel', () => {
+  it('input kunci global CLI berlantai 44px ponsel + tombol mata rata tengah', () => {
+    const s = baca('components/cli/CLIApiKeyToolbar.tsx');
+    expect(s).toContain('min-h-[44px] sm:min-h-[36px] text-xs text-text-primary');
+    expect(s).toContain('inset-y-0 my-auto min-w-[28px] min-h-[28px] inline-flex');
+    expect(s).not.toContain('top-[1px] p-[7px]');
+  });
+
+  it('tombol mata CLIToolCard rata tengah + wadah mode gap-2', () => {
+    const s = baca('components/cli/CLIToolCard.tsx');
+    expect(s).toContain('inset-y-0 my-auto min-w-[28px] min-h-[28px] inline-flex');
+    expect(s).toContain('grid grid-cols-3 gap-2 p-1');
+  });
+
+  it('aksi lebar penuh: footer LiveRequestsFeed + banner SHS + akordeon telemetri', () => {
+    expect(baca('components/dashboard/LiveRequestsFeed.tsx')).toContain(
+      'min-h-[44px] sm:min-h-[32px] text-center',
+    );
+    const shs = baca('components/observability/SystemHealthSection.tsx');
+    expect(shs.match(/min-h-\[44px\] sm:min-h-\[36px\]/g)).toHaveLength(2);
+    expect(baca('pages/Dashboard.tsx')).toContain(
+      'min-h-[44px] sm:min-h-[40px]',
+    );
+  });
+});
+
+describe('B-1668: permukaan', () => {
+  it('blok status CircuitBreakersPanel tidak berbingkai', () => {
+    const s = baca('components/routing/CircuitBreakersPanel.tsx');
+    expect(s).not.toContain('bg-bg-surface-2/60 border border-border/40');
+  });
+
+  it('kotak perintah shell CLIEnvBanner berlatar samar', () => {
+    expect(baca('components/cli/CLIEnvBanner.tsx')).toContain(
+      'bg-bg-surface-2/50 border border-border/60 p-2.5 rounded-lg',
+    );
+  });
+});
+
+describe('B-1668: susulan review PR #17', () => {
+  it('ikon judul QSG shrink-0 + wadah judul min-w-0', () => {
+    const s = baca('components/dashboard/QuickStartGuide.tsx');
+    expect(s).toContain('w-6 h-6 shrink-0 rounded bg-bg-surface-2');
+    expect(s).toContain('flex items-center gap-2.5 min-w-0');
+  });
+});

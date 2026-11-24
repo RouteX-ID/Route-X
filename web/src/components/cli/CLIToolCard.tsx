@@ -237,7 +237,7 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
                 <span className="text-xs font-medium text-text-secondary block mb-1.5">
                   Mode Konfigurasi:
                 </span>
-                <div className="grid grid-cols-3 gap-1 p-1 bg-bg-surface-2 rounded-nav border border-border">
+                <div className="grid grid-cols-3 gap-2 p-1 bg-bg-surface-2 rounded-nav border border-border">
                   <button
                     type="button"
                     aria-pressed={config.mode === 'model_only'}
@@ -399,7 +399,7 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
                     type="button"
                     onClick={() => setShowKey(!showKey)}
                     aria-pressed={showKey}
-                    className="absolute right-[1px] top-0 p-[7px] text-text-muted hover:text-white cursor-pointer"
+                    className="absolute right-[1px] inset-y-0 my-auto min-w-[28px] min-h-[28px] inline-flex items-center justify-center text-text-muted hover:text-white cursor-pointer"
                     title={showKey ? 'Sembunyikan' : 'Tampilkan'}
                     aria-label={showKey ? "Sembunyikan kunci API" : "Tampilkan kunci API"}
                   >

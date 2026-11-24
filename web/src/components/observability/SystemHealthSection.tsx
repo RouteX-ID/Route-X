@@ -503,7 +503,7 @@ export const SystemHealthSection: React.FC<SystemHealthSectionProps> = ({ onNavi
           onClick={() => {
             navigasi('/system/settings');
           }}
-          className="flex items-center gap-1.5 text-[11px] text-text-secondary hover:text-white bg-bg-surface-2/60 hover:bg-bg-surface-2 border border-border/60 rounded-lg px-3 py-2 transition-colors cursor-pointer"
+          className="flex items-center gap-1.5 text-[11px] text-text-secondary hover:text-white bg-bg-surface-2/60 hover:bg-bg-surface-2 border border-border/60 rounded-lg px-3 py-2 min-h-[44px] sm:min-h-[36px] transition-colors cursor-pointer"
         >
           Kontrol cache respons ada di Pengaturan → Performa &amp; Cache
           <ArrowUpRight className="w-3 h-3" aria-hidden="true" />
@@ -513,7 +513,7 @@ export const SystemHealthSection: React.FC<SystemHealthSectionProps> = ({ onNavi
           onClick={() => {
             navigasi('/gateway/routing');
           }}
-          className="flex items-center gap-1.5 text-[11px] text-text-secondary hover:text-white bg-bg-surface-2/60 hover:bg-bg-surface-2 border border-border/60 rounded-lg px-3 py-2 transition-colors cursor-pointer"
+          className="flex items-center gap-1.5 text-[11px] text-text-secondary hover:text-white bg-bg-surface-2/60 hover:bg-bg-surface-2 border border-border/60 rounded-lg px-3 py-2 min-h-[44px] sm:min-h-[36px] transition-colors cursor-pointer"
         >
           Status &amp; konfigurasi circuit breaker lengkap ada di Routing
           <ArrowUpRight className="w-3 h-3" aria-hidden="true" />
