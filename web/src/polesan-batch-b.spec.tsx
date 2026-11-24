@@ -6,7 +6,7 @@ import { PerformanceMetricsRibbon } from './components/dashboard/PerformanceMetr
 import { LiveRequestsFeed } from './components/dashboard/LiveRequestsFeed';
 import { ProviderCard } from './components/providers/ProviderCard';
 import { EgressPoolCard } from './components/egress/EgressPoolCard';
-import { CLIEnvBanner } from './components/cli/CLIEnvBanner';
+import { CLIEnvBanner, type CLIEnvBannerProps } from './components/cli/CLIEnvBanner';
 import { APIKeyCard } from './components/apikeys/APIKeyCard';
 import { ToastProvider } from './context/ToastContext';
 import type {
@@ -164,15 +164,15 @@ describe('P-13 — umpan permintaan Dasbor', () => {
 });
 
 describe('P-15 — banner lingkungan CLI bebas emoji', () => {
-  const props = {
+  // Anotasi tipe eksplisit (arahan review otomatis PR #14): kontrak
+  // prop yang berubah tertangkap tsc, bukan lolos lewat spread.
+  const props: CLIEnvBannerProps = {
     installedCount: 3,
     totalCount: 11,
     publicBaseURL: 'https://contoh.id',
     copiedKey: null,
     onCopy: vi.fn(),
     onOpenExportModal: vi.fn(),
-    onRefresh: vi.fn(),
-    refreshing: false,
   };
 
   it('banner server: tanpa 🟢 dan tanpa 💡', () => {

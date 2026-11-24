@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { QuickStartGuide } from './components/dashboard/QuickStartGuide';
@@ -33,6 +33,38 @@ describe('B-1657 — contoh kode memakai origin aktif', () => {
   it('sumber QuickStartGuide bebas alamat mati', () => {
     expect(baca('components/dashboard/QuickStartGuide.tsx')).not.toContain('localhost:8080');
   });
+
+  // Cakupan diperluas atas arahan review otomatis PR #14: keempat
+  // tab kode + modal resep ikut diverifikasi ter-render, bukan
+  // hanya tab bawaan cURL.
+  it('keempat tab kode merender origin aktif', () => {
+    render(
+      <ToastProvider>
+        <QuickStartGuide onNavigate={vi.fn()} collapsed={false} onToggleCollapse={vi.fn()} />
+      </ToastProvider>,
+    );
+    const asal = window.location.origin;
+    for (const tab of ['Python SDK', 'TypeScript', 'Variabel Shell', 'cURL']) {
+      fireEvent.click(screen.getByRole('button', { name: tab }));
+      const pre = document.querySelector('pre');
+      if (!pre) throw new Error('blok kode tidak ditemukan');
+      expect(pre.textContent).toContain(asal);
+      expect(pre.textContent).not.toContain('localhost:8080');
+    }
+  });
+
+  it('modal resep Coding Asisten merender endpoint origin aktif', () => {
+    render(
+      <ToastProvider>
+        <QuickStartGuide onNavigate={vi.fn()} collapsed={false} onToggleCollapse={vi.fn()} />
+      </ToastProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Coding Asisten/ }));
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.textContent).toContain('OpenAI Endpoint:');
+    expect(dialog.textContent).toContain(`${window.location.origin}/v1`);
+    expect(dialog.textContent).not.toContain('localhost:8080');
+  });
 });
 
 describe('B-1661 — satu tombol Pindai Ulang', () => {
@@ -65,7 +97,10 @@ describe('B-1662 — Kesehatan Sistem bersih dari teks Inggris/sejarah internal'
   it('subjudul tanpa sejarah internal halaman lama', () => {
     expect(sumber()).not.toContain('Diagnostics tersendiri');
     expect(sumber()).not.toContain('supervisor worker');
-    expect(sumber()).toContain('Checklist uji langsung gateway dan supervisor pekerja latar.');
+    // Frasa subjudul lama (teks terlihat) hilang; kata "checklist"
+    // di komentar kode internal bukan teks antarmuka.
+    expect(sumber()).not.toContain('Checklist uji langsung');
+    expect(sumber()).toContain('Daftar periksa uji langsung gateway dan supervisor pekerja latar.');
   });
 
   it('tombol uji latensi halaman Observabilitas bukan primary', () => {
@@ -81,7 +116,7 @@ describe('B-1662 — Kesehatan Sistem bersih dari teks Inggris/sejarah internal'
 describe('B-1650 + B-1663 — permukaan samar & label 11px', () => {
   it('toolbar Kunci API memakai panel samar', () => {
     expect(baca('pages/APIKeys.tsx')).toContain(
-      'bg-bg-surface-1/40 p-3 rounded-card border border-border/60',
+      'bg-bg-surface-1/40 p-3 sm:p-5 rounded-card border border-border/60',
     );
   });
 

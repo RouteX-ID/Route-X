@@ -6,7 +6,7 @@ import { BudgetCard } from './components/budgets/BudgetCard';
 import { CreateBudgetDrawer } from './components/budgets/CreateBudgetDrawer';
 import { RequestFilterBar } from './components/requests/RequestFilterBar';
 import { QuickStartGuide } from './components/dashboard/QuickStartGuide';
-import { CLIEnvBanner } from './components/cli/CLIEnvBanner';
+import { CLIEnvBanner, type CLIEnvBannerProps } from './components/cli/CLIEnvBanner';
 import { ToastProvider } from './context/ToastContext';
 import type { Budget } from './types';
 
@@ -437,15 +437,15 @@ describe('B-1120 + B-1131 (render): QuickStartGuide memakai "cadangan cerdas" + 
   });
 });
 
-const propsBannerDasar = {
+// Anotasi tipe eksplisit (arahan review otomatis PR #14): kontrak
+// prop yang berubah tertangkap tsc, bukan lolos lewat spread.
+const propsBannerDasar: CLIEnvBannerProps = {
   installedCount: 1,
   totalCount: 3,
   publicBaseURL: 'https://contoh.internal',
   copiedKey: null,
   onCopy: vi.fn(),
   onOpenExportModal: vi.fn(),
-  onRefresh: vi.fn(),
-  refreshing: false,
 };
 
 describe('B-1130 + B-1131 (render): CLIEnvBanner memakai nama mode Indonesia', () => {

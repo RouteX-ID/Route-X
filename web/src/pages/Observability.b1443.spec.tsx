@@ -88,7 +88,7 @@ beforeEach(() => {
   healthMock.mockReset().mockResolvedValue({ providers: [] });
 });
 
-describe('Observability B-1443 — Memory In-Use dari DTO diagnostik asli', () => {
+describe('Observability B-1443 — Memori Terpakai dari DTO diagnostik asli', () => {
   it('B-1443: memori terukur 50 MiB (memory.alloc_bytes) tampil sebagai 50 MB, bukan 0 MB karangan', async () => {
     render(
       <ToastProvider>
@@ -99,7 +99,7 @@ describe('Observability B-1443 — Memory In-Use dari DTO diagnostik asli', () =
     // Kontrol positif: bidang diagnostik lain dari DTO yang sama tampil —
     // halaman dan mock-nya hidup, yang gagal hanya jalur memorinya.
     expect(await screen.findByText('v-test-pb38')).toBeInTheDocument();
-    expect(await screen.findByText('Memory In-Use')).toBeInTheDocument();
+    expect(await screen.findByText('Memori Terpakai')).toBeInTheDocument();
 
     // Perilaku benar: nilai diturunkan dari memory.alloc_bytes backend.
     expect(screen.getByText('50 MB')).toBeInTheDocument();

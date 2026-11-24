@@ -63,7 +63,8 @@ describe('B-1093: kosakata "Live" pada fitur uji menjadi "Langsung"', () => {
     expect(src).toContain("'Diagnosa Langsung OK'");
     expect(src).toContain('Uji langsung gagal');
     expect(src).toContain('Uji langsung diagnostik');
-    expect(src).toContain('Checklist uji langsung');
+    // B-1662 (PR #14): "Checklist" diganti padanan "Daftar periksa".
+    expect(src).toContain('Daftar periksa uji langsung');
     expect(src).toContain("'Uji Langsung Gateway'");
     expect(src).toContain('Uji langsung terakhir gagal');
   });
@@ -71,7 +72,7 @@ describe('B-1093: kosakata "Live" pada fitur uji menjadi "Langsung"', () => {
   it('CommandPalette: subtitle navigasi diagnostik memakai "uji langsung"', () => {
     const src = baca('components/layout/CommandPalette.tsx');
     expect(src).not.toContain('Checklist uji live gateway');
-    expect(src).toContain('Checklist uji langsung gateway');
+    expect(src).toContain('Daftar periksa uji langsung gateway');
   });
 });
 

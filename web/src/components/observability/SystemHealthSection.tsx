@@ -341,7 +341,7 @@ export const SystemHealthSection: React.FC<SystemHealthSectionProps> = ({ onNavi
         <div>
           <h2 className="text-base font-semibold text-text-primary tracking-tight">Kesehatan Sistem</h2>
           <p className="text-xs text-text-muted mt-0.5">
-            Checklist uji langsung gateway dan supervisor pekerja latar.
+            Daftar periksa uji langsung gateway dan supervisor pekerja latar.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -580,7 +580,7 @@ export const SystemHealthSection: React.FC<SystemHealthSectionProps> = ({ onNavi
                           diterjemahkan ("setiap 12 jam"). */}
                       <h4 className="text-sm font-bold text-text-primary">{labelNamaPekerjaan(j.name)}</h4>
                       {labelNamaPekerjaan(j.name) !== j.name && (
-                        <span className="block text-[10px] text-text-muted font-mono truncate" title={j.name}>{j.name}</span>
+                        <span className="block text-[11px] text-text-muted font-mono truncate" title={j.name}>{j.name}</span>
                       )}
                       <span className="text-[11px] text-text-muted">Interval: {formatIntervalPekerjaan(j.interval)}</span>
                     </div>

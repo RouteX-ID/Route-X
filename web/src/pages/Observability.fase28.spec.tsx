@@ -100,7 +100,7 @@ describe('Observability — gerbang db_pool / rasio cache / nol-trafik (B-615, B
     expect(await within(pool).findByText('—')).toBeInTheDocument();
     expect(await screen.findByText('Blok db_pool tidak tersedia dari endpoint diagnostik')).toBeInTheDocument();
     expect(screen.queryByText('0 / 0')).not.toBeInTheDocument();
-    expect(screen.queryByText('Idle: 0')).not.toBeInTheDocument();
+    expect(screen.queryByText('Nganggur: 0')).not.toBeInTheDocument();
     expect(screen.queryByText('Acquired: 0')).not.toBeInTheDocument();
   });
 
