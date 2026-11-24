@@ -15,7 +15,7 @@ const baca = (rel: string) => readFileSync(join(AKAR_SRC, rel), 'utf8');
 describe('B-1659: lantai sentuh', () => {
   it('tab kode + tombol salin + tutup Panduan berlantai 28px', () => {
     const s = baca('components/dashboard/QuickStartGuide.tsx');
-    expect(s).toContain('min-h-[28px] inline-flex items-center text-xs font-mono');
+    expect(s).toContain('min-h-[28px] inline-flex items-center whitespace-nowrap shrink-0 text-xs font-mono');
     expect(s).toContain('min-h-[28px] rounded text-[11px]');
     expect(s).toContain('min-w-[28px] min-h-[28px] inline-flex items-center justify-center');
   });

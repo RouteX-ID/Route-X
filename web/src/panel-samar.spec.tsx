@@ -114,7 +114,7 @@ describe('Panel Samar B-1623 — pindai sumber halaman', () => {
     expect(dasbor).not.toContain('<div className="border-y border-border/60">');
     // Hover lama hover:bg-bg-surface-1/40 tak terlihat di atas panel
     // berwarna sama — tombol kepala memakai varian surface lebih kuat.
-    expect(dasbor).toContain('px-4 sm:px-5 py-3 hover:bg-bg-surface-2/40');
+    expect(dasbor).toContain('px-3 sm:px-5 py-3 hover:bg-bg-surface-2/40');
     expect(dasbor).not.toContain('px-1 py-3 hover:bg-bg-surface-1/40');
     // Isi terbentang mempertahankan pemisah kepala↔isi di dalam panel.
     expect(dasbor).toContain('p-3 sm:p-5 border-t border-border/60');

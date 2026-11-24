@@ -214,7 +214,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
               onClick={toggleCollapse}
               aria-label="Ciutkan Panduan"
               aria-expanded={true}
-              className="inline-flex items-center gap-1 px-2 py-1 min-h-[28px] text-xs text-text-secondary hover:text-white rounded-md hover:bg-bg-surface-2 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1 px-2 py-1 min-h-[28px] whitespace-nowrap text-xs text-text-secondary hover:text-white rounded-md hover:bg-bg-surface-2 transition-colors cursor-pointer"
               title="Ciutkan panduan untuk mengosongkan ruang layar"
             >
               <span>Ciutkan Panduan</span>
@@ -245,7 +245,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
               }
             }}
             onClick={() => onNavigate('/upstreams/providers')}
-            className="p-3 rounded-lg hover:bg-bg-surface-2/50 cursor-pointer transition-colors space-y-1.5 group"
+            className="p-3 md:rounded-lg hover:bg-bg-surface-2/50 cursor-pointer transition-colors space-y-1.5 group"
           >
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-bg-surface-2 text-text-secondary border border-border-hover/60 font-medium">
@@ -274,7 +274,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
               }
             }}
             onClick={() => onNavigate('/access/api-keys')}
-            className="p-3 rounded-lg hover:bg-bg-surface-2/50 cursor-pointer transition-colors space-y-1.5 group"
+            className="p-3 md:rounded-lg hover:bg-bg-surface-2/50 cursor-pointer transition-colors space-y-1.5 group"
           >
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-bg-surface-2 text-text-secondary border border-border-hover/60 font-medium">
@@ -301,7 +301,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
               }
             }}
             onClick={() => onNavigate('/cli-integrations')}
-            className="p-3 rounded-lg hover:bg-bg-surface-2/50 cursor-pointer transition-colors space-y-1.5 group"
+            className="p-3 md:rounded-lg hover:bg-bg-surface-2/50 cursor-pointer transition-colors space-y-1.5 group"
           >
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-bg-surface-2 text-text-secondary border border-border-hover/60 font-medium">
@@ -320,7 +320,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
 
         {/* Tab Kode Instan */}
         <div className="mt-4 pt-3.5 border-t border-border/80">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mb-2.5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
             <div className="flex items-center gap-2">
               <Code2 className="w-3.5 h-3.5 text-text-secondary" aria-hidden="true" />
               <span className="text-xs font-medium text-text-primary">
@@ -335,7 +335,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
                   type="button"
                   aria-pressed={activeCodeTab === tab}
                   onClick={() => setActiveCodeTab(tab)}
-                  className={`px-2 py-0.5 min-h-[28px] inline-flex items-center text-xs font-mono rounded transition-colors cursor-pointer ${
+                  className={`px-2 py-0.5 min-h-[28px] inline-flex items-center whitespace-nowrap shrink-0 text-xs font-mono rounded transition-colors cursor-pointer ${
                     activeCodeTab === tab
                       ? 'bg-bg-surface-2 text-text-primary font-medium'
                       : 'text-text-secondary hover:text-white'
@@ -376,7 +376,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
 
         {/* Strip Resep Cepat 1-Klik */}
         <div className="mt-4 pt-3.5 border-t border-border/80">
-          <div className="flex items-center justify-between mb-2.5">
+          <div className="flex items-center justify-between mb-3">
             <span className="text-xs font-medium text-text-secondary tracking-wide flex items-center gap-1.5 font-mono">
               <Sparkles className="w-3.5 h-3.5 text-text-muted" aria-hidden="true" />
               Resep Cepat 1-Klik (Siap Pakai untuk Pemula)
@@ -387,7 +387,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
             <button
               type="button"
               onClick={() => setSelectedRecipe('coding')}
-              className="p-3 rounded-lg hover:bg-bg-surface-2/50 transition-colors text-left group cursor-pointer"
+              className="p-3 sm:rounded-lg hover:bg-bg-surface-2/50 transition-colors text-left group cursor-pointer"
             >
               <div className="flex items-center justify-between mb-1">
                 <span className="text-xs font-medium text-text-primary group-hover:text-white transition-colors inline-flex items-center gap-1.5">
@@ -406,7 +406,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
             <button
               type="button"
               onClick={() => setSelectedRecipe('budget')}
-              className="p-3 rounded-lg hover:bg-bg-surface-2/50 transition-colors text-left group cursor-pointer"
+              className="p-3 sm:rounded-lg hover:bg-bg-surface-2/50 transition-colors text-left group cursor-pointer"
             >
               <div className="flex items-center justify-between mb-1">
                 <span className="text-xs font-medium text-text-primary group-hover:text-white transition-colors inline-flex items-center gap-1.5">
@@ -425,7 +425,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
             <button
               type="button"
               onClick={() => setSelectedRecipe('uptime')}
-              className="p-3 rounded-lg hover:bg-bg-surface-2/50 transition-colors text-left group cursor-pointer"
+              className="p-3 sm:rounded-lg hover:bg-bg-surface-2/50 transition-colors text-left group cursor-pointer"
             >
               <div className="flex items-center justify-between mb-1">
                 <span className="text-xs font-medium text-text-primary group-hover:text-white transition-colors inline-flex items-center gap-1.5">

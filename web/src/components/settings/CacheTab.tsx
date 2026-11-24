@@ -394,7 +394,7 @@ export const CacheTab: React.FC<CacheTabProps> = ({ onKotorChange }) => {
                   setTtlTeks(e.target.value);
                   setTtlGalat(null);
                 }}
-                className="w-16 bg-bg-base border border-border/80 rounded px-1.5 py-0.5 text-xs text-text-primary font-mono focus:border-accent focus:outline-none"
+                className="w-16 bg-bg-base border border-border/80 rounded px-1.5 py-0.5 min-h-[28px] text-xs text-text-primary font-mono focus:border-accent focus:outline-none"
               />
               <span className="text-xs text-text-secondary">menit</span>
               <Tooltip content="Simpan TTL" position="left">

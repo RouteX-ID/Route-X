@@ -77,15 +77,21 @@ export const AdvancedSettingsTab: React.FC<AdvancedSettingsTabProps> = ({
           >
             Segarkan
           </Button>
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={onOpenCreateModal}
-            icon={<Plus className="w-3.5 h-3.5" />}
-            className="flex-1 sm:flex-initial justify-center"
-          >
-            Tambah Parameter
-          </Button>
+          {/* B-1667 (pola B-1665): CTA kepala hanya tampil saat daftar
+              terisi atau gagal muat — keadaan kosong membawa CTA-nya
+              sendiri di blok kosong, dan muat awal tidak menampilkan
+              tombol sementara yang terlepas (kedip). */}
+          {(keadaanCustom === 'ada' || keadaanCustom === 'gagal') && (
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={onOpenCreateModal}
+              icon={<Plus className="w-3.5 h-3.5" />}
+              className="flex-1 sm:flex-initial justify-center"
+            >
+              Tambah Parameter
+            </Button>
+          )}
         </div>
       </div>
 

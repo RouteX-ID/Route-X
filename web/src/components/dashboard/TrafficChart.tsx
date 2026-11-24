@@ -106,11 +106,11 @@ const CustomDarkTooltip: React.FC<CustomDarkTooltipProps> = ({ active, payload, 
 
     return (
       <div className="bg-bg-surface-1/95 backdrop-blur-md border border-border rounded-md px-3 py-2 shadow-lg text-xs font-mono space-y-1">
-        <p className="text-[10px] text-text-muted">{formatLabelTooltip(String(label ?? ''))}</p>
+        <p className="text-[11px] text-text-muted">{formatLabelTooltip(String(label ?? ''))}</p>
         <div className="flex items-center gap-2">
           <span className="w-1.5 h-1.5 rounded-full bg-accent-hover" aria-hidden="true" />
           <span className="text-text-primary font-semibold tabular-nums">{val}</span>
-          <span className="text-text-secondary text-[10px] capitalize">{metricName}</span>
+          <span className="text-text-secondary text-[11px] capitalize">{metricName}</span>
         </div>
       </div>
     );

@@ -66,8 +66,9 @@ export const BackupTab: React.FC<BackupTabProps> = ({
           icon={<RefreshCw className="w-4 h-4" />}
           title="Segarkan Status Pencadangan"
           aria-label="Segarkan Status Pencadangan"
+          className="self-start sm:self-auto"
         >
-          <span className="hidden sm:inline">Segarkan Status</span>
+          Segarkan Status
         </Button>
       </div>
 

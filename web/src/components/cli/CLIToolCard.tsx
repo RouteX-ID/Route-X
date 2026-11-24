@@ -191,7 +191,7 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
           <button
             type="button"
             onClick={() => onCopy(completeSnippet, `snippet-${tool.id}`)}
-            className="p-1 rounded text-text-muted hover:text-white hover:bg-bg-surface-3 transition-colors cursor-pointer shrink-0"
+            className="p-1 min-w-[28px] min-h-[28px] inline-flex items-center justify-center rounded text-text-muted hover:text-white hover:bg-bg-surface-3 transition-colors cursor-pointer shrink-0"
             title="Salin perintah lengkap"
             aria-label={`Salin perintah untuk ${tool.name}`}
           >
@@ -217,7 +217,7 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
           <button
             type="button"
             onClick={() => setIsConfigOpen(!isConfigOpen)}
-            className="inline-flex items-center gap-1 text-[11px] text-text-muted hover:text-white transition-colors cursor-pointer ml-2 shrink-0"
+            className="inline-flex items-center gap-1 min-h-[28px] text-[11px] text-text-muted hover:text-white transition-colors cursor-pointer ml-2 shrink-0"
             aria-label={isConfigOpen ? "Ciutkan konfigurasi target" : "Buka konfigurasi target"}
             aria-expanded={isConfigOpen}
           >
@@ -242,7 +242,7 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
                     type="button"
                     aria-pressed={config.mode === 'model_only'}
                     onClick={() => onModeChange(tool.id, 'model_only')}
-                    className={`text-[11px] py-1 px-1.5 rounded font-medium transition-all cursor-pointer ${
+                    className={`text-[11px] py-1 px-1.5 min-h-[28px] rounded font-medium transition-all cursor-pointer ${
                       config.mode === 'model_only'
                         ? 'bg-bg-surface-3 text-white font-semibold'
                         : 'text-text-muted hover:text-white'
@@ -256,7 +256,7 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
                     type="button"
                     aria-pressed={config.mode === 'routing'}
                     onClick={() => onModeChange(tool.id, 'routing')}
-                    className={`text-[11px] py-1 px-1.5 rounded font-medium transition-all cursor-pointer ${
+                    className={`text-[11px] py-1 px-1.5 min-h-[28px] rounded font-medium transition-all cursor-pointer ${
                       config.mode === 'routing'
                         ? 'bg-bg-surface-3 text-white font-semibold'
                         : 'text-text-muted hover:text-white'
@@ -270,7 +270,7 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
                     type="button"
                     aria-pressed={config.mode === 'combo'}
                     onClick={() => onModeChange(tool.id, 'combo')}
-                    className={`text-[11px] py-1 px-1.5 rounded font-medium transition-all cursor-pointer ${
+                    className={`text-[11px] py-1 px-1.5 min-h-[28px] rounded font-medium transition-all cursor-pointer ${
                       config.mode === 'combo'
                         ? 'bg-bg-surface-3 text-white font-semibold'
                         : 'text-text-muted hover:text-white'
@@ -337,7 +337,7 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
                         onChange={(val) => onTargetChange(tool.id, val)}
                         options={dynamicComboOptions}
                       />
-                      <div className="p-2 rounded bg-bg-surface-2 border border-border text-[10px] font-mono space-y-1">
+                      <div className="p-2 rounded bg-bg-surface-2 border border-border text-[11px] font-mono space-y-1">
                         <div className="text-text-muted flex items-center justify-between">
                           <span>Alur Kaskade:</span>
                           <span className="text-text-primary font-medium">Auto-Failover</span>
@@ -393,7 +393,7 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
                     }
                     value={config.apiKey}
                     onChange={(e) => onApiKeyChange(tool.id, e.target.value)}
-                    className="w-full bg-bg-surface-2 border border-border rounded px-2.5 py-1 text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none font-mono pr-8"
+                    className="w-full bg-bg-surface-2 border border-border rounded px-2.5 py-1 min-h-[28px] text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none font-mono pr-8"
                   />
                   <button
                     type="button"
