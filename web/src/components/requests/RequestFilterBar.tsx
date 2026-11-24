@@ -190,7 +190,7 @@ export const RequestFilterBar: React.FC<RequestFilterBarProps> = ({
             Arpay di preview 24 Nov 2026). Galat daftar provider tetap tampil
             sebagai span alert di samping + aria-describedby ke pemicu. */}
         {onProviderFilterChange && (
-          <div className="flex items-center gap-1.5 min-w-[190px]">
+          <div className="flex items-center gap-2 min-w-[190px]">
             <Server className="w-3.5 h-3.5 text-text-muted flex-shrink-0" aria-hidden="true" />
             <div className="flex-1 min-w-0">
               <Select
@@ -200,7 +200,14 @@ export const RequestFilterBar: React.FC<RequestFilterBarProps> = ({
                 options={[
                   { value: '', label: 'Semua Provider' },
                   ...providers.map((p) => ({ value: p.id, label: p.name })),
+                  // B-1654(b): keterangan galat ikut tampil DI DALAM
+                  // daftar (opsi nonaktif) — di ponsel span alert di
+                  // samping tertutup backdrop bottom sheet.
+                  ...(providersError
+                    ? [{ value: '__galat_provider', label: 'Daftar provider gagal dimuat', disabled: true }]
+                    : []),
                 ]}
+                placeholder="Pilih provider"
                 aria-label="Filter berdasarkan upstream provider"
                 aria-describedby={providersError ? idGalatProvider : undefined}
               />
@@ -221,6 +228,7 @@ export const RequestFilterBar: React.FC<RequestFilterBarProps> = ({
               value={statusFilter}
               onChange={onStatusFilterChange}
               options={STATUS_OPTIONS}
+              placeholder="Pilih status"
               aria-label="Filter berdasarkan kode status HTTP"
             />
           </div>
@@ -228,7 +236,7 @@ export const RequestFilterBar: React.FC<RequestFilterBarProps> = ({
 
         {/* Dropdown Rentang Waktu — B-1649: Select kustom proyek. */}
         {onTimeRangeFilterChange && (
-          <div className="flex items-center gap-1.5 min-w-[180px]">
+          <div className="flex items-center gap-2 min-w-[180px]">
             <Clock className="w-3.5 h-3.5 text-text-muted flex-shrink-0" aria-hidden="true" />
             <div className="flex-1 min-w-0">
               <Select
@@ -236,6 +244,7 @@ export const RequestFilterBar: React.FC<RequestFilterBarProps> = ({
                 value={timeRangeFilter}
                 onChange={onTimeRangeFilterChange}
                 options={TIME_RANGES}
+                placeholder="Pilih rentang waktu"
                 aria-label="Filter berdasarkan rentang waktu"
               />
             </div>

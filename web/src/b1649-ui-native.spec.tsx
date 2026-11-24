@@ -36,9 +36,20 @@ function kumpulkanProduksi(dir: string): string[] {
 const POLA_TERLARANG: Array<[string, RegExp]> = [
   ['elemen select native', /<select[\s>]/],
   ['elemen option native', /<option[\s>]/],
+  ['elemen optgroup native', /<optgroup[\s>]/],
   ['elemen datalist native', /<datalist[\s>]/],
+  ['elemen progress/meter native', /<(progress|meter)[\s>]/],
+  ['elemen details/summary native', /<(details|summary)[\s>]/],
   ['pemilih tanggal/jam native', /type\s*=\s*["'](datetime-local|date|time|month|week|color)["']/],
-  ['dialog bawaan browser', /window\.(confirm|alert|prompt)\s*\(/],
+  ['input range/search native', /type\s*=\s*["'](range|search)["']/],
+  [
+    'tipe native via ekspresi JSX',
+    /type\s*=\s*\{\s*["'](datetime-local|date|time|month|week|color|range|search)["']\s*\}/,
+  ],
+  // B-1655: dialog bawaan dalam segala bentuk pemanggilan — window.*,
+  // globalThis.*, maupun telanjang. Penjaga [^.\w] memastikan panggilan
+  // metode objek lain (mis. sesuatu.confirm(...)) tidak ikut tertuduh.
+  ['dialog bawaan browser', /(?:^|[^.\w]|window\.|globalThis\.)(confirm|alert|prompt)\s*\(/],
 ];
 
 describe('B-1649 — sensus mekanis: nol elemen render bawaan browser di sumber produksi', () => {
@@ -69,10 +80,39 @@ describe('B-1649 — sensus mekanis: nol elemen render bawaan browser di sumber 
     expect(src).not.toContain('type="datetime-local"');
   });
 
+  it('B-1652: semai kedaluwarsa mengonversi UTC ke waktu lokal, bukan memotong string', () => {
+    const src = readFileSync(join(AKAR_SRC, 'pages/Client.tsx'), 'utf8');
+    expect(src).toContain('semaiKedaluwarsaLokal');
+    expect(src).not.toContain('k.expires_at.slice(0, 16)');
+    expect(src).not.toContain('expires_at ? k.expires_at.slice');
+  });
+
+  it('B-1654: wizard Client berlabel htmlFor + blok kedaluwarsa ber-fieldset', () => {
+    const src = readFileSync(join(AKAR_SRC, 'pages/Client.tsx'), 'utf8');
+    expect(src).toContain('htmlFor={idPilihKunciLama}');
+    expect(src).toContain('placeholder="Pilih kunci yang dapat dipakai klien"');
+    expect(src).toContain('aria-describedby={idPetunjukKedaluwarsa}');
+  });
+
+  it('B-1654: ketiga Select RequestFilterBar ber-placeholder deskriptif + opsi galat provider', () => {
+    const src = readFileSync(join(AKAR_SRC, 'components/requests/RequestFilterBar.tsx'), 'utf8');
+    expect(src).toContain('placeholder="Pilih provider"');
+    expect(src).toContain('placeholder="Pilih status"');
+    expect(src).toContain('placeholder="Pilih rentang waktu"');
+    expect(src).toContain('__galat_provider');
+  });
+
   it('CSS global menyembunyikan stepper bawaan browser pada input angka', () => {
     const css = readFileSync(join(AKAR_SRC, 'index.css'), 'utf8');
     expect(css).toContain('::-webkit-inner-spin-button');
     expect(css).toContain('appearance: textfield');
+  });
+
+  it('B-1653: aturan stepper TUNGGAL (duplikat dihapus) + nol aturan elemen native mati', () => {
+    const css = readFileSync(join(AKAR_SRC, 'index.css'), 'utf8');
+    expect(css.match(/-webkit-inner-spin-button/g)?.length).toBe(1);
+    expect(css).not.toContain('select option');
+    expect(css).not.toMatch(/input\[type="datetime-local"\]\s*\{/);
   });
 });
 
