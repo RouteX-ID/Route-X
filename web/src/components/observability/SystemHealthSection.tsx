@@ -427,7 +427,7 @@ export const SystemHealthSection: React.FC<SystemHealthSectionProps> = ({ onNavi
             role="status"
             className="mb-3 text-xs text-amber-300 border border-amber-500/30 bg-amber-500/10 rounded-lg p-3"
           >
-            Uji langsung terakhir gagal: {liveTestGagal}. Checklist di bawah tidak lagi menunjukkan hasil uji
+            Uji langsung terakhir gagal: {liveTestGagal}. Daftar periksa di bawah tidak lagi menunjukkan hasil uji
             sebelumnya sebagai keadaan kini.
           </p>
         )}

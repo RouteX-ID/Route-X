@@ -65,6 +65,28 @@ describe('B-1657 — contoh kode memakai origin aktif', () => {
     expect(dialog.textContent).toContain(`${window.location.origin}/v1`);
     expect(dialog.textContent).not.toContain('localhost:8080');
   });
+
+  // Susulan review otomatis PR #14: string yang DISALIN tombol
+  // "Salin Cuplikan" dirakit terpisah dari teks <pre> — uji
+  // perilakunya lewat mock clipboard, bukan hanya tampilannya.
+  it('teks yang disalin dari modal resep memakai origin aktif', async () => {
+    const tulis = vi.fn(async () => {});
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: tulis },
+      configurable: true,
+    });
+    render(
+      <ToastProvider>
+        <QuickStartGuide onNavigate={vi.fn()} collapsed={false} onToggleCollapse={vi.fn()} />
+      </ToastProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Coding Asisten/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Salin Cuplikan/ }));
+    await vi.waitFor(() => expect(tulis).toHaveBeenCalled());
+    const teks = tulis.mock.calls[0][0] as string;
+    expect(teks).toContain(`OPENAI_BASE_URL="${window.location.origin}/v1"`);
+    expect(teks).not.toContain('localhost:8080');
+  });
 });
 
 describe('B-1661 — satu tombol Pindai Ulang', () => {
@@ -100,6 +122,7 @@ describe('B-1662 — Kesehatan Sistem bersih dari teks Inggris/sejarah internal'
     // Frasa subjudul lama (teks terlihat) hilang; kata "checklist"
     // di komentar kode internal bukan teks antarmuka.
     expect(sumber()).not.toContain('Checklist uji langsung');
+    expect(sumber()).not.toContain('Checklist di bawah');
     expect(sumber()).toContain('Daftar periksa uji langsung gateway dan supervisor pekerja latar.');
   });
 
