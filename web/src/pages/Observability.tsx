@@ -419,8 +419,13 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
             >
               Segarkan
             </Button>
+            {/* B-1662: tombol ini uji latensi ringkas, BUKAN uji
+                checklist penuh — varian diturunkan ke secondary agar
+                satu-satunya tombol primary "Uji Langsung" di halaman
+                ini adalah Uji Langsung Gateway pada Kesehatan Sistem
+                (dua tombol biru bernama mirip membingungkan). */}
             <Button
-              variant="primary"
+              variant="secondary"
               size="sm"
               onClick={() => void handleTestLive()}
               isLoading={isTestingLive}

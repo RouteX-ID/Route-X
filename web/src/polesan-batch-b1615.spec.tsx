@@ -21,17 +21,18 @@ import { ToastProvider } from './context/ToastContext';
 //   3. Kartu skeleton worker (kembaran muat situs 2 — preseden
 //      TrafficChartSkeleton di Dashboard yang menyamai panel aslinya).
 // Di main murni ketiga uji situs itu MERAH oleh asersi (kelas masih
-// padat); sesudah penerapan hijau. Dua uji terakhir adalah penjaga
-// arah sebaliknya: mereka LULUS di main murni secara desain dan
-// menjaga lantai kerja (Card bersama polos, EmptyState, panel
-// CircuitBreakers di Routing) tetap padat.
+// padat); sesudah penerapan hijau. Dua uji terakhir semula penjaga
+// arah sebaliknya (lantai kerja tetap padat) — keduanya kemudian
+// DIBALIK oleh keputusan yang lebih baru: B-1648 untuk Card +
+// EmptyState, B-1650 untuk panel CircuitBreakers.
 //
 // PERUBAHAN ARAH B-1648 (keputusan Arpay 24 Nov 2026, opsi C — ubah
 // komponen Card bersama secara global): penjaga pertama DIBALIK —
 // Card polos dan EmptyState kini WAJIB samar global, menggantikan
 // penjaga padat era B-1615. Penjaga kedua (CircuitBreakersPanel)
-// tetap berlaku apa adanya: panel itu bukan pemakai Card, jadi di
-// luar mekanisme opsi C dan tetap padat sebagai sisa bernama.
+// saat itu tetap padat sebagai sisa bernama di luar mekanisme
+// opsi C — sisa itu kemudian ditutup oleh B-1650 (lihat penjaga
+// B-1650 di bawah).
 
 const diagMock = vi.fn();
 const jobsMock = vi.fn();
@@ -163,7 +164,11 @@ describe('B-1615 — panel samar untuk kartu ringkasan Observabilitas', () => {
     expect(container).toBeTruthy();
   });
 
-  it('penjaga lantai kerja bernama: panel CircuitBreakers (Routing) tetap padat', () => {
+  // PERUBAHAN ARAH B-1650 (persetujuan Arpay 24 Nov 2026 — paket
+  // temuan audit agy dikerjakan semua): penjaga padat panel
+  // CircuitBreakers DIBALIK — panel ini kini WAJIB samar seperti
+  // permukaan seksi lainnya; sisa bernama era B-1615/B-1648 ditutup.
+  it('penjaga B-1650: panel CircuitBreakers (Routing) kini samar', () => {
     render(
       <CircuitBreakersPanel
         breakers={[]}
@@ -178,7 +183,7 @@ describe('B-1615 — panel samar untuk kartu ringkasan Observabilitas', () => {
     );
     const panel = document.querySelector<HTMLElement>('[class*="rounded-card"]');
     if (!panel) throw new Error('panel CircuitBreakers tidak ditemukan');
-    expect(token(panel)).toContain('bg-bg-surface-1');
-    expect(token(panel)).not.toContain('bg-bg-surface-1/40');
+    expect(token(panel)).toContain('bg-bg-surface-1/40');
+    expect(token(panel)).toContain('border-border/60');
   });
 });

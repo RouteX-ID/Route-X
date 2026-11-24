@@ -246,7 +246,7 @@ export const AuditLogs: React.FC = () => {
                       {labelAktor(e)}
                     </span>
                     {e.actor_role && (
-                      <span className="block text-[10px] text-text-muted font-mono">{labelPeran(e.actor_role)}</span>
+                      <span className="block text-[11px] text-text-muted font-mono">{labelPeran(e.actor_role)}</span>
                     )}
                   </td>
                   <td className={kelasSelIsi}>
@@ -264,7 +264,7 @@ export const AuditLogs: React.FC = () => {
                       {labelAksiAudit(e.action)}
                     </button>
                     {labelAksiAudit(e.action) !== e.action && (
-                      <span className="block text-[10px] text-text-muted font-mono">{e.action}</span>
+                      <span className="block text-[11px] text-text-muted font-mono">{e.action}</span>
                     )}
                   </td>
                   <td className={kelasSelIsi}>
@@ -272,10 +272,10 @@ export const AuditLogs: React.FC = () => {
                         nilai mentah tetap terlihat sebagai subteks. */}
                     <span className="text-text-secondary">{labelSumberDayaAudit(e.resource_type)}</span>
                     {labelSumberDayaAudit(e.resource_type) !== e.resource_type && (
-                      <span className="block text-[10px] text-text-muted font-mono">{e.resource_type}</span>
+                      <span className="block text-[11px] text-text-muted font-mono">{e.resource_type}</span>
                     )}
                     {e.resource_id && (
-                      <span className="block max-w-[200px] truncate text-[10px] text-text-muted font-mono" title={e.resource_id}>
+                      <span className="block max-w-[200px] truncate text-[11px] text-text-muted font-mono" title={e.resource_id}>
                         {e.resource_id}
                       </span>
                     )}
@@ -367,7 +367,7 @@ export const AuditLogs: React.FC = () => {
         {selected && (
           <dl className="space-y-3 text-xs">
             <div>
-              <dt className="text-text-muted font-mono text-[10px] uppercase tracking-wide">Aksi</dt>
+              <dt className="text-text-muted font-mono text-[11px] uppercase tracking-wide">Aksi</dt>
               <dd className="mt-0.5 text-text-primary break-all">
                 {labelAksiAudit(selected.action)}
                 {labelAksiAudit(selected.action) !== selected.action && (
@@ -376,14 +376,14 @@ export const AuditLogs: React.FC = () => {
               </dd>
             </div>
             <div>
-              <dt className="text-text-muted font-mono text-[10px] uppercase tracking-wide">Aktor</dt>
+              <dt className="text-text-muted font-mono text-[11px] uppercase tracking-wide">Aktor</dt>
               <dd className="mt-0.5 text-text-primary break-all">
                 {labelAktor(selected)}
                 {selected.actor_role ? ` · ${labelPeran(selected.actor_role)}` : ''}
               </dd>
             </div>
             <div>
-              <dt className="text-text-muted font-mono text-[10px] uppercase tracking-wide">Sumber Daya</dt>
+              <dt className="text-text-muted font-mono text-[11px] uppercase tracking-wide">Sumber Daya</dt>
               <dd className="mt-0.5 text-text-primary break-all">
                 {labelSumberDayaAudit(selected.resource_type)}
                 {labelSumberDayaAudit(selected.resource_type) !== selected.resource_type && (
@@ -394,25 +394,25 @@ export const AuditLogs: React.FC = () => {
             </div>
             {selected.ip && (
               <div>
-                <dt className="text-text-muted font-mono text-[10px] uppercase tracking-wide">Alamat IP</dt>
+                <dt className="text-text-muted font-mono text-[11px] uppercase tracking-wide">Alamat IP</dt>
                 <dd className="mt-0.5 font-mono text-text-primary">{selected.ip}</dd>
               </div>
             )}
             {selected.request_id && (
               <div>
-                <dt className="text-text-muted font-mono text-[10px] uppercase tracking-wide">ID Permintaan</dt>
+                <dt className="text-text-muted font-mono text-[11px] uppercase tracking-wide">ID Permintaan</dt>
                 <dd className="mt-0.5 font-mono text-text-primary break-all">{selected.request_id}</dd>
               </div>
             )}
             {selected.user_agent && (
               <div>
-                <dt className="text-text-muted font-mono text-[10px] uppercase tracking-wide">User Agent</dt>
+                <dt className="text-text-muted font-mono text-[11px] uppercase tracking-wide">User Agent</dt>
                 <dd className="mt-0.5 text-text-secondary break-all">{selected.user_agent}</dd>
               </div>
             )}
             {selected.metadata && Object.keys(selected.metadata).length > 0 && (
               <div>
-                <dt className="text-text-muted font-mono text-[10px] uppercase tracking-wide">Metadata</dt>
+                <dt className="text-text-muted font-mono text-[11px] uppercase tracking-wide">Metadata</dt>
                 <dd className="mt-0.5">
                   <pre className="bg-bg-surface-2/60 border border-border/60 rounded-md p-3 font-mono text-[11px] text-text-secondary overflow-x-auto whitespace-pre-wrap break-all">
                     {JSON.stringify(selected.metadata, null, 2)}

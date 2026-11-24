@@ -152,7 +152,7 @@ export const CircuitBreakersPanel: React.FC<CircuitBreakersPanelProps> = ({
 
   return (
     <div className="pt-6 border-t border-border/40">
-      <div className="rounded-card bg-bg-surface-1 border border-border/60 p-4 sm:p-5 shadow-sm space-y-4">
+      <div className="rounded-card bg-bg-surface-1/40 border border-border/60 p-4 sm:p-5 shadow-sm space-y-4">
         {/* Header Row: Responsive & Unbroken on Mobile */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-start gap-3">

@@ -731,8 +731,6 @@ export const CLIIntegrations: React.FC = () => {
         copiedKey={copiedKey}
         onCopy={handleCopy}
         onOpenExportModal={() => setIsExportModalOpen(true)}
-        onRefresh={() => void loadData()}
-        refreshing={refreshing}
       />
 
       {/* Global API Key Helper Toolbar dengan Pilihan Cepat */}

@@ -145,8 +145,6 @@ describe('P-04 & P-05: kartu Konektivitas CLI dan cuplikan kode', () => {
         copiedKey={null}
         onCopy={() => {}}
         onOpenExportModal={() => {}}
-        onRefresh={() => {}}
-        refreshing={false}
       />,
     );
 
