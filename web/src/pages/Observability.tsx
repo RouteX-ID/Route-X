@@ -419,8 +419,13 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
             >
               Segarkan
             </Button>
+            {/* B-1662: tombol ini uji latensi ringkas, BUKAN uji
+                checklist penuh — varian diturunkan ke secondary agar
+                satu-satunya tombol primary "Uji Langsung" di halaman
+                ini adalah Uji Langsung Gateway pada Kesehatan Sistem
+                (dua tombol biru bernama mirip membingungkan). */}
             <Button
-              variant="primary"
+              variant="secondary"
               size="sm"
               onClick={() => void handleTestLive()}
               isLoading={isTestingLive}
@@ -831,8 +836,8 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
                 <div className="text-[11px] text-text-muted font-mono flex justify-between">
                   {diag?.db_pool ? (
                     <>
-                      <span>Idle: {diag.db_pool.idle_conns ?? 0}</span>
-                      <span>Acquired: {diag.db_pool.acquired_conns ?? 0}</span>
+                      <span>Nganggur: {diag.db_pool.idle_conns ?? 0}</span>
+                      <span>Terpakai: {diag.db_pool.acquired_conns ?? 0}</span>
                     </>
                   ) : (
                     <span>Blok db_pool tidak tersedia dari endpoint diagnostik</span>
@@ -854,7 +859,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
                   <span className="font-mono text-text-primary">{diag?.num_goroutine ?? 0}</span>
                 </div>
                 <div className="flex justify-between py-1">
-                  <span className="text-text-muted">Memory In-Use</span>
+                  <span className="text-text-muted">Memori Terpakai</span>
                   {/* B-1443: backend tidak pernah menerbitkan memory_allocated_mb;
                       sumber nyatanya DiagnosticsDTO.memory.alloc_bytes. */}
                   <span className="font-mono text-text-primary">{diag?.memory ? Math.round(diag.memory.alloc_bytes / 1048576) : 0} MB</span>

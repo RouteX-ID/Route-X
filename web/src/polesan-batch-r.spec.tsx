@@ -128,8 +128,15 @@ describe('R-01 — kontrol grafik Dasbor menumpuk di bawah judul pada lebar mene
 });
 
 // ---------------------------------------------------------------- R-02
+// SUPERSESI B-1662 (24 Nov 2026): mekanisme R-02 asli (baris judul
+// membungkus/flex-wrap) diganti mekanisme tanpa-bungkus — blok judul
+// flex-1 min-w-0 + nama mono truncate + lencana shrink-0. Tujuan
+// R-02 tetap sama (lencana tidak terpotong/keluar kartu), ditambah
+// syarat baru B-1662: lencana selalu di baris pertama sehingga
+// posisinya sejajar antar-kartu (flex-wrap membuat lencana kartu
+// berjudul panjang jatuh ke baris kedua = tidak sejajar).
 describe('R-02 — lencana status pekerja Observabilitas tidak terpotong pada tablet', () => {
-  it('baris judul kartu pekerja membungkus (flex-wrap) + blok judul min-w-0', async () => {
+  it('baris judul TIDAK membungkus + blok judul flex-1 min-w-0 + lencana shrink-0', async () => {
     mockJobs.mockResolvedValue({
       items: [
         {
@@ -153,9 +160,11 @@ describe('R-02 — lencana status pekerja Observabilitas tidak terpotong pada ta
       baris = baris.parentElement;
     }
     expect(baris).not.toBeNull();
-    expect(kelas(baris!)).toContain('flex-wrap');
+    expect(kelas(baris!)).not.toContain('flex-wrap');
+    expect(kelas(lencana)).toContain('shrink-0');
     const judul = screen.getByText('Pemelihara Partisi');
     expect(kelas(judul.parentElement!)).toContain('min-w-0');
+    expect(kelas(judul.parentElement!)).toContain('flex-1');
   });
 
   it('R-07: judul seksi memakai "Daftar Periksa Kesehatan"', async () => {

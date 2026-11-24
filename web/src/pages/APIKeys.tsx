@@ -600,7 +600,7 @@ export const APIKeys: React.FC = () => {
 
       {/* Filter & Toolbar */}
       {keys.length > 0 && (
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-bg-surface p-3 rounded-card border border-border">
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-bg-surface-1/40 p-3 sm:p-5 rounded-card border border-border/60">
           <div className="relative w-full sm:w-80">
             <Search className="w-4 h-4 absolute left-3 top-3 text-text-muted" aria-hidden="true" />
             <input

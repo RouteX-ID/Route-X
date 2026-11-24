@@ -251,7 +251,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     {
       id: 'nav-diagnostics',
       title: 'Kesehatan Sistem (Observabilitas)',
-      subtitle: 'Checklist uji langsung gateway dan supervisor pekerja latar',
+      subtitle: 'Daftar periksa uji langsung gateway dan supervisor pekerja latar',
       category: 'Navigasi',
       icon: HeartPulse,
       action: () => {

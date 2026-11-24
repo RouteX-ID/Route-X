@@ -341,7 +341,7 @@ export const SystemHealthSection: React.FC<SystemHealthSectionProps> = ({ onNavi
         <div>
           <h2 className="text-base font-semibold text-text-primary tracking-tight">Kesehatan Sistem</h2>
           <p className="text-xs text-text-muted mt-0.5">
-            Checklist uji langsung dan supervisor worker — dahulu halaman Diagnostics tersendiri.
+            Daftar periksa uji langsung gateway dan supervisor pekerja latar.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -427,7 +427,7 @@ export const SystemHealthSection: React.FC<SystemHealthSectionProps> = ({ onNavi
             role="status"
             className="mb-3 text-xs text-amber-300 border border-amber-500/30 bg-amber-500/10 rounded-lg p-3"
           >
-            Uji langsung terakhir gagal: {liveTestGagal}. Checklist di bawah tidak lagi menunjukkan hasil uji
+            Uji langsung terakhir gagal: {liveTestGagal}. Daftar periksa di bawah tidak lagi menunjukkan hasil uji
             sebelumnya sebagai keadaan kini.
           </p>
         )}
@@ -462,7 +462,7 @@ export const SystemHealthSection: React.FC<SystemHealthSectionProps> = ({ onNavi
                   <div>
                     <div className="flex items-center gap-2">
                       <span className="text-xs font-semibold text-text-primary">{check.name}</span>
-                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-bg-surface-2 text-text-muted border border-border/50 font-mono">
+                      <span className="text-[11px] px-1.5 py-0.5 rounded bg-bg-surface-2 text-text-muted border border-border/50 font-mono">
                         {check.category}
                       </span>
                     </div>
@@ -520,13 +520,13 @@ export const SystemHealthSection: React.FC<SystemHealthSectionProps> = ({ onNavi
         </button>
       </div>
 
-      {/* Background Workers Section */}
+      {/* Seksi Pekerja Latar */}
       <div>
         <div className="flex items-center justify-between mb-4">
           <div>
             <h3 className="text-sm font-semibold text-text-primary tracking-tight flex items-center gap-2">
               <Clock className="w-4 h-4 text-accent-text" aria-hidden="true" />
-              Supervisor Background Workers &amp; Tasks
+              Supervisor Pekerja Latar &amp; Tugas
             </h3>
           </div>
         </div>
@@ -565,20 +565,22 @@ export const SystemHealthSection: React.FC<SystemHealthSectionProps> = ({ onNavi
             jobs.map((j) => (
               <Card key={j.name} className="p-3 sm:p-5 flex flex-col justify-between bg-bg-surface-1/40 border-border/60">
                 <div>
-                  {/* R-02 (Polesan #3): baris judul↔lencana boleh
-                      membungkus + blok judul min-w-0 dan nama mono
-                      break-all — pada tablet 834px nama internal
-                      panjang mendorong lencana BERHASIL keluar kartu
-                      (right 877 > 834) sampai terpotong leluhur. */}
-                  <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
-                    <div className="min-w-0">
+                  {/* R-02 (Polesan #3): nama internal panjang pernah
+                      mendorong lencana BERHASIL keluar kartu di tablet.
+                      B-1662: baris judul TIDAK lagi membungkus (bungkus
+                      membuat posisi lencana antar-kartu tidak sejajar);
+                      blok judul flex-1 min-w-0 + nama mono truncate
+                      menyerap tekanan ruang, lencana shrink-0 selalu
+                      di baris pertama sehingga sejajar antar-kartu. */}
+                  <div className="flex items-start justify-between gap-x-3">
+                    <div className="flex-1 min-w-0">
                       {/* Q-07: judul kartu adalah label Indonesia;
                           nama internal tampil sebagai subteks mono
                           (nama API tidak berubah) dan interval
                           diterjemahkan ("setiap 12 jam"). */}
                       <h4 className="text-sm font-bold text-text-primary">{labelNamaPekerjaan(j.name)}</h4>
                       {labelNamaPekerjaan(j.name) !== j.name && (
-                        <span className="block text-[10px] text-text-muted font-mono break-all">{j.name}</span>
+                        <span className="block text-[11px] text-text-muted font-mono truncate" title={j.name}>{j.name}</span>
                       )}
                       <span className="text-[11px] text-text-muted">Interval: {formatIntervalPekerjaan(j.interval)}</span>
                     </div>
@@ -587,6 +589,7 @@ export const SystemHealthSection: React.FC<SystemHealthSectionProps> = ({ onNavi
                         `error` (rose) yang sama dengan FAILED. Status tak
                         dikenal lainnya ikut netral; hanya 'failed' yang merah. */}
                     <Badge
+                      className="shrink-0"
                       variant={
                         j.last_status === 'ok'
                           ? 'success'

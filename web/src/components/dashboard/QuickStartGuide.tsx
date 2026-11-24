@@ -32,11 +32,18 @@ export interface QuickStartGuideProps {
 
 type CodeTab = 'curl' | 'python' | 'typescript' | 'shell';
 
-const CODE_SNIPPETS: Record<CodeTab, { label: string; language: string; code: string }> = {
+// B-1657: contoh kode WAJIB memakai origin tempat dasbor benar-benar
+// disajikan (window.location.origin) — sebelumnya alamatnya tertulis
+// mati ke localhost port 8080 sehingga contoh yang disalin pengguna
+// dari instalasi mana pun (mis. domain publik) menunjuk ke mesin
+// pengguna sendiri, bukan ke gateway-nya.
+const buatCuplikan = (
+  asal: string,
+): Record<CodeTab, { label: string; language: string; code: string }> => ({
   curl: {
     label: 'cURL',
     language: 'bash',
-    code: `curl http://localhost:8080/v1/chat/completions \\
+    code: `curl ${asal}/v1/chat/completions \\
   -H "Authorization: Bearer rx_live_secret_key" \\
   -H "Content-Type: application/json" \\
   -d '{
@@ -50,7 +57,7 @@ const CODE_SNIPPETS: Record<CodeTab, { label: string; language: string; code: st
     code: `from openai import OpenAI
 
 client = OpenAI(
-    base_url="http://localhost:8080/v1",
+    base_url="${asal}/v1",
     api_key="rx_live_secret_key"
 )
 
@@ -66,7 +73,7 @@ print(response.choices[0].message.content)`,
     code: `import OpenAI from 'openai';
 
 const client = new OpenAI({
-  baseURL: 'http://localhost:8080/v1',
+  baseURL: '${asal}/v1',
   apiKey: 'rx_live_secret_key',
 });
 
@@ -79,12 +86,12 @@ console.log(response.choices[0].message.content);`,
   shell: {
     label: 'Variabel Shell',
     language: 'bash',
-    code: `export OPENAI_BASE_URL="http://localhost:8080/v1"
-export ANTHROPIC_BASE_URL="http://localhost:8080"
+    code: `export OPENAI_BASE_URL="${asal}/v1"
+export ANTHROPIC_BASE_URL="${asal}"
 export OPENAI_API_KEY="rx_live_secret_key"
 export ANTHROPIC_API_KEY="rx_live_secret_key"`,
   },
-};
+});
 
 export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
   onNavigate,
@@ -93,6 +100,9 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
   onToggleCollapse,
 }) => {
   const { toast } = useToast();
+  // B-1657: origin aktif tempat dasbor disajikan.
+  const asal = window.location.origin;
+  const CODE_SNIPPETS = buatCuplikan(asal);
   const [activeCodeTab, setActiveCodeTab] = useState<CodeTab>('curl');
   const [codeCopied, setCodeCopied] = useState(false);
   const codeCopyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -478,12 +488,12 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
                 <h3 className="font-medium text-text-primary">1. Parameter Sambungan Gateway</h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 font-mono text-[11px]">
                   <div className="p-2.5 rounded-md bg-bg-surface-1 border border-border">
-                    <span className="text-text-muted block text-[10px]">OpenAI Endpoint:</span>
-                    <span className="text-text-primary">http://localhost:8080/v1</span>
+                    <span className="text-text-muted block text-[11px]">OpenAI Endpoint:</span>
+                    <span className="text-text-primary">{asal}/v1</span>
                   </div>
                   <div className="p-2.5 rounded-md bg-bg-surface-1 border border-border">
-                    <span className="text-text-muted block text-[10px]">Anthropic Endpoint:</span>
-                    <span className="text-text-primary">http://localhost:8080</span>
+                    <span className="text-text-muted block text-[11px]">Anthropic Endpoint:</span>
+                    <span className="text-text-primary">{asal}</span>
                   </div>
                 </div>
               </div>
@@ -495,7 +505,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
                     type="button"
                     onClick={() =>
                       handleCopyRecipeText(
-                        `export OPENAI_BASE_URL="http://localhost:8080/v1"\nexport ANTHROPIC_BASE_URL="http://localhost:8080"\nexport OPENAI_API_KEY="your_routex_api_key"\nexport ANTHROPIC_API_KEY="your_routex_api_key"`
+                        `export OPENAI_BASE_URL="${asal}/v1"\nexport ANTHROPIC_BASE_URL="${asal}"\nexport OPENAI_API_KEY="your_routex_api_key"\nexport ANTHROPIC_API_KEY="your_routex_api_key"`
                       )
                     }
                     className="inline-flex items-center gap-1 text-[11px] text-text-secondary hover:text-white font-mono cursor-pointer"
@@ -509,8 +519,8 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
                   </button>
                 </div>
                 <pre className="p-3 rounded-md bg-bg-surface-1 border border-border font-mono text-[11px] text-text-secondary overflow-x-auto leading-relaxed">
-{`export OPENAI_BASE_URL="http://localhost:8080/v1"
-export ANTHROPIC_BASE_URL="http://localhost:8080"
+{`export OPENAI_BASE_URL="${asal}/v1"
+export ANTHROPIC_BASE_URL="${asal}"
 export OPENAI_API_KEY="your_routex_api_key"
 export ANTHROPIC_API_KEY="your_routex_api_key"`}
                 </pre>

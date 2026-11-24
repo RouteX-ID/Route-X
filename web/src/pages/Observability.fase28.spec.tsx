@@ -100,8 +100,8 @@ describe('Observability — gerbang db_pool / rasio cache / nol-trafik (B-615, B
     expect(await within(pool).findByText('—')).toBeInTheDocument();
     expect(await screen.findByText('Blok db_pool tidak tersedia dari endpoint diagnostik')).toBeInTheDocument();
     expect(screen.queryByText('0 / 0')).not.toBeInTheDocument();
-    expect(screen.queryByText('Idle: 0')).not.toBeInTheDocument();
-    expect(screen.queryByText('Acquired: 0')).not.toBeInTheDocument();
+    expect(screen.queryByText('Nganggur: 0')).not.toBeInTheDocument();
+    expect(screen.queryByText('Terpakai: 0')).not.toBeInTheDocument();
   });
 
   it('B-615 kontrol: db_pool ada → "0 / 10" tampil, tanpa pesan tidak-tersedia', async () => {
@@ -109,6 +109,10 @@ describe('Observability — gerbang db_pool / rasio cache / nol-trafik (B-615, B
 
     expect(await within(seksiPool()).findByText('0 / 10')).toBeInTheDocument();
     expect(screen.queryByText('Blok db_pool tidak tersedia dari endpoint diagnostik')).not.toBeInTheDocument();
+    // Kontrol positif label pool (susulan review otomatis PR #14):
+    // label Indonesia benar-benar ter-render saat db_pool tersedia.
+    expect(await within(seksiPool()).findByText('Nganggur: 0')).toBeInTheDocument();
+    expect(await within(seksiPool()).findByText('Terpakai: 2')).toBeInTheDocument();
   });
 
   it('B-616: cache hits 0 + misses 0 → rasio "—", BUKAN "0.0%" (hitungan "0 kena" tetap tampil)', async () => {

@@ -4,7 +4,6 @@ import {
   ExternalLink,
   Copy,
   Check,
-  RefreshCw,
   Info,
 } from 'lucide-react';
 import { Card } from '../common/Card';
@@ -17,8 +16,6 @@ export interface CLIEnvBannerProps {
   copiedKey: string | null;
   onCopy: (text: string, key: string) => void;
   onOpenExportModal: () => void;
-  onRefresh: () => void;
-  refreshing: boolean;
 }
 
 // B-1639: banner ini kini MURNI konteks Server Host. Sakelar konteks
@@ -34,8 +31,6 @@ export const CLIEnvBanner: React.FC<CLIEnvBannerProps> = ({
   copiedKey,
   onCopy,
   onOpenExportModal,
-  onRefresh,
-  refreshing,
 }) => {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
@@ -123,22 +118,15 @@ export const CLIEnvBanner: React.FC<CLIEnvBannerProps> = ({
           </div>
         </div>
 
-        <div className="mt-3 pt-3 border-t border-border flex items-center justify-between text-[11px] text-text-muted">
+        <div className="mt-3 pt-3 border-t border-border flex items-center text-[11px] text-text-muted">
           <span>
             <Info className="w-3.5 h-3.5 inline-block align-[-2px] text-accent-text" aria-hidden="true" />{' '}
             <em>Stabilitas:</em> Route-X otomatis melakukan verifikasi protokol dan menjaga file
             konfigurasi klien.
           </span>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={onRefresh}
-            disabled={refreshing}
-            className="gap-1.5 h-7 text-xs"
-          >
-            <RefreshCw className={`w-3 h-3 ${refreshing ? 'animate-spin' : ''}`} />
-            Pindai Ulang
-          </Button>
+          {/* B-1661: tombol "Pindai Ulang" di sini dibuang — halaman
+              sudah punya satu tombol Pindai Ulang di kepala halaman;
+              dua tombol bernama sama untuk aksi yang sama membingungkan. */}
         </div>
       </Card>
     </div>

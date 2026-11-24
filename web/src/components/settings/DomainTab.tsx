@@ -53,7 +53,7 @@ export const DomainTab: React.FC<DomainTabProps> = ({
                 Domain Publik & Otomatis HTTPS (SSL)
               </h2>
               {domainConfig?.status === 'active' && (
-                <span className="inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-semibold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20 whitespace-nowrap">
+                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20 whitespace-nowrap">
                   <ShieldCheck className="w-3 h-3" /> Aktif & Terlindungi
                 </span>
               )}
