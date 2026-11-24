@@ -198,7 +198,7 @@ export const Egress: React.FC = () => {
         // terukur, bukan "belum ada pool". QueryError di atas sudah
         // membawa rincian + coba lagi; di sini cukup teks netral
         // tanpa CTA buat-baru yang menyiratkan kekosongan.
-        <Card className="p-12 text-center">
+        <Card bodyClassName="p-8 sm:p-12 text-center">
           <h3 className="text-base font-bold text-text-primary">Pool Egress Belum Dapat Dimuat</h3>
           <p className="text-xs text-text-secondary mt-1 max-w-md mx-auto">
             Daftar pool belum terukur karena muatan gagal. Gunakan tombol coba lagi di pesan galat di atas.

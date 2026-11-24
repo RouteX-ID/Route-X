@@ -209,7 +209,7 @@ export const CircuitBreakersPanel: React.FC<CircuitBreakersPanelProps> = ({
               size="sm"
               onClick={loadBreakers}
               isLoading={isBreakersLoading}
-              className="min-h-[38px] sm:min-h-[34px] px-3 text-xs"
+              className="min-h-[44px] sm:min-h-[34px] px-3 text-xs"
               aria-label="Segarkan status pemutus sirkuit"
             >
               <RefreshCw className={`w-3.5 h-3.5 mr-1.5 ${isBreakersLoading ? 'animate-spin' : ''}`} aria-hidden="true" />
@@ -231,7 +231,7 @@ export const CircuitBreakersPanel: React.FC<CircuitBreakersPanelProps> = ({
 
         {/* Body: Unknown / Healthy State vs Tripped State */}
         {tampilNetral ? (
-          <div className="p-4 sm:p-5 rounded-xl bg-bg-surface-2/60 border border-border/40">
+          <div className="p-3 sm:p-5 rounded-xl bg-bg-surface-2/60 border border-border/40">
             <h4 className="text-xs font-bold text-text-primary">
               {isBreakersLoading ? 'Memuat status sirkuit…' : 'Status sirkuit tidak tersedia'}
             </h4>
@@ -242,7 +242,7 @@ export const CircuitBreakersPanel: React.FC<CircuitBreakersPanelProps> = ({
             </p>
           </div>
         ) : breakers.length === 0 || totalAbnormalBreakers === 0 ? (
-          <div className="p-4 sm:p-5 rounded-xl bg-bg-surface-2/60 border border-border/40 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+          <div className="p-3 sm:p-5 rounded-xl bg-bg-surface-2/60 border border-border/40 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
             <div className="flex items-start gap-3">
               <div className="p-2 rounded-lg bg-emerald-500/10 text-emerald-400 flex-shrink-0 mt-0.5">
                 <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
@@ -259,8 +259,8 @@ export const CircuitBreakersPanel: React.FC<CircuitBreakersPanelProps> = ({
 
             {/* 3 Telemetry Chips */}
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 w-full md:w-auto flex-shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-border/40">
-              <div className="px-3 py-2 rounded-lg bg-bg-surface-1 border border-border/60 text-center">
-                <span className="text-[10px] text-text-muted block font-sans">Provider Dipantau</span>
+              <div className="px-3 py-2 text-center">
+                <span className="text-[11px] text-text-muted block font-sans">Provider Dipantau</span>
                 <span className="text-xs font-bold font-mono text-text-primary">
                   {teksHitungKeadaan(
                     keadaanMuat({ memuat: false, gagal: providersGagal, jumlah: providers.length }),
@@ -269,14 +269,14 @@ export const CircuitBreakersPanel: React.FC<CircuitBreakersPanelProps> = ({
                   Terhubung
                 </span>
               </div>
-              <div className="px-3 py-2 rounded-lg bg-bg-surface-1 border border-border/60 text-center">
-                <span className="text-[10px] text-text-muted block font-sans">Sirkuit Terputus</span>
+              <div className="px-3 py-2 text-center">
+                <span className="text-[11px] text-text-muted block font-sans">Sirkuit Terputus</span>
                 <span className="text-xs font-bold font-mono text-emerald-400">
                   0 (Aman)
                 </span>
               </div>
-              <div className="col-span-2 sm:col-span-1 px-3 py-2 rounded-lg bg-bg-surface-1 border border-border/60 text-center">
-                <span className="text-[10px] text-text-muted block font-sans">Ambang Isolasi</span>
+              <div className="col-span-2 sm:col-span-1 px-3 py-2 text-center">
+                <span className="text-[11px] text-text-muted block font-sans">Ambang Isolasi</span>
                 {/* Polesan Q-03: nilai pasif — teks utama, bukan aksen. */}
                 <span className="text-xs font-bold font-mono text-text-primary">
                   {ruleGlobalTeratas && !rulesGagal
@@ -344,7 +344,7 @@ export const CircuitBreakersPanel: React.FC<CircuitBreakersPanelProps> = ({
                   <div>
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <span className="text-[10px] text-text-muted font-sans uppercase tracking-wider block font-semibold">
+                        <span className="text-[11px] text-text-muted font-sans uppercase tracking-wider block font-semibold">
                           Provider Upstream
                         </span>
                         <h4 className="text-xs font-bold text-text-primary truncate">
@@ -372,7 +372,9 @@ export const CircuitBreakersPanel: React.FC<CircuitBreakersPanelProps> = ({
                       </Badge>
                     </div>
 
-                    <div className="mt-3 p-2.5 rounded-lg bg-bg-surface-1/90 border border-border/50 text-xs space-y-1.5 font-mono">
+                    {/* B-1658: rincian teknis tanpa kotak berbingkai lagi —
+                        satu tingkat kartu saja; pemisah cukup garis atas. */}
+                    <div className="mt-3 pt-3 border-t border-border/40 text-xs space-y-1.5 font-mono">
                       <div className="flex justify-between items-center text-text-muted text-[11px]">
                         <span className="flex items-center gap-1">
                           <AlertTriangle className="w-3 h-3 text-rose-400" aria-hidden="true" />
@@ -417,7 +419,7 @@ export const CircuitBreakersPanel: React.FC<CircuitBreakersPanelProps> = ({
                         </span>
                       </div>
                       {konf && !konfMeragukan && (
-                        <div className="text-[10px] text-text-muted text-right">
+                        <div className="text-[11px] text-text-muted text-right">
                           dari aturan &quot;{konf.rule.name}&quot;
                           {konf.jumlahRuleLain > 0 && ` · +${konf.jumlahRuleLain} aturan lain juga mencakup`}
                         </div>
@@ -430,7 +432,7 @@ export const CircuitBreakersPanel: React.FC<CircuitBreakersPanelProps> = ({
                       <Button
                         variant="secondary"
                         size="sm"
-                        className="w-full text-xs min-h-[38px] border-border/70 hover:border-accent text-text-primary font-semibold"
+                        className="w-full text-xs min-h-[44px] sm:min-h-[38px] border-border/70 hover:border-accent text-text-primary font-semibold"
                         onClick={() => handleResetBreaker(b.provider_id, b.model || '')}
                         disabled={breakersError != null || sedangDireset}
                         aria-busy={sedangDireset}

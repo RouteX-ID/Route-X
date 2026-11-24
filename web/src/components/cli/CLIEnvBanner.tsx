@@ -35,7 +35,7 @@ export const CLIEnvBanner: React.FC<CLIEnvBannerProps> = ({
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
       {/* Kolom 1: Status Terdeteksi di Server Ini */}
-      <Card className="p-5 flex flex-col justify-between">
+      <Card bodyClassName="p-3 sm:p-5 h-full flex flex-col justify-between">
         <div>
           {/* P-04: kepala kartu VERTIKAL — label satu baris penuh. */}
           <div className="flex flex-col gap-2 mb-3">
@@ -70,7 +70,7 @@ export const CLIEnvBanner: React.FC<CLIEnvBannerProps> = ({
       </Card>
 
       {/* Kolom 2: Skrip Lingkungan Terpadu & Panduan Cepat */}
-      <Card className="p-5 flex flex-col justify-between lg:col-span-2">
+      <Card bodyClassName="p-3 sm:p-5 h-full flex flex-col justify-between" className="lg:col-span-2">
         <div>
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-semibold text-text-muted flex items-center gap-1.5 uppercase tracking-wider">

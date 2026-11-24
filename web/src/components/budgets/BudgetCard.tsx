@@ -66,7 +66,7 @@ export const BudgetCard: React.FC<BudgetCardProps> = ({
   };
 
   return (
-    <Card className="p-5 flex flex-col justify-between" data-testid={`budget-card-${budget.id}`}>
+    <Card bodyClassName="p-3 sm:p-5 h-full flex flex-col justify-between" data-testid={`budget-card-${budget.id}`}>
       <div>
         <div className="flex items-start justify-between">
           <div className="flex items-center gap-3 min-w-0">

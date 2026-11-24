@@ -718,7 +718,7 @@ export const APIKeys: React.FC = () => {
           }
         />
       ) : filteredKeys.length === 0 ? (
-        <Card className="p-8 text-center text-xs text-text-muted">
+        <Card bodyClassName="p-8 text-center text-xs text-text-muted">
           Tidak ada kunci API yang cocok dengan &quot;{searchQuery}&quot;.
         </Card>
       ) : (

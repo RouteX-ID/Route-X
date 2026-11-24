@@ -37,7 +37,7 @@ export const CLIApiKeyToolbar: React.FC<CLIApiKeyToolbarProps> = ({
   };
 
   return (
-    <div className="bg-bg-surface p-5 rounded-card border border-border space-y-3">
+    <div className="bg-bg-surface-1/40 p-3 sm:p-5 rounded-card border border-border/60 space-y-3">
       <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <div className="p-2 rounded-lg bg-accent/10 text-accent-text flex-shrink-0">

@@ -488,7 +488,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
           {isLoading ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" data-testid="budgets-loading-skeleton">
               {[1, 2, 3].map((i) => (
-                <Card key={i} className="p-5 space-y-4 animate-pulse">
+                <Card key={i} bodyClassName="p-3 sm:p-5 space-y-4" className="animate-pulse">
                   <div className="flex items-center gap-3">
                     <div className="w-9 h-9 rounded-full bg-bg-surface-2" />
                     <div className="space-y-1.5 flex-1">
@@ -589,7 +589,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
           {isLoading ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" data-testid="limits-loading-skeleton">
               {[1, 2, 3].map((i) => (
-                <Card key={i} className="p-5 space-y-4 animate-pulse">
+                <Card key={i} bodyClassName="p-3 sm:p-5 space-y-4" className="animate-pulse">
                   <div className="flex items-center gap-3">
                     <div className="w-9 h-9 rounded-full bg-bg-surface-2" />
                     <div className="space-y-1.5 flex-1">

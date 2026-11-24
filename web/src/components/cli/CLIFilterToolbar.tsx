@@ -43,7 +43,7 @@ export const CLIFilterToolbar: React.FC<CLIFilterToolbarProps> = ({
   statusCounts,
 }) => {
   return (
-    <div className="flex flex-col sm:flex-row flex-wrap gap-3 items-center justify-between bg-bg-surface p-3.5 rounded-card border border-border">
+    <div className="flex flex-col sm:flex-row flex-wrap gap-3 items-center justify-between bg-bg-surface-1/40 p-3 sm:p-5 rounded-card border border-border/60">
       {/* R-03 (Polesan #3): flex-wrap pada wadah — pada desktop
           sempit 900px tab + status + filter tidak muat sebaris dan
           dropdown kategori terdorong keluar tepi (right 1083); kini

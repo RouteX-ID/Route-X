@@ -540,7 +540,7 @@ export const SystemHealthSection: React.FC<SystemHealthSectionProps> = ({ onNavi
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {isLoading && jobs.length === 0 ? (
             [1, 2, 3].map((i) => (
-              <Card key={i} className="p-3 sm:p-5 space-y-3 animate-pulse bg-bg-surface-1/40 border-border/60">
+              <Card key={i} bodyClassName="p-3 sm:p-5 space-y-3" className="animate-pulse bg-bg-surface-1/40 border-border/60">
                 <div className="flex justify-between">
                   <div className="h-4 bg-bg-surface-2 rounded w-1/2" />
                   <div className="h-5 bg-bg-surface-2 rounded w-12" />
@@ -563,7 +563,7 @@ export const SystemHealthSection: React.FC<SystemHealthSectionProps> = ({ onNavi
             </div>
           ) : (
             jobs.map((j) => (
-              <Card key={j.name} className="p-3 sm:p-5 flex flex-col justify-between bg-bg-surface-1/40 border-border/60">
+              <Card key={j.name} bodyClassName="p-3 sm:p-5 h-full flex flex-col justify-between" className="bg-bg-surface-1/40 border-border/60">
                 <div>
                   {/* R-02 (Polesan #3): nama internal panjang pernah
                       mendorong lencana BERHASIL keluar kartu di tablet.

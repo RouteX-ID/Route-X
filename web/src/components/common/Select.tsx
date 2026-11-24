@@ -462,7 +462,7 @@ export const Select: React.FC<SelectProps> = ({
                   setHighlightedIndex(sorotanPertamaAktif(saringOpsi(queryBaru)));
                 }}
                 placeholder="Ketik untuk memfilter…"
-                className="w-full bg-transparent text-xs text-text-primary placeholder:text-text-muted focus:outline-none font-sans"
+                className="input-ringkas w-full bg-transparent text-xs text-text-primary placeholder:text-text-muted focus:outline-none font-sans"
               />
               {searchQuery && (
                 <button
@@ -577,9 +577,9 @@ export const Select: React.FC<SelectProps> = ({
             />
 
             {/* Bottom Sheet Container */}
-            <div className="relative w-full max-h-[85dvh] bg-bg-surface border-t border-border rounded-t-2xl z-50 flex flex-col animate-sheet-up pb-[max(1rem,env(safe-area-inset-bottom,0px))] shadow-surface-elevated">
+            <div className="relative w-full max-h-[85dvh] bg-bg-surface border-t border-border rounded-t-[20px] z-50 flex flex-col animate-sheet-up pb-[max(1rem,env(safe-area-inset-bottom,0px))] shadow-surface-elevated">
               {/* Drag Handle */}
-              <div className="w-12 h-1 bg-white/[0.2] rounded-full mx-auto my-3 shrink-0" aria-hidden="true" />
+              <div className="w-8 h-1 bg-white/[0.2] rounded-full mx-auto my-3 shrink-0" aria-hidden="true" />
 
               {/* Header dengan judul & tombol tutup */}
               <div className="flex items-center justify-between px-4 pb-3 border-b border-border-subtle">
@@ -631,7 +631,7 @@ export const Select: React.FC<SelectProps> = ({
                       setHighlightedIndex(sorotanPertamaAktif(saringOpsi(queryBaru)));
                     }}
                     placeholder="Ketik untuk memfilter…"
-                    className="w-full bg-transparent text-xs text-text-primary placeholder:text-text-muted focus:outline-none font-sans"
+                    className="input-ringkas w-full bg-transparent text-xs text-text-primary placeholder:text-text-muted focus:outline-none font-sans"
                   />
                   {searchQuery && (
                     <button
