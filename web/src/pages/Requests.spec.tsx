@@ -476,14 +476,18 @@ describe('Requests Page — Modular Architecture & Integration Spec', () => {
   it('dropdown provider berisi provider operator nyata dan mengirim provider_id (audit3 V-FJ-03)', async () => {
     render(<Requests />);
 
-    const select = await screen.findByLabelText('Filter berdasarkan upstream provider');
+    // B-1649: filter kini Select kustom proyek (bukan elemen select
+    // native) — opsi tampil di listbox aplikasi sesudah pemicu diklik,
+    // dan pilihan dikirim lewat klik opsi, bukan fireEvent.change.
+    const pemicu = await screen.findByLabelText('Filter berdasarkan upstream provider');
+    fireEvent.click(pemicu);
     await waitFor(() => {
       expect(screen.getByRole('option', { name: 'OpenAI Production' })).toBeInTheDocument();
     });
     // Slug vendor karangan lama tidak boleh muncul lagi.
     expect(screen.queryByRole('option', { name: 'Groq Cloud' })).not.toBeInTheDocument();
 
-    fireEvent.change(select, { target: { value: 'anthropic-backup' } });
+    fireEvent.click(screen.getByRole('option', { name: 'Anthropic Secondary' }));
     await waitFor(() => {
       expect(mockListFn).toHaveBeenCalledWith(
         expect.objectContaining({ provider_id: 'anthropic-backup' })

@@ -1,0 +1,107 @@
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen, fireEvent } from '@testing-library/react';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { RequestFilterBar } from './components/requests/RequestFilterBar';
+
+// B-1649 — pengunci aturan render UI (Arpay, 24 Nov 2026): SEMUA UI
+// wajib dirender aplikasi/project; tidak boleh ada kontrol yang
+// mengambil render bawaan browser. Temuan awalnya: dropdown filter
+// Provider di halaman Permintaan terbuka sebagai daftar radio native
+// Android Chrome di preview. Sensus mekanis menemukan 4 elemen select
+// native (RequestFilterBar x3 + wizard Client), 1 pemilih
+// datetime-local (modal Ubah Client), dan stepper bawaan pada input
+// angka. Spec ini menyapu SELURUH sumber produksi web/src agar elemen
+// native tidak bisa kembali diam-diam.
+
+const AKAR_SRC = resolve(process.cwd(), 'src');
+
+function kumpulkanProduksi(dir: string): string[] {
+  const hasil: string[] = [];
+  for (const entri of readdirSync(dir, { withFileTypes: true })) {
+    const penuh = join(dir, entri.name);
+    if (entri.isDirectory()) {
+      hasil.push(...kumpulkanProduksi(penuh));
+    } else if (
+      (entri.name.endsWith('.tsx') || entri.name.endsWith('.ts')) &&
+      !entri.name.includes('.spec.') &&
+      !entri.name.includes('.test.')
+    ) {
+      hasil.push(penuh);
+    }
+  }
+  return hasil;
+}
+
+const POLA_TERLARANG: Array<[string, RegExp]> = [
+  ['elemen select native', /<select[\s>]/],
+  ['elemen option native', /<option[\s>]/],
+  ['elemen datalist native', /<datalist[\s>]/],
+  ['pemilih tanggal/jam native', /type\s*=\s*["'](datetime-local|date|time|month|week|color)["']/],
+  ['dialog bawaan browser', /window\.(confirm|alert|prompt)\s*\(/],
+];
+
+describe('B-1649 — sensus mekanis: nol elemen render bawaan browser di sumber produksi', () => {
+  const berkas = kumpulkanProduksi(AKAR_SRC);
+
+  it('sensus benar-benar menyapu pohon sumber (seratusan berkas)', () => {
+    expect(berkas.length).toBeGreaterThan(100);
+  });
+
+  for (const [nama, pola] of POLA_TERLARANG) {
+    it(`tidak ada ${nama} di berkas produksi mana pun`, () => {
+      const pelanggar = berkas.filter((f) => pola.test(readFileSync(f, 'utf8')));
+      expect(pelanggar).toEqual([]);
+    });
+  }
+
+  it('RequestFilterBar memakai Select kustom proyek untuk ketiga filternya', () => {
+    const src = readFileSync(join(AKAR_SRC, 'components/requests/RequestFilterBar.tsx'), 'utf8');
+    expect(src).toContain("from '../common/Select'");
+    expect(src.match(/variant="compact"/g)?.length).toBe(3);
+  });
+
+  it('Client memakai Select kustom + dua input aplikasi untuk kedaluwarsa', () => {
+    const src = readFileSync(join(AKAR_SRC, 'pages/Client.tsx'), 'utf8');
+    expect(src).toContain("from '../components/common/Select'");
+    expect(src).toContain('Tanggal kedaluwarsa');
+    expect(src).toContain('Jam kedaluwarsa');
+    expect(src).not.toContain('type="datetime-local"');
+  });
+
+  it('CSS global menyembunyikan stepper bawaan browser pada input angka', () => {
+    const css = readFileSync(join(AKAR_SRC, 'index.css'), 'utf8');
+    expect(css).toContain('::-webkit-inner-spin-button');
+    expect(css).toContain('appearance: textfield');
+  });
+});
+
+describe('B-1649 — perilaku: dropdown filter Permintaan dirender aplikasi', () => {
+  const propsDasar = {
+    activeTab: 'all' as const,
+    onTabChange: vi.fn(),
+    search: '',
+    onSearchChange: vi.fn(),
+    providerFilter: '',
+    onProviderFilterChange: vi.fn(),
+    providers: [{ id: 'p-1', name: 'antigravity-deepmind' }],
+    statusFilter: '',
+    onStatusFilterChange: vi.fn(),
+    timeRangeFilter: '',
+    onTimeRangeFilterChange: vi.fn(),
+  };
+
+  it('tidak ada elemen select native; membuka filter Provider menampilkan listbox aplikasi dan memilih memanggil callback', () => {
+    const onProviderFilterChange = vi.fn();
+    const { container } = render(
+      <RequestFilterBar {...propsDasar} onProviderFilterChange={onProviderFilterChange} />,
+    );
+    expect(container.querySelector('select')).toBeNull();
+
+    fireEvent.click(screen.getByLabelText('Filter berdasarkan upstream provider'));
+    const listbox = screen.getByRole('listbox');
+    expect(listbox).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('option', { name: 'antigravity-deepmind' }));
+    expect(onProviderFilterChange).toHaveBeenCalledWith('p-1');
+  });
+});
