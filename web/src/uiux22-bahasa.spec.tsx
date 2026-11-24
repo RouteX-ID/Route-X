@@ -171,6 +171,10 @@ describe('B-1109: tab + opsi status HTTP berbahasa Indonesia', () => {
       screen.getByRole('button', { name: 'Filter Galat (4xx/5xx)' }),
     ).toBeInTheDocument();
     expect(screen.queryByText('Error (4xx/5xx)')).not.toBeInTheDocument();
+    // B-1649: filter status kini Select kustom proyek — opsi tampil di
+    // listbox aplikasi sesudah pemicu diklik (bukan elemen option pada
+    // select native yang selalu ada di DOM).
+    fireEvent.click(screen.getByLabelText('Filter berdasarkan kode status HTTP'));
     expect(screen.getByRole('option', { name: '400 Permintaan Buruk' })).toBeInTheDocument();
     expect(screen.getByRole('option', { name: '401 Tanpa Izin' })).toBeInTheDocument();
     expect(
