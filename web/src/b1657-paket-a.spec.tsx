@@ -70,7 +70,7 @@ describe('B-1657 — contoh kode memakai origin aktif', () => {
   // "Salin Cuplikan" dirakit terpisah dari teks <pre> — uji
   // perilakunya lewat mock clipboard, bukan hanya tampilannya.
   it('teks yang disalin dari modal resep memakai origin aktif', async () => {
-    const tulis = vi.fn(async () => {});
+    const tulis = vi.fn(async (_teks: string) => {});
     Object.defineProperty(navigator, 'clipboard', {
       value: { writeText: tulis },
       configurable: true,
@@ -83,7 +83,7 @@ describe('B-1657 — contoh kode memakai origin aktif', () => {
     fireEvent.click(screen.getByRole('button', { name: /Coding Asisten/ }));
     fireEvent.click(screen.getByRole('button', { name: /Salin Cuplikan/ }));
     await vi.waitFor(() => expect(tulis).toHaveBeenCalled());
-    const teks = tulis.mock.calls[0][0] as string;
+    const teks = tulis.mock.calls[0][0];
     expect(teks).toContain(`OPENAI_BASE_URL="${window.location.origin}/v1"`);
     expect(teks).not.toContain('localhost:8080');
   });
