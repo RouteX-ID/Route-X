@@ -45,7 +45,7 @@ export const BackupTab: React.FC<BackupTabProps> = ({
     // lain — lihat catatan yang sama di DomainTab.
     <section className="max-w-[660px] bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 min-w-0">
           <Database className="w-5 h-5 text-accent-text shrink-0" />
           <div>
             <div className="flex flex-wrap items-center gap-2">
