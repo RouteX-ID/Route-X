@@ -52,7 +52,7 @@ export const BackupTab: React.FC<BackupTabProps> = ({
               <h2 className="text-sm font-semibold text-text-primary">
                 Pencadangan & Pemulihan Database (SQL)
               </h2>
-              <span className="inline-flex items-center gap-1 text-[11px] sm:text-[11px] font-semibold text-accent-text bg-accent/10 px-2 py-0.5 rounded-full border border-accent/20 whitespace-nowrap">
+              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-accent-text bg-accent/10 px-2 py-0.5 rounded-full border border-accent/20 whitespace-nowrap">
                 PostgreSQL Bawaan
               </span>
             </div>

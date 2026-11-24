@@ -171,7 +171,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
             Panduan Cepat Memulai Route-X
           </span>
         </div>
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={toggleCollapse}
@@ -208,7 +208,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
               Panduan Cepat Memulai Route-X
             </h3>
           </div>
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={toggleCollapse}
@@ -328,7 +328,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
               </span>
             </div>
 
-            <div className="flex items-center gap-1 overflow-x-auto p-0.5 rounded-md bg-bg-surface-1 border border-border scrollbar-none">
+            <div className="flex items-center gap-2 overflow-x-auto p-0.5 rounded-md bg-bg-surface-1 border border-border scrollbar-none">
               {(Object.keys(CODE_SNIPPETS) as CodeTab[]).map((tab) => (
                 <button
                   key={tab}
@@ -383,7 +383,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
             </span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 max-sm:gap-0 max-sm:divide-y max-sm:divide-border/40">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 max-sm:gap-0 max-sm:divide-y max-sm:divide-border/40">
             <button
               type="button"
               onClick={() => setSelectedRecipe('coding')}

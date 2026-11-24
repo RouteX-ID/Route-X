@@ -94,6 +94,7 @@ describe('Susulan tinjauan UI PR #15: titik bernama tambahan', () => {
       'components/settings/CacheTab.tsx',
       'components/settings/CreateSettingModal.tsx',
       'components/layout/MobileNav.tsx',
+      'components/layout/Sidebar.tsx',
     ]) {
       expect(baca(rel), rel).not.toContain('text-[10px]');
     }

@@ -372,7 +372,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   <span className="text-xs font-medium text-text-primary truncate">
                     {user.display_name}
                   </span>
-                  <span className="text-[10px] text-text-muted truncate font-mono">
+                  <span className="text-[11px] text-text-muted truncate font-mono">
                     {labelPeran(principal?.roles[0])}
                   </span>
                 </div>

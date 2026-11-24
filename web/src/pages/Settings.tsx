@@ -550,7 +550,7 @@ export const Settings: React.FC = () => {
           onClick={() => pindahTabBerpenjaga('domain')}
           className={`min-h-[44px] lg:min-h-0 px-4 py-2.5 lg:px-3 lg:py-2 text-xs font-semibold rounded-lg lg:w-full transition-colors flex items-center gap-2 cursor-pointer text-left ${
             activeTab === 'domain'
-              ? 'text-text-primary bg-bg-surface-2'
+              ? 'text-text-primary bg-bg-surface-2 ring-1 ring-inset ring-accent/40'
               : 'text-text-muted hover:text-text-primary hover:bg-bg-surface-2/40'
           }`}
         >
@@ -563,7 +563,7 @@ export const Settings: React.FC = () => {
           onClick={() => pindahTabBerpenjaga('cache')}
           className={`min-h-[44px] lg:min-h-0 px-4 py-2.5 lg:px-3 lg:py-2 text-xs font-semibold rounded-lg lg:w-full transition-colors flex items-center gap-2 cursor-pointer text-left ${
             activeTab === 'cache'
-              ? 'text-text-primary bg-bg-surface-2'
+              ? 'text-text-primary bg-bg-surface-2 ring-1 ring-inset ring-accent/40'
               : 'text-text-muted hover:text-text-primary hover:bg-bg-surface-2/40'
           }`}
         >
@@ -576,7 +576,7 @@ export const Settings: React.FC = () => {
           onClick={() => pindahTabBerpenjaga('backup')}
           className={`min-h-[44px] lg:min-h-0 px-4 py-2.5 lg:px-3 lg:py-2 text-xs font-semibold rounded-lg lg:w-full transition-colors flex items-center gap-2 cursor-pointer text-left ${
             activeTab === 'backup'
-              ? 'text-text-primary bg-bg-surface-2'
+              ? 'text-text-primary bg-bg-surface-2 ring-1 ring-inset ring-accent/40'
               : 'text-text-muted hover:text-text-primary hover:bg-bg-surface-2/40'
           }`}
         >
@@ -589,7 +589,7 @@ export const Settings: React.FC = () => {
           onClick={() => pindahTabBerpenjaga('advanced')}
           className={`min-h-[44px] lg:min-h-0 px-4 py-2.5 lg:px-3 lg:py-2 text-xs font-semibold rounded-lg lg:w-full transition-colors flex items-center gap-2 cursor-pointer text-left ${
             activeTab === 'advanced'
-              ? 'text-text-primary bg-bg-surface-2'
+              ? 'text-text-primary bg-bg-surface-2 ring-1 ring-inset ring-accent/40'
               : 'text-text-muted hover:text-text-primary hover:bg-bg-surface-2/40'
           }`}
         >
