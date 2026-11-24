@@ -538,11 +538,11 @@ export const UsersPage: React.FC = () => {
                     {/* Role */}
                     <td className={`${kelasSelIsi} hidden sm:table-cell`}>
                       {adalahAdmin(u) ? (
-                        <Badge variant="lime" className="text-[10px] font-mono px-2 py-0.5 flex items-center gap-1 w-fit">
+                        <Badge variant="lime" className="text-[11px] font-mono px-2 py-0.5 flex items-center gap-1 w-fit">
                           <Shield className="w-3 h-3" /> Admin
                         </Badge>
                       ) : (
-                        <Badge variant="neutral" className="text-[10px] font-mono px-2 py-0.5 flex items-center gap-1 w-fit">
+                        <Badge variant="neutral" className="text-[11px] font-mono px-2 py-0.5 flex items-center gap-1 w-fit">
                           <Shield className="w-3 h-3" /> {labelPeran('User')}
                         </Badge>
                       )}
@@ -646,11 +646,11 @@ export const UsersPage: React.FC = () => {
               </div>
               <div className="flex items-center gap-2 flex-wrap">
                 {adalahAdmin(u) ? (
-                  <Badge variant="lime" className="text-[10px] font-mono px-2 py-0.5 flex items-center gap-1 w-fit">
+                  <Badge variant="lime" className="text-[11px] font-mono px-2 py-0.5 flex items-center gap-1 w-fit">
                     <Shield className="w-3 h-3" /> Admin
                   </Badge>
                 ) : (
-                  <Badge variant="neutral" className="text-[10px] font-mono px-2 py-0.5 flex items-center gap-1 w-fit">
+                  <Badge variant="neutral" className="text-[11px] font-mono px-2 py-0.5 flex items-center gap-1 w-fit">
                     <Shield className="w-3 h-3" /> {labelPeran('User')}
                   </Badge>
                 )}

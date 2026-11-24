@@ -221,6 +221,11 @@ async function bukaBudgetsDenganDrawerKotor() {
       <App />
     </QueryClientProvider>,
   );
+  // B-1665: sesudah muat selesai, daftar kosong menyembunyikan CTA
+  // kepala (keadaan kosong membawa CTA-nya sendiri) — tunggu keadaan
+  // kosong stabil dulu agar tombol yang diklik tidak terlepas dari
+  // DOM di tengah jalan (dulu tombol kepala selalu ada).
+  await screen.findByTestId('budgets-empty-state');
   const tombol = await screen.findByRole('button', { name: /Alokasikan Anggaran/i });
   fireEvent.click(tombol);
   const inputNama = await screen.findByLabelText(/Nama Anggaran/);

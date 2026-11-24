@@ -52,7 +52,7 @@ export const Card: React.FC<CardProps> = ({
           {action && <div className="shrink-0 max-w-full overflow-x-auto">{action}</div>}
         </div>
       )}
-      <div className={cn('p-4 sm:p-5', bodyClassName)}>{children}</div>
+      <div className={cn('p-3 sm:p-5', bodyClassName)}>{children}</div>
     </div>
   );
 };

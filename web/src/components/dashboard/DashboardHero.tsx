@@ -196,7 +196,7 @@ export const DashboardHero: React.FC<DashboardHeroProps> = ({
             icon={<ArrowUpRight className="w-3.5 h-3.5 text-white" aria-hidden="true" />}
             aria-label="Buka halaman Permintaan"
           >
-            Permintaan
+            Riwayat Permintaan
           </Button>
         </div>
       </div>

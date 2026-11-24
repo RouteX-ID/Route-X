@@ -121,7 +121,7 @@ export const ProviderCard: React.FC<ProviderCardProps> = ({
               {p.display_name || p.name}
             </h3>
             {isCustom && (
-              <span className="px-1.5 py-0.5 text-[10px] font-mono rounded bg-bg-surface-2 text-text-secondary border border-border flex-shrink-0">
+              <span className="px-1.5 py-0.5 text-[11px] font-mono rounded bg-bg-surface-2 text-text-secondary border border-border flex-shrink-0">
                 Kustom
               </span>
             )}
@@ -232,7 +232,7 @@ export const ProviderCard: React.FC<ProviderCardProps> = ({
                 + Tambah Kunci
               </button>
             ) : (
-              <span className="text-[10px] text-text-muted font-mono flex items-center gap-1 shrink-0">
+              <span className="text-[11px] text-text-muted font-mono flex items-center gap-1 shrink-0">
                 <Shield className="w-3 h-3 text-emerald-400/80" aria-hidden="true" />
                 AES-GCM
               </span>

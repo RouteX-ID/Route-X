@@ -543,7 +543,7 @@ export const Settings: React.FC = () => {
 
       {/* Subnav Pengaturan — Fase 4: tab garis bawah di mobile, kolom kiri ala Linear di desktop */}
       <div className="lg:flex lg:gap-10 lg:items-start">
-      <div className="flex flex-wrap lg:flex-col border-b lg:border-b-0 border-border/80 gap-1 mb-6 lg:mb-0 lg:w-52 lg:shrink-0">
+      <div className="grid grid-cols-2 lg:flex lg:flex-col border-b lg:border-b-0 border-border/80 gap-1 mb-6 lg:mb-0 lg:w-52 lg:shrink-0">
         <button
           type="button"
           aria-pressed={activeTab === 'domain'}

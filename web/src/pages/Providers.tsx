@@ -909,7 +909,7 @@ export const Providers: React.FC = () => {
                   {selectedProvider?.display_name || selectedProvider?.name}
                 </span>
                 {isManualProvider && (
-                  <span className="px-1.5 py-0.5 text-[10px] font-mono rounded bg-bg-surface-1 text-text-secondary border border-border flex-shrink-0">
+                  <span className="px-1.5 py-0.5 text-[11px] font-mono rounded bg-bg-surface-1 text-text-secondary border border-border flex-shrink-0">
                     Provider Kustom
                   </span>
                 )}
@@ -955,14 +955,14 @@ export const Providers: React.FC = () => {
                         : { kelas: 'bg-bg-surface-2 text-text-muted border-border', titik: 'bg-text-muted', teks: 'BELUM DIUJI' };
                 return (
                   <span
-                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold border flex items-center gap-1.5 flex-shrink-0 ${s.kelas}`}
+                    className={`px-2 py-0.5 rounded-full text-[11px] font-bold border flex items-center gap-1.5 flex-shrink-0 ${s.kelas}`}
                   >
                     <span className={`w-1.5 h-1.5 rounded-full ${s.titik}`} />
                     <span>{s.teks}</span>
                   </span>
                 );
               })()}
-              <span className="text-[10px] text-text-muted font-mono">
+              <span className="text-[11px] text-text-muted font-mono">
                 {`${teksJumlahModel} Model • ${teksJumlahKredensial} Key`}
               </span>
             </div>
@@ -1014,7 +1014,7 @@ export const Providers: React.FC = () => {
                   <span className="sm:hidden inline">Model</span>
                 </span>
                 <span
-                  className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono flex-shrink-0 ${
+                  className={`px-1.5 py-0.5 rounded-full text-[11px] font-mono flex-shrink-0 ${
                     'bg-bg-surface-1 text-text-secondary border border-border'
                   }`}
                 >
@@ -1041,7 +1041,7 @@ export const Providers: React.FC = () => {
                   <span className="sm:hidden inline">Kunci</span>
                 </span>
                 <span
-                  className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono flex-shrink-0 ${
+                  className={`px-1.5 py-0.5 rounded-full text-[11px] font-mono flex-shrink-0 ${
                     'bg-bg-surface-1 text-text-secondary border border-border'
                   }`}
                 >

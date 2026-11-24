@@ -215,7 +215,7 @@ describe('UIUX17 — sub-judul di dalam dialog resep adalah <h3> (B-980)', () =>
         <QuickStartGuide onNavigate={vi.fn()} collapsed={false} onToggleCollapse={vi.fn()} />
       </ToastProvider>,
     );
-    fireEvent.click(screen.getByRole('button', { name: /Coding Asisten/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Asisten Coding/ }));
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(
       screen.getByRole('heading', { name: '1. Parameter Sambungan Gateway', level: 3 }),

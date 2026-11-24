@@ -39,7 +39,7 @@ export const LiveRequestsFeed: React.FC<LiveRequestsFeedProps> = ({
               Umpan Permintaan Langsung
             </h3>
           </div>
-          <span className="text-[10px] font-mono text-text-muted">
+          <span className="text-[11px] font-mono text-text-muted">
             Segarkan-otomatis (5 dtk)
           </span>
         </div>
@@ -133,7 +133,7 @@ export const LiveRequestsFeed: React.FC<LiveRequestsFeedProps> = ({
                     </span>
                     <span className="inline-flex w-[34px] shrink-0">
                       {req.is_stream && (
-                        <span className="text-[10px] font-mono px-1.5 py-0.5 rounded text-accent-text bg-bg-surface-3 border border-border/50 shrink-0">
+                        <span className="text-[11px] font-mono px-1.5 py-0.5 rounded text-accent-text bg-bg-surface-3 border border-border/50 shrink-0">
                           SSE
                         </span>
                       )}
@@ -154,7 +154,7 @@ export const LiveRequestsFeed: React.FC<LiveRequestsFeedProps> = ({
                       {req.total_tokens != null ? `${formatAngka(req.total_tokens)} tok` : '—'}
                       {req.usage_source === 'lantai' && (
                         <span
-                          className="ml-1.5 font-mono text-[10px] text-text-muted"
+                          className="ml-1.5 font-mono text-[11px] text-text-muted"
                           title="Sebagian angka token adalah taksiran (lantai), bukan laporan upstream"
                         >
                           lantai
@@ -162,7 +162,7 @@ export const LiveRequestsFeed: React.FC<LiveRequestsFeedProps> = ({
                       )}
                     </span>
                     <span className="text-text-muted select-none hidden sm:inline" aria-hidden="true">·</span>
-                    <span className="text-text-muted text-[10px] whitespace-nowrap">
+                    <span className="text-text-muted text-[11px] whitespace-nowrap">
                       {formatTimeAgo(req.created_at)}
                     </span>
                     <span className="p-1 text-text-muted group-hover:text-white transition-colors" aria-hidden="true">

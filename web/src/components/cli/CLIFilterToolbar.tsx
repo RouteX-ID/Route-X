@@ -68,7 +68,7 @@ export const CLIFilterToolbar: React.FC<CLIFilterToolbarProps> = ({
                 atas aksen efektif #005AB3 hanya berkontras 3,11:1. Berlaku
                 juga untuk lencana tab "Katalog Lengkap" di bawah. */}
             <span
-              className={`px-1.5 py-0.5 rounded-full text-[10px] ${
+              className={`px-1.5 py-0.5 rounded-full text-[11px] ${
                 mainTab === 'installed'
                   ? 'bg-black/20 text-white font-bold'
                   : 'bg-bg-surface-3 text-text-secondary'
@@ -91,7 +91,7 @@ export const CLIFilterToolbar: React.FC<CLIFilterToolbarProps> = ({
             <Terminal className="w-3.5 h-3.5" />
             Katalog Lengkap
             <span
-              className={`px-1.5 py-0.5 rounded-full text-[10px] ${
+              className={`px-1.5 py-0.5 rounded-full text-[11px] ${
                 mainTab === 'all'
                   ? 'bg-black/20 text-white font-bold'
                   : 'bg-bg-surface-3 text-text-secondary'

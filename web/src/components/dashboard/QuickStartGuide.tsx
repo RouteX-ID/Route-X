@@ -164,7 +164,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
   // Tampilan ciut (Collapsed Compact Bar)
   if (collapsed) {
     return (
-      <div className="h-10 px-3 sm:px-5 bg-bg-surface-1/40 border border-border/80 rounded-lg flex items-center justify-between text-xs transition-colors shadow-sm">
+      <div className="h-10 px-3 sm:px-5 bg-bg-surface-1/40 border border-border/80 rounded-card flex items-center justify-between text-xs transition-colors shadow-sm">
         <div className="flex items-center gap-2 truncate">
           <Sparkles className="w-3.5 h-3.5 text-text-secondary shrink-0" aria-hidden="true" />
           <span className="text-text-primary font-medium truncate" title="Panduan Cepat Memulai Route-X">
@@ -177,7 +177,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
             onClick={toggleCollapse}
             aria-label="Buka Panduan"
             aria-expanded={false}
-            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs text-text-secondary hover:text-white bg-bg-surface-1 hover:bg-bg-surface-2 border border-border rounded-md transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1 px-2.5 py-1 min-h-[28px] text-xs text-text-secondary hover:text-white bg-bg-surface-1 hover:bg-bg-surface-2 border border-border rounded-md transition-colors cursor-pointer"
           >
             <span>Buka Panduan</span>
             <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
@@ -186,7 +186,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
             type="button"
             onClick={dismissOnboarding}
             aria-label="tutup panduan"
-            className="text-text-muted hover:text-white p-1 rounded-md hover:bg-bg-surface-2 transition-colors cursor-pointer"
+            className="text-text-muted hover:text-white p-1 rounded-md hover:bg-bg-surface-2 transition-colors cursor-pointer min-w-[28px] min-h-[28px] inline-flex items-center justify-center"
             title="Tutup panduan secara permanen"
           >
             <X className="w-4 h-4" aria-hidden="true" />
@@ -198,7 +198,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
 
   return (
     <>
-      <div className="bg-bg-surface-1/40 border border-border/80 rounded-lg p-3 sm:p-5 shadow-sm relative transition-colors">
+      <div className="bg-bg-surface-1/40 border border-border/80 rounded-card p-3 sm:p-5 shadow-sm relative transition-colors">
         <div className="flex items-center justify-between gap-4">
           <div className="flex items-center gap-2.5">
             <div className="w-6 h-6 rounded bg-bg-surface-2 border border-border-hover/60 flex items-center justify-center text-text-secondary">
@@ -214,7 +214,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
               onClick={toggleCollapse}
               aria-label="Ciutkan Panduan"
               aria-expanded={true}
-              className="inline-flex items-center gap-1 px-2 py-1 text-xs text-text-secondary hover:text-white rounded-md hover:bg-bg-surface-2 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1 px-2 py-1 min-h-[28px] text-xs text-text-secondary hover:text-white rounded-md hover:bg-bg-surface-2 transition-colors cursor-pointer"
               title="Ciutkan panduan untuk mengosongkan ruang layar"
             >
               <span>Ciutkan Panduan</span>
@@ -224,7 +224,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
               type="button"
               onClick={dismissOnboarding}
               aria-label="tutup panduan"
-              className="text-text-muted hover:text-white p-1 rounded-md hover:bg-bg-surface-2 transition-colors cursor-pointer"
+              className="text-text-muted hover:text-white p-1 rounded-md hover:bg-bg-surface-2 transition-colors cursor-pointer min-w-[28px] min-h-[28px] inline-flex items-center justify-center"
               title="Tutup panduan secara permanen"
             >
               <X className="w-4 h-4" aria-hidden="true" />
@@ -233,7 +233,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
         </div>
 
         {/* 3 Step Cards — Lean Zinc Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mt-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 max-md:gap-0 max-md:divide-y max-md:divide-border/40 mt-4">
           {/* Step 1 */}
           <div
             role="button"
@@ -248,7 +248,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
             className="p-3 rounded-lg hover:bg-bg-surface-2/50 cursor-pointer transition-colors space-y-1.5 group"
           >
             <div className="flex items-center justify-between">
-              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-bg-surface-2 text-text-secondary border border-border-hover/60 font-medium">
+              <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-bg-surface-2 text-text-secondary border border-border-hover/60 font-medium">
                 Langkah 1
               </span>
               <Server className="w-3.5 h-3.5 text-text-muted group-hover:text-text-secondary transition-colors" aria-hidden="true" />
@@ -277,7 +277,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
             className="p-3 rounded-lg hover:bg-bg-surface-2/50 cursor-pointer transition-colors space-y-1.5 group"
           >
             <div className="flex items-center justify-between">
-              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-bg-surface-2 text-text-secondary border border-border-hover/60 font-medium">
+              <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-bg-surface-2 text-text-secondary border border-border-hover/60 font-medium">
                 Langkah 2
               </span>
               <KeyRound className="w-3.5 h-3.5 text-text-muted group-hover:text-text-secondary transition-colors" aria-hidden="true" />
@@ -304,7 +304,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
             className="p-3 rounded-lg hover:bg-bg-surface-2/50 cursor-pointer transition-colors space-y-1.5 group"
           >
             <div className="flex items-center justify-between">
-              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-bg-surface-2 text-text-secondary border border-border-hover/60 font-medium">
+              <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-bg-surface-2 text-text-secondary border border-border-hover/60 font-medium">
                 Langkah 3
               </span>
               <Terminal className="w-3.5 h-3.5 text-text-muted group-hover:text-text-secondary transition-colors" aria-hidden="true" />
@@ -335,7 +335,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
                   type="button"
                   aria-pressed={activeCodeTab === tab}
                   onClick={() => setActiveCodeTab(tab)}
-                  className={`px-2 py-0.5 text-xs font-mono rounded transition-colors cursor-pointer ${
+                  className={`px-2 py-0.5 min-h-[28px] inline-flex items-center text-xs font-mono rounded transition-colors cursor-pointer ${
                     activeCodeTab === tab
                       ? 'bg-bg-surface-2 text-text-primary font-medium'
                       : 'text-text-secondary hover:text-white'
@@ -349,11 +349,11 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
 
           <div className="relative rounded-md bg-bg-base border border-border overflow-hidden font-mono text-xs">
             <div className="flex items-center justify-between px-3 py-1.5 border-b border-border bg-bg-surface-1/60 text-[11px] text-text-secondary">
-              <span>{CODE_SNIPPETS[activeCodeTab].label} Integration</span>
+              <span>Integrasi {CODE_SNIPPETS[activeCodeTab].label}</span>
               <button
                 type="button"
                 onClick={() => handleCopyCodeSnippet(CODE_SNIPPETS[activeCodeTab].code)}
-                className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] text-text-secondary hover:text-white hover:bg-bg-surface-2 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-2 py-0.5 min-h-[28px] rounded text-[11px] text-text-secondary hover:text-white hover:bg-bg-surface-2 transition-colors cursor-pointer"
               >
                 {codeCopied ? (
                   <>
@@ -383,7 +383,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
             </span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 max-sm:gap-0 max-sm:divide-y max-sm:divide-border/40">
             <button
               type="button"
               onClick={() => setSelectedRecipe('coding')}
@@ -392,9 +392,9 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
               <div className="flex items-center justify-between mb-1">
                 <span className="text-xs font-medium text-text-primary group-hover:text-white transition-colors inline-flex items-center gap-1.5">
                   <Wrench className="w-3.5 h-3.5 text-text-muted" aria-hidden="true" />
-                  Coding Asisten
+                  Asisten Coding
                 </span>
-                <span className="text-[10px] px-1.5 py-0.5 rounded bg-bg-surface-2 text-text-secondary border border-border-hover/60 font-mono">
+                <span className="text-[11px] px-1.5 py-0.5 rounded bg-bg-surface-2 text-text-secondary border border-border-hover/60 font-mono">
                   Claude / Codex
                 </span>
               </div>
@@ -413,7 +413,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
                   <Coins className="w-3.5 h-3.5 text-text-muted" aria-hidden="true" />
                   Hemat Biaya 90%
                 </span>
-                <span className="text-[10px] px-1.5 py-0.5 rounded bg-bg-surface-2 text-text-secondary border border-border-hover/60 font-mono">
+                <span className="text-[11px] px-1.5 py-0.5 rounded bg-bg-surface-2 text-text-secondary border border-border-hover/60 font-mono">
                   DeepSeek / Groq
                 </span>
               </div>
@@ -432,7 +432,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
                   <ShieldCheck className="w-3.5 h-3.5 text-text-muted" aria-hidden="true" />
                   Anti-Gangguan
                 </span>
-                <span className="text-[10px] px-1.5 py-0.5 rounded bg-bg-surface-2 text-text-secondary border border-border-hover/60 font-mono">
+                <span className="text-[11px] px-1.5 py-0.5 rounded bg-bg-surface-2 text-text-secondary border border-border-hover/60 font-mono">
                   Auto Failover
                 </span>
               </div>
@@ -450,7 +450,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
         onClose={() => setSelectedRecipe(null)}
         title={
           selectedRecipe === 'coding'
-            ? 'Resep: Hubungkan Coding Assistant (Claude Code / Cline / Codex)'
+            ? 'Resep: Hubungkan Asisten Coding (Claude Code / Cline / Codex)'
             : selectedRecipe === 'budget'
             ? 'Resep: Hemat Biaya Inferensi Hingga 90%'
             : 'Resep: Anti-Gangguan dengan Auto-Failover Multi-Provider'

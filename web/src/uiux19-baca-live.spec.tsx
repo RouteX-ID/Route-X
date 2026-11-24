@@ -372,7 +372,7 @@ describe('B-1067 — umpan-balik salin bert-toast & klaim jujur', () => {
         <QuickStartGuide onNavigate={vi.fn()} collapsed={false} onToggleCollapse={vi.fn()} />
       </ToastProvider>,
     );
-    fireEvent.click(screen.getByRole('button', { name: /Coding Asisten/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Asisten Coding/ }));
     fireEvent.click(await screen.findByRole('button', { name: /Salin Cuplikan/ }));
     expect(await screen.findByText(/disalin\./)).toBeInTheDocument();
     expect(await screen.findByText('Tersalin!')).toBeInTheDocument();

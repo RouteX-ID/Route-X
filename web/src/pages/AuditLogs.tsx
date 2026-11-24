@@ -259,7 +259,7 @@ export const AuditLogs: React.FC = () => {
                       type="button"
                       onClick={() => setSelected(e)}
                       aria-label={`Lihat detail catatan audit ${e.action}`}
-                      className="text-text-primary hover:text-accent-text hover:underline underline-offset-2 cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent rounded text-left"
+                      className="text-text-primary hover:text-accent-text hover:underline underline-offset-2 cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent rounded text-left min-h-[28px] inline-flex items-center"
                     >
                       {labelAksiAudit(e.action)}
                     </button>
