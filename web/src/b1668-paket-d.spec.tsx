@@ -47,6 +47,14 @@ describe('B-1668: permukaan', () => {
   });
 });
 
+describe('B-1668: susulan live PR #17', () => {
+  it('label Segarkan Status BackupTab tidak terlipat (whitespace-nowrap)', () => {
+    expect(baca('components/settings/BackupTab.tsx')).toContain(
+      'self-start md:self-auto whitespace-nowrap',
+    );
+  });
+});
+
 describe('B-1668: susulan review PR #17', () => {
   it('ikon judul QSG shrink-0 + wadah judul min-w-0', () => {
     const s = baca('components/dashboard/QuickStartGuide.tsx');
