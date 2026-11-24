@@ -34,7 +34,8 @@
   /* B-1649: pemutar langkah (stepper) bawaan browser pada input angka
      disembunyikan — semua render UI milik aplikasi, bukan bawaan
      browser (aturan Arpay 24 Nov 2026). Isian angka tetap dapat diketik
-     dan dinaik-turunkan lewat keyboard. */
+     dan dinaik-turunkan lewat keyboard. B-1653: blok ini deklarasi
+     kanonis TUNGGAL (duplikat unlayered lama sudah dihapus). */
   input[type='number']::-webkit-outer-spin-button,
   input[type='number']::-webkit-inner-spin-button {
     -webkit-appearance: none;
@@ -126,16 +127,6 @@
 input::-ms-reveal,
 input::-ms-clear {
   display: none !important;
-}
-
-input[type=number]::-webkit-inner-spin-button,
-input[type=number]::-webkit-outer-spin-button {
-  -webkit-appearance: none;
-  margin: 0;
-}
-input[type=number] {
-  -moz-appearance: textfield;
-  appearance: textfield;
 }
 
 input:-webkit-autofill,
@@ -290,20 +281,9 @@ textarea {
   resize: vertical;
 }
 
-select {
-  color-scheme: dark;
-}
-
-select option {
-  background-color: #1F1F1F;
-  color: #ECECEC;
-}
-
-input[type="date"],
-input[type="time"],
-input[type="datetime-local"] {
-  color-scheme: dark;
-}
+/* B-1653: aturan color-scheme untuk elemen select/date/time native
+   dihapus — elemen-elemen itu dilarang sensus B-1649 dan tak lagi
+   dirender aplikasi. */
 
 /* -------------------------------------------------------------------------- */
 /* 7. Table Density & Visual Rhythm                                           */

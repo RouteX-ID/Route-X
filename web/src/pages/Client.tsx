@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   Laptop,
   KeyRound,
@@ -148,14 +148,29 @@ const formUbahDariKunci = (k: APIKey): FormUbah => ({
   tokenHarian: k.daily_token_limit ? String(k.daily_token_limit) : '',
   tokenBulanan: k.monthly_token_limit ? String(k.monthly_token_limit) : '',
   ip: (k.ip_allowlist || []).join('\n'),
-  // datetime-local memakai 16 karakter pertama ISO (tanpa zona) —
-  // cukup untuk menyemai isian; nilai simpan dikonversi ulang ke
-  // RFC3339 lewat toISOString.
-  kedaluwarsa: k.expires_at ? k.expires_at.slice(0, 16) : '',
+  // B-1652: expires_at dari backend adalah RFC3339 UTC, sedangkan dua
+  // input kedaluwarsa bekerja dalam zona waktu LOKAL perangkat (sesuai
+  // teks petunjuknya) — semai dengan mengonversi ke tanggal + jam
+  // lokal, BUKAN memotong string UTC (selisihnya sejauh offset zona).
+  kedaluwarsa: semaiKedaluwarsaLokal(k.expires_at),
 });
+
+// Konversi RFC3339 (UTC) -> "TTTT-BB-HHTJJ:MM" waktu lokal perangkat
+// untuk menyemai form Ubah; string kosong bila tak ada kedaluwarsa.
+const semaiKedaluwarsaLokal = (iso?: string | null): string => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+};
 
 export const Client: React.FC = () => {
   const { toast, confirmModal } = useToast();
+  // B-1654(c): id stabil untuk asosiasi label wizard + petunjuk
+  // kedaluwarsa (aria-describedby kedua input).
+  const idPilihKunciLama = useId();
+  const idPetunjukKedaluwarsa = useId();
   const [keys, setKeys] = useState<APIKey[]>([]);
   const [tools, setTools] = useState<CLITool[]>([]);
   const [models, setModels] = useState<Model[]>([]);
@@ -572,10 +587,29 @@ export const Client: React.FC = () => {
   // (bentuk parsial 'TTTT-BB-HHT' / 'TJJ:MM'), kesahihan diperiksa utuh
   // saat simpan.
   const [tglKedaluwarsa, jamKedaluwarsa] = (formUbah?.kedaluwarsa ?? '').split('T');
-  const setTglKedaluwarsa = (v: string) =>
-    ubahField('kedaluwarsa', jamKedaluwarsa ? `${v}T${jamKedaluwarsa}` : v);
-  const setJamKedaluwarsa = (v: string) =>
-    ubahField('kedaluwarsa', tglKedaluwarsa ? `${tglKedaluwarsa}T${v}` : v ? `T${v}` : '');
+  // B-1651 + B-1654(d): kedua input diformat otomatis dari digit saja —
+  // pemisah disisipkan mesin, jadi pengguna keyboard angka ponsel tetap
+  // bisa mengisi, dan tempelan string ISO tidak bisa menyelipkan 'T'
+  // kedua yang dulu membuat jalur simpan melempar RangeError.
+  const formatDigitTanggal = (v: string): string => {
+    const d = v.replace(/\D/g, '').slice(0, 8);
+    if (d.length <= 4) return d;
+    if (d.length <= 6) return `${d.slice(0, 4)}-${d.slice(4)}`;
+    return `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6)}`;
+  };
+  const formatDigitJam = (v: string): string => {
+    const d = v.replace(/\D/g, '').slice(0, 4);
+    if (d.length <= 2) return d;
+    return `${d.slice(0, 2)}:${d.slice(2)}`;
+  };
+  const setTglKedaluwarsa = (v: string) => {
+    const f = formatDigitTanggal(v);
+    ubahField('kedaluwarsa', jamKedaluwarsa ? `${f}T${jamKedaluwarsa}` : f);
+  };
+  const setJamKedaluwarsa = (v: string) => {
+    const f = formatDigitJam(v);
+    ubahField('kedaluwarsa', tglKedaluwarsa ? `${tglKedaluwarsa}T${f}` : f ? `T${f}` : '');
+  };
 
   const toggleModel = (modelId: string, checked: boolean) => {
     scopeEditedRef.current = true;
@@ -642,22 +676,35 @@ export const Client: React.FC = () => {
       } else {
         // B-1649: dua input aplikasi (tanggal + jam) wajib sama-sama sah;
         // pola toast yang sama dengan validasi isian angka di atas.
-        const [tgl, jam] = formUbah.kedaluwarsa.split('T');
+        // B-1651: tanggal dirakit dari komponen lokal dan dijaga
+        // isNaN SEBELUM toISOString — string aneh (segmen 'T' ganda,
+        // spasi) berakhir sebagai toast, bukan RangeError tak tertangkap.
+        const bagian = formUbah.kedaluwarsa.split('T');
+        const tgl = (bagian[0] ?? '').trim();
+        const jam = (bagian[1] ?? '').trim();
         const d = new Date(`${tgl}T00:00:00`);
         const tglSah =
-          /^\d{4}-\d{2}-\d{2}$/.test(tgl ?? '') &&
-          d.getFullYear() === Number(tgl?.slice(0, 4)) &&
-          d.getMonth() === Number(tgl?.slice(5, 7)) - 1 &&
-          d.getDate() === Number(tgl?.slice(8, 10));
-        const jamSah = /^([01]\d|2[0-3]):[0-5]\d$/.test(jam ?? '');
-        if (!tglSah || !jamSah) {
+          bagian.length <= 2 &&
+          /^\d{4}-\d{2}-\d{2}$/.test(tgl) &&
+          d.getFullYear() === Number(tgl.slice(0, 4)) &&
+          d.getMonth() === Number(tgl.slice(5, 7)) - 1 &&
+          d.getDate() === Number(tgl.slice(8, 10));
+        const jamSah = /^([01]\d|2[0-3]):[0-5]\d$/.test(jam);
+        const dt = new Date(
+          Number(tgl.slice(0, 4)),
+          Number(tgl.slice(5, 7)) - 1,
+          Number(tgl.slice(8, 10)),
+          Number(jam.slice(0, 2)),
+          Number(jam.slice(3, 5)),
+        );
+        if (!tglSah || !jamSah || Number.isNaN(dt.getTime())) {
           toast.error(
             'Isian Kedaluwarsa harus memuat tanggal (TTTT-BB-HH) dan jam (JJ:MM) yang sah, atau kosongkan keduanya untuk menghapus kedaluwarsa.',
             'Isian Tidak Sah',
           );
           return;
         }
-        muatan.expires_at = new Date(formUbah.kedaluwarsa).toISOString();
+        muatan.expires_at = dt.toISOString();
       }
     }
     const scopeBerubah =
@@ -977,12 +1024,18 @@ export const Client: React.FC = () => {
                   dipakai konteks Server Host tidak dipilihkan diam-diam untuk Anda.
                 </p>
                 <div className="block space-y-1">
-                  <span className="text-xs text-text-muted">Kunci yang dapat dipakai klien</span>
+                  <label htmlFor={idPilihKunciLama} className="block text-xs text-text-muted">
+                    Kunci yang dapat dipakai klien
+                  </label>
                   {/* B-1649: Select kustom proyek menggantikan elemen
-                      select native (render bawaan browser dilarang). */}
+                      select native (render bawaan browser dilarang).
+                      B-1654(a,c): label terasosiasi htmlFor + placeholder
+                      deskriptif agar judul bottom sheet ponsel bermakna. */}
                   <Select
+                    id={idPilihKunciLama}
                     value={idKunciLama}
                     onChange={pilihKunciLama}
+                    placeholder="Pilih kunci yang dapat dipakai klien"
                     aria-label="Kunci yang dapat dipakai klien"
                     options={[
                       { value: '', label: '— Pilih kunci aktif —' },
@@ -1334,15 +1387,20 @@ export const Client: React.FC = () => {
             </label>
 
             {/* B-1649: dua input aplikasi (tanggal + jam) menggantikan
-                pemilih datetime native bawaan browser. */}
-            <div className="block space-y-1">
-              <span className="text-xs text-text-muted">Kedaluwarsa (kosong = tanpa kedaluwarsa)</span>
+                pemilih datetime native bawaan browser. B-1654(c):
+                dikelompokkan fieldset + legend seperti seksi Scope dan
+                Batas Laju; petunjuk terhubung aria-describedby. */}
+            <fieldset className="space-y-2">
+              <legend className="text-xs font-semibold text-text-muted uppercase tracking-wider">
+                Kedaluwarsa
+              </legend>
               <div className="flex gap-2">
                 <input
                   type="text"
                   inputMode="numeric"
                   autoComplete="off"
                   aria-label="Tanggal kedaluwarsa"
+                  aria-describedby={idPetunjukKedaluwarsa}
                   placeholder="TTTT-BB-HH"
                   value={tglKedaluwarsa ?? ''}
                   onChange={(e) => setTglKedaluwarsa(e.target.value)}
@@ -1353,17 +1411,18 @@ export const Client: React.FC = () => {
                   inputMode="numeric"
                   autoComplete="off"
                   aria-label="Jam kedaluwarsa"
+                  aria-describedby={idPetunjukKedaluwarsa}
                   placeholder="JJ:MM"
                   value={jamKedaluwarsa ?? ''}
                   onChange={(e) => setJamKedaluwarsa(e.target.value)}
                   className="w-24 bg-bg-surface-2 border border-border rounded-md px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none font-mono"
                 />
               </div>
-              <p className="text-[11px] text-text-muted">
+              <p id={idPetunjukKedaluwarsa} className="text-[11px] text-text-muted">
                 Isi tanggal dan jam menurut zona waktu perangkat Anda; kosongkan keduanya untuk
                 menghapus kedaluwarsa.
               </p>
-            </div>
+            </fieldset>
           </div>
         )}
       </Modal>
