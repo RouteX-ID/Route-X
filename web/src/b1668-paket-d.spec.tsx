@@ -12,13 +12,13 @@ describe('B-1668: kontrol utama ponsel', () => {
   it('input kunci global CLI berlantai 44px ponsel + tombol mata rata tengah', () => {
     const s = baca('components/cli/CLIApiKeyToolbar.tsx');
     expect(s).toContain('min-h-[44px] sm:min-h-[36px] text-xs text-text-primary');
-    expect(s).toContain('inset-y-0 my-auto min-w-[28px] min-h-[28px] inline-flex');
+    expect(s).toContain('top-1/2 -translate-y-1/2 h-7 w-7 inline-flex');
     expect(s).not.toContain('top-[1px] p-[7px]');
   });
 
   it('tombol mata CLIToolCard rata tengah + wadah mode gap-2', () => {
     const s = baca('components/cli/CLIToolCard.tsx');
-    expect(s).toContain('inset-y-0 my-auto min-w-[28px] min-h-[28px] inline-flex');
+    expect(s).toContain('top-1/2 -translate-y-1/2 h-7 w-7 inline-flex');
     expect(s).toContain('grid grid-cols-3 gap-2 p-1');
   });
 
@@ -50,7 +50,7 @@ describe('B-1668: permukaan', () => {
 describe('B-1668: susulan live PR #17', () => {
   it('label Segarkan Status BackupTab tidak terlipat (whitespace-nowrap)', () => {
     expect(baca('components/settings/BackupTab.tsx')).toContain(
-      'self-start md:self-auto whitespace-nowrap',
+      'self-start md:self-auto shrink-0 whitespace-nowrap',
     );
   });
 });

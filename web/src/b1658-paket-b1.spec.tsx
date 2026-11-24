@@ -73,8 +73,8 @@ describe('B-1660: padding ganda Card hilang (padding hanya di badan)', () => {
     // className={cn(...)} tidak tercakup kedua pola (kutip/template
     // literal saja). Kedua pola itu tidak dipakai pemakai <Card>
     // saat ini — sensus manual PR #15/#16 membuktikannya.
-    const polaKutip = /<Card\b[^>]*className="[^"]*\b(?:(?:sm|md|lg|xl):)?p[xytrbl]?-(?:\d|\[)/;
-    const polaTemplate = /<Card\b[^>]*className=\{`[^`]*\b(?:(?:sm|md|lg|xl):)?p[xytrbl]?-(?:\d|\[)/;
+    const polaKutip = /<Card\b[^>]*className="[^"]*\b(?:(?:max-)?(?:sm|md|lg|xl|2xl):)?p[xytrblse]?-(?:\d|\[)/;
+    const polaTemplate = /<Card\b[^>]*className=\{`[^`]*\b(?:(?:max-)?(?:sm|md|lg|xl|2xl):)?p[xytrblse]?-(?:\d|\[)/;
     const pelanggar: string[] = [];
     for (const rel of kumpulkanTsx(AKAR_SRC)) {
       const s = baca(rel);

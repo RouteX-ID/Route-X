@@ -77,7 +77,7 @@ export const CLIApiKeyToolbar: React.FC<CLIApiKeyToolbarProps> = ({
               type="button"
               onClick={() => setShowGlobalKey(!showGlobalKey)}
               aria-pressed={showGlobalKey}
-              className="absolute right-[1px] inset-y-0 my-auto min-w-[28px] min-h-[28px] inline-flex items-center justify-center text-text-muted hover:text-white"
+              className="absolute right-[1px] top-1/2 -translate-y-1/2 h-7 w-7 inline-flex items-center justify-center text-text-muted hover:text-white cursor-pointer"
               title={showGlobalKey ? 'Sembunyikan' : 'Tampilkan'}
               aria-label={showGlobalKey ? "Sembunyikan kunci API" : "Tampilkan kunci API"}
             >
@@ -89,7 +89,7 @@ export const CLIApiKeyToolbar: React.FC<CLIApiKeyToolbarProps> = ({
               variant="ghost"
               size="sm"
               onClick={handleClearKey}
-              className="text-xs min-h-[36px] text-text-muted hover:text-red-400"
+              className="text-xs min-h-[44px] sm:min-h-[36px] text-text-muted hover:text-red-400"
               title="Kosongkan kunci tersimpan"
             >
               Hapus

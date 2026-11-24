@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { AdvancedSettingsTab } from './AdvancedSettingsTab';
 import type { RuntimeSettingItem } from './types';
 
@@ -53,5 +53,58 @@ describe('AdvancedSettingsTab — CTA Tambah Parameter tunggal (B-1667)', () => 
   it('gagal: tepat 1 CTA (kepala tampil sebagai jalan pemulihan)', () => {
     render(<AdvancedSettingsTab {...propsDasar} gagalMuat={true} />);
     expect(jumlahCTA()).toBe(1);
+  });
+
+  it('hanya setelan terkelola (reserved): tepat 1 CTA dari blok kosong kustom', () => {
+    const reserved: RuntimeSettingItem = {
+      key: 'system:response_cache',
+      value: 'aktif',
+      description: 'Setelan terkelola sistem',
+    };
+    render(
+      <AdvancedSettingsTab
+        {...propsDasar}
+        settings={[reserved]}
+        editValues={{ 'system:response_cache': 'aktif' }}
+      />,
+    );
+    expect(jumlahCTA()).toBe(1);
+  });
+
+  it('basi di atas baris lama (gagalMuat / memuat ulang): tetap tepat 1 CTA', () => {
+    const { rerender } = render(
+      <AdvancedSettingsTab
+        {...propsDasar}
+        settings={[SETTING]}
+        editValues={{ 'uji.b1667': 'nilai-uji' }}
+        gagalMuat={true}
+      />,
+    );
+    expect(jumlahCTA()).toBe(1);
+    rerender(
+      <AdvancedSettingsTab
+        {...propsDasar}
+        settings={[SETTING]}
+        editValues={{ 'uji.b1667': 'nilai-uji' }}
+        isLoading={true}
+      />,
+    );
+    expect(jumlahCTA()).toBe(1);
+  });
+
+  it('klik CTA memanggil onOpenCreateModal tepat sekali', () => {
+    const onOpenCreateModal = vi.fn();
+    render(
+      <AdvancedSettingsTab
+        {...propsDasar}
+        settings={[SETTING]}
+        editValues={{ 'uji.b1667': 'nilai-uji' }}
+        onOpenCreateModal={onOpenCreateModal}
+      />,
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: /Tambah Parameter/i }),
+    );
+    expect(onOpenCreateModal).toHaveBeenCalledTimes(1);
   });
 });

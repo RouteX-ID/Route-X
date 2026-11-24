@@ -399,7 +399,7 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
                     type="button"
                     onClick={() => setShowKey(!showKey)}
                     aria-pressed={showKey}
-                    className="absolute right-[1px] inset-y-0 my-auto min-w-[28px] min-h-[28px] inline-flex items-center justify-center text-text-muted hover:text-white cursor-pointer"
+                    className="absolute right-[1px] top-1/2 -translate-y-1/2 h-7 w-7 inline-flex items-center justify-center text-text-muted hover:text-white cursor-pointer"
                     title={showKey ? 'Sembunyikan' : 'Tampilkan'}
                     aria-label={showKey ? "Sembunyikan kunci API" : "Tampilkan kunci API"}
                   >
@@ -488,7 +488,7 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
           <Button
             variant="primary"
             size="sm"
-            className="flex-1 text-xs min-h-[36px] font-semibold cursor-pointer"
+            className="flex-1 text-xs min-h-[44px] sm:min-h-[36px] font-semibold cursor-pointer"
             disabled={isApplying || terapkanTerkunci}
             onClick={() => onApply(tool.id)}
             title={
@@ -515,7 +515,7 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
             onClick={() => onTestConnection(tool)}
             disabled={diag?.testing}
             title="Uji sambungan inferensi nyata (token uji) ke endpoint Route-X"
-            className="min-h-[36px] px-2.5 rounded-inner bg-bg-surface-2 hover:bg-bg-surface-3 border border-border text-xs text-text-secondary hover:text-white transition-all flex items-center gap-1 font-mono cursor-pointer"
+            className="min-h-[44px] sm:min-h-[36px] px-2.5 rounded-inner bg-bg-surface-2 hover:bg-bg-surface-3 border border-border text-xs text-text-secondary hover:text-white transition-all flex items-center gap-1 font-mono cursor-pointer"
           >
             {diag?.testing ? (
               <RefreshCw className="w-3.5 h-3.5 animate-spin text-accent-text" />
@@ -533,7 +533,7 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
           <Button
             variant="secondary"
             size="sm"
-            className="min-h-[36px] px-2.5 text-xs gap-1 font-mono text-text-primary cursor-pointer"
+            className="min-h-[44px] sm:min-h-[36px] px-2.5 text-xs gap-1 font-mono text-text-primary cursor-pointer"
             title="Salin variabel lingkungan terminal lengkap"
             onClick={() => onCopy(completeSnippet, `snippet-${tool.id}`)}
           >

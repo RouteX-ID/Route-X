@@ -208,7 +208,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
               Panduan Cepat Memulai Route-X
             </h3>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={toggleCollapse}

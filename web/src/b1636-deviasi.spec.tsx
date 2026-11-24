@@ -72,13 +72,13 @@ describe('B-1636 batch deviasi sensus simetri', () => {
   });
 
   it('DS-10: tombol mata kunci API punya area klik 28px', () => {
-    // B-1668: area 28px kini eksplisit min-w/min-h + rata tengah
-    // (menggantikan turunan p-[7px] di sekeliling ikon 14px).
+    // B-1668: area 28px kini kotak eksplisit h-7 w-7 terpusat
+    // vertikal (menggantikan turunan p-[7px] di sekeliling ikon).
     expect(baca('components/cli/CLIApiKeyToolbar.tsx')).toContain(
-      'min-w-[28px] min-h-[28px] inline-flex items-center justify-center',
+      'top-1/2 -translate-y-1/2 h-7 w-7 inline-flex items-center justify-center',
     );
     expect(baca('components/cli/CLIToolCard.tsx')).toContain(
-      'min-w-[28px] min-h-[28px] inline-flex items-center justify-center',
+      'top-1/2 -translate-y-1/2 h-7 w-7 inline-flex items-center justify-center',
     );
   });
 
