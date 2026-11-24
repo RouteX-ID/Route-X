@@ -182,7 +182,9 @@ describe('B-1640: panel penjelasan lama hilang (sumber)', () => {
     // Pengelompokan + pemakaian dari sumber yang sudah ada.
     expect(src).toContain('Tanpa Pemilik');
     expect(src).toContain("breakdown('api_key', '24h')");
-    expect(src).toContain('Pemakaian 24 jam terakhir');
+    // Diselaraskan B-1647: label "Pemakaian 24 jam terakhir:" hilang
+    // bersama kartu ringkas; pemakaian kini segmen baris meta.
+    expect(src).toContain('dalam 24 jam terakhir');
   });
 });
 
@@ -200,14 +202,15 @@ describe('B-1640 (render): daftar klien terkelompok per pemilik', () => {
     expect(screen.getByText('Laptop Pemilik')).toBeInTheDocument();
     expect(screen.getByText('Kunci Lepas')).toBeInTheDocument();
     // Isi kartu dari DTO: scope model terhitung, batas terpasang,
-    // pemakaian 24 jam dari breakdown.
-    expect(screen.getByText('1 model diizinkan')).toBeInTheDocument();
+    // pemakaian 24 jam dari breakdown. (Diselaraskan B-1647: bentuk
+    // ringkas — segmen ringkasan/meta, bukan label rincian lama.)
+    expect(screen.getByText(/1 model/)).toBeInTheDocument();
     expect(screen.getByText(/RPM 60/)).toBeInTheDocument();
     expect(screen.getByText(/7 permintaan/)).toBeInTheDocument();
-    expect(screen.getByText('Belum ada pemakaian pada 24 jam terakhir')).toBeInTheDocument();
-    // Kunci lepas: semua model + belum pernah dipakai.
-    expect(screen.getByText('Semua model')).toBeInTheDocument();
-    expect(screen.getByText('Belum pernah')).toBeInTheDocument();
+    expect(screen.getByText(/Belum ada pemakaian pada 24 jam terakhir/)).toBeInTheDocument();
+    // Kunci lepas: akses penuh + belum pernah dipakai.
+    expect(screen.getByText(/Akses penuh/)).toBeInTheDocument();
+    expect(screen.getByText(/Belum pernah/)).toBeInTheDocument();
     // Wizard tertutup secara bawaan.
     expect(screen.queryByText('Kunci Khusus Perangkat')).not.toBeInTheDocument();
   });

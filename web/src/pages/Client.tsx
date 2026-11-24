@@ -669,6 +669,27 @@ export const Client: React.FC = () => {
     const penyediaDibatasi = (k.allowed_providers || k.provider_ids || []).length;
     const dorman = catatanDorman(k);
     const sisa = sisaKedaluwarsa(k);
+    // Kartu ringkas (B-1647): nilai bawaan tidak lagi diulang sebagai
+    // baris rincian di setiap kartu — yang tampil satu baris ringkasan
+    // (scope + pembatas yang benar-benar terpasang; "Akses penuh" dan
+    // "Tanpa batas" bila tak ada) dan satu baris meta. Rincian lengkap
+    // setiap nilai tetap tersedia di modal Ubah.
+    const ringkasan: string[] = [(k.scopes || []).join(', ') || '—'];
+    if (modelDibatasi > 0) ringkasan.push(`${modelDibatasi} model`);
+    if (penyediaDibatasi > 0) ringkasan.push(`${penyediaDibatasi} penyedia`);
+    if (modelDibatasi === 0 && penyediaDibatasi === 0) ringkasan.push('Akses penuh');
+    ringkasan.push(...(batas.length > 0 ? batas : ['Tanpa batas']));
+    const meta: string[] = [
+      `Dibuat ${formatTanggal(k.created_at)}`,
+      `Terakhir dipakai: ${k.last_used_at ? formatTanggal(k.last_used_at) : 'Belum pernah'}`,
+    ];
+    if (pemakaianTermuat) {
+      meta.push(
+        pakai
+          ? `${pakai.requests.toLocaleString('id-ID')} permintaan · ${formatToken(pakai.tokens)} token dalam 24 jam terakhir`
+          : 'Belum ada pemakaian pada 24 jam terakhir',
+      );
+    }
     // Sakelar hanya untuk kunci yang masih bisa dihidup-matikan:
     // dicabut/kedaluwarsa adalah keadaan akhir dari sisi tampil.
     const bisaDisakelar = status === 'Aktif' || status === 'Nonaktif';
@@ -703,67 +724,27 @@ export const Client: React.FC = () => {
           </div>
         </div>
 
-        <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1.5 text-xs">
-          <div>
-            <dt className="text-text-muted inline">Scope akses: </dt>
-            <dd className="inline text-text-secondary">{(k.scopes || []).join(', ') || '—'}</dd>
-          </div>
-          <div>
-            <dt className="text-text-muted inline">Scope model: </dt>
-            <dd className="inline text-text-secondary">
-              {modelDibatasi > 0 ? `${modelDibatasi} model diizinkan` : 'Semua model'}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-text-muted inline">Scope penyedia: </dt>
-            <dd className="inline text-text-secondary">
-              {penyediaDibatasi > 0 ? `${penyediaDibatasi} penyedia diizinkan` : 'Semua penyedia'}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-text-muted inline">Terakhir dipakai: </dt>
-            <dd className="inline text-text-secondary">
-              {k.last_used_at ? formatTanggal(k.last_used_at) : 'Belum pernah'}
-            </dd>
-          </div>
-          <div className="sm:col-span-2">
-            <dt className="text-text-muted inline">Batas: </dt>
-            <dd className="inline text-text-secondary">
-              {batas.length > 0 ? batas.join(' · ') : 'Tanpa batas tambahan'}
-            </dd>
-          </div>
-          {(k.ip_allowlist || []).length > 0 && (
-            <div className="sm:col-span-2">
-              <dt className="text-text-muted inline">IP diizinkan: </dt>
-              <dd className="inline text-text-secondary font-mono text-[11px]">
-                {(k.ip_allowlist || []).join(', ')}
-              </dd>
-            </div>
-          )}
+        <div className="space-y-1.5">
+          <p className="text-xs text-text-secondary">{ringkasan.join(' · ')}</p>
           {k.expires_at && (
-            <div>
-              <dt className="text-text-muted inline">Kedaluwarsa: </dt>
-              <dd className="inline text-text-secondary">
+            <p className="text-xs">
+              <span className="text-text-muted">Kedaluwarsa: </span>
+              <span className="text-text-secondary">
                 {formatTanggal(k.expires_at)}
                 {sisa && <span className="text-amber-300 font-medium"> — {sisa}</span>}
-              </dd>
-            </div>
+              </span>
+            </p>
           )}
-          <div>
-            <dt className="text-text-muted inline">Dibuat: </dt>
-            <dd className="inline text-text-secondary">{formatTanggal(k.created_at)}</dd>
-          </div>
-          {pemakaianTermuat && (
-            <div className="sm:col-span-2">
-              <dt className="text-text-muted inline">Pemakaian 24 jam terakhir: </dt>
-              <dd className="inline text-text-secondary">
-                {pakai
-                  ? `${pakai.requests.toLocaleString('id-ID')} permintaan · ${formatToken(pakai.tokens)} token`
-                  : 'Belum ada pemakaian pada 24 jam terakhir'}
-              </dd>
-            </div>
+          {(k.ip_allowlist || []).length > 0 && (
+            <p className="text-xs">
+              <span className="text-text-muted">IP diizinkan: </span>
+              <span className="text-text-secondary font-mono text-[11px]">
+                {(k.ip_allowlist || []).join(', ')}
+              </span>
+            </p>
           )}
-        </dl>
+          <p className="text-[11px] text-text-muted">{meta.join(' · ')}</p>
+        </div>
 
         {dorman && (
           <p className="text-[11px] text-amber-300/90 flex items-center gap-1.5">
