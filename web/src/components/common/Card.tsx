@@ -24,7 +24,12 @@ export const Card: React.FC<CardProps> = ({
   return (
     <div
       className={cn(
-        'bg-bg-surface border border-border rounded-card overflow-hidden transition-colors',
+        // B-1648 (keputusan Arpay, opsi C): permukaan Card bersama kini
+        // samar global — bg-surface-1/40 + border/60, perlakuan panel
+        // yang sama dengan panel samar Dasbor (B-1615/B-1623). Semua
+        // pemakai Card ikut berubah; penimpa kelas lewat className
+        // (tailwind-merge) tetap menang per titik bila disengaja.
+        'bg-bg-surface-1/40 border border-border/60 rounded-card overflow-hidden transition-colors',
         className
       )}
       {...props}

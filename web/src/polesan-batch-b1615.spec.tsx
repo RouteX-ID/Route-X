@@ -25,6 +25,13 @@ import { ToastProvider } from './context/ToastContext';
 // arah sebaliknya: mereka LULUS di main murni secara desain dan
 // menjaga lantai kerja (Card bersama polos, EmptyState, panel
 // CircuitBreakers di Routing) tetap padat.
+//
+// PERUBAHAN ARAH B-1648 (keputusan Arpay 24 Nov 2026, opsi C — ubah
+// komponen Card bersama secara global): penjaga pertama DIBALIK —
+// Card polos dan EmptyState kini WAJIB samar global, menggantikan
+// penjaga padat era B-1615. Penjaga kedua (CircuitBreakersPanel)
+// tetap berlaku apa adanya: panel itu bukan pemakai Card, jadi di
+// luar mekanisme opsi C dan tetap padat sebagai sisa bernama.
 
 const diagMock = vi.fn();
 const jobsMock = vi.fn();
@@ -138,7 +145,7 @@ describe('B-1615 — panel samar untuk kartu ringkasan Observabilitas', () => {
     }
   });
 
-  it('penjaga arah sebaliknya: Card bersama polos + EmptyState tetap padat', () => {
+  it('B-1648 opsi C: Card bersama polos + EmptyState kini samar global', () => {
     const { container } = render(
       <>
         <Card>isi kartu kerja</Card>
@@ -146,12 +153,13 @@ describe('B-1615 — panel samar untuk kartu ringkasan Observabilitas', () => {
       </>,
     );
     const kartuPolos = wadahKartu(screen.getByText('isi kartu kerja'));
-    expect(token(kartuPolos)).toContain('bg-bg-surface');
-    expect(token(kartuPolos)).not.toContain('bg-bg-surface-1/40');
+    expect(token(kartuPolos)).toContain('bg-bg-surface-1/40');
+    expect(token(kartuPolos)).toContain('border-border/60');
+    expect(token(kartuPolos)).not.toContain('bg-bg-surface');
 
     const kosong = wadahKartu(screen.getByText('Keadaan kosong uji'));
-    expect(token(kosong)).toContain('bg-bg-surface-1');
-    expect(token(kosong)).not.toContain('bg-bg-surface-1/40');
+    expect(token(kosong)).toContain('bg-bg-surface-1/40');
+    expect(token(kosong)).toContain('border-border/60');
     expect(container).toBeTruthy();
   });
 
