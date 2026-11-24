@@ -54,7 +54,7 @@ export const MobileNav: React.FC<MobileNavProps> = ({ currentPath, onNavigate, o
                 <Icon className="w-5 h-5" aria-hidden="true" />
               </span>
               <span
-                className={`text-[10px] leading-none ${isActive ? 'text-white font-medium' : 'text-text-muted'}`}
+                className={`text-[11px] leading-none ${isActive ? 'text-white font-medium' : 'text-text-muted'}`}
               >
                 {item.name}
               </span>
@@ -72,7 +72,7 @@ export const MobileNav: React.FC<MobileNavProps> = ({ currentPath, onNavigate, o
           <span className="inline-flex items-center justify-center text-text-muted">
             <LayoutGrid className="w-5 h-5" aria-hidden="true" />
           </span>
-          <span className="text-[10px] leading-none text-text-muted">Lainnya</span>
+          <span className="text-[11px] leading-none text-text-muted">Lainnya</span>
         </button>
       </div>
     </nav>

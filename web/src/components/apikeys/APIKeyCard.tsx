@@ -99,7 +99,7 @@ export const APIKeyCard: React.FC<APIKeyCardProps> = ({
   const getExpirationBadge = () => {
     if (!apiKey.expires_at) {
       return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-border/40 text-text-muted border border-border">
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-border/40 text-text-muted border border-border">
           <Calendar className="w-3 h-3 text-text-muted" aria-hidden="true" />
           Tanpa Kedaluwarsa
         </span>
@@ -113,7 +113,7 @@ export const APIKeyCard: React.FC<APIKeyCardProps> = ({
 
     if (diffMs <= 0) {
       return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/20">
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/20">
           <ShieldAlert className="w-3 h-3 text-rose-400" aria-hidden="true" />
           Kedaluwarsa
         </span>
@@ -122,7 +122,7 @@ export const APIKeyCard: React.FC<APIKeyCardProps> = ({
 
     if (diffDays <= 7) {
       return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-amber-500/10 text-amber-400 border border-amber-500/20">
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-500/10 text-amber-400 border border-amber-500/20">
           <Calendar className="w-3 h-3 text-amber-400" aria-hidden="true" />
           Sisa {diffDays} hari
         </span>
@@ -130,7 +130,7 @@ export const APIKeyCard: React.FC<APIKeyCardProps> = ({
     }
 
     return (
-      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
         <Calendar className="w-3 h-3 text-emerald-400" aria-hidden="true" />
         Hingga {formatTanggal(expiryDate)}
       </span>
@@ -165,7 +165,7 @@ export const APIKeyCard: React.FC<APIKeyCardProps> = ({
         <div className="py-1 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0 flex-1">
             {labelLingkungan && (
-              <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-accent/15 text-accent-text border border-accent/25 shrink-0">
+              <span className="px-1.5 py-0.5 rounded text-[11px] font-mono font-bold bg-accent/15 text-accent-text border border-accent/25 shrink-0">
                 {labelLingkungan}
               </span>
             )}

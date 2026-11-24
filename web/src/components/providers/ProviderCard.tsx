@@ -247,7 +247,7 @@ export const ProviderCard: React.FC<ProviderCardProps> = ({
             onClick={() => void onProbe(p)}
             isLoading={isProbing}
             icon={<FlaskConical className="w-3.5 h-3.5 text-accent-text" aria-hidden="true" />}
-            className="min-h-[38px] sm:min-h-[36px] text-xs"
+            className="min-h-[44px] sm:min-h-[36px] text-xs"
             aria-label={`Uji latensi koneksi ${p.display_name || p.name}`}
           >
             Uji Latensi
@@ -258,7 +258,7 @@ export const ProviderCard: React.FC<ProviderCardProps> = ({
             size="sm"
             onClick={() => onOpenDrawer(p, 'models')}
             icon={<ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />}
-            className="min-h-[38px] sm:min-h-[36px] text-xs font-semibold"
+            className="min-h-[44px] sm:min-h-[36px] text-xs font-semibold"
             aria-label={`Kelola model dan akun provider ${p.display_name || p.name}`}
           >
             Kelola &amp; Akun &rarr;

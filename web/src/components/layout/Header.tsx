@@ -160,7 +160,7 @@ export const Header: React.FC<HeaderProps> = ({
               />
               <span className="text-text-secondary group-hover:text-white text-xs">Cari cepat…</span>
               <kbd
-                className="ml-auto text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-bg-surface-2 text-text-secondary border border-border group-hover:text-white transition-colors"
+                className="ml-auto text-[11px] font-mono px-1.5 py-0.5 rounded-full bg-bg-surface-2 text-text-secondary border border-border group-hover:text-white transition-colors"
                 aria-hidden="true"
               >
                 ⌘K
@@ -174,7 +174,7 @@ export const Header: React.FC<HeaderProps> = ({
           href="/docs"
           target="_blank"
           rel="noopener noreferrer"
-          className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-bg-surface-1 hover:bg-bg-surface-2 border border-border hover:border-border-hover text-xs font-mono text-text-secondary hover:text-white transition-colors"
+          className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1 min-h-[28px] rounded-md bg-bg-surface-1 hover:bg-bg-surface-2 border border-border hover:border-border-hover text-xs font-mono text-text-secondary hover:text-white transition-colors"
           aria-label="Dokumentasi API Gateway (buka tab baru)"
         >
           <BookOpen className="w-3.5 h-3.5 text-text-secondary" aria-hidden="true" />

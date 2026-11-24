@@ -297,7 +297,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           {navGroups.map((group, gIdx) => (
             <div key={gIdx} className="space-y-0.5">
               {!efektifCiut && (
-                <div className="px-2.5 pb-1 text-[10px] font-medium tracking-wider text-text-muted uppercase">
+                <div className="px-2.5 pb-1 text-[11px] font-medium tracking-wider text-text-muted uppercase">
                   {group.title}
                 </div>
               )}
@@ -330,7 +330,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       <div className="flex-1 flex items-center justify-between min-w-0">
                         <span className="truncate">{item.name}</span>
                         {item.badge && (
-                          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-accent/15 text-accent-text border border-accent/30">
+                          <span className="text-[11px] font-mono px-1.5 py-0.5 rounded-full bg-accent/15 text-accent-text border border-accent/30">
                             {item.badge}
                           </span>
                         )}
@@ -385,7 +385,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     Penolakan 403 untuk non-admin (B-102) tampil netral
                     "Akses Ditolak", bukan "Tidak Tersedia" (B-1540). */}
                 <div
-                  className={`flex items-center gap-1 text-[10px] font-mono mr-1 ${
+                  className={`flex items-center gap-1 text-[11px] font-mono mr-1 ${
                     statusGateway === 'online'
                       ? 'text-emerald-400'
                       : statusGateway === 'offline'

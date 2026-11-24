@@ -194,7 +194,7 @@ export const AuditLogs: React.FC = () => {
             size="sm"
             type="submit"
             icon={<Search className="w-3.5 h-3.5" aria-hidden="true" />}
-            className="min-h-[36px]"
+            className="min-h-[44px] sm:min-h-[36px]"
           >
             Terapkan Filter
           </Button>

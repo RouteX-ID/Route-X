@@ -86,6 +86,32 @@ describe('B-1664: bilah atas ponsel + tab Pengaturan', () => {
   });
 });
 
+describe('Susulan tinjauan UI PR #15: titik bernama tambahan', () => {
+  it('pil status Kunci API + label Pengaturan tak lagi 10px', () => {
+    for (const rel of [
+      'components/apikeys/APIKeyCard.tsx',
+      'components/settings/BackupTab.tsx',
+      'components/settings/CacheTab.tsx',
+      'components/settings/CreateSettingModal.tsx',
+      'components/layout/MobileNav.tsx',
+    ]) {
+      expect(baca(rel), rel).not.toContain('text-[10px]');
+    }
+  });
+
+  it('Terapkan Filter Log Audit 44px di ponsel; Segarkan tetap 36px (penyimpangan tercatat)', () => {
+    const s = baca('pages/AuditLogs.tsx');
+    expect(s).toContain('className="min-h-[44px] sm:min-h-[36px]"');
+    expect(s).toContain('className="min-h-[36px]"');
+  });
+
+  it('aksi kartu Penyedia 44px di ponsel + tautan Dokumentasi API 28px', () => {
+    const p = baca('components/providers/ProviderCard.tsx');
+    expect(p.match(/min-h-\[44px\] sm:min-h-\[36px\]/g)?.length).toBe(2);
+    expect(baca('components/layout/Header.tsx')).toContain('min-h-[28px] rounded-md bg-bg-surface-1');
+  });
+});
+
 describe('B-1665: CTA Anggaran tidak ganda saat keadaan kosong', () => {
   it('CTA kepala bersyarat pada daftar terisi/muat/galat', () => {
     const s = baca('pages/Budgets.tsx');
