@@ -237,6 +237,24 @@ describe('Budgets Page — Modular Architecture & Unit Tests', () => {
     expect(screen.getAllByRole('button', { name: /Alokasikan Anggaran/i })).toHaveLength(1);
   });
 
+  // B-1667: dua keadaan tepi kondisi CTA — muat awal (tanpa kedip)
+  // dan gagal muat (CTA kepala menjadi jalan pemulihan).
+  it('B-1665/B-1667: selama muat awal CTA kepala Anggaran tidak tampil sama sekali', async () => {
+    mockListBudgets.mockImplementation(() => new Promise(() => {}));
+    renderBudgets(<Budgets />);
+
+    expect(await screen.findByTestId('budgets-loading-skeleton')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Alokasikan Anggaran/i })).toBeNull();
+  });
+
+  it('B-1665/B-1667: gagal muat → CTA kepala Anggaran tampil tepat 1', async () => {
+    mockListBudgets.mockRejectedValueOnce(new Error('Koneksi database PostgreSQL terputus'));
+    renderBudgets(<Budgets />);
+
+    expect(await screen.findByTestId('budgets-error-state')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /Alokasikan Anggaran/i })).toHaveLength(1);
+  });
+
   it('merender daftar alokasi anggaran beserta progress bar dan metrik spend USD', async () => {
     renderBudgets(<Budgets />);
 

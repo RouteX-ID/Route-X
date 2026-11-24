@@ -183,7 +183,7 @@ export const DomainTab: React.FC<DomainTabProps> = ({
                 onChange={(e) => setInputDomain(e.target.value)}
                 aria-invalid={domainFeedback?.type === 'error' ? true : undefined}
                 aria-describedby={domainFeedback ? 'domain-feedback' : undefined}
-                className="w-full px-3.5 py-2.5 bg-bg-surface-2 border border-border rounded-nav text-xs text-text-primary font-mono placeholder:text-text-muted focus:outline-none focus:border-accent"
+                className="w-full px-3.5 py-2.5 min-h-[44px] bg-bg-surface-2 border border-border rounded-nav text-xs text-text-primary font-mono placeholder:text-text-muted focus:outline-none focus:border-accent"
               />
             </div>
             <span className="text-[11px] text-text-muted block">
@@ -231,7 +231,7 @@ export const DomainTab: React.FC<DomainTabProps> = ({
                   href={domainConfig.public_url}
                   target="_blank"
                   rel="noreferrer"
-                  className="text-accent-text hover:underline font-mono inline-flex items-center gap-1 font-semibold truncate max-w-full"
+                  className="text-accent-text hover:underline font-mono inline-flex items-center gap-1 min-h-[28px] font-semibold truncate max-w-full"
                   title={domainConfig.public_url}
                 >
                   <span className="truncate">{domainConfig.public_url}</span>

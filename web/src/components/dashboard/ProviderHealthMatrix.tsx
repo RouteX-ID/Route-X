@@ -80,7 +80,7 @@ export const ProviderHealthMatrix: React.FC<ProviderHealthMatrixProps> = ({
             <button
               type="button"
               onClick={() => onNavigate('/upstreams/providers')}
-              className="text-text-secondary hover:text-white hover:underline font-medium cursor-pointer inline-flex items-center gap-1"
+              className="text-text-secondary hover:text-white hover:underline font-medium cursor-pointer inline-flex items-center gap-1 min-h-[28px] px-1"
             >
               <span>Tambahkan provider sekarang</span>
               <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />

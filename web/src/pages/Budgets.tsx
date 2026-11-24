@@ -393,8 +393,10 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
           // B-1665 (temuan UI agy pada PR #14): saat keadaan kosong
           // tampil, CTA di kepala halaman disembunyikan — keadaan
           // kosong membawa CTA-nya sendiri; dua tombol identik
-          // berdampingan membingungkan. CTA kepala kembali begitu
-          // daftar terisi / sedang memuat / gagal muat.
+          // berdampingan membingungkan. CTA kepala tampil saat
+          // daftar terisi ATAU gagal muat; selama muat awal ia
+          // sengaja disembunyikan agar tidak muncul-lalu-terlepas
+          // (kedip) begitu daftar kosong selesai dimuat.
           activeTab === 'budgets' ? (
             budgets.length > 0 || (!isLoading && Boolean(loadError)) ? (
               <Button
@@ -428,7 +430,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
       />
 
       {/* Tab Switcher Pills */}
-      <div className="flex flex-wrap border-b border-border/80 gap-1" role="tablist">
+      <div className="flex flex-wrap border-b border-border/80 gap-2" role="tablist">
         <button
           type="button"
           role="tab"
