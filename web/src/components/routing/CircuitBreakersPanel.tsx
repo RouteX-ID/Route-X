@@ -332,7 +332,7 @@ export const CircuitBreakersPanel: React.FC<CircuitBreakersPanelProps> = ({
               return (
                 <div
                   key={idx}
-                  className={`p-4 rounded-xl border flex flex-col justify-between transition-colors shadow-sm ${
+                  className={`p-3 sm:p-5 rounded-xl border flex flex-col justify-between transition-colors shadow-sm ${
                     isTrip
                       ? 'bg-rose-500/5 border-rose-500/30'
                       : isHalf

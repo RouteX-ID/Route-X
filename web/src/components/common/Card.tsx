@@ -37,7 +37,7 @@ export const Card: React.FC<CardProps> = ({
       {(title || action || subtitle) && (
         <div
           className={cn(
-            'px-4 py-3 border-b border-border bg-bg-surface-1/60 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4',
+            'px-3 sm:px-5 py-3 border-b border-border bg-bg-surface-1/60 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4',
             headerClassName
           )}
         >
@@ -52,7 +52,7 @@ export const Card: React.FC<CardProps> = ({
           {action && <div className="shrink-0 max-w-full overflow-x-auto">{action}</div>}
         </div>
       )}
-      <div className={cn('p-4 sm:p-5', bodyClassName)}>{children}</div>
+      <div className={cn('p-3 sm:p-5', bodyClassName)}>{children}</div>
     </div>
   );
 };

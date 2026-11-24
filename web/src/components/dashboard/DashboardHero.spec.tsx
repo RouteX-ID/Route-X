@@ -147,11 +147,14 @@ describe('DashboardHero — warna status mengikuti sebab (Putaran UI/UX B-1540)'
 // Palette) — teks "Request Log" dan aria-label lamanya tidak boleh
 // kembali.
 describe('DashboardHero — nama kanonis halaman Permintaan (B-898)', () => {
-  it('tombol berbunyi "Permintaan" dengan aria-label "Buka halaman Permintaan"', () => {
+  it('tombol berbunyi "Riwayat Permintaan" dengan aria-label "Buka halaman Permintaan"', () => {
     render(<DashboardHero {...propsDasar} isLoading={false} />);
 
     const tombol = screen.getByRole('button', { name: 'Buka halaman Permintaan' });
-    expect(tombol).toHaveTextContent('Permintaan');
+    // B-1662-lanjutan: label terlihat "Riwayat Permintaan" agar tak
+    // tertukar dengan tab metrik "Permintaan" pada grafik Dasbor;
+    // nama kanonis halaman (aria-label) tidak berubah.
+    expect(tombol).toHaveTextContent('Riwayat Permintaan');
     expect(screen.queryByText('Request Log')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Buka halaman Request Log' })).not.toBeInTheDocument();
   });

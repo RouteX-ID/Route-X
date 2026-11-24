@@ -366,13 +366,13 @@ describe('Dashboard Page — Modularity & Integration Spec', () => {
       expect(screen.getByText('Panduan Cepat Memulai Route-X')).toBeInTheDocument();
     });
 
-    // Klik resep Coding Asisten
-    const codingRecipeBtn = screen.getByRole('button', { name: /Coding Asisten/i });
+    // Klik resep Asisten Coding
+    const codingRecipeBtn = screen.getByRole('button', { name: /Asisten Coding/i });
     fireEvent.click(codingRecipeBtn);
 
     // Modal terbuka
     expect(
-      screen.getByText(/Resep: Hubungkan Coding Assistant/i)
+      screen.getByText(/Resep: Hubungkan Asisten Coding/i)
     ).toBeInTheDocument();
     expect(screen.getByText(/Dua-Protokol/i)).toBeInTheDocument();
 

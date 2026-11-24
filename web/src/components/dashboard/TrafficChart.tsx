@@ -208,7 +208,7 @@ export const TrafficChart: React.FC<TrafficChartProps> = ({
                 type="button"
                 onClick={() => setMetricType(m)}
                 aria-pressed={metricType === m}
-                className={`px-2.5 py-1 rounded capitalize whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-accent cursor-pointer ${
+                className={`px-2.5 py-1 min-h-[28px] inline-flex items-center rounded capitalize whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-accent cursor-pointer ${
                   metricType === m
                     ? 'bg-accent text-white font-medium shadow-sm'
                     : 'text-text-secondary hover:text-white'

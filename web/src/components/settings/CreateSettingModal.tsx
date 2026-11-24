@@ -59,7 +59,7 @@ export const CreateSettingModal: React.FC<CreateSettingModalProps> = ({
               {galatKunci}
             </GalatField>
           )}
-          <span id="setting-key-hint" className="text-[10px] text-text-muted mt-1 block">
+          <span id="setting-key-hint" className="text-[11px] text-text-muted mt-1 block">
             Gunakan huruf kecil, angka, dan titik/titik dua sebagai pemisah namespace.
           </span>
         </div>

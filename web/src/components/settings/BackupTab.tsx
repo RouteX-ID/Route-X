@@ -52,7 +52,7 @@ export const BackupTab: React.FC<BackupTabProps> = ({
               <h2 className="text-sm font-semibold text-text-primary">
                 Pencadangan & Pemulihan Database (SQL)
               </h2>
-              <span className="inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-semibold text-accent-text bg-accent/10 px-2 py-0.5 rounded-full border border-accent/20 whitespace-nowrap">
+              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-accent-text bg-accent/10 px-2 py-0.5 rounded-full border border-accent/20 whitespace-nowrap">
                 PostgreSQL Bawaan
               </span>
             </div>
@@ -135,7 +135,7 @@ export const BackupTab: React.FC<BackupTabProps> = ({
               menampilkan string pg_size_pretty bawaan server; kini
               netral redup (sejajar sub-baris tetangga) dan diformat
               id-ID dari byte mentah DTO (database_bytes). */}
-          <span className="text-[10px] text-text-muted font-mono mt-0.5 block">
+          <span className="text-[11px] text-text-muted font-mono mt-0.5 block">
             Ukuran: {backupStatus?.database_bytes != null
               ? formatByte(backupStatus.database_bytes)
               : backupStatus?.database_size || '-'}
@@ -146,7 +146,7 @@ export const BackupTab: React.FC<BackupTabProps> = ({
           <span className="font-mono text-text-primary text-sm font-semibold block">
             {backupStatus ? `${backupStatus.total_tables} Tabel` : '-'}
           </span>
-          <span className="text-[10px] text-text-muted font-mono mt-0.5 block">
+          <span className="text-[11px] text-text-muted font-mono mt-0.5 block">
             DDL & DML terindeks
           </span>
         </div>
@@ -155,7 +155,7 @@ export const BackupTab: React.FC<BackupTabProps> = ({
           <span className="font-mono text-text-primary text-xs font-semibold block mt-0.5">
             {backupStatus ? `${backupStatus.models_count} Model · ${backupStatus.providers_count} Provider` : '-'}
           </span>
-          <span className="text-[10px] text-text-muted font-mono mt-0.5 block">
+          <span className="text-[11px] text-text-muted font-mono mt-0.5 block">
             {backupStatus ? `${backupStatus.routing_rules_count} Aturan · ${backupStatus.api_keys_count} Kunci` : '-'}
           </span>
         </div>
@@ -181,7 +181,7 @@ export const BackupTab: React.FC<BackupTabProps> = ({
                     formatByte(backupStatus.last_server_backup.file_size_bytes)
                   : 'Belum ada'}
           </span>
-          <span className="text-[10px] text-text-muted font-mono mt-0.5 truncate block">
+          <span className="text-[11px] text-text-muted font-mono mt-0.5 truncate block">
             {backupStatus?.last_server_backup
               ? new Date(backupStatus.last_server_backup.created_at).toLocaleString('id-ID')
               : backupStatus
@@ -224,9 +224,9 @@ export const BackupTab: React.FC<BackupTabProps> = ({
                 >
                   <div className="flex items-center justify-between">
                     <span className="font-mono text-xs font-bold text-accent-text">.sql.gz</span>
-                    <span className="text-[10px] bg-accent/20 text-accent-text font-semibold px-1.5 py-0.5 rounded">Rekomendasi</span>
+                    <span className="text-[11px] bg-accent/20 text-accent-text font-semibold px-1.5 py-0.5 rounded">Rekomendasi</span>
                   </div>
-                  <span className="text-[10px] text-text-secondary block mt-1">Kompresi Gzip ringkas, cepat diunduh.</span>
+                  <span className="text-[11px] text-text-secondary block mt-1">Kompresi Gzip ringkas, cepat diunduh.</span>
                 </button>
                 <button
                   type="button"
@@ -240,9 +240,9 @@ export const BackupTab: React.FC<BackupTabProps> = ({
                 >
                   <div className="flex items-center justify-between">
                     <span className="font-mono text-xs font-bold text-text-primary">.sql</span>
-                    <span className="text-[10px] bg-bg-surface-2 text-text-muted font-medium px-1.5 py-0.5 rounded">Polos</span>
+                    <span className="text-[11px] bg-bg-surface-2 text-text-muted font-medium px-1.5 py-0.5 rounded">Polos</span>
                   </div>
-                  <span className="text-[10px] text-text-secondary block mt-1">Teks SQL mentah yang dapat dibaca manusia.</span>
+                  <span className="text-[11px] text-text-secondary block mt-1">Teks SQL mentah yang dapat dibaca manusia.</span>
                 </button>
               </div>
             </div>
@@ -313,7 +313,7 @@ export const BackupTab: React.FC<BackupTabProps> = ({
                       <span className="font-mono font-semibold block truncate max-w-[220px]" title={selectedBackupFile.name}>
                         {selectedBackupFile.name}
                       </span>
-                      <span className="text-[10px] text-text-muted font-mono">
+                      <span className="text-[11px] text-text-muted font-mono">
                         {formatByte(selectedBackupFile.size)}
                       </span>
                     </div>
@@ -322,7 +322,7 @@ export const BackupTab: React.FC<BackupTabProps> = ({
                   <div className="text-center">
                     <Upload className="w-6 h-6 text-text-muted mx-auto mb-1.5" />
                     <span className="text-xs text-text-primary font-medium block">Pilih Berkas Cadangan</span>
-                    <span className="text-[10px] text-text-muted block mt-0.5">
+                    <span className="text-[11px] text-text-muted block mt-0.5">
                       Klik untuk memilih berkas .sql atau .sql.gz
                     </span>
                   </div>

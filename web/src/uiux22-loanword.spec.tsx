@@ -429,7 +429,7 @@ describe('B-1120 + B-1131 (render): QuickStartGuide memakai "cadangan cerdas" + 
         <QuickStartGuide onNavigate={vi.fn()} collapsed={false} onToggleCollapse={vi.fn()} />
       </ToastProvider>,
     );
-    fireEvent.click(screen.getByRole('button', { name: /Coding Asisten/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Asisten Coding/ }));
     fireEvent.click(await screen.findByRole('button', { name: /Salin Cuplikan/ }));
     expect(await screen.findByText('Tersalin!')).toBeInTheDocument();
     expect(await screen.findByText(/Cuplikan resep disalin\./)).toBeInTheDocument();

@@ -213,6 +213,30 @@ describe('Budgets Page — Modular Architecture & Unit Tests', () => {
     }
   });
 
+  // B-1665: tepat SATU CTA per tab — keadaan kosong membawa CTA-nya
+  // sendiri dan CTA kepala bersembunyi; daftar terisi mengembalikan
+  // CTA kepala (dan keadaan kosong hilang).
+  it('B-1665: CTA Anggaran/Batas Laju tidak ganda (kosong = 1 dari keadaan kosong; terisi = 1 dari kepala)', async () => {
+    mockListBudgets.mockResolvedValue({ items: [] });
+    mockListRateLimits.mockResolvedValue({ items: [] });
+    renderBudgets(<Budgets />);
+
+    expect(await screen.findByTestId('budgets-empty-state')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /Alokasikan Anggaran/i })).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole('tab', { name: /Batas Laju Trafik/ }));
+    expect(await screen.findByTestId('limits-empty-state')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /Tambah Batas Laju/i })).toHaveLength(1);
+  });
+
+  it('B-1665: daftar terisi → CTA kepala tampil, keadaan kosong tidak', async () => {
+    renderBudgets(<Budgets />);
+
+    expect(await screen.findByText('Budget Tim Internal')).toBeInTheDocument();
+    expect(screen.queryByTestId('budgets-empty-state')).toBeNull();
+    expect(screen.getAllByRole('button', { name: /Alokasikan Anggaran/i })).toHaveLength(1);
+  });
+
   it('merender daftar alokasi anggaran beserta progress bar dan metrik spend USD', async () => {
     renderBudgets(<Budgets />);
 

@@ -6,12 +6,25 @@
 // (3) bilah CLI samar dengan padding baku p-3 sm:p-5;
 // (4) deviasi internal Select (input-ringkas, radius sheet 20px,
 //     handle 32px); (5) label Segarkan DomainTab tampil di ponsel.
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const AKAR_SRC = join(__dirname);
 const baca = (rel: string) => readFileSync(join(AKAR_SRC, rel), 'utf8');
+
+// Susulan review PR #15 butir 1/5: pindai SELURUH pohon produksi
+// (bukan daftar berkas statis) untuk pola padding akar <Card>,
+// dalam bentuk string maupun template literal.
+const kumpulkanTsx = (dir: string, awalan = ''): string[] => {
+  const hasil: string[] = [];
+  for (const e of readdirSync(dir, { withFileTypes: true })) {
+    const rel = awalan ? `${awalan}/${e.name}` : e.name;
+    if (e.isDirectory()) hasil.push(...kumpulkanTsx(join(dir, e.name), rel));
+    else if (e.name.endsWith('.tsx') && !e.name.endsWith('.spec.tsx')) hasil.push(rel);
+  }
+  return hasil;
+};
 
 describe('B-1658: kartu bersarang diratakan', () => {
   it('chip telemetri CircuitBreakers tanpa kotak berbingkai', () => {
@@ -52,6 +65,42 @@ describe('B-1660: padding ganda Card hilang (padding hanya di badan)', () => {
     expect(pelanggar).toEqual([]);
   });
 
+  it('pindaian global: nol <Card> ber-padding akar di seluruh pohon produksi', () => {
+    // Susulan review PR #16: cakupan utilitas diperluas (sisi +
+    // awalan md:/lg:). Batas yang diketahui: [^>]* berhenti pada '>'
+    // pertama, jadi prop callback berisi '=>' sebelum className
+    // dapat luput — pola itu tidak dipakai pemakai <Card> saat ini.
+    const polaKutip = /<Card\b[^>]*className="[^"]*\b(?:p|px|py|pt|pb|pl|pr|sm:p|sm:px|sm:py|sm:pt|sm:pb|md:p|md:px|md:py|lg:p|lg:px|lg:py)-\d/;
+    const polaTemplate = /<Card\b[^>]*className=\{`[^`]*\b(?:p|px|py|pt|pb|pl|pr|sm:p|sm:px|sm:py|sm:pt|sm:pb|md:p|md:px|md:py|lg:p|lg:px|lg:py)-\d/;
+    const pelanggar: string[] = [];
+    for (const rel of kumpulkanTsx(AKAR_SRC)) {
+      const s = baca(rel);
+      if (polaKutip.test(s) || polaTemplate.test(s)) pelanggar.push(rel);
+    }
+    expect(pelanggar).toEqual([]);
+  });
+
+  it('EmptyState: padding di badan, bukan akar (susulan review PR #15)', () => {
+    const s = baca('components/common/EmptyState.tsx');
+    expect(s).toContain('bodyClassName="p-6 sm:p-8 text-center"');
+    expect(s).not.toContain('p-6 sm:p-8 text-center rounded-card');
+  });
+
+  it('bawaan badan Card = p-3 sm:p-5 (Standar baris 3)', () => {
+    expect(baca('components/common/Card.tsx')).toContain("cn('p-3 sm:p-5', bodyClassName)");
+  });
+
+  it('CircuitBreakersPanel: blok status + kartu breaker p-3 sm:p-5, Segarkan 44px', () => {
+    const s = baca('components/routing/CircuitBreakersPanel.tsx');
+    expect(s).toContain('p-3 sm:p-5 rounded-xl bg-bg-surface-2/60');
+    expect(s).toContain('p-3 sm:p-5 rounded-xl border flex flex-col');
+    expect(s).toContain('min-h-[44px] sm:min-h-[34px]');
+  });
+
+  it('DomainTab: tombol Segarkan self-start di ponsel', () => {
+    expect(baca('components/settings/DomainTab.tsx')).toContain('self-start md:self-auto');
+  });
+
   it('bilah filter & kunci CLI samar + padding baku', () => {
     expect(baca('components/cli/CLIFilterToolbar.tsx')).toContain(
       'bg-bg-surface-1/40 p-3 sm:p-5 rounded-card border border-border/60',
@@ -74,7 +123,7 @@ describe('B-1656: internal Select selaras Standar', () => {
     expect(s()).toContain('rounded-t-[20px]');
     expect(s()).not.toContain('rounded-t-2xl');
     expect(s()).toContain('w-8 h-1 bg-white/[0.2]');
-    expect(s()).not.toContain('w-12');
+    expect(s()).not.toContain('w-12 h-1');
   });
 });
 

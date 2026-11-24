@@ -48,8 +48,12 @@ export const Header: React.FC<HeaderProps> = ({
               ponsel (terbukti sapuan perangkat). shrink-0 + nowrap
               membuat lebar minimumnya selebar nama utuh; tekanan ruang
               diserap judul halaman yang memang ber-truncate. */}
-          <span className="text-text-muted font-normal select-none shrink-0 whitespace-nowrap">Route-X</span>
-          <span className="text-text-muted/60 select-none" aria-hidden="true">
+          {/* B-1664: di bawah 480px segmen merek + pemisahnya
+              disembunyikan (BUKAN dibelah — B-839 tetap dihormati)
+              agar judul halaman mendapat ruang; merek tetap hidup
+              di laci navigasi & sidebar. */}
+          <span className="text-text-muted font-normal select-none shrink-0 whitespace-nowrap max-[479px]:hidden">Route-X</span>
+          <span className="text-text-muted/60 select-none max-[479px]:hidden" aria-hidden="true">
             /
           </span>
           <h1 className="font-semibold text-text-primary tracking-tight truncate" title={title}>
@@ -156,7 +160,7 @@ export const Header: React.FC<HeaderProps> = ({
               />
               <span className="text-text-secondary group-hover:text-white text-xs">Cari cepat…</span>
               <kbd
-                className="ml-auto text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-bg-surface-2 text-text-secondary border border-border group-hover:text-white transition-colors"
+                className="ml-auto text-[11px] font-mono px-1.5 py-0.5 rounded-full bg-bg-surface-2 text-text-secondary border border-border group-hover:text-white transition-colors"
                 aria-hidden="true"
               >
                 ⌘K
@@ -170,7 +174,7 @@ export const Header: React.FC<HeaderProps> = ({
           href="/docs"
           target="_blank"
           rel="noopener noreferrer"
-          className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-bg-surface-1 hover:bg-bg-surface-2 border border-border hover:border-border-hover text-xs font-mono text-text-secondary hover:text-white transition-colors"
+          className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1 min-h-[28px] rounded-md bg-bg-surface-1 hover:bg-bg-surface-2 border border-border hover:border-border-hover text-xs font-mono text-text-secondary hover:text-white transition-colors"
           aria-label="Dokumentasi API Gateway (buka tab baru)"
         >
           <BookOpen className="w-3.5 h-3.5 text-text-secondary" aria-hidden="true" />
@@ -179,8 +183,8 @@ export const Header: React.FC<HeaderProps> = ({
 
         {/* Principal Role Badge — Clean Zinc Pill */}
         {principal && (
-          <div className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-bg-surface-2 text-text-secondary border border-border">
-            <span className="truncate max-w-[80px] min-[480px]:max-w-[120px] sm:max-w-none">
+          <div className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-bg-surface-2 text-text-secondary border border-border max-[479px]:hidden">
+            <span className="truncate max-w-[120px] sm:max-w-none">
               {labelPeran(principal.roles[0])}
             </span>
           </div>

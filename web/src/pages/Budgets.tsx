@@ -390,20 +390,27 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
             : 'Batas Laju Trafik — batas permintaan dan token per menit (RPM/TPM) untuk seluruh gateway atau per kunci API.'
         }
         actions={
+          // B-1665 (temuan UI agy pada PR #14): saat keadaan kosong
+          // tampil, CTA di kepala halaman disembunyikan — keadaan
+          // kosong membawa CTA-nya sendiri; dua tombol identik
+          // berdampingan membingungkan. CTA kepala kembali begitu
+          // daftar terisi / sedang memuat / gagal muat.
           activeTab === 'budgets' ? (
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={() => {
-                setBudgetInitialValues(undefined);
-                setIsCreateBudgetOpen(true);
-              }}
-              icon={<Plus className="w-4 h-4" />}
-              className="w-full sm:w-auto justify-center"
-            >
-              Alokasikan Anggaran
-            </Button>
-          ) : (
+            budgets.length > 0 || (!isLoading && Boolean(loadError)) ? (
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => {
+                  setBudgetInitialValues(undefined);
+                  setIsCreateBudgetOpen(true);
+                }}
+                icon={<Plus className="w-4 h-4" />}
+                className="w-full sm:w-auto justify-center"
+              >
+                Alokasikan Anggaran
+              </Button>
+            ) : null
+          ) : limits.length > 0 || (!isLoading && Boolean(loadError)) ? (
             <Button
               variant="primary"
               size="sm"
@@ -416,7 +423,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
             >
               Tambah Batas Laju
             </Button>
-          )
+          ) : null
         }
       />
 
@@ -429,7 +436,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
           aria-controls="panel-budgets"
           aria-selected={activeTab === 'budgets'}
           onClick={() => setActiveTab('budgets')}
-          className={`px-4 py-2.5 text-xs font-semibold rounded-t-lg transition-colors flex items-center gap-2 cursor-pointer ${
+          className={`px-4 py-2.5 min-h-[44px] text-xs font-semibold rounded-t-lg transition-colors flex items-center gap-2 cursor-pointer ${
             activeTab === 'budgets'
               ? 'border-b-2 border-accent text-text-primary bg-bg-surface-2'
               : 'text-text-muted hover:text-white hover:bg-bg-surface-2/40'
@@ -445,7 +452,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
           aria-controls="panel-limits"
           aria-selected={activeTab === 'limits'}
           onClick={() => setActiveTab('limits')}
-          className={`px-4 py-2.5 text-xs font-semibold rounded-t-lg transition-colors flex items-center gap-2 cursor-pointer ${
+          className={`px-4 py-2.5 min-h-[44px] text-xs font-semibold rounded-t-lg transition-colors flex items-center gap-2 cursor-pointer ${
             activeTab === 'limits'
               ? 'border-b-2 border-accent text-text-primary bg-bg-surface-2'
               : 'text-text-muted hover:text-white hover:bg-bg-surface-2/40'

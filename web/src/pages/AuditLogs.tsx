@@ -194,7 +194,7 @@ export const AuditLogs: React.FC = () => {
             size="sm"
             type="submit"
             icon={<Search className="w-3.5 h-3.5" aria-hidden="true" />}
-            className="min-h-[36px]"
+            className="min-h-[44px] sm:min-h-[36px]"
           >
             Terapkan Filter
           </Button>
@@ -259,7 +259,7 @@ export const AuditLogs: React.FC = () => {
                       type="button"
                       onClick={() => setSelected(e)}
                       aria-label={`Lihat detail catatan audit ${e.action}`}
-                      className="text-text-primary hover:text-accent-text hover:underline underline-offset-2 cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent rounded text-left"
+                      className="text-text-primary hover:text-accent-text hover:underline underline-offset-2 cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent rounded text-left min-h-[28px] min-w-[28px] inline-flex items-center"
                     >
                       {labelAksiAudit(e.action)}
                     </button>
@@ -296,7 +296,7 @@ export const AuditLogs: React.FC = () => {
                     type="button"
                     onClick={() => setSelected(e)}
                     aria-label={`Lihat detail catatan audit ${e.action}`}
-                    className="py-1.5 -my-1.5 text-xs font-semibold text-text-primary hover:text-accent-text hover:underline underline-offset-2 cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent rounded text-left truncate"
+                    className="py-1.5 -my-1.5 min-h-[28px] min-w-[28px] inline-flex items-center text-xs font-semibold text-text-primary hover:text-accent-text hover:underline underline-offset-2 cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent rounded text-left truncate"
                   >
                     {labelAksiAudit(e.action)}
                   </button>

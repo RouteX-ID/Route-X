@@ -374,11 +374,11 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
                     Kunci API Khusus:
                   </label>
                   {config.apiKey ? (
-                    <span className="text-[10px] text-accent-text font-mono font-medium">Kustom</span>
+                    <span className="text-[11px] text-accent-text font-mono font-medium">Kustom</span>
                   ) : userApiKey ? (
-                    <span className="text-[10px] text-emerald-400 font-mono">Memakai Global</span>
+                    <span className="text-[11px] text-emerald-400 font-mono">Memakai Global</span>
                   ) : (
-                    <span className="text-[10px] text-text-muted font-mono">Opsional</span>
+                    <span className="text-[11px] text-text-muted font-mono">Opsional</span>
                   )}
                 </div>
                 <div className="relative">

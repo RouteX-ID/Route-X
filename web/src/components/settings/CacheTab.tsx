@@ -342,7 +342,7 @@ export const CacheTab: React.FC<CacheTabProps> = ({ onKotorChange }) => {
         <div className="py-3 flex items-center justify-between gap-4">
           <div>
             <span className="text-[11px] text-text-muted block">Rasio Kena Cache</span>
-            <span className="text-[10px] text-text-secondary block mt-0.5 font-mono">
+            <span className="text-[11px] text-text-secondary block mt-0.5 font-mono">
               {terukur ? `${cache?.hits || 0} kena / ${totalReq} total` : 'belum terukur'}
             </span>
           </div>
@@ -356,7 +356,7 @@ export const CacheTab: React.FC<CacheTabProps> = ({ onKotorChange }) => {
         <div className="py-3 flex items-center justify-between gap-4">
           <div>
             <span className="text-[11px] text-text-muted block">Hit Cache (Hemat Biaya)</span>
-            <span className="text-[10px] text-emerald-400/80 block mt-0.5">
+            <span className="text-[11px] text-emerald-400/80 block mt-0.5">
               Dilayani lokal, tanpa upstream
             </span>
           </div>
@@ -368,7 +368,7 @@ export const CacheTab: React.FC<CacheTabProps> = ({ onKotorChange }) => {
         <div className="py-3 flex items-center justify-between gap-4">
           <div>
             <span className="text-[11px] text-text-muted block">Total Entri di Redis</span>
-            <span className="text-[10px] text-text-secondary block mt-0.5">
+            <span className="text-[11px] text-text-secondary block mt-0.5">
               Prompt aktif tersimpan
             </span>
           </div>
@@ -411,11 +411,11 @@ export const CacheTab: React.FC<CacheTabProps> = ({ onKotorChange }) => {
             </div>
           </div>
           {ttlGalat ? (
-            <GalatField id="cache-ttl-galat" className="text-[10px] text-red-400 mt-1 block">
+            <GalatField id="cache-ttl-galat" className="text-[11px] text-red-400 mt-1 block">
               {ttlGalat}
             </GalatField>
           ) : (
-            <span className="text-[10px] text-text-muted mt-1 block">
+            <span className="text-[11px] text-text-muted mt-1 block">
               {(() => {
                 const n = Number(ttlTeks);
                 if (!Number.isInteger(n) || n < 1) {

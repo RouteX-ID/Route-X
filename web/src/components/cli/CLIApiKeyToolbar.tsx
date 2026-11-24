@@ -118,7 +118,7 @@ export const CLIApiKeyToolbar: React.FC<CLIApiKeyToolbarProps> = ({
                   );
                 }
               }}
-              className="px-2.5 py-0.5 rounded text-[11px] font-mono bg-bg-surface-2 hover:bg-bg-surface-3 text-text-secondary hover:text-white border border-border transition-colors flex items-center gap-1"
+              className="px-2.5 py-0.5 min-h-[28px] rounded text-[11px] font-mono bg-bg-surface-2 hover:bg-bg-surface-3 text-text-secondary hover:text-white border border-border transition-colors flex items-center gap-1"
               title={`Gunakan kunci ${k.name}`}
             >
               <span className="text-text-primary font-medium">{k.name}</span>

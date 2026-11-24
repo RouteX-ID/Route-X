@@ -59,7 +59,7 @@ export const AdvancedSettingsTab: React.FC<AdvancedSettingsTabProps> = ({
               <h2 className="text-sm sm:text-base font-bold text-text-primary tracking-tight">
                 Parameter Runtime
               </h2>
-              <span className="inline-flex items-center text-[10px] font-semibold text-accent-text bg-accent/10 px-2 py-0.5 rounded-full border border-accent/20 whitespace-nowrap">
+              <span className="inline-flex items-center text-[11px] font-semibold text-accent-text bg-accent/10 px-2 py-0.5 rounded-full border border-accent/20 whitespace-nowrap">
                 Catatan Operator
               </span>
             </div>
