@@ -396,7 +396,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
           // berdampingan membingungkan. CTA kepala kembali begitu
           // daftar terisi / sedang memuat / gagal muat.
           activeTab === 'budgets' ? (
-            isLoading || loadError || budgets.length > 0 ? (
+            budgets.length > 0 || (!isLoading && Boolean(loadError)) ? (
               <Button
                 variant="primary"
                 size="sm"
@@ -410,7 +410,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
                 Alokasikan Anggaran
               </Button>
             ) : null
-          ) : isLoading || loadError || limits.length > 0 ? (
+          ) : limits.length > 0 || (!isLoading && Boolean(loadError)) ? (
             <Button
               variant="primary"
               size="sm"

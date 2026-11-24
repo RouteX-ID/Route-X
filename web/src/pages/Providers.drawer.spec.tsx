@@ -120,9 +120,9 @@ describe('Providers — drawer berganti provider (B-446/B-448)', () => {
 
     // Baris model milik A TIDAK boleh tampil di drawer B, dan
     // ringkasan header belum terukur ('—'), bukan angka milik A.
-    expect(await screen.findByText('— Model • — Key')).toBeInTheDocument();
+    expect(await screen.findByText('— Model • — Kunci')).toBeInTheDocument();
     expect(screen.queryByText('model-milik-alpha')).toBeNull();
-    expect(screen.queryByText('1 Model • 0 Key')).toBeNull();
+    expect(screen.queryByText('1 Model • 0 Kunci')).toBeNull();
   });
 });
 

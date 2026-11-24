@@ -66,8 +66,12 @@ describe('B-1660: padding ganda Card hilang (padding hanya di badan)', () => {
   });
 
   it('pindaian global: nol <Card> ber-padding akar di seluruh pohon produksi', () => {
-    const polaKutip = /<Card\b[^>]*className="[^"]*\b(?:p|px|py|sm:p|sm:px|sm:py)-\d/;
-    const polaTemplate = /<Card\b[^>]*className=\{`[^`]*\b(?:p|px|py|sm:p|sm:px|sm:py)-\d/;
+    // Susulan review PR #16: cakupan utilitas diperluas (sisi +
+    // awalan md:/lg:). Batas yang diketahui: [^>]* berhenti pada '>'
+    // pertama, jadi prop callback berisi '=>' sebelum className
+    // dapat luput — pola itu tidak dipakai pemakai <Card> saat ini.
+    const polaKutip = /<Card\b[^>]*className="[^"]*\b(?:p|px|py|pt|pb|pl|pr|sm:p|sm:px|sm:py|sm:pt|sm:pb|md:p|md:px|md:py|lg:p|lg:px|lg:py)-\d/;
+    const polaTemplate = /<Card\b[^>]*className=\{`[^`]*\b(?:p|px|py|pt|pb|pl|pr|sm:p|sm:px|sm:py|sm:pt|sm:pb|md:p|md:px|md:py|lg:p|lg:px|lg:py)-\d/;
     const pelanggar: string[] = [];
     for (const rel of kumpulkanTsx(AKAR_SRC)) {
       const s = baca(rel);

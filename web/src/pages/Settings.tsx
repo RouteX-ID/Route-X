@@ -548,9 +548,9 @@ export const Settings: React.FC = () => {
           type="button"
           aria-pressed={activeTab === 'domain'}
           onClick={() => pindahTabBerpenjaga('domain')}
-          className={`min-h-[44px] lg:min-h-0 px-4 py-2.5 lg:px-3 lg:py-2 text-xs font-semibold rounded-t-lg lg:rounded-lg lg:w-full transition-colors flex items-center gap-2 cursor-pointer text-left ${
+          className={`min-h-[44px] lg:min-h-0 px-4 py-2.5 lg:px-3 lg:py-2 text-xs font-semibold rounded-lg lg:w-full transition-colors flex items-center gap-2 cursor-pointer text-left ${
             activeTab === 'domain'
-              ? 'border-b-2 lg:border-b-0 border-accent text-text-primary bg-bg-surface-2'
+              ? 'text-text-primary bg-bg-surface-2'
               : 'text-text-muted hover:text-text-primary hover:bg-bg-surface-2/40'
           }`}
         >
@@ -561,9 +561,9 @@ export const Settings: React.FC = () => {
           type="button"
           aria-pressed={activeTab === 'cache'}
           onClick={() => pindahTabBerpenjaga('cache')}
-          className={`min-h-[44px] lg:min-h-0 px-4 py-2.5 lg:px-3 lg:py-2 text-xs font-semibold rounded-t-lg lg:rounded-lg lg:w-full transition-colors flex items-center gap-2 cursor-pointer text-left ${
+          className={`min-h-[44px] lg:min-h-0 px-4 py-2.5 lg:px-3 lg:py-2 text-xs font-semibold rounded-lg lg:w-full transition-colors flex items-center gap-2 cursor-pointer text-left ${
             activeTab === 'cache'
-              ? 'border-b-2 lg:border-b-0 border-accent text-text-primary bg-bg-surface-2'
+              ? 'text-text-primary bg-bg-surface-2'
               : 'text-text-muted hover:text-text-primary hover:bg-bg-surface-2/40'
           }`}
         >
@@ -574,9 +574,9 @@ export const Settings: React.FC = () => {
           type="button"
           aria-pressed={activeTab === 'backup'}
           onClick={() => pindahTabBerpenjaga('backup')}
-          className={`min-h-[44px] lg:min-h-0 px-4 py-2.5 lg:px-3 lg:py-2 text-xs font-semibold rounded-t-lg lg:rounded-lg lg:w-full transition-colors flex items-center gap-2 cursor-pointer text-left ${
+          className={`min-h-[44px] lg:min-h-0 px-4 py-2.5 lg:px-3 lg:py-2 text-xs font-semibold rounded-lg lg:w-full transition-colors flex items-center gap-2 cursor-pointer text-left ${
             activeTab === 'backup'
-              ? 'border-b-2 lg:border-b-0 border-accent text-text-primary bg-bg-surface-2'
+              ? 'text-text-primary bg-bg-surface-2'
               : 'text-text-muted hover:text-text-primary hover:bg-bg-surface-2/40'
           }`}
         >
@@ -587,9 +587,9 @@ export const Settings: React.FC = () => {
           type="button"
           aria-pressed={activeTab === 'advanced'}
           onClick={() => pindahTabBerpenjaga('advanced')}
-          className={`min-h-[44px] lg:min-h-0 px-4 py-2.5 lg:px-3 lg:py-2 text-xs font-semibold rounded-t-lg lg:rounded-lg lg:w-full transition-colors flex items-center gap-2 cursor-pointer text-left ${
+          className={`min-h-[44px] lg:min-h-0 px-4 py-2.5 lg:px-3 lg:py-2 text-xs font-semibold rounded-lg lg:w-full transition-colors flex items-center gap-2 cursor-pointer text-left ${
             activeTab === 'advanced'
-              ? 'border-b-2 lg:border-b-0 border-accent text-text-primary bg-bg-surface-2'
+              ? 'text-text-primary bg-bg-surface-2'
               : 'text-text-muted hover:text-text-primary hover:bg-bg-surface-2/40'
           }`}
         >

@@ -963,7 +963,7 @@ export const Providers: React.FC = () => {
                 );
               })()}
               <span className="text-[11px] text-text-muted font-mono">
-                {`${teksJumlahModel} Model • ${teksJumlahKredensial} Key`}
+                {`${teksJumlahModel} Model • ${teksJumlahKredensial} Kunci`}
               </span>
             </div>
           )

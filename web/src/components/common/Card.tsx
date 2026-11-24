@@ -37,7 +37,7 @@ export const Card: React.FC<CardProps> = ({
       {(title || action || subtitle) && (
         <div
           className={cn(
-            'px-4 py-3 border-b border-border bg-bg-surface-1/60 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4',
+            'px-3 sm:px-5 py-3 border-b border-border bg-bg-surface-1/60 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4',
             headerClassName
           )}
         >

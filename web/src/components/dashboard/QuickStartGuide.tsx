@@ -510,7 +510,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
                         `export OPENAI_BASE_URL="${asal}/v1"\nexport ANTHROPIC_BASE_URL="${asal}"\nexport OPENAI_API_KEY="your_routex_api_key"\nexport ANTHROPIC_API_KEY="your_routex_api_key"`
                       )
                     }
-                    className="inline-flex items-center gap-1 text-[11px] text-text-secondary hover:text-white font-mono cursor-pointer"
+                    className="inline-flex items-center gap-1 min-h-[28px] px-2 py-0.5 rounded hover:bg-bg-surface-2 text-[11px] text-text-secondary hover:text-white font-mono cursor-pointer"
                   >
                     {recipeCopied ? (
                       <Check className="w-3 h-3 text-emerald-400" aria-hidden="true" />

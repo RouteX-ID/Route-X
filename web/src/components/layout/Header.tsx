@@ -184,7 +184,7 @@ export const Header: React.FC<HeaderProps> = ({
         {/* Principal Role Badge — Clean Zinc Pill */}
         {principal && (
           <div className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-bg-surface-2 text-text-secondary border border-border max-[479px]:hidden">
-            <span className="truncate max-w-[80px] min-[480px]:max-w-[120px] sm:max-w-none">
+            <span className="truncate max-w-[120px] sm:max-w-none">
               {labelPeran(principal.roles[0])}
             </span>
           </div>

@@ -28,7 +28,7 @@ describe('B-1659: lantai sentuh', () => {
 
   it('tombol detail Log Audit berlantai 28px di semua lebar', () => {
     expect(baca('pages/AuditLogs.tsx')).toContain(
-      'rounded text-left min-h-[28px] inline-flex items-center',
+      'rounded text-left min-h-[28px] min-w-[28px] inline-flex items-center',
     );
   });
 
@@ -113,9 +113,9 @@ describe('Susulan tinjauan UI PR #15: titik bernama tambahan', () => {
 });
 
 describe('B-1665: CTA Anggaran tidak ganda saat keadaan kosong', () => {
-  it('CTA kepala bersyarat pada daftar terisi/muat/galat', () => {
+  it('CTA kepala bersyarat: daftar terisi, atau galat sesudah muat (tanpa kedip saat muat awal)', () => {
     const s = baca('pages/Budgets.tsx');
-    expect(s).toContain('isLoading || loadError || budgets.length > 0');
-    expect(s).toContain('isLoading || loadError || limits.length > 0');
+    expect(s).toContain('budgets.length > 0 || (!isLoading && Boolean(loadError))');
+    expect(s).toContain('limits.length > 0 || (!isLoading && Boolean(loadError))');
   });
 });
