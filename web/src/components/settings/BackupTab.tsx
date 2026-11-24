@@ -163,7 +163,7 @@ export const BackupTab: React.FC<BackupTabProps> = ({
         <div className="py-1">
           <span className="text-text-muted block text-[11px] font-medium">Cadangan Server Terakhir</span>
           {/* B-412: sel ini dulu mengklaim 'Belum ada' hijau +
-              'Sistem siap di-backup' bahkan saat status GAGAL
+              'Sistem siap dicadangkan' bahkan saat status GAGAL
               dimuat — status tak-terukur kini netral, dan hijau
               hanya untuk cadangan yang benar-benar ada. */}
           <span
@@ -186,7 +186,7 @@ export const BackupTab: React.FC<BackupTabProps> = ({
             {backupStatus?.last_server_backup
               ? new Date(backupStatus.last_server_backup.created_at).toLocaleString('id-ID')
               : backupStatus
-                ? 'Sistem siap di-backup'
+                ? 'Sistem siap dicadangkan'
                 : isBackupLoading
                   ? 'Memuat…'
                   : 'Status cadangan belum terukur'}

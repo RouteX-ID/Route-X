@@ -158,7 +158,7 @@ export const DashboardHero: React.FC<DashboardHeroProps> = ({
             aria-label="Buka Integrasi CLI"
           >
             <Terminal className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>CLI Hub</span>
+            <span>Integrasi CLI</span>
           </button>
 
           <Button

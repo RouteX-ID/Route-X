@@ -57,10 +57,10 @@ describe('CLIFilterToolbar — lencana hitung tab (B-851)', () => {
 // Pola kolom cari yang sudah hidup (RequestFilterBar, ModelsTab):
 // aria-label deskriptif pada kontrolnya.
 describe('CLIFilterToolbar — nama aksesibel kolom cari (B-906)', () => {
-  it('kolom cari bernama "Cari tool CLI"', () => {
+  it('kolom cari bernama "Cari alat CLI"', () => {
     renderToolbar('installed');
     expect(
-      screen.getByRole('textbox', { name: 'Cari tool CLI' }),
+      screen.getByRole('textbox', { name: 'Cari alat CLI' }),
     ).toBeInTheDocument();
   });
 });

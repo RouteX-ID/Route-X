@@ -412,7 +412,7 @@ export const Client: React.FC = () => {
 
   const pemakaianTermuat = !sumberGagal.includes('pemakaian');
 
-  // --- Aksi kartu: Paket Setup membuka lipatan wizard dan memilih
+  // --- Aksi kartu: Paket Penyiapan membuka lipatan wizard dan memilih
   // kunci itu sebagai kunci lama (alur B-1639 utuh).
   const bukaPaketSetup = (k: APIKey) => {
     setWizardTerbuka(true);
@@ -840,7 +840,7 @@ export const Client: React.FC = () => {
             onClick={() => bukaPaketSetup(k)}
           >
             <FileCode className="w-3.5 h-3.5" />
-            Paket Setup
+            Paket Penyiapan
           </Button>
           <Button
             variant="ghost"
@@ -1098,7 +1098,7 @@ export const Client: React.FC = () => {
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-sm font-semibold text-text-primary flex items-center gap-2">
                   <FileCode className="w-4 h-4 text-accent-text" aria-hidden="true" />
-                  Paket Setup untuk "{kunciTerpilih.name}"
+                  Paket Penyiapan untuk "{kunciTerpilih.name}"
                 </h2>
                 <Button
                   variant="ghost"

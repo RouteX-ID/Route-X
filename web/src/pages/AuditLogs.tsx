@@ -408,7 +408,7 @@ export const AuditLogs: React.FC = () => {
             )}
             {selected.user_agent && (
               <div>
-                <dt className="text-text-muted font-mono text-[11px] uppercase tracking-wide">User Agent</dt>
+                <dt className="text-text-muted font-mono text-[11px] uppercase tracking-wide">Agen Pengguna</dt>
                 <dd className="mt-0.5 text-text-secondary break-all">{selected.user_agent}</dd>
               </div>
             )}

@@ -112,6 +112,14 @@ export const TooltipKartuObs: React.FC<TooltipKartuObsProps> = ({
   return null;
 };
 
+// B-1666: label rentang waktu Bahasa Indonesia untuk kunci API.
+const LABEL_RENTANG_OBS: Record<string, string> = {
+  '1h': '1 Jam',
+  '24h': '24 Jam',
+  '7d': '7 Hari',
+  '30d': '30 Hari',
+};
+
 const LABEL_METRIK_GRAFIK: Record<string, string> = {
   requests: 'Permintaan',
   throughput: 'Laju Permintaan',
@@ -397,7 +405,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
                   key={w}
                   type="button"
                   aria-pressed={windowTime === w}
-                  aria-label={`Rentang waktu ${w}`}
+                  aria-label={`Rentang waktu ${LABEL_RENTANG_OBS[w]}`}
                   onClick={() => setWindowTime(w)}
                   className={`min-h-[44px] sm:min-h-[32px] px-3 py-1 rounded-inner text-xs font-semibold transition-colors cursor-pointer ${
                     windowTime === w
@@ -405,7 +413,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
                       : 'text-text-secondary hover:text-text-primary'
                   }`}
                 >
-                  {w}
+                  {LABEL_RENTANG_OBS[w]}
                 </button>
               ))}
             </div>
@@ -762,7 +770,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
               // terukur, bukan "belum ada data".
               <p className="text-xs text-text-muted py-6 text-center">Data breakdown belum dapat dimuat.</p>
             ) : breakdowns.length === 0 ? (
-              <p className="text-xs text-text-muted py-6 text-center">Belum ada data breakdown untuk kategori ini.</p>
+              <p className="text-xs text-text-muted py-6 text-center">Belum ada data rincian untuk kategori ini.</p>
             ) : (
               breakdowns.map((item) => {
                 const labelIrisan = item.name || item.id || LABEL_IRISAN_KOSONG[breakdownBy];

@@ -276,7 +276,7 @@ export const RoutingRules: React.FC = () => {
   return (
     <div className="space-y-6">
       <PageHeader
-        description="Atur aturan pemilihan penyedia per model dan pantau circuit breaker yang memutus rute saat penyedia gagal."
+        description="Atur aturan pemilihan penyedia per model dan pantau pemutus sirkuit yang memutus rute saat penyedia gagal."
         actions={
           <Button
             variant="primary"

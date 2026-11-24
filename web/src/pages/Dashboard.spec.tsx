@@ -351,7 +351,7 @@ describe('Dashboard Page — Modularity & Integration Spec', () => {
     });
 
     // Switch time window ke 7d
-    const window7dBtn = screen.getByRole('button', { name: 'Rentang waktu 7d' });
+    const window7dBtn = screen.getByRole('button', { name: 'Rentang waktu 7 Hari' });
     fireEvent.click(window7dBtn);
 
     await waitFor(() => {
@@ -366,13 +366,13 @@ describe('Dashboard Page — Modularity & Integration Spec', () => {
       expect(screen.getByText('Panduan Cepat Memulai Route-X')).toBeInTheDocument();
     });
 
-    // Klik resep Asisten Coding
-    const codingRecipeBtn = screen.getByRole('button', { name: /Asisten Coding/i });
+    // Klik resep Asisten Kode
+    const codingRecipeBtn = screen.getByRole('button', { name: /Asisten Kode/i });
     fireEvent.click(codingRecipeBtn);
 
     // Modal terbuka
     expect(
-      screen.getByText(/Resep: Hubungkan Asisten Coding/i)
+      screen.getByText(/Resep: Hubungkan Asisten Kode/i)
     ).toBeInTheDocument();
     expect(screen.getByText(/Dua-Protokol/i)).toBeInTheDocument();
 
@@ -461,9 +461,9 @@ describe('Dashboard Page — Modularity & Integration Spec', () => {
       expect(screen.getByText(/Gateway Tidak Tersedia/i)).toBeInTheDocument();
     });
 
-    // Versi lama merender "0 permintaan · 0.0% err" hijau dari summary
+    // Versi lama merender "0 permintaan · 0.0% galat" hijau dari summary
     // null — angka karangan yang tampak seperti keadaan sehat.
-    expect(screen.queryByText('0.0% err')).not.toBeInTheDocument();
+    expect(screen.queryByText('0.0% galat')).not.toBeInTheDocument();
     expect(screen.getByText(/Gagal dimuat — periksa koneksi lalu muat ulang\./)).toBeInTheDocument();
     expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(4);
   });
@@ -630,7 +630,7 @@ describe('Dashboard Page — Modularity & Integration Spec', () => {
     await waitFor(() => {
       expect(screen.getByText('Memuat data…')).toBeInTheDocument();
     });
-    expect(screen.queryByText('0.0% err')).not.toBeInTheDocument();
+    expect(screen.queryByText('0.0% galat')).not.toBeInTheDocument();
   });
 
   it('W2-11: poll gagal sesudah data tampil → PenandaDataTerakhir standar bercap waktu keberhasilan terakhir', async () => {

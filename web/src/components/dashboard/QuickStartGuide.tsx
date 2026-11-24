@@ -392,7 +392,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
               <div className="flex items-center justify-between mb-1">
                 <span className="text-xs font-medium text-text-primary group-hover:text-white transition-colors inline-flex items-center gap-1.5">
                   <Wrench className="w-3.5 h-3.5 text-text-muted" aria-hidden="true" />
-                  Asisten Coding
+                  Asisten Kode
                 </span>
                 <span className="text-[11px] px-1.5 py-0.5 rounded bg-bg-surface-2 text-text-secondary border border-border-hover/60 font-mono">
                   Claude / Codex
@@ -433,7 +433,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
                   Anti-Gangguan
                 </span>
                 <span className="text-[11px] px-1.5 py-0.5 rounded bg-bg-surface-2 text-text-secondary border border-border-hover/60 font-mono">
-                  Auto Failover
+                  Failover Otomatis
                 </span>
               </div>
               <p className="text-[11px] text-text-secondary leading-relaxed">
@@ -450,7 +450,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
         onClose={() => setSelectedRecipe(null)}
         title={
           selectedRecipe === 'coding'
-            ? 'Resep: Hubungkan Asisten Coding (Claude Code / Cline / Codex)'
+            ? 'Resep: Hubungkan Asisten Kode (Claude Code / Cline / Codex)'
             : selectedRecipe === 'budget'
             ? 'Resep: Hemat Biaya Inferensi Hingga 90%'
             : 'Resep: Anti-Gangguan dengan Auto-Failover Multi-Provider'

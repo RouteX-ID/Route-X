@@ -562,7 +562,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                   fitur Escape; petunjuk panah/Enter tetap. */}
             </div>
             <span className="font-mono text-text-secondary font-medium text-[10px] tracking-wide">
-              Route-X Spotlight
+              Palet Perintah Route-X
             </span>
           </div>
         </div>

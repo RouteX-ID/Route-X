@@ -139,10 +139,10 @@ export const PerformanceMetricsRibbon: React.FC<PerformanceMetricsRibbonProps> =
         <span className={labelKelas}>Total Permintaan</span>
         <div className={nilaiKelas} title={formatAngka(summary?.total_requests ?? 0)}>{formatAngka(summary?.total_requests ?? 0)}</div>
         <div className={subKelas}>
-          <span>{formatAngka(summary?.success_requests ?? 0)} ok</span>
+          <span>{formatAngka(summary?.success_requests ?? 0)} berhasil</span>
           <span aria-hidden="true"> · </span>
           <span className={adaPermintaan ? (isHealthyError ? 'text-emerald-400' : 'text-rose-400') : 'text-text-muted'}>
-            {adaPermintaan ? `${formatPersen(errorRate)} err` : 'err —'}
+            {adaPermintaan ? `${formatPersen(errorRate)} galat` : 'galat —'}
           </span>
         </div>
       </div>
@@ -152,7 +152,7 @@ export const PerformanceMetricsRibbon: React.FC<PerformanceMetricsRibbonProps> =
         <span className={labelKelas}>Total Token</span>
         <div className={nilaiKelas} title={formattedTokens}>{formattedTokens}</div>
         <div className={subKelas}>
-          In: {formatToken(summary?.prompt_tokens ?? 0)} · Out:{' '}
+          Masuk: {formatToken(summary?.prompt_tokens ?? 0)} · Keluar:{' '}
           {formatToken(summary?.completion_tokens ?? 0)}
         </div>
       </div>

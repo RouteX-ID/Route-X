@@ -76,13 +76,13 @@ export const ProviderHealthMatrix: React.FC<ProviderHealthMatrixProps> = ({
       {providers.length === 0 ? (
         providersTerukur ? (
           <div className="py-8 text-center text-xs text-text-muted space-y-2">
-            <p>Belum ada provider upstream yang terdaftar.</p>
+            <p>Belum ada penyedia upstream yang terdaftar.</p>
             <button
               type="button"
               onClick={() => onNavigate('/upstreams/providers')}
-              className="text-text-secondary hover:text-white hover:underline font-medium cursor-pointer inline-flex items-center gap-1 min-h-[28px] px-1"
+              className="text-text-secondary hover:text-white hover:underline font-medium cursor-pointer inline-flex items-center gap-1 min-h-[44px] sm:min-h-[28px] px-1"
             >
-              <span>Tambahkan provider sekarang</span>
+              <span>Tambahkan penyedia sekarang</span>
               <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
           </div>

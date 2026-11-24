@@ -176,7 +176,7 @@ describe('Q-04 — format en-US lolos → formatter terpusat', () => {
     expect(screen.queryByText('100,000')).toBeNull();
   });
 
-  it('ribbon Dasbor: persen galat desimal koma "55,0% err"', () => {
+  it('ribbon Dasbor: persen galat desimal koma "55,0% galat"', () => {
     const ringkasan = {
       window: '24h',
       total_requests: 20,
@@ -192,8 +192,8 @@ describe('Q-04 — format en-US lolos → formatter terpusat', () => {
       p95_latency_ms: 300,
     } as ObservabilitySummary;
     render(<PerformanceMetricsRibbon summary={ringkasan} />);
-    expect(screen.getByText(/55,0% err/)).toBeInTheDocument();
-    expect(screen.queryByText(/55\.0% err/)).toBeNull();
+    expect(screen.getByText(/55,0% galat/)).toBeInTheDocument();
+    expect(screen.queryByText(/55\.0% galat/)).toBeNull();
   });
 
   it('penjaga sumber: tidak ada lagi toLocaleString() polos / toFixed persen / satuan Inggris', () => {

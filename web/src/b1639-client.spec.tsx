@@ -217,7 +217,7 @@ describe('B-1639 (render): halaman Client', () => {
     expect(await screen.findByText(/tersalin ke mesin lain/)).toBeInTheDocument();
     expect(screen.getByText('Kunci Khusus Perangkat')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Buat Kunci Baru/ })).toBeInTheDocument();
-    expect(screen.queryByText(/Paket Setup untuk/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Paket Penyiapan untuk/)).not.toBeInTheDocument();
   });
 
   it('buat kunci baru: create terpanggil scope inference; paket setup memakai raw_key', async () => {
@@ -234,7 +234,7 @@ describe('B-1639 (render): halaman Client', () => {
         scopes: ['inference'],
       });
     });
-    expect(await screen.findByText(/Paket Setup untuk "Laptop Arpay"/)).toBeInTheDocument();
+    expect(await screen.findByText(/Paket Penyiapan untuk "Laptop Arpay"/)).toBeInTheDocument();
     expect(screen.getByText('Ekspor Cepat Terminal Laptop')).toBeInTheDocument();
     // Perintah satu-baris membawa nilai mentah kunci yang baru dibuat.
     expect(screen.getByText(/ROUTEX_API_KEY="sk_test_RAWBARU123"/)).toBeInTheDocument();

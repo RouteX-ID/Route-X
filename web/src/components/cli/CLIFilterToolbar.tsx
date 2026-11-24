@@ -118,7 +118,7 @@ export const CLIFilterToolbar: React.FC<CLIFilterToolbarProps> = ({
           <Search className="w-4 h-4 absolute left-3 top-2.5 text-text-muted" />
           <input
             type="text"
-            aria-label="Cari tool CLI"
+            aria-label="Cari alat CLI"
             placeholder="Cari CLI…"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}

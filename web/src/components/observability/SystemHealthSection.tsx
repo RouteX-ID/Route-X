@@ -87,7 +87,7 @@ export const SystemHealthSection: React.FC<SystemHealthSectionProps> = ({ onNavi
     { id: 'core-engine', name: 'Inti Gateway & Proksi HTTP', category: 'Sistem Inti', status: 'unknown', details: 'Belum diuji — jalankan Uji Langsung' },
     { id: 'response-cache', name: 'Mesin Cache Respons Redis', category: 'Cache & Memori', status: 'unknown', details: 'Belum diuji — jalankan Uji Langsung' },
     { id: 'db-pool', name: 'Basis Data & Pool PostgreSQL', category: 'Persistensi', status: 'unknown', details: 'Belum diuji — jalankan Uji Langsung' },
-    { id: 'circuit-breakers', name: 'Circuit Breaker Upstream', category: 'Keandalan', status: 'unknown', details: 'Belum diuji — jalankan Uji Langsung' },
+    { id: 'circuit-breakers', name: 'Pemutus Sirkuit Upstream', category: 'Keandalan', status: 'unknown', details: 'Belum diuji — jalankan Uji Langsung' },
     { id: 'supervisor-workers', name: 'Supervisor Pekerja Latar', category: 'Pekerja', status: 'unknown', details: 'Belum diuji — jalankan Uji Langsung' },
   ]);
 
@@ -229,7 +229,7 @@ export const SystemHealthSection: React.FC<SystemHealthSectionProps> = ({ onNavi
         },
         {
           id: 'circuit-breakers',
-          name: 'Circuit Breaker Upstream',
+          name: 'Pemutus Sirkuit Upstream',
           category: 'Keandalan',
           status: !healthTersedia ? 'unknown' : hasUnhealthyProviders ? 'degraded' : 'healthy',
           details: !healthTersedia

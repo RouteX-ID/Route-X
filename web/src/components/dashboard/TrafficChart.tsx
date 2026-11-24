@@ -19,6 +19,14 @@ import {
   formatWaktuSingkat,
 } from '../../lib/formatWaktu';
 
+// B-1666: label rentang waktu Bahasa Indonesia untuk kunci API.
+const LABEL_RENTANG: Record<'1h' | '6h' | '24h' | '7d', string> = {
+  '1h': '1 Jam',
+  '6h': '6 Jam',
+  '24h': '24 Jam',
+  '7d': '7 Hari',
+};
+
 export interface TrafficChartProps {
   series: TimeSeriesPoint[];
   metricType: 'requests' | 'latency' | 'tokens';
@@ -230,14 +238,14 @@ export const TrafficChart: React.FC<TrafficChartProps> = ({
                 type="button"
                 onClick={() => setTimeWindow(w)}
                 aria-pressed={timeWindow === w}
-                aria-label={`Rentang waktu ${w}`}
+                aria-label={`Rentang waktu ${LABEL_RENTANG[w]}`}
                 className={`px-2 py-1 min-h-[28px] inline-flex items-center rounded whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-accent cursor-pointer ${
                   timeWindow === w
                     ? 'bg-bg-surface-2 text-accent-text font-medium border border-accent/30'
                     : 'text-text-secondary hover:text-white'
                 }`}
               >
-                {w}
+                {LABEL_RENTANG[w]}
               </button>
             ))}
           </div>

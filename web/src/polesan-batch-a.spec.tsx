@@ -128,7 +128,7 @@ describe('P-02: kendali tersegmentasi Dasbor dua baris di bawah 480px', () => {
     expect(grup.className).toContain('min-[480px]:flex-row');
 
     const btnMetrik = screen.getByRole('button', { name: 'Permintaan' });
-    const btn7d = screen.getByRole('button', { name: 'Rentang waktu 7d' });
+    const btn7d = screen.getByRole('button', { name: 'Rentang waktu 7 Hari' });
     // Dua baris berbeda: induk langsung kedua tombol tidak sama.
     expect(btnMetrik.parentElement).not.toBe(btn7d.parentElement);
     expect(btn7d.className).toContain('whitespace-nowrap');

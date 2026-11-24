@@ -131,7 +131,7 @@ describe('B-1079: kategori pemeriksa + lencana ringkasan SystemHealthSection', (
       'Inti Gateway & Proksi HTTP',
       'Mesin Cache Respons Redis',
       'Basis Data & Pool PostgreSQL',
-      'Circuit Breaker Upstream',
+      'Pemutus Sirkuit Upstream',
       'Supervisor Pekerja Latar',
     ]) {
       expect(src.split(`name: '${nama}'`).length - 1).toBe(2);

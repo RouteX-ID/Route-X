@@ -18,7 +18,7 @@ import type { Model, Provider, RoutingRule } from './types';
 // (ToastProvider & FocusTrap nyata, tanpa mock).
 // Yang TIDAK disentuh ikut dikunci sebagai penjaga: mekanisme live
 // region B-1066 (role="status" Observability), "flagship" QuickStartGuide
-// (jatah B-1086 pekerja MR-1), lencana "Auto Failover", kutipan
+// (jatah B-1086 pekerja MR-1), lencana "Failover Otomatis", kutipan
 // "Create API key" + "Client ID / Secret" ProviderIcons, chip
 // "429/5xx Failover" RuleCard, dan deskripsi preset ProviderIcons :111
 // (data mati, jatah B-1089 pekerja MR-1). Pengenal kode (liveTestLatency,
@@ -163,7 +163,7 @@ describe('B-1099: prosa resep QuickStartGuide berbahasa Indonesia', () => {
     expect(src).toContain('pemulihan otomatis');
   });
 
-  it('penjaga: "flagship" sudah diganti "model unggulan" oleh B-1086 (!159, mendarat) + lencana "Auto Failover" tetap', () => {
+  it('penjaga: "flagship" sudah diganti "model unggulan" oleh B-1086 (!159, mendarat) + lencana "Failover Otomatis" tetap', () => {
     const src = baca('components/dashboard/QuickStartGuide.tsx');
     // B-1086 (MR-1 !159) mendarat sebelum rebase putaran-1: "model flagship"
     // → "model unggulan" (2 situs). Penjaga ini kini mengunci hasil !159,
@@ -171,7 +171,7 @@ describe('B-1099: prosa resep QuickStartGuide berbahasa Indonesia', () => {
     expect(src).not.toContain('model flagship');
     expect(src).not.toContain('flagship');
     expect(src).toContain('model unggulan');
-    expect(src).toContain('Auto Failover');
+    expect(src).toContain('Failover Otomatis');
   });
 });
 
