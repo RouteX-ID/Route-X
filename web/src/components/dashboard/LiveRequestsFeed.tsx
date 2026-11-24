@@ -181,7 +181,7 @@ export const LiveRequestsFeed: React.FC<LiveRequestsFeedProps> = ({
         <button
           type="button"
           onClick={() => onNavigate('/requests')}
-          className="w-full py-1.5 text-center text-xs text-accent-text hover:text-white font-medium rounded-md transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+          className="w-full py-1.5 min-h-[44px] sm:min-h-[32px] text-center text-xs text-accent-text hover:text-white font-medium rounded-md transition-colors cursor-pointer flex items-center justify-center gap-1.5"
         >
           <span>Inspeksi Seluruh Jejak Audit Permintaan</span>
           <ExternalLink className="w-3 h-3 text-text-muted" aria-hidden="true" />

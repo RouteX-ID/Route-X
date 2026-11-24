@@ -54,7 +54,7 @@ describe('B-1667: label & permukaan', () => {
   it('BackupTab: label Segarkan Status tampil di semua lebar + self-start ponsel', () => {
     const s = baca('components/settings/BackupTab.tsx');
     expect(s).not.toContain('hidden sm:inline">Segarkan Status');
-    expect(s).toContain('self-start sm:self-auto');
+    expect(s).toContain('self-start md:self-auto');
   });
 
   it('Dasbor: kepala panel Runtime Telemetri Gateway px-3 di ponsel', () => {

@@ -73,8 +73,8 @@ describe('B-1660: padding ganda Card hilang (padding hanya di badan)', () => {
     // className={cn(...)} tidak tercakup kedua pola (kutip/template
     // literal saja). Kedua pola itu tidak dipakai pemakai <Card>
     // saat ini — sensus manual PR #15/#16 membuktikannya.
-    const polaKutip = /<Card\b[^>]*className="[^"]*\b(?:p|px|py|pt|pb|pl|pr|sm:p|sm:px|sm:py|sm:pt|sm:pb|md:p|md:px|md:py|lg:p|lg:px|lg:py|xl:p|xl:px|xl:py)-\d/;
-    const polaTemplate = /<Card\b[^>]*className=\{`[^`]*\b(?:p|px|py|pt|pb|pl|pr|sm:p|sm:px|sm:py|sm:pt|sm:pb|md:p|md:px|md:py|lg:p|lg:px|lg:py|xl:p|xl:px|xl:py)-\d/;
+    const polaKutip = /<Card\b[^>]*className="[^"]*\b(?:(?:max-)?(?:sm|md|lg|xl|2xl):)?p[xytrblse]?-(?:\d|\[)/;
+    const polaTemplate = /<Card\b[^>]*className=\{`[^`]*\b(?:(?:max-)?(?:sm|md|lg|xl|2xl):)?p[xytrblse]?-(?:\d|\[)/;
     const pelanggar: string[] = [];
     for (const rel of kumpulkanTsx(AKAR_SRC)) {
       const s = baca(rel);
@@ -93,9 +93,11 @@ describe('B-1660: padding ganda Card hilang (padding hanya di badan)', () => {
     expect(baca('components/common/Card.tsx')).toContain("cn('p-3 sm:p-5', bodyClassName)");
   });
 
-  it('CircuitBreakersPanel: blok status + kartu breaker p-3 sm:p-5, Segarkan 44px', () => {
+  it('CircuitBreakersPanel: blok status rata berpemisah (B-1668), kartu breaker p-3 sm:p-5, Segarkan 44px', () => {
     const s = baca('components/routing/CircuitBreakersPanel.tsx');
-    expect(s).toContain('p-3 sm:p-5 rounded-xl bg-bg-surface-2/60');
+    // B-1668: blok status tidak lagi kotak berbingkai di dalam panel.
+    expect(s).not.toContain('rounded-xl bg-bg-surface-2/60');
+    expect(s).toContain('pt-3 sm:pt-4 border-t border-border/40');
     expect(s).toContain('p-3 sm:p-5 rounded-xl border flex flex-col');
     expect(s).toContain('min-h-[44px] sm:min-h-[34px]');
   });

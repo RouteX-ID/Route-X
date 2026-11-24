@@ -272,7 +272,7 @@ describe('B-1208/L-06 — tombol SystemHealthSection melewati penjaga (d)', () =
     expect(window.location.hash).toBe('#/');
 
     fireEvent.click(
-      screen.getByRole('button', { name: /Status & konfigurasi circuit breaker lengkap ada di Routing/ }),
+      screen.getByRole('button', { name: /Status & konfigurasi pemutus sirkuit lengkap ada di Perutean & Failover/ }),
     );
     expect(onNavigate).toHaveBeenCalledWith('/gateway/routing');
     expect(window.location.hash).toBe('#/');

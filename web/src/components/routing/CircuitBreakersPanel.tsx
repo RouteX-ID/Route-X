@@ -231,7 +231,7 @@ export const CircuitBreakersPanel: React.FC<CircuitBreakersPanelProps> = ({
 
         {/* Body: Unknown / Healthy State vs Tripped State */}
         {tampilNetral ? (
-          <div className="p-3 sm:p-5 rounded-xl bg-bg-surface-2/60 border border-border/40">
+          <div className="pt-3 sm:pt-4 border-t border-border/40">
             <h4 className="text-xs font-bold text-text-primary">
               {isBreakersLoading ? 'Memuat status sirkuit…' : 'Status sirkuit tidak tersedia'}
             </h4>
@@ -242,7 +242,7 @@ export const CircuitBreakersPanel: React.FC<CircuitBreakersPanelProps> = ({
             </p>
           </div>
         ) : breakers.length === 0 || totalAbnormalBreakers === 0 ? (
-          <div className="p-3 sm:p-5 rounded-xl bg-bg-surface-2/60 border border-border/40 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+          <div className="pt-3 sm:pt-4 border-t border-border/40 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
             <div className="flex items-start gap-3">
               <div className="p-2 rounded-lg bg-emerald-500/10 text-emerald-400 flex-shrink-0 mt-0.5">
                 <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
