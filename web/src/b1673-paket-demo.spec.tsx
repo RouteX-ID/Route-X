@@ -92,6 +92,10 @@ describe('B-1673: logika tampilan jujur', () => {
     expect(s).toContain("status !== 'Dicabut'");
     expect(s).toContain("status === 'Dicabut' ? 'Hapus Permanen' : 'Cabut'");
     expect(s).toContain('Hapus Permanen Kunci Klien?');
+    // Putaran review PR #21 ketiga: pesan galat juga dibedakan
+    // per aksi (jalur Hapus Permanen tidak berkata "mencabut").
+    expect(s).toContain('Gagal menghapus catatan kunci: ');
+    expect(s).toContain("sudahDicabut ? 'Gagal Menghapus' : 'Gagal Mencabut'");
     expect(s).not.toContain('Laptop Arpay');
     expect(s).toContain('Laptop Pribadi');
   });

@@ -264,3 +264,43 @@ describe('B-1673 (render): kartu Client berstatus Dicabut', () => {
     expect(screen.queryByRole('button', { name: 'Cabut' })).toBeNull();
   });
 });
+
+describe('B-1673 (render): klik Hapus Permanen pada kartu Dicabut', () => {
+  const kunciCabut: APIKey = {
+    ...KUNCI_LAMA,
+    id: 'k-cabut',
+    name: 'Kunci Cabut Uji',
+    status: 'revoked',
+    revoked_at: '2026-11-20T00:00:00Z',
+  } as APIKey;
+
+  it('jalur sukses: remove terpanggil untuk kunci itu, kartu hilang sesudah muat ulang', async () => {
+    vi.mocked(api.apiKeys.listAll)
+      .mockResolvedValueOnce({ items: [kunciCabut] })
+      .mockResolvedValue({ items: [] });
+    render(<Client />);
+    expect(await screen.findByText('Kunci Cabut Uji')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Hapus Permanen/ }));
+    await waitFor(() => {
+      expect(vi.mocked(api.apiKeys.remove)).toHaveBeenCalledWith('k-cabut');
+    });
+    await waitFor(() => {
+      expect(screen.queryByText('Kunci Cabut Uji')).toBeNull();
+    });
+  });
+
+  it('jalur gagal: remove menolak -> kartu tetap tampil (pesan galat jalur hapus)', async () => {
+    vi.mocked(api.apiKeys.listAll).mockResolvedValue({ items: [kunciCabut] });
+    vi.mocked(api.apiKeys.remove).mockRejectedValueOnce(new Error('server sibuk'));
+    render(<Client />);
+    expect(await screen.findByText('Kunci Cabut Uji')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Hapus Permanen/ }));
+    await waitFor(() => {
+      expect(vi.mocked(api.apiKeys.remove)).toHaveBeenCalledWith('k-cabut');
+    });
+    expect(screen.getByText('Kunci Cabut Uji')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /Hapus Permanen/ }),
+    ).toBeInTheDocument();
+  });
+});

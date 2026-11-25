@@ -9,7 +9,7 @@ import { copyTextToClipboard } from '../../utils/clipboard';
 import { formatUSD } from '../../utils/money';
 import { labelStatusBiaya, labelModel } from '../../lib/labelStatus';
 import { formatTanggal, formatWaktu, formatDurasiMs } from '../../lib/formatWaktu';
-import { formatAngka } from '../../lib/formatToken';
+import { formatAngka, formatPersen } from '../../lib/formatToken';
 import type { RequestLog, RequestEvent, RequestPayload } from '../../types';
 import {
   formatRawPayload,
@@ -386,7 +386,7 @@ export const RequestInspectorModal: React.FC<RequestInspectorModalProps> = ({
                   <div
                     key={idx}
                     style={{ width: `${pct}%`, minWidth: pct > 0 ? 2 : 0 }}
-                    title={`${ev.provider_id || ev.kind}: ${teksLatensiEvent(ev.latency_ms)} (${pct.toFixed(1)}% dari total durasi)`}
+                    title={`${ev.provider_id || ev.kind}: ${teksLatensiEvent(ev.latency_ms)} (${formatPersen(pct, 1)} dari total durasi)`}
                     className={`${WATERFALL_COLOR} hover:opacity-80 transition-all border-r border-black/30 first:rounded-l-full last:rounded-r-full`}
                   />
                 );

@@ -196,7 +196,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
 
   const formatYAxis = (val: number) => {
     if (metric === 'cost') return formatUSD(val, Number.isInteger(val) ? 0 : 4);
-    if (metric === 'latency') return `${val}ms`;
+    if (metric === 'latency') return `${formatDesimal(val, Number.isInteger(val) ? 0 : 1)}ms`;
     if (metric === 'error_rate') return `${formatDesimal(val, Number.isInteger(val) ? 0 : 2)}%`;
     if (metric === 'throughput') return `${formatDesimal(val, Number.isInteger(val) ? 0 : 2)}/dtk`;
     if (val >= 1000000) return `${formatDesimal(val / 1000000, 1)}M`;
