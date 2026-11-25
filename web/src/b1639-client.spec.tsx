@@ -242,3 +242,25 @@ describe('B-1639 (render): halaman Client', () => {
     expect(screen.getByText('Claude Code')).toBeInTheDocument();
   });
 });
+
+describe('B-1673 (render): kartu Client berstatus Dicabut', () => {
+  it('hanya "Hapus Permanen" yang tampil — Paket Penyiapan/Putar Kunci/Ubah hilang', async () => {
+    const kunciCabut: APIKey = {
+      ...KUNCI_LAMA,
+      id: 'k-cabut',
+      name: 'Kunci Cabut Uji',
+      status: 'revoked',
+      revoked_at: '2026-11-20T00:00:00Z',
+    } as APIKey;
+    vi.mocked(api.apiKeys.listAll).mockResolvedValue({ items: [kunciCabut] });
+    render(<Client />);
+    expect(await screen.findByText('Kunci Cabut Uji')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /Hapus Permanen/ }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Paket Penyiapan/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Putar Kunci/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Ubah' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Cabut' })).toBeNull();
+  });
+});

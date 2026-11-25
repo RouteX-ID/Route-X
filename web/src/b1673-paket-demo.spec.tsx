@@ -78,7 +78,11 @@ describe('B-1673: keterbacaan data (pemotongan & perusakan teks)', () => {
 describe('B-1673: logika tampilan jujur', () => {
   it('CLIApiKeyToolbar: chip sadar status — kunci dicabut/nonaktif tidak diklaim aktif', () => {
     const s = baca('components/cli/CLIApiKeyToolbar.tsx');
-    expect(s).toContain("k.status === 'revoked' || Boolean(k.revoked_at)");
+    // Putaran review PR #21: turunan kini statusChip empat keadaan
+    // yang mencerminkan statusKlien halaman Client persis.
+    expect(s).toContain("k.status === 'revoked' || k.revoked_at");
+    expect(s).toContain("'Kedaluwarsa'");
+    expect(s).toContain("k.status === 'disabled'");
     expect(s).toContain('sudah dicabut');
     expect(s).toContain('· {labelStatus}');
   });
@@ -167,15 +171,23 @@ describe('B-1673: format & bahasa (di luar keluarga keputusan B-1670)', () => {
 });
 
 describe('B-1673: standar terukur (fon >= 11px, sentuh >= 28px, palet)', () => {
-  it('tidak ada lagi text-[10px] pada seluruh berkas produksi .tsx', () => {
+  it('tidak ada ukuran font arbitrer < 11px pada berkas produksi (.ts + .tsx)', () => {
+    // Diperluas pada putaran review PR #21 butir 4: pola menangkap
+    // text-[0px] s.d. text-[10px] (bukan hanya literal text-[10px])
+    // dan cakupan meliputi berkas .ts helper selain .tsx.
+    const pola = /text-\[(?:[0-9]|10)px\]/;
     const langgar: string[] = [];
     const telusuri = (dir: string) => {
       for (const nama of readdirSync(dir)) {
         const p = join(dir, nama);
         if (statSync(p).isDirectory()) {
           telusuri(p);
-        } else if (nama.endsWith('.tsx') && !nama.includes('.spec.')) {
-          if (readFileSync(p, 'utf8').includes('text-[10px]')) langgar.push(p);
+        } else if (
+          (nama.endsWith('.tsx') || nama.endsWith('.ts')) &&
+          !nama.includes('.spec.') &&
+          !nama.endsWith('.d.ts')
+        ) {
+          if (pola.test(readFileSync(p, 'utf8'))) langgar.push(p);
         }
       }
     };

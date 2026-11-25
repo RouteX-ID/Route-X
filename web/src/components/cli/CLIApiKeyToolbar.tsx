@@ -105,15 +105,26 @@ export const CLIApiKeyToolbar: React.FC<CLIApiKeyToolbarProps> = ({
             <Key className="w-3 h-3 text-accent-text" /> Kunci Terdaftar di Sistem:
           </span>
           {registeredKeys.map((k) => {
-            // B-1673: status kunci diturunkan dari data yang sama
-            // seperti halaman Client (status/revoked_at/enabled).
-            // Sebelumnya SEMUA kunci — termasuk yang sudah dicabut —
-            // tampil sebagai chip aktif dan toast mengklaimnya
-            // "berstatus aktif"; kini chip nonaktif redup + berlabel
-            // status dan kliknya menjelaskan keadaan sebenarnya.
-            const dicabut = k.status === 'revoked' || Boolean(k.revoked_at);
-            const nonaktif = !dicabut && !k.enabled;
-            const labelStatus = dicabut ? 'Dicabut' : nonaktif ? 'Nonaktif' : null;
+            // B-1673: status kunci diturunkan PERSIS seperti
+            // statusKlien di halaman Client (status tersimpan
+            // active|disabled|revoked; "Kedaluwarsa" turunan dari
+            // expires_at lampau). Sebelumnya SEMUA kunci — termasuk
+            // yang sudah dicabut — tampil sebagai chip aktif dan
+            // toast mengklaimnya "berstatus aktif"; kini chip
+            // non-Aktif redup + berlabel status dan kliknya
+            // menjelaskan keadaan sebenarnya.
+            const statusChip: 'Aktif' | 'Nonaktif' | 'Dicabut' | 'Kedaluwarsa' =
+              k.status === 'revoked' || k.revoked_at
+                ? 'Dicabut'
+                : k.expires_at && new Date(k.expires_at).getTime() <= Date.now()
+                  ? 'Kedaluwarsa'
+                  : !k.enabled || k.status === 'disabled'
+                    ? 'Nonaktif'
+                    : 'Aktif';
+            const labelStatus = statusChip === 'Aktif' ? null : statusChip;
+            const dicabut = statusChip === 'Dicabut';
+            const kedaluwarsa = statusChip === 'Kedaluwarsa';
+            const nonaktif = statusChip === 'Nonaktif';
             return (
               <button
                 key={k.id}
@@ -123,6 +134,13 @@ export const CLIApiKeyToolbar: React.FC<CLIApiKeyToolbarProps> = ({
                     toast.info(
                       `Kunci "${k.name}" sudah dicabut (${k.masked_key}) dan tidak dapat dipakai lagi. Pilih kunci lain yang masih aktif.`,
                       'Kunci Sudah Dicabut',
+                    );
+                    return;
+                  }
+                  if (kedaluwarsa) {
+                    toast.info(
+                      `Kunci "${k.name}" sudah kedaluwarsa (${k.masked_key}) dan tidak dapat dipakai lagi. Pilih kunci lain yang masih aktif.`,
+                      'Kunci Kedaluwarsa',
                     );
                     return;
                   }
@@ -153,10 +171,20 @@ export const CLIApiKeyToolbar: React.FC<CLIApiKeyToolbarProps> = ({
                     : `Gunakan kunci ${k.name}`
                 }
               >
-                <span className="text-text-primary font-medium">{k.name}</span>
-                <span className="text-text-secondary">({k.masked_key})</span>
+                <span className={`font-medium ${labelStatus ? 'text-text-muted' : 'text-text-primary'}`}>{k.name}</span>
+                <span className={labelStatus ? 'text-text-muted' : 'text-text-secondary'}>({k.masked_key})</span>
                 {labelStatus && (
-                  <span className="font-sans font-semibold text-red-300/90">· {labelStatus}</span>
+                  <span
+                    className={`font-sans font-semibold ${
+                      statusChip === 'Dicabut'
+                        ? 'text-red-300/90'
+                        : statusChip === 'Kedaluwarsa'
+                          ? 'text-amber-300'
+                          : 'text-text-muted'
+                    }`}
+                  >
+                    · {labelStatus}
+                  </span>
                 )}
               </button>
             );

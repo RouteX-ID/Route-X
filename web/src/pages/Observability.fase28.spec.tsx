@@ -125,10 +125,10 @@ describe('Observability — gerbang db_pool / rasio cache / nol-trafik (B-615, B
     expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(1);
   });
 
-  it('B-616 kontrol: hits 3 + misses 1 → "75.0%" tampil', async () => {
+  it('B-616 kontrol: hits 3 + misses 1 → "75,0%" tampil', async () => {
     renderPage();
 
-    expect(await screen.findByText('75.0%')).toBeInTheDocument();
+    expect(await screen.findByText('75,0%')).toBeInTheDocument();
   });
 
   it('B-617: summary total_requests 0 → sel error-rate "—" + "belum ada permintaan terukur", BUKAN "0,00% Nominal"', async () => {

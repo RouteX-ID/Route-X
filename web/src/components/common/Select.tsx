@@ -354,7 +354,7 @@ export const Select: React.FC<SelectProps> = ({
   return (
     <div className={cn('relative text-left', widthClass, className)} ref={containerRef} onKeyDown={handleKeyDown}>
       {label && (
-        <label htmlFor={selectId} className={cn('block font-medium uppercase tracking-wider text-text-muted mb-1', variant === 'compact' ? 'text-[11px]' : 'text-[11px]')}>
+        <label htmlFor={selectId} className={cn('block font-medium uppercase tracking-wider text-text-muted mb-1', 'text-[11px]')}>
           {label} {required && <span className="text-status-error">*</span>}
         </label>
       )}

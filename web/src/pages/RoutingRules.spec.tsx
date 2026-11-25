@@ -466,3 +466,18 @@ describe('RoutingRules — reset breaker wajib konfirmasi (B-229)', () => {
     expect(confirmStore.panggilan).toMatchObject({ danger: true });
   });
 });
+
+// B-1673 (pola B-1665/B-1672): saat daftar kosong hanya CTA
+// EmptyState "Tambah Aturan Pertama" yang tampil; tombol header
+// "Tambah Aturan" (nama persis) tidak ikut dirender.
+describe('RoutingRules — CTA tunggal saat kosong (B-1673)', () => {
+  it('daftar kosong: header tanpa "Tambah Aturan", EmptyState dengan "Tambah Aturan Pertama"', async () => {
+    await renderHalaman([]);
+    expect(
+      screen.queryByRole('button', { name: 'Tambah Aturan' }),
+    ).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Tambah Aturan Pertama' }),
+    ).toBeInTheDocument();
+  });
+});

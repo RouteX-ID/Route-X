@@ -108,3 +108,29 @@ describe('AdvancedSettingsTab — CTA Tambah Parameter tunggal (B-1667)', () => 
     expect(onOpenCreateModal).toHaveBeenCalledTimes(1);
   });
 });
+
+// B-1673 (putaran review PR #21 butir 4): rujukan "di bagian
+// Setelan Terkelola di bawah" pada paragraf pembuka hanya tampil
+// bila seksi itu benar-benar dirender (managedSettings > 0).
+describe('AdvancedSettingsTab — rujukan Setelan Terkelola kondisional (B-1673)', () => {
+  it('tanpa setelan terkelola: rujukan TIDAK tampil', () => {
+    render(<AdvancedSettingsTab {...propsDasar} settings={[SETTING]} />);
+    expect(screen.queryByText(/di bagian Setelan Terkelola di bawah/)).toBeNull();
+  });
+
+  it('dengan setelan terkelola: rujukan tampil', () => {
+    const terkelola: RuntimeSettingItem = {
+      key: 'system:response_cache',
+      value: 'aktif',
+      description: 'Setelan terkelola uji',
+    };
+    render(
+      <AdvancedSettingsTab
+        {...propsDasar}
+        settings={[SETTING, terkelola]}
+        editValues={{ 'uji.b1667': 'nilai-uji', 'system:response_cache': 'aktif' }}
+      />,
+    );
+    expect(screen.getByText(/di bagian Setelan Terkelola di bawah/)).toBeInTheDocument();
+  });
+});

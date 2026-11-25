@@ -76,7 +76,7 @@ export const RateLimitCard: React.FC<RateLimitCardProps> = ({
           <div>
             <span className="block text-[11px] text-text-muted uppercase">Burst / Dtk</span>
             <span className="font-mono text-sm font-bold text-text-primary mt-0.5 block">
-              {rps > 0 ? `${rps}/s` : '∞'}
+              {rps > 0 ? `${rps}/dtk` : '∞'}
             </span>
           </div>
         </div>

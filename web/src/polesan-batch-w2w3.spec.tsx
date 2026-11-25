@@ -97,12 +97,15 @@ function rasio(fg: string, bg: string): number {
 }
 
 describe('W-03 — kontras petunjuk kunci tersamar di toolbar CLI', () => {
-  it('span masked_key memakai text-text-secondary, bukan text-text-muted', () => {
+  it('span masked_key memakai text-text-secondary pada chip aktif (muted hanya cabang non-Aktif)', () => {
     const src = baca('components/cli/CLIApiKeyToolbar.tsx');
     const baris = src.split('\n').find((b) => b.includes('masked_key') && b.includes('span'));
     expect(baris).toBeDefined();
-    expect(baris!).toContain('text-text-secondary');
-    expect(baris!).not.toContain('text-text-muted');
+    // B-1673 putaran 2: kelas kini kondisional per status chip —
+    // cabang Aktif WAJIB tetap text-text-secondary (niat W-03:
+    // kontras petunjuk kunci >= 4,5:1); text-text-muted hanya
+    // untuk chip Dicabut/Kedaluwarsa/Nonaktif yang memang redup.
+    expect(baris!).toContain("labelStatus ? 'text-text-muted' : 'text-text-secondary'");
   });
 
   it('angka terdokumentasi: #B9B9B9 di atas chip rgb(50,50,50) ≥ 4,5:1; #969696 < 4,5:1', () => {

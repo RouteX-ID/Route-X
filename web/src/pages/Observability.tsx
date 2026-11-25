@@ -73,8 +73,8 @@ type TooltipKartuObsProps = Partial<
 function formatNilaiTooltipObs(metrik: string, value: unknown): [string, string] {
   const num = Number(value);
   if (!Number.isFinite(num)) return [String(value ?? ''), LABEL_METRIK_GRAFIK[metrik] ?? metrik];
-  if (metrik === 'cost') return [`$${num.toFixed(4)}`, 'Biaya USD'];
-  if (metrik === 'latency') return [`${num.toFixed(1)} ms`, 'Latensi'];
+  if (metrik === 'cost') return [`$${formatDesimal(num, 4)}`, 'Biaya USD'];
+  if (metrik === 'latency') return [`${formatDesimal(num, 1)} ms`, 'Latensi'];
   if (metrik === 'tokens') return [`${formatAngka(num)}`, 'Total Token'];
   // B-1673: desimal id-ID (koma) lewat formatDesimal/formatPersen —
   // toFixed(2) lama mencetak "0.00"/"71.56%" bertitik di halaman
@@ -199,7 +199,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
     if (metric === 'latency') return `${val}ms`;
     if (metric === 'error_rate') return `${formatDesimal(val, Number.isInteger(val) ? 0 : 2)}%`;
     if (metric === 'throughput') return `${val}/dtk`;
-    if (val >= 1000000) return `${(val / 1000000).toFixed(1)}M`;
+    if (val >= 1000000) return `${formatDesimal(val / 1000000, 1)}M`;
     if (val >= 1000) return `${(val / 1000).toFixed(0)}k`;
     return String(val);
   };
@@ -340,7 +340,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
 
   // Cache Hit calculations
   const totalCacheReqs = (cacheStats?.hits ?? 0) + (cacheStats?.misses ?? 0);
-  const cacheHitRatio = totalCacheReqs > 0 ? (((cacheStats?.hits ?? 0) / totalCacheReqs) * 100).toFixed(1) : '0.0';
+  const cacheHitRatio = totalCacheReqs > 0 ? formatDesimal(((cacheStats?.hits ?? 0) / totalCacheReqs) * 100, 1) : '0,0';
 
   // Laju Permintaan per titik memakai lebar bucket NYATA dari jarak timestamp
   // series (backend: 1 jam untuk rentang <= 48 jam), bukan konstanta

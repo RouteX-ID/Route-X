@@ -305,9 +305,15 @@ export const Webhooks: React.FC = () => {
       <PageHeader
         description="Kelola endpoint webhook penerima notifikasi peristiwa gateway dan lihat riwayat pengirimannya."
         actions={
-          <Button variant="primary" size="sm" onClick={() => setIsCreateOpen(true)} icon={<Plus className="w-4 h-4" />}>
-            Buat Webhook
-          </Button>
+          // B-1673 (putaran review PR #21): pola B-1665 — saat daftar
+          // kosong, CTA EmptyState "Buat Webhook Pertama" adalah
+          // satu-satunya CTA primer; tombol header tampil lagi saat
+          // ada isi atau muat gagal.
+          webhooks.length > 0 || (!loading && error != null) ? (
+            <Button variant="primary" size="sm" onClick={() => setIsCreateOpen(true)} icon={<Plus className="w-4 h-4" />}>
+              Buat Webhook
+            </Button>
+          ) : undefined
         }
       />
 
