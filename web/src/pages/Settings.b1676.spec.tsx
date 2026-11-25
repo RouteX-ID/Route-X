@@ -147,6 +147,34 @@ describe('Settings — alur Reset Data (B-1676)', () => {
     });
   });
 
+  it('peringatan pendamping: toast.warn terpanggil dan umpan balik warning tetap menyebut berkas cadangan', async () => {
+    vi.mocked(api.system.backup.resetData).mockResolvedValue({
+      status: 'success',
+      scope: 'operasional',
+      backup_file: 'routex_reset_operasional_20261125_120000.sql.gz',
+      backup_size_bytes: 2048,
+      counts: { requests: 10 },
+      peringatan: 'Data berhasil direset, tetapi response cache gagal dikosongkan.',
+    });
+    render(<Settings />);
+    fireEvent.click(await screen.findByRole('button', { name: /Cadangan & Pemulihan/i }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Reset Operasional…' }));
+
+    const kolom = await screen.findByLabelText(/Ketik RESET untuk mengonfirmasi/);
+    fireEvent.change(kolom, { target: { value: 'RESET' } });
+    fireEvent.click(screen.getByRole('button', { name: /Ya, Reset Data Operasional/ }));
+
+    await waitFor(() => {
+      expect(mockToast.warn).toHaveBeenCalledWith(
+        'Data berhasil direset, tetapi response cache gagal dikosongkan.',
+        'Reset Selesai Dengan Peringatan',
+      );
+    });
+    expect(
+      await screen.findByText(/response cache gagal dikosongkan\. Cadangan pra-reset tersimpan di server sebagai routex_reset_operasional_20261125_120000\.sql\.gz/),
+    ).toBeInTheDocument();
+  });
+
   it('kegagalan API: umpan balik galat menetap di tab dan API tidak dipanggil ulang', async () => {
     vi.mocked(api.system.backup.resetData).mockRejectedValue(new Error('cadangan gagal ditulis'));
     render(<Settings />);

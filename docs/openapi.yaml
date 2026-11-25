@@ -6519,7 +6519,7 @@ paths:
         '403':
           $ref: "#/components/responses/403Forbidden"
         '409':
-          description: Konflik keadaan — restore lewat dashboard tidak didukung pada konfigurasi search_path kustom (code restore_not_supported, B-1547)
+          description: Konflik keadaan — restore lewat dashboard tidak didukung pada konfigurasi search_path kustom (code restore_not_supported, B-1547); atau mutasi basis data lain (reset/restore) sedang berjalan (code database_mutation_in_progress, B-1676)
           content:
             application/json:
               schema:
@@ -6538,15 +6538,21 @@ paths:
       description: |
         Menghapus data Route-X menurut lingkup yang dipilih: `operasional`
         (log permintaan, event, payload, agregat pemakaian, riwayat health
-        check, dan riwayat pengiriman webhook) atau `pabrik` (seluruh
-        entitas bisnis ikut terhapus; yang bertahan hanya akun admin,
-        settings, dan sesi berjalan milik eksekutor).
+        check, dan riwayat pengiriman webhook — ditambah penolkan akumulasi
+        yang merujuk riwayat itu: spent anggaran berjalan serta cuplikan
+        health/delivery terakhir pada providers/webhooks, yang hitungannya
+        dilaporkan pada field counts sebagai baris yang dinolkan) atau
+        `pabrik` (seluruh entitas bisnis ikut terhapus; yang bertahan hanya
+        akun admin, settings, dan sesi berjalan milik eksekutor).
 
         Sebelum penghapusan apa pun, server WAJIB menulis cadangan
         pg_dump (.sql.gz) ke direktori cadangan server; tanpa cadangan,
-        reset dibatalkan. Penghapusan berjalan dalam satu transaksi dan
-        tercatat di log audit. Konfirmasi berupa ketik-ulang harfiah
-        `RESET` pada field `confirmation`.
+        reset dibatalkan. Cadangan adalah potret saat reset dimulai —
+        baris yang masuk selama penulisan cadangan ikut terhapus tetapi
+        tidak termasuk di dalam cadangan. Penghapusan berjalan dalam
+        satu transaksi (hitungan counts dibaca di dalam transaksi yang
+        sama) dan tercatat di log audit. Konfirmasi berupa ketik-ulang
+        harfiah `RESET` pada field `confirmation`.
 
         Izin internal yang disyaratkan: `settings:write`.
       operationId: resetData
@@ -6573,7 +6579,7 @@ paths:
         '403':
           $ref: "#/components/responses/403Forbidden"
         '409':
-          description: Konflik keadaan — reset data lain sedang berjalan (code reset_in_progress, B-1676)
+          description: Konflik keadaan — mutasi basis data lain (reset atau restore) sedang berjalan (code database_mutation_in_progress, B-1676)
           content:
             application/json:
               schema:

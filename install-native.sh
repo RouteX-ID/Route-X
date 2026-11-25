@@ -790,7 +790,13 @@ chown routex:routex "$ROUTEX_HOME"
 chmod 755 "$ROUTEX_HOME"
 echo "   Direktori home pengguna layanan dipastikan ada: $ROUTEX_HOME (milik routex:routex)."
 mkdir -p /var/lib/route-x
-chown -R routex:routex "$INSTALL_DIR" /etc/routex /var/lib/route-x
+# Direktori cadangan server (B-1676): cadangan pra-reset Reset Data
+# ditulis proses layanan ke /var/lib/route-x/backups (utama) atau
+# /var/backups/routex (cadangan, lokasi yang sama dengan
+# scripts/ops/backup-db.sh) — keduanya wajib ada dan dimiliki routex,
+# kalau tidak fitur reset selalu batal di langkah cadangan.
+mkdir -p /var/backups/routex
+chown -R routex:routex "$INSTALL_DIR" /etc/routex /var/lib/route-x /var/backups/routex
 chmod 600 /etc/routex/routex.env
 
 # Pasang routex.service

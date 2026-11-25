@@ -78,6 +78,11 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+    # Direktori state aplikasi: cadangan pra-reset fitur Reset Data
+    # (B-1676) ditulis ke /var/lib/route-x/backups — tanpa volume ini
+    # dump pra-reset hilang setiap kontainer dibuat ulang.
+    volumes:
+      - routex_state:/var/lib/route-x
     logging: *default-logging
     networks:
       - routex-network
@@ -123,6 +128,7 @@ volumes:
   caddy_config:
   routex_pgdata:
   routex_redisdata:
+  routex_state:
 
 networks:
   routex-network:

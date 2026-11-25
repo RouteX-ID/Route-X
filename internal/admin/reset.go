@@ -24,8 +24,10 @@ import (
 //
 //   - "operasional": hanya data lalu lintas & pemakaian (permintaan,
 //     event, payload, agregat usage, riwayat health check, dan riwayat
-//     pengiriman webhook). Konfigurasi, entitas, pengguna, dan log
-//     audit TIDAK disentuh.
+//     pengiriman webhook), plus penolkan akumulasi yang merujuk
+//     riwayat itu (spent anggaran berjalan dan cuplikan health/
+//     delivery terakhir pada providers/webhooks). Konfigurasi,
+//     entitas, pengguna, dan log audit TIDAK dihapus.
 //   - "pabrik": seluruh entitas bisnis ikut dihapus (penyedia, model,
 //     kunci API, anggaran, aturan, webhook, pool egress, integrasi,
 //     larangan, sesi, dan log audit); yang dipertahankan hanya akun
@@ -115,35 +117,50 @@ var tabelResetPabrik = []string{
 	"audit_logs",
 }
 
-// kunciResetData mengunci fitur Reset Data di tingkat proses: reset
-// adalah operasi global terhadap satu basis data, jadi kuncinya
-// dibagi semua instans Handlers (bukan per-instans) — dan berupa
-// variabel paket, bukan field struct, supaya Handlers tetap bebas
-// disalin (metode String/LogValue-nya bereceiver nilai; field
-// sync.Mutex akan ditolak go vet sebagai copylocks).
-var kunciResetData sync.Mutex
+// kunciMutasiDatabase mengunci mutasi tingkat basis data (Reset Data
+// dan Restore Database) di tingkat proses: keduanya tidak boleh
+// berjalan bersamaan — restore menukar isi basis data sementara reset
+// menulis dump dan mengosongkan tabel, jadi tumpang tindih keduanya
+// bisa mengosongkan basis data yang baru saja dipulihkan (temuan
+// tinjauan PR #23). Kuncinya dibagi semua instans Handlers (bukan
+// per-instans) dan berupa variabel paket, bukan field struct, supaya
+// Handlers tetap bebas disalin (metode String/LogValue-nya bereceiver
+// nilai; field sync.Mutex akan ditolak go vet sebagai copylocks —
+// pola yang sama dengan kuotaCacheInitMu di kuota.go).
+var kunciMutasiDatabase sync.Mutex
 
 // dirCadanganServer adalah direktori berkas cadangan sisi server, urut
 // prioritas. Dipakai bersama oleh getBackupStatus (membaca cadangan
 // terakhir) dan reset data (menulis cadangan pra-reset). Variabel
 // paket — bukan konstanta — supaya test bisa mengarahkannya ke
 // direktori sementara.
-var dirCadanganServer = []string{"/var/backups/routex", "/var/backups"}
+//
+// Kandidat pertama adalah subdirektori direktori state aplikasi
+// (/var/lib/route-x): itulah satu-satunya lokasi yang DIJAMIN bisa
+// ditulis proses layanan pada kedua jalur pemasangan terdokumentasi —
+// unit systemd native (ReadWritePaths memuat /var/lib/route-x di bawah
+// ProtectSystem=strict, installer membuatnya dimiliki routex) dan
+// image Docker (direktori dibuat dimiliki uid layanan + volume
+// compose routex_state). /var/backups* dipertahankan sesudahnya demi
+// cadangan operator lama (scripts/ops/backup-db.sh menulis ke
+// /var/backups/routex sebagai root; unit systemd kini juga membuka
+// -/var/backups/routex untuk proses layanan).
+var dirCadanganServer = []string{"/var/lib/route-x/backups", "/var/backups/routex", "/var/backups"}
 
 // resetData menangani POST /api/admin/system/reset-data.
 func (h *Handlers) resetData(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
-	// Reset tidak boleh berjalan tumpang tindih — dua reset bersamaan
-	// (atau klik ganda yang lolos dari UI) berlomba pada cadangan dan
-	// transaksi yang sama. TryLock: yang kalah menerima 409 bernama,
-	// bukan menunggu diam-diam.
-	if !kunciResetData.TryLock() {
+	// Reset tidak boleh berjalan tumpang tindih dengan mutasi basis
+	// data lain (reset lain atau restore) — keduanya berlomba pada
+	// isi basis data yang sama. TryLock: yang kalah menerima 409
+	// bernama, bukan menunggu diam-diam.
+	if !kunciMutasiDatabase.TryLock() {
 		httpx.WriteError(w, r, http.StatusConflict, httpx.ErrTypeInvalidRequest,
-			"reset_in_progress", "reset data lain sedang berjalan; tunggu sampai selesai")
+			"database_mutation_in_progress", "mutasi basis data lain (reset atau restore) sedang berjalan; tunggu sampai selesai")
 		return
 	}
-	defer kunciResetData.Unlock()
+	defer kunciMutasiDatabase.Unlock()
 
 	var req ResetDataRequest
 	if err := decodeJSON(r, &req); err != nil {
@@ -178,24 +195,27 @@ func (h *Handlers) resetData(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Langkah 2: hitung dampak SEBELUM penghapusan (angka yang sama
-	// dilaporkan ke klien dan dicatat di audit — dihitung dari keadaan
-	// pra-reset, bukan sesudahnya).
-	hitungan, err := h.hitungDampakReset(ctx, req.Scope)
+	// Langkah 2: penghapusan atomik. Hitungan dampak dihitung DI
+	// DALAM transaksi yang sama, tepat sebelum penghapusan, jadi
+	// angka yang dilaporkan ke klien dan dicatat di audit adalah
+	// angka baris yang benar-benar terhapus/dinolkan oleh transaksi
+	// ini — bukan perkiraan dari keadaan sesaat sebelumnya (temuan
+	// tinjauan PR #23).
+	hitungan, err := h.jalankanReset(ctx, req.Scope, principal.SessionID)
 	if err != nil {
-		h.logger.ErrorContext(ctx, "reset data dibatalkan: gagal menghitung dampak",
-			slog.String("scope", req.Scope), slog.Any("err", err))
-		httpx.InternalError(w, r)
-		return
-	}
-
-	// Langkah 3: penghapusan atomik.
-	if err := h.jalankanReset(ctx, req.Scope, principal.SessionID); err != nil {
 		h.logger.ErrorContext(ctx, "reset data gagal; transaksi dibatalkan",
 			slog.String("scope", req.Scope), slog.Any("err", err))
 		httpx.InternalError(w, r)
 		return
 	}
+
+	// Langkah 3: batalkan cache kebijakan di memori. Tabel yang baru
+	// dikosongkan/dinolkan juga hidup sebagai salinan di memori
+	// gateway (aturan perutean, batas laju, filter konten, anggaran,
+	// harga, kuota OAuth) dengan TTL sampai 180 detik — tanpa
+	// invalidasi, instance tetap menyajikan keadaan pra-reset
+	// selama sisa TTL itu (temuan tinjauan PR #23).
+	h.batalkanCacheSesudahReset(ctx, req.Scope)
 
 	// Langkah 4: siram response cache. Data yang dirujuk jawaban
 	// tersimpan baru saja hilang; menyajikannya lagi sampai TTL habis
@@ -212,11 +232,11 @@ func (h *Handlers) resetData(w http.ResponseWriter, r *http.Request) {
 	}
 
 	metadata := map[string]any{
-		"scope":           req.Scope,
-		"backup_file":     namaCadangan,
-		"backup_size":     ukuranCadangan,
-		"counts":          hitungan,
-		"cache_flush_err": peringatanSiram != "",
+		"scope":              req.Scope,
+		"backup_file":        namaCadangan,
+		"backup_size":        ukuranCadangan,
+		"counts":             hitungan,
+		"cache_flush_failed": peringatanSiram != "",
 	}
 	h.writeAudit(ctx, r, "reset_data", "database", "all", metadata)
 
@@ -248,19 +268,35 @@ func (h *Handlers) buatCadanganPraReset(ctx context.Context, lingkup string) (st
 	}
 	args = append(args, dbName)
 
-	nama := fmt.Sprintf("routex_reset_%s_%s.sql.gz", lingkup, time.Now().UTC().Format("20060102_150405"))
+	// Nama berkas membawa sufiks acak (suffixAcak, pola backup.go):
+	// resolusi detik saja bisa bertabrakan antara dua reset berurutan,
+	// dan tabrakan tidak boleh diam-diam mengalihkan berkas ke
+	// direktori prioritas berikutnya (temuan tinjauan PR #23).
+	stempel := time.Now().UTC().Format("20060102_150405")
 
 	var berkas *os.File
-	var path string
+	var path, nama string
 	var errBuat error
+buat:
 	for _, dir := range dirCadanganServer {
-		if errBuat = os.MkdirAll(dir, 0o750); errBuat != nil {
+		if errBuat = os.MkdirAll(dir, 0o700); errBuat != nil {
 			continue
 		}
-		path = filepath.Join(dir, nama)
-		berkas, errBuat = os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o640)
-		if errBuat == nil {
-			break
+		for percobaan := 0; percobaan < 3; percobaan++ {
+			nama = fmt.Sprintf("routex_reset_%s_%s_%s.sql.gz", lingkup, stempel, suffixAcak())
+			path = filepath.Join(dir, nama)
+			// Izin 0600 mengikuti standar berkas cadangan proyek
+			// (scripts/ops/backup-db.sh, DISASTER_RECOVERY): dump
+			// memuat seluruh isi basis data.
+			berkas, errBuat = os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+			if errBuat == nil {
+				break buat
+			}
+			if !os.IsExist(errBuat) {
+				break // direktori ini tidak bisa dipakai; coba berikutnya
+			}
+			// Tabrakan nama di direktori yang sama: buat nama baru
+			// dan tetap di direktori ini, jangan berpindah diam-diam.
 		}
 	}
 	if berkas == nil {
@@ -304,9 +340,29 @@ func (h *Handlers) buatCadanganPraReset(ctx context.Context, lingkup string) (st
 	return nama, info.Size(), nil
 }
 
-// hitungDampakReset menghitung baris yang akan dihapus per tabel pada
-// lingkup yang diminta, dari keadaan saat ini.
-func (h *Handlers) hitungDampakReset(ctx context.Context, lingkup string) (map[string]int64, error) {
+// jalankanReset mengeksekusi penghapusan lingkup yang diminta dalam
+// satu transaksi dan mengembalikan hitungan dampaknya. Hitungan
+// dibaca di dalam transaksi yang sama, tepat sebelum penghapusan,
+// dengan predikat yang persis sama dengan penghapusannya — angka
+// yang dilaporkan adalah angka yang benar-benar dieksekusi transaksi
+// ini. sesiBerjalan adalah ID sesi aktor — pada lingkup pabrik sesi
+// itu satu-satunya yang dipertahankan supaya operator tidak
+// mengeluarkan dirinya sendiri di tengah aksi.
+//
+// Pada lingkup operasional, transaksi yang sama juga MENOLKAN
+// akumulasi yang merujuk riwayat yang baru dihapus (temuan tinjauan
+// PR #23): spent anggaran berjalan (anggaran period='total'
+// ber-action_on_exceed='block' akan terus memblokir dari pemakaian
+// yang riwayatnya sudah tidak ada) serta cuplikan health/delivery
+// terakhir pada providers/webhooks. Untuk ketiga tabel itu, hitungan
+// melaporkan baris yang akumulasinya dinolkan (bukan dihapus).
+func (h *Handlers) jalankanReset(ctx context.Context, lingkup, sesiBerjalan string) (map[string]int64, error) {
+	tx, err := h.pool.Begin(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("membuka transaksi reset: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
 	tabel := tabelResetOperasional
 	if lingkup == lingkupResetPabrik {
 		tabel = tabelResetPabrik
@@ -316,63 +372,101 @@ func (h *Handlers) hitungDampakReset(ctx context.Context, lingkup string) (map[s
 		var n int64
 		// Nama tabel berasal dari daftar tetap di atas — tidak pernah
 		// dari masukan pengguna — jadi interpolasi di sini aman.
-		if err := h.pool.QueryRow(ctx, "SELECT count(*) FROM "+nama).Scan(&n); err != nil {
+		if err := tx.QueryRow(ctx, "SELECT count(*) FROM "+nama).Scan(&n); err != nil {
 			return nil, fmt.Errorf("menghitung %s: %w", nama, err)
 		}
 		hitungan[nama] = n
 	}
+
 	if lingkup == lingkupResetPabrik {
 		var pengguna, sesi int64
-		if err := h.pool.QueryRow(ctx, `SELECT count(*) FROM users WHERE NOT is_admin`).Scan(&pengguna); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT count(*) FROM users WHERE NOT is_admin`).Scan(&pengguna); err != nil {
 			return nil, fmt.Errorf("menghitung pengguna non-admin: %w", err)
 		}
 		hitungan["users_non_admin"] = pengguna
-		if err := h.pool.QueryRow(ctx, `SELECT count(*) FROM sessions`).Scan(&sesi); err != nil {
-			return nil, fmt.Errorf("menghitung sesi: %w", err)
-		}
-		// Satu sesi dipertahankan (milik aktor); sisanya ikut terhapus.
-		if sesi > 0 {
-			sesi--
+		// Predikat yang sama persis dengan DELETE di bawah: sesi
+		// yang terhitung adalah sesi yang akan terhapus.
+		if err := tx.QueryRow(ctx, `SELECT count(*) FROM sessions WHERE id <> $1`, sesiBerjalan).Scan(&sesi); err != nil {
+			return nil, fmt.Errorf("menghitung sesi terhapus: %w", err)
 		}
 		hitungan["sessions"] = sesi
-	}
-	return hitungan, nil
-}
 
-// jalankanReset mengeksekusi penghapusan lingkup yang diminta dalam
-// satu transaksi. sesiBerjalan adalah ID sesi aktor — pada lingkup
-// pabrik sesi itu satu-satunya yang dipertahankan supaya operator
-// tidak mengeluarkan dirinya sendiri di tengah aksi.
-func (h *Handlers) jalankanReset(ctx context.Context, lingkup, sesiBerjalan string) error {
-	tx, err := h.pool.Begin(ctx)
-	if err != nil {
-		return fmt.Errorf("membuka transaksi reset: %w", err)
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-
-	if lingkup == lingkupResetPabrik {
 		if _, err := tx.Exec(ctx, "TRUNCATE "+strings.Join(tabelResetPabrik, ", ")+" RESTART IDENTITY CASCADE"); err != nil {
-			return fmt.Errorf("truncate lingkup pabrik: %w", err)
+			return nil, fmt.Errorf("truncate lingkup pabrik: %w", err)
 		}
 		// Keluarkan semua sesi lain (termasuk admin lain): reset
 		// pabrik adalah awal baru, tidak ada yang tetap masuk kecuali
 		// operator yang mengeksekusinya.
 		if _, err := tx.Exec(ctx, `DELETE FROM sessions WHERE id <> $1`, sesiBerjalan); err != nil {
-			return fmt.Errorf("menghapus sesi lain: %w", err)
+			return nil, fmt.Errorf("menghapus sesi lain: %w", err)
 		}
 		// CASCADE skema (sessions.user_id) membersihkan sesi milik
 		// pengguna yang terhapus; akun admin tidak disentuh.
 		if _, err := tx.Exec(ctx, `DELETE FROM users WHERE NOT is_admin`); err != nil {
-			return fmt.Errorf("menghapus pengguna non-admin: %w", err)
+			return nil, fmt.Errorf("menghapus pengguna non-admin: %w", err)
 		}
 	} else {
 		if _, err := tx.Exec(ctx, "TRUNCATE "+strings.Join(tabelResetOperasional, ", ")+" RESTART IDENTITY"); err != nil {
-			return fmt.Errorf("truncate lingkup operasional: %w", err)
+			return nil, fmt.Errorf("truncate lingkup operasional: %w", err)
 		}
+		// Nolkan akumulasi yang merujuk riwayat terhapus. Predikat
+		// WHERE membatasi pada baris yang sungguh berubah, jadi
+		// RowsAffected adalah hitungan jujur baris yang dinolkan.
+		tag, err := tx.Exec(ctx, `UPDATE budgets
+			SET spent_usd = 0, alerted_at = NULL, exceeded_alerted_at = NULL
+			WHERE spent_usd <> 0 OR alerted_at IS NOT NULL OR exceeded_alerted_at IS NOT NULL`)
+		if err != nil {
+			return nil, fmt.Errorf("menolkan akumulasi anggaran: %w", err)
+		}
+		hitungan["budgets"] = tag.RowsAffected()
+		tag, err = tx.Exec(ctx, `UPDATE providers
+			SET last_health_status = NULL, last_health_at = NULL, last_latency_ms = NULL, consecutive_failures = 0
+			WHERE last_health_status IS NOT NULL OR last_health_at IS NOT NULL OR last_latency_ms IS NOT NULL OR consecutive_failures <> 0`)
+		if err != nil {
+			return nil, fmt.Errorf("menolkan cuplikan health provider: %w", err)
+		}
+		hitungan["providers"] = tag.RowsAffected()
+		tag, err = tx.Exec(ctx, `UPDATE webhooks
+			SET last_delivery_at = NULL, last_delivery_status = NULL, consecutive_failures = 0
+			WHERE last_delivery_at IS NOT NULL OR last_delivery_status IS NOT NULL OR consecutive_failures <> 0`)
+		if err != nil {
+			return nil, fmt.Errorf("menolkan cuplikan delivery webhook: %w", err)
+		}
+		hitungan["webhooks"] = tag.RowsAffected()
 	}
 
 	if err := tx.Commit(ctx); err != nil {
-		return fmt.Errorf("commit transaksi reset: %w", err)
+		return nil, fmt.Errorf("commit transaksi reset: %w", err)
 	}
-	return nil
+	return hitungan, nil
+}
+
+// batalkanCacheSesudahReset membatalkan salinan kebijakan di memori
+// gateway yang sumbernya baru dikosongkan/dinolkan oleh reset.
+// Seluruhnya best-effort mengikuti pola invalidate* yang ada:
+// kegagalan invalidasi tidak membatalkan reset yang sudah COMMIT —
+// instance ini menyegarkan salinannya lewat TTL, dan siraman response
+// cache (langkah berikutnya di handler) adalah jalur bernama yang
+// kegagalannya dilaporkan ke operator.
+func (h *Handlers) batalkanCacheSesudahReset(ctx context.Context, lingkup string) {
+	// Anggaran berubah pada kedua lingkup (terhapus pada pabrik,
+	// spent-nya dinolkan pada operasional).
+	h.invalidateBudgets()
+	if lingkup != lingkupResetPabrik {
+		return
+	}
+	h.invalidateRules(ctx)
+	h.invalidateRateLimits()
+	h.invalidateContentFilters()
+	if h.priceCache != nil {
+		h.priceCache.Invalidate()
+	}
+	if h.kuotaCache != nil {
+		// Peta entri kuota per sesi OAuth: sesi-sesinya baru saja
+		// terhapus, jadi seluruh entri dibuang (pola pengambilan
+		// kuota membangunnya lagi dari keadaan baru).
+		h.kuotaCache.mu.Lock()
+		h.kuotaCache.entri = make(map[string]*entriKuota)
+		h.kuotaCache.mu.Unlock()
+	}
 }

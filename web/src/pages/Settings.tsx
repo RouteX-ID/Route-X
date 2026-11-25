@@ -289,6 +289,11 @@ export const Settings: React.FC = () => {
       const msg = getErrorMessage(err);
       toast.error('Gagal mereset data: ' + msg);
       setBackupFeedback({ type: 'error', message: 'Gagal mereset data: ' + msg });
+      // Modal ditutup saat gagal: pesan galat menetap dirender di tab
+      // di belakang scrim modal — membiarkan modal terbuka akan
+      // menyembunyikannya tepat saat operator paling membutuhkannya
+      // (temuan tinjauan PR #23).
+      setIsResetModalOpen(false);
     } finally {
       setIsResetting(false);
     }

@@ -41,9 +41,23 @@ func tanamDataReset(t *testing.T, env *testEnv) {
 		t.Fatalf("buat partisi requests: %v", err)
 	}
 	if _, err := env.pool.Exec(ctx, `
-		INSERT INTO providers (name, display_name, kind, base_url)
-		VALUES ('penyedia-uji-reset', 'Penyedia Uji Reset', 'openai', 'https://example.invalid/v1')`); err != nil {
+		INSERT INTO providers (name, display_name, kind, base_url, last_health_status, last_health_at, last_latency_ms, consecutive_failures)
+		VALUES ('penyedia-uji-reset', 'Penyedia Uji Reset', 'openai', 'https://example.invalid/v1', 'unhealthy', now(), 999, 3)`); err != nil {
 		t.Fatalf("tanam provider: %v", err)
+	}
+	// Anggaran berjalan dengan spent terakumulasi + webhook dengan
+	// cuplikan delivery terakhir: keduanya merujuk riwayat yang
+	// dihapus reset operasional, jadi akumulasi/cuplikannya wajib
+	// ikut dinolkan (temuan tinjauan PR #23).
+	if _, err := env.pool.Exec(ctx, `
+		INSERT INTO budgets (name, scope, period, limit_usd, spent_usd, alerted_at, exceeded_alerted_at)
+		VALUES ('Anggaran Uji Reset', 'global', 'total', 100, 42.5, now(), now())`); err != nil {
+		t.Fatalf("tanam anggaran: %v", err)
+	}
+	if _, err := env.pool.Exec(ctx, `
+		INSERT INTO webhooks (name, url, events, secret_ciphertext, encryption_key_id, masked_hint, last_delivery_at, last_delivery_status, consecutive_failures)
+		VALUES ('Webhook Uji Reset', 'https://example.invalid/hook', ARRAY['request.completed'], 'v1.1234.ciphertext', '1234', 'whsec_****1234', now(), 'failed', 2)`); err != nil {
+		t.Fatalf("tanam webhook: %v", err)
 	}
 	if _, err := env.pool.Exec(ctx, `
 		INSERT INTO api_keys (name, key_hash, key_prefix, last4, owner_user_id)
@@ -99,7 +113,10 @@ func TestResetDataOperasional(t *testing.T) {
 		t.Errorf("dto reset = %+v, mau status success + scope operasional", dto)
 	}
 	if dto.Counts["requests"] != 1 || dto.Counts["usage_daily"] != 1 {
-		t.Errorf("hitungan pra-reset = %v, mau requests=1 & usage_daily=1", dto.Counts)
+		t.Errorf("hitungan dampak = %v, mau requests=1 & usage_daily=1", dto.Counts)
+	}
+	if dto.Counts["budgets"] != 1 || dto.Counts["providers"] != 1 || dto.Counts["webhooks"] != 1 {
+		t.Errorf("hitungan penolkan akumulasi = %v, mau budgets=1, providers=1, webhooks=1", dto.Counts)
 	}
 
 	// Data operasional hilang, entitas bertahan.
@@ -136,6 +153,38 @@ func TestResetDataOperasional(t *testing.T) {
 	}
 	if !strings.Contains(string(isi), "penyedia-uji-reset") {
 		t.Errorf("isi cadangan tidak memuat data pra-reset (provider yang ditanam tidak ditemukan)")
+	}
+
+	// Akumulasi anggaran dinolkan (barisnya sendiri bertahan) dan
+	// cuplikan health/delivery terakhir dibersihkan.
+	var spentNol, terjaga, terlampaui bool
+	if err := env.pool.QueryRow(context.Background(),
+		`SELECT spent_usd = 0, alerted_at IS NOT NULL, exceeded_alerted_at IS NOT NULL FROM budgets WHERE name = 'Anggaran Uji Reset'`).
+		Scan(&spentNol, &terjaga, &terlampaui); err != nil {
+		t.Fatalf("baca anggaran sesudah reset: %v", err)
+	}
+	if !spentNol || terjaga || terlampaui {
+		t.Errorf("anggaran sesudah reset operasional: spentNol=%v alerted=%v exceeded=%v, mau spent 0 + kedua penanda NULL", spentNol, terjaga, terlampaui)
+	}
+	var statusHealth *string
+	var gagalProvider int
+	if err := env.pool.QueryRow(context.Background(),
+		`SELECT last_health_status, consecutive_failures FROM providers WHERE name = 'penyedia-uji-reset'`).
+		Scan(&statusHealth, &gagalProvider); err != nil {
+		t.Fatalf("baca provider sesudah reset: %v", err)
+	}
+	if statusHealth != nil || gagalProvider != 0 {
+		t.Errorf("cuplikan health provider sesudah reset: status=%v failures=%d, mau NULL + 0", statusHealth, gagalProvider)
+	}
+	var statusDelivery *string
+	var gagalWebhook int
+	if err := env.pool.QueryRow(context.Background(),
+		`SELECT last_delivery_status, consecutive_failures FROM webhooks WHERE name = 'Webhook Uji Reset'`).
+		Scan(&statusDelivery, &gagalWebhook); err != nil {
+		t.Fatalf("baca webhook sesudah reset: %v", err)
+	}
+	if statusDelivery != nil || gagalWebhook != 0 {
+		t.Errorf("cuplikan delivery webhook sesudah reset: status=%v failures=%d, mau NULL + 0", statusDelivery, gagalWebhook)
 	}
 
 	// Aksi tercatat di log audit.
@@ -269,6 +318,100 @@ func TestResetDataDitolakNonAdmin(t *testing.T) {
 	}
 	if n := hitungBaris(t, env, "providers"); n != 1 {
 		t.Errorf("providers berubah sesudah penolakan non-admin: %d, mau 1", n)
+	}
+}
+
+// TestResetDataKonkurensiDitolak mengunci kunci bersama
+// kunciMutasiDatabase: selama mutasi basis data lain berjalan
+// (disimulasikan dengan memegang kuncinya langsung), reset menjawab
+// 409 database_mutation_in_progress dan tidak menghapus apa pun.
+func TestResetDataKonkurensiDitolak(t *testing.T) {
+	env := setupTestEnv(t)
+	arahkanDirCadangan(t)
+	tanamDataReset(t, env)
+
+	klien := env.newClient(t)
+	klien.login(env.adminUser.Email, testPassword)
+
+	kunciMutasiDatabase.Lock()
+	res, _, mentah := kirimReset(t, klien, "operasional", "RESET")
+	kunciMutasiDatabase.Unlock()
+	if res.StatusCode != http.StatusConflict {
+		t.Fatalf("status reset saat mutasi lain berjalan = %d, mau 409 (body: %s)", res.StatusCode, mentah)
+	}
+	if !strings.Contains(string(mentah), "database_mutation_in_progress") {
+		t.Errorf("kode galat konkurensi tidak bernama database_mutation_in_progress: %s", mentah)
+	}
+	if n := hitungBaris(t, env, "requests"); n != 1 {
+		t.Errorf("requests berubah sesudah penolakan konkurensi: %d, mau 1", n)
+	}
+}
+
+// TestResetDataCadanganGagalMembatalkan mengunci pengaman utama:
+// bila cadangan pra-reset tidak bisa ditulis, reset batal total —
+// nol baris terhapus dan tidak ada berkas setengah jadi tertinggal.
+func TestResetDataCadanganGagalMembatalkan(t *testing.T) {
+	env := setupTestEnv(t)
+	tanamDataReset(t, env)
+
+	// Direktori cadangan diarahkan ke jalur yang tidak akan pernah
+	// bisa dibuat: di bawah sebuah berkas biasa (ENOTDIR).
+	jangkar := filepath.Join(t.TempDir(), "berkas-biasa")
+	if err := os.WriteFile(jangkar, []byte("x"), 0o600); err != nil {
+		t.Fatalf("tulis berkas jangkar: %v", err)
+	}
+	asli := dirCadanganServer
+	dirCadanganServer = []string{filepath.Join(jangkar, "cadangan")}
+	t.Cleanup(func() { dirCadanganServer = asli })
+
+	klien := env.newClient(t)
+	klien.login(env.adminUser.Email, testPassword)
+
+	res, _, mentah := kirimReset(t, klien, "operasional", "RESET")
+	if res.StatusCode != http.StatusInternalServerError {
+		t.Fatalf("status reset dengan cadangan gagal = %d, mau 500 (body: %s)", res.StatusCode, mentah)
+	}
+	if n := hitungBaris(t, env, "requests"); n != 1 {
+		t.Errorf("requests terhapus padahal cadangan gagal: %d, mau 1", n)
+	}
+	if n := hitungBaris(t, env, "providers"); n != 1 {
+		t.Errorf("providers berubah padahal cadangan gagal: %d, mau 1", n)
+	}
+}
+
+// TestResetDataPeringatanSiramanGagal mengunci pola B-475 pada reset:
+// reset berhasil tetapi siraman response cache gagal → respons tetap
+// 200 dengan field peringatan bernama + metadata audit
+// cache_flush_failed, dan datanya sungguh terhapus.
+func TestResetDataPeringatanSiramanGagal(t *testing.T) {
+	env := setupTestEnv(t)
+	arahkanDirCadangan(t)
+	tanamDataReset(t, env)
+
+	mesin, mr := mesinCacheDenganRedis(t)
+	env.handlers.responseCache = mesin
+	mr.SetError("ERR redis tidak tersedia (suntikan uji B-1676)")
+
+	klien := env.newClient(t)
+	klien.login(env.adminUser.Email, testPassword)
+
+	res, dto, mentah := kirimReset(t, klien, "operasional", "RESET")
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("status reset dengan siraman gagal = %d, mau 200 (body: %s)", res.StatusCode, mentah)
+	}
+	if !strings.Contains(dto.Peringatan, "response cache gagal dikosongkan") {
+		t.Errorf("peringatan reset tidak menamai kegagalan siraman: %q", dto.Peringatan)
+	}
+	if n := hitungBaris(t, env, "requests"); n != 0 {
+		t.Errorf("requests sesudah reset ber-peringatan = %d, mau 0 (resetnya sendiri berhasil)", n)
+	}
+	var metadata string
+	if err := env.pool.QueryRow(context.Background(),
+		`SELECT metadata::text FROM audit_logs WHERE action = 'reset_data' ORDER BY id DESC LIMIT 1`).Scan(&metadata); err != nil {
+		t.Fatalf("baca metadata audit reset: %v", err)
+	}
+	if !strings.Contains(metadata, `"cache_flush_failed": true`) {
+		t.Errorf("metadata audit reset tidak mencatat cache_flush_failed. metadata: %s", metadata)
 	}
 }
 

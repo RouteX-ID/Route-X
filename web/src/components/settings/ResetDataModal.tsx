@@ -70,17 +70,20 @@ export const ResetDataModal: React.FC<ResetDataModalProps> = ({
             <p className="text-xs text-red-300/90 leading-relaxed">
               {pabrik
                 ? 'Seluruh entitas Route-X akan dihapus: penyedia, model, kredensial, kunci API, anggaran, aturan perutean, webhook, pool egress, pengguna non-admin, semua sesi selain sesi Anda saat ini, dan log audit. Yang bertahan hanya akun admin, pengaturan sistem, dan sesi Anda saat ini.'
-                : 'Seluruh riwayat lalu lintas akan dihapus: log permintaan beserta event dan payload-nya, agregat pemakaian per jam dan per hari, riwayat pemeriksaan kesehatan, dan riwayat pengiriman webhook. Konfigurasi, penyedia, kunci API, pengguna, dan log audit tidak disentuh.'}
+                : 'Seluruh riwayat lalu lintas akan dihapus: log permintaan beserta event dan payload-nya, agregat pemakaian per jam dan per hari, riwayat pemeriksaan kesehatan, dan riwayat pengiriman webhook. Konfigurasi, penyedia, kunci API, pengguna, dan log audit tidak disentuh. Akumulasi pemakaian pada anggaran yang sedang berjalan serta cuplikan health dan delivery terakhir pada penyedia dan webhook ikut dinolkan, karena keduanya merujuk riwayat yang baru saja dihapus.'}
             </p>
           </div>
         </div>
 
-        <div className="p-3 bg-bg-surface-2 rounded-lg border border-border flex items-start gap-2.5">
+        <div className="p-3 bg-bg-surface-1/40 rounded-lg border border-border flex items-start gap-3">
           <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
           <p className="text-text-secondary leading-relaxed">
             Sebelum menghapus, server otomatis menulis cadangan basis data (.sql.gz) ke direktori
-            cadangan server. Cadangan itu dapat dipulihkan kembali lewat Pemulihan Database di tab
-            ini. Bila penulisan cadangan gagal, reset dibatalkan dan tidak ada data yang terhapus.
+            cadangan di server. Berkas itu tidak dapat diunduh dari halaman ini — ambil dari server
+            terlebih dahulu (misalnya lewat SSH), lalu unggah lewat Pemulihan Database di tab ini,
+            atau pulihkan langsung di server. Cadangan adalah potret saat reset dimulai; data yang
+            masuk selama penulisan cadangan ikut terhapus tetapi tidak termasuk di dalam cadangan.
+            Bila penulisan cadangan gagal, reset dibatalkan dan tidak ada data yang terhapus.
           </p>
         </div>
 
