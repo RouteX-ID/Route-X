@@ -121,6 +121,8 @@ describe('B-1674: padding blok luar-grid pada permukaan bernama', () => {
     // Putaran 4: tab auth simetris py-1; wadah Base URL hanya melebar di sm+.
     expect(s).not.toContain('pb-1 font-medium');
     expect(s).toContain('<div className="sm:col-span-2">');
+    // Putaran 5: label Base URL mb-1 sejajar label internal Select sebarisnya.
+    expect(s).toContain('mb-1" htmlFor="provider-base-url"');
     expect(s).not.toContain('gap-1.5 min-h-[38px] px-2');
     expect(s).toContain('min-h-[44px] sm:min-h-[38px] px-2 rounded-t');
   });
@@ -205,7 +207,11 @@ describe('B-1674: lantai target sentuh kontrol utama & padat', () => {
     // Putaran 2: SELURUH input formulir Client (wizard dua mode +
     // modal Ubah Klien) berlantai 44px — 7 titik berpola sama.
     const input = s.split('rounded-md px-3 py-2 min-h-[44px] text-sm').length - 1;
-    expect(input).toBe(7);
+    expect(input).toBe(1);
+    // Putaran 5: 6 input satu baris Client memakai sm:min-h-[38px]
+    // agar sejajar tombol/Select 38px di desktop; textarea tetap 44px.
+    const inputSm = s.split('rounded-md px-3 py-2 min-h-[44px] sm:min-h-[38px] text-sm').length - 1;
+    expect(inputSm).toBe(6);
     expect(s).not.toContain('rounded-md px-3 py-2 text-sm');
   });
 

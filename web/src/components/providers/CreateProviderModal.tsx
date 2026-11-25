@@ -862,7 +862,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                     />
                   </div>
                   <div className="sm:col-span-2">
-                    <label className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5" htmlFor="provider-base-url">Base URL *</label>
+                    <label className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1" htmlFor="provider-base-url">Base URL *</label>
                     <input
                       id="provider-base-url"
                       type="text"
