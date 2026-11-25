@@ -10,7 +10,7 @@ info:
     Catatan cakupan: dokumen ini menguraikan SELURUH operasi yang terdaftar pada route tree
     aplikasi — permukaan /v1 (9 operasi, termasuk alias /v1/v1/messages dan count_tokens),
     /api/auth (5 operasi), kesehatan & telemetri (6 operasi), /api/internal (1 operasi), dan
-    /api/admin (140 operasi) — total 161 operasi. Skema permintaan/respons admin diturunkan
+    /api/admin (141 operasi) — total 162 operasi. Skema permintaan/respons admin diturunkan
     dari DTO handler aktual di internal/admin. Seluruh operasi /api/admin mensyaratkan sesi
     login konsol; mutasi (POST/PUT/DELETE) juga mensyaratkan header CSRF double-submit.
     Route-X memakai model dua tingkat tanpa RBAC (B-102): hanya akun is_admin yang
@@ -958,7 +958,7 @@ paths:
           description: Batas laju pemeriksaan global terlampaui (ember jendela-tetap bersama untuk seluruh peer pada proses ini)
 
   # ============================================================================
-  # 4. Administrative REST API (/api/admin/*) — seluruh 140 operasi terdaftar
+  # 4. Administrative REST API (/api/admin/*) — seluruh 141 operasi terdaftar
   # ============================================================================
   # --------------------------------------------------------------------------
   # Admin: Observability
@@ -6578,6 +6578,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+        '413':
+          $ref: "#/components/responses/413PayloadTooLargeAdmin"
         '405':
           $ref: "#/components/responses/405MethodNotAllowed"
         '500':

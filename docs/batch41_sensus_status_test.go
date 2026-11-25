@@ -84,8 +84,8 @@ func TestB1474Keluarga500AdminTerdeklarasi(t *testing.T) {
 			}
 		}
 	}
-	if jumlah != 140 {
-		t.Errorf("jumlah operasi admin terurai = %d, mau 140 — tabel pengecualian B-1474 perlu ditinjau", jumlah)
+	if jumlah != 141 {
+		t.Errorf("jumlah operasi admin terurai = %d, mau 141 — tabel pengecualian B-1474 perlu ditinjau", jumlah)
 	}
 }
 
