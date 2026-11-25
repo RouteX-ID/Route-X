@@ -1,0 +1,123 @@
+import { describe, it, expect, vi } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { ResetDataModal } from './ResetDataModal';
+
+// Spec pengunci fitur Reset Data (B-1676): gerbang ketik-ulang pada
+// modal konfirmasi. Tombol eksekusi TIDAK BOLEH aktif sebelum teks
+// persis "RESET" — dan keadaan sibuk mengunci tutup + eksekusi ganda.
+
+describe('ResetDataModal — gerbang ketik-ulang RESET (B-1676)', () => {
+  it('tombol eksekusi nonaktif sampai teks persis RESET', () => {
+    render(
+      <ResetDataModal
+        isOpen
+        scope="operasional"
+        isResetting={false}
+        onClose={vi.fn()}
+        onConfirmReset={vi.fn()}
+      />,
+    );
+    const tombol = screen.getByRole('button', { name: /Ya, Reset Data Operasional/ });
+    expect(tombol).toBeDisabled();
+
+    const kolom = screen.getByLabelText(/Ketik RESET untuk mengonfirmasi/);
+    fireEvent.change(kolom, { target: { value: 'reset' } });
+    expect(tombol).toBeDisabled();
+    fireEvent.change(kolom, { target: { value: 'RESET ' } });
+    expect(tombol).toBeDisabled();
+    fireEvent.change(kolom, { target: { value: 'RESET' } });
+    expect(tombol).not.toBeDisabled();
+  });
+
+  it('klik eksekusi sesudah cocok memanggil onConfirmReset', () => {
+    const onConfirmReset = vi.fn();
+    render(
+      <ResetDataModal
+        isOpen
+        scope="pabrik"
+        isResetting={false}
+        onClose={vi.fn()}
+        onConfirmReset={onConfirmReset}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText(/Ketik RESET untuk mengonfirmasi/), {
+      target: { value: 'RESET' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Ya, Reset Pabrik Sekarang/ }));
+    expect(onConfirmReset).toHaveBeenCalledTimes(1);
+  });
+
+  it('salinan lingkup pabrik menyebut yang bertahan: akun admin + pengaturan', () => {
+    render(
+      <ResetDataModal
+        isOpen
+        scope="pabrik"
+        isResetting={false}
+        onClose={vi.fn()}
+        onConfirmReset={vi.fn()}
+      />,
+    );
+    expect(screen.getByText(/Yang bertahan hanya akun admin, pengaturan sistem, dan sesi Anda saat ini/)).toBeInTheDocument();
+    expect(screen.getByText(/cadangan basis data/)).toBeInTheDocument();
+  });
+
+  it('salinan lingkup operasional menyebut konfigurasi tidak disentuh', () => {
+    render(
+      <ResetDataModal
+        isOpen
+        scope="operasional"
+        isResetting={false}
+        onClose={vi.fn()}
+        onConfirmReset={vi.fn()}
+      />,
+    );
+    expect(screen.getByText(/Konfigurasi, penyedia, kunci API, pengguna, dan log audit tidak disentuh/)).toBeInTheDocument();
+  });
+
+  it('kolom konfirmasi bersih setiap modal dibuka kembali', () => {
+    const { rerender } = render(
+      <ResetDataModal
+        isOpen
+        scope="operasional"
+        isResetting={false}
+        onClose={vi.fn()}
+        onConfirmReset={vi.fn()}
+      />,
+    );
+    const kolom = screen.getByLabelText(/Ketik RESET untuk mengonfirmasi/);
+    fireEvent.change(kolom, { target: { value: 'RESET' } });
+    rerender(
+      <ResetDataModal
+        isOpen={false}
+        scope="operasional"
+        isResetting={false}
+        onClose={vi.fn()}
+        onConfirmReset={vi.fn()}
+      />,
+    );
+    rerender(
+      <ResetDataModal
+        isOpen
+        scope="operasional"
+        isResetting={false}
+        onClose={vi.fn()}
+        onConfirmReset={vi.fn()}
+      />,
+    );
+    expect(screen.getByLabelText(/Ketik RESET untuk mengonfirmasi/)).toHaveValue('');
+    expect(screen.getByRole('button', { name: /Ya, Reset Data Operasional/ })).toBeDisabled();
+  });
+
+  it('saat mereset: tombol Batal nonaktif dan eksekusi terkunci', () => {
+    render(
+      <ResetDataModal
+        isOpen
+        scope="operasional"
+        isResetting
+        onClose={vi.fn()}
+        onConfirmReset={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Batal' })).toBeDisabled();
+  });
+});

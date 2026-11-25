@@ -102,6 +102,7 @@ const propsBackup = {
   onOpenRestoreModal: vi.fn(),
   onExport: vi.fn(),
   isExporting: false,
+  onOpenResetModal: vi.fn(),
 };
 
 // --- Fixture AdvancedSettingsTab (pola fase31) ---

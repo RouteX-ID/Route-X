@@ -449,6 +449,7 @@ describe('B-1630 butir 5 — aria-label Segarkan Status Pencadangan', () => {
         onOpenRestoreModal={vi.fn()}
         onExport={vi.fn()}
         isExporting={false}
+        onOpenResetModal={vi.fn()}
         backupStatus={null}
         isBackupLoading={false}
         backupError={null}

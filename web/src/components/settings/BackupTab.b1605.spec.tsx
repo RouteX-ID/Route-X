@@ -20,6 +20,7 @@ const propsDasar = {
   onOpenRestoreModal: vi.fn(),
   onExport: vi.fn(),
   isExporting: false,
+  onOpenResetModal: vi.fn(),
 };
 
 describe('BackupTab — ukuran cadangan server dari byte mentah (B-1605)', () => {

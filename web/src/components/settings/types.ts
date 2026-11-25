@@ -1,4 +1,4 @@
-import type { DomainConfig, BackupStatusResponse } from '../../types';
+import type { DomainConfig, BackupStatusResponse, ResetDataScope } from '../../types';
 
 export type SettingsTab = 'domain' | 'cache' | 'backup' | 'advanced';
 
@@ -76,6 +76,17 @@ export interface BackupTabProps {
   onOpenRestoreModal: () => void;
   onExport: () => void;
   isExporting: boolean;
+  // B-1676: zona bahaya Reset Data — tombol per lingkup hanya membuka
+  // modal konfirmasi di halaman induk; eksekusi tinggal di induk.
+  onOpenResetModal: (scope: ResetDataScope) => void;
+}
+
+export interface ResetDataModalProps {
+  isOpen: boolean;
+  scope: ResetDataScope;
+  isResetting: boolean;
+  onClose: () => void;
+  onConfirmReset: () => void;
 }
 
 export interface AdvancedSettingsTabProps {

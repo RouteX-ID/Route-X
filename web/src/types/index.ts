@@ -712,6 +712,19 @@ export interface BackupRestoreResponse {
   peringatan?: string;
 }
 
+// ResetData (B-1676): lingkup + respons fitur Reset Data zona bahaya.
+// `peringatan` mencerminkan pola B-475 yang sama dengan restore.
+export type ResetDataScope = 'operasional' | 'pabrik';
+
+export interface ResetDataResponse {
+  status: string;
+  scope: ResetDataScope;
+  backup_file: string;
+  backup_size_bytes: number;
+  counts: Record<string, number>;
+  peringatan?: string;
+}
+
 export interface BackupStatusResponse {
   database_name: string;
   database_size: string;
