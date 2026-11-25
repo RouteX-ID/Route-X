@@ -394,6 +394,30 @@ func TestBreakerReset(t *testing.T) {
 	}
 }
 
+// TestBreakerResetSemua memeriksa jalur Reset Data (B-1676): seluruh
+// episode open di semua pasangan menutup seketika, dan pemanggilan
+// atas keadaan yang sudah kosong bukan kesalahan.
+func TestBreakerResetSemua(t *testing.T) {
+	e := newBreakerEnv(t, cfgUji())
+	ctx := context.Background()
+
+	e.bukaBreaker(t, breakerProviderA, breakerModelA)
+	e.bukaBreaker(t, breakerProviderB, breakerModelB)
+	e.assertKeputusan(t, "sebelum reset semua (A)", breakerProviderA, breakerModelA, false, StateOpen)
+	e.assertKeputusan(t, "sebelum reset semua (B)", breakerProviderB, breakerModelB, false, StateOpen)
+
+	if err := e.breaker.ResetSemua(ctx); err != nil {
+		t.Fatalf("ResetSemua: %v", err)
+	}
+
+	e.assertKeputusan(t, "setelah reset semua (A)", breakerProviderA, breakerModelA, true, StateClosed)
+	e.assertKeputusan(t, "setelah reset semua (B)", breakerProviderB, breakerModelB, true, StateClosed)
+
+	if err := e.breaker.ResetSemua(ctx); err != nil {
+		t.Fatalf("ResetSemua atas keadaan kosong: %v", err)
+	}
+}
+
 // TestBreakerKunciSelaluPunyaTTL menjaga agar pasangan (provider, model) yang tidak dipakai
 // lagi tidak menyisakan kunci di Redis selamanya, dan agar keadaan apa pun yang membuat
 // sebuah breaker berhenti diperbarui berakhir pulih, bukan menolak lalu lintas tanpa batas.

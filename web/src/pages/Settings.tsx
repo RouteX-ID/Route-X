@@ -127,6 +127,7 @@ export const Settings: React.FC = () => {
   const [isResetModalOpen, setIsResetModalOpen] = useState(false);
   const [resetScope, setResetScope] = useState<ResetDataScope>('operasional');
   const [isResetting, setIsResetting] = useState(false);
+  const isResettingRef = useRef(false);
   const [backupFeedback, setBackupFeedback] = useState<BackupFeedback>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -264,6 +265,13 @@ export const Settings: React.FC = () => {
   };
 
   const handleExecuteReset = async () => {
+    // Penjaga lapis 1 sinkron (pola B-1044/B-1072): state isResetting
+    // tidak menahan pemanggilan kedua yang tiba sebelum re-render —
+    // penolakan 409 dari server pada panggilan kedua itu akan menimpa
+    // umpan balik sukses (yang memuat nama berkas cadangan pra-reset)
+    // dengan pesan galat.
+    if (isResettingRef.current) return;
+    isResettingRef.current = true;
     setIsResetting(true);
     setBackupFeedback(null);
     try {
@@ -295,6 +303,7 @@ export const Settings: React.FC = () => {
       // (temuan tinjauan PR #23).
       setIsResetModalOpen(false);
     } finally {
+      isResettingRef.current = false;
       setIsResetting(false);
     }
   };

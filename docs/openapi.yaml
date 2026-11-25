@@ -6551,8 +6551,12 @@ paths:
         baris yang masuk selama penulisan cadangan ikut terhapus tetapi
         tidak termasuk di dalam cadangan. Penghapusan berjalan dalam
         satu transaksi (hitungan counts dibaca di dalam transaksi yang
-        sama) dan tercatat di log audit. Konfirmasi berupa ketik-ulang
-        harfiah `RESET` pada field `confirmation`.
+        sama, dengan tabel sasaran terkunci selama penghitungan) dan
+        tercatat di log audit. Sesudah commit, salinan kebijakan di
+        memori gateway dibatalkan dan seluruh state circuit breaker
+        direset, agar keadaan pra-reset tidak ada yang bertahan lewat
+        cache atau episode breaker yang masih terbuka. Konfirmasi
+        berupa ketik-ulang harfiah `RESET` pada field `confirmation`.
 
         Izin internal yang disyaratkan: `settings:write`.
       operationId: resetData
@@ -7688,7 +7692,7 @@ components:
           additionalProperties:
             type: integer
             format: int64
-          description: "Hitungan baris yang terhapus per tabel, dihitung dari keadaan pra-reset. Lingkup pabrik menambah kunci users_non_admin dan sessions."
+          description: "Hitungan dampak per kunci, dihitung di dalam transaksi penghapusan yang sama (tabel sasaran dikunci selama penghitungan). Untuk tabel yang di-TRUNCATE nilainya adalah baris yang terhapus. Lingkup operasional menambah kunci budgets, providers, dan webhooks: jumlah baris yang akumulasi pemakaian/cuplikan health/delivery-nya dinolkan (barisnya sendiri tidak dihapus). Lingkup pabrik menambah kunci users_non_admin dan sessions: baris yang terhapus oleh pernyataan DELETE-nya."
         peringatan:
           type: string
           description: "Terisi bila reset-nya sendiri berhasil tetapi langkah pendamping wajibnya gagal (mis. siraman cache respons); kosong bila tidak ada kegagalan pendamping."

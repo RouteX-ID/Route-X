@@ -341,13 +341,17 @@ buat:
 }
 
 // jalankanReset mengeksekusi penghapusan lingkup yang diminta dalam
-// satu transaksi dan mengembalikan hitungan dampaknya. Hitungan
-// dibaca di dalam transaksi yang sama, tepat sebelum penghapusan,
-// dengan predikat yang persis sama dengan penghapusannya — angka
-// yang dilaporkan adalah angka yang benar-benar dieksekusi transaksi
-// ini. sesiBerjalan adalah ID sesi aktor — pada lingkup pabrik sesi
-// itu satu-satunya yang dipertahankan supaya operator tidak
-// mengeluarkan dirinya sendiri di tengah aksi.
+// satu transaksi dan mengembalikan hitungan dampaknya. Seluruh tabel
+// yang akan di-TRUNCATE dikunci ACCESS EXCLUSIVE di kepala transaksi:
+// pada isolasi bawaan READ COMMITTED, tulisan yang commit di celah
+// antara SELECT count(*) dan TRUNCATE akan ikut terhapus tanpa
+// tercatat — kunci menutup celah itu, jadi angka yang dilaporkan
+// adalah angka yang benar-benar dieksekusi transaksi ini. Untuk
+// DELETE (sesi dan pengguna non-admin lingkup pabrik) hitungan
+// diambil langsung dari RowsAffected pernyataannya. sesiBerjalan
+// adalah ID sesi aktor — pada lingkup pabrik sesi itu satu-satunya
+// yang dipertahankan supaya operator tidak mengeluarkan dirinya
+// sendiri di tengah aksi.
 //
 // Pada lingkup operasional, transaksi yang sama juga MENOLKAN
 // akumulasi yang merujuk riwayat yang baru dihapus (temuan tinjauan
@@ -367,6 +371,12 @@ func (h *Handlers) jalankanReset(ctx context.Context, lingkup, sesiBerjalan stri
 	if lingkup == lingkupResetPabrik {
 		tabel = tabelResetPabrik
 	}
+	// Kunci seluruh tabel sasaran TRUNCATE sebelum menghitung apa
+	// pun (lihat doc comment fungsi ini). Satu pernyataan untuk semua
+	// tabel: penguncian atomik, tanpa jendela deadlock antar-tabel.
+	if _, err := tx.Exec(ctx, "LOCK TABLE "+strings.Join(tabel, ", ")+" IN ACCESS EXCLUSIVE MODE"); err != nil {
+		return nil, fmt.Errorf("mengunci tabel reset: %w", err)
+	}
 	hitungan := make(map[string]int64, len(tabel)+2)
 	for _, nama := range tabel {
 		var n int64
@@ -379,32 +389,27 @@ func (h *Handlers) jalankanReset(ctx context.Context, lingkup, sesiBerjalan stri
 	}
 
 	if lingkup == lingkupResetPabrik {
-		var pengguna, sesi int64
-		if err := tx.QueryRow(ctx, `SELECT count(*) FROM users WHERE NOT is_admin`).Scan(&pengguna); err != nil {
-			return nil, fmt.Errorf("menghitung pengguna non-admin: %w", err)
-		}
-		hitungan["users_non_admin"] = pengguna
-		// Predikat yang sama persis dengan DELETE di bawah: sesi
-		// yang terhitung adalah sesi yang akan terhapus.
-		if err := tx.QueryRow(ctx, `SELECT count(*) FROM sessions WHERE id <> $1`, sesiBerjalan).Scan(&sesi); err != nil {
-			return nil, fmt.Errorf("menghitung sesi terhapus: %w", err)
-		}
-		hitungan["sessions"] = sesi
-
 		if _, err := tx.Exec(ctx, "TRUNCATE "+strings.Join(tabelResetPabrik, ", ")+" RESTART IDENTITY CASCADE"); err != nil {
 			return nil, fmt.Errorf("truncate lingkup pabrik: %w", err)
 		}
 		// Keluarkan semua sesi lain (termasuk admin lain): reset
 		// pabrik adalah awal baru, tidak ada yang tetap masuk kecuali
-		// operator yang mengeksekusinya.
-		if _, err := tx.Exec(ctx, `DELETE FROM sessions WHERE id <> $1`, sesiBerjalan); err != nil {
+		// operator yang mengeksekusinya. Hitungannya adalah
+		// RowsAffected pernyataan ini sendiri — angka persis baris
+		// yang terhapus, tanpa kueri hitung terpisah yang bisa
+		// menyimpang dari eksekusinya.
+		tagSesi, err := tx.Exec(ctx, `DELETE FROM sessions WHERE id <> $1`, sesiBerjalan)
+		if err != nil {
 			return nil, fmt.Errorf("menghapus sesi lain: %w", err)
 		}
+		hitungan["sessions"] = tagSesi.RowsAffected()
 		// CASCADE skema (sessions.user_id) membersihkan sesi milik
 		// pengguna yang terhapus; akun admin tidak disentuh.
-		if _, err := tx.Exec(ctx, `DELETE FROM users WHERE NOT is_admin`); err != nil {
+		tagPengguna, err := tx.Exec(ctx, `DELETE FROM users WHERE NOT is_admin`)
+		if err != nil {
 			return nil, fmt.Errorf("menghapus pengguna non-admin: %w", err)
 		}
+		hitungan["users_non_admin"] = tagPengguna.RowsAffected()
 	} else {
 		if _, err := tx.Exec(ctx, "TRUNCATE "+strings.Join(tabelResetOperasional, ", ")+" RESTART IDENTITY"); err != nil {
 			return nil, fmt.Errorf("truncate lingkup operasional: %w", err)
@@ -452,6 +457,19 @@ func (h *Handlers) batalkanCacheSesudahReset(ctx context.Context, lingkup string
 	// Anggaran berubah pada kedua lingkup (terhapus pada pabrik,
 	// spent-nya dinolkan pada operasional).
 	h.invalidateBudgets()
+	// State circuit breaker hidup di Redis, di luar jangkauan
+	// transaksi: pada lingkup pabrik provider pemiliknya sudah tidak
+	// ada, dan pada lingkup operasional cuplikan health provider baru
+	// saja dinolkan — episode open yang bertahan (sampai
+	// open_duration-nya habis, maks 1 jam) akan membantah keadaan
+	// sesudah-reset itu di jalur inferensi. Reset seluruh breaker
+	// menyelaraskan keduanya (temuan tinjauan PR #23).
+	if h.breaker != nil {
+		if err := h.breaker.ResetSemua(ctx); err != nil {
+			h.logger.ErrorContext(ctx, "reset data berhasil tetapi circuit breaker gagal direset",
+				slog.String("scope", lingkup), slog.Any("err", err))
+		}
+	}
 	if lingkup != lingkupResetPabrik {
 		return
 	}
@@ -461,12 +479,18 @@ func (h *Handlers) batalkanCacheSesudahReset(ctx context.Context, lingkup string
 	if h.priceCache != nil {
 		h.priceCache.Invalidate()
 	}
-	if h.kuotaCache != nil {
-		// Peta entri kuota per sesi OAuth: sesi-sesinya baru saja
-		// terhapus, jadi seluruh entri dibuang (pola pengambilan
-		// kuota membangunnya lagi dari keadaan baru).
-		h.kuotaCache.mu.Lock()
-		h.kuotaCache.entri = make(map[string]*entriKuota)
-		h.kuotaCache.mu.Unlock()
+	// Peta entri kuota per sesi OAuth: sesi-sesinya baru saja
+	// terhapus, jadi seluruh entri dibuang (pola pengambilan kuota
+	// membangunnya lagi dari keadaan baru). Pointer state dibaca di
+	// bawah kuotaCacheInitMu — membacanya telanjang berlomba dengan
+	// inisialisasi malas cacheKuota() di jalur lain (temuan tinjauan
+	// PR #23); state yang belum terinisialisasi memang kosong, jadi
+	// tidak ada yang perlu dibuang dan tidak dibuat hanya untuk
+	// dikosongkan.
+	kuotaCacheInitMu.Lock()
+	kc := h.kuotaCache
+	kuotaCacheInitMu.Unlock()
+	if kc != nil {
+		kc.kosongkan()
 	}
 }

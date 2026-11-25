@@ -73,10 +73,13 @@ type ResetDataRequest struct {
 
 // ResetDataResponse adalah hasil reset data yang berhasil: berkas
 // cadangan pra-reset yang ditulis di server (nama + ukuran) dan
-// hitungan baris yang terhapus per tabel, dihitung dari keadaan
-// pra-reset. Peringatan terisi bila reset-nya sendiri berhasil tetapi
-// langkah pendamping wajibnya gagal (siraman response cache — pola
-// B-475 yang sama dengan BackupRestoreResponse).
+// hitungan dampak per kunci — baris terhapus untuk tabel yang
+// di-TRUNCATE/DELETE, baris yang akumulasi/cuplikannya dinolkan untuk
+// budgets/providers/webhooks pada lingkup operasional — seluruhnya
+// dihitung di dalam transaksi penghapusan yang sama. Peringatan
+// terisi bila reset-nya sendiri berhasil tetapi langkah pendamping
+// wajibnya gagal (siraman response cache — pola B-475 yang sama
+// dengan BackupRestoreResponse).
 type ResetDataResponse struct {
 	Status          string           `json:"status"`
 	Scope           string           `json:"scope"`

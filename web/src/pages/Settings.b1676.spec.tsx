@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { Settings } from './Settings';
 import { api } from '../api/client';
-import type { DomainConfig, BackupStatusResponse } from '../types';
+import type { DomainConfig, BackupStatusResponse, ResetDataResponse } from '../types';
 
 // Spec alur penuh fitur Reset Data (B-1676) di halaman Pengaturan:
 // zona bahaya → modal ketik-ulang → API terpanggil dengan lingkup +
@@ -124,6 +124,37 @@ describe('Settings — alur Reset Data (B-1676)', () => {
       await screen.findByText(/Cadangan pra-reset tersimpan di server sebagai routex_reset_operasional_20261125_120000\.sql\.gz/),
     ).toBeInTheDocument();
     expect(mockToast.success).toHaveBeenCalled();
+  });
+
+  it('eksekusi ganda sangat cepat hanya memanggil API sekali (penjaga re-entrancy)', async () => {
+    let lepaskan: (nilai: ResetDataResponse) => void = () => {};
+    vi.mocked(api.system.backup.resetData).mockImplementation(
+      () =>
+        new Promise<ResetDataResponse>((resolve) => {
+          lepaskan = resolve;
+        }),
+    );
+    render(<Settings />);
+    fireEvent.click(await screen.findByRole('button', { name: /Cadangan & Pemulihan/i }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Reset Operasional…' }));
+
+    const kolom = await screen.findByLabelText(/Ketik RESET untuk mengonfirmasi/);
+    fireEvent.change(kolom, { target: { value: 'RESET' } });
+    const tombol = screen.getByRole('button', { name: /Ya, Reset Data Operasional/ });
+    fireEvent.click(tombol);
+    fireEvent.click(tombol);
+
+    expect(api.system.backup.resetData).toHaveBeenCalledTimes(1);
+    lepaskan({
+      status: 'success',
+      scope: 'operasional',
+      backup_file: 'routex_reset_operasional_20261125_120000.sql.gz',
+      backup_size_bytes: 2048,
+      counts: { requests: 10 },
+    });
+    expect(
+      await screen.findByText(/Cadangan pra-reset tersimpan di server sebagai routex_reset_operasional_20261125_120000\.sql\.gz/),
+    ).toBeInTheDocument();
   });
 
   it('reset pabrik: lingkup yang terkirim adalah pabrik', async () => {

@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"log/slog"
 	"math"
+	"net/url"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -1082,6 +1083,58 @@ func (b *Breaker) Reset(ctx context.Context, providerID, model string) (bool, er
 		b.sampaikanTransisi(ctx, key, providerID, model, StateClosed, 0, 0)
 	}
 	return terhapus > 0, nil
+}
+
+// ResetSemua mereset SELURUH breaker yang tercatat di Redis — pasangan
+// (provider, model) ditemukan dengan memindai namespace kunci breaker,
+// lalu Reset per pasangan menjalankan semantik yang sama persis dengan
+// tombol operator (varian konfigurasi ikut terhapus, memo dibuang,
+// listener mendengar circuit.closed untuk episode yang terbuka).
+//
+// Pemanggilnya adalah Reset Data (B-1676): lingkup pabrik menghapus
+// seluruh provider sehingga semua state breaker menjadi yatim, dan
+// lingkup operasional menolkan cuplikan health provider di basis data
+// — episode open yang bertahan akan membantah cuplikan nol itu di
+// jalur inferensi. Redis nil (breaker selalu-meloloskan) adalah
+// keadaan sah tanpa state: tidak ada yang direset, bukan kesalahan.
+func (b *Breaker) ResetSemua(ctx context.Context) error {
+	if b == nil || b.redis == nil {
+		return nil
+	}
+	pola := cache.Key(cache.NamespaceCircuitBreaker) + ":*"
+	type pasangan struct{ provider, model string }
+	terlihat := make(map[pasangan]bool)
+	iter := b.redis.Client().Scan(ctx, 0, pola, 100).Iterator()
+	for iter.Next(ctx) {
+		// Segmen kunci: routex:cb:<provider>[:<model>[:<sidik>]] —
+		// pemetaan balik yang sama dengan daftar circuit breaker di
+		// admin; segmen sidik varian konfigurasi dilipat ke pasangan
+		// polosnya karena Reset membersihkan varian sekaligus.
+		parts := strings.Split(iter.Val(), ":")
+		if len(parts) < 3 {
+			continue
+		}
+		providerID, err := url.PathUnescape(parts[2])
+		if err != nil || providerID == "" {
+			continue
+		}
+		model := ""
+		if len(parts) >= 4 {
+			if m, err := url.PathUnescape(parts[3]); err == nil {
+				model = m
+			}
+		}
+		terlihat[pasangan{providerID, model}] = true
+	}
+	if err := iter.Err(); err != nil {
+		return fmt.Errorf("gateway: memindai kunci breaker untuk reset semua: %w", err)
+	}
+	for p := range terlihat {
+		if _, err := b.Reset(ctx, p.provider, p.model); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // --- Kunci per konfigurasi ---------------------------------------------------
