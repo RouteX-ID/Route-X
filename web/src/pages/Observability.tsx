@@ -195,7 +195,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
     if (metric === 'cost') return `$${val}`;
     if (metric === 'latency') return `${val}ms`;
     if (metric === 'error_rate') return `${val}%`;
-    if (metric === 'throughput') return `${val}/s`;
+    if (metric === 'throughput') return `${val}/dtk`;
     if (val >= 1000000) return `${(val / 1000000).toFixed(1)}M`;
     if (val >= 1000) return `${(val / 1000).toFixed(0)}k`;
     return String(val);

@@ -204,7 +204,7 @@ export const BackupTab: React.FC<BackupTabProps> = ({
               <span>Ekspor Cuplikan Basis Data (SQL)</span>
             </div>
             <p className="text-xs text-text-secondary leading-relaxed">
-              Mengekstrak seluruh data Route-X menggunakan utilitas bawaan <code className="text-text-muted font-mono">pg_dump</code> dengan opsi <code className="text-text-muted font-mono">--clean --if-exists</code>. File cadangan dapat langsung diimpor ke Route-X atau server PostgreSQL lain.
+              Mengekstrak seluruh data Route-X menggunakan utilitas bawaan <code className="text-text-muted font-mono">pg_dump</code> dengan opsi <code className="text-text-muted font-mono">--clean --if-exists</code>. Berkas cadangan dapat langsung diimpor ke Route-X atau server PostgreSQL lain.
             </p>
 
             <div className="pt-2">
@@ -271,7 +271,7 @@ export const BackupTab: React.FC<BackupTabProps> = ({
               <span>Pemulihan Database</span>
             </div>
             <p className="text-xs text-text-secondary leading-relaxed">
-              Memulihkan skema dan data Route-X dari file cadangan SQL. Mendukung file <code className="text-text-muted font-mono">.sql</code> maupun terkompresi <code className="text-text-muted font-mono">.sql.gz</code> (Maksimum 50 MB).
+              Memulihkan skema dan data Route-X dari berkas cadangan SQL. Mendukung berkas <code className="text-text-muted font-mono">.sql</code> maupun terkompresi <code className="text-text-muted font-mono">.sql.gz</code> (Maksimum 50 MB).
             </p>
 
             {/* Area File Picker */}

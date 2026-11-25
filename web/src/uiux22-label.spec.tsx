@@ -222,8 +222,11 @@ describe('B-1125: label kategori filter CLI Inggris menjadi Indonesia, nilai tet
     }
   });
 
-  it('sumber: CLIFilterToolbar memetakan keenam label ke Indonesia', () => {
-    const src = baca('components/cli/CLIFilterToolbar.tsx');
+  it('sumber: peta label kategori bersama (types.ts) memetakan keenam label ke Indonesia', () => {
+    // B-1666 putaran 3: peta dipindah ke modul bersama components/cli/types.ts
+    // agar kartu alat memakai pemetaan yang sama dengan toolbar filter.
+    const src = baca('components/cli/types.ts');
+    expect(baca('components/cli/CLIFilterToolbar.tsx')).toContain('labelKategoriCli(cat)');
     for (const label of [
       "'Agen Koding'",
       "'Asisten Terminal'",

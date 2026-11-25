@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
+import { labelRentangWaktu } from './lib/formatWaktu';
 import { TrafficChart } from './components/dashboard/TrafficChart';
 import { CLIToolCard } from './components/cli/CLIToolCard';
 import type { CLITool, Model } from './types';
@@ -104,6 +105,21 @@ describe('B-1669: CTA kosong Dasbor + aria-label Salin', () => {
     const cl = baca('pages/Client.tsx');
     expect(cl).not.toContain('paket setup');
     expect(cl).toContain('paket penyiapan');
+  });
+});
+
+describe('B-1666 (unit): labelRentangWaktu', () => {
+  it('memetakan kelima kunci API ke label Indonesia', () => {
+    expect(labelRentangWaktu('1h')).toBe('1 Jam');
+    expect(labelRentangWaktu('6h')).toBe('6 Jam');
+    expect(labelRentangWaktu('24h')).toBe('24 Jam');
+    expect(labelRentangWaktu('7d')).toBe('7 Hari');
+    expect(labelRentangWaktu('30d')).toBe('30 Hari');
+  });
+
+  it('kunci tak dikenal dikembalikan apa adanya (tidak pernah kosong)', () => {
+    expect(labelRentangWaktu('15m')).toBe('15m');
+    expect(labelRentangWaktu('')).toBe('');
   });
 });
 

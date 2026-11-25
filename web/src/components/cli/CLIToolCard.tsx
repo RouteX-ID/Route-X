@@ -20,7 +20,7 @@ import { Button } from '../common/Button';
 import { Select } from '../common/Select';
 import type { CLITool, Model, RoutingRule } from '../../types';
 import type { ToolConfig, DiagStatus, ComboOption } from './types';
-import { getToolCompleteSnippet } from './types';
+import { getToolCompleteSnippet, labelKategoriCli } from './types';
 
 export interface CLIToolCardProps {
   tool: CLITool;
@@ -138,7 +138,7 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
                 {tool.name}
               </h3>
               <span className="text-[11px] font-mono text-text-muted block truncate">
-                {tool.category}
+                {labelKategoriCli(tool.category)}
               </span>
             </div>
           </div>
@@ -323,8 +323,8 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
                   ) : (
                     <div className="p-2.5 rounded bg-amber-500/10 border border-amber-500/20 text-[11px] text-amber-400">
                       {rulesGagal
-                        ? 'Daftar aturan routing gagal dimuat — belum dapat dipastikan kosong.'
-                        : 'Belum ada aturan routing terdaftar di database.'}
+                        ? 'Daftar aturan perutean gagal dimuat — belum dapat dipastikan kosong.'
+                        : 'Belum ada aturan perutean terdaftar di basis data.'}
                     </div>
                   ))}
 
@@ -360,7 +360,7 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
                   ) : (
                     <div className="p-2.5 rounded bg-amber-500/10 border border-amber-500/20 text-[11px] text-amber-400">
                       {rulesGagal
-                        ? 'Daftar aturan routing gagal dimuat — combo belum dapat dipastikan kosong.'
+                        ? 'Daftar aturan perutean gagal dimuat — combo belum dapat dipastikan kosong.'
                         : 'Belum ada aturan combo bertingkat.'}
                     </div>
                   ))}
@@ -495,7 +495,7 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
               terapkanTerkunci
                 ? config.mode === 'model_only'
                   ? 'Daftar model gagal dimuat — terapkan dibekukan sampai daftar model terukur lagi'
-                  : 'Daftar aturan routing gagal dimuat — terapkan dibekukan sampai daftar aturan terukur lagi'
+                  : 'Daftar aturan perutean gagal dimuat — terapkan dibekukan sampai daftar aturan terukur lagi'
                 : 'Simpan preferensi dan sinkronkan langsung ke berkas konfigurasi host'
             }
           >

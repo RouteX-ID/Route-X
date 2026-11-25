@@ -1,6 +1,7 @@
 import React from 'react';
 import { CheckCircle2, Terminal, Search, Filter } from 'lucide-react';
 import { Select } from '../common/Select';
+import { labelKategoriCli } from './types';
 
 export interface CLIFilterToolbarProps {
   mainTab: 'installed' | 'all';
@@ -19,16 +20,6 @@ export interface CLIFilterToolbarProps {
 
 // B-1125 (Putaran #22): label kategori filter CLI berbahasa Indonesia.
 // NILAI tetap kunci Inggris — sama dengan `CATEGORIES` di
-// pages/CLIIntegrations.tsx dan `tool.category` — supaya pencocokan
-// filter tidak rusak; hanya label tampil yang dipetakan di sini.
-const LABEL_KATEGORI_CLI: Record<string, string> = {
-  'Coding Agent': 'Agen Koding',
-  'Terminal Assistant': 'Asisten Terminal',
-  'Local LLM': 'LLM Lokal',
-  'Git Automation': 'Otomasi Git',
-  'Workflow & Prompts': 'Alur Kerja & Prompt',
-  'DevOps & SRE': 'DevOps & SRE',
-};
 
 export const CLIFilterToolbar: React.FC<CLIFilterToolbarProps> = ({
   mainTab,
@@ -139,7 +130,7 @@ export const CLIFilterToolbar: React.FC<CLIFilterToolbarProps> = ({
                   .filter((c) => c !== 'all')
                   .map((cat) => ({
                     value: cat,
-                    label: LABEL_KATEGORI_CLI[cat] ?? cat,
+                    label: labelKategoriCli(cat),
                   })),
               ]}
               aria-label="Filter kategori alat CLI"
