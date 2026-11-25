@@ -3,7 +3,12 @@
 // TIDAK berubah. Perilaku lama dinyatakan tiada.
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { TrafficChart } from './components/dashboard/TrafficChart';
+import { CLIToolCard } from './components/cli/CLIToolCard';
+import type { CLITool, Model } from './types';
+import type { ToolConfig } from './components/cli/types';
 
 const AKAR = resolve(__dirname);
 const baca = (rel: string) => readFileSync(resolve(AKAR, rel), 'utf8');
@@ -20,13 +25,13 @@ describe('B-1666: padanan Bahasa Indonesia', () => {
   });
 
   it('rentang waktu memakai label Indonesia di TrafficChart + Observability', () => {
+    const lib = baca('lib/formatWaktu.ts');
+    expect(lib).toContain("'1h': '1 Jam'");
+    expect(lib).toContain("'30d': '30 Hari'");
     const tc = baca('components/dashboard/TrafficChart.tsx');
-    expect(tc).toContain("'1h': '1 Jam'");
-    expect(tc).toContain("'7d': '7 Hari'");
-    expect(tc).toContain('{LABEL_RENTANG[w]}');
+    expect(tc).toContain('{labelRentangWaktu(w)}');
     const obs = baca('pages/Observability.tsx');
-    expect(obs).toContain("'30d': '30 Hari'");
-    expect(obs).toContain('{LABEL_RENTANG_OBS[w] ?? w}');
+    expect(obs).toContain('{labelRentangWaktu(w)}');
     expect(obs).toContain('Belum ada data rincian untuk kategori ini.');
     expect(obs).not.toContain('data breakdown untuk kategori');
   });
@@ -70,7 +75,7 @@ describe('B-1666: padanan Bahasa Indonesia', () => {
 describe('B-1669: CTA kosong Dasbor + aria-label Salin', () => {
   it('CTA tambah penyedia berlantai 44px ponsel + label Indonesia', () => {
     const s = baca('components/dashboard/ProviderHealthMatrix.tsx');
-    expect(s).toContain('min-h-[44px] sm:min-h-[36px] px-1');
+    expect(s).toContain('min-h-[44px] px-1');
     expect(s).toContain('Tambahkan penyedia sekarang');
     expect(s).not.toContain('Tambahkan provider sekarang');
   });
@@ -84,10 +89,10 @@ describe('B-1669: CTA kosong Dasbor + aria-label Salin', () => {
 
   it('tidak ada kunci rentang mentah di teks terlihat TrafficChart/Observability', () => {
     const tc = baca('components/dashboard/TrafficChart.tsx');
-    expect(tc).toContain('rentang ${LABEL_RENTANG[timeWindow]}');
+    expect(tc).toContain('rentang ${labelRentangWaktu(timeWindow)}');
     expect(tc).not.toContain('rentang waktu ${timeWindow}');
     const obs = baca('pages/Observability.tsx');
-    expect(obs).toContain('LABEL_RENTANG_OBS[windowTime] ?? windowTime');
+    expect(obs).toContain('labelRentangWaktu(windowTime)');
     expect(obs).toContain('Data rincian belum dapat dimuat.');
     expect(obs).not.toContain('Data breakdown belum');
   });
@@ -99,5 +104,85 @@ describe('B-1669: CTA kosong Dasbor + aria-label Salin', () => {
     const cl = baca('pages/Client.tsx');
     expect(cl).not.toContain('paket setup');
     expect(cl).toContain('paket penyiapan');
+  });
+});
+
+describe('B-1666 (render): kontrak klik rentang + nama aksesibel Salin', () => {
+  it('TrafficChart: label Indonesia, klik meneruskan kunci mentah', () => {
+    const setTimeWindow = vi.fn();
+    render(
+      <TrafficChart
+        series={[]}
+        metricType="requests"
+        setMetricType={vi.fn()}
+        timeWindow="24h"
+        setTimeWindow={setTimeWindow}
+      />,
+    );
+    const tombol = screen.getByRole('button', { name: 'Rentang waktu 7 Hari' });
+    expect(tombol).toHaveTextContent('7 Hari');
+    fireEvent.click(tombol);
+    expect(setTimeWindow).toHaveBeenCalledWith('7d');
+  });
+
+  it('CLIToolCard: aria-label Salin dinamis mengikuti status tersalin', () => {
+    const tool: CLITool = {
+      id: 'claude-code',
+      name: 'Claude Code',
+      description: 'CLI uji',
+      category: 'cli',
+      installed: true,
+      supported_modes: ['model_only', 'routing', 'combo'],
+      active_mode: 'model_only',
+      active_target: '',
+      env_vars: {},
+      env_var_api_key: 'ANTHROPIC_API_KEY',
+      export_snippet: 'export ANTHROPIC_API_KEY=...',
+      gateway_supported: true,
+    } as CLITool;
+    const models: Model[] = [
+      {
+        id: 'm-1',
+        model_id: 'gpt-5',
+        display_name: 'GPT-5',
+        capabilities: [],
+        enabled: true,
+        routing_priority: 0,
+        created_at: '2026-01-01T00:00:00Z',
+        updated_at: '2026-01-01T00:00:00Z',
+      } as Model,
+    ];
+    const config: ToolConfig = { mode: 'model_only', target: '', apiKey: '' };
+    const onCopy = vi.fn();
+    const dasar = {
+      tool,
+      config,
+      models,
+      rules: [],
+      dynamicComboOptions: [],
+      userApiKey: 'sk_test_x',
+      publicBaseURL: 'https://contoh.invalid',
+      isApplying: false,
+      successMsg: undefined,
+      diag: undefined,
+      onModeChange: vi.fn(),
+      onTargetChange: vi.fn(),
+      onApiKeyChange: vi.fn(),
+      onApply: vi.fn(),
+      onTestConnection: vi.fn(),
+      onCopy,
+    };
+    const { rerender } = render(<CLIToolCard {...dasar} copiedKey={null} />);
+    const tombol = screen.getByRole('button', {
+      name: 'Salin variabel lingkungan Claude Code',
+    });
+    fireEvent.click(tombol);
+    expect(onCopy).toHaveBeenCalled();
+    rerender(<CLIToolCard {...dasar} copiedKey="snippet-claude-code" />);
+    expect(
+      screen.getByRole('button', {
+        name: 'Variabel lingkungan Claude Code tersalin',
+      }),
+    ).toBeInTheDocument();
   });
 });

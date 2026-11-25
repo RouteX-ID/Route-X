@@ -189,7 +189,7 @@ describe('Settings — Pengujian Halaman Modular & Terisolasi', () => {
     expect(screen.getByText('routex_prod')).toBeInTheDocument();
     expect(screen.getByText('Ukuran: 12,4 MB')).toBeInTheDocument();
     expect(screen.getByText('24 Tabel')).toBeInTheDocument();
-    expect(screen.getByText(/8 Model · 4 Provider/i)).toBeInTheDocument();
+    expect(screen.getByText(/8 Model · 4 Penyedia/i)).toBeInTheDocument();
 
     // Cek opsi format dan tombol download — sejak audit3 B-045 ekspor adalah
     // POST lewat API client (bukan tautan GET), jadi yang dirender tombol

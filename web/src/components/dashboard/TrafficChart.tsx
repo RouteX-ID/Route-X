@@ -17,15 +17,8 @@ import {
   formatTanggalSingkat,
   formatTanggalWaktu,
   formatWaktuSingkat,
+  labelRentangWaktu,
 } from '../../lib/formatWaktu';
-
-// B-1666: label rentang waktu Bahasa Indonesia untuk kunci API.
-const LABEL_RENTANG: Record<'1h' | '6h' | '24h' | '7d', string> = {
-  '1h': '1 Jam',
-  '6h': '6 Jam',
-  '24h': '24 Jam',
-  '7d': '7 Hari',
-};
 
 export interface TrafficChartProps {
   series: TimeSeriesPoint[];
@@ -183,7 +176,7 @@ export const TrafficChart: React.FC<TrafficChartProps> = ({
   );
   const nilaiTerakhir = nilaiSeri.length > 0 ? nilaiSeri[nilaiSeri.length - 1] : 0;
   const nilaiPuncak = nilaiSeri.length > 0 ? Math.max(...nilaiSeri) : 0;
-  const labelGrafik = `Grafik ${namaMetrik} rentang ${LABEL_RENTANG[timeWindow]}: nilai terakhir ${formatAngka(nilaiTerakhir)}, puncak ${formatAngka(nilaiPuncak)}`;
+  const labelGrafik = `Grafik ${namaMetrik} rentang ${labelRentangWaktu(timeWindow)}: nilai terakhir ${formatAngka(nilaiTerakhir)}, puncak ${formatAngka(nilaiPuncak)}`;
   return (
     <div className="lg:col-span-2 h-full bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5 flex flex-col justify-between">
       {/* R-01 (Polesan #3): titik tumpuk judul↔kontrol diperluas ke
@@ -199,14 +192,17 @@ export const TrafficChart: React.FC<TrafficChartProps> = ({
           </h3>
         </div>
 
-        {/* P-02: di bawah 480px tujuh segmen tidak muat sebaris dan
-            segmen "7d" terpotong diam-diam — kini metrik dan rentang
-            menjadi dua baris berjarak 8px; pada ≥480px tampil sebaris
-            seperti semula (satu pil, satu pembagi). */}
+        {/* P-02: di bawah titik putus tujuh segmen tidak muat sebaris
+            dan segmen terakhir terpotong diam-diam — metrik dan rentang
+            menjadi dua baris berjarak 8px; di atasnya tampil sebaris
+            (satu pil, satu pembagi). Titik putus NAIK 480px -> 560px
+            oleh B-1666: label rentang Bahasa Indonesia ("24 Jam",
+            "7 Hari") lebih panjang dari kunci mentah sehingga baris
+            tunggal meluap pada 480-768px (terukur di stack goresan). */}
         <div
           role="group"
           aria-label="Pilih jenis metrik dan rentang waktu grafik"
-          className="flex flex-col items-start gap-2 min-[480px]:flex-row min-[480px]:items-center max-w-full bg-bg-surface-1 p-0.5 rounded-md border border-border text-[11px] font-mono"
+          className="flex flex-col items-start gap-2 min-[560px]:flex-row min-[560px]:items-center max-w-full bg-bg-surface-1 p-0.5 rounded-md border border-border text-[11px] font-mono"
         >
           {/* Metric switcher */}
           <div className="flex items-center">
@@ -228,7 +224,7 @@ export const TrafficChart: React.FC<TrafficChartProps> = ({
           </div>
           <span
             aria-hidden="true"
-            className="hidden min-[480px]:block w-px self-stretch my-1 mx-1 bg-bg-surface-2"
+            className="hidden min-[560px]:block w-px self-stretch my-1 mx-1 bg-bg-surface-2"
           />
           {/* Window switcher */}
           <div className="flex items-center">
@@ -238,14 +234,14 @@ export const TrafficChart: React.FC<TrafficChartProps> = ({
                 type="button"
                 onClick={() => setTimeWindow(w)}
                 aria-pressed={timeWindow === w}
-                aria-label={`Rentang waktu ${LABEL_RENTANG[w]}`}
+                aria-label={`Rentang waktu ${labelRentangWaktu(w)}`}
                 className={`px-2 py-1 min-h-[28px] inline-flex items-center rounded whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-accent cursor-pointer ${
                   timeWindow === w
                     ? 'bg-bg-surface-2 text-accent-text font-medium border border-accent/30'
                     : 'text-text-secondary hover:text-white'
                 }`}
               >
-                {LABEL_RENTANG[w]}
+                {labelRentangWaktu(w)}
               </button>
             ))}
           </div>
@@ -263,7 +259,7 @@ export const TrafficChart: React.FC<TrafficChartProps> = ({
                   ? 'Sampel metrik belum dapat dimuat.'
                   : latensiBelumTerukur
                     ? 'Latensi belum terukur — belum ada permintaan pada rentang ini.'
-                    : `Belum ada sampel metrik untuk rentang waktu ${LABEL_RENTANG[timeWindow]}`}
+                    : `Belum ada sampel metrik untuk rentang waktu ${labelRentangWaktu(timeWindow)}`}
             </span>
           </div>
         ) : (

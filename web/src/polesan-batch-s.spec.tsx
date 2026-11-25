@@ -162,7 +162,7 @@ describe('S-02 — pola teks dialog konfirmasi', () => {
 
   it('dialog hapus aturan berjudul tanya dan menyebut nama aturan', () => {
     const isi = bacaSumber('pages/RoutingRules.tsx');
-    expect(isi).toContain("title: 'Hapus Aturan Routing?'");
+    expect(isi).toContain("title: 'Hapus Aturan Perutean?'");
     expect(isi).toContain('menghapus aturan perutean "${target.name}"');
   });
 

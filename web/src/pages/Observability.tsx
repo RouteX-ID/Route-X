@@ -25,6 +25,7 @@ import {
   formatTanggalSingkat,
   formatTanggalWaktu,
   formatWaktuSingkat,
+  labelRentangWaktu,
 } from '../lib/formatWaktu';
 import { formatUSD } from '../utils/money';
 import { formatToken, formatAngka, formatPersen } from '../lib/formatToken';
@@ -94,7 +95,7 @@ export const TooltipKartuObs: React.FC<TooltipKartuObsProps> = ({
       typeof label === 'string' || typeof label === 'number' ? String(label) : '';
     return (
       <div className="bg-bg-surface-1/95 backdrop-blur-md border border-border rounded-md px-3 py-2 shadow-lg text-xs font-mono space-y-1">
-        <p className="text-[10px] text-text-muted">
+        <p className="text-[11px] text-text-muted">
           {teksLabel ? formatTanggalWaktu(teksLabel) : ''}
         </p>
         <div className="flex items-center gap-2">
@@ -104,20 +105,12 @@ export const TooltipKartuObs: React.FC<TooltipKartuObsProps> = ({
             aria-hidden="true"
           />
           <span className="text-text-primary font-semibold tabular-nums">{nilai}</span>
-          <span className="text-text-secondary text-[10px] capitalize">{namaMetrik}</span>
+          <span className="text-text-secondary text-[11px] capitalize">{namaMetrik}</span>
         </div>
       </div>
     );
   }
   return null;
-};
-
-// B-1666: label rentang waktu Bahasa Indonesia untuk kunci API.
-const LABEL_RENTANG_OBS: Record<string, string> = {
-  '1h': '1 Jam',
-  '24h': '24 Jam',
-  '7d': '7 Hari',
-  '30d': '30 Hari',
 };
 
 const LABEL_METRIK_GRAFIK: Record<string, string> = {
@@ -385,7 +378,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
   const nilaiGrafik = chartData
     .map((p) => Number((p as unknown as Record<string, unknown>)[kunciDataGrafik]))
     .filter((n) => Number.isFinite(n));
-  const labelGrafikObs = `Grafik ${LABEL_METRIK_GRAFIK[metric] ?? metric} rentang ${LABEL_RENTANG_OBS[windowTime] ?? windowTime}: nilai terakhir ${
+  const labelGrafikObs = `Grafik ${LABEL_METRIK_GRAFIK[metric] ?? metric} rentang ${labelRentangWaktu(windowTime)}: nilai terakhir ${
     nilaiGrafik.length > 0 ? formatAngka(nilaiGrafik[nilaiGrafik.length - 1]) : '—'
   }, puncak ${nilaiGrafik.length > 0 ? formatAngka(Math.max(...nilaiGrafik)) : '—'}`;
 
@@ -405,7 +398,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
                   key={w}
                   type="button"
                   aria-pressed={windowTime === w}
-                  aria-label={`Rentang waktu ${LABEL_RENTANG_OBS[w] ?? w}`}
+                  aria-label={`Rentang waktu ${labelRentangWaktu(w)}`}
                   onClick={() => setWindowTime(w)}
                   className={`min-h-[44px] sm:min-h-[32px] px-3 py-1 rounded-inner text-xs font-semibold transition-colors cursor-pointer ${
                     windowTime === w
@@ -413,7 +406,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
                       : 'text-text-secondary hover:text-text-primary'
                   }`}
                 >
-                  {LABEL_RENTANG_OBS[w] ?? w}
+                  {labelRentangWaktu(w)}
                 </button>
               ))}
             </div>
@@ -498,7 +491,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="min-w-0 bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">
           <span className="text-[11px] font-medium uppercase tracking-wider text-text-muted block">
-            Laju &amp; Jumlah Permintaan ({LABEL_RENTANG_OBS[windowTime] ?? windowTime})
+            Laju &amp; Jumlah Permintaan ({labelRentangWaktu(windowTime)})
           </span>
           {kpiTerukur ? (
             <>
@@ -534,7 +527,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
                 <span className={`text-2xl sm:text-[28px] leading-none font-semibold tabular-nums tracking-tight ${errorRate > 5 ? 'text-rose-400' : 'text-emerald-400'}`}>
                   {errorRate.toFixed(2)}%
                 </span>
-                <span className={`text-[10px] px-1.5 py-0.5 rounded border ${
+                <span className={`text-[11px] px-1.5 py-0.5 rounded border ${
                   errorRate > 5 ? 'bg-rose-500/10 text-rose-400 border-rose-500/30' : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
                 }`}>
                   {errorRate > 5 ? 'Terdegradasi' : 'Nominal'}

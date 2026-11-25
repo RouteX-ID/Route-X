@@ -172,3 +172,18 @@ export function formatRelatif(nilai: string | Date): string {
   const hari = Math.floor(h / 24);
   return `${hari} hari lalu`;
 }
+
+/** B-1666: label rentang waktu Bahasa Indonesia untuk kunci API —
+ * satu sumber kebenaran bagi Dasbor dan Observabilitas. Kunci tak
+ * dikenal dikembalikan apa adanya agar tidak pernah tampil kosong. */
+const LABEL_RENTANG_WAKTU: Record<string, string> = {
+  '1h': '1 Jam',
+  '6h': '6 Jam',
+  '24h': '24 Jam',
+  '7d': '7 Hari',
+  '30d': '30 Hari',
+};
+
+export function labelRentangWaktu(kunci: string): string {
+  return LABEL_RENTANG_WAKTU[kunci] ?? kunci;
+}

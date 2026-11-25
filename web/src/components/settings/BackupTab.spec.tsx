@@ -32,7 +32,7 @@ describe('BackupTab — sel Basis Data (B-447)', () => {
       />
     );
     expect(screen.queryByText('Memuat...')).toBeNull();
-    expect(screen.getByText(/Gagal memuat status backup/)).toBeInTheDocument();
+    expect(screen.getByText(/Gagal memuat status cadangan/)).toBeInTheDocument();
   });
 });
 

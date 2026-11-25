@@ -99,7 +99,7 @@ export const BackupTab: React.FC<BackupTabProps> = ({
       {/* B-412: galat muat status tampil, tidak ditelan. */}
       {backupError && (
         <p role="alert" className="mt-4 text-xs text-red-400">
-          Gagal memuat status backup: {backupError}{' '}
+          Gagal memuat status cadangan: {backupError}{' '}
           <button type="button" onClick={onRefresh} className="underline cursor-pointer">
             Coba Lagi
           </button>
@@ -154,7 +154,7 @@ export const BackupTab: React.FC<BackupTabProps> = ({
         <div className="py-1">
           <span className="text-text-muted block text-[11px] font-medium">Entitas Terkonfigurasi</span>
           <span className="font-mono text-text-primary text-xs font-semibold block mt-0.5">
-            {backupStatus ? `${backupStatus.models_count} Model · ${backupStatus.providers_count} Provider` : '-'}
+            {backupStatus ? `${backupStatus.models_count} Model · ${backupStatus.providers_count} Penyedia` : '-'}
           </span>
           <span className="text-[11px] text-text-muted font-mono mt-0.5 block">
             {backupStatus ? `${backupStatus.routing_rules_count} Aturan · ${backupStatus.api_keys_count} Kunci` : '-'}
@@ -201,7 +201,7 @@ export const BackupTab: React.FC<BackupTabProps> = ({
           <div className="space-y-3">
             <div className="flex items-center gap-2 text-text-primary font-semibold text-sm">
               <Download className="w-4 h-4 text-accent-text" />
-              <span>Ekspor Snapshot Database (SQL)</span>
+              <span>Ekspor Cuplikan Basis Data (SQL)</span>
             </div>
             <p className="text-xs text-text-secondary leading-relaxed">
               Mengekstrak seluruh data Route-X menggunakan utilitas bawaan <code className="text-text-muted font-mono">pg_dump</code> dengan opsi <code className="text-text-muted font-mono">--clean --if-exists</code>. File cadangan dapat langsung diimpor ke Route-X atau server PostgreSQL lain.

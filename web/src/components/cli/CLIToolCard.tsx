@@ -178,7 +178,7 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
         {tidakDidukung && (
           <p className="text-xs text-text-muted leading-relaxed">
             {tool.unsupported_reason ||
-              'Tool ini tidak dapat diarahkan ke gateway Route-X.'}
+              'Alat ini tidak dapat diarahkan ke gateway Route-X.'}
           </p>
         )}
 
@@ -477,7 +477,7 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
               // red-500/10 (di bawah AA 4,5:1); penuh 5,48:1,
               // sama dengan warna pesan di kotak ini. Dikunci di
               // kontras-token.spec.ts.
-              <span className="text-[10px] font-bold">{diag.latency}ms</span>
+              <span className="text-[11px] font-bold">{diag.latency}ms</span>
             )}
           </div>
         )}

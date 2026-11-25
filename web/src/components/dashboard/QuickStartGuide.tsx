@@ -257,7 +257,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
               Tambah Penyedia AI Upstream
             </h4>
             <p className="text-[11px] text-text-secondary leading-relaxed">
-              Daftarkan OpenAI, Anthropic, Gemini, Groq, atau Ollama dengan API Key Anda.
+              Daftarkan OpenAI, Anthropic, Gemini, Groq, atau Ollama dengan Kunci API Anda.
             </p>
           </div>
 
@@ -472,7 +472,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
               }}
               icon={<ChevronRight className="w-4 h-4" aria-hidden="true" />}
             >
-              {selectedRecipe === 'coding' ? 'Buka Pengaturan CLI Lengkap' : 'Atur Routing Cerdas'}
+              {selectedRecipe === 'coding' ? 'Buka Pengaturan CLI Lengkap' : 'Atur Perutean Cerdas'}
             </Button>
           </div>
         }
@@ -541,7 +541,7 @@ export ANTHROPIC_API_KEY="your_routex_api_key"`}
                 <h3 className="font-medium text-text-primary">Langkah Mudah Penerapan:</h3>
                 <ol className="list-decimal list-inside space-y-1.5 text-text-secondary">
                   <li>
-                    Buka menu <strong className="text-text-primary">Penyedia AI</strong> dan tambahkan API Key DeepSeek atau Groq.
+                    Buka menu <strong className="text-text-primary">Penyedia AI</strong> dan tambahkan Kunci API DeepSeek atau Groq.
                   </li>
                   <li>
                     Buka menu <strong className="text-text-primary">Perutean Cerdas</strong>, pilih mode Failover &amp; Kaskade Combo.
@@ -570,7 +570,7 @@ export ANTHROPIC_API_KEY="your_routex_api_key"`}
                     Buka menu <strong className="text-text-primary">Perutean Cerdas</strong>, pilih mode Failover &amp; Kaskade Combo.
                   </li>
                   <li>
-                    Centang kedua provider untuk mengaktifkan pemulihan otomatis.
+                    Centang kedua penyedia untuk mengaktifkan pemulihan otomatis.
                   </li>
                 </ol>
               </div>

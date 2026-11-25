@@ -216,7 +216,7 @@ export const SystemHealthSection: React.FC<SystemHealthSectionProps> = ({ onNavi
             ? 'Statistik cache tidak tersedia'
             : isCacheOk
             ? `${cacheSegar?.total_entries ?? 0} entri aktif`
-            : 'Caching dinonaktifkan',
+            : 'Cache dinonaktifkan',
         },
         {
           id: 'db-pool',
@@ -233,10 +233,10 @@ export const SystemHealthSection: React.FC<SystemHealthSectionProps> = ({ onNavi
           category: 'Keandalan',
           status: !healthTersedia ? 'unknown' : hasUnhealthyProviders ? 'degraded' : 'healthy',
           details: !healthTersedia
-            ? 'Data kesehatan provider tidak tersedia'
+            ? 'Data kesehatan penyedia tidak tersedia'
             : hasUnhealthyProviders
             ? 'Terdapat penyedia degradasi'
-            : 'Semua upstream provider siaga',
+            : 'Semua penyedia upstream siaga',
         },
         {
           id: 'supervisor-workers',

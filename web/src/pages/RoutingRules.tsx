@@ -198,7 +198,7 @@ export const RoutingRules: React.FC = () => {
     try {
       const target = rules.find((r) => r.id === id);
       const confirmed = await confirmModal({
-        title: 'Hapus Aturan Routing?',
+        title: 'Hapus Aturan Perutean?',
         message: target
           ? `Apakah Anda yakin ingin menghapus aturan perutean "${target.name}"? Jalur cadangan akan disesuaikan secara dinamis.`
           : 'Apakah Anda yakin ingin menghapus aturan perutean ini? Jalur cadangan akan disesuaikan secara dinamis.',
