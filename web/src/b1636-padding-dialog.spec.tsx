@@ -21,7 +21,9 @@ describe('B-1636 padding dialog/drawer 16/24 simetris', () => {
   it('kepala Modal identik dengan kepala Drawer (16 ponsel / 24 desktop)', () => {
     const modal = baca('components/common/Modal.tsx');
     const drawer = baca('components/common/Drawer.tsx');
-    const kepala = 'px-4 py-3.5 sm:px-6 sm:py-4';
+    // B-1674: py-3.5 (14px) -> py-4 (16px) agar vertikal kepala
+    // sungguh 16px sesuai judul standar baris ini.
+    const kepala = 'px-4 py-4 sm:px-6 sm:py-4';
     expect(modal).toContain(`justify-between ${kepala} border-b border-border`);
     expect(drawer).toContain(`justify-between ${kepala} border-b border-border`);
   });
@@ -35,7 +37,7 @@ describe('B-1636 padding dialog/drawer 16/24 simetris', () => {
   it('kaki Modal identik dengan kaki Drawer', () => {
     const modal = baca('components/common/Modal.tsx');
     const drawer = baca('components/common/Drawer.tsx');
-    const kaki = 'px-4 py-3.5 sm:px-6 sm:py-4';
+    const kaki = 'px-4 py-4 sm:px-6 sm:py-4';
     expect(modal).toContain(kaki);
     expect(drawer).toContain(kaki);
     expect(modal).not.toContain('px-3 py-3 sm:px-5 sm:py-3.5');

@@ -360,7 +360,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
           disabled={rulesBasi}
           onClick={() => onEdit(rule)}
           icon={<Edit2 className="w-3.5 h-3.5" aria-hidden="true" />}
-          className="text-xs min-h-[38px] sm:min-h-[34px] font-semibold"
+          className="text-xs min-h-[44px] sm:min-h-[34px] font-semibold"
           aria-label={`Ubah aturan ${rule.name}`}
         >
           Ubah Aturan
@@ -372,7 +372,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
             disabled={rulesBasi}
             onClick={() => onConfigureProviders(rule)}
             icon={<Server className="w-3.5 h-3.5" aria-hidden="true" />}
-            className="text-xs min-h-[38px] sm:min-h-[34px]"
+            className="text-xs min-h-[44px] sm:min-h-[34px]"
             title="Kelola Upstream Provider"
             aria-label={`Kelola provider untuk aturan ${rule.name}`}
           >
@@ -385,7 +385,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
             isLoading={isDeleting}
             onClick={() => void onDelete(rule.id)}
             icon={<Trash2 className="w-3.5 h-3.5" aria-hidden="true" />}
-            className="text-xs min-h-[38px] sm:min-h-[34px]"
+            className="text-xs min-h-[44px] sm:min-h-[34px]"
             title="Hapus Aturan"
             aria-label={`Hapus aturan ${rule.name}`}
           >

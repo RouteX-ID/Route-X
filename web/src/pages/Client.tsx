@@ -855,7 +855,7 @@ export const Client: React.FC = () => {
               <Button
                 variant="ghost"
                 size="sm"
-                className="gap-1.5 min-h-[36px]"
+                className="gap-1.5 min-h-[44px] sm:min-h-[36px]"
                 onClick={() => bukaPaketSetup(k)}
               >
                 <FileCode className="w-3.5 h-3.5" />
@@ -864,7 +864,7 @@ export const Client: React.FC = () => {
               <Button
                 variant="ghost"
                 size="sm"
-                className="gap-1.5 min-h-[36px]"
+                className="gap-1.5 min-h-[44px] sm:min-h-[36px]"
                 disabled={rotatingKeyId === k.id}
                 onClick={() => void handlePutar(k)}
               >
@@ -874,7 +874,7 @@ export const Client: React.FC = () => {
               <Button
                 variant="ghost"
                 size="sm"
-                className="gap-1.5 min-h-[36px]"
+                className="gap-1.5 min-h-[44px] sm:min-h-[36px]"
                 onClick={() => bukaUbah(k)}
               >
                 <Pencil className="w-3.5 h-3.5" />
@@ -888,7 +888,7 @@ export const Client: React.FC = () => {
           <Button
             variant="ghost"
             size="sm"
-            className="gap-1.5 min-h-[36px] ml-auto text-red-300 hover:text-red-200"
+            className="gap-1.5 min-h-[44px] sm:min-h-[36px] ml-auto text-red-300 hover:text-red-200"
             disabled={deletingKeyId === k.id}
             onClick={() => void handleCabut(k)}
           >
@@ -979,7 +979,7 @@ export const Client: React.FC = () => {
                 type="button"
                 aria-pressed={modeKunci === 'baru'}
                 onClick={() => setModeKunci('baru')}
-                className={`text-xs px-3 min-h-[36px] rounded-lg font-medium border transition-all ${
+                className={`text-xs px-3 min-h-[44px] sm:min-h-[36px] rounded-lg font-medium border transition-all ${
                   modeKunci === 'baru'
                     ? 'bg-accent text-white font-bold border-accent'
                     : 'bg-bg-surface-2 text-text-muted border-border hover:text-white'
@@ -991,7 +991,7 @@ export const Client: React.FC = () => {
                 type="button"
                 aria-pressed={modeKunci === 'lama'}
                 onClick={() => setModeKunci('lama')}
-                className={`text-xs px-3 min-h-[36px] rounded-lg font-medium border transition-all ${
+                className={`text-xs px-3 min-h-[44px] sm:min-h-[36px] rounded-lg font-medium border transition-all ${
                   modeKunci === 'lama'
                     ? 'bg-accent text-white font-bold border-accent'
                     : 'bg-bg-surface-2 text-text-muted border-border hover:text-white'
@@ -1012,7 +1012,7 @@ export const Client: React.FC = () => {
                       onChange={(e) => setNamaPerangkat(e.target.value)}
                       placeholder='misalnya "Laptop Pribadi"'
                       autoComplete="off"
-                      className="w-full bg-bg-surface-2 border border-border rounded-md px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
+                      className="w-full bg-bg-surface-2 border border-border rounded-md px-3 py-2 min-h-[44px] sm:min-h-[38px] text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
                     />
                   </label>
                   <Button
@@ -1087,7 +1087,7 @@ export const Client: React.FC = () => {
                         setKunciTerpilih((prev) => (prev ? { ...prev, raw: v } : prev));
                       }}
                       placeholder="sk_..."
-                      className="w-full bg-bg-surface-2 border border-border rounded-md px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none font-mono"
+                      className="w-full bg-bg-surface-2 border border-border rounded-md px-3 py-2 min-h-[44px] sm:min-h-[38px] text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none font-mono"
                     />
                   </label>
                 )}
@@ -1293,7 +1293,7 @@ export const Client: React.FC = () => {
                 value={formUbah.nama}
                 onChange={(e) => ubahField('nama', e.target.value)}
                 autoComplete="off"
-                className="w-full bg-bg-surface-2 border border-border rounded-md px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
+                className="w-full bg-bg-surface-2 border border-border rounded-md px-3 py-2 min-h-[44px] sm:min-h-[38px] text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
               />
             </label>
 
@@ -1386,7 +1386,7 @@ export const Client: React.FC = () => {
                       value={formUbah[field]}
                       onChange={(e) => ubahField(field, e.target.value)}
                       placeholder="Tanpa batas"
-                      className="w-full bg-bg-surface-2 border border-border rounded-md px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
+                      className="w-full bg-bg-surface-2 border border-border rounded-md px-3 py-2 min-h-[44px] sm:min-h-[38px] text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
                     />
                   </label>
                 ))}
@@ -1405,7 +1405,7 @@ export const Client: React.FC = () => {
                 onChange={(e) => ubahField('ip', e.target.value)}
                 rows={3}
                 autoComplete="off"
-                className="w-full bg-bg-surface-2 border border-border rounded-md px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none font-mono"
+                className="w-full bg-bg-surface-2 border border-border rounded-md px-3 py-2 min-h-[44px] text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none font-mono"
               />
             </label>
 
@@ -1427,7 +1427,7 @@ export const Client: React.FC = () => {
                   placeholder="TTTT-BB-HH"
                   value={tglKedaluwarsa ?? ''}
                   onChange={(e) => setTglKedaluwarsa(e.target.value)}
-                  className="flex-1 min-w-0 bg-bg-surface-2 border border-border rounded-md px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none font-mono"
+                  className="flex-1 min-w-0 bg-bg-surface-2 border border-border rounded-md px-3 py-2 min-h-[44px] sm:min-h-[38px] text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none font-mono"
                 />
                 <input
                   type="text"
@@ -1438,7 +1438,7 @@ export const Client: React.FC = () => {
                   placeholder="JJ:MM"
                   value={jamKedaluwarsa ?? ''}
                   onChange={(e) => setJamKedaluwarsa(e.target.value)}
-                  className="w-24 bg-bg-surface-2 border border-border rounded-md px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none font-mono"
+                  className="w-24 bg-bg-surface-2 border border-border rounded-md px-3 py-2 min-h-[44px] sm:min-h-[38px] text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none font-mono"
                 />
               </div>
               <p id={idPetunjukKedaluwarsa} className="text-[11px] text-text-muted">

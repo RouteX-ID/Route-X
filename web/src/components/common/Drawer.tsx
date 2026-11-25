@@ -170,7 +170,7 @@ export const Drawer: React.FC<DrawerProps> = ({
           onClick={(e) => e.stopPropagation()}
         >
             {/* Drawer Header */}
-            <div className="flex items-start justify-between px-4 py-3.5 sm:px-6 sm:py-4 border-b border-border bg-bg-surface-1 flex-shrink-0">
+            <div className="flex items-start justify-between px-4 py-4 sm:px-6 sm:py-4 border-b border-border bg-bg-surface-1 flex-shrink-0">
               <div className="space-y-1 flex-1 min-w-0 pr-3 sm:pr-4">
                 <div className="flex items-center gap-3">
                   {/* B-1673: judul TIDAK lagi truncate — judul
@@ -222,17 +222,19 @@ export const Drawer: React.FC<DrawerProps> = ({
                 ke zona gestur ponsel, dan tanpa inset ini bar aksi
                 menempel persis ke tepi bawah layar. Bentuknya max(),
                 BUKAN penjumlahan calc() (B-824): calc lama menumpuk
-                padding baku 0.875rem DI ATAS inset perangkat (±16-18px
-                di POCO M7) menjadi ±30px ruang kosong di bawah tombol —
+                padding baku 1rem DI ATAS inset perangkat (±16-18px
+                di POCO M7) menjadi ±32px ruang kosong di bawah tombol —
                 terukur persis sebesar pita mati pada tangkapan layar
                 peramban perangkat. Dengan max(), inset hanya menang
                 bila lebih besar dari padding baku: perlindungan zona
                 gestur utuh di perangkat yang membutuhkannya, tanpa
                 ruang mati ganda. Di sm+ dan desktop kelas max-sm tidak
-                berlaku sehingga padding tetap py-3.5/py-4 seperti
-                semula. */}
+                berlaku sehingga padding tetap py-4 seperti semula.
+                (B-1674: basis max() mengikuti padding baku header/
+                footer 16px pada skala grid 4px — sebelumnya 0.875rem,
+                pasangan padding lama 14px yang berada di luar grid.) */}
             {footer && (
-              <div className="px-4 py-3.5 sm:px-6 sm:py-4 max-sm:[padding-bottom:max(0.875rem,env(safe-area-inset-bottom,0px))] border-t border-border bg-bg-surface-1 flex-shrink-0 sticky bottom-0 z-10 flex items-center gap-3 flex-wrap">
+              <div className="px-4 py-4 sm:px-6 sm:py-4 max-sm:[padding-bottom:max(1rem,env(safe-area-inset-bottom,0px))] border-t border-border bg-bg-surface-1 flex-shrink-0 sticky bottom-0 z-10 flex items-center gap-3 flex-wrap">
                 {footer}
               </div>
             )}

@@ -125,9 +125,9 @@ export const Login: React.FC = () => {
       {/* Latar datar token Calm Console (A03): tiga lapis dekorasi lama
           (grid teknologi, aurora, radial/blur) dihapus seluruhnya. */}
       <div className="w-full max-w-[420px]">
-        <div className="rounded-xl bg-bg-surface-1/60 border border-border/80 shadow-lg p-6 sm:p-8 flex flex-col">
+        <div className="rounded-xl bg-bg-surface-1/60 border border-border/80 shadow-lg p-4 sm:p-6 flex flex-col">
           {/* Header Brand */}
-          <div className="flex items-center gap-3.5 mb-6">
+          <div className="flex items-center gap-3 mb-6">
             <RouteXLogo size={36} className="group cursor-default" />
             <div className="flex flex-col">
               <div className="flex items-center gap-2">
@@ -146,7 +146,7 @@ export const Login: React.FC = () => {
 
           {/* Kartu Setup Awal (Instalasi Baru) Berdesain Ringkas & Modern */}
           {setupHint?.has_default_admin && (
-            <div className="mb-5 p-3.5 rounded-xl bg-bg-surface-1/90 border border-accent/30 space-y-2.5">
+            <div className="mb-5 p-4 rounded-xl bg-bg-surface-1/90 border border-accent/30 space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-1.5 text-accent-text font-semibold text-xs">
                   <Sparkles className="w-3.5 h-3.5 text-accent-text" aria-hidden="true" />
@@ -345,7 +345,7 @@ export const Login: React.FC = () => {
               variant="primary"
               size="lg"
               isLoading={isLoading}
-              className="w-full mt-2 min-h-[42px] font-medium"
+              className="w-full mt-2 min-h-[44px] font-medium"
               icon={<ArrowRight className="w-4 h-4 text-white" aria-hidden="true" />}
             >
               Masuk ke Konsol

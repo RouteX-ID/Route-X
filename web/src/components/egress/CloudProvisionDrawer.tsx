@@ -319,7 +319,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
               type="button"
               aria-pressed={activeTab === 'cloudflare'}
               onClick={() => { setActiveTab('cloudflare'); setGalat(null); }}
-              className={`pb-3 px-3 text-xs font-semibold flex items-center gap-2 border-b-2 transition-colors ${
+              className={`py-2 px-3 min-h-[44px] sm:min-h-[38px] text-xs font-semibold flex items-center gap-2 border-b-2 transition-colors ${
                 activeTab === 'cloudflare'
                   ? 'border-accent text-text-primary'
                   : 'border-transparent text-text-muted hover:text-white'
@@ -335,7 +335,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
               type="button"
               aria-pressed={activeTab === 'deno'}
               onClick={() => { setActiveTab('deno'); setGalat(null); }}
-              className={`pb-3 px-3 text-xs font-semibold flex items-center gap-2 border-b-2 transition-colors ${
+              className={`py-2 px-3 min-h-[44px] sm:min-h-[38px] text-xs font-semibold flex items-center gap-2 border-b-2 transition-colors ${
                 activeTab === 'deno'
                   ? 'border-accent text-text-primary'
                   : 'border-transparent text-text-muted hover:text-white'
@@ -367,7 +367,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
             // pada field required sebelum handler berjalan — sejajar
             // CreateEgressDrawer dan formulir lain.
             <form noValidate onSubmit={handleProvisionCloudflare} className="space-y-4 text-xs">
-              <div className="p-3.5 bg-amber-500/10 border border-amber-500/20 rounded-nav text-amber-200/90 text-xs space-y-1.5">
+              <div className="p-4 bg-amber-500/10 border border-amber-500/20 rounded-nav text-amber-200/90 text-xs space-y-1.5">
                 <div className="font-semibold flex items-center gap-1.5 text-amber-300">
                   <Cloud className="w-4 h-4" />
                   <span>Keunggulan Cloudflare AI Gateway:</span>
@@ -390,7 +390,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
                   placeholder="Contoh: 8f3a92b04c8172948e9102cba8471..."
                   value={cfAccountId}
                   onChange={(e) => setCfAccountId(e.target.value)}
-                  className="w-full px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
+                  className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
                 />
                 <span className="text-[11px] text-text-muted mt-1 block">
                   Dapat disalin dari URL dashboard Cloudflare (setelah dash.cloudflare.com/...).
@@ -423,7 +423,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
                     placeholder="Token dengan izin 'AI Gateway: Edit'"
                     value={cfApiToken}
                     onChange={(e) => setCfApiToken(e.target.value)}
-                    className="w-full px-3 py-2 pr-10 bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
+                    className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] pr-10 bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
                   />
                   <button
                     type="button"
@@ -448,7 +448,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
                     placeholder="routex-ai-gateway"
                     value={cfGatewayId}
                     onChange={(e) => setCfGatewayId(e.target.value)}
-                    className="w-full px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-text-primary focus:outline-none focus:border-accent"
+                    className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary focus:outline-none focus:border-accent"
                   />
                 </div>
                 <div>
@@ -461,7 +461,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
                     placeholder="Cloudflare AI Gateway"
                     value={cfPoolName}
                     onChange={(e) => setCfPoolName(e.target.value)}
-                    className="w-full px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-text-primary focus:outline-none focus:border-accent"
+                    className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary focus:outline-none focus:border-accent"
                   />
                 </div>
               </div>
@@ -505,7 +505,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
           {activeTab === 'deno' && (
             // noValidate (B-847): alasan yang sama seperti tab Cloudflare.
             <form noValidate onSubmit={handleProvisionDeno} className="space-y-4 text-xs">
-              <div className="p-3.5 bg-accent/10 border border-status-info/20 rounded-nav text-status-info/90 text-xs space-y-1.5">
+              <div className="p-4 bg-accent/10 border border-status-info/20 rounded-nav text-status-info/90 text-xs space-y-1.5">
                 <div className="font-semibold flex items-center gap-1.5 text-status-info">
                   <span>Keunggulan Deno Deploy Relay:</span>
                 </div>
@@ -540,7 +540,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
                     placeholder="ddp_xxxxxxxxxxxxxxxxxxxxxxxx"
                     value={denoToken}
                     onChange={(e) => setDenoToken(e.target.value)}
-                    className="w-full px-3 py-2 pr-10 bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
+                    className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] pr-10 bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
                   />
                   <button
                     type="button"
@@ -565,7 +565,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
                     placeholder="routex-relay-xxxx"
                     value={denoProjectName}
                     onChange={(e) => setDenoProjectName(e.target.value)}
-                    className="w-full px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
+                    className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
                   />
                   <span className="text-[11px] text-text-muted mt-1 block">
                     Domain akhir: {denoProjectName || 'project'}.deno.dev
@@ -581,7 +581,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
                     placeholder="Deno Relay"
                     value={denoPoolName}
                     onChange={(e) => setDenoPoolName(e.target.value)}
-                    className="w-full px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-text-primary focus:outline-none focus:border-accent"
+                    className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary focus:outline-none focus:border-accent"
                   />
                 </div>
               </div>

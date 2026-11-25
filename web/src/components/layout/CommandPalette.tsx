@@ -406,7 +406,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           className="relative w-full max-w-[640px] bg-bg-drawer border border-border rounded-[20px] shadow-2xl shadow-black/60 overflow-hidden z-10 animate-fade-in flex flex-col max-h-[calc(100dvh-5rem)] sm:max-h-[calc(100dvh-7rem)]"
         >
           {/* Search Bar */}
-          <div className="flex items-center gap-3 px-4 py-3.5 border-b border-border">
+          <div className="flex items-center gap-3 px-4 py-4 border-b border-border">
             <Search className="w-5 h-5 text-text-muted shrink-0" aria-hidden="true" />
             <input
               ref={inputRef}
@@ -562,7 +562,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           {/* B-1673: flex-wrap + gap — blok petunjuk kiri dan label
               kanan dulu bertabrakan persis (celah 0px) di ponsel
               hingga terbaca menyatu ("JalankanPalet Perintah"). */}
-          <div className="px-4 py-2.5 border-t border-border flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] text-text-muted font-mono">
+          <div className="px-4 py-3 border-t border-border flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] text-text-muted font-mono">
             <div className="flex items-center gap-3">
               <span className="flex items-center gap-1">
                 <kbd className="px-1 py-0.5 bg-bg-surface-1 border border-border/80 rounded text-[11px]" aria-hidden="true">↑</kbd>

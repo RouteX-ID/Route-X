@@ -153,7 +153,7 @@ export const ModelsTab: React.FC<ModelsTabProps> = ({
             const testResult = modelTestResults[model.id];
 
             return (
-              <div key={model.id} className="px-2.5 py-2 sm:p-3 rounded-xl border border-border bg-bg-surface-2/40 hover:border-border/80 transition-all space-y-1.5">
+              <div key={model.id} className="px-3 py-2 sm:p-3 rounded-xl border border-border bg-bg-surface-2/40 hover:border-border/80 transition-all space-y-1.5">
                 <div className="flex items-center gap-1.5 min-w-0">
                   <span
                     className="w-1.5 h-1.5 rounded-full bg-emerald-400 flex-shrink-0"
