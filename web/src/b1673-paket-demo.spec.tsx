@@ -120,6 +120,11 @@ describe('B-1673: aksi ganda setara dihapus (keluarga B-1672)', () => {
     expect(s).toContain('pools.length > 0 || (!isLoading && loadError != null)');
   });
 
+  it('Webhooks: CTA header digerbang pola B-1665 (putaran review PR #21)', () => {
+    const s = baca('pages/Webhooks.tsx');
+    expect(s).toContain('webhooks.length > 0 || (!loading && error != null)');
+  });
+
   it('RoutingRules: CTA header digerbang pola B-1665', () => {
     const s = baca('pages/RoutingRules.tsx');
     expect(s).toContain('rules.length > 0 || (!isRulesLoading && rulesError != null)');

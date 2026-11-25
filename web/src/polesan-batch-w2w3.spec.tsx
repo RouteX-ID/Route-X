@@ -105,7 +105,7 @@ describe('W-03 — kontras petunjuk kunci tersamar di toolbar CLI', () => {
     // cabang Aktif WAJIB tetap text-text-secondary (niat W-03:
     // kontras petunjuk kunci >= 4,5:1); text-text-muted hanya
     // untuk chip Dicabut/Kedaluwarsa/Nonaktif yang memang redup.
-    expect(baris!).toContain("labelStatus ? 'text-text-muted' : 'text-text-secondary'");
+    expect(baris!).toContain("labelStatus ? 'text-text-muted group-hover:text-text-secondary' : 'text-text-secondary group-hover:text-white'");
   });
 
   it('angka terdokumentasi: #B9B9B9 di atas chip rgb(50,50,50) ≥ 4,5:1; #969696 < 4,5:1', () => {

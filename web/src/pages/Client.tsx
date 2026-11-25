@@ -452,8 +452,9 @@ export const Client: React.FC = () => {
       await muatDaftarKunci();
     } catch (err: unknown) {
       toast.error(
-        'Gagal mencabut kunci: ' + (err instanceof Error ? err.message : String(err)),
-        'Gagal Mencabut',
+        (sudahDicabut ? 'Gagal menghapus catatan kunci: ' : 'Gagal mencabut kunci: ') +
+          (err instanceof Error ? err.message : String(err)),
+        sudahDicabut ? 'Gagal Menghapus' : 'Gagal Mencabut',
       );
     } finally {
       deletingKeyIdRef.current = null;

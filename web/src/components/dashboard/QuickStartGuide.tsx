@@ -517,7 +517,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
                     type="button"
                     onClick={() =>
                       handleCopyRecipeText(
-                        `export OPENAI_BASE_URL="${asal}/v1"\nexport ANTHROPIC_BASE_URL="${asal}"\nexport OPENAI_API_KEY="your_routex_api_key"\nexport ANTHROPIC_API_KEY="your_routex_api_key"`
+                        `export OPENAI_BASE_URL="${asal}/v1"\nexport ANTHROPIC_BASE_URL="${asal}"\nexport OPENAI_API_KEY="<KUNCI_API_ROUTEX_ANDA>"\nexport ANTHROPIC_API_KEY="<KUNCI_API_ROUTEX_ANDA>"`
                       )
                     }
                     className="inline-flex items-center gap-1 min-h-[28px] px-2 py-0.5 rounded hover:bg-bg-surface-2 text-[11px] text-text-secondary hover:text-white font-mono cursor-pointer"
@@ -533,8 +533,8 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
                 <pre className="p-3 rounded-md bg-bg-surface-1 border border-border font-mono text-[11px] text-text-secondary overflow-x-auto leading-relaxed">
 {`export OPENAI_BASE_URL="${asal}/v1"
 export ANTHROPIC_BASE_URL="${asal}"
-export OPENAI_API_KEY="your_routex_api_key"
-export ANTHROPIC_API_KEY="your_routex_api_key"`}
+export OPENAI_API_KEY="<KUNCI_API_ROUTEX_ANDA>"
+export ANTHROPIC_API_KEY="<KUNCI_API_ROUTEX_ANDA>"`}
                 </pre>
               </div>
             </>

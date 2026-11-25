@@ -160,7 +160,7 @@ export const CLIApiKeyToolbar: React.FC<CLIApiKeyToolbarProps> = ({
                     );
                   }
                 }}
-                className={`px-2.5 py-0.5 min-h-[28px] rounded text-[11px] font-mono border transition-colors flex items-center gap-1 ${
+                className={`group px-2.5 py-0.5 min-h-[28px] rounded text-[11px] font-mono border transition-colors flex items-center gap-1 ${
                   labelStatus
                     ? 'bg-bg-surface-2/50 text-text-muted border-border/60 hover:text-text-secondary'
                     : 'bg-bg-surface-2 hover:bg-bg-surface-3 text-text-secondary hover:text-white border-border'
@@ -171,8 +171,8 @@ export const CLIApiKeyToolbar: React.FC<CLIApiKeyToolbarProps> = ({
                     : `Gunakan kunci ${k.name}`
                 }
               >
-                <span className={`font-medium ${labelStatus ? 'text-text-muted' : 'text-text-primary'}`}>{k.name}</span>
-                <span className={labelStatus ? 'text-text-muted' : 'text-text-secondary'}>({k.masked_key})</span>
+                <span className={`font-medium ${labelStatus ? 'text-text-muted group-hover:text-text-secondary' : 'text-text-primary group-hover:text-white'}`}>{k.name}</span>
+                <span className={labelStatus ? 'text-text-muted group-hover:text-text-secondary' : 'text-text-secondary group-hover:text-white'}>({k.masked_key})</span>
                 {labelStatus && (
                   <span
                     className={`font-sans font-semibold ${

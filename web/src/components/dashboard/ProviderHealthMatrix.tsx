@@ -5,6 +5,7 @@ import { StatusDot } from '../common/StatusDot';
 import { Skeleton } from '../common/Skeleton';
 import { ProviderBrandIcon } from '../providers/ProviderIcons';
 import { labelKesehatan } from '../../lib/labelStatus';
+import { formatDesimal } from '../../lib/formatToken';
 import type { Provider } from '../../types';
 
 export interface ProviderHealthMatrixProps {
@@ -146,7 +147,7 @@ export const ProviderHealthMatrix: React.FC<ProviderHealthMatrixProps> = ({
                 </div>
                 <span className="hidden md:inline text-[11px] font-mono text-text-muted truncate">
                   {protocolLabel} · P{p.priority} · W{p.weight} ·{' '}
-                  {p.timeout_ms ? `${p.timeout_ms / 1000} dtk` : '30 dtk'}
+                  {p.timeout_ms ? `${formatDesimal(p.timeout_ms / 1000, p.timeout_ms % 1000 === 0 ? 0 : 1)} dtk` : '30 dtk'}
                 </span>
                 {/* B-955: label dari helper lokalisasi atas statusKey
                     yang sudah diturunkan di atas — nilai API mentah

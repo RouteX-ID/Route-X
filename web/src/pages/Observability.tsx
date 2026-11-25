@@ -73,7 +73,7 @@ type TooltipKartuObsProps = Partial<
 function formatNilaiTooltipObs(metrik: string, value: unknown): [string, string] {
   const num = Number(value);
   if (!Number.isFinite(num)) return [String(value ?? ''), LABEL_METRIK_GRAFIK[metrik] ?? metrik];
-  if (metrik === 'cost') return [`$${formatDesimal(num, 4)}`, 'Biaya USD'];
+  if (metrik === 'cost') return [formatUSD(num, 4), 'Biaya USD'];
   if (metrik === 'latency') return [`${formatDesimal(num, 1)} ms`, 'Latensi'];
   if (metrik === 'tokens') return [`${formatAngka(num)}`, 'Total Token'];
   // B-1673: desimal id-ID (koma) lewat formatDesimal/formatPersen —
@@ -195,10 +195,10 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
   };
 
   const formatYAxis = (val: number) => {
-    if (metric === 'cost') return `$${val}`;
+    if (metric === 'cost') return formatUSD(val, Number.isInteger(val) ? 0 : 4);
     if (metric === 'latency') return `${val}ms`;
     if (metric === 'error_rate') return `${formatDesimal(val, Number.isInteger(val) ? 0 : 2)}%`;
-    if (metric === 'throughput') return `${val}/dtk`;
+    if (metric === 'throughput') return `${formatDesimal(val, Number.isInteger(val) ? 0 : 2)}/dtk`;
     if (val >= 1000000) return `${formatDesimal(val / 1000000, 1)}M`;
     if (val >= 1000) return `${(val / 1000).toFixed(0)}k`;
     return String(val);

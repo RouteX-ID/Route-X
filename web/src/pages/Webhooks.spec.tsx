@@ -382,3 +382,39 @@ describe('Webhooks — galat inline form buat webhook (B-942)', () => {
     expect(secret.getAttribute('aria-describedby')).toContain('wh-secret-galat');
   });
 });
+
+// B-1673 (putaran review PR #21 butir 4): gerbang CTA header pola
+// B-1665 — kosong: hanya "Buat Webhook Pertama"; berisi: header
+// "Buat Webhook" tampil.
+describe('Webhooks — CTA tunggal pola B-1665 (B-1673)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockTest.mockResolvedValue({ status: 'success', duration_ms: 12 });
+  });
+
+  it('daftar kosong: header tanpa "Buat Webhook", EmptyState dengan "Buat Webhook Pertama"', async () => {
+    mockList.mockResolvedValue({ items: [] });
+    render(
+      <ToastProvider>
+        <Webhooks />
+      </ToastProvider>
+    );
+    expect(
+      await screen.findByRole('button', { name: 'Buat Webhook Pertama' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Buat Webhook' })).toBeNull();
+  });
+
+  it('daftar berisi: tombol header "Buat Webhook" tampil', async () => {
+    mockList.mockResolvedValue({ items: [WH] });
+    render(
+      <ToastProvider>
+        <Webhooks />
+      </ToastProvider>
+    );
+    expect(
+      await screen.findByRole('button', { name: 'Buat Webhook' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Buat Webhook Pertama' })).toBeNull();
+  });
+});
