@@ -30,7 +30,7 @@ import type { Budget } from './types';
 // (data mati), pengenal kode (onReset/handleResetBudget/authLoginType,
 // avgThroughputRps, kunci 'throughput', 'laptop-snippet',
 // getToolCompleteSnippet), kutipan "Create API key" + "Client ID /
-// Secret", dan "Auto Failover" (glos yang dipertahankan).
+// Secret", dan "Failover Otomatis" (glos yang dipertahankan).
 
 const baca = (rel: string) => readFileSync(join(process.cwd(), 'src', rel), 'utf8');
 
@@ -261,7 +261,7 @@ describe('B-1124: nama pemeriksa kesehatan memakai padanan Indonesia', () => {
       'Inti Gateway & Proksi HTTP',
       'Mesin Cache Respons Redis',
       'Basis Data & Pool PostgreSQL',
-      'Circuit Breaker Upstream',
+      'Pemutus Sirkuit Upstream',
       'Supervisor Pekerja Latar',
     ]) {
       expect(src.split(`name: '${nama}'`).length - 1).toBe(2);
@@ -429,7 +429,7 @@ describe('B-1120 + B-1131 (render): QuickStartGuide memakai "cadangan cerdas" + 
         <QuickStartGuide onNavigate={vi.fn()} collapsed={false} onToggleCollapse={vi.fn()} />
       </ToastProvider>,
     );
-    fireEvent.click(screen.getByRole('button', { name: /Asisten Coding/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Asisten Kode/ }));
     fireEvent.click(await screen.findByRole('button', { name: /Salin Cuplikan/ }));
     expect(await screen.findByText('Tersalin!')).toBeInTheDocument();
     expect(await screen.findByText(/Cuplikan resep disalin\./)).toBeInTheDocument();

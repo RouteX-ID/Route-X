@@ -330,7 +330,7 @@ export const Client: React.FC = () => {
       const raw = res.raw_key || '';
       setKunciTerpilih({ id: res.key?.id || '', name: res.key?.name || nama, raw });
       toast.success(
-        `Kunci khusus perangkat "${nama}" dibuat. Nilai mentahnya hanya tampil saat ini — salin ke laptop Anda lewat paket setup di bawah.`,
+        `Kunci khusus perangkat "${nama}" dibuat. Nilai mentahnya hanya tampil saat ini — salin ke laptop Anda lewat paket penyiapan di bawah.`,
         'Kunci Perangkat Dibuat',
       );
       // Segarkan daftar kunci agar kunci baru tampil juga sebagai
@@ -412,7 +412,7 @@ export const Client: React.FC = () => {
 
   const pemakaianTermuat = !sumberGagal.includes('pemakaian');
 
-  // --- Aksi kartu: Paket Setup membuka lipatan wizard dan memilih
+  // --- Aksi kartu: Paket Penyiapan membuka lipatan wizard dan memilih
   // kunci itu sebagai kunci lama (alur B-1639 utuh).
   const bukaPaketSetup = (k: APIKey) => {
     setWizardTerbuka(true);
@@ -452,7 +452,7 @@ export const Client: React.FC = () => {
 
   // --- Aksi kartu: Putar Kunci (B-1644) = rotate endpoint yang sama
   // dengan halaman Kunci API. Nilai baru tampil SATU KALI lewat
-  // paket setup: wizard dibuka dengan kunci ini terpilih dan nilai
+  // paket penyiapan: wizard dibuka dengan kunci ini terpilih dan nilai
   // mentah barunya, menutup alur "salinan kunci lama hilang" yang
   // dulu buntu ke cabut + buat baru.
   const handlePutar = async (k: APIKey) => {
@@ -462,7 +462,7 @@ export const Client: React.FC = () => {
     try {
       const ok = await confirmModal({
         title: 'Putar Kunci Klien?',
-        message: `Putar kunci "${k.name}"? Kunci lama langsung tidak berlaku dan klien yang memakainya harus memakai kunci baru. Nilai kunci baru hanya tampil satu kali — salin lewat paket setup yang terbuka sesudah ini.`,
+        message: `Putar kunci "${k.name}"? Kunci lama langsung tidak berlaku dan klien yang memakainya harus memakai kunci baru. Nilai kunci baru hanya tampil satu kali — salin lewat paket penyiapan yang terbuka sesudah ini.`,
         confirmText: 'Ya, Putar Kunci',
         cancelText: 'Batal',
         danger: true,
@@ -476,7 +476,7 @@ export const Client: React.FC = () => {
       setTempelRaw('');
       setKunciTerpilih({ id: k.id, name: res.key?.name || k.name, raw });
       toast.success(
-        `Kunci klien "${k.name}" berhasil diputar. Salin nilai barunya dari paket setup di atas — nilai itu tidak tampil lagi sesudah halaman ini ditutup.`,
+        `Kunci klien "${k.name}" berhasil diputar. Salin nilai barunya dari paket penyiapan di atas — nilai itu tidak tampil lagi sesudah halaman ini ditutup.`,
         'Kunci Diputar',
       );
       await muatDaftarKunci();
@@ -840,7 +840,7 @@ export const Client: React.FC = () => {
             onClick={() => bukaPaketSetup(k)}
           >
             <FileCode className="w-3.5 h-3.5" />
-            Paket Setup
+            Paket Penyiapan
           </Button>
           <Button
             variant="ghost"
@@ -1013,7 +1013,7 @@ export const Client: React.FC = () => {
                 />
                 <p className="text-[11px] text-text-muted">
                   Kunci baru dibuat khusus untuk perangkat ini dengan scope bawaan{' '}
-                  <code>inference</code>. Nilai mentahnya hanya tampil satu kali — paket setup di
+                  <code>inference</code>. Nilai mentahnya hanya tampil satu kali — paket penyiapan di
                   bawah langsung memakainya selama halaman ini terbuka.
                 </p>
               </div>
@@ -1084,7 +1084,7 @@ export const Client: React.FC = () => {
 
             {kunciTerpilih && (
               <p role="status" className="text-xs text-text-secondary">
-                Kunci terpilih untuk paket setup: <strong>{kunciTerpilih.name}</strong>
+                Kunci terpilih untuk paket penyiapan: <strong>{kunciTerpilih.name}</strong>
                 {kunciTerpilih.raw
                   ? ' — nilai mentah siap disalin lewat cuplikan di bawah.'
                   : ' — nilai mentah belum diisi; cuplikan memakai penanda tempat <KUNCI_API_ROUTEX> yang harus Anda ganti di laptop.'}
@@ -1092,13 +1092,13 @@ export const Client: React.FC = () => {
             )}
           </section>
 
-          {/* Seksi paket setup — hanya sesudah kunci dipilih/dibuat */}
+          {/* Seksi paket penyiapan — hanya sesudah kunci dipilih/dibuat */}
           {kunciTerpilih && (
             <section className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5 space-y-4">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-sm font-semibold text-text-primary flex items-center gap-2">
                   <FileCode className="w-4 h-4 text-accent-text" aria-hidden="true" />
-                  Paket Setup untuk "{kunciTerpilih.name}"
+                  Paket Penyiapan untuk "{kunciTerpilih.name}"
                 </h2>
                 <Button
                   variant="ghost"

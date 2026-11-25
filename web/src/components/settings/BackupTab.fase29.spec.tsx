@@ -43,7 +43,7 @@ describe('BackupTab — penanda data terakhir saat segarkan gagal (B-638)', () =
         backupError="jaringan putus"
       />
     );
-    expect(screen.getByText(/Gagal memuat status backup/)).toBeInTheDocument();
+    expect(screen.getByText(/Gagal memuat status cadangan/)).toBeInTheDocument();
     expect(screen.getByText('42 Tabel')).toBeInTheDocument();
     expect(screen.getByText(/data terakhir yang berhasil dimuat/)).toBeInTheDocument();
   });
@@ -70,7 +70,7 @@ describe('BackupTab — penanda data terakhir saat segarkan gagal (B-638)', () =
         backupError="jaringan putus"
       />
     );
-    expect(screen.getByText(/Gagal memuat status backup/)).toBeInTheDocument();
+    expect(screen.getByText(/Gagal memuat status cadangan/)).toBeInTheDocument();
     expect(screen.queryByText(/data terakhir yang berhasil dimuat/)).not.toBeInTheDocument();
   });
 });

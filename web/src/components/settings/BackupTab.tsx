@@ -99,7 +99,7 @@ export const BackupTab: React.FC<BackupTabProps> = ({
       {/* B-412: galat muat status tampil, tidak ditelan. */}
       {backupError && (
         <p role="alert" className="mt-4 text-xs text-red-400">
-          Gagal memuat status backup: {backupError}{' '}
+          Gagal memuat status cadangan: {backupError}{' '}
           <button type="button" onClick={onRefresh} className="underline cursor-pointer">
             Coba Lagi
           </button>
@@ -154,7 +154,7 @@ export const BackupTab: React.FC<BackupTabProps> = ({
         <div className="py-1">
           <span className="text-text-muted block text-[11px] font-medium">Entitas Terkonfigurasi</span>
           <span className="font-mono text-text-primary text-xs font-semibold block mt-0.5">
-            {backupStatus ? `${backupStatus.models_count} Model · ${backupStatus.providers_count} Provider` : '-'}
+            {backupStatus ? `${backupStatus.models_count} Model · ${backupStatus.providers_count} Penyedia` : '-'}
           </span>
           <span className="text-[11px] text-text-muted font-mono mt-0.5 block">
             {backupStatus ? `${backupStatus.routing_rules_count} Aturan · ${backupStatus.api_keys_count} Kunci` : '-'}
@@ -163,7 +163,7 @@ export const BackupTab: React.FC<BackupTabProps> = ({
         <div className="py-1">
           <span className="text-text-muted block text-[11px] font-medium">Cadangan Server Terakhir</span>
           {/* B-412: sel ini dulu mengklaim 'Belum ada' hijau +
-              'Sistem siap di-backup' bahkan saat status GAGAL
+              'Sistem siap dicadangkan' bahkan saat status GAGAL
               dimuat — status tak-terukur kini netral, dan hijau
               hanya untuk cadangan yang benar-benar ada. */}
           <span
@@ -186,7 +186,7 @@ export const BackupTab: React.FC<BackupTabProps> = ({
             {backupStatus?.last_server_backup
               ? new Date(backupStatus.last_server_backup.created_at).toLocaleString('id-ID')
               : backupStatus
-                ? 'Sistem siap di-backup'
+                ? 'Sistem siap dicadangkan'
                 : isBackupLoading
                   ? 'Memuat…'
                   : 'Status cadangan belum terukur'}
@@ -201,10 +201,10 @@ export const BackupTab: React.FC<BackupTabProps> = ({
           <div className="space-y-3">
             <div className="flex items-center gap-2 text-text-primary font-semibold text-sm">
               <Download className="w-4 h-4 text-accent-text" />
-              <span>Ekspor Snapshot Database (SQL)</span>
+              <span>Ekspor Cuplikan Basis Data (SQL)</span>
             </div>
             <p className="text-xs text-text-secondary leading-relaxed">
-              Mengekstrak seluruh data Route-X menggunakan utilitas bawaan <code className="text-text-muted font-mono">pg_dump</code> dengan opsi <code className="text-text-muted font-mono">--clean --if-exists</code>. File cadangan dapat langsung diimpor ke Route-X atau server PostgreSQL lain.
+              Mengekstrak seluruh data Route-X menggunakan utilitas bawaan <code className="text-text-muted font-mono">pg_dump</code> dengan opsi <code className="text-text-muted font-mono">--clean --if-exists</code>. Berkas cadangan dapat langsung diimpor ke Route-X atau server PostgreSQL lain.
             </p>
 
             <div className="pt-2">
@@ -271,7 +271,7 @@ export const BackupTab: React.FC<BackupTabProps> = ({
               <span>Pemulihan Database</span>
             </div>
             <p className="text-xs text-text-secondary leading-relaxed">
-              Memulihkan skema dan data Route-X dari file cadangan SQL. Mendukung file <code className="text-text-muted font-mono">.sql</code> maupun terkompresi <code className="text-text-muted font-mono">.sql.gz</code> (Maksimum 50 MB).
+              Memulihkan skema dan data Route-X dari berkas cadangan SQL. Mendukung berkas <code className="text-text-muted font-mono">.sql</code> maupun terkompresi <code className="text-text-muted font-mono">.sql.gz</code> (Maksimum 50 MB).
             </p>
 
             {/* Area File Picker */}

@@ -108,7 +108,12 @@ beforeEach(() => {
 
 // ---------------------------------------------------------------- R-01
 describe('R-01 — kontrol grafik Dasbor menumpuk di bawah judul pada lebar menengah', () => {
-  it('wadah judul+k kontrol memakai lg:flex-row (bukan sm:flex-row)', () => {
+  // SUPERSESI B-1666 putaran 4-5 (25 Nov 2026): titik sebaris berbasis
+  // viewport (lg, lalu 1400px) terbukti rapuh terhadap keadaan grid
+  // dan sidebar — kini container query @[745px] atas lebar kartu
+  // aktual. Maksud R-01 utuh: kontrol menumpuk di bawah judul pada
+  // lebar menengah, bukan sebaris sejak sm.
+  it('wadah judul+kontrol memakai @[745px]:flex-row (bukan sm:flex-row/lg:flex-row)', () => {
     render(
       <TrafficChart
         series={[]}
@@ -122,8 +127,9 @@ describe('R-01 — kontrol grafik Dasbor menumpuk di bawah judul pada lebar mene
       name: 'Pilih jenis metrik dan rentang waktu grafik',
     });
     const wadah = grup.parentElement!;
-    expect(kelas(wadah)).toContain('lg:flex-row');
+    expect(kelas(wadah)).toContain('@[745px]:flex-row');
     expect(kelas(wadah)).not.toContain('sm:flex-row');
+    expect(kelas(wadah)).not.toContain('lg:flex-row');
   });
 });
 
@@ -314,7 +320,7 @@ describe('R-06 — bahasa memuat Dasbor: skeleton pulse + teks pendamping', () =
       <ProviderHealthMatrix providers={[]} providersTerukur={false} memuat onNavigate={vi.fn()} />,
     );
     expect(container.querySelector('.animate-pulse')).not.toBeNull();
-    expect(screen.getByText('Memuat status provider…')).toBeInTheDocument();
+    expect(screen.getByText('Memuat status penyedia…')).toBeInTheDocument();
   });
 });
 

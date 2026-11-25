@@ -17,6 +17,7 @@ import {
   formatTanggalSingkat,
   formatTanggalWaktu,
   formatWaktuSingkat,
+  labelRentangWaktu,
 } from '../../lib/formatWaktu';
 
 export interface TrafficChartProps {
@@ -175,15 +176,15 @@ export const TrafficChart: React.FC<TrafficChartProps> = ({
   );
   const nilaiTerakhir = nilaiSeri.length > 0 ? nilaiSeri[nilaiSeri.length - 1] : 0;
   const nilaiPuncak = nilaiSeri.length > 0 ? Math.max(...nilaiSeri) : 0;
-  const labelGrafik = `Grafik ${namaMetrik} rentang ${timeWindow}: nilai terakhir ${formatAngka(nilaiTerakhir)}, puncak ${formatAngka(nilaiPuncak)}`;
+  const labelGrafik = `Grafik ${namaMetrik} rentang ${labelRentangWaktu(timeWindow)}: nilai terakhir ${formatAngka(nilaiTerakhir)}, puncak ${formatAngka(nilaiPuncak)}`;
   return (
-    <div className="lg:col-span-2 h-full bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5 flex flex-col justify-between">
+    <div className="@container lg:col-span-2 h-full bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5 flex flex-col justify-between">
       {/* R-01 (Polesan #3): titik tumpuk judul↔kontrol diperluas ke
           lebar menengah — pada 640–1024px (tablet 834px terukur)
           baris sejajar membuat grup segmen terdorong keluar kartu
           ("24h" right 840 > jendela 834, "7d" tak terjangkau);
           kontrol kini pindah ke bawah judul sampai lg (1024px). */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-3 sm:mb-4">
+      <div className="flex flex-col @[745px]:flex-row @[745px]:items-center justify-between gap-3 mb-3 sm:mb-4">
         <div className="flex items-center gap-2">
           <BarChart3 className="w-4 h-4 text-accent-text flex-shrink-0" aria-hidden="true" />
           <h3 className="text-sm font-medium text-text-primary tracking-tight truncate">
@@ -191,14 +192,21 @@ export const TrafficChart: React.FC<TrafficChartProps> = ({
           </h3>
         </div>
 
-        {/* P-02: di bawah 480px tujuh segmen tidak muat sebaris dan
-            segmen "7d" terpotong diam-diam — kini metrik dan rentang
-            menjadi dua baris berjarak 8px; pada ≥480px tampil sebaris
-            seperti semula (satu pil, satu pembagi). */}
+        {/* P-02: di bawah titik putus tujuh segmen tidak muat sebaris
+            dan segmen terakhir terpotong diam-diam — metrik dan rentang
+            menjadi dua baris berjarak 8px; di atasnya tampil sebaris
+            (satu pil, satu pembagi). B-1666 (putaran 2-5 agy, terukur
+            di stack goresan): label rentang Bahasa Indonesia ("24 Jam",
+            "7 Hari") memperlebar grup ke ±465px. Titik putus berbasis
+            VIEWPORT terbukti rapuh (meluap pada 480-768px, pada 768px
+            saat sidebar terbuka, dan pada 1024-1048px saat grid lg
+            menyusutkan kartu) — keduanya kini CONTAINER QUERY atas
+            lebar kartu aktual: grup sebaris pada lebar kartu >=510px,
+            baris header sebaris pada lebar kartu >=745px. */}
         <div
           role="group"
           aria-label="Pilih jenis metrik dan rentang waktu grafik"
-          className="flex flex-col items-start gap-2 min-[480px]:flex-row min-[480px]:items-center max-w-full bg-bg-surface-1 p-0.5 rounded-md border border-border text-[11px] font-mono"
+          className="flex flex-col items-start gap-2 @[510px]:flex-row @[510px]:items-center max-w-full bg-bg-surface-1 p-0.5 rounded-md border border-border text-[11px] font-mono"
         >
           {/* Metric switcher */}
           <div className="flex items-center">
@@ -220,7 +228,7 @@ export const TrafficChart: React.FC<TrafficChartProps> = ({
           </div>
           <span
             aria-hidden="true"
-            className="hidden min-[480px]:block w-px self-stretch my-1 mx-1 bg-bg-surface-2"
+            className="hidden @[510px]:block w-px self-stretch my-1 mx-1 bg-bg-surface-2"
           />
           {/* Window switcher */}
           <div className="flex items-center">
@@ -230,14 +238,14 @@ export const TrafficChart: React.FC<TrafficChartProps> = ({
                 type="button"
                 onClick={() => setTimeWindow(w)}
                 aria-pressed={timeWindow === w}
-                aria-label={`Rentang waktu ${w}`}
+                aria-label={`Rentang waktu ${labelRentangWaktu(w)}`}
                 className={`px-2 py-1 min-h-[28px] inline-flex items-center rounded whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-accent cursor-pointer ${
                   timeWindow === w
                     ? 'bg-bg-surface-2 text-accent-text font-medium border border-accent/30'
                     : 'text-text-secondary hover:text-white'
                 }`}
               >
-                {w}
+                {labelRentangWaktu(w)}
               </button>
             ))}
           </div>
@@ -255,7 +263,7 @@ export const TrafficChart: React.FC<TrafficChartProps> = ({
                   ? 'Sampel metrik belum dapat dimuat.'
                   : latensiBelumTerukur
                     ? 'Latensi belum terukur — belum ada permintaan pada rentang ini.'
-                    : `Belum ada sampel metrik untuk rentang waktu ${timeWindow}`}
+                    : `Belum ada sampel metrik untuk rentang waktu ${labelRentangWaktu(timeWindow)}`}
             </span>
           </div>
         ) : (

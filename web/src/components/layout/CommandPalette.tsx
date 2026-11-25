@@ -165,7 +165,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       subtitle: 'Konfigurasi Claude, OpenCode, dan perkakas AI terminal lainnya',
       category: 'Navigasi',
       icon: Code2,
-      badge: jumlahToolCli !== null ? `${jumlahToolCli} Tools` : undefined,
+      badge: jumlahToolCli !== null ? `${jumlahToolCli} Alat` : undefined,
       action: () => {
         onNavigate('/cli-integrations');
         onClose();
@@ -264,7 +264,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     {
       id: 'act-copy-url',
       title: 'Salin Base URL API Gateway',
-      subtitle: 'Salin endpoint /v1 untuk ditempel ke SDK atau konfigurasi tool',
+      subtitle: 'Salin endpoint /v1 untuk ditempel ke SDK atau konfigurasi alat',
       category: 'Aksi Cepat',
       icon: Copy,
       action: async () => {
@@ -307,7 +307,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       ['aider', 'Aider', 'Pair-programming AI di terminal untuk alur git'],
       ['qwen', 'Qwen Code', 'CLI koding Qwen (fork Gemini CLI)'],
       ['crush', 'Crush', 'Agen koding terminal Charm'],
-      ['hermes', 'Hermes Agent', 'Agen Hermes (provider kustom)'],
+      ['hermes', 'Hermes Agent', 'Agen Hermes (penyedia kustom)'],
       ['grok-build', 'Grok Build', 'CLI koding xAI Grok Build'],
       ['cline', 'Cline CLI', 'Agen koding otonom Cline'],
       ['codex', 'Codex CLI', 'CLI koding OpenAI (Responses API)'],
@@ -317,7 +317,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       subtitle: deskripsi,
       category: 'Perkakas CLI' as const,
       icon: Code2,
-      badge: 'CLI Agent',
+      badge: 'Agen CLI',
       action: () => {
         onNavigate('/cli-integrations');
         onSelectCLI?.(toolId);
@@ -475,7 +475,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                 });
                 return order.map((category) => (
                   <div key={category} role="group" aria-label={category}>
-                    <p className="px-3 pt-2.5 pb-1 text-[10px] font-medium uppercase tracking-wider text-text-muted">
+                    <p className="px-3 pt-2.5 pb-1 text-[11px] font-medium uppercase tracking-wider text-text-muted">
                       {category}
                     </p>
                     {byCategory.get(category)!.map(({ item, idx }) => {
@@ -513,7 +513,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                             {item.title}
                           </span>
                           {item.badge && (
-                            <span className="text-[10px] px-1.5 py-0.5 bg-bg-surface-2 text-text-secondary border border-border rounded-full font-mono">
+                            <span className="text-[11px] px-1.5 py-0.5 bg-bg-surface-2 text-text-secondary border border-border rounded-full font-mono">
                               {item.badge}
                             </span>
                           )}
@@ -527,7 +527,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                     </div>
 
                     <div className="flex items-center gap-2 shrink-0 ml-3">
-                      <span className="text-[10px] text-text-muted uppercase font-mono px-2 py-0.5 rounded-md bg-bg-surface-2/80 border border-border/50 hidden sm:inline-block">
+                      <span className="text-[11px] text-text-muted uppercase font-mono px-2 py-0.5 rounded-md bg-bg-surface-2/80 border border-border/50 hidden sm:inline-block">
                         {item.category}
                       </span>
                       {isSelected ? (
@@ -549,20 +549,20 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           <div className="px-4 py-2.5 border-t border-border flex items-center justify-between text-[11px] text-text-muted font-mono">
             <div className="flex items-center gap-3">
               <span className="flex items-center gap-1">
-                <kbd className="px-1 py-0.5 bg-bg-surface-1 border border-border/80 rounded text-[10px]" aria-hidden="true">↑</kbd>
-                <kbd className="px-1 py-0.5 bg-bg-surface-1 border border-border/80 rounded text-[10px]" aria-hidden="true">↓</kbd>
+                <kbd className="px-1 py-0.5 bg-bg-surface-1 border border-border/80 rounded text-[11px]" aria-hidden="true">↑</kbd>
+                <kbd className="px-1 py-0.5 bg-bg-surface-1 border border-border/80 rounded text-[11px]" aria-hidden="true">↓</kbd>
                 <span>Pilih</span>
               </span>
               <span className="text-border" aria-hidden="true">•</span>
               <span className="flex items-center gap-1">
-                <kbd className="px-1.5 py-0.5 bg-bg-surface-1 border border-border/80 rounded text-[10px]" aria-hidden="true">↵</kbd>
+                <kbd className="px-1.5 py-0.5 bg-bg-surface-1 border border-border/80 rounded text-[11px]" aria-hidden="true">↵</kbd>
                 <span>Jalankan</span>
               </span>
               {/* B-1522: petunjuk "ESC Tutup" DIBUANG bersama hilangnya
                   fitur Escape; petunjuk panah/Enter tetap. */}
             </div>
-            <span className="font-mono text-text-secondary font-medium text-[10px] tracking-wide">
-              Route-X Spotlight
+            <span className="font-mono text-text-secondary font-medium text-[11px] tracking-wide">
+              Palet Perintah Route-X
             </span>
           </div>
         </div>

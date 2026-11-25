@@ -5,7 +5,7 @@ import type { ObservabilitySummary } from '../../types';
 
 // Spec pengunci B-617 (Dashboard): sel error-rate/P95 digerbang
 // `total_requests > 0` — summary nol-trafik menampilkan "—" netral,
-// BUKAN "0.0% err" emerald + P95 "0 ms" + rata-rata "0 ms".
+// BUKAN "0.0% galat" emerald + P95 "0 ms" + rata-rata "0 ms".
 
 const RINGKASAN_NOL: ObservabilitySummary = {
   window: '24h',
@@ -38,23 +38,23 @@ const RINGKASAN_ADA: ObservabilitySummary = {
 };
 
 describe('PerformanceMetricsRibbon — gerbang nol-trafik (B-617)', () => {
-  it('total_requests 0 → "err —" + P95 "—" + "Rata-rata: —", TANPA "0.0% err" / "0 ms" emerald', () => {
+  it('total_requests 0 → "galat —" + P95 "—" + "Rata-rata: —", TANPA "0.0% galat" / "0 ms" emerald', () => {
     const { container } = render(<PerformanceMetricsRibbon summary={RINGKASAN_NOL} />);
 
-    expect(screen.getByText('err —')).toBeInTheDocument();
+    expect(screen.getByText('galat —')).toBeInTheDocument();
     expect(screen.getByText('—')).toBeInTheDocument();
     expect(screen.getByText(/Rata-rata: —/)).toBeInTheDocument();
-    expect(screen.queryByText('0.0% err')).not.toBeInTheDocument();
+    expect(screen.queryByText('0.0% galat')).not.toBeInTheDocument();
     expect(screen.queryByText('0 ms')).not.toBeInTheDocument();
     // Tidak ada klaim sehat dari nol pengukuran: tidak satu pun
     // span error-rate berwarna emerald.
     expect(container.querySelector('.text-emerald-400')).toBeNull();
   });
 
-  it('kontrol: ada trafik → "1,6% err" emerald + P95 "320 ms" + "Rata-rata: 180 ms"', () => {
+  it('kontrol: ada trafik → "1,6% galat" emerald + P95 "320 ms" + "Rata-rata: 180 ms"', () => {
     render(<PerformanceMetricsRibbon summary={RINGKASAN_ADA} />);
 
-    expect(screen.getByText('1,6% err')).toBeInTheDocument();
+    expect(screen.getByText('1,6% galat')).toBeInTheDocument();
     expect(screen.getByText('320 ms')).toBeInTheDocument();
     expect(screen.getByText(/Rata-rata: 180 ms/)).toBeInTheDocument();
   });
@@ -64,8 +64,8 @@ describe('PerformanceMetricsRibbon — gerbang nol-trafik (B-617)', () => {
 
     // Polesan P-07: token 0 kini juga tampil polos "0" (formatToken),
     // jadi pencocok tunggal ambigu — kontrolnya: setidaknya satu "0"
-    // persis tampil (hitungan permintaan di antaranya) + "0 ok".
+    // persis tampil (hitungan permintaan di antaranya) + "0 berhasil".
     expect(screen.getAllByText('0').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText('0 ok')).toBeInTheDocument();
+    expect(screen.getByText('0 berhasil')).toBeInTheDocument();
   });
 });

@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { Observability } from './Observability';
 import { ToastProvider } from '../context/ToastContext';
 
@@ -85,9 +85,23 @@ describe('Observability — aksesibilitas grafik & batang (W2-09/W2-17)', () => 
       </ToastProvider>,
     );
 
-    const grafik = await screen.findByRole('img', { name: /Grafik Permintaan rentang 24h/ });
+    const grafik = await screen.findByRole('img', { name: /Grafik Permintaan rentang 24 Jam/ });
     expect(grafik.getAttribute('aria-label')).toContain('nilai terakhir 30');
     expect(grafik.getAttribute('aria-label')).toContain('puncak 30');
+  });
+
+  it('B-1666: klik tombol "30 Hari" meneruskan kunci mentah 30d ke API + judul KPI berlabel Indonesia', async () => {
+    render(
+      <ToastProvider>
+        <Observability />
+      </ToastProvider>,
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Rentang waktu 30 Hari' }));
+    await waitFor(() => {
+      expect(seriesMock).toHaveBeenCalledWith(expect.anything(), '30d');
+    });
+    expect(await screen.findByText(/Laju & Jumlah Permintaan \(30 Hari\)/)).toBeInTheDocument();
   });
 
   it('batang komposisi memakai role progressbar dengan pangsa terukur', async () => {

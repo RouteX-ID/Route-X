@@ -24,6 +24,7 @@ import { CLIExportModal } from '../components/cli/CLIExportModal';
 const CATEGORIES = [
   'all',
   'Coding Agent',
+  'Developer Agent',
   'Terminal Assistant',
   'Local LLM',
   'Git Automation',

@@ -95,7 +95,7 @@ describe('Panel Samar B-1623 — render komponen Dasbor', () => {
       <ProviderHealthMatrix providers={[]} onNavigate={() => {}} providersTerukur />,
     );
     expectPanel(container.firstElementChild as HTMLElement);
-    const teks = screen.getByText(/Belum ada provider upstream/);
+    const teks = screen.getByText(/Belum ada penyedia upstream/);
     const wadah = teks.closest('div');
     expect(wadah).not.toBeNull();
     expect(wadah!.className.includes('border-y')).toBe(false);

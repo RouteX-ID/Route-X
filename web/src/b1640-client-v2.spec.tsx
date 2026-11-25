@@ -273,10 +273,10 @@ describe('B-1640 (render): daftar klien terkelompok per pemilik', () => {
   it('paket setup dari kartu: membuka lipatan wizard dengan kunci itu terpilih', async () => {
     render(<Client />);
     const kartu = (await screen.findByText('Kunci Lepas')).closest('article');
-    fireEvent.click(within(kartu as HTMLElement).getByRole('button', { name: /Paket Setup/ }));
+    fireEvent.click(within(kartu as HTMLElement).getByRole('button', { name: /Paket Penyiapan/ }));
 
     expect(await screen.findByText('Kunci Khusus Perangkat')).toBeInTheDocument();
-    expect(await screen.findByText(/Paket Setup untuk "Kunci Lepas"/)).toBeInTheDocument();
+    expect(await screen.findByText(/Paket Penyiapan untuk "Kunci Lepas"/)).toBeInTheDocument();
     expect(screen.getByText('Ekspor Cepat Terminal Laptop')).toBeInTheDocument();
   });
 });

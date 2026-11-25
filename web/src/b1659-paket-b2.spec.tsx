@@ -2,7 +2,7 @@
 // pengunci: (1) lantai sentuh kelas padat 28px pada kontrol Dasbor,
 // Log Audit & CLI; tab Anggaran 44px; (2) label/lencana yang disebut
 // audit agy tak lagi 10px; (3) bahasa Dasbor ("Integrasi …",
-// "Asisten Coding", "Riwayat Permintaan"); (4) bilah atas ponsel
+// "Asisten Kode", "Riwayat Permintaan"); (4) bilah atas ponsel
 // melepas segmen merek + pil peran di bawah 480px; tab Pengaturan
 // grid 2 kolom; (5) CTA Anggaran ganda disembunyikan saat kosong.
 import { readFileSync } from 'node:fs';
@@ -57,11 +57,11 @@ describe('B-1663: label bernama tak lagi 10px', () => {
 });
 
 describe('B-1662-lanjutan: bahasa Dasbor', () => {
-  it('kepala blok kode "Integrasi …", resep "Asisten Coding"', () => {
+  it('kepala blok kode "Integrasi …", resep "Asisten Kode"', () => {
     const s = baca('components/dashboard/QuickStartGuide.tsx');
     expect(s).toContain('Integrasi {CODE_SNIPPETS[activeCodeTab].label}');
     expect(s).not.toContain('} Integration');
-    expect(s).toContain('Asisten Coding');
+    expect(s).toContain('Asisten Kode');
     expect(s).not.toContain('Coding Asisten');
     expect(s).not.toContain('Coding Assistant');
   });

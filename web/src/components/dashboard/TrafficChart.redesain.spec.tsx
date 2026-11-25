@@ -51,7 +51,7 @@ describe('TrafficChart — alternatif teks grafik (W2-09)', () => {
       />,
     );
 
-    const grafik = screen.getByRole('img', { name: /Grafik Permintaan rentang 1h/ });
+    const grafik = screen.getByRole('img', { name: /Grafik Permintaan rentang 1 Jam/ });
     expect(grafik.getAttribute('aria-label')).toContain('nilai terakhir 17');
     expect(grafik.getAttribute('aria-label')).toContain('puncak 42');
   });

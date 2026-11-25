@@ -53,13 +53,13 @@ describe('B-1657 — contoh kode memakai origin aktif', () => {
     }
   });
 
-  it('modal resep Asisten Coding merender endpoint origin aktif', () => {
+  it('modal resep Asisten Kode merender endpoint origin aktif', () => {
     render(
       <ToastProvider>
         <QuickStartGuide onNavigate={vi.fn()} collapsed={false} onToggleCollapse={vi.fn()} />
       </ToastProvider>,
     );
-    fireEvent.click(screen.getByRole('button', { name: /Asisten Coding/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Asisten Kode/ }));
     const dialog = screen.getByRole('dialog');
     expect(dialog.textContent).toContain('OpenAI Endpoint:');
     expect(dialog.textContent).toContain(`${window.location.origin}/v1`);
@@ -80,7 +80,7 @@ describe('B-1657 — contoh kode memakai origin aktif', () => {
         <QuickStartGuide onNavigate={vi.fn()} collapsed={false} onToggleCollapse={vi.fn()} />
       </ToastProvider>,
     );
-    fireEvent.click(screen.getByRole('button', { name: /Asisten Coding/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Asisten Kode/ }));
     fireEvent.click(screen.getByRole('button', { name: /Salin Cuplikan/ }));
     await vi.waitFor(() => expect(tulis).toHaveBeenCalled());
     const teks = tulis.mock.calls[0][0];

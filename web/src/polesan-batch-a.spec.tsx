@@ -97,7 +97,7 @@ describe('P-01: waktu baris Permintaan desktop memakai format id-ID 24 jam', () 
   });
 });
 
-describe('P-02: kendali tersegmentasi Dasbor dua baris di bawah 480px', () => {
+describe('P-02: kendali tersegmentasi Dasbor dua baris di bawah lebar kartu 510px', () => {
   const seri: TimeSeriesPoint[] = [
     {
       timestamp: '2026-11-20T10:00:00Z',
@@ -123,12 +123,12 @@ describe('P-02: kendali tersegmentasi Dasbor dua baris di bawah 480px', () => {
     const grup = screen.getByRole('group', {
       name: 'Pilih jenis metrik dan rentang waktu grafik',
     });
-    // Wadah menumpuk vertikal di bawah 480px, sebaris lagi di atasnya.
+    // Wadah menumpuk vertikal di bawah lebar kartu 510px, sebaris lagi di atasnya.
     expect(grup.className).toContain('flex-col');
-    expect(grup.className).toContain('min-[480px]:flex-row');
+    expect(grup.className).toContain('@[510px]:flex-row');
 
     const btnMetrik = screen.getByRole('button', { name: 'Permintaan' });
-    const btn7d = screen.getByRole('button', { name: 'Rentang waktu 7d' });
+    const btn7d = screen.getByRole('button', { name: 'Rentang waktu 7 Hari' });
     // Dua baris berbeda: induk langsung kedua tombol tidak sama.
     expect(btnMetrik.parentElement).not.toBe(btn7d.parentElement);
     expect(btn7d.className).toContain('whitespace-nowrap');

@@ -20,7 +20,7 @@ import { Button } from '../common/Button';
 import { Select } from '../common/Select';
 import type { CLITool, Model, RoutingRule } from '../../types';
 import type { ToolConfig, DiagStatus, ComboOption } from './types';
-import { getToolCompleteSnippet } from './types';
+import { getToolCompleteSnippet, labelKategoriCli } from './types';
 
 export interface CLIToolCardProps {
   tool: CLITool;
@@ -138,7 +138,7 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
                 {tool.name}
               </h3>
               <span className="text-[11px] font-mono text-text-muted block truncate">
-                {tool.category}
+                {labelKategoriCli(tool.category)}
               </span>
             </div>
           </div>
@@ -178,7 +178,7 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
         {tidakDidukung && (
           <p className="text-xs text-text-muted leading-relaxed">
             {tool.unsupported_reason ||
-              'Tool ini tidak dapat diarahkan ke gateway Route-X.'}
+              'Alat ini tidak dapat diarahkan ke gateway Route-X.'}
           </p>
         )}
 
@@ -323,8 +323,8 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
                   ) : (
                     <div className="p-2.5 rounded bg-amber-500/10 border border-amber-500/20 text-[11px] text-amber-400">
                       {rulesGagal
-                        ? 'Daftar aturan routing gagal dimuat — belum dapat dipastikan kosong.'
-                        : 'Belum ada aturan routing terdaftar di database.'}
+                        ? 'Daftar aturan perutean gagal dimuat — belum dapat dipastikan kosong.'
+                        : 'Belum ada aturan perutean terdaftar di basis data.'}
                     </div>
                   ))}
 
@@ -360,7 +360,7 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
                   ) : (
                     <div className="p-2.5 rounded bg-amber-500/10 border border-amber-500/20 text-[11px] text-amber-400">
                       {rulesGagal
-                        ? 'Daftar aturan routing gagal dimuat — combo belum dapat dipastikan kosong.'
+                        ? 'Daftar aturan perutean gagal dimuat — combo belum dapat dipastikan kosong.'
                         : 'Belum ada aturan combo bertingkat.'}
                     </div>
                   ))}
@@ -389,7 +389,7 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
                     placeholder={
                       userApiKey
                         ? 'Memakai kunci global'
-                        : `Isi ${tool.env_var_api_key || 'API Key'}…`
+                        : `Isi ${tool.env_var_api_key || 'Kunci API'}…`
                     }
                     value={config.apiKey}
                     onChange={(e) => onApiKeyChange(tool.id, e.target.value)}
@@ -477,7 +477,7 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
               // red-500/10 (di bawah AA 4,5:1); penuh 5,48:1,
               // sama dengan warna pesan di kotak ini. Dikunci di
               // kontras-token.spec.ts.
-              <span className="text-[10px] font-bold">{diag.latency}ms</span>
+              <span className="text-[11px] font-bold">{diag.latency}ms</span>
             )}
           </div>
         )}
@@ -495,7 +495,7 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
               terapkanTerkunci
                 ? config.mode === 'model_only'
                   ? 'Daftar model gagal dimuat — terapkan dibekukan sampai daftar model terukur lagi'
-                  : 'Daftar aturan routing gagal dimuat — terapkan dibekukan sampai daftar aturan terukur lagi'
+                  : 'Daftar aturan perutean gagal dimuat — terapkan dibekukan sampai daftar aturan terukur lagi'
                 : 'Simpan preferensi dan sinkronkan langsung ke berkas konfigurasi host'
             }
           >
@@ -533,8 +533,9 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
           <Button
             variant="secondary"
             size="sm"
-            className="min-h-[44px] sm:min-h-[36px] px-2.5 text-xs gap-1 font-mono text-text-primary cursor-pointer"
+            className="min-h-[44px] sm:min-h-[36px] min-w-[44px] sm:min-w-0 px-2.5 text-xs gap-1 font-mono text-text-primary cursor-pointer"
             title="Salin variabel lingkungan terminal lengkap"
+            aria-label={copiedKey === `snippet-${tool.id}` ? `Variabel lingkungan ${tool.name} tersalin` : `Salin variabel lingkungan ${tool.name}`}
             onClick={() => onCopy(completeSnippet, `snippet-${tool.id}`)}
           >
             {copiedKey === `snippet-${tool.id}` ? (

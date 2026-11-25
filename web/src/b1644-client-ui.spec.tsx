@@ -11,7 +11,7 @@
  *    lewat konfirmasi lalu apiKeys.toggle(id, false); mengaktifkan
  *    langsung tanpa konfirmasi.
  *  PUTAR — tombol "Putar Kunci": konfirmasi → apiKeys.rotate →
- *    wizard terbuka dengan nilai mentah baru siap di paket setup.
+ *    wizard terbuka dengan nilai mentah baru siap di paket penyiapan.
  *  PENANDA — kunci dorman > 30 hari berlabel jujur; kedaluwarsa
  *    ≤ 7 hari disebut sisa waktunya.
  *  MODAL — footer Ubah rata kanan (justify-end).
@@ -240,13 +240,13 @@ describe('B-1644 (render): penanda, sakelar, putar', () => {
     expect(ubah.className).not.toContain('ml-auto');
   });
 
-  it('putar kunci: konfirmasi → rotate → paket setup membawa nilai baru', async () => {
+  it('putar kunci: konfirmasi → rotate → paket penyiapan membawa nilai baru', async () => {
     render(<Client />);
     const dorman = await kartuDariNama('Laptop Dorman');
     fireEvent.click(dorman.getByRole('button', { name: /Putar Kunci/ }));
     await waitFor(() => expect(rotateMock).toHaveBeenCalledWith('k-dorman'));
     expect(
-      await screen.findByText(/Kunci terpilih untuk paket setup/),
+      await screen.findByText(/Kunci terpilih untuk paket penyiapan/),
     ).toBeTruthy();
     expect(
       screen.getByText((teks) => teks.includes('sk_test_RAWPUTAR456')),

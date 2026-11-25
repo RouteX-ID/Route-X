@@ -122,7 +122,7 @@ describe('B-1633 — input-ringkas pada bilah pencarian/filter daftar lain', () 
         categories={[]}
       />,
     );
-    const input = screen.getByLabelText('Cari tool CLI');
+    const input = screen.getByLabelText('Cari alat CLI');
     expect(input.getAttribute('class')).toContain('input-ringkas');
   });
 });

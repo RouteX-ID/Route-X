@@ -446,12 +446,12 @@ describe('CLIIntegrations — pengumum live hasil pencarian tool CLI (B-1004)', 
     expect(pengumum).toHaveAttribute('aria-live', 'polite');
     expect(pengumum).toHaveClass('sr-only');
 
-    fireEvent.change(screen.getByRole('textbox', { name: 'Cari tool CLI' }), {
+    fireEvent.change(screen.getByRole('textbox', { name: 'Cari alat CLI' }), {
       target: { value: 'claude' },
     });
     expect(await screen.findByText('1 perkakas CLI ditampilkan.')).toBeInTheDocument();
 
-    fireEvent.change(screen.getByRole('textbox', { name: 'Cari tool CLI' }), {
+    fireEvent.change(screen.getByRole('textbox', { name: 'Cari alat CLI' }), {
       target: { value: 'tidak-ada-sama-sekali' },
     });
     expect(await screen.findByText('0 perkakas CLI ditampilkan.')).toBeInTheDocument();
