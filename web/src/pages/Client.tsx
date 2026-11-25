@@ -319,7 +319,7 @@ export const Client: React.FC = () => {
   const handleBuatKunci = async () => {
     const nama = namaPerangkat.trim();
     if (!nama) {
-      toast.error('Isi dulu label perangkatnya, misalnya "Laptop Arpay".', 'Label Kosong');
+      toast.error('Isi dulu label perangkatnya, misalnya "Laptop Pribadi".', 'Label Kosong');
       return;
     }
     if (membuatKunci) return;
@@ -426,23 +426,35 @@ export const Client: React.FC = () => {
     if (deletingKeyIdRef.current !== null) return;
     deletingKeyIdRef.current = k.id;
     setDeletingKeyId(k.id);
+    // B-1673: kunci yang SUDAH dicabut (mis. sisa putaran) tidak
+    // "dicabut" dua kali — aksi terminalnya adalah menghapus
+    // catatan permanen, dan kata konfirmasinya menyebut itu.
+    const sudahDicabut = statusKlien(k) === 'Dicabut';
     try {
       const ok = await confirmModal({
-        title: 'Cabut Kunci Klien?',
-        message: `Cabut kunci "${k.name}" secara permanen? Tindakan ini tidak bisa dibatalkan: seluruh klien dan skrip yang memakainya akan langsung ditolak, dan kunci tidak bisa dipulihkan. Riwayat permintaan milik kunci ini tetap tersimpan. Untuk mematikan sementara tanpa menghapus, gunakan Nonaktifkan di menu Kunci API.`,
-        confirmText: 'Ya, Cabut Permanen',
+        title: sudahDicabut ? 'Hapus Permanen Kunci Klien?' : 'Cabut Kunci Klien?',
+        message: sudahDicabut
+          ? `Hapus catatan kunci "${k.name}" secara permanen? Kunci ini sudah dicabut dan tidak dapat dipakai lagi; yang dihapus adalah catatannya dari daftar. Riwayat permintaan milik kunci ini tetap tersimpan.`
+          : `Cabut kunci "${k.name}" secara permanen? Tindakan ini tidak bisa dibatalkan: seluruh klien dan skrip yang memakainya akan langsung ditolak, dan kunci tidak bisa dipulihkan. Riwayat permintaan milik kunci ini tetap tersimpan. Untuk mematikan sementara tanpa menghapus, gunakan Nonaktifkan di menu Kunci API.`,
+        confirmText: sudahDicabut ? 'Ya, Hapus Permanen' : 'Ya, Cabut Permanen',
         cancelText: 'Batal',
         danger: true,
       });
       if (!ok) return;
       await api.apiKeys.remove(k.id);
-      toast.success(`Kunci klien "${k.name}" berhasil dicabut secara permanen.`, 'Kunci Dicabut');
+      toast.success(
+        sudahDicabut
+          ? `Catatan kunci klien "${k.name}" berhasil dihapus permanen.`
+          : `Kunci klien "${k.name}" berhasil dicabut secara permanen.`,
+        sudahDicabut ? 'Catatan Dihapus' : 'Kunci Dicabut',
+      );
       if (kunciTerpilih?.id === k.id) setKunciTerpilih(null);
       await muatDaftarKunci();
     } catch (err: unknown) {
       toast.error(
-        'Gagal mencabut kunci: ' + (err instanceof Error ? err.message : String(err)),
-        'Gagal Mencabut',
+        (sudahDicabut ? 'Gagal menghapus catatan kunci: ' : 'Gagal mencabut kunci: ') +
+          (err instanceof Error ? err.message : String(err)),
+        sudahDicabut ? 'Gagal Menghapus' : 'Gagal Mencabut',
       );
     } finally {
       deletingKeyIdRef.current = null;
@@ -832,35 +844,44 @@ export const Client: React.FC = () => {
           </p>
         )}
 
+        {/* B-1646/B-1673: pada kartu berstatus Dicabut, aksi yang
+            mengandaikan kunci hidup (Paket Penyiapan, Putar Kunci —
+            rotate menolak kunci tercabut dengan 409 — dan Ubah)
+            TIDAK tampil; satu-satunya aksi bermakna adalah
+            menghapus catatan permanen. */}
         <div className="flex flex-wrap gap-2 pt-1">
-          <Button
-            variant="ghost"
-            size="sm"
-            className="gap-1.5 min-h-[36px]"
-            onClick={() => bukaPaketSetup(k)}
-          >
-            <FileCode className="w-3.5 h-3.5" />
-            Paket Penyiapan
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="gap-1.5 min-h-[36px]"
-            disabled={rotatingKeyId === k.id}
-            onClick={() => void handlePutar(k)}
-          >
-            <RefreshCw className="w-3.5 h-3.5" />
-            Putar Kunci
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="gap-1.5 min-h-[36px]"
-            onClick={() => bukaUbah(k)}
-          >
-            <Pencil className="w-3.5 h-3.5" />
-            Ubah
-          </Button>
+          {status !== 'Dicabut' && (
+            <>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="gap-1.5 min-h-[36px]"
+                onClick={() => bukaPaketSetup(k)}
+              >
+                <FileCode className="w-3.5 h-3.5" />
+                Paket Penyiapan
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="gap-1.5 min-h-[36px]"
+                disabled={rotatingKeyId === k.id}
+                onClick={() => void handlePutar(k)}
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                Putar Kunci
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="gap-1.5 min-h-[36px]"
+                onClick={() => bukaUbah(k)}
+              >
+                <Pencil className="w-3.5 h-3.5" />
+                Ubah
+              </Button>
+            </>
+          )}
           {/* Cabut dipisah ke ujung kanan baris aksi (B-1644): aksi
               destruktif tidak duduk menempel setara di antara aksi
               aman yang sering dipakai. */}
@@ -872,7 +893,7 @@ export const Client: React.FC = () => {
             onClick={() => void handleCabut(k)}
           >
             <Trash2 className="w-3.5 h-3.5" />
-            Cabut
+            {status === 'Dicabut' ? 'Hapus Permanen' : 'Cabut'}
           </Button>
         </div>
       </article>
@@ -937,9 +958,11 @@ export const Client: React.FC = () => {
                 </span>
                 <span className="block">
                   Bila kunci perangkat bocor, cabut segera dari menu{' '}
+                  {/* B-1673: target sentuh kelas permukaan data
+                      >= 28px (DS-10 A) — dulu tautan sebaris 16px. */}
                   <button
                     type="button"
-                    className="underline font-semibold text-amber-200 hover:text-amber-100"
+                    className="underline font-semibold text-amber-200 hover:text-amber-100 inline-flex items-center min-h-[28px] px-1 -my-1 align-middle"
                     onClick={() => {
                       window.location.hash = '#/access/api-keys';
                     }}
@@ -987,7 +1010,7 @@ export const Client: React.FC = () => {
                       type="text"
                       value={namaPerangkat}
                       onChange={(e) => setNamaPerangkat(e.target.value)}
-                      placeholder='misalnya "Laptop Arpay"'
+                      placeholder='misalnya "Laptop Pribadi"'
                       autoComplete="off"
                       className="w-full bg-bg-surface-2 border border-border rounded-md px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
                     />

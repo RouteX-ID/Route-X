@@ -624,7 +624,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
             <button
               type="button"
               onClick={() => setShowPresetPicker(!showPresetPicker)}
-              className="text-[11px] text-accent-text hover:underline cursor-pointer flex items-center gap-1"
+              className="text-[11px] text-accent-text hover:underline cursor-pointer flex items-center gap-1 min-h-[28px] px-1 -my-1"
               aria-label={showPresetPicker ? 'Sembunyikan preset' : 'Lihat semua preset'}
               aria-expanded={showPresetPicker}
             >
@@ -661,7 +661,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                   aria-label={`Pilih preset ${preset.displayName}`}
                 >
                   <ProviderBrandIcon providerIdOrKind={preset.kind} name={preset.name} className="w-4 h-4 shrink-0" />
-                  <span className="text-[10px] font-medium leading-tight line-clamp-2 break-words w-full">{preset.displayName}</span>
+                  <span className="text-[11px] font-medium leading-tight line-clamp-2 break-words w-full">{preset.displayName}</span>
                 </button>
               );
             })}
@@ -734,7 +734,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
 
             {currentPreset.highlightModels && currentPreset.highlightModels.length > 0 && (
               <div className="hidden sm:block text-right">
-                <span className="text-[10px] text-text-muted block font-mono uppercase">Model Unggulan:</span>
+                <span className="text-[11px] text-text-muted block font-mono uppercase">Model Unggulan:</span>
                 <span className="text-[11px] font-mono text-text-primary font-semibold">
                   {currentPreset.highlightModels.slice(0, 2).join(', ')}
                 </span>
@@ -819,7 +819,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                       </GalatField>
                     )}
                     {slugNamaProvider(newProv.name) !== '' && slugNamaProvider(newProv.name) !== newProv.name.trim() && (
-                      <p className="text-[10px] text-text-muted mt-1">
+                      <p className="text-[11px] text-text-muted mt-1">
                         Nama teknis yang akan tersimpan:{' '}
                         <span className="font-mono text-text-secondary">{slugNamaProvider(newProv.name)}</span>
                       </p>
@@ -963,7 +963,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                   onChange={(e) => setAccountLabel(e.target.value)}
                   className="w-full px-3 py-2 bg-bg-surface border border-border rounded-nav text-text-primary text-xs focus:outline-none focus:border-accent"
                 />
-                <p className="text-[10px] text-text-muted mt-1">
+                <p className="text-[11px] text-text-muted mt-1">
                   Beri nama deskriptif untuk membedakan akun ini dalam rotasi pool Route-X. Boleh dikosongkan — nama bawaan akan dipakai otomatis.
                 </p>
               </div>
@@ -974,7 +974,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                     Secret API Key *
                   </label>
                   {currentPreset?.apiKeyHelp && (
-                    <span className="text-[10px] text-accent-text font-mono flex items-center gap-1">
+                    <span className="text-[11px] text-accent-text font-mono flex items-center gap-1">
                       <ExternalLink className="w-2.5 h-2.5" aria-hidden="true" />
                       {currentPreset.apiKeyHelp}
                     </span>
@@ -1218,7 +1218,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                       </GalatField>
                     )}
                     {slugNamaProvider(newProv.name) !== '' && slugNamaProvider(newProv.name) !== newProv.name.trim() && (
-                      <p className="text-[10px] text-text-muted mt-1">
+                      <p className="text-[11px] text-text-muted mt-1">
                         Nama teknis yang akan tersimpan:{' '}
                         <span className="font-mono text-text-secondary">{slugNamaProvider(newProv.name)}</span>
                       </p>

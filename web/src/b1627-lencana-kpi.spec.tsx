@@ -81,7 +81,7 @@ describe('B-1627 — lencana status sel Tingkat Kesalahan tidak meluber di ponse
     });
     renderPage();
 
-    const nilai = await screen.findByText('75.00%');
+    const nilai = await screen.findByText('75,00%');
     const lencana = screen.getByText('Terdegradasi');
     // Lencana dan nilai berbagi baris yang sama; baris itu wajib bisa
     // membungkus agar lencana tidak terdorong keluar sel di ponsel.
@@ -102,7 +102,7 @@ describe('B-1627 — lencana status sel Tingkat Kesalahan tidak meluber di ponse
     });
     renderPage();
 
-    const nilai = await screen.findByText('2.50%');
+    const nilai = await screen.findByText('2,50%');
     const lencana = screen.getByText('Nominal');
     expect(lencana.parentElement).toBe(nilai.parentElement);
     expect(lencana.parentElement!.classList.contains('flex')).toBe(true);

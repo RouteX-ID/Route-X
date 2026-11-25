@@ -354,7 +354,7 @@ export const Select: React.FC<SelectProps> = ({
   return (
     <div className={cn('relative text-left', widthClass, className)} ref={containerRef} onKeyDown={handleKeyDown}>
       {label && (
-        <label htmlFor={selectId} className={cn('block font-medium uppercase tracking-wider text-text-muted mb-1', variant === 'compact' ? 'text-[10px]' : 'text-[11px]')}>
+        <label htmlFor={selectId} className={cn('block font-medium uppercase tracking-wider text-text-muted mb-1', 'text-[11px]')}>
           {label} {required && <span className="text-status-error">*</span>}
         </label>
       )}
@@ -495,7 +495,7 @@ export const Select: React.FC<SelectProps> = ({
                 className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-xs bg-amber-500/10 text-amber-300 border border-amber-500/25"
               >
                 <span className="truncate font-mono" title={value}>{value}</span>
-                <span className="text-[10px] shrink-0">nilai tersimpan — tidak ada dalam daftar</span>
+                <span className="text-[11px] shrink-0">nilai tersimpan — tidak ada dalam daftar</span>
               </div>
             )}
             {filteredOptions.length === 0 ? (
@@ -542,7 +542,7 @@ export const Select: React.FC<SelectProps> = ({
                         {opt.description && (
                           // B-890: visual tetap truncate, tetapi teks
                           // penuh dapat dibaca lewat title.
-                          <div className="text-[10px] text-text-muted font-mono truncate mt-0.5" title={opt.description}>
+                          <div className="text-[11px] text-text-muted font-mono truncate mt-0.5" title={opt.description}>
                             {opt.description}
                           </div>
                         )}
@@ -664,7 +664,7 @@ export const Select: React.FC<SelectProps> = ({
                     className="flex items-center justify-between gap-3 px-3 py-3 rounded-xl text-xs bg-amber-500/10 text-amber-300 border border-amber-500/25 min-h-[44px]"
                   >
                     <span className="truncate font-mono" title={value}>{value}</span>
-                    <span className="text-[10px] shrink-0">nilai tersimpan</span>
+                    <span className="text-[11px] shrink-0">nilai tersimpan</span>
                   </div>
                 )}
                 {filteredOptions.length === 0 ? (
@@ -708,7 +708,7 @@ export const Select: React.FC<SelectProps> = ({
                               {opt.label}
                             </div>
                             {opt.description && (
-                              <div className="text-[10px] text-text-muted font-mono whitespace-normal break-words mt-0.5">
+                              <div className="text-[11px] text-text-muted font-mono whitespace-normal break-words mt-0.5">
                                 {opt.description}
                               </div>
                             )}

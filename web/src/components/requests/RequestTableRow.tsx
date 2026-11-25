@@ -73,7 +73,7 @@ export const RequestTableRow: React.FC<RequestTableRowProps> = ({
           </span>
         </div>
         <div className="text-[11px] text-text-muted font-mono mt-1 flex items-center gap-1.5">
-          <span className="px-1.5 py-0.5 rounded bg-bg-surface-3/60 text-text-secondary border border-border/50 text-[10px]">
+          <span className="px-1.5 py-0.5 rounded bg-bg-surface-3/60 text-text-secondary border border-border/50 text-[11px]">
             {request.is_stream ? 'Stream (SSE)' : 'Unary HTTP'}
           </span>
         </div>
@@ -103,7 +103,7 @@ export const RequestTableRow: React.FC<RequestTableRowProps> = ({
               null (tidak tercatat) tampil polos tanpa penanda. */}
           {request.usage_source === 'lantai' && (
             <span
-              className="ml-1.5 font-mono text-[10px] text-text-muted"
+              className="ml-1.5 font-mono text-[11px] text-text-muted"
               title="Sebagian angka token adalah taksiran (lantai), bukan laporan upstream"
             >
               lantai
@@ -127,7 +127,7 @@ export const RequestTableRow: React.FC<RequestTableRowProps> = ({
           <span className="font-mono text-text-primary font-semibold">{formatDurasiMs(request.duration_ms)}</span>
           {/* Latency Pill (<100ms hijau, <300ms biru, >500ms kuning) */}
           <span
-            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-chip text-[10px] font-mono font-bold border ${latencyStyle.bg} ${latencyStyle.text} ${latencyStyle.border}`}
+            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-chip text-[11px] font-mono font-bold border ${latencyStyle.bg} ${latencyStyle.text} ${latencyStyle.border}`}
             title={`Latensi ${formatDurasiMs(request.duration_ms)} (${latencyStyle.label})`}
           >
             <span className={`w-1.5 h-1.5 rounded-full ${latencyStyle.dot}`} aria-hidden="true" />
@@ -157,7 +157,11 @@ export const RequestTableRow: React.FC<RequestTableRowProps> = ({
 
       {/* Kolom 6: Aksi */}
       <td className="py-3 px-4 text-right">
-        <span className="inline-flex items-center gap-1 text-accent-text opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity font-medium">
+        {/* B-1673: "Detail" kini selalu terlihat redup (opacity-60)
+            dan menyala penuh saat hover/fokus — sebelumnya
+            opacity-0 membuat kolom Aksi tampak kosong dan baris
+            tak terlihat dapat diklik. */}
+        <span className="inline-flex items-center gap-1 text-accent-text opacity-60 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity font-medium">
           Detail <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
         </span>
       </td>

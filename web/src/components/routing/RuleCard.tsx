@@ -171,7 +171,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
               <h3 className="text-sm font-bold text-text-primary truncate">{rule.name}</h3>
               <div className="flex items-center gap-2 mt-1">
                 <Badge variant="neutral">{ruleMode.label}</Badge>
-                <span className="text-[10px] text-text-muted font-mono">Prioritas: {rule.priority}</span>
+                <span className="text-[11px] text-text-muted font-mono">Prioritas: {rule.priority}</span>
               </div>
             </div>
           </div>
@@ -207,7 +207,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
         {/* 1. Mode Model Saja: Visual Passthrough Streamlined */}
         {ruleMode.mode === 'model_only' && (
           <div className="mt-3.5 p-3 rounded-lg bg-bg-surface-2/60 border border-border space-y-2.5">
-            <div className="flex items-center justify-between text-[10px] text-text-muted font-mono">
+            <div className="flex items-center justify-between text-[11px] text-text-muted font-mono">
               <span className="flex items-center gap-1 text-accent-text font-semibold">
                 <Zap className="w-3 h-3" aria-hidden="true" /> Terusan Langsung 1:1
               </span>
@@ -217,7 +217,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
             </div>
             <div className="flex items-center justify-between gap-2 p-2.5 rounded bg-bg-surface border border-border/50 text-xs">
               <div className="min-w-0 flex-1">
-                <span className="text-[10px] text-text-muted block font-sans">Target Model</span>
+                <span className="text-[11px] text-text-muted block font-sans">Target Model</span>
                 <span className="font-mono font-bold text-text-primary truncate block">
                   {modelDisplayName}
                 </span>
@@ -226,7 +226,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
                 <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
               </div>
               <div className="min-w-0 flex-1 text-right">
-                <span className="text-[10px] text-text-muted block font-sans">Upstream Provider</span>
+                <span className="text-[11px] text-text-muted block font-sans">Upstream Provider</span>
                 <span className="font-medium text-accent-text truncate block">
                   {rule.providers && rule.providers.length > 0 ? (
                     providers.find((prov) => prov.id === rule.providers?.[0]?.provider_id)?.display_name ||
@@ -246,7 +246,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
           <div className="p-3 rounded-lg bg-bg-surface-1 border border-border/70 space-y-2.5 mt-3.5">
             {ruleMode.alias && (
               <div className="flex items-center justify-between pb-1.5 border-b border-border/40">
-                <span className="text-[10px] text-text-muted flex items-center gap-1 font-sans">
+                <span className="text-[11px] text-text-muted flex items-center gap-1 font-sans">
                   <Terminal className="w-3 h-3 text-text-secondary" aria-hidden="true" /> Virtual Endpoint:
                 </span>
                 <code className="text-[11px] font-mono font-semibold text-text-primary bg-bg-surface-2 px-1.5 py-0.5 rounded border border-border/60">
@@ -257,7 +257,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
 
             {/* Fallback chain tag pills */}
             <div className="space-y-1">
-              <span className="text-[10px] text-text-muted uppercase tracking-wider block font-medium">
+              <span className="text-[11px] text-text-muted uppercase tracking-wider block font-medium">
                 Rantai Cadangan Model
               </span>
               <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
@@ -268,7 +268,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
 
                   if (!pipeline) {
                     return (
-                      <span className="text-[10px] text-text-muted italic">Resep combo tidak terbaca</span>
+                      <span className="text-[11px] text-text-muted italic">Resep combo tidak terbaca</span>
                     );
                   }
                   return pipeline.models.map((modelId, i) => {
@@ -286,7 +286,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
               </div>
             </div>
 
-            <div className="flex items-center justify-between pt-1 text-[10px] text-text-muted font-sans border-t border-border/30">
+            <div className="flex items-center justify-between pt-1 text-[11px] text-text-muted font-sans border-t border-border/30">
               <div className="flex items-center gap-2">
                 <span className="flex items-center gap-1 text-emerald-400">
                   <Zap className="w-2.5 h-2.5" aria-hidden="true" /> Lewat Konteks
@@ -336,7 +336,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
                     return (
                       <span
                         key={rp.provider_id}
-                        className="px-2 py-0.5 rounded text-[10px] font-medium bg-bg-surface-1 text-text-secondary border border-border"
+                        className="px-2 py-0.5 rounded text-[11px] font-medium bg-bg-surface-1 text-text-secondary border border-border"
                       >
                         {pName}
                         {rp.weight ? ` (w:${rp.weight})` : ''}
@@ -344,7 +344,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
                     );
                   })
                 ) : (
-                  <span className="text-[10px] text-text-muted italic">Semua provider (Bawaan)</span>
+                  <span className="text-[11px] text-text-muted italic">Semua provider (Bawaan)</span>
                 )}
               </div>
             </div>

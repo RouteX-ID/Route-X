@@ -227,7 +227,7 @@ describe('Drawer (B-835)', () => {
     expect(wadah.classList.contains('max-sm:p-4')).toBe(true);
   });
 
-  it('B-835: panel kartu tengah di bawah sm — relatif, selebar wadah, membulat, berbingkai penuh, tinggi dibatasi dvh', () => {
+  it('B-835: panel kartu tengah di bawah sm — relatif, selebar wadah, membulat, berbingkai penuh, tinggi dibatasi dvh (85dvh sejak B-1673; 90dvh B-835 disupersesi Standar Tata Letak baris 9)', () => {
     render(
       <Drawer isOpen onClose={vi.fn()} title="Kelola Pengguna">
         <p>Isi drawer</p>
@@ -238,7 +238,7 @@ describe('Drawer (B-835)', () => {
     expect(panel!.classList.contains('max-sm:relative')).toBe(true);
     expect(panel!.classList.contains('max-sm:w-full')).toBe(true);
     expect(panel!.classList.contains('max-sm:h-auto')).toBe(true);
-    expect(panel!.classList.contains('max-sm:max-h-[90dvh]')).toBe(true);
+    expect(panel!.classList.contains('max-sm:max-h-[85dvh]')).toBe(true);
     expect(panel!.classList.contains('max-sm:rounded-[20px]')).toBe(true);
     expect(panel!.classList.contains('max-sm:border')).toBe(true);
     expect(panel!.classList.contains('max-sm:animate-zoom-in')).toBe(true);
@@ -256,7 +256,7 @@ describe('Drawer (B-835)', () => {
     expect(panel!.classList.contains('max-sm:relative')).toBe(true);
     expect(panel!.classList.contains('max-sm:w-full')).toBe(true);
     expect(panel!.classList.contains('max-sm:rounded-[20px]')).toBe(true);
-    expect(panel!.classList.contains('max-sm:max-h-[90dvh]')).toBe(true);
+    expect(panel!.classList.contains('max-sm:max-h-[85dvh]')).toBe(true);
   });
 
   it('B-835: geometri panel samping sm+ tidak berubah (fixed kanan, 100dvh, slide-in)', () => {

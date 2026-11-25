@@ -113,10 +113,16 @@ vi.mock('./api/client', () => ({
   },
 }));
 
+// Spy bersama (putaran review PR #21 keempat): factory mock
+// merujuk vi.fn tingkat modul agar tes dapat membuktikan argumen
+// confirmModal/toast yang benar-benar diterima saat runtime.
+const toastSuccessMock = vi.fn();
+const toastErrorMock = vi.fn();
+const confirmModalMock = vi.fn(async () => true);
 vi.mock('./context/ToastContext', () => ({
   useToast: () => ({
-    toast: { success: vi.fn(), error: vi.fn(), warn: vi.fn(), info: vi.fn() },
-    confirmModal: vi.fn(async () => true),
+    toast: { success: toastSuccessMock, error: toastErrorMock, warn: vi.fn(), info: vi.fn() },
+    confirmModal: confirmModalMock,
   }),
 }));
 
@@ -224,7 +230,7 @@ describe('B-1639 (render): halaman Client', () => {
     render(<Client />);
     // B-1640: wizard kini lipatan — buka lebih dulu.
     fireEvent.click(await screen.findByRole('button', { name: /Hubungkan Perangkat Baru/ }));
-    const input = await screen.findByPlaceholderText(/misalnya "Laptop Arpay"/);
+    const input = await screen.findByPlaceholderText(/misalnya "Laptop Pribadi"/);
     fireEvent.change(input, { target: { value: 'Laptop Arpay' } });
     fireEvent.click(screen.getByRole('button', { name: 'Buat Kunci Perangkat' }));
 
@@ -240,5 +246,95 @@ describe('B-1639 (render): halaman Client', () => {
     expect(screen.getByText(/ROUTEX_API_KEY="sk_test_RAWBARU123"/)).toBeInTheDocument();
     // Cuplikan per tool tampil untuk tool katalog.
     expect(screen.getByText('Claude Code')).toBeInTheDocument();
+  });
+});
+
+describe('B-1673 (render): kartu Client berstatus Dicabut', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('hanya "Hapus Permanen" yang tampil — Paket Penyiapan/Putar Kunci/Ubah hilang', async () => {
+    const kunciCabut: APIKey = {
+      ...KUNCI_LAMA,
+      id: 'k-cabut',
+      name: 'Kunci Cabut Uji',
+      status: 'revoked',
+      revoked_at: '2026-11-20T00:00:00Z',
+    } as APIKey;
+    vi.mocked(api.apiKeys.listAll).mockResolvedValue({ items: [kunciCabut] });
+    render(<Client />);
+    expect(await screen.findByText('Kunci Cabut Uji')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /Hapus Permanen/ }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Paket Penyiapan/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Putar Kunci/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Ubah' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Cabut' })).toBeNull();
+  });
+});
+
+describe('B-1673 (render): klik Hapus Permanen pada kartu Dicabut', () => {
+  // Isolasi mock tingkat modul antar-tes (putaran review PR #21
+  // kelima): tanpa ini riwayat panggilan tes sukses dapat membuat
+  // asersi tes gagal lulus palsu.
+  beforeEach(() => {
+    vi.clearAllMocks();
+    confirmModalMock.mockResolvedValue(true);
+  });
+
+  const kunciCabut: APIKey = {
+    ...KUNCI_LAMA,
+    id: 'k-cabut',
+    name: 'Kunci Cabut Uji',
+    status: 'revoked',
+    revoked_at: '2026-11-20T00:00:00Z',
+  } as APIKey;
+
+  it('jalur sukses: remove terpanggil untuk kunci itu, kartu hilang sesudah muat ulang', async () => {
+    vi.mocked(api.apiKeys.listAll)
+      .mockResolvedValueOnce({ items: [kunciCabut] })
+      .mockResolvedValue({ items: [] });
+    render(<Client />);
+    expect(await screen.findByText('Kunci Cabut Uji')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Hapus Permanen/ }));
+    await waitFor(() => {
+      expect(vi.mocked(api.apiKeys.remove)).toHaveBeenCalledWith('k-cabut');
+    });
+    // Dialog konfirmasi jalur hapus + toast sukses terbukti di runtime.
+    expect(confirmModalMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: 'Hapus Permanen Kunci Klien?',
+        confirmText: 'Ya, Hapus Permanen',
+      }),
+    );
+    expect(toastSuccessMock).toHaveBeenCalledWith(
+      expect.stringContaining('berhasil dihapus permanen'),
+      'Catatan Dihapus',
+    );
+    await waitFor(() => {
+      expect(screen.queryByText('Kunci Cabut Uji')).toBeNull();
+    });
+  });
+
+  it('jalur gagal: remove menolak -> kartu tetap tampil (pesan galat jalur hapus)', async () => {
+    vi.mocked(api.apiKeys.listAll).mockResolvedValue({ items: [kunciCabut] });
+    vi.mocked(api.apiKeys.remove).mockRejectedValueOnce(new Error('server sibuk'));
+    render(<Client />);
+    expect(await screen.findByText('Kunci Cabut Uji')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Hapus Permanen/ }));
+    await waitFor(() => {
+      expect(vi.mocked(api.apiKeys.remove)).toHaveBeenCalledWith('k-cabut');
+    });
+    // Toast galat jalur hapus (bukan "Gagal mencabut").
+    expect(toastErrorMock).toHaveBeenCalledWith(
+      'Gagal menghapus catatan kunci: server sibuk',
+      'Gagal Menghapus',
+    );
+    expect(screen.getByText('Kunci Cabut Uji')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /Hapus Permanen/ }),
+    ).toBeInTheDocument();
   });
 });

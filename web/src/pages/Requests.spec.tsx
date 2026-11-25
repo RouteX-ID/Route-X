@@ -298,7 +298,7 @@ describe('Requests Page — Modular Architecture & Integration Spec', () => {
     // Verifikasi Quick Metrics dalam modal
     await waitFor(() => {
       expect(screen.getByText('Total Durasi')).toBeInTheDocument();
-      expect(screen.getByText('Waterfall Latensi Inferensi')).toBeInTheDocument();
+      expect(screen.getByText('Jejak Latensi Inferensi')).toBeInTheDocument();
       expect(screen.getByText('upstream_attempt')).toBeInTheDocument();
       expect(screen.getByText('stream_chunk')).toBeInTheDocument();
     });

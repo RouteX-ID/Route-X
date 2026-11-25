@@ -147,7 +147,11 @@ describe('P-13 — umpan permintaan Dasbor', () => {
       created_at: new Date().toISOString(),
     }) as unknown as RequestLog;
 
-  it('nama model selebar tetap w-24; slot badge SSE selalu ada', () => {
+  // SUPERSESI B-1673 (tinjauan menyeluruh Issue #20): niat P-13
+  // (titik potong nama + posisi meta sejajar antarbaris) terbukti
+  // menekan nama model hingga 19px di panel sempit — nama kini
+  // flex-1 dan slot SSE hanya dirender saat streaming.
+  it('nama model flex-1 min-w-0; slot badge SSE hanya saat streaming', () => {
     const { container } = render(
       <LiveRequestsFeed
         recentRequests={[req(1, true), req(2, false)]}
@@ -156,9 +160,12 @@ describe('P-13 — umpan permintaan Dasbor', () => {
     );
     const nama = screen.getAllByTitle('model-dengan-nama-sangat-panjang-sekali');
     expect(nama.length).toBe(2);
-    for (const el of nama) expect(tokenKelas(el)).toContain('w-24');
-    const slot = container.querySelectorAll('span.w-\\[34px\\]');
-    expect(slot.length).toBe(2);
+    for (const el of nama) {
+      expect(tokenKelas(el)).toContain('flex-1');
+      expect(tokenKelas(el)).toContain('min-w-0');
+      expect(tokenKelas(el)).not.toContain('w-24');
+    }
+    expect(container.querySelectorAll('span.w-\\[34px\\]').length).toBe(0);
     expect(screen.getByText('SSE')).toBeInTheDocument();
   });
 });

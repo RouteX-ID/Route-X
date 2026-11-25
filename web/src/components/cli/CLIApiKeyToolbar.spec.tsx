@@ -1,7 +1,8 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { CLIApiKeyToolbar } from './CLIApiKeyToolbar';
 import { ToastProvider } from '../../context/ToastContext';
+import type { APIKey } from '../../types';
 
 // B-880 (konvensi heading B-865): judul panel/kartu = h3. Judul
 // toolbar ini sebelumnya h4, melompat dari h1 halaman induk tanpa
@@ -46,5 +47,82 @@ describe('CLIApiKeyToolbar — nama aksesibel kolom kunci global (B-906)', () =>
     expect(
       screen.getByLabelText('Kunci API Route-X untuk CLI'),
     ).toBeInTheDocument();
+  });
+});
+
+// B-1673 (putaran review PR #21 butir 4): perilaku chip kunci
+// terdaftar per status — chip non-Aktif TIDAK menerapkan kunci
+// (walau raw_key ada) dan berlabel status jujur; chip Aktif
+// menerapkan raw_key.
+describe('CLIApiKeyToolbar — chip per status kunci (B-1673)', () => {
+  const kunci = (sebagian: Partial<APIKey>): APIKey =>
+    ({
+      id: 'k-uji',
+      name: 'Kunci Uji',
+      masked_key: 'sk_test_••••0000',
+      prefix: 'sk_test_',
+      scopes: ['inference'],
+      allowed_models: [],
+      allowed_providers: [],
+      enabled: true,
+      status: 'active',
+      raw_key: 'sk_test_RAWUJI',
+      created_at: '2026-11-01T00:00:00Z',
+      updated_at: '2026-11-01T00:00:00Z',
+      ...sebagian,
+    }) as APIKey;
+
+  const renderChip = (k: APIKey) => {
+    const setUserApiKey = vi.fn();
+    render(
+      <ToastProvider>
+        <CLIApiKeyToolbar
+          userApiKey=""
+          setUserApiKey={setUserApiKey}
+          showGlobalKey={false}
+          setShowGlobalKey={vi.fn()}
+          registeredKeys={[k]}
+        />
+      </ToastProvider>,
+    );
+    return setUserApiKey;
+  };
+
+  it('kunci Dicabut: berlabel status, klik TIDAK menerapkan kunci', async () => {
+    const setUserApiKey = renderChip(
+      kunci({ status: 'revoked', revoked_at: '2026-11-20T00:00:00Z' }),
+    );
+    const chip = screen.getByRole('button', { name: /Kunci Uji/ });
+    expect(chip.textContent).toContain('· Dicabut');
+    fireEvent.click(chip);
+    expect(setUserApiKey).not.toHaveBeenCalled();
+  });
+
+  it('kunci Kedaluwarsa (expires_at lampau, enabled): berlabel, klik TIDAK menerapkan', async () => {
+    const setUserApiKey = renderChip(
+      kunci({ expires_at: '2020-01-01T00:00:00Z' }),
+    );
+    const chip = screen.getByRole('button', { name: /Kunci Uji/ });
+    expect(chip.textContent).toContain('· Kedaluwarsa');
+    fireEvent.click(chip);
+    expect(setUserApiKey).not.toHaveBeenCalled();
+  });
+
+  it('kunci Nonaktif (enabled=false): berlabel, klik TIDAK menerapkan', async () => {
+    const setUserApiKey = renderChip(kunci({ enabled: false }));
+    const chip = screen.getByRole('button', { name: /Kunci Uji/ });
+    expect(chip.textContent).toContain('· Nonaktif');
+    fireEvent.click(chip);
+    expect(setUserApiKey).not.toHaveBeenCalled();
+  });
+
+  it('kunci Aktif: tanpa label status, klik menerapkan raw_key', async () => {
+    const setUserApiKey = renderChip(kunci({}));
+    const chip = screen.getByRole('button', { name: /Kunci Uji/ });
+    expect(chip.textContent).not.toContain('· Dicabut');
+    expect(chip.textContent).not.toContain('· Kedaluwarsa');
+    expect(chip.textContent).not.toContain('· Nonaktif');
+    fireEvent.click(chip);
+    expect(setUserApiKey).toHaveBeenCalledWith('sk_test_RAWUJI');
   });
 });

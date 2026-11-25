@@ -87,7 +87,7 @@ describe('Observability — kejujuran muatan parsial (B-225)', () => {
   it('semua sumber sukses → tidak ada peringatan parsial dan rasio cache terukur tampil', async () => {
     renderPage();
 
-    expect(await screen.findByText('75.0%')).toBeInTheDocument();
+    expect(await screen.findByText('75,0%')).toBeInTheDocument();
     expect(screen.queryByText(/Sebagian data gagal dimuat/)).not.toBeInTheDocument();
   });
 
@@ -139,7 +139,7 @@ describe('Observability — aria-pressed kelompok breakdown (B-965)', () => {
 describe('Observability — label data terakhir saat muat ulang gagal total (B-321)', () => {
   it('angka lama di bawah banner gagal-total dilabeli sebagai data terakhir', async () => {
     renderPage();
-    expect(await screen.findByText('75.0%')).toBeInTheDocument();
+    expect(await screen.findByText('75,0%')).toBeInTheDocument();
 
     seriesMock.mockRejectedValue(new Error('deret tidak terjangkau'));
     breakdownMock.mockRejectedValue(new Error('rincian tidak terjangkau'));

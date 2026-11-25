@@ -175,3 +175,16 @@ describe('CommandPalette — aria-activedescendant combobox (B-973)', () => {
     expect(combobox.getAttribute('aria-activedescendant')).toBeNull();
   });
 });
+
+// B-1673: tombol tutup X terlihat (jalan keluar sentuh sejak
+// Escape dihapus B-1522) memanggil onClose.
+describe('CommandPalette — tombol tutup X (B-1673)', () => {
+  it('klik "Tutup palet perintah" memanggil onClose', () => {
+    const onClose = vi.fn();
+    render(
+      <CommandPalette isOpen={true} onClose={onClose} onNavigate={vi.fn()} onSelectCLI={vi.fn()} />
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Tutup palet perintah' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});

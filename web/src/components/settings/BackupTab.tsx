@@ -182,7 +182,10 @@ export const BackupTab: React.FC<BackupTabProps> = ({
                     formatByte(backupStatus.last_server_backup.file_size_bytes)
                   : 'Belum ada'}
           </span>
-          <span className="text-[11px] text-text-muted font-mono mt-0.5 truncate block">
+          {/* B-1673: tanpa truncate — "Sistem siap dicadangkan"
+              terpotong menjadi "Sistem siap dicadan..." di kolom
+              desktop yang sempit; teks status kini membungkus. */}
+          <span className="text-[11px] text-text-muted font-mono mt-0.5 block">
             {backupStatus?.last_server_backup
               ? new Date(backupStatus.last_server_backup.created_at).toLocaleString('id-ID')
               : backupStatus

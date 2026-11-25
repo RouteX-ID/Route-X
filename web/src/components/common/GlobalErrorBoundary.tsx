@@ -195,7 +195,7 @@ export class GlobalErrorBoundary extends Component<GlobalErrorBoundaryProps, Glo
                 </button>
 
                 {this.state.showDetails && (
-                  <pre className="mt-2 text-[10px] text-text-muted font-mono max-h-48 overflow-y-auto overflow-x-auto p-2.5 bg-black/40 rounded-lg whitespace-pre-wrap">
+                  <pre className="mt-2 text-[11px] text-text-muted font-mono max-h-48 overflow-y-auto overflow-x-auto p-2.5 bg-black/40 rounded-lg whitespace-pre-wrap">
                     {this.state.error?.stack || 'Stack trace tidak tersedia.'}
                   </pre>
                 )}

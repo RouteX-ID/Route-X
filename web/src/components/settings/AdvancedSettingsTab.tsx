@@ -127,12 +127,19 @@ export const AdvancedSettingsTab: React.FC<AdvancedSettingsTabProps> = ({
           Teks lama menjanjikan "flag fitur, batas jeda timeout, atau
           konfigurasi eksperimental" — terbukti live tidak dibaca
           logika mana pun (Putaran #60, probe goresan). */}
+      {/* B-1673: rujukan "di bagian Setelan Terkelola di bawah"
+          kini kondisional — seksi itu hanya dirender bila ada
+          setelan terkelola (managedSettings.length > 0); pada
+          keadaan kosong kalimat lama merujuk seksi yang tidak
+          tampil. */}
       <p className="text-xs text-text-muted leading-relaxed">
         Parameter kustom adalah catatan nilai bebas milik operator dan{' '}
         <span className="text-text-secondary font-medium">tidak diterapkan oleh sistem</span>{' '}
         — mengubahnya tidak mengubah perilaku gateway. Perilaku hanya berubah lewat setelan
-        terkelola subsistem (tab Domain, tab Performa &amp; Cache, dan halaman terkait) yang
-        tampil terkunci di bagian Setelan Terkelola di bawah.
+        terkelola subsistem (tab Domain, tab Performa &amp; Cache, dan halaman terkait)
+        {managedSettings.length > 0
+          ? ' yang tampil terkunci di bagian Setelan Terkelola di bawah.'
+          : '.'}
       </p>
 
       {/* Custom Operasional Parameters */}
@@ -287,7 +294,7 @@ export const AdvancedSettingsTab: React.FC<AdvancedSettingsTabProps> = ({
                       {s.description || 'Konfigurasi subsistem internal'}
                     </p>
 
-                    <pre className="p-2.5 rounded-lg bg-bg-base/80 text-[10px] font-mono text-emerald-400/90 overflow-x-auto max-h-32 leading-relaxed whitespace-pre-wrap break-all">
+                    <pre className="p-2.5 rounded-lg bg-bg-base/80 text-[11px] font-mono text-emerald-400/90 overflow-x-auto max-h-32 leading-relaxed whitespace-pre-wrap break-all">
                       {editValues[s.key] || '(kosong)'}
                     </pre>
                   </div>

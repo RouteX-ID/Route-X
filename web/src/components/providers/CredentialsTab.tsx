@@ -582,7 +582,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
             <Layers className="w-4 h-4 text-accent-text flex-shrink-0" />
             <div>
               <span className="text-xs font-bold text-text-primary block">Strategi Rotasi Antar-Akun</span>
-              <span className="text-[10px] text-text-muted">
+              <span className="text-[11px] text-text-muted">
                 Aturan pemilihan akun / kredensial aktif saat inferensi
               </span>
             </div>
@@ -696,7 +696,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                   onChange={(e) => setNewKeyForm({ ...newKeyForm, label: e.target.value })}
                   className="w-full px-2.5 py-1.5 bg-bg-surface border border-border rounded-lg text-text-primary font-mono text-xs placeholder:text-text-muted outline-none focus:border-accent"
                 />
-                <p className="text-[10px] text-text-muted mt-1">
+                <p className="text-[11px] text-text-muted mt-1">
                   Boleh dikosongkan — nama bawaan akan dipakai otomatis.
                 </p>
               </div>
@@ -707,7 +707,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                 <div className="flex items-center justify-between mb-1">
                   <label htmlFor="cred-secret" className="text-[11px] font-medium text-text-secondary">Secret API Key *</label>
                   {matchedPreset?.apiKeyHelp && (
-                    <span className="text-[10px] text-accent-text font-mono">{matchedPreset.apiKeyHelp}</span>
+                    <span className="text-[11px] text-accent-text font-mono">{matchedPreset.apiKeyHelp}</span>
                   )}
                 </div>
                 <div className="relative">
@@ -812,7 +812,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
             </div>
 
             <div className="flex items-center justify-between pt-1">
-              <span className="text-[10px] text-text-muted flex items-center gap-1">
+              <span className="text-[11px] text-text-muted flex items-center gap-1">
                 <Lock className="w-3 h-3 text-accent-text flex-shrink-0" /> Enkripsi AES-256-GCM
               </span>
               <div className="flex gap-1.5">
@@ -835,7 +835,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
               <Users className="w-3.5 h-3.5 text-accent-text" />
               Pool Akun Google ({oauthSessions.length} Terdaftar · {oauthSessions.filter((s) => s.enabled).length} Aktif)
             </span>
-            <span className="text-[10px] text-emerald-400 flex items-center gap-1 font-mono">
+            <span className="text-[11px] text-emerald-400 flex items-center gap-1 font-mono">
               <Clock className="w-3 h-3" /> Worker Segarkan-Otomatis (10 mnt)
             </span>
           </div>
@@ -878,12 +878,12 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                             {session.account_email || 'Akun Google'}
                           </span>
                           {session.account_name && (
-                            <span className="text-[10px] text-text-muted truncate hidden sm:inline" title={session.account_name}>
+                            <span className="text-[11px] text-text-muted truncate hidden sm:inline" title={session.account_name}>
                               ({session.account_name})
                             </span>
                           )}
                           {currentStrategy === 'priority' && (
-                            <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase ${
+                            <span className={`px-1.5 py-0.5 rounded text-[11px] font-bold uppercase ${
                               credentials.some((c) => c.id === session.credential_id && c.is_primary) ? 'bg-accent/20 text-accent-text border border-accent/40' : 'bg-bg-surface text-text-muted border border-border'
                             }`}>
                               {/* B-1255: "Utama" dari penanda seleksi server
@@ -908,17 +908,17 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                           </Badge>
 
                           {expiry && (
-                            <span className={`px-1.5 py-0.5 rounded text-[10px] font-mono border ${expiry.color}`}>
+                            <span className={`px-1.5 py-0.5 rounded text-[11px] font-mono border ${expiry.color}`}>
                               {expiry.text}
                             </span>
                           )}
 
                           {session.last_refresh_error ? (
-                            <span className="px-1.5 py-0.5 rounded text-[10px] bg-red-500/10 text-red-400 border border-red-500/30 truncate max-w-[200px]" title={session.last_refresh_error}>
+                            <span className="px-1.5 py-0.5 rounded text-[11px] bg-red-500/10 text-red-400 border border-red-500/30 truncate max-w-[200px]" title={session.last_refresh_error}>
                               Gagal Refresh: {session.last_refresh_error}
                             </span>
                           ) : (
-                            <span className="text-[10px] text-text-muted hidden md:inline">
+                            <span className="text-[11px] text-text-muted hidden md:inline">
                               Segarkan-otomatis aktif
                             </span>
                           )}
@@ -941,7 +941,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                         }`}
                       >
                         <Power className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span className="text-[10px] font-medium hidden sm:inline">
+                        <span className="text-[11px] font-medium hidden sm:inline">
                           {session.enabled ? 'Standby' : 'Aktifkan'}
                         </span>
                       </button>
@@ -973,7 +973,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                         ) : (
                           <Gauge className="w-3.5 h-3.5" aria-hidden="true" />
                         )}
-                        <span className="text-[10px] font-medium hidden sm:inline">
+                        <span className="text-[11px] font-medium hidden sm:inline">
                           {kuota?.data ? 'Segarkan' : 'Kuota'}
                         </span>
                       </button>
@@ -1080,7 +1080,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                       membawa title dengan label penuhnya. */}
                   <span className="font-bold text-text-primary text-xs truncate" title={cred.label}>{cred.label}</span>
                   {currentStrategy === 'priority' && (
-                    <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase shrink-0 ${
+                    <span className={`px-1.5 py-0.5 rounded text-[11px] font-bold uppercase shrink-0 ${
                       cred.is_primary ? 'bg-accent/20 text-accent-text border border-accent/40' : 'bg-bg-surface text-text-muted border border-border'
                     }`}>
                       {/* B-1255: "Utama" dari penanda seleksi server
@@ -1116,7 +1116,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                     }`}
                   >
                     <Power className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span className="text-[10px] hidden sm:inline">{cred.enabled ? 'Standby' : 'Aktif'}</span>
+                    <span className="text-[11px] hidden sm:inline">{cred.enabled ? 'Standby' : 'Aktif'}</span>
                   </button>
                   <button
                     type="button"

@@ -140,7 +140,7 @@ export const CreateRateLimitDrawer: React.FC<CreateRateLimitDrawerProps> = ({
               className="min-h-[44px] px-2 py-2 rounded-lg bg-bg-surface-2 border border-border hover:border-emerald-500/50 hover:bg-emerald-500/10 text-center transition-all cursor-pointer group"
             >
               <span className="block text-xs font-bold text-text-primary group-hover:text-emerald-300">30 RPM</span>
-              <span className="block text-[10px] text-text-muted mt-0.5">Ringan</span>
+              <span className="block text-[11px] text-text-muted mt-0.5">Ringan</span>
             </button>
             <button
               type="button"
@@ -155,7 +155,7 @@ export const CreateRateLimitDrawer: React.FC<CreateRateLimitDrawerProps> = ({
               className="min-h-[44px] px-2 py-2 rounded-lg bg-bg-surface-2 border border-border hover:border-sky-500/50 hover:bg-sky-500/10 text-center transition-all cursor-pointer group"
             >
               <span className="block text-xs font-bold text-text-primary group-hover:text-sky-300">60 RPM</span>
-              <span className="block text-[10px] text-text-muted mt-0.5">Standar</span>
+              <span className="block text-[11px] text-text-muted mt-0.5">Standar</span>
             </button>
             <button
               type="button"
@@ -170,7 +170,7 @@ export const CreateRateLimitDrawer: React.FC<CreateRateLimitDrawerProps> = ({
               className="min-h-[44px] px-2 py-2 rounded-lg bg-bg-surface-2 border border-border hover:border-status-info/50 hover:bg-status-info/10 text-center transition-all cursor-pointer group"
             >
               <span className="block text-xs font-bold text-text-primary group-hover:text-status-info">120 RPM</span>
-              <span className="block text-[10px] text-text-muted mt-0.5">Tinggi</span>
+              <span className="block text-[11px] text-text-muted mt-0.5">Tinggi</span>
             </button>
             <button
               type="button"
@@ -185,7 +185,7 @@ export const CreateRateLimitDrawer: React.FC<CreateRateLimitDrawerProps> = ({
               className="min-h-[44px] px-2 py-2 rounded-lg bg-bg-surface-2 border border-border hover:border-amber-500/50 hover:bg-amber-500/10 text-center transition-all cursor-pointer group"
             >
               <span className="block text-xs font-bold text-text-primary group-hover:text-amber-300">10 RPS</span>
-              <span className="block text-[10px] text-text-muted mt-0.5">Pelindung Lonjakan</span>
+              <span className="block text-[11px] text-text-muted mt-0.5">Pelindung Lonjakan</span>
             </button>
           </div>
         </div>

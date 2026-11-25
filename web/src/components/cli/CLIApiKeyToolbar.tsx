@@ -104,27 +104,91 @@ export const CLIApiKeyToolbar: React.FC<CLIApiKeyToolbarProps> = ({
           <span className="text-text-muted flex items-center gap-1 font-medium">
             <Key className="w-3 h-3 text-accent-text" /> Kunci Terdaftar di Sistem:
           </span>
-          {registeredKeys.map((k) => (
-            <button
-              key={k.id}
-              type="button"
-              onClick={() => {
-                if (k.raw_key) {
-                  handleKeyChange(k.raw_key);
-                  toast.success(`Kunci "${k.name}" dipilih dan diterapkan.`, 'Kunci Dipilih');
-                } else {
-                  toast.info(
-                    `Kunci "${k.name}" berstatus aktif (${k.masked_key}). Jika Anda memiliki salinan kunci mentah, tempelkan di kotak isian.`,
-                  );
+          {registeredKeys.map((k) => {
+            // B-1673: status kunci diturunkan PERSIS seperti
+            // statusKlien di halaman Client (status tersimpan
+            // active|disabled|revoked; "Kedaluwarsa" turunan dari
+            // expires_at lampau). Sebelumnya SEMUA kunci — termasuk
+            // yang sudah dicabut — tampil sebagai chip aktif dan
+            // toast mengklaimnya "berstatus aktif"; kini chip
+            // non-Aktif redup + berlabel status dan kliknya
+            // menjelaskan keadaan sebenarnya.
+            const statusChip: 'Aktif' | 'Nonaktif' | 'Dicabut' | 'Kedaluwarsa' =
+              k.status === 'revoked' || k.revoked_at
+                ? 'Dicabut'
+                : k.expires_at && new Date(k.expires_at).getTime() <= Date.now()
+                  ? 'Kedaluwarsa'
+                  : !k.enabled || k.status === 'disabled'
+                    ? 'Nonaktif'
+                    : 'Aktif';
+            const labelStatus = statusChip === 'Aktif' ? null : statusChip;
+            const dicabut = statusChip === 'Dicabut';
+            const kedaluwarsa = statusChip === 'Kedaluwarsa';
+            const nonaktif = statusChip === 'Nonaktif';
+            return (
+              <button
+                key={k.id}
+                type="button"
+                onClick={() => {
+                  if (dicabut) {
+                    toast.info(
+                      `Kunci "${k.name}" sudah dicabut (${k.masked_key}) dan tidak dapat dipakai lagi. Pilih kunci lain yang masih aktif.`,
+                      'Kunci Sudah Dicabut',
+                    );
+                    return;
+                  }
+                  if (kedaluwarsa) {
+                    toast.info(
+                      `Kunci "${k.name}" sudah kedaluwarsa (${k.masked_key}) dan tidak dapat dipakai lagi. Pilih kunci lain yang masih aktif.`,
+                      'Kunci Kedaluwarsa',
+                    );
+                    return;
+                  }
+                  if (nonaktif) {
+                    toast.info(
+                      `Kunci "${k.name}" sedang nonaktif (${k.masked_key}). Aktifkan dulu di halaman Kunci API sebelum memakainya di sini.`,
+                      'Kunci Nonaktif',
+                    );
+                    return;
+                  }
+                  if (k.raw_key) {
+                    handleKeyChange(k.raw_key);
+                    toast.success(`Kunci "${k.name}" dipilih dan diterapkan.`, 'Kunci Dipilih');
+                  } else {
+                    toast.info(
+                      `Kunci "${k.name}" berstatus aktif (${k.masked_key}). Jika Anda memiliki salinan kunci mentah, tempelkan di kotak isian.`,
+                    );
+                  }
+                }}
+                className={`group px-2.5 py-0.5 min-h-[28px] rounded text-[11px] font-mono border transition-colors flex items-center gap-1 ${
+                  labelStatus
+                    ? 'bg-bg-surface-2/50 text-text-muted border-border/60 hover:text-text-secondary'
+                    : 'bg-bg-surface-2 hover:bg-bg-surface-3 text-text-secondary hover:text-white border-border'
+                }`}
+                title={
+                  labelStatus
+                    ? `Kunci ${k.name} berstatus ${labelStatus.toLowerCase()}`
+                    : `Gunakan kunci ${k.name}`
                 }
-              }}
-              className="px-2.5 py-0.5 min-h-[28px] rounded text-[11px] font-mono bg-bg-surface-2 hover:bg-bg-surface-3 text-text-secondary hover:text-white border border-border transition-colors flex items-center gap-1"
-              title={`Gunakan kunci ${k.name}`}
-            >
-              <span className="text-text-primary font-medium">{k.name}</span>
-              <span className="text-text-secondary">({k.masked_key})</span>
-            </button>
-          ))}
+              >
+                <span className={`font-medium ${labelStatus ? 'text-text-muted group-hover:text-text-secondary' : 'text-text-primary group-hover:text-white'}`}>{k.name}</span>
+                <span className={labelStatus ? 'text-text-muted group-hover:text-text-secondary' : 'text-text-secondary group-hover:text-white'}>({k.masked_key})</span>
+                {labelStatus && (
+                  <span
+                    className={`font-sans font-semibold ${
+                      statusChip === 'Dicabut'
+                        ? 'text-red-300/90'
+                        : statusChip === 'Kedaluwarsa'
+                          ? 'text-amber-300'
+                          : 'text-text-muted'
+                    }`}
+                  >
+                    · {labelStatus}
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
       )}
     </div>

@@ -59,13 +59,13 @@ export const RateLimitCard: React.FC<RateLimitCardProps> = ({
         {/* 3 Metrik Batas Laju */}
         <div className="mt-5 grid grid-cols-3 gap-2 p-3 bg-bg-surface-2 rounded-lg border border-border/50 text-center">
           <div>
-            <span className="block text-[10px] text-text-muted uppercase">Req / Mnt</span>
+            <span className="block text-[11px] text-text-muted uppercase">Req / Mnt</span>
             <span className="font-mono text-sm font-bold text-text-primary mt-0.5 block">
               {rpm > 0 ? formatAngka(rpm) : '∞'}
             </span>
           </div>
           <div>
-            <span className="block text-[10px] text-text-muted uppercase">Tok / Mnt</span>
+            <span className="block text-[11px] text-text-muted uppercase">Tok / Mnt</span>
             {/* Polesan Q-03+Q-04: nilai TOK/MNT dulu biru aksen +
                 berformat en-US ("100,000") — kini sewarna nilai
                 tetangganya dan berformat id-ID ("100.000"). */}
@@ -74,9 +74,9 @@ export const RateLimitCard: React.FC<RateLimitCardProps> = ({
             </span>
           </div>
           <div>
-            <span className="block text-[10px] text-text-muted uppercase">Burst / Dtk</span>
+            <span className="block text-[11px] text-text-muted uppercase">Burst / Dtk</span>
             <span className="font-mono text-sm font-bold text-text-primary mt-0.5 block">
-              {rps > 0 ? `${rps}/s` : '∞'}
+              {rps > 0 ? `${rps}/dtk` : '∞'}
             </span>
           </div>
         </div>

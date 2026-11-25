@@ -10,7 +10,7 @@ import { ToastProvider } from '../context/ToastContext';
 //   dengan CacheTab, B-453), bukan "0.0%".
 // - B-617: sel error-rate + grafik P95/error-rate digerbang
 //   total_requests > 0 — nol trafik menampilkan "—" netral, bukan
-//   "0.00% Nominal" emerald + garis datar 0.
+//   "0,00% Nominal" emerald + garis datar 0.
 
 const seriesMock = vi.fn();
 const breakdownMock = vi.fn();
@@ -125,13 +125,13 @@ describe('Observability — gerbang db_pool / rasio cache / nol-trafik (B-615, B
     expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(1);
   });
 
-  it('B-616 kontrol: hits 3 + misses 1 → "75.0%" tampil', async () => {
+  it('B-616 kontrol: hits 3 + misses 1 → "75,0%" tampil', async () => {
     renderPage();
 
-    expect(await screen.findByText('75.0%')).toBeInTheDocument();
+    expect(await screen.findByText('75,0%')).toBeInTheDocument();
   });
 
-  it('B-617: summary total_requests 0 → sel error-rate "—" + "belum ada permintaan terukur", BUKAN "0.00% Nominal"', async () => {
+  it('B-617: summary total_requests 0 → sel error-rate "—" + "belum ada permintaan terukur", BUKAN "0,00% Nominal"', async () => {
     summaryMock.mockResolvedValue({
       total_requests: 0, error_requests: 0, error_rate: 0, total_tokens: 0, total_cost_usd: 0,
     });
@@ -139,7 +139,7 @@ describe('Observability — gerbang db_pool / rasio cache / nol-trafik (B-615, B
     renderPage();
 
     expect(await screen.findByText('belum ada permintaan terukur')).toBeInTheDocument();
-    expect(screen.queryByText('0.00%')).not.toBeInTheDocument();
+    expect(screen.queryByText('0,00%')).not.toBeInTheDocument();
     expect(screen.queryByText('Nominal')).not.toBeInTheDocument();
   });
 
@@ -171,10 +171,10 @@ describe('Observability — gerbang db_pool / rasio cache / nol-trafik (B-615, B
     ).toBeInTheDocument();
   });
 
-  it('B-617 kontrol: ada trafik → "0.00% Nominal" tampil dan grafik latensi tidak digerbang', async () => {
+  it('B-617 kontrol: ada trafik → "0,00% Nominal" tampil dan grafik latensi tidak digerbang', async () => {
     renderPage();
 
-    expect(await screen.findByText('0.00%')).toBeInTheDocument();
+    expect(await screen.findByText('0,00%')).toBeInTheDocument();
     expect(screen.getByText('Nominal')).toBeInTheDocument();
 
     fireEvent.click(screen.getByLabelText('Metrik Latensi'));

@@ -141,5 +141,5 @@ export const generateCurlCommand = (
   const gwURL = `${host}/v1/chat/completions`;
   const promptText = extractPromptText(payload?.request_body) || 'Hello Route-X';
   const model = req.model_id || req.requested_model || 'gpt-4o';
-  return `curl -X POST "${gwURL}" \\\n  -H "Content-Type: application/json" \\\n  -H "Authorization: Bearer rx_live_personal_gateway" \\\n  -d '{\n    "model": ${JSON.stringify(model)},\n    "messages": [{"role": "user", "content": ${JSON.stringify(promptText)}}]\n  }'`;
+  return `curl -X POST "${gwURL}" \\\n  -H "Content-Type: application/json" \\\n  -H "Authorization: Bearer <KUNCI_API_ROUTEX_ANDA>" \\\n  -d '{\n    "model": ${JSON.stringify(model)},\n    "messages": [{"role": "user", "content": ${JSON.stringify(promptText)}}]\n  }'`;
 };

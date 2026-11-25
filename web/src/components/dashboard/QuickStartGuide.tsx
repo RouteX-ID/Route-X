@@ -44,7 +44,7 @@ const buatCuplikan = (
     label: 'cURL',
     language: 'bash',
     code: `curl ${asal}/v1/chat/completions \\
-  -H "Authorization: Bearer rx_live_secret_key" \\
+  -H "Authorization: Bearer <KUNCI_API_ROUTEX_ANDA>" \\
   -H "Content-Type: application/json" \\
   -d '{
     "model": "gpt-4o",
@@ -58,7 +58,7 @@ const buatCuplikan = (
 
 client = OpenAI(
     base_url="${asal}/v1",
-    api_key="rx_live_secret_key"
+    api_key="<KUNCI_API_ROUTEX_ANDA>"
 )
 
 response = client.chat.completions.create(
@@ -74,7 +74,7 @@ print(response.choices[0].message.content)`,
 
 const client = new OpenAI({
   baseURL: '${asal}/v1',
-  apiKey: 'rx_live_secret_key',
+  apiKey: '<KUNCI_API_ROUTEX_ANDA>',
 });
 
 const response = await client.chat.completions.create({
@@ -88,8 +88,8 @@ console.log(response.choices[0].message.content);`,
     language: 'bash',
     code: `export OPENAI_BASE_URL="${asal}/v1"
 export ANTHROPIC_BASE_URL="${asal}"
-export OPENAI_API_KEY="rx_live_secret_key"
-export ANTHROPIC_API_KEY="rx_live_secret_key"`,
+export OPENAI_API_KEY="<KUNCI_API_ROUTEX_ANDA>"
+export ANTHROPIC_API_KEY="<KUNCI_API_ROUTEX_ANDA>"`,
   },
 });
 
@@ -328,22 +328,32 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
               </span>
             </div>
 
-            <div className="flex items-center gap-2 overflow-x-auto p-0.5 rounded-md bg-bg-surface-1 border border-border scrollbar-none">
-              {(Object.keys(CODE_SNIPPETS) as CodeTab[]).map((tab) => (
-                <button
-                  key={tab}
-                  type="button"
-                  aria-pressed={activeCodeTab === tab}
-                  onClick={() => setActiveCodeTab(tab)}
-                  className={`px-2 py-0.5 min-h-[28px] inline-flex items-center whitespace-nowrap shrink-0 text-xs font-mono rounded transition-colors cursor-pointer ${
-                    activeCodeTab === tab
-                      ? 'bg-bg-surface-2 text-text-primary font-medium'
-                      : 'text-text-secondary hover:text-white'
-                  }`}
-                >
-                  {CODE_SNIPPETS[tab].label}
-                </button>
-              ))}
+            {/* B-1673: bungkus relatif + pudar tepi kanan di ponsel —
+                tab ke-4 ("Variabel Shell") dulu terpotong 25px tanpa
+                petunjuk apa pun bahwa baris ini bisa digeser
+                (scrollbar disembunyikan). */}
+            <div className="relative">
+              <div className="flex items-center gap-2 overflow-x-auto p-0.5 rounded-md bg-bg-surface-1 border border-border scrollbar-none">
+                {(Object.keys(CODE_SNIPPETS) as CodeTab[]).map((tab) => (
+                  <button
+                    key={tab}
+                    type="button"
+                    aria-pressed={activeCodeTab === tab}
+                    onClick={() => setActiveCodeTab(tab)}
+                    className={`px-2 py-0.5 min-h-[28px] inline-flex items-center whitespace-nowrap shrink-0 text-xs font-mono rounded transition-colors cursor-pointer ${
+                      activeCodeTab === tab
+                        ? 'bg-bg-surface-2 text-text-primary font-medium'
+                        : 'text-text-secondary hover:text-white'
+                    }`}
+                  >
+                    {CODE_SNIPPETS[tab].label}
+                  </button>
+                ))}
+              </div>
+              <div
+                className="pointer-events-none absolute inset-y-0 right-0 w-8 rounded-r-md bg-gradient-to-l from-bg-surface-1 to-transparent sm:hidden"
+                aria-hidden="true"
+              />
             </div>
           </div>
 
@@ -507,7 +517,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
                     type="button"
                     onClick={() =>
                       handleCopyRecipeText(
-                        `export OPENAI_BASE_URL="${asal}/v1"\nexport ANTHROPIC_BASE_URL="${asal}"\nexport OPENAI_API_KEY="your_routex_api_key"\nexport ANTHROPIC_API_KEY="your_routex_api_key"`
+                        `export OPENAI_BASE_URL="${asal}/v1"\nexport ANTHROPIC_BASE_URL="${asal}"\nexport OPENAI_API_KEY="<KUNCI_API_ROUTEX_ANDA>"\nexport ANTHROPIC_API_KEY="<KUNCI_API_ROUTEX_ANDA>"`
                       )
                     }
                     className="inline-flex items-center gap-1 min-h-[28px] px-2 py-0.5 rounded hover:bg-bg-surface-2 text-[11px] text-text-secondary hover:text-white font-mono cursor-pointer"
@@ -523,8 +533,8 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
                 <pre className="p-3 rounded-md bg-bg-surface-1 border border-border font-mono text-[11px] text-text-secondary overflow-x-auto leading-relaxed">
 {`export OPENAI_BASE_URL="${asal}/v1"
 export ANTHROPIC_BASE_URL="${asal}"
-export OPENAI_API_KEY="your_routex_api_key"
-export ANTHROPIC_API_KEY="your_routex_api_key"`}
+export OPENAI_API_KEY="<KUNCI_API_ROUTEX_ANDA>"
+export ANTHROPIC_API_KEY="<KUNCI_API_ROUTEX_ANDA>"`}
                 </pre>
               </div>
             </>

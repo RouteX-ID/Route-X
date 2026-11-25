@@ -166,7 +166,7 @@ export const RequestFilterBar: React.FC<RequestFilterBarProps> = ({
         <Filter className="w-3.5 h-3.5 text-accent-text" aria-hidden="true" />
         <span>Filter Lanjutan</span>
         {jumlahFilterLanjutan > 0 && (
-          <span className="px-1.5 py-0.5 rounded-full bg-accent/15 text-accent-text text-[10px] font-mono">
+          <span className="px-1.5 py-0.5 rounded-full bg-accent/15 text-accent-text text-[11px] font-mono">
             {jumlahFilterLanjutan}
           </span>
         )}
@@ -213,7 +213,7 @@ export const RequestFilterBar: React.FC<RequestFilterBarProps> = ({
               />
             </div>
             {providersError && (
-              <span id={idGalatProvider} role="alert" className="text-[10px] text-red-400">
+              <span id={idGalatProvider} role="alert" className="text-[11px] text-red-400">
                 Daftar provider gagal dimuat
               </span>
             )}

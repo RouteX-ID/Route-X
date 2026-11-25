@@ -218,7 +218,7 @@ export const DomainTab: React.FC<DomainTabProps> = ({
             <div className="text-xs font-semibold text-text-primary flex items-center justify-between">
               <span>Alamat Aktif Terpasang:</span>
               <span className="text-[11px] font-mono text-text-muted">
-                DNS Match:{' '}
+                Kecocokan DNS:{' '}
                 <strong className={domainConfig.dns_matched ? 'text-emerald-400' : 'text-amber-400'}>
                   {domainConfig.dns_matched ? 'Terverifikasi' : 'Belum Cocok'}
                 </strong>

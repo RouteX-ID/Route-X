@@ -278,15 +278,22 @@ export const RoutingRules: React.FC = () => {
       <PageHeader
         description="Atur aturan pemilihan penyedia per model dan pantau pemutus sirkuit yang memutus rute saat penyedia gagal."
         actions={
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={() => setIsCreateOpen(true)}
-            icon={<Plus className="w-4 h-4" />}
-            className="w-full sm:w-auto justify-center"
-          >
-            Tambah Aturan
-          </Button>
+          // B-1672/B-1673 (pola B-1665): CTA header disembunyikan
+          // pada keadaan kosong yang sudah termuat — EmptyState
+          // membawa "Tambah Aturan Pertama" sendiri; dua CTA
+          // setara tidak tampil bersamaan. Tetap tampil saat ada
+          // data atau muat gagal (anti-kedip).
+          rules.length > 0 || (!isRulesLoading && rulesError != null) ? (
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => setIsCreateOpen(true)}
+              icon={<Plus className="w-4 h-4" />}
+              className="w-full sm:w-auto justify-center"
+            >
+              Tambah Aturan
+            </Button>
+          ) : undefined
         }
       />
 

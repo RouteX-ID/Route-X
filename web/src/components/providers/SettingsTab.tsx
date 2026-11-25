@@ -335,10 +335,13 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
           >
             <span className={`flex items-center gap-1.5 min-w-0 ${poolsTerkunci ? 'opacity-60' : ''}`}>
               <Globe className="w-3.5 h-3.5 text-accent-text flex-shrink-0" />
-              <span className="font-bold text-text-primary truncate">Direct (Tanpa Proxy)</span>
+              {/* B-1673: tanpa truncate — label ubin egress
+                  terpotong "Direct (..." di grid drawer 560px;
+                  kini membungkus dua baris bila sempit. */}
+              <span className="font-bold text-text-primary leading-tight">Direct (Tanpa Proxy)</span>
             </span>
             {!selectedProvider?.egress_pool_id && (
-              <span className="px-1.5 py-0.5 text-[10px] rounded bg-accent text-white font-bold flex-shrink-0">Aktif</span>
+              <span className="px-1.5 py-0.5 text-[11px] rounded bg-accent text-white font-bold flex-shrink-0">Aktif</span>
             )}
           </div>
           {egressPools.map((pool) => {
@@ -379,7 +382,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                   <span className="font-bold text-text-primary truncate">{pool.name}</span>
                 </span>
                 {isSelected && (
-                  <span className="px-1.5 py-0.5 text-[10px] rounded bg-accent text-white font-bold flex-shrink-0">Aktif</span>
+                  <span className="px-1.5 py-0.5 text-[11px] rounded bg-accent text-white font-bold flex-shrink-0">Aktif</span>
                 )}
               </div>
             );

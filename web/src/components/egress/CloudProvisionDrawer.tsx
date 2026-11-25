@@ -327,7 +327,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
             >
               <Cloud className="w-4 h-4 text-amber-400" />
               <span>Cloudflare AI Gateway</span>
-              <span className="text-[10px] font-normal px-1.5 py-0.5 bg-emerald-500/20 text-emerald-300 rounded">
+              <span className="text-[11px] font-normal px-1.5 py-0.5 bg-emerald-500/20 text-emerald-300 rounded">
                 Rekomendasi
               </span>
             </button>
@@ -342,7 +342,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
               }`}
             >
               <span>Deno Deploy Relay</span>
-              <span className="text-[10px] font-normal px-1.5 py-0.5 bg-accent/20 text-status-info rounded">
+              <span className="text-[11px] font-normal px-1.5 py-0.5 bg-accent/20 text-status-info rounded">
                 Streaming V8
               </span>
             </button>
@@ -406,7 +406,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
                     href="https://dash.cloudflare.com/profile/api-tokens"
                     target="_blank"
                     rel="noreferrer"
-                    className="text-[11px] text-accent-text hover:underline flex items-center gap-1"
+                    className="text-[11px] text-accent-text hover:underline flex items-center gap-1 min-h-[28px] px-1 -my-1"
                   >
                     <span>Buat Token di Cloudflare</span>
                     <ExternalLink className="w-3 h-3" />
@@ -430,7 +430,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
                     onClick={() => setShowCfToken(!showCfToken)}
                     aria-pressed={showCfToken}
                     aria-label={showCfToken ? 'Sembunyikan token API Cloudflare' : 'Tampilkan token API Cloudflare'}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted hover:text-white"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-text-muted hover:text-white min-w-[28px] min-h-[28px] inline-flex items-center justify-center"
                   >
                     {showCfToken ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
                   </button>
@@ -523,7 +523,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
                     href="https://dash.deno.com/account#access-tokens"
                     target="_blank"
                     rel="noreferrer"
-                    className="text-[11px] text-accent-text hover:underline flex items-center gap-1"
+                    className="text-[11px] text-accent-text hover:underline flex items-center gap-1 min-h-[28px] px-1 -my-1"
                   >
                     <span>Dapatkan Token Deno</span>
                     <ExternalLink className="w-3 h-3" />
@@ -547,7 +547,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
                     onClick={() => setShowDenoToken(!showDenoToken)}
                     aria-pressed={showDenoToken}
                     aria-label={showDenoToken ? 'Sembunyikan token Deno' : 'Tampilkan token Deno'}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted hover:text-white"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-text-muted hover:text-white min-w-[28px] min-h-[28px] inline-flex items-center justify-center"
                   >
                     {showDenoToken ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
                   </button>
@@ -567,7 +567,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
                     onChange={(e) => setDenoProjectName(e.target.value)}
                     className="w-full px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
                   />
-                  <span className="text-[10px] text-text-muted mt-1 block">
+                  <span className="text-[11px] text-text-muted mt-1 block">
                     Domain akhir: {denoProjectName || 'project'}.deno.dev
                   </span>
                 </div>

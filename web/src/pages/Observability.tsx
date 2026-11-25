@@ -28,7 +28,7 @@ import {
   labelRentangWaktu,
 } from '../lib/formatWaktu';
 import { formatUSD } from '../utils/money';
-import { formatToken, formatAngka, formatPersen } from '../lib/formatToken';
+import { formatToken, formatAngka, formatPersen, formatDesimal } from '../lib/formatToken';
 import { bucketSecondsFromSeries } from '../utils/series';
 
 // W4-B09: animasi bagan Recharts berjalan lewat JavaScript, bukan
@@ -73,11 +73,14 @@ type TooltipKartuObsProps = Partial<
 function formatNilaiTooltipObs(metrik: string, value: unknown): [string, string] {
   const num = Number(value);
   if (!Number.isFinite(num)) return [String(value ?? ''), LABEL_METRIK_GRAFIK[metrik] ?? metrik];
-  if (metrik === 'cost') return [`$${num.toFixed(4)}`, 'Biaya USD'];
-  if (metrik === 'latency') return [`${num.toFixed(1)} ms`, 'Latensi'];
+  if (metrik === 'cost') return [formatUSD(num, 4), 'Biaya USD'];
+  if (metrik === 'latency') return [`${formatDesimal(num, 1)} ms`, 'Latensi'];
   if (metrik === 'tokens') return [`${formatAngka(num)}`, 'Total Token'];
-  if (metrik === 'throughput') return [`${num.toFixed(2)} permintaan/dtk`, 'Laju Permintaan'];
-  if (metrik === 'error_rate') return [`${num.toFixed(2)}%`, 'Tingkat Kesalahan'];
+  // B-1673: desimal id-ID (koma) lewat formatDesimal/formatPersen —
+  // toFixed(2) lama mencetak "0.00"/"71.56%" bertitik di halaman
+  // yang sama dengan angka berkoma ("15,7k", "67,1%").
+  if (metrik === 'throughput') return [`${formatDesimal(num, 2)} permintaan/dtk`, 'Laju Permintaan'];
+  if (metrik === 'error_rate') return [`${formatPersen(num, 2)}`, 'Tingkat Kesalahan'];
   return [`${formatAngka(num)} permintaan`, 'Permintaan'];
 }
 
@@ -192,13 +195,13 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
   };
 
   const formatYAxis = (val: number) => {
-    if (metric === 'cost') return `$${val}`;
-    if (metric === 'latency') return `${val}ms`;
-    if (metric === 'error_rate') return `${val}%`;
-    if (metric === 'throughput') return `${val}/dtk`;
-    if (val >= 1000000) return `${(val / 1000000).toFixed(1)}M`;
+    if (metric === 'cost') return formatUSD(val, Number.isInteger(val) ? 0 : 4);
+    if (metric === 'latency') return `${formatDesimal(val, Number.isInteger(val) ? 0 : 1)}ms`;
+    if (metric === 'error_rate') return `${formatDesimal(val, Number.isInteger(val) ? 0 : 2)}%`;
+    if (metric === 'throughput') return `${formatDesimal(val, Number.isInteger(val) ? 0 : 2)}/dtk`;
+    if (val >= 1000000) return `${formatDesimal(val / 1000000, 1)}M`;
     if (val >= 1000) return `${(val / 1000).toFixed(0)}k`;
-    return String(val);
+    return formatDesimal(val, Number.isInteger(val) ? 0 : 1);
   };
 
   // Format nilai + label tooltip kini hidup di TooltipKartuObs
@@ -337,7 +340,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
 
   // Cache Hit calculations
   const totalCacheReqs = (cacheStats?.hits ?? 0) + (cacheStats?.misses ?? 0);
-  const cacheHitRatio = totalCacheReqs > 0 ? (((cacheStats?.hits ?? 0) / totalCacheReqs) * 100).toFixed(1) : '0.0';
+  const cacheHitRatio = totalCacheReqs > 0 ? formatDesimal(((cacheStats?.hits ?? 0) / totalCacheReqs) * 100, 1) : '0,0';
 
   // Laju Permintaan per titik memakai lebar bucket NYATA dari jarak timestamp
   // series (backend: 1 jam untuk rentang <= 48 jam), bukan konstanta
@@ -499,7 +502,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
                 {formatAngka(summary?.total_requests ?? totalRequestsFromSeries)}
               </div>
               <div className="mt-2 text-[11px] text-text-muted font-mono tabular-nums">
-                Rata-rata: {avgThroughputRps.toFixed(2)} permintaan/dtk
+                Rata-rata: {formatDesimal(avgThroughputRps, 2)} permintaan/dtk
               </div>
             </>
           ) : (
@@ -525,7 +528,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
             <>
               <div className="mt-1.5 flex flex-wrap items-center gap-2">
                 <span className={`text-2xl sm:text-[28px] leading-none font-semibold tabular-nums tracking-tight ${errorRate > 5 ? 'text-rose-400' : 'text-emerald-400'}`}>
-                  {errorRate.toFixed(2)}%
+                  {formatPersen(errorRate, 2)}
                 </span>
                 <span className={`text-[11px] px-1.5 py-0.5 rounded border ${
                   errorRate > 5 ? 'bg-rose-500/10 text-rose-400 border-rose-500/30' : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
@@ -701,6 +704,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
                   fontSize={11}
                   tickLine={false}
                   tickFormatter={formatYAxis}
+                  allowDecimals={metric !== 'requests' && metric !== 'tokens'}
                 />
                 <Tooltip
                   content={<TooltipKartuObs metrikObs={metric} warnaObs={warnaSeriGrafik} />}

@@ -590,7 +590,7 @@ export const APIKeys: React.FC = () => {
               size="sm"
               onClick={() => setIsCreateOpen(true)}
               icon={<Plus className="w-4 h-4" aria-hidden="true" />}
-              className="w-full sm:w-auto justify-center min-h-[44px] sm:min-h-0 font-semibold"
+              className="w-full sm:w-auto justify-center font-semibold"
             >
               Buat Kunci API
             </Button>

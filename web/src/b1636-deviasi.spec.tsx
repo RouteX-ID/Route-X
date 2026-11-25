@@ -8,6 +8,8 @@
  *        Drawer kartu ponsel, Palet Perintah) — tidak ada lagi satu
  *        komponen dua radius lintas breakpoint.
  *  DS-09 kartu Drawer ponsel: tinggi maks 92dvh → 90dvh.
+ *        (B-1673: 90dvh → 85dvh menyusul kemudian — Standar baris 9;
+ *        asersi DS-05/DS-09 di bawah sudah diselaraskan.)
  *  DS-10 opsi A: tab Pengaturan (kontrol utama) berlantai 44px di
  *        ponsel; kelas permukaan padat berlantai 28px — sakelar
  *        bersama 22 → 28px, sakelar mode CLI 21 → 28, chip jendela
@@ -32,9 +34,9 @@ describe('B-1636 batch deviasi sensus simetri', () => {
     expect(m).not.toContain('rounded-card max-h-[90dvh]');
   });
 
-  it('DS-05/DS-09: kartu Drawer ponsel radius 20px, tinggi maks 90dvh', () => {
+  it('DS-05/DS-09: kartu Drawer ponsel radius 20px, tinggi maks 85dvh', () => {
     const d = baca('components/common/Drawer.tsx');
-    expect(d).toContain('max-sm:max-h-[90dvh]');
+    expect(d).toContain('max-sm:max-h-[85dvh]');
     expect(d).toContain('max-sm:rounded-[20px]');
     expect(d).not.toContain('max-sm:max-h-[92dvh]');
   });

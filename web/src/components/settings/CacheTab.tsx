@@ -11,6 +11,7 @@ import { getErrorMessage } from './utils';
 import { InfoBanner } from '../common/InfoBanner';
 import { QueryError } from '../common/QueryError';
 import { keadaanMuat } from '../../lib/keadaanMuat';
+import { formatDesimal } from '../../lib/formatToken';
 
 // Tab "Performa & Cache" di Settings (Fase 2 R3) — rumah tunggal kontrol
 // cache respons. Sebelumnya kontrol ini tinggal di halaman Diagnostics,
@@ -215,7 +216,9 @@ export const CacheTab: React.FC<CacheTabProps> = ({ onKotorChange }) => {
   };
 
   const totalReq = (cache?.hits || 0) + (cache?.misses || 0);
-  const hitRatio = totalReq > 0 ? (((cache?.hits || 0) / totalReq) * 100).toFixed(1) : '0.0';
+  // B-1673: desimal koma id-ID ("75,0%") — toFixed(1) lama mencetak
+  // titik ("75.0") di luar kaidah format terpusat Q-04.
+  const hitRatio = totalReq > 0 ? formatDesimal(((cache?.hits || 0) / totalReq) * 100, 1) : '0,0';
   // B-405: cache === null berarti statistik BELUM TERUKUR (muatan
   // gagal atau masih berjalan) — badge, ringkasan, dan angka wajib
   // netral pada keadaan itu, bukan "NONAKTIF"/"0.0% hijau"/0 yang
@@ -264,13 +267,16 @@ export const CacheTab: React.FC<CacheTabProps> = ({ onKotorChange }) => {
             </p>
           </div>
         </div>
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
+        {/* B-1673: whitespace-nowrap + shrink-0 — label tombol
+            header dulu membungkus 2 baris di desktop karena baris
+            header berbagi ruang dengan blok judul. */}
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto shrink-0">
           {cache?.enabled ? (
-            <Button variant="danger" size="sm" isLoading={menyimpan} disabled={basi} onClick={() => void handleNonaktifkan()}>
+            <Button variant="danger" size="sm" isLoading={menyimpan} disabled={basi} onClick={() => void handleNonaktifkan()} className="whitespace-nowrap">
               Nonaktifkan Cache
             </Button>
           ) : (
-            <Button variant="primary" size="sm" isLoading={menyimpan} disabled={!cache || basi} onClick={() => void handleAktifkan()}>
+            <Button variant="primary" size="sm" isLoading={menyimpan} disabled={!cache || basi} onClick={() => void handleAktifkan()} className="whitespace-nowrap">
               Aktifkan Cache
             </Button>
           )}
@@ -280,7 +286,7 @@ export const CacheTab: React.FC<CacheTabProps> = ({ onKotorChange }) => {
             isLoading={mengosongkan}
             disabled={basi}
             onClick={() => void handleFlush()}
-            className="text-red-400 hover:text-red-300 border-red-900/40 hover:bg-red-950/20"
+            className="text-red-400 hover:text-red-300 border-red-900/40 hover:bg-red-950/20 whitespace-nowrap"
             icon={<Trash2 className="w-3.5 h-3.5" aria-hidden="true" />}
           >
             Kosongkan Cache
@@ -355,7 +361,7 @@ export const CacheTab: React.FC<CacheTabProps> = ({ onKotorChange }) => {
 
         <div className="py-3 flex items-center justify-between gap-4">
           <div>
-            <span className="text-[11px] text-text-muted block">Hit Cache (Hemat Biaya)</span>
+            <span className="text-[11px] text-text-muted block">Kena Cache (Hemat Biaya)</span>
             <span className="text-[11px] text-emerald-400/80 block mt-0.5">
               Dilayani lokal, tanpa upstream
             </span>
@@ -422,7 +428,7 @@ export const CacheTab: React.FC<CacheTabProps> = ({ onKotorChange }) => {
                   return `Rentang sah 1–${TTL_MAKS_MENIT} menit (maks 24 jam)`;
                 }
                 return n >= 60
-                  ? `Sekitar ${(n / 60).toFixed(1)} jam masa berlaku (rentang sah 1–${TTL_MAKS_MENIT} menit)`
+                  ? `Sekitar ${formatDesimal(n / 60, 1)} jam masa berlaku (rentang sah 1–${TTL_MAKS_MENIT} menit)`
                   : `Sekitar ${n} menit masa berlaku`;
               })()}
             </span>

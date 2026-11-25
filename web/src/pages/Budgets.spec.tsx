@@ -299,11 +299,13 @@ describe('Budgets Page — Modular Architecture & Unit Tests', () => {
     // Verifikasi kartu limit kunci API & IP
     expect(screen.getByText('60')).toBeInTheDocument();
     expect(screen.getByText('100.000')).toBeInTheDocument();
-    expect(screen.getByText('10/s')).toBeInTheDocument();
+    // B-1673: satuan burst RateLimitCard kini "/dtk" (labelnya
+    // sendiri "Burst / Dtk"; sebelumnya nilai memakai "/s").
+    expect(screen.getByText('10/dtk')).toBeInTheDocument();
 
     expect(screen.getByText('30')).toBeInTheDocument();
     expect(screen.getByText('50.000')).toBeInTheDocument();
-    expect(screen.getByText('5/s')).toBeInTheDocument();
+    expect(screen.getByText('5/dtk')).toBeInTheDocument();
   });
 
   it('melakukan toggle status aktif anggaran (handleToggleBudget)', async () => {
