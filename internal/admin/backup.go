@@ -64,8 +64,9 @@ func (h *Handlers) getBackupStatus(w http.ResponseWriter, r *http.Request) {
 		APIKeysCount:      apiKeysCount,
 	}
 
-	// Periksa berkas cadangan terakhir di /var/backups/routex atau /var/backups bila ada
-	backupDirs := []string{"/var/backups/routex", "/var/backups"}
+	// Periksa berkas cadangan terakhir di direktori cadangan server
+	// (daftar bersama dirCadanganServer, lihat reset.go).
+	backupDirs := dirCadanganServer
 	var latestFile os.FileInfo
 	for _, dir := range backupDirs {
 		if entries, err := os.ReadDir(dir); err == nil {

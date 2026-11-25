@@ -6530,6 +6530,58 @@ paths:
           $ref: "#/components/responses/405MethodNotAllowed"
         '500':
           $ref: "#/components/responses/500InternalError"
+  /api/admin/system/reset-data:
+    post:
+      tags:
+        - Admin System
+      summary: "Reset Data (Zona Bahaya)"
+      description: |
+        Menghapus data Route-X menurut lingkup yang dipilih: `operasional`
+        (log permintaan, event, payload, agregat pemakaian, riwayat health
+        check, dan riwayat pengiriman webhook) atau `pabrik` (seluruh
+        entitas bisnis ikut terhapus; yang bertahan hanya akun admin,
+        settings, dan sesi berjalan milik eksekutor).
+
+        Sebelum penghapusan apa pun, server WAJIB menulis cadangan
+        pg_dump (.sql.gz) ke direktori cadangan server; tanpa cadangan,
+        reset dibatalkan. Penghapusan berjalan dalam satu transaksi dan
+        tercatat di log audit. Konfirmasi berupa ketik-ulang harfiah
+        `RESET` pada field `confirmation`.
+
+        Izin internal yang disyaratkan: `settings:write`.
+      operationId: resetData
+      security:
+        - SessionCookie: []
+          CSRFToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResetDataRequest"
+      responses:
+        '200':
+          description: Reset selesai; respons memuat berkas cadangan pra-reset dan hitungan baris terhapus per tabel
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResetDataResponse"
+        '400':
+          $ref: "#/components/responses/400BadRequest"
+        '401':
+          $ref: "#/components/responses/401Unauthorized"
+        '403':
+          $ref: "#/components/responses/403Forbidden"
+        '409':
+          description: Konflik keadaan — reset data lain sedang berjalan (code reset_in_progress, B-1676)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        '405':
+          $ref: "#/components/responses/405MethodNotAllowed"
+        '500':
+          $ref: "#/components/responses/500InternalError"
   # --------------------------------------------------------------------------
   # Admin: CLI — Perkakas AI Lokal
   # --------------------------------------------------------------------------
@@ -7599,6 +7651,40 @@ components:
           type: string
           description: "Terisi bila restore-nya sendiri berhasil tetapi langkah pendamping wajibnya gagal (mis. siraman cache respons); kosong bila tidak ada kegagalan pendamping."
       required: [status, safety_database, schema_version]
+    ResetDataRequest:
+      type: object
+      properties:
+        scope:
+          type: string
+          enum: [operasional, pabrik]
+          description: "Lingkup penghapusan: operasional (hanya data lalu lintas & pemakaian) atau pabrik (seluruh entitas kecuali akun admin, settings, dan sesi eksekutor)."
+        confirmation:
+          type: string
+          description: "Ketik-ulang harfiah kata RESET oleh operator sebagai konfirmasi tindakan destruktif."
+      required: [scope, confirmation]
+    ResetDataResponse:
+      type: object
+      properties:
+        status:
+          type: string
+        scope:
+          type: string
+        backup_file:
+          type: string
+          description: "Nama berkas cadangan pra-reset (.sql.gz) yang ditulis ke direktori cadangan server sebelum penghapusan."
+        backup_size_bytes:
+          type: integer
+          format: int64
+        counts:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int64
+          description: "Hitungan baris yang terhapus per tabel, dihitung dari keadaan pra-reset. Lingkup pabrik menambah kunci users_non_admin dan sessions."
+        peringatan:
+          type: string
+          description: "Terisi bila reset-nya sendiri berhasil tetapi langkah pendamping wajibnya gagal (mis. siraman cache respons); kosong bila tidak ada kegagalan pendamping."
+      required: [status, scope, backup_file, backup_size_bytes, counts]
     BackupStatusDTO:
       type: object
       properties:

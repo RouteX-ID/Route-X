@@ -15,7 +15,8 @@ import (
 )
 
 // batasWaktuAdmin memasang tenggat pemrosesan admin dengan satu pengecualian:
-// ekspor dan restore backup tidak tunduk pada tenggat generik admin (lihat
+// ekspor dan restore backup serta reset data (B-1676 — ia menulis cadangan
+// pg_dump lebih dulu) tidak tunduk pada tenggat generik admin (lihat
 // komentar pemakaian di Routes). Pencocokan memakai sufiks path karena router
 // ini di-mount di bawah /api/admin.
 //
@@ -32,7 +33,8 @@ func batasWaktuAdmin(d time.Duration) func(http.Handler) http.Handler {
 		terbungkus := tenggatEnvelope(d, next)
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if strings.HasSuffix(r.URL.Path, "/system/backup/export") ||
-				strings.HasSuffix(r.URL.Path, "/system/backup/restore") {
+				strings.HasSuffix(r.URL.Path, "/system/backup/restore") ||
+				strings.HasSuffix(r.URL.Path, "/system/reset-data") {
 				next.ServeHTTP(w, r)
 				return
 			}
