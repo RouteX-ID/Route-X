@@ -1002,7 +1002,7 @@ export const Providers: React.FC = () => {
                 aria-selected={drawerTab === 'models'}
                 aria-controls="provider-tabpanel-models"
                 onClick={() => pindahTabBerpenjaga('models')}
-                className={`flex items-center justify-center gap-1 sm:gap-1.5 py-1.5 sm:py-2 px-1 rounded-lg text-[11px] sm:text-xs font-semibold transition-all cursor-pointer ${
+                className={`flex items-center justify-center gap-1 sm:gap-1.5 py-1.5 sm:py-2 px-1 min-h-[44px] sm:min-h-[38px] rounded-lg text-[11px] sm:text-xs font-semibold transition-all cursor-pointer ${
                   drawerTab === 'models'
                     ? 'bg-bg-surface-3 text-white'
                     : 'text-text-secondary hover:text-white hover:bg-bg-surface/50'
@@ -1029,7 +1029,7 @@ export const Providers: React.FC = () => {
                 aria-selected={drawerTab === 'credentials'}
                 aria-controls="provider-tabpanel-credentials"
                 onClick={() => pindahTabBerpenjaga('credentials')}
-                className={`flex items-center justify-center gap-1 sm:gap-1.5 py-1.5 sm:py-2 px-1 rounded-lg text-[11px] sm:text-xs font-semibold transition-all cursor-pointer ${
+                className={`flex items-center justify-center gap-1 sm:gap-1.5 py-1.5 sm:py-2 px-1 min-h-[44px] sm:min-h-[38px] rounded-lg text-[11px] sm:text-xs font-semibold transition-all cursor-pointer ${
                   drawerTab === 'credentials'
                     ? 'bg-bg-surface-3 text-white'
                     : 'text-text-secondary hover:text-white hover:bg-bg-surface/50'
@@ -1056,7 +1056,7 @@ export const Providers: React.FC = () => {
                 aria-selected={drawerTab === 'settings'}
                 aria-controls="provider-tabpanel-settings"
                 onClick={() => pindahTabBerpenjaga('settings')}
-                className={`flex items-center justify-center gap-1 sm:gap-1.5 py-1.5 sm:py-2 px-1 rounded-lg text-[11px] sm:text-xs font-semibold transition-all cursor-pointer ${
+                className={`flex items-center justify-center gap-1 sm:gap-1.5 py-1.5 sm:py-2 px-1 min-h-[44px] sm:min-h-[38px] rounded-lg text-[11px] sm:text-xs font-semibold transition-all cursor-pointer ${
                   drawerTab === 'settings'
                     ? 'bg-bg-surface-3 text-white'
                     : 'text-text-secondary hover:text-white hover:bg-bg-surface/50'

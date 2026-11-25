@@ -367,7 +367,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
             // pada field required sebelum handler berjalan — sejajar
             // CreateEgressDrawer dan formulir lain.
             <form noValidate onSubmit={handleProvisionCloudflare} className="space-y-4 text-xs">
-              <div className="p-3.5 bg-amber-500/10 border border-amber-500/20 rounded-nav text-amber-200/90 text-xs space-y-1.5">
+              <div className="p-4 bg-amber-500/10 border border-amber-500/20 rounded-nav text-amber-200/90 text-xs space-y-1.5">
                 <div className="font-semibold flex items-center gap-1.5 text-amber-300">
                   <Cloud className="w-4 h-4" />
                   <span>Keunggulan Cloudflare AI Gateway:</span>
@@ -505,7 +505,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
           {activeTab === 'deno' && (
             // noValidate (B-847): alasan yang sama seperti tab Cloudflare.
             <form noValidate onSubmit={handleProvisionDeno} className="space-y-4 text-xs">
-              <div className="p-3.5 bg-accent/10 border border-status-info/20 rounded-nav text-status-info/90 text-xs space-y-1.5">
+              <div className="p-4 bg-accent/10 border border-status-info/20 rounded-nav text-status-info/90 text-xs space-y-1.5">
                 <div className="font-semibold flex items-center gap-1.5 text-status-info">
                   <span>Keunggulan Deno Deploy Relay:</span>
                 </div>

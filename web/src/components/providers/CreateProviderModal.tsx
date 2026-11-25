@@ -745,7 +745,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
 
         {/* BANNER MODE 1: Add to Pool Terdeteksi */}
         {isAddToPoolMode && (
-          <div className="p-3.5 rounded-xl border border-accent/40 bg-accent/10 space-y-2">
+          <div className="p-4 rounded-xl border border-accent/40 bg-accent/10 space-y-2">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
                 <Users className="w-4 h-4 text-accent-text shrink-0" aria-hidden="true" />
@@ -906,7 +906,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
         )}
 
         {/* TAB AUTENTIKASI: API KEY VS GOOGLE OAUTH */}
-        <div className="rounded-xl border border-border bg-bg-surface-2/60 p-3.5 space-y-3">
+        <div className="rounded-xl border border-border bg-bg-surface-2/60 p-4 space-y-3">
           <div role="tablist" aria-label="Metode Autentikasi" className="flex border-b border-border/80 gap-2 pb-2 text-xs">
             <button
               type="button"
@@ -915,7 +915,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
               aria-selected={authTab === 'apikey'}
               aria-controls="auth-tabpanel-apikey"
               onClick={() => setAuthTab('apikey')}
-              className={`pb-1 font-medium transition-colors flex items-center gap-1.5 min-h-[38px] px-2 rounded-t cursor-pointer ${
+              className={`pb-1 font-medium transition-colors flex items-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-2 rounded-t cursor-pointer ${
                 authTab === 'apikey'
                   ? 'border-b-2 border-accent text-accent-text font-bold bg-accent/5'
                   : 'text-text-muted hover:text-white'
@@ -931,7 +931,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
               aria-selected={authTab === 'oauth'}
               aria-controls="auth-tabpanel-oauth"
               onClick={() => setAuthTab('oauth')}
-              className={`pb-1 font-medium transition-colors flex items-center gap-1.5 min-h-[38px] px-2 rounded-t cursor-pointer ${
+              className={`pb-1 font-medium transition-colors flex items-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-2 rounded-t cursor-pointer ${
                 authTab === 'oauth'
                   ? 'border-b-2 border-accent text-accent-text font-bold bg-accent/5'
                   : 'text-text-muted hover:text-white'
@@ -1197,7 +1197,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
               <span>{showAdvanced ? 'Sembunyikan Pengaturan Lanjutan' : 'Pengaturan Lanjutan (ID Unik, Base URL, Egress Proxy)'}</span>
             </button>
             {showAdvanced && (
-              <div className="mt-2.5 p-3.5 rounded-xl border border-border/80 bg-bg-surface-2/40 space-y-3">
+              <div className="mt-2.5 p-4 rounded-xl border border-border/80 bg-bg-surface-2/40 space-y-3">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5" htmlFor="adv-provider-name">ID Unik *</label>

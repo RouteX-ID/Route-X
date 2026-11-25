@@ -43,10 +43,12 @@ describe('B-1634 skala mobile hasil sensus', () => {
     // menaikkan padding dialog/drawer ke 16 ponsel / 24 desktop,
     // identik Drawer — asersi ini kini mengunci nilai standar baru;
     // yang tetap dari S-03: padding 20px rata di ponsel sudah hilang.
+    // B-1674 (25 Nov 2026): vertikal kepala/kaki 14px (py-3.5, luar
+    // grid 4px) dinaikkan ke 16px (py-4) — kini sungguh 16/24.
     const src = baca('components/common/Modal.tsx');
-    expect(src).toContain('px-4 py-3.5 sm:px-6 sm:py-4 border-b border-border');
+    expect(src).toContain('px-4 py-4 sm:px-6 sm:py-4 border-b border-border');
     expect(src).toContain('p-4 sm:p-6 overflow-y-auto');
-    expect(src).toContain('px-4 py-3.5 sm:px-6 sm:py-4');
+    expect(src).toContain('px-4 py-4 sm:px-6 sm:py-4');
     expect(src).not.toContain('justify-between px-5 py-4');
     expect(src).not.toContain('className="p-5 overflow-y-auto flex-1 scrollbar-thin"');
   });

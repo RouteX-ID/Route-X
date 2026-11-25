@@ -213,7 +213,7 @@ const ToastNotificationCard: React.FC<ToastNotificationCardProps> = ({ toast, on
           type="button"
           aria-label="Tutup notifikasi"
           onClick={() => onClose(id)}
-          className="p-1 rounded-md text-text-muted hover:text-text-primary hover:bg-border transition-colors -mr-1 -mt-1"
+          className="p-1 min-w-[28px] min-h-[28px] inline-flex items-center justify-center rounded-md text-text-muted hover:text-text-primary hover:bg-border transition-colors -mr-1 -mt-1"
         >
           <X className="w-4 h-4" aria-hidden="true" />
         </button>

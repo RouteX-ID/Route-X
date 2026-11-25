@@ -155,17 +155,19 @@ describe('Drawer (B-808)', () => {
 
   // B-824: bentuk padding safe-area adalah max(), bukan penjumlahan
   // calc() — calc lama menumpuk padding baku di atas inset perangkat
-  // menjadi ±30px ruang mati di bawah tombol (terukur pada tangkapan
-  // layar peramban perangkat POCO M7, persis 0.875rem + inset ±16px).
+  // menjadi ruang mati di bawah tombol (terukur pada tangkapan layar
+  // peramban perangkat POCO M7). Basis max() mengikuti padding baku
+  // footer: 0.875rem saat B-824, menjadi 1rem sejak B-1674 menyelaraskan
+  // padding header/footer ke grid 4px (16px).
   it('B-824: padding safe-area footer berbentuk max(), bukan calc() penjumlahan', () => {
     renderDrawerBerfooter(vi.fn());
     const panel = screen.getByRole('dialog').querySelector(':scope > div:last-child');
     const footerEl = panel!.lastElementChild;
     expect(footerEl).not.toBeNull();
     expect(footerEl!.className).toContain(
-      'max-sm:[padding-bottom:max(0.875rem,env(safe-area-inset-bottom,0px))]',
+      'max-sm:[padding-bottom:max(1rem,env(safe-area-inset-bottom,0px))]',
     );
-    expect(footerEl!.className).not.toContain('calc(0.875rem+env(safe-area-inset-bottom');
+    expect(footerEl!.className).not.toContain('calc(1rem+env(safe-area-inset-bottom');
   });
 });
 

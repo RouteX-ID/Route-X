@@ -135,7 +135,7 @@ export const Modal: React.FC<ModalProps> = ({
               panel saat itu; standar tata letak membedakannya —
               panel halaman tetap 12px di ponsel (baris 3), dialog
               16/24 (baris 7). */}
-          <div className="flex items-center justify-between px-4 py-3.5 sm:px-6 sm:py-4 border-b border-border bg-bg-surface-1 shrink-0">
+          <div className="flex items-center justify-between px-4 py-4 sm:px-6 sm:py-4 border-b border-border bg-bg-surface-1 shrink-0">
             <div className="min-w-0 pr-3">
               <h2 id={titleId} className="text-sm font-semibold text-text-primary tracking-tight truncate">
                 {title}
@@ -177,7 +177,7 @@ export const Modal: React.FC<ModalProps> = ({
               inset menjadi ruang mati ganda; inset kini hanya menang
               bila lebih besar dari padding baku. */}
           {footer && (
-            <div className="px-4 py-3.5 sm:px-6 sm:py-4 max-sm:[padding-bottom:max(0.875rem,env(safe-area-inset-bottom,0px))] border-t border-border bg-bg-surface-1 flex-shrink-0 sticky bottom-0 z-10 flex items-center gap-3 flex-wrap">
+            <div className="px-4 py-4 sm:px-6 sm:py-4 max-sm:[padding-bottom:max(1rem,env(safe-area-inset-bottom,0px))] border-t border-border bg-bg-surface-1 flex-shrink-0 sticky bottom-0 z-10 flex items-center gap-3 flex-wrap">
               {footer}
             </div>
           )}

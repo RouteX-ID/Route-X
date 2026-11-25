@@ -262,7 +262,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <div className="h-14 flex items-center px-3.5 border-b border-border justify-between">
           <button
             type="button"
-            className="group flex items-center gap-2.5 overflow-hidden cursor-pointer text-left focus:outline-none focus-visible:ring-1 focus-visible:ring-accent rounded-md p-1 -m-1 transition-colors"
+            className="group flex items-center gap-2.5 overflow-hidden cursor-pointer text-left focus:outline-none focus-visible:ring-1 focus-visible:ring-accent rounded-md p-1 -m-1 min-h-[44px] transition-colors"
             onClick={() => onNavigate('/')}
             aria-label="Route-X Beranda"
           >

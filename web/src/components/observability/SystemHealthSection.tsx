@@ -439,7 +439,7 @@ export const SystemHealthSection: React.FC<SystemHealthSectionProps> = ({ onNavi
             return (
               <div
                 key={check.id}
-                className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 first:pt-1 last:pb-1"
+                className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 first:pt-1 last:pb-1"
               >
                 <div className="flex items-start sm:items-center gap-3">
                   <div

@@ -150,15 +150,15 @@ export const DomainTab: React.FC<DomainTabProps> = ({
           Petunjuk Konfigurasi DNS di Registrar / Cloudflare:
         </div>
         <div className="divide-y divide-border/60 text-xs">
-          <div className="flex items-center justify-between gap-4 py-2.5">
+          <div className="flex items-center justify-between gap-4 py-3">
             <span className="text-text-muted text-xs font-medium">Tipe Record</span>
             <span className="font-mono text-text-primary font-semibold">A Record</span>
           </div>
-          <div className="flex items-center justify-between gap-4 py-2.5">
+          <div className="flex items-center justify-between gap-4 py-3">
             <span className="text-text-muted text-xs font-medium">Nama Host / Subdomain</span>
             <span className="font-mono text-text-primary font-semibold">ai atau gateway (atau @)</span>
           </div>
-          <div className="flex items-center justify-between gap-4 py-2.5">
+          <div className="flex items-center justify-between gap-4 py-3">
             <span className="text-text-muted text-xs font-medium">Nilai Target (IP Publik Server)</span>
             <span className="font-mono text-text-primary font-semibold">{serverIP || 'Belum tersedia'}</span>
           </div>

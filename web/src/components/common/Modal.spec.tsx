@@ -106,9 +106,9 @@ describe('Modal (B-807)', () => {
     const footerEl = panel!.lastElementChild;
     expect(footerEl).not.toBeNull();
     expect(footerEl!.className).toContain(
-      'max-sm:[padding-bottom:max(0.875rem,env(safe-area-inset-bottom,0px))]',
+      'max-sm:[padding-bottom:max(1rem,env(safe-area-inset-bottom,0px))]',
     );
-    expect(footerEl!.className).not.toContain('calc(0.875rem+env(safe-area-inset-bottom');
+    expect(footerEl!.className).not.toContain('calc(1rem+env(safe-area-inset-bottom');
   });
 
 });

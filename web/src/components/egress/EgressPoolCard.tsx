@@ -37,7 +37,7 @@ export const EgressPoolCard: React.FC<EgressPoolCardProps> = ({
   isDeleting = false,
 }) => {
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3.5">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
       {/* Q-06 (sisa P-12): blok nama TIDAK lagi flex-1 — ruang
           kosong baris kini jatuh ke grup status+URL (flex-1) agar
           URL memakai ruang sisa sebelum terpotong. Blok nama tetap

@@ -94,7 +94,7 @@ export const CLIEnvBanner: React.FC<CLIEnvBannerProps> = ({
               <code>~/.bashrc</code> dan <code>/etc/profile.d/routex.sh</code>. Setiap kali Anda
               membuka terminal baru, seluruh konfigurasi CLI otomatis aktif:
             </p>
-            <div className="flex items-center gap-2 bg-bg-surface-2/50 border border-border/60 p-2.5 rounded-lg">
+            <div className="flex items-center gap-2 bg-bg-surface-2/50 border border-border/60 p-3 rounded-lg">
               {/* P-05: path utuh SATU baris — tidak lagi patah di
                   tengah token pada ponsel; kotak dapat digeser
                   horizontal bila kartu sempit. */}

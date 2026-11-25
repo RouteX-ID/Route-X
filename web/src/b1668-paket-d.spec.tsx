@@ -42,7 +42,9 @@ describe('B-1668: permukaan', () => {
 
   it('kotak perintah shell CLIEnvBanner berlatar samar', () => {
     expect(baca('components/cli/CLIEnvBanner.tsx')).toContain(
-      'bg-bg-surface-2/50 border border-border/60 p-2.5 rounded-lg',
+      // B-1674: padding kotak perintah p-2.5 (10px) -> p-3 (12px, grid 4px);
+      // latar samar dari B-1668 tetap yang dikunci di sini.
+      'bg-bg-surface-2/50 border border-border/60 p-3 rounded-lg',
     );
   });
 });

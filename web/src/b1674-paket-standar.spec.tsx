@@ -1,0 +1,176 @@
+// B-1674 — spec pengunci Paket Sisa Standar Terukur (sisa tinjauan
+// ulang agy atas PR #21 + Verifikasi Live-nya, terverifikasi induk
+// ke kode main e4e4d189). Setiap asersi menyatakan perilaku LAMA
+// sudah tiada dan perilaku BARU terkunci pada berkas produksi.
+// Keluarga padding blok di berkas LAIN yang tidak dinamai paket ini
+// tercatat terpisah di B-1675 — sensus di sini sengaja dibatasi
+// pada primitif bersama + berkas yang disentuh paket ini.
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import { Drawer } from './components/common/Drawer';
+import { Modal } from './components/common/Modal';
+
+const AKAR = resolve(__dirname);
+const baca = (rel: string) => readFileSync(resolve(AKAR, rel), 'utf8');
+
+describe('B-1674: Login — tombol utama & padding kartu', () => {
+  it('tombol "Masuk ke Konsol" berlantai 44px di ponsel; kartu berpading dialog 16/24', () => {
+    const s = baca('pages/Login.tsx');
+    expect(s).toContain('min-h-[44px] font-medium');
+    expect(s).not.toContain('min-h-[42px]');
+    expect(s).toContain('shadow-lg p-4 sm:p-6 flex flex-col');
+    expect(s).not.toContain('shadow-lg p-6 sm:p-8');
+  });
+});
+
+describe('B-1674: primitif Drawer & Modal — header/footer pada grid 4px', () => {
+  it('Drawer.tsx: tanpa py-3.5; basis safe-area mengikuti padding baku 1rem', () => {
+    const s = baca('components/common/Drawer.tsx');
+    expect(s).not.toContain('py-3.5');
+    expect(s).toContain('px-4 py-4 sm:px-6 sm:py-4');
+    expect(s).toContain('max(1rem,env(safe-area-inset-bottom,0px))');
+    expect(s).not.toContain('max(0.875rem,env(safe-area-inset-bottom,0px))');
+  });
+
+  it('Modal.tsx: pola kembar Drawer ikut selaras', () => {
+    const s = baca('components/common/Modal.tsx');
+    expect(s).not.toContain('py-3.5');
+    expect(s).toContain('px-4 py-4 sm:px-6 sm:py-4');
+    expect(s).toContain('max(1rem,env(safe-area-inset-bottom,0px))');
+  });
+
+  it('render Drawer: header & footer terpasang memakai py-4', () => {
+    render(
+      <Drawer isOpen onClose={() => undefined} title="Uji B-1674" footer={<button type="button">Aksi</button>}>
+        <p>Isi</p>
+      </Drawer>,
+    );
+    const naik = (el: Element, frag: string): Element | null => {
+      let cur: Element | null = el;
+      for (let i = 0; i < 6 && cur; i += 1) {
+        if (cur.className.includes(frag)) return cur;
+        cur = cur.parentElement;
+      }
+      return null;
+    };
+    const barJudul = naik(screen.getByText('Uji B-1674'), 'border-b');
+    expect(barJudul?.className).toContain('py-4');
+    const aksi = screen.getByRole('button', { name: 'Aksi' });
+    const barKaki = naik(aksi, 'border-t');
+    expect(barKaki?.className).toContain('py-4');
+    expect(barKaki?.className).not.toContain('py-3.5');
+  });
+
+  it('render Modal: header memakai py-4', () => {
+    render(
+      <Modal isOpen onClose={() => undefined} title="Modal B-1674">
+        <p>Isi modal</p>
+      </Modal>,
+    );
+    let bar: Element | null = screen.getByText('Modal B-1674');
+    for (let i = 0; i < 6 && bar && !bar.className.includes('border-b'); i += 1) {
+      bar = bar.parentElement;
+    }
+    expect(bar?.className).toContain('py-4');
+  });
+});
+
+describe('B-1674: padding blok luar-grid pada permukaan bernama', () => {
+  it('CommandPalette (layout): header py-4, footer py-3', () => {
+    const s = baca('components/layout/CommandPalette.tsx');
+    expect(s).toContain('gap-3 px-4 py-4 border-b border-border');
+    expect(s).toContain('px-4 py-3 border-t border-border');
+    expect(s).not.toContain('py-3.5');
+    expect(s).not.toContain('px-4 py-2.5');
+  });
+
+  it('CloudProvisionDrawer: kedua kotak info p-4', () => {
+    const s = baca('components/egress/CloudProvisionDrawer.tsx');
+    expect(s).not.toContain('p-3.5');
+    expect(s).toContain('p-4 bg-amber-500/10');
+    expect(s).toContain('p-4 bg-accent/10');
+  });
+
+  it('CreateProviderModal: blok bernama p-4; tab auth berlantai 44px di ponsel', () => {
+    const s = baca('components/providers/CreateProviderModal.tsx');
+    expect(s).toContain('p-4 rounded-xl border border-accent/40');
+    expect(s).toContain('bg-bg-surface-2/60 p-4 space-y-3');
+    expect(s).toContain('mt-2.5 p-4 rounded-xl');
+    expect(s).not.toContain('gap-1.5 min-h-[38px] px-2');
+    expect(s).toContain('min-h-[44px] sm:min-h-[38px] px-2 rounded-t');
+  });
+
+  it('SystemHealthSection: baris periksa kesehatan py-3', () => {
+    const s = baca('components/observability/SystemHealthSection.tsx');
+    expect(s).toContain('py-3 flex flex-col sm:flex-row');
+    expect(s).not.toContain('py-3.5 flex flex-col');
+  });
+
+  it('CLIEnvBanner: kotak perintah p-3', () => {
+    const s = baca('components/cli/CLIEnvBanner.tsx');
+    expect(s).toContain('border-border/60 p-3 rounded-lg');
+    expect(s).not.toContain('border-border/60 p-2.5 rounded-lg');
+  });
+
+  it('DomainTab: baris DNS py-3', () => {
+    const s = baca('components/settings/DomainTab.tsx');
+    expect(s).toContain('justify-between gap-4 py-3');
+    expect(s).not.toContain('justify-between gap-4 py-2.5');
+  });
+
+  it('ModelsTab: baris model px-3 di ponsel', () => {
+    const s = baca('components/providers/ModelsTab.tsx');
+    expect(s).toContain('px-3 py-2 sm:p-3 rounded-xl');
+    expect(s).not.toContain('px-2.5 py-2 sm:p-3');
+  });
+
+  it('EgressPoolCard: strip ringkasan py-3', () => {
+    const s = baca('components/egress/EgressPoolCard.tsx');
+    expect(s).toContain('gap-y-2 py-3');
+    expect(s).not.toContain('gap-y-2 py-3.5');
+  });
+});
+
+describe('B-1674: lantai target sentuh kontrol utama & padat', () => {
+  it('tab drawer Provider berlantai 44px di ponsel (3 tab)', () => {
+    const s = baca('pages/Providers.tsx');
+    const hitung = s.split('min-h-[44px] sm:min-h-[38px] rounded-lg').length - 1;
+    expect(hitung).toBe(3);
+  });
+
+  it('ubin egress SettingsTab (Direct + pool) berlantai 44px', () => {
+    const s = baca('components/providers/SettingsTab.tsx');
+    const hitung = s.split('px-2.5 py-2 min-h-[44px] rounded-lg').length - 1;
+    expect(hitung).toBe(2);
+  });
+
+  it('RuleCard: tiga tombol kaki kartu berlantai 44px di ponsel', () => {
+    const s = baca('components/routing/RuleCard.tsx');
+    const hitung = s.split('min-h-[44px] sm:min-h-[34px]').length - 1;
+    expect(hitung).toBe(3);
+    expect(s).not.toContain('min-h-[38px] sm:min-h-[34px]');
+  });
+
+  it('tombol tutup Toast berlantai padat 28px', () => {
+    const s = baca('context/ToastContext.tsx');
+    expect(s).toContain('min-w-[28px] min-h-[28px] inline-flex items-center justify-center');
+  });
+
+  it('Client: aksi kartu + mode wizard berlantai 44px di ponsel; input label perangkat 44px', () => {
+    const s = baca('pages/Client.tsx');
+    const kartu = s.split('gap-1.5 min-h-[44px] sm:min-h-[36px]').length - 1;
+    expect(kartu).toBe(4);
+    const mode = s.split('text-xs px-3 min-h-[44px] sm:min-h-[36px] rounded-lg').length - 1;
+    expect(mode).toBe(2);
+    expect(s).not.toContain('gap-1.5 min-h-[36px]"');
+    expect(s).not.toContain('px-3 min-h-[36px] rounded-lg');
+    expect(s).toContain('px-3 py-2 min-h-[44px] text-sm');
+  });
+
+  it('tautan logo Sidebar setinggi sentuh 44px', () => {
+    const s = baca('components/layout/Sidebar.tsx');
+    expect(s).toContain('rounded-md p-1 -m-1 min-h-[44px]');
+  });
+});
