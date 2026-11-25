@@ -6,6 +6,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { labelRentangWaktu } from './lib/formatWaktu';
+import { labelKategoriCli } from './components/cli/types';
 import { TrafficChart } from './components/dashboard/TrafficChart';
 import { CLIToolCard } from './components/cli/CLIToolCard';
 import type { CLITool, Model } from './types';
@@ -121,6 +122,17 @@ describe('B-1666 (unit): labelRentangWaktu', () => {
     expect(labelRentangWaktu('15m')).toBe('15m');
     expect(labelRentangWaktu('')).toBe('');
   });
+
+  it('labelKategoriCli memetakan ketujuh kategori katalog + fallback mentah', () => {
+    expect(labelKategoriCli('Coding Agent')).toBe('Agen Koding');
+    expect(labelKategoriCli('Developer Agent')).toBe('Agen Pengembang');
+    expect(labelKategoriCli('Terminal Assistant')).toBe('Asisten Terminal');
+    expect(labelKategoriCli('Local LLM')).toBe('LLM Lokal');
+    expect(labelKategoriCli('Git Automation')).toBe('Otomasi Git');
+    expect(labelKategoriCli('Workflow & Prompts')).toBe('Alur Kerja & Prompt');
+    expect(labelKategoriCli('DevOps & SRE')).toBe('DevOps & SRE');
+    expect(labelKategoriCli('Kategori Lain')).toBe('Kategori Lain');
+  });
 });
 
 describe('B-1666 (render): kontrak klik rentang + nama aksesibel Salin', () => {
@@ -146,7 +158,7 @@ describe('B-1666 (render): kontrak klik rentang + nama aksesibel Salin', () => {
       id: 'claude-code',
       name: 'Claude Code',
       description: 'CLI uji',
-      category: 'cli',
+      category: 'Coding Agent',
       installed: true,
       supported_modes: ['model_only', 'routing', 'combo'],
       active_mode: 'model_only',
@@ -189,6 +201,8 @@ describe('B-1666 (render): kontrak klik rentang + nama aksesibel Salin', () => {
       onCopy,
     };
     const { rerender } = render(<CLIToolCard {...dasar} copiedKey={null} />);
+    // Label kategori kartu dirender dari peta bersama, bukan nilai mentah.
+    expect(screen.getByText('Agen Koding')).toBeInTheDocument();
     const tombol = screen.getByRole('button', {
       name: 'Salin variabel lingkungan Claude Code',
     });

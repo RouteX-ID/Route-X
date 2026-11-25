@@ -18,8 +18,8 @@ export interface CLIFilterToolbarProps {
   statusCounts?: { terkonfigurasi: number; belumDikonfigurasi: number };
 }
 
-// B-1125 (Putaran #22): label kategori filter CLI berbahasa Indonesia.
-// NILAI tetap kunci Inggris — sama dengan `CATEGORIES` di
+// B-1125 (Putaran #22): label kategori filter CLI berbahasa Indonesia;
+// pemetaan bersama labelKategoriCli di ./types (B-1666 putaran 3).
 
 export const CLIFilterToolbar: React.FC<CLIFilterToolbarProps> = ({
   mainTab,

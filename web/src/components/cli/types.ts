@@ -130,6 +130,7 @@ export const getToolCompleteSnippet = (
  * hanya label tampil yang dipetakan. */
 const LABEL_KATEGORI_CLI: Record<string, string> = {
   'Coding Agent': 'Agen Koding',
+  'Developer Agent': 'Agen Pengembang',
   'Terminal Assistant': 'Asisten Terminal',
   'Local LLM': 'LLM Lokal',
   'Git Automation': 'Otomasi Git',

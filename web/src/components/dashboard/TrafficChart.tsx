@@ -184,7 +184,7 @@ export const TrafficChart: React.FC<TrafficChartProps> = ({
           baris sejajar membuat grup segmen terdorong keluar kartu
           ("24h" right 840 > jendela 834, "7d" tak terjangkau);
           kontrol kini pindah ke bawah judul sampai lg (1024px). */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-3 sm:mb-4">
+      <div className="flex flex-col min-[1400px]:flex-row min-[1400px]:items-center justify-between gap-3 mb-3 sm:mb-4">
         <div className="flex items-center gap-2">
           <BarChart3 className="w-4 h-4 text-accent-text flex-shrink-0" aria-hidden="true" />
           <h3 className="text-sm font-medium text-text-primary tracking-tight truncate">
@@ -195,14 +195,18 @@ export const TrafficChart: React.FC<TrafficChartProps> = ({
         {/* P-02: di bawah titik putus tujuh segmen tidak muat sebaris
             dan segmen terakhir terpotong diam-diam — metrik dan rentang
             menjadi dua baris berjarak 8px; di atasnya tampil sebaris
-            (satu pil, satu pembagi). Titik putus NAIK 480px -> 560px
-            oleh B-1666: label rentang Bahasa Indonesia ("24 Jam",
-            "7 Hari") lebih panjang dari kunci mentah sehingga baris
-            tunggal meluap pada 480-768px (terukur di stack goresan). */}
+            (satu pil, satu pembagi). Titik putus grup NAIK 480px ->
+            900px oleh B-1666 (putaran 2-4 agy, terukur di stack
+            goresan): label rentang Bahasa Indonesia ("24 Jam",
+            "7 Hari") memperlebar grup ke ±465px sehingga baris tunggal
+            meluap pada 480-768px, dan pada 768px sidebar menyisakan
+            ruang kartu hanya ±448px. Baris header kartu sendiri baru
+            sebaris pada >=1400px: pada 1024-1360px judul + grup 465px
+            tidak muat berdampingan di kartu col-span-2. */}
         <div
           role="group"
           aria-label="Pilih jenis metrik dan rentang waktu grafik"
-          className="flex flex-col items-start gap-2 min-[560px]:flex-row min-[560px]:items-center max-w-full bg-bg-surface-1 p-0.5 rounded-md border border-border text-[11px] font-mono"
+          className="flex flex-col items-start gap-2 min-[900px]:flex-row min-[900px]:items-center max-w-full bg-bg-surface-1 p-0.5 rounded-md border border-border text-[11px] font-mono"
         >
           {/* Metric switcher */}
           <div className="flex items-center">
@@ -224,7 +228,7 @@ export const TrafficChart: React.FC<TrafficChartProps> = ({
           </div>
           <span
             aria-hidden="true"
-            className="hidden min-[560px]:block w-px self-stretch my-1 mx-1 bg-bg-surface-2"
+            className="hidden min-[900px]:block w-px self-stretch my-1 mx-1 bg-bg-surface-2"
           />
           {/* Window switcher */}
           <div className="flex items-center">
