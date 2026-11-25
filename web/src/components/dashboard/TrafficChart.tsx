@@ -178,13 +178,13 @@ export const TrafficChart: React.FC<TrafficChartProps> = ({
   const nilaiPuncak = nilaiSeri.length > 0 ? Math.max(...nilaiSeri) : 0;
   const labelGrafik = `Grafik ${namaMetrik} rentang ${labelRentangWaktu(timeWindow)}: nilai terakhir ${formatAngka(nilaiTerakhir)}, puncak ${formatAngka(nilaiPuncak)}`;
   return (
-    <div className="lg:col-span-2 h-full bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5 flex flex-col justify-between">
+    <div className="@container lg:col-span-2 h-full bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5 flex flex-col justify-between">
       {/* R-01 (Polesan #3): titik tumpuk judul↔kontrol diperluas ke
           lebar menengah — pada 640–1024px (tablet 834px terukur)
           baris sejajar membuat grup segmen terdorong keluar kartu
           ("24h" right 840 > jendela 834, "7d" tak terjangkau);
           kontrol kini pindah ke bawah judul sampai lg (1024px). */}
-      <div className="flex flex-col min-[1400px]:flex-row min-[1400px]:items-center justify-between gap-3 mb-3 sm:mb-4">
+      <div className="flex flex-col @[745px]:flex-row @[745px]:items-center justify-between gap-3 mb-3 sm:mb-4">
         <div className="flex items-center gap-2">
           <BarChart3 className="w-4 h-4 text-accent-text flex-shrink-0" aria-hidden="true" />
           <h3 className="text-sm font-medium text-text-primary tracking-tight truncate">
@@ -195,18 +195,18 @@ export const TrafficChart: React.FC<TrafficChartProps> = ({
         {/* P-02: di bawah titik putus tujuh segmen tidak muat sebaris
             dan segmen terakhir terpotong diam-diam — metrik dan rentang
             menjadi dua baris berjarak 8px; di atasnya tampil sebaris
-            (satu pil, satu pembagi). Titik putus grup NAIK 480px ->
-            900px oleh B-1666 (putaran 2-4 agy, terukur di stack
-            goresan): label rentang Bahasa Indonesia ("24 Jam",
-            "7 Hari") memperlebar grup ke ±465px sehingga baris tunggal
-            meluap pada 480-768px, dan pada 768px sidebar menyisakan
-            ruang kartu hanya ±448px. Baris header kartu sendiri baru
-            sebaris pada >=1400px: pada 1024-1360px judul + grup 465px
-            tidak muat berdampingan di kartu col-span-2. */}
+            (satu pil, satu pembagi). B-1666 (putaran 2-5 agy, terukur
+            di stack goresan): label rentang Bahasa Indonesia ("24 Jam",
+            "7 Hari") memperlebar grup ke ±465px. Titik putus berbasis
+            VIEWPORT terbukti rapuh (meluap pada 480-768px, pada 768px
+            saat sidebar terbuka, dan pada 1024-1048px saat grid lg
+            menyusutkan kartu) — keduanya kini CONTAINER QUERY atas
+            lebar kartu aktual: grup sebaris pada lebar kartu >=510px,
+            baris header sebaris pada lebar kartu >=745px. */}
         <div
           role="group"
           aria-label="Pilih jenis metrik dan rentang waktu grafik"
-          className="flex flex-col items-start gap-2 min-[900px]:flex-row min-[900px]:items-center max-w-full bg-bg-surface-1 p-0.5 rounded-md border border-border text-[11px] font-mono"
+          className="flex flex-col items-start gap-2 @[510px]:flex-row @[510px]:items-center max-w-full bg-bg-surface-1 p-0.5 rounded-md border border-border text-[11px] font-mono"
         >
           {/* Metric switcher */}
           <div className="flex items-center">
@@ -228,7 +228,7 @@ export const TrafficChart: React.FC<TrafficChartProps> = ({
           </div>
           <span
             aria-hidden="true"
-            className="hidden min-[900px]:block w-px self-stretch my-1 mx-1 bg-bg-surface-2"
+            className="hidden @[510px]:block w-px self-stretch my-1 mx-1 bg-bg-surface-2"
           />
           {/* Window switcher */}
           <div className="flex items-center">

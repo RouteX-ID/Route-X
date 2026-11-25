@@ -108,12 +108,12 @@ beforeEach(() => {
 
 // ---------------------------------------------------------------- R-01
 describe('R-01 — kontrol grafik Dasbor menumpuk di bawah judul pada lebar menengah', () => {
-  // SUPERSESI B-1666 putaran 4 (25 Nov 2026): titik sebaris naik dari
-  // lg (1024px) ke 1400px — pada 1024–1360px judul + grup kontrol
-  // 465px terbukti meluber keluar kartu col-span-2 (terukur agy di
-  // stack goresan). Maksud R-01 utuh: kontrol menumpuk di bawah judul
-  // pada lebar menengah, bukan sebaris sejak sm.
-  it('wadah judul+kontrol memakai min-[1400px]:flex-row (bukan sm:flex-row/lg:flex-row)', () => {
+  // SUPERSESI B-1666 putaran 4-5 (25 Nov 2026): titik sebaris berbasis
+  // viewport (lg, lalu 1400px) terbukti rapuh terhadap keadaan grid
+  // dan sidebar — kini container query @[745px] atas lebar kartu
+  // aktual. Maksud R-01 utuh: kontrol menumpuk di bawah judul pada
+  // lebar menengah, bukan sebaris sejak sm.
+  it('wadah judul+kontrol memakai @[745px]:flex-row (bukan sm:flex-row/lg:flex-row)', () => {
     render(
       <TrafficChart
         series={[]}
@@ -127,7 +127,7 @@ describe('R-01 — kontrol grafik Dasbor menumpuk di bawah judul pada lebar mene
       name: 'Pilih jenis metrik dan rentang waktu grafik',
     });
     const wadah = grup.parentElement!;
-    expect(kelas(wadah)).toContain('min-[1400px]:flex-row');
+    expect(kelas(wadah)).toContain('@[745px]:flex-row');
     expect(kelas(wadah)).not.toContain('sm:flex-row');
     expect(kelas(wadah)).not.toContain('lg:flex-row');
   });

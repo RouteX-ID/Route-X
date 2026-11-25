@@ -62,7 +62,7 @@ function usePrefersReducedMotion(): boolean {
 // Recharts tampil sebagai teks aksen telanjang tanpa kartu. Komponen
 // Dasbor tidak dipakai langsung karena peta nama/formatnya khusus
 // dataKey Dasbor; di sini format nilai per metrik Obs dipertahankan
-// (biaya $, latensi ms, error_rate %, throughput req/dtk).
+// (biaya $, latensi ms, error_rate %, throughput permintaan/dtk).
 type TooltipKartuObsProps = Partial<
   Pick<TooltipContentProps<number, string>, 'active' | 'payload' | 'label'>
 > & {
@@ -76,7 +76,7 @@ function formatNilaiTooltipObs(metrik: string, value: unknown): [string, string]
   if (metrik === 'cost') return [`$${num.toFixed(4)}`, 'Biaya USD'];
   if (metrik === 'latency') return [`${num.toFixed(1)} ms`, 'Latensi'];
   if (metrik === 'tokens') return [`${formatAngka(num)}`, 'Total Token'];
-  if (metrik === 'throughput') return [`${num.toFixed(2)} req/dtk`, 'Laju Permintaan'];
+  if (metrik === 'throughput') return [`${num.toFixed(2)} permintaan/dtk`, 'Laju Permintaan'];
   if (metrik === 'error_rate') return [`${num.toFixed(2)}%`, 'Tingkat Kesalahan'];
   return [`${formatAngka(num)} permintaan`, 'Permintaan'];
 }
@@ -499,7 +499,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
                 {formatAngka(summary?.total_requests ?? totalRequestsFromSeries)}
               </div>
               <div className="mt-2 text-[11px] text-text-muted font-mono tabular-nums">
-                Rata-rata: {avgThroughputRps.toFixed(2)} req/dtk
+                Rata-rata: {avgThroughputRps.toFixed(2)} permintaan/dtk
               </div>
             </>
           ) : (
