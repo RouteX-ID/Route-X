@@ -115,9 +115,12 @@ describe('B-1674: padding blok luar-grid pada permukaan bernama', () => {
     // Putaran 3: input teks satu baris modal ini berlantai 44px
     // (textarea tempel OAuth dikecualikan — bukan input satu baris).
     expect(s).not.toContain('w-full px-3 py-2 bg-bg-surface-2 border border-border rounded-nav');
-    expect(s).toContain('w-full px-3 py-2 min-h-[44px] bg-bg-surface-2 border border-border rounded-nav');
-    expect(s).toContain('w-full px-3 py-2 min-h-[44px] bg-bg-surface border border-border rounded-nav');
-    expect(s).toContain('w-full px-3 py-2 min-h-[44px] pr-10 bg-bg-surface border border-border rounded-lg');
+    expect(s).toContain('w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav');
+    expect(s).toContain('w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface border border-border rounded-nav');
+    expect(s).toContain('w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] pr-10 bg-bg-surface border border-border rounded-lg');
+    // Putaran 4: tab auth simetris py-1; wadah Base URL hanya melebar di sm+.
+    expect(s).not.toContain('pb-1 font-medium');
+    expect(s).toContain('<div className="sm:col-span-2">');
     expect(s).not.toContain('gap-1.5 min-h-[38px] px-2');
     expect(s).toContain('min-h-[44px] sm:min-h-[38px] px-2 rounded-t');
   });
@@ -237,5 +240,9 @@ describe('B-1674: lantai target sentuh kontrol utama & padat', () => {
     const s = baca('components/egress/CloudProvisionDrawer.tsx');
     const hitung = s.split('py-2 px-3 min-h-[44px] sm:min-h-[38px] text-xs font-semibold').length - 1;
     expect(hitung).toBe(2);
+    // Putaran 4: 7 input formulir drawer ini berlantai 44px ponsel / 38px desktop.
+    expect(s).not.toContain('className="w-full px-3 py-2 bg-bg-surface-2');
+    expect(s).not.toContain('className="w-full px-3 py-2 pr-10 bg-bg-surface-2');
+    expect(s).toContain('className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2');
   });
 });
