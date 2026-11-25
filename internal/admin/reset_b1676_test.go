@@ -1,11 +1,13 @@
 package admin
 
 import (
+	"bytes"
 	"compress/gzip"
 	"context"
 	"encoding/json"
 	"io"
 	"log/slog"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -81,6 +83,47 @@ func tanamDataReset(t *testing.T, env *testEnv) {
 		INSERT INTO usage_daily (bucket, request_count) VALUES ('2026-01-01T00:00:00Z', 3)`); err != nil {
 		t.Fatalf("tanam usage_daily: %v", err)
 	}
+	// Jejak turunan pada tabel konfigurasi lain (temuan tinjauan
+	// PR #23 putaran 6): cuplikan health pool egress, jejak
+	// pemakaian kunci API/kredensial, penghitung timeout filter
+	// konten — reset operasional menolkannya, reset pabrik
+	// menghapus barisnya. Pasangan FK integrations→content_filters
+	// (moderation_integration_id ON DELETE RESTRICT) dan
+	// routing_rules→routing_rule_providers membuktikan graf FK
+	// lingkup pabrik tertutup oleh TRUNCATE CASCADE.
+	if _, err := env.pool.Exec(ctx, `
+		INSERT INTO egress_pool (name, kind, proxy_url_encrypted, encryption_key_id, masked_hint, last_health_status, last_health_at, last_latency_ms)
+		VALUES ('pool-uji-reset', 'http', 'v1.1234.ciphertext', '1234', 'http://****@127.0.0.1:9', 'unhealthy', now(), 321)`); err != nil {
+		t.Fatalf("tanam pool egress: %v", err)
+	}
+	if _, err := env.pool.Exec(ctx, `
+		UPDATE api_keys SET last_used_at = now(), last_used_ip = '192.0.2.10' WHERE name = 'Kunci Uji Reset'`); err != nil {
+		t.Fatalf("tanam jejak kunci api: %v", err)
+	}
+	if _, err := env.pool.Exec(ctx, `
+		INSERT INTO provider_credentials (provider_id, ciphertext, encryption_key_id, masked_hint, last_used_at, auth_failures)
+		SELECT id, 'v1.1234.ciphertext', '1234', 'sk-****zzzz', now(), 2 FROM providers WHERE name = 'penyedia-uji-reset'`); err != nil {
+		t.Fatalf("tanam kredensial: %v", err)
+	}
+	if _, err := env.pool.Exec(ctx, `
+		INSERT INTO integrations (kind, name) VALUES ('moderation', 'integrasi-uji-reset')`); err != nil {
+		t.Fatalf("tanam integrasi: %v", err)
+	}
+	if _, err := env.pool.Exec(ctx, `
+		INSERT INTO content_filters (name, kind, moderation_integration_id, eval_timeout_count, last_timeout_at)
+		SELECT 'Filter Uji Reset', 'moderation', id, 3, now() FROM integrations WHERE name = 'integrasi-uji-reset'`); err != nil {
+		t.Fatalf("tanam filter konten: %v", err)
+	}
+	if _, err := env.pool.Exec(ctx, `
+		INSERT INTO routing_rules (name) VALUES ('Aturan Uji Reset')`); err != nil {
+		t.Fatalf("tanam aturan perutean: %v", err)
+	}
+	if _, err := env.pool.Exec(ctx, `
+		INSERT INTO routing_rule_providers (rule_id, provider_id, position)
+		SELECT r.id, p.id, 1 FROM routing_rules r, providers p
+		WHERE r.name = 'Aturan Uji Reset' AND p.name = 'penyedia-uji-reset'`); err != nil {
+		t.Fatalf("tanam kandidat aturan: %v", err)
+	}
 }
 
 func hitungBaris(t *testing.T, env *testEnv, tabel string) int64 {
@@ -125,6 +168,9 @@ func TestResetDataOperasional(t *testing.T) {
 	}
 	if dto.Counts["budgets"] != 1 || dto.Counts["providers"] != 1 || dto.Counts["webhooks"] != 1 {
 		t.Errorf("hitungan penolkan akumulasi = %v, mau budgets=1, providers=1, webhooks=1", dto.Counts)
+	}
+	if dto.Counts["egress_pool"] != 1 || dto.Counts["api_keys"] != 1 || dto.Counts["provider_credentials"] != 1 || dto.Counts["content_filters"] != 1 {
+		t.Errorf("hitungan penolkan jejak = %v, mau egress_pool=1, api_keys=1, provider_credentials=1, content_filters=1", dto.Counts)
 	}
 
 	// Data operasional hilang, entitas bertahan.
@@ -195,6 +241,42 @@ func TestResetDataOperasional(t *testing.T) {
 		t.Errorf("cuplikan delivery webhook sesudah reset: status=%v failures=%d, mau NULL + 0", statusDelivery, gagalWebhook)
 	}
 
+	// Jejak turunan tabel konfigurasi lain ikut dinolkan, barisnya
+	// bertahan (temuan tinjauan PR #23 putaran 6).
+	var statusPool *string
+	if err := env.pool.QueryRow(context.Background(),
+		`SELECT last_health_status FROM egress_pool WHERE name = 'pool-uji-reset'`).Scan(&statusPool); err != nil {
+		t.Fatalf("baca pool egress sesudah reset: %v", err)
+	}
+	if statusPool != nil {
+		t.Errorf("cuplikan health pool egress sesudah reset = %q, mau NULL", *statusPool)
+	}
+	var jejakKunciAt, jejakKunciIP bool
+	if err := env.pool.QueryRow(context.Background(),
+		`SELECT last_used_at IS NOT NULL, last_used_ip IS NOT NULL FROM api_keys WHERE name = 'Kunci Uji Reset'`).Scan(&jejakKunciAt, &jejakKunciIP); err != nil {
+		t.Fatalf("baca kunci api sesudah reset: %v", err)
+	}
+	if jejakKunciAt || jejakKunciIP {
+		t.Errorf("jejak pemakaian kunci api sesudah reset: at=%v ip=%v, mau keduanya NULL", jejakKunciAt, jejakKunciIP)
+	}
+	var gagalAuth int
+	var jejakKred bool
+	if err := env.pool.QueryRow(context.Background(),
+		`SELECT auth_failures, last_used_at IS NOT NULL FROM provider_credentials`).Scan(&gagalAuth, &jejakKred); err != nil {
+		t.Fatalf("baca kredensial sesudah reset: %v", err)
+	}
+	if gagalAuth != 0 || jejakKred {
+		t.Errorf("kredensial sesudah reset: auth_failures=%d last_used_terisi=%v, mau 0 + NULL", gagalAuth, jejakKred)
+	}
+	var timeoutFilter int64
+	if err := env.pool.QueryRow(context.Background(),
+		`SELECT eval_timeout_count FROM content_filters WHERE name = 'Filter Uji Reset'`).Scan(&timeoutFilter); err != nil {
+		t.Fatalf("baca filter konten sesudah reset: %v", err)
+	}
+	if timeoutFilter != 0 {
+		t.Errorf("eval_timeout_count sesudah reset = %d, mau 0", timeoutFilter)
+	}
+
 	// Aksi tercatat di log audit.
 	var aksi int64
 	if err := env.pool.QueryRow(context.Background(),
@@ -235,6 +317,15 @@ func TestResetDataPabrik(t *testing.T) {
 	// Entitas hilang; admin, settings, dan referensi peran bertahan.
 	if n := hitungBaris(t, env, "providers"); n != 0 {
 		t.Errorf("providers sesudah reset pabrik = %d, mau 0", n)
+	}
+	// Pasangan FK yang ditanam fixture (integrasi↔filter konten
+	// RESTRICT, aturan↔kandidat) membuktikan graf FK pabrik
+	// tertutup: semuanya 0 tanpa galat FK (temuan tinjauan PR #23
+	// putaran 6).
+	for _, tabel := range []string{"integrations", "content_filters", "routing_rules", "routing_rule_providers", "egress_pool", "provider_credentials"} {
+		if n := hitungBaris(t, env, tabel); n != 0 {
+			t.Errorf("%s sesudah reset pabrik = %d, mau 0", tabel, n)
+		}
 	}
 	if n := hitungBaris(t, env, "api_keys"); n != 0 {
 		t.Errorf("api_keys sesudah reset pabrik = %d, mau 0", n)
@@ -635,6 +726,44 @@ func TestResetDataCounterRateLimitBersih(t *testing.T) {
 	}
 }
 
+// TestResetDataKunciKuotaPabrik mengunci nasib kunci kuota
+// upstream di Redis (temuan tinjauan PR #23 putaran 6): lingkup
+// pabrik menghapusnya (provider pemiliknya sudah tidak ada),
+// lingkup operasional mempertahankannya (keadaan upstream yang
+// ber-TTL — menghapusnya membuka tabrakan ke masa tenang yang
+// diminta provider).
+func TestResetDataKunciKuotaPabrik(t *testing.T) {
+	for _, tc := range []struct {
+		nama      string
+		lingkup   string
+		mauHilang bool
+	}{
+		{"pabrik menghapus kunci kuota yatim", "pabrik", true},
+		{"operasional mempertahankan kunci kuota upstream", "operasional", false},
+	} {
+		t.Run(tc.nama, func(t *testing.T) {
+			env := setupTestEnv(t)
+			arahkanDirCadangan(t)
+			tanamDataReset(t, env)
+
+			rdb, mr := redisUjiReset(t)
+			env.handlers.redis = rdb.Client()
+			mr.Set("routex:kuota:penyedia-uji:model-uji", "terkunci")
+
+			klien := env.newClient(t)
+			klien.login(env.adminUser.Email, testPassword)
+
+			res, _, mentah := kirimReset(t, klien, tc.lingkup, "RESET")
+			if res.StatusCode != http.StatusOK {
+				t.Fatalf("status reset %s = %d, mau 200 (body: %s)", tc.lingkup, res.StatusCode, mentah)
+			}
+			if hilang := !mr.Exists("routex:kuota:penyedia-uji:model-uji"); hilang != tc.mauHilang {
+				t.Errorf("kunci kuota sesudah reset %s: hilang=%v, mau %v", tc.lingkup, hilang, tc.mauHilang)
+			}
+		})
+	}
+}
+
 // TestResetDataPeringatanRateLimitGagal mengunci jalur bernama
 // kegagalan pembersihan penghitung batas laju (pola B-475): Redis
 // mati di tengah reset → respons tetap 200, peringatan menamai
@@ -679,17 +808,34 @@ func TestRestoreDitolakSaatMutasiBerjalan(t *testing.T) {
 	env := setupTestEnv(t)
 	tanamDataReset(t, env)
 
-	klien := env.newClient(t)
-	klien.login(env.adminUser.Email, testPassword)
+	// Unggahan multipart SAH yang lolos tahap baca/spool/pindai:
+	// sejak putaran 6 kunci mutasi diambil sesudah tahap-tahap itu,
+	// jadi penolakan 409 hanya terjangkau oleh unggahan yang memang
+	// akan diproses (pola pemanggilan handler langsung B-1547).
+	var buf bytes.Buffer
+	mw := multipart.NewWriter(&buf)
+	fw, err := mw.CreateFormFile("file", "uji.sql")
+	if err != nil {
+		t.Fatalf("CreateFormFile: %v", err)
+	}
+	if _, err := fw.Write([]byte("CREATE TABLE uji_restore_kunci (x int);\n")); err != nil {
+		t.Fatalf("tulis dump: %v", err)
+	}
+	if err := mw.Close(); err != nil {
+		t.Fatalf("tutup multipart: %v", err)
+	}
+	req := httptest.NewRequest(http.MethodPost, "/api/admin/system/backup/restore", &buf)
+	req.Header.Set("Content-Type", mw.FormDataContentType())
 
 	kunciMutasiDatabase.Lock()
-	res, mentah := klien.do(http.MethodPost, "/api/admin/system/backup/restore", nil, true)
+	rec := httptest.NewRecorder()
+	env.handlers.restoreDatabaseSQL(rec, req)
 	kunciMutasiDatabase.Unlock()
-	if res.StatusCode != http.StatusConflict {
-		t.Fatalf("status restore saat mutasi lain berjalan = %d, mau 409 (body: %s)", res.StatusCode, mentah)
+	if rec.Code != http.StatusConflict {
+		t.Fatalf("status restore saat mutasi lain berjalan = %d, mau 409 (body: %s)", rec.Code, rec.Body.String())
 	}
-	if !strings.Contains(string(mentah), "database_mutation_in_progress") {
-		t.Errorf("kode galat restore tidak bernama database_mutation_in_progress: %s", mentah)
+	if !strings.Contains(rec.Body.String(), "database_mutation_in_progress") {
+		t.Errorf("kode galat restore tidak bernama database_mutation_in_progress: %s", rec.Body.String())
 	}
 }
 

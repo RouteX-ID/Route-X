@@ -279,18 +279,6 @@ type hasilRestore struct {
 func (h *Handlers) restoreDatabaseSQL(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
-	// Restore dan Reset Data adalah mutasi tingkat basis data yang
-	// tidak boleh tumpang tindih (kunci bersama kunciMutasiDatabase,
-	// lihat reset.go): restore menukar isi basis data, jadi reset
-	// yang berjalan bersamaan bisa mengosongkan basis data yang baru
-	// dipulihkan. Yang kalah menerima 409 bernama.
-	if !kunciMutasiDatabase.TryLock() {
-		httpx.WriteError(w, r, http.StatusConflict, httpx.ErrTypeInvalidRequest,
-			"database_mutation_in_progress", "mutasi basis data lain (reset atau restore) sedang berjalan; tunggu sampai selesai")
-		return
-	}
-	defer kunciMutasiDatabase.Unlock()
-
 	// Batasi ukuran request body hingga 50 MB
 	r.Body = http.MaxBytesReader(w, r.Body, 50<<20)
 	if err := r.ParseMultipartForm(50 << 20); err != nil {
@@ -369,6 +357,22 @@ func (h *Handlers) restoreDatabaseSQL(w http.ResponseWriter, r *http.Request) {
 		httpx.BadRequest(w, r, "invalid_file", "berkas cadangan terpotong atau tidak lengkap")
 		return
 	}
+
+	// Kunci mutasi diambil di sini — SESUDAH seluruh tahap baca,
+	// spool, dan pindai unggahan (temuan tinjauan PR #23): unggahan
+	// 50 MB di koneksi lambat dan unggahan rusak yang akhirnya
+	// ditolak tidak boleh menahan kunci global sepanjang transfer.
+	// Restore dan Reset Data tetap tidak boleh tumpang tindih
+	// (kunci bersama kunciMutasiDatabase, lihat reset.go): restore
+	// menukar isi basis data, jadi reset yang berjalan bersamaan
+	// bisa mengosongkan basis data yang baru dipulihkan. Yang kalah
+	// menerima 409 bernama.
+	if !kunciMutasiDatabase.TryLock() {
+		httpx.WriteError(w, r, http.StatusConflict, httpx.ErrTypeInvalidRequest,
+			"database_mutation_in_progress", "mutasi basis data lain (reset atau restore) sedang berjalan; tunggu sampai selesai")
+		return
+	}
+	defer kunciMutasiDatabase.Unlock()
 
 	connStr, schema := cleanConnStringAndSchema(h.pool.Config().ConnString())
 	if schema != "" {

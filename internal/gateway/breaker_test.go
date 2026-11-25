@@ -497,6 +497,40 @@ func TestBreakerResetSemuaKunciKedaluwarsa(t *testing.T) {
 	}
 }
 
+// TestBreakerResetSemuaGagalRedisMemoriBertahan mengunci urutan
+// ResetSemua (B-1676, tinjauan PR #23 putaran 6): Redis dibersihkan
+// lebih dulu, memori sesudahnya. Bila penghapusan Redis gagal,
+// ingatan transisi TIDAK boleh ikut terhapus — memori kosong
+// padahal state persistennya masih hidup akan membuat episode
+// yang sedang berjalan kehilangan jejak transisinya.
+func TestBreakerResetSemuaGagalRedisMemoriBertahan(t *testing.T) {
+	e := newBreakerEnv(t, cfgUji())
+	ctx := context.Background()
+	// Ingatan transisi hanya terisi bila ada pendengar terdaftar
+	// (sampaikanTransisi keluar lebih awal tanpanya) — keadaan
+	// produksi memang selalu memasang pendengar di main.go.
+	p := &pengumpulTransisi{}
+	e.breaker.SetStateChangeListener(p.dengar)
+	t.Cleanup(func() { _ = e.breaker.Close(ctx) })
+
+	e.bukaBreaker(t, breakerProviderA, breakerModelA)
+	if got := tungguTransisi(t, p, 1); len(got) != 1 || got[0] != StateOpen {
+		t.Fatalf("event pembuka = %v, mau tepat [open]", got)
+	}
+	e.mr.Close()
+
+	if err := e.breaker.ResetSemua(ctx); err == nil {
+		t.Fatalf("ResetSemua dengan Redis mati harus mengembalikan kesalahan")
+	}
+	e.breaker.mu.Lock()
+	sisaTransisi := len(e.breaker.transisi)
+	sisaMemo := len(e.breaker.memo)
+	e.breaker.mu.Unlock()
+	if sisaTransisi == 0 || sisaMemo == 0 {
+		t.Errorf("memori breaker ikut terhapus saat Redis gagal: transisi=%d memo=%d, mau keduanya bertahan", sisaTransisi, sisaMemo)
+	}
+}
+
 // TestBreakerKunciSelaluPunyaTTL menjaga agar pasangan (provider, model) yang tidak dipakai
 // lagi tidak menyisakan kunci di Redis selamanya, dan agar keadaan apa pun yang membuat
 // sebuah breaker berhenti diperbarui berakhir pulih, bukan menolak lalu lintas tanpa batas.

@@ -1013,3 +1013,30 @@ func TestFactoryPerAccountEgressPoolOverride(t *testing.T) {
 		t.Errorf("egress fallback diminta = %q, ingin %q (milik provider)", dimintaFallback[0], providerPoolID)
 	}
 }
+
+// TestFactoryLupakanCache mengunci pengosongan state turunan
+// Factory untuk Reset Data lingkup pabrik (B-1676): cache adapter,
+// gerbang refresh auth, dan catatan refresh berhasil semuanya
+// dibuang, dan pemanggilan atas Factory nil aman.
+func TestFactoryLupakanCache(t *testing.T) {
+	f := pabrikUji(t, kredensialUji(), nil)
+	f.cache["kunci-uji"] = &entriAdapter{}
+	f.jumlah.Store(1)
+	f.gerbangAuth["kred-uji"] = time.Now()
+	f.refreshSukses["penyedia-uji"] = time.Now()
+
+	f.LupakanCache()
+
+	if len(f.cache) != 0 || f.jumlah.Load() != 0 {
+		t.Errorf("cache adapter sesudah LupakanCache: entri=%d jumlah=%d, mau 0/0", len(f.cache), f.jumlah.Load())
+	}
+	if len(f.gerbangAuth) != 0 {
+		t.Errorf("gerbangAuth sesudah LupakanCache = %d entri, mau 0", len(f.gerbangAuth))
+	}
+	if len(f.refreshSukses) != 0 {
+		t.Errorf("refreshSukses sesudah LupakanCache = %d entri, mau 0", len(f.refreshSukses))
+	}
+
+	var kosong *Factory
+	kosong.LupakanCache() // tidak boleh panik
+}

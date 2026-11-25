@@ -69,8 +69,8 @@ export const ResetDataModal: React.FC<ResetDataModalProps> = ({
             <span className="font-bold block text-text-primary text-sm">Tindakan Ini Tidak Bisa Dibatalkan Dari Aplikasi</span>
             <p className="text-xs text-red-300/90 leading-relaxed">
               {pabrik
-                ? 'Seluruh entitas Route-X akan dihapus: penyedia, model, kredensial, kunci API, anggaran, aturan perutean, webhook, pool egress, pengguna non-admin, semua sesi selain sesi Anda saat ini, dan log audit. Yang bertahan hanya akun admin, pengaturan sistem, dan sesi Anda saat ini.'
-                : 'Seluruh riwayat lalu lintas akan dihapus: log permintaan beserta peristiwa dan muatan datanya, agregat pemakaian per jam dan per hari, riwayat pemeriksaan kesehatan, dan riwayat pengiriman webhook. Konfigurasi, penyedia, kunci API, pengguna, dan log audit tidak disentuh. Akumulasi pemakaian pada anggaran yang sedang berjalan serta cuplikan kesehatan dan pengiriman terakhir pada penyedia dan webhook ikut dinolkan, karena keduanya merujuk riwayat yang baru saja dihapus.'}
+                ? 'Seluruh entitas Route-X akan dihapus: penyedia, model, kredensial, kunci API, anggaran, batas laju, aturan perutean, filter konten, integrasi, webhook, pool egress, larangan, pengguna non-admin, semua sesi selain sesi Anda saat ini, dan log audit — beserta seluruh riwayat lalu lintas dan agregat pemakaian. Yang bertahan hanya akun admin, pengaturan sistem, dan sesi Anda saat ini.'
+                : 'Seluruh riwayat lalu lintas akan dihapus: log permintaan beserta peristiwa dan muatan datanya, agregat pemakaian per jam dan per hari, riwayat pemeriksaan kesehatan, dan riwayat pengiriman webhook. Konfigurasi, penyedia, kunci API, pengguna, dan log audit tidak disentuh. Akumulasi pemakaian pada anggaran yang sedang berjalan, cuplikan kesehatan dan pengiriman terakhir pada penyedia, webhook, dan pool egress, jejak pemakaian terakhir pada kunci API dan kredensial, serta penghitung timeout filter konten ikut dinolkan, karena semuanya merujuk riwayat yang baru saja dihapus.'}
             </p>
           </div>
         </div>

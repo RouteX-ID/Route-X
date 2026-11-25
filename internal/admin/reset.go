@@ -152,17 +152,6 @@ var dirCadanganServer = []string{"/var/lib/route-x/backups", "/var/backups/route
 func (h *Handlers) resetData(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
-	// Reset tidak boleh berjalan tumpang tindih dengan mutasi basis
-	// data lain (reset lain atau restore) — keduanya berlomba pada
-	// isi basis data yang sama. TryLock: yang kalah menerima 409
-	// bernama, bukan menunggu diam-diam.
-	if !kunciMutasiDatabase.TryLock() {
-		httpx.WriteError(w, r, http.StatusConflict, httpx.ErrTypeInvalidRequest,
-			"database_mutation_in_progress", "mutasi basis data lain (reset atau restore) sedang berjalan; tunggu sampai selesai")
-		return
-	}
-	defer kunciMutasiDatabase.Unlock()
-
 	var req ResetDataRequest
 	if err := decodeJSON(r, &req); err != nil {
 		httpx.BadRequest(w, r, "invalid_body", "body permintaan reset tidak sah")
@@ -185,6 +174,20 @@ func (h *Handlers) resetData(w http.ResponseWriter, r *http.Request) {
 		httpx.InternalError(w, r)
 		return
 	}
+
+	// Kunci mutasi diambil SESUDAH validasi masukan dan pemeriksaan
+	// sesi di atas (temuan tinjauan PR #23): permintaan yang tidak
+	// sah menjawab 400 tanpa pernah menahan kunci global, dan kunci
+	// hanya dipegang selama fase mutasi yang sebenarnya. Reset tetap
+	// tidak boleh berjalan tumpang tindih dengan mutasi basis data
+	// lain (reset lain atau restore) — yang kalah menerima 409
+	// bernama, bukan menunggu diam-diam.
+	if !kunciMutasiDatabase.TryLock() {
+		httpx.WriteError(w, r, http.StatusConflict, httpx.ErrTypeInvalidRequest,
+			"database_mutation_in_progress", "mutasi basis data lain (reset atau restore) sedang berjalan; tunggu sampai selesai")
+		return
+	}
+	defer kunciMutasiDatabase.Unlock()
 
 	// Langkah 1: cadangan pra-reset. Gagal di sini = berhenti total,
 	// belum ada satu baris pun yang terhapus.
@@ -230,6 +233,18 @@ func (h *Handlers) resetData(w http.ResponseWriter, r *http.Request) {
 		h.logger.ErrorContext(ctx, "reset data berhasil tetapi penghitung batas laju gagal dibersihkan",
 			slog.String("scope", req.Scope), slog.Any("err", errRateLimit))
 	}
+	// Kunci kuota upstream di Redis hanya dibersihkan pada lingkup
+	// pabrik (provider pemiliknya sudah tidak ada); lingkup
+	// operasional mempertahankannya sebagai keadaan upstream —
+	// lihat bersihkanKunciKuotaSesudahReset.
+	var errKuota error
+	if req.Scope == lingkupResetPabrik {
+		errKuota = h.bersihkanKunciKuotaSesudahReset(ctx)
+		if errKuota != nil {
+			h.logger.ErrorContext(ctx, "reset data berhasil tetapi kunci kuota gagal dibersihkan",
+				slog.String("scope", req.Scope), slog.Any("err", errKuota))
+		}
+	}
 
 	// Langkah 4: siram response cache. Data yang dirujuk jawaban
 	// tersimpan baru saja hilang; menyajikannya lagi sampai TTL habis
@@ -260,6 +275,9 @@ func (h *Handlers) resetData(w http.ResponseWriter, r *http.Request) {
 	if errRateLimit != nil {
 		bagianPeringatan = append(bagianPeringatan, "Penghitung batas laju gagal dibersihkan; batas harian dan bulanan pra-reset tetap berlaku sampai jendelanya berakhir.")
 	}
+	if errKuota != nil {
+		bagianPeringatan = append(bagianPeringatan, "Kunci kuota upstream gagal dibersihkan; kunci kuota yatim tetap berlaku sampai masa berlakunya berakhir.")
+	}
 	peringatan := strings.Join(bagianPeringatan, " ")
 
 	metadata := map[string]any{
@@ -270,6 +288,7 @@ func (h *Handlers) resetData(w http.ResponseWriter, r *http.Request) {
 		"cache_flush_failed":      peringatanSiram != "",
 		"breaker_reset_failed":    errBreaker != nil,
 		"rate_limit_reset_failed": errRateLimit != nil,
+		"kuota_reset_failed":      errKuota != nil,
 	}
 	h.writeAudit(ctx, r, "reset_data", "database", "all", metadata)
 
@@ -308,7 +327,7 @@ func (h *Handlers) buatCadanganPraReset(ctx context.Context, lingkup string) (st
 	stempel := time.Now().UTC().Format("20060102_150405")
 
 	var berkas *os.File
-	var path, nama string
+	var path, pathTmp, nama string
 	var errBuat error
 buat:
 	for _, dir := range dirCadanganServer {
@@ -318,10 +337,23 @@ buat:
 		for percobaan := 0; percobaan < 3; percobaan++ {
 			nama = fmt.Sprintf("routex_reset_%s_%s_%s.sql.gz", lingkup, stempel, suffixAcak())
 			path = filepath.Join(dir, nama)
+			if _, err := os.Stat(path); err == nil {
+				continue // nama final sudah terpakai; coba sufiks baru di direktori ini
+			}
+			// Penulisan berjalan ke berkas SEMENTARA di direktori
+			// yang sama (temuan tinjauan PR #23): nama berawalan
+			// titik + berakhiran .tmp tidak cocok dengan saringan
+			// getBackupStatus (awalan "routex" + akhiran .sql.gz /
+			// .sql / .dump), jadi cadangan yang sedang ditulis
+			// tidak pernah terbaca sebagai cadangan terakhir, dan
+			// proses yang mati mendadak tidak meninggalkan berkas
+			// .sql.gz korup. Penerbitan ke nama final berjalan
+			// atomik lewat hard link sesudah isi utuh tersimpan.
 			// Izin 0600 mengikuti standar berkas cadangan proyek
 			// (scripts/ops/backup-db.sh, DISASTER_RECOVERY): dump
 			// memuat seluruh isi basis data.
-			berkas, errBuat = os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+			pathTmp = filepath.Join(dir, "."+nama+".tmp")
+			berkas, errBuat = os.OpenFile(pathTmp, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 			if errBuat == nil {
 				break buat
 			}
@@ -337,10 +369,13 @@ buat:
 	}
 	// Kegagalan sesudah titik ini tidak boleh meninggalkan berkas
 	// setengah jadi yang terbaca sebagai cadangan sah oleh
-	// getBackupStatus / jalur restore.
+	// getBackupStatus / jalur restore: berkas sementara selalu
+	// dibuang, dan nama final hanya ada bila penerbitan atomik di
+	// bawah sudah terjadi.
 	berhasil := false
 	defer func() {
 		_ = berkas.Close()
+		_ = os.Remove(pathTmp)
 		if !berhasil {
 			_ = os.Remove(path)
 		}
@@ -359,8 +394,17 @@ buat:
 	if err := gz.Close(); err != nil {
 		return "", 0, fmt.Errorf("menutup gzip cadangan pra-reset: %w", err)
 	}
+	if err := berkas.Sync(); err != nil {
+		return "", 0, fmt.Errorf("menyinkronkan cadangan pra-reset: %w", err)
+	}
 	if err := berkas.Close(); err != nil {
 		return "", 0, fmt.Errorf("menutup berkas cadangan pra-reset: %w", err)
+	}
+	// Terbitkan secara atomik: hard link gagal bila nama final
+	// sudah ada, jadi cadangan lain tidak pernah tertimpa; berkas
+	// sementara dibuang oleh defer.
+	if err := os.Link(pathTmp, path); err != nil {
+		return "", 0, fmt.Errorf("menerbitkan cadangan pra-reset: %w", err)
 	}
 	info, err := os.Stat(path)
 	if err != nil {
@@ -390,9 +434,11 @@ buat:
 // akumulasi yang merujuk riwayat yang baru dihapus (temuan tinjauan
 // PR #23): spent anggaran berjalan (anggaran period='total'
 // ber-action_on_exceed='block' akan terus memblokir dari pemakaian
-// yang riwayatnya sudah tidak ada) serta cuplikan health/delivery
-// terakhir pada providers/webhooks. Untuk ketiga tabel itu, hitungan
-// melaporkan baris yang akumulasinya dinolkan (bukan dihapus).
+// yang riwayatnya sudah tidak ada), cuplikan health/delivery
+// terakhir pada providers/webhooks/egress_pool, jejak pemakaian
+// terakhir pada api_keys/provider_credentials, serta penghitung
+// timeout filter konten. Untuk tabel-tabel itu, hitungan melaporkan
+// baris yang akumulasinya dinolkan (bukan dihapus).
 func (h *Handlers) jalankanReset(ctx context.Context, lingkup, sesiBerjalan string) (map[string]int64, error) {
 	tx, err := h.pool.Begin(ctx)
 	if err != nil {
@@ -471,6 +517,41 @@ func (h *Handlers) jalankanReset(ctx context.Context, lingkup, sesiBerjalan stri
 			return nil, fmt.Errorf("menolkan cuplikan delivery webhook: %w", err)
 		}
 		hitungan["webhooks"] = tag.RowsAffected()
+		// Jejak operasional turunan lalu lintas/pemeriksaan pada
+		// tabel konfigurasi lain ikut dinolkan (temuan tinjauan
+		// PR #23): cuplikan health pool egress, jejak pemakaian
+		// terakhir kunci API dan kredensial (auth_failures ikut
+		// memengaruhi urutan pemilihan kredensial), serta
+		// penghitung timeout evaluasi filter konten. Baris
+		// konfigurasinya sendiri tidak disentuh.
+		tag, err = tx.Exec(ctx, `UPDATE egress_pool
+			SET last_health_status = NULL, last_health_at = NULL, last_latency_ms = NULL
+			WHERE last_health_status IS NOT NULL OR last_health_at IS NOT NULL OR last_latency_ms IS NOT NULL`)
+		if err != nil {
+			return nil, fmt.Errorf("menolkan cuplikan health pool egress: %w", err)
+		}
+		hitungan["egress_pool"] = tag.RowsAffected()
+		tag, err = tx.Exec(ctx, `UPDATE api_keys
+			SET last_used_at = NULL, last_used_ip = NULL
+			WHERE last_used_at IS NOT NULL OR last_used_ip IS NOT NULL`)
+		if err != nil {
+			return nil, fmt.Errorf("menolkan jejak pemakaian kunci api: %w", err)
+		}
+		hitungan["api_keys"] = tag.RowsAffected()
+		tag, err = tx.Exec(ctx, `UPDATE provider_credentials
+			SET last_used_at = NULL, auth_failures = 0
+			WHERE last_used_at IS NOT NULL OR auth_failures <> 0`)
+		if err != nil {
+			return nil, fmt.Errorf("menolkan jejak kredensial provider: %w", err)
+		}
+		hitungan["provider_credentials"] = tag.RowsAffected()
+		tag, err = tx.Exec(ctx, `UPDATE content_filters
+			SET eval_timeout_count = 0, last_timeout_at = NULL
+			WHERE eval_timeout_count <> 0 OR last_timeout_at IS NOT NULL`)
+		if err != nil {
+			return nil, fmt.Errorf("menolkan penghitung timeout filter konten: %w", err)
+		}
+		hitungan["content_filters"] = tag.RowsAffected()
 	}
 
 	if err := tx.Commit(ctx); err != nil {
@@ -526,7 +607,52 @@ func (h *Handlers) batalkanCacheSesudahReset(ctx context.Context, lingkup string
 	if kc != nil {
 		kc.kosongkan()
 	}
+	// Cache adapter Factory menahan transport, pool koneksi, dan
+	// bahan kredensial provider yang baru saja dihapus — tanpa
+	// pengosongan ini adapter lama tetap melayani entitas yang
+	// sudah tidak ada sampai tergeser batas cache (temuan
+	// tinjauan PR #23).
+	if h.factory != nil {
+		h.factory.LupakanCache()
+	}
 	return errBreaker
+}
+
+// bersihkanKunciKuotaSesudahReset menghapus kunci kuota upstream
+// di Redis (namespace routex:kuota:*, lihat segmenKunciKuota di
+// internal/gateway/kunci_kuota.go) pada lingkup PABRIK: seluruh
+// provider pemilik kunci itu baru saja dihapus, jadi kuncinya
+// yatim dan hanya menunggu TTL Retry-After-nya sebagai sampah.
+//
+// Lingkup OPERASIONAL sengaja TIDAK membersihkannya — keputusan
+// eksplisit: kunci kuota adalah keadaan upstream (tenggat
+// Retry-After yang diberikan provider), bukan riwayat lalu lintas
+// milik Route-X; menghapusnya akan membuka jalan bagi lalu lintas
+// menabrak masa tenang yang diminta upstream. Kunci itu ber-TTL
+// dan pulih sendiri. Redis nil adalah keadaan sah tanpa kunci
+// persisten. Kegagalan dikembalikan supaya pemanggil menamainya
+// (pola B-475).
+func (h *Handlers) bersihkanKunciKuotaSesudahReset(ctx context.Context) error {
+	if h.redis == nil {
+		return nil
+	}
+	pola := cache.Key("kuota") + ":*"
+	var cursor uint64
+	for {
+		kunci, berikut, err := h.redis.Scan(ctx, cursor, pola, 100).Result()
+		if err != nil {
+			return fmt.Errorf("memindai kunci kuota: %w", err)
+		}
+		if len(kunci) > 0 {
+			if err := h.redis.Del(ctx, kunci...).Err(); err != nil {
+				return fmt.Errorf("menghapus kunci kuota: %w", err)
+			}
+		}
+		cursor = berikut
+		if cursor == 0 {
+			return nil
+		}
+	}
 }
 
 // cakupanRateLimitInferensi adalah keenam cakupan pembatas laju

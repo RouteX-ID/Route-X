@@ -1118,6 +1118,14 @@ func (b *Breaker) Reset(ctx context.Context, providerID, model string) (bool, er
 // nyata berikutnya — tidak ada seri baru yang menyesatkan, dan
 // halaman Circuit Breaker membaca state dari Redis, bukan gauge.
 //
+// Urutannya Redis lebih dulu, memori sesudahnya (pola Reset per
+// pasangan): membersihkan memori lebih dulu membuka jendela di
+// mana Allow/Record yang sedang berjalan membaca kunci Redis yang
+// belum terhapus lalu mengisi kembali memo/transisi dengan state
+// basi, dan kegagalan Redis akan menyisakan memori kosong padahal
+// state persistennya masih hidup. Bila penghapusan Redis gagal,
+// fungsi ini mengembalikan kesalahan TANPA menyentuh memori.
+//
 // Redis nil (breaker selalu-meloloskan) adalah keadaan sah tanpa
 // state persisten: pembersihan memori tetap berjalan, dan tidak
 // ada yang direset di Redis — bukan kesalahan.
@@ -1125,28 +1133,29 @@ func (b *Breaker) ResetSemua(ctx context.Context) error {
 	if b == nil {
 		return nil
 	}
+	if b.redis != nil {
+		pola := cache.Key(cache.NamespaceCircuitBreaker) + ":*"
+		var cursor uint64
+		for {
+			kunci, berikut, err := b.redis.Client().Scan(ctx, cursor, pola, 100).Result()
+			if err != nil {
+				return fmt.Errorf("gateway: memindai kunci breaker untuk reset semua: %w", err)
+			}
+			if len(kunci) > 0 {
+				if _, err := b.redis.Client().Del(ctx, kunci...).Result(); err != nil {
+					return fmt.Errorf("gateway: menghapus kunci breaker untuk reset semua: %w", err)
+				}
+			}
+			cursor = berikut
+			if cursor == 0 {
+				break
+			}
+		}
+	}
 	b.mu.Lock()
 	clear(b.memo)
 	clear(b.transisi)
 	b.mu.Unlock()
-	if b.redis == nil {
-		return nil
-	}
-	pola := cache.Key(cache.NamespaceCircuitBreaker) + ":*"
-	var kunci []string
-	iter := b.redis.Client().Scan(ctx, 0, pola, 100).Iterator()
-	for iter.Next(ctx) {
-		kunci = append(kunci, iter.Val())
-	}
-	if err := iter.Err(); err != nil {
-		return fmt.Errorf("gateway: memindai kunci breaker untuk reset semua: %w", err)
-	}
-	if len(kunci) == 0 {
-		return nil
-	}
-	if _, err := b.redis.Client().Del(ctx, kunci...).Result(); err != nil {
-		return fmt.Errorf("gateway: menghapus kunci breaker untuk reset semua: %w", err)
-	}
 	return nil
 }
 

@@ -219,5 +219,8 @@ describe('Settings — alur Reset Data (B-1676)', () => {
     expect(await screen.findByText(/Gagal mereset data: cadangan gagal ditulis/)).toBeInTheDocument();
     expect(mockToast.error).toHaveBeenCalled();
     expect(api.system.backup.resetData).toHaveBeenCalledTimes(1);
+    // Modal ikut tertutup pada kegagalan — operator tidak dibiarkan
+    // menatap dialog konfirmasi yang aksinya sudah gagal.
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });

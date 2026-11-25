@@ -6558,7 +6558,12 @@ paths:
         dibersihkan (penghitung pembatas login tidak disentuh),
         agar keadaan pra-reset tidak ada yang bertahan lewat cache,
         episode breaker yang masih terbuka, atau penghitung jendela
-        harian/bulanan. Konfirmasi berupa ketik-ulang harfiah
+        harian/bulanan. Khusus lingkup pabrik, cache adapter
+        gateway ikut dikosongkan dan kunci kuota upstream di Redis
+        ikut dihapus (kuncinya yatim karena provider pemiliknya
+        sudah tidak ada); pada lingkup operasional kunci kuota
+        sengaja dipertahankan sebagai keadaan upstream yang
+        ber-TTL. Konfirmasi berupa ketik-ulang harfiah
         `RESET` pada field `confirmation`.
 
         Izin internal yang disyaratkan: `settings:write`.
@@ -7695,7 +7700,7 @@ components:
           additionalProperties:
             type: integer
             format: int64
-          description: "Hitungan dampak per kunci, dihitung di dalam transaksi penghapusan yang sama (tabel sasaran dikunci selama penghitungan). Untuk tabel yang di-TRUNCATE nilainya adalah baris yang terhapus. Lingkup operasional menambah kunci budgets, providers, dan webhooks: jumlah baris yang akumulasi pemakaian/cuplikan health/delivery-nya dinolkan (barisnya sendiri tidak dihapus). Lingkup pabrik menambah kunci users_non_admin dan sessions: baris yang terhapus oleh pernyataan DELETE-nya."
+          description: "Hitungan dampak per kunci, dihitung di dalam transaksi penghapusan yang sama (tabel sasaran dikunci selama penghitungan). Untuk tabel yang di-TRUNCATE nilainya adalah baris yang terhapus. Lingkup operasional menambah kunci budgets, providers, webhooks, egress_pool, api_keys, provider_credentials, dan content_filters: jumlah baris yang akumulasi pemakaian, cuplikan health/delivery, jejak pemakaian terakhir, atau penghitung timeout-nya dinolkan (barisnya sendiri tidak dihapus). Lingkup pabrik menambah kunci users_non_admin dan sessions: baris yang terhapus oleh pernyataan DELETE-nya."
         peringatan:
           type: string
           description: "Terisi bila reset-nya sendiri berhasil tetapi langkah pendamping wajibnya gagal (mis. siraman cache respons); kosong bila tidak ada kegagalan pendamping."
