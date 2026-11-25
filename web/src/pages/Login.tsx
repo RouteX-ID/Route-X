@@ -178,7 +178,7 @@ export const Login: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => handleCopyEmail(setupHint.default_email!)}
-                    className="inline-flex items-center gap-1 px-2 py-1 rounded bg-bg-surface-2 hover:bg-bg-surface-3 border border-border text-[11px] text-accent-text hover:text-white transition-all active:scale-95 cursor-pointer shrink-0 ml-2"
+                    className="inline-flex items-center gap-1 px-2 py-1 min-h-[28px] rounded bg-bg-surface-2 hover:bg-bg-surface-3 border border-border text-[11px] text-accent-text hover:text-white transition-all active:scale-95 cursor-pointer shrink-0 ml-2"
                     aria-label="Salin dan isi email otomatis"
                   >
                     {copiedEmail ? (

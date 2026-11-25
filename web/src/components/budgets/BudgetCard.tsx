@@ -88,7 +88,7 @@ export const BudgetCard: React.FC<BudgetCardProps> = ({
             </div>
           </div>
         </div>
-        <div className="flex items-center gap-1.5 mt-2.5">
+        <div className="flex items-center gap-1.5 mt-3">
           <span
             className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-mono font-medium bg-bg-surface-3/80 text-text-secondary border border-border/60 whitespace-nowrap shrink-0"
             title={`Frekuensi siklus setel ulang: ${getPeriodLabel(budget.period)}`}

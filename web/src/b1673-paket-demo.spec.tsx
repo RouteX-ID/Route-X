@@ -20,7 +20,7 @@ describe('B-1673: keterbacaan data (pemotongan & perusakan teks)', () => {
 
   it('BudgetCard: lencana di baris sendiri, fon lencana 11px', () => {
     const s = baca('components/budgets/BudgetCard.tsx');
-    expect(s).toContain('flex items-center gap-1.5 mt-2.5');
+    expect(s).toContain('flex items-center gap-1.5 mt-3');
     expect(s).not.toContain('rounded-full text-[10px]');
   });
 

@@ -250,6 +250,10 @@ describe('B-1639 (render): halaman Client', () => {
 });
 
 describe('B-1673 (render): kartu Client berstatus Dicabut', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
   it('hanya "Hapus Permanen" yang tampil — Paket Penyiapan/Putar Kunci/Ubah hilang', async () => {
     const kunciCabut: APIKey = {
       ...KUNCI_LAMA,
@@ -272,6 +276,14 @@ describe('B-1673 (render): kartu Client berstatus Dicabut', () => {
 });
 
 describe('B-1673 (render): klik Hapus Permanen pada kartu Dicabut', () => {
+  // Isolasi mock tingkat modul antar-tes (putaran review PR #21
+  // kelima): tanpa ini riwayat panggilan tes sukses dapat membuat
+  // asersi tes gagal lulus palsu.
+  beforeEach(() => {
+    vi.clearAllMocks();
+    confirmModalMock.mockResolvedValue(true);
+  });
+
   const kunciCabut: APIKey = {
     ...KUNCI_LAMA,
     id: 'k-cabut',
