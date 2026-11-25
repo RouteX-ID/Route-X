@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -12,6 +13,13 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/alicebob/miniredis/v2"
+
+	"github.com/NexGen-X/Route-X/internal/cache"
+	"github.com/NexGen-X/Route-X/internal/config"
+	"github.com/NexGen-X/Route-X/internal/gateway"
+	"github.com/NexGen-X/Route-X/internal/security"
 )
 
 // Uji fitur Reset Data (B-1676): dua lingkup, konfirmasi ketik-ulang,
@@ -412,6 +420,187 @@ func TestResetDataPeringatanSiramanGagal(t *testing.T) {
 	}
 	if !strings.Contains(metadata, `"cache_flush_failed": true`) {
 		t.Errorf("metadata audit reset tidak mencatat cache_flush_failed. metadata: %s", metadata)
+	}
+}
+
+// stubCacheInvalidasi menghitung panggilan Invalidate — memenuhi
+// PriceCache maupun PolicyCache (keduanya satu method yang sama).
+type stubCacheInvalidasi struct{ dipanggil int }
+
+func (s *stubCacheInvalidasi) Invalidate() { s.dipanggil++ }
+
+// breakerUjiReset membangun circuit breaker sungguhan di atas
+// miniredis untuk uji invalidasi reset data.
+func breakerUjiReset(t *testing.T) (*gateway.Breaker, *miniredis.Miniredis) {
+	t.Helper()
+	mr := miniredis.RunT(t)
+	rdb, err := cache.Connect(context.Background(), &config.Config{
+		AppEnv:   config.EnvDevelopment,
+		RedisURL: security.Secret("redis://" + mr.Addr()),
+	}, slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatalf("cache.Connect: %v", err)
+	}
+	t.Cleanup(func() { _ = rdb.Close() })
+	return gateway.NewBreaker(rdb, gateway.BreakerConfig{}, slog.New(slog.DiscardHandler)), mr
+}
+
+// pasangSasaranInvalidasi memasang stub cache kebijakan + satu entri
+// kuota + satu kunci breaker mentah pada handlers env, dan
+// mengembalikan stub serta miniredis breaker untuk diperiksa
+// sesudah reset.
+func pasangSasaranInvalidasi(t *testing.T, env *testEnv) (anggaran, harga, batasLaju, filter *stubCacheInvalidasi, mr *miniredis.Miniredis) {
+	t.Helper()
+	anggaran = &stubCacheInvalidasi{}
+	harga = &stubCacheInvalidasi{}
+	batasLaju = &stubCacheInvalidasi{}
+	filter = &stubCacheInvalidasi{}
+	env.handlers.budgetCache = anggaran
+	env.handlers.priceCache = harga
+	env.handlers.rateLimits = batasLaju
+	env.handlers.contentFilters = filter
+
+	kc := env.handlers.cacheKuota()
+	kc.mu.Lock()
+	kc.entri["sesi-uji-invalidasi"] = &entriKuota{}
+	kc.mu.Unlock()
+
+	breaker, mr2 := breakerUjiReset(t)
+	env.handlers.breaker = breaker
+	mr2.Set("routex:cb:penyedia-uji:model-uji", "keadaan-breaker-uji")
+	return anggaran, harga, batasLaju, filter, mr2
+}
+
+func kunciBreakerTersisa(mr *miniredis.Miniredis) int {
+	sisa := 0
+	for _, k := range mr.Keys() {
+		if strings.HasPrefix(k, "routex:cb:") {
+			sisa++
+		}
+	}
+	return sisa
+}
+
+func jumlahEntriKuota(env *testEnv) int {
+	kc := env.handlers.cacheKuota()
+	kc.mu.Lock()
+	defer kc.mu.Unlock()
+	return len(kc.entri)
+}
+
+// TestResetDataInvalidasiCachePerLingkup mengunci langkah 3 reset:
+// lingkup operasional hanya membatalkan anggaran + state breaker,
+// sedangkan lingkup pabrik membatalkan seluruh salinan kebijakan
+// (aturan diperiksa lewat stub sejawatnya: batas laju, filter
+// konten, harga) dan mengosongkan cache kuota (temuan tinjauan
+// PR #23 — sebelumnya perilaku ini tidak teruji sama sekali).
+func TestResetDataInvalidasiCachePerLingkup(t *testing.T) {
+	// Lingkup operasional.
+	env := setupTestEnv(t)
+	arahkanDirCadangan(t)
+	tanamDataReset(t, env)
+	anggaran, harga, batasLaju, filter, mr := pasangSasaranInvalidasi(t, env)
+
+	klien := env.newClient(t)
+	klien.login(env.adminUser.Email, testPassword)
+	res, _, mentah := kirimReset(t, klien, "operasional", "RESET")
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("status reset operasional = %d, mau 200 (body: %s)", res.StatusCode, mentah)
+	}
+	if anggaran.dipanggil == 0 {
+		t.Errorf("operasional: invalidateBudgets tidak terpanggil")
+	}
+	if harga.dipanggil != 0 || batasLaju.dipanggil != 0 || filter.dipanggil != 0 {
+		t.Errorf("operasional: cache khusus pabrik ikut dibatalkan (harga=%d batasLaju=%d filter=%d, mau semua 0)",
+			harga.dipanggil, batasLaju.dipanggil, filter.dipanggil)
+	}
+	if n := jumlahEntriKuota(env); n != 1 {
+		t.Errorf("operasional: entri kuota = %d, mau 1 (pengosongan kuota khusus pabrik)", n)
+	}
+	if n := kunciBreakerTersisa(mr); n != 0 {
+		t.Errorf("operasional: kunci breaker tersisa = %d, mau 0", n)
+	}
+
+	// Lingkup pabrik.
+	env2 := setupTestEnv(t)
+	arahkanDirCadangan(t)
+	tanamDataReset(t, env2)
+	anggaran2, harga2, batasLaju2, filter2, mr2 := pasangSasaranInvalidasi(t, env2)
+
+	klien2 := env2.newClient(t)
+	klien2.login(env2.adminUser.Email, testPassword)
+	res, _, mentah = kirimReset(t, klien2, "pabrik", "RESET")
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("status reset pabrik = %d, mau 200 (body: %s)", res.StatusCode, mentah)
+	}
+	if anggaran2.dipanggil == 0 || harga2.dipanggil == 0 || batasLaju2.dipanggil == 0 || filter2.dipanggil == 0 {
+		t.Errorf("pabrik: invalidasi tidak lengkap (anggaran=%d harga=%d batasLaju=%d filter=%d, mau semua >= 1)",
+			anggaran2.dipanggil, harga2.dipanggil, batasLaju2.dipanggil, filter2.dipanggil)
+	}
+	if n := jumlahEntriKuota(env2); n != 0 {
+		t.Errorf("pabrik: entri kuota tersisa = %d, mau 0", n)
+	}
+	if n := kunciBreakerTersisa(mr2); n != 0 {
+		t.Errorf("pabrik: kunci breaker tersisa = %d, mau 0", n)
+	}
+}
+
+// TestResetDataPeringatanBreakerGagal mengunci jalur bernama
+// kegagalan reset circuit breaker (pola B-475): Redis breaker mati
+// di tengah reset → respons tetap 200, peringatan menamai circuit
+// breaker, metadata audit mencatat breaker_reset_failed, dan
+// datanya sungguh terhapus.
+func TestResetDataPeringatanBreakerGagal(t *testing.T) {
+	env := setupTestEnv(t)
+	arahkanDirCadangan(t)
+	tanamDataReset(t, env)
+
+	breaker, mr := breakerUjiReset(t)
+	env.handlers.breaker = breaker
+	mr.Close()
+
+	klien := env.newClient(t)
+	klien.login(env.adminUser.Email, testPassword)
+
+	res, dto, mentah := kirimReset(t, klien, "operasional", "RESET")
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("status reset dengan breaker gagal = %d, mau 200 (body: %s)", res.StatusCode, mentah)
+	}
+	if !strings.Contains(dto.Peringatan, "circuit breaker") {
+		t.Errorf("peringatan reset tidak menamai kegagalan circuit breaker: %q", dto.Peringatan)
+	}
+	if n := hitungBaris(t, env, "requests"); n != 0 {
+		t.Errorf("requests sesudah reset ber-peringatan = %d, mau 0 (resetnya sendiri berhasil)", n)
+	}
+	var metadata string
+	if err := env.pool.QueryRow(context.Background(),
+		`SELECT metadata::text FROM audit_logs WHERE action = 'reset_data' ORDER BY id DESC LIMIT 1`).Scan(&metadata); err != nil {
+		t.Fatalf("baca metadata audit reset: %v", err)
+	}
+	if !strings.Contains(metadata, `"breaker_reset_failed": true`) {
+		t.Errorf("metadata audit reset tidak mencatat breaker_reset_failed. metadata: %s", metadata)
+	}
+}
+
+// TestRestoreDitolakSaatMutasiBerjalan mengunci arah sebaliknya
+// dari kunci bersama kunciMutasiDatabase: endpoint restore menjawab
+// 409 database_mutation_in_progress selama kunci dipegang (oleh
+// reset yang sedang berjalan), sebelum menyentuh body sama sekali.
+func TestRestoreDitolakSaatMutasiBerjalan(t *testing.T) {
+	env := setupTestEnv(t)
+	tanamDataReset(t, env)
+
+	klien := env.newClient(t)
+	klien.login(env.adminUser.Email, testPassword)
+
+	kunciMutasiDatabase.Lock()
+	res, mentah := klien.do(http.MethodPost, "/api/admin/system/backup/restore", nil, true)
+	kunciMutasiDatabase.Unlock()
+	if res.StatusCode != http.StatusConflict {
+		t.Fatalf("status restore saat mutasi lain berjalan = %d, mau 409 (body: %s)", res.StatusCode, mentah)
+	}
+	if !strings.Contains(string(mentah), "database_mutation_in_progress") {
+		t.Errorf("kode galat restore tidak bernama database_mutation_in_progress: %s", mentah)
 	}
 }
 

@@ -11,7 +11,6 @@ import (
 	"fmt"
 	"log/slog"
 	"math"
-	"net/url"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -1085,55 +1084,67 @@ func (b *Breaker) Reset(ctx context.Context, providerID, model string) (bool, er
 	return terhapus > 0, nil
 }
 
-// ResetSemua mereset SELURUH breaker yang tercatat di Redis — pasangan
-// (provider, model) ditemukan dengan memindai namespace kunci breaker,
-// lalu Reset per pasangan menjalankan semantik yang sama persis dengan
-// tombol operator (varian konfigurasi ikut terhapus, memo dibuang,
-// listener mendengar circuit.closed untuk episode yang terbuka).
+// ResetSemua menghapus SELURUH state breaker di Redis secara SENYAP:
+// kunci mentah hasil pindai namespace breaker dihapus langsung (DEL),
+// memo per kunci dibuang, dan ingatan transisi diselaraskan ke
+// StateClosed TANPA memicu listener.
 //
-// Pemanggilnya adalah Reset Data (B-1676): lingkup pabrik menghapus
-// seluruh provider sehingga semua state breaker menjadi yatim, dan
-// lingkup operasional menolkan cuplikan health provider di basis data
-// — episode open yang bertahan akan membantah cuplikan nol itu di
-// jalur inferensi. Redis nil (breaker selalu-meloloskan) adalah
-// keadaan sah tanpa state: tidak ada yang direset, bukan kesalahan.
+// Kesenyapan itu disengaja dan merupakan perbedaan dari Reset per
+// pasangan (tombol operator). Pemanggilnya adalah Reset Data
+// (B-1676): listener transisi memproduksi event webhook
+// circuit.closed dan memperbarui gauge berlabel nama provider —
+// keduanya salah di tengah reset data. Pada lingkup operasional,
+// event itu akan menyisipkan baris pengiriman webhook baru (dan
+// memicu pengiriman keluar) tepat sesudah riwayat pengiriman
+// dihapus; pada lingkup pabrik, provider pemilik gauge sudah tidak
+// ada sehingga resolusi namanya jatuh ke UUID mentah dan seri
+// metrik yatim. Menghapus kunci mentah juga meniadakan kebutuhan
+// mengurai kunci kembali menjadi (provider, model) — penguraian itu
+// ambigu untuk varian konfigurasi tingkat provider, yang segmen
+// keempatnya adalah sidik konfigurasi, bukan nama model.
+//
+// Penyelarasan transisi ke StateClosed menjaga kontrak listener
+// sesudahnya: episode open berikutnya pada pasangan yang sama tetap
+// diterbitkan sebagai circuit.opened (tidak tertelan aturan
+// anti-pengulangan), dan tidak ada circuit.closed hantu untuk
+// episode yang sudah dihapus operator. Konsekuensi yang diterima:
+// gauge Prometheus pasangan yang direset senyap tetap pada nilai
+// terakhirnya sampai transisi nyata berikutnya — tidak ada seri
+// baru yang menyesatkan, dan halaman Circuit Breaker membaca state
+// dari Redis, bukan dari gauge.
+//
+// Redis nil (breaker selalu-meloloskan) adalah keadaan sah tanpa
+// state: tidak ada yang direset, bukan kesalahan.
 func (b *Breaker) ResetSemua(ctx context.Context) error {
 	if b == nil || b.redis == nil {
 		return nil
 	}
 	pola := cache.Key(cache.NamespaceCircuitBreaker) + ":*"
-	type pasangan struct{ provider, model string }
-	terlihat := make(map[pasangan]bool)
+	var kunci []string
 	iter := b.redis.Client().Scan(ctx, 0, pola, 100).Iterator()
 	for iter.Next(ctx) {
-		// Segmen kunci: routex:cb:<provider>[:<model>[:<sidik>]] —
-		// pemetaan balik yang sama dengan daftar circuit breaker di
-		// admin; segmen sidik varian konfigurasi dilipat ke pasangan
-		// polosnya karena Reset membersihkan varian sekaligus.
-		parts := strings.Split(iter.Val(), ":")
-		if len(parts) < 3 {
-			continue
-		}
-		providerID, err := url.PathUnescape(parts[2])
-		if err != nil || providerID == "" {
-			continue
-		}
-		model := ""
-		if len(parts) >= 4 {
-			if m, err := url.PathUnescape(parts[3]); err == nil {
-				model = m
-			}
-		}
-		terlihat[pasangan{providerID, model}] = true
+		kunci = append(kunci, iter.Val())
 	}
 	if err := iter.Err(); err != nil {
 		return fmt.Errorf("gateway: memindai kunci breaker untuk reset semua: %w", err)
 	}
-	for p := range terlihat {
-		if _, err := b.Reset(ctx, p.provider, p.model); err != nil {
-			return err
-		}
+	if len(kunci) == 0 {
+		return nil
 	}
+	if _, err := b.redis.Client().Del(ctx, kunci...).Result(); err != nil {
+		return fmt.Errorf("gateway: menghapus kunci breaker untuk reset semua: %w", err)
+	}
+	for _, k := range kunci {
+		b.memoDrop(k)
+	}
+	b.mu.Lock()
+	if b.transisi == nil {
+		b.transisi = make(map[string]State)
+	}
+	for _, k := range kunci {
+		b.transisi[k] = StateClosed
+	}
+	b.mu.Unlock()
 	return nil
 }
 

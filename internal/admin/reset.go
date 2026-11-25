@@ -214,8 +214,15 @@ func (h *Handlers) resetData(w http.ResponseWriter, r *http.Request) {
 	// gateway (aturan perutean, batas laju, filter konten, anggaran,
 	// harga, kuota OAuth) dengan TTL sampai 180 detik — tanpa
 	// invalidasi, instance tetap menyajikan keadaan pra-reset
-	// selama sisa TTL itu (temuan tinjauan PR #23).
-	h.batalkanCacheSesudahReset(ctx, req.Scope)
+	// selama sisa TTL itu (temuan tinjauan PR #23). Kegagalan reset
+	// circuit breaker di langkah ini bernama — digabung ke field
+	// peringatan + metadata audit di langkah 5, pola B-475 yang
+	// sama dengan kegagalan siraman.
+	errBreaker := h.batalkanCacheSesudahReset(ctx, req.Scope)
+	if errBreaker != nil {
+		h.logger.ErrorContext(ctx, "reset data berhasil tetapi circuit breaker gagal direset",
+			slog.String("scope", req.Scope), slog.Any("err", errBreaker))
+	}
 
 	// Langkah 4: siram response cache. Data yang dirujuk jawaban
 	// tersimpan baru saja hilang; menyajikannya lagi sampai TTL habis
@@ -231,12 +238,26 @@ func (h *Handlers) resetData(w http.ResponseWriter, r *http.Request) {
 			"kosongkan cache respons secara manual dari panel sistem."
 	}
 
+	// Langkah 5: gabung peringatan pendamping. Reset-nya sendiri
+	// sudah berhasil; yang dilaporkan di sini adalah langkah
+	// pendamping yang gagal (siraman response cache dan/atau reset
+	// circuit breaker), masing-masing bernama di metadata audit.
+	peringatan := peringatanSiram
+	if errBreaker != nil {
+		pesanBreaker := "State circuit breaker gagal direset; episode breaker yang sedang terbuka tetap berlaku sampai masa terbukanya berakhir."
+		if peringatan != "" {
+			peringatan += " "
+		}
+		peringatan += pesanBreaker
+	}
+
 	metadata := map[string]any{
-		"scope":              req.Scope,
-		"backup_file":        namaCadangan,
-		"backup_size":        ukuranCadangan,
-		"counts":             hitungan,
-		"cache_flush_failed": peringatanSiram != "",
+		"scope":                req.Scope,
+		"backup_file":          namaCadangan,
+		"backup_size":          ukuranCadangan,
+		"counts":               hitungan,
+		"cache_flush_failed":   peringatanSiram != "",
+		"breaker_reset_failed": errBreaker != nil,
 	}
 	h.writeAudit(ctx, r, "reset_data", "database", "all", metadata)
 
@@ -246,7 +267,7 @@ func (h *Handlers) resetData(w http.ResponseWriter, r *http.Request) {
 		BackupFile:      namaCadangan,
 		BackupSizeBytes: ukuranCadangan,
 		Counts:          hitungan,
-		Peringatan:      peringatanSiram,
+		Peringatan:      peringatan,
 	})
 }
 
@@ -450,10 +471,12 @@ func (h *Handlers) jalankanReset(ctx context.Context, lingkup, sesiBerjalan stri
 // gateway yang sumbernya baru dikosongkan/dinolkan oleh reset.
 // Seluruhnya best-effort mengikuti pola invalidate* yang ada:
 // kegagalan invalidasi tidak membatalkan reset yang sudah COMMIT —
-// instance ini menyegarkan salinannya lewat TTL, dan siraman response
-// cache (langkah berikutnya di handler) adalah jalur bernama yang
-// kegagalannya dilaporkan ke operator.
-func (h *Handlers) batalkanCacheSesudahReset(ctx context.Context, lingkup string) {
+// instance ini menyegarkan salinannya lewat TTL. Satu-satunya
+// kegagalan yang dikembalikan adalah reset circuit breaker: episode
+// open yang bertahan akan membantah cuplikan health yang baru
+// dinolkan, jadi pemanggil menamainya di peringatan + metadata
+// audit (pola B-475, temuan tinjauan PR #23).
+func (h *Handlers) batalkanCacheSesudahReset(ctx context.Context, lingkup string) error {
 	// Anggaran berubah pada kedua lingkup (terhapus pada pabrik,
 	// spent-nya dinolkan pada operasional).
 	h.invalidateBudgets()
@@ -462,16 +485,14 @@ func (h *Handlers) batalkanCacheSesudahReset(ctx context.Context, lingkup string
 	// ada, dan pada lingkup operasional cuplikan health provider baru
 	// saja dinolkan — episode open yang bertahan (sampai
 	// open_duration-nya habis, maks 1 jam) akan membantah keadaan
-	// sesudah-reset itu di jalur inferensi. Reset seluruh breaker
-	// menyelaraskan keduanya (temuan tinjauan PR #23).
+	// sesudah-reset itu di jalur inferensi. ResetSemua menghapusnya
+	// secara senyap (tanpa event webhook/gauge dari listener).
+	var errBreaker error
 	if h.breaker != nil {
-		if err := h.breaker.ResetSemua(ctx); err != nil {
-			h.logger.ErrorContext(ctx, "reset data berhasil tetapi circuit breaker gagal direset",
-				slog.String("scope", lingkup), slog.Any("err", err))
-		}
+		errBreaker = h.breaker.ResetSemua(ctx)
 	}
 	if lingkup != lingkupResetPabrik {
-		return
+		return errBreaker
 	}
 	h.invalidateRules(ctx)
 	h.invalidateRateLimits()
@@ -493,4 +514,5 @@ func (h *Handlers) batalkanCacheSesudahReset(ctx context.Context, lingkup string
 	if kc != nil {
 		kc.kosongkan()
 	}
+	return errBreaker
 }
