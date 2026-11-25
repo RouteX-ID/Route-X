@@ -259,10 +259,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
         aria-modal={drawerMobileTerbuka ? true : undefined}
       >
         {/* Brand Header */}
-        <div className={`h-14 flex items-center border-b border-border justify-between ${efektifCiut ? 'px-2' : 'px-4'}`}>
+        <div className={`h-14 flex items-center border-b border-border ${efektifCiut ? 'justify-center px-2' : 'justify-between px-4'}`}>
           <button
             type="button"
-            className="group flex items-center justify-center gap-2.5 overflow-hidden cursor-pointer text-left focus:outline-none focus-visible:ring-1 focus-visible:ring-accent rounded-md p-1 -m-1 min-w-[44px] min-h-[44px] transition-colors"
+            className={`group flex items-center justify-center gap-2.5 overflow-hidden cursor-pointer text-left focus:outline-none focus-visible:ring-1 focus-visible:ring-accent rounded-md p-1 min-w-[44px] min-h-[44px] transition-colors ${efektifCiut ? '' : '-m-1'}`}
             onClick={() => onNavigate('/')}
             aria-label="Route-X Beranda"
           >
@@ -458,7 +458,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   type="button"
                   onClick={logout}
                   aria-label="Keluar dari akun"
-                  className="p-1.5 min-w-[28px] min-h-[28px] inline-flex items-center justify-center text-text-secondary hover:text-rose-400 rounded-full hover:bg-bg-surface-2 transition-colors cursor-pointer"
+                  className="p-1.5 min-w-[28px] min-h-[28px] inline-flex items-center justify-center text-text-secondary hover:text-rose-400 rounded-full hover:bg-bg-surface-2 transition-colors cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
                 >
                   <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>

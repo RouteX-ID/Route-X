@@ -811,7 +811,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                       onChange={(e) => setNewProv({ ...newProv, name: e.target.value })}
                       aria-invalid={galatProvider?.field === 'name' ? true : undefined}
                       aria-describedby={galatProvider?.field === 'name' ? 'provider-unique-id-galat' : undefined}
-                      className="w-full px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
+                      className="w-full px-3 py-2 min-h-[44px] bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
                     />
                     {galatProvider?.field === 'name' && (
                       <GalatField id="provider-unique-id-galat" className="text-[11px] text-status-error mt-1">
@@ -836,7 +836,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                       onChange={(e) => setNewProv({ ...newProv, display_name: e.target.value })}
                       aria-invalid={galatProvider?.field === 'display_name' ? true : undefined}
                       aria-describedby={galatProvider?.field === 'display_name' ? 'provider-display-name-galat' : undefined}
-                      className="w-full px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-text-primary focus:outline-none focus:border-accent"
+                      className="w-full px-3 py-2 min-h-[44px] bg-bg-surface-2 border border-border rounded-nav text-text-primary focus:outline-none focus:border-accent"
                     />
                     {galatProvider?.field === 'display_name' && (
                       <GalatField id="provider-display-name-galat" className="text-[11px] text-status-error mt-1">
@@ -871,7 +871,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                       onChange={(e) => setNewProv({ ...newProv, base_url: e.target.value })}
                       aria-invalid={galatProvider?.field === 'base_url' ? true : undefined}
                       aria-describedby={galatProvider?.field === 'base_url' ? 'provider-base-url-galat' : undefined}
-                      className="w-full px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
+                      className="w-full px-3 py-2 min-h-[44px] bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
                     />
                     {galatProvider?.field === 'base_url' && (
                       <GalatField id="provider-base-url-galat" className="text-[11px] text-status-error mt-1">
@@ -893,7 +893,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                   onChange={(e) => setNewProv({ ...newProv, display_name: e.target.value })}
                   aria-invalid={galatProvider?.field === 'display_name' ? true : undefined}
                   aria-describedby={galatProvider?.field === 'display_name' ? 'provider-preset-label-galat' : undefined}
-                  className="w-full px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-text-primary text-xs focus:outline-none focus:border-accent"
+                  className="w-full px-3 py-2 min-h-[44px] bg-bg-surface-2 border border-border rounded-nav text-text-primary text-xs focus:outline-none focus:border-accent"
                 />
                 {galatProvider?.field === 'display_name' && (
                   <GalatField id="provider-preset-label-galat" className="text-[11px] text-status-error mt-1">
@@ -961,7 +961,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                   }
                   value={accountLabel}
                   onChange={(e) => setAccountLabel(e.target.value)}
-                  className="w-full px-3 py-2 bg-bg-surface border border-border rounded-nav text-text-primary text-xs focus:outline-none focus:border-accent"
+                  className="w-full px-3 py-2 min-h-[44px] bg-bg-surface border border-border rounded-nav text-text-primary text-xs focus:outline-none focus:border-accent"
                 />
                 <p className="text-[11px] text-text-muted mt-1">
                   Beri nama deskriptif untuk membedakan akun ini dalam rotasi pool Route-X. Boleh dikosongkan — nama bawaan akan dipakai otomatis.
@@ -992,7 +992,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                     onChange={(e) => setQuickApiKey(e.target.value)}
                     aria-invalid={galatToken ? true : undefined}
                     aria-describedby={galatToken ? 'quick-api-key-galat' : undefined}
-                    className="w-full px-3 py-2 pr-10 bg-bg-surface border border-border rounded-lg text-text-primary font-mono text-xs focus:border-accent focus:outline-none"
+                    className="w-full px-3 py-2 min-h-[44px] pr-10 bg-bg-surface border border-border rounded-lg text-text-primary font-mono text-xs focus:border-accent focus:outline-none"
                   />
                   <button
                     type="button"
@@ -1210,7 +1210,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                       onChange={(e) => setNewProv({ ...newProv, name: e.target.value })}
                       aria-invalid={galatProvider?.field === 'name' ? true : undefined}
                       aria-describedby={galatProvider?.field === 'name' ? 'adv-provider-name-galat' : undefined}
-                      className="w-full px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
+                      className="w-full px-3 py-2 min-h-[44px] bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
                     />
                     {galatProvider?.field === 'name' && (
                       <GalatField id="adv-provider-name-galat" className="text-[11px] text-status-error mt-1">
@@ -1234,7 +1234,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                       onChange={(e) => setNewProv({ ...newProv, base_url: e.target.value })}
                       aria-invalid={galatProvider?.field === 'base_url' ? true : undefined}
                       aria-describedby={galatProvider?.field === 'base_url' ? 'adv-provider-baseurl-galat' : undefined}
-                      className="w-full px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
+                      className="w-full px-3 py-2 min-h-[44px] bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
                     />
                     {galatProvider?.field === 'base_url' && (
                       <GalatField id="adv-provider-baseurl-galat" className="text-[11px] text-status-error mt-1">

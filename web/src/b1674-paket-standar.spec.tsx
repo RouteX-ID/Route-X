@@ -112,6 +112,12 @@ describe('B-1674: padding blok luar-grid pada permukaan bernama', () => {
     // Putaran 2: CTA primer tab OAuth ikut berlantai 44px di ponsel.
     expect(s).toContain('transition-opacity min-h-[44px] sm:min-h-[38px]');
     expect(s).not.toContain('transition-opacity min-h-[38px]');
+    // Putaran 3: input teks satu baris modal ini berlantai 44px
+    // (textarea tempel OAuth dikecualikan — bukan input satu baris).
+    expect(s).not.toContain('w-full px-3 py-2 bg-bg-surface-2 border border-border rounded-nav');
+    expect(s).toContain('w-full px-3 py-2 min-h-[44px] bg-bg-surface-2 border border-border rounded-nav');
+    expect(s).toContain('w-full px-3 py-2 min-h-[44px] bg-bg-surface border border-border rounded-nav');
+    expect(s).toContain('w-full px-3 py-2 min-h-[44px] pr-10 bg-bg-surface border border-border rounded-lg');
     expect(s).not.toContain('gap-1.5 min-h-[38px] px-2');
     expect(s).toContain('min-h-[44px] sm:min-h-[38px] px-2 rounded-t');
   });
@@ -202,12 +208,15 @@ describe('B-1674: lantai target sentuh kontrol utama & padat', () => {
 
   it('tautan logo Sidebar setinggi + selebar sentuh 44px; header menyusut saat ciut', () => {
     const s = baca('components/layout/Sidebar.tsx');
-    expect(s).toContain('rounded-md p-1 -m-1 min-w-[44px] min-h-[44px]');
-    // Bilah ciut 64px: padding header px-2 agar tombol 44px muat.
-    expect(s).toContain("efektifCiut ? 'px-2' : 'px-4'");
+    expect(s).toContain('rounded-md p-1 min-w-[44px] min-h-[44px]');
+    // Bilah ciut 64px: header terpusat px-2 agar tombol 44px duduk
+    // tepat di sumbu ikon navigasi; -m-1 hanya saat melebar.
+    expect(s).toContain("efektifCiut ? 'justify-center px-2' : 'justify-between px-4'");
+    expect(s).toContain("efektifCiut ? '' : '-m-1'");
     expect(s).not.toContain('px-3.5 border-b border-border justify-between');
     // Putaran 2: tombol keluar mode ciut berlantai padat 28px.
     expect(s).toContain('min-w-[28px] min-h-[28px] inline-flex items-center justify-center text-text-secondary hover:text-rose-400');
+    expect(s).toContain('hover:bg-bg-surface-2 transition-colors cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent');
   });
 
   it('Login: celah brand + kartu setup awal pada grid 4px', () => {
@@ -226,7 +235,7 @@ describe('B-1674: lantai target sentuh kontrol utama & padat', () => {
 
   it('CloudProvisionDrawer: kedua tab berlantai 44px ponsel / 38px desktop', () => {
     const s = baca('components/egress/CloudProvisionDrawer.tsx');
-    const hitung = s.split('pb-3 px-3 min-h-[44px] sm:min-h-[38px] text-xs font-semibold').length - 1;
+    const hitung = s.split('py-2 px-3 min-h-[44px] sm:min-h-[38px] text-xs font-semibold').length - 1;
     expect(hitung).toBe(2);
   });
 });

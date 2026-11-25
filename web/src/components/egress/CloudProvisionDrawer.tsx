@@ -319,7 +319,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
               type="button"
               aria-pressed={activeTab === 'cloudflare'}
               onClick={() => { setActiveTab('cloudflare'); setGalat(null); }}
-              className={`pb-3 px-3 min-h-[44px] sm:min-h-[38px] text-xs font-semibold flex items-center gap-2 border-b-2 transition-colors ${
+              className={`py-2 px-3 min-h-[44px] sm:min-h-[38px] text-xs font-semibold flex items-center gap-2 border-b-2 transition-colors ${
                 activeTab === 'cloudflare'
                   ? 'border-accent text-text-primary'
                   : 'border-transparent text-text-muted hover:text-white'
@@ -335,7 +335,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
               type="button"
               aria-pressed={activeTab === 'deno'}
               onClick={() => { setActiveTab('deno'); setGalat(null); }}
-              className={`pb-3 px-3 min-h-[44px] sm:min-h-[38px] text-xs font-semibold flex items-center gap-2 border-b-2 transition-colors ${
+              className={`py-2 px-3 min-h-[44px] sm:min-h-[38px] text-xs font-semibold flex items-center gap-2 border-b-2 transition-colors ${
                 activeTab === 'deno'
                   ? 'border-accent text-text-primary'
                   : 'border-transparent text-text-muted hover:text-white'
