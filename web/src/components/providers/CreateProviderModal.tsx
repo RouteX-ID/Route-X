@@ -1095,7 +1095,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                       }
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1.5 mt-2 px-3 py-2 rounded-lg bg-accent text-white font-semibold text-xs hover:opacity-90 transition-opacity min-h-[38px]"
+                      className="inline-flex items-center gap-1.5 mt-2 px-3 py-2 rounded-lg bg-accent text-white font-semibold text-xs hover:opacity-90 transition-opacity min-h-[44px] sm:min-h-[38px]"
                       aria-label="Masuk dengan Akun Google Otorisasi"
                     >
                       <span>{currentPreset?.authLoginLabel || 'Masuk dengan Akun Google'}</span>
@@ -1197,7 +1197,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
               <span>{showAdvanced ? 'Sembunyikan Pengaturan Lanjutan' : 'Pengaturan Lanjutan (ID Unik, Base URL, Egress Proxy)'}</span>
             </button>
             {showAdvanced && (
-              <div className="mt-2.5 p-4 rounded-xl border border-border/80 bg-bg-surface-2/40 space-y-3">
+              <div className="mt-3 p-4 rounded-xl border border-border/80 bg-bg-surface-2/40 space-y-3">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5" htmlFor="adv-provider-name">ID Unik *</label>

@@ -402,7 +402,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
               onClick={() => selectedProvider && handleDeleteProvider(selectedProvider)}
               disabled={deletingProviderId === selectedProvider?.id}
               aria-label="Hapus provider"
-              className="p-1.5 rounded-md bg-red-500/15 text-red-400 border border-red-500/30 hover:bg-red-500/25 transition-colors cursor-pointer flex-shrink-0 focus:outline-none focus-visible:ring-1 focus-visible:ring-red-500 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="p-1.5 min-w-[44px] min-h-[44px] sm:min-w-[28px] sm:min-h-[28px] inline-flex items-center justify-center rounded-md bg-red-500/15 text-red-400 border border-red-500/30 hover:bg-red-500/25 transition-colors cursor-pointer flex-shrink-0 focus:outline-none focus-visible:ring-1 focus-visible:ring-red-500 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
             </button>

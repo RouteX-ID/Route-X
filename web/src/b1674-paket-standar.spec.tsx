@@ -8,9 +8,19 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { Drawer } from './components/common/Drawer';
 import { Modal } from './components/common/Modal';
+import { ToastProvider, useToast } from './context/ToastContext';
+
+function PemicuToast() {
+  const { toast } = useToast();
+  return (
+    <button type="button" onClick={() => toast.success('Tersalin', 'Berhasil')}>
+      Picu Toast
+    </button>
+  );
+}
 
 const AKAR = resolve(__dirname);
 const baca = (rel: string) => readFileSync(resolve(AKAR, rel), 'utf8');
@@ -97,7 +107,11 @@ describe('B-1674: padding blok luar-grid pada permukaan bernama', () => {
     const s = baca('components/providers/CreateProviderModal.tsx');
     expect(s).toContain('p-4 rounded-xl border border-accent/40');
     expect(s).toContain('bg-bg-surface-2/60 p-4 space-y-3');
-    expect(s).toContain('mt-2.5 p-4 rounded-xl');
+    expect(s).toContain('mt-3 p-4 rounded-xl');
+    expect(s).not.toContain('mt-2.5 p-4 rounded-xl');
+    // Putaran 2: CTA primer tab OAuth ikut berlantai 44px di ponsel.
+    expect(s).toContain('transition-opacity min-h-[44px] sm:min-h-[38px]');
+    expect(s).not.toContain('transition-opacity min-h-[38px]');
     expect(s).not.toContain('gap-1.5 min-h-[38px] px-2');
     expect(s).toContain('min-h-[44px] sm:min-h-[38px] px-2 rounded-t');
   });
@@ -158,6 +172,18 @@ describe('B-1674: lantai target sentuh kontrol utama & padat', () => {
     expect(s).toContain('min-w-[28px] min-h-[28px] inline-flex items-center justify-center');
   });
 
+  it('render Toast: tombol tutup terpasang membawa kelas lantai 28px', () => {
+    render(
+      <ToastProvider>
+        <PemicuToast />
+      </ToastProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Picu Toast' }));
+    const tutup = screen.getByRole('button', { name: 'Tutup notifikasi' });
+    expect(tutup.className).toContain('min-w-[28px]');
+    expect(tutup.className).toContain('min-h-[28px]');
+  });
+
   it('Client: aksi kartu + mode wizard berlantai 44px di ponsel; input label perangkat 44px', () => {
     const s = baca('pages/Client.tsx');
     const kartu = s.split('gap-1.5 min-h-[44px] sm:min-h-[36px]').length - 1;
@@ -167,10 +193,40 @@ describe('B-1674: lantai target sentuh kontrol utama & padat', () => {
     expect(s).not.toContain('gap-1.5 min-h-[36px]"');
     expect(s).not.toContain('px-3 min-h-[36px] rounded-lg');
     expect(s).toContain('px-3 py-2 min-h-[44px] text-sm');
+    // Putaran 2: SELURUH input formulir Client (wizard dua mode +
+    // modal Ubah Klien) berlantai 44px — 7 titik berpola sama.
+    const input = s.split('rounded-md px-3 py-2 min-h-[44px] text-sm').length - 1;
+    expect(input).toBe(7);
+    expect(s).not.toContain('rounded-md px-3 py-2 text-sm');
   });
 
-  it('tautan logo Sidebar setinggi sentuh 44px', () => {
+  it('tautan logo Sidebar setinggi + selebar sentuh 44px; header menyusut saat ciut', () => {
     const s = baca('components/layout/Sidebar.tsx');
-    expect(s).toContain('rounded-md p-1 -m-1 min-h-[44px]');
+    expect(s).toContain('rounded-md p-1 -m-1 min-w-[44px] min-h-[44px]');
+    // Bilah ciut 64px: padding header px-2 agar tombol 44px muat.
+    expect(s).toContain("efektifCiut ? 'px-2' : 'px-4'");
+    expect(s).not.toContain('px-3.5 border-b border-border justify-between');
+    // Putaran 2: tombol keluar mode ciut berlantai padat 28px.
+    expect(s).toContain('min-w-[28px] min-h-[28px] inline-flex items-center justify-center text-text-secondary hover:text-rose-400');
+  });
+
+  it('Login: celah brand + kartu setup awal pada grid 4px', () => {
+    const s = baca('pages/Login.tsx');
+    expect(s).toContain('flex items-center gap-3 mb-6');
+    expect(s).not.toContain('gap-3.5');
+    expect(s).toContain('mb-5 p-4 rounded-xl bg-bg-surface-1/90');
+    expect(s).toContain('border-accent/30 space-y-3');
+    expect(s).not.toContain('p-3.5');
+  });
+
+  it('SettingsTab: tombol hapus provider menyamai pola lantai hapus model', () => {
+    const s = baca('components/providers/SettingsTab.tsx');
+    expect(s).toContain('min-w-[44px] min-h-[44px] sm:min-w-[28px] sm:min-h-[28px] inline-flex items-center justify-center rounded-md bg-red-500/15');
+  });
+
+  it('CloudProvisionDrawer: kedua tab berlantai 44px ponsel / 38px desktop', () => {
+    const s = baca('components/egress/CloudProvisionDrawer.tsx');
+    const hitung = s.split('pb-3 px-3 min-h-[44px] sm:min-h-[38px] text-xs font-semibold').length - 1;
+    expect(hitung).toBe(2);
   });
 });
