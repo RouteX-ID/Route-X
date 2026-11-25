@@ -69,7 +69,10 @@ export const APIKeyScopeDrawer: React.FC<APIKeyScopeDrawerProps> = ({
       }
       lebar="lebar"
       footer={
-        <div className="flex items-center justify-between w-full">
+        // B-1673: footer bertumpuk di ponsel — teks status di baris
+        // sendiri, baris tombol di bawahnya; sebelumnya tombol
+        // "Simpan Hak Akses" terjepit 94px dan membungkus 3 baris.
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between w-full">
           <span className="text-xs text-text-muted">
             {scopeBelumTerukur
               ? keadaanScope === 'gagal'
@@ -79,7 +82,7 @@ export const APIKeyScopeDrawer: React.FC<APIKeyScopeDrawerProps> = ({
                 ? 'Akses Bebas (Seluruh model diizinkan)'
                 : `${selectedScopeIds.length} target dipilih`}
           </span>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
             <Button variant="ghost" onClick={onClose} className="min-h-[44px]">
               Batal
             </Button>
@@ -88,7 +91,7 @@ export const APIKeyScopeDrawer: React.FC<APIKeyScopeDrawerProps> = ({
               onClick={onSave}
               isLoading={isLoading}
               disabled={simpanNonaktif}
-              className="min-h-[44px] px-5 font-semibold"
+              className="min-h-[44px] px-5 font-semibold whitespace-nowrap"
             >
               Simpan Hak Akses
             </Button>
@@ -179,7 +182,7 @@ export const APIKeyScopeDrawer: React.FC<APIKeyScopeDrawerProps> = ({
                         {opt.family && (
                           // B-855: text-secondary (6,53:1 di surface-3);
                           // text-muted hanya 4,33:1 untuk teks 10px.
-                          <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-bg-surface-3 text-text-secondary border border-border">
+                          <span className="px-1.5 py-0.5 rounded text-[11px] font-mono bg-bg-surface-3 text-text-secondary border border-border">
                             {opt.family}
                           </span>
                         )}

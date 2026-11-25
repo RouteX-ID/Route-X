@@ -68,8 +68,8 @@ describe('CacheTab — Performa & Cache (Settings)', () => {
     // sinkron, sehingga lari paralel berbeban bisa mengassert
     // sebelum mock statistik selesai.
     expect(await screen.findByText('NONAKTIF')).toBeInTheDocument();
-    // Rasio hit: 12/(12+8) = 60.0%
-    expect(await screen.findByText('60.0%')).toBeInTheDocument();
+    // Rasio hit: 12/(12+8) = 60,0% (desimal id-ID sejak B-1673)
+    expect(await screen.findByText('60,0%')).toBeInTheDocument();
     expect(screen.getByText(/Cache nonaktif — aktifkan/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /aktifkan cache/i })).toBeInTheDocument();
   });

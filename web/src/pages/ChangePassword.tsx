@@ -182,7 +182,7 @@ export const ChangePassword: React.FC = () => {
                 <span className="text-xl font-bold text-text-primary tracking-tight leading-tight">
                   Route-X
                 </span>
-                <span className="text-[10px] font-mono font-medium px-2 py-0.5 rounded-full bg-accent/10 text-accent-text border border-accent/30">
+                <span className="text-[11px] font-mono font-medium px-2 py-0.5 rounded-full bg-accent/10 text-accent-text border border-accent/30">
                   Gateway
                 </span>
               </div>

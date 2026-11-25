@@ -68,37 +68,37 @@ export const BudgetCard: React.FC<BudgetCardProps> = ({
   return (
     <Card bodyClassName="p-3 sm:p-5 h-full flex flex-col justify-between" data-testid={`budget-card-${budget.id}`}>
       <div>
-        <div className="flex items-start justify-between">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center shrink-0">
-              <Coins className="w-5 h-5" aria-hidden="true" />
-            </div>
-            <div className="min-w-0">
-              <h3 className="text-sm font-bold text-text-primary leading-tight truncate">{budget.name}</h3>
-              <div className="flex items-center gap-1.5 text-[11px] text-text-muted font-mono mt-0.5">
-                {/* Polesan Q-03: cakupan adalah nilai pasif, bukan
-                    tautan — warna teks sekunder, bukan aksen. */}
-                <span className="text-text-secondary font-semibold truncate">{scopeDisplay.label}</span>
-                <span className="shrink-0">•</span>
-                <span className="whitespace-nowrap shrink-0">{getPeriodLabel(budget.period)}</span>
-              </div>
+        {/* B-1673: lencana pindah ke baris sendiri di bawah judul.
+            Pola Q-02 lama (lencana sebaris judul) menekan judul
+            hingga 98px ("Anggaran D...") dan target hingga 30px
+            sehingga kartu-kartu tak dapat dibedakan; kini judul +
+            cakupan memakai lebar penuh kartu. */}
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-9 h-9 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center shrink-0">
+            <Coins className="w-5 h-5" aria-hidden="true" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <h3 className="text-sm font-bold text-text-primary leading-tight truncate">{budget.name}</h3>
+            <div className="flex items-center gap-1.5 text-[11px] text-text-muted font-mono mt-0.5">
+              {/* Polesan Q-03: cakupan adalah nilai pasif, bukan
+                  tautan — warna teks sekunder, bukan aksen. */}
+              <span className="text-text-secondary font-semibold truncate">{scopeDisplay.label}</span>
+              <span className="shrink-0">•</span>
+              <span className="whitespace-nowrap shrink-0">{getPeriodLabel(budget.period)}</span>
             </div>
           </div>
-          <div className="flex items-center gap-1.5 shrink-0">
-            {/* Reset Frequency Badge — Polesan Q-02: pil TIDAK boleh
-                menyusut/membungkus ("Setel/Ulang/Bulanan" 3 baris
-                menekan judul); satu baris penuh, judul yang truncate. */}
-            <span
-              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-medium bg-bg-surface-3/80 text-text-secondary border border-border/60 whitespace-nowrap shrink-0"
-              title={`Frekuensi siklus setel ulang: ${getPeriodLabel(budget.period)}`}
-            >
-              <CalendarClock className="w-3 h-3 text-accent-text" aria-hidden="true" />
-              <span>{getResetLabel(budget.period)}</span>
-            </span>
-            <Badge variant={pct > 90 ? 'error' : pct >= 70 ? 'warn' : 'success'}>
-              {pct}%
-            </Badge>
-          </div>
+        </div>
+        <div className="flex items-center gap-1.5 mt-2.5">
+          <span
+            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-mono font-medium bg-bg-surface-3/80 text-text-secondary border border-border/60 whitespace-nowrap shrink-0"
+            title={`Frekuensi siklus setel ulang: ${getPeriodLabel(budget.period)}`}
+          >
+            <CalendarClock className="w-3 h-3 text-accent-text" aria-hidden="true" />
+            <span>{getResetLabel(budget.period)}</span>
+          </span>
+          <Badge variant={pct > 90 ? 'error' : pct >= 70 ? 'warn' : 'success'}>
+            {pct}%
+          </Badge>
         </div>
 
         {/* Progress Bar Kuota Visual dengan Gradien Dinamis */}

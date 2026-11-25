@@ -78,7 +78,7 @@ describe('B-1628 W13-01 — grafik Observabilitas menyamai mekanisme Dasbor', ()
         warnaObs="#F26D6D"
       />,
     );
-    expect(container.textContent).toContain('35.00%');
+    expect(container.textContent).toContain('35,00%');
     expect(container.textContent).toContain('Tingkat Kesalahan');
   });
 

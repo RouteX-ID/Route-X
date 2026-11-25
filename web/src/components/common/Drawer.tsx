@@ -144,7 +144,7 @@ export const Drawer: React.FC<DrawerProps> = ({
             (wadah dialog menjadi flex penengah ber-padding, panel
             relatif selebar wadah, sudut membulat 20px (B-1636:
             radius dialog seragam), bingkai
-            penuh, tinggi leluasa dibatasi max-h-[90dvh] dengan gulir
+            penuh, tinggi leluasa dibatasi max-h-[85dvh] dengan gulir
             internal di area body, animasi zoom-in) — formulir provider
             yang berbentuk Modal dinilai Arpay "sangat bagus, presisi",
             sedangkan panel samping di ponsel adalah sumber cacat
@@ -166,14 +166,18 @@ export const Drawer: React.FC<DrawerProps> = ({
             dinamis yang terlihat, pola yang sama dengan Modal
             (max-h-[90dvh]); di desktop nilainya identik dengan h-full. */}
         <div
-          className={`fixed right-0 top-0 h-[100dvh] ${lebarKelas} bg-bg-drawer border-l border-border shadow-drawer flex flex-col min-h-0 animate-slide-in-right overflow-hidden max-sm:relative max-sm:w-full max-sm:h-auto max-sm:max-h-[90dvh] max-sm:rounded-[20px] max-sm:border max-sm:animate-zoom-in`}
+          className={`fixed right-0 top-0 h-[100dvh] ${lebarKelas} bg-bg-drawer border-l border-border shadow-drawer flex flex-col min-h-0 animate-slide-in-right overflow-hidden max-sm:relative max-sm:w-full max-sm:h-auto max-sm:max-h-[85dvh] max-sm:rounded-[20px] max-sm:border max-sm:animate-zoom-in`}
           onClick={(e) => e.stopPropagation()}
         >
             {/* Drawer Header */}
             <div className="flex items-start justify-between px-4 py-3.5 sm:px-6 sm:py-4 border-b border-border bg-bg-surface-1 flex-shrink-0">
               <div className="space-y-1 flex-1 min-w-0 pr-3 sm:pr-4">
                 <div className="flex items-center gap-3">
-                  <h2 id={titleId} className="text-sm sm:text-base font-semibold text-text-primary tracking-tight truncate">
+                  {/* B-1673: judul TIDAK lagi truncate — judul
+                      panjang (mis. "Cakupan Model & Provider yang
+                      Diizinkan") terpotong senyap tanpa elipsis di
+                      ponsel; kini membungkus rapi dua baris. */}
+                  <h2 id={titleId} className="text-sm sm:text-base font-semibold text-text-primary tracking-tight leading-snug">
                     {title}
                   </h2>
                 </div>
@@ -203,7 +207,11 @@ export const Drawer: React.FC<DrawerProps> = ({
             </div>
 
             {/* Drawer Body */}
-            <div className="p-4 pb-5 sm:p-6 overflow-y-auto overscroll-contain min-h-0 flex-1 space-y-4 sm:space-y-5 scrollbar-thin">
+            {/* B-1673: padding body diseragamkan p-4 (16px) di
+                ponsel — pb-5 lama memberi 20px bawah, menyimpang
+                dari Standar Tata Letak baris 7 (16px ponsel /
+                24px desktop). */}
+            <div className="p-4 sm:p-6 overflow-y-auto overscroll-contain min-h-0 flex-1 space-y-4 sm:space-y-5 scrollbar-thin">
               {children}
             </div>
 

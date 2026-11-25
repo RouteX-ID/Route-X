@@ -224,7 +224,7 @@ describe('B-1639 (render): halaman Client', () => {
     render(<Client />);
     // B-1640: wizard kini lipatan — buka lebih dulu.
     fireEvent.click(await screen.findByRole('button', { name: /Hubungkan Perangkat Baru/ }));
-    const input = await screen.findByPlaceholderText(/misalnya "Laptop Arpay"/);
+    const input = await screen.findByPlaceholderText(/misalnya "Laptop Pribadi"/);
     fireEvent.change(input, { target: { value: 'Laptop Arpay' } });
     fireEvent.click(screen.getByRole('button', { name: 'Buat Kunci Perangkat' }));
 

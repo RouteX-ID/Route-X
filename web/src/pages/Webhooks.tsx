@@ -398,7 +398,7 @@ export const Webhooks: React.FC = () => {
                     {wh.events.map((ev) => (
                       <span
                         key={ev}
-                        className="px-1.5 py-0.5 rounded-md bg-bg-surface-1 border border-border/50 font-mono text-[10px] text-text-secondary"
+                        className="px-1.5 py-0.5 rounded-md bg-bg-surface-1 border border-border/50 font-mono text-[11px] text-text-secondary"
                       >
                         {ev}
                       </span>
@@ -506,7 +506,7 @@ export const Webhooks: React.FC = () => {
                 onClick={() => setShowSecret(!showSecret)}
                 aria-pressed={showSecret}
                 aria-label={showSecret ? "Sembunyikan secret webhook" : "Tampilkan secret webhook"}
-                className="text-[11px] text-text-muted hover:text-white flex items-center gap-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
+                className="text-[11px] text-text-muted hover:text-white flex items-center gap-1 min-h-[28px] px-1 -my-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
               >
                 {showSecret ? (
                   <>
@@ -618,13 +618,13 @@ export const Webhooks: React.FC = () => {
                           type="button"
                           onClick={() => loadDeliveryDetails(d.id)}
                           aria-label={`Lihat detail pengiriman ${d.event}`}
-                          className="text-xs text-text-primary font-mono hover:text-accent-text hover:underline underline-offset-2 cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent rounded text-left"
+                          className="text-xs text-text-primary font-mono hover:text-accent-text hover:underline underline-offset-2 cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent rounded text-left inline-flex items-center min-h-[28px] py-1"
                         >
                           {d.event}
                         </button>
                       </div>
-                      <div className="text-[10px] text-text-muted mt-1">
-                        {formatTanggalWaktu(d.created_at)} • Att: {d.attempt_count} • HTTP {d.response_status_code || '-'}
+                      <div className="text-[11px] text-text-muted mt-1">
+                        {formatTanggalWaktu(d.created_at)} • Percobaan: {d.attempt_count} • HTTP {d.response_status_code || '-'}
                       </div>
                     </div>
                     <ChevronRight className="w-4 h-4 text-text-muted" />

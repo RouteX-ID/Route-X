@@ -18,7 +18,9 @@ describe('B-1667: CTA Tambah Parameter tidak ganda (pola B-1665)', () => {
 describe('B-1667: lantai padat 28px pada kontrol bernama', () => {
   it('CLIToolCard: salin perintah, Ubah, mode, dan input kunci berlantai 28px', () => {
     const s = baca('components/cli/CLIToolCard.tsx');
-    expect(s).toContain('min-w-[28px] min-h-[28px] inline-flex items-center justify-center');
+    // B-1673: tombol salin ikon di kotak perintah CLIToolCard
+    // DIHAPUS (satu kontrol salin per kartu) — asersi lantainya
+    // dicabut dari sini; penguncinya kini di b1673-paket-demo.spec.
     expect(s).toContain('gap-1 min-h-[28px] text-[11px] text-text-muted');
     expect(s.match(/min-h-\[28px\] rounded font-medium/g)).toHaveLength(3);
     expect(s).toContain('py-1 min-h-[28px] text-xs text-text-primary');

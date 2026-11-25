@@ -104,27 +104,63 @@ export const CLIApiKeyToolbar: React.FC<CLIApiKeyToolbarProps> = ({
           <span className="text-text-muted flex items-center gap-1 font-medium">
             <Key className="w-3 h-3 text-accent-text" /> Kunci Terdaftar di Sistem:
           </span>
-          {registeredKeys.map((k) => (
-            <button
-              key={k.id}
-              type="button"
-              onClick={() => {
-                if (k.raw_key) {
-                  handleKeyChange(k.raw_key);
-                  toast.success(`Kunci "${k.name}" dipilih dan diterapkan.`, 'Kunci Dipilih');
-                } else {
-                  toast.info(
-                    `Kunci "${k.name}" berstatus aktif (${k.masked_key}). Jika Anda memiliki salinan kunci mentah, tempelkan di kotak isian.`,
-                  );
+          {registeredKeys.map((k) => {
+            // B-1673: status kunci diturunkan dari data yang sama
+            // seperti halaman Client (status/revoked_at/enabled).
+            // Sebelumnya SEMUA kunci — termasuk yang sudah dicabut —
+            // tampil sebagai chip aktif dan toast mengklaimnya
+            // "berstatus aktif"; kini chip nonaktif redup + berlabel
+            // status dan kliknya menjelaskan keadaan sebenarnya.
+            const dicabut = k.status === 'revoked' || Boolean(k.revoked_at);
+            const nonaktif = !dicabut && !k.enabled;
+            const labelStatus = dicabut ? 'Dicabut' : nonaktif ? 'Nonaktif' : null;
+            return (
+              <button
+                key={k.id}
+                type="button"
+                onClick={() => {
+                  if (dicabut) {
+                    toast.info(
+                      `Kunci "${k.name}" sudah dicabut (${k.masked_key}) dan tidak dapat dipakai lagi. Pilih kunci lain yang masih aktif.`,
+                      'Kunci Sudah Dicabut',
+                    );
+                    return;
+                  }
+                  if (nonaktif) {
+                    toast.info(
+                      `Kunci "${k.name}" sedang nonaktif (${k.masked_key}). Aktifkan dulu di halaman Kunci API sebelum memakainya di sini.`,
+                      'Kunci Nonaktif',
+                    );
+                    return;
+                  }
+                  if (k.raw_key) {
+                    handleKeyChange(k.raw_key);
+                    toast.success(`Kunci "${k.name}" dipilih dan diterapkan.`, 'Kunci Dipilih');
+                  } else {
+                    toast.info(
+                      `Kunci "${k.name}" berstatus aktif (${k.masked_key}). Jika Anda memiliki salinan kunci mentah, tempelkan di kotak isian.`,
+                    );
+                  }
+                }}
+                className={`px-2.5 py-0.5 min-h-[28px] rounded text-[11px] font-mono border transition-colors flex items-center gap-1 ${
+                  labelStatus
+                    ? 'bg-bg-surface-2/50 text-text-muted border-border/60 hover:text-text-secondary'
+                    : 'bg-bg-surface-2 hover:bg-bg-surface-3 text-text-secondary hover:text-white border-border'
+                }`}
+                title={
+                  labelStatus
+                    ? `Kunci ${k.name} berstatus ${labelStatus.toLowerCase()}`
+                    : `Gunakan kunci ${k.name}`
                 }
-              }}
-              className="px-2.5 py-0.5 min-h-[28px] rounded text-[11px] font-mono bg-bg-surface-2 hover:bg-bg-surface-3 text-text-secondary hover:text-white border border-border transition-colors flex items-center gap-1"
-              title={`Gunakan kunci ${k.name}`}
-            >
-              <span className="text-text-primary font-medium">{k.name}</span>
-              <span className="text-text-secondary">({k.masked_key})</span>
-            </button>
-          ))}
+              >
+                <span className="text-text-primary font-medium">{k.name}</span>
+                <span className="text-text-secondary">({k.masked_key})</span>
+                {labelStatus && (
+                  <span className="font-sans font-semibold text-red-300/90">· {labelStatus}</span>
+                )}
+              </button>
+            );
+          })}
         </div>
       )}
     </div>

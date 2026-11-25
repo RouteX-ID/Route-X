@@ -137,7 +137,7 @@ export class PageErrorBoundary extends Component<Props, State> {
                 )}
               </button>
               {this.state.showDetails && (
-                <pre className="mt-2 text-[10px] text-text-muted font-mono max-h-36 overflow-y-auto p-2.5 bg-black/40 rounded-lg border border-white/[0.06] whitespace-pre-wrap">
+                <pre className="mt-2 text-[11px] text-text-muted font-mono max-h-36 overflow-y-auto p-2.5 bg-black/40 rounded-lg border border-white/[0.06] whitespace-pre-wrap">
                   {this.state.error.stack}
                 </pre>
               )}

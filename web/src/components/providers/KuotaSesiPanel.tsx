@@ -78,10 +78,10 @@ const BarisBucket: React.FC<{ bucket: KuotaBucket; sekarang: number }> = ({ buck
         <span className="text-text-secondary truncate flex items-center gap-1.5 min-w-0">
           <span className="truncate">{label}</span>
           {bucket.window && (
-            <span className="text-[10px] text-text-muted font-mono shrink-0">{bucket.window}</span>
+            <span className="text-[11px] text-text-muted font-mono shrink-0">{bucket.window}</span>
           )}
           {bucket.disabled && (
-            <span className="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase bg-bg-surface-2 text-text-muted border border-border shrink-0">
+            <span className="px-1.5 py-0.5 rounded text-[11px] font-bold uppercase bg-bg-surface-2 text-text-muted border border-border shrink-0">
               Nonaktif
             </span>
           )}

@@ -18,6 +18,7 @@ import {
   ArrowRight,
   Sparkles,
   CornerDownLeft,
+  X,
 } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
 import { copyTextToClipboard } from '../../utils/clipboard';
@@ -431,10 +432,22 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                 setQuery(e.target.value);
                 setSelectedIndex(0);
               }}
-              className="input-ringkas flex-1 bg-transparent border-none text-xs sm:text-sm text-text-primary placeholder:text-text-muted focus:outline-none font-sans"
+              className="input-ringkas flex-1 min-w-0 min-h-[28px] py-1 bg-transparent border-none text-xs sm:text-sm text-text-primary placeholder:text-text-muted focus:outline-none font-sans"
             />
             {/* B-1522: chip petunjuk "ESC" di sini DIBUANG bersama
                 hilangnya fitur Escape dari seluruh aplikasi. */}
+            {/* B-1673: tombol tutup X — sejak Escape dihapus
+                (B-1522), palet adalah satu-satunya overlay tanpa
+                jalan tutup yang terlihat di layar sentuh; X ini
+                sejajar pola Modal/Drawer (44px). */}
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Tutup palet perintah"
+              className="shrink-0 -mr-2 min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-text-muted hover:text-white hover:bg-bg-surface-2/80 border border-transparent hover:border-border transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              <X className="w-4 h-4" aria-hidden="true" />
+            </button>
           </div>
 
           {/* B-970: pengumum live sopan jumlah hasil pencarian —
@@ -546,7 +559,10 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           </div>
 
           {/* Footer toolbar */}
-          <div className="px-4 py-2.5 border-t border-border flex items-center justify-between text-[11px] text-text-muted font-mono">
+          {/* B-1673: flex-wrap + gap — blok petunjuk kiri dan label
+              kanan dulu bertabrakan persis (celah 0px) di ponsel
+              hingga terbaca menyatu ("JalankanPalet Perintah"). */}
+          <div className="px-4 py-2.5 border-t border-border flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] text-text-muted font-mono">
             <div className="flex items-center gap-3">
               <span className="flex items-center gap-1">
                 <kbd className="px-1 py-0.5 bg-bg-surface-1 border border-border/80 rounded text-[11px]" aria-hidden="true">↑</kbd>

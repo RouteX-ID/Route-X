@@ -328,7 +328,7 @@ export const CreateAPIKeyDrawer: React.FC<CreateAPIKeyDrawerProps> = ({
                 aria-describedby={galatBatas ? 'key-batas-galat' : undefined}
                 className="w-full px-3 py-2 bg-bg-surface border border-border rounded-nav text-text-primary font-mono"
               />
-              <span className="text-[10px] text-text-muted block mt-0.5">0 = Tanpa Batas</span>
+              <span className="text-[11px] text-text-muted block mt-0.5">0 = Tanpa Batas</span>
             </div>
 
             <div>
@@ -346,7 +346,7 @@ export const CreateAPIKeyDrawer: React.FC<CreateAPIKeyDrawerProps> = ({
                 aria-describedby={galatBatas ? 'key-batas-galat' : undefined}
                 className="w-full px-3 py-2 bg-bg-surface border border-border rounded-nav text-text-primary font-mono"
               />
-              <span className="text-[10px] text-text-muted block mt-0.5">0 = Tanpa Batas</span>
+              <span className="text-[11px] text-text-muted block mt-0.5">0 = Tanpa Batas</span>
             </div>
           </div>
           {/* B-812: galat batas adalah galat pasangan RPM+TPM — pesan

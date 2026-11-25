@@ -11,7 +11,7 @@ import {
   FlaskConical,
   ArrowRight,
   Shield,
-  Zap,
+
   AlertTriangle,
 } from 'lucide-react';
 import { ProviderBrandIcon } from './ProviderIcons';
@@ -88,8 +88,11 @@ export const ProviderCard: React.FC<ProviderCardProps> = ({
     // sendiri (bg-surface-1/40 + border/60) — per provider, bukan
     // satu box bersama untuk daftar.
     <div className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5 flex flex-col gap-3" data-testid={`provider-card-${p.name}`}>
-      {/* Baris identitas: ikon, nama, status */}
-      <div className="flex items-center gap-3 min-w-0">
+      {/* Baris identitas: ikon, nama, status.
+          B-1673: flex-wrap + min-w nama — di ponsel grup status
+          (sakelar + titik status berlatensi) membungkus ke baris
+          sendiri alih-alih menekan nama hingga 68px ("penyedi..."). */}
+      <div className="flex items-center gap-3 min-w-0 flex-wrap">
         <button
           type="button"
           onClick={() => onOpenDrawer(p, 'settings')}
@@ -115,7 +118,7 @@ export const ProviderCard: React.FC<ProviderCardProps> = ({
           </span>
         </button>
 
-        <div className="flex-1 min-w-0">
+        <div className="flex-1 min-w-[140px]">
           <div className="flex items-center gap-2">
             <h3 className="font-semibold text-text-primary text-sm sm:text-base truncate" title={p.display_name || p.name}>
               {p.display_name || p.name}
@@ -134,21 +137,14 @@ export const ProviderCard: React.FC<ProviderCardProps> = ({
             {!(isCustom && (p.kind === 'custom' || p.kind === 'manual')) && (
               <span className="truncate">{p.kind}</span>
             )}
-            {p.last_latency_ms != null && p.last_latency_ms > 0 && (
-              <>
-                {!(isCustom && (p.kind === 'custom' || p.kind === 'manual')) && (
-                  <span className="text-border" aria-hidden="true">•</span>
-                )}
-                <span className="text-text-secondary font-medium flex items-center gap-0.5">
-                  <Zap className="w-3 h-3" aria-hidden="true" />
-                  {p.last_latency_ms}ms
-                </span>
-              </>
-            )}
+            {/* B-1673: latensi TIDAK lagi tampil di sini — dulu
+                tampil dua kali per kartu (di samping kind dan di
+                StatusDot); satu-satunya pembawa latensi kini
+                StatusDot di grup kanan. */}
           </div>
         </div>
 
-        <div className="flex items-center gap-3 flex-shrink-0">
+        <div className="flex items-center gap-3 flex-shrink-0 ml-auto">
           <Toggle
             checked={p.enabled}
             disabled={isToggling}
@@ -261,7 +257,7 @@ export const ProviderCard: React.FC<ProviderCardProps> = ({
             className="min-h-[44px] sm:min-h-[36px] text-xs font-semibold"
             aria-label={`Kelola model dan akun provider ${p.display_name || p.name}`}
           >
-            Kelola &amp; Akun &rarr;
+            Kelola &amp; Akun
           </Button>
         </span>
       </div>

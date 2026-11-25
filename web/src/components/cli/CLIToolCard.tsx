@@ -182,25 +182,17 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
           </p>
         )}
 
-        {/* Box Command 1-Baris Siap Salin di Kartu Muka */}
+        {/* Box Command 1-Baris Siap Salin di Kartu Muka.
+            B-1673: kotak ini TANPA tombol salin sendiri — dulu ada
+            dua kontrol salin untuk cuplikan yang sama (ikon di kotak
+            ini + tombol "Salin" di bar aksi bawah); satu-satunya
+            kontrol salin kini tombol berlabel di bar aksi
+            (aria-label dinamis B-1669). Teks tetap select-all. */}
         {!tidakDidukung && punyaSnippet && (
         <div className="bg-bg-surface-2 p-2.5 rounded-inner border border-border flex items-center justify-between text-xs font-mono">
           <span className="truncate pr-2 text-text-secondary select-all font-mono">
             {completeSnippet.split('\n')[0] || `export ${tool.env_var_api_key || 'API_KEY'}=...`}
           </span>
-          <button
-            type="button"
-            onClick={() => onCopy(completeSnippet, `snippet-${tool.id}`)}
-            className="p-1 min-w-[28px] min-h-[28px] inline-flex items-center justify-center rounded text-text-muted hover:text-white hover:bg-bg-surface-3 transition-colors cursor-pointer shrink-0"
-            title="Salin perintah lengkap"
-            aria-label={`Salin perintah untuk ${tool.name}`}
-          >
-            {copiedKey === `snippet-${tool.id}` ? (
-              <Check className="w-3.5 h-3.5 text-accent-text" />
-            ) : (
-              <Copy className="w-3.5 h-3.5" />
-            )}
-          </button>
         </div>
         )}
 

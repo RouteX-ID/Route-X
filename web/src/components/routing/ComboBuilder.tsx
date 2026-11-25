@@ -176,7 +176,7 @@ export const ComboBuilder: React.FC<ComboBuilderProps> = ({
               )}
               <span>Visualisasi Distribusi &amp; Probabilitas</span>
             </span>
-            <span className="text-[10px] font-mono text-text-muted">
+            <span className="text-[11px] font-mono text-text-muted">
               Anggaran: {value.attempts} percobaan
             </span>
           </div>
@@ -204,7 +204,7 @@ export const ComboBuilder: React.FC<ComboBuilderProps> = ({
                 ))}
               </div>
               {validModelsCount > 0 ? (
-                <div className="flex items-center justify-between text-[10px] font-mono text-text-muted">
+                <div className="flex items-center justify-between text-[11px] font-mono text-text-muted">
                   <span>Pembagian Rata Beban:</span>
                   {/* Polesan Q-03: nilai statis, bukan tautan — teks utama. */}
                   <span className="text-text-primary font-semibold">~{equalPercent} per model</span>
@@ -213,7 +213,7 @@ export const ComboBuilder: React.FC<ComboBuilderProps> = ({
                 // B-652: belum ada model valid — jangan render
                 // "~0% per model" (keadaan belum terkonfigurasi
                 // menyamar sebagai nilai terukur).
-                <p className="text-[10px] font-mono text-text-muted">
+                <p className="text-[11px] font-mono text-text-muted">
                   Belum ada model terpilih — distribusi belum terbentuk.
                 </p>
               )}
@@ -238,7 +238,7 @@ export const ComboBuilder: React.FC<ComboBuilderProps> = ({
                   return (
                     <React.Fragment key={i}>
                       {i > 0 && <ArrowRight className="w-3 h-3 text-text-muted shrink-0" aria-hidden="true" />}
-                      <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-medium truncate max-w-[140px] ${
+                      <span className={`px-2 py-0.5 rounded text-[11px] font-mono font-medium truncate max-w-[140px] ${
                         i === 0
                           ? 'bg-accent/20 text-status-info border border-status-info/40'
                           : 'bg-bg-surface text-text-secondary border border-border'
@@ -249,7 +249,7 @@ export const ComboBuilder: React.FC<ComboBuilderProps> = ({
                   );
                 })}
               </div>
-              <div className="flex items-center justify-between text-[10px] text-text-muted font-sans">
+              <div className="flex items-center justify-between text-[11px] text-text-muted font-sans">
                 <span className="flex items-center gap-1 text-status-info">
                   <ShieldCheck className="w-3 h-3" aria-hidden="true" /> Tier 1 Utama
                 </span>

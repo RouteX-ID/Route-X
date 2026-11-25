@@ -100,13 +100,17 @@ const buatRequest = (overrides: Partial<RequestLog>): RequestLog => ({
 });
 
 describe('V-02 — lencana SSE tidak menimpa latensi baris streaming', () => {
-  it('sumber: span nama model min-w-0 tanpa shrink-0 (w-24 + truncate dipertahankan)', () => {
+  // SUPERSESI B-1673: lebar tetap w-24 diganti flex-1 (nama tertekan
+  // 19px di panel sempit); niat V-02 — nama menyusut lebih dulu,
+  // lencana tidak menimpa latensi — dipertahankan asersi di bawah.
+  it('sumber: span nama model flex-1 + min-w-0 tanpa shrink-0 (truncate dipertahankan)', () => {
     const barisModel = sumberFeed
       .split('\n')
-      .find((b) => b.includes('truncate') && b.includes('w-24') && b.includes('className'));
+      .find((b) => b.includes('truncate') && b.includes('flex-1') && b.includes('className'));
     expect(barisModel).toBeDefined();
     expect(barisModel!).toContain('min-w-0');
     expect(barisModel!).not.toContain('shrink-0');
+    expect(barisModel!).not.toContain('w-24');
   });
 
   it('render: nama model baris streaming bisa menyusut, title penuh utuh', () => {
@@ -123,18 +127,24 @@ describe('V-02 — lencana SSE tidak menimpa latensi baris streaming', () => {
     expect(kelas(spanModel!)).toContain('min-w-0');
     expect(kelas(spanModel!)).not.toContain('shrink-0');
     expect(kelas(spanModel!)).toContain('truncate');
-    expect(kelas(spanModel!)).toContain('w-24');
+    expect(kelas(spanModel!)).toContain('flex-1');
+    expect(kelas(spanModel!)).not.toContain('w-24');
   });
 
-  it('penjaga: lencana SSE tetap di slot tetapnya dan latensi tampil', () => {
+  it('penjaga: lencana SSE di aliran fleksibel (bukan slot lebar tetap) dan latensi tampil', () => {
     render(
       <LiveRequestsFeed
         recentRequests={[buatRequest({ is_stream: true })]}
         onNavigate={vi.fn()}
-      />,
+      />
     );
     const lencana = screen.getByText('SSE');
-    expect(kelas(lencana.parentElement!)).toContain('w-[34px]');
+    // B-1673: pembungkus lencana kini inline-flex shrink-0 tanpa
+    // lebar tetap — lencana berada di aliran normal sehingga tidak
+    // menimpa latensi (niat V-02) dan tidak memakan ruang saat
+    // baris bukan streaming.
+    expect(kelas(lencana.parentElement!)).toContain('shrink-0');
+    expect(kelas(lencana.parentElement!)).not.toContain('w-[34px]');
     expect(screen.getByText('9ms')).toBeInTheDocument();
   });
 

@@ -1,0 +1,201 @@
+// B-1673 — spec pengunci Paket Perbaikan Tinjauan Demo (temuan
+// tinjauan menyeluruh agy di Issue #20 atas preview berdata demo,
+// terverifikasi induk ke kode main 786aa515). Setiap asersi
+// menyatakan perilaku LAMA sudah tiada dan perilaku BARU terkunci
+// pada berkas produksi.
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { resolve, join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+const AKAR = resolve(__dirname);
+const baca = (rel: string) => readFileSync(resolve(AKAR, rel), 'utf8');
+
+describe('B-1673: keterbacaan data (pemotongan & perusakan teks)', () => {
+  it('ProviderHealthMatrix: tanpa capitalize perusak satuan, satuan waktu "dtk"', () => {
+    const s = baca('components/dashboard/ProviderHealthMatrix.tsx');
+    expect(s).not.toContain('font-mono capitalize');
+    expect(s).toContain("} dtk`");
+    expect(s).not.toContain("}s` : '30s'");
+  });
+
+  it('BudgetCard: lencana di baris sendiri, fon lencana 11px', () => {
+    const s = baca('components/budgets/BudgetCard.tsx');
+    expect(s).toContain('flex items-center gap-1.5 mt-2.5');
+    expect(s).not.toContain('rounded-full text-[10px]');
+  });
+
+  it('LiveRequestsFeed: nama model flex-1, slot SSE kondisional, token hanya >= lg', () => {
+    const s = baca('components/dashboard/LiveRequestsFeed.tsx');
+    expect(s).toContain('flex-1 min-w-0');
+    expect(s).not.toContain('w-24 min-w-0');
+    expect(s).not.toContain('inline-flex w-[34px] shrink-0');
+    expect(s).toContain('hidden lg:inline');
+  });
+
+  it('ProviderCard: latensi tunggal (StatusDot), tanpa panah literal, kepala membungkus', () => {
+    const s = baca('components/providers/ProviderCard.tsx');
+    expect(s).not.toContain('Kelola &amp; Akun &rarr;');
+    expect(s).not.toContain('{p.last_latency_ms}ms');
+    expect(s).toContain('flex-wrap');
+    expect(s).toContain('min-w-[140px]');
+  });
+
+  it('Drawer: judul membungkus (tanpa truncate), body p-4 rata, sheet ponsel 85dvh', () => {
+    const s = baca('components/common/Drawer.tsx');
+    expect(s).not.toContain('tracking-tight truncate');
+    expect(s).toContain('tracking-tight leading-snug');
+    expect(s).not.toContain('p-4 pb-5 sm:p-6');
+    expect(s).toContain('p-4 sm:p-6');
+    expect(s).not.toContain('max-sm:max-h-[90dvh]');
+    expect(s).toContain('max-sm:max-h-[85dvh]');
+  });
+
+  it('APIKeyScopeDrawer: footer bertumpuk di ponsel, tombol simpan tidak membungkus', () => {
+    const s = baca('components/apikeys/APIKeyScopeDrawer.tsx');
+    expect(s).toContain('flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between');
+    expect(s).toContain('font-semibold whitespace-nowrap');
+  });
+
+  it('SettingsTab egress: label ubin Direct tidak truncate', () => {
+    const s = baca('components/providers/SettingsTab.tsx');
+    expect(s).not.toContain('font-bold text-text-primary truncate">Direct');
+    expect(s).toContain('font-bold text-text-primary leading-tight">Direct');
+  });
+
+  it('BackupTab: teks status cadangan tidak truncate', () => {
+    const s = baca('components/settings/BackupTab.tsx');
+    expect(s).not.toContain('font-mono mt-0.5 truncate block');
+  });
+
+  it('QuickStartGuide: tab kode berpetunjuk gulir di ponsel + contoh kunci placeholder', () => {
+    const s = baca('components/dashboard/QuickStartGuide.tsx');
+    expect(s).toContain('bg-gradient-to-l from-bg-surface-1 to-transparent sm:hidden');
+    expect(s).not.toContain('rx_live_secret_key');
+    expect(s).toContain('<KUNCI_API_ROUTEX_ANDA>');
+  });
+});
+
+describe('B-1673: logika tampilan jujur', () => {
+  it('CLIApiKeyToolbar: chip sadar status — kunci dicabut/nonaktif tidak diklaim aktif', () => {
+    const s = baca('components/cli/CLIApiKeyToolbar.tsx');
+    expect(s).toContain("k.status === 'revoked' || Boolean(k.revoked_at)");
+    expect(s).toContain('sudah dicabut');
+    expect(s).toContain('· {labelStatus}');
+  });
+
+  it('Client: kartu Dicabut tanpa aksi kunci hidup, aksi terminal bernama Hapus Permanen', () => {
+    const s = baca('pages/Client.tsx');
+    expect(s).toContain("status !== 'Dicabut'");
+    expect(s).toContain("status === 'Dicabut' ? 'Hapus Permanen' : 'Cabut'");
+    expect(s).toContain('Hapus Permanen Kunci Klien?');
+    expect(s).not.toContain('Laptop Arpay');
+    expect(s).toContain('Laptop Pribadi');
+  });
+
+  it('AdvancedSettingsTab: rujukan Setelan Terkelola kondisional pada keberadaan seksinya', () => {
+    const s = baca('components/settings/AdvancedSettingsTab.tsx');
+    expect(s).toContain('managedSettings.length > 0');
+    expect(s).toContain("' yang tampil terkunci di bagian Setelan Terkelola di bawah.'");
+  });
+
+  it('RequestTableRow: affordance Detail selalu terlihat redup', () => {
+    const s = baca('components/requests/RequestTableRow.tsx');
+    expect(s).toContain('opacity-60 group-hover:opacity-100');
+    expect(s).not.toContain('opacity-0 group-hover:opacity-100');
+  });
+});
+
+describe('B-1673: aksi ganda setara dihapus (keluarga B-1672)', () => {
+  it('CLIToolCard: tepat satu kontrol salin cuplikan per kartu', () => {
+    const s = baca('components/cli/CLIToolCard.tsx');
+    expect(s.match(/onCopy\(completeSnippet/g)).toHaveLength(1);
+  });
+
+  it('Egress: CTA header digerbang pola B-1665', () => {
+    const s = baca('pages/Egress.tsx');
+    expect(s).toContain('pools.length > 0 || (!isLoading && loadError != null)');
+  });
+
+  it('RoutingRules: CTA header digerbang pola B-1665', () => {
+    const s = baca('pages/RoutingRules.tsx');
+    expect(s).toContain('rules.length > 0 || (!isRulesLoading && rulesError != null)');
+  });
+});
+
+describe('B-1673: format & bahasa (di luar keluarga keputusan B-1670)', () => {
+  it('Observability: desimal koma id-ID, tanpa toFixed persen/throughput', () => {
+    const s = baca('pages/Observability.tsx');
+    expect(s).toContain('formatPersen(errorRate, 2)');
+    expect(s).toContain('formatDesimal(avgThroughputRps, 2)');
+    expect(s).not.toContain('errorRate.toFixed(2)');
+    expect(s).not.toContain('avgThroughputRps.toFixed(2)');
+  });
+
+  it('CacheTab: "Kena Cache" selaras, desimal koma', () => {
+    const s = baca('components/settings/CacheTab.tsx');
+    expect(s).toContain('Kena Cache (Hemat Biaya)');
+    expect(s).not.toContain('Hit Cache (Hemat Biaya)');
+    expect(s).not.toContain('(n / 60).toFixed(1)');
+  });
+
+  it('Webhooks: "Percobaan:" menggantikan "Att:"', () => {
+    const s = baca('pages/Webhooks.tsx');
+    expect(s).toContain('Percobaan: {d.attempt_count}');
+    expect(s).not.toContain('Att: {d.attempt_count}');
+  });
+
+  it('RequestInspectorModal: "Pemutus sirkuit" konsisten + label jejak berbahasa Indonesia', () => {
+    const s = baca('components/requests/RequestInspectorModal.tsx');
+    expect(s).toContain("'Pemutus sirkuit terbuka'");
+    expect(s).not.toContain('Pemutus arus');
+    expect(s).toContain('Jejak Latensi Inferensi');
+    expect(s).not.toContain('Waterfall Latensi Inferensi');
+  });
+
+  it('DomainTab: "Kecocokan DNS:" menggantikan "DNS Match:"', () => {
+    const s = baca('components/settings/DomainTab.tsx');
+    expect(s).toContain('Kecocokan DNS:');
+    expect(s).not.toContain('DNS Match:');
+  });
+
+  // CATATAN B-1673: penghapusan nomor tiket (B-149)/(B-154) dari
+  // deskripsi katalog DITUNDA — penanda itu terkunci sengaja oleh
+  // TestDeskripsiPenandaJujurTahap3 (Go) sebagai penanda jujur
+  // asal-usul peringatan daemon/store; mencabutnya berarti
+  // melemahkan kunci yang disengaja = keputusan pemilik, dicatat
+  // di B-1673 sebagai butir tertunda, bukan dikerjakan diam-diam.
+});
+
+describe('B-1673: standar terukur (fon >= 11px, sentuh >= 28px, palet)', () => {
+  it('tidak ada lagi text-[10px] pada seluruh berkas produksi .tsx', () => {
+    const langgar: string[] = [];
+    const telusuri = (dir: string) => {
+      for (const nama of readdirSync(dir)) {
+        const p = join(dir, nama);
+        if (statSync(p).isDirectory()) {
+          telusuri(p);
+        } else if (nama.endsWith('.tsx') && !nama.includes('.spec.')) {
+          if (readFileSync(p, 'utf8').includes('text-[10px]')) langgar.push(p);
+        }
+      }
+    };
+    telusuri(AKAR);
+    expect(langgar).toEqual([]);
+  });
+
+  it('CommandPalette: tombol tutup X + input berlantai 28px + footer membungkus bercelah', () => {
+    const s = baca('components/layout/CommandPalette.tsx');
+    expect(s).toContain('aria-label="Tutup palet perintah"');
+    expect(s).toContain('min-h-[28px] py-1');
+    expect(s).toContain('flex flex-wrap items-center justify-between gap-x-3 gap-y-1');
+  });
+
+  it('target sentuh bernama berlantai 28px', () => {
+    expect(baca('pages/Users.tsx')).toContain('min-w-[28px] min-h-[28px] inline-flex items-center justify-center');
+    expect(baca('pages/Webhooks.tsx')).toContain('min-h-[28px] py-1');
+    expect(baca('components/egress/CloudProvisionDrawer.tsx')).toContain(
+      'min-w-[28px] min-h-[28px] inline-flex items-center justify-center',
+    );
+    expect(baca('components/providers/CreateProviderModal.tsx')).toContain('min-h-[28px] px-1 -my-1');
+  });
+});

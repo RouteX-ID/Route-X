@@ -134,7 +134,7 @@ export const Login: React.FC = () => {
                 <h1 className="text-xl font-bold text-text-primary tracking-tight leading-tight">
                   Route-X
                 </h1>
-                <span className="text-[10px] font-mono font-medium px-2 py-0.5 rounded-full bg-accent/10 text-accent-text border border-accent/30">
+                <span className="text-[11px] font-mono font-medium px-2 py-0.5 rounded-full bg-accent/10 text-accent-text border border-accent/30">
                   Gateway
                 </span>
               </div>
@@ -152,13 +152,13 @@ export const Login: React.FC = () => {
                   <Sparkles className="w-3.5 h-3.5 text-accent-text" aria-hidden="true" />
                   <span>Instalasi Baru</span>
                 </div>
-                <span className="text-[10px] uppercase font-mono font-semibold px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-300 border border-amber-500/30">
+                <span className="text-[11px] uppercase font-mono font-semibold px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-300 border border-amber-500/30">
                   Setup Awal
                 </span>
               </div>
 
               <p className="text-[11px] text-text-secondary leading-relaxed">
-                Akun admin pertama memakai kredensial awal. Masuk dengan email di bawah, lalu ambil kata sandi awal dari berkas <code className="px-1 py-0.5 rounded bg-bg-base/90 text-accent-text font-mono text-[10px]">.env</code> atau perintah <code className="px-1 py-0.5 rounded bg-bg-base/90 text-accent-text font-mono text-[10px]">routex-rotate</code>.
+                Akun admin pertama memakai kredensial awal. Masuk dengan email di bawah, lalu ambil kata sandi awal dari berkas <code className="px-1 py-0.5 rounded bg-bg-base/90 text-accent-text font-mono text-[11px]">.env</code> atau perintah <code className="px-1 py-0.5 rounded bg-bg-base/90 text-accent-text font-mono text-[11px]">routex-rotate</code>.
               </p>
 
               {/* 1-Klik Salin & Isi Email Admin */}
@@ -178,7 +178,7 @@ export const Login: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => handleCopyEmail(setupHint.default_email!)}
-                    className="inline-flex items-center gap-1 px-2 py-1 rounded bg-bg-surface-2 hover:bg-bg-surface-3 border border-border text-[10px] text-accent-text hover:text-white transition-all active:scale-95 cursor-pointer shrink-0 ml-2"
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded bg-bg-surface-2 hover:bg-bg-surface-3 border border-border text-[11px] text-accent-text hover:text-white transition-all active:scale-95 cursor-pointer shrink-0 ml-2"
                     aria-label="Salin dan isi email otomatis"
                   >
                     {copiedEmail ? (
@@ -196,7 +196,7 @@ export const Login: React.FC = () => {
                 )}
               </div>
 
-              <div className="flex items-start gap-1.5 text-[10px] text-text-muted leading-tight pt-0.5">
+              <div className="flex items-start gap-1.5 text-[11px] text-text-muted leading-tight pt-0.5">
                 <Info className="w-3 h-3 shrink-0 mt-0.5 text-accent-text" aria-hidden="true" />
                 <span>Kata sandi tidak disajikan di antarmuka ini demi keamanan instance.</span>
               </div>
@@ -359,7 +359,7 @@ export const Login: React.FC = () => {
               <ShieldCheck className="w-3.5 h-3.5 text-accent-text" aria-hidden="true" />
               <span>Kata sandi ter-hash aman</span>
             </div>
-            <span className="font-mono text-[10px] text-text-muted">{APP_VERSION}</span>
+            <span className="font-mono text-[11px] text-text-muted">{APP_VERSION}</span>
           </div>
         </div>
       </div>

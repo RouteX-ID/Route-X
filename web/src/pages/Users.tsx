@@ -806,7 +806,7 @@ export const UsersPage: React.FC = () => {
                 type="button"
                 onClick={() => setShowNewUserPassword(!showNewUserPassword)}
                 aria-pressed={showNewUserPassword}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-muted hover:text-white p-1 cursor-pointer"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-text-muted hover:text-white p-1.5 min-w-[28px] min-h-[28px] inline-flex items-center justify-center cursor-pointer"
                 aria-label={showNewUserPassword ? 'Sembunyikan kata sandi' : 'Lihat kata sandi'}
               >
                 {showNewUserPassword ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
@@ -1009,7 +1009,7 @@ export const UsersPage: React.FC = () => {
                     type="button"
                     onClick={() => setShowResetPassword(!showResetPassword)}
                     aria-pressed={showResetPassword}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-muted hover:text-white p-1"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-text-muted hover:text-white p-1.5 min-w-[28px] min-h-[28px] inline-flex items-center justify-center"
                     aria-label={showResetPassword ? 'Sembunyikan kata sandi' : 'Lihat kata sandi'}
                   >
                     {showResetPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}

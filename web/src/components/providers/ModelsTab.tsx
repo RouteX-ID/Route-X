@@ -160,8 +160,8 @@ export const ModelsTab: React.FC<ModelsTabProps> = ({
                     aria-hidden="true"
                   />
                   <span className="font-mono text-xs sm:text-sm font-bold text-text-primary truncate min-w-0 flex-1" title={model.upstream_model_name}>{model.upstream_model_name}</span>
-                  <span className="hidden md:inline px-1.5 py-0.5 text-[10px] rounded bg-bg-surface-1 text-text-secondary border border-border font-mono flex-shrink-0">{brand}</span>
-                  <span className="hidden sm:inline px-1.5 py-0.5 text-[10px] rounded bg-accent/10 text-status-info border border-status-info/20 font-mono flex-shrink-0">{context}</span>
+                  <span className="hidden md:inline px-1.5 py-0.5 text-[11px] rounded bg-bg-surface-1 text-text-secondary border border-border font-mono flex-shrink-0">{brand}</span>
+                  <span className="hidden sm:inline px-1.5 py-0.5 text-[11px] rounded bg-accent/10 text-status-info border border-status-info/20 font-mono flex-shrink-0">{context}</span>
                   <button
                     type="button"
                     onClick={() => void copyWithFeedback(model.upstream_model_name, `Model ID "${model.upstream_model_name}" disalin`, () => tandaiTersalinModel(model.id))}
@@ -207,7 +207,7 @@ export const ModelsTab: React.FC<ModelsTabProps> = ({
                       {testResult.ok ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 flex-shrink-0" aria-hidden="true" /> : <AlertTriangle className="w-3.5 h-3.5 text-red-400 flex-shrink-0" aria-hidden="true" />}
                       <span className="truncate">{testResult.ok ? 'Uji ok' : 'Uji gagal'}{testResult.latency_ms > 0 && ` · ${testResult.latency_ms} ms`}</span>
                     </span>
-                    <span className="opacity-70 font-mono flex-shrink-0 text-[10px]">{testResult.timestamp}</span>
+                    <span className="opacity-70 font-mono flex-shrink-0 text-[11px]">{testResult.timestamp}</span>
                   </div>
                 )}
               </div>

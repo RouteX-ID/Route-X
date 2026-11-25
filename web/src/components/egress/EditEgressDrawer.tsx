@@ -193,7 +193,7 @@ export const EditEgressDrawer: React.FC<EditEgressDrawerProps> = ({
               type="button"
               onClick={() => setShowProxyUrl(!showProxyUrl)}
               aria-pressed={showProxyUrl}
-              className="text-[11px] text-text-muted hover:text-white flex items-center gap-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
+              className="text-[11px] text-text-muted hover:text-white flex items-center gap-1 min-h-[28px] px-1 -my-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
             >
               {showProxyUrl ? (
                 <>

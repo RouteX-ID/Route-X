@@ -125,19 +125,24 @@ export const LiveRequestsFeed: React.FC<LiveRequestsFeedProps> = ({
                         cukup (kesejajaran P-13 utuh), tetapi nama
                         menyusut lebih dulu saat panel terdesak
                         agar slot SSE tidak menimpa latensi. */}
+                    {/* B-1673: nama model kini flex-1 (bukan w-24
+                        tetap) dan slot SSE hanya dirender saat
+                        streaming — sebelumnya panel sempit menekan
+                        nama model hingga 19px ("d...") karena slot
+                        kosong 34px + meta kanan memakan ruang. */}
                     <span
-                      className="font-mono text-xs text-text-primary truncate group-hover:text-white transition-colors w-24 min-w-0"
+                      className="font-mono text-xs text-text-primary truncate group-hover:text-white transition-colors flex-1 min-w-0"
                       title={labelModel(req.requested_model || req.model_id)}
                     >
                       {labelModel(req.requested_model || req.model_id)}
                     </span>
-                    <span className="inline-flex w-[34px] shrink-0">
-                      {req.is_stream && (
+                    {req.is_stream && (
+                      <span className="inline-flex shrink-0">
                         <span className="text-[11px] font-mono px-1.5 py-0.5 rounded text-accent-text bg-bg-surface-3 border border-border/50 shrink-0">
                           SSE
                         </span>
-                      )}
-                    </span>
+                      </span>
+                    )}
                   </span>
 
                   {/* Kanan: Latency, Tokens, Time */}
@@ -150,7 +155,10 @@ export const LiveRequestsFeed: React.FC<LiveRequestsFeedProps> = ({
                         absen tampil '—', bukan 0 karangan dari `|| 0`.
                         W2-01: penanda lantai redup yang sama seperti
                         tabel/kartu. */}
-                    <span className="text-text-muted tabular-nums hidden sm:inline">
+                    {/* B-1673: segmen token hanya tampil >= lg —
+                        panel umpan sempit bahkan di desktop,
+                        ruangnya diprioritaskan untuk nama model. */}
+                    <span className="text-text-muted tabular-nums hidden lg:inline">
                       {req.total_tokens != null ? `${formatAngka(req.total_tokens)} tok` : '—'}
                       {req.usage_source === 'lantai' && (
                         <span
@@ -161,7 +169,7 @@ export const LiveRequestsFeed: React.FC<LiveRequestsFeedProps> = ({
                         </span>
                       )}
                     </span>
-                    <span className="text-text-muted select-none hidden sm:inline" aria-hidden="true">·</span>
+                    <span className="text-text-muted select-none hidden lg:inline" aria-hidden="true">·</span>
                     <span className="text-text-muted text-[11px] whitespace-nowrap">
                       {formatTimeAgo(req.created_at)}
                     </span>

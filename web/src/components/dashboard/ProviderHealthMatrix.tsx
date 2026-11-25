@@ -135,14 +135,18 @@ export const ProviderHealthMatrix: React.FC<ProviderHealthMatrixProps> = ({
                   <h4 className="text-sm font-medium text-text-primary truncate">
                     {p.display_name || p.name}
                   </h4>
-                  <p className="text-[11px] text-text-secondary font-mono capitalize truncate mt-0.5">
+                  {/* B-1673: tanpa `capitalize` — kelas itu merusak
+                      satuan & merek ("openai · 135 ms" menjadi
+                      "Openai · 135 Ms"); kind adalah pengenal mono
+                      yang tampil apa adanya. */}
+                  <p className="text-[11px] text-text-secondary font-mono truncate mt-0.5">
                     {p.kind}
                     {p.last_latency_ms ? ` · ${p.last_latency_ms} ms` : ''}
                   </p>
                 </div>
                 <span className="hidden md:inline text-[11px] font-mono text-text-muted truncate">
                   {protocolLabel} · P{p.priority} · W{p.weight} ·{' '}
-                  {p.timeout_ms ? `${p.timeout_ms / 1000}s` : '30s'}
+                  {p.timeout_ms ? `${p.timeout_ms / 1000} dtk` : '30 dtk'}
                 </span>
                 {/* B-955: label dari helper lokalisasi atas statusKey
                     yang sudah diturunkan di atas — nilai API mentah

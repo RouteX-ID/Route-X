@@ -133,11 +133,14 @@ describe('B-1586 — kartu tool tanpa permukaan env', () => {
     expect(screen.getByRole('button', { name: /Terapkan ke CLI/ })).toBeInTheDocument();
   });
 
-  it('codex: kotak snippet dan tombol salin snippet tetap tampil berisi var kuncinya', () => {
+  it('codex: kotak snippet tetap tampil berisi var kuncinya; salin lewat tombol bar aksi', () => {
     renderKartu(buatTool({ id: 'codex', name: 'OpenAI Codex CLI', env_var_api_key: 'OPENAI_API_KEY' }));
+    // B-1673: tombol salin ikon di dalam kotak DIHAPUS (dulu dua
+    // kontrol salin per kartu); satu-satunya jalur salin adalah
+    // tombol "Salin" bar aksi di bawah.
     expect(
-      screen.getByRole('button', { name: 'Salin perintah untuk OpenAI Codex CLI' }),
-    ).toBeInTheDocument();
+      screen.queryByRole('button', { name: 'Salin perintah untuk OpenAI Codex CLI' }),
+    ).not.toBeInTheDocument();
     expect(tombolSalinSnippetBawah()).toBeInTheDocument();
     expect(screen.getByText(/export OPENAI_API_KEY=/)).toBeInTheDocument();
   });
@@ -151,7 +154,9 @@ describe('B-1586 — kartu tool tanpa permukaan env', () => {
         env_var_api_key: 'ANTHROPIC_API_KEY',
       }),
     );
-    expect(screen.getByRole('button', { name: 'Salin perintah untuk Claude Code' })).toBeInTheDocument();
+    // B-1673: sama seperti codex — ikon salin kotak tiada, tombol
+    // bar aksi adalah satu-satunya kontrol salin.
+    expect(screen.queryByRole('button', { name: 'Salin perintah untuk Claude Code' })).not.toBeInTheDocument();
     expect(tombolSalinSnippetBawah()).toBeInTheDocument();
     expect(screen.getByText(`export ANTHROPIC_BASE_URL='${BASE_URL}'`)).toBeInTheDocument();
   });

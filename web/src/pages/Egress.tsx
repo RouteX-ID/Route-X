@@ -155,14 +155,21 @@ export const Egress: React.FC = () => {
             >
               Sebarkan Otomatis Relay Proksi Cloud
             </Button>
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={() => setIsCreateOpen(true)}
-              icon={<Plus className="w-4 h-4" />}
-            >
-              Tambah Pool
-            </Button>
+            {/* B-1673 (pola B-1665): CTA primer header disembunyikan
+                pada keadaan kosong yang sudah termuat — EmptyState
+                di bawah membawa CTA-nya sendiri, sehingga tidak ada
+                dua tombol primer untuk aksi yang sama. Tetap tampil
+                saat ada data atau muat gagal (anti-kedip). */}
+            {(pools.length > 0 || (!isLoading && loadError != null)) && (
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => setIsCreateOpen(true)}
+                icon={<Plus className="w-4 h-4" />}
+              >
+                Tambah Pool
+              </Button>
+            )}
           </div>
         }
       />

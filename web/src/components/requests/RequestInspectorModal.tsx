@@ -62,7 +62,7 @@ const LABEL_KIND_EVENT: Record<string, string> = {
   attempt_failed: 'Percobaan gagal',
   retry_scheduled: 'Pengulangan dijadwalkan',
   failover: 'Beralih provider (failover)',
-  circuit_open: 'Pemutus arus terbuka',
+  circuit_open: 'Pemutus sirkuit terbuka',
   rate_limited: 'Terkena batas laju',
   budget_exceeded: 'Anggaran terlampaui',
   content_blocked: 'Diblokir penyaring konten',
@@ -281,7 +281,7 @@ export const RequestInspectorModal: React.FC<RequestInspectorModalProps> = ({
             <span className="text-xs font-medium text-text-muted">Total Durasi</span>
             <div className="mt-1 flex items-center gap-1.5">
               <span className="font-mono font-bold text-text-primary">{formatDurasiMs(request.duration_ms)}</span>
-              <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded-chip border ${latencyStyle.bg} ${latencyStyle.text} ${latencyStyle.border}`}>
+              <span className={`text-[11px] font-mono px-1.5 py-0.5 rounded-chip border ${latencyStyle.bg} ${latencyStyle.text} ${latencyStyle.border}`}>
                 {latencyStyle.label}
               </span>
             </div>
@@ -370,7 +370,7 @@ export const RequestInspectorModal: React.FC<RequestInspectorModalProps> = ({
           <div className="flex items-center justify-between text-xs">
             <span className="font-semibold text-text-secondary flex items-center gap-1.5">
               <Layers className="w-3.5 h-3.5 text-accent-text" aria-hidden="true" />
-              <span>Waterfall Latensi Inferensi</span>
+              <span>Jejak Latensi Inferensi</span>
             </span>
             <span className="font-mono text-text-primary font-bold">{formatDurasiMs(request.duration_ms)}</span>
           </div>

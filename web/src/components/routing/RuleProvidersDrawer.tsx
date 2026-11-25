@@ -228,15 +228,15 @@ export const RuleProvidersDrawer: React.FC<RuleProvidersDrawerProps> = ({
                   <div className="flex items-center gap-2 font-semibold text-text-primary cursor-pointer min-w-0">
                     <Checkbox id={`rule-provider-${p.id}`} checked={isChecked} onChange={() => toggleProvider(p.id)} aria-label={`Pilih provider ${p.display_name || p.name}`} aria-invalid={galatProviderIds.includes(p.id) ? true : undefined} aria-describedby={galatProviderIds.includes(p.id) ? 'rule-providers-galat' : undefined} />
                     <label htmlFor={`rule-provider-${p.id}`} className="truncate cursor-pointer">{p.display_name || p.name}</label>
-                    <span className="text-[10px] text-text-muted font-mono">({p.kind})</span>
+                    <span className="text-[11px] text-text-muted font-mono">({p.kind})</span>
                   </div>
                   {targetM ? (
                     matchedUpstream ? (
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 shrink-0">
+                      <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 shrink-0">
                         ✓ {matchedUpstream.upstream_model_name}
                       </span>
                     ) : (
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-bg-surface-2 text-text-muted border border-border/60 shrink-0">
+                      <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-bg-surface-2 text-text-muted border border-border/60 shrink-0">
                         Model tidak tersedia
                       </span>
                     )
