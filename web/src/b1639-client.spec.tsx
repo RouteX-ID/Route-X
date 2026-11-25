@@ -113,10 +113,16 @@ vi.mock('./api/client', () => ({
   },
 }));
 
+// Spy bersama (putaran review PR #21 keempat): factory mock
+// merujuk vi.fn tingkat modul agar tes dapat membuktikan argumen
+// confirmModal/toast yang benar-benar diterima saat runtime.
+const toastSuccessMock = vi.fn();
+const toastErrorMock = vi.fn();
+const confirmModalMock = vi.fn(async () => true);
 vi.mock('./context/ToastContext', () => ({
   useToast: () => ({
-    toast: { success: vi.fn(), error: vi.fn(), warn: vi.fn(), info: vi.fn() },
-    confirmModal: vi.fn(async () => true),
+    toast: { success: toastSuccessMock, error: toastErrorMock, warn: vi.fn(), info: vi.fn() },
+    confirmModal: confirmModalMock,
   }),
 }));
 
@@ -284,6 +290,17 @@ describe('B-1673 (render): klik Hapus Permanen pada kartu Dicabut', () => {
     await waitFor(() => {
       expect(vi.mocked(api.apiKeys.remove)).toHaveBeenCalledWith('k-cabut');
     });
+    // Dialog konfirmasi jalur hapus + toast sukses terbukti di runtime.
+    expect(confirmModalMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: 'Hapus Permanen Kunci Klien?',
+        confirmText: 'Ya, Hapus Permanen',
+      }),
+    );
+    expect(toastSuccessMock).toHaveBeenCalledWith(
+      expect.stringContaining('berhasil dihapus permanen'),
+      'Catatan Dihapus',
+    );
     await waitFor(() => {
       expect(screen.queryByText('Kunci Cabut Uji')).toBeNull();
     });
@@ -298,6 +315,11 @@ describe('B-1673 (render): klik Hapus Permanen pada kartu Dicabut', () => {
     await waitFor(() => {
       expect(vi.mocked(api.apiKeys.remove)).toHaveBeenCalledWith('k-cabut');
     });
+    // Toast galat jalur hapus (bukan "Gagal mencabut").
+    expect(toastErrorMock).toHaveBeenCalledWith(
+      'Gagal menghapus catatan kunci: server sibuk',
+      'Gagal Menghapus',
+    );
     expect(screen.getByText('Kunci Cabut Uji')).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: /Hapus Permanen/ }),
