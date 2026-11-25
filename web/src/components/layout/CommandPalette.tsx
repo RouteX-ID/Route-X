@@ -475,7 +475,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                 });
                 return order.map((category) => (
                   <div key={category} role="group" aria-label={category}>
-                    <p className="px-3 pt-2.5 pb-1 text-[10px] font-medium uppercase tracking-wider text-text-muted">
+                    <p className="px-3 pt-2.5 pb-1 text-[11px] font-medium uppercase tracking-wider text-text-muted">
                       {category}
                     </p>
                     {byCategory.get(category)!.map(({ item, idx }) => {
@@ -561,7 +561,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
               {/* B-1522: petunjuk "ESC Tutup" DIBUANG bersama hilangnya
                   fitur Escape; petunjuk panah/Enter tetap. */}
             </div>
-            <span className="font-mono text-text-secondary font-medium text-[10px] tracking-wide">
+            <span className="font-mono text-text-secondary font-medium text-[11px] tracking-wide">
               Palet Perintah Route-X
             </span>
           </div>

@@ -157,7 +157,7 @@ describe('B-1099: prosa resep QuickStartGuide berbahasa Indonesia', () => {
     expect(src).not.toContain('recovery otomatis');
     expect(src).toContain('Anti-Gangguan');
     expect(src).toContain('sibuk/galat');
-    expect(src).toContain('Resep: Anti-Gangguan dengan Auto-Failover Multi-Provider');
+    expect(src).toContain('Resep: Anti-Gangguan dengan Failover Otomatis Multi-Penyedia');
     expect(src).toContain('lonjakan galat atau batas kuota');
     expect(src).toContain('mengalihkan permintaan ke Anthropic');
     expect(src).toContain('pemulihan otomatis');
@@ -328,7 +328,7 @@ describe('B-1099 (render): resep "uptime" QuickStartGuide memakai padanan Indone
     fireEvent.click(screen.getByRole('button', { name: /Anti-Gangguan/ }));
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(
-      screen.getByText('Resep: Anti-Gangguan dengan Auto-Failover Multi-Provider'),
+      screen.getByText('Resep: Anti-Gangguan dengan Failover Otomatis Multi-Penyedia'),
     ).toBeInTheDocument();
     expect(screen.getByText(/lonjakan galat atau batas kuota/)).toBeInTheDocument();
     expect(screen.getByText(/mengalihkan permintaan ke Anthropic/)).toBeInTheDocument();

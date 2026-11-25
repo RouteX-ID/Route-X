@@ -85,7 +85,7 @@ describe('Observability — aksesibilitas grafik & batang (W2-09/W2-17)', () => 
       </ToastProvider>,
     );
 
-    const grafik = await screen.findByRole('img', { name: /Grafik Permintaan rentang 24h/ });
+    const grafik = await screen.findByRole('img', { name: /Grafik Permintaan rentang 24 Jam/ });
     expect(grafik.getAttribute('aria-label')).toContain('nilai terakhir 30');
     expect(grafik.getAttribute('aria-label')).toContain('puncak 30');
   });

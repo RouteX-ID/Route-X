@@ -385,7 +385,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
   const nilaiGrafik = chartData
     .map((p) => Number((p as unknown as Record<string, unknown>)[kunciDataGrafik]))
     .filter((n) => Number.isFinite(n));
-  const labelGrafikObs = `Grafik ${LABEL_METRIK_GRAFIK[metric] ?? metric} rentang ${windowTime}: nilai terakhir ${
+  const labelGrafikObs = `Grafik ${LABEL_METRIK_GRAFIK[metric] ?? metric} rentang ${LABEL_RENTANG_OBS[windowTime] ?? windowTime}: nilai terakhir ${
     nilaiGrafik.length > 0 ? formatAngka(nilaiGrafik[nilaiGrafik.length - 1]) : '—'
   }, puncak ${nilaiGrafik.length > 0 ? formatAngka(Math.max(...nilaiGrafik)) : '—'}`;
 
@@ -405,7 +405,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
                   key={w}
                   type="button"
                   aria-pressed={windowTime === w}
-                  aria-label={`Rentang waktu ${LABEL_RENTANG_OBS[w]}`}
+                  aria-label={`Rentang waktu ${LABEL_RENTANG_OBS[w] ?? w}`}
                   onClick={() => setWindowTime(w)}
                   className={`min-h-[44px] sm:min-h-[32px] px-3 py-1 rounded-inner text-xs font-semibold transition-colors cursor-pointer ${
                     windowTime === w
@@ -413,7 +413,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
                       : 'text-text-secondary hover:text-text-primary'
                   }`}
                 >
-                  {LABEL_RENTANG_OBS[w]}
+                  {LABEL_RENTANG_OBS[w] ?? w}
                 </button>
               ))}
             </div>
@@ -498,7 +498,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="min-w-0 bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">
           <span className="text-[11px] font-medium uppercase tracking-wider text-text-muted block">
-            Laju &amp; Jumlah Permintaan ({windowTime})
+            Laju &amp; Jumlah Permintaan ({LABEL_RENTANG_OBS[windowTime] ?? windowTime})
           </span>
           {kpiTerukur ? (
             <>
@@ -768,7 +768,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
             ) : keadaanMuat({ memuat: isLoading, gagal: rincianGagal, jumlah: breakdowns.length }) === 'gagal' ? (
               // B-397: sumber rincian gagal — kosong berarti belum
               // terukur, bukan "belum ada data".
-              <p className="text-xs text-text-muted py-6 text-center">Data breakdown belum dapat dimuat.</p>
+              <p className="text-xs text-text-muted py-6 text-center">Data rincian belum dapat dimuat.</p>
             ) : breakdowns.length === 0 ? (
               <p className="text-xs text-text-muted py-6 text-center">Belum ada data rincian untuk kategori ini.</p>
             ) : (

@@ -453,7 +453,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
             ? 'Resep: Hubungkan Asisten Kode (Claude Code / Cline / Codex)'
             : selectedRecipe === 'budget'
             ? 'Resep: Hemat Biaya Inferensi Hingga 90%'
-            : 'Resep: Anti-Gangguan dengan Auto-Failover Multi-Provider'
+            : 'Resep: Anti-Gangguan dengan Failover Otomatis Multi-Penyedia'
         }
         maxWidth="2xl"
         footer={

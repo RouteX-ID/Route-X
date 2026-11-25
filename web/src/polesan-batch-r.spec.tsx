@@ -314,7 +314,7 @@ describe('R-06 — bahasa memuat Dasbor: skeleton pulse + teks pendamping', () =
       <ProviderHealthMatrix providers={[]} providersTerukur={false} memuat onNavigate={vi.fn()} />,
     );
     expect(container.querySelector('.animate-pulse')).not.toBeNull();
-    expect(screen.getByText('Memuat status provider…')).toBeInTheDocument();
+    expect(screen.getByText('Memuat status penyedia…')).toBeInTheDocument();
   });
 });
 

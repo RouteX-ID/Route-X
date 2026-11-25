@@ -34,7 +34,7 @@ describe('B-1667: lantai padat 28px pada kontrol bernama', () => {
 
   it('ProviderHealthMatrix: tombol tambah penyedia berlantai 44px ponsel (B-1669 menggantikan lantai 28px B-1667)', () => {
     expect(baca('components/dashboard/ProviderHealthMatrix.tsx')).toContain(
-      'inline-flex items-center gap-1 min-h-[44px] sm:min-h-[28px] px-1',
+      'inline-flex items-center gap-1 min-h-[44px] sm:min-h-[36px] px-1',
     );
   });
 

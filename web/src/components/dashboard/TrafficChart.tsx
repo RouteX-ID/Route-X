@@ -183,7 +183,7 @@ export const TrafficChart: React.FC<TrafficChartProps> = ({
   );
   const nilaiTerakhir = nilaiSeri.length > 0 ? nilaiSeri[nilaiSeri.length - 1] : 0;
   const nilaiPuncak = nilaiSeri.length > 0 ? Math.max(...nilaiSeri) : 0;
-  const labelGrafik = `Grafik ${namaMetrik} rentang ${timeWindow}: nilai terakhir ${formatAngka(nilaiTerakhir)}, puncak ${formatAngka(nilaiPuncak)}`;
+  const labelGrafik = `Grafik ${namaMetrik} rentang ${LABEL_RENTANG[timeWindow]}: nilai terakhir ${formatAngka(nilaiTerakhir)}, puncak ${formatAngka(nilaiPuncak)}`;
   return (
     <div className="lg:col-span-2 h-full bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5 flex flex-col justify-between">
       {/* R-01 (Polesan #3): titik tumpuk judul↔kontrol diperluas ke
@@ -263,7 +263,7 @@ export const TrafficChart: React.FC<TrafficChartProps> = ({
                   ? 'Sampel metrik belum dapat dimuat.'
                   : latensiBelumTerukur
                     ? 'Latensi belum terukur — belum ada permintaan pada rentang ini.'
-                    : `Belum ada sampel metrik untuk rentang waktu ${timeWindow}`}
+                    : `Belum ada sampel metrik untuk rentang waktu ${LABEL_RENTANG[timeWindow]}`}
             </span>
           </div>
         ) : (

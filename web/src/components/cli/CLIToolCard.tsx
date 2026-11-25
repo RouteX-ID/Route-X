@@ -535,7 +535,7 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
             size="sm"
             className="min-h-[44px] sm:min-h-[36px] min-w-[44px] sm:min-w-0 px-2.5 text-xs gap-1 font-mono text-text-primary cursor-pointer"
             title="Salin variabel lingkungan terminal lengkap"
-            aria-label={`Salin variabel lingkungan ${tool.name}`}
+            aria-label={copiedKey === `snippet-${tool.id}` ? `Variabel lingkungan ${tool.name} tersalin` : `Salin variabel lingkungan ${tool.name}`}
             onClick={() => onCopy(completeSnippet, `snippet-${tool.id}`)}
           >
             {copiedKey === `snippet-${tool.id}` ? (

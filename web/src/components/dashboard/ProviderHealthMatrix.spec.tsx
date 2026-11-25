@@ -10,14 +10,14 @@ import { ProviderHealthMatrix } from './ProviderHealthMatrix';
 describe('ProviderHealthMatrix (B-375 gerbang muat)', () => {
   it('belum terukur + sedang memuat: teks memuat netral, tanpa klaim dan CTA', () => {
     render(<ProviderHealthMatrix providers={[]} onNavigate={vi.fn()} memuat />);
-    expect(screen.getByText('Memuat status provider…')).toBeInTheDocument();
+    expect(screen.getByText('Memuat status penyedia…')).toBeInTheDocument();
     expect(screen.queryByText('Belum ada penyedia upstream yang terdaftar.')).toBeNull();
     expect(screen.queryByText('Tambahkan penyedia sekarang')).toBeNull();
   });
 
   it('belum terukur + tidak memuat: status tidak diketahui, tanpa klaim dan CTA', () => {
     render(<ProviderHealthMatrix providers={[]} onNavigate={vi.fn()} />);
-    expect(screen.getByText('Status provider tidak diketahui.')).toBeInTheDocument();
+    expect(screen.getByText('Status penyedia tidak diketahui.')).toBeInTheDocument();
     expect(screen.queryByText('Belum ada penyedia upstream yang terdaftar.')).toBeNull();
     expect(screen.queryByText('Tambahkan penyedia sekarang')).toBeNull();
   });

@@ -21,6 +21,6 @@ describe('TrafficChart (B-376 gerbang muat)', () => {
 
   it('tidak memuat: klaim belum ada sampel tetap tampil', () => {
     render(<TrafficChart {...props} />);
-    expect(screen.getByText(/Belum ada sampel metrik untuk rentang waktu 24h/)).toBeInTheDocument();
+    expect(screen.getByText(/Belum ada sampel metrik untuk rentang waktu 24 Jam/)).toBeInTheDocument();
   });
 });

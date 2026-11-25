@@ -26,7 +26,7 @@ describe('B-1666: padanan Bahasa Indonesia', () => {
     expect(tc).toContain('{LABEL_RENTANG[w]}');
     const obs = baca('pages/Observability.tsx');
     expect(obs).toContain("'30d': '30 Hari'");
-    expect(obs).toContain('{LABEL_RENTANG_OBS[w]}');
+    expect(obs).toContain('{LABEL_RENTANG_OBS[w] ?? w}');
     expect(obs).toContain('Belum ada data rincian untuk kategori ini.');
     expect(obs).not.toContain('data breakdown untuk kategori');
   });
@@ -70,16 +70,34 @@ describe('B-1666: padanan Bahasa Indonesia', () => {
 describe('B-1669: CTA kosong Dasbor + aria-label Salin', () => {
   it('CTA tambah penyedia berlantai 44px ponsel + label Indonesia', () => {
     const s = baca('components/dashboard/ProviderHealthMatrix.tsx');
-    expect(s).toContain('min-h-[44px] sm:min-h-[28px] px-1');
+    expect(s).toContain('min-h-[44px] sm:min-h-[36px] px-1');
     expect(s).toContain('Tambahkan penyedia sekarang');
     expect(s).not.toContain('Tambahkan provider sekarang');
   });
 
   it('tombol Salin CLIToolCard bernama aksesibel + lebar sentuh ponsel', () => {
     const s = baca('components/cli/CLIToolCard.tsx');
-    expect(s).toContain(
-      'aria-label={`Salin variabel lingkungan ${tool.name}`}',
-    );
+    expect(s).toContain('Salin variabel lingkungan ${tool.name}');
+    expect(s).toContain('Variabel lingkungan ${tool.name} tersalin');
     expect(s).toContain('min-w-[44px] sm:min-w-0');
+  });
+
+  it('tidak ada kunci rentang mentah di teks terlihat TrafficChart/Observability', () => {
+    const tc = baca('components/dashboard/TrafficChart.tsx');
+    expect(tc).toContain('rentang ${LABEL_RENTANG[timeWindow]}');
+    expect(tc).not.toContain('rentang waktu ${timeWindow}');
+    const obs = baca('pages/Observability.tsx');
+    expect(obs).toContain('LABEL_RENTANG_OBS[windowTime] ?? windowTime');
+    expect(obs).toContain('Data rincian belum dapat dimuat.');
+    expect(obs).not.toContain('Data breakdown belum');
+  });
+
+  it('judul modal Failover Otomatis + paket penyiapan konsisten di Client', () => {
+    expect(baca('components/dashboard/QuickStartGuide.tsx')).toContain(
+      'Resep: Anti-Gangguan dengan Failover Otomatis Multi-Penyedia',
+    );
+    const cl = baca('pages/Client.tsx');
+    expect(cl).not.toContain('paket setup');
+    expect(cl).toContain('paket penyiapan');
   });
 });
