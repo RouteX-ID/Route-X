@@ -364,7 +364,7 @@ export const BackupTab: React.FC<BackupTabProps> = ({
           membuka modal konfirmasi ketik-ulang di halaman induk —
           eksekusi tidak pernah terjadi dari tombol di sini. Server
           menulis cadangan otomatis sebelum menghapus apa pun. */}
-      <div className="mt-6 pt-5 border-t border-border">
+      <div className="mt-6 pt-6 border-t border-border">
         <div className="rounded-xl border border-red-500/30 bg-red-500/5 p-3 sm:p-5">
           <div className="flex items-center gap-2 text-red-300 font-semibold text-sm">
             <AlertTriangle className="w-4 h-4 text-red-400 shrink-0" />
