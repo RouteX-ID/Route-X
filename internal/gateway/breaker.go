@@ -1084,10 +1084,10 @@ func (b *Breaker) Reset(ctx context.Context, providerID, model string) (bool, er
 	return terhapus > 0, nil
 }
 
-// ResetSemua menghapus SELURUH state breaker di Redis secara SENYAP:
-// kunci mentah hasil pindai namespace breaker dihapus langsung (DEL),
-// memo per kunci dibuang, dan ingatan transisi diselaraskan ke
-// StateClosed TANPA memicu listener.
+// ResetSemua menghapus SELURUH state breaker secara SENYAP: state
+// memori (memo + ingatan transisi) dikosongkan tanpa syarat, dan
+// kunci mentah hasil pindai namespace breaker di Redis dihapus
+// langsung (DEL) — TANPA memicu listener.
 //
 // Kesenyapan itu disengaja dan merupakan perbedaan dari Reset per
 // pasangan (tombol operator). Pemanggilnya adalah Reset Data
@@ -1103,20 +1103,33 @@ func (b *Breaker) Reset(ctx context.Context, providerID, model string) (bool, er
 // ambigu untuk varian konfigurasi tingkat provider, yang segmen
 // keempatnya adalah sidik konfigurasi, bukan nama model.
 //
-// Penyelarasan transisi ke StateClosed menjaga kontrak listener
-// sesudahnya: episode open berikutnya pada pasangan yang sama tetap
-// diterbitkan sebagai circuit.opened (tidak tertelan aturan
-// anti-pengulangan), dan tidak ada circuit.closed hantu untuk
-// episode yang sudah dihapus operator. Konsekuensi yang diterima:
-// gauge Prometheus pasangan yang direset senyap tetap pada nilai
-// terakhirnya sampai transisi nyata berikutnya — tidak ada seri
-// baru yang menyesatkan, dan halaman Circuit Breaker membaca state
-// dari Redis, bukan dari gauge.
+// Pembersihan memori berjalan TANPA SYARAT, termasuk ketika Redis
+// tidak menyimpan kunci apa pun: kunci Redis sebuah breaker bisa
+// kedaluwarsa lewat keyTTL selagi ingatan transisinya masih
+// StateOpen, dan sisa ingatan itu akan memicu cabang tutupSenyap
+// pada episode berikutnya — circuit.closed hantu terbit tepat
+// sebelum circuit.opened padahal operator sudah mereset penuh.
+// Mengosongkan (bukan menyetel StateClosed per kunci) juga tidak
+// menyisakan entri mati untuk provider yang sudah dihapus reset
+// pabrik; kunci yang absen dari map transisi aman bagi
+// sampaikanTransisi — episode open berikutnya tetap diterbitkan.
+// Konsekuensi yang diterima: gauge Prometheus pasangan yang
+// direset senyap tetap pada nilai terakhirnya sampai transisi
+// nyata berikutnya — tidak ada seri baru yang menyesatkan, dan
+// halaman Circuit Breaker membaca state dari Redis, bukan gauge.
 //
 // Redis nil (breaker selalu-meloloskan) adalah keadaan sah tanpa
-// state: tidak ada yang direset, bukan kesalahan.
+// state persisten: pembersihan memori tetap berjalan, dan tidak
+// ada yang direset di Redis — bukan kesalahan.
 func (b *Breaker) ResetSemua(ctx context.Context) error {
-	if b == nil || b.redis == nil {
+	if b == nil {
+		return nil
+	}
+	b.mu.Lock()
+	clear(b.memo)
+	clear(b.transisi)
+	b.mu.Unlock()
+	if b.redis == nil {
 		return nil
 	}
 	pola := cache.Key(cache.NamespaceCircuitBreaker) + ":*"
@@ -1134,17 +1147,6 @@ func (b *Breaker) ResetSemua(ctx context.Context) error {
 	if _, err := b.redis.Client().Del(ctx, kunci...).Result(); err != nil {
 		return fmt.Errorf("gateway: menghapus kunci breaker untuk reset semua: %w", err)
 	}
-	for _, k := range kunci {
-		b.memoDrop(k)
-	}
-	b.mu.Lock()
-	if b.transisi == nil {
-		b.transisi = make(map[string]State)
-	}
-	for _, k := range kunci {
-		b.transisi[k] = StateClosed
-	}
-	b.mu.Unlock()
 	return nil
 }
 

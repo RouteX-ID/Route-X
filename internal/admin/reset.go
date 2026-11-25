@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/NexGen-X/Route-X/internal/auth"
+	"github.com/NexGen-X/Route-X/internal/cache"
 	"github.com/NexGen-X/Route-X/internal/httpx"
 	"github.com/NexGen-X/Route-X/internal/observability"
 )
@@ -214,14 +215,20 @@ func (h *Handlers) resetData(w http.ResponseWriter, r *http.Request) {
 	// gateway (aturan perutean, batas laju, filter konten, anggaran,
 	// harga, kuota OAuth) dengan TTL sampai 180 detik — tanpa
 	// invalidasi, instance tetap menyajikan keadaan pra-reset
-	// selama sisa TTL itu (temuan tinjauan PR #23). Kegagalan reset
-	// circuit breaker di langkah ini bernama — digabung ke field
-	// peringatan + metadata audit di langkah 5, pola B-475 yang
-	// sama dengan kegagalan siraman.
+	// selama sisa TTL itu (temuan tinjauan PR #23). State Redis di
+	// luar transaksi ikut dibersihkan di sini: circuit breaker dan
+	// penghitung batas laju inferensi. Kegagalan keduanya bernama —
+	// digabung ke field peringatan + metadata audit di langkah 5,
+	// pola B-475 yang sama dengan kegagalan siraman.
 	errBreaker := h.batalkanCacheSesudahReset(ctx, req.Scope)
 	if errBreaker != nil {
 		h.logger.ErrorContext(ctx, "reset data berhasil tetapi circuit breaker gagal direset",
 			slog.String("scope", req.Scope), slog.Any("err", errBreaker))
+	}
+	errRateLimit := h.bersihkanCounterRateLimitSesudahReset(ctx)
+	if errRateLimit != nil {
+		h.logger.ErrorContext(ctx, "reset data berhasil tetapi penghitung batas laju gagal dibersihkan",
+			slog.String("scope", req.Scope), slog.Any("err", errRateLimit))
 	}
 
 	// Langkah 4: siram response cache. Data yang dirujuk jawaban
@@ -240,24 +247,29 @@ func (h *Handlers) resetData(w http.ResponseWriter, r *http.Request) {
 
 	// Langkah 5: gabung peringatan pendamping. Reset-nya sendiri
 	// sudah berhasil; yang dilaporkan di sini adalah langkah
-	// pendamping yang gagal (siraman response cache dan/atau reset
-	// circuit breaker), masing-masing bernama di metadata audit.
-	peringatan := peringatanSiram
-	if errBreaker != nil {
-		pesanBreaker := "State circuit breaker gagal direset; episode breaker yang sedang terbuka tetap berlaku sampai masa terbukanya berakhir."
-		if peringatan != "" {
-			peringatan += " "
-		}
-		peringatan += pesanBreaker
+	// pendamping yang gagal (siraman response cache, reset circuit
+	// breaker, dan/atau pembersihan penghitung batas laju),
+	// masing-masing bernama di metadata audit.
+	var bagianPeringatan []string
+	if peringatanSiram != "" {
+		bagianPeringatan = append(bagianPeringatan, peringatanSiram)
 	}
+	if errBreaker != nil {
+		bagianPeringatan = append(bagianPeringatan, "State circuit breaker gagal direset; episode breaker yang sedang terbuka tetap berlaku sampai masa terbukanya berakhir.")
+	}
+	if errRateLimit != nil {
+		bagianPeringatan = append(bagianPeringatan, "Penghitung batas laju gagal dibersihkan; batas harian dan bulanan pra-reset tetap berlaku sampai jendelanya berakhir.")
+	}
+	peringatan := strings.Join(bagianPeringatan, " ")
 
 	metadata := map[string]any{
-		"scope":                req.Scope,
-		"backup_file":          namaCadangan,
-		"backup_size":          ukuranCadangan,
-		"counts":               hitungan,
-		"cache_flush_failed":   peringatanSiram != "",
-		"breaker_reset_failed": errBreaker != nil,
+		"scope":                   req.Scope,
+		"backup_file":             namaCadangan,
+		"backup_size":             ukuranCadangan,
+		"counts":                  hitungan,
+		"cache_flush_failed":      peringatanSiram != "",
+		"breaker_reset_failed":    errBreaker != nil,
+		"rate_limit_reset_failed": errRateLimit != nil,
 	}
 	h.writeAudit(ctx, r, "reset_data", "database", "all", metadata)
 
@@ -515,4 +527,54 @@ func (h *Handlers) batalkanCacheSesudahReset(ctx context.Context, lingkup string
 		kc.kosongkan()
 	}
 	return errBreaker
+}
+
+// cakupanRateLimitInferensi adalah keenam cakupan pembatas laju
+// inferensi (konstanta Scope* di internal/apikey/limiter.go) yang
+// penghitung Redis-nya dibersihkan Reset Data.
+var cakupanRateLimitInferensi = []string{"apikey", "ip", "global", "user", "provider", "model"}
+
+// bersihkanCounterRateLimitSesudahReset menghapus penghitung batas
+// laju inferensi di Redis (namespace routex:rl:*) untuk keenam
+// cakupan inferensi, mengikuti pola SCAN+DEL
+// bersihkanCounterRateLimitKey. Tanpa ini, reset menyisakan
+// penghitung yang membantah hasil resetnya sendiri: pada lingkup
+// operasional klien yang sudah mencapai batas harian/bulanan tetap
+// menerima 429 sampai jendelanya berakhir (paling lama satu bulan)
+// walau riwayat requests-nya sudah dihapus dan spent anggaran
+// dinolkan; pada lingkup pabrik penghitung yatim cakupan
+// global/ip/user langsung berlaku lagi begitu aturan baru dibuat
+// pada cakupan itu (temuan tinjauan PR #23).
+//
+// Namespace rl dipakai bersama pembatas login (cakupan login_ip
+// dan login_email di internal/auth) — keduanya SENGAJA tidak
+// disapu: mengosongkannya akan melepas kunci pengaman percobaan
+// login yang sedang berjalan. Redis nil adalah keadaan sah tanpa
+// penghitung persisten: tidak ada yang dibersihkan, bukan
+// kesalahan. Kegagalan dikembalikan supaya pemanggil menamainya
+// (pola B-475), bukan hanya mencatatnya di log.
+func (h *Handlers) bersihkanCounterRateLimitSesudahReset(ctx context.Context) error {
+	if h.redis == nil {
+		return nil
+	}
+	for _, cakupan := range cakupanRateLimitInferensi {
+		pola := cache.Key(cache.NamespaceRateLimit, cakupan) + ":*"
+		var cursor uint64
+		for {
+			kunci, berikut, err := h.redis.Scan(ctx, cursor, pola, 100).Result()
+			if err != nil {
+				return fmt.Errorf("memindai penghitung batas laju %s: %w", cakupan, err)
+			}
+			if len(kunci) > 0 {
+				if err := h.redis.Del(ctx, kunci...).Err(); err != nil {
+					return fmt.Errorf("menghapus penghitung batas laju %s: %w", cakupan, err)
+				}
+			}
+			cursor = berikut
+			if cursor == 0 {
+				break
+			}
+		}
+	}
+	return nil
 }

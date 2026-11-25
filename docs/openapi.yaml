@@ -6553,10 +6553,13 @@ paths:
         satu transaksi (hitungan counts dibaca di dalam transaksi yang
         sama, dengan tabel sasaran terkunci selama penghitungan) dan
         tercatat di log audit. Sesudah commit, salinan kebijakan di
-        memori gateway dibatalkan dan seluruh state circuit breaker
-        direset, agar keadaan pra-reset tidak ada yang bertahan lewat
-        cache atau episode breaker yang masih terbuka. Konfirmasi
-        berupa ketik-ulang harfiah `RESET` pada field `confirmation`.
+        memori gateway dibatalkan, seluruh state circuit breaker
+        direset, dan penghitung batas laju inferensi di Redis
+        dibersihkan (penghitung pembatas login tidak disentuh),
+        agar keadaan pra-reset tidak ada yang bertahan lewat cache,
+        episode breaker yang masih terbuka, atau penghitung jendela
+        harian/bulanan. Konfirmasi berupa ketik-ulang harfiah
+        `RESET` pada field `confirmation`.
 
         Izin internal yang disyaratkan: `settings:write`.
       operationId: resetData

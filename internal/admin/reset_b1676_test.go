@@ -582,6 +582,95 @@ func TestResetDataPeringatanBreakerGagal(t *testing.T) {
 	}
 }
 
+// redisUjiReset membangun klien cache di atas miniredis untuk uji
+// pembersihan state Redis oleh reset data.
+func redisUjiReset(t *testing.T) (*cache.Redis, *miniredis.Miniredis) {
+	t.Helper()
+	mr := miniredis.RunT(t)
+	rdb, err := cache.Connect(context.Background(), &config.Config{
+		AppEnv:   config.EnvDevelopment,
+		RedisURL: security.Secret("redis://" + mr.Addr()),
+	}, slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatalf("cache.Connect: %v", err)
+	}
+	t.Cleanup(func() { _ = rdb.Close() })
+	return rdb, mr
+}
+
+// TestResetDataCounterRateLimitBersih mengunci pembersihan
+// penghitung batas laju inferensi: keenam cakupan inferensi
+// (apikey/ip/global/user/provider/model) kosong sesudah reset,
+// sementara penghitung pembatas login (login_ip/login_email) di
+// namespace yang sama TIDAK ikut tersapu (temuan tinjauan PR #23).
+func TestResetDataCounterRateLimitBersih(t *testing.T) {
+	env := setupTestEnv(t)
+	arahkanDirCadangan(t)
+	tanamDataReset(t, env)
+
+	rdb, mr := redisUjiReset(t)
+	env.handlers.redis = rdb.Client()
+	env.handlers.breaker = gateway.NewBreaker(rdb, gateway.BreakerConfig{}, slog.New(slog.DiscardHandler))
+
+	mr.Set("routex:rl:apikey:kunci-uji:daily:20261126", "17")
+	mr.Set("routex:rl:global:all:monthly:202611", "99")
+	mr.Set("routex:rl:user:admin-uji:rpm:2026112601", "5")
+	mr.Set("routex:rl:login_ip:203.0.113.7:2026112601", "3")
+	mr.Set("routex:rl:login_email:abcd1234:2026112601", "2")
+
+	klien := env.newClient(t)
+	klien.login(env.adminUser.Email, testPassword)
+
+	res, _, mentah := kirimReset(t, klien, "operasional", "RESET")
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("status reset operasional = %d, mau 200 (body: %s)", res.StatusCode, mentah)
+	}
+	for _, k := range mr.Keys() {
+		if strings.HasPrefix(k, "routex:rl:") && !strings.HasPrefix(k, "routex:rl:login_") {
+			t.Errorf("penghitung inferensi tersisa sesudah reset: %s", k)
+		}
+	}
+	if !mr.Exists("routex:rl:login_ip:203.0.113.7:2026112601") || !mr.Exists("routex:rl:login_email:abcd1234:2026112601") {
+		t.Errorf("penghitung pembatas login ikut tersapu reset — kunci pengaman login tidak boleh disentuh")
+	}
+}
+
+// TestResetDataPeringatanRateLimitGagal mengunci jalur bernama
+// kegagalan pembersihan penghitung batas laju (pola B-475): Redis
+// mati di tengah reset → respons tetap 200, peringatan menamai
+// batas laju, metadata audit mencatat rate_limit_reset_failed.
+func TestResetDataPeringatanRateLimitGagal(t *testing.T) {
+	env := setupTestEnv(t)
+	arahkanDirCadangan(t)
+	tanamDataReset(t, env)
+
+	rdb, mr := redisUjiReset(t)
+	env.handlers.redis = rdb.Client()
+	mr.Close()
+
+	klien := env.newClient(t)
+	klien.login(env.adminUser.Email, testPassword)
+
+	res, dto, mentah := kirimReset(t, klien, "operasional", "RESET")
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("status reset dengan redis mati = %d, mau 200 (body: %s)", res.StatusCode, mentah)
+	}
+	if !strings.Contains(dto.Peringatan, "batas laju") {
+		t.Errorf("peringatan reset tidak menamai kegagalan batas laju: %q", dto.Peringatan)
+	}
+	if n := hitungBaris(t, env, "requests"); n != 0 {
+		t.Errorf("requests sesudah reset ber-peringatan = %d, mau 0 (resetnya sendiri berhasil)", n)
+	}
+	var metadata string
+	if err := env.pool.QueryRow(context.Background(),
+		`SELECT metadata::text FROM audit_logs WHERE action = 'reset_data' ORDER BY id DESC LIMIT 1`).Scan(&metadata); err != nil {
+		t.Fatalf("baca metadata audit reset: %v", err)
+	}
+	if !strings.Contains(metadata, `"rate_limit_reset_failed": true`) {
+		t.Errorf("metadata audit reset tidak mencatat rate_limit_reset_failed. metadata: %s", metadata)
+	}
+}
+
 // TestRestoreDitolakSaatMutasiBerjalan mengunci arah sebaliknya
 // dari kunci bersama kunciMutasiDatabase: endpoint restore menjawab
 // 409 database_mutation_in_progress selama kunci dipegang (oleh
