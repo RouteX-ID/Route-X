@@ -13,7 +13,6 @@ import (
 	"net/http"
 	"net/netip"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -48,10 +47,6 @@ type Handlers struct {
 	authSvc *auth.Service
 	csrf    *auth.CSRF
 	logger  *slog.Logger
-
-	// resetMu mengunci fitur Reset Data (B-1676): dua reset tidak
-	// boleh berjalan bersamaan. Zero value siap pakai.
-	resetMu sync.Mutex
 
 	// Repositories
 	providerRepo   *upstream.ProviderRepo

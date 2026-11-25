@@ -206,7 +206,6 @@ func TestResetDataPabrik(t *testing.T) {
 		t.Errorf("settings berubah: sebelum %d, sesudah %d — reset pabrik tidak menyentuh settings", setelanSebelum, n)
 	}
 
-
 	// Audit dimulai dari catatan reset itu sendiri.
 	var aksi int64
 	if err := env.pool.QueryRow(ctx,

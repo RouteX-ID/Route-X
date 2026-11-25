@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/NexGen-X/Route-X/internal/auth"
@@ -114,6 +115,14 @@ var tabelResetPabrik = []string{
 	"audit_logs",
 }
 
+// kunciResetData mengunci fitur Reset Data di tingkat proses: reset
+// adalah operasi global terhadap satu basis data, jadi kuncinya
+// dibagi semua instans Handlers (bukan per-instans) — dan berupa
+// variabel paket, bukan field struct, supaya Handlers tetap bebas
+// disalin (metode String/LogValue-nya bereceiver nilai; field
+// sync.Mutex akan ditolak go vet sebagai copylocks).
+var kunciResetData sync.Mutex
+
 // dirCadanganServer adalah direktori berkas cadangan sisi server, urut
 // prioritas. Dipakai bersama oleh getBackupStatus (membaca cadangan
 // terakhir) dan reset data (menulis cadangan pra-reset). Variabel
@@ -129,12 +138,12 @@ func (h *Handlers) resetData(w http.ResponseWriter, r *http.Request) {
 	// (atau klik ganda yang lolos dari UI) berlomba pada cadangan dan
 	// transaksi yang sama. TryLock: yang kalah menerima 409 bernama,
 	// bukan menunggu diam-diam.
-	if !h.resetMu.TryLock() {
+	if !kunciResetData.TryLock() {
 		httpx.WriteError(w, r, http.StatusConflict, httpx.ErrTypeInvalidRequest,
 			"reset_in_progress", "reset data lain sedang berjalan; tunggu sampai selesai")
 		return
 	}
-	defer h.resetMu.Unlock()
+	defer kunciResetData.Unlock()
 
 	var req ResetDataRequest
 	if err := decodeJSON(r, &req); err != nil {
