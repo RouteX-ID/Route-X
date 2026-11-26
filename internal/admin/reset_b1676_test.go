@@ -211,6 +211,17 @@ func TestResetDataOperasional(t *testing.T) {
 		t.Errorf("isi cadangan tidak memuat data pra-reset (provider yang ditanam tidak ditemukan)")
 	}
 
+	// Izin berkas cadangan wajib 0600: dump memuat seluruh isi basis
+	// data (temuan tinjauan PR #23 putaran 9 — perilaku sudah ada
+	// sejak awal, uji ini menguncinya supaya tidak lolos diam-diam).
+	infoCadangan, err := os.Stat(filepath.Join(dir, dto.BackupFile))
+	if err != nil {
+		t.Fatalf("stat berkas cadangan: %v", err)
+	}
+	if infoCadangan.Mode().Perm() != 0o600 {
+		t.Errorf("izin berkas cadangan = %o, mau 0600", infoCadangan.Mode().Perm())
+	}
+
 	// Akumulasi anggaran dinolkan (barisnya sendiri bertahan) dan
 	// cuplikan health/delivery terakhir dibersihkan.
 	var spentNol, terjaga, terlampaui bool
@@ -287,6 +298,21 @@ func TestResetDataOperasional(t *testing.T) {
 	}
 	if aksi != 1 {
 		t.Errorf("baris audit reset_data = %d, mau 1", aksi)
+	}
+
+	// Status cadangan server mengenali berkas pra-reset ini sebagai
+	// cadangan terakhir (temuan tinjauan PR #23 putaran 9): operator
+	// bisa memulihkannya lewat jalur restore biasa tanpa SSH.
+	resStatus, mentahStatus := klien.do(http.MethodGet, "/api/admin/system/backup/status", nil, false)
+	if resStatus.StatusCode != http.StatusOK {
+		t.Fatalf("status backup = %d, mau 200 (body: %s)", resStatus.StatusCode, mentahStatus)
+	}
+	var statusCadangan BackupStatusDTO
+	if err := json.Unmarshal(mentahStatus, &statusCadangan); err != nil {
+		t.Fatalf("urai status backup: %v (body: %s)", err, mentahStatus)
+	}
+	if statusCadangan.LastServerBackup == nil || statusCadangan.LastServerBackup.FileName != dto.BackupFile {
+		t.Errorf("cadangan terakhir = %+v, mau berkas %s", statusCadangan.LastServerBackup, dto.BackupFile)
 	}
 }
 
@@ -948,5 +974,104 @@ func TestBatasWaktuAdminMengecualikanResetData(t *testing.T) {
 	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/admin/system/reset-data", nil))
 	if rec.Code != http.StatusOK {
 		t.Errorf("path reset-data status = %d, mau 200 (dikecualikan dari tenggat)", rec.Code)
+	}
+}
+
+// TestDaftarKunciResetUrutanIndukDulu mengunci perbaikan deadlock
+// tinjauan PR #23 putaran 9: LOCK TABLE reset wajib mengunci tabel
+// induk dulu baru anak, mengikuti urutan penulis latar belakang
+// (RecordSuccess/RecordFailure: webhooks → webhook_deliveries;
+// RecordHealth: providers → health_checks). Urutan sebaliknya
+// adalah inversi AB–BA yang bisa dibatalkan PostgreSQL (40P01).
+func TestDaftarKunciResetUrutanIndukDulu(t *testing.T) {
+	for _, lingkup := range []string{"operasional", "pabrik"} {
+		daftar := daftarKunciReset(lingkup)
+		posisi := make(map[string]int, len(daftar))
+		for i, nama := range daftar {
+			if _, duplikat := posisi[nama]; duplikat {
+				t.Errorf("lingkup %s: tabel %s duplikat dalam daftar kunci", lingkup, nama)
+			}
+			posisi[nama] = i
+		}
+		for _, pasangan := range [][2]string{
+			{"providers", "health_checks"},
+			{"webhooks", "webhook_deliveries"},
+			{"providers", "requests"},
+			{"webhooks", "requests"},
+		} {
+			induk, anak := pasangan[0], pasangan[1]
+			if posisi[induk] >= posisi[anak] {
+				t.Errorf("lingkup %s: %s (posisi %d) tidak sebelum %s (posisi %d)",
+					lingkup, induk, posisi[induk], anak, posisi[anak])
+			}
+		}
+		tabel := tabelResetOperasional
+		if lingkup == "pabrik" {
+			tabel = tabelResetPabrik
+		}
+		for _, nama := range tabel {
+			if _, ada := posisi[nama]; !ada {
+				t.Errorf("lingkup %s: tabel %s hilang dari daftar kunci", lingkup, nama)
+			}
+		}
+	}
+}
+
+// TestResetDataCadanganGagalMembersihkanBerkasSementara mengunci
+// jaminan buatCadanganPraReset: bila pg_dump gagal, tidak ada berkas
+// sementara .routex_reset_*.tmp maupun nama final setengah jadi yang
+// tertinggal dan terbaca sebagai cadangan sah (temuan tinjauan
+// PR #23 putaran 9 — perilaku sudah ada lewat defer, uji ini
+// menguncinya). pg_dump diganti tiruan yang selalu gagal lewat PATH.
+func TestResetDataCadanganGagalMembersihkanBerkasSementara(t *testing.T) {
+	env := setupTestEnv(t)
+	dir := arahkanDirCadangan(t)
+
+	tiruan := t.TempDir()
+	if err := os.WriteFile(filepath.Join(tiruan, "pg_dump"), []byte("#!/bin/sh\nexit 1\n"), 0o700); err != nil {
+		t.Fatalf("tulis pg_dump tiruan: %v", err)
+	}
+	t.Setenv("PATH", tiruan+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+	if _, _, err := env.handlers.buatCadanganPraReset(context.Background(), "operasional"); err == nil {
+		t.Fatalf("buatCadanganPraReset dengan pg_dump gagal tidak mengembalikan galat")
+	}
+	entri, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatalf("baca direktori cadangan: %v", err)
+	}
+	for _, e := range entri {
+		t.Errorf("berkas tertinggal sesudah pg_dump gagal: %s", e.Name())
+	}
+}
+
+// stubIndeksPemakaian menghitung panggilan Refresh — memenuhi
+// admin.UsageIndex untuk uji penyegaran sesudah reset.
+type stubIndeksPemakaian struct{ dipanggil int }
+
+func (s *stubIndeksPemakaian) Refresh(ctx context.Context) error { s.dipanggil++; return nil }
+
+// TestResetDataSegarkanIndeksPemakaian mengunci perbaikan tinjauan
+// PR #23 putaran 9: cuplikan latensi/ketersediaan usage.Index ikut
+// disegarkan sesudah reset pada kedua lingkup, supaya strategi
+// lowest_latency dan gauge ketersediaan tidak membaca angka
+// pra-reset sampai penyegar berkala berjalan.
+func TestResetDataSegarkanIndeksPemakaian(t *testing.T) {
+	for _, lingkup := range []string{"operasional", "pabrik"} {
+		env := setupTestEnv(t)
+		arahkanDirCadangan(t)
+		tanamDataReset(t, env)
+		indeks := &stubIndeksPemakaian{}
+		env.handlers.usageIndex = indeks
+
+		klien := env.newClient(t)
+		klien.login(env.adminUser.Email, testPassword)
+		res, _, mentah := kirimReset(t, klien, lingkup, "RESET")
+		if res.StatusCode != http.StatusOK {
+			t.Fatalf("lingkup %s: status reset = %d, mau 200 (body: %s)", lingkup, res.StatusCode, mentah)
+		}
+		if indeks.dipanggil != 1 {
+			t.Errorf("lingkup %s: Refresh indeks pemakaian dipanggil %d kali, mau 1", lingkup, indeks.dipanggil)
+		}
 	}
 }

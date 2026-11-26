@@ -120,4 +120,56 @@ describe('ResetDataModal — gerbang ketik-ulang RESET (B-1676)', () => {
     );
     expect(screen.getByRole('button', { name: 'Batal' })).toBeDisabled();
   });
+
+  it('saat mereset: tombol X dan backdrop tidak memanggil onClose', () => {
+    // Temuan tinjauan PR #23 putaran 9 — perilaku sudah dijaga
+    // guard di prop onClose modal (bukan di Modal), uji ini
+    // menguncinya: kedua jalur tutup (X + backdrop) tertahan
+    // selama reset berjalan supaya modal tidak bisa ditutup
+    // diam-diam di tengah penghapusan.
+    const onClose = vi.fn();
+    render(
+      <ResetDataModal
+        isOpen
+        scope="operasional"
+        isResetting
+        onClose={onClose}
+        onConfirmReset={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByLabelText('Tutup modal'));
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('dialog'));
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('pergantian lingkup mengosongkan kolom konfirmasi', () => {
+    // Temuan tinjauan PR #23 putaran 9 — useEffect [isOpen, scope]
+    // sudah mengosongkan kolom saat lingkup berganti; uji ini
+    // menguncinya supaya ketik-ulang "RESET" lingkup operasional
+    // tidak terbawa ke modal lingkup pabrik.
+    const { rerender } = render(
+      <ResetDataModal
+        isOpen
+        scope="operasional"
+        isResetting={false}
+        onClose={vi.fn()}
+        onConfirmReset={vi.fn()}
+      />,
+    );
+    const kolom = screen.getByLabelText(/Ketik RESET untuk mengonfirmasi/);
+    fireEvent.change(kolom, { target: { value: 'RESET' } });
+    expect(kolom).toHaveValue('RESET');
+    rerender(
+      <ResetDataModal
+        isOpen
+        scope="pabrik"
+        isResetting={false}
+        onClose={vi.fn()}
+        onConfirmReset={vi.fn()}
+      />,
+    );
+    expect(screen.getByLabelText(/Ketik RESET untuk mengonfirmasi/)).toHaveValue('');
+    expect(screen.getByRole('button', { name: /Ya, Reset Pabrik Sekarang/ })).toBeDisabled();
+  });
 });

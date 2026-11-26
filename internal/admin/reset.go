@@ -81,7 +81,8 @@ var tabelResetOperasional = []string{
 // jaringan FK di antara entitas (providers ← credentials/models,
 // models ← pricing/aliases, api_keys ← allowed_*, routing_rules ←
 // routing_rule_providers, webhooks ← deliveries, egress_pool ←
-// credentials, integrations ← oauth sessions) menutup tepat di dalam
+// credentials, integrations ← content_filters, providers ←
+// provider_oauth_sessions) menutup tepat di dalam
 // daftar ini; tabel yang dipertahankan (users, settings) tidak
 // direferensikan oleh satu pun tabel di daftar ini selain
 // audit_logs → users yang arahnya keluar dari daftar.
@@ -116,6 +117,65 @@ var tabelResetPabrik = []string{
 	"content_filters",
 	"bans",
 	"audit_logs",
+}
+
+// tabelKunciReset adalah tabel induk yang reset UPDATE (lingkup
+// operasional) atau TRUNCATE (lingkup pabrik) tetapi TIDAK selalu
+// masuk daftar TRUNCATE: providers, webhooks, budgets, egress_pool,
+// api_keys, provider_credentials, content_filters. Penulis latar
+// belakang menyentuh tabel-tabel ini LEBIH DULU dalam transaksinya
+// sendiri — webhooks.Repo.RecordSuccess/RecordFailure mengunci baris
+// webhooks dulu baru webhook_deliveries, dan
+// upstream.ProviderRepo.RecordHealth mengunci providers dulu baru
+// menyisipkan health_checks — jadi jalankanReset WAJIB mengunci
+// induk dulu baru anak (temuan tinjauan PR #23 putaran 9): urutan
+// sebaliknya adalah inversi AB–BA dan PostgreSQL dapat membatalkan
+// reset dengan 40P01 tepat saat worker memegang kunci baris induk.
+//
+// Satu pernyataan LOCK TABLE mengambil kunci satu per satu mengikuti
+// urutan daftarnya (bukan serentak atomik), jadi urutan daftar
+// inilah yang menentukan aman-tidaknya dari deadlock — bukan jumlah
+// pernyataannya. Penulis lain yang hanya menyentuh satu tabel
+// (ClaimDue hanya webhook_deliveries; pencatat lalu lintas menulis
+// requests → request_events → request_payloads sebagai pernyataan
+// terpisah) tidak membentuk siklus dengan urutan ini: reset menunggu
+// paling lama sampai pernyataan tunggal mereka commit.
+var tabelKunciReset = []string{
+	"providers",
+	"webhooks",
+	"budgets",
+	"egress_pool",
+	"api_keys",
+	"provider_credentials",
+	"content_filters",
+}
+
+// daftarKunciReset menyusun daftar LOCK TABLE jalankanReset: tabel
+// induk dulu, lalu tabel lingkupnya, tanpa duplikat. Pada lingkup
+// pabrik induknya sudah ada di tabelResetPabrik sehingga daftar
+// kuncinya sama dengan daftar TRUNCATE yang disusun ulang
+// induk-dulu; pada lingkup operasional induknya ditambahkan (mereka
+// hanya di-UPDATE, bukan di-TRUNCATE).
+func daftarKunciReset(lingkup string) []string {
+	tabel := tabelResetOperasional
+	if lingkup == lingkupResetPabrik {
+		tabel = tabelResetPabrik
+	}
+	terlihat := make(map[string]bool, len(tabelKunciReset)+len(tabel))
+	daftar := make([]string, 0, len(tabelKunciReset)+len(tabel))
+	for _, nama := range tabelKunciReset {
+		if !terlihat[nama] {
+			terlihat[nama] = true
+			daftar = append(daftar, nama)
+		}
+	}
+	for _, nama := range tabel {
+		if !terlihat[nama] {
+			terlihat[nama] = true
+			daftar = append(daftar, nama)
+		}
+	}
+	return daftar
 }
 
 // kunciMutasiDatabase mengunci mutasi tingkat basis data (Reset Data
@@ -461,10 +521,14 @@ func (h *Handlers) jalankanReset(ctx context.Context, lingkup, sesiBerjalan stri
 	if lingkup == lingkupResetPabrik {
 		tabel = tabelResetPabrik
 	}
-	// Kunci seluruh tabel sasaran TRUNCATE sebelum menghitung apa
-	// pun (lihat doc comment fungsi ini). Satu pernyataan untuk semua
-	// tabel: penguncian atomik, tanpa jendela deadlock antar-tabel.
-	if _, err := tx.Exec(ctx, "LOCK TABLE "+strings.Join(tabel, ", ")+" IN ACCESS EXCLUSIVE MODE"); err != nil {
+	// Kunci seluruh tabel sasaran TRUNCATE/UPDATE sebelum menghitung
+	// apa pun (lihat doc comment fungsi ini). Satu pernyataan untuk
+	// semua tabel, dengan tabel induk dikunci dulu (daftarKunciReset):
+	// urutan daftar inilah yang mencegah deadlock dengan penulis
+	// latar belakang (RecordSuccess/RecordFailure,
+	// RecordHealth) — LOCK TABLE mengambil kunci satu per satu
+	// mengikuti urutan daftarnya.
+	if _, err := tx.Exec(ctx, "LOCK TABLE "+strings.Join(daftarKunciReset(lingkup), ", ")+" IN ACCESS EXCLUSIVE MODE"); err != nil {
 		return nil, fmt.Errorf("mengunci tabel reset: %w", err)
 	}
 	hitungan := make(map[string]int64, len(tabel)+2)
@@ -594,6 +658,18 @@ func (h *Handlers) batalkanCacheSesudahReset(ctx context.Context, lingkup string
 	var errBreaker error
 	if h.breaker != nil {
 		errBreaker = h.breaker.ResetSemua(ctx)
+	}
+	// Cuplikan latensi/ketersediaan di memori (strategi
+	// lowest_latency + gauge ketersediaan) diturunkan dari tabel
+	// requests yang baru saja dikosongkan: segarkan seketika pada
+	// kedua lingkup supaya rute dan metrik tidak membaca angka
+	// pra-reset sampai penyegar berkala (1 menit) berjalan (temuan
+	// tinjauan PR #23 putaran 9). Best-effort seperti invalidasi
+	// lain di fungsi ini: Refresh yang gagal mempertahankan
+	// cuplikan lama, dan reset yang sudah commit tidak dibatalkan
+	// olehnya.
+	if h.usageIndex != nil {
+		_ = h.usageIndex.Refresh(ctx)
 	}
 	if lingkup != lingkupResetPabrik {
 		return errBreaker

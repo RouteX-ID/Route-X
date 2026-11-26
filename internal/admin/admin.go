@@ -81,6 +81,9 @@ type Handlers struct {
 	// priceCache adalah cuplikan harga milik pencatat/router; nil bila tidak
 	// di-injeksi (lihat Config.PriceCache).
 	priceCache PriceCache
+	// usageIndex adalah cuplikan latensi/ketersediaan milik strategi
+	// routing; nil bila tidak di-injeksi (lihat Config.UsageIndex).
+	usageIndex UsageIndex
 	// rateLimits & contentFilters adalah salinan kebijakan milik gateway;
 	// nil bila tidak di-injeksi (lihat Config.RateLimits/Config.ContentFilters).
 	rateLimits     PolicyCache
@@ -120,6 +123,17 @@ type Handlers struct {
 // harga baru berlaku seketika di instance ini (audit3 V-AB-09).
 type PriceCache interface {
 	Invalidate()
+}
+
+// UsageIndex adalah cuplikan latensi/ketersediaan di memori yang
+// dipakai strategi lowest_latency dan gauge ketersediaan. Dipenuhi
+// *usage.Index. Admin hanya butuh satu method-nya: menyegarkan
+// cuplikan sesudah reset, supaya rute dan metrik tidak membaca angka
+// pra-reset sampai penyegar berkala (1 menit) berjalan (temuan
+// tinjauan PR #23 putaran 9). Opsional: nil berarti tidak ada
+// penyegaran instan.
+type UsageIndex interface {
+	Refresh(ctx context.Context) error
 }
 
 // PolicyCache adalah salinan kebijakan di memori (batas laju atau filter
@@ -174,6 +188,13 @@ type Config struct {
 	// sesudah setPricing berhasil, supaya harga baru tidak menunggu TTL cuplikan
 	// 30 detik untuk menagih. Opsional: nil berarti tidak ada invalidasi instan.
 	PriceCache PriceCache
+	// UsageIndex adalah cuplikan latensi/ketersediaan di memori
+	// (lihat UsageIndex di atas). Dipakai menyegarkannya sesudah
+	// reset data, supaya strategi lowest_latency dan gauge
+	// ketersediaan tidak membaca angka pra-reset sampai penyegar
+	// berkala berjalan. Opsional: nil berarti tidak ada penyegaran
+	// instan.
+	UsageIndex UsageIndex
 	// RateLimits adalah mesin kebijakan batas laju gateway. Dipakai
 	// membatalkan salinan kebijakannya sesudah mutasi batas laju lewat API
 	// admin, supaya perubahan segera efektif tanpa menunggu TTL 5 detik.
@@ -264,6 +285,7 @@ func NewHandlers(cfg Config) *Handlers {
 		cliManager:     cfg.CLIManager,
 		engine:         cfg.Engine,
 		priceCache:     cfg.PriceCache,
+		usageIndex:     cfg.UsageIndex,
 		rateLimits:     cfg.RateLimits,
 		contentFilters: cfg.ContentFilters,
 		budgetCache:    cfg.BudgetCache,

@@ -898,6 +898,7 @@ func buildGatewaySurface(
 		CLIManager:     cliMgr,
 		Engine:         ruleEngine,
 		PriceCache:     pricer,
+		UsageIndex:     index,
 		RateLimits:     rates,
 		ContentFilters: filters,
 		BudgetCache:    budgets,
