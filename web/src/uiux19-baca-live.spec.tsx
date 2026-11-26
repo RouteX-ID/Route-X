@@ -169,7 +169,7 @@ describe('B-1063 — jalur baca penuh model/provider & email', () => {
     );
     expect(screen.getByText('Model')).toBeInTheDocument();
     expect(screen.getByText(MODEL_PANJANG)).toBeInTheDocument();
-    expect(screen.getByText('Provider')).toBeInTheDocument();
+    expect(screen.getByText('Penyedia')).toBeInTheDocument();
     expect(screen.getByText(PROVIDER_PANJANG)).toBeInTheDocument();
   });
 

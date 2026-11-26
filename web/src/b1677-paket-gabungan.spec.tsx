@@ -207,6 +207,21 @@ describe('B-1677 putaran 5: kerangka tabel, galat pemulihan, dan modal tambah pe
   });
 });
 
+describe('B-1677 putaran 6: label inspektur, keadaan kosong kredensial, mode perutean (tinjauan Neon PR #25 putaran 5)', () => {
+  it('label baris detail Inspektur Permintaan memakai "Penyedia"', () => {
+    expect(baca('components/requests/RequestInspectorModal.tsx')).toContain('>Penyedia</span>');
+  });
+
+  it('keadaan kosong kredensial menyebut "penyedia ini"', () => {
+    expect(baca('components/providers/CredentialsTab.tsx')).toContain('Belum ada kredensial API key untuk penyedia ini.');
+  });
+
+  it('pemilih mode di kedua drawer aturan memakai "Perutean"', () => {
+    expect(baca('components/routing/CreateRuleDrawer.tsx')).toContain('Pilih Mode Perutean');
+    expect(baca('components/routing/EditRuleDrawer.tsx')).toContain('Pilih Mode Perutean');
+  });
+});
+
 describe('B-1677/B-1645: konvensi desktop tercatat di standar tata letak', () => {
   it('docs/standar-tata-letak.md memuat penyimpangan sadar butir 3 dan 4', () => {
     const s = readFileSync(resolve(AKAR, '../../docs/standar-tata-letak.md'), 'utf8');

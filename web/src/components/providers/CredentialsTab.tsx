@@ -1167,7 +1167,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
               ? 'Kredensial belum dapat dimuat.'
               : isAntigravity
                 ? 'Belum ada akun Google Antigravity yang terhubung ke pool.'
-                : 'Belum ada kredensial API key untuk provider ini.'}
+                : 'Belum ada kredensial API key untuk penyedia ini.'}
           </p>
           {!gagalMuat && (
             <Button

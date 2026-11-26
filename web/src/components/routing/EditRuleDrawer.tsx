@@ -433,7 +433,7 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
                 {/* Mode Selector */}
         <div>
           <span className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">
-            Pilih Mode Routing
+            Pilih Mode Perutean
           </span>
           <div className="grid grid-cols-2 gap-1.5 p-1 bg-bg-surface-2 border border-border rounded-xl">
             <button

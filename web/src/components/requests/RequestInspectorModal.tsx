@@ -358,7 +358,7 @@ export const RequestInspectorModal: React.FC<RequestInspectorModalProps> = ({
             </div>
           </div>
           <div className="py-1">
-            <span className="text-xs font-medium text-text-muted">Provider</span>
+            <span className="text-xs font-medium text-text-muted">Penyedia</span>
             <div className="mt-1 font-mono text-xs text-text-primary break-all">
               {request.provider_name || request.provider_id || '-'}
             </div>

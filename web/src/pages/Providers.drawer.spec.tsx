@@ -151,7 +151,7 @@ describe('Providers — kegagalan sesi OAuth masuk keadaan rincian (B-487)', () 
     // …dan keadaan kosong di tab menyatakan belum dapat dimuat,
     // BUKAN klaim definitif "belum ada kredensial".
     expect(await screen.findByText('Kredensial belum dapat dimuat.')).toBeInTheDocument();
-    expect(screen.queryByText(/Belum ada kredensial API key untuk provider ini/)).toBeNull();
+    expect(screen.queryByText(/Belum ada kredensial API key untuk penyedia ini/)).toBeNull();
     expect(screen.queryByText(/Tambah API Key Pertama/)).toBeNull();
   });
 });
