@@ -53,6 +53,19 @@ services:
       TEST_REDIS_URL: "redis://redis:6379/0"
       GOCACHE: "/ci-cache/go-build"
       GOMODCACHE: "/ci-cache/go-mod"
+      # Di agen self-hosted checkout milik pengguna agen sedangkan kontainer
+      # berjalan sebagai root: git menolak membaca repo (dubious ownership,
+      # exit 128) dan penanda VCS pada `go build` ikut mati. Penanda VCS
+      # tidak dipakai artefak CI, jadi matikan khusus di kontainer ini.
+      GOFLAGS: "-buildvcs=false"
+      # TestSecretLeakLint memanggil `git ls-files` secara langsung; sebagai
+      # root di atas checkout milik pengguna lain git menolaknya (dubious
+      # ownership, exit 128). Daftarkan /work sebagai safe.directory lewat
+      # konfigurasi lingkungan git — berlaku per proses untuk semua
+      # pemanggilan git di kontainer, tanpa menulis berkas config.
+      GIT_CONFIG_COUNT: "1"
+      GIT_CONFIG_KEY_0: "safe.directory"
+      GIT_CONFIG_VALUE_0: "/work"
     depends_on:
       postgres:
         condition: service_healthy

@@ -53,9 +53,14 @@ steps:
     agents:
       queue: linux-medium
     timeout_in_minutes: 10
+    # Kontainer node berjalan sebagai pengguna agen (--user), BUKAN root:
+    # di agen self-hosted yang persisten, berkas root di dalam checkout
+    # (node_modules, .npm) membuat pembersihan checkout build berikutnya
+    # gagal izin dan agen berputar di loop penghapusan. Cache npm pindah
+    # ke /tmp kontainer (sekali pakai, sama seperti agen hosted efemeral).
     command: |
       set -e
-      docker run --rm -v "$$BUILDKITE_BUILD_CHECKOUT_PATH:/work" -w /work/web -e npm_config_cache=/work/.npm node:24 bash -ec 'npm ci && npx tsc -b && npm run test && npm run check:deadcode && npm run build'
+      docker run --rm --user "$$(id -u):$$(id -g)" -v "$$BUILDKITE_BUILD_CHECKOUT_PATH:/work" -w /work/web -e HOME=/tmp -e npm_config_cache=/tmp/.npm node:24 bash -ec 'npm ci && npx tsc -b && npm run test && npm run check:deadcode && npm run build'
 
   - label: "docker — build image + compose-smoke (B-1518)"
     key: docker
