@@ -4,7 +4,8 @@
 # Dijalankan step `go` pada .buildkite/pipeline.yml di dalam kontainer
 # golang:1.27.4 (service `go` di .buildkite/ci-compose.yml) dengan layanan
 # postgres/redis menyala di jaringan compose. Env TEST_DATABASE_URL,
-# TEST_REDIS_URL, GOCACHE, GOMODCACHE disuplai ci-compose.yml.
+# TEST_REDIS_URL, GOCACHE, GOMODCACHE, GOFLAGS, GIT_CONFIG_* disuplai
+# ci-compose.yml.
 # Komentar per blok dipertahankan dari sumbernya di .gitlab-ci.yml.
 set -e
 
