@@ -381,7 +381,7 @@ Public inference surface (mounted under `/v1`):
 | `POST /v1/embeddings` | OpenAI Embeddings. |
 | `GET /v1/models`, `GET /v1/models/{model}` | Model catalog visible to the calling key. |
 
-The full specification lives in [`docs/openapi.yaml`](docs/openapi.yaml) and is served interactively by every instance at **`/docs`**. Coverage note: the specification documents **161 operations** across all surfaces — the `/v1` and `/api/auth` surfaces in full, and the admin surface (`/api/admin`) completely: all **140 of 140** registered admin operations are documented per operation, extracted from and cross-checked against the route registrations in `internal/admin/`.
+The full specification lives in [`docs/openapi.yaml`](docs/openapi.yaml) and is served interactively by every instance at **`/docs`**. Coverage note: the specification documents **162 operations** across all surfaces — the `/v1` and `/api/auth` surfaces in full, and the admin surface (`/api/admin`) completely: all **141 of 141** registered admin operations are documented per operation, extracted from and cross-checked against the route registrations in `internal/admin/`.
 
 ### Webhook signatures
 

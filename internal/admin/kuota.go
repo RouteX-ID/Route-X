@@ -72,6 +72,15 @@ func newKuotaCacheState() *kuotaCacheState {
 	return &kuotaCacheState{entri: make(map[string]*entriKuota)}
 }
 
+// kosongkan membuang seluruh entri kuota tersimpan. Dipakai Reset
+// Data (B-1676): sesi OAuth pemilik entri baru saja terhapus, jadi
+// tidak ada entri yang masih menunjuk keadaan yang hidup.
+func (s *kuotaCacheState) kosongkan() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.entri = make(map[string]*entriKuota)
+}
+
 // kuotaCacheInitMu mengawal inisialisasi malas cache kuota. Ia
 // tinggal di paket, bukan di Handlers: Handlers punya method String()
 // bereceiver nilai dan go vet (copylocks) menolak field lock apa pun

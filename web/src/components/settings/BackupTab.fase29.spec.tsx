@@ -20,6 +20,7 @@ const propsDasar = {
   onOpenRestoreModal: vi.fn(),
   onExport: vi.fn(),
   isExporting: false,
+  onOpenResetModal: vi.fn(),
 };
 
 const statusBasi = {

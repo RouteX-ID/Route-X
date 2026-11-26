@@ -63,6 +63,36 @@ type BackupRestoreResponse struct {
 
 func (BackupRestoreResponse) adalahDTO() {}
 
+// ResetDataRequest adalah permintaan fitur Reset Data (B-1676):
+// Scope memilih lingkup penghapusan ("operasional" atau "pabrik") dan
+// Confirmation adalah ketik-ulang harfiah "RESET" oleh operator.
+type ResetDataRequest struct {
+	Scope        string `json:"scope"`
+	Confirmation string `json:"confirmation"`
+}
+
+// ResetDataResponse adalah hasil reset data yang berhasil: berkas
+// cadangan pra-reset yang ditulis di server (nama + ukuran) dan
+// hitungan dampak per kunci — baris terhapus untuk tabel yang
+// di-TRUNCATE/DELETE, baris yang akumulasi/cuplikan/jejaknya dinolkan
+// untuk budgets/providers/webhooks/egress_pool/api_keys/
+// provider_credentials/content_filters pada lingkup operasional —
+// seluruhnya dihitung di dalam transaksi penghapusan yang sama.
+// Peringatan terisi bila reset-nya sendiri berhasil tetapi langkah
+// pendamping wajibnya gagal (siraman response cache, reset circuit
+// breaker, pembersihan penghitung batas laju/kunci kuota — pola
+// B-475 yang sama dengan BackupRestoreResponse).
+type ResetDataResponse struct {
+	Status          string           `json:"status"`
+	Scope           string           `json:"scope"`
+	BackupFile      string           `json:"backup_file"`
+	BackupSizeBytes int64            `json:"backup_size_bytes"`
+	Counts          map[string]int64 `json:"counts"`
+	Peringatan      string           `json:"peringatan,omitempty"`
+}
+
+func (ResetDataResponse) adalahDTO() {}
+
 // StatusCountResponse adalah respons mutasi yang memuat status dan jumlah entitas terdampak.
 type StatusCountResponse struct {
 	Status string `json:"status"`

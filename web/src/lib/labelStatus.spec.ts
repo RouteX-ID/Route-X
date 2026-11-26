@@ -7,6 +7,8 @@ import {
   labelStatusPengiriman,
   labelStatusEgress,
   labelStatusBiaya,
+  labelAksiAudit,
+  labelSumberDayaAudit,
 } from './labelStatus';
 
 // B-955..B-960 (Putaran Bersih UI/UX #16): helper lokalisasi status
@@ -197,5 +199,21 @@ describe('sensus kanonisasi label lain (B-953, B-954, B-961, B-962)', () => {
     expect(kred).not.toContain("'Antigravity Session Token'");
     expect(kred).not.toContain("'Auth Login Credential'");
     expect(kred).not.toContain("'Primary API Key'");
+  });
+});
+
+describe('label audit Reset Data (B-1676)', () => {
+  it('memetakan aksi dan sumber daya catatan audit reset data', () => {
+    // Catatan audit reset_data/database adalah satu-satunya baris
+    // yang tersisa sesudah Reset Pabrik — label mentahnya tidak
+    // boleh tampil sebagai snake_case di halaman Log Audit.
+    expect(labelAksiAudit('reset_data')).toBe('Reset Data');
+    expect(labelSumberDayaAudit('database')).toBe('Basis Data');
+    expect(labelSumberDayaAudit('database_backup')).toBe('Cadangan Basis Data');
+  });
+
+  it('aksi dan sumber daya tak dikenal tetap tampil mentah', () => {
+    expect(labelAksiAudit('aksi_belum_dikenal')).toBe('aksi_belum_dikenal');
+    expect(labelSumberDayaAudit('sumber_belum_dikenal')).toBe('sumber_belum_dikenal');
   });
 });

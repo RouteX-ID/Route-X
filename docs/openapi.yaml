@@ -10,7 +10,7 @@ info:
     Catatan cakupan: dokumen ini menguraikan SELURUH operasi yang terdaftar pada route tree
     aplikasi — permukaan /v1 (9 operasi, termasuk alias /v1/v1/messages dan count_tokens),
     /api/auth (5 operasi), kesehatan & telemetri (6 operasi), /api/internal (1 operasi), dan
-    /api/admin (140 operasi) — total 161 operasi. Skema permintaan/respons admin diturunkan
+    /api/admin (141 operasi) — total 162 operasi. Skema permintaan/respons admin diturunkan
     dari DTO handler aktual di internal/admin. Seluruh operasi /api/admin mensyaratkan sesi
     login konsol; mutasi (POST/PUT/DELETE) juga mensyaratkan header CSRF double-submit.
     Route-X memakai model dua tingkat tanpa RBAC (B-102): hanya akun is_admin yang
@@ -958,7 +958,7 @@ paths:
           description: Batas laju pemeriksaan global terlampaui (ember jendela-tetap bersama untuk seluruh peer pada proses ini)
 
   # ============================================================================
-  # 4. Administrative REST API (/api/admin/*) — seluruh 140 operasi terdaftar
+  # 4. Administrative REST API (/api/admin/*) — seluruh 141 operasi terdaftar
   # ============================================================================
   # --------------------------------------------------------------------------
   # Admin: Observability
@@ -6519,7 +6519,79 @@ paths:
         '403':
           $ref: "#/components/responses/403Forbidden"
         '409':
-          description: Konflik keadaan — restore lewat dashboard tidak didukung pada konfigurasi search_path kustom (code restore_not_supported, B-1547)
+          description: Konflik keadaan — restore lewat dashboard tidak didukung pada konfigurasi search_path kustom (code restore_not_supported, B-1547); atau mutasi basis data lain (reset/restore) sedang berjalan (code database_mutation_in_progress, B-1676)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        '413':
+          $ref: "#/components/responses/413PayloadTooLargeAdmin"
+        '405':
+          $ref: "#/components/responses/405MethodNotAllowed"
+        '500':
+          $ref: "#/components/responses/500InternalError"
+  /api/admin/system/reset-data:
+    post:
+      tags:
+        - Admin System
+      summary: "Reset Data (Zona Bahaya)"
+      description: |
+        Menghapus data Route-X menurut lingkup yang dipilih: `operasional`
+        (log permintaan, event, payload, agregat pemakaian, riwayat health
+        check, dan riwayat pengiriman webhook — ditambah penolkan akumulasi
+        yang merujuk riwayat itu: spent anggaran berjalan serta cuplikan
+        health/delivery terakhir pada providers/webhooks, yang hitungannya
+        dilaporkan pada field counts sebagai baris yang dinolkan) atau
+        `pabrik` (seluruh entitas bisnis ikut terhapus; yang bertahan hanya
+        akun admin, settings, dan sesi berjalan milik eksekutor).
+
+        Sebelum penghapusan apa pun, server WAJIB menulis cadangan
+        pg_dump (.sql.gz) ke direktori cadangan server; tanpa cadangan,
+        reset dibatalkan. Cadangan adalah potret saat reset dimulai —
+        baris yang masuk selama penulisan cadangan ikut terhapus tetapi
+        tidak termasuk di dalam cadangan. Penghapusan berjalan dalam
+        satu transaksi (hitungan counts dibaca di dalam transaksi yang
+        sama, dengan tabel sasaran terkunci selama penghitungan) dan
+        tercatat di log audit. Sesudah commit, salinan kebijakan di
+        memori gateway dibatalkan, seluruh state circuit breaker
+        direset, dan penghitung batas laju inferensi di Redis
+        dibersihkan (penghitung pembatas login tidak disentuh),
+        agar keadaan pra-reset tidak ada yang bertahan lewat cache,
+        episode breaker yang masih terbuka, atau penghitung jendela
+        harian/bulanan. Khusus lingkup pabrik, cache adapter
+        gateway ikut dikosongkan dan kunci kuota upstream di Redis
+        ikut dihapus (kuncinya yatim karena provider pemiliknya
+        sudah tidak ada); pada lingkup operasional kunci kuota
+        sengaja dipertahankan sebagai keadaan upstream yang
+        ber-TTL. Konfirmasi berupa ketik-ulang harfiah
+        `RESET` pada field `confirmation`.
+
+        Izin internal yang disyaratkan: `settings:write`.
+      operationId: resetData
+      security:
+        - SessionCookie: []
+          CSRFToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResetDataRequest"
+      responses:
+        '200':
+          description: Reset selesai; respons memuat berkas cadangan pra-reset dan hitungan baris terhapus per tabel
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResetDataResponse"
+        '400':
+          $ref: "#/components/responses/400BadRequest"
+        '401':
+          $ref: "#/components/responses/401Unauthorized"
+        '403':
+          $ref: "#/components/responses/403Forbidden"
+        '409':
+          description: Konflik keadaan — mutasi basis data lain (reset atau restore) sedang berjalan (code database_mutation_in_progress, B-1676)
           content:
             application/json:
               schema:
@@ -7599,6 +7671,40 @@ components:
           type: string
           description: "Terisi bila restore-nya sendiri berhasil tetapi langkah pendamping wajibnya gagal (mis. siraman cache respons); kosong bila tidak ada kegagalan pendamping."
       required: [status, safety_database, schema_version]
+    ResetDataRequest:
+      type: object
+      properties:
+        scope:
+          type: string
+          enum: [operasional, pabrik]
+          description: "Lingkup penghapusan: operasional (hanya data lalu lintas & pemakaian) atau pabrik (seluruh entitas kecuali akun admin, settings, dan sesi eksekutor)."
+        confirmation:
+          type: string
+          description: "Ketik-ulang harfiah kata RESET oleh operator sebagai konfirmasi tindakan destruktif."
+      required: [scope, confirmation]
+    ResetDataResponse:
+      type: object
+      properties:
+        status:
+          type: string
+        scope:
+          type: string
+        backup_file:
+          type: string
+          description: "Nama berkas cadangan pra-reset (.sql.gz) yang ditulis ke direktori cadangan server sebelum penghapusan."
+        backup_size_bytes:
+          type: integer
+          format: int64
+        counts:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int64
+          description: "Hitungan dampak per kunci, dihitung di dalam transaksi penghapusan yang sama (tabel sasaran dikunci selama penghitungan). Untuk tabel yang di-TRUNCATE nilainya adalah baris yang terhapus. Lingkup operasional menambah kunci budgets, providers, webhooks, egress_pool, api_keys, provider_credentials, dan content_filters: jumlah baris yang akumulasi pemakaian, cuplikan health/delivery, jejak pemakaian terakhir, atau penghitung batas waktu-nya dinolkan (barisnya sendiri tidak dihapus). Lingkup pabrik menambah kunci users_non_admin dan sessions: baris yang terhapus oleh pernyataan DELETE-nya."
+        peringatan:
+          type: string
+          description: "Terisi bila reset-nya sendiri berhasil tetapi langkah pendamping wajibnya gagal (mis. siraman cache respons); kosong bila tidak ada kegagalan pendamping."
+      required: [status, scope, backup_file, backup_size_bytes, counts]
     BackupStatusDTO:
       type: object
       properties:

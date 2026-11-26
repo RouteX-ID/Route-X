@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { api } from '../api/client';
-import type { DomainConfig, BackupStatusResponse } from '../types';
+import type { DomainConfig, BackupStatusResponse, ResetDataScope } from '../types';
 import { PageHeader } from '../components/common/PageHeader';
 import { QueryError } from '../components/common/QueryError';
 import { Globe, Sliders, Database, Zap } from 'lucide-react';
@@ -15,6 +15,7 @@ import {
   AdvancedSettingsTab,
   CreateSettingModal,
   RestoreConfirmModal,
+  ResetDataModal,
   type SettingsTab,
   type SSLProviderMode,
   type RuntimeSettingItem,
@@ -122,6 +123,11 @@ export const Settings: React.FC = () => {
   const [isExporting, setIsExporting] = useState(false);
   const [isRestoring, setIsRestoring] = useState(false);
   const [isRestoreModalOpen, setIsRestoreModalOpen] = useState(false);
+  // Reset Data (B-1676): modal konfirmasi ketik-ulang per lingkup.
+  const [isResetModalOpen, setIsResetModalOpen] = useState(false);
+  const [resetScope, setResetScope] = useState<ResetDataScope>('operasional');
+  const [isResetting, setIsResetting] = useState(false);
+  const isResettingRef = useRef(false);
   const [backupFeedback, setBackupFeedback] = useState<BackupFeedback>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -255,6 +261,54 @@ export const Settings: React.FC = () => {
       setBackupFeedback({ type: 'error', message: 'Gagal memulihkan database: ' + msg });
     } finally {
       setIsRestoring(false);
+    }
+  };
+
+  const handleExecuteReset = async () => {
+    // Penjaga lapis 1 sinkron (pola B-1044/B-1072): state isResetting
+    // tidak menahan pemanggilan kedua yang tiba sebelum re-render —
+    // penolakan 409 dari server pada panggilan kedua itu akan menimpa
+    // umpan balik sukses (yang memuat nama berkas cadangan pra-reset)
+    // dengan pesan galat.
+    if (isResettingRef.current) return;
+    isResettingRef.current = true;
+    setIsResetting(true);
+    setBackupFeedback(null);
+    try {
+      const hasil = await api.system.backup.resetData(resetScope, 'RESET');
+      const label = resetScope === 'pabrik' ? 'Reset pabrik' : 'Reset data operasional';
+      // Nama berkas cadangan ikut di toast (temuan tinjauan PR #23
+      // putaran 10): banner menetap ada di atas tab sedangkan Zona
+      // Bahaya di bawah — sesudah reset, toast adalah satu-satunya
+      // penampil nama berkas yang langsung terlihat operator.
+      toast.success(`${label} selesai! Cadangan pra-reset: ${hasil.backup_file}`, 'Reset Data Selesai');
+      // Nama berkas cadangan pra-reset adalah informasi yang wajib
+      // menetap di tab (bukan hanya toast): itulah satu-satunya jalan
+      // kembali sesudah reset, jadi operator harus bisa menemukannya
+      // lagi. Peringatan pendamping (B-475) menimpanya sebagai
+      // 'warning' dengan berkas cadangan tetap disebut.
+      const pesanCadangan = `Cadangan pra-reset tersimpan di server sebagai ${hasil.backup_file}.`;
+      if (hasil.peringatan) {
+        toast.warn(hasil.peringatan, 'Reset Selesai Dengan Peringatan');
+        setBackupFeedback({ type: 'warning', message: `${hasil.peringatan} ${pesanCadangan}` });
+      } else {
+        setBackupFeedback({ type: 'success', message: `${label} selesai. ${pesanCadangan}` });
+      }
+      setIsResetModalOpen(false);
+      void loadBackupStatus();
+      void loadSettings();
+    } catch (err: unknown) {
+      const msg = getErrorMessage(err);
+      toast.error('Gagal mereset data: ' + msg);
+      setBackupFeedback({ type: 'error', message: 'Gagal mereset data: ' + msg });
+      // Modal ditutup saat gagal: pesan galat menetap dirender di tab
+      // di belakang scrim modal — membiarkan modal terbuka akan
+      // menyembunyikannya tepat saat operator paling membutuhkannya
+      // (temuan tinjauan PR #23).
+      setIsResetModalOpen(false);
+    } finally {
+      isResettingRef.current = false;
+      setIsResetting(false);
     }
   };
 
@@ -640,6 +694,10 @@ export const Settings: React.FC = () => {
           onOpenRestoreModal={() => setIsRestoreModalOpen(true)}
           onExport={() => void handleExportBackup()}
           isExporting={isExporting}
+          onOpenResetModal={(scope) => {
+            setResetScope(scope);
+            setIsResetModalOpen(true);
+          }}
         />
       )}
 
@@ -691,6 +749,15 @@ export const Settings: React.FC = () => {
         databaseName={backupStatus?.database_name}
         onClose={() => setIsRestoreModalOpen(false)}
         onConfirmRestore={() => void handleExecuteRestore()}
+      />
+
+      {/* Modal Konfirmasi Reset Data (B-1676) */}
+      <ResetDataModal
+        isOpen={isResetModalOpen}
+        scope={resetScope}
+        isResetting={isResetting}
+        onClose={() => setIsResetModalOpen(false)}
+        onConfirmReset={() => void handleExecuteReset()}
       />
     </div>
   );

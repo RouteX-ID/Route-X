@@ -394,6 +394,143 @@ func TestBreakerReset(t *testing.T) {
 	}
 }
 
+// TestBreakerResetSemua memeriksa jalur Reset Data (B-1676): seluruh
+// episode open di semua pasangan menutup seketika, dan pemanggilan
+// atas keadaan yang sudah kosong bukan kesalahan.
+func TestBreakerResetSemua(t *testing.T) {
+	e := newBreakerEnv(t, cfgUji())
+	ctx := context.Background()
+
+	e.bukaBreaker(t, breakerProviderA, breakerModelA)
+	e.bukaBreaker(t, breakerProviderB, breakerModelB)
+	e.assertKeputusan(t, "sebelum reset semua (A)", breakerProviderA, breakerModelA, false, StateOpen)
+	e.assertKeputusan(t, "sebelum reset semua (B)", breakerProviderB, breakerModelB, false, StateOpen)
+
+	if err := e.breaker.ResetSemua(ctx); err != nil {
+		t.Fatalf("ResetSemua: %v", err)
+	}
+
+	e.assertKeputusan(t, "setelah reset semua (A)", breakerProviderA, breakerModelA, true, StateClosed)
+	e.assertKeputusan(t, "setelah reset semua (B)", breakerProviderB, breakerModelB, true, StateClosed)
+
+	if err := e.breaker.ResetSemua(ctx); err != nil {
+		t.Fatalf("ResetSemua atas keadaan kosong: %v", err)
+	}
+}
+
+// TestBreakerResetSemuaSenyap memverifikasi kontrak Reset Data
+// (B-1676): ResetSemua menutup breaker TANPA menerbitkan transisi
+// apa pun ke listener — circuit.closed hantu akan menjadi event
+// webhook yang menyisipkan pengiriman baru tepat sesudah riwayat
+// pengiriman dihapus operator — dan ingatan transisinya selaras,
+// sehingga episode open berikutnya tetap diterbitkan.
+func TestBreakerResetSemuaSenyap(t *testing.T) {
+	e := newBreakerEnv(t, cfgUji())
+	ctx := context.Background()
+	p := &pengumpulTransisi{}
+	e.breaker.SetStateChangeListener(p.dengar)
+	t.Cleanup(func() { _ = e.breaker.Close(ctx) })
+
+	e.bukaBreaker(t, breakerProviderA, breakerModelA)
+	got := tungguTransisi(t, p, 1)
+	if len(got) != 1 || got[0] != StateOpen {
+		t.Fatalf("event pembuka = %v, mau tepat [open]", got)
+	}
+
+	if err := e.breaker.ResetSemua(ctx); err != nil {
+		t.Fatalf("ResetSemua: %v", err)
+	}
+	// Beri kesempatan goroutine listener (bila ada yang terpicu)
+	// untuk mendarat, lalu pastikan tidak ada event baru sama sekali.
+	time.Sleep(250 * time.Millisecond)
+	if got := p.ambil(); len(got) != 1 {
+		t.Fatalf("event sesudah ResetSemua = %v, mau tetap 1 (open) — reset semua harus senyap", got)
+	}
+	e.assertKeputusan(t, "setelah reset semua senyap", breakerProviderA, breakerModelA, true, StateClosed)
+
+	// Episode baru tetap diterbitkan: penyelarasan transisi senyap
+	// tidak menelan circuit.opened berikutnya.
+	e.bukaBreaker(t, breakerProviderA, breakerModelA)
+	got = tungguTransisi(t, p, 2)
+	if len(got) != 2 || got[1] != StateOpen {
+		t.Fatalf("event episode baru = %v, mau [open open]", got)
+	}
+}
+
+// TestBreakerResetSemuaKunciKedaluwarsa memverifikasi pembersihan
+// memori ResetSemua yang TANPA SYARAT (B-1676): kunci Redis sebuah
+// breaker bisa kedaluwarsa lewat keyTTL selagi ingatan transisinya
+// masih StateOpen. Reset yang hanya membersihkan kunci hasil SCAN
+// menyisakan ingatan itu, dan episode berikutnya akan menerbitkan
+// circuit.closed hantu (cabang tutupSenyap) tepat sebelum
+// circuit.opened.
+func TestBreakerResetSemuaKunciKedaluwarsa(t *testing.T) {
+	e := newBreakerEnv(t, cfgUji())
+	ctx := context.Background()
+	p := &pengumpulTransisi{}
+	e.breaker.SetStateChangeListener(p.dengar)
+	t.Cleanup(func() { _ = e.breaker.Close(ctx) })
+
+	e.bukaBreaker(t, breakerProviderA, breakerModelA)
+	got := tungguTransisi(t, p, 1)
+	if len(got) != 1 || got[0] != StateOpen {
+		t.Fatalf("event pembuka = %v, mau tepat [open]", got)
+	}
+
+	// Kunci Redis kedaluwarsa sebelum reset berjalan: SCAN pada
+	// ResetSemua tidak akan menemukannya.
+	kunci := cache.CircuitBreakerKey(breakerProviderA, breakerModelA)
+	if err := e.breaker.redis.Client().Del(ctx, kunci).Err(); err != nil {
+		t.Fatalf("hapus kunci breaker: %v", err)
+	}
+
+	if err := e.breaker.ResetSemua(ctx); err != nil {
+		t.Fatalf("ResetSemua: %v", err)
+	}
+
+	// Episode baru: event yang didengar harus opened — tanpa
+	// closed hantu di depannya.
+	e.bukaBreaker(t, breakerProviderA, breakerModelA)
+	got = tungguTransisi(t, p, 2)
+	if len(got) != 2 || got[1] != StateOpen {
+		t.Fatalf("event = %v, mau [open open] tanpa closed hantu", got)
+	}
+}
+
+// TestBreakerResetSemuaGagalRedisMemoriBertahan mengunci urutan
+// ResetSemua (B-1676, tinjauan PR #23 putaran 6): Redis dibersihkan
+// lebih dulu, memori sesudahnya. Bila penghapusan Redis gagal,
+// ingatan transisi TIDAK boleh ikut terhapus — memori kosong
+// padahal state persistennya masih hidup akan membuat episode
+// yang sedang berjalan kehilangan jejak transisinya.
+func TestBreakerResetSemuaGagalRedisMemoriBertahan(t *testing.T) {
+	e := newBreakerEnv(t, cfgUji())
+	ctx := context.Background()
+	// Ingatan transisi hanya terisi bila ada pendengar terdaftar
+	// (sampaikanTransisi keluar lebih awal tanpanya) — keadaan
+	// produksi memang selalu memasang pendengar di main.go.
+	p := &pengumpulTransisi{}
+	e.breaker.SetStateChangeListener(p.dengar)
+	t.Cleanup(func() { _ = e.breaker.Close(ctx) })
+
+	e.bukaBreaker(t, breakerProviderA, breakerModelA)
+	if got := tungguTransisi(t, p, 1); len(got) != 1 || got[0] != StateOpen {
+		t.Fatalf("event pembuka = %v, mau tepat [open]", got)
+	}
+	e.mr.Close()
+
+	if err := e.breaker.ResetSemua(ctx); err == nil {
+		t.Fatalf("ResetSemua dengan Redis mati harus mengembalikan kesalahan")
+	}
+	e.breaker.mu.Lock()
+	sisaTransisi := len(e.breaker.transisi)
+	sisaMemo := len(e.breaker.memo)
+	e.breaker.mu.Unlock()
+	if sisaTransisi == 0 || sisaMemo == 0 {
+		t.Errorf("memori breaker ikut terhapus saat Redis gagal: transisi=%d memo=%d, mau keduanya bertahan", sisaTransisi, sisaMemo)
+	}
+}
+
 // TestBreakerKunciSelaluPunyaTTL menjaga agar pasangan (provider, model) yang tidak dipakai
 // lagi tidak menyisakan kunci di Redis selamanya, dan agar keadaan apa pun yang membuat
 // sebuah breaker berhenti diperbarui berakhir pulih, bukan menolak lalu lintas tanpa batas.

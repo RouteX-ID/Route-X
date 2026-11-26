@@ -23,7 +23,11 @@ ProtectHome=false
 # ProtectSystem=strict (gateway menulis $HOME/.routex, B-095); awalan '-'
 # membuat unit tetap bisa start bila home belum ada (installer native
 # membuatnya, pemasangan manual mungkin belum).
-ReadWritePaths=/tmp /var/lib/route-x -/home/routex
+# -/var/backups/routex: direktori cadangan server untuk cadangan
+# pra-reset fitur Reset Data (B-1676) — tanpa ini, penulisan dump
+# pra-reset tertolak ProtectSystem=strict pada instalasi native
+# (kandidat utamanya tetap /var/lib/route-x/backups di atas).
+ReadWritePaths=/tmp /var/lib/route-x -/home/routex -/var/backups/routex
 LimitNOFILE=65536
 
 [Install]

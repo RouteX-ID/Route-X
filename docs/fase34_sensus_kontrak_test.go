@@ -409,6 +409,9 @@ var klasifikasiNullablePOST = map[string]map[string]bool{
 	"inline:post /api/admin/system/backup/restore": {
 		"file": false,
 	},
+	// POST system/reset-data (B-1676): kedua field wajib dan
+	// divalidasi handler; null ditolak decoder ketat/validasi.
+	"ResetDataRequest": {"scope": false, "confirmation": false},
 }
 
 func TestFase34SensusNullableMetodeTulis(t *testing.T) {
@@ -560,6 +563,12 @@ components:
 var klasifikasiEnum = map[string]map[string][]string{
 	"AnthropicErrorEnvelope": {
 		"type": {"error"},
+	},
+	"ResetDataRequest": {
+		// Penegak: penolakan eksplisit handler resetData
+		// (internal/admin/reset.go) — lingkup di luar himpunan
+		// ini menjawab 400 invalid_scope (B-1676).
+		"scope": {"operasional", "pabrik"},
 	},
 	"AnthropicMessageRequest": {
 		// Pengurai Anthropic menerima role system di dalam messages

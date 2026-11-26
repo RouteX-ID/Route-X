@@ -24,7 +24,9 @@ WORKDIR /opt/routex
 # mendukung server yang lebih lama dari versinya sendiri.
 RUN apk --no-cache add ca-certificates tzdata postgresql-client \
     && addgroup -g 10001 -S routex \
-    && adduser -u 10001 -S -G routex -s /sbin/nologin routex
+    && adduser -u 10001 -S -G routex -s /sbin/nologin routex \
+    && mkdir -p /var/lib/route-x/backups \
+    && chown -R routex:routex /var/lib/route-x
 COPY --from=backend-builder --chmod=0555 /app/ai-gateway /opt/routex/ai-gateway
 USER 10001:10001
 ENV PORT=8080

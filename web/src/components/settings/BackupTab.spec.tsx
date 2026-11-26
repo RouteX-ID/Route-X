@@ -19,6 +19,7 @@ const propsDasar = {
   onOpenRestoreModal: vi.fn(),
   onExport: vi.fn(),
   isExporting: false,
+  onOpenResetModal: vi.fn(),
 };
 
 describe('BackupTab — sel Basis Data (B-447)', () => {

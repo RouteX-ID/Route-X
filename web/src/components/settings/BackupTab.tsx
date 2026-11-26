@@ -29,6 +29,7 @@ export const BackupTab: React.FC<BackupTabProps> = ({
   onOpenRestoreModal,
   onExport,
   isExporting,
+  onOpenResetModal,
 }) => {
   // B-447: keadaan status cadangan lewat modul keadaanMuat bersama
   // (menyatukan pola manual permukaan ini) — sel Basis Data tidak
@@ -355,6 +356,62 @@ export const BackupTab: React.FC<BackupTabProps> = ({
             >
               {selectedBackupFile ? 'Mulai Pemulihan Database…' : 'Pilih Berkas Dahulu'}
             </Button>
+          </div>
+        </div>
+      </div>
+
+      {/* Zona Bahaya: Reset Data (B-1676). Dua lingkup, keduanya hanya
+          membuka modal konfirmasi ketik-ulang di halaman induk —
+          eksekusi tidak pernah terjadi dari tombol di sini. Server
+          menulis cadangan otomatis sebelum menghapus apa pun. */}
+      <div className="mt-6 pt-6 border-t border-border">
+        <div className="rounded-xl border border-red-500/30 bg-red-500/5 p-3 sm:p-5">
+          <div className="flex items-center gap-2 text-red-300 font-semibold text-sm">
+            <AlertTriangle className="w-4 h-4 text-red-400 shrink-0" />
+            <span>Zona Bahaya — Reset Data</span>
+          </div>
+          <p className="text-xs text-text-secondary leading-relaxed mt-2">
+            Menghapus data secara permanen dari basis data. Sebelum setiap reset, server otomatis
+            menulis cadangan basis data ke direktori cadangan server, dan reset tercatat di Log
+            Audit. Keduanya tetap meminta konfirmasi ketik ulang di langkah berikutnya.
+          </p>
+          <div className="mt-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="min-w-0">
+                <span className="text-xs font-semibold text-text-primary block">Reset Data Operasional</span>
+                <span className="text-[11px] text-text-muted block mt-0.5 leading-relaxed">
+                  Hapus log permintaan, statistik pemakaian, dan riwayat pemeriksaan &amp; pengiriman.
+                  Penyedia, kunci API, pengguna, dan pengaturan tetap utuh.
+                </span>
+              </div>
+              <Button
+                type="button"
+                variant="danger"
+                size="sm"
+                onClick={() => onOpenResetModal('operasional')}
+                className="shrink-0 self-start sm:self-auto whitespace-nowrap"
+              >
+                Reset Operasional…
+              </Button>
+            </div>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mt-4 pt-4 border-t border-red-500/20">
+              <div className="min-w-0">
+                <span className="text-xs font-semibold text-text-primary block">Reset Pabrik</span>
+                <span className="text-[11px] text-text-muted block mt-0.5 leading-relaxed">
+                  Hapus seluruh entitas dan data — yang bertahan hanya akun admin, pengaturan sistem,
+                  dan sesi Anda saat ini. Semua sesi lain dikeluarkan.
+                </span>
+              </div>
+              <Button
+                type="button"
+                variant="danger"
+                size="sm"
+                onClick={() => onOpenResetModal('pabrik')}
+                className="shrink-0 self-start sm:self-auto whitespace-nowrap"
+              >
+                Reset Pabrik…
+              </Button>
+            </div>
           </div>
         </div>
       </div>

@@ -69,6 +69,12 @@ func (h *Handlers) systemRoutes(r chi.Router) {
 		br.With(auth.RequirePermission(seed.PermSettingsWrite)).Post("/export", h.exportDatabaseSQL)
 		br.With(auth.RequirePermission(seed.PermSettingsWrite)).Post("/restore", h.restoreDatabaseSQL)
 	})
+
+	// Reset Data (B-1676): penghapusan terarah zona bahaya. Mutasi
+	// paling destruktif sesudah restore, jadi penjagaannya sama:
+	// settings:write, sesi + CSRF dari rantai global, konfirmasi
+	// ketik-ulang di handler, dan cadangan server wajib lebih dulu.
+	r.With(auth.RequirePermission(seed.PermSettingsWrite)).Post("/reset-data", h.resetData)
 }
 
 // -----------------------------------------------------------------------------

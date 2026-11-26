@@ -19,6 +19,8 @@ import type {
   APIKey,
   KeyCreatedResponse,
   BackupRestoreResponse,
+  ResetDataResponse,
+  ResetDataScope,
   User,
   UserDetail,
   SetupHintResponse,
@@ -987,6 +989,15 @@ export const api = {
           body: formData,
         });
       },
+      // Reset Data (B-1676): server menulis cadangan pg_dump lebih
+      // dulu sebelum menghapus, jadi tenggatnya dilonggarkan ke
+      // 120 detik menyamai ekspor cadangan.
+      resetData: (scope: ResetDataScope, confirmation: string) =>
+        request<ResetDataResponse>('/api/admin/system/reset-data', {
+          method: 'POST',
+          body: JSON.stringify({ scope, confirmation }),
+          timeoutMs: 120_000,
+        }),
     },
   },
 
