@@ -144,7 +144,7 @@ export const RoutingRules: React.FC = () => {
     setResettingBreakerKey(kunci);
     try {
       const confirmed = await confirmModal({
-        title: 'Setel Ulang Pemutus Sirkuit',
+        title: 'Setel Ulang Circuit Breaker',
         message: `Setel ulang circuit breaker${model ? ` untuk model ${model}` : ''} pada provider ini? Breaker yang sedang terbuka akan langsung ditutup dan trafik diteruskan kembali ke provider tersebut.`,
         danger: true,
         confirmText: 'Ya, Setel Ulang Breaker',

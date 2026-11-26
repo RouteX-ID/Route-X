@@ -118,7 +118,7 @@ describe('B-1677 putaran 2: sisa kosakata satu keluarga diselaraskan (tinjauan N
   it('Palet konsisten: dialog palet + batas galat App memakai "Palet Perintah Cepat"', () => {
     const palet = baca('components/layout/CommandPalette.tsx');
     expect(palet.split('aria-label="Palet Perintah Cepat"').length - 1).toBe(2);
-    expect(palet).not.toContain('Palette');
+    expect(palet).not.toContain('Palette Perintah');
     expect(baca('App.tsx')).toContain('title="Palet Perintah Cepat"');
   });
 

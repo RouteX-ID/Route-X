@@ -370,7 +370,7 @@ describe('S-07/S-08 — sapuan sumber global', () => {
     const buat = bacaSumber('components/routing/CreateRuleDrawer.tsx');
     expect(buat).toContain('Settings,');
     expect(buat).toContain(
-      'Pengaturan Lanjutan (Coba Lagi, Prioritas & Pemutus Sirkuit)',
+      'Pengaturan Lanjutan (Coba Lagi, Prioritas & Circuit Breaker)',
     );
   });
 });

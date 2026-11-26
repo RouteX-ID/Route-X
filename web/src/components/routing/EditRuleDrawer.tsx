@@ -606,7 +606,7 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
             >
               <span className="flex items-center gap-1.5">
                 <Settings className="w-3.5 h-3.5 text-text-muted" aria-hidden="true" />
-                Pengaturan Lanjutan (Coba Lagi, Prioritas &amp; Pemutus Sirkuit)
+                Pengaturan Lanjutan (Coba Lagi, Prioritas &amp; Circuit Breaker)
               </span>
               {showEditAdvanced ? (
                 <ChevronUp className="w-4 h-4 text-text-muted" aria-hidden="true" />
@@ -659,11 +659,11 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
                 </div>
                 <div>
                   <label htmlFor="edit-rule-threshold" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1">
-                    Ambang Pemutus Sirkuit
+                    Ambang Circuit Breaker
                   </label>
                   <InputBilangan
                     id="edit-rule-threshold"
-                    ariaLabel="Ambang Pemutus Sirkuit"
+                    ariaLabel="Ambang Circuit Breaker"
                     value={editRuleForm.failure_threshold}
                     onChange={(n) => setEditRuleForm({ ...editRuleForm, failure_threshold: n })}
                     min={1}

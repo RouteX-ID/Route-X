@@ -444,7 +444,7 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
             >
               <span className="flex items-center gap-1.5">
                 <Settings className="w-3.5 h-3.5 text-text-muted" aria-hidden="true" />
-                Pengaturan Lanjutan (Coba Lagi, Prioritas &amp; Pemutus Sirkuit)
+                Pengaturan Lanjutan (Coba Lagi, Prioritas &amp; Circuit Breaker)
               </span>
               {showAdvanced ? (
                 <ChevronUp className="w-4 h-4 text-text-muted" aria-hidden="true" />
@@ -497,11 +497,11 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
                 </div>
                 <div>
                   <label htmlFor="create-rule-threshold" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1">
-                    Ambang Pemutus Sirkuit
+                    Ambang Circuit Breaker
                   </label>
                   <InputBilangan
                     id="create-rule-threshold"
-                    ariaLabel="Ambang Pemutus Sirkuit"
+                    ariaLabel="Ambang Circuit Breaker"
                     value={newRule.failure_threshold}
                     onChange={(n) => setNewRule({ ...newRule, failure_threshold: n })}
                     min={1}

@@ -12,7 +12,7 @@ import type { Model, Provider, RoutingRule } from './types';
 // (B-1227, B-1228). Spec pengunci ditulis MERAH-DULU di atas basis
 // c4047bdf. Setiap butir punya ASERSI NEGATIF EKSPLISIT atas ketiadaan
 // string lama (pelajaran C-01..C-03) plus asersi kehadiran string baru,
-// di sumber DAN di render komponen asli. "Circuit Breaker" pada header
+// di sumber DAN di render komponen asli. "Pemutus Sirkuit" pada header
 // akordion adalah glos terkunci-dipertahankan — asersi positif di bawah
 // menjaga agar perbaikan B-1227 tidak menyeretnya.
 
@@ -112,7 +112,7 @@ const barisHeader = (src: string) =>
   src.split('\n').filter((baris) => baris.includes('Pengaturan Lanjutan ('));
 
 describe('B-1227: header akordion drawer aturan memakai "Coba Lagi"', () => {
-  it('sumber CreateRuleDrawer: "(Retry," hilang dari header; "Coba Lagi" + "Circuit Breaker" tampil', () => {
+  it('sumber CreateRuleDrawer: "(Retry," hilang dari header; "Coba Lagi" + "Pemutus Sirkuit" tampil', () => {
     const src = baca('components/routing/CreateRuleDrawer.tsx');
     expect(src).not.toContain('(Retry,');
     const header = barisHeader(src);
@@ -121,12 +121,12 @@ describe('B-1227: header akordion drawer aturan memakai "Coba Lagi"', () => {
       expect(baris).not.toContain('Retry');
     }
     expect(src).toContain('Pengaturan Lanjutan (Coba Lagi, Prioritas &amp; Pemutus Sirkuit)');
-    expect(src).toContain('Pengaturan Lanjutan (Coba Lagi, Prioritas & Pemutus Sirkuit)');
+    expect(src).toContain('Pengaturan Lanjutan (Coba Lagi, Prioritas & Circuit Breaker)');
     // Penjaga retensi: glos terkunci tidak ikut diterjemahkan/dihapus.
     expect(src).toContain('Circuit Breaker');
   });
 
-  it('sumber EditRuleDrawer: "(Retry," hilang dari header; "Coba Lagi" + "Circuit Breaker" tampil', () => {
+  it('sumber EditRuleDrawer: "(Retry," hilang dari header; "Coba Lagi" + "Pemutus Sirkuit" tampil', () => {
     const src = baca('components/routing/EditRuleDrawer.tsx');
     expect(src).not.toContain('(Retry,');
     const header = barisHeader(src);
@@ -135,11 +135,11 @@ describe('B-1227: header akordion drawer aturan memakai "Coba Lagi"', () => {
       expect(baris).not.toContain('Retry');
     }
     expect(src).toContain('Pengaturan Lanjutan (Coba Lagi, Prioritas &amp; Pemutus Sirkuit)');
-    expect(src).toContain('Pengaturan Lanjutan (Coba Lagi, Prioritas & Pemutus Sirkuit)');
+    expect(src).toContain('Pengaturan Lanjutan (Coba Lagi, Prioritas & Circuit Breaker)');
     expect(src).toContain('Circuit Breaker');
   });
 
-  it('CreateRuleDrawer merender header "Coba Lagi" dan tetap memuat "Circuit Breaker"', () => {
+  it('CreateRuleDrawer merender header "Coba Lagi" dan tetap memuat "Pemutus Sirkuit"', () => {
     render(
       <CreateRuleDrawer
         isOpen
@@ -159,7 +159,7 @@ describe('B-1227: header akordion drawer aturan memakai "Coba Lagi"', () => {
     ).toBeInTheDocument();
   });
 
-  it('EditRuleDrawer merender header "Coba Lagi" dan tetap memuat "Circuit Breaker"', () => {
+  it('EditRuleDrawer merender header "Coba Lagi" dan tetap memuat "Pemutus Sirkuit"', () => {
     render(
       <EditRuleDrawer
         isOpen={true}

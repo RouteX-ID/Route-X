@@ -152,7 +152,7 @@ export const ProviderCard: React.FC<ProviderCardProps> = ({
             ariaLabel={
               p.enabled
                 ? `Nonaktifkan penyedia ${p.display_name || p.name}`
-                : `Aktifkan provider ${p.display_name || p.name}`
+                : `Aktifkan penyedia ${p.display_name || p.name}`
             }
             className={isToggling ? 'cursor-wait' : undefined}
           />

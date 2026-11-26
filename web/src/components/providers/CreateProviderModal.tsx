@@ -185,7 +185,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
       labelPotretRef.current = 'Kunci Utama';
       const provBaru = {
         name: 'custom-provider',
-        display_name: 'Provider Kustom',
+        display_name: 'Penyedia Kustom',
         kind: 'openai_compatible' as Provider['kind'],
         base_url: 'https://api.openai-proxy.local/v1',
         priority: 100,

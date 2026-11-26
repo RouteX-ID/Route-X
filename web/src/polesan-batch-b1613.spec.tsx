@@ -499,7 +499,7 @@ describe('B-1613 CreateRuleDrawer — judul toast validasi & simpan terblokir', 
 
     fireEvent.click(await screen.findByLabelText(/Target Model/));
     fireEvent.click(await screen.findByRole('option', { name: /Model Tanpa Provider/ }));
-    fireEvent.click(screen.getByLabelText(/Target Provider/));
+    fireEvent.click(screen.getByLabelText(/Target Penyedia/));
     fireEvent.click(await screen.findByRole('option', { name: /Provider X/ }));
     fireEvent.click(screen.getByRole('button', { name: /Simpan Aturan/ }));
 
@@ -621,7 +621,7 @@ describe('B-1613 EditRuleDrawer — judul toast validasi & simpan terblokir', ()
       />
     );
 
-    fireEvent.click(await screen.findByLabelText(/Target Provider/));
+    fireEvent.click(await screen.findByLabelText(/Target Penyedia/));
     fireEvent.click(await screen.findByRole('option', { name: /Provider B/ }));
     fireEvent.click(screen.getByRole('button', { name: /simpan perubahan/i }));
 

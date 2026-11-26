@@ -104,14 +104,14 @@ describe('B-1118: keluarga "Reset" menjadi "Setel Ulang"', () => {
     expect(src).toContain('Gagal menyetel ulang anggaran');
   });
 
-  it('RoutingRules: dialog breaker memakai "Setel Ulang Pemutus Sirkuit"', () => {
+  it('RoutingRules: dialog breaker memakai "Setel Ulang Circuit Breaker"', () => {
     const src = baca('pages/RoutingRules.tsx');
     expect(src).not.toContain("title: 'Reset Circuit Breaker'");
     expect(src).not.toContain('Reset circuit breaker');
     expect(src).not.toContain("confirmText: 'Ya, Reset Breaker'");
     expect(src).not.toContain('berhasil direset');
     expect(src).not.toContain('Gagal mereset circuit breaker');
-    expect(src).toContain("title: 'Setel Ulang Pemutus Sirkuit'");
+    expect(src).toContain("title: 'Setel Ulang Circuit Breaker'");
     expect(src).toContain('Setel ulang circuit breaker');
     expect(src).toContain("confirmText: 'Ya, Setel Ulang Breaker'");
     expect(src).toContain('Circuit breaker berhasil disetel ulang');

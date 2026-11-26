@@ -105,10 +105,10 @@ describe('CreateRuleDrawer — galat pemetaan provider terhubung field (B-926)',
     fireEvent.click(screen.getByLabelText(/Target Model/));
     fireEvent.click(await screen.findByRole('option', { name: /GPT X/ }));
     // Pilih provider yang tidak memetakan model itu.
-    fireEvent.click(screen.getByLabelText(/Target Provider/));
+    fireEvent.click(screen.getByLabelText(/Target Penyedia/));
     fireEvent.click(await screen.findByRole('option', { name: /Provider X/ }));
     fireEvent.click(screen.getByRole('button', { name: /Simpan Aturan/ }));
-    const pemicu = await screen.findByLabelText(/Target Provider/);
+    const pemicu = await screen.findByLabelText(/Target Penyedia/);
     expect(pemicu).toHaveAttribute('aria-invalid', 'true');
     const terhubung = pemicu.getAttribute('aria-describedby');
     expect(terhubung).toBeTruthy();
