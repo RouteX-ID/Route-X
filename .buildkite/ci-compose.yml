@@ -53,6 +53,11 @@ services:
       TEST_REDIS_URL: "redis://redis:6379/0"
       GOCACHE: "/ci-cache/go-build"
       GOMODCACHE: "/ci-cache/go-mod"
+      # Di agen self-hosted checkout milik pengguna agen sedangkan kontainer
+      # berjalan sebagai root: git menolak membaca repo (dubious ownership,
+      # exit 128) dan penanda VCS pada `go build` ikut mati. Penanda VCS
+      # tidak dipakai artefak CI, jadi matikan khusus di kontainer ini.
+      GOFLAGS: "-buildvcs=false"
     depends_on:
       postgres:
         condition: service_healthy
