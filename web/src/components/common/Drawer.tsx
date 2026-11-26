@@ -174,7 +174,7 @@ export const Drawer: React.FC<DrawerProps> = ({
               <div className="space-y-1 flex-1 min-w-0 pr-3 sm:pr-4">
                 <div className="flex items-center gap-3">
                   {/* B-1673: judul TIDAK lagi truncate — judul
-                      panjang (mis. "Cakupan Model & Provider yang
+                      panjang (mis. "Cakupan Model & Penyedia yang
                       Diizinkan") terpotong senyap tanpa elipsis di
                       ponsel; kini membungkus rapi dua baris. */}
                   <h2 id={titleId} className="text-sm sm:text-base font-semibold text-text-primary tracking-tight leading-snug">

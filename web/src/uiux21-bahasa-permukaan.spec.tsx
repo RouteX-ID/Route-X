@@ -30,15 +30,15 @@ import { CreateAPIKeyDrawer } from './components/apikeys/CreateAPIKeyDrawer';
 const baca = (rel: string) => readFileSync(join(process.cwd(), 'src', rel), 'utf8');
 
 describe('B-1085: deskripsi empty-state RoutingRules berbahasa Indonesia', () => {
-  it('"Passthrough"/"Cascade" hilang, "Terusan"/"Kaskade" tampil; "Failover multi-provider" tetap', () => {
+  it('"Passthrough"/"Cascade" hilang, "Terusan"/"Kaskade" tampil; "Failover multi-penyedia" tetap', () => {
     const src = baca('pages/RoutingRules.tsx');
     expect(src).not.toContain('Passthrough langsung 1:1 ke upstream');
     expect(src).not.toContain('Cascade hemat biaya');
     expect(src).toContain(
-      'Konfigurasikan aturan perutean pertama: Terusan langsung 1:1, Failover multi-provider otomatis, atau Kaskade hemat biaya.',
+      'Konfigurasikan aturan perutean pertama: Terusan langsung 1:1, Failover multi-penyedia otomatis, atau Kaskade hemat biaya.',
     );
     // Hanya dua kata yang berubah — sisanya kalimat yang sama.
-    expect(src).toContain('Failover multi-provider otomatis');
+    expect(src).toContain('Failover multi-penyedia otomatis');
   });
 });
 
@@ -147,7 +147,7 @@ describe('B-1098: deskripsi empty-state Webhooks — "real-time" menjadi "waktu-
     const src = baca('pages/Webhooks.tsx');
     expect(src).not.toContain('event real-time');
     expect(src).toContain(
-      'Kirim event waktu-nyata (failover provider, pelanggaran kuota, perubahan kredensial) ke endpoint HTTP/HTTPS eksternal secara otomatis.',
+      'Kirim event waktu-nyata (failover penyedia, pelanggaran kuota, perubahan kredensial) ke endpoint HTTP/HTTPS eksternal secara otomatis.',
     );
   });
 });

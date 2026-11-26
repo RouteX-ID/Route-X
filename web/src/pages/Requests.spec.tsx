@@ -479,7 +479,7 @@ describe('Requests Page — Modular Architecture & Integration Spec', () => {
     // B-1649: filter kini Select kustom proyek (bukan elemen select
     // native) — opsi tampil di listbox aplikasi sesudah pemicu diklik,
     // dan pilihan dikirim lewat klik opsi, bukan fireEvent.change.
-    const pemicu = await screen.findByLabelText('Filter berdasarkan upstream provider');
+    const pemicu = await screen.findByLabelText('Filter berdasarkan penyedia upstream');
     fireEvent.click(pemicu);
     await waitFor(() => {
       expect(screen.getByRole('option', { name: 'OpenAI Production' })).toBeInTheDocument();

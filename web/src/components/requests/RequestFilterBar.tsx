@@ -137,7 +137,7 @@ export const RequestFilterBar: React.FC<RequestFilterBarProps> = ({
             value={search}
             onChange={(e) => onSearchChange(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && onSearchSubmit?.()}
-            aria-label="Cari permintaan berdasarkan ID permintaan, model yang diminta, atau nama provider"
+            aria-label="Cari permintaan berdasarkan ID permintaan, model yang diminta, atau nama penyedia"
             className="input-ringkas w-full min-h-[34px] sm:min-h-[36px] pl-9 pr-8 py-2 bg-bg-surface-2 border border-border rounded-nav text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent transition-colors"
           />
           {search && (
@@ -208,7 +208,7 @@ export const RequestFilterBar: React.FC<RequestFilterBarProps> = ({
                     : []),
                 ]}
                 placeholder="Pilih provider"
-                aria-label="Filter berdasarkan upstream provider"
+                aria-label="Filter berdasarkan penyedia upstream"
                 aria-describedby={providersError ? idGalatProvider : undefined}
               />
             </div>

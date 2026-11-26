@@ -112,7 +112,7 @@ const tekanCtrlK = () => {
 };
 
 const paletTerbuka = () =>
-  screen.queryByRole('dialog', { name: 'Palette Perintah Cepat' });
+  screen.queryByRole('dialog', { name: 'Palet Perintah Cepat' });
 
 describe('App — penjaga Command Palette (B-837, kebijakan B-809/B-832)', () => {
   it('Ctrl+K membuka palet saat tidak ada lapisan overlay terbuka, dan menutupnya lagi', async () => {
@@ -121,7 +121,7 @@ describe('App — penjaga Command Palette (B-837, kebijakan B-809/B-832)', () =>
     expect(paletTerbuka()).toBeNull();
 
     tekanCtrlK();
-    expect(await screen.findByRole('dialog', { name: 'Palette Perintah Cepat' })).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: 'Palet Perintah Cepat' })).toBeInTheDocument();
 
     // Ctrl+K kedua adalah sakelar tutup (perilaku lama yang dipertahankan).
     tekanCtrlK();
@@ -146,7 +146,7 @@ describe('App — penjaga Command Palette (B-837, kebijakan B-809/B-832)', () =>
     expect(screen.queryByRole('dialog', { name: 'Drawer Uji' })).toBeNull();
 
     tekanCtrlK();
-    expect(await screen.findByRole('dialog', { name: 'Palette Perintah Cepat' })).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: 'Palet Perintah Cepat' })).toBeInTheDocument();
     tekanCtrlK();
     expect(paletTerbuka()).toBeNull();
   });
@@ -164,7 +164,7 @@ describe('App — penjaga Command Palette (B-837, kebijakan B-809/B-832)', () =>
     expect(screen.queryByText('Isi modal uji')).toBeNull();
 
     tekanCtrlK();
-    expect(await screen.findByRole('dialog', { name: 'Palette Perintah Cepat' })).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: 'Palet Perintah Cepat' })).toBeInTheDocument();
     tekanCtrlK();
     expect(paletTerbuka()).toBeNull();
   });

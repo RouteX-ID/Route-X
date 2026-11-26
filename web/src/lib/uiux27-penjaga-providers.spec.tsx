@@ -122,7 +122,7 @@ const bukaFormKunciInline = async (): Promise<HTMLInputElement> => {
   renderHalaman();
   fireEvent.click(
     await screen.findByRole('button', {
-      name: 'Kelola model dan akun provider Provider Alpha',
+      name: 'Kelola model dan akun penyedia Provider Alpha',
     }),
   );
   fireEvent.click(await screen.findByRole('tab', { name: /Kunci API/ }));

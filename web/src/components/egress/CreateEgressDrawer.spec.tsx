@@ -81,7 +81,7 @@ describe('CreateEgressDrawer — kirim ganda mustahil selama pending (B-842)', (
       target: { value: 'socks5://user:pass@host:1080' },
     });
 
-    const tombol = screen.getByRole('button', { name: /Simpan Egress Pool/ });
+    const tombol = screen.getByRole('button', { name: /Simpan Pool Egress/ });
     fireEvent.click(tombol);
     expect(api.egress.create).toHaveBeenCalledTimes(1);
 

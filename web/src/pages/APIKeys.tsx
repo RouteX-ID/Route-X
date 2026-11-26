@@ -583,7 +583,7 @@ export const APIKeys: React.FC = () => {
               isLoading={isFetching}
               icon={<RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />}
               aria-label="Segarkan daftar kunci API"
-              className="min-h-[44px] sm:min-h-0"
+              className="min-h-[44px] sm:min-h-0 min-w-[44px] sm:min-w-0"
             />
             <Button
               variant="primary"

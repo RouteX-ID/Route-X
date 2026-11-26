@@ -847,11 +847,11 @@ export const Providers: React.FC = () => {
       ) : (
         <EmptyState
           icon={<Server className="w-5 h-5" />}
-          title="Belum Ada Upstream Provider"
+          title="Belum Ada Penyedia Upstream"
           description="Hubungkan provider AI pertama Anda dari Katalog Preset resmi di atas, atau daftarkan server AI kustom / proxy lokal secara mandiri."
           action={
             <Button variant="primary" size="md" onClick={handleOpenCustomCreate} icon={<Plus className="w-4 h-4" />}>
-              Daftarkan Provider Sekarang
+              Daftarkan Penyedia Sekarang
             </Button>
           }
         />
@@ -910,12 +910,12 @@ export const Providers: React.FC = () => {
                 </span>
                 {isManualProvider && (
                   <span className="px-1.5 py-0.5 text-[11px] font-mono rounded bg-bg-surface-1 text-text-secondary border border-border flex-shrink-0">
-                    Provider Kustom
+                    Penyedia Kustom
                   </span>
                 )}
               </div>
               {/* Polesan P-09: subteks kind disembunyikan saat ia
-                  menduplikasi badge "Provider Kustom". */}
+                  menduplikasi badge "Penyedia Kustom". */}
               {!(
                 isManualProvider &&
                 (selectedProvider?.kind === 'custom' || selectedProvider?.kind === 'manual')

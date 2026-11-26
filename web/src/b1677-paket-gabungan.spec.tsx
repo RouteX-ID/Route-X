@@ -24,12 +24,19 @@ function kumpulkanTsx(dir: string, hasil: string[] = []): string[] {
   return hasil;
 }
 
-describe('B-1677/B-1675: p-3.5 punah dari seluruh pohon produksi', () => {
-  it('tidak ada berkas .tsx produksi yang masih memakai p-3.5 atau gap-3.5', () => {
+describe('B-1677/B-1675: token spasi 3.5 punah dari seluruh pohon produksi', () => {
+  it('tidak ada berkas .tsx produksi yang memakai token spasi tata letak 3.5 (batas token, bukan substring)', () => {
+    // Putaran 2 (tinjauan Neon PR #25): pencocokan substring polos
+    // rawan positif-palsu (mis. kelas posisi sah top-3.5 mengandung
+    // "p-3.5"); pola ini berbatas token dan mencakup seluruh
+    // keluarga spasi tata letak. Padding internal komponen
+    // (px-3.5/py-2.5 pada input & tombol berlantai min-h) BUKAN
+    // spasi tata letak dan sengaja tidak dilarang di sini.
+    const pola =
+      /(?:^|[\s"'`:;])((?:p|pt|pb|pl|pr|m|mt|mb|ml|mr|gap|gap-x|gap-y|space-x|space-y)-3\.5)(?=$|[\s"'`])/;
     const langgar: string[] = [];
     for (const berkas of kumpulkanTsx(AKAR)) {
-      const isi = readFileSync(berkas, 'utf8');
-      if (isi.includes('p-3.5') || isi.includes('gap-3.5')) langgar.push(berkas);
+      if (pola.test(readFileSync(berkas, 'utf8'))) langgar.push(berkas);
     }
     expect(langgar).toEqual([]);
   });
@@ -107,10 +114,53 @@ describe('B-1677/B-1670: sapuan kosakata terkunci', () => {
   });
 });
 
+describe('B-1677 putaran 2: sisa kosakata satu keluarga diselaraskan (tinjauan Neon PR #25)', () => {
+  it('Palet konsisten: dialog palet + batas galat App memakai "Palet Perintah Cepat"', () => {
+    const palet = baca('components/layout/CommandPalette.tsx');
+    expect(palet.split('aria-label="Palet Perintah Cepat"').length - 1).toBe(2);
+    expect(palet).not.toContain('Palette');
+    expect(baca('App.tsx')).toContain('title="Palet Perintah Cepat"');
+  });
+
+  it('keluarga berkas yang sama tidak menyisakan istilah lama', () => {
+    expect(baca('components/cli/CLIEnvBanner.tsx')).toContain('menjaga berkas');
+    expect(baca('components/settings/RestoreConfirmModal.tsx')).toContain('Target Basis Data:');
+    expect(baca('pages/Egress.tsx')).toContain("title: 'Hapus Pool Egress?'");
+    expect(baca('components/egress/CreateEgressDrawer.tsx')).toContain('title="Tambah Pool Proxy Egress"');
+    expect(baca('components/egress/CreateEgressDrawer.tsx')).toContain('Simpan Pool Egress');
+    expect(baca('components/egress/EditEgressDrawer.tsx')).toContain('title="Ubah Pool Proxy Egress"');
+    expect(baca('components/apikeys/APIKeyScopeDrawer.tsx')).toContain('Cakupan Model & Penyedia yang Diizinkan');
+    expect(baca('components/routing/RuleCard.tsx')).toContain('Penyedia Terpilih');
+    expect(baca('components/routing/CreateRuleDrawer.tsx')).toContain('label="Target Penyedia (Opsional)"');
+    expect(baca('components/routing/EditRuleDrawer.tsx')).toContain('label="Target Penyedia (Opsional)"');
+    expect(baca('pages/Webhooks.tsx')).toContain('(failover penyedia,');
+    expect(baca('pages/Providers.tsx')).toContain('Belum Ada Penyedia Upstream');
+    expect(baca('pages/RoutingRules.tsx')).toContain('Failover multi-penyedia otomatis');
+  });
+
+  it('aria-label memakai "penyedia" pada kartu penyedia dan filter permintaan', () => {
+    const kartu = baca('components/providers/ProviderCard.tsx');
+    expect(kartu).toContain('Buka pengaturan penyedia ');
+    expect(kartu).toContain('Salin Base URL penyedia ');
+    expect(kartu).toContain('Kelola model dan akun penyedia ');
+    const filter = baca('components/requests/RequestFilterBar.tsx');
+    expect(filter).toContain('aria-label="Filter berdasarkan penyedia upstream"');
+  });
+
+  it('tombol ikon-saja dan tab pendek berlebar sentuh 44px di ponsel', () => {
+    expect(baca('pages/Egress.tsx')).toContain('aria-label="Muat ulang daftar pool egress" className="min-w-[44px] sm:min-w-0"');
+    expect(baca('pages/APIKeys.tsx')).toContain('min-w-[44px] sm:min-w-0');
+    expect(baca('components/observability/SystemHealthSection.tsx')).toContain('aria-label="Muat ulang data kesehatan sistem" className="min-w-[44px] sm:min-w-0"');
+    expect(baca('pages/Observability.tsx')).toContain('min-h-[44px] sm:min-h-[30px] min-w-[44px] sm:min-w-0');
+    expect(baca('pages/Observability.tsx')).toContain('min-h-[44px] sm:min-h-[28px] min-w-[44px] sm:min-w-0');
+  });
+});
+
 describe('B-1677/B-1645: konvensi desktop tercatat di standar tata letak', () => {
   it('docs/standar-tata-letak.md memuat penyimpangan sadar butir 3 dan 4', () => {
     const s = readFileSync(resolve(AKAR, '../../docs/standar-tata-letak.md'), 'utf8');
     expect(s).toContain('Tinggi tombol bersama (komponen `Button`) pada desktop');
+    expect(s).toContain('`sm` 30px serta `md` dan `lg` 38px');
     expect(s).toContain('Padding keadaan kosong (komponen `EmptyState`)');
     expect(s).toContain('Di luar butir-butir ini, tidak ada penyimpangan yang disetujui.');
   });

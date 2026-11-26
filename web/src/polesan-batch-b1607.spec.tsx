@@ -99,7 +99,7 @@ beforeEach(() => {
 describe('B-1607 — judul toast validasi lima situs sisa R-04', () => {
   it('CreateEgressDrawer: kolom wajib kosong → "Data Egress Tidak Lengkap"', () => {
     render(<CreateEgressDrawer isOpen onClose={vi.fn()} onSuccess={vi.fn()} />);
-    fireEvent.click(screen.getByRole('button', { name: /Simpan Egress Pool/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Pool Egress/ }));
     expect(toastMock.error).toHaveBeenCalledWith(
       'Periksa kembali kolom wajib yang belum terisi.',
       'Data Egress Tidak Lengkap',
@@ -204,7 +204,7 @@ describe('B-1607 — judul toast validasi lima situs sisa R-04', () => {
     // panggilan satu argumen, keempat asersi di atas yang pertama merah.
     // Uji ini mengunci bahwa tidak ada situs yang kehilangan pesannya.
     render(<CreateEgressDrawer isOpen onClose={vi.fn()} onSuccess={vi.fn()} />);
-    fireEvent.click(screen.getByRole('button', { name: /Simpan Egress Pool/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Pool Egress/ }));
     const panggilan = toastMock.error.mock.calls[0];
     expect(panggilan).toBeDefined();
     expect(panggilan[0]).toBe('Periksa kembali kolom wajib yang belum terisi.');

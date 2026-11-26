@@ -76,7 +76,7 @@ describe('matchExistingProvider', () => {
     expect(matchExistingProvider(presetWithSlash, [pWithoutSlash])).toBe(pWithoutSlash);
   });
 
-  it('mencocokkan berdasarkan prefix nama provider', () => {
+  it('mencocokkan berdasarkan prefix nama penyedia', () => {
     const p = makeProvider({ name: 'openai-main-pool-backup' });
     expect(matchExistingProvider(mockPreset, [p])).toBe(p);
   });
@@ -180,7 +180,7 @@ describe('matchPresetForProvider', () => {
     expect(matchPresetForProvider('invalid' as unknown as Provider)).toBeNull();
   });
 
-  it('Pass 1: mendeteksi Antigravity berdasarkan nama provider', () => {
+  it('Pass 1: mendeteksi Antigravity berdasarkan nama penyedia', () => {
     const p = makePresetTestProvider({ name: 'antigravity-deepmind', kind: 'google' });
     const matched = matchPresetForProvider(p);
     expect(matched?.id).toBe('antigravity');

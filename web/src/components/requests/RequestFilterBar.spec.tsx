@@ -21,14 +21,14 @@ describe('RequestFilterBar — asosiasi galat muat provider (B-840)', () => {
     const alert = screen.getByRole('alert');
     expect(alert).toHaveTextContent('Daftar provider gagal dimuat');
     expect(alert.id).not.toBe('');
-    const select = screen.getByLabelText('Filter berdasarkan upstream provider');
+    const select = screen.getByLabelText('Filter berdasarkan penyedia upstream');
     expect(select).toHaveAttribute('aria-describedby', alert.id);
   });
 
   it('tanpa galat muat, select tidak merujuk apa pun', () => {
     render(<RequestFilterBar {...propsDasar} providersError={null} />);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    expect(screen.getByLabelText('Filter berdasarkan upstream provider')).not.toHaveAttribute(
+    expect(screen.getByLabelText('Filter berdasarkan penyedia upstream')).not.toHaveAttribute(
       'aria-describedby',
     );
   });

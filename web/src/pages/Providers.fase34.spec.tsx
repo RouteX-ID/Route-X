@@ -129,7 +129,7 @@ const buatRender = () => {
 const bukaDrawerTabPengaturan = async () => {
   fireEvent.click(
     await screen.findByRole('button', {
-      name: 'Kelola model dan akun provider Provider W34',
+      name: 'Kelola model dan akun penyedia Provider W34',
     }),
   );
   fireEvent.click(await screen.findByRole('tab', { name: /Pengaturan/ }));
@@ -187,7 +187,7 @@ describe('Providers — gerbang aksi drawer atas egressPools basi/gagal (B-682)'
     const { queryClient } = buatRender();
     fireEvent.click(
       await screen.findByRole('button', {
-        name: 'Kelola model dan akun provider Provider W34',
+        name: 'Kelola model dan akun penyedia Provider W34',
       }),
     );
     fireEvent.click(await screen.findByRole('tab', { name: /Kunci API/ }));

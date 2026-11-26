@@ -120,7 +120,7 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
       // bg-base (dikunci kontras-token.spec.ts B-1064).
       className="py-5 flex flex-col justify-between"
     >
-      <div className="space-y-3.5">
+      <div className="space-y-3">
         {/* Header Kartu: Icon, Nama, Kategori & Status Badge */}
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">

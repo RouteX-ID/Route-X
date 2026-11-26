@@ -90,7 +90,7 @@ describe('UIUX17 — tooltip uji kesehatan provider di Drawer disembunyikan di l
     renderHalaman();
     fireEvent.click(
       await screen.findByRole('button', {
-        name: 'Kelola model dan akun provider Provider Alpha',
+        name: 'Kelola model dan akun penyedia Provider Alpha',
       }),
     );
     const tombolUji = await screen.findByRole('button', {

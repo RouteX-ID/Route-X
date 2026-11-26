@@ -121,7 +121,7 @@ export const CLIEnvBanner: React.FC<CLIEnvBannerProps> = ({
         <div className="mt-3 pt-3 border-t border-border flex items-center text-[11px] text-text-muted">
           <span>
             <Info className="w-3.5 h-3.5 inline-block align-[-2px] text-accent-text" aria-hidden="true" />{' '}
-            <em>Stabilitas:</em> Route-X otomatis melakukan verifikasi protokol dan menjaga file
+            <em>Stabilitas:</em> Route-X otomatis melakukan verifikasi protokol dan menjaga berkas
             konfigurasi klien.
           </span>
           {/* B-1661: tombol "Pindai Ulang" di sini dibuang — halaman

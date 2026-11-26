@@ -57,10 +57,11 @@ untuk setiap batch perubahan UI.
    label aksi audit 28px bukan lagi penyimpangan sejak 23 Nov 2026:
    ia tepat di lantai kelas permukaan data padat baris 12.)
 3. Tinggi tombol bersama (komponen `Button`) pada desktop: varian
-   `sm` 30px dan `md` 38px pada lebar ≥640px — di bawah lantai 44px
-   baris 12, sebagai konvensi kepadatan desktop yang disengaja dan
-   konsisten di seluruh halaman/dialog. Di ponsel, tombol aksi utama
-   tetap berlantai 44px. (B-1645, dicatat 26 Nov 2026.)
+   `sm` 30px serta `md` dan `lg` 38px pada lebar ≥640px — di bawah
+   lantai 44px baris 12, sebagai konvensi kepadatan desktop yang
+   disengaja dan konsisten di seluruh halaman/dialog. Di ponsel,
+   tombol aksi utama tetap berlantai 44px. (B-1645, dicatat 26 Nov
+   2026; cakupan varian dilengkapi putaran tinjauan PR #25.)
 4. Padding keadaan kosong (komponen `EmptyState`) `p-6` (24px) di
    ponsel dan `sm:p-8` (32px) di desktop — lebih lapang dari padding
    panel baris 3, disengaja agar permukaan pesan kosong terbaca

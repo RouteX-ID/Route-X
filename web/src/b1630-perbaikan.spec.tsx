@@ -418,7 +418,7 @@ describe('B-1630 butir 4 — title teks-utuh untuk elipsis', () => {
     );
     fireEvent.click(
       await screen.findByRole('button', {
-        name: 'Kelola model dan akun provider Provider Alpha',
+        name: 'Kelola model dan akun penyedia Provider Alpha',
       }),
     );
     // Teks kind tampil dua kali (kartu provider + kepala drawer);

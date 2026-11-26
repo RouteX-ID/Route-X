@@ -342,7 +342,7 @@ export const Webhooks: React.FC = () => {
         <EmptyState
           icon={<WebhookIcon className="w-5 h-5" />}
           title="Belum Ada Webhook Terkonfigurasi"
-          description="Kirim event waktu-nyata (failover provider, pelanggaran kuota, perubahan kredensial) ke endpoint HTTP/HTTPS eksternal secara otomatis."
+          description="Kirim event waktu-nyata (failover penyedia, pelanggaran kuota, perubahan kredensial) ke endpoint HTTP/HTTPS eksternal secara otomatis."
           action={
             <Button
               variant="primary"

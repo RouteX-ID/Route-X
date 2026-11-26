@@ -198,7 +198,7 @@ export const CircuitBreakersPanel: React.FC<CircuitBreakersPanelProps> = ({
                 )}
               </div>
               <p className="text-xs text-text-secondary mt-0.5 leading-relaxed">
-                Proteksi isolasi otomatis yang mengkarantina provider saat terjadi lonjakan kegagalan dan failover darurat.
+                Proteksi isolasi otomatis yang mengkarantina penyedia saat terjadi lonjakan kegagalan dan failover darurat.
               </p>
             </div>
           </div>

@@ -144,7 +144,7 @@ export const RoutingRules: React.FC = () => {
     setResettingBreakerKey(kunci);
     try {
       const confirmed = await confirmModal({
-        title: 'Setel Ulang Circuit Breaker',
+        title: 'Setel Ulang Pemutus Sirkuit',
         message: `Setel ulang circuit breaker${model ? ` untuk model ${model}` : ''} pada provider ini? Breaker yang sedang terbuka akan langsung ditutup dan trafik diteruskan kembali ke provider tersebut.`,
         danger: true,
         confirmText: 'Ya, Setel Ulang Breaker',
@@ -356,7 +356,7 @@ export const RoutingRules: React.FC = () => {
         <EmptyState
           icon={<Layers className="w-5 h-5" />}
           title="Belum Ada Aturan Perutean Aktif"
-          description="Konfigurasikan aturan perutean pertama: Terusan langsung 1:1, Failover multi-provider otomatis, atau Kaskade hemat biaya."
+          description="Konfigurasikan aturan perutean pertama: Terusan langsung 1:1, Failover multi-penyedia otomatis, atau Kaskade hemat biaya."
           action={
             <Button
               variant="primary"

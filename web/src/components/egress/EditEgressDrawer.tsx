@@ -128,7 +128,7 @@ export const EditEgressDrawer: React.FC<EditEgressDrawerProps> = ({
     <Drawer
       isOpen={isDrawerOpen}
       onClose={handleClose}
-      title="Ubah Egress Proxy Pool"
+      title="Ubah Pool Proxy Egress"
       footer={
         <>
           <Button variant="ghost" onClick={handleClose} disabled={isSubmitting}>

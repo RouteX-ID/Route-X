@@ -127,7 +127,7 @@ describe('Providers — penjaga pending toggle provider (B-1026, pola B-984)', (
     renderHalaman();
 
     const tombol = await screen.findByRole('switch', {
-      name: 'Nonaktifkan provider Provider Alpha',
+      name: 'Nonaktifkan penyedia Provider Alpha',
     });
     fireEvent.click(tombol);
     expect(mockToggle).toHaveBeenCalledTimes(1);
@@ -179,7 +179,7 @@ describe('Providers — penjaga pending probe + uji model (B-1027, preseden B-98
 
     fireEvent.click(
       await screen.findByRole('button', {
-        name: 'Kelola model dan akun provider Provider Alpha',
+        name: 'Kelola model dan akun penyedia Provider Alpha',
       }),
     );
     const tombol = await screen.findByRole('button', {
@@ -202,7 +202,7 @@ describe('Providers — penjaga pending probe + uji model (B-1027, preseden B-98
 
     fireEvent.click(
       await screen.findByRole('button', {
-        name: 'Kelola model dan akun provider Provider Alpha',
+        name: 'Kelola model dan akun penyedia Provider Alpha',
       }),
     );
     const tombol = await screen.findByRole('button', {

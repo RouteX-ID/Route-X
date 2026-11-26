@@ -59,12 +59,12 @@ export const APIKeyScopeDrawer: React.FC<APIKeyScopeDrawerProps> = ({
           <div className="w-8 h-8 rounded-lg bg-accent/15 text-accent-text flex items-center justify-center">
             <Layers className="w-4 h-4" aria-hidden="true" />
           </div>
-          <span>Cakupan Model & Provider yang Diizinkan</span>
+          <span>Cakupan Model & Penyedia yang Diizinkan</span>
         </div>
       }
       subtitle={
         selectedKey
-          ? `Batasi model atau upstream provider yang diizinkan untuk ${selectedKey.name}. Biarkan kosong untuk mengizinkan seluruh model.`
+          ? `Batasi model atau penyedia upstream yang diizinkan untuk ${selectedKey.name}. Biarkan kosong untuk mengizinkan seluruh model.`
           : undefined
       }
       lebar="lebar"

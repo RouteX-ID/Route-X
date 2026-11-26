@@ -120,8 +120,8 @@ describe('B-1227: header akordion drawer aturan memakai "Coba Lagi"', () => {
     for (const baris of header) {
       expect(baris).not.toContain('Retry');
     }
-    expect(src).toContain('Pengaturan Lanjutan (Coba Lagi, Prioritas &amp; Circuit Breaker)');
-    expect(src).toContain('Pengaturan Lanjutan (Coba Lagi, Prioritas & Circuit Breaker)');
+    expect(src).toContain('Pengaturan Lanjutan (Coba Lagi, Prioritas &amp; Pemutus Sirkuit)');
+    expect(src).toContain('Pengaturan Lanjutan (Coba Lagi, Prioritas & Pemutus Sirkuit)');
     // Penjaga retensi: glos terkunci tidak ikut diterjemahkan/dihapus.
     expect(src).toContain('Circuit Breaker');
   });
@@ -134,8 +134,8 @@ describe('B-1227: header akordion drawer aturan memakai "Coba Lagi"', () => {
     for (const baris of header) {
       expect(baris).not.toContain('Retry');
     }
-    expect(src).toContain('Pengaturan Lanjutan (Coba Lagi, Prioritas &amp; Circuit Breaker)');
-    expect(src).toContain('Pengaturan Lanjutan (Coba Lagi, Prioritas & Circuit Breaker)');
+    expect(src).toContain('Pengaturan Lanjutan (Coba Lagi, Prioritas &amp; Pemutus Sirkuit)');
+    expect(src).toContain('Pengaturan Lanjutan (Coba Lagi, Prioritas & Pemutus Sirkuit)');
     expect(src).toContain('Circuit Breaker');
   });
 
@@ -155,7 +155,7 @@ describe('B-1227: header akordion drawer aturan memakai "Coba Lagi"', () => {
     expect(pemicu.textContent).not.toContain('(Retry,');
     expect(pemicu.textContent).not.toContain('Retry');
     expect(
-      screen.getByText(/Pengaturan Lanjutan \(Coba Lagi, Prioritas & Circuit Breaker\)/),
+      screen.getByText(/Pengaturan Lanjutan \(Coba Lagi, Prioritas & Pemutus Sirkuit\)/),
     ).toBeInTheDocument();
   });
 
@@ -176,7 +176,7 @@ describe('B-1227: header akordion drawer aturan memakai "Coba Lagi"', () => {
     expect(pemicu.textContent).not.toContain('(Retry,');
     expect(pemicu.textContent).not.toContain('Retry');
     expect(
-      screen.getByText(/Pengaturan Lanjutan \(Coba Lagi, Prioritas & Circuit Breaker\)/),
+      screen.getByText(/Pengaturan Lanjutan \(Coba Lagi, Prioritas & Pemutus Sirkuit\)/),
     ).toBeInTheDocument();
   });
 });

@@ -24,7 +24,7 @@ import type { APIKey, RequestLog, SystemOverview } from './types';
 // - B-1164 (a) TERJEMAHKAN: "Navigasi Bilah Sisi" / "Panel Tajuk" /
 //   "Bilah Sisi Navigasi" / "Perluas/Ciutkan Bilah Sisi" — mengikuti
 //   preseden Breadcrumb→"Jalur navigasi" (B-1134) dan Command Palette→
-//   "Palette Perintah Cepat" (B-1135): nama komponen berbahasa Inggris
+//   "Palet Perintah Cepat" (B-1135): nama komponen berbahasa Inggris
 //   yang tampil sebagai judul batas galat/tooltip/aria-label
 //   diterjemahkan, bukan dipertahankan sebagai nama komponen.
 // - B-1175 (a) "White Screen of Death" → "layar putih kosong" dan

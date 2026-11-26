@@ -110,14 +110,14 @@ export const CreateEgressDrawer: React.FC<CreateEgressDrawerProps> = ({
     <Drawer
       isOpen={isOpen}
       onClose={handleClose}
-      title="Tambah Egress Proxy Pool"
+      title="Tambah Pool Proxy Egress"
       footer={
         <>
           <Button variant="ghost" onClick={handleClose} disabled={isSubmitting}>
             Batal
           </Button>
           <Button variant="primary" type="submit" form="create-egress-form" isLoading={isSubmitting}>
-            Simpan Egress Pool
+            Simpan Pool Egress
           </Button>
         </>
       }

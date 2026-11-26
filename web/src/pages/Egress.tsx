@@ -73,7 +73,7 @@ export const Egress: React.FC = () => {
     setDeletingPoolId(id);
     try {
       const ok = await confirmModal({
-        title: 'Hapus Egress Pool?',
+        title: 'Hapus Pool Egress?',
         message: `Hapus egress pool "${name}"? Upstream provider terkait akan beralih ke koneksi langsung secara otomatis.`,
         confirmText: 'Ya, Hapus',
         cancelText: 'Batal',
@@ -141,7 +141,7 @@ export const Egress: React.FC = () => {
               size="sm"
               onClick={() => void loadPools()}
               isLoading={isLoading}
-              aria-label="Muat ulang daftar pool egress"
+              aria-label="Muat ulang daftar pool egress" className="min-w-[44px] sm:min-w-0"
               title="Muat ulang daftar pool egress"
             >
               <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
@@ -189,7 +189,7 @@ export const Egress: React.FC = () => {
       {isLoading ? (
         <div className="divide-y divide-border/60 animate-pulse" aria-hidden="true">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="flex items-center gap-3 py-3.5">
+            <div key={i} className="flex items-center gap-3 py-3">
               <div className="w-9 h-9 rounded-md bg-bg-surface-2 shrink-0" />
               <div className="space-y-1.5 flex-1">
                 <div className="h-4 bg-bg-surface-2 rounded w-1/3" />

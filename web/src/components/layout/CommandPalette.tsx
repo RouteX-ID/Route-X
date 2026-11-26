@@ -402,7 +402,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Palette Perintah Cepat"
+          aria-label="Palet Perintah Cepat"
           className="relative w-full max-w-[640px] bg-bg-drawer border border-border rounded-[20px] shadow-2xl shadow-black/60 overflow-hidden z-10 animate-fade-in flex flex-col max-h-[calc(100dvh-5rem)] sm:max-h-[calc(100dvh-7rem)]"
         >
           {/* Search Bar */}
@@ -425,7 +425,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                   ? `command-palette-opt-${selectedIndex}`
                   : undefined
               }
-              aria-label="Palette Perintah Cepat"
+              aria-label="Palet Perintah Cepat"
               placeholder="Cari perintah, navigasi rute, atau panduan CLI (mis. 'Claude', 'Cache')…"
               value={query}
               onChange={(e) => {

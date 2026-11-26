@@ -319,7 +319,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
         </div>
 
         {/* Tab Kode Instan */}
-        <div className="mt-4 pt-3.5 border-t border-border/80">
+        <div className="mt-4 pt-4 border-t border-border/80">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
             <div className="flex items-center gap-2">
               <Code2 className="w-3.5 h-3.5 text-text-secondary" aria-hidden="true" />
@@ -385,7 +385,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
         </div>
 
         {/* Strip Resep Cepat 1-Klik */}
-        <div className="mt-4 pt-3.5 border-t border-border/80">
+        <div className="mt-4 pt-4 border-t border-border/80">
           <div className="flex items-center justify-between mb-3">
             <span className="text-xs font-medium text-text-secondary tracking-wide flex items-center gap-1.5 font-mono">
               <Sparkles className="w-3.5 h-3.5 text-text-muted" aria-hidden="true" />

@@ -196,7 +196,7 @@ describe('Egress Page — Unit & Modular Decomposition Tests', () => {
 
     // Drawer muncul
     expect(screen.getByRole('dialog')).toBeInTheDocument();
-    expect(screen.getByText('Tambah Egress Proxy Pool')).toBeInTheDocument();
+    expect(screen.getByText('Tambah Pool Proxy Egress')).toBeInTheDocument();
 
     // Isi formulir
     const nameInput = screen.getByPlaceholderText('residential-sg-1 atau my-proxy');
@@ -208,7 +208,7 @@ describe('Egress Page — Unit & Modular Decomposition Tests', () => {
     fireEvent.change(regionInput, { target: { value: 'ap-northeast-1' } });
 
     // Submit formulir
-    const simpanBtn = screen.getByRole('button', { name: /Simpan Egress Pool/i });
+    const simpanBtn = screen.getByRole('button', { name: /Simpan Pool Egress/i });
     fireEvent.click(simpanBtn);
 
     await waitFor(() => {
@@ -244,7 +244,7 @@ describe('Egress Page — Unit & Modular Decomposition Tests', () => {
     fireEvent.click(editButtons[0]);
 
     // Drawer edit terbuka
-    expect(screen.getByText('Ubah Egress Proxy Pool')).toBeInTheDocument();
+    expect(screen.getByText('Ubah Pool Proxy Egress')).toBeInTheDocument();
 
     // Ganti wilayah (field bobot alokasi sudah dicabut dari UI —
     // Putaran #53: nilainya tidak dibaca logika pemilihan mana pun)
@@ -389,7 +389,7 @@ describe('Egress Page — Unit & Modular Decomposition Tests', () => {
     await waitFor(() => {
       expect(mockConfirmModal).toHaveBeenCalledWith(
         expect.objectContaining({
-          title: 'Hapus Egress Pool?',
+          title: 'Hapus Pool Egress?',
           danger: true,
         })
       );

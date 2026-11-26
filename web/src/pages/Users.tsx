@@ -616,7 +616,7 @@ export const UsersPage: React.FC = () => {
                           disabled={sumberBasi}
                           isLoading={menghapusPenggunaId === u.id}
                           icon={<Trash2 className="w-3.5 h-3.5 text-status-error/80" aria-hidden="true" />}
-                          className="text-xs text-status-error/80 border-status-error/20 hover:bg-status-error/10 hover:text-status-error"
+                          className="text-xs text-status-error/80 border-status-error/20 hover:bg-status-error/10 hover:text-status-error min-w-[44px] sm:min-w-0"
                           title="Hapus pengguna"
                           aria-label={`Hapus pengguna ${u.email}`}
                         />
@@ -714,7 +714,7 @@ export const UsersPage: React.FC = () => {
                   disabled={sumberBasi}
                   isLoading={menghapusPenggunaId === u.id}
                   icon={<Trash2 className="w-3.5 h-3.5 text-status-error/80" aria-hidden="true" />}
-                  className="text-xs text-status-error/80 border-status-error/20 hover:bg-status-error/10 hover:text-status-error min-h-[44px]"
+                  className="text-xs text-status-error/80 border-status-error/20 hover:bg-status-error/10 hover:text-status-error min-h-[44px] min-w-[44px] sm:min-w-0"
                   title="Hapus pengguna"
                   aria-label={`Hapus pengguna ${u.email}`}
                 />

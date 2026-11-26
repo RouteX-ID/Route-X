@@ -639,7 +639,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
                 aria-pressed={metric === m.key}
                 aria-label={`Metrik ${m.label}`}
                 onClick={() => setMetric(m.key)}
-                className={`min-h-[44px] sm:min-h-[30px] py-1 text-[11px] sm:text-xs transition-colors whitespace-nowrap text-center cursor-pointer border-b-2 ${
+                className={`min-h-[44px] sm:min-h-[30px] min-w-[44px] sm:min-w-0 py-1 text-[11px] sm:text-xs transition-colors whitespace-nowrap text-center cursor-pointer border-b-2 ${
                   metric === m.key
                     ? 'border-accent text-text-primary font-semibold'
                     : 'border-transparent text-text-muted hover:text-text-primary'
@@ -738,7 +738,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
                   type="button"
                   aria-pressed={breakdownBy === b}
                   onClick={() => setBreakdownBy(b)}
-                  className={`min-h-[44px] sm:min-h-[28px] py-0.5 text-xs uppercase font-mono whitespace-nowrap text-center cursor-pointer transition-colors border-b-2 ${
+                  className={`min-h-[44px] sm:min-h-[28px] min-w-[44px] sm:min-w-0 py-0.5 text-xs uppercase font-mono whitespace-nowrap text-center cursor-pointer transition-colors border-b-2 ${
                     breakdownBy === b
                       ? 'border-accent text-text-primary font-semibold'
                       : 'border-transparent text-text-muted hover:text-text-primary'

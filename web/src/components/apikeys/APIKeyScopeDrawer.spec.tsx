@@ -45,10 +45,10 @@ describe('APIKeyScopeDrawer — lencana keluarga model (B-855)', () => {
   });
 
   // B-881: judul drawer Indonesia-primer, bukan Inggris polos.
-  it('judul drawer berbunyi "Cakupan Model & Provider yang Diizinkan" (B-881)', () => {
+  it('judul drawer berbunyi "Cakupan Model & Penyedia yang Diizinkan" (B-881)', () => {
     render(<APIKeyScopeDrawer {...propsDasar} />);
-    expect(screen.getByText('Cakupan Model & Provider yang Diizinkan')).toBeInTheDocument();
-    expect(screen.queryByText('Allowed Scope Model & Provider')).not.toBeInTheDocument();
+    expect(screen.getByText('Cakupan Model & Penyedia yang Diizinkan')).toBeInTheDocument();
+    expect(screen.queryByText('Allowed Scope Model & Penyedia')).not.toBeInTheDocument();
   });
 });
 

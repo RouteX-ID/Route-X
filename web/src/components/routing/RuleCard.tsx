@@ -84,7 +84,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
     // menyembunyikan deskripsi auto baru maupun aturan lama.
     cleanCustomDesc.startsWith('Terusan 1:1 langsung ke model') ||
     cleanCustomDesc.startsWith('Smart Tiered Cascade:') ||
-    cleanCustomDesc.startsWith('Failover multi-provider') ||
+    cleanCustomDesc.startsWith('Failover multi-penyedia') ||
     cleanCustomDesc.startsWith('Combo ');
 
   const modelDisplayName = matchedModel
@@ -206,7 +206,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
 
         {/* 1. Mode Model Saja: Visual Passthrough Streamlined */}
         {ruleMode.mode === 'model_only' && (
-          <div className="mt-3.5 p-3 rounded-lg bg-bg-surface-2/60 border border-border space-y-2.5">
+          <div className="mt-3 p-3 rounded-lg bg-bg-surface-2/60 border border-border space-y-2.5">
             <div className="flex items-center justify-between text-[11px] text-text-muted font-mono">
               <span className="flex items-center gap-1 text-accent-text font-semibold">
                 <Zap className="w-3 h-3" aria-hidden="true" /> Terusan Langsung 1:1
@@ -226,12 +226,12 @@ export const RuleCard: React.FC<RuleCardProps> = ({
                 <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
               </div>
               <div className="min-w-0 flex-1 text-right">
-                <span className="text-[11px] text-text-muted block font-sans">Upstream Provider</span>
+                <span className="text-[11px] text-text-muted block font-sans">Penyedia Upstream</span>
                 <span className="font-medium text-accent-text truncate block">
                   {rule.providers && rule.providers.length > 0 ? (
                     providers.find((prov) => prov.id === rule.providers?.[0]?.provider_id)?.display_name ||
                     providers.find((prov) => prov.id === rule.providers?.[0]?.provider_id)?.name ||
-                    'Provider Terpilih'
+                    'Penyedia Terpilih'
                   ) : (
                     'Semua Penyedia (Bawaan)'
                   )}
@@ -243,7 +243,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
 
         {/* 2. Mode Failover & Kaskade Combo: Interactive Cascade Flow & Fallback Chain Pills */}
         {ruleMode.mode === 'combo_routing' && (
-          <div className="p-3 rounded-lg bg-bg-surface-1 border border-border/70 space-y-2.5 mt-3.5">
+          <div className="p-3 rounded-lg bg-bg-surface-1 border border-border/70 space-y-2.5 mt-3">
             {ruleMode.alias && (
               <div className="flex items-center justify-between pb-1.5 border-b border-border/40">
                 <span className="text-[11px] text-text-muted flex items-center gap-1 font-sans">
@@ -305,7 +305,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
 
         {/* 3. Mode Perutean Cerdas (Multi-Provider Failover) Detail Table */}
         {ruleMode.mode === 'routing' && (
-          <div className="mt-3.5 space-y-1.5 text-xs">
+          <div className="mt-3 space-y-1.5 text-xs">
             <div className="flex justify-between py-1">
               <span className="text-text-muted">Target Model</span>
               <span className="font-mono text-text-primary truncate max-w-[180px]">
@@ -326,7 +326,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
             </div>
             <div className="pt-1.5">
               <div className="text-xs font-semibold text-text-muted mb-1 flex items-center justify-between">
-                <span>Provider Terpilih ({rule.providers?.length || 0})</span>
+                <span>Penyedia Terpilih ({rule.providers?.length || 0})</span>
               </div>
               <div className="flex flex-wrap gap-1">
                 {rule.providers && rule.providers.length > 0 ? (
@@ -373,7 +373,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
             onClick={() => onConfigureProviders(rule)}
             icon={<Server className="w-3.5 h-3.5" aria-hidden="true" />}
             className="text-xs min-h-[44px] sm:min-h-[34px]"
-            title="Kelola Upstream Provider"
+            title="Kelola Penyedia Upstream"
             aria-label={`Kelola provider untuk aturan ${rule.name}`}
           >
             Provider

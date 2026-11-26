@@ -349,11 +349,11 @@ describe('B-1134: aria-label "Breadcrumb" menjadi "Jalur navigasi"', () => {
   });
 });
 
-describe('B-1135: judul widget error "Command Palette" menjadi "Palette Perintah Cepat"', () => {
+describe('B-1135: judul widget error "Command Palette" menjadi "Palet Perintah Cepat"', () => {
   it('sumber: WidgetErrorBoundary palet berjudul Indonesia', () => {
     const src = baca('App.tsx');
     expect(src).not.toContain('<WidgetErrorBoundary title="Command Palette">');
-    expect(src).toContain('<WidgetErrorBoundary title="Palette Perintah Cepat">');
+    expect(src).toContain('<WidgetErrorBoundary title="Palet Perintah Cepat">');
   });
 });
 

@@ -650,7 +650,7 @@ describe('B-1072 — Providers: dua klik hapus model dalam satu batch', () => {
     renderDenganQuery(<Providers />);
     fireEvent.click(
       await screen.findByRole('button', {
-        name: 'Kelola model dan akun provider Provider Uji',
+        name: 'Kelola model dan akun penyedia Provider Uji',
       }),
     );
     const tombol = await screen.findByRole('button', { name: 'Hapus model model-uji' });
@@ -672,7 +672,7 @@ describe('B-1072 — Providers: dua klik hapus kredensial dalam satu batch', () 
     renderDenganQuery(<Providers />);
     fireEvent.click(
       await screen.findByRole('button', {
-        name: 'Kelola model dan akun provider Provider Uji',
+        name: 'Kelola model dan akun penyedia Provider Uji',
       }),
     );
     fireEvent.click(await screen.findByRole('tab', { name: /Kunci API/ }));
@@ -695,7 +695,7 @@ describe('B-1072 — Providers: dua klik hapus provider dalam satu batch', () =>
     renderDenganQuery(<Providers />);
     fireEvent.click(
       await screen.findByRole('button', {
-        name: 'Kelola model dan akun provider Provider Uji',
+        name: 'Kelola model dan akun penyedia Provider Uji',
       }),
     );
     fireEvent.click(await screen.findByRole('tab', { name: /Pengaturan & Proxy/ }));

@@ -100,12 +100,12 @@ function renderProviders() {
 }
 
 // Buka drawer langsung di tab Pengaturan lewat tombol kartu
-// "Buka pengaturan provider …" (ProviderCard), lalu kembalikan
+// "Buka pengaturan penyedia …" (ProviderCard), lalu kembalikan
 // input Nama Tampilan SettingsTab.
 async function bukaDrawerPengaturan() {
   renderProviders();
   const tombolBuka = await screen.findByRole('button', {
-    name: 'Buka pengaturan provider Penyedia Uji',
+    name: 'Buka pengaturan penyedia Penyedia Uji',
   });
   fireEvent.click(tombolBuka);
   const inputNama = (await screen.findByLabelText('Nama Tampilan')) as HTMLInputElement;

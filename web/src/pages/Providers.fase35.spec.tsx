@@ -124,7 +124,7 @@ const buatRender = () => {
 const bukaTabKredensial = async () => {
   fireEvent.click(
     await screen.findByRole('button', {
-      name: 'Kelola model dan akun provider Provider W22',
+      name: 'Kelola model dan akun penyedia Provider W22',
     }),
   );
   fireEvent.click(await screen.findByRole('tab', { name: /Kunci API/ }));

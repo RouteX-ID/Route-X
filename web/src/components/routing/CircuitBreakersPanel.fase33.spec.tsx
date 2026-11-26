@@ -57,7 +57,7 @@ const propsDasar = {
   handleResetBreaker: vi.fn(async () => undefined),
 };
 
-describe('CircuitBreakersPanel — nama provider grid digerbang providersGagal (B-680)', () => {
+describe('CircuitBreakersPanel — nama penyedia grid digerbang providersGagal (B-680)', () => {
   it('providersGagal dengan nama dari daftar lama: nama tetap tampil DENGAN penanda data terakhir per kartu', () => {
     render(
       <CircuitBreakersPanel

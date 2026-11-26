@@ -491,7 +491,7 @@ const Shell: React.FC = () => {
         onOpenMore={() => setIsMobileOpen(true)}
         mobileMenuOpen={isMobileOpen}
       />
-      <WidgetErrorBoundary title="Palette Perintah Cepat">
+      <WidgetErrorBoundary title="Palet Perintah Cepat">
         <CommandPalette
           isOpen={isCommandPaletteOpen}
           onClose={() => setIsCommandPaletteOpen(false)}

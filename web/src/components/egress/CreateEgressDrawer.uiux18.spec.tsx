@@ -54,7 +54,7 @@ describe('CreateEgressDrawer — validasi field wajib (B-1019)', () => {
 
   it('submit kosong TIDAK memanggil API dan kedua field wajib bergalat inline terasosiasi', () => {
     renderDrawer();
-    fireEvent.click(screen.getByRole('button', { name: /Simpan Egress Pool/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Pool Egress/ }));
 
     expect(api.egress.create).not.toHaveBeenCalled();
 
@@ -79,7 +79,7 @@ describe('CreateEgressDrawer — validasi field wajib (B-1019)', () => {
     renderDrawer();
     const nama = document.getElementById('create-egress-name') as HTMLInputElement;
     fireEvent.change(nama, { target: { value: 'pool-baru' } });
-    fireEvent.click(screen.getByRole('button', { name: /Simpan Egress Pool/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Pool Egress/ }));
 
     expect(api.egress.create).not.toHaveBeenCalled();
     expect(nama.getAttribute('aria-invalid')).toBeNull();
@@ -97,7 +97,7 @@ describe('CreateEgressDrawer — validasi field wajib (B-1019)', () => {
     fireEvent.change(document.getElementById('create-egress-proxy-url') as HTMLInputElement, {
       target: { value: 'socks5://user:pass@host:1080' },
     });
-    fireEvent.click(screen.getByRole('button', { name: /Simpan Egress Pool/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Pool Egress/ }));
 
     expect(api.egress.create).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('alert')).toBeNull();

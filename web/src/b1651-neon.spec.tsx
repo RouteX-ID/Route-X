@@ -219,7 +219,7 @@ describe('B-1654/B-1655 (perilaku): RequestFilterBar', () => {
   it('ponsel 390: membuka filter Provider menampilkan bottom sheet berjudul placeholder', () => {
     Object.defineProperty(window, 'innerWidth', { value: 390, configurable: true });
     render(<RequestFilterBar {...propsDasar} />);
-    fireEvent.click(screen.getByLabelText('Filter berdasarkan upstream provider'));
+    fireEvent.click(screen.getByLabelText('Filter berdasarkan penyedia upstream'));
     const dialog = screen.getByRole('dialog');
     expect(dialog.getAttribute('aria-label')).toBe('Pilih provider');
     expect(within(dialog).getByText('Pilih provider')).toBeTruthy();
@@ -235,7 +235,7 @@ describe('B-1654/B-1655 (perilaku): RequestFilterBar', () => {
         onProviderFilterChange={onProviderFilterChange}
       />,
     );
-    fireEvent.click(screen.getByLabelText('Filter berdasarkan upstream provider'));
+    fireEvent.click(screen.getByLabelText('Filter berdasarkan penyedia upstream'));
     const opsiGalat = screen.getByRole('option', { name: 'Daftar provider gagal dimuat' });
     expect(opsiGalat).toBeTruthy();
     fireEvent.click(opsiGalat);

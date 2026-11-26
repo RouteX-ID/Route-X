@@ -138,7 +138,7 @@ describe('B-1649 — perilaku: dropdown filter Permintaan dirender aplikasi', ()
     );
     expect(container.querySelector('select')).toBeNull();
 
-    fireEvent.click(screen.getByLabelText('Filter berdasarkan upstream provider'));
+    fireEvent.click(screen.getByLabelText('Filter berdasarkan penyedia upstream'));
     const listbox = screen.getByRole('listbox');
     expect(listbox).toBeInTheDocument();
     fireEvent.click(screen.getByRole('option', { name: 'antigravity-deepmind' }));

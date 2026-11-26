@@ -69,7 +69,7 @@ export const RestoreConfirmModal: React.FC<RestoreConfirmModalProps> = ({
             </span>
           </div>
           <div className="flex justify-between text-text-secondary">
-            <span>Target Database:</span>
+            <span>Target Basis Data:</span>
             <span className="text-text-primary">{databaseName}</span>
           </div>
         </div>
