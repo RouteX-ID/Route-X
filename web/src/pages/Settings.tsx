@@ -277,7 +277,11 @@ export const Settings: React.FC = () => {
     try {
       const hasil = await api.system.backup.resetData(resetScope, 'RESET');
       const label = resetScope === 'pabrik' ? 'Reset pabrik' : 'Reset data operasional';
-      toast.success(`${label} selesai!`, 'Reset Data Selesai');
+      // Nama berkas cadangan ikut di toast (temuan tinjauan PR #23
+      // putaran 10): banner menetap ada di atas tab sedangkan Zona
+      // Bahaya di bawah — sesudah reset, toast adalah satu-satunya
+      // penampil nama berkas yang langsung terlihat operator.
+      toast.success(`${label} selesai! Cadangan pra-reset: ${hasil.backup_file}`, 'Reset Data Selesai');
       // Nama berkas cadangan pra-reset adalah informasi yang wajib
       // menetap di tab (bukan hanya toast): itulah satu-satunya jalan
       // kembali sesudah reset, jadi operator harus bisa menemukannya

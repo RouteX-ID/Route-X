@@ -74,6 +74,34 @@ describe('ResetDataModal — gerbang ketik-ulang RESET (B-1676)', () => {
     expect(screen.getByText(/Konfigurasi, penyedia, kunci API, pengguna, dan log audit tidak disentuh/)).toBeInTheDocument();
   });
 
+  it('salinan ringkas layar kompak tersedia untuk kedua lingkup', () => {
+    // Temuan tinjauan PR #23 putaran 10 — kolom RESET sempat di bawah
+    // lipatan pada ponsel 390×844: salinan ringkas (sm:hidden) membuat
+    // label + kolom tampil di atas lipatan; uji ini mengunci keberadaan
+    // salinannya (pengukuran lipatannya dibuktikan putaran tinjauan live).
+    const { rerender } = render(
+      <ResetDataModal
+        isOpen
+        scope="operasional"
+        isResetting={false}
+        onClose={vi.fn()}
+        onConfirmReset={vi.fn()}
+      />,
+    );
+    expect(screen.getByText(/Pengaturan dan log audit tetap utuh/)).toBeInTheDocument();
+    expect(screen.getByText(/Bila cadangan gagal, reset dibatalkan/)).toBeInTheDocument();
+    rerender(
+      <ResetDataModal
+        isOpen
+        scope="pabrik"
+        isResetting={false}
+        onClose={vi.fn()}
+        onConfirmReset={vi.fn()}
+      />,
+    );
+    expect(screen.getByText(/Hanya akun admin dan pengaturan sistem yang bertahan/)).toBeInTheDocument();
+  });
+
   it('kolom konfirmasi bersih setiap modal dibuka kembali', () => {
     const { rerender } = render(
       <ResetDataModal

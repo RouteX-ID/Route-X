@@ -5,6 +5,7 @@ import (
 	"compress/gzip"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"mime/multipart"
@@ -507,7 +508,7 @@ func TestResetDataCadanganGagalMembatalkan(t *testing.T) {
 }
 
 // TestResetDataPeringatanSiramanGagal mengunci pola B-475 pada reset:
-// reset berhasil tetapi siraman response cache gagal → respons tetap
+// reset berhasil tetapi siraman cache respons gagal → respons tetap
 // 200 dengan field peringatan bernama + metadata audit
 // cache_flush_failed, dan datanya sungguh terhapus.
 func TestResetDataPeringatanSiramanGagal(t *testing.T) {
@@ -526,7 +527,7 @@ func TestResetDataPeringatanSiramanGagal(t *testing.T) {
 	if res.StatusCode != http.StatusOK {
 		t.Fatalf("status reset dengan siraman gagal = %d, mau 200 (body: %s)", res.StatusCode, mentah)
 	}
-	if !strings.Contains(dto.Peringatan, "response cache gagal dikosongkan") {
+	if !strings.Contains(dto.Peringatan, "cache respons gagal dikosongkan") {
 		t.Errorf("peringatan reset tidak menamai kegagalan siraman: %q", dto.Peringatan)
 	}
 	if n := hitungBaris(t, env, "requests"); n != 0 {
@@ -1045,11 +1046,42 @@ func TestResetDataCadanganGagalMembersihkanBerkasSementara(t *testing.T) {
 	}
 }
 
+// TestResetDataCadanganKosongDitolak mengunci perbaikan tinjauan
+// PR #23 putaran 10: pg_dump yang keluar 0 tanpa menulis keluaran
+// SQL apa pun harus menggagalkan reset — pemeriksaan ukuran berkas
+// .sql.gz sesudah kompresi tidak bisa mendeteksinya karena gzip
+// selalu menulis header+trailer (±20 byte). pg_dump diganti tiruan
+// yang keluar 0 tanpa output lewat PATH.
+func TestResetDataCadanganKosongDitolak(t *testing.T) {
+	env := setupTestEnv(t)
+	dir := arahkanDirCadangan(t)
+
+	tiruan := t.TempDir()
+	if err := os.WriteFile(filepath.Join(tiruan, "pg_dump"), []byte("#!/bin/sh\nexit 0\n"), 0o700); err != nil {
+		t.Fatalf("tulis pg_dump tiruan: %v", err)
+	}
+	t.Setenv("PATH", tiruan+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+	if _, _, err := env.handlers.buatCadanganPraReset(context.Background(), "operasional"); err == nil {
+		t.Fatalf("buatCadanganPraReset dengan pg_dump tanpa keluaran tidak mengembalikan galat")
+	}
+	entri, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatalf("baca direktori cadangan: %v", err)
+	}
+	for _, e := range entri {
+		t.Errorf("berkas tertinggal sesudah pg_dump tanpa keluaran: %s", e.Name())
+	}
+}
+
 // stubIndeksPemakaian menghitung panggilan Refresh — memenuhi
 // admin.UsageIndex untuk uji penyegaran sesudah reset.
-type stubIndeksPemakaian struct{ dipanggil int }
+type stubIndeksPemakaian struct {
+	dipanggil int
+	galat     error
+}
 
-func (s *stubIndeksPemakaian) Refresh(ctx context.Context) error { s.dipanggil++; return nil }
+func (s *stubIndeksPemakaian) Refresh(ctx context.Context) error { s.dipanggil++; return s.galat }
 
 // TestResetDataSegarkanIndeksPemakaian mengunci perbaikan tinjauan
 // PR #23 putaran 9: cuplikan latensi/ketersediaan usage.Index ikut
@@ -1062,6 +1094,31 @@ func TestResetDataSegarkanIndeksPemakaian(t *testing.T) {
 		arahkanDirCadangan(t)
 		tanamDataReset(t, env)
 		indeks := &stubIndeksPemakaian{}
+		env.handlers.usageIndex = indeks
+
+		klien := env.newClient(t)
+		klien.login(env.adminUser.Email, testPassword)
+		res, _, mentah := kirimReset(t, klien, lingkup, "RESET")
+		if res.StatusCode != http.StatusOK {
+			t.Fatalf("lingkup %s: status reset = %d, mau 200 (body: %s)", lingkup, res.StatusCode, mentah)
+		}
+		if indeks.dipanggil != 1 {
+			t.Errorf("lingkup %s: Refresh indeks pemakaian dipanggil %d kali, mau 1", lingkup, indeks.dipanggil)
+		}
+	}
+}
+
+// TestResetDataRefreshIndeksGagalTidakMembatalkanReset mengunci
+// perbaikan tinjauan PR #23 putaran 10: Refresh indeks pemakaian
+// yang gagal sesudah commit tetap best-effort — reset yang sudah
+// berhasil tidak dibatalkan olehnya, dan kegagalannya dicatat
+// sebagai peringatan (bukan dibuang diam-diam).
+func TestResetDataRefreshIndeksGagalTidakMembatalkanReset(t *testing.T) {
+	for _, lingkup := range []string{"operasional", "pabrik"} {
+		env := setupTestEnv(t)
+		arahkanDirCadangan(t)
+		tanamDataReset(t, env)
+		indeks := &stubIndeksPemakaian{galat: errors.New("indeks pemakaian tiruan gagal")}
 		env.handlers.usageIndex = indeks
 
 		klien := env.newClient(t)

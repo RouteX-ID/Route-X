@@ -5,6 +5,7 @@ import (
 	"compress/gzip"
 	"context"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"os"
@@ -45,7 +46,7 @@ import (
 //  3. Penghapusan berjalan dalam SATU transaksi: kegagalan di tengah
 //     membatalkan seluruhnya, tidak ada keadaan setengah terhapus.
 //  4. Aksi tercatat di log audit (pada lingkup pabrik, catatan reset
-//     menjadi baris pertama audit yang baru) dan response cache
+//     menjadi baris pertama audit yang baru) dan cache respons
 //     disiram — kegagalan siraman bernama di field peringatan
 //     (pola B-475), bukan disembunyikan.
 
@@ -317,23 +318,23 @@ func (h *Handlers) resetData(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// Langkah 4: siram response cache. Data yang dirujuk jawaban
+	// Langkah 4: siram cache respons. Data yang dirujuk jawaban
 	// tersimpan baru saja hilang; menyajikannya lagi sampai TTL habis
 	// adalah kebohongan yang sama dengan yang ditutup B-437/B-475
 	// pada restore. Kegagalan siraman bernama, bukan menggagalkan
 	// reset yang sudah berhasil.
 	peringatanSiram := ""
 	if err := h.siramanCacheRespons(postCtx); err != nil {
-		h.logger.ErrorContext(ctx, "reset data berhasil tetapi response cache gagal disiram",
+		h.logger.ErrorContext(ctx, "reset data berhasil tetapi cache respons gagal disiram",
 			slog.String("scope", req.Scope), slog.Any("err", err))
-		peringatanSiram = "Data berhasil direset, tetapi response cache gagal dikosongkan. " +
+		peringatanSiram = "Data berhasil direset, tetapi cache respons gagal dikosongkan. " +
 			"Jawaban tersimpan dari keadaan sebelum reset mungkin masih tersaji sampai masa simpannya berakhir; " +
 			"kosongkan cache respons secara manual dari panel sistem."
 	}
 
 	// Langkah 5: gabung peringatan pendamping. Reset-nya sendiri
 	// sudah berhasil; yang dilaporkan di sini adalah langkah
-	// pendamping yang gagal (siraman response cache, reset circuit
+	// pendamping yang gagal (siraman cache respons, reset circuit
 	// breaker, dan/atau pembersihan penghitung batas laju),
 	// masing-masing bernama di metadata audit.
 	var bagianPeringatan []string
@@ -371,6 +372,20 @@ func (h *Handlers) resetData(w http.ResponseWriter, r *http.Request) {
 		Counts:          hitungan,
 		Peringatan:      peringatan,
 	})
+}
+
+// pencacahPenulis menghitung byte yang lewat sebelum diteruskan ke
+// penulis tujuan — dipakai buatCadanganPraReset untuk mengukur
+// keluaran SQL mentah pg_dump sebelum kompresi gzip.
+type pencacahPenulis struct {
+	ke       io.Writer
+	tertulis int64
+}
+
+func (p *pencacahPenulis) Write(b []byte) (int, error) {
+	n, err := p.ke.Write(b)
+	p.tertulis += int64(n)
+	return n, err
 }
 
 // buatCadanganPraReset menulis dump SQL terkompresi dari database saat
@@ -455,7 +470,13 @@ buat:
 	cmd := exec.CommandContext(ctx, "pg_dump", args...)
 	cmd.Env = env
 	gz := gzip.NewWriter(berkas)
-	cmd.Stdout = gz
+	// gzip selalu menulis header+trailer (±20 byte) walau pg_dump
+	// tidak menulis apa pun, jadi ukuran berkas terkompresi tidak
+	// bisa mendeteksi pg_dump yang keluar 0 tanpa keluaran SQL
+	// (temuan tinjauan PR #23 putaran 10): hitung byte SQL mentah
+	// sebelum kompresi dan tolak bila nol.
+	penghitung := &pencacahPenulis{ke: gz}
+	cmd.Stdout = penghitung
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {
@@ -464,6 +485,9 @@ buat:
 	}
 	if err := gz.Close(); err != nil {
 		return "", 0, fmt.Errorf("menutup gzip cadangan pra-reset: %w", err)
+	}
+	if penghitung.tertulis == 0 {
+		return "", 0, fmt.Errorf("cadangan pra-reset kosong: pg_dump tidak menulis keluaran SQL")
 	}
 	if err := berkas.Sync(); err != nil {
 		return "", 0, fmt.Errorf("menyinkronkan cadangan pra-reset: %w", err)
@@ -480,9 +504,6 @@ buat:
 	info, err := os.Stat(path)
 	if err != nil {
 		return "", 0, fmt.Errorf("membaca ukuran cadangan pra-reset: %w", err)
-	}
-	if info.Size() == 0 {
-		return "", 0, fmt.Errorf("cadangan pra-reset kosong")
 	}
 	berhasil = true
 	return nama, info.Size(), nil
@@ -667,9 +688,14 @@ func (h *Handlers) batalkanCacheSesudahReset(ctx context.Context, lingkup string
 	// tinjauan PR #23 putaran 9). Best-effort seperti invalidasi
 	// lain di fungsi ini: Refresh yang gagal mempertahankan
 	// cuplikan lama, dan reset yang sudah commit tidak dibatalkan
-	// olehnya.
+	// olehnya — kegagalannya dicatat sebagai peringatan supaya
+	// operator punya jejak diagnostik (temuan tinjauan PR #23
+	// putaran 10: sebelumnya error Refresh dibuang diam-diam).
 	if h.usageIndex != nil {
-		_ = h.usageIndex.Refresh(ctx)
+		if err := h.usageIndex.Refresh(ctx); err != nil {
+			h.logger.WarnContext(ctx, "gagal menyegarkan indeks pemakaian sesudah reset data",
+				slog.String("scope", lingkup), slog.Any("err", err))
+		}
 	}
 	if lingkup != lingkupResetPabrik {
 		return errBreaker

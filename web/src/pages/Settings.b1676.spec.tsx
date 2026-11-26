@@ -185,7 +185,7 @@ describe('Settings — alur Reset Data (B-1676)', () => {
       backup_file: 'routex_reset_operasional_20261125_120000.sql.gz',
       backup_size_bytes: 2048,
       counts: { requests: 10 },
-      peringatan: 'Data berhasil direset, tetapi response cache gagal dikosongkan.',
+      peringatan: 'Data berhasil direset, tetapi cache respons gagal dikosongkan.',
     });
     render(<Settings />);
     fireEvent.click(await screen.findByRole('button', { name: /Cadangan & Pemulihan/i }));
@@ -197,12 +197,12 @@ describe('Settings — alur Reset Data (B-1676)', () => {
 
     await waitFor(() => {
       expect(mockToast.warn).toHaveBeenCalledWith(
-        'Data berhasil direset, tetapi response cache gagal dikosongkan.',
+        'Data berhasil direset, tetapi cache respons gagal dikosongkan.',
         'Reset Selesai Dengan Peringatan',
       );
     });
     expect(
-      await screen.findByText(/response cache gagal dikosongkan\. Cadangan pra-reset tersimpan di server sebagai routex_reset_operasional_20261125_120000\.sql\.gz/),
+      await screen.findByText(/cache respons gagal dikosongkan\. Cadangan pra-reset tersimpan di server sebagai routex_reset_operasional_20261125_120000\.sql\.gz/),
     ).toBeInTheDocument();
   });
 

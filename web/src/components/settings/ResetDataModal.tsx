@@ -67,23 +67,37 @@ export const ResetDataModal: React.FC<ResetDataModalProps> = ({
           <AlertCircle className="w-5 h-5 text-red-400 shrink-0 mt-0.5" />
           <div className="space-y-1">
             <span className="font-bold block text-text-primary text-sm">Tindakan Ini Tidak Bisa Dibatalkan Dari Aplikasi</span>
-            <p className="text-xs text-red-300/90 leading-relaxed">
+            {/* Salinan ringkas di layar kompak (temuan tinjauan PR #23
+                putaran 10): salinan panjang membuat kolom RESET jatuh
+                di bawah lipatan pada ponsel 390×844 — versi ringkas
+                menjaga label + kolom tampil di atas lipatan. */}
+            <p className="hidden text-xs text-red-300/90 leading-relaxed sm:block">
               {pabrik
                 ? 'Seluruh entitas Route-X akan dihapus: penyedia, model, kredensial, kunci API, anggaran, batas laju, aturan perutean, filter konten, integrasi, webhook, pool egress, larangan, pengguna non-admin, semua sesi selain sesi Anda saat ini, dan log audit — beserta seluruh riwayat lalu lintas dan agregat pemakaian. Yang bertahan hanya akun admin, pengaturan sistem, dan sesi Anda saat ini.'
                 : 'Seluruh riwayat lalu lintas akan dihapus: log permintaan beserta peristiwa dan muatan datanya, agregat pemakaian per jam dan per hari, riwayat pemeriksaan kesehatan, dan riwayat pengiriman webhook. Konfigurasi, penyedia, kunci API, pengguna, dan log audit tidak disentuh. Akumulasi pemakaian pada anggaran yang sedang berjalan, cuplikan kesehatan dan pengiriman terakhir pada penyedia, webhook, dan pool egress, jejak pemakaian terakhir pada kunci API dan kredensial, serta penghitung batas waktu filter konten ikut dinolkan, karena semuanya merujuk riwayat yang baru saja dihapus.'}
+            </p>
+            <p className="text-xs text-red-300/90 leading-relaxed sm:hidden">
+              {pabrik
+                ? 'Seluruh entitas Route-X akan dihapus — penyedia, kunci API, anggaran, webhook, pengguna non-admin, sesi lain, dan log audit — beserta seluruh riwayat lalu lintas. Hanya akun admin dan pengaturan sistem yang bertahan.'
+                : 'Seluruh riwayat lalu lintas akan dihapus: log permintaan, agregat pemakaian, riwayat pemeriksaan kesehatan, dan pengiriman webhook. Pengaturan dan log audit tetap utuh; angka turunan dari riwayat ikut dinolkan.'}
             </p>
           </div>
         </div>
 
         <div className="p-3 bg-bg-surface-1/40 rounded-lg border border-border flex items-start gap-3">
           <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-          <p className="text-text-secondary leading-relaxed">
+          <p className="hidden text-text-secondary leading-relaxed sm:block">
             Sebelum menghapus, server otomatis menulis cadangan basis data (.sql.gz) ke direktori
             cadangan di server. Berkas itu tidak dapat diunduh dari halaman ini — ambil dari server
             terlebih dahulu (misalnya lewat SSH), lalu unggah lewat Pemulihan Database di tab ini,
             atau pulihkan langsung di server. Cadangan adalah potret saat reset dimulai; data yang
             masuk selama penulisan cadangan ikut terhapus tetapi tidak termasuk di dalam cadangan.
             Bila penulisan cadangan gagal, reset dibatalkan dan tidak ada data yang terhapus.
+          </p>
+          <p className="text-text-secondary leading-relaxed sm:hidden">
+            Server otomatis menulis cadangan (.sql.gz) sebelum menghapus. Ambil berkasnya dari
+            server (mis. lewat SSH), lalu pulihkan lewat Pemulihan Database di tab ini. Bila
+            cadangan gagal, reset dibatalkan.
           </p>
         </div>
 
