@@ -144,7 +144,7 @@ export class GlobalErrorBoundary extends Component<GlobalErrorBoundaryProps, Glo
                 boundary ini adalah konteks dukungan pasca-crash (ada tombol
                 "Salin Detail" untuk laporan), bukan permukaan publik
                 pra-login seperti pada PageErrorBoundary A12. */}
-            <div className="w-full bg-bg-base border border-border rounded-xl p-3.5 mb-6 text-left">
+            <div className="w-full bg-bg-base border border-border rounded-xl p-4 mb-6 text-left">
               <div className="flex items-center justify-between text-[11px] text-text-muted font-mono mb-1.5">
                 <span>Pesan Kesalahan:</span>
                 <button

@@ -689,7 +689,7 @@ export const Providers: React.FC = () => {
             </div>
             <div>
               <h3 className="text-xs font-semibold text-text-primary">
-                Katalog Preset Provider
+                Katalog Preset Penyedia
               </h3>
             </div>
           </div>
@@ -735,7 +735,7 @@ export const Providers: React.FC = () => {
           belum-terukur menampilkan "—" sampai query-nya ber-data. */}
       <div className="flex flex-wrap items-center gap-x-8 gap-y-3 bg-bg-surface-1/40 border border-border/60 rounded-xl px-3 py-3 sm:px-5 sm:py-5">
         <span className="flex items-baseline gap-2">
-          <span className="text-xs font-medium text-text-muted">Total Provider</span>
+          <span className="text-xs font-medium text-text-muted">Total Penyedia</span>
           <span className="text-base font-bold text-text-primary">{stripProviderTerukur ? providers.length : '—'}</span>
         </span>
         <span className="flex items-baseline gap-2">

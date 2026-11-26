@@ -265,7 +265,7 @@ export const Requests: React.FC = () => {
                   isLiveFeed ? 'bg-emerald-400 ring-2 ring-emerald-400/20' : 'bg-text-muted/60'
                 }`}
               />
-              <span>{isLiveFeed ? 'Polling Langsung Aktif' : 'Polling Langsung Nonaktif'}</span>
+              <span>{isLiveFeed ? 'Pemantauan Berkala Aktif' : 'Pemantauan Berkala Nonaktif'}</span>
             </button>
             <Button
               variant="secondary"

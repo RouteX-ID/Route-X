@@ -38,7 +38,7 @@ export const RequestCardMobile: React.FC<RequestCardMobileProps> = ({
       onKeyDown={handleKeyDown}
       onClick={() => onInspect(request)}
       aria-label={`Buka detail permintaan ${request.request_id}`}
-      className="p-3.5 hover:bg-bg-surface-2/60 active:bg-bg-surface-2 cursor-pointer transition-colors space-y-2.5 focus:outline-none focus-visible:bg-bg-surface-2 focus-visible:ring-1 focus-visible:ring-accent min-h-[44px]"
+      className="p-3 hover:bg-bg-surface-2/60 active:bg-bg-surface-2 cursor-pointer transition-colors space-y-2.5 focus:outline-none focus-visible:bg-bg-surface-2 focus-visible:ring-1 focus-visible:ring-accent min-h-[44px]"
       data-testid={`request-card-mobile-${request.request_id}`}
     >
       {/* Baris 1: Status Code Pill, Model, & Waktu */}

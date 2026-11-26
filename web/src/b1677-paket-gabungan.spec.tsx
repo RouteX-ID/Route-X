@@ -1,0 +1,117 @@
+// B-1677 — spec pengunci Paket Gabungan Sisa UI/UX (B-1675 sapuan
+// p-3.5 + input utama Palet Perintah, B-1682 lantai tombol Simpan
+// TTL, B-1645 pencatatan konvensi desktop di standar, B-1670 sapuan
+// kosakata yang jawabannya jelas dari kunci yang sudah ada).
+// Setiap asersi menyatakan perilaku LAMA sudah tiada dan perilaku
+// BARU terkunci pada berkas produksi.
+import { readFileSync, readdirSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+const AKAR = resolve(__dirname);
+const baca = (rel: string) => readFileSync(resolve(AKAR, rel), 'utf8');
+
+function kumpulkanTsx(dir: string, hasil: string[] = []): string[] {
+  for (const entri of readdirSync(dir, { withFileTypes: true })) {
+    const penuh = join(dir, entri.name);
+    if (entri.isDirectory()) {
+      if (entri.name === 'node_modules') continue;
+      kumpulkanTsx(penuh, hasil);
+    } else if (entri.name.endsWith('.tsx') && !entri.name.includes('.spec.')) {
+      hasil.push(penuh);
+    }
+  }
+  return hasil;
+}
+
+describe('B-1677/B-1675: p-3.5 punah dari seluruh pohon produksi', () => {
+  it('tidak ada berkas .tsx produksi yang masih memakai p-3.5 atau gap-3.5', () => {
+    const langgar: string[] = [];
+    for (const berkas of kumpulkanTsx(AKAR)) {
+      const isi = readFileSync(berkas, 'utf8');
+      if (isi.includes('p-3.5') || isi.includes('gap-3.5')) langgar.push(berkas);
+    }
+    expect(langgar).toEqual([]);
+  });
+
+  it('kotak berbingkai di drawer/modal bernama kini p-4; baris/kartu padat p-3', () => {
+    expect(baca('components/apikeys/CreateAPIKeyDrawer.tsx')).toContain('p-4 rounded-xl bg-bg-surface-2');
+    expect(baca('components/apikeys/CreateAPIKeyDrawer.tsx')).toContain('p-4 rounded-xl bg-accent/5');
+    expect(baca('components/budgets/CreateBudgetDrawer.tsx')).toContain('p-4 rounded-xl bg-accent/5');
+    expect(baca('components/budgets/CreateRateLimitDrawer.tsx')).toContain('p-4 rounded-xl bg-accent/5');
+    expect(baca('components/apikeys/APIKeyRevealModal.tsx')).toContain('p-4 bg-bg-surface-2 rounded-inner');
+    expect(baca('components/apikeys/APIKeyScopeDrawer.tsx')).toContain('justify-between p-3 hover:bg');
+    expect(baca('components/requests/RequestCardMobile.tsx')).toContain('p-3 hover:bg-bg-surface-2/60');
+    expect(baca('components/requests/RequestTableSkeleton.tsx')).toContain('p-3 bg-bg-surface-2/40');
+    expect(baca('components/settings/BackupTab.tsx')).toContain('p-4 rounded-lg text-xs');
+    expect(baca('components/settings/RestoreConfirmModal.tsx')).toContain('p-4 rounded-lg bg-red-500/10');
+  });
+
+  it('input pencarian utama Palet Perintah berlantai 44px di ponsel, 32px di desktop', () => {
+    const s = baca('components/layout/CommandPalette.tsx');
+    expect(s).toContain('input-ringkas flex-1 min-w-0 min-h-[44px] sm:min-h-[32px] py-1');
+    expect(s).not.toContain('min-h-[28px] py-1');
+  });
+});
+
+describe('B-1677/B-1682: tombol ikon Simpan TTL berlantai 44px di ponsel', () => {
+  it('CacheTab: lantai 44px ponsel, 28px desktop untuk tombol Simpan TTL', () => {
+    const s = baca('components/settings/CacheTab.tsx');
+    expect(s).toContain('min-w-[44px] min-h-[44px] sm:min-w-[28px] sm:min-h-[28px]');
+  });
+});
+
+describe('B-1677/B-1670: sapuan kosakata terkunci', () => {
+  it('Header memakai "Palet", bukan "Palette", pada label aria', () => {
+    const s = baca('components/layout/Header.tsx');
+    expect(s).toContain('Buka Palet Perintah Cepat');
+    expect(s).not.toContain('Buka Palette');
+  });
+
+  it('keluarga "Pemulihan Basis Data" menggantikan "Pemulihan Database" di permukaan produksi', () => {
+    for (const rel of [
+      'components/settings/BackupTab.tsx',
+      'components/settings/RestoreConfirmModal.tsx',
+      'components/settings/ResetDataModal.tsx',
+    ]) {
+      const s = baca(rel);
+      expect(s).toContain('Pemulihan Basis Data');
+      expect(s).not.toContain('Pemulihan Database');
+    }
+  });
+
+  it('label Provider yang bernama menjadi Penyedia', () => {
+    expect(baca('pages/Providers.tsx')).toContain('Total Penyedia');
+    expect(baca('pages/Providers.tsx')).toContain('Katalog Preset Penyedia');
+    expect(baca('components/requests/RequestFilterBar.tsx')).toContain('Semua Penyedia');
+    expect(baca('components/routing/RuleCard.tsx')).toContain('Semua Penyedia (Bawaan)');
+    expect(baca('pages/Observability.tsx')).toContain('(Tanpa Penyedia)');
+    expect(baca('components/routing/CircuitBreakersPanel.tsx')).toContain('Seluruh Sirkuit Penyedia Normal');
+    expect(baca('components/routing/CircuitBreakersPanel.tsx')).toContain('Penyedia Dipantau');
+    const label = baca('lib/labelStatus.ts');
+    expect(label).toContain("'Buat Penyedia'");
+    expect(label).toContain("'Tambah Model Penyedia'");
+    expect(label).toContain("provider: 'Penyedia'");
+  });
+
+  it('istilah Inggris lain yang jelas padanannya sudah terganti', () => {
+    expect(baca('pages/Egress.tsx')).toContain('Tambah Pool Egress Sekarang');
+    expect(baca('pages/Egress.tsx')).toContain('Belum Ada Pool Proxy Egress');
+    expect(baca('pages/Budgets.tsx')).toContain('Templat Dev');
+    expect(baca('pages/Requests.tsx')).toContain('Pemantauan Berkala Aktif');
+    expect(baca('components/cli/CLIEnvBanner.tsx')).toContain('berkas konfigurasi');
+    expect(baca('components/cli/CLIEnvBanner.tsx')).toContain('URL Gateway:');
+    expect(baca('components/dashboard/QuickStartGuide.tsx')).toContain('Endpoint OpenAI:');
+    expect(baca('components/dashboard/QuickStartGuide.tsx')).toContain('Endpoint Anthropic:');
+    expect(baca('components/settings/AdvancedSettingsTab.tsx')).toContain('penanda fitur dan batas waktu');
+  });
+});
+
+describe('B-1677/B-1645: konvensi desktop tercatat di standar tata letak', () => {
+  it('docs/standar-tata-letak.md memuat penyimpangan sadar butir 3 dan 4', () => {
+    const s = readFileSync(resolve(AKAR, '../../docs/standar-tata-letak.md'), 'utf8');
+    expect(s).toContain('Tinggi tombol bersama (komponen `Button`) pada desktop');
+    expect(s).toContain('Padding keadaan kosong (komponen `EmptyState`)');
+    expect(s).toContain('Di luar butir-butir ini, tidak ada penyimpangan yang disetujui.');
+  });
+});

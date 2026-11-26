@@ -233,7 +233,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
                     providers.find((prov) => prov.id === rule.providers?.[0]?.provider_id)?.name ||
                     'Provider Terpilih'
                   ) : (
-                    'Semua Provider (Bawaan)'
+                    'Semua Penyedia (Bawaan)'
                   )}
                 </span>
               </div>

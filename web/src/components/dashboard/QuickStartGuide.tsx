@@ -500,11 +500,11 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
                 <h3 className="font-medium text-text-primary">1. Parameter Sambungan Gateway</h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 font-mono text-[11px]">
                   <div className="p-2.5 rounded-md bg-bg-surface-1 border border-border">
-                    <span className="text-text-muted block text-[11px]">OpenAI Endpoint:</span>
+                    <span className="text-text-muted block text-[11px]">Endpoint OpenAI:</span>
                     <span className="text-text-primary">{asal}/v1</span>
                   </div>
                   <div className="p-2.5 rounded-md bg-bg-surface-1 border border-border">
-                    <span className="text-text-muted block text-[11px]">Anthropic Endpoint:</span>
+                    <span className="text-text-muted block text-[11px]">Endpoint Anthropic:</span>
                     <span className="text-text-primary">{asal}</span>
                   </div>
                 </div>

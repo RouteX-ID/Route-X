@@ -21,7 +21,7 @@ export const RestoreConfirmModal: React.FC<RestoreConfirmModalProps> = ({
       onClose={() => {
         if (!isRestoring) onClose();
       }}
-      title="Konfirmasi Pemulihan Database"
+      title="Konfirmasi Pemulihan Basis Data"
       footer={
         <div className="flex items-center justify-end gap-3 w-full">
           <Button
@@ -45,7 +45,7 @@ export const RestoreConfirmModal: React.FC<RestoreConfirmModalProps> = ({
       }
     >
       <div className="space-y-4 text-xs">
-        <div className="p-3.5 rounded-lg bg-red-500/10 border border-red-500/30 text-red-300 flex items-start gap-3">
+        <div className="p-4 rounded-lg bg-red-500/10 border border-red-500/30 text-red-300 flex items-start gap-3">
           <AlertCircle className="w-5 h-5 text-red-400 shrink-0 mt-0.5" />
           <div className="space-y-1">
             <span className="font-bold block text-text-primary text-sm">Tindakan Ini Berdampak Besar</span>

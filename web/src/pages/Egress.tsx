@@ -214,7 +214,7 @@ export const Egress: React.FC = () => {
       ) : pools.length === 0 ? (
         <EmptyState
           icon={<Network className="w-5 h-5" />}
-          title="Belum Ada Egress Proxy Pool"
+          title="Belum Ada Pool Proxy Egress"
           description="Tambahkan proxy keluar (seperti BrightData, Smartproxy, atau VPS) untuk menyembunyikan IP gateway atau melewati pemblokiran wilayah AI."
           action={
             <Button
@@ -223,7 +223,7 @@ export const Egress: React.FC = () => {
               onClick={() => setIsCreateOpen(true)}
               icon={<Plus className="w-4 h-4" />}
             >
-              Tambah Egress Pool Sekarang
+              Tambah Pool Egress Sekarang
             </Button>
           }
         />

@@ -139,7 +139,7 @@ const LABEL_BREAKDOWN: Record<'provider' | 'model' | 'api_key', string> = {
 // eksplisit per dimensi; baris tanpa nama menyembunyikan pangsa lalu
 // lintas dari operator.
 const LABEL_IRISAN_KOSONG: Record<'provider' | 'model' | 'api_key', string> = {
-  provider: '(Tanpa Provider)',
+  provider: '(Tanpa Penyedia)',
   model: '(Tanpa Model)',
   api_key: '(Tanpa Kunci API)',
 };

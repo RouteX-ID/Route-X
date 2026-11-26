@@ -249,7 +249,7 @@ export const CircuitBreakersPanel: React.FC<CircuitBreakersPanelProps> = ({
               </div>
               <div>
                 <h4 className="text-xs font-bold text-text-primary">
-                  Seluruh Sirkuit Provider Normal (Tertutup)
+                  Seluruh Sirkuit Penyedia Normal (Tertutup)
                 </h4>
                 <p className="text-xs text-text-secondary mt-0.5 leading-relaxed max-w-xl">
                   Proteksi isolasi otomatis aktif. Tidak ada upstream yang mengalami lonjakan kegagalan beruntun atau terisolasi dari perutean model.
@@ -260,7 +260,7 @@ export const CircuitBreakersPanel: React.FC<CircuitBreakersPanelProps> = ({
             {/* 3 Telemetry Chips */}
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 w-full md:w-auto flex-shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-border/40">
               <div className="px-3 py-2 text-center">
-                <span className="text-[11px] text-text-muted block font-sans">Provider Dipantau</span>
+                <span className="text-[11px] text-text-muted block font-sans">Penyedia Dipantau</span>
                 <span className="text-xs font-bold font-mono text-text-primary">
                   {teksHitungKeadaan(
                     keadaanMuat({ memuat: false, gagal: providersGagal, jumlah: providers.length }),

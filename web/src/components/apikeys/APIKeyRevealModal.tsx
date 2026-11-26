@@ -58,7 +58,7 @@ export const APIKeyRevealModal: React.FC<APIKeyRevealModalProps> = ({
       }
     >
       <div className="space-y-4">
-        <div className="p-3.5 bg-bg-surface-2 rounded-inner border border-accent/40 flex items-center justify-between gap-3">
+        <div className="p-4 bg-bg-surface-2 rounded-inner border border-accent/40 flex items-center justify-between gap-3">
           <span className="font-mono text-xs text-accent-text break-all select-all font-semibold tracking-wide">
             {rawKey}
           </span>

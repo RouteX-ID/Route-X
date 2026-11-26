@@ -393,9 +393,9 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
                   setTargetProviderId(val);
                   setGalatProvider(null);
                 }}
-                placeholder="-- Bawaan (Semua Provider Penyedia Model) --"
+                placeholder="-- Bawaan (Semua Penyedia Model) --"
                 options={[
-                  { value: '', label: '-- Bawaan (Semua Provider Penyedia Model) --' },
+                  { value: '', label: '-- Bawaan (Semua Penyedia Model) --' },
                   ...providers.map((p) => {
                     const selModel = models.find((m) => m.id === targetModelId);
                     const matched = selModel?.providers?.find((mp) => mp.provider_id === p.id);

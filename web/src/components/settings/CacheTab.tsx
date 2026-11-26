@@ -408,7 +408,7 @@ export const CacheTab: React.FC<CacheTabProps> = ({ onKotorChange }) => {
                   type="button"
                   onClick={() => void handleSimpanTTL()}
                   disabled={menyimpan || !cache || basi}
-                  className="p-1.5 rounded bg-accent/20 hover:bg-accent/30 text-accent-text ml-auto text-xs min-w-[28px] min-h-[28px] flex items-center justify-center cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+                  className="p-1.5 rounded bg-accent/20 hover:bg-accent/30 text-accent-text ml-auto text-xs min-w-[44px] min-h-[44px] sm:min-w-[28px] sm:min-h-[28px] flex items-center justify-center cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
                   aria-label="Simpan TTL"
                 >
                   <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />

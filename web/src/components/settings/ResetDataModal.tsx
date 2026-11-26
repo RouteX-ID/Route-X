@@ -89,14 +89,14 @@ export const ResetDataModal: React.FC<ResetDataModalProps> = ({
           <p className="hidden text-text-secondary leading-relaxed sm:block">
             Sebelum menghapus, server otomatis menulis cadangan basis data (.sql.gz) ke direktori
             cadangan di server. Berkas itu tidak dapat diunduh dari halaman ini — ambil dari server
-            terlebih dahulu (misalnya lewat SSH), lalu unggah lewat Pemulihan Database di tab ini,
+            terlebih dahulu (misalnya lewat SSH), lalu unggah lewat Pemulihan Basis Data di tab ini,
             atau pulihkan langsung di server. Cadangan adalah potret saat reset dimulai; data yang
             masuk selama penulisan cadangan ikut terhapus tetapi tidak termasuk di dalam cadangan.
             Bila penulisan cadangan gagal, reset dibatalkan dan tidak ada data yang terhapus.
           </p>
           <p className="text-text-secondary leading-relaxed sm:hidden">
             Server otomatis menulis cadangan (.sql.gz) sebelum menghapus. Ambil berkasnya dari
-            server (mis. lewat SSH), lalu pulihkan lewat Pemulihan Database di tab ini. Bila
+            server (mis. lewat SSH), lalu pulihkan lewat Pemulihan Basis Data di tab ini. Bila
             cadangan gagal, reset dibatalkan.
           </p>
         </div>

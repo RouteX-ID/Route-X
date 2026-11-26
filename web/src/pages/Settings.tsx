@@ -677,7 +677,7 @@ export const Settings: React.FC = () => {
       {/* 2. Performa & Cache Respons (Fase 2 R3 — dipindah dari Diagnostics) */}
       {activeTab === 'cache' && <CacheTab onKotorChange={setCacheKotor} />}
 
-      {/* 3. Pencadangan & Pemulihan Database (SQL Backup & Disaster Recovery) */}
+      {/* 3. Pencadangan & Pemulihan Basis Data (SQL Backup & Disaster Recovery) */}
       {activeTab === 'backup' && (
         <BackupTab
           backupStatus={backupStatus}
@@ -741,7 +741,7 @@ export const Settings: React.FC = () => {
         onSubmit={handleCreateSetting}
       />
 
-      {/* Modal Konfirmasi Pemulihan Database */}
+      {/* Modal Konfirmasi Pemulihan Basis Data */}
       <RestoreConfirmModal
         isOpen={isRestoreModalOpen}
         isRestoring={isRestoring}

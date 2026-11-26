@@ -198,7 +198,7 @@ export const RequestFilterBar: React.FC<RequestFilterBarProps> = ({
                 value={providerFilter}
                 onChange={onProviderFilterChange}
                 options={[
-                  { value: '', label: 'Semua Provider' },
+                  { value: '', label: 'Semua Penyedia' },
                   ...providers.map((p) => ({ value: p.id, label: p.name })),
                   // B-1654(b): keterangan galat ikut tampil DI DALAM
                   // daftar (opsi nonaktif) — di ponsel span alert di

@@ -166,7 +166,7 @@ export const APIKeyScopeDrawer: React.FC<APIKeyScopeDrawerProps> = ({
               return (
                 <label
                   key={opt.id}
-                  className="flex items-center justify-between p-3.5 hover:bg-bg-surface-2/80 transition-colors cursor-pointer group"
+                  className="flex items-center justify-between p-3 hover:bg-bg-surface-2/80 transition-colors cursor-pointer group"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <Checkbox

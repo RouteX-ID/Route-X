@@ -480,7 +480,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
       {sumberGagal.length > 0 && (
         <div
           role="alert"
-          className="mb-4 p-3.5 rounded-lg text-xs flex items-start gap-2.5 border bg-amber-500/10 text-amber-300 border-amber-500/30"
+          className="mb-4 p-4 rounded-lg text-xs flex items-start gap-2.5 border bg-amber-500/10 text-amber-300 border-amber-500/30"
         >
           <AlertCircle className="w-4 h-4 shrink-0 text-amber-400 mt-0.5" />
           <div className="flex-1">
@@ -565,7 +565,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
                     }}
                     icon={<Sparkles className="w-3.5 h-3.5 text-accent-text" />}
                   >
-                    Template Dev $10/bln
+                    Templat Dev $10/bln
                   </Button>
                 </div>
               }

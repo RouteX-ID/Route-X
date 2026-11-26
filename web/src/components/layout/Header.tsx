@@ -143,7 +143,7 @@ export const Header: React.FC<HeaderProps> = ({
                 type="button"
                 onClick={onOpenCommandPalette}
                 className="sm:hidden min-w-[44px] min-h-[44px] flex items-center justify-center p-2 rounded-full bg-bg-surface-1 hover:bg-bg-surface-2 border border-border text-text-secondary hover:text-white transition-colors cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
-                aria-label="Buka Palette Perintah Cepat"
+                aria-label="Buka Palet Perintah Cepat"
               >
                 <Search className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
@@ -152,7 +152,7 @@ export const Header: React.FC<HeaderProps> = ({
               type="button"
               onClick={onOpenCommandPalette}
               className="hidden sm:inline-flex items-center gap-2 h-9 w-[280px] max-w-full px-3 rounded-[9px] bg-bg-surface hover:bg-bg-surface-2 border border-border hover:border-border-hover text-xs text-text-secondary hover:text-white transition-colors group cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
-              aria-label="Buka Palette Perintah Cepat (Ctrl+K atau ⌘K)"
+              aria-label="Buka Palet Perintah Cepat (Ctrl+K atau ⌘K)"
             >
               <Search
                 className="w-3.5 h-3.5 text-text-muted group-hover:text-white transition-colors"

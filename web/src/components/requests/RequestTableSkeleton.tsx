@@ -16,7 +16,7 @@ export const RequestTableSkeleton: React.FC<RequestTableSkeletonProps> = ({
         {Array.from({ length: mobileCount }).map((_, i) => (
           <div
             key={i}
-            className="p-3.5 bg-bg-surface-2/40 border border-border/40 rounded-lg animate-pulse space-y-2"
+            className="p-3 bg-bg-surface-2/40 border border-border/40 rounded-lg animate-pulse space-y-2"
           >
             <div className="flex justify-between items-center">
               <div className="h-5 bg-bg-surface-2 rounded w-28" />
