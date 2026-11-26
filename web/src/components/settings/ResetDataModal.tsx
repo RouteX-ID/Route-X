@@ -78,7 +78,7 @@ export const ResetDataModal: React.FC<ResetDataModalProps> = ({
             </p>
             <p className="text-xs text-red-300/90 leading-relaxed sm:hidden">
               {pabrik
-                ? 'Seluruh entitas Route-X akan dihapus — penyedia, kunci API, anggaran, webhook, pengguna non-admin, sesi lain, dan log audit — beserta seluruh riwayat lalu lintas. Hanya akun admin dan pengaturan sistem yang bertahan.'
+                ? 'Seluruh entitas Route-X akan dihapus — penyedia, kunci API, anggaran, webhook, pengguna non-admin, sesi lain, dan log audit — beserta seluruh riwayat lalu lintas. Hanya akun admin, pengaturan sistem, dan sesi Anda saat ini yang bertahan.'
                 : 'Seluruh riwayat lalu lintas akan dihapus: log permintaan, agregat pemakaian, riwayat pemeriksaan kesehatan, dan pengiriman webhook. Pengaturan dan log audit tetap utuh; angka turunan dari riwayat ikut dinolkan.'}
             </p>
           </div>

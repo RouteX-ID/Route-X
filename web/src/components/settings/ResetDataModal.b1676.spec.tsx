@@ -99,7 +99,7 @@ describe('ResetDataModal — gerbang ketik-ulang RESET (B-1676)', () => {
         onConfirmReset={vi.fn()}
       />,
     );
-    expect(screen.getByText(/Hanya akun admin dan pengaturan sistem yang bertahan/)).toBeInTheDocument();
+    expect(screen.getByText(/Hanya akun admin, pengaturan sistem, dan sesi Anda saat ini yang bertahan/)).toBeInTheDocument();
   });
 
   it('kolom konfirmasi bersih setiap modal dibuka kembali', () => {
