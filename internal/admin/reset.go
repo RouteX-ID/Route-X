@@ -213,6 +213,17 @@ func (h *Handlers) resetData(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Pasca-commit, langkah pendamping (pembersihan Redis + audit)
+	// tidak boleh lagi digagalkan oleh pemutusan klien: transaksi
+	// sudah commit, dan baris audit reset_data — pada lingkup pabrik
+	// menjadi baris pertama log audit yang baru — wajib tercatat.
+	// postCtx terlepas dari pembatalan r.Context() tetapi tetap
+	// bertenggat, mengikuti pola billing/contentfilter; nilai
+	// principal di konteks dipertahankan untuk pencatatan audit
+	// (temuan tinjauan PR #23).
+	postCtx, batalPost := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+	defer batalPost()
+
 	// Langkah 3: batalkan cache kebijakan di memori. Tabel yang baru
 	// dikosongkan/dinolkan juga hidup sebagai salinan di memori
 	// gateway (aturan perutean, batas laju, filter konten, anggaran,
@@ -223,12 +234,12 @@ func (h *Handlers) resetData(w http.ResponseWriter, r *http.Request) {
 	// penghitung batas laju inferensi. Kegagalan keduanya bernama —
 	// digabung ke field peringatan + metadata audit di langkah 5,
 	// pola B-475 yang sama dengan kegagalan siraman.
-	errBreaker := h.batalkanCacheSesudahReset(ctx, req.Scope)
+	errBreaker := h.batalkanCacheSesudahReset(postCtx, req.Scope)
 	if errBreaker != nil {
 		h.logger.ErrorContext(ctx, "reset data berhasil tetapi circuit breaker gagal direset",
 			slog.String("scope", req.Scope), slog.Any("err", errBreaker))
 	}
-	errRateLimit := h.bersihkanCounterRateLimitSesudahReset(ctx)
+	errRateLimit := h.bersihkanCounterRateLimitSesudahReset(postCtx)
 	if errRateLimit != nil {
 		h.logger.ErrorContext(ctx, "reset data berhasil tetapi penghitung batas laju gagal dibersihkan",
 			slog.String("scope", req.Scope), slog.Any("err", errRateLimit))
@@ -239,7 +250,7 @@ func (h *Handlers) resetData(w http.ResponseWriter, r *http.Request) {
 	// lihat bersihkanKunciKuotaSesudahReset.
 	var errKuota error
 	if req.Scope == lingkupResetPabrik {
-		errKuota = h.bersihkanKunciKuotaSesudahReset(ctx)
+		errKuota = h.bersihkanKunciKuotaSesudahReset(postCtx)
 		if errKuota != nil {
 			h.logger.ErrorContext(ctx, "reset data berhasil tetapi kunci kuota gagal dibersihkan",
 				slog.String("scope", req.Scope), slog.Any("err", errKuota))
@@ -252,7 +263,7 @@ func (h *Handlers) resetData(w http.ResponseWriter, r *http.Request) {
 	// pada restore. Kegagalan siraman bernama, bukan menggagalkan
 	// reset yang sudah berhasil.
 	peringatanSiram := ""
-	if err := h.siramanCacheRespons(ctx); err != nil {
+	if err := h.siramanCacheRespons(postCtx); err != nil {
 		h.logger.ErrorContext(ctx, "reset data berhasil tetapi response cache gagal disiram",
 			slog.String("scope", req.Scope), slog.Any("err", err))
 		peringatanSiram = "Data berhasil direset, tetapi response cache gagal dikosongkan. " +
@@ -270,7 +281,7 @@ func (h *Handlers) resetData(w http.ResponseWriter, r *http.Request) {
 		bagianPeringatan = append(bagianPeringatan, peringatanSiram)
 	}
 	if errBreaker != nil {
-		bagianPeringatan = append(bagianPeringatan, "State circuit breaker gagal direset; episode breaker yang sedang terbuka tetap berlaku sampai masa terbukanya berakhir.")
+		bagianPeringatan = append(bagianPeringatan, "Status pemutus sirkuit gagal direset; episode pemutus sirkuit yang sedang terbuka tetap berlaku sampai masa terbukanya berakhir.")
 	}
 	if errRateLimit != nil {
 		bagianPeringatan = append(bagianPeringatan, "Penghitung batas laju gagal dibersihkan; batas harian dan bulanan pra-reset tetap berlaku sampai jendelanya berakhir.")
@@ -290,7 +301,7 @@ func (h *Handlers) resetData(w http.ResponseWriter, r *http.Request) {
 		"rate_limit_reset_failed": errRateLimit != nil,
 		"kuota_reset_failed":      errKuota != nil,
 	}
-	h.writeAudit(ctx, r, "reset_data", "database", "all", metadata)
+	h.writeAudit(postCtx, r, "reset_data", "database", "all", metadata)
 
 	_ = h.respond(w, r, http.StatusOK, ResetDataResponse{
 		Status:          "success",

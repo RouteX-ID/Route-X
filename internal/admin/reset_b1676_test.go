@@ -710,8 +710,8 @@ func TestResetDataPeringatanBreakerGagal(t *testing.T) {
 	if res.StatusCode != http.StatusOK {
 		t.Fatalf("status reset dengan breaker gagal = %d, mau 200 (body: %s)", res.StatusCode, mentah)
 	}
-	if !strings.Contains(dto.Peringatan, "circuit breaker") {
-		t.Errorf("peringatan reset tidak menamai kegagalan circuit breaker: %q", dto.Peringatan)
+	if !strings.Contains(dto.Peringatan, "pemutus sirkuit") {
+		t.Errorf("peringatan reset tidak menamai kegagalan pemutus sirkuit: %q", dto.Peringatan)
 	}
 	if n := hitungBaris(t, env, "requests"); n != 0 {
 		t.Errorf("requests sesudah reset ber-peringatan = %d, mau 0 (resetnya sendiri berhasil)", n)
