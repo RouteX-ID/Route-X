@@ -148,7 +148,7 @@ describe('Settings — umpan balik menetap pemulihan cadangan (B-1023)', () => {
     const konfirmasi = await screen.findByRole('button', { name: /Ya, Pulihkan Sekarang/i });
     fireEvent.click(konfirmasi);
 
-    const umpan = await screen.findByText(/Gagal memulihkan database: dump rusak/);
+    const umpan = await screen.findByText(/Gagal memulihkan basis data: dump rusak/);
     expect(umpan.closest('[role="alert"]')).not.toBeNull();
     expect(api.system.backup.restore).toHaveBeenCalledWith(berkas);
   });

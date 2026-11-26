@@ -255,10 +255,10 @@ export const Settings: React.FC = () => {
       void loadSettings();
     } catch (err: unknown) {
       const msg = getErrorMessage(err);
-      toast.error('Gagal memulihkan database: ' + msg);
+      toast.error('Gagal memulihkan basis data: ' + msg);
       // B-1023: galat restore menetap di slot backupFeedback (tab
       // Backup), bukan hanya toast yang lenyap.
-      setBackupFeedback({ type: 'error', message: 'Gagal memulihkan database: ' + msg });
+      setBackupFeedback({ type: 'error', message: 'Gagal memulihkan basis data: ' + msg });
     } finally {
       setIsRestoring(false);
     }

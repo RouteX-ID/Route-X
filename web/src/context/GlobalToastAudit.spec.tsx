@@ -380,7 +380,7 @@ describe('Global Toast Duplication Audit & Verification (12 Mandated Tests)', ()
 
       // Arsitektur baru: setFeedback diset null (meredam in-page alert banner duplikat)
       setFeedback(null);
-      toast.error('Gagal memulihkan database: ' + errorMsg, 'Pemulihan Gagal', {
+      toast.error('Gagal memulihkan basis data: ' + errorMsg, 'Pemulihan Gagal', {
         dedupeKey: 'restore-db',
       });
     };

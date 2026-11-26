@@ -89,8 +89,8 @@ describe('B-1057: label mode/strategi Inggris polos menjadi Bahasa Indonesia', (
     },
     {
       berkas: 'components/routing/RuleCard.tsx',
-      hilang: ['<span>Priority Failover</span>', 'Direct 1:1 Passthrough', 'Providers\n          </Button>'],
-      tampil: ['{LABEL_STRATEGI.priority.label}', 'Terusan Langsung 1:1', 'Provider\n          </Button>'],
+      hilang: ['<span>Priority Failover</span>', 'Direct 1:1 Passthrough', 'Providers\n          </Button>', 'Provider\n          </Button>'],
+      tampil: ['{LABEL_STRATEGI.priority.label}', 'Terusan Langsung 1:1', 'Penyedia\n          </Button>'],
     },
     {
       berkas: 'components/providers/ProviderCard.tsx',

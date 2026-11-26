@@ -186,7 +186,7 @@ describe('B-1607 — judul toast validasi lima situs sisa R-04', () => {
     // Tombol berada di footer modal DI LUAR elemen <form> (terikat via
     // atribut form="create-provider-form"), jadi closest('form') gagal;
     // ambil formulirnya lewat id.
-    const tombol = screen.getByRole('button', { name: /Daftarkan Provider/ });
+    const tombol = screen.getByRole('button', { name: /Daftarkan Penyedia/ });
     expect(tombol).toBeDisabled();
     const form = document.getElementById('create-provider-form');
     if (!form) throw new Error('form create-provider tidak ditemukan');

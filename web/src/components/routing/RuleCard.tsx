@@ -202,7 +202,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
           <p role="status" className="mt-3 text-[11px] text-amber-300 flex items-start gap-1.5">
             <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-px" aria-hidden="true" />
             <span>
-              Nama {modelsBasi && providersBasi ? 'model/provider' : modelsBasi ? 'model' : 'provider'} pada kartu ini berasal dari data terakhir yang berhasil dimuat.
+              Nama {modelsBasi && providersBasi ? 'model/penyedia' : modelsBasi ? 'model' : 'penyedia'} pada kartu ini berasal dari data terakhir yang berhasil dimuat.
             </span>
           </p>
         )}
@@ -379,7 +379,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
             title="Kelola Penyedia Upstream"
             aria-label={`Kelola penyedia untuk aturan ${rule.name}`}
           >
-            Provider
+            Penyedia
           </Button>
           <Button
             variant="danger"

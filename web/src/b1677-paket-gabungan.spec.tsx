@@ -185,6 +185,28 @@ describe('B-1677 putaran 3: sisa tepat di sebelah baris yang diubah (tinjauan Ne
   });
 });
 
+describe('B-1677 putaran 5: kerangka tabel, galat pemulihan, dan modal tambah penyedia (tinjauan Neon PR #25 putaran 4)', () => {
+  it('tajuk skeleton tabel Permintaan selaras dengan tabel aslinya', () => {
+    expect(baca('components/requests/RequestTableSkeleton.tsx')).toContain('>Model &amp; Penyedia</th>');
+    expect(baca('pages/Requests.tsx')).toContain('>Model &amp; Penyedia<');
+  });
+
+  it('pesan galat pemulihan memakai "basis data" seperti pesan suksesnya', () => {
+    const pengaturan = baca('pages/Settings.tsx');
+    expect(pengaturan).toContain('Basis data berhasil dipulihkan!');
+    expect(pengaturan).not.toContain('Gagal memulihkan database');
+    expect(pengaturan).toContain('Gagal memulihkan basis data: ');
+  });
+
+  it('modal tambah penyedia tidak menyisakan "Provider"/"database" di permukaan terlihat', () => {
+    const modal = baca('components/providers/CreateProviderModal.tsx');
+    expect(modal).toContain("'Daftarkan Penyedia'");
+    expect(modal).toContain("'Simpan penyedia baru ke basis data'");
+    expect(modal).toContain('Ikuti Penyedia / Langsung (Bawaan)');
+    expect(modal).toContain('placeholder="Nama Penyedia"');
+  });
+});
+
 describe('B-1677/B-1645: konvensi desktop tercatat di standar tata letak', () => {
   it('docs/standar-tata-letak.md memuat penyimpangan sadar butir 3 dan 4', () => {
     const s = readFileSync(resolve(AKAR, '../../docs/standar-tata-letak.md'), 'utf8');

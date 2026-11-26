@@ -11,7 +11,7 @@ import type { CircuitBreakerStatus, Model, Provider } from '../../types';
 // konfigurasi efektif di panel yang sama sudah digerbang per
 // sumber. Akibatnya saat refetch providers gagal, nama lama
 // tampil definitif tanpa penanda. Spec ini mengunci: nama yang
-// berasal dari daftar penyedias yang gagal WAJIB berpenanda
+// berasal dari daftar penyedia yang gagal WAJIB berpenanda
 // "data terakhir" per kartu (pola B-674 RuleCard); nama yang
 // jatuh ke id mentah dari sumber breakers sendiri TIDAK
 // berpenanda (id itu bukan data basi).

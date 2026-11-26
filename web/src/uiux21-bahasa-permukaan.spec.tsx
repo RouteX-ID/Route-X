@@ -53,15 +53,15 @@ describe('B-1091: deskripsi empty-state Providers — "custom" menjadi "kustom"'
 });
 
 describe('B-1092: opsi egress "Direct" telanjang menjadi "Langsung"', () => {
-  it('placeholder + label "Ikuti Provider / Direct (Bawaan)" menjadi "Ikuti Provider / Langsung (Bawaan)" di kedua berkas', () => {
+  it('placeholder + label "Ikuti Provider / Direct (Bawaan)" menjadi "Ikuti Penyedia / Langsung (Bawaan)" di kedua berkas', () => {
     const modal = baca('components/providers/CreateProviderModal.tsx');
     expect(modal).not.toContain('Ikuti Provider / Direct (Bawaan)');
     // Modal: 1 placeholder + 1 label opsi.
-    expect(modal.split('Ikuti Provider / Langsung (Bawaan)').length - 1).toBe(2);
+    expect(modal.split('Ikuti Penyedia / Langsung (Bawaan)').length - 1).toBe(2);
     const kred = baca('components/providers/CredentialsTab.tsx');
     expect(kred).not.toContain('Ikuti Provider / Direct (Bawaan)');
     // CredentialsTab: 3 placeholder + 3 label opsi.
-    expect(kred.split('Ikuti Provider / Langsung (Bawaan)').length - 1).toBe(6);
+    expect(kred.split('Ikuti Penyedia / Langsung (Bawaan)').length - 1).toBe(6);
   });
 
   it('deskripsi opsi CredentialsTab "direct outbound" menjadi "koneksi langsung"', () => {
@@ -74,7 +74,7 @@ describe('B-1092: opsi egress "Direct" telanjang menjadi "Langsung"', () => {
 
   it('batas: deskripsi opsi modal yang sudah Indonesia TIDAK berubah', () => {
     const modal = baca('components/providers/CreateProviderModal.tsx');
-    expect(modal).toContain('Koneksi langsung dari server atau pool bawaan provider');
+    expect(modal).toContain('Koneksi langsung dari server atau pool bawaan penyedia');
   });
 });
 

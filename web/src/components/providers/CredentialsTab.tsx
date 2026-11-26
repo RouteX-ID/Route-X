@@ -799,9 +799,9 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                 disabled={poolsTerkunci}
                 value={inlineEgressPoolId}
                 onChange={(val) => setInlineEgressPoolId(val)}
-                placeholder="Ikuti Provider / Langsung (Bawaan)"
+                placeholder="Ikuti Penyedia / Langsung (Bawaan)"
                 options={[
-                  { value: '', label: 'Ikuti Provider / Langsung (Bawaan)', description: 'Mengikuti konfigurasi bawaan provider atau koneksi langsung' },
+                  { value: '', label: 'Ikuti Penyedia / Langsung (Bawaan)', description: 'Mengikuti konfigurasi bawaan provider atau koneksi langsung' },
                   ...egressPools.map((ep) => ({
                     value: ep.id,
                     label: `${ep.name} (${ep.kind.toUpperCase()})`,
@@ -1004,9 +1004,9 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                         aria-label={`Jalur Keluar (Proxy) untuk akun ${session.account_email || 'Akun Google'}`}
                         value={session.egress_pool_id || ''}
                         onChange={(val) => handleUpdateAccountEgress(session.credential_id, val || null)}
-                        placeholder="Ikuti Provider / Langsung (Bawaan)"
+                        placeholder="Ikuti Penyedia / Langsung (Bawaan)"
                         options={[
-                          { value: '', label: 'Ikuti Provider / Langsung (Bawaan)' },
+                          { value: '', label: 'Ikuti Penyedia / Langsung (Bawaan)' },
                           ...egressPools.map((ep) => ({
                             value: ep.id,
                             label: `${ep.name} (${ep.kind.toUpperCase()})`,
@@ -1141,9 +1141,9 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                     aria-label={`Jalur Keluar (Proxy) untuk kredensial ${cred.label}`}
                     value={cred.egress_pool_id || ''}
                     onChange={(val) => handleUpdateAccountEgress(cred.id, val || null)}
-                    placeholder="Ikuti Provider / Langsung (Bawaan)"
+                    placeholder="Ikuti Penyedia / Langsung (Bawaan)"
                     options={[
-                      { value: '', label: 'Ikuti Provider / Langsung (Bawaan)' },
+                      { value: '', label: 'Ikuti Penyedia / Langsung (Bawaan)' },
                       ...egressPools.map((ep) => ({
                         value: ep.id,
                         label: `${ep.name} (${ep.kind.toUpperCase()})`,
