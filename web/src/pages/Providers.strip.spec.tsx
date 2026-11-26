@@ -80,7 +80,7 @@ describe('Providers — strip ringkasan hanya dari data yang tiba (B-345)', () =
     vi.clearAllMocks();
   });
 
-  it('daftar provider gagal dimuat → strip "—", BUKAN 0 karangan', async () => {
+  it('daftar penyedia gagal dimuat → strip "—", BUKAN 0 karangan', async () => {
     mockListAll.mockRejectedValue(new Error('daftar tidak terjangkau'));
     mockEgressList.mockResolvedValue({ items: [] });
     renderHalaman();

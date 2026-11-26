@@ -73,13 +73,13 @@ export const CreateEgressDrawer: React.FC<CreateEgressDrawerProps> = ({
     setIsSubmitting(true);
     try {
       await api.egress.create(formData);
-      toast.success('Egress proxy pool baru berhasil ditambahkan.', 'Egress Dibuat');
+      toast.success('Pool proxy egress baru berhasil ditambahkan.', 'Egress Dibuat');
       setFormData(INITIAL_FORM);
       onSuccess();
       onClose();
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : String(err);
-      toast.error('Gagal membuat egress pool: ' + message);
+      toast.error('Gagal membuat pool egress: ' + message);
     } finally {
       setIsSubmitting(false);
     }

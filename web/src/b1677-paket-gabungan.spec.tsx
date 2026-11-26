@@ -174,6 +174,9 @@ describe('B-1677 putaran 3: sisa tepat di sebelah baris yang diubah (tinjauan Ne
     expect(filter).toContain('placeholder="Pilih penyedia"');
     expect(filter).toContain('Daftar penyedia gagal dimuat');
     expect(baca('pages/Requests.tsx')).toContain('>Model &amp; Penyedia<');
+    const perutean = baca('pages/RoutingRules.tsx');
+    expect(perutean).toContain('sumberGagalBagian.push(`penyedia (${providersError})`)');
+    expect(perutean).not.toContain('push(`provider (${providersError})`)');
     const penyedia = baca('pages/Providers.tsx');
     expect(penyedia).toContain('Hubungkan penyedia AI pertama Anda');
     expect(penyedia).toContain('aria-label="Tab Konfigurasi Penyedia"');

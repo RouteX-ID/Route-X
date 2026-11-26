@@ -130,7 +130,7 @@ vi.mock('../api/client', () => ({
 // halaman; mock sumber yang dituju dibuat gagal mulai titik ini.
 async function refetchDengan(gagal: 'models' | 'providers') {
   if (gagal === 'models') mockModelsListAll.mockRejectedValue(new Error('daftar model 503 w33'));
-  else mockProvidersListAll.mockRejectedValue(new Error('daftar provider 503 w33'));
+  else mockProvidersListAll.mockRejectedValue(new Error('daftar penyedia 503 w33'));
   fireEvent.click(screen.getByRole('switch', { name: 'Nonaktifkan aturan' }));
   expect(
     await screen.findByText(/memakai data terakhir yang berhasil dimuat/),
@@ -162,7 +162,7 @@ describe('RoutingRules — banner drawer sadar-keadaan per sumber (B-679)', () =
   });
 
   it('drawer Buat, cabang kosong (provider gagal sejak muat pertama): banner tetap "belum terukur, bukan daftar kosong"', async () => {
-    mockProvidersListAll.mockRejectedValue(new Error('daftar provider 503 w33'));
+    mockProvidersListAll.mockRejectedValue(new Error('daftar penyedia 503 w33'));
     render(<RoutingRules />);
     expect(await screen.findByText('aturan-b679')).toBeInTheDocument();
 
@@ -212,7 +212,7 @@ describe('RoutingRules — banner drawer sadar-keadaan per sumber (B-679)', () =
     expect(await screen.findByText('aturan-b679')).toBeInTheDocument();
 
     // Cabang campuran dibangun dari keadaan: (1) refetch sukses
-    // dengan providers=[] mengosongkan daftar provider secara
+    // dengan providers=[] mengosongkan daftar penyedia secara
     // sah; (2) refetch berikutnya kedua sumber gagal — model
     // BASI (daftar lamanya ada), provider KOSONG (daftarnya
     // memang kosong saat gagal).
@@ -221,7 +221,7 @@ describe('RoutingRules — banner drawer sadar-keadaan per sumber (B-679)', () =
     await vi.waitFor(() => expect(mockProvidersListAll).toHaveBeenCalledTimes(2));
 
     mockModelsListAll.mockRejectedValue(new Error('daftar model 503 w33'));
-    mockProvidersListAll.mockRejectedValue(new Error('daftar provider 503 w33'));
+    mockProvidersListAll.mockRejectedValue(new Error('daftar penyedia 503 w33'));
     fireEvent.click(screen.getByRole('switch', { name: 'Nonaktifkan aturan' }));
     expect(
       await screen.findByText(/daftar terkait belum terukur, bukan kosong/),

@@ -222,7 +222,7 @@ describe('Egress Page — Unit & Modular Decomposition Tests', () => {
     });
 
     expect(mockToastSuccess).toHaveBeenCalledWith(
-      'Egress proxy pool baru berhasil ditambahkan.',
+      'Pool proxy egress baru berhasil ditambahkan.',
       'Egress Dibuat'
     );
   });
@@ -266,7 +266,7 @@ describe('Egress Page — Unit & Modular Decomposition Tests', () => {
     });
 
     expect(mockToastSuccess).toHaveBeenCalledWith(
-      'Egress proxy pool berhasil diperbarui.',
+      'Pool proxy egress berhasil diperbarui.',
       'Perubahan Disimpan'
     );
   });

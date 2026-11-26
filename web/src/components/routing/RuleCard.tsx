@@ -85,6 +85,9 @@ export const RuleCard: React.FC<RuleCardProps> = ({
     cleanCustomDesc.startsWith('Terusan 1:1 langsung ke model') ||
     cleanCustomDesc.startsWith('Smart Tiered Cascade:') ||
     cleanCustomDesc.startsWith('Failover multi-penyedia') ||
+    // Aturan lama di basis data masih berawalan Inggris — tetap dikenali
+    // sebagai deskripsi auto (pola yang sama dengan 'Direct 1:1 passthrough').
+    cleanCustomDesc.startsWith('Failover multi-provider') ||
     cleanCustomDesc.startsWith('Combo ');
 
   const modelDisplayName = matchedModel
@@ -344,7 +347,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
                     );
                   })
                 ) : (
-                  <span className="text-[11px] text-text-muted italic">Semua provider (Bawaan)</span>
+                  <span className="text-[11px] text-text-muted italic">Semua Penyedia (Bawaan)</span>
                 )}
               </div>
             </div>

@@ -194,7 +194,7 @@ describe('B-1607 — judul toast validasi lima situs sisa R-04', () => {
       fireEvent.submit(form);
     });
     expect(toastMock.error).toHaveBeenCalledWith(
-      expect.stringContaining('Belum dapat menyimpan: daftar provider gagal dimuat'),
+      expect.stringContaining('Belum dapat menyimpan: daftar penyedia gagal dimuat'),
       'Daftar Gagal Dimuat',
     );
   });

@@ -597,7 +597,7 @@ describe('Requests Page — Modular Architecture & Integration Spec', () => {
     });
   });
 
-  it('B-454: daftar provider untuk filter gagal dimuat → penanda gagal tampil di filter', async () => {
+  it('B-454: daftar penyedia untuk filter gagal dimuat → penanda gagal tampil di filter', async () => {
     mockProvidersFn.mockRejectedValue(new Error('jaringan putus'));
     render(<Requests />);
 

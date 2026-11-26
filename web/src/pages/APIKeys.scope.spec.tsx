@@ -86,7 +86,7 @@ describe('APIKeys — drawer scope saat model gagal dimuat (B-445)', () => {
 
     expect((await screen.findAllByText(/Daftar model belum dapat dimuat/)).length).toBeGreaterThan(0);
     expect(
-      screen.queryByText('Tidak ada model atau provider yang cocok dengan kriteria pencarian.')
+      screen.queryByText('Tidak ada model atau penyedia yang cocok dengan kriteria pencarian.')
     ).toBeNull();
     expect(screen.queryByText('Akses Bebas (Seluruh model diizinkan)')).toBeNull();
     const simpan = screen.getByRole('button', { name: /simpan hak akses/i });

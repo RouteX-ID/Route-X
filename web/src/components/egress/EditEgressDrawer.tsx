@@ -101,12 +101,12 @@ export const EditEgressDrawer: React.FC<EditEgressDrawerProps> = ({
       }
 
       await api.egress.update(pool.id, payload);
-      toast.success('Egress proxy pool berhasil diperbarui.', 'Perubahan Disimpan');
+      toast.success('Pool proxy egress berhasil diperbarui.', 'Perubahan Disimpan');
       onSuccess();
       onClose();
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : String(err);
-      toast.error('Gagal memperbarui egress pool: ' + message);
+      toast.error('Gagal memperbarui pool egress: ' + message);
     } finally {
       setIsSubmitting(false);
     }

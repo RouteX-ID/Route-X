@@ -37,6 +37,40 @@ const renderKartu = (strategy: string) =>
     />,
   );
 
+describe('RuleCard deskripsi auto Failover dua awalan (B-1677 putaran 3)', () => {
+  const renderDeskripsi = (description: string) =>
+    render(
+      <RuleCard
+        rule={{ ...buatRule('priority'), description }}
+        models={[]}
+        providers={[]}
+        onEdit={vi.fn()}
+        onConfigureProviders={vi.fn()}
+        onToggle={vi.fn()}
+        onDelete={vi.fn()}
+      />,
+    );
+
+  it('deskripsi auto BARU berawalan "Failover multi-penyedia" disembunyikan', () => {
+    renderDeskripsi('Failover multi-penyedia: utamakan penyedia A, cadangan B.');
+    expect(
+      screen.queryByText('Failover multi-penyedia: utamakan penyedia A, cadangan B.'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('deskripsi auto LAMA berawalan "Failover multi-provider" tetap disembunyikan (aturan lama di basis data)', () => {
+    renderDeskripsi('Failover multi-provider: utamakan penyedia A, cadangan B.');
+    expect(
+      screen.queryByText('Failover multi-provider: utamakan penyedia A, cadangan B.'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('deskripsi kustom asli tetap tampil sebagai kotak deskripsi', () => {
+    renderDeskripsi('Catatan khusus operator untuk aturan ini.');
+    expect(screen.getByText('Catatan khusus operator untuk aturan ini.')).toBeInTheDocument();
+  });
+});
+
 describe('RuleCard renderStrategyVisual (B-1517 O-5)', () => {
   it('strategi yang dikenal memakai label resminya', () => {
     renderKartu('priority');

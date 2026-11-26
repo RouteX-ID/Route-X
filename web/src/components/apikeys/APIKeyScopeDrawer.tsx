@@ -158,7 +158,7 @@ export const APIKeyScopeDrawer: React.FC<APIKeyScopeDrawerProps> = ({
             // sejajar cabang gagal muat di atas yang sudah
             // role="alert".
             <div role="status" aria-live="polite" className="p-8 text-center text-xs text-text-muted">
-              Tidak ada model atau provider yang cocok dengan kriteria pencarian.
+              Tidak ada model atau penyedia yang cocok dengan kriteria pencarian.
             </div>
           ) : (
             filteredScopeOptions.map((opt) => {

@@ -354,8 +354,8 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
 
   // B-488: simpan terblokir selama sumber referensi gagal dimuat.
   const sumberGagalBagian: string[] = [];
-  if (isProvidersError) sumberGagalBagian.push('daftar provider');
-  if (isPoolsError) sumberGagalBagian.push('daftar egress pool');
+  if (isProvidersError) sumberGagalBagian.push('daftar penyedia');
+  if (isPoolsError) sumberGagalBagian.push('daftar pool egress');
   const sumberGagalModal = sumberGagalBagian.length > 0 ? sumberGagalBagian.join(' dan ') : null;
 
   const handleSubmit = async (e: React.FormEvent) => {
