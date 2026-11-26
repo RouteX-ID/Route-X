@@ -567,10 +567,10 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
               />
               {!providerDiubah && (rule?.providers?.length ?? 0) > 1 && (
                 <p className="text-[11px] text-text-muted leading-relaxed">
-                  Aturan ini sedang terikat ke {rule?.providers?.length} provider sekaligus
-                  (diatur lewat panel Provider pada daftar aturan). Pilihan di atas tidak
-                  mengubah ikatan itu kecuali Anda memilih provider di sini — memilih satu
-                  provider akan mengganti seluruh ikatan menjadi provider itu saja.
+                  Aturan ini sedang terikat ke {rule?.providers?.length} penyedia sekaligus
+                  (diatur lewat panel Penyedia pada daftar aturan). Pilihan di atas tidak
+                  mengubah ikatan itu kecuali Anda memilih penyedia di sini — memilih satu
+                  penyedia akan mengganti seluruh ikatan menjadi penyedia itu saja.
                 </p>
               )}
             </div>

@@ -345,7 +345,7 @@ export const CircuitBreakersPanel: React.FC<CircuitBreakersPanelProps> = ({
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <span className="text-[11px] text-text-muted font-sans uppercase tracking-wider block font-semibold">
-                          Provider Upstream
+                          Penyedia Upstream
                         </span>
                         <h4 className="text-xs font-bold text-text-primary truncate">
                           {providerName}
@@ -360,11 +360,11 @@ export const CircuitBreakersPanel: React.FC<CircuitBreakersPanelProps> = ({
                         {providersGagal && provObj && (
                           <p role="status" className="text-[11px] text-amber-300 flex items-start gap-1.5 mt-0.5">
                             <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-px" aria-hidden="true" />
-                            <span>Nama provider pada kartu ini berasal dari data terakhir yang berhasil dimuat.</span>
+                            <span>Nama penyedia pada kartu ini berasal dari data terakhir yang berhasil dimuat.</span>
                           </p>
                         )}
                         <span className="text-[11px] font-mono text-sky-300 block truncate font-medium">
-                          {b.model || 'Semua Model Provider'}
+                          {b.model || 'Semua Model Penyedia'}
                         </span>
                       </div>
                       <Badge variant={isTrip ? 'error' : isHalf ? 'warn' : 'success'}>

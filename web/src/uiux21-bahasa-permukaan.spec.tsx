@@ -68,7 +68,7 @@ describe('B-1092: opsi egress "Direct" telanjang menjadi "Langsung"', () => {
     const kred = baca('components/providers/CredentialsTab.tsx');
     expect(kred).not.toContain('direct outbound');
     expect(kred).toContain(
-      'Mengikuti konfigurasi bawaan provider atau koneksi langsung',
+      'Mengikuti konfigurasi bawaan penyedia atau koneksi langsung',
     );
   });
 

@@ -69,7 +69,7 @@ describe('CircuitBreakersPanel — nama penyedia grid digerbang providersGagal (
     );
     expect(screen.getByText('ZetaCloud W33')).toBeInTheDocument();
     expect(
-      screen.getByText(/Nama provider pada kartu ini berasal dari data terakhir yang berhasil dimuat/),
+      screen.getByText(/Nama penyedia pada kartu ini berasal dari data terakhir yang berhasil dimuat/),
     ).toBeInTheDocument();
   });
 
@@ -84,7 +84,7 @@ describe('CircuitBreakersPanel — nama penyedia grid digerbang providersGagal (
     );
     expect(screen.getByText('ZetaCloud W33')).toBeInTheDocument();
     expect(
-      screen.queryByText(/Nama provider pada kartu ini berasal dari data terakhir/),
+      screen.queryByText(/Nama penyedia pada kartu ini berasal dari data terakhir/),
     ).not.toBeInTheDocument();
   });
 
@@ -99,7 +99,7 @@ describe('CircuitBreakersPanel — nama penyedia grid digerbang providersGagal (
     );
     expect(screen.getByText('prov-asing-9')).toBeInTheDocument();
     expect(
-      screen.queryByText(/Nama provider pada kartu ini berasal dari data terakhir/),
+      screen.queryByText(/Nama penyedia pada kartu ini berasal dari data terakhir/),
     ).not.toBeInTheDocument();
   });
 });

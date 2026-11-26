@@ -222,6 +222,25 @@ describe('B-1677 putaran 6: label inspektur, keadaan kosong kredensial, mode per
   });
 });
 
+describe('B-1677 putaran 7: petunjuk ikatan aturan, cabang kartu pemutus, deskripsi egress kredensial (tinjauan Neon PR #25 putaran 6)', () => {
+  it('petunjuk ikatan EditRuleDrawer merujuk panel Penyedia', () => {
+    const drawer = baca('components/routing/EditRuleDrawer.tsx');
+    expect(drawer).toContain('diatur lewat panel Penyedia pada daftar aturan');
+    expect(drawer).not.toContain('panel Provider pada daftar aturan');
+  });
+
+  it('cabang kartu aktif CircuitBreakersPanel memakai "Penyedia"', () => {
+    const panel = baca('components/routing/CircuitBreakersPanel.tsx');
+    expect(panel).toContain('Penyedia Upstream');
+    expect(panel).toContain('Nama penyedia pada kartu ini berasal dari data terakhir');
+    expect(panel).toContain("'Semua Model Penyedia'");
+  });
+
+  it('deskripsi opsi bawaan #cred-egress konsisten "penyedia"', () => {
+    expect(baca('components/providers/CredentialsTab.tsx')).toContain('Mengikuti konfigurasi bawaan penyedia atau koneksi langsung');
+  });
+});
+
 describe('B-1677/B-1645: konvensi desktop tercatat di standar tata letak', () => {
   it('docs/standar-tata-letak.md memuat penyimpangan sadar butir 3 dan 4', () => {
     const s = readFileSync(resolve(AKAR, '../../docs/standar-tata-letak.md'), 'utf8');

@@ -801,7 +801,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                 onChange={(val) => setInlineEgressPoolId(val)}
                 placeholder="Ikuti Penyedia / Langsung (Bawaan)"
                 options={[
-                  { value: '', label: 'Ikuti Penyedia / Langsung (Bawaan)', description: 'Mengikuti konfigurasi bawaan provider atau koneksi langsung' },
+                  { value: '', label: 'Ikuti Penyedia / Langsung (Bawaan)', description: 'Mengikuti konfigurasi bawaan penyedia atau koneksi langsung' },
                   ...egressPools.map((ep) => ({
                     value: ep.id,
                     label: `${ep.name} (${ep.kind.toUpperCase()})`,
