@@ -397,7 +397,7 @@ describe('Egress Page — Unit & Modular Decomposition Tests', () => {
     });
 
     expect(mockToastSuccess).toHaveBeenCalledWith(
-      'Egress pool "Singapore SOCKS5" berhasil dihapus.',
+      'Pool egress "Singapore SOCKS5" berhasil dihapus.',
       'Egress Dihapus'
     );
   });

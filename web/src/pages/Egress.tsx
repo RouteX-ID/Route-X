@@ -74,7 +74,7 @@ export const Egress: React.FC = () => {
     try {
       const ok = await confirmModal({
         title: 'Hapus Pool Egress?',
-        message: `Hapus egress pool "${name}"? Upstream provider terkait akan beralih ke koneksi langsung secara otomatis.`,
+        message: `Hapus pool egress "${name}"? Penyedia upstream terkait akan beralih ke koneksi langsung secara otomatis.`,
         confirmText: 'Ya, Hapus',
         cancelText: 'Batal',
         danger: true,
@@ -82,11 +82,11 @@ export const Egress: React.FC = () => {
       if (!ok) return;
 
       await api.egress.delete(id);
-      toast.success(`Egress pool "${name}" berhasil dihapus.`, 'Egress Dihapus');
+      toast.success(`Pool egress "${name}" berhasil dihapus.`, 'Egress Dihapus');
       void loadPools();
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : String(err);
-      toast.error('Gagal menghapus egress pool: ' + message);
+      toast.error('Gagal menghapus pool egress: ' + message);
     } finally {
       deletingPoolIdRef.current = null;
       setDeletingPoolId(null);

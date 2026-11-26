@@ -172,7 +172,7 @@ export const APIKeyScopeDrawer: React.FC<APIKeyScopeDrawerProps> = ({
                     <Checkbox
                       checked={checked}
                       onChange={() => onToggleScopeItem(opt.id)}
-                      aria-label={`Pilih model ${opt.modelDisplayName} dari provider ${opt.providerDisplayName}`}
+                      aria-label={`Pilih model ${opt.modelDisplayName} dari penyedia ${opt.providerDisplayName}`}
                     />
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
@@ -188,7 +188,7 @@ export const APIKeyScopeDrawer: React.FC<APIKeyScopeDrawerProps> = ({
                         )}
                       </div>
                       <span className="text-[11px] text-text-muted font-mono block truncate">
-                        Provider: {opt.providerDisplayName} ({opt.modelSlug})
+                        Penyedia: {opt.providerDisplayName} ({opt.modelSlug})
                       </span>
                     </div>
                   </div>

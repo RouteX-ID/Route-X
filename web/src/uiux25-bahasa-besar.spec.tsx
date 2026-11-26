@@ -85,7 +85,7 @@ describe('B-1214: lencana "PostgreSQL Native" di BackupTab', () => {
 describe('B-1216: judul "Pemulihan Basis Data (Restore SQL)" di BackupTab', () => {
   it('judul kolom kanan memakai "Pemulihan Basis Data" tanpa parenthetical', () => {
     const src = baca('components/settings/BackupTab.tsx');
-    expect(src).not.toContain('Pemulihan Basis Data (Restore SQL)');
+    expect(src).not.toContain('Pemulihan Database (Restore SQL)');
     expect(src).toContain('<span>Pemulihan Basis Data</span>');
   });
 

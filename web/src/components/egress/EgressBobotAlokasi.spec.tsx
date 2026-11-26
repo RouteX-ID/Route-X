@@ -59,7 +59,7 @@ const POOL: EgressPool = {
   updated_at: '',
 };
 
-describe('Egress pool — tanpa kontrol bobot alokasi (Putaran #53)', () => {
+describe('Pool egress — tanpa kontrol bobot alokasi (Putaran #53)', () => {
   it('kartu pool tidak menampilkan bobot', () => {
     render(
       <EgressPoolCard

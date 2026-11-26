@@ -196,7 +196,7 @@ describe('RoutingRules — banner drawer sadar-keadaan per sumber (B-679)', () =
     expect(await screen.findByText('aturan-b679')).toBeInTheDocument();
 
     await refetchDengan('providers');
-    fireEvent.click(screen.getByRole('button', { name: 'Kelola provider untuk aturan aturan-b679' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Kelola penyedia untuk aturan aturan-b679' }));
 
     expect(
       await screen.findByText(/pilihan di bawah memakai data terakhir yang berhasil dimuat/),

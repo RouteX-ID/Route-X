@@ -204,17 +204,17 @@ export const RequestFilterBar: React.FC<RequestFilterBarProps> = ({
                   // daftar (opsi nonaktif) — di ponsel span alert di
                   // samping tertutup backdrop bottom sheet.
                   ...(providersError
-                    ? [{ value: '__galat_provider', label: 'Daftar provider gagal dimuat', disabled: true }]
+                    ? [{ value: '__galat_provider', label: 'Daftar penyedia gagal dimuat', disabled: true }]
                     : []),
                 ]}
-                placeholder="Pilih provider"
+                placeholder="Pilih penyedia"
                 aria-label="Filter berdasarkan penyedia upstream"
                 aria-describedby={providersError ? idGalatProvider : undefined}
               />
             </div>
             {providersError && (
               <span id={idGalatProvider} role="alert" className="text-[11px] text-red-400">
-                Daftar provider gagal dimuat
+                Daftar penyedia gagal dimuat
               </span>
             )}
           </div>

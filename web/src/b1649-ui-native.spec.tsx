@@ -96,7 +96,7 @@ describe('B-1649 — sensus mekanis: nol elemen render bawaan browser di sumber 
 
   it('B-1654: ketiga Select RequestFilterBar ber-placeholder deskriptif + opsi galat provider', () => {
     const src = readFileSync(join(AKAR_SRC, 'components/requests/RequestFilterBar.tsx'), 'utf8');
-    expect(src).toContain('placeholder="Pilih provider"');
+    expect(src).toContain('placeholder="Pilih penyedia"');
     expect(src).toContain('placeholder="Pilih status"');
     expect(src).toContain('placeholder="Pilih rentang waktu"');
     expect(src).toContain('__galat_provider');

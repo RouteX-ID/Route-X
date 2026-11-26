@@ -86,7 +86,7 @@ describe('UIUX17 — tooltip uji kesehatan provider di Drawer disembunyikan di l
     mockModelsList.mockResolvedValue({ items: [] });
   });
 
-  it('B-982: gelembung "Uji kesehatan provider sekarang" ber-max-sm:hidden (hideOnMobile, keluarga B-874)', async () => {
+  it('B-982: gelembung "Uji kesehatan penyedia sekarang" ber-max-sm:hidden (hideOnMobile, keluarga B-874)', async () => {
     renderHalaman();
     fireEvent.click(
       await screen.findByRole('button', {
@@ -94,11 +94,11 @@ describe('UIUX17 — tooltip uji kesehatan provider di Drawer disembunyikan di l
       }),
     );
     const tombolUji = await screen.findByRole('button', {
-      name: 'Periksa status kesehatan provider',
+      name: 'Periksa status kesehatan penyedia',
     });
     fireEvent.mouseEnter(tombolUji.parentElement!);
     const tooltip = await screen.findByRole('tooltip');
-    expect(tooltip).toHaveTextContent('Uji kesehatan provider sekarang');
+    expect(tooltip).toHaveTextContent('Uji kesehatan penyedia sekarang');
     expect(tooltip.className).toContain('max-sm:hidden');
   });
 });

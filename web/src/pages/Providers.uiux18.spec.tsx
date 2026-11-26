@@ -183,7 +183,7 @@ describe('Providers — penjaga pending probe + uji model (B-1027, preseden B-98
       }),
     );
     const tombol = await screen.findByRole('button', {
-      name: 'Periksa status kesehatan provider',
+      name: 'Periksa status kesehatan penyedia',
     });
     fireEvent.click(tombol);
     expect(mockProbe).toHaveBeenCalledTimes(1);

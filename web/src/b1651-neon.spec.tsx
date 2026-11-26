@@ -221,8 +221,8 @@ describe('B-1654/B-1655 (perilaku): RequestFilterBar', () => {
     render(<RequestFilterBar {...propsDasar} />);
     fireEvent.click(screen.getByLabelText('Filter berdasarkan penyedia upstream'));
     const dialog = screen.getByRole('dialog');
-    expect(dialog.getAttribute('aria-label')).toBe('Pilih provider');
-    expect(within(dialog).getByText('Pilih provider')).toBeTruthy();
+    expect(dialog.getAttribute('aria-label')).toBe('Pilih penyedia');
+    expect(within(dialog).getByText('Pilih penyedia')).toBeTruthy();
     expect(within(dialog).getByRole('listbox')).toBeTruthy();
   });
 
@@ -236,7 +236,7 @@ describe('B-1654/B-1655 (perilaku): RequestFilterBar', () => {
       />,
     );
     fireEvent.click(screen.getByLabelText('Filter berdasarkan penyedia upstream'));
-    const opsiGalat = screen.getByRole('option', { name: 'Daftar provider gagal dimuat' });
+    const opsiGalat = screen.getByRole('option', { name: 'Daftar penyedia gagal dimuat' });
     expect(opsiGalat).toBeTruthy();
     fireEvent.click(opsiGalat);
     expect(onProviderFilterChange).not.toHaveBeenCalled();

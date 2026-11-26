@@ -19,7 +19,7 @@ describe('RequestFilterBar — asosiasi galat muat provider (B-840)', () => {
   it('span galat ber-id dan dirujuk select provider', () => {
     render(<RequestFilterBar {...propsDasar} providersError="jaringan putus" />);
     const alert = screen.getByRole('alert');
-    expect(alert).toHaveTextContent('Daftar provider gagal dimuat');
+    expect(alert).toHaveTextContent('Daftar penyedia gagal dimuat');
     expect(alert.id).not.toBe('');
     const select = screen.getByLabelText('Filter berdasarkan penyedia upstream');
     expect(select).toHaveAttribute('aria-describedby', alert.id);

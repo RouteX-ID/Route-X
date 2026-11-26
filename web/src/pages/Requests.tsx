@@ -377,7 +377,7 @@ export const Requests: React.FC = () => {
                 <thead>
                   <tr className="border-b border-border text-text-muted font-medium text-xs bg-bg-surface-2/40">
                     <th className={`${kelasSelIsi} font-semibold`}>Status &amp; ID Permintaan</th>
-                    <th className={`${kelasSelIsi} font-semibold`}>Model &amp; Provider</th>
+                    <th className={`${kelasSelIsi} font-semibold`}>Model &amp; Penyedia</th>
                     <th className={`${kelasSelIsi} font-semibold`}>Token &amp; Biaya</th>
                     <th className={`${kelasSelIsi} font-semibold`}>Durasi &amp; TTFT</th>
                     <th className={`${kelasSelIsi} font-semibold`}>Waktu &amp; Klien</th>

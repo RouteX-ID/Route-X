@@ -374,7 +374,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
             icon={<Server className="w-3.5 h-3.5" aria-hidden="true" />}
             className="text-xs min-h-[44px] sm:min-h-[34px]"
             title="Kelola Penyedia Upstream"
-            aria-label={`Kelola provider untuk aturan ${rule.name}`}
+            aria-label={`Kelola penyedia untuk aturan ${rule.name}`}
           >
             Provider
           </Button>

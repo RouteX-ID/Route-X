@@ -848,7 +848,7 @@ export const Providers: React.FC = () => {
         <EmptyState
           icon={<Server className="w-5 h-5" />}
           title="Belum Ada Penyedia Upstream"
-          description="Hubungkan provider AI pertama Anda dari Katalog Preset resmi di atas, atau daftarkan server AI kustom / proxy lokal secara mandiri."
+          description="Hubungkan penyedia AI pertama Anda dari Katalog Preset resmi di atas, atau daftarkan server AI kustom / proxy lokal secara mandiri."
           action={
             <Button variant="primary" size="md" onClick={handleOpenCustomCreate} icon={<Plus className="w-4 h-4" />}>
               Daftarkan Penyedia Sekarang
@@ -881,13 +881,13 @@ export const Providers: React.FC = () => {
                 tepi kiri header Drawer; gelembung terpusat 31 karakter
                 meluber ke x ≈ −37 s.d. −60px pada viewport 375px dan
                 terpotong overflow-hidden panel Drawer. */}
-            <Tooltip content="Uji kesehatan provider sekarang" position="bottom" hideOnMobile>
+            <Tooltip content="Uji kesehatan penyedia sekarang" position="bottom" hideOnMobile>
               <button
                 type="button"
                 onClick={() => selectedProvider && handleProbe(selectedProvider)}
                 disabled={probingId === selectedProvider?.id}
-                aria-label="Periksa status kesehatan provider"
-                className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-wait shadow-sm focus:outline-none focus-visible:ring-1 focus-visible:ring-accent ${
+                aria-label="Periksa status kesehatan penyedia"
+                className={`w-11 h-11 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center flex-shrink-0 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-wait shadow-sm focus:outline-none focus-visible:ring-1 focus-visible:ring-accent ${
                   isManualProvider
                     ? 'bg-bg-surface border border-border text-text-secondary hover:scale-105 hover:border-border-hover'
                     : 'bg-bg-surface border border-border text-accent-text hover:scale-105 hover:border-accent'
@@ -994,7 +994,7 @@ export const Providers: React.FC = () => {
               </div>
             )}
             {/* Navigasi Tab di Dalam Drawer */}
-            <div role="tablist" aria-label="Tab Konfigurasi Provider" className="grid grid-cols-3 gap-1 p-1 bg-bg-surface-2/80 rounded-xl border border-border">
+            <div role="tablist" aria-label="Tab Konfigurasi Penyedia" className="grid grid-cols-3 gap-1 p-1 bg-bg-surface-2/80 rounded-xl border border-border">
               <button
                 type="button"
                 role="tab"

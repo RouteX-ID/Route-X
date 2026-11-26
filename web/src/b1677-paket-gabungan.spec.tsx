@@ -33,7 +33,7 @@ describe('B-1677/B-1675: token spasi 3.5 punah dari seluruh pohon produksi', () 
     // (px-3.5/py-2.5 pada input & tombol berlantai min-h) BUKAN
     // spasi tata letak dan sengaja tidak dilarang di sini.
     const pola =
-      /(?:^|[\s"'`:;])((?:p|pt|pb|pl|pr|m|mt|mb|ml|mr|gap|gap-x|gap-y|space-x|space-y)-3\.5)(?=$|[\s"'`])/;
+      /(?:^|[\s"'`:;])((?:p|pt|pb|pl|pr|py|m|mt|mb|ml|mr|mx|my|gap|gap-x|gap-y|space-x|space-y)-3\.5)(?=$|[\s"'`])/;
     const langgar: string[] = [];
     for (const berkas of kumpulkanTsx(AKAR)) {
       if (pola.test(readFileSync(berkas, 'utf8'))) langgar.push(berkas);
@@ -153,6 +153,32 @@ describe('B-1677 putaran 2: sisa kosakata satu keluarga diselaraskan (tinjauan N
     expect(baca('components/observability/SystemHealthSection.tsx')).toContain('aria-label="Muat ulang data kesehatan sistem" className="min-w-[44px] sm:min-w-0"');
     expect(baca('pages/Observability.tsx')).toContain('min-h-[44px] sm:min-h-[30px] min-w-[44px] sm:min-w-0');
     expect(baca('pages/Observability.tsx')).toContain('min-h-[44px] sm:min-h-[28px] min-w-[44px] sm:min-w-0');
+  });
+});
+
+describe('B-1677 putaran 3: sisa tepat di sebelah baris yang diubah (tinjauan Neon PR #25 putaran 2)', () => {
+  it('keluarga dialog/toast Pool Egress dan tombol Kelola aturan selaras', () => {
+    const egress = baca('pages/Egress.tsx');
+    expect(egress).toContain('Hapus pool egress "${name}"? Penyedia upstream terkait');
+    expect(egress).toContain('Pool egress "${name}" berhasil dihapus.');
+    expect(egress).toContain('Gagal menghapus pool egress: ');
+    const kartu = baca('components/routing/RuleCard.tsx');
+    expect(kartu).toContain('`Kelola penyedia untuk aturan ${rule.name}`');
+  });
+
+  it('drawer cakupan, filter permintaan, dan drawer penyedia memakai "penyedia"', () => {
+    const cakupan = baca('components/apikeys/APIKeyScopeDrawer.tsx');
+    expect(cakupan).toContain('Penyedia: {opt.providerDisplayName}');
+    expect(cakupan).toContain('dari penyedia ${opt.providerDisplayName}');
+    const filter = baca('components/requests/RequestFilterBar.tsx');
+    expect(filter).toContain('placeholder="Pilih penyedia"');
+    expect(filter).toContain('Daftar penyedia gagal dimuat');
+    expect(baca('pages/Requests.tsx')).toContain('>Model &amp; Penyedia<');
+    const penyedia = baca('pages/Providers.tsx');
+    expect(penyedia).toContain('Hubungkan penyedia AI pertama Anda');
+    expect(penyedia).toContain('aria-label="Tab Konfigurasi Penyedia"');
+    expect(penyedia).toContain('aria-label="Periksa status kesehatan penyedia"');
+    expect(penyedia).toContain('w-11 h-11 sm:w-9 sm:h-9');
   });
 });
 

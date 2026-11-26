@@ -601,7 +601,7 @@ describe('Requests Page — Modular Architecture & Integration Spec', () => {
     mockProvidersFn.mockRejectedValue(new Error('jaringan putus'));
     render(<Requests />);
 
-    expect((await screen.findAllByText('Daftar provider gagal dimuat')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('Daftar penyedia gagal dimuat')).length).toBeGreaterThan(0);
   });
 
   it('menangani kegagalan fungsi copyTextToClipboard dengan notifikasi toast error', async () => {

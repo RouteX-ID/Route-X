@@ -92,7 +92,7 @@ vi.mock('../api/client', () => ({
 // Tabel sensus aksi tulis kartu RoutingRules.
 const AKSI_KARTU: Array<{ nama: string; label: string }> = [
   { nama: 'Ubah', label: 'Ubah aturan aturan-w23' },
-  { nama: 'Kelola Provider', label: 'Kelola provider untuk aturan aturan-w23' },
+  { nama: 'Kelola Provider', label: 'Kelola penyedia untuk aturan aturan-w23' },
   { nama: 'Hapus', label: 'Hapus aturan aturan-w23' },
 ];
 
