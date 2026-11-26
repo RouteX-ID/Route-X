@@ -161,13 +161,13 @@ describe('Egress Page — Unit & Modular Decomposition Tests', () => {
     render(<Egress />);
 
     await waitFor(() => {
-      expect(screen.getByText('Belum Ada Egress Proxy Pool')).toBeInTheDocument();
+      expect(screen.getByText('Belum Ada Pool Proxy Egress')).toBeInTheDocument();
     });
 
     expect(
       screen.getByText(/Tambahkan proxy keluar \(seperti BrightData, Smartproxy, atau VPS\)/i)
     ).toBeInTheDocument();
-    expect(screen.getByText('Tambah Egress Pool Sekarang')).toBeInTheDocument();
+    expect(screen.getByText('Tambah Pool Egress Sekarang')).toBeInTheDocument();
     // B-1673: pola B-1665 — CTA header "Tambah Pool" TIDAK ikut
     // tampil saat daftar kosong (hanya CTA EmptyState yang primer).
     expect(screen.queryByRole('button', { name: 'Tambah Pool' })).toBeNull();

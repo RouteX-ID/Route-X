@@ -236,7 +236,7 @@ describe('Observability — tangga heading (B-865)', () => {
 });
 
 describe('Observability — label bucket tanpa entitas (B-1602)', () => {
-  it('bucket tanpa provider berlabel (Tanpa Provider), baris berlabel lain utuh', async () => {
+  it('bucket tanpa provider berlabel (Tanpa Penyedia), baris berlabel lain utuh', async () => {
     breakdownMock.mockReset().mockResolvedValue({
       items: [
         { id: '', name: '', requests: 10, tokens: 0, cost_usd: '0', percentage: 55.6 },
@@ -244,10 +244,10 @@ describe('Observability — label bucket tanpa entitas (B-1602)', () => {
       ],
     });
     renderPage();
-    expect(await screen.findByText('(Tanpa Provider)')).toBeInTheDocument();
+    expect(await screen.findByText('(Tanpa Penyedia)')).toBeInTheDocument();
     expect(screen.getByText('echo-utama')).toBeInTheDocument();
     expect(
-      screen.getByRole('progressbar', { name: 'Pangsa lalu lintas (Tanpa Provider)' })
+      screen.getByRole('progressbar', { name: 'Pangsa lalu lintas (Tanpa Penyedia)' })
     ).toBeInTheDocument();
   });
 });

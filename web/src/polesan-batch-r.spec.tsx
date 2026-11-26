@@ -249,8 +249,8 @@ describe('R-05 — elipsis satu karakter "…" di semua teks dinamis', () => {
     ],
     [
       'components/settings/BackupTab.tsx',
-      ["'Memuat...'", 'Mulai Pemulihan Database...'],
-      ["'Memuat…'", 'Mulai Pemulihan Database…'],
+      ["'Memuat...'", 'Mulai Pemulihan Basis Data...'],
+      ["'Memuat…'", 'Mulai Pemulihan Basis Data…'],
     ],
     ['pages/Users.tsx', ['Memuat detail...'], ['Memuat detail…']],
     ['pages/ChangePassword.tsx', ['Mengalihkan...'], ['Mengalihkan…']],

@@ -400,10 +400,10 @@ describe('B-1220: judul, aria-label, dan keadaan sehat pemutus sirkuit', () => {
     const src = baca('components/routing/CircuitBreakersPanel.tsx');
     expect(src).not.toContain('(Circuit Breakers)');
     expect(src).not.toContain('aria-label="Segarkan status circuit breakers"');
-    expect(src).not.toContain('Seluruh Sirkuit Provider Normal (Closed)');
+    expect(src).not.toContain('Seluruh Sirkuit Penyedia Normal (Closed)');
     expect(src).toContain('Pemutus Sirkuit');
     expect(src).toContain('aria-label="Segarkan status pemutus sirkuit"');
-    expect(src).toContain('Seluruh Sirkuit Provider Normal (Tertutup)');
+    expect(src).toContain('Seluruh Sirkuit Penyedia Normal (Tertutup)');
     // Pengenal kode circuitBreakers BOLEH tetap — di berkas ini pengenal
     // yang dipakai memang `breakers`/`loadBreakers`/`CircuitBreakerStatus`
     // (tidak ada `circuitBreakers` camelCase); asersi negatif di atas
@@ -430,7 +430,7 @@ describe('B-1220: judul, aria-label, dan keadaan sehat pemutus sirkuit', () => {
       screen.getByRole('button', { name: 'Segarkan status pemutus sirkuit' }),
     ).toBeInTheDocument();
     expect(
-      screen.getByText('Seluruh Sirkuit Provider Normal (Tertutup)'),
+      screen.getByText('Seluruh Sirkuit Penyedia Normal (Tertutup)'),
     ).toBeInTheDocument();
     expect(screen.queryByText(/\(Closed\)/)).not.toBeInTheDocument();
   });

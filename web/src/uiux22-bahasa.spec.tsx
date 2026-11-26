@@ -188,12 +188,12 @@ describe('B-1109: tab + opsi status HTTP berbahasa Indonesia', () => {
 });
 
 describe('B-1110: sakelar polling "Live" menjadi "Langsung"', () => {
-  it('"Live Polling Aktif/Nonaktif" hilang, "Polling Langsung …" tampil', () => {
+  it('"Live Polling Aktif/Nonaktif" hilang, "Pemantauan Berkala …" tampil', () => {
     const src = baca('pages/Requests.tsx');
     expect(src).not.toContain('Live Polling Aktif');
     expect(src).not.toContain('Live Polling Nonaktif');
-    expect(src).toContain("'Polling Langsung Aktif'");
-    expect(src).toContain("'Polling Langsung Nonaktif'");
+    expect(src).toContain("'Pemantauan Berkala Aktif'");
+    expect(src).toContain("'Pemantauan Berkala Nonaktif'");
   });
 });
 

@@ -136,7 +136,7 @@ describe('App — penjaga Command Palette (B-837, kebijakan B-809/B-832)', () =>
     tekanCtrlK();
     expect(paletTerbuka()).toBeNull();
     // Jalur tombol Header memakai penjaga yang sama.
-    fireEvent.click(screen.getByRole('button', { name: 'Buka Palette Perintah Cepat (Ctrl+K atau ⌘K)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Buka Palet Perintah Cepat (Ctrl+K atau ⌘K)' }));
     expect(paletTerbuka()).toBeNull();
     // Drawer tidak ikut tertutup/terganggu oleh percobaan itu.
     expect(screen.getByRole('dialog', { name: 'Drawer Uji' })).toBeInTheDocument();

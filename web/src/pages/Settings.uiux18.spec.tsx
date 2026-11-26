@@ -101,7 +101,7 @@ const keTabBackup = async () => {
   });
   fireEvent.click(screen.getByRole('button', { name: /Cadangan & Pemulihan/i }));
   await waitFor(() => {
-    expect(screen.getByText('Pencadangan & Pemulihan Database (SQL)')).toBeInTheDocument();
+    expect(screen.getByText('Pencadangan & Pemulihan Basis Data (SQL)')).toBeInTheDocument();
   });
   return document.getElementById('restore-file-input') as HTMLInputElement;
 };
@@ -141,7 +141,7 @@ describe('Settings — umpan balik menetap pemulihan cadangan (B-1023)', () => {
     const berkas = new File(['-- dump'], 'cadangan.sql', { type: 'application/sql' });
     fireEvent.change(input, { target: { files: [berkas] } });
 
-    const tombolMulai = await screen.findByRole('button', { name: /Mulai Pemulihan Database…/i });
+    const tombolMulai = await screen.findByRole('button', { name: /Mulai Pemulihan Basis Data…/i });
     fireEvent.click(tombolMulai);
 
     // Modal konfirmasi destruktif: konfirmasi pemulihan.

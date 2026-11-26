@@ -398,7 +398,7 @@ describe('Requests Page — Modular Architecture & Integration Spec', () => {
       expect(mockListFn).toHaveBeenCalled();
     });
 
-    const liveBtn = screen.getByRole('button', { name: /Polling Langsung Nonaktif/i });
+    const liveBtn = screen.getByRole('button', { name: /Pemantauan Berkala Nonaktif/i });
     expect(liveBtn).toBeInTheDocument();
 
     // B-966: keadaan sakelar wajib terumumkan lewat aria-pressed.
@@ -406,16 +406,16 @@ describe('Requests Page — Modular Architecture & Integration Spec', () => {
 
     // Toggle On
     fireEvent.click(liveBtn);
-    expect(screen.getByText('Polling Langsung Aktif')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Polling Langsung Aktif/i })).toHaveAttribute(
+    expect(screen.getByText('Pemantauan Berkala Aktif')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Pemantauan Berkala Aktif/i })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
 
     // Toggle Off
-    fireEvent.click(screen.getByText('Polling Langsung Aktif'));
-    expect(screen.getByText('Polling Langsung Nonaktif')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Polling Langsung Nonaktif/i })).toHaveAttribute(
+    fireEvent.click(screen.getByText('Pemantauan Berkala Aktif'));
+    expect(screen.getByText('Pemantauan Berkala Nonaktif')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Pemantauan Berkala Nonaktif/i })).toHaveAttribute(
       'aria-pressed',
       'false',
     );
@@ -537,7 +537,7 @@ describe('Requests Page — Modular Architecture & Integration Spec', () => {
         items: [BARU, MOCK_REQUEST_SUCCESS],
         next_cursor: 'cursor-page-2',
       });
-      fireEvent.click(screen.getByRole('button', { name: /Polling Langsung Nonaktif/i }));
+      fireEvent.click(screen.getByRole('button', { name: /Pemantauan Berkala Nonaktif/i }));
       // Interval polling Live menembak loadRequests asinkron: majukan
       // timer di dalam act(async) agar seluruh rantai (interval → fetch
       // tiruan → setRequests penggabungan + setLoadError) selesai di

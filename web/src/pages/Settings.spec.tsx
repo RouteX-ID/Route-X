@@ -182,7 +182,7 @@ describe('Settings — Pengujian Halaman Modular & Terisolasi', () => {
     fireEvent.click(screen.getByRole('button', { name: /Cadangan & Pemulihan/i }));
 
     await waitFor(() => {
-      expect(screen.getByText('Pencadangan & Pemulihan Database (SQL)')).toBeInTheDocument();
+      expect(screen.getByText('Pencadangan & Pemulihan Basis Data (SQL)')).toBeInTheDocument();
     });
 
     // Cek ringkasan database
@@ -298,7 +298,7 @@ describe('Settings — Pengujian Halaman Modular & Terisolasi', () => {
     fireEvent.click(screen.getByRole('button', { name: /Cadangan & Pemulihan/i }));
 
     await waitFor(() => {
-      expect(screen.getByText('Pencadangan & Pemulihan Database (SQL)')).toBeInTheDocument();
+      expect(screen.getByText('Pencadangan & Pemulihan Basis Data (SQL)')).toBeInTheDocument();
     });
 
     // Simulasikan pemilihan berkas .sql
@@ -313,16 +313,16 @@ describe('Settings — Pengujian Halaman Modular & Terisolasi', () => {
 
     // Tombol restore aktif
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /Mulai Pemulihan Database…/i })).toBeEnabled();
+      expect(screen.getByRole('button', { name: /Mulai Pemulihan Basis Data…/i })).toBeEnabled();
     });
 
     // Klik tombol pemicu modal
-    const restoreTriggerBtn = screen.getByRole('button', { name: /Mulai Pemulihan Database…/i });
+    const restoreTriggerBtn = screen.getByRole('button', { name: /Mulai Pemulihan Basis Data…/i });
     fireEvent.click(restoreTriggerBtn);
 
     // Verifikasi modal konfirmasi muncul
     await waitFor(() => {
-      expect(screen.getByText('Konfirmasi Pemulihan Database')).toBeInTheDocument();
+      expect(screen.getByText('Konfirmasi Pemulihan Basis Data')).toBeInTheDocument();
       expect(screen.getByText('Tindakan Ini Berdampak Besar')).toBeInTheDocument();
       expect(screen.getAllByText('routex_restore_test.sql').length).toBeGreaterThan(0);
     });
@@ -373,7 +373,7 @@ describe('Settings — Pengujian Halaman Modular & Terisolasi', () => {
     // Cadangan & Pemulihan (ringkasan set-row).
     fireEvent.click(screen.getByRole('button', { name: /Cadangan & Pemulihan/i }));
     await waitFor(() => {
-      expect(screen.getByText('Pencadangan & Pemulihan Database (SQL)')).toBeInTheDocument();
+      expect(screen.getByText('Pencadangan & Pemulihan Basis Data (SQL)')).toBeInTheDocument();
     });
     expect(pembatas()).not.toBeNull();
 

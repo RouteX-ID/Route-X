@@ -31,7 +31,7 @@ describe('B-1658: kartu bersarang diratakan', () => {
     const s = baca('components/routing/CircuitBreakersPanel.tsx');
     expect(s).not.toContain('rounded-lg bg-bg-surface-1 border border-border/60 text-center');
     expect(s).not.toContain('bg-bg-surface-1/90');
-    expect(s).toContain('Provider Dipantau');
+    expect(s).toContain('Penyedia Dipantau');
   });
 
   it('ubin langkah & resep QuickStartGuide tanpa bingkai sendiri', () => {

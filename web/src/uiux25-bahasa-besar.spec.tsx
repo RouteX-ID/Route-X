@@ -82,15 +82,15 @@ describe('B-1214: lencana "PostgreSQL Native" di BackupTab', () => {
   });
 });
 
-describe('B-1216: judul "Pemulihan Database (Restore SQL)" di BackupTab', () => {
-  it('judul kolom kanan memakai "Pemulihan Database" tanpa parenthetical', () => {
+describe('B-1216: judul "Pemulihan Basis Data (Restore SQL)" di BackupTab', () => {
+  it('judul kolom kanan memakai "Pemulihan Basis Data" tanpa parenthetical', () => {
     const src = baca('components/settings/BackupTab.tsx');
-    expect(src).not.toContain('Pemulihan Database (Restore SQL)');
-    expect(src).toContain('<span>Pemulihan Database</span>');
+    expect(src).not.toContain('Pemulihan Basis Data (Restore SQL)');
+    expect(src).toContain('<span>Pemulihan Basis Data</span>');
   });
 
   it('"(SQL)" pada judul halaman dipertahankan (nama format)', () => {
     const src = baca('components/settings/BackupTab.tsx');
-    expect(src).toContain('Pencadangan & Pemulihan Database (SQL)');
+    expect(src).toContain('Pencadangan & Pemulihan Basis Data (SQL)');
   });
 });

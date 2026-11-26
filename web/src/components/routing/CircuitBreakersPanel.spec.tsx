@@ -156,7 +156,7 @@ describe('CircuitBreakersPanel — tampilan diperkaya', () => {
     );
     expect(screen.getByText(/Status sirkuit tidak tersedia/)).toBeInTheDocument();
     expect(screen.queryByText('Semua Beroperasi Normal')).not.toBeInTheDocument();
-    expect(screen.queryByText('Seluruh Sirkuit Provider Normal (Closed)')).not.toBeInTheDocument();
+    expect(screen.queryByText('Seluruh Sirkuit Penyedia Normal (Closed)')).not.toBeInTheDocument();
     expect(screen.queryByText('0 (Aman)')).not.toBeInTheDocument();
   });
 });
