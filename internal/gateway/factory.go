@@ -390,26 +390,46 @@ func NewFactory(
 // LupakanCache mengosongkan seluruh state turunan yang ditahan
 // Factory di memori: cache adapter (beserta pool koneksi dan sesi
 // TLS di dalamnya), gerbang pemicu refresh auth per kredensial,
-// dan catatan refresh berhasil per provider. Pemanggilnya adalah
-// Reset Data lingkup pabrik (B-1676): seluruh provider dan
-// kredensial baru saja dihapus dari basis data, jadi adapter yang
-// tercache akan terus melayani entitas yang sudah tidak ada
-// sampai tergeser batas ukuran cache atau proses dimulai ulang.
-// Adapter dibangun ulang secara malas pada permintaan berikutnya.
+// catatan refresh berhasil per provider, dan peta jeda penanda
+// pemakaian kredensial. Pemanggilnya adalah Reset Data lingkup
+// pabrik (B-1676): seluruh provider dan kredensial baru saja
+// dihapus dari basis data, jadi adapter yang tercache akan terus
+// melayani entitas yang sudah tidak ada sampai tergeser batas
+// ukuran cache atau proses dimulai ulang. Adapter dibangun ulang
+// secara malas pada permintaan berikutnya.
 func (f *Factory) LupakanCache() {
 	if f == nil {
 		return
 	}
 	f.mu.Lock()
+	terbuang := make([]providers.Provider, 0, len(f.cache))
+	for _, e := range f.cache {
+		if e != nil {
+			terbuang = append(terbuang, e.provider)
+		}
+	}
 	clear(f.cache)
 	f.jumlah.Store(0)
 	f.mu.Unlock()
+	// Koneksi nganggur adapter yang dibuang ditutup eksplisit —
+	// pola yang sama dengan jalur pembuangan lain di berkas ini
+	// (keCache, buangYangUsang): pool per kredensial tidak boleh
+	// tertahan sampai IdleConnTimeout hanya karena entri cache-nya
+	// dibersihkan massal (tinjauan PR #23 putaran 7).
+	for _, p := range terbuang {
+		tutupKoneksiAdapter(p)
+	}
 	f.gerbangMu.Lock()
 	clear(f.gerbangAuth)
 	f.gerbangMu.Unlock()
 	f.refreshMu.Lock()
 	clear(f.refreshSukses)
 	f.refreshMu.Unlock()
+	if f.tandai != nil {
+		f.tandai.mu.Lock()
+		clear(f.tandai.akhir)
+		f.tandai.mu.Unlock()
+	}
 }
 
 func (f *Factory) SSRFPolicy() security.SSRFPolicy {

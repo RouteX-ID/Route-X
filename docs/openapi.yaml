@@ -7700,7 +7700,7 @@ components:
           additionalProperties:
             type: integer
             format: int64
-          description: "Hitungan dampak per kunci, dihitung di dalam transaksi penghapusan yang sama (tabel sasaran dikunci selama penghitungan). Untuk tabel yang di-TRUNCATE nilainya adalah baris yang terhapus. Lingkup operasional menambah kunci budgets, providers, webhooks, egress_pool, api_keys, provider_credentials, dan content_filters: jumlah baris yang akumulasi pemakaian, cuplikan health/delivery, jejak pemakaian terakhir, atau penghitung timeout-nya dinolkan (barisnya sendiri tidak dihapus). Lingkup pabrik menambah kunci users_non_admin dan sessions: baris yang terhapus oleh pernyataan DELETE-nya."
+          description: "Hitungan dampak per kunci, dihitung di dalam transaksi penghapusan yang sama (tabel sasaran dikunci selama penghitungan). Untuk tabel yang di-TRUNCATE nilainya adalah baris yang terhapus. Lingkup operasional menambah kunci budgets, providers, webhooks, egress_pool, api_keys, provider_credentials, dan content_filters: jumlah baris yang akumulasi pemakaian, cuplikan health/delivery, jejak pemakaian terakhir, atau penghitung batas waktu-nya dinolkan (barisnya sendiri tidak dihapus). Lingkup pabrik menambah kunci users_non_admin dan sessions: baris yang terhapus oleh pernyataan DELETE-nya."
         peringatan:
           type: string
           description: "Terisi bila reset-nya sendiri berhasil tetapi langkah pendamping wajibnya gagal (mis. siraman cache respons); kosong bila tidak ada kegagalan pendamping."

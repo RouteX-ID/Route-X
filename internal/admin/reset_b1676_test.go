@@ -20,7 +20,9 @@ import (
 
 	"github.com/NexGen-X/Route-X/internal/cache"
 	"github.com/NexGen-X/Route-X/internal/config"
+	"github.com/NexGen-X/Route-X/internal/database/repo/upstream"
 	"github.com/NexGen-X/Route-X/internal/gateway"
+	"github.com/NexGen-X/Route-X/internal/providers"
 	"github.com/NexGen-X/Route-X/internal/security"
 )
 
@@ -540,7 +542,28 @@ func breakerUjiReset(t *testing.T) (*gateway.Breaker, *miniredis.Miniredis) {
 // kuota + satu kunci breaker mentah pada handlers env, dan
 // mengembalikan stub serta miniredis breaker untuk diperiksa
 // sesudah reset.
-func pasangSasaranInvalidasi(t *testing.T, env *testEnv) (anggaran, harga, batasLaju, filter *stubCacheInvalidasi, mr *miniredis.Miniredis) {
+// sumberKredensialUjiReset adalah CredentialSource tiruan untuk
+// membangun Factory uji: satu kredensial aktif tetap untuk semua
+// provider.
+type sumberKredensialUjiReset struct{}
+
+func (sumberKredensialUjiReset) Active(context.Context, string) (*upstream.ActiveCredential, error) {
+	return &upstream.ActiveCredential{ID: "kred-uji-reset", Secret: security.Secret("rahasia-uji-reset")}, nil
+}
+
+func (sumberKredensialUjiReset) HasCredentials(context.Context, string) (bool, error) {
+	return true, nil
+}
+
+// sasaranFactoryUji adalah target provider tetap Factory uji
+// invalidasi; adapter untuk target ini dibangun sekali lalu
+// dibaca dari cache Factory.
+var sasaranFactoryUji = gateway.ProviderTarget{
+	ID: "penyedia-uji-invalidasi", Name: "Penyedia Uji Invalidasi",
+	Kind: "openai", BaseURL: "https://example.invalid/v1",
+}
+
+func pasangSasaranInvalidasi(t *testing.T, env *testEnv) (anggaran, harga, batasLaju, filter *stubCacheInvalidasi, mr *miniredis.Miniredis, pabrik *gateway.Factory, adapterAwal providers.Provider) {
 	t.Helper()
 	anggaran = &stubCacheInvalidasi{}
 	harga = &stubCacheInvalidasi{}
@@ -559,7 +582,27 @@ func pasangSasaranInvalidasi(t *testing.T, env *testEnv) (anggaran, harga, batas
 	breaker, mr2 := breakerUjiReset(t)
 	env.handlers.breaker = breaker
 	mr2.Set("routex:cb:penyedia-uji:model-uji", "keadaan-breaker-uji")
-	return anggaran, harga, batasLaju, filter, mr2
+
+	// Factory dengan satu adapter tercache: pengosongannya oleh
+	// reset lingkup pabrik (dan bertahannya pada lingkup
+	// operasional) diamati dari identitas adapter yang
+	// dikembalikan ProviderForTarget (tinjauan PR #23 putaran 7).
+	pabrik = gateway.NewFactory(sumberKredensialUjiReset{}, nil,
+		security.DefaultSSRFPolicy(), slog.New(slog.DiscardHandler))
+	env.handlers.factory = pabrik
+	var err error
+	adapterAwal, err = pabrik.ProviderForTarget(context.Background(), sasaranFactoryUji)
+	if err != nil {
+		t.Fatalf("bangun adapter awal Factory uji: %v", err)
+	}
+	adapterKedua, err := pabrik.ProviderForTarget(context.Background(), sasaranFactoryUji)
+	if err != nil {
+		t.Fatalf("baca adapter kedua Factory uji: %v", err)
+	}
+	if adapterKedua != adapterAwal {
+		t.Fatalf("adapter kedua berbeda dari adapter awal — cache Factory uji tidak terbentuk")
+	}
+	return anggaran, harga, batasLaju, filter, mr2, pabrik, adapterAwal
 }
 
 func kunciBreakerTersisa(mr *miniredis.Miniredis) int {
@@ -590,13 +633,18 @@ func TestResetDataInvalidasiCachePerLingkup(t *testing.T) {
 	env := setupTestEnv(t)
 	arahkanDirCadangan(t)
 	tanamDataReset(t, env)
-	anggaran, harga, batasLaju, filter, mr := pasangSasaranInvalidasi(t, env)
+	anggaran, harga, batasLaju, filter, mr, pabrik, adapterAwal := pasangSasaranInvalidasi(t, env)
 
 	klien := env.newClient(t)
 	klien.login(env.adminUser.Email, testPassword)
 	res, _, mentah := kirimReset(t, klien, "operasional", "RESET")
 	if res.StatusCode != http.StatusOK {
 		t.Fatalf("status reset operasional = %d, mau 200 (body: %s)", res.StatusCode, mentah)
+	}
+	if adapterSesudah, err := pabrik.ProviderForTarget(context.Background(), sasaranFactoryUji); err != nil {
+		t.Fatalf("operasional: baca adapter sesudah reset: %v", err)
+	} else if adapterSesudah != adapterAwal {
+		t.Errorf("operasional: adapter Factory berganti — cache Factory khusus lingkup pabrik, tidak boleh dikosongkan operasional")
 	}
 	if anggaran.dipanggil == 0 {
 		t.Errorf("operasional: invalidateBudgets tidak terpanggil")
@@ -616,13 +664,18 @@ func TestResetDataInvalidasiCachePerLingkup(t *testing.T) {
 	env2 := setupTestEnv(t)
 	arahkanDirCadangan(t)
 	tanamDataReset(t, env2)
-	anggaran2, harga2, batasLaju2, filter2, mr2 := pasangSasaranInvalidasi(t, env2)
+	anggaran2, harga2, batasLaju2, filter2, mr2, pabrik2, adapterAwal2 := pasangSasaranInvalidasi(t, env2)
 
 	klien2 := env2.newClient(t)
 	klien2.login(env2.adminUser.Email, testPassword)
 	res, _, mentah = kirimReset(t, klien2, "pabrik", "RESET")
 	if res.StatusCode != http.StatusOK {
 		t.Fatalf("status reset pabrik = %d, mau 200 (body: %s)", res.StatusCode, mentah)
+	}
+	if adapterSesudah, err := pabrik2.ProviderForTarget(context.Background(), sasaranFactoryUji); err != nil {
+		t.Fatalf("pabrik: baca adapter sesudah reset: %v", err)
+	} else if adapterSesudah == adapterAwal2 {
+		t.Errorf("pabrik: adapter Factory tetap instance lama — LupakanCache tidak terpanggil pada lingkup pabrik")
 	}
 	if anggaran2.dipanggil == 0 || harga2.dipanggil == 0 || batasLaju2.dipanggil == 0 || filter2.dipanggil == 0 {
 		t.Errorf("pabrik: invalidasi tidak lengkap (anggaran=%d harga=%d batasLaju=%d filter=%d, mau semua >= 1)",
@@ -797,6 +850,43 @@ func TestResetDataPeringatanRateLimitGagal(t *testing.T) {
 	}
 	if !strings.Contains(metadata, `"rate_limit_reset_failed": true`) {
 		t.Errorf("metadata audit reset tidak mencatat rate_limit_reset_failed. metadata: %s", metadata)
+	}
+}
+
+// TestResetDataPeringatanKuotaGagal mengunci jalur bernama
+// kegagalan pembersihan kunci kuota pada lingkup pabrik (pola
+// B-475, tinjauan PR #23 putaran 7): Redis mati di tengah reset →
+// respons tetap 200, peringatan menamai kunci kuota, metadata
+// audit mencatat kuota_reset_failed, dan datanya sungguh terhapus.
+func TestResetDataPeringatanKuotaGagal(t *testing.T) {
+	env := setupTestEnv(t)
+	arahkanDirCadangan(t)
+	tanamDataReset(t, env)
+
+	rdb, mr := redisUjiReset(t)
+	env.handlers.redis = rdb.Client()
+	mr.Close()
+
+	klien := env.newClient(t)
+	klien.login(env.adminUser.Email, testPassword)
+
+	res, dto, mentah := kirimReset(t, klien, "pabrik", "RESET")
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("status reset pabrik dengan redis mati = %d, mau 200 (body: %s)", res.StatusCode, mentah)
+	}
+	if !strings.Contains(dto.Peringatan, "kuota") {
+		t.Errorf("peringatan reset tidak menamai kegagalan kunci kuota: %q", dto.Peringatan)
+	}
+	if n := hitungBaris(t, env, "providers"); n != 0 {
+		t.Errorf("providers sesudah reset pabrik ber-peringatan = %d, mau 0 (resetnya sendiri berhasil)", n)
+	}
+	var metadata string
+	if err := env.pool.QueryRow(context.Background(),
+		`SELECT metadata::text FROM audit_logs WHERE action = 'reset_data' ORDER BY id DESC LIMIT 1`).Scan(&metadata); err != nil {
+		t.Fatalf("baca metadata audit reset: %v", err)
+	}
+	if !strings.Contains(metadata, `"kuota_reset_failed": true`) {
+		t.Errorf("metadata audit reset tidak mencatat kuota_reset_failed. metadata: %s", metadata)
 	}
 }
 

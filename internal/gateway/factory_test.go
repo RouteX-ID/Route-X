@@ -1014,27 +1014,63 @@ func TestFactoryPerAccountEgressPoolOverride(t *testing.T) {
 	}
 }
 
+// providerPenutupUji adalah adapter tiruan yang mendukung
+// penutupan koneksi nganggur, untuk membuktikan LupakanCache
+// menutup koneksi adapter yang dibuangnya (tinjauan PR #23
+// putaran 7).
+type providerPenutupUji struct {
+	koneksiDitutup bool
+}
+
+func (p *providerPenutupUji) Kind() string { return "openai" }
+func (p *providerPenutupUji) Name() string { return "penutup-uji" }
+func (p *providerPenutupUji) ChatCompletion(context.Context, *providers.ChatRequest) (*providers.ChatResponse, error) {
+	return nil, errors.New("tidak dipakai")
+}
+func (p *providerPenutupUji) ChatCompletionStream(context.Context, *providers.ChatRequest) (providers.Stream, error) {
+	return nil, errors.New("tidak dipakai")
+}
+func (p *providerPenutupUji) Embeddings(context.Context, *providers.EmbeddingsRequest) (*providers.EmbeddingsResponse, error) {
+	return nil, errors.New("tidak dipakai")
+}
+func (p *providerPenutupUji) Models(context.Context) ([]providers.ModelInfo, error) {
+	return nil, errors.New("tidak dipakai")
+}
+func (p *providerPenutupUji) HealthCheck(context.Context) providers.HealthResult {
+	return providers.HealthResult{}
+}
+func (p *providerPenutupUji) CloseIdleConnections() { p.koneksiDitutup = true }
+
 // TestFactoryLupakanCache mengunci pengosongan state turunan
-// Factory untuk Reset Data lingkup pabrik (B-1676): cache adapter,
-// gerbang refresh auth, dan catatan refresh berhasil semuanya
-// dibuang, dan pemanggilan atas Factory nil aman.
+// Factory untuk Reset Data lingkup pabrik (B-1676): cache adapter
+// (koneksi nganggurnya ikut ditutup), gerbang refresh auth,
+// catatan refresh berhasil, dan peta jeda penanda pemakaian
+// semuanya dibuang, dan pemanggilan atas Factory nil aman.
 func TestFactoryLupakanCache(t *testing.T) {
 	f := pabrikUji(t, kredensialUji(), nil)
-	f.cache["kunci-uji"] = &entriAdapter{}
+	adapter := &providerPenutupUji{}
+	f.cache["kunci-uji"] = &entriAdapter{provider: adapter}
 	f.jumlah.Store(1)
 	f.gerbangAuth["kred-uji"] = time.Now()
 	f.refreshSukses["penyedia-uji"] = time.Now()
+	f.tandai = &penandaPemakaian{akhir: map[string]time.Time{"kred-uji": time.Now()}}
 
 	f.LupakanCache()
 
 	if len(f.cache) != 0 || f.jumlah.Load() != 0 {
 		t.Errorf("cache adapter sesudah LupakanCache: entri=%d jumlah=%d, mau 0/0", len(f.cache), f.jumlah.Load())
 	}
+	if !adapter.koneksiDitutup {
+		t.Errorf("koneksi nganggur adapter yang dibuang tidak ditutup oleh LupakanCache")
+	}
 	if len(f.gerbangAuth) != 0 {
 		t.Errorf("gerbangAuth sesudah LupakanCache = %d entri, mau 0", len(f.gerbangAuth))
 	}
 	if len(f.refreshSukses) != 0 {
 		t.Errorf("refreshSukses sesudah LupakanCache = %d entri, mau 0", len(f.refreshSukses))
+	}
+	if len(f.tandai.akhir) != 0 {
+		t.Errorf("peta jeda penanda sesudah LupakanCache = %d entri, mau 0", len(f.tandai.akhir))
 	}
 
 	var kosong *Factory
