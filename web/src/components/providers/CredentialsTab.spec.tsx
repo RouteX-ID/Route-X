@@ -668,3 +668,33 @@ describe('CredentialsTab — nomor cadangan mengikuti urutan failover (B-1293)',
     expect(within(kartuUntuk('Kunci D3 B1293')).getByText('Cadangan #2')).toBeTruthy();
   });
 });
+
+// B-1683 (PR #26, putaran 1 Neon): penghapusan tombol Batal ganda
+// dikunci juga lewat uji runtime — formulir inline yang terbuka
+// menampilkan tepat satu tombol "Batal", dan klik padanya menutup
+// formulir (resetInlineForm -> isAddingKeyInline false).
+describe('CredentialsTab — Batal tunggal formulir inline (B-1683)', () => {
+  it('tepat satu tombol Batal saat formulir terbuka; klik menutup formulir', () => {
+    render(
+      <CredentialsTab
+        selectedProvider={PROVIDER}
+        credentials={[]}
+        oauthSessions={[]}
+        handleToggleKey={vi.fn()}
+        handleDeleteKey={vi.fn()}
+        loadProviderDetails={vi.fn(async () => {})}
+        toast={{ success: vi.fn(), error: vi.fn(), info: vi.fn() }}
+        confirmModal={vi.fn(async () => true)}
+        api={apiStub}
+        copyWithFeedback={vi.fn()}
+        egressPools={[]}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Tambah API Key Pertama/ }));
+    expect(document.getElementById('cred-secret')).not.toBeNull();
+    const semuaBatal = screen.getAllByRole('button', { name: /^Batal$/ });
+    expect(semuaBatal).toHaveLength(1);
+    fireEvent.click(semuaBatal[0]);
+    expect(document.getElementById('cred-secret')).toBeNull();
+  });
+});

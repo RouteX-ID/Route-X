@@ -1,0 +1,74 @@
+// B-1683/B-1684 — spec pengunci perbaikan formulir kredensial inline
+// (temuan Tinjauan UI Rinci Neon PR #25 putaran 7, komentar 7206605627;
+// kontrol pra-ada di luar diff PR #25, dikerjakan sebagai PR kecil
+// tersendiri atas keputusan Arpay 27 Nov 2026).
+// B-1683: tombol mata "Tampilkan API key" 14x14px -> kotak sentuh 28px
+// terpusat vertikal; tombol "Batal" ganda di header formulir dihapus
+// (yang utama di kaki formulir tetap satu-satunya).
+// B-1684: tombol strategi rotasi + sub-tab mode autentikasi berlantai
+// min-h-[44px] di ponsel / min-h-[28px] di desktop (kelas permukaan
+// data padat >= 28px, Standar Tata Letak baris 12 / DS-10 Opsi A).
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+const baca = (rel: string) => readFileSync(resolve(__dirname, rel), 'utf8');
+const kredensial = baca('components/providers/CredentialsTab.tsx');
+
+const hitung = (teks: string, jarum: string) => teks.split(jarum).length - 1;
+
+describe('B-1683: tombol mata + Batal tunggal di CredentialsTab', () => {
+  it('tombol mata memakai kotak sentuh 28px terpusat vertikal', () => {
+    expect(kredensial).toContain(
+      'min-w-[28px] min-h-[28px] rounded-md text-text-muted hover:text-white',
+    );
+    expect(kredensial).toContain('top-1/2 -translate-y-1/2');
+    // Kelas lama tanpa lantai (14x14px) sudah tiada.
+    expect(kredensial).not.toContain(
+      'className="absolute right-2 top-2 text-text-muted hover:text-white"',
+    );
+  });
+
+  it('tepat satu tombol Batal pada formulir inline (duplikat header tiada)', () => {
+    expect(hitung(kredensial, '>Batal</button>')).toBe(1);
+    expect(kredensial).not.toContain(
+      'className="text-[11px] text-text-muted hover:text-white">Batal</button>',
+    );
+    // Batal yang dipertahankan adalah tombol kaki formulir.
+    expect(kredensial).toContain(
+      'bg-bg-surface-2 text-text-primary border border-border hover:text-white transition-colors">Batal</button>',
+    );
+  });
+});
+
+describe('B-1684: lantai tinggi tombol strategi rotasi + sub-tab autentikasi', () => {
+  it('kedua tombol strategi rotasi berlantai 44px ponsel / 28px desktop', () => {
+    expect(
+      hitung(
+        kredensial,
+        'min-h-[44px] sm:min-h-[28px] rounded-md text-[11px] font-semibold',
+      ),
+    ).toBe(2);
+  });
+
+  it('jarak antar tombol strategi rotasi 8px (gap-2), bukan 4px (PR #26 putaran 1)', () => {
+    expect(kredensial).toContain(
+      'flex items-center gap-2 bg-bg-surface p-1 rounded-lg border border-border',
+    );
+    expect(kredensial).not.toContain(
+      'flex items-center gap-1 bg-bg-surface p-1 rounded-lg border border-border',
+    );
+  });
+
+  it('kedua sub-tab mode autentikasi berlantai yang sama, pb-1.5 lama tiada', () => {
+    expect(
+      hitung(
+        kredensial,
+        'min-h-[44px] sm:min-h-[28px] font-medium transition-colors flex items-center gap-1',
+      ),
+    ).toBe(2);
+    expect(kredensial).not.toContain(
+      'pb-1.5 font-medium transition-colors flex items-center gap-1',
+    );
+  });
+});
