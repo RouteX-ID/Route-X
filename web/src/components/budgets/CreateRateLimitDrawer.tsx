@@ -121,7 +121,7 @@ export const CreateRateLimitDrawer: React.FC<CreateRateLimitDrawerProps> = ({
           sumberKosong={apiKeysGagal && apiKeys.length === 0 ? 'kunci API' : null}
         />
         {/* Presets 1-Klik Rate Limit */}
-        <div className="p-3.5 rounded-xl bg-accent/5 border border-accent/20 space-y-2.5">
+        <div className="p-4 rounded-xl bg-accent/5 border border-accent/20 space-y-2.5">
           <span className="text-[11px] font-semibold text-accent-text flex items-center gap-1.5">
             <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Preset 1-Klik Kecepatan &amp; Pembatasan</span>

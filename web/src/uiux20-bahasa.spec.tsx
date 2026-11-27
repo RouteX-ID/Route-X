@@ -70,10 +70,10 @@ describe('B-1077: kata "Custom" menjadi "Kustom" di tiga permukaan provider manu
     expect(src).toMatch(/>\s*Kustom\s*</);
   });
 
-  it('Providers: chip drawer "Custom Provider" menjadi "Provider Kustom"', () => {
+  it('Providers: chip drawer "Custom Provider" menjadi "Penyedia Kustom"', () => {
     const src = baca('pages/Providers.tsx');
     expect(src).not.toContain('Custom Provider');
-    expect(src).toContain('Provider Kustom');
+    expect(src).toContain('Penyedia Kustom');
   });
 
   it('CreateProviderModal: ubin "Custom Manual" + aria-label menjadi "Kustom Manual"', () => {

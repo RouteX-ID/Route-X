@@ -175,7 +175,7 @@ export const ChangePassword: React.FC = () => {
       <div className="w-full max-w-[420px]">
         <div className={KELAS_KARTU}>
           {/* Masthead meniru Login (A09): logo terkunci + nama produk. */}
-          <div className="flex items-center gap-3.5 mb-6">
+          <div className="flex items-center gap-3 mb-6">
             <RouteXLogo size={36} />
             <div className="flex flex-col">
               <div className="flex items-center gap-2">

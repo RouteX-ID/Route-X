@@ -69,14 +69,14 @@ describe('ProviderCard (audit3 B-075 & B-007)', () => {
         {...handlers}
       />
     );
-    const tombol = screen.getByRole('button', { name: /Kelola model dan akun provider/ });
+    const tombol = screen.getByRole('button', { name: /Kelola model dan akun penyedia/ });
     expect(tombol.className).toContain('text-white');
     const svg = tombol.querySelector('svg');
     expect(svg).not.toBeNull();
     expect(svg!.getAttribute('class') ?? '').not.toContain('text-black');
   });
 
-  it('nama provider memakai <h3>, bukan <h4> (heading-order)', () => {
+  it('nama penyedia memakai <h3>, bukan <h4> (heading-order)', () => {
     const { container } = render(
       <ProviderCard
         provider={buatProvider({})}
@@ -103,7 +103,7 @@ describe('ProviderCard — saklar enable/disable provider (B-086)', () => {
         onToggle={onToggle}
       />
     );
-    const saklar = screen.getByRole('switch', { name: 'Nonaktifkan provider OpenAI Production' });
+    const saklar = screen.getByRole('switch', { name: 'Nonaktifkan penyedia OpenAI Production' });
     expect(saklar).toHaveAttribute('aria-checked', 'true');
     fireEvent.click(saklar);
     expect(onToggle).toHaveBeenCalledTimes(1);
@@ -119,7 +119,7 @@ describe('ProviderCard — saklar enable/disable provider (B-086)', () => {
         {...handlers}
       />
     );
-    const saklar = screen.getByRole('switch', { name: 'Aktifkan provider OpenAI Production' });
+    const saklar = screen.getByRole('switch', { name: 'Aktifkan penyedia OpenAI Production' });
     expect(saklar).toHaveAttribute('aria-checked', 'false');
   });
 

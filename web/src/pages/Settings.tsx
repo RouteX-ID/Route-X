@@ -255,10 +255,10 @@ export const Settings: React.FC = () => {
       void loadSettings();
     } catch (err: unknown) {
       const msg = getErrorMessage(err);
-      toast.error('Gagal memulihkan database: ' + msg);
+      toast.error('Gagal memulihkan basis data: ' + msg);
       // B-1023: galat restore menetap di slot backupFeedback (tab
       // Backup), bukan hanya toast yang lenyap.
-      setBackupFeedback({ type: 'error', message: 'Gagal memulihkan database: ' + msg });
+      setBackupFeedback({ type: 'error', message: 'Gagal memulihkan basis data: ' + msg });
     } finally {
       setIsRestoring(false);
     }
@@ -677,7 +677,7 @@ export const Settings: React.FC = () => {
       {/* 2. Performa & Cache Respons (Fase 2 R3 — dipindah dari Diagnostics) */}
       {activeTab === 'cache' && <CacheTab onKotorChange={setCacheKotor} />}
 
-      {/* 3. Pencadangan & Pemulihan Database (SQL Backup & Disaster Recovery) */}
+      {/* 3. Pencadangan & Pemulihan Basis Data (SQL Backup & Disaster Recovery) */}
       {activeTab === 'backup' && (
         <BackupTab
           backupStatus={backupStatus}
@@ -741,7 +741,7 @@ export const Settings: React.FC = () => {
         onSubmit={handleCreateSetting}
       />
 
-      {/* Modal Konfirmasi Pemulihan Database */}
+      {/* Modal Konfirmasi Pemulihan Basis Data */}
       <RestoreConfirmModal
         isOpen={isRestoreModalOpen}
         isRestoring={isRestoring}

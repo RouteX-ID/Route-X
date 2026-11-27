@@ -130,7 +130,7 @@ describe('Global Toast Duplication Audit & Verification (12 Mandated Tests)', ()
   it('TEST 4: Two independent failed operations can produce two notifications when appropriate', async () => {
     const handleIndependentFailures = (toast: ReturnType<typeof useToast>['toast']) => {
       // Operasi A gagal
-      toast.error('Gagal memuat daftar provider', 'Providers', { dedupeKey: 'load-providers' });
+      toast.error('Gagal memuat daftar penyedia', 'Providers', { dedupeKey: 'load-providers' });
       // Operasi B gagal
       toast.error('Gagal memuat kuota anggaran', 'Budgets', { dedupeKey: 'load-budgets' });
     };
@@ -144,7 +144,7 @@ describe('Global Toast Duplication Audit & Verification (12 Mandated Tests)', ()
     fireEvent.click(screen.getByText('Jalankan Aksi'));
 
     // Kedua operasi independen harus menampilkan notifikasi masing-masing
-    expect(screen.getByText('Gagal memuat daftar provider')).toBeInTheDocument();
+    expect(screen.getByText('Gagal memuat daftar penyedia')).toBeInTheDocument();
     expect(screen.getByText('Gagal memuat kuota anggaran')).toBeInTheDocument();
     expect(screen.getAllByRole('alert')).toHaveLength(2);
   });
@@ -380,7 +380,7 @@ describe('Global Toast Duplication Audit & Verification (12 Mandated Tests)', ()
 
       // Arsitektur baru: setFeedback diset null (meredam in-page alert banner duplikat)
       setFeedback(null);
-      toast.error('Gagal memulihkan database: ' + errorMsg, 'Pemulihan Gagal', {
+      toast.error('Gagal memulihkan basis data: ' + errorMsg, 'Pemulihan Gagal', {
         dedupeKey: 'restore-db',
       });
     };

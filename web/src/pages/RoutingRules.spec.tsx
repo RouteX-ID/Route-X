@@ -121,7 +121,7 @@ const api = (await import('../api/client')).api;
 // sekali di useEffect. Badge mode di kartu jadi sinyal "data sudah siap".
 // B-1083: badge memakai label Indonesia; alternatif MULTI-PROVIDER lama
 // dicabut — itu BUKAN mode keempat, melainkan potongan deskripsi
-// empty-state ("Failover multi-provider otomatis",
+// empty-state ("Failover multi-penyedia otomatis",
 // RoutingRules.tsx:318). Sinyal daftar kosong kini judul empty-state
 // itu sendiri, yang sama-sama baru tampil sesudah muatan selesai.
 const renderHalaman = async (rules: RoutingRule[]) => {

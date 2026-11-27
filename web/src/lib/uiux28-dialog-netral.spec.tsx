@@ -189,7 +189,7 @@ describe('B-1240 — dialog pindah tab Providers netral permukaan', () => {
     );
     fireEvent.click(
       await screen.findByRole('button', {
-        name: 'Kelola model dan akun provider Provider Alpha',
+        name: 'Kelola model dan akun penyedia Provider Alpha',
       }),
     );
     fireEvent.click(await screen.findByRole('tab', { name: /Kunci API/ }));

@@ -301,14 +301,14 @@ describe('Q-10 — Log Audit berlabel Indonesia, nilai filter tetap enum persis'
   it('labelAksiAudit & labelSumberDayaAudit memetakan enum audit', () => {
     expect(labelAksiAudit('auth.login')).toBe('Masuk');
     expect(labelAksiAudit('auth.login_failed')).toBe('Masuk Gagal');
-    expect(labelAksiAudit('provider.create')).toBe('Buat Provider');
+    expect(labelAksiAudit('provider.create')).toBe('Buat Penyedia');
     expect(labelAksiAudit('create')).toBe('Buat');
     expect(labelAksiAudit('put')).toBe('Simpan');
-    expect(labelAksiAudit('add_provider_model')).toBe('Tambah Model Provider');
+    expect(labelAksiAudit('add_provider_model')).toBe('Tambah Model Penyedia');
     expect(labelAksiAudit('aksi.ngawur')).toBe('aksi.ngawur');
     expect(labelSumberDayaAudit('routing_rule')).toBe('Aturan Perutean');
-    expect(labelSumberDayaAudit('provider_model')).toBe('Model Provider');
-    expect(labelSumberDayaAudit('provider')).toBe('Provider');
+    expect(labelSumberDayaAudit('provider_model')).toBe('Model Penyedia');
+    expect(labelSumberDayaAudit('provider')).toBe('Penyedia');
     expect(labelSumberDayaAudit('sumber_ngawur')).toBe('sumber_ngawur');
   });
 
@@ -350,7 +350,7 @@ describe('Q-10 — Log Audit berlabel Indonesia, nilai filter tetap enum persis'
     expect(screen.getAllByText('auth.login').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText('Buat').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText('Aturan Perutean').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText('Model Provider').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('Model Penyedia').length).toBeGreaterThanOrEqual(1);
   });
 
   it('filter tetap mengirim nilai enum persis ke API', async () => {

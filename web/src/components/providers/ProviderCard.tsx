@@ -95,7 +95,7 @@ export const ProviderCard: React.FC<ProviderCardProps> = ({
         <button
           type="button"
           onClick={() => onOpenDrawer(p, 'settings')}
-          aria-label={`Buka pengaturan provider ${p.display_name || p.name}`}
+          aria-label={`Buka pengaturan penyedia ${p.display_name || p.name}`}
           title={
             isCustom
               ? 'Klik ikon penyedia kustom ini untuk membuka drawer konfigurasi & kelola'
@@ -148,11 +148,11 @@ export const ProviderCard: React.FC<ProviderCardProps> = ({
             checked={p.enabled}
             disabled={isToggling}
             onToggle={() => void onToggle(p)}
-            title={p.enabled ? 'Nonaktifkan provider' : 'Aktifkan provider'}
+            title={p.enabled ? 'Nonaktifkan penyedia' : 'Aktifkan penyedia'}
             ariaLabel={
               p.enabled
-                ? `Nonaktifkan provider ${p.display_name || p.name}`
-                : `Aktifkan provider ${p.display_name || p.name}`
+                ? `Nonaktifkan penyedia ${p.display_name || p.name}`
+                : `Aktifkan penyedia ${p.display_name || p.name}`
             }
             className={isToggling ? 'cursor-wait' : undefined}
           />
@@ -176,7 +176,7 @@ export const ProviderCard: React.FC<ProviderCardProps> = ({
             <button
               type="button"
               onClick={() => void onCopyBaseUrl(p.base_url)}
-              aria-label={`Salin Base URL provider ${p.display_name || p.name}`}
+              aria-label={`Salin Base URL penyedia ${p.display_name || p.name}`}
               className="p-1.5 rounded-nav text-text-muted hover:text-white hover:bg-bg-surface-2 transition-colors flex-shrink-0 cursor-pointer min-h-[32px] min-w-[32px] flex items-center justify-center focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
             >
               <Copy className="w-3.5 h-3.5" aria-hidden="true" />
@@ -254,7 +254,7 @@ export const ProviderCard: React.FC<ProviderCardProps> = ({
             onClick={() => onOpenDrawer(p, 'models')}
             icon={<ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />}
             className="min-h-[44px] sm:min-h-[36px] text-xs font-semibold"
-            aria-label={`Kelola model dan akun provider ${p.display_name || p.name}`}
+            aria-label={`Kelola model dan akun penyedia ${p.display_name || p.name}`}
           >
             Kelola &amp; Akun
           </Button>

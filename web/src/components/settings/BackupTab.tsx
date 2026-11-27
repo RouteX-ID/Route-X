@@ -51,7 +51,7 @@ export const BackupTab: React.FC<BackupTabProps> = ({
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-sm font-semibold text-text-primary">
-                Pencadangan & Pemulihan Database (SQL)
+                Pencadangan & Pemulihan Basis Data (SQL)
               </h2>
               <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-accent-text bg-accent/10 px-2 py-0.5 rounded-full border border-accent/20 whitespace-nowrap">
                 PostgreSQL Bawaan
@@ -78,7 +78,7 @@ export const BackupTab: React.FC<BackupTabProps> = ({
         <div
           role={backupFeedback.type === 'success' ? 'status' : 'alert'}
           aria-live="polite"
-          className={`mt-4 p-3.5 rounded-lg text-xs flex items-start gap-2.5 border ${
+          className={`mt-4 p-4 rounded-lg text-xs flex items-start gap-2.5 border ${
             backupFeedback.type === 'success'
               ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30'
               : backupFeedback.type === 'warning'
@@ -267,12 +267,12 @@ export const BackupTab: React.FC<BackupTabProps> = ({
           </div>
         </div>
 
-        {/* Kolom Kanan: Pemulihan Database (Restore) */}
+        {/* Kolom Kanan: Pemulihan Basis Data (Restore) */}
         <div className="flex flex-col justify-between py-1">
           <div className="space-y-3">
             <div className="flex items-center gap-2 text-text-primary font-semibold text-sm">
               <Upload className="w-4 h-4 text-amber-400" />
-              <span>Pemulihan Database</span>
+              <span>Pemulihan Basis Data</span>
             </div>
             <p className="text-xs text-text-secondary leading-relaxed">
               Memulihkan skema dan data Route-X dari berkas cadangan SQL. Mendukung berkas <code className="text-text-muted font-mono">.sql</code> maupun terkompresi <code className="text-text-muted font-mono">.sql.gz</code> (Maksimum 50 MB).
@@ -354,7 +354,7 @@ export const BackupTab: React.FC<BackupTabProps> = ({
               icon={<Upload className="w-4 h-4" />}
               className="w-full justify-center"
             >
-              {selectedBackupFile ? 'Mulai Pemulihan Database…' : 'Pilih Berkas Dahulu'}
+              {selectedBackupFile ? 'Mulai Pemulihan Basis Data…' : 'Pilih Berkas Dahulu'}
             </Button>
           </div>
         </div>

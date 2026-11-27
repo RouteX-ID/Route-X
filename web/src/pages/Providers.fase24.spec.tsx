@@ -5,7 +5,7 @@ import { Providers } from './Providers';
 import { ToastProvider } from '../context/ToastContext';
 import type { Provider } from '../types';
 
-// B-555 (strip Providers): saat refetch daftar provider GAGAL,
+// B-555 (strip Providers): saat refetch daftar penyedia GAGAL,
 // React Query mempertahankan data lama dan daftar bertukar ke
 // QueryError — angka strip tidak boleh tetap definitif (apalagi
 // "Status Sehat" berwarna emerald) dari data basi. Strip kini
@@ -91,12 +91,12 @@ describe('Providers — strip ringkasan saat refetch gagal (B-555)', () => {
     expect(screen.getByText('0 / 1')).toBeInTheDocument();
 
     // Refetch berikutnya gagal.
-    mockListAll.mockRejectedValue(new Error('daftar provider meledak'));
+    mockListAll.mockRejectedValue(new Error('daftar penyedia meledak'));
     await queryClient.invalidateQueries({ queryKey: ['providers'] });
 
     // Daftar bertukar ke QueryError (perilaku lama) DAN strip
     // provider berhenti definitif (B-555).
-    expect(await screen.findByText(/daftar provider meledak/)).toBeInTheDocument();
+    expect(await screen.findByText(/daftar penyedia meledak/)).toBeInTheDocument();
     await waitFor(() => {
       expect(screen.queryByText('0 / 1')).not.toBeInTheDocument();
     });

@@ -689,7 +689,7 @@ export const Providers: React.FC = () => {
             </div>
             <div>
               <h3 className="text-xs font-semibold text-text-primary">
-                Katalog Preset Provider
+                Katalog Preset Penyedia
               </h3>
             </div>
           </div>
@@ -735,7 +735,7 @@ export const Providers: React.FC = () => {
           belum-terukur menampilkan "—" sampai query-nya ber-data. */}
       <div className="flex flex-wrap items-center gap-x-8 gap-y-3 bg-bg-surface-1/40 border border-border/60 rounded-xl px-3 py-3 sm:px-5 sm:py-5">
         <span className="flex items-baseline gap-2">
-          <span className="text-xs font-medium text-text-muted">Total Provider</span>
+          <span className="text-xs font-medium text-text-muted">Total Penyedia</span>
           <span className="text-base font-bold text-text-primary">{stripProviderTerukur ? providers.length : '—'}</span>
         </span>
         <span className="flex items-baseline gap-2">
@@ -847,11 +847,11 @@ export const Providers: React.FC = () => {
       ) : (
         <EmptyState
           icon={<Server className="w-5 h-5" />}
-          title="Belum Ada Upstream Provider"
-          description="Hubungkan provider AI pertama Anda dari Katalog Preset resmi di atas, atau daftarkan server AI kustom / proxy lokal secara mandiri."
+          title="Belum Ada Penyedia Upstream"
+          description="Hubungkan penyedia AI pertama Anda dari Katalog Preset resmi di atas, atau daftarkan server AI kustom / proxy lokal secara mandiri."
           action={
             <Button variant="primary" size="md" onClick={handleOpenCustomCreate} icon={<Plus className="w-4 h-4" />}>
-              Daftarkan Provider Sekarang
+              Daftarkan Penyedia Sekarang
             </Button>
           }
         />
@@ -881,13 +881,13 @@ export const Providers: React.FC = () => {
                 tepi kiri header Drawer; gelembung terpusat 31 karakter
                 meluber ke x ≈ −37 s.d. −60px pada viewport 375px dan
                 terpotong overflow-hidden panel Drawer. */}
-            <Tooltip content="Uji kesehatan provider sekarang" position="bottom" hideOnMobile>
+            <Tooltip content="Uji kesehatan penyedia sekarang" position="bottom" hideOnMobile>
               <button
                 type="button"
                 onClick={() => selectedProvider && handleProbe(selectedProvider)}
                 disabled={probingId === selectedProvider?.id}
-                aria-label="Periksa status kesehatan provider"
-                className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-wait shadow-sm focus:outline-none focus-visible:ring-1 focus-visible:ring-accent ${
+                aria-label="Periksa status kesehatan penyedia"
+                className={`w-11 h-11 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center flex-shrink-0 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-wait shadow-sm focus:outline-none focus-visible:ring-1 focus-visible:ring-accent ${
                   isManualProvider
                     ? 'bg-bg-surface border border-border text-text-secondary hover:scale-105 hover:border-border-hover'
                     : 'bg-bg-surface border border-border text-accent-text hover:scale-105 hover:border-accent'
@@ -910,12 +910,12 @@ export const Providers: React.FC = () => {
                 </span>
                 {isManualProvider && (
                   <span className="px-1.5 py-0.5 text-[11px] font-mono rounded bg-bg-surface-1 text-text-secondary border border-border flex-shrink-0">
-                    Provider Kustom
+                    Penyedia Kustom
                   </span>
                 )}
               </div>
               {/* Polesan P-09: subteks kind disembunyikan saat ia
-                  menduplikasi badge "Provider Kustom". */}
+                  menduplikasi badge "Penyedia Kustom". */}
               {!(
                 isManualProvider &&
                 (selectedProvider?.kind === 'custom' || selectedProvider?.kind === 'manual')
@@ -994,7 +994,7 @@ export const Providers: React.FC = () => {
               </div>
             )}
             {/* Navigasi Tab di Dalam Drawer */}
-            <div role="tablist" aria-label="Tab Konfigurasi Provider" className="grid grid-cols-3 gap-1 p-1 bg-bg-surface-2/80 rounded-xl border border-border">
+            <div role="tablist" aria-label="Tab Konfigurasi Penyedia" className="grid grid-cols-3 gap-1 p-1 bg-bg-surface-2/80 rounded-xl border border-border">
               <button
                 type="button"
                 role="tab"

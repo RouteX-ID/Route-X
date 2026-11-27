@@ -307,7 +307,7 @@ export const CreateAPIKeyDrawer: React.FC<CreateAPIKeyDrawerProps> = ({
         </div>
 
         {/* Batas Trafik & Laju (RPM & TPM) */}
-        <div className="p-3.5 rounded-xl bg-bg-surface-2 border border-border space-y-3">
+        <div className="p-4 rounded-xl bg-bg-surface-2 border border-border space-y-3">
           <div className="flex items-center gap-2 text-text-primary font-semibold text-xs">
             <Activity className="w-3.5 h-3.5 text-accent-text" aria-hidden="true" />
             Batas Laju Kunci
@@ -392,7 +392,7 @@ export const CreateAPIKeyDrawer: React.FC<CreateAPIKeyDrawerProps> = ({
         </div>
 
         {/* Informasi Keamanan & Best Practice */}
-        <div className="p-3.5 rounded-xl bg-accent/5 border border-accent/20 text-xs text-text-secondary space-y-1.5">
+        <div className="p-4 rounded-xl bg-accent/5 border border-accent/20 text-xs text-text-secondary space-y-1.5">
           <div className="flex items-center gap-1.5 text-accent-text font-semibold">
             <Shield className="w-3.5 h-3.5" aria-hidden="true" />
             Standar Keamanan Route-X

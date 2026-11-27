@@ -239,7 +239,7 @@ export const RoutingRules: React.FC = () => {
   // halaman, panel breaker, dan penanda di dalam drawer aturan.
   const sumberGagalBagian: string[] = [];
   if (modelsError) sumberGagalBagian.push(`model (${modelsError})`);
-  if (providersError) sumberGagalBagian.push(`provider (${providersError})`);
+  if (providersError) sumberGagalBagian.push(`penyedia (${providersError})`);
   const sumberGagal = sumberGagalBagian.length > 0 ? sumberGagalBagian.join('; ') : null;
 
   // B-674: banner halaman sadar keadaan PER SUMBER — sumber yang
@@ -252,7 +252,7 @@ export const RoutingRules: React.FC = () => {
   const sumberBasiBagian: string[] = [];
   const sumberKosongBagian: string[] = [];
   if (modelsError) (models.length > 0 ? sumberBasiBagian : sumberKosongBagian).push(`model (${modelsError})`);
-  if (providersError) (providers.length > 0 ? sumberBasiBagian : sumberKosongBagian).push(`provider (${providersError})`);
+  if (providersError) (providers.length > 0 ? sumberBasiBagian : sumberKosongBagian).push(`penyedia (${providersError})`);
   const sumberBasi = sumberBasiBagian.length > 0 ? sumberBasiBagian.join('; ') : null;
   const sumberKosong = sumberKosongBagian.length > 0 ? sumberKosongBagian.join('; ') : null;
   const modelsBasi = modelsError != null && models.length > 0;
@@ -356,7 +356,7 @@ export const RoutingRules: React.FC = () => {
         <EmptyState
           icon={<Layers className="w-5 h-5" />}
           title="Belum Ada Aturan Perutean Aktif"
-          description="Konfigurasikan aturan perutean pertama: Terusan langsung 1:1, Failover multi-provider otomatis, atau Kaskade hemat biaya."
+          description="Konfigurasikan aturan perutean pertama: Terusan langsung 1:1, Failover multi-penyedia otomatis, atau Kaskade hemat biaya."
           action={
             <Button
               variant="primary"

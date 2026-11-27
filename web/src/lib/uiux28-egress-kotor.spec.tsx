@@ -137,7 +137,7 @@ describe('CredentialsTab — formKotor menghitung inlineEgressPoolId (B-1244)', 
     // Kembalikan ke pilihan bawaan (nilai '').
     fireEvent.click(screen.getByLabelText(/Jalur Keluar \/ Proxy Egress/));
     fireEvent.click(
-      await screen.findByRole('option', { name: /Ikuti Provider \/ Langsung/ }),
+      await screen.findByRole('option', { name: /Ikuti Penyedia \/ Langsung/ }),
     );
 
     await waitFor(() => expect(kotorTerakhir(onKotorChange)).toBe(false));

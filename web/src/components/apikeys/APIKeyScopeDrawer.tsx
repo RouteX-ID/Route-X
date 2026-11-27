@@ -59,12 +59,12 @@ export const APIKeyScopeDrawer: React.FC<APIKeyScopeDrawerProps> = ({
           <div className="w-8 h-8 rounded-lg bg-accent/15 text-accent-text flex items-center justify-center">
             <Layers className="w-4 h-4" aria-hidden="true" />
           </div>
-          <span>Cakupan Model & Provider yang Diizinkan</span>
+          <span>Cakupan Model & Penyedia yang Diizinkan</span>
         </div>
       }
       subtitle={
         selectedKey
-          ? `Batasi model atau upstream provider yang diizinkan untuk ${selectedKey.name}. Biarkan kosong untuk mengizinkan seluruh model.`
+          ? `Batasi model atau penyedia upstream yang diizinkan untuk ${selectedKey.name}. Biarkan kosong untuk mengizinkan seluruh model.`
           : undefined
       }
       lebar="lebar"
@@ -158,7 +158,7 @@ export const APIKeyScopeDrawer: React.FC<APIKeyScopeDrawerProps> = ({
             // sejajar cabang gagal muat di atas yang sudah
             // role="alert".
             <div role="status" aria-live="polite" className="p-8 text-center text-xs text-text-muted">
-              Tidak ada model atau provider yang cocok dengan kriteria pencarian.
+              Tidak ada model atau penyedia yang cocok dengan kriteria pencarian.
             </div>
           ) : (
             filteredScopeOptions.map((opt) => {
@@ -166,13 +166,13 @@ export const APIKeyScopeDrawer: React.FC<APIKeyScopeDrawerProps> = ({
               return (
                 <label
                   key={opt.id}
-                  className="flex items-center justify-between p-3.5 hover:bg-bg-surface-2/80 transition-colors cursor-pointer group"
+                  className="flex items-center justify-between p-3 hover:bg-bg-surface-2/80 transition-colors cursor-pointer group"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <Checkbox
                       checked={checked}
                       onChange={() => onToggleScopeItem(opt.id)}
-                      aria-label={`Pilih model ${opt.modelDisplayName} dari provider ${opt.providerDisplayName}`}
+                      aria-label={`Pilih model ${opt.modelDisplayName} dari penyedia ${opt.providerDisplayName}`}
                     />
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
@@ -188,7 +188,7 @@ export const APIKeyScopeDrawer: React.FC<APIKeyScopeDrawerProps> = ({
                         )}
                       </div>
                       <span className="text-[11px] text-text-muted font-mono block truncate">
-                        Provider: {opt.providerDisplayName} ({opt.modelSlug})
+                        Penyedia: {opt.providerDisplayName} ({opt.modelSlug})
                       </span>
                     </div>
                   </div>

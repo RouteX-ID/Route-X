@@ -16,7 +16,7 @@ export const RequestTableSkeleton: React.FC<RequestTableSkeletonProps> = ({
         {Array.from({ length: mobileCount }).map((_, i) => (
           <div
             key={i}
-            className="p-3.5 bg-bg-surface-2/40 border border-border/40 rounded-lg animate-pulse space-y-2"
+            className="p-3 bg-bg-surface-2/40 border border-border/40 rounded-lg animate-pulse space-y-2"
           >
             <div className="flex justify-between items-center">
               <div className="h-5 bg-bg-surface-2 rounded w-28" />
@@ -34,7 +34,7 @@ export const RequestTableSkeleton: React.FC<RequestTableSkeletonProps> = ({
           <thead>
             <tr className="border-b border-border text-text-muted font-medium text-xs bg-bg-surface-2/40">
               <th className="py-3 px-4 font-semibold">Status &amp; ID Permintaan</th>
-              <th className="py-3 px-4 font-semibold">Model &amp; Provider</th>
+              <th className="py-3 px-4 font-semibold">Model &amp; Penyedia</th>
               <th className="py-3 px-4 font-semibold">Token &amp; Biaya</th>
               <th className="py-3 px-4 font-semibold">Durasi &amp; TTFT</th>
               <th className="py-3 px-4 font-semibold">Waktu &amp; Klien</th>

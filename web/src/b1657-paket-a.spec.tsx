@@ -61,7 +61,7 @@ describe('B-1657 — contoh kode memakai origin aktif', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: /Asisten Kode/ }));
     const dialog = screen.getByRole('dialog');
-    expect(dialog.textContent).toContain('OpenAI Endpoint:');
+    expect(dialog.textContent).toContain('Endpoint OpenAI:');
     expect(dialog.textContent).toContain(`${window.location.origin}/v1`);
     expect(dialog.textContent).not.toContain('localhost:8080');
   });

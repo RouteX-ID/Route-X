@@ -161,7 +161,7 @@ export const AdvancedSettingsTab: React.FC<AdvancedSettingsTabProps> = ({
                 {/* B-865: judul blok keadaan di bawah judul tab (h2) = h3. */}
                 <h3 className="text-sm font-bold text-text-primary">Belum Ada Parameter Runtime Kustom</h3>
                 <p className="text-xs text-text-muted mt-1 leading-relaxed">
-                  Simpan catatan nilai bebas untuk keperluan operasional Anda sendiri. Sistem tidak membaca kunci kustom — flag fitur dan batas waktu diatur di halaman pengaturannya masing-masing, bukan di sini.
+                  Simpan catatan nilai bebas untuk keperluan operasional Anda sendiri. Sistem tidak membaca kunci kustom — penanda fitur dan batas waktu diatur di halaman pengaturannya masing-masing, bukan di sini.
                 </p>
               </div>
               <Button

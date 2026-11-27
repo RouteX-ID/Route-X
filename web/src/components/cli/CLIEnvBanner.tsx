@@ -55,14 +55,14 @@ export const CLIEnvBanner: React.FC<CLIEnvBannerProps> = ({
             <span>
               <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-400 align-middle" aria-hidden="true" />{' '}
               <strong>Mode Host Server:</strong> Tombol <em>"Terapkan ke CLI"</em> langsung
-              memperbarui file konfigurasi di server ini (<code>~/.config/opencode</code>,{' '}
+              memperbarui berkas konfigurasi di server ini (<code>~/.config/opencode</code>,{' '}
               <code>~/.claude</code>, dll.).
             </span>
           </p>
         </div>
 
         <div className="mt-4 pt-3 border-t border-border flex items-center justify-between text-xs font-mono">
-          <span className="text-text-muted">Gateway URL:</span>
+          <span className="text-text-muted">URL Gateway:</span>
           <code className="text-accent-text bg-accent/10 px-2 py-0.5 rounded text-[11px]">
             {publicBaseURL}/v1
           </code>
@@ -121,7 +121,7 @@ export const CLIEnvBanner: React.FC<CLIEnvBannerProps> = ({
         <div className="mt-3 pt-3 border-t border-border flex items-center text-[11px] text-text-muted">
           <span>
             <Info className="w-3.5 h-3.5 inline-block align-[-2px] text-accent-text" aria-hidden="true" />{' '}
-            <em>Stabilitas:</em> Route-X otomatis melakukan verifikasi protokol dan menjaga file
+            <em>Stabilitas:</em> Route-X otomatis melakukan verifikasi protokol dan menjaga berkas
             konfigurasi klien.
           </span>
           {/* B-1661: tombol "Pindai Ulang" di sini dibuang — halaman

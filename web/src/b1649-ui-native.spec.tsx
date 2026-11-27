@@ -96,7 +96,7 @@ describe('B-1649 — sensus mekanis: nol elemen render bawaan browser di sumber 
 
   it('B-1654: ketiga Select RequestFilterBar ber-placeholder deskriptif + opsi galat provider', () => {
     const src = readFileSync(join(AKAR_SRC, 'components/requests/RequestFilterBar.tsx'), 'utf8');
-    expect(src).toContain('placeholder="Pilih provider"');
+    expect(src).toContain('placeholder="Pilih penyedia"');
     expect(src).toContain('placeholder="Pilih status"');
     expect(src).toContain('placeholder="Pilih rentang waktu"');
     expect(src).toContain('__galat_provider');
@@ -138,7 +138,7 @@ describe('B-1649 — perilaku: dropdown filter Permintaan dirender aplikasi', ()
     );
     expect(container.querySelector('select')).toBeNull();
 
-    fireEvent.click(screen.getByLabelText('Filter berdasarkan upstream provider'));
+    fireEvent.click(screen.getByLabelText('Filter berdasarkan penyedia upstream'));
     const listbox = screen.getByRole('listbox');
     expect(listbox).toBeInTheDocument();
     fireEvent.click(screen.getByRole('option', { name: 'antigravity-deepmind' }));

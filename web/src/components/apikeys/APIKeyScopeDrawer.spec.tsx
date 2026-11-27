@@ -45,9 +45,9 @@ describe('APIKeyScopeDrawer — lencana keluarga model (B-855)', () => {
   });
 
   // B-881: judul drawer Indonesia-primer, bukan Inggris polos.
-  it('judul drawer berbunyi "Cakupan Model & Provider yang Diizinkan" (B-881)', () => {
+  it('judul drawer berbunyi "Cakupan Model & Penyedia yang Diizinkan" (B-881)', () => {
     render(<APIKeyScopeDrawer {...propsDasar} />);
-    expect(screen.getByText('Cakupan Model & Provider yang Diizinkan')).toBeInTheDocument();
+    expect(screen.getByText('Cakupan Model & Penyedia yang Diizinkan')).toBeInTheDocument();
     expect(screen.queryByText('Allowed Scope Model & Provider')).not.toBeInTheDocument();
   });
 });
@@ -80,7 +80,7 @@ describe('APIKeyScopeDrawer — live region keadaan kosong pencarian scope (B-10
       />,
     );
     const kosong = screen.getByText(
-      'Tidak ada model atau provider yang cocok dengan kriteria pencarian.',
+      'Tidak ada model atau penyedia yang cocok dengan kriteria pencarian.',
     );
     expect(kosong).toHaveAttribute('role', 'status');
     expect(kosong).toHaveAttribute('aria-live', 'polite');

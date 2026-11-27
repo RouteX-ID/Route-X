@@ -225,19 +225,19 @@ describe('B-1148: placeholder combo disamakan ke pola generator', () => {
 });
 
 describe('B-1149: aria-label "Buka Command Palette" di Header', () => {
-  it('nama Inggris hilang; "Buka Palette Perintah Cepat" tampil di kedua tombol', () => {
+  it('nama Inggris hilang; "Buka Palet Perintah Cepat" tampil di kedua tombol', () => {
     const src = baca('components/layout/Header.tsx');
     expect(src).not.toContain('Buka Command Palette');
-    expect(src).toContain('Buka Palette Perintah Cepat');
-    expect(src).toContain('Buka Palette Perintah Cepat (Ctrl+K atau ⌘K)');
+    expect(src).toContain('Buka Palet Perintah Cepat');
+    expect(src).toContain('Buka Palet Perintah Cepat (Ctrl+K atau ⌘K)');
   });
 
   it('spec pengunci yang mengunci nama lama ikut diperbarui', () => {
     expect(baca('App.spec.tsx')).toContain(
-      'Buka Palette Perintah Cepat (Ctrl+K atau ⌘K)',
+      'Buka Palet Perintah Cepat (Ctrl+K atau ⌘K)',
     );
     expect(baca('components/layout/Header.spec.tsx')).toContain(
-      'Buka Palette Perintah Cepat',
+      'Buka Palet Perintah Cepat',
     );
     expect(baca('App.spec.tsx')).not.toContain('Buka Command Palette');
     expect(baca('components/layout/Header.spec.tsx')).not.toContain(

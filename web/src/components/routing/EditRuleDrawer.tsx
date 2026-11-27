@@ -433,7 +433,7 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
                 {/* Mode Selector */}
         <div>
           <span className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">
-            Pilih Mode Routing
+            Pilih Mode Perutean
           </span>
           <div className="grid grid-cols-2 gap-1.5 p-1 bg-bg-surface-2 border border-border rounded-xl">
             <button
@@ -539,7 +539,7 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
                 })}
               />
               <Select
-                label="Target Provider (Opsional)"
+                label="Target Penyedia (Opsional)"
                 error={galatProvider ?? undefined}
                 value={editTargetProviderId}
                 onChange={(val) => {
@@ -547,9 +547,9 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
                   setProviderDiubah(true);
                   setGalatProvider(null);
                 }}
-                placeholder="-- Bawaan (Semua Provider Penyedia Model) --"
+                placeholder="-- Bawaan (Semua Penyedia Model) --"
                 options={[
-                  { value: '', label: '-- Bawaan (Semua Provider Penyedia Model) --' },
+                  { value: '', label: '-- Bawaan (Semua Penyedia Model) --' },
                   ...providers.map((p) => {
                     const selModel = models.find((m) => m.id === editTargetModelId);
                     const matched = selModel?.providers?.find((mp) => mp.provider_id === p.id);
@@ -567,10 +567,10 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
               />
               {!providerDiubah && (rule?.providers?.length ?? 0) > 1 && (
                 <p className="text-[11px] text-text-muted leading-relaxed">
-                  Aturan ini sedang terikat ke {rule?.providers?.length} provider sekaligus
-                  (diatur lewat panel Provider pada daftar aturan). Pilihan di atas tidak
-                  mengubah ikatan itu kecuali Anda memilih provider di sini — memilih satu
-                  provider akan mengganti seluruh ikatan menjadi provider itu saja.
+                  Aturan ini sedang terikat ke {rule?.providers?.length} penyedia sekaligus
+                  (diatur lewat panel Penyedia pada daftar aturan). Pilihan di atas tidak
+                  mengubah ikatan itu kecuali Anda memilih penyedia di sini — memilih satu
+                  penyedia akan mengganti seluruh ikatan menjadi penyedia itu saja.
                 </p>
               )}
             </div>

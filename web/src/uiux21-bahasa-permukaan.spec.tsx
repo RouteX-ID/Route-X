@@ -30,15 +30,15 @@ import { CreateAPIKeyDrawer } from './components/apikeys/CreateAPIKeyDrawer';
 const baca = (rel: string) => readFileSync(join(process.cwd(), 'src', rel), 'utf8');
 
 describe('B-1085: deskripsi empty-state RoutingRules berbahasa Indonesia', () => {
-  it('"Passthrough"/"Cascade" hilang, "Terusan"/"Kaskade" tampil; "Failover multi-provider" tetap', () => {
+  it('"Passthrough"/"Cascade" hilang, "Terusan"/"Kaskade" tampil; "Failover multi-penyedia" tetap', () => {
     const src = baca('pages/RoutingRules.tsx');
     expect(src).not.toContain('Passthrough langsung 1:1 ke upstream');
     expect(src).not.toContain('Cascade hemat biaya');
     expect(src).toContain(
-      'Konfigurasikan aturan perutean pertama: Terusan langsung 1:1, Failover multi-provider otomatis, atau Kaskade hemat biaya.',
+      'Konfigurasikan aturan perutean pertama: Terusan langsung 1:1, Failover multi-penyedia otomatis, atau Kaskade hemat biaya.',
     );
     // Hanya dua kata yang berubah — sisanya kalimat yang sama.
-    expect(src).toContain('Failover multi-provider otomatis');
+    expect(src).toContain('Failover multi-penyedia otomatis');
   });
 });
 
@@ -53,28 +53,28 @@ describe('B-1091: deskripsi empty-state Providers — "custom" menjadi "kustom"'
 });
 
 describe('B-1092: opsi egress "Direct" telanjang menjadi "Langsung"', () => {
-  it('placeholder + label "Ikuti Provider / Direct (Bawaan)" menjadi "Ikuti Provider / Langsung (Bawaan)" di kedua berkas', () => {
+  it('placeholder + label "Ikuti Provider / Direct (Bawaan)" menjadi "Ikuti Penyedia / Langsung (Bawaan)" di kedua berkas', () => {
     const modal = baca('components/providers/CreateProviderModal.tsx');
     expect(modal).not.toContain('Ikuti Provider / Direct (Bawaan)');
     // Modal: 1 placeholder + 1 label opsi.
-    expect(modal.split('Ikuti Provider / Langsung (Bawaan)').length - 1).toBe(2);
+    expect(modal.split('Ikuti Penyedia / Langsung (Bawaan)').length - 1).toBe(2);
     const kred = baca('components/providers/CredentialsTab.tsx');
     expect(kred).not.toContain('Ikuti Provider / Direct (Bawaan)');
     // CredentialsTab: 3 placeholder + 3 label opsi.
-    expect(kred.split('Ikuti Provider / Langsung (Bawaan)').length - 1).toBe(6);
+    expect(kred.split('Ikuti Penyedia / Langsung (Bawaan)').length - 1).toBe(6);
   });
 
   it('deskripsi opsi CredentialsTab "direct outbound" menjadi "koneksi langsung"', () => {
     const kred = baca('components/providers/CredentialsTab.tsx');
     expect(kred).not.toContain('direct outbound');
     expect(kred).toContain(
-      'Mengikuti konfigurasi bawaan provider atau koneksi langsung',
+      'Mengikuti konfigurasi bawaan penyedia atau koneksi langsung',
     );
   });
 
   it('batas: deskripsi opsi modal yang sudah Indonesia TIDAK berubah', () => {
     const modal = baca('components/providers/CreateProviderModal.tsx');
-    expect(modal).toContain('Koneksi langsung dari server atau pool bawaan provider');
+    expect(modal).toContain('Koneksi langsung dari server atau pool bawaan penyedia');
   });
 });
 
@@ -147,7 +147,7 @@ describe('B-1098: deskripsi empty-state Webhooks — "real-time" menjadi "waktu-
     const src = baca('pages/Webhooks.tsx');
     expect(src).not.toContain('event real-time');
     expect(src).toContain(
-      'Kirim event waktu-nyata (failover provider, pelanggaran kuota, perubahan kredensial) ke endpoint HTTP/HTTPS eksternal secara otomatis.',
+      'Kirim event waktu-nyata (failover penyedia, pelanggaran kuota, perubahan kredensial) ke endpoint HTTP/HTTPS eksternal secara otomatis.',
     );
   });
 });

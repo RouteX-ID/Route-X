@@ -185,7 +185,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
       labelPotretRef.current = 'Kunci Utama';
       const provBaru = {
         name: 'custom-provider',
-        display_name: 'Provider Kustom',
+        display_name: 'Penyedia Kustom',
         kind: 'openai_compatible' as Provider['kind'],
         base_url: 'https://api.openai-proxy.local/v1',
         priority: 100,
@@ -354,8 +354,8 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
 
   // B-488: simpan terblokir selama sumber referensi gagal dimuat.
   const sumberGagalBagian: string[] = [];
-  if (isProvidersError) sumberGagalBagian.push('daftar provider');
-  if (isPoolsError) sumberGagalBagian.push('daftar egress pool');
+  if (isProvidersError) sumberGagalBagian.push('daftar penyedia');
+  if (isPoolsError) sumberGagalBagian.push('daftar pool egress');
   const sumberGagalModal = sumberGagalBagian.length > 0 ? sumberGagalBagian.join(' dan ') : null;
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -588,10 +588,10 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
             isLoading={isSaving}
             disabled={sumberGagalModal != null}
             icon={isAddToPoolMode ? <Plus className="w-4 h-4" aria-hidden="true" /> : <Check className="w-4 h-4" aria-hidden="true" />}
-            title={isAddToPoolMode ? 'Tambahkan akun ke pool provider' : 'Simpan provider baru ke database'}
+            title={isAddToPoolMode ? 'Tambahkan akun ke pool penyedia' : 'Simpan penyedia baru ke basis data'}
             className="min-h-[44px] sm:min-h-[38px] font-semibold"
           >
-            {isAddToPoolMode ? 'Tambahkan ke Pool' : 'Daftarkan Provider'}
+            {isAddToPoolMode ? 'Tambahkan ke Pool' : 'Daftarkan Penyedia'}
           </Button>
         </>
       }
@@ -806,7 +806,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                       id="provider-unique-id"
                       type="text"
                       required
-                      placeholder="nama-provider-unik"
+                      placeholder="nama-penyedia-unik"
                       value={newProv.name}
                       onChange={(e) => setNewProv({ ...newProv, name: e.target.value })}
                       aria-invalid={galatProvider?.field === 'name' ? true : undefined}
@@ -831,7 +831,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                       id="provider-display-name"
                       type="text"
                       required
-                      placeholder="Nama Provider"
+                      placeholder="Nama Penyedia"
                       value={newProv.display_name}
                       onChange={(e) => setNewProv({ ...newProv, display_name: e.target.value })}
                       aria-invalid={galatProvider?.field === 'display_name' ? true : undefined}
@@ -1159,9 +1159,9 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
               id="provider-egress"
               value={selectedEgressPoolId}
               onChange={(val) => setSelectedEgressPoolId(val)}
-              placeholder="Ikuti Provider / Langsung (Bawaan)"
+              placeholder="Ikuti Penyedia / Langsung (Bawaan)"
               options={[
-                { value: '', label: 'Ikuti Provider / Langsung (Bawaan)', description: 'Koneksi langsung dari server atau pool bawaan provider' },
+                { value: '', label: 'Ikuti Penyedia / Langsung (Bawaan)', description: 'Koneksi langsung dari server atau pool bawaan penyedia' },
                 ...egressPools.map((ep) => ({
                   value: ep.id,
                   label: `${ep.name} (${ep.kind.toUpperCase()})`,
@@ -1205,7 +1205,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                       id="adv-provider-name"
                       type="text"
                       required
-                      placeholder="nama-provider-unik"
+                      placeholder="nama-penyedia-unik"
                       value={newProv.name}
                       onChange={(e) => setNewProv({ ...newProv, name: e.target.value })}
                       aria-invalid={galatProvider?.field === 'name' ? true : undefined}

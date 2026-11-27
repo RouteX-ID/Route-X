@@ -126,7 +126,7 @@ export const BudgetCard: React.FC<BudgetCardProps> = ({
           </div>
         </div>
 
-        <div className="mt-3.5 flex items-center justify-between text-xs text-text-muted font-mono pt-2 border-t border-border/40">
+        <div className="mt-3 flex items-center justify-between text-xs text-text-muted font-mono pt-2 border-t border-border/40">
           <div className="flex items-center gap-1.5">
             <span>Ambang:</span>
             <span className="text-text-primary font-medium">{threshold}%</span>

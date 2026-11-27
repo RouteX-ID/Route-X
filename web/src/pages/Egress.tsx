@@ -73,8 +73,8 @@ export const Egress: React.FC = () => {
     setDeletingPoolId(id);
     try {
       const ok = await confirmModal({
-        title: 'Hapus Egress Pool?',
-        message: `Hapus egress pool "${name}"? Upstream provider terkait akan beralih ke koneksi langsung secara otomatis.`,
+        title: 'Hapus Pool Egress?',
+        message: `Hapus pool egress "${name}"? Penyedia upstream terkait akan beralih ke koneksi langsung secara otomatis.`,
         confirmText: 'Ya, Hapus',
         cancelText: 'Batal',
         danger: true,
@@ -82,11 +82,11 @@ export const Egress: React.FC = () => {
       if (!ok) return;
 
       await api.egress.delete(id);
-      toast.success(`Egress pool "${name}" berhasil dihapus.`, 'Egress Dihapus');
+      toast.success(`Pool egress "${name}" berhasil dihapus.`, 'Egress Dihapus');
       void loadPools();
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : String(err);
-      toast.error('Gagal menghapus egress pool: ' + message);
+      toast.error('Gagal menghapus pool egress: ' + message);
     } finally {
       deletingPoolIdRef.current = null;
       setDeletingPoolId(null);
@@ -141,7 +141,7 @@ export const Egress: React.FC = () => {
               size="sm"
               onClick={() => void loadPools()}
               isLoading={isLoading}
-              aria-label="Muat ulang daftar pool egress"
+              aria-label="Muat ulang daftar pool egress" className="min-w-[44px] sm:min-w-0"
               title="Muat ulang daftar pool egress"
             >
               <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
@@ -189,7 +189,7 @@ export const Egress: React.FC = () => {
       {isLoading ? (
         <div className="divide-y divide-border/60 animate-pulse" aria-hidden="true">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="flex items-center gap-3 py-3.5">
+            <div key={i} className="flex items-center gap-3 py-3">
               <div className="w-9 h-9 rounded-md bg-bg-surface-2 shrink-0" />
               <div className="space-y-1.5 flex-1">
                 <div className="h-4 bg-bg-surface-2 rounded w-1/3" />
@@ -214,7 +214,7 @@ export const Egress: React.FC = () => {
       ) : pools.length === 0 ? (
         <EmptyState
           icon={<Network className="w-5 h-5" />}
-          title="Belum Ada Egress Proxy Pool"
+          title="Belum Ada Pool Proxy Egress"
           description="Tambahkan proxy keluar (seperti BrightData, Smartproxy, atau VPS) untuk menyembunyikan IP gateway atau melewati pemblokiran wilayah AI."
           action={
             <Button
@@ -223,7 +223,7 @@ export const Egress: React.FC = () => {
               onClick={() => setIsCreateOpen(true)}
               icon={<Plus className="w-4 h-4" />}
             >
-              Tambah Egress Pool Sekarang
+              Tambah Pool Egress Sekarang
             </Button>
           }
         />

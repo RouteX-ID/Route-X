@@ -198,7 +198,7 @@ export const CircuitBreakersPanel: React.FC<CircuitBreakersPanelProps> = ({
                 )}
               </div>
               <p className="text-xs text-text-secondary mt-0.5 leading-relaxed">
-                Proteksi isolasi otomatis yang mengkarantina provider saat terjadi lonjakan kegagalan dan failover darurat.
+                Proteksi isolasi otomatis yang mengkarantina penyedia saat terjadi lonjakan kegagalan dan failover darurat.
               </p>
             </div>
           </div>
@@ -249,7 +249,7 @@ export const CircuitBreakersPanel: React.FC<CircuitBreakersPanelProps> = ({
               </div>
               <div>
                 <h4 className="text-xs font-bold text-text-primary">
-                  Seluruh Sirkuit Provider Normal (Tertutup)
+                  Seluruh Sirkuit Penyedia Normal (Tertutup)
                 </h4>
                 <p className="text-xs text-text-secondary mt-0.5 leading-relaxed max-w-xl">
                   Proteksi isolasi otomatis aktif. Tidak ada upstream yang mengalami lonjakan kegagalan beruntun atau terisolasi dari perutean model.
@@ -260,7 +260,7 @@ export const CircuitBreakersPanel: React.FC<CircuitBreakersPanelProps> = ({
             {/* 3 Telemetry Chips */}
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 w-full md:w-auto flex-shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-border/40">
               <div className="px-3 py-2 text-center">
-                <span className="text-[11px] text-text-muted block font-sans">Provider Dipantau</span>
+                <span className="text-[11px] text-text-muted block font-sans">Penyedia Dipantau</span>
                 <span className="text-xs font-bold font-mono text-text-primary">
                   {teksHitungKeadaan(
                     keadaanMuat({ memuat: false, gagal: providersGagal, jumlah: providers.length }),
@@ -345,7 +345,7 @@ export const CircuitBreakersPanel: React.FC<CircuitBreakersPanelProps> = ({
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <span className="text-[11px] text-text-muted font-sans uppercase tracking-wider block font-semibold">
-                          Provider Upstream
+                          Penyedia Upstream
                         </span>
                         <h4 className="text-xs font-bold text-text-primary truncate">
                           {providerName}
@@ -360,11 +360,11 @@ export const CircuitBreakersPanel: React.FC<CircuitBreakersPanelProps> = ({
                         {providersGagal && provObj && (
                           <p role="status" className="text-[11px] text-amber-300 flex items-start gap-1.5 mt-0.5">
                             <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-px" aria-hidden="true" />
-                            <span>Nama provider pada kartu ini berasal dari data terakhir yang berhasil dimuat.</span>
+                            <span>Nama penyedia pada kartu ini berasal dari data terakhir yang berhasil dimuat.</span>
                           </p>
                         )}
                         <span className="text-[11px] font-mono text-sky-300 block truncate font-medium">
-                          {b.model || 'Semua Model Provider'}
+                          {b.model || 'Semua Model Penyedia'}
                         </span>
                       </div>
                       <Badge variant={isTrip ? 'error' : isHalf ? 'warn' : 'success'}>

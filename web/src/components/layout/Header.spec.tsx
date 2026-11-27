@@ -126,7 +126,7 @@ describe('Header Component — Glassmorphic SOTA 2026', () => {
       />
     );
 
-    const paletteBtn = screen.getByLabelText(/buka palette perintah cepat \(ctrl\+k atau ⌘k\)/i);
+    const paletteBtn = screen.getByLabelText(/buka palet perintah cepat \(ctrl\+k atau ⌘k\)/i);
     expect(paletteBtn).toBeInTheDocument();
     fireEvent.click(paletteBtn);
     expect(handlePalette).toHaveBeenCalledTimes(1);
@@ -170,7 +170,7 @@ describe('Header Component — Glassmorphic SOTA 2026', () => {
     // tooltip hover; gelembungnya pun menjanjikan ⌘K pada perangkat
     // tanpa papan ketik ⌘. Mengikuti pola spec B-874 (Drawer.spec):
     // gelembung tetap muncul saat hover, tetapi ber-max-sm:hidden.
-    const tombolCari = screen.getByRole('button', { name: 'Buka Palette Perintah Cepat' });
+    const tombolCari = screen.getByRole('button', { name: 'Buka Palet Perintah Cepat' });
     fireEvent.mouseEnter(tombolCari.parentElement!);
     const tooltip = await screen.findByRole('tooltip');
     expect(tooltip).toHaveTextContent('Cari Cepat (⌘K)');

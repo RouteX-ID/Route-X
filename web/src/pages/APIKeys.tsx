@@ -583,7 +583,7 @@ export const APIKeys: React.FC = () => {
               isLoading={isFetching}
               icon={<RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />}
               aria-label="Segarkan daftar kunci API"
-              className="min-h-[44px] sm:min-h-0"
+              className="min-h-[44px] sm:min-h-0 min-w-[44px] sm:min-w-0"
             />
             <Button
               variant="primary"
@@ -646,7 +646,7 @@ export const APIKeys: React.FC = () => {
       {isBudgetsError && (
         <div
           role="alert"
-          className="mb-4 p-3.5 rounded-lg text-xs flex items-start gap-2.5 border bg-amber-500/10 text-amber-300 border-amber-500/30"
+          className="mb-4 p-4 rounded-lg text-xs flex items-start gap-2.5 border bg-amber-500/10 text-amber-300 border-amber-500/30"
         >
           <AlertCircle className="w-4 h-4 shrink-0 text-amber-400 mt-0.5" aria-hidden="true" />
           <div className="flex-1">

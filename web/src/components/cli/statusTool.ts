@@ -5,7 +5,7 @@ import type { CLITool } from '../../types';
 // lewat `updated_at` pada setelan cli:config:<id> — hanya terisi bila
 // konfigurasi tool itu pernah disimpan lewat Route-X.
 //
-// Backend TIDAK membaca target aktual dari file konfigurasi asli tool,
+// Backend TIDAK membaca target aktual dari berkas konfigurasi asli tool,
 // jadi dasbor tidak mengklaim keadaan "terarah ke endpoint lain" dari
 // pindaian biasa: keadaan itu hanya terdeteksi lewat verifikasi sesudah
 // apply (verifikasiHasilApply), saat hasil pindai ulang tidak cocok

@@ -11,7 +11,7 @@ import type { CircuitBreakerStatus, Model, Provider } from '../../types';
 // konfigurasi efektif di panel yang sama sudah digerbang per
 // sumber. Akibatnya saat refetch providers gagal, nama lama
 // tampil definitif tanpa penanda. Spec ini mengunci: nama yang
-// berasal dari daftar providers yang gagal WAJIB berpenanda
+// berasal dari daftar penyedia yang gagal WAJIB berpenanda
 // "data terakhir" per kartu (pola B-674 RuleCard); nama yang
 // jatuh ke id mentah dari sumber breakers sendiri TIDAK
 // berpenanda (id itu bukan data basi).
@@ -57,7 +57,7 @@ const propsDasar = {
   handleResetBreaker: vi.fn(async () => undefined),
 };
 
-describe('CircuitBreakersPanel — nama provider grid digerbang providersGagal (B-680)', () => {
+describe('CircuitBreakersPanel — nama penyedia grid digerbang providersGagal (B-680)', () => {
   it('providersGagal dengan nama dari daftar lama: nama tetap tampil DENGAN penanda data terakhir per kartu', () => {
     render(
       <CircuitBreakersPanel
@@ -69,7 +69,7 @@ describe('CircuitBreakersPanel — nama provider grid digerbang providersGagal (
     );
     expect(screen.getByText('ZetaCloud W33')).toBeInTheDocument();
     expect(
-      screen.getByText(/Nama provider pada kartu ini berasal dari data terakhir yang berhasil dimuat/),
+      screen.getByText(/Nama penyedia pada kartu ini berasal dari data terakhir yang berhasil dimuat/),
     ).toBeInTheDocument();
   });
 
@@ -84,7 +84,7 @@ describe('CircuitBreakersPanel — nama provider grid digerbang providersGagal (
     );
     expect(screen.getByText('ZetaCloud W33')).toBeInTheDocument();
     expect(
-      screen.queryByText(/Nama provider pada kartu ini berasal dari data terakhir/),
+      screen.queryByText(/Nama penyedia pada kartu ini berasal dari data terakhir/),
     ).not.toBeInTheDocument();
   });
 
@@ -99,7 +99,7 @@ describe('CircuitBreakersPanel — nama provider grid digerbang providersGagal (
     );
     expect(screen.getByText('prov-asing-9')).toBeInTheDocument();
     expect(
-      screen.queryByText(/Nama provider pada kartu ini berasal dari data terakhir/),
+      screen.queryByText(/Nama penyedia pada kartu ini berasal dari data terakhir/),
     ).not.toBeInTheDocument();
   });
 });

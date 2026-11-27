@@ -32,8 +32,8 @@ import {
 // - B-991: breakdown Observability: provider → 'Penyedia',
 //   model → 'Model', api_key → 'Kunci API'.
 // - B-992: sakelar Live satu label kanonis per keadaan, keduanya
-//   Indonesia: aktif 'Polling Langsung Aktif', nonaktif
-//   'Polling Langsung Nonaktif' (pola nama-mengikuti-keadaan yang sama
+//   Indonesia: aktif 'Pemantauan Berkala Aktif', nonaktif
+//   'Pemantauan Berkala Nonaktif' (pola nama-mengikuti-keadaan yang sama
 //   seperti sakelar lain; aria-pressed tetap B-966).
 // - B-993: aksi anggaran: block → 'Blokir Permintaan',
 //   warn → 'Peringatan Saja' (kepala label yang sama dengan opsi di
@@ -167,10 +167,10 @@ describe('sensus permukaan B-988..B-996', () => {
     expect(src).not.toContain("{b.replace('_', ' ')}");
   });
 
-  it('B-992: sakelar Polling Langsung memakai satu label kanonis Indonesia di kedua keadaan', () => {
+  it('B-992: sakelar Pemantauan Berkala memakai satu label kanonis Indonesia di kedua keadaan', () => {
     const src = bacaSrc('pages/Requests.tsx');
-    expect(src).toContain("'Polling Langsung Aktif'");
-    expect(src).toContain("'Polling Langsung Nonaktif'");
+    expect(src).toContain("'Pemantauan Berkala Aktif'");
+    expect(src).toContain("'Pemantauan Berkala Nonaktif'");
     expect(src).not.toContain('Live Stream');
   });
 

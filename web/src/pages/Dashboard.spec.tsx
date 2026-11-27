@@ -305,7 +305,7 @@ describe('Dashboard Page — Modularity & Integration Spec', () => {
     expect(screen.getByText('gpt-4o')).toBeInTheDocument();
     expect(screen.getByText('claude-3-5-sonnet')).toBeInTheDocument();
 
-    // 6. Upstream Provider Health Matrix
+    // 6. Penyedia Upstream Health Matrix
     expect(screen.getByText('Status Kesehatan Penyedia Upstream')).toBeInTheDocument();
     expect(screen.getByText('OpenAI Production')).toBeInTheDocument();
     expect(screen.getByText('Claude Anthropic')).toBeInTheDocument();

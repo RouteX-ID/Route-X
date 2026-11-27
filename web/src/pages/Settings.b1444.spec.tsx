@@ -109,14 +109,14 @@ describe('Settings B-1444 — peringatan restore tidak boleh hilang', () => {
     render(<Settings />);
 
     fireEvent.click(await screen.findByRole('button', { name: /Cadangan & Pemulihan/i }));
-    expect(await screen.findByText('Pencadangan & Pemulihan Database (SQL)')).toBeInTheDocument();
+    expect(await screen.findByText('Pencadangan & Pemulihan Basis Data (SQL)')).toBeInTheDocument();
 
     const dummyFile = new File(['-- dump'], 'routex_restore_pb38.sql', { type: 'application/sql' });
     const fileInput = document.getElementById('restore-file-input') as HTMLInputElement;
     fireEvent.change(fileInput, { target: { files: [dummyFile] } });
 
-    fireEvent.click(await screen.findByRole('button', { name: /Mulai Pemulihan Database…/i }));
-    expect(await screen.findByText('Konfirmasi Pemulihan Database')).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: /Mulai Pemulihan Basis Data…/i }));
+    expect(await screen.findByText('Konfirmasi Pemulihan Basis Data')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Ya, Pulihkan Sekarang/i }));
 
     // Kontrol positif: restore benar-benar terpanggil dan selesai.

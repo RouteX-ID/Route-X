@@ -89,8 +89,8 @@ describe('B-1057: label mode/strategi Inggris polos menjadi Bahasa Indonesia', (
     },
     {
       berkas: 'components/routing/RuleCard.tsx',
-      hilang: ['<span>Priority Failover</span>', 'Direct 1:1 Passthrough', 'Providers\n          </Button>'],
-      tampil: ['{LABEL_STRATEGI.priority.label}', 'Terusan Langsung 1:1', 'Provider\n          </Button>'],
+      hilang: ['<span>Priority Failover</span>', 'Direct 1:1 Passthrough', 'Providers\n          </Button>', 'Provider\n          </Button>'],
+      tampil: ['{LABEL_STRATEGI.priority.label}', 'Terusan Langsung 1:1', 'Penyedia\n          </Button>'],
     },
     {
       berkas: 'components/providers/ProviderCard.tsx',
@@ -131,7 +131,7 @@ describe('B-1058: bawaan terprogram modal buat provider berbahasa Indonesia', ()
     expect(src).not.toContain("'Custom Engine'");
     expect(src).not.toContain('proprietary');
     expect(src).toContain("'Kunci Utama'");
-    expect(src).toContain("'Provider Kustom'");
+    expect(src).toContain("'Penyedia Kustom'");
     expect(src).toContain("'Mesin Kustom'");
     expect(src).toContain("'Kompatibel OpenAI'");
   });
@@ -233,7 +233,7 @@ describe('B-1062: label LiveRequestsFeed jujur — klik menavigasi, bukan mengin
   });
 });
 
-describe('B-1065: klik nama provider di RuleProvidersDrawer mengalihkan checkbox', () => {
+describe('B-1065: klik nama penyedia di RuleProvidersDrawer mengalihkan checkbox', () => {
   const buatProvider = (id: string, display_name: string): Provider => ({
     id,
     name: display_name.toLowerCase(),
@@ -267,7 +267,7 @@ describe('B-1065: klik nama provider di RuleProvidersDrawer mengalihkan checkbox
     providers: [],
   };
 
-  it('klik pada teks nama provider mencentang dan membatalkan checkbox-nya', () => {
+  it('klik pada teks nama penyedia mencentang dan membatalkan checkbox-nya', () => {
     render(
       <ToastProvider>
         <RuleProvidersDrawer

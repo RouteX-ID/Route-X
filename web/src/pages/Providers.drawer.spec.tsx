@@ -105,7 +105,7 @@ describe('Providers — drawer berganti provider (B-446/B-448)', () => {
 
     fireEvent.click(
       await screen.findByRole('button', {
-        name: 'Kelola model dan akun provider Provider Alpha',
+        name: 'Kelola model dan akun penyedia Provider Alpha',
       })
     );
     expect(await screen.findByText('model-milik-alpha')).toBeInTheDocument();
@@ -114,7 +114,7 @@ describe('Providers — drawer berganti provider (B-446/B-448)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Tutup' }));
     fireEvent.click(
       await screen.findByRole('button', {
-        name: 'Kelola model dan akun provider Provider Beta',
+        name: 'Kelola model dan akun penyedia Provider Beta',
       })
     );
 
@@ -140,7 +140,7 @@ describe('Providers — kegagalan sesi OAuth masuk keadaan rincian (B-487)', () 
 
     fireEvent.click(
       await screen.findByRole('button', {
-        name: 'Kelola model dan akun provider Provider Alpha',
+        name: 'Kelola model dan akun penyedia Provider Alpha',
       })
     );
 
@@ -151,7 +151,7 @@ describe('Providers — kegagalan sesi OAuth masuk keadaan rincian (B-487)', () 
     // …dan keadaan kosong di tab menyatakan belum dapat dimuat,
     // BUKAN klaim definitif "belum ada kredensial".
     expect(await screen.findByText('Kredensial belum dapat dimuat.')).toBeInTheDocument();
-    expect(screen.queryByText(/Belum ada kredensial API key untuk provider ini/)).toBeNull();
+    expect(screen.queryByText(/Belum ada kredensial API key untuk penyedia ini/)).toBeNull();
     expect(screen.queryByText(/Tambah API Key Pertama/)).toBeNull();
   });
 });
@@ -180,7 +180,7 @@ describe('Providers — disclosure katalog & pola tab drawer (B-859/B-860)', () 
     renderHalaman();
     fireEvent.click(
       await screen.findByRole('button', {
-        name: 'Kelola model dan akun provider Provider Alpha',
+        name: 'Kelola model dan akun penyedia Provider Alpha',
       })
     );
 

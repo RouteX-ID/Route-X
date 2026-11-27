@@ -265,7 +265,7 @@ export const Requests: React.FC = () => {
                   isLiveFeed ? 'bg-emerald-400 ring-2 ring-emerald-400/20' : 'bg-text-muted/60'
                 }`}
               />
-              <span>{isLiveFeed ? 'Polling Langsung Aktif' : 'Polling Langsung Nonaktif'}</span>
+              <span>{isLiveFeed ? 'Pemantauan Berkala Aktif' : 'Pemantauan Berkala Nonaktif'}</span>
             </button>
             <Button
               variant="secondary"
@@ -377,7 +377,7 @@ export const Requests: React.FC = () => {
                 <thead>
                   <tr className="border-b border-border text-text-muted font-medium text-xs bg-bg-surface-2/40">
                     <th className={`${kelasSelIsi} font-semibold`}>Status &amp; ID Permintaan</th>
-                    <th className={`${kelasSelIsi} font-semibold`}>Model &amp; Provider</th>
+                    <th className={`${kelasSelIsi} font-semibold`}>Model &amp; Penyedia</th>
                     <th className={`${kelasSelIsi} font-semibold`}>Token &amp; Biaya</th>
                     <th className={`${kelasSelIsi} font-semibold`}>Durasi &amp; TTFT</th>
                     <th className={`${kelasSelIsi} font-semibold`}>Waktu &amp; Klien</th>

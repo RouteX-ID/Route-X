@@ -1,0 +1,252 @@
+// B-1677 — spec pengunci Paket Gabungan Sisa UI/UX (B-1675 sapuan
+// p-3.5 + input utama Palet Perintah, B-1682 lantai tombol Simpan
+// TTL, B-1645 pencatatan konvensi desktop di standar, B-1670 sapuan
+// kosakata yang jawabannya jelas dari kunci yang sudah ada).
+// Setiap asersi menyatakan perilaku LAMA sudah tiada dan perilaku
+// BARU terkunci pada berkas produksi.
+import { readFileSync, readdirSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+const AKAR = resolve(__dirname);
+const baca = (rel: string) => readFileSync(resolve(AKAR, rel), 'utf8');
+
+function kumpulkanTsx(dir: string, hasil: string[] = []): string[] {
+  for (const entri of readdirSync(dir, { withFileTypes: true })) {
+    const penuh = join(dir, entri.name);
+    if (entri.isDirectory()) {
+      if (entri.name === 'node_modules') continue;
+      kumpulkanTsx(penuh, hasil);
+    } else if (entri.name.endsWith('.tsx') && !entri.name.includes('.spec.')) {
+      hasil.push(penuh);
+    }
+  }
+  return hasil;
+}
+
+describe('B-1677/B-1675: token spasi 3.5 punah dari seluruh pohon produksi', () => {
+  it('tidak ada berkas .tsx produksi yang memakai token spasi tata letak 3.5 (batas token, bukan substring)', () => {
+    // Putaran 2 (tinjauan Neon PR #25): pencocokan substring polos
+    // rawan positif-palsu (mis. kelas posisi sah top-3.5 mengandung
+    // "p-3.5"); pola ini berbatas token dan mencakup seluruh
+    // keluarga spasi tata letak. Padding internal komponen
+    // (px-3.5/py-2.5 pada input & tombol berlantai min-h) BUKAN
+    // spasi tata letak dan sengaja tidak dilarang di sini.
+    const pola =
+      /(?:^|[\s"'`:;])((?:p|pt|pb|pl|pr|py|m|mt|mb|ml|mr|mx|my|gap|gap-x|gap-y|space-x|space-y)-3\.5)(?=$|[\s"'`])/;
+    const langgar: string[] = [];
+    for (const berkas of kumpulkanTsx(AKAR)) {
+      if (pola.test(readFileSync(berkas, 'utf8'))) langgar.push(berkas);
+    }
+    expect(langgar).toEqual([]);
+  });
+
+  it('kotak berbingkai di drawer/modal bernama kini p-4; baris/kartu padat p-3', () => {
+    expect(baca('components/apikeys/CreateAPIKeyDrawer.tsx')).toContain('p-4 rounded-xl bg-bg-surface-2');
+    expect(baca('components/apikeys/CreateAPIKeyDrawer.tsx')).toContain('p-4 rounded-xl bg-accent/5');
+    expect(baca('components/budgets/CreateBudgetDrawer.tsx')).toContain('p-4 rounded-xl bg-accent/5');
+    expect(baca('components/budgets/CreateRateLimitDrawer.tsx')).toContain('p-4 rounded-xl bg-accent/5');
+    expect(baca('components/apikeys/APIKeyRevealModal.tsx')).toContain('p-4 bg-bg-surface-2 rounded-inner');
+    expect(baca('components/apikeys/APIKeyScopeDrawer.tsx')).toContain('justify-between p-3 hover:bg');
+    expect(baca('components/requests/RequestCardMobile.tsx')).toContain('p-3 hover:bg-bg-surface-2/60');
+    expect(baca('components/requests/RequestTableSkeleton.tsx')).toContain('p-3 bg-bg-surface-2/40');
+    expect(baca('components/settings/BackupTab.tsx')).toContain('p-4 rounded-lg text-xs');
+    expect(baca('components/settings/RestoreConfirmModal.tsx')).toContain('p-4 rounded-lg bg-red-500/10');
+  });
+
+  it('input pencarian utama Palet Perintah berlantai 44px di ponsel, 32px di desktop', () => {
+    const s = baca('components/layout/CommandPalette.tsx');
+    expect(s).toContain('input-ringkas flex-1 min-w-0 min-h-[44px] sm:min-h-[32px] py-1');
+    expect(s).not.toContain('min-h-[28px] py-1');
+  });
+});
+
+describe('B-1677/B-1682: tombol ikon Simpan TTL berlantai 44px di ponsel', () => {
+  it('CacheTab: lantai 44px ponsel, 28px desktop untuk tombol Simpan TTL', () => {
+    const s = baca('components/settings/CacheTab.tsx');
+    expect(s).toContain('min-w-[44px] min-h-[44px] sm:min-w-[28px] sm:min-h-[28px]');
+  });
+});
+
+describe('B-1677/B-1670: sapuan kosakata terkunci', () => {
+  it('Header memakai "Palet", bukan "Palette", pada label aria', () => {
+    const s = baca('components/layout/Header.tsx');
+    expect(s).toContain('Buka Palet Perintah Cepat');
+    expect(s).not.toContain('Buka Palette');
+  });
+
+  it('keluarga "Pemulihan Basis Data" menggantikan "Pemulihan Database" di permukaan produksi', () => {
+    for (const rel of [
+      'components/settings/BackupTab.tsx',
+      'components/settings/RestoreConfirmModal.tsx',
+      'components/settings/ResetDataModal.tsx',
+    ]) {
+      const s = baca(rel);
+      expect(s).toContain('Pemulihan Basis Data');
+      expect(s).not.toContain('Pemulihan Database');
+    }
+  });
+
+  it('label Provider yang bernama menjadi Penyedia', () => {
+    expect(baca('pages/Providers.tsx')).toContain('Total Penyedia');
+    expect(baca('pages/Providers.tsx')).toContain('Katalog Preset Penyedia');
+    expect(baca('components/requests/RequestFilterBar.tsx')).toContain('Semua Penyedia');
+    expect(baca('components/routing/RuleCard.tsx')).toContain('Semua Penyedia (Bawaan)');
+    expect(baca('pages/Observability.tsx')).toContain('(Tanpa Penyedia)');
+    expect(baca('components/routing/CircuitBreakersPanel.tsx')).toContain('Seluruh Sirkuit Penyedia Normal');
+    expect(baca('components/routing/CircuitBreakersPanel.tsx')).toContain('Penyedia Dipantau');
+    const label = baca('lib/labelStatus.ts');
+    expect(label).toContain("'Buat Penyedia'");
+    expect(label).toContain("'Tambah Model Penyedia'");
+    expect(label).toContain("provider: 'Penyedia'");
+  });
+
+  it('istilah Inggris lain yang jelas padanannya sudah terganti', () => {
+    expect(baca('pages/Egress.tsx')).toContain('Tambah Pool Egress Sekarang');
+    expect(baca('pages/Egress.tsx')).toContain('Belum Ada Pool Proxy Egress');
+    expect(baca('pages/Budgets.tsx')).toContain('Templat Dev');
+    expect(baca('pages/Requests.tsx')).toContain('Pemantauan Berkala Aktif');
+    expect(baca('components/cli/CLIEnvBanner.tsx')).toContain('berkas konfigurasi');
+    expect(baca('components/cli/CLIEnvBanner.tsx')).toContain('URL Gateway:');
+    expect(baca('components/dashboard/QuickStartGuide.tsx')).toContain('Endpoint OpenAI:');
+    expect(baca('components/dashboard/QuickStartGuide.tsx')).toContain('Endpoint Anthropic:');
+    expect(baca('components/settings/AdvancedSettingsTab.tsx')).toContain('penanda fitur dan batas waktu');
+  });
+});
+
+describe('B-1677 putaran 2: sisa kosakata satu keluarga diselaraskan (tinjauan Neon PR #25)', () => {
+  it('Palet konsisten: dialog palet + batas galat App memakai "Palet Perintah Cepat"', () => {
+    const palet = baca('components/layout/CommandPalette.tsx');
+    expect(palet.split('aria-label="Palet Perintah Cepat"').length - 1).toBe(2);
+    expect(palet).not.toContain('Palette Perintah');
+    expect(baca('App.tsx')).toContain('title="Palet Perintah Cepat"');
+  });
+
+  it('keluarga berkas yang sama tidak menyisakan istilah lama', () => {
+    expect(baca('components/cli/CLIEnvBanner.tsx')).toContain('menjaga berkas');
+    expect(baca('components/settings/RestoreConfirmModal.tsx')).toContain('Target Basis Data:');
+    expect(baca('pages/Egress.tsx')).toContain("title: 'Hapus Pool Egress?'");
+    expect(baca('components/egress/CreateEgressDrawer.tsx')).toContain('title="Tambah Pool Proxy Egress"');
+    expect(baca('components/egress/CreateEgressDrawer.tsx')).toContain('Simpan Pool Egress');
+    expect(baca('components/egress/EditEgressDrawer.tsx')).toContain('title="Ubah Pool Proxy Egress"');
+    expect(baca('components/apikeys/APIKeyScopeDrawer.tsx')).toContain('Cakupan Model & Penyedia yang Diizinkan');
+    expect(baca('components/routing/RuleCard.tsx')).toContain('Penyedia Terpilih');
+    expect(baca('components/routing/CreateRuleDrawer.tsx')).toContain('label="Target Penyedia (Opsional)"');
+    expect(baca('components/routing/EditRuleDrawer.tsx')).toContain('label="Target Penyedia (Opsional)"');
+    expect(baca('pages/Webhooks.tsx')).toContain('(failover penyedia,');
+    expect(baca('pages/Providers.tsx')).toContain('Belum Ada Penyedia Upstream');
+    expect(baca('pages/RoutingRules.tsx')).toContain('Failover multi-penyedia otomatis');
+  });
+
+  it('aria-label memakai "penyedia" pada kartu penyedia dan filter permintaan', () => {
+    const kartu = baca('components/providers/ProviderCard.tsx');
+    expect(kartu).toContain('Buka pengaturan penyedia ');
+    expect(kartu).toContain('Salin Base URL penyedia ');
+    expect(kartu).toContain('Kelola model dan akun penyedia ');
+    const filter = baca('components/requests/RequestFilterBar.tsx');
+    expect(filter).toContain('aria-label="Filter berdasarkan penyedia upstream"');
+  });
+
+  it('tombol ikon-saja dan tab pendek berlebar sentuh 44px di ponsel', () => {
+    expect(baca('pages/Egress.tsx')).toContain('aria-label="Muat ulang daftar pool egress" className="min-w-[44px] sm:min-w-0"');
+    expect(baca('pages/APIKeys.tsx')).toContain('min-w-[44px] sm:min-w-0');
+    expect(baca('components/observability/SystemHealthSection.tsx')).toContain('aria-label="Muat ulang data kesehatan sistem" className="min-w-[44px] sm:min-w-0"');
+    expect(baca('pages/Observability.tsx')).toContain('min-h-[44px] sm:min-h-[30px] min-w-[44px] sm:min-w-0');
+    expect(baca('pages/Observability.tsx')).toContain('min-h-[44px] sm:min-h-[28px] min-w-[44px] sm:min-w-0');
+  });
+});
+
+describe('B-1677 putaran 3: sisa tepat di sebelah baris yang diubah (tinjauan Neon PR #25 putaran 2)', () => {
+  it('keluarga dialog/toast Pool Egress dan tombol Kelola aturan selaras', () => {
+    const egress = baca('pages/Egress.tsx');
+    expect(egress).toContain('Hapus pool egress "${name}"? Penyedia upstream terkait');
+    expect(egress).toContain('Pool egress "${name}" berhasil dihapus.');
+    expect(egress).toContain('Gagal menghapus pool egress: ');
+    const kartu = baca('components/routing/RuleCard.tsx');
+    expect(kartu).toContain('`Kelola penyedia untuk aturan ${rule.name}`');
+  });
+
+  it('drawer cakupan, filter permintaan, dan drawer penyedia memakai "penyedia"', () => {
+    const cakupan = baca('components/apikeys/APIKeyScopeDrawer.tsx');
+    expect(cakupan).toContain('Penyedia: {opt.providerDisplayName}');
+    expect(cakupan).toContain('dari penyedia ${opt.providerDisplayName}');
+    const filter = baca('components/requests/RequestFilterBar.tsx');
+    expect(filter).toContain('placeholder="Pilih penyedia"');
+    expect(filter).toContain('Daftar penyedia gagal dimuat');
+    expect(baca('pages/Requests.tsx')).toContain('>Model &amp; Penyedia<');
+    const perutean = baca('pages/RoutingRules.tsx');
+    expect(perutean).toContain('sumberGagalBagian.push(`penyedia (${providersError})`)');
+    expect(perutean).not.toContain('push(`provider (${providersError})`)');
+    const penyedia = baca('pages/Providers.tsx');
+    expect(penyedia).toContain('Hubungkan penyedia AI pertama Anda');
+    expect(penyedia).toContain('aria-label="Tab Konfigurasi Penyedia"');
+    expect(penyedia).toContain('aria-label="Periksa status kesehatan penyedia"');
+    expect(penyedia).toContain('w-11 h-11 sm:w-9 sm:h-9');
+  });
+});
+
+describe('B-1677 putaran 5: kerangka tabel, galat pemulihan, dan modal tambah penyedia (tinjauan Neon PR #25 putaran 4)', () => {
+  it('tajuk skeleton tabel Permintaan selaras dengan tabel aslinya', () => {
+    expect(baca('components/requests/RequestTableSkeleton.tsx')).toContain('>Model &amp; Penyedia</th>');
+    expect(baca('pages/Requests.tsx')).toContain('>Model &amp; Penyedia<');
+  });
+
+  it('pesan galat pemulihan memakai "basis data" seperti pesan suksesnya', () => {
+    const pengaturan = baca('pages/Settings.tsx');
+    expect(pengaturan).toContain('Basis data berhasil dipulihkan!');
+    expect(pengaturan).not.toContain('Gagal memulihkan database');
+    expect(pengaturan).toContain('Gagal memulihkan basis data: ');
+  });
+
+  it('modal tambah penyedia tidak menyisakan "Provider"/"database" di permukaan terlihat', () => {
+    const modal = baca('components/providers/CreateProviderModal.tsx');
+    expect(modal).toContain("'Daftarkan Penyedia'");
+    expect(modal).toContain("'Simpan penyedia baru ke basis data'");
+    expect(modal).toContain('Ikuti Penyedia / Langsung (Bawaan)');
+    expect(modal).toContain('placeholder="Nama Penyedia"');
+  });
+});
+
+describe('B-1677 putaran 6: label inspektur, keadaan kosong kredensial, mode perutean (tinjauan Neon PR #25 putaran 5)', () => {
+  it('label baris detail Inspektur Permintaan memakai "Penyedia"', () => {
+    expect(baca('components/requests/RequestInspectorModal.tsx')).toContain('>Penyedia</span>');
+  });
+
+  it('keadaan kosong kredensial menyebut "penyedia ini"', () => {
+    expect(baca('components/providers/CredentialsTab.tsx')).toContain('Belum ada kredensial API key untuk penyedia ini.');
+  });
+
+  it('pemilih mode di kedua drawer aturan memakai "Perutean"', () => {
+    expect(baca('components/routing/CreateRuleDrawer.tsx')).toContain('Pilih Mode Perutean');
+    expect(baca('components/routing/EditRuleDrawer.tsx')).toContain('Pilih Mode Perutean');
+  });
+});
+
+describe('B-1677 putaran 7: petunjuk ikatan aturan, cabang kartu pemutus, deskripsi egress kredensial (tinjauan Neon PR #25 putaran 6)', () => {
+  it('petunjuk ikatan EditRuleDrawer merujuk panel Penyedia', () => {
+    const drawer = baca('components/routing/EditRuleDrawer.tsx');
+    expect(drawer).toContain('diatur lewat panel Penyedia pada daftar aturan');
+    expect(drawer).not.toContain('panel Provider pada daftar aturan');
+  });
+
+  it('cabang kartu aktif CircuitBreakersPanel memakai "Penyedia"', () => {
+    const panel = baca('components/routing/CircuitBreakersPanel.tsx');
+    expect(panel).toContain('Penyedia Upstream');
+    expect(panel).toContain('Nama penyedia pada kartu ini berasal dari data terakhir');
+    expect(panel).toContain("'Semua Model Penyedia'");
+  });
+
+  it('deskripsi opsi bawaan #cred-egress konsisten "penyedia"', () => {
+    expect(baca('components/providers/CredentialsTab.tsx')).toContain('Mengikuti konfigurasi bawaan penyedia atau koneksi langsung');
+  });
+});
+
+describe('B-1677/B-1645: konvensi desktop tercatat di standar tata letak', () => {
+  it('docs/standar-tata-letak.md memuat penyimpangan sadar butir 3 dan 4', () => {
+    const s = readFileSync(resolve(AKAR, '../../docs/standar-tata-letak.md'), 'utf8');
+    expect(s).toContain('Tinggi tombol bersama (komponen `Button`) pada desktop');
+    expect(s).toContain('`sm` 30px serta `md` dan `lg` 38px');
+    expect(s).toContain('Padding keadaan kosong (komponen `EmptyState`)');
+    expect(s).toContain('Di luar butir-butir ini, tidak ada penyimpangan yang disetujui.');
+  });
+});

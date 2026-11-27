@@ -360,7 +360,7 @@ export const SystemHealthSection: React.FC<SystemHealthSectionProps> = ({ onNavi
             onClick={() => void loadData()}
             isLoading={isLoading}
             title="Muat ulang data kesehatan sistem"
-            aria-label="Muat ulang data kesehatan sistem"
+            aria-label="Muat ulang data kesehatan sistem" className="min-w-[44px] sm:min-w-0"
             icon={<RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />}
           />
         </div>

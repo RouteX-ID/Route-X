@@ -319,7 +319,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
         </div>
 
         {/* Tab Kode Instan */}
-        <div className="mt-4 pt-3.5 border-t border-border/80">
+        <div className="mt-4 pt-4 border-t border-border/80">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
             <div className="flex items-center gap-2">
               <Code2 className="w-3.5 h-3.5 text-text-secondary" aria-hidden="true" />
@@ -385,7 +385,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
         </div>
 
         {/* Strip Resep Cepat 1-Klik */}
-        <div className="mt-4 pt-3.5 border-t border-border/80">
+        <div className="mt-4 pt-4 border-t border-border/80">
           <div className="flex items-center justify-between mb-3">
             <span className="text-xs font-medium text-text-secondary tracking-wide flex items-center gap-1.5 font-mono">
               <Sparkles className="w-3.5 h-3.5 text-text-muted" aria-hidden="true" />
@@ -500,11 +500,11 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
                 <h3 className="font-medium text-text-primary">1. Parameter Sambungan Gateway</h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 font-mono text-[11px]">
                   <div className="p-2.5 rounded-md bg-bg-surface-1 border border-border">
-                    <span className="text-text-muted block text-[11px]">OpenAI Endpoint:</span>
+                    <span className="text-text-muted block text-[11px]">Endpoint OpenAI:</span>
                     <span className="text-text-primary">{asal}/v1</span>
                   </div>
                   <div className="p-2.5 rounded-md bg-bg-surface-1 border border-border">
-                    <span className="text-text-muted block text-[11px]">Anthropic Endpoint:</span>
+                    <span className="text-text-muted block text-[11px]">Endpoint Anthropic:</span>
                     <span className="text-text-primary">{asal}</span>
                   </div>
                 </div>

@@ -358,7 +358,7 @@ export const RequestInspectorModal: React.FC<RequestInspectorModalProps> = ({
             </div>
           </div>
           <div className="py-1">
-            <span className="text-xs font-medium text-text-muted">Provider</span>
+            <span className="text-xs font-medium text-text-muted">Penyedia</span>
             <div className="mt-1 font-mono text-xs text-text-primary break-all">
               {request.provider_name || request.provider_id || '-'}
             </div>
@@ -424,7 +424,7 @@ export const RequestInspectorModal: React.FC<RequestInspectorModalProps> = ({
 
         {/* Error Message if any */}
         {request.error_message && (
-          <div className="p-3.5 rounded-inner bg-status-error/10 border border-status-error/20 text-status-error text-xs">
+          <div className="p-4 rounded-inner bg-status-error/10 border border-status-error/20 text-status-error text-xs">
             <div className="font-semibold mb-1">Pesan Kesalahan:</div>
             <div className="font-mono">{request.error_message}</div>
           </div>
@@ -538,7 +538,7 @@ export const RequestInspectorModal: React.FC<RequestInspectorModalProps> = ({
               {memuat ? (
                 <p className="text-xs text-text-muted">Memuat…</p>
               ) : !reqHeadersAda && !resHeadersAda ? (
-                <div className="flex items-start gap-2.5 p-3.5 rounded-inner bg-bg-surface-2/40 border border-border text-xs text-text-secondary">
+                <div className="flex items-start gap-2.5 p-4 rounded-inner bg-bg-surface-2/40 border border-border text-xs text-text-secondary">
                   <Info className="w-4 h-4 text-text-muted shrink-0 mt-px" aria-hidden="true" />
                   <p>
                     Header tidak disimpan untuk request ini. Header
@@ -553,7 +553,7 @@ export const RequestInspectorModal: React.FC<RequestInspectorModalProps> = ({
                   <div>
                     <span className="text-text-muted font-semibold block mb-1.5">Header Permintaan:</span>
                     {reqHeadersAda ? (
-                      <pre className="p-3.5 bg-bg-surface-1 rounded-inner border border-border/80 font-mono text-[11px] overflow-x-auto max-h-48 whitespace-pre-wrap text-text-primary">
+                      <pre className="p-4 bg-bg-surface-1 rounded-inner border border-border/80 font-mono text-[11px] overflow-x-auto max-h-48 whitespace-pre-wrap text-text-primary">
                         {reqHeadersFormatted}
                       </pre>
                     ) : (
@@ -565,7 +565,7 @@ export const RequestInspectorModal: React.FC<RequestInspectorModalProps> = ({
                   <div>
                     <span className="text-text-muted font-semibold block mb-1.5">Header Respons:</span>
                     {resHeadersAda ? (
-                      <pre className="p-3.5 bg-bg-surface-1 rounded-inner border border-border/80 font-mono text-[11px] overflow-x-auto max-h-48 whitespace-pre-wrap text-text-primary">
+                      <pre className="p-4 bg-bg-surface-1 rounded-inner border border-border/80 font-mono text-[11px] overflow-x-auto max-h-48 whitespace-pre-wrap text-text-primary">
                         {resHeadersFormatted}
                       </pre>
                     ) : (
@@ -593,7 +593,7 @@ export const RequestInspectorModal: React.FC<RequestInspectorModalProps> = ({
                   {isCurlCopied ? 'cURL Tersalin' : 'Salin cURL'}
                 </Button>
               </div>
-              <pre className="p-3.5 bg-bg-surface-1 rounded-inner border border-border/80 font-mono text-[11px] overflow-x-auto max-h-56 whitespace-pre-wrap text-emerald-300">
+              <pre className="p-4 bg-bg-surface-1 rounded-inner border border-border/80 font-mono text-[11px] overflow-x-auto max-h-56 whitespace-pre-wrap text-emerald-300">
                 {generateCurlCommand(request, payload)}
               </pre>
             </div>
@@ -618,13 +618,13 @@ export const RequestInspectorModal: React.FC<RequestInspectorModalProps> = ({
                 )}
                 <div>
                   <span className="text-text-muted block mb-1 font-medium">Body Permintaan:</span>
-                  <pre className="p-3.5 bg-bg-surface-1 rounded-inner border border-border/80 font-mono text-[11px] overflow-x-auto max-h-48 whitespace-pre-wrap text-text-primary">
+                  <pre className="p-4 bg-bg-surface-1 rounded-inner border border-border/80 font-mono text-[11px] overflow-x-auto max-h-48 whitespace-pre-wrap text-text-primary">
                     {highlightJson(requestFormatted)}
                   </pre>
                 </div>
                 <div>
                   <span className="text-text-muted block mb-1 font-medium">Body Respons:</span>
-                  <pre className="p-3.5 bg-bg-surface-1 rounded-inner border border-border/80 font-mono text-[11px] overflow-x-auto max-h-48 whitespace-pre-wrap text-text-primary">
+                  <pre className="p-4 bg-bg-surface-1 rounded-inner border border-border/80 font-mono text-[11px] overflow-x-auto max-h-48 whitespace-pre-wrap text-text-primary">
                     {highlightJson(responseFormatted)}
                   </pre>
                 </div>
@@ -638,7 +638,7 @@ export const RequestInspectorModal: React.FC<RequestInspectorModalProps> = ({
               // (Teks era B-078 yang menyatakan Route-X tidak merekam
               // body sudah tidak benar sejak B-1250 tersambung;
               // diluruskan Putaran #57.)
-              <div className="flex items-start gap-2.5 p-3.5 rounded-inner bg-bg-surface-2/40 border border-border text-xs text-text-secondary">
+              <div className="flex items-start gap-2.5 p-4 rounded-inner bg-bg-surface-2/40 border border-border text-xs text-text-secondary">
                 <Info className="w-4 h-4 text-text-muted shrink-0 mt-px" aria-hidden="true" />
                 <p>
                   Payload request tidak disimpan untuk request ini. Body

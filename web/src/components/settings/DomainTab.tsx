@@ -82,7 +82,7 @@ export const DomainTab: React.FC<DomainTabProps> = ({
       }) === 'gagal' && (
         <div
           role="alert"
-          className="mt-4 p-3.5 rounded-lg text-xs flex items-start gap-2.5 border bg-red-500/10 text-red-300 border-red-500/30"
+          className="mt-4 p-4 rounded-lg text-xs flex items-start gap-2.5 border bg-red-500/10 text-red-300 border-red-500/30"
         >
           <AlertCircle className="w-4 h-4 shrink-0 text-red-400 mt-0.5" />
           <div className="flex-1">
@@ -105,7 +105,7 @@ export const DomainTab: React.FC<DomainTabProps> = ({
       {domainConfig != null && domainError != null && (
         <div
           role="status"
-          className="mt-4 p-3.5 rounded-lg text-xs flex items-start gap-2.5 border bg-amber-500/10 text-amber-300 border-amber-500/30"
+          className="mt-4 p-4 rounded-lg text-xs flex items-start gap-2.5 border bg-amber-500/10 text-amber-300 border-amber-500/30"
         >
           <AlertCircle className="w-4 h-4 shrink-0 text-amber-400 mt-0.5" />
           <div className="flex-1">
@@ -124,7 +124,7 @@ export const DomainTab: React.FC<DomainTabProps> = ({
           id="domain-feedback"
           role={domainFeedback.type === 'error' ? 'alert' : 'status'}
           aria-live="polite"
-          className={`mt-4 p-3.5 rounded-lg text-xs flex items-start gap-2.5 border ${
+          className={`mt-4 p-4 rounded-lg text-xs flex items-start gap-2.5 border ${
             domainFeedback.type === 'success'
               ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30'
               : domainFeedback.type === 'error'

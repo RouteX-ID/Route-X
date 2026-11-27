@@ -6,7 +6,7 @@ import { KNOWN_PROVIDERS } from './ProviderIcons';
 import type { api as ApiClient } from '../../api/client';
 
 // B-488: modal buat provider menerima gerbang galat sumbernya —
-// saat daftar provider/pool gagal dimuat, modal tidak boleh
+// saat daftar penyedia/pool gagal dimuat, modal tidak boleh
 // bekerja atas daftar kosong-palsu (validasi nama ganda dan
 // pencocokan pool belum terukur): banner tampil dan simpan mati.
 
@@ -47,22 +47,22 @@ function renderModal(tambahan: Partial<React.ComponentProps<typeof CreateProvide
 }
 
 describe('CreateProviderModal — gerbang galat sumber (B-488)', () => {
-  it('daftar provider gagal → banner belum-terukur tampil dan simpan nonaktif', () => {
+  it('daftar penyedia gagal → banner belum-terukur tampil dan simpan nonaktif', () => {
     renderModal({ isProvidersError: true });
     expect(screen.getByText(/pemeriksaan nama ganda dan pilihan pool di bawah belum terukur/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Daftarkan Provider/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Daftarkan Penyedia/ })).toBeDisabled();
   });
 
   it('daftar pool gagal → simpan nonaktif juga', () => {
     renderModal({ isPoolsError: true });
-    expect(screen.getByText(/daftar egress pool/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Daftarkan Provider/ })).toBeDisabled();
+    expect(screen.getByText(/daftar pool egress/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Daftarkan Penyedia/ })).toBeDisabled();
   });
 
   it('kedua sumber sehat → tidak ada banner dan simpan aktif', () => {
     renderModal();
     expect(screen.queryByText(/belum terukur, bukan daftar kosong/)).toBeNull();
-    expect(screen.getByRole('button', { name: /Daftarkan Provider/ })).not.toBeDisabled();
+    expect(screen.getByRole('button', { name: /Daftarkan Penyedia/ })).not.toBeDisabled();
   });
 });
 
@@ -178,7 +178,7 @@ describe('CreateProviderModal — galat inline per field (B-945)', () => {
     // Modal tanpa preset mengisi awal 'custom-provider' — kosongkan
     // dulu agar validasi nama yang terpicu.
     fireEvent.change(nama, { target: { value: '' } });
-    fireEvent.click(screen.getByRole('button', { name: /Daftarkan Provider/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Daftarkan Penyedia/ }));
     const galat = await screen.findByText('Nama teknis provider wajib diisi.');
     expect(galat.id).toBe('provider-unique-id-galat');
     expect(galat).toHaveAttribute('role', 'alert');
@@ -192,7 +192,7 @@ describe('CreateProviderModal — galat inline per field (B-945)', () => {
     fireEvent.change(screen.getByLabelText(/Nama Tampilan/), { target: { value: 'Provider Uji' } });
     const baseUrl = screen.getByLabelText(/Base URL/);
     fireEvent.change(baseUrl, { target: { value: 'bukan url' } });
-    fireEvent.click(screen.getByRole('button', { name: /Daftarkan Provider/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Daftarkan Penyedia/ }));
     const galat = await screen.findByText(/bukan URL yang valid/);
     expect(galat.id).toBe('provider-base-url-galat');
     expect(galat).toHaveAttribute('role', 'alert');

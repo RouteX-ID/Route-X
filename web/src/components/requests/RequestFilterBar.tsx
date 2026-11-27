@@ -137,7 +137,7 @@ export const RequestFilterBar: React.FC<RequestFilterBarProps> = ({
             value={search}
             onChange={(e) => onSearchChange(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && onSearchSubmit?.()}
-            aria-label="Cari permintaan berdasarkan ID permintaan, model yang diminta, atau nama provider"
+            aria-label="Cari permintaan berdasarkan ID permintaan, model yang diminta, atau nama penyedia"
             className="input-ringkas w-full min-h-[34px] sm:min-h-[36px] pl-9 pr-8 py-2 bg-bg-surface-2 border border-border rounded-nav text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent transition-colors"
           />
           {search && (
@@ -198,23 +198,23 @@ export const RequestFilterBar: React.FC<RequestFilterBarProps> = ({
                 value={providerFilter}
                 onChange={onProviderFilterChange}
                 options={[
-                  { value: '', label: 'Semua Provider' },
+                  { value: '', label: 'Semua Penyedia' },
                   ...providers.map((p) => ({ value: p.id, label: p.name })),
                   // B-1654(b): keterangan galat ikut tampil DI DALAM
                   // daftar (opsi nonaktif) — di ponsel span alert di
                   // samping tertutup backdrop bottom sheet.
                   ...(providersError
-                    ? [{ value: '__galat_provider', label: 'Daftar provider gagal dimuat', disabled: true }]
+                    ? [{ value: '__galat_provider', label: 'Daftar penyedia gagal dimuat', disabled: true }]
                     : []),
                 ]}
-                placeholder="Pilih provider"
-                aria-label="Filter berdasarkan upstream provider"
+                placeholder="Pilih penyedia"
+                aria-label="Filter berdasarkan penyedia upstream"
                 aria-describedby={providersError ? idGalatProvider : undefined}
               />
             </div>
             {providersError && (
               <span id={idGalatProvider} role="alert" className="text-[11px] text-red-400">
-                Daftar provider gagal dimuat
+                Daftar penyedia gagal dimuat
               </span>
             )}
           </div>

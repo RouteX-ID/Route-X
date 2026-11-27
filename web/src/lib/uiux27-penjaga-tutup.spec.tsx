@@ -391,7 +391,7 @@ describe('B-1235 — APIKeyScopeDrawer (state di halaman APIKeys)', () => {
       await screen.findByRole('button', { name: 'Konfigurasi cakupan model untuk Kunci Uji' }),
     );
     const kotak = await screen.findByRole('checkbox', {
-      name: 'Pilih model Intern S2 dari provider Intern-AI',
+      name: 'Pilih model Intern S2 dari penyedia Intern-AI',
     });
     await waitFor(() => {
       expect(kotak).toBeChecked();
@@ -415,10 +415,10 @@ describe('B-1235 — APIKeyScopeDrawer (state di halaman APIKeys)', () => {
     });
     // Drawer tidak ditutup: checkbox cakupan masih terender.
     expect(
-      screen.getByRole('checkbox', { name: 'Pilih model Intern S2 dari provider Intern-AI' }),
+      screen.getByRole('checkbox', { name: 'Pilih model Intern S2 dari penyedia Intern-AI' }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('checkbox', { name: 'Pilih model Intern S2 dari provider Intern-AI' }),
+      screen.getByRole('checkbox', { name: 'Pilih model Intern S2 dari penyedia Intern-AI' }),
     ).not.toBeChecked();
   });
 
@@ -431,7 +431,7 @@ describe('B-1235 — APIKeyScopeDrawer (state di halaman APIKeys)', () => {
     await waitFor(() => {
       expect(
         screen.queryByRole('checkbox', {
-          name: 'Pilih model Intern S2 dari provider Intern-AI',
+          name: 'Pilih model Intern S2 dari penyedia Intern-AI',
         }),
       ).toBeNull();
     });
@@ -446,7 +446,7 @@ describe('B-1235 — APIKeyScopeDrawer (state di halaman APIKeys)', () => {
     await waitFor(() => {
       expect(
         screen.queryByRole('checkbox', {
-          name: 'Pilih model Intern S2 dari provider Intern-AI',
+          name: 'Pilih model Intern S2 dari penyedia Intern-AI',
         }),
       ).toBeNull();
     });

@@ -499,7 +499,7 @@ describe('B-1613 CreateRuleDrawer — judul toast validasi & simpan terblokir', 
 
     fireEvent.click(await screen.findByLabelText(/Target Model/));
     fireEvent.click(await screen.findByRole('option', { name: /Model Tanpa Provider/ }));
-    fireEvent.click(screen.getByLabelText(/Target Provider/));
+    fireEvent.click(screen.getByLabelText(/Target Penyedia/));
     fireEvent.click(await screen.findByRole('option', { name: /Provider X/ }));
     fireEvent.click(screen.getByRole('button', { name: /Simpan Aturan/ }));
 
@@ -559,7 +559,7 @@ describe('B-1613 CreateRuleDrawer — judul toast validasi & simpan terblokir', 
 });
 
 describe('B-1613 EditRuleDrawer — judul toast validasi & simpan terblokir', () => {
-  it('simpan terblokir sumberGagal=provider → judul "Daftar Gagal Dimuat"', async () => {
+  it('simpan terblokir sumberGagal=penyedia → judul "Daftar Gagal Dimuat"', async () => {
     // Tombol simpan NONAKTIF saat sumberGagal — penjaga dicapai lewat
     // submit formulir, sama seperti CreateRuleDrawer di atas.
     render(
@@ -570,7 +570,7 @@ describe('B-1613 EditRuleDrawer — judul toast validasi & simpan terblokir', ()
         models={[MODEL]}
         providers={PROVIDERS}
         onSuccess={vi.fn()}
-        sumberGagal="provider"
+        sumberGagal="penyedia"
       />
     );
 
@@ -581,7 +581,7 @@ describe('B-1613 EditRuleDrawer — judul toast validasi & simpan terblokir', ()
     fireEvent.submit(form as HTMLFormElement);
 
     expect(toastMock.error).toHaveBeenCalledWith(
-      expect.stringContaining('daftar provider gagal dimuat'),
+      expect.stringContaining('daftar penyedia gagal dimuat'),
       'Daftar Gagal Dimuat'
     );
   });
@@ -621,7 +621,7 @@ describe('B-1613 EditRuleDrawer — judul toast validasi & simpan terblokir', ()
       />
     );
 
-    fireEvent.click(await screen.findByLabelText(/Target Provider/));
+    fireEvent.click(await screen.findByLabelText(/Target Penyedia/));
     fireEvent.click(await screen.findByRole('option', { name: /Provider B/ }));
     fireEvent.click(screen.getByRole('button', { name: /simpan perubahan/i }));
 

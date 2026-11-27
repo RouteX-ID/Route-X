@@ -105,7 +105,7 @@ describe('RuleProvidersDrawer — label bobot terasosiasi ke input (B-846, mengu
 });
 
 // B-910 (Putaran Bersih UI/UX #12): checkbox pilih provider sebelumnya
-// tanpa label/aria-label sama sekali — nama provider hanya <span>
+// tanpa label/aria-label sama sekali — nama penyedia hanya <span>
 // saudara di luar label primitif, sehingga nama aksesibel checkbox
 // kosong. Kini bernama per provider mengikuti preseden
 // APIKeyScopeDrawer ("Pilih model … dari provider …").

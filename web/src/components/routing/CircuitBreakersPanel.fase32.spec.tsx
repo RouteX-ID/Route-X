@@ -80,7 +80,7 @@ describe('CircuitBreakersPanel — penanda per sumber data breakers (B-673)', ()
       />,
     );
     expect(screen.getByText(/Status sirkuit tidak tersedia/)).toBeInTheDocument();
-    expect(screen.queryByText(/Seluruh Sirkuit Provider Normal/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Seluruh Sirkuit Penyedia Normal/)).not.toBeInTheDocument();
   });
 
   it('tanpa galat: tak ada penanda dan Reset aktif (perilaku segar tidak berubah)', () => {

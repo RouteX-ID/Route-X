@@ -108,7 +108,7 @@ describe('Providers — ringkasan pool & penanda terpotong', () => {
   it('B-086: klik saklar kartu memanggil toggle resmi dengan enabled eksplisit false', async () => {
     renderHalaman();
     const saklar = await screen.findByRole('switch', {
-      name: 'Nonaktifkan provider OpenAI Production',
+      name: 'Nonaktifkan penyedia OpenAI Production',
     });
     fireEvent.click(saklar);
     await waitFor(() => {
@@ -120,7 +120,7 @@ describe('Providers — ringkasan pool & penanda terpotong', () => {
     mockToggleProvider.mockRejectedValue(new Error('server menolak toggle'));
     renderHalaman();
     const saklar = await screen.findByRole('switch', {
-      name: 'Nonaktifkan provider OpenAI Production',
+      name: 'Nonaktifkan penyedia OpenAI Production',
     });
     fireEvent.click(saklar);
     expect(
