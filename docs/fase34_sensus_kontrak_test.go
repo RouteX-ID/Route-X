@@ -311,6 +311,10 @@ var klasifikasiNullablePOST = map[string]map[string]bool{
 		"name": false, "url": false, "events": false,
 		"secret": false, "enabled": true, "max_retries": true,
 		"timeout_ms": true,
+		// Preset tujuan (migrasi 0032): kind string polos (kosong =
+		// generic), config RawMessage (absen = {}), bot_token string
+		// polos — ketiganya nilai biasa, bukan penunjuk nullable.
+		"kind": false, "config": false, "bot_token": false,
 	},
 	// POST cli/configure: semua nilai polos.
 	"CLIConfigureRequestDTO": {
@@ -690,6 +694,14 @@ var klasifikasiEnum = map[string]map[string][]string{
 		// webhooks.KnownEvents (WAJIB sama dengan CHECK
 		// webhooks_events_known migrasi 0008).
 		"events[]": {"*", "request.completed", "request.failed", "provider.unhealthy", "provider.recovered", "circuit.opened", "circuit.closed", "budget.threshold", "budget.exceeded", "ratelimit.exceeded", "content.blocked", "api_key.created", "api_key.revoked", "ban.created"},
+		// webhooks.ValidKind (WAJIB sama dengan CHECK
+		// webhooks_kind_valid migrasi 0032).
+		"kind": {"generic", "discord", "telegram", "slack"},
+	},
+	"WebhookDTO": {
+		// Sumber penegak yang sama dengan CreateWebhookRequest.kind:
+		// webhooks.ValidKind + CHECK webhooks_kind_valid migrasi 0032.
+		"kind": {"generic", "discord", "telegram", "slack"},
 	},
 	"UpdateWebhookRequest": {
 		"events[]": {"*", "request.completed", "request.failed", "provider.unhealthy", "provider.recovered", "circuit.opened", "circuit.closed", "budget.threshold", "budget.exceeded", "ratelimit.exceeded", "content.blocked", "api_key.created", "api_key.revoked", "ban.created"},

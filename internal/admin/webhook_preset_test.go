@@ -1,0 +1,230 @@
+package admin
+
+import (
+	"encoding/json"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync/atomic"
+	"testing"
+
+	"github.com/NexGen-X/Route-X/internal/security"
+	"github.com/NexGen-X/Route-X/internal/webhooks"
+)
+
+const tokenBotUjiAdmin = "123456789:AAE_abcdefghijklmnopqrstuvwxyz0123456789"
+
+// TestAdminPresetCreateDTO membuktikan permukaan HTTP fitur preset:
+// buat telegram tanpa secret (dibangkitkan server), DTO memuat kind,
+// config, dan url_display tersamar yang TIDAK membocorkan token bot.
+func TestAdminPresetCreateDTO(t *testing.T) {
+	env := setupTestEnv(t)
+	c := env.newClient(t)
+	c.login("superadmin@routex.internal", testPassword)
+
+	const jalur = "/api/admin/automation/webhooks"
+
+	res, respBody := c.do(http.MethodPost, jalur, map[string]any{
+		"name":      "preset-telegram-http",
+		"kind":      "telegram",
+		"bot_token": tokenBotUjiAdmin,
+		"config":    map[string]any{"chat_id": "-1001234567890"},
+		"events":    []string{"provider.unhealthy"},
+	}, true)
+	if res.StatusCode != http.StatusCreated {
+		t.Fatalf("buat webhook telegram: status %d, body %s", res.StatusCode, respBody)
+	}
+	var dto WebhookDTO
+	if err := json.Unmarshal(respBody, &dto); err != nil {
+		t.Fatalf("parse DTO: %v", err)
+	}
+	if dto.Kind != "telegram" {
+		t.Errorf("DTO kind = %q, mau telegram", dto.Kind)
+	}
+	if dto.URL != webhooks.SusunURLTelegram(tokenBotUjiAdmin) {
+		t.Errorf("DTO url harus URL tersusun backend, dapat %q", dto.URL)
+	}
+	if strings.Contains(dto.URLDisplay, "AAE_") || !strings.Contains(dto.URLDisplay, "TERSEMBUNYI") {
+		t.Errorf("url_display harus menyamarkan token bot, dapat %q", dto.URLDisplay)
+	}
+	var cfg map[string]any
+	if err := json.Unmarshal(dto.Config, &cfg); err != nil || cfg["chat_id"] != "-1001234567890" {
+		t.Errorf("DTO config salah: %s", dto.Config)
+	}
+	if dto.MaskedHint == "" {
+		t.Errorf("masked_hint harus ada — secret preset dibangkitkan server")
+	}
+
+	// Discord tanpa secret juga diterima.
+	res, respBody = c.do(http.MethodPost, jalur, map[string]any{
+		"name":   "preset-discord-http",
+		"kind":   "discord",
+		"url":    "https://discord.com/api/webhooks/123456789012345678/token-rahasia",
+		"events": []string{"budget.exceeded"},
+	}, true)
+	if res.StatusCode != http.StatusCreated {
+		t.Fatalf("buat webhook discord: status %d, body %s", res.StatusCode, respBody)
+	}
+	dto = WebhookDTO{}
+	if err := json.Unmarshal(respBody, &dto); err != nil || dto.Kind != "discord" {
+		t.Errorf("DTO discord salah: %s", respBody)
+	}
+	if strings.Contains(dto.URLDisplay, "token-rahasia") {
+		t.Errorf("url_display membocorkan token discord: %q", dto.URLDisplay)
+	}
+}
+
+// TestAdminPresetValidasiHTTP membuktikan 400 per field untuk masukan
+// preset yang tidak sah (pola V-WH-03 di permukaan baru).
+func TestAdminPresetValidasiHTTP(t *testing.T) {
+	env := setupTestEnv(t)
+	c := env.newClient(t)
+	c.login("superadmin@routex.internal", testPassword)
+
+	const jalur = "/api/admin/automation/webhooks"
+	kasus := []struct {
+		nama string
+		body map[string]any
+		kode string
+	}{
+		{"kind asing", map[string]any{"name": "x1", "kind": "myspace", "url": "https://example.com/h", "events": []string{"*"}, "secret": "whsec_rahasia_uji_preset"}, "invalid_kind"},
+		{"telegram token rusak", map[string]any{"name": "x2", "kind": "telegram", "bot_token": "abc", "config": map[string]any{"chat_id": "1"}, "events": []string{"*"}}, "invalid_bot_token"},
+		{"telegram tanpa chat_id", map[string]any{"name": "x3", "kind": "telegram", "bot_token": tokenBotUjiAdmin, "config": map[string]any{}, "events": []string{"*"}}, "invalid_config"},
+		{"discord host asing", map[string]any{"name": "x4", "kind": "discord", "url": "https://example.com/api/webhooks/1/2", "events": []string{"*"}}, "invalid_url"},
+		{"generic membawa token", map[string]any{"name": "x5", "kind": "generic", "bot_token": tokenBotUjiAdmin, "url": "https://example.com/h", "events": []string{"*"}, "secret": "whsec_rahasia_uji_preset"}, "invalid_bot_token"},
+	}
+	for _, k := range kasus {
+		t.Run(k.nama, func(t *testing.T) {
+			res, respBody := c.do(http.MethodPost, jalur, k.body, true)
+			if res.StatusCode != http.StatusBadRequest {
+				t.Fatalf("status = %d, mau 400 (body: %s)", res.StatusCode, respBody)
+			}
+			if !strings.Contains(string(respBody), k.kode) {
+				t.Errorf("body tidak memuat kode %q: %s", k.kode, respBody)
+			}
+		})
+	}
+}
+
+// TestAdminPresetUpdateConfig membuktikan ubah config + rotasi token
+// lewat PUT, termasuk penjaga no_changes untuk config yang sama persis.
+func TestAdminPresetUpdateConfig(t *testing.T) {
+	env := setupTestEnv(t)
+	c := env.newClient(t)
+	c.login("superadmin@routex.internal", testPassword)
+
+	const jalur = "/api/admin/automation/webhooks"
+	res, respBody := c.do(http.MethodPost, jalur, map[string]any{
+		"name":      "preset-telegram-ubah-http",
+		"kind":      "telegram",
+		"bot_token": tokenBotUjiAdmin,
+		"config":    map[string]any{"chat_id": "111"},
+		"events":    []string{"provider.unhealthy"},
+	}, true)
+	if res.StatusCode != http.StatusCreated {
+		t.Fatalf("buat webhook telegram: status %d, body %s", res.StatusCode, respBody)
+	}
+	var dto WebhookDTO
+	if err := json.Unmarshal(respBody, &dto); err != nil {
+		t.Fatalf("parse DTO: %v", err)
+	}
+	jalurID := jalur + "/" + dto.ID
+
+	// Config yang sama persis → 400 no_changes (B-469 berlaku juga di sini).
+	res, respBody = c.do(http.MethodPut, jalurID, map[string]any{
+		"config": map[string]any{"chat_id": "111"},
+	}, true)
+	if res.StatusCode != http.StatusBadRequest || !strings.Contains(string(respBody), "no_changes") {
+		t.Errorf("config sama harus no_changes 400, dapat %d: %s", res.StatusCode, respBody)
+	}
+
+	// Config baru → 200 dan tersimpan.
+	res, respBody = c.do(http.MethodPut, jalurID, map[string]any{
+		"config": map[string]any{"chat_id": "@kanalpublik"},
+	}, true)
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("ubah config: status %d, body %s", res.StatusCode, respBody)
+	}
+	dto = WebhookDTO{}
+	if err := json.Unmarshal(respBody, &dto); err != nil {
+		t.Fatalf("parse DTO ubah: %v", err)
+	}
+	var cfg map[string]any
+	if err := json.Unmarshal(dto.Config, &cfg); err != nil || cfg["chat_id"] != "@kanalpublik" {
+		t.Errorf("config sesudah ubah salah: %s", dto.Config)
+	}
+
+	// Rotasi token → URL tersusun ulang.
+	tokenBaru := "987654321:AAE_abcdefghijklmnopqrstuvwxyz0123456789"
+	res, respBody = c.do(http.MethodPut, jalurID, map[string]any{"bot_token": tokenBaru}, true)
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("rotasi token: status %d, body %s", res.StatusCode, respBody)
+	}
+	dto = WebhookDTO{}
+	if err := json.Unmarshal(respBody, &dto); err != nil {
+		t.Fatalf("parse DTO rotasi: %v", err)
+	}
+	if dto.URL != webhooks.SusunURLTelegram(tokenBaru) {
+		t.Errorf("URL sesudah rotasi salah: %q", dto.URL)
+	}
+}
+
+// TestAdminPresetTestDraft membuktikan uji kirim dari draf formulir:
+// draf generic terkirim ke penerima tanpa baris DB dibuat, dan draf
+// preset yang tidak sah ditolak 400 sebelum jaringan disentuh.
+func TestAdminPresetTestDraft(t *testing.T) {
+	env := setupTestEnv(t)
+	c := env.newClient(t)
+	c.login("superadmin@routex.internal", testPassword)
+
+	var terkirim atomic.Int32
+	var bodyTerakhir atomic.Value
+	penerima := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		terkirim.Add(1)
+		b, _ := io.ReadAll(r.Body)
+		bodyTerakhir.Store(string(b))
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer penerima.Close()
+
+	kebijakanUji := security.SSRFPolicy{AllowHTTP: true, AllowPrivate: true}
+	env.handlers.dispatcher = webhooks.NewDispatcher(webhooks.NewRepo(env.pool), env.cipher, nil,
+		kebijakanUji, slog.New(slog.NewTextHandler(io.Discard, nil)))
+
+	const jalurDraf = "/api/admin/automation/webhooks/test-draft"
+	res, respBody := c.do(http.MethodPost, jalurDraf, map[string]any{
+		"kind":   "generic",
+		"url":    penerima.URL + "/hooks",
+		"secret": "whsec_rahasia_uji_draf",
+		"events": []string{"provider.unhealthy"},
+	}, true)
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("uji draf generic: status %d, body %s", res.StatusCode, respBody)
+	}
+	var ping WebhookPingResponse
+	if err := json.Unmarshal(respBody, &ping); err != nil || ping.Status != "ok" {
+		t.Fatalf("respons draf salah: %s", respBody)
+	}
+	if n := terkirim.Load(); n != 1 {
+		t.Fatalf("penerima menerima %d ping draf, mau 1", n)
+	}
+	if b, _ := bodyTerakhir.Load().(string); !strings.Contains(b, "ping.test") {
+		t.Errorf("body draf harus payload ping.test, dapat %q", b)
+	}
+
+	// Draf telegram token rusak → 400 invalid_bot_token, jaringan utuh.
+	res, respBody = c.do(http.MethodPost, jalurDraf, map[string]any{
+		"kind":      "telegram",
+		"bot_token": "abc",
+		"config":    map[string]any{"chat_id": "1"},
+		"events":    []string{"*"},
+	}, true)
+	if res.StatusCode != http.StatusBadRequest || !strings.Contains(string(respBody), "invalid_bot_token") {
+		t.Errorf("draf telegram rusak harus 400 invalid_bot_token, dapat %d: %s", res.StatusCode, respBody)
+	}
+	if n := terkirim.Load(); n != 1 {
+		t.Errorf("penerima tersentuh draf tidak sah: %d ping", n)
+	}
+}

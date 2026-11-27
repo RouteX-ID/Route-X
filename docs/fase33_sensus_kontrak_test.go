@@ -163,6 +163,10 @@ var klasifikasiNullablePUT = map[string]map[string]bool{
 		"name": false, "url": false, "events": false,
 		"secret": false, "enabled": false, "max_retries": false,
 		"timeout_ms": false,
+		// Preset tujuan (migrasi 0032): config *json.RawMessage dan
+		// bot_token *string — nil berarti tidak disebut, null tak
+		// bermakna, sama seperti secret.
+		"config": false, "bot_token": false,
 	},
 }
 

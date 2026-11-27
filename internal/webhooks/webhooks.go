@@ -3,9 +3,12 @@ package webhooks
 import (
 	"context"
 	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -31,6 +34,8 @@ type Webhook struct {
 	ID                  string
 	Name                string
 	URL                 string
+	Kind                string
+	Config              json.RawMessage
 	Events              []string
 	SecretCiphertext    string
 	EncryptionKeyID     string
@@ -64,7 +69,7 @@ type Delivery struct {
 }
 
 // Kolom untuk scan tabel webhooks.
-const webhookColumns = `id::text, name, url, events,
+const webhookColumns = `id::text, name, url, kind, config, events,
 	secret_ciphertext, encryption_key_id, masked_hint, enabled,
 	max_retries, timeout_ms, last_delivery_at, last_delivery_status,
 	consecutive_failures, created_at, updated_at, created_by::text`
@@ -76,7 +81,7 @@ func scanWebhook(s interface{ Scan(...any) error }) (*Webhook, error) {
 		createdBy *string
 	)
 	err := s.Scan(
-		&w.ID, &w.Name, &w.URL, &w.Events,
+		&w.ID, &w.Name, &w.URL, &w.Kind, &w.Config, &w.Events,
 		&w.SecretCiphertext, &w.EncryptionKeyID, &w.MaskedHint, &w.Enabled,
 		&w.MaxRetries, &w.TimeoutMS, &w.LastDeliveryAt, &w.LastDeliveryStatus,
 		&w.ConsecutiveFailures, &w.CreatedAt, &w.UpdatedAt, &createdBy,
@@ -163,6 +168,169 @@ func ValidEvent(event string) bool {
 	return false
 }
 
+// Jenis tujuan webhook (migrasi 0032). Kind menyatakan tujuan secara
+// eksplisit menggantikan tebakan substring URL di dispatcher: renderer
+// payload (render.go) membaca kolom ini, bukan URL.
+const (
+	KindGeneric  = "generic"
+	KindDiscord  = "discord"
+	KindTelegram = "telegram"
+	KindSlack    = "slack"
+)
+
+// ValidKind melaporkan apakah jenis tujuan dikenal. WAJIB sama dengan
+// constraint webhooks_kind_valid di migrasi 0032.
+func ValidKind(kind string) bool {
+	switch kind {
+	case KindGeneric, KindDiscord, KindTelegram, KindSlack:
+		return true
+	}
+	return false
+}
+
+// ConfigDiscord adalah konfigurasi non-rahasia tujuan Discord: penimpa
+// nama pengirim opsional (kosong = identitas bawaan webhook Discord).
+type ConfigDiscord struct {
+	Username string `json:"username,omitempty"`
+}
+
+// ConfigTelegram adalah konfigurasi non-rahasia tujuan Telegram.
+// Mode format TIDAK disimpan: format dikunci HTML (keputusan fitur —
+// MarkdownV2 mewajibkan escape 18 aksara khusus dan satu aksara lolos
+// menolak seluruh pesan), renderer selalu memakai HTML.
+type ConfigTelegram struct {
+	ChatID              string `json:"chat_id"`
+	MessageThreadID     int    `json:"message_thread_id,omitempty"`
+	DisableNotification bool   `json:"disable_notification,omitempty"`
+}
+
+var (
+	// Token bot Telegram: id numerik + rahasia dari @BotFather.
+	polaTokenBotTelegram = regexp.MustCompile(`^\d{5,}:[A-Za-z0-9_-]{30,}$`)
+	// Chat ID Telegram: bilangan (grup/kanal privat negatif -100…) atau
+	// @username kanal publik.
+	polaChatIDTelegram = regexp.MustCompile(`^(-\d{1,20}|\d{1,20}|@[A-Za-z0-9_]{5,})$`)
+)
+
+// SusunURLTelegram menyusun URL Bot API dari token bot. Token hidup di
+// path URL yang tersimpan — sama seperti URL bertoken yang ditempel
+// pengguna hari ini — dan tersamarkan di audit/log/tampilan oleh
+// SamarkanPathToken.
+func SusunURLTelegram(token string) string {
+	return "https://api.telegram.org/bot" + token + "/sendMessage"
+}
+
+// TokenBotTelegramSah melaporkan apakah teks berbentuk token bot
+// Telegram (<id numerik>:<rahasia> dari @BotFather). Dipakai handler
+// admin untuk 400 per field sebelum repo menjadi penjaga terakhir.
+func TokenBotTelegramSah(token string) bool {
+	return polaTokenBotTelegram.MatchString(strings.TrimSpace(token))
+}
+
+// uraiConfigKetat mengurai config jsonb ke struct khas tujuan dengan
+// penolakan field tak dikenal: config adalah kontrak, bukan kantong bebas.
+func uraiConfigKetat[T any](mentah json.RawMessage) (*T, error) {
+	var cfg T
+	if len(mentah) == 0 {
+		return &cfg, nil
+	}
+	dec := json.NewDecoder(strings.NewReader(string(mentah)))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&cfg); err != nil {
+		return nil, err
+	}
+	return &cfg, nil
+}
+
+// configKosong melaporkan apakah config mentah adalah objek kosong/absen.
+func configKosong(mentah json.RawMessage) bool {
+	s := strings.TrimSpace(string(mentah))
+	return s == "" || s == "{}" || s == "null"
+}
+
+// ValidasiConfigTujuan memeriksa config untuk satu kind dan mengembalikan
+// bentuk kanoniknya (JSON hasil marshal struct khas). Dipakai Create dan
+// Update sebagai penjaga terakhir; handler memetakannya ke 400 per field.
+func ValidasiConfigTujuan(kind string, mentah json.RawMessage) (json.RawMessage, error) {
+	switch kind {
+	case KindDiscord:
+		cfg, err := uraiConfigKetat[ConfigDiscord](mentah)
+		if err != nil {
+			return nil, fmt.Errorf("config discord tidak sah: %w", err)
+		}
+		cfg.Username = strings.TrimSpace(cfg.Username)
+		if len(cfg.Username) > 80 {
+			return nil, fmt.Errorf("config discord: username pengirim melebihi batas 80 karakter Discord")
+		}
+		return json.Marshal(cfg)
+	case KindTelegram:
+		cfg, err := uraiConfigKetat[ConfigTelegram](mentah)
+		if err != nil {
+			return nil, fmt.Errorf("config telegram tidak sah: %w", err)
+		}
+		cfg.ChatID = strings.TrimSpace(cfg.ChatID)
+		if cfg.ChatID == "" {
+			return nil, fmt.Errorf("config telegram: chat_id wajib diisi")
+		}
+		if !polaChatIDTelegram.MatchString(cfg.ChatID) {
+			return nil, fmt.Errorf("config telegram: chat_id harus ID numerik (grup/kanal boleh negatif) atau @username kanal publik")
+		}
+		if cfg.MessageThreadID < 0 {
+			return nil, fmt.Errorf("config telegram: message_thread_id tidak boleh negatif")
+		}
+		return json.Marshal(cfg)
+	case KindGeneric, KindSlack:
+		// Generic tidak memakai config; Slack v1 tidak punya field tambahan
+		// (kanal terikat di URL incoming webhook).
+		if !configKosong(mentah) {
+			return nil, fmt.Errorf("config untuk tujuan %s harus kosong", kind)
+		}
+		return json.RawMessage("{}"), nil
+	}
+	return nil, fmt.Errorf("jenis tujuan %q tidak dikenal", kind)
+}
+
+// ValidasiURLTujuan memeriksa URL untuk kind yang URL-nya diketik
+// pengguna (discord/slack). Telegram tidak lewat sini (URL disusun dari
+// token) dan generic memakai aturan ValidateBaseURL yang sudah ada.
+func ValidasiURLTujuan(kind, rawURL string) error {
+	u, err := url.Parse(rawURL)
+	if err != nil || u.Scheme != "https" {
+		return fmt.Errorf("url tujuan %s harus URL https yang sah", kind)
+	}
+	segs := strings.Split(strings.Trim(u.Path, "/"), "/")
+	switch kind {
+	case KindDiscord:
+		if u.Host != "discord.com" && u.Host != "discordapp.com" {
+			return fmt.Errorf("url discord harus dari host discord.com (atau discordapp.com lama)")
+		}
+		if len(segs) < 4 || segs[0] != "api" || segs[1] != "webhooks" || segs[2] == "" || segs[3] == "" {
+			return fmt.Errorf("url discord harus berbentuk https://discord.com/api/webhooks/{id}/{token}")
+		}
+	case KindSlack:
+		if u.Host != "hooks.slack.com" {
+			return fmt.Errorf("url slack harus dari host hooks.slack.com")
+		}
+		if len(segs) < 4 || segs[0] != "services" || segs[1] == "" || segs[2] == "" || segs[3] == "" {
+			return fmt.Errorf("url slack harus berbentuk https://hooks.slack.com/services/{...}/{...}/{...}")
+		}
+	}
+	return nil
+}
+
+// bangkitkanSecretPreset membuat secret HMAC acak 32 byte (heksadesimal)
+// untuk tujuan preset: platform chat tidak memakai secret Route-X, tetapi
+// invariant V-WH-04 (secret tidak pernah kosong) dipertahankan dan header
+// tanda tangan tetap konsisten — jadi server yang membangkitkannya,
+// bukan pengguna yang dibebani field tak bermakna bagi mereka.
+func bangkitkanSecretPreset() (string, error) {
+	var b [32]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		return "", fmt.Errorf("membangkitkan secret preset: %w", err)
+	}
+	return hex.EncodeToString(b[:]), nil
+}
+
 // Repo menyediakan operasi basis data untuk webhook dan antrean pengirimannya.
 
 type Repo struct {
@@ -192,6 +360,9 @@ func (r *Repo) dalamTransaksi(ctx context.Context, fn func(repo.Querier) error) 
 type CreateWebhookParams struct {
 	ID         string // Opsional, bila kosong dihasilkan PostgreSQL
 	Name       string
+	Kind       string          // Kosong = generic (perilaku sebelum migrasi 0032)
+	Config     json.RawMessage // Konfigurasi non-rahasia khas tujuan; divalidasi per kind
+	BotToken   string          // Khusus telegram: token bot; URL disusun backend dari token ini
 	URL        string
 	Events     []string
 	RawSecret  string // Plaintext rahasia yang akan dienkripsi
@@ -247,6 +418,37 @@ func (r *Repo) Create(ctx context.Context, p CreateWebhookParams) (*Webhook, err
 	if len(p.Name) > maksNamaWebhookBytes {
 		return nil, fmt.Errorf("%s: %w: nama webhook melebihi batas %d byte", op, ErrFieldTooLong, maksNamaWebhookBytes)
 	}
+	// Tujuan preset (migrasi 0032): kind menentukan bagaimana URL diperoleh
+	// dan config divalidasi. Telegram tidak menerima URL dari pemanggil —
+	// URL-nya disusun dari token bot supaya chat_id dan token tidak pernah
+	// tercecer sebagai URL tempelan tangan yang setengah benar.
+	if p.Kind == "" {
+		p.Kind = KindGeneric
+	}
+	if !ValidKind(p.Kind) {
+		return nil, fmt.Errorf("%s: jenis tujuan %q tidak dikenal", op, p.Kind)
+	}
+	configKanonik, err := ValidasiConfigTujuan(p.Kind, p.Config)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", op, err)
+	}
+	p.Config = configKanonik
+	if p.Kind == KindTelegram {
+		token := strings.TrimSpace(p.BotToken)
+		if !polaTokenBotTelegram.MatchString(token) {
+			return nil, fmt.Errorf("%s: token bot telegram tidak sah (bentuknya <id numerik>:<rahasia> dari @BotFather)", op)
+		}
+		p.URL = SusunURLTelegram(token)
+	} else {
+		if p.BotToken != "" {
+			return nil, fmt.Errorf("%s: token bot hanya berlaku untuk tujuan telegram", op)
+		}
+		if p.Kind == KindDiscord || p.Kind == KindSlack {
+			if err := ValidasiURLTujuan(p.Kind, p.URL); err != nil {
+				return nil, fmt.Errorf("%s: %w", op, err)
+			}
+		}
+	}
 	if strings.TrimSpace(p.URL) == "" {
 		return nil, fmt.Errorf("%s: URL webhook tidak boleh kosong", op)
 	}
@@ -269,8 +471,17 @@ func (r *Repo) Create(ctx context.Context, p CreateWebhookParams) (*Webhook, err
 		// Secret adalah satu-satunya cara penerima memastikan payload benar
 		// dari gateway ini (lihat komentar migrasi 0008); secret kosong berarti
 		// tanda tangan HMAC berkunci kosong yang bisa dipalsukan siapa pun
-		// (audit3 V-WH-04).
-		return nil, fmt.Errorf("%s: secret webhook tidak boleh kosong", op)
+		// (audit3 V-WH-04). Untuk tujuan preset platform chat tidak memakai
+		// secret ini, jadi server membangkitkannya — invariantnya utuh,
+		// penggunanya tidak dibebani field yang tak bermakna bagi mereka.
+		if p.Kind == KindGeneric {
+			return nil, fmt.Errorf("%s: secret webhook tidak boleh kosong", op)
+		}
+		terbangkit, err := bangkitkanSecretPreset()
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", op, err)
+		}
+		p.RawSecret = terbangkit
 	}
 	if len(p.RawSecret) > maksSecretWebhookBytes {
 		return nil, fmt.Errorf("%s: %w: secret webhook melebihi batas %d byte", op, ErrFieldTooLong, maksSecretWebhookBytes)
@@ -310,14 +521,14 @@ func (r *Repo) Create(ctx context.Context, p CreateWebhookParams) (*Webhook, err
 
 	row := r.q.QueryRow(ctx, `
 		insert into webhooks (
-			id, name, url, events, secret_ciphertext,
+			id, name, url, kind, config, events, secret_ciphertext,
 			encryption_key_id, masked_hint, enabled, max_retries, timeout_ms, created_by
 		) values (
-			$1::uuid, $2, $3, $4, $5,
-			$6, $7, $8, $9, $10, $11::uuid
+			$1::uuid, $2, $3, $4, $5, $6, $7,
+			$8, $9, $10, $11, $12, $13::uuid
 		)
 		returning `+webhookColumns,
-		id, p.Name, p.URL, p.Events, ciphertext,
+		id, p.Name, p.URL, p.Kind, []byte(p.Config), p.Events, ciphertext,
 		p.Cipher.KeyID(), hint, p.Enabled, p.MaxRetries, p.TimeoutMS, createdBy,
 	)
 
@@ -730,6 +941,15 @@ type UpdateWebhookParams struct {
 	Enabled    *bool
 	MaxRetries *int
 	TimeoutMS  *int
+	// Config, bila disebut, mengganti konfigurasi non-rahasia tujuan
+	// (migrasi 0032) sesudah divalidasi terhadap kind webhook yang
+	// tersimpan. Kind sendiri TIDAK bisa diubah lewat Update: mengganti
+	// jenis tujuan berarti mengganti makna URL-nya, jadi jalurnya adalah
+	// hapus + buat ulang.
+	Config *json.RawMessage
+	// BotToken, bila non-kosong, mengganti token bot tujuan telegram dan
+	// URL webhook disusun ulang darinya (simetris Create).
+	BotToken string
 	// RawSecret, bila non-kosong, merotasi secret webhook (B-199):
 	// dienkripsi dengan AAD terikat ID webhook persis seperti saat
 	// Create, dan masked_hint diperbarui mengikutinya. Kosong berarti
@@ -761,15 +981,62 @@ func (r *Repo) Update(ctx context.Context, id string, p UpdateWebhookParams) (*W
 		args = append(args, name)
 		setClauses = append(setClauses, fmt.Sprintf("name = $%d", len(args)))
 	}
+	// Baris tersimpan dibaca sekali bila ada field yang validasinya
+	// bergantung pada kind (URL untuk discord/slack, config, token bot) —
+	// kind tidak bisa berubah, jadi kontrak tujuannya tetap yang lama.
+	var ada *Webhook
+	if p.URL != nil || p.Config != nil || p.BotToken != "" {
+		var err error
+		ada, err = r.Get(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+	}
 	if p.URL != nil {
 		if len(*p.URL) > maksURLWebhookBytes {
 			return nil, fmt.Errorf("%s: %w: URL webhook melebihi batas %d byte", op, ErrFieldTooLong, maksURLWebhookBytes)
+		}
+		if ada.Kind == KindTelegram {
+			return nil, fmt.Errorf("%s: URL tujuan telegram disusun dari token bot; kirim token bot untuk mengubahnya", op)
+		}
+		if ada.Kind == KindDiscord || ada.Kind == KindSlack {
+			if err := ValidasiURLTujuan(ada.Kind, *p.URL); err != nil {
+				return nil, fmt.Errorf("%s: %w", op, err)
+			}
 		}
 		if err := security.ValidateBaseURL(*p.URL, p.SSRFPolicy); err != nil {
 			return nil, fmt.Errorf("%s: URL webhook ditolak kebijakan keamanan: %w", op, err)
 		}
 		args = append(args, *p.URL)
 		setClauses = append(setClauses, fmt.Sprintf("url = $%d", len(args)))
+	}
+	if p.Config != nil || p.BotToken != "" {
+		if p.BotToken != "" {
+			if ada.Kind != KindTelegram {
+				return nil, fmt.Errorf("%s: token bot hanya berlaku untuk tujuan telegram", op)
+			}
+			if p.URL != nil {
+				return nil, fmt.Errorf("%s: URL tujuan telegram disusun dari token bot; jangan kirim keduanya", op)
+			}
+			token := strings.TrimSpace(p.BotToken)
+			if !polaTokenBotTelegram.MatchString(token) {
+				return nil, fmt.Errorf("%s: token bot telegram tidak sah (bentuknya <id numerik>:<rahasia> dari @BotFather)", op)
+			}
+			urlBaru := SusunURLTelegram(token)
+			if err := security.ValidateBaseURL(urlBaru, p.SSRFPolicy); err != nil {
+				return nil, fmt.Errorf("%s: URL webhook ditolak kebijakan keamanan: %w", op, err)
+			}
+			args = append(args, urlBaru)
+			setClauses = append(setClauses, fmt.Sprintf("url = $%d", len(args)))
+		}
+		if p.Config != nil {
+			kanonik, err := ValidasiConfigTujuan(ada.Kind, *p.Config)
+			if err != nil {
+				return nil, fmt.Errorf("%s: %w", op, err)
+			}
+			args = append(args, []byte(kanonik))
+			setClauses = append(setClauses, fmt.Sprintf("config = $%d", len(args)))
+		}
 	}
 	if p.Events != nil {
 		if len(p.Events) == 0 {

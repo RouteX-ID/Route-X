@@ -1,0 +1,44 @@
+-- Migrasi 0032 — preset tujuan webhook (kind + config).
+--
+-- Sampai migrasi ini, satu-satunya pembeda tujuan webhook adalah URL-nya:
+-- dispatcher menebak Discord/Telegram dari substring URL dan membungkus
+-- payload internal sebagai dump JSON mentah, Telegram tidak punya tempat
+-- menyimpan chat_id (sendMessage setengah rusak secara bawaan), dan Slack
+-- tidak ditangani sama sekali. Kolom kind menyatakan jenis tujuan secara
+-- eksplisit dan config (jsonb) menampung konfigurasi khas tujuan yang
+-- BUKAN rahasia — pola yang sama dengan tabel integrations di migrasi
+-- 0008. Rahasia tetap di tempatnya: URL webhook Discord/Slack memang
+-- adalah kredensialnya (tersimpan di kolom url seperti URL bertoken hari
+-- ini, tersamarkan di audit/log/tampilan oleh SamarkanPathToken), token
+-- bot Telegram disusun backend menjadi url, dan secret HMAC tetap wajib
+-- (untuk preset dibangkitkan server — invariant V-WH-04 utuh).
+--
+-- Aditif murni: kedua kolom NOT NULL dengan bawaan ('generic' / '{}')
+-- berarti setiap baris lama terbaca persis seperti sebelumnya. Biner lama
+-- aman berjalan di atas skema ini: ia membaca kolom webhooks secara
+-- eksplisit (webhookColumns), tidak pernah SELECT *, jadi kolom tambahan
+-- tidak terlihat olehnya.
+--
+-- Klasifikasi baris lama dari pola URL menjaga perilakunya TIDAK berubah
+-- saat deteksi substring di dispatcher diganti pembacaan kolom kind:
+-- baris yang kemarin terkirim sebagai pesan Discord/Telegram tetap
+-- terkirim ke tujuan yang sama (isinya membaik dari dump JSON mentah
+-- menjadi ringkasan terstruktur — perubahan isi yang disengaja).
+
+alter table webhooks
+    add column kind text not null default 'generic',
+    add column config jsonb not null default '{}'::jsonb;
+
+alter table webhooks
+    add constraint webhooks_kind_valid
+    check (kind in ('generic', 'discord', 'telegram', 'slack'));
+
+update webhooks set kind = 'discord'
+    where url like '%discord.com/api/webhooks%'
+       or url like '%discordapp.com/api/webhooks%';
+
+update webhooks set kind = 'telegram'
+    where url like '%api.telegram.org/bot%';
+
+update webhooks set kind = 'slack'
+    where url like '%hooks.slack.com/services%';

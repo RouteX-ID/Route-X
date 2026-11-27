@@ -84,8 +84,10 @@ func TestB1474Keluarga500AdminTerdeklarasi(t *testing.T) {
 			}
 		}
 	}
-	if jumlah != 141 {
-		t.Errorf("jumlah operasi admin terurai = %d, mau 141 — tabel pengecualian B-1474 perlu ditinjau", jumlah)
+	// 142 sejak fitur Preset Tujuan Webhook: POST
+	// /api/admin/automation/webhooks/test-draft.
+	if jumlah != 142 {
+		t.Errorf("jumlah operasi admin terurai = %d, mau 142 — tabel pengecualian B-1474 perlu ditinjau", jumlah)
 	}
 }
 

@@ -364,7 +364,7 @@ flowchart LR
     ENG --> Upstreams
 ```
 
-Schema changes are append-only migrations (`internal/database/migrations/`, currently **0001–0031**, checksum-verified against the migration ledger, each applied in its own transaction). There are no down-migrations — schema rollback means restoring from backup (see the Disaster Recovery runbook).
+Schema changes are append-only migrations (`internal/database/migrations/`, currently **0001–0032**, checksum-verified against the migration ledger, each applied in its own transaction). There are no down-migrations — schema rollback means restoring from backup (see the Disaster Recovery runbook).
 
 ---
 
@@ -381,7 +381,7 @@ Public inference surface (mounted under `/v1`):
 | `POST /v1/embeddings` | OpenAI Embeddings. |
 | `GET /v1/models`, `GET /v1/models/{model}` | Model catalog visible to the calling key. |
 
-The full specification lives in [`docs/openapi.yaml`](docs/openapi.yaml) and is served interactively by every instance at **`/docs`**. Coverage note: the specification documents **162 operations** across all surfaces — the `/v1` and `/api/auth` surfaces in full, and the admin surface (`/api/admin`) completely: all **141 of 141** registered admin operations are documented per operation, extracted from and cross-checked against the route registrations in `internal/admin/`.
+The full specification lives in [`docs/openapi.yaml`](docs/openapi.yaml) and is served interactively by every instance at **`/docs`**. Coverage note: the specification documents **163 operations** across all surfaces — the `/v1` and `/api/auth` surfaces in full, and the admin surface (`/api/admin`) completely: all **142 of 142** registered admin operations are documented per operation, extracted from and cross-checked against the route registrations in `internal/admin/`.
 
 ### Webhook signatures
 
@@ -527,7 +527,7 @@ To report a vulnerability, follow [`SECURITY.md`](SECURITY.md) — please do not
 
 | Symptom | Check |
 |---|---|
-| Instance won't start; migration error | Read the boot log — migrations are checksum-verified and applied in order (0001–0031). A checksum mismatch means a migration file was edited after being applied; restore it from git instead of editing the ledger. |
+| Instance won't start; migration error | Read the boot log — migrations are checksum-verified and applied in order (0001–0032). A checksum mismatch means a migration file was edited after being applied; restore it from git instead of editing the ledger. |
 | `/healthz` vs `/readyz` | `GET /healthz` returns `{"status":"ok"}` when the process is up. `GET /readyz` additionally reports per-dependency `checks` (PostgreSQL, Redis) and is cached for 2 seconds. Neither returns version, commit, or uptime. |
 | Dashboard loads but requests fail with 502/503 | Check `/readyz` for the failing dependency, then provider health on the Observability page; a fully open circuit breaker returns `503 upstream_overloaded` until its half-open probe succeeds. |
 | Login returns 429 | The login limiter allows a limited number of attempts per IP per 15 minutes — wait for the window to slide instead of retrying in a loop. Locked accounts unlock automatically when `locked_until` passes; an admin can also unlock a user from the Users page. |

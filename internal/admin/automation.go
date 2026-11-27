@@ -1,6 +1,8 @@
 package admin
 
 import (
+	"crypto/rand"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -23,6 +25,7 @@ func (h *Handlers) automationRoutes(r chi.Router) {
 	r.Route("/webhooks", func(wr chi.Router) {
 		wr.With(auth.RequirePermission(seed.PermSettingsRead)).Get("/", h.listWebhooks)
 		wr.With(auth.RequirePermission(seed.PermWebhooksWrite)).Post("/", h.createWebhook)
+		wr.With(auth.RequirePermission(seed.PermWebhooksWrite)).Post("/test-draft", h.testWebhookDraft)
 		wr.With(auth.RequirePermission(seed.PermSettingsRead)).Get("/{id}", h.getWebhook)
 		wr.With(auth.RequirePermission(seed.PermWebhooksWrite)).Put("/{id}", h.updateWebhook)
 		wr.With(auth.RequirePermission(seed.PermWebhooksWrite)).Delete("/{id}", h.deleteWebhook)
@@ -68,13 +71,51 @@ func (h *Handlers) getWebhook(w http.ResponseWriter, r *http.Request) {
 }
 
 type createWebhookReq struct {
-	Name       string   `json:"name"`
-	URL        string   `json:"url"`
-	Events     []string `json:"events"`
-	Secret     string   `json:"secret"`
-	Enabled    *bool    `json:"enabled"`
-	MaxRetries *int     `json:"max_retries"`
-	TimeoutMS  *int     `json:"timeout_ms"`
+	Name       string          `json:"name"`
+	Kind       string          `json:"kind"`
+	Config     json.RawMessage `json:"config"`
+	BotToken   string          `json:"bot_token"`
+	URL        string          `json:"url"`
+	Events     []string        `json:"events"`
+	Secret     string          `json:"secret"`
+	Enabled    *bool           `json:"enabled"`
+	MaxRetries *int            `json:"max_retries"`
+	TimeoutMS  *int            `json:"timeout_ms"`
+}
+
+// validasiTujuanWebhook memeriksa field tujuan (kind/config/url/token)
+// untuk buat & uji-draf dan mengembalikan (kode, pesan) 400 per field —
+// pola validasiEventsWebhook. Repo tetap penjaga terakhir; di sini
+// operator menerima pesan yang menyebut field-nya (V-WH-03). Untuk
+// telegram, URL tidak diperiksa: ia disusun backend dari token.
+func validasiTujuanWebhook(kind string, config json.RawMessage, rawURL, botToken string) (string, string, bool) {
+	if kind == "" {
+		kind = webhooks.KindGeneric
+	}
+	if !webhooks.ValidKind(kind) {
+		return "invalid_kind", "kind tidak dikenal; pilihan yang sah: generic, discord, telegram, slack", false
+	}
+	if _, err := webhooks.ValidasiConfigTujuan(kind, config); err != nil {
+		return "invalid_config", err.Error(), false
+	}
+	switch kind {
+	case webhooks.KindTelegram:
+		if !webhooks.TokenBotTelegramSah(botToken) {
+			return "invalid_bot_token", "bot_token telegram tidak sah; bentuknya <id numerik>:<rahasia> dari @BotFather", false
+		}
+	case webhooks.KindDiscord, webhooks.KindSlack:
+		if err := webhooks.ValidasiURLTujuan(kind, rawURL); err != nil {
+			return "invalid_url", err.Error(), false
+		}
+		if botToken != "" {
+			return "invalid_bot_token", "bot_token hanya berlaku untuk tujuan telegram", false
+		}
+	case webhooks.KindGeneric:
+		if botToken != "" {
+			return "invalid_bot_token", "bot_token hanya berlaku untuk tujuan telegram", false
+		}
+	}
+	return "", "", true
 }
 
 // validasiFieldWebhook memeriksa satu field masukan webhook dan mengembalikan
@@ -105,7 +146,15 @@ func (h *Handlers) createWebhook(w http.ResponseWriter, r *http.Request) {
 		httpx.BadRequest(w, r, "invalid_name", "nama webhook wajib diisi")
 		return
 	}
-	if strings.TrimSpace(req.URL) == "" {
+	kind := req.Kind
+	if kind == "" {
+		kind = webhooks.KindGeneric
+	}
+	if code, msg, ok := validasiTujuanWebhook(kind, req.Config, req.URL, req.BotToken); !ok {
+		httpx.BadRequest(w, r, code, msg)
+		return
+	}
+	if kind != webhooks.KindTelegram && strings.TrimSpace(req.URL) == "" {
 		httpx.BadRequest(w, r, "missing_url", "url wajib diisi")
 		return
 	}
@@ -113,9 +162,10 @@ func (h *Handlers) createWebhook(w http.ResponseWriter, r *http.Request) {
 		httpx.BadRequest(w, r, code, msg)
 		return
 	}
-	if strings.TrimSpace(req.Secret) == "" {
+	if kind == webhooks.KindGeneric && strings.TrimSpace(req.Secret) == "" {
 		// Secret kosong berarti tanda tangan HMAC berkunci kosong yang bisa
 		// dipalsukan siapa pun yang tahu URL penerima (audit3 V-WH-04).
+		// Untuk tujuan preset secret dibangkitkan server (lihat repo).
 		httpx.BadRequest(w, r, "missing_secret", "secret wajib diisi: payload webhook selalu ditandatangani dengan secret ini")
 		return
 	}
@@ -151,6 +201,9 @@ func (h *Handlers) createWebhook(w http.ResponseWriter, r *http.Request) {
 
 	wh, err := h.webhooksRepo.Create(ctx, webhooks.CreateWebhookParams{
 		Name:       strings.TrimSpace(req.Name),
+		Kind:       kind,
+		Config:     req.Config,
+		BotToken:   req.BotToken,
 		URL:        req.URL,
 		Events:     req.Events,
 		RawSecret:  req.Secret,
@@ -166,7 +219,7 @@ func (h *Handlers) createWebhook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.writeAudit(ctx, r, "create", "webhook", wh.ID, map[string]any{"name": wh.Name, "url": sanitizeAuditURL(wh.URL)})
+	h.writeAudit(ctx, r, "create", "webhook", wh.ID, map[string]any{"name": wh.Name, "kind": wh.Kind, "url": sanitizeAuditURL(wh.URL)})
 	_ = h.respond(w, r, http.StatusCreated, toWebhookDTO(wh))
 }
 
@@ -201,17 +254,50 @@ func (h *Handlers) updateWebhook(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
 
 	var req struct {
-		Name       *string  `json:"name"`
-		URL        *string  `json:"url"`
-		Events     []string `json:"events"`
-		Enabled    *bool    `json:"enabled"`
-		MaxRetries *int     `json:"max_retries"`
-		TimeoutMS  *int     `json:"timeout_ms"`
-		Secret     *string  `json:"secret"`
+		Name       *string          `json:"name"`
+		URL        *string          `json:"url"`
+		Events     []string         `json:"events"`
+		Enabled    *bool            `json:"enabled"`
+		MaxRetries *int             `json:"max_retries"`
+		TimeoutMS  *int             `json:"timeout_ms"`
+		Secret     *string          `json:"secret"`
+		Config     *json.RawMessage `json:"config"`
+		BotToken   *string          `json:"bot_token"`
 	}
 	if err := decodeJSON(r, &req); err != nil {
 		httpx.BadRequest(w, r, "invalid_json", err.Error())
 		return
+	}
+
+	// Config/token bot (migrasi 0032) divalidasi terhadap kind yang
+	// TERSIMPAN — kind tidak bisa diubah lewat update. Baris dibaca di
+	// sini untuk validasi per field; penjaga B-469 di bawah membacanya
+	// lagi untuk perbandingan nilai (satu-satunya pembacaan ganda,
+	// disengaja demi pesan 400 yang menyebut field).
+	var tersimpan *webhooks.Webhook
+	if req.Config != nil || req.BotToken != nil {
+		var err error
+		tersimpan, err = h.webhooksRepo.Get(ctx, id)
+		if err != nil {
+			mapRepoError(w, r, err, "webhook")
+			return
+		}
+		if req.Config != nil {
+			if _, err := webhooks.ValidasiConfigTujuan(tersimpan.Kind, *req.Config); err != nil {
+				httpx.BadRequest(w, r, "invalid_config", err.Error())
+				return
+			}
+		}
+		if req.BotToken != nil {
+			if tersimpan.Kind != webhooks.KindTelegram {
+				httpx.BadRequest(w, r, "invalid_bot_token", "bot_token hanya berlaku untuk tujuan telegram")
+				return
+			}
+			if !webhooks.TokenBotTelegramSah(*req.BotToken) {
+				httpx.BadRequest(w, r, "invalid_bot_token", "bot_token telegram tidak sah; bentuknya <id numerik>:<rahasia> dari @BotFather")
+				return
+			}
+		}
 	}
 
 	// Field yang dikirim divalidasi di sini juga (pola createWebhook):
@@ -265,9 +351,12 @@ func (h *Handlers) updateWebhook(w http.ResponseWriter, r *http.Request) {
 	// (nilainya tidak bisa dibandingkan tanpa membuka ciphertext,
 	// dan menyebut field-nya adalah niat yang jelas), jadi
 	// penjaga ini hanya berjalan bila secret tidak disebut.
-	// Events dibandingkan sebagai himpunan.
-	if !rotasiSecret && (req.Name != nil || req.URL != nil || req.Events != nil ||
-		req.Enabled != nil || req.MaxRetries != nil || req.TimeoutMS != nil) {
+	// Events dibandingkan sebagai himpunan. Token bot diperlakukan
+	// seperti rotasi secret (niat jelas, tidak dibandingkan); config
+	// dibandingkan dalam bentuk kanoniknya.
+	botTokenDisebut := req.BotToken != nil
+	if !rotasiSecret && !botTokenDisebut && (req.Name != nil || req.URL != nil || req.Events != nil ||
+		req.Enabled != nil || req.MaxRetries != nil || req.TimeoutMS != nil || req.Config != nil) {
 		ada, err := h.webhooksRepo.Get(ctx, id)
 		if err != nil {
 			mapRepoError(w, r, err, "webhook")
@@ -285,12 +374,21 @@ func (h *Handlers) updateWebhook(w http.ResponseWriter, r *http.Request) {
 			}
 			sama = himpunanTeksSama(ada.Events, himpunanDiminta)
 		}
+		if sama && req.Config != nil {
+			kanonikDiminta, errDiminta := webhooks.ValidasiConfigTujuan(ada.Kind, *req.Config)
+			kanonikAda, errAda := webhooks.ValidasiConfigTujuan(ada.Kind, ada.Config)
+			sama = errDiminta == nil && errAda == nil && string(kanonikDiminta) == string(kanonikAda)
+		}
 		if sama {
 			mapRepoError(w, r, webhooks.ErrNoChanges, "webhook")
 			return
 		}
 	}
 
+	botToken := ""
+	if req.BotToken != nil {
+		botToken = *req.BotToken
+	}
 	wh, err := h.webhooksRepo.Update(ctx, id, webhooks.UpdateWebhookParams{
 		Name:       req.Name,
 		URL:        req.URL,
@@ -299,6 +397,8 @@ func (h *Handlers) updateWebhook(w http.ResponseWriter, r *http.Request) {
 		MaxRetries: req.MaxRetries,
 		TimeoutMS:  req.TimeoutMS,
 		RawSecret:  secretBaru,
+		Config:     req.Config,
+		BotToken:   botToken,
 		Cipher:     h.cipher,
 		SSRFPolicy: h.ssrfPolicy(),
 	})
@@ -309,9 +409,15 @@ func (h *Handlers) updateWebhook(w http.ResponseWriter, r *http.Request) {
 
 	// Audit mencatat fakta rotasinya saja — nilai secret tidak pernah
 	// masuk audit (pola yang sama dengan create: hanya name/url).
-	detailAudit := map[string]any{"name": wh.Name}
+	detailAudit := map[string]any{"name": wh.Name, "kind": wh.Kind}
 	if rotasiSecret {
 		detailAudit["secret_rotated"] = true
+	}
+	if req.Config != nil {
+		detailAudit["config_changed"] = true
+	}
+	if botTokenDisebut {
+		detailAudit["bot_token_rotated"] = true
 	}
 	h.writeAudit(ctx, r, "update", "webhook", id, detailAudit)
 	_ = h.respond(w, r, http.StatusOK, toWebhookDTO(wh))
@@ -399,6 +505,121 @@ func (h *Handlers) testWebhookPing(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	statusStr := "ok"
+	if statusCode >= 400 {
+		statusStr = fmt.Sprintf("HTTP %d", statusCode)
+	}
+	_ = h.respond(w, r, http.StatusOK, WebhookPingResponse{
+		Status:     statusStr,
+		StatusCode: statusCode,
+		DurationMS: duration.Milliseconds(),
+	})
+}
+
+// testWebhookDraft mengirim ping uji dari konfigurasi formulir yang
+// BELUM tersimpan (fitur preset tujuan, keputusan v1): operator bisa
+// membuktikan token/chat_id/URL benar sebelum webhook dibuat. Tidak ada
+// baris basis data yang ditulis — sebuah Webhook draf disusun di memori
+// (secret dienkripsi dengan AAD terikat ID draf acak) dan dilewatkan ke
+// Dispatcher.Ping yang sama dengan uji webhook tersimpan. Audit hanya
+// mencatat kind + hasil; URL dan token tidak pernah dicatat.
+func (h *Handlers) testWebhookDraft(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	var req createWebhookReq
+	if err := decodeJSON(r, &req); err != nil {
+		httpx.BadRequest(w, r, "invalid_json", err.Error())
+		return
+	}
+	kind := req.Kind
+	if kind == "" {
+		kind = webhooks.KindGeneric
+	}
+	if code, msg, ok := validasiTujuanWebhook(kind, req.Config, req.URL, req.BotToken); !ok {
+		httpx.BadRequest(w, r, code, msg)
+		return
+	}
+	if kind != webhooks.KindTelegram && strings.TrimSpace(req.URL) == "" {
+		httpx.BadRequest(w, r, "missing_url", "url wajib diisi")
+		return
+	}
+	if req.TimeoutMS != nil && (*req.TimeoutMS < 1000 || *req.TimeoutMS > 120000) {
+		httpx.BadRequest(w, r, "invalid_timeout_ms", "timeout_ms harus antara 1000 dan 120000")
+		return
+	}
+	if h.dispatcher == nil {
+		tidakTersedia(w, r, "dispatcher_unavailable", "dispatcher webhook tidak aktif")
+		return
+	}
+	if h.cipher == nil {
+		tidakTersedia(w, r, "cipher_unavailable", "cipher enkripsi tidak aktif")
+		return
+	}
+
+	configKanonik, err := webhooks.ValidasiConfigTujuan(kind, req.Config)
+	if err != nil {
+		httpx.BadRequest(w, r, "invalid_config", err.Error())
+		return
+	}
+	urlDraf := req.URL
+	if kind == webhooks.KindTelegram {
+		urlDraf = webhooks.SusunURLTelegram(strings.TrimSpace(req.BotToken))
+	}
+	secretDraf := req.Secret
+	if strings.TrimSpace(secretDraf) == "" {
+		// Draf preset tidak membawa secret dari formulir; secret draf
+		// hanya menandatangani header yang diabaikan platform chat.
+		var b [32]byte
+		if _, err := rand.Read(b[:]); err != nil {
+			tidakTersedia(w, r, "draft_secret_failed", "gagal menyiapkan secret draf")
+			return
+		}
+		secretDraf = fmt.Sprintf("%x", b)
+	}
+	var idb [16]byte
+	if _, err := rand.Read(idb[:]); err != nil {
+		tidakTersedia(w, r, "draft_id_failed", "gagal menyiapkan pengenal draf")
+		return
+	}
+	idb[6] = (idb[6] & 0x0f) | 0x40
+	idb[8] = (idb[8] & 0x3f) | 0x80
+	draftID := fmt.Sprintf("%x-%x-%x-%x-%x", idb[0:4], idb[4:6], idb[6:8], idb[8:10], idb[10:16])
+	ciphertext, err := h.cipher.Encrypt([]byte(secretDraf), security.WebhookAAD(draftID))
+	if err != nil {
+		tidakTersedia(w, r, "draft_encrypt_failed", "gagal mengenkripsi secret draf")
+		return
+	}
+	timeoutMS := 10000
+	if req.TimeoutMS != nil {
+		timeoutMS = *req.TimeoutMS
+	}
+	draf := &webhooks.Webhook{
+		ID:               draftID,
+		Name:             "draf-uji",
+		Kind:             kind,
+		Config:           configKanonik,
+		URL:              urlDraf,
+		SecretCiphertext: ciphertext,
+		Enabled:          true,
+		TimeoutMS:        timeoutMS,
+	}
+
+	statusCode, duration, pingErr := h.dispatcher.Ping(ctx, draf)
+	h.writeAudit(ctx, r, "test_draft", "webhook", draftID, map[string]any{
+		"kind":        kind,
+		"status_code": statusCode,
+		"duration_ms": duration.Milliseconds(),
+		"success":     pingErr == nil && statusCode >= 200 && statusCode < 300,
+	})
+
+	if pingErr != nil {
+		_ = h.respond(w, r, http.StatusOK, WebhookPingResponse{
+			Status:     "failed",
+			StatusCode: statusCode,
+			DurationMS: duration.Milliseconds(),
+			Error:      pingErr.Error(),
+		})
+		return
+	}
 	statusStr := "ok"
 	if statusCode >= 400 {
 		statusStr = fmt.Sprintf("HTTP %d", statusCode)
