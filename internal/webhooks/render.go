@@ -109,9 +109,9 @@ var labelField = []struct {
 	{"endpoint", "Endpoint"},
 	{"method", "Metode"},
 	{"error_message", "Galat"},
-	{"error_kind", "Jenis Galat"},
+	{"error_kind", "Kategori Galat"},
 	{"error_code", "Kode Galat"},
-	{"error_type", "Jenis Galat"},
+	{"error_type", "Tipe Galat"},
 	{"name", "Nama"},
 	{"key_prefix", "Awalan Kunci"},
 	{"message", "Pesan"},
@@ -456,7 +456,7 @@ func renderSlack(wh *Webhook, event string, payload json.RawMessage) (string, []
 	}
 	blocks = append(blocks, map[string]any{
 		"type":     "context",
-		"elements": []teksObj{{Type: "mrkdwn", Text: potongRune(konteks, 3000)}},
+		"elements": []teksObj{{Type: "mrkdwn", Text: potongTeksEntitas(konteks, 3000)}},
 	})
 
 	body, err := json.Marshal(map[string]any{

@@ -197,15 +197,18 @@ export const Webhooks: React.FC = () => {
   // (disusun backend dari token). sertakanKind=false WAJIB untuk PUT:
   // struct update backend tidak menerima field kind (decoder ketat
   // menolaknya sebagai invalid_json) — kind hanya untuk buat & draf.
-  const susunPayloadForm = (f: FormWebhook, modeUbah: boolean, sertakanKind: boolean) => {
+  const susunPayloadForm = (f: FormWebhook, modeUbah: boolean, sertakanKind: boolean, sertakanEvents = true) => {
     const events = f.events.length > 0 ? f.events : ['*'];
     const kepala = sertakanKind ? { kind: f.kind } : {};
+    // events tidak dipakai kontrak uji draf (openapi testWebhookDraft)
+    // — jangan kirim ke sana.
+    const ekor = sertakanEvents ? { events } : {};
     if (f.kind === 'telegram') {
       return {
         ...kepala,
         config: susunConfigForm(f),
         ...(f.botToken.trim() ? { bot_token: f.botToken.trim() } : {}),
-        events,
+        ...ekor,
       };
     }
     if (f.kind === 'discord' || f.kind === 'slack') {
@@ -215,22 +218,26 @@ export const Webhooks: React.FC = () => {
         // sekali agar audit tidak mencatat config_changed semu.
         ...(f.kind === 'discord' ? { config: susunConfigForm(f) } : {}),
         url: f.url.trim(),
-        ...(f.secret.trim() ? { secret: f.secret.trim() } : {}),
-        events,
+        // Tujuan preset TIDAK membawa secret dari formulir (tidak
+        // ada inputnya — server membangkitkan): secret sisa dari tab
+        // Umum tidak boleh bocor terkirim diam-diam.
+        ...ekor,
       };
     }
     return {
       ...kepala,
       url: f.url.trim(),
       ...(f.secret.trim() || !modeUbah ? { secret: f.secret.trim() } : {}),
-      events,
+      ...ekor,
     };
   };
 
   // validasiFormWebhook mencerminkan aturan server per jenis tujuan
   // (audit3 V-FF-14): galat menyebut field pemiliknya, bukan error buram.
-  const validasiFormWebhook = (f: FormWebhook, modeUbah: boolean): { field: FieldFormWebhook; pesan: string } | null => {
-    if (!f.name.trim()) {
+  const validasiFormWebhook = (f: FormWebhook, modeUbah: boolean, untukDraf = false): { field: FieldFormWebhook; pesan: string } | null => {
+    // Uji draf tidak memakai nama (kontrak openapi testWebhookDraft):
+    // jangan halangi uji hanya karena nama belum diisi.
+    if (!untukDraf && !f.name.trim()) {
       return { field: 'name', pesan: 'Nama webhook wajib diisi.' };
     }
     if (f.kind === 'telegram') {
@@ -324,7 +331,7 @@ export const Webhooks: React.FC = () => {
   // handleTest — pengiriman uji bukan idempotent.
   const handleTestDraft = async () => {
     if (testingDraft) return;
-    const galat = validasiFormWebhook(newWebhook, editingWebhook !== null);
+    const galat = validasiFormWebhook(newWebhook, editingWebhook !== null, true);
     if (galat) {
       setGalatWebhook(galat);
       toast.error(galat.pesan, 'Data Webhook Tidak Lengkap');
@@ -349,7 +356,7 @@ export const Webhooks: React.FC = () => {
     }
     setTestingDraft(true);
     try {
-      const payload = susunPayloadForm(newWebhook, editingWebhook !== null, true);
+      const payload = susunPayloadForm(newWebhook, editingWebhook !== null, true, false);
       const res = await api.webhooks.testDraft(payload);
       const statusCode = typeof res.status === 'number' ? res.status : res.status_code;
       const gagal = res.status === 'failed' || (typeof statusCode === 'number' && statusCode >= 400);
@@ -733,7 +740,7 @@ export const Webhooks: React.FC = () => {
                     tabIndex={terpilih ? 0 : -1}
                     disabled={terkunci}
                     onClick={() => { setNewWebhook({ ...newWebhook, kind }); setGalatWebhook(null); }}
-                    className={`p-3 rounded-card border text-left transition-all min-h-[44px] ${
+                    className={`p-3 sm:p-5 rounded-card border text-left transition-all min-h-[44px] ${
                       terkunci ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'
                     } ${
                       terpilih
@@ -841,8 +848,8 @@ export const Webhooks: React.FC = () => {
               </div>
               <div className="p-3 sm:p-5 rounded-card border border-border bg-bg-surface-1/40 text-[11px] text-text-secondary space-y-1">
                 <p className="font-medium text-text-primary">Cara mendapatkan token &amp; Chat ID:</p>
-                <p>1. Chat ke @BotFather → kirim /newbot → salin token botnya ke kolom Token Bot.</p>
-                <p>2. Tambahkan bot ke grup/kanal (jadikan admin untuk kanal) dan kirim satu pesan di sana. Penerima perorangan wajib menekan Start pada bot lebih dulu.</p>
+                <p>1. Kirim pesan ke @BotFather → kirim /newbot → salin token botnya ke kolom Token Bot.</p>
+                <p>2. Tambahkan bot ke grup/kanal (jadikan admin untuk kanal) dan kirim satu pesan di sana. Penerima perorangan wajib menekan "Start" pada bot lebih dulu.</p>
                 <p>3. Buka api.telegram.org/bot&lt;token&gt;/getUpdates dan baca chat.id dari pesan itu — atau pakai @username untuk kanal publik.</p>
               </div>
             </>
@@ -902,7 +909,7 @@ export const Webhooks: React.FC = () => {
               {newWebhook.kind === 'slack' && (
                 <div className="mt-3 p-3 sm:p-5 rounded-card border border-border bg-bg-surface-1/40 text-[11px] text-text-secondary">
                   <p className="font-medium text-text-primary">Cara mendapatkan URL:</p>
-                  <p className="mt-1">Di api.slack.com/apps: buat aplikasi → Incoming Webhooks → aktifkan → Add New Webhook to Workspace → pilih kanal → salin URL-nya ke sini. Kanal terikat pada URL ini.</p>
+                  <p className="mt-1">Di api.slack.com/apps: buat aplikasi → "Incoming Webhooks" → aktifkan → "Add New Webhook to Workspace" → pilih kanal → salin URL-nya ke sini. Kanal terikat pada URL ini.</p>
                 </div>
               )}
             </div>

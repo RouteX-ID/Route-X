@@ -299,20 +299,27 @@ func ValidasiURLTujuan(kind, rawURL string) error {
 	if err != nil || u.Scheme != "https" {
 		return fmt.Errorf("url tujuan %s harus URL https yang sah", kind)
 	}
+	// Host dinormalkan seperti new URL() di frontend: huruf kecil
+	// tanpa port baku. Segmen path harus TEPAT empat — sub-endpoint
+	// ekstra Discord (/slack, /github) menerima format payload lain
+	// yang tidak pernah dikirim perender.
+	if p := u.Port(); p != "" && p != "443" {
+		return fmt.Errorf("url tujuan %s tidak boleh memakai port selain 443", kind)
+	}
 	segs := strings.Split(strings.Trim(u.Path, "/"), "/")
 	switch kind {
 	case KindDiscord:
-		if u.Host != "discord.com" && u.Host != "discordapp.com" {
+		if h := strings.ToLower(u.Hostname()); h != "discord.com" && h != "discordapp.com" {
 			return fmt.Errorf("url discord harus dari host discord.com (atau discordapp.com lama)")
 		}
-		if len(segs) < 4 || segs[0] != "api" || segs[1] != "webhooks" || segs[2] == "" || segs[3] == "" {
+		if len(segs) != 4 || segs[0] != "api" || segs[1] != "webhooks" || segs[2] == "" || segs[3] == "" {
 			return fmt.Errorf("url discord harus berbentuk https://discord.com/api/webhooks/{id}/{token}")
 		}
 	case KindSlack:
-		if u.Host != "hooks.slack.com" {
+		if strings.ToLower(u.Hostname()) != "hooks.slack.com" {
 			return fmt.Errorf("url slack harus dari host hooks.slack.com")
 		}
-		if len(segs) < 4 || segs[0] != "services" || segs[1] == "" || segs[2] == "" || segs[3] == "" {
+		if len(segs) != 4 || segs[0] != "services" || segs[1] == "" || segs[2] == "" || segs[3] == "" {
 			return fmt.Errorf("url slack harus berbentuk https://hooks.slack.com/services/{...}/{...}/{...}")
 		}
 	}

@@ -168,6 +168,24 @@ describe('Webhooks — preset tujuan', () => {
     expect(payload).not.toHaveProperty('secret');
   });
 
+  it('secret sisa tab Umum tidak bocor terkirim saat beralih ke Discord', async () => {
+    renderHalaman();
+    fireEvent.click(await screen.findByRole('button', { name: 'Buat Webhook Pertama' }));
+    // Isi secret selagi masih di tab Umum, lalu beralih jenis.
+    fireEvent.change(screen.getByLabelText(/^Secret/), { target: { value: 'whsec_sisa_dari_umum' } });
+    fireEvent.click(await screen.findByRole('radio', { name: /Pilih tujuan Discord/ }));
+    fireEvent.change(screen.getByLabelText(/^Nama \*$/), { target: { value: 'DC Bocor' } });
+    fireEvent.change(screen.getByLabelText(/URL Webhook Discord/), {
+      target: { value: 'https://discord.com/api/webhooks/123456789012345678/token-rahasia' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan Webhook' }));
+
+    await waitFor(() => expect(mockCreate).toHaveBeenCalledTimes(1));
+    const payload = mockCreate.mock.calls[0][0] as Record<string, unknown>;
+    expect(payload.kind).toBe('discord');
+    expect(payload).not.toHaveProperty('secret');
+  });
+
   it('buat slack: payload tanpa config sama sekali (Slack tak punya field config)', async () => {
     renderHalaman();
     fireEvent.click(await screen.findByRole('button', { name: 'Buat Webhook Pertama' }));

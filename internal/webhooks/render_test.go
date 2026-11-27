@@ -248,8 +248,16 @@ func TestValidasiTujuanPreset(t *testing.T) {
 		{"discord host asing", KindDiscord, "https://example.com/api/webhooks/123/abc", false},
 		{"discord tanpa token", KindDiscord, "https://discord.com/api/webhooks/123", false},
 		{"discord http ditolak", KindDiscord, "http://discord.com/api/webhooks/123/abc", false},
+		// Ronde 3: segmen harus tepat empat & host dinormalkan
+		// sejajar frontend (sub-endpoint /slack menerima format lain).
+		{"discord sub-endpoint slack", KindDiscord, "https://discord.com/api/webhooks/123/abc/slack", false},
+		{"discord sub-endpoint github", KindDiscord, "https://discord.com/api/webhooks/123/abc/github", false},
+		{"discord host huruf besar", KindDiscord, "https://DISCORD.COM/api/webhooks/123/abc", true},
+		{"discord port baku 443", KindDiscord, "https://discord.com:443/api/webhooks/123/abc", true},
+		{"discord port asing", KindDiscord, "https://discord.com:8443/api/webhooks/123/abc", false},
 		{"slack resmi", KindSlack, "https://hooks.slack.com/services/T1/B1/xyz", true},
 		{"slack host asing", KindSlack, "https://example.com/services/T1/B1/xyz", false},
+		{"slack segmen ekstra", KindSlack, "https://hooks.slack.com/services/T1/B1/xyz/extra", false},
 	}
 	for _, k := range kasusURL {
 		t.Run(k.nama, func(t *testing.T) {

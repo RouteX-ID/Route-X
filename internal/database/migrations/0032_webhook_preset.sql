@@ -46,9 +46,9 @@ update webhooks set kind = 'discord'
 
 update webhooks set kind = 'telegram',
     config = case
-        when url ~ '[?&]chat_id=(-?[0-9]+|@[A-Za-z0-9_]{5,})'
+        when url ~ '[?&]chat_id=(-?[0-9]{1,20}|@[A-Za-z0-9_]{5,})(&|#|$)'
         then jsonb_build_object('chat_id',
-             (regexp_match(url, '[?&]chat_id=(-?[0-9]+|@[A-Za-z0-9_]{5,})'))[1])
+             (regexp_match(url, '[?&]chat_id=(-?[0-9]{1,20}|@[A-Za-z0-9_]{5,})(&|#|$)'))[1])
         else config
     end
     where url ~ '^https://api\.telegram\.org/bot';

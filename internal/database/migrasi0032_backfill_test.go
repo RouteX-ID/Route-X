@@ -42,6 +42,10 @@ func TestMigrasi0032BackfillKlasifikasi(t *testing.T) {
 		{"https://api.telegram.org/bot123:token/sendMessage?chat_id=-1001234567890", "telegram", "-1001234567890"},
 		{"https://api.telegram.org/bot123:token/sendMessage?foo=1&chat_id=@kanalpublik", "telegram", "@kanalpublik"},
 		{"https://api.telegram.org/bot123:token/sendMessage", "telegram", ""},
+		// Ronde 3: nilai chat_id berekor cacat tidak boleh terekstrak
+		// sebagian — jangkar batas akhir parameter (& / # / akhir).
+		{"https://api.telegram.org/bot123:token/sendMessage?chat_id=123abc", "telegram", ""},
+		{"https://api.telegram.org/bot123:token/sendMessage?chat_id=@kanal-tidak-sah", "telegram", ""},
 		{"https://hooks.slack.com/services/T012AB34CD/B056EF78GH/token", "slack", ""},
 		// Jebakan substring: pola lama LIKE '%...%' akan salah
 		// mengklasifikasi kedua baris ini; pola berjangkar tidak.

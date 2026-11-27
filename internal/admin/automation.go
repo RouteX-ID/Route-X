@@ -528,7 +528,9 @@ func (h *Handlers) testWebhookPing(w http.ResponseWriter, r *http.Request) {
 	}
 
 	statusStr := "ok"
-	if statusCode >= 400 {
+	if statusCode < 200 || statusCode >= 300 {
+		// Sejajar audit di atas dan Dispatch: non-2xx (termasuk 3xx
+		// yang tidak diikuti) bukan sukses, jangan dilaporkan "ok".
 		statusStr = fmt.Sprintf("HTTP %d", statusCode)
 	}
 	_ = h.respond(w, r, http.StatusOK, WebhookPingResponse{
@@ -651,7 +653,9 @@ func (h *Handlers) testWebhookDraft(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	statusStr := "ok"
-	if statusCode >= 400 {
+	if statusCode < 200 || statusCode >= 300 {
+		// Sejajar audit di atas dan Dispatch: non-2xx (termasuk 3xx
+		// yang tidak diikuti) bukan sukses, jangan dilaporkan "ok".
 		statusStr = fmt.Sprintf("HTTP %d", statusCode)
 	}
 	_ = h.respond(w, r, http.StatusOK, WebhookPingResponse{
