@@ -265,4 +265,87 @@ func TestDispatcherPingPresetRender(t *testing.T) {
 			t.Errorf("teks ping telegram harus judul uji koneksi: %s", reqBody)
 		}
 	})
+
+	t.Run("slack", func(t *testing.T) {
+		wh := buat("33333333-3333-4333-8333-333333333333", KindSlack,
+			srv.URL+"/services/T012AB34CD/B056EF78GH/tokenuji", json.RawMessage(`{}`))
+		code, _, err := disp.Ping(context.Background(), wh)
+		if err != nil || code != 200 {
+			t.Fatalf("Ping slack: code=%d err=%v", code, err)
+		}
+		var pesan map[string]any
+		if err := json.Unmarshal(reqBody, &pesan); err != nil {
+			t.Fatalf("body ping slack bukan JSON: %v", err)
+		}
+		if _, ada := pesan["blocks"]; !ada {
+			t.Errorf("body ping slack harus berisi blocks Block Kit, dapat %s", reqBody)
+		}
+		if teks, _ := pesan["text"].(string); !strings.Contains(teks, "Uji Koneksi Webhook") {
+			t.Errorf("text fallback ping slack harus memuat judul uji: %s", reqBody)
+		}
+	})
+}
+
+// TestDispatcherDispatchPresetAbandoned membuktikan cabang terminal
+// dispatcher: config telegram tersimpan tanpa chat_id (keadaan korup /
+// baris lama yang tidak terklasifikasi sempurna) membuat RenderTujuan
+// gagal dan delivery ditandai abandoned — bukan retry buta selamanya
+// (temuan Neon PR #27 ronde 2 butir 8).
+func TestDispatcherDispatchPresetAbandoned(t *testing.T) {
+	pool, cipher := testPool(t)
+	r := NewRepo(pool)
+	ctx := context.Background()
+
+	wh, err := r.Create(ctx, CreateWebhookParams{
+		Name:       "preset-telegram-korup",
+		Kind:       KindTelegram,
+		BotToken:   "123456789:AAE_abcdefghijklmnopqrstuvwxyz0123456789",
+		Config:     json.RawMessage(`{"chat_id":"-100999"}`),
+		Events:     []string{"provider.unhealthy"},
+		Cipher:     cipher,
+		Enabled:    true,
+		TimeoutMS:  5000,
+		SSRFPolicy: policyLoopbackUji(),
+	})
+	if err != nil {
+		t.Fatalf("Create webhook telegram: %v", err)
+	}
+	t.Cleanup(func() { _ = r.Delete(ctx, wh.ID) })
+
+	// Rusak config langsung di basis data (meniru baris lama/korup).
+	if _, err := pool.Exec(ctx, `update webhooks set config = '{}'::jsonb where id = $1::uuid`, wh.ID); err != nil {
+		t.Fatalf("rusak config: %v", err)
+	}
+	var deliveryID int64
+	err = pool.QueryRow(ctx, `
+		insert into webhook_deliveries (webhook_id, event, payload, status, next_attempt_at)
+		values ($1::uuid, 'provider.unhealthy', '{"event":"provider.unhealthy"}'::jsonb, 'pending', now())
+		returning id`, wh.ID).Scan(&deliveryID)
+	if err != nil {
+		t.Fatalf("sisip delivery: %v", err)
+	}
+	claimed, err := r.ClaimDue(ctx, "worker-uji-preset", 10)
+	if err != nil {
+		t.Fatalf("ClaimDue: %v", err)
+	}
+	var target *Delivery
+	for _, d := range claimed {
+		if d.ID == deliveryID {
+			target = d
+		}
+	}
+	if target == nil {
+		t.Fatalf("delivery %d tidak ter-claim", deliveryID)
+	}
+	disp := NewDispatcher(r, cipher, nil, policyLoopbackUji(), nil)
+	if err := disp.Dispatch(ctx, target); err != nil {
+		t.Fatalf("Dispatch: %v", err)
+	}
+	d, err := r.GetDelivery(ctx, deliveryID)
+	if err != nil {
+		t.Fatalf("GetDelivery: %v", err)
+	}
+	if d.Status != StatusAbandoned {
+		t.Errorf("status delivery = %q, mau %q (render gagal = terminal)", d.Status, StatusAbandoned)
+	}
 }

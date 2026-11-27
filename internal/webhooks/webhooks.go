@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -259,7 +260,7 @@ func ValidasiConfigTujuan(kind string, mentah json.RawMessage) (json.RawMessage,
 			return nil, fmt.Errorf("config discord tidak sah: %w", err)
 		}
 		cfg.Username = strings.TrimSpace(cfg.Username)
-		if len(cfg.Username) > 80 {
+		if utf8.RuneCountInString(cfg.Username) > 80 {
 			return nil, fmt.Errorf("config discord: username pengirim melebihi batas 80 karakter Discord")
 		}
 		return json.Marshal(cfg)

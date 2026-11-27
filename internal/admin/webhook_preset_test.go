@@ -247,6 +247,46 @@ func TestAdminPresetUpdateURLValidasi(t *testing.T) {
 	}
 }
 
+// TestAdminPresetRonde2 membuktikan dua kontrak ronde 2: uji draf
+// generic tanpa secret ditolak 400 missing_secret (secret acak akan
+// selalu gagal diverifikasi penerima generic — temuan Neon butir 1),
+// dan PUT config tidak sah ditolak 400 invalid_config (butir 8).
+func TestAdminPresetRonde2(t *testing.T) {
+	env := setupTestEnv(t)
+	c := env.newClient(t)
+	c.login("superadmin@routex.internal", testPassword)
+
+	res, respBody := c.do(http.MethodPost, "/api/admin/automation/webhooks/test-draft", map[string]any{
+		"kind":   "generic",
+		"url":    "https://example.com/hook",
+		"events": []string{"*"},
+	}, true)
+	if res.StatusCode != http.StatusBadRequest || !strings.Contains(string(respBody), "missing_secret") {
+		t.Errorf("uji draf generic tanpa secret harus 400 missing_secret, dapat %d: %s", res.StatusCode, respBody)
+	}
+
+	const jalur = "/api/admin/automation/webhooks"
+	res, respBody = c.do(http.MethodPost, jalur, map[string]any{
+		"name":   "preset-discord-config-rusak",
+		"kind":   "discord",
+		"url":    "https://discord.com/api/webhooks/123456789012345678/token-rahasia",
+		"events": []string{"budget.exceeded"},
+	}, true)
+	if res.StatusCode != http.StatusCreated {
+		t.Fatalf("buat webhook discord: status %d, body %s", res.StatusCode, respBody)
+	}
+	var dto WebhookDTO
+	if err := json.Unmarshal(respBody, &dto); err != nil {
+		t.Fatalf("parse DTO: %v", err)
+	}
+	res, respBody = c.do(http.MethodPut, jalur+"/"+dto.ID, map[string]any{
+		"config": map[string]any{"username": 123},
+	}, true)
+	if res.StatusCode != http.StatusBadRequest || !strings.Contains(string(respBody), "invalid_config") {
+		t.Errorf("PUT config tidak sah harus 400 invalid_config, dapat %d: %s", res.StatusCode, respBody)
+	}
+}
+
 // TestAdminPresetTestDraft membuktikan uji kirim dari draf formulir:
 // draf generic terkirim ke penerima tanpa baris DB dibuat, dan draf
 // preset yang tidak sah ditolak 400 sebelum jaringan disentuh.

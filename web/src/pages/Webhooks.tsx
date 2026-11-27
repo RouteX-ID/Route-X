@@ -54,7 +54,7 @@ const bentukAwalFormWebhook: FormWebhook = {
   name: '', kind: 'generic', url: '', events: [], secret: '', botToken: '', chatId: '', senderName: '', enabled: true,
 };
 
-type FieldFormWebhook = 'name' | 'url' | 'secret' | 'botToken' | 'chatId';
+type FieldFormWebhook = 'name' | 'url' | 'secret' | 'botToken' | 'chatId' | 'senderName';
 
 export const Webhooks: React.FC = () => {
   const { toast, confirmModal } = useToast();
@@ -211,7 +211,9 @@ export const Webhooks: React.FC = () => {
     if (f.kind === 'discord' || f.kind === 'slack') {
       return {
         ...kepala,
-        config: susunConfigForm(f),
+        // Slack tidak memiliki field config: jangan kirim sama
+        // sekali agar audit tidak mencatat config_changed semu.
+        ...(f.kind === 'discord' ? { config: susunConfigForm(f) } : {}),
         url: f.url.trim(),
         ...(f.secret.trim() ? { secret: f.secret.trim() } : {}),
         events,
@@ -254,14 +256,23 @@ export const Webhooks: React.FC = () => {
     } catch {
       return { field: 'url', pesan: 'URL webhook tidak valid.' };
     }
+    // Segmen path diperiksa lengkap (bukan hanya awalan) sejajar
+    // validasi server: URL setengah seperti /api/webhooks/123 tanpa
+    // token harus tertolak di klien, bukan 400 dari server.
+    const segmen = parsed.pathname.split('/').filter((s) => s !== '');
     if (f.kind === 'discord') {
       const hostSah = parsed.hostname === 'discord.com' || parsed.hostname === 'discordapp.com';
-      if (parsed.protocol !== 'https:' || !hostSah || !parsed.pathname.startsWith('/api/webhooks/')) {
-        return { field: 'url', pesan: 'URL harus URL webhook Discord: https://discord.com/api/webhooks/...' };
+      const pathSah = segmen.length === 4 && segmen[0] === 'api' && segmen[1] === 'webhooks';
+      if (parsed.protocol !== 'https:' || !hostSah || !pathSah) {
+        return { field: 'url', pesan: 'URL harus URL webhook Discord lengkap: https://discord.com/api/webhooks/<id>/<token>' };
+      }
+      if (f.senderName.trim().length > 80) {
+        return { field: 'senderName', pesan: 'Nama pengirim Discord maksimal 80 karakter.' };
       }
     } else if (f.kind === 'slack') {
-      if (parsed.protocol !== 'https:' || parsed.hostname !== 'hooks.slack.com' || !parsed.pathname.startsWith('/services/')) {
-        return { field: 'url', pesan: 'URL harus URL incoming webhook Slack: https://hooks.slack.com/services/...' };
+      const pathSah = segmen.length === 4 && segmen[0] === 'services';
+      if (parsed.protocol !== 'https:' || parsed.hostname !== 'hooks.slack.com' || !pathSah) {
+        return { field: 'url', pesan: 'URL harus URL incoming webhook Slack lengkap: https://hooks.slack.com/services/<...>/<...>/<...>' };
       }
     } else if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
       return { field: 'url', pesan: 'URL webhook harus diawali http:// atau https://.' };
@@ -590,7 +601,7 @@ export const Webhooks: React.FC = () => {
             >
               <div className="flex justify-between items-start">
                 <div className="min-w-0">
-                  <h3 className="font-semibold text-text-primary flex items-center gap-2">
+                  <h3 className="font-semibold text-text-primary flex flex-wrap items-center gap-2">
                     {wh.name}
                     {wh.enabled && <Badge variant="success">Aktif</Badge>}
                     {!wh.enabled && <Badge variant="warn">Nonaktif</Badge>}
@@ -598,7 +609,9 @@ export const Webhooks: React.FC = () => {
                   </h3>
                   <p className="text-[11px] text-text-muted font-mono mt-1 break-all">
                     {(wh.kind ?? 'generic') === 'telegram'
-                      ? `Telegram • chat ${((wh.config ?? {}) as WebhookConfigTelegram).chat_id ?? ''}`
+                      ? (((wh.config ?? {}) as WebhookConfigTelegram).chat_id
+                        ? `Telegram • chat ${((wh.config ?? {}) as WebhookConfigTelegram).chat_id}`
+                        : 'Telegram • chat_id belum diatur')
                       : (wh.url_display ?? wh.url)}
                   </p>
                 </div>
@@ -633,7 +646,7 @@ export const Webhooks: React.FC = () => {
                 )}
               </div>
 
-              <div className="mt-3 flex justify-between items-center" onClick={(e) => e.stopPropagation()}>
+              <div className="mt-3 flex flex-wrap justify-between items-center gap-2" onClick={(e) => e.stopPropagation()}>
                 <div className="text-[11px] text-text-muted flex items-center gap-2">
                   {wh.last_delivery_at ? (
                     <Tooltip content={`Waktu: ${formatTanggalWaktu(wh.last_delivery_at)}`} position="top">
@@ -683,17 +696,41 @@ export const Webhooks: React.FC = () => {
         <form id="create-webhook-form" noValidate onSubmit={handleCreate} className="space-y-4 text-xs">
           <div>
             <span className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">Jenis Tujuan</span>
-            <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Jenis tujuan webhook">
+            <div
+              className="grid grid-cols-2 gap-2"
+              role="radiogroup"
+              aria-label="Jenis tujuan webhook"
+              onKeyDown={(e) => {
+                // Pola WAI-ARIA radiogroup: panah berpindah pilihan
+                // (dengan tabIndex keliling — hanya yang terpilih
+                // masuk urutan tab), Home/End ke ujung.
+                if (editingWebhook !== null) return;
+                const arah = ['ArrowRight', 'ArrowDown'].includes(e.key) ? 1
+                  : ['ArrowLeft', 'ArrowUp'].includes(e.key) ? -1 : 0;
+                let idx = OPSI_JENIS_WEBHOOK.findIndex((o) => o.kind === newWebhook.kind);
+                if (e.key === 'Home') idx = 0;
+                else if (e.key === 'End') idx = OPSI_JENIS_WEBHOOK.length - 1;
+                else if (arah !== 0) idx = (idx + arah + OPSI_JENIS_WEBHOOK.length) % OPSI_JENIS_WEBHOOK.length;
+                else return;
+                e.preventDefault();
+                const tujuan = OPSI_JENIS_WEBHOOK[idx];
+                setNewWebhook({ ...newWebhook, kind: tujuan.kind });
+                setGalatWebhook(null);
+                document.getElementById(`wh-jenis-${tujuan.kind}`)?.focus();
+              }}
+            >
               {OPSI_JENIS_WEBHOOK.map(({ kind, label, deskripsi, Icon }) => {
                 const terpilih = newWebhook.kind === kind;
                 const terkunci = editingWebhook !== null;
                 return (
                   <button
                     key={kind}
+                    id={`wh-jenis-${kind}`}
                     type="button"
                     role="radio"
                     aria-checked={terpilih}
                     aria-label={`Pilih tujuan ${label}`}
+                    tabIndex={terpilih ? 0 : -1}
                     disabled={terkunci}
                     onClick={() => { setNewWebhook({ ...newWebhook, kind }); setGalatWebhook(null); }}
                     className={`p-3 rounded-card border text-left transition-all min-h-[44px] ${
@@ -731,7 +768,7 @@ export const Webhooks: React.FC = () => {
               aria-invalid={galatWebhook?.field === 'name' ? true : undefined}
               aria-describedby={galatWebhook?.field === 'name' ? 'wh-name-galat' : undefined}
               className="w-full px-3 py-2 bg-bg-surface-2 border border-border rounded-nav min-h-[44px] sm:min-h-[38px] text-text-primary focus:outline-none focus:border-accent"
-              placeholder="Contoh: Slack Alerts"
+              placeholder="Contoh: Peringatan Slack"
             />
             {galatWebhook?.field === 'name' && (
               <GalatField id="wh-name-galat" className="text-[11px] text-status-error mt-1.5">
@@ -749,7 +786,7 @@ export const Webhooks: React.FC = () => {
                     onClick={() => setShowBotToken(!showBotToken)}
                     aria-pressed={showBotToken}
                     aria-label={showBotToken ? 'Sembunyikan token bot' : 'Tampilkan token bot'}
-                    className="text-[11px] text-text-muted hover:text-white flex items-center gap-1 min-h-[28px] px-1 -my-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
+                    className="text-[11px] text-text-muted hover:text-white flex items-center gap-1 min-h-[44px] sm:min-h-[28px] px-1 -my-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
                   >
                     {showBotToken ? (
                       <><EyeOff className="w-3 h-3" aria-hidden="true" /><span>Sembunyikan</span></>
@@ -802,7 +839,7 @@ export const Webhooks: React.FC = () => {
                   </GalatField>
                 )}
               </div>
-              <div className="p-3 rounded-card border border-border bg-bg-surface-1/40 text-[11px] text-text-secondary space-y-1">
+              <div className="p-3 sm:p-5 rounded-card border border-border bg-bg-surface-1/40 text-[11px] text-text-secondary space-y-1">
                 <p className="font-medium text-text-primary">Cara mendapatkan token &amp; Chat ID:</p>
                 <p>1. Chat ke @BotFather → kirim /newbot → salin token botnya ke kolom Token Bot.</p>
                 <p>2. Tambahkan bot ke grup/kanal (jadikan admin untuk kanal) dan kirim satu pesan di sana. Penerima perorangan wajib menekan Start pada bot lebih dulu.</p>
@@ -841,20 +878,29 @@ export const Webhooks: React.FC = () => {
                       id="wh-sender"
                       type="text"
                       autoComplete="off"
+                      maxLength={80}
                       value={newWebhook.senderName}
-                      onChange={(e) => setNewWebhook({ ...newWebhook, senderName: e.target.value })}
+                      onChange={(e) => {
+                        setNewWebhook({ ...newWebhook, senderName: e.target.value });
+                        if (galatWebhook?.field === 'senderName') setGalatWebhook(null);
+                      }}
+                      aria-invalid={galatWebhook?.field === 'senderName' ? true : undefined}
+                      aria-describedby={galatWebhook?.field === 'senderName' ? 'wh-sender-galat' : undefined}
                       className="w-full px-3 py-2 bg-bg-surface-2 border border-border rounded-nav min-h-[44px] sm:min-h-[38px] text-text-primary focus:outline-none focus:border-accent"
                       placeholder="Route-X"
                     />
+                    {galatWebhook?.field === 'senderName' && (
+                      <GalatField id="wh-sender-galat" className="text-[11px] text-status-error mt-1.5">{galatWebhook.pesan}</GalatField>
+                    )}
                   </div>
-                  <div className="p-3 rounded-card border border-border bg-bg-surface-1/40 text-[11px] text-text-secondary">
+                  <div className="p-3 sm:p-5 rounded-card border border-border bg-bg-surface-1/40 text-[11px] text-text-secondary">
                     <p className="font-medium text-text-primary">Cara mendapatkan URL:</p>
                     <p className="mt-1">Di Discord: buka Pengaturan Server → Integrasi → Webhook → Webhook Baru → Salin URL Webhook, lalu tempel di sini.</p>
                   </div>
                 </div>
               )}
               {newWebhook.kind === 'slack' && (
-                <div className="mt-3 p-3 rounded-card border border-border bg-bg-surface-1/40 text-[11px] text-text-secondary">
+                <div className="mt-3 p-3 sm:p-5 rounded-card border border-border bg-bg-surface-1/40 text-[11px] text-text-secondary">
                   <p className="font-medium text-text-primary">Cara mendapatkan URL:</p>
                   <p className="mt-1">Di api.slack.com/apps: buat aplikasi → Incoming Webhooks → aktifkan → Add New Webhook to Workspace → pilih kanal → salin URL-nya ke sini. Kanal terikat pada URL ini.</p>
                 </div>
@@ -870,7 +916,7 @@ export const Webhooks: React.FC = () => {
                 onClick={() => setShowSecret(!showSecret)}
                 aria-pressed={showSecret}
                 aria-label={showSecret ? "Sembunyikan secret webhook" : "Tampilkan secret webhook"}
-                className="text-[11px] text-text-muted hover:text-white flex items-center gap-1 min-h-[28px] px-1 -my-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
+                className="text-[11px] text-text-muted hover:text-white flex items-center gap-1 min-h-[44px] sm:min-h-[28px] px-1 -my-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
               >
                 {showSecret ? (
                   <>
@@ -907,7 +953,7 @@ export const Webhooks: React.FC = () => {
             )}
           </div>
           ) : (
-            <p className="text-[11px] text-text-muted p-3 rounded-card border border-border bg-bg-surface-1/40">
+            <p className="text-[11px] text-text-muted p-3 sm:p-5 rounded-card border border-border bg-bg-surface-1/40">
               Secret tanda tangan dibuat otomatis oleh server untuk tujuan preset — platform chat tidak memakainya, tetapi tanda tangan Route-X tetap konsisten.
             </p>
           )}
@@ -933,7 +979,7 @@ export const Webhooks: React.FC = () => {
               newWebhook.events.includes('*') ||
               newWebhook.events.includes('request.completed') ||
               newWebhook.events.includes('request.failed')) && (
-              <p role="note" className="text-[11px] text-amber-300 border border-amber-500/30 bg-amber-500/10 rounded-card p-3">
+              <p role="note" className="text-[11px] text-amber-300 border border-amber-500/30 bg-amber-500/10 rounded-card p-3 sm:p-5">
                 Event permintaan (request.completed / request.failed / semua event) bervolume tinggi dan bisa membanjiri kanal chat serta memicu batas laju platform. Untuk tujuan chat, event peringatan — penyedia, anggaran, pemutus sirkuit — adalah pilihan yang disarankan.
               </p>
             )}

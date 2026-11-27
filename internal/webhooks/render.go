@@ -3,6 +3,7 @@ package webhooks
 import (
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"sort"
 	"strconv"
 	"strings"
@@ -198,12 +199,12 @@ func potongRune(s string, maks int) string {
 	return string(r[:maks-1]) + "…"
 }
 
-// potongTeksTelegram memotong teks HTML Telegram pada batas rune TANPA
-// mematahkan entitas: pemotongan sesudah escape bisa berhenti di tengah
-// &lt;/&amp; dan parser HTML Telegram menolak fragmen itu (HTTP 400
-// can't parse entities). Fragmen entitas menggantung di ekor dibuang
-// sebelum elipsis ditambahkan.
-func potongTeksTelegram(s string, maks int) string {
+// potongTeksEntitas memotong teks ter-escape (HTML Telegram / mrkdwn
+// Slack) pada batas rune TANPA mematahkan entitas: pemotongan sesudah
+// escape bisa berhenti di tengah &lt;/&amp; dan parser platform
+// menolak fragmen itu (HTTP 400 can't parse entities). Fragmen
+// entitas menggantung di ekor dibuang sebelum elipsis ditambahkan.
+func potongTeksEntitas(s string, maks int) string {
 	potong := potongRune(s, maks)
 	if potong == s {
 		return s
@@ -273,8 +274,13 @@ func renderDiscord(wh *Webhook, event string, payload json.RawMessage) (string, 
 			// Discord menolak value kosong dengan HTTP 400.
 			nilai = "—"
 		}
+		nama := potongRune(b.Label, 256)
+		if strings.TrimSpace(nama) == "" {
+			// Discord juga menolak name kosong dengan HTTP 400.
+			nama = "—"
+		}
 		fields = append(fields, field{
-			Name:   potongRune(b.Label, 256),
+			Name:   nama,
 			Value:  nilai,
 			Inline: true,
 		})
@@ -290,7 +296,10 @@ func renderDiscord(wh *Webhook, event string, payload json.RawMessage) (string, 
 	}
 	deskripsi := potongRune(strings.Join(ringkas, " • "), 4096)
 
-	footer := "Route-X • " + event
+	// Judul & footer dipotong ke batas platformnya DULU, baru total
+	// dihitung dari nilai yang benar-benar terkirim.
+	judul = potongRune(judul, 256)
+	footer := potongRune("Route-X • "+event, 2048)
 	// Total teks embed (judul + description + footer + semua field)
 	// tidak boleh melewati 6000: korbankan field ekor lebih dulu, lalu
 	// description.
@@ -308,10 +317,10 @@ func renderDiscord(wh *Webhook, event string, payload json.RawMessage) (string, 
 	}
 
 	embed := map[string]any{
-		"title":       potongRune(judul, 256),
+		"title":       judul,
 		"description": deskripsi,
 		"color":       tingkat.WarnaDiscord(),
-		"footer":      map[string]string{"text": potongRune(footer, 2048)},
+		"footer":      map[string]string{"text": footer},
 	}
 	if len(fields) > 0 {
 		embed["fields"] = fields
@@ -334,12 +343,16 @@ func renderDiscord(wh *Webhook, event string, payload json.RawMessage) (string, 
 		return "", nil, err
 	}
 	// wait=true: kegagalan validasi pesan terlaporkan sebagai status
-	// HTTP, bukan hilang senyap sebagai 204.
-	pemisah := "?"
-	if strings.Contains(wh.URL, "?") {
-		pemisah = "&"
+	// HTTP, bukan hilang senyap sebagai 204. Dipasang lewat url.Parse
+	// supaya tidak terduplikasi dan tidak masuk ke fragmen.
+	u, err := url.Parse(wh.URL)
+	if err != nil {
+		return "", nil, fmt.Errorf("url discord tersimpan tidak sah: %w", err)
 	}
-	return wh.URL + pemisah + "wait=true", body, nil
+	q := u.Query()
+	q.Set("wait", "true")
+	u.RawQuery = q.Encode()
+	return u.String(), body, nil
 }
 
 // renderTelegram menyusun body sendMessage dengan format HTML terkunci.
@@ -355,11 +368,14 @@ func renderTelegram(wh *Webhook, event string, payload json.RawMessage) (string,
 	}
 
 	var sb strings.Builder
-	sb.WriteString("<b>" + tingkat.Emoji() + " Route-X — " + escapeHTMLTelegram(judul) + "</b>")
+	// Judul dipotong SEBELUM dibungkus tag: judul sangat panjang yang
+	// terpotong sesudah pembungkusan akan meninggalkan <b> tanpa
+	// penutup dan parser HTML Telegram menolaknya (400).
+	sb.WriteString("<b>" + tingkat.Emoji() + " Route-X — " + escapeHTMLTelegram(potongRune(judul, 256)) + "</b>")
 	for _, b := range baris {
 		sb.WriteString("\n" + escapeHTMLTelegram(b.Label) + ": " + escapeHTMLTelegram(b.Nilai))
 	}
-	teks := potongTeksTelegram(sb.String(), 4096)
+	teks := potongTeksEntitas(sb.String(), 4096)
 
 	pesan := map[string]any{
 		"text":       teks,
@@ -381,7 +397,18 @@ func renderTelegram(wh *Webhook, event string, payload json.RawMessage) (string,
 	if err != nil {
 		return "", nil, err
 	}
-	return wh.URL, body, nil
+	// URL baris lama bisa masih memuat ?chat_id= dari era query string
+	// (migrasi 0032 mengekstraknya ke config): buang dari URL kirim
+	// supaya config.chat_id menjadi satu-satunya sumber kebenaran dan
+	// tidak bertabrakan dengan chat_id usang di query.
+	urlTujuan := wh.URL
+	if u, err := url.Parse(wh.URL); err == nil && u.Query().Has("chat_id") {
+		q := u.Query()
+		q.Del("chat_id")
+		u.RawQuery = q.Encode()
+		urlTujuan = u.String()
+	}
+	return urlTujuan, body, nil
 }
 
 // renderSlack menyusun pesan incoming webhook: text polos sebagai
@@ -418,14 +445,14 @@ func renderSlack(wh *Webhook, event string, payload json.RawMessage) (string, []
 			}
 			fields = append(fields, teksObj{
 				Type: "mrkdwn",
-				Text: potongRune("*"+escapeSlackMrkdwn(b.Label)+":*\n"+escapeSlackMrkdwn(b.Nilai), 2000),
+				Text: potongTeksEntitas("*"+escapeSlackMrkdwn(b.Label)+":*\n"+escapeSlackMrkdwn(b.Nilai), 2000),
 			})
 		}
 		blocks = append(blocks, map[string]any{"type": "section", "fields": fields})
 	}
-	konteks := "Route-X • " + event
+	konteks := "Route-X • " + escapeSlackMrkdwn(event)
 	if ts != "" {
-		konteks += " • " + ts
+		konteks += " • " + escapeSlackMrkdwn(ts)
 	}
 	blocks = append(blocks, map[string]any{
 		"type":     "context",

@@ -280,6 +280,73 @@ func TestValidasiTujuanPreset(t *testing.T) {
 	}
 }
 
+// Temuan Neon PR #27 ronde 2 butir 3: pemotongan field Slack juga
+// aman-entitas, name field Discord kosong diberi fallback, dan judul
+// telegram sangat panjang tidak meninggalkan tag <b> tak tertutup.
+func TestRenderRonde2TepiPlatform(t *testing.T) {
+	// Slack: nilai panjang penuh karakter ter-escape di sekitar batas
+	// 2000 rune tidak boleh berakhir dengan fragmen entitas patah.
+	whS := &Webhook{Kind: KindSlack, URL: "https://hooks.slack.com/services/T1/B1/x", Config: json.RawMessage(`{}`)}
+	payloadS := `{"event":"provider.unhealthy","error_message":"` + strings.Repeat("<>&", 3000) + `"}`
+	_, bodyS, err := RenderTujuan(whS, "provider.unhealthy", json.RawMessage(payloadS))
+	if err != nil {
+		t.Fatalf("RenderTujuan slack: %v", err)
+	}
+	var pesanS map[string]any
+	if err := json.Unmarshal(bodyS, &pesanS); err != nil {
+		t.Fatalf("body slack bukan JSON: %v", err)
+	}
+	for _, b := range pesanS["blocks"].([]any) {
+		bm := b.(map[string]any)
+		if bm["type"] != "section" {
+			continue
+		}
+		for _, f := range bm["fields"].([]any) {
+			teks := f.(map[string]any)["text"].(string)
+			isi := strings.TrimSuffix(teks, "…")
+			if i := strings.LastIndex(isi, "&"); i >= 0 && !strings.Contains(isi[i:], ";") {
+				t.Errorf("field slack berakhir dengan fragmen entitas patah: …%q", isi[max(0, len(isi)-12):])
+			}
+		}
+	}
+
+	// Discord: label kosong -> name "—".
+	whD := &Webhook{Kind: KindDiscord, URL: "https://discord.com/api/webhooks/1/t", Config: json.RawMessage(`{}`)}
+	_, bodyD, err := RenderTujuan(whD, "provider.unhealthy", json.RawMessage(`{"event":"provider.unhealthy","provider_name":"x","status":""}`))
+	if err != nil {
+		t.Fatalf("RenderTujuan discord: %v", err)
+	}
+	var pesanD map[string]any
+	if err := json.Unmarshal(bodyD, &pesanD); err != nil {
+		t.Fatalf("body discord bukan JSON: %v", err)
+	}
+	for _, f := range pesanD["embeds"].([]any)[0].(map[string]any)["fields"].([]any) {
+		if n := f.(map[string]any)["name"].(string); strings.TrimSpace(n) == "" {
+			t.Errorf("field discord ber-name kosong lolos render")
+		}
+	}
+
+	// Telegram: event tak dikenal dengan nama sangat panjang — teks
+	// akhir tetap <= 4096 dan tag <b> pembuka punya penutupnya.
+	whT := &Webhook{Kind: KindTelegram, URL: "https://api.telegram.org/bot1:x/sendMessage", Config: json.RawMessage(`{"chat_id":"42"}`)}
+	eventPanjang := "asing." + strings.Repeat("x", 5000)
+	_, bodyT, err := RenderTujuan(whT, eventPanjang, json.RawMessage(`{"event":"`+eventPanjang+`"}`))
+	if err != nil {
+		t.Fatalf("RenderTujuan telegram: %v", err)
+	}
+	var pesanT map[string]any
+	if err := json.Unmarshal(bodyT, &pesanT); err != nil {
+		t.Fatalf("body telegram bukan JSON: %v", err)
+	}
+	teks := pesanT["text"].(string)
+	if len([]rune(teks)) > 4096 {
+		t.Errorf("teks telegram %d rune > 4096", len([]rune(teks)))
+	}
+	if !strings.Contains(teks, "</b>") {
+		t.Errorf("teks telegram kehilangan tag </b> penutup: %.80q…", teks)
+	}
+}
+
 // Temuan Neon PR #27 ronde 1 butir 7: nilai field kosong ditolak
 // Discord (400) dan pemotongan teks telegram tidak boleh mematahkan
 // entitas HTML.

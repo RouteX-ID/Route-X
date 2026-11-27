@@ -278,6 +278,7 @@ func (h *Handlers) updateWebhook(w http.ResponseWriter, r *http.Request) {
 	// discord/slack yang salah) menjadi 400 per field di lapisan ini,
 	// bukan 500 dari error polos repo.
 	var tersimpan *webhooks.Webhook
+	configBerubah := false
 	if req.Config != nil || req.BotToken != nil || req.URL != nil {
 		var err error
 		tersimpan, err = h.webhooksRepo.Get(ctx, id)
@@ -298,10 +299,16 @@ func (h *Handlers) updateWebhook(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if req.Config != nil {
-			if _, err := webhooks.ValidasiConfigTujuan(tersimpan.Kind, *req.Config); err != nil {
+			kanonik, err := webhooks.ValidasiConfigTujuan(tersimpan.Kind, *req.Config)
+			if err != nil {
 				httpx.BadRequest(w, r, "invalid_config", err.Error())
 				return
 			}
+			// Bendera audit config_changed hanya untuk perubahan
+			// nyata: bandingkan bentuk kanonik terhadap tersimpan,
+			// bukan sekadar kehadiran field (temuan Neon PR #27 r2).
+			kanonikAda, errAda := webhooks.ValidasiConfigTujuan(tersimpan.Kind, tersimpan.Config)
+			configBerubah = errAda != nil || string(kanonik) != string(kanonikAda)
 		}
 		if req.BotToken != nil {
 			if tersimpan.Kind != webhooks.KindTelegram {
@@ -428,7 +435,7 @@ func (h *Handlers) updateWebhook(w http.ResponseWriter, r *http.Request) {
 	if rotasiSecret {
 		detailAudit["secret_rotated"] = true
 	}
-	if req.Config != nil {
+	if configBerubah {
 		detailAudit["config_changed"] = true
 	}
 	if botTokenDisebut {
@@ -555,6 +562,14 @@ func (h *Handlers) testWebhookDraft(w http.ResponseWriter, r *http.Request) {
 	}
 	if kind != webhooks.KindTelegram && strings.TrimSpace(req.URL) == "" {
 		httpx.BadRequest(w, r, "missing_url", "url wajib diisi")
+		return
+	}
+	if kind == webhooks.KindGeneric && strings.TrimSpace(req.Secret) == "" {
+		// Berbeda dengan preset (secret draf acak aman — platform chat
+		// mengabaikan header tanda tangan), penerima generic MEMAKAI
+		// secret untuk memverifikasi X-RouteX-Signature: secret acak
+		// membuat uji selalu gagal di penerima. Sejajar createWebhook.
+		httpx.BadRequest(w, r, "missing_secret", "secret wajib diisi untuk uji draf tujuan umum")
 		return
 	}
 	if req.TimeoutMS != nil && (*req.TimeoutMS < 1000 || *req.TimeoutMS > 120000) {

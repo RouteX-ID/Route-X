@@ -168,6 +168,23 @@ describe('Webhooks — preset tujuan', () => {
     expect(payload).not.toHaveProperty('secret');
   });
 
+  it('buat slack: payload tanpa config sama sekali (Slack tak punya field config)', async () => {
+    renderHalaman();
+    fireEvent.click(await screen.findByRole('button', { name: 'Buat Webhook Pertama' }));
+    fireEvent.click(await screen.findByRole('radio', { name: /Pilih tujuan Slack/ }));
+    fireEvent.change(screen.getByLabelText(/^Nama \*$/), { target: { value: 'SL Uji' } });
+    fireEvent.change(screen.getByLabelText(/URL Webhook Slack/), {
+      target: { value: 'https://hooks.slack.com/services/T012AB34CD/B056EF78GH/tokenrahasia' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan Webhook' }));
+
+    await waitFor(() => expect(mockCreate).toHaveBeenCalledTimes(1));
+    const payload = mockCreate.mock.calls[0][0] as Record<string, unknown>;
+    expect(payload.kind).toBe('slack');
+    expect(payload).not.toHaveProperty('config');
+    expect(payload).not.toHaveProperty('secret');
+  });
+
   it('uji kirim draf memanggil testDraft dengan konfigurasi formulir', async () => {
     renderHalaman();
     fireEvent.click(await screen.findByRole('button', { name: 'Buat Webhook Pertama' }));
