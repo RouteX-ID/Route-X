@@ -593,7 +593,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
               aria-pressed={currentStrategy === 'round_robin'}
               disabled={isUpdatingStrategy}
               onClick={() => handleStrategyChange('round_robin')}
-              className={`px-2 py-1 rounded-md text-[11px] font-semibold transition-colors flex items-center gap-1.5 ${
+              className={`px-2 py-1 min-h-[44px] sm:min-h-[28px] rounded-md text-[11px] font-semibold transition-colors flex items-center gap-1.5 ${
                 currentStrategy === 'round_robin'
                   ? 'bg-accent text-white shadow-sm'
                   : 'text-text-muted hover:text-white'
@@ -607,7 +607,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
               aria-pressed={currentStrategy === 'priority'}
               disabled={isUpdatingStrategy}
               onClick={() => handleStrategyChange('priority')}
-              className={`px-2 py-1 rounded-md text-[11px] font-semibold transition-colors flex items-center gap-1.5 ${
+              className={`px-2 py-1 min-h-[44px] sm:min-h-[28px] rounded-md text-[11px] font-semibold transition-colors flex items-center gap-1.5 ${
                 currentStrategy === 'priority'
                   ? 'bg-accent text-white shadow-sm'
                   : 'text-text-muted hover:text-white'
@@ -632,7 +632,6 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
             <span className="text-xs font-semibold text-text-primary">
               {isAntigravity ? 'Hubungkan Akun Google Antigravity Tambahan' : 'Tambah Kredensial Baru'}
             </span>
-            <button type="button" onClick={resetInlineForm} className="text-[11px] text-text-muted hover:text-white">Batal</button>
           </div>
 
           {/* Mode Switcher Tabs: Hanya untuk Provider Resmi NON-Antigravity */}
@@ -644,7 +643,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                 type="button"
                 aria-pressed={inlineAuthTab === 'apikey'}
                 onClick={() => setInlineAuthTab('apikey')}
-                className={`pb-1.5 font-medium transition-colors flex items-center gap-1 ${
+                className={`min-h-[44px] sm:min-h-[28px] font-medium transition-colors flex items-center gap-1 ${
                   inlineAuthTab === 'apikey'
                     ? 'border-b-2 border-accent text-accent-text font-semibold'
                     : 'text-text-muted hover:text-white'
@@ -656,7 +655,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                 type="button"
                 aria-pressed={inlineAuthTab === 'authlogin'}
                 onClick={() => setInlineAuthTab('authlogin')}
-                className={`pb-1.5 font-medium transition-colors flex items-center gap-1 ${
+                className={`min-h-[44px] sm:min-h-[28px] font-medium transition-colors flex items-center gap-1 ${
                   inlineAuthTab === 'authlogin'
                     ? 'border-b-2 border-accent text-accent-text font-semibold'
                     : 'text-text-muted hover:text-white'
@@ -728,7 +727,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                     onClick={() => setShowNewKeySecret(!showNewKeySecret)}
                     aria-pressed={showNewKeySecret}
                     aria-label={showNewKeySecret ? "Sembunyikan API key" : "Tampilkan API key"}
-                    className="absolute right-2 top-2 text-text-muted hover:text-white"
+                    className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center justify-center min-w-[28px] min-h-[28px] rounded-md text-text-muted hover:text-white"
                   >
                     {showNewKeySecret ? <EyeOff className="w-3.5 h-3.5" aria-hidden="true" /> : <Eye className="w-3.5 h-3.5" aria-hidden="true" />}
                   </button>
