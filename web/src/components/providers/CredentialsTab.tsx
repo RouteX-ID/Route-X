@@ -587,7 +587,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
               </span>
             </div>
           </div>
-          <div className="flex items-center gap-1 bg-bg-surface p-1 rounded-lg border border-border">
+          <div className="flex items-center gap-2 bg-bg-surface p-1 rounded-lg border border-border">
             <button
               type="button"
               aria-pressed={currentStrategy === 'round_robin'}

@@ -51,6 +51,15 @@ describe('B-1684: lantai tinggi tombol strategi rotasi + sub-tab autentikasi', (
     ).toBe(2);
   });
 
+  it('jarak antar tombol strategi rotasi 8px (gap-2), bukan 4px (PR #26 putaran 1)', () => {
+    expect(kredensial).toContain(
+      'flex items-center gap-2 bg-bg-surface p-1 rounded-lg border border-border',
+    );
+    expect(kredensial).not.toContain(
+      'flex items-center gap-1 bg-bg-surface p-1 rounded-lg border border-border',
+    );
+  });
+
   it('kedua sub-tab mode autentikasi berlantai yang sama, pb-1.5 lama tiada', () => {
     expect(
       hitung(
