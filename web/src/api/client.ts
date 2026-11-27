@@ -25,7 +25,9 @@ import type {
   UserDetail,
   SetupHintResponse,
   Webhook,
+  WebhookConfig,
   WebhookDelivery,
+  WebhookKind,
   RequestLog,
   RequestEvent,
   RequestPayload,
@@ -836,11 +838,21 @@ export const api = {
   // Automation
   webhooks: {
     list: () => request<{ items: Webhook[] }>('/api/admin/automation/webhooks'),
-    create: (data: { name: string; url: string; events: string[]; secret?: string; enabled?: boolean }) =>
+    create: (data: { name: string; kind?: WebhookKind; config?: WebhookConfig | Record<string, unknown>; bot_token?: string; url?: string; events: string[]; secret?: string; enabled?: boolean }) =>
       request<Webhook>('/api/admin/automation/webhooks', {
         method: 'POST',
         body: JSON.stringify(data),
       }),
+    update: (id: string, data: { name?: string; url?: string; config?: WebhookConfig | Record<string, unknown>; bot_token?: string; events?: string[]; secret?: string; enabled?: boolean; max_retries?: number; timeout_ms?: number }) =>
+      request<Webhook>(`/api/admin/automation/webhooks/${encodeURIComponent(id)}`, {
+        method: 'PUT',
+        body: JSON.stringify(data),
+      }),
+    testDraft: (data: { kind?: WebhookKind; config?: WebhookConfig | Record<string, unknown>; bot_token?: string; url?: string; secret?: string; timeout_ms?: number }) =>
+      request<{ status: string | number; status_code?: number; duration_ms: number; error?: string }>(
+        '/api/admin/automation/webhooks/test-draft',
+        { method: 'POST', body: JSON.stringify(data) }
+      ),
     delete: (id: string) =>
       request<void>(`/api/admin/automation/webhooks/${encodeURIComponent(id)}`, { method: 'DELETE' }),
     toggle: (id: string, enabled: boolean) =>
