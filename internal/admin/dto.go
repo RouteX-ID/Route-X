@@ -1716,10 +1716,17 @@ func toWebhookDTO(w *webhooks.Webhook) WebhookDTO {
 	if kind == "" {
 		kind = webhooks.KindGeneric
 	}
+	urlMentah := w.URL
+	if kind == webhooks.KindTelegram {
+		// URL telegram memuat token bot plaintext: token bersifat
+		// write-only dan tidak pernah dibaca balik lewat API (UI pun
+		// tidak memakai url mentah untuk telegram — PUT menolaknya).
+		urlMentah = sanitizeAuditURL(w.URL)
+	}
 	return WebhookDTO{
 		ID:                  w.ID,
 		Name:                w.Name,
-		URL:                 w.URL,
+		URL:                 urlMentah,
 		URLDisplay:          sanitizeAuditURL(w.URL),
 		Kind:                kind,
 		Config:              config,

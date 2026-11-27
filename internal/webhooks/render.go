@@ -185,6 +185,9 @@ func formatNilaiPayload(v any) string {
 
 // potongRune memotong teks pada batas rune dengan elipsis.
 func potongRune(s string, maks int) string {
+	if maks <= 0 {
+		return ""
+	}
 	r := []rune(s)
 	if len(r) <= maks {
 		return s
@@ -193,6 +196,23 @@ func potongRune(s string, maks int) string {
 		return string(r[:maks])
 	}
 	return string(r[:maks-1]) + "…"
+}
+
+// potongTeksTelegram memotong teks HTML Telegram pada batas rune TANPA
+// mematahkan entitas: pemotongan sesudah escape bisa berhenti di tengah
+// &lt;/&amp; dan parser HTML Telegram menolak fragmen itu (HTTP 400
+// can't parse entities). Fragmen entitas menggantung di ekor dibuang
+// sebelum elipsis ditambahkan.
+func potongTeksTelegram(s string, maks int) string {
+	potong := potongRune(s, maks)
+	if potong == s {
+		return s
+	}
+	isi := strings.TrimSuffix(potong, "…")
+	if i := strings.LastIndex(isi, "&"); i >= 0 && !strings.Contains(isi[i:], ";") {
+		isi = isi[:i]
+	}
+	return isi + "…"
 }
 
 // escapeHTMLTelegram meng-escape teks dinamis untuk parse_mode HTML
@@ -248,9 +268,14 @@ func renderDiscord(wh *Webhook, event string, payload json.RawMessage) (string, 
 		if len(fields) >= 25 {
 			break
 		}
+		nilai := potongRune(b.Nilai, 1024)
+		if strings.TrimSpace(nilai) == "" {
+			// Discord menolak value kosong dengan HTTP 400.
+			nilai = "—"
+		}
 		fields = append(fields, field{
 			Name:   potongRune(b.Label, 256),
-			Value:  potongRune(b.Nilai, 1024),
+			Value:  nilai,
 			Inline: true,
 		})
 	}
@@ -283,10 +308,10 @@ func renderDiscord(wh *Webhook, event string, payload json.RawMessage) (string, 
 	}
 
 	embed := map[string]any{
-		"title":       judul,
+		"title":       potongRune(judul, 256),
 		"description": deskripsi,
 		"color":       tingkat.WarnaDiscord(),
-		"footer":      map[string]string{"text": footer},
+		"footer":      map[string]string{"text": potongRune(footer, 2048)},
 	}
 	if len(fields) > 0 {
 		embed["fields"] = fields
@@ -334,7 +359,7 @@ func renderTelegram(wh *Webhook, event string, payload json.RawMessage) (string,
 	for _, b := range baris {
 		sb.WriteString("\n" + escapeHTMLTelegram(b.Label) + ": " + escapeHTMLTelegram(b.Nilai))
 	}
-	teks := potongRune(sb.String(), 4096)
+	teks := potongTeksTelegram(sb.String(), 4096)
 
 	pesan := map[string]any{
 		"text":       teks,

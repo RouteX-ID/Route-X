@@ -217,6 +217,10 @@ describe('Webhooks — preset tujuan', () => {
     expect(id).toBe('wh-tg');
     expect(payload.config).toEqual({ chat_id: '@kanalpublik' });
     expect(payload).not.toHaveProperty('bot_token');
+    // Struct update backend tidak menerima kind (decoder ketat):
+    // mengirimnya membuat mode ubah selalu 400 invalid_json
+    // (temuan Neon PR #27 ronde 1 butir 1).
+    expect(payload).not.toHaveProperty('kind');
     expect(mockCreate).not.toHaveBeenCalled();
   });
 

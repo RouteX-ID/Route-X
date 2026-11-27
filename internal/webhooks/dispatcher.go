@@ -342,8 +342,9 @@ func SanitizeErrorMessage(raw string) string {
 
 // SamarkanPathToken menyamarkan segmen path URL yang memuat token.
 //
-// Tiga bentuk yang dikenali: segmen bot Telegram ("bot<id>:<token>"), segmen
-// token Discord (dua langkah sesudah segmen "webhooks"), dan segmen panjang
+// Bentuk yang dikenali: segmen bot Telegram ("bot<id>:<token>"), segmen
+// token Discord (dua langkah sesudah segmen "webhooks"), segmen token
+// Slack (tiga langkah sesudah segmen "services"), dan segmen panjang
 // yang bentuknya seperti token acak. Segmen biasa (nama metode, ID numerik,
 // UUID) dibiarkan utuh supaya pesan error tetap bisa dibaca.
 //
@@ -360,6 +361,15 @@ func SamarkanPathToken(path string) string {
 	for i, seg := range segs {
 		if seg == "webhooks" && i+2 < len(segs) && segs[i+2] != "" {
 			segs[i+2] = "[TERSEMBUNYI]"
+		}
+	}
+	// Aturan Slack juga berbasis posisi: /services/<T…>/<B…>/<token> —
+	// segmen ketiga sesudah "services" adalah tokennya. Tanpa aturan
+	// posisi ini, token Slack pendek atau murni huruf/angka lolos dari
+	// heuristik segmenSepertiToken dan bocor ke tampilan/audit/log.
+	for i, seg := range segs {
+		if seg == "services" && i+3 < len(segs) && segs[i+3] != "" {
+			segs[i+3] = "[TERSEMBUNYI]"
 		}
 	}
 	for i, seg := range segs {

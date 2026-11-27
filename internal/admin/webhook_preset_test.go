@@ -43,8 +43,11 @@ func TestAdminPresetCreateDTO(t *testing.T) {
 	if dto.Kind != "telegram" {
 		t.Errorf("DTO kind = %q, mau telegram", dto.Kind)
 	}
-	if dto.URL != webhooks.SusunURLTelegram(tokenBotUjiAdmin) {
-		t.Errorf("DTO url harus URL tersusun backend, dapat %q", dto.URL)
+	// Token bot telegram bersifat write-only (temuan Neon PR #27
+	// ronde 1 butir 5): DTO url untuk telegram adalah bentuk
+	// tersamar dari URL tersusun backend, bukan URL mentahnya.
+	if dto.URL != sanitizeAuditURL(webhooks.SusunURLTelegram(tokenBotUjiAdmin)) || strings.Contains(dto.URL, "AAE_") {
+		t.Errorf("DTO url telegram harus tersamar, dapat %q", dto.URL)
 	}
 	if strings.Contains(dto.URLDisplay, "AAE_") || !strings.Contains(dto.URLDisplay, "TERSEMBUNYI") {
 		t.Errorf("url_display harus menyamarkan token bot, dapat %q", dto.URLDisplay)
@@ -73,6 +76,27 @@ func TestAdminPresetCreateDTO(t *testing.T) {
 	}
 	if strings.Contains(dto.URLDisplay, "token-rahasia") {
 		t.Errorf("url_display membocorkan token discord: %q", dto.URLDisplay)
+	}
+
+	// Slack: token segmen ketiga /services/ WAJIB tersamar oleh aturan
+	// posisi SamarkanPathToken — kasus uji sengaja memakai token
+	// pendek murni huruf yang lolos dari heuristik panjang/campuran
+	// (temuan Neon PR #27 ronde 1 butir 4).
+	res, respBody = c.do(http.MethodPost, jalur, map[string]any{
+		"name":   "preset-slack-http",
+		"kind":   "slack",
+		"url":    "https://hooks.slack.com/services/T012AB34CD/B056EF78GH/abcdefghijklmnop",
+		"events": []string{"budget.exceeded"},
+	}, true)
+	if res.StatusCode != http.StatusCreated {
+		t.Fatalf("buat webhook slack: status %d, body %s", res.StatusCode, respBody)
+	}
+	dto = WebhookDTO{}
+	if err := json.Unmarshal(respBody, &dto); err != nil || dto.Kind != "slack" {
+		t.Errorf("DTO slack salah: %s", respBody)
+	}
+	if strings.Contains(dto.URLDisplay, "abcdefghijklmnop") || !strings.Contains(dto.URLDisplay, "TERSEMBUNYI") {
+		t.Errorf("url_display slack harus menyamarkan token posisi ketiga, dapat %q", dto.URLDisplay)
 	}
 }
 
@@ -166,8 +190,60 @@ func TestAdminPresetUpdateConfig(t *testing.T) {
 	if err := json.Unmarshal(respBody, &dto); err != nil {
 		t.Fatalf("parse DTO rotasi: %v", err)
 	}
-	if dto.URL != webhooks.SusunURLTelegram(tokenBaru) {
-		t.Errorf("URL sesudah rotasi salah: %q", dto.URL)
+	if dto.URL != sanitizeAuditURL(webhooks.SusunURLTelegram(tokenBaru)) || strings.Contains(dto.URL, "AAE_") {
+		t.Errorf("URL sesudah rotasi harus bentuk tersamar dari URL tersusun baru: %q", dto.URL)
+	}
+}
+
+// TestAdminPresetUpdateURLValidasi membuktikan penolakan URL khas
+// tujuan pada PUT adalah 400 invalid_url di lapisan handler, bukan
+// 500 dari error repo (temuan Neon PR #27 ronde 1 butir 2).
+func TestAdminPresetUpdateURLValidasi(t *testing.T) {
+	env := setupTestEnv(t)
+	c := env.newClient(t)
+	c.login("superadmin@routex.internal", testPassword)
+
+	const jalur = "/api/admin/automation/webhooks"
+
+	res, respBody := c.do(http.MethodPost, jalur, map[string]any{
+		"name":   "preset-discord-ubah-url",
+		"kind":   "discord",
+		"url":    "https://discord.com/api/webhooks/123456789012345678/token-rahasia",
+		"events": []string{"budget.exceeded"},
+	}, true)
+	if res.StatusCode != http.StatusCreated {
+		t.Fatalf("buat webhook discord: status %d, body %s", res.StatusCode, respBody)
+	}
+	var dto WebhookDTO
+	if err := json.Unmarshal(respBody, &dto); err != nil {
+		t.Fatalf("parse DTO: %v", err)
+	}
+	res, respBody = c.do(http.MethodPut, jalur+"/"+dto.ID, map[string]any{
+		"url": "https://example.com/api/webhooks/1/2",
+	}, true)
+	if res.StatusCode != http.StatusBadRequest || !strings.Contains(string(respBody), "invalid_url") {
+		t.Errorf("PUT url discord host asing harus 400 invalid_url, dapat %d: %s", res.StatusCode, respBody)
+	}
+
+	res, respBody = c.do(http.MethodPost, jalur, map[string]any{
+		"name":      "preset-telegram-ubah-url",
+		"kind":      "telegram",
+		"bot_token": tokenBotUjiAdmin,
+		"config":    map[string]any{"chat_id": "111"},
+		"events":    []string{"provider.unhealthy"},
+	}, true)
+	if res.StatusCode != http.StatusCreated {
+		t.Fatalf("buat webhook telegram: status %d, body %s", res.StatusCode, respBody)
+	}
+	dto = WebhookDTO{}
+	if err := json.Unmarshal(respBody, &dto); err != nil {
+		t.Fatalf("parse DTO telegram: %v", err)
+	}
+	res, respBody = c.do(http.MethodPut, jalur+"/"+dto.ID, map[string]any{
+		"url": "https://api.telegram.org/bot123:abc/sendMessage",
+	}, true)
+	if res.StatusCode != http.StatusBadRequest || !strings.Contains(string(respBody), "invalid_url") {
+		t.Errorf("PUT url mentah telegram harus 400 invalid_url, dapat %d: %s", res.StatusCode, respBody)
 	}
 }
 

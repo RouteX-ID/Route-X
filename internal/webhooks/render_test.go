@@ -2,6 +2,7 @@ package webhooks
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -73,7 +74,10 @@ func TestRenderDiscordMenegakkanBatasPlatform(t *testing.T) {
 	var sb strings.Builder
 	sb.WriteString(`{"event":"request.failed","timestamp":"2026-11-27T01:02:03Z"`)
 	for i := 0; i < 40; i++ {
-		sb.WriteString(`,"bidang` + strings.Repeat("x", 2) + `":"` + strings.Repeat("panjang-", 300) + `"`)
+		// Kunci WAJIB unik per iterasi: kunci identik melebur menjadi
+		// satu field saat payload diurai ke map, dan uji batas 25
+		// field/6000 rune menjadi hampa (temuan Neon PR #27 ronde 1).
+		fmt.Fprintf(&sb, `,"bidang%02d":"%s"`, i, strings.Repeat("panjang-", 300))
 	}
 	sb.WriteString(`}`)
 	wh := &Webhook{Kind: KindDiscord, URL: "https://discord.com/api/webhooks/1/t", Config: json.RawMessage(`{}`)}
@@ -105,6 +109,13 @@ func TestRenderDiscordMenegakkanBatasPlatform(t *testing.T) {
 	}
 	if total > 6000 {
 		t.Errorf("total teks embed %d > batas 6000", total)
+	}
+	// Payload membawa 40 field unik bernilai ±2400 rune: sesudah
+	// pemotongan value ke 1024, 25 field saja sudah ±25.000 rune —
+	// jadi jalur pemangkasan total 6000 WAJIB terpicu dan membuang
+	// sebagian besar field. len == 25 di sini berarti jalur itu mati.
+	if len(fields) == 0 || len(fields) >= 25 {
+		t.Errorf("fields = %d; jalur pemangkasan total 6000 tidak terpicu sebagaimana mestinya", len(fields))
 	}
 }
 
@@ -266,5 +277,46 @@ func TestValidasiTujuanPreset(t *testing.T) {
 	}
 	if _, err := ValidasiConfigTujuan(KindDiscord, json.RawMessage(`{"asing":1}`)); err == nil {
 		t.Errorf("field config tak dikenal harus ditolak")
+	}
+}
+
+// Temuan Neon PR #27 ronde 1 butir 7: nilai field kosong ditolak
+// Discord (400) dan pemotongan teks telegram tidak boleh mematahkan
+// entitas HTML.
+func TestRenderDiscordNilaiKosongDanTelegramEntitasAman(t *testing.T) {
+	whD := &Webhook{Kind: KindDiscord, URL: "https://discord.com/api/webhooks/1/t", Config: json.RawMessage(`{}`)}
+	_, body, err := RenderTujuan(whD, "provider.unhealthy", json.RawMessage(`{"event":"provider.unhealthy","provider_name":"","status":"unhealthy"}`))
+	if err != nil {
+		t.Fatalf("RenderTujuan discord: %v", err)
+	}
+	var pesan map[string]any
+	if err := json.Unmarshal(body, &pesan); err != nil {
+		t.Fatalf("body discord bukan JSON: %v", err)
+	}
+	for _, f := range pesan["embeds"].([]any)[0].(map[string]any)["fields"].([]any) {
+		if v := f.(map[string]any)["value"].(string); strings.TrimSpace(v) == "" {
+			t.Errorf("field discord bervalue kosong lolos render: %q", v)
+		}
+	}
+
+	// Nilai dinamis sangat panjang yang penuh karakter ter-escape:
+	// teks akhir tidak boleh berakhir dengan fragmen entitas patah.
+	whT := &Webhook{Kind: KindTelegram, URL: "https://api.telegram.org/bot1:x/sendMessage", Config: json.RawMessage(`{"chat_id":"42"}`)}
+	payload := `{"event":"provider.unhealthy","error_message":"` + strings.Repeat("<>&", 3000) + `"}`
+	_, bodyT, err := RenderTujuan(whT, "provider.unhealthy", json.RawMessage(payload))
+	if err != nil {
+		t.Fatalf("RenderTujuan telegram: %v", err)
+	}
+	var pesanT map[string]any
+	if err := json.Unmarshal(bodyT, &pesanT); err != nil {
+		t.Fatalf("body telegram bukan JSON: %v", err)
+	}
+	teks := pesanT["text"].(string)
+	if len([]rune(teks)) > 4096 {
+		t.Errorf("teks telegram %d rune > 4096", len([]rune(teks)))
+	}
+	isi := strings.TrimSuffix(teks, "…")
+	if i := strings.LastIndex(isi, "&"); i >= 0 && !strings.Contains(isi[i:], ";") {
+		t.Errorf("teks telegram berakhir dengan fragmen entitas patah: …%q", isi[max(0, len(isi)-12):])
 	}
 }

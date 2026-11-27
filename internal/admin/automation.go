@@ -269,18 +269,33 @@ func (h *Handlers) updateWebhook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Config/token bot (migrasi 0032) divalidasi terhadap kind yang
+	// Config/token bot/URL (migrasi 0032) divalidasi terhadap kind yang
 	// TERSIMPAN — kind tidak bisa diubah lewat update. Baris dibaca di
 	// sini untuk validasi per field; penjaga B-469 di bawah membacanya
 	// lagi untuk perbandingan nilai (satu-satunya pembacaan ganda,
-	// disengaja demi pesan 400 yang menyebut field).
+	// disengaja demi pesan 400 yang menyebut field). URL ikut dibaca
+	// di sini supaya penolakan khas tujuan (URL mentah telegram, host
+	// discord/slack yang salah) menjadi 400 per field di lapisan ini,
+	// bukan 500 dari error polos repo.
 	var tersimpan *webhooks.Webhook
-	if req.Config != nil || req.BotToken != nil {
+	if req.Config != nil || req.BotToken != nil || req.URL != nil {
 		var err error
 		tersimpan, err = h.webhooksRepo.Get(ctx, id)
 		if err != nil {
 			mapRepoError(w, r, err, "webhook")
 			return
+		}
+		if req.URL != nil {
+			switch tersimpan.Kind {
+			case webhooks.KindTelegram:
+				httpx.BadRequest(w, r, "invalid_url", "url telegram disusun server dari token bot; ubah bot_token, bukan url")
+				return
+			case webhooks.KindDiscord, webhooks.KindSlack:
+				if err := webhooks.ValidasiURLTujuan(tersimpan.Kind, *req.URL); err != nil {
+					httpx.BadRequest(w, r, "invalid_url", err.Error())
+					return
+				}
+			}
 		}
 		if req.Config != nil {
 			if _, err := webhooks.ValidasiConfigTujuan(tersimpan.Kind, *req.Config); err != nil {

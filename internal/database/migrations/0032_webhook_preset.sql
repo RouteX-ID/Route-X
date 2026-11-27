@@ -33,12 +33,25 @@ alter table webhooks
     add constraint webhooks_kind_valid
     check (kind in ('generic', 'discord', 'telegram', 'slack'));
 
+-- Pola berjangkar skema+host (bukan LIKE substring): URL lain yang
+-- kebetulan memuat substring platform di path/query tidak ikut
+-- terklasifikasi. Untuk telegram, chat_id yang dulu menumpang di
+-- query string URL (satu-satunya cara lama menyampaikannya ke
+-- sendMessage) diekstrak ke config — tanpa itu barisnya akan gagal
+-- render dan ditinggalkan dispatcher. Baris telegram tanpa chat_id
+-- di mana pun memang sudah gagal di Telegram pada jalur lama juga
+-- (sendMessage mewajibkan chat_id), jadi paritas perilakunya utuh.
 update webhooks set kind = 'discord'
-    where url like '%discord.com/api/webhooks%'
-       or url like '%discordapp.com/api/webhooks%';
+    where url ~ '^https://(discord\.com|discordapp\.com)/api/webhooks/';
 
-update webhooks set kind = 'telegram'
-    where url like '%api.telegram.org/bot%';
+update webhooks set kind = 'telegram',
+    config = case
+        when url ~ '[?&]chat_id=(-?[0-9]+|@[A-Za-z0-9_]{5,})'
+        then jsonb_build_object('chat_id',
+             (regexp_match(url, '[?&]chat_id=(-?[0-9]+|@[A-Za-z0-9_]{5,})'))[1])
+        else config
+    end
+    where url ~ '^https://api\.telegram\.org/bot';
 
 update webhooks set kind = 'slack'
-    where url like '%hooks.slack.com/services%';
+    where url ~ '^https://hooks\.slack\.com/services/';
