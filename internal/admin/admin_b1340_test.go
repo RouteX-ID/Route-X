@@ -207,9 +207,18 @@ func TestB1343CreateWebhookAuditTidakBolehMemuatTokenPath(t *testing.T) {
 	if len(page.Entries) == 0 {
 		t.Fatalf("kontrol: tidak ada catatan audit create webhook %s", wh.ID)
 	}
+	adaTersamar := false
 	for _, e := range page.Entries {
 		if strings.Contains(string(e.Metadata), token) {
 			t.Fatalf("metadata audit MEMUAT token bot dari path URL webhook: %s", string(e.Metadata))
 		}
+		// B-1699: penanda tersamar di metadata audit harus tampil
+		// literal [TERSEMBUNYI], bukan tersandi %5BTERSEMBUNYI%5D.
+		if strings.Contains(string(e.Metadata), "[TERSEMBUNYI]") {
+			adaTersamar = true
+		}
+	}
+	if !adaTersamar {
+		t.Errorf("metadata audit harus memuat penanda tersamar literal [TERSEMBUNYI], tidak ditemukan pada %d entri", len(page.Entries))
 	}
 }

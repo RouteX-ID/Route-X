@@ -245,7 +245,13 @@ func sanitizeAuditURL(raw string) string {
 	// di sini lewat fungsi yang dipakai bersama.
 	u.Path = webhooks.SamarkanPathToken(u.Path)
 	u.RawPath = ""
-	return u.String()
+	// B-1699: u.String() menyandikan kurung siku yang disisipkan
+	// SamarkanPathToken menjadi %5B/%5D, sehingga penanda tersamar
+	// tampil sebagai %5BTERSEMBUNYI%5D di kartu webhook dan metadata
+	// audit. Kembalikan HANYA penanda itu ke bentuk literal — kurung
+	// siku lain yang memang tersandi di URL asal tetap tersandi
+	// (bukan penggantian %5B/%5D menyeluruh).
+	return strings.ReplaceAll(u.String(), "%5BTERSEMBUNYI%5D", "[TERSEMBUNYI]")
 }
 
 func (h *Handlers) ssrfPolicy() security.SSRFPolicy {
