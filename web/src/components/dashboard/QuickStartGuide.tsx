@@ -164,7 +164,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
   // Tampilan ciut (Collapsed Compact Bar)
   if (collapsed) {
     return (
-      <div className="min-h-[48px] sm:min-h-0 sm:h-10 px-3 sm:px-5 bg-bg-surface-1/40 border border-border/80 rounded-card flex items-center justify-between text-xs transition-colors shadow-sm">
+      <div className="min-h-[48px] sm:min-h-0 sm:h-10 px-3 sm:px-5 bg-bg-surface-1/40 border border-border/80 rounded-card flex items-center justify-between gap-2 sm:gap-4 text-xs transition-colors shadow-sm">
         <div className="flex items-center gap-2 truncate">
           <Sparkles className="w-3.5 h-3.5 text-text-secondary shrink-0" aria-hidden="true" />
           <span className="text-text-primary font-medium truncate" title="Panduan Cepat Memulai Route-X">
