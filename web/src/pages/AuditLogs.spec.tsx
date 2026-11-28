@@ -94,10 +94,10 @@ describe('AuditLogs (B-108)', () => {
     renderHalaman();
     expect((await screen.findAllByText('provider.create')).length).toBeGreaterThan(0);
 
-    fireEvent.change(screen.getByPlaceholderText('provider.create'), {
+    fireEvent.change(screen.getByPlaceholderText('Contoh: provider.create'), {
       target: { value: 'api_key.rotate' },
     });
-    fireEvent.change(screen.getByPlaceholderText('provider'), {
+    fireEvent.change(screen.getByPlaceholderText('Contoh: provider'), {
       target: { value: 'api_key' },
     });
     fireEvent.click(screen.getByRole('button', { name: /Terapkan Filter/ }));

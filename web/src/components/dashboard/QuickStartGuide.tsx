@@ -177,7 +177,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
             onClick={toggleCollapse}
             aria-label="Buka Panduan"
             aria-expanded={false}
-            className="inline-flex items-center gap-1 px-2.5 py-1 min-h-[28px] text-xs text-text-secondary hover:text-white bg-bg-surface-1 hover:bg-bg-surface-2 border border-border rounded-md transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1 px-2.5 py-1 min-h-[44px] sm:min-h-[28px] text-xs text-text-secondary hover:text-white bg-bg-surface-1 hover:bg-bg-surface-2 border border-border rounded-md transition-colors cursor-pointer"
           >
             <span>Buka Panduan</span>
             <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
@@ -186,7 +186,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
             type="button"
             onClick={dismissOnboarding}
             aria-label="tutup panduan"
-            className="text-text-muted hover:text-white p-1 rounded-md hover:bg-bg-surface-2 transition-colors cursor-pointer min-w-[28px] min-h-[28px] inline-flex items-center justify-center"
+            className="text-text-muted hover:text-white p-1 rounded-md hover:bg-bg-surface-2 transition-colors cursor-pointer min-w-[44px] min-h-[44px] sm:min-w-[28px] sm:min-h-[28px] inline-flex items-center justify-center"
             title="Tutup panduan secara permanen"
           >
             <X className="w-4 h-4" aria-hidden="true" />
@@ -224,7 +224,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
               type="button"
               onClick={dismissOnboarding}
               aria-label="tutup panduan"
-              className="text-text-muted hover:text-white p-1 rounded-md hover:bg-bg-surface-2 transition-colors cursor-pointer min-w-[28px] min-h-[28px] inline-flex items-center justify-center"
+              className="text-text-muted hover:text-white p-1 rounded-md hover:bg-bg-surface-2 transition-colors cursor-pointer min-w-[44px] min-h-[44px] sm:min-w-[28px] sm:min-h-[28px] inline-flex items-center justify-center"
               title="Tutup panduan secara permanen"
             >
               <X className="w-4 h-4" aria-hidden="true" />

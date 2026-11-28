@@ -165,7 +165,7 @@ export const AuditLogs: React.FC = () => {
               type="text"
               value={aksi}
               onChange={(e) => setAksi(e.target.value)}
-              placeholder="provider.create"
+              placeholder="Contoh: provider.create"
               className="input-ringkas min-h-[34px] w-full bg-bg-surface-1 border border-border rounded-md px-3 py-1.5 sm:py-2 text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
             />
           </label>
@@ -175,7 +175,7 @@ export const AuditLogs: React.FC = () => {
               type="text"
               value={jenisSumberDaya}
               onChange={(e) => setJenisSumberDaya(e.target.value)}
-              placeholder="provider"
+              placeholder="Contoh: provider"
               className="input-ringkas min-h-[34px] w-full bg-bg-surface-1 border border-border rounded-md px-3 py-1.5 sm:py-2 text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
             />
           </label>
@@ -292,11 +292,14 @@ export const AuditLogs: React.FC = () => {
             {entries.map((e) => (
               <div key={e.id} className="py-3 space-y-1">
                 <div className="flex items-baseline justify-between gap-2">
+                  {/* B-1680 butir 2: chip aksi baris membawa min-w-[28px]
+                      (lantai kelas padat) — sebelumnya min-w-0 sehingga
+                      chip "Uji" hanya 15px lebarnya di ponsel. */}
                   <button
                     type="button"
                     onClick={() => setSelected(e)}
                     aria-label={`Lihat detail catatan audit ${e.action}`}
-                    className="py-1.5 -my-1.5 min-h-[28px] min-w-0 inline-flex items-center text-xs font-semibold text-text-primary hover:text-accent-text hover:underline underline-offset-2 cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent rounded text-left"
+                    className="py-1.5 -my-1.5 min-h-[28px] min-w-[28px] inline-flex items-center text-xs font-semibold text-text-primary hover:text-accent-text hover:underline underline-offset-2 cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent rounded text-left"
                   >
                     {/* B-1667: elipsis wajib pada span anak — text-overflow
                         tidak bekerja pada teks langsung flex container. */}
