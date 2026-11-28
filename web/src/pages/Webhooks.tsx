@@ -698,7 +698,9 @@ export const Webhooks: React.FC = () => {
               <div className="mt-1.5">
                 {wh.events.length > 0 ? (
                   <span className="flex flex-wrap gap-1.5">
-                    {wh.events.map((ev) => (
+                    {/* B-1700: `*` berarti semua event — tampilkan HANYA chip `*`,
+                        sembunyikan chip event individual yang redundan. */}
+                    {(wh.events.includes('*') ? ['*'] : wh.events).map((ev) => (
                       <span
                         key={ev}
                         className="px-1.5 py-0.5 rounded-md bg-bg-surface-1 border border-border/50 font-mono text-[11px] text-text-secondary"

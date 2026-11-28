@@ -315,9 +315,12 @@ describe('penjaga sumber Batch B', () => {
     );
   });
 
+  // B-1700: `*` aktif → hanya chip `*` yang dirender; chip event
+  // individual disembunyikan. Penjaga tetap: dirender per chip,
+  // bukan join(', ').
   it('P-18: events webhook dirender per chip', () => {
     const wh = baca('pages/Webhooks.tsx');
-    expect(wh).toContain('wh.events.map(');
+    expect(wh).toContain("(wh.events.includes('*') ? ['*'] : wh.events).map(");
     expect(wh).not.toContain("wh.events.join(', ')");
   });
 });
