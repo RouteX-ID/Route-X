@@ -266,19 +266,26 @@ export const Webhooks: React.FC = () => {
     // Segmen path diperiksa lengkap (bukan hanya awalan) sejajar
     // validasi server: URL setengah seperti /api/webhooks/123 tanpa
     // token harus tertolak di klien, bukan 400 dari server.
-    const segmen = parsed.pathname.split('/').filter((s) => s !== '');
+    // Segmen path diperiksa TANPA membuang segmen kosong di tengah
+    // dan port harus bawaan — sejajar persis ValidasiURLTujuan di
+    // server: /api//webhooks/... dan :8443 tertolak di sini, bukan
+    // 400 dari server. (new URL menormalkan :443 pada https menjadi
+    // port kosong, jadi :443 tetap diterima seperti di server.)
+    const pathTrim = parsed.pathname.replace(/^\/+|\/+$/g, '');
+    const segmen = pathTrim ? pathTrim.split('/') : [];
+    const segmenUtuh = segmen.every((s) => s !== '');
     if (f.kind === 'discord') {
       const hostSah = parsed.hostname === 'discord.com' || parsed.hostname === 'discordapp.com';
-      const pathSah = segmen.length === 4 && segmen[0] === 'api' && segmen[1] === 'webhooks';
-      if (parsed.protocol !== 'https:' || !hostSah || !pathSah) {
+      const pathSah = segmenUtuh && segmen.length === 4 && segmen[0] === 'api' && segmen[1] === 'webhooks';
+      if (parsed.protocol !== 'https:' || parsed.port !== '' || !hostSah || !pathSah) {
         return { field: 'url', pesan: 'URL harus URL webhook Discord lengkap: https://discord.com/api/webhooks/<id>/<token>' };
       }
       if (f.senderName.trim().length > 80) {
         return { field: 'senderName', pesan: 'Nama pengirim Discord maksimal 80 karakter.' };
       }
     } else if (f.kind === 'slack') {
-      const pathSah = segmen.length === 4 && segmen[0] === 'services';
-      if (parsed.protocol !== 'https:' || parsed.hostname !== 'hooks.slack.com' || !pathSah) {
+      const pathSah = segmenUtuh && segmen.length === 4 && segmen[0] === 'services';
+      if (parsed.protocol !== 'https:' || parsed.port !== '' || parsed.hostname !== 'hooks.slack.com' || !pathSah) {
         return { field: 'url', pesan: 'URL harus URL incoming webhook Slack lengkap: https://hooks.slack.com/services/<...>/<...>/<...>' };
       }
     } else if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
@@ -359,7 +366,10 @@ export const Webhooks: React.FC = () => {
       const payload = susunPayloadForm(newWebhook, editingWebhook !== null, true, false);
       const res = await api.webhooks.testDraft(payload);
       const statusCode = typeof res.status === 'number' ? res.status : res.status_code;
-      const gagal = res.status === 'failed' || (typeof statusCode === 'number' && statusCode >= 400);
+      const gagal =
+        res.status === 'failed' ||
+        (typeof statusCode === 'number' && (statusCode < 200 || statusCode >= 300)) ||
+        (typeof res.status === 'string' && res.status.startsWith('HTTP '));
       if (!gagal) {
         toast.success(`Uji kirim draf terkirim. Status: ${res.status}, Durasi: ${res.duration_ms}ms`, 'Uji Kirim Terkirim');
       } else {
@@ -429,7 +439,10 @@ export const Webhooks: React.FC = () => {
     try {
       const res = await api.webhooks.test(wh.id);
       const statusCode = typeof res.status === 'number' ? res.status : res.status_code;
-      const isFailed = res.status === 'failed' || (typeof statusCode === 'number' && statusCode >= 400);
+      const isFailed =
+        res.status === 'failed' ||
+        (typeof statusCode === 'number' && (statusCode < 200 || statusCode >= 300)) ||
+        (typeof res.status === 'string' && res.status.startsWith('HTTP '));
 
       if (!isFailed) {
         toast.success(`Uji coba webhook terkirim. Status: ${res.status}, Durasi: ${res.duration_ms}ms`, 'Uji Webhook Terkirim');

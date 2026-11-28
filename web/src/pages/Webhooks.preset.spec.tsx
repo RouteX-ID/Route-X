@@ -259,6 +259,113 @@ describe('Webhooks — preset tujuan', () => {
     expect(mockCreate).not.toHaveBeenCalled();
   });
 
+  it('uji draf: respons 3xx dari server tampil sebagai gagal, bukan sukses', async () => {
+    mockTestDraft.mockResolvedValue({ status: 'HTTP 302', status_code: 302, duration_ms: 15 });
+    renderHalaman();
+    fireEvent.click(await screen.findByRole('button', { name: 'Buat Webhook Pertama' }));
+    fireEvent.click(await screen.findByRole('radio', { name: /Pilih tujuan Telegram/ }));
+    fireEvent.change(screen.getByLabelText(/^Nama/), { target: { value: 'TG Alih' } });
+    fireEvent.change(screen.getByLabelText(/Token Bot/), { target: { value: TOKEN_BOT } });
+    fireEvent.change(screen.getByLabelText(/Chat ID/), { target: { value: '@kanalpublik' } });
+    fireEvent.click(screen.getByRole('button', { name: /Uji Kirim/ }));
+
+    expect(await screen.findByText('Uji Kirim Gagal')).toBeInTheDocument();
+    expect(screen.queryByText('Uji Kirim Terkirim')).toBeNull();
+  });
+
+  it('validasi klien discord: port non-443 dan segmen kosong di tengah ditolak di klien', async () => {
+    renderHalaman();
+    fireEvent.click(await screen.findByRole('button', { name: 'Buat Webhook Pertama' }));
+    fireEvent.click(await screen.findByRole('radio', { name: /Pilih tujuan Discord/ }));
+    fireEvent.change(screen.getByLabelText(/^Nama \*$/), { target: { value: 'DC Port' } });
+    fireEvent.change(screen.getByLabelText(/URL Webhook Discord/), {
+      target: { value: 'https://discord.com:8443/api/webhooks/123456789012345678/token-rahasia' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan Webhook' }));
+    expect(await screen.findByText(/URL harus URL webhook Discord lengkap/)).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/URL Webhook Discord/), {
+      target: { value: 'https://discord.com/api//webhooks/123456789012345678/token-rahasia' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan Webhook' }));
+    expect(await screen.findByText(/URL harus URL webhook Discord lengkap/)).toBeInTheDocument();
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it('ubah telegram: field API-only (thread + notifikasi senyap) lestari di payload', async () => {
+    const whThread: Webhook = {
+      ...WH_TELEGRAM,
+      id: 'wh-tg2',
+      config: { chat_id: '-1001234567890', message_thread_id: 42, disable_notification: true },
+    };
+    mockList.mockResolvedValue({ items: [whThread] });
+    renderHalaman();
+    expect(await screen.findByText('Peringatan Telegram')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Ubah/ }));
+    expect(await screen.findByText('Ubah Webhook')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/Chat ID/), { target: { value: '-100999888777' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan Perubahan' }));
+
+    await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(1));
+    const [, payload] = mockUpdate.mock.calls[0] as unknown as [string, Record<string, unknown>];
+    expect(payload.config).toEqual({
+      chat_id: '-100999888777',
+      message_thread_id: 42,
+      disable_notification: true,
+    });
+  });
+
+  it('uji draf mode ubah: telegram token kosong dan umum secret kosong ditolak di klien', async () => {
+    mockList.mockResolvedValue({ items: [WH_TELEGRAM] });
+    renderHalaman();
+    expect(await screen.findByText('Peringatan Telegram')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Ubah/ }));
+    expect(await screen.findByText('Ubah Webhook')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Uji Kirim/ }));
+    expect(await screen.findByText(/Uji kirim draf pada mode ubah memerlukan token bot/)).toBeInTheDocument();
+    expect(mockTestDraft).not.toHaveBeenCalled();
+  });
+
+  it('uji draf mode ubah: umum dengan secret kosong ditolak di klien', async () => {
+    const whUmum: Webhook = { ...WH_TELEGRAM, id: 'wh-gn', name: 'Umum Lama', kind: 'generic', config: {}, url: 'https://example.com/hook', url_display: 'https://example.com/hook' };
+    mockList.mockResolvedValue({ items: [whUmum] });
+    renderHalaman();
+    expect(await screen.findByText('Umum Lama')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Ubah/ }));
+    expect(await screen.findByText('Ubah Webhook')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Uji Kirim/ }));
+    expect(await screen.findByText(/Uji kirim draf pada mode ubah memerlukan secret/)).toBeInTheDocument();
+    expect(mockTestDraft).not.toHaveBeenCalled();
+  });
+
+  it('navigasi keyboard radiogroup: panah/Home/End berpindah, terkunci di mode ubah', async () => {
+    renderHalaman();
+    fireEvent.click(await screen.findByRole('button', { name: 'Buat Webhook Pertama' }));
+    // Drawer dirender lewat portal ke document.body, bukan container RTL.
+    const grup = document.querySelector('[role="radiogroup"]') as HTMLElement;
+    expect(grup).not.toBeNull();
+    fireEvent.keyDown(grup, { key: 'ArrowRight' });
+    expect(screen.getByRole('radio', { name: /Pilih tujuan Discord/ })).toHaveAttribute('aria-checked', 'true');
+    fireEvent.keyDown(grup, { key: 'End' });
+    expect(screen.getByRole('radio', { name: /Pilih tujuan Slack/ })).toHaveAttribute('aria-checked', 'true');
+    fireEvent.keyDown(grup, { key: 'Home' });
+    expect(screen.getByRole('radio', { name: /Pilih tujuan Umum/ })).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it('radiogroup terkunci di mode ubah: panah tidak memindahkan pilihan', async () => {
+    mockList.mockResolvedValue({ items: [WH_TELEGRAM] });
+    renderHalaman();
+    expect(await screen.findByText('Peringatan Telegram')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Ubah/ }));
+    expect(await screen.findByText('Ubah Webhook')).toBeInTheDocument();
+    const grup = document.querySelector('[role="radiogroup"]') as HTMLElement;
+    expect(grup).not.toBeNull();
+    fireEvent.keyDown(grup, { key: 'ArrowRight' });
+    fireEvent.keyDown(grup, { key: 'End' });
+    expect(screen.getByRole('radio', { name: /Pilih tujuan Telegram/ })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('radio', { name: /Pilih tujuan Slack/ })).toHaveAttribute('aria-checked', 'false');
+  });
+
   it('validasi klien telegram: token rusak dan chat_id kosong ditolak per field', async () => {
     renderHalaman();
     fireEvent.click(await screen.findByRole('button', { name: 'Buat Webhook Pertama' }));
