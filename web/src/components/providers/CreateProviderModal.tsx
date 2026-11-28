@@ -971,7 +971,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
                   <label htmlFor="quick-api-key" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted">
-                    Secret API Key *
+                    Kunci Rahasia API *
                   </label>
                   {currentPreset?.apiKeyHelp && (
                     <span className="text-[11px] text-accent-text font-mono flex items-center gap-1">

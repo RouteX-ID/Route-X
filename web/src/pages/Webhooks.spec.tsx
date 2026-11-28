@@ -297,7 +297,8 @@ describe('Webhooks — fokus terlihat sakelar secret (B-861)', () => {
 // sebagai petunjuk nilai rahasia, menyesatkan operator yang mengetik
 // secret (ia bisa mengetik nama header itu sebagai secret). Kini
 // placeholder memberi contoh nilai secret itu sendiri (awalan whsec_,
-// pola server). Nama header tetap terkunci di backend (Grup 7–9) dan
+// pola server, konvensi penanda GANTI_... — bukan nilai siap pakai).
+// Nama header tetap terkunci di backend (Grup 7–9) dan
 // tidak lagi tampil di UI webhook.
 describe('Webhooks — placeholder secret memberi contoh nilai, bukan nama header (B-1697)', () => {
   beforeEach(() => {
@@ -305,7 +306,7 @@ describe('Webhooks — placeholder secret memberi contoh nilai, bukan nama heade
     mockList.mockResolvedValue({ items: [WH] });
   });
 
-  it('placeholder wh-secret memuat contoh nilai whsec_, bukan nama header', async () => {
+  it('placeholder wh-secret memuat contoh nilai whsec_ berpenanda GANTI_, bukan nama header', async () => {
     render(
       <ToastProvider>
         <Webhooks />
@@ -317,6 +318,7 @@ describe('Webhooks — placeholder secret memberi contoh nilai, bukan nama heade
     const input = await screen.findByLabelText(/^Secret/);
     const placeholder = input.getAttribute('placeholder') ?? '';
     expect(placeholder).toContain('whsec_');
+    expect(placeholder).toContain('GANTI_');
     expect(placeholder).not.toContain('X-RouteX-Signature');
     expect(placeholder).not.toContain('X-Webhook-Signature');
     expect(document.body.textContent ?? '').not.toContain('X-Webhook-Signature');

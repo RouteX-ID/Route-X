@@ -37,7 +37,9 @@ import { fileURLToPath } from 'node:url';
 // nama header sebagai placeholder ternyata menyesatkan — operator bisa
 // mengetik nama header itu sebagai nilai secret. Baris SITUS di bawah
 // kini mengunci placeholder BARU berupa contoh nilai secret
-// ('whsec_9f2Kx7Qv4Lm8Np3R', awalan whsec_ pola server) dan ketiadaan
+// ('whsec_GANTI_RAHASIA_ANDA', awalan whsec_ pola server dengan penanda
+// GANTI_... sesuai konvensi placeholder rahasia repo — disposisi Neon
+// ronde 2 PR #29) dan ketiadaan
 // nama header di sumber produksi; uji P46 di Webhooks.spec.tsx
 // diperbarui resmi bersamaan. Nama header tetap terkunci di backend
 // (Grup 7–9).
@@ -71,7 +73,7 @@ const SITUS: Array<[string, string, string]> = [
   ['pages/AuditLogs.tsx', 'Aksi persis, mis. provider.create', 'provider.create'],
   ['pages/AuditLogs.tsx', 'Jenis sumber daya, mis. provider', 'provider'],
   ['pages/AuditLogs.tsx', 'ID pengguna aktor (UUID)', 'UUID pengguna'],
-  ['pages/Webhooks.tsx', 'X-RouteX-Signature', 'whsec_9f2Kx7Qv4Lm8Np3R'],
+  ['pages/Webhooks.tsx', 'X-RouteX-Signature', 'whsec_GANTI_RAHASIA_ANDA'],
 ];
 
 describe('W-02 — placeholder dipersingkat di 10 situs (11 string)', () => {

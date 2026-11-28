@@ -1013,7 +1013,9 @@ export const Webhooks: React.FC = () => {
               // B-1697: contoh nilai secret itu sendiri (awalan whsec_
               // pola server, lih. MaskSecret di
               // internal/webhooks/dispatcher.go) — bukan nama header.
-              placeholder="whsec_9f2Kx7Qv4Lm8Np3R"
+              // Konvensi GANTI_...: penanda pola, bukan nilai siap pakai
+              // (disposisi Neon ronde 2 PR #29).
+              placeholder="whsec_GANTI_RAHASIA_ANDA"
             />
             {galatWebhook?.field === 'secret' && (
               <GalatField id="wh-secret-galat" className="text-[11px] text-status-error mt-1.5">
