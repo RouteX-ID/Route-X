@@ -618,7 +618,7 @@ export const Webhooks: React.FC = () => {
         <EmptyState
           icon={<WebhookIcon className="w-5 h-5" />}
           title="Belum Ada Webhook Terkonfigurasi"
-          description="Kirim event waktu-nyata (failover penyedia, pelanggaran kuota, perubahan kredensial) ke endpoint HTTP/HTTPS eksternal secara otomatis."
+          description="Kirim event waktu-nyata (failover penyedia, pelanggaran kuota, perubahan kredensial) ke tujuan preset Discord, Telegram, atau Slack — atau ke endpoint HTTP/HTTPS kustom — secara otomatis."
           action={
             <Button
               variant="primary"
@@ -1016,10 +1016,16 @@ export const Webhooks: React.FC = () => {
             <div className="space-y-2 mt-2">
               {availableEvents.map(ev => (
                 <div key={ev}>
+                  {/* B-1694: label event "*" hanya 33px di ponsel —
+                      min-w 44px di ponsel agar target sentuhnya
+                      selebar kontrol lain; desktop kembali ke lebar
+                      isi. Perbaikan di sini (bukan Checkbox.tsx)
+                      agar komponen bersama tidak berubah. */}
                   <Checkbox
                     checked={newWebhook.events.includes(ev)}
                     onChange={() => toggleEvent(ev)}
                     label={ev}
+                    className="min-w-[44px] sm:min-w-0"
                   />
                 </div>
               ))}

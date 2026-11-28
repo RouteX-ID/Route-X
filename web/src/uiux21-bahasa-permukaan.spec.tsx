@@ -147,7 +147,7 @@ describe('B-1098: deskripsi empty-state Webhooks — "real-time" menjadi "waktu-
     const src = baca('pages/Webhooks.tsx');
     expect(src).not.toContain('event real-time');
     expect(src).toContain(
-      'Kirim event waktu-nyata (failover penyedia, pelanggaran kuota, perubahan kredensial) ke endpoint HTTP/HTTPS eksternal secara otomatis.',
+      'Kirim event waktu-nyata (failover penyedia, pelanggaran kuota, perubahan kredensial) ke tujuan preset Discord, Telegram, atau Slack — atau ke endpoint HTTP/HTTPS kustom — secara otomatis.',
     );
   });
 });

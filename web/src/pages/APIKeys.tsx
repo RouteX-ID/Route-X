@@ -583,17 +583,24 @@ export const APIKeys: React.FC = () => {
               isLoading={isFetching}
               icon={<RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />}
               aria-label="Segarkan daftar kunci API"
-              className="min-h-[44px] sm:min-h-0 min-w-[44px] sm:min-w-0"
+              className="min-h-[44px] sm:min-h-[30px] min-w-[44px] sm:min-w-[30px]"
             />
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={() => setIsCreateOpen(true)}
-              icon={<Plus className="w-4 h-4" aria-hidden="true" />}
-              className="w-full sm:w-auto justify-center font-semibold"
-            >
-              Buat Kunci API
-            </Button>
+            {/* B-1690: pola B-1665 (lihat Webhooks/Perutean) — saat
+                daftar kosong, CTA EmptyState "Buat Kunci API Pertama"
+                adalah satu-satunya CTA primer; tombol header tampil
+                lagi saat ada isi atau muat gagal. Tombol Segarkan
+                tetap tampil agar daftar kosong tetap bisa dimuat ulang. */}
+            {(keys.length > 0 || (!isLoading && isError)) && (
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => setIsCreateOpen(true)}
+                icon={<Plus className="w-4 h-4" aria-hidden="true" />}
+                className="w-full sm:w-auto justify-center font-semibold"
+              >
+                Buat Kunci API
+              </Button>
+            )}
           </div>
         }
       />

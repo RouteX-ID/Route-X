@@ -395,7 +395,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
         description="Pantau telemetri gateway: deret waktu latensi dan lalu lintas, komposisi trafik, serta kesehatan sistem."
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1 bg-bg-surface-2 p-1 rounded-nav border border-border" role="group" aria-label="Pilihan rentang waktu telemetri">
+            <div className="flex items-center gap-2 bg-bg-surface-2 p-1 rounded-nav border border-border" role="group" aria-label="Pilihan rentang waktu telemetri">
               {['1h', '24h', '7d', '30d'].map((w) => (
                 <button
                   key={w}
