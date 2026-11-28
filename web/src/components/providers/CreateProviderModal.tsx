@@ -779,14 +779,14 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
         {/* BANNER MODE 2: Create New (Jika ada existing provider yang cocok) */}
         {!isAddToPoolMode && targetExistingProvider && (
           <div className="p-2.5 rounded-lg bg-bg-surface-2 border border-border flex items-center justify-between gap-2 text-xs">
-            <span className="text-text-muted truncate" title={`Provider sudah ada di sistem (${targetExistingProvider.display_name || targetExistingProvider.name}).`}>
-              Provider sudah ada di sistem ({targetExistingProvider.display_name || targetExistingProvider.name}).
+            <span className="text-text-muted truncate" title={`Penyedia sudah ada di sistem (${targetExistingProvider.display_name || targetExistingProvider.name}).`}>
+              Penyedia sudah ada di sistem ({targetExistingProvider.display_name || targetExistingProvider.name}).
             </span>
             <button
               type="button"
               onClick={switchAddToPool}
               className="text-accent-text hover:underline font-semibold flex items-center gap-1 shrink-0 cursor-pointer min-h-[32px]"
-              aria-label="Gabungkan ke pool provider yang sudah ada"
+              aria-label="Gabungkan ke pool penyedia yang sudah ada"
             >
               <RotateCcw className="w-3 h-3" aria-hidden="true" />
               Gabungkan ke Pool Saja

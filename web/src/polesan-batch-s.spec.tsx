@@ -308,7 +308,7 @@ describe('S-05 — title teks penuh pada nama terpotong', () => {
     );
     const modal = bacaSumber('components/providers/CreateProviderModal.tsx');
     expect(modal).toContain('Sudah Terdaftar`}');
-    expect(modal).toContain('Provider sudah ada di sistem (${');
+    expect(modal).toContain('Penyedia sudah ada di sistem (${');
   });
 });
 
