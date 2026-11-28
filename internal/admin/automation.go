@@ -150,12 +150,18 @@ func (h *Handlers) createWebhook(w http.ResponseWriter, r *http.Request) {
 	if kind == "" {
 		kind = webhooks.KindGeneric
 	}
-	if code, msg, ok := validasiTujuanWebhook(kind, req.Config, req.URL, req.BotToken); !ok {
-		httpx.BadRequest(w, r, code, msg)
-		return
-	}
+	// URL kosong diperiksa SEBELUM validasiTujuanWebhook: untuk
+	// discord/slack validasi itu memanggil ValidasiURLTujuan yang
+	// menolak URL kosong dengan invalid_url, sehingga pemeriksaan
+	// missing_url di bawahnya menjadi kode mati (temuan Neon PR #27
+	// ronde 6 butir 3). Untuk telegram pemeriksaan ini dilewati
+	// (URL disusun dari token).
 	if kind != webhooks.KindTelegram && strings.TrimSpace(req.URL) == "" {
 		httpx.BadRequest(w, r, "missing_url", "url wajib diisi")
+		return
+	}
+	if code, msg, ok := validasiTujuanWebhook(kind, req.Config, req.URL, req.BotToken); !ok {
+		httpx.BadRequest(w, r, code, msg)
 		return
 	}
 	if code, msg, ok := validasiEventsWebhook(req.Events); !ok {
@@ -565,12 +571,15 @@ func (h *Handlers) testWebhookDraft(w http.ResponseWriter, r *http.Request) {
 	if kind == "" {
 		kind = webhooks.KindGeneric
 	}
-	if code, msg, ok := validasiTujuanWebhook(kind, req.Config, req.URL, req.BotToken); !ok {
-		httpx.BadRequest(w, r, code, msg)
-		return
-	}
+	// Sejajar createWebhook (temuan Neon PR #27 ronde 6 butir 3):
+	// URL kosong harus menghasilkan missing_url, bukan invalid_url
+	// dari ValidasiURLTujuan di dalam validasiTujuanWebhook.
 	if kind != webhooks.KindTelegram && strings.TrimSpace(req.URL) == "" {
 		httpx.BadRequest(w, r, "missing_url", "url wajib diisi")
+		return
+	}
+	if code, msg, ok := validasiTujuanWebhook(kind, req.Config, req.URL, req.BotToken); !ok {
+		httpx.BadRequest(w, r, code, msg)
 		return
 	}
 	if kind == webhooks.KindGeneric && strings.TrimSpace(req.Secret) == "" {

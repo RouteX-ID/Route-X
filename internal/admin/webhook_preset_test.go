@@ -77,6 +77,12 @@ func TestAdminPresetCreateDTO(t *testing.T) {
 	if strings.Contains(dto.URLDisplay, "token-rahasia") {
 		t.Errorf("url_display membocorkan token discord: %q", dto.URLDisplay)
 	}
+	// URL webhook Discord bersifat write-only seperti token Telegram
+	// (temuan Neon PR #27 ronde 6 butir 2): DTO url adalah bentuk
+	// tersamar, bukan URL mentah beserta tokennya.
+	if dto.URL != sanitizeAuditURL("https://discord.com/api/webhooks/123456789012345678/token-rahasia") || strings.Contains(dto.URL, "token-rahasia") {
+		t.Errorf("DTO url discord harus tersamar, dapat %q", dto.URL)
+	}
 
 	// Slack: token segmen ketiga /services/ WAJIB tersamar oleh aturan
 	// posisi SamarkanPathToken — kasus uji sengaja memakai token
@@ -98,6 +104,10 @@ func TestAdminPresetCreateDTO(t *testing.T) {
 	if strings.Contains(dto.URLDisplay, "abcdefghijklmnop") || !strings.Contains(dto.URLDisplay, "TERSEMBUNYI") {
 		t.Errorf("url_display slack harus menyamarkan token posisi ketiga, dapat %q", dto.URLDisplay)
 	}
+	// Sama seperti Discord (temuan Neon PR #27 ronde 6 butir 2).
+	if dto.URL != sanitizeAuditURL("https://hooks.slack.com/services/T012AB34CD/B056EF78GH/abcdefghijklmnop") || strings.Contains(dto.URL, "abcdefghijklmnop") {
+		t.Errorf("DTO url slack harus tersamar, dapat %q", dto.URL)
+	}
 }
 
 // TestAdminPresetValidasiHTTP membuktikan 400 per field untuk masukan
@@ -118,6 +128,12 @@ func TestAdminPresetValidasiHTTP(t *testing.T) {
 		{"telegram tanpa chat_id", map[string]any{"name": "x3", "kind": "telegram", "bot_token": tokenBotUjiAdmin, "config": map[string]any{}, "events": []string{"*"}}, "invalid_config"},
 		{"discord host asing", map[string]any{"name": "x4", "kind": "discord", "url": "https://example.com/api/webhooks/1/2", "events": []string{"*"}}, "invalid_url"},
 		{"generic membawa token", map[string]any{"name": "x5", "kind": "generic", "bot_token": tokenBotUjiAdmin, "url": "https://example.com/h", "events": []string{"*"}, "secret": "whsec_rahasia_uji_preset"}, "invalid_bot_token"},
+		// Ronde 6 butir 3: URL kosong harus missing_url, bukan
+		// invalid_url — sebelumnya cabang ini kode mati untuk
+		// discord/slack karena validasiTujuanWebhook berjalan dulu.
+		{"discord tanpa url", map[string]any{"name": "x6", "kind": "discord", "url": "", "events": []string{"*"}}, "missing_url"},
+		{"slack tanpa url", map[string]any{"name": "x7", "kind": "slack", "url": "", "events": []string{"*"}}, "missing_url"},
+		{"generic tanpa url", map[string]any{"name": "x8", "kind": "generic", "url": "", "events": []string{"*"}, "secret": "whsec_rahasia_uji_preset"}, "missing_url"},
 	}
 	for _, k := range kasus {
 		t.Run(k.nama, func(t *testing.T) {
@@ -342,5 +358,101 @@ func TestAdminPresetTestDraft(t *testing.T) {
 	}
 	if n := terkirim.Load(); n != 1 {
 		t.Errorf("penerima tersentuh draf tidak sah: %d ping", n)
+	}
+
+	// Draf discord tanpa url → 400 missing_url (temuan Neon PR #27
+	// ronde 6 butir 3), bukan invalid_url.
+	res, respBody = c.do(http.MethodPost, jalurDraf, map[string]any{
+		"kind":   "discord",
+		"url":    "",
+		"events": []string{"*"},
+	}, true)
+	if res.StatusCode != http.StatusBadRequest || !strings.Contains(string(respBody), "missing_url") {
+		t.Errorf("uji draf discord tanpa url harus 400 missing_url, dapat %d: %s", res.StatusCode, respBody)
+	}
+	if n := terkirim.Load(); n != 1 {
+		t.Errorf("penerima tersentuh draf tidak sah: %d ping", n)
+	}
+}
+
+// TestAdminPresetUpdateURLWriteOnly membuktikan URL preset bersifat
+// write-only (temuan Neon PR #27 ronde 6 butir 2): ubah nama tanpa
+// menyebut url mempertahankan URL tersimpan (DTO tetap tersamar),
+// url kosong yang disebut eksplisit ditolak 400 invalid_url, dan
+// rotasi lewat url baru yang sah tersimpan (DTO tetap tersamar).
+func TestAdminPresetUpdateURLWriteOnly(t *testing.T) {
+	env := setupTestEnv(t)
+	c := env.newClient(t)
+	c.login("superadmin@routex.internal", testPassword)
+
+	const jalur = "/api/admin/automation/webhooks"
+	urlMentah := "https://discord.com/api/webhooks/123456789012345678/token-rahasia"
+	res, respBody := c.do(http.MethodPost, jalur, map[string]any{
+		"name":   "preset-discord-write-only",
+		"kind":   "discord",
+		"url":    urlMentah,
+		"events": []string{"budget.exceeded"},
+	}, true)
+	if res.StatusCode != http.StatusCreated {
+		t.Fatalf("buat webhook discord: status %d, body %s", res.StatusCode, respBody)
+	}
+	var dto WebhookDTO
+	if err := json.Unmarshal(respBody, &dto); err != nil {
+		t.Fatalf("parse DTO: %v", err)
+	}
+	jalurID := jalur + "/" + dto.ID
+	urlTersamar := sanitizeAuditURL(urlMentah)
+
+	// Ubah nama saja (tanpa field url) → 200; URL tersimpan utuh.
+	res, respBody = c.do(http.MethodPut, jalurID, map[string]any{
+		"name": "preset-discord-write-only-baru",
+	}, true)
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("ubah nama tanpa url: status %d, body %s", res.StatusCode, respBody)
+	}
+	dto = WebhookDTO{}
+	if err := json.Unmarshal(respBody, &dto); err != nil {
+		t.Fatalf("parse DTO ubah: %v", err)
+	}
+	if dto.URL != urlTersamar {
+		t.Errorf("DTO url sesudah ubah nama harus tetap %q, dapat %q", urlTersamar, dto.URL)
+	}
+
+	// GET detail membuktikan URL tersimpan tidak berubah.
+	res, respBody = c.do(http.MethodGet, jalurID, nil, true)
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("baca detail: status %d, body %s", res.StatusCode, respBody)
+	}
+	dto = WebhookDTO{}
+	if err := json.Unmarshal(respBody, &dto); err != nil {
+		t.Fatalf("parse DTO detail: %v", err)
+	}
+	if dto.URL != urlTersamar {
+		t.Errorf("DTO url detail harus tetap %q, dapat %q", urlTersamar, dto.URL)
+	}
+
+	// url kosong yang disebut eksplisit → 400 invalid_url (klien
+	// menghilangkannya dari payload; API menolaknya bila dikirim).
+	res, respBody = c.do(http.MethodPut, jalurID, map[string]any{
+		"url": "",
+	}, true)
+	if res.StatusCode != http.StatusBadRequest || !strings.Contains(string(respBody), "invalid_url") {
+		t.Errorf("PUT url kosong eksplisit harus 400 invalid_url, dapat %d: %s", res.StatusCode, respBody)
+	}
+
+	// Rotasi ke URL baru yang sah → 200 dan DTO tersamar baru.
+	urlBaru := "https://discord.com/api/webhooks/987654321098765432/token-baru-rahasia"
+	res, respBody = c.do(http.MethodPut, jalurID, map[string]any{
+		"url": urlBaru,
+	}, true)
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("rotasi url: status %d, body %s", res.StatusCode, respBody)
+	}
+	dto = WebhookDTO{}
+	if err := json.Unmarshal(respBody, &dto); err != nil {
+		t.Fatalf("parse DTO rotasi: %v", err)
+	}
+	if dto.URL != sanitizeAuditURL(urlBaru) || strings.Contains(dto.URL, "token-baru-rahasia") {
+		t.Errorf("DTO url sesudah rotasi harus tersamar baru, dapat %q", dto.URL)
 	}
 }

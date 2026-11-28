@@ -10808,10 +10808,10 @@ components:
           type: string
         url:
           type: string
-          description: "URL tujuan. Untuk kind telegram nilainya adalah bentuk tersamar dari URL Bot API tersusun (token bot bersifat write-only dan tidak pernah dibaca balik); untuk kind lain nilainya URL mentah."
+          description: "URL tujuan. Untuk kind telegram/discord/slack nilainya adalah bentuk tersamar (kredensial platform bersifat write-only dan tidak pernah dibaca balik); untuk kind generic nilainya URL mentah."
         url_display:
           type: string
-          description: "URL versi tersamar untuk tampilan (token di path disamarkan per posisi platform). Untuk kind telegram sama dengan field url."
+          description: "URL versi tersamar untuk tampilan (token di path disamarkan per posisi platform). Untuk kind telegram/discord/slack sama dengan field url."
         kind:
           type: string
           enum: [generic, discord, telegram, slack]

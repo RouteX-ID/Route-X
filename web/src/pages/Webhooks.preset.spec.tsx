@@ -45,6 +45,23 @@ const WH_DISCORD: Webhook = {
   updated_at: new Date().toISOString(),
 };
 
+const WH_SLACK: Webhook = {
+  id: 'wh-sl',
+  name: 'Kanal Slack',
+  url: 'https://hooks.slack.com/services/T012AB34CD/B056EF78GH/abcdefghijklmnop',
+  url_display: 'https://hooks.slack.com/services/T012AB34CD/B056EF78GH/[TERSEMBUNYI]',
+  kind: 'slack',
+  config: {},
+  events: ['budget.exceeded'],
+  masked_hint: 'whsec_****wxyz',
+  enabled: true,
+  max_retries: 3,
+  timeout_ms: 5000,
+  consecutive_failures: 0,
+  created_at: new Date().toISOString(),
+  updated_at: new Date().toISOString(),
+};
+
 const mockList = vi.fn(async () => ({ items: [] as Webhook[] }));
 const mockCreate = vi.fn(async (_data: unknown) => ({}));
 const mockUpdate = vi.fn(async (_id: string, _data: unknown) => ({}));
@@ -257,6 +274,75 @@ describe('Webhooks — preset tujuan', () => {
     // (temuan Neon PR #27 ronde 1 butir 1).
     expect(payload).not.toHaveProperty('kind');
     expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it('ubah discord: url kosong (write-only) tidak dikirim, placeholder rotasi tampil', async () => {
+    mockList.mockResolvedValue({ items: [WH_DISCORD] });
+    renderHalaman();
+    expect(await screen.findByText('Kanal Discord')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Ubah/ }));
+
+    expect(await screen.findByText('Ubah Webhook')).toBeInTheDocument();
+    const inputUrl = screen.getByLabelText(/URL Webhook Discord/);
+    expect(inputUrl).toHaveValue('');
+    expect(inputUrl).toHaveAttribute('placeholder', 'Biarkan kosong untuk mempertahankan URL saat ini');
+
+    fireEvent.change(screen.getByLabelText(/^Nama \*$/), { target: { value: 'Kanal Discord Baru' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan Perubahan' }));
+
+    await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(1));
+    const [id, payload] = mockUpdate.mock.calls[0] as unknown as [string, Record<string, unknown>];
+    expect(id).toBe('wh-dc');
+    // URL write-only (temuan Neon PR #27 ronde 6 butir 2): kosong =
+    // pertahankan URL tersimpan, field url tidak disertakan di PUT.
+    expect(payload).not.toHaveProperty('url');
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it('ubah discord: url baru yang diisi ikut terkirim di PUT', async () => {
+    mockList.mockResolvedValue({ items: [WH_DISCORD] });
+    renderHalaman();
+    expect(await screen.findByText('Kanal Discord')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Ubah/ }));
+    expect(await screen.findByText('Ubah Webhook')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/URL Webhook Discord/), {
+      target: { value: 'https://discord.com/api/webhooks/987654321098765432/token-baru' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan Perubahan' }));
+
+    await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(1));
+    const [, payload] = mockUpdate.mock.calls[0] as unknown as [string, Record<string, unknown>];
+    expect(payload.url).toBe('https://discord.com/api/webhooks/987654321098765432/token-baru');
+  });
+
+  it('ubah slack: url kosong (write-only) tidak dikirim', async () => {
+    mockList.mockResolvedValue({ items: [WH_SLACK] });
+    renderHalaman();
+    expect(await screen.findByText('Kanal Slack')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Ubah/ }));
+
+    expect(await screen.findByText('Ubah Webhook')).toBeInTheDocument();
+    expect(screen.getByLabelText(/URL Webhook Slack/)).toHaveValue('');
+
+    fireEvent.change(screen.getByLabelText(/^Nama \*$/), { target: { value: 'Kanal Slack Baru' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan Perubahan' }));
+
+    await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(1));
+    const [id, payload] = mockUpdate.mock.calls[0] as unknown as [string, Record<string, unknown>];
+    expect(id).toBe('wh-sl');
+    expect(payload).not.toHaveProperty('url');
+  });
+
+  it('uji draf mode ubah: discord url kosong ditolak di klien', async () => {
+    mockList.mockResolvedValue({ items: [WH_DISCORD] });
+    renderHalaman();
+    expect(await screen.findByText('Kanal Discord')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Ubah/ }));
+    expect(await screen.findByText('Ubah Webhook')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Uji Kirim/ }));
+    expect(await screen.findByText(/Uji kirim draf pada mode ubah memerlukan URL webhook/)).toBeInTheDocument();
+    expect(mockTestDraft).not.toHaveBeenCalled();
   });
 
   it('uji draf: respons 3xx dari server tampil sebagai gagal, bukan sukses', async () => {

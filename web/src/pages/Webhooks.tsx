@@ -151,7 +151,11 @@ export const Webhooks: React.FC = () => {
     const terisi: FormWebhook = {
       name: wh.name,
       kind,
-      url: kind === 'telegram' ? '' : wh.url,
+      // Secret/token/URL preset tidak pernah dibaca balik dari
+      // server: kosong berarti "tidak diubah" pada mode ubah
+      // (URL Discord/Slack write-only, temuan Neon PR #27 ronde 6
+      // butir 2 — hanya generic yang mengisi ulang URL mentahnya).
+      url: kind === 'generic' ? wh.url : '',
       events: wh.events,
       // Secret/token tidak pernah dibaca balik dari server: kosong
       // berarti "tidak diubah" pada mode ubah.
@@ -217,7 +221,10 @@ export const Webhooks: React.FC = () => {
         // Slack tidak memiliki field config: jangan kirim sama
         // sekali agar audit tidak mencatat config_changed semu.
         ...(f.kind === 'discord' ? { config: susunConfigForm(f) } : {}),
-        url: f.url.trim(),
+        // URL preset write-only: pada mode ubah, URL yang kosong
+        // berarti "pertahankan URL tersimpan" — jangan sertakan
+        // field-nya (temuan Neon PR #27 ronde 6 butir 2).
+        ...(modeUbah && !f.url.trim() ? {} : { url: f.url.trim() }),
         // Tujuan preset TIDAK membawa secret dari formulir (tidak
         // ada inputnya — server membangkitkan): secret sisa dari tab
         // Umum tidak boleh bocor terkirim diam-diam.
@@ -254,6 +261,16 @@ export const Webhooks: React.FC = () => {
       }
       if (!/^(-\d{1,20}|\d{1,20}|@[A-Za-z0-9_]{5,})$/.test(chat)) {
         return { field: 'chatId', pesan: 'Chat ID harus ID numerik (grup/kanal boleh negatif) atau @username kanal publik.' };
+      }
+      return null;
+    }
+    // URL preset write-only (temuan Neon PR #27 ronde 6 butir 2):
+    // pada mode ubah, URL Discord/Slack yang kosong berarti
+    // "pertahankan URL tersimpan" — lewati pemeriksaan URL (Nama
+    // Pengirim Discord tetap diperiksa panjangnya).
+    if (modeUbah && (f.kind === 'discord' || f.kind === 'slack') && !f.url.trim()) {
+      if (f.kind === 'discord' && f.senderName.trim().length > 80) {
+        return { field: 'senderName', pesan: 'Nama pengirim Discord maksimal 80 karakter.' };
       }
       return null;
     }
@@ -358,6 +375,15 @@ export const Webhooks: React.FC = () => {
     if (editingWebhook && newWebhook.kind === 'generic' && !newWebhook.secret.trim()) {
       const pesan = 'Uji kirim draf pada mode ubah memerlukan secret diisi di formulir. Untuk menguji tujuan yang tersimpan, pakai tombol Uji pada kartu webhook.';
       setGalatWebhook({ field: 'secret', pesan });
+      toast.error(pesan, 'Uji Kirim Draf');
+      return;
+    }
+    // Sejajar telegram/generic di atas: URL preset write-only tidak
+    // bisa dirujuk dari tersimpan — uji draf mode ubah butuh URL
+    // diisi di formulir (temuan Neon PR #27 ronde 6 butir 2).
+    if (editingWebhook && (newWebhook.kind === 'discord' || newWebhook.kind === 'slack') && !newWebhook.url.trim()) {
+      const pesan = 'Uji kirim draf pada mode ubah memerlukan URL webhook diisi di formulir. Untuk menguji tujuan yang tersimpan, pakai tombol Uji pada kartu webhook.';
+      setGalatWebhook({ field: 'url', pesan });
       toast.error(pesan, 'Uji Kirim Draf');
       return;
     }
@@ -543,6 +569,12 @@ export const Webhooks: React.FC = () => {
       setNewWebhook({ ...newWebhook, events: [...newWebhook.events, ev] });
     }
   };
+
+  // URL preset write-only (temuan Neon PR #27 ronde 6 butir 2):
+  // pada mode ubah, URL Discord/Slack tidak dibaca balik dari server
+  // — input boleh kosong dan kosong berarti "pertahankan URL tersimpan".
+  const urlBolehKosong =
+    editingWebhook !== null && (newWebhook.kind === 'discord' || newWebhook.kind === 'slack');
 
   return (
     <div className="space-y-6">
@@ -869,12 +901,12 @@ export const Webhooks: React.FC = () => {
           ) : (
             <div>
               <label htmlFor="wh-url" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">
-                {newWebhook.kind === 'discord' ? 'URL Webhook Discord *' : newWebhook.kind === 'slack' ? 'URL Webhook Slack *' : 'URL Endpoint *'}
+                {newWebhook.kind === 'discord' ? 'URL Webhook Discord' : newWebhook.kind === 'slack' ? 'URL Webhook Slack' : 'URL Endpoint'}{urlBolehKosong ? '' : ' *'}
               </label>
               <input
                 id="wh-url"
                 type="url"
-                required
+                required={!urlBolehKosong}
                 value={newWebhook.url}
                 onChange={(e) => {
                   setNewWebhook({ ...newWebhook, url: e.target.value });
@@ -883,7 +915,7 @@ export const Webhooks: React.FC = () => {
                 aria-invalid={galatWebhook?.field === 'url' ? true : undefined}
                 aria-describedby={galatWebhook?.field === 'url' ? 'wh-url-galat' : undefined}
                 className="w-full px-3 py-2 bg-bg-surface-2 border border-border rounded-nav min-h-[44px] sm:min-h-[38px] text-text-primary font-mono focus:outline-none focus:border-accent"
-                placeholder={newWebhook.kind === 'discord' ? 'https://discord.com/api/webhooks/…' : newWebhook.kind === 'slack' ? 'https://hooks.slack.com/services/…' : 'https://...'}
+                placeholder={urlBolehKosong ? 'Biarkan kosong untuk mempertahankan URL saat ini' : newWebhook.kind === 'discord' ? 'https://discord.com/api/webhooks/…' : newWebhook.kind === 'slack' ? 'https://hooks.slack.com/services/…' : 'https://...'}
               />
               {galatWebhook?.field === 'url' && (
                 <GalatField id="wh-url-galat" className="text-[11px] text-status-error mt-1.5">

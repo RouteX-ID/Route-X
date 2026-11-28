@@ -54,7 +54,9 @@ Telegram, blocks Slack) — bukan payload JSON mentah. Secret HMAC untuk
 preset dibangkitkan server secara otomatis; kredensial platform adalah
 URL webhook (Discord/Slack) atau token bot (Telegram, disusun backend
 menjadi URL Bot API) dan selalu tampil tersamar di daftar, audit, dan
-log.
+log. URL Discord/Slack bersifat write-only: pada mode Ubah formulir
+kolom URL dikosongkan — biarkan kosong untuk mempertahankan URL
+tersimpan, isi untuk merotasinya.
 
 - **Discord**: buat URL di Server Settings → Integrations → Webhooks →
   New Webhook → Copy Webhook URL, tempel di formulir. Host legacy

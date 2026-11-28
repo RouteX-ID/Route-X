@@ -47,6 +47,20 @@ func TestMigrasi0032BackfillKlasifikasi(t *testing.T) {
 		{"https://api.telegram.org/bot123:token/sendMessage?chat_id=123abc", "telegram", ""},
 		{"https://api.telegram.org/bot123:token/sendMessage?chat_id=@kanal-tidak-sah", "telegram", ""},
 		{"https://hooks.slack.com/services/T012AB34CD/B056EF78GH/token", "slack", ""},
+		// Ronde 6: selaras ValidasiURLTujuan — query/fragment dan garis
+		// miring akhir ikut terklasifikasi, port baku :443 diterima.
+		{"https://discord.com/api/webhooks/111/tokendiscord?wait=true", "discord", ""},
+		{"https://discord.com/api/webhooks/111/tokendiscord/", "discord", ""},
+		{"https://discord.com:443/api/webhooks/444/tokenport", "discord", ""},
+		{"https://hooks.slack.com:443/services/T012AB34CD/B056EF78GH/token", "slack", ""},
+		{"https://api.telegram.org:443/bot123:token/sendMessage?chat_id=777", "telegram", "777"},
+		// Ronde 6: sub-endpoint Discord (/slack, /github) menerima
+		// format payload lain — bukan URL webhook Discord yang sah,
+		// tetap generic. Segmen kurang/lebih pada Slack juga generic.
+		{"https://discord.com/api/webhooks/111/tokendiscord/slack", "generic", ""},
+		{"https://discord.com/api/webhooks/111/tokendiscord/github", "generic", ""},
+		{"https://hooks.slack.com/services/T012AB34CD/B056EF78GH", "generic", ""},
+		{"https://hooks.slack.com/services/T012AB34CD/B056EF78GH/token/ekstra", "generic", ""},
 		// Ronde 5: skema/host berhuruf besar tetap terklasifikasi
 		// (pencocokan atas lower(url)); nilai chat_id @username
 		// mempertahankan huruf aslinya dari url mentah.

@@ -1717,10 +1717,13 @@ func toWebhookDTO(w *webhooks.Webhook) WebhookDTO {
 		kind = webhooks.KindGeneric
 	}
 	urlMentah := w.URL
-	if kind == webhooks.KindTelegram {
-		// URL telegram memuat token bot plaintext: token bersifat
-		// write-only dan tidak pernah dibaca balik lewat API (UI pun
-		// tidak memakai url mentah untuk telegram — PUT menolaknya).
+	if kind == webhooks.KindTelegram || kind == webhooks.KindDiscord || kind == webhooks.KindSlack {
+		// URL tujuan preset platform chat memuat kredensial bearer
+		// platformnya (token webhook Discord/Slack, token bot
+		// Telegram): bersifat write-only dan tidak pernah dibaca
+		// balik lewat API — UI mengosongkan input URL pada mode ubah
+		// (kosong = tidak diubah) dan daftar memakai URLDisplay yang
+		// tersamar (temuan Neon PR #27 ronde 6 butir 2).
 		urlMentah = sanitizeAuditURL(w.URL)
 	}
 	return WebhookDTO{

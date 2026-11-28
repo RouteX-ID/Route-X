@@ -45,8 +45,18 @@ alter table webhooks
 -- render dan ditinggalkan dispatcher. Baris telegram tanpa chat_id
 -- di mana pun memang sudah gagal di Telegram pada jalur lama juga
 -- (sendMessage mewajibkan chat_id), jadi paritas perilakunya utuh.
+-- Ronde 6: pola klasifikasi diselaraskan dengan ValidasiURLTujuan
+-- (internal/webhooks/webhooks.go) — segmen path harus TEPAT empat
+-- (Discord /api/webhooks/{id}/{token}, Slack
+-- /services/{a}/{b}/{c}) dan port baku :443 diterima. Sub-endpoint
+-- Discord (/slack, /github) menerima format payload lain yang tidak
+-- pernah dikirim perender, jadi barisnya tetap generic: bila ikut
+-- terklasifikasi discord, renderDiscord mengirim embed yang ditolak
+-- sub-endpoint itu DAN operator tidak bisa mengubah nama/event lewat
+-- mode Ubah (URL tersimpan yang dikirim ulang ditolak validasi
+-- runtime). URL sah berport :443 sebaliknya kini ikut terklasifikasi.
 update webhooks set kind = 'discord'
-    where lower(url) ~ '^https://(discord\.com|discordapp\.com)/api/webhooks/';
+    where lower(url) ~ '^https://(discord\.com|discordapp\.com)(:443)?/api/webhooks/[^/?#]+/[^/?#]+/?([?#]|$)';
 
 update webhooks set kind = 'telegram',
     config = case
@@ -55,7 +65,7 @@ update webhooks set kind = 'telegram',
              (regexp_match(url, '[?&]chat_id=(-?[0-9]{1,20}|@[A-Za-z0-9_]{5,})(&|#|$)'))[1])
         else config
     end
-    where lower(url) ~ '^https://api\.telegram\.org/bot';
+    where lower(url) ~ '^https://api\.telegram\.org(:443)?/bot';
 
 update webhooks set kind = 'slack'
-    where lower(url) ~ '^https://hooks\.slack\.com/services/';
+    where lower(url) ~ '^https://hooks\.slack\.com(:443)?/services/[^/?#]+/[^/?#]+/[^/?#]+/?([?#]|$)';
