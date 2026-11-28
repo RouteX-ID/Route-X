@@ -31,6 +31,17 @@ const LABEL_JENIS_WEBHOOK: Record<WebhookKind, string> = {
   slack: 'Slack',
 };
 
+// B-1696: contoh nama mengikuti jenis tujuan yang dipilih —
+// placeholder lama "Contoh: Peringatan Slack" dikode keras untuk
+// semua kind sehingga menyesatkan saat kind lain dipilih. Pola ini
+// sejajar placeholder URL per-kind di formulir yang sama.
+const CONTOH_NAMA_WEBHOOK: Record<WebhookKind, string> = {
+  generic: 'Contoh: Peringatan Umum',
+  discord: 'Contoh: Peringatan Discord',
+  telegram: 'Contoh: Peringatan Telegram',
+  slack: 'Contoh: Peringatan Slack',
+};
+
 const OPSI_JENIS_WEBHOOK: { kind: WebhookKind; label: string; deskripsi: string; Icon: typeof Globe }[] = [
   { kind: 'generic', label: 'Umum', deskripsi: 'Endpoint HTTP/HTTPS milik sendiri; payload JSON ditandatangani HMAC.', Icon: Globe },
   { kind: 'discord', label: 'Discord', deskripsi: 'Kirim peringatan ke kanal Discord lewat URL webhook.', Icon: MessagesSquare },
@@ -820,7 +831,7 @@ export const Webhooks: React.FC = () => {
               aria-invalid={galatWebhook?.field === 'name' ? true : undefined}
               aria-describedby={galatWebhook?.field === 'name' ? 'wh-name-galat' : undefined}
               className="w-full px-3 py-2 bg-bg-surface-2 border border-border rounded-nav min-h-[44px] sm:min-h-[38px] text-text-primary focus:outline-none focus:border-accent"
-              placeholder="Contoh: Peringatan Slack"
+              placeholder={CONTOH_NAMA_WEBHOOK[newWebhook.kind]}
             />
             {galatWebhook?.field === 'name' && (
               <GalatField id="wh-name-galat" className="text-[11px] text-status-error mt-1.5">
@@ -996,7 +1007,10 @@ export const Webhooks: React.FC = () => {
               aria-invalid={galatWebhook?.field === 'secret' ? true : undefined}
               aria-describedby={galatWebhook?.field === 'secret' ? 'wh-secret-galat' : undefined}
               className="w-full px-3 py-2 bg-bg-surface-2 border border-border rounded-nav min-h-[44px] sm:min-h-[38px] text-text-primary font-mono focus:outline-none focus:border-accent"
-              placeholder="X-RouteX-Signature"
+              // B-1697: contoh nilai secret itu sendiri (awalan whsec_
+              // pola server, lih. MaskSecret di
+              // internal/webhooks/dispatcher.go) — bukan nama header.
+              placeholder="whsec_9f2Kx7Qv4Lm8Np3R"
             />
             {galatWebhook?.field === 'secret' && (
               <GalatField id="wh-secret-galat" className="text-[11px] text-status-error mt-1.5">

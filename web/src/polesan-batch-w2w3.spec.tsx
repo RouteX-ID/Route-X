@@ -32,6 +32,15 @@ import { fileURLToPath } from 'node:url';
 // diterapkan: 'X-RouteX-Signature' saja (19 huruf ≈ 182px pada mono
 // 16px — muat di semua lebar, tujuan anti-terpotong W-02 tercapai)
 // dan P46 tetap utuh tanpa dilonggarkan.
+//
+// B-1697 (sapuan polesan, 28 Nov 2026) MENGGANTIKAN keputusan di atas:
+// nama header sebagai placeholder ternyata menyesatkan — operator bisa
+// mengetik nama header itu sebagai nilai secret. Baris SITUS di bawah
+// kini mengunci placeholder BARU berupa contoh nilai secret
+// ('whsec_9f2Kx7Qv4Lm8Np3R', awalan whsec_ pola server) dan ketiadaan
+// nama header di sumber produksi; uji P46 di Webhooks.spec.tsx
+// diperbarui resmi bersamaan. Nama header tetap terkunci di backend
+// (Grup 7–9).
 
 const diSini = path.dirname(fileURLToPath(import.meta.url));
 
@@ -62,7 +71,7 @@ const SITUS: Array<[string, string, string]> = [
   ['pages/AuditLogs.tsx', 'Aksi persis, mis. provider.create', 'provider.create'],
   ['pages/AuditLogs.tsx', 'Jenis sumber daya, mis. provider', 'provider'],
   ['pages/AuditLogs.tsx', 'ID pengguna aktor (UUID)', 'UUID pengguna'],
-  ['pages/Webhooks.tsx', 'Untuk validasi signature (X-RouteX-Signature)', 'X-RouteX-Signature'],
+  ['pages/Webhooks.tsx', 'X-RouteX-Signature', 'whsec_9f2Kx7Qv4Lm8Np3R'],
 ];
 
 describe('W-02 — placeholder dipersingkat di 10 situs (11 string)', () => {

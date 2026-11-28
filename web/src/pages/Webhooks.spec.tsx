@@ -277,17 +277,20 @@ describe('Webhooks — fokus terlihat sakelar secret (B-861)', () => {
   });
 });
 
-// Putaran Bersih #46 (K-1): placeholder field secret dulu menyebut header
-// "X-Webhook-Signature" — header itu tidak pernah dikirim; yang benar
-// X-RouteX-Signature (skema terkunci Grup 7–9). Operator yang membangun
-// penerima dari teks UI akan memverifikasi header yang tidak pernah tiba.
-describe('Webhooks — placeholder secret menyebut header tanda tangan yang benar (P46)', () => {
+// B-1697 (sapuan polesan, menggantikan P46): placeholder field secret
+// dulu menyebut nama header "X-RouteX-Signature" — nama header dipakai
+// sebagai petunjuk nilai rahasia, menyesatkan operator yang mengetik
+// secret (ia bisa mengetik nama header itu sebagai secret). Kini
+// placeholder memberi contoh nilai secret itu sendiri (awalan whsec_,
+// pola server). Nama header tetap terkunci di backend (Grup 7–9) dan
+// tidak lagi tampil di UI webhook.
+describe('Webhooks — placeholder secret memberi contoh nilai, bukan nama header (B-1697)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockList.mockResolvedValue({ items: [WH] });
   });
 
-  it('placeholder wh-secret memuat X-RouteX-Signature, bukan X-Webhook-Signature', async () => {
+  it('placeholder wh-secret memuat contoh nilai whsec_, bukan nama header', async () => {
     render(
       <ToastProvider>
         <Webhooks />
@@ -298,9 +301,45 @@ describe('Webhooks — placeholder secret menyebut header tanda tangan yang bena
 
     const input = await screen.findByLabelText(/^Secret/);
     const placeholder = input.getAttribute('placeholder') ?? '';
-    expect(placeholder).toContain('X-RouteX-Signature');
+    expect(placeholder).toContain('whsec_');
+    expect(placeholder).not.toContain('X-RouteX-Signature');
     expect(placeholder).not.toContain('X-Webhook-Signature');
     expect(document.body.textContent ?? '').not.toContain('X-Webhook-Signature');
+    expect(document.body.textContent ?? '').not.toContain('X-RouteX-Signature');
+  });
+});
+
+// B-1696 (sapuan polesan): placeholder Nama dulu dikode keras
+// "Contoh: Peringatan Slack" untuk semua kind — menyesatkan saat kind
+// lain dipilih. Kini contoh nama mengikuti kind terpilih, sejajar pola
+// placeholder URL per-kind di formulir yang sama.
+describe('Webhooks — placeholder Nama mengikuti kind terpilih (B-1696)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockList.mockResolvedValue({ items: [WH] });
+  });
+
+  it('tiap kind memakai contoh namanya sendiri', async () => {
+    render(
+      <ToastProvider>
+        <Webhooks />
+      </ToastProvider>
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: /Buat Webhook/ }));
+    const nama = await screen.findByLabelText(/^Nama/);
+
+    // Bawaan kind Umum.
+    expect(nama.getAttribute('placeholder')).toBe('Contoh: Peringatan Umum');
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Pilih tujuan Discord' }));
+    expect(nama.getAttribute('placeholder')).toBe('Contoh: Peringatan Discord');
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Pilih tujuan Telegram' }));
+    expect(nama.getAttribute('placeholder')).toBe('Contoh: Peringatan Telegram');
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Pilih tujuan Slack' }));
+    expect(nama.getAttribute('placeholder')).toBe('Contoh: Peringatan Slack');
   });
 });
 
