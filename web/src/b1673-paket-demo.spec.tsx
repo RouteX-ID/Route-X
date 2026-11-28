@@ -217,6 +217,6 @@ describe('B-1673: standar terukur (fon >= 11px, sentuh >= 28px, palet)', () => {
     expect(baca('components/egress/CloudProvisionDrawer.tsx')).toContain(
       'min-w-[28px] min-h-[28px] inline-flex items-center justify-center',
     );
-    expect(baca('components/providers/CreateProviderModal.tsx')).toContain('min-h-[28px] px-1 -my-1');
+    expect(baca('components/providers/CreateProviderModal.tsx')).toContain('min-h-[44px] sm:min-h-[28px] px-1 -my-1');
   });
 });

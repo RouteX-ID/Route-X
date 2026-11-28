@@ -107,7 +107,7 @@ export const LiveRequestsFeed: React.FC<LiveRequestsFeedProps> = ({
                   onClick={() => onNavigate('/requests')}
                   aria-label={`Buka permintaan ${labelModel(req.requested_model || req.model_id)} di halaman Permintaan`}
                   title="Buka halaman Permintaan"
-                  className="w-full py-2 px-1 flex items-center justify-between gap-2 text-left text-xs hover:bg-bg-surface-2/30 transition-colors cursor-pointer group focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+                  className="w-full min-h-[44px] sm:min-h-[38px] py-2 px-1 flex items-center justify-between gap-2 text-left text-xs hover:bg-bg-surface-2/30 transition-colors cursor-pointer group focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
                 >
                   {/* Kiri: Status code, Model Name, Protocol */}
                   <span className="flex items-center gap-2 min-w-0">

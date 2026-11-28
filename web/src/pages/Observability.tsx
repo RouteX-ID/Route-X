@@ -395,7 +395,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
         description="Pantau telemetri gateway: deret waktu latensi dan lalu lintas, komposisi trafik, serta kesehatan sistem."
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1 bg-bg-surface-2 p-1 rounded-nav border border-border" role="group" aria-label="Pilihan rentang waktu telemetri">
+            <div className="flex items-center gap-2 bg-bg-surface-2 p-1 rounded-nav border border-border" role="group" aria-label="Pilihan rentang waktu telemetri">
               {['1h', '24h', '7d', '30d'].map((w) => (
                 <button
                   key={w}
@@ -624,7 +624,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           {/* B-865: judul seksi halaman = h2 (sebelumnya h3 melompat dari h1). */}
           <h2 className="text-sm font-medium text-text-primary tracking-tight">Deret Waktu Telemetri & Analitik</h2>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 max-w-full" role="group" aria-label="Pilihan metrik deret waktu">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 max-w-full" role="group" aria-label="Pilihan metrik deret waktu">
             {[
               { key: 'requests', label: 'Permintaan' },
               { key: 'throughput', label: 'Laju Permintaan' },

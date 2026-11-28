@@ -116,10 +116,10 @@ describe('CreateProviderModal — grid chip preset (B-825)', () => {
     renderModal();
     // Panel pemilih bisa mulai terbuka (selectedPreset null) atau
     // tertutup — buka hanya bila kartu kustom belum tampil.
-    let kartuKustom = screen.queryByRole('button', { name: 'Pilih Kustom Manual Provider' });
+    let kartuKustom = screen.queryByRole('button', { name: 'Pilih Penyedia Kustom Manual' });
     if (!kartuKustom) {
       fireEvent.click(screen.getByRole('button', { name: 'Lihat semua preset' }));
-      kartuKustom = screen.getByRole('button', { name: 'Pilih Kustom Manual Provider' });
+      kartuKustom = screen.getByRole('button', { name: 'Pilih Penyedia Kustom Manual' });
     }
     const labelKustom = Array.from(kartuKustom.querySelectorAll('span')).find(
       (s) => s.textContent === 'Kustom Manual',
@@ -212,7 +212,7 @@ describe('CreateProviderModal — galat inline per field (B-945)', () => {
       updated_at: '2026-01-01T00:00:00Z',
     } as unknown as import('../../types').Provider;
     renderModal({ selectedPreset: KNOWN_PROVIDERS[0], providers: [existing] });
-    const token = await screen.findByLabelText(/Secret API Key/);
+    const token = await screen.findByLabelText(/Kunci Rahasia API/);
     fireEvent.click(screen.getByRole('button', { name: /Tambahkan ke Pool/ }));
     const galat = await screen.findByText('Token, URL redirect, atau API Key wajib diisi');
     expect(galat.id).toBe('quick-api-key-galat');

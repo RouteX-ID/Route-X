@@ -31,6 +31,17 @@ const LABEL_JENIS_WEBHOOK: Record<WebhookKind, string> = {
   slack: 'Slack',
 };
 
+// B-1696: contoh nama mengikuti jenis tujuan yang dipilih —
+// placeholder lama "Contoh: Peringatan Slack" dikode keras untuk
+// semua kind sehingga menyesatkan saat kind lain dipilih. Pola ini
+// sejajar placeholder URL per-kind di formulir yang sama.
+const CONTOH_NAMA_WEBHOOK: Record<WebhookKind, string> = {
+  generic: 'Contoh: Peringatan Umum',
+  discord: 'Contoh: Peringatan Discord',
+  telegram: 'Contoh: Peringatan Telegram',
+  slack: 'Contoh: Peringatan Slack',
+};
+
 const OPSI_JENIS_WEBHOOK: { kind: WebhookKind; label: string; deskripsi: string; Icon: typeof Globe }[] = [
   { kind: 'generic', label: 'Umum', deskripsi: 'Endpoint HTTP/HTTPS milik sendiri; payload JSON ditandatangani HMAC.', Icon: Globe },
   { kind: 'discord', label: 'Discord', deskripsi: 'Kirim peringatan ke kanal Discord lewat URL webhook.', Icon: MessagesSquare },
@@ -600,9 +611,9 @@ export const Webhooks: React.FC = () => {
       {error != null && webhooks.length > 0 && <PenandaDataTerakhir />}
 
       {loading && webhooks.length === 0 ? (
-        <div className="divide-y divide-border/60 animate-pulse" aria-hidden="true">
+        <div className="space-y-4 animate-pulse" aria-hidden="true">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="flex items-center gap-3 py-4">
+            <div key={i} className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5 flex items-center gap-3">
               <div className="space-y-2 flex-1">
                 <div className="h-4 bg-bg-surface-2 rounded w-1/4" />
                 <div className="h-3 bg-bg-surface-2 rounded w-1/2" />
@@ -618,7 +629,7 @@ export const Webhooks: React.FC = () => {
         <EmptyState
           icon={<WebhookIcon className="w-5 h-5" />}
           title="Belum Ada Webhook Terkonfigurasi"
-          description="Kirim event waktu-nyata (failover penyedia, pelanggaran kuota, perubahan kredensial) ke endpoint HTTP/HTTPS eksternal secara otomatis."
+          description="Kirim event waktu-nyata (failover penyedia, pelanggaran kuota, perubahan kredensial) ke tujuan preset Discord, Telegram, atau Slack — atau ke endpoint HTTP/HTTPS kustom — secara otomatis."
           action={
             <Button
               variant="primary"
@@ -631,7 +642,10 @@ export const Webhooks: React.FC = () => {
           }
         />
       ) : (
-        <div className="divide-y divide-border/60 border-y border-border/60">
+        // B-1701 (aturan B-1631): kartu entitas mandiri = panel samar
+        // PER ENTITAS meniru ProviderCard — bukan lagi daftar datar
+        // berpembagi (divide-y/border-y).
+        <div className="space-y-4">
           {webhooks.map((wh) => (
             <div
               key={wh.id}
@@ -649,7 +663,7 @@ export const Webhooks: React.FC = () => {
                   openWebhookDeliveries(wh);
                 }
               }}
-              className="cursor-pointer group py-4 hover:bg-bg-surface-1/40 transition-colors focus:outline-none focus-visible:bg-bg-surface-1/40 focus-visible:ring-1 focus-visible:ring-accent"
+              className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5 cursor-pointer group hover:bg-bg-surface-1/60 transition-colors focus:outline-none focus-visible:bg-bg-surface-1/60 focus-visible:ring-1 focus-visible:ring-accent"
             >
               <div className="flex justify-between items-start">
                 <div className="min-w-0">
@@ -820,7 +834,7 @@ export const Webhooks: React.FC = () => {
               aria-invalid={galatWebhook?.field === 'name' ? true : undefined}
               aria-describedby={galatWebhook?.field === 'name' ? 'wh-name-galat' : undefined}
               className="w-full px-3 py-2 bg-bg-surface-2 border border-border rounded-nav min-h-[44px] sm:min-h-[38px] text-text-primary focus:outline-none focus:border-accent"
-              placeholder="Contoh: Peringatan Slack"
+              placeholder={CONTOH_NAMA_WEBHOOK[newWebhook.kind]}
             />
             {galatWebhook?.field === 'name' && (
               <GalatField id="wh-name-galat" className="text-[11px] text-status-error mt-1.5">
@@ -996,7 +1010,12 @@ export const Webhooks: React.FC = () => {
               aria-invalid={galatWebhook?.field === 'secret' ? true : undefined}
               aria-describedby={galatWebhook?.field === 'secret' ? 'wh-secret-galat' : undefined}
               className="w-full px-3 py-2 bg-bg-surface-2 border border-border rounded-nav min-h-[44px] sm:min-h-[38px] text-text-primary font-mono focus:outline-none focus:border-accent"
-              placeholder="X-RouteX-Signature"
+              // B-1697: contoh nilai secret itu sendiri (awalan whsec_
+              // pola server, lih. MaskSecret di
+              // internal/webhooks/dispatcher.go) — bukan nama header.
+              // Konvensi GANTI_...: penanda pola, bukan nilai siap pakai
+              // (disposisi Neon ronde 2 PR #29).
+              placeholder="whsec_GANTI_RAHASIA_ANDA"
             />
             {galatWebhook?.field === 'secret' && (
               <GalatField id="wh-secret-galat" className="text-[11px] text-status-error mt-1.5">
@@ -1016,10 +1035,16 @@ export const Webhooks: React.FC = () => {
             <div className="space-y-2 mt-2">
               {availableEvents.map(ev => (
                 <div key={ev}>
+                  {/* B-1694: label event "*" hanya 33px di ponsel —
+                      min-w 44px di ponsel agar target sentuhnya
+                      selebar kontrol lain; desktop kembali ke lebar
+                      isi. Perbaikan di sini (bukan Checkbox.tsx)
+                      agar komponen bersama tidak berubah. */}
                   <Checkbox
                     checked={newWebhook.events.includes(ev)}
                     onChange={() => toggleEvent(ev)}
                     label={ev}
+                    className="min-w-[44px] sm:min-w-0"
                   />
                 </div>
               ))}

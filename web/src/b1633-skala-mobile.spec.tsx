@@ -75,7 +75,7 @@ describe('B-1632 — skala ringkas filter Log Audit di mobile', () => {
       </ToastProvider>,
     );
     await screen.findByText('provider.create');
-    for (const placeholder of ['provider.create', 'provider', 'UUID pengguna']) {
+    for (const placeholder of ['Contoh: provider.create', 'Contoh: provider', 'UUID pengguna']) {
       const input = screen.getByPlaceholderText(placeholder);
       expect(input.getAttribute('class')).toContain('input-ringkas');
       expect(input.getAttribute('class')).toContain('py-1.5');

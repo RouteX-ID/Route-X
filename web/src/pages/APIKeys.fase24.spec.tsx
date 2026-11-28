@@ -95,3 +95,48 @@ describe('APIKeys — toolbar saat refetch gagal (B-555)', () => {
     });
   });
 });
+
+// B-1690: tombol primer header "Buat Kunci API" disembunyikan saat
+// daftar kosong & tidak galat (CTA EmptyState "Buat Kunci API
+// Pertama" menjadi satu-satunya CTA primer, pola B-1665), dan tampil
+// lagi saat ada kunci atau saat muat gagal.
+describe('APIKeys — CTA header saat daftar kosong (B-1690)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockModelsList.mockResolvedValue({ items: [] });
+    mockBudgetsList.mockResolvedValue({ items: [] });
+  });
+
+  it('daftar kosong tanpa galat → tombol header tersembunyi, CTA EmptyState tampil', async () => {
+    mockKeysList.mockResolvedValue({ items: [] });
+    renderHalaman();
+
+    expect(
+      await screen.findByRole('button', { name: 'Buat Kunci API Pertama' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Buat Kunci API' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('daftar terisi → tombol header "Buat Kunci API" tampil', async () => {
+    mockKeysList.mockResolvedValue({ items: [KEY] });
+    renderHalaman();
+
+    expect(
+      await screen.findByRole('button', { name: 'Buat Kunci API' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Buat Kunci API Pertama' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('muat gagal → tombol header "Buat Kunci API" tampil lagi', async () => {
+    mockKeysList.mockRejectedValue(new Error('daftar kunci meledak'));
+    renderHalaman();
+
+    expect(
+      await screen.findByRole('button', { name: 'Buat Kunci API' }),
+    ).toBeInTheDocument();
+  });
+});

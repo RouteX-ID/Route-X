@@ -28,9 +28,9 @@ describe('B-1667: lantai padat 28px pada kontrol bernama', () => {
     expect(s).toContain('border-border text-[11px] font-mono space-y-1');
   });
 
-  it('CacheTab: input TTL berlantai 28px', () => {
+  it('CacheTab: input TTL berlantai 44px ponsel / 38px desktop (B-1686 menggantikan lantai 28px)', () => {
     expect(baca('components/settings/CacheTab.tsx')).toContain(
-      'rounded px-1.5 py-0.5 min-h-[28px] text-xs',
+      'rounded px-1.5 py-0.5 min-h-[44px] sm:min-h-[38px] text-xs',
     );
   });
 

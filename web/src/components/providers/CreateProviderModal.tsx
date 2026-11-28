@@ -624,7 +624,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
             <button
               type="button"
               onClick={() => setShowPresetPicker(!showPresetPicker)}
-              className="text-[11px] text-accent-text hover:underline cursor-pointer flex items-center gap-1 min-h-[28px] px-1 -my-1"
+              className="text-[11px] text-accent-text hover:underline cursor-pointer flex items-center gap-1 min-h-[44px] sm:min-h-[28px] px-1 -my-1"
               aria-label={showPresetPicker ? 'Sembunyikan preset' : 'Lihat semua preset'}
               aria-expanded={showPresetPicker}
             >
@@ -644,7 +644,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
               sm+ tetap memotong label yang sama, karena lebar modal
               tetap — kini sm+ memakai 4 kolom dan label chip membungkus
               sampai dua baris (line-clamp-2), bukan dipotong truncate. */}
-          <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5">
+          <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
             {popularPresets.map((preset) => {
               const isSelected = currentPreset?.id === preset.id;
               return (
@@ -668,14 +668,14 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
           </div>
 
           {showPresetPicker && (
-            <div className="pt-2 border-t border-border/50 grid grid-cols-2 sm:grid-cols-4 gap-1.5 max-h-36 overflow-y-auto scrollbar-thin">
+            <div className="pt-2 border-t border-border/50 grid grid-cols-2 sm:grid-cols-4 gap-2 max-h-36 overflow-y-auto scrollbar-thin">
               {KNOWN_PROVIDERS.filter((p) => !popularPresets.some((pop) => pop.id === p.id)).map((preset) => (
                 <button
                   key={preset.id}
                   type="button"
                   aria-pressed={currentPreset?.id === preset.id}
                   onClick={() => void pilihPreset(preset)}
-                  className={`p-1.5 rounded-lg border text-left flex items-center gap-2 transition-all cursor-pointer ${
+                  className={`p-1.5 rounded-lg border text-left flex items-center gap-2 transition-all cursor-pointer min-h-[44px] ${
                     currentPreset?.id === preset.id
                       ? 'bg-accent/15 border-accent text-text-primary'
                       : 'bg-bg-surface border-border/60 text-text-secondary hover:text-white hover:border-border'
@@ -690,12 +690,12 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                 type="button"
                 aria-pressed={currentPreset === null}
                 onClick={() => void pilihPreset(null)}
-                className={`p-1.5 rounded-lg border text-left flex items-center gap-2 transition-all cursor-pointer ${
+                className={`p-1.5 rounded-lg border text-left flex items-center gap-2 transition-all cursor-pointer min-h-[44px] ${
                   currentPreset === null
                     ? 'bg-accent/10 border-accent text-accent-text'
                     : 'bg-bg-surface border-border/60 text-text-muted hover:text-white'
                 }`}
-                aria-label="Pilih Kustom Manual Provider"
+                aria-label="Pilih Penyedia Kustom Manual"
               >
                 <Server className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span className="text-[11px] font-medium line-clamp-2 break-words min-w-0">Kustom Manual</span>
@@ -749,18 +749,18 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
                 <Users className="w-4 h-4 text-accent-text shrink-0" aria-hidden="true" />
-                <span className="font-bold text-text-primary text-xs truncate" title={`Provider "${targetExistingProvider.display_name || targetExistingProvider.name}" Sudah Terdaftar`}>
-                  Provider "{targetExistingProvider.display_name || targetExistingProvider.name}" Sudah Terdaftar
+                <span className="font-bold text-text-primary text-xs truncate" title={`Penyedia "${targetExistingProvider.display_name || targetExistingProvider.name}" Sudah Terdaftar`}>
+                  Penyedia "{targetExistingProvider.display_name || targetExistingProvider.name}" Sudah Terdaftar
                 </span>
               </div>
               <button
                 type="button"
                 onClick={switchToCreateNew}
                 className="text-[11px] text-accent-text hover:underline font-medium shrink-0 cursor-pointer min-h-[32px] flex items-center"
-                title="Buat entitas provider baru terpisah di luar pool ini"
-                aria-label="Buat entitas provider baru terpisah"
+                title="Buat entitas penyedia baru terpisah di luar pool ini"
+                aria-label="Buat entitas penyedia baru terpisah"
               >
-                + Buat Provider Baru Terpisah
+                + Buat Penyedia Baru Terpisah
               </button>
             </div>
             <p className="text-[11px] text-text-secondary leading-relaxed">
@@ -779,14 +779,14 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
         {/* BANNER MODE 2: Create New (Jika ada existing provider yang cocok) */}
         {!isAddToPoolMode && targetExistingProvider && (
           <div className="p-2.5 rounded-lg bg-bg-surface-2 border border-border flex items-center justify-between gap-2 text-xs">
-            <span className="text-text-muted truncate" title={`Provider sudah ada di sistem (${targetExistingProvider.display_name || targetExistingProvider.name}).`}>
-              Provider sudah ada di sistem ({targetExistingProvider.display_name || targetExistingProvider.name}).
+            <span className="text-text-muted truncate" title={`Penyedia sudah ada di sistem (${targetExistingProvider.display_name || targetExistingProvider.name}).`}>
+              Penyedia sudah ada di sistem ({targetExistingProvider.display_name || targetExistingProvider.name}).
             </span>
             <button
               type="button"
               onClick={switchAddToPool}
               className="text-accent-text hover:underline font-semibold flex items-center gap-1 shrink-0 cursor-pointer min-h-[32px]"
-              aria-label="Gabungkan ke pool provider yang sudah ada"
+              aria-label="Gabungkan ke pool penyedia yang sudah ada"
             >
               <RotateCcw className="w-3 h-3" aria-hidden="true" />
               Gabungkan ke Pool Saja
@@ -971,7 +971,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
                   <label htmlFor="quick-api-key" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted">
-                    Secret API Key *
+                    Kunci Rahasia API *
                   </label>
                   {currentPreset?.apiKeyHelp && (
                     <span className="text-[11px] text-accent-text font-mono flex items-center gap-1">

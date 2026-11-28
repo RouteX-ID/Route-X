@@ -149,7 +149,7 @@ describe('B-1677 putaran 2: sisa kosakata satu keluarga diselaraskan (tinjauan N
 
   it('tombol ikon-saja dan tab pendek berlebar sentuh 44px di ponsel', () => {
     expect(baca('pages/Egress.tsx')).toContain('aria-label="Muat ulang daftar pool egress" className="min-w-[44px] sm:min-w-0"');
-    expect(baca('pages/APIKeys.tsx')).toContain('min-w-[44px] sm:min-w-0');
+    expect(baca('pages/APIKeys.tsx')).toContain('min-w-[44px] sm:min-w-[30px]');
     expect(baca('components/observability/SystemHealthSection.tsx')).toContain('aria-label="Muat ulang data kesehatan sistem" className="min-w-[44px] sm:min-w-0"');
     expect(baca('pages/Observability.tsx')).toContain('min-h-[44px] sm:min-h-[30px] min-w-[44px] sm:min-w-0');
     expect(baca('pages/Observability.tsx')).toContain('min-h-[44px] sm:min-h-[28px] min-w-[44px] sm:min-w-0');

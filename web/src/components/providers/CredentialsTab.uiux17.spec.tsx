@@ -104,7 +104,7 @@ describe('CredentialsTab — penjaga pending toggle sesi OAuth + kredensial (B-9
     renderTab();
 
     const tombol = screen.getByRole('button', {
-      name: 'Nonaktifkan akun OAuth ke mode standby',
+      name: 'Nonaktifkan akun OAuth ke mode siaga',
     });
     fireEvent.click(tombol);
     expect(mockToggleOAuthSession).toHaveBeenCalledTimes(1);
@@ -126,7 +126,7 @@ describe('CredentialsTab — penjaga pending toggle sesi OAuth + kredensial (B-9
     const { rerender } = renderTab({ togglingKeyId: null });
 
     const tombol = screen.getByRole('button', {
-      name: 'Nonaktifkan API key ke mode standby',
+      name: 'Nonaktifkan API key ke mode siaga',
     });
     fireEvent.click(tombol);
     expect(mockToggleKey).toHaveBeenCalledTimes(1);

@@ -42,7 +42,7 @@ export const CLIFilterToolbar: React.FC<CLIFilterToolbarProps> = ({
           sudah dipakai di tempat lain. */}
       {/* Tab Utama: Terpasang vs Semua */}
       <div className="flex items-center gap-2 w-full sm:w-auto">
-        <div className="flex p-1 bg-bg-surface-2 rounded-inner border border-border">
+        <div className="flex gap-2 p-1 bg-bg-surface-2 rounded-inner border border-border">
           <button
             type="button"
             aria-pressed={mainTab === 'installed'}

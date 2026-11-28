@@ -146,7 +146,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
   const refreshBerjalanRef = useRef<string | null>(null);
   const kuotaBerjalanRef = useRef<Set<string>>(new Set());
   // B-984: sesi OAuth yang sedang dialihkan (PUT berjalan) —
-  // tombol Standby/Aktifkan sesi itu nonaktif selama pending,
+  // tombol Siaga/Aktifkan sesi itu nonaktif selama pending,
   // mengikuti pola togglingProviderId di Providers.
   const [togglingSessionId, setTogglingSessionId] = useState<string | null>(null);
   // B-1072 (Putaran #20 K-02): sesi OAuth yang sedang dihapus —
@@ -431,7 +431,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     setTogglingSessionId(session.id);
     try {
       await api.providers.toggleOAuthSession(selectedProvider.id, session.id, !session.enabled);
-      toast.success(`Akun ${session.account_email} ${!session.enabled ? 'diaktifkan' : 'dialihkan ke Standby'}`, 'Status Akun Diubah');
+      toast.success(`Akun ${session.account_email} ${!session.enabled ? 'diaktifkan' : 'dialihkan ke Siaga'}`, 'Status Akun Diubah');
       await loadProviderDetails(selectedProvider.id);
     } catch (err: unknown) {
       const errMsg = err instanceof Error ? err.message : String(err);
@@ -661,7 +661,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                     : 'text-text-muted hover:text-white'
                 }`}
               >
-                <ArrowUpRight className="w-3 h-3" /> Auth Masuk / Salin Redirect URL
+                <ArrowUpRight className="w-3 h-3" /> Masuk OAuth / Salin Redirect URL
               </button>
             </div>
           )}
@@ -693,7 +693,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                   placeholder="mis. Kunci API Utama"
                   value={newKeyForm.label}
                   onChange={(e) => setNewKeyForm({ ...newKeyForm, label: e.target.value })}
-                  className="w-full px-2.5 py-1.5 bg-bg-surface border border-border rounded-lg text-text-primary font-mono text-xs placeholder:text-text-muted outline-none focus:border-accent"
+                  className="w-full px-2.5 py-1.5 min-h-[44px] sm:min-h-0 bg-bg-surface border border-border rounded-lg text-text-primary font-mono text-xs placeholder:text-text-muted outline-none focus:border-accent"
                 />
                 <p className="text-[11px] text-text-muted mt-1">
                   Boleh dikosongkan — nama bawaan akan dipakai otomatis.
@@ -704,7 +704,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
             {inlineAuthTab === 'apikey' && !isAntigravity ? (
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label htmlFor="cred-secret" className="text-[11px] font-medium text-text-secondary">Secret API Key *</label>
+                  <label htmlFor="cred-secret" className="text-[11px] font-medium text-text-secondary">Kunci Rahasia API *</label>
                   {matchedPreset?.apiKeyHelp && (
                     <span className="text-[11px] text-accent-text font-mono">{matchedPreset.apiKeyHelp}</span>
                   )}
@@ -720,7 +720,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                     onChange={(e) => setNewKeyForm({ ...newKeyForm, api_key: e.target.value })}
                     aria-invalid={galatSecret ? true : undefined}
                     aria-describedby={galatSecret ? 'cred-secret-galat' : undefined}
-                    className="w-full px-2.5 py-1.5 pr-9 bg-bg-surface border border-border rounded-lg text-text-primary font-mono text-xs placeholder:text-text-muted outline-none focus:border-accent"
+                    className="w-full px-2.5 py-1.5 pr-9 min-h-[44px] sm:min-h-0 bg-bg-surface border border-border rounded-lg text-text-primary font-mono text-xs placeholder:text-text-muted outline-none focus:border-accent"
                   />
                   <button
                     type="button"
@@ -814,7 +814,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
               <span className="text-[11px] text-text-muted flex items-center gap-1">
                 <Lock className="w-3 h-3 text-accent-text flex-shrink-0" /> Enkripsi AES-256-GCM
               </span>
-              <div className="flex gap-1.5">
+              <div className="flex gap-2">
                 <button type="button" onClick={resetInlineForm} className="px-2.5 py-1.5 text-xs rounded-lg bg-bg-surface-2 text-text-primary border border-border hover:text-white transition-colors">Batal</button>
                 <button type="submit" disabled={isSavingKey || poolsTerkunci} className="px-2.5 py-1.5 text-xs rounded-lg bg-accent text-white font-bold hover:bg-accent-hover transition-colors disabled:opacity-50 flex items-center gap-1">
                   {isSavingKey ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
@@ -903,7 +903,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                           {/* Polesan P-14: lencana status memakai Badge
                               bersama (dulu buatan tangan di berkas ini). */}
                           <Badge variant={session.enabled ? 'success' : 'neutral'} dot>
-                            {session.enabled ? 'Aktif' : 'Standby'}
+                            {session.enabled ? 'Aktif' : 'Siaga'}
                           </Badge>
 
                           {expiry && (
@@ -925,14 +925,14 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                       </div>
                     </div>
 
-                    {/* Actions: Standby Toggle, Refresh Now, Delete */}
-                    <div className="flex items-center gap-1 shrink-0 pt-0.5">
+                    {/* Actions: Siaga Toggle, Refresh Now, Delete */}
+                    <div className="flex items-center gap-2 shrink-0 pt-0.5">
                       <button
                         type="button"
                         onClick={() => handleToggleOAuthSession(session)}
                         disabled={togglingSessionId === session.id}
-                        title={session.enabled ? 'Alihkan ke Standby (Nonaktifkan sementara tanpa menghapus)' : 'Aktifkan Akun'}
-                        aria-label={session.enabled ? "Nonaktifkan akun OAuth ke mode standby" : "Aktifkan akun OAuth"}
+                        title={session.enabled ? 'Alihkan ke Siaga (Nonaktifkan sementara tanpa menghapus)' : 'Aktifkan Akun'}
+                        aria-label={session.enabled ? "Nonaktifkan akun OAuth ke mode siaga" : "Aktifkan akun OAuth"}
                         className={`p-1.5 rounded-lg border text-xs transition-colors cursor-pointer flex items-center gap-1 disabled:opacity-50 disabled:cursor-not-allowed ${
                           session.enabled
                             ? 'bg-bg-surface border-border text-amber-400 hover:bg-amber-500/10 hover:border-amber-500/30'
@@ -941,7 +941,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                       >
                         <Power className="w-3.5 h-3.5" aria-hidden="true" />
                         <span className="text-[11px] font-medium hidden sm:inline">
-                          {session.enabled ? 'Standby' : 'Aktifkan'}
+                          {session.enabled ? 'Siaga' : 'Aktifkan'}
                         </span>
                       </button>
 
@@ -1000,6 +1000,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                       <Select
                         disabled={poolsTerkunci}
                         variant="compact"
+                        className="[&>button]:min-h-[44px] [&>button]:sm:min-h-[32px]"
                         aria-label={`Jalur Keluar (Proxy) untuk akun ${session.account_email || 'Akun Google'}`}
                         value={session.egress_pool_id || ''}
                         onChange={(val) => handleUpdateAccountEgress(session.credential_id, val || null)}
@@ -1072,7 +1073,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                   {/* B-902: kata status titik+teks mengikuti pola lencana
                       sesi di berkas ini — status tidak lagi warna semata. */}
                   <Badge variant={cred.enabled ? 'success' : 'neutral'} dot className="shrink-0">
-                    {cred.enabled ? 'Aktif' : 'Standby'}
+                    {cred.enabled ? 'Aktif' : 'Siaga'}
                   </Badge>
                   {/* B-998: label kredensial terpotong tanpa jalur baca
                       penuh — tidak ada UI ubah label, jadi span ini
@@ -1101,13 +1102,13 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                     {copiedTokenId === cred.id ? <Check className="w-3 h-3 text-emerald-400" aria-hidden="true" /> : <Copy className="w-3 h-3" aria-hidden="true" />}
                   </button>
                 </div>
-                <div className="flex items-center gap-1 flex-shrink-0">
+                <div className="flex items-center gap-2 flex-shrink-0">
                   <button
                     type="button"
                     onClick={() => handleToggleKey(cred)}
                     disabled={togglingKeyId === cred.id}
-                    title={cred.enabled ? 'Alihkan ke Standby' : 'Aktifkan'}
-                    aria-label={cred.enabled ? "Nonaktifkan API key ke mode standby" : "Aktifkan API key"}
+                    title={cred.enabled ? 'Alihkan ke Siaga' : 'Aktifkan'}
+                    aria-label={cred.enabled ? "Nonaktifkan API key ke mode siaga" : "Aktifkan API key"}
                     className={`p-1.5 rounded-md transition-colors cursor-pointer flex items-center gap-1 text-[11px] min-h-[44px] sm:min-h-[36px] min-w-[44px] sm:min-w-0 justify-center disabled:opacity-50 disabled:cursor-not-allowed ${
                       cred.enabled
                         ? 'text-amber-400 hover:bg-amber-500/10'
@@ -1115,7 +1116,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                     }`}
                   >
                     <Power className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span className="text-[11px] hidden sm:inline">{cred.enabled ? 'Standby' : 'Aktif'}</span>
+                    <span className="text-[11px] hidden sm:inline">{cred.enabled ? 'Siaga' : 'Aktif'}</span>
                   </button>
                   <button
                     type="button"
@@ -1137,6 +1138,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                   <Select
                     disabled={poolsTerkunci}
                     variant="compact"
+                    className="[&>button]:min-h-[44px] [&>button]:sm:min-h-[32px]"
                     aria-label={`Jalur Keluar (Proxy) untuk kredensial ${cred.label}`}
                     value={cred.egress_pool_id || ''}
                     onChange={(val) => handleUpdateAccountEgress(cred.id, val || null)}

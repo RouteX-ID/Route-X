@@ -209,7 +209,7 @@ export const TrafficChart: React.FC<TrafficChartProps> = ({
           className="flex flex-col items-start gap-2 @[510px]:flex-row @[510px]:items-center max-w-full bg-bg-surface-1 p-0.5 rounded-md border border-border text-[11px] font-mono"
         >
           {/* Metric switcher */}
-          <div className="flex items-center">
+          <div className="flex items-center gap-2">
             {(['requests', 'tokens', 'latency'] as const).map((m) => (
               <button
                 key={m}
@@ -231,7 +231,7 @@ export const TrafficChart: React.FC<TrafficChartProps> = ({
             className="hidden @[510px]:block w-px self-stretch my-1 mx-1 bg-bg-surface-2"
           />
           {/* Window switcher */}
-          <div className="flex items-center">
+          <div className="flex items-center gap-2">
             {(['1h', '6h', '24h', '7d'] as const).map((w) => (
               <button
                 key={w}

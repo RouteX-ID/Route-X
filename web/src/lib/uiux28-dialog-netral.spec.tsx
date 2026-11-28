@@ -194,7 +194,7 @@ describe('B-1240 — dialog pindah tab Providers netral permukaan', () => {
     );
     fireEvent.click(await screen.findByRole('tab', { name: /Kunci API/ }));
     fireEvent.click(await screen.findByRole('button', { name: 'Tambah Kunci' }));
-    const kolomSecret = (await screen.findByLabelText(/Secret API Key/)) as HTMLInputElement;
+    const kolomSecret = (await screen.findByLabelText(/Kunci Rahasia API/)) as HTMLInputElement;
     fireEvent.change(kolomSecret, { target: { value: 'sk-rahasia-terketik' } });
 
     fireEvent.click(document.getElementById('provider-tab-models') as HTMLElement);

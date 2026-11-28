@@ -563,7 +563,7 @@ export const UsersPage: React.FC = () => {
                     </td>
                     {/* Aksi */}
                     <td className={kelasSelIsi}>
-                      <div className="flex items-center justify-end gap-1 sm:gap-1.5">
+                      <div className="flex items-center justify-end gap-2">
                         <Button
                           variant="secondary"
                           size="sm"
