@@ -9,7 +9,6 @@ import (
 	"crypto/tls"
 	"encoding/binary"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -178,20 +177,22 @@ func (d *Dispatcher) Dispatch(ctx context.Context, delivery *Delivery) error {
 			"SSRF: "+sanitizedErr)
 	}
 
-	// 3. Susun body FINAL yang benar-benar dikirim. Untuk URL Discord/Telegram
-	// body adalah JSON pembungkus; tanda tangan dihitung atas body final ini,
+	// 3. Susun body FINAL yang benar-benar dikirim lewat RenderTujuan
+	// menurut kind webhook (migrasi 0032): untuk tujuan preset body adalah
+	// render khas platformnya; tanda tangan dihitung atas body final ini,
 	// bukan payload asli — versi lama menandatangani payload asli sehingga
 	// verifikasi penerima atas body yang diterimanya selalu gagal untuk
-	// keluarga URL itu (audit3 V-WH-06).
-	bodyPayload := delivery.Payload
-	if strings.Contains(wh.URL, "discord.com/api/webhooks") {
-		discordBody := map[string]string{"content": fmt.Sprintf("🔔 **Route-X Alert**\n```json\n%s\n```", string(delivery.Payload))}
-		bodyPayload, _ = json.Marshal(discordBody)
-	} else if strings.Contains(wh.URL, "api.telegram.org/bot") {
-		tgBody := map[string]string{"text": fmt.Sprintf("🔔 *Route-X Alert*\n```json\n%s\n```", string(delivery.Payload))}
-		bodyPayload, _ = json.Marshal(tgBody)
+	// keluarga URL itu (audit3 V-WH-06). Kegagalan render berarti config
+	// tersimpan rusak — keadaan terminal, bukan untuk dijadwalkan ulang.
+	urlTujuan, bodyPayload, err := RenderTujuan(wh, delivery.Event, delivery.Payload)
+	if err != nil {
+		sanitizedErr := SanitizeErrorMessage(err.Error())
+		d.logger.ErrorContext(ctx, "gagal merender payload webhook untuk tujuannya",
+			"delivery_id", delivery.ID, "webhook_id", wh.ID, "error", sanitizedErr)
+		return d.repo.RecordAbandoned(ctx, delivery.ID, wh.ID, delivery.AttemptCount+1,
+			"render tujuan gagal: "+sanitizedErr)
 	}
-	req, err := http.NewRequestWithContext(reqCtx, http.MethodPost, wh.URL, bytes.NewReader(bodyPayload))
+	req, err := http.NewRequestWithContext(reqCtx, http.MethodPost, urlTujuan, bytes.NewReader(bodyPayload))
 	if err != nil {
 		sanitizedErr := SanitizeErrorMessage(err.Error())
 		return d.repo.RecordFailure(ctx, delivery.ID, wh.ID, delivery.AttemptCount+1, wh.MaxRetries,
@@ -341,8 +342,9 @@ func SanitizeErrorMessage(raw string) string {
 
 // SamarkanPathToken menyamarkan segmen path URL yang memuat token.
 //
-// Tiga bentuk yang dikenali: segmen bot Telegram ("bot<id>:<token>"), segmen
-// token Discord (dua langkah sesudah segmen "webhooks"), dan segmen panjang
+// Bentuk yang dikenali: segmen bot Telegram ("bot<id>:<token>"), segmen
+// token Discord (dua langkah sesudah segmen "webhooks"), segmen token
+// Slack (tiga langkah sesudah segmen "services"), dan segmen panjang
 // yang bentuknya seperti token acak. Segmen biasa (nama metode, ID numerik,
 // UUID) dibiarkan utuh supaya pesan error tetap bisa dibaca.
 //
@@ -359,6 +361,15 @@ func SamarkanPathToken(path string) string {
 	for i, seg := range segs {
 		if seg == "webhooks" && i+2 < len(segs) && segs[i+2] != "" {
 			segs[i+2] = "[TERSEMBUNYI]"
+		}
+	}
+	// Aturan Slack juga berbasis posisi: /services/<T…>/<B…>/<token> —
+	// segmen ketiga sesudah "services" adalah tokennya. Tanpa aturan
+	// posisi ini, token Slack pendek atau murni huruf/angka lolos dari
+	// heuristik segmenSepertiToken dan bocor ke tampilan/audit/log.
+	for i, seg := range segs {
+		if seg == "services" && i+3 < len(segs) && segs[i+3] != "" {
+			segs[i+3] = "[TERSEMBUNYI]"
 		}
 	}
 	for i, seg := range segs {
@@ -502,17 +513,15 @@ func (d *Dispatcher) Ping(ctx context.Context, wh *Webhook) (int, time.Duration,
 	reqCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
-	// 4. Susun body final, lalu tandatangani dengan skema yang sama seperti
-	// pengiriman antrean (mengikat timestamp + ID + body final; ID ping = 0).
-	bodyPayload := payload
-	if strings.Contains(wh.URL, "discord.com/api/webhooks") {
-		discordBody := map[string]string{"content": fmt.Sprintf("🔔 **Route-X Ping**\n```json\n%s\n```", string(payload))}
-		bodyPayload, _ = json.Marshal(discordBody)
-	} else if strings.Contains(wh.URL, "api.telegram.org/bot") {
-		tgBody := map[string]string{"text": fmt.Sprintf("🔔 *Route-X Ping*\n```json\n%s\n```", string(payload))}
-		bodyPayload, _ = json.Marshal(tgBody)
+	// 4. Susun body final lewat RenderTujuan yang sama dengan pengiriman
+	// antrean (pesan uji tampil di kanal sebagai render Route-X, bukan
+	// dump JSON), lalu tandatangani dengan skema yang sama (mengikat
+	// timestamp + ID + body final; ID ping = 0).
+	urlTujuan, bodyPayload, err := RenderTujuan(wh, "ping.test", payload)
+	if err != nil {
+		return 0, 0, fmt.Errorf("gagal merender ping untuk tujuannya: %s", SanitizeErrorMessage(err.Error()))
 	}
-	req, err := http.NewRequestWithContext(reqCtx, http.MethodPost, wh.URL, bytes.NewReader(bodyPayload))
+	req, err := http.NewRequestWithContext(reqCtx, http.MethodPost, urlTujuan, bytes.NewReader(bodyPayload))
 	if err != nil {
 		return 0, 0, fmt.Errorf("membuat request ping: %w", err)
 	}

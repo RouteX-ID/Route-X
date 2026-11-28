@@ -10,7 +10,7 @@ info:
     Catatan cakupan: dokumen ini menguraikan SELURUH operasi yang terdaftar pada route tree
     aplikasi — permukaan /v1 (9 operasi, termasuk alias /v1/v1/messages dan count_tokens),
     /api/auth (5 operasi), kesehatan & telemetri (6 operasi), /api/internal (1 operasi), dan
-    /api/admin (141 operasi) — total 162 operasi. Skema permintaan/respons admin diturunkan
+    /api/admin (142 operasi) — total 163 operasi. Skema permintaan/respons admin diturunkan
     dari DTO handler aktual di internal/admin. Seluruh operasi /api/admin mensyaratkan sesi
     login konsol; mutasi (POST/PUT/DELETE) juga mensyaratkan header CSRF double-submit.
     Route-X memakai model dua tingkat tanpa RBAC (B-102): hanya akun is_admin yang
@@ -958,7 +958,7 @@ paths:
           description: Batas laju pemeriksaan global terlampaui (ember jendela-tetap bersama untuk seluruh peer pada proses ini)
 
   # ============================================================================
-  # 4. Administrative REST API (/api/admin/*) — seluruh 141 operasi terdaftar
+  # 4. Administrative REST API (/api/admin/*) — seluruh 142 operasi terdaftar
   # ============================================================================
   # --------------------------------------------------------------------------
   # Admin: Observability
@@ -5568,6 +5568,51 @@ paths:
           $ref: "#/components/responses/413PayloadTooLargeAdmin"
         '500':
           $ref: "#/components/responses/500InternalError"
+  /api/admin/automation/webhooks/test-draft:
+    post:
+      tags:
+        - Admin Automation
+      summary: "Kirim Ping Uji dari Draf Webhook"
+      description: |
+        Izin internal yang disyaratkan: `webhooks:write`.
+
+        Mengirim ping uji dari konfigurasi formulir yang BELUM tersimpan
+        (preset tujuan): operator membuktikan token/chat_id/URL benar
+        sebelum webhook dibuat. Tidak ada baris basis data yang ditulis;
+        badan permintaan sama dengan Buat Webhook (name/events tidak
+        dipakai). Audit hanya mencatat kind dan hasil — URL dan token
+        tidak pernah dicatat.
+      operationId: testWebhookDraft
+      security:
+        - SessionCookie: []
+          CSRFToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateWebhookRequest"
+      responses:
+        '200':
+          description: Permintaan berhasil diproses
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebhookPingResponse"
+        '400':
+          $ref: "#/components/responses/400BadRequest"
+        '401':
+          $ref: "#/components/responses/401Unauthorized"
+        '403':
+          $ref: "#/components/responses/403Forbidden"
+        '405':
+          $ref: "#/components/responses/405MethodNotAllowed"
+        '413':
+          $ref: "#/components/responses/413PayloadTooLargeAdmin"
+        '503':
+          $ref: "#/components/responses/503DependencyUnavailable"
+        '500':
+          $ref: "#/components/responses/500InternalError"
   /api/admin/automation/webhooks/{id}:
     get:
       tags:
@@ -8442,6 +8487,16 @@ components:
       properties:
         name:
           type: string
+        kind:
+          type: string
+          enum: [generic, discord, telegram, slack]
+          description: "Jenis tujuan; kosong = generic. Untuk telegram, url diabaikan (disusun dari bot_token) dan secret dibangkitkan server bila kosong; untuk discord/slack url wajib URL webhook platformnya dan secret juga dibangkitkan server bila kosong"
+        config:
+          type: object
+          description: "Konfigurasi non-rahasia khas tujuan (lihat WebhookDTO.config); telegram mewajibkan chat_id"
+        bot_token:
+          type: string
+          description: "Khusus kind telegram: token bot dari @BotFather; backend menyusun URL Bot API darinya"
         url:
           type: string
         events:
@@ -10660,6 +10715,12 @@ components:
           type: string
         url:
           type: string
+        config:
+          type: object
+          description: "Bila disebut, mengganti konfigurasi tujuan (divalidasi terhadap kind tersimpan; kind tidak bisa diubah)"
+        bot_token:
+          type: string
+          description: "Khusus webhook telegram: bila disebut, mengganti token bot dan URL disusun ulang darinya"
         events:
           type: array
           items:
@@ -10747,6 +10808,17 @@ components:
           type: string
         url:
           type: string
+          description: "URL tujuan. Untuk kind telegram/discord/slack nilainya adalah bentuk tersamar (kredensial platform bersifat write-only dan tidak pernah dibaca balik); untuk kind generic nilainya URL mentah."
+        url_display:
+          type: string
+          description: "URL versi tersamar untuk tampilan (token di path disamarkan per posisi platform). Untuk kind telegram/discord/slack sama dengan field url."
+        kind:
+          type: string
+          enum: [generic, discord, telegram, slack]
+          description: "Jenis tujuan webhook (migrasi 0032): generic = endpoint milik sendiri bertanda tangan HMAC; discord/telegram/slack = preset platform chat dengan render payload khas"
+        config:
+          type: object
+          description: "Konfigurasi non-rahasia khas tujuan: discord {username?}; telegram {chat_id, message_thread_id?, disable_notification?}; generic/slack selalu {}"
         events:
           type: array
           items:
@@ -10777,7 +10849,7 @@ components:
         created_by:
           type: string
           nullable: true
-      required: [id, name, url, events, masked_hint, enabled, max_retries, timeout_ms, consecutive_failures, created_at, updated_at]
+      required: [id, name, url, url_display, kind, config, events, masked_hint, enabled, max_retries, timeout_ms, consecutive_failures, created_at, updated_at]
     WebhookListEnvelope:
       type: object
       properties:

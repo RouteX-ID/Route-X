@@ -850,20 +850,23 @@ func (SessionDTO) adalahDTO() {}
 // Catatan Keamanan: secret_ciphertext dan encryption_key_id DILARANG KERAS keluar di sini.
 // Hanya masked_hint yang aman ditampilkan kepada pengguna dengan izin settings:read.
 type WebhookDTO struct {
-	ID                  string     `json:"id"`
-	Name                string     `json:"name"`
-	URL                 string     `json:"url"`
-	Events              []string   `json:"events"`
-	MaskedHint          string     `json:"masked_hint"`
-	Enabled             bool       `json:"enabled"`
-	MaxRetries          int        `json:"max_retries"`
-	TimeoutMS           int        `json:"timeout_ms"`
-	LastDeliveryAt      *time.Time `json:"last_delivery_at"`
-	LastDeliveryStatus  *string    `json:"last_delivery_status"`
-	ConsecutiveFailures int        `json:"consecutive_failures"`
-	CreatedAt           time.Time  `json:"created_at"`
-	UpdatedAt           time.Time  `json:"updated_at"`
-	CreatedBy           *string    `json:"created_by"`
+	ID                  string          `json:"id"`
+	Name                string          `json:"name"`
+	URL                 string          `json:"url"`
+	URLDisplay          string          `json:"url_display"`
+	Kind                string          `json:"kind"`
+	Config              json.RawMessage `json:"config"`
+	Events              []string        `json:"events"`
+	MaskedHint          string          `json:"masked_hint"`
+	Enabled             bool            `json:"enabled"`
+	MaxRetries          int             `json:"max_retries"`
+	TimeoutMS           int             `json:"timeout_ms"`
+	LastDeliveryAt      *time.Time      `json:"last_delivery_at"`
+	LastDeliveryStatus  *string         `json:"last_delivery_status"`
+	ConsecutiveFailures int             `json:"consecutive_failures"`
+	CreatedAt           time.Time       `json:"created_at"`
+	UpdatedAt           time.Time       `json:"updated_at"`
+	CreatedBy           *string         `json:"created_by"`
 }
 
 func (WebhookDTO) adalahDTO() {}
@@ -1705,10 +1708,31 @@ func toWebhookDTO(w *webhooks.Webhook) WebhookDTO {
 	if events == nil {
 		events = make([]string, 0)
 	}
+	config := w.Config
+	if len(config) == 0 {
+		config = json.RawMessage("{}")
+	}
+	kind := w.Kind
+	if kind == "" {
+		kind = webhooks.KindGeneric
+	}
+	urlMentah := w.URL
+	if kind == webhooks.KindTelegram || kind == webhooks.KindDiscord || kind == webhooks.KindSlack {
+		// URL tujuan preset platform chat memuat kredensial bearer
+		// platformnya (token webhook Discord/Slack, token bot
+		// Telegram): bersifat write-only dan tidak pernah dibaca
+		// balik lewat API — UI mengosongkan input URL pada mode ubah
+		// (kosong = tidak diubah) dan daftar memakai URLDisplay yang
+		// tersamar (temuan Neon PR #27 ronde 6 butir 2).
+		urlMentah = sanitizeAuditURL(w.URL)
+	}
 	return WebhookDTO{
 		ID:                  w.ID,
 		Name:                w.Name,
-		URL:                 w.URL,
+		URL:                 urlMentah,
+		URLDisplay:          sanitizeAuditURL(w.URL),
+		Kind:                kind,
+		Config:              config,
 		Events:              events,
 		MaskedHint:          w.MaskedHint,
 		Enabled:             w.Enabled,

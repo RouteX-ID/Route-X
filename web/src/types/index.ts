@@ -403,10 +403,27 @@ export interface UserDetail {
   permissions: string[];
 }
 
+export type WebhookKind = 'generic' | 'discord' | 'telegram' | 'slack';
+
+export interface WebhookConfigDiscord {
+  username?: string;
+}
+
+export interface WebhookConfigTelegram {
+  chat_id: string;
+  message_thread_id?: number;
+  disable_notification?: boolean;
+}
+
+export type WebhookConfig = WebhookConfigDiscord | WebhookConfigTelegram | Record<string, never>;
+
 export interface Webhook {
   id: string;
   name: string;
   url: string;
+  url_display?: string;
+  kind?: WebhookKind;
+  config?: WebhookConfig;
   events: string[];
   masked_hint: string;
   enabled: boolean;

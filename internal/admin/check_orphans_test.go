@@ -284,7 +284,9 @@ func TestCheckOrphans(t *testing.T) {
 		// pola B-286; tidak ada rute yang dihapus oleh butir ini.
 		"PUT /api/admin/gateway/budgets/{param}":     true,
 		"GET /api/admin/automation/webhooks/{param}": true,
-		"PUT /api/admin/automation/webhooks/{param}": true,
+		// PUT webhooks/{param} dicabut dari daftar yatim oleh fitur
+		// Preset Tujuan Webhook: klien kini memanggilnya lewat
+		// api.webhooks.update (mode Ubah pada drawer yang sama).
 		// GET per-ID berikut adalah pasangan baca dari operasi
 		// PUT/DELETE pada path yang sama yang memang dipakai klien;
 		// gerbang path-saja dulu menganggap path-nya "terpanggil",

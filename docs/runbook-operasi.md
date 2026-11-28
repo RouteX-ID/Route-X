@@ -44,6 +44,46 @@ Ambang dari hasil beban 200 VU (p95 13 ms, error ~0):
 
 Ambang p95 2000 ms sama dengan thresholds k6-berat.js.
 
+### Webhook preset tujuan (Discord, Telegram, Slack)
+
+Selain endpoint umum bertanda tangan HMAC, menu Webhook menyediakan
+preset tujuan chat (kolom `kind`, migrasi 0032). Pesan yang sampai di
+kanal adalah ringkasan event berbahasa Indonesia yang dirender per
+platform (embed Discord berwarna per tingkat keparahan, teks HTML
+Telegram, blocks Slack) — bukan payload JSON mentah. Secret HMAC untuk
+preset dibangkitkan server secara otomatis; kredensial platform adalah
+URL webhook (Discord/Slack) atau token bot (Telegram, disusun backend
+menjadi URL Bot API) dan selalu tampil tersamar di daftar, audit, dan
+log. URL Discord/Slack bersifat write-only: pada mode Ubah formulir
+kolom URL dikosongkan — biarkan kosong untuk mempertahankan URL
+tersimpan, isi untuk merotasinya.
+
+- **Discord**: buat URL di Server Settings → Integrations → Webhooks →
+  New Webhook → Copy Webhook URL, tempel di formulir. Host legacy
+  `discordapp.com` diterima. Nama pengirim boleh ditimpa lewat field
+  Nama Pengirim.
+- **Telegram**: buat bot lewat @BotFather (`/newbot`), tambahkan bot ke
+  grup/kanal (admin untuk kanal), kirim satu pesan, lalu baca `chat.id`
+  dari `https://api.telegram.org/bot<token>/getUpdates`. Format pesan
+  dikunci HTML. Penerima perorangan wajib menekan Start pada bot lebih
+  dulu.
+- **Slack**: buat aplikasi di api.slack.com/apps → Incoming Webhooks →
+  aktifkan → Add New Webhook to Workspace → pilih kanal → salin URL.
+  Kanal terikat pada URL; mengganti kanal berarti membuat URL baru.
+
+Uji kirim tersedia dua jalur: tombol **Uji Kirim** di dalam formulir
+(draf belum tersimpan) dan tombol **Uji** per baris sesudah tersimpan.
+Kegagalan khas platform terbaca apa adanya di riwayat pengiriman
+(Discord/Telegram 400 = konfigurasi atau format salah, 401/404 =
+token/chat tidak ditemukan, Slack `channel_not_found`/`no_service`).
+
+Catatan volume: event `request.completed`/`request.failed` (dan `*`)
+bervolume tinggi — untuk tujuan chat, langganan event peringatan
+(penyedia, anggaran, pemutus sirkuit) adalah pilihan yang disarankan;
+formulir menampilkan peringatan, bukan larangan. Batas laju platform
+ditahan backoff pengiriman internal; header `Retry-After` 429 saat ini
+tidak dibaca dispatcher (keterbatasan yang diketahui).
+
 ## 3. Retensi data
 
 Tiga knob env di internal/config/config.go (bawaan dalam kurung):
