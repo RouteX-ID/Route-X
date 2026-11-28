@@ -611,9 +611,9 @@ export const Webhooks: React.FC = () => {
       {error != null && webhooks.length > 0 && <PenandaDataTerakhir />}
 
       {loading && webhooks.length === 0 ? (
-        <div className="divide-y divide-border/60 animate-pulse" aria-hidden="true">
+        <div className="space-y-4 animate-pulse" aria-hidden="true">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="flex items-center gap-3 py-4">
+            <div key={i} className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5 flex items-center gap-3">
               <div className="space-y-2 flex-1">
                 <div className="h-4 bg-bg-surface-2 rounded w-1/4" />
                 <div className="h-3 bg-bg-surface-2 rounded w-1/2" />
@@ -642,7 +642,10 @@ export const Webhooks: React.FC = () => {
           }
         />
       ) : (
-        <div className="divide-y divide-border/60 border-y border-border/60">
+        // B-1701 (aturan B-1631): kartu entitas mandiri = panel samar
+        // PER ENTITAS meniru ProviderCard — bukan lagi daftar datar
+        // berpembagi (divide-y/border-y).
+        <div className="space-y-4">
           {webhooks.map((wh) => (
             <div
               key={wh.id}
@@ -660,7 +663,7 @@ export const Webhooks: React.FC = () => {
                   openWebhookDeliveries(wh);
                 }
               }}
-              className="cursor-pointer group py-4 hover:bg-bg-surface-1/40 transition-colors focus:outline-none focus-visible:bg-bg-surface-1/40 focus-visible:ring-1 focus-visible:ring-accent"
+              className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5 cursor-pointer group hover:bg-bg-surface-1/60 transition-colors focus:outline-none focus-visible:bg-bg-surface-1/60 focus-visible:ring-1 focus-visible:ring-accent"
             >
               <div className="flex justify-between items-start">
                 <div className="min-w-0">

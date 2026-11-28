@@ -215,6 +215,21 @@ describe('Webhooks — baris terjangkau keyboard (B-878)', () => {
     expect(baris).toHaveAttribute('tabIndex', '0');
   });
 
+  it('B-1701: baris adalah panel samar per entitas, bukan daftar datar berpembagi', async () => {
+    const baris = await renderHalaman();
+    // Panel samar per entitas meniru ProviderCard (aturan B-1631).
+    expect(baris.className).toContain('bg-bg-surface-1/40');
+    expect(baris.className).toContain('border-border/60');
+    expect(baris.className).toContain('rounded-xl');
+    expect(baris.className).toContain('p-3');
+    expect(baris.className).toContain('sm:p-5');
+    // Wadah tumpukan berjarak, BUKAN pembagi daftar lama.
+    const wadah = baris.parentElement;
+    expect(wadah?.className).toContain('space-y-4');
+    expect(wadah?.className).not.toContain('divide-y');
+    expect(wadah?.className).not.toContain('border-y');
+  });
+
   it('Enter pada baris membuka riwayat pengiriman', async () => {
     const baris = await renderHalaman();
     fireEvent.keyDown(baris, { key: 'Enter' });
