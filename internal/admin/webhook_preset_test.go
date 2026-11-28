@@ -49,8 +49,10 @@ func TestAdminPresetCreateDTO(t *testing.T) {
 	if dto.URL != sanitizeAuditURL(webhooks.SusunURLTelegram(tokenBotUjiAdmin)) || strings.Contains(dto.URL, "AAE_") {
 		t.Errorf("DTO url telegram harus tersamar, dapat %q", dto.URL)
 	}
-	if strings.Contains(dto.URLDisplay, "AAE_") || !strings.Contains(dto.URLDisplay, "TERSEMBUNYI") {
-		t.Errorf("url_display harus menyamarkan token bot, dapat %q", dto.URLDisplay)
+	// B-1699: penanda tersamar harus tampil literal [TERSEMBUNYI],
+	// bukan tersandi %5BTERSEMBUNYI%5D (u.String menyandikan kurung siku).
+	if strings.Contains(dto.URLDisplay, "AAE_") || dto.URLDisplay != "https://api.telegram.org/bot[TERSEMBUNYI]/sendMessage" {
+		t.Errorf("url_display telegram harus https://api.telegram.org/bot[TERSEMBUNYI]/sendMessage, dapat %q", dto.URLDisplay)
 	}
 	var cfg map[string]any
 	if err := json.Unmarshal(dto.Config, &cfg); err != nil || cfg["chat_id"] != "-1001234567890" {
@@ -77,6 +79,11 @@ func TestAdminPresetCreateDTO(t *testing.T) {
 	if strings.Contains(dto.URLDisplay, "token-rahasia") {
 		t.Errorf("url_display membocorkan token discord: %q", dto.URLDisplay)
 	}
+	// B-1699: bentuk tersamar harus literal [TERSEMBUNYI], bukan
+	// tersandi %5BTERSEMBUNYI%5D.
+	if dto.URLDisplay != "https://discord.com/api/webhooks/123456789012345678/[TERSEMBUNYI]" {
+		t.Errorf("url_display discord harus https://discord.com/api/webhooks/123456789012345678/[TERSEMBUNYI], dapat %q", dto.URLDisplay)
+	}
 	// URL webhook Discord bersifat write-only seperti token Telegram
 	// (temuan Neon PR #27 ronde 6 butir 2): DTO url adalah bentuk
 	// tersamar, bukan URL mentah beserta tokennya.
@@ -101,12 +108,49 @@ func TestAdminPresetCreateDTO(t *testing.T) {
 	if err := json.Unmarshal(respBody, &dto); err != nil || dto.Kind != "slack" {
 		t.Errorf("DTO slack salah: %s", respBody)
 	}
-	if strings.Contains(dto.URLDisplay, "abcdefghijklmnop") || !strings.Contains(dto.URLDisplay, "TERSEMBUNYI") {
-		t.Errorf("url_display slack harus menyamarkan token posisi ketiga, dapat %q", dto.URLDisplay)
+	// B-1699: penanda tersamar harus tampil literal [TERSEMBUNYI],
+	// bukan tersandi %5BTERSEMBUNYI%5D.
+	if strings.Contains(dto.URLDisplay, "abcdefghijklmnop") || dto.URLDisplay != "https://hooks.slack.com/services/T012AB34CD/B056EF78GH/[TERSEMBUNYI]" {
+		t.Errorf("url_display slack harus https://hooks.slack.com/services/T012AB34CD/B056EF78GH/[TERSEMBUNYI], dapat %q", dto.URLDisplay)
 	}
 	// Sama seperti Discord (temuan Neon PR #27 ronde 6 butir 2).
 	if dto.URL != sanitizeAuditURL("https://hooks.slack.com/services/T012AB34CD/B056EF78GH/abcdefghijklmnop") || strings.Contains(dto.URL, "abcdefghijklmnop") {
 		t.Errorf("DTO url slack harus tersamar, dapat %q", dto.URL)
+	}
+	// B-1699: DTO url slack juga harus memuat penanda literal.
+	if dto.URL != "https://hooks.slack.com/services/T012AB34CD/B056EF78GH/[TERSEMBUNYI]" {
+		t.Errorf("DTO url slack harus https://hooks.slack.com/services/T012AB34CD/B056EF78GH/[TERSEMBUNYI], dapat %q", dto.URL)
+	}
+}
+
+// TestSanitizeAuditURLMenampilkanTersamarLiteral mengunci B-1699:
+// penanda tersamar hasil sanitizeAuditURL harus tampil literal
+// [TERSEMBUNYI] pada URL hasil — termasuk kasus path Discord/Slack —
+// bukan tersandi %5BTERSEMBUNYI%5D seperti sebelum perbaikan.
+func TestSanitizeAuditURLMenampilkanTersamarLiteral(t *testing.T) {
+	kasus := []struct {
+		nama  string
+		masuk string
+		mau   string
+	}{
+		{"discord", "https://discord.com/api/webhooks/123456789012345678/token-rahasia", "https://discord.com/api/webhooks/123456789012345678/[TERSEMBUNYI]"},
+		{"slack", "https://hooks.slack.com/services/T012AB34CD/B056EF78GH/abcdefghijklmnop", "https://hooks.slack.com/services/T012AB34CD/B056EF78GH/[TERSEMBUNYI]"},
+		{"telegram", "https://api.telegram.org/bot123456:AAE_abcdefghijklmnopqrstuvwxyz0123456789/sendMessage", "https://api.telegram.org/bot[TERSEMBUNYI]/sendMessage"},
+		{"tanpa token", "https://example.com/hooks/abc", "https://example.com/hooks/abc"},
+		{"userinfo query fragmen dibuang", "https://user:pass@example.com/api/webhooks/1/token?x=1#frag", "https://example.com/api/webhooks/1/[TERSEMBUNYI]"},
+		{"kurung siku asal tetap tersandi", "https://example.com/a%5Bb%5D/c", "https://example.com/a%5Bb%5D/c"},
+		{"url tidak sah", "://", "[URL TIDAK SAH]"},
+	}
+	for _, k := range kasus {
+		t.Run(k.nama, func(t *testing.T) {
+			dapat := sanitizeAuditURL(k.masuk)
+			if dapat != k.mau {
+				t.Errorf("sanitizeAuditURL(%q) = %q, mau %q", k.masuk, dapat, k.mau)
+			}
+			if strings.Contains(dapat, "%5BTERSEMBUNYI%5D") {
+				t.Errorf("sanitizeAuditURL(%q) masih memuat penanda tersandi: %q", k.masuk, dapat)
+			}
+		})
 	}
 }
 
