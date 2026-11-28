@@ -644,7 +644,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
               sm+ tetap memotong label yang sama, karena lebar modal
               tetap — kini sm+ memakai 4 kolom dan label chip membungkus
               sampai dua baris (line-clamp-2), bukan dipotong truncate. */}
-          <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5">
+          <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
             {popularPresets.map((preset) => {
               const isSelected = currentPreset?.id === preset.id;
               return (
@@ -668,7 +668,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
           </div>
 
           {showPresetPicker && (
-            <div className="pt-2 border-t border-border/50 grid grid-cols-2 sm:grid-cols-4 gap-1.5 max-h-36 overflow-y-auto scrollbar-thin">
+            <div className="pt-2 border-t border-border/50 grid grid-cols-2 sm:grid-cols-4 gap-2 max-h-36 overflow-y-auto scrollbar-thin">
               {KNOWN_PROVIDERS.filter((p) => !popularPresets.some((pop) => pop.id === p.id)).map((preset) => (
                 <button
                   key={preset.id}
