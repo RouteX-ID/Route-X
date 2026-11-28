@@ -926,7 +926,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                     </div>
 
                     {/* Actions: Siaga Toggle, Refresh Now, Delete */}
-                    <div className="flex items-center gap-1 shrink-0 pt-0.5">
+                    <div className="flex items-center gap-2 shrink-0 pt-0.5">
                       <button
                         type="button"
                         onClick={() => handleToggleOAuthSession(session)}
@@ -1000,6 +1000,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                       <Select
                         disabled={poolsTerkunci}
                         variant="compact"
+                        className="[&>button]:min-h-[44px] [&>button]:sm:min-h-[32px]"
                         aria-label={`Jalur Keluar (Proxy) untuk akun ${session.account_email || 'Akun Google'}`}
                         value={session.egress_pool_id || ''}
                         onChange={(val) => handleUpdateAccountEgress(session.credential_id, val || null)}
@@ -1101,7 +1102,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                     {copiedTokenId === cred.id ? <Check className="w-3 h-3 text-emerald-400" aria-hidden="true" /> : <Copy className="w-3 h-3" aria-hidden="true" />}
                   </button>
                 </div>
-                <div className="flex items-center gap-1 flex-shrink-0">
+                <div className="flex items-center gap-2 flex-shrink-0">
                   <button
                     type="button"
                     onClick={() => handleToggleKey(cred)}

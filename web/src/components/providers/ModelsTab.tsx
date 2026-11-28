@@ -116,7 +116,7 @@ export const ModelsTab: React.FC<ModelsTabProps> = ({
             onClick={() => handleSyncModels(selectedProvider)}
             disabled={syncingId === selectedProvider.id}
             aria-label="Tarik daftar model dari upstream"
-            className="p-1.5 sm:p-2 min-w-[44px] min-h-[44px] sm:min-w-[28px] sm:min-h-[28px] rounded-lg bg-bg-surface-2 text-text-primary border border-border hover:bg-border/60 hover:text-white transition-colors cursor-pointer disabled:opacity-50 flex-shrink-0 focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+            className="p-1.5 sm:p-2 min-w-[44px] min-h-[44px] sm:min-w-[28px] sm:min-h-[28px] rounded-lg bg-bg-surface-2 text-text-primary border border-border hover:bg-border/60 hover:text-white transition-colors cursor-pointer disabled:opacity-50 flex-shrink-0 inline-flex items-center justify-center focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
           >
             {syncingId === selectedProvider.id ? <RefreshCw className="w-4 h-4 animate-spin" aria-hidden="true" /> : <DownloadCloud className="w-4 h-4" aria-hidden="true" />}
           </button>
@@ -130,7 +130,7 @@ export const ModelsTab: React.FC<ModelsTabProps> = ({
             type="button"
             onClick={onOpenAddModelModal}
             aria-label="Tambah model manual"
-            className="p-1.5 sm:p-2 min-w-[44px] min-h-[44px] sm:min-w-[28px] sm:min-h-[28px] rounded-lg bg-accent text-white hover:bg-accent-hover transition-colors cursor-pointer flex-shrink-0 focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+            className="p-1.5 sm:p-2 min-w-[44px] min-h-[44px] sm:min-w-[28px] sm:min-h-[28px] rounded-lg bg-accent text-white hover:bg-accent-hover transition-colors cursor-pointer flex-shrink-0 inline-flex items-center justify-center focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
           >
             <Plus className="w-4 h-4" aria-hidden="true" />
           </button>

@@ -63,7 +63,7 @@ export const ResetDataModal: React.FC<ResetDataModalProps> = ({
       }
     >
       <div className="space-y-4 text-xs">
-        <div className="p-3 sm:p-4 rounded-lg bg-red-500/10 border border-red-500/30 text-red-300 flex items-start gap-3">
+        <div className="p-3 sm:p-5 rounded-lg bg-red-500/10 border border-red-500/30 text-red-300 flex items-start gap-3">
           <AlertCircle className="w-5 h-5 text-red-400 shrink-0 mt-0.5" />
           <div className="space-y-1">
             <span className="font-bold block text-text-primary text-sm">Tindakan Ini Tidak Bisa Dibatalkan Dari Aplikasi</span>
@@ -84,7 +84,7 @@ export const ResetDataModal: React.FC<ResetDataModalProps> = ({
           </div>
         </div>
 
-        <div className="p-3 sm:p-4 bg-bg-surface-1/40 rounded-lg border border-border flex items-start gap-3">
+        <div className="p-3 sm:p-5 bg-bg-surface-1/40 rounded-lg border border-border flex items-start gap-3">
           <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
           <p className="hidden text-text-secondary leading-relaxed sm:block">
             Sebelum menghapus, server otomatis menulis cadangan basis data (.sql.gz) ke direktori

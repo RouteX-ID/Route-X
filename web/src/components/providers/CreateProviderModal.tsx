@@ -749,8 +749,8 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
                 <Users className="w-4 h-4 text-accent-text shrink-0" aria-hidden="true" />
-                <span className="font-bold text-text-primary text-xs truncate" title={`Provider "${targetExistingProvider.display_name || targetExistingProvider.name}" Sudah Terdaftar`}>
-                  Provider "{targetExistingProvider.display_name || targetExistingProvider.name}" Sudah Terdaftar
+                <span className="font-bold text-text-primary text-xs truncate" title={`Penyedia "${targetExistingProvider.display_name || targetExistingProvider.name}" Sudah Terdaftar`}>
+                  Penyedia "{targetExistingProvider.display_name || targetExistingProvider.name}" Sudah Terdaftar
                 </span>
               </div>
               <button
