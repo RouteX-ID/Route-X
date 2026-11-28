@@ -474,3 +474,52 @@ describe('Webhooks — CTA tunggal pola B-1665 (B-1673)', () => {
     expect(screen.queryByRole('button', { name: 'Buat Webhook Pertama' })).toBeNull();
   });
 });
+
+// B-1700: bila langganan event `*` aktif, kartu webhook hanya
+// menampilkan chip `*` — chip event individual yang redundan
+// disembunyikan. Tanpa `*`, semua chip tampil seperti biasa.
+describe('Webhooks — chip event kartu saat `*` aktif (B-1700)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockTest.mockResolvedValue({ status: 'success', duration_ms: 12 });
+  });
+
+  const renderDaftar = async (items: Webhook[]) => {
+    mockList.mockResolvedValue({ items });
+    render(
+      <ToastProvider>
+        <Webhooks />
+      </ToastProvider>
+    );
+    await screen.findByText('Webhook Uji');
+  };
+
+  it('`*` + event individual: hanya SATU chip `*`, chip individual hilang', async () => {
+    await renderDaftar([
+      { ...WH, events: ['*', 'request.completed', 'request.failed'] },
+    ]);
+    expect(screen.getAllByText('*')).toHaveLength(1);
+    expect(screen.queryByText('request.completed')).toBeNull();
+    expect(screen.queryByText('request.failed')).toBeNull();
+  });
+
+  it('hanya `*`: SATU chip `*`', async () => {
+    await renderDaftar([{ ...WH, events: ['*'] }]);
+    expect(screen.getAllByText('*')).toHaveLength(1);
+  });
+
+  it('tanpa `*`: semua chip event individual tampil', async () => {
+    await renderDaftar([
+      { ...WH, events: ['request.completed', 'request.failed'] },
+    ]);
+    expect(screen.queryByText('*')).toBeNull();
+    expect(screen.getByText('request.completed')).toBeInTheDocument();
+    expect(screen.getByText('request.failed')).toBeInTheDocument();
+  });
+
+  it('tanpa langganan: teks "Semua Event", tanpa chip', async () => {
+    await renderDaftar([{ ...WH, events: [] }]);
+    expect(screen.getByText('Semua Event')).toBeInTheDocument();
+    expect(screen.queryByText('*')).toBeNull();
+  });
+});
