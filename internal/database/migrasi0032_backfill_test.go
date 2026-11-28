@@ -47,6 +47,12 @@ func TestMigrasi0032BackfillKlasifikasi(t *testing.T) {
 		{"https://api.telegram.org/bot123:token/sendMessage?chat_id=123abc", "telegram", ""},
 		{"https://api.telegram.org/bot123:token/sendMessage?chat_id=@kanal-tidak-sah", "telegram", ""},
 		{"https://hooks.slack.com/services/T012AB34CD/B056EF78GH/token", "slack", ""},
+		// Ronde 5: skema/host berhuruf besar tetap terklasifikasi
+		// (pencocokan atas lower(url)); nilai chat_id @username
+		// mempertahankan huruf aslinya dari url mentah.
+		{"HTTPS://DISCORD.COM/api/webhooks/333/tokenhuruf", "discord", ""},
+		{"https://API.TELEGRAM.ORG/bot123:token/sendMessage?chat_id=@KanalPublik", "telegram", "@KanalPublik"},
+		{"Https://Hooks.Slack.Com/services/T012AB34CD/B056EF78GH/token", "slack", ""},
 		// Jebakan substring: pola lama LIKE '%...%' akan salah
 		// mengklasifikasi kedua baris ini; pola berjangkar tidak.
 		{"https://example.com/hook?next=https://discord.com/api/webhooks/1/2", "generic", ""},

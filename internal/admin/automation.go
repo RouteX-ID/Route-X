@@ -270,13 +270,13 @@ func (h *Handlers) updateWebhook(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Config/token bot/URL (migrasi 0032) divalidasi terhadap kind yang
-	// TERSIMPAN — kind tidak bisa diubah lewat update. Baris dibaca di
-	// sini untuk validasi per field; penjaga B-469 di bawah membacanya
-	// lagi untuk perbandingan nilai (satu-satunya pembacaan ganda,
-	// disengaja demi pesan 400 yang menyebut field). URL ikut dibaca
-	// di sini supaya penolakan khas tujuan (URL mentah telegram, host
-	// discord/slack yang salah) menjadi 400 per field di lapisan ini,
-	// bukan 500 dari error polos repo.
+	// TERSIMPAN — kind tidak bisa diubah lewat update. Baris dibaca
+	// SEKALI di sini dan dipakai ulang oleh penjaga B-469 di bawah
+	// (temuan Neon PR #27 ronde 5: pembacaan ganda menambah query dan
+	// membuka celah snapshot berbeda pada pembaruan serentak). URL
+	// ikut divalidasi di sini supaya penolakan khas tujuan (URL mentah
+	// telegram, host discord/slack yang salah) menjadi 400 per field
+	// di lapisan ini, bukan 500 dari error polos repo.
 	var tersimpan *webhooks.Webhook
 	configBerubah := false
 	if req.Config != nil || req.BotToken != nil || req.URL != nil {
@@ -379,10 +379,17 @@ func (h *Handlers) updateWebhook(w http.ResponseWriter, r *http.Request) {
 	botTokenDisebut := req.BotToken != nil
 	if !rotasiSecret && !botTokenDisebut && (req.Name != nil || req.URL != nil || req.Events != nil ||
 		req.Enabled != nil || req.MaxRetries != nil || req.TimeoutMS != nil || req.Config != nil) {
-		ada, err := h.webhooksRepo.Get(ctx, id)
-		if err != nil {
-			mapRepoError(w, r, err, "webhook")
-			return
+		// Pakai ulang baris yang sudah dibaca untuk validasi per
+		// field bila ada; baca hanya bila blok itu tidak berjalan
+		// (config/token/url tidak disebut sama sekali).
+		ada := tersimpan
+		if ada == nil {
+			var err error
+			ada, err = h.webhooksRepo.Get(ctx, id)
+			if err != nil {
+				mapRepoError(w, r, err, "webhook")
+				return
+			}
 		}
 		sama := samaBilaDisebut(req.Name, &ada.Name) &&
 			samaBilaDisebut(req.URL, &ada.URL) &&
@@ -397,9 +404,9 @@ func (h *Handlers) updateWebhook(w http.ResponseWriter, r *http.Request) {
 			sama = himpunanTeksSama(ada.Events, himpunanDiminta)
 		}
 		if sama && req.Config != nil {
-			kanonikDiminta, errDiminta := webhooks.ValidasiConfigTujuan(ada.Kind, *req.Config)
-			kanonikAda, errAda := webhooks.ValidasiConfigTujuan(ada.Kind, ada.Config)
-			sama = errDiminta == nil && errAda == nil && string(kanonikDiminta) == string(kanonikAda)
+			// configBerubah sudah dihitung kanonik di blok validasi
+			// atas dari baris yang sama — jangan validasi ulang.
+			sama = !configBerubah
 		}
 		if sama {
 			mapRepoError(w, r, webhooks.ErrNoChanges, "webhook")

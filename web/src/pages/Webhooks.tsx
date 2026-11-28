@@ -286,7 +286,7 @@ export const Webhooks: React.FC = () => {
     } else if (f.kind === 'slack') {
       const pathSah = segmenUtuh && segmen.length === 4 && segmen[0] === 'services';
       if (parsed.protocol !== 'https:' || parsed.port !== '' || parsed.hostname !== 'hooks.slack.com' || !pathSah) {
-        return { field: 'url', pesan: 'URL harus URL incoming webhook Slack lengkap: https://hooks.slack.com/services/<...>/<...>/<...>' };
+        return { field: 'url', pesan: 'URL harus URL webhook masuk Slack lengkap: https://hooks.slack.com/services/<...>/<...>/<...>' };
       }
     } else if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
       return { field: 'url', pesan: 'URL webhook harus diawali http:// atau https://.' };

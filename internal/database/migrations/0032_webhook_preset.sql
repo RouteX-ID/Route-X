@@ -35,14 +35,18 @@ alter table webhooks
 
 -- Pola berjangkar skema+host (bukan LIKE substring): URL lain yang
 -- kebetulan memuat substring platform di path/query tidak ikut
--- terklasifikasi. Untuk telegram, chat_id yang dulu menumpang di
+-- terklasifikasi. Pencocokan berjalan atas lower(url) supaya skema/host
+-- berhuruf besar ikut terklasifikasi — sejajar validasi runtime yang
+-- menormalkan host secara case-insensitive (temuan Neon PR #27 ronde
+-- 5); ekstraksi chat_id tetap dari url asli karena nilai @username
+-- peka huruf. Untuk telegram, chat_id yang dulu menumpang di
 -- query string URL (satu-satunya cara lama menyampaikannya ke
 -- sendMessage) diekstrak ke config — tanpa itu barisnya akan gagal
 -- render dan ditinggalkan dispatcher. Baris telegram tanpa chat_id
 -- di mana pun memang sudah gagal di Telegram pada jalur lama juga
 -- (sendMessage mewajibkan chat_id), jadi paritas perilakunya utuh.
 update webhooks set kind = 'discord'
-    where url ~ '^https://(discord\.com|discordapp\.com)/api/webhooks/';
+    where lower(url) ~ '^https://(discord\.com|discordapp\.com)/api/webhooks/';
 
 update webhooks set kind = 'telegram',
     config = case
@@ -51,7 +55,7 @@ update webhooks set kind = 'telegram',
              (regexp_match(url, '[?&]chat_id=(-?[0-9]{1,20}|@[A-Za-z0-9_]{5,})(&|#|$)'))[1])
         else config
     end
-    where url ~ '^https://api\.telegram\.org/bot';
+    where lower(url) ~ '^https://api\.telegram\.org/bot';
 
 update webhooks set kind = 'slack'
-    where url ~ '^https://hooks\.slack\.com/services/';
+    where lower(url) ~ '^https://hooks\.slack\.com/services/';
