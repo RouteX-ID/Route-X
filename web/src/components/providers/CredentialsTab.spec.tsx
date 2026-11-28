@@ -72,15 +72,15 @@ describe('CredentialsTab — tooltip tombol segarkan OAuth (B-899)', () => {
   });
 });
 
-// B-902 (Putaran Bersih UI/UX #10): status aktif/standby pada daftar
+// B-902 (Putaran Bersih UI/UX #10): status aktif/siaga pada daftar
 // API Key Reguler sebelumnya disampaikan WARNA SEMATA — titik
 // emerald/abu di samping label + opasitas kartu — tanpa kata status,
-// sementara pola benar titik+teks "Aktif/Standby" ada di berkas yang
+// sementara pola benar titik+teks "Aktif/Siaga" ada di berkas yang
 // sama (lencana sesi OAuth). Kata status wajib terbaca sebagai teks
 // di baris kredensial itu sendiri, selalu tampil (tidak tersembunyi
 // di lebar ponsel seperti teks tombol aksi), di samping titiknya.
 // Tombol aksi di kartu menuliskan kata yang BERLAWANAN (aksi
-// "Standby" pada kartu aktif, aksi "Aktif" pada kartu standby),
+// "Siaga" pada kartu aktif, aksi "Aktif" pada kartu siaga),
 // sehingga teks status di dalam kartu tidak dapat tertukar dengannya.
 const KREDENSIAL_UJI = [
   {
@@ -136,10 +136,10 @@ describe('CredentialsTab — kata status kredensial reguler (B-902)', () => {
     expect(status.className).not.toMatch(/(^|\s)hidden(\s|$)/);
   });
 
-  it('kredensial standby membawa kata status "Standby" di samping titiknya', () => {
+  it('kredensial standby membawa kata status "Siaga" di samping titiknya', () => {
     renderDaftar();
     const kartu = kartuUntuk('Kunci Uji Standby');
-    const status = within(kartu).getByText('Standby');
+    const status = within(kartu).getByText('Siaga');
     expect(status.querySelector('span.rounded-full')).not.toBeNull();
     expect(status.className).not.toMatch(/(^|\s)hidden(\s|$)/);
   });
@@ -267,7 +267,7 @@ describe('CredentialsTab — aria-pressed sub-tab autentikasi inline (B-952)', (
     );
     fireEvent.click(screen.getByRole('button', { name: /Tambah API Key Pertama/ }));
     const tabApiKey = screen.getByRole('button', { name: /Masukkan API Key Manual/ });
-    const tabAuthLogin = screen.getByRole('button', { name: /Auth Masuk \/ Salin Redirect URL/ });
+    const tabAuthLogin = screen.getByRole('button', { name: /Masuk OAuth \/ Salin Redirect URL/ });
     expect(tabApiKey).toHaveAttribute('aria-pressed', 'true');
     expect(tabAuthLogin).toHaveAttribute('aria-pressed', 'false');
     fireEvent.click(tabAuthLogin);
@@ -379,7 +379,7 @@ describe('CredentialsTab — galat inline secret wajib (B-946)', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: /Tambah API Key Pertama/ }));
-    const secret = await screen.findByLabelText(/Secret API Key/);
+    const secret = await screen.findByLabelText(/Kunci Rahasia API/);
     fireEvent.click(screen.getByRole('button', { name: /Simpan Kredensial/ }));
     const galat = await screen.findByText(
       'Secret token atau URL redirect / kode otorisasi wajib diisi'

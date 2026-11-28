@@ -624,7 +624,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
             <button
               type="button"
               onClick={() => setShowPresetPicker(!showPresetPicker)}
-              className="text-[11px] text-accent-text hover:underline cursor-pointer flex items-center gap-1 min-h-[28px] px-1 -my-1"
+              className="text-[11px] text-accent-text hover:underline cursor-pointer flex items-center gap-1 min-h-[44px] sm:min-h-[28px] px-1 -my-1"
               aria-label={showPresetPicker ? 'Sembunyikan preset' : 'Lihat semua preset'}
               aria-expanded={showPresetPicker}
             >
@@ -675,7 +675,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                   type="button"
                   aria-pressed={currentPreset?.id === preset.id}
                   onClick={() => void pilihPreset(preset)}
-                  className={`p-1.5 rounded-lg border text-left flex items-center gap-2 transition-all cursor-pointer ${
+                  className={`p-1.5 rounded-lg border text-left flex items-center gap-2 transition-all cursor-pointer min-h-[44px] ${
                     currentPreset?.id === preset.id
                       ? 'bg-accent/15 border-accent text-text-primary'
                       : 'bg-bg-surface border-border/60 text-text-secondary hover:text-white hover:border-border'
@@ -690,12 +690,12 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                 type="button"
                 aria-pressed={currentPreset === null}
                 onClick={() => void pilihPreset(null)}
-                className={`p-1.5 rounded-lg border text-left flex items-center gap-2 transition-all cursor-pointer ${
+                className={`p-1.5 rounded-lg border text-left flex items-center gap-2 transition-all cursor-pointer min-h-[44px] ${
                   currentPreset === null
                     ? 'bg-accent/10 border-accent text-accent-text'
                     : 'bg-bg-surface border-border/60 text-text-muted hover:text-white'
                 }`}
-                aria-label="Pilih Kustom Manual Provider"
+                aria-label="Pilih Penyedia Kustom Manual"
               >
                 <Server className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span className="text-[11px] font-medium line-clamp-2 break-words min-w-0">Kustom Manual</span>
@@ -757,10 +757,10 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                 type="button"
                 onClick={switchToCreateNew}
                 className="text-[11px] text-accent-text hover:underline font-medium shrink-0 cursor-pointer min-h-[32px] flex items-center"
-                title="Buat entitas provider baru terpisah di luar pool ini"
-                aria-label="Buat entitas provider baru terpisah"
+                title="Buat entitas penyedia baru terpisah di luar pool ini"
+                aria-label="Buat entitas penyedia baru terpisah"
               >
-                + Buat Provider Baru Terpisah
+                + Buat Penyedia Baru Terpisah
               </button>
             </div>
             <p className="text-[11px] text-text-secondary leading-relaxed">

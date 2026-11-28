@@ -101,7 +101,7 @@ export const ProviderCard: React.FC<ProviderCardProps> = ({
               ? 'Klik ikon penyedia kustom ini untuk membuka drawer konfigurasi & kelola'
               : 'Klik ikon penyedia untuk membuka drawer konfigurasi'
           }
-          className="relative w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0 transition-colors cursor-pointer bg-bg-surface-2/70 border border-border text-text-primary hover:border-border-hover"
+          className="relative w-11 h-11 sm:w-10 sm:h-10 rounded-lg flex items-center justify-center flex-shrink-0 transition-colors cursor-pointer bg-bg-surface-2/70 border border-border text-text-primary hover:border-border-hover"
         >
           <ProviderBrandIcon
             providerIdOrKind={p.kind}

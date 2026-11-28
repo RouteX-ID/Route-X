@@ -171,7 +171,7 @@ describe('B-1119: keluarga "Login" di instruksi auth menjadi "Masuk"', () => {
     expect(src).not.toContain('Buka login Google di bawah');
     expect(src).not.toContain('Buka Halaman Login');
     expect(src).not.toContain('portal login dan tempelkan');
-    expect(src).toContain('Auth Masuk / Salin Redirect URL');
+    expect(src).toContain('Masuk OAuth / Salin Redirect URL');
     expect(src).toContain('Kredensial Masuk Auth');
     expect(src).toContain('Buka halaman masuk Google di bawah');
     expect(src).toContain('Buka Halaman Masuk');

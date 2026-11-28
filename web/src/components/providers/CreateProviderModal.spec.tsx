@@ -116,10 +116,10 @@ describe('CreateProviderModal — grid chip preset (B-825)', () => {
     renderModal();
     // Panel pemilih bisa mulai terbuka (selectedPreset null) atau
     // tertutup — buka hanya bila kartu kustom belum tampil.
-    let kartuKustom = screen.queryByRole('button', { name: 'Pilih Kustom Manual Provider' });
+    let kartuKustom = screen.queryByRole('button', { name: 'Pilih Penyedia Kustom Manual' });
     if (!kartuKustom) {
       fireEvent.click(screen.getByRole('button', { name: 'Lihat semua preset' }));
-      kartuKustom = screen.getByRole('button', { name: 'Pilih Kustom Manual Provider' });
+      kartuKustom = screen.getByRole('button', { name: 'Pilih Penyedia Kustom Manual' });
     }
     const labelKustom = Array.from(kartuKustom.querySelectorAll('span')).find(
       (s) => s.textContent === 'Kustom Manual',

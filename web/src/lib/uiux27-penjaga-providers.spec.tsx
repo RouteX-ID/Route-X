@@ -127,7 +127,7 @@ const bukaFormKunciInline = async (): Promise<HTMLInputElement> => {
   );
   fireEvent.click(await screen.findByRole('tab', { name: /Kunci API/ }));
   fireEvent.click(await screen.findByRole('button', { name: 'Tambah Kunci' }));
-  return (await screen.findByLabelText(/Secret API Key/)) as HTMLInputElement;
+  return (await screen.findByLabelText(/Kunci Rahasia API/)) as HTMLInputElement;
 };
 
 const tabAktif = (id: string) =>

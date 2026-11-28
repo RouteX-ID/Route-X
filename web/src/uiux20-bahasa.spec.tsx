@@ -76,11 +76,11 @@ describe('B-1077: kata "Custom" menjadi "Kustom" di tiga permukaan provider manu
     expect(src).toContain('Penyedia Kustom');
   });
 
-  it('CreateProviderModal: ubin "Custom Manual" + aria-label menjadi "Kustom Manual"', () => {
+  it('CreateProviderModal: ubin "Custom Manual" + aria-label menjadi "Pilih Penyedia Kustom Manual"', () => {
     const src = baca('components/providers/CreateProviderModal.tsx');
     expect(src).not.toContain('Custom Manual');
     expect(src).not.toContain('Pilih Custom Manual Provider');
-    expect(src).toContain('aria-label="Pilih Kustom Manual Provider"');
+    expect(src).toContain('aria-label="Pilih Penyedia Kustom Manual"');
     expect(src).toContain('>Kustom Manual</span>');
   });
 });
