@@ -13,11 +13,11 @@ const AKAR_SRC = join(__dirname);
 const baca = (rel: string) => readFileSync(join(AKAR_SRC, rel), 'utf8');
 
 describe('B-1659: lantai sentuh', () => {
-  it('tab kode + tombol salin + tutup Panduan berlantai 28px', () => {
+  it('tab kode + tombol salin berlantai 28px; tutup Panduan 44px ponsel / 28px desktop (B-1678)', () => {
     const s = baca('components/dashboard/QuickStartGuide.tsx');
     expect(s).toContain('min-h-[28px] inline-flex items-center whitespace-nowrap shrink-0 text-xs font-mono');
     expect(s).toContain('min-h-[28px] rounded text-[11px]');
-    expect(s).toContain('min-w-[28px] min-h-[28px] inline-flex items-center justify-center');
+    expect(s).toContain('min-w-[44px] min-h-[44px] sm:min-w-[28px] sm:min-h-[28px] inline-flex items-center justify-center');
   });
 
   it('tab metrik grafik berlantai 28px', () => {

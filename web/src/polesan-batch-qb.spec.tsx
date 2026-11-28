@@ -361,7 +361,7 @@ describe('Q-10 — Log Audit berlabel Indonesia, nilai filter tetap enum persis'
       </ToastProvider>,
     );
     await screen.findAllByText('Masuk');
-    const inputAksi = screen.getByPlaceholderText('provider.create');
+    const inputAksi = screen.getByPlaceholderText('Contoh: provider.create');
     fireEvent.change(inputAksi, { target: { value: 'provider.create' } });
     fireEvent.click(screen.getByRole('button', { name: /Terapkan Filter/ }));
     await waitFor(() => {
