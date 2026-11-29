@@ -254,6 +254,42 @@ describe('Webhooks — baris terjangkau keyboard (B-878)', () => {
   });
 });
 
+// B-1703: sakelar kartu webhook terukur 36×36px di ponsel 390px
+// (Verifikasi Live PR #29, dikonfirmasi ulang PR #31) — lantai
+// DS-10 Opsi A 44px berlaku untuk kontrol utama. Pola korpus:
+// min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px]
+// (tombol ikon CredentialsTab; Button sm: min-h-[44px]
+// sm:min-h-[30px]). jsdom tidak menghitung gaya Tailwind, jadi
+// bukti berupa kelas yang dirender (preseden B-819).
+describe('Webhooks — sakelar kartu 44px di ponsel (B-1703)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockList.mockResolvedValue({ items: [WH] });
+    mockTest.mockResolvedValue({ status: 'success', duration_ms: 12 });
+  });
+
+  it('sakelar punya lantai sentuh 44px di ponsel, 36px tetap di desktop', async () => {
+    render(
+      <ToastProvider>
+        <Webhooks />
+      </ToastProvider>
+    );
+    const toggle = await screen.findByRole('button', {
+      name: 'Nonaktifkan webhook Webhook Uji',
+    });
+    const kelas = toggle.className.split(/\s+/);
+    // Lantai 44px di ponsel (tanpa prefiks sm:).
+    expect(kelas).toContain('min-h-[44px]');
+    expect(kelas).toContain('min-w-[44px]');
+    // Ukuran desktop tidak berubah: 36px di balik sm:.
+    expect(kelas).toContain('sm:min-h-[36px]');
+    expect(kelas).toContain('sm:min-w-[36px]');
+    // Tidak ada lagi lantai 36px tanpa prefiks (keadaan lama).
+    expect(kelas).not.toContain('min-h-[36px]');
+    expect(kelas).not.toContain('min-w-[36px]');
+  });
+});
+
 describe('Webhooks — judul detail pengiriman Indonesia-primer (B-883)', () => {
   beforeEach(() => {
     vi.clearAllMocks();

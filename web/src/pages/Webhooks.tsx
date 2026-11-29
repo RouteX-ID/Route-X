@@ -686,7 +686,7 @@ export const Webhooks: React.FC = () => {
                     type="button"
                     onClick={() => handleToggle(wh)}
                     disabled={togglingId === wh.id}
-                    className="p-2 rounded-md text-text-muted hover:text-white hover:bg-bg-surface-2 transition-colors cursor-pointer min-w-[36px] min-h-[36px] flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="p-2 rounded-md text-text-muted hover:text-white hover:bg-bg-surface-2 transition-colors cursor-pointer min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed"
                     title={wh.enabled ? 'Nonaktifkan webhook' : 'Aktifkan webhook'}
                     aria-label={wh.enabled ? `Nonaktifkan webhook ${wh.name}` : `Aktifkan webhook ${wh.name}`}
                   >
