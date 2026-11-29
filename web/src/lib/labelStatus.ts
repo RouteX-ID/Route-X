@@ -199,8 +199,10 @@ const PETA_AKSI_AUDIT: PetaLabel = {
   // B-1702: uji kirim dari draf preset tujuan webhook (PR #27,
   // writeAudit "test_draft" di internal/admin/automation.go) —
   // satu-satunya aksi audit backend yang belum terpetakan (sensus
-  // 29 Nov 2026: 45 aksi Go vs 51 entri peta). Pola korpus:
-  // test → 'Uji', test_ping → 'Uji Ping'.
+  // 29 Nov 2026, dikoreksi ronde 1 Neon PR #33: 52 aksi Go — 39
+  // literal writeAudit* di internal/ + 13 konstanta Action* di
+  // identity/audit.go — vs 51 entri peta sebelum penambahan ini).
+  // Pola korpus: test → 'Uji', test_ping → 'Uji Ping'.
   test_draft: 'Uji Draf',
   trigger_job: 'Jalankan Pekerjaan',
   force_reset_password: 'Paksa Setel Ulang Kata Sandi',

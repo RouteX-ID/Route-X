@@ -228,4 +228,72 @@ describe('label audit Uji Draf (B-1702)', () => {
     // 'Uji Ping', jadi test_draft → 'Uji Draf'.
     expect(labelAksiAudit('test_draft')).toBe('Uji Draf');
   });
+
+  it('sensus: seluruh 52 aksi audit produksi terpetakan (tidak satu pun kembali mentah)', () => {
+    // Sensus B-1702 dari sumber backend (angka dikoreksi ronde 1
+    // Neon PR #33): 39 aksi literal writeAudit* di internal/ + 13
+    // konstanta Action* di internal/database/repo/identity/audit.go
+    // = 52. Delapan konstanta non-auth (provider.*, api_key.*,
+    // routing.*, setting.*) terdefinisi tapi belum pernah dipanggil
+    // di luar audit.go — peta tetap menguncinya supaya tidak tampil
+    // mentah bila kelak tercatat.
+    const aksiProduksi = [
+      'auth.login',
+      'auth.logout',
+      'auth.login_failed',
+      'auth.password_change',
+      'auth.password_change_failed',
+      'provider.create',
+      'provider.update',
+      'provider.delete',
+      'api_key.create',
+      'api_key.rotate',
+      'api_key.revoke',
+      'routing.update',
+      'setting.update',
+      'create',
+      'update',
+      'delete',
+      'put',
+      'toggle',
+      'reset',
+      'rotate',
+      'revoke',
+      'revoke_all_sessions',
+      'revoke_sessions',
+      'export',
+      'restore',
+      'reset_data',
+      'flush',
+      'lift',
+      'unlock',
+      'probe',
+      'test',
+      'test_ping',
+      'test_draft',
+      'trigger_job',
+      'force_reset_password',
+      'set_allowed',
+      'set_pricing',
+      'set_providers',
+      'add_alias',
+      'remove_alias',
+      'attach_provider',
+      'detach_provider',
+      'add_provider_model',
+      'configure',
+      'connect_oauth',
+      'delete_oauth_session',
+      'refresh_oauth_session',
+      'toggle_oauth_session',
+      'provision',
+      'sync_models',
+      'update_credential_strategy',
+      'update_egress_pool',
+    ];
+    expect(aksiProduksi).toHaveLength(52);
+    for (const aksi of aksiProduksi) {
+      expect(labelAksiAudit(aksi), aksi).not.toBe(aksi);
+    }
+  });
 });
