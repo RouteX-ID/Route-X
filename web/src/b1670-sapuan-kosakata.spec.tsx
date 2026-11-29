@@ -77,6 +77,9 @@ describe('B-1670: sapuan kosakata — string baru tampil, string lama hilang', (
     expect(src).toContain('peristiwa peringatan');
     expect(src).toContain('Sembunyikan rahasia webhook');
     expect(src).toContain('Tampilkan rahasia webhook');
+    // Ronde 2 PR #40: pesan galat uji draf mode ubah ikut "rahasia".
+    expect(src).toContain('Uji kirim draf pada mode ubah memerlukan rahasia diisi di formulir.');
+    expect(src).not.toContain('memerlukan secret diisi');
     expect(src).not.toContain('Semua Event');
     expect(src).not.toContain('Secret tanda tangan dibuat otomatis');
     expect(src).not.toContain('Event permintaan (request.completed');
@@ -105,6 +108,9 @@ describe('B-1670: sapuan kosakata — string baru tampil, string lama hilang', (
     expect(egress).not.toContain('Proxy tidak merespons atau rute koneksi terputus.');
     const kartu = baca('components/providers/ProviderCard.tsx');
     expect(kartu).toContain('Langsung (Tanpa Proksi)');
+    // Ronde 2 PR #40: aria-label tombol tambah kunci ikut "kunci API".
+    expect(kartu).toContain('Tambah kunci API untuk');
+    expect(kartu).not.toContain('Tambah API key untuk');
     const pengaturan = baca('components/providers/SettingsTab.tsx');
     expect(pengaturan).toContain('Langsung (Tanpa Proksi)');
     // Nama protokol/field teknis dipertahankan.

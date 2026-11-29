@@ -420,7 +420,7 @@ describe('Webhooks — preset tujuan', () => {
     fireEvent.click(screen.getByRole('button', { name: /Ubah/ }));
     expect(await screen.findByText('Ubah Webhook')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Uji Kirim/ }));
-    expect(await screen.findByText(/Uji kirim draf pada mode ubah memerlukan secret/)).toBeInTheDocument();
+    expect(await screen.findByText(/Uji kirim draf pada mode ubah memerlukan rahasia/)).toBeInTheDocument();
     expect(mockTestDraft).not.toHaveBeenCalled();
   });
 

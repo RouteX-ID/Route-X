@@ -384,7 +384,7 @@ export const Webhooks: React.FC = () => {
       return;
     }
     if (editingWebhook && newWebhook.kind === 'generic' && !newWebhook.secret.trim()) {
-      const pesan = 'Uji kirim draf pada mode ubah memerlukan secret diisi di formulir. Untuk menguji tujuan yang tersimpan, pakai tombol Uji pada kartu webhook.';
+      const pesan = 'Uji kirim draf pada mode ubah memerlukan rahasia diisi di formulir. Untuk menguji tujuan yang tersimpan, pakai tombol Uji pada kartu webhook.';
       setGalatWebhook({ field: 'secret', pesan });
       toast.error(pesan, 'Uji Kirim Draf');
       return;

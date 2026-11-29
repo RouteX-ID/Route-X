@@ -221,7 +221,7 @@ export const ProviderCard: React.FC<ProviderCardProps> = ({
               <button
                 type="button"
                 onClick={() => onQuickAddAccount(p)}
-                aria-label={`Tambah API key untuk ${p.display_name || p.name}`}
+                aria-label={`Tambah kunci API untuk ${p.display_name || p.name}`}
                 className="text-[11px] text-accent-text hover:underline shrink-0 font-medium cursor-pointer min-h-[32px] flex items-center"
               >
                 + Tambah Kunci
