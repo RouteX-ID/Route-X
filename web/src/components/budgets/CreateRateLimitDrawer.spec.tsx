@@ -112,3 +112,74 @@ describe('CreateRateLimitDrawer — galat inline dari deskriptor induk (B-948)',
     expect(onSubmit).toHaveBeenCalled();
   });
 });
+
+// B-1716: panel preset di drawer ini memakai p-4 (16px), menyimpang
+// dari skala panel yang berlaku — ponsel 12px (p-3), desktop 20px
+// (sm:p-5) — mengikuti pola Card / ProviderCard.tsx:89. Skala itu
+// dikunci di sini: kelas padding panel preset harus p-3 sm:p-5.
+// Temuan Neon ronde 2 PR #36 (di luar lingkup B-1706).
+describe('CreateRateLimitDrawer — panel preset mengikuti skala panel p-3 sm:p-5 (B-1716)', () => {
+  it('panel preset memakai p-3 sm:p-5, bukan p-4', () => {
+    render(
+      <CreateRateLimitDrawer
+        isOpen={true}
+        onClose={vi.fn()}
+        onSubmit={vi.fn()}
+        apiKeys={KUNCI_UJI}
+      />,
+    );
+    const label = screen.getByText('Preset 1-Klik Kecepatan & Pembatasan');
+    const panel = label.closest('div');
+    expect(panel).not.toBeNull();
+    const kelas = (panel as HTMLElement).className.split(/\s+/);
+    expect(kelas).toContain('p-3');
+    expect(kelas).toContain('sm:p-5');
+    expect(kelas).not.toContain('p-4');
+  });
+
+  // Disposisi Neon ronde 2 PR #36: grid 4 kolom di drawer 372px
+  // menjepit tombol preset — sublabel "Pelindung Lonjakan"
+  // membungkus 2 baris dan "120 RPM" terjepit di desktop.
+  // Pelajaran ronde 1 PR #36 (B-1706): grid kini 2 kolom di semua
+  // lebar supaya tiap tombol lega.
+  it('grid preset memakai grid-cols-2 di semua lebar, bukan sm:grid-cols-4', () => {
+    render(
+      <CreateRateLimitDrawer
+        isOpen={true}
+        onClose={vi.fn()}
+        onSubmit={vi.fn()}
+        apiKeys={KUNCI_UJI}
+      />,
+    );
+    const label = screen.getByText('Preset 1-Klik Kecepatan & Pembatasan');
+    const panel = label.closest('div');
+    expect(panel).not.toBeNull();
+    const grid = (panel as HTMLElement).querySelector('div.grid');
+    expect(grid).not.toBeNull();
+    const kelas = (grid as HTMLElement).className.split(/\s+/);
+    expect(kelas).toContain('grid-cols-2');
+    expect(kelas).not.toContain('sm:grid-cols-4');
+  });
+
+  // Disposisi Neon ronde 1 PR #37: perubahan space-y-2.5 → space-y-2
+  // di panel preset belum dikunci — penjaga umum b1677 hanya
+  // melarang token -3.5, jadi regresi ke space-y-2.5 bisa lolos
+  // tanpa terdeteksi. Mengikuti pola uji ke-3 saudara kandungnya
+  // CreateBudgetDrawer.spec.tsx:74-90 (PR #36).
+  it('panel preset memakai space-y-2 skala 4px, bukan space-y-2.5', () => {
+    render(
+      <CreateRateLimitDrawer
+        isOpen={true}
+        onClose={vi.fn()}
+        onSubmit={vi.fn()}
+        apiKeys={KUNCI_UJI}
+      />,
+    );
+    const label = screen.getByText('Preset 1-Klik Kecepatan & Pembatasan');
+    const panel = label.closest('div');
+    expect(panel).not.toBeNull();
+    const kelas = (panel as HTMLElement).className.split(/\s+/);
+    expect(kelas).toContain('space-y-2');
+    expect(kelas).not.toContain('space-y-2.5');
+  });
+});
