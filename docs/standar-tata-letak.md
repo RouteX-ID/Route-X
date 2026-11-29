@@ -75,10 +75,12 @@ untuk setiap batch perubahan UI.
      `min-h-[44px] sm:min-h-[38px]`; di ponsel tetap 44px. Tinggi
      38px ini identik dengan `Button` `md`/`lg` (butir 3) sehingga
      tombol dan input yang berdampingan sejajar.
-   - Tab pada permukaan padat desktop (tab segmented di dalam
-     toolbar/inspector, mis. `CLIFilterToolbar` ±31px,
-     `RequestInspectorModal` 30px, subnav vertikal Pengaturan 32px
-     pada ≥1024px): lantai 30px pada desktop; di ponsel tetap 44px.
+   - Tab pada permukaan padat desktop (tab segmented atau tab lokal
+     di dalam toolbar/modal/drawer/panel/inspector, mis.
+     `CLIFilterToolbar` ±31px, `RequestInspectorModal` 30px, subnav
+     vertikal Pengaturan 32px pada ≥1024px, tab garis-bawah lokal di
+     dalam modal/drawer 38px): lantai 30px pada lebar ≥640px (dan
+     ≥1024px untuk subnav vertikal Pengaturan); di ponsel tetap 44px.
      Tab garis-bawah tingkat halaman bukan bagian butir ini — ia
      kontrol utama berlantai 44px di semua lebar.
 
