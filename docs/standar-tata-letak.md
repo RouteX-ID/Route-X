@@ -66,6 +66,23 @@ untuk setiap batch perubahan UI.
    ponsel dan `sm:p-8` (32px) di desktop — lebih lapang dari padding
    panel baris 3, disengaja agar permukaan pesan kosong terbaca
    sebagai permukaan tersendiri. (B-1645, dicatat 26 Nov 2026.)
+5. Lantai tinggi kontrol desktop di luar komponen `Button` (baris
+   12), atas putusan pemilik 29 Nov 2026 mengikuti vonis peninjau
+   (issue #38; pengukuran live 390/768/1440px) — menutup B-1671
+   butir 4 dan B-1719:
+   - Kontrol formulir desktop (input teks/angka dan `Select` varian
+     `form`): lantai 38px pada lebar ≥640px, pola
+     `min-h-[44px] sm:min-h-[38px]`; di ponsel tetap 44px. Tinggi
+     38px ini identik dengan `Button` `md`/`lg` (butir 3) sehingga
+     tombol dan input yang berdampingan sejajar.
+   - Tab pada permukaan padat desktop (tab segmented atau tab lokal
+     di dalam toolbar/modal/drawer/panel/inspector, mis.
+     `CLIFilterToolbar` ±31px, `RequestInspectorModal` 30px, subnav
+     vertikal Pengaturan 32px pada ≥1024px, tab garis-bawah lokal di
+     dalam modal/drawer 38px): lantai 30px pada lebar ≥640px (dan
+     ≥1024px untuk subnav vertikal Pengaturan); di ponsel tetap 44px.
+     Tab garis-bawah tingkat halaman bukan bagian butir ini — ia
+     kontrol utama berlantai 44px di semua lebar.
 
 Di luar butir-butir ini, tidak ada penyimpangan yang disetujui.
 

@@ -250,11 +250,14 @@ describe('B-1677 putaran 7: petunjuk ikatan aturan, cabang kartu pemutus, deskri
 });
 
 describe('B-1677/B-1645: konvensi desktop tercatat di standar tata letak', () => {
-  it('docs/standar-tata-letak.md memuat penyimpangan sadar butir 3 dan 4', () => {
+  it('docs/standar-tata-letak.md memuat penyimpangan sadar butir 3, 4, dan 5', () => {
     const s = readFileSync(resolve(AKAR, '../../docs/standar-tata-letak.md'), 'utf8');
     expect(s).toContain('Tinggi tombol bersama (komponen `Button`) pada desktop');
     expect(s).toContain('`sm` 30px serta `md` dan `lg` 38px');
     expect(s).toContain('Padding keadaan kosong (komponen `EmptyState`)');
+    expect(s).toContain('Lantai tinggi kontrol desktop di luar komponen `Button`');
+    expect(s).toContain('lantai 38px pada lebar ≥640px');
+    expect(s).toContain('lantai 30px pada lebar ≥640px');
     expect(s).toContain('Di luar butir-butir ini, tidak ada penyimpangan yang disetujui.');
   });
 });
