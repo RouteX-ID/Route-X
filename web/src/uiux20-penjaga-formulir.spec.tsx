@@ -699,7 +699,7 @@ describe('B-1072 — Providers: dua klik hapus provider dalam satu batch', () =>
       }),
     );
     fireEvent.click(await screen.findByRole('tab', { name: /Pengaturan & Proxy/ }));
-    const tombol = await screen.findByRole('button', { name: 'Hapus provider' });
+    const tombol = await screen.findByRole('button', { name: 'Hapus penyedia' });
     klikHapusGandaSatuBatch(tombol);
     await waitFor(() => expect(mockProvidersDelete).toHaveBeenCalled());
     expect(mockProvidersDelete).toHaveBeenCalledTimes(1);
@@ -709,7 +709,7 @@ describe('B-1072 — Providers: dua klik hapus provider dalam satu batch', () =>
     });
     // Perilaku sukses normal dipertahankan: drawer tertutup sesudah hapus.
     await waitFor(() =>
-      expect(screen.queryByRole('button', { name: 'Hapus provider' })).not.toBeInTheDocument(),
+      expect(screen.queryByRole('button', { name: 'Hapus penyedia' })).not.toBeInTheDocument(),
     );
   });
 });

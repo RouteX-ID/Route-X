@@ -239,7 +239,7 @@ export const CreateAPIKeyDrawer: React.FC<CreateAPIKeyDrawerProps> = ({
             onChange={(e) => setName(e.target.value)}
             aria-invalid={galatNama ? true : undefined}
             aria-describedby={galatNama ? 'api-key-name-galat' : undefined}
-            className="w-full px-3.5 py-2.5 bg-bg-surface-2 border border-border rounded-nav text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent font-sans"
+            className="w-full px-3.5 py-2.5 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent font-sans"
           />
           {galatNama && (
             <GalatField id="api-key-name-galat" className="text-[11px] text-red-400">
@@ -307,7 +307,7 @@ export const CreateAPIKeyDrawer: React.FC<CreateAPIKeyDrawerProps> = ({
         </div>
 
         {/* Batas Trafik & Laju (RPM & TPM) */}
-        <div className="p-4 rounded-xl bg-bg-surface-2 border border-border space-y-3">
+        <div className="p-3 sm:p-5 rounded-xl bg-bg-surface-2/40 border border-border space-y-3">
           <div className="flex items-center gap-2 text-text-primary font-semibold text-xs">
             <Activity className="w-3.5 h-3.5 text-accent-text" aria-hidden="true" />
             Batas Laju Kunci
@@ -326,7 +326,7 @@ export const CreateAPIKeyDrawer: React.FC<CreateAPIKeyDrawerProps> = ({
                 onChange={(e) => setRpmTeks(e.target.value)}
                 aria-invalid={galatBatas ? true : undefined}
                 aria-describedby={galatBatas ? 'key-batas-galat' : undefined}
-                className="w-full px-3 py-2 bg-bg-surface border border-border rounded-nav text-text-primary font-mono"
+                className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface border border-border rounded-nav text-text-primary font-mono"
               />
               <span className="text-[11px] text-text-muted block mt-0.5">0 = Tanpa Batas</span>
             </div>
@@ -344,7 +344,7 @@ export const CreateAPIKeyDrawer: React.FC<CreateAPIKeyDrawerProps> = ({
                 onChange={(e) => setTpmTeks(e.target.value)}
                 aria-invalid={galatBatas ? true : undefined}
                 aria-describedby={galatBatas ? 'key-batas-galat' : undefined}
-                className="w-full px-3 py-2 bg-bg-surface border border-border rounded-nav text-text-primary font-mono"
+                className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface border border-border rounded-nav text-text-primary font-mono"
               />
               <span className="text-[11px] text-text-muted block mt-0.5">0 = Tanpa Batas</span>
             </div>
@@ -378,7 +378,7 @@ export const CreateAPIKeyDrawer: React.FC<CreateAPIKeyDrawerProps> = ({
               onChange={(e) => setMonthlyBudgetUsd(e.target.value)}
               aria-invalid={galatAnggaran ? true : undefined}
               aria-describedby={galatAnggaran ? 'key-anggaran-galat' : undefined}
-              className="w-full pl-7 pr-3 py-2.5 bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono placeholder:text-text-muted focus:outline-none focus:border-accent"
+              className="w-full pl-7 pr-3 py-2.5 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono placeholder:text-text-muted focus:outline-none focus:border-accent"
             />
           </div>
           {galatAnggaran && (
@@ -392,7 +392,7 @@ export const CreateAPIKeyDrawer: React.FC<CreateAPIKeyDrawerProps> = ({
         </div>
 
         {/* Informasi Keamanan & Best Practice */}
-        <div className="p-4 rounded-xl bg-accent/5 border border-accent/20 text-xs text-text-secondary space-y-1.5">
+        <div className="p-3 sm:p-5 rounded-xl bg-accent/5 border border-accent/20 text-xs text-text-secondary space-y-2">
           <div className="flex items-center gap-1.5 text-accent-text font-semibold">
             <Shield className="w-3.5 h-3.5" aria-hidden="true" />
             Standar Keamanan Route-X

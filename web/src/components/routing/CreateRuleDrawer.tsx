@@ -334,7 +334,7 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
                 placeholder={mode === 'model_only' ? 'direct-gpt4o' : 'combo-gpt4o'}
                 value={newRule.name}
                 onChange={(e) => setNewRule({ ...newRule, name: e.target.value })}
-                className="w-full px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-text-primary text-xs placeholder:text-text-muted focus:outline-none focus:border-accent transition-colors"
+                className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary text-xs placeholder:text-text-muted focus:outline-none focus:border-accent transition-colors"
               />
               <span id="create-rule-nama-hint" className="text-[11px] text-text-muted mt-0.5 block">
                 Kosongkan untuk nama otomatis berdasarkan mode &amp; model.
@@ -350,7 +350,7 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
                 placeholder="Catatan tujuan aturan…"
                 value={newRule.description}
                 onChange={(e) => setNewRule({ ...newRule, description: e.target.value })}
-                className="w-full px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-text-primary text-xs placeholder:text-text-muted focus:outline-none focus:border-accent transition-colors"
+                className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary text-xs placeholder:text-text-muted focus:outline-none focus:border-accent transition-colors"
               />
             </div>
           </div>

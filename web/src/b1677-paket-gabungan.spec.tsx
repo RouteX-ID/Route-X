@@ -47,9 +47,12 @@ describe('B-1677/B-1675: token spasi 3.5 punah dari seluruh pohon produksi', () 
   // Card / ProviderCard.tsx:89), atas penugasan Agen A di issue #28.
   // B-1716: panel preset CreateRateLimitDrawer KECUALI dengan alasan
   // yang sama — drawer saudara, temuan Neon ronde 2 PR #36.
+  // B-1729: panel CreateAPIKeyDrawer KECUALI dari aturan p-4 di atas —
+  // panel "Batas Laju Kunci" + kotak "Standar Keamanan Route-X" kini
+  // mengikuti pola panel preset (p-3 sm:p-5 + permukaan samar /40).
   it('kotak berbingkai di drawer/modal bernama kini p-4; baris/kartu padat p-3 (panel preset anggaran B-1706 dan batas laju B-1716: p-3 sm:p-5)', () => {
-    expect(baca('components/apikeys/CreateAPIKeyDrawer.tsx')).toContain('p-4 rounded-xl bg-bg-surface-2');
-    expect(baca('components/apikeys/CreateAPIKeyDrawer.tsx')).toContain('p-4 rounded-xl bg-accent/5');
+    expect(baca('components/apikeys/CreateAPIKeyDrawer.tsx')).toContain('p-3 sm:p-5 rounded-xl bg-bg-surface-2/40');
+    expect(baca('components/apikeys/CreateAPIKeyDrawer.tsx')).toContain('p-3 sm:p-5 rounded-xl bg-accent/5');
     expect(baca('components/budgets/CreateBudgetDrawer.tsx')).toContain('p-3 sm:p-5 rounded-xl bg-accent/5');
     expect(baca('components/budgets/CreateBudgetDrawer.tsx')).not.toContain('p-4 rounded-xl bg-accent/5');
     expect(baca('components/budgets/CreateRateLimitDrawer.tsx')).toContain('p-3 sm:p-5 rounded-xl bg-accent/5');

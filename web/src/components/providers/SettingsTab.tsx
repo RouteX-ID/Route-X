@@ -28,7 +28,7 @@ export interface SettingsTabProps {
   handleDeleteProvider: (provider: Provider) => void | Promise<void>;
   // B-1072 (Putaran #20 K-02): provider yang sedang dihapus
   // (konfirmasi/DELETE berjalan) — diteruskan induk (Providers)
-  // yang memiliki handler-nya; tombol Hapus provider nonaktif
+  // yang memiliki handler-nya; tombol Hapus penyedia nonaktif
   // selama pending, mengikuti pola selectingProxyPresetId.
   deletingProviderId?: string | null;
   loadData: () => Promise<void>;
@@ -206,7 +206,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                 }}
                 aria-invalid={galatNamaTampilan ? true : undefined}
                 aria-describedby={galatNamaTampilan ? 'provider-settings-display-name-galat' : undefined}
-                className="w-full px-2.5 py-1.5 text-xs bg-bg-surface border border-border rounded-lg text-text-primary outline-none focus:border-accent"
+                className="w-full px-2.5 py-1.5 min-h-[44px] sm:min-h-[38px] text-xs bg-bg-surface border border-border rounded-lg text-text-primary outline-none focus:border-accent"
               />
               {galatNamaTampilan && (
                 <GalatField id="provider-settings-display-name-galat" className="text-[11px] text-status-error mt-1">
@@ -226,7 +226,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                 }}
                 aria-invalid={galatBaseUrl ? true : undefined}
                 aria-describedby={galatBaseUrl ? 'provider-settings-base-url-galat' : undefined}
-                className="w-full px-2.5 py-1.5 text-xs bg-bg-surface border border-border rounded-lg text-text-primary font-mono outline-none focus:border-accent"
+                className="w-full px-2.5 py-1.5 min-h-[44px] sm:min-h-[38px] text-xs bg-bg-surface border border-border rounded-lg text-text-primary font-mono outline-none focus:border-accent"
               />
               {galatBaseUrl && (
                 <GalatField id="provider-settings-base-url-galat" className="text-[11px] text-status-error mt-1">
@@ -243,7 +243,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                 onChange={(n) => setConfigForm({ ...configForm, priority: n })}
                 min={0}
                 max={100000}
-                className="w-full px-2.5 py-1.5 text-xs bg-bg-surface border border-border rounded-lg text-text-primary font-mono outline-none focus:border-accent"
+                className="w-full px-2.5 py-1.5 min-h-[44px] sm:min-h-[38px] text-xs bg-bg-surface border border-border rounded-lg text-text-primary font-mono outline-none focus:border-accent"
               />
             </div>
             <div>
@@ -254,7 +254,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                 value={configForm.weight}
                 onChange={(n) => setConfigForm({ ...configForm, weight: n })}
                 min={1}
-                className="w-full px-2.5 py-1.5 text-xs bg-bg-surface border border-border rounded-lg text-text-primary font-mono outline-none focus:border-accent"
+                className="w-full px-2.5 py-1.5 min-h-[44px] sm:min-h-[38px] text-xs bg-bg-surface border border-border rounded-lg text-text-primary font-mono outline-none focus:border-accent"
               />
             </div>
           </div>
@@ -401,7 +401,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
               type="button"
               onClick={() => selectedProvider && handleDeleteProvider(selectedProvider)}
               disabled={deletingProviderId === selectedProvider?.id}
-              aria-label="Hapus provider"
+              aria-label="Hapus penyedia"
               className="p-1.5 min-w-[44px] min-h-[44px] sm:min-w-[28px] sm:min-h-[28px] inline-flex items-center justify-center rounded-md bg-red-500/15 text-red-400 border border-red-500/30 hover:bg-red-500/25 transition-colors cursor-pointer flex-shrink-0 focus:outline-none focus-visible:ring-1 focus-visible:ring-red-500 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />

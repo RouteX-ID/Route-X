@@ -430,7 +430,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
       />
 
       {/* Tab Switcher Pills */}
-      <div className="flex flex-wrap border-b border-border/80 gap-2" role="tablist">
+      <div className="flex flex-nowrap border-b border-border/80 gap-1 sm:gap-2" role="tablist">
         <button
           type="button"
           role="tab"
@@ -438,13 +438,13 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
           aria-controls="panel-budgets"
           aria-selected={activeTab === 'budgets'}
           onClick={() => setActiveTab('budgets')}
-          className={`px-4 py-2.5 min-h-[44px] text-xs font-semibold rounded-t-lg transition-colors flex items-center gap-2 cursor-pointer ${
+          className={`px-2 sm:px-4 py-2.5 min-h-[44px] text-[11px] sm:text-xs font-semibold rounded-t-lg transition-colors flex items-center gap-1 sm:gap-2 whitespace-nowrap cursor-pointer ${
             activeTab === 'budgets'
               ? 'border-b-2 border-accent text-text-primary bg-bg-surface-2'
               : 'text-text-muted hover:text-white hover:bg-bg-surface-2/40'
           }`}
         >
-          <Coins className="w-4 h-4 text-accent-text" />
+          <Coins className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 text-accent-text" />
           <span>Batas Anggaran (USD)</span>
         </button>
         <button
@@ -454,13 +454,13 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
           aria-controls="panel-limits"
           aria-selected={activeTab === 'limits'}
           onClick={() => setActiveTab('limits')}
-          className={`px-4 py-2.5 min-h-[44px] text-xs font-semibold rounded-t-lg transition-colors flex items-center gap-2 cursor-pointer ${
+          className={`px-2 sm:px-4 py-2.5 min-h-[44px] text-[11px] sm:text-xs font-semibold rounded-t-lg transition-colors flex items-center gap-1 sm:gap-2 whitespace-nowrap cursor-pointer ${
             activeTab === 'limits'
               ? 'border-b-2 border-accent text-text-primary bg-bg-surface-2'
               : 'text-text-muted hover:text-white hover:bg-bg-surface-2/40'
           }`}
         >
-          <Gauge className="w-4 h-4 text-accent-text" />
+          <Gauge className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 text-accent-text" />
           <span>Batas Laju Trafik (RPM / TPM)</span>
         </button>
       </div>

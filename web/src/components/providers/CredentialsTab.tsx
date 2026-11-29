@@ -554,7 +554,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
           <KeyRound className="w-3.5 h-3.5 text-accent-text flex-shrink-0" />
           <span className="truncate">Kredensial & Pool Akun · AES-256-GCM</span>
         </span>
-        {!isAddingKeyInline && (
+        {!isAddingKeyInline && (directCredentials.length > 0 || oauthSessions.length > 0) && (
           <button
             type="button"
             onClick={() => {
@@ -791,7 +791,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
             <div>
               <label htmlFor="cred-egress" className="block text-[11px] font-medium text-text-secondary mb-1 flex items-center gap-1">
                 <Globe className="w-3 h-3 text-accent-text" />
-                Jalur Keluar / Proxy Egress (Opsional)
+                Jalur Keluar / Proksi Egress (Opsional)
               </label>
               <Select
                 id="cred-egress"
@@ -1161,7 +1161,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
 
       {/* Empty State */}
       {directCredentials.length === 0 && oauthSessions.length === 0 && !isAddingKeyInline && (
-        <div className="p-5 rounded-xl border border-dashed border-border text-center space-y-2">
+        <div className="p-3 sm:p-5 rounded-xl border border-dashed border-border text-center space-y-2">
           <KeyRound className="w-8 h-8 text-text-muted mx-auto" aria-hidden="true" />
           <p className="text-xs text-text-secondary">
             {gagalMuat
