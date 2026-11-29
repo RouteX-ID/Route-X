@@ -63,7 +63,7 @@ export const CLIFilterToolbar: React.FC<CLIFilterToolbarProps> = ({
                 : 'text-text-muted hover:text-white'
             }`}
           >
-            <CheckCircle2 className="w-3.5 h-3.5" />
+            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
             CLI Terpasang
             {/* B-851: lencana pada tab aktif berteks putih — teks hitam di
                 atas aksen efektif #005AB3 hanya berkontras 3,11:1. Berlaku
@@ -93,7 +93,7 @@ export const CLIFilterToolbar: React.FC<CLIFilterToolbarProps> = ({
                 : 'text-text-muted hover:text-white'
             }`}
           >
-            <Terminal className="w-3.5 h-3.5" />
+            <Terminal className="w-3.5 h-3.5 shrink-0" />
             Katalog Lengkap
             <span
               className={`px-1.5 py-0.5 rounded-full text-[11px] ${

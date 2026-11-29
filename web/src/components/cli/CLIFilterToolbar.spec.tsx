@@ -114,3 +114,25 @@ describe('CLIFilterToolbar — tab utama 44px di ponsel (B-1704)', () => {
     expect(pemicu.className.split(/\s+/)).toContain('min-h-[32px]');
   });
 });
+
+// B-1704 ronde 1 (Neon, Tinjauan UI Rinci PR #35 butir 2): ikon SVG di
+// dalam kedua tab utama (CheckCircle2, Terminal) terukur 13,2 × 14px di
+// ponsel 390px — menyusut 0,8px horizontal dari w-3.5 h-3.5 (14 × 14px)
+// saat label tab membungkus dua baris, karena ikon flex tanpa shrink-0
+// ikut menyusut. Pola saudara: CredentialsTab.tsx memakai flex-shrink-0
+// pada ikon di samping teks. jsdom tidak menghitung gaya Tailwind, jadi
+// bukti berupa kelas yang dirender (preseden B-819, B-1703).
+describe('CLIFilterToolbar — ikon tab tidak menyusut (B-1704 ronde 1)', () => {
+  it.each([/CLI Terpasang/, /Katalog Lengkap/])(
+    'ikon tab "%s" memakai shrink-0 agar tetap 14 × 14px saat label membungkus',
+    (nama) => {
+      renderToolbar('installed');
+      const tab = screen.getByRole('button', { name: nama });
+      const ikon = tab.querySelector('svg');
+      expect(ikon).not.toBeNull();
+      expect((ikon?.getAttribute('class') ?? '').split(/\s+/)).toContain(
+        'shrink-0',
+      );
+    },
+  );
+});
