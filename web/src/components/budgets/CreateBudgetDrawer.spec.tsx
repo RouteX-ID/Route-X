@@ -19,6 +19,77 @@ vi.mock('../../context/ToastContext', () => ({
 // memakai muted penuh (4,85:1 di surface-2). Placeholder disamakan
 // penuh; rasio standarnya dikunci di kontras-token.spec.ts.
 
+// B-1706: panel preset di drawer ini memakai p-4 (16px), menyimpang
+// dari skala panel yang berlaku — ponsel 12px (p-3), desktop 20px
+// (sm:p-5) — mengikuti pola Card / ProviderCard.tsx:89. Skala itu
+// dikunci di sini: kelas padding panel preset harus p-3 sm:p-5.
+describe('CreateBudgetDrawer — panel preset mengikuti skala panel p-3 sm:p-5 (B-1706)', () => {
+  it('panel preset memakai p-3 sm:p-5, bukan p-4', () => {
+    render(
+      <CreateBudgetDrawer
+        isOpen={true}
+        onClose={vi.fn()}
+        onSubmit={vi.fn()}
+        apiKeys={[]}
+        models={[]}
+      />,
+    );
+    const label = screen.getByText('Preset 1-Klik Anggaran Moneter');
+    const panel = label.closest('div');
+    expect(panel).not.toBeNull();
+    const kelas = (panel as HTMLElement).className.split(/\s+/);
+    expect(kelas).toContain('p-3');
+    expect(kelas).toContain('sm:p-5');
+    expect(kelas).not.toContain('p-4');
+  });
+
+  // Disposisi Neon ronde 1 PR #36: grid 4 kolom di drawer 372px
+  // menjepit tombol preset — "$100/bln" meluber 7px di desktop
+  // (scrollWidth 53px > clientWidth 46px, terukur Playwright
+  // 1440px) dan keempat sublabel membungkus 2 baris. Grid kini
+  // 2 kolom di semua lebar supaya tiap tombol lega.
+  it('grid preset memakai grid-cols-2 di semua lebar, bukan sm:grid-cols-4', () => {
+    render(
+      <CreateBudgetDrawer
+        isOpen={true}
+        onClose={vi.fn()}
+        onSubmit={vi.fn()}
+        apiKeys={[]}
+        models={[]}
+      />,
+    );
+    const label = screen.getByText('Preset 1-Klik Anggaran Moneter');
+    const panel = label.closest('div');
+    expect(panel).not.toBeNull();
+    const grid = (panel as HTMLElement).querySelector('div.grid');
+    expect(grid).not.toBeNull();
+    const kelas = (grid as HTMLElement).className.split(/\s+/);
+    expect(kelas).toContain('grid-cols-2');
+    expect(kelas).not.toContain('sm:grid-cols-4');
+  });
+
+  // Disposisi Neon ronde 1 PR #36: space-y-2.5 (10px) di luar
+  // skala grid 4px docs/standar-tata-letak.md baris 1 — spasi
+  // antar-blok wajib 2/4/8/12/16/24/32/40/48/64. Kini space-y-2 (8px).
+  it('panel preset memakai space-y-2 skala 4px, bukan space-y-2.5', () => {
+    render(
+      <CreateBudgetDrawer
+        isOpen={true}
+        onClose={vi.fn()}
+        onSubmit={vi.fn()}
+        apiKeys={[]}
+        models={[]}
+      />,
+    );
+    const label = screen.getByText('Preset 1-Klik Anggaran Moneter');
+    const panel = label.closest('div');
+    expect(panel).not.toBeNull();
+    const kelas = (panel as HTMLElement).className.split(/\s+/);
+    expect(kelas).toContain('space-y-2');
+    expect(kelas).not.toContain('space-y-2.5');
+  });
+});
+
 describe('CreateBudgetDrawer — placeholder nama anggaran (B-856)', () => {
   it('input nama memakai placeholder:text-text-muted penuh tanpa pecahan opasitas', () => {
     render(

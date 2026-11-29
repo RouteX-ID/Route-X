@@ -41,10 +41,15 @@ describe('B-1677/B-1675: token spasi 3.5 punah dari seluruh pohon produksi', () 
     expect(langgar).toEqual([]);
   });
 
-  it('kotak berbingkai di drawer/modal bernama kini p-4; baris/kartu padat p-3', () => {
+  // B-1706: panel preset CreateBudgetDrawer KECUALI dari aturan p-4
+  // kotak berbingkai di atas — panel itu mengikuti skala panel yang
+  // berlaku (p-3 sm:p-5: 12px ponsel / 20px desktop, pola
+  // Card / ProviderCard.tsx:89), atas penugasan Agen A di issue #28.
+  it('kotak berbingkai di drawer/modal bernama kini p-4; baris/kartu padat p-3 (panel preset anggaran B-1706: p-3 sm:p-5)', () => {
     expect(baca('components/apikeys/CreateAPIKeyDrawer.tsx')).toContain('p-4 rounded-xl bg-bg-surface-2');
     expect(baca('components/apikeys/CreateAPIKeyDrawer.tsx')).toContain('p-4 rounded-xl bg-accent/5');
-    expect(baca('components/budgets/CreateBudgetDrawer.tsx')).toContain('p-4 rounded-xl bg-accent/5');
+    expect(baca('components/budgets/CreateBudgetDrawer.tsx')).toContain('p-3 sm:p-5 rounded-xl bg-accent/5');
+    expect(baca('components/budgets/CreateBudgetDrawer.tsx')).not.toContain('p-4 rounded-xl bg-accent/5');
     expect(baca('components/budgets/CreateRateLimitDrawer.tsx')).toContain('p-4 rounded-xl bg-accent/5');
     expect(baca('components/apikeys/APIKeyRevealModal.tsx')).toContain('p-4 bg-bg-surface-2 rounded-inner');
     expect(baca('components/apikeys/APIKeyScopeDrawer.tsx')).toContain('justify-between p-3 hover:bg');
