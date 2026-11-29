@@ -185,7 +185,7 @@ export const ProviderCard: React.FC<ProviderCardProps> = ({
         </span>
 
         <span className="text-text-muted font-mono">
-          {egressPool ? egressPool.name : 'Langsung (Tanpa Proxy)'}
+          {egressPool ? egressPool.name : 'Langsung (Tanpa Proksi)'}
         </span>
 
         {pool.memuat ? (

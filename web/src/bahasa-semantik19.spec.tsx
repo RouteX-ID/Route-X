@@ -95,7 +95,7 @@ describe('B-1057: label mode/strategi Inggris polos menjadi Bahasa Indonesia', (
     {
       berkas: 'components/providers/ProviderCard.tsx',
       hilang: ["'Direct Outbound'", "'Priority Failover'"],
-      tampil: ["'Langsung (Tanpa Proxy)'", "'Prioritas'"],
+      tampil: ["'Langsung (Tanpa Proksi)'", "'Prioritas'"],
     },
     {
       berkas: 'components/cli/CLIToolCard.tsx',

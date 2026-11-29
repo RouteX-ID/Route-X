@@ -131,7 +131,7 @@ export const Egress: React.FC = () => {
     <div className="space-y-6">
       {/* Header Halaman */}
       <PageHeader
-        description="Kelola pool proxy keluar untuk koneksi gateway ke penyedia, termasuk penyediaan relay dan uji koneksi."
+        description="Kelola pool proksi keluar untuk koneksi gateway ke penyedia, termasuk penyediaan relay dan uji koneksi."
         actions={
           <div className="flex items-center gap-2">
             {/* B-852: tombol ikon-saja wajib bernama aksesibel (aria-label
@@ -214,8 +214,8 @@ export const Egress: React.FC = () => {
       ) : pools.length === 0 ? (
         <EmptyState
           icon={<Network className="w-5 h-5" />}
-          title="Belum Ada Pool Proxy Egress"
-          description="Tambahkan proxy keluar (seperti BrightData, Smartproxy, atau VPS) untuk menyembunyikan IP gateway atau melewati pemblokiran wilayah AI."
+          title="Belum Ada Pool Proksi Egress"
+          description="Tambahkan proksi keluar (seperti BrightData, Smartproxy, atau VPS) untuk menyembunyikan IP gateway atau melewati pemblokiran wilayah AI."
           action={
             <Button
               variant="primary"

@@ -166,7 +166,7 @@ export const PerformanceMetricsRibbon: React.FC<PerformanceMetricsRibbonProps> =
         <div className={nilaiKelas} title={formatUSD(summary?.total_cost_usd, 4)}>{formatUSD(summary?.total_cost_usd, 4)}</div>
         <div className={subKelas}>
           {(summary?.unpriced_requests ?? 0) > 0
-            ? `${summary?.unpriced_requests} permintaan belum berharga`
+            ? `${summary?.unpriced_requests} permintaan belum bertarif`
             : 'Kumulatif jendela'}
         </div>
       </div>

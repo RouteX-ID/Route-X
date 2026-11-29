@@ -116,7 +116,7 @@ describe('Webhooks — preset tujuan', () => {
 
     // Bawaan Umum: URL Endpoint + Secret tampil, field preset tidak.
     expect(await screen.findByLabelText(/^URL Endpoint/)).toBeInTheDocument();
-    expect(screen.getByLabelText(/^Secret/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Rahasia/)).toBeInTheDocument();
     expect(screen.queryByLabelText(/Token Bot/)).toBeNull();
 
     // Discord: label URL khas + Nama Pengirim + petunjuk; Secret hilang,
@@ -125,7 +125,7 @@ describe('Webhooks — preset tujuan', () => {
     expect(await screen.findByLabelText(/URL Webhook Discord/)).toBeInTheDocument();
     expect(screen.getByLabelText(/Nama Pengirim/)).toBeInTheDocument();
     expect(screen.getByText(/Pengaturan Server → Integrasi/)).toBeInTheDocument();
-    expect(screen.queryByLabelText(/^Secret/)).toBeNull();
+    expect(screen.queryByLabelText(/^Rahasia/)).toBeNull();
     expect(screen.getByText(/dibuat otomatis oleh server/)).toBeInTheDocument();
 
     // Telegram: Token Bot + Chat ID + petunjuk BotFather.
@@ -142,7 +142,7 @@ describe('Webhooks — preset tujuan', () => {
 
     // Kembali ke Umum: Secret tampil lagi.
     fireEvent.click(screen.getByRole('radio', { name: /Pilih tujuan Umum/ }));
-    expect(await screen.findByLabelText(/^Secret/)).toBeInTheDocument();
+    expect(await screen.findByLabelText(/^Rahasia/)).toBeInTheDocument();
   });
 
   it('buat telegram: payload membawa kind, bot_token, config — tanpa url/secret', async () => {
@@ -189,7 +189,7 @@ describe('Webhooks — preset tujuan', () => {
     renderHalaman();
     fireEvent.click(await screen.findByRole('button', { name: 'Buat Webhook Pertama' }));
     // Isi secret selagi masih di tab Umum, lalu beralih jenis.
-    fireEvent.change(screen.getByLabelText(/^Secret/), { target: { value: 'whsec_sisa_dari_umum' } });
+    fireEvent.change(screen.getByLabelText(/^Rahasia/), { target: { value: 'whsec_sisa_dari_umum' } });
     fireEvent.click(await screen.findByRole('radio', { name: /Pilih tujuan Discord/ }));
     fireEvent.change(screen.getByLabelText(/^Nama \*$/), { target: { value: 'DC Bocor' } });
     fireEvent.change(screen.getByLabelText(/URL Webhook Discord/), {

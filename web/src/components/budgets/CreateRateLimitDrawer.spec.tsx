@@ -77,9 +77,9 @@ describe('CreateRateLimitDrawer — galat inline dari deskriptor induk (B-948)',
         initialValues={{ scope: 'global' }}
       />,
     );
-    const rpm = screen.getByLabelText(/Req \/ Menit/);
+    const rpm = screen.getByLabelText(/Permintaan \/ Menit/);
     const tpm = screen.getByLabelText(/Token \/ Menit/);
-    const rps = screen.getByLabelText(/Req \/ Detik/);
+    const rps = screen.getByLabelText(/Permintaan \/ Detik/);
     fireEvent.click(screen.getByRole('button', { name: /Simpan Batas Laju/ }));
     const galat = await screen.findByText('Isi minimal satu batas (RPM/TPM/RPS) lebih dari 0.');
     expect(galat.id).toBe('rate-limit-batas-galat');

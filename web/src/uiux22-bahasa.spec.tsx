@@ -273,14 +273,14 @@ describe('B-1114: opsi blokir anggaran berbahasa Indonesia', () => {
   });
 });
 
-describe('B-1115: "request belum berharga" menjadi "permintaan belum berharga"', () => {
+describe('B-1115: "request belum berharga" menjadi "permintaan belum bertarif"', () => {
   it('frasa Inggris hilang dari strip metrik, padanan tampil', () => {
     const src = baca('components/dashboard/PerformanceMetricsRibbon.tsx');
     expect(src).not.toContain('request belum berharga');
-    expect(src).toContain('permintaan belum berharga');
+    expect(src).toContain('permintaan belum bertarif');
   });
 
-  it('render: strip menampilkan "3 permintaan belum berharga"', () => {
+  it('render: strip menampilkan "3 permintaan belum bertarif"', () => {
     const summary = {
       window: '24h',
       total_requests: 10,
@@ -298,7 +298,7 @@ describe('B-1115: "request belum berharga" menjadi "permintaan belum berharga"',
       circuit_breakers_open: 0,
     } as ObservabilitySummary;
     render(<PerformanceMetricsRibbon summary={summary} />);
-    expect(screen.getByText('3 permintaan belum berharga')).toBeInTheDocument();
+    expect(screen.getByText('3 permintaan belum bertarif')).toBeInTheDocument();
     expect(screen.queryByText(/request belum berharga/)).not.toBeInTheDocument();
   });
 });

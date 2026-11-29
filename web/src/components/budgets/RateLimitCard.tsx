@@ -36,8 +36,8 @@ export const RateLimitCard: React.FC<RateLimitCardProps> = ({
               <h3 className="text-sm font-bold text-text-primary uppercase tracking-wider">{getScopeTypeLabel(limit.scope)}</h3>
               {/* Q-08 (pola P-09): subteks disembunyikan bila isinya
                   menduplikasi judul jenis cakupan — kasusnya
-                  cakupan global ("Global Gateway" di bawah judul
-                  "GLOBAL GATEWAY"). Target spesifik (nama kunci /
+                  cakupan global ("Gateway Global" di bawah judul
+                  "GATEWAY GLOBAL"). Target spesifik (nama kunci /
                   alamat IP) tidak pernah sama dengan label jenis,
                   jadi tetap tampil. */}
               {scopeDisplay.label.toLowerCase() !== getScopeTypeLabel(limit.scope).toLowerCase() && (

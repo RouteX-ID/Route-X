@@ -19,7 +19,7 @@ const tokenKelas = (el: Element) =>
   (el.getAttribute('class') ?? '').split(/\s+/);
 
 const noop = () => {};
-const scopeDisplay = { label: 'Global Gateway', isRaw: false };
+const scopeDisplay = { label: 'Gateway Global', isRaw: false };
 
 const buatBudget = (overrides: Partial<Budget>): Budget => ({
   id: 'b-1',

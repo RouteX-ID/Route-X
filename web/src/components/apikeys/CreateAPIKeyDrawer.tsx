@@ -387,7 +387,7 @@ export const CreateAPIKeyDrawer: React.FC<CreateAPIKeyDrawerProps> = ({
             </GalatField>
           )}
           <p className="text-[11px] text-text-muted">
-            Otomatis mendaftarkan alokasi anggaran dengan hard-stop 80% notifikasi peringatan.
+            Otomatis mendaftarkan alokasi anggaran dengan batas henti otomatis dan notifikasi peringatan 80%.
           </p>
         </div>
 

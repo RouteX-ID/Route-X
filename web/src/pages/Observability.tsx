@@ -565,7 +565,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
                 Estimasi: {formatUSD(summary?.total_cost_usd || totalCostFromSeries)}
                 {(summary?.unpriced_requests ?? 0) > 0 && (
                   <span className="text-amber-400">
-                    {' '}· {summary?.unpriced_requests} permintaan belum berharga (tidak termasuk estimasi)
+                    {' '}· {summary?.unpriced_requests} permintaan belum bertarif (tidak termasuk estimasi)
                   </span>
                 )}
               </div>

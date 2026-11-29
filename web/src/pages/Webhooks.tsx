@@ -322,7 +322,7 @@ export const Webhooks: React.FC = () => {
     if (f.kind === 'generic' && !modeUbah && !f.secret.trim()) {
       return {
         field: 'secret',
-        pesan: 'Secret wajib diisi: payload webhook selalu ditandatangani dengan secret ini.',
+        pesan: 'Rahasia wajib diisi: payload webhook selalu ditandatangani dengan rahasia ini.',
       };
     }
     return null;
@@ -978,7 +978,7 @@ export const Webhooks: React.FC = () => {
           {newWebhook.kind === 'generic' ? (
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <label htmlFor="wh-secret" className="text-[11px] font-medium uppercase tracking-wider text-text-muted">{editingWebhook ? 'Secret (kosongkan bila tidak dirotasi)' : 'Secret *'}</label>
+              <label htmlFor="wh-secret" className="text-[11px] font-medium uppercase tracking-wider text-text-muted">{editingWebhook ? 'Rahasia (kosongkan bila tidak dirotasi)' : 'Rahasia *'}</label>
               <button
                 type="button"
                 onClick={() => setShowSecret(!showSecret)}
@@ -1033,7 +1033,7 @@ export const Webhooks: React.FC = () => {
           <div>
             {/* Judul grup centang, bukan <label> satu kontrol (B-831):
                 span berkelas identik, preseden MR-4. */}
-            <span className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">Langganan Event</span>
+            <span className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">Langganan Peristiwa</span>
             <div className="space-y-2 mt-2">
               {availableEvents.map(ev => (
                 <div key={ev}>
@@ -1051,7 +1051,7 @@ export const Webhooks: React.FC = () => {
                 </div>
               ))}
             </div>
-            <p className="mt-1.5 text-text-muted">Biarkan kosong untuk berlangganan semua event.</p>
+            <p className="mt-1.5 text-text-muted">Biarkan kosong untuk berlangganan semua peristiwa.</p>
           </div>
           {newWebhook.kind !== 'generic' &&
             (newWebhook.events.length === 0 ||

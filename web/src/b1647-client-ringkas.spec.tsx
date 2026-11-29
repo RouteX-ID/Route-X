@@ -189,10 +189,10 @@ describe('B-1647 (render): kartu ringkas', () => {
     confirmModalMock.mockResolvedValue(true);
   });
 
-  it('kunci bawaan: satu baris "inference · Akses penuh · Tanpa batas" + baris meta', async () => {
+  it('kunci bawaan: satu baris "Inferensi · Akses penuh · Tanpa batas" + baris meta', async () => {
     render(<Client />);
     const kartu = (await screen.findByText('Laptop Bawaan')).closest('article') as HTMLElement;
-    expect(within(kartu).getByText(/inference · Akses penuh · Tanpa batas/)).toBeInTheDocument();
+    expect(within(kartu).getByText(/Inferensi · Akses penuh · Tanpa batas/)).toBeInTheDocument();
     expect(within(kartu).getByText(/Dibuat .* · Terakhir dipakai:/)).toBeInTheDocument();
     expect(within(kartu).getByText(/Belum ada pemakaian pada 24 jam terakhir/)).toBeInTheDocument();
     // Label rincian lama tidak muncul di kartu mana pun.

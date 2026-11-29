@@ -206,7 +206,7 @@ describe('CLIToolCard — aria-pressed mode konfigurasi (B-917)', () => {
     renderKartu();
     fireEvent.click(screen.getByRole('button', { name: 'Buka konfigurasi target' }));
     expect(screen.getByRole('button', { name: '1. Model' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('button', { name: '2. Routing' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('button', { name: '2. Perutean' })).toHaveAttribute('aria-pressed', 'false');
     expect(screen.getByRole('button', { name: '3. Combo' })).toHaveAttribute('aria-pressed', 'false');
   });
 });

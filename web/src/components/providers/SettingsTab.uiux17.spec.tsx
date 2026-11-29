@@ -82,7 +82,7 @@ describe('SettingsTab — penjaga pending ubin preset jalur egress (B-987)', () 
     expect(ubinDirect).not.toHaveAttribute('aria-disabled');
     fireEvent.click(ubinDirect);
     expect(mockSelect).toHaveBeenCalledTimes(1);
-    expect(mockSelect).toHaveBeenCalledWith(null, 'Langsung (Tanpa Proxy)');
+    expect(mockSelect).toHaveBeenCalledWith(null, 'Langsung (Tanpa Proksi)');
 
     // Induk (Providers) menandai preset sedang dipilih.
     rerender(<SettingsTab {...propsDasar({ selectingProxyPresetId: 'direct' })} />);

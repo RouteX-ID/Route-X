@@ -255,7 +255,7 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
                     }`}
                     title="Perutean failover dinamis ke aturan rute"
                   >
-                    2. Routing
+                    2. Perutean
                   </button>
 
                   <button

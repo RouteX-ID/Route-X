@@ -11,7 +11,7 @@ export function getScopeDisplay(
   models: Model[] = []
 ): ScopeDisplayInfo {
   if (!scopeId || scope === 'global' || scopeId === 'global') {
-    return { label: 'Global Gateway', isRaw: false };
+    return { label: 'Gateway Global', isRaw: false };
   }
   if (scope === 'api_key') {
     const key = apiKeys.find((k) => k.id === scopeId);
@@ -47,7 +47,7 @@ export function getScopeTypeLabel(scope: string): string {
     case 'model':
       return 'Per Model';
     case 'global':
-      return 'Global Gateway';
+      return 'Gateway Global';
     default:
       return scope;
   }

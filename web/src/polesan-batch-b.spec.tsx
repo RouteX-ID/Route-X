@@ -51,7 +51,7 @@ describe('P-07 + P-19 — ribbon Dasbor', () => {
 
   it('P-19: sub-keterangan KPI memakai truncate responsif, bukan truncate polos', () => {
     render(<PerformanceMetricsRibbon summary={RINGKASAN} />);
-    const sub = screen.getByText(/permintaan belum berharga/);
+    const sub = screen.getByText(/permintaan belum bertarif/);
     const token = tokenKelas(sub);
     expect(token).toContain('min-[480px]:truncate');
     expect(token).not.toContain('truncate');

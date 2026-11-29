@@ -111,7 +111,7 @@ describe('B-1677/B-1670: sapuan kosakata terkunci', () => {
 
   it('istilah Inggris lain yang jelas padanannya sudah terganti', () => {
     expect(baca('pages/Egress.tsx')).toContain('Tambah Pool Egress Sekarang');
-    expect(baca('pages/Egress.tsx')).toContain('Belum Ada Pool Proxy Egress');
+    expect(baca('pages/Egress.tsx')).toContain('Belum Ada Pool Proksi Egress');
     expect(baca('pages/Budgets.tsx')).toContain('Templat Dev');
     expect(baca('pages/Requests.tsx')).toContain('Pemantauan Berkala Aktif');
     expect(baca('components/cli/CLIEnvBanner.tsx')).toContain('berkas konfigurasi');

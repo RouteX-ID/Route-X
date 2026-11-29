@@ -250,30 +250,41 @@ func TestDeteksiVersiBinerMenggantungTerpotong(t *testing.T) {
 	}
 }
 
-// TestDeskripsiPenandaJujurTahap3 membuktikan penanda jujur Tahap 3
-// pada deskripsi katalog: cline menyatakan status konfigurasinya
-// dikelola store internal Cline sendiri lewat `cline auth` (B-149),
-// dan hermes + cline menyatakan jalan headless-nya dapat
-// meninggalkan daemon latar (B-154). Deskripsi adalah yang
-// ditampilkan katalog ke operator, jadi penandanya diuji di sini,
-// bukan hanya ditulis.
+// TestDeskripsiPenandaJujurTahap3 membuktikan deskripsi katalog TIDAK
+// lagi memuat nomor tiket (B-149)/(B-154) — penanda itu dicabut dari teks
+// terlihat atas putusan pemilik (PR Sapuan Kosakata, keluarga B-1670):
+// fungsi kejujuran pindah ke komentar kode, bukan ke deskripsi yang
+// dibaca operator. Kalimat kejujurannya sendiri tetap dikunci:
+// cline menyatakan status konfigurasinya dikelola store internal Cline
+// sendiri lewat `cline auth`, dan hermes + cline menyatakan jalan
+// headless-nya dapat meninggalkan daemon latar.
 func TestDeskripsiPenandaJujurTahap3(t *testing.T) {
 	cline, ok := cariToolDef("cline")
 	if !ok {
 		t.Fatal("cline tidak ditemukan di registri")
 	}
-	for _, mau := range []string{"store internal CLI Cline sendiri", "cline auth", "bukan berkas Route-X", "B-149", "daemon hub", "B-154"} {
+	for _, mau := range []string{"store internal CLI Cline sendiri", "cline auth", "bukan berkas Route-X", "daemon hub"} {
 		if !strings.Contains(cline.Description, mau) {
-			t.Errorf("deskripsi cline tidak memuat penanda %q: %q", mau, cline.Description)
+			t.Errorf("deskripsi cline tidak memuat kalimat kejujuran %q: %q", mau, cline.Description)
+		}
+	}
+	for _, larang := range []string{"(B-149)", "(B-154)"} {
+		if strings.Contains(cline.Description, larang) {
+			t.Errorf("deskripsi cline masih memuat penanda tiket %q: %q", larang, cline.Description)
 		}
 	}
 	hermes, ok := cariToolDef("hermes")
 	if !ok {
 		t.Fatal("hermes tidak ditemukan di registri")
 	}
-	for _, mau := range []string{"daemon gateway latar", "B-154"} {
+	for _, mau := range []string{"daemon gateway latar"} {
 		if !strings.Contains(hermes.Description, mau) {
-			t.Errorf("deskripsi hermes tidak memuat penanda %q: %q", mau, hermes.Description)
+			t.Errorf("deskripsi hermes tidak memuat kalimat kejujuran %q: %q", mau, hermes.Description)
+		}
+	}
+	for _, larang := range []string{"(B-149)", "(B-154)"} {
+		if strings.Contains(hermes.Description, larang) {
+			t.Errorf("deskripsi hermes masih memuat penanda tiket %q: %q", larang, hermes.Description)
 		}
 	}
 }

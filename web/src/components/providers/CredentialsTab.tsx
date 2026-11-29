@@ -649,7 +649,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                     : 'text-text-muted hover:text-white'
                 }`}
               >
-                <KeyRound className="w-3 h-3" /> Masukkan API Key Manual
+                <KeyRound className="w-3 h-3" /> Masukkan Kunci API Manual
               </button>
               <button
                 type="button"
@@ -1048,14 +1048,14 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
         </div>
       )}
 
-      {/* POOL 2: Kredensial Standard (Non-OAuth atau API Key Reguler) */}
+      {/* POOL 2: Kredensial Standar (Non-OAuth atau Kunci API Reguler) */}
       {directCredentials.length > 0 && (
         <div className="space-y-2">
           {oauthSessions.length > 0 && (
             <div className="flex items-center justify-between text-xs px-0.5 pt-2">
               <span className="font-semibold text-text-primary flex items-center gap-1.5">
                 <KeyRound className="w-3.5 h-3.5 text-accent-text" aria-hidden="true" />
-                API Key Reguler ({directCredentials.length} Kunci · {directCredentials.filter((c) => c.enabled).length} Aktif)
+                Kunci API Reguler ({directCredentials.length} Kunci · {directCredentials.filter((c) => c.enabled).length} Aktif)
               </span>
             </div>
           )}
@@ -1178,7 +1178,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
               icon={<Plus className="w-3.5 h-3.5" aria-hidden="true" />}
               className="min-h-[44px] sm:min-h-[38px]"
             >
-              {isAntigravity ? 'Hubungkan Akun Google Pertama' : 'Tambah API Key Pertama'}
+              {isAntigravity ? 'Hubungkan Akun Google Pertama' : 'Tambah Kunci API Pertama'}
             </Button>
           )}
         </div>

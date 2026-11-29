@@ -94,7 +94,7 @@ describe('SettingsTab — ubin pool egress terjangkau keyboard (B-879)', () => {
   it('Spasi pada ubin Direct memanggil jalur pilih Direct', () => {
     render(<SettingsTab {...propsDasar()} />);
     fireEvent.keyDown(screen.getByRole('button', { name: /Direct \(Tanpa Proxy\)/ }), { key: ' ' });
-    expect(mockSelect).toHaveBeenCalledWith(null, 'Langsung (Tanpa Proxy)');
+    expect(mockSelect).toHaveBeenCalledWith(null, 'Langsung (Tanpa Proksi)');
   });
 
   it('saat terkunci: tabIndex -1, aria-disabled dipertahankan, Enter tidak memanggil apa pun', () => {

@@ -265,7 +265,7 @@ describe('Budgets Page — Modular Architecture & Unit Tests', () => {
     expect(screen.getByText('Budget Kunci API Riset')).toBeInTheDocument();
 
     // Verifikasi label scope
-    expect(screen.getByText('Global Gateway')).toBeInTheDocument();
+    expect(screen.getByText('Gateway Global')).toBeInTheDocument();
     expect(screen.getByText('Dev Key Riset')).toBeInTheDocument();
 
     // Verifikasi metrik pemakaian spend USD

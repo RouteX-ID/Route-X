@@ -11,7 +11,7 @@ import { join } from 'node:path';
 // "SEMUA SISTEM OK", "Auto-Failover"/"Failover"/"Round Robin"/
 // "Upstream"/"Direct (Tanpa Proxy)" (glos), generator deskripsi aturan
 // Inggris-sebagai-data (MR-5/1), dan label tombol mode CLIToolCard
-// ("1. Model"/"2. Routing"/"3. Combo" — hanya tooltip-nya yang diterjemahkan).
+// ("1. Model"/"2. Perutean"/"3. Combo" — hanya tooltip-nya yang diterjemahkan; label "2. Routing" menjadi "2. Perutean" pada sapuan B-1670).
 
 const baca = (rel: string) => readFileSync(join(process.cwd(), 'src', rel), 'utf8');
 
@@ -55,10 +55,10 @@ describe('B-1076: tooltip tiga tombol mode CLIToolCard berbahasa Indonesia', () 
     expect(src).toContain('title="Failover & Kaskade Combo Cerdas (Hemat/Cepat → Cadangan Unggulan)"');
   });
 
-  it('label tombol mode yang terlihat TIDAK diubah ("1. Model"/"2. Routing"/"3. Combo")', () => {
+  it('label tombol mode yang terlihat ("1. Model"/"2. Perutean"/"3. Combo")', () => {
     const src = baca('components/cli/CLIToolCard.tsx');
     expect(src).toContain('1. Model');
-    expect(src).toContain('2. Routing');
+    expect(src).toContain('2. Perutean');
     expect(src).toContain('3. Combo');
   });
 });
@@ -140,11 +140,11 @@ describe('B-1079: kategori pemeriksa + lencana ringkasan SystemHealthSection', (
   });
 });
 
-describe('B-1080: toast jalur proxy memakai "Langsung (Tanpa Proxy)"', () => {
-  it('SettingsTab meneruskan "Langsung (Tanpa Proxy)" di kedua jalur (klik + keyboard)', () => {
+describe('B-1080: toast jalur proxy memakai "Langsung (Tanpa Proksi)"', () => {
+  it('SettingsTab meneruskan "Langsung (Tanpa Proksi)" di kedua jalur (klik + keyboard)', () => {
     const src = baca('components/providers/SettingsTab.tsx');
     expect(src).not.toContain('Direct Outbound (Tanpa Proxy)');
-    expect(src.split("handleSelectProxyPreset(null, 'Langsung (Tanpa Proxy)')").length - 1).toBe(2);
+    expect(src.split("handleSelectProxyPreset(null, 'Langsung (Tanpa Proksi)')").length - 1).toBe(2);
   });
 
   it('batas: label ubin "Direct (Tanpa Proxy)" (terglos) TIDAK diubah', () => {

@@ -765,7 +765,7 @@ export const Client: React.FC = () => {
     // (scope + pembatas yang benar-benar terpasang; "Akses penuh" dan
     // "Tanpa batas" bila tak ada) dan satu baris meta. Rincian lengkap
     // setiap nilai tetap tersedia di modal Ubah.
-    const ringkasan: string[] = [(k.scopes || []).join(', ') || '—'];
+    const ringkasan: string[] = [(k.scopes || []).map((s) => (s === 'inference' ? 'Inferensi' : s)).join(', ') || '—'];
     if (modelDibatasi > 0) ringkasan.push(`${modelDibatasi} model`);
     if (penyediaDibatasi > 0) ringkasan.push(`${penyediaDibatasi} penyedia`);
     if (modelDibatasi === 0 && penyediaDibatasi === 0) ringkasan.push('Akses penuh');

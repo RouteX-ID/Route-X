@@ -171,12 +171,11 @@ describe('B-1673: format & bahasa (di luar keluarga keputusan B-1670)', () => {
     expect(s).not.toContain('DNS Match:');
   });
 
-  // CATATAN B-1673: penghapusan nomor tiket (B-149)/(B-154) dari
-  // deskripsi katalog DITUNDA — penanda itu terkunci sengaja oleh
-  // TestDeskripsiPenandaJujurTahap3 (Go) sebagai penanda jujur
-  // asal-usul peringatan daemon/store; mencabutnya berarti
-  // melemahkan kunci yang disengaja = keputusan pemilik, dicatat
-  // di B-1673 sebagai butir tertunda, bukan dikerjakan diam-diam.
+  // CATATAN B-1673 (diperbarui PR Sapuan Kosakata): penghapusan nomor
+  // tiket (B-149)/(B-154) dari deskripsi katalog SUDAH DIPUTUSKAN
+  // pemilik dan dikerjakan di PR ini — TestDeskripsiPenandaJujurTahap3
+  // (Go) kini MELARANG penanda itu di deskripsi terlihat, sambil tetap
+  // mengunci kalimat kejujurannya.
 });
 
 describe('B-1673: standar terukur (fon >= 11px, sentuh >= 28px, palet)', () => {

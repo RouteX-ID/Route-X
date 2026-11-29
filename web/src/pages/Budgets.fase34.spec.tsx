@@ -161,7 +161,7 @@ describe('Budgets — gerbang Simpan drawer atas sumber sekunder basi (B-683)', 
     expect(simpan).not.toBeDisabled();
 
     // Pindah ke cakupan Per Kunci API → target basi tampil, Simpan TERKUNCI.
-    fireEvent.click(dalam.getByText('Global Gateway'));
+    fireEvent.click(dalam.getByText('Gateway Global'));
     fireEvent.click(await dalam.findByRole('option', { name: /Per Kunci API/ }));
     fireEvent.click(dalam.getByText('-- Pilih Kunci API --'));
     fireEvent.click(await dalam.findByRole('option', { name: /Kunci-W34-Lama/ }));
@@ -170,7 +170,7 @@ describe('Budgets — gerbang Simpan drawer atas sumber sekunder basi (B-683)', 
     // Kembali ke global → Simpan bebas lagi dan create global
     // benar-benar terkirim (gerbang per cakupan, bukan total).
     fireEvent.click(dalam.getByText('Per Kunci API'));
-    fireEvent.click(await dalam.findByRole('option', { name: /Global Gateway/ }));
+    fireEvent.click(await dalam.findByRole('option', { name: /Gateway Global/ }));
     const nama = dialog.querySelector('input[type="text"]') as HTMLInputElement;
     fireEvent.change(nama, { target: { value: 'Anggaran Global W34' } });
     fireEvent.click(dalam.getByRole('button', { name: 'Simpan Anggaran' }));
@@ -222,7 +222,7 @@ describe('Budgets — gerbang Simpan drawer atas sumber sekunder basi (B-683)', 
     const dalam = within(dialog);
     expect(dalam.queryByText(/Daftar gagal dimuat/)).not.toBeInTheDocument();
 
-    fireEvent.click(dalam.getByText('Global Gateway'));
+    fireEvent.click(dalam.getByText('Gateway Global'));
     fireEvent.click(await dalam.findByRole('option', { name: /Per Kunci API/ }));
     expect(dalam.getByRole('button', { name: 'Simpan Anggaran' })).not.toBeDisabled();
   });

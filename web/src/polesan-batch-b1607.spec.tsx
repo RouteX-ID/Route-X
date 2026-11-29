@@ -156,7 +156,7 @@ describe('B-1607 — judul toast validasi lima situs sisa R-04', () => {
         copyWithFeedback={vi.fn()}
       />,
     );
-    fireEvent.click(screen.getByRole('button', { name: /Tambah API Key Pertama/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Tambah Kunci API Pertama/ }));
     await screen.findByLabelText(/Kunci Rahasia API/);
     fireEvent.click(screen.getByRole('button', { name: /Simpan Kredensial/ }));
     await screen.findByText('Secret token atau URL redirect / kode otorisasi wajib diisi');

@@ -250,7 +250,7 @@ export const CreateBudgetDrawer: React.FC<CreateBudgetDrawerProps> = ({
             value={formData.scope}
             onChange={(val) => setFormData({ ...formData, scope: val, scope_id: '' })}
             options={[
-              { value: 'global', label: 'Global Gateway', description: 'Berlaku untuk total pemakaian seluruh gateway' },
+              { value: 'global', label: 'Gateway Global', description: 'Berlaku untuk total pemakaian seluruh gateway' },
               { value: 'api_key', label: 'Per Kunci API', description: 'Membatasi pengeluaran kunci API tertentu' },
               { value: 'model', label: 'Per Model', description: 'Membatasi pengeluaran kuota model tertentu' },
             ]}

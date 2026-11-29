@@ -142,8 +142,8 @@ describe('Webhooks — pola baku galat halaman (B04)', () => {
 // B-831: judul grup langganan event pada formulir buat webhook
 // adalah judul grup centang, bukan <label> satu kontrol — dirender
 // sebagai <span> berkelas identik (preseden MR-4).
-// B-869: teksnya kini "Langganan Event" (Indonesia-primer).
-describe('Webhooks — judul grup Langganan Event (B-831, B-869)', () => {
+// B-869: teksnya kini "Langganan Peristiwa" (Indonesia-primer).
+describe('Webhooks — judul grup Langganan Peristiwa (B-831, B-869)', () => {
   it('judul grup dirender sebagai SPAN, bukan LABEL', async () => {
     render(
       <ToastProvider>
@@ -151,7 +151,7 @@ describe('Webhooks — judul grup Langganan Event (B-831, B-869)', () => {
       </ToastProvider>
     );
     fireEvent.click(await screen.findByRole('button', { name: /Buat Webhook/ }));
-    const judul = await screen.findByText('Langganan Event');
+    const judul = await screen.findByText('Langganan Peristiwa');
     expect(judul.tagName).toBe('SPAN');
   });
 });
@@ -369,7 +369,7 @@ describe('Webhooks — placeholder secret memberi contoh nilai, bukan nama heade
 
     fireEvent.click(await screen.findByRole('button', { name: /Buat Webhook/ }));
 
-    const input = await screen.findByLabelText(/^Secret/);
+    const input = await screen.findByLabelText(/^Rahasia/);
     const placeholder = input.getAttribute('placeholder') ?? '';
     expect(placeholder).toContain('whsec_');
     expect(placeholder).toContain('GANTI_');
@@ -414,7 +414,7 @@ describe('Webhooks — placeholder Nama mengikuti kind terpilih (B-1696)', () =>
   });
 });
 
-// B-908 (Putaran Bersih UI/UX #12): label "Secret *" berasterisk dan
+// B-908 (Putaran Bersih UI/UX #12): label "Rahasia *" berasterisk dan
 // validasi menolak secret kosong, tetapi input wh-secret tanpa
 // `required` — sementara dua saudara seformulirnya (wh-name, wh-url)
 // sama-sama ber-required. Kanal programatik wajib menyamai penanda
@@ -435,7 +435,7 @@ describe('Webhooks — input secret wajib ber-required (B-908)', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: /Buat Webhook/ }));
 
-    expect(await screen.findByLabelText(/^Secret/)).toBeRequired();
+    expect(await screen.findByLabelText(/^Rahasia/)).toBeRequired();
     expect(screen.getByLabelText(/^Nama/)).toBeRequired();
     expect(screen.getByLabelText(/^URL Endpoint/)).toBeRequired();
   });
@@ -460,7 +460,7 @@ describe('Webhooks — galat inline form buat webhook (B-942)', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Buat Webhook/ }));
     const nama = await screen.findByLabelText(/^Nama/);
     const url = screen.getByLabelText(/^URL Endpoint/);
-    const secret = screen.getByLabelText(/^Secret/);
+    const secret = screen.getByLabelText(/^Rahasia/);
 
     // Nama kosong.
     fireEvent.click(screen.getByRole('button', { name: /Simpan Webhook/ }));
@@ -484,7 +484,7 @@ describe('Webhooks — galat inline form buat webhook (B-942)', () => {
     fireEvent.change(url, { target: { value: 'https://example.com/hook' } });
     fireEvent.click(screen.getByRole('button', { name: /Simpan Webhook/ }));
     const galatSecret = await screen.findByText(
-      'Secret wajib diisi: payload webhook selalu ditandatangani dengan secret ini.'
+      'Rahasia wajib diisi: payload webhook selalu ditandatangani dengan rahasia ini.'
     );
     expect(galatSecret.id).toBe('wh-secret-galat');
     expect(galatSecret).toHaveAttribute('role', 'alert');

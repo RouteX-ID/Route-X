@@ -309,7 +309,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
             tabIndex={poolsTerkunci ? -1 : 0}
             aria-pressed={!selectedProvider?.egress_pool_id}
             onClick={() => {
-              if (!poolsTerkunci && !presetSedangDipilih) void handleSelectProxyPreset(null, 'Langsung (Tanpa Proxy)');
+              if (!poolsTerkunci && !presetSedangDipilih) void handleSelectProxyPreset(null, 'Langsung (Tanpa Proksi)');
             }}
             onKeyDown={(e) => {
               // B-879: jalur keyboard memanggil handler yang sama
@@ -319,7 +319,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
               if (poolsTerkunci || presetSedangDipilih) return;
               if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
-                void handleSelectProxyPreset(null, 'Langsung (Tanpa Proxy)');
+                void handleSelectProxyPreset(null, 'Langsung (Tanpa Proksi)');
               }
             }}
             aria-disabled={poolsTerkunci || presetSedangDipilih || undefined}
