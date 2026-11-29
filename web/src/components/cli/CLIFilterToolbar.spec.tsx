@@ -64,3 +64,53 @@ describe('CLIFilterToolbar — nama aksesibel kolom cari (B-906)', () => {
     ).toBeInTheDocument();
   });
 });
+
+// B-1704: tab utama halaman CLI ("CLI Terpasang" / "Katalog Lengkap")
+// berlantai sentuh 44px di ponsel (DS-10 Opsi A, kontrol utama).
+// Bukti ukur render (Playwright, Chromium, viewport 390px):
+// tinggi alami tombol ini ~31px (satu baris, terukur 30,66px di lebar
+// 500px); di 390px ia tampak 44px HANYA karena label membungkus dua
+// baris — rapuh bila bungkus itu hilang (font, hitungan lencana).
+// Lantai eksplisit min-h-[44px] menguncinya; sm:min-h-0 mengembalikan
+// tinggi alami desktop ~31px (B-1671 butir 4, sudah tercatat, TIDAK
+// disentuh). Pola korpus: Settings.tsx (min-h-[44px] lg:min-h-0),
+// APIKeyCard.tsx (min-h-[44px] sm:min-h-0). jsdom tidak menghitung
+// gaya Tailwind, jadi bukti berupa kelas yang dirender (preseden
+// B-819, B-1703).
+describe('CLIFilterToolbar — tab utama 44px di ponsel (B-1704)', () => {
+  const kelasTab = (nama: RegExp) => {
+    renderToolbar('installed');
+    return screen.getByRole('button', { name: nama }).className.split(/\s+/);
+  };
+
+  it.each([/CLI Terpasang/, /Katalog Lengkap/])(
+    'tab "%s" punya lantai 44px di ponsel, tinggi alami tetap di desktop',
+    (nama) => {
+      const kelas = kelasTab(nama);
+      // Lantai 44px di ponsel (tanpa prefiks sm:).
+      expect(kelas).toContain('min-h-[44px]');
+      // Desktop kembali ke tinggi alami (~31px, B-1671 butir 4).
+      expect(kelas).toContain('sm:min-h-0');
+      // Tidak ada lagi lantai di bawah 44px tanpa prefiks (keadaan lama).
+      expect(kelas).not.toContain('min-h-[28px]');
+      expect(kelas).not.toContain('min-h-[30px]');
+      expect(kelas).not.toContain('min-h-[31px]');
+      expect(kelas).not.toContain('min-h-[32px]');
+      expect(kelas).not.toContain('min-h-[36px]');
+    },
+  );
+
+  it('kolom cari tetap 34px (kelas padat DS-12, bukan kontrol utama)', () => {
+    renderToolbar('installed');
+    const cari = screen.getByRole('textbox', { name: 'Cari alat CLI' });
+    expect(cari.className.split(/\s+/)).toContain('min-h-[34px]');
+  });
+
+  it('pemicu filter kategori tetap 32px (kelas padat, input filter)', () => {
+    renderToolbar('installed');
+    const pemicu = screen.getByRole('button', {
+      name: 'Filter kategori alat CLI',
+    });
+    expect(pemicu.className.split(/\s+/)).toContain('min-h-[32px]');
+  });
+});
