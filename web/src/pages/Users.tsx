@@ -755,7 +755,7 @@ export const UsersPage: React.FC = () => {
               }}
               aria-invalid={galatEmailBaru ? true : undefined}
               aria-describedby={galatEmailBaru ? 'new-user-email-galat' : undefined}
-              className="w-full px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-text-primary focus:outline-none focus:border-accent"
+              className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary focus:outline-none focus:border-accent"
             />
             {galatEmailBaru && (
               <GalatField id="new-user-email-galat" className="text-[11px] text-status-error mt-1.5">
@@ -777,7 +777,7 @@ export const UsersPage: React.FC = () => {
               }}
               aria-invalid={galatNamaBaru ? true : undefined}
               aria-describedby={galatNamaBaru ? 'new-user-name-galat' : undefined}
-              className="w-full px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-text-primary focus:outline-none focus:border-accent"
+              className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary focus:outline-none focus:border-accent"
             />
             {galatNamaBaru && (
               <GalatField id="new-user-name-galat" className="text-[11px] text-status-error mt-1.5">
@@ -800,7 +800,7 @@ export const UsersPage: React.FC = () => {
                 }}
                 aria-invalid={galatSandiBaru ? true : undefined}
                 aria-describedby={galatSandiBaru ? 'new-user-password-galat' : undefined}
-                className="w-full px-3 py-2 pr-10 bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
+                className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] pr-10 bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
               />
               <button
                 type="button"

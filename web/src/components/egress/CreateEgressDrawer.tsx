@@ -137,7 +137,7 @@ export const CreateEgressDrawer: React.FC<CreateEgressDrawerProps> = ({
             }}
             aria-invalid={galatNama ? true : undefined}
             aria-describedby={galatNama ? 'create-egress-name-galat' : undefined}
-            className="w-full px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-text-primary focus:outline-none focus:border-accent"
+            className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary focus:outline-none focus:border-accent"
           />
           {galatNama && (
             <GalatField id="create-egress-name-galat" className="text-[11px] text-status-error mt-1.5">
@@ -153,7 +153,7 @@ export const CreateEgressDrawer: React.FC<CreateEgressDrawerProps> = ({
             placeholder="Catatan bebas untuk pool ini (opsional)"
             value={formData.description}
             onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-            className="w-full px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-text-primary focus:outline-none focus:border-accent"
+            className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary focus:outline-none focus:border-accent"
           />
         </div>
         <Select
@@ -202,7 +202,7 @@ export const CreateEgressDrawer: React.FC<CreateEgressDrawerProps> = ({
             }}
             aria-invalid={galatProxyUrl ? true : undefined}
             aria-describedby={galatProxyUrl ? 'create-egress-proxy-url-galat' : undefined}
-            className="w-full px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
+            className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
           />
           {galatProxyUrl && (
             <GalatField id="create-egress-proxy-url-galat" className="text-[11px] text-status-error mt-1.5">
@@ -218,7 +218,7 @@ export const CreateEgressDrawer: React.FC<CreateEgressDrawerProps> = ({
             placeholder="auto / ap-southeast-1"
             value={formData.region}
             onChange={(e) => setFormData({ ...formData, region: e.target.value })}
-            className="w-full px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-text-primary focus:outline-none focus:border-accent"
+            className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary focus:outline-none focus:border-accent"
           />
         </div>
       </form>

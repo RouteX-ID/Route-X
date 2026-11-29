@@ -565,7 +565,7 @@ export const Select: React.FC<SelectProps> = ({
         // fitur Escape dihilangkan, Escape tidak boleh mengubah keadaan
         // apa pun, termasuk kurungan fokus sheet yang masih terbuka.
         <FocusTrap active={isOpen && isMobile} focusTrapOptions={{ clickOutsideDeactivates: true, escapeDeactivates: false }}>
-          <div className="fixed inset-0 z-50 flex items-end justify-center select-none" role="dialog" aria-modal="true" aria-label={label || placeholder || 'Pilih opsi'}>
+          <div className="fixed inset-0 z-50 flex items-end justify-center select-none" role="dialog" aria-modal="true" aria-label={ariaLabel || label || placeholder || 'Pilih opsi'}>
             {/* Dark blur backdrop */}
             <div
               className="fixed inset-0 bg-black/60 transition-opacity"

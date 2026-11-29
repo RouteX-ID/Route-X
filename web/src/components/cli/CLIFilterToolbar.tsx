@@ -57,7 +57,7 @@ export const CLIFilterToolbar: React.FC<CLIFilterToolbarProps> = ({
             // disentuh). Pola korpus: Settings.tsx
             // (min-h-[44px] lg:min-h-0), APIKeyCard.tsx
             // (min-h-[44px] sm:min-h-0).
-            className={`text-xs px-3 py-1.5 min-h-[44px] sm:min-h-0 rounded-md font-semibold flex items-center gap-1.5 transition-all ${
+            className={`text-xs px-3 py-1.5 min-h-[44px] sm:min-h-0 rounded-md font-semibold flex items-center gap-1.5 whitespace-nowrap transition-all ${
               mainTab === 'installed'
                 ? 'bg-accent text-white shadow'
                 : 'text-text-muted hover:text-white'
@@ -87,7 +87,7 @@ export const CLIFilterToolbar: React.FC<CLIFilterToolbarProps> = ({
             // atas — tinggi alami ~31px, 44px di 390px hanya karena
             // bungkus dua baris; sm:min-h-0 menjaga desktop ~31px
             // (B-1671 butir 4, tidak disentuh).
-            className={`text-xs px-3 py-1.5 min-h-[44px] sm:min-h-0 rounded-md font-semibold flex items-center gap-1.5 transition-all ${
+            className={`text-xs px-3 py-1.5 min-h-[44px] sm:min-h-0 rounded-md font-semibold flex items-center gap-1.5 whitespace-nowrap transition-all ${
               mainTab === 'all'
                 ? 'bg-accent text-white shadow'
                 : 'text-text-muted hover:text-white'

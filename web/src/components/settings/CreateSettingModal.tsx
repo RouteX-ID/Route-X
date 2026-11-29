@@ -52,7 +52,7 @@ export const CreateSettingModal: React.FC<CreateSettingModalProps> = ({
             placeholder="catatan:jadwal-pemeliharaan"
             value={newSetting.key}
             onChange={(e) => onChange('key', e.target.value)}
-            className="w-full px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
+            className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
           />
           {galatKunci && (
             <GalatField id="setting-key-galat" className="text-[11px] text-status-error mt-1">
@@ -74,7 +74,7 @@ export const CreateSettingModal: React.FC<CreateSettingModalProps> = ({
             placeholder="Fungsi atau tujuan parameter…"
             value={newSetting.description}
             onChange={(e) => onChange('description', e.target.value)}
-            className="w-full px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-text-primary focus:outline-none focus:border-accent"
+            className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary focus:outline-none focus:border-accent"
           />
         </div>
 
