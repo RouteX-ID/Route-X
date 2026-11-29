@@ -217,3 +217,15 @@ describe('label audit Reset Data (B-1676)', () => {
     expect(labelSumberDayaAudit('sumber_belum_dikenal')).toBe('sumber_belum_dikenal');
   });
 });
+
+describe('label audit Uji Draf (B-1702)', () => {
+  it('aksi test_draft tampil sebagai label Indonesia, bukan nama mentah', () => {
+    // Temuan Neon Verifikasi Live PR #29: chip Log Audit untuk
+    // peristiwa uji kirim dari draf webhook tampil 'test_draft'.
+    // Aksi itu ditulis backend di internal/admin/automation.go
+    // (writeAudit "test_draft" saat uji kirim draf preset tujuan,
+    // PR #27). Pola korpus peta: test → 'Uji', test_ping →
+    // 'Uji Ping', jadi test_draft → 'Uji Draf'.
+    expect(labelAksiAudit('test_draft')).toBe('Uji Draf');
+  });
+});
