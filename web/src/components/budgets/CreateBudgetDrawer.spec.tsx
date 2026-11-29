@@ -19,6 +19,31 @@ vi.mock('../../context/ToastContext', () => ({
 // memakai muted penuh (4,85:1 di surface-2). Placeholder disamakan
 // penuh; rasio standarnya dikunci di kontras-token.spec.ts.
 
+// B-1706: panel preset di drawer ini memakai p-4 (16px), menyimpang
+// dari skala panel yang berlaku — ponsel 12px (p-3), desktop 20px
+// (sm:p-5) — mengikuti pola Card / ProviderCard.tsx:89. Skala itu
+// dikunci di sini: kelas padding panel preset harus p-3 sm:p-5.
+describe('CreateBudgetDrawer — panel preset mengikuti skala panel p-3 sm:p-5 (B-1706)', () => {
+  it('panel preset memakai p-3 sm:p-5, bukan p-4', () => {
+    render(
+      <CreateBudgetDrawer
+        isOpen={true}
+        onClose={vi.fn()}
+        onSubmit={vi.fn()}
+        apiKeys={[]}
+        models={[]}
+      />,
+    );
+    const label = screen.getByText('Preset 1-Klik Anggaran Moneter');
+    const panel = label.closest('div');
+    expect(panel).not.toBeNull();
+    const kelas = (panel as HTMLElement).className.split(/\s+/);
+    expect(kelas).toContain('p-3');
+    expect(kelas).toContain('sm:p-5');
+    expect(kelas).not.toContain('p-4');
+  });
+});
+
 describe('CreateBudgetDrawer — placeholder nama anggaran (B-856)', () => {
   it('input nama memakai placeholder:text-text-muted penuh tanpa pecahan opasitas', () => {
     render(
