@@ -665,7 +665,7 @@ export const Webhooks: React.FC = () => {
               }}
               className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5 cursor-pointer group hover:bg-bg-surface-1/60 transition-colors focus:outline-none focus-visible:bg-bg-surface-1/60 focus-visible:ring-1 focus-visible:ring-accent"
             >
-              <div className="flex justify-between items-start">
+              <div className="flex justify-between items-start gap-2">
                 <div className="min-w-0">
                   <h3 className="font-semibold text-text-primary flex flex-wrap items-center gap-2">
                     {wh.name}
@@ -681,12 +681,12 @@ export const Webhooks: React.FC = () => {
                       : (wh.url_display ?? wh.url)}
                   </p>
                 </div>
-                <div onClick={(e) => e.stopPropagation()}>
+                <div onClick={(e) => e.stopPropagation()} className="shrink-0">
                   <button
                     type="button"
                     onClick={() => handleToggle(wh)}
                     disabled={togglingId === wh.id}
-                    className="p-2 rounded-md text-text-muted hover:text-white hover:bg-bg-surface-2 transition-colors cursor-pointer min-w-[36px] min-h-[36px] flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="p-2 rounded-md text-text-muted hover:text-white hover:bg-bg-surface-2 transition-colors cursor-pointer min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed"
                     title={wh.enabled ? 'Nonaktifkan webhook' : 'Aktifkan webhook'}
                     aria-label={wh.enabled ? `Nonaktifkan webhook ${wh.name}` : `Aktifkan webhook ${wh.name}`}
                   >
