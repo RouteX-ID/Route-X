@@ -154,10 +154,32 @@ describe('CreateRateLimitDrawer — panel preset mengikuti skala panel p-3 sm:p-
     const label = screen.getByText('Preset 1-Klik Kecepatan & Pembatasan');
     const panel = label.closest('div');
     expect(panel).not.toBeNull();
-    const grid = (panel as HTMLElement).querySelector('.grid');
+    const grid = (panel as HTMLElement).querySelector('div.grid');
     expect(grid).not.toBeNull();
     const kelas = (grid as HTMLElement).className.split(/\s+/);
     expect(kelas).toContain('grid-cols-2');
     expect(kelas).not.toContain('sm:grid-cols-4');
+  });
+
+  // Disposisi Neon ronde 1 PR #37: perubahan space-y-2.5 → space-y-2
+  // di panel preset belum dikunci — penjaga umum b1677 hanya
+  // melarang token -3.5, jadi regresi ke space-y-2.5 bisa lolos
+  // tanpa terdeteksi. Mengikuti pola uji ke-3 saudara kandungnya
+  // CreateBudgetDrawer.spec.tsx:74-90 (PR #36).
+  it('panel preset memakai space-y-2 skala 4px, bukan space-y-2.5', () => {
+    render(
+      <CreateRateLimitDrawer
+        isOpen={true}
+        onClose={vi.fn()}
+        onSubmit={vi.fn()}
+        apiKeys={KUNCI_UJI}
+      />,
+    );
+    const label = screen.getByText('Preset 1-Klik Kecepatan & Pembatasan');
+    const panel = label.closest('div');
+    expect(panel).not.toBeNull();
+    const kelas = (panel as HTMLElement).className.split(/\s+/);
+    expect(kelas).toContain('space-y-2');
+    expect(kelas).not.toContain('space-y-2.5');
   });
 });
