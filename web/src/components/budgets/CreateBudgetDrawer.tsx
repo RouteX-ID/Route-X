@@ -144,12 +144,12 @@ export const CreateBudgetDrawer: React.FC<CreateBudgetDrawerProps> = ({
           sumberKosong={sumberKosong.length > 0 ? sumberKosong.join(', ') : null}
         />
         {/* Quick Presets Khusus Developer / Tim */}
-        <div className="p-3 sm:p-5 rounded-xl bg-accent/5 border border-accent/20 space-y-2.5">
+        <div className="p-3 sm:p-5 rounded-xl bg-accent/5 border border-accent/20 space-y-2">
           <span className="text-[11px] font-semibold text-accent-text flex items-center gap-1.5">
             <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Preset 1-Klik Anggaran Moneter</span>
           </span>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
               onClick={() =>
