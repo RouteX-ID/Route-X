@@ -272,7 +272,7 @@ describe('Q-08 — subteks kartu Batas Laju tidak menduplikasi judul', () => {
     ...overrides,
   });
 
-  it('cakupan global: "Global Gateway" tampil SEKALI (judul saja)', () => {
+  it('cakupan global: "Gateway Global" tampil SEKALI (judul saja)', () => {
     render(
       <RateLimitCard
         limit={buatLimit({})}
@@ -280,7 +280,7 @@ describe('Q-08 — subteks kartu Batas Laju tidak menduplikasi judul', () => {
         onDelete={vi.fn()}
       />,
     );
-    expect(screen.getAllByText('Global Gateway')).toHaveLength(1);
+    expect(screen.getAllByText('Gateway Global')).toHaveLength(1);
   });
 
   it('cakupan per kunci: subteks target tetap tampil di bawah judul jenis', () => {

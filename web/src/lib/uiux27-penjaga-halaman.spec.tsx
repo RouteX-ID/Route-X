@@ -210,7 +210,7 @@ async function bukaCli() {
 async function buatToolKotor() {
   const tombolUbah = await bukaCli();
   fireEvent.click(tombolUbah);
-  const tombolRouting = await screen.findByRole('button', { name: '2. Routing' });
+  const tombolRouting = await screen.findByRole('button', { name: '2. Perutean' });
   fireEvent.click(tombolRouting);
   expect(tombolRouting.getAttribute('aria-pressed')).toBe('true');
 }

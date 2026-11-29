@@ -322,7 +322,7 @@ export const Webhooks: React.FC = () => {
     if (f.kind === 'generic' && !modeUbah && !f.secret.trim()) {
       return {
         field: 'secret',
-        pesan: 'Secret wajib diisi: payload webhook selalu ditandatangani dengan secret ini.',
+        pesan: 'Rahasia wajib diisi: payload webhook selalu ditandatangani dengan rahasia ini.',
       };
     }
     return null;
@@ -384,7 +384,7 @@ export const Webhooks: React.FC = () => {
       return;
     }
     if (editingWebhook && newWebhook.kind === 'generic' && !newWebhook.secret.trim()) {
-      const pesan = 'Uji kirim draf pada mode ubah memerlukan secret diisi di formulir. Untuk menguji tujuan yang tersimpan, pakai tombol Uji pada kartu webhook.';
+      const pesan = 'Uji kirim draf pada mode ubah memerlukan rahasia diisi di formulir. Untuk menguji tujuan yang tersimpan, pakai tombol Uji pada kartu webhook.';
       setGalatWebhook({ field: 'secret', pesan });
       toast.error(pesan, 'Uji Kirim Draf');
       return;
@@ -710,7 +710,7 @@ export const Webhooks: React.FC = () => {
                     ))}
                   </span>
                 ) : (
-                  <span className="text-[11px] text-text-muted">Semua Event</span>
+                  <span className="text-[11px] text-text-muted">Semua Peristiwa</span>
                 )}
               </div>
 
@@ -978,12 +978,12 @@ export const Webhooks: React.FC = () => {
           {newWebhook.kind === 'generic' ? (
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <label htmlFor="wh-secret" className="text-[11px] font-medium uppercase tracking-wider text-text-muted">{editingWebhook ? 'Secret (kosongkan bila tidak dirotasi)' : 'Secret *'}</label>
+              <label htmlFor="wh-secret" className="text-[11px] font-medium uppercase tracking-wider text-text-muted">{editingWebhook ? 'Rahasia (kosongkan bila tidak dirotasi)' : 'Rahasia *'}</label>
               <button
                 type="button"
                 onClick={() => setShowSecret(!showSecret)}
                 aria-pressed={showSecret}
-                aria-label={showSecret ? "Sembunyikan secret webhook" : "Tampilkan secret webhook"}
+                aria-label={showSecret ? "Sembunyikan rahasia webhook" : "Tampilkan rahasia webhook"}
                 className="text-[11px] text-text-muted hover:text-white flex items-center gap-1 min-h-[44px] sm:min-h-[28px] px-1 -my-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
               >
                 {showSecret ? (
@@ -1027,13 +1027,13 @@ export const Webhooks: React.FC = () => {
           </div>
           ) : (
             <p className="text-[11px] text-text-muted p-3 sm:p-5 rounded-card border border-border bg-bg-surface-1/40">
-              Secret tanda tangan dibuat otomatis oleh server untuk tujuan preset — platform chat tidak memakainya, tetapi tanda tangan Route-X tetap konsisten.
+              Rahasia tanda tangan dibuat otomatis oleh server untuk tujuan preset — platform chat tidak memakainya, tetapi tanda tangan Route-X tetap konsisten.
             </p>
           )}
           <div>
             {/* Judul grup centang, bukan <label> satu kontrol (B-831):
                 span berkelas identik, preseden MR-4. */}
-            <span className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">Langganan Event</span>
+            <span className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">Langganan Peristiwa</span>
             <div className="space-y-2 mt-2">
               {availableEvents.map(ev => (
                 <div key={ev}>
@@ -1051,7 +1051,7 @@ export const Webhooks: React.FC = () => {
                 </div>
               ))}
             </div>
-            <p className="mt-1.5 text-text-muted">Biarkan kosong untuk berlangganan semua event.</p>
+            <p className="mt-1.5 text-text-muted">Biarkan kosong untuk berlangganan semua peristiwa.</p>
           </div>
           {newWebhook.kind !== 'generic' &&
             (newWebhook.events.length === 0 ||
@@ -1059,7 +1059,7 @@ export const Webhooks: React.FC = () => {
               newWebhook.events.includes('request.completed') ||
               newWebhook.events.includes('request.failed')) && (
               <p role="note" className="text-[11px] text-amber-300 border border-amber-500/30 bg-amber-500/10 rounded-card p-3 sm:p-5">
-                Event permintaan (request.completed / request.failed / semua event) bervolume tinggi dan bisa membanjiri kanal chat serta memicu batas laju platform. Untuk tujuan chat, event peringatan — penyedia, anggaran, pemutus sirkuit — adalah pilihan yang disarankan.
+                Peristiwa permintaan (request.completed / request.failed / semua peristiwa) bervolume tinggi dan bisa membanjiri kanal chat serta memicu batas laju platform. Untuk tujuan chat, peristiwa peringatan — penyedia, anggaran, pemutus sirkuit — adalah pilihan yang disarankan.
               </p>
             )}
           <div className="flex items-center gap-2">

@@ -151,10 +151,10 @@ const BARIS_SENSUS: Array<{
   teksKartu?: RegExp;
   terkunci: boolean;
 }> = [
-  { mode: 'routing', tombolMode: '2. Routing', sumberGagal: 'rules', teksKartu: /Daftar aturan perutean gagal dimuat/, terkunci: true },
+  { mode: 'routing', tombolMode: '2. Perutean', sumberGagal: 'rules', teksKartu: /Daftar aturan perutean gagal dimuat/, terkunci: true },
   { mode: 'combo', tombolMode: '3. Combo', sumberGagal: 'rules', teksKartu: /Daftar aturan perutean gagal dimuat/, terkunci: true },
   { mode: 'model_only', sumberGagal: 'rules', terkunci: false },
-  { mode: 'routing', tombolMode: '2. Routing', sumberGagal: 'models', terkunci: false },
+  { mode: 'routing', tombolMode: '2. Perutean', sumberGagal: 'models', terkunci: false },
   { mode: 'combo', tombolMode: '3. Combo', sumberGagal: 'models', terkunci: false },
 ];
 

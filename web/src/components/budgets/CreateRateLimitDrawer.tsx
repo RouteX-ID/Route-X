@@ -200,7 +200,7 @@ export const CreateRateLimitDrawer: React.FC<CreateRateLimitDrawerProps> = ({
             options={[
               { value: 'api_key', label: 'Per Kunci API (Disarankan)', description: 'Terapkan batas ke Kunci API tertentu' },
               { value: 'ip', label: 'Per Alamat IP Klien', description: 'Terapkan batas ke alamat IPv4/IPv6 asal' },
-              { value: 'global', label: 'Global Gateway', description: 'Terapkan ke seluruh gateway secara agregat' },
+              { value: 'global', label: 'Gateway Global', description: 'Terapkan ke seluruh gateway secara agregat' },
             ]}
           />
         </div>
@@ -280,7 +280,7 @@ export const CreateRateLimitDrawer: React.FC<CreateRateLimitDrawerProps> = ({
           <div>
             <label htmlFor="rate-limit-rpm" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5 flex items-center gap-1">
               <Gauge className="w-3.5 h-3.5 text-accent-text" aria-hidden="true" />
-              <span>Req / Menit (RPM)</span>
+              <span>Permintaan / Menit (RPM)</span>
             </label>
             <input
               id="rate-limit-rpm"
@@ -316,7 +316,7 @@ export const CreateRateLimitDrawer: React.FC<CreateRateLimitDrawerProps> = ({
           <div>
             <label htmlFor="rate-limit-rps" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5 flex items-center gap-1">
               <Zap className="w-3.5 h-3.5 text-amber-400" aria-hidden="true" />
-              <span>Req / Detik (Burst RPS)</span>
+              <span>Permintaan / Detik (Burst RPS)</span>
             </label>
             <input
               id="rate-limit-rps"

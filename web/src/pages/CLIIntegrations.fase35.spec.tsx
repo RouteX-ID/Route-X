@@ -185,7 +185,7 @@ describe('CLIIntegrations — gerbang Terapkan per mode atas models gagal (B-692
 
     // Alihkan ke mode routing: targetnya nama aturan dari
     // sumber routing yang SEGAR — tidak ikut dibekukan.
-    fireEvent.click(screen.getByRole('button', { name: '2. Routing' }));
+    fireEvent.click(screen.getByRole('button', { name: '2. Perutean' }));
     expect(screen.getByRole('button', { name: /Terapkan ke CLI/ })).not.toBeDisabled();
   });
 });

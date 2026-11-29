@@ -110,7 +110,7 @@ function tundaPada<T>(fn: typeof mockSetEgress) {
 
 const pilihEgressKredensial = (labelPool: RegExp) => {
   const pemicu = screen.getByRole('button', {
-    name: 'Jalur Keluar (Proxy) untuk kredensial Kunci Uji',
+    name: 'Jalur Keluar (Proksi) untuk kredensial Kunci Uji',
   });
   fireEvent.click(pemicu);
   fireEvent.click(screen.getByRole('option', { name: labelPool }));

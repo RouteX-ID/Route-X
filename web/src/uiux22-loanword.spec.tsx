@@ -104,18 +104,26 @@ describe('B-1118: keluarga "Reset" menjadi "Setel Ulang"', () => {
     expect(src).toContain('Gagal menyetel ulang anggaran');
   });
 
-  it('RoutingRules: dialog breaker memakai "Setel Ulang Circuit Breaker"', () => {
+  it('RoutingRules: dialog breaker memakai "Setel Ulang Pemutus Sirkuit"', () => {
     const src = baca('pages/RoutingRules.tsx');
     expect(src).not.toContain("title: 'Reset Circuit Breaker'");
     expect(src).not.toContain('Reset circuit breaker');
     expect(src).not.toContain("confirmText: 'Ya, Reset Breaker'");
     expect(src).not.toContain('berhasil direset');
     expect(src).not.toContain('Gagal mereset circuit breaker');
-    expect(src).toContain("title: 'Setel Ulang Circuit Breaker'");
-    expect(src).toContain('Setel ulang circuit breaker');
-    expect(src).toContain("confirmText: 'Ya, Setel Ulang Breaker'");
-    expect(src).toContain('Circuit breaker berhasil disetel ulang');
-    expect(src).toContain('Gagal menyetel ulang circuit breaker');
+    // Ronde 1 PR #40: isi dialog + toast diselaraskan ke keluarga
+    // "Pemutus Sirkuit" (putusan Arpay sapuan B-1670).
+    expect(src).not.toContain('Setel ulang circuit breaker');
+    expect(src).not.toContain("confirmText: 'Ya, Setel Ulang Breaker'");
+    expect(src).not.toContain('Circuit breaker berhasil disetel ulang');
+    expect(src).not.toContain('Breaker Disetel Ulang');
+    expect(src).not.toContain('Gagal menyetel ulang circuit breaker');
+    expect(src).toContain("title: 'Setel Ulang Pemutus Sirkuit'");
+    expect(src).toContain('Setel ulang pemutus sirkuit');
+    expect(src).toContain("confirmText: 'Ya, Setel Ulang Pemutus Sirkuit'");
+    expect(src).toContain('Pemutus sirkuit berhasil disetel ulang');
+    expect(src).toContain('Pemutus Sirkuit Disetel Ulang');
+    expect(src).toContain('Gagal menyetel ulang pemutus sirkuit');
   });
 
   it('Users: dialog + label + tombol + toast reset kata sandi memakai "Setel Ulang"', () => {

@@ -195,7 +195,7 @@ describe('UI/UX #21 — pengunci B-1090 (reset/toggle confirm-gated berpending)'
       fireEvent.click(tombol);
       fireEvent.click(tombol);
     });
-    await klikKonfirmasi(/Ya, Setel Ulang Breaker/);
+    await klikKonfirmasi(/Ya, Setel Ulang Pemutus Sirkuit/);
     await waitFor(() => expect(mockBreakerReset).toHaveBeenCalledTimes(1));
     d.resolve(undefined);
   });
@@ -206,12 +206,12 @@ describe('UI/UX #21 — pengunci B-1090 (reset/toggle confirm-gated berpending)'
     bungkus(<RoutingRules />);
     const tombol = await screen.findByRole('button', { name: /Pulihkan sirkuit untuk provider/i });
     fireEvent.click(tombol);
-    await klikKonfirmasi(/Ya, Setel Ulang Breaker/);
+    await klikKonfirmasi(/Ya, Setel Ulang Pemutus Sirkuit/);
     await waitFor(() => expect(mockBreakerReset).toHaveBeenCalledTimes(1));
     expect(tombol.hasAttribute('disabled')).toBe(true);
     fireEvent.click(tombol);
     await satuTick();
-    expect(screen.queryByRole('button', { name: /Ya, Setel Ulang Breaker/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Ya, Setel Ulang Pemutus Sirkuit/ })).not.toBeInTheDocument();
     expect(mockBreakerReset).toHaveBeenCalledTimes(1);
     d.resolve(undefined);
   });

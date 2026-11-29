@@ -649,7 +649,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                     : 'text-text-muted hover:text-white'
                 }`}
               >
-                <KeyRound className="w-3 h-3" /> Masukkan API Key Manual
+                <KeyRound className="w-3 h-3" /> Masukkan Kunci API Manual
               </button>
               <button
                 type="button"
@@ -726,7 +726,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                     type="button"
                     onClick={() => setShowNewKeySecret(!showNewKeySecret)}
                     aria-pressed={showNewKeySecret}
-                    aria-label={showNewKeySecret ? "Sembunyikan API key" : "Tampilkan API key"}
+                    aria-label={showNewKeySecret ? "Sembunyikan kunci API" : "Tampilkan kunci API"}
                     className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center justify-center min-w-[28px] min-h-[28px] rounded-md text-text-muted hover:text-white"
                   >
                     {showNewKeySecret ? <EyeOff className="w-3.5 h-3.5" aria-hidden="true" /> : <Eye className="w-3.5 h-3.5" aria-hidden="true" />}
@@ -994,14 +994,14 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                   <div className="mt-2.5 pt-2 border-t border-border/40 flex flex-col sm:flex-row sm:items-center justify-between text-xs gap-1.5 sm:gap-2">
                     <span className="text-text-muted text-[11px] flex items-center gap-1 shrink-0">
                       <Globe className="w-3 h-3 text-accent-text" aria-hidden="true" />
-                      Jalur Keluar (Proxy):
+                      Jalur Keluar (Proksi):
                     </span>
                     <div className="w-full sm:w-56 shrink-0" aria-busy={egressPendingId === session.credential_id}>
                       <Select
                         disabled={poolsTerkunci}
                         variant="compact"
                         className="[&>button]:min-h-[44px] [&>button]:sm:min-h-[32px]"
-                        aria-label={`Jalur Keluar (Proxy) untuk akun ${session.account_email || 'Akun Google'}`}
+                        aria-label={`Jalur Keluar (Proksi) untuk akun ${session.account_email || 'Akun Google'}`}
                         value={session.egress_pool_id || ''}
                         onChange={(val) => handleUpdateAccountEgress(session.credential_id, val || null)}
                         placeholder="Ikuti Penyedia / Langsung (Bawaan)"
@@ -1048,14 +1048,14 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
         </div>
       )}
 
-      {/* POOL 2: Kredensial Standard (Non-OAuth atau API Key Reguler) */}
+      {/* POOL 2: Kredensial Standar (Non-OAuth atau Kunci API Reguler) */}
       {directCredentials.length > 0 && (
         <div className="space-y-2">
           {oauthSessions.length > 0 && (
             <div className="flex items-center justify-between text-xs px-0.5 pt-2">
               <span className="font-semibold text-text-primary flex items-center gap-1.5">
                 <KeyRound className="w-3.5 h-3.5 text-accent-text" aria-hidden="true" />
-                API Key Reguler ({directCredentials.length} Kunci · {directCredentials.filter((c) => c.enabled).length} Aktif)
+                Kunci API Reguler ({directCredentials.length} Kunci · {directCredentials.filter((c) => c.enabled).length} Aktif)
               </span>
             </div>
           )}
@@ -1108,7 +1108,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                     onClick={() => handleToggleKey(cred)}
                     disabled={togglingKeyId === cred.id}
                     title={cred.enabled ? 'Alihkan ke Siaga' : 'Aktifkan'}
-                    aria-label={cred.enabled ? "Nonaktifkan API key ke mode siaga" : "Aktifkan API key"}
+                    aria-label={cred.enabled ? "Nonaktifkan kunci API ke mode siaga" : "Aktifkan kunci API"}
                     className={`p-1.5 rounded-md transition-colors cursor-pointer flex items-center gap-1 text-[11px] min-h-[44px] sm:min-h-[36px] min-w-[44px] sm:min-w-0 justify-center disabled:opacity-50 disabled:cursor-not-allowed ${
                       cred.enabled
                         ? 'text-amber-400 hover:bg-amber-500/10'
@@ -1122,7 +1122,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                     type="button"
                     onClick={() => handleDeleteKey(cred)}
                     disabled={deletingKeyId === cred.id}
-                    aria-label="Hapus API key"
+                    aria-label="Hapus kunci API"
                     className="p-1.5 rounded-md text-text-muted hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1132,14 +1132,14 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
               <div className="pt-1.5 border-t border-border/40 flex flex-col sm:flex-row sm:items-center justify-between text-xs gap-1.5 sm:gap-2">
                 <span className="text-text-muted text-[11px] flex items-center gap-1 shrink-0">
                   <Globe className="w-3 h-3 text-accent-text" aria-hidden="true" />
-                  Jalur Keluar (Proxy):
+                  Jalur Keluar (Proksi):
                 </span>
                 <div className="w-full sm:w-56 shrink-0" aria-busy={egressPendingId === cred.id}>
                   <Select
                     disabled={poolsTerkunci}
                     variant="compact"
                     className="[&>button]:min-h-[44px] [&>button]:sm:min-h-[32px]"
-                    aria-label={`Jalur Keluar (Proxy) untuk kredensial ${cred.label}`}
+                    aria-label={`Jalur Keluar (Proksi) untuk kredensial ${cred.label}`}
                     value={cred.egress_pool_id || ''}
                     onChange={(val) => handleUpdateAccountEgress(cred.id, val || null)}
                     placeholder="Ikuti Penyedia / Langsung (Bawaan)"
@@ -1168,7 +1168,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
               ? 'Kredensial belum dapat dimuat.'
               : isAntigravity
                 ? 'Belum ada akun Google Antigravity yang terhubung ke pool.'
-                : 'Belum ada kredensial API key untuk penyedia ini.'}
+                : 'Belum ada kredensial kunci API untuk penyedia ini.'}
           </p>
           {!gagalMuat && (
             <Button
@@ -1178,7 +1178,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
               icon={<Plus className="w-3.5 h-3.5" aria-hidden="true" />}
               className="min-h-[44px] sm:min-h-[38px]"
             >
-              {isAntigravity ? 'Hubungkan Akun Google Pertama' : 'Tambah API Key Pertama'}
+              {isAntigravity ? 'Hubungkan Akun Google Pertama' : 'Tambah Kunci API Pertama'}
             </Button>
           )}
         </div>

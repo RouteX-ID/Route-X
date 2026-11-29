@@ -126,7 +126,7 @@ describe('CredentialsTab — penjaga pending toggle sesi OAuth + kredensial (B-9
     const { rerender } = renderTab({ togglingKeyId: null });
 
     const tombol = screen.getByRole('button', {
-      name: 'Nonaktifkan API key ke mode siaga',
+      name: 'Nonaktifkan kunci API ke mode siaga',
     });
     fireEvent.click(tombol);
     expect(mockToggleKey).toHaveBeenCalledTimes(1);

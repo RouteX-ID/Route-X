@@ -200,13 +200,13 @@ describe('CredentialsTab — nama aksesibel Select egress per entitas (B-911)', 
     );
 
     expect(
-      screen.getByRole('button', { name: 'Jalur Keluar (Proxy) untuk akun akun@example.com' }),
+      screen.getByRole('button', { name: 'Jalur Keluar (Proksi) untuk akun akun@example.com' }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: 'Jalur Keluar (Proxy) untuk kredensial Kunci Uji Aktif' }),
+      screen.getByRole('button', { name: 'Jalur Keluar (Proksi) untuk kredensial Kunci Uji Aktif' }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: 'Jalur Keluar (Proxy) untuk kredensial Kunci Uji Standby' }),
+      screen.getByRole('button', { name: 'Jalur Keluar (Proksi) untuk kredensial Kunci Uji Standby' }),
     ).toBeInTheDocument();
   });
 });
@@ -234,7 +234,7 @@ describe('CredentialsTab — penanda label kredensial jujur (B-1024)', () => {
         egressPools={[]}
       />,
     );
-    fireEvent.click(screen.getByRole('button', { name: /Tambah API Key Pertama/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Tambah Kunci API Pertama/ }));
     expect(screen.getByText('Label Kredensial')).toBeInTheDocument();
     expect(screen.queryByText('Label Kredensial *')).toBeNull();
     const input = document.getElementById('cred-label') as HTMLInputElement;
@@ -265,8 +265,8 @@ describe('CredentialsTab — aria-pressed sub-tab autentikasi inline (B-952)', (
         egressPools={[]}
       />,
     );
-    fireEvent.click(screen.getByRole('button', { name: /Tambah API Key Pertama/ }));
-    const tabApiKey = screen.getByRole('button', { name: /Masukkan API Key Manual/ });
+    fireEvent.click(screen.getByRole('button', { name: /Tambah Kunci API Pertama/ }));
+    const tabApiKey = screen.getByRole('button', { name: /Masukkan Kunci API Manual/ });
     const tabAuthLogin = screen.getByRole('button', { name: /Masuk OAuth \/ Salin Redirect URL/ });
     expect(tabApiKey).toHaveAttribute('aria-pressed', 'true');
     expect(tabAuthLogin).toHaveAttribute('aria-pressed', 'false');
@@ -378,7 +378,7 @@ describe('CredentialsTab — galat inline secret wajib (B-946)', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /Tambah API Key Pertama/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Tambah Kunci API Pertama/ }));
     const secret = await screen.findByLabelText(/Kunci Rahasia API/);
     fireEvent.click(screen.getByRole('button', { name: /Simpan Kredensial/ }));
     const galat = await screen.findByText(
@@ -690,7 +690,7 @@ describe('CredentialsTab — Batal tunggal formulir inline (B-1683)', () => {
         egressPools={[]}
       />,
     );
-    fireEvent.click(screen.getByRole('button', { name: /Tambah API Key Pertama/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Tambah Kunci API Pertama/ }));
     expect(document.getElementById('cred-secret')).not.toBeNull();
     const semuaBatal = screen.getAllByRole('button', { name: /^Batal$/ });
     expect(semuaBatal).toHaveLength(1);

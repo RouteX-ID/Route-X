@@ -317,7 +317,7 @@ describe('B-1044 — penjaga lapis 1: submit ganda hanya memanggil API sekali', 
         copyWithFeedback={vi.fn(async () => {})}
       />,
     );
-    fireEvent.click(screen.getByRole('button', { name: /Tambah Kunci/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Tambah Kunci$/ }));
     fireEvent.change(document.getElementById('cred-secret')!, {
       target: { value: 'sk-uji-rahasia' },
     });

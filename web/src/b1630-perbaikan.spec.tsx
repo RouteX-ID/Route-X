@@ -289,7 +289,7 @@ describe('B-1630 butir 1 — perjalanan mode Configure pulang-pergi bersih', () 
 
   it('muat awal bersih; ke Routing kotor; pulang ke Model bersih lagi', async () => {
     await renderCLI();
-    fireEvent.click(screen.getByRole('button', { name: '2. Routing' }));
+    fireEvent.click(screen.getByRole('button', { name: '2. Perutean' }));
     expect(adaPerubahanBelumTersimpan()).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: '1. Model' }));
     expect(adaPerubahanBelumTersimpan()).toBe(false);
@@ -297,7 +297,7 @@ describe('B-1630 butir 1 — perjalanan mode Configure pulang-pergi bersih', () 
 
   it('perjalanan penuh Routing → Combo → Model juga berakhir bersih', async () => {
     await renderCLI();
-    fireEvent.click(screen.getByRole('button', { name: '2. Routing' }));
+    fireEvent.click(screen.getByRole('button', { name: '2. Perutean' }));
     fireEvent.click(screen.getByRole('button', { name: '3. Combo' }));
     fireEvent.click(screen.getByRole('button', { name: '1. Model' }));
     expect(adaPerubahanBelumTersimpan()).toBe(false);

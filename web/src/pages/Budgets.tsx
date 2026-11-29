@@ -630,7 +630,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
               data-testid="limits-empty-state"
               icon={<Gauge className="w-5 h-5" />}
               title="Belum Ada Aturan Batas Laju"
-              description="Atur batas laju permintaan per menit (RPM) atau token per menit (TPM) terdistribusi via Redis sliding-window untuk melindungi stabilitas gateway."
+              description="Atur batas laju permintaan per menit (RPM) atau token per menit (TPM) terdistribusi melalui jendela geser Redis untuk melindungi stabilitas gateway."
               action={
                 <Button
                   variant="primary"

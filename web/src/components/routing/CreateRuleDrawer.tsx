@@ -434,7 +434,7 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
             </div>
           )}
 
-          {/* Pengaturan Lanjutan (Coba Lagi, Prioritas & Circuit Breaker) - Collapsible Accordion */}
+          {/* Pengaturan Lanjutan (Coba Lagi, Prioritas & Pemutus Sirkuit) - Collapsible Accordion */}
           <div className="pt-2 border-t border-border/40">
             <button
               type="button"
@@ -444,7 +444,7 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
             >
               <span className="flex items-center gap-1.5">
                 <Settings className="w-3.5 h-3.5 text-text-muted" aria-hidden="true" />
-                Pengaturan Lanjutan (Coba Lagi, Prioritas &amp; Circuit Breaker)
+                Pengaturan Lanjutan (Coba Lagi, Prioritas &amp; Pemutus Sirkuit)
               </span>
               {showAdvanced ? (
                 <ChevronUp className="w-4 h-4 text-text-muted" aria-hidden="true" />
@@ -497,11 +497,11 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
                 </div>
                 <div>
                   <label htmlFor="create-rule-threshold" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1">
-                    Ambang Circuit Breaker
+                    Ambang Pemutus Sirkuit
                   </label>
                   <InputBilangan
                     id="create-rule-threshold"
-                    ariaLabel="Ambang Circuit Breaker"
+                    ariaLabel="Ambang Pemutus Sirkuit"
                     value={newRule.failure_threshold}
                     onChange={(n) => setNewRule({ ...newRule, failure_threshold: n })}
                     min={1}

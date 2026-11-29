@@ -19,7 +19,7 @@ import type { APIKey, Model, RateLimit } from './types';
 // - B-1192 (K-02, Rendah): judul kartu batas laju menampilkan nilai
 //   mentah {limit.scope} ("API_KEY"/"IP"/"GLOBAL") — diganti label
 //   terjemahan cakupan sejajar opsi drawer (Per Kunci API /
-//   Per Alamat IP Klien / Global Gateway). Nilai limit.scope sebagai
+//   Per Alamat IP Klien / Gateway Global). Nilai limit.scope sebagai
 //   kunci data TIDAK diubah.
 // - B-1193 (K-03, Rendah): kata "clipboard" di 18 situs / 9 berkas
 //   (toast/tooltip/aria-label salin) dibuang tanpa mengubah makna.
@@ -103,7 +103,7 @@ describe('B-1192: judul kartu batas laju memakai label terjemahan cakupan (K-02)
     expect(src).toContain('getScopeTypeLabel');
     expect(src).toContain("'Per Kunci API'");
     expect(src).toContain("'Per Alamat IP Klien'");
-    expect(src).toContain("'Global Gateway'");
+    expect(src).toContain("'Gateway Global'");
   });
 
   it('RateLimitCard: judul memakai getScopeTypeLabel(limit.scope), bukan nilai mentah', () => {
@@ -142,16 +142,16 @@ describe('B-1192: judul kartu batas laju memakai label terjemahan cakupan (K-02)
     expect(screen.queryByText('IP')).not.toBeInTheDocument();
   });
 
-  it('render: scope global → judul "Global Gateway"', () => {
+  it('render: scope global → judul "Gateway Global"', () => {
     render(
       <RateLimitCard
         limit={buatLimit('global', 'global')}
-        scopeDisplay={{ label: 'Global Gateway', isRaw: false }}
+        scopeDisplay={{ label: 'Gateway Global', isRaw: false }}
         onDelete={() => {}}
       />,
     );
     expect(
-      screen.getByRole('heading', { name: 'Global Gateway' }),
+      screen.getByRole('heading', { name: 'Gateway Global' }),
     ).toBeInTheDocument();
     expect(screen.queryByText('GLOBAL')).not.toBeInTheDocument();
   });

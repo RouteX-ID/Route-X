@@ -713,7 +713,7 @@ describe('B-1613 Webhooks — judul toast validasi', () => {
     fireEvent.click(screen.getByRole('button', { name: /Simpan Webhook/ }));
 
     expect(toastMock.error).toHaveBeenCalledWith(
-      expect.stringContaining('Secret wajib diisi'),
+      expect.stringContaining('Rahasia wajib diisi'),
       'Data Webhook Tidak Lengkap'
     );
   });

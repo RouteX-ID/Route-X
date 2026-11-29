@@ -45,10 +45,10 @@ import type { APIKey, Budget, RequestLog } from './types';
 const baca = (rel: string) => readFileSync(join(process.cwd(), 'src', rel), 'utf8');
 
 describe('B-1139: "request belum berharga" di kartu Observabilitas', () => {
-  it('frasa Inggris hilang, "permintaan belum berharga" tampil', () => {
+  it('frasa Inggris hilang, "permintaan belum bertarif" tampil', () => {
     const src = baca('pages/Observability.tsx');
     expect(src).not.toContain('request belum berharga');
-    expect(src).toContain('permintaan belum berharga');
+    expect(src).toContain('permintaan belum bertarif');
   });
 });
 
@@ -170,7 +170,7 @@ const buatBudget = (period: string): Budget => ({
   updated_at: '2026-11-01T00:00:00Z',
 });
 
-const scopeDisplay = { label: 'Global Gateway', isRaw: false };
+const scopeDisplay = { label: 'Gateway Global', isRaw: false };
 
 describe('B-1147: nilai periode mentah di BudgetCard', () => {
   it('sumber tidak lagi merender {budget.period} mentah', () => {
@@ -341,10 +341,10 @@ describe('B-1165: kosakata formulir (6 situs)', () => {
     expect(src).toContain('kotak isian');
   });
 
-  it('CredentialsTab: "Input API Key Manual" → "Masukkan API Key Manual"', () => {
+  it('CredentialsTab: "Input API Key Manual" → "Masukkan Kunci API Manual"', () => {
     const src = baca('components/providers/CredentialsTab.tsx');
     expect(src).not.toContain('Input API Key Manual');
-    expect(src).toContain('Masukkan API Key Manual');
+    expect(src).toContain('Masukkan Kunci API Manual');
   });
 
   it('penjaga: label harga token "Input"/"Output" di PricingDrawer dipertahankan', () => {

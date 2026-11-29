@@ -79,7 +79,7 @@ export const ModelsTab: React.FC<ModelsTabProps> = ({
   const getModelBadges = (modelName: string, providerKind: string) => {
     const lower = modelName.toLowerCase();
     let brand = 'Upstream';
-    let context = 'Standard';
+    let context = 'Standar';
     if (lower.includes('claude')) { brand = 'Anthropic'; context = '200K'; }
     else if (lower.includes('gpt-4') || lower.includes('o1') || lower.includes('o3')) { brand = 'OpenAI'; context = '128K'; }
     else if (lower.includes('deepseek')) { brand = 'DeepSeek'; context = lower.includes('r1') ? '128K' : '64K'; }

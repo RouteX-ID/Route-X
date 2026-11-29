@@ -70,7 +70,7 @@ const renderTab = (onKotorChange: Mock<(kotor: boolean) => void>, credentials: C
   );
 
 const bukaFormInline = async () => {
-  fireEvent.click(screen.getByRole('button', { name: /Tambah Kunci/ }));
+  fireEvent.click(screen.getByRole('button', { name: /^Tambah Kunci$/ }));
   await screen.findByLabelText(/Kunci Rahasia API/);
 };
 

@@ -111,7 +111,7 @@ describe('B-1677/B-1670: sapuan kosakata terkunci', () => {
 
   it('istilah Inggris lain yang jelas padanannya sudah terganti', () => {
     expect(baca('pages/Egress.tsx')).toContain('Tambah Pool Egress Sekarang');
-    expect(baca('pages/Egress.tsx')).toContain('Belum Ada Pool Proxy Egress');
+    expect(baca('pages/Egress.tsx')).toContain('Belum Ada Pool Proksi Egress');
     expect(baca('pages/Budgets.tsx')).toContain('Templat Dev');
     expect(baca('pages/Requests.tsx')).toContain('Pemantauan Berkala Aktif');
     expect(baca('components/cli/CLIEnvBanner.tsx')).toContain('berkas konfigurasi');
@@ -221,7 +221,7 @@ describe('B-1677 putaran 6: label inspektur, keadaan kosong kredensial, mode per
   });
 
   it('keadaan kosong kredensial menyebut "penyedia ini"', () => {
-    expect(baca('components/providers/CredentialsTab.tsx')).toContain('Belum ada kredensial API key untuk penyedia ini.');
+    expect(baca('components/providers/CredentialsTab.tsx')).toContain('Belum ada kredensial kunci API untuk penyedia ini.');
   });
 
   it('pemilih mode di kedua drawer aturan memakai "Perutean"', () => {
