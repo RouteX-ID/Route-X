@@ -665,7 +665,7 @@ export const Webhooks: React.FC = () => {
               }}
               className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5 cursor-pointer group hover:bg-bg-surface-1/60 transition-colors focus:outline-none focus-visible:bg-bg-surface-1/60 focus-visible:ring-1 focus-visible:ring-accent"
             >
-              <div className="flex justify-between items-start">
+              <div className="flex justify-between items-start gap-2">
                 <div className="min-w-0">
                   <h3 className="font-semibold text-text-primary flex flex-wrap items-center gap-2">
                     {wh.name}
@@ -681,7 +681,7 @@ export const Webhooks: React.FC = () => {
                       : (wh.url_display ?? wh.url)}
                   </p>
                 </div>
-                <div onClick={(e) => e.stopPropagation()}>
+                <div onClick={(e) => e.stopPropagation()} className="shrink-0">
                   <button
                     type="button"
                     onClick={() => handleToggle(wh)}

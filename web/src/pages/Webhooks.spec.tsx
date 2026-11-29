@@ -288,6 +288,24 @@ describe('Webhooks — sakelar kartu 44px di ponsel (B-1703)', () => {
     expect(kelas).not.toContain('min-h-[36px]');
     expect(kelas).not.toContain('min-w-[36px]');
   });
+
+  // Neon ronde 1 PR #34: kepala kartu tanpa gap + pembungkus sakelar
+  // tanpa shrink-0 — setelah sakelar melebar 8px di ponsel, teks/URL
+  // panjang kolom kiri dapat menempel 0px ke tepi sakelar.
+  it('kepala kartu punya celah dan pembungkus sakelar tidak menyusut', async () => {
+    render(
+      <ToastProvider>
+        <Webhooks />
+      </ToastProvider>
+    );
+    const toggle = await screen.findByRole('button', {
+      name: 'Nonaktifkan webhook Webhook Uji',
+    });
+    const pembungkus = toggle.parentElement;
+    expect(pembungkus?.className.split(/\s+/)).toContain('shrink-0');
+    const kepala = pembungkus?.parentElement;
+    expect(kepala?.className.split(/\s+/)).toContain('gap-2');
+  });
 });
 
 describe('Webhooks — judul detail pengiriman Indonesia-primer (B-883)', () => {
