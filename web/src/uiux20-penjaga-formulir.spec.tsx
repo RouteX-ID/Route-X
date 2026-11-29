@@ -676,7 +676,7 @@ describe('B-1072 — Providers: dua klik hapus kredensial dalam satu batch', () 
       }),
     );
     fireEvent.click(await screen.findByRole('tab', { name: /Kunci API/ }));
-    const tombol = await screen.findByRole('button', { name: 'Hapus API key' });
+    const tombol = await screen.findByRole('button', { name: 'Hapus kunci API' });
     klikHapusGandaSatuBatch(tombol);
     await waitFor(() => expect(mockCredentialsDelete).toHaveBeenCalled());
     expect(mockCredentialsDelete).toHaveBeenCalledTimes(1);
@@ -684,7 +684,7 @@ describe('B-1072 — Providers: dua klik hapus kredensial dalam satu batch', () 
     await act(async () => {
       d.resolve({});
     });
-    await tombolAktifLagi('Hapus API key');
+    await tombolAktifLagi('Hapus kunci API');
   });
 });
 

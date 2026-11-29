@@ -145,18 +145,18 @@ export const RoutingRules: React.FC = () => {
     try {
       const confirmed = await confirmModal({
         title: 'Setel Ulang Pemutus Sirkuit',
-        message: `Setel ulang circuit breaker${model ? ` untuk model ${model}` : ''} pada provider ini? Breaker yang sedang terbuka akan langsung ditutup dan trafik diteruskan kembali ke provider tersebut.`,
+        message: `Setel ulang pemutus sirkuit${model ? ` untuk model ${model}` : ''} pada provider ini? Pemutus sirkuit yang sedang terbuka akan langsung ditutup dan trafik diteruskan kembali ke provider tersebut.`,
         danger: true,
-        confirmText: 'Ya, Setel Ulang Breaker',
+        confirmText: 'Ya, Setel Ulang Pemutus Sirkuit',
       });
       if (!confirmed) return;
 
       await api.breakers.reset(providerId, model);
-      toast.success('Circuit breaker berhasil disetel ulang', 'Breaker Disetel Ulang');
+      toast.success('Pemutus sirkuit berhasil disetel ulang', 'Pemutus Sirkuit Disetel Ulang');
       void loadBreakers();
     } catch (err: unknown) {
       toast.error(
-        'Gagal menyetel ulang circuit breaker: ' + (err instanceof Error ? err.message : String(err)),
+        'Gagal menyetel ulang pemutus sirkuit: ' + (err instanceof Error ? err.message : String(err)),
       );
     } finally {
       resettingBreakerKeyRef.current = null;

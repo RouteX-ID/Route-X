@@ -221,7 +221,7 @@ describe('B-1677 putaran 6: label inspektur, keadaan kosong kredensial, mode per
   });
 
   it('keadaan kosong kredensial menyebut "penyedia ini"', () => {
-    expect(baca('components/providers/CredentialsTab.tsx')).toContain('Belum ada kredensial API key untuk penyedia ini.');
+    expect(baca('components/providers/CredentialsTab.tsx')).toContain('Belum ada kredensial kunci API untuk penyedia ini.');
   });
 
   it('pemilih mode di kedua drawer aturan memakai "Perutean"', () => {

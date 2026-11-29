@@ -240,7 +240,7 @@ func SupportedTools() []ToolDef {
 			ID:          "cline",
 			Name:        "Cline CLI",
 			Category:    "Coding Agent",
-			Description: "CLI coding agent sumber terbuka dari tim Cline untuk terminal dan CI. Konfigurasinya disimpan dan dikelola store internal CLI Cline sendiri lewat perintah resmi `cline auth` — status konfigurasinya dikelola tool itu, bukan berkas Route-X. Jalan headless dapat meninggalkan daemon hub latar yang perlu dimatikan operator.",
+			Description: "Agen coding CLI sumber terbuka dari tim Cline untuk terminal dan CI. Konfigurasinya disimpan dan dikelola store internal CLI Cline sendiri lewat perintah resmi `cline auth` — status konfigurasinya dikelola perkakas itu, bukan berkas Route-X. Jalan headless dapat meninggalkan daemon hub latar yang perlu dimatikan operator.",
 			BinaryNames: []string{"cline"},
 			ConfigPaths: []string{".cline/data/settings/providers.json"},
 			VersionArg:  "--version",

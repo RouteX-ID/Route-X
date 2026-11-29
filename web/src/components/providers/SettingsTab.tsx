@@ -394,7 +394,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
         <div className="px-2.5 py-2 rounded-lg border border-red-500/30 bg-red-500/10 flex items-center justify-between gap-2">
           <span className="text-[11px] text-red-400 font-bold flex items-center gap-1.5 min-w-0">
             <AlertTriangle className="w-3.5 h-3.5 text-red-400 flex-shrink-0" />
-            <span className="truncate">Hapus · permanen, ikut key + model</span>
+            <span className="truncate">Hapus · permanen, ikut kunci + model</span>
           </span>
           <Tooltip content="Hapus Penyedia Permanen" position="left">
             <button

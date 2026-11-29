@@ -59,7 +59,7 @@ export const RateLimitCard: React.FC<RateLimitCardProps> = ({
         {/* 3 Metrik Batas Laju */}
         <div className="mt-5 grid grid-cols-3 gap-2 p-3 bg-bg-surface-2 rounded-lg border border-border/50 text-center">
           <div>
-            <span className="block text-[11px] text-text-muted uppercase">Req / Mnt</span>
+            <span className="block text-[11px] text-text-muted uppercase">Permintaan / Mnt</span>
             <span className="font-mono text-sm font-bold text-text-primary mt-0.5 block">
               {rpm > 0 ? formatAngka(rpm) : '∞'}
             </span>

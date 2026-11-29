@@ -200,13 +200,13 @@ describe('CredentialsTab — nama aksesibel Select egress per entitas (B-911)', 
     );
 
     expect(
-      screen.getByRole('button', { name: 'Jalur Keluar (Proxy) untuk akun akun@example.com' }),
+      screen.getByRole('button', { name: 'Jalur Keluar (Proksi) untuk akun akun@example.com' }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: 'Jalur Keluar (Proxy) untuk kredensial Kunci Uji Aktif' }),
+      screen.getByRole('button', { name: 'Jalur Keluar (Proksi) untuk kredensial Kunci Uji Aktif' }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: 'Jalur Keluar (Proxy) untuk kredensial Kunci Uji Standby' }),
+      screen.getByRole('button', { name: 'Jalur Keluar (Proksi) untuk kredensial Kunci Uji Standby' }),
     ).toBeInTheDocument();
   });
 });

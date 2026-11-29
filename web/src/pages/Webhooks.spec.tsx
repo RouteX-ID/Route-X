@@ -341,7 +341,7 @@ describe('Webhooks — fokus terlihat sakelar secret (B-861)', () => {
       </ToastProvider>
     );
     fireEvent.click(await screen.findByRole('button', { name: /Buat Webhook/ }));
-    const tombol = await screen.findByRole('button', { name: 'Tampilkan secret webhook' });
+    const tombol = await screen.findByRole('button', { name: 'Tampilkan rahasia webhook' });
     expect(tombol).toHaveClass('focus-visible:ring-2', 'focus-visible:ring-accent');
   });
 });
@@ -571,9 +571,9 @@ describe('Webhooks — chip event kartu saat `*` aktif (B-1700)', () => {
     expect(screen.getByText('request.failed')).toBeInTheDocument();
   });
 
-  it('tanpa langganan: teks "Semua Event", tanpa chip', async () => {
+  it('tanpa langganan: teks "Semua Peristiwa", tanpa chip', async () => {
     await renderDaftar([{ ...WH, events: [] }]);
-    expect(screen.getByText('Semua Event')).toBeInTheDocument();
+    expect(screen.getByText('Semua Peristiwa')).toBeInTheDocument();
     expect(screen.queryByText('*')).toBeNull();
   });
 });

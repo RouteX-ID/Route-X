@@ -25,9 +25,24 @@ describe('B-1670: sapuan kosakata — string baru tampil, string lama hilang', (
     expect(src).toContain('Tambah Kunci API Pertama');
     expect(src).toContain('Kunci API Reguler (');
     expect(src).toContain('Masukkan Kunci API Manual');
+    expect(src).toContain('Belum ada kredensial kunci API untuk penyedia ini.');
+    expect(src).toContain('Jalur Keluar (Proksi):');
     expect(src).not.toContain('Tambah API Key Pertama');
     expect(src).not.toContain('API Key Reguler');
     expect(src).not.toContain('Masukkan API Key Manual');
+    expect(src).not.toContain('Belum ada kredensial API key untuk penyedia ini.');
+    expect(src).not.toContain('Jalur Keluar (Proxy):');
+    // Ronde 1 PR #40: aria-label memakai "kunci API", bukan "API key".
+    expect(src).not.toContain('Sembunyikan API key');
+    expect(src).not.toContain('Tampilkan API key');
+    expect(src).not.toContain('Nonaktifkan API key ke mode siaga');
+    expect(src).not.toContain('Aktifkan API key');
+    expect(src).not.toContain('Hapus API key');
+    expect(src).toContain('Sembunyikan kunci API');
+    expect(src).toContain('Tampilkan kunci API');
+    expect(src).toContain('Nonaktifkan kunci API ke mode siaga');
+    expect(src).toContain('Aktifkan kunci API');
+    expect(src).toContain('Hapus kunci API');
   });
 
   it('CloudProvisionDrawer: Analitik + dasbor', () => {
@@ -54,6 +69,21 @@ describe('B-1670: sapuan kosakata — string baru tampil, string lama hilang', (
     expect(src).not.toContain("'Secret *'");
     expect(src).not.toContain('Langganan Event');
     expect(src).not.toContain('Secret wajib diisi');
+    // Ronde 1 PR #40: empat string tetangga diselaraskan ke keluarga
+    // "Rahasia" / "Peristiwa".
+    expect(src).toContain('Semua Peristiwa');
+    expect(src).toContain('Rahasia tanda tangan dibuat otomatis oleh server');
+    expect(src).toContain('Peristiwa permintaan (request.completed / request.failed / semua peristiwa)');
+    expect(src).toContain('peristiwa peringatan');
+    expect(src).toContain('Sembunyikan rahasia webhook');
+    expect(src).toContain('Tampilkan rahasia webhook');
+    expect(src).not.toContain('Semua Event');
+    expect(src).not.toContain('Secret tanda tangan dibuat otomatis');
+    expect(src).not.toContain('Event permintaan (request.completed');
+    expect(src).not.toContain('semua event) bervolume tinggi');
+    expect(src).not.toContain('event peringatan');
+    expect(src).not.toContain('Sembunyikan secret webhook');
+    expect(src).not.toContain('Tampilkan secret webhook');
   });
 
   it('CLIToolCard: 2. Perutean', () => {
@@ -70,6 +100,9 @@ describe('B-1670: sapuan kosakata — string baru tampil, string lama hilang', (
     expect(egress).not.toContain('Kelola pool proxy keluar');
     expect(egress).not.toContain('Belum Ada Pool Proxy Egress');
     expect(egress).not.toContain('Tambahkan proxy keluar');
+    // Ronde 1 PR #40: pesan fallback galat uji koneksi ikut "Proksi".
+    expect(egress).toContain('Proksi tidak merespons atau rute koneksi terputus.');
+    expect(egress).not.toContain('Proxy tidak merespons atau rute koneksi terputus.');
     const kartu = baca('components/providers/ProviderCard.tsx');
     expect(kartu).toContain('Langsung (Tanpa Proksi)');
     const pengaturan = baca('components/providers/SettingsTab.tsx');
@@ -97,6 +130,18 @@ describe('B-1670: sapuan kosakata — string baru tampil, string lama hilang', (
     const aturan = baca('pages/RoutingRules.tsx');
     expect(aturan).toContain("title: 'Setel Ulang Pemutus Sirkuit'");
     expect(aturan).not.toContain('Setel Ulang Circuit Breaker');
+    // Ronde 1 PR #40: isi dialog + toast diselaraskan ke keluarga
+    // "Pemutus Sirkuit" (pengenal kode handleResetBreaker dipertahankan).
+    expect(aturan).toContain('Setel ulang pemutus sirkuit');
+    expect(aturan).toContain("confirmText: 'Ya, Setel Ulang Pemutus Sirkuit'");
+    expect(aturan).toContain('Pemutus sirkuit berhasil disetel ulang');
+    expect(aturan).toContain('Pemutus Sirkuit Disetel Ulang');
+    expect(aturan).toContain('Gagal menyetel ulang pemutus sirkuit');
+    expect(aturan).not.toContain('Setel ulang circuit breaker');
+    expect(aturan).not.toContain("confirmText: 'Ya, Setel Ulang Breaker'");
+    expect(aturan).not.toContain('Circuit breaker berhasil disetel ulang');
+    expect(aturan).not.toContain('Breaker Disetel Ulang');
+    expect(aturan).not.toContain('Gagal menyetel ulang circuit breaker');
   });
 
   it('ModelsTab: badge Standar', () => {
@@ -115,6 +160,10 @@ describe('B-1670: sapuan kosakata — string baru tampil, string lama hilang', (
     expect(batas).not.toContain('Global Gateway');
     expect(baca('components/budgets/CreateBudgetDrawer.tsx')).toContain('Gateway Global');
     expect(baca('components/budgets/CreateBudgetDrawer.tsx')).not.toContain('Global Gateway');
+    // Ronde 1 PR #40: kartu penampil selaras dengan formulir ("Req" hilang).
+    const kartuBatas = baca('components/budgets/RateLimitCard.tsx');
+    expect(kartuBatas).toContain('Permintaan / Mnt');
+    expect(kartuBatas).not.toContain('Req / Mnt');
     const util = baca('components/budgets/utils.ts');
     expect(util).toContain('Gateway Global');
     expect(util).not.toContain('Global Gateway');
@@ -151,13 +200,22 @@ describe('B-1670: sapuan kosakata — string baru tampil, string lama hilang', (
       'CLI coding agentic sumber terbuka dari tim Qwen (Alibaba) untuk terminal.',
       'Agen coding terminal dari Charm dengan dukungan banyak penyedia model.',
       'Agen otonom sumber terbuka dari Nous Research dengan perangkat terminal dan memori persisten.',
-      'CLI coding agent sumber terbuka dari tim Cline untuk terminal dan CI.',
+      'Agen coding CLI sumber terbuka dari tim Cline untuk terminal dan CI.',
     ]) {
       expect(src).toContain(baru);
     }
+    // Ronde 1 PR #40: "dikelola tool itu" menjadi "dikelola perkakas itu".
+    expect(src).toContain('dikelola perkakas itu, bukan berkas Route-X');
+    expect(src).not.toContain('dikelola tool itu');
     expect(src).not.toContain('(B-149)');
     expect(src).not.toContain('(B-154)');
     expect(src).not.toContain('Terminal coding assistant opensource');
     expect(src).not.toContain('AI pair programming tool');
+  });
+
+  it('SettingsTab: baris hapus memakai "ikut kunci + model" (ronde 1 PR #40)', () => {
+    const src = baca('components/providers/SettingsTab.tsx');
+    expect(src).toContain('Hapus · permanen, ikut kunci + model');
+    expect(src).not.toContain('ikut key + model');
   });
 });

@@ -114,7 +114,7 @@ export const Egress: React.FC = () => {
         // Redam banner error in-page; pusatkan notifikasi kegagalan secara tunggal ke Toast
         setProbeFeedback(null);
         const errorDetail =
-          res.message || res.error || 'Proxy tidak merespons atau rute koneksi terputus.';
+          res.message || res.error || 'Proksi tidak merespons atau rute koneksi terputus.';
         toast.error(errorDetail, 'Uji Egress Gagal', { dedupeKey: `probe-${id}` });
       }
       void loadPools();
