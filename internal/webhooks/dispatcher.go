@@ -326,7 +326,14 @@ func SanitizeErrorMessage(raw string) string {
 		// asli ke kolom error DB dan log (audit3 V-WH-10).
 		u.Path = SamarkanPathToken(u.Path)
 		u.RawPath = ""
-		return u.Redacted() + suffix
+		// B-1705: u.Redacted() (lewat u.String()) menyandikan kurung siku
+		// yang disisipkan SamarkanPathToken menjadi %5B/%5D, sehingga
+		// penanda tersamar tampil sebagai %5BTERSEMBUNYI%5D di pesan galat
+		// dan log dispatcher — cacat yang sama seperti B-1699 di
+		// sanitizeAuditURL sisi admin. Kembalikan HANYA penanda itu ke
+		// bentuk literal — kurung siku lain yang memang tersandi di URL
+		// asal tetap tersandi (bukan penggantian %5B/%5D menyeluruh).
+		return strings.ReplaceAll(u.Redacted(), "%5BTERSEMBUNYI%5D", "[TERSEMBUNYI]") + suffix
 	})
 
 	// Jaring pengaman tambahan untuk query parameter sisa
