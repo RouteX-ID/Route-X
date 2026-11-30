@@ -257,8 +257,8 @@ export const CreateAPIKeyDrawer: React.FC<CreateAPIKeyDrawerProps> = ({
             CreateRuleDrawer); <label> tanpa htmlFor menyesatkan
             semantik label formulir. */}
         <div className="space-y-2">
-          <span className="block text-[11px] font-medium uppercase tracking-wider text-text-muted flex items-center gap-1.5">
-            <Clock className="w-3.5 h-3.5 text-accent-text" aria-hidden="true" />
+          <span className="text-[11px] font-medium uppercase tracking-wider text-text-muted flex items-center gap-1.5">
+            <Clock className="w-3.5 h-3.5 shrink-0 text-accent-text" aria-hidden="true" />
             Masa Berlaku Kunci
           </span>
           <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
@@ -298,7 +298,7 @@ export const CreateAPIKeyDrawer: React.FC<CreateAPIKeyDrawerProps> = ({
                   onChange={setCustomDays}
                   min={1}
                   max={730}
-                  className="w-full px-3 py-1.5 bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono"
+                  className="w-full px-3 py-1.5 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono"
                 />
               </div>
               <span className="text-xs text-text-secondary pt-2">hari dari sekarang (maks 730)</span>
@@ -362,12 +362,12 @@ export const CreateAPIKeyDrawer: React.FC<CreateAPIKeyDrawerProps> = ({
 
         {/* Anggaran Bulanan USD */}
         <div className="space-y-1.5">
-          <label htmlFor="monthly-budget-usd" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted flex items-center gap-1.5">
-            <DollarSign className="w-3.5 h-3.5 text-accent-text" aria-hidden="true" />
+          <label htmlFor="monthly-budget-usd" className="text-[11px] font-medium uppercase tracking-wider text-text-muted flex items-center gap-1.5">
+            <DollarSign className="w-3.5 h-3.5 shrink-0 text-accent-text" aria-hidden="true" />
             Batas Anggaran Bulanan (USD, Opsional)
           </label>
           <div className="relative">
-            <span className="absolute left-3 top-2.5 text-text-muted font-mono">$</span>
+            <span className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-text-muted font-mono">$</span>
             <input
               id="monthly-budget-usd"
               name="monthlyBudgetUsd"

@@ -698,7 +698,7 @@ describe('B-1072 — Providers: dua klik hapus provider dalam satu batch', () =>
         name: 'Kelola model dan akun penyedia Provider Uji',
       }),
     );
-    fireEvent.click(await screen.findByRole('tab', { name: /Pengaturan & Proxy/ }));
+    fireEvent.click(await screen.findByRole('tab', { name: /Pengaturan & Proksi/ }));
     const tombol = await screen.findByRole('button', { name: 'Hapus penyedia' });
     klikHapusGandaSatuBatch(tombol);
     await waitFor(() => expect(mockProvidersDelete).toHaveBeenCalled());
@@ -783,7 +783,7 @@ describe('B-1082 — CloudProvisionDrawer: klaim salin menunggu clipboard', () =
     fireEvent.click(screen.getByRole('button', { name: 'Salin' }));
     expect(screen.queryByText('Tersalin')).not.toBeInTheDocument();
     expect(mockToast.success).not.toHaveBeenCalledWith(
-      'URL proxy berhasil disalin.',
+      'URL proksi berhasil disalin.',
       'Disalin',
     );
     await act(async () => {
@@ -791,7 +791,7 @@ describe('B-1082 — CloudProvisionDrawer: klaim salin menunggu clipboard', () =
     });
     expect(await screen.findByText('Tersalin')).toBeInTheDocument();
     expect(mockToast.success).toHaveBeenCalledWith(
-      'URL proxy berhasil disalin.',
+      'URL proksi berhasil disalin.',
       'Disalin',
     );
   });
@@ -811,7 +811,7 @@ describe('B-1082 — CloudProvisionDrawer: klaim salin menunggu clipboard', () =
     );
     expect(screen.queryByText('Tersalin')).not.toBeInTheDocument();
     expect(mockToast.success).not.toHaveBeenCalledWith(
-      'URL proxy berhasil disalin.',
+      'URL proksi berhasil disalin.',
       'Disalin',
     );
   });

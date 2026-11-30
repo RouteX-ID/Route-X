@@ -128,7 +128,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
     try {
       await copyTextToClipboard(text);
       setIsCopied(true);
-      toast.success('URL proxy berhasil disalin.', 'Disalin');
+      toast.success('URL proksi berhasil disalin.', 'Disalin');
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
       copyTimerRef.current = setTimeout(() => setIsCopied(false), 2000);
     } catch (err: unknown) {
@@ -203,7 +203,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
     setProgressMsg('Menghubungi Deno Deploy API…');
 
     try {
-      setProgressMsg('Mengunggah skrip streaming proxy ke Deno Edge…');
+      setProgressMsg('Mengunggah skrip streaming proksi ke Deno Edge…');
       const res = await api.egress.provisionDeno({
         access_token: denoToken.trim(),
         project_name: denoProjectName.trim() || undefined,
@@ -257,7 +257,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
                 bukan elemen labelable, jadi htmlFor semu; <span>
                 berkelas identik (pola B-831). */}
             <span className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">
-              URL Endpoint Proxy:
+              URL Endpoint Proksi:
             </span>
             <div className="flex items-center gap-2">
               <code id="cloud-success-url" className="flex-1 px-3 py-2 bg-bg-surface-1 border border-border rounded text-xs text-accent-text font-mono break-all select-all">
@@ -557,7 +557,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label htmlFor="deno-project-name" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">
-                    Nama Project Deno
+                    Nama Proyek Deno
                   </label>
                   <input
                     id="deno-project-name"

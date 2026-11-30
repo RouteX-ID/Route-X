@@ -116,7 +116,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
     // memanggil API sama sekali, sama seperti modal buat provider.
     const namaTampilan = configForm.display_name.trim();
     const baseUrl = configForm.base_url.trim();
-    const galatNama = namaTampilan ? null : 'Nama tampilan provider wajib diisi.';
+    const galatNama = namaTampilan ? null : 'Nama tampilan penyedia wajib diisi.';
     let galatUrl: string | null = null;
     if (!baseUrl) {
       galatUrl = 'Base URL endpoint wajib diisi.';
@@ -280,7 +280,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
               <p className="text-[11px] text-text-muted mt-0.5">
                 Khusus permukaan Antigravity: Code Assist menolak (429) isi instruksi agen pada peran system,
                 jadi system prompt klien diteruskan sebagai pesan user pertama menggantikan systemInstruction.
-                Provider Google biasa tidak terpengaruh oleh sakelar ini.
+                Penyedia Google biasa tidak terpengaruh oleh sakelar ini.
               </p>
             </div>
             <Toggle

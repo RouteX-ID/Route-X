@@ -165,7 +165,7 @@ describe('B-1043 — SettingsTab provider: validasi klien + galat inline', () =>
       target: { value: '' },
     });
     fireEvent.submit(container.querySelector('form')!);
-    const galat = await screen.findByText('Nama tampilan provider wajib diisi.');
+    const galat = await screen.findByText('Nama tampilan penyedia wajib diisi.');
     expect(update).not.toHaveBeenCalled();
     const input = document.getElementById('provider-settings-display-name')!;
     expect(input).toHaveAttribute('aria-describedby', galat.id);

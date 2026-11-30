@@ -202,9 +202,9 @@ describe('B-1193: kata "clipboard" dibuang dari 18 situs salin (K-03)', () => {
 
   it('CloudProvisionDrawer: toast sukses + galat tanpa "clipboard"', () => {
     const src = baca('components/egress/CloudProvisionDrawer.tsx');
-    expect(src).not.toContain('URL proxy berhasil disalin ke clipboard.');
+    expect(src).not.toContain('URL proksi berhasil disalin ke clipboard.');
     expect(src).not.toContain('Gagal menyalin ke clipboard: ');
-    expect(src).toContain('URL proxy berhasil disalin.');
+    expect(src).toContain('URL proksi berhasil disalin.');
     expect(src).toContain('Gagal menyalin: ');
   });
 

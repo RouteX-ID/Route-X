@@ -98,10 +98,10 @@ export const CreateRateLimitDrawer: React.FC<CreateRateLimitDrawerProps> = ({
       title="Tambah Aturan Batas Laju Baru"
       footer={
         <>
-          <Button variant="ghost" type="button" onClick={handleClose} className="min-h-[44px] sm:min-h-[36px]">
+          <Button variant="ghost" type="button" onClick={handleClose} className="min-h-[44px] sm:min-h-[38px]">
             Batal
           </Button>
-          <Button variant="primary" type="submit" form="create-rate-limit-form" disabled={simpanTerkunci || mengirim} isLoading={mengirim} className="min-h-[44px] sm:min-h-[36px]">
+          <Button variant="primary" type="submit" form="create-rate-limit-form" disabled={simpanTerkunci || mengirim} isLoading={mengirim} className="min-h-[44px] sm:min-h-[38px]">
             Simpan Batas Laju
           </Button>
         </>

@@ -286,9 +286,11 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     const res = extractAuthTokenFromInput(val);
     setAuthExtractedToken(res.token);
     setAuthExtractionHint(res.cleanHint || '');
-    if (res.token) {
-      setNewKeyForm((prev) => ({ ...prev, api_key: res.token }));
-    }
+    // B-1727 (ronde 1 Neon): api_key SELALU diselaraskan dengan token
+    // hasil ekstraksi — termasuk saat textarea dikosongkan (res.token
+    // ''). Tanpa ini, token lama tetap tersimpan di newKeyForm.api_key
+    // dan bisa tersubmit dari textarea kosong.
+    setNewKeyForm((prev) => ({ ...prev, api_key: res.token }));
   };
 
   const resetInlineForm = () => {
@@ -305,6 +307,18 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
         : directCredentials.length === 0 ? 'Kunci API Utama' : `Akun Cadangan #${directCredentials.length + 1}`,
       api_key: '',
     });
+  };
+
+  // B-1727 (ronde 1 Neon): pembuka form inline TUNGGAL — tombol header
+  // dan CTA keadaan kosong wajib menjalankan inisialisasi yang sama
+  // (tab + label awal + api_key kosong + token tempel bersih). CTA lama
+  // hanya memanggil setIsAddingKeyInline(true), sehingga tab/label basi
+  // dari interaksi sebelumnya ikut terbuka (untuk Antigravity: tab
+  // 'apikey' padahal seharusnya 'authlogin', dan token lama bisa
+  // tersubmit lewat cabang 'apikey' handleCreateKey).
+  const bukaFormTambahInline = () => {
+    resetInlineForm();
+    setIsAddingKeyInline(true);
   };
 
   const handleUpdateAccountEgress = async (credId: string, poolId: string | null) => {
@@ -557,16 +571,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
         {!isAddingKeyInline && (gagalMuat || directCredentials.length > 0 || oauthSessions.length > 0) && (
           <button
             type="button"
-            onClick={() => {
-              setInlineAuthTab(isAntigravity ? 'authlogin' : 'apikey');
-              setNewKeyForm({
-                label: isAntigravity
-                  ? 'Token Sesi Antigravity'
-                  : directCredentials.length === 0 ? 'Kunci API Utama' : `Akun Cadangan #${directCredentials.length + 1}`,
-                api_key: '',
-              });
-              setIsAddingKeyInline(true);
-            }}
+            onClick={bukaFormTambahInline}
             className="px-2.5 py-1.5 rounded-lg bg-accent text-white font-bold hover:bg-accent-hover transition-colors flex items-center gap-1 text-xs"
           >
             <Plus className="w-3.5 h-3.5" />
@@ -576,7 +581,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
       </div>
 
       {/* Universal Credential Strategy Control */}
-      <div className="p-3 rounded-xl border border-border bg-bg-surface-2/60 space-y-2">
+      <div className="p-3 sm:p-5 rounded-xl border border-border bg-bg-surface-2/60 space-y-2">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Layers className="w-4 h-4 text-accent-text flex-shrink-0" />
@@ -627,7 +632,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
 
       {/* Form Tambah Kredensial / Akun Baru Inline */}
       {isAddingKeyInline && (
-        <div className="p-3 rounded-xl border border-accent/40 bg-accent/5 space-y-3">
+        <div className="p-3 sm:p-5 rounded-xl border border-accent/40 bg-accent/5 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-semibold text-text-primary">
               {isAntigravity ? 'Hubungkan Akun Google Antigravity Tambahan' : 'Tambah Kredensial Baru'}
@@ -643,7 +648,9 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                 type="button"
                 aria-pressed={inlineAuthTab === 'apikey'}
                 onClick={() => setInlineAuthTab('apikey')}
-                className={`min-h-[44px] sm:min-h-[28px] font-medium transition-colors flex items-center gap-1 ${
+                // B-1727 (ronde 1 Neon, UI #4): sub-tab desktop 30px,
+                // bukan 28px (tab lokal di dalam drawer ≥ 30px).
+                className={`min-h-[44px] sm:min-h-[30px] font-medium transition-colors flex items-center gap-1 ${
                   inlineAuthTab === 'apikey'
                     ? 'border-b-2 border-accent text-accent-text font-semibold'
                     : 'text-text-muted hover:text-white'
@@ -655,7 +662,9 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                 type="button"
                 aria-pressed={inlineAuthTab === 'authlogin'}
                 onClick={() => setInlineAuthTab('authlogin')}
-                className={`min-h-[44px] sm:min-h-[28px] font-medium transition-colors flex items-center gap-1 ${
+                // B-1727 (ronde 1 Neon, UI #4): sama seperti sub-tab di
+                // atas — lantai desktop 30px.
+                className={`min-h-[44px] sm:min-h-[30px] font-medium transition-colors flex items-center gap-1 ${
                   inlineAuthTab === 'authlogin'
                     ? 'border-b-2 border-accent text-accent-text font-semibold'
                     : 'text-text-muted hover:text-white'
@@ -693,7 +702,9 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                   placeholder="mis. Kunci API Utama"
                   value={newKeyForm.label}
                   onChange={(e) => setNewKeyForm({ ...newKeyForm, label: e.target.value })}
-                  className="w-full px-2.5 py-1.5 min-h-[44px] sm:min-h-0 bg-bg-surface border border-border rounded-lg text-text-primary font-mono text-xs placeholder:text-text-muted outline-none focus:border-accent"
+                  // B-1727 (ronde 1 Neon, UI #4): lantai formulir
+                  // desktop 38px, bukan sm:min-h-0 (terukur 30px).
+                  className="w-full px-2.5 py-1.5 min-h-[44px] sm:min-h-[38px] bg-bg-surface border border-border rounded-lg text-text-primary font-mono text-xs placeholder:text-text-muted outline-none focus:border-accent"
                 />
                 <p className="text-[11px] text-text-muted mt-1">
                   Boleh dikosongkan — nama bawaan akan dipakai otomatis.
@@ -720,7 +731,9 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                     onChange={(e) => setNewKeyForm({ ...newKeyForm, api_key: e.target.value })}
                     aria-invalid={galatSecret ? true : undefined}
                     aria-describedby={galatSecret ? 'cred-secret-galat' : undefined}
-                    className="w-full px-2.5 py-1.5 pr-9 min-h-[44px] sm:min-h-0 bg-bg-surface border border-border rounded-lg text-text-primary font-mono text-xs placeholder:text-text-muted outline-none focus:border-accent"
+                    // B-1727 (ronde 1 Neon, UI #4): sama seperti
+                    // #cred-label di atas — lantai desktop 38px.
+                    className="w-full px-2.5 py-1.5 pr-9 min-h-[44px] sm:min-h-[38px] bg-bg-surface border border-border rounded-lg text-text-primary font-mono text-xs placeholder:text-text-muted outline-none focus:border-accent"
                   />
                   <button
                     type="button"
@@ -789,8 +802,8 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
 
             {/* Opsi Jalur Keluar (Egress Proxy) */}
             <div>
-              <label htmlFor="cred-egress" className="block text-[11px] font-medium text-text-secondary mb-1 flex items-center gap-1">
-                <Globe className="w-3 h-3 text-accent-text" />
+              <label htmlFor="cred-egress" className="text-[11px] font-medium text-text-secondary mb-1 flex items-center gap-1">
+                <Globe className="w-3 h-3 shrink-0 text-accent-text" />
                 Jalur Keluar / Proksi Egress (Opsional)
               </label>
               <Select
@@ -1174,7 +1187,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
             <Button
               variant="primary"
               size="sm"
-              onClick={() => setIsAddingKeyInline(true)}
+              onClick={bukaFormTambahInline}
               icon={<Plus className="w-3.5 h-3.5" aria-hidden="true" />}
               className="min-h-[44px] sm:min-h-[38px]"
             >
