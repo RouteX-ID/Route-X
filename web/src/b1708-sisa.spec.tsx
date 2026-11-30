@@ -49,6 +49,9 @@ describe('B-1712: label tab utama CLI tidak membungkus dua baris', () => {
   it('kedua tab utama (CLI Terpasang, Katalog Lengkap) ber-whitespace-nowrap', () => {
     expect(hitung(src, 'gap-1.5 whitespace-nowrap transition-all')).toBe(2);
   });
+  it('grup tab dapat digulir horizontal di lebar sangat sempit (Codex P2, 320px)', () => {
+    expect(src).toContain('overflow-x-auto min-w-0');
+  });
 });
 
 describe('B-1714 (sisa): aria-label dialog bottom-sheet Select meneruskan ariaLabel pemicu', () => {

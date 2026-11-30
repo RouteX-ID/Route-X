@@ -41,8 +41,8 @@ export const CLIFilterToolbar: React.FC<CLIFilterToolbarProps> = ({
           filter membungkus ke baris kedua mengikuti pola wrap yang
           sudah dipakai di tempat lain. */}
       {/* Tab Utama: Terpasang vs Semua */}
-      <div className="flex items-center gap-2 w-full sm:w-auto">
-        <div className="flex gap-2 p-1 bg-bg-surface-2 rounded-inner border border-border">
+      <div className="flex items-center gap-2 w-full sm:w-auto min-w-0">
+        <div className="flex gap-2 p-1 bg-bg-surface-2 rounded-inner border border-border overflow-x-auto min-w-0">
           <button
             type="button"
             aria-pressed={mainTab === 'installed'}
