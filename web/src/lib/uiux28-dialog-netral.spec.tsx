@@ -193,7 +193,8 @@ describe('B-1240 — dialog pindah tab Providers netral permukaan', () => {
       }),
     );
     fireEvent.click(await screen.findByRole('tab', { name: /Kunci API/ }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Tambah Kunci' }));
+    // B-1727: tombol header tersembunyi saat daftar kosong — buka lewat CTA keadaan kosong.
+    fireEvent.click(await screen.findByRole('button', { name: 'Tambah Kunci API Pertama' }));
     const kolomSecret = (await screen.findByLabelText(/Kunci Rahasia API/)) as HTMLInputElement;
     fireEvent.change(kolomSecret, { target: { value: 'sk-rahasia-terketik' } });
 

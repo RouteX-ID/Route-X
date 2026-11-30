@@ -317,7 +317,8 @@ describe('B-1044 — penjaga lapis 1: submit ganda hanya memanggil API sekali', 
         copyWithFeedback={vi.fn(async () => {})}
       />,
     );
-    fireEvent.click(screen.getByRole('button', { name: /^Tambah Kunci$/ }));
+    // B-1727: tombol header tersembunyi saat daftar kosong — buka lewat CTA keadaan kosong.
+    fireEvent.click(screen.getByRole('button', { name: /Tambah Kunci API Pertama/ }));
     fireEvent.change(document.getElementById('cred-secret')!, {
       target: { value: 'sk-uji-rahasia' },
     });

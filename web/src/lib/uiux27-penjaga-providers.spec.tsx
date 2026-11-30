@@ -126,7 +126,13 @@ const bukaFormKunciInline = async (): Promise<HTMLInputElement> => {
     }),
   );
   fireEvent.click(await screen.findByRole('tab', { name: /Kunci API/ }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Tambah Kunci' }));
+  // B-1727: tombol header hanya tampil bila daftar tak kosong;
+  // di keadaan kosong buka lewat CTA 'Tambah Kunci API Pertama'.
+  const header = screen.queryByRole('button', { name: 'Tambah Kunci' });
+  fireEvent.click(
+    header ??
+      (await screen.findByRole('button', { name: 'Tambah Kunci API Pertama' })),
+  );
   return (await screen.findByLabelText(/Kunci Rahasia API/)) as HTMLInputElement;
 };
 

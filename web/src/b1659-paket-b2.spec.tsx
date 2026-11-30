@@ -32,12 +32,12 @@ describe('B-1659: lantai sentuh', () => {
     );
   });
 
-  it('chip kunci CLI berlantai 28px + tab Anggaran 44px', () => {
+  it('chip kunci CLI berlantai 28px + tab Anggaran 44px (B-1720: 11px ponsel)', () => {
     expect(baca('components/cli/CLIApiKeyToolbar.tsx')).toContain(
       'px-2.5 py-0.5 min-h-[28px] rounded',
     );
     const b = baca('pages/Budgets.tsx');
-    expect(b.match(/min-h-\[44px\] text-xs font-semibold rounded-t-lg/g)?.length).toBe(2);
+    expect(b.match(/min-h-\[44px\] text-\[11px\] sm:text-xs font-semibold rounded-t-lg/g)?.length).toBe(2);
   });
 });
 
