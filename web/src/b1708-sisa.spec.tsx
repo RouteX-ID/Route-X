@@ -1,0 +1,85 @@
+// Sapuan aman-paralel Agen A — pengunci sisa B-1708 (A4/A5/A6),
+// B-1712, dan sisa B-1714. Setiap asersi menyatakan pola BARU terkunci
+// pada berkas produksi dan pola LAMA sudah tiada di permukaan yang
+// menjadi lingkup butir.
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+const AKAR = resolve(__dirname);
+const baca = (rel: string) => readFileSync(resolve(AKAR, rel), 'utf8');
+const hitung = (teks: string, pola: string) => teks.split(pola).length - 1;
+
+const POLA_LANTAI = 'min-h-[44px] sm:min-h-[38px]';
+
+describe('B-1708-A4: input formulir Tambah Pengguna + Kelola Pengguna (Users.tsx) berlantai formulir', () => {
+  const src = baca('pages/Users.tsx');
+  it('tepat 5 input formulir memakai pola lantai (3 Tambah Pengguna + 2 Kelola Pengguna, ronde 1 Neon)', () => {
+    expect(hitung(src, POLA_LANTAI)).toBe(5);
+  });
+  it('input email & nama membawa kelas lengkap berpola', () => {
+    expect(
+      hitung(
+        src,
+        'w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary focus:outline-none focus:border-accent',
+      ),
+    ).toBe(2);
+  });
+  it('input kata sandi (pr-10, font-mono) membawa pola sebelum pr-10', () => {
+    expect(hitung(src, 'py-2 min-h-[44px] sm:min-h-[38px] pr-10')).toBe(2);
+  });
+  it('input "Nama tampilan baru" Kelola Pengguna (flex-1) membawa pola lantai', () => {
+    expect(
+      hitung(
+        src,
+        'flex-1 px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary focus:outline-none focus:border-accent',
+      ),
+    ).toBe(1);
+  });
+});
+
+describe('B-1708-A5: input formulir Tambah Pool Proxy Egress berlantai formulir', () => {
+  const src = baca('components/egress/CreateEgressDrawer.tsx');
+  it('tepat 4 input (nama, deskripsi, proxy URL, wilayah) memakai pola lantai', () => {
+    expect(hitung(src, POLA_LANTAI)).toBe(4);
+  });
+});
+
+describe('B-1708-A6: input formulir Tambah Parameter Runtime berlantai formulir', () => {
+  const src = baca('components/settings/CreateSettingModal.tsx');
+  it('tepat 2 input (kunci parameter, deskripsi) memakai pola lantai; textarea nilai tidak disentuh', () => {
+    expect(hitung(src, POLA_LANTAI)).toBe(2);
+  });
+});
+
+describe('B-1712: label tab utama CLI tidak membungkus dua baris', () => {
+  const src = baca('components/cli/CLIFilterToolbar.tsx');
+  it('kedua tab utama (CLI Terpasang, Katalog Lengkap) ber-whitespace-nowrap', () => {
+    expect(hitung(src, 'gap-1.5 whitespace-nowrap transition-all')).toBe(2);
+  });
+  it('grup tab dapat digulir horizontal di lebar sangat sempit (Codex P2, 320px)', () => {
+    expect(src).toContain('overflow-x-auto min-w-0');
+  });
+  it('kedua tab memakai px-2 ponsel agar muat 330px di 390px (ronde 1 Neon, terpotong 12px)', () => {
+    expect(hitung(src, 'px-2 sm:px-3 py-1.5 min-h-[44px]')).toBe(2);
+  });
+});
+
+describe('B-1714 (sisa): aria-label dialog bottom-sheet Select meneruskan ariaLabel pemicu', () => {
+  const src = baca('components/common/Select.tsx');
+  it('dialog sheet memakai ariaLabel pemicu sebagai pilihan pertama', () => {
+    expect(src).toContain("aria-label={ariaLabel || label || (placeholder !== PLACEHOLDER_BAWAAN ? placeholder : undefined) || 'Pilih opsi'}");
+  });
+  it('aria-label dialog memakai cadangan bila placeholder masih bawaan (ronde 2 Neon)', () => {
+    expect(src).not.toContain("aria-label={ariaLabel || label || placeholder || 'Pilih opsi'}");
+  });
+  it('pola lama tanpa ariaLabel sudah tiada', () => {
+    expect(src).not.toContain("aria-label={label || placeholder || 'Pilih opsi'}");
+  });
+  it('judul terlihat sheet memakai ariaLabel bila placeholder masih bawaan (ronde 1 Neon)', () => {
+    expect(src).toContain("label || (placeholder !== PLACEHOLDER_BAWAAN ? placeholder : undefined) || ariaLabel || 'Pilih Opsi'");
+  });
+  it('judul terlihat sheet tidak lagi menampilkan placeholder mentah sebagai judul', () => {
+    expect(src).not.toContain("{label || placeholder || 'Pilih Opsi'}");
+  });
+});

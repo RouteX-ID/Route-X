@@ -69,6 +69,11 @@ function sorotanBerikutnya(daftar: SelectOption[], dari: number, arah: 1 | -1): 
   return sebelum !== undefined ? sebelum : aktif[aktif.length - 1];
 }
 
+// B-1714 (ronde 1 Neon): nilai bawaan placeholder — judul terlihat
+// sheet TIDAK boleh menampilkan string mentah ini bila pemanggil
+// hanya memberi aria-label; ariaLabel dipakai sebagai cadangan judul.
+const PLACEHOLDER_BAWAAN = '-- Pilih Opsi --';
+
 interface SelectOption {
   value: string;
   label: string;
@@ -100,7 +105,7 @@ export const Select: React.FC<SelectProps> = ({
   options,
   value,
   onChange,
-  placeholder = '-- Pilih Opsi --',
+  placeholder = PLACEHOLDER_BAWAAN,
   label,
   disabled = false,
   error,
@@ -565,7 +570,7 @@ export const Select: React.FC<SelectProps> = ({
         // fitur Escape dihilangkan, Escape tidak boleh mengubah keadaan
         // apa pun, termasuk kurungan fokus sheet yang masih terbuka.
         <FocusTrap active={isOpen && isMobile} focusTrapOptions={{ clickOutsideDeactivates: true, escapeDeactivates: false }}>
-          <div className="fixed inset-0 z-50 flex items-end justify-center select-none" role="dialog" aria-modal="true" aria-label={label || placeholder || 'Pilih opsi'}>
+          <div className="fixed inset-0 z-50 flex items-end justify-center select-none" role="dialog" aria-modal="true" aria-label={ariaLabel || label || (placeholder !== PLACEHOLDER_BAWAAN ? placeholder : undefined) || 'Pilih opsi'}>
             {/* Dark blur backdrop */}
             <div
               className="fixed inset-0 bg-black/60 transition-opacity"
@@ -585,7 +590,7 @@ export const Select: React.FC<SelectProps> = ({
               <div className="flex items-center justify-between px-4 pb-3 border-b border-border-subtle">
                 <div className="flex items-center gap-2 min-w-0">
                   <span className="text-sm font-semibold text-text-primary truncate">
-                    {label || placeholder || 'Pilih Opsi'}
+                    {label || (placeholder !== PLACEHOLDER_BAWAAN ? placeholder : undefined) || ariaLabel || 'Pilih Opsi'}
                   </span>
                   {required && <span className="text-status-error text-xs">*</span>}
                 </div>

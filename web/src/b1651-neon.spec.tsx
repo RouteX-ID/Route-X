@@ -216,12 +216,15 @@ describe('B-1654/B-1655 (perilaku): RequestFilterBar', () => {
     fireEvent(window, new Event('resize'));
   });
 
-  it('ponsel 390: membuka filter Provider menampilkan bottom sheet berjudul placeholder', () => {
+  it('ponsel 390: membuka filter Provider menampilkan bottom sheet ber-aria-label eksplisit pemicu (B-1714)', () => {
     Object.defineProperty(window, 'innerWidth', { value: 390, configurable: true });
     render(<RequestFilterBar {...propsDasar} />);
     fireEvent.click(screen.getByLabelText('Filter berdasarkan penyedia upstream'));
     const dialog = screen.getByRole('dialog');
-    expect(dialog.getAttribute('aria-label')).toBe('Pilih penyedia');
+    // B-1714: dialog sheet meneruskan aria-label eksplisit pemicu
+    // ('Filter berdasarkan penyedia upstream'), bukan placeholder —
+    // asersi lama ('Pilih penyedia') mengunci perilaku cacat itu.
+    expect(dialog.getAttribute('aria-label')).toBe('Filter berdasarkan penyedia upstream');
     expect(within(dialog).getByText('Pilih penyedia')).toBeTruthy();
     expect(within(dialog).getByRole('listbox')).toBeTruthy();
   });
