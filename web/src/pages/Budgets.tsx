@@ -430,7 +430,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
       />
 
       {/* Tab Switcher Pills */}
-      <div className="flex flex-nowrap border-b border-border/80 gap-1 sm:gap-2" role="tablist">
+      <div className="flex flex-nowrap overflow-x-auto border-b border-border/80 gap-1 sm:gap-2" role="tablist">
         <button
           type="button"
           role="tab"

@@ -145,6 +145,27 @@ describe('B-1727+B-1728: CredentialsTab saat daftar kosong', () => {
       screen.getByRole('button', { name: 'Tambah Kunci API Pertama' }),
     ).toBeInTheDocument();
   });
+  it('saat gagalMuat: tombol header tetap tampil sebagai satu-satunya jalan tambah (Codex P2)', () => {
+    render(
+      <CredentialsTab
+        selectedProvider={PROVIDER}
+        credentials={[]}
+        oauthSessions={[]}
+        gagalMuat
+        handleToggleKey={vi.fn()}
+        handleDeleteKey={vi.fn()}
+        loadProviderDetails={vi.fn(async () => {})}
+        toast={{ success: vi.fn(), error: vi.fn(), info: vi.fn() }}
+        confirmModal={vi.fn(async () => true)}
+        api={apiStub}
+        copyWithFeedback={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Tambah Kunci' })).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Tambah Kunci API Pertama' }),
+    ).not.toBeInTheDocument();
+  });
   it('kotak keadaan kosong p-3 sm:p-5', () => {
     expect(baca('components/providers/CredentialsTab.tsx')).toContain(
       'p-3 sm:p-5 rounded-xl border border-dashed',
@@ -180,8 +201,8 @@ describe('B-1732: aria-label hapus penyedia', () => {
 
 describe('B-1720: tab-bar Anggaran satu baris di 390px', () => {
   const src = baca('pages/Budgets.tsx');
-  it('wadah tanpa wrap; kedua tab 11px ponsel + px-2 + nowrap + ikon shrink-0', () => {
-    expect(src).toContain('flex flex-nowrap border-b border-border/80 gap-1 sm:gap-2');
+  it('wadah tanpa wrap + dapat digulir di lebar sangat sempit; kedua tab 11px ponsel + px-2 + nowrap + ikon shrink-0', () => {
+    expect(src).toContain('flex flex-nowrap overflow-x-auto border-b border-border/80 gap-1 sm:gap-2');
     expect(hitung(src, 'text-[11px] sm:text-xs')).toBe(2);
     expect(hitung(src, 'px-2 sm:px-4')).toBe(2);
     expect(hitung(src, 'whitespace-nowrap')).toBe(2);

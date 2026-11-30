@@ -554,7 +554,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
           <KeyRound className="w-3.5 h-3.5 text-accent-text flex-shrink-0" />
           <span className="truncate">Kredensial & Pool Akun · AES-256-GCM</span>
         </span>
-        {!isAddingKeyInline && (directCredentials.length > 0 || oauthSessions.length > 0) && (
+        {!isAddingKeyInline && (gagalMuat || directCredentials.length > 0 || oauthSessions.length > 0) && (
           <button
             type="button"
             onClick={() => {
