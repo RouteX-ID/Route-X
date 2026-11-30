@@ -821,4 +821,10 @@ describe('Select — prioritas aria-label & judul sheet mobile (B-1714, ronde 1 
     expect(dialog.getAttribute('aria-label')).toBe('Pilih penyedia');
     periksaJudul(dialog, 'Pilih penyedia');
   });
+
+  it('(e) tanpa aria-label/label/placeholder kustom: dialog memakai cadangan, bukan placeholder bawaan', () => {
+    const dialog = bukaSheet({});
+    expect(dialog.getAttribute('aria-label')).toBe('Pilih opsi');
+    periksaJudul(dialog, 'Pilih Opsi');
+  });
 });

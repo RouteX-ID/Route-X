@@ -68,7 +68,10 @@ describe('B-1712: label tab utama CLI tidak membungkus dua baris', () => {
 describe('B-1714 (sisa): aria-label dialog bottom-sheet Select meneruskan ariaLabel pemicu', () => {
   const src = baca('components/common/Select.tsx');
   it('dialog sheet memakai ariaLabel pemicu sebagai pilihan pertama', () => {
-    expect(src).toContain("aria-label={ariaLabel || label || placeholder || 'Pilih opsi'}");
+    expect(src).toContain("aria-label={ariaLabel || label || (placeholder !== PLACEHOLDER_BAWAAN ? placeholder : undefined) || 'Pilih opsi'}");
+  });
+  it('aria-label dialog memakai cadangan bila placeholder masih bawaan (ronde 2 Neon)', () => {
+    expect(src).not.toContain("aria-label={ariaLabel || label || placeholder || 'Pilih opsi'}");
   });
   it('pola lama tanpa ariaLabel sudah tiada', () => {
     expect(src).not.toContain("aria-label={label || placeholder || 'Pilih opsi'}");
