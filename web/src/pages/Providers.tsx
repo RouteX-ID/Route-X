@@ -1064,7 +1064,7 @@ export const Providers: React.FC = () => {
               >
                 <Sliders className="w-3.5 h-3.5 flex-shrink-0" aria-hidden="true" />
                 <span className="truncate">
-                  <span className="sm:inline hidden">Pengaturan & Proxy</span>
+                  <span className="sm:inline hidden">Pengaturan & Proksi</span>
                   <span className="sm:hidden inline">Setelan</span>
                 </span>
               </button>

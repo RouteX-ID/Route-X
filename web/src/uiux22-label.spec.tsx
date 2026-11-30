@@ -62,15 +62,18 @@ describe('B-1103: nama bawaan kredensial "Primary API Key" menjadi "Kunci API Ut
 
   it('penjaga: 4 situs "Kunci API Utama" di CredentialsTab TIDAK disentuh', () => {
     const kred = baca('components/providers/CredentialsTab.tsx');
-    // 4 bawaan (:106, :220, :403, :480) + 1 placeholder (:609) = 5
-    // situs asli B-1103 — kelimanya TIDAK disentuh. DIPERBARUI
-    // B-1236 (Putaran #27): sempat 6 saat definisi formKotor form
-    // kunci inline membandingkan label ke literal ini, lalu
-    // perbaikan presisi B-1236 mengganti pembanding itu dengan
-    // potret label saat form dibuka (label awal berkredensial
-    // adalah 'Akun Cadangan #N', bukan literal ini) — situs
-    // pembanding hilang dan total kembali 5.
-    expect(kred.match(/Kunci API Utama/g)?.length).toBe(5);
+    // 3 bawaan (:116 useState awal, :307 resetInlineForm, :502
+    // cadangan handleCreateKey) + 1 placeholder (:702) = 4 situs —
+    // keempatnya TIDAK disentuh. DIPERBARUI B-1236 (Putaran #27):
+    // sempat 6 saat definisi formKotor membandingkan label ke
+    // literal ini, lalu perbaikan presisi B-1236 mengganti pembanding
+    // itu dengan potret label saat form dibuka — situs pembanding
+    // hilang dan total kembali 5. DIPERBARUI B-1727 (ronde 1 Neon
+    // PR #42): situs ke-5 (salinan init label di onClick tombol
+    // header) DILEBUR ke resetInlineForm agar pembuka form inline
+    // hanya punya SATU jalur init — literal dan perilakunya sama,
+    // total menjadi 4 dengan sengaja, bukan karena string diubah.
+    expect(kred.match(/Kunci API Utama/g)?.length).toBe(4);
   });
 });
 

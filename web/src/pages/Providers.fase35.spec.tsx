@@ -143,9 +143,9 @@ const isiFormulirDenganPool = async (dalam: ReturnType<typeof within>) => {
     target: { value: 'sk-w22-secret' },
   });
   // B-812: trigger Select egress kini bernama aksesibel dari label
-  // pasangannya ("Jalur Keluar / Proxy Egress (Opsional)") lewat
+  // pasangannya ("Jalur Keluar / Proksi Egress (Opsional)") lewat
   // htmlFor+id — bukan lagi dari teks nilai tampil "Ikuti Provider".
-  fireEvent.click(dalamForm.getByRole('button', { name: /Jalur Keluar \/ Proxy Egress/ }));
+  fireEvent.click(dalamForm.getByRole('button', { name: /Jalur Keluar \/ Proksi Egress/ }));
   fireEvent.click(await dalamForm.findByText(/Relay-W22-Basi \(SOCKS5\)/));
   return { form: form as HTMLElement, dalamForm };
 };

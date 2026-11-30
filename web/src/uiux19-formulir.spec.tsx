@@ -165,7 +165,7 @@ describe('B-1043 — SettingsTab provider: validasi klien + galat inline', () =>
       target: { value: '' },
     });
     fireEvent.submit(container.querySelector('form')!);
-    const galat = await screen.findByText('Nama tampilan provider wajib diisi.');
+    const galat = await screen.findByText('Nama tampilan penyedia wajib diisi.');
     expect(update).not.toHaveBeenCalled();
     const input = document.getElementById('provider-settings-display-name')!;
     expect(input).toHaveAttribute('aria-describedby', galat.id);
@@ -317,7 +317,8 @@ describe('B-1044 — penjaga lapis 1: submit ganda hanya memanggil API sekali', 
         copyWithFeedback={vi.fn(async () => {})}
       />,
     );
-    fireEvent.click(screen.getByRole('button', { name: /^Tambah Kunci$/ }));
+    // B-1727: tombol header tersembunyi saat daftar kosong — buka lewat CTA keadaan kosong.
+    fireEvent.click(screen.getByRole('button', { name: /Tambah Kunci API Pertama/ }));
     fireEvent.change(document.getElementById('cred-secret')!, {
       target: { value: 'sk-uji-rahasia' },
     });

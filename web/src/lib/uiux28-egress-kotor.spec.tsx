@@ -70,12 +70,17 @@ const renderTab = (onKotorChange: Mock<(kotor: boolean) => void>, credentials: C
   );
 
 const bukaFormInline = async () => {
-  fireEvent.click(screen.getByRole('button', { name: /^Tambah Kunci$/ }));
+  // B-1727: tombol header hanya tampil bila daftar tak kosong;
+  // di keadaan kosong buka lewat CTA 'Tambah Kunci API Pertama'.
+  const header = screen.queryByRole('button', { name: 'Tambah Kunci' });
+  fireEvent.click(
+    header ?? screen.getByRole('button', { name: 'Tambah Kunci API Pertama' }),
+  );
   await screen.findByLabelText(/Kunci Rahasia API/);
 };
 
 const pilihPoolAlpha = async () => {
-  fireEvent.click(screen.getByLabelText(/Jalur Keluar \/ Proxy Egress/));
+  fireEvent.click(screen.getByLabelText(/Jalur Keluar \/ Proksi Egress/));
   fireEvent.click(await screen.findByRole('option', { name: /Pool Alpha/ }));
 };
 
@@ -135,7 +140,7 @@ describe('CredentialsTab — formKotor menghitung inlineEgressPoolId (B-1244)', 
     await waitFor(() => expect(kotorTerakhir(onKotorChange)).toBe(true));
 
     // Kembalikan ke pilihan bawaan (nilai '').
-    fireEvent.click(screen.getByLabelText(/Jalur Keluar \/ Proxy Egress/));
+    fireEvent.click(screen.getByLabelText(/Jalur Keluar \/ Proksi Egress/));
     fireEvent.click(
       await screen.findByRole('option', { name: /Ikuti Penyedia \/ Langsung/ }),
     );

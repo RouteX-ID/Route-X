@@ -60,11 +60,11 @@ describe('B-1684: lantai tinggi tombol strategi rotasi + sub-tab autentikasi', (
     );
   });
 
-  it('kedua sub-tab mode autentikasi berlantai yang sama, pb-1.5 lama tiada', () => {
+  it('kedua sub-tab mode autentikasi berlantai 44px ponsel / 30px desktop (ronde 1 Neon PR #42), pb-1.5 lama tiada', () => {
     expect(
       hitung(
         kredensial,
-        'min-h-[44px] sm:min-h-[28px] font-medium transition-colors flex items-center gap-1',
+        'min-h-[44px] sm:min-h-[30px] font-medium transition-colors flex items-center gap-1',
       ),
     ).toBe(2);
     expect(kredensial).not.toContain(

@@ -128,7 +128,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
     try {
       await copyTextToClipboard(text);
       setIsCopied(true);
-      toast.success('URL proxy berhasil disalin.', 'Disalin');
+      toast.success('URL proksi berhasil disalin.', 'Disalin');
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
       copyTimerRef.current = setTimeout(() => setIsCopied(false), 2000);
     } catch (err: unknown) {
@@ -203,7 +203,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
     setProgressMsg('Menghubungi Deno Deploy API…');
 
     try {
-      setProgressMsg('Mengunggah skrip streaming proxy ke Deno Edge…');
+      setProgressMsg('Mengunggah skrip streaming proksi ke Deno Edge…');
       const res = await api.egress.provisionDeno({
         access_token: denoToken.trim(),
         project_name: denoProjectName.trim() || undefined,
@@ -247,17 +247,17 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
               <span>{successResult.provider} Berhasil Dikonfigurasi!</span>
             </div>
             <p className="text-xs text-emerald-400/90 leading-relaxed">
-              Jalur proxy egress baru dengan nama <strong>{successResult.name}</strong> telah aktif dan tersimpan terenkripsi di Route-X.
+              Jalur proksi egress baru dengan nama <strong>{successResult.name}</strong> telah aktif dan tersimpan terenkripsi di Route-X.
               {successResult.alreadyExist && ' (Menggunakan AI Gateway yang sudah terdaftar di Cloudflare Anda).'}
             </p>
           </div>
 
-          <div className="p-4 bg-bg-surface-2 border border-border rounded-nav space-y-2">
+          <div className="p-3 sm:p-5 bg-bg-surface-2/40 border border-border rounded-nav space-y-2">
             {/* B-940: judul keluaran, BUKAN <label> — <code> di bawah
                 bukan elemen labelable, jadi htmlFor semu; <span>
                 berkelas identik (pola B-831). */}
             <span className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">
-              URL Endpoint Proxy:
+              URL Endpoint Proksi:
             </span>
             <div className="flex items-center gap-2">
               <code id="cloud-success-url" className="flex-1 px-3 py-2 bg-bg-surface-1 border border-border rounded text-xs text-accent-text font-mono break-all select-all">
@@ -274,13 +274,13 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
             </div>
           </div>
 
-          <div className="p-4 bg-bg-surface-1 border border-border rounded-nav text-xs text-text-muted space-y-2">
+          <div className="p-3 sm:p-5 bg-bg-surface-1/40 border border-border rounded-nav text-xs text-text-muted space-y-2">
             {/* B-865: judul seksi di dalam Drawer (judul dialog h2) = h3. */}
             <h3 className="font-semibold text-text-primary flex items-center gap-1.5">
               <Sparkles className="w-4 h-4 text-accent-text" /> Langkah Selanjutnya:
             </h3>
             <p>
-              Buka menu <strong>AI Providers</strong>, ubah provider yang Anda inginkan (misal OpenAI atau Anthropic), lalu pilih <strong>{successResult.name}</strong> pada kolom <em>Jalur Egress Outbound</em>.
+              Buka menu <strong>Penyedia</strong>, ubah penyedia yang Anda inginkan (misal OpenAI atau Anthropic), lalu pilih <strong>{successResult.name}</strong> pada kolom <em>Jalur Egress Outbound</em>.
             </p>
           </div>
 
@@ -466,7 +466,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
                 </div>
               </div>
 
-              <div className="p-3 bg-bg-surface-1 border border-border rounded-nav space-y-2">
+              <div className="p-3 sm:p-5 bg-bg-surface-1/40 border border-border rounded-nav space-y-2">
                 <Checkbox
                   id="cf-cache"
                   label="Aktifkan Edge Cache"
@@ -557,7 +557,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label htmlFor="deno-project-name" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">
-                    Nama Project Deno
+                    Nama Proyek Deno
                   </label>
                   <input
                     id="deno-project-name"

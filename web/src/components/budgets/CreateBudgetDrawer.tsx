@@ -129,10 +129,10 @@ export const CreateBudgetDrawer: React.FC<CreateBudgetDrawerProps> = ({
       title="Alokasi Anggaran Moneter Baru"
       footer={
         <>
-          <Button variant="ghost" onClick={handleClose} className="min-h-[44px] sm:min-h-[36px]">
+          <Button variant="ghost" onClick={handleClose} className="min-h-[44px] sm:min-h-[38px]">
             Batal
           </Button>
-          <Button variant="primary" type="submit" form="create-budget-form" disabled={simpanTerkunci || mengirim} isLoading={mengirim} className="min-h-[44px] sm:min-h-[36px]">
+          <Button variant="primary" type="submit" form="create-budget-form" disabled={simpanTerkunci || mengirim} isLoading={mengirim} className="min-h-[44px] sm:min-h-[38px]">
             Simpan Anggaran
           </Button>
         </>
@@ -363,8 +363,8 @@ export const CreateBudgetDrawer: React.FC<CreateBudgetDrawerProps> = ({
         {/* Batas Maksimal & Ambang Peringatan */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label htmlFor="budget-batas-usd" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5 flex items-center gap-1">
-              <DollarSign className="w-3.5 h-3.5 text-accent-text" aria-hidden="true" />
+            <label htmlFor="budget-batas-usd" className="text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5 flex items-center gap-1">
+              <DollarSign className="w-3.5 h-3.5 shrink-0 text-accent-text" aria-hidden="true" />
               <span>Batas Maksimal (USD) *</span>
             </label>
             <input
@@ -386,8 +386,8 @@ export const CreateBudgetDrawer: React.FC<CreateBudgetDrawerProps> = ({
             )}
           </div>
           <div>
-            <label htmlFor="budget-ambang" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5 flex items-center gap-1">
-              <ShieldAlert className="w-3.5 h-3.5 text-amber-400" aria-hidden="true" />
+            <label htmlFor="budget-ambang" className="text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5 flex items-center gap-1">
+              <ShieldAlert className="w-3.5 h-3.5 shrink-0 text-amber-400" aria-hidden="true" />
               <span>Ambang Peringatan (%) *</span>
             </label>
             <input
@@ -420,7 +420,7 @@ export const CreateBudgetDrawer: React.FC<CreateBudgetDrawerProps> = ({
             value={formData.action}
             onChange={(val) => setFormData({ ...formData, action: val })}
             options={[
-              { value: 'block', label: 'Blokir Permintaan (429 Terlalu Banyak Permintaan)', description: 'Tolak permintaan baru jika batas tercapai' },
+              { value: 'block', label: 'Blokir Permintaan (HTTP 429)', description: 'Tolak permintaan baru jika batas tercapai' },
               { value: 'warn', label: 'Peringatan Saja (Catat Log)', description: 'Izinkan inferensi tapi tandai pelanggaran di log audit' },
             ]}
           />

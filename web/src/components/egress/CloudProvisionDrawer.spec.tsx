@@ -222,7 +222,7 @@ describe('CloudProvisionDrawer — sakelar mata bernama aksesibel (B-857)', () =
 });
 
 describe('CloudProvisionDrawer — judul URL hasil bukan label ke <code> (B-940)', () => {
-  it('tampilan sukses: "URL Endpoint Proxy:" adalah <span>, bukan <label htmlFor> ke elemen code bukan-labelable', async () => {
+  it('tampilan sukses: "URL Endpoint Proksi:" adalah <span>, bukan <label htmlFor> ke elemen code bukan-labelable', async () => {
     vi.mocked(api.egress.provisionCloudflare).mockResolvedValue({
       pool: { name: 'Pool Uji' } as EgressPool,
       provider_type: 'cloudflare-ai-gateway',
@@ -232,7 +232,7 @@ describe('CloudProvisionDrawer — judul URL hasil bukan label ke <code> (B-940)
     fireEvent.change(fieldById('cf-account-id'), { target: { value: 'akun-123' } });
     fireEvent.change(fieldById('cf-api-token'), { target: { value: 'token-123' } });
     fireEvent.submit(formAktif());
-    const judul = await screen.findByText('URL Endpoint Proxy:');
+    const judul = await screen.findByText('URL Endpoint Proksi:');
     expect(judul.tagName).not.toBe('LABEL');
     expect(judul.tagName).toBe('SPAN');
     expect(document.querySelector('label[for="cloud-success-url"]')).toBeNull();

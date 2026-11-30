@@ -98,10 +98,10 @@ export const CreateRateLimitDrawer: React.FC<CreateRateLimitDrawerProps> = ({
       title="Tambah Aturan Batas Laju Baru"
       footer={
         <>
-          <Button variant="ghost" type="button" onClick={handleClose} className="min-h-[44px] sm:min-h-[36px]">
+          <Button variant="ghost" type="button" onClick={handleClose} className="min-h-[44px] sm:min-h-[38px]">
             Batal
           </Button>
-          <Button variant="primary" type="submit" form="create-rate-limit-form" disabled={simpanTerkunci || mengirim} isLoading={mengirim} className="min-h-[44px] sm:min-h-[36px]">
+          <Button variant="primary" type="submit" form="create-rate-limit-form" disabled={simpanTerkunci || mengirim} isLoading={mengirim} className="min-h-[44px] sm:min-h-[38px]">
             Simpan Batas Laju
           </Button>
         </>
@@ -200,7 +200,7 @@ export const CreateRateLimitDrawer: React.FC<CreateRateLimitDrawerProps> = ({
             options={[
               { value: 'api_key', label: 'Per Kunci API (Disarankan)', description: 'Terapkan batas ke Kunci API tertentu' },
               { value: 'ip', label: 'Per Alamat IP Klien', description: 'Terapkan batas ke alamat IPv4/IPv6 asal' },
-              { value: 'global', label: 'Gateway Global', description: 'Terapkan ke seluruh gateway secara agregat' },
+              { value: 'global', label: 'Gateway Global', description: 'Berlaku agregat untuk seluruh gateway' },
             ]}
           />
         </div>
@@ -278,8 +278,8 @@ export const CreateRateLimitDrawer: React.FC<CreateRateLimitDrawerProps> = ({
         {/* Nilai Batas Laju RPM / TPM / RPS */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
-            <label htmlFor="rate-limit-rpm" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5 flex items-center gap-1">
-              <Gauge className="w-3.5 h-3.5 text-accent-text" aria-hidden="true" />
+            <label htmlFor="rate-limit-rpm" className="text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5 flex items-center gap-1">
+              <Gauge className="w-3.5 h-3.5 shrink-0 text-accent-text" aria-hidden="true" />
               <span>Permintaan / Menit (RPM)</span>
             </label>
             <input
@@ -296,8 +296,8 @@ export const CreateRateLimitDrawer: React.FC<CreateRateLimitDrawerProps> = ({
             />
           </div>
           <div>
-            <label htmlFor="rate-limit-tpm" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5 flex items-center gap-1">
-              <Activity className="w-3.5 h-3.5 text-sky-400" aria-hidden="true" />
+            <label htmlFor="rate-limit-tpm" className="text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5 flex items-center gap-1">
+              <Activity className="w-3.5 h-3.5 shrink-0 text-sky-400" aria-hidden="true" />
               <span>Token / Menit (TPM)</span>
             </label>
             <input
@@ -314,8 +314,8 @@ export const CreateRateLimitDrawer: React.FC<CreateRateLimitDrawerProps> = ({
             />
           </div>
           <div>
-            <label htmlFor="rate-limit-rps" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5 flex items-center gap-1">
-              <Zap className="w-3.5 h-3.5 text-amber-400" aria-hidden="true" />
+            <label htmlFor="rate-limit-rps" className="text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5 flex items-center gap-1">
+              <Zap className="w-3.5 h-3.5 shrink-0 text-amber-400" aria-hidden="true" />
               <span>Permintaan / Detik (Burst RPS)</span>
             </label>
             <input

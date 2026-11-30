@@ -240,7 +240,8 @@ describe('B-1114: opsi blokir anggaran berbahasa Indonesia', () => {
     const src = baca('components/budgets/CreateBudgetDrawer.tsx');
     expect(src).not.toContain('Blokir Permintaan (429 Too Many Requests)');
     expect(src).not.toContain('Tolak request baru jika limit tercapai');
-    expect(src).toContain('Blokir Permintaan (429 Terlalu Banyak Permintaan)');
+    // B-1718: label dipersingkat agar tidak terpotong elipsis di pemicu Select.
+    expect(src).toContain('Blokir Permintaan (HTTP 429)');
     expect(src).toContain('Tolak permintaan baru jika batas tercapai');
     // Tetangga sudah Indonesia — tidak berubah.
     expect(src).toContain('Peringatan Saja (Catat Log)');
@@ -259,7 +260,7 @@ describe('B-1114: opsi blokir anggaran berbahasa Indonesia', () => {
       </ToastProvider>,
     );
     expect(
-      screen.getByText('Blokir Permintaan (429 Terlalu Banyak Permintaan)'),
+      screen.getByText('Blokir Permintaan (HTTP 429)'),
     ).toBeInTheDocument();
     // Buka dropdown tindakan pelanggaran → deskripsi opsi tampil.
     // (Pemicu Select bernama dari labelnya, nilainya tampil sebagai teks.)

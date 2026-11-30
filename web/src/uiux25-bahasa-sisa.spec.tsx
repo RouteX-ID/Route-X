@@ -215,7 +215,8 @@ describe('B-1217: banner dan toast OAuth berbahasa Indonesia', () => {
         copyWithFeedback={vi.fn()}
       />,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Hubungkan Akun Google' }));
+    // B-1727: tombol header tersembunyi saat daftar kosong — buka lewat CTA keadaan kosong.
+    fireEvent.click(screen.getByRole('button', { name: 'Hubungkan Akun Google Pertama' }));
     expect(screen.getByText('Mesin Pertukaran Token OAuth')).toBeInTheDocument();
     expect(screen.queryByText('OAuth Token Exchange Engine')).not.toBeInTheDocument();
   });

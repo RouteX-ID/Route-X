@@ -217,10 +217,10 @@ describe('B-1159: keluarga "Edit" menjadi "Ubah" (6 situs)', () => {
     expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
   });
 
-  it('CloudProvisionDrawer: prosa "edit provider" hilang, "ubah provider" tampil', () => {
+  it('CloudProvisionDrawer: prosa "edit provider" hilang, "ubah penyedia" tampil (B-1731)', () => {
     const src = baca('components/egress/CloudProvisionDrawer.tsx');
     expect(src).not.toContain('edit provider yang Anda inginkan');
-    expect(src).toContain('ubah provider yang Anda inginkan');
+    expect(src).toContain('ubah penyedia yang Anda inginkan');
   });
 });
 

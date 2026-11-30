@@ -28,7 +28,7 @@ export interface SettingsTabProps {
   handleDeleteProvider: (provider: Provider) => void | Promise<void>;
   // B-1072 (Putaran #20 K-02): provider yang sedang dihapus
   // (konfirmasi/DELETE berjalan) — diteruskan induk (Providers)
-  // yang memiliki handler-nya; tombol Hapus provider nonaktif
+  // yang memiliki handler-nya; tombol Hapus penyedia nonaktif
   // selama pending, mengikuti pola selectingProxyPresetId.
   deletingProviderId?: string | null;
   loadData: () => Promise<void>;
@@ -116,7 +116,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
     // memanggil API sama sekali, sama seperti modal buat provider.
     const namaTampilan = configForm.display_name.trim();
     const baseUrl = configForm.base_url.trim();
-    const galatNama = namaTampilan ? null : 'Nama tampilan provider wajib diisi.';
+    const galatNama = namaTampilan ? null : 'Nama tampilan penyedia wajib diisi.';
     let galatUrl: string | null = null;
     if (!baseUrl) {
       galatUrl = 'Base URL endpoint wajib diisi.';
@@ -163,8 +163,8 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
       await api.providers.update(selectedProvider.id, { system_as_user: berikut });
       toast.success(
         berikut
-          ? 'Mitigasi system-sebagai-user diaktifkan untuk provider ini'
-          : 'Mitigasi system-sebagai-user dimatikan untuk provider ini',
+          ? 'Mitigasi system-sebagai-user diaktifkan untuk penyedia ini'
+          : 'Mitigasi system-sebagai-user dimatikan untuk penyedia ini',
         'Mitigasi Diubah'
       );
       await loadData();
@@ -206,7 +206,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                 }}
                 aria-invalid={galatNamaTampilan ? true : undefined}
                 aria-describedby={galatNamaTampilan ? 'provider-settings-display-name-galat' : undefined}
-                className="w-full px-2.5 py-1.5 text-xs bg-bg-surface border border-border rounded-lg text-text-primary outline-none focus:border-accent"
+                className="w-full px-2.5 py-1.5 min-h-[44px] sm:min-h-[38px] text-xs bg-bg-surface border border-border rounded-lg text-text-primary outline-none focus:border-accent"
               />
               {galatNamaTampilan && (
                 <GalatField id="provider-settings-display-name-galat" className="text-[11px] text-status-error mt-1">
@@ -226,7 +226,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                 }}
                 aria-invalid={galatBaseUrl ? true : undefined}
                 aria-describedby={galatBaseUrl ? 'provider-settings-base-url-galat' : undefined}
-                className="w-full px-2.5 py-1.5 text-xs bg-bg-surface border border-border rounded-lg text-text-primary font-mono outline-none focus:border-accent"
+                className="w-full px-2.5 py-1.5 min-h-[44px] sm:min-h-[38px] text-xs bg-bg-surface border border-border rounded-lg text-text-primary font-mono outline-none focus:border-accent"
               />
               {galatBaseUrl && (
                 <GalatField id="provider-settings-base-url-galat" className="text-[11px] text-status-error mt-1">
@@ -243,7 +243,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                 onChange={(n) => setConfigForm({ ...configForm, priority: n })}
                 min={0}
                 max={100000}
-                className="w-full px-2.5 py-1.5 text-xs bg-bg-surface border border-border rounded-lg text-text-primary font-mono outline-none focus:border-accent"
+                className="w-full px-2.5 py-1.5 min-h-[44px] sm:min-h-[38px] text-xs bg-bg-surface border border-border rounded-lg text-text-primary font-mono outline-none focus:border-accent"
               />
             </div>
             <div>
@@ -254,7 +254,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                 value={configForm.weight}
                 onChange={(n) => setConfigForm({ ...configForm, weight: n })}
                 min={1}
-                className="w-full px-2.5 py-1.5 text-xs bg-bg-surface border border-border rounded-lg text-text-primary font-mono outline-none focus:border-accent"
+                className="w-full px-2.5 py-1.5 min-h-[44px] sm:min-h-[38px] text-xs bg-bg-surface border border-border rounded-lg text-text-primary font-mono outline-none focus:border-accent"
               />
             </div>
           </div>
@@ -280,7 +280,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
               <p className="text-[11px] text-text-muted mt-0.5">
                 Khusus permukaan Antigravity: Code Assist menolak (429) isi instruksi agen pada peran system,
                 jadi system prompt klien diteruskan sebagai pesan user pertama menggantikan systemInstruction.
-                Provider Google biasa tidak terpengaruh oleh sakelar ini.
+                Penyedia Google biasa tidak terpengaruh oleh sakelar ini.
               </p>
             </div>
             <Toggle
@@ -401,7 +401,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
               type="button"
               onClick={() => selectedProvider && handleDeleteProvider(selectedProvider)}
               disabled={deletingProviderId === selectedProvider?.id}
-              aria-label="Hapus provider"
+              aria-label="Hapus penyedia"
               className="p-1.5 min-w-[44px] min-h-[44px] sm:min-w-[28px] sm:min-h-[28px] inline-flex items-center justify-center rounded-md bg-red-500/15 text-red-400 border border-red-500/30 hover:bg-red-500/25 transition-colors cursor-pointer flex-shrink-0 focus:outline-none focus-visible:ring-1 focus-visible:ring-red-500 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />

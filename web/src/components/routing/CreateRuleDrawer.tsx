@@ -283,7 +283,7 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
           <span className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">
             Pilih Mode Perutean
           </span>
-          <div className="grid grid-cols-2 gap-1.5 p-1 bg-bg-surface-2 border border-border rounded-xl">
+          <div className="grid grid-cols-2 gap-1.5 p-1 bg-bg-surface-2/40 border border-border rounded-xl">
             <button
               type="button"
               aria-pressed={mode === 'model_only'}
@@ -334,7 +334,7 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
                 placeholder={mode === 'model_only' ? 'direct-gpt4o' : 'combo-gpt4o'}
                 value={newRule.name}
                 onChange={(e) => setNewRule({ ...newRule, name: e.target.value })}
-                className="w-full px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-text-primary text-xs placeholder:text-text-muted focus:outline-none focus:border-accent transition-colors"
+                className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary text-xs placeholder:text-text-muted focus:outline-none focus:border-accent transition-colors"
               />
               <span id="create-rule-nama-hint" className="text-[11px] text-text-muted mt-0.5 block">
                 Kosongkan untuk nama otomatis berdasarkan mode &amp; model.
@@ -350,7 +350,7 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
                 placeholder="Catatan tujuan aturan…"
                 value={newRule.description}
                 onChange={(e) => setNewRule({ ...newRule, description: e.target.value })}
-                className="w-full px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-text-primary text-xs placeholder:text-text-muted focus:outline-none focus:border-accent transition-colors"
+                className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary text-xs placeholder:text-text-muted focus:outline-none focus:border-accent transition-colors"
               />
             </div>
           </div>
@@ -466,7 +466,7 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
                     onChange={(n) => setNewRule({ ...newRule, max_attempts: n })}
                     min={1}
                     max={10}
-                    className="w-full px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono text-xs focus:outline-none focus:border-accent transition-colors"
+                    className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono text-xs focus:outline-none focus:border-accent transition-colors"
                   />
                 </div>
                 <div>
@@ -479,7 +479,7 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
                     value={newRule.backoff_ms}
                     onChange={(n) => setNewRule({ ...newRule, backoff_ms: n })}
                     min={0}
-                    className="w-full px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono text-xs focus:outline-none focus:border-accent transition-colors"
+                    className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono text-xs focus:outline-none focus:border-accent transition-colors"
                   />
                 </div>
                 <div>
@@ -492,7 +492,7 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
                     value={newRule.priority}
                     onChange={(n) => setNewRule({ ...newRule, priority: n })}
                     min={0}
-                    className="w-full px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono text-xs focus:outline-none focus:border-accent transition-colors"
+                    className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono text-xs focus:outline-none focus:border-accent transition-colors"
                   />
                 </div>
                 <div>
@@ -505,7 +505,7 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
                     value={newRule.failure_threshold}
                     onChange={(n) => setNewRule({ ...newRule, failure_threshold: n })}
                     min={1}
-                    className="w-full px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono text-xs focus:outline-none focus:border-accent transition-colors"
+                    className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono text-xs focus:outline-none focus:border-accent transition-colors"
                   />
                 </div>
               </div>

@@ -109,7 +109,7 @@
    besar untuk bilah pencarian/filter (arahan Arpay 22 Nov 2026).
    Input isian formulir TIDAK dikecualikan: anti-zoom iOS + korpus
    placeholder terkunci (W10/W11) tetap berlaku di sana. */
-@media (max-width: 768px) {
+@media (max-width: 767px) {
   input[type="text"]:not(.input-ringkas),
   input[type="password"]:not(.input-ringkas),
   input[type="email"]:not(.input-ringkas),
