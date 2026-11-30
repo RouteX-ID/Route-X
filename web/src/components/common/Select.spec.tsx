@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import { Select } from './Select';
 import { Drawer } from './Drawer';
 
@@ -764,5 +764,61 @@ describe('Select — navigasi melewati disabled & activedescendant valid (B-1517
     fireEvent.change(input, { target: { value: 'alp' } });
     expect(input.getAttribute('aria-activedescendant')).toBe('select-saring-opt-1');
     expect(document.getElementById('select-saring-opt-1')).not.toBeNull();
+  });
+});
+
+// B-1714 (ronde 1 Neon): rantai prioritas aria-label dialog sheet
+// mobile (ariaLabel > label > placeholder > 'Pilih opsi') dan judul
+// terlihat header sheet — pemanggil yang hanya memberi aria-label
+// TIDAK boleh menampilkan placeholder mentah '-- Pilih Opsi --'.
+describe('Select — prioritas aria-label & judul sheet mobile (B-1714, ronde 1 Neon)', () => {
+  beforeEach(() => {
+    aturLebarJendela(375);
+  });
+
+  afterEach(() => {
+    aturLebarJendela(1024);
+  });
+
+  function bukaSheet(props: Record<string, unknown>) {
+    render(<Select options={OPSI} value="" onChange={vi.fn()} {...props} />);
+    const teksPemicu = (props.placeholder as string) || '-- Pilih Opsi --';
+    const tombol = screen.getByText(teksPemicu).closest('button');
+    expect(tombol).not.toBeNull();
+    fireEvent.click(tombol!);
+    return screen.getByRole('dialog');
+  }
+
+  function periksaJudul(dialog: HTMLElement, judul: string) {
+    expect(within(dialog).getByText(judul)).toBeInTheDocument();
+    expect(dialog.textContent).not.toContain('-- Pilih Opsi --');
+  }
+
+  it('(a) aria-label + label + placeholder: dialog memakai aria-label, judul memakai label', () => {
+    const dialog = bukaSheet({
+      placeholder: 'Pilih kategori',
+      label: 'Kategori',
+      'aria-label': 'Filter kategori alat CLI',
+    });
+    expect(dialog.getAttribute('aria-label')).toBe('Filter kategori alat CLI');
+    periksaJudul(dialog, 'Kategori');
+  });
+
+  it('(b) label + placeholder tanpa aria-label: dialog & judul memakai label', () => {
+    const dialog = bukaSheet({ placeholder: 'Pilih Jalur', label: 'Jalur' });
+    expect(dialog.getAttribute('aria-label')).toBe('Jalur');
+    periksaJudul(dialog, 'Jalur');
+  });
+
+  it('(c) hanya aria-label tanpa label: dialog & judul memakai aria-label, bukan placeholder bawaan', () => {
+    const dialog = bukaSheet({ 'aria-label': 'Peran pengguna' });
+    expect(dialog.getAttribute('aria-label')).toBe('Peran pengguna');
+    periksaJudul(dialog, 'Peran pengguna');
+  });
+
+  it('(d) hanya placeholder kustom: dialog & judul memakai placeholder kustom', () => {
+    const dialog = bukaSheet({ placeholder: 'Pilih penyedia' });
+    expect(dialog.getAttribute('aria-label')).toBe('Pilih penyedia');
+    periksaJudul(dialog, 'Pilih penyedia');
   });
 });

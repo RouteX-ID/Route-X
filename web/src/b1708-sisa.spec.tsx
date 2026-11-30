@@ -12,10 +12,10 @@ const hitung = (teks: string, pola: string) => teks.split(pola).length - 1;
 
 const POLA_LANTAI = 'min-h-[44px] sm:min-h-[38px]';
 
-describe('B-1708-A4: input formulir Tambah Pengguna (Users.tsx) berlantai formulir', () => {
+describe('B-1708-A4: input formulir Tambah Pengguna + Kelola Pengguna (Users.tsx) berlantai formulir', () => {
   const src = baca('pages/Users.tsx');
-  it('tepat 3 input formulir buat-pengguna memakai pola lantai (email, nama, kata sandi)', () => {
-    expect(hitung(src, POLA_LANTAI)).toBe(3);
+  it('tepat 5 input formulir memakai pola lantai (3 Tambah Pengguna + 2 Kelola Pengguna, ronde 1 Neon)', () => {
+    expect(hitung(src, POLA_LANTAI)).toBe(5);
   });
   it('input email & nama membawa kelas lengkap berpola', () => {
     expect(
@@ -26,7 +26,15 @@ describe('B-1708-A4: input formulir Tambah Pengguna (Users.tsx) berlantai formul
     ).toBe(2);
   });
   it('input kata sandi (pr-10, font-mono) membawa pola sebelum pr-10', () => {
-    expect(hitung(src, 'py-2 min-h-[44px] sm:min-h-[38px] pr-10')).toBe(1);
+    expect(hitung(src, 'py-2 min-h-[44px] sm:min-h-[38px] pr-10')).toBe(2);
+  });
+  it('input "Nama tampilan baru" Kelola Pengguna (flex-1) membawa pola lantai', () => {
+    expect(
+      hitung(
+        src,
+        'flex-1 px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary focus:outline-none focus:border-accent',
+      ),
+    ).toBe(1);
   });
 });
 
@@ -52,6 +60,9 @@ describe('B-1712: label tab utama CLI tidak membungkus dua baris', () => {
   it('grup tab dapat digulir horizontal di lebar sangat sempit (Codex P2, 320px)', () => {
     expect(src).toContain('overflow-x-auto min-w-0');
   });
+  it('kedua tab memakai px-2 ponsel agar muat 330px di 390px (ronde 1 Neon, terpotong 12px)', () => {
+    expect(hitung(src, 'px-2 sm:px-3 py-1.5 min-h-[44px]')).toBe(2);
+  });
 });
 
 describe('B-1714 (sisa): aria-label dialog bottom-sheet Select meneruskan ariaLabel pemicu', () => {
@@ -61,5 +72,11 @@ describe('B-1714 (sisa): aria-label dialog bottom-sheet Select meneruskan ariaLa
   });
   it('pola lama tanpa ariaLabel sudah tiada', () => {
     expect(src).not.toContain("aria-label={label || placeholder || 'Pilih opsi'}");
+  });
+  it('judul terlihat sheet memakai ariaLabel bila placeholder masih bawaan (ronde 1 Neon)', () => {
+    expect(src).toContain("label || (placeholder !== PLACEHOLDER_BAWAAN ? placeholder : undefined) || ariaLabel || 'Pilih Opsi'");
+  });
+  it('judul terlihat sheet tidak lagi menampilkan placeholder mentah sebagai judul', () => {
+    expect(src).not.toContain("{label || placeholder || 'Pilih Opsi'}");
   });
 });

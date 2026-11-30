@@ -950,7 +950,9 @@ export const UsersPage: React.FC = () => {
                   }}
                   aria-invalid={galatKelolaNama ? true : undefined}
                   aria-describedby={galatKelolaNama ? 'kelola-nama-galat' : undefined}
-                  className="flex-1 px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-text-primary focus:outline-none focus:border-accent"
+                  // B-1708-A4 (ronde 1 Neon): input Kelola Pengguna ikut
+                  // pola lantai formulir seperti 3 input Tambah Pengguna.
+                  className="flex-1 px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary focus:outline-none focus:border-accent"
                 />
                 <Button
                   variant="secondary"
@@ -1003,7 +1005,10 @@ export const UsersPage: React.FC = () => {
                     }}
                     aria-invalid={galatKelolaSandi ? true : undefined}
                     aria-describedby={galatKelolaSandi ? 'kelola-sandi-galat' : undefined}
-                    className="w-full px-3 py-2 pr-10 bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
+                    // B-1708-A4 (ronde 1 Neon): lantai formulir — tanpa
+                    // ini input hanya 39,3px/34px dan tombol mata
+                    // melenceng 2,35px dari sumbu tengah input.
+                    className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] pr-10 bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
                   />
                   <button
                     type="button"

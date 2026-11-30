@@ -47,6 +47,10 @@ export const CLIFilterToolbar: React.FC<CLIFilterToolbarProps> = ({
             type="button"
             aria-pressed={mainTab === 'installed'}
             onClick={() => setMainTab('installed')}
+            // B-1712 (ronde 1 Neon): px-3 membuat total grup tab 342px
+            // di 390px (wadah 330px) — tab kedua terpotong 12px; px-2
+            // ponsel menghemat 16px (total ~326px) tanpa mengubah
+            // desktop (sm:px-3) maupun lantai 44px.
             // B-1704: lantai sentuh 44px di ponsel (DS-10 Opsi A,
             // kontrol utama). Tinggi alami tombol ini ~31px (satu
             // baris, terukur 30,66px di lebar 500px); di 390px ia
@@ -57,7 +61,7 @@ export const CLIFilterToolbar: React.FC<CLIFilterToolbarProps> = ({
             // disentuh). Pola korpus: Settings.tsx
             // (min-h-[44px] lg:min-h-0), APIKeyCard.tsx
             // (min-h-[44px] sm:min-h-0).
-            className={`text-xs px-3 py-1.5 min-h-[44px] sm:min-h-0 rounded-md font-semibold flex items-center gap-1.5 whitespace-nowrap transition-all ${
+            className={`text-xs px-2 sm:px-3 py-1.5 min-h-[44px] sm:min-h-0 rounded-md font-semibold flex items-center gap-1.5 whitespace-nowrap transition-all ${
               mainTab === 'installed'
                 ? 'bg-accent text-white shadow'
                 : 'text-text-muted hover:text-white'
@@ -83,11 +87,13 @@ export const CLIFilterToolbar: React.FC<CLIFilterToolbarProps> = ({
             type="button"
             aria-pressed={mainTab === 'all'}
             onClick={() => setMainTab('all')}
+            // B-1712 (ronde 1 Neon): sama seperti tab "CLI Terpasang"
+            // di atas — px-2 ponsel agar grup tab muat 330px di 390px.
             // B-1704: lantai yang sama dengan tab "CLI Terpasang" di
             // atas — tinggi alami ~31px, 44px di 390px hanya karena
             // bungkus dua baris; sm:min-h-0 menjaga desktop ~31px
             // (B-1671 butir 4, tidak disentuh).
-            className={`text-xs px-3 py-1.5 min-h-[44px] sm:min-h-0 rounded-md font-semibold flex items-center gap-1.5 whitespace-nowrap transition-all ${
+            className={`text-xs px-2 sm:px-3 py-1.5 min-h-[44px] sm:min-h-0 rounded-md font-semibold flex items-center gap-1.5 whitespace-nowrap transition-all ${
               mainTab === 'all'
                 ? 'bg-accent text-white shadow'
                 : 'text-text-muted hover:text-white'
