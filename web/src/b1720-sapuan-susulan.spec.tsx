@@ -399,8 +399,11 @@ describe('B-1730/B-1731 (ronde 1 Neon): sisa bahasa Inggris CloudProvisionDrawer
     const src = baca('components/providers/SettingsTab.tsx');
     expect(src).toContain('Nama tampilan penyedia wajib diisi.');
     expect(src).toContain('Penyedia Google biasa tidak terpengaruh oleh sakelar ini.');
+    expect(src).toContain('Mitigasi system-sebagai-user diaktifkan untuk penyedia ini');
+    expect(src).toContain('Mitigasi system-sebagai-user dimatikan untuk penyedia ini');
     expect(src).not.toContain('Nama tampilan provider wajib diisi.');
     expect(src).not.toContain('Provider Google biasa');
+    expect(src).not.toContain('untuk provider ini');
   });
   it("Providers: tab 'Pengaturan & Proksi'", () => {
     const src = baca('pages/Providers.tsx');

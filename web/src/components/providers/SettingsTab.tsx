@@ -163,8 +163,8 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
       await api.providers.update(selectedProvider.id, { system_as_user: berikut });
       toast.success(
         berikut
-          ? 'Mitigasi system-sebagai-user diaktifkan untuk provider ini'
-          : 'Mitigasi system-sebagai-user dimatikan untuk provider ini',
+          ? 'Mitigasi system-sebagai-user diaktifkan untuk penyedia ini'
+          : 'Mitigasi system-sebagai-user dimatikan untuk penyedia ini',
         'Mitigasi Diubah'
       );
       await loadData();
