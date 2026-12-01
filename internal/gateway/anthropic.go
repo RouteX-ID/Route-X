@@ -1167,6 +1167,10 @@ func (h *Handlers) AnthropicMessages(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		// Penolakan decode tetap mencatat stream yang diminta (B-1268).
 		j.pasangStream(streamDimintaDariBody(body))
+		// BE-09 lanjutan (temuan Neon ronde 1 PR #51): kode ikut
+		// disimpan di jejak, sejajar jalur OpenAI (siapkanChat
+		// mengirim CodeInvalidRequest untuk kegagalan yang sama).
+		j.pasangKodeKesalahan(httpx.CodeInvalidRequest)
 		writeAnthropicError(w, http.StatusBadRequest, httpx.ErrTypeInvalidRequest, err.Error())
 		return
 	}
@@ -1382,6 +1386,7 @@ func (h *Handlers) anthropicChatSekali(w http.ResponseWriter, r *http.Request, p
 		// pernah terjadi.
 		h.logger.ErrorContext(r.Context(), "adapter mengembalikan respons kosong",
 			"provider", namaProvider(out.Candidate), "model", pr.model.ModelID)
+		j.pasangKodeKesalahan(httpx.CodeInternalError)
 		writeAnthropicError(w, http.StatusInternalServerError, "api_error",
 			"upstream mengembalikan respons kosong")
 		return
@@ -1545,6 +1550,7 @@ func (h *Handlers) anthropicChatSekali(w http.ResponseWriter, r *http.Request, p
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(resp); err != nil {
 		h.logger.ErrorContext(r.Context(), "gagal menyusun respons Anthropic", "error", err)
+		j.pasangKodeKesalahan(httpx.CodeInternalError)
 		// Putaran #44 (B-K3): envelope Anthropic, bukan InternalError
 		// OpenAI telanjang di dalam handler Anthropic.
 		writeAnthropicError(w, http.StatusInternalServerError, "api_error",

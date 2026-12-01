@@ -17,6 +17,7 @@ import (
 	"github.com/NexGen-X/Route-X/internal/database/repo/policy"
 	"github.com/NexGen-X/Route-X/internal/database/repo/upstream"
 	"github.com/NexGen-X/Route-X/internal/providers"
+	"github.com/NexGen-X/Route-X/internal/ratelimit"
 	"github.com/NexGen-X/Route-X/internal/router"
 )
 
@@ -186,5 +187,111 @@ func TestBE08bEmbeddingsComboLewatiAnggotaNonEmbeddings(t *testing.T) {
 	}
 	if urutan := factory.urutan(); len(urutan) != 1 || urutan[0] != "prov-x3" {
 		t.Errorf("urutan eksekusi = %v, mau [prov-x3] — anggota non-embeddings wajib dilewati, bukan dicoba", urutan)
+	}
+}
+
+// TestBE06bCatatTokenProviderTanpaLimiterAman mengunci temuan Neon
+// ronde 1 PR #51 butir 1: Guard yang memiliki rates tetapi limiter
+// nil tidak boleh panik saat mencatat token provider —
+// CatatTokenProvider dipanggil sebelum penjaga limiter mana pun.
+func TestBE06bCatatTokenProviderTanpaLimiterAman(t *testing.T) {
+	src := &sumberKebijakan{limits: []*policy.RateLimit{{
+		Scope: policy.ScopeProvider, ScopeID: "prov-token",
+		TokensPerMinute: pointerG(100), Enabled: true,
+	}}}
+	g := NewGuard(GuardDeps{
+		Rates:  ratelimit.NewEngine(src, loggerSenyap()),
+		Logger: loggerSenyap(),
+	})
+	cand := &upstream.RouteCandidate{ProviderID: "prov-token", ProviderName: "Token"}
+	// Tanpa penjaga limiter, baris ini menabrak RecordTokensScopes
+	// pada pointer nil.
+	g.CatatTokenProvider(context.Background(), cand, 10)
+	g.CatatTokenKolomProvider(context.Background(), cand, 10)
+}
+
+// TestBE06cPenolakanTokenTidakMembakarKuotaRequest mengunci temuan
+// Neon ronde 1 PR #51 butir 2: kandidat yang ditolak gerbang token
+// provider tidak boleh mengonsumsi slot kuota request provider —
+// gerbang token baca-saja dievaluasi sebelum AllowScopes yang
+// menaikkan penghitung.
+func TestBE06cPenolakanTokenTidakMembakarKuotaRequest(t *testing.T) {
+	src := &sumberKebijakan{limits: []*policy.RateLimit{{
+		Scope: policy.ScopeProvider, ScopeID: "prov-ganda",
+		RequestsPerMinute: pointerG(1), TokensPerMinute: pointerG(100), Enabled: true,
+	}}}
+	lim := limiterUji(t)
+	rates := ratelimit.NewEngine(src, loggerSenyap())
+	g := NewGuard(GuardDeps{Rates: rates, Limiter: lim, Logger: loggerSenyap()})
+	ctx := context.Background()
+	cand := &upstream.RouteCandidate{ProviderID: "prov-ganda", ProviderName: "Ganda"}
+
+	g.CatatTokenProvider(ctx, cand, 150)
+	if err := g.PeriksaBatasProvider(ctx, "prov-ganda", "Ganda"); err == nil {
+		t.Fatal("pemeriksaan lolos padahal pemakaian token sudah melewati limit")
+	}
+	// Probe langsung ke limiter: slot request pertama (RPM=1) wajib
+	// masih utuh — penolakan token di atas tidak boleh membakarnya.
+	scopes := rates.Requests(ctx, []policy.Target{{Scope: policy.ScopeProvider, ID: "prov-ganda"}}, apikey.Limits{})
+	if len(scopes) == 0 {
+		t.Fatal("rates.Requests tidak menghasilkan cakupan untuk provider ber-RPM")
+	}
+	if d := lim.AllowScopes(ctx, scopes); !d.Allowed {
+		t.Errorf("slot request provider ikut terbakar oleh penolakan gerbang token: %+v", d)
+	}
+}
+
+// TestBE05CacheHitTersaringTetapTercatatHit mengunci BE-05 pada
+// permukaan chat: jawaban HIT yang ditolak penyaring jawaban SAAT
+// INI (aturan ditambahkan sesudah jawaban tersimpan) tetap tercatat
+// sebagai CacheHit — tanpa biaya — bukan sebagai permintaan berbayar
+// penuh. Sebelum perbaikan, tandaiCacheHit dipanggil sesudah
+// penyaringan sehingga catatan kehilangan penanda HIT-nya.
+func TestBE05CacheHitTersaringTetapTercatatHit(t *testing.T) {
+	src := &sumberKebijakan{}
+	// Jam kendali: salinan aturan mesin berumur 5 detik (bawaan);
+	// memajukan jam memaksa muat ulang deterministik tanpa tidur.
+	jam := time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC)
+	mesinFilter := contentfilter.NewEngine(src, loggerSenyap(),
+		contentfilter.WithClock(func() time.Time { return jam }))
+	mesin := mesinCacheAktif(t)
+	s, sink := susunDenganPencatat(t, providerSukses(), func(_ *susunan, d *HandlersDeps) {
+		d.ResponseCache = mesin
+		d.Guard = NewGuard(GuardDeps{Filters: mesinFilter, Logger: loggerSenyap()})
+	})
+	ctx := ctxDenganKey("k-be05", "u-be05")
+
+	w := s.panggil(t, http.MethodPost, "/chat/completions", bodyChatMinimal, ctx)
+	if w.Code != http.StatusOK {
+		t.Fatalf("panggilan pertama (MISS) status = %d, mau 200: %s", w.Code, w.Body.String())
+	}
+
+	// Aturan jawaban lahir SESUDAH jawaban tersimpan di cache —
+	// kebijakan saat inilah yang ditegakkan pada HIT.
+	src.mu.Lock()
+	src.filters = []*policy.ContentFilter{
+		filterBaris("f-be05", "larang hai", policy.FilterBlockedPattern, func(f *policy.ContentFilter) {
+			f.AppliesTo = policy.AppliesToResponse
+			f.Pattern = "hai"
+			f.PatternType = policy.PatternSubstring
+		}),
+	}
+	src.mu.Unlock()
+	jam = jam.Add(10 * time.Second)
+
+	w = s.panggil(t, http.MethodPost, "/chat/completions", bodyChatMinimal, ctx)
+	if w.Code == http.StatusOK {
+		t.Fatalf("panggilan kedua (HIT tersaring) status = 200, mau penolakan penyaring: %s", w.Body.String())
+	}
+	sink.mu.Lock()
+	defer sink.mu.Unlock()
+	if len(sink.ev) != 2 {
+		t.Fatalf("catatan pemakaian = %d, mau 2", len(sink.ev))
+	}
+	if !sink.ev[1].CacheHit {
+		t.Errorf("catatan HIT tersaring kehilangan penanda CacheHit (BE-05): %+v", sink.ev[1])
+	}
+	if sink.ev[1].StatusCode != w.Code {
+		t.Errorf("status tercatat = %d, mau sama dengan penolakan terkirim %d", sink.ev[1].StatusCode, w.Code)
 	}
 }

@@ -875,7 +875,7 @@ func (j *jejak) tandaiGagalTulis() {
 // tertulis di envelope respons (permukaan Anthropic) supaya selesai()
 // mencatat error_code yang sama dengan permukaan OpenAI (BE-09).
 func (j *jejak) pasangKodeKesalahan(kode string) {
-	if kode != "" {
+	if j != nil && kode != "" {
 		j.kodePenolakan = kode
 	}
 }

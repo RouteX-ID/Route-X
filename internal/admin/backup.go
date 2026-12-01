@@ -431,6 +431,15 @@ func (h *Handlers) restoreDatabaseSQL(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Temuan Neon ronde 1 PR #51: pekerjaan pasca-restore (siraman
+	// cache, invalidasi pendamping, audit) berjalan di atas konteks
+	// yang terlepas dari pembatalan klien — pola yang sama dengan
+	// resetData. Koneksi klien yang putus tepat sesudah penukaran
+	// tidak boleh menggagalkan invalidasi Redis maupun audit restore
+	// yang sudah terutang.
+	postCtx, batalPost := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+	defer batalPost()
+
 	// B-437: restore menukar SELURUH basis data — mutasi paling
 	// total di sistem — tetapi Redis (dan isi response cache di
 	// dalamnya) bertahan lintas penukaran itu, bahkan lintas
@@ -452,7 +461,7 @@ func (h *Handlers) restoreDatabaseSQL(w http.ResponseWriter, r *http.Request) {
 		"safety_database": hasil.DatabasePengaman,
 		"schema_version":  hasil.VersiSkema,
 	}
-	if err := h.siramanCacheRespons(ctx); err != nil {
+	if err := h.siramanCacheRespons(postCtx); err != nil {
 		h.logger.ErrorContext(ctx, "restore database berhasil tetapi response cache gagal disiram",
 			slog.String("filename", header.Filename), slog.Any("err", err))
 		metadataRestore["cache_flush_failed"] = true
@@ -468,7 +477,7 @@ func (h *Handlers) restoreDatabaseSQL(w http.ResponseWriter, r *http.Request) {
 	// disiram di atas, jadi keadaan pra-restore bertahan di ketiga
 	// tempat itu sampai TTL/jendelanya berakhir. Kegagalan bernama,
 	// pola B-475 yang sama: metadata audit + peringatan respons.
-	inv := h.invalidasiSesudahTukarData(ctx, lingkupResetPabrik, true)
+	inv := h.invalidasiSesudahTukarData(postCtx, lingkupResetPabrik, true)
 	if inv.ErrBreaker != nil {
 		h.logger.ErrorContext(ctx, "restore database berhasil tetapi circuit breaker gagal direset",
 			slog.String("filename", header.Filename), slog.Any("err", inv.ErrBreaker))
@@ -497,7 +506,7 @@ func (h *Handlers) restoreDatabaseSQL(w http.ResponseWriter, r *http.Request) {
 		peringatanSiram += "Kunci kuota upstream gagal dibersihkan; kunci kuota yatim tetap berlaku sampai masa berlakunya berakhir."
 	}
 
-	h.writeAuditRestore(ctx, r, metadataRestore)
+	h.writeAuditRestore(postCtx, r, metadataRestore)
 
 	_ = h.respond(w, r, http.StatusOK, BackupRestoreResponse{
 		Status:         "success",

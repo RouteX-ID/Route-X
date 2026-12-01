@@ -769,13 +769,6 @@ func (g *Guard) PeriksaBatasProvider(ctx context.Context, providerID, providerNa
 }
 
 func (g *Guard) periksaBatasProviderSegar(ctx context.Context, providerID, providerName string) *providers.Error {
-	scopes := g.rates.Requests(ctx, []policy.Target{{Scope: policy.ScopeProvider, ID: providerID}}, apikey.Limits{})
-	if len(scopes) > 0 {
-		d := g.limiter.AllowScopes(ctx, scopes)
-		if !d.Allowed {
-			return g.tolakBatasProvider(ctx, providerID, providerName, d)
-		}
-	}
 	// BE-06 (issue #49): batas TOKEN tabel rate_limits cakupan provider
 	// ikut dievaluasi — sebelumnya hanya requests yang diperiksa di
 	// sini, jadi limit token provider tidak pernah ditegakkan walau
@@ -783,10 +776,23 @@ func (g *Guard) periksaBatasProviderSegar(ctx context.Context, providerID, provi
 	// satu permintaan baru diketahui sesudah dijawab, jadi yang
 	// digerbangi adalah pemakaian yang SUDAH tercatat (lihat
 	// CatatTokenKolomProvider yang kini juga mencatat ke cakupan ini).
+	//
+	// Temuan Neon ronde 1 PR #51: gerbang token dievaluasi LEBIH DULU
+	// karena ia baca-saja, sedangkan AllowScopes menaikkan penghitung
+	// permintaan. Urutan sebaliknya membakar satu slot kuota request
+	// provider untuk setiap kandidat yang toh ditolak gerbang token
+	// sebelum upstream dihubungi.
 	tscopes := g.rates.Tokens(ctx, []policy.Target{{Scope: policy.ScopeProvider, ID: providerID}}, apikey.TokenLimits{})
 	if len(tscopes) > 0 {
 		if td := g.limiter.TokensExceededScopes(ctx, tscopes); !td.Allowed {
 			return g.tolakBatasProvider(ctx, providerID, providerName, td)
+		}
+	}
+	scopes := g.rates.Requests(ctx, []policy.Target{{Scope: policy.ScopeProvider, ID: providerID}}, apikey.Limits{})
+	if len(scopes) > 0 {
+		d := g.limiter.AllowScopes(ctx, scopes)
+		if !d.Allowed {
+			return g.tolakBatasProvider(ctx, providerID, providerName, d)
 		}
 	}
 	return nil
@@ -962,7 +968,11 @@ func (g *Guard) CatatTokenKolomProvider(ctx context.Context, cand *upstream.Rout
 // rates.Tokens tidak menghasilkan cakupan untuk provider tanpa limit
 // token, jadi provider tanpa kebijakan tidak menanggung penghitung.
 func (g *Guard) CatatTokenProvider(ctx context.Context, cand *upstream.RouteCandidate, tokens int64) {
-	if g == nil || g.rates == nil || cand == nil || tokens <= 0 {
+	// Temuan Neon ronde 1 PR #51: limiter wajib ikut diperiksa —
+	// fungsi ini dipanggil pertama oleh CatatTokenKolomProvider,
+	// sebelum penjaga limiter di sana, jadi Guard ber-rates tanpa
+	// limiter menabrak RecordTokensScopes pada pointer nil.
+	if g == nil || g.rates == nil || g.limiter == nil || cand == nil || tokens <= 0 {
 		return
 	}
 	tscopes := g.rates.Tokens(ctx, []policy.Target{{Scope: policy.ScopeProvider, ID: cand.ProviderID}}, apikey.TokenLimits{})
