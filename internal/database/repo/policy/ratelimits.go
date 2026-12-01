@@ -185,13 +185,18 @@ func (r *Repo) CreateRateLimit(ctx context.Context, p CreateRateLimitParams) (*R
 		createdBy = p.CreatedBy
 	}
 
+	scopeIDKanonik, err := kanonikkanScopeID(p.Scope, p.ScopeID)
+	if err != nil {
+		return nil, repo.Err(op, err)
+	}
+
 	row := r.q.QueryRow(ctx, `
 		insert into rate_limits (scope, scope_id, requests_per_second, requests_per_minute,
 			tokens_per_minute, daily_request_limit, monthly_request_limit,
 			daily_token_limit, monthly_token_limit, created_by)
 		values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 		returning `+rateLimitColumns,
-		p.Scope, nullIfEmpty(kanonikkanScopeID(p.Scope, p.ScopeID)),
+		p.Scope, nullIfEmpty(scopeIDKanonik),
 		p.RequestsPerSecond, p.RequestsPerMinute, p.TokensPerMinute,
 		p.DailyRequestLimit, p.MonthlyRequestLimit, p.DailyTokenLimit, p.MonthlyTokenLimit,
 		createdBy)

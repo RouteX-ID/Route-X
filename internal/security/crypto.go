@@ -260,8 +260,13 @@ func kanonikkanIDUntukAAD(id string) string {
 	s := strings.ToLower(strings.TrimSpace(id))
 	s = strings.TrimPrefix(s, "urn:uuid:")
 	s = strings.Trim(s, "{}")
-	if len(s) == 32 && semuaHex(s) {
-		return s[:8] + "-" + s[8:12] + "-" + s[12:16] + "-" + s[16:20] + "-" + s[20:]
+	// Parser uuid PostgreSQL menerima tanda hubung di posisi sembarang
+	// antar digit hex, sedangkan id::text selalu mengembalikan bentuk
+	// 8-4-4-4-12. Buang seluruh tanda hubung lalu format ulang dari
+	// 32 digit hex murni, supaya AAD mengikat bentuk kanonik yang sama
+	// dengan yang dibaca kembali dari basis data (ronde 2 PR #50).
+	if polos := strings.ReplaceAll(s, "-", ""); len(polos) == 32 && semuaHex(polos) {
+		return polos[:8] + "-" + polos[8:12] + "-" + polos[12:16] + "-" + polos[16:20] + "-" + polos[20:]
 	}
 	return s
 }

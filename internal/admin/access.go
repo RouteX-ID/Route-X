@@ -1447,6 +1447,7 @@ func (h *Handlers) deleteUser(w http.ResponseWriter, r *http.Request) {
 	// dapat dilewati penghapusan/penonaktifan bersamaan (audit3 V-AU-10).
 	// FAIL-CLOSED seperti sebelumnya (audit F5): error di dalam transaksi =
 	// mutasi batal.
+	var targetID string
 	err := repo.InTx(ctx, h.pool, func(q repo.Querier) error {
 		if err := kunciPenjagaAdminTx(ctx, q); err != nil {
 			return err
@@ -1456,6 +1457,7 @@ func (h *Handlers) deleteUser(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return err
 		}
+		targetID = target.ID
 		// Sama seperti penonaktifan: yang dijaga adalah ADMIN aktif
 		// terakhir (B-102), bukan pengguna aktif terakhir.
 		if target.IsAdmin && target.Status == identity.UserStatusActive {
@@ -1478,7 +1480,10 @@ func (h *Handlers) deleteUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.writeAudit(ctx, r, "delete", "user", strings.ToLower(strings.TrimSpace(id)), nil)
+	// Jejak audit memakai ID kanonik dari baris yang benar-benar
+	// dihapus (target.ID), sejajar updateUser — bukan olahan parameter
+	// mentah (ronde 2 PR #50).
+	h.writeAudit(ctx, r, "delete", "user", targetID, nil)
 	_ = h.respond(w, r, http.StatusOK, StatusResponse{Status: "deleted"})
 }
 

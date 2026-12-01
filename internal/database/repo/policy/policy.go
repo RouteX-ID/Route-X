@@ -170,29 +170,43 @@ func idOK(id string) bool {
 
 // kanonikkanScopeID menormalkan scope_id ke bentuk yang dibandingkan
 // penegak, di lapisan repo supaya SEMUA jalur pembuatan mendapatkannya
-// (bukan hanya handler HTTP). Cakupan UUID (api_key/user/provider):
-// huruf kecil + bentuk 8-4-4-4-12 (32-hex/berkurung dinormalkan, sejajar
-// security.kanonikkanIDUntukAAD). Cakupan ip: bentuk Unmap (4-in-6
-// menjadi IPv4 polos, sejajar normalisasiSubjekBan B-342); alamat
-// ber-zone atau tak terurai dikembalikan apa adanya supaya constraint
-// database yang menolaknya seperti sebelumnya (temuan 3 ronde 1 PR #50).
-func kanonikkanScopeID(scope, scopeID string) string {
+// (bukan hanya handler HTTP), sejajar normalisasiSubjekBan. Cakupan
+// UUID (api_key/user/provider): huruf kecil + bentuk 8-4-4-4-12 —
+// semua bentuk yang diterima parser uuid PostgreSQL dinormalkan
+// (huruf kapital, 32-hex, berkurung, tanda hubung non-standar);
+// string yang sama sekali bukan UUID ditolak, karena kolom scope_id
+// bertipe text TANPA constraint format (ronde 2 PR #50: asumsi lama
+// bahwa database akan menolaknya keliru — aturan lahir mati akan
+// tersimpan diam-diam). Cakupan ip: bentuk Unmap (4-in-6 menjadi
+// IPv4 polos, B-342); alamat ber-zone atau tak terurai ditolak
+// dengan alasan yang sama. String kosong/spasi-saja menjadi ""
+// supaya nullIfEmpty mengubahnya menjadi NULL dan constraint
+// *_scope_id_presence yang menilai.
+func kanonikkanScopeID(scope, scopeID string) (string, error) {
 	switch scope {
 	case ScopeAPIKey, ScopeUser, ScopeProvider:
 		s := strings.ToLower(strings.TrimSpace(scopeID))
+		if s == "" {
+			return "", nil
+		}
 		s = strings.TrimPrefix(s, "urn:uuid:")
 		s = strings.Trim(s, "{}")
-		if len(s) == 32 && semuaHexScopeID(s) {
-			return s[:8] + "-" + s[8:12] + "-" + s[12:16] + "-" + s[16:20] + "-" + s[20:]
+		if polos := strings.ReplaceAll(s, "-", ""); len(polos) == 32 && semuaHexScopeID(polos) {
+			return polos[:8] + "-" + polos[8:12] + "-" + polos[12:16] + "-" + polos[16:20] + "-" + polos[20:], nil
 		}
-		return s
+		return "", fmt.Errorf("scope_id %q untuk cakupan %s bukan UUID yang sah: %w", scopeID, scope, repo.ErrInvalidReference)
 	case ScopeIP:
-		if addr, err := netip.ParseAddr(strings.TrimSpace(scopeID)); err == nil && addr.Zone() == "" {
-			return addr.Unmap().String()
+		s := strings.TrimSpace(scopeID)
+		if s == "" {
+			return "", nil
 		}
-		return scopeID
+		addr, err := netip.ParseAddr(s)
+		if err != nil || addr.Zone() != "" {
+			return "", fmt.Errorf("scope_id %q bukan alamat IP yang sah: %w", scopeID, repo.ErrInvalidReference)
+		}
+		return addr.Unmap().String(), nil
 	default:
-		return scopeID
+		return scopeID, nil
 	}
 }
 

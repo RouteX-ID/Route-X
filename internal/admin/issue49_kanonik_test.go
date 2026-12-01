@@ -47,6 +47,53 @@ func TestValidasiScopeKebijakanKanonikIssue49(t *testing.T) {
 	if _, err := h.validasiScopeKebijakan(ctx, policy.ScopeIP, "fe80::1%eth0"); err == nil {
 		t.Errorf("validasiScopeKebijakan(ip, ber-zone) harus error")
 	}
+
+	// Ronde 2 PR #50: spasi tepi pada UUID kapital tetap kanonik,
+	// dan UUID tak sah untuk ScopeUser/ScopeProvider ditolak.
+	for _, scope := range []string{policy.ScopeUser, policy.ScopeProvider} {
+		got, err := h.validasiScopeKebijakan(ctx, scope, "  "+kapital+" ")
+		if err != nil {
+			t.Fatalf("validasiScopeKebijakan(%s, kapital berspasi) error: %v", scope, err)
+		}
+		if got != kecil {
+			t.Errorf("validasiScopeKebijakan(%s, kapital berspasi) = %q, mau %q", scope, got, kecil)
+		}
+		if _, err := h.validasiScopeKebijakan(ctx, scope, "bukan-uuid"); err == nil {
+			t.Errorf("validasiScopeKebijakan(%s, bukan-uuid) harus error", scope)
+		}
+	}
+}
+
+// TestAuditHapusPenggunaUUIDKapitalKanonik mengunci ronde 2 PR #50:
+// jejak audit penghapusan pengguna lewat UUID kapital pada path
+// menyimpan resource_id kanonik huruf kecil (target.ID), bukan
+// bentuk kapital dari parameter mentah.
+func TestAuditHapusPenggunaUUIDKapitalKanonik(t *testing.T) {
+	env := setupTestEnv(t)
+	admin := env.newClient(t)
+	admin.login(env.adminUser.Email, testPassword)
+	ctx := context.Background()
+
+	kapital := strings.ToUpper(env.viewerUser.ID)
+	res, raw := admin.do(http.MethodDelete, "/api/admin/access/users/"+kapital, nil, true)
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("DELETE pengguna via UUID kapital: status = %d, mau 200: %s", res.StatusCode, raw)
+	}
+
+	var nKanonik, nKapital int
+	if err := env.pool.QueryRow(ctx,
+		`select count(*) from audit_logs where action = 'delete' and resource_type = 'user' and resource_id = $1`,
+		env.viewerUser.ID).Scan(&nKanonik); err != nil {
+		t.Fatalf("hitung audit kanonik: %v", err)
+	}
+	if err := env.pool.QueryRow(ctx,
+		`select count(*) from audit_logs where action = 'delete' and resource_type = 'user' and resource_id = $1`,
+		kapital).Scan(&nKapital); err != nil {
+		t.Fatalf("hitung audit kapital: %v", err)
+	}
+	if nKanonik != 1 || nKapital != 0 {
+		t.Errorf("audit delete user: kanonik = %d (mau 1), kapital = %d (mau 0)", nKanonik, nKapital)
+	}
 }
 
 // TestBE03SelfGuardUUIDKapital membuktikan penjaga akun-sendiri tetap
