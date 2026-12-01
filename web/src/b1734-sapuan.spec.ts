@@ -98,8 +98,8 @@ describe('sapuan B-1738 — metadata build terisi lewat -ldflags', () => {
     expect(install).toContain('-X main.commit=${CAP_KOMIT}');
     expect(install).toContain('-X main.builtAt=${CAP_WAKTU}');
     const pipeline = bacaRepo('.buildkite/pipeline.yml');
-    expect(pipeline).toContain('--build-arg COMMIT="${BUILDKITE_COMMIT:-unknown}"');
-    expect(pipeline).toContain('--build-arg BUILT_AT=');
+    expect(pipeline).toContain('--build-arg COMMIT="$$(git rev-parse --short HEAD');
+    expect(pipeline).toContain('--build-arg BUILT_AT="$$(date -u');
   });
 });
 
@@ -125,6 +125,21 @@ describe('ronde 2 — paritas EditRuleDrawer terhadap CreateRuleDrawer', () => {
     );
     expect(edit).toContain(
       '<ChevronDown className="w-4 h-4 shrink-0 text-text-muted"',
+    );
+  });
+});
+
+describe('ronde 3 — sisa CredentialsTab: RefreshCw + lantai tombol form inline', () => {
+  it('RefreshCw membawa shrink-0; Batal + Simpan berlantai eksplisit', () => {
+    const sumber = bacaWeb('components/providers/CredentialsTab.tsx');
+    expect(sumber).toContain(
+      '<RefreshCw className="w-3.5 h-3.5 shrink-0 animate-spin" />',
+    );
+    expect(sumber).toContain(
+      'px-2.5 py-1.5 min-h-[44px] sm:min-h-[30px] text-xs rounded-lg bg-bg-surface-2',
+    );
+    expect(sumber).toContain(
+      'px-2.5 py-1.5 min-h-[44px] sm:min-h-[30px] text-xs rounded-lg bg-accent',
     );
   });
 });

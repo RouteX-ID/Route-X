@@ -828,9 +828,9 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                 <Lock className="w-3 h-3 text-accent-text flex-shrink-0" /> Enkripsi AES-256-GCM
               </span>
               <div className="flex gap-2">
-                <button type="button" onClick={resetInlineForm} className="px-2.5 py-1.5 text-xs rounded-lg bg-bg-surface-2 text-text-primary border border-border hover:text-white transition-colors">Batal</button>
-                <button type="submit" disabled={isSavingKey || poolsTerkunci} className="px-2.5 py-1.5 text-xs rounded-lg bg-accent text-white font-bold hover:bg-accent-hover transition-colors disabled:opacity-50 flex items-center gap-1">
-                  {isSavingKey ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5 shrink-0" />}
+                <button type="button" onClick={resetInlineForm} className="px-2.5 py-1.5 min-h-[44px] sm:min-h-[30px] text-xs rounded-lg bg-bg-surface-2 text-text-primary border border-border hover:text-white transition-colors">Batal</button>
+                <button type="submit" disabled={isSavingKey || poolsTerkunci} className="px-2.5 py-1.5 min-h-[44px] sm:min-h-[30px] text-xs rounded-lg bg-accent text-white font-bold hover:bg-accent-hover transition-colors disabled:opacity-50 flex items-center gap-1">
+                  {isSavingKey ? <RefreshCw className="w-3.5 h-3.5 shrink-0 animate-spin" /> : <Check className="w-3.5 h-3.5 shrink-0" />}
                   {isAntigravity ? 'Verifikasi & Hubungkan Akun' : 'Simpan Kredensial'}
                 </button>
               </div>

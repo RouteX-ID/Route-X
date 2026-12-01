@@ -72,5 +72,5 @@ steps:
     timeout_in_minutes: 20
     command: |
       set -e
-      docker build --build-arg COMMIT="${BUILDKITE_COMMIT:-unknown}" --build-arg BUILT_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)" -t routex:ci .
+      docker build --build-arg COMMIT="$$(git rev-parse --short HEAD 2>/dev/null || echo "$${BUILDKITE_COMMIT:-unknown}")" --build-arg BUILT_AT="$$(date -u +%Y-%m-%dT%H:%M:%SZ)" -t routex:ci .
       bash -e .buildkite/compose-smoke.sh
