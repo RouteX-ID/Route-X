@@ -291,6 +291,13 @@ type jejak struct {
 	// terkirim — dengan status yang menandai kegagalan.
 	kindStatus int
 	kindKode   string
+
+	// kodePenolakan adalah kode mesin penolakan yang envelope-nya
+	// sengaja tidak membawa kode di kawat (permukaan Anthropic, BE-09
+	// issue #49). Dipasang penulis penolakan lewat pasangKodeKesalahan
+	// dan dipakai selesai() hanya bila pembacaan envelope tidak
+	// menghasilkan kode.
+	kodePenolakan string
 }
 
 // routingRingkas adalah bagian aturan routing yang ikut dicatat.
@@ -640,6 +647,16 @@ func (j *jejak) selesai(ctx context.Context) {
 	// Penimpaan ini HANYA untuk catatan (ev di bawah). Payload webhook
 	// tetap membawa status yang benar-benar terkirim (kontrak B-246),
 	// jadi statusTerkirim disimpan sebelum ditimpa.
+	// BE-09 (issue #49): envelope Anthropic memang tidak membawa kode
+	// mesin (kontrak dialek yang terkunci uji B-799), jadi pembacaan
+	// envelope di atas selalu kosong untuk penolakan /v1/messages dan
+	// error_type-nya runtuh ke kategori umum + event kebijakan hilang.
+	// Kode yang disimpan penulis penolakan di jejak mengisi kekosongan
+	// itu — kawat tidak berubah, catatan menjadi setara permukaan lain.
+	if kode == "" {
+		kode = j.kodePenolakan
+	}
+
 	statusTerkirim := status
 	if status < 400 && j.kindStatus >= 400 && j.kind != string(providers.ErrKindCanceled) {
 		status = j.kindStatus
@@ -854,6 +871,15 @@ func (j *jejak) tandaiGagalTulis() {
 // yang dilipat menjadi end_turn di permukaan Anthropic (B-248). Nilai
 // kosong — upstream tidak menyebut sebab — bukan keasingan dan tidak
 // dicatat.
+// pasangKodeKesalahan menyimpan kode mesin penolakan yang tidak ikut
+// tertulis di envelope respons (permukaan Anthropic) supaya selesai()
+// mencatat error_code yang sama dengan permukaan OpenAI (BE-09).
+func (j *jejak) pasangKodeKesalahan(kode string) {
+	if kode != "" {
+		j.kodePenolakan = kode
+	}
+}
+
 func (j *jejak) pasangFinishAsing(fr string) {
 	if j != nil && fr != "" {
 		j.finishAsing = fr

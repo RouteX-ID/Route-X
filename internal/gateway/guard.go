@@ -770,13 +770,33 @@ func (g *Guard) PeriksaBatasProvider(ctx context.Context, providerID, providerNa
 
 func (g *Guard) periksaBatasProviderSegar(ctx context.Context, providerID, providerName string) *providers.Error {
 	scopes := g.rates.Requests(ctx, []policy.Target{{Scope: policy.ScopeProvider, ID: providerID}}, apikey.Limits{})
-	if len(scopes) == 0 {
-		return nil
+	if len(scopes) > 0 {
+		d := g.limiter.AllowScopes(ctx, scopes)
+		if !d.Allowed {
+			return g.tolakBatasProvider(ctx, providerID, providerName, d)
+		}
 	}
-	d := g.limiter.AllowScopes(ctx, scopes)
-	if d.Allowed {
-		return nil
+	// BE-06 (issue #49): batas TOKEN tabel rate_limits cakupan provider
+	// ikut dievaluasi — sebelumnya hanya requests yang diperiksa di
+	// sini, jadi limit token provider tidak pernah ditegakkan walau
+	// operator memasangnya. Polanya sama dengan GerbangToken: token
+	// satu permintaan baru diketahui sesudah dijawab, jadi yang
+	// digerbangi adalah pemakaian yang SUDAH tercatat (lihat
+	// CatatTokenKolomProvider yang kini juga mencatat ke cakupan ini).
+	tscopes := g.rates.Tokens(ctx, []policy.Target{{Scope: policy.ScopeProvider, ID: providerID}}, apikey.TokenLimits{})
+	if len(tscopes) > 0 {
+		if td := g.limiter.TokensExceededScopes(ctx, tscopes); !td.Allowed {
+			return g.tolakBatasProvider(ctx, providerID, providerName, td)
+		}
 	}
+	return nil
+}
+
+// tolakBatasProvider menyusun penolakan batas laju cakupan provider
+// dari satu keputusan limiter (requests maupun token): catat log,
+// terbitkan event ratelimit.exceeded, dan kembalikan galat yang oleh
+// mesin eksekusi diperlakukan sebagai kegagalan aman dialihkan.
+func (g *Guard) tolakBatasProvider(ctx context.Context, providerID, providerName string, d apikey.Decision) *providers.Error {
 	g.logger.InfoContext(ctx, "kandidat dilewati karena batas laju cakupan provider",
 		"provider", providerName, "batas", d.Limit, "nilai", d.LimitValue)
 	// B-1565: keputusan lokal ini produser ratelimit.exceeded juga —
@@ -915,6 +935,11 @@ func ctxCatatToken(ctx context.Context) (context.Context, context.CancelFunc) {
 // rate_limit_tpm provider yang melayani permintaan ini (audit F4).
 // Pasangan gerbangnya adalah PeriksaKolomProvider.
 func (g *Guard) CatatTokenKolomProvider(ctx context.Context, cand *upstream.RouteCandidate, tokens int64) {
+	// BE-06 (issue #49): pemakaian yang sama juga dicatat ke cakupan
+	// tabel rate_limits provider — titik ini dipanggil semua jalur
+	// selesai, jadi pencatatan tabel ikut di sini, sebelum gerbang
+	// kolom TPM di bawah (keduanya kebijakan yang berbeda).
+	g.CatatTokenProvider(ctx, cand, tokens)
 	if g == nil || g.limiter == nil || cand == nil || tokens <= 0 {
 		return
 	}
@@ -928,6 +953,25 @@ func (g *Guard) CatatTokenKolomProvider(ctx context.Context, cand *upstream.Rout
 		ID:     cand.ProviderID,
 		Limits: apikey.TokenLimits{TPM: *cand.RateLimitTPM},
 	}}, tokens)
+}
+
+// CatatTokenProvider mencatat pemakaian token ke penghitung tabel
+// rate_limits cakupan provider yang melayani permintaan ini (BE-06,
+// issue #49). Pasangan gerbangnya adalah periksaBatasProviderSegar.
+// Hanya cakupan yang memang dikonfigurasi operator yang dicatat:
+// rates.Tokens tidak menghasilkan cakupan untuk provider tanpa limit
+// token, jadi provider tanpa kebijakan tidak menanggung penghitung.
+func (g *Guard) CatatTokenProvider(ctx context.Context, cand *upstream.RouteCandidate, tokens int64) {
+	if g == nil || g.rates == nil || cand == nil || tokens <= 0 {
+		return
+	}
+	tscopes := g.rates.Tokens(ctx, []policy.Target{{Scope: policy.ScopeProvider, ID: cand.ProviderID}}, apikey.TokenLimits{})
+	if len(tscopes) == 0 {
+		return
+	}
+	ctx, batal := ctxCatatToken(ctx)
+	defer batal()
+	g.limiter.RecordTokensScopes(ctx, tscopes, tokens)
 }
 
 // GerbangToken memeriksa apakah anggaran token sudah habis SEBELUM upstream dihubungi.

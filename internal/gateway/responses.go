@@ -1127,6 +1127,9 @@ func (h *Handlers) responsesSekali(w http.ResponseWriter, r *http.Request, pr *p
 			// Penanda sumber TIDAK dipasang untuk HIT — lihat
 			// catatan yang sama di jalur HIT chat (http.go).
 			j.pasangPemakaian(pemakaian, "")
+			// BE-05 (issue #49): penanda HIT di awal cabang — lihat
+			// catatan yang sama di jalur HIT chat (http.go).
+			j.tandaiCacheHit()
 			menang := kandidatCacheHIT(pr, entry)
 			if menang != nil {
 				j.pasangPercobaan(nil, menang)
@@ -1142,7 +1145,6 @@ func (h *Handlers) responsesSekali(w http.ResponseWriter, r *http.Request, pr *p
 			}
 			w.Header().Set("Content-Type", "application/json")
 			w.Header().Set("Cache-Control", "no-store")
-			j.tandaiCacheHit()
 			w.Header().Set("X-RouteX-Cache", "HIT")
 			w.WriteHeader(http.StatusOK)
 			if _, err := w.Write(entry.Raw); err != nil {

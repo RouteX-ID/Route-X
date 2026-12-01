@@ -185,7 +185,13 @@ func writeAnthropicErrorBerkodeBerjeda(w http.ResponseWriter, status int, errTyp
 // fasenya: anggaran 402 terbit api_error dari tier fallback tetapi
 // billing_error dari persiapan; ukuran 413 terbit invalid_request_error
 // dari penyaring jawaban tetapi request_too_large dari persiapan.
-func tulisPenolakanAnthropic(w http.ResponseWriter, rj *Rejection) {
+func tulisPenolakanAnthropic(w http.ResponseWriter, j *jejak, rj *Rejection) {
+	// BE-09 (issue #49): envelope Anthropic tidak membawa kode mesin,
+	// jadi kode penolakan disimpan di jejak agar pencatatan selesai()
+	// setara dengan permukaan OpenAI.
+	if j != nil {
+		j.pasangKodeKesalahan(rj.Code)
+	}
 	if rj.Headers != nil {
 		rj.Headers(w)
 	}
@@ -1067,7 +1073,7 @@ func tipeErrorAnthropicUntukUpstream(e *providers.Error) string {
 // teruskanSebagaiErrorAnthropic menulis ulang respons error yang tertangkap
 // selama persiapan (ber-envelope OpenAI) sebagai envelope Anthropic
 // {"type":"error","error":{...}}, dengan status dan pesan yang sama.
-func teruskanSebagaiErrorAnthropic(w http.ResponseWriter, p *penangkapRespons) {
+func teruskanSebagaiErrorAnthropic(w http.ResponseWriter, j *jejak, p *penangkapRespons) {
 	status := p.status
 	if status == 0 {
 		status = http.StatusInternalServerError
@@ -1099,6 +1105,13 @@ func teruskanSebagaiErrorAnthropic(w http.ResponseWriter, p *penangkapRespons) {
 	}
 	if pesan == "" {
 		pesan = "terjadi kesalahan pada tahap persiapan permintaan"
+	}
+	// BE-09 (issue #49): kode dari tubuh tertangkap disimpan di jejak —
+	// envelope Anthropic yang ditulis ulang di sini tidak membawanya,
+	// jadi tanpa ini pencatatan kehilangan error_code seperti pada
+	// tulisPenolakanAnthropic.
+	if j != nil {
+		j.pasangKodeKesalahan(kode)
 	}
 	writeAnthropicError(w, status, tipeErrorAnthropic(status, kode), pesan)
 }
@@ -1146,7 +1159,7 @@ func (h *Handlers) AnthropicMessages(w http.ResponseWriter, r *http.Request) {
 	tangkap := penangkapBaru()
 	body, ok := h.bacaBody(tangkap, r)
 	if !ok {
-		teruskanSebagaiErrorAnthropic(w, tangkap)
+		teruskanSebagaiErrorAnthropic(w, j, tangkap)
 		return
 	}
 
@@ -1160,7 +1173,7 @@ func (h *Handlers) AnthropicMessages(w http.ResponseWriter, r *http.Request) {
 
 	pr, ok := h.siapkanChatParsed(tangkap, r, req, body, j)
 	if !ok {
-		teruskanSebagaiErrorAnthropic(w, tangkap)
+		teruskanSebagaiErrorAnthropic(w, j, tangkap)
 		return
 	}
 
@@ -1207,7 +1220,7 @@ func (h *Handlers) AnthropicCountTokens(w http.ResponseWriter, r *http.Request) 
 	tangkap := penangkapBaru()
 	body, ok := h.bacaBody(tangkap, r)
 	if !ok {
-		teruskanSebagaiErrorAnthropic(w, tangkap)
+		teruskanSebagaiErrorAnthropic(w, nil, tangkap)
 		return
 	}
 	req, err := decodeAnthropicMessagesRequest(body, false)
@@ -1217,7 +1230,7 @@ func (h *Handlers) AnthropicCountTokens(w http.ResponseWriter, r *http.Request) 
 	}
 	model, ok := h.selesaikanModel(tangkap, r, req.Model)
 	if !ok {
-		teruskanSebagaiErrorAnthropic(w, tangkap)
+		teruskanSebagaiErrorAnthropic(w, nil, tangkap)
 		return
 	}
 	// Izin model diperiksa persis seperti jalur chat (B-170): endpoint ini
@@ -1227,7 +1240,7 @@ func (h *Handlers) AnthropicCountTokens(w http.ResponseWriter, r *http.Request) 
 	// Anthropic, sama seperti penolakan resolusi di atas.
 	p, _ := apikey.PrincipalFrom(r.Context())
 	if !h.izinModel(tangkap, r, p, model) {
-		teruskanSebagaiErrorAnthropic(w, tangkap)
+		teruskanSebagaiErrorAnthropic(w, nil, tangkap)
 		return
 	}
 	w.Header().Set("anthropic-version", "2023-06-01")
@@ -1257,6 +1270,9 @@ func (h *Handlers) anthropicChatSekali(w http.ResponseWriter, r *http.Request, p
 			// Penanda sumber TIDAK dipasang untuk HIT — lihat
 			// catatan yang sama di jalur HIT chat (http.go).
 			j.pasangPemakaian(pemakaian, "")
+			// BE-05 (issue #49): penanda HIT di awal cabang — lihat
+			// catatan yang sama di jalur HIT chat (http.go).
+			j.tandaiCacheHit()
 			menang := kandidatCacheHIT(pr, entry)
 			if menang != nil {
 				j.pasangPercobaan(nil, menang)
@@ -1267,13 +1283,12 @@ func (h *Handlers) anthropicChatSekali(w http.ResponseWriter, r *http.Request, p
 			h.guard.CatatTokenKolomProvider(r.Context(), menang, int64(pemakaian.TotalTokens))
 			if rj := h.guard.SaringJawaban(r.Context(), entry.Teks,
 				pr.model.ID, entry.ProviderID); rj != nil {
-				tulisPenolakanAnthropic(w, rj)
+				tulisPenolakanAnthropic(w, j, rj)
 				return
 			}
 			w.Header().Set("Content-Type", "application/json")
 			w.Header().Set("anthropic-version", "2023-06-01")
 			w.Header().Set("Cache-Control", "no-store")
-			j.tandaiCacheHit()
 			w.Header().Set("X-RouteX-Cache", "HIT")
 			w.WriteHeader(http.StatusOK)
 			if _, err := w.Write(entry.Raw); err != nil {
@@ -1314,7 +1329,7 @@ func (h *Handlers) anthropicChatSekali(w http.ResponseWriter, r *http.Request, p
 				tOut, rj := h.cobaTierFallbackSekali(r.Context(), tier, pr, j)
 				switch {
 				case rj != nil:
-					tulisPenolakanAnthropic(w, rj)
+					tulisPenolakanAnthropic(w, j, rj)
 					return
 				case tOut != nil:
 					h.catatRute(r, pr, tOut.Attempts, tOut.Candidate)
@@ -1381,7 +1396,7 @@ func (h *Handlers) anthropicChatSekali(w http.ResponseWriter, r *http.Request, p
 
 	if rj := h.guard.SaringJawaban(r.Context(), teksJawaban(out.Value),
 		pr.model.ID, out.Candidate.ProviderID); rj != nil {
-		tulisPenolakanAnthropic(w, rj)
+		tulisPenolakanAnthropic(w, j, rj)
 		return
 	}
 
@@ -1609,7 +1624,7 @@ func (h *Handlers) anthropicChatMengalir(w http.ResponseWriter, r *http.Request,
 				tOut, rj := h.cobaTierFallbackMengalir(r.Context(), tier, pr, j)
 				switch {
 				case rj != nil:
-					tulisPenolakanAnthropic(w, rj)
+					tulisPenolakanAnthropic(w, j, rj)
 					return
 				case tOut != nil:
 					h.catatRute(r, pr, tOut.Attempts, tOut.Candidate)

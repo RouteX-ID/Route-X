@@ -199,7 +199,7 @@ func TestP44TulisPenolakanAnthropicMemetakanType(t *testing.T) {
 	for _, tc := range kasus {
 		t.Run(tc.nama, func(t *testing.T) {
 			rec := httptest.NewRecorder()
-			tulisPenolakanAnthropic(rec, tc.rj)
+			tulisPenolakanAnthropic(rec, nil, tc.rj)
 			var env envelopeAnthropicP44
 			if err := json.Unmarshal(rec.Body.Bytes(), &env); err != nil {
 				t.Fatalf("body bukan envelope Anthropic: %v", err)

@@ -461,6 +461,42 @@ func (h *Handlers) restoreDatabaseSQL(w http.ResponseWriter, r *http.Request) {
 			"kosongkan cache respons secara manual dari panel sistem."
 	}
 
+	// BE-04 (issue #49): restore menukar SELURUH basis data — setara
+	// lingkup pabrik pada reset — jadi invalidasi pendampingnya wajib
+	// sama: cache kebijakan + circuit breaker, penghitung batas laju,
+	// dan kunci kuota upstream. Sebelumnya hanya cache respons yang
+	// disiram di atas, jadi keadaan pra-restore bertahan di ketiga
+	// tempat itu sampai TTL/jendelanya berakhir. Kegagalan bernama,
+	// pola B-475 yang sama: metadata audit + peringatan respons.
+	inv := h.invalidasiSesudahTukarData(ctx, lingkupResetPabrik, true)
+	if inv.ErrBreaker != nil {
+		h.logger.ErrorContext(ctx, "restore database berhasil tetapi circuit breaker gagal direset",
+			slog.String("filename", header.Filename), slog.Any("err", inv.ErrBreaker))
+		metadataRestore["breaker_reset_failed"] = true
+		if peringatanSiram != "" {
+			peringatanSiram += " "
+		}
+		peringatanSiram += "Status pemutus sirkuit gagal direset; episode pemutus sirkuit yang sedang terbuka tetap berlaku sampai masa terbukanya berakhir."
+	}
+	if inv.ErrRateLimit != nil {
+		h.logger.ErrorContext(ctx, "restore database berhasil tetapi penghitung batas laju gagal dibersihkan",
+			slog.String("filename", header.Filename), slog.Any("err", inv.ErrRateLimit))
+		metadataRestore["rate_limit_flush_failed"] = true
+		if peringatanSiram != "" {
+			peringatanSiram += " "
+		}
+		peringatanSiram += "Penghitung batas laju gagal dibersihkan; batas harian dan bulanan pra-restore tetap berlaku sampai jendelanya berakhir."
+	}
+	if inv.ErrKuota != nil {
+		h.logger.ErrorContext(ctx, "restore database berhasil tetapi kunci kuota gagal dibersihkan",
+			slog.String("filename", header.Filename), slog.Any("err", inv.ErrKuota))
+		metadataRestore["quota_key_flush_failed"] = true
+		if peringatanSiram != "" {
+			peringatanSiram += " "
+		}
+		peringatanSiram += "Kunci kuota upstream gagal dibersihkan; kunci kuota yatim tetap berlaku sampai masa berlakunya berakhir."
+	}
+
 	h.writeAuditRestore(ctx, r, metadataRestore)
 
 	_ = h.respond(w, r, http.StatusOK, BackupRestoreResponse{

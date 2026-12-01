@@ -1288,6 +1288,39 @@ func (h *Handlers) kandidatCombo(ctx context.Context, pr *persiapan, rreq router
 			}
 		}
 
+		// BE-07 (issue #49): gerbang kebijakan per anggota. Sebelumnya
+		// anggota combo hanya lolos Enabled + AllowsModel, jadi model
+		// yang akan DITOLAK bila diminta langsung (tersaring konten,
+		// anggaran ScopeModel-nya habis, gerbang tokennya tertutup)
+		// tetap melayani lewat resep. Pemeriksaannya meniru
+		// siapkanTierFallback: saring permintaan, anggaran, lalu
+		// gerbang token dengan target model anggota itu sendiri.
+		// Yang TIDAK diterapkan di sini adalah PeriksaBatasModel yang
+		// menaikkan penghitung: satu rencana combo dieksekusi sebagai
+		// satu kesatuan dan tidak ada jalur pengembalian per anggota
+		// yang tidak dicoba; atribusi pencatatan tetap ke model yang
+		// diminta klien, sesuai rancangan combo. Anggota yang gagal
+		// gerbang dilewati, bukan menggagalkan seluruh permintaan —
+		// semantik lewatan yang sama seperti anggota nonaktif.
+		clientIP, _ := httpx.ClientIPFrom(ctx)
+		targetsAnggota := TargetsFor(p, m.ID, clientIP)
+		if rj := h.guard.SaringPermintaan(ctx, contentfilter.Subject{ModelID: m.ID}); rj != nil {
+			h.logger.WarnContext(ctx, "model combo tersaring konten, model dilewati",
+				"model", namaModel, "kode", rj.Code)
+			dilewati = append(dilewati, namaModel)
+			continue
+		}
+		if rj := h.guard.PeriksaAnggaran(ctx, targetsAnggota); rj != nil {
+			h.logger.WarnContext(ctx, "model combo anggarannya tidak lolos, model dilewati",
+				"model", namaModel, "kode", rj.Code)
+			continue
+		}
+		if rj := h.guard.GerbangToken(ctx, p, targetsAnggota); rj != nil {
+			h.logger.WarnContext(ctx, "model combo gerbang tokennya tertutup, model dilewati",
+				"model", namaModel, "kode", rj.Code)
+			continue
+		}
+
 		cands, err := h.candidates.RouteCandidates(ctx, upstream.RouteQuery{
 			ModelID:     m.ID,
 			OwnerUserID: ownerUserID,
@@ -2349,6 +2382,11 @@ func (h *Handlers) chatSekali(w http.ResponseWriter, r *http.Request, pr *persia
 			// entri cache tidak menyimpan sumber angka asalnya,
 			// jadi kolomnya NULL — bukan klaim upstream/lantai.
 			j.pasangPemakaian(pemakaian, "")
+			// BE-05 (issue #49): penanda HIT dipasang di AWAL cabang —
+			// penolakan penyaring jawaban sesudah ini tidak boleh
+			// mengubah HIT menjadi tertagih biaya penuh, karena tidak
+			// ada panggilan upstream sama sekali pada cabang ini.
+			j.tandaiCacheHit()
 			// Baris requests untuk HIT tetap menyebut provider & pemetaan
 			// model asal jawaban (audit3 V-GW-09); tanpa ini inspektor
 			// menampilkan request tanpa provider untuk semua HIT.
@@ -2382,7 +2420,6 @@ func (h *Handlers) chatSekali(w http.ResponseWriter, r *http.Request, pr *persia
 			}
 			w.Header().Set("Content-Type", "application/json")
 			w.Header().Set("Cache-Control", "no-store")
-			j.tandaiCacheHit()
 			w.Header().Set("X-RouteX-Cache", "HIT")
 			w.WriteHeader(http.StatusOK)
 			if _, err := w.Write(entry.Raw); err != nil {
@@ -3026,7 +3063,24 @@ func (h *Handlers) Embeddings(w http.ResponseWriter, r *http.Request) {
 
 	keputusan := h.engine.Route(r.Context(), rreq, cands)
 	j.pasangKeputusan(keputusan, false)
-	if len(keputusan.Candidates) == 0 {
+	// BE-08 (issue #49): resep combo terstruktur kini dihormati juga di
+	// embeddings — sebelumnya rencana langsung memakai kandidat model
+	// yang diminta dan anggota resep tidak pernah mengembang (fallback
+	// tag [combo:...] di bawah secara eksplisit mengecualikan aturan
+	// Combo()). Bentuknya meniru cabang combo siapkanChatParsed:
+	// kandidat gabungan + nama kanonik per kandidat untuk kunci
+	// pemutus arus (B-181). Gagal menghasilkan gabungan jatuh ke
+	// perilaku lama di bawah.
+	var planCombo *Plan
+	if keputusan.Rule.Combo() {
+		tempPr := &persiapan{model: model, decision: keputusan, principal: p}
+		if gabungan, namaModel, ok := h.kandidatCombo(r.Context(), tempPr, rreq); ok {
+			pl := PlanFromRule(keputusan.Rule, model.ModelID, gabungan)
+			pl.ModelNames = namaModel
+			planCombo = &pl
+		}
+	}
+	if len(keputusan.Candidates) == 0 && planCombo == nil {
 		// Penolakan yang sama seperti jalur chat (audit3 V-GW-43): sebab
 		// dibedakan — 403 bila key dilarang ke semua provider, 503 bila
 		// memang tidak ada pemetaan, 400 bila aturan menyaring semuanya —
@@ -3034,7 +3088,12 @@ func (h *Handlers) Embeddings(w http.ResponseWriter, r *http.Request) {
 		h.tolakTanpaKandidat(w, r, rreq, model, cands, diagKand)
 		return
 	}
-	plan := PlanFromRule(keputusan.Rule, model.ModelID, keputusan.Candidates)
+	var plan Plan
+	if planCombo != nil {
+		plan = *planCombo
+	} else {
+		plan = PlanFromRule(keputusan.Rule, model.ModelID, keputusan.Candidates)
+	}
 
 	// Persiapan lolos: eksekusi upstream akan dicoba, kuota sah terbakar.
 	jaga.lolos()
