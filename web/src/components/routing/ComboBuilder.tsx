@@ -325,7 +325,7 @@ export const ComboBuilder: React.FC<ComboBuilderProps> = ({
         </div>
         <p className="mt-1 text-[11px] text-text-muted">
           Urutan adalah preferensi cadangan. Strategi Prioritas dapat menggeser urutan
-          ini karena mengurutkan per prioritas provider.
+          ini karena mengurutkan per prioritas penyedia.
         </p>
       </div>
 
@@ -352,7 +352,7 @@ export const ComboBuilder: React.FC<ComboBuilderProps> = ({
               .filter(Boolean)
               .join(' ') || undefined
           }
-          className="w-full px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-xs text-text-primary focus:outline-none font-mono"
+          className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-xs text-text-primary focus:outline-none font-mono"
         />
         {galatAttempts && (
           <GalatField id={`${idAttempts}-galat`} className="text-[11px] text-status-error mt-1">
@@ -366,13 +366,13 @@ export const ComboBuilder: React.FC<ComboBuilderProps> = ({
         </p>
       </div>
 
-      {/* 5. Virtual Endpoint (Alias) */}
+      {/* 5. Endpoint Virtual (Alias) */}
       <div>
         <label
           htmlFor={idAlias}
           className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1"
         >
-          Virtual Endpoint (Alias)
+          Endpoint Virtual (Alias)
         </label>
         <input
           id={idAlias}
@@ -383,7 +383,7 @@ export const ComboBuilder: React.FC<ComboBuilderProps> = ({
           aria-invalid={tampilkanError ? true : undefined}
           aria-describedby={tampilkanError ? idGalat : undefined}
           placeholder="contoh: murah-cerdas"
-          className="w-full px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-xs text-text-primary focus:outline-none font-mono"
+          className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-xs text-text-primary focus:outline-none font-mono"
         />
         <p className="mt-1 text-[11px] text-text-muted flex items-center gap-1">
           <Zap className="w-3 h-3 flex-shrink-0 text-accent-text" aria-hidden="true" />

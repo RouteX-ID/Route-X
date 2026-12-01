@@ -56,7 +56,7 @@ export const LABEL_STRATEGI: Record<
 > = {
   priority: {
     label: 'Prioritas',
-    ringkas: 'Urutkan kandidat gabungan per prioritas provider.',
+    ringkas: 'Urutkan kandidat gabungan per prioritas penyedia.',
   },
   round_robin: {
     label: 'Round Robin',

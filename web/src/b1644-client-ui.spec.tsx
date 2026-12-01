@@ -222,9 +222,15 @@ describe('B-1644 (render): penanda, sakelar, putar', () => {
     });
     render(<Client />);
     const dorman = await kartuDariNama('Laptop Dorman');
-    expect(
-      dorman.getByText((teks) => teks.includes('12 permintaan') && teks.includes('token dalam 24 jam terakhir')),
-    ).toBeTruthy();
+    // Ronde 8 PR #53 (temuan 1 Neon ronde 4): asersi lama positif-palsu —
+    // bila Client kembali membaca pakai.tokens (undefined -> formatToken
+    // mengembalikan '0'), teks "12 permintaan · 0 token dalam 24 jam
+    // terakhir" tetap lolos. Kunci nilai terformat '3,5k' dari 3456 token.
+    const baris = dorman.getByText((teks) =>
+      teks.includes('12 permintaan') && teks.includes('3,5k token dalam 24 jam terakhir'),
+    );
+    expect(baris).toBeTruthy();
+    expect(baris.textContent).not.toContain('0 token');
   });
 
   it('sakelar: mematikan lewat konfirmasi; mengaktifkan langsung', async () => {

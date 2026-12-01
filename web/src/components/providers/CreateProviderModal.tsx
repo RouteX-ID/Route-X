@@ -1083,7 +1083,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                 <div>
                   <span className="font-semibold text-text-primary block">OAuth Multi-Akun & Segarkan Otomatis</span>
                   <span className="text-[11px] text-text-muted">
-                    Identitas Nama &amp; Email Akun Google akan dideteksi dan diverifikasi secara otomatis oleh Route-X melalui token exchange. Tanpa konfigurasi manual Client ID / Secret.
+                    Identitas Nama &amp; Email Akun Google akan dideteksi dan diverifikasi secara otomatis oleh Route-X melalui pertukaran token. Tanpa konfigurasi manual Client ID / Secret.
                   </span>
                 </div>
               </div>
@@ -1097,7 +1097,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                     <p className="font-semibold text-text-primary">Buka Halaman Otorisasi Google</p>
                     <p className="text-[11px] text-text-muted mt-0.5">
                       {currentPreset?.authInstructions ||
-                        'Klik tombol untuk membuka halaman persetujuan otorisasi Google di tab browser baru.'}
+                        'Klik tombol untuk membuka halaman persetujuan otorisasi Google di tab peramban baru.'}
                     </p>
                     <a
                       href={
