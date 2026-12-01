@@ -64,9 +64,12 @@ describe('B-1721: ikon label tidak menyusut; label tanpa tabrakan block/flex', (
 
 describe('B-1722: CreateAPIKeyDrawer — jarak kotak + 4 input berlantai', () => {
   const src = baca('components/apikeys/CreateAPIKeyDrawer.tsx');
-  it('kotak Standar Keamanan space-y-2; tepat 5 input berpola lantai (ronde 1 Neon: + hari kedaluwarsa kustom)', () => {
+  it('kotak Standar Keamanan space-y-2; tepat 6 elemen berpola lantai (5 input + tombol preset B-1739)', () => {
     expect(src).toContain('p-3 sm:p-5 rounded-xl bg-accent/5 border border-accent/20 text-xs text-text-secondary space-y-2');
-    expect(hitung(src, POLA_LANTAI)).toBe(5);
+    // Hitungan naik 5 → 6 pada sapuan B-1739: tombol preset masa berlaku
+    // kini ikut berpola lantai yang sama; bukan pelonggaran — elemen ke-6
+    // dikunci tersendiri di b1734-sapuan.spec.ts.
+    expect(hitung(src, POLA_LANTAI)).toBe(6);
   });
   it('ronde 1 Neon: prefiks $ di tengah vertikal input 44px', () => {
     expect(src).toContain('top-1/2 -translate-y-1/2 pointer-events-none text-text-muted font-mono">$</span>');

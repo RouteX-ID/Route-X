@@ -572,7 +572,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
           <button
             type="button"
             onClick={bukaFormTambahInline}
-            className="px-2.5 py-1.5 rounded-lg bg-accent text-white font-bold hover:bg-accent-hover transition-colors flex items-center gap-1 text-xs"
+            className="px-2.5 py-1.5 min-h-[44px] sm:min-h-[30px] whitespace-nowrap shrink-0 rounded-lg bg-accent text-white font-bold hover:bg-accent-hover transition-colors flex items-center gap-1 text-xs"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>{isAntigravity ? 'Hubungkan Akun Google' : 'Tambah Kunci'}</span>

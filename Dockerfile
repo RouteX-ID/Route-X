@@ -13,7 +13,9 @@ COPY . .
 # Copy frontend build output to where embed.go expects it
 COPY --from=frontend-builder /app/dist ./web/dist
 ARG VERSION=dev
-RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o ai-gateway ./cmd/ai-gateway
+ARG COMMIT=unknown
+ARG BUILT_AT=unknown
+RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w -X main.version=${VERSION} -X main.commit=${COMMIT} -X main.builtAt=${BUILT_AT}" -o ai-gateway ./cmd/ai-gateway
 
 FROM alpine:3.24
 WORKDIR /opt/routex

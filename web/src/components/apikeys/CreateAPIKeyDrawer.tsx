@@ -275,7 +275,7 @@ export const CreateAPIKeyDrawer: React.FC<CreateAPIKeyDrawerProps> = ({
                 type="button"
                 aria-pressed={expirationPreset === preset.id}
                 onClick={() => setExpirationPreset(preset.id as ExpirationPreset)}
-                className={`py-2 px-1 text-[11px] font-medium rounded-nav transition-all cursor-pointer border text-center ${
+                className={`py-2 px-1 min-h-[44px] sm:min-h-[38px] text-[11px] font-medium rounded-nav transition-all cursor-pointer border text-center ${
                   expirationPreset === preset.id
                     ? 'bg-accent/15 border-accent text-accent-text font-semibold shadow-sm'
                     : 'bg-bg-surface-2 border-border text-text-secondary hover:text-white hover:bg-bg-surface-3'

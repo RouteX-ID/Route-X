@@ -3,6 +3,7 @@
 SHELL := /bin/bash
 VERSION ?= $(shell git describe --tags --always 2>/dev/null || echo "v1.8.0")
 COMMIT  ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo "unknown")
+BUILT_AT ?= $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
 
 all: build
 
@@ -24,7 +25,7 @@ build-web:
 
 build-go:
 	@echo "--> Building Go binary ($(VERSION) @ $(COMMIT))..."
-	CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.version=$(VERSION)" -o bin/ai-gateway ./cmd/ai-gateway
+	CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.version=$(VERSION) -X main.commit=$(COMMIT) -X main.builtAt=$(BUILT_AT)" -o bin/ai-gateway ./cmd/ai-gateway
 
 build-cli:
 	@echo "--> Building routex-apikey ($(VERSION) @ $(COMMIT))..."
