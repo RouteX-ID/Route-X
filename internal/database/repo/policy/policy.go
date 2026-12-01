@@ -21,6 +21,7 @@ package policy
 import (
 	"errors"
 	"fmt"
+	"net/netip"
 	"strings"
 	"time"
 
@@ -165,6 +166,59 @@ func idOK(id string) bool {
 		}
 	}
 	return true
+}
+
+// kanonikkanScopeID menormalkan scope_id ke bentuk yang dibandingkan
+// penegak, di lapisan repo supaya SEMUA jalur pembuatan mendapatkannya
+// (bukan hanya handler HTTP), sejajar normalisasiSubjekBan. Cakupan
+// UUID (api_key/user/provider): huruf kecil + bentuk 8-4-4-4-12 —
+// semua bentuk yang diterima parser uuid PostgreSQL dinormalkan
+// (huruf kapital, 32-hex, berkurung, tanda hubung non-standar);
+// string yang sama sekali bukan UUID ditolak, karena kolom scope_id
+// bertipe text TANPA constraint format (ronde 2 PR #50: asumsi lama
+// bahwa database akan menolaknya keliru — aturan lahir mati akan
+// tersimpan diam-diam). Cakupan ip: bentuk Unmap (4-in-6 menjadi
+// IPv4 polos, B-342); alamat ber-zone atau tak terurai ditolak
+// dengan alasan yang sama. String kosong/spasi-saja menjadi ""
+// supaya nullIfEmpty mengubahnya menjadi NULL dan constraint
+// *_scope_id_presence yang menilai.
+func kanonikkanScopeID(scope, scopeID string) (string, error) {
+	switch scope {
+	case ScopeAPIKey, ScopeUser, ScopeProvider:
+		s := strings.ToLower(strings.TrimSpace(scopeID))
+		if s == "" {
+			return "", nil
+		}
+		s = strings.TrimPrefix(s, "urn:uuid:")
+		s = strings.Trim(s, "{}")
+		if polos := strings.ReplaceAll(s, "-", ""); len(polos) == 32 && semuaHexScopeID(polos) {
+			return polos[:8] + "-" + polos[8:12] + "-" + polos[12:16] + "-" + polos[16:20] + "-" + polos[20:], nil
+		}
+		return "", fmt.Errorf("scope_id %q untuk cakupan %s bukan UUID yang sah: %w", scopeID, scope, repo.ErrInvalidReference)
+	case ScopeIP:
+		s := strings.TrimSpace(scopeID)
+		if s == "" {
+			return "", nil
+		}
+		addr, err := netip.ParseAddr(s)
+		if err != nil || addr.Zone() != "" {
+			return "", fmt.Errorf("scope_id %q bukan alamat IP yang sah: %w", scopeID, repo.ErrInvalidReference)
+		}
+		return addr.Unmap().String(), nil
+	default:
+		return scopeID, nil
+	}
+}
+
+// semuaHexScopeID melaporkan apakah s seluruhnya digit heksadesimal.
+func semuaHexScopeID(s string) bool {
+	for i := range len(s) {
+		c := s[i]
+		if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f') {
+			return false
+		}
+	}
+	return len(s) > 0
 }
 
 // nullIfEmpty mengubah string kosong menjadi NULL. Kolom scope_id memang bermakna

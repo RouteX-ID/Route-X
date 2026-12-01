@@ -1225,7 +1225,7 @@ func (h *Handlers) updateUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	diriSendiri := false
-	if p, ok := auth.PrincipalFrom(ctx); ok && p != nil && p.User.ID == id {
+	if p, ok := auth.PrincipalFrom(ctx); ok && p != nil && strings.EqualFold(p.User.ID, id) {
 		diriSendiri = true
 	}
 	// Menurunkan peran akun SENDIRI DITOLAK, sejajar penonaktifan
@@ -1413,7 +1413,11 @@ func (h *Handlers) updateUser(w http.ResponseWriter, r *http.Request) {
 	// boleh bergantung pada keberhasilan membaca kembali baris yang baru
 	// diubah — kegagalan baca-ulang tetap menjawab 500, tetapi perubahan
 	// yang nyata itu wajib sudah teraudit.
-	h.writeAudit(ctx, r, "update", "user", id, nil)
+	// Jejak audit memakai ID kanonik target (huruf kecil), bukan id
+	// mentah path — pencarian audit membandingkan resource_id secara
+	// persis, jadi mutasi via UUID kapital tak terlacak bila memakai id
+	// mentah (temuan 4 ronde 1 PR #50).
+	h.writeAudit(ctx, r, "update", "user", target.ID, nil)
 
 	// Gagal baca-ulang setelah update berarti 500, BUKAN 200 dengan user
 	// kosong: menjawab zero-value membuat operator mengira pengguna terhapus
@@ -1433,7 +1437,7 @@ func (h *Handlers) deleteUser(w http.ResponseWriter, r *http.Request) {
 	// Menghapus akun sendiri DITOLAK: lewat sesi curian ini berarti lockout
 	// seketika, dan lewat klik yang salah berarti kehilangan akses admin tanpa
 	// ada yang bisa mengembalikannya kecuali akses DB langsung.
-	if p, ok := auth.PrincipalFrom(ctx); ok && p != nil && p.User.ID == id {
+	if p, ok := auth.PrincipalFrom(ctx); ok && p != nil && strings.EqualFold(p.User.ID, id) {
 		httpx.WriteError(w, r, http.StatusConflict, httpx.ErrTypeInvalidRequest, "self_delete_forbidden", "akun sendiri tidak bisa dihapus; minta admin lain yang menghapusnya")
 		return
 	}
@@ -1443,6 +1447,7 @@ func (h *Handlers) deleteUser(w http.ResponseWriter, r *http.Request) {
 	// dapat dilewati penghapusan/penonaktifan bersamaan (audit3 V-AU-10).
 	// FAIL-CLOSED seperti sebelumnya (audit F5): error di dalam transaksi =
 	// mutasi batal.
+	var targetID string
 	err := repo.InTx(ctx, h.pool, func(q repo.Querier) error {
 		if err := kunciPenjagaAdminTx(ctx, q); err != nil {
 			return err
@@ -1452,6 +1457,7 @@ func (h *Handlers) deleteUser(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return err
 		}
+		targetID = target.ID
 		// Sama seperti penonaktifan: yang dijaga adalah ADMIN aktif
 		// terakhir (B-102), bukan pengguna aktif terakhir.
 		if target.IsAdmin && target.Status == identity.UserStatusActive {
@@ -1474,7 +1480,10 @@ func (h *Handlers) deleteUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.writeAudit(ctx, r, "delete", "user", id, nil)
+	// Jejak audit memakai ID kanonik dari baris yang benar-benar
+	// dihapus (target.ID), sejajar updateUser — bukan olahan parameter
+	// mentah (ronde 2 PR #50).
+	h.writeAudit(ctx, r, "delete", "user", targetID, nil)
 	_ = h.respond(w, r, http.StatusOK, StatusResponse{Status: "deleted"})
 }
 

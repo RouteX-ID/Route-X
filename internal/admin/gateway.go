@@ -1662,6 +1662,10 @@ var errScopeTakSah = errors.New("scope_id tidak sah untuk cakupannya")
 //   - cakupan tak dikenal: diteruskan apa adanya — constraint
 //     *_scope_valid menolaknya dan mapRepoError menyebut field-nya.
 func (h *Handlers) validasiScopeKebijakan(ctx context.Context, scope, scopeID string) (string, error) {
+	// Spasi tepi ditoleransi di SINI, sebelum validasi/lookup — bila
+	// dipangkas sesudahnya, pemangkasan itu tak tercapai karena bentukUUID
+	// dan lookup repo sudah menolaknya lebih dulu (temuan 2 ronde 1 PR #50).
+	scopeID = strings.TrimSpace(scopeID)
 	switch scope {
 	case policy.ScopeGlobal:
 		return "", nil
@@ -1672,31 +1676,51 @@ func (h *Handlers) validasiScopeKebijakan(ctx context.Context, scope, scopeID st
 			return "", errScopeTakSah
 		}
 		if h.keyRepo != nil {
-			if _, err := h.keyRepo.GetByID(ctx, scopeID); err != nil {
+			k, err := h.keyRepo.GetByID(ctx, scopeID)
+			if err != nil {
 				return "", err
 			}
+			// Kembalikan ID kanonik hasil baca DB, bukan string pemanggil.
+			return k.ID, nil
 		}
-		return scopeID, nil
+		// scope_id disimpan di kolom text dan dibandingkan penegak secara
+		// peka huruf terhadap id::text (selalu huruf kecil) — kembalikan
+		// bentuk kanonik huruf kecil, bukan string mentah pemanggil
+		// (BE-02, issue #49).
+		return strings.ToLower(scopeID), nil
 	case policy.ScopeUser:
-		if h.usersRepo != nil {
-			if _, err := h.usersRepo.GetByID(ctx, scopeID); err != nil {
-				return "", err
-			}
-		}
-		return scopeID, nil
-	case policy.ScopeProvider:
-		if h.providerRepo != nil {
-			if _, err := h.providerRepo.Get(ctx, scopeID); err != nil {
-				return "", err
-			}
-		}
-		return scopeID, nil
-	case policy.ScopeIP:
-		addr, err := netip.ParseAddr(scopeID)
-		if err != nil {
+		if !bentukUUID(scopeID) {
 			return "", errScopeTakSah
 		}
-		return addr.String(), nil
+		if h.usersRepo != nil {
+			u, err := h.usersRepo.GetByID(ctx, scopeID)
+			if err != nil {
+				return "", err
+			}
+			return u.ID, nil
+		}
+		return strings.ToLower(scopeID), nil
+	case policy.ScopeProvider:
+		if !bentukUUID(scopeID) {
+			return "", errScopeTakSah
+		}
+		if h.providerRepo != nil {
+			p, err := h.providerRepo.Get(ctx, scopeID)
+			if err != nil {
+				return "", err
+			}
+			return p.ID, nil
+		}
+		return strings.ToLower(scopeID), nil
+	case policy.ScopeIP:
+		addr, err := netip.ParseAddr(scopeID)
+		if err != nil || addr.Zone() != "" {
+			return "", errScopeTakSah
+		}
+		// Penegak membandingkan dengan alamat klien yang sudah di-Unmap
+		// (httpx.ClientIPFrom) — simpan bentuk kanonik yang sama, sesuai
+		// kontrak fungsi ini (BE-12, issue #49; sejajar bans B-342).
+		return addr.Unmap().String(), nil
 	default:
 		return scopeID, nil
 	}

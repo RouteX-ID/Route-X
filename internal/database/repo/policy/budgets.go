@@ -331,12 +331,17 @@ func (r *Repo) CreateBudget(ctx context.Context, p CreateBudgetParams) (*Budget,
 		}
 	}
 
+	scopeIDKanonik, err := kanonikkanScopeID(p.Scope, p.ScopeID)
+	if err != nil {
+		return nil, repo.Err(op, err)
+	}
+
 	row := r.q.QueryRow(ctx, `
 		insert into budgets (name, scope, scope_id, period, limit_usd,
 			period_start, period_end, action_on_exceed, alert_threshold_pct, created_by)
 		values ($1, $2, $3, $4, $5::numeric, $6, $7, $8, $9, $10)
 		returning `+budgetColumns,
-		p.Name, p.Scope, nullIfEmpty(p.ScopeID), p.Period, p.LimitUSD.Decimal(),
+		p.Name, p.Scope, nullIfEmpty(scopeIDKanonik), p.Period, p.LimitUSD.Decimal(),
 		start, end, action, threshold, createdBy)
 
 	b, err := scanBudget(row)

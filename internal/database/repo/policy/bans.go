@@ -123,7 +123,11 @@ func normalisasiSubjekBan(kind, subject string) (string, error) {
 		if !idOK(subject) {
 			return "", fmt.Errorf("subjek blokir %s %q bukan UUID: %w", kind, subject, repo.ErrInvalidReference)
 		}
-		return subject, nil
+		// Kolom subject bertipe text dan penegakan membandingkannya dengan
+		// id::text PostgreSQL yang selalu huruf kecil — subjek UUID wajib
+		// disimpan kanonik huruf kecil, kalau tidak ban lahir mati dan
+		// melewati indeks unik (BE-02, issue #49).
+		return strings.ToLower(subject), nil
 	default:
 		return "", fmt.Errorf("jenis subjek blokir %q tidak dikenal: %w", kind, repo.ErrInvalidReference)
 	}
