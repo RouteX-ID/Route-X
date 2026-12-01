@@ -56,7 +56,10 @@ const MaxLineageDepth = 64
 // dipasang sebagai penggantinya. Pakai RotateKey bila pemanggil hanya memegang pool.
 //
 // Yang diwarisi: nama, pemilik, cakupan, seluruh batas laju dan token, ip_allowlist,
-// expires_at, metadata, serta daftar putih model dan provider. Status ikut diwarisi
+// expires_at, metadata, serta daftar putih model dan provider. Kebijakan tabel yang
+// menamai kunci lama ikut PINDAH ke pengganti (BE-10): budgets dan rate_limits
+// berkakupan api_key, routing_rules yang match_api_key_id-nya kunci lama, serta
+// blokir bans yang masih aktif. Status ikut diwarisi
 // dalam satu-satunya bentuk yang aman: key 'disabled' menghasilkan pengganti yang
 // juga 'disabled' (audit3 V-AU-09) — versi lama membuat pengganti selalu 'active',
 // sehingga memutar key yang sengaja dimatikan justru menghidupkannya kembali tanpa
@@ -95,7 +98,7 @@ func (r *Repo) Rotate(ctx context.Context, id string, createdBy *string) (*Creat
 	//
 	// Status lama dibaca lewat CTE pada snapshot yang sama, sebelum UPDATE menimpanya:
 	// pengganti key 'disabled' wajib lahir 'disabled' juga (lihat komentar Rotate).
-	var prefix, statusLama string
+	var prefix, statusLama, idLamaKanonik string
 	err := r.q.QueryRow(ctx, `
 		with prev as (
 			select status as status_lama from api_keys where id = $1
@@ -103,9 +106,9 @@ func (r *Repo) Rotate(ctx context.Context, id string, createdBy *string) (*Creat
 		update api_keys set
 			status = 'revoked', revoked_at = now(), revoked_by = $2, revoke_reason = $3
 		where id = $1 and status <> 'revoked'
-		returning key_prefix, (select status_lama from prev)`,
+		returning key_prefix, (select status_lama from prev), id::text`,
 		id, createdBy, RevokeReasonRotated,
-	).Scan(&prefix, &statusLama)
+	).Scan(&prefix, &statusLama, &idLamaKanonik)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, r.notFoundOrRevoked(ctx, op, id,
@@ -168,6 +171,44 @@ func (r *Repo) Rotate(ctx context.Context, id string, createdBy *string) (*Creat
 		select $1, provider_id from api_key_allowed_providers where api_key_id = $2`,
 		key.ID, id); err != nil {
 		return nil, repo.Err("menyalin daftar putih provider", err)
+	}
+
+	// BE-10 (issue #49): kebijakan yang menamai kunci lama ikut pindah
+	// ke pengganti — anggaran dan batas laju berkakupan api_key serta
+	// aturan perutean yang match_api_key_id-nya kunci lama. Tanpa ini
+	// rotasi diam-diam mencabut ketiganya: kolom batas di baris kunci
+	// tersalin, tetapi kebijakan tabelnya tertinggal menunjuk kunci
+	// yang sudah revoked dan tidak akan pernah berlaku lagi, jadi
+	// pengganti lahir tanpa anggaran dan tanpa batas tabelnya.
+	if _, err := r.q.Exec(ctx, `
+		update budgets set scope_id = $1 where scope = 'api_key' and lower(scope_id) = $2`,
+		key.ID, idLamaKanonik); err != nil {
+		return nil, repo.Err("memindahkan anggaran ke kunci pengganti", err)
+	}
+	if _, err := r.q.Exec(ctx, `
+		update rate_limits set scope_id = $1 where scope = 'api_key' and lower(scope_id) = $2`,
+		key.ID, idLamaKanonik); err != nil {
+		return nil, repo.Err("memindahkan batas laju ke kunci pengganti", err)
+	}
+	if _, err := r.q.Exec(ctx, `
+		update routing_rules set match_api_key_id = $1 where match_api_key_id = $2`,
+		key.ID, id); err != nil {
+		return nil, repo.Err("memindahkan aturan perutean ke kunci pengganti", err)
+	}
+
+	// Blokir AKTIF atas kunci lama ikut pindah ke pengganti (temuan
+	// Neon ronde 1 PR #52): Authenticate menegakkan blokir lewat
+	// tabel bans ber-subject id kunci, dan status kunci terblokir
+	// tetap 'active' — tanpa pemindahan ini, merotasi kunci yang
+	// sedang diblokir menerbitkan pengganti yang lolos dari blokir.
+	// Riwayat blokir yang sudah dicabut/kedaluwarsa tertinggal pada
+	// kunci lama sebagai catatan.
+	if _, err := r.q.Exec(ctx, `
+		update bans set subject = $1
+		where subject_kind = 'api_key' and subject = $2
+			and lifted_at is null and (expires_at is null or expires_at > now())`,
+		key.ID, idLamaKanonik); err != nil {
+		return nil, repo.Err("memindahkan blokir aktif ke kunci pengganti", err)
 	}
 
 	return &Created{Key: key, Raw: generated.Raw}, nil

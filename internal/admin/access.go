@@ -683,13 +683,19 @@ func (h *Handlers) updateAPIKey(w http.ResponseWriter, r *http.Request) {
 // bersihkanCounterRateLimitKey menghapus seluruh counter rate limit Redis
 // milik satu API key (pola routex:rl:apikey:<id>:*).
 //
-// Tanpa ini, menghapus/merotasi/menonaktifkan kunci meninggalkan counter
+// Tanpa ini, menghapus/merotasi kunci meninggalkan counter
 // yatim sampai TTL jendelanya habis (audit3 V-LN-16) — paling lama jendela
 // bulanan — dan kunci BARU hasil rotasi yang kebetulan mewarisi id yang sama
 // di masa depan akan mewarisi pula hitungan kunci lama. Best-effort:
 // kegagalan Redis hanya dicatat, tidak menggagalkan operasi kunci yang
 // sudah berhasil di database.
 func (h *Handlers) bersihkanCounterRateLimitKey(ctx context.Context, id string) {
+	// Counter dicatat dengan ID kanonik huruf kecil dari database,
+	// sedangkan pemanggil meneruskan ID mentah dari path URL: tanpa
+	// normalisasi ini pola SCAN meleset untuk UUID berhuruf besar dan
+	// counter kunci lama lolos dari pembersihan (temuan Neon ronde 2
+	// PR #52, keluarga BE-02).
+	id = strings.ToLower(strings.TrimSpace(id))
 	if h.redis == nil || id == "" {
 		return
 	}
@@ -745,6 +751,14 @@ func (h *Handlers) rotateAPIKey(w http.ResponseWriter, r *http.Request) {
 	}
 
 	h.bersihkanCounterRateLimitKey(ctx, id)
+	// Temuan Neon ronde 1 PR #52: rotasi kini memindahkan baris
+	// budgets/rate_limits/routing_rules (BE-10) — ketiga cache
+	// kebijakan wajib diinvalidasi seperti pada mutasi langsung
+	// tabel-tabel itu, agar jendela TTL tidak menyajikan kebijakan
+	// yang masih menunjuk kunci lama.
+	h.invalidateBudgets()
+	h.invalidateRateLimits()
+	h.invalidateRules(ctx)
 	h.writeAudit(ctx, r, "rotate", "api_key", id, map[string]any{"new_key_id": created.Key.ID})
 	// Rotasi adalah pencabutan + pembuatan dalam satu tindakan: kedua event
 	// diproduksi supaya pelanggan tidak melewatkan salah satunya.
@@ -815,10 +829,10 @@ func (h *Handlers) toggleAPIKey(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// B-469: toggle ke status yang SUDAH berlaku adalah no-op —
-	// tanpa audit "toggle" dan tanpa pembersihan counter rate
-	// limit (efek samping penonaktifan hanya bermakna pada
-	// transisi nyata). Kunci yang tidak ditemukan dibiarkan jatuh
-	// ke SetStatus yang menjawab errornya seperti biasa.
+	// tanpa audit "toggle" (efek samping penonaktifan hanya
+	// bermakna pada transisi nyata). Kunci yang tidak ditemukan
+	// dibiarkan jatuh ke SetStatus yang menjawab errornya seperti
+	// biasa.
 	if ada, err := h.keyRepo.GetByID(ctx, id); err == nil && ada != nil && ada.Status == status {
 		_ = h.respond(w, r, http.StatusOK, h.keyDetailResponse(ctx, ada))
 		return
@@ -830,9 +844,13 @@ func (h *Handlers) toggleAPIKey(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if !enabled {
-		h.bersihkanCounterRateLimitKey(ctx, id)
-	}
+	// BE-11 (issue #49): penonaktifan TIDAK menghapus counter rate
+	// limit. Berbeda dengan hapus permanen dan rotasi (pengenal lama
+	// tidak pernah kembali, counter-nya yatim — V-LN-16), kunci yang
+	// dinonaktifkan bisa diaktifkan lagi dengan pengenal yang sama;
+	// menghapus counter-nya berarti kuota harian/bulanan yang sudah
+	// terpakai ikut terhapus dan pengaktifan kembali memberi jendela
+	// bersih di tengah periode berjalan.
 	h.writeAudit(ctx, r, "toggle", "api_key", id, map[string]any{"enabled": enabled})
 	_ = h.respond(w, r, http.StatusOK, h.keyDetailResponse(ctx, k))
 }
