@@ -1225,7 +1225,7 @@ func (h *Handlers) updateUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	diriSendiri := false
-	if p, ok := auth.PrincipalFrom(ctx); ok && p != nil && p.User.ID == id {
+	if p, ok := auth.PrincipalFrom(ctx); ok && p != nil && strings.EqualFold(p.User.ID, id) {
 		diriSendiri = true
 	}
 	// Menurunkan peran akun SENDIRI DITOLAK, sejajar penonaktifan
@@ -1433,7 +1433,7 @@ func (h *Handlers) deleteUser(w http.ResponseWriter, r *http.Request) {
 	// Menghapus akun sendiri DITOLAK: lewat sesi curian ini berarti lockout
 	// seketika, dan lewat klik yang salah berarti kehilangan akses admin tanpa
 	// ada yang bisa mengembalikannya kecuali akses DB langsung.
-	if p, ok := auth.PrincipalFrom(ctx); ok && p != nil && p.User.ID == id {
+	if p, ok := auth.PrincipalFrom(ctx); ok && p != nil && strings.EqualFold(p.User.ID, id) {
 		httpx.WriteError(w, r, http.StatusConflict, httpx.ErrTypeInvalidRequest, "self_delete_forbidden", "akun sendiri tidak bisa dihapus; minta admin lain yang menghapusnya")
 		return
 	}

@@ -243,10 +243,20 @@ func zero(b []byte) {
 	}
 }
 
+// kanonikkanIDUntukAAD menormalkan ID baris ke bentuk kanonik UUID
+// (huruf kecil, tanpa spasi tepi) sebelum diikat ke AAD. ID yang sama bisa
+// tiba dalam kapitalisasi berbeda dari jalur tulis (parameter URL mentah)
+// dan jalur baca (PostgreSQL id::text selalu huruf kecil); tanpa
+// normalisasi ini, enkripsi dan dekripsi mengikat AAD yang berbeda dan
+// ciphertext rusak permanen (BE-01, issue #49).
+func kanonikkanIDUntukAAD(id string) string {
+	return strings.ToLower(strings.TrimSpace(id))
+}
+
 // CredentialAAD membentuk AAD standar untuk kredensial provider, sehingga semua
 // pemanggil memakai bentuk yang sama.
 func CredentialAAD(credentialID string) string {
-	return "provider_credential:" + credentialID
+	return "provider_credential:" + kanonikkanIDUntukAAD(credentialID)
 }
 
 // WebhookAAD membentuk data terotentikasi tambahan (AAD) standar untuk rahasia webhook.
@@ -255,7 +265,7 @@ func CredentialAAD(credentialID string) string {
 // dari satu webhook bisa disalin langsung ke webhook lain (ciphertext splicing) dan
 // didekripsi dengan sukses oleh instance mana pun yang memegang kunci enkripsi yang sama.
 func WebhookAAD(webhookID string) string {
-	return "webhook:" + webhookID
+	return "webhook:" + kanonikkanIDUntukAAD(webhookID)
 }
 
 // CLIToolAAD membentuk AAD standar untuk API key perkakas CLI yang disimpan di
@@ -267,5 +277,5 @@ func CLIToolAAD(toolID string) string {
 
 // OAuthSessionAAD membentuk AAD standar untuk refresh token sesi OAuth provider.
 func OAuthSessionAAD(sessionID string) string {
-	return "provider_oauth:" + sessionID
+	return "provider_oauth:" + kanonikkanIDUntukAAD(sessionID)
 }

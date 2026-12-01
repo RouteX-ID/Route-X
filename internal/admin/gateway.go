@@ -1676,27 +1676,34 @@ func (h *Handlers) validasiScopeKebijakan(ctx context.Context, scope, scopeID st
 				return "", err
 			}
 		}
-		return scopeID, nil
+		// scope_id disimpan di kolom text dan dibandingkan penegak secara
+		// peka huruf terhadap id::text (selalu huruf kecil) — kembalikan
+		// bentuk kanonik huruf kecil, bukan string mentah pemanggil
+		// (BE-02, issue #49).
+		return strings.ToLower(strings.TrimSpace(scopeID)), nil
 	case policy.ScopeUser:
 		if h.usersRepo != nil {
 			if _, err := h.usersRepo.GetByID(ctx, scopeID); err != nil {
 				return "", err
 			}
 		}
-		return scopeID, nil
+		return strings.ToLower(strings.TrimSpace(scopeID)), nil
 	case policy.ScopeProvider:
 		if h.providerRepo != nil {
 			if _, err := h.providerRepo.Get(ctx, scopeID); err != nil {
 				return "", err
 			}
 		}
-		return scopeID, nil
+		return strings.ToLower(strings.TrimSpace(scopeID)), nil
 	case policy.ScopeIP:
 		addr, err := netip.ParseAddr(scopeID)
-		if err != nil {
+		if err != nil || addr.Zone() != "" {
 			return "", errScopeTakSah
 		}
-		return addr.String(), nil
+		// Penegak membandingkan dengan alamat klien yang sudah di-Unmap
+		// (httpx.ClientIPFrom) — simpan bentuk kanonik yang sama, sesuai
+		// kontrak fungsi ini (BE-12, issue #49; sejajar bans B-342).
+		return addr.Unmap().String(), nil
 	default:
 		return scopeID, nil
 	}
