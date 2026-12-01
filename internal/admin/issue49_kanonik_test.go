@@ -65,4 +65,10 @@ func TestBE03SelfGuardUUIDKapital(t *testing.T) {
 
 	res, raw = admin.do(http.MethodDelete, "/api/admin/access/users/"+kapital, nil, true)
 	periksaKonflik409(t, res, raw, "self_delete_forbidden", "akun sendiri tidak bisa dihapus")
+
+	// Cabang ketiga yang juga bergantung pada diriSendiri (temuan 4
+	// ronde 1 PR #50): menurunkan peran sendiri via UUID kapital.
+	res, raw = admin.do(http.MethodPut, "/api/admin/access/users/"+kapital,
+		map[string]any{"role": "user"}, true)
+	periksaKonflik409(t, res, raw, "self_demote_forbidden", "peran akun sendiri tidak bisa diturunkan")
 }

@@ -1413,7 +1413,11 @@ func (h *Handlers) updateUser(w http.ResponseWriter, r *http.Request) {
 	// boleh bergantung pada keberhasilan membaca kembali baris yang baru
 	// diubah — kegagalan baca-ulang tetap menjawab 500, tetapi perubahan
 	// yang nyata itu wajib sudah teraudit.
-	h.writeAudit(ctx, r, "update", "user", id, nil)
+	// Jejak audit memakai ID kanonik target (huruf kecil), bukan id
+	// mentah path — pencarian audit membandingkan resource_id secara
+	// persis, jadi mutasi via UUID kapital tak terlacak bila memakai id
+	// mentah (temuan 4 ronde 1 PR #50).
+	h.writeAudit(ctx, r, "update", "user", target.ID, nil)
 
 	// Gagal baca-ulang setelah update berarti 500, BUKAN 200 dengan user
 	// kosong: menjawab zero-value membuat operator mengira pengguna terhapus
@@ -1474,7 +1478,7 @@ func (h *Handlers) deleteUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.writeAudit(ctx, r, "delete", "user", id, nil)
+	h.writeAudit(ctx, r, "delete", "user", strings.ToLower(strings.TrimSpace(id)), nil)
 	_ = h.respond(w, r, http.StatusOK, StatusResponse{Status: "deleted"})
 }
 

@@ -393,6 +393,12 @@ func TestAADKanonikUUIDIssue49(t *testing.T) {
 	kecil := "8f1f0b6e-0000-4000-8000-000000000001"
 	kapital := "8F1F0B6E-0000-4000-8000-000000000001"
 	campur := "8f1F0b6E-0000-4000-8000-000000000001"
+	// Bentuk UUID alternatif yang diterima cast ::uuid PostgreSQL
+	// (temuan 1 ronde 1 PR #50): 32-hex tanpa tanda hubung dan
+	// berkurung kurawal wajib mengikat AAD yang sama dengan bentuk
+	// kanonik, kalau tidak ciphertext webhook rusak permanen.
+	tanpaDasi := "8f1f0b6e000040008000000000000001"
+	berkurung := "{8F1F0B6E-0000-4000-8000-000000000001}"
 	konstruktor := map[string]func(string) string{
 		"CredentialAAD":   CredentialAAD,
 		"WebhookAAD":      WebhookAAD,
@@ -408,6 +414,12 @@ func TestAADKanonikUUIDIssue49(t *testing.T) {
 		}
 		if got := buat("  " + kecil + " "); got != acuan {
 			t.Errorf("%s(spasi tepi) = %q, mau %q", nama, got, acuan)
+		}
+		if got := buat(tanpaDasi); got != acuan {
+			t.Errorf("%s(32-hex) = %q, mau %q", nama, got, acuan)
+		}
+		if got := buat(berkurung); got != acuan {
+			t.Errorf("%s(berkurung) = %q, mau %q", nama, got, acuan)
 		}
 		if !strings.HasSuffix(acuan, kecil) {
 			t.Errorf("%s(kecil) = %q, mau berakhiran UUID kecil", nama, acuan)

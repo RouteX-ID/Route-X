@@ -191,7 +191,7 @@ func (r *Repo) CreateRateLimit(ctx context.Context, p CreateRateLimitParams) (*R
 			daily_token_limit, monthly_token_limit, created_by)
 		values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 		returning `+rateLimitColumns,
-		p.Scope, nullIfEmpty(p.ScopeID),
+		p.Scope, nullIfEmpty(kanonikkanScopeID(p.Scope, p.ScopeID)),
 		p.RequestsPerSecond, p.RequestsPerMinute, p.TokensPerMinute,
 		p.DailyRequestLimit, p.MonthlyRequestLimit, p.DailyTokenLimit, p.MonthlyTokenLimit,
 		createdBy)

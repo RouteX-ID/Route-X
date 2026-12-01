@@ -244,13 +244,37 @@ func zero(b []byte) {
 }
 
 // kanonikkanIDUntukAAD menormalkan ID baris ke bentuk kanonik UUID
-// (huruf kecil, tanpa spasi tepi) sebelum diikat ke AAD. ID yang sama bisa
-// tiba dalam kapitalisasi berbeda dari jalur tulis (parameter URL mentah)
-// dan jalur baca (PostgreSQL id::text selalu huruf kecil); tanpa
-// normalisasi ini, enkripsi dan dekripsi mengikat AAD yang berbeda dan
-// ciphertext rusak permanen (BE-01, issue #49).
+// (8-4-4-4-12 huruf kecil) sebelum diikat ke AAD. ID yang sama bisa tiba
+// dalam kapitalisasi berbeda dari jalur tulis (parameter URL mentah) dan
+// jalur baca (PostgreSQL id::text selalu huruf kecil); tanpa normalisasi
+// ini, enkripsi dan dekripsi mengikat AAD yang berbeda dan ciphertext
+// rusak permanen (BE-01, issue #49). Bentuk yang diterima PostgreSQL
+// untuk tipe uuid (32-hex tanpa tanda hubung, berkurung kurawal,
+// berawalan urn:uuid:) juga dinormalkan ke bentuk berdasi — jalur
+// webhook (Repo.Update) tidak memvalidasi bentuk 8-4-4-4-12 sebelum
+// mengenkripsi, jadi bentuk alternatif yang lolos cast ::uuid akan
+// mengikat AAD non-kanonik sementara dekripsi membaca id::text kanonik
+// (temuan 1 ronde 1 PR #50). Bukan UUID: dikembalikan apa adanya dalam
+// huruf kecil (jalur ini dipakai juga untuk ID draf non-UUID).
 func kanonikkanIDUntukAAD(id string) string {
-	return strings.ToLower(strings.TrimSpace(id))
+	s := strings.ToLower(strings.TrimSpace(id))
+	s = strings.TrimPrefix(s, "urn:uuid:")
+	s = strings.Trim(s, "{}")
+	if len(s) == 32 && semuaHex(s) {
+		return s[:8] + "-" + s[8:12] + "-" + s[12:16] + "-" + s[16:20] + "-" + s[20:]
+	}
+	return s
+}
+
+// semuaHex melaporkan apakah s seluruhnya digit heksadesimal.
+func semuaHex(s string) bool {
+	for i := range len(s) {
+		c := s[i]
+		if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f') {
+			return false
+		}
+	}
+	return len(s) > 0
 }
 
 // CredentialAAD membentuk AAD standar untuk kredensial provider, sehingga semua

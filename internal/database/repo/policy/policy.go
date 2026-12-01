@@ -21,6 +21,7 @@ package policy
 import (
 	"errors"
 	"fmt"
+	"net/netip"
 	"strings"
 	"time"
 
@@ -165,6 +166,45 @@ func idOK(id string) bool {
 		}
 	}
 	return true
+}
+
+// kanonikkanScopeID menormalkan scope_id ke bentuk yang dibandingkan
+// penegak, di lapisan repo supaya SEMUA jalur pembuatan mendapatkannya
+// (bukan hanya handler HTTP). Cakupan UUID (api_key/user/provider):
+// huruf kecil + bentuk 8-4-4-4-12 (32-hex/berkurung dinormalkan, sejajar
+// security.kanonikkanIDUntukAAD). Cakupan ip: bentuk Unmap (4-in-6
+// menjadi IPv4 polos, sejajar normalisasiSubjekBan B-342); alamat
+// ber-zone atau tak terurai dikembalikan apa adanya supaya constraint
+// database yang menolaknya seperti sebelumnya (temuan 3 ronde 1 PR #50).
+func kanonikkanScopeID(scope, scopeID string) string {
+	switch scope {
+	case ScopeAPIKey, ScopeUser, ScopeProvider:
+		s := strings.ToLower(strings.TrimSpace(scopeID))
+		s = strings.TrimPrefix(s, "urn:uuid:")
+		s = strings.Trim(s, "{}")
+		if len(s) == 32 && semuaHexScopeID(s) {
+			return s[:8] + "-" + s[8:12] + "-" + s[12:16] + "-" + s[16:20] + "-" + s[20:]
+		}
+		return s
+	case ScopeIP:
+		if addr, err := netip.ParseAddr(strings.TrimSpace(scopeID)); err == nil && addr.Zone() == "" {
+			return addr.Unmap().String()
+		}
+		return scopeID
+	default:
+		return scopeID
+	}
+}
+
+// semuaHexScopeID melaporkan apakah s seluruhnya digit heksadesimal.
+func semuaHexScopeID(s string) bool {
+	for i := range len(s) {
+		c := s[i]
+		if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f') {
+			return false
+		}
+	}
+	return len(s) > 0
 }
 
 // nullIfEmpty mengubah string kosong menjadi NULL. Kolom scope_id memang bermakna
