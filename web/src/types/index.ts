@@ -336,7 +336,7 @@ export interface Budget {
 export interface CircuitBreakerStatus {
   provider_id: string;
   model: string;
-  state: 'closed' | 'open' | 'half_open';
+  state: 'closed' | 'open' | 'half_open' | 'unknown';
   failure_count: number;
   last_failure_at?: string;
   next_probe_at?: string;

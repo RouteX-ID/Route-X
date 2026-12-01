@@ -519,11 +519,16 @@ export const APIKeys: React.FC = () => {
         : 'Daftar model gagal dimuat.'
       : null);
   const handleRetryScope = () => {
-    // FE-08 (issue #49): cukup picu muat ulang model — penurunan
-    // ulang seleksi terjadi reaktif lewat efek scopeOptions di
-    // bawah. Versi lama langsung menjalankan handleOpenAllowed
-    // dengan closure scopeOptions basi (masih kosong), mengunci
-    // seleksi kosong walau muat ulangnya berhasil.
+    // FE-08 (issue #49): picu muat ulang model — penurunan ulang
+    // seleksi terjadi reaktif lewat efek scopeOptions di bawah.
+    // Temuan Codex pada PR ini: bila yang gagal adalah getAllowed
+    // itu sendiri (allowedError terisi), memuat ulang model saja
+    // tidak membersihkan galat dan drawer terkunci sampai ditutup.
+    // Untuk jalur itu, jalankan ulang pembukaan drawer (getAllowed
+    // dimuat segar dengan penjaga urutan yang sama).
+    if (allowedError != null && selectedKey) {
+      void handleOpenAllowed(selectedKey);
+    }
     void refetchModels();
   };
 
@@ -536,8 +541,15 @@ export const APIKeys: React.FC = () => {
     const mentah = allowedMentahRef.current;
     if (!mentah) return;
     const termuatScope = resolveSelected(mentah.model_ids, mentah.provider_ids);
-    setSelectedScopeIds(termuatScope);
-    setPotretScopeIds(termuatScope);
+    // Penjaga anti-putaran: scopeOptions bisa berganti identitas
+    // tanpa berganti isi (mis. daftar model belum termuat — array
+    // kosong baru tiap render). Menyetel state dengan array baru
+    // yang isinya sama akan memicu render ulang tanpa akhir; jaga
+    // identitas lama bila isi himpunannya sama.
+    const samaIsi = (a: string[], b: string[]) =>
+      a.length === b.length && a.every((x) => b.includes(x));
+    setSelectedScopeIds((prev) => (samaIsi(prev, termuatScope) ? prev : termuatScope));
+    setPotretScopeIds((prev) => (samaIsi(prev, termuatScope) ? prev : termuatScope));
     // resolveSelected membaca scopeOptions dari closure render ini;
     // efek memang harus berjalan ulang saat daftar itu berubah.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -557,10 +569,39 @@ export const APIKeys: React.FC = () => {
 
     if (selectedScopeIds.length > 0) {
       const selectedOpts = scopeOptions.filter((opt) => selectedScopeIds.includes(opt.id));
-      modelIds = Array.from(new Set(selectedOpts.map((opt) => opt.modelId)));
-      providerIds = Array.from(
-        new Set(selectedOpts.map((opt) => opt.providerId).filter((id): id is string => Boolean(id)))
-      );
+      // Temuan Codex pada PR ini: scope KHUSUS-penyedia (model_ids
+      // kosong di hasil mentah getAllowed) tidak boleh membeku jadi
+      // allowlist model hari ini saat disimpan — model baru penyedia
+      // itu besok akan ditolak AllowsModel. Penyedia yang mentahnya
+      // khusus-penyedia DAN seluruh opsinya tetap terpilih disimpan
+      // kembali sebagai provider_ids saja; sisanya mengikuti
+      // serialisasi lama (model + penyedianya).
+      const mentah = allowedMentahRef.current;
+      const providerOnlyMentah =
+        mentah && mentah.model_ids.length === 0 ? mentah.provider_ids : [];
+      const utuhPerProvider = new Map<string, boolean>();
+      for (const opt of scopeOptions) {
+        if (!opt.providerId) continue;
+        const prev = utuhPerProvider.get(opt.providerId) ?? true;
+        utuhPerProvider.set(opt.providerId, prev && selectedScopeIds.includes(opt.id));
+      }
+      const modelSet = new Set<string>();
+      const providerSet = new Set<string>();
+      for (const opt of selectedOpts) {
+        const mentahHanyaProvider =
+          opt.providerId !== '' &&
+          (providerOnlyMentah.includes(opt.providerId) ||
+            providerOnlyMentah.includes(opt.providerName)) &&
+          utuhPerProvider.get(opt.providerId) === true;
+        if (mentahHanyaProvider) {
+          providerSet.add(opt.providerId);
+        } else {
+          modelSet.add(opt.modelId);
+          if (opt.providerId) providerSet.add(opt.providerId);
+        }
+      }
+      modelIds = Array.from(modelSet);
+      providerIds = Array.from(providerSet);
     }
 
     setIsSavingAllowed(true);

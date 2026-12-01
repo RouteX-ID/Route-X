@@ -321,7 +321,12 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
         payload = {
           ...payload,
           name: editRuleForm.name || `direct-${modelName.replace(/[^a-zA-Z0-9_-]/g, '-')}`,
-          strategy: 'priority',
+          // Temuan Codex pada PR ini: strategi mengikuti isian form
+          // (yang diinisialisasi dari rule.strategy) — mengeras ke
+          // 'priority' membuang strategi aturan legacy
+          // (round_robin/weighted/lowest_cost) secara senyap setiap
+          // kali aturan itu disunting lewat mode model_only.
+          strategy: editRuleForm.strategy || 'priority',
           // V-FF-10: hormati isian Maksimal Percobaan operator (dulu ditimpa 1).
           max_attempts: editRuleForm.max_attempts,
           match_model_id: editTargetModelId,

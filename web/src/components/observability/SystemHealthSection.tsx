@@ -198,6 +198,12 @@ export const SystemHealthSection: React.FC<SystemHealthSectionProps> = ({ onNavi
       const breakerTerbuka = breakersSegar
         ? breakersSegar.items.filter((b) => b.state === 'open').length
         : 0;
+      // Temuan Codex pada PR ini: backend mengirim state 'unknown'
+      // bila keadaan breaker tidak bisa ditentukan (Redis gagal
+      // dibaca) — itu bukan bukti sehat.
+      const breakerTakDiketahui = breakersSegar
+        ? breakersSegar.items.filter((b) => b.state === 'unknown').length
+        : 0;
       const breakerTersedia = breakersSegar !== null;
       const jobGagal = daftarJobs ? daftarJobs.filter((j) => j.last_status === 'failed').length : 0;
       // B-613: sehat hanya bila ≥1 job PERNAH berjalan dan tidak ada
@@ -251,6 +257,8 @@ export const SystemHealthSection: React.FC<SystemHealthSectionProps> = ({ onNavi
               ? 'unknown'
               : breakerTerbuka > 0 || hasUnhealthyProviders
               ? 'degraded'
+              : breakerTakDiketahui > 0
+              ? 'unknown'
               : 'healthy',
           details:
             !healthTersedia && !breakerTersedia
@@ -259,6 +267,8 @@ export const SystemHealthSection: React.FC<SystemHealthSectionProps> = ({ onNavi
               ? `${breakerTerbuka} pemutus sirkuit upstream sedang terbuka`
               : hasUnhealthyProviders
               ? 'Terdapat penyedia tidak sehat/degradasi'
+              : breakerTakDiketahui > 0
+              ? `Status ${breakerTakDiketahui} pemutus sirkuit tidak dapat ditentukan`
               : 'Semua penyedia upstream siaga',
         },
         {
