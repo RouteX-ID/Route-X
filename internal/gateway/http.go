@@ -1272,6 +1272,19 @@ func (h *Handlers) kandidatCombo(ctx context.Context, pr *persiapan, rreq router
 			dilewati = append(dilewati, namaModel)
 			continue
 		}
+		// BE-08 lanjutan (temuan Codex pada PR #51): anggota resep
+		// untuk permukaan embeddings wajib memiliki CapEmbeddings.
+		// Jalur fallback tier lama melewatkan model tanpa kemampuan
+		// itu secara eksplisit (cobaTierFallbackEmbeddings), tetapi
+		// pengembangan combo terstruktur tidak — model non-embeddings
+		// yang terurut lebih dulu membakar jatah percobaan resep dan
+		// bisa menggagalkan permintaan sebelum anggota sah dicoba.
+		if perluEmbeddings(rreq) && !slices.Contains(m.Capabilities, upstream.CapEmbeddings) {
+			h.logger.WarnContext(ctx, "model combo tanpa kemampuan embeddings, model dilewati",
+				"model", namaModel)
+			dilewati = append(dilewati, namaModel)
+			continue
+		}
 		if h.restrict != nil && p.ID() != "" {
 			boleh, err := h.restrict.AllowsModel(ctx, p.ID(), m.ID)
 			if err != nil {

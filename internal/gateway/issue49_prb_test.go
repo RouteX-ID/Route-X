@@ -144,3 +144,47 @@ func TestBE08EmbeddingsComboTerstrukturMengembang(t *testing.T) {
 		t.Errorf("urutan eksekusi = %v, mau [prov-e1 prov-e2]", urutan)
 	}
 }
+
+// TestBE08b (temuan Codex pada PR #51): anggota resep combo
+// embeddings TANPA CapEmbeddings wajib dilewati sejak pengembangan
+// kandidat — bukan dicoba lebih dulu lalu gagal. Provider anggota
+// non-embeddings di sini justru SUKSES bila dipanggil, jadi satu-
+// satunya cara respons berasal dari anggota kedua adalah anggota
+// pertama tidak pernah dieksekusi.
+func TestBE08bEmbeddingsComboLewatiAnggotaNonEmbeddings(t *testing.T) {
+	m1 := &upstream.Model{ID: "m-x1", ModelID: "emb-utama", Enabled: true, Capabilities: []string{upstream.CapEmbeddings}}
+	mNon := &upstream.Model{ID: "m-x2", ModelID: "bukan-emb", Enabled: true, Capabilities: []string{upstream.CapText}}
+	m2 := &upstream.Model{ID: "m-x3", ModelID: "emb-cadangan", Enabled: true, Capabilities: []string{upstream.CapEmbeddings}}
+	rule := &upstream.RoutingRule{
+		ID: "r-emb-be08b", Name: "Combo embeddings anggota non-emb", MatchModelID: ptrString("m-x1"),
+		Strategy: "priority", MaxAttempts: 1, Enabled: true,
+		Pipeline: []byte(`{"strategy":"priority","attempts":2,"models":["bukan-emb","emb-cadangan"]}`),
+	}
+	engine := router.NewEngine(&sumberAturanTiruan{rules: []*upstream.RoutingRule{rule}}, nil, loggerSenyap())
+	factory := &pabrikTiruan{perNama: map[string]providers.Provider{
+		"prov-x2": &providerTiruan{nama: "prov-x2", kind: providers.KindOpenAI, embed: embedSuksesTier2},
+		"prov-x3": &providerTiruan{nama: "prov-x3", kind: providers.KindOpenAI, embed: embedSuksesTier2},
+	}}
+	h, err := NewHandlers(HandlersDeps{
+		Models: &petaModel{models: map[string]*upstream.Model{"emb-utama": m1, "bukan-emb": mNon, "emb-cadangan": m2}},
+		Lister: &pendaftarModel{},
+		Candidates: &petaKandidat{cands: map[string][]*upstream.RouteCandidate{
+			"m-x2": {kandidatRute("prov-x2", "bukan-emb-up")},
+			"m-x3": {kandidatRute("prov-x3", "emb-up-3")},
+		}},
+		Factory:  factory,
+		Engine:   engine,
+		Executor: NewExecutor(nil, loggerSenyap(), WithSleepFunc(func(context.Context, time.Duration) error { return nil })),
+		Logger:   loggerSenyap(),
+	})
+	if err != nil {
+		t.Fatalf("NewHandlers: %v", err)
+	}
+	w := panggilEmbeddings(t, h, `{"model":"emb-utama","input":"halo"}`)
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, mau 200 dari anggota embeddings (body: %s)", w.Code, w.Body.String())
+	}
+	if urutan := factory.urutan(); len(urutan) != 1 || urutan[0] != "prov-x3" {
+		t.Errorf("urutan eksekusi = %v, mau [prov-x3] — anggota non-embeddings wajib dilewati, bukan dicoba", urutan)
+	}
+}
