@@ -475,7 +475,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
         loadError={loadError}
         loadErrorIzin={loadErrorIzin}
         healthyProvidersCount={healthyProvidersCount}
-        totalProvidersCount={providers.length}
+        totalProvidersCount={providers.filter((p) => p.enabled).length}
         providersTerukur={providersPernahDimuat}
         overview={overview}
         isLoading={isLoading}

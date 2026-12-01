@@ -204,6 +204,12 @@ export const SystemHealthSection: React.FC<SystemHealthSectionProps> = ({ onNavi
       const breakerTakDiketahui = breakersSegar
         ? breakersSegar.items.filter((b) => b.state === 'unknown').length
         : 0;
+      // Ronde 1 Neon PR #53: half_open adalah keadaan abnormal
+      // (sejajar CircuitBreakersPanel yang menghitung setiap
+      // state !== 'closed' sebagai abnormal) — bukan bukti sehat.
+      const breakerSetengahTerbuka = breakersSegar
+        ? breakersSegar.items.filter((b) => b.state === 'half_open').length
+        : 0;
       const breakerTersedia = breakersSegar !== null;
       const jobGagal = daftarJobs ? daftarJobs.filter((j) => j.last_status === 'failed').length : 0;
       // B-613: sehat hanya bila ≥1 job PERNAH berjalan dan tidak ada
@@ -249,24 +255,31 @@ export const SystemHealthSection: React.FC<SystemHealthSectionProps> = ({ onNavi
           id: 'circuit-breakers',
           name: 'Pemutus Sirkuit Upstream',
           category: 'Keandalan',
-          // FE-15 (issue #49): SEHAT hanya bila data breaker
+          // FE-15 (issue #49) + ronde 1 Neon PR #53: urutan
+          // penilaian — (1) bukti masalah terukur selalu menang
+          // (breaker terbuka/setengah-terbuka, provider tidak
+          // sehat) menjadi degraded; (2) data yang hilang dari
+          // SALAH SATU sumber saja sudah cukup untuk unknown,
+          // karena SEHAT hanya boleh diklaim bila data breaker
           // tersedia dan tidak ada yang terbuka, DAN seluruh
-          // provider aktif berstatus healthy.
+          // provider aktif berstatus healthy; (3) baru healthy.
           status:
-            !healthTersedia && !breakerTersedia
-              ? 'unknown'
-              : breakerTerbuka > 0 || hasUnhealthyProviders
+            breakerTerbuka > 0 || breakerSetengahTerbuka > 0 || hasUnhealthyProviders
               ? 'degraded'
-              : breakerTakDiketahui > 0
+              : !healthTersedia || !breakerTersedia || breakerTakDiketahui > 0
               ? 'unknown'
               : 'healthy',
           details:
-            !healthTersedia && !breakerTersedia
-              ? 'Data pemutus sirkuit dan kesehatan penyedia tidak tersedia'
-              : breakerTerbuka > 0
+            breakerTerbuka > 0
               ? `${breakerTerbuka} pemutus sirkuit upstream sedang terbuka`
+              : breakerSetengahTerbuka > 0
+              ? `${breakerSetengahTerbuka} pemutus sirkuit sedang uji coba (setengah terbuka)`
               : hasUnhealthyProviders
               ? 'Terdapat penyedia tidak sehat/degradasi'
+              : !breakerTersedia
+              ? 'Data pemutus sirkuit tidak tersedia'
+              : !healthTersedia
+              ? 'Data kesehatan penyedia tidak tersedia'
               : breakerTakDiketahui > 0
               ? `Status ${breakerTakDiketahui} pemutus sirkuit tidak dapat ditentukan`
               : 'Semua penyedia upstream siaga',

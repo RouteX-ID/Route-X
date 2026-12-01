@@ -585,20 +585,28 @@ export const APIKeys: React.FC = () => {
         const prev = utuhPerProvider.get(opt.providerId) ?? true;
         utuhPerProvider.set(opt.providerId, prev && selectedScopeIds.includes(opt.id));
       }
+      // Ronde 1 Neon PR #53: semantik khusus-penyedia hanya sah bila
+      // berlaku bagi SELURUH seleksi. Backend menerapkan allowlist
+      // model DAN penyedia secara konjungsi — payload campuran
+      // (model_ids terisi sebagian) akan menolak diam-diam model
+      // penyedia khusus-penyedia yang masih tercentang. Jadi: bila
+      // semua opsi terpilih berasal dari penyedia yang mentahnya
+      // khusus-penyedia dan utuh, simpan sebagai provider_ids saja;
+      // seleksi campuran apa pun diserialkan eksplisit per model.
+      const hanyaProvider = (opt: (typeof selectedOpts)[number]) =>
+        opt.providerId !== '' &&
+        (providerOnlyMentah.includes(opt.providerId) ||
+          providerOnlyMentah.includes(opt.providerName)) &&
+        utuhPerProvider.get(opt.providerId) === true;
+      const seluruhnyaHanyaProvider =
+        selectedOpts.length > 0 && selectedOpts.every(hanyaProvider);
       const modelSet = new Set<string>();
       const providerSet = new Set<string>();
       for (const opt of selectedOpts) {
-        const mentahHanyaProvider =
-          opt.providerId !== '' &&
-          (providerOnlyMentah.includes(opt.providerId) ||
-            providerOnlyMentah.includes(opt.providerName)) &&
-          utuhPerProvider.get(opt.providerId) === true;
-        if (mentahHanyaProvider) {
-          providerSet.add(opt.providerId);
-        } else {
+        if (!seluruhnyaHanyaProvider) {
           modelSet.add(opt.modelId);
-          if (opt.providerId) providerSet.add(opt.providerId);
         }
+        if (opt.providerId) providerSet.add(opt.providerId);
       }
       modelIds = Array.from(modelSet);
       providerIds = Array.from(providerSet);

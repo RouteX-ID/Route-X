@@ -293,7 +293,13 @@ export const Egress: React.FC = () => {
       <CloudProvisionDrawer
         isOpen={isProvisionOpen}
         onClose={() => setIsProvisionOpen(false)}
-        onSuccess={() => void loadPools()}
+        onSuccess={() => {
+          // FE-12 (ronde 1 Neon PR #53): penyebaran otomatis juga
+          // membuat pool baru di server — wajib ikut menginvalidasi
+          // kueri egress, sama seperti drawer buat/ubah/hapus.
+          segarkanKueriEgress();
+          void loadPools();
+        }}
       />
     </div>
   );

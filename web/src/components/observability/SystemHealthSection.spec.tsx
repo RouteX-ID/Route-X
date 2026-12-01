@@ -12,6 +12,7 @@ const diagMock = vi.fn();
 const jobsMock = vi.fn();
 const cacheMock = vi.fn();
 const healthMock = vi.fn();
+const breakersMock = vi.fn();
 
 vi.mock('../../api/client', () => ({
   // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
@@ -40,7 +41,7 @@ vi.mock('../../api/client', () => ({
     // FE-15 (issue #49): Uji Langsung kini juga memanggil
     // api.breakers.list — stub setia B-1541.
     breakers: {
-      list: () => Promise.resolve({ items: [] }),
+      list: () => breakersMock(),
     },
   },
 }));
@@ -58,6 +59,7 @@ beforeEach(() => {
     .mockReset()
     .mockResolvedValue({ enabled: true, total_entries: 5, hits: 3, misses: 1, hit_ratio: 0.75 });
   healthMock.mockReset().mockResolvedValue({ providers: [{ status: 'healthy' }] });
+  breakersMock.mockReset().mockResolvedValue({ items: [] });
 });
 
 function renderSection() {
@@ -124,6 +126,40 @@ describe('SystemHealthSection — Uji Langsung (B-226)', () => {
     fireEvent.click(await screen.findByRole('button', { name: /uji langsung gateway/i }));
 
     expect(await screen.findByText(/Semua sistem nominal/)).toBeInTheDocument();
+  });
+
+  it('FE-15 (Neon ronde 1 PR #53): daftar breaker GAGAL dimuat saja → baris unknown, BUKAN sehat', async () => {
+    jobsMock.mockResolvedValue({
+      items: [
+        { name: 'sync-model', interval: '5m', last_status: 'ok', last_run_at: '2026-11-07T15:00:00Z', last_duration_ms: 12 },
+      ],
+    });
+    breakersMock.mockRejectedValue(new Error('breaker tidak terjangkau'));
+    renderSection();
+
+    fireEvent.click(await screen.findByRole('button', { name: /uji langsung gateway/i }));
+
+    // Satu sumber hilang sudah cukup untuk unknown: klaim sehat
+    // hanya sah bila data breaker TERSEDIA dan provider sehat.
+    expect(await screen.findByText(/Data pemutus sirkuit tidak tersedia/)).toBeInTheDocument();
+    expect(screen.queryByText(/Semua sistem nominal/)).not.toBeInTheDocument();
+  });
+
+  it('FE-15 (Neon ronde 1 PR #53): breaker half_open → baris degraded dengan rincian uji coba', async () => {
+    jobsMock.mockResolvedValue({
+      items: [
+        { name: 'sync-model', interval: '5m', last_status: 'ok', last_run_at: '2026-11-07T15:00:00Z', last_duration_ms: 12 },
+      ],
+    });
+    breakersMock.mockResolvedValue({
+      items: [{ id: 'b-1', provider_id: 'prov-1', model_id: 'm-1', state: 'half_open' }],
+    });
+    renderSection();
+
+    fireEvent.click(await screen.findByRole('button', { name: /uji langsung gateway/i }));
+
+    expect(await screen.findByText(/sedang uji coba \(setengah terbuka\)/)).toBeInTheDocument();
+    expect(screen.queryByText(/Semua sistem nominal/)).not.toBeInTheDocument();
   });
 
   it('statistik cache gagal dimuat saat uji → cache "unknown" ikut menurunkan toast (bukan sukses)', async () => {

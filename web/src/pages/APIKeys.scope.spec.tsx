@@ -57,6 +57,27 @@ vi.mock('../api/client', () => ({
   },
 }));
 
+const MODEL_CAMPURAN = [
+  {
+    id: 'model-1',
+    model_id: 'model-a1',
+    display_name: 'Model A1',
+    providers: [{ provider_id: 'prov-a', provider_name: 'Provider A', display_name: 'Provider A' }],
+  },
+  {
+    id: 'model-2',
+    model_id: 'model-a2',
+    display_name: 'Model A2',
+    providers: [{ provider_id: 'prov-a', provider_name: 'Provider A', display_name: 'Provider A' }],
+  },
+  {
+    id: 'model-3',
+    model_id: 'model-b1',
+    display_name: 'Model B1',
+    providers: [{ provider_id: 'prov-b', provider_name: 'Provider B', display_name: 'Provider B' }],
+  },
+];
+
 const renderHalaman = () => {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -108,6 +129,52 @@ describe('APIKeys — drawer scope saat model gagal dimuat (B-445)', () => {
         name: 'Cari kunci API berdasarkan nama atau prefix kunci',
       }),
     ).toBeInTheDocument();
+  });
+
+  it('FE-08: cakupan khusus-penyedia yang utuh disimpan kembali sebagai provider_ids saja', async () => {
+    mockModelsList.mockResolvedValue({ items: MODEL_CAMPURAN });
+    mockGetAllowed.mockResolvedValue({ model_ids: [], provider_ids: ['prov-a'] });
+    renderHalaman();
+
+    fireEvent.click(await screen.findByRole('button', { name: /konfigurasi cakupan model/i }));
+
+    // Turunan khusus-penyedia: kedua model Provider A tercentang,
+    // model Provider B tidak.
+    expect(await screen.findByRole('checkbox', { name: /Pilih model Model A1/ })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: /Pilih model Model A2/ })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: /Pilih model Model B1/ })).not.toBeChecked();
+
+    fireEvent.click(screen.getByRole('button', { name: /simpan hak akses/i }));
+
+    await vi.waitFor(() => expect(mockSetAllowed).toHaveBeenCalled());
+    expect(mockSetAllowed).toHaveBeenCalledWith('key-1', {
+      model_ids: [],
+      provider_ids: ['prov-a'],
+    });
+  });
+
+  it('FE-08 (Neon ronde 1 PR #53): seleksi campuran diserialkan eksplisit per model', async () => {
+    mockModelsList.mockResolvedValue({ items: MODEL_CAMPURAN });
+    mockGetAllowed.mockResolvedValue({ model_ids: [], provider_ids: ['prov-a'] });
+    renderHalaman();
+
+    fireEvent.click(await screen.findByRole('button', { name: /konfigurasi cakupan model/i }));
+
+    // Tambahkan satu model Provider B di atas cakupan khusus-
+    // penyedia Provider A yang utuh: backend menerapkan allowlist
+    // model DAN penyedia secara konjungsi, jadi payload campuran
+    // wajib menyebut SEMUA model terpilih secara eksplisit — kalau
+    // tidak, model Provider A ditolak diam-diam.
+    fireEvent.click(await screen.findByRole('checkbox', { name: /Pilih model Model B1/ }));
+    fireEvent.click(screen.getByRole('button', { name: /simpan hak akses/i }));
+
+    await vi.waitFor(() => expect(mockSetAllowed).toHaveBeenCalled());
+    const [, payload] = mockSetAllowed.mock.calls[0] as unknown as [
+      string,
+      { model_ids: string[]; provider_ids: string[] },
+    ];
+    expect([...payload.model_ids].sort()).toEqual(['model-1', 'model-2', 'model-3']);
+    expect([...payload.provider_ids].sort()).toEqual(['prov-a', 'prov-b']);
   });
 
   it('getAllowed gagal → keadaan galat tampil dan Simpan nonaktif walau model termuat', async () => {
