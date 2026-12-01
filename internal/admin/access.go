@@ -683,7 +683,7 @@ func (h *Handlers) updateAPIKey(w http.ResponseWriter, r *http.Request) {
 // bersihkanCounterRateLimitKey menghapus seluruh counter rate limit Redis
 // milik satu API key (pola routex:rl:apikey:<id>:*).
 //
-// Tanpa ini, menghapus/merotasi/menonaktifkan kunci meninggalkan counter
+// Tanpa ini, menghapus/merotasi kunci meninggalkan counter
 // yatim sampai TTL jendelanya habis (audit3 V-LN-16) — paling lama jendela
 // bulanan — dan kunci BARU hasil rotasi yang kebetulan mewarisi id yang sama
 // di masa depan akan mewarisi pula hitungan kunci lama. Best-effort:
@@ -815,10 +815,10 @@ func (h *Handlers) toggleAPIKey(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// B-469: toggle ke status yang SUDAH berlaku adalah no-op —
-	// tanpa audit "toggle" dan tanpa pembersihan counter rate
-	// limit (efek samping penonaktifan hanya bermakna pada
-	// transisi nyata). Kunci yang tidak ditemukan dibiarkan jatuh
-	// ke SetStatus yang menjawab errornya seperti biasa.
+	// tanpa audit "toggle" (efek samping penonaktifan hanya
+	// bermakna pada transisi nyata). Kunci yang tidak ditemukan
+	// dibiarkan jatuh ke SetStatus yang menjawab errornya seperti
+	// biasa.
 	if ada, err := h.keyRepo.GetByID(ctx, id); err == nil && ada != nil && ada.Status == status {
 		_ = h.respond(w, r, http.StatusOK, h.keyDetailResponse(ctx, ada))
 		return
@@ -830,9 +830,13 @@ func (h *Handlers) toggleAPIKey(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if !enabled {
-		h.bersihkanCounterRateLimitKey(ctx, id)
-	}
+	// BE-11 (issue #49): penonaktifan TIDAK menghapus counter rate
+	// limit. Berbeda dengan hapus permanen dan rotasi (pengenal lama
+	// tidak pernah kembali, counter-nya yatim — V-LN-16), kunci yang
+	// dinonaktifkan bisa diaktifkan lagi dengan pengenal yang sama;
+	// menghapus counter-nya berarti kuota harian/bulanan yang sudah
+	// terpakai ikut terhapus dan pengaktifan kembali memberi jendela
+	// bersih di tengah periode berjalan.
 	h.writeAudit(ctx, r, "toggle", "api_key", id, map[string]any{"enabled": enabled})
 	_ = h.respond(w, r, http.StatusOK, h.keyDetailResponse(ctx, k))
 }

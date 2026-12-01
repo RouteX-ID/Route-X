@@ -170,6 +170,29 @@ func (r *Repo) Rotate(ctx context.Context, id string, createdBy *string) (*Creat
 		return nil, repo.Err("menyalin daftar putih provider", err)
 	}
 
+	// BE-10 (issue #49): kebijakan yang menamai kunci lama ikut pindah
+	// ke pengganti — anggaran dan batas laju berkakupan api_key serta
+	// aturan perutean yang match_api_key_id-nya kunci lama. Tanpa ini
+	// rotasi diam-diam mencabut ketiganya: kolom batas di baris kunci
+	// tersalin, tetapi kebijakan tabelnya tertinggal menunjuk kunci
+	// yang sudah revoked dan tidak akan pernah berlaku lagi, jadi
+	// pengganti lahir tanpa anggaran dan tanpa batas tabelnya.
+	if _, err := r.q.Exec(ctx, `
+		update budgets set scope_id = $1 where scope = 'api_key' and scope_id = $2`,
+		key.ID, id); err != nil {
+		return nil, repo.Err("memindahkan anggaran ke kunci pengganti", err)
+	}
+	if _, err := r.q.Exec(ctx, `
+		update rate_limits set scope_id = $1 where scope = 'api_key' and scope_id = $2`,
+		key.ID, id); err != nil {
+		return nil, repo.Err("memindahkan batas laju ke kunci pengganti", err)
+	}
+	if _, err := r.q.Exec(ctx, `
+		update routing_rules set match_api_key_id = $1 where match_api_key_id = $2`,
+		key.ID, id); err != nil {
+		return nil, repo.Err("memindahkan aturan perutean ke kunci pengganti", err)
+	}
+
 	return &Created{Key: key, Raw: generated.Raw}, nil
 }
 
