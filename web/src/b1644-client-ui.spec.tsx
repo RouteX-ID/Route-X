@@ -211,6 +211,27 @@ describe('B-1644 (render): penanda, sakelar, putar', () => {
     const nonaktif = await kartuDariNama('Laptop Nonaktif');
     expect(nonaktif.queryByText(/Tidak aktif|Belum pernah dipakai/)).toBeNull();
   });
+  it('FE-01: kartu klien membaca BreakdownItem.total_tokens', async () => {
+    vi.mocked(api.observability.breakdown).mockResolvedValueOnce({
+      items: [
+        {
+          id: 'k-dorman', name: 'Laptop Dorman', requests: 12,
+          total_tokens: 3456, cost_usd: '0.01', percentage: 100,
+        },
+      ],
+    });
+    render(<Client />);
+    const dorman = await kartuDariNama('Laptop Dorman');
+    // Ronde 8 PR #53 (temuan 1 Neon ronde 4): asersi lama positif-palsu —
+    // bila Client kembali membaca pakai.tokens (undefined -> formatToken
+    // mengembalikan '0'), teks "12 permintaan · 0 token dalam 24 jam
+    // terakhir" tetap lolos. Kunci nilai terformat '3,5k' dari 3456 token.
+    const baris = dorman.getByText((teks) =>
+      teks.includes('12 permintaan') && teks.includes('3,5k token dalam 24 jam terakhir'),
+    );
+    expect(baris).toBeTruthy();
+    expect(baris.textContent).not.toContain('0 token');
+  });
 
   it('sakelar: mematikan lewat konfirmasi; mengaktifkan langsung', async () => {
     render(<Client />);

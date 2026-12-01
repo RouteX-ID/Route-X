@@ -28,6 +28,31 @@ export const Requests: React.FC = () => {
   const [requests, setRequests] = useState<RequestLog[]>([]);
   const [nextCursor, setNextCursor] = useState<string | undefined>();
   const [activeTab, setActiveTab] = useState<RequestTabFilter>('all');
+  // FE-13 (issue #49): backend memberi status_code prioritas mutlak
+  // atas status_class, jadi tab dan filter kode wajib diselaraskan
+  // di sini — tanpa ini tab Sukses bisa menampilkan baris 500.
+  const ubahTab = (tab: RequestTabFilter) => {
+    setActiveTab(tab);
+    if (statusFilter) {
+      const kode = parseInt(statusFilter, 10);
+      const sukses = kode >= 200 && kode < 300;
+      // Temuan Neon ronde 3 PR #53: tab 'all' juga wajib
+      // membersihkan filter kode — status_code menang mutlak atas
+      // status_class di backend, jadi tanpa ini tab "Semua
+      // Permintaan" tetap hanya menampilkan galat 500.
+      if (tab === 'all' || (tab === 'success' && !sukses) || (tab === 'errors' && sukses)) {
+        setStatusFilter('');
+      }
+    }
+  };
+  const ubahStatusFilter = (kode: string) => {
+    setStatusFilter(kode);
+    if (kode) {
+      const n = parseInt(kode, 10);
+      if (n >= 200 && n < 300) setActiveTab('success');
+      else if (n >= 400) setActiveTab('errors');
+    }
+  };
   const [search, setSearch] = useState('');
   const [providerFilter, setProviderFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
@@ -296,7 +321,7 @@ export const Requests: React.FC = () => {
         {/* Filter Chips & Search Bar */}
         <RequestFilterBar
           activeTab={activeTab}
-          onTabChange={setActiveTab}
+          onTabChange={ubahTab}
           search={search}
           onSearchChange={setSearch}
           onSearchSubmit={() => void loadRequests()}
@@ -305,7 +330,7 @@ export const Requests: React.FC = () => {
           providers={providers}
           providersError={providersError}
           statusFilter={statusFilter}
-          onStatusFilterChange={setStatusFilter}
+          onStatusFilterChange={ubahStatusFilter}
           timeRangeFilter={timeRangeFilter}
           onTimeRangeFilterChange={setTimeRangeFilter}
           onResetFilters={handleResetFilters}

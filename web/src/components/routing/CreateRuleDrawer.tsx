@@ -198,6 +198,21 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
       } else {
         // mode === 'combo_routing' (Failover & Combo Cascade terpadu)
         const bersih = bangunPipeline(createPipeline);
+        // Model hantu dinilai LEBIH DULU daripada validasiPipeline —
+        // alasan yang sama dengan EditRuleDrawer (FE-06 menaikkan
+        // MODELS_MIN ke 2; galat registry lebih spesifik dan bisa
+        // ditindak daripada galat jumlah minimum).
+        const modelPertama =
+          bersih.models.length > 0
+            ? models.find((m) => m.model_id === bersih.models[0])
+            : undefined;
+        if (bersih.models.length > 0 && !modelPertama) {
+          const pesan = `Model "${bersih.models[0]}" tidak terdaftar di registry.`;
+          setGalatRegistry(pesan);
+          toast.error(pesan, 'Data Aturan Tidak Lengkap');
+          setIsSubmitting(false);
+          return;
+        }
         const errors = [
           ...validasiPipeline(createPipeline),
           validasiAlias(virtualAlias, createPipeline),
@@ -207,14 +222,16 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
           setIsSubmitting(false);
           return;
         }
-        const modelUtama = models.find((m) => m.model_id === bersih.models[0]);
-        if (!modelUtama) {
-          const pesan = `Model "${bersih.models[0]}" tidak terdaftar di registry.`;
-          setGalatRegistry(pesan);
-          toast.error(pesan, 'Data Aturan Tidak Lengkap');
+
+        // FE-06 (temuan Neon ronde 2 PR #53): pencarian model utama
+        // kedua di sini dulu dead code — validasiPipeline yang lolos
+        // mensyaratkan models.length >= 2, jadi modelPertama di atas
+        // pasti ada. Sisa penjaga ini hanya penyempitan tipe.
+        if (!modelPertama) {
           setIsSubmitting(false);
           return;
         }
+        const modelUtama = modelPertama;
 
         const cleanAlias = virtualAlias.trim().toLowerCase();
         const namaModel = bersih.models.map(

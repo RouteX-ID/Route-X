@@ -105,4 +105,21 @@ describe('Providers — strip ringkasan hanya dari data yang tiba (B-345)', () =
     expect(await screen.findByText('1 / 1')).toBeInTheDocument();
     expect(screen.getByText('2')).toBeInTheDocument();
   });
+
+  it('FE-14 (Neon ronde 1 PR #53): penyedia nonaktif tidak ikut rasio sehat', async () => {
+    mockListAll.mockResolvedValue({
+      items: [
+        PROVIDER,
+        { ...PROVIDER, id: 'prov-2', name: 'cadangan', display_name: 'Cadangan', enabled: false },
+      ],
+      terpotong: undefined,
+    });
+    mockEgressList.mockResolvedValue({ items: [] });
+    renderHalaman();
+
+    // Satu aktif sehat + satu nonaktif sehat: rasio menilai yang
+    // aktif saja (1 / 1), selaras Dasbor — bukan 2 / 2.
+    expect(await screen.findByText('1 / 1')).toBeInTheDocument();
+    expect(screen.queryByText('2 / 2')).not.toBeInTheDocument();
+  });
 });

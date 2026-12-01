@@ -152,11 +152,15 @@ export const SystemHealthSection: React.FC<SystemHealthSectionProps> = ({ onNavi
       // cache/jobs dari state hasil muatan terakhir — checklist bisa
       // menunjukkan workers/cache basi dan toast menyimpulkan sehat
       // dari data yang tidak pernah diperiksa ulang.
-      const [diagRes, healthRes, cacheSegar, jobsSegar] = await Promise.all([
+      const [diagRes, healthRes, cacheSegar, jobsSegar, breakersSegar] = await Promise.all([
         api.system.diagnostics(),
         api.observability.health().catch(() => null),
         api.system.cacheStats().catch(() => null),
         api.system.jobs().catch(() => null),
+        // FE-15 (issue #49): keadaan pemutus sirkuit diambil dari
+        // API-nya sendiri — versi lama tidak pernah memanggilnya
+        // dan menilai baris ini hanya dari status provider.
+        api.breakers.list().catch(() => null),
       ]);
       const end = performance.now();
       const duration = Math.round(end - start);
@@ -184,9 +188,35 @@ export const SystemHealthSection: React.FC<SystemHealthSectionProps> = ({ onNavi
       const cacheTersedia = cacheSegar !== null;
       const isCacheOk = cacheSegar?.enabled ?? false;
       const healthTersedia = healthRes !== null && Array.isArray(healthRes?.providers);
+      // FE-15 (issue #49): provider degraded/unknown ikut dihitung
+      // tidak siap (daftar health hanya memuat provider aktif);
+      // versi lama hanya menangkap 'unhealthy' sehingga baris
+      // pemutus sirkuit melapor SEHAT di tengah degradasi.
       const hasUnhealthyProviders = healthTersedia
-        ? healthRes.providers.some((p) => p.status === 'unhealthy')
+        ? healthRes.providers.some((p) => p.status !== 'healthy')
         : false;
+      // FE-15 (temuan Neon ronde 2 PR #53): normalkan daftar breaker
+      // lebih dulu — respons berbentuk tak terduga (items null / bukan
+      // array) harus menurunkan baris ke unknown, bukan melempar
+      // TypeError yang menjatuhkan seluruh checklist.
+      const daftarBreaker =
+        breakersSegar && Array.isArray(breakersSegar.items) ? breakersSegar.items : null;
+      const breakerTerbuka = daftarBreaker
+        ? daftarBreaker.filter((b) => b.state === 'open').length
+        : 0;
+      // Temuan Codex pada PR ini: backend mengirim state 'unknown'
+      // bila keadaan breaker tidak bisa ditentukan (Redis gagal
+      // dibaca) — itu bukan bukti sehat.
+      const breakerTakDiketahui = daftarBreaker
+        ? daftarBreaker.filter((b) => b.state === 'unknown').length
+        : 0;
+      // Ronde 1 Neon PR #53: half_open adalah keadaan abnormal
+      // (sejajar CircuitBreakersPanel yang menghitung setiap
+      // state !== 'closed' sebagai abnormal) — bukan bukti sehat.
+      const breakerSetengahTerbuka = daftarBreaker
+        ? daftarBreaker.filter((b) => b.state === 'half_open').length
+        : 0;
+      const breakerTersedia = daftarBreaker !== null;
       const jobGagal = daftarJobs ? daftarJobs.filter((j) => j.last_status === 'failed').length : 0;
       // B-613: sehat hanya bila ≥1 job PERNAH berjalan dan tidak ada
       // yang gagal — job yang belum pernah berjalan (last_run_at
@@ -231,12 +261,34 @@ export const SystemHealthSection: React.FC<SystemHealthSectionProps> = ({ onNavi
           id: 'circuit-breakers',
           name: 'Pemutus Sirkuit Upstream',
           category: 'Keandalan',
-          status: !healthTersedia ? 'unknown' : hasUnhealthyProviders ? 'degraded' : 'healthy',
-          details: !healthTersedia
-            ? 'Data kesehatan penyedia tidak tersedia'
-            : hasUnhealthyProviders
-            ? 'Terdapat penyedia degradasi'
-            : 'Semua penyedia upstream siaga',
+          // FE-15 (issue #49) + ronde 1 Neon PR #53: urutan
+          // penilaian — (1) bukti masalah terukur selalu menang
+          // (breaker terbuka/setengah-terbuka, provider tidak
+          // sehat) menjadi degraded; (2) data yang hilang dari
+          // SALAH SATU sumber saja sudah cukup untuk unknown,
+          // karena SEHAT hanya boleh diklaim bila data breaker
+          // tersedia dan tidak ada yang terbuka, DAN seluruh
+          // provider aktif berstatus healthy; (3) baru healthy.
+          status:
+            breakerTerbuka > 0 || breakerSetengahTerbuka > 0 || hasUnhealthyProviders
+              ? 'degraded'
+              : !healthTersedia || !breakerTersedia || breakerTakDiketahui > 0
+              ? 'unknown'
+              : 'healthy',
+          details:
+            breakerTerbuka > 0
+              ? `${breakerTerbuka} pemutus sirkuit upstream sedang terbuka`
+              : breakerSetengahTerbuka > 0
+              ? `${breakerSetengahTerbuka} pemutus sirkuit sedang uji coba (setengah terbuka)`
+              : hasUnhealthyProviders
+              ? 'Terdapat penyedia tidak sehat/degradasi'
+              : !breakerTersedia
+              ? 'Data pemutus sirkuit tidak tersedia'
+              : !healthTersedia
+              ? 'Data kesehatan penyedia tidak tersedia'
+              : breakerTakDiketahui > 0
+              ? `Status ${breakerTakDiketahui} pemutus sirkuit tidak dapat ditentukan`
+              : 'Semua penyedia upstream siaga',
         },
         {
           id: 'supervisor-workers',

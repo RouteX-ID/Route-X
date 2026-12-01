@@ -777,7 +777,7 @@ export const Client: React.FC = () => {
     if (pemakaianTermuat) {
       meta.push(
         pakai
-          ? `${pakai.requests.toLocaleString('id-ID')} permintaan · ${formatToken(pakai.tokens)} token dalam 24 jam terakhir`
+          ? `${pakai.requests.toLocaleString('id-ID')} permintaan · ${formatToken(pakai.total_tokens)} token dalam 24 jam terakhir`
           : 'Belum ada pemakaian pada 24 jam terakhir',
       );
     }

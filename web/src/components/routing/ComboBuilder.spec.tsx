@@ -42,7 +42,9 @@ describe('ComboBuilder render dasar', () => {
       />,
     );
     expect(screen.getByLabelText('Strategi')).toBeInTheDocument();
-    expect(screen.getByText('Urutkan kandidat gabungan per prioritas provider.')).toBeInTheDocument();
+    // Ronde 8 PR #53 (temuan UI-3 Neon ronde 4): "provider" -> "penyedia"
+    // mengikuti pemadanan Provider -> Penyedia di PR ini.
+    expect(screen.getByText('Urutkan kandidat gabungan per prioritas penyedia.')).toBeInTheDocument();
   });
 
   it('menampilkan hint "Belum ada model" untuk resep kosong', () => {
@@ -169,7 +171,9 @@ describe('ComboBuilder interaksi', () => {
         models={MODELS}
       />,
     );
-    fireEvent.change(screen.getByLabelText('Virtual Endpoint (Alias)'), {
+    // Ronde 8 PR #53 (temuan UI-3 Neon ronde 4): label dipadankan ke
+    // "Endpoint Virtual (Alias)" mengikuti pemadanan Provider -> Penyedia.
+    fireEvent.change(screen.getByLabelText('Endpoint Virtual (Alias)'), {
       target: { value: 'murah-cerdas' },
     });
     expect(onAliasChange).toHaveBeenCalledWith('murah-cerdas');
@@ -193,7 +197,8 @@ describe('ComboBuilder validasi', () => {
   });
 
   it('tidak menampilkan error untuk resep sah tanpa alias', () => {
-    const value: ComboPipeline = { strategy: 'priority', attempts: 3, models: ['gpt-5'] };
+    // FE-06 (issue #49): resep sah kini minimal 2 model.
+    const value: ComboPipeline = { strategy: 'priority', attempts: 3, models: ['gpt-5', 'gemini-2-5-pro'] };
     render(
       <ComboBuilder value={value} onChange={() => {}} alias="" onAliasChange={() => {}} models={MODELS} />,
     );
@@ -236,7 +241,7 @@ describe('ComboBuilder — blok galat terhubung ke field (B-840)', () => {
     const attempts = screen.getByLabelText(/Anggaran Percobaan/);
     expect(attempts).toHaveAttribute('aria-invalid', 'true');
     expect(attempts).toHaveAttribute('aria-describedby', alert.id);
-    const aliasInput = screen.getByLabelText(/Virtual Endpoint/);
+    const aliasInput = screen.getByLabelText(/Endpoint Virtual/);
     expect(aliasInput).toHaveAttribute('aria-invalid', 'true');
     expect(aliasInput).toHaveAttribute('aria-describedby', alert.id);
 
@@ -248,12 +253,12 @@ describe('ComboBuilder — blok galat terhubung ke field (B-840)', () => {
   it('tanpa galat, field tidak merujuk blok mana pun', () => {
     render(
       <ComboBuilder
-        value={{ strategy: 'priority', attempts: 3, models: ['gpt-5'] }}
+        value={{ strategy: 'priority', attempts: 3, models: ['gpt-5', 'gemini-2-5-pro'] }}
         onChange={() => {}}
         alias=""
         onAliasChange={() => {}}
         models={MODELS}
-      />,
+      />
     );
     expect(screen.queryByTestId('combo-builder-errors')).not.toBeInTheDocument();
     expect(screen.getByLabelText(/Anggaran Percobaan/)).not.toHaveAttribute('aria-describedby');

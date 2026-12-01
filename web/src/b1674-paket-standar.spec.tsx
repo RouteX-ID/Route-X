@@ -106,7 +106,12 @@ describe('B-1674: padding blok luar-grid pada permukaan bernama', () => {
   it('CreateProviderModal: blok bernama p-4; tab auth berlantai 44px di ponsel', () => {
     const s = baca('components/providers/CreateProviderModal.tsx');
     expect(s).toContain('p-4 rounded-xl border border-accent/40');
-    expect(s).toContain('bg-bg-surface-2/60 p-4 space-y-3');
+    // Ronde 7 PR #53 (temuan UI-2 Neon ronde 3): kotak tab autentikasi
+    // adalah panel konten sehingga mengikuti skala panel 12px ponsel /
+    // 20px desktop (p-3 sm:p-5) — bukan p-4. Preseden: B-1706/B-1716
+    // mengunci p-3 sm:p-5 untuk panel preset di drawer sekerabat.
+    // Kotak info aksen + kotak lanjutan di atas tetap p-4 (B-1674).
+    expect(s).toContain('bg-bg-surface-2/60 p-3 sm:p-5 space-y-3');
     expect(s).toContain('mt-3 p-4 rounded-xl');
     expect(s).not.toContain('mt-2.5 p-4 rounded-xl');
     // Putaran 2: CTA primer tab OAuth ikut berlantai 44px di ponsel.

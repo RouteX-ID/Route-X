@@ -332,9 +332,13 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
       await api.rateLimits.create({
         ...formData,
         scope_id: finalScopeId,
-        requests_per_minute: rpm,
-        tokens_per_minute: tpm,
-        requests_per_second: rps,
+        // FE-02 (issue #49): dimensi yang tidak diisi dikirim sebagai
+        // undefined (tidak hadir) — backend menolak nilai batas yang
+        // HADIR dan <= 0, jadi 0 eksplisit membuat pembuatan selalu
+        // gagal 400 kecuali ketiga dimensi diisi.
+        requests_per_minute: rpm > 0 ? rpm : undefined,
+        tokens_per_minute: tpm > 0 ? tpm : undefined,
+        requests_per_second: rps > 0 ? rps : undefined,
       });
       setIsCreateLimitOpen(false);
       setLimitInitialValues(undefined);

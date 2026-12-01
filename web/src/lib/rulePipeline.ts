@@ -23,7 +23,10 @@ export const STRATEGI_COMBO: StrategiCombo[] = [
 
 export const ATTEMPTS_MIN = 1;
 export const ATTEMPTS_MAX = 20;
-const MODELS_MIN = 1;
+// FE-06 (issue #49): backend menolak pipeline dengan < 2 model
+// unik (pipeline_model_berulang); minimum di sini harus sama,
+// kalau tidak validasi UI meloloskan resep yang pasti gagal 400.
+const MODELS_MIN = 2;
 export const MODELS_MAX = 8;
 
 export interface ComboPipeline {
@@ -53,7 +56,7 @@ export const LABEL_STRATEGI: Record<
 > = {
   priority: {
     label: 'Prioritas',
-    ringkas: 'Urutkan kandidat gabungan per prioritas provider.',
+    ringkas: 'Urutkan kandidat gabungan per prioritas penyedia.',
   },
   round_robin: {
     label: 'Round Robin',

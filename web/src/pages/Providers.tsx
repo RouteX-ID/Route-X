@@ -627,8 +627,15 @@ export const Providers: React.FC = () => {
     }
   };
 
+  // FE-14 (ronde 1 Neon PR #53): rasio sehat hanya menilai penyedia
+  // AKTIF — selaras Dasbor; penyedia nonaktif tidak ikut pembilang
+  // maupun penyebut.
   const healthyCount = useMemo(
-    () => providers.filter((p) => p.last_health_status === 'healthy').length,
+    () => providers.filter((p) => p.enabled && p.last_health_status === 'healthy').length,
+    [providers]
+  );
+  const jumlahProviderAktif = useMemo(
+    () => providers.filter((p) => p.enabled).length,
     [providers]
   );
 
@@ -749,16 +756,16 @@ export const Providers: React.FC = () => {
             className={`text-base font-bold ${
               !stripProviderTerukur
                 ? 'text-text-muted'
-                : providers.length === 0
+                : jumlahProviderAktif === 0
                   ? 'text-text-primary'
-                  : healthyCount === providers.length
+                  : healthyCount === jumlahProviderAktif
                     ? 'text-emerald-400'
                     : healthyCount === 0
                       ? 'text-rose-400'
                       : 'text-amber-400'
             }`}
           >
-            {stripProviderTerukur ? `${healthyCount} / ${providers.length}` : '—'}
+            {stripProviderTerukur ? `${healthyCount} / ${jumlahProviderAktif}` : '—'}
           </span>
         </span>
         <span className="flex items-baseline gap-2">

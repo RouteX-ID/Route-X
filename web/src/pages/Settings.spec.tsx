@@ -1,6 +1,7 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Settings } from './Settings';
 import { api } from '../api/client';
 import type { DomainConfig, BackupStatusResponse } from '../types';
@@ -127,7 +128,7 @@ describe('Settings — Pengujian Halaman Modular & Terisolasi', () => {
   });
 
   it('merender default tab Domain & HTTPS beserta data domain aktif', async () => {
-    render(<Settings />);
+    render(<QueryClientProvider client={new QueryClient()}><Settings /></QueryClientProvider>);
 
     // SEMUA assertion dibungkus satu waitFor: data domain dimuat async
     // (api.system.domain.get), jadi assertion sinkron sesudah waitFor
@@ -164,7 +165,7 @@ describe('Settings — Pengujian Halaman Modular & Terisolasi', () => {
 
   it('B-451: konfigurasi domain gagal dimuat → penanda galat persisten di tab Domain', async () => {
     vi.mocked(api.system.domain.get).mockRejectedValue(new Error('jaringan putus'));
-    render(<Settings />);
+    render(<QueryClientProvider client={new QueryClient()}><Settings /></QueryClientProvider>);
 
     expect(
       await screen.findByText(/Konfigurasi domain belum dapat dimuat: jaringan putus/)
@@ -172,7 +173,7 @@ describe('Settings — Pengujian Halaman Modular & Terisolasi', () => {
   });
 
   it('berganti ke tab Backup dan memverifikasi status backup serta tombol download/upload', async () => {
-    render(<Settings />);
+    render(<QueryClientProvider client={new QueryClient()}><Settings /></QueryClientProvider>);
 
     await waitFor(() => {
       expect(screen.getByText('Pengaturan gateway: domain dan HTTPS, performa dan cache, cadangan dan pemulihan, serta parameter runtime.')).toBeInTheDocument();
@@ -208,7 +209,7 @@ describe('Settings — Pengujian Halaman Modular & Terisolasi', () => {
   });
 
   it('berganti ke tab Advanced Settings dan memverifikasi daftar runtime settings', async () => {
-    render(<Settings />);
+    render(<QueryClientProvider client={new QueryClient()}><Settings /></QueryClientProvider>);
 
     await waitFor(() => {
       expect(screen.getByText('Pengaturan gateway: domain dan HTTPS, performa dan cache, cadangan dan pemulihan, serta parameter runtime.')).toBeInTheDocument();
@@ -235,7 +236,7 @@ describe('Settings — Pengujian Halaman Modular & Terisolasi', () => {
   });
 
   it('membuka modal Tambah Setting dan submit setting baru', async () => {
-    render(<Settings />);
+    render(<QueryClientProvider client={new QueryClient()}><Settings /></QueryClientProvider>);
 
     await waitFor(() => {
       expect(screen.getByText('Pengaturan gateway: domain dan HTTPS, performa dan cache, cadangan dan pemulihan, serta parameter runtime.')).toBeInTheDocument();
@@ -288,7 +289,7 @@ describe('Settings — Pengujian Halaman Modular & Terisolasi', () => {
   });
 
   it('membuka modal Restore Backup saat file dipilih dan melakukan pemulihan', async () => {
-    render(<Settings />);
+    render(<QueryClientProvider client={new QueryClient()}><Settings /></QueryClientProvider>);
 
     await waitFor(() => {
       expect(screen.getByText('Pengaturan gateway: domain dan HTTPS, performa dan cache, cadangan dan pemulihan, serta parameter runtime.')).toBeInTheDocument();
@@ -336,12 +337,45 @@ describe('Settings — Pengujian Halaman Modular & Terisolasi', () => {
 
     expect(mockToast.success).toHaveBeenCalledWith('Basis data berhasil dipulihkan!', 'Basis Data Dipulihkan');
   });
+  it('FE-11: pemulihan basis data membersihkan cache query dan memuat ulang konfigurasi domain', async () => {
+    const clearSpy = vi.spyOn(QueryClient.prototype, 'clear');
+    render(<QueryClientProvider client={new QueryClient()}><Settings /></QueryClientProvider>);
+
+    await waitFor(() => {
+      expect(screen.getByText('Pengaturan gateway: domain dan HTTPS, performa dan cache, cadangan dan pemulihan, serta parameter runtime.')).toBeInTheDocument();
+    });
+    const panggilanDomainAwal = vi.mocked(api.system.domain.get).mock.calls.length;
+
+    fireEvent.click(screen.getByRole('button', { name: /Cadangan & Pemulihan/i }));
+    await waitFor(() => {
+      expect(screen.getByText('Pencadangan & Pemulihan Basis Data (SQL)')).toBeInTheDocument();
+    });
+
+    const dummyFile = new File(['-- Route-X PostgreSQL dump'], 'routex_restore_test.sql', {
+      type: 'application/sql',
+    });
+    const fileInput = document.getElementById('restore-file-input') as HTMLInputElement;
+    fireEvent.change(fileInput, { target: { files: [dummyFile] } });
+    fireEvent.click(await screen.findByRole('button', { name: /Mulai Pemulihan Basis Data…/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Ya, Pulihkan Sekarang/i }));
+
+    await waitFor(() => {
+      expect(api.system.backup.restore).toHaveBeenCalledWith(dummyFile);
+    });
+    // Cache TanStack Query dari basis data LAMA wajib dibuang dan
+    // konfigurasi domain dimuat ulang dari basis data BARU.
+    await waitFor(() => {
+      expect(clearSpy).toHaveBeenCalled();
+      expect(vi.mocked(api.system.domain.get).mock.calls.length).toBeGreaterThan(panggilanDomainAwal);
+    });
+    clearSpy.mockRestore();
+  });
 
   it('menangani penanganan error API dengan notifikasi query error / feedback', async () => {
     // Simulasikan kegagalan load settings
     vi.mocked(api.system.settings).mockRejectedValueOnce(new Error('Koneksi basis data terputus'));
 
-    render(<Settings />);
+    render(<QueryClientProvider client={new QueryClient()}><Settings /></QueryClientProvider>);
 
     await waitFor(() => {
       expect(screen.getByText('Koneksi basis data terputus')).toBeInTheDocument();
@@ -352,7 +386,7 @@ describe('Settings — Pengujian Halaman Modular & Terisolasi', () => {
   });
 
   it('Sisa W4-B03: konten tiap tab dibatasi max-w-[660px] (patokan mockup Calm Console)', async () => {
-    const { container } = render(<Settings />);
+    const { container } = render(<QueryClientProvider client={new QueryClient()}><Settings /></QueryClientProvider>);
 
     await waitFor(() => {
       expect(screen.getByText('Pengaturan gateway: domain dan HTTPS, performa dan cache, cadangan dan pemulihan, serta parameter runtime.')).toBeInTheDocument();
@@ -390,7 +424,7 @@ describe('Settings — Pengujian Halaman Modular & Terisolasi', () => {
 // aktif wajib terumumkan lewat aria-pressed, bukan warna/border saja.
 describe('Settings — aria-pressed subnav (B-917)', () => {
   it('tab aktif ber-aria-pressed true, lainnya false; klik memindahkan keadaan', async () => {
-    render(<Settings />);
+    render(<QueryClientProvider client={new QueryClient()}><Settings /></QueryClientProvider>);
     const domain = await screen.findByRole('button', { name: /Domain & HTTPS/ });
     const cache = screen.getByRole('button', { name: /Performa & Cache/ });
     expect(domain).toHaveAttribute('aria-pressed', 'true');
@@ -414,7 +448,7 @@ describe('Settings — galat inline CreateSettingModal (B-947)', () => {
   });
 
   async function bukaModalParameter() {
-    render(<Settings />);
+    render(<QueryClientProvider client={new QueryClient()}><Settings /></QueryClientProvider>);
     await waitFor(() => {
       expect(
         screen.getByText('Pengaturan gateway: domain dan HTTPS, performa dan cache, cadangan dan pemulihan, serta parameter runtime.')

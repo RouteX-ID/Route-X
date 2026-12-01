@@ -28,7 +28,6 @@ import {
   validasiPipeline,
   validasiAlias,
   type ComboPipeline,
-  type StrategiCombo,
 } from '../../lib/rulePipeline';
 import { getRuleMode, bangunDeskripsiAutoModelOnly, normalisasiDeskripsiAutoModelOnly } from './types';
 
@@ -168,30 +167,16 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
         parsePipeline(rule) ?? parsePipelineDariTag(rule.description, modelUtama?.model_id);
       setEditPipeline(pipeline ?? pipelineKosong());
     } else if (mMode === 'routing') {
-      // Jika aturan lama bertipe 'routing' (tanpa jsonb pipeline), lakukan transisi mulus:
-      // buat pipeline 1 model dari rule.match_model_id, set editMode ke 'combo_routing'
-      setEditMode('combo_routing');
-      const modelUtama = models.find(
-        (m) => m.id === rule.match_model_id || m.model_id === rule.match_model_id,
-      );
-      const pipelineModels = modelUtama?.model_id
-        ? [modelUtama.model_id]
-        : rule.match_model_id
-        ? [rule.match_model_id]
-        : [];
-      const validStrategy: StrategiCombo = (
-        ['priority', 'round_robin', 'lowest_latency', 'lowest_cost'] as StrategiCombo[]
-      ).includes(rule.strategy as StrategiCombo)
-        ? (rule.strategy as StrategiCombo)
-        : 'priority';
-      setEditPipeline({
-        strategy: validStrategy,
-        attempts: Math.max(1, rule.max_attempts || 3),
-        models: pipelineModels,
-      });
-      if (!currAlias && rule.name) {
-        setEditVirtualAlias(rule.name);
-      }
+      // FE-06 (issue #49): aturan lama bertipe 'routing' (tanpa
+      // jsonb pipeline) dulu dikonversi otomatis menjadi combo
+      // 1-model dari match_model_id — dan selalu ditolak backend
+      // (pipeline wajib >= 2 model unik), jadi aturan legacy tidak
+      // bisa disunting sama sekali. Kini ia dibuka sebagai
+      // model_only (target model + penyedia sudah diisi di atas);
+      // operator dapat beralih ke mode Combo secara eksplisit dan
+      // menambah model kedua bila memang ingin mengonversinya.
+      setEditMode('model_only');
+      setEditPipeline(pipelineKosong());
     } else {
       setEditMode('model_only');
       setEditPipeline(pipelineKosong());
@@ -336,7 +321,12 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
         payload = {
           ...payload,
           name: editRuleForm.name || `direct-${modelName.replace(/[^a-zA-Z0-9_-]/g, '-')}`,
-          strategy: 'priority',
+          // Temuan Codex pada PR ini: strategi mengikuti isian form
+          // (yang diinisialisasi dari rule.strategy) — mengeras ke
+          // 'priority' membuang strategi aturan legacy
+          // (round_robin/weighted/lowest_cost) secara senyap setiap
+          // kali aturan itu disunting lewat mode model_only.
+          strategy: editRuleForm.strategy || 'priority',
           // V-FF-10: hormati isian Maksimal Percobaan operator (dulu ditimpa 1).
           max_attempts: editRuleForm.max_attempts,
           match_model_id: editTargetModelId,
@@ -350,6 +340,23 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
       } else {
         // editMode === 'combo_routing' (Failover & Combo Cascade terpadu)
         const bersih = bangunPipeline(editPipeline);
+        // Model hantu dinilai LEBIH DULU daripada validasiPipeline:
+        // sesudah FE-06 (MODELS_MIN 2), resep warisan berisi satu
+        // model hantu tertutup pesan jumlah minimum, padahal galat
+        // yang jujur dan bisa ditindak adalah modelnya sudah tidak
+        // terdaftar. Pemeriksaan ini hanya berjalan bila ada model
+        // pertama untuk dinilai.
+        const modelPertama =
+          bersih.models.length > 0
+            ? models.find((m) => m.model_id === bersih.models[0])
+            : undefined;
+        if (bersih.models.length > 0 && !modelPertama) {
+          const pesan = `Model "${bersih.models[0]}" tidak terdaftar di registry.`;
+          setGalatRegistry(pesan);
+          toast.error(pesan, 'Data Aturan Tidak Lengkap');
+          setIsSubmitting(false);
+          return;
+        }
         const errors = [
           ...validasiPipeline(editPipeline),
           validasiAlias(editVirtualAlias, editPipeline),
@@ -359,14 +366,16 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
           setIsSubmitting(false);
           return;
         }
-        const modelUtama = models.find((m) => m.model_id === bersih.models[0]);
-        if (!modelUtama) {
-          const pesan = `Model "${bersih.models[0]}" tidak terdaftar di registry.`;
-          setGalatRegistry(pesan);
-          toast.error(pesan, 'Data Aturan Tidak Lengkap');
+
+        // FE-06 (temuan Neon ronde 2 PR #53): pencarian model utama
+        // kedua di sini dulu dead code — validasiPipeline yang lolos
+        // mensyaratkan models.length >= 2, jadi modelPertama di atas
+        // pasti ada. Sisa penjaga ini hanya penyempitan tipe.
+        if (!modelPertama) {
           setIsSubmitting(false);
           return;
         }
+        const modelUtama = modelPertama;
 
         const cleanAlias = editVirtualAlias.trim().toLowerCase();
         const namaModel = bersih.models.map(
@@ -387,6 +396,13 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
             : `Combo ${LABEL_STRATEGI[bersih.strategy].label}: ${namaModel.join(' -> ')}`,
           pipeline: bersih,
           virtual_alias: cleanAlias,
+          // FE-07 (issue #49): mode Combo melepas ikatan penyedia —
+          // payload dasar membawa provider_ids/weights aturan lama
+          // (penjaga K2) dan backend menolak kombinasi pipeline +
+          // provider_ids (provider_tidak_berlaku_untuk_combo),
+          // sehingga transisi dari aturan terikat penyedia macet 400.
+          provider_ids: [],
+          weights: {},
         };
       }
 

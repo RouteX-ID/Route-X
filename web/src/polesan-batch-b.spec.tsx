@@ -231,7 +231,11 @@ describe('P-21 — densitas kartu kunci API', () => {
 describe('penjaga sumber Batch B', () => {
   it('P-06: warna rasio Status Sehat mengikuti keadaan di Providers.tsx', () => {
     const src = baca('pages/Providers.tsx');
-    expect(src).toContain('healthyCount === providers.length');
+    // Peralihan disengaja (PR #53 ronde 4, FE-14 arahan Neon): penyebut rasio kini
+    // jumlah provider AKTIF (jumlahProviderAktif), bukan providers.length — provider
+    // nonaktif yang sehat tidak lagi mengencerkan rasio. Asersi lama yang mengunci
+    // penyebut lama diperbarui mengikuti kontrak baru ini.
+    expect(src).toContain('healthyCount === jumlahProviderAktif');
     expect(src).toContain('healthyCount === 0');
     expect(src).toContain("'text-rose-400'");
     expect(src).toContain("'text-amber-400'");

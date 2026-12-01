@@ -405,6 +405,16 @@ export const APIKeys: React.FC = () => {
   // Penjaga urutan untuk drawer scope (audit F7): respons getAllowed key
   // sebelumnya tidak boleh menimpa pilihan key yang sedang dibuka.
   const allowedReqRef = React.useRef(0);
+  // FE-08 (issue #49): hasil mentah getAllowed terakhir untuk key
+  // yang sedang dibuka — bahan penurunan ulang seleksi saat
+  // scopeOptions berubah (lihat efek di bawah handleOpenAllowed).
+  // Temuan Neon ronde 3 PR #53: ini WAJIB state, bukan ref — ref
+  // tidak memicu render ulang, jadi efek penurunan ulang tidak
+  // berjalan saat getAllowed selesai SESUDAH daftar model termuat,
+  // dan resolveSelected basi (closure scopeOptions lama) menimpa
+  // seleksi benar menjadi [] (= "Akses Bebas" + Simpan bisa
+  // mencabut pembatasan kunci).
+  const [allowedMentah, setAllowedMentah] = useState<{ model_ids: string[]; provider_ids: string[] } | null>(null);
   // Penanda operator sudah mengedit seleksi pada key yang SEDANG dibuka
   // (audit3 V-FF-04): penjaga urutan di atas hanya melindungi perpindahan
   // key; respons getAllowed yang terlambat untuk key yang sama dulu tetap
@@ -420,6 +430,48 @@ export const APIKeys: React.FC = () => {
   const [allowedError, setAllowedError] = useState<string | null>(null);
   const [isAllowedLoading, setIsAllowedLoading] = useState(false);
 
+  // FE-08 (issue #49): penurunan seleksi scope dari hasil mentah
+  // {model_ids, provider_ids} — diangkat ke tingkat komponen supaya
+  // efek penurunan ulang reaktif memakai fungsi yang sama persis
+  // dengan jalur buka awal.
+  const resolveSelected = (modelsList: string[], providersList: string[]) => {
+    // Pembatasan KHUSUS-penyedia (model kosong, provider terisi)
+    // dulu berujung [] — seleksi tampil kosong dan menyimpan
+    // drawer menghapus pembatasannya menjadi akses bebas. Kini
+    // opsi dicocokkan dari sisi provider saja.
+    if (modelsList.length === 0) {
+      if (providersList.length === 0) return [];
+      return scopeOptions
+        .filter(
+          (opt) =>
+            opt.providerId !== '' &&
+            (providersList.includes(opt.providerId) || providersList.includes(opt.providerName)),
+        )
+        .map((opt) => opt.id);
+    }
+    return scopeOptions
+      .filter((opt) => {
+        const modelMatches = modelsList.includes(opt.modelId) || modelsList.includes(opt.modelSlug);
+        if (!modelMatches) return false;
+        if (providersList.length === 0 || !opt.providerId) return true;
+        return providersList.includes(opt.providerId) || providersList.includes(opt.providerName);
+      })
+      .map((opt) => opt.id);
+  };
+
+  // FE-08 (temuan Neon ronde 2 PR #53): penyedia pada hasil mentah
+  // getAllowed yang tidak memiliki entri apa pun di scopeOptions
+  // (penyedia belum mempunyai model terdaftar). Penyedia seperti ini
+  // tidak tampil di drawer, jadi operator tidak bisa mencabut
+  // pembatasannya dari sini — menyimpan drawer wajib
+  // mempertahankannya, bukan menghapusnya diam-diam.
+  const penyediaTakTerwakili = (providersList: string[]) =>
+    providersList.filter(
+      (pid) =>
+        pid !== '' &&
+        !scopeOptions.some((opt) => opt.providerId === pid || opt.providerName === pid),
+    );
+
   const handleOpenAllowed = async (k: APIKey) => {
     const reqId = ++allowedReqRef.current;
     allowedEditedRef.current = false;
@@ -431,18 +483,7 @@ export const APIKeys: React.FC = () => {
 
     const initialModels: string[] = k.allowed_models || k.model_ids || [];
     const initialProviders: string[] = k.allowed_providers || k.provider_ids || [];
-
-    const resolveSelected = (modelsList: string[], providersList: string[]) => {
-      if (modelsList.length === 0) return [];
-      return scopeOptions
-        .filter((opt) => {
-          const modelMatches = modelsList.includes(opt.modelId) || modelsList.includes(opt.modelSlug);
-          if (!modelMatches) return false;
-          if (providersList.length === 0 || !opt.providerId) return true;
-          return providersList.includes(opt.providerId) || providersList.includes(opt.providerName);
-        })
-        .map((opt) => opt.id);
-    };
+    setAllowedMentah({ model_ids: initialModels, provider_ids: initialProviders });
 
     const awalScope = resolveSelected(initialModels, initialProviders);
     setSelectedScopeIds(awalScope);
@@ -453,12 +494,18 @@ export const APIKeys: React.FC = () => {
       // Buang respons basi: drawer sudah berpindah ke key lain.
       if (allowedReqRef.current !== reqId) return;
       // Hormati edit operator yang terjadi selagi memuat (V-FF-04).
-      if (res && !allowedEditedRef.current) {
-        const termuatScope = resolveSelected(res.model_ids || [], res.provider_ids || []);
-        setSelectedScopeIds(termuatScope);
-        // B-1235: potret mengikuti nilai tersimpan yang diterapkan
-        // dari server — bukan edit operator.
-        setPotretScopeIds(termuatScope);
+      if (res) {
+        // Turunkan ulang seleksi lewat EFEK (bukan resolveSelected di
+        // sini): resolveSelected pada titik ini adalah closure dari
+        // render saat drawer dibuka dan masih melihat scopeOptions
+        // lama (balapan ronde 3) — menulis state mentah memicu efek
+        // dengan closure segar yang menghitung dari nilai terbaru.
+        // B-1235: potret mengikuti nilai tersimpan dari server
+        // (efek menyetel potret bersama seleksi) — bukan edit operator.
+        setAllowedMentah({
+          model_ids: res.model_ids || [],
+          provider_ids: res.provider_ids || [],
+        });
       }
     } catch (err: unknown) {
       if (allowedReqRef.current !== reqId) return;
@@ -491,9 +538,46 @@ export const APIKeys: React.FC = () => {
         : 'Daftar model gagal dimuat.'
       : null);
   const handleRetryScope = () => {
+    // FE-08 (issue #49): picu muat ulang model — penurunan ulang
+    // seleksi terjadi reaktif lewat efek scopeOptions di bawah.
+    // Temuan Codex pada PR ini: bila yang gagal adalah getAllowed
+    // itu sendiri (allowedError terisi), memuat ulang model saja
+    // tidak membersihkan galat dan drawer terkunci sampai ditutup.
+    // Untuk jalur itu, jalankan ulang pembukaan drawer (getAllowed
+    // dimuat segar dengan penjaga urutan yang sama).
+    if (allowedError != null && selectedKey) {
+      void handleOpenAllowed(selectedKey);
+    }
     void refetchModels();
-    if (selectedKey) void handleOpenAllowed(selectedKey);
   };
+
+  // FE-08 (issue #49): turunkan ulang seleksi dari hasil mentah
+  // getAllowed setiap kali scopeOptions BERUBAH (model selesai
+  // dimuat/dimuat ulang) ATAU hasil mentah berubah (getAllowed
+  // selesai), selama drawer terbuka dan operator belum mengedit
+  // seleksi sendiri (penjaga V-FF-04 tetap berlaku).
+  // Temuan Neon ronde 3 PR #53: layout effect, bukan effect biasa
+  // — penurunan seleksi harus mendarat dalam commit yang sama dengan
+  // tampilnya daftar opsi; effect biasa menunda satu render sehingga
+  // daftar sempat tampil dengan seleksi [] (= "Akses Bebas").
+  React.useLayoutEffect(() => {
+    if (!isAllowedOpen || allowedEditedRef.current) return;
+    const mentah = allowedMentah;
+    if (!mentah) return;
+    const termuatScope = resolveSelected(mentah.model_ids, mentah.provider_ids);
+    // Penjaga anti-putaran: scopeOptions bisa berganti identitas
+    // tanpa berganti isi (mis. daftar model belum termuat — array
+    // kosong baru tiap render). Menyetel state dengan array baru
+    // yang isinya sama akan memicu render ulang tanpa akhir; jaga
+    // identitas lama bila isi himpunannya sama.
+    const samaIsi = (a: string[], b: string[]) =>
+      a.length === b.length && a.every((x) => b.includes(x));
+    setSelectedScopeIds((prev) => (samaIsi(prev, termuatScope) ? prev : termuatScope));
+    setPotretScopeIds((prev) => (samaIsi(prev, termuatScope) ? prev : termuatScope));
+    // resolveSelected membaca scopeOptions dari closure render ini;
+    // efek memang harus berjalan ulang saat daftar itu berubah.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scopeOptions, isAllowedOpen, allowedMentah]);
 
   const handleSaveAllowed = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -509,10 +593,58 @@ export const APIKeys: React.FC = () => {
 
     if (selectedScopeIds.length > 0) {
       const selectedOpts = scopeOptions.filter((opt) => selectedScopeIds.includes(opt.id));
-      modelIds = Array.from(new Set(selectedOpts.map((opt) => opt.modelId)));
-      providerIds = Array.from(
-        new Set(selectedOpts.map((opt) => opt.providerId).filter((id): id is string => Boolean(id)))
-      );
+      // Temuan Codex pada PR ini: scope KHUSUS-penyedia (model_ids
+      // kosong di hasil mentah getAllowed) tidak boleh membeku jadi
+      // allowlist model hari ini saat disimpan — model baru penyedia
+      // itu besok akan ditolak AllowsModel. Penyedia yang mentahnya
+      // khusus-penyedia DAN seluruh opsinya tetap terpilih disimpan
+      // kembali sebagai provider_ids saja; sisanya mengikuti
+      // serialisasi lama (model + penyedianya).
+      const mentah = allowedMentah;
+      const providerOnlyMentah =
+        mentah && mentah.model_ids.length === 0 ? mentah.provider_ids : [];
+      const utuhPerProvider = new Map<string, boolean>();
+      for (const opt of scopeOptions) {
+        if (!opt.providerId) continue;
+        const prev = utuhPerProvider.get(opt.providerId) ?? true;
+        utuhPerProvider.set(opt.providerId, prev && selectedScopeIds.includes(opt.id));
+      }
+      // Ronde 1 Neon PR #53: semantik khusus-penyedia hanya sah bila
+      // berlaku bagi SELURUH seleksi. Backend menerapkan allowlist
+      // model DAN penyedia secara konjungsi — payload campuran
+      // (model_ids terisi sebagian) akan menolak diam-diam model
+      // penyedia khusus-penyedia yang masih tercentang. Jadi: bila
+      // semua opsi terpilih berasal dari penyedia yang mentahnya
+      // khusus-penyedia dan utuh, simpan sebagai provider_ids saja;
+      // seleksi campuran apa pun diserialkan eksplisit per model.
+      const hanyaProvider = (opt: (typeof selectedOpts)[number]) =>
+        opt.providerId !== '' &&
+        (providerOnlyMentah.includes(opt.providerId) ||
+          providerOnlyMentah.includes(opt.providerName)) &&
+        utuhPerProvider.get(opt.providerId) === true;
+      const seluruhnyaHanyaProvider =
+        selectedOpts.length > 0 && selectedOpts.every(hanyaProvider);
+      const modelSet = new Set<string>();
+      const providerSet = new Set<string>();
+      for (const opt of selectedOpts) {
+        if (!seluruhnyaHanyaProvider) {
+          modelSet.add(opt.modelId);
+        }
+        if (opt.providerId) providerSet.add(opt.providerId);
+      }
+      modelIds = Array.from(modelSet);
+      providerIds = Array.from(providerSet);
+    }
+
+    // FE-08 (temuan Neon ronde 2 PR #53): pertahankan pembatasan
+    // penyedia tak terwakili (lihat penyediaTakTerwakili) — tanpa ini
+    // menyimpan drawer mencabutnya diam-diam, termasuk jalur seleksi
+    // kosong hasil resolveSelected untuk penyedia tanpa model.
+    const mentahSimpan = allowedMentah;
+    if (mentahSimpan) {
+      for (const pid of penyediaTakTerwakili(mentahSimpan.provider_ids)) {
+        if (!providerIds.includes(pid)) providerIds.push(pid);
+      }
     }
 
     setIsSavingAllowed(true);
@@ -796,6 +928,11 @@ export const APIKeys: React.FC = () => {
         galatScope={galatScope}
         onRetryScope={handleRetryScope}
         simpanNonaktif={!scopeSiap}
+        penyediaTakTerwakili={
+          isAllowedOpen && scopeSiap && allowedMentah
+            ? penyediaTakTerwakili(allowedMentah.provider_ids)
+            : []
+        }
       />
     </div>
   );

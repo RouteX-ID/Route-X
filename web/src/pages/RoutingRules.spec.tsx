@@ -250,7 +250,8 @@ describe('RoutingRules — form combo (create)', () => {
     await pilihModel('Model urutan 2', 'Gemini 2.5 Flash');
 
     // Alias.
-    fireEvent.change(screen.getByLabelText('Virtual Endpoint (Alias)'), {
+    // Ronde 8 PR #53 (temuan UI-3 Neon ronde 4): label "Endpoint Virtual (Alias)".
+    fireEvent.change(screen.getByLabelText('Endpoint Virtual (Alias)'), {
       target: { value: 'hemat-cerdas' },
     });
 
@@ -296,11 +297,21 @@ describe('RoutingRules — form combo (edit, perbaikan K2)', () => {
     vi.clearAllMocks();
   });
 
-  it('mempertahankan provider_ids/weights yang tidak diedit saat menyimpan combo', async () => {
-    // Inti perbaikan K2: handler lama menimpa seluruh payload per mode. Operator
-    // yang hanya mengganti nama aturan combo kehilangan provider_ids. Payload
+  it('menyimpan combo membersihkan ikatan provider warisan (B-184)', async () => {
+    // Inti perbaikan K2: handler lama menimpa seluruh payload per mode. Payload
     // sekarang dimulai dari keadaan tersimpan, lalu hanya menimpa field yang
-    // dikelola mode combo.
+    // dikelola mode aktif.
+    //
+    // PENYESUAIAN FE-07 (issue #49): versi awal uji ini menuntut
+    // provider_ids/weights aturan combo DIPERTAHANKAN. Itu bertabrakan
+    // dengan kontrak backend B-184 — aturan ber-pipeline tidak boleh
+    // membawa ikatan provider (mesin mengabaikannya; jalur tulis
+    // menolak kombinasi itu dengan provider_tidak_berlaku_untuk_combo),
+    // jadi aturan warisan yang masih terikat provider justru macet 400
+    // setiap disimpan dari mode combo. Mode combo MENGELOLA field
+    // ikatan provider: dengan membersihkannya. Aseri di bawah dikunci
+    // ke kontrak B-184; field lain yang tidak dikelola mode combo
+    // (resep, alias) tetap dipertahankan sesuai semangat K2.
     const rule: RoutingRule = {
       id: 'r-combo-edit',
       name: 'murah-cerdas',
@@ -333,9 +344,12 @@ describe('RoutingRules — form combo (edit, perbaikan K2)', () => {
     await waitFor(() => expect(payloadStore.update).not.toBeNull());
     const payload = payloadStore.update as Record<string, unknown>;
 
-    // provider_ids & weights dari aturan tersimpan tetap utuh.
-    expect(payload.provider_ids).toEqual(['prov-a']);
-    expect(payload.weights).toEqual({ 'prov-a': 7 });
+    // Ikatan provider warisan dibersihkan eksplisit (B-184/FE-07):
+    // mengirim ['prov-a'] akan ditolak backend 400, dan
+    // mempertahankannya pun menyesatkan karena mesin mengabaikan
+    // ikatan provider pada resep combo.
+    expect(payload.provider_ids).toEqual([]);
+    expect(payload.weights).toEqual({});
     // Resep & alias dikirim ulang utuh.
     expect((payload.pipeline as { models: string[] }).models).toEqual([
       'gpt-5',
@@ -373,7 +387,7 @@ describe('RoutingRules — form combo (edit, perbaikan K2)', () => {
     // ComboBuilder memuat kedua model dari tag (Tier 1 = match_model_id).
     expect(screen.getByLabelText('Model urutan 1')).toHaveTextContent('GPT-5');
     expect(screen.getByLabelText('Model urutan 2')).toHaveTextContent('Gemini 2.5 Flash');
-    expect(screen.getByLabelText('Virtual Endpoint (Alias)')).toHaveValue('raute-x');
+    expect(screen.getByLabelText('Endpoint Virtual (Alias)')).toHaveValue('raute-x');
 
     fireEvent.click(screen.getByRole('button', { name: /Simpan Perubahan/i }));
     await waitFor(() => expect(payloadStore.update).not.toBeNull());
@@ -423,6 +437,58 @@ describe('RoutingRules — form combo (edit, perbaikan K2)', () => {
 
     expect(payload.pipeline).toBeNull();
     expect(payload.virtual_alias).toBe('');
+  });
+});
+
+describe('RoutingRules — aturan legacy routing (FE-06, issue #49)', () => {
+  beforeEach(() => {
+    payloadStore.create = null;
+    payloadStore.update = null;
+    vi.clearAllMocks();
+  });
+
+  it('aturan legacy routing dibuka sebagai model_only dan strategi dipertahankan saat disimpan', async () => {
+    // FE-06 (issue #49): aturan lama bertipe 'routing' (tanpa pipeline
+    // jsonb) dibuka sebagai model_only, bukan dikonversi paksa ke combo
+    // 1-model (yang selalu ditolak backend karena pipeline wajib >= 2
+    // model unik). Strategi aturan legacy wajib dipertahankan — mengeras
+    // ke 'priority' membuangnya secara senyap setiap kali disunting.
+    const rule: RoutingRule = {
+      id: 'r-legacy-routing',
+      name: 'aturan-legacy',
+      description: 'Aturan legacy',
+      priority: 50,
+      match_model_id: MODEL_GPT5.id,
+      match_capabilities: [],
+      strategy: 'round_robin',
+      max_attempts: 3,
+      backoff_ms: 200,
+      failure_threshold: 5,
+      open_duration_ms: 30000,
+      half_open_probes: 2,
+      enabled: true,
+      created_at: '',
+      updated_at: '',
+      pipeline: null,
+    };
+
+    await renderHalaman([rule]);
+    bukaDrawerEdit();
+
+    // Drawer terbuka pada mode Model Saja (tombol mode ada, pembangun
+    // combo tidak dirender).
+    await waitFor(() => expect(screen.getByRole('button', { name: /Model Saja/i })).toBeInTheDocument());
+    expect(screen.queryByTestId('combo-builder')).not.toBeInTheDocument();
+
+    // Simpan langsung tanpa mengubah apa pun.
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Perubahan/i }));
+    await waitFor(() => expect(payloadStore.update).not.toBeNull());
+    const payload = payloadStore.update as Record<string, unknown>;
+
+    expect(payload.strategy).toBe('round_robin');
+    expect(payload.pipeline).toBeNull();
+    expect(payload.max_attempts).toBe(3);
+    expect(payload.match_model_id).toBe(MODEL_GPT5.id);
   });
 });
 

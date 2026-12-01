@@ -336,7 +336,7 @@ export interface Budget {
 export interface CircuitBreakerStatus {
   provider_id: string;
   model: string;
-  state: 'closed' | 'open' | 'half_open';
+  state: 'closed' | 'open' | 'half_open' | 'unknown';
   failure_count: number;
   last_failure_at?: string;
   next_probe_at?: string;
@@ -551,7 +551,10 @@ export interface BreakdownItem {
   id: string;
   name: string;
   requests: number;
-  tokens: number;
+  // FE-01 (issue #49): nama field mengikuti DTO backend
+  // (TrafficSliceDTO.total_tokens); nama lama 'tokens' tidak pernah
+  // dikirim server sehingga kartu klien selalu membaca undefined.
+  total_tokens: number;
   cost_usd: string;
   percentage: number;
 }

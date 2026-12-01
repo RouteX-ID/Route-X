@@ -1,4 +1,5 @@
 import React from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { Egress } from './Egress';
@@ -84,7 +85,12 @@ describe('Egress — penjaga pending probe egress (B-1027, preseden B-985)', () 
       resolve = r;
     });
     mockTestFn.mockImplementation(() => promise);
-    render(<Egress />);
+    render(
+      // FE-12 (issue #49): akar produksi memasang QueryClientProvider.
+      <QueryClientProvider client={new QueryClient()}>
+        <Egress />
+      </QueryClientProvider>,
+    );
 
     await waitFor(() => {
       expect(screen.getByText('Singapore SOCKS5')).toBeInTheDocument();

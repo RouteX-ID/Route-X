@@ -1,6 +1,7 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { App } from './App';
 import { SystemHealthSection } from './components/observability/SystemHealthSection';
 import { ToastProvider } from './context/ToastContext';
@@ -169,7 +170,7 @@ beforeEach(() => {
 
 async function bukaPengaturan() {
   window.location.hash = '#/system/settings';
-  render(<App />);
+  render(<QueryClientProvider client={new QueryClient()}><App /></QueryClientProvider>);
   await screen.findByText(DESKRIPSI_PENGATURAN);
 }
 
@@ -280,7 +281,7 @@ describe('B-1208/L-06 — tombol SystemHealthSection melewati penjaga (d)', () =
 
   it('(d2) App, keadaan bersih: tombol SystemHealthSection menavigasi ke Pengaturan tanpa confirm', async () => {
     window.location.hash = '#/observability';
-    render(<App />);
+    render(<QueryClientProvider client={new QueryClient()}><App /></QueryClientProvider>);
     const tombol = await screen.findByRole('button', {
       name: /Kontrol cache respons ada di Pengaturan/,
     });
@@ -303,7 +304,7 @@ describe('B-1208/L-06 — tombol SystemHealthSection melewati penjaga (d)', () =
     const lepas = daftarkanPemeriksaKotor(() => true);
     try {
       window.location.hash = '#/observability';
-      render(<App />);
+      render(<QueryClientProvider client={new QueryClient()}><App /></QueryClientProvider>);
       const tombol = await screen.findByRole('button', {
         name: /Kontrol cache respons ada di Pengaturan/,
       });

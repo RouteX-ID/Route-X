@@ -224,6 +224,12 @@ vi.mock('./api/client', () => ({
     observability: {
       health: () => healthMock(),
     },
+    // FE-15 (issue #49): SystemHealthSection kini juga memanggil
+    // breakers.list — tanpa stub ini panggilan itu melempar dan
+    // seluruh uji langsung tercatat gagal.
+    breakers: {
+      list: vi.fn(async () => ({ items: [] })),
+    },
     providers: {
       listAll: vi.fn(async () => ({ items: [PROV_KIND_PANJANG] })),
       listOAuthSessions: vi.fn(async () => ({ items: [] })),
@@ -308,7 +314,7 @@ describe('B-1630 butir 1 — perjalanan mode Configure pulang-pergi bersih', () 
 
 describe('B-1630 butir 2 — DTO installer tidak bocor ke Select SSL', () => {
   it('Select menampilkan label sah, tanpa peringatan nilai-yatim, draf tidak kotor', async () => {
-    render(<Settings />);
+    render(<QueryClientProvider client={new QueryClient()}><Settings /></QueryClientProvider>);
     // Tab Domain adalah tab bawaan; tunggu nilai domain termuat.
     await screen.findByDisplayValue('gateway.uji.local');
     expect(

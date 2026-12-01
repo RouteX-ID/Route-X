@@ -5,6 +5,7 @@ import { PageHeader } from '../components/common/PageHeader';
 import { QueryError } from '../components/common/QueryError';
 import { Globe, Sliders, Database, Zap } from 'lucide-react';
 import { useToast } from '../context/ToastContext';
+import { useQueryClient } from '@tanstack/react-query';
 import { usePenjagaPerubahan } from '../lib/usePenjagaPerubahan';
 import { useDaftarkanPemeriksaKotor } from '../lib/useDaftarkanPemeriksaKotor';
 import { validasiDomain } from '../utils/domain';
@@ -230,6 +231,7 @@ export const Settings: React.FC = () => {
     }
   };
 
+  const queryClient = useQueryClient();
   const handleExecuteRestore = async () => {
     if (!selectedBackupFile) return;
     setIsRestoring(true);
@@ -248,6 +250,12 @@ export const Settings: React.FC = () => {
       }
       setIsRestoreModalOpen(false);
       setSelectedBackupFile(null);
+      // FE-11 (issue #49): basis data baru saja ditukar — seluruh
+      // cache TanStack Query (staleTime 5 menit) berisi data dari
+      // basis data LAMA dan wajib dibuang, kalau tidak halaman lain
+      // menyajikan data hantu dan mutasi atasnya gagal 404.
+      queryClient.clear();
+      void loadDomainConfig();
       if (fileInputRef.current) {
         fileInputRef.current.value = '';
       }
@@ -295,6 +303,9 @@ export const Settings: React.FC = () => {
         setBackupFeedback({ type: 'success', message: `${label} selesai. ${pesanCadangan}` });
       }
       setIsResetModalOpen(false);
+      // FE-11 (issue #49): sama seperti restore — reset menukar isi
+      // basis data, jadi seluruh cache query klien dibersihkan.
+      queryClient.clear();
       void loadBackupStatus();
       void loadSettings();
     } catch (err: unknown) {

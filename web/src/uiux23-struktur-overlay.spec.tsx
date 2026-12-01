@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Sidebar } from './components/layout/Sidebar';
 import { MobileNav } from './components/layout/MobileNav';
 import { Settings } from './pages/Settings';
@@ -280,7 +281,7 @@ describe('B-1188 — pindah tab Pengaturan menjaga draf TTL CacheTab', () => {
   });
 
   async function bukaTabCacheDanKotoriTtl() {
-    render(<Settings />);
+    render(<QueryClientProvider client={new QueryClient()}><Settings /></QueryClientProvider>);
     // Tab awal 'domain' — pindah ke cache dan tunggu statistik termuat.
     fireEvent.click(screen.getByRole('button', { name: /Performa & Cache/ }));
     const inputTtl = await screen.findByLabelText('Durasi simpan cache dalam menit');
@@ -323,7 +324,7 @@ describe('B-1188 — pindah tab Pengaturan menjaga draf TTL CacheTab', () => {
   });
 
   it('TTL bersih + pindah tab: tanpa konfirmasi, tab langsung berpindah', async () => {
-    render(<Settings />);
+    render(<QueryClientProvider client={new QueryClient()}><Settings /></QueryClientProvider>);
     fireEvent.click(screen.getByRole('button', { name: /Performa & Cache/ }));
     await screen.findByLabelText('Durasi simpan cache dalam menit');
 

@@ -1,9 +1,10 @@
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { CreateProviderModal } from './CreateProviderModal';
 import { KNOWN_PROVIDERS } from './ProviderIcons';
 import type { api as ApiClient } from '../../api/client';
+import type { Provider, EgressPool } from '../../types';
 
 // B-488: modal buat provider menerima gerbang galat sumbernya —
 // saat daftar penyedia/pool gagal dimuat, modal tidak boleh
@@ -72,7 +73,7 @@ describe('CreateProviderModal — gerbang galat sumber (B-488)', () => {
 describe('CreateProviderModal — asosiasi label Jalur Keluar (B-827)', () => {
   it('label Jalur Keluar terhubung ke tombol Select provider-egress', () => {
     renderModal();
-    const kontrol = screen.getByLabelText(/Jalur Keluar \(Egress Proxy\) Opsional/);
+    const kontrol = screen.getByLabelText(/Jalur Keluar \(Proksi Egress\) Opsional/);
     expect(kontrol.id).toBe('provider-egress');
   });
 });
@@ -253,5 +254,76 @@ describe('CreateProviderModal — live region hasil uji socket (B-1001)', () => 
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+});
+
+// FE-03/FE-04 (temuan Neon ronde 2 PR #53, dikunci ronde 3):
+// penentu jalur saat submit HANYA tab yang sedang aktif.
+describe('CreateProviderModal — penentu jalur submit mengikuti tab aktif (FE-03/FE-04)', () => {
+  const apiTiruan = () => ({
+    providers: {
+      create: vi.fn(async () => ({ id: 'prov-baru', name: 'antigravity-deepmind' })),
+      oauthExchange: vi.fn(async () => ({ account_email: 'uji@example.com' })),
+      syncModels: vi.fn(async () => ({ count: 0 })),
+    },
+    credentials: {
+      create: vi.fn(async () => ({})),
+    },
+  });
+
+  const PROV_AGY: Provider = {
+    id: 'prov-agy', name: 'antigravity', display_name: 'Google Antigravity', kind: 'google',
+    base_url: 'https://daily-cloudcode-pa.googleapis.com', enabled: true, priority: 95,
+    weight: 100, timeout_ms: 30000, max_retries: 3, consecutive_failures: 0,
+    created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z',
+  };
+
+  it('FE-03: add_to_pool Antigravity di tab Kunci API memanggil credentials.create, bukan oauthExchange', async () => {
+    const api = apiTiruan();
+    renderModal({
+      providers: [PROV_AGY],
+      api: api as unknown as typeof ApiClient,
+      egressPools: [],
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Pilih preset Google Antigravity' }));
+    // Tab bawaan OAuth (authLoginType oauth_fallback) → pindah ke
+    // tab Kunci API & Token, lalu isi kunci.
+    fireEvent.click(screen.getByRole('tab', { name: /Kunci API & Token/ }));
+    fireEvent.change(screen.getByLabelText(/Kunci Rahasia API/), { target: { value: 'sk-uji-123' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Tambahkan ke Pool' }));
+    await waitFor(() => {
+      expect(api.credentials.create).toHaveBeenCalledWith(
+        'prov-agy',
+        expect.objectContaining({ api_key: 'sk-uji-123' }),
+      );
+    });
+    expect(api.providers.oauthExchange).not.toHaveBeenCalled();
+  });
+
+  it('FE-04: create_new OAuth meneruskan egress_pool_id ke oauthExchange', async () => {
+    const api = apiTiruan();
+    const POOL: EgressPool = {
+      id: 'pool-1', name: 'Pool SG', description: '', kind: 'socks5',
+      enabled: true, weight: 100, region: 'sg', created_at: '2026-01-01T00:00:00Z',
+    };
+    renderModal({
+      providers: [],
+      api: api as unknown as typeof ApiClient,
+      egressPools: [POOL],
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Pilih preset Google Antigravity' }));
+    // Tab bawaan sudah OAuth; isi URL redirect/kode lalu pilih pool.
+    fireEvent.change(screen.getByLabelText(/Salin URL Redirect \/ Kode Otorisasi/), {
+      target: { value: 'http://localhost:4567/?code=4/0A-uji' },
+    });
+    fireEvent.click(screen.getByLabelText(/Jalur Keluar \(Proksi Egress\) Opsional/));
+    fireEvent.click(await screen.findByRole('option', { name: /Pool SG \(SOCKS5\)/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Daftarkan Penyedia' }));
+    await waitFor(() => {
+      expect(api.providers.oauthExchange).toHaveBeenCalledWith(
+        'prov-baru',
+        expect.objectContaining({ egress_pool_id: 'pool-1' }),
+      );
+    });
   });
 });

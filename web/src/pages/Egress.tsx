@@ -8,6 +8,7 @@ import { Button } from '../components/common/Button';
 import { PageHeader } from '../components/common/PageHeader';
 import { Network, Plus, RefreshCw, Zap } from 'lucide-react';
 import { useToast } from '../context/ToastContext';
+import { useQueryClient } from '@tanstack/react-query';
 import { QueryError } from '../components/common/QueryError';
 import { keadaanMuat } from '../lib/keadaanMuat';
 import {
@@ -61,6 +62,19 @@ export const Egress: React.FC = () => {
   // jadi Edit/Hapus atas barisnya tidak boleh dieksekusi.
   const sumberBasi = loadError != null && pools.length > 0;
 
+  const queryClient = useQueryClient();
+  // FE-12 (issue #49): mutasi pool egress wajib menginvalidasi
+  // cache query yang dibaca halaman lain (Penyedia membaca
+  // ['egressPools'] dengan staleTime 5 menit) — tanpa ini pool
+  // baru tidak bisa dipilih dan pool terhapus tetap tampil di sana.
+  const segarkanKueriEgress = (termasukPenyedia = false) => {
+    void queryClient.invalidateQueries({ queryKey: ['egressPools'] });
+    if (termasukPenyedia) {
+      void queryClient.invalidateQueries({ queryKey: ['providers'] });
+      void queryClient.invalidateQueries({ queryKey: ['providersPoolSummary'] });
+    }
+  };
+
   const handleDelete = async (id: string, name: string) => {
     // Pertahanan lapis kedua di belakang tombol yang nonaktif.
     if (sumberBasi) return;
@@ -83,6 +97,10 @@ export const Egress: React.FC = () => {
 
       await api.egress.delete(id);
       toast.success(`Pool egress "${name}" berhasil dihapus.`, 'Egress Dihapus');
+      // FE-12: hasil ping milik pool yang baru dihapus tidak boleh
+      // tertinggal tampil.
+      if (probeFeedback?.poolId === id) setProbeFeedback(null);
+      segarkanKueriEgress(true);
       void loadPools();
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : String(err);
@@ -252,21 +270,36 @@ export const Egress: React.FC = () => {
       <CreateEgressDrawer
         isOpen={isCreateOpen}
         onClose={() => setIsCreateOpen(false)}
-        onSuccess={() => void loadPools()}
+        onSuccess={() => {
+          segarkanKueriEgress();
+          void loadPools();
+        }}
       />
 
       {/* Modal Edit Egress Pool */}
       <EditEgressDrawer
         pool={editingPool}
         onClose={() => setEditingPool(null)}
-        onSuccess={() => void loadPools()}
+        onSuccess={() => {
+          // FE-12: URL pool bisa berubah saat edit — hasil ping
+          // lama untuk pool ini tidak lagi menggambarkan dirinya.
+          if (editingPool && probeFeedback?.poolId === editingPool.id) setProbeFeedback(null);
+          segarkanKueriEgress();
+          void loadPools();
+        }}
       />
 
       {/* Drawer Sebarkan Otomatis Relay Proksi Cloud (Cloudflare & Deno) */}
       <CloudProvisionDrawer
         isOpen={isProvisionOpen}
         onClose={() => setIsProvisionOpen(false)}
-        onSuccess={() => void loadPools()}
+        onSuccess={() => {
+          // FE-12 (ronde 1 Neon PR #53): penyebaran otomatis juga
+          // membuat pool baru di server — wajib ikut menginvalidasi
+          // kueri egress, sama seperti drawer buat/ubah/hapus.
+          segarkanKueriEgress();
+          void loadPools();
+        }}
       />
     </div>
   );

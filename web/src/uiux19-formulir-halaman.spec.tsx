@@ -229,9 +229,11 @@ describe('B-1044 — Webhooks: submit ganda buat webhook = create sekali', () =>
 // --------------------------------------------------------------- Settings
 const renderSettings = () =>
   render(
-    <ToastProvider>
-      <Settings />
-    </ToastProvider>,
+    <QueryClientProvider client={new QueryClient()}>
+      <ToastProvider>
+        <Settings />
+      </ToastProvider>
+    </QueryClientProvider>,
   );
 
 const keTabLanjutan = async () => {

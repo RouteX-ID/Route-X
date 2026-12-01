@@ -429,6 +429,41 @@ describe('Budgets Page — Modular Architecture & Unit Tests', () => {
       expect(mockToastSuccess).toHaveBeenCalledWith('Aturan batas laju berhasil dibuat', 'Batas Laju Dibuat');
     });
   });
+  it('FE-02: dimensi RPM/TPM/RPS kosong dikirim sebagai undefined, bukan 0', async () => {
+    renderBudgets(<Budgets initialTab="limits" />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Dev Key Riset')).toBeInTheDocument();
+    });
+
+    const addLimitBtn = screen.getByRole('button', { name: /Tambah Batas Laju/i });
+    fireEvent.click(addLimitBtn);
+    expect(screen.getByText('Tambah Aturan Batas Laju Baru')).toBeInTheDocument();
+
+    const selectKeyBtn = screen.getByText('-- Pilih Kunci API --');
+    fireEvent.click(selectKeyBtn);
+    fireEvent.click(await screen.findByRole('option', { name: /Dev Key Riset/i }));
+
+    // Kosongkan TPM dan RPS, biarkan RPM terisi (60 bawaan) — backend
+    // menolak nilai batas yang HADIR dan <= 0, jadi 0 eksplisit
+    // membuat pembuatan selalu gagal 400.
+    const inputTpm = document.getElementById('rate-limit-tpm') as HTMLInputElement;
+    const inputRps = document.getElementById('rate-limit-rps') as HTMLInputElement;
+    fireEvent.change(inputTpm, { target: { value: '' } });
+    fireEvent.change(inputRps, { target: { value: '' } });
+
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Batas Laju/i }));
+
+    await waitFor(() => {
+      expect(mockCreateRateLimit).toHaveBeenCalled();
+    });
+    const [payload] = mockCreateRateLimit.mock.calls[0] as unknown as [
+      { requests_per_minute: number; tokens_per_minute: number | undefined; requests_per_second: number | undefined },
+    ];
+    expect(payload.requests_per_minute).toBe(60);
+    expect(payload.tokens_per_minute).toBeUndefined();
+    expect(payload.requests_per_second).toBeUndefined();
+  });
 
   it('menangani dialog konfirmasi dan penghapusan anggaran serta rate limit', async () => {
     renderBudgets(<Budgets />);

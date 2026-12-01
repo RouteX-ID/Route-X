@@ -1,4 +1,5 @@
 import React from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { Egress } from './Egress';
@@ -95,7 +96,12 @@ describe('Egress Page — Unit & Modular Decomposition Tests', () => {
   });
 
   it('B-852: tombol muat ulang header bernama aksesibel dan memuat ulang daftar pool', async () => {
-    render(<Egress />);
+    render(
+      // FE-12 (issue #49): akar produksi memasang QueryClientProvider.
+      <QueryClientProvider client={new QueryClient()}>
+        <Egress />
+      </QueryClientProvider>,
+    );
 
     // Tombol ikon-saja ini dulu satu-satunya tanpa nama aksesibel: kini
     // bernama lewat aria-label, membawa title yang sama, dan ikonnya
@@ -116,7 +122,12 @@ describe('Egress Page — Unit & Modular Decomposition Tests', () => {
   });
 
   it('B-893: tombol deploy berbunyi "Sebarkan Otomatis Relay Proksi Cloud", bukan "Auto-Deploy Cloud Relay"', async () => {
-    render(<Egress />);
+    render(
+      // FE-12 (issue #49): akar produksi memasang QueryClientProvider.
+      <QueryClientProvider client={new QueryClient()}>
+        <Egress />
+      </QueryClientProvider>,
+    );
 
     await waitFor(() => {
       expect(screen.getByText('Singapore SOCKS5')).toBeInTheDocument();
@@ -130,7 +141,12 @@ describe('Egress Page — Unit & Modular Decomposition Tests', () => {
   });
 
   it('merender daftar kartu pool dengan status, protokol, masked hint, dan bobot', async () => {
-    render(<Egress />);
+    render(
+      // FE-12 (issue #49): akar produksi memasang QueryClientProvider.
+      <QueryClientProvider client={new QueryClient()}>
+        <Egress />
+      </QueryClientProvider>,
+    );
 
     // Tunggu data dimuat dan kartu ditampilkan
     await waitFor(() => {
@@ -158,7 +174,12 @@ describe('Egress Page — Unit & Modular Decomposition Tests', () => {
 
   it('merender empty state dengan benar saat tidak ada proxy pool terdaftar', async () => {
     mockListFn.mockResolvedValueOnce({ items: [] });
-    render(<Egress />);
+    render(
+      // FE-12 (issue #49): akar produksi memasang QueryClientProvider.
+      <QueryClientProvider client={new QueryClient()}>
+        <Egress />
+      </QueryClientProvider>,
+    );
 
     await waitFor(() => {
       expect(screen.getByText('Belum Ada Pool Proksi Egress')).toBeInTheDocument();
@@ -184,7 +205,12 @@ describe('Egress Page — Unit & Modular Decomposition Tests', () => {
       created_at: new Date().toISOString(),
     });
 
-    render(<Egress />);
+    render(
+      // FE-12 (issue #49): akar produksi memasang QueryClientProvider.
+      <QueryClientProvider client={new QueryClient()}>
+        <Egress />
+      </QueryClientProvider>,
+    );
 
     await waitFor(() => {
       expect(screen.getByText('Singapore SOCKS5')).toBeInTheDocument();
@@ -233,7 +259,12 @@ describe('Egress Page — Unit & Modular Decomposition Tests', () => {
       region: 'ap-southeast-2',
     });
 
-    render(<Egress />);
+    render(
+      // FE-12 (issue #49): akar produksi memasang QueryClientProvider.
+      <QueryClientProvider client={new QueryClient()}>
+        <Egress />
+      </QueryClientProvider>,
+    );
 
     await waitFor(() => {
       expect(screen.getByText('Singapore SOCKS5')).toBeInTheDocument();
@@ -283,7 +314,12 @@ describe('Egress Page — Unit & Modular Decomposition Tests', () => {
     };
     mockTestFn.mockResolvedValueOnce(probeResult);
 
-    render(<Egress />);
+    render(
+      // FE-12 (issue #49): akar produksi memasang QueryClientProvider.
+      <QueryClientProvider client={new QueryClient()}>
+        <Egress />
+      </QueryClientProvider>,
+    );
 
     await waitFor(() => {
       expect(screen.getByText('Singapore SOCKS5')).toBeInTheDocument();
@@ -318,7 +354,12 @@ describe('Egress Page — Unit & Modular Decomposition Tests', () => {
   it('menampilkan notifikasi toast error tunggal dan tidak menduplikasi banner saat live probe test mengalami error', async () => {
     mockTestFn.mockRejectedValueOnce(new Error('Koneksi timeout ke exit node'));
 
-    render(<Egress />);
+    render(
+      // FE-12 (issue #49): akar produksi memasang QueryClientProvider.
+      <QueryClientProvider client={new QueryClient()}>
+        <Egress />
+      </QueryClientProvider>,
+    );
 
     await waitFor(() => {
       expect(screen.getByText('Singapore SOCKS5')).toBeInTheDocument();
@@ -350,7 +391,12 @@ describe('Egress Page — Unit & Modular Decomposition Tests', () => {
     };
     mockTestFn.mockResolvedValueOnce(unhealthyResult);
 
-    render(<Egress />);
+    render(
+      // FE-12 (issue #49): akar produksi memasang QueryClientProvider.
+      <QueryClientProvider client={new QueryClient()}>
+        <Egress />
+      </QueryClientProvider>,
+    );
 
     await waitFor(() => {
       expect(screen.getByText('Singapore SOCKS5')).toBeInTheDocument();
@@ -377,7 +423,12 @@ describe('Egress Page — Unit & Modular Decomposition Tests', () => {
   it('menghapus pool saat konfirmasi disetujui', async () => {
     mockDeleteFn.mockResolvedValueOnce(undefined);
 
-    render(<Egress />);
+    render(
+      // FE-12 (issue #49): akar produksi memasang QueryClientProvider.
+      <QueryClientProvider client={new QueryClient()}>
+        <Egress />
+      </QueryClientProvider>,
+    );
 
     await waitFor(() => {
       expect(screen.getByText('Singapore SOCKS5')).toBeInTheDocument();
@@ -400,5 +451,48 @@ describe('Egress Page — Unit & Modular Decomposition Tests', () => {
       'Pool egress "Singapore SOCKS5" berhasil dihapus.',
       'Egress Dihapus'
     );
+  });
+
+  it('FE-12: hapus pool membersihkan banner probe dan menginvalidasi cache [egressPools]', async () => {
+    const probeResult: EgressProbeResult = {
+      status: 'healthy',
+      latency_ms: 32,
+      exit_ip: '103.21.244.2',
+      country: 'Singapore',
+      datacenter: 'SIN-1',
+      checked_at: new Date().toISOString(),
+      message: 'Proxy SOCKS5 merespons dengan latensi normal',
+    };
+    mockTestFn.mockResolvedValueOnce(probeResult);
+    mockDeleteFn.mockResolvedValueOnce(undefined);
+    const invalidateSpy = vi.spyOn(QueryClient.prototype, 'invalidateQueries');
+
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <Egress />
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Singapore SOCKS5')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getAllByRole('button', { name: /Uji Ping/i })[0]);
+    await waitFor(() => {
+      expect(screen.getByText('Uji Koneksi Berhasil')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getAllByRole('button', { name: /Hapus/i })[0]);
+    await waitFor(() => {
+      expect(mockDeleteFn).toHaveBeenCalledWith('pool-sg-1');
+    });
+    // Halaman lain membaca ['egressPools'] (staleTime 5 menit) — tanpa
+    // invalidasi, pool terhapus tetap tampil di sana.
+    await waitFor(() => {
+      expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['egressPools'] });
+    });
+    // Banner hasil ping pool yang baru dihapus tidak boleh tertinggal.
+    expect(screen.queryByText('Uji Koneksi Berhasil')).toBeNull();
+    invalidateSpy.mockRestore();
   });
 });

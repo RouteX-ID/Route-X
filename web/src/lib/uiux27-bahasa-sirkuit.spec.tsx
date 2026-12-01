@@ -125,7 +125,10 @@ describe('B-1237: render panel sirkuit memakai "aturan"', () => {
     render(
       <CircuitBreakersPanel {...propsDasar} breakers={[BREAKER_OPEN]} rules={[utama, lain]} />,
     );
-    expect(screen.getByText(/dari aturan "Utama"/)).toBeInTheDocument();
+    // FE-05 (issue #49): pemenang atribusi kini "Cadangan"
+    // (priority 10, terkecil) sesuai semantik FirstMatch backend;
+    // asersi bahasa B-1237 di bawah tidak berubah.
+    expect(screen.getByText(/dari aturan "Cadangan"/)).toBeInTheDocument();
     expect(screen.getByText(/\+1 aturan lain juga mencakup/)).toBeInTheDocument();
     expect(screen.queryByText(/rule lain juga mencakup/)).not.toBeInTheDocument();
     expect(document.body.textContent).not.toContain('rule lain juga mencakup');

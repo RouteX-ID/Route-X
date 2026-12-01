@@ -1,6 +1,7 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Settings } from './Settings';
 import { api } from '../api/client';
 import type { DomainConfig, BackupStatusResponse } from '../types';
@@ -120,7 +121,7 @@ describe('Settings — sensus gerbang aksi tulis per tab atas keadaan basi (B-71
   });
 
   it('B-716: muat ulang settings gagal sesudah Tambah Parameter → Simpan Perubahan + Hapus baris TERKUNCI', async () => {
-    render(<Settings />);
+    render(<QueryClientProvider client={new QueryClient()}><Settings /></QueryClientProvider>);
     expect(await screen.findByText('Pengaturan gateway: domain dan HTTPS, performa dan cache, cadangan dan pemulihan, serta parameter runtime.')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Pengaturan Lanjutan/i }));
@@ -169,7 +170,7 @@ describe('Settings — sensus gerbang aksi tulis per tab atas keadaan basi (B-71
   });
 
   it('Sisa W4-B04: muat ulang settings gagal sesudah sukses → penanda data terakhir BERCAP WAKTU tampil dan baris lama tetap ada', async () => {
-    render(<Settings />);
+    render(<QueryClientProvider client={new QueryClient()}><Settings /></QueryClientProvider>);
     expect(await screen.findByText('Pengaturan gateway: domain dan HTTPS, performa dan cache, cadangan dan pemulihan, serta parameter runtime.')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Pengaturan Lanjutan/i }));
@@ -188,7 +189,7 @@ describe('Settings — sensus gerbang aksi tulis per tab atas keadaan basi (B-71
   });
 
   it('B-717: Segarkan konfigurasi domain gagal → Lepas Domain TERKUNCI dan delete tidak terkirim', async () => {
-    render(<Settings />);
+    render(<QueryClientProvider client={new QueryClient()}><Settings /></QueryClientProvider>);
     const lepas = await screen.findByRole('button', { name: /Lepas Domain/i });
     expect(lepas).not.toBeDisabled();
 
@@ -207,7 +208,7 @@ describe('Settings — sensus gerbang aksi tulis per tab atas keadaan basi (B-71
   });
 
   it('B-718: Nonaktifkan Cache berhasil lalu statistik gagal dimuat ulang → Kosongkan Cache TERKUNCI (menutup sisa B-650)', async () => {
-    render(<Settings />);
+    render(<QueryClientProvider client={new QueryClient()}><Settings /></QueryClientProvider>);
     expect(await screen.findByText('Pengaturan gateway: domain dan HTTPS, performa dan cache, cadangan dan pemulihan, serta parameter runtime.')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Performa & Cache/i }));

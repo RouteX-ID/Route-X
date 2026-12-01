@@ -1,4 +1,5 @@
 import React from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { Egress } from './Egress';
@@ -87,7 +88,12 @@ describe('Egress — penanda data terakhir grid pool (B-668)', () => {
   });
 
   it('muat ulang gagal sesudah Uji Ping → kartu lama tampil DAN penanda data terakhir muncul', async () => {
-    render(<Egress />);
+    render(
+      // FE-12 (issue #49): akar produksi memasang QueryClientProvider.
+      <QueryClientProvider client={new QueryClient()}>
+        <Egress />
+      </QueryClientProvider>,
+    );
 
     expect(await screen.findByText('Relay-Frankfurt-B668')).toBeInTheDocument();
     expect(screen.queryByText(/data terakhir yang berhasil dimuat/)).not.toBeInTheDocument();
@@ -104,7 +110,12 @@ describe('Egress — penanda data terakhir grid pool (B-668)', () => {
 
   it('muat pertama gagal (tanpa data lama) → tanpa penanda data terakhir', async () => {
     mockListFn.mockRejectedValue(new Error('daftar pool 502'));
-    render(<Egress />);
+    render(
+      // FE-12 (issue #49): akar produksi memasang QueryClientProvider.
+      <QueryClientProvider client={new QueryClient()}>
+        <Egress />
+      </QueryClientProvider>,
+    );
 
     expect(await screen.findByText('Data gagal dimuat')).toBeInTheDocument();
     await waitFor(() => {

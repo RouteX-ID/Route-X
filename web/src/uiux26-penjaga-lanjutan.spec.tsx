@@ -1,6 +1,7 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { App } from './App';
 
 // Spec pengunci Putaran Bersih UI/UX #26, MR-1 — penjaga navigasi
@@ -176,7 +177,7 @@ beforeEach(() => {
 
 async function bukaPengaturan() {
   window.location.hash = '#/system/settings';
-  render(<App />);
+  render(<QueryClientProvider client={new QueryClient()}><App /></QueryClientProvider>);
   await screen.findByText(DESKRIPSI_PENGATURAN);
 }
 

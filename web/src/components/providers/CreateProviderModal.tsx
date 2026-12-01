@@ -138,7 +138,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
       if (matched) {
         setTargetExistingProvider(matched);
         setModalMode('add_to_pool');
-        const isOauth = preset.authLoginType === 'oauth_fallback' || matched.kind === 'google';
+        const isOauth = preset.authLoginType === 'oauth_fallback';
         setAuthTab(isOauth ? 'oauth' : 'apikey');
         const labelAwalPool = isOauth
           ? ''
@@ -334,7 +334,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
   const switchAddToPool = () => {
     if (targetExistingProvider) {
       setModalMode('add_to_pool');
-      const isOauth = currentPreset?.authLoginType === 'oauth_fallback' || targetExistingProvider.kind === 'google';
+      const isOauth = currentPreset?.authLoginType === 'oauth_fallback';
       setAuthTab(isOauth ? 'oauth' : 'apikey');
       const labelAwalPool = isOauth
         ? ''
@@ -382,7 +382,13 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
         }
         setGalatToken(null);
 
-        const isOauth = authTab === 'oauth' || currentPreset?.authLoginType === 'oauth_fallback' || targetExistingProvider.kind === 'google';
+        // FE-03 (issue #49, temuan Neon ronde 2 PR #53): penentu jalur
+        // saat submit HANYA tab yang sedang aktif. authLoginType
+        // 'oauth_fallback' hanya mengatur tab bawaan saat inisialisasi
+        // preset — operator yang berpindah ke tab API Key & Token dan
+        // mengisi kunci harus berakhir di credentials.create, bukan
+        // dipaksa menukar token OAuth.
+        const isOauth = authTab === 'oauth';
 
         if (isOauth) {
           setSavingStep('Menukarkan token OAuth ke Google & memverifikasi identitas akun…');
@@ -449,11 +455,16 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
         let authNote = '';
         let authWarning = '';
         if (effectiveApiKey) {
-          if (authTab === 'oauth' || currentPreset?.authLoginType === 'oauth_fallback' || currentPreset?.id === 'antigravity') {
+          if (authTab === 'oauth') {
             setSavingStep('Menukarkan token OAuth ke Google & mengaktifkan worker segarkan-otomatis…');
             try {
               const oauthRes = await api.providers.oauthExchange(created.id, {
                 code: effectiveApiKey,
+                // FE-04 (issue #49): teruskan pool egress pilihan
+                // operator — tanpa ini penukaran token berjalan dari
+                // IP server, menembus kebijakan egress (mode
+                // add_to_pool sudah meneruskannya).
+                egress_pool_id: selectedEgressPoolId || undefined,
               });
               authNote = `Akun Google (${oauthRes.account_email || 'Antigravity'}) terhubung`;
             } catch (oauthErr: unknown) {
@@ -615,7 +626,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
           </div>
         )}
         {/* 1-KLIK PRESET CARDS SELECTOR */}
-        <div className="rounded-xl border border-border/80 bg-bg-surface-2/40 p-3 space-y-2.5">
+        <div className="rounded-xl border border-border/80 bg-bg-surface-2/40 p-3 sm:p-5 space-y-2.5">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-semibold text-text-secondary flex items-center gap-1.5 uppercase tracking-wide">
               <Sparkles className="w-3.5 h-3.5 text-accent-text" aria-hidden="true" />
@@ -906,7 +917,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
         )}
 
         {/* TAB AUTENTIKASI: API KEY VS GOOGLE OAUTH */}
-        <div className="rounded-xl border border-border bg-bg-surface-2/60 p-4 space-y-3">
+        <div className="rounded-xl border border-border bg-bg-surface-2/60 p-3 sm:p-5 space-y-3">
           <div role="tablist" aria-label="Metode Autentikasi" className="flex border-b border-border/80 gap-2 pb-2 text-xs">
             <button
               type="button"
@@ -922,7 +933,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
               }`}
             >
               <KeyRound className="w-3.5 h-3.5" aria-hidden="true" />
-              API Key &amp; Token
+              Kunci API &amp; Token
             </button>
             <button
               type="button"
@@ -1011,7 +1022,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                 )}
                 <p className="text-[11px] text-text-muted flex items-center gap-1.5">
                   <Lock className="w-3.5 h-3.5 text-accent-text flex-shrink-0" aria-hidden="true" />
-                  Dienkripsi amplop AES-256-GCM tingkat record PostgreSQL dengan AAD.
+                  Dienkripsi amplop AES-256-GCM tingkat baris PostgreSQL dengan AAD.
                 </p>
               </div>
 
@@ -1072,7 +1083,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                 <div>
                   <span className="font-semibold text-text-primary block">OAuth Multi-Akun & Segarkan Otomatis</span>
                   <span className="text-[11px] text-text-muted">
-                    Identitas Nama &amp; Email Akun Google akan dideteksi dan diverifikasi secara otomatis oleh Route-X melalui token exchange. Tanpa konfigurasi manual Client ID / Secret.
+                    Identitas Nama &amp; Email Akun Google akan dideteksi dan diverifikasi secara otomatis oleh Route-X melalui pertukaran token. Tanpa konfigurasi manual Client ID / Secret.
                   </span>
                 </div>
               </div>
@@ -1086,7 +1097,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                     <p className="font-semibold text-text-primary">Buka Halaman Otorisasi Google</p>
                     <p className="text-[11px] text-text-muted mt-0.5">
                       {currentPreset?.authInstructions ||
-                        'Klik tombol untuk membuka halaman persetujuan otorisasi Google di tab browser baru.'}
+                        'Klik tombol untuk membuka halaman persetujuan otorisasi Google di tab peramban baru.'}
                     </p>
                     <a
                       href={
@@ -1146,14 +1157,14 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
             </div>
           )}
 
-          {/* Jalur Keluar (Egress Proxy) — B-827: label kini terasosiasi
+          {/* Jalur Keluar (Proksi Egress) — B-827: label kini terasosiasi
               ke Select lewat htmlFor/id (pola CredentialsTab cred-egress);
               sebelumnya label tanpa htmlFor dan Select tanpa id, satu-
               satunya Select formulir tanpa asosiasi label. */}
           <div className="pt-2.5 border-t border-border/50">
             <label htmlFor="provider-egress" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5 flex items-center gap-1.5">
               <Globe className="w-3.5 h-3.5 text-accent-text" aria-hidden="true" />
-              Jalur Keluar (Egress Proxy) Opsional
+              Jalur Keluar (Proksi Egress) Opsional
             </label>
             <Select
               id="provider-egress"

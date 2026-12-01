@@ -117,7 +117,14 @@ describe('CircuitBreakersPanel — gerbang modelsGagal (B-511)', () => {
     expect(screen.queryByText(/dari rule "Generik"/)).not.toBeInTheDocument();
   });
 
-  it('kasus 2 kontrol: daftar model terukur → rule khusus-model menang secara definitif', () => {
+  // FE-05 (issue #49): judul dan ekspektasi kontrol ini dulu
+  // menyatakan rule khusus-model (priority 99) "menang secara
+  // definitif" atas rule generik (priority 5) — itu semantik
+  // pengurutan menurun panel yang salah. Runtime menilai
+  // FirstMatch menaik, jadi yang tampil adalah konfigurasi
+  // Generik; peran kontrol terhadap gerbang B-511 tidak berubah
+  // (terukur -> atribusi tampil, gagal -> Belum terukur).
+  it('kasus 2 kontrol: daftar model terukur → atribusi tampil dari rule pemenang prioritas', () => {
     const generik = rule({ id: 'r-gen', name: 'Generik', priority: 5, failure_threshold: 9 });
     const khusus = rule({
       id: 'r-khus',
@@ -134,7 +141,7 @@ describe('CircuitBreakersPanel — gerbang modelsGagal (B-511)', () => {
         rules={[generik, khusus]}
       />,
     );
-    expect(screen.getByText(/Ambang 50% \(min 99 sampel\)/)).toBeInTheDocument();
-    expect(screen.getByText(/dari aturan "Khusus Model"/)).toBeInTheDocument();
+    expect(screen.getByText(/Ambang 50% \(min 9 sampel\)/)).toBeInTheDocument();
+    expect(screen.getByText(/dari aturan "Generik"/)).toBeInTheDocument();
   });
 });
