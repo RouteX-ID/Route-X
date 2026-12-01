@@ -1,6 +1,7 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Settings } from './Settings';
 import { api } from '../api/client';
 import type { BackupStatusResponse, DomainConfig } from '../types';
@@ -91,7 +92,7 @@ vi.mock('../api/client', () => ({
 }));
 
 const keTabBackup = async () => {
-  render(<Settings />);
+  render(<QueryClientProvider client={new QueryClient()}><Settings /></QueryClientProvider>);
   await waitFor(() => {
     expect(
       screen.getByText(

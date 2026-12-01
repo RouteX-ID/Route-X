@@ -296,11 +296,21 @@ describe('RoutingRules — form combo (edit, perbaikan K2)', () => {
     vi.clearAllMocks();
   });
 
-  it('mempertahankan provider_ids/weights yang tidak diedit saat menyimpan combo', async () => {
-    // Inti perbaikan K2: handler lama menimpa seluruh payload per mode. Operator
-    // yang hanya mengganti nama aturan combo kehilangan provider_ids. Payload
+  it('menyimpan combo membersihkan ikatan provider warisan (B-184)', async () => {
+    // Inti perbaikan K2: handler lama menimpa seluruh payload per mode. Payload
     // sekarang dimulai dari keadaan tersimpan, lalu hanya menimpa field yang
-    // dikelola mode combo.
+    // dikelola mode aktif.
+    //
+    // PENYESUAIAN FE-07 (issue #49): versi awal uji ini menuntut
+    // provider_ids/weights aturan combo DIPERTAHANKAN. Itu bertabrakan
+    // dengan kontrak backend B-184 — aturan ber-pipeline tidak boleh
+    // membawa ikatan provider (mesin mengabaikannya; jalur tulis
+    // menolak kombinasi itu dengan provider_tidak_berlaku_untuk_combo),
+    // jadi aturan warisan yang masih terikat provider justru macet 400
+    // setiap disimpan dari mode combo. Mode combo MENGELOLA field
+    // ikatan provider: dengan membersihkannya. Aseri di bawah dikunci
+    // ke kontrak B-184; field lain yang tidak dikelola mode combo
+    // (resep, alias) tetap dipertahankan sesuai semangat K2.
     const rule: RoutingRule = {
       id: 'r-combo-edit',
       name: 'murah-cerdas',
@@ -333,9 +343,12 @@ describe('RoutingRules — form combo (edit, perbaikan K2)', () => {
     await waitFor(() => expect(payloadStore.update).not.toBeNull());
     const payload = payloadStore.update as Record<string, unknown>;
 
-    // provider_ids & weights dari aturan tersimpan tetap utuh.
-    expect(payload.provider_ids).toEqual(['prov-a']);
-    expect(payload.weights).toEqual({ 'prov-a': 7 });
+    // Ikatan provider warisan dibersihkan eksplisit (B-184/FE-07):
+    // mengirim ['prov-a'] akan ditolak backend 400, dan
+    // mempertahankannya pun menyesatkan karena mesin mengabaikan
+    // ikatan provider pada resep combo.
+    expect(payload.provider_ids).toEqual([]);
+    expect(payload.weights).toEqual({});
     // Resep & alias dikirim ulang utuh.
     expect((payload.pipeline as { models: string[] }).models).toEqual([
       'gpt-5',

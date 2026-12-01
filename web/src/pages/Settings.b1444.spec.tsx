@@ -1,6 +1,7 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Settings } from './Settings';
 import { api } from '../api/client';
 import type { DomainConfig, BackupStatusResponse } from '../types';
@@ -106,7 +107,7 @@ describe('Settings B-1444 — peringatan restore tidak boleh hilang', () => {
   });
 
   it('B-1444: restore berhasil DENGAN peringatan pendamping → peringatan tampil ke operator (toast/feedback), bukan sukses murni senyap', async () => {
-    render(<Settings />);
+    render(<QueryClientProvider client={new QueryClient()}><Settings /></QueryClientProvider>);
 
     fireEvent.click(await screen.findByRole('button', { name: /Cadangan & Pemulihan/i }));
     expect(await screen.findByText('Pencadangan & Pemulihan Basis Data (SQL)')).toBeInTheDocument();

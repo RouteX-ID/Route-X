@@ -1,6 +1,7 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Settings } from './Settings';
 import { api } from '../api/client';
 import type { DomainConfig, BackupStatusResponse, ResetDataResponse } from '../types';
@@ -109,7 +110,7 @@ describe('Settings — alur Reset Data (B-1676)', () => {
   });
 
   it('reset operasional: modal → ketik RESET → API terpanggil → umpan balik menyebut cadangan', async () => {
-    render(<Settings />);
+    render(<QueryClientProvider client={new QueryClient()}><Settings /></QueryClientProvider>);
     fireEvent.click(await screen.findByRole('button', { name: /Cadangan & Pemulihan/i }));
     fireEvent.click(await screen.findByRole('button', { name: 'Reset Operasional…' }));
 
@@ -134,7 +135,7 @@ describe('Settings — alur Reset Data (B-1676)', () => {
           lepaskan = resolve;
         }),
     );
-    render(<Settings />);
+    render(<QueryClientProvider client={new QueryClient()}><Settings /></QueryClientProvider>);
     fireEvent.click(await screen.findByRole('button', { name: /Cadangan & Pemulihan/i }));
     fireEvent.click(await screen.findByRole('button', { name: 'Reset Operasional…' }));
 
@@ -165,7 +166,7 @@ describe('Settings — alur Reset Data (B-1676)', () => {
       backup_size_bytes: 2048,
       counts: { providers: 4 },
     });
-    render(<Settings />);
+    render(<QueryClientProvider client={new QueryClient()}><Settings /></QueryClientProvider>);
     fireEvent.click(await screen.findByRole('button', { name: /Cadangan & Pemulihan/i }));
     fireEvent.click(await screen.findByRole('button', { name: 'Reset Pabrik…' }));
 
@@ -187,7 +188,7 @@ describe('Settings — alur Reset Data (B-1676)', () => {
       counts: { requests: 10 },
       peringatan: 'Data berhasil direset, tetapi cache respons gagal dikosongkan.',
     });
-    render(<Settings />);
+    render(<QueryClientProvider client={new QueryClient()}><Settings /></QueryClientProvider>);
     fireEvent.click(await screen.findByRole('button', { name: /Cadangan & Pemulihan/i }));
     fireEvent.click(await screen.findByRole('button', { name: 'Reset Operasional…' }));
 
@@ -208,7 +209,7 @@ describe('Settings — alur Reset Data (B-1676)', () => {
 
   it('kegagalan API: umpan balik galat menetap di tab dan API tidak dipanggil ulang', async () => {
     vi.mocked(api.system.backup.resetData).mockRejectedValue(new Error('cadangan gagal ditulis'));
-    render(<Settings />);
+    render(<QueryClientProvider client={new QueryClient()}><Settings /></QueryClientProvider>);
     fireEvent.click(await screen.findByRole('button', { name: /Cadangan & Pemulihan/i }));
     fireEvent.click(await screen.findByRole('button', { name: 'Reset Operasional…' }));
 

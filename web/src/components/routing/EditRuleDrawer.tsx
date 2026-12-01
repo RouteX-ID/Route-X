@@ -340,6 +340,23 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
       } else {
         // editMode === 'combo_routing' (Failover & Combo Cascade terpadu)
         const bersih = bangunPipeline(editPipeline);
+        // Model hantu dinilai LEBIH DULU daripada validasiPipeline:
+        // sesudah FE-06 (MODELS_MIN 2), resep warisan berisi satu
+        // model hantu tertutup pesan jumlah minimum, padahal galat
+        // yang jujur dan bisa ditindak adalah modelnya sudah tidak
+        // terdaftar. Pemeriksaan ini hanya berjalan bila ada model
+        // pertama untuk dinilai.
+        const modelPertama =
+          bersih.models.length > 0
+            ? models.find((m) => m.model_id === bersih.models[0])
+            : undefined;
+        if (bersih.models.length > 0 && !modelPertama) {
+          const pesan = `Model "${bersih.models[0]}" tidak terdaftar di registry.`;
+          setGalatRegistry(pesan);
+          toast.error(pesan, 'Data Aturan Tidak Lengkap');
+          setIsSubmitting(false);
+          return;
+        }
         const errors = [
           ...validasiPipeline(editPipeline),
           validasiAlias(editVirtualAlias, editPipeline),
@@ -349,6 +366,7 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
           setIsSubmitting(false);
           return;
         }
+
         const modelUtama = models.find((m) => m.model_id === bersih.models[0]);
         if (!modelUtama) {
           const pesan = `Model "${bersih.models[0]}" tidak terdaftar di registry.`;
