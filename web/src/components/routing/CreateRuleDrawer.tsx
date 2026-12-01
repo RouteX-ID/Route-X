@@ -223,14 +223,15 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
           return;
         }
 
-        const modelUtama = models.find((m) => m.model_id === bersih.models[0]);
-        if (!modelUtama) {
-          const pesan = `Model "${bersih.models[0]}" tidak terdaftar di registry.`;
-          setGalatRegistry(pesan);
-          toast.error(pesan, 'Data Aturan Tidak Lengkap');
+        // FE-06 (temuan Neon ronde 2 PR #53): pencarian model utama
+        // kedua di sini dulu dead code — validasiPipeline yang lolos
+        // mensyaratkan models.length >= 2, jadi modelPertama di atas
+        // pasti ada. Sisa penjaga ini hanya penyempitan tipe.
+        if (!modelPertama) {
           setIsSubmitting(false);
           return;
         }
+        const modelUtama = modelPertama;
 
         const cleanAlias = virtualAlias.trim().toLowerCase();
         const namaModel = bersih.models.map(

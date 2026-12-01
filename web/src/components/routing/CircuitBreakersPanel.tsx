@@ -77,7 +77,7 @@ export function konfigurasiEfektif(
   // (angka terkecil menang); pengurutan menurun lama menampilkan
   // konfigurasi milik aturan berprioritas TERENDAH.
   const terurut = [...mencakup].sort(
-    (a, b) => a.priority - b.priority || a.created_at.localeCompare(b.created_at),
+    (a, b) => a.priority - b.priority || (a.created_at ?? '').localeCompare(b.created_at ?? ''),
   );
   return { rule: terurut[0], jumlahRuleLain: terurut.length - 1 };
 }
@@ -153,7 +153,7 @@ export const CircuitBreakersPanel: React.FC<CircuitBreakersPanelProps> = ({
   // menampilkannya sebagai netral '—', bukan angka definitif.
   const ruleGlobalTeratas = [...rules]
     .filter((r) => r.enabled && (r.providers ?? []).length === 0 && !r.match_model_id)
-    .sort((a, b) => a.priority - b.priority || a.created_at.localeCompare(b.created_at))[0];
+    .sort((a, b) => a.priority - b.priority || (a.created_at ?? '').localeCompare(b.created_at ?? ''))[0];
 
   return (
     <div className="pt-6 border-t border-border/40">

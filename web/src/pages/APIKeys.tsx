@@ -453,6 +453,19 @@ export const APIKeys: React.FC = () => {
       .map((opt) => opt.id);
   };
 
+  // FE-08 (temuan Neon ronde 2 PR #53): penyedia pada hasil mentah
+  // getAllowed yang tidak memiliki entri apa pun di scopeOptions
+  // (penyedia belum mempunyai model terdaftar). Penyedia seperti ini
+  // tidak tampil di drawer, jadi operator tidak bisa mencabut
+  // pembatasannya dari sini — menyimpan drawer wajib
+  // mempertahankannya, bukan menghapusnya diam-diam.
+  const penyediaTakTerwakili = (providersList: string[]) =>
+    providersList.filter(
+      (pid) =>
+        pid !== '' &&
+        !scopeOptions.some((opt) => opt.providerId === pid || opt.providerName === pid),
+    );
+
   const handleOpenAllowed = async (k: APIKey) => {
     const reqId = ++allowedReqRef.current;
     allowedEditedRef.current = false;
@@ -610,6 +623,17 @@ export const APIKeys: React.FC = () => {
       }
       modelIds = Array.from(modelSet);
       providerIds = Array.from(providerSet);
+    }
+
+    // FE-08 (temuan Neon ronde 2 PR #53): pertahankan pembatasan
+    // penyedia tak terwakili (lihat penyediaTakTerwakili) — tanpa ini
+    // menyimpan drawer mencabutnya diam-diam, termasuk jalur seleksi
+    // kosong hasil resolveSelected untuk penyedia tanpa model.
+    const mentahSimpan = allowedMentahRef.current;
+    if (mentahSimpan) {
+      for (const pid of penyediaTakTerwakili(mentahSimpan.provider_ids)) {
+        if (!providerIds.includes(pid)) providerIds.push(pid);
+      }
     }
 
     setIsSavingAllowed(true);
@@ -893,6 +917,11 @@ export const APIKeys: React.FC = () => {
         galatScope={galatScope}
         onRetryScope={handleRetryScope}
         simpanNonaktif={!scopeSiap}
+        penyediaTakTerwakili={
+          isAllowedOpen && allowedMentahRef.current
+            ? penyediaTakTerwakili(allowedMentahRef.current.provider_ids)
+            : []
+        }
       />
     </div>
   );

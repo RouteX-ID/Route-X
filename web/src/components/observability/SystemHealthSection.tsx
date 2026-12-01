@@ -195,22 +195,28 @@ export const SystemHealthSection: React.FC<SystemHealthSectionProps> = ({ onNavi
       const hasUnhealthyProviders = healthTersedia
         ? healthRes.providers.some((p) => p.status !== 'healthy')
         : false;
-      const breakerTerbuka = breakersSegar
-        ? breakersSegar.items.filter((b) => b.state === 'open').length
+      // FE-15 (temuan Neon ronde 2 PR #53): normalkan daftar breaker
+      // lebih dulu — respons berbentuk tak terduga (items null / bukan
+      // array) harus menurunkan baris ke unknown, bukan melempar
+      // TypeError yang menjatuhkan seluruh checklist.
+      const daftarBreaker =
+        breakersSegar && Array.isArray(breakersSegar.items) ? breakersSegar.items : null;
+      const breakerTerbuka = daftarBreaker
+        ? daftarBreaker.filter((b) => b.state === 'open').length
         : 0;
       // Temuan Codex pada PR ini: backend mengirim state 'unknown'
       // bila keadaan breaker tidak bisa ditentukan (Redis gagal
       // dibaca) — itu bukan bukti sehat.
-      const breakerTakDiketahui = breakersSegar
-        ? breakersSegar.items.filter((b) => b.state === 'unknown').length
+      const breakerTakDiketahui = daftarBreaker
+        ? daftarBreaker.filter((b) => b.state === 'unknown').length
         : 0;
       // Ronde 1 Neon PR #53: half_open adalah keadaan abnormal
       // (sejajar CircuitBreakersPanel yang menghitung setiap
       // state !== 'closed' sebagai abnormal) — bukan bukti sehat.
-      const breakerSetengahTerbuka = breakersSegar
-        ? breakersSegar.items.filter((b) => b.state === 'half_open').length
+      const breakerSetengahTerbuka = daftarBreaker
+        ? daftarBreaker.filter((b) => b.state === 'half_open').length
         : 0;
-      const breakerTersedia = breakersSegar !== null;
+      const breakerTersedia = daftarBreaker !== null;
       const jobGagal = daftarJobs ? daftarJobs.filter((j) => j.last_status === 'failed').length : 0;
       // B-613: sehat hanya bila ≥1 job PERNAH berjalan dan tidak ada
       // yang gagal — job yang belum pernah berjalan (last_run_at

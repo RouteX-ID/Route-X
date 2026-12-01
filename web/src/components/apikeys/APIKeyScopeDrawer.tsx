@@ -28,6 +28,12 @@ export interface APIKeyScopeDrawerProps {
   galatScope?: string | null;
   onRetryScope?: () => void;
   simpanNonaktif?: boolean;
+  // FE-08 (temuan Neon ronde 2 PR #53): ID penyedia pada cakupan
+  // tersimpan yang tidak memiliki entri di daftar opsi (penyedia
+  // belum punya model terdaftar). Pembatasannya dipertahankan saat
+  // menyimpan dan diberi catatan di sini — tanpa catatan, seleksi
+  // kosong akan terbaca "Akses Bebas" padahal tidak.
+  penyediaTakTerwakili?: string[];
 }
 
 export const APIKeyScopeDrawer: React.FC<APIKeyScopeDrawerProps> = ({
@@ -48,6 +54,7 @@ export const APIKeyScopeDrawer: React.FC<APIKeyScopeDrawerProps> = ({
   galatScope,
   onRetryScope,
   simpanNonaktif = false,
+  penyediaTakTerwakili = [],
 }) => {
   const scopeBelumTerukur = keadaanScope === 'gagal' || keadaanScope === 'memuat';
   return (
@@ -78,9 +85,11 @@ export const APIKeyScopeDrawer: React.FC<APIKeyScopeDrawerProps> = ({
               ? keadaanScope === 'gagal'
                 ? 'Daftar model belum dapat dimuat — simpan dinonaktifkan.'
                 : 'Memuat daftar model…'
-              : selectedScopeIds.length === 0
-                ? 'Akses Bebas (Seluruh model diizinkan)'
-                : `${selectedScopeIds.length} target dipilih`}
+              : selectedScopeIds.length === 0 && penyediaTakTerwakili.length > 0
+                ? `Dibatasi pada ${penyediaTakTerwakili.length} penyedia yang dipertahankan`
+                : selectedScopeIds.length === 0
+                  ? 'Akses Bebas (Seluruh model diizinkan)'
+                  : `${selectedScopeIds.length} target dipilih`}
           </span>
           <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
             <Button variant="ghost" onClick={onClose} className="min-h-[44px]">
@@ -136,6 +145,18 @@ export const APIKeyScopeDrawer: React.FC<APIKeyScopeDrawerProps> = ({
             </Button>
           </div>
         </div>
+
+        {penyediaTakTerwakili.length > 0 && (
+          <div
+            role="note"
+            className="border border-border rounded-xl bg-bg-surface-2/40 p-3 text-xs text-text-secondary"
+          >
+            Pembatasan untuk penyedia berikut dipertahankan walau tidak tampil di daftar —
+            penyedia ini belum memiliki model terdaftar:{' '}
+            <span className="font-mono">{penyediaTakTerwakili.join(', ')}</span>. Menyimpan
+            cakupan tidak menghapus pembatasan tersebut.
+          </div>
+        )}
 
         {/* Scope Options List */}
         <div className="border border-border rounded-xl divide-y divide-border/60 max-h-[500px] overflow-y-auto bg-bg-surface-2/40">

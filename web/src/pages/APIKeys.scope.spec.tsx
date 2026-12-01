@@ -177,6 +177,50 @@ describe('APIKeys — drawer scope saat model gagal dimuat (B-445)', () => {
     expect([...payload.provider_ids].sort()).toEqual(['prov-a', 'prov-b']);
   });
 
+  it('FE-08 (Neon ronde 2 PR #53): penyedia tanpa model di daftar — pembatasan dipertahankan saat simpan', async () => {
+    mockModelsList.mockResolvedValue({ items: MODEL_CAMPURAN });
+    mockGetAllowed.mockResolvedValue({ model_ids: [], provider_ids: ['prov-x'] });
+    renderHalaman();
+
+    fireEvent.click(await screen.findByRole('button', { name: /konfigurasi cakupan model/i }));
+
+    // prov-x tidak memiliki model terdaftar: tidak ada opsi
+    // untuknya, drawer memberi catatan dan footer tidak mengklaim
+    // akses bebas.
+    expect(
+      await screen.findByText(/Pembatasan untuk penyedia berikut dipertahankan/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Akses Bebas (Seluruh model diizinkan)')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: /simpan hak akses/i }));
+
+    await vi.waitFor(() => expect(mockSetAllowed).toHaveBeenCalled());
+    expect(mockSetAllowed).toHaveBeenCalledWith('key-1', {
+      model_ids: [],
+      provider_ids: ['prov-x'],
+    });
+  });
+
+  it('FE-08 (Neon ronde 2 PR #53): campuran dengan penyedia tanpa model — ID tak terwakili ikut disimpan', async () => {
+    mockModelsList.mockResolvedValue({ items: MODEL_CAMPURAN });
+    mockGetAllowed.mockResolvedValue({ model_ids: [], provider_ids: ['prov-a', 'prov-x'] });
+    renderHalaman();
+
+    fireEvent.click(await screen.findByRole('button', { name: /konfigurasi cakupan model/i }));
+    expect(await screen.findByRole('checkbox', { name: /Pilih model Model A1/ })).toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: /simpan hak akses/i }));
+
+    await vi.waitFor(() => expect(mockSetAllowed).toHaveBeenCalled());
+    const [, payload] = mockSetAllowed.mock.calls[0] as unknown as [
+      string,
+      { model_ids: string[]; provider_ids: string[] },
+    ];
+    // prov-a utuh khusus-penyedia → model_ids kosong; prov-x tak
+    // terwakili → dipertahankan, bukan hilang diam-diam.
+    expect(payload.model_ids).toEqual([]);
+    expect([...payload.provider_ids].sort()).toEqual(['prov-a', 'prov-x']);
+  });
+
   it('getAllowed gagal → keadaan galat tampil dan Simpan nonaktif walau model termuat', async () => {
     mockModelsList.mockResolvedValue({
       items: [

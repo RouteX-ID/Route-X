@@ -382,7 +382,13 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
         }
         setGalatToken(null);
 
-        const isOauth = authTab === 'oauth' || currentPreset?.authLoginType === 'oauth_fallback';
+        // FE-03 (issue #49, temuan Neon ronde 2 PR #53): penentu jalur
+        // saat submit HANYA tab yang sedang aktif. authLoginType
+        // 'oauth_fallback' hanya mengatur tab bawaan saat inisialisasi
+        // preset — operator yang berpindah ke tab API Key & Token dan
+        // mengisi kunci harus berakhir di credentials.create, bukan
+        // dipaksa menukar token OAuth.
+        const isOauth = authTab === 'oauth';
 
         if (isOauth) {
           setSavingStep('Menukarkan token OAuth ke Google & memverifikasi identitas akun…');
@@ -449,7 +455,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
         let authNote = '';
         let authWarning = '';
         if (effectiveApiKey) {
-          if (authTab === 'oauth' || currentPreset?.authLoginType === 'oauth_fallback' || currentPreset?.id === 'antigravity') {
+          if (authTab === 'oauth') {
             setSavingStep('Menukarkan token OAuth ke Google & mengaktifkan worker segarkan-otomatis…');
             try {
               const oauthRes = await api.providers.oauthExchange(created.id, {
