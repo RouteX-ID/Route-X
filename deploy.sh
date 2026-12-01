@@ -142,7 +142,16 @@ if [ -z "${VERSION:-}" ] && [ -f web/package.json ]; then
     fi
 fi
 export VERSION="${VERSION:-dev}"
-echo "🏷️  Versi biner: ${VERSION}"
+# B-1738: metadata build untuk diagnostics — deploy.sh sumbernya dari
+# checkout ini (bila tidak tersedia, cap "unknown" adalah jujur).
+if [ -z "${COMMIT:-}" ]; then
+    COMMIT="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
+fi
+if [ -z "${BUILT_AT:-}" ]; then
+    BUILT_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+fi
+export COMMIT BUILT_AT
+echo "🏷️  Versi biner: ${VERSION} (commit ${COMMIT}, dibuat ${BUILT_AT})"
 
 # Build SEBELUM down (audit3 V-DP-09): versi lama mematikan layanan dulu
 # baru membangun, jadi kegagalan build memperpanjang downtime tanpa alasan.

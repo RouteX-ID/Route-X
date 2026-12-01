@@ -35,6 +35,8 @@ services:
       context: .
       args:
         VERSION: ${VERSION:-dev}
+        COMMIT: ${COMMIT:-unknown}
+        BUILT_AT: ${BUILT_AT:-unknown}
     container_name: routex-core
     restart: unless-stopped
     environment:

@@ -435,7 +435,7 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
           <span className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">
             Pilih Mode Perutean
           </span>
-          <div className="grid grid-cols-2 gap-1.5 p-1 bg-bg-surface-2 border border-border rounded-xl">
+          <div className="grid grid-cols-2 gap-1.5 p-1 bg-bg-surface-2/40 border border-border rounded-xl">
             <button
               type="button"
               aria-pressed={editMode === 'model_only'}
@@ -485,7 +485,7 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
                 placeholder={editMode === 'model_only' ? 'direct-gpt4o' : 'combo-gpt4o'}
                 value={editRuleForm.name}
                 onChange={(e) => setEditRuleForm({ ...editRuleForm, name: e.target.value })}
-                className="w-full px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-text-primary text-xs placeholder:text-text-muted focus:outline-none focus:border-accent transition-colors"
+                className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary text-xs placeholder:text-text-muted focus:outline-none focus:border-accent transition-colors"
               />
             </div>
             <div>
@@ -500,7 +500,7 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
                 onChange={(e) =>
                   setEditRuleForm({ ...editRuleForm, description: e.target.value })
                 }
-                className="w-full px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-text-primary text-xs placeholder:text-text-muted focus:outline-none focus:border-accent transition-colors"
+                className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary text-xs placeholder:text-text-muted focus:outline-none focus:border-accent transition-colors"
               />
             </div>
           </div>
@@ -605,13 +605,13 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
               className="flex items-center justify-between w-full py-1.5 px-2 text-xs font-semibold text-text-secondary hover:text-white rounded-lg hover:bg-bg-surface-2 transition-colors cursor-pointer"
             >
               <span className="flex items-center gap-1.5">
-                <Settings className="w-3.5 h-3.5 text-text-muted" aria-hidden="true" />
+                <Settings className="w-3.5 h-3.5 shrink-0 text-text-muted" aria-hidden="true" />
                 Pengaturan Lanjutan (Coba Lagi, Prioritas &amp; Pemutus Sirkuit)
               </span>
               {showEditAdvanced ? (
-                <ChevronUp className="w-4 h-4 text-text-muted" aria-hidden="true" />
+                <ChevronUp className="w-4 h-4 shrink-0 text-text-muted" aria-hidden="true" />
               ) : (
-                <ChevronDown className="w-4 h-4 text-text-muted" aria-hidden="true" />
+                <ChevronDown className="w-4 h-4 shrink-0 text-text-muted" aria-hidden="true" />
               )}
             </button>
 
@@ -628,7 +628,7 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
                     onChange={(n) => setEditRuleForm({ ...editRuleForm, max_attempts: n })}
                     min={1}
                     max={10}
-                    className="w-full px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono text-xs focus:outline-none focus:border-accent transition-colors"
+                    className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono text-xs focus:outline-none focus:border-accent transition-colors"
                   />
                 </div>
                 <div>
@@ -641,7 +641,7 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
                     value={editRuleForm.backoff_ms}
                     onChange={(n) => setEditRuleForm({ ...editRuleForm, backoff_ms: n })}
                     min={0}
-                    className="w-full px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono text-xs focus:outline-none focus:border-accent transition-colors"
+                    className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono text-xs focus:outline-none focus:border-accent transition-colors"
                   />
                 </div>
                 <div>
@@ -654,7 +654,7 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
                     value={editRuleForm.priority}
                     onChange={(n) => setEditRuleForm({ ...editRuleForm, priority: n })}
                     min={0}
-                    className="w-full px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono text-xs focus:outline-none focus:border-accent transition-colors"
+                    className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono text-xs focus:outline-none focus:border-accent transition-colors"
                   />
                 </div>
                 <div>
@@ -667,7 +667,7 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
                     value={editRuleForm.failure_threshold}
                     onChange={(n) => setEditRuleForm({ ...editRuleForm, failure_threshold: n })}
                     min={1}
-                    className="w-full px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono text-xs focus:outline-none focus:border-accent transition-colors"
+                    className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono text-xs focus:outline-none focus:border-accent transition-colors"
                   />
                 </div>
               </div>

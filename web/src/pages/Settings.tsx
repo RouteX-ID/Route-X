@@ -609,7 +609,7 @@ export const Settings: React.FC = () => {
               : 'text-text-muted hover:text-text-primary hover:bg-bg-surface-2/40'
           }`}
         >
-          <Globe className="w-4 h-4 text-accent-text" />
+          <Globe className="w-4 h-4 shrink-0 text-accent-text" />
           <span>Domain & HTTPS</span>
         </button>
         <button
@@ -622,7 +622,7 @@ export const Settings: React.FC = () => {
               : 'text-text-muted hover:text-text-primary hover:bg-bg-surface-2/40'
           }`}
         >
-          <Zap className="w-4 h-4 text-accent-text" />
+          <Zap className="w-4 h-4 shrink-0 text-accent-text" />
           <span>Performa &amp; Cache</span>
         </button>
         <button
@@ -635,7 +635,7 @@ export const Settings: React.FC = () => {
               : 'text-text-muted hover:text-text-primary hover:bg-bg-surface-2/40'
           }`}
         >
-          <Database className="w-4 h-4 text-accent-text" />
+          <Database className="w-4 h-4 shrink-0 text-accent-text" />
           <span>Cadangan & Pemulihan</span>
         </button>
         <button
@@ -648,7 +648,7 @@ export const Settings: React.FC = () => {
               : 'text-text-muted hover:text-text-primary hover:bg-bg-surface-2/40'
           }`}
         >
-          <Sliders className="w-4 h-4 text-accent-text" />
+          <Sliders className="w-4 h-4 shrink-0 text-accent-text" />
           <span>Pengaturan Lanjutan</span>
         </button>
       </div>

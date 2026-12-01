@@ -127,7 +127,11 @@ func TestB971InstallerAtomikFallbackTekstual(t *testing.T) {
 
 	// Cap versi dan baris kompilasi dipertahankan persis,
 	// dan penukaran atomik berada SESUDAH kompilasi.
-	idxBuild := strings.Index(cab, `CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w -X main.version=${CAP_VERSI}" -o ai-gateway ./cmd/ai-gateway`)
+	// Baris ini diperbarui pada sapuan B-1738 (PR #47 ronde 2):
+	// ldflags kini ikut meneruskan main.commit + main.builtAt
+	// (CAP_KOMIT/CAP_WAKTU) agar diagnostics installer-native
+	// tidak lagi melaporkan "none"/"unknown".
+	idxBuild := strings.Index(cab, `CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w -X main.version=${CAP_VERSI} -X main.commit=${CAP_KOMIT} -X main.builtAt=${CAP_WAKTU}" -o ai-gateway ./cmd/ai-gateway`)
 	if idxBuild < 0 {
 		t.Error("baris go build dengan cap CAP_VERSI tidak ditemukan utuh di cabang fallback — B-971")
 	}
