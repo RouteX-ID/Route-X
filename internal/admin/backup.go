@@ -470,6 +470,11 @@ func (h *Handlers) restoreDatabaseSQL(w http.ResponseWriter, r *http.Request) {
 			"kosongkan cache respons secara manual dari panel sistem."
 	}
 
+	// Nama kunci metadata kegagalan di bawah mengikuti skema audit
+	// reset_data (cache_flush_failed, breaker_reset_failed,
+	// rate_limit_reset_failed, kuota_reset_failed) supaya kueri audit
+	// lintas aksi tukar-data seragam; pola penulisannya tetap B-475:
+	// kunci hanya muncul saat langkahnya gagal.
 	// BE-04 (issue #49): restore menukar SELURUH basis data — setara
 	// lingkup pabrik pada reset — jadi invalidasi pendampingnya wajib
 	// sama: cache kebijakan + circuit breaker, penghitung batas laju,
@@ -490,7 +495,7 @@ func (h *Handlers) restoreDatabaseSQL(w http.ResponseWriter, r *http.Request) {
 	if inv.ErrRateLimit != nil {
 		h.logger.ErrorContext(ctx, "restore database berhasil tetapi penghitung batas laju gagal dibersihkan",
 			slog.String("filename", header.Filename), slog.Any("err", inv.ErrRateLimit))
-		metadataRestore["rate_limit_flush_failed"] = true
+		metadataRestore["rate_limit_reset_failed"] = true
 		if peringatanSiram != "" {
 			peringatanSiram += " "
 		}
@@ -499,7 +504,7 @@ func (h *Handlers) restoreDatabaseSQL(w http.ResponseWriter, r *http.Request) {
 	if inv.ErrKuota != nil {
 		h.logger.ErrorContext(ctx, "restore database berhasil tetapi kunci kuota gagal dibersihkan",
 			slog.String("filename", header.Filename), slog.Any("err", inv.ErrKuota))
-		metadataRestore["quota_key_flush_failed"] = true
+		metadataRestore["kuota_reset_failed"] = true
 		if peringatanSiram != "" {
 			peringatanSiram += " "
 		}

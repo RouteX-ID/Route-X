@@ -74,8 +74,8 @@ func TestBE04RestoreInvalidasiPendampingBernamaSaatRedisMati(t *testing.T) {
 	for _, bendera := range []string{
 		`"cache_flush_failed": true`,
 		`"breaker_reset_failed": true`,
-		`"rate_limit_flush_failed": true`,
-		`"quota_key_flush_failed": true`,
+		`"rate_limit_reset_failed": true`,
+		`"kuota_reset_failed": true`,
 	} {
 		if !strings.Contains(metadata, bendera) {
 			t.Errorf("metadata audit restore tidak mencatat %s. metadata: %s", bendera, metadata)

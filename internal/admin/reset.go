@@ -654,15 +654,6 @@ func (h *Handlers) jalankanReset(ctx context.Context, lingkup, sesiBerjalan stri
 	return hitungan, nil
 }
 
-// batalkanCacheSesudahReset membatalkan salinan kebijakan di memori
-// gateway yang sumbernya baru dikosongkan/dinolkan oleh reset.
-// Seluruhnya best-effort mengikuti pola invalidate* yang ada:
-// kegagalan invalidasi tidak membatalkan reset yang sudah COMMIT —
-// instance ini menyegarkan salinannya lewat TTL. Satu-satunya
-// kegagalan yang dikembalikan adalah reset circuit breaker: episode
-// open yang bertahan akan membantah cuplikan health yang baru
-// dinolkan, jadi pemanggil menamainya di peringatan + metadata
-// audit (pola B-475, temuan tinjauan PR #23).
 // hasilInvalidasiTukarData menampung kegagalan bernama dari langkah
 // invalidasi sesudah basis data ditukar (reset data / restore).
 type hasilInvalidasiTukarData struct {
@@ -690,6 +681,15 @@ func (h *Handlers) invalidasiSesudahTukarData(ctx context.Context, lingkup strin
 	return hasil
 }
 
+// batalkanCacheSesudahReset membatalkan salinan kebijakan di memori
+// gateway yang sumbernya baru dikosongkan/dinolkan oleh reset.
+// Seluruhnya best-effort mengikuti pola invalidate* yang ada:
+// kegagalan invalidasi tidak membatalkan reset yang sudah COMMIT —
+// instance ini menyegarkan salinannya lewat TTL. Satu-satunya
+// kegagalan yang dikembalikan adalah reset circuit breaker: episode
+// open yang bertahan akan membantah cuplikan health yang baru
+// dinolkan, jadi pemanggil menamainya di peringatan + metadata
+// audit (pola B-475, temuan tinjauan PR #23).
 func (h *Handlers) batalkanCacheSesudahReset(ctx context.Context, lingkup string) error {
 	// Anggaran berubah pada kedua lingkup (terhapus pada pabrik,
 	// spent-nya dinolkan pada operasional).

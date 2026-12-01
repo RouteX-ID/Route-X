@@ -867,10 +867,6 @@ func (j *jejak) tandaiGagalTulis() {
 	}
 }
 
-// pasangFinishAsing mencatat finish reason di luar kosakata kanonik
-// yang dilipat menjadi end_turn di permukaan Anthropic (B-248). Nilai
-// kosong — upstream tidak menyebut sebab — bukan keasingan dan tidak
-// dicatat.
 // pasangKodeKesalahan menyimpan kode mesin penolakan yang tidak ikut
 // tertulis di envelope respons (permukaan Anthropic) supaya selesai()
 // mencatat error_code yang sama dengan permukaan OpenAI (BE-09).
@@ -880,6 +876,10 @@ func (j *jejak) pasangKodeKesalahan(kode string) {
 	}
 }
 
+// pasangFinishAsing mencatat finish reason di luar kosakata kanonik
+// yang dilipat menjadi end_turn di permukaan Anthropic (B-248). Nilai
+// kosong — upstream tidak menyebut sebab — bukan keasingan dan tidak
+// dicatat.
 func (j *jejak) pasangFinishAsing(fr string) {
 	if j != nil && fr != "" {
 		j.finishAsing = fr

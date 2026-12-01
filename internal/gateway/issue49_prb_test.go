@@ -102,6 +102,88 @@ func TestBE07AnggotaComboTersaringKontenDilewati(t *testing.T) {
 	}
 }
 
+// handlersComboBE07 merakit Handlers minimum untuk uji kandidatCombo
+// BE-07 dengan guard yang disuntikkan pemanggil.
+func handlersComboBE07(guard *Guard) *Handlers {
+	m1 := &upstream.Model{ID: "m-t1", ModelID: "tier1-model", Enabled: true}
+	m2 := &upstream.Model{ID: "m-t2", ModelID: "tier2-model", Enabled: true}
+	return &Handlers{
+		models: &petaModel{models: map[string]*upstream.Model{
+			"tier1-model": m1, "tier2-model": m2,
+		}},
+		candidates: &petaKandidat{cands: map[string][]*upstream.RouteCandidate{
+			"m-t1": {kandidatRute("prov-t1", "upstream-t1")},
+			"m-t2": {kandidatRute("prov-t2", "upstream-t2")},
+		}},
+		guard:  guard,
+		engine: router.NewEngine(&sumberAturanTiruan{}, nil, loggerSenyap()),
+		logger: loggerSenyap(),
+	}
+}
+
+func persiapanComboBE07(idKunci string) *persiapan {
+	return &persiapan{
+		model: &upstream.Model{ID: "m-t1", ModelID: "tier1-model", Enabled: true},
+		decision: router.Decision{Rule: &router.Rule{
+			ID: "r-combo-be07", Strategy: router.StrategyPriority,
+			Pipeline: &router.ComboPipeline{
+				Strategy: router.StrategyPriority, Attempts: 2,
+				Models: []string{"tier1-model", "tier2-model"},
+			},
+		}},
+		principal: &apikey.Principal{
+			Key: &keys.Key{ID: idKunci, OwnerUserID: "user-be07", Prefix: "sk_live_", Last4: "0007"},
+		},
+	}
+}
+
+func pastikanAnggotaKeduaDilewati(t *testing.T, h *Handlers, pr *persiapan) {
+	t.Helper()
+	gabungan, _, ok := h.kandidatCombo(context.Background(), pr, router.Request{ModelID: "m-t1"})
+	if !ok {
+		t.Fatal("kandidatCombo tidak menghasilkan kandidat; anggota sehat ikut gugur")
+	}
+	for _, c := range gabungan {
+		if c.ProviderID == "prov-t2" {
+			t.Fatalf("anggota yang gagal gerbang tetap masuk gabungan: %+v", gabungan)
+		}
+	}
+	if len(gabungan) != 1 {
+		t.Fatalf("gabungan = %d kandidat, mau tepat 1 (anggota sehat)", len(gabungan))
+	}
+}
+
+// TestBE07bAnggotaComboAnggaranModelHabisDilewati membuktikan gerbang
+// kedua BE-07 (temuan Neon ronde 2 PR #51): anggota combo yang anggaran
+// ScopeModel-nya habis dilewati kandidatCombo lewat PeriksaAnggaran,
+// menyisakan anggota yang sehat.
+func TestBE07bAnggotaComboAnggaranModelHabisDilewati(t *testing.T) {
+	src := &sumberKebijakan{budgets: []*policy.Budget{{
+		ID: "b-be07b", Name: "anggaran tier2 habis", Scope: policy.ScopeModel, ScopeID: "m-t2",
+		Period: policy.PeriodMonthly, LimitUSD: upstream.MustParseUSD("10"), SpentUSD: upstream.MustParseUSD("10"),
+		ActionOnExceed: policy.ActionBlock, AlertThresholdPct: 80, Enabled: true,
+	}}}
+	h := handlersComboBE07(guardUji(t, src))
+	pastikanAnggotaKeduaDilewati(t, h, persiapanComboBE07("key-be07b"))
+}
+
+// TestBE07cAnggotaComboGerbangTokenModelDilewati membuktikan gerbang
+// ketiga BE-07 (temuan Neon ronde 2 PR #51): anggota combo yang batas
+// token ScopeModel-nya sudah terlampaui dilewati kandidatCombo lewat
+// GerbangToken, menyisakan anggota yang sehat.
+func TestBE07cAnggotaComboGerbangTokenModelDilewati(t *testing.T) {
+	src := &sumberKebijakan{limits: []*policy.RateLimit{{
+		Scope: policy.ScopeModel, ScopeID: "m-t2",
+		TokensPerMinute: pointerG(100), Enabled: true,
+	}}}
+	g := guardUji(t, src)
+	pr := persiapanComboBE07("key-be07c")
+	g.CatatToken(context.Background(), pr.principal,
+		[]policy.Target{{Scope: policy.ScopeModel, ID: "m-t2"}}, 150)
+	h := handlersComboBE07(g)
+	pastikanAnggotaKeduaDilewati(t, h, pr)
+}
+
 // TestBE08EmbeddingsComboTerstrukturMengembang membuktikan resep combo
 // jsonb (jalur baru) kini melayani embeddings: model utama gagal,
 // anggota kedua melayani — sebelumnya embeddings mengabaikan resep
