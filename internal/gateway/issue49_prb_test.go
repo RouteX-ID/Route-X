@@ -377,3 +377,48 @@ func TestBE05CacheHitTersaringTetapTercatatHit(t *testing.T) {
 		t.Errorf("status tercatat = %d, mau sama dengan penolakan terkirim %d", sink.ev[1].StatusCode, w.Code)
 	}
 }
+
+// TestBE07dAnggotaComboTersaringTanpaEfekSampingPenolakan mengunci
+// temuan Neon ronde 3 PR #51 butir 2 (sisi penyaring konten): anggota
+// combo yang tersaring konten dilewati TANPA efek samping penolakan —
+// tidak ada event content.blocked di sink, karena permintaannya tetap
+// berlanjut lewat anggota lain dan bisa berhasil 200 OK.
+func TestBE07dAnggotaComboTersaringTanpaEfekSampingPenolakan(t *testing.T) {
+	src := &sumberKebijakan{filters: []*policy.ContentFilter{
+		filterBaris("f-blok-t2", "larang tier2", policy.FilterModelRestriction, func(f *policy.ContentFilter) {
+			f.ModelID = "m-t2"
+		}),
+	}}
+	sink := &sinkWebhookPalsu{}
+	g := NewGuard(GuardDeps{
+		Filters:  contentfilter.NewEngine(src, loggerSenyap()),
+		Webhooks: sink,
+		Logger:   loggerSenyap(),
+	})
+	h := handlersComboBE07(g)
+	pastikanAnggotaKeduaDilewati(t, h, persiapanComboBE07("key-be07d"))
+	if n := hitungEvent(sink, "content.blocked"); n != 0 {
+		t.Errorf("event content.blocked = %d, mau 0 — anggota dilewati bukan permintaan ditolak", n)
+	}
+}
+
+// TestBE07eAnggotaComboGerbangTokenTanpaEfekSampingPenolakan mengunci
+// temuan Neon ronde 3 PR #51 butir 2 (sisi gerbang token): anggota combo
+// yang batas token ScopeModel-nya terlampaui dilewati TANPA event
+// ratelimit.exceeded di sink.
+func TestBE07eAnggotaComboGerbangTokenTanpaEfekSampingPenolakan(t *testing.T) {
+	src := &sumberKebijakan{limits: []*policy.RateLimit{{
+		Scope: policy.ScopeModel, ScopeID: "m-t2",
+		TokensPerMinute: pointerG(100), Enabled: true,
+	}}}
+	sink := &sinkWebhookPalsu{}
+	g := guardUjiEvent(t, src, sink)
+	pr := persiapanComboBE07("key-be07e")
+	g.CatatToken(context.Background(), pr.principal,
+		[]policy.Target{{Scope: policy.ScopeModel, ID: "m-t2"}}, 150)
+	h := handlersComboBE07(g)
+	pastikanAnggotaKeduaDilewati(t, h, pr)
+	if n := hitungEvent(sink, "ratelimit.exceeded"); n != 0 {
+		t.Errorf("event ratelimit.exceeded = %d, mau 0 — anggota dilewati bukan permintaan ditolak", n)
+	}
+}

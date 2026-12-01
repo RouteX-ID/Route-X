@@ -9,6 +9,7 @@ package gateway
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -93,5 +94,49 @@ func TestBE09FinalizerMemakaiKodePenolakan(t *testing.T) {
 	}
 	if ev.StatusCode != http.StatusTooManyRequests {
 		t.Errorf("StatusCode finalizer = %d, mau 429", ev.StatusCode)
+	}
+}
+
+// TestBE09GagalSiapkanSSEAnthropicMenyimpanKode mengunci temuan Neon
+// ronde 3 PR #51 butir 1: gagalSiapkanSSE pada rute /v1/messages wajib
+// menyimpan kode internal_error di jejak sebelum menulis envelope —
+// tanpa ini finalizer mencatat ErrorCode kosong dan ErrorType "gateway".
+func TestBE09GagalSiapkanSSEAnthropicMenyimpanKode(t *testing.T) {
+	sink := &sinkJejakBE09{}
+	rec := httptest.NewRecorder()
+	j := &jejak{
+		sink:     sink,
+		logger:   loggerSenyap(),
+		w:        &pencatatRespons{ResponseWriter: rec},
+		mulai:    time.Now(),
+		method:   http.MethodPost,
+		endpoint: "/v1/messages",
+	}
+	h := &Handlers{logger: loggerSenyap()}
+	req := httptest.NewRequest(http.MethodPost, "/v1/messages", nil)
+	h.gagalSiapkanSSE(j.w, req, j, errors.New("prepare SSE gagal"))
+	if j.kodePenolakan != httpx.CodeInternalError {
+		t.Errorf("kodePenolakan = %q, mau %q", j.kodePenolakan, httpx.CodeInternalError)
+	}
+	// Kawat tetap envelope Anthropic tanpa kode (kontrak B-799 utuh).
+	var env httpx.AnthropicErrorEnvelope
+	if err := json.Unmarshal(rec.Body.Bytes(), &env); err != nil {
+		t.Fatalf("body bukan envelope anthropic: %v", err)
+	}
+	if env.Error.Code != "" {
+		t.Errorf("envelope membawa kode %q, mau kosong (kontrak dialek)", env.Error.Code)
+	}
+	// Finalizer memakai kode yang disimpan: ErrorCode terisi, ErrorType
+	// kategori internal — bukan "gateway".
+	j.selesai(context.Background())
+	if len(sink.ev) != 1 {
+		t.Fatalf("event finalizer = %d, mau 1", len(sink.ev))
+	}
+	ev := sink.ev[0]
+	if ev.ErrorCode != httpx.CodeInternalError {
+		t.Errorf("ErrorCode finalizer = %q, mau %q", ev.ErrorCode, httpx.CodeInternalError)
+	}
+	if ev.ErrorType != "internal" {
+		t.Errorf("ErrorType finalizer = %q, mau \"internal\"", ev.ErrorType)
 	}
 }

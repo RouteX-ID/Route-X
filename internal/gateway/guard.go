@@ -490,6 +490,79 @@ func (g *Guard) ProviderDilarang(ctx context.Context, providerID string) bool {
 	return g.filters.Check(ctx, contentfilter.Subject{ProviderID: providerID}).Blocked
 }
 
+// ModelDilarang melaporkan apakah satu model dilarang penyaring konten.
+//
+// Pasangan ModelDilarang dari ProviderDilarang, untuk MENYARING
+// kandidat combo (BE-07, temuan Neon ronde 3 PR #51): anggota resep
+// yang gagal gerbang hanya dilewati, bukan ditolak — jadi pemeriksaannya
+// wajib tanpa efek samping penolakan permintaan. SaringPermintaan tidak
+// boleh dipakai di sini: ia menaikkan metrik ContentBlocked, memancarkan
+// webhook content.blocked, dan mencatat "permintaan ditolak penyaring
+// konten" untuk permintaan yang justru berhasil 200 OK lewat anggota lain.
+func (g *Guard) ModelDilarang(ctx context.Context, modelID string) bool {
+	if g == nil || g.filters == nil || modelID == "" {
+		return false
+	}
+	return g.filters.Check(ctx, contentfilter.Subject{ModelID: modelID}).Blocked
+}
+
+// AnggaranModelHabis melaporkan apakah anggaran cakupan model satu
+// anggota combo sudah habis.
+//
+// Pasangan AnggaranModelHabis dari ProviderAnggaranHabis, untuk
+// penyaringan kandidat tanpa efek samping penolakan: hanya terhadap
+// target ScopeModel anggota itu sendiri (bukan empat target permintaan),
+// dan tanpa log "permintaan ditolak oleh penegakan anggaran" —
+// permintaan yang anggotanya dilewati tetap berlanjut lewat anggota lain.
+func (g *Guard) AnggaranModelHabis(ctx context.Context, modelID string) bool {
+	if g == nil || g.budgets == nil || modelID == "" {
+		return false
+	}
+	v := g.budgets.Check(ctx, []policy.Target{{Scope: policy.ScopeModel, ID: modelID}})
+	if len(v.Alerts) > 0 {
+		g.budgets.Announce(ctx, v.Alerts)
+	}
+	if v.Blocked {
+		g.logger.WarnContext(ctx, "model combo disisihkan dari kandidat karena anggarannya habis",
+			"model", modelID, "anggaran", v.Budget.Name,
+			"terpakai_usd", v.Budget.SpentUSD.String(), "batas_usd", v.Budget.LimitUSD.String())
+	}
+	return v.Blocked
+}
+
+// GerbangTokenModelHabis melaporkan apakah batas token cakupan model
+// satu anggota combo sudah terlampaui.
+//
+// Pasangan baca-saja dari GerbangToken untuk penyaringan kandidat:
+// memakai TokensExceededScopes (mode peek — penghitung tidak naik) dan
+// hanya cakupan ScopeModel anggota itu sendiri, tanpa log penolakan dan
+// tanpa webhook ratelimit.exceeded. GerbangToken tidak boleh dipakai di
+// sini: anggota yang dilewati bukan permintaan yang ditolak.
+func (g *Guard) GerbangTokenModelHabis(ctx context.Context, p *apikey.Principal, modelID string) bool {
+	if g == nil || g.limiter == nil || p == nil || modelID == "" {
+		return false
+	}
+	scopes := g.cakupanToken(ctx, p, []policy.Target{{Scope: policy.ScopeModel, ID: modelID}})
+	// cakupanToken tanpa Rates mengembalikan seluruh cakupan token kunci
+	// (TokenScopes) tanpa memandang target — saring ke cakupan model
+	// anggota ini supaya gerbang lain tidak ikut menyisihkannya.
+	var modelSaja []apikey.ScopeTokenLimits
+	for _, s := range scopes {
+		if s.Scope == apikey.ScopeModel && s.ID == modelID {
+			modelSaja = append(modelSaja, s)
+		}
+	}
+	if len(modelSaja) == 0 {
+		return false
+	}
+	d := g.limiter.TokensExceededScopes(ctx, modelSaja)
+	if !d.Allowed {
+		g.logger.WarnContext(ctx, "model combo disisihkan dari kandidat karena gerbang tokennya tertutup",
+			"model", modelID, "cakupan", d.Scope, "batas", d.Limit, "nilai", d.LimitValue)
+	}
+	return !d.Allowed
+}
+
 // PeriksaAnggaran menegakkan anggaran biaya.
 //
 // Penolakannya 402, bukan 429. Anggaran yang habis tidak pulih dengan menunggu — ia pulih

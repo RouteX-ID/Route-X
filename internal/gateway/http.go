@@ -1305,9 +1305,11 @@ func (h *Handlers) kandidatCombo(ctx context.Context, pr *persiapan, rreq router
 		// anggota combo hanya lolos Enabled + AllowsModel, jadi model
 		// yang akan DITOLAK bila diminta langsung (tersaring konten,
 		// anggaran ScopeModel-nya habis, gerbang tokennya tertutup)
-		// tetap melayani lewat resep. Pemeriksaannya meniru
-		// siapkanTierFallback: saring permintaan, anggaran, lalu
-		// gerbang token dengan target model anggota itu sendiri.
+		// tetap melayani lewat resep. Pemeriksaannya memakai helper
+		// penyaringan kandidat tanpa efek samping penolakan
+		// (ModelDilarang, AnggaranModelHabis, GerbangTokenModelHabis —
+		// temuan Neon ronde 3 PR #51), masing-masing hanya terhadap
+		// cakupan model anggota itu sendiri.
 		// Yang TIDAK diterapkan di sini adalah PeriksaBatasModel yang
 		// menaikkan penghitung: satu rencana combo dieksekusi sebagai
 		// satu kesatuan dan tidak ada jalur pengembalian per anggota
@@ -1315,23 +1317,33 @@ func (h *Handlers) kandidatCombo(ctx context.Context, pr *persiapan, rreq router
 		// diminta klien, sesuai rancangan combo. Anggota yang gagal
 		// gerbang dilewati, bukan menggagalkan seluruh permintaan —
 		// semantik lewatan yang sama seperti anggota nonaktif.
-		clientIP, _ := httpx.ClientIPFrom(ctx)
-		targetsAnggota := TargetsFor(p, m.ID, clientIP)
-		if rj := h.guard.SaringPermintaan(ctx, contentfilter.Subject{ModelID: m.ID}); rj != nil {
-			h.logger.WarnContext(ctx, "model combo tersaring konten, model dilewati",
-				"model", namaModel, "kode", rj.Code)
-			dilewati = append(dilewati, namaModel)
-			continue
-		}
-		if rj := h.guard.PeriksaAnggaran(ctx, targetsAnggota); rj != nil {
-			h.logger.WarnContext(ctx, "model combo anggarannya tidak lolos, model dilewati",
-				"model", namaModel, "kode", rj.Code)
-			continue
-		}
-		if rj := h.guard.GerbangToken(ctx, p, targetsAnggota); rj != nil {
-			h.logger.WarnContext(ctx, "model combo gerbang tokennya tertutup, model dilewati",
-				"model", namaModel, "kode", rj.Code)
-			continue
+		// Temuan Neon ronde 3 PR #51: gerbang di sini wajib tanpa efek
+		// samping penolakan permintaan. Anggota yang gagal hanya
+		// dilewati sementara permintaan tetap berlanjut lewat anggota
+		// lain, jadi SaringPermintaan (metrik ContentBlocked + webhook
+		// content.blocked), PeriksaAnggaran (log penolakan) dan
+		// GerbangToken (webhook ratelimit.exceeded) tidak boleh dipakai
+		// — ketiganya diganti helper penyaringan kandidat di atas.
+		// Model jangkar (m.ID == pr.model.ID) dilewati dari gerbang
+		// ulang sepenuhnya: kebijakan() sudah membersihkannya dengan
+		// subjek/target yang sama sebelum kandidatCombo dipanggil.
+		if pr.model == nil || m.ID != pr.model.ID {
+			if h.guard.ModelDilarang(ctx, m.ID) {
+				h.logger.WarnContext(ctx, "model combo tersaring konten, model dilewati",
+					"model", namaModel)
+				dilewati = append(dilewati, namaModel)
+				continue
+			}
+			if h.guard.AnggaranModelHabis(ctx, m.ID) {
+				h.logger.WarnContext(ctx, "model combo anggarannya tidak lolos, model dilewati",
+					"model", namaModel)
+				continue
+			}
+			if h.guard.GerbangTokenModelHabis(ctx, p, m.ID) {
+				h.logger.WarnContext(ctx, "model combo gerbang tokennya tertutup, model dilewati",
+					"model", namaModel)
+				continue
+			}
 		}
 
 		cands, err := h.candidates.RouteCandidates(ctx, upstream.RouteQuery{
@@ -2909,6 +2921,13 @@ func (h *Handlers) gagalSiapkanSSE(w http.ResponseWriter, r *http.Request, j *je
 	// Cabang pra-header: envelope 500 masih sah. Putaran #44 (B-K2):
 	// envelope mengikuti dialek rute — fungsi ini juga melayani jalur
 	// streaming Anthropic.
+	// BE-09 lanjutan (temuan Neon ronde 3 PR #51): envelope Anthropic
+	// tidak membawa kode mesin (kontrak B-799), jadi tanpa kode yang
+	// disimpan di jejak, finalizer selesai() membaca kode kosong dan
+	// ErrorType runtuh ke "gateway". Simpan dulu; selesai() hanya
+	// memakai kodePenolakan bila pembacaan envelope menghasilkan kode
+	// kosong, jadi jalur OpenAI tidak berubah.
+	j.pasangKodeKesalahan(httpx.CodeInternalError)
 	httpx.InternalErrorForPath(w, r)
 }
 
