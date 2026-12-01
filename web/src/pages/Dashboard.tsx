@@ -410,7 +410,10 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
     ubahQsPref({ ...qsPref, dismissed: false, collapsed: false });
   };
 
-  const healthyProvidersCount = providers.filter((p) => p.last_health_status === 'healthy').length;
+  // FE-14 (issue #49): upstream sehat hanya dihitung dari
+  // penyedia yang AKTIF — penyedia nonaktif berriwayat sehat tidak
+  // menaikkan hitungan "x/y upstream sehat".
+  const healthyProvidersCount = providers.filter((p) => p.enabled && p.last_health_status === 'healthy').length;
 
   const adaDataTampil =
     summary !== null ||

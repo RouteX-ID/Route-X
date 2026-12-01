@@ -118,8 +118,16 @@ describe('normalisasiModels', () => {
 });
 
 describe('validasiPipeline (identik constraint backend)', () => {
-  it('sah untuk resek batas bawah (attempts 1, models 1)', () => {
-    expect(validasiPipeline({ strategy: 'priority', attempts: ATTEMPTS_MIN, models: ['gpt-5'] })).toEqual([]);
+  it('sah untuk resek batas bawah (attempts 1, models 2)', () => {
+    // FE-06 (issue #49): batas bawah model dulu 1 dengan premis
+    // "identik constraint backend" — premis itu keliru: backend
+    // menolak pipeline < 2 model unik (pipeline_model_berulang).
+    expect(
+      validasiPipeline({ strategy: 'priority', attempts: ATTEMPTS_MIN, models: ['gpt-5', 'gemini-2-5-pro'] }),
+    ).toEqual([]);
+    expect(
+      validasiPipeline({ strategy: 'priority', attempts: ATTEMPTS_MIN, models: ['gpt-5'] }).length,
+    ).toBeGreaterThan(0);
   });
   it('sah untuk batas atas (attempts 20, models 8)', () => {
     expect(

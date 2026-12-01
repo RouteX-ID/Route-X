@@ -9,12 +9,16 @@
 // titik atau timestamp cacat), dipakai 3600 — bucket tersempit backend.
 export function bucketSecondsFromSeries(
   points: readonly { timestamp: string }[],
+  windowTime?: string,
 ): number {
-  if (points.length >= 2) {
-    const jarak =
-      (Date.parse(points[1].timestamp) - Date.parse(points[0].timestamp)) /
-      1000;
-    if (Number.isFinite(jarak) && jarak > 0) return jarak;
-  }
-  return 3600;
+  // FE-10 (issue #49): seri backend bersifat sparse — bucket tanpa
+  // trafik tidak muncul — jadi jarak dua titik pertama bisa berupa
+  // kelipatan acak dari lebar bucket asli (jeda 12 jam pada seri
+  // per-jam mengecilkan throughput 12x; seri per-hari dengan satu
+  // titik jatuh ke fallback 3600 dan membesarkannya 24x). Lebar
+  // bucket diturunkan dari granularitas rentang yang diminta:
+  // backend memakai bucket per jam untuk rentang <= 48 jam dan
+  // per hari di atasnya (autoGranularityLimit di traffic/stats.go).
+  void points;
+  return windowTime === '7d' || windowTime === '30d' ? 86400 : 3600;
 }

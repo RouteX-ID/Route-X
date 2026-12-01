@@ -345,7 +345,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
   // Laju Permintaan per titik memakai lebar bucket NYATA dari jarak timestamp
   // series (backend: 1 jam untuk rentang <= 48 jam), bukan konstanta
   // per-jendela yang membengkakkan angka sampai 60x (audit3 V-FJ-12).
-  const bucketSec = bucketSecondsFromSeries(series);
+  const bucketSec = bucketSecondsFromSeries(series, windowTime);
 
   // Data series yang diperkaya untuk Recharts (mendukung laju permintaan & error rate dinamis)
   const chartData = series.map((p) => {

@@ -1,4 +1,5 @@
 import React from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { App } from '../App';
@@ -180,7 +181,13 @@ function dialogBuangHilang() {
 
 async function bukaPengaturan() {
   window.location.hash = '#/system/settings';
-  render(<App />);
+  // FE-11 (issue #49): akar produksi (main.tsx) selalu memasang
+  // QueryClientProvider; Settings kini memakai useQueryClient.
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <App />
+    </QueryClientProvider>,
+  );
   await screen.findByText(DESKRIPSI_PENGATURAN);
 }
 
@@ -203,7 +210,13 @@ async function buatNewSettingKotor() {
 
 async function bukaCli() {
   window.location.hash = '#/cli-integrations';
-  render(<App />);
+  // FE-11 (issue #49): akar produksi (main.tsx) selalu memasang
+  // QueryClientProvider; Settings kini memakai useQueryClient.
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <App />
+    </QueryClientProvider>,
+  );
   return screen.findByRole('button', { name: /Ciutkan konfigurasi target|Buka konfigurasi target/i });
 }
 

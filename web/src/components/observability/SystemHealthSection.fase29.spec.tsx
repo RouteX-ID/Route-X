@@ -38,6 +38,11 @@ vi.mock('../../api/client', () => ({
     observability: {
       health: () => healthMock(),
     },
+    // FE-15 (issue #49): Uji Langsung kini juga memanggil
+    // api.breakers.list — stub setia B-1541.
+    breakers: {
+      list: () => Promise.resolve({ items: [] }),
+    },
   },
 }));
 

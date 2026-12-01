@@ -28,7 +28,6 @@ import {
   validasiPipeline,
   validasiAlias,
   type ComboPipeline,
-  type StrategiCombo,
 } from '../../lib/rulePipeline';
 import { getRuleMode, bangunDeskripsiAutoModelOnly, normalisasiDeskripsiAutoModelOnly } from './types';
 
@@ -168,30 +167,16 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
         parsePipeline(rule) ?? parsePipelineDariTag(rule.description, modelUtama?.model_id);
       setEditPipeline(pipeline ?? pipelineKosong());
     } else if (mMode === 'routing') {
-      // Jika aturan lama bertipe 'routing' (tanpa jsonb pipeline), lakukan transisi mulus:
-      // buat pipeline 1 model dari rule.match_model_id, set editMode ke 'combo_routing'
-      setEditMode('combo_routing');
-      const modelUtama = models.find(
-        (m) => m.id === rule.match_model_id || m.model_id === rule.match_model_id,
-      );
-      const pipelineModels = modelUtama?.model_id
-        ? [modelUtama.model_id]
-        : rule.match_model_id
-        ? [rule.match_model_id]
-        : [];
-      const validStrategy: StrategiCombo = (
-        ['priority', 'round_robin', 'lowest_latency', 'lowest_cost'] as StrategiCombo[]
-      ).includes(rule.strategy as StrategiCombo)
-        ? (rule.strategy as StrategiCombo)
-        : 'priority';
-      setEditPipeline({
-        strategy: validStrategy,
-        attempts: Math.max(1, rule.max_attempts || 3),
-        models: pipelineModels,
-      });
-      if (!currAlias && rule.name) {
-        setEditVirtualAlias(rule.name);
-      }
+      // FE-06 (issue #49): aturan lama bertipe 'routing' (tanpa
+      // jsonb pipeline) dulu dikonversi otomatis menjadi combo
+      // 1-model dari match_model_id — dan selalu ditolak backend
+      // (pipeline wajib >= 2 model unik), jadi aturan legacy tidak
+      // bisa disunting sama sekali. Kini ia dibuka sebagai
+      // model_only (target model + penyedia sudah diisi di atas);
+      // operator dapat beralih ke mode Combo secara eksplisit dan
+      // menambah model kedua bila memang ingin mengonversinya.
+      setEditMode('model_only');
+      setEditPipeline(pipelineKosong());
     } else {
       setEditMode('model_only');
       setEditPipeline(pipelineKosong());
@@ -387,6 +372,13 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
             : `Combo ${LABEL_STRATEGI[bersih.strategy].label}: ${namaModel.join(' -> ')}`,
           pipeline: bersih,
           virtual_alias: cleanAlias,
+          // FE-07 (issue #49): mode Combo melepas ikatan penyedia —
+          // payload dasar membawa provider_ids/weights aturan lama
+          // (penjaga K2) dan backend menolak kombinasi pipeline +
+          // provider_ids (provider_tidak_berlaku_untuk_combo),
+          // sehingga transisi dari aturan terikat penyedia macet 400.
+          provider_ids: [],
+          weights: {},
         };
       }
 

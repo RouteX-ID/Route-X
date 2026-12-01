@@ -74,7 +74,13 @@ describe('konfigurasiEfektif', () => {
       providers: [{ provider_id: 'prov-1' } as never],
     });
     const hasil = konfigurasiEfektif(BREAKER_OPEN, [rendah, tinggi], [MODEL]);
-    expect(hasil?.rule.name).toBe('Tinggi');
+    // FE-05 (issue #49): ekspektasi lama ('Tinggi', priority 50)
+    // mengunci bug pengurutan menurun panel. Backend menilai
+    // FirstMatch atas urutan (priority, created_at) MENAIK —
+    // aturan global berpriority 5-lah yang benar-benar mengatur
+    // breaker ini; aturan khusus-provider berpriority 50
+    // ternaungi. Diperbarui agar cocok dengan semantik runtime.
+    expect(hasil?.rule.name).toBe('Rendah');
     expect(hasil?.jumlahRuleLain).toBe(1);
   });
 

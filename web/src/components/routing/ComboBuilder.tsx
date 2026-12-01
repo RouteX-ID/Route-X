@@ -319,7 +319,7 @@ export const ComboBuilder: React.FC<ComboBuilderProps> = ({
           })}
           {value.models.length === 0 && (
             <p className="text-[11px] text-text-muted italic p-3 rounded-lg border border-dashed border-border text-center">
-              Belum ada model — tambahkan minimal satu model untuk resep combo.
+              Belum ada model — tambahkan minimal dua model untuk resep combo.
             </p>
           )}
         </div>

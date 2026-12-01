@@ -140,6 +140,14 @@ export const generateCurlCommand = (
       : 'http://localhost:8080');
   const gwURL = `${host}/v1/chat/completions`;
   const promptText = extractPromptText(payload?.request_body) || 'Hello Route-X';
-  const model = req.model_id || req.requested_model || 'gpt-4o';
-  return `curl -X POST "${gwURL}" \\\n  -H "Content-Type: application/json" \\\n  -H "Authorization: Bearer <KUNCI_API_ROUTEX_ANDA>" \\\n  -d '{\n    "model": ${JSON.stringify(model)},\n    "messages": [{"role": "user", "content": ${JSON.stringify(promptText)}}]\n  }'`;
+  // FE-09 (issue #49): model_id adalah UUID internal tabel models;
+  // nama yang dikenali gateway adalah requested_model (dipakai semua
+  // komponen Requests lain). Urutan lama membuat setiap cuplikan
+  // cURL rusak (404 model_not_found).
+  const model = req.requested_model || req.model_id || 'gpt-4o';
+  // FE-09 (lanjutan): badan JSON dibungkus kutip tunggal shell —
+  // kutip tunggal di dalam prompt wajib lolos sebagai '\'' supaya
+  // perintahnya tetap sah saat ditempel ke terminal.
+  const badan = `{\n    "model": ${JSON.stringify(model)},\n    "messages": [{"role": "user", "content": ${JSON.stringify(promptText)}}]\n  }`.replace(/'/g, `'\\''`);
+  return `curl -X POST "${gwURL}" \\\n  -H "Content-Type: application/json" \\\n  -H "Authorization: Bearer <KUNCI_API_ROUTEX_ANDA>" \\\n  -d '${badan}'`;
 };

@@ -1,4 +1,5 @@
 import React from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { Egress } from './Egress';
@@ -97,7 +98,12 @@ describe('Egress — gerbang aksi kartu atas sumber utama basi (B-691)', () => {
   });
 
   it('muat ulang gagal → Ubah dan Hapus kartu basi NONAKTIF, hapus tidak tereksekusi', async () => {
-    render(<Egress />);
+    render(
+      // FE-12 (issue #49): akar produksi memasang QueryClientProvider.
+      <QueryClientProvider client={new QueryClient()}>
+        <Egress />
+      </QueryClientProvider>,
+    );
     expect(await screen.findByText('Relay-W22-Basi')).toBeInTheDocument();
 
     mockListFn.mockRejectedValue(new Error('daftar pool 502'));
@@ -114,7 +120,12 @@ describe('Egress — gerbang aksi kartu atas sumber utama basi (B-691)', () => {
   });
 
   it('sumber segar → Ubah dan Hapus aktif seperti biasa', async () => {
-    render(<Egress />);
+    render(
+      // FE-12 (issue #49): akar produksi memasang QueryClientProvider.
+      <QueryClientProvider client={new QueryClient()}>
+        <Egress />
+      </QueryClientProvider>,
+    );
     expect(await screen.findByText('Relay-W22-Basi')).toBeInTheDocument();
 
     expect(screen.getByRole('button', { name: /Ubah/ })).not.toBeDisabled();

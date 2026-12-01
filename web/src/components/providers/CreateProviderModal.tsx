@@ -138,7 +138,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
       if (matched) {
         setTargetExistingProvider(matched);
         setModalMode('add_to_pool');
-        const isOauth = preset.authLoginType === 'oauth_fallback' || matched.kind === 'google';
+        const isOauth = preset.authLoginType === 'oauth_fallback';
         setAuthTab(isOauth ? 'oauth' : 'apikey');
         const labelAwalPool = isOauth
           ? ''
@@ -334,7 +334,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
   const switchAddToPool = () => {
     if (targetExistingProvider) {
       setModalMode('add_to_pool');
-      const isOauth = currentPreset?.authLoginType === 'oauth_fallback' || targetExistingProvider.kind === 'google';
+      const isOauth = currentPreset?.authLoginType === 'oauth_fallback';
       setAuthTab(isOauth ? 'oauth' : 'apikey');
       const labelAwalPool = isOauth
         ? ''
@@ -382,7 +382,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
         }
         setGalatToken(null);
 
-        const isOauth = authTab === 'oauth' || currentPreset?.authLoginType === 'oauth_fallback' || targetExistingProvider.kind === 'google';
+        const isOauth = authTab === 'oauth' || currentPreset?.authLoginType === 'oauth_fallback';
 
         if (isOauth) {
           setSavingStep('Menukarkan token OAuth ke Google & memverifikasi identitas akun…');
@@ -454,6 +454,11 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
             try {
               const oauthRes = await api.providers.oauthExchange(created.id, {
                 code: effectiveApiKey,
+                // FE-04 (issue #49): teruskan pool egress pilihan
+                // operator — tanpa ini penukaran token berjalan dari
+                // IP server, menembus kebijakan egress (mode
+                // add_to_pool sudah meneruskannya).
+                egress_pool_id: selectedEgressPoolId || undefined,
               });
               authNote = `Akun Google (${oauthRes.account_email || 'Antigravity'}) terhubung`;
             } catch (oauthErr: unknown) {

@@ -405,6 +405,10 @@ export const APIKeys: React.FC = () => {
   // Penjaga urutan untuk drawer scope (audit F7): respons getAllowed key
   // sebelumnya tidak boleh menimpa pilihan key yang sedang dibuka.
   const allowedReqRef = React.useRef(0);
+  // FE-08 (issue #49): hasil mentah getAllowed terakhir untuk key
+  // yang sedang dibuka — bahan penurunan ulang seleksi saat
+  // scopeOptions berubah (lihat efek di bawah handleOpenAllowed).
+  const allowedMentahRef = React.useRef<{ model_ids: string[]; provider_ids: string[] } | null>(null);
   // Penanda operator sudah mengedit seleksi pada key yang SEDANG dibuka
   // (audit3 V-FF-04): penjaga urutan di atas hanya melindungi perpindahan
   // key; respons getAllowed yang terlambat untuk key yang sama dulu tetap
@@ -420,6 +424,35 @@ export const APIKeys: React.FC = () => {
   const [allowedError, setAllowedError] = useState<string | null>(null);
   const [isAllowedLoading, setIsAllowedLoading] = useState(false);
 
+  // FE-08 (issue #49): penurunan seleksi scope dari hasil mentah
+  // {model_ids, provider_ids} — diangkat ke tingkat komponen supaya
+  // efek penurunan ulang reaktif memakai fungsi yang sama persis
+  // dengan jalur buka awal.
+  const resolveSelected = (modelsList: string[], providersList: string[]) => {
+    // Pembatasan KHUSUS-penyedia (model kosong, provider terisi)
+    // dulu berujung [] — seleksi tampil kosong dan menyimpan
+    // drawer menghapus pembatasannya menjadi akses bebas. Kini
+    // opsi dicocokkan dari sisi provider saja.
+    if (modelsList.length === 0) {
+      if (providersList.length === 0) return [];
+      return scopeOptions
+        .filter(
+          (opt) =>
+            opt.providerId !== '' &&
+            (providersList.includes(opt.providerId) || providersList.includes(opt.providerName)),
+        )
+        .map((opt) => opt.id);
+    }
+    return scopeOptions
+      .filter((opt) => {
+        const modelMatches = modelsList.includes(opt.modelId) || modelsList.includes(opt.modelSlug);
+        if (!modelMatches) return false;
+        if (providersList.length === 0 || !opt.providerId) return true;
+        return providersList.includes(opt.providerId) || providersList.includes(opt.providerName);
+      })
+      .map((opt) => opt.id);
+  };
+
   const handleOpenAllowed = async (k: APIKey) => {
     const reqId = ++allowedReqRef.current;
     allowedEditedRef.current = false;
@@ -431,18 +464,7 @@ export const APIKeys: React.FC = () => {
 
     const initialModels: string[] = k.allowed_models || k.model_ids || [];
     const initialProviders: string[] = k.allowed_providers || k.provider_ids || [];
-
-    const resolveSelected = (modelsList: string[], providersList: string[]) => {
-      if (modelsList.length === 0) return [];
-      return scopeOptions
-        .filter((opt) => {
-          const modelMatches = modelsList.includes(opt.modelId) || modelsList.includes(opt.modelSlug);
-          if (!modelMatches) return false;
-          if (providersList.length === 0 || !opt.providerId) return true;
-          return providersList.includes(opt.providerId) || providersList.includes(opt.providerName);
-        })
-        .map((opt) => opt.id);
-    };
+    allowedMentahRef.current = { model_ids: initialModels, provider_ids: initialProviders };
 
     const awalScope = resolveSelected(initialModels, initialProviders);
     setSelectedScopeIds(awalScope);
@@ -453,6 +475,12 @@ export const APIKeys: React.FC = () => {
       // Buang respons basi: drawer sudah berpindah ke key lain.
       if (allowedReqRef.current !== reqId) return;
       // Hormati edit operator yang terjadi selagi memuat (V-FF-04).
+      if (res) {
+        allowedMentahRef.current = {
+          model_ids: res.model_ids || [],
+          provider_ids: res.provider_ids || [],
+        };
+      }
       if (res && !allowedEditedRef.current) {
         const termuatScope = resolveSelected(res.model_ids || [], res.provider_ids || []);
         setSelectedScopeIds(termuatScope);
@@ -491,9 +519,29 @@ export const APIKeys: React.FC = () => {
         : 'Daftar model gagal dimuat.'
       : null);
   const handleRetryScope = () => {
+    // FE-08 (issue #49): cukup picu muat ulang model — penurunan
+    // ulang seleksi terjadi reaktif lewat efek scopeOptions di
+    // bawah. Versi lama langsung menjalankan handleOpenAllowed
+    // dengan closure scopeOptions basi (masih kosong), mengunci
+    // seleksi kosong walau muat ulangnya berhasil.
     void refetchModels();
-    if (selectedKey) void handleOpenAllowed(selectedKey);
   };
+
+  // FE-08 (issue #49): turunkan ulang seleksi dari hasil mentah
+  // getAllowed setiap kali scopeOptions berubah (model selesai
+  // dimuat/dimuat ulang), selama drawer terbuka dan operator belum
+  // mengedit seleksi sendiri (penjaga V-FF-04 tetap berlaku).
+  React.useEffect(() => {
+    if (!isAllowedOpen || allowedEditedRef.current) return;
+    const mentah = allowedMentahRef.current;
+    if (!mentah) return;
+    const termuatScope = resolveSelected(mentah.model_ids, mentah.provider_ids);
+    setSelectedScopeIds(termuatScope);
+    setPotretScopeIds(termuatScope);
+    // resolveSelected membaca scopeOptions dari closure render ini;
+    // efek memang harus berjalan ulang saat daftar itu berubah.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scopeOptions, isAllowedOpen]);
 
   const handleSaveAllowed = async (e: React.FormEvent) => {
     e.preventDefault();

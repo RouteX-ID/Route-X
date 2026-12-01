@@ -193,7 +193,8 @@ describe('ComboBuilder validasi', () => {
   });
 
   it('tidak menampilkan error untuk resep sah tanpa alias', () => {
-    const value: ComboPipeline = { strategy: 'priority', attempts: 3, models: ['gpt-5'] };
+    // FE-06 (issue #49): resep sah kini minimal 2 model.
+    const value: ComboPipeline = { strategy: 'priority', attempts: 3, models: ['gpt-5', 'gemini-2-5-pro'] };
     render(
       <ComboBuilder value={value} onChange={() => {}} alias="" onAliasChange={() => {}} models={MODELS} />,
     );
@@ -248,12 +249,12 @@ describe('ComboBuilder — blok galat terhubung ke field (B-840)', () => {
   it('tanpa galat, field tidak merujuk blok mana pun', () => {
     render(
       <ComboBuilder
-        value={{ strategy: 'priority', attempts: 3, models: ['gpt-5'] }}
+        value={{ strategy: 'priority', attempts: 3, models: ['gpt-5', 'gemini-2-5-pro'] }}
         onChange={() => {}}
         alias=""
         onAliasChange={() => {}}
         models={MODELS}
-      />,
+      />
     );
     expect(screen.queryByTestId('combo-builder-errors')).not.toBeInTheDocument();
     expect(screen.getByLabelText(/Anggaran Percobaan/)).not.toHaveAttribute('aria-describedby');

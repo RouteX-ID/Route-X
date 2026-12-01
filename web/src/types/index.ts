@@ -551,7 +551,10 @@ export interface BreakdownItem {
   id: string;
   name: string;
   requests: number;
-  tokens: number;
+  // FE-01 (issue #49): nama field mengikuti DTO backend
+  // (TrafficSliceDTO.total_tokens); nama lama 'tokens' tidak pernah
+  // dikirim server sehingga kartu klien selalu membaca undefined.
+  total_tokens: number;
   cost_usd: string;
   percentage: number;
 }

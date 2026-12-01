@@ -252,6 +252,12 @@ export const APIKeyCard: React.FC<APIKeyCardProps> = ({
                     ? ` (${apiKey.allowed_providers.length} Provider)`
                     : ''}
                 </span>
+              ) : apiKey.allowed_providers && apiKey.allowed_providers.length > 0 ? (
+                // FE-08 (issue #49): pembatasan khusus-penyedia
+                // (tanpa batasan model) BUKAN akses bebas.
+                <span className="text-amber-400 font-medium">
+                  Hanya {apiKey.allowed_providers.length} Provider
+                </span>
               ) : (
                 <span className="text-text-primary font-medium">Semua Model (Bebas)</span>
               )}

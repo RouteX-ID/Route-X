@@ -111,15 +111,20 @@ export const ProviderHealthMatrix: React.FC<ProviderHealthMatrixProps> = ({
       ) : (
         <div className="divide-y divide-border/60">
           {providers.map((p) => {
-            const isHealthy = p.last_health_status === 'healthy';
-            const isDegraded = p.last_health_status === 'degraded';
-            const statusKey = isHealthy
+            // FE-14 (issue #49): penyedia nonaktif selalu
+            // 'disabled' walau riwayat kesehatannya 'healthy', dan
+            // penyedia aktif yang belum pernah diuji
+            // (last_health_status kosong/belum-dikenal) bersifat netral
+            // 'Belum Diuji' — bukan 'unhealthy'/'Terganggu'.
+            const statusKey = !p.enabled
+              ? 'disabled'
+              : p.last_health_status === 'healthy'
               ? 'healthy'
-              : isDegraded
+              : p.last_health_status === 'degraded'
               ? 'degraded'
-              : p.enabled
+              : p.last_health_status === 'unhealthy'
               ? 'unhealthy'
-              : 'disabled';
+              : 'neutral';
 
             const protocolLabel = getProtocolBadge(p.kind);
 
@@ -152,7 +157,7 @@ export const ProviderHealthMatrix: React.FC<ProviderHealthMatrixProps> = ({
                 {/* B-955: label dari helper lokalisasi atas statusKey
                     yang sudah diturunkan di atas — nilai API mentah
                     (healthy/unknown/disabled) tidak lagi tampil. */}
-                <StatusDot status={statusKey} label={labelKesehatan(statusKey)} />
+                <StatusDot status={statusKey} label={statusKey === 'neutral' ? 'Belum Diuji' : labelKesehatan(statusKey)} />
               </div>
             );
           })}

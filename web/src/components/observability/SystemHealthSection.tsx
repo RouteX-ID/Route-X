@@ -152,11 +152,15 @@ export const SystemHealthSection: React.FC<SystemHealthSectionProps> = ({ onNavi
       // cache/jobs dari state hasil muatan terakhir — checklist bisa
       // menunjukkan workers/cache basi dan toast menyimpulkan sehat
       // dari data yang tidak pernah diperiksa ulang.
-      const [diagRes, healthRes, cacheSegar, jobsSegar] = await Promise.all([
+      const [diagRes, healthRes, cacheSegar, jobsSegar, breakersSegar] = await Promise.all([
         api.system.diagnostics(),
         api.observability.health().catch(() => null),
         api.system.cacheStats().catch(() => null),
         api.system.jobs().catch(() => null),
+        // FE-15 (issue #49): keadaan pemutus sirkuit diambil dari
+        // API-nya sendiri — versi lama tidak pernah memanggilnya
+        // dan menilai baris ini hanya dari status provider.
+        api.breakers.list().catch(() => null),
       ]);
       const end = performance.now();
       const duration = Math.round(end - start);
@@ -184,9 +188,17 @@ export const SystemHealthSection: React.FC<SystemHealthSectionProps> = ({ onNavi
       const cacheTersedia = cacheSegar !== null;
       const isCacheOk = cacheSegar?.enabled ?? false;
       const healthTersedia = healthRes !== null && Array.isArray(healthRes?.providers);
+      // FE-15 (issue #49): provider degraded/unknown ikut dihitung
+      // tidak siap (daftar health hanya memuat provider aktif);
+      // versi lama hanya menangkap 'unhealthy' sehingga baris
+      // pemutus sirkuit melapor SEHAT di tengah degradasi.
       const hasUnhealthyProviders = healthTersedia
-        ? healthRes.providers.some((p) => p.status === 'unhealthy')
+        ? healthRes.providers.some((p) => p.status !== 'healthy')
         : false;
+      const breakerTerbuka = breakersSegar
+        ? breakersSegar.items.filter((b) => b.state === 'open').length
+        : 0;
+      const breakerTersedia = breakersSegar !== null;
       const jobGagal = daftarJobs ? daftarJobs.filter((j) => j.last_status === 'failed').length : 0;
       // B-613: sehat hanya bila ≥1 job PERNAH berjalan dan tidak ada
       // yang gagal — job yang belum pernah berjalan (last_run_at
@@ -231,12 +243,23 @@ export const SystemHealthSection: React.FC<SystemHealthSectionProps> = ({ onNavi
           id: 'circuit-breakers',
           name: 'Pemutus Sirkuit Upstream',
           category: 'Keandalan',
-          status: !healthTersedia ? 'unknown' : hasUnhealthyProviders ? 'degraded' : 'healthy',
-          details: !healthTersedia
-            ? 'Data kesehatan penyedia tidak tersedia'
-            : hasUnhealthyProviders
-            ? 'Terdapat penyedia degradasi'
-            : 'Semua penyedia upstream siaga',
+          // FE-15 (issue #49): SEHAT hanya bila data breaker
+          // tersedia dan tidak ada yang terbuka, DAN seluruh
+          // provider aktif berstatus healthy.
+          status:
+            !healthTersedia && !breakerTersedia
+              ? 'unknown'
+              : breakerTerbuka > 0 || hasUnhealthyProviders
+              ? 'degraded'
+              : 'healthy',
+          details:
+            !healthTersedia && !breakerTersedia
+              ? 'Data pemutus sirkuit dan kesehatan penyedia tidak tersedia'
+              : breakerTerbuka > 0
+              ? `${breakerTerbuka} pemutus sirkuit upstream sedang terbuka`
+              : hasUnhealthyProviders
+              ? 'Terdapat penyedia tidak sehat/degradasi'
+              : 'Semua penyedia upstream siaga',
         },
         {
           id: 'supervisor-workers',
