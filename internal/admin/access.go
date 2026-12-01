@@ -690,6 +690,12 @@ func (h *Handlers) updateAPIKey(w http.ResponseWriter, r *http.Request) {
 // kegagalan Redis hanya dicatat, tidak menggagalkan operasi kunci yang
 // sudah berhasil di database.
 func (h *Handlers) bersihkanCounterRateLimitKey(ctx context.Context, id string) {
+	// Counter dicatat dengan ID kanonik huruf kecil dari database,
+	// sedangkan pemanggil meneruskan ID mentah dari path URL: tanpa
+	// normalisasi ini pola SCAN meleset untuk UUID berhuruf besar dan
+	// counter kunci lama lolos dari pembersihan (temuan Neon ronde 2
+	// PR #52, keluarga BE-02).
+	id = strings.ToLower(strings.TrimSpace(id))
 	if h.redis == nil || id == "" {
 		return
 	}
