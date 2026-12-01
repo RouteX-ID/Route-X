@@ -295,27 +295,25 @@ func (h *Handlers) resetData(w http.ResponseWriter, r *http.Request) {
 	// penghitung batas laju inferensi. Kegagalan keduanya bernama —
 	// digabung ke field peringatan + metadata audit di langkah 5,
 	// pola B-475 yang sama dengan kegagalan siraman.
-	errBreaker := h.batalkanCacheSesudahReset(postCtx, req.Scope)
-	if errBreaker != nil {
-		h.logger.ErrorContext(ctx, "reset data berhasil tetapi circuit breaker gagal direset",
-			slog.String("scope", req.Scope), slog.Any("err", errBreaker))
-	}
-	errRateLimit := h.bersihkanCounterRateLimitSesudahReset(postCtx)
-	if errRateLimit != nil {
-		h.logger.ErrorContext(ctx, "reset data berhasil tetapi penghitung batas laju gagal dibersihkan",
-			slog.String("scope", req.Scope), slog.Any("err", errRateLimit))
-	}
 	// Kunci kuota upstream di Redis hanya dibersihkan pada lingkup
 	// pabrik (provider pemiliknya sudah tidak ada); lingkup
 	// operasional mempertahankannya sebagai keadaan upstream —
 	// lihat bersihkanKunciKuotaSesudahReset.
-	var errKuota error
-	if req.Scope == lingkupResetPabrik {
-		errKuota = h.bersihkanKunciKuotaSesudahReset(postCtx)
-		if errKuota != nil {
-			h.logger.ErrorContext(ctx, "reset data berhasil tetapi kunci kuota gagal dibersihkan",
-				slog.String("scope", req.Scope), slog.Any("err", errKuota))
-		}
+	inv := h.invalidasiSesudahTukarData(postCtx, req.Scope, req.Scope == lingkupResetPabrik)
+	errBreaker := inv.ErrBreaker
+	if errBreaker != nil {
+		h.logger.ErrorContext(ctx, "reset data berhasil tetapi circuit breaker gagal direset",
+			slog.String("scope", req.Scope), slog.Any("err", errBreaker))
+	}
+	errRateLimit := inv.ErrRateLimit
+	if errRateLimit != nil {
+		h.logger.ErrorContext(ctx, "reset data berhasil tetapi penghitung batas laju gagal dibersihkan",
+			slog.String("scope", req.Scope), slog.Any("err", errRateLimit))
+	}
+	errKuota := inv.ErrKuota
+	if errKuota != nil {
+		h.logger.ErrorContext(ctx, "reset data berhasil tetapi kunci kuota gagal dibersihkan",
+			slog.String("scope", req.Scope), slog.Any("err", errKuota))
 	}
 
 	// Langkah 4: siram cache respons. Data yang dirujuk jawaban
@@ -654,6 +652,33 @@ func (h *Handlers) jalankanReset(ctx context.Context, lingkup, sesiBerjalan stri
 		return nil, fmt.Errorf("commit transaksi reset: %w", err)
 	}
 	return hitungan, nil
+}
+
+// hasilInvalidasiTukarData menampung kegagalan bernama dari langkah
+// invalidasi sesudah basis data ditukar (reset data / restore).
+type hasilInvalidasiTukarData struct {
+	ErrBreaker   error
+	ErrRateLimit error
+	ErrKuota     error
+}
+
+// invalidasiSesudahTukarData menjalankan langkah invalidasi pendamping
+// penukaran basis data: cache kebijakan di memori + circuit breaker
+// (batalkanCacheSesudahReset), penghitung batas laju di Redis, dan —
+// bila denganKuota — kunci kuota upstream di Redis. Dipakai bersama
+// resetData dan restoreDatabaseSQL (BE-04, issue #49): sebelumnya
+// restore hanya menyiram cache respons, jadi salinan pra-restore
+// tetap disajikan dari ketiga tempat lain ini sampai TTL atau
+// jendelanya berakhir, persis celah yang ditutup reset pada PR #23.
+func (h *Handlers) invalidasiSesudahTukarData(ctx context.Context, lingkup string, denganKuota bool) hasilInvalidasiTukarData {
+	hasil := hasilInvalidasiTukarData{
+		ErrBreaker: h.batalkanCacheSesudahReset(ctx, lingkup),
+	}
+	hasil.ErrRateLimit = h.bersihkanCounterRateLimitSesudahReset(ctx)
+	if denganKuota {
+		hasil.ErrKuota = h.bersihkanKunciKuotaSesudahReset(ctx)
+	}
+	return hasil
 }
 
 // batalkanCacheSesudahReset membatalkan salinan kebijakan di memori

@@ -490,6 +490,79 @@ func (g *Guard) ProviderDilarang(ctx context.Context, providerID string) bool {
 	return g.filters.Check(ctx, contentfilter.Subject{ProviderID: providerID}).Blocked
 }
 
+// ModelDilarang melaporkan apakah satu model dilarang penyaring konten.
+//
+// Pasangan ModelDilarang dari ProviderDilarang, untuk MENYARING
+// kandidat combo (BE-07, temuan Neon ronde 3 PR #51): anggota resep
+// yang gagal gerbang hanya dilewati, bukan ditolak — jadi pemeriksaannya
+// wajib tanpa efek samping penolakan permintaan. SaringPermintaan tidak
+// boleh dipakai di sini: ia menaikkan metrik ContentBlocked, memancarkan
+// webhook content.blocked, dan mencatat "permintaan ditolak penyaring
+// konten" untuk permintaan yang justru berhasil 200 OK lewat anggota lain.
+func (g *Guard) ModelDilarang(ctx context.Context, modelID string) bool {
+	if g == nil || g.filters == nil || modelID == "" {
+		return false
+	}
+	return g.filters.Check(ctx, contentfilter.Subject{ModelID: modelID}).Blocked
+}
+
+// AnggaranModelHabis melaporkan apakah anggaran cakupan model satu
+// anggota combo sudah habis.
+//
+// Pasangan AnggaranModelHabis dari ProviderAnggaranHabis, untuk
+// penyaringan kandidat tanpa efek samping penolakan: hanya terhadap
+// target ScopeModel anggota itu sendiri (bukan empat target permintaan),
+// dan tanpa log "permintaan ditolak oleh penegakan anggaran" —
+// permintaan yang anggotanya dilewati tetap berlanjut lewat anggota lain.
+func (g *Guard) AnggaranModelHabis(ctx context.Context, modelID string) bool {
+	if g == nil || g.budgets == nil || modelID == "" {
+		return false
+	}
+	v := g.budgets.Check(ctx, []policy.Target{{Scope: policy.ScopeModel, ID: modelID}})
+	if len(v.Alerts) > 0 {
+		g.budgets.Announce(ctx, v.Alerts)
+	}
+	if v.Blocked {
+		g.logger.WarnContext(ctx, "model combo disisihkan dari kandidat karena anggarannya habis",
+			"model", modelID, "anggaran", v.Budget.Name,
+			"terpakai_usd", v.Budget.SpentUSD.String(), "batas_usd", v.Budget.LimitUSD.String())
+	}
+	return v.Blocked
+}
+
+// GerbangTokenModelHabis melaporkan apakah batas token cakupan model
+// satu anggota combo sudah terlampaui.
+//
+// Pasangan baca-saja dari GerbangToken untuk penyaringan kandidat:
+// memakai TokensExceededScopes (mode peek — penghitung tidak naik) dan
+// hanya cakupan ScopeModel anggota itu sendiri, tanpa log penolakan dan
+// tanpa webhook ratelimit.exceeded. GerbangToken tidak boleh dipakai di
+// sini: anggota yang dilewati bukan permintaan yang ditolak.
+func (g *Guard) GerbangTokenModelHabis(ctx context.Context, p *apikey.Principal, modelID string) bool {
+	if g == nil || g.limiter == nil || p == nil || modelID == "" {
+		return false
+	}
+	scopes := g.cakupanToken(ctx, p, []policy.Target{{Scope: policy.ScopeModel, ID: modelID}})
+	// cakupanToken tanpa Rates mengembalikan seluruh cakupan token kunci
+	// (TokenScopes) tanpa memandang target — saring ke cakupan model
+	// anggota ini supaya gerbang lain tidak ikut menyisihkannya.
+	var modelSaja []apikey.ScopeTokenLimits
+	for _, s := range scopes {
+		if s.Scope == apikey.ScopeModel && s.ID == modelID {
+			modelSaja = append(modelSaja, s)
+		}
+	}
+	if len(modelSaja) == 0 {
+		return false
+	}
+	d := g.limiter.TokensExceededScopes(ctx, modelSaja)
+	if !d.Allowed {
+		g.logger.WarnContext(ctx, "model combo disisihkan dari kandidat karena gerbang tokennya tertutup",
+			"model", modelID, "cakupan", d.Scope, "batas", d.Limit, "nilai", d.LimitValue)
+	}
+	return !d.Allowed
+}
+
 // PeriksaAnggaran menegakkan anggaran biaya.
 //
 // Penolakannya 402, bukan 429. Anggaran yang habis tidak pulih dengan menunggu — ia pulih
@@ -769,14 +842,40 @@ func (g *Guard) PeriksaBatasProvider(ctx context.Context, providerID, providerNa
 }
 
 func (g *Guard) periksaBatasProviderSegar(ctx context.Context, providerID, providerName string) *providers.Error {
+	// BE-06 (issue #49): batas TOKEN tabel rate_limits cakupan provider
+	// ikut dievaluasi — sebelumnya hanya requests yang diperiksa di
+	// sini, jadi limit token provider tidak pernah ditegakkan walau
+	// operator memasangnya. Polanya sama dengan GerbangToken: token
+	// satu permintaan baru diketahui sesudah dijawab, jadi yang
+	// digerbangi adalah pemakaian yang SUDAH tercatat (lihat
+	// CatatTokenKolomProvider yang kini juga mencatat ke cakupan ini).
+	//
+	// Temuan Neon ronde 1 PR #51: gerbang token dievaluasi LEBIH DULU
+	// karena ia baca-saja, sedangkan AllowScopes menaikkan penghitung
+	// permintaan. Urutan sebaliknya membakar satu slot kuota request
+	// provider untuk setiap kandidat yang toh ditolak gerbang token
+	// sebelum upstream dihubungi.
+	tscopes := g.rates.Tokens(ctx, []policy.Target{{Scope: policy.ScopeProvider, ID: providerID}}, apikey.TokenLimits{})
+	if len(tscopes) > 0 {
+		if td := g.limiter.TokensExceededScopes(ctx, tscopes); !td.Allowed {
+			return g.tolakBatasProvider(ctx, providerID, providerName, td)
+		}
+	}
 	scopes := g.rates.Requests(ctx, []policy.Target{{Scope: policy.ScopeProvider, ID: providerID}}, apikey.Limits{})
-	if len(scopes) == 0 {
-		return nil
+	if len(scopes) > 0 {
+		d := g.limiter.AllowScopes(ctx, scopes)
+		if !d.Allowed {
+			return g.tolakBatasProvider(ctx, providerID, providerName, d)
+		}
 	}
-	d := g.limiter.AllowScopes(ctx, scopes)
-	if d.Allowed {
-		return nil
-	}
+	return nil
+}
+
+// tolakBatasProvider menyusun penolakan batas laju cakupan provider
+// dari satu keputusan limiter (requests maupun token): catat log,
+// terbitkan event ratelimit.exceeded, dan kembalikan galat yang oleh
+// mesin eksekusi diperlakukan sebagai kegagalan aman dialihkan.
+func (g *Guard) tolakBatasProvider(ctx context.Context, providerID, providerName string, d apikey.Decision) *providers.Error {
 	g.logger.InfoContext(ctx, "kandidat dilewati karena batas laju cakupan provider",
 		"provider", providerName, "batas", d.Limit, "nilai", d.LimitValue)
 	// B-1565: keputusan lokal ini produser ratelimit.exceeded juga —
@@ -915,6 +1014,11 @@ func ctxCatatToken(ctx context.Context) (context.Context, context.CancelFunc) {
 // rate_limit_tpm provider yang melayani permintaan ini (audit F4).
 // Pasangan gerbangnya adalah PeriksaKolomProvider.
 func (g *Guard) CatatTokenKolomProvider(ctx context.Context, cand *upstream.RouteCandidate, tokens int64) {
+	// BE-06 (issue #49): pemakaian yang sama juga dicatat ke cakupan
+	// tabel rate_limits provider — titik ini dipanggil semua jalur
+	// selesai, jadi pencatatan tabel ikut di sini, sebelum gerbang
+	// kolom TPM di bawah (keduanya kebijakan yang berbeda).
+	g.CatatTokenProvider(ctx, cand, tokens)
 	if g == nil || g.limiter == nil || cand == nil || tokens <= 0 {
 		return
 	}
@@ -928,6 +1032,29 @@ func (g *Guard) CatatTokenKolomProvider(ctx context.Context, cand *upstream.Rout
 		ID:     cand.ProviderID,
 		Limits: apikey.TokenLimits{TPM: *cand.RateLimitTPM},
 	}}, tokens)
+}
+
+// CatatTokenProvider mencatat pemakaian token ke penghitung tabel
+// rate_limits cakupan provider yang melayani permintaan ini (BE-06,
+// issue #49). Pasangan gerbangnya adalah periksaBatasProviderSegar.
+// Hanya cakupan yang memang dikonfigurasi operator yang dicatat:
+// rates.Tokens tidak menghasilkan cakupan untuk provider tanpa limit
+// token, jadi provider tanpa kebijakan tidak menanggung penghitung.
+func (g *Guard) CatatTokenProvider(ctx context.Context, cand *upstream.RouteCandidate, tokens int64) {
+	// Temuan Neon ronde 1 PR #51: limiter wajib ikut diperiksa —
+	// fungsi ini dipanggil pertama oleh CatatTokenKolomProvider,
+	// sebelum penjaga limiter di sana, jadi Guard ber-rates tanpa
+	// limiter menabrak RecordTokensScopes pada pointer nil.
+	if g == nil || g.rates == nil || g.limiter == nil || cand == nil || tokens <= 0 {
+		return
+	}
+	tscopes := g.rates.Tokens(ctx, []policy.Target{{Scope: policy.ScopeProvider, ID: cand.ProviderID}}, apikey.TokenLimits{})
+	if len(tscopes) == 0 {
+		return
+	}
+	ctx, batal := ctxCatatToken(ctx)
+	defer batal()
+	g.limiter.RecordTokensScopes(ctx, tscopes, tokens)
 }
 
 // GerbangToken memeriksa apakah anggaran token sudah habis SEBELUM upstream dihubungi.

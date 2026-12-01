@@ -257,7 +257,7 @@ func TestB799PenolakanAnthropicMembawaJedaDanHeader(t *testing.T) {
 		Headers: func(w http.ResponseWriter) { w.Header().Set("X-RateLimit-Sisa", "0") },
 	}
 	rec := httptest.NewRecorder()
-	tulisPenolakanAnthropic(rec, rj)
+	tulisPenolakanAnthropic(rec, nil, rj)
 	if rec.Code != http.StatusTooManyRequests {
 		t.Fatalf("status = %d, mau 429", rec.Code)
 	}
@@ -277,7 +277,7 @@ func TestB799PenolakanAnthropicMembawaJedaDanHeader(t *testing.T) {
 
 	// Penolakan tanpa jeda tetap tanpa header — tidak ada nilai karangan.
 	rec2 := httptest.NewRecorder()
-	tulisPenolakanAnthropic(rec2, &Rejection{
+	tulisPenolakanAnthropic(rec2, nil, &Rejection{
 		Status: http.StatusBadRequest, Type: httpx.ErrTypeInvalidRequest,
 		Code: CodeContentFilter, Message: "ditolak penyaring",
 	})
@@ -303,7 +303,7 @@ func TestB799TeruskanPersiapanMempertahankanRetryAfter(t *testing.T) {
 	}
 
 	rec := httptest.NewRecorder()
-	teruskanSebagaiErrorAnthropic(rec, tangkap)
+	teruskanSebagaiErrorAnthropic(rec, nil, tangkap)
 	if rec.Code != http.StatusTooManyRequests {
 		t.Fatalf("status = %d, mau 429", rec.Code)
 	}

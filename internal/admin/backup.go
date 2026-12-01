@@ -431,6 +431,15 @@ func (h *Handlers) restoreDatabaseSQL(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Temuan Neon ronde 1 PR #51: pekerjaan pasca-restore (siraman
+	// cache, invalidasi pendamping, audit) berjalan di atas konteks
+	// yang terlepas dari pembatalan klien — pola yang sama dengan
+	// resetData. Koneksi klien yang putus tepat sesudah penukaran
+	// tidak boleh menggagalkan invalidasi Redis maupun audit restore
+	// yang sudah terutang.
+	postCtx, batalPost := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+	defer batalPost()
+
 	// B-437: restore menukar SELURUH basis data — mutasi paling
 	// total di sistem — tetapi Redis (dan isi response cache di
 	// dalamnya) bertahan lintas penukaran itu, bahkan lintas
@@ -452,7 +461,7 @@ func (h *Handlers) restoreDatabaseSQL(w http.ResponseWriter, r *http.Request) {
 		"safety_database": hasil.DatabasePengaman,
 		"schema_version":  hasil.VersiSkema,
 	}
-	if err := h.siramanCacheRespons(ctx); err != nil {
+	if err := h.siramanCacheRespons(postCtx); err != nil {
 		h.logger.ErrorContext(ctx, "restore database berhasil tetapi response cache gagal disiram",
 			slog.String("filename", header.Filename), slog.Any("err", err))
 		metadataRestore["cache_flush_failed"] = true
@@ -461,7 +470,48 @@ func (h *Handlers) restoreDatabaseSQL(w http.ResponseWriter, r *http.Request) {
 			"kosongkan cache respons secara manual dari panel sistem."
 	}
 
-	h.writeAuditRestore(ctx, r, metadataRestore)
+	// Nama kunci metadata kegagalan di bawah mengikuti skema audit
+	// reset_data (cache_flush_failed, breaker_reset_failed,
+	// rate_limit_reset_failed, kuota_reset_failed) supaya kueri audit
+	// lintas aksi tukar-data seragam; pola penulisannya tetap B-475:
+	// kunci hanya muncul saat langkahnya gagal.
+	// BE-04 (issue #49): restore menukar SELURUH basis data — setara
+	// lingkup pabrik pada reset — jadi invalidasi pendampingnya wajib
+	// sama: cache kebijakan + circuit breaker, penghitung batas laju,
+	// dan kunci kuota upstream. Sebelumnya hanya cache respons yang
+	// disiram di atas, jadi keadaan pra-restore bertahan di ketiga
+	// tempat itu sampai TTL/jendelanya berakhir. Kegagalan bernama,
+	// pola B-475 yang sama: metadata audit + peringatan respons.
+	inv := h.invalidasiSesudahTukarData(postCtx, lingkupResetPabrik, true)
+	if inv.ErrBreaker != nil {
+		h.logger.ErrorContext(ctx, "restore database berhasil tetapi circuit breaker gagal direset",
+			slog.String("filename", header.Filename), slog.Any("err", inv.ErrBreaker))
+		metadataRestore["breaker_reset_failed"] = true
+		if peringatanSiram != "" {
+			peringatanSiram += " "
+		}
+		peringatanSiram += "Status pemutus sirkuit gagal direset; episode pemutus sirkuit yang sedang terbuka tetap berlaku sampai masa terbukanya berakhir."
+	}
+	if inv.ErrRateLimit != nil {
+		h.logger.ErrorContext(ctx, "restore database berhasil tetapi penghitung batas laju gagal dibersihkan",
+			slog.String("filename", header.Filename), slog.Any("err", inv.ErrRateLimit))
+		metadataRestore["rate_limit_reset_failed"] = true
+		if peringatanSiram != "" {
+			peringatanSiram += " "
+		}
+		peringatanSiram += "Penghitung batas laju gagal dibersihkan; batas harian dan bulanan pra-restore tetap berlaku sampai jendelanya berakhir."
+	}
+	if inv.ErrKuota != nil {
+		h.logger.ErrorContext(ctx, "restore database berhasil tetapi kunci kuota gagal dibersihkan",
+			slog.String("filename", header.Filename), slog.Any("err", inv.ErrKuota))
+		metadataRestore["kuota_reset_failed"] = true
+		if peringatanSiram != "" {
+			peringatanSiram += " "
+		}
+		peringatanSiram += "Kunci kuota upstream gagal dibersihkan; kunci kuota yatim tetap berlaku sampai masa berlakunya berakhir."
+	}
+
+	h.writeAuditRestore(postCtx, r, metadataRestore)
 
 	_ = h.respond(w, r, http.StatusOK, BackupRestoreResponse{
 		Status:         "success",
