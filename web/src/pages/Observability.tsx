@@ -342,9 +342,11 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
   const totalCacheReqs = (cacheStats?.hits ?? 0) + (cacheStats?.misses ?? 0);
   const cacheHitRatio = totalCacheReqs > 0 ? formatDesimal(((cacheStats?.hits ?? 0) / totalCacheReqs) * 100, 1) : '0,0';
 
-  // Laju Permintaan per titik memakai lebar bucket NYATA dari jarak timestamp
-  // series (backend: 1 jam untuk rentang <= 48 jam), bukan konstanta
-  // per-jendela yang membengkakkan angka sampai 60x (audit3 V-FJ-12).
+  // Laju Permintaan per titik memakai lebar bucket dari granularitas
+  // rentang yang diminta (FE-10): 1 hari untuk jendela 7d/30d, 1 jam
+  // untuk sisanya — bukan jarak timestamp series (seri sparse) dan
+  // bukan konstanta per-jendela yang membengkakkan angka sampai 60x
+  // (audit3 V-FJ-12).
   const bucketSec = bucketSecondsFromSeries(series, windowTime);
 
   // Data series yang diperkaya untuk Recharts (mendukung laju permintaan & error rate dinamis)

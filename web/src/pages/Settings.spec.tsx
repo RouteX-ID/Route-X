@@ -337,6 +337,39 @@ describe('Settings — Pengujian Halaman Modular & Terisolasi', () => {
 
     expect(mockToast.success).toHaveBeenCalledWith('Basis data berhasil dipulihkan!', 'Basis Data Dipulihkan');
   });
+  it('FE-11: pemulihan basis data membersihkan cache query dan memuat ulang konfigurasi domain', async () => {
+    const clearSpy = vi.spyOn(QueryClient.prototype, 'clear');
+    render(<QueryClientProvider client={new QueryClient()}><Settings /></QueryClientProvider>);
+
+    await waitFor(() => {
+      expect(screen.getByText('Pengaturan gateway: domain dan HTTPS, performa dan cache, cadangan dan pemulihan, serta parameter runtime.')).toBeInTheDocument();
+    });
+    const panggilanDomainAwal = vi.mocked(api.system.domain.get).mock.calls.length;
+
+    fireEvent.click(screen.getByRole('button', { name: /Cadangan & Pemulihan/i }));
+    await waitFor(() => {
+      expect(screen.getByText('Pencadangan & Pemulihan Basis Data (SQL)')).toBeInTheDocument();
+    });
+
+    const dummyFile = new File(['-- Route-X PostgreSQL dump'], 'routex_restore_test.sql', {
+      type: 'application/sql',
+    });
+    const fileInput = document.getElementById('restore-file-input') as HTMLInputElement;
+    fireEvent.change(fileInput, { target: { files: [dummyFile] } });
+    fireEvent.click(await screen.findByRole('button', { name: /Mulai Pemulihan Basis Data…/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Ya, Pulihkan Sekarang/i }));
+
+    await waitFor(() => {
+      expect(api.system.backup.restore).toHaveBeenCalledWith(dummyFile);
+    });
+    // Cache TanStack Query dari basis data LAMA wajib dibuang dan
+    // konfigurasi domain dimuat ulang dari basis data BARU.
+    await waitFor(() => {
+      expect(clearSpy).toHaveBeenCalled();
+      expect(vi.mocked(api.system.domain.get).mock.calls.length).toBeGreaterThan(panggilanDomainAwal);
+    });
+    clearSpy.mockRestore();
+  });
 
   it('menangani penanganan error API dengan notifikasi query error / feedback', async () => {
     // Simulasikan kegagalan load settings

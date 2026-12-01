@@ -452,4 +452,47 @@ describe('Egress Page — Unit & Modular Decomposition Tests', () => {
       'Egress Dihapus'
     );
   });
+
+  it('FE-12: hapus pool membersihkan banner probe dan menginvalidasi cache [egressPools]', async () => {
+    const probeResult: EgressProbeResult = {
+      status: 'healthy',
+      latency_ms: 32,
+      exit_ip: '103.21.244.2',
+      country: 'Singapore',
+      datacenter: 'SIN-1',
+      checked_at: new Date().toISOString(),
+      message: 'Proxy SOCKS5 merespons dengan latensi normal',
+    };
+    mockTestFn.mockResolvedValueOnce(probeResult);
+    mockDeleteFn.mockResolvedValueOnce(undefined);
+    const invalidateSpy = vi.spyOn(QueryClient.prototype, 'invalidateQueries');
+
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <Egress />
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Singapore SOCKS5')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getAllByRole('button', { name: /Uji Ping/i })[0]);
+    await waitFor(() => {
+      expect(screen.getByText('Uji Koneksi Berhasil')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getAllByRole('button', { name: /Hapus/i })[0]);
+    await waitFor(() => {
+      expect(mockDeleteFn).toHaveBeenCalledWith('pool-sg-1');
+    });
+    // Halaman lain membaca ['egressPools'] (staleTime 5 menit) — tanpa
+    // invalidasi, pool terhapus tetap tampil di sana.
+    await waitFor(() => {
+      expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['egressPools'] });
+    });
+    // Banner hasil ping pool yang baru dihapus tidak boleh tertinggal.
+    expect(screen.queryByText('Uji Koneksi Berhasil')).toBeNull();
+    invalidateSpy.mockRestore();
+  });
 });

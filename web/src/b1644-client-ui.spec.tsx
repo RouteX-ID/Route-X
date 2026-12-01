@@ -211,6 +211,21 @@ describe('B-1644 (render): penanda, sakelar, putar', () => {
     const nonaktif = await kartuDariNama('Laptop Nonaktif');
     expect(nonaktif.queryByText(/Tidak aktif|Belum pernah dipakai/)).toBeNull();
   });
+  it('FE-01: kartu klien membaca BreakdownItem.total_tokens', async () => {
+    vi.mocked(api.observability.breakdown).mockResolvedValueOnce({
+      items: [
+        {
+          id: 'k-dorman', name: 'Laptop Dorman', requests: 12,
+          total_tokens: 3456, cost_usd: '0.01', percentage: 100,
+        },
+      ],
+    });
+    render(<Client />);
+    const dorman = await kartuDariNama('Laptop Dorman');
+    expect(
+      dorman.getByText((teks) => teks.includes('12 permintaan') && teks.includes('token dalam 24 jam terakhir')),
+    ).toBeTruthy();
+  });
 
   it('sakelar: mematikan lewat konfirmasi; mengaktifkan langsung', async () => {
     render(<Client />);

@@ -1,12 +1,16 @@
-// Lebar bucket deret waktu (detik) diturunkan dari jarak timestamp dua
-// titik pertama series itu sendiri.
+// Lebar bucket deret waktu (detik) diturunkan dari granularitas
+// rentang yang diminta (FE-10, issue #49): 86400 detik untuk jendela
+// 7d/30d, 3600 detik untuk sisanya — backend memakai bucket per jam
+// untuk rentang <= 48 jam dan per hari di atasnya
+// (autoGranularityLimit di traffic/stats.go).
 //
-// Backend yang menentukan granularitas bucket (1 jam untuk rentang <= 48
-// jam, 1 hari di atasnya), jadi klien TIDAK boleh menebaknya dari label
-// jendela: konstanta per-jendela lama (60 detik untuk jendela 1h) membuat
-// throughput tampil sampai 60x lebih besar dari sebenarnya
-// (audit3 V-FJ-12). Bila jarak tidak bisa diturunkan (kurang dari dua
-// titik atau timestamp cacat), dipakai 3600 — bucket tersempit backend.
+// Jarak timestamp dua titik pertama TIDAK dipakai: seri backend
+// bersifat sparse (bucket tanpa trafik tidak muncul), jadi jarak itu
+// bisa berupa kelipatan acak dari lebar bucket asli. Konstanta
+// per-jendela lama (60 detik untuk jendela 1h) membuat throughput
+// tampil sampai 60x lebih besar dari sebenarnya (audit3 V-FJ-12).
+// Argumen points dipertahankan untuk kompatibilitas pemanggil dan
+// sengaja diabaikan.
 export function bucketSecondsFromSeries(
   points: readonly { timestamp: string }[],
   windowTime?: string,

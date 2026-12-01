@@ -307,6 +307,33 @@ describe('Requests Page — Modular Architecture & Integration Spec', () => {
       });
     });
   });
+  it('FE-13 (Neon ronde 3 PR #53): pindah ke tab Semua Permintaan membersihkan filter kode', async () => {
+    render(<Requests />);
+
+    await waitFor(() => {
+      expect(mockListFn).toHaveBeenCalledWith({ limit: 25, from: DARI_SEMUA_WAKTU });
+    });
+
+    // Pilih kode 500 → tab ikut berpindah ke Galat.
+    fireEvent.click(screen.getByLabelText('Filter berdasarkan kode status HTTP'));
+    fireEvent.click(await screen.findByRole('option', { name: '500 Galat Server' }));
+    await waitFor(() => {
+      expect(mockListFn).toHaveBeenCalledWith({
+        limit: 25,
+        from: DARI_SEMUA_WAKTU,
+        status_class: 'error',
+        status_code: '500',
+      });
+    });
+
+    // Pindah ke tab Semua Permintaan → filter kode dibuang (tanpa
+    // ini status_code=500 menang atas status_class dan tab "Semua"
+    // tetap hanya menampilkan galat 500).
+    fireEvent.click(screen.getByText('Semua Permintaan'));
+    await waitFor(() => {
+      expect(mockListFn).toHaveBeenCalledWith({ limit: 25, from: DARI_SEMUA_WAKTU });
+    });
+  });
 
   it('membuka RequestInspectorModal saat baris request diklik dan menampilkan metrics & event timeline', async () => {
     render(<Requests />);

@@ -626,7 +626,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
           </div>
         )}
         {/* 1-KLIK PRESET CARDS SELECTOR */}
-        <div className="rounded-xl border border-border/80 bg-bg-surface-2/40 p-3 space-y-2.5">
+        <div className="rounded-xl border border-border/80 bg-bg-surface-2/40 p-3 sm:p-5 space-y-2.5">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-semibold text-text-secondary flex items-center gap-1.5 uppercase tracking-wide">
               <Sparkles className="w-3.5 h-3.5 text-accent-text" aria-hidden="true" />
@@ -917,7 +917,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
         )}
 
         {/* TAB AUTENTIKASI: API KEY VS GOOGLE OAUTH */}
-        <div className="rounded-xl border border-border bg-bg-surface-2/60 p-4 space-y-3">
+        <div className="rounded-xl border border-border bg-bg-surface-2/60 p-3 sm:p-5 space-y-3">
           <div role="tablist" aria-label="Metode Autentikasi" className="flex border-b border-border/80 gap-2 pb-2 text-xs">
             <button
               type="button"
@@ -933,7 +933,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
               }`}
             >
               <KeyRound className="w-3.5 h-3.5" aria-hidden="true" />
-              API Key &amp; Token
+              Kunci API &amp; Token
             </button>
             <button
               type="button"
@@ -1022,7 +1022,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                 )}
                 <p className="text-[11px] text-text-muted flex items-center gap-1.5">
                   <Lock className="w-3.5 h-3.5 text-accent-text flex-shrink-0" aria-hidden="true" />
-                  Dienkripsi amplop AES-256-GCM tingkat record PostgreSQL dengan AAD.
+                  Dienkripsi amplop AES-256-GCM tingkat baris PostgreSQL dengan AAD.
                 </p>
               </div>
 
@@ -1157,14 +1157,14 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
             </div>
           )}
 
-          {/* Jalur Keluar (Egress Proxy) — B-827: label kini terasosiasi
+          {/* Jalur Keluar (Proksi Egress) — B-827: label kini terasosiasi
               ke Select lewat htmlFor/id (pola CredentialsTab cred-egress);
               sebelumnya label tanpa htmlFor dan Select tanpa id, satu-
               satunya Select formulir tanpa asosiasi label. */}
           <div className="pt-2.5 border-t border-border/50">
             <label htmlFor="provider-egress" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5 flex items-center gap-1.5">
               <Globe className="w-3.5 h-3.5 text-accent-text" aria-hidden="true" />
-              Jalur Keluar (Egress Proxy) Opsional
+              Jalur Keluar (Proksi Egress) Opsional
             </label>
             <Select
               id="provider-egress"

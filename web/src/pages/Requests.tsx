@@ -36,7 +36,11 @@ export const Requests: React.FC = () => {
     if (statusFilter) {
       const kode = parseInt(statusFilter, 10);
       const sukses = kode >= 200 && kode < 300;
-      if ((tab === 'success' && !sukses) || (tab === 'errors' && sukses)) {
+      // Temuan Neon ronde 3 PR #53: tab 'all' juga wajib
+      // membersihkan filter kode — status_code menang mutlak atas
+      // status_class di backend, jadi tanpa ini tab "Semua
+      // Permintaan" tetap hanya menampilkan galat 500.
+      if (tab === 'all' || (tab === 'success' && !sukses) || (tab === 'errors' && sukses)) {
         setStatusFilter('');
       }
     }

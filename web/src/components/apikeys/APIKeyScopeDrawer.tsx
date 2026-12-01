@@ -146,7 +146,7 @@ export const APIKeyScopeDrawer: React.FC<APIKeyScopeDrawerProps> = ({
           </div>
         </div>
 
-        {penyediaTakTerwakili.length > 0 && (
+        {!scopeBelumTerukur && penyediaTakTerwakili.length > 0 && (
           <div
             role="note"
             className="border border-border rounded-xl bg-bg-surface-2/40 p-3 text-xs text-text-secondary"

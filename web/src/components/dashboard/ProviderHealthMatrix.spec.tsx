@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { ProviderHealthMatrix } from './ProviderHealthMatrix';
+import type { Provider } from '../../types';
 
 // B-375: matriks kesehatan provider ikut gerbang kejujuran hero
 // (B-346). Daftar kosong yang BELUM pernah terukur — muatan
@@ -26,5 +27,27 @@ describe('ProviderHealthMatrix (B-375 gerbang muat)', () => {
     render(<ProviderHealthMatrix providers={[]} onNavigate={vi.fn()} providersTerukur />);
     expect(screen.getByText('Belum ada penyedia upstream yang terdaftar.')).toBeInTheDocument();
     expect(screen.getByText('Tambahkan penyedia sekarang')).toBeInTheDocument();
+  });
+
+  it('FE-14: penyedia aktif belum teruji berlabel "Belum Diuji", penyedia nonaktif "Nonaktif"', () => {
+    const PENYEDIA: Provider[] = [
+      {
+        id: 'p-1', name: 'openai-utama', display_name: 'OpenAI Utama', kind: 'openai',
+        base_url: 'https://api.openai.com', enabled: true, priority: 1, weight: 100,
+        timeout_ms: 30000, max_retries: 3, consecutive_failures: 0,
+        created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z',
+      },
+      {
+        id: 'p-2', name: 'anthropic-cadangan', display_name: 'Anthropic Cadangan', kind: 'anthropic',
+        base_url: 'https://api.anthropic.com', enabled: false, priority: 2, weight: 50,
+        timeout_ms: 30000, max_retries: 3, consecutive_failures: 0, last_health_status: 'healthy',
+        created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z',
+      },
+    ];
+    render(<ProviderHealthMatrix providers={PENYEDIA} onNavigate={vi.fn()} providersTerukur />);
+    expect(screen.getByText('Belum Diuji')).toBeInTheDocument();
+    expect(screen.getByText('Nonaktif')).toBeInTheDocument();
+    // B-955: nilai API mentah tidak tampil apa adanya.
+    expect(screen.queryByText('unknown')).toBeNull();
   });
 });

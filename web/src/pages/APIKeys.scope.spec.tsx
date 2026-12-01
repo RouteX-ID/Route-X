@@ -241,4 +241,58 @@ describe('APIKeys — drawer scope saat model gagal dimuat (B-445)', () => {
     expect(screen.getByRole('button', { name: /simpan hak akses/i })).toBeDisabled();
     expect(mockSetAllowed).not.toHaveBeenCalled();
   });
+
+  it('FE-08 (Neon ronde 3 PR #53): getAllowed selesai sesudah model termuat tidak menimpa seleksi benar', async () => {
+    // Balapan closure basi: drawer dibuka saat model masih memuat,
+    // model selesai dulu (efek menurunkan seleksi benar), lalu
+    // getAllowed selesai — resolveSelected basi (closure scopeOptions
+    // lama = []) dulu menimpa seleksi menjadi [] (= "Akses Bebas").
+    const KEY_BALAPAN: APIKey = { ...KEY, id: 'key-balapan', allowed_models: ['model-a1'] };
+    mockKeysList.mockResolvedValue({ items: [KEY_BALAPAN] });
+    let selesaikanModel!: (v: { items: unknown[] }) => void;
+    let selesaikanAllowed!: (v: { model_ids: string[]; provider_ids: string[] }) => void;
+    mockModelsList.mockImplementation(
+      () => new Promise<{ items: unknown[] }>((selesai) => { selesaikanModel = selesai; }),
+    );
+    mockGetAllowed.mockImplementation(
+      () =>
+        new Promise<{ model_ids: string[]; provider_ids: string[] }>((selesai) => {
+          selesaikanAllowed = selesai;
+        }),
+    );
+    renderHalaman();
+
+    fireEvent.click(await screen.findByRole('button', { name: /konfigurasi cakupan model/i }));
+
+    // Model selesai dimuat dulu; getAllowed masih menggantung (daftar
+    // belum tampil — keadaan 'memuat' menyembunyikan opsi).
+    selesaikanModel({ items: MODEL_CAMPURAN });
+    // getAllowed selesai belakangan dengan isi yang sama — seleksi
+    // harus TETAP tercentang, bukan ditimpa menjadi kosong.
+    selesaikanAllowed({ model_ids: ['model-a1'], provider_ids: [] });
+    expect(await screen.findByRole('checkbox', { name: /Pilih model Model A1/ })).toBeChecked();
+    expect(screen.queryByText('Akses Bebas (Seluruh model diizinkan)')).toBeNull();
+  });
+
+  it('FE-08 (Neon ronde 3 PR #53): catatan penyedia tak terwakili tidak tampil positif-palsu saat model belum siap', async () => {
+    // getAllowed menyebut penyedia tanpa model (prov-x) sementara
+    // daftar model masih memuat: seluruh provider_ids dulu dianggap
+    // "belum memiliki model terdaftar" padahal penyebabnya adalah
+    // daftar belum terukur (melanggar invarian B-445).
+    let selesaikanModel!: (v: { items: unknown[] }) => void;
+    mockModelsList.mockImplementation(
+      () => new Promise<{ items: unknown[] }>((selesai) => { selesaikanModel = selesai; }),
+    );
+    mockGetAllowed.mockResolvedValue({ model_ids: [], provider_ids: ['prov-x'] });
+    renderHalaman();
+
+    fireEvent.click(await screen.findByRole('button', { name: /konfigurasi cakupan model/i }));
+
+    // Selagi model memuat: catatan TIDAK boleh tampil.
+    expect(screen.queryByText(/Pembatasan untuk penyedia berikut dipertahankan/)).toBeNull();
+    // Sesudah model termuat: prov-x benar-benar tak terwakili,
+    // catatan tampil.
+    selesaikanModel({ items: MODEL_CAMPURAN });
+    expect(await screen.findByText(/Pembatasan untuk penyedia berikut dipertahankan/)).toBeInTheDocument();
+  });
 });

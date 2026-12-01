@@ -408,7 +408,13 @@ export const APIKeys: React.FC = () => {
   // FE-08 (issue #49): hasil mentah getAllowed terakhir untuk key
   // yang sedang dibuka — bahan penurunan ulang seleksi saat
   // scopeOptions berubah (lihat efek di bawah handleOpenAllowed).
-  const allowedMentahRef = React.useRef<{ model_ids: string[]; provider_ids: string[] } | null>(null);
+  // Temuan Neon ronde 3 PR #53: ini WAJIB state, bukan ref — ref
+  // tidak memicu render ulang, jadi efek penurunan ulang tidak
+  // berjalan saat getAllowed selesai SESUDAH daftar model termuat,
+  // dan resolveSelected basi (closure scopeOptions lama) menimpa
+  // seleksi benar menjadi [] (= "Akses Bebas" + Simpan bisa
+  // mencabut pembatasan kunci).
+  const [allowedMentah, setAllowedMentah] = useState<{ model_ids: string[]; provider_ids: string[] } | null>(null);
   // Penanda operator sudah mengedit seleksi pada key yang SEDANG dibuka
   // (audit3 V-FF-04): penjaga urutan di atas hanya melindungi perpindahan
   // key; respons getAllowed yang terlambat untuk key yang sama dulu tetap
@@ -477,7 +483,7 @@ export const APIKeys: React.FC = () => {
 
     const initialModels: string[] = k.allowed_models || k.model_ids || [];
     const initialProviders: string[] = k.allowed_providers || k.provider_ids || [];
-    allowedMentahRef.current = { model_ids: initialModels, provider_ids: initialProviders };
+    setAllowedMentah({ model_ids: initialModels, provider_ids: initialProviders });
 
     const awalScope = resolveSelected(initialModels, initialProviders);
     setSelectedScopeIds(awalScope);
@@ -489,17 +495,17 @@ export const APIKeys: React.FC = () => {
       if (allowedReqRef.current !== reqId) return;
       // Hormati edit operator yang terjadi selagi memuat (V-FF-04).
       if (res) {
-        allowedMentahRef.current = {
+        // Turunkan ulang seleksi lewat EFEK (bukan resolveSelected di
+        // sini): resolveSelected pada titik ini adalah closure dari
+        // render saat drawer dibuka dan masih melihat scopeOptions
+        // lama (balapan ronde 3) — menulis state mentah memicu efek
+        // dengan closure segar yang menghitung dari nilai terbaru.
+        // B-1235: potret mengikuti nilai tersimpan dari server
+        // (efek menyetel potret bersama seleksi) — bukan edit operator.
+        setAllowedMentah({
           model_ids: res.model_ids || [],
           provider_ids: res.provider_ids || [],
-        };
-      }
-      if (res && !allowedEditedRef.current) {
-        const termuatScope = resolveSelected(res.model_ids || [], res.provider_ids || []);
-        setSelectedScopeIds(termuatScope);
-        // B-1235: potret mengikuti nilai tersimpan yang diterapkan
-        // dari server — bukan edit operator.
-        setPotretScopeIds(termuatScope);
+        });
       }
     } catch (err: unknown) {
       if (allowedReqRef.current !== reqId) return;
@@ -546,12 +552,17 @@ export const APIKeys: React.FC = () => {
   };
 
   // FE-08 (issue #49): turunkan ulang seleksi dari hasil mentah
-  // getAllowed setiap kali scopeOptions berubah (model selesai
-  // dimuat/dimuat ulang), selama drawer terbuka dan operator belum
-  // mengedit seleksi sendiri (penjaga V-FF-04 tetap berlaku).
-  React.useEffect(() => {
+  // getAllowed setiap kali scopeOptions BERUBAH (model selesai
+  // dimuat/dimuat ulang) ATAU hasil mentah berubah (getAllowed
+  // selesai), selama drawer terbuka dan operator belum mengedit
+  // seleksi sendiri (penjaga V-FF-04 tetap berlaku).
+  // Temuan Neon ronde 3 PR #53: layout effect, bukan effect biasa
+  // — penurunan seleksi harus mendarat dalam commit yang sama dengan
+  // tampilnya daftar opsi; effect biasa menunda satu render sehingga
+  // daftar sempat tampil dengan seleksi [] (= "Akses Bebas").
+  React.useLayoutEffect(() => {
     if (!isAllowedOpen || allowedEditedRef.current) return;
-    const mentah = allowedMentahRef.current;
+    const mentah = allowedMentah;
     if (!mentah) return;
     const termuatScope = resolveSelected(mentah.model_ids, mentah.provider_ids);
     // Penjaga anti-putaran: scopeOptions bisa berganti identitas
@@ -566,7 +577,7 @@ export const APIKeys: React.FC = () => {
     // resolveSelected membaca scopeOptions dari closure render ini;
     // efek memang harus berjalan ulang saat daftar itu berubah.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scopeOptions, isAllowedOpen]);
+  }, [scopeOptions, isAllowedOpen, allowedMentah]);
 
   const handleSaveAllowed = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -589,7 +600,7 @@ export const APIKeys: React.FC = () => {
       // khusus-penyedia DAN seluruh opsinya tetap terpilih disimpan
       // kembali sebagai provider_ids saja; sisanya mengikuti
       // serialisasi lama (model + penyedianya).
-      const mentah = allowedMentahRef.current;
+      const mentah = allowedMentah;
       const providerOnlyMentah =
         mentah && mentah.model_ids.length === 0 ? mentah.provider_ids : [];
       const utuhPerProvider = new Map<string, boolean>();
@@ -629,7 +640,7 @@ export const APIKeys: React.FC = () => {
     // penyedia tak terwakili (lihat penyediaTakTerwakili) — tanpa ini
     // menyimpan drawer mencabutnya diam-diam, termasuk jalur seleksi
     // kosong hasil resolveSelected untuk penyedia tanpa model.
-    const mentahSimpan = allowedMentahRef.current;
+    const mentahSimpan = allowedMentah;
     if (mentahSimpan) {
       for (const pid of penyediaTakTerwakili(mentahSimpan.provider_ids)) {
         if (!providerIds.includes(pid)) providerIds.push(pid);
@@ -918,8 +929,8 @@ export const APIKeys: React.FC = () => {
         onRetryScope={handleRetryScope}
         simpanNonaktif={!scopeSiap}
         penyediaTakTerwakili={
-          isAllowedOpen && allowedMentahRef.current
-            ? penyediaTakTerwakili(allowedMentahRef.current.provider_ids)
+          isAllowedOpen && scopeSiap && allowedMentah
+            ? penyediaTakTerwakili(allowedMentah.provider_ids)
             : []
         }
       />
