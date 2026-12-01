@@ -65,4 +65,15 @@ func TestBE11ToggleNonaktifTidakMenghapusCounter(t *testing.T) {
 	if got, err := mr.Get(counter); err != nil || got != "750" {
 		t.Errorf("nilai counter = %q (err %v), mau tetap 750", got, err)
 	}
+
+	// Siklus penuh (temuan Neon ronde 1 PR #52): aktifkan kembali —
+	// counter jendela berjalan wajib tetap utuh 750, bukan lahir
+	// ulang dari nol, karena pengenal kuncinya sama.
+	res, b = c.do(http.MethodPost, "/api/admin/access/api-keys/"+keyID+"/toggle", map[string]any{"enabled": true}, true)
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("toggle aktif kembali: status = %d (body: %s)", res.StatusCode, b)
+	}
+	if got, err := mr.Get(counter); err != nil || got != "750" {
+		t.Errorf("nilai counter sesudah aktif kembali = %q (err %v), mau tetap 750", got, err)
+	}
 }

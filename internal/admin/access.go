@@ -745,6 +745,14 @@ func (h *Handlers) rotateAPIKey(w http.ResponseWriter, r *http.Request) {
 	}
 
 	h.bersihkanCounterRateLimitKey(ctx, id)
+	// Temuan Neon ronde 1 PR #52: rotasi kini memindahkan baris
+	// budgets/rate_limits/routing_rules (BE-10) — ketiga cache
+	// kebijakan wajib diinvalidasi seperti pada mutasi langsung
+	// tabel-tabel itu, agar jendela TTL tidak menyajikan kebijakan
+	// yang masih menunjuk kunci lama.
+	h.invalidateBudgets()
+	h.invalidateRateLimits()
+	h.invalidateRules(ctx)
 	h.writeAudit(ctx, r, "rotate", "api_key", id, map[string]any{"new_key_id": created.Key.ID})
 	// Rotasi adalah pencabutan + pembuatan dalam satu tindakan: kedua event
 	// diproduksi supaya pelanggan tidak melewatkan salah satunya.
