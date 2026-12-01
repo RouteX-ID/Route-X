@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-// Pengunci sapuan B-1734 + B-1735 + B-1738 + B-1739 + B-1740.
+// Pengunci sapuan B-1734 + B-1735 + B-1738 + B-1739 + B-1740
+// (ronde 1) dan tindak lanjut ronde 1 Neon pada PR #47 (ronde 2).
 // Kelimanya temuan permukaan kecil dari Tinjauan UI Rinci dan
 // Verifikasi Live Neon (PR #41/#42/#43) yang dicatat sebagai antrean
 // sapuan: ikon subnav Pengaturan menyusut, wadah pemilih mode
@@ -12,11 +13,16 @@ import { describe, expect, it } from 'vitest';
 // Sensus teks sumber: kelas/penanda persis yang menjadi perbaikan
 // dikunci supaya tidak mundur diam-diam.
 //
-// cwd saat vitest berjalan adalah direktori web/.
+// Akar dibaca dari __dirname (bukan process.cwd()) supaya spec tetap
+// jalan bila Vitest dipanggil dari root repo — temuan Arahan #1 ronde 1.
+const AKAR_WEB = resolve(__dirname, '..');
+const AKAR_REPO = resolve(__dirname, '..', '..');
 const bacaWeb = (relatif: string): string =>
-  readFileSync(join(process.cwd(), 'src', relatif), 'utf8');
+  readFileSync(join(AKAR_WEB, 'src', relatif), 'utf8');
 const bacaRepo = (relatif: string): string =>
-  readFileSync(join(process.cwd(), '..', relatif), 'utf8');
+  readFileSync(join(AKAR_REPO, relatif), 'utf8');
+const hitung = (teks: string, pola: string): number =>
+  teks.split(pola).length - 1;
 
 describe('sapuan B-1734 — ikon subnav Pengaturan tidak menyusut (Settings.tsx)', () => {
   const sumber = bacaWeb('pages/Settings.tsx');
@@ -80,5 +86,61 @@ describe('sapuan B-1738 — metadata build terisi lewat -ldflags', () => {
     expect(dockerfile).toContain('ARG BUILT_AT=unknown');
     expect(dockerfile).toContain('-X main.commit=${COMMIT}');
     expect(dockerfile).toContain('-X main.builtAt=${BUILT_AT}');
+  });
+
+  it('jalur build resmi lain ikut meneruskan metadata (ronde 2)', () => {
+    const compose = bacaRepo('docker-compose.yml');
+    expect(compose).toContain('COMMIT: ${COMMIT:-unknown}');
+    expect(compose).toContain('BUILT_AT: ${BUILT_AT:-unknown}');
+    const deploy = bacaRepo('deploy.sh');
+    expect(deploy).toContain('export COMMIT BUILT_AT');
+    const install = bacaRepo('install-native.sh');
+    expect(install).toContain('-X main.commit=${CAP_KOMIT}');
+    expect(install).toContain('-X main.builtAt=${CAP_WAKTU}');
+    const pipeline = bacaRepo('.buildkite/pipeline.yml');
+    expect(pipeline).toContain('--build-arg COMMIT="${BUILDKITE_COMMIT:-unknown}"');
+    expect(pipeline).toContain('--build-arg BUILT_AT=');
+  });
+});
+
+describe('ronde 2 — paritas EditRuleDrawer terhadap CreateRuleDrawer', () => {
+  it('keenam input formulir EditRuleDrawer berlantai 44px/38px', () => {
+    const edit = bacaWeb('components/routing/EditRuleDrawer.tsx');
+    expect(
+      hitung(
+        edit,
+        'w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2',
+      ),
+    ).toBe(6);
+    expect(edit).not.toContain('className="w-full px-3 py-2 bg-bg-surface-2');
+  });
+
+  it('ikon akordeon EditRuleDrawer membawa shrink-0', () => {
+    const edit = bacaWeb('components/routing/EditRuleDrawer.tsx');
+    expect(edit).toContain(
+      '<Settings className="w-3.5 h-3.5 shrink-0 text-text-muted"',
+    );
+    expect(edit).toContain(
+      '<ChevronUp className="w-4 h-4 shrink-0 text-text-muted"',
+    );
+    expect(edit).toContain(
+      '<ChevronDown className="w-4 h-4 shrink-0 text-text-muted"',
+    );
+  });
+});
+
+describe('ronde 2 — ikon tombol CredentialsTab tidak menyusut', () => {
+  it('keenam ikon membawa shrink-0', () => {
+    const sumber = bacaWeb('components/providers/CredentialsTab.tsx');
+    for (const ikon of [
+      '<Plus className="w-3.5 h-3.5 shrink-0" />',
+      '<RotateCcw className="w-3 h-3 shrink-0" />',
+      '<Sliders className="w-3 h-3 shrink-0" />',
+      '<KeyRound className="w-3 h-3 shrink-0" />',
+      '<ArrowUpRight className="w-3 h-3 shrink-0" />',
+      '<Check className="w-3.5 h-3.5 shrink-0" />',
+    ]) {
+      expect(sumber).toContain(ikon);
+    }
   });
 });

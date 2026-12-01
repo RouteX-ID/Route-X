@@ -574,7 +574,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
             onClick={bukaFormTambahInline}
             className="px-2.5 py-1.5 min-h-[44px] sm:min-h-[30px] whitespace-nowrap shrink-0 rounded-lg bg-accent text-white font-bold hover:bg-accent-hover transition-colors flex items-center gap-1 text-xs"
           >
-            <Plus className="w-3.5 h-3.5" />
+            <Plus className="w-3.5 h-3.5 shrink-0" />
             <span>{isAntigravity ? 'Hubungkan Akun Google' : 'Tambah Kunci'}</span>
           </button>
         )}
@@ -604,7 +604,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                   : 'text-text-muted hover:text-white'
               }`}
             >
-              <RotateCcw className="w-3 h-3" />
+              <RotateCcw className="w-3 h-3 shrink-0" />
               Round Robin (50:50)
             </button>
             <button
@@ -618,7 +618,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                   : 'text-text-muted hover:text-white'
               }`}
             >
-              <Sliders className="w-3 h-3" />
+              <Sliders className="w-3 h-3 shrink-0" />
               Priority Failover
             </button>
           </div>
@@ -656,7 +656,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                     : 'text-text-muted hover:text-white'
                 }`}
               >
-                <KeyRound className="w-3 h-3" /> Masukkan Kunci API Manual
+                <KeyRound className="w-3 h-3 shrink-0" /> Masukkan Kunci API Manual
               </button>
               <button
                 type="button"
@@ -670,7 +670,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                     : 'text-text-muted hover:text-white'
                 }`}
               >
-                <ArrowUpRight className="w-3 h-3" /> Masuk OAuth / Salin Redirect URL
+                <ArrowUpRight className="w-3 h-3 shrink-0" /> Masuk OAuth / Salin Redirect URL
               </button>
             </div>
           )}
@@ -830,7 +830,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
               <div className="flex gap-2">
                 <button type="button" onClick={resetInlineForm} className="px-2.5 py-1.5 text-xs rounded-lg bg-bg-surface-2 text-text-primary border border-border hover:text-white transition-colors">Batal</button>
                 <button type="submit" disabled={isSavingKey || poolsTerkunci} className="px-2.5 py-1.5 text-xs rounded-lg bg-accent text-white font-bold hover:bg-accent-hover transition-colors disabled:opacity-50 flex items-center gap-1">
-                  {isSavingKey ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
+                  {isSavingKey ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5 shrink-0" />}
                   {isAntigravity ? 'Verifikasi & Hubungkan Akun' : 'Simpan Kredensial'}
                 </button>
               </div>

@@ -635,7 +635,9 @@ if [ "$INSTALLED_FROM_RELEASE" -eq 0 ]; then
     # installer berjalan sebagai root — tanpa ini cap versi jatuh diam-diam
     # ke "dev-unknown".
     CAP_VERSI="dev-$(git -c safe.directory="$SRC_DIR" -C "$SRC_DIR" rev-parse --short HEAD 2>/dev/null || echo unknown)"
-    CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w -X main.version=${CAP_VERSI}" -o ai-gateway ./cmd/ai-gateway
+    CAP_KOMIT="$(git -c safe.directory="$SRC_DIR" -C "$SRC_DIR" rev-parse --short HEAD 2>/dev/null || echo unknown)"
+    CAP_WAKTU="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w -X main.version=${CAP_VERSI} -X main.commit=${CAP_KOMIT} -X main.builtAt=${CAP_WAKTU}" -o ai-gateway ./cmd/ai-gateway
     # B-971: penukaran atomik pola cabang rilis (B-778) dan
     # cabang biner lokal (B-891). Versi lama menimpa tujuan
     # DI TEMPAT (install -m 755) — pada mesin live itu
