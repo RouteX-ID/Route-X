@@ -1332,7 +1332,7 @@ paths:
             type: string
         - name: status_class
           in: query
-          description: "Filter kelas status: success (status < 400 dan tanpa galat tercatat), error/errors (ada galat tercatat), atau kelas HTTP harfiah (2xx, 3xx, 4xx, 5xx)"
+          description: "Filter kelas status: success (status < 400 dan tanpa galat tercatat), error/errors (status >= 400 atau ada galat tercatat), atau kelas HTTP harfiah (2xx, 3xx, 4xx, 5xx)"
           schema:
             type: string
             enum:
