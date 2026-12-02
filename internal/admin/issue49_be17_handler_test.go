@@ -10,6 +10,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/url"
 	"testing"
 	"time"
 
@@ -36,8 +37,16 @@ func TestBE17HandlerStatusClassSuccessDanPrioritasStatusCode(t *testing.T) {
 
 	client := env.newClient(t)
 	client.login("superadmin@routex.internal", testPassword)
-	rentang := "from=" + time.Now().Add(-time.Hour).Format(time.RFC3339) +
-		"&to=" + time.Now().Add(time.Hour).Format(time.RFC3339) + "&limit=25"
+	// Query dibangun dengan url.Values (temuan Codex atas PR ini):
+	// Format(RFC3339) di zona waktu timur UTC memuat offset "+08:00"
+	// dan "+" mentah di query string terbaca sebagai spasi oleh
+	// net/url, sehingga rentangAtau400 menolak tanggalnya dan uji
+	// gagal SEBELUM memeriksa status_class — hanya lolos di TZ=UTC.
+	q := url.Values{}
+	q.Set("from", time.Now().Add(-time.Hour).Format(time.RFC3339))
+	q.Set("to", time.Now().Add(time.Hour).Format(time.RFC3339))
+	q.Set("limit", "25")
+	rentang := q.Encode()
 
 	daftar := func(query string) map[string]bool {
 		res, raw := client.do(http.MethodGet, "/api/admin/requests?"+rentang+"&"+query, nil, true)
