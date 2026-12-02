@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/NexGen-X/Route-X/internal/oauth"
 	"github.com/NexGen-X/Route-X/internal/security"
 )
 
@@ -161,4 +162,96 @@ func TestBE16BarisWarisanKapitalTidakMembelahSesi(t *testing.T) {
 	if sessions[0].AccountEmail != "pemilik@contoh.test" {
 		t.Errorf("email sesi tersimpan = %q, mau kanonik huruf kecil", sessions[0].AccountEmail)
 	}
+}
+
+// Ronde 3 PR #54: akun yang SUDAH terbelah sebelum BE-16 (dua baris:
+// warisan kapital + kanonik huruf kecil) tidak boleh membuat exchange
+// berikutnya gagal 23505. Pencocokan persis menemukan baris kanonik
+// lebih dulu, jadi UPDATE normalisasi tidak pernah dijalankan.
+// URUTAN PENTING: baris warisan dibuat LEBIH DULU (created_at lebih
+// awal, seperti di produksi — exchange pra-BE-16 menyimpan kapital,
+// exchange pasca-BE-16 menyimpan kanonik); ListSessionsByProviderID
+// mengurutkan created_at menaik, jadi tanpa pencocokan persis loop
+// selalu berhenti di baris warisan dan UPDATE-nya menabrak baris
+// kanonik (23505).
+func TestBE16AkunSudahTerbelahTidakGagal23505(t *testing.T) {
+	if testing.Short() {
+		t.Skip("butuh PostgreSQL")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+
+	pool := newTestPool(ctx, t)
+	cipher := testCipher(t, 0x0D)
+	oauthRepo, err := NewOAuthRepo(pool, cipher)
+	if err != nil {
+		t.Fatalf("NewOAuthRepo: %v", err)
+	}
+	credRepo, err := NewCredentialRepo(pool, cipher)
+	if err != nil {
+		t.Fatalf("NewCredentialRepo: %v", err)
+	}
+	provider := seedProvider(ctx, t, pool, "be16-terbelah")
+	kedaluwarsa := time.Now().Add(time.Hour)
+
+	sisipkanSesi := func(email string) (string, string) {
+		cred, err := credRepo.Create(ctx, CreateCredentialParams{
+			ProviderID: provider.ID, Label: "oauth:" + email,
+			Secret: security.Secret("akses-terbelah-" + email),
+		})
+		if err != nil {
+			t.Fatalf("CreateCredential %s: %v", email, err)
+		}
+		id, err := newID()
+		if err != nil {
+			t.Fatalf("newID: %v", err)
+		}
+		enkripsi, err := cipher.EncryptSecret(security.Secret("refresh-terbelah"),
+			security.OAuthSessionAAD(id))
+		if err != nil {
+			t.Fatalf("EncryptSecret: %v", err)
+		}
+		if _, err := pool.Exec(ctx, `
+			insert into provider_oauth_sessions (
+				id, provider_id, credential_id, account_email, account_name,
+				client_id, encryption_key_id, refresh_token_encrypted,
+				token_uri, redirect_uri, scopes, last_refreshed_at, last_refresh_error,
+				enabled
+			) values (
+				$1, $2, $3, $4, $5,
+				$6, $7, $8,
+				$9, $10, $11, now(), null,
+				true
+			)`,
+			id, provider.ID, cred.ID, email, "Pemilik",
+			oauth.DefaultAntigravityClientID, cipher.KeyID(), enkripsi,
+			oauth.GoogleTokenEndpoint, oauth.DefaultRedirectURI, []byte("[]"),
+		); err != nil {
+			t.Fatalf("menyisipkan sesi %s: %v", email, err)
+		}
+		return cred.ID, id
+	}
+
+	// Warisan dulu (created_at lebih awal), kanonik sesudahnya.
+	_, idWarisan := sisipkanSesi("Pemilik@Contoh.test")
+	credKanonik, idKanonik := sisipkanSesi("pemilik@contoh.test")
+
+	// Exchange ulang akun yang sama: harus BERHASIL memakai baris
+	// kanonik — bukan gagal 23505 karena menormalkan baris warisan.
+	cred3, meta3, err := oauthRepo.SimpanHasilExchange(ctx, SimpanHasilExchangeParams{
+		ProviderID:   provider.ID,
+		Label:        "oauth:pemilik@contoh.test",
+		AccountEmail: "pemilik@contoh.test",
+		AccountName:  "Pemilik",
+		AccessToken:  security.Secret("akses-terbelah-ketiga"),
+		RefreshToken: security.Secret("refresh-terbelah"),
+		ExpiresAt:    kedaluwarsa,
+	})
+	if err != nil {
+		t.Fatalf("SimpanHasilExchange sesudah terbelah: %v", err)
+	}
+	if cred3 != credKanonik || meta3.ID != idKanonik {
+		t.Errorf("exchange memakai baris warisan: cred %s vs %s, sesi %s vs %s", cred3, credKanonik, meta3.ID, idKanonik)
+	}
+	_ = idWarisan
 }

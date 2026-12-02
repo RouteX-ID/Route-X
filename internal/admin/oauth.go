@@ -104,7 +104,10 @@ func (h *Handlers) exchangeOAuthCode(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	email := tokenRes.AccountEmail
+	// BE-16 (ronde 3 PR #54): normalisasi SEBELUM cek kosong — email
+	// yang hanya berisi spasi terpotong menjadi "" dan harus ditolak
+	// di sini, bukan lolos menjadi label "oauth:" dan AccountEmail "".
+	email := strings.ToLower(strings.TrimSpace(tokenRes.AccountEmail))
 	if email == "" {
 		// B-267: sesi tanpa email terverifikasi TIDAK dibuat. Cadangan
 		// lama "google-account" adalah label bersama — akun kedua yang
@@ -123,7 +126,6 @@ func (h *Handlers) exchangeOAuthCode(w http.ResponseWriter, r *http.Request) {
 	// dengan kapitalisasi berbeda antar-exchange (operator
 	// mengetiknya, atau IdP mengubahnya); bentuk mentah yang lolos ke
 	// label/audit membuat satu akun tampil sebagai dua identitas.
-	email = strings.ToLower(strings.TrimSpace(email))
 	label := "oauth:" + email
 	expiresAt := time.Now().Add(time.Duration(tokenRes.ExpiresIn) * time.Second)
 

@@ -3,8 +3,9 @@ package gateway
 // Uji pengunci BE-18, BE-20, BE-22 (issue #49, sisi gateway):
 //
 // BE-18: tool_choice Responses berbentuk objek mode ({type:auto|none|
-// required}) dinormalkan ke string kanonik dan TIDAK menuntut
-// kemampuan tool; hanya pilihan tool bernama yang memaksa.
+// required}) dinormalkan ke string kanonik; auto/none TIDAK menuntut
+// kemampuan tool, sedangkan required dan pilihan tool bernama
+// memaksa (konsisten dengan bentuk stringnya).
 //
 // BE-20: kandidatCacheHIT memindai plan.Candidates (daftar eksekusi
 // hasil penyaringan) sebelum decision.Candidates mentah.
