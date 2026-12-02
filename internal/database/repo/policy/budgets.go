@@ -672,8 +672,14 @@ func (r *Repo) UpdateBudget(ctx context.Context, id string, p UpdateBudgetParams
 		// budget.threshold/budget.exceeded secara permanen untuk sisa
 		// periode. Nilai efektif memakai nilai baru bila diubah, kolom
 		// lama bila tidak (ekspresi SET menilai baris pra-perbarui).
-		// Syarat mempertahankan alerted_at meniru ShouldAlertThreshold:
-		// pct > 0, spent*100 >= limit*pct, dan spent < limit.
+		// Syarat mempertahankan alerted_at: pct > 0 dan spent*100 >=
+		// limit*pct (nilai efektif baru). Syarat spent < limit SENGAJA
+		// tidak ikut (ronde 2 PR #54): ShouldAlertThreshold sendiri
+		// menjawab false saat anggaran terlampaui, jadi mempertahankan
+		// penanda selama terlampaui tidak menahan peringatan sah —
+		// sebaliknya menghapusnya saat terlampaui membuat peringatan
+		// ambang menembak dua kali bila pagu kemudian dinaikkan tipis
+		// melewati pemakaian yang tidak pernah turun di bawah ambang.
 		var limitArg, pctArg any
 		if p.LimitUSD != nil {
 			limitArg = p.LimitUSD.String()
@@ -685,7 +691,7 @@ func (r *Repo) UpdateBudget(ctx context.Context, id string, p UpdateBudgetParams
 		limitPos, pctPos := len(args)-1, len(args)
 		setClauses = append(setClauses,
 			fmt.Sprintf("exceeded_alerted_at = case when spent_usd < coalesce($%d::numeric, limit_usd) then null else exceeded_alerted_at end", limitPos),
-			fmt.Sprintf("alerted_at = case when coalesce($%d, alert_threshold_pct) > 0 and spent_usd * 100 >= coalesce($%d::numeric, limit_usd) * coalesce($%d, alert_threshold_pct) and spent_usd < coalesce($%d::numeric, limit_usd) then alerted_at else null end", pctPos, limitPos, pctPos, limitPos),
+			fmt.Sprintf("alerted_at = case when coalesce($%d, alert_threshold_pct) > 0 and spent_usd * 100 >= coalesce($%d::numeric, limit_usd) * coalesce($%d, alert_threshold_pct) then alerted_at else null end", pctPos, limitPos, pctPos),
 		)
 	}
 

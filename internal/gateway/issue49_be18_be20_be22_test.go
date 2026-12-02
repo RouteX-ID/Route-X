@@ -30,7 +30,7 @@ import (
 	"github.com/NexGen-X/Route-X/internal/router"
 )
 
-func TestBE18ToolChoiceObjekModeDinormalkanDanTidakMemaksa(t *testing.T) {
+func TestBE18ToolChoiceObjekModeDinormalkan(t *testing.T) {
 	for _, mode := range []string{"auto", "none", "required"} {
 		raw := json.RawMessage(`{"type":"` + mode + `"}`)
 		out, err := uraiToolChoiceResponses(raw, nil)
@@ -40,9 +40,21 @@ func TestBE18ToolChoiceObjekModeDinormalkanDanTidakMemaksa(t *testing.T) {
 		if string(out) != `"`+mode+`"` {
 			t.Errorf("objek mode %s diterjemahkan menjadi %s, mau string kanonik %q", mode, out, mode)
 		}
-		if toolChoiceMemaksa(raw) {
+	}
+	// auto/none tidak memaksa dalam bentuk apa pun; required MEMAKSA
+	// (ronde 2 PR #54): model wajib memanggil tool, konsisten dengan
+	// cabang string toolChoiceMemaksa dan penerjemahan Anthropic
+	// any -> "required".
+	for _, mode := range []string{"auto", "none"} {
+		if toolChoiceMemaksa(json.RawMessage(`{"type":"` + mode + `"}`)) {
 			t.Errorf("toolChoiceMemaksa({type:%s}) = true, mau false (BE-18)", mode)
 		}
+	}
+	if !toolChoiceMemaksa(json.RawMessage(`{"type":"required"}`)) {
+		t.Error("toolChoiceMemaksa({type:required}) = false, mau true — konsisten dengan bentuk string required")
+	}
+	if !toolChoiceMemaksa(json.RawMessage(`"required"`)) {
+		t.Error("toolChoiceMemaksa(\"required\") = false, mau true")
 	}
 
 	// Pilihan tool bernama tetap memaksa, dalam kedua dialek.
@@ -56,11 +68,15 @@ func TestBE18ToolChoiceObjekModeDinormalkanDanTidakMemaksa(t *testing.T) {
 		}
 	}
 
-	// RequiredCapabilities: objek mode tidak menuntut CapTools;
-	// pilihan bernama menuntutnya.
+	// RequiredCapabilities: mode auto/none tidak menuntut CapTools;
+	// required dan pilihan bernama menuntutnya.
 	reqMode := &providers.ChatRequest{ToolChoice: json.RawMessage(`{"type":"none"}`)}
 	if caps := RequiredCapabilities(reqMode); containsStr(caps, upstream.CapTools) {
 		t.Errorf("RequiredCapabilities({type:none}) memuat CapTools: %v (BE-18)", caps)
+	}
+	reqWajib := &providers.ChatRequest{ToolChoice: json.RawMessage(`{"type":"required"}`)}
+	if caps := RequiredCapabilities(reqWajib); !containsStr(caps, upstream.CapTools) {
+		t.Errorf("RequiredCapabilities({type:required}) tidak memuat CapTools: %v", caps)
 	}
 	reqPaksa := &providers.ChatRequest{ToolChoice: json.RawMessage(`{"type":"function","name":"cuaca"}`)}
 	if caps := RequiredCapabilities(reqPaksa); !containsStr(caps, upstream.CapTools) {

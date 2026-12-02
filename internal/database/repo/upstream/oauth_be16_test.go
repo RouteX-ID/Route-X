@@ -94,3 +94,71 @@ func TestBE16ExchangeUlangKapitalBerbedaTidakMembelahAkun(t *testing.T) {
 		t.Errorf("jumlah kredensial = %d, mau 1", len(creds))
 	}
 }
+
+// Ronde 2 PR #54: baris sesi WARISAN yang sudah telanjur tersimpan
+// ber-email kapital campuran (dari sebelum normalisasi B-1414) tidak
+// boleh melahirkan sesi kedua saat exchange berikutnya tiba berhuruf
+// kecil — kunci konflik upsert adalah teks persis, jadi baris lama
+// harus dinormalkan dulu di dalam SimpanHasilExchange.
+func TestBE16BarisWarisanKapitalTidakMembelahSesi(t *testing.T) {
+	if testing.Short() {
+		t.Skip("butuh PostgreSQL")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+
+	pool := newTestPool(ctx, t)
+	cipher := testCipher(t, 0x0C)
+	oauthRepo, err := NewOAuthRepo(pool, cipher)
+	if err != nil {
+		t.Fatalf("NewOAuthRepo: %v", err)
+	}
+	provider := seedProvider(ctx, t, pool, "be16-warisan")
+	kedaluwarsa := time.Now().Add(time.Hour)
+
+	cred1, meta1, err := oauthRepo.SimpanHasilExchange(ctx, SimpanHasilExchangeParams{
+		ProviderID:   provider.ID,
+		Label:        "oauth:pemilik@contoh.test",
+		AccountEmail: "pemilik@contoh.test",
+		AccountName:  "Pemilik",
+		AccessToken:  security.Secret("akses-warisan-pertama"),
+		RefreshToken: security.Secret("refresh-warisan"),
+		ExpiresAt:    kedaluwarsa,
+	})
+	if err != nil {
+		t.Fatalf("SimpanHasilExchange pertama: %v", err)
+	}
+
+	// Simulasi baris warisan: kapital campuran tertulis langsung.
+	if _, err := pool.Exec(ctx,
+		`update provider_oauth_sessions set account_email = 'Pemilik@Contoh.test' where id = $1`,
+		meta1.ID); err != nil {
+		t.Fatalf("menulis baris warisan: %v", err)
+	}
+
+	cred2, meta2, err := oauthRepo.SimpanHasilExchange(ctx, SimpanHasilExchangeParams{
+		ProviderID:   provider.ID,
+		Label:        "oauth:pemilik@contoh.test",
+		AccountEmail: "pemilik@contoh.test",
+		AccountName:  "Pemilik",
+		AccessToken:  security.Secret("akses-warisan-kedua"),
+		RefreshToken: security.Secret("refresh-warisan"),
+		ExpiresAt:    kedaluwarsa,
+	})
+	if err != nil {
+		t.Fatalf("SimpanHasilExchange kedua: %v", err)
+	}
+	if cred2 != cred1 || meta2.ID != meta1.ID {
+		t.Errorf("akun terbelah oleh baris warisan: cred %s vs %s, sesi %s vs %s", cred1, cred2, meta1.ID, meta2.ID)
+	}
+	sessions, err := oauthRepo.ListSessionsByProviderID(ctx, provider.ID)
+	if err != nil {
+		t.Fatalf("ListSessionsByProviderID: %v", err)
+	}
+	if len(sessions) != 1 {
+		t.Fatalf("jumlah sesi = %d, mau tepat 1", len(sessions))
+	}
+	if sessions[0].AccountEmail != "pemilik@contoh.test" {
+		t.Errorf("email sesi tersimpan = %q, mau kanonik huruf kecil", sessions[0].AccountEmail)
+	}
+}

@@ -117,12 +117,14 @@ func (h *Handlers) exchangeOAuthCode(w http.ResponseWriter, r *http.Request) {
 			"Penyedia OAuth tidak mengembalikan email akun yang terverifikasi; sesi tidak dibuat, silakan coba lagi", nil)
 		return
 	}
-	// BE-16: email dinormalkan huruf kecil sebelum menjadi label.
-	// Identitas akun yang sama bisa tiba dengan kapitalisasi berbeda
-	// antar-exchange (operator mengetiknya, atau IdP mengubahnya);
-	// label mentah membuat upsert melewatkan baris lama dan membelah
-	// satu akun menjadi dua kredensial/sesi.
-	label := "oauth:" + strings.ToLower(strings.TrimSpace(email))
+	// BE-16 (diperluas ronde 2 PR #54): email dinormalkan SEKALI di
+	// sini — label, catatan audit, dan DTO jawaban semuanya memakai
+	// bentuk kanonik yang sama. Identitas akun yang sama bisa tiba
+	// dengan kapitalisasi berbeda antar-exchange (operator
+	// mengetiknya, atau IdP mengubahnya); bentuk mentah yang lolos ke
+	// label/audit membuat satu akun tampil sebagai dua identitas.
+	email = strings.ToLower(strings.TrimSpace(email))
+	label := "oauth:" + email
 	expiresAt := time.Now().Add(time.Duration(tokenRes.ExpiresIn) * time.Second)
 
 	// Simpan kredensial + sesi + sinkronisasi provider dalam SATU

@@ -33,8 +33,8 @@ export const ID_REGION_HASIL_PERMINTAAN = 'hasil-permintaan';
 
 const TABS: Array<{ id: RequestTabFilter; label: string }> = [
   { id: 'all', label: 'Semua Permintaan' },
-  { id: 'success', label: 'Sukses (2xx)' },
-  { id: 'errors', label: 'Galat (4xx/5xx)' },
+  { id: 'success', label: 'Sukses' },
+  { id: 'errors', label: 'Galat' },
 ];
 
 

@@ -593,6 +593,18 @@ func (r *OAuthRepo) SimpanHasilExchange(ctx context.Context, p SimpanHasilExchan
 		for _, s := range sessions {
 			if strings.EqualFold(s.AccountEmail, p.AccountEmail) {
 				credID = s.CredentialID
+				if s.AccountEmail != p.AccountEmail {
+					// Baris sesi WARISAN ber-email kapital campuran
+					// (PR #54 ronde 2): kunci konflik UpsertSession
+					// adalah teks persis, jadi tanpa normalisasi baris
+					// ini upsert di bawah menyisipkan sesi KEDUA untuk
+					// akun yang sama. Samakan dulu ke bentuk kanonik.
+					if _, err := r.q.Exec(ctx,
+						`update provider_oauth_sessions set account_email = $2 where id = $1`,
+						s.ID, p.AccountEmail); err != nil {
+						return "", nil, err
+					}
+				}
 				break
 			}
 		}
