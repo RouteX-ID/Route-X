@@ -518,7 +518,7 @@ func (g *Guard) AnggaranModelHabis(ctx context.Context, modelID string) bool {
 	if g == nil || g.budgets == nil || modelID == "" {
 		return false
 	}
-	v := g.budgets.Check(ctx, []policy.Target{{Scope: policy.ScopeModel, ID: modelID}})
+	v := g.budgets.CheckTarget(ctx, policy.Target{Scope: policy.ScopeModel, ID: modelID})
 	if len(v.Alerts) > 0 {
 		g.budgets.Announce(ctx, v.Alerts)
 	}
@@ -666,7 +666,7 @@ func (g *Guard) ProviderAnggaranHabis(ctx context.Context, providerID string) bo
 	if g == nil || g.budgets == nil || providerID == "" {
 		return false
 	}
-	v := g.budgets.Check(ctx, []policy.Target{{Scope: policy.ScopeProvider, ID: providerID}})
+	v := g.budgets.CheckTarget(ctx, policy.Target{Scope: policy.ScopeProvider, ID: providerID})
 	if len(v.Alerts) > 0 {
 		g.budgets.Announce(ctx, v.Alerts)
 	}
@@ -936,34 +936,10 @@ func (g *Guard) PeriksaKolomProvider(ctx context.Context, cand *upstream.RouteCa
 }
 
 func (g *Guard) periksaKolomProviderSegar(ctx context.Context, cand *upstream.RouteCandidate) *providers.Error {
-	if cand.RateLimitRPM != nil && *cand.RateLimitRPM > 0 {
-		d := g.limiter.AllowScopes(ctx, []apikey.ScopeLimits{{
-			Scope:  cakupanKolomProvider,
-			ID:     cand.ProviderID,
-			Limits: apikey.Limits{RPM: *cand.RateLimitRPM},
-		}})
-		if !d.Allowed {
-			g.logger.InfoContext(ctx, "kandidat dilewati karena kolom rate_limit_rpm provider",
-				"provider", cand.ProviderName, "rpm", *cand.RateLimitRPM)
-			// B-1565: peristiwa untuk keputusan kolom — lihat
-			// periksaBatasProviderSegar.
-			g.pancarkanBatas(ctx, d.Scope, cand.ProviderID, d.Limit, map[string]any{
-				"scope":              d.Scope,
-				"limit":              d.Limit,
-				"limit_value":        d.LimitValue,
-				"retry_after_second": int64(d.RetryAfter / time.Second),
-				"provider_id":        cand.ProviderID,
-				"provider":           cand.ProviderName,
-			})
-			return &providers.Error{
-				Kind:       providers.ErrKindRateLimit,
-				Provider:   cand.ProviderName,
-				Message:    "batas laju (kolom provider) gateway ke provider ini sedang penuh",
-				Local:      true,
-				RetryAfter: d.RetryAfter,
-			}
-		}
-	}
+	// BE-22(b): peek TPM berjalan SEBELUM AllowScopes RPM. AllowScopes
+	// MENGONSUMSI slot RPM; urutan lama membakar satu slot pada setiap
+	// kandidat yang ternyata ditolak TPM — kandidat yang dilewati
+	// berkali-kali menguras kolom RPM-nya sendiri tanpa pernah dicoba.
 	if cand.RateLimitTPM != nil && *cand.RateLimitTPM > 0 {
 		d := g.limiter.TokensExceededScopes(ctx, []apikey.ScopeTokenLimits{{
 			Scope:  cakupanKolomProvider,
@@ -987,6 +963,34 @@ func (g *Guard) periksaKolomProviderSegar(ctx context.Context, cand *upstream.Ro
 				Kind:       providers.ErrKindRateLimit,
 				Provider:   cand.ProviderName,
 				Message:    "anggaran token per menit (kolom provider) ke provider ini sudah habis",
+				Local:      true,
+				RetryAfter: d.RetryAfter,
+			}
+		}
+	}
+	if cand.RateLimitRPM != nil && *cand.RateLimitRPM > 0 {
+		d := g.limiter.AllowScopes(ctx, []apikey.ScopeLimits{{
+			Scope:  cakupanKolomProvider,
+			ID:     cand.ProviderID,
+			Limits: apikey.Limits{RPM: *cand.RateLimitRPM},
+		}})
+		if !d.Allowed {
+			g.logger.InfoContext(ctx, "kandidat dilewati karena kolom rate_limit_rpm provider",
+				"provider", cand.ProviderName, "rpm", *cand.RateLimitRPM)
+			// B-1565: peristiwa untuk keputusan kolom — lihat
+			// periksaBatasProviderSegar.
+			g.pancarkanBatas(ctx, d.Scope, cand.ProviderID, d.Limit, map[string]any{
+				"scope":              d.Scope,
+				"limit":              d.Limit,
+				"limit_value":        d.LimitValue,
+				"retry_after_second": int64(d.RetryAfter / time.Second),
+				"provider_id":        cand.ProviderID,
+				"provider":           cand.ProviderName,
+			})
+			return &providers.Error{
+				Kind:       providers.ErrKindRateLimit,
+				Provider:   cand.ProviderName,
+				Message:    "batas laju (kolom provider) gateway ke provider ini sedang penuh",
 				Local:      true,
 				RetryAfter: d.RetryAfter,
 			}

@@ -203,6 +203,11 @@ func (e *Engine) Invalidate() {
 	}
 	e.mu.Lock()
 	e.dimuat = time.Time{}
+	// Cache negatif ikut dibersihkan (BE-21): Invalidate adalah tindakan
+	// operator yang eksplisit, sedangkan cache negatif hanya menahan
+	// percobaan ulang otomatis — tanpa ini, mutasi admin yang terjadi
+	// sesaat sesudah kegagalan muat diabaikan sampai jedaGagalMuat habis.
+	e.gagalMuat = time.Time{}
 	e.mu.Unlock()
 }
 

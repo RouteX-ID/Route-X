@@ -2147,7 +2147,7 @@ func (h *Handlers) toggleCredential(w http.ResponseWriter, r *http.Request) {
 	// yang tidak ditemukan / bukan milik provider ini dibiarkan
 	// jatuh ke jalur transaksi yang menjawab errornya seperti biasa.
 	if ada, err := h.credentialRepo.Get(ctx, credID); err == nil && ada != nil &&
-		ada.ProviderID == providerID && ada.Enabled == enabled {
+		strings.EqualFold(ada.ProviderID, providerID) && ada.Enabled == enabled {
 		_ = h.respond(w, r, http.StatusOK, toCredentialMetaDTO(ada))
 		return
 	}
@@ -2220,7 +2220,7 @@ func (h *Handlers) setCredentialEgressPool(w http.ResponseWriter, r *http.Reques
 		mapRepoError(w, r, err, "kredensial")
 		return
 	}
-	if cred.ProviderID != providerID {
+	if !strings.EqualFold(cred.ProviderID, providerID) {
 		// B-1516: ketidakcocokan pemilik dijawab 404 anti-bocor,
 		// bukan 403 — 403 membenarkan kredensial ini ADA di provider
 		// lain, sementara operasi saudara (sesi OAuth, detach
@@ -2711,7 +2711,7 @@ func (h *Handlers) detachProviderModel(w http.ResponseWriter, r *http.Request) {
 			mapRepoError(w, r, err, "pemetaan provider model")
 			return
 		}
-		if pm.ProviderID != providerID {
+		if !strings.EqualFold(pm.ProviderID, providerID) {
 			httpx.NotFound(w, r, "pemetaan tidak ditemukan pada provider ini")
 			return
 		}

@@ -117,7 +117,12 @@ func (h *Handlers) exchangeOAuthCode(w http.ResponseWriter, r *http.Request) {
 			"Penyedia OAuth tidak mengembalikan email akun yang terverifikasi; sesi tidak dibuat, silakan coba lagi", nil)
 		return
 	}
-	label := "oauth:" + email
+	// BE-16: email dinormalkan huruf kecil sebelum menjadi label.
+	// Identitas akun yang sama bisa tiba dengan kapitalisasi berbeda
+	// antar-exchange (operator mengetiknya, atau IdP mengubahnya);
+	// label mentah membuat upsert melewatkan baris lama dan membelah
+	// satu akun menjadi dua kredensial/sesi.
+	label := "oauth:" + strings.ToLower(strings.TrimSpace(email))
 	expiresAt := time.Now().Add(time.Duration(tokenRes.ExpiresIn) * time.Second)
 
 	// Simpan kredensial + sesi + sinkronisasi provider dalam SATU
@@ -277,7 +282,7 @@ func (h *Handlers) refreshOAuthSession(w http.ResponseWriter, r *http.Request) {
 			mapRepoError(w, r, err, "oauth_session")
 			return
 		}
-		if meta.ProviderID != providerID {
+		if !strings.EqualFold(meta.ProviderID, providerID) {
 			mapRepoError(w, r, repo.ErrNotFound, "oauth_session")
 			return
 		}
@@ -406,7 +411,7 @@ func (h *Handlers) pastikanSesiMilikProvider(w http.ResponseWriter, r *http.Requ
 		mapRepoError(w, r, err, "oauth_session")
 		return nil, false
 	}
-	if meta.ProviderID != providerID {
+	if !strings.EqualFold(meta.ProviderID, providerID) {
 		mapRepoError(w, r, repo.ErrNotFound, "oauth_session")
 		return nil, false
 	}

@@ -76,14 +76,21 @@ func (b *BudgetResetterJob) Run(ctx context.Context) error {
 		return repo.Err("mengambil anggaran kedaluwarsa", err)
 	}
 
+	// BE-24: kegagalan per-anggaran DIKEMBALIKAN sebagai error gabungan,
+	// bukan hanya dicatat lalu Run menjawab nil. Selama ini satu-satunya
+	// saksi kegagalan reset adalah baris log — pemanggil (penjadwal)
+	// membaca sukses penuh sementara anggaran yang gagal tetap
+	// kedaluwarsa dan pemakaian periode barunya tidak pernah dihitung.
+	var gagal []error
 	for _, bg := range expired {
 		if err := b.resetOne(ctx, bg, now); err != nil {
 			b.logger.WarnContext(ctx, "gagal memajukan periode anggaran",
 				"budget_id", bg.ID, "budget_name", bg.Name, "error", err)
+			gagal = append(gagal, err)
 		}
 	}
 
-	return nil
+	return errors.Join(gagal...)
 }
 
 // resetOne memajukan periode satu anggaran dan menghitung pemakaian riilnya.

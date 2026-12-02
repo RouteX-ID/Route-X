@@ -665,6 +665,30 @@ func (r *Repo) UpdateBudget(ctx context.Context, id string, p UpdateBudgetParams
 		setClauses = append(setClauses, fmt.Sprintf("enabled = $%d", len(args)))
 	}
 
+	if p.LimitUSD != nil || p.AlertThresholdPct != nil {
+		// BE-13: penanda peringatan yang sudah terpicu harus hidup lagi
+		// bila pagu/ambang baru membuat pemakaian saat ini kembali berada
+		// di bawahnya — tanpa ini, menaikkan limit_usd mematikan webhook
+		// budget.threshold/budget.exceeded secara permanen untuk sisa
+		// periode. Nilai efektif memakai nilai baru bila diubah, kolom
+		// lama bila tidak (ekspresi SET menilai baris pra-perbarui).
+		// Syarat mempertahankan alerted_at meniru ShouldAlertThreshold:
+		// pct > 0, spent*100 >= limit*pct, dan spent < limit.
+		var limitArg, pctArg any
+		if p.LimitUSD != nil {
+			limitArg = p.LimitUSD.String()
+		}
+		if p.AlertThresholdPct != nil {
+			pctArg = *p.AlertThresholdPct
+		}
+		args = append(args, limitArg, pctArg)
+		limitPos, pctPos := len(args)-1, len(args)
+		setClauses = append(setClauses,
+			fmt.Sprintf("exceeded_alerted_at = case when spent_usd < coalesce($%d::numeric, limit_usd) then null else exceeded_alerted_at end", limitPos),
+			fmt.Sprintf("alerted_at = case when coalesce($%d, alert_threshold_pct) > 0 and spent_usd * 100 >= coalesce($%d::numeric, limit_usd) * coalesce($%d, alert_threshold_pct) and spent_usd < coalesce($%d::numeric, limit_usd) then alerted_at else null end", pctPos, limitPos, pctPos, limitPos),
+		)
+	}
+
 	if len(setClauses) == 0 {
 		// B-354(ii): kontrak no_changes yang seragam (lihat
 		// ErrNoChanges di policy.go) — bukan lagi 200 idempoten.

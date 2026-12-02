@@ -247,7 +247,7 @@ describe('Requests Page — Modular Architecture & Integration Spec', () => {
       expect(mockListFn).toHaveBeenCalledWith({
         limit: 25,
         from: DARI_SEMUA_WAKTU,
-        status_class: '2xx',
+        status_class: 'success',
       });
     });
 
@@ -303,7 +303,7 @@ describe('Requests Page — Modular Architecture & Integration Spec', () => {
       expect(mockListFn).toHaveBeenCalledWith({
         limit: 25,
         from: DARI_SEMUA_WAKTU,
-        status_class: '2xx',
+        status_class: 'success',
       });
     });
   });

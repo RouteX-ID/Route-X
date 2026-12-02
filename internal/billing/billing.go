@@ -201,6 +201,12 @@ func NewEnforcer(source Source, logger *slog.Logger, opts ...Option) *Enforcer {
 func (e *Enforcer) Invalidate() {
 	e.mu.Lock()
 	e.dimuat = time.Time{}
+	// Cache negatif ikut dibersihkan (BE-21): Invalidate adalah tindakan
+	// operator yang eksplisit, sedangkan cache negatif hanya menahan
+	// percobaan ulang otomatis — tanpa ini, mutasi admin dan sapuan
+	// pengumuman anggaran yang terjadi sesaat sesudah kegagalan muat
+	// diabaikan sampai jedaGagalMuat habis.
+	e.gagalMuat = time.Time{}
 	e.mu.Unlock()
 }
 
@@ -242,6 +248,41 @@ func (e *Enforcer) Check(ctx context.Context, targets []policy.Target) Verdict {
 		}
 		for _, b := range e.perCakupan[t.Scope][t.ID] {
 			periksa(b)
+		}
+	}
+	return v
+}
+
+// CheckTarget memeriksa HANYA anggaran bercakupan persis target ini,
+// tanpa anggaran global dan tanpa cakupan lain (BE-19).
+//
+// Dipakai penyaringan kandidat (Guard.ProviderAnggaranHabis /
+// AnggaranModelHabis): pertanyaan di sana adalah "apakah anggaran
+// provider/model INI habis", bukan "apakah permintaan ini boleh lewat".
+// Memakai Check di sana mewarisi blokir global — anggaran global yang
+// habis menyisihkan SETIAP kandidat dan permintaan gagal 503
+// no_provider_for_model, padahal penolakan yang benar (402 dari
+// PeriksaAnggaran di gerbang utama) tidak pernah tercapai dan log
+// menyalahkan anggaran provider yang tidak bersalah.
+func (e *Enforcer) CheckTarget(ctx context.Context, target policy.Target) Verdict {
+	e.muat(ctx)
+
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+
+	var v Verdict
+	if target.Scope == policy.ScopeGlobal || target.ID == "" {
+		return v
+	}
+	for _, b := range e.perCakupan[target.Scope][target.ID] {
+		if b.ShouldAlertThreshold() || b.ShouldAlertExceeded() {
+			v.Alerts = append(v.Alerts, b)
+		}
+		if !b.Blocks() {
+			continue
+		}
+		if v.Budget == nil || b.LimitUSD-b.SpentUSD < v.Budget.LimitUSD-v.Budget.SpentUSD {
+			v.Blocked, v.Budget = true, b
 		}
 	}
 	return v

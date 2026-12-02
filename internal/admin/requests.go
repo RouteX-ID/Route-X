@@ -65,7 +65,12 @@ func (h *Handlers) listRequests(w http.ResponseWriter, r *http.Request) {
 	case "error", "errors":
 		filter.OnlyErrors = true
 	case "success":
-		filter.Status = "2xx"
+		// Bukan kelas "2xx" (BE-17): sukses berarti status < 400 DAN
+		// error_type kosong, definisi yang sama dengan agregat. Kelas
+		// 2xx saja meloloskan stream 200 yang terputus (error_type
+		// terisi) ke tab Sukses — baris yang sama juga muncul di tab
+		// Errors, sehingga satu baris terhitung di dua tab.
+		filter.OnlySuccess = true
 	case "2xx", "3xx", "4xx", "5xx":
 		filter.Status = kelas
 	default:
@@ -81,6 +86,7 @@ func (h *Handlers) listRequests(w http.ResponseWriter, r *http.Request) {
 		// Kode persis lebih spesifik daripada kelas: ia menang.
 		filter.Status = s
 		filter.OnlyErrors = false
+		filter.OnlySuccess = false
 	}
 
 	res, err := h.trafficRepo.List(ctx, filter, page)

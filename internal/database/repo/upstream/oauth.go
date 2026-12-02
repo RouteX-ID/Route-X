@@ -574,17 +574,39 @@ func (r *OAuthRepo) SimpanHasilExchange(ctx context.Context, p SimpanHasilExchan
 		sesudahPemenangBergeser: r.sesudahPemenangBergeser,
 		tertunda:                r.tertunda}
 
-	// Cari kredensial berlabel sama pada provider ini (semantik yang sama
-	// dengan pencarian handler versi lama).
+	// BE-16: email akun dikanonikkan huruf kecil di batas simpan ini.
+	// Kunci unik sesi adalah (provider_id, account_email) persis —
+	// kapitalisasi berbeda dari IdP yang sama akan membelah satu akun
+	// menjadi dua sesi/kredensial.
+	p.AccountEmail = strings.ToLower(strings.TrimSpace(p.AccountEmail))
+
+	// Cari kredensial yang sudah terikat ke akun ini. Pencarian LEWAT
+	// SESI diutamakan (BE-16): sesi mengikat email ke kredensial tanpa
+	// bergantung pada label, sehingga baris warisan berlabel kapital
+	// campuran tetap ditemukan. Label menjadi cadangan.
 	var credID string
-	existing, err := creds.List(ctx, p.ProviderID)
-	if err != nil {
-		return "", nil, err
+	if p.AccountEmail != "" {
+		sessions, err := r.ListSessionsByProviderID(ctx, p.ProviderID)
+		if err != nil {
+			return "", nil, err
+		}
+		for _, s := range sessions {
+			if strings.EqualFold(s.AccountEmail, p.AccountEmail) {
+				credID = s.CredentialID
+				break
+			}
+		}
 	}
-	for _, c := range existing {
-		if c.Label == p.Label {
-			credID = c.ID
-			break
+	if credID == "" {
+		existing, err := creds.List(ctx, p.ProviderID)
+		if err != nil {
+			return "", nil, err
+		}
+		for _, c := range existing {
+			if strings.EqualFold(c.Label, p.Label) {
+				credID = c.ID
+				break
+			}
 		}
 	}
 
