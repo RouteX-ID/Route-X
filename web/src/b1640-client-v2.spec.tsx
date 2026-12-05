@@ -158,7 +158,12 @@ vi.mock('./api/client', () => ({
       })),
       update: vi.fn(async () => KUNCI_PEMILIK),
       remove: vi.fn(async () => ({ status: 'ok' })),
-      getAllowed: vi.fn(async () => ({ model_ids: ['model-uji'], provider_ids: [] })),
+      // B-1744: getAllowed mengembalikan UUID model (kolom
+      // api_key_allowed_models.model_id bertipe UUID) — fixture
+      // memakai id model 'm-1', BUKAN slug 'model-uji'. Fixture lama
+      // yang mengembalikan slug menyamakan dua identitas itu dan
+      // menutupi bug perbandingan UUID-vs-slug di modal Ubah.
+      getAllowed: vi.fn(async () => ({ model_ids: ['m-1'], provider_ids: [] })),
       setAllowed: vi.fn(async () => KUNCI_PEMILIK),
     },
   },

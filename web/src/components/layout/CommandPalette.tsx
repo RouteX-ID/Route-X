@@ -9,6 +9,7 @@ import {
   GitFork,
   Code2,
   KeyRound,
+  Laptop,
   Coins,
   Sliders,
   ScrollText,
@@ -202,6 +203,19 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       icon: KeyRound,
       action: () => {
         onNavigate('/access/api-keys');
+        onClose();
+      },
+    },
+    {
+      // B-1748: rute /client sebelumnya tidak terdaftar di palet
+      // perintah — halaman hanya bisa dicapai lewat bilah sisi.
+      id: 'nav-client',
+      title: 'Client',
+      subtitle: 'Perangkat & aplikasi yang terhubung ke gateway beserta paket penyiapannya',
+      category: 'Navigasi',
+      icon: Laptop,
+      action: () => {
+        onNavigate('/client');
         onClose();
       },
     },

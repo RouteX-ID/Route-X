@@ -363,7 +363,12 @@ export const Client: React.FC = () => {
   const rawDipakai = kunciTerpilih?.raw || '';
   const kunciAktif = useMemo(() => keys.filter((k) => k.enabled), [keys]);
 
-  const perintahSatuBaris = `export ANTHROPIC_BASE_URL="${publicBaseURL}"\nexport OPENAI_API_BASE="${publicBaseURL}/v1"\nexport ROUTEX_API_KEY="${rawDipakai || '<KUNCI_API_ROUTEX>'}"`;
+  // B-1747: Ekspor Cepat memakai variabel yang benar-benar dibaca
+  // perkakas (ANTHROPIC_API_KEY / OPENAI_API_KEY) — variabel lama
+  // ROUTEX_API_KEY tidak dibaca perkakas mana pun. Satu-satunya
+  // sumber perintah: blok tampilan merender konstanta ini juga,
+  // agar yang terlihat selalu sama dengan yang disalin.
+  const perintahSatuBaris = `export ANTHROPIC_BASE_URL="${publicBaseURL}"\nexport ANTHROPIC_API_KEY="${rawDipakai || '<KUNCI_API_ROUTEX>'}"\nexport OPENAI_API_BASE="${publicBaseURL}/v1"\nexport OPENAI_API_KEY="${rawDipakai || '<KUNCI_API_ROUTEX>'}"`;
 
   // Pemilik: petakan owner_user_id ke pengguna; id kosong ATAU tak
   // ditemukan di daftar pengguna = kelompok "Tanpa Pemilik" (jujur,
@@ -415,9 +420,17 @@ export const Client: React.FC = () => {
   // --- Aksi kartu: Paket Penyiapan membuka lipatan wizard dan memilih
   // kunci itu sebagai kunci lama (alur B-1639 utuh).
   const bukaPaketSetup = (k: APIKey) => {
+    // B-1746: paket penyiapan hanya bermakna untuk kunci Aktif —
+    // kunci Nonaktif tidak ada di opsi Select (kunciAktif = enabled)
+    // sehingga memilihnya menampilkan fallback UUID mentah, dan
+    // kunci Kedaluwarsa sudah mati walau masih enabled.
+    if (statusKlien(k) !== 'Aktif') return;
     setWizardTerbuka(true);
     setModeKunci('lama');
     pilihKunciLama(k.id);
+    setTimeout(() => {
+      document.getElementById('wizard-klien')?.scrollIntoView({ behavior: 'smooth' });
+    }, 50);
   };
 
   // --- Aksi kartu: Cabut = DELETE permanen (satu-satunya aksi
@@ -484,9 +497,13 @@ export const Client: React.FC = () => {
       const raw = res.raw_key || '';
       setWizardTerbuka(true);
       setModeKunci('lama');
-      setIdKunciLama(k.id);
+      // B-1745: kunci yang terpilih untuk paket penyiapan adalah
+      // kunci BARU hasil putaran (res.key.id) — memakai id kunci lama
+      // (k.id, sudah dicabut) membuat Select jatuh ke fallback nilai
+      // tak terdaftar karena kunci tercabut tidak ada di kunciAktif.
+      setIdKunciLama(res.key?.id || '');
       setTempelRaw('');
-      setKunciTerpilih({ id: k.id, name: res.key?.name || k.name, raw });
+      setKunciTerpilih({ id: res.key?.id || '', name: res.key?.name || k.name, raw });
       toast.success(
         `Kunci klien "${k.name}" berhasil diputar. Salin nilai barunya dari paket penyiapan di atas — nilai itu tidak tampil lagi sesudah halaman ini ditutup.`,
         'Kunci Diputar',
@@ -852,15 +869,22 @@ export const Client: React.FC = () => {
         <div className="flex flex-wrap gap-2 pt-1">
           {status !== 'Dicabut' && (
             <>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="gap-1.5 min-h-[44px] sm:min-h-[36px]"
-                onClick={() => bukaPaketSetup(k)}
-              >
-                <FileCode className="w-3.5 h-3.5" />
-                Paket Penyiapan
-              </Button>
+              {/* B-1746: Paket Penyiapan hanya untuk kunci Aktif —
+                  pada Nonaktif/Kedaluwarsa tombol ini memicu fallback
+                  Select tak sah / menawarkan paket untuk kunci mati.
+                  Putar Kunci tetap tampil: rotasi adalah jalur
+                  menghidupkan kembali kredensial. */}
+              {status === 'Aktif' && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="gap-1.5 min-h-[44px] sm:min-h-[36px]"
+                  onClick={() => bukaPaketSetup(k)}
+                >
+                  <FileCode className="w-3.5 h-3.5" />
+                  Paket Penyiapan
+                </Button>
+              )}
               <Button
                 variant="ghost"
                 size="sm"
@@ -1144,8 +1168,7 @@ export const Client: React.FC = () => {
                 </p>
                 <div className="flex items-center gap-2 bg-bg-surface-2 border border-border p-2 rounded-lg">
                   <code className="text-[11px] font-mono text-accent-text flex-1 truncate select-all">
-                    export ANTHROPIC_BASE_URL="{publicBaseURL}" OPENAI_API_BASE="{publicBaseURL}/v1"{' '}
-                    ROUTEX_API_KEY="{rawDipakai || '<KUNCI_API>'}"
+                    {perintahSatuBaris}
                   </code>
                   <Button
                     variant="ghost"
@@ -1323,8 +1346,8 @@ export const Client: React.FC = () => {
                   {models.map((m) => (
                     <Checkbox
                       key={m.id}
-                      checked={modelTerpilih.includes(m.model_id)}
-                      onChange={(e) => toggleModel(m.model_id, e.target.checked)}
+                      checked={modelTerpilih.includes(m.id)}
+                      onChange={(e) => toggleModel(m.id, e.target.checked)}
                       label={<span className="text-xs text-text-secondary">{m.display_name}</span>}
                     />
                   ))}
