@@ -777,8 +777,25 @@ func toolChoiceMemaksa(raw json.RawMessage) bool {
 		return false
 	}
 	if t[0] == '{' {
-		// Bentuk objek selalu menunjuk satu tool tertentu.
-		return true
+		// Bentuk objek TIDAK selalu memaksa (BE-18): mode {"type":"auto"}
+		// dan {"type":"none"} bukan pemaksaan. Selebihnya konsisten
+		// dengan cabang string di bawah ("required" memaksa — model
+		// wajib memanggil tool): type required/function/custom, atau
+		// bentuk bernama (name / function.name).
+		var o struct {
+			Type     string `json:"type"`
+			Name     string `json:"name"`
+			Function *struct {
+				Name string `json:"name"`
+			} `json:"function"`
+		}
+		if json.Unmarshal(t, &o) != nil {
+			return false
+		}
+		if o.Type == "function" || o.Type == "custom" || o.Type == "required" || o.Name != "" {
+			return true
+		}
+		return o.Function != nil && o.Function.Name != ""
 	}
 	var s string
 	if json.Unmarshal(t, &s) == nil {

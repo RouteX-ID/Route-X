@@ -54,8 +54,8 @@ describe('RequestFilterBar — pola sakelar filter (B-876)', () => {
     expect(screen.queryByRole('tab')).not.toBeInTheDocument();
 
     const semua = screen.getByRole('button', { name: 'Filter Semua Permintaan' });
-    const sukses = screen.getByRole('button', { name: 'Filter Sukses (2xx)' });
-    const error = screen.getByRole('button', { name: 'Filter Galat (4xx/5xx)' });
+    const sukses = screen.getByRole('button', { name: 'Filter Sukses' });
+    const error = screen.getByRole('button', { name: 'Filter Galat' });
     expect(semua).toHaveAttribute('aria-pressed', 'true');
     expect(sukses).toHaveAttribute('aria-pressed', 'false');
     expect(error).toHaveAttribute('aria-pressed', 'false');
@@ -65,7 +65,7 @@ describe('RequestFilterBar — pola sakelar filter (B-876)', () => {
     }
 
     rerender(<RequestFilterBar {...propsDasar} activeTab="errors" />);
-    expect(screen.getByRole('button', { name: 'Filter Galat (4xx/5xx)' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'Filter Galat' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
@@ -78,7 +78,7 @@ describe('RequestFilterBar — pola sakelar filter (B-876)', () => {
   it('klik tombol filter tetap memanggil onTabChange', () => {
     const onTabChange = vi.fn();
     render(<RequestFilterBar {...propsDasar} onTabChange={onTabChange} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Filter Sukses (2xx)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Filter Sukses' }));
     expect(onTabChange).toHaveBeenCalledWith('success');
   });
 });

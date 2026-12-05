@@ -179,8 +179,8 @@ describe('Requests Page — Modular Architecture & Integration Spec', () => {
       screen.getByText('Telusuri riwayat permintaan yang melewati gateway beserta status, model, dan latensinya.')
     ).toBeInTheDocument();
     expect(screen.getByText('Semua Permintaan')).toBeInTheDocument();
-    expect(screen.getByText('Sukses (2xx)')).toBeInTheDocument();
-    expect(screen.getByText('Galat (4xx/5xx)')).toBeInTheDocument();
+    expect(screen.getByText('Sukses')).toBeInTheDocument();
+    expect(screen.getByText('Galat')).toBeInTheDocument();
 
     // Verifikasi baris request tampil di desktop & mobile
     expect(screen.getAllByText('req-uuid-2').length).toBeGreaterThan(0);
@@ -193,7 +193,7 @@ describe('Requests Page — Modular Architecture & Integration Spec', () => {
     await waitFor(() => {
       expect(screen.getAllByText('req-uuid-1').length).toBeGreaterThan(0);
     });
-    const tombolSukses = screen.getByRole('button', { name: 'Filter Sukses (2xx)' });
+    const tombolSukses = screen.getByRole('button', { name: 'Filter Sukses' });
     expect(tombolSukses).toHaveAttribute('aria-controls', ID_REGION_HASIL_PERMINTAAN);
     const region = document.getElementById(ID_REGION_HASIL_PERMINTAAN);
     expect(region).not.toBeNull();
@@ -241,18 +241,18 @@ describe('Requests Page — Modular Architecture & Integration Spec', () => {
       expect(mockListFn).toHaveBeenCalledWith({ limit: 25, from: DARI_SEMUA_WAKTU });
     });
 
-    // 1. Klik tab "Sukses (2xx)"
-    fireEvent.click(screen.getByText('Sukses (2xx)'));
+    // 1. Klik tab "Sukses"
+    fireEvent.click(screen.getByText('Sukses'));
     await waitFor(() => {
       expect(mockListFn).toHaveBeenCalledWith({
         limit: 25,
         from: DARI_SEMUA_WAKTU,
-        status_class: '2xx',
+        status_class: 'success',
       });
     });
 
-    // 2. Klik tab "Galat (4xx/5xx)"
-    fireEvent.click(screen.getByText('Galat (4xx/5xx)'));
+    // 2. Klik tab "Galat"
+    fireEvent.click(screen.getByText('Galat'));
     await waitFor(() => {
       expect(mockListFn).toHaveBeenCalledWith({
         limit: 25,
@@ -298,12 +298,12 @@ describe('Requests Page — Modular Architecture & Integration Spec', () => {
     // Pindah ke tab Sukses → filter kode yang bertentangan dibuang,
     // params berikutnya tanpa status_code (tab Sukses tidak lagi
     // menampilkan baris 500 secara diam-diam).
-    fireEvent.click(screen.getByText('Sukses (2xx)'));
+    fireEvent.click(screen.getByText('Sukses'));
     await waitFor(() => {
       expect(mockListFn).toHaveBeenCalledWith({
         limit: 25,
         from: DARI_SEMUA_WAKTU,
-        status_class: '2xx',
+        status_class: 'success',
       });
     });
   });

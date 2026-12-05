@@ -137,7 +137,12 @@ describe('B-1109: tab + opsi status HTTP berbahasa Indonesia', () => {
   it('tab "Error" dan keenam opsi Inggris hilang; padanan Indonesia tampil', () => {
     const src = baca('components/requests/RequestFilterBar.tsx');
     expect(src).not.toContain("label: 'Error (4xx/5xx)'");
-    expect(src).toContain("label: 'Galat (4xx/5xx)'");
+    // PR #54 ronde 2 (BE-17): label tab dipendekkan menjadi 'Galat' —
+    // filter galat kini berarti "ada galat tercatat" (termasuk stream
+    // 200 terputus), bukan kelas 4xx/5xx harfiah, jadi akhiran kelas
+    // pada label tidak lagi jujur. Aseri B-1109 diperbarui mengikuti
+    // perubahan semantik yang disengaja ini.
+    expect(src).toContain("label: 'Galat'");
     expect(src).not.toContain('400 Bad Request');
     expect(src).not.toContain('401 Unauthorized');
     expect(src).not.toContain('429 Rate Limited');
@@ -152,7 +157,9 @@ describe('B-1109: tab + opsi status HTTP berbahasa Indonesia', () => {
     expect(src).toContain("label: '504 Batas Waktu'");
     // Batas: "200 OK" dipertahankan (OK ada di daftar yang dipertahankan).
     expect(src).toContain("label: '200 OK'");
-    expect(src).toContain("label: 'Sukses (2xx)'");
+    // Idem: 'Sukses' tanpa akhiran (2xx) — definisi BE-17 adalah
+    // status < 400 dan tanpa galat tercatat.
+    expect(src).toContain("label: 'Sukses'");
   });
 
   it('render: tab Galat + opsi status Indonesia tampil', () => {
@@ -168,9 +175,9 @@ describe('B-1109: tab + opsi status HTTP berbahasa Indonesia', () => {
       />,
     );
     expect(
-      screen.getByRole('button', { name: 'Filter Galat (4xx/5xx)' }),
+      screen.getByRole('button', { name: 'Filter Galat' }),
     ).toBeInTheDocument();
-    expect(screen.queryByText('Error (4xx/5xx)')).not.toBeInTheDocument();
+    expect(screen.queryByText('Error')).not.toBeInTheDocument();
     // B-1649: filter status kini Select kustom proyek — opsi tampil di
     // listbox aplikasi sesudah pemicu diklik (bukan elemen option pada
     // select native yang selalu ada di DOM).

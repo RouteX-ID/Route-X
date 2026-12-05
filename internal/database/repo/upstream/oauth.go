@@ -574,17 +574,64 @@ func (r *OAuthRepo) SimpanHasilExchange(ctx context.Context, p SimpanHasilExchan
 		sesudahPemenangBergeser: r.sesudahPemenangBergeser,
 		tertunda:                r.tertunda}
 
-	// Cari kredensial berlabel sama pada provider ini (semantik yang sama
-	// dengan pencarian handler versi lama).
+	// BE-16: email akun dikanonikkan huruf kecil di batas simpan ini.
+	// Kunci unik sesi adalah (provider_id, account_email) persis —
+	// kapitalisasi berbeda dari IdP yang sama akan membelah satu akun
+	// menjadi dua sesi/kredensial.
+	p.AccountEmail = strings.ToLower(strings.TrimSpace(p.AccountEmail))
+
+	// Cari kredensial yang sudah terikat ke akun ini. Pencarian LEWAT
+	// SESI diutamakan (BE-16): sesi mengikat email ke kredensial tanpa
+	// bergantung pada label, sehingga baris warisan berlabel kapital
+	// campuran tetap ditemukan. Label menjadi cadangan.
 	var credID string
-	existing, err := creds.List(ctx, p.ProviderID)
-	if err != nil {
-		return "", nil, err
+	if p.AccountEmail != "" {
+		sessions, err := r.ListSessionsByProviderID(ctx, p.ProviderID)
+		if err != nil {
+			return "", nil, err
+		}
+		// Dua prioritas (PR #54 ronde 3): cocokkan persis dulu.
+		// Akun yang sudah terlanjur terbelah sebelum BE-16 punya
+		// DUA baris — warisan kapital dan kanonik huruf kecil — dan
+		// ListSessionsByProviderID mengurutkan created_at menaik,
+		// sehingga baris warisan selalu muncul lebih dulu. UPDATE
+		// normalisasi atas baris itu menabrak baris kanonik dan
+		// gagal permanen 23505; pencocokan persis menghindarinya.
+		for _, s := range sessions {
+			if s.AccountEmail == p.AccountEmail {
+				credID = s.CredentialID
+				break
+			}
+		}
+		if credID == "" {
+			for _, s := range sessions {
+				if strings.EqualFold(s.AccountEmail, p.AccountEmail) {
+					credID = s.CredentialID
+					// Baris sesi WARISAN ber-email kapital campuran
+					// (PR #54 ronde 2): kunci konflik UpsertSession
+					// adalah teks persis, jadi tanpa normalisasi baris
+					// ini upsert di bawah menyisipkan sesi KEDUA untuk
+					// akun yang sama. Samakan dulu ke bentuk kanonik.
+					if _, err := r.q.Exec(ctx,
+						`update provider_oauth_sessions set account_email = $2 where id = $1`,
+						s.ID, p.AccountEmail); err != nil {
+						return "", nil, repo.Err("menormalkan email sesi oauth warisan", err)
+					}
+					break
+				}
+			}
+		}
 	}
-	for _, c := range existing {
-		if c.Label == p.Label {
-			credID = c.ID
-			break
+	if credID == "" {
+		existing, err := creds.List(ctx, p.ProviderID)
+		if err != nil {
+			return "", nil, err
+		}
+		for _, c := range existing {
+			if strings.EqualFold(c.Label, p.Label) {
+				credID = c.ID
+				break
+			}
 		}
 	}
 

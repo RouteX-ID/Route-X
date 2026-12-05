@@ -63,6 +63,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -808,7 +809,14 @@ func uraiToolChoiceResponses(raw json.RawMessage, namespaces map[string]provider
 	case "allowed_tools":
 		return nil, tolakResponses("tool_choice allowed_tools tidak didukung")
 	case "auto", "none", "required":
-		return raw, nil // mode berbentuk objek: teruskan apa adanya
+		// Mode berbentuk objek DINORMALKAN ke string JSON kanoniknya
+		// (BE-18): meneruskan objek mentah {"type":"auto"} ke dialek
+		// chat membuat sebagian provider menolak seluruh permintaan
+		// (400 respons tidak valid) — dan sesudah normalisasi,
+		// RequiredCapabilities menilai mode ini persis seperti bentuk
+		// stringnya (auto/none tidak menuntut CapTools; required
+		// menuntutnya, konsisten dengan toolChoiceMemaksa).
+		return json.RawMessage(strconv.Quote(o.Type)), nil
 	default:
 		// Tipe objek lain berada di luar subset — DITOLAK eksplisit,
 		// bukan diteruskan mentah ke bentuk kanonik (B-1394).

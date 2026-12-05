@@ -210,7 +210,14 @@ describe('B-1640 (render): daftar klien terkelompok per pemilik', () => {
     expect(screen.getByText(/Belum ada pemakaian pada 24 jam terakhir/)).toBeInTheDocument();
     // Kunci lepas: akses penuh + belum pernah dipakai.
     expect(screen.getByText(/Akses penuh/)).toBeInTheDocument();
-    expect(screen.getByText(/Belum pernah/)).toBeInTheDocument();
+    // Dipertegas ke baris "Terakhir dipakai" (ronde 5 PR #54): pola
+    // /Belum pernah/ juga cocok dengan catatan dorman B-1644
+    // ("Belum pernah dipakai sejak dibuat N hari lalu.") yang muncul
+    // bila kunci lepas berusia > 30 hari — fixture ini dibuat
+    // 2 Nov 2026, jadi mulai 3 Des 2026 ada DUA kecocokan dan
+    // getByText melempar. Yang diuji di sini adalah baris pemakaian,
+    // bukan catatan dorman.
+    expect(screen.getByText(/Terakhir dipakai: Belum pernah/)).toBeInTheDocument();
     // Wizard tertutup secara bawaan.
     expect(screen.queryByText('Kunci Khusus Perangkat')).not.toBeInTheDocument();
   });

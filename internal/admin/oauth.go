@@ -104,7 +104,10 @@ func (h *Handlers) exchangeOAuthCode(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	email := tokenRes.AccountEmail
+	// BE-16 (ronde 3 PR #54): normalisasi SEBELUM cek kosong — email
+	// yang hanya berisi spasi terpotong menjadi "" dan harus ditolak
+	// di sini, bukan lolos menjadi label "oauth:" dan AccountEmail "".
+	email := strings.ToLower(strings.TrimSpace(tokenRes.AccountEmail))
 	if email == "" {
 		// B-267: sesi tanpa email terverifikasi TIDAK dibuat. Cadangan
 		// lama "google-account" adalah label bersama — akun kedua yang
@@ -117,6 +120,12 @@ func (h *Handlers) exchangeOAuthCode(w http.ResponseWriter, r *http.Request) {
 			"Penyedia OAuth tidak mengembalikan email akun yang terverifikasi; sesi tidak dibuat, silakan coba lagi", nil)
 		return
 	}
+	// BE-16 (diperluas ronde 2 PR #54): email dinormalkan SEKALI di
+	// sini — label, catatan audit, dan DTO jawaban semuanya memakai
+	// bentuk kanonik yang sama. Identitas akun yang sama bisa tiba
+	// dengan kapitalisasi berbeda antar-exchange (operator
+	// mengetiknya, atau IdP mengubahnya); bentuk mentah yang lolos ke
+	// label/audit membuat satu akun tampil sebagai dua identitas.
 	label := "oauth:" + email
 	expiresAt := time.Now().Add(time.Duration(tokenRes.ExpiresIn) * time.Second)
 
@@ -277,7 +286,7 @@ func (h *Handlers) refreshOAuthSession(w http.ResponseWriter, r *http.Request) {
 			mapRepoError(w, r, err, "oauth_session")
 			return
 		}
-		if meta.ProviderID != providerID {
+		if !strings.EqualFold(meta.ProviderID, providerID) {
 			mapRepoError(w, r, repo.ErrNotFound, "oauth_session")
 			return
 		}
@@ -406,7 +415,7 @@ func (h *Handlers) pastikanSesiMilikProvider(w http.ResponseWriter, r *http.Requ
 		mapRepoError(w, r, err, "oauth_session")
 		return nil, false
 	}
-	if meta.ProviderID != providerID {
+	if !strings.EqualFold(meta.ProviderID, providerID) {
 		mapRepoError(w, r, repo.ErrNotFound, "oauth_session")
 		return nil, false
 	}

@@ -62,6 +62,15 @@ type Filter struct {
 	// Definisi yang sama dipakai agregasi di stats.go dan rollup.go.
 	OnlyErrors bool
 
+	// OnlySuccess adalah cermin OnlyErrors: membatasi ke request yang
+	// BENAR-BENAR berhasil — status_code < 400 DAN error_type kosong
+	// (BE-17). Kelas Status "2xx" saja tidak cukup: aliran streaming yang
+	// terputus sesudah status terkunci tercatat 200 dengan error_type
+	// terisi, dan baris seperti itu dulu muncul di tab Sukses DAN tab
+	// Errors sekaligus. Definisi ini sama persis dengan agregasi
+	// stats.go/rollup.go, sehingga angka tab dan angka agregat cocok.
+	OnlySuccess bool
+
 	// Search mencocokkan request_id, nama model yang diminta, atau nama provider.
 	Search string
 
@@ -122,10 +131,21 @@ func decodeCursor(s string) (cursor, error) {
 			return cursor{}, ErrInvalidCursor
 		}
 	case SortLatency, SortTokens:
-		if _, err := strconv.ParseInt(c.Value, 10, 64); err != nil {
+		// Kolomnya integer 32-bit (latency_ms/total_tokens int4): nilai
+		// di luar rentang itu lolos ParseInt-64 lalu meledak sebagai
+		// 22003 di cast kursor (BE-23) — tolak di sini sebagai kursor
+		// tidak sah (400), bukan 500.
+		if _, err := strconv.ParseInt(c.Value, 10, 32); err != nil {
 			return cursor{}, ErrInvalidCursor
 		}
 	case SortCost:
+		// ParseFloat menerima "NaN"/"+Inf"/"-Inf" dan pemisah grup "_"
+		// (aturan literal Go) — tidak satu pun sah sebagai nilai kolom
+		// numeric dan semuanya meledak di cast (BE-23). Batasi ke bentuk
+		// desimal polos yang benar-benar diterbitkan sortValueOf.
+		if !desimalKursorSah(c.Value) {
+			return cursor{}, ErrInvalidCursor
+		}
 		if _, err := strconv.ParseFloat(c.Value, 64); err != nil {
 			return cursor{}, ErrInvalidCursor
 		}
@@ -133,6 +153,39 @@ func decodeCursor(s string) (cursor, error) {
 		return cursor{}, ErrInvalidCursor
 	}
 	return c, nil
+}
+
+// desimalKursorSah melaporkan apakah s berbentuk desimal polos:
+// tanda minus opsional, digit, dan paling banyak satu titik desimal.
+// Bentuk inilah yang diterbitkan sortValueOf untuk SortCost
+// ("%d.%08d"); apa pun di luarnya — "NaN", "Inf", "1_000", "1e5" —
+// bukan nilai yang pernah diterbitkan server dan ditolak sebagai
+// kursor tidak sah (BE-23).
+func desimalKursorSah(s string) bool {
+	if s == "" {
+		return false
+	}
+	if s[0] == '-' {
+		s = s[1:]
+	}
+	if s == "" {
+		return false
+	}
+	titik, digit := 0, 0
+	for i := 0; i < len(s); i++ {
+		switch {
+		case s[i] == '.':
+			titik++
+			if titik > 1 {
+				return false
+			}
+		case s[i] >= '0' && s[i] <= '9':
+			digit++
+		default:
+			return false
+		}
+	}
+	return digit > 0
 }
 
 // validUUID melaporkan apakah s berbentuk UUID kanonik 8-4-4-4-12.
@@ -255,6 +308,9 @@ func (r *Repo) List(ctx context.Context, f Filter, p repo.Page) (Result, error) 
 	}
 	if f.OnlyErrors {
 		conds = append(conds, "(status_code >= 400 or error_type is not null)")
+	}
+	if f.OnlySuccess {
+		conds = append(conds, "(status_code < 400 and error_type is null)")
 	}
 	if f.Status != "" {
 		switch strings.ToLower(f.Status) {

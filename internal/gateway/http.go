@@ -504,6 +504,15 @@ func (h *Handlers) siapkanChatParsed(w http.ResponseWriter, r *http.Request, req
 					}
 					h.logger.InfoContext(r.Context(), "melewati Tier 1 combo karena context window tidak mencukupi, langsung ke fallback tier",
 						"tier", tier.Tier, "tier1_model", model.ModelID, "fallback_model", tModel.ModelID, "tokens", rreq.Tokens.InputTokens)
+					// BE-22(a): kenaikan kuota model Tier 1 dari
+					// kebijakan() dikembalikan di sini — model Tier 1
+					// tidak jadi melayani, dan tanpa refund slotnya
+					// bocor pada setiap bypass (pola refund B-294 yang
+					// sama untuk tier yang dibuang). Context yang
+					// dipakai adalah r.Context() SAAT INI, yang masih
+					// membawa tanda Tier 1 dari kebijakan (B-363),
+					// sebelum ditimpa ctxTier di bawah.
+					h.guard.KembalikanKuotaModel(r.Context(), model.ID)
 					// B-422: tanam ctxTier ke request, sejajar kebijakan()
 					// yang melakukan *r = *r.WithContext(ctxModel) untuk
 					// model utama. Tanpa ini tanda kuota model tier tak
@@ -884,6 +893,17 @@ func pemakaianCacheHIT(req *providers.ChatRequest, entry *responsecache.Entry) p
 func kandidatCacheHIT(pr *persiapan, entry *responsecache.Entry) *upstream.RouteCandidate {
 	if entry == nil || entry.ProviderID == "" {
 		return nil
+	}
+	// BE-20: daftar yang benar-benar dieksekusi adalah plan.Candidates
+	// (hasil PlanFromRule atas kandidat tersaring), BUKAN
+	// decision.Candidates mentah. Combo dan fallback tier menyusun
+	// kandidatnya di plan; memindai decision saja membuat HIT dari
+	// jalur itu jatuh ke kandidat sintetis yang kehilangan
+	// ProviderName/ProviderModelID/RateLimitTPM.
+	for _, c := range pr.plan.Candidates {
+		if c != nil && c.ProviderID == entry.ProviderID {
+			return c
+		}
 	}
 	for _, c := range pr.decision.Candidates {
 		if c != nil && c.ProviderID == entry.ProviderID {
@@ -1859,7 +1879,8 @@ func (h *Handlers) siapkanTierFallback(ctx context.Context, tierModelName string
 		}
 	}
 
-	saring, ok := h.saringKandidatTier2(ctx, cands, p, stream)
+	saring, ok := h.saringKandidatTier2(ctx, cands, p, stream,
+		slices.Contains(RequiredCapabilities(pr.req), upstream.CapTools))
 	if !ok || len(saring) == 0 {
 		batalkanTier()
 		h.logger.WarnContext(ctx, "tidak ada kandidat fallback yang lolos penyaringan provider", "target_model", tierModelName)
@@ -1886,12 +1907,21 @@ func (h *Handlers) siapkanTierFallback(ctx context.Context, tierModelName string
 // tier1 di kandidat(): larangan provider dari penyaring konten dan pembatasan
 // provider pada API key — tanpa akses writer. Gagal-tertutup: error pemeriksaan
 // membatalkan tier2 (ok false), bukan meloloskannya.
-func (h *Handlers) saringKandidatTier2(ctx context.Context, cands []*upstream.RouteCandidate, p *apikey.Principal, stream bool) ([]*upstream.RouteCandidate, bool) {
+//
+// perluTools menuntut kandidat pendukung tool (BE-22c): kandidat Tier 1
+// tersaring kemampuan oleh router (RequiredCapabilities), tetapi kandidat
+// tier fallback diambil mentah dari RouteCandidates — tanpa saringan ini
+// permintaan ber-tool jatuh ke model yang tidak mendukung tool dan gagal
+// 400 dari upstream di tengah fallback.
+func (h *Handlers) saringKandidatTier2(ctx context.Context, cands []*upstream.RouteCandidate, p *apikey.Principal, stream, perluTools bool) ([]*upstream.RouteCandidate, bool) {
 	periksaKey := h.restrict != nil && p.ID() != ""
 	diingat := make(map[string]bool, len(cands))
 	out := make([]*upstream.RouteCandidate, 0, len(cands))
 	for _, c := range cands {
 		if stream && !c.SupportsStreaming {
+			continue
+		}
+		if perluTools && !c.SupportsTools {
 			continue
 		}
 		boleh, ada := diingat[c.ProviderID]
@@ -2053,7 +2083,8 @@ func (h *Handlers) cobaTierFallbackEmbeddings(ctx context.Context, tier ComboTie
 			return nil, nil, nil
 		}
 	}
-	saring, ok := h.saringKandidatTier2(ctx, cands, p, false)
+	// Embeddings tidak pernah menuntut kemampuan tool: perluTools false.
+	saring, ok := h.saringKandidatTier2(ctx, cands, p, false, false)
 	if !ok || len(saring) == 0 {
 		batalkanTier()
 		h.logger.WarnContext(ctx, "tidak ada kandidat fallback embeddings yang lolos penyaringan provider", "target_model", tier.Model)

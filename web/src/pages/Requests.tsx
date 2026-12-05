@@ -113,7 +113,10 @@ export const Requests: React.FC = () => {
       const params: Record<string, string | number> = { limit: 25 };
       if (cursor) params.cursor = cursor;
       if (activeTab === 'errors') params.status_class = 'error';
-      if (activeTab === 'success') params.status_class = '2xx';
+      // BE-17: 'success', bukan '2xx' — kelas 2xx meloloskan stream 200
+      // yang terputus (error_type terisi) ke tab Sukses; 'success' di
+      // backend berarti status < 400 DAN error_type kosong.
+      if (activeTab === 'success') params.status_class = 'success';
       if (search) params.search = search;
       // provider_id adalah filter kanonis backend; nilai dropdown kini ID
       // provider operator, bukan slug vendor (audit3 V-FJ-03).

@@ -1309,122 +1309,114 @@ func (h *Handlers) updateUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if namaBerubah {
-		_, err := h.usersRepo.UpdateProfile(ctx, id, identity.ProfileUpdate{
-			DisplayName: namaTulis,
-		})
-		if err != nil {
-			mapRepoError(w, r, err, "pengguna")
-			return
+	// BE-14: SELURUH mutasi berjalan dalam SATU transaksi berkunci
+	// advisory. Urutan lama menjalankan nama, peran, dan status sebagai
+	// langkah terpisah (nama langsung ter-commit; peran turun dan status
+	// non-aktif masing-masing transaksinya sendiri), sehingga penolakan
+	// penjaga admin-terakhir (409) di langkah peran/status meninggalkan
+	// perubahan nama yang sudah terlanjur tersimpan — dan karena audit
+	// hanya ditulis di akhir, perubahan itu terjadi TANPA jejak audit.
+	// Kini penolakan menggulung semuanya: jawaban 409 berarti nol
+	// perubahan tersimpan, dan jawaban 200 berarti semuanya tersimpan.
+	sebabTerakhir := ""
+	labelGagal := "pengguna"
+	err = repo.InTx(ctx, h.pool, func(q repo.Querier) error {
+		if err := kunciPenjagaAdminTx(ctx, q); err != nil {
+			return err
 		}
-	}
+		users := identity.NewUsers(q)
 
-	// Perubahan peran (B-102): "admin" menaikkan, "user" menurunkan. Field
-	// absen (nil) berarti peran tidak disentuh — berbeda dari pembuatan,
-	// ketiadaan field di sini tidak boleh menafsirkan apa pun. Nilai peran
-	// dan penolakan turun-peran-sendiri sudah divalidasi di muka (B-194);
-	// target di sini adalah bacaan awal yang sama.
-	if peranBaru != nil {
-		isAdmin := *peranBaru
-		if target.IsAdmin != isAdmin {
-			if isAdmin {
-				if _, err := h.usersRepo.SetAdmin(ctx, id, true); err != nil {
-					mapRepoError(w, r, err, "peran pengguna")
-					return
+		if namaBerubah {
+			if _, err := users.UpdateProfile(ctx, id, identity.ProfileUpdate{
+				DisplayName: namaTulis,
+			}); err != nil {
+				return err
+			}
+		}
+
+		// Perubahan peran (B-102): "admin" menaikkan, "user" menurunkan.
+		// Field absen (nil) berarti peran tidak disentuh — berbeda dari
+		// pembuatan, ketiadaan field di sini tidak boleh menafsirkan apa
+		// pun. Nilai peran dan penolakan turun-peran-sendiri sudah
+		// divalidasi di muka (B-194).
+		if peranBerubah {
+			labelGagal = "peran pengguna"
+			if *peranBaru {
+				if _, err := users.SetAdmin(ctx, id, true); err != nil {
+					return err
 				}
 			} else {
-				// Menurunkan ADMIN AKTIF TERAKHIR DITOLAK (lockout total),
-				// dengan pola transaksi berkunci advisory yang sama seperti
-				// penonaktifan/penghapusan di bawah.
-				err := repo.InTx(ctx, h.pool, func(q repo.Querier) error {
-					if err := kunciPenjagaAdminTx(ctx, q); err != nil {
-						return err
-					}
-					users := identity.NewUsers(q)
-					targetTx, err := users.GetByID(ctx, id)
-					if err != nil {
-						return err
-					}
-					if !targetTx.IsAdmin {
-						return nil
-					}
-					if targetTx.Status == identity.UserStatusActive {
+				// Menurunkan ADMIN AKTIF TERAKHIR DITOLAK (lockout
+				// total). Target dibaca segar di dalam transaksi:
+				// pemeriksaan tetap FAIL-CLOSED (audit F5) — kegagalan
+				// query membatalkan seluruh mutasi.
+				segar, err := users.GetByID(ctx, id)
+				if err != nil {
+					return err
+				}
+				if segar.IsAdmin {
+					if segar.Status == identity.UserStatusActive {
 						jumlah, err := users.CountActiveAdmins(ctx)
 						if err != nil {
 							return err
 						}
 						if jumlah <= 1 {
+							sebabTerakhir = "peran"
 							return errAdminAktifTerakhir
 						}
 					}
-					_, err = users.SetAdmin(ctx, id, false)
-					return err
-				})
-				if errors.Is(err, errAdminAktifTerakhir) {
-					httpx.WriteError(w, r, http.StatusConflict, httpx.ErrTypeInvalidRequest, "last_admin_forbidden", "pengguna ini admin aktif terakhir; buat admin lain dulu sebelum menurunkan perannya")
-					return
-				}
-				if err != nil {
-					mapRepoError(w, r, err, "peran pengguna")
-					return
+					if _, err := users.SetAdmin(ctx, id, false); err != nil {
+						return err
+					}
 				}
 			}
 		}
-	}
 
-	if statusBerubah {
-		if identity.UserStatus(req.Status) != identity.UserStatusActive {
-			// (Penolakan non-aktif akun sendiri sudah divalidasi di muka, B-194.)
-			// Menonaktifkan admin aktif TERAKHIR DITOLAK: mencegah lockout sistem.
-			// Pemeriksaan dan mutasinya berjalan dalam SATU transaksi berkunci
-			// advisory (lihat kunciPenjagaAdmin): pola periksa-lalu-tulis tanpa
-			// kunci bisa dilewati dua penonaktifan bersamaan (audit3 V-AU-10).
-			// Pemeriksaan tetap FAIL-CLOSED (audit F5): kegagalan query di
-			// dalam transaksi membatalkan mutasi.
-			//
-			// Penolakan hanya berlaku bila TARGET saat ini benar-benar aktif:
-			// menonaktifkan akun yang sudah nonaktif tidak mengurangi jumlah
-			// admin aktif dan tidak perlu ditolak.
-			err := repo.InTx(ctx, h.pool, func(q repo.Querier) error {
-				if err := kunciPenjagaAdminTx(ctx, q); err != nil {
-					return err
-				}
-				users := identity.NewUsers(q)
-				target, err := users.GetByID(ctx, id)
+		if statusBerubah {
+			labelGagal = "status pengguna"
+			if identity.UserStatus(req.Status) != identity.UserStatusActive {
+				// (Penolakan non-aktif akun sendiri sudah divalidasi di
+				// muka, B-194.) Menonaktifkan admin aktif TERAKHIR
+				// DITOLAK: mencegah lockout sistem. Yang dijaga adalah
+				// jumlah ADMIN aktif (B-102): menonaktifkan pengguna
+				// biasa tidak mengurangi admin sama sekali. Bacaan
+				// segar di sini sudah mencerminkan perubahan peran di
+				// atas dalam transaksi yang sama — pengguna yang baru
+				// diturunkan perannya memang bukan admin lagi, dan
+				// penjaga penurunannya sendiri sudah menolak bila ia
+				// admin aktif terakhir.
+				segar, err := users.GetByID(ctx, id)
 				if err != nil {
 					return err
 				}
-				// Yang dijaga adalah jumlah ADMIN aktif (B-102): menonaktifkan
-				// pengguna biasa tidak mengurangi admin sama sekali, dan
-				// pengguna biasa yang aktif tidak ikut menghitung sebagai
-				// "admin lain" yang menjaga invariansi.
-				if target.IsAdmin && target.Status == identity.UserStatusActive {
+				if segar.IsAdmin && segar.Status == identity.UserStatusActive {
 					jumlah, err := users.CountActiveAdmins(ctx)
 					if err != nil {
 						return err
 					}
 					if jumlah <= 1 {
+						sebabTerakhir = "status"
 						return errAdminAktifTerakhir
 					}
 				}
-				_, err = users.SetStatus(ctx, id, identity.UserStatus(req.Status))
+			}
+			if _, err := users.SetStatus(ctx, id, identity.UserStatus(req.Status)); err != nil {
 				return err
-			})
-			if errors.Is(err, errAdminAktifTerakhir) {
-				httpx.WriteError(w, r, http.StatusConflict, httpx.ErrTypeInvalidRequest, "last_admin_forbidden", "pengguna ini admin aktif terakhir; buat admin lain dulu sebelum menonaktifkannya")
-				return
-			}
-			if err != nil {
-				mapRepoError(w, r, err, "status pengguna")
-				return
-			}
-		} else {
-			_, err := h.usersRepo.SetStatus(ctx, id, identity.UserStatus(req.Status))
-			if err != nil {
-				mapRepoError(w, r, err, "status pengguna")
-				return
 			}
 		}
+		return nil
+	})
+	if errors.Is(err, errAdminAktifTerakhir) {
+		pesan := "pengguna ini admin aktif terakhir; buat admin lain dulu sebelum menonaktifkannya"
+		if sebabTerakhir == "peran" {
+			pesan = "pengguna ini admin aktif terakhir; buat admin lain dulu sebelum menurunkan perannya"
+		}
+		httpx.WriteError(w, r, http.StatusConflict, httpx.ErrTypeInvalidRequest, "last_admin_forbidden", pesan)
+		return
+	}
+	if err != nil {
+		mapRepoError(w, r, err, labelGagal)
+		return
 	}
 
 	// Audit ditulis SEBELUM baca-ulang (B-194): catatan perubahan tidak

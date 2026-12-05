@@ -1163,6 +1163,16 @@ func (l *Limiter) run(ctx context.Context, mode int, cost int64, windows []windo
 // sebabnya supaya klien bisa membedakannya dari kuota yang benar-benar habis —
 // retry dengan backoff adalah respons yang benar, bukan menghubungi operator.
 func (l *Limiter) failOpenDecision(ctx context.Context, op string, err error) Decision {
+	// BE-24: op "record" adalah pencatatan token PASCA-respons — tidak
+	// ada keputusan gerbang yang bisa diambil darinya. Kegagalan Redis
+	// di sana tidak boleh menaikkan metrik fail-open, menulis log
+	// peringatan, atau (mode fail-closed) menghasilkan "penolakan":
+	// derau itu menyembunyikan kegagalan jalur periksa yang sungguhan
+	// dan menghitung penolakan yang tidak pernah dialami klien.
+	// Pencatatan cukup diloloskan apa adanya (terdegradasi).
+	if op == "record" {
+		return Decision{Allowed: true, Degraded: true}
+	}
 	l.failOpen.WithLabelValues(op).Inc()
 	if l != nil && l.failClosed {
 		// Penolakan fail-closed adalah penolakan sungguhan dan wajib terlihat
