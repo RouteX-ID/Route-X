@@ -424,7 +424,7 @@ describe('Requests Page — Modular Architecture & Integration Spec', () => {
 
     // Penjelasan netral tampil di tab Payload...
     await waitFor(() => {
-      expect(screen.getByText(/Payload request tidak disimpan/)).toBeInTheDocument();
+      expect(screen.getByText(/Payload permintaan tidak disimpan/)).toBeInTheDocument();
     });
     // ...dan TIDAK ada banner error inspector untuk keadaan ini.
     expect(screen.queryByText('Data gagal dimuat')).not.toBeInTheDocument();
@@ -448,7 +448,7 @@ describe('Requests Page — Modular Architecture & Integration Spec', () => {
       screen.getByText(/Sebagian data inspector gagal dimuat — payload:/)
     ).toBeInTheDocument();
     // ...dan penjelasan netral tak-tersimpan TIDAK boleh tampil.
-    expect(screen.queryByText(/Payload request tidak disimpan/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Payload permintaan tidak disimpan/)).not.toBeInTheDocument();
   });
 
   it('mendukung toggle tombol Live Feed Polling', async () => {

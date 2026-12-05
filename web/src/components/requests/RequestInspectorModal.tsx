@@ -266,7 +266,7 @@ export const RequestInspectorModal: React.FC<RequestInspectorModalProps> = ({
             <span className="text-xs font-medium text-text-muted">Status HTTP</span>
             <div className="mt-1 flex items-center gap-1.5">
               {/* P-03: badge di bawah memuat angkanya; titik hanya
-                  membawa kata kelas (WARN/OK/ERR) — angka tidak lagi
+                  membawa kata kelas (PERINGATAN/OK/ERR) — angka tidak lagi
                   tampil dua kali dalam sel Status HTTP. */}
               <StatusDot
                 status={getHttpStatusDotVariant(request.status_code)}
@@ -641,13 +641,13 @@ export const RequestInspectorModal: React.FC<RequestInspectorModalProps> = ({
               <div className="flex items-start gap-2.5 p-4 rounded-inner bg-bg-surface-2/40 border border-border text-xs text-text-secondary">
                 <Info className="w-4 h-4 text-text-muted shrink-0 mt-px" aria-hidden="true" />
                 <p>
-                  Payload request tidak disimpan untuk request ini. Body
-                  permintaan dan respons direkam untuk request yang
-                  body-nya dibaca gateway; payload request ini tidak ada
-                  — kemungkinan request ditolak sebelum body dibaca
+                  Payload permintaan tidak disimpan untuk permintaan ini. Body
+                  permintaan dan respons direkam untuk permintaan yang
+                  body-nya dibaca gateway; payload permintaan ini tidak ada
+                  — kemungkinan permintaan ditolak sebelum body dibaca
                   (kunci tidak sah, batas laju, atau body tidak sah),
                   atau payloadnya sudah terhapus oleh retensi yang masa
-                  simpannya lebih pendek daripada log request.
+                  simpannya lebih pendek daripada log permintaan.
                 </p>
               </div>
             ) : (

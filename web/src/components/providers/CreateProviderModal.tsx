@@ -873,7 +873,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                     />
                   </div>
                   <div className="sm:col-span-2">
-                    <label className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1" htmlFor="provider-base-url">Base URL *</label>
+                    <label className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1" htmlFor="provider-base-url">URL Dasar *</label>
                     <input
                       id="provider-base-url"
                       type="text"
@@ -1205,7 +1205,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
               aria-expanded={showAdvanced}
             >
               {showAdvanced ? <ChevronUp className="w-3.5 h-3.5 shrink-0 text-accent-text" aria-hidden="true" /> : <ChevronDown className="w-3.5 h-3.5 shrink-0 text-accent-text" aria-hidden="true" />}
-              <span>{showAdvanced ? 'Sembunyikan Pengaturan Lanjutan' : 'Pengaturan Lanjutan (ID Unik, Base URL, Egress Proxy)'}</span>
+              <span>{showAdvanced ? 'Sembunyikan Pengaturan Lanjutan' : 'Pengaturan Lanjutan (ID Unik, URL Dasar, Proksi Egress)'}</span>
             </button>
             {showAdvanced && (
               <div className="mt-3 p-4 rounded-xl border border-border/80 bg-bg-surface-2/40 space-y-3">
@@ -1236,7 +1236,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                     )}
                   </div>
                   <div>
-                    <label className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5" htmlFor="adv-provider-baseurl">Base URL *</label>
+                    <label className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5" htmlFor="adv-provider-baseurl">URL Dasar *</label>
                     <input
                       id="adv-provider-baseurl"
                       type="text"

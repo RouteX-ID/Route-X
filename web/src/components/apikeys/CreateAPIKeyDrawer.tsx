@@ -398,7 +398,7 @@ export const CreateAPIKeyDrawer: React.FC<CreateAPIKeyDrawerProps> = ({
             Standar Keamanan Route-X
           </div>
           <p className="text-[11px] leading-relaxed">
-            Kunci API akan diawali prefix <code className="text-text-primary font-mono">sk_test_...</code> dan disimpan menggunakan hashing HMAC-SHA256. Nilai mentah hanya akan diperlihatkan satu kali setelah proses pembuatan berhasil.
+            Kunci API akan diawali awalan <code className="text-text-primary font-mono">sk_test_...</code> dan disimpan menggunakan hash HMAC-SHA256. Nilai mentah hanya akan diperlihatkan satu kali setelah proses pembuatan berhasil.
           </p>
         </div>
       </form>

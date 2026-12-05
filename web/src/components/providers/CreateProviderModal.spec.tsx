@@ -162,7 +162,7 @@ describe('CreateProviderModal — disclosure preset & lanjutan (B-859)', () => {
 });
 
 describe('CreateProviderModal — penanda wajib label preset (B-916)', () => {
-  it('label Nama Label di Route-X berasterisk menyamai Base URL seformulirnya', () => {
+  it('label Nama Label di Route-X berasterisk menyamai URL Dasar seformulirnya', () => {
     renderModal({ selectedPreset: KNOWN_PROVIDERS[0] });
     expect(screen.getByText('Nama Label di Route-X *')).toBeInTheDocument();
   });
@@ -191,7 +191,7 @@ describe('CreateProviderModal — galat inline per field (B-945)', () => {
     renderModal();
     fireEvent.change(screen.getByLabelText(/ID Unik/), { target: { value: 'provider-uji' } });
     fireEvent.change(screen.getByLabelText(/Nama Tampilan/), { target: { value: 'Provider Uji' } });
-    const baseUrl = screen.getByLabelText(/Base URL/);
+    const baseUrl = screen.getByLabelText(/URL Dasar/);
     fireEvent.change(baseUrl, { target: { value: 'bukan url' } });
     fireEvent.click(screen.getByRole('button', { name: /Daftarkan Penyedia/ }));
     const galat = await screen.findByText(/bukan URL yang valid/);
