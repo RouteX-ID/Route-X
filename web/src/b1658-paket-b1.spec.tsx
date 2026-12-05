@@ -85,8 +85,13 @@ describe('B-1660: padding ganda Card hilang (padding hanya di badan)', () => {
 
   it('EmptyState: padding di badan, bukan akar (susulan review PR #15)', () => {
     const s = baca('components/common/EmptyState.tsx');
-    expect(s).toContain('bodyClassName="p-6 sm:p-8 text-center"');
-    expect(s).not.toContain('p-6 sm:p-8 text-center rounded-card');
+    // B-1774 (6 Des 2026, temuan Verifikasi Live PR #54): padding
+    // badan diselaraskan ke ritme panel standar — horizontal
+    // 12px/20px (px-3 sm:px-5) + vertikal py-6; nilai lama
+    // p-6 sm:p-8 (24/32px) adalah Penyimpangan Sadar #4 yang kini
+    // ditutup mengikuti rekomendasi Neon + instruksi Arpay.
+    expect(s).toContain('bodyClassName="px-3 py-6 sm:px-5 text-center"');
+    expect(s).not.toContain('bodyClassName="p-6 sm:p-8 text-center"');
   });
 
   it('bawaan badan Card = p-3 sm:p-5 (Standar baris 3)', () => {

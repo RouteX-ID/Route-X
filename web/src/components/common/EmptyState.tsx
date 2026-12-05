@@ -33,7 +33,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
     // Susulan review PR #15: padding TIDAK di akar Card (badan Card
     // sudah ber-padding → ganda 40/52px); cukup di bodyClassName.
     // Kelas permukaan akar dibuang — sudah bawaan Card (B-1648).
-    bodyClassName="p-6 sm:p-8 text-center"
+    bodyClassName="px-3 py-6 sm:px-5 text-center"
     className={className}
   >
     <div className="w-11 h-11 rounded-xl bg-accent/10 border border-accent/20 text-accent-text flex items-center justify-center mx-auto mb-3">

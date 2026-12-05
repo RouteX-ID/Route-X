@@ -386,7 +386,7 @@ export const Select: React.FC<SelectProps> = ({
         className={cn(
           'w-full flex items-center justify-between gap-2 bg-bg-surface-1/90 border transition-all duration-150 text-left focus:outline-none focus:ring-2 focus:ring-accent',
           variant === 'compact'
-            ? 'px-2.5 py-1 text-[11px] rounded-nav min-h-[32px]'
+            ? 'px-2.5 py-1 text-[11px] rounded-nav min-h-[44px] sm:min-h-[32px]'
             : 'px-3 py-2 text-xs rounded-nav min-h-[44px] sm:min-h-[38px]',
           error
             ? 'border-status-error text-status-error focus:ring-status-error'

@@ -162,7 +162,7 @@ export const ComboBuilder: React.FC<ComboBuilderProps> = ({
 
       {/* 2. Visualisasi Bobot Probabilitas & Distribusi Trafik */}
       {value.models.length > 0 && (
-        <div className="p-3 rounded-xl bg-bg-surface-2/60 border border-border space-y-2">
+        <div className="p-3 sm:p-5 rounded-xl bg-bg-surface-2/60 border border-border space-y-2">
           <div className="flex items-center justify-between text-xs">
             <span className="font-semibold text-text-primary flex items-center gap-1.5">
               {value.strategy === 'round_robin' ? (
@@ -274,7 +274,7 @@ export const ComboBuilder: React.FC<ComboBuilderProps> = ({
             onClick={tambahModel}
             disabled={disabled || value.models.length >= MODELS_MAX}
             aria-label="Tambah Model"
-            className="min-h-[36px] font-semibold"
+            className="min-h-[44px] sm:min-h-[38px] font-semibold"
           >
             Tambah Model
           </Button>
@@ -312,7 +312,7 @@ export const ComboBuilder: React.FC<ComboBuilderProps> = ({
                   onClick={() => hapusModel(index)}
                   disabled={disabled}
                   aria-label={`Hapus model urutan ${index + 1}`}
-                  className="min-h-[38px] min-w-[38px] flex items-center justify-center text-text-muted hover:text-red-400 hover:bg-red-500/10"
+                  className="min-h-[44px] sm:min-h-[38px] min-w-[44px] sm:min-w-[38px] flex items-center justify-center text-text-muted hover:text-red-400 hover:bg-red-500/10"
                 />
               </div>
             );

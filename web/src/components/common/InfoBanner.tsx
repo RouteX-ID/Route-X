@@ -63,7 +63,7 @@ export const InfoBanner: React.FC<InfoBannerProps> = ({
             type="button"
             onClick={() => setTerbuka((v) => !v)}
             aria-expanded={terbuka}
-            className="shrink-0 inline-flex items-center gap-1 text-[11px] font-semibold underline-offset-2 hover:underline cursor-pointer min-h-[28px]"
+            className="shrink-0 inline-flex items-center gap-1 text-[11px] font-semibold underline-offset-2 hover:underline cursor-pointer min-h-[44px] sm:min-h-[28px]"
           >
             Detail
             <ChevronDown

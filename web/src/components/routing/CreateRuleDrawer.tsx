@@ -460,13 +460,13 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
               className="flex items-center justify-between w-full py-1.5 px-2 text-xs font-semibold text-text-secondary hover:text-white rounded-lg hover:bg-bg-surface-2 transition-colors cursor-pointer"
             >
               <span className="flex items-center gap-1.5">
-                <Settings className="w-3.5 h-3.5 text-text-muted" aria-hidden="true" />
+                <Settings className="w-3.5 h-3.5 shrink-0 text-text-muted" aria-hidden="true" />
                 Pengaturan Lanjutan (Coba Lagi, Prioritas &amp; Pemutus Sirkuit)
               </span>
               {showAdvanced ? (
-                <ChevronUp className="w-4 h-4 text-text-muted" aria-hidden="true" />
+                <ChevronUp className="w-4 h-4 shrink-0 text-text-muted" aria-hidden="true" />
               ) : (
-                <ChevronDown className="w-4 h-4 text-text-muted" aria-hidden="true" />
+                <ChevronDown className="w-4 h-4 shrink-0 text-text-muted" aria-hidden="true" />
               )}
             </button>
 
