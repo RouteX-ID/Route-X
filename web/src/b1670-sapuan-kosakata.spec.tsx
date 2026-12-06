@@ -159,7 +159,12 @@ describe('B-1670: sapuan kosakata — string baru tampil, string lama hilang', (
   it('RateLimit/Budget: Permintaan + Gateway Global', () => {
     const batas = baca('components/budgets/CreateRateLimitDrawer.tsx');
     expect(batas).toContain('Permintaan / Menit (RPM)');
-    expect(batas).toContain('Permintaan / Detik (Burst RPS)');
+    // B-1764 (6 Des 2026): "Burst" → "Lonjakan" — supersesi sadar
+    // sebagian atas kunci PR #40: kata "Burst" tidak pernah masuk
+    // daftar pertahankan b1670, dan "Lonjakan" menyelaraskan dengan
+    // preset "Pelindung Lonjakan" di drawer yang sama.
+    expect(batas).toContain('Permintaan / Detik (Lonjakan RPS)');
+    expect(batas).not.toContain('Burst RPS');
     expect(batas).toContain('Gateway Global');
     expect(batas).not.toContain('Req / Menit');
     expect(batas).not.toContain('Req / Detik');

@@ -119,15 +119,15 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
     const galatNama = namaTampilan ? null : 'Nama tampilan penyedia wajib diisi.';
     let galatUrl: string | null = null;
     if (!baseUrl) {
-      galatUrl = 'Base URL endpoint wajib diisi.';
+      galatUrl = 'URL Dasar endpoint wajib diisi.';
     } else {
       try {
         const parsed = new URL(baseUrl);
         if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-          galatUrl = 'Base URL harus diawali http:// atau https://.';
+          galatUrl = 'URL Dasar harus diawali http:// atau https://.';
         }
       } catch {
-        galatUrl = `Base URL "${baseUrl}" bukan URL yang valid — contoh: https://api.openai.com/v1.`;
+        galatUrl = `URL Dasar "${baseUrl}" bukan URL yang valid — contoh: https://api.openai.com/v1.`;
       }
     }
     setGalatNamaTampilan(galatNama);
@@ -215,7 +215,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
               )}
             </div>
             <div>
-              <label htmlFor="provider-settings-base-url" className="block text-[11px] uppercase tracking-[0.09em] text-text-muted font-semibold mb-1.5">Base URL Endpoint</label>
+              <label htmlFor="provider-settings-base-url" className="block text-[11px] uppercase tracking-[0.09em] text-text-muted font-semibold mb-1.5">URL Dasar Endpoint</label>
               <input
                 id="provider-settings-base-url"
                 type="text"

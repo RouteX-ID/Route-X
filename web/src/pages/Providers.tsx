@@ -843,7 +843,7 @@ export const Providers: React.FC = () => {
                 onOpenDrawer={handleOpenDrawer}
                 onProbe={handleProbe}
                 onQuickAddAccount={handleQuickAddAccount}
-                onCopyBaseUrl={(url) => void copyWithFeedback(url, 'Base URL disalin')}
+                onCopyBaseUrl={(url) => void copyWithFeedback(url, 'URL Dasar disalin')}
                 onToggle={handleToggleProvider}
                 isProbing={probingId === p.id}
                 isToggling={togglingProviderId === p.id}

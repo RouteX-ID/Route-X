@@ -74,8 +74,11 @@ describe('P-03: kode status tampil SATU kali di daftar Permintaan', () => {
     );
     // Bentuk lama "404 WARN" (angka + kelas dalam satu label titik)
     // tidak boleh ada lagi; kata kelas berdiri sendiri di samping badge.
+    // B-1773 (6 Des 2026): kata kelas 4xx kini "PERINGATAN"
+    // (sebelumnya "WARN") mengikuti temuan Verifikasi Live PR #54.
     expect(container.textContent).not.toContain('404 WARN');
-    expect(screen.queryAllByText('WARN').length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryAllByText('PERINGATAN').length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryAllByText('WARN').length).toBe(0);
     expect(screen.queryAllByText('404').length).toBeGreaterThanOrEqual(1);
   });
 });

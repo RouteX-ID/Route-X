@@ -172,11 +172,11 @@ export const ProviderCard: React.FC<ProviderCardProps> = ({
           <span className="truncate" title={p.base_url}>
             {cleanBaseUrl}
           </span>
-          <Tooltip content="Salin Base URL" position="top">
+          <Tooltip content="Salin URL Dasar" position="top">
             <button
               type="button"
               onClick={() => void onCopyBaseUrl(p.base_url)}
-              aria-label={`Salin Base URL penyedia ${p.display_name || p.name}`}
+              aria-label={`Salin URL Dasar penyedia ${p.display_name || p.name}`}
               className="p-1.5 rounded-nav text-text-muted hover:text-white hover:bg-bg-surface-2 transition-colors flex-shrink-0 cursor-pointer min-h-[32px] min-w-[32px] flex items-center justify-center focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
             >
               <Copy className="w-3.5 h-3.5" aria-hidden="true" />

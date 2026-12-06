@@ -38,7 +38,7 @@ const MOCK_REQUEST: RequestLog = {
 };
 
 const KLAIM_KOSONG_TIMELINE = 'Tidak ada rekaman event sekunder.';
-const KLAIM_KOSONG_PAYLOAD = 'Payload tidak tersedia untuk request ini.';
+const KLAIM_KOSONG_PAYLOAD = 'Payload tidak tersedia untuk permintaan ini.';
 const PENANDA_GAGAL = 'Riwayat event belum dapat dimuat.';
 
 function renderModal(props: { memuat?: boolean; eventsGagal?: boolean }) {

@@ -201,7 +201,7 @@ describe('W2-02 tab Headers inspektor — header asli, bukan karangan', () => {
 
     expect(screen.getByText(/"x-satu": "1"/)).toBeInTheDocument();
     expect(
-      screen.getByText('Header respons tidak disimpan untuk request ini.'),
+      screen.getByText('Header respons tidak disimpan untuk permintaan ini.'),
     ).toBeInTheDocument();
   });
 });

@@ -150,7 +150,7 @@ describe('B-1043 — SettingsTab provider: validasi klien + galat inline', () =>
       target: { value: '' },
     });
     fireEvent.submit(container.querySelector('form')!);
-    const galat = await screen.findByText('Base URL endpoint wajib diisi.');
+    const galat = await screen.findByText('URL Dasar endpoint wajib diisi.');
     expect(update).not.toHaveBeenCalled();
     expect(galat.getAttribute('role')).toBe('alert');
     const input = document.getElementById('provider-settings-base-url')!;

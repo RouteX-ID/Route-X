@@ -744,7 +744,7 @@ export const APIKeys: React.FC = () => {
             <Search className="w-4 h-4 absolute left-3 top-3 text-text-muted" aria-hidden="true" />
             <input
               type="text"
-              aria-label="Cari kunci API berdasarkan nama atau prefix kunci"
+              aria-label="Cari kunci API berdasarkan nama atau awalan kunci"
               placeholder="Cari kunci API…"
               value={searchQuery}
               onChange={(e) => {

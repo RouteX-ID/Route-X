@@ -55,7 +55,7 @@ describe('RequestInspectorModal — kejujuran keadaan kosong payload (Putaran #5
     );
 
     expect(
-      screen.getByText(/Payload request tidak disimpan untuk request ini/),
+      screen.getByText(/Payload permintaan tidak disimpan untuk permintaan ini/),
     ).toBeInTheDocument();
     expect(screen.getByText(/ditolak sebelum body dibaca/)).toBeInTheDocument();
     expect(screen.getByText(/sudah terhapus oleh retensi/)).toBeInTheDocument();
@@ -81,7 +81,7 @@ describe('RequestInspectorModal — kejujuran keadaan kosong payload (Putaran #5
     fireEvent.click(screen.getByRole('tab', { name: /Header HTTP/ }));
 
     expect(
-      screen.getByText(/Header tidak disimpan untuk request ini/),
+      screen.getByText(/Header tidak disimpan untuk permintaan ini/),
     ).toBeInTheDocument();
     expect(
       screen.getByText(/header kredensial selalu disaring/),

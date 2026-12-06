@@ -198,7 +198,7 @@ export function galatProviderBaru(
   }
   const baseUrl = form.base_url.trim();
   if (!baseUrl) {
-    return { field: 'base_url', pesan: 'Base URL endpoint wajib diisi.' };
+    return { field: 'base_url', pesan: 'URL Dasar endpoint wajib diisi.' };
   }
   let parsed: URL;
   try {
@@ -206,11 +206,11 @@ export function galatProviderBaru(
   } catch {
     return {
       field: 'base_url',
-      pesan: `Base URL "${baseUrl}" bukan URL yang valid — contoh: https://api.openai.com/v1.`,
+      pesan: `URL Dasar "${baseUrl}" bukan URL yang valid — contoh: https://api.openai.com/v1.`,
     };
   }
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-    return { field: 'base_url', pesan: 'Base URL harus diawali http:// atau https://.' };
+    return { field: 'base_url', pesan: 'URL Dasar harus diawali http:// atau https://.' };
   }
   const slug = slugNamaProvider(form.name);
   if (!slug || /^-+$/.test(slug)) {

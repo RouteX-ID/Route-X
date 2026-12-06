@@ -316,7 +316,7 @@ export const CreateRateLimitDrawer: React.FC<CreateRateLimitDrawerProps> = ({
           <div>
             <label htmlFor="rate-limit-rps" className="text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5 flex items-center gap-1">
               <Zap className="w-3.5 h-3.5 shrink-0 text-amber-400" aria-hidden="true" />
-              <span>Permintaan / Detik (Burst RPS)</span>
+              <span>Permintaan / Detik (Lonjakan RPS)</span>
             </label>
             <input
               id="rate-limit-rps"

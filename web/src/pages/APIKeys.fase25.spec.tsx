@@ -186,13 +186,13 @@ describe('APIKeys — pengumum live hasil pencarian kunci (B-1002)', () => {
 
     const { fireEvent } = await import('@testing-library/react');
     fireEvent.change(
-      screen.getByRole('textbox', { name: 'Cari kunci API berdasarkan nama atau prefix kunci' }),
+      screen.getByRole('textbox', { name: 'Cari kunci API berdasarkan nama atau awalan kunci' }),
       { target: { value: 'Beranggaran' } },
     );
     expect(await screen.findByText('1 kunci API ditampilkan.')).toBeInTheDocument();
 
     fireEvent.change(
-      screen.getByRole('textbox', { name: 'Cari kunci API berdasarkan nama atau prefix kunci' }),
+      screen.getByRole('textbox', { name: 'Cari kunci API berdasarkan nama atau awalan kunci' }),
       { target: { value: 'tidak-ada-yang-cocok' } },
     );
     expect(await screen.findByText('0 kunci API ditampilkan.')).toBeInTheDocument();

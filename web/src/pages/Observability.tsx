@@ -858,7 +858,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
                   <span className="font-mono font-semibold text-text-primary">{diag?.version || 'tidak tersedia'}</span>
                 </div>
                 <div className="flex justify-between py-1 border-b border-border/40">
-                  <span className="text-text-muted">Go Runtime</span>
+                  <span className="text-text-muted">Runtime Go</span>
                   <span className="font-mono text-text-primary">{diag?.go_version || 'tidak tersedia'}</span>
                 </div>
                 <div className="flex justify-between py-1 border-b border-border/40">
