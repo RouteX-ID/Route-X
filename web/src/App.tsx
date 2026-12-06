@@ -239,13 +239,20 @@ const Shell: React.FC = () => {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isCommandPaletteOpen]);
 
-  const navigate = (path: string) => {
+  // Ronde 2 PR #61 (Codex P2): ganti=true memakai replaceState —
+  // pengalihan rute lama tidak boleh menambah entri riwayat, kalau
+  // tidak tombol Back terjebak bolak-balik ke hash lama.
+  const navigate = (path: string, ganti = false) => {
     const jalankanNavigasi = () => {
       // B-1222: hash sah diperbarui SEBELUM hash peramban ditulis,
       // agar hashchange yang dipicu penulisan ini jatuh ke cabang
       // idempoten penahan hashchange (bukan navigasi eksternal).
       hashSahRef.current = path;
-      window.location.hash = path;
+      if (ganti) {
+        window.history.replaceState(null, '', `#${path}`);
+      } else {
+        window.location.hash = path;
+      }
       setCurrentPath(path);
       // Navigasi dari mana pun (palet perintah, hero, kartu) menutup drawer
       // mobile (audit3 V-FF-33): versi lama membiarkan drawer tetap terbuka
@@ -462,7 +469,7 @@ const Shell: React.FC = () => {
       >
         Lewati ke konten utama
       </a>
-      {redirectKe ? <EfekRedirect tujuan={redirectKe} jalankan={navigate} /> : null}
+      {redirectKe ? <EfekRedirect tujuan={redirectKe} jalankan={(p) => navigate(p, true)} /> : null}
       <WidgetErrorBoundary title="Navigasi Bilah Sisi" className="m-2 rounded-xl">
         <Sidebar
           currentPath={currentPath}

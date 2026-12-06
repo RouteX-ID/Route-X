@@ -23,7 +23,7 @@ const HALAMAN: Array<{ hash: string; judul: string; penanda: string }> = [
   { hash: '#/gateway/rate-limits', judul: 'Anggaran & Batas Laju', penanda: 'Batas Laju Trafik' },
   { hash: '#/gateway/budgets', judul: 'Anggaran & Batas Laju', penanda: 'Batas Anggaran & Kendali Biaya' },
   { hash: '#/gateway/breakers', judul: 'Perutean & Failover', penanda: 'Perutean & Failover' },
-  { hash: '#/access/api-keys', judul: 'Kunci API', penanda: 'Buat dan kelola kunci API' },
+  { hash: '#/access/api-keys', judul: 'Client', penanda: 'Kelola kunci API untuk perangkat & aplikasi yang terhubung ke gateway, beserta cakupan model, batas, dan paket penyiapannya.' },
   { hash: '#/system/settings', judul: 'Pengaturan', penanda: 'Pengaturan gateway: domain dan HTTPS' },
   { hash: '#/system/diagnostics', judul: 'Observabilitas', penanda: 'Kesehatan Sistem' },
   { hash: '#/webhooks', judul: 'Webhook', penanda: 'Kelola endpoint webhook' },

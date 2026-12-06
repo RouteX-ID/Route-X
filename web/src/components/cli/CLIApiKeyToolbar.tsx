@@ -146,7 +146,7 @@ export const CLIApiKeyToolbar: React.FC<CLIApiKeyToolbarProps> = ({
                   }
                   if (nonaktif) {
                     toast.info(
-                      `Kunci "${k.name}" sedang nonaktif (${k.masked_key}). Aktifkan dulu di halaman Kunci API sebelum memakainya di sini.`,
+                      `Kunci "${k.name}" sedang nonaktif (${k.masked_key}). Aktifkan dulu di halaman Client sebelum memakainya di sini.`,
                       'Kunci Nonaktif',
                     );
                     return;

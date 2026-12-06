@@ -71,11 +71,10 @@ interface KunciTerpilih {
 }
 
 // Konsolidasi Client (6 Des 2026): status kunci 4 keadaan,
-// ringkasan batas, catatan dorman, dan sisa kedaluwarsa kini hidup
-// di lib/statusKunci — satu sumber kebenaran yang dipakai halaman
-// ini dan APIKeyCard. statusKlien diimpor di atas; ringkasanBatas,
-// catatanDorman, dan sisaKedaluwarsa dipakai APIKeyCard dari lib
-// yang sama.
+// ringkasan batas, dan catatan dorman kini hidup di lib/statusKunci
+// — satu sumber kebenaran yang dipakai halaman ini dan APIKeyCard.
+// Peringatan kedaluwarsa dini hidup sebagai lencana "Sisa N hari"
+// di APIKeyCard (helper prosa lamanya dihapus ronde 1).
 
 // Keadaan formulir ubah: semua angka sebagai string ('' = kosong).
 interface FormUbah {
@@ -139,6 +138,20 @@ export const Client: React.FC = () => {
   const [budgetsTerpotong, setBudgetsTerpotong] = useState(false);
   const [modelsGagal, setModelsGagal] = useState(false);
   const [budgetsGagal, setBudgetsGagal] = useState(false);
+  // Ronde 2 PR #61 (temuan Neon #1 / Codex P1): keadaan pemuatan
+  // katalog model + perkakas — tanpa ini drawer cakupan bisa
+  // disimpan dengan scopeOptions=[] (= akses bebas) selagi model
+  // masih memuat, dan cuplikan perkakas mengklaim gagal padahal
+  // katalognya belum selesai dimuat.
+  const [modelsLoading, setModelsLoading] = useState(true);
+  const [toolsLoading, setToolsLoading] = useState(true);
+  // Codex P2: baris pemakaian hanya sesudah breakdown BERHASIL —
+  // nilai awal false (bukan turunan sumberGagal) agar kartu tidak
+  // menampilkan "Belum ada pemakaian" untuk data yang belum terukur.
+  const [pemakaianTermuat, setPemakaianTermuat] = useState(false);
+  // Neon #4c: token urutan loadData — respons lambat dari panggilan
+  // lama dibuang bila Segarkan diklik ulang sebelum selesai.
+  const loadReqRef = useRef(0);
 
   // Konsolidasi Client: pencarian + muat bertahap daftar (pola
   // halaman Kunci API lama — 25 kartu per muat, R-08).
@@ -219,12 +232,18 @@ export const Client: React.FC = () => {
     return segar;
   };
 
+  // Neon #4b: pemulihan per sumber menghapus labelnya dari
+  // sumberGagal — banner generik tidak menempel dengan info basi.
+  const hapusGagal = (label: string) =>
+    setSumberGagal((prev) => prev.filter((x) => x !== label));
+
   const muatAnggaran = async () => {
     const segar = await api.budgets.listAll().catch(() => null);
     if (segar) {
       setBudgets(segar.items || []);
       setBudgetsTerpotong(!!segar.terpotong);
       setBudgetsGagal(false);
+      hapusGagal('anggaran');
     } else {
       setBudgetsGagal(true);
     }
@@ -232,11 +251,14 @@ export const Client: React.FC = () => {
   };
 
   const muatModel = async () => {
+    setModelsLoading(true);
     const segar = await api.models.listAll().catch(() => null);
+    setModelsLoading(false);
     if (segar) {
       setModels(segar.items || []);
       setModelsTerpotong(!!segar.terpotong);
       setModelsGagal(false);
+      hapusGagal('model');
     } else {
       setModelsGagal(true);
     }
@@ -250,7 +272,11 @@ export const Client: React.FC = () => {
   // di sumber paling lambat, dan drawer cakupan tidak bisa dibuka
   // selagi model masih memuat — balapan FE-08 ronde 3).
   const loadData = async () => {
+    loadReqRef.current += 1;
+    const req = loadReqRef.current;
     setLoading(true);
+    setModelsLoading(true);
+    setToolsLoading(true);
     setSumberGagal([]);
     const catatGagal = (label: string) =>
       setSumberGagal((prev) => (prev.includes(label) ? prev : [...prev, label]));
@@ -268,55 +294,79 @@ export const Client: React.FC = () => {
 
     const kunciP = mulai(() => api.apiKeys.listAll())
       .then((res) => {
+        if (loadReqRef.current !== req) return;
         setKeys(res?.items || []);
         setKeysTerpotong(!!res?.terpotong);
         setLoadError(null);
       })
       .catch((err: unknown) => {
+        if (loadReqRef.current !== req) return;
         catatGagal('kunci API');
         // Pesan galat nyata tampil di QueryError (paritas halaman
         // Kunci API lama, B-555) — bukan teks generik yang menelan
         // penyebabnya.
         setLoadError(getErrorMessage(err));
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (loadReqRef.current === req) setLoading(false);
+      });
 
     const cliP = mulai(() => api.cli.detected())
       .then((res) => {
+        if (loadReqRef.current !== req) return;
         if (res) setTools(res.tools || []);
         else catatGagal('katalog perkakas');
       })
-      .catch(() => catatGagal('katalog perkakas'));
+      .catch(() => {
+        if (loadReqRef.current !== req) return;
+        catatGagal('katalog perkakas');
+      })
+      .finally(() => {
+        if (loadReqRef.current === req) setToolsLoading(false);
+      });
 
     const modelsP = mulai(() => api.models.listAll())
       .then((res) => {
+        if (loadReqRef.current !== req) return;
         setModels(res?.items || []);
         setModelsTerpotong(!!res?.terpotong);
         setModelsGagal(false);
       })
       .catch(() => {
+        if (loadReqRef.current !== req) return;
         catatGagal('model');
         setModelsGagal(true);
+      })
+      .finally(() => {
+        if (loadReqRef.current === req) setModelsLoading(false);
       });
 
     const budgetsP = mulai(() => api.budgets.listAll())
       .then((res) => {
+        if (loadReqRef.current !== req) return;
         setBudgets(res?.items || []);
         setBudgetsTerpotong(!!res?.terpotong);
         setBudgetsGagal(false);
       })
       .catch(() => {
+        if (loadReqRef.current !== req) return;
         catatGagal('anggaran');
         setBudgetsGagal(true);
       });
 
     const pakaiP = mulai(() => api.observability.breakdown('api_key', '24h'))
       .then((res) => {
+        if (loadReqRef.current !== req) return;
         const peta = new Map<string, BreakdownItem>();
         for (const item of res?.items || []) peta.set(item.id, item);
         setPemakaian(peta);
+        setPemakaianTermuat(true);
       })
-      .catch(() => catatGagal('pemakaian'));
+      .catch(() => {
+        if (loadReqRef.current !== req) return;
+        catatGagal('pemakaian');
+        setPemakaianTermuat(false);
+      });
 
     await Promise.allSettled([kunciP, cliP, modelsP, budgetsP, pakaiP]);
   };
@@ -443,7 +493,6 @@ export const Client: React.FC = () => {
   // R-08: irisan yang benar-benar dirender (muat bertahap 25).
   const kunciTampil = filteredKeys.slice(0, jumlahTampil);
 
-  const pemakaianTermuat = !sumberGagal.includes('pemakaian');
 
   // --- Aksi kartu: Paket Penyiapan membuka lipatan wizard dan memilih
   // kunci itu sebagai kunci lama (alur B-1639 utuh).
@@ -759,9 +808,9 @@ export const Client: React.FC = () => {
 
   // B-445: daftar model yang gagal dimuat TIDAK BOLEH melahirkan
   // klaim kosong maupun scope kosong (= akses bebas) saat disimpan.
-  const scopeSiap = !modelsGagal && !isAllowedLoading && allowedError == null;
+  const scopeSiap = !modelsLoading && !modelsGagal && !isAllowedLoading && allowedError == null;
   const keadaanScope = keadaanMuat({
-    memuat: isAllowedLoading,
+    memuat: modelsLoading || isAllowedLoading,
     gagal: modelsGagal || allowedError != null,
     jumlah: scopeSiap ? scopeOptions.length : 0,
   });
@@ -1160,7 +1209,7 @@ export const Client: React.FC = () => {
       <PageHeader
         description="Kelola kunci API untuk perangkat & aplikasi yang terhubung ke gateway, beserta cakupan model, batas, dan paket penyiapannya."
         actions={
-          <div className="flex items-center gap-2 w-full sm:w-auto">
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
             <Button
               variant="secondary"
               size="sm"
@@ -1176,7 +1225,7 @@ export const Client: React.FC = () => {
             {(keys.length > 0 || loadError) && (
               <Button
                 variant="secondary"
-                size="sm"
+                size="md"
                 onClick={() => setIsCreateOpen(true)}
                 icon={<Plus className="w-4 h-4" aria-hidden="true" />}
                 className="font-semibold"
@@ -1199,7 +1248,7 @@ export const Client: React.FC = () => {
       />
 
       {loadError && <QueryError message={loadError} onRetry={() => void loadData()} />}
-      {sumberGagal.length > 0 && !loadError && (
+      {sumberGagal.filter((x) => x !== 'anggaran').length > 0 && !loadError && (
         <div
           role="status"
           aria-live="polite"
@@ -1207,7 +1256,7 @@ export const Client: React.FC = () => {
         >
           <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" aria-hidden="true" />
           <span>
-            Sebagian data gagal dimuat: {sumberGagal.join(', ')}. Bagian terkait tampil kosong karena
+            Sebagian data gagal dimuat: {sumberGagal.filter((x) => x !== 'anggaran').join(', ')}. Bagian terkait tampil kosong karena
             datanya tidak termuat — bukan karena datanya tidak ada.
           </span>
         </div>
@@ -1469,8 +1518,8 @@ export const Client: React.FC = () => {
                 <h3 className="text-xs font-semibold text-text-muted uppercase tracking-wider">
                   Cuplikan per Perkakas
                 </h3>
-                {loading && <p className="text-xs text-text-muted">Memuat katalog perkakas…</p>}
-                {!loading && tools.length === 0 && (
+                {toolsLoading && <p className="text-xs text-text-muted">Memuat katalog perkakas…</p>}
+                {!toolsLoading && tools.length === 0 && (
                   <p className="text-xs text-text-muted">
                     Katalog perkakas tidak termuat — cuplikan per perkakas belum dapat disusun.
                   </p>
@@ -1621,7 +1670,7 @@ export const Client: React.FC = () => {
               : `${kunciTampil.length} kunci API ditampilkan.`}
         </span>
 
-        {loading && keys.length === 0 ? (
+        {loadError ? null : loading && keys.length === 0 ? (
           <div className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">
             <div className="divide-y divide-border/60 animate-pulse" role="status" aria-label="Memuat daftar kunci API">
               {[...Array(3)].map((_, i) => (
@@ -1666,7 +1715,7 @@ export const Client: React.FC = () => {
           </Card>
         ) : (
           <>
-            <div className="bg-bg-surface-1/40 border border-border/60 rounded-xl px-3 sm:px-5">
+            <div className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">
               <div className="divide-y divide-border/60">
                 {kunciTampil.map((k) => (
                   <APIKeyCard
@@ -1708,8 +1757,8 @@ export const Client: React.FC = () => {
         )}
       </section>
 
-      {/* Modal ubah klien (B-1640): PUT tri-state hanya field berubah
-          + setAllowed hanya bila scope berubah. */}
+      {/* Modal ubah klien (B-1640): PUT tri-state hanya field berubah.
+          Cakupan TIDAK di sini — diatur lewat APIKeyScopeDrawer. */}
       <Modal
         isOpen={kunciUbah !== null && formUbah !== null}
         onClose={tutupUbah}
@@ -1813,11 +1862,15 @@ export const Client: React.FC = () => {
                 pemilih datetime native bawaan browser. B-1654(c):
                 dikelompokkan fieldset + legend seperti seksi Scope dan
                 Batas Laju; petunjuk terhubung aria-describedby. */}
-            <fieldset className="space-y-2">
+            <fieldset className="space-y-2 min-w-0">
               <legend className="text-xs font-semibold text-text-muted uppercase tracking-wider">
                 Kedaluwarsa
               </legend>
-              <div className="flex gap-2">
+              {/* B-1792 (ronde 2 PR #61): fieldset tanpa min-w-0
+                  memaksa lebar min-content — input Jam meluber 17px
+                  di ponsel. Grid minmax(0,1fr) menjaga kedua input
+                  di dalam lebar bersih dialog. */}
+              <div className="grid grid-cols-[minmax(0,1fr)_6rem] gap-2">
                 <input
                   type="text"
                   inputMode="numeric"

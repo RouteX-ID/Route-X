@@ -12,7 +12,7 @@ const HALAMAN_MOBILE: Array<{ hash: string; judul: string }> = [
   { hash: '#/upstreams/models', judul: 'Penyedia' },
   { hash: '#/access/users', judul: 'Pengguna' },
   { hash: '#/gateway/budgets', judul: 'Anggaran & Batas Laju' },
-  { hash: '#/access/api-keys', judul: 'Kunci API' },
+  { hash: '#/access/api-keys', judul: 'Client' },
   { hash: '#/cli-integrations', judul: 'Integrasi CLI' },
   { hash: '#/client', judul: 'Client' },
   { hash: '#/system/settings', judul: 'Pengaturan' },
@@ -70,9 +70,9 @@ test.describe('mobile: drawer + tanpa overflow', () => {
     const nav = page.getByRole('navigation', { name: 'Navigasi Bawah Mobile' });
     test.skip(!(await nav.count()), 'viewport desktop: tidak ada bottom nav');
     await expect(nav).toBeVisible({ timeout: 10000 });
-    // Lima tujuan: Dasbor, Permintaan, Penyedia, Kunci API, Lainnya
+    // Lima tujuan: Dasbor, Permintaan, Penyedia, Client, Lainnya
     // (label hidup MobileNav.tsx — 'Dasbor', bukan 'Dashboard', B-1528).
-    for (const label of ['Dasbor', 'Permintaan', 'Penyedia', 'Kunci API']) {
+    for (const label of ['Dasbor', 'Permintaan', 'Penyedia', 'Client']) {
       await expect(nav.getByRole('button', { name: label, exact: true })).toBeVisible();
     }
     // Navigasi lewat bottom nav benar-benar berpindah halaman.

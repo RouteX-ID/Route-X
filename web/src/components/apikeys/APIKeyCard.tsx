@@ -76,7 +76,10 @@ export const APIKeyCard: React.FC<APIKeyCardProps> = ({
   const status = statusKlien(apiKey);
   const dicabut = status === 'Dicabut';
   const dorman = catatanDorman(apiKey);
-  const batasKuota = ringkasanBatas(apiKey).filter((b) => !/^(RPS|RPM|TPM) /.test(b));
+  // Ronde 2 PR #61 (temuan Neon #3): RPS JANGAN ikut terbuang —
+  // baris Batas Laju hanya merender RPM/TPM, jadi batas RPS yang
+  // terpasang hilang total dari kartu. RPM/TPM tetap di barisnya.
+  const batasKuota = ringkasanBatas(apiKey).filter((b) => !/^(RPM|TPM) /.test(b));
 
   // B-1601: lencana lingkungan diturunkan dari prefix yang benar-benar
   // diterbitkan server (KeyDTO.prefix) — kunci bawaan terbit sk_test_
@@ -159,8 +162,11 @@ export const APIKeyCard: React.FC<APIKeyCardProps> = ({
     );
   };
 
+  // UI-3 ronde 2 PR #61: panel daftar kini p-3 sm:p-5 — tepi
+  // pertama/terakhir artikel tidak menambah padding lagi agar
+  // ritme vertikal tetap 12px ponsel / 20px desktop.
   return (
-    <article className="py-4 flex flex-col justify-between gap-3">
+    <article className="py-4 first:pt-0 last:pb-0 flex flex-col justify-between gap-3">
       <div className="space-y-3">
         {/* Header: Nama Kunci, Status Badge & Expiration Badge */}
         <div className="flex items-start justify-between gap-3">
