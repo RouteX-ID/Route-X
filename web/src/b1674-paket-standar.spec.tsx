@@ -123,7 +123,11 @@ describe('B-1674: padding blok luar-grid pada permukaan bernama', () => {
     // (temuan UI #2: clientWidth 107 vs scrollWidth 261).
     expect(s).not.toContain('p-2.5 rounded-lg bg-bg-surface-2 border border-border flex items-center justify-between');
     expect(s).toContain('p-3 sm:p-5 rounded-xl bg-bg-surface-2/40 border border-border flex flex-wrap items-center justify-between gap-2 text-xs');
-    expect(s).toContain('flex flex-wrap items-center justify-between gap-2');
+    // Ronde 5 PR #57 (temuan baru Neon DELTA): pengunci flex-wrap MODE 1
+    // WAJIB dibatasi atribut className="..." — string tanpa batas itu
+    // adalah substring kelas MODE 2 di atas dan tetap lulus bila
+    // flex-wrap dihapus dari baris header MODE 1 (CreateProviderModal:760).
+    expect(s).toContain('className="flex flex-wrap items-center justify-between gap-2"');
     expect(s).not.toContain('min-h-[32px]');
     expect(s).toContain('flex items-center gap-1 shrink-0 cursor-pointer min-h-[44px] sm:min-h-[36px]');
     // Ronde 7 PR #53 (temuan UI-2 Neon ronde 3): kotak tab autentikasi
