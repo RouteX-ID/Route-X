@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { APIKeys } from './pages/APIKeys';
+import { Client } from './pages/Client';
 import { Budgets } from './pages/Budgets';
 import { Egress } from './pages/Egress';
 import { RoutingRules } from './pages/RoutingRules';
@@ -105,6 +105,8 @@ vi.mock('./api/client', () => {
     getCsrfToken: vi.fn(() => ''),
     ApiError: MockApiError,
     api: {
+    cli: { detected: vi.fn(async () => ({ tools: [] })) },
+    observability: { breakdown: vi.fn(async () => ({ items: [] })) },
       auth: {
         setupHint: vi.fn(async () => ({ has_default_admin: false, default_email: null })),
         changePassword: vi.fn(async () => ({})),
@@ -480,7 +482,7 @@ describe('B-1072 — APIKeys: dua klik hapus kunci dalam satu batch', () => {
   it('DELETE terpanggil sekali; tombol Hapus nonaktif selama DELETE berjalan lalu aktif lagi', async () => {
     const d = tangguh<Record<string, never>>();
     mockApiKeysRemove.mockImplementation(() => d.promise);
-    renderDenganQuery(<APIKeys />);
+    renderDenganQuery(<Client />);
     const tombol = await screen.findByRole('button', {
       name: 'Hapus kunci API Kunci Uji secara permanen',
     });

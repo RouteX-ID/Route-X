@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { APIKeys } from './APIKeys';
+import { Client } from './Client';
 import { ToastProvider } from '../context/ToastContext';
 import type { APIKey } from '../types';
 
@@ -42,6 +42,8 @@ vi.mock('../api/client', () => ({
   setCsrfToken: vi.fn(),
   getCsrfToken: vi.fn(() => ''),
   api: {
+    cli: { detected: vi.fn(async () => ({ tools: [] })) },
+    observability: { breakdown: vi.fn(async () => ({ items: [] })) },
     apiKeys: {
       listAll: () => mockKeysList(),
       getAllowed: vi.fn(async () => ({ model_ids: [], provider_ids: [] })),
@@ -64,7 +66,7 @@ const renderHalaman = () => {
   return render(
     <QueryClientProvider client={queryClient}>
       <ToastProvider>
-        <APIKeys />
+        <Client />
       </ToastProvider>
     </QueryClientProvider>,
   );
@@ -88,7 +90,7 @@ describe('APIKeys — toolbar saat refetch gagal (B-555)', () => {
     expect(toolbar.textContent).not.toContain('—');
 
     mockKeysList.mockRejectedValue(new Error('daftar kunci meledak'));
-    fireEvent.click(screen.getByRole('button', { name: /Segarkan daftar kunci API/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Segarkan daftar kunci/i }));
 
     expect(await screen.findByText(/daftar kunci meledak/)).toBeInTheDocument();
     await waitFor(() => {

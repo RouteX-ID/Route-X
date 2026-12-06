@@ -5,7 +5,7 @@ import { Login } from './pages/Login';
 import { ChangePassword } from './pages/ChangePassword';
 import { Webhooks } from './pages/Webhooks';
 import { Settings } from './pages/Settings';
-import { APIKeys } from './pages/APIKeys';
+import { Client } from './pages/Client';
 import { ToastProvider } from './context/ToastContext';
 import type { DomainConfig } from './types';
 
@@ -60,6 +60,8 @@ vi.mock('./api/client', () => {
     getCsrfToken: vi.fn(() => ''),
     ApiError: MockApiError,
     api: {
+    cli: { detected: vi.fn(async () => ({ tools: [] })) },
+    observability: { breakdown: vi.fn(async () => ({ items: [] })) },
       auth: {
         setupHint: vi.fn(async () => ({ has_default_admin: false, default_email: null })),
         changePassword: (...a: unknown[]) => mockChangePassword(...(a as [])),
@@ -330,7 +332,7 @@ const renderApiKeys = () => {
   return render(
     <QueryClientProvider client={queryClient}>
       <ToastProvider>
-        <APIKeys />
+        <Client />
       </ToastProvider>
     </QueryClientProvider>,
   );

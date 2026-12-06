@@ -6,19 +6,19 @@
  * Yang dikunci:
  *  PANEL LAMA HILANG — "Untuk Perangkat di Luar Server"/"Mode Klien
  *    Remote" tidak ada lagi di Client.tsx.
- *  DAFTAR KLIEN — kunci terkelompok per pemilik (owner_user_id →
- *    pengguna; tanpa pemilik jujur di kelompoknya), kartu memuat
- *    scope akses/model/penyedia, batas, terakhir dipakai, dan
- *    pemakaian 24 jam dari breakdown observabilitas.
- *  UBAH — PUT tri-state hanya field berubah; scope lewat setAllowed
- *    hanya bila berubah; scope akses info tetap.
+ *  DAFTAR KLIEN — (Konsolidasi Client 6 Des 2026: pengelompokan
+ *    pemilik dihapus oleh Opsi A; daftar datar APIKeyCard) kartu
+ *    memuat scope akses/model/penyedia, batas, terakhir dipakai,
+ *    dan pemakaian 24 jam dari breakdown observabilitas.
+ *  UBAH — PUT tri-state hanya field berubah; cakupan model/penyedia
+ *    lewat APIKeyScopeDrawer kanonik (setAllowed), bukan modal ini.
  *  CABUT — konfirmasi jujur-permanen lebih dulu, lalu remove.
  *  WIZARD — lipatan "Hubungkan Perangkat Baru", bawaan tertutup.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { Client } from './pages/Client';
 import { api } from './api/client';
 import type { APIKey, CLITool, Model, Provider, User } from './types';
@@ -138,6 +138,10 @@ vi.mock('./api/client', () => ({
     providers: {
       listAll: vi.fn(async () => ({ items: [PENYEDIA_UJI] })),
     },
+    budgets: {
+      listAll: vi.fn(async () => ({ items: [] })),
+      list: vi.fn(async () => ({ items: [] })),
+    },
     observability: {
       breakdown: vi.fn(async () => ({
         items: [
@@ -187,54 +191,48 @@ describe('B-1640: panel penjelasan lama hilang (sumber)', () => {
     // Wizard menjadi lipatan dengan tombol pengendali.
     expect(src).toContain('Hubungkan Perangkat Baru');
     expect(src).toContain('aria-expanded');
-    // Pengelompokan + pemakaian dari sumber yang sudah ada.
-    expect(src).toContain('Tanpa Pemilik');
+    // Konsolidasi Client (6 Des 2026): pengelompokan pemilik
+    // DIHAPUS oleh keputusan Opsi A — daftar kini datar memakai
+    // APIKeyCard; pemakaian 24 jam dirender kartu dari breakdown
+    // yang sama.
+    expect(src).not.toContain('kelompokKlien');
+    expect(src).toContain('APIKeyCard');
     expect(src).toContain("breakdown('api_key', '24h')");
-    // Diselaraskan B-1647: label "Pemakaian 24 jam terakhir:" hilang
-    // bersama kartu ringkas; pemakaian kini segmen baris meta.
-    expect(src).toContain('dalam 24 jam terakhir');
+    const kartu = baca('components/apikeys/APIKeyCard.tsx');
+    expect(kartu).toContain('Pemakaian 24 Jam');
   });
 });
 
-describe('B-1640 (render): daftar klien terkelompok per pemilik', () => {
+describe('B-1640 (render): daftar klien datar (Konsolidasi Client)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     confirmModalMock.mockResolvedValue(true);
   });
 
-  it('kelompok pemilik + tanpa pemilik; kartu memuat scope, batas, pemakaian', async () => {
+  it('daftar datar tanpa kelompok pemilik; kartu memuat scope, batas, pemakaian', async () => {
     render(<Client />);
-    expect(await screen.findByText('Pemilik Uji')).toBeInTheDocument();
-    expect(screen.getByText('pemilik@routex.local')).toBeInTheDocument();
-    expect(screen.getByText('Tanpa Pemilik')).toBeInTheDocument();
-    expect(screen.getByText('Laptop Pemilik')).toBeInTheDocument();
+    expect(await screen.findByText('Laptop Pemilik')).toBeInTheDocument();
     expect(screen.getByText('Kunci Lepas')).toBeInTheDocument();
-    // Isi kartu dari DTO: scope model terhitung, batas terpasang,
-    // pemakaian 24 jam dari breakdown. (Diselaraskan B-1647: bentuk
-    // ringkas — segmen ringkasan/meta, bukan label rincian lama.)
-    expect(screen.getByText(/1 model/)).toBeInTheDocument();
-    expect(screen.getByText(/RPM 60/)).toBeInTheDocument();
+    // Pengelompokan pemilik dihapus (Opsi A): tidak ada judul
+    // kelompok pemilik maupun kelompok "Tanpa Pemilik".
+    expect(screen.queryByText('Pemilik Uji')).not.toBeInTheDocument();
+    expect(screen.queryByText('Tanpa Pemilik')).not.toBeInTheDocument();
+    // Isi kartu dari DTO (APIKeyCard): cakupan terhitung, batas
+    // terpasang, pemakaian 24 jam dari breakdown.
+    expect(screen.getByText(/1 Model Dibatasi/)).toBeInTheDocument();
+    expect(screen.getByText(/60 RPM/)).toBeInTheDocument();
     expect(screen.getByText(/7 permintaan/)).toBeInTheDocument();
-    expect(screen.getByText(/Belum ada pemakaian pada 24 jam terakhir/)).toBeInTheDocument();
-    // Kunci lepas: akses penuh + belum pernah dipakai.
-    expect(screen.getByText(/Akses penuh/)).toBeInTheDocument();
-    // Dipertegas ke baris "Terakhir dipakai" (ronde 5 PR #54): pola
-    // /Belum pernah/ juga cocok dengan catatan dorman B-1644
-    // ("Belum pernah dipakai sejak dibuat N hari lalu.") yang muncul
-    // bila kunci lepas berusia > 30 hari — fixture ini dibuat
-    // 2 Nov 2026, jadi mulai 3 Des 2026 ada DUA kecocokan dan
-    // getByText melempar. Yang diuji di sini adalah baris pemakaian,
-    // bukan catatan dorman.
-    expect(screen.getByText(/Terakhir dipakai: Belum pernah/)).toBeInTheDocument();
+    // Kunci lepas: akses bebas + belum pernah dipakai.
+    expect(screen.getByText(/Semua Model \(Bebas\)/)).toBeInTheDocument();
+    expect(screen.getByText('Belum pernah')).toBeInTheDocument();
     // Wizard tertutup secara bawaan.
     expect(screen.queryByText('Kunci Khusus Perangkat')).not.toBeInTheDocument();
   });
 
-  it('ubah: hanya mengubah RPM → PUT tepat {rate_limit_rpm}; scope tak berubah → setAllowed tidak terpanggil', async () => {
+  it('ubah: hanya mengubah RPM → PUT tepat {rate_limit_rpm}; setAllowed tidak terpanggil', async () => {
     render(<Client />);
-    const kartu = (await screen.findByText('Laptop Pemilik')).closest('article');
-    expect(kartu).not.toBeNull();
-    fireEvent.click(within(kartu as HTMLElement).getByRole('button', { name: /Ubah/ }));
+    await screen.findByText('Laptop Pemilik');
+    fireEvent.click(screen.getByRole('button', { name: 'Ubah klien Laptop Pemilik' }));
 
     const isianRpm = await screen.findByLabelText(/Batas RPM/);
     fireEvent.change(isianRpm, { target: { value: '120' } });
@@ -248,15 +246,23 @@ describe('B-1640 (render): daftar klien terkelompok per pemilik', () => {
     expect(vi.mocked(api.apiKeys.setAllowed)).not.toHaveBeenCalled();
   });
 
-  it('ubah scope model: setAllowed terpanggil dengan pilihan baru; update tidak terpanggil', async () => {
+  it('cakupan lewat drawer kanonik: melepas centang model → setAllowed; update tidak terpanggil', async () => {
     render(<Client />);
-    const kartu = (await screen.findByText('Laptop Pemilik')).closest('article');
-    fireEvent.click(within(kartu as HTMLElement).getByRole('button', { name: /Ubah/ }));
+    await screen.findByText('Laptop Pemilik');
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Konfigurasi cakupan model untuk Laptop Pemilik' }),
+    );
 
-    const kotakModel = await screen.findByRole('checkbox', { name: /Model Uji/ });
+    // Cakupan kini diedit dari APIKeyScopeDrawer (Konsolidasi
+    // Client: pemilih checkbox di modal Ubah dihapus — satu pemilih
+    // cakupan kanonik). getAllowed mengembalikan UUID 'm-1'
+    // (B-1744) → opsi model itu tercentang saat drawer terbuka.
+    const kotakModel = await screen.findByRole('checkbox', {
+      name: /Pilih model Model Uji/,
+    });
     await waitFor(() => expect(kotakModel).toBeChecked());
     fireEvent.click(kotakModel);
-    fireEvent.click(screen.getByRole('button', { name: 'Simpan Perubahan' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan Hak Akses' }));
 
     await waitFor(() => {
       expect(vi.mocked(api.apiKeys.setAllowed)).toHaveBeenCalledWith('k-1', {
@@ -267,71 +273,62 @@ describe('B-1640 (render): daftar klien terkelompok per pemilik', () => {
     expect(vi.mocked(api.apiKeys.update)).not.toHaveBeenCalled();
   });
 
-  it('FE-18: setAllowed gagal sesudah update sukses → Simpan ulang tidak mengulang update', async () => {
-    vi.mocked(api.apiKeys.setAllowed).mockRejectedValueOnce(new Error('jaringan putus'));
+  it('FE-18 (bentuk baru): update sukses → modal tertutup, update tepat 1x', async () => {
     render(<Client />);
-    const kartu = (await screen.findByText('Laptop Pemilik')).closest('article');
-    expect(kartu).not.toBeNull();
-    fireEvent.click(within(kartu as HTMLElement).getByRole('button', { name: /Ubah/ }));
+    await screen.findByText('Laptop Pemilik');
+    fireEvent.click(screen.getByRole('button', { name: 'Ubah klien Laptop Pemilik' }));
 
-    // Ubah metadata (RPM) DAN scope (lepas centang model) supaya kedua
-    // panggilan berjalan dalam satu Simpan.
     const isianRpm = await screen.findByLabelText(/Batas RPM/);
     fireEvent.change(isianRpm, { target: { value: '120' } });
-    const kotakModel = await screen.findByRole('checkbox', { name: /Model Uji/ });
-    await waitFor(() => expect(kotakModel).toBeChecked());
-    fireEvent.click(kotakModel);
     fireEvent.click(screen.getByRole('button', { name: 'Simpan Perubahan' }));
 
-    // update sukses, setAllowed gagal → modal tetap terbuka.
+    // Sesudah Konsolidasi Client, simpan Ubah adalah SATU panggilan
+    // update (setAllowed pindah ke drawer) — tidak ada lagi
+    // keadaan sukses-parsial dua panggilan; sukses menutup modal.
     await waitFor(() => {
-      expect(vi.mocked(api.apiKeys.setAllowed)).toHaveBeenCalledTimes(1);
+      expect(vi.mocked(api.apiKeys.update)).toHaveBeenCalledTimes(1);
     });
-    expect(vi.mocked(api.apiKeys.update)).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole('button', { name: 'Simpan Perubahan' })).toBeInTheDocument();
-
-    // Simpan ulang: potret metadata sudah maju, jadi update TIDAK
-    // terpanggil lagi (di backend nyata pengulangan itu ditolak
-    // 400 no_changes); hanya setAllowed yang dicoba ulang.
-    fireEvent.click(screen.getByRole('button', { name: 'Simpan Perubahan' }));
     await waitFor(() => {
-      expect(vi.mocked(api.apiKeys.setAllowed)).toHaveBeenCalledTimes(2);
+      expect(screen.queryByRole('button', { name: 'Simpan Perubahan' })).not.toBeInTheDocument();
     });
-    expect(vi.mocked(api.apiKeys.update)).toHaveBeenCalledTimes(1);
   });
 
-  it('FE-18 ronde 3: setAllowed gagal sesudah update sukses → daftar disegarkan + modal tetap terbuka', async () => {
-    vi.mocked(api.apiKeys.setAllowed).mockRejectedValueOnce(new Error('jaringan putus'));
+  it('FE-18 (bentuk baru): update gagal → modal tetap terbuka; simpan ulang mengirim muatan yang sama', async () => {
+    vi.mocked(api.apiKeys.update).mockRejectedValueOnce(new Error('jaringan putus'));
     render(<Client />);
-    const kartu = (await screen.findByText('Laptop Pemilik')).closest('article');
-    expect(kartu).not.toBeNull();
+    await screen.findByText('Laptop Pemilik');
     const muatAwal = vi.mocked(api.apiKeys.listAll).mock.calls.length;
-    fireEvent.click(within(kartu as HTMLElement).getByRole('button', { name: /Ubah/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ubah klien Laptop Pemilik' }));
 
     const isianRpm = await screen.findByLabelText(/Batas RPM/);
     fireEvent.change(isianRpm, { target: { value: '120' } });
-    const kotakModel = await screen.findByRole('checkbox', { name: /Model Uji/ });
-    await waitFor(() => expect(kotakModel).toBeChecked());
-    fireEvent.click(kotakModel);
     fireEvent.click(screen.getByRole('button', { name: 'Simpan Perubahan' }));
 
-    // update tersimpan di server, setAllowed gagal: daftar di belakang
-    // modal wajib disegarkan (metadata baru sudah tersimpan) dan modal
-    // tetap terbuka supaya operator bisa mencoba lagi / membatalkan
-    // dengan keadaan yang sinkron.
     await waitFor(() => {
-      expect(vi.mocked(api.apiKeys.setAllowed)).toHaveBeenCalledTimes(1);
+      expect(vi.mocked(api.apiKeys.update)).toHaveBeenCalledTimes(1);
     });
-    await waitFor(() => {
-      expect(vi.mocked(api.apiKeys.listAll).mock.calls.length).toBeGreaterThan(muatAwal);
-    });
+    // Gagal = belum tersimpan: modal tetap terbuka dan daftar tidak
+    // disegarkan untuk perubahan yang tidak terjadi.
     expect(screen.getByRole('button', { name: 'Simpan Perubahan' })).toBeInTheDocument();
+    expect(vi.mocked(api.apiKeys.listAll).mock.calls.length).toBe(muatAwal);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan Perubahan' }));
+    await waitFor(() => {
+      expect(vi.mocked(api.apiKeys.update)).toHaveBeenCalledTimes(2);
+      expect(vi.mocked(api.apiKeys.update)).toHaveBeenLastCalledWith('k-1', {
+        rate_limit_rpm: 120,
+      });
+    });
   });
 
   it('cabut: konfirmasi jujur-permanen mendahului remove', async () => {
     render(<Client />);
-    const kartu = (await screen.findByText('Kunci Lepas')).closest('article');
-    fireEvent.click(within(kartu as HTMLElement).getByRole('button', { name: /Cabut/ }));
+    await screen.findByText('Kunci Lepas');
+    // Tombol hapus kartu kini APIKeyCard ("Hapus") — handler-nya
+    // tetap handleCabut halaman Client dengan konfirmasi yang sama.
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Hapus kunci API Kunci Lepas secara permanen' }),
+    );
 
     await waitFor(() => {
       expect(confirmModalMock).toHaveBeenCalledWith(
@@ -348,8 +345,8 @@ describe('B-1640 (render): daftar klien terkelompok per pemilik', () => {
 
   it('paket setup dari kartu: membuka lipatan wizard dengan kunci itu terpilih', async () => {
     render(<Client />);
-    const kartu = (await screen.findByText('Kunci Lepas')).closest('article');
-    fireEvent.click(within(kartu as HTMLElement).getByRole('button', { name: /Paket Penyiapan/ }));
+    await screen.findByText('Kunci Lepas');
+    fireEvent.click(screen.getByRole('button', { name: 'Paket penyiapan untuk Kunci Lepas' }));
 
     expect(await screen.findByText('Kunci Khusus Perangkat')).toBeInTheDocument();
     expect(await screen.findByText(/Paket Penyiapan untuk "Kunci Lepas"/)).toBeInTheDocument();

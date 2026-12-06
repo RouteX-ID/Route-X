@@ -43,7 +43,7 @@ describe('B-1195: "access token" generik menjadi "token akses"', () => {
 
 describe('B-1197: "Gagal menyimpan allowed scope"', () => {
   it('toast galat simpan cakupan memakai "cakupan yang diizinkan"', () => {
-    const src = baca('pages/APIKeys.tsx');
+    const src = baca('pages/Client.tsx');
     expect(src).not.toContain('Gagal menyimpan allowed scope: ');
     expect(src).toContain("toast.error('Gagal menyimpan cakupan yang diizinkan: ' + getErrorMessage(err));");
   });

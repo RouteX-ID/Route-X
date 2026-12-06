@@ -1,5 +1,5 @@
 import React from 'react';
-import { LayoutDashboard, Terminal, Server, KeyRound, LayoutGrid } from 'lucide-react';
+import { LayoutDashboard, Terminal, Server, Laptop, LayoutGrid } from 'lucide-react';
 
 export interface MobileNavProps {
   currentPath: string;
@@ -24,7 +24,7 @@ const ITEMS: MobileNavItem[] = [
   { name: 'Dasbor', path: '/', icon: LayoutDashboard },
   { name: 'Permintaan', path: '/requests', icon: Terminal },
   { name: 'Penyedia', path: '/upstreams/providers', icon: Server },
-  { name: 'Kunci API', path: '/access/api-keys', icon: KeyRound },
+  { name: 'Client', path: '/client', icon: Laptop },
 ];
 
 export const MobileNav: React.FC<MobileNavProps> = ({ currentPath, onNavigate, onOpenMore, mobileMenuOpen = false }) => {

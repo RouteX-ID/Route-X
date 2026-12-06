@@ -68,7 +68,7 @@ const SITUS: Array<[string, string, string]> = [
   ['components/providers/CreateProviderModal.tsx', 'mis. Akun Tim Kantor, Key Cadangan, Akun Tier-2', 'mis. Akun Tim Kantor'],
   ['components/providers/CredentialsTab.tsx', 'mis. Kunci API Utama atau Token Cadangan', 'mis. Kunci API Utama'],
   ['components/requests/RequestFilterBar.tsx', 'Cari ID permintaan, model, atau provider…', 'Cari permintaan…'],
-  ['pages/APIKeys.tsx', 'Cari berdasarkan nama atau prefix kunci…', 'Cari kunci API…'],
+  ['pages/Client.tsx', 'Cari berdasarkan nama atau prefix kunci…', 'Cari kunci API…'],
   ['components/cli/CLIFilterToolbar.tsx', 'Cari (misal: claude, opencode)…', 'Cari CLI…'],
   ['pages/AuditLogs.tsx', 'Aksi persis, mis. provider.create', 'provider.create'],
   ['pages/AuditLogs.tsx', 'Jenis sumber daya, mis. provider', 'provider'],

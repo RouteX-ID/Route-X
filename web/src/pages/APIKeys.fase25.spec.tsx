@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, act } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { APIKeys } from './APIKeys';
+import { Client } from './Client';
 import { ToastProvider } from '../context/ToastContext';
 import type { APIKey } from '../types';
 
@@ -82,6 +82,8 @@ vi.mock('../api/client', () => ({
   setCsrfToken: vi.fn(),
   getCsrfToken: vi.fn(() => ''),
   api: {
+    cli: { detected: vi.fn(async () => ({ tools: [] })) },
+    observability: { breakdown: vi.fn(async () => ({ items: [] })) },
     apiKeys: {
       listAll: () => mockKeysList(),
       getAllowed: vi.fn(async () => ({ model_ids: [], provider_ids: [] })),
@@ -104,7 +106,7 @@ const renderHalaman = () => {
   const hasil = render(
     <QueryClientProvider client={queryClient}>
       <ToastProvider>
-        <APIKeys />
+        <Client />
       </ToastProvider>
     </QueryClientProvider>,
   );
@@ -129,16 +131,15 @@ describe('APIKeys — meter anggaran saat budgets gagal (B-558)', () => {
   });
 
   it('refetch budgets gagal sesudah sukses → meter menjadi "—" berpenanda basi, bukan angka basi definitif', async () => {
-    const { queryClient } = renderHalaman();
+    renderHalaman();
 
     expect(await screen.findByText(/\$45\.00 \/ \$50\.00 \(90%\)/)).toBeInTheDocument();
 
-    // Jalur nyata: refetch budgets lewat invalidasi query — jalur
-    // yang sama dipakai handleCreateSubmit sesudah kunci dibuat.
+    // Jalur nyata halaman gabungan: tombol Segarkan memuat ulang
+    // semua sumber (Konsolidasi Client — invalidasi React Query
+    // digantikan pemuatan ulang loadData).
     mockBudgetsList.mockRejectedValue(new Error('anggaran meledak'));
-    await act(async () => {
-      await queryClient.invalidateQueries({ queryKey: ['budgets'] });
-    });
+    fireEvent.click(screen.getByRole('button', { name: /Segarkan daftar kunci/i }));
 
     expect(await screen.findByText(/Data anggaran basi/)).toBeInTheDocument();
     expect(screen.queryByText(/\$45\.00 \/ \$50\.00 \(90%\)/)).not.toBeInTheDocument();

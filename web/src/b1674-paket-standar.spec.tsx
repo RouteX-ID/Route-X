@@ -223,8 +223,13 @@ describe('B-1674: lantai target sentuh kontrol utama & padat', () => {
 
   it('Client: aksi kartu + mode wizard berlantai 44px di ponsel; input label perangkat 44px', () => {
     const s = baca('pages/Client.tsx');
-    const kartu = s.split('gap-1.5 min-h-[44px] sm:min-h-[36px]').length - 1;
-    expect(kartu).toBe(4);
+    // Konsolidasi Client: aksi kartu pindah ke APIKeyCard — enam
+    // tombol aksinya (Cakupan, Paket Penyiapan, Ubah,
+    // Aktifkan/Nonaktifkan, Rotasi, Hapus) berlantai 44px di
+    // ponsel lewat kelas bersama min-h-[44px] sm:min-h-0.
+    const kartuSrc = baca('components/apikeys/APIKeyCard.tsx');
+    const kartu = kartuSrc.split('min-h-[44px] sm:min-h-0 text-xs').length - 1;
+    expect(kartu).toBe(6);
     const mode = s.split('text-xs px-3 min-h-[44px] sm:min-h-[36px] rounded-lg').length - 1;
     expect(mode).toBe(2);
     expect(s).not.toContain('gap-1.5 min-h-[36px]"');

@@ -31,9 +31,15 @@ const blokTombol = (src: string, penanda: string): string[] => {
 };
 
 describe('B-1054: badge status kunci API lewat helper labelStatus', () => {
-  it('APIKeyCard merender badge lewat labelStatusEgress (pola EgressPoolCard)', () => {
+  it('APIKeyCard merender badge lewat statusKlien (lib/statusKunci)', () => {
+    // Supersesi sadar Konsolidasi Client (6 Des 2026): lencana dua
+    // keadaan labelStatusEgress (Aktif/Nonaktif dari enabled)
+    // menyembunyikan Kedaluwarsa & Dicabut — tidak jujur. Lencana
+    // kini empat keadaan dari helper bersama statusKlien, niat
+    // B-1054 (lencana lewat helper, bukan teks mentah) utuh.
     const src = baca('components/apikeys/APIKeyCard.tsx');
-    expect(src).toContain("labelStatusEgress(apiKey.enabled ? 'active' : 'disabled')");
+    expect(src).toContain('statusKlien(apiKey)');
+    expect(src).not.toContain('labelStatusEgress');
   });
 });
 

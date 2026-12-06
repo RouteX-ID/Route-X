@@ -14,6 +14,8 @@ import {
   Activity,
   Sliders,
   Wallet,
+  Pencil,
+  FileCode,
 } from 'lucide-react';
 import { Badge } from '../common/Badge';
 import { Button } from '../common/Button';
@@ -21,8 +23,9 @@ import { Tooltip } from '../common/Tooltip';
 import { useToast } from '../../context/ToastContext';
 import { copyTextToClipboard } from '../../utils/clipboard';
 import { getErrorMessage } from '../../utils/error';
-import { labelStatusEgress } from '../../lib/labelStatus';
+import { statusKlien, ringkasanBatas, catatanDorman } from '../../lib/statusKunci';
 import { formatTanggal } from '../../lib/formatWaktu';
+import { formatToken } from '../../lib/formatToken';
 import type { APIKeyCardProps } from './types';
 
 export const APIKeyCard: React.FC<APIKeyCardProps> = ({
@@ -36,6 +39,10 @@ export const APIKeyCard: React.FC<APIKeyCardProps> = ({
   isToggling = false,
   isRotating = false,
   isDeleting = false,
+  onUbah,
+  onPaketPenyiapan,
+  pemakaian,
+  pemakaianTermuat = false,
 }) => {
   const budgetPct =
     budget && budget.limitUsd > 0 ? (budget.spentUsd / budget.limitUsd) * 100 : 0;
@@ -63,7 +70,13 @@ export const APIKeyCard: React.FC<APIKeyCardProps> = ({
   // Aktifkan & Rotasi (409) — kartu wajib sadar status cabut lewat
   // status/revoked_at (pola statusKlien di Client.tsx), bukan hanya
   // membaca enabled yang juga false untuk kunci dicabut.
-  const dicabut = apiKey.status === 'revoked' || !!apiKey.revoked_at;
+  // Konsolidasi Client (6 Des 2026): status 4 keadaan kini dari
+  // lib/statusKunci — sumber kebenaran yang sama dengan halaman
+  // gabungan (Dicabut > Kedaluwarsa > Nonaktif > Aktif).
+  const status = statusKlien(apiKey);
+  const dicabut = status === 'Dicabut';
+  const dorman = catatanDorman(apiKey);
+  const batasKuota = ringkasanBatas(apiKey).filter((b) => !/^(RPS|RPM|TPM) /.test(b));
 
   // B-1601: lencana lingkungan diturunkan dari prefix yang benar-benar
   // diterbitkan server (KeyDTO.prefix) — kunci bawaan terbit sk_test_
@@ -118,10 +131,13 @@ export const APIKeyCard: React.FC<APIKeyCardProps> = ({
     const diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
 
     if (diffMs <= 0) {
+      // Konsolidasi Client: lencana status di sampingnya sudah
+      // berkata "Kedaluwarsa" (statusKlien) — lencana waktu membawa
+      // tanggalnya agar tidak tampil dua pil identik berdampingan.
       return (
         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/20">
           <ShieldAlert className="w-3 h-3 text-rose-400" aria-hidden="true" />
-          Kedaluwarsa
+          Kedaluwarsa sejak {formatTanggal(expiryDate)}
         </span>
       );
     }
@@ -144,7 +160,7 @@ export const APIKeyCard: React.FC<APIKeyCardProps> = ({
   };
 
   return (
-    <div className="py-4 flex flex-col justify-between gap-3">
+    <article className="py-4 flex flex-col justify-between gap-3">
       <div className="space-y-3">
         {/* Header: Nama Kunci, Status Badge & Expiration Badge */}
         <div className="flex items-start justify-between gap-3">
@@ -162,8 +178,19 @@ export const APIKeyCard: React.FC<APIKeyCardProps> = ({
               </div>
             </div>
           </div>
-          <Badge variant={dicabut ? 'error' : apiKey.enabled ? 'success' : 'neutral'} className="shrink-0">
-            {dicabut ? 'Dicabut' : labelStatusEgress(apiKey.enabled ? 'active' : 'disabled')}
+          <Badge
+            variant={
+              status === 'Dicabut'
+                ? 'error'
+                : status === 'Aktif'
+                  ? 'success'
+                  : status === 'Kedaluwarsa'
+                    ? 'warn'
+                    : 'neutral'
+            }
+            className="shrink-0"
+          >
+            {status}
           </Badge>
         </div>
 
@@ -247,6 +274,16 @@ export const APIKeyCard: React.FC<APIKeyCardProps> = ({
 
           <div className="flex justify-between py-1 items-center">
             <span className="text-text-muted flex items-center gap-1.5">
+              <Calendar className="w-3.5 h-3.5 text-text-muted" aria-hidden="true" />
+              Dibuat
+            </span>
+            <span className="font-mono text-text-secondary">
+              {formatTanggal(apiKey.created_at)}
+            </span>
+          </div>
+
+          <div className="flex justify-between py-1 items-center">
+            <span className="text-text-muted flex items-center gap-1.5">
               <Layers className="w-3.5 h-3.5 text-text-muted" aria-hidden="true" />
               Cakupan yang Diizinkan
             </span>
@@ -269,7 +306,52 @@ export const APIKeyCard: React.FC<APIKeyCardProps> = ({
               )}
             </span>
           </div>
+
+          {batasKuota.length > 0 && (
+            <div className="flex justify-between py-1 items-center gap-3">
+              <span className="text-text-muted flex items-center gap-1.5 shrink-0">
+                <Activity className="w-3.5 h-3.5 text-text-muted" aria-hidden="true" />
+                Batas Kuota
+              </span>
+              <span className="font-mono text-text-primary font-medium text-right">
+                {batasKuota.join(' · ')}
+              </span>
+            </div>
+          )}
+
+          {(apiKey.ip_allowlist || []).length > 0 && (
+            <div className="flex justify-between py-1 items-center gap-3">
+              <span className="text-text-muted flex items-center gap-1.5 shrink-0">
+                <ShieldAlert className="w-3.5 h-3.5 text-text-muted" aria-hidden="true" />
+                IP Diizinkan
+              </span>
+              <span className="font-mono text-[11px] text-text-secondary text-right">
+                {(apiKey.ip_allowlist || []).join(', ')}
+              </span>
+            </div>
+          )}
+
+          {pemakaianTermuat && (
+            <div className="flex justify-between py-1 items-center">
+              <span className="text-text-muted flex items-center gap-1.5">
+                <Activity className="w-3.5 h-3.5 text-text-muted" aria-hidden="true" />
+                Pemakaian 24 Jam
+              </span>
+              <span className="font-mono text-text-secondary">
+                {pemakaian
+                  ? `${pemakaian.requests.toLocaleString('id-ID')} permintaan · ${formatToken(pemakaian.total_tokens)} token`
+                  : 'Belum ada pemakaian'}
+              </span>
+            </div>
+          )}
         </div>
+
+        {dorman && (
+          <p className="text-[11px] text-amber-300/90 flex items-center gap-1.5">
+            <span className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" aria-hidden="true" />
+            {dorman} Tinjau lagi apakah klien ini masih diperlukan.
+          </p>
+        )}
 
         {/* Batang anggaran per kunci (sampel 09) — data nyata entitas Budget scope api_key.
             B-558: saat query ['budgets'] terakhir gagal, meter yang
@@ -355,24 +437,57 @@ export const APIKeyCard: React.FC<APIKeyCardProps> = ({
             Cakupan yang Diizinkan
           </Button>
         )}
-        <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+        <div className="flex items-center gap-2 w-full sm:w-auto justify-end flex-wrap">
           {!dicabut && (
             <>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => onToggleEnabled(apiKey)}
-                disabled={isToggling}
-                icon={<Power className="w-3.5 h-3.5" aria-hidden="true" />}
-                className="flex-1 sm:flex-initial min-h-[44px] sm:min-h-0 text-xs"
-                aria-label={
-                  apiKey.enabled
-                    ? `Nonaktifkan kunci API ${apiKey.name}`
-                    : `Aktifkan kunci API ${apiKey.name}`
-                }
-              >
-                {apiKey.enabled ? 'Nonaktifkan' : 'Aktifkan'}
-              </Button>
+              {/* Konsolidasi Client (6 Des 2026): Paket Penyiapan
+                  hanya untuk kunci Aktif (B-1746) dan Ubah membuka
+                  modal Ubah lengkap halaman gabungan — keduanya
+                  hanya dirender bila halaman memasang prop-nya. */}
+              {status === 'Aktif' && onPaketPenyiapan && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => onPaketPenyiapan(apiKey)}
+                  icon={<FileCode className="w-3.5 h-3.5" aria-hidden="true" />}
+                  className="flex-1 sm:flex-initial min-h-[44px] sm:min-h-0 text-xs"
+                  aria-label={`Paket penyiapan untuk ${apiKey.name}`}
+                >
+                  Paket Penyiapan
+                </Button>
+              )}
+              {onUbah && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => onUbah(apiKey)}
+                  icon={<Pencil className="w-3.5 h-3.5" aria-hidden="true" />}
+                  className="flex-1 sm:flex-initial min-h-[44px] sm:min-h-0 text-xs"
+                  aria-label={`Ubah klien ${apiKey.name}`}
+                >
+                  Ubah
+                </Button>
+              )}
+              {/* B-1644: sakelar hanya untuk kunci yang masih bisa
+                  dihidup-matikan (Aktif/Nonaktif) — Kedaluwarsa
+                  adalah keadaan akhir dari sisi tampil. */}
+              {(status === 'Aktif' || status === 'Nonaktif') && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => onToggleEnabled(apiKey)}
+                  disabled={isToggling}
+                  icon={<Power className="w-3.5 h-3.5" aria-hidden="true" />}
+                  className="flex-1 sm:flex-initial min-h-[44px] sm:min-h-0 text-xs"
+                  aria-label={
+                    apiKey.enabled
+                      ? `Nonaktifkan kunci API ${apiKey.name}`
+                      : `Aktifkan kunci API ${apiKey.name}`
+                  }
+                >
+                  {apiKey.enabled ? 'Nonaktifkan' : 'Aktifkan'}
+                </Button>
+              )}
               <Button
                 variant="secondary"
                 size="sm"
@@ -401,6 +516,6 @@ export const APIKeyCard: React.FC<APIKeyCardProps> = ({
           </Button>
         </div>
       </div>
-    </div>
+    </article>
   );
 };

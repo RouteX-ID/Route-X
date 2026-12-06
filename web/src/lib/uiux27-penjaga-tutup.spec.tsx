@@ -5,7 +5,7 @@ import { CreateAPIKeyDrawer } from '../components/apikeys/CreateAPIKeyDrawer';
 import { CreateRateLimitDrawer } from '../components/budgets/CreateRateLimitDrawer';
 import { RuleProvidersDrawer } from '../components/routing/RuleProvidersDrawer';
 import { CreateProviderModal } from '../components/providers/CreateProviderModal';
-import { APIKeys } from '../pages/APIKeys';
+import { Client } from '../pages/Client';
 import { adaPerubahanBelumTersimpan } from './penjagaNavigasi';
 import type { APIKey, Model, Provider, RoutingRule } from '../types';
 import type { api as ApiClient } from '../api/client';
@@ -83,6 +83,8 @@ vi.mock('../api/client', () => ({
   setCsrfToken: vi.fn(),
   getCsrfToken: vi.fn(() => ''),
   api: {
+    cli: { detected: vi.fn(async () => ({ tools: [] })) },
+    observability: { breakdown: vi.fn(async () => ({ items: [] })) },
     apiKeys: {
       listAll: vi.fn(async () => ({ items: [KEY] })),
       getAllowed: (...a: unknown[]) => mockGetAllowed(...(a as [])),
@@ -382,7 +384,7 @@ describe('B-1235 — APIKeyScopeDrawer (state di halaman APIKeys)', () => {
     });
     return render(
       <QueryClientProvider client={queryClient}>
-        <APIKeys />
+        <Client />
       </QueryClientProvider>,
     );
   };

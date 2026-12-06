@@ -23,7 +23,6 @@ const Providers = React.lazy(() => import('./pages/Providers').then((m) => ({ de
 const Egress = React.lazy(() => import('./pages/Egress').then((m) => ({ default: m.Egress })));
 const RoutingRules = React.lazy(() => import('./pages/RoutingRules').then((m) => ({ default: m.RoutingRules })));
 const Budgets = React.lazy(() => import('./pages/Budgets').then((m) => ({ default: m.Budgets })));
-const APIKeys = React.lazy(() => import('./pages/APIKeys').then((m) => ({ default: m.APIKeys })));
 const Webhooks = React.lazy(() => import('./pages/Webhooks').then((m) => ({ default: m.Webhooks })));
 const Settings = React.lazy(() => import('./pages/Settings').then((m) => ({ default: m.Settings })));
 const AuditLogs = React.lazy(() => import('./pages/AuditLogs').then((m) => ({ default: m.AuditLogs })));
@@ -61,15 +60,17 @@ function judulUntukPath(pathname: string): string {
     case '/integrations':
       return 'Integrasi CLI';
     case '/client':
+    case '/access/api-keys':
+    case '/api-keys':
+      // Konsolidasi Client (6 Des 2026): rute lama adalah redirect ke
+      // /client (lihat getPageInfo) — alias berbagi judul kanonis yang
+      // sama dengan rute utamanya, sesuai konvensi B-867 di atas.
       return 'Client';
     case '/gateway/rate-limits':
     case '/rate-limits':
     case '/gateway/budgets':
     case '/budgets':
       return 'Anggaran & Batas Laju';
-    case '/access/api-keys':
-    case '/api-keys':
-      return 'Kunci API';
     case '/access/users':
     case '/users':
       return 'Pengguna';
@@ -91,6 +92,25 @@ function judulUntukPath(pathname: string): string {
       return 'Dasbor';
   }
 }
+
+// Konsolidasi Client (B-1787): redirect rute TIDAK boleh dipanggil
+// di tengah render getPageInfo (efek samping di render; rawan pada
+// React 19 StrictMode). getPageInfo kini hanya MENANDAI redirectKe;
+// komponen mungil ini menjalankannya dari useEffect sesudah render
+// berkomitmen. Penjaga ref memastikan satu tujuan hanya dijalankan
+// sekali per pemasangan (StrictMode menjalankan efek dua kali di
+// mode pengembangan; navigate ke path aktif sendiri idempoten
+// lewat B-1231, penjaga ini membuatnya tidak perlu diandalkan).
+const EfekRedirect: React.FC<{ tujuan: string; jalankan: (path: string) => void }> = ({ tujuan, jalankan }) => {
+  const sudahRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (sudahRef.current !== tujuan) {
+      sudahRef.current = tujuan;
+      jalankan(tujuan);
+    }
+  }, [tujuan, jalankan]);
+  return null;
+};
 
 const Shell: React.FC = () => {
   const { principal, user, isLoading } = useAuth();
@@ -291,7 +311,7 @@ const Shell: React.FC = () => {
   // Nama kanonis per rute = nama Sidebar (W4-B01): Header di sini adalah
   // satu-satunya pemilik judul halaman (<h1>); PageHeader di halaman
   // tidak lagi merender judul. Alias rute memakai nama kanonis yang sama.
-  const getPageInfo = (): { title: string; content: React.ReactNode } => {
+  const getPageInfo = (): { title: string; content: React.ReactNode; redirectKe?: string } => {
     const [pathname, searchStr] = currentPath.split('?');
     const searchParams = new URLSearchParams(searchStr || '');
 
@@ -319,11 +339,12 @@ const Shell: React.FC = () => {
         };
       case '/upstreams/models':
       case '/models':
-        // Redirect otomatis ke Penyedia agar lebih simpel
-        navigate('/upstreams/providers');
+        // Redirect ke Penyedia — ditandai saja di sini; dijalankan
+        // EfekRedirect dari useEffect (B-1787).
         return {
           title: judulUntukPath(pathname),
-          content: <Providers />,
+          content: null,
+          redirectKe: '/upstreams/providers',
         };
       case '/upstreams/egress':
       case '/egress':
@@ -351,10 +372,10 @@ const Shell: React.FC = () => {
         };
       case '/gateway/rate-limits':
       case '/rate-limits':
-        navigate('/gateway/budgets?tab=limits');
         return {
           title: judulUntukPath(pathname),
-          content: <Budgets initialTab="limits" />,
+          content: null,
+          redirectKe: '/gateway/budgets?tab=limits',
         };
       case '/gateway/budgets':
       case '/budgets':
@@ -370,9 +391,13 @@ const Shell: React.FC = () => {
         };
       case '/access/api-keys':
       case '/api-keys':
+        // Konsolidasi Client (6 Des 2026): halaman Kunci API dilebur
+        // ke /client — rute lama REDIRECT (bukan alias polos) agar
+        // sorotan menu aktif selalu sinkron (B-1788).
         return {
           title: judulUntukPath(pathname),
-          content: <APIKeys />,
+          content: null,
+          redirectKe: '/client',
         };
       case '/access/users':
       case '/users':
@@ -416,7 +441,7 @@ const Shell: React.FC = () => {
     }
   };
 
-  const { title, content } = getPageInfo();
+  const { title, content, redirectKe } = getPageInfo();
 
   return (
     <div className="min-h-dvh bg-bg-base flex">
@@ -437,6 +462,7 @@ const Shell: React.FC = () => {
       >
         Lewati ke konten utama
       </a>
+      {redirectKe ? <EfekRedirect tujuan={redirectKe} jalankan={navigate} /> : null}
       <WidgetErrorBoundary title="Navigasi Bilah Sisi" className="m-2 rounded-xl">
         <Sidebar
           currentPath={currentPath}

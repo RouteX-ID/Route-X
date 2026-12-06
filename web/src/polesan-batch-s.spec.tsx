@@ -9,7 +9,7 @@ import { RequestCardMobile } from './components/requests/RequestCardMobile';
 import { RequestInspectorModal } from './components/requests/RequestInspectorModal';
 import { ProviderCard } from './components/providers/ProviderCard';
 import { CreateRuleDrawer } from './components/routing/CreateRuleDrawer';
-import { APIKeys } from './pages/APIKeys';
+import { Client } from './pages/Client';
 import { formatTanggal, formatTanggalWaktu, formatWaktu } from './lib/formatWaktu';
 import type { APIKey, Provider, RequestLog } from './types';
 
@@ -37,6 +37,8 @@ vi.mock('./api/client', () => {
     setCsrfToken: vi.fn(),
     getCsrfToken: vi.fn(() => ''),
     api: {
+    cli: { detected: vi.fn(async () => ({ tools: [] })) },
+    observability: { breakdown: vi.fn(async () => ({ items: [] })) },
       apiKeys: {
         listAll: () => mockKeysList(),
         toggle: (id: string, enabled: boolean) => mockToggle(id, enabled),
@@ -196,7 +198,7 @@ function renderKunci() {
   return render(
     <QueryClientProvider client={qc}>
       <ToastProvider>
-        <APIKeys />
+        <Client />
       </ToastProvider>
     </QueryClientProvider>,
   );
@@ -214,7 +216,7 @@ describe('S-03 — Nonaktifkan Kunci API memakai dialog', () => {
     mockKeysList.mockResolvedValue({ items: [buatKunci({})] });
     renderKunci();
     fireEvent.click(await screen.findByRole('button', { name: 'Nonaktifkan kunci API Kunci Uji' }));
-    expect(await screen.findByText('Nonaktifkan Kunci API?')).toBeTruthy();
+    expect(await screen.findByText('Nonaktifkan Klien?')).toBeTruthy();
     expect(mockToggle).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Ya, Nonaktifkan' }));
     await waitFor(() => expect(mockToggle).toHaveBeenCalledTimes(1));
@@ -225,10 +227,10 @@ describe('S-03 — Nonaktifkan Kunci API memakai dialog', () => {
     mockKeysList.mockResolvedValue({ items: [buatKunci({})] });
     renderKunci();
     fireEvent.click(await screen.findByRole('button', { name: 'Nonaktifkan kunci API Kunci Uji' }));
-    expect(await screen.findByText('Nonaktifkan Kunci API?')).toBeTruthy();
+    expect(await screen.findByText('Nonaktifkan Klien?')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Batal' }));
     await waitFor(() =>
-      expect(screen.queryByText('Nonaktifkan Kunci API?')).toBeNull(),
+      expect(screen.queryByText('Nonaktifkan Klien?')).toBeNull(),
     );
     expect(mockToggle).not.toHaveBeenCalled();
   });
@@ -239,7 +241,7 @@ describe('S-03 — Nonaktifkan Kunci API memakai dialog', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Aktifkan kunci API Kunci Uji' }));
     await waitFor(() => expect(mockToggle).toHaveBeenCalledTimes(1));
     expect(mockToggle).toHaveBeenCalledWith('key-1', true);
-    expect(screen.queryByText('Nonaktifkan Kunci API?')).toBeNull();
+    expect(screen.queryByText('Nonaktifkan Klien?')).toBeNull();
   });
 });
 
@@ -260,7 +262,7 @@ describe('S-04 — toast sukses satu struktur berjudul', () => {
       ['components/routing/CreateRuleDrawer.tsx', "'Aturan Dibuat'"],
       ['pages/RoutingRules.tsx', "'Aturan Dihapus'"],
       ['pages/Budgets.tsx', "'Batas Laju Dibuat'"],
-      ['pages/APIKeys.tsx', "'Cakupan Kunci Diperbarui'"],
+      ['pages/Client.tsx', "'Cakupan Kunci Diperbarui'"],
       ['pages/Settings.tsx', "'Basis Data Dipulihkan'"],
       ['components/apikeys/APIKeyCard.tsx', "'Disalin'"],
       ['pages/Login.tsx', "'Disalin'"],
@@ -268,8 +270,8 @@ describe('S-04 — toast sukses satu struktur berjudul', () => {
     for (const [berkas, judul] of pasangan) {
       expect(bacaSumber(berkas), `${berkas} memuat ${judul}`).toContain(judul);
     }
-    expect(bacaSumber('pages/APIKeys.tsx')).not.toContain("'API Key Dibuat'");
-    expect(bacaSumber('pages/APIKeys.tsx')).toContain("'Kunci API Dibuat'");
+    expect(bacaSumber('pages/Client.tsx')).not.toContain("'API Key Dibuat'");
+    expect(bacaSumber('pages/Client.tsx')).toContain("'Kunci API Dibuat'");
   });
 });
 

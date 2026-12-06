@@ -138,7 +138,7 @@ describe('B-1662 — Kesehatan Sistem bersih dari teks Inggris/sejarah internal'
 
 describe('B-1650 + B-1663 — permukaan samar & label 11px', () => {
   it('toolbar Kunci API memakai panel samar', () => {
-    expect(baca('pages/APIKeys.tsx')).toContain(
+    expect(baca('pages/Client.tsx')).toContain(
       'bg-bg-surface-1/40 p-3 sm:p-5 rounded-card border border-border/60',
     );
   });

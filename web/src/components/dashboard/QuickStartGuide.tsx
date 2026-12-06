@@ -270,10 +270,10 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
-                onNavigate('/access/api-keys');
+                onNavigate('/client');
               }
             }}
-            onClick={() => onNavigate('/access/api-keys')}
+            onClick={() => onNavigate('/client')}
             className="p-3 md:rounded-lg hover:bg-bg-surface-2/50 cursor-pointer transition-colors space-y-1.5 group"
           >
             <div className="flex items-center justify-between">

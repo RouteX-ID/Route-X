@@ -82,6 +82,7 @@ vi.mock('./api/client', () => ({
   setCsrfToken: vi.fn(),
   getCsrfToken: vi.fn(() => ''),
   api: {
+    budgets: { listAll: vi.fn(async () => ({ items: [] })), list: vi.fn(async () => ({ items: [] })) },
     cli: {
       detected: vi.fn(async () => ({ tools: [TOOL_UJI] })),
       exportScript: vi.fn(async () => ({ content: '# skrip uji' })),

@@ -7,7 +7,6 @@ import {
   Network,
   GitFork,
   Coins,
-  KeyRound,
   Sliders,
   ChevronLeft,
   ChevronRight,
@@ -187,16 +186,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
         { name: 'Penyedia', path: '/upstreams/providers', icon: Server },
         { name: 'Perutean & Failover', path: '/gateway/routing', icon: GitFork },
         { name: 'Integrasi CLI', path: '/cli-integrations', icon: Code2, badge: jumlahToolCli !== null ? String(jumlahToolCli) : undefined },
-        // B-1639: Client = hilir pipa (perangkat luar yang memakai
-        // gateway), pasangan hulu Penyedia di grup yang sama.
-        { name: 'Client', path: '/client', icon: Laptop },
         { name: 'Pool Egress', path: '/upstreams/egress', icon: Network },
       ],
     },
     {
       title: 'Akses & Anggaran',
       items: [
-        { name: 'Kunci API', path: '/access/api-keys', icon: KeyRound },
+        // Konsolidasi Client (6 Des 2026): Client adalah satu-satunya
+        // pintu kunci API + perangkat — menu Kunci API dilebur ke sini
+        // dan Client pindah ke grup ini sebagai entri pertama.
+        { name: 'Client', path: '/client', icon: Laptop },
         { name: 'Pengguna', path: '/access/users', icon: Users },
         { name: 'Anggaran & Batas Laju', path: '/gateway/budgets', icon: Coins },
       ],

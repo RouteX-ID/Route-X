@@ -18,7 +18,7 @@ import { EditRuleDrawer } from './components/routing/EditRuleDrawer';
 import { RuleProvidersDrawer } from './components/routing/RuleProvidersDrawer';
 import { Webhooks } from './pages/Webhooks';
 import { UsersPage } from './pages/Users';
-import { APIKeys } from './pages/APIKeys';
+import { Client } from './pages/Client';
 import { Budgets } from './pages/Budgets';
 import { Settings } from './pages/Settings';
 import { CLIIntegrations } from './pages/CLIIntegrations';
@@ -756,12 +756,14 @@ describe('B-1613 Users — judul toast validasi panel Kelola', () => {
   });
 });
 
-describe('B-1613 APIKeys — judul toast validasi handler halaman', () => {
+describe('B-1613 Client — judul toast validasi handler halaman', () => {
+  // Konsolidasi Client: handler buat kunci kini hidup di halaman
+  // Client gabungan (handleCreateSubmit yang sama dipindah utuh).
   const renderAPIKeys = () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     return render(
       <QueryClientProvider client={qc}>
-        <APIKeys />
+        <Client />
       </QueryClientProvider>
     );
   };

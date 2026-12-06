@@ -189,7 +189,7 @@ describe('T-03: emoji/glif bukan lagi ikonografi di permukaan batch ini', () => 
 // --------------------------------------------------------------------- T-04
 describe('T-04: dialog di luar 8 sensus mengikuti pola S-02', () => {
   it('Putar Kunci: label "Ya, Putar Kunci" + isi menyebut nama kunci dari state', () => {
-    const src = sumber('pages/APIKeys.tsx');
+    const src = sumber('pages/Client.tsx');
     expect(src).toContain("confirmText: 'Ya, Putar Kunci'");
     expect(src).not.toContain("confirmText: 'Putar Kunci'");
     expect(src).toContain('keys.find(');

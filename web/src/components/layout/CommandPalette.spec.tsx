@@ -75,7 +75,9 @@ describe('CommandPalette — entri CLI sesuai registri hidup (B-489)', () => {
       />
     );
     fireEvent.click(
-      screen.getByText('Perangkat & aplikasi yang terhubung ke gateway beserta paket penyiapannya'),
+      // Konsolidasi Client (6 Des 2026): subjudul entri Client kini
+      // memuat frasa "kunci API" karena entri nav-apikeys dilebur.
+      screen.getByText('Kunci API, perangkat terhubung, & paket penyiapan'),
     );
     expect(onNavigate).toHaveBeenCalledWith('/client');
     expect(onClose).toHaveBeenCalled();

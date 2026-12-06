@@ -95,9 +95,9 @@ describe('B-1095: "request" menjadi "Permintaan" di 7 situs', () => {
     expect(src).toContain('permintaan upstream, lalu berhenti');
   });
 
-  it('APIKeys + Users: pesan konfirmasi hapus + catatan peran memakai "permintaan"', () => {
-    expect(baca('pages/APIKeys.tsx')).not.toContain('Riwayat request milik kunci ini');
-    expect(baca('pages/APIKeys.tsx')).toContain('Riwayat permintaan milik kunci ini');
+  it('Client + Users: pesan konfirmasi hapus + catatan peran memakai "permintaan"', () => {
+    expect(baca('pages/Client.tsx')).not.toContain('Riwayat request milik kunci ini');
+    expect(baca('pages/Client.tsx')).toContain('Riwayat permintaan milik kunci ini');
     expect(baca('pages/Users.tsx')).not.toContain('pada request berikutnya');
     expect(baca('pages/Users.tsx')).toContain('pada permintaan berikutnya');
   });

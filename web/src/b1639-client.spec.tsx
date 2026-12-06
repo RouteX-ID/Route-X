@@ -81,6 +81,7 @@ vi.mock('./api/client', () => ({
   setCsrfToken: vi.fn(),
   getCsrfToken: vi.fn(() => ''),
   api: {
+    budgets: { listAll: vi.fn(async () => ({ items: [] })), list: vi.fn(async () => ({ items: [] })) },
     cli: {
       detected: vi.fn(async () => ({ tools: [TOOL_UJI] })),
       exportScript: vi.fn(async () => ({ content: '# skrip uji' })),
@@ -152,17 +153,21 @@ describe('B-1639: perilaku LAMA hilang dari Integrasi CLI', () => {
 });
 
 describe('B-1639: perilaku BARU — menu, rute, halaman Client', () => {
-  it('Sidebar: Client di grup Penyedia AI & Perutean, tepat sesudah Integrasi CLI', () => {
+  it('Sidebar: Client di grup Akses & Anggaran urutan pertama (Konsolidasi Client)', () => {
+    // Konsolidasi Client (6 Des 2026, keputusan Opsi A): Client
+    // pindah dari grup Penyedia AI & Perutean ke Akses & Anggaran
+    // sebagai entri pertama; menu Kunci API dilebur (tidak ada
+    // lagi entri rute api-keys di bilah sisi).
     const src = baca('components/layout/Sidebar.tsx');
-    const grup = src.indexOf("title: 'Penyedia AI & Perutean'");
-    const cli = src.indexOf("path: '/cli-integrations'", grup);
+    const grup = src.indexOf("title: 'Akses & Anggaran'");
     const klien = src.indexOf("path: '/client'", grup);
-    const egress = src.indexOf("path: '/upstreams/egress'", grup);
+    const pengguna = src.indexOf("path: '/access/users'", grup);
     expect(grup).toBeGreaterThanOrEqual(0);
-    expect(cli).toBeGreaterThan(grup);
-    expect(klien).toBeGreaterThan(cli);
-    expect(egress).toBeGreaterThan(klien);
+    expect(klien).toBeGreaterThan(grup);
+    expect(pengguna).toBeGreaterThan(klien);
     expect(src).toContain("{ name: 'Client', path: '/client', icon: Laptop }");
+    expect(src).not.toContain("path: '/access/api-keys'");
+    expect(src).not.toContain("name: 'Kunci API'");
   });
 
   it('App: rute /client terdaftar dengan judul Client', () => {
@@ -179,9 +184,12 @@ describe('B-1639: perilaku BARU — menu, rute, halaman Client', () => {
     expect(src).toContain('Buat Kunci Perangkat');
     expect(src).toContain("'inference'");
     expect(src).toContain('Pakai Kunci yang Sudah Ada');
-    // Peringatan + tautan cabut ke Kunci API.
+    // Peringatan + rujukan cabut — Konsolidasi Client: tujuannya
+    // kini daftar di halaman ini sendiri (menu Kunci API dilebur),
+    // bukan lagi rute #/access/api-keys.
     expect(src).toContain('tersalin ke mesin lain');
-    expect(src).toContain('#/access/api-keys');
+    expect(src).toContain('daftar klien di bawah');
+    expect(src).not.toContain('#/access/api-keys');
     // Paket setup: perintah satu-baris yang dipindah dari banner lama,
     // modal konteks klien, cuplikan per tool.
     expect(src).toContain('Ekspor Cepat Terminal Laptop');
@@ -263,7 +271,7 @@ describe('B-1673 (render): kartu Client berstatus Dicabut', () => {
     vi.clearAllMocks();
   });
 
-  it('hanya "Hapus Permanen" yang tampil — Paket Penyiapan/Putar Kunci/Ubah hilang', async () => {
+  it('hanya "Hapus" yang tampil — Paket Penyiapan/Rotasi/Ubah/Cakupan hilang', async () => {
     const kunciCabut: APIKey = {
       ...KUNCI_LAMA,
       id: 'k-cabut',
@@ -274,13 +282,17 @@ describe('B-1673 (render): kartu Client berstatus Dicabut', () => {
     vi.mocked(api.apiKeys.listAll).mockResolvedValue({ items: [kunciCabut] });
     render(<Client />);
     expect(await screen.findByText('Kunci Cabut Uji')).toBeInTheDocument();
+    // Konsolidasi Client: kartu kini APIKeyCard — tombol hapusnya
+    // berlabel "Hapus" (aria-label lengkap di bawah); aksi hidup
+    // (Paket Penyiapan, Rotasi, Ubah, Cakupan) tetap disembunyikan
+    // pada kunci Dicabut (B-1646/B-1673).
     expect(
-      screen.getByRole('button', { name: /Hapus Permanen/ }),
+      screen.getByRole('button', { name: 'Hapus kunci API Kunci Cabut Uji secara permanen' }),
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Paket Penyiapan/ })).toBeNull();
-    expect(screen.queryByRole('button', { name: /Putar Kunci/ })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Ubah' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Cabut' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Rotasi/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Ubah/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Konfigurasi cakupan/ })).toBeNull();
   });
 });
 
@@ -307,7 +319,7 @@ describe('B-1673 (render): klik Hapus Permanen pada kartu Dicabut', () => {
       .mockResolvedValue({ items: [] });
     render(<Client />);
     expect(await screen.findByText('Kunci Cabut Uji')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Hapus Permanen/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Hapus kunci API Kunci Cabut Uji secara permanen' }));
     await waitFor(() => {
       expect(vi.mocked(api.apiKeys.remove)).toHaveBeenCalledWith('k-cabut');
     });
@@ -332,7 +344,7 @@ describe('B-1673 (render): klik Hapus Permanen pada kartu Dicabut', () => {
     vi.mocked(api.apiKeys.remove).mockRejectedValueOnce(new Error('server sibuk'));
     render(<Client />);
     expect(await screen.findByText('Kunci Cabut Uji')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Hapus Permanen/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Hapus kunci API Kunci Cabut Uji secara permanen' }));
     await waitFor(() => {
       expect(vi.mocked(api.apiKeys.remove)).toHaveBeenCalledWith('k-cabut');
     });
@@ -343,7 +355,7 @@ describe('B-1673 (render): klik Hapus Permanen pada kartu Dicabut', () => {
     );
     expect(screen.getByText('Kunci Cabut Uji')).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: /Hapus Permanen/ }),
+      screen.getByRole('button', { name: 'Hapus kunci API Kunci Cabut Uji secara permanen' }),
     ).toBeInTheDocument();
   });
 });
