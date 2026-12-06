@@ -698,7 +698,20 @@ export const api = {
   budgets: {
     // B-1441: sama seperti rateLimits — next_cursor backend tidak boleh
     // gugur di lapisan tipe.
-    list: () => request<{ items: Budget[]; next_cursor?: string }>('/api/admin/gateway/budgets'),
+    list: (params?: { limit?: number; cursor?: string }) => {
+      const q = new URLSearchParams();
+      if (params?.limit) q.set('limit', String(params.limit));
+      if (params?.cursor) q.set('cursor', params.cursor);
+      const qs = q.toString();
+      return request<{ items: Budget[]; next_cursor?: string }>(
+        qs ? `/api/admin/gateway/budgets?${qs}` : '/api/admin/gateway/budgets'
+      );
+    },
+    // FE-38 (PR-F2): memuat seluruh halaman mengikuti next_cursor (pola
+    // listAll kunci/model), supaya anggaran ke-51+ tidak hilang senyap
+    // dari pemetaan anggaran per kunci di halaman Kunci API.
+    listAll: () =>
+      fetchAllPages<Budget>((cursor) => api.budgets.list({ limit: 200, cursor })),
     create: (data: Partial<Budget>) =>
       request<Budget>('/api/admin/gateway/budgets', {
         method: 'POST',

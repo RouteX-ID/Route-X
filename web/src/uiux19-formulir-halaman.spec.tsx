@@ -130,7 +130,7 @@ vi.mock('./api/client', () => {
         remove: vi.fn(async () => ({})),
       },
       models: { listAll: (...a: unknown[]) => mockModelsList(...(a as [])) },
-      budgets: { list: vi.fn(async () => ({ items: [] })), create: vi.fn(async () => ({})) },
+      budgets: { list: vi.fn(async () => ({ items: [] })), listAll: vi.fn(async () => ({ items: [] })), create: vi.fn(async () => ({})) },
     },
   };
 });

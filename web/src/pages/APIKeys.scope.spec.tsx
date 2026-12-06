@@ -53,6 +53,7 @@ vi.mock('../api/client', () => ({
     },
     budgets: {
       list: () => mockBudgetsList(),
+      listAll: () => mockBudgetsList(),
     },
   },
 }));

@@ -39,6 +39,29 @@ describe('B-1440 users.listAll mengikuti kursor', () => {
   });
 });
 
+describe('FE-38 budgets.listAll mengikuti kursor', () => {
+  it('dua halaman tergabung; list() tanpa parameter tetap tanpa query', async () => {
+    fetchMock
+      .mockResolvedValueOnce(responsJson(200, { items: [{ id: 'b1' }], next_cursor: 'c2' }))
+      .mockResolvedValueOnce(responsJson(200, { items: [{ id: 'b2' }] }));
+    const hasil = await api.budgets.listAll();
+    expect(hasil.items).toHaveLength(2);
+    const urlPertama = String(fetchMock.mock.calls[0][0]);
+    expect(urlPertama).toContain('/api/admin/gateway/budgets');
+    expect(urlPertama).toContain('limit=200');
+    const urlKedua = String(fetchMock.mock.calls[1][0]);
+    expect(urlKedua).toContain('cursor=c2');
+
+    fetchMock.mockClear();
+    fetchMock.mockResolvedValue(responsJson(200, { items: [] }));
+    await api.budgets.list();
+    const urlPolos = String(fetchMock.mock.calls[0][0]);
+    expect(urlPolos).toContain('/api/admin/gateway/budgets');
+    expect(urlPolos).not.toContain('cursor=');
+    expect(urlPolos).not.toContain('limit=');
+  });
+});
+
 describe('B-1442 webhooks.getDeliveries berparameter paginasi', () => {
   it('tanpa parameter: query paginasi kosong, next_cursor terbawa', async () => {
     fetchMock.mockResolvedValue(responsJson(200, { items: [], next_cursor: 'c9' }));

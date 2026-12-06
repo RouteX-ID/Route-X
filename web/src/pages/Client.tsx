@@ -792,12 +792,32 @@ export const Client: React.FC = () => {
     try {
       if (Object.keys(muatan).length > 0) {
         await api.apiKeys.update(kunciUbah.id, muatan);
+        // FE-18 (PR-F2): majukan potret ke keadaan yang baru tersimpan
+        // SEBELUM setAllowed berjalan — bila setAllowed gagal, Simpan
+        // ulang tidak lagi mengirim ulang muatan yang sama (backend
+        // menolak nilai-sama dengan 400 no_changes dan modal macet).
+        // Bentuk potret mengikuti normalisasi pembandingnya: nama &
+        // angka ter-trim, ip digabung ternormalisasi, kedaluwarsa apa
+        // adanya (string lokal formulir).
+        setPotretUbah({
+          nama: formUbah.nama.trim(),
+          rps: formUbah.rps.trim(),
+          rpm: formUbah.rpm.trim(),
+          tpm: formUbah.tpm.trim(),
+          reqHarian: formUbah.reqHarian.trim(),
+          reqBulanan: formUbah.reqBulanan.trim(),
+          tokenHarian: formUbah.tokenHarian.trim(),
+          tokenBulanan: formUbah.tokenBulanan.trim(),
+          ip: ipKini.join('\n'),
+          kedaluwarsa: formUbah.kedaluwarsa,
+        });
       }
       if (scopeBerubah) {
         await api.apiKeys.setAllowed(kunciUbah.id, {
           model_ids: modelTerpilih,
           provider_ids: penyediaTerpilih,
         });
+        setPotretScope({ models: [...modelTerpilih], providers: [...penyediaTerpilih] });
       }
       toast.success(`Klien "${kunciUbah.name}" berhasil diperbarui.`, 'Klien Diperbarui');
       tutupUbah();

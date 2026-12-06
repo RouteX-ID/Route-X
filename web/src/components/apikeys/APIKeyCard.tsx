@@ -59,6 +59,12 @@ export const APIKeyCard: React.FC<APIKeyCardProps> = ({
 
   const displayKey = isRevealed && apiKey.raw_key ? apiKey.raw_key : apiKey.masked_key;
 
+  // FE-17 (PR-F2): kunci yang sudah dicabut ditolak backend untuk
+  // Aktifkan & Rotasi (409) — kartu wajib sadar status cabut lewat
+  // status/revoked_at (pola statusKlien di Client.tsx), bukan hanya
+  // membaca enabled yang juga false untuk kunci dicabut.
+  const dicabut = apiKey.status === 'revoked' || !!apiKey.revoked_at;
+
   // B-1601: lencana lingkungan diturunkan dari prefix yang benar-benar
   // diterbitkan server (KeyDTO.prefix) — kunci bawaan terbit sk_test_
   // dan tidak boleh dilabeli PRODUKSI; prefix tak dikenal tampil tanpa
@@ -156,8 +162,8 @@ export const APIKeyCard: React.FC<APIKeyCardProps> = ({
               </div>
             </div>
           </div>
-          <Badge variant={apiKey.enabled ? 'success' : 'neutral'} className="shrink-0">
-            {labelStatusEgress(apiKey.enabled ? 'active' : 'disabled')}
+          <Badge variant={dicabut ? 'error' : apiKey.enabled ? 'success' : 'neutral'} className="shrink-0">
+            {dicabut ? 'Dicabut' : labelStatusEgress(apiKey.enabled ? 'active' : 'disabled')}
           </Badge>
         </div>
 
@@ -338,33 +344,37 @@ export const APIKeyCard: React.FC<APIKeyCardProps> = ({
           Cakupan yang Diizinkan
         </Button>
         <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => onToggleEnabled(apiKey)}
-            disabled={isToggling}
-            icon={<Power className="w-3.5 h-3.5" aria-hidden="true" />}
-            className="flex-1 sm:flex-initial min-h-[44px] sm:min-h-0 text-xs"
-            aria-label={
-              apiKey.enabled
-                ? `Nonaktifkan kunci API ${apiKey.name}`
-                : `Aktifkan kunci API ${apiKey.name}`
-            }
-          >
-            {apiKey.enabled ? 'Nonaktifkan' : 'Aktifkan'}
-          </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => onRotate(apiKey.id)}
-            disabled={isRotating}
-            isLoading={isRotating}
-            icon={<RotateCw className="w-3.5 h-3.5" aria-hidden="true" />}
-            className="flex-1 sm:flex-initial min-h-[44px] sm:min-h-0 text-xs"
-            aria-label={`Rotasi kunci API untuk ${apiKey.name}`}
-          >
-            Rotasi
-          </Button>
+          {!dicabut && (
+            <>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => onToggleEnabled(apiKey)}
+                disabled={isToggling}
+                icon={<Power className="w-3.5 h-3.5" aria-hidden="true" />}
+                className="flex-1 sm:flex-initial min-h-[44px] sm:min-h-0 text-xs"
+                aria-label={
+                  apiKey.enabled
+                    ? `Nonaktifkan kunci API ${apiKey.name}`
+                    : `Aktifkan kunci API ${apiKey.name}`
+                }
+              >
+                {apiKey.enabled ? 'Nonaktifkan' : 'Aktifkan'}
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => onRotate(apiKey.id)}
+                disabled={isRotating}
+                isLoading={isRotating}
+                icon={<RotateCw className="w-3.5 h-3.5" aria-hidden="true" />}
+                className="flex-1 sm:flex-initial min-h-[44px] sm:min-h-0 text-xs"
+                aria-label={`Rotasi kunci API untuk ${apiKey.name}`}
+              >
+                Rotasi
+              </Button>
+            </>
+          )}
           <Button
             variant="danger"
             size="sm"

@@ -77,7 +77,9 @@ export const APIKeys: React.FC = () => {
   // data terakhir dan meter di kartu tidak boleh tetap definitif.
   const { data: budgetsData, isError: isBudgetsError } = useQuery({
     queryKey: ['budgets'],
-    queryFn: () => api.budgets.list(),
+    // FE-38 (PR-F2): listAll agar anggaran di luar halaman pertama
+    // (bawaan server 50) tetap terpetakan ke kartunya.
+    queryFn: () => api.budgets.listAll(),
   });
   const budgetByKeyId = useMemo(() => {
     const map = new Map<
