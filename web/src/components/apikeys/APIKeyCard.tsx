@@ -331,18 +331,30 @@ export const APIKeyCard: React.FC<APIKeyCardProps> = ({
         )}
       </div>
 
-      {/* Action Buttons: Cakupan yang Diizinkan, Aktif/Nonaktif, Rotasi, Hapus */}
-      <div className="flex items-center gap-2 flex-wrap justify-between">
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={() => onOpenAllowed(apiKey)}
-          icon={<Sliders className="w-3.5 h-3.5" aria-hidden="true" />}
-          className="w-full sm:w-auto min-h-[44px] sm:min-h-0 text-xs"
-          aria-label={`Konfigurasi cakupan model untuk ${apiKey.name}`}
-        >
-          Cakupan yang Diizinkan
-        </Button>
+      {/* Action Buttons: Cakupan yang Diizinkan, Aktif/Nonaktif, Rotasi, Hapus.
+          Ronde 3 PR #59 (temuan Neon #4): kunci dicabut adalah kunci mati
+          permanen — tombol Cakupan disembunyikan seperti Aktifkan/Rotasi
+          (pola kartu Client B-1646/B-1673); hanya Hapus yang tersisa,
+          diratakan ke kanan. */}
+      <div
+        className={
+          dicabut
+            ? 'flex items-center gap-2 flex-wrap justify-end'
+            : 'flex items-center gap-2 flex-wrap justify-between'
+        }
+      >
+        {!dicabut && (
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => onOpenAllowed(apiKey)}
+            icon={<Sliders className="w-3.5 h-3.5" aria-hidden="true" />}
+            className="w-full sm:w-auto min-h-[44px] sm:min-h-0 text-xs"
+            aria-label={`Konfigurasi cakupan model untuk ${apiKey.name}`}
+          >
+            Cakupan yang Diizinkan
+          </Button>
+        )}
         <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
           {!dicabut && (
             <>

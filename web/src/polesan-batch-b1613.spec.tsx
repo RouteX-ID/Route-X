@@ -182,6 +182,7 @@ vi.mock('./api/client', () => ({
     },
     budgets: {
       list: vi.fn(async () => ({ items: [] })),
+      listAll: vi.fn(async () => ({ items: [] })),
       create: vi.fn(async () => ({})),
       delete: vi.fn(async () => ({})),
     },

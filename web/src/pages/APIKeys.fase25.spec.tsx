@@ -61,7 +61,11 @@ const ANGGARAN_KEY_1 = {
 
 const mockKeysList = vi.fn(async () => ({ items: [KEY_BERANGGARAN, KEY_TANPA_ANGGARAN] as APIKey[] }));
 const mockModelsList = vi.fn(async () => ({ items: [] as unknown[] }));
-const mockBudgetsList = vi.fn(async () => ({ items: [ANGGARAN_KEY_1] as unknown[] }));
+const mockBudgetsList = vi.fn(
+  async (): Promise<{ items: unknown[]; terpotong?: boolean }> => ({
+    items: [ANGGARAN_KEY_1] as unknown[],
+  }),
+);
 
 vi.mock('../api/client', () => ({
   // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
@@ -163,6 +167,16 @@ describe('APIKeys — meter anggaran saat budgets gagal (B-558)', () => {
     expect(screen.queryByText(/\$45\.00/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Anggaran Bulanan/)).not.toBeInTheDocument();
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+  });
+
+  it('FE-38 ronde 3: budgets terpotong → penanda daftar tidak lengkap tampil', async () => {
+    mockBudgetsList.mockResolvedValueOnce({ items: [ANGGARAN_KEY_1], terpotong: true });
+    renderHalaman();
+
+    expect(await screen.findByText('Kunci Beranggaran')).toBeInTheDocument();
+    expect(
+      screen.getByText(/Daftar anggaran \(meter kartu kunci\) mungkin tidak lengkap/),
+    ).toBeInTheDocument();
   });
 });
 

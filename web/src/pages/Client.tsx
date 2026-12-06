@@ -789,9 +789,15 @@ export const Client: React.FC = () => {
       return;
     }
     setMenyimpanUbah(true);
+    // Ronde 3 PR #59 (temuan Neon #3): jejak sukses parsial — bila
+    // update() sudah tersimpan lalu setAllowed() gagal, daftar di
+    // belakang modal wajib disegarkan supaya tutup modal tidak
+    // meninggalkan metadata basi, dan toast membedakan keadaan itu.
+    let metadataTersimpan = false;
     try {
       if (Object.keys(muatan).length > 0) {
         await api.apiKeys.update(kunciUbah.id, muatan);
+        metadataTersimpan = true;
         // FE-18 (PR-F2): majukan potret ke keadaan yang baru tersimpan
         // SEBELUM setAllowed berjalan — bila setAllowed gagal, Simpan
         // ulang tidak lagi mengirim ulang muatan yang sama (backend
@@ -823,10 +829,18 @@ export const Client: React.FC = () => {
       tutupUbah();
       await muatDaftarKunci();
     } catch (err: unknown) {
-      toast.error(
-        'Gagal menyimpan perubahan: ' + (err instanceof Error ? err.message : String(err)),
-        'Gagal Menyimpan',
-      );
+      const pesan = err instanceof Error ? err.message : String(err);
+      if (metadataTersimpan) {
+        // Metadata sudah tersimpan di server; segarkan daftar agar
+        // modal yang ditutup tidak meninggalkan tampilan basi.
+        void muatDaftarKunci();
+        toast.error(
+          'Metadata klien sudah tersimpan, tetapi pembaruan cakupan gagal: ' + pesan,
+          'Gagal Menyimpan Sebagian',
+        );
+      } else {
+        toast.error('Gagal menyimpan perubahan: ' + pesan, 'Gagal Menyimpan');
+      }
     } finally {
       setMenyimpanUbah(false);
     }
@@ -1432,25 +1446,27 @@ export const Client: React.FC = () => {
             </label>
 
             <p className="text-xs text-text-secondary">
-              Scope akses (tetap):{' '}
-              <strong>{(kunciUbah.scopes || []).join(', ') || '—'}</strong> — scope akses tidak
-              dapat diubah dari formulir ini.
+              Cakupan akses (tetap):{' '}
+              <strong>
+                {(kunciUbah.scopes || []).map((s) => (s === 'inference' ? 'Inferensi' : s)).join(', ') || '—'}
+              </strong>{' '}
+              — cakupan akses tidak dapat diubah dari formulir ini.
             </p>
 
             <fieldset className="space-y-2">
               <legend className="text-xs font-semibold text-text-muted uppercase tracking-wider">
-                Scope Model
+                Cakupan Model
               </legend>
-              {memuatScope && <p className="text-xs text-text-muted">Memuat scope tersimpan…</p>}
+              {memuatScope && <p className="text-xs text-text-muted">Memuat cakupan tersimpan…</p>}
               {scopeGagal && (
                 <p className="text-xs text-amber-300">
-                  Scope tersimpan gagal dimuat ({scopeGagal}) — pilihan di bawah memakai nilai dari
-                  daftar kunci.
+                  Cakupan tersimpan gagal dimuat ({scopeGagal}) — pilihan di bawah memakai nilai
+                  dari daftar kunci.
                 </p>
               )}
               {models.length === 0 ? (
                 <p className="text-xs text-text-muted">
-                  Daftar model tidak termuat — pemilih scope model tampil kosong.
+                  Daftar model tidak termuat — pemilih cakupan model tampil kosong.
                 </p>
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-48 overflow-y-auto">
@@ -1472,11 +1488,11 @@ export const Client: React.FC = () => {
 
             <fieldset className="space-y-2">
               <legend className="text-xs font-semibold text-text-muted uppercase tracking-wider">
-                Scope Penyedia
+                Cakupan Penyedia
               </legend>
               {providers.length === 0 ? (
                 <p className="text-xs text-text-muted">
-                  Daftar penyedia tidak termuat — pemilih scope penyedia tampil kosong; nilai
+                  Daftar penyedia tidak termuat — pemilih cakupan penyedia tampil kosong; nilai
                   tersimpan dipertahankan.
                 </p>
               ) : (

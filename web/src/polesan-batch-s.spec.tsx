@@ -47,7 +47,7 @@ vi.mock('./api/client', () => {
         rotate: vi.fn(async () => ({})),
       },
       models: { listAll: () => mockModelsList() },
-      budgets: { list: () => mockBudgetsList() },
+      budgets: { list: () => mockBudgetsList(), listAll: () => mockBudgetsList() },
       providers: { listAll: vi.fn(async () => ({ items: [] })) },
     },
   };

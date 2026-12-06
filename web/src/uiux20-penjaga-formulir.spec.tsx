@@ -131,6 +131,7 @@ vi.mock('./api/client', () => {
       },
       budgets: {
         list: (...a: unknown[]) => mockBudgetsList(...(a as [])),
+        listAll: (...a: unknown[]) => mockBudgetsList(...(a as [])),
         create: vi.fn(async () => ({})),
         toggle: vi.fn(async () => ({})),
         reset: vi.fn(async () => ({})),

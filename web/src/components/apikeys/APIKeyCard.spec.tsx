@@ -162,7 +162,7 @@ describe('APIKeyCard (FE-17: kunci dicabut sadar status)', () => {
     render(
       <ToastProvider>
         <APIKeyCard
-apiKey={apiKey}
+          apiKey={apiKey}
           onOpenAllowed={vi.fn()}
           onRotate={vi.fn()}
           onToggleEnabled={vi.fn()}
@@ -178,6 +178,9 @@ apiKey={apiKey}
     expect(screen.queryByRole('button', { name: /Aktifkan kunci API/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /Nonaktifkan kunci API/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /Rotasi kunci API/ })).toBeNull();
+    // Ronde 3 PR #59 (temuan Neon #4): drawer cakupan tidak bermakna
+    // pada kunci mati permanen — tombolnya ikut disembunyikan.
+    expect(screen.queryByRole('button', { name: /Cakupan yang Diizinkan/ })).toBeNull();
     expect(screen.getByRole('button', { name: /Hapus kunci API/ })).toBeTruthy();
   });
 
