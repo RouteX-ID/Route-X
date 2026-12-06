@@ -21,7 +21,7 @@ import { resolve } from 'node:path';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { Client } from './pages/Client';
 import { api } from './api/client';
-import type { APIKey, CLITool, Model, Provider, User } from './types';
+import type { APIKey, CLITool, KeyCreatedResponse, Model, Provider, User } from './types';
 
 const baca = (rel: string) => readFileSync(resolve(process.cwd(), 'src', rel), 'utf8');
 const HARI = 86_400_000;
@@ -128,7 +128,10 @@ const confirmModalMock = vi.fn(async () => true);
 const { listAllMock, rotateMock, toastMock } = vi.hoisted(() => ({
   listAllMock: vi.fn(),
   toastMock: { success: vi.fn(), error: vi.fn(), warn: vi.fn(), info: vi.fn() },
-  rotateMock: vi.fn(async () => ({
+  // Ronde 4 PR #55: rotateMock diketik KeyCreatedResponse agar
+  // mockResolvedValueOnce dapat memakai kunci APIKey utuh
+  // (mis. expires_at pada kasus rotasi Kedaluwarsa).
+  rotateMock: vi.fn(async (): Promise<KeyCreatedResponse> => ({
     // Kunci baru hasil putaran: Aktif penuh (status + enabled
     // eksplisit) — statusKlien atas objek ini harus 'Aktif', bila
     // tidak, handlePutar mengambil cabang "mewarisi Nonaktif"
@@ -320,22 +323,10 @@ describe('B-1745 (render): Putar Kunci memasang id kunci baru ke wizard', () => 
       items: [KUNCI_AKTIF, KUNCI_NONAKTIF, KUNCI_KEDALUWARSA],
     });
     rotateMock.mockResolvedValueOnce({
-      key: {
-        id: 'k-baru-lewat',
-        name: 'Laptop Kedaluwarsa',
-        masked_key: 'sk_test_••••7777',
-        prefix: 'sk_test_',
-        last4: '7777',
-        status: 'active',
-        enabled: true,
-        expires_at: hariLalu(2),
-        scopes: ['inference'],
-        allowed_models: [],
-        allowed_providers: [],
-        ip_allowlist: [],
-        created_at: '2026-11-01T00:00:00Z',
-        updated_at: '2026-11-01T00:00:00Z',
-      },
+      // Kunci baru mewarisi Kedaluwarsa: status 'active' + enabled
+      // tetapi expires_at sudah lampau (dibangun dari
+      // KUNCI_KEDALUWARSA agar tipenya APIKey utuh).
+      key: { ...KUNCI_KEDALUWARSA, id: 'k-baru-lewat', last4: '7777', masked_key: 'sk_test_••••7777' },
       masked: 'sk_test_••••7777',
       raw_key: 'sk_test_RAWPUTAR456',
     });
