@@ -243,3 +243,22 @@ describe('B-1748 (sumber): CommandPalette mendaftarkan rute /client', () => {
     expect(src).toContain("onNavigate('/client')");
   });
 });
+
+describe('P1 Codex PR #55 (render): peringatan OPENAI_API_BASE di samping Ekspor Cepat', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    confirmModalMock.mockResolvedValue(true);
+    listAllMock.mockResolvedValue({
+      items: [KUNCI_AKTIF, KUNCI_NONAKTIF, KUNCI_KEDALUWARSA],
+    });
+  });
+
+  it('wizard menampilkan peringatan bahwa Codex tidak membaca OPENAI_API_BASE', async () => {
+    render(<Client />);
+    const aktif = await kartuDariNama('Laptop Aktif');
+    fireEvent.click(aktif.getByRole('button', { name: /Paket Penyiapan/ }));
+    expect(await screen.findByText(/Perhatian untuk Codex/)).toBeTruthy();
+    expect(screen.getByText(/tidak membaca/)).toBeTruthy();
+    expect(screen.getByText(/\.codex\/config\.toml/)).toBeTruthy();
+  });
+});

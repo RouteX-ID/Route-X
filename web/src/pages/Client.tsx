@@ -1184,6 +1184,23 @@ export const Client: React.FC = () => {
                     {copiedKey === 'laptop-snippet' ? 'Tersalin' : 'Salin'}
                   </Button>
                 </div>
+                {/* P1 Codex (temuan peninjau PR #55, 6 Des 2026):
+                    Codex TIDAK membaca variabel OPENAI_API_BASE —
+                    endpoint-nya diatur lewat config.toml (openai_base_url
+                    atau [model_providers.<id>] base_url + env_key).
+                    Tanpa konfigurasi itu, kunci yang diekspor di atas
+                    terkirim ke endpoint bawaan OpenAI. Peringatan ini
+                    tampil di samping perintahnya, bukan di dokumentasi
+                    terpisah, supaya tidak terlewat saat menyalin. */}
+                <p className="text-[11px] leading-relaxed text-amber-300/90">
+                  Perhatian untuk Codex: perintah di atas tidak cukup untuk
+                  Codex — ia tidak membaca <code className="font-mono">OPENAI_API_BASE</code>.
+                  Tanpa provider di <code className="font-mono">~/.codex/config.toml</code>{' '}
+                  (<code className="font-mono">[model_providers.routex]</code> dengan{' '}
+                  <code className="font-mono">base_url</code> ke {publicBaseURL}/v1 dan{' '}
+                  <code className="font-mono">env_key = &quot;OPENAI_API_KEY&quot;</code>),
+                  kunci ini terkirim ke endpoint bawaan OpenAI.
+                </p>
               </div>
 
               <div className="space-y-2">

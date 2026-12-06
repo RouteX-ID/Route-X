@@ -95,6 +95,19 @@ describe('B-1586 — getToolCompleteSnippet per kategori permukaan env', () => {
     expect(snippet).toBe("export OPENAI_API_KEY='<KUNCI_API_ROUTEX_ANDA>'");
   });
 
+  it('P1 Codex PR #55: cuplikan Codex TIDAK mengekspor base URL apa pun', () => {
+    // Codex tidak membaca OPENAI_API_BASE (maupun OPENAI_BASE_URL
+    // sebagai jalur resmi) — endpoint-nya hidup di config.toml.
+    // Cuplikan per perkakas yang mengekspor baris base URL untuk
+    // Codex akan mengesankan dukungan yang tidak ada dan berisiko
+    // mengirim kunci ke endpoint bawaan OpenAI.
+    const tool = buatTool({ id: 'codex', name: 'OpenAI Codex CLI', env_var_api_key: 'OPENAI_API_KEY' });
+    const snippet = getToolCompleteSnippet(tool, CONFIG, MODELS, 'sk_test_KUNCI', BASE_URL);
+    expect(snippet).not.toContain('OPENAI_API_BASE');
+    expect(snippet).not.toContain('OPENAI_BASE_URL');
+    expect(snippet).toBe("export OPENAI_API_KEY='sk_test_KUNCI'");
+  });
+
   it('grok-build (env kosong, var kunci XAI_API_KEY) tetap menghasilkan snippet var kuncinya', () => {
     const tool = buatTool({ id: 'grok-build', name: 'Grok Build', env_var_api_key: 'XAI_API_KEY' });
     const snippet = getToolCompleteSnippet(tool, CONFIG, MODELS, '', BASE_URL);
