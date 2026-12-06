@@ -8,7 +8,6 @@ import {
   Server,
   GitFork,
   Code2,
-  KeyRound,
   Laptop,
   Coins,
   Sliders,
@@ -196,22 +195,13 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       },
     },
     {
-      id: 'nav-apikeys',
-      title: 'Kunci API',
-      subtitle: 'Kredensial akses klien Bearer token dan rotasi kunci aman',
-      category: 'Navigasi',
-      icon: KeyRound,
-      action: () => {
-        onNavigate('/access/api-keys');
-        onClose();
-      },
-    },
-    {
-      // B-1748: rute /client sebelumnya tidak terdaftar di palet
-      // perintah — halaman hanya bisa dicapai lewat bilah sisi.
+      // B-1748 + Konsolidasi Client (6 Des 2026): entri nav-apikeys
+      // dilebur ke sini — satu entri kanonik untuk kunci + perangkat
+      // (rute /client sebelumnya tidak terdaftar di palet perintah —
+      // halaman hanya bisa dicapai lewat bilah sisi).
       id: 'nav-client',
       title: 'Client',
-      subtitle: 'Perangkat & aplikasi yang terhubung ke gateway beserta paket penyiapannya',
+      subtitle: 'Kunci API, perangkat terhubung, & paket penyiapan',
       category: 'Navigasi',
       icon: Laptop,
       action: () => {

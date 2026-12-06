@@ -19,7 +19,7 @@ Setelah gateway dinyalakan, buka konsol web di peramban:
 
 ## 🔑 2. Autentikasi Klien API
 
-Seluruh permintaan inferensi ke gateway wajib menyertakan kunci API klien (*Client API Key*) yang dibuat melalui menu **Kunci API** di konsol administrasi (`#/access/api-keys`).
+Seluruh permintaan inferensi ke gateway wajib menyertakan kunci API klien (*Client API Key*) yang dibuat melalui menu **Client** di konsol administrasi (`#/client`).
 
 Gunakan salah satu format header berikut:
 ```http

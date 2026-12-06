@@ -108,7 +108,7 @@ export const CreateAPIKeyDrawer: React.FC<CreateAPIKeyDrawerProps> = ({
       // B-1242: submit GAGAL — draf WAJIB bertahan (induk tidak
       // menutup drawer pada kegagalan) dan rejection tidak dibiarkan
       // menjadi unhandled rejection. Pelaporan galat adalah urusan
-      // induk (toast pada handleCreateSubmit di pages/APIKeys);
+      // induk (toast pada handleCreateSubmit di pages/Client);
       // reset TIDAK berjalan di jalur ini.
       return;
     }
@@ -140,7 +140,7 @@ export const CreateAPIKeyDrawer: React.FC<CreateAPIKeyDrawerProps> = ({
 
   // B-1242 (Putaran Bersih UI/UX #28): jalur simpan sukses ditutup
   // LANGSUNG oleh induk (setIsCreateOpen(false) pada
-  // pages/APIKeys handleCreateSubmit) tanpa melewati
+  // pages/Client handleCreateSubmit) tanpa melewati
   // handleResetAndClose, jadi dulu field basi tampil lagi saat
   // drawer dibuka berikutnya. Sinyal sukses yang terbukti dari kode
   // induk adalah TUTUPNYA drawer: induk hanya menutup sesudah kunci

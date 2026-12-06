@@ -142,6 +142,7 @@ vi.mock('./api/client', () => ({
   setCsrfToken: vi.fn(),
   getCsrfToken: vi.fn(() => ''),
   api: {
+    budgets: { listAll: vi.fn(async () => ({ items: [] })), list: vi.fn(async () => ({ items: [] })) },
     cli: {
       detected: vi.fn(async () => ({ tools: [TOOL_UJI] })),
       exportScript: vi.fn(async () => ({ content: '# skrip uji' })),
@@ -184,15 +185,24 @@ const kartuDariNama = async (nama: string) => {
 describe('B-1644 (sumber): ukuran, pemisahan destruktif, siklus hidup', () => {
   it('Client.tsx memuat perbaikan paket', () => {
     const src = baca('pages/Client.tsx');
-    expect(src).toContain('sm:min-h-[44px]');
-    expect(src).toContain('ml-auto');
-    expect(src).toContain('justify-end');
+    // Konsolidasi Client (6 Des 2026): kartu Client + sakelar
+    // Toggle digantikan APIKeyCard (tombol Aktifkan/Nonaktif);
+    // helper status pindah ke lib/statusKunci; tombol Hubungkan
+    // Perangkat Baru turun ke lantai formulir 44px/38px (DS-10);
+    // aksi destruktif tetap terpisah di ujung kanan (grup aksi
+    // kartu rata kanan, APIKeyCard).
+    expect(src).toContain('min-h-[44px] sm:min-h-[38px]');
     expect(src).toContain('Putar Kunci');
-    expect(src).toContain("from '../components/common/Toggle'");
-    expect(src).toContain('catatanDorman');
-    expect(src).toContain('sisaKedaluwarsa');
+    expect(src).not.toContain("from '../components/common/Toggle'");
+    expect(src).toContain('APIKeyCard');
     expect(src).toContain('apiKeys.rotate');
     expect(src).toContain('apiKeys.toggle');
+    const lib = baca('lib/statusKunci.ts');
+    expect(lib).toContain('catatanDorman');
+    const kartu = baca('components/apikeys/APIKeyCard.tsx');
+    expect(kartu).toContain('justify-end');
+    // Peringatan kedaluwarsa dini B-1644 dalam bentuk lencana kartu.
+    expect(kartu).toContain('Sisa {diffDays} hari');
   });
 });
 
@@ -207,7 +217,9 @@ describe('B-1644 (render): penanda, sakelar, putar', () => {
     const dorman = await kartuDariNama('Laptop Dorman');
     expect(dorman.getByText(/Tidak aktif 45 hari terakhir/)).toBeTruthy();
     const segera = await kartuDariNama('Laptop Segera');
-    expect(segera.getByText(/dalam 3 hari/)).toBeTruthy();
+    // Lencana kedaluwarsa APIKeyCard: "Sisa 3 hari" (pola sisa
+    // kedaluwarsa dini B-1644 dalam bentuk lencana kartu baru).
+    expect(segera.getByText(/Sisa 3 hari/)).toBeTruthy();
     const nonaktif = await kartuDariNama('Laptop Nonaktif');
     expect(nonaktif.queryByText(/Tidak aktif|Belum pernah dipakai/)).toBeNull();
   });
@@ -226,45 +238,49 @@ describe('B-1644 (render): penanda, sakelar, putar', () => {
     // bila Client kembali membaca pakai.tokens (undefined -> formatToken
     // mengembalikan '0'), teks "12 permintaan · 0 token dalam 24 jam
     // terakhir" tetap lolos. Kunci nilai terformat '3,5k' dari 3456 token.
+    // Konsolidasi Client: baris pemakaian APIKeyCard berbunyi
+    // "12 permintaan · 3,5k token" di bawah label "Pemakaian
+    // 24 Jam" — nilai terformat dari total_tokens yang dikunci.
     const baris = dorman.getByText((teks) =>
-      teks.includes('12 permintaan') && teks.includes('3,5k token dalam 24 jam terakhir'),
+      teks.includes('12 permintaan') && teks.includes('3,5k token'),
     );
     expect(baris).toBeTruthy();
     expect(baris.textContent).not.toContain('0 token');
   });
 
   it('sakelar: mematikan lewat konfirmasi; mengaktifkan langsung', async () => {
+    // Konsolidasi Client: sakelar Toggle kartu Client digantikan
+    // tombol Aktifkan/Nonaktif APIKeyCard — semantik konfirmasi
+    // handleSakelar tidak berubah.
     render(<Client />);
     const dorman = await kartuDariNama('Laptop Dorman');
-    const sakelar = dorman.getByRole('switch');
-    expect(sakelar.getAttribute('aria-checked')).toBe('true');
-    fireEvent.click(sakelar);
+    fireEvent.click(dorman.getByRole('button', { name: 'Nonaktifkan kunci API Laptop Dorman' }));
     await waitFor(() => expect(confirmModalMock).toHaveBeenCalled());
     await waitFor(() => expect(toggleMock).toHaveBeenCalledWith('k-dorman', false));
 
     confirmModalMock.mockClear();
     toggleMock.mockClear();
     const nonaktif = await kartuDariNama('Laptop Nonaktif');
-    const sakelarMati = nonaktif.getByRole('switch');
-    expect(sakelarMati.getAttribute('aria-checked')).toBe('false');
-    fireEvent.click(sakelarMati);
+    fireEvent.click(nonaktif.getByRole('button', { name: 'Aktifkan kunci API Laptop Nonaktif' }));
     await waitFor(() => expect(toggleMock).toHaveBeenCalledWith('k-nonaktif', true));
     expect(confirmModalMock).not.toHaveBeenCalled();
   });
 
-  it('cabut terpisah di ujung kanan baris aksi (ml-auto)', async () => {
+  it('hapus terpisah di ujung kanan baris aksi', async () => {
+    // Konsolidasi Client: pemisahan destruktif kini oleh susunan
+    // grup aksi APIKeyCard — Hapus adalah tombol terakhir baris
+    // aksi (sesudah Ubah), bukan lagi kelas ml-auto kartu Client.
     render(<Client />);
     const dorman = await kartuDariNama('Laptop Dorman');
-    const cabut = dorman.getByRole('button', { name: /Cabut/ });
-    expect(cabut.className).toContain('ml-auto');
+    const hapus = dorman.getByRole('button', { name: /Hapus kunci API/ });
     const ubah = dorman.getByRole('button', { name: /Ubah/ });
-    expect(ubah.className).not.toContain('ml-auto');
+    expect(ubah.compareDocumentPosition(hapus) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('putar kunci: konfirmasi → rotate → paket penyiapan membawa nilai baru', async () => {
     render(<Client />);
     const dorman = await kartuDariNama('Laptop Dorman');
-    fireEvent.click(dorman.getByRole('button', { name: /Putar Kunci/ }));
+    fireEvent.click(dorman.getByRole('button', { name: /Rotasi/ }));
     await waitFor(() => expect(rotateMock).toHaveBeenCalledWith('k-dorman'));
     expect(
       await screen.findByText(/Kunci terpilih untuk paket penyiapan/),

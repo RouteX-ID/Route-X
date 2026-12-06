@@ -8,25 +8,40 @@ import {
   ShieldAlert,
   FileCode,
   Plus,
-  Pencil,
   RefreshCw,
-  Trash2,
+  Search,
+  AlertCircle,
 } from 'lucide-react';
 import { api } from '../api/client';
 import { Button } from '../components/common/Button';
 import { Checkbox } from '../components/common/Checkbox';
-import { Toggle } from '../components/common/Toggle';
 import { Modal } from '../components/common/Modal';
 import { Select } from '../components/common/Select';
 import { PageHeader } from '../components/common/PageHeader';
 import { QueryError } from '../components/common/QueryError';
+import { Card } from '../components/common/Card';
+import { EmptyState } from '../components/common/EmptyState';
+import { Skeleton } from '../components/common/Skeleton';
+import { PeringatanDaftarTerpotong } from '../components/common/PeringatanDaftarTerpotong';
 import { useToast } from '../context/ToastContext';
 import { copyTextToClipboard } from '../utils/clipboard';
+import { getErrorMessage } from '../utils/error';
+import { parseJumlahUsd } from '../utils/money';
 import { formatTanggal } from '../lib/formatWaktu';
-import { formatToken } from '../lib/formatToken';
-import type { APIKey, BreakdownItem, CLITool, Model, Provider, User } from '../types';
+import { keadaanMuat } from '../lib/keadaanMuat';
+import { usePenjagaPerubahan } from '../lib/usePenjagaPerubahan';
+import { useDaftarkanPemeriksaKotor } from '../lib/useDaftarkanPemeriksaKotor';
+import { statusKlien } from '../lib/statusKunci';
+import type { APIKey, BreakdownItem, Budget, CLITool, Model } from '../types';
 import { getToolCompleteSnippet } from '../components/cli/types';
 import { CLIExportModal } from '../components/cli/CLIExportModal';
+import {
+  APIKeyCard,
+  CreateAPIKeyDrawer,
+  APIKeyRevealModal,
+  APIKeyScopeDrawer,
+  type ScopeOption,
+} from '../components/apikeys';
 
 // B-1639: halaman Client — orientasi klien LUAR server (laptop/PC),
 // dipisah dari Integrasi CLI (murni Server Host) atas keputusan Arpay
@@ -55,74 +70,11 @@ interface KunciTerpilih {
   raw: string;
 }
 
-// Status tampil kartu: status tersimpan backend adalah
-// active|disabled|revoked; "Kedaluwarsa" adalah turunan dari
-// expires_at yang sudah lampau, bukan status tersimpan.
-type StatusKlien = 'Aktif' | 'Nonaktif' | 'Dicabut' | 'Kedaluwarsa';
-
-const statusKlien = (k: APIKey): StatusKlien => {
-  if (k.status === 'revoked' || k.revoked_at) return 'Dicabut';
-  if (k.expires_at && new Date(k.expires_at).getTime() <= Date.now()) return 'Kedaluwarsa';
-  if (!k.enabled || k.status === 'disabled') return 'Nonaktif';
-  return 'Aktif';
-};
-
-const kelasLencanaStatus: Record<StatusKlien, string> = {
-  Aktif: 'text-emerald-300 border-emerald-500/30 bg-emerald-500/10',
-  Nonaktif: 'text-text-muted border-border bg-bg-surface-2',
-  Dicabut: 'text-red-300 border-red-500/30 bg-red-500/10',
-  Kedaluwarsa: 'text-amber-300 border-amber-500/30 bg-amber-500/10',
-};
-
-// Ringkasan batas: HANYA field yang terpasang (tidak nil). Batas nol
-// dari DTO berarti "tidak disebut" pada kontrak backend, jadi <= 0
-// diperlakukan sebagai tidak terpasang.
-const ringkasanBatas = (k: APIKey): string[] => {
-  const positif = (v?: number) => (typeof v === 'number' && v > 0 ? v : undefined);
-  const bagian: string[] = [];
-  const rps = positif(k.rate_limit_rps);
-  if (rps) bagian.push(`RPS ${rps}`);
-  const rpm = positif(k.rate_limit_rpm ?? k.rpm_limit);
-  if (rpm) bagian.push(`RPM ${rpm}`);
-  const tpm = positif(k.rate_limit_tpm ?? k.tpm_limit);
-  if (tpm) bagian.push(`TPM ${formatToken(tpm)}`);
-  const harian = positif(k.daily_request_limit);
-  if (harian) bagian.push(`Permintaan harian ${harian.toLocaleString('id-ID')}`);
-  const bulanan = positif(k.monthly_request_limit);
-  if (bulanan) bagian.push(`Permintaan bulanan ${bulanan.toLocaleString('id-ID')}`);
-  const tokenHarian = positif(k.daily_token_limit);
-  if (tokenHarian) bagian.push(`Token harian ${formatToken(tokenHarian)}`);
-  const tokenBulanan = positif(k.monthly_token_limit);
-  if (tokenBulanan) bagian.push(`Token bulanan ${formatToken(tokenBulanan)}`);
-  return bagian;
-};
-
-// Penanda dorman (B-1644): kunci yang tidak dipakai > 30 hari —
-// belum pernah dipakai sejak dibuat, atau terakhir dipakai sudah
-// lama — diberi catatan agar operator meninjau keperluannya.
-// Diturunkan murni dari created_at/last_used_at; ambang 30 hari.
-const catatanDorman = (k: APIKey): string | null => {
-  const HARI = 86_400_000;
-  const kini = Date.now();
-  if (!k.last_used_at) {
-    const sejakBuat = Math.floor((kini - new Date(k.created_at).getTime()) / HARI);
-    return sejakBuat > 30 ? `Belum pernah dipakai sejak dibuat ${sejakBuat} hari lalu.` : null;
-  }
-  const sejakPakai = Math.floor((kini - new Date(k.last_used_at).getTime()) / HARI);
-  return sejakPakai > 30 ? `Tidak aktif ${sejakPakai} hari terakhir.` : null;
-};
-
-// Peringatan kedaluwarsa dini (B-1644): sisa ≤ 7 hari sebelum
-// expires_at (dan belum lewat) disebut eksplisit di baris
-// kedaluwarsa kartu — status "Kedaluwarsa" saja terlambat memberi
-// tahu. Null di luar jendela itu.
-const sisaKedaluwarsa = (k: APIKey): string | null => {
-  if (!k.expires_at) return null;
-  const sisaMs = new Date(k.expires_at).getTime() - Date.now();
-  if (sisaMs <= 0 || sisaMs > 7 * 86_400_000) return null;
-  if (sisaMs < 86_400_000) return `dalam ${Math.max(1, Math.ceil(sisaMs / 3_600_000))} jam`;
-  return `dalam ${Math.ceil(sisaMs / 86_400_000)} hari`;
-};
+// Konsolidasi Client (6 Des 2026): status kunci 4 keadaan,
+// ringkasan batas, dan catatan dorman kini hidup di lib/statusKunci
+// — satu sumber kebenaran yang dipakai halaman ini dan APIKeyCard.
+// Peringatan kedaluwarsa dini hidup sebagai lencana "Sisa N hari"
+// di APIKeyCard (helper prosa lamanya dihapus ronde 1).
 
 // Keadaan formulir ubah: semua angka sebagai string ('' = kosong).
 interface FormUbah {
@@ -174,12 +126,58 @@ export const Client: React.FC = () => {
   const [keys, setKeys] = useState<APIKey[]>([]);
   const [tools, setTools] = useState<CLITool[]>([]);
   const [models, setModels] = useState<Model[]>([]);
-  const [users, setUsers] = useState<User[]>([]);
-  const [providers, setProviders] = useState<Provider[]>([]);
+  const [budgets, setBudgets] = useState<Budget[]>([]);
   const [pemakaian, setPemakaian] = useState<Map<string, BreakdownItem>>(new Map());
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [sumberGagal, setSumberGagal] = useState<string[]>([]);
+  // Konsolidasi Client (6 Des 2026): penanda terpotong per sumber
+  // (FE-38) + keadaan model khusus untuk drawer cakupan.
+  const [keysTerpotong, setKeysTerpotong] = useState(false);
+  const [modelsTerpotong, setModelsTerpotong] = useState(false);
+  const [budgetsTerpotong, setBudgetsTerpotong] = useState(false);
+  const [modelsGagal, setModelsGagal] = useState(false);
+  const [budgetsGagal, setBudgetsGagal] = useState(false);
+  // Ronde 2 PR #61 (temuan Neon #1 / Codex P1): keadaan pemuatan
+  // katalog model + perkakas — tanpa ini drawer cakupan bisa
+  // disimpan dengan scopeOptions=[] (= akses bebas) selagi model
+  // masih memuat, dan cuplikan perkakas mengklaim gagal padahal
+  // katalognya belum selesai dimuat.
+  const [modelsLoading, setModelsLoading] = useState(true);
+  const [toolsLoading, setToolsLoading] = useState(true);
+  // Codex P2: baris pemakaian hanya sesudah breakdown BERHASIL —
+  // nilai awal false (bukan turunan sumberGagal) agar kartu tidak
+  // menampilkan "Belum ada pemakaian" untuk data yang belum terukur.
+  const [pemakaianTermuat, setPemakaianTermuat] = useState(false);
+  // Neon #4c: token urutan loadData — respons lambat dari panggilan
+  // lama dibuang bila Segarkan diklik ulang sebelum selesai.
+  const loadReqRef = useRef(0);
+
+  // Konsolidasi Client: pencarian + muat bertahap daftar (pola
+  // halaman Kunci API lama — 25 kartu per muat, R-08).
+  const [searchQuery, setSearchQuery] = useState('');
+  const [jumlahTampil, setJumlahTampil] = useState(25);
+
+  // Konsolidasi Client: drawer pembuatan kunci kanonik
+  // (CreateAPIKeyDrawer) + modal tampil kunci mentah.
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [isSubmittingCreate, setIsSubmittingCreate] = useState(false);
+  const [createdRawKey, setCreatedRawKey] = useState<string | null>(null);
+
+  // Konsolidasi Client: drawer cakupan (APIKeyScopeDrawer kanonik) —
+  // keadaan mesinnya dipindah utuh dari halaman Kunci API lama
+  // (penjaga urutan getAllowed, potret B-1235, FE-08).
+  const [isAllowedOpen, setIsAllowedOpen] = useState(false);
+  const [selectedKey, setSelectedKey] = useState<APIKey | null>(null);
+  const [selectedScopeIds, setSelectedScopeIds] = useState<string[]>([]);
+  const [potretScopeIds, setPotretScopeIds] = useState<string[]>([]);
+  const [scopeSearch, setScopeSearch] = useState('');
+  const [allowedMentah, setAllowedMentah] = useState<{ model_ids: string[]; provider_ids: string[] } | null>(null);
+  const [isSavingAllowed, setIsSavingAllowed] = useState(false);
+  const [allowedError, setAllowedError] = useState<string | null>(null);
+  const [isAllowedLoading, setIsAllowedLoading] = useState(false);
+  const allowedReqRef = useRef(0);
+  const allowedEditedRef = useRef(false);
 
   // Lipatan wizard "Hubungkan Perangkat Baru" (B-1640): bawaan
   // tertutup — isi utama halaman adalah daftar klien di bawah.
@@ -199,20 +197,15 @@ export const Client: React.FC = () => {
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
 
-  // Formulir ubah klien (B-1640).
+  // Formulir ubah klien (B-1640). Konsolidasi Client (6 Des 2026):
+  // cakupan model/penyedia TIDAK lagi diedit dari modal ini —
+  // APIKeyScopeDrawer adalah pemilih cakupan kanonik tunggal
+  // (duplikasi logika scope dihapus); modal Ubah mengurus nama,
+  // batas, IP, dan kedaluwarsa saja.
   const [kunciUbah, setKunciUbah] = useState<APIKey | null>(null);
   const [formUbah, setFormUbah] = useState<FormUbah | null>(null);
   const [potretUbah, setPotretUbah] = useState<FormUbah | null>(null);
-  const [modelTerpilih, setModelTerpilih] = useState<string[]>([]);
-  const [penyediaTerpilih, setPenyediaTerpilih] = useState<string[]>([]);
-  const [potretScope, setPotretScope] = useState<{ models: string[]; providers: string[] } | null>(
-    null,
-  );
-  const [memuatScope, setMemuatScope] = useState(false);
-  const [scopeGagal, setScopeGagal] = useState<string | null>(null);
   const [menyimpanUbah, setMenyimpanUbah] = useState(false);
-  const scopeReqRef = useRef(0);
-  const scopeEditedRef = useRef(false);
 
   // Penjaga anti cabut ganda (pola B-1072 halaman Kunci API).
   const deletingKeyIdRef = useRef<string | null>(null);
@@ -232,64 +225,150 @@ export const Client: React.FC = () => {
 
   const muatDaftarKunci = async () => {
     const segar = await api.apiKeys.listAll().catch(() => null);
-    if (segar) setKeys(segar.items || []);
+    if (segar) {
+      setKeys(segar.items || []);
+      setKeysTerpotong(!!segar.terpotong);
+    }
     return segar;
   };
 
+  // Neon #4b: pemulihan per sumber menghapus labelnya dari
+  // sumberGagal — banner generik tidak menempel dengan info basi.
+  const hapusGagal = (label: string) =>
+    setSumberGagal((prev) => prev.filter((x) => x !== label));
+
+  const muatAnggaran = async () => {
+    const segar = await api.budgets.listAll().catch(() => null);
+    if (segar) {
+      setBudgets(segar.items || []);
+      setBudgetsTerpotong(!!segar.terpotong);
+      setBudgetsGagal(false);
+      hapusGagal('anggaran');
+    } else {
+      setBudgetsGagal(true);
+    }
+    return segar;
+  };
+
+  const muatModel = async () => {
+    setModelsLoading(true);
+    const segar = await api.models.listAll().catch(() => null);
+    setModelsLoading(false);
+    if (segar) {
+      setModels(segar.items || []);
+      setModelsTerpotong(!!segar.terpotong);
+      setModelsGagal(false);
+      hapusGagal('model');
+    } else {
+      setModelsGagal(true);
+    }
+    return segar;
+  };
+
+  // Konsolidasi Client (6 Des 2026): pemuatan PROGRESIF — daftar
+  // kunci tampil begitu sumber kuncinya selesai, tanpa menunggu
+  // model/katalog/anggaran/pemakaian (perilaku per-query halaman
+  // Kunci API lama; monolit allSettled lama menahan seluruh halaman
+  // di sumber paling lambat, dan drawer cakupan tidak bisa dibuka
+  // selagi model masih memuat — balapan FE-08 ronde 3).
   const loadData = async () => {
+    loadReqRef.current += 1;
+    const req = loadReqRef.current;
     setLoading(true);
-    const [keysRes, cliRes, modelsRes, usersRes, providersRes, pakaiRes] =
-      await Promise.allSettled([
-        api.apiKeys.listAll(),
-        api.cli.detected(),
-        api.models.listAll(),
-        api.users.listAll(),
-        api.providers.listAll(),
-        api.observability.breakdown('api_key', '24h'),
-      ]);
-    const gagal: string[] = [];
-    if (keysRes.status === 'fulfilled') {
-      setKeys(keysRes.value?.items || []);
-    } else {
-      gagal.push('kunci API');
-    }
-    if (cliRes.status === 'fulfilled' && cliRes.value) {
-      setTools(cliRes.value.tools || []);
-    } else {
-      gagal.push('katalog perkakas');
-    }
-    if (modelsRes.status === 'fulfilled') {
-      setModels(modelsRes.value?.items || []);
-    } else {
-      gagal.push('model');
-    }
-    if (usersRes.status === 'fulfilled') {
-      setUsers(usersRes.value?.items || []);
-    } else {
-      gagal.push('pengguna');
-    }
-    if (providersRes.status === 'fulfilled') {
-      setProviders(providersRes.value?.items || []);
-    } else {
-      gagal.push('penyedia');
-    }
-    if (pakaiRes.status === 'fulfilled') {
-      const peta = new Map<string, BreakdownItem>();
-      for (const item of pakaiRes.value?.items || []) peta.set(item.id, item);
-      setPemakaian(peta);
-    } else {
-      gagal.push('pemakaian');
-    }
-    setSumberGagal(gagal);
-    // Galat utama hanya bila sumber INTI (daftar kunci = isi utama
-    // halaman) gagal; sumber lain menurunkan fiturnya secara jujur
-    // lewat banner + penanda per bagian.
-    if (gagal.includes('kunci API')) {
-      setLoadError('Gagal memuat data halaman Client.');
-    } else {
-      setLoadError(null);
-    }
-    setLoading(false);
+    setModelsLoading(true);
+    setToolsLoading(true);
+    setSumberGagal([]);
+    const catatGagal = (label: string) =>
+      setSumberGagal((prev) => (prev.includes(label) ? prev : [...prev, label]));
+
+    // Lemparan sinkron saat MEMBANGUN rantai (namespace api tidak
+    // berbentuk seperti yang diharapkan) harus masuk jalur gagal
+    // per-sumber yang sama, bukan menolak loadData utuh.
+    const mulai = <T,>(fn: () => Promise<T>): Promise<T> => {
+      try {
+        return fn();
+      } catch (err) {
+        return Promise.reject(err);
+      }
+    };
+
+    const kunciP = mulai(() => api.apiKeys.listAll())
+      .then((res) => {
+        if (loadReqRef.current !== req) return;
+        setKeys(res?.items || []);
+        setKeysTerpotong(!!res?.terpotong);
+        setLoadError(null);
+      })
+      .catch((err: unknown) => {
+        if (loadReqRef.current !== req) return;
+        catatGagal('kunci API');
+        // Pesan galat nyata tampil di QueryError (paritas halaman
+        // Kunci API lama, B-555) — bukan teks generik yang menelan
+        // penyebabnya.
+        setLoadError(getErrorMessage(err));
+      })
+      .finally(() => {
+        if (loadReqRef.current === req) setLoading(false);
+      });
+
+    const cliP = mulai(() => api.cli.detected())
+      .then((res) => {
+        if (loadReqRef.current !== req) return;
+        if (res) setTools(res.tools || []);
+        else catatGagal('katalog perkakas');
+      })
+      .catch(() => {
+        if (loadReqRef.current !== req) return;
+        catatGagal('katalog perkakas');
+      })
+      .finally(() => {
+        if (loadReqRef.current === req) setToolsLoading(false);
+      });
+
+    const modelsP = mulai(() => api.models.listAll())
+      .then((res) => {
+        if (loadReqRef.current !== req) return;
+        setModels(res?.items || []);
+        setModelsTerpotong(!!res?.terpotong);
+        setModelsGagal(false);
+      })
+      .catch(() => {
+        if (loadReqRef.current !== req) return;
+        catatGagal('model');
+        setModelsGagal(true);
+      })
+      .finally(() => {
+        if (loadReqRef.current === req) setModelsLoading(false);
+      });
+
+    const budgetsP = mulai(() => api.budgets.listAll())
+      .then((res) => {
+        if (loadReqRef.current !== req) return;
+        setBudgets(res?.items || []);
+        setBudgetsTerpotong(!!res?.terpotong);
+        setBudgetsGagal(false);
+      })
+      .catch(() => {
+        if (loadReqRef.current !== req) return;
+        catatGagal('anggaran');
+        setBudgetsGagal(true);
+      });
+
+    const pakaiP = mulai(() => api.observability.breakdown('api_key', '24h'))
+      .then((res) => {
+        if (loadReqRef.current !== req) return;
+        const peta = new Map<string, BreakdownItem>();
+        for (const item of res?.items || []) peta.set(item.id, item);
+        setPemakaian(peta);
+        setPemakaianTermuat(true);
+      })
+      .catch(() => {
+        if (loadReqRef.current !== req) return;
+        catatGagal('pemakaian');
+        setPemakaianTermuat(false);
+      });
+
+    await Promise.allSettled([kunciP, cliP, modelsP, budgetsP, pakaiP]);
   };
 
   useEffect(() => {
@@ -374,52 +453,46 @@ export const Client: React.FC = () => {
   // perkakas-perkakas itu.
   const perintahSatuBaris = `export ANTHROPIC_BASE_URL="${publicBaseURL}"\nexport ANTHROPIC_API_KEY="${rawDipakai || '<KUNCI_API_ROUTEX>'}"\nexport OPENAI_API_BASE="${publicBaseURL}/v1"\nexport OPENAI_BASE_URL="${publicBaseURL}/v1"\nexport OPENAI_API_KEY="${rawDipakai || '<KUNCI_API_ROUTEX>'}"`;
 
-  // Pemilik: petakan owner_user_id ke pengguna; id kosong ATAU tak
-  // ditemukan di daftar pengguna = kelompok "Tanpa Pemilik" (jujur,
-  // tanpa nama karangan — termasuk saat sumber pengguna gagal).
-  const petaPengguna = useMemo(() => {
-    const peta = new Map<string, User>();
-    for (const u of users) peta.set(u.id, u);
-    return peta;
-  }, [users]);
-
-  const kelompokKlien = useMemo(() => {
-    const perPemilik = new Map<string, APIKey[]>();
-    const tanpaPemilik: APIKey[] = [];
-    for (const k of keys) {
-      const pemilik = k.owner_user_id ? petaPengguna.get(k.owner_user_id) : undefined;
-      if (pemilik) {
-        const daftar = perPemilik.get(pemilik.id) || [];
-        daftar.push(k);
-        perPemilik.set(pemilik.id, daftar);
-      } else {
-        tanpaPemilik.push(k);
-      }
-    }
-    const urutNama = (a: APIKey, b: APIKey) => a.name.localeCompare(b.name, 'id-ID');
-    const kelompok: { id: string; judul: string; email?: string; kunci: APIKey[] }[] = [];
-    for (const [id, daftar] of perPemilik) {
-      const u = petaPengguna.get(id);
-      if (!u) continue;
-      kelompok.push({
-        id,
-        judul: u.display_name || u.email,
-        email: u.display_name ? u.email : undefined,
-        kunci: [...daftar].sort(urutNama),
+  // Konsolidasi Client (6 Des 2026): pengelompokan per pemilik
+  // DIHAPUS sebagai struktur permanen (keputusan Opsi A — daftar
+  // datar; pemilik menjadi atribut + filter opsional hanya bila
+  // ≥2 pemilik, fase P4). Meter anggaran per kunci dipetakan dari
+  // entitas Budget scope 'api_key' (pola halaman Kunci API lama,
+  // B-558: hanya anggaran aktif & valid yang dipetakan).
+  const budgetByKeyId = useMemo(() => {
+    const map = new Map<
+      string,
+      { spentUsd: number; limitUsd: number; periodLabel: string; thresholdPct: number }
+    >();
+    for (const b of budgets) {
+      if (b.scope !== 'api_key' || !b.scope_id || !b.enabled || map.has(b.scope_id)) continue;
+      const limitUsd = parseFloat(b.max_spend_usd || b.limit_usd || '');
+      const spentUsd = parseFloat(b.spent_usd || '');
+      if (!Number.isFinite(limitUsd) || limitUsd <= 0 || !Number.isFinite(spentUsd)) continue;
+      map.set(b.scope_id, {
+        spentUsd,
+        limitUsd,
+        periodLabel:
+          b.period === 'daily' ? 'Harian' : b.period === 'weekly' ? 'Mingguan' : 'Bulanan',
+        thresholdPct: b.alert_threshold ?? b.alert_threshold_pct ?? 80,
       });
     }
-    kelompok.sort((a, b) => a.judul.localeCompare(b.judul, 'id-ID'));
-    if (tanpaPemilik.length > 0) {
-      kelompok.push({
-        id: '__tanpa_pemilik',
-        judul: 'Tanpa Pemilik',
-        kunci: [...tanpaPemilik].sort(urutNama),
-      });
-    }
-    return kelompok;
-  }, [keys, petaPengguna]);
+    return map;
+  }, [budgets]);
 
-  const pemakaianTermuat = !sumberGagal.includes('pemakaian');
+  const filteredKeys = useMemo(() => {
+    if (!searchQuery.trim()) return keys;
+    const q = searchQuery.toLowerCase().trim();
+    return keys.filter(
+      (k) =>
+        k.name.toLowerCase().includes(q) ||
+        k.masked_key.toLowerCase().includes(q),
+    );
+  }, [keys, searchQuery]);
+
+  // R-08: irisan yang benar-benar dirender (muat bertahap 25).
+  const kunciTampil = filteredKeys.slice(0, jumlahTampil);
+
 
   // --- Aksi kartu: Paket Penyiapan membuka lipatan wizard dan memilih
   // kunci itu sebagai kunci lama (alur B-1639 utuh).
@@ -452,7 +525,7 @@ export const Client: React.FC = () => {
         title: sudahDicabut ? 'Hapus Permanen Kunci Klien?' : 'Cabut Kunci Klien?',
         message: sudahDicabut
           ? `Hapus catatan kunci "${k.name}" secara permanen? Kunci ini sudah dicabut dan tidak dapat dipakai lagi; yang dihapus adalah catatannya dari daftar. Riwayat permintaan milik kunci ini tetap tersimpan.`
-          : `Cabut kunci "${k.name}" secara permanen? Tindakan ini tidak bisa dibatalkan: seluruh klien dan skrip yang memakainya akan langsung ditolak, dan kunci tidak bisa dipulihkan. Riwayat permintaan milik kunci ini tetap tersimpan. Untuk mematikan sementara tanpa menghapus, gunakan Nonaktifkan di menu Kunci API.`,
+          : `Cabut kunci "${k.name}" secara permanen? Tindakan ini tidak bisa dibatalkan: seluruh klien dan skrip yang memakainya akan langsung ditolak, dan kunci tidak bisa dipulihkan. Riwayat permintaan milik kunci ini tetap tersimpan. Untuk mematikan sementara tanpa menghapus, gunakan tombol Nonaktifkan pada kartunya di halaman ini.`,
         confirmText: sudahDicabut ? 'Ya, Hapus Permanen' : 'Ya, Cabut Permanen',
         cancelText: 'Batal',
         danger: true,
@@ -602,50 +675,378 @@ export const Client: React.FC = () => {
     }
   };
 
-  // --- Formulir ubah: buka + semai scope dari getAllowed (penjaga
-  // respons basi pola APIKeys.tsx), simpan = PUT tri-state hanya
-  // field berubah + setAllowed hanya bila scope berubah.
+  // --- Drawer cakupan (Konsolidasi Client): mesin scope dipindah
+  // utuh dari halaman Kunci API lama — scopeOptions per
+  // penyedia::model, penurunan seleksi FE-08, penjaga urutan
+  // getAllowed, potret B-1235, dan penjaga perubahan B-1235.
+  const scopeOptions = useMemo<ScopeOption[]>(() => {
+    const list: ScopeOption[] = [];
+    for (const m of models) {
+      if (m.providers && m.providers.length > 0) {
+        for (const p of m.providers) {
+          list.push({
+            id: `${p.provider_id || p.provider_name}::${m.id}`,
+            modelId: m.id,
+            modelSlug: m.model_id,
+            modelDisplayName: p.upstream_model_name || m.display_name || m.model_id,
+            providerId: p.provider_id || '',
+            providerName: p.provider_name || '',
+            providerDisplayName: p.display_name || p.provider_name || 'Upstream',
+            family: m.family,
+            contextWindow: m.context_window,
+            capabilities: m.capabilities,
+          });
+        }
+      } else {
+        list.push({
+          id: `gateway::${m.id}`,
+          modelId: m.id,
+          modelSlug: m.model_id,
+          modelDisplayName: m.display_name || m.model_id,
+          providerId: '',
+          providerName: 'gateway',
+          providerDisplayName: 'Gateway',
+          family: m.family,
+          contextWindow: m.context_window,
+          capabilities: m.capabilities,
+        });
+      }
+    }
+    return list.sort((a, b) => {
+      const pCompare = a.providerDisplayName.localeCompare(b.providerDisplayName);
+      if (pCompare !== 0) return pCompare;
+      return a.modelDisplayName.localeCompare(b.modelDisplayName);
+    });
+  }, [models]);
+
+  const filteredScopeOptions = useMemo(() => {
+    if (!scopeSearch.trim()) return scopeOptions;
+    const q = scopeSearch.toLowerCase().trim();
+    return scopeOptions.filter((opt) => {
+      return (
+        opt.providerDisplayName.toLowerCase().includes(q) ||
+        opt.providerName.toLowerCase().includes(q) ||
+        opt.modelDisplayName.toLowerCase().includes(q) ||
+        opt.modelSlug.toLowerCase().includes(q) ||
+        (opt.family && opt.family.toLowerCase().includes(q))
+      );
+    });
+  }, [scopeOptions, scopeSearch]);
+
+  // FE-08 (issue #49): penurunan seleksi scope dari hasil mentah
+  // {model_ids, provider_ids} — fungsi yang sama dipakai jalur buka
+  // awal dan efek penurunan ulang reaktif.
+  const resolveSelected = (modelsList: string[], providersList: string[]) => {
+    if (modelsList.length === 0) {
+      if (providersList.length === 0) return [];
+      return scopeOptions
+        .filter(
+          (opt) =>
+            opt.providerId !== '' &&
+            (providersList.includes(opt.providerId) || providersList.includes(opt.providerName)),
+        )
+        .map((opt) => opt.id);
+    }
+    return scopeOptions
+      .filter((opt) => {
+        const modelMatches = modelsList.includes(opt.modelId) || modelsList.includes(opt.modelSlug);
+        if (!modelMatches) return false;
+        if (providersList.length === 0 || !opt.providerId) return true;
+        return providersList.includes(opt.providerId) || providersList.includes(opt.providerName);
+      })
+      .map((opt) => opt.id);
+  };
+
+  // FE-08: penyedia pada hasil mentah getAllowed yang tidak
+  // memiliki entri apa pun di scopeOptions — menyimpan drawer wajib
+  // mempertahankannya, bukan menghapusnya diam-diam.
+  const penyediaTakTerwakili = (providersList: string[]) =>
+    providersList.filter(
+      (pid) =>
+        pid !== '' &&
+        !scopeOptions.some((opt) => opt.providerId === pid || opt.providerName === pid),
+    );
+
+  const handleOpenAllowed = async (k: APIKey) => {
+    const reqId = ++allowedReqRef.current;
+    allowedEditedRef.current = false;
+    setSelectedKey(k);
+    setIsAllowedOpen(true);
+    setScopeSearch('');
+    setAllowedError(null);
+    setIsAllowedLoading(true);
+
+    const initialModels: string[] = k.allowed_models || k.model_ids || [];
+    const initialProviders: string[] = k.allowed_providers || k.provider_ids || [];
+    setAllowedMentah({ model_ids: initialModels, provider_ids: initialProviders });
+
+    const awalScope = resolveSelected(initialModels, initialProviders);
+    setSelectedScopeIds(awalScope);
+    setPotretScopeIds(awalScope);
+
+    try {
+      const res = await api.apiKeys.getAllowed(k.id);
+      if (allowedReqRef.current !== reqId) return;
+      if (res) {
+        // Turunkan ulang seleksi lewat EFEK (bukan resolveSelected
+        // di sini): closure di titik ini masih melihat scopeOptions
+        // lama; menulis state mentah memicu efek dengan closure
+        // segar. B-1235: potret mengikuti nilai tersimpan server.
+        setAllowedMentah({
+          model_ids: res.model_ids || [],
+          provider_ids: res.provider_ids || [],
+        });
+      }
+    } catch (err: unknown) {
+      if (allowedReqRef.current !== reqId) return;
+      // B-445: kegagalan getAllowed tampil sebagai keadaan galat.
+      setAllowedError(getErrorMessage(err));
+    } finally {
+      if (allowedReqRef.current === reqId) setIsAllowedLoading(false);
+    }
+  };
+
+  // B-445: daftar model yang gagal dimuat TIDAK BOLEH melahirkan
+  // klaim kosong maupun scope kosong (= akses bebas) saat disimpan.
+  const scopeSiap = !modelsLoading && !modelsGagal && !isAllowedLoading && allowedError == null;
+  const keadaanScope = keadaanMuat({
+    memuat: modelsLoading || isAllowedLoading,
+    gagal: modelsGagal || allowedError != null,
+    jumlah: scopeSiap ? scopeOptions.length : 0,
+  });
+  const galatScope =
+    allowedError ?? (modelsGagal ? 'Daftar model gagal dimuat.' : null);
+  const handleRetryScope = () => {
+    if (allowedError != null && selectedKey) {
+      void handleOpenAllowed(selectedKey);
+    }
+    void muatModel();
+  };
+
+  // FE-08: turunkan ulang seleksi dari hasil mentah getAllowed
+  // setiap kali scopeOptions berubah atau hasil mentah berubah,
+  // selama drawer terbuka dan operator belum mengedit sendiri.
+  // Layout effect: penurunan harus mendarat dalam commit yang sama
+  // dengan tampilnya daftar opsi.
+  React.useLayoutEffect(() => {
+    if (!isAllowedOpen || allowedEditedRef.current) return;
+    const mentah = allowedMentah;
+    if (!mentah) return;
+    const termuatScope = resolveSelected(mentah.model_ids, mentah.provider_ids);
+    const samaIsi = (a: string[], b: string[]) =>
+      a.length === b.length && a.every((x) => b.includes(x));
+    setSelectedScopeIds((prev) => (samaIsi(prev, termuatScope) ? prev : termuatScope));
+    setPotretScopeIds((prev) => (samaIsi(prev, termuatScope) ? prev : termuatScope));
+    // resolveSelected membaca scopeOptions dari closure render ini;
+    // efek memang harus berjalan ulang saat daftar itu berubah.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scopeOptions, isAllowedOpen, allowedMentah]);
+
+  const handleSaveAllowed = async (e: React.FormEvent) => {
+    e.preventDefault();
+    // B-1044: penjaga lapis 1 di kepala handler.
+    if (isSavingAllowed) return;
+    if (!selectedKey) return;
+    if (!scopeSiap) return;
+
+    let modelIds: string[] = [];
+    let providerIds: string[] = [];
+
+    if (selectedScopeIds.length > 0) {
+      const selectedOpts = scopeOptions.filter((opt) => selectedScopeIds.includes(opt.id));
+      // Scope KHUSUS-penyedia tidak boleh membeku jadi allowlist
+      // model hari ini saat disimpan (lihat komentar panjang di
+      // riwayat halaman Kunci API lama): penyedia yang mentahnya
+      // khusus-penyedia dan seluruh opsinya tetap terpilih disimpan
+      // kembali sebagai provider_ids saja.
+      const mentah = allowedMentah;
+      const providerOnlyMentah =
+        mentah && mentah.model_ids.length === 0 ? mentah.provider_ids : [];
+      const utuhPerProvider = new Map<string, boolean>();
+      for (const opt of scopeOptions) {
+        if (!opt.providerId) continue;
+        const prev = utuhPerProvider.get(opt.providerId) ?? true;
+        utuhPerProvider.set(opt.providerId, prev && selectedScopeIds.includes(opt.id));
+      }
+      const hanyaProvider = (opt: (typeof selectedOpts)[number]) =>
+        opt.providerId !== '' &&
+        (providerOnlyMentah.includes(opt.providerId) ||
+          providerOnlyMentah.includes(opt.providerName)) &&
+        utuhPerProvider.get(opt.providerId) === true;
+      const seluruhnyaHanyaProvider =
+        selectedOpts.length > 0 && selectedOpts.every(hanyaProvider);
+      const modelSet = new Set<string>();
+      const providerSet = new Set<string>();
+      for (const opt of selectedOpts) {
+        if (!seluruhnyaHanyaProvider) {
+          modelSet.add(opt.modelId);
+        }
+        if (opt.providerId) providerSet.add(opt.providerId);
+      }
+      modelIds = Array.from(modelSet);
+      providerIds = Array.from(providerSet);
+    }
+
+    // FE-08: pertahankan pembatasan penyedia tak terwakili.
+    const mentahSimpan = allowedMentah;
+    if (mentahSimpan) {
+      for (const pid of penyediaTakTerwakili(mentahSimpan.provider_ids)) {
+        if (!providerIds.includes(pid)) providerIds.push(pid);
+      }
+    }
+
+    setIsSavingAllowed(true);
+    try {
+      await api.apiKeys.setAllowed(selectedKey.id, {
+        model_ids: modelIds,
+        provider_ids: providerIds,
+      });
+      toast.success('Cakupan Hak Akses Kunci API berhasil diperbarui.', 'Cakupan Kunci Diperbarui');
+      setIsAllowedOpen(false);
+      await muatDaftarKunci();
+    } catch (err: unknown) {
+      toast.error('Gagal menyimpan cakupan yang diizinkan: ' + getErrorMessage(err));
+    } finally {
+      setIsSavingAllowed(false);
+    }
+  };
+
+  const toggleScopeItem = (id: string) => {
+    allowedEditedRef.current = true;
+    setSelectedScopeIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+    );
+  };
+
+  const handleSelectAllScopes = () => {
+    allowedEditedRef.current = true;
+    // Gabung (union), bukan ganti (audit3 V-FF-05).
+    setSelectedScopeIds((prev) =>
+      Array.from(new Set([...prev, ...filteredScopeOptions.map((opt) => opt.id)])),
+    );
+  };
+
+  const handleDeselectAllScopes = () => {
+    allowedEditedRef.current = true;
+    setSelectedScopeIds([]);
+  };
+
+  // B-1235: penjaga tutup drawer cakupan — kotor = seleksi berbeda
+  // dari potret tersimpan saat dibuka.
+  const scopeKotor =
+    JSON.stringify([...selectedScopeIds].sort()) !==
+    JSON.stringify([...potretScopeIds].sort());
+  const mintaTutupScope = usePenjagaPerubahan(confirmModal, scopeKotor);
+  useDaftarkanPemeriksaKotor(isAllowedOpen, scopeKotor);
+  const handleCloseAllowed = () => {
+    void mintaTutupScope(() => setIsAllowedOpen(false));
+  };
+
+  // --- Pembuatan kunci lewat drawer kanonik (Konsolidasi Client):
+  // pola halaman Kunci API lama utuh — anggaran divalidasi SEBELUM
+  // kunci dibuat (audit3 V-FF-07) dan dibuat sebagai entitas Budget
+  // pendamping sesudahnya (B-1438).
+  const handleCreateSubmit = async (formData: {
+    name: string;
+    rpm_limit: number;
+    tpm_limit: number;
+    monthlyBudgetUsd: string;
+    expiresAt?: string;
+  }) => {
+    // B-1044: penjaga lapis 1 — buat kunci tidak idempoten.
+    if (isSubmittingCreate) return;
+    if (!formData.name) {
+      toast.error('Nama kunci wajib diisi.', 'Data Kunci API Tidak Lengkap');
+      return;
+    }
+    if (formData.rpm_limit < 0 || formData.tpm_limit < 0) {
+      toast.error('Batas RPM/TPM tidak boleh negatif (0 = tanpa batas).', 'Batas Laju Tidak Valid');
+      return;
+    }
+    const anggaranTeks = formData.monthlyBudgetUsd.trim();
+    let budgetNum: number | null = null;
+    if (anggaranTeks !== '') {
+      const hasil = parseJumlahUsd(anggaranTeks);
+      if (!hasil.ok) {
+        toast.error(hasil.pesan, 'Anggaran Tidak Valid');
+        return;
+      }
+      budgetNum = hasil.nilai;
+    }
+
+    setIsSubmittingCreate(true);
+    try {
+      const res = await api.apiKeys.create({
+        name: formData.name,
+        rate_limit_rpm: formData.rpm_limit || undefined,
+        rate_limit_tpm: formData.tpm_limit || undefined,
+        scopes: ['inference'],
+        model_ids: [],
+        provider_ids: [],
+        expires_at: formData.expiresAt,
+      });
+
+      // B-1438: respons berbentuk KeyCreatedResponse bersarang
+      // ({key:{id}, raw_key}).
+      const keyId = res.key?.id;
+      let budgetWarning: string | null = null;
+      if (budgetNum !== null && !keyId) {
+        budgetWarning = 'respons pembuatan kunci tidak memuat id kunci, jadi alokasi anggaran tidak dapat dibuat otomatis.';
+      }
+      if (keyId && budgetNum !== null) {
+        try {
+          await api.budgets.create({
+            name: `Anggaran ${formData.name}`,
+            scope: 'api_key',
+            scope_id: keyId,
+            period: 'monthly',
+            limit_usd: budgetNum.toFixed(2),
+            alert_threshold_pct: 80,
+            action_on_exceed: 'block',
+          });
+        } catch (bErr: unknown) {
+          budgetWarning = getErrorMessage(bErr);
+        }
+      }
+
+      setIsCreateOpen(false);
+      setCreatedRawKey(res.raw_key || null);
+
+      if (budgetWarning) {
+        toast.warn(
+          `Kunci API dibuat, namun alokasi anggaran otomatis gagal: ${budgetWarning}`,
+          'Kunci Dibuat Sebagian',
+        );
+      } else {
+        toast.success(
+          budgetNum !== null
+            ? `Kunci API dan alokasi anggaran $${budgetNum.toFixed(2)}/bulan berhasil dibuat.`
+            : 'Kunci API baru berhasil dibuat.',
+          'Kunci API Dibuat',
+        );
+      }
+      await muatDaftarKunci();
+      await muatAnggaran();
+    } catch (err: unknown) {
+      toast.error('Gagal membuat API key: ' + getErrorMessage(err));
+    } finally {
+      setIsSubmittingCreate(false);
+    }
+  };
+
+  // --- Formulir ubah: buka, simpan = PUT tri-state hanya field
+  // berubah (FE-18: potret maju sesudah update tersimpan).
   const bukaUbah = (k: APIKey) => {
     const form = formUbahDariKunci(k);
     setKunciUbah(k);
     setFormUbah(form);
     setPotretUbah(form);
-    const modelAwal = k.allowed_models || k.model_ids || [];
-    const penyediaAwal = k.allowed_providers || k.provider_ids || [];
-    setModelTerpilih(modelAwal);
-    setPenyediaTerpilih(penyediaAwal);
-    setPotretScope({ models: modelAwal, providers: penyediaAwal });
-    scopeEditedRef.current = false;
-    setScopeGagal(null);
-    setMemuatScope(true);
-    const reqId = ++scopeReqRef.current;
-    api.apiKeys
-      .getAllowed(k.id)
-      .then((res) => {
-        if (scopeReqRef.current !== reqId) return;
-        if (res && !scopeEditedRef.current) {
-          const m = res.model_ids || [];
-          const p = res.provider_ids || [];
-          setModelTerpilih(m);
-          setPenyediaTerpilih(p);
-          setPotretScope({ models: m, providers: p });
-        }
-      })
-      .catch((err: unknown) => {
-        if (scopeReqRef.current !== reqId) return;
-        setScopeGagal(err instanceof Error ? err.message : String(err));
-      })
-      .finally(() => {
-        if (scopeReqRef.current === reqId) setMemuatScope(false);
-      });
   };
 
   const tutupUbah = () => {
-    scopeReqRef.current++;
     setKunciUbah(null);
     setFormUbah(null);
     setPotretUbah(null);
-    setPotretScope(null);
   };
 
   const ubahField = (field: keyof FormUbah, nilai: string) => {
@@ -681,20 +1082,6 @@ export const Client: React.FC = () => {
   const setJamKedaluwarsa = (v: string) => {
     const f = formatDigitJam(v);
     ubahField('kedaluwarsa', tglKedaluwarsa ? `${tglKedaluwarsa}T${f}` : f ? `T${f}` : '');
-  };
-
-  const toggleModel = (modelId: string, checked: boolean) => {
-    scopeEditedRef.current = true;
-    setModelTerpilih((prev) =>
-      checked ? [...prev, modelId] : prev.filter((m) => m !== modelId),
-    );
-  };
-
-  const togglePenyedia = (providerId: string, checked: boolean) => {
-    scopeEditedRef.current = true;
-    setPenyediaTerpilih((prev) =>
-      checked ? [...prev, providerId] : prev.filter((p) => p !== providerId),
-    );
   };
 
   const handleSimpanUbah = async () => {
@@ -779,250 +1166,89 @@ export const Client: React.FC = () => {
         muatan.expires_at = dt.toISOString();
       }
     }
-    const scopeBerubah =
-      potretScope !== null &&
-      (modelTerpilih.slice().sort().join('\n') !== potretScope.models.slice().sort().join('\n') ||
-        penyediaTerpilih.slice().sort().join('\n') !==
-          potretScope.providers.slice().sort().join('\n'));
-    if (Object.keys(muatan).length === 0 && !scopeBerubah) {
+    if (Object.keys(muatan).length === 0) {
       toast.info('Tidak ada perubahan untuk disimpan.', 'Tanpa Perubahan');
       return;
     }
     setMenyimpanUbah(true);
-    // Ronde 3 PR #59 (temuan Neon #3): jejak sukses parsial — bila
-    // update() sudah tersimpan lalu setAllowed() gagal, daftar di
-    // belakang modal wajib disegarkan supaya tutup modal tidak
-    // meninggalkan metadata basi, dan toast membedakan keadaan itu.
-    let metadataTersimpan = false;
     try {
-      if (Object.keys(muatan).length > 0) {
-        await api.apiKeys.update(kunciUbah.id, muatan);
-        metadataTersimpan = true;
-        // FE-18 (PR-F2): majukan potret ke keadaan yang baru tersimpan
-        // SEBELUM setAllowed berjalan — bila setAllowed gagal, Simpan
-        // ulang tidak lagi mengirim ulang muatan yang sama (backend
-        // menolak nilai-sama dengan 400 no_changes dan modal macet).
-        // Bentuk potret mengikuti normalisasi pembandingnya: nama &
-        // angka ter-trim, ip digabung ternormalisasi, kedaluwarsa apa
-        // adanya (string lokal formulir).
-        setPotretUbah({
-          nama: formUbah.nama.trim(),
-          rps: formUbah.rps.trim(),
-          rpm: formUbah.rpm.trim(),
-          tpm: formUbah.tpm.trim(),
-          reqHarian: formUbah.reqHarian.trim(),
-          reqBulanan: formUbah.reqBulanan.trim(),
-          tokenHarian: formUbah.tokenHarian.trim(),
-          tokenBulanan: formUbah.tokenBulanan.trim(),
-          ip: ipKini.join('\n'),
-          kedaluwarsa: formUbah.kedaluwarsa,
-        });
-      }
-      if (scopeBerubah) {
-        await api.apiKeys.setAllowed(kunciUbah.id, {
-          model_ids: modelTerpilih,
-          provider_ids: penyediaTerpilih,
-        });
-        setPotretScope({ models: [...modelTerpilih], providers: [...penyediaTerpilih] });
-      }
+      await api.apiKeys.update(kunciUbah.id, muatan);
+      // FE-18 (PR-F2): majukan potret ke keadaan yang baru tersimpan
+      // — bila operator menyimpan ulang dari modal yang sama,
+      // muatan yang sama tidak dikirim ulang (backend menolak
+      // nilai-sama dengan 400 no_changes). Bentuk potret mengikuti
+      // normalisasi pembandingnya: nama & angka ter-trim, ip
+      // digabung ternormalisasi, kedaluwarsa apa adanya.
+      setPotretUbah({
+        nama: formUbah.nama.trim(),
+        rps: formUbah.rps.trim(),
+        rpm: formUbah.rpm.trim(),
+        tpm: formUbah.tpm.trim(),
+        reqHarian: formUbah.reqHarian.trim(),
+        reqBulanan: formUbah.reqBulanan.trim(),
+        tokenHarian: formUbah.tokenHarian.trim(),
+        tokenBulanan: formUbah.tokenBulanan.trim(),
+        ip: ipKini.join('\n'),
+        kedaluwarsa: formUbah.kedaluwarsa,
+      });
       toast.success(`Klien "${kunciUbah.name}" berhasil diperbarui.`, 'Klien Diperbarui');
       tutupUbah();
       await muatDaftarKunci();
     } catch (err: unknown) {
-      const pesan = err instanceof Error ? err.message : String(err);
-      if (metadataTersimpan) {
-        // Metadata sudah tersimpan di server; segarkan daftar agar
-        // modal yang ditutup tidak meninggalkan tampilan basi.
-        void muatDaftarKunci();
-        toast.error(
-          'Metadata klien sudah tersimpan, tetapi pembaruan cakupan gagal: ' + pesan,
-          'Gagal Menyimpan Sebagian',
-        );
-      } else {
-        toast.error('Gagal menyimpan perubahan: ' + pesan, 'Gagal Menyimpan');
-      }
+      toast.error(
+        'Gagal menyimpan perubahan: ' + (err instanceof Error ? err.message : String(err)),
+        'Gagal Menyimpan',
+      );
     } finally {
       setMenyimpanUbah(false);
     }
   };
 
-  const renderKartuKlien = (k: APIKey) => {
-    const status = statusKlien(k);
-    const batas = ringkasanBatas(k);
-    const pakai = pemakaian.get(k.id);
-    const modelDibatasi = (k.allowed_models || k.model_ids || []).length;
-    const penyediaDibatasi = (k.allowed_providers || k.provider_ids || []).length;
-    const dorman = catatanDorman(k);
-    const sisa = sisaKedaluwarsa(k);
-    // Kartu ringkas (B-1647): nilai bawaan tidak lagi diulang sebagai
-    // baris rincian di setiap kartu — yang tampil satu baris ringkasan
-    // (scope + pembatas yang benar-benar terpasang; "Akses penuh" dan
-    // "Tanpa batas" bila tak ada) dan satu baris meta. Rincian lengkap
-    // setiap nilai tetap tersedia di modal Ubah.
-    const ringkasan: string[] = [(k.scopes || []).map((s) => (s === 'inference' ? 'Inferensi' : s)).join(', ') || '—'];
-    if (modelDibatasi > 0) ringkasan.push(`${modelDibatasi} model`);
-    if (penyediaDibatasi > 0) ringkasan.push(`${penyediaDibatasi} penyedia`);
-    if (modelDibatasi === 0 && penyediaDibatasi === 0) ringkasan.push('Akses penuh');
-    ringkasan.push(...(batas.length > 0 ? batas : ['Tanpa batas']));
-    const meta: string[] = [
-      `Dibuat ${formatTanggal(k.created_at)}`,
-      `Terakhir dipakai: ${k.last_used_at ? formatTanggal(k.last_used_at) : 'Belum pernah'}`,
-    ];
-    if (pemakaianTermuat) {
-      meta.push(
-        pakai
-          ? `${pakai.requests.toLocaleString('id-ID')} permintaan · ${formatToken(pakai.total_tokens)} token dalam 24 jam terakhir`
-          : 'Belum ada pemakaian pada 24 jam terakhir',
-      );
-    }
-    // Sakelar hanya untuk kunci yang masih bisa dihidup-matikan:
-    // dicabut/kedaluwarsa adalah keadaan akhir dari sisi tampil.
-    const bisaDisakelar = status === 'Aktif' || status === 'Nonaktif';
-    return (
-      <article
-        key={k.id}
-        className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5 space-y-3"
-      >
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
-            <h3 className="text-sm font-semibold text-text-primary truncate">{k.name}</h3>
-            <p className="text-[11px] font-mono text-text-muted">
-              {k.prefix || ''}
-              ••••{k.last4 || k.masked_key?.slice(-4) || ''}
-            </p>
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
-            {bisaDisakelar && (
-              <Toggle
-                checked={!!k.enabled}
-                disabled={togglingKeyId === k.id}
-                onToggle={() => void handleSakelar(k)}
-                ariaLabel={`Aktifkan atau nonaktifkan klien ${k.name}`}
-                title={k.enabled ? 'Nonaktifkan klien ini' : 'Aktifkan klien ini'}
-              />
-            )}
-            <span
-              className={`text-[11px] px-2 py-0.5 rounded-full border shrink-0 ${kelasLencanaStatus[status]}`}
-            >
-              {status}
-            </span>
-          </div>
-        </div>
-
-        <div className="space-y-1.5">
-          <p className="text-xs text-text-secondary">{ringkasan.join(' · ')}</p>
-          {k.expires_at && (
-            <p className="text-xs">
-              <span className="text-text-muted">Kedaluwarsa: </span>
-              <span className="text-text-secondary">
-                {formatTanggal(k.expires_at)}
-                {sisa && <span className="text-amber-300 font-medium"> — {sisa}</span>}
-              </span>
-            </p>
-          )}
-          {(k.ip_allowlist || []).length > 0 && (
-            <p className="text-xs">
-              <span className="text-text-muted">IP diizinkan: </span>
-              <span className="text-text-secondary font-mono text-[11px]">
-                {(k.ip_allowlist || []).join(', ')}
-              </span>
-            </p>
-          )}
-          <p className="text-[11px] text-text-muted">{meta.join(' · ')}</p>
-        </div>
-
-        {dorman && (
-          <p className="text-[11px] text-amber-300/90 flex items-center gap-1.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" aria-hidden="true" />
-            {dorman} Tinjau lagi apakah klien ini masih diperlukan.
-          </p>
-        )}
-
-        {/* B-1646/B-1673: pada kartu berstatus Dicabut, aksi yang
-            mengandaikan kunci hidup (Paket Penyiapan, Putar Kunci —
-            rotate menolak kunci tercabut dengan 409 — dan Ubah)
-            TIDAK tampil; satu-satunya aksi bermakna adalah
-            menghapus catatan permanen. */}
-        <div className="flex flex-wrap gap-2 pt-1">
-          {status !== 'Dicabut' && (
-            <>
-              {/* B-1746: Paket Penyiapan hanya untuk kunci Aktif —
-                  pada Nonaktif/Kedaluwarsa tombol ini memicu fallback
-                  Select tak sah / menawarkan paket untuk kunci mati.
-                  Putar Kunci tetap tampil: rotasi mengganti rahasia
-                  (kunci lama langsung dicabut) meski statusnya
-                  DIPERTAHANKAN — kunci Nonaktif tetap Nonaktif
-                  sesudah diputar; aktifkan lagi dari kartunya. */}
-              {status === 'Aktif' && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="gap-1.5 min-h-[44px] sm:min-h-[36px]"
-                  onClick={() => bukaPaketSetup(k)}
-                >
-                  <FileCode className="w-3.5 h-3.5" />
-                  Paket Penyiapan
-                </Button>
-              )}
-              <Button
-                variant="ghost"
-                size="sm"
-                className="gap-1.5 min-h-[44px] sm:min-h-[36px]"
-                disabled={rotatingKeyId === k.id}
-                onClick={() => void handlePutar(k)}
-              >
-                <RefreshCw className="w-3.5 h-3.5" />
-                Putar Kunci
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="gap-1.5 min-h-[44px] sm:min-h-[36px]"
-                onClick={() => bukaUbah(k)}
-              >
-                <Pencil className="w-3.5 h-3.5" />
-                Ubah
-              </Button>
-            </>
-          )}
-          {/* Cabut dipisah ke ujung kanan baris aksi (B-1644): aksi
-              destruktif tidak duduk menempel setara di antara aksi
-              aman yang sering dipakai. */}
-          <Button
-            variant="ghost"
-            size="sm"
-            className="gap-1.5 min-h-[44px] sm:min-h-[36px] ml-auto text-red-300 hover:text-red-200"
-            disabled={deletingKeyId === k.id}
-            onClick={() => void handleCabut(k)}
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-            {status === 'Dicabut' ? 'Hapus Permanen' : 'Cabut'}
-          </Button>
-        </div>
-      </article>
-    );
-  };
-
   return (
     <div className="space-y-6">
       <PageHeader
-        description="Hubungkan laptop atau PC di luar server ke gateway ini dengan kunci khusus perangkat."
+        description="Kelola kunci API untuk perangkat & aplikasi yang terhubung ke gateway, beserta cakupan model, batas, dan paket penyiapannya."
         actions={
-          <Button
-            variant="primary"
-            className="gap-1.5 min-h-[44px] sm:min-h-[44px]"
-            aria-expanded={wizardTerbuka}
-            aria-controls="wizard-klien"
-            onClick={() => setWizardTerbuka((v) => !v)}
-          >
-            <Plus className="w-4 h-4" />
-            Hubungkan Perangkat Baru
-          </Button>
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => void loadData()}
+              isLoading={loading}
+              icon={<RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />}
+              aria-label="Segarkan daftar kunci"
+              className="min-h-[44px] sm:min-h-[30px] min-w-[44px] sm:min-w-[30px]"
+            />
+            {/* B-1690: saat daftar kosong, CTA EmptyState adalah
+                satu-satunya CTA primer buat kunci; tombol header
+                tampil lagi saat ada isi atau muat gagal. */}
+            {(keys.length > 0 || loadError) && (
+              <Button
+                variant="secondary"
+                size="md"
+                onClick={() => setIsCreateOpen(true)}
+                icon={<Plus className="w-4 h-4" aria-hidden="true" />}
+                className="font-semibold"
+              >
+                Buat Kunci API
+              </Button>
+            )}
+            <Button
+              variant="primary"
+              className="gap-1.5 min-h-[44px] sm:min-h-[38px]"
+              aria-expanded={wizardTerbuka}
+              aria-controls="wizard-klien"
+              onClick={() => setWizardTerbuka((v) => !v)}
+            >
+              <Plus className="w-4 h-4" />
+              Hubungkan Perangkat Baru
+            </Button>
+          </div>
         }
       />
 
       {loadError && <QueryError message={loadError} onRetry={() => void loadData()} />}
-      {sumberGagal.length > 0 && !loadError && (
+      {sumberGagal.filter((x) => x !== 'anggaran').length > 0 && !loadError && (
         <div
           role="status"
           aria-live="polite"
@@ -1030,7 +1256,7 @@ export const Client: React.FC = () => {
         >
           <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" aria-hidden="true" />
           <span>
-            Sebagian data gagal dimuat: {sumberGagal.join(', ')}. Bagian terkait tampil kosong karena
+            Sebagian data gagal dimuat: {sumberGagal.filter((x) => x !== 'anggaran').join(', ')}. Bagian terkait tampil kosong karena
             datanya tidak termuat — bukan karena datanya tidak ada.
           </span>
         </div>
@@ -1060,17 +1286,21 @@ export const Client: React.FC = () => {
                   sendiri untuk perangkat luar.
                 </span>
                 <span className="block">
-                  Bila kunci perangkat bocor, cabut segera dari menu{' '}
+                  Bila kunci perangkat bocor, cabut segera dari{' '}
                   {/* B-1673: target sentuh kelas permukaan data
-                      >= 28px (DS-10 A) — dulu tautan sebaris 16px. */}
+                      >= 28px (DS-10 A) — dulu tautan sebaris 16px.
+                      Konsolidasi Client: tujuannya kini daftar di
+                      halaman ini sendiri (menu Kunci API dilebur). */}
                   <button
                     type="button"
                     className="underline font-semibold text-amber-200 hover:text-amber-100 inline-flex items-center min-h-[28px] px-1 -my-1 align-middle"
                     onClick={() => {
-                      window.location.hash = '#/access/api-keys';
+                      document
+                        .getElementById('daftar-klien')
+                        ?.scrollIntoView({ behavior: 'smooth' });
                     }}
                   >
-                    Kunci API
+                    daftar klien di bawah
                   </button>
                   .
                 </span>
@@ -1194,17 +1424,9 @@ export const Client: React.FC = () => {
                     />
                   </label>
                 )}
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="text-xs gap-1 text-text-muted hover:text-white"
-                  onClick={() => {
-                    window.location.hash = '#/access/api-keys';
-                  }}
-                >
-                  <ExternalLink className="w-3.5 h-3.5" />
-                  Kelola &amp; cabut kunci di Kunci API
-                </Button>
+                {/* Konsolidasi Client: tombol "Kelola & cabut kunci
+                    di Kunci API" dihapus — kelola & cabut kini ada di
+                    kartu daftar pada halaman ini sendiri. */}
               </div>
             )}
 
@@ -1296,8 +1518,8 @@ export const Client: React.FC = () => {
                 <h3 className="text-xs font-semibold text-text-muted uppercase tracking-wider">
                   Cuplikan per Perkakas
                 </h3>
-                {loading && <p className="text-xs text-text-muted">Memuat katalog perkakas…</p>}
-                {!loading && tools.length === 0 && (
+                {toolsLoading && <p className="text-xs text-text-muted">Memuat katalog perkakas…</p>}
+                {!toolsLoading && tools.length === 0 && (
                   <p className="text-xs text-text-muted">
                     Katalog perkakas tidak termuat — cuplikan per perkakas belum dapat disusun.
                   </p>
@@ -1376,39 +1598,167 @@ export const Client: React.FC = () => {
         </div>
       )}
 
-      {/* Daftar klien terdaftar, terkelompok per pemilik (B-1640) */}
-      <section aria-label="Daftar Klien" className="space-y-4">
+      {/* Daftar kunci — Konsolidasi Client (6 Des 2026): SATU daftar
+          datar APIKeyCard (pengelompokan pemilik dihapus, Opsi A),
+          menyerap infrastruktur daftar halaman Kunci API lama:
+          pencarian, muat bertahap 25, hitungan + pengumum live,
+          penanda terpotong, spanduk gagal anggaran, EmptyState, dan
+          Skeleton. Panel samar membungkus satu seksi hasil
+          keseluruhan (aturan panel daftar baris Arpay). */}
+      <section id="daftar-klien" aria-label="Daftar Klien" className="space-y-4 scroll-mt-20">
         <h2 className="text-sm font-semibold text-text-primary flex items-center gap-2">
           <Laptop className="w-4 h-4 text-accent-text" aria-hidden="true" />
           Klien Terdaftar
         </h2>
-        {loading && keys.length === 0 && (
-          <p className="text-xs text-text-muted">Memuat daftar klien…</p>
-        )}
-        {!loading && !loadError && keys.length === 0 && (
-          <div className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">
-            <p className="text-xs text-text-secondary">
-              Belum ada kunci API terdaftar. Pakai tombol "Hubungkan Perangkat Baru" di atas untuk
-              membuat kunci khusus perangkat pertama Anda.
-            </p>
+
+        {keys.length > 0 && (
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-bg-surface-1/40 p-3 sm:p-5 rounded-card border border-border/60">
+            <div className="relative w-full sm:w-80">
+              <Search className="w-4 h-4 absolute left-3 top-3 text-text-muted" aria-hidden="true" />
+              <input
+                type="text"
+                aria-label="Cari kunci API berdasarkan nama atau awalan kunci"
+                placeholder="Cari kunci API…"
+                value={searchQuery}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setJumlahTampil(25);
+                }}
+                className="input-ringkas w-full bg-bg-surface-2 border border-border rounded-nav pl-9 pr-3 py-2 text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
+              />
+            </div>
+            <div className="text-xs text-text-muted">
+              {/* B-555: saat muat gagal hitungan tidak boleh tetap
+                  definitif dari data basi — penanda netral '—'. */}
+              Menampilkan{' '}
+              <span className="text-text-primary font-medium">{loadError ? '—' : kunciTampil.length}</span>{' '}
+              dari <span className="text-text-primary font-medium">{loadError ? '—' : keys.length}</span>{' '}
+              kunci
+            </div>
           </div>
         )}
-        {kelompokKlien.map((grup) => (
-          <section key={grup.id} aria-label={`Klien milik ${grup.judul}`} className="space-y-3">
-            <div className="flex items-baseline gap-2">
-              <h3 className="text-xs font-semibold text-text-primary">{grup.judul}</h3>
-              {grup.email && <span className="text-[11px] text-text-muted">{grup.email}</span>}
-              <span className="text-[11px] text-text-muted">· {grup.kunci.length} klien</span>
+
+        {/* Penanda daftar terpotong (FE-38): kunci adalah daftar
+            yang dirender; model adalah sumber pilihan drawer
+            cakupan; anggaran adalah sumber meter pada kartu. */}
+        {keysTerpotong && <PeringatanDaftarTerpotong sumber="kunci API" className="mb-4" />}
+        {modelsTerpotong && <PeringatanDaftarTerpotong sumber="model (pilihan pada drawer cakupan)" className="mb-4" />}
+        {budgetsTerpotong && <PeringatanDaftarTerpotong sumber="anggaran (meter kartu kunci)" className="mb-4" />}
+
+        {/* B-558/B-572: penanda gagal-muat anggaran yang persisten —
+            meter pada kartu tidak menampilkan angka terakhir, bukan
+            keadaan terukur saat ini. */}
+        {budgetsGagal && (
+          <div
+            role="alert"
+            className="mb-4 p-4 rounded-lg text-xs flex items-start gap-2.5 border bg-amber-500/10 text-amber-300 border-amber-500/30"
+          >
+            <AlertCircle className="w-4 h-4 shrink-0 text-amber-400 mt-0.5" aria-hidden="true" />
+            <div className="flex-1">
+              Anggaran gagal dimuat: meter anggaran pada kartu tidak menampilkan angka terakhir
+              (atau tidak tampil bila belum pernah termuat), bukan keadaan terukur saat ini.
             </div>
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-4">
-              {grup.kunci.map((k) => renderKartuKlien(k))}
+          </div>
+        )}
+
+        {/* B-1002: pengumum live sopan jumlah hasil (pola B-970). */}
+        <span role="status" aria-live="polite" className="sr-only">
+          {loading
+            ? 'Memuat daftar kunci API…'
+            : loadError
+              ? 'Daftar kunci API gagal dimuat.'
+              : `${kunciTampil.length} kunci API ditampilkan.`}
+        </span>
+
+        {loadError ? null : loading && keys.length === 0 ? (
+          <div className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">
+            <div className="divide-y divide-border/60 animate-pulse" role="status" aria-label="Memuat daftar kunci API">
+              {[...Array(3)].map((_, i) => (
+                <div key={i} className="py-4 space-y-3">
+                  <div className="flex items-center gap-3">
+                    <Skeleton className="w-5 h-5 shrink-0" />
+                    <div className="space-y-2 flex-1">
+                      <Skeleton className="h-4 w-28" />
+                      <Skeleton className="h-3 w-36" />
+                    </div>
+                    <Skeleton className="h-5 w-14 shrink-0" />
+                  </div>
+                  <Skeleton className="h-3 w-2/3" />
+                  <div className="flex justify-between">
+                    <Skeleton className="h-8 w-24" />
+                    <Skeleton className="h-8 w-20" />
+                  </div>
+                </div>
+              ))}
             </div>
-          </section>
-        ))}
+          </div>
+        ) : keys.length === 0 && !loadError ? (
+          <EmptyState
+            icon={<KeyRound className="w-6 h-6" aria-hidden="true" />}
+            title="Belum Ada Kunci API Klien"
+            description="Buat kunci API pertama untuk menghubungkan editor atau aplikasi Anda (Cursor, Cline, Open WebUI, LibreChat, atau skrip personal) ke Route-X Gateway — atau pakai tombol Hubungkan Perangkat Baru untuk kunci khusus perangkat beserta paket penyiapannya."
+            action={
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => setIsCreateOpen(true)}
+                icon={<Plus className="w-4 h-4" aria-hidden="true" />}
+                className="min-h-[44px] px-5 font-semibold mx-auto"
+              >
+                Buat Kunci API Pertama
+              </Button>
+            }
+          />
+        ) : filteredKeys.length === 0 ? (
+          <Card bodyClassName="p-8 text-center text-xs text-text-muted">
+            Tidak ada kunci API yang cocok dengan &quot;{searchQuery}&quot;.
+          </Card>
+        ) : (
+          <>
+            <div className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">
+              <div className="divide-y divide-border/60">
+                {kunciTampil.map((k) => (
+                  <APIKeyCard
+                    key={k.id}
+                    apiKey={k}
+                    onOpenAllowed={handleOpenAllowed}
+                    onRotate={(id) => {
+                      const target = keys.find((x) => x.id === id);
+                      if (target) void handlePutar(target);
+                    }}
+                    onToggleEnabled={handleSakelar}
+                    onDelete={handleCabut}
+                    onUbah={bukaUbah}
+                    onPaketPenyiapan={bukaPaketSetup}
+                    budget={budgetByKeyId.get(k.id)}
+                    budgetGagal={budgetsGagal}
+                    pemakaian={pemakaian.get(k.id) ?? null}
+                    pemakaianTermuat={pemakaianTermuat}
+                    isToggling={togglingKeyId === k.id}
+                    isRotating={rotatingKeyId === k.id}
+                    isDeleting={deletingKeyId === k.id}
+                  />
+                ))}
+              </div>
+            </div>
+            {/* R-08: tombol muat bertahap (25 per muat). */}
+            {kunciTampil.length < filteredKeys.length && (
+              <div className="pt-4 flex justify-center">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setJumlahTampil((n) => n + 25)}
+                >
+                  Muat Lebih Banyak…
+                </Button>
+              </div>
+            )}
+          </>
+        )}
       </section>
 
-      {/* Modal ubah klien (B-1640): PUT tri-state hanya field berubah
-          + setAllowed hanya bila scope berubah. */}
+      {/* Modal ubah klien (B-1640): PUT tri-state hanya field berubah.
+          Cakupan TIDAK di sini — diatur lewat APIKeyScopeDrawer. */}
       <Modal
         isOpen={kunciUbah !== null && formUbah !== null}
         onClose={tutupUbah}
@@ -1450,67 +1800,16 @@ export const Client: React.FC = () => {
               <strong>
                 {(kunciUbah.scopes || []).map((s) => (s === 'inference' ? 'Inferensi' : s)).join(', ') || '—'}
               </strong>{' '}
-              — cakupan akses tidak dapat diubah dari formulir ini.
+              — cakupan akses tidak dapat diubah dari formulir ini. Pembatasan model &amp;
+              penyedia diatur lewat tombol <strong>Cakupan yang Diizinkan</strong> pada kartu
+              kunci ini.
             </p>
 
-            <fieldset className="space-y-2">
-              <legend className="text-xs font-semibold text-text-muted uppercase tracking-wider">
-                Cakupan Model
-              </legend>
-              {memuatScope && <p className="text-xs text-text-muted">Memuat cakupan tersimpan…</p>}
-              {scopeGagal && (
-                <p className="text-xs text-amber-300">
-                  Cakupan tersimpan gagal dimuat ({scopeGagal}) — pilihan di bawah memakai nilai
-                  dari daftar kunci.
-                </p>
-              )}
-              {models.length === 0 ? (
-                <p className="text-xs text-text-muted">
-                  Daftar model tidak termuat — pemilih cakupan model tampil kosong.
-                </p>
-              ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-48 overflow-y-auto">
-                  {models.map((m) => (
-                    <Checkbox
-                      key={m.id}
-                      checked={modelTerpilih.includes(m.id)}
-                      onChange={(e) => toggleModel(m.id, e.target.checked)}
-                      label={<span className="text-xs text-text-secondary">{m.display_name}</span>}
-                    />
-                  ))}
-                </div>
-              )}
-              <p className="text-[11px] text-text-muted">
-                Kosong = semua model diizinkan. Pilihan membatasi kunci ini hanya ke model yang
-                dicentang.
-              </p>
-            </fieldset>
-
-            <fieldset className="space-y-2">
-              <legend className="text-xs font-semibold text-text-muted uppercase tracking-wider">
-                Cakupan Penyedia
-              </legend>
-              {providers.length === 0 ? (
-                <p className="text-xs text-text-muted">
-                  Daftar penyedia tidak termuat — pemilih cakupan penyedia tampil kosong; nilai
-                  tersimpan dipertahankan.
-                </p>
-              ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-40 overflow-y-auto">
-                  {providers.map((p) => (
-                    <Checkbox
-                      key={p.id}
-                      checked={penyediaTerpilih.includes(p.id)}
-                      onChange={(e) => togglePenyedia(p.id, e.target.checked)}
-                      label={<span className="text-xs text-text-secondary">{p.name}</span>}
-                    />
-                  ))}
-                </div>
-              )}
-              <p className="text-[11px] text-text-muted">
-                Kosong = semua penyedia diizinkan.
-              </p>
-            </fieldset>
+            {/* Konsolidasi Client (6 Des 2026): fieldset Cakupan
+                Model + Cakupan Penyedia DIHAPUS dari modal ini —
+                APIKeyScopeDrawer adalah pemilih cakupan kanonik
+                tunggal; duplikasi logika scope tidak dipertahankan
+                dua kali. */}
 
             <fieldset className="space-y-2">
               <legend className="text-xs font-semibold text-text-muted uppercase tracking-wider">
@@ -1563,11 +1862,15 @@ export const Client: React.FC = () => {
                 pemilih datetime native bawaan browser. B-1654(c):
                 dikelompokkan fieldset + legend seperti seksi Scope dan
                 Batas Laju; petunjuk terhubung aria-describedby. */}
-            <fieldset className="space-y-2">
+            <fieldset className="space-y-2 min-w-0">
               <legend className="text-xs font-semibold text-text-muted uppercase tracking-wider">
                 Kedaluwarsa
               </legend>
-              <div className="flex gap-2">
+              {/* B-1792 (ronde 2 PR #61): fieldset tanpa min-w-0
+                  memaksa lebar min-content — input Jam meluber 17px
+                  di ponsel. Grid minmax(0,1fr) menjaga kedua input
+                  di dalam lebar bersih dialog. */}
+              <div className="grid grid-cols-[minmax(0,1fr)_6rem] gap-2">
                 <input
                   type="text"
                   inputMode="numeric"
@@ -1599,6 +1902,46 @@ export const Client: React.FC = () => {
           </div>
         )}
       </Modal>
+
+      {/* Konsolidasi Client: drawer pembuatan kunci kanonik +
+          modal kunci mentah + drawer cakupan (dari halaman Kunci
+          API lama, kini satu-satunya tempatnya). */}
+      <CreateAPIKeyDrawer
+        isOpen={isCreateOpen}
+        onClose={() => setIsCreateOpen(false)}
+        onSubmit={handleCreateSubmit}
+        isSubmitting={isSubmittingCreate}
+      />
+
+      <APIKeyRevealModal
+        rawKey={createdRawKey}
+        onClose={() => setCreatedRawKey(null)}
+      />
+
+      <APIKeyScopeDrawer
+        isOpen={isAllowedOpen}
+        onClose={handleCloseAllowed}
+        selectedKey={selectedKey}
+        scopeOptions={scopeOptions}
+        filteredScopeOptions={filteredScopeOptions}
+        selectedScopeIds={selectedScopeIds}
+        scopeSearch={scopeSearch}
+        setScopeSearch={setScopeSearch}
+        onToggleScopeItem={toggleScopeItem}
+        onSelectAll={handleSelectAllScopes}
+        onDeselectAll={handleDeselectAllScopes}
+        onSave={handleSaveAllowed}
+        isLoading={isSavingAllowed}
+        keadaanScope={keadaanScope}
+        galatScope={galatScope}
+        onRetryScope={handleRetryScope}
+        simpanNonaktif={!scopeSiap}
+        penyediaTakTerwakili={
+          isAllowedOpen && scopeSiap && allowedMentah
+            ? penyediaTakTerwakili(allowedMentah.provider_ids)
+            : []
+        }
+      />
 
       {/* Modal Skrip Ekspor Gabungan — bingkai konteks klien (B-1639) */}
       <CLIExportModal

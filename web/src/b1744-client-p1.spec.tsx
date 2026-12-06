@@ -170,6 +170,7 @@ vi.mock('./api/client', () => ({
   setCsrfToken: vi.fn(),
   getCsrfToken: vi.fn(() => ''),
   api: {
+    budgets: { listAll: vi.fn(async () => ({ items: [] })), list: vi.fn(async () => ({ items: [] })) },
     cli: {
       detected: vi.fn(async () => ({ tools: [TOOL_UJI] })),
       exportScript: vi.fn(async () => ({ content: '# skrip uji' })),
@@ -221,18 +222,18 @@ describe('B-1746 (render): Paket Penyiapan hanya untuk kunci Aktif', () => {
   it('kartu Aktif memuat Paket Penyiapan; Nonaktif & Kedaluwarsa tidak', async () => {
     render(<Client />);
     const aktif = await kartuDariNama('Laptop Aktif');
-    expect(aktif.getByRole('button', { name: /Paket Penyiapan/ })).toBeTruthy();
+    expect(aktif.getByRole('button', { name: /Paket penyiapan/ })).toBeTruthy();
 
     const nonaktif = await kartuDariNama('Laptop Nonaktif');
-    expect(nonaktif.queryByRole('button', { name: /Paket Penyiapan/ })).toBeNull();
+    expect(nonaktif.queryByRole('button', { name: /Paket penyiapan/ })).toBeNull();
     // Putar Kunci tetap tampil — rotasi mengganti rahasia (kunci
     // lama langsung dicabut) meski statusnya DIPERTAHANKAN: kunci
     // Nonaktif tetap Nonaktif sesudah diputar (temuan Neon ronde 2
     // #4; mutate.go) — aktifkan lagi dari kartunya.
-    expect(nonaktif.getByRole('button', { name: /Putar Kunci/ })).toBeTruthy();
+    expect(nonaktif.getByRole('button', { name: /Rotasi/ })).toBeTruthy();
 
     const lewat = await kartuDariNama('Laptop Kedaluwarsa');
-    expect(lewat.queryByRole('button', { name: /Paket Penyiapan/ })).toBeNull();
+    expect(lewat.queryByRole('button', { name: /Paket penyiapan/ })).toBeNull();
   });
 });
 
@@ -251,7 +252,7 @@ describe('B-1745 (render): Putar Kunci memasang id kunci baru ke wizard', () => 
   it('wizard terbuka tanpa fallback nilai-tersimpan-tidak-terdaftar', async () => {
     render(<Client />);
     const aktif = await kartuDariNama('Laptop Aktif');
-    fireEvent.click(aktif.getByRole('button', { name: /Putar Kunci/ }));
+    fireEvent.click(aktif.getByRole('button', { name: /Rotasi/ }));
 
     await waitFor(() => expect(rotateMock).toHaveBeenCalledWith('k-aktif'));
     expect(await screen.findByText(/Paket Penyiapan untuk/)).toBeTruthy();
@@ -297,7 +298,7 @@ describe('B-1745 (render): Putar Kunci memasang id kunci baru ke wizard', () => 
     });
     render(<Client />);
     const nonaktif = await kartuDariNama('Laptop Nonaktif');
-    fireEvent.click(nonaktif.getByRole('button', { name: /Putar Kunci/ }));
+    fireEvent.click(nonaktif.getByRole('button', { name: /Rotasi/ }));
 
     await waitFor(() => expect(rotateMock).toHaveBeenCalledWith('k-nonaktif'));
     expect(await screen.findByText(/Paket Penyiapan untuk/)).toBeTruthy();
@@ -332,7 +333,7 @@ describe('B-1745 (render): Putar Kunci memasang id kunci baru ke wizard', () => 
     });
     render(<Client />);
     const lewat = await kartuDariNama('Laptop Kedaluwarsa');
-    fireEvent.click(lewat.getByRole('button', { name: /Putar Kunci/ }));
+    fireEvent.click(lewat.getByRole('button', { name: /Rotasi/ }));
 
     await waitFor(() => expect(rotateMock).toHaveBeenCalledWith('k-lewat'));
     expect(await screen.findByText(/Paket Penyiapan untuk/)).toBeTruthy();
@@ -363,7 +364,7 @@ describe('B-1745 lanjutan (render): opsi Select wizard hanya kunci Aktif', () =>
     // wizard walau masih enabled.
     render(<Client />);
     const aktif = await kartuDariNama('Laptop Aktif');
-    fireEvent.click(aktif.getByRole('button', { name: /Paket Penyiapan/ }));
+    fireEvent.click(aktif.getByRole('button', { name: /Paket penyiapan/ }));
     expect(await screen.findByText(/Paket Penyiapan untuk "Laptop Aktif"/)).toBeTruthy();
     // Nama aksesibel pemicu adalah aria-label "Kunci yang dapat
     // dipakai klien" (bukan placeholder-nya).
@@ -400,7 +401,7 @@ describe('P1 Codex PR #55 (render): peringatan OPENAI_API_BASE di samping Ekspor
   it('wizard menampilkan peringatan bahwa Codex tidak membaca OPENAI_API_BASE', async () => {
     render(<Client />);
     const aktif = await kartuDariNama('Laptop Aktif');
-    fireEvent.click(aktif.getByRole('button', { name: /Paket Penyiapan/ }));
+    fireEvent.click(aktif.getByRole('button', { name: /Paket penyiapan/ }));
     expect(await screen.findByText(/Perhatian untuk Codex/)).toBeTruthy();
     expect(screen.getByText(/tidak membaca/)).toBeTruthy();
     expect(screen.getByText(/\.codex\/config\.toml/)).toBeTruthy();
@@ -437,7 +438,7 @@ describe('P1 Codex PR #55 (render): peringatan OPENAI_API_BASE di samping Ekspor
     });
     render(<Client />);
     const aktif = await kartuDariNama('Laptop Aktif');
-    fireEvent.click(aktif.getByRole('button', { name: /Paket Penyiapan/ }));
+    fireEvent.click(aktif.getByRole('button', { name: /Paket penyiapan/ }));
     expect(await screen.findByText('OpenAI Codex CLI')).toBeTruthy();
     expect(screen.getByText(/memakai berkas konfigurasi/)).toBeTruthy();
     expect(screen.getByText(/hanya mengekspor kuncinya/)).toBeTruthy();

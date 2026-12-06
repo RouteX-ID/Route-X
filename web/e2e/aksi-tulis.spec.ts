@@ -37,9 +37,9 @@ test.describe('tulis admin via UI', () => {
       page.getByRole('heading', { name: 'Dasbor', level: 1 }),
     ).toBeVisible({ timeout: 20000 });
     const nama = 'e2e-tulis-' + Date.now();
-    await page.goto('/#/access/api-keys');
+    await page.goto('/#/client');
     await expect(
-      page.getByRole('heading', { name: 'Kunci API', level: 1 }),
+      page.getByRole('heading', { name: 'Client', level: 1 }),
     ).toBeVisible({ timeout: 20000 });
     await page.getByRole('button', { name: 'Buat Kunci API' }).first().click();
     await page.locator('#api-key-name-drawer').fill(nama);

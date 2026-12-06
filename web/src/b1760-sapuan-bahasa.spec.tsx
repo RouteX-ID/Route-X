@@ -75,10 +75,10 @@ describe('Sapuan bahasa (sumber)', () => {
     // Temuan UI #3 Neon DELTA: aria-label kolom cari Kunci API
     // masih memakai "prefix" di halaman yang sama tempat "prefix"
     // baru diseragamkan ke "awalan".
-    expect(baca('pages/APIKeys.tsx')).toContain(
+    expect(baca('pages/Client.tsx')).toContain(
       'aria-label="Cari kunci API berdasarkan nama atau awalan kunci"',
     );
-    expect(baca('pages/APIKeys.tsx')).not.toContain('atau prefix kunci');
+    expect(baca('pages/Client.tsx')).not.toContain('atau prefix kunci');
   });
 
   it('Ronde 3 PR #57: lantai tombol modal Penyedia (temuan UI #2 Neon DELTA)', () => {

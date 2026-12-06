@@ -25,7 +25,7 @@ const baca = (rel: string) => readFileSync(join(process.cwd(), 'src', rel), 'utf
 
 describe('B-1210: "Scope Hak Akses Kunci API" di toast simpan cakupan', () => {
   it('toast memakai "Cakupan Hak Akses Kunci API"', () => {
-    const src = baca('pages/APIKeys.tsx');
+    const src = baca('pages/Client.tsx');
     expect(src).not.toContain('Scope Hak Akses Kunci API');
     expect(src).toContain("toast.success('Cakupan Hak Akses Kunci API berhasil diperbarui.', 'Cakupan Kunci Diperbarui');");
   });

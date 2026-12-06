@@ -204,3 +204,36 @@ describe('APIKeyCard (FE-17: kunci dicabut sadar status)', () => {
     expect(screen.getByRole('button', { name: /Konfigurasi cakupan model/ })).toBeInTheDocument();
   });
 });
+
+// Ronde 2 PR #61 (temuan Neon #3 + UI): RPS tidak boleh hilang dari
+// kartu, dan lencana waktu kunci kedaluwarsa membawa tanggalnya
+// (bukan pil "Kedaluwarsa" kedua yang menduplikasi lencana status).
+describe('APIKeyCard — ronde 2 PR #61: RPS + lencana kedaluwarsa bertanggal', () => {
+  const renderKartu = (apiKey: APIKey) =>
+    render(
+      <ToastProvider>
+        <APIKeyCard
+apiKey={apiKey}
+          onOpenAllowed={vi.fn()}
+          onRotate={vi.fn()}
+          onToggleEnabled={vi.fn()}
+          onDelete={vi.fn()}
+        />
+      </ToastProvider>,
+    );
+
+  it('batas RPS tampil di baris Batas Kuota; RPM/TPM tetap di baris Laju', () => {
+    renderKartu(buatKunci({ rate_limit_rps: 10, rate_limit_rpm: 60, rate_limit_tpm: 1000 }));
+    expect(screen.getByText('Batas Kuota')).toBeInTheDocument();
+    expect(screen.getByText(/RPS 10/)).toBeInTheDocument();
+    expect(screen.getByText(/60 RPM/)).toBeInTheDocument();
+  });
+
+  it('kunci kedaluwarsa: lencana status "Kedaluwarsa" tepat satu + lencana waktu bertanggal', () => {
+    renderKartu(
+      buatKunci({ expires_at: '2026-01-05T00:00:00Z', created_at: '2026-01-01T00:00:00Z' }),
+    );
+    expect(screen.getAllByText('Kedaluwarsa')).toHaveLength(1);
+    expect(screen.getByText(/Kedaluwarsa sejak/)).toBeInTheDocument();
+  });
+});

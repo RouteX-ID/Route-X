@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { APIKeys } from './APIKeys';
+import { Client } from './Client';
 import type { APIKey } from '../types';
 
 // B-1438: respons POST /api/admin/access/api-keys berbentuk
@@ -60,6 +60,8 @@ vi.mock('../api/client', () => ({
   setCsrfToken: vi.fn(),
   getCsrfToken: vi.fn(() => ''),
   api: {
+    cli: { detected: vi.fn(async () => ({ tools: [] })) },
+    observability: { breakdown: vi.fn(async () => ({ items: [] })) },
     apiKeys: {
       listAll: () => mockKeysList(),
       create: (data: unknown) => mockCreate(data),
@@ -78,7 +80,7 @@ const renderHalaman = () => {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
-      <APIKeys />
+      <Client />
     </QueryClientProvider>,
   );
 };

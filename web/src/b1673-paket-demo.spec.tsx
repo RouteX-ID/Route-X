@@ -89,8 +89,14 @@ describe('B-1673: logika tampilan jujur', () => {
 
   it('Client: kartu Dicabut tanpa aksi kunci hidup, aksi terminal bernama Hapus Permanen', () => {
     const s = baca('pages/Client.tsx');
-    expect(s).toContain("status !== 'Dicabut'");
-    expect(s).toContain("status === 'Dicabut' ? 'Hapus Permanen' : 'Cabut'");
+    // Konsolidasi Client: persembunyian aksi hidup pada kartu
+    // Dicabut kini milik APIKeyCard (gerbang `dicabut` dari
+    // statusKlien); label tombol terminal di kartu berbunyi
+    // "Hapus" — judul dialog + teks konfirmasi tetap membedakan
+    // jalur hapus permanen dari jalur cabut di halaman.
+    const kartu = baca('components/apikeys/APIKeyCard.tsx');
+    expect(kartu).toContain("const dicabut = status === 'Dicabut'");
+    expect(kartu).toContain('Hapus kunci API');
     expect(s).toContain('Hapus Permanen Kunci Klien?');
     // Putaran review PR #21 ketiga: pesan galat juga dibedakan
     // per aksi (jalur Hapus Permanen tidak berkata "mencabut").

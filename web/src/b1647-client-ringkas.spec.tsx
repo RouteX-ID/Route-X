@@ -120,6 +120,7 @@ vi.mock('./api/client', () => ({
   setCsrfToken: vi.fn(),
   getCsrfToken: vi.fn(() => ''),
   api: {
+    budgets: { listAll: vi.fn(async () => ({ items: [] })), list: vi.fn(async () => ({ items: [] })) },
     cli: {
       detected: vi.fn(async () => ({ tools: [TOOL_UJI] })),
       exportScript: vi.fn(async () => ({ content: '# skrip uji' })),
@@ -134,7 +135,7 @@ vi.mock('./api/client', () => ({
             id: 'k-terbatas',
             name: 'Laptop Terbatas',
             requests: 12,
-            tokens: 3400,
+            total_tokens: 3400,
             cost_usd: '0.02',
             percentage: 100,
           },
@@ -170,16 +171,25 @@ vi.mock('./context/ToastContext', () => ({
 }));
 
 describe('B-1647: struktur ringkas terkunci (sumber)', () => {
-  it('Client.tsx: ringkasan dibangun dari pembatas nyata; label rincian lama hilang dari kartu', () => {
+  it('ringkasan dibangun dari pembatas nyata; label rincian lama hilang dari kartu', () => {
+    // Konsolidasi Client (6 Des 2026): kartu Client ringkas B-1647
+    // digantikan APIKeyCard gabungan — ringkasan satu baris menjadi
+    // baris metrik terstruktur; niat B-1647 dipertahankan: hanya
+    // pembatas yang benar-benar terpasang yang ditampilkan
+    // (ringkasanBatas di lib/statusKunci), label rincian lama
+    // tidak kembali.
+    const lib = baca('lib/statusKunci.ts');
+    expect(lib).toContain('ringkasanBatas');
+    const kartu = baca('components/apikeys/APIKeyCard.tsx');
+    expect(kartu).toContain('Semua Model (Bebas)');
+    expect(kartu).toContain('Model Dibatasi');
+    expect(kartu).not.toContain('Scope model: ');
+    expect(kartu).not.toContain('Scope penyedia: ');
+    expect(kartu).not.toContain('Tanpa batas tambahan');
+    expect(kartu).not.toContain('model diizinkan`');
     const src = baca('pages/Client.tsx');
-    expect(src).toContain("'Akses penuh'");
-    expect(src).toContain("'Tanpa batas'");
-    expect(src).toContain('ringkasan.join');
-    expect(src).toContain('meta.join');
     expect(src).not.toContain('Scope model: ');
-    expect(src).not.toContain('Scope penyedia: ');
     expect(src).not.toContain('Tanpa batas tambahan');
-    expect(src).not.toContain('model diizinkan`');
   });
 });
 
@@ -189,12 +199,17 @@ describe('B-1647 (render): kartu ringkas', () => {
     confirmModalMock.mockResolvedValue(true);
   });
 
-  it('kunci bawaan: satu baris "Inferensi · Akses penuh · Tanpa batas" + baris meta', async () => {
+  it('kunci bawaan: cakupan bebas + baris meta Dibuat/Terakhir Digunakan + tanpa pemakaian', async () => {
     render(<Client />);
     const kartu = (await screen.findByText('Laptop Bawaan')).closest('article') as HTMLElement;
-    expect(within(kartu).getByText(/Inferensi · Akses penuh · Tanpa batas/)).toBeInTheDocument();
-    expect(within(kartu).getByText(/Dibuat .* · Terakhir dipakai:/)).toBeInTheDocument();
-    expect(within(kartu).getByText(/Belum ada pemakaian pada 24 jam terakhir/)).toBeInTheDocument();
+    // Bentuk gabungan: cakupan bebas dibaca dari chip kartu;
+    // tanpa batas kuota -> baris Batas Kuota tidak dirender sama
+    // sekali (kejujuran B-1647: bawaan tidak diulang sebagai teks).
+    expect(within(kartu).getByText('Semua Model (Bebas)')).toBeInTheDocument();
+    expect(within(kartu).queryByText('Batas Kuota')).not.toBeInTheDocument();
+    expect(within(kartu).getByText('Dibuat')).toBeInTheDocument();
+    expect(within(kartu).getByText('Terakhir Digunakan')).toBeInTheDocument();
+    expect(within(kartu).getByText('Belum ada pemakaian')).toBeInTheDocument();
     // Label rincian lama tidak muncul di kartu mana pun.
     expect(screen.queryByText('Semua model')).not.toBeInTheDocument();
     expect(screen.queryByText('Semua penyedia')).not.toBeInTheDocument();
@@ -204,10 +219,12 @@ describe('B-1647 (render): kartu ringkas', () => {
   it('kunci terbatas: pembatas yang berbicara — 2 model · 1 penyedia · RPM 45 + IP + pemakaian', async () => {
     render(<Client />);
     const kartu = (await screen.findByText('Laptop Terbatas')).closest('article') as HTMLElement;
-    expect(within(kartu).getByText(/2 model · 1 penyedia · RPM 45/)).toBeInTheDocument();
-    expect(within(kartu).queryByText(/Akses penuh/)).not.toBeInTheDocument();
-    expect(within(kartu).getByText(/IP diizinkan:/)).toBeInTheDocument();
+    // Baris cakupan gabungan kartu: "2 Model Dibatasi (1 Penyedia)".
+    expect(within(kartu).getByText(/2 Model Dibatasi \(1 Penyedia\)/)).toBeInTheDocument();
+    expect(within(kartu).getByText(/45 RPM/)).toBeInTheDocument();
+    expect(within(kartu).queryByText(/Semua Model \(Bebas\)/)).not.toBeInTheDocument();
+    expect(within(kartu).getByText('IP Diizinkan')).toBeInTheDocument();
     expect(within(kartu).getByText(/10\.0\.0\.8/)).toBeInTheDocument();
-    expect(within(kartu).getByText(/12 permintaan · .* token dalam 24 jam terakhir/)).toBeInTheDocument();
+    expect(within(kartu).getByText(/12 permintaan · 3,4k token/)).toBeInTheDocument();
   });
 });

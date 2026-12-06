@@ -11,7 +11,7 @@ import { ProviderHealthMatrix } from './components/dashboard/ProviderHealthMatri
 import { SystemHealthSection } from './components/observability/SystemHealthSection';
 import { CLIFilterToolbar } from './components/cli/CLIFilterToolbar';
 import { CreateAPIKeyDrawer } from './components/apikeys/CreateAPIKeyDrawer';
-import { APIKeys } from './pages/APIKeys';
+import { Client } from './pages/Client';
 import { AuditLogs } from './pages/AuditLogs';
 import type { APIKey } from './types';
 
@@ -44,6 +44,7 @@ vi.mock('./api/client', () => {
     setCsrfToken: vi.fn(),
     getCsrfToken: vi.fn(() => ''),
     api: {
+    cli: { detected: vi.fn(async () => ({ tools: [] })) },
       system: {
         auditLogs: (params?: Record<string, string>) => mockAuditLogs(params),
         diagnostics: () => mockDiagnostics(),
@@ -53,6 +54,7 @@ vi.mock('./api/client', () => {
       },
       observability: {
         health: () => mockHealth(),
+        breakdown: vi.fn(async () => ({ items: [] })),
       },
       apiKeys: {
         listAll: () => mockKeysList(),
@@ -280,7 +282,7 @@ describe('R-05 — elipsis satu karakter "…" di semua teks dinamis', () => {
       ["'Cache')…"],
     ],
     [
-      'pages/APIKeys.tsx',
+      'pages/Client.tsx',
       ['Cari kunci API...'],
       ['Cari kunci API…'],
     ],
@@ -327,8 +329,8 @@ describe('R-06 — bahasa memuat Dasbor: skeleton pulse + teks pendamping', () =
 
 // ---------------------------------------------------------------- R-07
 describe('R-07 — sisa istilah Inggris tombol/label', () => {
-  it('halaman Kunci API: tombol "Buat Kunci API" (bukan "Buat API Key")', () => {
-    const isi = bacaSumber('pages/APIKeys.tsx');
+  it('halaman Client: tombol "Buat Kunci API" (bukan "Buat API Key")', () => {
+    const isi = bacaSumber('pages/Client.tsx');
     expect(isi).toContain('Buat Kunci API');
     expect(isi).not.toContain('Buat API Key');
   });
@@ -352,7 +354,7 @@ describe('R-08 — muat bertahap seragam (25) di Kunci API & Log Audit', () => {
     return render(
       <QueryClientProvider client={queryClient}>
         <ToastProvider>
-          <APIKeys />
+          <Client />
         </ToastProvider>
       </QueryClientProvider>,
     );
