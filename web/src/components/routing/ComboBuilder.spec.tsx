@@ -160,6 +160,29 @@ describe('ComboBuilder interaksi', () => {
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ attempts: 5 }));
   });
 
+  // FE-21 (issue #49): validitas kolom attempts diteruskan ke
+  // induk lewat onAttemptsValidityChange agar drawer bisa menahan
+  // submit selama teks attempts tak sah.
+  it('FE-21: onAttemptsValidityChange mengikuti kesahihan teks attempts', () => {
+    const onAttemptsValidityChange = vi.fn();
+    const value: ComboPipeline = { strategy: 'priority', attempts: 3, models: ['gpt-5'] };
+    render(
+      <ComboBuilder
+        value={value}
+        onChange={() => {}}
+        alias=""
+        onAliasChange={() => {}}
+        models={MODELS}
+        onAttemptsValidityChange={onAttemptsValidityChange}
+      />,
+    );
+    expect(onAttemptsValidityChange).toHaveBeenLastCalledWith(true);
+    fireEvent.change(screen.getByLabelText('Anggaran Percobaan'), { target: { value: '' } });
+    expect(onAttemptsValidityChange).toHaveBeenLastCalledWith(false);
+    fireEvent.change(screen.getByLabelText('Anggaran Percobaan'), { target: { value: '4' } });
+    expect(onAttemptsValidityChange).toHaveBeenLastCalledWith(true);
+  });
+
   it('ubah alias memanggil onAliasChange', () => {
     const onAliasChange = vi.fn();
     render(

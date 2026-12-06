@@ -203,6 +203,70 @@ describe('EditRuleDrawer — disclosure Pengaturan Lanjutan (B-858)', () => {
   });
 });
 
+// FE-21 (issue #49): teks angka tak sah (attempts Combo maupun
+// field Pengaturan Lanjutan) WAJIB menahan simpan — sebelum
+// perbaikan, simpan tetap memanggil API dengan nilai lama selagi
+// kolom menampilkan galat.
+describe('EditRuleDrawer — simpan tertahan saat kolom angka tak sah (FE-21)', () => {
+  const MODEL2: Model = {
+    ...MODEL,
+    id: 'm-2',
+    model_id: 'gpt-uji-2',
+    display_name: 'GPT Uji 2',
+    providers: [],
+  };
+
+  const RULE_COMBO: RoutingRule = {
+    ...RULE,
+    id: 'r-2',
+    name: 'aturan-combo',
+    description: 'Combo uji',
+    match_model_id: 'm-1',
+    pipeline: { strategy: 'priority', attempts: 3, models: ['gpt-uji', 'gpt-uji-2'] },
+    providers: [],
+  };
+
+  beforeEach(() => {
+    payloadStore.update = null;
+  });
+
+  it('attempts Combo dikosongkan → Simpan TIDAK memanggil API', async () => {
+    render(
+      <EditRuleDrawer
+        isOpen={true}
+        onClose={vi.fn()}
+        rule={RULE_COMBO}
+        models={[MODEL, MODEL2]}
+        providers={PROVIDERS}
+        onSuccess={vi.fn()}
+      />
+    );
+    const attempts = await screen.findByLabelText('Anggaran Percobaan');
+    fireEvent.change(attempts, { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: /simpan perubahan/i }));
+    expect(payloadStore.update).toBeNull();
+  });
+
+  it('field Lanjutan "Maksimal Percobaan" dikosongkan → Simpan TIDAK memanggil API', async () => {
+    render(
+      <EditRuleDrawer
+        isOpen={true}
+        onClose={vi.fn()}
+        rule={RULE}
+        models={[MODEL]}
+        providers={PROVIDERS}
+        onSuccess={vi.fn()}
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Pengaturan Lanjutan/ }));
+    fireEvent.change(await screen.findByLabelText('Maksimal Percobaan'), {
+      target: { value: '' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /simpan perubahan/i }));
+    expect(payloadStore.update).toBeNull();
+  });
+});
+
 // B-926: sama seperti CreateRuleDrawer — galat model terhubung ke
 // Select Target Model, bukan toast-saja.
 describe('EditRuleDrawer — galat inline terhubung field (B-926)', () => {

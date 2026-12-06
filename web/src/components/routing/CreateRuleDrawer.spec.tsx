@@ -1,7 +1,8 @@
 import React from 'react';
-import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { CreateRuleDrawer } from './CreateRuleDrawer';
+import { api } from '../../api/client';
 
 // B-858 (Putaran Bersih UI/UX #5): pemicu "Pengaturan Lanjutan" adalah
 // pemicu lipat — konvensi proyek (InfoBanner dan lima pemicu patuh
@@ -75,6 +76,92 @@ describe('CreateRuleDrawer — galat inline terhubung field (B-926)', () => {
     const terhubung = pemicu.getAttribute('aria-describedby');
     expect(terhubung).toBeTruthy();
     expect(document.getElementById(terhubung as string)?.textContent).toMatch(/model/i);
+  });
+});
+
+// FE-21 (issue #49): teks angka tak sah di kolom InputBilangan
+// (attempts Combo maupun field Pengaturan Lanjutan) WAJIB menahan
+// submit — sebelum perbaikan, submit tetap memanggil API dengan
+// nilai lama selagi kolom menampilkan galat.
+describe('CreateRuleDrawer — submit tertahan saat kolom angka tak sah (FE-21)', () => {
+  const MODELS = [
+    {
+      id: 'm-1', model_id: 'gpt-5', display_name: 'GPT-5', capabilities: [],
+      enabled: true, routing_priority: 0, created_at: '', updated_at: '', providers: [],
+    },
+    {
+      id: 'm-2', model_id: 'gemini-2-5-pro', display_name: 'Gemini 2.5 Pro', capabilities: [],
+      enabled: true, routing_priority: 0, created_at: '', updated_at: '', providers: [],
+    },
+  ];
+
+  beforeEach(() => {
+    vi.mocked(api.routing.create).mockClear();
+  });
+
+  const isiComboSah = async () => {
+    fireEvent.click(screen.getByRole('button', { name: /Failover & Kaskade Combo/ }));
+    fireEvent.click(screen.getByLabelText('Tambah Model'));
+    fireEvent.click(screen.getByLabelText('Model urutan 1'));
+    fireEvent.click(await screen.findByRole('option', { name: /GPT-5/ }));
+    fireEvent.click(screen.getByLabelText('Tambah Model'));
+    fireEvent.click(screen.getByLabelText('Model urutan 2'));
+    fireEvent.click(await screen.findByRole('option', { name: /Gemini 2.5 Pro/ }));
+  };
+
+  it('attempts Combo dikosongkan → Simpan TIDAK memanggil API', async () => {
+    render(
+      <CreateRuleDrawer
+        isOpen
+        onClose={vi.fn()}
+        models={MODELS as never}
+        providers={[]}
+        onSuccess={vi.fn()}
+      />,
+    );
+    await isiComboSah();
+    fireEvent.change(screen.getByLabelText('Anggaran Percobaan'), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Aturan/ }));
+    await waitFor(() => {
+      expect(screen.getByLabelText('Anggaran Percobaan')).toHaveAttribute('aria-invalid', 'true');
+    });
+    expect(api.routing.create).not.toHaveBeenCalled();
+  });
+
+  it('attempts Combo sah → Simpan memanggil API (kontrol positif)', async () => {
+    render(
+      <CreateRuleDrawer
+        isOpen
+        onClose={vi.fn()}
+        models={MODELS as never}
+        providers={[]}
+        onSuccess={vi.fn()}
+      />,
+    );
+    await isiComboSah();
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Aturan/ }));
+    await waitFor(() => {
+      expect(api.routing.create).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('field Lanjutan "Maksimal Percobaan" dikosongkan → Simpan TIDAK memanggil API', async () => {
+    render(
+      <CreateRuleDrawer
+        isOpen
+        onClose={vi.fn()}
+        models={MODELS as never}
+        providers={[]}
+        onSuccess={vi.fn()}
+      />,
+    );
+    // Pilih model target agar jalur model_only sah selain kolom ini.
+    fireEvent.click(screen.getByLabelText(/Target Model/));
+    fireEvent.click(await screen.findByRole('option', { name: /GPT-5/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Pengaturan Lanjutan/ }));
+    fireEvent.change(screen.getByLabelText('Maksimal Percobaan'), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Aturan/ }));
+    expect(api.routing.create).not.toHaveBeenCalled();
   });
 });
 

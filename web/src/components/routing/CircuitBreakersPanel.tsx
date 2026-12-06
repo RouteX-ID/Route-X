@@ -300,6 +300,12 @@ export const CircuitBreakersPanel: React.FC<CircuitBreakersPanelProps> = ({
               const providerName = provObj?.display_name || provObj?.name || b.provider_id;
               const isTrip = b.state === 'open';
               const isHalf = b.state === 'half_open';
+              // FE-20 (issue #49): backend mengirim state 'unknown'
+              // saat pembacaan Redis gagal — keadaan itu BELUM
+              // TERUKUR, bukan sehat. Badge wajib punya cabang
+              // tersendiri; jatuh ke 'success'/"Normal" adalah
+              // klaim sehat yang berbohong.
+              const isUnknown = b.state === 'unknown';
               const konf = konfigurasiEfektif(b, rules, models);
               // B-511: bila daftar model GAGAL dimuat, rule
               // khusus-model yang cakupannya memuat breaker ini
@@ -372,9 +378,13 @@ export const CircuitBreakersPanel: React.FC<CircuitBreakersPanelProps> = ({
                           {b.model || 'Semua Model Penyedia'}
                         </span>
                       </div>
-                      <Badge variant={isTrip ? 'error' : isHalf ? 'warn' : 'success'}>
-                        {isTrip ? 'Terisolasi' : isHalf ? 'Uji Coba' : 'Normal'}
-                      </Badge>
+                      {isUnknown ? (
+                        <Badge variant="neutral">Tidak Diketahui</Badge>
+                      ) : (
+                        <Badge variant={isTrip ? 'error' : isHalf ? 'warn' : 'success'}>
+                          {isTrip ? 'Terisolasi' : isHalf ? 'Uji Coba' : 'Normal'}
+                        </Badge>
+                      )}
                     </div>
 
                     {/* B-1658: rincian teknis tanpa kotak berbingkai lagi —

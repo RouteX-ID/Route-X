@@ -91,6 +91,21 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
   const [editPipeline, setEditPipeline] = useState<ComboPipeline>(pipelineKosong());
   const [showEditAdvanced, setShowEditAdvanced] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // FE-21 (issue #49): nama kolom angka yang teksnya sedang tak
+  // sah, dilaporkan tiap InputBilangan lewat onValidityChange.
+  // Selama himpunan ini tak kosong, simpan ditahan — tanpa ini
+  // simpan berhasil memakai nilai lama selagi kolom menampilkan
+  // galat (nilai yang operator lihat ≠ nilai yang tersimpan).
+  const [kolomTakSah, setKolomTakSah] = useState<ReadonlySet<string>>(new Set());
+  const catatValiditas = (nama: string) => (sah: boolean) => {
+    setKolomTakSah((prev) => {
+      if (sah === !prev.has(nama)) return prev;
+      const next = new Set(prev);
+      if (sah) next.delete(nama);
+      else next.add(nama);
+      return next;
+    });
+  };
 
   const [editRuleForm, setEditRuleForm] = useState<EditRuleFormState>({
     name: '',
@@ -236,6 +251,17 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
       toast.error(
         `Belum dapat menyimpan: daftar ${sumberGagal} gagal dimuat — isi formulir belum terukur. Muat ulang halaman lebih dulu.`,
         'Daftar Gagal Dimuat'
+      );
+      return;
+    }
+    // FE-21: tahan simpan selama ada kolom angka tak sah —
+    // kolom itu menampilkan galat tetapi nilainya tidak pernah
+    // sampai ke state, jadi menyimpan sekarang akan menulis
+    // nilai lama yang tidak lagi operator lihat.
+    if (kolomTakSah.size > 0) {
+      toast.error(
+        'Masih ada kolom angka yang tidak sah — perbaiki isian yang ditandai galat sebelum menyimpan.',
+        'Data Aturan Tidak Lengkap'
       );
       return;
     }
@@ -605,6 +631,7 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
                 alias={editVirtualAlias}
                 onAliasChange={setEditVirtualAlias}
                 models={models}
+                onAttemptsValidityChange={catatValiditas('attemptsCombo')}
               />
               {galatRegistry && (
                 <GalatField id="edit-combo-registry-galat">{galatRegistry}</GalatField>
@@ -642,6 +669,7 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
                     ariaLabel="Maksimal Percobaan"
                     value={editRuleForm.max_attempts}
                     onChange={(n) => setEditRuleForm({ ...editRuleForm, max_attempts: n })}
+                    onValidityChange={catatValiditas('maxAttempts')}
                     min={1}
                     max={10}
                     className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono text-xs focus:outline-none focus:border-accent transition-colors"
@@ -656,6 +684,7 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
                     ariaLabel="Jeda Backoff (ms)"
                     value={editRuleForm.backoff_ms}
                     onChange={(n) => setEditRuleForm({ ...editRuleForm, backoff_ms: n })}
+                    onValidityChange={catatValiditas('backoff')}
                     min={0}
                     className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono text-xs focus:outline-none focus:border-accent transition-colors"
                   />
@@ -669,6 +698,7 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
                     ariaLabel="Prioritas Evaluasi"
                     value={editRuleForm.priority}
                     onChange={(n) => setEditRuleForm({ ...editRuleForm, priority: n })}
+                    onValidityChange={catatValiditas('prioritas')}
                     min={0}
                     className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono text-xs focus:outline-none focus:border-accent transition-colors"
                   />
@@ -682,6 +712,7 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
                     ariaLabel="Ambang Pemutus Sirkuit"
                     value={editRuleForm.failure_threshold}
                     onChange={(n) => setEditRuleForm({ ...editRuleForm, failure_threshold: n })}
+                    onValidityChange={catatValiditas('ambang')}
                     min={1}
                     className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono text-xs focus:outline-none focus:border-accent transition-colors"
                   />

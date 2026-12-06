@@ -93,6 +93,21 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
   const [newRule, setNewRule] = useState<NewRuleState>(INITIAL_RULE_STATE);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // FE-21 (issue #49): nama kolom angka yang teksnya sedang tak
+  // sah, dilaporkan tiap InputBilangan lewat onValidityChange.
+  // Selama himpunan ini tak kosong, submit ditahan — tanpa ini
+  // simpan berhasil memakai nilai lama selagi kolom menampilkan
+  // galat (nilai yang operator lihat ≠ nilai yang tersimpan).
+  const [kolomTakSah, setKolomTakSah] = useState<ReadonlySet<string>>(new Set());
+  const catatValiditas = (nama: string) => (sah: boolean) => {
+    setKolomTakSah((prev) => {
+      if (sah === !prev.has(nama)) return prev;
+      const next = new Set(prev);
+      if (sah) next.delete(nama);
+      else next.add(nama);
+      return next;
+    });
+  };
 
   const resetForm = () => {
     setNewRule(INITIAL_RULE_STATE);
@@ -141,6 +156,17 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
       toast.error(
         `Belum dapat menyimpan: daftar ${sumberGagal} gagal dimuat — pilihan di formulir belum terukur. Muat ulang halaman lebih dulu.`,
         'Daftar Gagal Dimuat'
+      );
+      return;
+    }
+    // FE-21: tahan submit selama ada kolom angka tak sah —
+    // kolom itu menampilkan galat tetapi nilainya tidak pernah
+    // sampai ke state, jadi menyimpan sekarang akan menulis
+    // nilai lama yang tidak lagi operator lihat.
+    if (kolomTakSah.size > 0) {
+      toast.error(
+        'Masih ada kolom angka yang tidak sah — perbaiki isian yang ditandai galat sebelum menyimpan.',
+        'Data Aturan Tidak Lengkap'
       );
       return;
     }
@@ -444,6 +470,7 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
                 alias={virtualAlias}
                 onAliasChange={setVirtualAlias}
                 models={models}
+                onAttemptsValidityChange={catatValiditas('attemptsCombo')}
               />
               {galatRegistry && (
                 <GalatField id="create-combo-registry-galat">{galatRegistry}</GalatField>
@@ -481,6 +508,7 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
                     ariaLabel="Maksimal Percobaan"
                     value={newRule.max_attempts}
                     onChange={(n) => setNewRule({ ...newRule, max_attempts: n })}
+                    onValidityChange={catatValiditas('maxAttempts')}
                     min={1}
                     max={10}
                     className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono text-xs focus:outline-none focus:border-accent transition-colors"
@@ -495,6 +523,7 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
                     ariaLabel="Jeda Backoff (ms)"
                     value={newRule.backoff_ms}
                     onChange={(n) => setNewRule({ ...newRule, backoff_ms: n })}
+                    onValidityChange={catatValiditas('backoff')}
                     min={0}
                     className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono text-xs focus:outline-none focus:border-accent transition-colors"
                   />
@@ -508,6 +537,7 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
                     ariaLabel="Prioritas Evaluasi"
                     value={newRule.priority}
                     onChange={(n) => setNewRule({ ...newRule, priority: n })}
+                    onValidityChange={catatValiditas('prioritas')}
                     min={0}
                     className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono text-xs focus:outline-none focus:border-accent transition-colors"
                   />
@@ -521,6 +551,7 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
                     ariaLabel="Ambang Pemutus Sirkuit"
                     value={newRule.failure_threshold}
                     onChange={(n) => setNewRule({ ...newRule, failure_threshold: n })}
+                    onValidityChange={catatValiditas('ambang')}
                     min={1}
                     className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono text-xs focus:outline-none focus:border-accent transition-colors"
                   />

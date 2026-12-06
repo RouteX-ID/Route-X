@@ -107,6 +107,55 @@ describe('InputBilangan', () => {
     expect(input.getAttribute('aria-describedby')).toBe(pesan.id);
   });
 
+  // FE-21 (issue #49): saluran validitas onValidityChange — induk
+  // (drawer aturan) menahan submit selama kolom tak sah; tanpa
+  // laporan ini submit menyimpan nilai lama diam-diam.
+  it('FE-21: onValidityChange melaporkan sah → tak sah → sah mengikuti teks', () => {
+    const onValidityChange = vi.fn();
+    render(
+      <InputBilangan
+        ariaLabel="Angka"
+        value={3}
+        onChange={vi.fn()}
+        min={1}
+        max={10}
+        onValidityChange={onValidityChange}
+      />,
+    );
+    expect(onValidityChange).toHaveBeenLastCalledWith(true);
+    const input = screen.getByLabelText('Angka');
+    fireEvent.change(input, { target: { value: '' } });
+    expect(onValidityChange).toHaveBeenLastCalledWith(false);
+    fireEvent.change(input, { target: { value: '99' } });
+    expect(onValidityChange).toHaveBeenLastCalledWith(false);
+    fireEvent.change(input, { target: { value: '5' } });
+    expect(onValidityChange).toHaveBeenLastCalledWith(true);
+  });
+
+  it('FE-21: saat komponen dilepas, validitas dilaporkan sah kembali', () => {
+    const onValidityChange = vi.fn();
+    const { unmount } = render(
+      <InputBilangan
+        ariaLabel="Angka"
+        value={3}
+        onChange={vi.fn()}
+        onValidityChange={onValidityChange}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText('Angka'), { target: { value: '' } });
+    expect(onValidityChange).toHaveBeenLastCalledWith(false);
+    unmount();
+    expect(onValidityChange).toHaveBeenLastCalledWith(true);
+  });
+
+  it('FE-21: tanpa onValidityChange perilaku lama tidak berubah (kompatibel mundur)', () => {
+    const onChange = vi.fn();
+    render(<InputBilangan ariaLabel="Angka" value={3} onChange={onChange} />);
+    fireEvent.change(screen.getByLabelText('Angka'), { target: { value: '' } });
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert')).toHaveTextContent('tidak boleh kosong');
+  });
+
   it('mengikuti perubahan nilai eksternal dari induk', () => {
     const onChange = vi.fn();
     const { rerender } = render(<InputBilangan ariaLabel="Angka" value={5} onChange={onChange} />);

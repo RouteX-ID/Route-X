@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import {
   CircuitBreakersPanel,
   konfigurasiEfektif,
@@ -164,6 +164,57 @@ describe('CircuitBreakersPanel — tampilan diperkaya', () => {
     expect(screen.queryByText('Semua Beroperasi Normal')).not.toBeInTheDocument();
     expect(screen.queryByText('Seluruh Sirkuit Penyedia Normal (Tertutup)')).not.toBeInTheDocument();
     expect(screen.queryByText('0 (Aman)')).not.toBeInTheDocument();
+  });
+});
+
+// FE-20 (issue #49): backend mengirim state 'unknown' saat pembacaan
+// Redis gagal. Badge kartu TIDAK boleh merendernya sebagai hijau
+// "Normal" — keadaan belum terukur wajib tampil apa adanya.
+describe('CircuitBreakersPanel — state unknown jujur (FE-20)', () => {
+  const propsDasar = {
+    providers: [PROVIDER],
+    models: [MODEL],
+    rules: [] as RoutingRule[],
+    isBreakersLoading: false,
+    breakersError: null,
+    loadBreakers: vi.fn(async () => undefined),
+    handleResetBreaker: vi.fn(async () => undefined),
+  };
+
+  it('breaker unknown → badge "Tidak Diketahui", bukan "Normal"', () => {
+    const breakerUnknown: CircuitBreakerStatus = {
+      provider_id: 'prov-1',
+      model: 'gpt-5',
+      state: 'unknown',
+      failure_count: 0,
+    };
+    render(<CircuitBreakersPanel {...propsDasar} breakers={[breakerUnknown]} />);
+    const kartu = screen.getByTestId('breaker-prov-1-gpt-5');
+    expect(within(kartu).getByText('Tidak Diketahui')).toBeInTheDocument();
+    expect(within(kartu).queryByText('Normal')).not.toBeInTheDocument();
+  });
+
+  it('breaker closed tetap badge "Normal" (keadaan terukur sehat)', () => {
+    // Kartu hanya dirender saat ada breaker abnormal di panel —
+    // pasangkan satu breaker open agar grid kartu tampil.
+    const breakerClosed: CircuitBreakerStatus = {
+      provider_id: 'prov-1',
+      model: 'gpt-5',
+      state: 'closed',
+      failure_count: 0,
+    };
+    const breakerOpenLain: CircuitBreakerStatus = {
+      provider_id: 'prov-1',
+      model: '',
+      state: 'open',
+      failure_count: 3,
+    };
+    render(
+      <CircuitBreakersPanel {...propsDasar} breakers={[breakerClosed, breakerOpenLain]} />,
+    );
+    const kartu = screen.getByTestId('breaker-prov-1-gpt-5');
+    expect(within(kartu).getByText('Normal')).toBeInTheDocument();
+    expect(within(kartu).queryByText('Tidak Diketahui')).not.toBeInTheDocument();
   });
 });
 
