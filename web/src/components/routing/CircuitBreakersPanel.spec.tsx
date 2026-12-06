@@ -216,6 +216,65 @@ describe('CircuitBreakersPanel — state unknown jujur (FE-20)', () => {
     expect(within(kartu).getByText('Normal')).toBeInTheDocument();
     expect(within(kartu).queryByText('Tidak Diketahui')).not.toBeInTheDocument();
   });
+
+  it('hanya breaker unknown → ringkasan "Belum Terukur", bukan "Terganggu" maupun "Normal"', () => {
+    const breakerUnknown: CircuitBreakerStatus = {
+      provider_id: 'prov-1',
+      model: 'gpt-5',
+      state: 'unknown',
+      failure_count: 0,
+    };
+    render(<CircuitBreakersPanel {...propsDasar} breakers={[breakerUnknown]} />);
+    expect(screen.getByText(/1 Sirkuit Belum Terukur/)).toBeInTheDocument();
+    expect(screen.queryByText(/Sirkuit Terganggu/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Semua Beroperasi Normal')).not.toBeInTheDocument();
+    expect(
+      screen.queryByText('Seluruh Sirkuit Penyedia Normal (Tertutup)'),
+    ).not.toBeInTheDocument();
+    const kartu = screen.getByTestId('breaker-prov-1-gpt-5');
+    expect(within(kartu).getByText('Tidak Diketahui')).toBeInTheDocument();
+  });
+
+  it('breaker open + breaker unknown → ringkasan hanya menghitung yang terganggu', () => {
+    const breakerOpen: CircuitBreakerStatus = {
+      provider_id: 'prov-1',
+      model: 'gpt-5',
+      state: 'open',
+      failure_count: 3,
+    };
+    const breakerUnknown: CircuitBreakerStatus = {
+      provider_id: 'prov-1',
+      model: '',
+      state: 'unknown',
+      failure_count: 0,
+    };
+    render(
+      <CircuitBreakersPanel {...propsDasar} breakers={[breakerOpen, breakerUnknown]} />,
+    );
+    expect(screen.getByText(/1 Sirkuit Terganggu/)).toBeInTheDocument();
+    expect(screen.queryByText(/2 Sirkuit Terganggu/)).not.toBeInTheDocument();
+  });
+
+  it('state tak dikenal dari backend → badge "Tidak Diketahui", bukan hijau "Normal"', () => {
+    const breakerAneh = {
+      provider_id: 'prov-1',
+      model: 'gpt-5',
+      state: 'degraded',
+      failure_count: 0,
+    } as unknown as CircuitBreakerStatus;
+    const breakerOpenLain: CircuitBreakerStatus = {
+      provider_id: 'prov-1',
+      model: '',
+      state: 'open',
+      failure_count: 3,
+    };
+    render(
+      <CircuitBreakersPanel {...propsDasar} breakers={[breakerAneh, breakerOpenLain]} />,
+    );
+    const kartu = screen.getByTestId('breaker-prov-1-gpt-5');
+    expect(within(kartu).getByText('Tidak Diketahui')).toBeInTheDocument();
+    expect(within(kartu).queryByText('Normal')).not.toBeInTheDocument();
+  });
 });
 
 describe('CircuitBreakersPanel — chip provider belum terukur (B-449)', () => {

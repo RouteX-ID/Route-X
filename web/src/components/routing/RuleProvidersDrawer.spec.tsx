@@ -1,6 +1,7 @@
-import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { RuleProvidersDrawer } from './RuleProvidersDrawer';
+import { api } from '../../api/client';
 import type { Provider, RoutingRule } from '../../types';
 
 vi.mock('../../context/ToastContext', () => ({
@@ -28,7 +29,11 @@ vi.mock('../../api/client', () => ({
   },
   setCsrfToken: vi.fn(),
   getCsrfToken: vi.fn(() => ''),
-  api: {},
+  api: {
+    routing: {
+      setProviders: vi.fn(async (_id: string, _data: unknown) => ({})),
+    },
+  },
 }));
 
 // B-846 — pengunci sub-butir B-831 yang belum punya spec (preseden
@@ -123,5 +128,49 @@ describe('RuleProvidersDrawer — checkbox bernama aksesibel per provider (B-910
     );
     expect(screen.getByRole('checkbox', { name: 'Pilih provider OpenAI' })).toBeInTheDocument();
     expect(screen.getByRole('checkbox', { name: 'Pilih provider Anthropic' })).toBeInTheDocument();
+  });
+});
+
+// FE-21 (issue #49, ronde 2 PR #62): kolom Bobot tak sah WAJIB
+// menahan Simpan Provider — sebelum perbaikan, simpan tetap
+// memanggil setProviders dengan bobot lama selagi kolom galat.
+describe('RuleProvidersDrawer — simpan tertahan saat bobot tak sah (FE-21)', () => {
+  beforeEach(() => {
+    vi.mocked(api.routing.setProviders).mockClear();
+  });
+
+  const renderDrawer = () =>
+    render(
+      <RuleProvidersDrawer
+        isOpen
+        onClose={vi.fn()}
+        rule={RULE}
+        models={[]}
+        providers={PROVIDERS}
+        onSuccess={vi.fn()}
+      />,
+    );
+
+  it('bobot dikosongkan → Simpan Provider TIDAK memanggil setProviders', async () => {
+    renderDrawer();
+    fireEvent.change(screen.getByLabelText('Bobot OpenAI'), { target: { value: '' } });
+    await waitFor(() => {
+      expect(screen.getByLabelText('Bobot OpenAI')).toHaveAttribute('aria-invalid', 'true');
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Provider/ }));
+    expect(api.routing.setProviders).not.toHaveBeenCalled();
+  });
+
+  it('bobot sah → Simpan Provider memanggil setProviders dengan bobot baru', async () => {
+    renderDrawer();
+    fireEvent.change(screen.getByLabelText('Bobot OpenAI'), { target: { value: '5' } });
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Provider/ }));
+    await waitFor(() => {
+      expect(api.routing.setProviders).toHaveBeenCalledTimes(1);
+    });
+    expect(api.routing.setProviders).toHaveBeenCalledWith('rule-1', {
+      provider_ids: ['prov-1'],
+      weights: { 'prov-1': 5 },
+    });
   });
 });

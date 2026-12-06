@@ -96,6 +96,14 @@ export const RuleCard: React.FC<RuleCardProps> = ({
       : matchedModel.model_id
     : rule.match_model_id || 'Semua Model';
 
+  // FE-26 (ronde 2 PR #62): nama penyedia ikatan aturan dihitung
+  // SEKALI untuk cabang model_only — dipakai teks baris ("Nama
+  // pertama +N lainnya") dan title tooltip daftar lengkap.
+  const namaPenyedia = (rule.providers ?? []).map((rp) => {
+    const p = providers.find((prov) => prov.id === rp.provider_id);
+    return p?.display_name || p?.name || 'Penyedia Terpilih';
+  });
+
   // Helper untuk visualisasi strategi routing
   const renderStrategyVisual = (strategy: string) => {
     const s = strategy.toLowerCase();
@@ -235,21 +243,20 @@ export const RuleCard: React.FC<RuleCardProps> = ({
               </div>
               <div className="min-w-0 flex-1 text-right">
                 <span className="text-[11px] text-text-muted block font-sans">Penyedia Upstream</span>
-                <span className="font-medium text-accent-text truncate block">
+                <span
+                  className="font-medium text-accent-text truncate block"
+                  title={namaPenyedia.length > 0 ? namaPenyedia.join(', ') : undefined}
+                >
                   {/* FE-26: tampilkan SELURUH ikatan penyedia —
                       versi lama hanya menyebut penyedia pertama
                       sehingga kartu aturan multi-penyedia tampak
                       terikat ke satu penyedia saja. Nama pertama
                       disebut penuh, sisanya diringkas "+N lainnya"
                       agar baris tetap satu baris. */}
-                  {rule.providers && rule.providers.length > 0 ? (
+                  {namaPenyedia.length > 0 ? (
                     <>
-                      {providers.find((prov) => prov.id === rule.providers?.[0]?.provider_id)
-                        ?.display_name ||
-                        providers.find((prov) => prov.id === rule.providers?.[0]?.provider_id)
-                          ?.name ||
-                        'Penyedia Terpilih'}
-                      {rule.providers.length > 1 && ` +${rule.providers.length - 1} lainnya`}
+                      {namaPenyedia[0]}
+                      {namaPenyedia.length > 1 && ` +${namaPenyedia.length - 1} lainnya`}
                     </>
                   ) : (
                     'Semua Penyedia (Bawaan)'
@@ -385,14 +392,25 @@ export const RuleCard: React.FC<RuleCardProps> = ({
           Ubah Aturan
         </Button>
         <div className="flex items-center gap-2">
-          {/* FE-37 (issue #49): backend SELALU menolak ikatan
-              penyedia pada aturan Combo (400) — tombol "Penyedia"
-              pada kartu Combo tanpa ikatan adalah aksi yang pasti
-              gagal, jadi disembunyikan. Pengecualian: kartu Combo
-              warisan yang MASIH memuat ikatan tetap menampilkannya
-              agar operator bisa membuka panelnya dan melepas
-              ikatan itu. */}
-          {!(ruleMode.mode === 'combo_routing' && (rule.providers?.length ?? 0) === 0) && (
+          {/* FE-37 (issue #49, ronde 2 PR #62): backend menolak
+              ikatan penyedia hanya pada aturan Combo yang
+              pipeline JSONB-nya terisi (400,
+              tolakIkatanProviderCombo: len(pipeline) > 0) —
+              tombol "Penyedia" pada kartu Combo ber-pipeline
+              tanpa ikatan adalah aksi yang pasti gagal, jadi
+              disembunyikan. Pengecualian: (a) kartu Combo yang
+              MASIH memuat ikatan tetap menampilkannya agar
+              operator bisa membuka panelnya dan melepas ikatan
+              itu; (b) Combo WARISAN berbasis tag
+              ([combo:pipeline=...] di description, tanpa kolom
+              pipeline JSONB) tetap menampilkannya — server
+              menerima ikatan untuk aturan itu karena
+              Pipeline-nya kosong. */}
+          {!(
+            ruleMode.mode === 'combo_routing' &&
+            parsePipeline(rule) != null &&
+            (rule.providers?.length ?? 0) === 0
+          ) && (
             <Button
               variant="secondary"
               size="sm"

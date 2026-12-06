@@ -243,8 +243,107 @@ describe('EditRuleDrawer — simpan tertahan saat kolom angka tak sah (FE-21)', 
     );
     const attempts = await screen.findByLabelText('Anggaran Percobaan');
     fireEvent.change(attempts, { target: { value: '' } });
+    await waitFor(() => {
+      expect(screen.getByLabelText('Anggaran Percobaan')).toHaveAttribute('aria-invalid', 'true');
+    });
     fireEvent.click(screen.getByRole('button', { name: /simpan perubahan/i }));
     expect(payloadStore.update).toBeNull();
+  });
+
+  it('attempts Combo sah → Simpan memanggil API (kontrol positif RULE_COMBO)', async () => {
+    render(
+      <EditRuleDrawer
+        isOpen={true}
+        onClose={vi.fn()}
+        rule={RULE_COMBO}
+        models={[MODEL, MODEL2]}
+        providers={PROVIDERS}
+        onSuccess={vi.fn()}
+      />
+    );
+    await screen.findByLabelText('Anggaran Percobaan');
+    fireEvent.click(screen.getByRole('button', { name: /simpan perubahan/i }));
+    await waitFor(() => {
+      expect(payloadStore.update).not.toBeNull();
+    });
+  });
+
+  it('kolom tak sah lalu diperbaiki → Simpan memanggil API', async () => {
+    render(
+      <EditRuleDrawer
+        isOpen={true}
+        onClose={vi.fn()}
+        rule={RULE}
+        models={[MODEL]}
+        providers={PROVIDERS}
+        onSuccess={vi.fn()}
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Pengaturan Lanjutan/ }));
+    const field = await screen.findByLabelText('Maksimal Percobaan');
+    fireEvent.change(field, { target: { value: '' } });
+    await waitFor(() => {
+      expect(screen.getByLabelText('Maksimal Percobaan')).toHaveAttribute('aria-invalid', 'true');
+    });
+    fireEvent.click(screen.getByRole('button', { name: /simpan perubahan/i }));
+    expect(payloadStore.update).toBeNull();
+    fireEvent.change(screen.getByLabelText('Maksimal Percobaan'), { target: { value: '5' } });
+    fireEvent.click(screen.getByRole('button', { name: /simpan perubahan/i }));
+    await waitFor(() => {
+      expect(payloadStore.update).not.toBeNull();
+    });
+  });
+
+  it('kolom tak sah lalu lipatan ditutup → penahanan dilepas, Simpan memanggil API', async () => {
+    render(
+      <EditRuleDrawer
+        isOpen={true}
+        onClose={vi.fn()}
+        rule={RULE}
+        models={[MODEL]}
+        providers={PROVIDERS}
+        onSuccess={vi.fn()}
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Pengaturan Lanjutan/ }));
+    fireEvent.change(await screen.findByLabelText('Maksimal Percobaan'), {
+      target: { value: '' },
+    });
+    await waitFor(() => {
+      expect(screen.getByLabelText('Maksimal Percobaan')).toHaveAttribute('aria-invalid', 'true');
+    });
+    // Menutup lipatan melepas InputBilangan — cleanup-nya
+    // melaporkan sah, jadi simpan tidak terjebak terblokir.
+    fireEvent.click(screen.getByRole('button', { name: /Pengaturan Lanjutan/ }));
+    fireEvent.click(screen.getByRole('button', { name: /simpan perubahan/i }));
+    await waitFor(() => {
+      expect(payloadStore.update).not.toBeNull();
+    });
+  });
+
+  it('attempts Combo tak sah lalu mode diganti → penahanan dilepas, Simpan memanggil API', async () => {
+    render(
+      <EditRuleDrawer
+        isOpen={true}
+        onClose={vi.fn()}
+        rule={RULE_COMBO}
+        models={[MODEL, MODEL2]}
+        providers={PROVIDERS}
+        onSuccess={vi.fn()}
+      />
+    );
+    const attempts = await screen.findByLabelText('Anggaran Percobaan');
+    fireEvent.change(attempts, { target: { value: '' } });
+    await waitFor(() => {
+      expect(screen.getByLabelText('Anggaran Percobaan')).toHaveAttribute('aria-invalid', 'true');
+    });
+    // Beralih ke Mode Saja melepas ComboBuilder — cleanup-nya
+    // melaporkan sah, jadi simpan tidak terjebak terblokir.
+    fireEvent.click(screen.getByRole('button', { name: /Model Saja/ }));
+    fireEvent.click(screen.getByRole('button', { name: /simpan perubahan/i }));
+    await waitFor(() => {
+      expect(payloadStore.update).not.toBeNull();
+    });
   });
 
   it('field Lanjutan "Maksimal Percobaan" dikosongkan → Simpan TIDAK memanggil API', async () => {

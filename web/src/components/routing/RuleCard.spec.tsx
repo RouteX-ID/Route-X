@@ -116,7 +116,10 @@ describe('RuleCard model_only menampilkan konfigurasi sebenarnya (FE-26)', () =>
         ],
       }),
     );
-    expect(screen.getByText(/Penyedia A \+1 lainnya/)).toBeInTheDocument();
+    const baris = screen.getByText(/Penyedia A \+1 lainnya/);
+    expect(baris).toBeInTheDocument();
+    // Ronde 2 PR #62: tooltip memuat daftar lengkap nama penyedia.
+    expect(baris).toHaveAttribute('title', 'Penyedia A, Penyedia B');
   });
 
   it('satu penyedia tampil namanya saja tanpa ringkasan', () => {
@@ -165,6 +168,20 @@ describe('RuleCard tombol Penyedia pada kartu Combo (FE-37)', () => {
 
   it('Combo warisan yang masih berikatan → tombol Penyedia tetap dirender', () => {
     renderKartuUmum(ruleCombo({ providers: [{ provider_id: 'p-a', position: 0 }] }));
+    expect(
+      screen.getByRole('button', { name: /Kelola penyedia untuk aturan/ }),
+    ).toBeInTheDocument();
+  });
+
+  it('Combo warisan berbasis tag tanpa pipeline JSONB dan tanpa ikatan → tombol Penyedia tetap dirender', () => {
+    // Ronde 2 PR #62: server hanya menolak ikatan bila kolom
+    // pipeline JSONB terisi — Combo tag-only masih bisa diikat
+    // (aturan.Pipeline kosong), jadi tombolnya wajib ada.
+    renderKartuUmum({
+      ...buatRule('priority'),
+      description: '[combo:pipeline=[{"tier":2,"model":"gemini-2-5-pro"}]] Combo warisan',
+      providers: [],
+    });
     expect(
       screen.getByRole('button', { name: /Kelola penyedia untuk aturan/ }),
     ).toBeInTheDocument();

@@ -105,13 +105,22 @@ export const CircuitBreakersPanel: React.FC<CircuitBreakersPanelProps> = ({
   rulesGagal = false,
   modelsGagal = false,
 }) => {
-  const totalAbnormalBreakers = breakers.filter((b) => b.state !== 'closed').length;
+  // FE-20 (ronde 2 PR #62): 'unknown' berarti state Redis gagal
+  // dibaca, BUKAN bukti sirkuit terganggu — pisahkan hitungannya
+  // dari sirkuit yang benar-benar terganggu (open/half_open),
+  // supaya ringkasan tidak mengklaim "Sirkuit Terganggu" untuk
+  // keadaan yang belum terukur.
+  const totalAbnormalBreakers = breakers.filter(
+    (b) => b.state === 'open' || b.state === 'half_open',
+  ).length;
+  const totalUnknownBreakers = breakers.filter((b) => b.state === 'unknown').length;
   // B-312: klaim sehat hanya sah dari data yang benar-benar tiba.
   // Array kosong saat muatan pertama/penyegaran berjalan atau saat
   // fetch gagal berarti "belum diketahui", bukan "semua normal" —
   // daftar kosong dari respons SUKSES tetap sah sebagai sehat.
   const statusDiketahui = !isBreakersLoading && !breakersError;
-  const klaimSehat = statusDiketahui && totalAbnormalBreakers === 0;
+  const klaimSehat =
+    statusDiketahui && totalAbnormalBreakers === 0 && totalUnknownBreakers === 0;
   // B-555: klaim TERGANGGU pun hanya sah dari data terukur —
   // versi lama menggantungkan lencana "{n} Sirkuit Terganggu"
   // hanya pada hitungan daftar, jadi saat refetch GAGAL (daftar
@@ -120,12 +129,21 @@ export const CircuitBreakersPanel: React.FC<CircuitBreakersPanelProps> = ({
   // halaman yang sama menampilkan QueryError. Kini cabang itu
   // ikut statusDiketahui seperti klaim sehat B-312.
   const klaimTerganggu = statusDiketahui && totalAbnormalBreakers > 0;
-  const tampilNetral = totalAbnormalBreakers === 0 && !statusDiketahui;
+  // FE-20 (ronde 2 PR #62): ada breaker yang belum terukur dan
+  // tidak ada yang terganggu — ringkasan menyatakan belum
+  // terukur, bukan sehat dan bukan terganggu.
+  const klaimBelumTerukur =
+    statusDiketahui && totalAbnormalBreakers === 0 && totalUnknownBreakers > 0;
+  const tampilNetral =
+    totalAbnormalBreakers === 0 && totalUnknownBreakers === 0 && !statusDiketahui;
 
   // Jam lokal untuk hitung mundur probe: berdetak tiap detik hanya selama
   // ada breaker yang menunggu probe, agar panel diam saat semua normal.
   const adaProbeMenunggu = breakers.some(
-    (b) => b.state !== 'closed' && b.next_probe_at && new Date(b.next_probe_at).getTime() > Date.now(),
+    (b) =>
+      (b.state === 'open' || b.state === 'half_open') &&
+      b.next_probe_at &&
+      new Date(b.next_probe_at).getTime() > Date.now(),
   );
   const [sekarang, setSekarang] = useState<number>(() => Date.now());
   useEffect(() => {
@@ -135,16 +153,17 @@ export const CircuitBreakersPanel: React.FC<CircuitBreakersPanelProps> = ({
   }, [adaProbeMenunggu]);
 
   // Segarkan otomatis tiap 15 detik hanya selama ada breaker terganggu
-  // dan tab terlihat — panel tidak mem-polling server saat semua sehat.
+  // atau belum terukur dan tab terlihat — panel tidak mem-polling
+  // server saat semua sehat.
   useEffect(() => {
-    if (totalAbnormalBreakers === 0) return;
+    if (totalAbnormalBreakers === 0 && totalUnknownBreakers === 0) return;
     const id = setInterval(() => {
       if (document.visibilityState === 'visible') {
         void loadBreakers();
       }
     }, 15000);
     return () => clearInterval(id);
-  }, [totalAbnormalBreakers, loadBreakers]);
+  }, [totalAbnormalBreakers, totalUnknownBreakers, loadBreakers]);
 
   // Ambang bawaan pada banner sehat: dari rule global prioritas tertinggi
   // (tanpa cakupan provider/model), bukan angka karangan di UI.
@@ -194,6 +213,11 @@ export const CircuitBreakersPanel: React.FC<CircuitBreakersPanelProps> = ({
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
                     <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" aria-hidden="true" />
                     Semua Beroperasi Normal
+                  </span>
+                ) : klaimBelumTerukur ? (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-bg-surface-2 text-text-muted border border-border">
+                    <span className="w-2 h-2 rounded-full bg-text-muted" aria-hidden="true" />
+                    {totalUnknownBreakers} Sirkuit Belum Terukur
                   </span>
                 ) : (
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-bg-surface-2 text-text-muted border border-border">
@@ -246,7 +270,8 @@ export const CircuitBreakersPanel: React.FC<CircuitBreakersPanelProps> = ({
                 : 'Status sirkuit gagal dimuat; keadaan sirkuit belum bisa dinyatakan normal maupun terganggu.'}
             </p>
           </div>
-        ) : breakers.length === 0 || totalAbnormalBreakers === 0 ? (
+        ) : breakers.length === 0 ||
+          (totalAbnormalBreakers === 0 && totalUnknownBreakers === 0) ? (
           <div className="pt-3 sm:pt-4 border-t border-border/40 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
             <div className="flex items-start gap-3">
               <div className="p-2 rounded-lg bg-emerald-500/10 text-emerald-400 flex-shrink-0 mt-0.5">
@@ -300,12 +325,15 @@ export const CircuitBreakersPanel: React.FC<CircuitBreakersPanelProps> = ({
               const providerName = provObj?.display_name || provObj?.name || b.provider_id;
               const isTrip = b.state === 'open';
               const isHalf = b.state === 'half_open';
-              // FE-20 (issue #49): backend mengirim state 'unknown'
-              // saat pembacaan Redis gagal — keadaan itu BELUM
-              // TERUKUR, bukan sehat. Badge wajib punya cabang
-              // tersendiri; jatuh ke 'success'/"Normal" adalah
-              // klaim sehat yang berbohong.
-              const isUnknown = b.state === 'unknown';
+              // FE-20 (issue #49, ronde 2 PR #62): pemetaan
+              // fail-closed — hijau "Normal" hanya untuk state
+              // yang dikenal ('closed'); segala nilai lain
+              // (termasuk 'unknown' dan nilai baru dari backend)
+              // jatuh ke netral "Tidak Diketahui", bukan ke hijau.
+              // Bentuk ternary label di bawah dipertahankan
+              // verbatim — penjaga korpus B-1121 menguncinya.
+              const statusDikenal =
+                b.state === 'open' || b.state === 'half_open' || b.state === 'closed';
               const konf = konfigurasiEfektif(b, rules, models);
               // B-511: bila daftar model GAGAL dimuat, rule
               // khusus-model yang cakupannya memuat breaker ini
@@ -378,12 +406,12 @@ export const CircuitBreakersPanel: React.FC<CircuitBreakersPanelProps> = ({
                           {b.model || 'Semua Model Penyedia'}
                         </span>
                       </div>
-                      {isUnknown ? (
-                        <Badge variant="neutral">Tidak Diketahui</Badge>
-                      ) : (
+                      {statusDikenal ? (
                         <Badge variant={isTrip ? 'error' : isHalf ? 'warn' : 'success'}>
                           {isTrip ? 'Terisolasi' : isHalf ? 'Uji Coba' : 'Normal'}
                         </Badge>
+                      ) : (
+                        <Badge variant="neutral">Tidak Diketahui</Badge>
                       )}
                     </div>
 

@@ -129,7 +129,11 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
     targetModelId !== '' ||
     targetProviderId !== '' ||
     virtualAlias !== '' ||
-    JSON.stringify(createPipeline) !== JSON.stringify(pipelineKosong());
+    JSON.stringify(createPipeline) !== JSON.stringify(pipelineKosong()) ||
+    // FE-21 (ronde 2 PR #62): kolom angka tak sah tidak mengubah
+    // state form (onChange tidak dipanggil), jadi tanpa ini menutup
+    // drawer membuang suntingan tanpa konfirmasi.
+    kolomTakSah.size > 0;
   const mintaTutup = usePenjagaPerubahan(confirmModal, formKotor);
   // B-1234 (Putaran #27): daftarkan kekotoran ke penjaga navigasi
   // global selama drawer terbuka — penahan hashchange/navigate

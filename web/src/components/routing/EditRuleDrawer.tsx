@@ -228,7 +228,12 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
       setPotretAwal(potretKini);
     }
   });
-  const formKotor = potretAwal !== null && potretKini !== potretAwal;
+  const formKotor =
+    (potretAwal !== null && potretKini !== potretAwal) ||
+    // FE-21 (ronde 2 PR #62): kolom angka tak sah tidak mengubah
+    // state form (onChange tidak dipanggil), jadi tanpa ini menutup
+    // drawer membuang suntingan tanpa konfirmasi.
+    kolomTakSah.size > 0;
   const mintaTutup = usePenjagaPerubahan(confirmModal, formKotor);
   // B-1234 (Putaran #27): daftarkan kekotoran ke penjaga navigasi
   // global selama drawer terbuka — penahan hashchange/navigate
@@ -254,6 +259,12 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
       );
       return;
     }
+    // FE-21 (ronde 2 PR #62): bersihkan galat inline SEBELUM
+    // pemeriksaan kolomTakSah, selaras CreateRuleDrawer — galat
+    // lama ikut dibersihkan bila upaya simpan tertahan.
+    setGalatModel(null);
+    setGalatProvider(null);
+    setGalatRegistry(null);
     // FE-21: tahan simpan selama ada kolom angka tak sah —
     // kolom itu menampilkan galat tetapi nilainya tidak pernah
     // sampai ke state, jadi menyimpan sekarang akan menulis
@@ -265,9 +276,6 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
       );
       return;
     }
-    setGalatModel(null);
-    setGalatProvider(null);
-    setGalatRegistry(null);
     setIsSubmitting(true);
 
     try {

@@ -56,6 +56,22 @@ export const RuleProvidersDrawer: React.FC<RuleProvidersDrawerProps> = ({
   // disimpan agar checkbox-nya membawa aria-invalid/aria-describedby.
   const [galatProvider, setGalatProvider] = useState<string | null>(null);
   const [galatProviderIds, setGalatProviderIds] = useState<string[]>([]);
+  // FE-21 (issue #49, ronde 2 PR #62): nama kolom bobot yang teksnya
+  // sedang tak sah, dilaporkan tiap InputBilangan lewat
+  // onValidityChange — pola yang sama dengan CreateRuleDrawer/
+  // EditRuleDrawer. Selama himpunan ini tak kosong, simpan ditahan:
+  // tanpa ini Simpan Provider menyimpan bobot lama diam-diam selagi
+  // kolom menampilkan galat.
+  const [kolomTakSah, setKolomTakSah] = useState<ReadonlySet<string>>(new Set());
+  const catatValiditas = (nama: string) => (sah: boolean) => {
+    setKolomTakSah((prev) => {
+      if (sah === !prev.has(nama)) return prev;
+      const next = new Set(prev);
+      if (sah) next.delete(nama);
+      else next.add(nama);
+      return next;
+    });
+  };
 
   useEffect(() => {
     if (!rule || !isOpen) return;
@@ -104,6 +120,17 @@ export const RuleProvidersDrawer: React.FC<RuleProvidersDrawerProps> = ({
       toast.error(
         `Belum dapat menyimpan: daftar ${sumberGagal} gagal dimuat — pilihan provider belum terukur. Muat ulang halaman lebih dulu.`,
         'Daftar Gagal Dimuat'
+      );
+      return;
+    }
+    // FE-21: tahan simpan selama ada kolom bobot tak sah —
+    // kolom itu menampilkan galat tetapi nilainya tidak pernah
+    // sampai ke state, jadi menyimpan sekarang akan menulis
+    // bobot lama yang tidak lagi operator lihat.
+    if (kolomTakSah.size > 0) {
+      toast.error(
+        'Masih ada kolom angka yang tidak sah — perbaiki isian yang ditandai galat sebelum menyimpan.',
+        'Data Aturan Tidak Lengkap'
       );
       return;
     }
@@ -163,7 +190,11 @@ export const RuleProvidersDrawer: React.FC<RuleProvidersDrawerProps> = ({
   const formKotor =
     JSON.stringify([...ruleProviders].sort()) !==
       JSON.stringify([...potretProviders].sort()) ||
-    urutBobot(ruleWeights) !== urutBobot(potretWeights);
+    urutBobot(ruleWeights) !== urutBobot(potretWeights) ||
+    // FE-21 (ronde 2 PR #62): kolom bobot tak sah tidak mengubah
+    // state form (onChange tidak dipanggil), jadi tanpa ini
+    // menutup drawer membuang suntingan tanpa konfirmasi.
+    kolomTakSah.size > 0;
   const mintaTutup = usePenjagaPerubahan(confirmModal, formKotor);
   useDaftarkanPemeriksaKotor(isOpen, formKotor);
   const handleClose = () => {
@@ -254,6 +285,7 @@ export const RuleProvidersDrawer: React.FC<RuleProvidersDrawerProps> = ({
                         ariaLabel={`Bobot ${p.display_name || p.name}`}
                         value={ruleWeights[p.id] ?? 1}
                         onChange={(n) => updateWeight(p.id, n)}
+                        onValidityChange={catatValiditas(`bobot-${p.id}`)}
                         min={1}
                         className="w-full px-2 py-0.5 bg-bg-surface-2 border border-border rounded text-text-primary text-xs font-mono focus:outline-none focus:border-accent"
                       />
