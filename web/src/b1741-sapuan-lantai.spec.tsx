@@ -105,4 +105,22 @@ describe('Sapuan lantai sentuh & ikon (sumber)', () => {
     // dibuang dari kedua tombol.
     expect(baca('components/cli/CLIEnvBanner.tsx')).not.toContain('h-7');
   });
+
+  it('Ronde 5 PR #56: ComboBuilder memakai InputBilangan, tanpa <input type="number"> mentah', () => {
+    // Temuan berlanjut Neon (DELTA ronde 3): Anggaran Percobaan
+    // memakai <input type="number"> mentah dengan ~40 baris logika
+    // duplikat InputBilangan (B-1048). Kini memakai komponen
+    // bersama; rujukan aria ke blok galat formulir dipertahankan
+    // lewat prop tambahan.
+    const s = baca('components/routing/ComboBuilder.tsx');
+    expect(s).toContain("import { InputBilangan } from '../common/InputBilangan';");
+    expect(s).toContain('<InputBilangan');
+    // Kolom alias tetap <input type="text"> (bukan kontrol native
+    // yang dirender peramban) — yang dilarang hanya <input
+    // type="number"> mentah di luar komponen bersama.
+    expect(s).not.toContain('type="number"');
+    expect(s).not.toContain('teksAttempts');
+    expect(s).toContain('ariaDescribedByTambahan={tampilkanError ? idGalat : undefined}');
+    expect(baca('components/common/InputBilangan.tsx')).toContain('ariaDescribedByTambahan?: string');
+  });
 });
