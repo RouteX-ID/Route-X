@@ -41,6 +41,42 @@ describe('InputBilangan', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('minimal 1');
   });
 
+  // Ronde 6 PR #56 (temuan baru Neon DELTA): prop tambahan
+  // ariaInvalidTambahan/ariaDescribedByTambahan (dipakai ComboBuilder
+  // untuk merujuk blok galat formulir) harus dikunci lewat uji
+  // render — termasuk penggabungan kedua ID saat galat per-field
+  // dan rujukan formulir aktif bersamaan, serta bertahannya
+  // aria-invalid + rujukan formulir sesudah galat per-field bersih.
+  it('Ronde 6 PR #56: prop tambahan aria menggabung dengan galat per-field', () => {
+    const onChange = vi.fn();
+    render(
+      <InputBilangan
+        id="angka-uji"
+        ariaLabel="Angka"
+        value={100}
+        onChange={onChange}
+        ariaInvalidTambahan
+        ariaDescribedByTambahan="form-galat"
+      />,
+    );
+    const input = screen.getByLabelText('Angka');
+    // 1. Awal (tanpa galat per-field): rujukan formulir saja.
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect(input.getAttribute('aria-describedby')).toBe('form-galat');
+    // 2. Teks tak sah: kedua ID digabung dipisahkan spasi.
+    fireEvent.change(input, { target: { value: '' } });
+    expect(screen.getByRole('alert').id).toBe('angka-uji-galat');
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect(input.getAttribute('aria-describedby')).toBe('angka-uji-galat form-galat');
+    // 3. Diperbaiki ke bilangan sah: galat per-field bersih,
+    // rujukan formulir + aria-invalid tetap bertahan.
+    fireEvent.change(input, { target: { value: '7' } });
+    expect(onChange).toHaveBeenCalledWith(7);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect(input.getAttribute('aria-describedby')).toBe('form-galat');
+  });
+
   // B-812: galat terhubung ke field-nya — input ber-aria-invalid dan
   // aria-describedby menunjuk id pesan galat persis selama galat tampil;
   // keduanya bersih sesudah teks sah.
