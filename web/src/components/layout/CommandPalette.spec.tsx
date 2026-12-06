@@ -62,6 +62,24 @@ describe('CommandPalette — entri CLI sesuai registri hidup (B-489)', () => {
     expect(onSelectCLI).toHaveBeenCalledWith('codex');
     expect(onClose).toHaveBeenCalled();
   });
+
+  it('B-1748 (render): entri Client tampil dan memilihnya menavigasi ke /client', () => {
+    const onNavigate = vi.fn();
+    const onClose = vi.fn();
+    render(
+      <CommandPalette
+        isOpen={true}
+        onClose={onClose}
+        onNavigate={onNavigate}
+        onSelectCLI={vi.fn()}
+      />
+    );
+    fireEvent.click(
+      screen.getByText('Perangkat & aplikasi yang terhubung ke gateway beserta paket penyiapannya'),
+    );
+    expect(onNavigate).toHaveBeenCalledWith('/client');
+    expect(onClose).toHaveBeenCalled();
+  });
 });
 
 // B-970 (Putaran #16): hasil pencarian wajib terumumkan — wadah

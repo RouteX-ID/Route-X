@@ -20,6 +20,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { Client } from './pages/Client';
+import { api } from './api/client';
 import type { APIKey, CLITool, Model, Provider, User } from './types';
 
 const baca = (rel: string) => readFileSync(resolve(process.cwd(), 'src', rel), 'utf8');
@@ -127,7 +128,26 @@ const confirmModalMock = vi.fn(async () => true);
 const { listAllMock, rotateMock } = vi.hoisted(() => ({
   listAllMock: vi.fn(),
   rotateMock: vi.fn(async () => ({
-    key: { id: 'k-baru', name: 'Laptop Aktif' },
+    // Kunci baru hasil putaran: Aktif penuh (status + enabled
+    // eksplisit) — statusKlien atas objek ini harus 'Aktif', bila
+    // tidak, handlePutar mengambil cabang "mewarisi Nonaktif"
+    // (temuan Neon ronde 2 #4) dan uji B-1745 menguji cabang
+    // yang salah.
+    key: {
+      id: 'k-baru',
+      name: 'Laptop Aktif',
+      masked_key: 'sk_test_••••9999',
+      prefix: 'sk_test_',
+      last4: '9999',
+      status: 'active',
+      enabled: true,
+      scopes: ['inference'],
+      allowed_models: [],
+      allowed_providers: [],
+      ip_allowlist: [],
+      created_at: '2026-11-01T00:00:00Z',
+      updated_at: '2026-11-01T00:00:00Z',
+    },
     masked: 'sk_test_••••9999',
     raw_key: 'sk_test_RAWPUTAR789',
   })),
@@ -201,8 +221,10 @@ describe('B-1746 (render): Paket Penyiapan hanya untuk kunci Aktif', () => {
 
     const nonaktif = await kartuDariNama('Laptop Nonaktif');
     expect(nonaktif.queryByRole('button', { name: /Paket Penyiapan/ })).toBeNull();
-    // Putar Kunci tetap tampil — rotasi adalah jalur menghidupkan
-    // kembali kredensial nonaktif.
+    // Putar Kunci tetap tampil — rotasi mengganti rahasia (kunci
+    // lama langsung dicabut) meski statusnya DIPERTAHANKAN: kunci
+    // Nonaktif tetap Nonaktif sesudah diputar (temuan Neon ronde 2
+    // #4; mutate.go) — aktifkan lagi dari kartunya.
     expect(nonaktif.getByRole('button', { name: /Putar Kunci/ })).toBeTruthy();
 
     const lewat = await kartuDariNama('Laptop Kedaluwarsa');
@@ -233,6 +255,87 @@ describe('B-1745 (render): Putar Kunci memasang id kunci baru ke wizard', () => 
     // Select menampilkan peringatan fallback ini.
     expect(screen.queryByText(/tidak ada dalam daftar opsi/)).toBeNull();
     expect(screen.queryByText(/nilai tersimpan/)).toBeNull();
+    // Kunci BARU terpilih di Select (bukan id lama, bukan kosong).
+    // Nama aksesibel pemicu adalah aria-label-nya, jadi label opsi
+    // dibaca sebagai teks, bukan nama peran.
+    expect(screen.getByText(/Laptop Aktif \(sk_test_••••0000\)/)).toBeTruthy();
+  });
+
+  it('memutar kunci Nonaktif: wizard tetap dibuka untuk nilai mentah, Select di placeholder', async () => {
+    // Ronde 2 PR #55 temuan #4: rotasi mempertahankan status —
+    // kunci baru mewarisi Nonaktif dan tidak masuk opsi Select;
+    // id-nya TIDAK dipasang ke Select (tanpa fallback UUID),
+    // tetapi nilai mentah (hanya tampil sekali) tetap terlihat.
+    // Catatan: beforeEach describe ini hanya memuat 1 kunci awal —
+    // muat ulang daftar 3 kunci di sini agar kartu Nonaktif ada.
+    listAllMock.mockReset();
+    listAllMock.mockResolvedValue({
+      items: [KUNCI_AKTIF, KUNCI_NONAKTIF, KUNCI_KEDALUWARSA],
+    });
+    rotateMock.mockResolvedValueOnce({
+      key: {
+        id: 'k-baru-nonaktif',
+        name: 'Laptop Nonaktif',
+        masked_key: 'sk_test_••••8888',
+        prefix: 'sk_test_',
+        last4: '8888',
+        status: 'disabled',
+        enabled: false,
+        scopes: ['inference'],
+        allowed_models: [],
+        allowed_providers: [],
+        ip_allowlist: [],
+        created_at: '2026-11-01T00:00:00Z',
+        updated_at: '2026-11-01T00:00:00Z',
+      },
+      masked: 'sk_test_••••8888',
+      raw_key: 'sk_test_RAWPUTAR789',
+    });
+    render(<Client />);
+    const nonaktif = await kartuDariNama('Laptop Nonaktif');
+    fireEvent.click(nonaktif.getByRole('button', { name: /Putar Kunci/ }));
+
+    await waitFor(() => expect(rotateMock).toHaveBeenCalledWith('k-nonaktif'));
+    expect(await screen.findByText(/Paket Penyiapan untuk/)).toBeTruthy();
+    expect(screen.queryByText(/tidak ada dalam daftar opsi/)).toBeNull();
+    expect(screen.queryByText(/nilai tersimpan/)).toBeNull();
+    // Nilai mentah baru tetap terlihat di Ekspor Cepat.
+    expect(screen.getByText(/OPENAI_API_KEY="sk_test_RAWPUTAR789"/)).toBeTruthy();
+    // Select menampilkan opsi kosong "— Pilih kunci aktif —"
+    // (bukan placeholder, bukan fallback UUID kunci baru).
+    expect(screen.getByText('— Pilih kunci aktif —')).toBeTruthy();
+  });
+});
+
+describe('B-1745 lanjutan (render): opsi Select wizard hanya kunci Aktif', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    confirmModalMock.mockResolvedValue(true);
+    listAllMock.mockResolvedValue({
+      items: [KUNCI_AKTIF, KUNCI_NONAKTIF, KUNCI_KEDALUWARSA],
+    });
+  });
+
+  it('kunci Kedaluwarsa (enabled tetapi lewat tanggal) tidak ada di opsi Select', async () => {
+    // Ronde 2 PR #55 temuan #5: kunciAktif disaring statusKlien,
+    // bukan k.enabled — kunci Kedaluwarsa tidak boleh dipilih di
+    // wizard walau masih enabled.
+    render(<Client />);
+    const aktif = await kartuDariNama('Laptop Aktif');
+    fireEvent.click(aktif.getByRole('button', { name: /Paket Penyiapan/ }));
+    expect(await screen.findByText(/Paket Penyiapan untuk "Laptop Aktif"/)).toBeTruthy();
+    // Nama aksesibel pemicu adalah aria-label "Kunci yang dapat
+    // dipakai klien" (bukan placeholder-nya).
+    const pemicu = screen.getByRole('button', { name: 'Kunci yang dapat dipakai klien' });
+    fireEvent.click(pemicu);
+    // Label kunci Aktif tampil di daftar opsi (listbox); kunci
+    // Kedaluwarsa/Nonaktif tidak ada di daftar. Pencarian dibatasi
+    // ke listbox — judul kartu "Laptop Kedaluwarsa" di daftar bawah
+    // halaman memang tetap tampil dan bukan bagian dari opsi.
+    const listbox = screen.getByRole('listbox');
+    expect(within(listbox).getByText(/Laptop Aktif \(sk_test_/)).toBeTruthy();
+    expect(within(listbox).queryByText(/Laptop Kedaluwarsa/)).toBeNull();
+    expect(within(listbox).queryByText(/Laptop Nonaktif/)).toBeNull();
   });
 });
 
@@ -260,5 +363,49 @@ describe('P1 Codex PR #55 (render): peringatan OPENAI_API_BASE di samping Ekspor
     expect(await screen.findByText(/Perhatian untuk Codex/)).toBeTruthy();
     expect(screen.getByText(/tidak membaca/)).toBeTruthy();
     expect(screen.getByText(/\.codex\/config\.toml/)).toBeTruthy();
+    // Ronde 2 PR #55 temuan #1: peringatan menyebut konfigurasi
+    // lengkap (model_provider akar + wire_api) dan memakai
+    // "penyedia", bukan "provider". Regex dibuat persis agar tidak
+    // menangkap [model_providers.routex] di sampingnya.
+    expect(screen.getByText(/model_provider = "routex"/)).toBeTruthy();
+    expect(screen.getByText(/wire_api = "responses"/)).toBeTruthy();
+    expect(screen.queryByText(/Tanpa provider di/)).toBeNull();
+  });
+
+  it('cuplikan Codex membawa catatan berkas konfigurasi', async () => {
+    // Ronde 2 PR #55 temuan #2: perkakas tanpa permukaan env
+    // (codex) hanya mengekspor kunci — catatan di bawah cuplikan
+    // mengingatkan bahwa endpoint-nya hidup di berkas konfigurasi.
+    const TOOL_CODEX = {
+      id: 'codex',
+      name: 'OpenAI Codex CLI',
+      description: 'Tool uji Codex.',
+      category: 'Coding Agent',
+      installed: false,
+      env_vars: {},
+      env_var_api_key: 'OPENAI_API_KEY',
+      export_snippet: '',
+      gateway_supported: true,
+    } as unknown as CLITool;
+    vi.mocked(api.cli.detected).mockResolvedValue({
+      tools: [TOOL_CODEX],
+      total_detected: 1,
+      total_available: 1,
+      gateway_url: 'http://localhost:3000',
+      default_env_file: '',
+    });
+    render(<Client />);
+    const aktif = await kartuDariNama('Laptop Aktif');
+    fireEvent.click(aktif.getByRole('button', { name: /Paket Penyiapan/ }));
+    expect(await screen.findByText('OpenAI Codex CLI')).toBeTruthy();
+    expect(screen.getByText(/memakai berkas konfigurasi/)).toBeTruthy();
+    expect(screen.getByText(/hanya mengekspor kuncinya/)).toBeTruthy();
+    vi.mocked(api.cli.detected).mockResolvedValue({
+      tools: [TOOL_UJI],
+      total_detected: 1,
+      total_available: 1,
+      gateway_url: 'http://localhost:3000',
+      default_env_file: '',
+    });
   });
 });

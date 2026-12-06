@@ -247,8 +247,11 @@ describe('B-1639 (render): halaman Client', () => {
     // perkakas (ANTHROPIC_API_KEY + OPENAI_API_KEY); pengunci lama
     // atas ROUTEX_API_KEY diperbarui mengikuti perubahan itu —
     // variabel lama tidak dibaca perkakas mana pun.
+    // Ronde 2 PR #55 temuan #7: OPENAI_BASE_URL ikut diekspor
+    // (Qwen Code, SDK resmi OpenAI, QuickStartGuide).
     expect(screen.getByText(/ANTHROPIC_API_KEY="sk_test_RAWBARU123"/)).toBeInTheDocument();
     expect(screen.getByText(/OPENAI_API_KEY="sk_test_RAWBARU123"/)).toBeInTheDocument();
+    expect(screen.getByText(/OPENAI_BASE_URL="[^"]+\/v1"/)).toBeInTheDocument();
     expect(screen.queryByText(/ROUTEX_API_KEY/)).not.toBeInTheDocument();
     // Cuplikan per tool tampil untuk tool katalog.
     expect(screen.getByText('Claude Code')).toBeInTheDocument();
