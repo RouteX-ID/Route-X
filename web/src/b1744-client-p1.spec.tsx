@@ -125,8 +125,9 @@ const KUNCI_AKTIF_TERCABUT: APIKey = {
 } as APIKey;
 
 const confirmModalMock = vi.fn(async () => true);
-const { listAllMock, rotateMock } = vi.hoisted(() => ({
+const { listAllMock, rotateMock, toastMock } = vi.hoisted(() => ({
   listAllMock: vi.fn(),
+  toastMock: { success: vi.fn(), error: vi.fn(), warn: vi.fn(), info: vi.fn() },
   rotateMock: vi.fn(async () => ({
     // Kunci baru hasil putaran: Aktif penuh (status + enabled
     // eksplisit) — statusKlien atas objek ini harus 'Aktif', bila
@@ -193,7 +194,7 @@ vi.mock('./api/client', () => ({
 
 vi.mock('./context/ToastContext', () => ({
   useToast: () => ({
-    toast: { success: vi.fn(), error: vi.fn(), warn: vi.fn(), info: vi.fn() },
+    toast: toastMock,
     confirmModal: confirmModalMock,
   }),
 }));
@@ -303,6 +304,55 @@ describe('B-1745 (render): Putar Kunci memasang id kunci baru ke wizard', () => 
     expect(screen.getByText(/OPENAI_API_KEY="sk_test_RAWPUTAR789"/)).toBeTruthy();
     // Select menampilkan opsi kosong "— Pilih kunci aktif —"
     // (bukan placeholder, bukan fallback UUID kunci baru).
+    expect(screen.getByText('— Pilih kunci aktif —')).toBeTruthy();
+  });
+
+  it('rotasi kunci Kedaluwarsa: pemberitahuan mengarahkan ke tombol Ubah, bukan "aktifkan dari kartunya"', async () => {
+    // Ronde 4 PR #55 temuan baru #1: kartu Kedaluwarsa TIDAK punya
+    // sakelar (bisaDisakelar hanya Aktif/Nonaktif), jadi arahan
+    // "aktifkan dari kartunya" tidak bisa dijalankan — pemberitahuan
+    // mengarahkan ke tombol Ubah untuk memperpanjang/menghapus
+    // tanggal kedaluwarsa.
+    // Catatan: beforeEach describe ini hanya memuat 1 kunci awal —
+    // muat ulang daftar 3 kunci di sini agar kartu Kedaluwarsa ada.
+    listAllMock.mockReset();
+    listAllMock.mockResolvedValue({
+      items: [KUNCI_AKTIF, KUNCI_NONAKTIF, KUNCI_KEDALUWARSA],
+    });
+    rotateMock.mockResolvedValueOnce({
+      key: {
+        id: 'k-baru-lewat',
+        name: 'Laptop Kedaluwarsa',
+        masked_key: 'sk_test_••••7777',
+        prefix: 'sk_test_',
+        last4: '7777',
+        status: 'active',
+        enabled: true,
+        expires_at: hariLalu(2),
+        scopes: ['inference'],
+        allowed_models: [],
+        allowed_providers: [],
+        ip_allowlist: [],
+        created_at: '2026-11-01T00:00:00Z',
+        updated_at: '2026-11-01T00:00:00Z',
+      },
+      masked: 'sk_test_••••7777',
+      raw_key: 'sk_test_RAWPUTAR456',
+    });
+    render(<Client />);
+    const lewat = await kartuDariNama('Laptop Kedaluwarsa');
+    fireEvent.click(lewat.getByRole('button', { name: /Putar Kunci/ }));
+
+    await waitFor(() => expect(rotateMock).toHaveBeenCalledWith('k-lewat'));
+    expect(await screen.findByText(/Paket Penyiapan untuk/)).toBeTruthy();
+    expect(toastMock.warn).toHaveBeenCalledWith(
+      expect.stringContaining('perpanjang atau hapus tanggal kedaluwarsa lewat tombol Ubah'),
+      'Kunci Diputar (Kedaluwarsa)',
+    );
+    expect(toastMock.warn).not.toHaveBeenCalledWith(
+      expect.stringContaining('aktifkan dari kartunya'),
+      expect.anything(),
+    );
     expect(screen.getByText('— Pilih kunci aktif —')).toBeTruthy();
   });
 });

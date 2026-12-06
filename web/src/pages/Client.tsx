@@ -368,11 +368,6 @@ export const Client: React.FC = () => {
   // ROUTEX_API_KEY tidak dibaca perkakas mana pun. Satu-satunya
   // sumber perintah: blok tampilan merender konstanta ini juga,
   // agar yang terlihat selalu sama dengan yang disalin.
-  // B-1747: Ekspor Cepat memakai variabel yang benar-benar dibaca
-  // perkakas (ANTHROPIC_API_KEY / OPENAI_API_KEY) — variabel lama
-  // ROUTEX_API_KEY tidak dibaca perkakas mana pun. Satu-satunya
-  // sumber perintah: blok tampilan merender konstanta ini juga,
-  // agar yang terlihat selalu sama dengan yang disalin.
   // Ronde 2 PR #55 temuan #7: OPENAI_BASE_URL ikut diekspor —
   // dibaca Qwen Code (tools.go:188), SDK resmi OpenAI, dan
   // QuickStartGuide; OPENAI_API_BASE saja tidak cukup untuk
@@ -523,9 +518,12 @@ export const Client: React.FC = () => {
       // opsi Select. Jangan pasang id-nya ke Select (jatuh ke
       // fallback nilai tak terdaftar, persis bug B-1745): biarkan
       // Select di placeholder, tetapi wizard tetap dibuka agar
-      // nilai mentah — yang hanya tampil sekali — tetap terlihat,
-      // dengan pemberitahuan bahwa kunci harus diaktifkan dulu
-      // dari kartunya sebelum dipakai.
+      // nilai mentah — yang hanya tampil sekali — tetap terlihat.
+      // Ronde 4 PR #55: arahan di pemberitahuan dibedakan menurut
+      // status yang diwarisi — kartu Kedaluwarsa TIDAK punya sakelar
+      // (bisaDisakelar hanya Aktif/Nonaktif), jadi "aktifkan dari
+      // kartunya" tidak bisa dijalankan; arahannya perpanjang/hapus
+      // tanggal kedaluwarsa lewat tombol Ubah di kartu itu.
       const statusBaru = res.key ? statusKlien(res.key) : 'Nonaktif';
       setWizardTerbuka(true);
       setModeKunci('lama');
@@ -540,6 +538,12 @@ export const Client: React.FC = () => {
         toast.success(
           `Kunci klien "${k.name}" berhasil diputar. Salin nilai barunya dari paket penyiapan di atas — nilai itu tidak tampil lagi sesudah halaman ini ditutup.`,
           'Kunci Diputar',
+        );
+      } else if (statusBaru === 'Kedaluwarsa') {
+        setIdKunciLama('');
+        toast.warn(
+          `Kunci klien "${k.name}" berhasil diputar, tetapi kunci baru mewarisi status Kedaluwarsa dari kunci lama — perpanjang atau hapus tanggal kedaluwarsa lewat tombol Ubah di kartunya sebelum dipakai. Nilai barunya hanya tampil sekali: salin dari paket penyiapan di atas.`,
+          'Kunci Diputar (Kedaluwarsa)',
         );
       } else {
         setIdKunciLama('');
