@@ -11,7 +11,9 @@ const baca = (rel: string) => readFileSync(resolve(AKAR, rel), 'utf8');
 describe('B-1668: kontrol utama ponsel', () => {
   it('input kunci global CLI berlantai 44px ponsel + tombol mata rata tengah', () => {
     const s = baca('components/cli/CLIApiKeyToolbar.tsx');
-    expect(s).toContain('min-h-[44px] sm:min-h-[36px] text-xs text-text-primary');
+    // B-1743 (6 Des 2026): input ini kontrol formulir — lantai
+    // desktopnya 38px per Penyimpangan Sadar #5 (bukan 36px).
+    expect(s).toContain('min-h-[44px] sm:min-h-[38px] text-xs text-text-primary');
     expect(s).toContain('top-1/2 -translate-y-1/2 h-7 w-7 inline-flex');
     expect(s).not.toContain('top-[1px] p-[7px]');
   });

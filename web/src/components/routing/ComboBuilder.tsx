@@ -1,8 +1,8 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useId } from 'react';
 import { Plus, Trash2, Zap, Scale, Activity, Coins, Layers, ArrowRight, ShieldCheck } from 'lucide-react';
 import { Select } from '../common/Select';
 import { Button } from '../common/Button';
-import { GalatField } from '../common/GalatField';
+import { InputBilangan } from '../common/InputBilangan';
 import {
   LABEL_STRATEGI,
   STRATEGI_COMBO,
@@ -79,46 +79,13 @@ export const ComboBuilder: React.FC<ComboBuilderProps> = ({
     onChange({ ...value, models: value.models.filter((_, i) => i !== index) });
   };
 
-  // B-1048 (Putaran #19): attempts mengikuti pola InputBilangan —
-  // TEKS MENTAH dipegang lokal, jadi kolom boleh dikosongkan saat
-  // mengetik; nilai hanya diteruskan ke induk bila bilangan bulat sah
-  // di dalam rentang, dan teks tak sah menampilkan galat per-field
-  // tanpa mengubah state induk. Pola lama mengkoersi teks kosong/NaN
-  // menjadi ATTEMPTS_MIN secara diam-diam.
-  const [teksAttempts, setTeksAttempts] = useState<string>(() => String(value.attempts));
-  const [galatAttempts, setGalatAttempts] = useState<string | null>(null);
-  const attemptsSepakatRef = useRef<number>(value.attempts);
-  useEffect(() => {
-    if (value.attempts !== attemptsSepakatRef.current) {
-      attemptsSepakatRef.current = value.attempts;
-      setTeksAttempts(String(value.attempts));
-      setGalatAttempts(null);
-    }
-  }, [value.attempts]);
-
-  const ubahAttempts = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const mentah = e.target.value;
-    setTeksAttempts(mentah);
-    const t = mentah.trim();
-    if (t === '') {
-      setGalatAttempts('Kolom angka tidak boleh kosong.');
-      return;
-    }
-    if (!/^-?\d+$/.test(t)) {
-      setGalatAttempts('Masukkan bilangan bulat yang sah (tanpa desimal).');
-      return;
-    }
-    const n = Number(t);
-    if (n < ATTEMPTS_MIN) {
-      setGalatAttempts(`Nilai minimal ${ATTEMPTS_MIN}.`);
-      return;
-    }
-    if (n > ATTEMPTS_MAX) {
-      setGalatAttempts(`Nilai maksimal ${ATTEMPTS_MAX}.`);
-      return;
-    }
-    setGalatAttempts(null);
-    attemptsSepakatRef.current = n;
+  // Ronde 5 PR #56 (temuan berlanjut Neon): kolom Anggaran
+  // Percobaan memakai komponen bersama InputBilangan — blok B-1048
+  // (teks mentah + galat per-field + ref kesepakatan, ~40 baris)
+  // menduplikasi persis logika komponen itu. Pesan galatnya sama
+  // persis (kosong/tak sah/di luar rentang); rujukan aria ke blok
+  // galat formulir dipertahankan lewat prop tambahan InputBilangan.
+  const ubahAttempts = (n: number) => {
     onChange({ ...value, attempts: n });
   };
 
@@ -162,7 +129,7 @@ export const ComboBuilder: React.FC<ComboBuilderProps> = ({
 
       {/* 2. Visualisasi Bobot Probabilitas & Distribusi Trafik */}
       {value.models.length > 0 && (
-        <div className="p-3 rounded-xl bg-bg-surface-2/60 border border-border space-y-2">
+        <div className="p-3 sm:p-5 rounded-xl bg-bg-surface-2/60 border border-border space-y-2">
           <div className="flex items-center justify-between text-xs">
             <span className="font-semibold text-text-primary flex items-center gap-1.5">
               {value.strategy === 'round_robin' ? (
@@ -274,7 +241,7 @@ export const ComboBuilder: React.FC<ComboBuilderProps> = ({
             onClick={tambahModel}
             disabled={disabled || value.models.length >= MODELS_MAX}
             aria-label="Tambah Model"
-            className="min-h-[36px] font-semibold"
+            className="min-h-[44px] sm:min-h-[38px] font-semibold"
           >
             Tambah Model
           </Button>
@@ -312,7 +279,7 @@ export const ComboBuilder: React.FC<ComboBuilderProps> = ({
                   onClick={() => hapusModel(index)}
                   disabled={disabled}
                   aria-label={`Hapus model urutan ${index + 1}`}
-                  className="min-h-[38px] min-w-[38px] flex items-center justify-center text-text-muted hover:text-red-400 hover:bg-red-500/10"
+                  className="min-h-[44px] sm:min-h-[38px] min-w-[44px] sm:min-w-[38px] flex items-center justify-center text-text-muted hover:text-red-400 hover:bg-red-500/10"
                 />
               </div>
             );
@@ -337,28 +304,18 @@ export const ComboBuilder: React.FC<ComboBuilderProps> = ({
         >
           Anggaran Percobaan
         </label>
-        <input
+        <InputBilangan
           id={idAttempts}
-          type="number"
+          ariaLabel="Anggaran Percobaan"
+          value={value.attempts}
+          onChange={ubahAttempts}
           min={ATTEMPTS_MIN}
           max={ATTEMPTS_MAX}
-          step={1}
-          value={teksAttempts}
-          onChange={ubahAttempts}
           disabled={disabled}
-          aria-invalid={galatAttempts || tampilkanError ? true : undefined}
-          aria-describedby={
-            [galatAttempts ? `${idAttempts}-galat` : null, tampilkanError ? idGalat : null]
-              .filter(Boolean)
-              .join(' ') || undefined
-          }
+          ariaInvalidTambahan={tampilkanError}
+          ariaDescribedByTambahan={tampilkanError ? idGalat : undefined}
           className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-xs text-text-primary focus:outline-none font-mono"
         />
-        {galatAttempts && (
-          <GalatField id={`${idAttempts}-galat`} className="text-[11px] text-status-error mt-1">
-            {galatAttempts}
-          </GalatField>
-        )}
         <p className="mt-1 text-[11px] text-text-muted">
           Anggaran TOTAL percobaan lintas seluruh model, bukan per model. Contoh:
           anggaran {value.attempts} dengan {value.models.length} model berarti maksimal{' '}

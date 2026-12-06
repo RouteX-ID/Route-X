@@ -163,7 +163,10 @@ describe('B-1677 putaran 2: sisa kosakata satu keluarga diselaraskan (tinjauan N
     expect(baca('pages/APIKeys.tsx')).toContain('min-w-[44px] sm:min-w-[30px]');
     expect(baca('components/observability/SystemHealthSection.tsx')).toContain('aria-label="Muat ulang data kesehatan sistem" className="min-w-[44px] sm:min-w-0"');
     expect(baca('pages/Observability.tsx')).toContain('min-h-[44px] sm:min-h-[30px] min-w-[44px] sm:min-w-0');
-    expect(baca('pages/Observability.tsx')).toContain('min-h-[44px] sm:min-h-[28px] min-w-[44px] sm:min-w-0');
+    // B-1757 (6 Des 2026): tab rincian diselaraskan ke lantai tab
+    // permukaan padat desktop 30px, sama dengan tab metrik — string
+    // lama sm:min-h-[28px] untuk grup tab ini tidak boleh kembali.
+    expect(baca('pages/Observability.tsx')).not.toContain('min-h-[44px] sm:min-h-[28px] min-w-[44px] sm:min-w-0');
   });
 });
 

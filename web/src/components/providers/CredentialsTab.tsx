@@ -598,7 +598,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
               aria-pressed={currentStrategy === 'round_robin'}
               disabled={isUpdatingStrategy}
               onClick={() => handleStrategyChange('round_robin')}
-              className={`px-2 py-1 min-h-[44px] sm:min-h-[28px] rounded-md text-[11px] font-semibold transition-colors flex items-center gap-1.5 ${
+              className={`px-2 py-1 min-h-[44px] sm:min-h-[28px] rounded-md whitespace-nowrap text-[11px] font-semibold transition-colors flex items-center gap-1.5 ${
                 currentStrategy === 'round_robin'
                   ? 'bg-accent text-white shadow-sm'
                   : 'text-text-muted hover:text-white'
@@ -612,7 +612,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
               aria-pressed={currentStrategy === 'priority'}
               disabled={isUpdatingStrategy}
               onClick={() => handleStrategyChange('priority')}
-              className={`px-2 py-1 min-h-[44px] sm:min-h-[28px] rounded-md text-[11px] font-semibold transition-colors flex items-center gap-1.5 ${
+              className={`px-2 py-1 min-h-[44px] sm:min-h-[28px] rounded-md whitespace-nowrap text-[11px] font-semibold transition-colors flex items-center gap-1.5 ${
                 currentStrategy === 'priority'
                   ? 'bg-accent text-white shadow-sm'
                   : 'text-text-muted hover:text-white'

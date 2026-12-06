@@ -43,10 +43,13 @@ describe('B-1683: tombol mata + Batal tunggal di CredentialsTab', () => {
 
 describe('B-1684: lantai tinggi tombol strategi rotasi + sub-tab autentikasi', () => {
   it('kedua tombol strategi rotasi berlantai 44px ponsel / 28px desktop', () => {
+    // B-1752 (6 Des 2026): kedua tombol kini membawa
+    // whitespace-nowrap (label tidak terbungkus dua baris) — pola
+    // hitungan disesuaikan, lantai 44/28px tidak berubah.
     expect(
       hitung(
         kredensial,
-        'min-h-[44px] sm:min-h-[28px] rounded-md text-[11px] font-semibold',
+        'min-h-[44px] sm:min-h-[28px] rounded-md whitespace-nowrap text-[11px] font-semibold',
       ),
     ).toBe(2);
   });

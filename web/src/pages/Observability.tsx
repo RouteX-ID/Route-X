@@ -740,7 +740,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
                   type="button"
                   aria-pressed={breakdownBy === b}
                   onClick={() => setBreakdownBy(b)}
-                  className={`min-h-[44px] sm:min-h-[28px] min-w-[44px] sm:min-w-0 py-0.5 text-xs uppercase font-mono whitespace-nowrap text-center cursor-pointer transition-colors border-b-2 ${
+                  className={`min-h-[44px] sm:min-h-[30px] min-w-[44px] sm:min-w-0 py-0.5 text-xs uppercase font-mono whitespace-nowrap text-center cursor-pointer transition-colors border-b-2 ${
                     breakdownBy === b
                       ? 'border-accent text-text-primary font-semibold'
                       : 'border-transparent text-text-muted hover:text-text-primary'

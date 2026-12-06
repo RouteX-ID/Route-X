@@ -70,7 +70,12 @@ describe('B-1636 batch deviasi sensus simetri', () => {
     // itu DIHAPUS oleh desain B-1639 (bukan dilonggarkan ukurannya);
     // ketiadaan sakelar dikunci spec b1639-client.
     expect(baca('pages/AuditLogs.tsx')).toContain('min-h-[28px]');
-    expect(baca('components/dashboard/TrafficChart.tsx')).toContain('min-h-[28px]');
+    // B-1768 (6 Des 2026): tab segmented TrafficChart naik ke lantai
+    // tab panel (44px ponsel / 30px desktop) — string 28px lama
+    // untuk grup tab ini tidak boleh kembali, tetapi lantai ≥28px
+    // (maksud DS-10) tetap terpenuhi oleh 30px desktop / 44px ponsel.
+    expect(baca('components/dashboard/TrafficChart.tsx')).toContain('min-h-[44px] sm:min-h-[30px]');
+    expect(baca('components/dashboard/TrafficChart.tsx')).not.toContain('min-h-[28px]');
   });
 
   it('DS-10: tombol mata kunci API punya area klik 28px', () => {

@@ -95,6 +95,10 @@ export interface SelectProps {
   className?: string;
   id?: string;
   variant?: 'form' | 'compact';
+  // B-1772: kelas tambahan untuk pemicu (mis. menaikkan lantai
+  // tinggi hanya pada pemakaian tertentu) — digabung sesudah kelas
+  // varian sehingga twMerge memenangkan kelas ini bila bertabrakan.
+  triggerClassName?: string;
   'aria-label'?: string;
   // B-840: rujukan eksternal (mis. blok galat bersama ComboBuilder) —
   // digabung dengan rujukan galat prop `error` milik Select sendiri.
@@ -114,6 +118,7 @@ export const Select: React.FC<SelectProps> = ({
   className = '',
   id,
   variant = 'form',
+  triggerClassName = '',
   'aria-label': ariaLabel,
   'aria-describedby': ariaDescribedByEksternal,
 }) => {
@@ -388,6 +393,7 @@ export const Select: React.FC<SelectProps> = ({
           variant === 'compact'
             ? 'px-2.5 py-1 text-[11px] rounded-nav min-h-[32px]'
             : 'px-3 py-2 text-xs rounded-nav min-h-[44px] sm:min-h-[38px]',
+          triggerClassName,
           error
             ? 'border-status-error text-status-error focus:ring-status-error'
             : isOpen

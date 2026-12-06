@@ -21,8 +21,12 @@ describe('B-1659: lantai sentuh', () => {
   });
 
   it('tab metrik grafik berlantai 28px', () => {
+    // B-1768 (6 Des 2026): tab metrik TrafficChart naik ke lantai
+    // tab panel (44px ponsel / 30px desktop) — judul uji ini
+    // ("berlantai 28px") merujuk lantai lama; lantai ≥28px tetap
+    // terpenuhi oleh 30px desktop / 44px ponsel.
     expect(baca('components/dashboard/TrafficChart.tsx')).toContain(
-      'min-h-[28px] inline-flex items-center rounded capitalize',
+      'min-h-[44px] sm:min-h-[30px] inline-flex items-center rounded capitalize',
     );
   });
 

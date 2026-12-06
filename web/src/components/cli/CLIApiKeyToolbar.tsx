@@ -71,7 +71,7 @@ export const CLIApiKeyToolbar: React.FC<CLIApiKeyToolbarProps> = ({
               placeholder="sk_..."
               value={userApiKey}
               onChange={(e) => handleKeyChange(e.target.value.trim())}
-              className="w-full bg-bg-surface-2 border border-border rounded-md px-3 py-1.5 min-h-[44px] sm:min-h-[36px] text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none font-mono pr-8"
+              className="w-full bg-bg-surface-2 border border-border rounded-md px-3 py-1.5 min-h-[44px] sm:min-h-[38px] text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none font-mono pr-8"
             />
             <button
               type="button"
@@ -89,7 +89,7 @@ export const CLIApiKeyToolbar: React.FC<CLIApiKeyToolbarProps> = ({
               variant="ghost"
               size="sm"
               onClick={handleClearKey}
-              className="text-xs min-h-[44px] sm:min-h-[36px] text-text-muted hover:text-red-400"
+              className="text-xs min-h-[44px] sm:min-h-[38px] text-text-muted hover:text-red-400"
               title="Kosongkan kunci tersimpan"
             >
               Hapus

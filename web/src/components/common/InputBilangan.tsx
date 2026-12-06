@@ -13,6 +13,15 @@ interface InputBilanganProps {
   className?: string;
   disabled?: boolean;
   placeholder?: string;
+  /** Ronde 5 PR #56: penanda tidak-sah dari tingkat formulir (di
+      luar galat per-field komponen) — dipakai ComboBuilder agar
+      input ikut menandai aria-invalid saat submit formulir gagal,
+      seperti field lain di formulir yang sama. */
+  ariaInvalidTambahan?: boolean;
+  /** Ronde 5 PR #56: id blok galat tingkat formulir yang dirujuk
+      tambahan lewat aria-describedby (digabung dengan galat
+      per-field bila keduanya ada). */
+  ariaDescribedByTambahan?: string;
 }
 
 /**
@@ -38,6 +47,8 @@ export const InputBilangan: React.FC<InputBilanganProps> = ({
   className = '',
   disabled,
   placeholder,
+  ariaInvalidTambahan,
+  ariaDescribedByTambahan,
 }) => {
   const [teks, setTeks] = useState<string>(() => String(value));
   const [galat, setGalat] = useState<string | null>(null);
@@ -99,8 +110,12 @@ export const InputBilangan: React.FC<InputBilanganProps> = ({
         type="number"
         inputMode="numeric"
         aria-label={ariaLabel}
-        aria-invalid={galat !== null}
-        aria-describedby={galat ? `${idEfektif}-galat` : undefined}
+        aria-invalid={galat !== null || !!ariaInvalidTambahan}
+        aria-describedby={
+          [galat ? `${idEfektif}-galat` : null, ariaDescribedByTambahan || null]
+            .filter(Boolean)
+            .join(' ') || undefined
+        }
         min={min}
         max={max}
         value={teks}

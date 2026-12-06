@@ -72,18 +72,18 @@ export const CLIEnvBanner: React.FC<CLIEnvBannerProps> = ({
       {/* Kolom 2: Skrip Lingkungan Terpadu & Panduan Cepat */}
       <Card bodyClassName="p-3 sm:p-5 h-full flex flex-col justify-between" className="lg:col-span-2">
         <div>
-          <div className="flex items-center justify-between mb-2">
+          <div className="flex items-center justify-between gap-2 mb-2">
             <span className="text-xs font-semibold text-text-muted flex items-center gap-1.5 uppercase tracking-wider">
-              <FileCode className="w-3.5 h-3.5 text-accent-text" />
+              <FileCode className="w-3.5 h-3.5 shrink-0 text-accent-text" />
               Pemuatan-Otomatis Shell Host
             </span>
             <Button
               variant="ghost"
               size="sm"
               onClick={onOpenExportModal}
-              className="text-xs h-7 gap-1 text-text-muted hover:text-white"
+              className="text-xs gap-1 text-text-muted hover:text-white"
             >
-              <ExternalLink className="w-3.5 h-3.5" />
+              <ExternalLink className="w-3.5 h-3.5 shrink-0" />
               Lihat Skrip Penuh
             </Button>
           </div>
@@ -104,7 +104,7 @@ export const CLIEnvBanner: React.FC<CLIEnvBannerProps> = ({
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-7 px-2 text-xs gap-1 text-text-muted hover:text-white"
+                className="px-2 text-xs gap-1 text-text-muted hover:text-white"
                 onClick={() => onCopy('source ~/.routex/cli-env.sh', 'global-source')}
               >
                 {copiedKey === 'global-source' ? (
