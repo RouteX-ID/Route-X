@@ -178,9 +178,12 @@ describe('APIKeyCard (FE-17: kunci dicabut sadar status)', () => {
     expect(screen.queryByRole('button', { name: /Aktifkan kunci API/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /Nonaktifkan kunci API/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /Rotasi kunci API/ })).toBeNull();
-    // Ronde 3 PR #59 (temuan Neon #4): drawer cakupan tidak bermakna
-    // pada kunci mati permanen — tombolnya ikut disembunyikan.
-    expect(screen.queryByRole('button', { name: /Cakupan yang Diizinkan/ })).toBeNull();
+    // Ronde 4 PR #59 (temuan Neon DELTA): nama aksesibel tombol
+    // Cakupan adalah aria-label-nya ("Konfigurasi cakupan model ..."),
+    // BUKAN teks anaknya — mencocokkan /Cakupan yang Diizinkan/
+    // selalu mengembalikan null (asersi kosong). Kunci asersi pada
+    // nama aksesibel yang sebenarnya.
+    expect(screen.queryByRole('button', { name: /Konfigurasi cakupan model/ })).toBeNull();
     expect(screen.getByRole('button', { name: /Hapus kunci API/ })).toBeTruthy();
   });
 
@@ -188,6 +191,7 @@ describe('APIKeyCard (FE-17: kunci dicabut sadar status)', () => {
     renderKartu(buatKunci({ enabled: false, revoked_at: '2026-12-01T00:00:00Z' }));
     expect(screen.getByText('Dicabut')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Rotasi kunci API/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Konfigurasi cakupan model/ })).toBeNull();
   });
 
   it('kunci nonaktif biasa tetap menawarkan Aktifkan & Rotasi', () => {
@@ -195,5 +199,8 @@ describe('APIKeyCard (FE-17: kunci dicabut sadar status)', () => {
     expect(screen.queryByText('Dicabut')).toBeNull();
     expect(screen.getByRole('button', { name: /Aktifkan kunci API/ })).toBeTruthy();
     expect(screen.getByRole('button', { name: /Rotasi kunci API/ })).toBeTruthy();
+    // Kontrol positif pasangan asersi negatif di atas: tombol cakupan
+    // tetap hadir pada kunci hidup (nonaktif biasa).
+    expect(screen.getByRole('button', { name: /Konfigurasi cakupan model/ })).toBeInTheDocument();
   });
 });

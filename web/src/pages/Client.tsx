@@ -1133,12 +1133,12 @@ export const Client: React.FC = () => {
                   onChange={(e) => setTambahModelsRead(e.target.checked)}
                   label={
                     <span className="text-xs text-text-secondary">
-                      Tambahkan scope <code>models:read</code> (bawaan: hanya <code>inference</code>)
+                      Tambahkan cakupan <code>models:read</code> (bawaan: hanya <code>inference</code>)
                     </span>
                   }
                 />
                 <p className="text-[11px] text-text-muted">
-                  Kunci baru dibuat khusus untuk perangkat ini dengan scope bawaan{' '}
+                  Kunci baru dibuat khusus untuk perangkat ini dengan cakupan bawaan{' '}
                   <code>inference</code>. Nilai mentahnya hanya tampil satu kali — paket penyiapan di
                   bawah langsung memakainya selama halaman ini terbuka.
                 </p>
