@@ -152,7 +152,7 @@ describe('B-1677 putaran 2: sisa kosakata satu keluarga diselaraskan (tinjauan N
   it('aria-label memakai "penyedia" pada kartu penyedia dan filter permintaan', () => {
     const kartu = baca('components/providers/ProviderCard.tsx');
     expect(kartu).toContain('Buka pengaturan penyedia ');
-    expect(kartu).toContain('Salin Base URL penyedia ');
+    expect(kartu).toContain('Salin URL Dasar penyedia ');
     expect(kartu).toContain('Kelola model dan akun penyedia ');
     const filter = baca('components/requests/RequestFilterBar.tsx');
     expect(filter).toContain('aria-label="Filter berdasarkan penyedia upstream"');

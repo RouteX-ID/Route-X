@@ -219,7 +219,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
       const ok = await confirmModal({
         title: 'Ganti Preset?',
         message:
-          'Beralih preset akan menimpa isian formulir saat ini (nama, base URL, dan kredensial yang belum disimpan). Lanjutkan?',
+          'Beralih preset akan menimpa isian formulir saat ini (nama, URL Dasar, dan kredensial yang belum disimpan). Lanjutkan?',
         confirmText: 'Ya, Ganti Preset',
         cancelText: 'Batal',
       });

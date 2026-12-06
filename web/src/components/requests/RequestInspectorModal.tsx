@@ -266,7 +266,7 @@ export const RequestInspectorModal: React.FC<RequestInspectorModalProps> = ({
             <span className="text-xs font-medium text-text-muted">Status HTTP</span>
             <div className="mt-1 flex items-center gap-1.5">
               {/* P-03: badge di bawah memuat angkanya; titik hanya
-                  membawa kata kelas (PERINGATAN/OK/ERR) — angka tidak lagi
+                  membawa kata kelas (PERINGATAN/OK/GALAT) — angka tidak lagi
                   tampil dua kali dalam sel Status HTTP. */}
               <StatusDot
                 status={getHttpStatusDotVariant(request.status_code)}
@@ -541,7 +541,7 @@ export const RequestInspectorModal: React.FC<RequestInspectorModalProps> = ({
                 <div className="flex items-start gap-2.5 p-4 rounded-inner bg-bg-surface-2/40 border border-border text-xs text-text-secondary">
                   <Info className="w-4 h-4 text-text-muted shrink-0 mt-px" aria-hidden="true" />
                   <p>
-                    Header tidak disimpan untuk request ini. Header
+                    Header tidak disimpan untuk permintaan ini. Header
                     permintaan dan respons tersimpan bersama payload —
                     header kredensial selalu disaring sebelum disimpan —
                     jadi tanpa payload tersimpan tidak ada header yang
@@ -558,7 +558,7 @@ export const RequestInspectorModal: React.FC<RequestInspectorModalProps> = ({
                       </pre>
                     ) : (
                       <p className="text-xs text-text-muted">
-                        Header permintaan tidak disimpan untuk request ini.
+                        Header permintaan tidak disimpan untuk permintaan ini.
                       </p>
                     )}
                   </div>
@@ -570,7 +570,7 @@ export const RequestInspectorModal: React.FC<RequestInspectorModalProps> = ({
                       </pre>
                     ) : (
                       <p className="text-xs text-text-muted">
-                        Header respons tidak disimpan untuk request ini.
+                        Header respons tidak disimpan untuk permintaan ini.
                       </p>
                     )}
                   </div>
@@ -646,13 +646,13 @@ export const RequestInspectorModal: React.FC<RequestInspectorModalProps> = ({
                   body-nya dibaca gateway; payload permintaan ini tidak ada
                   — kemungkinan permintaan ditolak sebelum body dibaca
                   (kunci tidak sah, batas laju, atau body tidak sah),
-                  atau payloadnya sudah terhapus oleh retensi yang masa
+                  atau payload-nya sudah terhapus oleh retensi yang masa
                   simpannya lebih pendek daripada log permintaan.
                 </p>
               </div>
             ) : (
               <p className="text-xs text-text-muted italic">
-                Payload tidak tersedia untuk request ini.
+                Payload tidak tersedia untuk permintaan ini.
               </p>
             )}
           </div>

@@ -124,7 +124,7 @@ const extractPromptText = (body: unknown): string => {
 export const getStatusClassLabel = (code: number): string => {
   if (code >= 200 && code < 300) return 'OK';
   if (code >= 400 && code < 500) return 'PERINGATAN';
-  if (code >= 500) return 'ERR';
+  if (code >= 500) return 'GALAT';
   return '';
 };
 

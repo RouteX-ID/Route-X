@@ -121,7 +121,7 @@ describe('Requests — status muat inspector saat fetch ditahan (B-612)', () => 
     // Jendela dalam-penerbangan: belum satu pun data terukur.
     expect(screen.getAllByText('Memuat…').length).toBe(2);
     expect(screen.queryByText('Tidak ada rekaman event sekunder.')).not.toBeInTheDocument();
-    expect(screen.queryByText('Payload tidak tersedia untuk request ini.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Payload tidak tersedia untuk permintaan ini.')).not.toBeInTheDocument();
 
     // Lepas promise: events kosong sah + payload ada → klaim kosong
     // timeline tampil, "Memuat…" hilang.

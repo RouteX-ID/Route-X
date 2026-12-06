@@ -28,9 +28,12 @@ describe('Sapuan bahasa (sumber)', () => {
 
   it('B-1761c: teks bantuan kunci API memakai "awalan" dan "hash"', () => {
     const s = baca('components/apikeys/CreateAPIKeyDrawer.tsx');
-    expect(s).toContain('diawali awalan');
+    // Ronde 2 PR #57: "diawali awalan" adalah pleonasme (mengulang
+    // kata dasar yang sama) — kalimatnya "akan memakai awalan".
+    expect(s).toContain('akan memakai awalan');
     expect(s).toContain('menggunakan hash HMAC-SHA256');
     expect(s).not.toContain('diawali prefix');
+    expect(s).not.toContain('diawali awalan');
     expect(s).not.toContain('menggunakan hashing');
   });
 
@@ -42,17 +45,44 @@ describe('Sapuan bahasa (sumber)', () => {
     expect(s).not.toContain('Egress Proxy)');
   });
 
+  it('Ronde 2 PR #57: pesan galat & konfirmasi Penyedia memakai "URL Dasar"', () => {
+    // Label input "URL Dasar" tanpa pesan galat yang selaras
+    // ("Base URL ...") membuat pengguna melihat dua istilah untuk
+    // satu field yang sama — pesan validasi, label tab pengaturan,
+    // dan pesan konfirmasi pergantian preset diselaraskan.
+    for (const rel of [
+      'components/providers/providerMatching.ts',
+      'components/providers/SettingsTab.tsx',
+    ]) {
+      const s = baca(rel);
+      expect(s).toContain('URL Dasar endpoint wajib diisi.');
+      expect(s).toContain('URL Dasar harus diawali http:// atau https://.');
+      expect(s).not.toContain('Base URL endpoint wajib diisi.');
+      expect(s).not.toContain('Base URL harus diawali');
+    }
+    expect(baca('components/providers/SettingsTab.tsx')).toContain('>URL Dasar Endpoint</label>');
+    expect(baca('components/providers/CreateProviderModal.tsx')).toContain(
+      '(nama, URL Dasar, dan kredensial yang belum disimpan)',
+    );
+    expect(baca('components/providers/ProviderCard.tsx')).toContain('Salin URL Dasar penyedia ');
+  });
+
   it('B-1773: kata kelas 4xx "PERINGATAN" + pemberitahuan payload berbahasa "permintaan"', () => {
     const u = baca('components/requests/utils.ts');
     expect(u).toContain("return 'PERINGATAN';");
     expect(u).not.toContain("return 'WARN';");
+    // Ronde 2 PR #57: kelas 5xx diselaraskan dari 'ERR' ke 'GALAT'
+    // agar pasangan 4xx/5xx berbahasa konsisten.
+    expect(u).toContain("return 'GALAT';");
+    expect(u).not.toContain("return 'ERR';");
     const m = baca('components/requests/RequestInspectorModal.tsx');
     expect(m).toContain('Payload permintaan tidak disimpan untuk permintaan ini.');
     expect(m).not.toContain('Payload request tidak disimpan');
     // Kata "event" dipertahankan oleh keputusan Arpay 29 Nov 2026 —
     // klaim kosong linimasa di spec fase 27 TIDAK ikut diubah.
-    expect(baca('components/requests/RequestInspectorModal.fase27.spec.tsx')).toContain(
-      'Tidak ada rekaman event sekunder.',
-    );
+    // Ronde 2 PR #57: pengunci memeriksa berkas produksi (m) secara
+    // langsung, bukan berkas spec lain — teks itu dirender di
+    // RequestInspectorModal.tsx:451.
+    expect(m).toContain('Tidak ada rekaman event sekunder.');
   });
 });
