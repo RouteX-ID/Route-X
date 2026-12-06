@@ -1204,7 +1204,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
               aria-label={showAdvanced ? 'Sembunyikan Pengaturan Lanjutan' : 'Tampilkan Pengaturan Lanjutan'}
               aria-expanded={showAdvanced}
             >
-              {showAdvanced ? <ChevronUp className="w-3.5 h-3.5 text-accent-text" aria-hidden="true" /> : <ChevronDown className="w-3.5 h-3.5 text-accent-text" aria-hidden="true" />}
+              {showAdvanced ? <ChevronUp className="w-3.5 h-3.5 shrink-0 text-accent-text" aria-hidden="true" /> : <ChevronDown className="w-3.5 h-3.5 shrink-0 text-accent-text" aria-hidden="true" />}
               <span>{showAdvanced ? 'Sembunyikan Pengaturan Lanjutan' : 'Pengaturan Lanjutan (ID Unik, Base URL, Egress Proxy)'}</span>
             </button>
             {showAdvanced && (

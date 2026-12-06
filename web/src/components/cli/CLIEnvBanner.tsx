@@ -81,7 +81,7 @@ export const CLIEnvBanner: React.FC<CLIEnvBannerProps> = ({
               variant="ghost"
               size="sm"
               onClick={onOpenExportModal}
-              className="text-xs h-7 gap-1 text-text-muted hover:text-white"
+              className="text-xs gap-1 text-text-muted hover:text-white"
             >
               <ExternalLink className="w-3.5 h-3.5 shrink-0" />
               Lihat Skrip Penuh
@@ -104,7 +104,7 @@ export const CLIEnvBanner: React.FC<CLIEnvBannerProps> = ({
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-7 px-2 text-xs gap-1 text-text-muted hover:text-white"
+                className="px-2 text-xs gap-1 text-text-muted hover:text-white"
                 onClick={() => onCopy('source ~/.routex/cli-env.sh', 'global-source')}
               >
                 {copiedKey === 'global-source' ? (

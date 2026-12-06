@@ -43,6 +43,51 @@ function tombolTrigger(): HTMLElement {
   return tombol!;
 }
 
+describe('B-1772 (render): triggerClassName menimpa min-h varian ringkas lewat twMerge', () => {
+  it('compact + triggerClassName 44/32px: pemicu berlantai 44px ponsel, tanpa min-h-[32px] telanjang', () => {
+    // Ronde 2 PR #56 temuan #1: prop publik triggerClassName
+    // bergantung pada urutan cn(...) (twMerge) agar min-h-[44px]
+    // sm:min-h-[32px] menimpa min-h-[32px] milik variant="compact".
+    // Uji sumber saja tidak membuktikannya — uji render ini membaca
+    // kelas pemicu yang sebenarnya dirender.
+    aturLebarJendela(1280);
+    render(
+      <Select
+        options={OPSI}
+        value=""
+        onChange={vi.fn()}
+        placeholder="Pilih Jalur"
+        label="Jalur"
+        variant="compact"
+        triggerClassName="min-h-[44px] sm:min-h-[32px]"
+      />,
+    );
+    const tombol = tombolTrigger();
+    // Bandingkan per token kelas — 'sm:min-h-[32px]' mengandung
+    // substring 'min-h-[32px]', jadi toContain mentah tidak bisa
+    // membedakan keduanya.
+    const kelas = tombol.className.split(/\s+/);
+    expect(kelas).toContain('min-h-[44px]');
+    expect(kelas).toContain('sm:min-h-[32px]');
+    expect(kelas).not.toContain('min-h-[32px]');
+  });
+
+  it('compact tanpa triggerClassName: pemicu tetap berlantai 32px', () => {
+    aturLebarJendela(1280);
+    render(
+      <Select
+        options={OPSI}
+        value=""
+        onChange={vi.fn()}
+        placeholder="Pilih Jalur"
+        label="Jalur"
+        variant="compact"
+      />,
+    );
+    expect(tombolTrigger().className).toContain('min-h-[32px]');
+  });
+});
+
 function renderSelectMobile(onChange = vi.fn()) {
   aturLebarJendela(375);
   const hasil = render(

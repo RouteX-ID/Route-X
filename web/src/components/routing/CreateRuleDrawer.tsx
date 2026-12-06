@@ -457,7 +457,7 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
               type="button"
               onClick={() => setShowAdvanced((prev) => !prev)}
               aria-expanded={showAdvanced}
-              className="flex items-center justify-between w-full py-1.5 px-2 text-xs font-semibold text-text-secondary hover:text-white rounded-lg hover:bg-bg-surface-2 transition-colors cursor-pointer"
+              className="flex items-center justify-between w-full py-1.5 px-2 text-xs font-semibold text-text-secondary hover:text-white rounded-lg hover:bg-bg-surface-2 transition-colors cursor-pointer min-h-[44px] sm:min-h-[38px]"
             >
               <span className="flex items-center gap-1.5">
                 <Settings className="w-3.5 h-3.5 shrink-0 text-text-muted" aria-hidden="true" />

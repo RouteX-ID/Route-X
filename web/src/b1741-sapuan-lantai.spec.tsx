@@ -83,6 +83,26 @@ describe('Sapuan lantai sentuh & ikon (sumber)', () => {
 
   it('B-1774: EmptyState mengikuti ritme padding panel', () => {
     const s = baca('components/common/EmptyState.tsx');
-    expect(s).toContain('bodyClassName="px-3 py-6 sm:px-5 text-center"');
+    // Ronde 2 PR #56: sm:py-6 eksplisit — tanpa itu sm:p-5 bawaan
+    // Card menimpa py-6 di desktop (vertikal 20px, bukan 24px
+    // seperti yang diklaim Penyimpangan Sadar #4).
+    expect(s).toContain('bodyClassName="px-3 py-6 sm:px-5 sm:py-6 text-center"');
+  });
+
+  it('Ronde 2 PR #56: empat perbaikan lantai/ikon temuan Neon', () => {
+    // CreateRuleDrawer: tombol akordeon Pengaturan Lanjutan
+    // berlantai eksplisit (sebelumnya py-1.5 tanpa min-h, 28px).
+    expect(baca('components/routing/CreateRuleDrawer.tsx')).toContain(
+      'min-h-[44px] sm:min-h-[38px]"',
+    );
+    // CreateProviderModal: ikon disclosure tidak menyusut.
+    expect(baca('components/providers/CreateProviderModal.tsx')).toContain(
+      'ChevronUp className="w-3.5 h-3.5 shrink-0 text-accent-text"',
+    );
+    // InfoBanner: tombol Detail tidak melar setinggi isi detail.
+    expect(baca('components/common/InfoBanner.tsx')).toContain('shrink-0 self-start inline-flex');
+    // CLIEnvBanner: h-7 kontradiktif dengan min-h Button size sm
+    // dibuang dari kedua tombol.
+    expect(baca('components/cli/CLIEnvBanner.tsx')).not.toContain('h-7');
   });
 });
