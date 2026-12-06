@@ -361,9 +361,18 @@ export const Client: React.FC = () => {
   };
 
   const rawDipakai = kunciTerpilih?.raw || '';
-  const kunciAktif = useMemo(() => keys.filter((k) => k.enabled), [keys]);
+  const kunciAktif = useMemo(() => keys.filter((k) => statusKlien(k) === 'Aktif'), [keys]);
 
-  const perintahSatuBaris = `export ANTHROPIC_BASE_URL="${publicBaseURL}"\nexport OPENAI_API_BASE="${publicBaseURL}/v1"\nexport ROUTEX_API_KEY="${rawDipakai || '<KUNCI_API_ROUTEX>'}"`;
+  // B-1747: Ekspor Cepat memakai variabel yang benar-benar dibaca
+  // perkakas (ANTHROPIC_API_KEY / OPENAI_API_KEY) — variabel lama
+  // ROUTEX_API_KEY tidak dibaca perkakas mana pun. Satu-satunya
+  // sumber perintah: blok tampilan merender konstanta ini juga,
+  // agar yang terlihat selalu sama dengan yang disalin.
+  // Ronde 2 PR #55 temuan #7: OPENAI_BASE_URL ikut diekspor —
+  // dibaca Qwen Code (tools.go:188), SDK resmi OpenAI, dan
+  // QuickStartGuide; OPENAI_API_BASE saja tidak cukup untuk
+  // perkakas-perkakas itu.
+  const perintahSatuBaris = `export ANTHROPIC_BASE_URL="${publicBaseURL}"\nexport ANTHROPIC_API_KEY="${rawDipakai || '<KUNCI_API_ROUTEX>'}"\nexport OPENAI_API_BASE="${publicBaseURL}/v1"\nexport OPENAI_BASE_URL="${publicBaseURL}/v1"\nexport OPENAI_API_KEY="${rawDipakai || '<KUNCI_API_ROUTEX>'}"`;
 
   // Pemilik: petakan owner_user_id ke pengguna; id kosong ATAU tak
   // ditemukan di daftar pengguna = kelompok "Tanpa Pemilik" (jujur,
@@ -415,9 +424,17 @@ export const Client: React.FC = () => {
   // --- Aksi kartu: Paket Penyiapan membuka lipatan wizard dan memilih
   // kunci itu sebagai kunci lama (alur B-1639 utuh).
   const bukaPaketSetup = (k: APIKey) => {
+    // B-1746: paket penyiapan hanya bermakna untuk kunci Aktif —
+    // kunci Nonaktif tidak ada di opsi Select (kunciAktif = enabled)
+    // sehingga memilihnya menampilkan fallback UUID mentah, dan
+    // kunci Kedaluwarsa sudah mati walau masih enabled.
+    if (statusKlien(k) !== 'Aktif') return;
     setWizardTerbuka(true);
     setModeKunci('lama');
     pilihKunciLama(k.id);
+    setTimeout(() => {
+      document.getElementById('wizard-klien')?.scrollIntoView({ behavior: 'smooth' });
+    }, 50);
   };
 
   // --- Aksi kartu: Cabut = DELETE permanen (satu-satunya aksi
@@ -482,16 +499,59 @@ export const Client: React.FC = () => {
       if (!ok) return;
       const res = await api.apiKeys.rotate(k.id);
       const raw = res.raw_key || '';
+      // Ronde 2 PR #55 temuan #6: segarkan daftar DULU sebelum
+      // wizard dibuka — id kunci baru harus sudah ada di keys /
+      // kunciAktif saat Select dirender, bukan sesudahnya. Bila
+      // penyegaran gagal (segar null), sisipkan kunci baru ke
+      // daftar lokal agar wizard tidak jatuh ke fallback.
+      const segar = await muatDaftarKunci();
+      if (!segar && res.key) {
+        setKeys((sebelum) => [
+          ...sebelum.filter((x) => x.id !== res.key!.id),
+          res.key!,
+        ]);
+      }
+      // Ronde 2 PR #55 temuan #4: rotasi MEMPERTAHANKAN status
+      // backend (internal/database/repo/keys/mutate.go: statusBaru
+      // diwarisi; expires_at juga) — kunci baru dari kunci
+      // Nonaktif/Kedaluwarsa mewarisi status itu dan TIDAK masuk
+      // opsi Select. Jangan pasang id-nya ke Select (jatuh ke
+      // fallback nilai tak terdaftar, persis bug B-1745): biarkan
+      // Select di placeholder, tetapi wizard tetap dibuka agar
+      // nilai mentah — yang hanya tampil sekali — tetap terlihat.
+      // Ronde 4 PR #55: arahan di pemberitahuan dibedakan menurut
+      // status yang diwarisi — kartu Kedaluwarsa TIDAK punya sakelar
+      // (bisaDisakelar hanya Aktif/Nonaktif), jadi "aktifkan dari
+      // kartunya" tidak bisa dijalankan; arahannya perpanjang/hapus
+      // tanggal kedaluwarsa lewat tombol Ubah di kartu itu.
+      const statusBaru = res.key ? statusKlien(res.key) : 'Nonaktif';
       setWizardTerbuka(true);
       setModeKunci('lama');
-      setIdKunciLama(k.id);
       setTempelRaw('');
-      setKunciTerpilih({ id: k.id, name: res.key?.name || k.name, raw });
-      toast.success(
-        `Kunci klien "${k.name}" berhasil diputar. Salin nilai barunya dari paket penyiapan di atas — nilai itu tidak tampil lagi sesudah halaman ini ditutup.`,
-        'Kunci Diputar',
-      );
-      await muatDaftarKunci();
+      setKunciTerpilih({ id: res.key?.id || '', name: res.key?.name || k.name, raw });
+      if (statusBaru === 'Aktif') {
+        // B-1745: kunci yang terpilih untuk paket penyiapan adalah
+        // kunci BARU hasil putaran (res.key.id) — memakai id kunci lama
+        // (k.id, sudah dicabut) membuat Select jatuh ke fallback nilai
+        // tak terdaftar karena kunci tercabut tidak ada di kunciAktif.
+        setIdKunciLama(res.key?.id || '');
+        toast.success(
+          `Kunci klien "${k.name}" berhasil diputar. Salin nilai barunya dari paket penyiapan di atas — nilai itu tidak tampil lagi sesudah halaman ini ditutup.`,
+          'Kunci Diputar',
+        );
+      } else if (statusBaru === 'Kedaluwarsa') {
+        setIdKunciLama('');
+        toast.warn(
+          `Kunci klien "${k.name}" berhasil diputar, tetapi kunci baru mewarisi status Kedaluwarsa dari kunci lama — perpanjang atau hapus tanggal kedaluwarsa lewat tombol Ubah di kartunya sebelum dipakai. Nilai barunya hanya tampil sekali: salin dari paket penyiapan di atas.`,
+          'Kunci Diputar (Kedaluwarsa)',
+        );
+      } else {
+        setIdKunciLama('');
+        toast.warn(
+          `Kunci klien "${k.name}" berhasil diputar, tetapi kunci baru mewarisi status ${statusBaru} dari kunci lama — aktifkan dari kartunya sebelum dipakai. Nilai barunya hanya tampil sekali: salin dari paket penyiapan di atas.`,
+          'Kunci Diputar (Tidak Aktif)',
+        );
+      }
       setTimeout(() => {
         document.getElementById('wizard-klien')?.scrollIntoView({ behavior: 'smooth' });
       }, 50);
@@ -852,15 +912,24 @@ export const Client: React.FC = () => {
         <div className="flex flex-wrap gap-2 pt-1">
           {status !== 'Dicabut' && (
             <>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="gap-1.5 min-h-[44px] sm:min-h-[36px]"
-                onClick={() => bukaPaketSetup(k)}
-              >
-                <FileCode className="w-3.5 h-3.5" />
-                Paket Penyiapan
-              </Button>
+              {/* B-1746: Paket Penyiapan hanya untuk kunci Aktif —
+                  pada Nonaktif/Kedaluwarsa tombol ini memicu fallback
+                  Select tak sah / menawarkan paket untuk kunci mati.
+                  Putar Kunci tetap tampil: rotasi mengganti rahasia
+                  (kunci lama langsung dicabut) meski statusnya
+                  DIPERTAHANKAN — kunci Nonaktif tetap Nonaktif
+                  sesudah diputar; aktifkan lagi dari kartunya. */}
+              {status === 'Aktif' && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="gap-1.5 min-h-[44px] sm:min-h-[36px]"
+                  onClick={() => bukaPaketSetup(k)}
+                >
+                  <FileCode className="w-3.5 h-3.5" />
+                  Paket Penyiapan
+                </Button>
+              )}
               <Button
                 variant="ghost"
                 size="sm"
@@ -1139,14 +1208,13 @@ export const Client: React.FC = () => {
                   Ekspor Cepat Terminal Laptop
                 </h3>
                 <p className="text-xs text-text-secondary">
-                  Jalankan perintah ini di terminal komputer/laptop Anda untuk mengarahkan semua
-                  CLI ke Route-X Gateway:
+                  Jalankan perintah ini di terminal komputer/laptop Anda untuk CLI yang membaca
+                  variabel lingkungan Anthropic/OpenAI:
                 </p>
-                <div className="flex items-center gap-2 bg-bg-surface-2 border border-border p-2 rounded-lg">
-                  <code className="text-[11px] font-mono text-accent-text flex-1 truncate select-all">
-                    export ANTHROPIC_BASE_URL="{publicBaseURL}" OPENAI_API_BASE="{publicBaseURL}/v1"{' '}
-                    ROUTEX_API_KEY="{rawDipakai || '<KUNCI_API>'}"
-                  </code>
+                <div className="flex items-start gap-2 bg-bg-surface-2 border border-border p-2 rounded-lg">
+                  <pre className="text-[11px] font-mono text-accent-text flex-1 overflow-x-auto whitespace-pre leading-relaxed select-all m-0">
+                    {perintahSatuBaris}
+                  </pre>
                   <Button
                     variant="ghost"
                     size="sm"
@@ -1161,6 +1229,33 @@ export const Client: React.FC = () => {
                     {copiedKey === 'laptop-snippet' ? 'Tersalin' : 'Salin'}
                   </Button>
                 </div>
+                {/* P1 Codex (temuan peninjau PR #55, 6 Des 2026):
+                    Codex TIDAK membaca variabel OPENAI_API_BASE —
+                    endpoint-nya diatur lewat config.toml (openai_base_url
+                    atau [model_providers.<id>] base_url + env_key).
+                    Tanpa konfigurasi itu, kunci yang diekspor di atas
+                    terkirim ke endpoint bawaan OpenAI. Peringatan ini
+                    tampil di samping perintahnya, bukan di dokumentasi
+                    terpisah, supaya tidak terlewat saat menyalin.
+                    Ronde 2: mendefinisikan [model_providers.routex]
+                    saja TIDAK mengaktifkannya — kunci akar
+                    model_provider = "routex" wajib disetel, beserta
+                    wire_api = "responses" (satu-satunya wire API yang
+                    didukung Codex; tools.go:126-129, manager.go:3360).
+                    Istilah "provider" diganti "penyedia" mengikuti
+                    kosakata proyek. */}
+                <p className="text-[11px] leading-relaxed text-amber-300/90">
+                  Perhatian untuk Codex: perintah di atas tidak cukup untuk
+                  Codex — ia tidak membaca <code className="font-mono">OPENAI_API_BASE</code>.
+                  Tanpa penyedia di <code className="font-mono">~/.codex/config.toml</code>{' '}
+                  (<code className="font-mono">model_provider = &quot;routex&quot;</code>{' '}
+                  di tingkat akar, lalu{' '}
+                  <code className="font-mono">[model_providers.routex]</code> dengan{' '}
+                  <code className="font-mono">base_url</code> ke {publicBaseURL}/v1,{' '}
+                  <code className="font-mono">env_key = &quot;OPENAI_API_KEY&quot;</code>, dan{' '}
+                  <code className="font-mono">wire_api = &quot;responses&quot;</code>),
+                  kunci ini terkirim ke endpoint bawaan OpenAI.
+                </p>
               </div>
 
               <div className="space-y-2">
@@ -1207,9 +1302,28 @@ export const Client: React.FC = () => {
                           )}
                         </div>
                         {snippet ? (
-                          <code className="block text-[11px] font-mono text-accent-text whitespace-nowrap overflow-x-auto select-all">
-                            {snippet.split('\n')[0]}
-                          </code>
+                          <>
+                            <code className="block text-[11px] font-mono text-accent-text whitespace-nowrap overflow-x-auto select-all">
+                              {snippet.split('\n')[0]}
+                            </code>
+                            {/* Ronde 2 PR #55 temuan #2: perkakas tanpa
+                                permukaan env (env_vars kosong) tetapi
+                                dengan var kunci sendiri — codex,
+                                grok-build — hanya mengekspor kuncinya;
+                                endpoint-nya hidup di berkas konfigurasi
+                                perkakas. Tanpa catatan ini, pengguna
+                                menyalin satu baris kunci dan mengira
+                                perkakas sudah terarah ke gateway,
+                                padahal kunci itu terkirim ke endpoint
+                                bawaan perkakas. */}
+                            {Object.keys(tool.env_vars || {}).length === 0 && tool.env_var_api_key && (
+                              <p className="text-[11px] leading-relaxed text-amber-300/90">
+                                Perkakas ini memakai berkas konfigurasi — arahkan ke{' '}
+                                {publicBaseURL}/v1 mengikuti dokumentasi perkakasnya; cuplikan di
+                                atas hanya mengekspor kuncinya.
+                              </p>
+                            )}
+                          </>
                         ) : (
                           <p className="text-[11px] text-text-muted">
                             Perkakas ini tidak memakai variabel lingkungan untuk diarahkan ke
@@ -1323,8 +1437,8 @@ export const Client: React.FC = () => {
                   {models.map((m) => (
                     <Checkbox
                       key={m.id}
-                      checked={modelTerpilih.includes(m.model_id)}
-                      onChange={(e) => toggleModel(m.model_id, e.target.checked)}
+                      checked={modelTerpilih.includes(m.id)}
+                      onChange={(e) => toggleModel(m.id, e.target.checked)}
                       label={<span className="text-xs text-text-secondary">{m.display_name}</span>}
                     />
                   ))}
