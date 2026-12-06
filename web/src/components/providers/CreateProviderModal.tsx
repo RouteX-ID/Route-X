@@ -757,7 +757,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
         {/* BANNER MODE 1: Add to Pool Terdeteksi */}
         {isAddToPoolMode && (
           <div className="p-3 sm:p-5 rounded-xl border border-accent/40 bg-accent/10 space-y-2">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
                 <Users className="w-4 h-4 text-accent-text shrink-0" aria-hidden="true" />
                 <span className="font-bold text-text-primary text-xs truncate" title={`Penyedia "${targetExistingProvider.display_name || targetExistingProvider.name}" Sudah Terdaftar`}>
@@ -789,14 +789,14 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
 
         {/* BANNER MODE 2: Create New (Jika ada existing provider yang cocok) */}
         {!isAddToPoolMode && targetExistingProvider && (
-          <div className="p-2.5 rounded-lg bg-bg-surface-2 border border-border flex items-center justify-between gap-2 text-xs">
+          <div className="p-3 sm:p-5 rounded-xl bg-bg-surface-2/40 border border-border flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="text-text-muted truncate" title={`Penyedia sudah ada di sistem (${targetExistingProvider.display_name || targetExistingProvider.name}).`}>
               Penyedia sudah ada di sistem ({targetExistingProvider.display_name || targetExistingProvider.name}).
             </span>
             <button
               type="button"
               onClick={switchAddToPool}
-              className="text-accent-text hover:underline font-semibold flex items-center gap-1 shrink-0 cursor-pointer min-h-[32px]"
+              className="text-accent-text hover:underline font-semibold flex items-center gap-1 shrink-0 cursor-pointer min-h-[44px] sm:min-h-[36px]"
               aria-label="Gabungkan ke pool penyedia yang sudah ada"
             >
               <RotateCcw className="w-3 h-3" aria-hidden="true" />

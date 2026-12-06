@@ -103,7 +103,7 @@ describe('B-1674: padding blok luar-grid pada permukaan bernama', () => {
     expect(s).toContain('p-4 bg-accent/10');
   });
 
-  it('CreateProviderModal: blok bernama p-4; tab auth berlantai 44px di ponsel', () => {
+  it('CreateProviderModal: blok bernama p-3 sm:p-5; tab auth berlantai 44px di ponsel', () => {
     const s = baca('components/providers/CreateProviderModal.tsx');
     // Ronde 3 PR #57 (temuan UI #1 Neon DELTA): kotak info aksen +
     // kotak lanjutan + kartu ringkas preset mengikuti baris 3
@@ -116,6 +116,16 @@ describe('B-1674: padding blok luar-grid pada permukaan bernama', () => {
     expect(s).not.toContain('mt-3 p-4 rounded-xl');
     expect(s).toContain('mt-3 p-3 sm:p-5 rounded-xl');
     expect(s).toContain('p-3 sm:p-5 rounded-xl border flex items-center justify-between');
+    // Ronde 4 PR #57 (temuan kode #1 + UI #1 Neon DELTA): BANNER MODE 2
+    // ikut selaras — p-2.5 (10px, di luar skala token) + rounded-lg +
+    // permukaan solid + tombol 32px gugur; baris header kedua banner
+    // membungkus (flex-wrap) agar judul tak terpotong di ponsel
+    // (temuan UI #2: clientWidth 107 vs scrollWidth 261).
+    expect(s).not.toContain('p-2.5 rounded-lg bg-bg-surface-2 border border-border flex items-center justify-between');
+    expect(s).toContain('p-3 sm:p-5 rounded-xl bg-bg-surface-2/40 border border-border flex flex-wrap items-center justify-between gap-2 text-xs');
+    expect(s).toContain('flex flex-wrap items-center justify-between gap-2');
+    expect(s).not.toContain('min-h-[32px]');
+    expect(s).toContain('flex items-center gap-1 shrink-0 cursor-pointer min-h-[44px] sm:min-h-[36px]');
     // Ronde 7 PR #53 (temuan UI-2 Neon ronde 3): kotak tab autentikasi
     // adalah panel konten sehingga mengikuti skala panel 12px ponsel /
     // 20px desktop (p-3 sm:p-5) — bukan p-4. Preseden: B-1706/B-1716
