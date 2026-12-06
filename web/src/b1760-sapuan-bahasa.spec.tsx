@@ -67,6 +67,33 @@ describe('Sapuan bahasa (sumber)', () => {
     expect(baca('components/providers/ProviderCard.tsx')).toContain('Salin URL Dasar penyedia ');
   });
 
+  it('Ronde 3 PR #57: toast salin + aria-label cari memakai "URL Dasar" dan "awalan"', () => {
+    // Temuan baru Neon DELTA: tooltip "Salin URL Dasar" memunculkan
+    // toast "Base URL disalin" — dua istilah untuk satu aksi.
+    expect(baca('pages/Providers.tsx')).toContain("'URL Dasar disalin'");
+    expect(baca('pages/Providers.tsx')).not.toContain('Base URL disalin');
+    // Temuan UI #3 Neon DELTA: aria-label kolom cari Kunci API
+    // masih memakai "prefix" di halaman yang sama tempat "prefix"
+    // baru diseragamkan ke "awalan".
+    expect(baca('pages/APIKeys.tsx')).toContain(
+      'aria-label="Cari kunci API berdasarkan nama atau awalan kunci"',
+    );
+    expect(baca('pages/APIKeys.tsx')).not.toContain('atau prefix kunci');
+  });
+
+  it('Ronde 3 PR #57: lantai tombol modal Penyedia (temuan UI #2 Neon DELTA)', () => {
+    const s = baca('components/providers/CreateProviderModal.tsx');
+    // Tombol disclosure Pengaturan Lanjutan 44/38px — perubahan yang
+    // sama sudah ada di PR #56 (B-1767-lantai); diterapkan identik di
+    // sini agar PR #57 konvergen sendiri, rebase sesudah #56 merge
+    // akan menyatukannya.
+    expect(s).toContain('py-1 cursor-pointer min-h-[44px] sm:min-h-[38px]');
+    expect(s).toContain('ChevronUp className="w-3.5 h-3.5 shrink-0 text-accent-text"');
+    // Tombol "+ Buat Penyedia Baru Terpisah" (terukur 32px) adalah
+    // aksi dialog → lantai kontrol utama 44px ponsel.
+    expect(s).toContain('min-h-[44px] sm:min-h-[36px] flex items-center');
+  });
+
   it('B-1773: kata kelas 4xx "PERINGATAN" + pemberitahuan payload berbahasa "permintaan"', () => {
     const u = baca('components/requests/utils.ts');
     expect(u).toContain("return 'PERINGATAN';");

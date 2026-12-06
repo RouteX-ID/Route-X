@@ -120,13 +120,13 @@ describe('APIKeys — drawer scope saat model gagal dimuat (B-445)', () => {
   // sebelumnya berlabel HANYA placeholder — tanpa nama aksesibel.
   // Pola kolom cari yang sudah hidup (RequestFilterBar, ModelsTab):
   // aria-label deskriptif pada kontrolnya.
-  it('kolom cari kunci bernama "Cari kunci API berdasarkan nama atau prefix kunci" (B-906)', async () => {
+  it('kolom cari kunci bernama "Cari kunci API berdasarkan nama atau awalan kunci" (B-906)', async () => {
     mockModelsList.mockResolvedValue({ items: [] });
     renderHalaman();
 
     expect(
       await screen.findByRole('textbox', {
-        name: 'Cari kunci API berdasarkan nama atau prefix kunci',
+        name: 'Cari kunci API berdasarkan nama atau awalan kunci',
       }),
     ).toBeInTheDocument();
   });

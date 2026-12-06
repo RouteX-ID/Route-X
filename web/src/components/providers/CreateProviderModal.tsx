@@ -718,7 +718,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
         {/* Preset Brand Banner */}
         {currentPreset && (
           <div
-            className="p-3 rounded-xl border flex items-center justify-between gap-3 shadow-inner"
+            className="p-3 sm:p-5 rounded-xl border flex items-center justify-between gap-3 shadow-inner"
             style={{
               backgroundColor: currentPreset.bgColor,
               borderColor: currentPreset.borderColor,
@@ -756,7 +756,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
 
         {/* BANNER MODE 1: Add to Pool Terdeteksi */}
         {isAddToPoolMode && (
-          <div className="p-4 rounded-xl border border-accent/40 bg-accent/10 space-y-2">
+          <div className="p-3 sm:p-5 rounded-xl border border-accent/40 bg-accent/10 space-y-2">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
                 <Users className="w-4 h-4 text-accent-text shrink-0" aria-hidden="true" />
@@ -767,7 +767,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
               <button
                 type="button"
                 onClick={switchToCreateNew}
-                className="text-[11px] text-accent-text hover:underline font-medium shrink-0 cursor-pointer min-h-[32px] flex items-center"
+                className="text-[11px] text-accent-text hover:underline font-medium shrink-0 cursor-pointer min-h-[44px] sm:min-h-[36px] flex items-center"
                 title="Buat entitas penyedia baru terpisah di luar pool ini"
                 aria-label="Buat entitas penyedia baru terpisah"
               >
@@ -1208,7 +1208,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
               <span>{showAdvanced ? 'Sembunyikan Pengaturan Lanjutan' : 'Pengaturan Lanjutan (ID Unik, URL Dasar, Proksi Egress)'}</span>
             </button>
             {showAdvanced && (
-              <div className="mt-3 p-4 rounded-xl border border-border/80 bg-bg-surface-2/40 space-y-3">
+              <div className="mt-3 p-3 sm:p-5 rounded-xl border border-border/80 bg-bg-surface-2/40 space-y-3">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5" htmlFor="adv-provider-name">ID Unik *</label>

@@ -239,7 +239,8 @@ describe('B-1193: kata "clipboard" dibuang dari 18 situs salin (K-03)', () => {
     expect(src).not.toContain('Gagal menyalin ke clipboard: ');
     expect(src).not.toContain('Base URL disalin ke clipboard');
     expect(src).toContain('Gagal menyalin: ');
-    expect(src).toContain("'Base URL disalin'");
+    expect(src).toContain("'URL Dasar disalin'");
+    expect(src).not.toContain('Base URL disalin');
   });
 });
 
