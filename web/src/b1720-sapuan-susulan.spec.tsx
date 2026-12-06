@@ -92,8 +92,11 @@ describe('B-1708-A1: 4 field SettingsTab berlantai formulir', () => {
 });
 
 describe('B-1708-A2: 2 input CreateRuleDrawer berlantai formulir', () => {
-  it('tepat 6 kemunculan pola lantai (nama, deskripsi + 4 Pengaturan Lanjutan, ronde 1 Neon)', () => {
-    expect(hitung(baca('components/routing/CreateRuleDrawer.tsx'), POLA_LANTAI)).toBe(6);
+  it('tepat 7 kemunculan pola lantai (nama, deskripsi + 4 Pengaturan Lanjutan + tombol akordeon, ronde 3 PR #56)', () => {
+    // Ronde 3 PR #56 temuan #3: tombol akordeon "Pengaturan
+    // Lanjutan" ikut berlantai 44/38px (sebelumnya py-1.5 tanpa
+    // min-h, terukur 28px) — kemunculan ke-7 pola lantai di berkas.
+    expect(hitung(baca('components/routing/CreateRuleDrawer.tsx'), POLA_LANTAI)).toBe(7);
   });
 });
 
