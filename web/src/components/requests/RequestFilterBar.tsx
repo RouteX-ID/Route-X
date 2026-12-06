@@ -195,6 +195,7 @@ export const RequestFilterBar: React.FC<RequestFilterBarProps> = ({
             <div className="flex-1 min-w-0">
               <Select
                 variant="compact"
+                triggerClassName="min-h-[44px] sm:min-h-[32px]"
                 value={providerFilter}
                 onChange={onProviderFilterChange}
                 options={[
@@ -225,6 +226,7 @@ export const RequestFilterBar: React.FC<RequestFilterBarProps> = ({
           <div className="min-w-[170px]">
             <Select
               variant="compact"
+              triggerClassName="min-h-[44px] sm:min-h-[32px]"
               value={statusFilter}
               onChange={onStatusFilterChange}
               options={STATUS_OPTIONS}
@@ -241,6 +243,7 @@ export const RequestFilterBar: React.FC<RequestFilterBarProps> = ({
             <div className="flex-1 min-w-0">
               <Select
                 variant="compact"
+                triggerClassName="min-h-[44px] sm:min-h-[32px]"
                 value={timeRangeFilter}
                 onChange={onTimeRangeFilterChange}
                 options={TIME_RANGES}

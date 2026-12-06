@@ -69,10 +69,16 @@ describe('Sapuan lantai sentuh & ikon (sumber)', () => {
     expect(s).not.toContain('min-h-[28px]');
   });
 
-  it('B-1772: pemicu Select varian ringkas 44px di ponsel, 32px di desktop', () => {
+  it('B-1772: pemicu Filter Lanjutan Permintaan 44px di ponsel, 32px di desktop', () => {
+    // Perbaikan TERTARGET, bukan varian bersama: pemicu Select
+    // ringkas di tempat lain (mis. CLIFilterToolbar, terkunci 32px
+    // sebagai kelas padat) TIDAK ikut naik — hanya ketiga pemicu
+    // Filter Lanjutan di RequestFilterBar yang diukur Neon.
+    const r = baca('components/requests/RequestFilterBar.tsx');
+    expect(r.split('triggerClassName="min-h-[44px] sm:min-h-[32px]"').length - 1).toBe(3);
     const s = baca('components/common/Select.tsx');
-    expect(s).toContain("rounded-nav min-h-[44px] sm:min-h-[32px]");
-    expect(s).not.toContain("rounded-nav min-h-[32px]");
+    expect(s).toContain('triggerClassName?: string');
+    expect(s).toContain("rounded-nav min-h-[32px]");
   });
 
   it('B-1774: EmptyState mengikuti ritme padding panel', () => {
