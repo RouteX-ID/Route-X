@@ -267,6 +267,67 @@ describe('B-1640 (render): daftar klien terkelompok per pemilik', () => {
     expect(vi.mocked(api.apiKeys.update)).not.toHaveBeenCalled();
   });
 
+  it('FE-18: setAllowed gagal sesudah update sukses → Simpan ulang tidak mengulang update', async () => {
+    vi.mocked(api.apiKeys.setAllowed).mockRejectedValueOnce(new Error('jaringan putus'));
+    render(<Client />);
+    const kartu = (await screen.findByText('Laptop Pemilik')).closest('article');
+    expect(kartu).not.toBeNull();
+    fireEvent.click(within(kartu as HTMLElement).getByRole('button', { name: /Ubah/ }));
+
+    // Ubah metadata (RPM) DAN scope (lepas centang model) supaya kedua
+    // panggilan berjalan dalam satu Simpan.
+    const isianRpm = await screen.findByLabelText(/Batas RPM/);
+    fireEvent.change(isianRpm, { target: { value: '120' } });
+    const kotakModel = await screen.findByRole('checkbox', { name: /Model Uji/ });
+    await waitFor(() => expect(kotakModel).toBeChecked());
+    fireEvent.click(kotakModel);
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan Perubahan' }));
+
+    // update sukses, setAllowed gagal → modal tetap terbuka.
+    await waitFor(() => {
+      expect(vi.mocked(api.apiKeys.setAllowed)).toHaveBeenCalledTimes(1);
+    });
+    expect(vi.mocked(api.apiKeys.update)).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: 'Simpan Perubahan' })).toBeInTheDocument();
+
+    // Simpan ulang: potret metadata sudah maju, jadi update TIDAK
+    // terpanggil lagi (di backend nyata pengulangan itu ditolak
+    // 400 no_changes); hanya setAllowed yang dicoba ulang.
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan Perubahan' }));
+    await waitFor(() => {
+      expect(vi.mocked(api.apiKeys.setAllowed)).toHaveBeenCalledTimes(2);
+    });
+    expect(vi.mocked(api.apiKeys.update)).toHaveBeenCalledTimes(1);
+  });
+
+  it('FE-18 ronde 3: setAllowed gagal sesudah update sukses → daftar disegarkan + modal tetap terbuka', async () => {
+    vi.mocked(api.apiKeys.setAllowed).mockRejectedValueOnce(new Error('jaringan putus'));
+    render(<Client />);
+    const kartu = (await screen.findByText('Laptop Pemilik')).closest('article');
+    expect(kartu).not.toBeNull();
+    const muatAwal = vi.mocked(api.apiKeys.listAll).mock.calls.length;
+    fireEvent.click(within(kartu as HTMLElement).getByRole('button', { name: /Ubah/ }));
+
+    const isianRpm = await screen.findByLabelText(/Batas RPM/);
+    fireEvent.change(isianRpm, { target: { value: '120' } });
+    const kotakModel = await screen.findByRole('checkbox', { name: /Model Uji/ });
+    await waitFor(() => expect(kotakModel).toBeChecked());
+    fireEvent.click(kotakModel);
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan Perubahan' }));
+
+    // update tersimpan di server, setAllowed gagal: daftar di belakang
+    // modal wajib disegarkan (metadata baru sudah tersimpan) dan modal
+    // tetap terbuka supaya operator bisa mencoba lagi / membatalkan
+    // dengan keadaan yang sinkron.
+    await waitFor(() => {
+      expect(vi.mocked(api.apiKeys.setAllowed)).toHaveBeenCalledTimes(1);
+    });
+    await waitFor(() => {
+      expect(vi.mocked(api.apiKeys.listAll).mock.calls.length).toBeGreaterThan(muatAwal);
+    });
+    expect(screen.getByRole('button', { name: 'Simpan Perubahan' })).toBeInTheDocument();
+  });
+
   it('cabut: konfirmasi jujur-permanen mendahului remove', async () => {
     render(<Client />);
     const kartu = (await screen.findByText('Kunci Lepas')).closest('article');

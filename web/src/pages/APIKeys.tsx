@@ -77,7 +77,9 @@ export const APIKeys: React.FC = () => {
   // data terakhir dan meter di kartu tidak boleh tetap definitif.
   const { data: budgetsData, isError: isBudgetsError } = useQuery({
     queryKey: ['budgets'],
-    queryFn: () => api.budgets.list(),
+    // FE-38 (PR-F2): listAll agar anggaran di luar halaman pertama
+    // (bawaan server 50) tetap terpetakan ke kartunya.
+    queryFn: () => api.budgets.listAll(),
   });
   const budgetByKeyId = useMemo(() => {
     const map = new Map<
@@ -770,9 +772,11 @@ export const APIKeys: React.FC = () => {
       )}
 
       {/* Penanda daftar terpotong (sisa V-FF-28): kunci adalah daftar yang
-          dirender; model adalah sumber pilihan pada formulir kunci. */}
+          dirender; model adalah sumber pilihan pada formulir kunci;
+          anggaran adalah sumber meter pada kartu kunci (FE-38). */}
       {keysData?.terpotong && <PeringatanDaftarTerpotong sumber="kunci API" className="mb-4" />}
       {modelsData?.terpotong && <PeringatanDaftarTerpotong sumber="model (pilihan pada formulir kunci)" className="mb-4" />}
+      {budgetsData?.terpotong && <PeringatanDaftarTerpotong sumber="anggaran (meter kartu kunci)" className="mb-4" />}
 
       {/* B-558: penanda gagal-muat anggaran yang persisten (pola
           B-554). Cabang muat-awal gagal tidak melahirkan meter sama

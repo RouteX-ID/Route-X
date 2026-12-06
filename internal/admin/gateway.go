@@ -1580,8 +1580,19 @@ func (h *Handlers) toggleRateLimit(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handlers) listBudgets(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
+	// P2 Codex PR #59 (FE-38): hormati parameter limit seperti
+	// listRoutingRules — sebelumnya limit diabaikan dan selalu 50,
+	// sehingga listAll frontend (limit=200) mencapai penjaga 25
+	// halaman fetchAllPages sesudah 1.250 anggaran. Normalize() di
+	// ListBudgets membatasi ke MaxPageLimit 500.
+	limit := repo.DefaultPageLimit
+	if s := r.URL.Query().Get("limit"); s != "" {
+		if n, err := strconv.Atoi(s); err == nil && n > 0 {
+			limit = n
+		}
+	}
 	page := repo.Page{
-		Limit:  repo.DefaultPageLimit,
+		Limit:  limit,
 		Cursor: r.URL.Query().Get("cursor"),
 	}
 

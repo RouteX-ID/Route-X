@@ -70,7 +70,7 @@ vi.mock('../api/client', () => ({
       remove: vi.fn(async () => ({})),
     },
     models: { listAll: () => mockModelsList() },
-    budgets: { list: () => mockBudgetsList(), create: (data: Record<string, unknown>) => mockBudgetsCreate(data) },
+    budgets: { list: () => mockBudgetsList(), listAll: () => mockBudgetsList(), create: (data: Record<string, unknown>) => mockBudgetsCreate(data) },
   },
 }));
 
