@@ -8105,7 +8105,11 @@ func (m *Manager) GetExportScript(homeDir string) (string, error) {
 	data, err := bacaReguler(envFile)
 	if err != nil {
 		if os.IsNotExist(err) {
-			return "# Belum ada konfigurasi CLI yang diterapkan.\nPilih CLI di atas dan klik 'Terapkan ke CLI'.", nil
+			// B-1797: setiap baris pesan kosong WAJIB komentar shell
+			// (`# ...`) supaya skrip hasil salin aman dieksekusi, dan
+			// pesannya bebas konteks — tanpa rujukan tombol/halaman
+			// tertentu yang bocor ke halaman Client.
+			return "# Belum ada konfigurasi CLI yang diterapkan.\n# Terapkan konfigurasi CLI terlebih dahulu, lalu muat ulang skrip ini.", nil
 		}
 		return "", err
 	}

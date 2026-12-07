@@ -192,3 +192,50 @@ describe('ModelsTab — pengumum live hasil pencarian model (B-1003)', () => {
     expect(screen.getByText('Tidak ada model yang cocok dengan kata kunci.')).toBeInTheDocument();
   });
 });
+
+// B-1790 (sapuan backlog): input cari model tanpa min-h hanya 30px —
+// norma input-ringkas pemakai lain adalah min-h 34px.
+describe('ModelsTab — input cari memenuhi lantai 34px (B-1790)', () => {
+  it('input "Cari model upstream" memakai min-h-[34px]', () => {
+    render(
+      <ModelsTab
+        models={[MODEL]}
+        selectedProvider={PROVIDER}
+        syncingId={null}
+        testingModelId={null}
+        modelTestResults={{}}
+        handleSyncModels={vi.fn()}
+        handleTestModel={vi.fn()}
+        handleDeleteModel={vi.fn()}
+        onOpenAddModelModal={vi.fn()}
+        copyWithFeedback={vi.fn()}
+      />
+    );
+    expect(screen.getByLabelText('Cari model upstream')).toHaveClass('min-h-[34px]');
+  });
+
+  it('ikon Search terpusat vertikal (Neon R1 #63)', () => {
+    render(
+      <ModelsTab
+        models={[MODEL]}
+        selectedProvider={PROVIDER}
+        syncingId={null}
+        testingModelId={null}
+        modelTestResults={{}}
+        handleSyncModels={vi.fn()}
+        handleTestModel={vi.fn()}
+        handleDeleteModel={vi.fn()}
+        onOpenAddModelModal={vi.fn()}
+        copyWithFeedback={vi.fn()}
+      />
+    );
+    const ikon = screen
+      .getByLabelText('Cari model upstream')
+      .parentElement?.querySelector('svg');
+    expect(ikon).not.toBeNull();
+    const kelas = ikon!.getAttribute('class') ?? '';
+    expect(kelas).toContain('top-1/2');
+    expect(kelas).toContain('-translate-y-1/2');
+    expect(kelas).not.toContain('top-2');
+  });
+});

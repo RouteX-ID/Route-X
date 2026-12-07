@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { CreateAPIKeyDrawer } from './CreateAPIKeyDrawer';
 
 // Spec komponen pemakai Drawer: focus-trap-react di-mock seperti spec
@@ -108,5 +108,25 @@ describe('CreateAPIKeyDrawer (B-1601 kejujuran awalan kunci)', () => {
     // jadi teks drawer dibaca dari body, bukan wadah render.
     expect(document.body.textContent).toContain('sk_test_');
     expect(document.body.textContent).not.toContain('sk_live_');
+  });
+});
+
+// B-1805 (sapuan backlog): saluran validitas FE-21 di konsumen
+// CreateAPIKeyDrawer — hari kedaluwarsa kustom tak sah menahan submit.
+describe('CreateAPIKeyDrawer — saluran validitas hari kedaluwarsa (B-1805)', () => {
+  it('hari kustom dikosongkan → submit tertahan; diperbaiki → submit jalan', async () => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined);
+    render(<CreateAPIKeyDrawer isOpen onClose={vi.fn()} onSubmit={onSubmit} />);
+    fireEvent.change(screen.getByLabelText(/Nama Kunci Klien/), { target: { value: 'Kunci Uji' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Kustom' }));
+    const hari = screen.getByLabelText('Hari kedaluwarsa kustom');
+    fireEvent.change(hari, { target: { value: '' } });
+    expect(hari).toHaveAttribute('aria-invalid', 'true');
+    fireEvent.click(screen.getByRole('button', { name: /Hasilkan Kunci API/ }));
+    expect(onSubmit).not.toHaveBeenCalled();
+    fireEvent.change(hari, { target: { value: '45' } });
+    fireEvent.click(screen.getByRole('button', { name: /Hasilkan Kunci API/ }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+    expect(onSubmit.mock.calls[0][0].expiresAt).toBeDefined();
   });
 });

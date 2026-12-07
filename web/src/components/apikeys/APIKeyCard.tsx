@@ -456,7 +456,7 @@ export const APIKeyCard: React.FC<APIKeyCardProps> = ({
                   size="sm"
                   onClick={() => onPaketPenyiapan(apiKey)}
                   icon={<FileCode className="w-3.5 h-3.5" aria-hidden="true" />}
-                  className="flex-1 sm:flex-initial min-h-[44px] sm:min-h-0 text-xs"
+                  className="flex-1 sm:flex-initial min-h-[44px] sm:min-h-0 whitespace-nowrap text-xs"
                   aria-label={`Paket penyiapan untuk ${apiKey.name}`}
                 >
                   Paket Penyiapan

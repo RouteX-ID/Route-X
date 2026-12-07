@@ -237,3 +237,25 @@ apiKey={apiKey}
     expect(screen.getByText(/Kedaluwarsa sejak/)).toBeInTheDocument();
   });
 });
+
+// B-1801 (sapuan backlog): tombol Paket Penyiapan membungkus 2 baris
+// di ponsel — label satu baris penuh.
+describe('APIKeyCard — tombol Paket Penyiapan satu baris (B-1801)', () => {
+  it('tombol "Paket Penyiapan" memakai whitespace-nowrap', () => {
+    render(
+      <ToastProvider>
+        <APIKeyCard
+          apiKey={buatKunci({ enabled: true })}
+          onOpenAllowed={vi.fn()}
+          onRotate={vi.fn()}
+          onToggleEnabled={vi.fn()}
+          onDelete={vi.fn()}
+          onPaketPenyiapan={vi.fn()}
+        />
+      </ToastProvider>
+    );
+    expect(screen.getByRole('button', { name: /Paket penyiapan/ })).toHaveClass(
+      'whitespace-nowrap'
+    );
+  });
+});

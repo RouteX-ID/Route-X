@@ -1280,8 +1280,16 @@ func (h *Handlers) setRuleProviders(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handlers) listRateLimits(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
+	// B-1791: hormati parameter limit seperti listBudgets —
+	// sebelumnya limit diabaikan dan selalu 50.
+	limit := repo.DefaultPageLimit
+	if s := r.URL.Query().Get("limit"); s != "" {
+		if n, err := strconv.Atoi(s); err == nil && n > 0 {
+			limit = n
+		}
+	}
 	page := repo.Page{
-		Limit:  repo.DefaultPageLimit,
+		Limit:  limit,
 		Cursor: r.URL.Query().Get("cursor"),
 	}
 
@@ -2018,8 +2026,15 @@ func (h *Handlers) resetBudget(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handlers) listBans(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
+	// B-1791: hormati parameter limit seperti listBudgets.
+	limit := repo.DefaultPageLimit
+	if s := r.URL.Query().Get("limit"); s != "" {
+		if n, err := strconv.Atoi(s); err == nil && n > 0 {
+			limit = n
+		}
+	}
 	page := repo.Page{
-		Limit: repo.DefaultPageLimit,
+		Limit: limit,
 	}
 
 	items, err := h.policyRepo.ActiveBans(ctx, page)
@@ -2124,8 +2139,15 @@ func (h *Handlers) liftBan(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handlers) listContentFilters(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
+	// B-1791: hormati parameter limit seperti listBudgets.
+	limit := repo.DefaultPageLimit
+	if s := r.URL.Query().Get("limit"); s != "" {
+		if n, err := strconv.Atoi(s); err == nil && n > 0 {
+			limit = n
+		}
+	}
 	page := repo.Page{
-		Limit:  repo.DefaultPageLimit,
+		Limit:  limit,
 		Cursor: r.URL.Query().Get("cursor"),
 	}
 

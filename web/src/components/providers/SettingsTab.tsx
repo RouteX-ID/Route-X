@@ -82,6 +82,20 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
   const [galatNamaTampilan, setGalatNamaTampilan] = useState<string | null>(null);
   const [galatBaseUrl, setGalatBaseUrl] = useState<string | null>(null);
   const [galatSimpan, setGalatSimpan] = useState<string | null>(null);
+  // B-1805 (sapuan backlog): saluran validitas FE-21 — InputBilangan
+  // Prioritas/Bobot melaporkan tak-sah lewat onValidityChange. Selama
+  // himpunan ini tak kosong, simpan ditahan supaya simpan tidak memakai
+  // nilai lama selagi kolom menampilkan galat.
+  const [kolomTakSah, setKolomTakSah] = useState<ReadonlySet<string>>(new Set());
+  const catatValiditas = (nama: string) => (sah: boolean) => {
+    setKolomTakSah((prev) => {
+      if (sah === !prev.has(nama)) return prev;
+      const next = new Set(prev);
+      if (sah) next.delete(nama);
+      else next.add(nama);
+      return next;
+    });
+  };
 
   // B-987: ada preset jalur egress yang sedang dipilih (PUT
   // berjalan) — seluruh ubin preset diam (klik + keyboard) sampai
@@ -102,6 +116,12 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
         priority: selectedProvider.priority ?? 100,
         weight: selectedProvider.weight ?? 100,
       });
+      // Neon R1 PR #63: validitas + galat dari provider lama tidak
+      // boleh terbawa ke provider baru (tanpa unmount).
+      setKolomTakSah(new Set());
+      setGalatNamaTampilan(null);
+      setGalatBaseUrl(null);
+      setGalatSimpan(null);
     }
   }, [selectedProvider]);
 
@@ -134,6 +154,17 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
     setGalatBaseUrl(galatUrl);
     setGalatSimpan(null);
     if (galatNama || galatUrl) return;
+    // B-1805: tahan simpan selama ada kolom angka tak sah — kolom
+    // itu menampilkan galat tetapi nilainya tidak pernah sampai ke
+    // state, jadi menyimpan sekarang akan menulis nilai lama yang
+    // tidak lagi operator lihat.
+    if (kolomTakSah.size > 0) {
+      toast.error(
+        'Masih ada kolom angka yang tidak sah — perbaiki isian yang ditandai galat sebelum menyimpan.',
+        'Data Konfigurasi Tidak Lengkap'
+      );
+      return;
+    }
 
     setIsSavingConfig(true);
     try {
@@ -184,7 +215,11 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
     (configForm.display_name !== (selectedProvider.display_name || '') ||
       configForm.base_url !== (selectedProvider.base_url || '') ||
       configForm.priority !== (selectedProvider.priority ?? 100) ||
-      configForm.weight !== (selectedProvider.weight ?? 100));
+      configForm.weight !== (selectedProvider.weight ?? 100) ||
+      // B-1805: kolom angka tak sah tidak mengubah state form
+      // (onChange tidak dipanggil), jadi tanpa ini menutup drawer
+      // membuang suntingan tanpa konfirmasi.
+      kolomTakSah.size > 0);
   useEffect(() => {
     onKotorChange?.(formKotor);
   }, [formKotor, onKotorChange]);
@@ -237,23 +272,27 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
             <div>
               <label htmlFor="provider-settings-priority" className="block text-[11px] uppercase tracking-[0.09em] text-text-muted font-semibold mb-1.5">Prioritas Routing</label>
               <InputBilangan
+                key={`prioritas-${selectedProvider?.id}`}
                 id="provider-settings-priority"
                 ariaLabel="Prioritas Routing"
                 value={configForm.priority}
                 onChange={(n) => setConfigForm({ ...configForm, priority: n })}
                 min={0}
                 max={100000}
+                onValidityChange={catatValiditas('prioritas')}
                 className="w-full px-2.5 py-1.5 min-h-[44px] sm:min-h-[38px] text-xs bg-bg-surface border border-border rounded-lg text-text-primary font-mono outline-none focus:border-accent"
               />
             </div>
             <div>
               <label htmlFor="provider-settings-weight" className="block text-[11px] uppercase tracking-[0.09em] text-text-muted font-semibold mb-1.5">Bobot Penyeimbang Beban</label>
               <InputBilangan
+                key={`bobot-${selectedProvider?.id}`}
                 id="provider-settings-weight"
                 ariaLabel="Bobot Penyeimbang Beban"
                 value={configForm.weight}
                 onChange={(n) => setConfigForm({ ...configForm, weight: n })}
                 min={1}
+                onValidityChange={catatValiditas('bobot')}
                 className="w-full px-2.5 py-1.5 min-h-[44px] sm:min-h-[38px] text-xs bg-bg-surface border border-border rounded-lg text-text-primary font-mono outline-none focus:border-accent"
               />
             </div>

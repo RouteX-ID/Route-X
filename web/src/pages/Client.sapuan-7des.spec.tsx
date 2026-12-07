@@ -1,0 +1,55 @@
+import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+// Sapuan backlog 7 Des 2026 — pengunci statis perbaikan halaman
+// Client (tidak ada spec halaman Client; pola sensus B-1649: baca
+// sumber produksi dan kunci ejaannya, bukan render halaman penuh).
+const SUMBER = readFileSync(resolve(process.cwd(), 'src/pages/Client.tsx'), 'utf-8');
+
+describe('Client — sapuan backlog 7 Des 2026', () => {
+  it('B-1793: #wizard-klien memakai scroll-mt-20; #daftar-klien mempertahankannya', () => {
+    expect(SUMBER).toContain('<div id="wizard-klien" className="space-y-6 scroll-mt-20">');
+    expect(SUMBER).toContain(
+      '<section id="daftar-klien" aria-label="Daftar Klien" className="space-y-4 scroll-mt-20">'
+    );
+  });
+
+  it('B-1794: header Paket Penyiapan membungkus; tombol satu baris tanpa susut', () => {
+    expect(SUMBER).toContain('flex flex-wrap items-center justify-between gap-2');
+    expect(SUMBER).toContain('whitespace-nowrap shrink-0 text-text-muted hover:text-white');
+  });
+
+  it('B-1795: opsi Select kunci membawa "Terakhir dipakai" sebagai description', () => {
+    expect(SUMBER).toContain('label: `${k.name} (${k.masked_key})`,');
+    expect(SUMBER).toContain('description: `Terakhir dipakai:');
+  });
+
+  it('B-1796: penanda tempat memakai bentuk panjang di seluruh Client.tsx', () => {
+    // Bentuk pendek ditulis terbelah agar spec ini sendiri tidak
+    // mengandungnya saat disapu.
+    const pendek = '<KUNCI_API_' + 'ROUTEX>';
+    expect(SUMBER).not.toContain(pendek);
+    expect(SUMBER).toContain('<KUNCI_API_ROUTEX_ANDA>');
+  });
+
+  it('B-1799: banner Kunci Khusus Perangkat selaras padding panel (p-3 sm:p-5)', () => {
+    expect(SUMBER).toContain(
+      'bg-amber-500/10 rounded-xl p-3 sm:p-5 flex items-start gap-2'
+    );
+  });
+
+  it('B-1800: tombol Segarkan memenuhi lantai desktop 38px', () => {
+    expect(SUMBER).toContain('min-h-[44px] sm:min-h-[38px] min-w-[44px] sm:min-w-[38px]');
+  });
+
+  it('Neon R1 #63 (3): tombol Lihat Skrip Penuh tanpa kelas mati h-7', () => {
+    expect(SUMBER).not.toContain('text-xs h-7 gap-1 whitespace-nowrap shrink-0');
+  });
+
+  it('Neon R1 #63 (6): banner sumberGagal selaras p-3 sm:p-5', () => {
+    expect(SUMBER).toContain(
+      'bg-amber-500/10 rounded-xl p-3 sm:p-5 flex items-center gap-2'
+    );
+  });
+});

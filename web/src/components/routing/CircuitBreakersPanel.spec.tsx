@@ -299,6 +299,44 @@ describe('CircuitBreakersPanel — state unknown jujur (FE-20)', () => {
     expect(within(kartu).getByText('Tidak Diketahui')).toBeInTheDocument();
     expect(within(kartu).queryByText('Normal')).not.toBeInTheDocument();
   });
+  it('B-1804: breaker unknown TIDAK menampilkan tombol Pulihkan Sirkuit', () => {
+    const breakerUnknown: CircuitBreakerStatus = {
+      provider_id: 'prov-1',
+      model: 'gpt-5',
+      state: 'unknown',
+      failure_count: 0,
+    };
+    render(<CircuitBreakersPanel {...propsDasar} breakers={[breakerUnknown]} />);
+    expect(
+      screen.queryByRole('button', { name: /Pulihkan sirkuit untuk provider/ }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('B-1804: breaker open menampilkan tombol Pulihkan Sirkuit', () => {
+    const breakerOpen: CircuitBreakerStatus = {
+      provider_id: 'prov-1',
+      model: 'gpt-5',
+      state: 'open',
+      failure_count: 3,
+    };
+    render(<CircuitBreakersPanel {...propsDasar} breakers={[breakerOpen]} />);
+    expect(
+      screen.getByRole('button', { name: /Pulihkan sirkuit untuk provider/ }),
+    ).toBeInTheDocument();
+  });
+
+  it('B-1804 (Neon R1 #63): breaker half_open menampilkan tombol Pulihkan Sirkuit', () => {
+    const breakerHalfOpen: CircuitBreakerStatus = {
+      provider_id: 'prov-1',
+      model: 'gpt-5',
+      state: 'half_open',
+      failure_count: 2,
+    };
+    render(<CircuitBreakersPanel {...propsDasar} breakers={[breakerHalfOpen]} />);
+    expect(
+      screen.getByRole('button', { name: /Pulihkan sirkuit untuk provider/ }),
+    ).toBeInTheDocument();
+  });
 });
 
 describe('CircuitBreakersPanel — chip provider belum terukur (B-449)', () => {

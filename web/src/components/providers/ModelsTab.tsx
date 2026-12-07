@@ -100,14 +100,14 @@ export const ModelsTab: React.FC<ModelsTabProps> = ({
     <div className="space-y-2.5 sm:space-y-3">
       <div className="flex items-center gap-2">
         <div className="relative flex-1 min-w-0">
-          <Search className="w-3.5 h-3.5 text-text-muted absolute left-2.5 top-2" aria-hidden="true" />
+          <Search className="w-3.5 h-3.5 text-text-muted absolute left-2.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
           <input
             type="text"
             aria-label="Cari model upstream"
             placeholder="Cari model…"
             value={modelSearch}
             onChange={(e) => setModelSearch(e.target.value)}
-            className="input-ringkas w-full pl-8 pr-2 py-1.5 text-xs bg-bg-surface-2 border border-border rounded-lg text-text-primary font-mono placeholder:text-text-muted outline-none focus:border-accent"
+            className="input-ringkas w-full min-h-[34px] pl-8 pr-2 py-1.5 text-xs bg-bg-surface-2 border border-border rounded-lg text-text-primary font-mono placeholder:text-text-muted outline-none focus:border-accent"
           />
         </div>
         <Tooltip content="Tarik model dari upstream" position="top">

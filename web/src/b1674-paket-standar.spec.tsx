@@ -228,7 +228,13 @@ describe('B-1674: lantai target sentuh kontrol utama & padat', () => {
     // Aktifkan/Nonaktifkan, Rotasi, Hapus) berlantai 44px di
     // ponsel lewat kelas bersama min-h-[44px] sm:min-h-0.
     const kartuSrc = baca('components/apikeys/APIKeyCard.tsx');
-    const kartu = kartuSrc.split('min-h-[44px] sm:min-h-0 text-xs').length - 1;
+    // Sapuan backlog 7 Des 2026 (B-1801): tombol Paket Penyiapan
+    // menyisipkan whitespace-nowrap di antara token kelasnya — lantai
+    // 44px-nya tidak berubah, hanya ejaannya. Hitung kedua varian;
+    // total enam tombol aksi tetap terjaga.
+    const kartu =
+      kartuSrc.split('min-h-[44px] sm:min-h-0 text-xs').length - 1 +
+      kartuSrc.split('min-h-[44px] sm:min-h-0 whitespace-nowrap text-xs').length - 1;
     expect(kartu).toBe(6);
     const mode = s.split('text-xs px-3 min-h-[44px] sm:min-h-[36px] rounded-lg').length - 1;
     expect(mode).toBe(2);
