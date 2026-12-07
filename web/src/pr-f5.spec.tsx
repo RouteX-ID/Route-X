@@ -4,11 +4,12 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { SystemTelemetrySection } from './components/dashboard/SystemTelemetrySection';
 import { PerformanceMetricsRibbon } from './components/dashboard/PerformanceMetricsRibbon';
 import { ProviderHealthMatrix } from './components/dashboard/ProviderHealthMatrix';
+import { TrafficChart } from './components/dashboard/TrafficChart';
 import { RequestTableRow } from './components/requests/RequestTableRow';
 import { RequestCardMobile } from './components/requests/RequestCardMobile';
 import { Observability } from './pages/Observability';
 import { ToastProvider } from './context/ToastContext';
-import type { ObservabilitySummary, Provider, RequestLog, SystemOverview } from './types';
+import type { ObservabilitySummary, Provider, RequestLog, SystemOverview, TimeSeriesPoint } from './types';
 
 // Spec pengunci PR-F5 (FE-29/30/36/39, issue #49): kejujuran "nol vs
 // tidak terukur" — status mengikuti mode aktif (bukan hitungan rute),
@@ -58,6 +59,20 @@ describe('PR-F5 FE-29 — Status Tunnel mengikuti mode aktif, bukan hitungan rut
       />,
     );
     expect(screen.getByText('Beroperasi')).toBeInTheDocument();
+    expect(screen.queryByText('Perutean Langsung')).not.toBeInTheDocument();
+  });
+
+  it('mode kosong/tak dikenal (ronde 1 Neon PR #72, temuan 4) → "—", BUKAN "Beroperasi"', () => {
+    const { rerender } = render(
+      <SystemTelemetrySection overview={{ ...OVERVIEW_DASAR, egress_active_mode: '' }} />,
+    );
+    expect(screen.queryByText('Beroperasi')).not.toBeInTheDocument();
+    expect(screen.queryByText('Perutean Langsung')).not.toBeInTheDocument();
+
+    rerender(
+      <SystemTelemetrySection overview={{ ...OVERVIEW_DASAR, egress_active_mode: 'langsung' }} />,
+    );
+    expect(screen.queryByText('Beroperasi')).not.toBeInTheDocument();
     expect(screen.queryByText('Perutean Langsung')).not.toBeInTheDocument();
   });
 });
@@ -152,7 +167,7 @@ describe('PR-F5 FE-39 — TTFT 0 ms sah tampil, TTFT tak tercatat tampil penanda
     expect(screen.getByText('TTFT -')).toBeInTheDocument();
   });
 
-  it('ProviderHealthMatrix: last_latency_ms 0 → "· 0 ms" tampil; tak tercatat → tanpa akhiran', () => {
+  it('ProviderHealthMatrix: last_latency_ms 0 → TANPA akhiran (bukan latensi terukur — gerbang B-651/B-1505); terukur 12 → "· 12 ms"', () => {
     const penyedia: Provider = {
       id: 'p-1', name: 'openai-utama', display_name: 'OpenAI Utama', kind: 'openai',
       base_url: 'https://api.openai.com', enabled: true, priority: 1, weight: 100,
@@ -163,13 +178,65 @@ describe('PR-F5 FE-39 — TTFT 0 ms sah tampil, TTFT tak tercatat tampil penanda
     const { rerender } = render(
       <ProviderHealthMatrix providers={[penyedia]} onNavigate={vi.fn()} providersTerukur />,
     );
-    expect(screen.getByText(/· 0 ms/)).toBeInTheDocument();
+    // Ronde 1 Neon PR #72 (1): backend menulis LatencyMS: &0 saat probe
+    // gagal menyiapkan adapter — 0 di sini penanda belum terukur, bukan
+    // latensi sah. FE-39 butir matriks ini GUGUR oleh bukti tersebut.
+    expect(screen.queryByText(/· .* ms/)).not.toBeInTheDocument();
+
+    rerender(
+      <ProviderHealthMatrix
+        providers={[{ ...penyedia, last_latency_ms: 12 }]}
+        onNavigate={vi.fn()}
+        providersTerukur
+      />,
+    );
+    expect(screen.getByText(/· 12 ms/)).toBeInTheDocument();
 
     const { last_latency_ms: _buang, ...tanpaLatensi } = penyedia;
     rerender(
       <ProviderHealthMatrix providers={[tanpaLatensi]} onNavigate={vi.fn()} providersTerukur />,
     );
     expect(screen.queryByText(/· .* ms/)).not.toBeInTheDocument();
+  });
+});
+
+describe('PR-F5 ronde 1 Neon (3) — TrafficChart latensi null bukan 0', () => {
+  const SERI_NULL: TimeSeriesPoint[] = [
+    { timestamp: '2026-12-08T00:00:00Z', requests: 10, errors: 0, tokens: 100, cost_usd: '0.1', p50_latency_ms: null, p95_latency_ms: null },
+    { timestamp: '2026-12-08T01:00:00Z', requests: 20, errors: 0, tokens: 200, cost_usd: '0.2', p50_latency_ms: null, p95_latency_ms: null },
+  ];
+
+  it('seluruh bucket p95 null → label grafik "nilai terakhir —, puncak —"', () => {
+    render(
+      <TrafficChart
+        series={SERI_NULL}
+        metricType="latency"
+        setMetricType={vi.fn()}
+        timeWindow="24h"
+        setTimeWindow={vi.fn()}
+      />,
+    );
+    expect(
+      screen.getByRole('img', { name: /Grafik Latensi.*nilai terakhir —, puncak —/ }),
+    ).toBeInTheDocument();
+  });
+
+  it('kontrol: satu bucket terukur → nilai terakhir/puncak dari bucket terukur itu', () => {
+    render(
+      <TrafficChart
+        series={[
+          ...SERI_NULL,
+          { timestamp: '2026-12-08T02:00:00Z', requests: 30, errors: 0, tokens: 300, cost_usd: '0.3', p50_latency_ms: 40, p95_latency_ms: 80 },
+        ]}
+        metricType="latency"
+        setMetricType={vi.fn()}
+        timeWindow="24h"
+        setTimeWindow={vi.fn()}
+      />,
+    );
+    expect(
+      screen.getByRole('img', { name: /Grafik Latensi.*nilai terakhir 80, puncak 80/ }),
+    ).toBeInTheDocument();
   });
 });
 
@@ -275,5 +342,52 @@ describe('PR-F5 FE-36 — summary jendela lama tidak mencemari jendela baru', ()
     expect(screen.queryByText(/Rata-rata: 2,00 permintaan\/dtk/)).not.toBeInTheDocument();
     expect(screen.getByText('3.600')).toBeInTheDocument();
     expect(screen.queryByText('7.200')).not.toBeInTheDocument();
+  });
+
+  it('summary DAN series 1h sama-sama gagal → strip KPI "belum ada data terukur", tanpa angka basi jendela lama', async () => {
+    seriesMock.mockImplementation((_metrik: unknown, jendela: unknown) =>
+      jendela === '1h'
+        ? Promise.reject(new Error('deret 1 jam gagal'))
+        : Promise.resolve({ points: [titik(3600), titik(3600)] }),
+    );
+    render(
+      <ToastProvider>
+        <Observability />
+      </ToastProvider>,
+    );
+
+    expect(await screen.findByText(/Rata-rata: 0,08 permintaan\/dtk/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Rentang waktu 1 Jam/ }));
+
+    // Kedua sumber jendela baru gagal: summaryAktif null DAN seriesAktif
+    // kosong → kpiTerukur false; tidak ada angka jendela lama yang
+    // bertahan di strip mana pun.
+    expect(await screen.findAllByText('belum ada data terukur')).not.toHaveLength(0);
+    expect(screen.queryByText('7.200')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Rata-rata: 2,00 permintaan\/dtk/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Rata-rata: 0,08 permintaan\/dtk/)).not.toBeInTheDocument();
+  });
+
+  it('metrik Latensi + seluruh bucket p95 null → label grafik "nilai terakhir —, puncak —", BUKAN "0"', async () => {
+    seriesMock.mockImplementation(() =>
+      Promise.resolve({
+        points: [
+          { ...titik(100), p50_latency_ms: null, p95_latency_ms: null },
+          { ...titik(200), p50_latency_ms: null, p95_latency_ms: null },
+        ],
+      }),
+    );
+    render(
+      <ToastProvider>
+        <Observability />
+      </ToastProvider>,
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Metrik Latensi' }));
+
+    expect(
+      await screen.findByRole('img', { name: /Latensi.*nilai terakhir —, puncak —/ }),
+    ).toBeInTheDocument();
   });
 });

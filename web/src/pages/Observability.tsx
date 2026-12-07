@@ -71,6 +71,9 @@ type TooltipKartuObsProps = Partial<
 };
 
 function formatNilaiTooltipObs(metrik: string, value: unknown): [string, string] {
+  // Ronde 1 Neon PR #72 (3): nilai null (bucket tanpa sampel latensi)
+  // bukan 0 — Number(null) bernilai 0 dan akan mencetak "0,0 ms".
+  if (value === null || value === undefined) return ['—', LABEL_METRIK_GRAFIK[metrik] ?? metrik];
   const num = Number(value);
   if (!Number.isFinite(num)) return [String(value ?? ''), LABEL_METRIK_GRAFIK[metrik] ?? metrik];
   if (metrik === 'cost') return [formatUSD(num, 4), 'Biaya USD'];
@@ -157,6 +160,12 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
   const [metric, setMetric] = useState('requests');
   const [series, setSeries] = useState<TimeSeriesPoint[]>([]);
   const [breakdowns, setBreakdowns] = useState<BreakdownItem[]>([]);
+  // Ronde 1 Neon PR #72 (2): pola yang sama dengan summaryWindow —
+  // deret & rincian juga terikat jendelanya; tanpa ini, kegagalan ganda
+  // (summary + series) sesudah pindah rentang tetap memakai deret lama
+  // sebagai fallback lalu membaginya dengan windowSeconds baru.
+  const [seriesWindow, setSeriesWindow] = useState<string | null>(null);
+  const [breakdownsWindow, setBreakdownsWindow] = useState<string | null>(null);
   const [breakdownBy, setBreakdownBy] = useState<'provider' | 'model' | 'api_key'>('provider');
   const [summary, setSummary] = useState<ObservabilitySummary | null>(null);
   // FE-36 (PR-F5): summary wajib terikat jendelanya — tanpa ikatan ini,
@@ -232,9 +241,15 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
       ]);
 
       if (loadReqRef.current !== reqId) return;
-      if (sRes.status === 'fulfilled') setSeries(sRes.value?.points || []);
+      if (sRes.status === 'fulfilled') {
+        setSeries(sRes.value?.points || []);
+        setSeriesWindow(jendelaDiminta);
+      }
       setSeriGagal(sRes.status === 'rejected');
-      if (bRes.status === 'fulfilled') setBreakdowns(bRes.value?.items || []);
+      if (bRes.status === 'fulfilled') {
+        setBreakdowns(bRes.value?.items || []);
+        setBreakdownsWindow(jendelaDiminta);
+      }
       setRincianGagal(bRes.status === 'rejected');
       if (sumRes.status === 'fulfilled') {
         setSummary(sumRes.value);
@@ -311,16 +326,18 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
     }
   };
 
-  const totalRequestsFromSeries = series.reduce((acc, p) => acc + (p.requests || 0), 0);
-  const totalCostFromSeries = series.reduce((acc, p) => acc + (Number(p.cost_usd) || 0), 0).toFixed(4);
-  const totalTokensFromSeries = series.reduce((acc, p) => acc + (p.tokens || 0), 0);
+  const seriesAktif = seriesWindow === windowTime ? series : [];
+  const breakdownsAktif = breakdownsWindow === windowTime ? breakdowns : [];
+  const totalRequestsFromSeries = seriesAktif.reduce((acc, p) => acc + (p.requests || 0), 0);
+  const totalCostFromSeries = seriesAktif.reduce((acc, p) => acc + (Number(p.cost_usd) || 0), 0).toFixed(4);
+  const totalTokensFromSeries = seriesAktif.reduce((acc, p) => acc + (p.tokens || 0), 0);
   // FE-36 (PR-F5): summary hanya berlaku bagi jendela tempat ia
   // dimuat. Sesudah berganti rentang, summary lama diperlakukan tidak
   // ada sampai fetch jendela baru berhasil — seluruh pembaca di bawah
   // memakai summaryAktif, bukan summary mentah, supaya total satu
   // jendela tidak pernah dibagi/dilabeli sebagai jendela lain.
   const summaryAktif = summary !== null && summaryWindow === windowTime ? summary : null;
-  const errorRate = summaryAktif?.error_rate ?? (totalRequestsFromSeries > 0 ? (series.reduce((acc, p) => acc + (p.errors || 0), 0) / totalRequestsFromSeries) * 100 : 0);
+  const errorRate = summaryAktif?.error_rate ?? (totalRequestsFromSeries > 0 ? (seriesAktif.reduce((acc, p) => acc + (p.errors || 0), 0) / totalRequestsFromSeries) * 100 : 0);
 
   // B-284: strip KPI hanya boleh menampilkan angka yang benar-benar
   // terukur. Saat SEMUA sumber gagal — atau muatan pertama belum
@@ -330,7 +347,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
   // banner "Seluruh layanan observabilitas gagal". Cabang tak
   // terukur menampilkan "—" seperti sel cache B-225 di strip yang
   // sama.
-  const kpiTerukur = summaryAktif !== null || series.length > 0;
+  const kpiTerukur = summaryAktif !== null || seriesAktif.length > 0;
 
   // B-617: rasio/latensi hanya bermakna bila ADA permintaan
   // terukur — summary nol-trafik (`total_requests: 0`) bukan bukti
@@ -345,7 +362,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
   // rincian+cache-nya berhasil, disusul muat ulang gagal total,
   // meninggalkan rincian basi TANPA label karena kpiTerukur false.
   // Labelnya menempel pada ADA data tampil apa pun.
-  const dataTampilAda = kpiTerukur || breakdowns.length > 0 || cacheStats !== null;
+  const dataTampilAda = kpiTerukur || breakdownsAktif.length > 0 || cacheStats !== null;
 
   // Perhitungan Laju Permintaan rata-rata (req/s). Penyebutnya rentang jendela
   // nominal — kini jujur karena backend menghormati parameter window
@@ -362,10 +379,10 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
   // untuk sisanya — bukan jarak timestamp series (seri sparse) dan
   // bukan konstanta per-jendela yang membengkakkan angka sampai 60x
   // (audit3 V-FJ-12).
-  const bucketSec = bucketSecondsFromSeries(series, windowTime);
+  const bucketSec = bucketSecondsFromSeries(seriesAktif, windowTime);
 
   // Data series yang diperkaya untuk Recharts (mendukung laju permintaan & error rate dinamis)
-  const chartData = series.map((p) => {
+  const chartData = seriesAktif.map((p) => {
     const reqs = p.requests || 0;
     const errs = p.errors || 0;
     return {
@@ -395,8 +412,13 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
   const warnaSeriGrafik = metric === 'error_rate' ? '#F26D6D' : '#5BACE6';
 
   // W2-09: alternatif teks grafik dari data yang sudah terhitung.
+  // Ronde 1 Neon PR #72 (3): saring null SEBELUM Number — Number(null)
+  // bernilai 0 dan lolos isFinite, sehingga bucket tanpa sampel latensi
+  // dilaporkan "nilai terakhir 0, puncak 0".
   const nilaiGrafik = chartData
-    .map((p) => Number((p as unknown as Record<string, unknown>)[kunciDataGrafik]))
+    .map((p) => (p as unknown as Record<string, unknown>)[kunciDataGrafik])
+    .filter((v) => v != null)
+    .map((v) => Number(v))
     .filter((n) => Number.isFinite(n));
   const labelGrafikObs = `Grafik ${LABEL_METRIK_GRAFIK[metric] ?? metric} rentang ${labelRentangWaktu(windowTime)}: nilai terakhir ${
     nilaiGrafik.length > 0 ? formatAngka(nilaiGrafik[nilaiGrafik.length - 1]) : '—'
@@ -557,7 +579,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
                 </span>
               </div>
               <div className="mt-2 text-[11px] text-text-muted font-mono tabular-nums">
-                {summaryAktif?.error_requests ?? series.reduce((acc, p) => acc + (p.errors || 0), 0)} gagal
+                {summaryAktif?.error_requests ?? seriesAktif.reduce((acc, p) => acc + (p.errors || 0), 0)} gagal
               </div>
             </>
           ) : (
@@ -675,20 +697,20 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
             agar tinggi plot sama di semua lebar (164px @390,
             208px @≥sm); sebelumnya h-72 pt-4 tetap 288px. */}
         <div className="h-52 sm:h-64 w-full pt-1 sm:pt-2">
-          {isLoading && series.length === 0 ? (
+          {isLoading && seriesAktif.length === 0 ? (
             <div className="h-full flex items-center justify-center">
               <div className="animate-pulse flex flex-col items-center gap-2.5 text-text-muted text-xs">
                 <RefreshCw className="w-5 h-5 animate-spin text-accent-text" aria-hidden="true" />
                 <span>Memuat data telemetri…</span>
               </div>
             </div>
-          ) : keadaanMuat({ memuat: isLoading, gagal: seriGagal, jumlah: series.length }) === 'gagal' ? (
+          ) : keadaanMuat({ memuat: isLoading, gagal: seriGagal, jumlah: seriesAktif.length }) === 'gagal' ? (
             // B-397: sumber deret waktu gagal — seri kosong berarti
             // belum terukur, bukan "tidak ada data".
             <div className="h-full flex items-center justify-center text-xs text-text-muted">
               Data deret waktu belum dapat dimuat.
             </div>
-          ) : series.length === 0 ? (
+          ) : seriesAktif.length === 0 ? (
             <div className="h-full flex items-center justify-center text-xs text-text-muted">
               Tidak ada data deret waktu untuk rentang yang dipilih.
             </div>
@@ -770,7 +792,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
             </div>
           </div>
           <div className="space-y-3 pt-4">
-            {isLoading && breakdowns.length === 0 ? (
+            {isLoading && breakdownsAktif.length === 0 ? (
               <div className="space-y-3 py-2 animate-pulse">
                 {[1, 2, 3].map((i) => (
                   <div key={i} className="space-y-1.5">
@@ -782,14 +804,14 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
                   </div>
                 ))}
               </div>
-            ) : keadaanMuat({ memuat: isLoading, gagal: rincianGagal, jumlah: breakdowns.length }) === 'gagal' ? (
+            ) : keadaanMuat({ memuat: isLoading, gagal: rincianGagal, jumlah: breakdownsAktif.length }) === 'gagal' ? (
               // B-397: sumber rincian gagal — kosong berarti belum
               // terukur, bukan "belum ada data".
               <p className="text-xs text-text-muted py-6 text-center">Data rincian belum dapat dimuat.</p>
-            ) : breakdowns.length === 0 ? (
+            ) : breakdownsAktif.length === 0 ? (
               <p className="text-xs text-text-muted py-6 text-center">Belum ada data rincian untuk kategori ini.</p>
             ) : (
-              breakdowns.map((item) => {
+              breakdownsAktif.map((item) => {
                 const labelIrisan = item.name || item.id || LABEL_IRISAN_KOSONG[breakdownBy];
                 return (
                 <div key={item.id} className="space-y-1">

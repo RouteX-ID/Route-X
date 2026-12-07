@@ -240,14 +240,16 @@ export const SystemTelemetrySection: React.FC<SystemTelemetrySectionProps> = ({ 
               <span className="text-text-muted">Status Tunnel</span>
               {!overview ? (
                 <span className="font-mono text-text-secondary">—</span>
-              ) : overview.egress_active_mode !== 'DIRECT' ? (
+              ) : overview.egress_active_mode === 'PROXIES on' ? (
                 <span className="text-emerald-400 font-mono text-[11px] flex items-center gap-1 font-medium">
                   <CheckCircle2 className="w-3 h-3" /> Beroperasi
                 </span>
-              ) : (
+              ) : overview.egress_active_mode === 'DIRECT' ? (
                 <span className="text-text-muted font-mono text-[11px] flex items-center gap-1">
                   Perutean Langsung
                 </span>
+              ) : (
+                <span className="font-mono text-text-secondary">—</span>
               )}
             </div>
           </div>
