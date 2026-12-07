@@ -22,8 +22,8 @@ describe('Sapuan B-1807–B-1820', () => {
     expect(ruleProviders).not.toContain('p-2.5 rounded-lg border transition-all');
   });
 
-  it('B-1808: InputBilangan bobot memenuhi lantai sentuh (44px ponsel / 34px desktop)', () => {
-    expect(ruleProviders).toContain('py-1.5 min-h-[44px] sm:min-h-[34px]');
+  it('B-1808: InputBilangan bobot memenuhi lantai formulir (44px ponsel / 38px desktop)', () => {
+    expect(ruleProviders).toContain('py-1.5 min-h-[44px] sm:min-h-[38px]');
   });
 
   it('B-1809: label Checkbox "Pilih penyedia" diperluas area sentuhnya (px-2 -mx-2)', () => {
@@ -39,6 +39,14 @@ describe('Sapuan B-1807–B-1820', () => {
     expect(ruleProviders).not.toContain('Simpan Provider');
     expect(ruleProviders).toContain('>Bobot:</label>');
     expect(ruleProviders).not.toContain('Bobot (Weight):');
+    // Ronde 1 Neon PR #70: tiga pesan pengguna di berkas yang sama
+    // juga memakai istilah Inggris — diselaraskan.
+    expect(ruleProviders).toContain('pilihan penyedia belum terukur.');
+    expect(ruleProviders).toContain('Penyedia berikut tidak memetakan model');
+    expect(ruleProviders).toContain("Gagal menyimpan penyedia: ");
+    expect(ruleProviders).not.toContain('pilihan provider belum terukur.');
+    expect(ruleProviders).not.toContain('Provider berikut tidak memetakan model');
+    expect(ruleProviders).not.toContain('Gagal menyimpan providers:');
   });
 
   it('B-1812: RuleCard memakai "Endpoint Virtual:" dan aria breaker memakai "penyedia"', () => {
@@ -72,7 +80,11 @@ describe('Sapuan B-1807–B-1820', () => {
   });
 
   it('B-1818: tombol aksi header Observability berukuran md (38px desktop)', () => {
-    expect(observability).toContain('aria-label="Uji latensi gateway"');
+    // Ronde 1 Neon PR #70: pengunci awal hanya memeriksa aria-label
+    // (duplikat B-1817) dan tidak membuktikan size — kini regex
+    // mengunci size="md" tepat sebelum aria-label tiap tombol.
+    expect(observability).toMatch(/size="md"[\s\S]{0,300}aria-label="Segarkan data observabilitas"/);
+    expect(observability).toMatch(/size="md"[\s\S]{0,300}aria-label="Uji latensi gateway"/);
     expect(observability).not.toContain('aria-label="Uji latensi langsung gateway"');
   });
 
@@ -80,8 +92,10 @@ describe('Sapuan B-1807–B-1820', () => {
     expect(domainTab).toContain('min-h-[44px] sm:min-h-[28px] font-semibold truncate');
   });
 
-  it('B-1820: label DomainTab memakai "Endpoint URL Dasar:"', () => {
-    expect(domainTab).toContain('Endpoint URL Dasar:');
+  it('B-1820: label DomainTab memakai "URL Dasar Endpoint:"', () => {
+    // Ronde 1 Neon PR #70: selaras label SettingsTab:253.
+    expect(domainTab).toContain('URL Dasar Endpoint:');
     expect(domainTab).not.toContain('Base URL Endpoint:');
+    expect(domainTab).not.toContain('Endpoint URL Dasar:');
   });
 });

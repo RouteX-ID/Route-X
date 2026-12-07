@@ -118,7 +118,7 @@ export const RuleProvidersDrawer: React.FC<RuleProvidersDrawerProps> = ({
     // ikatan aturan yang sebenarnya.
     if (sumberGagal) {
       toast.error(
-        `Belum dapat menyimpan: daftar ${sumberGagal} gagal dimuat — pilihan provider belum terukur. Muat ulang halaman lebih dulu.`,
+        `Belum dapat menyimpan: daftar ${sumberGagal} gagal dimuat — pilihan penyedia belum terukur. Muat ulang halaman lebih dulu.`,
         'Daftar Gagal Dimuat'
       );
       return;
@@ -153,7 +153,7 @@ export const RuleProvidersDrawer: React.FC<RuleProvidersDrawerProps> = ({
         // bukan lagi hanya toast — pesan menetap di atas daftar dan
         // checkbox provider penyebab terasosiasi ke pesan ini.
         setGalatProvider(
-          `Provider berikut tidak memetakan model ${targetM.model_id}: ${tanpaPemetaan
+          `Penyedia berikut tidak memetakan model ${targetM.model_id}: ${tanpaPemetaan
             .map((p) => p.display_name || p.name)
             .join(', ')}. Lepas centangnya atau petakan dulu modelnya di halaman Penyedia.`
         );
@@ -171,7 +171,7 @@ export const RuleProvidersDrawer: React.FC<RuleProvidersDrawerProps> = ({
       onSuccess();
       onClose();
     } catch (err: unknown) {
-      toast.error('Gagal menyimpan providers: ' + getErrorMessage(err));
+      toast.error('Gagal menyimpan penyedia: ' + getErrorMessage(err));
     } finally {
       setIsSubmitting(false);
     }
@@ -287,7 +287,7 @@ export const RuleProvidersDrawer: React.FC<RuleProvidersDrawerProps> = ({
                         onChange={(n) => updateWeight(p.id, n)}
                         onValidityChange={catatValiditas(`bobot-${p.id}`)}
                         min={1}
-                        className="w-full px-2 py-1.5 min-h-[44px] sm:min-h-[34px] bg-bg-surface-2 border border-border rounded text-text-primary text-xs font-mono focus:outline-none focus:border-accent"
+                        className="w-full px-2 py-1.5 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded text-text-primary text-xs font-mono focus:outline-none focus:border-accent"
                       />
                     </div>
                   </div>

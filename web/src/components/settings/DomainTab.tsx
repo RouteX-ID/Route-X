@@ -239,7 +239,7 @@ export const DomainTab: React.FC<DomainTabProps> = ({
                 </a>
               </div>
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-2 min-w-0 py-2">
-                <span className="text-text-secondary shrink-0 text-[11px] sm:text-xs">Endpoint URL Dasar:</span>
+                <span className="text-text-secondary shrink-0 text-[11px] sm:text-xs">URL Dasar Endpoint:</span>
                 <span className="text-emerald-400 font-mono font-semibold truncate max-w-full">
                   {domainConfig.base_url}
                 </span>
