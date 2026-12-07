@@ -156,9 +156,20 @@ async function jadikanSumberBasi(sumber: 'budgets' | 'limits') {
   const daftarDipanggil = sumber === 'budgets' ? mockListBudgets : mockListRateLimits;
   // B-760: timeout eksplisit (lihat TUNGGU_MENETAP_MS).
   await waitFor(() => expect(daftarDipanggil).toHaveBeenCalledTimes(2), { timeout: TUNGGU_MENETAP_MS });
+  // Ronde 1 Neon PR #71 (3): PenandaDataTerakhir terikat tab aktif —
+  // penanda sumber 'limits' hanya tampil di tab Batas Laju Trafik.
+  if (sumber === 'limits') {
+    fireEvent.click(screen.getByRole('tab', { name: /Batas Laju Trafik/ }));
+  }
   expect(
     await screen.findByText(/data terakhir yang berhasil dimuat/, {}, { timeout: TUNGGU_MENETAP_MS }),
   ).toBeInTheDocument();
+  // Kembalikan ke tab budgets agar pascakondisi helper sama seperti
+  // sebelumnya bagi pemanggil (uji gerbang membaca tombol anggaran
+  // dulu sebelum beralih tab sendiri).
+  if (sumber === 'limits') {
+    fireEvent.click(screen.getByRole('tab', { name: /Batas Anggaran \(USD\)/ }));
+  }
 }
 
 describe('Budgets — sensus gerbang aksi destruktif per sumber (B-713)', () => {

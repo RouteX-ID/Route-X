@@ -7,10 +7,20 @@ import type { APIKey, Model } from '../../types';
 // untuk confirmModal penjaga perubahan belum tersimpan — spec lama
 // merender drawer tanpa ToastProvider, jadi konteks toast di-mock
 // di sini (assertions B-856/B-904/B-948 tidak berubah).
+// Ronde 1 Neon PR #71 (5): mock toast/confirmModal di-hoist agar uji
+// FE-25 dapat menegaskan toast.error saat submit ditahan dan
+// confirmModal saat drawer ditutup dengan kolom tak sah.
+const mockToast = vi.hoisted(() => ({
+  success: vi.fn(),
+  error: vi.fn(),
+  info: vi.fn(),
+  warn: vi.fn(),
+}));
+const mockConfirmModal = vi.hoisted(() => vi.fn(async () => true));
 vi.mock('../../context/ToastContext', () => ({
   useToast: () => ({
-    toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warn: vi.fn() },
-    confirmModal: vi.fn(async () => true),
+    toast: mockToast,
+    confirmModal: mockConfirmModal,
   }),
 }));
 
@@ -308,5 +318,73 @@ describe('CreateBudgetDrawer — ambang jujur (FE-25)', () => {
     fireEvent.click(screen.getByRole('button', { name: /Simpan Anggaran/ }));
     await new Promise((r) => setTimeout(r, 50));
     expect(onSubmit).not.toHaveBeenCalled();
+  });
+});
+
+describe('CreateBudgetDrawer — ronde 1 Neon PR #71', () => {
+  type OnSubmit = React.ComponentProps<typeof CreateBudgetDrawer>['onSubmit'];
+  const buka = (onSubmit: OnSubmit) =>
+    render(
+      <CreateBudgetDrawer
+        isOpen={true}
+        onClose={vi.fn()}
+        onSubmit={onSubmit}
+        apiKeys={[]}
+        models={[]}
+        initialValues={{ name: 'Anggaran Uji' }}
+      />,
+    );
+
+  it('(1) preset $10/bln sesudah ambang dikosongkan → input menampilkan 80, galat hilang, submit jalan', async () => {
+    const onSubmit = vi.fn(async () => undefined);
+    buka(onSubmit);
+    const ambang = screen.getByLabelText(/Ambang Peringatan/) as HTMLInputElement;
+    fireEvent.change(ambang, { target: { value: '' } });
+    expect(await screen.findByText('Kolom angka tidak boleh kosong.')).toBeInTheDocument();
+    // $10/bln memakai ambang 80 — sama dengan nilai sah terakhir.
+    fireEvent.click(screen.getByRole('button', { name: /\$10\/bln/ }));
+    // key={presetRev} me-remount InputBilangan: node lama terlepas,
+    // ambil ulang node input sesudah preset.
+    const ambangSesudah = screen.getByLabelText(/Ambang Peringatan/) as HTMLInputElement;
+    expect(ambangSesudah.value).toBe('80');
+    expect(screen.queryByText('Kolom angka tidak boleh kosong.')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Anggaran/ }));
+    await vi.waitFor(() => expect(onSubmit).toHaveBeenCalled());
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ alert_threshold: 80 }));
+  });
+
+  it('(2) submit ditahan saat ambang tak sah → toast.error dipanggil, onSubmit tidak', async () => {
+    const onSubmit = vi.fn(async () => undefined);
+    buka(onSubmit);
+    const ambang = screen.getByLabelText(/Ambang Peringatan/) as HTMLInputElement;
+    fireEvent.change(ambang, { target: { value: '150' } });
+    expect(await screen.findByText('Nilai maksimal 100.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Anggaran/ }));
+    await vi.waitFor(() =>
+      expect(mockToast.error).toHaveBeenCalledWith(
+        expect.stringContaining('Masih ada kolom angka yang tidak sah'),
+        expect.anything(),
+      ),
+    );
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('(5) menutup drawer saat ambang tak sah → confirmModal penjaga perubahan dipanggil', async () => {
+    const onClose = vi.fn();
+    render(
+      <CreateBudgetDrawer
+        isOpen={true}
+        onClose={onClose}
+        onSubmit={vi.fn()}
+        apiKeys={[]}
+        models={[]}
+        initialValues={{ name: 'Anggaran Uji' }}
+      />,
+    );
+    const ambang = screen.getByLabelText(/Ambang Peringatan/) as HTMLInputElement;
+    fireEvent.change(ambang, { target: { value: '' } });
+    expect(await screen.findByText('Kolom angka tidak boleh kosong.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Batal$/ }));
+    await vi.waitFor(() => expect(mockConfirmModal).toHaveBeenCalled());
   });
 });

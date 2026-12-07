@@ -52,4 +52,9 @@ describe('Client — sapuan backlog 7 Des 2026', () => {
       'bg-amber-500/10 rounded-xl p-3 sm:p-5 flex items-center gap-2'
     );
   });
+
+  it("FE-24 (PR-F3): pemeta periodLabel mengenal 'total' → 'Total', bukan jatuh ke 'Bulanan'", () => {
+    expect(SUMBER).toContain("b.period === 'total'");
+    expect(SUMBER).toContain("? 'Total'");
+  });
 });

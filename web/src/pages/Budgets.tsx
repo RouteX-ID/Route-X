@@ -474,7 +474,10 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
 
       {(budgetsError || limitsError) && (
         <QueryError
-          message={[budgetsError, limitsError].filter(Boolean).join(' ')}
+          // Ronde 1 Neon PR #71 (4): dedupe pesan identik — kedua
+          // sumber bisa gagal dengan pesan yang sama (mis. 502 /
+          // blok catch mengisi keduanya dengan string yang sama).
+          message={Array.from(new Set([budgetsError, limitsError].filter(Boolean))).join(' ')}
           onRetry={() => void loadData()}
         />
       )}
@@ -483,9 +486,11 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
           QueryError di atas tidak menyatakan daftar anggaran/batas
           di bawahnya adalah data terakhir saat muat ulang gagal.
           FE-23: penanda hanya tampil bila daftar yang BENAR-BENAR
-          tampil adalah data terakhir dari sumber yang gagal. */}
-      {((budgetsError != null && budgets.length > 0) ||
-        (limitsError != null && limits.length > 0)) && <PenandaDataTerakhir />}
+          tampil adalah data terakhir dari sumber yang gagal.
+          Ronde 1 Neon PR #71 (3): ikat ke tab aktif — tanpa ini
+          penanda tampil di atas kartu tab yang datanya segar. */}
+      {((activeTab === 'budgets' && budgetsError != null && budgets.length > 0) ||
+        (activeTab === 'limits' && limitsError != null && limits.length > 0)) && <PenandaDataTerakhir />}
 
       {sumberTerpotong.length > 0 && (
         <PeringatanDaftarTerpotong sumber={sumberTerpotong.join(', ')} className="mb-4" />

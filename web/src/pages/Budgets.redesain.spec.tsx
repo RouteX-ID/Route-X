@@ -136,3 +136,53 @@ describe('Budgets — galat per tab (FE-23)', () => {
     expect(screen.queryByTestId('limits-error-state')).not.toBeInTheDocument();
   });
 });
+
+describe('Budgets — PenandaDataTerakhir terikat tab aktif (ronde 1 Neon PR #71, temuan 3)', () => {
+  it('limits basi + budgets segar → penanda TIDAK tampil di tab budgets; tab limits menampilkan keadaan galatnya sendiri', async () => {
+    mockListBudgets.mockResolvedValue({
+      items: [
+        {
+          id: 'b-1',
+          name: 'Anggaran Uji',
+          scope: 'global',
+          period: 'monthly',
+          max_spend_usd: '100.00',
+          spent_usd: '25.00',
+          alert_threshold: 80,
+          action: 'block',
+          period_start: '2026-09-01T00:00:00Z',
+          period_end: '2026-10-01T00:00:00Z',
+          enabled: true,
+          created_at: '2026-09-01T00:00:00Z',
+          updated_at: '2026-09-01T00:00:00Z',
+        },
+      ],
+    });
+    mockListRateLimits.mockRejectedValue(new Error('limits tidak terjangkau'));
+    renderBudgets();
+
+    await screen.findByText('Anggaran Uji');
+    // Penanda data terakhir milik sumber limits — tidak boleh tampil
+    // di atas kartu anggaran yang segar (kasus positif penanda di
+    // tab limits dikunci fase36 jadikanSumberBasi('limits')).
+    expect(screen.queryByText(/data terakhir yang berhasil dimuat/)).not.toBeInTheDocument();
+
+    fireEvent.click(await screen.findByRole('tab', { name: /Batas Laju Trafik/ }));
+    expect(await screen.findByTestId('limits-error-state')).toBeInTheDocument();
+  });
+
+  it('budgets gagal + limits sehat kosong → tab limits tampil keadaan KOSONG sah tanpa penanda data terakhir', async () => {
+    mockListBudgets.mockRejectedValue(new Error('anggaran tidak terjangkau'));
+    mockListRateLimits.mockResolvedValue({ items: [] });
+    renderBudgets();
+
+    expect(await screen.findByTestId('budgets-error-state')).toBeInTheDocument();
+
+    fireEvent.click(await screen.findByRole('tab', { name: /Batas Laju Trafik/ }));
+    expect(await screen.findByTestId('limits-empty-state')).toBeInTheDocument();
+    // Penanda data terakhir milik sumber budgets — tidak boleh bocor
+    // ke tab limits yang segar (kasus positif penanda di tab budgets
+    // dikunci fase36 jadikanSumberBasi('budgets')).
+    expect(screen.queryByText(/data terakhir yang berhasil dimuat/)).not.toBeInTheDocument();
+  });
+});

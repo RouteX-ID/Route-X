@@ -64,6 +64,17 @@ export const CreateBudgetDrawer: React.FC<CreateBudgetDrawerProps> = ({
       return next;
     });
   };
+  // Ronde 1 Neon PR #71 (1): pencacah revisi preset — InputBilangan
+  // hanya menyinkronkan ulang teks lokal bila prop value BERUBAH;
+  // preset $10/bln & $5/hari (ambang 80) sama dengan nilai sah
+  // terakhir, jadi teks kosong/tak sah bertahan walau preset sah
+  // dipilih. key={presetRev} memaksa remount ke nilai preset.
+  const [presetRev, setPresetRev] = useState(0);
+  const terapkanPreset = (preset: Partial<BudgetFormData>) => {
+    setFormData((prev) => ({ ...prev, ...preset }));
+    setPresetRev((r) => r + 1);
+    setGalatAmbang(null);
+  };
 
   useEffect(() => {
     if (isOpen) {
@@ -78,6 +89,9 @@ export const CreateBudgetDrawer: React.FC<CreateBudgetDrawerProps> = ({
       setGalatAmbang(null);
       setGalatTarget(null);
       setKolomTakSah(new Set());
+      // Ronde 1 Neon PR #71 (1): remount InputBilangan saat drawer
+      // dibuka — teks lokalnya tidak boleh membawa sisa sesi lama.
+      setPresetRev((r) => r + 1);
     }
   }, [isOpen, initialValues]);
 
@@ -180,13 +194,12 @@ export const CreateBudgetDrawer: React.FC<CreateBudgetDrawerProps> = ({
             <button
               type="button"
               onClick={() =>
-                setFormData((prev) => ({
-                  ...prev,
+                terapkanPreset({
                   name: 'Batas $10/Bulan',
                   max_spend_usd: '10.00',
                   alert_threshold: 80,
                   period: 'monthly',
-                }))
+                })
               }
               className="min-h-[44px] px-2 py-2 rounded-lg bg-bg-surface-2 border border-border hover:border-emerald-500/50 hover:bg-emerald-500/10 text-center transition-all cursor-pointer group"
             >
@@ -196,13 +209,12 @@ export const CreateBudgetDrawer: React.FC<CreateBudgetDrawerProps> = ({
             <button
               type="button"
               onClick={() =>
-                setFormData((prev) => ({
-                  ...prev,
+                terapkanPreset({
                   name: 'Batas $50/Bulan',
                   max_spend_usd: '50.00',
                   alert_threshold: 85,
                   period: 'monthly',
-                }))
+                })
               }
               className="min-h-[44px] px-2 py-2 rounded-lg bg-bg-surface-2 border border-border hover:border-sky-500/50 hover:bg-sky-500/10 text-center transition-all cursor-pointer group"
             >
@@ -212,13 +224,12 @@ export const CreateBudgetDrawer: React.FC<CreateBudgetDrawerProps> = ({
             <button
               type="button"
               onClick={() =>
-                setFormData((prev) => ({
-                  ...prev,
+                terapkanPreset({
                   name: 'Batas $100/Bulan',
                   max_spend_usd: '100.00',
                   alert_threshold: 90,
                   period: 'monthly',
-                }))
+                })
               }
               className="min-h-[44px] px-2 py-2 rounded-lg bg-bg-surface-2 border border-border hover:border-status-info/50 hover:bg-status-info/10 text-center transition-all cursor-pointer group"
             >
@@ -228,13 +239,12 @@ export const CreateBudgetDrawer: React.FC<CreateBudgetDrawerProps> = ({
             <button
               type="button"
               onClick={() =>
-                setFormData((prev) => ({
-                  ...prev,
+                terapkanPreset({
                   name: 'Batas Harian $5',
                   max_spend_usd: '5.00',
                   alert_threshold: 80,
                   period: 'daily',
-                }))
+                })
               }
               className="min-h-[44px] px-2 py-2 rounded-lg bg-bg-surface-2 border border-border hover:border-amber-500/50 hover:bg-amber-500/10 text-center transition-all cursor-pointer group"
             >
@@ -421,12 +431,24 @@ export const CreateBudgetDrawer: React.FC<CreateBudgetDrawerProps> = ({
                 dikosongkan saat mengetik dan nilai hanya diteruskan
                 bila bilangan sah 1..100 (dulu parseInt NaN → 80). */}
             <InputBilangan
+              key={presetRev}
               id="budget-ambang"
               min={1}
               max={100}
               value={formData.alert_threshold}
-              onChange={(n) => setFormData({ ...formData, alert_threshold: n })}
-              onValidityChange={catatValiditas('ambang')}
+              onChange={(n) => {
+                setFormData({ ...formData, alert_threshold: n });
+                // Ronde 1 Neon PR #71 (2): galat induk yang usang
+                // dibersihkan saat operator menyunting — kalau tidak,
+                // GalatField induk (id budget-ambang-galat) tampil
+                // bersamaan dengan galat per-field InputBilangan
+                // yang memakai id yang sama.
+                if (galatAmbang) setGalatAmbang(null);
+              }}
+              onValidityChange={(sah) => {
+                catatValiditas('ambang')(sah);
+                if (!sah) setGalatAmbang(null);
+              }}
               ariaInvalidTambahan={galatAmbang ? true : undefined}
               ariaDescribedByTambahan={galatAmbang ? 'budget-ambang-galat' : undefined}
               className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
