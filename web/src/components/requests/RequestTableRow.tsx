@@ -135,7 +135,7 @@ export const RequestTableRow: React.FC<RequestTableRowProps> = ({
           </span>
         </div>
         <div className="text-[11px] text-text-muted font-mono mt-0.5">
-          {request.ttft_ms ? `TTFT: ${formatDurasiMs(request.ttft_ms)}` : '-'}
+          {request.ttft_ms != null ? `TTFT: ${formatDurasiMs(request.ttft_ms)}` : '-'}
         </div>
       </td>
 

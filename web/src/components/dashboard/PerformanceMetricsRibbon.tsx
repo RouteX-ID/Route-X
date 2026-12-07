@@ -174,9 +174,9 @@ export const PerformanceMetricsRibbon: React.FC<PerformanceMetricsRibbonProps> =
       {/* Metrik 4: P95 Latency */}
       <div className={selKelas}>
         <span className={labelKelas}>Latensi</span>
-        <div className={nilaiKelas} title={adaPermintaan ? formatDurasiMs(summary?.p95_latency_ms ?? 0) : '—'}>{adaPermintaan ? formatDurasiMs(summary?.p95_latency_ms ?? 0) : '—'}</div>
+        <div className={nilaiKelas} title={summary?.p95_latency_ms != null ? formatDurasiMs(summary.p95_latency_ms) : '—'}>{summary?.p95_latency_ms != null ? formatDurasiMs(summary.p95_latency_ms) : '—'}</div>
         <div className={subKelas}>
-          Rata-rata: {adaPermintaan ? formatDurasiMs(summary?.avg_latency_ms ?? 0) : '—'}
+          Rata-rata: {summary?.avg_latency_ms != null ? formatDurasiMs(summary.avg_latency_ms) : '—'}
         </div>
       </div>
     </div>

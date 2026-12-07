@@ -147,7 +147,7 @@ export const ProviderHealthMatrix: React.FC<ProviderHealthMatrixProps> = ({
                       yang tampil apa adanya. */}
                   <p className="text-[11px] text-text-secondary font-mono truncate mt-0.5">
                     {p.kind}
-                    {p.last_latency_ms ? ` · ${p.last_latency_ms} ms` : ''}
+                    {p.last_latency_ms != null ? ` · ${p.last_latency_ms} ms` : ''}
                   </p>
                 </div>
                 <span className="hidden md:inline text-[11px] font-mono text-text-muted truncate">

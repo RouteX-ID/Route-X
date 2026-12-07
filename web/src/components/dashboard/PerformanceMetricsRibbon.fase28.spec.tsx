@@ -17,8 +17,11 @@ const RINGKASAN_NOL: ObservabilitySummary = {
   prompt_tokens: 0,
   completion_tokens: 0,
   total_cost_usd: '0.00000000',
-  avg_latency_ms: 0,
-  p95_latency_ms: 0,
+  // FE-30 (PR-F5): kontrak API nyata untuk jendela tanpa sampel
+  // latensi adalah null (B-1383), bukan 0 — fixture diselaraskan;
+  // gerbang "—" kini dari null, bukan dari total_requests.
+  avg_latency_ms: null,
+  p95_latency_ms: null,
   active_providers: 0,
   circuit_breakers_open: 0,
 };

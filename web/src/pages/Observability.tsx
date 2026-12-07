@@ -159,6 +159,11 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
   const [breakdowns, setBreakdowns] = useState<BreakdownItem[]>([]);
   const [breakdownBy, setBreakdownBy] = useState<'provider' | 'model' | 'api_key'>('provider');
   const [summary, setSummary] = useState<ObservabilitySummary | null>(null);
+  // FE-36 (PR-F5): summary wajib terikat jendelanya — tanpa ikatan ini,
+  // fetch summary jendela baru yang gagal meninggalkan summary jendela
+  // lama, dan angka turunannya (KPI laju dkk.) mencampur total lama
+  // dengan windowSeconds baru.
+  const [summaryWindow, setSummaryWindow] = useState<string | null>(null);
   const [diag, setDiag] = useState<Diagnostics | null>(null);
   const [cacheStats, setCacheStats] = useState<ResponseCacheStats | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -215,6 +220,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
 
   const loadData = async () => {
     const reqId = ++loadReqRef.current;
+    const jendelaDiminta = windowTime;
     setIsLoading(true);
     try {
       const metricQuery = (metric === 'throughput' || metric === 'error_rate') ? 'requests' : metric;
@@ -230,7 +236,10 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
       setSeriGagal(sRes.status === 'rejected');
       if (bRes.status === 'fulfilled') setBreakdowns(bRes.value?.items || []);
       setRincianGagal(bRes.status === 'rejected');
-      if (sumRes.status === 'fulfilled') setSummary(sumRes.value);
+      if (sumRes.status === 'fulfilled') {
+        setSummary(sumRes.value);
+        setSummaryWindow(jendelaDiminta);
+      }
       if (cRes.status === 'fulfilled') setCacheStats(cRes.value);
       if ([sRes, bRes, sumRes, cRes].some((res) => res.status === 'fulfilled')) {
         setDataTerakhirPada(Date.now());
@@ -305,7 +314,13 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
   const totalRequestsFromSeries = series.reduce((acc, p) => acc + (p.requests || 0), 0);
   const totalCostFromSeries = series.reduce((acc, p) => acc + (Number(p.cost_usd) || 0), 0).toFixed(4);
   const totalTokensFromSeries = series.reduce((acc, p) => acc + (p.tokens || 0), 0);
-  const errorRate = summary?.error_rate ?? (totalRequestsFromSeries > 0 ? (series.reduce((acc, p) => acc + (p.errors || 0), 0) / totalRequestsFromSeries) * 100 : 0);
+  // FE-36 (PR-F5): summary hanya berlaku bagi jendela tempat ia
+  // dimuat. Sesudah berganti rentang, summary lama diperlakukan tidak
+  // ada sampai fetch jendela baru berhasil — seluruh pembaca di bawah
+  // memakai summaryAktif, bukan summary mentah, supaya total satu
+  // jendela tidak pernah dibagi/dilabeli sebagai jendela lain.
+  const summaryAktif = summary !== null && summaryWindow === windowTime ? summary : null;
+  const errorRate = summaryAktif?.error_rate ?? (totalRequestsFromSeries > 0 ? (series.reduce((acc, p) => acc + (p.errors || 0), 0) / totalRequestsFromSeries) * 100 : 0);
 
   // B-284: strip KPI hanya boleh menampilkan angka yang benar-benar
   // terukur. Saat SEMUA sumber gagal — atau muatan pertama belum
@@ -315,13 +330,13 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
   // banner "Seluruh layanan observabilitas gagal". Cabang tak
   // terukur menampilkan "—" seperti sel cache B-225 di strip yang
   // sama.
-  const kpiTerukur = summary !== null || series.length > 0;
+  const kpiTerukur = summaryAktif !== null || series.length > 0;
 
   // B-617: rasio/latensi hanya bermakna bila ADA permintaan
   // terukur — summary nol-trafik (`total_requests: 0`) bukan bukti
   // "0.00% Nominal". Total diambil dari summary bila ada, kalau
   // tidak dari deret waktu (pola yang sama dengan `errorRate`).
-  const totalRequestsTerukur = summary?.total_requests ?? totalRequestsFromSeries;
+  const totalRequestsTerukur = summaryAktif?.total_requests ?? totalRequestsFromSeries;
   const adaPermintaanTerukur = totalRequestsTerukur > 0;
 
   // B-347: gerbang label "data terakhir" TIDAK sama dengan gerbang
@@ -336,7 +351,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
   // nominal — kini jujur karena backend menghormati parameter window
   // (audit3 V-FJ-01); sebelumnya backend selalu menjawab 24 jam.
   const windowSeconds = windowTime === '1h' ? 3600 : windowTime === '24h' ? 86400 : windowTime === '7d' ? 604800 : 2592000;
-  const avgThroughputRps = (summary?.total_requests ?? totalRequestsFromSeries) / windowSeconds;
+  const avgThroughputRps = (summaryAktif?.total_requests ?? totalRequestsFromSeries) / windowSeconds;
 
   // Cache Hit calculations
   const totalCacheReqs = (cacheStats?.hits ?? 0) + (cacheStats?.misses ?? 0);
@@ -504,7 +519,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
           {kpiTerukur ? (
             <>
               <div className="mt-1.5 text-2xl sm:text-[28px] leading-none font-semibold text-text-primary tabular-nums tracking-tight">
-                {formatAngka(summary?.total_requests ?? totalRequestsFromSeries)}
+                {formatAngka(summaryAktif?.total_requests ?? totalRequestsFromSeries)}
               </div>
               <div className="mt-2 text-[11px] text-text-muted font-mono tabular-nums">
                 Rata-rata: {formatDesimal(avgThroughputRps, 2)} permintaan/dtk
@@ -542,7 +557,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
                 </span>
               </div>
               <div className="mt-2 text-[11px] text-text-muted font-mono tabular-nums">
-                {summary?.error_requests ?? series.reduce((acc, p) => acc + (p.errors || 0), 0)} gagal
+                {summaryAktif?.error_requests ?? series.reduce((acc, p) => acc + (p.errors || 0), 0)} gagal
               </div>
             </>
           ) : (
@@ -564,13 +579,13 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
           {kpiTerukur ? (
             <>
               <div className="mt-1.5 text-2xl sm:text-[28px] leading-none font-semibold text-text-primary tabular-nums tracking-tight">
-                {formatToken(summary?.total_tokens ?? totalTokensFromSeries)}
+                {formatToken(summaryAktif?.total_tokens ?? totalTokensFromSeries)}
               </div>
               <div className="mt-2 text-[11px] text-text-muted font-mono tabular-nums">
-                Estimasi: {formatUSD(summary?.total_cost_usd || totalCostFromSeries)}
-                {(summary?.unpriced_requests ?? 0) > 0 && (
+                Estimasi: {formatUSD(summaryAktif?.total_cost_usd || totalCostFromSeries)}
+                {(summaryAktif?.unpriced_requests ?? 0) > 0 && (
                   <span className="text-amber-400">
-                    {' '}· {summary?.unpriced_requests} permintaan belum bertarif (tidak termasuk estimasi)
+                    {' '}· {summaryAktif?.unpriced_requests} permintaan belum bertarif (tidak termasuk estimasi)
                   </span>
                 )}
               </div>
