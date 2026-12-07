@@ -60,7 +60,7 @@ export const RuleProvidersDrawer: React.FC<RuleProvidersDrawerProps> = ({
   // sedang tak sah, dilaporkan tiap InputBilangan lewat
   // onValidityChange — pola yang sama dengan CreateRuleDrawer/
   // EditRuleDrawer. Selama himpunan ini tak kosong, simpan ditahan:
-  // tanpa ini Simpan Provider menyimpan bobot lama diam-diam selagi
+  // tanpa ini Simpan Penyedia menyimpan bobot lama diam-diam selagi
   // kolom menampilkan galat.
   const [kolomTakSah, setKolomTakSah] = useState<ReadonlySet<string>>(new Set());
   const catatValiditas = (nama: string) => (sah: boolean) => {
@@ -220,7 +220,7 @@ export const RuleProvidersDrawer: React.FC<RuleProvidersDrawerProps> = ({
             disabled={!!sumberGagal}
             className="flex-1 sm:flex-initial"
           >
-            Simpan Provider
+            Simpan Penyedia
           </Button>
         </div>
       }
@@ -249,7 +249,7 @@ export const RuleProvidersDrawer: React.FC<RuleProvidersDrawerProps> = ({
             return (
               <div
                 key={p.id}
-                className={`p-2.5 rounded-lg border transition-all ${
+                className={`p-3 rounded-lg border transition-all ${
                   isChecked
                     ? 'bg-accent/10 border-accent/40'
                     : 'bg-bg-surface-1 border-border/70 hover:border-border'
@@ -257,7 +257,7 @@ export const RuleProvidersDrawer: React.FC<RuleProvidersDrawerProps> = ({
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 font-semibold text-text-primary cursor-pointer min-w-0">
-                    <Checkbox id={`rule-provider-${p.id}`} checked={isChecked} onChange={() => toggleProvider(p.id)} aria-label={`Pilih provider ${p.display_name || p.name}`} aria-invalid={galatProviderIds.includes(p.id) ? true : undefined} aria-describedby={galatProviderIds.includes(p.id) ? 'rule-providers-galat' : undefined} />
+                    <Checkbox id={`rule-provider-${p.id}`} checked={isChecked} onChange={() => toggleProvider(p.id)} aria-label={`Pilih penyedia ${p.display_name || p.name}`} className="px-2 -mx-2" aria-invalid={galatProviderIds.includes(p.id) ? true : undefined} aria-describedby={galatProviderIds.includes(p.id) ? 'rule-providers-galat' : undefined} />
                     <label htmlFor={`rule-provider-${p.id}`} className="truncate cursor-pointer">{p.display_name || p.name}</label>
                     <span className="text-[11px] text-text-muted font-mono">({p.kind})</span>
                   </div>
@@ -278,7 +278,7 @@ export const RuleProvidersDrawer: React.FC<RuleProvidersDrawerProps> = ({
                     {/* B-831: label kini terasosiasi sungguhan — InputBilangan
                         menerima id unik per provider dan label merujuknya
                         lewat htmlFor (sebelumnya label tanpa target). */}
-                    <label htmlFor={`bobot-provider-${p.id}`} className="text-[11px] font-medium uppercase tracking-wider text-text-muted">Bobot (Weight):</label>
+                    <label htmlFor={`bobot-provider-${p.id}`} className="text-[11px] font-medium uppercase tracking-wider text-text-muted">Bobot:</label>
                     <div className="w-24">
                       <InputBilangan
                         id={`bobot-provider-${p.id}`}
@@ -287,7 +287,7 @@ export const RuleProvidersDrawer: React.FC<RuleProvidersDrawerProps> = ({
                         onChange={(n) => updateWeight(p.id, n)}
                         onValidityChange={catatValiditas(`bobot-${p.id}`)}
                         min={1}
-                        className="w-full px-2 py-0.5 bg-bg-surface-2 border border-border rounded text-text-primary text-xs font-mono focus:outline-none focus:border-accent"
+                        className="w-full px-2 py-1.5 min-h-[44px] sm:min-h-[34px] bg-bg-surface-2 border border-border rounded text-text-primary text-xs font-mono focus:outline-none focus:border-accent"
                       />
                     </div>
                   </div>

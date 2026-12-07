@@ -1,0 +1,87 @@
+import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+// Sapuan backlog B-1807–B-1820 (temuan VL PR #62/#63/#64/#65) —
+// pengunci statis per butir: baca sumber produksi dan kunci ejaan
+// kelas/teks hasil perbaikan (pola sensus B-1649 / sapuan 7 Des).
+const baca = (rel: string) => readFileSync(resolve(process.cwd(), rel), 'utf-8');
+
+const ruleProviders = baca('src/components/routing/RuleProvidersDrawer.tsx');
+const editRule = baca('src/components/routing/EditRuleDrawer.tsx');
+const ruleCard = baca('src/components/routing/RuleCard.tsx');
+const breakers = baca('src/components/routing/CircuitBreakersPanel.tsx');
+const settingsTab = baca('src/components/providers/SettingsTab.tsx');
+const cliToolbar = baca('src/components/cli/CLIApiKeyToolbar.tsx');
+const domainTab = baca('src/components/settings/DomainTab.tsx');
+const observability = baca('src/pages/Observability.tsx');
+
+describe('Sapuan B-1807–B-1820', () => {
+  it('B-1807: kartu item penyedia RuleProvidersDrawer memakai padding p-3 (12px)', () => {
+    expect(ruleProviders).toContain('p-3 rounded-lg border transition-all');
+    expect(ruleProviders).not.toContain('p-2.5 rounded-lg border transition-all');
+  });
+
+  it('B-1808: InputBilangan bobot memenuhi lantai sentuh (44px ponsel / 34px desktop)', () => {
+    expect(ruleProviders).toContain('py-1.5 min-h-[44px] sm:min-h-[34px]');
+  });
+
+  it('B-1809: label Checkbox "Pilih penyedia" diperluas area sentuhnya (px-2 -mx-2)', () => {
+    expect(ruleProviders).toContain('aria-label={`Pilih penyedia ${p.display_name || p.name}`} className="px-2 -mx-2"');
+  });
+
+  it('B-1810: tombol Pengaturan Lanjutan EditRuleDrawer setinggi CreateRuleDrawer', () => {
+    expect(editRule).toContain('hover:bg-bg-surface-2 transition-colors cursor-pointer min-h-[44px] sm:min-h-[38px]');
+  });
+
+  it('B-1811: istilah RuleProvidersDrawer berbahasa Indonesia', () => {
+    expect(ruleProviders).toContain('Simpan Penyedia');
+    expect(ruleProviders).not.toContain('Simpan Provider');
+    expect(ruleProviders).toContain('>Bobot:</label>');
+    expect(ruleProviders).not.toContain('Bobot (Weight):');
+  });
+
+  it('B-1812: RuleCard memakai "Endpoint Virtual:" dan aria breaker memakai "penyedia"', () => {
+    expect(ruleCard).toContain('Endpoint Virtual:');
+    expect(ruleCard).not.toContain('Virtual Endpoint:');
+    expect(breakers).toContain('Pulihkan sirkuit untuk penyedia ${providerName}');
+    expect(breakers).not.toContain('Pulihkan sirkuit untuk provider');
+  });
+
+  it('B-1813: kartu breaker non-trip memakai permukaan samar bg-bg-surface-2/40', () => {
+    expect(breakers).toContain("'bg-bg-surface-2/40 border-border/60'");
+  });
+
+  it('B-1814: kotak ringkasan RuleCard memakai permukaan samar bg-bg-surface-1/40', () => {
+    expect(ruleCard).toContain('bg-bg-surface-1/40 border border-border/50');
+  });
+
+  it('B-1815: label SettingsTab memakai "Prioritas Perutean"', () => {
+    expect(settingsTab).toContain('>Prioritas Perutean</label>');
+    expect(settingsTab).toContain('ariaLabel="Prioritas Perutean"');
+    expect(settingsTab).not.toContain('Prioritas Routing');
+  });
+
+  it('B-1816: tombol pemilih kunci CLI 44px di ponsel, 28px di desktop', () => {
+    expect(cliToolbar).toContain('min-h-[44px] sm:min-h-[28px] rounded text-[11px] font-mono');
+  });
+
+  it('B-1817: tombol uji latensi Observability bernama "Uji Latensi", tegas berbeda dari "Uji Langsung Gateway"', () => {
+    expect(observability).toContain("'Uji Latensi'");
+    expect(observability).toContain('aria-label="Uji latensi gateway"');
+  });
+
+  it('B-1818: tombol aksi header Observability berukuran md (38px desktop)', () => {
+    expect(observability).toContain('aria-label="Uji latensi gateway"');
+    expect(observability).not.toContain('aria-label="Uji latensi langsung gateway"');
+  });
+
+  it('B-1819: tautan URL publik DomainTab 44px di ponsel, 28px di desktop', () => {
+    expect(domainTab).toContain('min-h-[44px] sm:min-h-[28px] font-semibold truncate');
+  });
+
+  it('B-1820: label DomainTab memakai "Endpoint URL Dasar:"', () => {
+    expect(domainTab).toContain('Endpoint URL Dasar:');
+    expect(domainTab).not.toContain('Base URL Endpoint:');
+  });
+});

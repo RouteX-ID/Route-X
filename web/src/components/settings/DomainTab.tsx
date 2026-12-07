@@ -231,7 +231,7 @@ export const DomainTab: React.FC<DomainTabProps> = ({
                   href={domainConfig.public_url}
                   target="_blank"
                   rel="noreferrer"
-                  className="text-accent-text hover:underline font-mono inline-flex items-center gap-1 min-h-[28px] font-semibold truncate max-w-full"
+                  className="text-accent-text hover:underline font-mono inline-flex items-center gap-1 min-h-[44px] sm:min-h-[28px] font-semibold truncate max-w-full"
                   title={domainConfig.public_url}
                 >
                   <span className="truncate">{domainConfig.public_url}</span>
@@ -239,7 +239,7 @@ export const DomainTab: React.FC<DomainTabProps> = ({
                 </a>
               </div>
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-2 min-w-0 py-2">
-                <span className="text-text-secondary shrink-0 text-[11px] sm:text-xs">Base URL Endpoint:</span>
+                <span className="text-text-secondary shrink-0 text-[11px] sm:text-xs">Endpoint URL Dasar:</span>
                 <span className="text-emerald-400 font-mono font-semibold truncate max-w-full">
                   {domainConfig.base_url}
                 </span>

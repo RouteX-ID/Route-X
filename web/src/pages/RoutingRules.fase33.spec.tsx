@@ -204,7 +204,7 @@ describe('RoutingRules — banner drawer sadar-keadaan per sumber (B-679)', () =
     // Nama lama tampil dua kali: di kartu aturan DAN sebagai
     // pilihan bernama di dalam drawer yang terbuka.
     expect(screen.getAllByText('ZetaCloud W33').length).toBeGreaterThanOrEqual(2);
-    expect(screen.getByRole('button', { name: /Simpan Provider/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Simpan Penyedia/ })).toBeDisabled();
   });
 
   it('campuran basi (model) + kosong (provider) dalam satu refetch: banner drawer memuat kedua rumusan per sumber', async () => {

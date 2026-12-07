@@ -270,11 +270,11 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
               )}
             </div>
             <div>
-              <label htmlFor="provider-settings-priority" className="block text-[11px] uppercase tracking-[0.09em] text-text-muted font-semibold mb-1.5">Prioritas Routing</label>
+              <label htmlFor="provider-settings-priority" className="block text-[11px] uppercase tracking-[0.09em] text-text-muted font-semibold mb-1.5">Prioritas Perutean</label>
               <InputBilangan
                 key={`prioritas-${selectedProvider?.id}`}
                 id="provider-settings-priority"
-                ariaLabel="Prioritas Routing"
+                ariaLabel="Prioritas Perutean"
                 value={configForm.priority}
                 onChange={(n) => setConfigForm({ ...configForm, priority: n })}
                 min={0}

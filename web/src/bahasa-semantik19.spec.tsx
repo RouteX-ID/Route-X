@@ -286,7 +286,7 @@ describe('B-1065: klik nama penyedia di RuleProvidersDrawer mengalihkan checkbox
         />
       </ToastProvider>,
     );
-    const kotak = screen.getByRole('checkbox', { name: 'Pilih provider Anthropic' });
+    const kotak = screen.getByRole('checkbox', { name: 'Pilih penyedia Anthropic' });
     expect(kotak).not.toBeChecked();
     fireEvent.click(screen.getByText('Anthropic'));
     expect(kotak).toBeChecked();

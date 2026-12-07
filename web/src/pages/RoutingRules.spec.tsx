@@ -506,7 +506,7 @@ describe('RoutingRules — reset breaker wajib konfirmasi (B-229)', () => {
     confirmStore.hasil = true;
     confirmStore.panggilan = null;
     render(<RoutingRules />);
-    return screen.findByRole('button', { name: /Pulihkan sirkuit untuk provider/i });
+    return screen.findByRole('button', { name: /Pulihkan sirkuit untuk penyedia/i });
   };
 
   it('konfirmasi ditolak → api.breakers.reset TIDAK dipanggil', async () => {

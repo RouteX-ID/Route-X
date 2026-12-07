@@ -105,7 +105,7 @@ describe('RuleProvidersDrawer — cermin V-FF-11 inline (B-1022)', () => {
         onSuccess={vi.fn()}
       />,
     );
-    fireEvent.click(screen.getByRole('button', { name: /Simpan Provider/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Penyedia/ }));
 
     expect(api.routing.setProviders).not.toHaveBeenCalled();
     const galat = screen.getByRole('alert');
@@ -113,10 +113,10 @@ describe('RuleProvidersDrawer — cermin V-FF-11 inline (B-1022)', () => {
     expect(galat.textContent).toContain('Anthropic');
     expect(galat.textContent).toContain('gpt-uji');
 
-    const kotakAnthropic = screen.getByRole('checkbox', { name: 'Pilih provider Anthropic' });
+    const kotakAnthropic = screen.getByRole('checkbox', { name: 'Pilih penyedia Anthropic' });
     expect(kotakAnthropic.getAttribute('aria-invalid')).toBe('true');
     expect(kotakAnthropic.getAttribute('aria-describedby')).toBe('rule-providers-galat');
-    const kotakOpenAI = screen.getByRole('checkbox', { name: 'Pilih provider OpenAI' });
+    const kotakOpenAI = screen.getByRole('checkbox', { name: 'Pilih penyedia OpenAI' });
     expect(kotakOpenAI.getAttribute('aria-invalid')).toBeNull();
   });
 
@@ -131,13 +131,13 @@ describe('RuleProvidersDrawer — cermin V-FF-11 inline (B-1022)', () => {
         onSuccess={vi.fn()}
       />,
     );
-    fireEvent.click(screen.getByRole('button', { name: /Simpan Provider/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Penyedia/ }));
     expect(screen.getByRole('alert')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Pilih provider Anthropic' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Pilih penyedia Anthropic' }));
     expect(screen.queryByRole('alert')).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: /Simpan Provider/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Penyedia/ }));
     expect(api.routing.setProviders).toHaveBeenCalledTimes(1);
   });
 });

@@ -384,7 +384,7 @@ export const CircuitBreakersPanel: React.FC<CircuitBreakersPanelProps> = ({
                       ? 'bg-rose-500/5 border-rose-500/30'
                       : isHalf
                       ? 'bg-amber-500/5 border-amber-500/30'
-                      : 'bg-bg-surface-2 border-border/60'
+                      : 'bg-bg-surface-2/40 border-border/60'
                   }`}
                   data-testid={`breaker-${b.provider_id}-${b.model || 'all'}`}
                 >
@@ -488,7 +488,7 @@ export const CircuitBreakersPanel: React.FC<CircuitBreakersPanelProps> = ({
                         disabled={breakersError != null || sedangDireset}
                         aria-busy={sedangDireset}
                         title={breakersError != null ? 'Status sirkuit sedang basi — segarkan dulu sebelum menyetel ulang' : undefined}
-                        aria-label={`Pulihkan sirkuit untuk provider ${providerName}`}
+                        aria-label={`Pulihkan sirkuit untuk penyedia ${providerName}`}
                       >
                         <RotateCcw className="w-3.5 h-3.5 mr-1.5 text-accent-text" aria-hidden="true" />
                         Pulihkan Sirkuit Sekarang

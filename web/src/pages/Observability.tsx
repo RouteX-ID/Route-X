@@ -292,7 +292,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
       setLiveTestLatency(Math.round(end - start));
     } catch (err: unknown) {
       // Kegagalan uji harus TERLIHAT (B-225): versi lama menelan galat
-      // dan tombol sekadar kembali ke label "Uji Langsung" tanpa jejak —
+      // dan tombol sekadar kembali ke label "Uji Latensi" tanpa jejak —
       // operator tidak bisa membedakan "belum diuji" dari "uji gagal".
       setLiveTestLatency(null);
       setLiveTestError(err instanceof Error ? err.message : String(err));
@@ -417,7 +417,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
             </div>
             <Button
               variant="secondary"
-              size="sm"
+              size="md"
               onClick={() => void loadData()}
               isLoading={isLoading}
               aria-label="Segarkan data observabilitas"
@@ -427,18 +427,21 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
             </Button>
             {/* B-1662: tombol ini uji latensi ringkas, BUKAN uji
                 checklist penuh — varian diturunkan ke secondary agar
-                satu-satunya tombol primary "Uji Langsung" di halaman
-                ini adalah Uji Langsung Gateway pada Kesehatan Sistem
-                (dua tombol biru bernama mirip membingungkan). */}
+                satu-satunya tombol primary "Uji Langsung Gateway" di
+                halaman ini adalah pada Kesehatan Sistem (dua tombol
+                bernama mirip membingungkan). B-1817: labelnya kini
+                "Uji Latensi" agar tegas berbeda dari "Uji Langsung
+                Gateway"; B-1818: ukurannya md (38px desktop) sejajar
+                tombol aksi halaman, bukan sm 30px. */}
             <Button
               variant="secondary"
-              size="sm"
+              size="md"
               onClick={() => void handleTestLive()}
               isLoading={isTestingLive}
-              aria-label="Uji latensi langsung gateway"
+              aria-label="Uji latensi gateway"
               icon={<Zap className="w-3.5 h-3.5 text-amber-300" aria-hidden="true" />}
             >
-              {liveTestLatency !== null ? `Langsung: ${liveTestLatency}ms` : 'Uji Langsung'}
+              {liveTestLatency !== null ? `Latensi: ${liveTestLatency}ms` : 'Uji Latensi'}
             </Button>
           </div>
         }
@@ -447,18 +450,18 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
       {/* B-1066: sukses uji langsung terumumkan lewat live region sopan
           (role="status" + aria-live="polite", pola hasil uji
           ModelsTab/CreateProviderModal/CLIToolCard) — sebelumnya hasil
-          sukses hanya hidup sebagai teks tombol "Langsung: Xms" yang tidak
+          sukses hanya hidup sebagai teks tombol "Latensi: Xms" yang tidak
           pernah terumumkan ke teknologi bantu, sementara gagalnya
           ber-role="alert". */}
       {liveTestLatency !== null && (
         <p role="status" aria-live="polite" className="text-xs text-emerald-400">
-          Uji langsung berhasil: latensi {liveTestLatency} ms.
+          Uji latensi berhasil: latensi {liveTestLatency} ms.
         </p>
       )}
 
       {liveTestError && (
         <p role="alert" className="text-xs text-rose-400">
-          Uji langsung gagal: {liveTestError}
+          Uji latensi gagal: {liveTestError}
         </p>
       )}
 

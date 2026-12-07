@@ -190,7 +190,7 @@ describe('UI/UX #21 — pengunci B-1090 (reset/toggle confirm-gated berpending)'
     const d = tangguh<unknown>();
     mockBreakerReset.mockImplementation(() => d.promise);
     bungkus(<RoutingRules />);
-    const tombol = await screen.findByRole('button', { name: /Pulihkan sirkuit untuk provider/i });
+    const tombol = await screen.findByRole('button', { name: /Pulihkan sirkuit untuk penyedia/i });
     act(() => {
       fireEvent.click(tombol);
       fireEvent.click(tombol);
@@ -204,7 +204,7 @@ describe('UI/UX #21 — pengunci B-1090 (reset/toggle confirm-gated berpending)'
     const d = tangguh<unknown>();
     mockBreakerReset.mockImplementation(() => d.promise);
     bungkus(<RoutingRules />);
-    const tombol = await screen.findByRole('button', { name: /Pulihkan sirkuit untuk provider/i });
+    const tombol = await screen.findByRole('button', { name: /Pulihkan sirkuit untuk penyedia/i });
     fireEvent.click(tombol);
     await klikKonfirmasi(/Ya, Setel Ulang Pemutus Sirkuit/);
     await waitFor(() => expect(mockBreakerReset).toHaveBeenCalledTimes(1));

@@ -28,18 +28,22 @@ import type { Model, Provider, RoutingRule } from './types';
 const baca = (rel: string) => readFileSync(join(process.cwd(), 'src', rel), 'utf8');
 
 describe('B-1093: kosakata "Live" pada fitur uji menjadi "Langsung"', () => {
-  it('Observability: tombol + aria-label + toast memakai "Langsung", bukan "Live"', () => {
+  it('Observability: tombol + aria-label + toast memakai "Latensi", bukan "Live"', () => {
     const src = baca('pages/Observability.tsx');
     expect(src).not.toContain("'Test Live'");
     expect(src).not.toContain('`Live: ${liveTestLatency}ms`');
     expect(src).not.toContain('aria-label="Uji latensi live gateway"');
     expect(src).not.toContain('Uji live berhasil: latensi');
     expect(src).not.toContain('Uji live gagal:');
-    expect(src).toContain("'Uji Langsung'");
-    expect(src).toContain('`Langsung: ${liveTestLatency}ms`');
-    expect(src).toContain('aria-label="Uji latensi langsung gateway"');
-    expect(src).toContain('Uji langsung berhasil: latensi');
-    expect(src).toContain('Uji langsung gagal:');
+    // B-1817: label fitur diganti "Uji Langsung" -> "Uji Latensi" agar
+    // tegas berbeda dari tombol "Uji Langsung Gateway" di Kesehatan
+    // Sistem (dua label hampir identik di satu halaman membingungkan);
+    // kunci B-1093 (tanpa kata "Live") tetap berlaku penuh.
+    expect(src).toContain("'Uji Latensi'");
+    expect(src).toContain('`Latensi: ${liveTestLatency}ms`');
+    expect(src).toContain('aria-label="Uji latensi gateway"');
+    expect(src).toContain('Uji latensi berhasil: latensi');
+    expect(src).toContain('Uji latensi gagal:');
   });
 
   it('Observability: mekanisme live region B-1066 TIDAK disentuh', () => {

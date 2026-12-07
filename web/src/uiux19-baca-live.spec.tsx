@@ -311,14 +311,14 @@ describe('B-1066 — Uji Langsung Observability mengumumkan sukses', () => {
         <Observability />
       </ToastProvider>,
     );
-    fireEvent.click(await screen.findByRole('button', { name: /uji latensi langsung gateway/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /uji latensi gateway/i }));
     // role="status" tidak mengambil nama aksesibel dari konten
     // (nameFrom: author), jadi yang dicocokkan adalah TEKS di antara
     // elemen-elemen status yang terender.
     await waitFor(() => {
       const ada = screen
         .queryAllByRole('status')
-        .some((el) => /Uji langsung berhasil: latensi \d+ ms/.test(el.textContent || ''));
+        .some((el) => /Uji latensi berhasil: latensi \d+ ms/.test(el.textContent || ''));
       expect(ada).toBe(true);
     });
   });
