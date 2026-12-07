@@ -17,7 +17,7 @@ ARG COMMIT=unknown
 ARG BUILT_AT=unknown
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w -X main.version=${VERSION} -X main.commit=${COMMIT} -X main.builtAt=${BUILT_AT}" -o ai-gateway ./cmd/ai-gateway
 
-FROM alpine:3.24
+FROM alpine:3.25
 WORKDIR /opt/routex
 # postgresql-client WAJIB ada: fitur Backup/Restore admin mengeksekusi
 # pg_dump/psql dari PATH — tanpa paket ini fitur itu selalu 500 di Docker
