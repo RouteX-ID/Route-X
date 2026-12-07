@@ -96,6 +96,14 @@ export const RuleCard: React.FC<RuleCardProps> = ({
       : matchedModel.model_id
     : rule.match_model_id || 'Semua Model';
 
+  // FE-26 (ronde 2 PR #62): nama penyedia ikatan aturan dihitung
+  // SEKALI untuk cabang model_only — dipakai teks baris ("Nama
+  // pertama +N lainnya") dan title tooltip daftar lengkap.
+  const namaPenyedia = (rule.providers ?? []).map((rp) => {
+    const p = providers.find((prov) => prov.id === rp.provider_id);
+    return p?.display_name || p?.name || 'Penyedia Terpilih';
+  });
+
   // Helper untuk visualisasi strategi routing
   const renderStrategyVisual = (strategy: string) => {
     const s = strategy.toLowerCase();
@@ -215,7 +223,12 @@ export const RuleCard: React.FC<RuleCardProps> = ({
                 <Zap className="w-3 h-3" aria-hidden="true" /> Terusan Langsung 1:1
               </span>
               <span className="text-emerald-400 flex items-center gap-1 font-sans">
-                <CheckCircle2 className="w-3 h-3" aria-hidden="true" /> 1 Percobaan Langsung
+                {/* FE-26 (issue #49): jumlah percobaan WAJIB dari
+                    rule.max_attempts — literal "1" lama berbohong
+                    untuk setiap aturan yang dikonfigurasi selain 1
+                    (dan simpan drawer memang menghormati isian
+                    operator, V-FF-10). */}
+                <CheckCircle2 className="w-3 h-3" aria-hidden="true" /> {rule.max_attempts} Percobaan
               </span>
             </div>
             <div className="flex items-center justify-between gap-2 p-2.5 rounded bg-bg-surface border border-border/50 text-xs">
@@ -230,11 +243,21 @@ export const RuleCard: React.FC<RuleCardProps> = ({
               </div>
               <div className="min-w-0 flex-1 text-right">
                 <span className="text-[11px] text-text-muted block font-sans">Penyedia Upstream</span>
-                <span className="font-medium text-accent-text truncate block">
-                  {rule.providers && rule.providers.length > 0 ? (
-                    providers.find((prov) => prov.id === rule.providers?.[0]?.provider_id)?.display_name ||
-                    providers.find((prov) => prov.id === rule.providers?.[0]?.provider_id)?.name ||
-                    'Penyedia Terpilih'
+                <span
+                  className="font-medium text-accent-text truncate block"
+                  title={namaPenyedia.length > 0 ? namaPenyedia.join(', ') : undefined}
+                >
+                  {/* FE-26: tampilkan SELURUH ikatan penyedia —
+                      versi lama hanya menyebut penyedia pertama
+                      sehingga kartu aturan multi-penyedia tampak
+                      terikat ke satu penyedia saja. Nama pertama
+                      disebut penuh, sisanya diringkas "+N lainnya"
+                      agar baris tetap satu baris. */}
+                  {namaPenyedia.length > 0 ? (
+                    <>
+                      {namaPenyedia[0]}
+                      {namaPenyedia.length > 1 && ` +${namaPenyedia.length - 1} lainnya`}
+                    </>
                   ) : (
                     'Semua Penyedia (Bawaan)'
                   )}
@@ -369,18 +392,38 @@ export const RuleCard: React.FC<RuleCardProps> = ({
           Ubah Aturan
         </Button>
         <div className="flex items-center gap-2">
-          <Button
-            variant="secondary"
-            size="sm"
-            disabled={rulesBasi}
-            onClick={() => onConfigureProviders(rule)}
-            icon={<Server className="w-3.5 h-3.5" aria-hidden="true" />}
-            className="text-xs min-h-[44px] sm:min-h-[34px]"
-            title="Kelola Penyedia Upstream"
-            aria-label={`Kelola penyedia untuk aturan ${rule.name}`}
-          >
-            Penyedia
+          {/* FE-37 (issue #49, ronde 2 PR #62): backend menolak
+              ikatan penyedia hanya pada aturan Combo yang
+              pipeline JSONB-nya terisi (400,
+              tolakIkatanProviderCombo: len(pipeline) > 0) —
+              tombol "Penyedia" pada kartu Combo ber-pipeline
+              tanpa ikatan adalah aksi yang pasti gagal, jadi
+              disembunyikan. Pengecualian: (a) kartu Combo yang
+              MASIH memuat ikatan tetap menampilkannya agar
+              operator bisa membuka panelnya dan melepas ikatan
+              itu; (b) Combo WARISAN berbasis tag
+              ([combo:pipeline=...] di description, tanpa kolom
+              pipeline JSONB) tetap menampilkannya — server
+              menerima ikatan untuk aturan itu karena
+              Pipeline-nya kosong. */}
+          {!(
+            ruleMode.mode === 'combo_routing' &&
+            parsePipeline(rule) != null &&
+            (rule.providers?.length ?? 0) === 0
+          ) && (
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={rulesBasi}
+              onClick={() => onConfigureProviders(rule)}
+              icon={<Server className="w-3.5 h-3.5" aria-hidden="true" />}
+              className="text-xs min-h-[44px] sm:min-h-[34px]"
+              title="Kelola Penyedia Upstream"
+              aria-label={`Kelola penyedia untuk aturan ${rule.name}`}
+            >
+              Penyedia
           </Button>
+          )}
           <Button
             variant="danger"
             size="sm"

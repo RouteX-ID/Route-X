@@ -22,6 +22,16 @@ interface InputBilanganProps {
       tambahan lewat aria-describedby (digabung dengan galat
       per-field bila keduanya ada). */
   ariaDescribedByTambahan?: string;
+  /** FE-21 (issue #49): saluran pelaporan validitas ke induk —
+      dipanggil true selama teks kolom sah, false selama galat
+      per-field tampil. Tanpa saluran ini induk tidak pernah tahu
+      kolom sedang tak sah (onChange hanya membawa bilangan sah),
+      sehingga submit formulir menyimpan nilai lama diam-diam
+      selagi kolom menampilkan galat. Opsional & kompatibel mundur:
+      pemakai yang tidak memasangnya tidak berubah perilaku. Saat
+      komponen dilepas, dilaporkan sah — teks tak sah ikut hilang
+      dan yang tersimpan adalah nilai induk terakhir yang sah. */
+  onValidityChange?: (sah: boolean) => void;
 }
 
 /**
@@ -49,6 +59,7 @@ export const InputBilangan: React.FC<InputBilanganProps> = ({
   placeholder,
   ariaInvalidTambahan,
   ariaDescribedByTambahan,
+  onValidityChange,
 }) => {
   const [teks, setTeks] = useState<string>(() => String(value));
   const [galat, setGalat] = useState<string | null>(null);
@@ -69,6 +80,26 @@ export const InputBilangan: React.FC<InputBilanganProps> = ({
       setGalat(null);
     }
   }, [value]);
+
+  // FE-21: laporkan validitas per-field ke induk yang memasang
+  // onValidityChange. Callback dipegang lewat ref agar induk boleh
+  // memasang fungsi sebaris (identitas baru tiap render) tanpa
+  // memicu laporan berulang.
+  const laporValiditasRef = useRef(onValidityChange);
+  laporValiditasRef.current = onValidityChange;
+  useEffect(() => {
+    laporValiditasRef.current?.(galat === null);
+  }, [galat]);
+  // FE-21: saat komponen dilepas (kolom disembunyikan / mode
+  // formulir berganti), teks tak sah tidak lagi ada — nilai yang
+  // akan tersimpan adalah nilai induk terakhir yang sah, jadi
+  // lepaskan penahanan validitas agar induk tidak memblokir
+  // submit oleh kolom yang sudah tidak tampil.
+  useEffect(() => {
+    return () => {
+      laporValiditasRef.current?.(true);
+    };
+  }, []);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const mentah = e.target.value;

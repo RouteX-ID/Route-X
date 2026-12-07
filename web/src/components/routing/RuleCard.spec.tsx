@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { RuleCard } from './RuleCard';
-import type { RoutingRule } from '../../types';
+import type { Provider, RoutingRule } from '../../types';
 
 // B-1517 O-5: renderStrategyVisual di RuleCard menjatuhkan semua
 // strategi di luar cabang yang dikenal ke label "Round Robin" —
@@ -68,6 +68,130 @@ describe('RuleCard deskripsi auto Failover dua awalan (B-1677 putaran 3)', () =>
   it('deskripsi kustom asli tetap tampil sebagai kotak deskripsi', () => {
     renderDeskripsi('Catatan khusus operator untuk aturan ini.');
     expect(screen.getByText('Catatan khusus operator untuk aturan ini.')).toBeInTheDocument();
+  });
+});
+
+// FE-26 (issue #49): cabang model_only dulu menulis literal
+// "1 Percobaan Langsung" dan hanya menyebut penyedia pertama —
+// kartu memalsukan konfigurasi aturan yang max_attempts-nya
+// bukan 1 atau yang terikat ke banyak penyedia.
+describe('RuleCard model_only menampilkan konfigurasi sebenarnya (FE-26)', () => {
+  const PENYEDIA = [
+    { id: 'p-a', name: 'prov-a', display_name: 'Penyedia A' },
+    { id: 'p-b', name: 'prov-b', display_name: 'Penyedia B' },
+  ] as unknown as Provider[];
+
+  const ruleModelOnly = (partial: Partial<RoutingRule>): RoutingRule => ({
+    ...buatRule('priority'),
+    description: '[model_only] aturan uji',
+    max_attempts: 3,
+    ...partial,
+  });
+
+  const renderModelOnly = (rule: RoutingRule) =>
+    render(
+      <RuleCard
+        rule={rule}
+        models={[]}
+        providers={PENYEDIA}
+        onEdit={vi.fn()}
+        onConfigureProviders={vi.fn()}
+        onToggle={vi.fn()}
+        onDelete={vi.fn()}
+      />,
+    );
+
+  it('menampilkan rule.max_attempts, bukan literal 1', () => {
+    renderModelOnly(ruleModelOnly({ providers: [] }));
+    expect(screen.getByText('3 Percobaan')).toBeInTheDocument();
+    expect(screen.queryByText(/1 Percobaan/)).not.toBeInTheDocument();
+  });
+
+  it('menyebut penyedia pertama + ringkasan "+N lainnya" untuk ikatan banyak penyedia', () => {
+    renderModelOnly(
+      ruleModelOnly({
+        providers: [
+          { provider_id: 'p-a', position: 0 },
+          { provider_id: 'p-b', position: 1 },
+        ],
+      }),
+    );
+    const baris = screen.getByText(/Penyedia A \+1 lainnya/);
+    expect(baris).toBeInTheDocument();
+    // Ronde 2 PR #62: tooltip memuat daftar lengkap nama penyedia.
+    expect(baris).toHaveAttribute('title', 'Penyedia A, Penyedia B');
+  });
+
+  it('satu penyedia tampil namanya saja tanpa ringkasan', () => {
+    renderModelOnly(ruleModelOnly({ providers: [{ provider_id: 'p-b', position: 0 }] }));
+    expect(screen.getByText('Penyedia B')).toBeInTheDocument();
+    expect(screen.queryByText(/lainnya/)).not.toBeInTheDocument();
+  });
+
+  it('tanpa ikatan tetap "Semua Penyedia (Bawaan)"', () => {
+    renderModelOnly(ruleModelOnly({ providers: [] }));
+    expect(screen.getByText('Semua Penyedia (Bawaan)')).toBeInTheDocument();
+  });
+});
+
+// FE-37 (issue #49): backend selalu menolak ikatan penyedia pada
+// aturan Combo (400) — tombol "Penyedia" di kartu Combo tanpa
+// ikatan adalah aksi pasti-gagal dan disembunyikan; kartu Combo
+// warisan yang masih berikatan tetap menampilkannya agar ikatan
+// bisa dilepas.
+describe('RuleCard tombol Penyedia pada kartu Combo (FE-37)', () => {
+  const ruleCombo = (partial: Partial<RoutingRule>): RoutingRule => ({
+    ...buatRule('priority'),
+    pipeline: { strategy: 'priority', attempts: 3, models: ['gpt-5', 'gemini-2-5-pro'] },
+    ...partial,
+  });
+
+  const renderKartuUmum = (rule: RoutingRule) =>
+    render(
+      <RuleCard
+        rule={rule}
+        models={[]}
+        providers={[]}
+        onEdit={vi.fn()}
+        onConfigureProviders={vi.fn()}
+        onToggle={vi.fn()}
+        onDelete={vi.fn()}
+      />,
+    );
+
+  it('Combo tanpa ikatan penyedia → tombol Penyedia TIDAK dirender', () => {
+    renderKartuUmum(ruleCombo({ providers: [] }));
+    expect(
+      screen.queryByRole('button', { name: /Kelola penyedia untuk aturan/ }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('Combo warisan yang masih berikatan → tombol Penyedia tetap dirender', () => {
+    renderKartuUmum(ruleCombo({ providers: [{ provider_id: 'p-a', position: 0 }] }));
+    expect(
+      screen.getByRole('button', { name: /Kelola penyedia untuk aturan/ }),
+    ).toBeInTheDocument();
+  });
+
+  it('Combo warisan berbasis tag tanpa pipeline JSONB dan tanpa ikatan → tombol Penyedia tetap dirender', () => {
+    // Ronde 2 PR #62: server hanya menolak ikatan bila kolom
+    // pipeline JSONB terisi — Combo tag-only masih bisa diikat
+    // (aturan.Pipeline kosong), jadi tombolnya wajib ada.
+    renderKartuUmum({
+      ...buatRule('priority'),
+      description: '[combo:pipeline=[{"tier":2,"model":"gemini-2-5-pro"}]] Combo warisan',
+      providers: [],
+    });
+    expect(
+      screen.getByRole('button', { name: /Kelola penyedia untuk aturan/ }),
+    ).toBeInTheDocument();
+  });
+
+  it('aturan non-Combo tanpa ikatan → tombol Penyedia tetap dirender', () => {
+    renderKartuUmum(buatRule('priority'));
+    expect(
+      screen.getByRole('button', { name: /Kelola penyedia untuk aturan/ }),
+    ).toBeInTheDocument();
   });
 });
 

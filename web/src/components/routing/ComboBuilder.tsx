@@ -26,6 +26,12 @@ export interface ComboBuilderProps {
   errors?: string[];
   disabled?: boolean;
   idPrefix?: string;
+  /** FE-21 (issue #49): saluran validitas kolom Anggaran
+      Percobaan, diteruskan dari prop onValidityChange
+      InputBilangan — drawer induk memakainya untuk menahan
+      submit selama teks attempts tak sah (kalau tidak, submit
+      menyimpan attempts lama diam-diam). Opsional. */
+  onAttemptsValidityChange?: (sah: boolean) => void;
 }
 
 const OPSI_STRATEGI = STRATEGI_COMBO.map((s) => ({
@@ -44,6 +50,7 @@ export const ComboBuilder: React.FC<ComboBuilderProps> = ({
   errors,
   disabled = false,
   idPrefix,
+  onAttemptsValidityChange,
 }) => {
   const uid = useId();
   const prefix = idPrefix || uid;
@@ -309,6 +316,7 @@ export const ComboBuilder: React.FC<ComboBuilderProps> = ({
           ariaLabel="Anggaran Percobaan"
           value={value.attempts}
           onChange={ubahAttempts}
+          onValidityChange={onAttemptsValidityChange}
           min={ATTEMPTS_MIN}
           max={ATTEMPTS_MAX}
           disabled={disabled}
