@@ -128,7 +128,7 @@ export const RequestCardMobile: React.FC<RequestCardMobileProps> = ({
           )}
         </span>
         <span className="text-text-muted">
-          {request.ttft_ms ? `TTFT ${formatDurasiMs(request.ttft_ms)}` : 'TTFT -'}
+          {request.ttft_ms != null ? `TTFT ${formatDurasiMs(request.ttft_ms)}` : 'TTFT -'}
         </span>
         {/* B-963: nilai penuh pada title elemen terpotong (pola B-890). */}
         <span className="text-text-muted truncate max-w-[110px]" title={request.client_ip || undefined}>{request.client_ip || '-'}</span>

@@ -528,9 +528,10 @@ export interface ObservabilitySummary {
   // B-1383: null bila jendela tidak memuat sampel latensi apa pun
   // (API menerbitkan null, bukan 0, agar "belum terukur" terbedakan
   // dari rata-rata terukur 0 ms). Pembaca memakai ?? dan penjaga
-  // nol-permintaan yang sudah ada.
+  // nol-permintaan yang sudah ada. FE-30 (PR-F5): p95 menyusul avg —
+  // backend mengirim pointer nil yang sama untuk keduanya.
   avg_latency_ms: number | null;
-  p95_latency_ms: number;
+  p95_latency_ms: number | null;
   active_providers: number;
   circuit_breakers_open: number;
 }
@@ -543,8 +544,10 @@ export interface TimeSeriesPoint {
   errors: number;
   tokens: number;
   cost_usd: string;
-  p50_latency_ms: number;
-  p95_latency_ms: number;
+  // FE-30 (PR-F5): backend TrafficPointDTO mengirim *float64 —
+  // null bila bucket tidak memuat sampel latensi (bukan 0 ms).
+  p50_latency_ms: number | null;
+  p95_latency_ms: number | null;
 }
 
 export interface BreakdownItem {

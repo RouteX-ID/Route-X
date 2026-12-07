@@ -171,12 +171,15 @@ export const TrafficChart: React.FC<TrafficChartProps> = ({
   // terakhir + puncak, semuanya dari deret yang sudah terhitung.
   const namaMetrik =
     metricType === 'latency' ? 'Latensi' : metricType === 'tokens' ? 'Token' : 'Permintaan';
+  // Ronde 1 Neon PR #72 (3): bucket tanpa sampel latensi bernilai null —
+  // jangan dipaksa 0 untuk nilai terakhir/puncak pada label grafik.
   const nilaiSeri = series.map((p) =>
-    metricType === 'latency' ? p.p95_latency_ms || 0 : metricType === 'tokens' ? p.tokens || 0 : p.requests || 0,
+    metricType === 'latency' ? p.p95_latency_ms : metricType === 'tokens' ? p.tokens || 0 : p.requests || 0,
   );
-  const nilaiTerakhir = nilaiSeri.length > 0 ? nilaiSeri[nilaiSeri.length - 1] : 0;
-  const nilaiPuncak = nilaiSeri.length > 0 ? Math.max(...nilaiSeri) : 0;
-  const labelGrafik = `Grafik ${namaMetrik} rentang ${labelRentangWaktu(timeWindow)}: nilai terakhir ${formatAngka(nilaiTerakhir)}, puncak ${formatAngka(nilaiPuncak)}`;
+  const nilaiTerukur = nilaiSeri.filter((n): n is number => n != null);
+  const nilaiTerakhir = nilaiTerukur.length > 0 ? nilaiTerukur[nilaiTerukur.length - 1] : null;
+  const nilaiPuncak = nilaiTerukur.length > 0 ? Math.max(...nilaiTerukur) : null;
+  const labelGrafik = `Grafik ${namaMetrik} rentang ${labelRentangWaktu(timeWindow)}: nilai terakhir ${nilaiTerakhir != null ? formatAngka(nilaiTerakhir) : '—'}, puncak ${nilaiPuncak != null ? formatAngka(nilaiPuncak) : '—'}`;
   return (
     <div className="@container lg:col-span-2 h-full bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5 flex flex-col justify-between">
       {/* R-01 (Polesan #3): titik tumpuk judul↔kontrol diperluas ke
