@@ -154,3 +154,28 @@ describe('SettingsTab — sakelar mitigasi Antigravity (B-1267)', () => {
     expect(screen.queryByText('Mitigasi Antigravity')).toBeNull();
   });
 });
+
+// B-1805 (sapuan backlog): saluran validitas FE-21 di konsumen
+// SettingsTab — Prioritas/Bobot tak sah menahan Simpan Konfigurasi.
+describe('SettingsTab — saluran validitas Prioritas/Bobot (B-1805)', () => {
+  it('bobot dikosongkan → simpan tertahan; diperbaiki → providers.update jalan', async () => {
+    const update = vi.fn(async () => ({}));
+    render(
+      <SettingsTab
+        {...propsDasar()}
+        isManualProvider
+        api={{ providers: { update } } as unknown as SettingsTabProps['api']}
+      />
+    );
+    const bobot = screen.getByLabelText('Bobot Penyeimbang Beban');
+    fireEvent.change(bobot, { target: { value: '' } });
+    expect(bobot).toHaveAttribute('aria-invalid', 'true');
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Konfigurasi/ }));
+    expect(update).not.toHaveBeenCalled();
+    fireEvent.change(bobot, { target: { value: '50' } });
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Konfigurasi/ }));
+    await waitFor(() =>
+      expect(update).toHaveBeenCalledWith('prov-1', expect.objectContaining({ weight: 50 }))
+    );
+  });
+});

@@ -46,6 +46,20 @@ export const CreateAPIKeyDrawer: React.FC<CreateAPIKeyDrawerProps> = ({
   const [monthlyBudgetUsd, setMonthlyBudgetUsd] = useState('');
   const [expirationPreset, setExpirationPreset] = useState<ExpirationPreset>('never');
   const [customDays, setCustomDays] = useState(30);
+  // B-1805 (sapuan backlog): saluran validitas FE-21 — InputBilangan
+  // Hari kedaluwarsa melaporkan tak-sah lewat onValidityChange. Selama
+  // himpunan ini tak kosong, submit ditahan supaya simpan tidak memakai
+  // nilai lama selagi kolom menampilkan galat.
+  const [kolomTakSah, setKolomTakSah] = useState<ReadonlySet<string>>(new Set());
+  const catatValiditas = (nama: string) => (sah: boolean) => {
+    setKolomTakSah((prev) => {
+      if (sah === !prev.has(nama)) return prev;
+      const next = new Set(prev);
+      if (sah) next.delete(nama);
+      else next.add(nama);
+      return next;
+    });
+  };
 
   const calculateExpiresAt = (preset: ExpirationPreset, days: number): string | undefined => {
     if (preset === 'never') return undefined;
@@ -95,6 +109,17 @@ export const CreateAPIKeyDrawer: React.FC<CreateAPIKeyDrawerProps> = ({
       }
     }
     setGalatAnggaran(null);
+    // B-1805: tahan submit selama ada kolom angka tak sah — kolom
+    // itu menampilkan galat tetapi nilainya tidak pernah sampai ke
+    // state, jadi menyimpan sekarang akan menulis nilai lama yang
+    // tidak lagi operator lihat.
+    if (kolomTakSah.size > 0) {
+      toast.error(
+        'Masih ada kolom angka yang tidak sah — perbaiki isian yang ditandai galat sebelum menyimpan.',
+        'Data Kunci API Tidak Lengkap'
+      );
+      return;
+    }
     const expiresAt = calculateExpiresAt(expirationPreset, customDays);
     try {
       await onSubmit({
@@ -131,6 +156,7 @@ export const CreateAPIKeyDrawer: React.FC<CreateAPIKeyDrawerProps> = ({
     setMonthlyBudgetUsd('');
     setExpirationPreset('never');
     setCustomDays(30);
+    setKolomTakSah(new Set());
   };
 
   const handleResetAndClose = () => {
@@ -175,7 +201,11 @@ export const CreateAPIKeyDrawer: React.FC<CreateAPIKeyDrawerProps> = ({
     tpmTeks !== '100000' ||
     monthlyBudgetUsd !== '' ||
     expirationPreset !== 'never' ||
-    customDays !== 30;
+    customDays !== 30 ||
+    // B-1805: kolom angka tak sah tidak mengubah state form
+    // (onChange tidak dipanggil), jadi tanpa ini menutup drawer
+    // membuang suntingan tanpa konfirmasi.
+    kolomTakSah.size > 0;
   const mintaTutup = usePenjagaPerubahan(confirmModal, formKotor);
   useDaftarkanPemeriksaKotor(isOpen, formKotor);
   const handleClose = () => {
@@ -298,6 +328,7 @@ export const CreateAPIKeyDrawer: React.FC<CreateAPIKeyDrawerProps> = ({
                   onChange={setCustomDays}
                   min={1}
                   max={730}
+                  onValidityChange={catatValiditas('hariKedaluwarsa')}
                   className="w-full px-3 py-1.5 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono"
                 />
               </div>

@@ -107,7 +107,7 @@ export const ModelsTab: React.FC<ModelsTabProps> = ({
             placeholder="Cari model…"
             value={modelSearch}
             onChange={(e) => setModelSearch(e.target.value)}
-            className="input-ringkas w-full pl-8 pr-2 py-1.5 text-xs bg-bg-surface-2 border border-border rounded-lg text-text-primary font-mono placeholder:text-text-muted outline-none focus:border-accent"
+            className="input-ringkas w-full min-h-[34px] pl-8 pr-2 py-1.5 text-xs bg-bg-surface-2 border border-border rounded-lg text-text-primary font-mono placeholder:text-text-muted outline-none focus:border-accent"
           />
         </div>
         <Tooltip content="Tarik model dari upstream" position="top">

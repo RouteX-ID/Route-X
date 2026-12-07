@@ -451,7 +451,7 @@ export const Client: React.FC = () => {
   // dibaca Qwen Code (tools.go:188), SDK resmi OpenAI, dan
   // QuickStartGuide; OPENAI_API_BASE saja tidak cukup untuk
   // perkakas-perkakas itu.
-  const perintahSatuBaris = `export ANTHROPIC_BASE_URL="${publicBaseURL}"\nexport ANTHROPIC_API_KEY="${rawDipakai || '<KUNCI_API_ROUTEX>'}"\nexport OPENAI_API_BASE="${publicBaseURL}/v1"\nexport OPENAI_BASE_URL="${publicBaseURL}/v1"\nexport OPENAI_API_KEY="${rawDipakai || '<KUNCI_API_ROUTEX>'}"`;
+  const perintahSatuBaris = `export ANTHROPIC_BASE_URL="${publicBaseURL}"\nexport ANTHROPIC_API_KEY="${rawDipakai || '<KUNCI_API_ROUTEX_ANDA>'}"\nexport OPENAI_API_BASE="${publicBaseURL}/v1"\nexport OPENAI_BASE_URL="${publicBaseURL}/v1"\nexport OPENAI_API_KEY="${rawDipakai || '<KUNCI_API_ROUTEX_ANDA>'}"`;
 
   // Konsolidasi Client (6 Des 2026): pengelompokan per pemilik
   // DIHAPUS sebagai struktur permanen (keputusan Opsi A — daftar
@@ -1217,7 +1217,7 @@ export const Client: React.FC = () => {
               isLoading={loading}
               icon={<RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />}
               aria-label="Segarkan daftar kunci"
-              className="min-h-[44px] sm:min-h-[30px] min-w-[44px] sm:min-w-[30px]"
+              className="min-h-[44px] sm:min-h-[38px] min-w-[44px] sm:min-w-[30px]"
             />
             {/* B-1690: saat daftar kosong, CTA EmptyState adalah
                 satu-satunya CTA primer buat kunci; tombol header
@@ -1266,7 +1266,7 @@ export const Client: React.FC = () => {
           B-1639 utuh — kunci khusus perangkat + peringatan + paket
           setup — kini hanya tampil saat dibuka. */}
       {wizardTerbuka && (
-        <div id="wizard-klien" className="space-y-6">
+        <div id="wizard-klien" className="space-y-6 scroll-mt-20">
           {/* Seksi kunci khusus perangkat + peringatan */}
           <section className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5 space-y-4">
             <h2 className="text-sm font-semibold text-text-primary flex items-center gap-2">
@@ -1276,7 +1276,7 @@ export const Client: React.FC = () => {
 
             <div
               role="alert"
-              className="text-xs text-amber-300 border border-amber-500/30 bg-amber-500/10 rounded-xl p-3 flex items-start gap-2"
+              className="text-xs text-amber-300 border border-amber-500/30 bg-amber-500/10 rounded-xl p-3 sm:p-5 flex items-start gap-2"
             >
               <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
               <span className="space-y-1">
@@ -1397,7 +1397,8 @@ export const Client: React.FC = () => {
                       { value: '', label: '— Pilih kunci aktif —' },
                       ...kunciAktif.map((k) => ({
                         value: k.id,
-                        label: `${k.name} (${k.masked_key}) — terakhir dipakai: ${
+                        label: `${k.name} (${k.masked_key})`,
+                        description: `Terakhir dipakai: ${
                           k.last_used_at ? formatTanggal(k.last_used_at) : 'belum pernah'
                         }`,
                       })),
@@ -1435,7 +1436,7 @@ export const Client: React.FC = () => {
                 Kunci terpilih untuk paket penyiapan: <strong>{kunciTerpilih.name}</strong>
                 {kunciTerpilih.raw
                   ? ' — nilai mentah siap disalin lewat cuplikan di bawah.'
-                  : ' — nilai mentah belum diisi; cuplikan memakai penanda tempat <KUNCI_API_ROUTEX> yang harus Anda ganti di laptop.'}
+                  : ' — nilai mentah belum diisi; cuplikan memakai penanda tempat <KUNCI_API_ROUTEX_ANDA> yang harus Anda ganti di laptop.'}
               </p>
             )}
           </section>
@@ -1443,18 +1444,18 @@ export const Client: React.FC = () => {
           {/* Seksi paket penyiapan — hanya sesudah kunci dipilih/dibuat */}
           {kunciTerpilih && (
             <section className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5 space-y-4">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="text-sm font-semibold text-text-primary flex items-center gap-2">
-                  <FileCode className="w-4 h-4 text-accent-text" aria-hidden="true" />
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm font-semibold text-text-primary flex items-center gap-2 min-w-0">
+                  <FileCode className="w-4 h-4 shrink-0 text-accent-text" aria-hidden="true" />
                   Paket Penyiapan untuk "{kunciTerpilih.name}"
                 </h2>
                 <Button
                   variant="ghost"
                   size="sm"
                   onClick={() => setIsExportModalOpen(true)}
-                  className="text-xs h-7 gap-1 text-text-muted hover:text-white"
+                  className="text-xs h-7 gap-1 whitespace-nowrap shrink-0 text-text-muted hover:text-white"
                 >
-                  <ExternalLink className="w-3.5 h-3.5" />
+                  <ExternalLink className="w-3.5 h-3.5 shrink-0" />
                   Lihat Skrip Penuh
                 </Button>
               </div>

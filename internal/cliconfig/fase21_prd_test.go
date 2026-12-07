@@ -99,6 +99,32 @@ func TestB494FIFOBashrcDitolakCepat(t *testing.T) {
 	}
 }
 
+// TestB1797PesanKosongExportScriptAmanShell mengunci B-1797:
+// pesan kosong GetExportScript (tanpa cli-env.sh) harus berupa
+// komentar shell di setiap barisnya — baris tanpa `#` dieksekusi
+// shell sebagai perintah saat skrip disalin — dan bebas rujukan
+// tombol/halaman tertentu yang bocor ke halaman Client.
+func TestB1797PesanKosongExportScriptAmanShell(t *testing.T) {
+	home := t.TempDir()
+	mgr, _ := manajerDanDef(t, "opencode")
+
+	isi, err := mgr.GetExportScript(home)
+	if err != nil {
+		t.Fatalf("GetExportScript gagal atas home kosong: %v", err)
+	}
+	for _, baris := range strings.Split(isi, "\n") {
+		if strings.TrimSpace(baris) == "" {
+			continue
+		}
+		if !strings.HasPrefix(baris, "#") {
+			t.Errorf("baris pesan kosong bukan komentar shell: %q (isi penuh %q)", baris, isi)
+		}
+	}
+	if strings.Contains(isi, "Terapkan ke CLI") {
+		t.Errorf("pesan kosong merujuk tombol/halaman tertentu: %q", isi)
+	}
+}
+
 // TestB494FIFOGetExportScript mengunci situs GetExportScript:
 // handler API memanggilnya per permintaan; FIFO di cli-env.sh kini
 // menjadi galat bernama, bukan gantungan per permintaan.

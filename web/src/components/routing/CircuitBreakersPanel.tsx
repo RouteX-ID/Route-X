@@ -478,7 +478,7 @@ export const CircuitBreakersPanel: React.FC<CircuitBreakersPanelProps> = ({
                     </div>
                   </div>
 
-                  {b.state !== 'closed' && (
+                  {(b.state === 'open' || b.state === 'half_open') && (
                     <div className="mt-4 pt-3 border-t border-border/40">
                       <Button
                         variant="secondary"
