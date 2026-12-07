@@ -67,7 +67,7 @@ describe('CircuitBreakersPanel — penanda per sumber data breakers (B-673)', ()
     expect(screen.getByText('Terisolasi')).toBeInTheDocument();
     expect(screen.getByText(/data terakhir yang berhasil dimuat/)).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: /Pulihkan sirkuit untuk provider/ }),
+      screen.getByRole('button', { name: /Pulihkan sirkuit untuk penyedia/ }),
     ).toBeDisabled();
   });
 
@@ -89,7 +89,7 @@ describe('CircuitBreakersPanel — penanda per sumber data breakers (B-673)', ()
     );
     expect(screen.queryByText(/data terakhir yang berhasil dimuat/)).not.toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: /Pulihkan sirkuit untuk provider/ }),
+      screen.getByRole('button', { name: /Pulihkan sirkuit untuk penyedia/ }),
     ).not.toBeDisabled();
   });
 

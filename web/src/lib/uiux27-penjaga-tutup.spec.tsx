@@ -274,7 +274,7 @@ describe('B-1235 — RuleProvidersDrawer', () => {
         onSuccess={vi.fn()}
       />,
     );
-    const kotak = screen.getByRole('checkbox', { name: 'Pilih provider Anthropic' });
+    const kotak = screen.getByRole('checkbox', { name: 'Pilih penyedia Anthropic' });
     fireEvent.click(kotak);
     expect(kotak).toBeChecked();
     fireEvent.click(screen.getByRole('button', { name: /^Batal$/ }));
@@ -298,7 +298,7 @@ describe('B-1235 — RuleProvidersDrawer', () => {
         onSuccess={vi.fn()}
       />,
     );
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Pilih provider Anthropic' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Pilih penyedia Anthropic' }));
     fireEvent.click(screen.getByRole('button', { name: /^Batal$/ }));
     await waitFor(() => {
       expect(onClose).toHaveBeenCalledTimes(1);

@@ -675,7 +675,7 @@ describe('B-1613 EditRuleDrawer — judul toast validasi & simpan terblokir', ()
 
 describe('B-1613 RuleProvidersDrawer — judul toast simpan terblokir', () => {
   it('simpan terblokir sumberGagal=model → judul "Daftar Gagal Dimuat"', async () => {
-    // Tombol "Simpan Provider" NONAKTIF saat sumberGagal — penjaga
+    // Tombol "Simpan Penyedia" NONAKTIF saat sumberGagal — penjaga
     // handler dicapai lewat submit formulir.
     render(
       <RuleProvidersDrawer

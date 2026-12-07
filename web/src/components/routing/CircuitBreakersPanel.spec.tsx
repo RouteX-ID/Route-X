@@ -308,7 +308,7 @@ describe('CircuitBreakersPanel — state unknown jujur (FE-20)', () => {
     };
     render(<CircuitBreakersPanel {...propsDasar} breakers={[breakerUnknown]} />);
     expect(
-      screen.queryByRole('button', { name: /Pulihkan sirkuit untuk provider/ }),
+      screen.queryByRole('button', { name: /Pulihkan sirkuit untuk penyedia/ }),
     ).not.toBeInTheDocument();
   });
 
@@ -321,7 +321,7 @@ describe('CircuitBreakersPanel — state unknown jujur (FE-20)', () => {
     };
     render(<CircuitBreakersPanel {...propsDasar} breakers={[breakerOpen]} />);
     expect(
-      screen.getByRole('button', { name: /Pulihkan sirkuit untuk provider/ }),
+      screen.getByRole('button', { name: /Pulihkan sirkuit untuk penyedia/ }),
     ).toBeInTheDocument();
   });
 
@@ -334,7 +334,7 @@ describe('CircuitBreakersPanel — state unknown jujur (FE-20)', () => {
     };
     render(<CircuitBreakersPanel {...propsDasar} breakers={[breakerHalfOpen]} />);
     expect(
-      screen.getByRole('button', { name: /Pulihkan sirkuit untuk provider/ }),
+      screen.getByRole('button', { name: /Pulihkan sirkuit untuk penyedia/ }),
     ).toBeInTheDocument();
   });
 });

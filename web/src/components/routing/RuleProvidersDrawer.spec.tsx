@@ -38,7 +38,7 @@ vi.mock('../../api/client', () => ({
 
 // B-846 — pengunci sub-butir B-831 yang belum punya spec (preseden
 // B-837: perilaku yang sudah benar dikunci agar tidak regresi diam-
-// diam): label "Bobot (Weight):" per provider terasosiasi sungguhan
+// diam): label "Bobot:" per provider terasosiasi sungguhan
 // lewat htmlFor ke input InputBilangan ber-id `bobot-provider-<id>`.
 
 const buatProvider = (id: string, display_name: string): Provider => ({
@@ -77,7 +77,7 @@ const RULE: RoutingRule = {
 const PROVIDERS: Provider[] = [buatProvider('prov-1', 'OpenAI'), buatProvider('prov-2', 'Anthropic')];
 
 describe('RuleProvidersDrawer — label bobot terasosiasi ke input (B-846, mengunci B-831)', () => {
-  it('label "Bobot (Weight):" menunjuk input ber-id bobot-provider-<id> milik provider tercentang', () => {
+  it('label "Bobot:" menunjuk input ber-id bobot-provider-<id> milik provider tercentang', () => {
     render(
       <RuleProvidersDrawer
         isOpen
@@ -88,7 +88,7 @@ describe('RuleProvidersDrawer — label bobot terasosiasi ke input (B-846, mengu
         onSuccess={vi.fn()}
       />,
     );
-    const input = screen.getByLabelText('Bobot (Weight):');
+    const input = screen.getByLabelText('Bobot:');
     expect(input).toHaveAttribute('id', 'bobot-provider-prov-1');
     expect(input).toHaveAttribute('aria-label', 'Bobot OpenAI');
   });
@@ -105,7 +105,7 @@ describe('RuleProvidersDrawer — label bobot terasosiasi ke input (B-846, mengu
       />,
     );
     expect(document.getElementById('bobot-provider-prov-2')).toBeNull();
-    expect(screen.getAllByLabelText('Bobot (Weight):')).toHaveLength(1);
+    expect(screen.getAllByLabelText('Bobot:')).toHaveLength(1);
   });
 });
 
@@ -115,7 +115,7 @@ describe('RuleProvidersDrawer — label bobot terasosiasi ke input (B-846, mengu
 // kosong. Kini bernama per provider mengikuti preseden
 // APIKeyScopeDrawer ("Pilih model … dari provider …").
 describe('RuleProvidersDrawer — checkbox bernama aksesibel per provider (B-910)', () => {
-  it('setiap checkbox bernama "Pilih provider <nama>"', () => {
+  it('setiap checkbox bernama "Pilih penyedia <nama>"', () => {
     render(
       <RuleProvidersDrawer
         isOpen
@@ -126,13 +126,13 @@ describe('RuleProvidersDrawer — checkbox bernama aksesibel per provider (B-910
         onSuccess={vi.fn()}
       />,
     );
-    expect(screen.getByRole('checkbox', { name: 'Pilih provider OpenAI' })).toBeInTheDocument();
-    expect(screen.getByRole('checkbox', { name: 'Pilih provider Anthropic' })).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Pilih penyedia OpenAI' })).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Pilih penyedia Anthropic' })).toBeInTheDocument();
   });
 });
 
 // FE-21 (issue #49, ronde 2 PR #62): kolom Bobot tak sah WAJIB
-// menahan Simpan Provider — sebelum perbaikan, simpan tetap
+// menahan Simpan Penyedia — sebelum perbaikan, simpan tetap
 // memanggil setProviders dengan bobot lama selagi kolom galat.
 describe('RuleProvidersDrawer — simpan tertahan saat bobot tak sah (FE-21)', () => {
   beforeEach(() => {
@@ -151,20 +151,20 @@ describe('RuleProvidersDrawer — simpan tertahan saat bobot tak sah (FE-21)', (
       />,
     );
 
-  it('bobot dikosongkan → Simpan Provider TIDAK memanggil setProviders', async () => {
+  it('bobot dikosongkan → Simpan Penyedia TIDAK memanggil setProviders', async () => {
     renderDrawer();
     fireEvent.change(screen.getByLabelText('Bobot OpenAI'), { target: { value: '' } });
     await waitFor(() => {
       expect(screen.getByLabelText('Bobot OpenAI')).toHaveAttribute('aria-invalid', 'true');
     });
-    fireEvent.click(screen.getByRole('button', { name: /Simpan Provider/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Penyedia/ }));
     expect(api.routing.setProviders).not.toHaveBeenCalled();
   });
 
-  it('bobot sah → Simpan Provider memanggil setProviders dengan bobot baru', async () => {
+  it('bobot sah → Simpan Penyedia memanggil setProviders dengan bobot baru', async () => {
     renderDrawer();
     fireEvent.change(screen.getByLabelText('Bobot OpenAI'), { target: { value: '5' } });
-    fireEvent.click(screen.getByRole('button', { name: /Simpan Provider/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Penyedia/ }));
     await waitFor(() => {
       expect(api.routing.setProviders).toHaveBeenCalledTimes(1);
     });

@@ -40,9 +40,9 @@ describe('B-1667: lantai padat 28px pada kontrol bernama', () => {
     );
   });
 
-  it('DomainTab: tautan URL panel berlantai 28px dan input domain 44px', () => {
+  it('DomainTab: tautan URL panel berlantai 44px ponsel / 28px desktop (B-1819) dan input domain 44px', () => {
     const s = baca('components/settings/DomainTab.tsx');
-    expect(s).toContain('gap-1 min-h-[28px] font-semibold truncate');
+    expect(s).toContain('gap-1 min-h-[44px] sm:min-h-[28px] font-semibold truncate');
     expect(s).toContain('px-3.5 py-2.5 min-h-[44px] bg-bg-surface-2');
   });
 

@@ -231,7 +231,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
                 <CheckCircle2 className="w-3 h-3" aria-hidden="true" /> {rule.max_attempts} Percobaan
               </span>
             </div>
-            <div className="flex items-center justify-between gap-2 p-2.5 rounded bg-bg-surface border border-border/50 text-xs">
+            <div className="flex items-center justify-between gap-2 p-2.5 rounded bg-bg-surface-1/40 border border-border/50 text-xs">
               <div className="min-w-0 flex-1">
                 <span className="text-[11px] text-text-muted block font-sans">Target Model</span>
                 <span className="font-mono font-bold text-text-primary truncate block">
@@ -273,7 +273,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
             {ruleMode.alias && (
               <div className="flex items-center justify-between pb-1.5 border-b border-border/40">
                 <span className="text-[11px] text-text-muted flex items-center gap-1 font-sans">
-                  <Terminal className="w-3 h-3 text-text-secondary" aria-hidden="true" /> Virtual Endpoint:
+                  <Terminal className="w-3 h-3 text-text-secondary" aria-hidden="true" /> Endpoint Virtual:
                 </span>
                 <code className="text-[11px] font-mono font-semibold text-text-primary bg-bg-surface-2 px-1.5 py-0.5 rounded border border-border/60">
                   {ruleMode.alias}

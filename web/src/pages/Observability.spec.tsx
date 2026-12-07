@@ -91,13 +91,13 @@ describe('Observability — kejujuran muatan parsial (B-225)', () => {
     expect(screen.queryByText(/Sebagian data gagal dimuat/)).not.toBeInTheDocument();
   });
 
-  it('Uji Langsung gagal → pesan galat eksplisit tampil (bukan tombol diam kembali)', async () => {
+  it('Uji Latensi gagal → pesan galat eksplisit tampil (bukan tombol diam kembali)', async () => {
     diagMock.mockRejectedValue(new Error('diagnostik tidak terjangkau'));
     renderPage();
 
-    fireEvent.click(await screen.findByRole('button', { name: /uji latensi langsung gateway/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /uji latensi gateway/i }));
 
-    expect(await screen.findByText(/Uji langsung gagal: diagnostik tidak terjangkau/)).toBeInTheDocument();
+    expect(await screen.findByText(/Uji latensi gagal: diagnostik tidak terjangkau/)).toBeInTheDocument();
   });
 });
 

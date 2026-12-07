@@ -79,7 +79,7 @@ describe('Observability — lapis 1 Uji Langsung (B-1051)', () => {
         <Observability />
       </ToastProvider>,
     );
-    const tombol = await screen.findByRole('button', { name: /uji latensi langsung gateway/i });
+    const tombol = await screen.findByRole('button', { name: /uji latensi gateway/i });
     const panggilanAwal = diagMock.mock.calls.length;
 
     let resolve!: (v: typeof diagOk) => void;

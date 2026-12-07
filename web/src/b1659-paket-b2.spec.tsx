@@ -36,9 +36,11 @@ describe('B-1659: lantai sentuh', () => {
     );
   });
 
-  it('chip kunci CLI berlantai 28px + tab Anggaran 44px (B-1720: 11px ponsel)', () => {
+  it('chip kunci CLI berlantai 28px desktop + 44px ponsel (B-1816; B-1720: tab Anggaran 44px, 11px ponsel)', () => {
+    // B-1816: lantai ponsel chip naik ke 44px (terukur 39px, di bawah
+    // lantai kontrol utama); lantai desktop padat 28px dipertahankan.
     expect(baca('components/cli/CLIApiKeyToolbar.tsx')).toContain(
-      'px-2.5 py-0.5 min-h-[28px] rounded',
+      'px-2.5 py-0.5 min-h-[44px] sm:min-h-[28px] rounded',
     );
     const b = baca('pages/Budgets.tsx');
     expect(b.match(/min-h-\[44px\] text-\[11px\] sm:text-xs font-semibold rounded-t-lg/g)?.length).toBe(2);
