@@ -43,6 +43,11 @@ export const BudgetCard: React.FC<BudgetCardProps> = ({
         return 'Setel Ulang Harian';
       case 'weekly':
         return 'Setel Ulang Mingguan';
+      // FE-24: period 'total' (PeriodTotal backend) tidak pernah
+      // direset worker — label "Setel Ulang Bulanan" dari cabang
+      // default adalah kebohongan label.
+      case 'total':
+        return 'Tanpa Setel Ulang Otomatis';
       case 'monthly':
       default:
         return 'Setel Ulang Bulanan';
@@ -59,6 +64,9 @@ export const BudgetCard: React.FC<BudgetCardProps> = ({
         return 'Harian';
       case 'weekly':
         return 'Mingguan';
+      // FE-24: 'total' = pagu seumur anggaran, bukan bulanan.
+      case 'total':
+        return 'Total';
       case 'monthly':
       default:
         return 'Bulanan';
@@ -91,7 +99,14 @@ export const BudgetCard: React.FC<BudgetCardProps> = ({
         <div className="flex items-center gap-1.5 mt-3">
           <span
             className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-mono font-medium bg-bg-surface-3/80 text-text-secondary border border-border/60 whitespace-nowrap shrink-0"
-            title={`Frekuensi siklus setel ulang: ${getPeriodLabel(budget.period)}`}
+            // Ronde 1 Neon PR #71 (5): untuk 'total' tidak ada siklus —
+            // "Frekuensi siklus setel ulang: Total" bertentangan dengan
+            // lencana "Tanpa Setel Ulang Otomatis".
+            title={
+              budget.period?.toLowerCase() === 'total'
+                ? 'Tanpa siklus setel ulang otomatis'
+                : `Frekuensi siklus setel ulang: ${getPeriodLabel(budget.period)}`
+            }
           >
             <CalendarClock className="w-3 h-3 text-accent-text" aria-hidden="true" />
             <span>{getResetLabel(budget.period)}</span>

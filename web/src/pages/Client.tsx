@@ -473,7 +473,14 @@ export const Client: React.FC = () => {
         spentUsd,
         limitUsd,
         periodLabel:
-          b.period === 'daily' ? 'Harian' : b.period === 'weekly' ? 'Mingguan' : 'Bulanan',
+          // FE-24: 'total' bukan 'Bulanan' — pagu seumur anggaran.
+          b.period === 'daily'
+            ? 'Harian'
+            : b.period === 'weekly'
+              ? 'Mingguan'
+              : b.period === 'total'
+                ? 'Total'
+                : 'Bulanan',
         thresholdPct: b.alert_threshold ?? b.alert_threshold_pct ?? 80,
       });
     }

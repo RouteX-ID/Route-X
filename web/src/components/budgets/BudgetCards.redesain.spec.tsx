@@ -116,3 +116,35 @@ describe('BudgetCard — batang polos + progressbar (W2-05/W2-17)', () => {
     expect(isian.className).not.toContain('gradient');
   });
 });
+
+describe('BudgetCard — periode total jujur (FE-24)', () => {
+  it("period 'total' → label 'Total' + 'Tanpa Setel Ulang Otomatis', BUKAN Bulanan", () => {
+    render(
+      <BudgetCard
+        budget={buatBudget({ period: 'total' })}
+        scopeDisplay={scopeDisplay}
+        onToggle={noop}
+        onReset={noop}
+        onDelete={noop}
+      />,
+    );
+    expect(screen.getByText('Total')).toBeInTheDocument();
+    expect(screen.getByText('Tanpa Setel Ulang Otomatis')).toBeInTheDocument();
+    expect(screen.queryByText('Bulanan')).not.toBeInTheDocument();
+    expect(screen.queryByText('Setel Ulang Bulanan')).not.toBeInTheDocument();
+  });
+
+  it("period 'monthly' tetap 'Bulanan' + 'Setel Ulang Bulanan' (kontrol)", () => {
+    render(
+      <BudgetCard
+        budget={buatBudget({ period: 'monthly' })}
+        scopeDisplay={scopeDisplay}
+        onToggle={noop}
+        onReset={noop}
+        onDelete={noop}
+      />,
+    );
+    expect(screen.getByText('Bulanan')).toBeInTheDocument();
+    expect(screen.getByText('Setel Ulang Bulanan')).toBeInTheDocument();
+  });
+});

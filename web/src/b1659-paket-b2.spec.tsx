@@ -122,7 +122,9 @@ describe('Susulan tinjauan UI PR #15: titik bernama tambahan', () => {
 describe('B-1665: CTA Anggaran tidak ganda saat keadaan kosong', () => {
   it('CTA kepala bersyarat: daftar terisi, atau galat sesudah muat (tanpa kedip saat muat awal)', () => {
     const s = baca('pages/Budgets.tsx');
-    expect(s).toContain('budgets.length > 0 || (!isLoading && Boolean(loadError))');
-    expect(s).toContain('limits.length > 0 || (!isLoading && Boolean(loadError))');
+    // FE-23 (PR-F3): galat kini per sumber — CTA tiap tab membaca
+    // galat sumbernya sendiri (dulu satu loadError bersama).
+    expect(s).toContain('budgets.length > 0 || (!isLoading && Boolean(budgetsError))');
+    expect(s).toContain('limits.length > 0 || (!isLoading && Boolean(limitsError))');
   });
 });

@@ -45,10 +45,14 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
   const [apiKeys, setApiKeys] = useState<APIKey[]>([]);
   const [models, setModels] = useState<Model[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  // FE-23: galat muat DIPISAH per sumber (budgetsError/limitsError) —
+  // sebelumnya satu loadError bersama membuat tab yang sehat ikut
+  // menampilkan layar galat dan CTA-nya lumpuh saat sumber lain gagal.
+  const [budgetsError, setBudgetsError] = useState<string | null>(null);
+  const [limitsError, setLimitsError] = useState<string | null>(null);
   // B-691 (Fase 35): keadaan basi PER SUMBER untuk daftar
-  // anggaran — loadError halaman berbagi dengan daftar limits,
-  // jadi gerbang toggle anggaran tidak boleh membaca loadError
+  // anggaran — galat halaman dulu berbagi dengan daftar limits,
+  // jadi gerbang toggle anggaran tidak boleh membaca galat bersama
   // mentah (kegagalan limits akan membekukan anggaran yang
   // segar). budgetsAdaRef mengingat apakah daftar lama tampil
   // saat muatan terakhir gagal (loadData ber-deps [] tidak bisa
@@ -151,20 +155,19 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
       if (mRes.status === 'rejected') gagal.push('model');
       setSumberGagal(gagal);
 
-      if (bRes.status === 'rejected') {
-        setLoadError(getErrorMessage(bRes.reason));
-      } else if (lRes.status === 'rejected') {
-        setLoadError(getErrorMessage(lRes.reason));
-      } else {
-        setLoadError(null);
-      }
+      // FE-23: galat dicatat per sumber — tab yang sehat tidak lagi
+      // ikut lumpuh oleh kegagalan sumber lain.
+      setBudgetsError(bRes.status === 'rejected' ? getErrorMessage(bRes.reason) : null);
+      setLimitsError(lRes.status === 'rejected' ? getErrorMessage(lRes.reason) : null);
       // B-691: daftar anggaran basi hanya bila SUMBER ANGGARAN
       // yang gagal sementara daftar lamanya tampil.
       setBudgetsBasi(bRes.status === 'rejected' && budgetsAdaRef.current);
       // B-713: hal yang sama untuk daftar limits.
       setLimitsBasi(lRes.status === 'rejected' && limitsAdaRef.current);
     } catch (err: unknown) {
-      setLoadError(getErrorMessage(err));
+      const pesan = getErrorMessage(err);
+      setBudgetsError(pesan);
+      setLimitsError(pesan);
     } finally {
       setIsLoading(false);
     }
@@ -402,7 +405,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
           // sengaja disembunyikan agar tidak muncul-lalu-terlepas
           // (kedip) begitu daftar kosong selesai dimuat.
           activeTab === 'budgets' ? (
-            budgets.length > 0 || (!isLoading && Boolean(loadError)) ? (
+            budgets.length > 0 || (!isLoading && Boolean(budgetsError)) ? (
               <Button
                 variant="primary"
                 size="sm"
@@ -416,7 +419,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
                 Alokasikan Anggaran
               </Button>
             ) : null
-          ) : limits.length > 0 || (!isLoading && Boolean(loadError)) ? (
+          ) : limits.length > 0 || (!isLoading && Boolean(limitsError)) ? (
             <Button
               variant="primary"
               size="sm"
@@ -469,12 +472,25 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
         </button>
       </div>
 
-      {loadError && <QueryError message={loadError} onRetry={() => void loadData()} />}
+      {(budgetsError || limitsError) && (
+        <QueryError
+          // Ronde 1 Neon PR #71 (4): dedupe pesan identik — kedua
+          // sumber bisa gagal dengan pesan yang sama (mis. 502 /
+          // blok catch mengisi keduanya dengan string yang sama).
+          message={Array.from(new Set([budgetsError, limitsError].filter(Boolean))).join(' ')}
+          onRetry={() => void loadData()}
+        />
+      )}
 
       {/* B-668: penanda "data terakhir" persisten standar B-650 —
           QueryError di atas tidak menyatakan daftar anggaran/batas
-          di bawahnya adalah data terakhir saat muat ulang gagal. */}
-      {loadError != null && (budgets.length > 0 || limits.length > 0) && <PenandaDataTerakhir />}
+          di bawahnya adalah data terakhir saat muat ulang gagal.
+          FE-23: penanda hanya tampil bila daftar yang BENAR-BENAR
+          tampil adalah data terakhir dari sumber yang gagal.
+          Ronde 1 Neon PR #71 (3): ikat ke tab aktif — tanpa ini
+          penanda tampil di atas kartu tab yang datanya segar. */}
+      {((activeTab === 'budgets' && budgetsError != null && budgets.length > 0) ||
+        (activeTab === 'limits' && limitsError != null && limits.length > 0)) && <PenandaDataTerakhir />}
 
       {sumberTerpotong.length > 0 && (
         <PeringatanDaftarTerpotong sumber={sumberTerpotong.join(', ')} className="mb-4" />
@@ -517,7 +533,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
                 </Card>
               ))}
             </div>
-          ) : loadError && budgets.length === 0 ? (
+          ) : budgetsError && budgets.length === 0 ? (
             // W2-10: muat GAGAL + daftar kosong — bukan "belum ada
             // anggaran", melainkan belum terukur. Teks netral sejajar
             // pola B-410 Requests; QueryError di atas membawa rincian
@@ -533,7 +549,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
                 Daftar anggaran belum terukur karena muatan gagal. Gunakan tombol coba lagi di pesan galat di atas.
               </p>
             </div>
-          ) : budgets.length === 0 && !loadError ? (
+          ) : budgets.length === 0 && !budgetsError ? (
             <EmptyState
               data-testid="budgets-empty-state"
               icon={<Coins className="w-5 h-5" />}
@@ -617,7 +633,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
                 </Card>
               ))}
             </div>
-          ) : loadError && limits.length === 0 ? (
+          ) : limitsError && limits.length === 0 ? (
             // W2-10: cabang gagal+kosong yang sama untuk tab limits.
             <div className="py-12 px-4 text-center space-y-3" data-testid="limits-error-state">
               <Gauge className="w-8 h-8 mx-auto text-text-muted/40" aria-hidden="true" />
@@ -629,7 +645,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
                 Daftar batas laju belum terukur karena muatan gagal. Gunakan tombol coba lagi di pesan galat di atas.
               </p>
             </div>
-          ) : limits.length === 0 && !loadError ? (
+          ) : limits.length === 0 && !limitsError ? (
             <EmptyState
               data-testid="limits-empty-state"
               icon={<Gauge className="w-5 h-5" />}
