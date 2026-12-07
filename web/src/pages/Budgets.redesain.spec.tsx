@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Budgets } from './Budgets';
 
@@ -138,51 +138,70 @@ describe('Budgets — galat per tab (FE-23)', () => {
 });
 
 describe('Budgets — PenandaDataTerakhir terikat tab aktif (ronde 1 Neon PR #71, temuan 3)', () => {
-  it('limits basi + budgets segar → penanda TIDAK tampil di tab budgets; tab limits menampilkan keadaan galatnya sendiri', async () => {
-    mockListBudgets.mockResolvedValue({
-      items: [
-        {
-          id: 'b-1',
-          name: 'Anggaran Uji',
-          scope: 'global',
-          period: 'monthly',
-          max_spend_usd: '100.00',
-          spent_usd: '25.00',
-          alert_threshold: 80,
-          action: 'block',
-          period_start: '2026-09-01T00:00:00Z',
-          period_end: '2026-10-01T00:00:00Z',
-          enabled: true,
-          created_at: '2026-09-01T00:00:00Z',
-          updated_at: '2026-09-01T00:00:00Z',
-        },
-      ],
-    });
-    mockListRateLimits.mockRejectedValue(new Error('limits tidak terjangkau'));
+  const anggaranPenuh = {
+    id: 'b-1',
+    name: 'Anggaran Uji',
+    scope: 'global',
+    period: 'monthly',
+    max_spend_usd: '100.00',
+    spent_usd: '25.00',
+    alert_threshold: 80,
+    action: 'block',
+    period_start: '2026-09-01T00:00:00Z',
+    period_end: '2026-10-01T00:00:00Z',
+    enabled: true,
+    created_at: '2026-09-01T00:00:00Z',
+    updated_at: '2026-09-01T00:00:00Z',
+  };
+  const limitPenuh = {
+    id: 'rl-1',
+    scope: 'global',
+    scope_id: 'global',
+    requests_per_minute: 60,
+    tokens_per_minute: 100000,
+    requests_per_second: 10,
+    enabled: true,
+    created_at: '2026-09-01T00:00:00Z',
+    updated_at: '2026-09-01T00:00:00Z',
+  };
+
+  it('limits BASI (daftar lama tampil + galat muat ulang) → penanda TIDAK di tab budgets, tampil di tab limits', async () => {
+    mockListBudgets.mockResolvedValue({ items: [anggaranPenuh] });
+    mockListRateLimits.mockResolvedValue({ items: [limitPenuh] });
     renderBudgets();
 
     await screen.findByText('Anggaran Uji');
-    // Penanda data terakhir milik sumber limits — tidak boleh tampil
-    // di atas kartu anggaran yang segar (kasus positif penanda di
-    // tab limits dikunci fase36 jadikanSumberBasi('limits')).
+    // Picu muat ulang saat sumber limits gagal: toggle anggaran
+    // memanggil loadData; daftar limits lama bertahan (basi).
+    mockListRateLimits.mockRejectedValue(new Error('limits tidak terjangkau'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Nonaktifkan anggaran' }));
+    await screen.findByText(/limits tidak terjangkau/);
+
+    // Tab budgets segar: penanda tidak boleh tampil di atasnya.
     expect(screen.queryByText(/data terakhir yang berhasil dimuat/)).not.toBeInTheDocument();
 
     fireEvent.click(await screen.findByRole('tab', { name: /Batas Laju Trafik/ }));
-    expect(await screen.findByTestId('limits-error-state')).toBeInTheDocument();
+    // Daftar limits lama masih tampil + galat → penanda wajib ada.
+    expect(await screen.findByText(/data terakhir yang berhasil dimuat/)).toBeInTheDocument();
   });
 
-  it('budgets gagal + limits sehat kosong → tab limits tampil keadaan KOSONG sah tanpa penanda data terakhir', async () => {
-    mockListBudgets.mockRejectedValue(new Error('anggaran tidak terjangkau'));
-    mockListRateLimits.mockResolvedValue({ items: [] });
+  it('budgets BASI (daftar lama tampil + galat muat ulang) → penanda tampil di tab budgets, TIDAK di tab limits', async () => {
+    mockListBudgets.mockResolvedValue({ items: [anggaranPenuh] });
+    mockListRateLimits.mockResolvedValue({ items: [limitPenuh] });
     renderBudgets();
 
-    expect(await screen.findByTestId('budgets-error-state')).toBeInTheDocument();
+    await screen.findByText('Anggaran Uji');
+    mockListBudgets.mockRejectedValue(new Error('anggaran tidak terjangkau'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Nonaktifkan anggaran' }));
+    await screen.findByText(/anggaran tidak terjangkau/);
+
+    // Tab budgets basi: penanda wajib tampil di atas daftar lama.
+    expect(await screen.findByText(/data terakhir yang berhasil dimuat/)).toBeInTheDocument();
 
     fireEvent.click(await screen.findByRole('tab', { name: /Batas Laju Trafik/ }));
-    expect(await screen.findByTestId('limits-empty-state')).toBeInTheDocument();
-    // Penanda data terakhir milik sumber budgets — tidak boleh bocor
-    // ke tab limits yang segar (kasus positif penanda di tab budgets
-    // dikunci fase36 jadikanSumberBasi('budgets')).
-    expect(screen.queryByText(/data terakhir yang berhasil dimuat/)).not.toBeInTheDocument();
+    // Tab limits segar: penanda tidak boleh bocor ke sini.
+    await waitFor(() => {
+      expect(screen.queryByText(/data terakhir yang berhasil dimuat/)).not.toBeInTheDocument();
+    });
   });
 });

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { CreateBudgetDrawer } from './CreateBudgetDrawer';
 import type { APIKey, Model } from '../../types';
@@ -23,6 +23,13 @@ vi.mock('../../context/ToastContext', () => ({
     confirmModal: mockConfirmModal,
   }),
 }));
+
+// Ronde 2 Neon PR #71 (2): mock ter-hoist adalah singleton seberkas —
+// tanpa pembersihan antar-uji, riwayat panggilan uji sebelumnya
+// membuat asersi uji berikutnya lulus semu.
+beforeEach(() => {
+  vi.clearAllMocks();
+});
 
 // B-856 (Putaran Bersih UI/UX #5): placeholder nama anggaran memakai
 // text-muted/50 = 2,28:1 — menyimpang dari 27 placeholder lain yang
