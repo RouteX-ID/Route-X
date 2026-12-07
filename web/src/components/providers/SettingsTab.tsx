@@ -116,6 +116,12 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
         priority: selectedProvider.priority ?? 100,
         weight: selectedProvider.weight ?? 100,
       });
+      // Neon R1 PR #63: validitas + galat dari provider lama tidak
+      // boleh terbawa ke provider baru (tanpa unmount).
+      setKolomTakSah(new Set());
+      setGalatNamaTampilan(null);
+      setGalatBaseUrl(null);
+      setGalatSimpan(null);
     }
   }, [selectedProvider]);
 
@@ -266,6 +272,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
             <div>
               <label htmlFor="provider-settings-priority" className="block text-[11px] uppercase tracking-[0.09em] text-text-muted font-semibold mb-1.5">Prioritas Routing</label>
               <InputBilangan
+                key={`prioritas-${selectedProvider?.id}`}
                 id="provider-settings-priority"
                 ariaLabel="Prioritas Routing"
                 value={configForm.priority}
@@ -279,6 +286,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
             <div>
               <label htmlFor="provider-settings-weight" className="block text-[11px] uppercase tracking-[0.09em] text-text-muted font-semibold mb-1.5">Bobot Penyeimbang Beban</label>
               <InputBilangan
+                key={`bobot-${selectedProvider?.id}`}
                 id="provider-settings-weight"
                 ariaLabel="Bobot Penyeimbang Beban"
                 value={configForm.weight}

@@ -40,6 +40,16 @@ describe('Client — sapuan backlog 7 Des 2026', () => {
   });
 
   it('B-1800: tombol Segarkan memenuhi lantai desktop 38px', () => {
-    expect(SUMBER).toContain('min-h-[44px] sm:min-h-[38px] min-w-[44px] sm:min-w-[30px]');
+    expect(SUMBER).toContain('min-h-[44px] sm:min-h-[38px] min-w-[44px] sm:min-w-[38px]');
+  });
+
+  it('Neon R1 #63 (3): tombol Lihat Skrip Penuh tanpa kelas mati h-7', () => {
+    expect(SUMBER).not.toContain('text-xs h-7 gap-1 whitespace-nowrap shrink-0');
+  });
+
+  it('Neon R1 #63 (6): banner sumberGagal selaras p-3 sm:p-5', () => {
+    expect(SUMBER).toContain(
+      'bg-amber-500/10 rounded-xl p-3 sm:p-5 flex items-center gap-2'
+    );
   });
 });

@@ -100,7 +100,7 @@ export const ModelsTab: React.FC<ModelsTabProps> = ({
     <div className="space-y-2.5 sm:space-y-3">
       <div className="flex items-center gap-2">
         <div className="relative flex-1 min-w-0">
-          <Search className="w-3.5 h-3.5 text-text-muted absolute left-2.5 top-2" aria-hidden="true" />
+          <Search className="w-3.5 h-3.5 text-text-muted absolute left-2.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
           <input
             type="text"
             aria-label="Cari model upstream"

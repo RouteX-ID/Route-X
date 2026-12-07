@@ -179,3 +179,44 @@ describe('SettingsTab — saluran validitas Prioritas/Bobot (B-1805)', () => {
     );
   });
 });
+
+// Neon R1 PR #63: validitas provider A tidak boleh terbawa ke B.
+describe('SettingsTab — ganti provider mereset validitas (Neon R1 #63)', () => {
+  it('bobot tak sah di A lalu pindah ke B (bobot sama) → simpan tidak tertahan', async () => {
+    const update = vi.fn(async () => ({}));
+    const providerB: Provider = {
+      ...PROVIDER,
+      id: 'prov-2',
+      name: 'provider-kedua',
+      display_name: 'Provider Kedua',
+    };
+    const { rerender } = render(
+      <SettingsTab
+        {...propsDasar()}
+        isManualProvider
+        api={{ providers: { update } } as unknown as SettingsTabProps['api']}
+      />
+    );
+    const bobot = screen.getByLabelText('Bobot Penyeimbang Beban');
+    fireEvent.change(bobot, { target: { value: '' } });
+    expect(bobot).toHaveAttribute('aria-invalid', 'true');
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Konfigurasi/ }));
+    expect(update).not.toHaveBeenCalled();
+
+    rerender(
+      <SettingsTab
+        {...propsDasar()}
+        selectedProvider={providerB}
+        isManualProvider
+        api={{ providers: { update } } as unknown as SettingsTabProps['api']}
+      />
+    );
+    const bobotB = screen.getByLabelText('Bobot Penyeimbang Beban');
+    expect(bobotB).not.toHaveAttribute('aria-invalid', 'true');
+    expect(bobotB).toHaveValue(100);
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Konfigurasi/ }));
+    await waitFor(() =>
+      expect(update).toHaveBeenCalledWith('prov-2', expect.objectContaining({ weight: 100 }))
+    );
+  });
+});

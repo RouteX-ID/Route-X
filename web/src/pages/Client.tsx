@@ -1217,7 +1217,7 @@ export const Client: React.FC = () => {
               isLoading={loading}
               icon={<RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />}
               aria-label="Segarkan daftar kunci"
-              className="min-h-[44px] sm:min-h-[38px] min-w-[44px] sm:min-w-[30px]"
+              className="min-h-[44px] sm:min-h-[38px] min-w-[44px] sm:min-w-[38px]"
             />
             {/* B-1690: saat daftar kosong, CTA EmptyState adalah
                 satu-satunya CTA primer buat kunci; tombol header
@@ -1252,7 +1252,7 @@ export const Client: React.FC = () => {
         <div
           role="status"
           aria-live="polite"
-          className="text-xs text-amber-300 border border-amber-500/30 bg-amber-500/10 rounded-xl p-3 flex items-center gap-2"
+          className="text-xs text-amber-300 border border-amber-500/30 bg-amber-500/10 rounded-xl p-3 sm:p-5 flex items-center gap-2"
         >
           <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" aria-hidden="true" />
           <span>
@@ -1453,7 +1453,7 @@ export const Client: React.FC = () => {
                   variant="ghost"
                   size="sm"
                   onClick={() => setIsExportModalOpen(true)}
-                  className="text-xs h-7 gap-1 whitespace-nowrap shrink-0 text-text-muted hover:text-white"
+                  className="text-xs gap-1 whitespace-nowrap shrink-0 text-text-muted hover:text-white"
                 >
                   <ExternalLink className="w-3.5 h-3.5 shrink-0" />
                   Lihat Skrip Penuh
