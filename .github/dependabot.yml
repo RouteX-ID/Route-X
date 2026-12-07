@@ -5,8 +5,8 @@
 # Kebijakan pengelompokan & abaikan (3 Nov 2026): update minor + patch
 # digabung menjadi satu PR grup per ekosistem agar antrean mingguan tidak
 # menumpuk sebagai banyak PR satuan. Bump MAJOR untuk dependensi yang
-# dipin sadar (react, react-dom, @types/react, @types/react-dom, vite,
-# lucide-react pada npm; node pada docker) DIABAIKAN: kenaikan major
+# dipin sadar (react, react-dom, @types/react, @types/react-dom, @types/node,
+# vite, lucide-react pada npm; node pada docker) DIABAIKAN: kenaikan major
 # adalah pekerjaan upgrade terencana yang diuji tersendiri, bukan banjir
 # PR mingguan. Buktinya 2 Nov 2026: lima PR major dependabot menumpuk
 # sekaligus, dan sebagian (pasangan react/react-dom serta vite) terbukti
@@ -44,6 +44,8 @@ updates:
       - dependency-name: "@types/react"
         update-types: ["version-update:semver-major"]
       - dependency-name: "@types/react-dom"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
       - dependency-name: "vite"
         update-types: ["version-update:semver-major"]
