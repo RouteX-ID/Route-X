@@ -71,7 +71,9 @@ export function setCsrfToken(token: string) {
 }
 
 // Ambil CSRF token dari cookie double-submit atau cache memori sesi halaman.
-export function getCsrfToken(): string {
+// Sengaja tidak diekspor: hanya dipakai di dalam berkas ini (knip 6.51 menandai
+// ekspor yang tak terpakai di luar berkas sebagai dead code — perbaikan PR #66).
+function getCsrfToken(): string {
   const hostMatch = document.cookie.match(/(?:^|;\s*)__Host-routex_csrf=([^;]+)/);
   if (hostMatch) return decodeURIComponent(hostMatch[1]);
   
@@ -107,7 +109,8 @@ export function getCsrfToken(): string {
 const TIMEOUT_BAWAAN_MS = 30_000;
 const METODE_MUTASI = ['POST', 'PUT', 'DELETE', 'PATCH'];
 
-export interface OpsiRequest extends RequestInit {
+// Sengaja tidak diekspor: hanya dipakai di dalam berkas ini (lihat catatan di getCsrfToken).
+interface OpsiRequest extends RequestInit {
   /** Tenggat per request dalam milidetik; bawaan 30 detik. */
   timeoutMs?: number;
 }
