@@ -235,6 +235,30 @@ describe('CircuitBreakersPanel — state unknown jujur (FE-20)', () => {
     expect(within(kartu).getByText('Tidak Diketahui')).toBeInTheDocument();
   });
 
+  it('hanya breaker state baru "degraded" → ringkasan "Belum Terukur", bukan hijau "Normal"', () => {
+    // Ronde 3 PR #62 (temuan delta #1): versi lama hanya menghitung
+    // literal 'unknown' sebagai belum terukur, sehingga breaker
+    // 'degraded' SENDIRIAN membuat klaimSehat benar — header hijau
+    // "Semua Beroperasi Normal", blok hijau, grid kartu tidak
+    // dirender, polling berhenti. Uji ini memegang breaker aneh
+    // sendirian (tanpa breaker open pendamping).
+    const breakerAneh = {
+      provider_id: 'prov-1',
+      model: 'gpt-5',
+      state: 'degraded',
+      failure_count: 0,
+    } as unknown as CircuitBreakerStatus;
+    render(<CircuitBreakersPanel {...propsDasar} breakers={[breakerAneh]} />);
+    expect(screen.getByText(/1 Sirkuit Belum Terukur/)).toBeInTheDocument();
+    expect(screen.queryByText(/Sirkuit Terganggu/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Semua Beroperasi Normal')).not.toBeInTheDocument();
+    expect(
+      screen.queryByText('Seluruh Sirkuit Penyedia Normal (Tertutup)'),
+    ).not.toBeInTheDocument();
+    const kartu = screen.getByTestId('breaker-prov-1-gpt-5');
+    expect(within(kartu).getByText('Tidak Diketahui')).toBeInTheDocument();
+  });
+
   it('breaker open + breaker unknown → ringkasan hanya menghitung yang terganggu', () => {
     const breakerOpen: CircuitBreakerStatus = {
       provider_id: 'prov-1',

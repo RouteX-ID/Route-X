@@ -110,10 +110,18 @@ export const CircuitBreakersPanel: React.FC<CircuitBreakersPanelProps> = ({
   // dari sirkuit yang benar-benar terganggu (open/half_open),
   // supaya ringkasan tidak mengklaim "Sirkuit Terganggu" untuk
   // keadaan yang belum terukur.
+  // Ronde 3 PR #62: kriteria "belum terukur" di sini disamakan
+  // dengan statusDikenal kartu di bawah — segala state di luar
+  // open/half_open/closed ikut terhitung, bukan hanya literal
+  // 'unknown'. Versi lama fail-open: backend yang mengembalikan
+  // state baru (mis. 'degraded') sendirian membuat klaimSehat
+  // benar dan panel menampilkan hijau "Semua Beroperasi Normal".
   const totalAbnormalBreakers = breakers.filter(
     (b) => b.state === 'open' || b.state === 'half_open',
   ).length;
-  const totalUnknownBreakers = breakers.filter((b) => b.state === 'unknown').length;
+  const totalUnknownBreakers = breakers.filter(
+    (b) => b.state !== 'open' && b.state !== 'half_open' && b.state !== 'closed',
+  ).length;
   // B-312: klaim sehat hanya sah dari data yang benar-benar tiba.
   // Array kosong saat muatan pertama/penyegaran berjalan atau saat
   // fetch gagal berarti "belum diketahui", bukan "semua normal" —
