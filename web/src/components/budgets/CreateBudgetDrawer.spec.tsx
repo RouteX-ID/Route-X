@@ -228,7 +228,9 @@ describe('CreateBudgetDrawer — galat inline dari deskriptor induk (B-948)', ()
       />,
     );
     const ambang = screen.getByLabelText(/Ambang Peringatan/);
-    fireEvent.change(ambang, { target: { value: '150' } });
+    // FE-25: nilai 150 kini ditolak per-field oleh InputBilangan
+    // (maks 100) dan submit ditahan — galat induk untuk 'ambang'
+    // diuji lewat nilai sah yang dikembalikan induk sebagai galat.
     fireEvent.click(screen.getByRole('button', { name: /Simpan Anggaran/ }));
     const galat = await screen.findByText('Ambang peringatan wajib 1-100 persen.');
     expect(galat.id).toBe('budget-ambang-galat');
@@ -259,5 +261,52 @@ describe('CreateBudgetDrawer — galat inline dari deskriptor induk (B-948)', ()
     expect(galat).toHaveAttribute('role', 'alert');
     expect(target).toHaveAttribute('aria-invalid', 'true');
     expect(target.getAttribute('aria-describedby')).toContain('budget-target-galat');
+  });
+});
+
+describe('CreateBudgetDrawer — ambang jujur (FE-25)', () => {
+  it('mengosongkan ambang TIDAK melompat ke 80: kolom tetap kosong + galat, lalu 50 tersimpan sebagai 50', async () => {
+    const onSubmit = vi.fn(async () => undefined);
+    render(
+      <CreateBudgetDrawer
+        isOpen={true}
+        onClose={vi.fn()}
+        onSubmit={onSubmit}
+        apiKeys={[]}
+        models={[]}
+        initialValues={{ name: 'Anggaran Uji' }}
+      />,
+    );
+    const ambang = screen.getByLabelText(/Ambang Peringatan/) as HTMLInputElement;
+    expect(ambang.value).toBe('80');
+    fireEvent.change(ambang, { target: { value: '' } });
+    // Bug FE-25: nilai kosong langsung diganti 80 (ketik 50 → "8050").
+    expect(ambang.value).toBe('');
+    expect(await screen.findByText('Kolom angka tidak boleh kosong.')).toBeInTheDocument();
+    fireEvent.change(ambang, { target: { value: '50' } });
+    expect(ambang.value).toBe('50');
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Anggaran/ }));
+    await vi.waitFor(() => expect(onSubmit).toHaveBeenCalled());
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ alert_threshold: 50 }));
+  });
+
+  it('ambang di luar rentang (150) ditolak per-field dan submit ditahan — onSubmit tidak dipanggil', async () => {
+    const onSubmit = vi.fn(async () => undefined);
+    render(
+      <CreateBudgetDrawer
+        isOpen={true}
+        onClose={vi.fn()}
+        onSubmit={onSubmit}
+        apiKeys={[]}
+        models={[]}
+        initialValues={{ name: 'Anggaran Uji' }}
+      />,
+    );
+    const ambang = screen.getByLabelText(/Ambang Peringatan/) as HTMLInputElement;
+    fireEvent.change(ambang, { target: { value: '150' } });
+    expect(await screen.findByText('Nilai maksimal 100.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Anggaran/ }));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(onSubmit).not.toHaveBeenCalled();
   });
 });

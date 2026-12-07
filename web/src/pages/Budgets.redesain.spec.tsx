@@ -110,3 +110,29 @@ describe('Budgets — gagal muat + kosong (W2-10)', () => {
     expect(screen.queryByTestId('budgets-error-state')).not.toBeInTheDocument();
   });
 });
+
+describe('Budgets — galat per tab (FE-23)', () => {
+  it('limits gagal + budgets sehat kosong → tab budgets tampil keadaan KOSONG sah, bukan galat', async () => {
+    mockListBudgets.mockResolvedValue({ items: [] });
+    mockListRateLimits.mockRejectedValue(new Error('limits tidak terjangkau'));
+    renderBudgets();
+
+    expect(await screen.findByTestId('budgets-empty-state')).toBeInTheDocument();
+    expect(screen.queryByTestId('budgets-error-state')).not.toBeInTheDocument();
+
+    fireEvent.click(await screen.findByRole('tab', { name: /Batas Laju Trafik/ }));
+    expect(await screen.findByTestId('limits-error-state')).toBeInTheDocument();
+  });
+
+  it('budgets gagal + limits sehat kosong → tab limits tampil keadaan KOSONG sah, bukan galat', async () => {
+    mockListBudgets.mockRejectedValue(new Error('anggaran tidak terjangkau'));
+    mockListRateLimits.mockResolvedValue({ items: [] });
+    renderBudgets();
+
+    expect(await screen.findByTestId('budgets-error-state')).toBeInTheDocument();
+
+    fireEvent.click(await screen.findByRole('tab', { name: /Batas Laju Trafik/ }));
+    expect(await screen.findByTestId('limits-empty-state')).toBeInTheDocument();
+    expect(screen.queryByTestId('limits-error-state')).not.toBeInTheDocument();
+  });
+});

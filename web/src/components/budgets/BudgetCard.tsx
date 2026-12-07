@@ -43,6 +43,11 @@ export const BudgetCard: React.FC<BudgetCardProps> = ({
         return 'Setel Ulang Harian';
       case 'weekly':
         return 'Setel Ulang Mingguan';
+      // FE-24: period 'total' (PeriodTotal backend) tidak pernah
+      // direset worker — label "Setel Ulang Bulanan" dari cabang
+      // default adalah kebohongan label.
+      case 'total':
+        return 'Tanpa Setel Ulang Otomatis';
       case 'monthly':
       default:
         return 'Setel Ulang Bulanan';
@@ -59,6 +64,9 @@ export const BudgetCard: React.FC<BudgetCardProps> = ({
         return 'Harian';
       case 'weekly':
         return 'Mingguan';
+      // FE-24: 'total' = pagu seumur anggaran, bukan bulanan.
+      case 'total':
+        return 'Total';
       case 'monthly':
       default:
         return 'Bulanan';
