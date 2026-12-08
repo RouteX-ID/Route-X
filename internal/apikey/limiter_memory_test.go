@@ -312,3 +312,45 @@ func TestPenghitungMemoriSapuanBerjedaDanBerbatas(t *testing.T) {
 		t.Errorf("ukuran map saat penuh = %d, mau %d", got, maksEntriMemori)
 	}
 }
+
+// TestPenghitungMemoriMapPenuhTidakMengusirJendelaSendiri mengunci
+// temuan baru ronde 2 Neon PR #73: saat map jenuh oleh entri berumur
+// panjang, satu permintaan yang menyisipkan beberapa jendela
+// (terpendek dulu: RPS → RPM → Daily) tidak boleh mengusir jendela
+// pendek yang baru disisipkannya sendiri. Ruang disiapkan sekali per
+// permintaan dengan kunci batch dikecualikan dari pengusiran.
+func TestPenghitungMemoriMapPenuhTidakMengusirJendelaSendiri(t *testing.T) {
+	now := time.Date(2026, 9, 2, 10, 30, 30, 0, time.UTC)
+	m := newPenghitungMemori()
+	for i := 0; i < maksEntriMemori; i++ {
+		w := window{scope: ScopeAPIKey, limit: LimitRPS, id: "penuh-" + time.Duration(i).String(),
+			bucket: "0", value: 10, resetAt: now.Add(24 * time.Hour)}
+		m.entri[w.key()] = &entriMemori{nilai: 1, resetAt: w.resetAt}
+	}
+
+	windows := []window{
+		{scope: ScopeAPIKey, limit: LimitRPS, id: "baru", bucket: "0", value: 10, resetAt: now.Add(time.Second)},
+		{scope: ScopeAPIKey, limit: LimitRPM, id: "baru", bucket: "0", value: 100, resetAt: now.Add(time.Minute)},
+		{scope: ScopeAPIKey, limit: LimitDaily, id: "baru", bucket: "0", value: 1000, resetAt: now.Add(24 * time.Hour)},
+	}
+	exceeded, counts := m.terapkan(modeEnforce, 1, windows, now)
+	if exceeded != 0 {
+		t.Fatalf("terapkan melaporkan terlampaui = %d, mau 0", exceeded)
+	}
+	for i, mau := range []int64{1, 1, 1} {
+		if counts[i] != mau {
+			t.Errorf("hitungan jendela %d = %d, mau %d", i, counts[i], mau)
+		}
+	}
+	if got := len(m.entri); got != maksEntriMemori {
+		t.Errorf("ukuran map = %d, mau %d", got, maksEntriMemori)
+	}
+	// Ketiga kunci jendela yang baru dimasukkan harus tetap ada —
+	// bukan diusir oleh penyisipan jendela berikutnya dalam permintaan
+	// yang sama.
+	for i, w := range windows {
+		if _, ada := m.entri[w.key()]; !ada {
+			t.Errorf("jendela %d (%s) hilang dari map sesudah terapkan", i, w.limit)
+		}
+	}
+}

@@ -26,13 +26,15 @@ const ambangSapuanLoginMemori = 4096
 // sama seperti di fallback /v1: jeda minimum antar-sapuan penuh supaya
 // map besar berisi entri yang belum kedaluwarsa tidak dipindai O(n)
 // pada setiap percobaan login sambil memegang mutex, dan batas keras
-// ukuran map dengan pengusiran entri ber-akhir-paling-awal supaya kunci
-// baru tetap bisa masuk. Skenario pemicunya di sini nyata: endpoint
-// login publik tanpa autentikasi dengan jendela 15 menit saat password
-// spraying dari banyak IP/email.
+// ukuran map dengan pengusiran lewat pengambilan sampel terbatas
+// (usirSampelTerkunci) supaya kunci baru tetap bisa masuk tanpa satu
+// pemindaian penuh per kunci baru. Skenario pemicunya di sini nyata:
+// endpoint login publik tanpa autentikasi dengan jendela 15 menit saat
+// password spraying dari banyak IP/email.
 const (
 	jedaSapuanLoginMemori = 5 * time.Second
 	maksEntriLoginMemori  = 65536
+	sampelUsirLoginMaks   = 32
 )
 
 type penghitungLoginMemori struct {
@@ -64,8 +66,11 @@ func (m *penghitungLoginMemori) naikkan(kunci string, now time.Time, window time
 		e.hits++
 		return e.hits, e.resetAt.Sub(now)
 	}
-	if len(m.entri) >= maksEntriLoginMemori {
-		m.usirTerlamaTerkunci()
+	// Pengusiran hanya bila kunci ini benar-benar butuh slot baru:
+	// kunci yang sudah ada tetapi kedaluwarsa cukup ditimpa di tempat,
+	// tanpa pemindaian yang tidak perlu.
+	if _, ada := m.entri[kunci]; !ada && len(m.entri) >= maksEntriLoginMemori {
+		m.usirSampelTerkunci(now)
 	}
 	resetAt := now.Add(window)
 	m.entri[kunci] = &entriLoginMemori{hits: 1, resetAt: resetAt}
@@ -98,19 +103,32 @@ func (m *penghitungLoginMemori) sapuTerkunci(now time.Time) {
 	}
 }
 
-// usirTerlamaTerkunci membuang satu entri dengan akhir masa berlaku
-// paling awal, supaya kunci baru tetap bisa masuk saat map menyentuh
-// batas keras.
-func (m *penghitungLoginMemori) usirTerlamaTerkunci() {
-	var terlama string
+// usirSampelTerkunci mengusir satu entri dengan biaya terbatas dan
+// melaporkan apakah ada yang diusir. Paling banyak sampelUsirLoginMaks
+// entri dicicipi dari iterasi map (titik awal iterasi map Go acak);
+// entri yang masa berlakunya sudah lewat langsung dihapus bila
+// ditemukan, kalau tidak entri ber-resetAt paling awal di antara sampel
+// yang diusir.
+func (m *penghitungLoginMemori) usirSampelTerkunci(now time.Time) bool {
+	var korban string
 	var palingAwal time.Time
-	pertama := true
+	disampel := 0
 	for kunci, e := range m.entri {
-		if pertama || e.resetAt.Before(palingAwal) {
-			terlama, palingAwal, pertama = kunci, e.resetAt, false
+		if !e.resetAt.After(now) {
+			delete(m.entri, kunci)
+			return true
+		}
+		if korban == "" || e.resetAt.Before(palingAwal) {
+			korban, palingAwal = kunci, e.resetAt
+		}
+		disampel++
+		if disampel >= sampelUsirLoginMaks {
+			break
 		}
 	}
-	if !pertama {
-		delete(m.entri, terlama)
+	if korban == "" {
+		return false
 	}
+	delete(m.entri, korban)
+	return true
 }

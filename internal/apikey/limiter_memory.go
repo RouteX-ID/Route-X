@@ -48,13 +48,23 @@ const ambangSapuanMemori = 4096
 // satu kunci global.
 //
 // maksEntriMemori adalah batas keras ukuran map. Saat batas tersentuh,
-// kunci baru tetap bisa masuk dengan mengusir entri ber-akhir-jendela
-// paling awal (usirTerlamaTerkunci), supaya penegakan tetap berjalan
-// untuk kunci yang sudah terlacak alih-alih map tumbuh tanpa batas atau
-// kunci baru diam-diam tidak terlacak.
+// kunci baru tetap bisa masuk dengan mengusir satu entri lewat
+// pengambilan sampel terbatas (usirSampelTerkunci), supaya penegakan
+// tetap berjalan untuk kunci yang sudah terlacak alih-alih map tumbuh
+// tanpa batas atau kunci baru diam-diam tidak terlacak.
+//
+// Pengusiran TIDAK memakai pemindaian penuh mencari resetAt paling awal
+// secara global: di bawah mutex, satu pemindaian O(65.536) per kunci
+// baru justru menjadi beban saat penyerangan dari banyak kunci berbeda,
+// dan minimum global itu pula yang mengusir jendela pendek (RPS/RPM)
+// yang baru disisipkan permintaan yang sama. Pengambilan sampel
+// terbatas (maksimal 32 entri, titik awal iterasi map Go acak) dengan
+// prioritas entri kedaluwarsa menjaga biaya per pengusiran tetap
+// terbatas dan tidak deterministik terhadap jendela pendek.
 const (
 	jedaSapuanMemori = 5 * time.Second
 	maksEntriMemori  = 65536
+	sampelUsirMaks   = 32
 )
 
 // penghitungMemori adalah penyimpan penghitung batas laju in-memory.
@@ -111,8 +121,13 @@ func (m *penghitungMemori) terapkan(mode int, cost int64, windows []window, now 
 		}
 	}
 
-	// Fase 3: naikkan hanya kalau semuanya lolos.
+	// Fase 3: naikkan hanya kalau semuanya lolos. Sebelum menyisipkan,
+	// beri ruang dulu untuk kunci-kunci batch ini yang belum ada di map
+	// — pengusiran dilakukan SEKALI per permintaan (bukan per jendela)
+	// dan tidak pernah menyentuh kunci batch itu sendiri, supaya
+	// penyisipan RPS tidak diusir oleh penyisipan RPM/Daily sesudahnya.
 	if mode != modePeek && exceeded == 0 {
+		m.siapkanRuangTerkunci(windows, now)
 		for i, w := range windows {
 			counts[i] = m.naikkanTerkunci(w, cost, now)
 		}
@@ -168,20 +183,45 @@ func (m *penghitungMemori) bacaTerkunci(kunci string, now time.Time) int64 {
 
 // naikkanTerkunci menaikkan satu penghitung dan mengembalikan nilai
 // barunya. Entri baru lahir dengan akhir jendela dari window-nya; entri
-// yang jendelanya sudah lewat digantikan, bukan ditambah. Entri baru
-// yang masuk saat map sudah menyentuh batas keras mengusir dulu entri
-// ber-akhir-jendela paling awal, supaya map tidak tumbuh tanpa batas.
+// yang jendelanya sudah lewat digantikan, bukan ditambah. Ruang untuk
+// kunci baru disiapkan lebih dulu oleh siapkanRuangTerkunci — fungsi
+// ini sendiri tidak pernah mengusir, supaya satu permintaan tidak
+// mengusir jendelanya sendiri.
 func (m *penghitungMemori) naikkanTerkunci(w window, cost int64, now time.Time) int64 {
 	kunci := w.key()
 	if e, ok := m.entri[kunci]; ok && e.resetAt.After(now) {
 		e.nilai += cost
 		return e.nilai
 	}
-	if len(m.entri) >= maksEntriMemori {
-		m.usirTerlamaTerkunci()
-	}
 	m.entri[kunci] = &entriMemori{nilai: cost, resetAt: w.resetAt}
 	return cost
+}
+
+// siapkanRuangTerkunci memastikan map punya ruang untuk kunci-kunci
+// batch windows yang belum ada di map. Fase 1 sudah menghapus entri
+// kedaluwarsa untuk kunci-kunci batch ini saat membacanya, jadi kunci
+// yang tidak ada di map sekarang memang kunci baru yang butuh slot.
+// Pengusiran berhenti begitu ruang cukup, atau bila tidak ada lagi
+// kandidat yang bisa diusir (map hanya berisi kunci batch itu sendiri)
+// — dalam keadaan itu penyisipan tetap berjalan dan map boleh melewati
+// batas keras sebesar jumlah kunci batch, karena menolak mencatat
+// permintaan yang sedang diperiksa lebih merusak daripada kelebihan
+// sementara beberapa entri.
+func (m *penghitungMemori) siapkanRuangTerkunci(windows []window, now time.Time) {
+	kecuali := make(map[string]struct{}, len(windows))
+	baru := 0
+	for _, w := range windows {
+		kunci := w.key()
+		kecuali[kunci] = struct{}{}
+		if _, ada := m.entri[kunci]; !ada {
+			baru++
+		}
+	}
+	for len(m.entri)+baru > maksEntriMemori {
+		if !m.usirSampelTerkunci(kecuali, now) {
+			return
+		}
+	}
 }
 
 // sapuTerkunci membuang entri kedaluwarsa, hanya bila map sudah besar
@@ -205,21 +245,38 @@ func (m *penghitungMemori) sapuTerkunci(now time.Time) {
 	}
 }
 
-// usirTerlamaTerkunci membuang satu entri dengan akhir jendela paling
-// awal. Dipakai saat map menyentuh batas keras, supaya kunci baru tetap
-// bisa masuk dan penegakan tidak diam-diam berhenti untuk kunci itu.
-func (m *penghitungMemori) usirTerlamaTerkunci() {
-	var terlama string
+// usirSampelTerkunci mengusir satu entri dengan biaya terbatas dan
+// melaporkan apakah ada yang diusir. Paling banyak sampelUsirMaks entri
+// dicicipi dari iterasi map (titik awal iterasi map Go acak); entri
+// kedaluwarsa langsung dihapus bila ditemukan, kalau tidak entri
+// ber-resetAt paling awal di antara sampel yang diusir. Kunci yang
+// dikecualikan tidak pernah diusir — pemanggil memakainya untuk
+// melindungi kunci batch yang sedang diproses.
+func (m *penghitungMemori) usirSampelTerkunci(kecuali map[string]struct{}, now time.Time) bool {
+	var korban string
 	var palingAwal time.Time
-	pertama := true
+	disampel := 0
 	for kunci, e := range m.entri {
-		if pertama || e.resetAt.Before(palingAwal) {
-			terlama, palingAwal, pertama = kunci, e.resetAt, false
+		if _, dilarang := kecuali[kunci]; dilarang {
+			continue
+		}
+		if !e.resetAt.After(now) {
+			delete(m.entri, kunci)
+			return true
+		}
+		if korban == "" || e.resetAt.Before(palingAwal) {
+			korban, palingAwal = kunci, e.resetAt
+		}
+		disampel++
+		if disampel >= sampelUsirMaks {
+			break
 		}
 	}
-	if !pertama {
-		delete(m.entri, terlama)
+	if korban == "" {
+		return false
 	}
+	delete(m.entri, korban)
+	return true
 }
 
 // failDecision adalah titik cabang tunggal saat jalur Redis gagal
