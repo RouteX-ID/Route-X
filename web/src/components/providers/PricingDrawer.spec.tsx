@@ -1,7 +1,7 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
-import { PricingDrawer, hargaEfektifSekarang } from './PricingDrawer';
+import { PricingDrawer, hargaEfektifSekarang, normalisasiDesimal } from './PricingDrawer';
 import type { Price, Provider, ProviderModel, ReferencePrice } from '../../types';
 
 // Drawer memakai focus-trap-react; di jsdom trap dimatikan seperti spec lain.
@@ -314,5 +314,36 @@ describe('PricingDrawer — penanda wajib harga input/output (B-905)', () => {
     const form = document.querySelector('form');
     expect(form).not.toBeNull();
     expect(form?.noValidate).toBe(true);
+  });
+});
+
+// PR-F6 — FE-19 (issue #49): placeholder menganjurkan koma desimal
+// id-ID ("mis. 0,25") tetapi ParseUSD backend hanya menerima titik.
+// Koma desimal tunggal wajib dinormalisasi ke titik sebelum kirim;
+// nilai dengan titik+koma dibiarkan agar backend menolak jujur.
+describe('PricingDrawer — normalisasi koma desimal (FE-19, PR-F6)', () => {
+  it('koma desimal tunggal dinormalisasi ke titik sebelum kirim', async () => {
+    renderDrawer();
+    await screen.findByText(/platform\.claude\.com/);
+    fireEvent.change(screen.getByLabelText(/Input \(USD/), {
+      target: { value: '0,25' },
+    });
+    fireEvent.change(screen.getByLabelText(/Output \(USD/), {
+      target: { value: '1,5' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Pasang harga/ }));
+    await waitFor(() => expect(mockSetPrice).toHaveBeenCalledTimes(1));
+    expect(mockSetPrice).toHaveBeenCalledWith('pm-1', {
+      input_per_1m_usd: '0.25',
+      output_per_1m_usd: '1.5',
+    });
+  });
+
+  it('normalisasiDesimal: hanya satu koma antar angka yang diubah', () => {
+    expect(normalisasiDesimal('0,25')).toBe('0.25');
+    expect(normalisasiDesimal('  12,5  ')).toBe('12.5');
+    expect(normalisasiDesimal('0.25')).toBe('0.25');
+    expect(normalisasiDesimal('1.000,25')).toBe('1.000,25');
+    expect(normalisasiDesimal('0,2,5')).toBe('0,2,5');
   });
 });

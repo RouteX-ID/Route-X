@@ -305,7 +305,7 @@ export const AdvancedSettingsTab: React.FC<AdvancedSettingsTabProps> = ({
                       // tombol (kelas varian secondary + ukuran sm
                       // primitif Button), bukan <a> membungkus <Button>.
                       <a
-                        href="#/cli"
+                        href="#/cli-integrations"
                         className="relative inline-flex items-center justify-center gap-2 font-medium select-none rounded-button transition-all duration-150 focus:outline-none focus-visible:ring-1 focus-visible:ring-accent cursor-pointer bg-bg-surface-1 hover:bg-bg-surface-2 text-text-primary border border-border hover:border-border-hover shadow-sm text-xs px-3 py-1.5 min-h-[44px] sm:min-h-[30px]"
                       >
                         <span className="inline-flex shrink-0 items-center justify-center" aria-hidden="true">

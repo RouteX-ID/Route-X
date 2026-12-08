@@ -492,3 +492,51 @@ describe('Settings — galat inline CreateSettingModal (B-947)', () => {
     expect(nilai.getAttribute('aria-describedby')).toContain('setting-value-galat');
   });
 });
+
+// PR-F6 — FE-32 (issue #49): loadDomainConfig membungkus setter
+// dalam `if (res.domain)` sehingga sesudah domain Cloudflare
+// dilepas, inputMode tertinggal 'cloudflare' (domainConfig.mode
+// sudah 'letsencrypt') dan penjaga navigasi kotor macet. Uji ini
+// memuat konfigurasi cloudflare, melepas domain, lalu memastikan
+// mode kembali ke Let's Encrypt sesudah muat ulang.
+describe('Settings — reset inputMode sesudah domain dilepas (FE-32, PR-F6)', () => {
+  it('lepas domain mereset mode SSL ke letsencrypt, bukan macet di cloudflare', async () => {
+    const CONFIG_KOSONG: DomainConfig = {
+      domain: '',
+      mode: 'letsencrypt',
+      status: 'unconfigured',
+      public_url: '',
+      base_url: '',
+      server_ip: '203.0.113.10',
+      dns_matched: false,
+    };
+    vi.mocked(api.system.domain.get)
+      .mockResolvedValueOnce({ ...MOCK_DOMAIN_CONFIG, mode: 'cloudflare' })
+      .mockResolvedValue({ ...CONFIG_KOSONG });
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <Settings />
+      </QueryClientProvider>,
+    );
+
+    // Konfigurasi cloudflare termuat: pemilih menampilkan Cloudflare.
+    await waitFor(() => {
+      const pemilih = screen.getByLabelText(/Metode Penyedia SSL/) as HTMLButtonElement;
+      expect(pemilih.textContent).toContain('Cloudflare Proxy');
+    });
+
+    // Lepas domain → delete sukses → loadDomainConfig memuat
+    // konfigurasi kosong (mode letsencrypt).
+    fireEvent.click(screen.getByRole('button', { name: /Lepas Domain/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/Domain kustom berhasil dilepas/)).toBeInTheDocument();
+    });
+    await waitFor(() => {
+      const pemilih = screen.getByLabelText(/Metode Penyedia SSL/) as HTMLButtonElement;
+      expect(pemilih.textContent).toContain("Let's Encrypt");
+    });
+    expect(
+      (screen.getByLabelText(/Metode Penyedia SSL/) as HTMLButtonElement).textContent,
+    ).not.toContain('Cloudflare Proxy');
+  });
+});

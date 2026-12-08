@@ -32,7 +32,7 @@ const INITIAL_EDIT_FORM: EditEgressFormData = {
   description: '',
   kind: 'socks5',
   proxy_url: '',
-  region: 'auto',
+  region: '',
   enabled: true,
 };
 
@@ -63,7 +63,12 @@ export const EditEgressDrawer: React.FC<EditEgressDrawerProps> = ({
         description: pool.description || '',
         kind: pool.kind || 'socks5',
         proxy_url: '',
-        region: pool.region || 'auto',
+        // FE-33 (PR-F6): `pool.region || 'auto'` menimpa region NULL
+        // menjadi literal "auto" yang lalu terkirim di payload PUT —
+        // menyunting field lain diam-diam menulis "auto" ke kolom
+        // yang semula NULL. `?? ''` mempertahankan kosong; backend
+        // menyimpan "" sebagai NULL. Petunjuk "auto" lewat placeholder.
+        region: pool.region ?? '',
         enabled: pool.enabled,
       };
       setEditForm(awal);
@@ -223,6 +228,7 @@ export const EditEgressDrawer: React.FC<EditEgressDrawerProps> = ({
           <input
             id="edit-egress-region"
             type="text"
+            placeholder="auto"
             value={editForm.region}
             onChange={(e) => setEditForm({ ...editForm, region: e.target.value })}
             className="w-full px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-text-primary focus:outline-none focus:border-accent"
