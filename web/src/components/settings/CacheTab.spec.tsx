@@ -120,6 +120,9 @@ describe('CacheTab — Performa & Cache (Settings)', () => {
   it('menyimpan TTL dengan enabled apa adanya (nonaktif) dalam detik', async () => {
     render(<CacheTab />);
 
+    // Neon ronde 1 PR #75: key={muatRev} me-remount InputBilangan saat
+    // muat berhasil — pegang referensi input HANYA sesudah muat selesai.
+    await screen.findByText('NONAKTIF');
     const input = await screen.findByLabelText(/durasi simpan cache dalam menit/i);
     fireEvent.change(input, { target: { value: '30' } });
     fireEvent.click(screen.getByRole('button', { name: 'Simpan TTL' }));
@@ -131,35 +134,49 @@ describe('CacheTab — Performa & Cache (Settings)', () => {
   });
 
   // Audit3 V-FF-18: TTL di luar rentang dulu dijepit diam-diam saat simpan
-  // (ketik 2000 -> tersimpan 1440). Kini ditolak dengan pesan dan API tidak
-  // dipanggil sama sekali.
+  // (ketik 2000 -> tersimpan 1440). Kini ditolak: galat per-field
+  // InputBilangan tampil seketika saat mengetik (B-1782), dan klik
+  // Simpan ditahan dengan galat tingkat tab — API tidak dipanggil
+  // sama sekali dan nilai lama tidak tertulis diam-diam.
   it('menolak TTL di atas 1440 menit tanpa memanggil API', async () => {
     render(<CacheTab />);
 
+    // Neon ronde 1 PR #75: key={muatRev} me-remount InputBilangan saat
+    // muat berhasil — pegang referensi input HANYA sesudah muat selesai.
+    await screen.findByText('NONAKTIF');
     const input = await screen.findByLabelText(/durasi simpan cache dalam menit/i);
     fireEvent.change(input, { target: { value: '2000' } });
+    // B-1782: galat per-field tampil seketika saat mengetik.
+    expect(await screen.findByText('Nilai maksimal 1440.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Simpan TTL' }));
 
+    // Galat tingkat tab menegaskan nilai tidak disimpan.
     await waitFor(() => {
-      expect(screen.getByRole('alert')).toHaveTextContent(/antara 1 dan 1440 menit/);
+      expect(document.getElementById('cache-ttl-galat')).toHaveTextContent(/tidak sah/);
     });
     expect(mockUpdateFn).not.toHaveBeenCalled();
     expect(mockToastError).toHaveBeenCalled();
   });
 
   // B-840: setengah pola lama (aria-invalid + alert tanpa id) dilengkapi —
-  // pesan kini GalatField ber-id dan input merujuknya.
+  // pesan kini GalatField ber-id dan input merujuknya. B-1782: dua pesan
+  // galat kini terhubung — galat per-field InputBilangan
+  // (id cache-ttl-minutes-galat) + galat tingkat tab (id cache-ttl-galat);
+  // keduanya dirujuk aria-describedby input.
   it('galat TTL terhubung ke field lewat id pesan + aria-describedby (B-840)', async () => {
     render(<CacheTab />);
 
+    // Neon ronde 1 PR #75: key={muatRev} me-remount InputBilangan saat
+    // muat berhasil — pegang referensi input HANYA sesudah muat selesai.
+    await screen.findByText('NONAKTIF');
     const input = await screen.findByLabelText(/durasi simpan cache dalam menit/i);
     fireEvent.change(input, { target: { value: '2000' } });
     fireEvent.click(screen.getByRole('button', { name: 'Simpan TTL' }));
 
-    const alert = await screen.findByRole('alert');
-    expect(alert).toHaveAttribute('id', 'cache-ttl-galat');
+    const alertTab = await screen.findByText(/tidak sah — perbaiki isian/i);
+    expect(alertTab).toHaveAttribute('id', 'cache-ttl-galat');
     expect(input).toHaveAttribute('aria-invalid', 'true');
-    expect(input).toHaveAttribute('aria-describedby', 'cache-ttl-galat');
+    expect(input).toHaveAttribute('aria-describedby', 'cache-ttl-minutes-galat cache-ttl-galat');
   });
 
   it('kegagalan simpan tampil sebagai toast, bukan penjelasan kebijakan menetap', async () => {
@@ -302,5 +319,171 @@ describe('CacheTab — galat muat diumumkan sebagai alert (B-1031)', () => {
 
     expect(await screen.findByText('NONAKTIF')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
+// B-1782: kolom TTL memakai komponen bersama InputBilangan (pola
+// ComboBuilder) — inputMode="numeric", galat per-field seketika saat
+// mengetik, dan submit ditahan selama kolom tak sah supaya simpan
+// tidak menulis nilai lama diam-diam (pola validitas FE-21).
+describe('CacheTab — kolom TTL InputBilangan (B-1782)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockStatsFn.mockResolvedValue(STATS_NONAKTIF);
+    mockUpdateFn.mockResolvedValue(undefined);
+    mockFlushFn.mockResolvedValue({ deleted: 5, message: 'Berhasil menghapus 5 entri' });
+  });
+
+  it('kolom memakai inputMode numeric dan meneruskan nilai sah ke simpan (menit -> detik)', async () => {
+    render(<CacheTab />);
+
+    // Neon ronde 1 PR #75: key={muatRev} me-remount InputBilangan saat
+    // muat berhasil — pegang referensi input HANYA sesudah muat selesai.
+    await screen.findByText('NONAKTIF');
+    const input = await screen.findByLabelText(/durasi simpan cache dalam menit/i);
+    expect(input).toHaveAttribute('inputmode', 'numeric');
+    // B-1843: InputBilangan memakai type="text" + inputMode="numeric",
+    // bukan type="number" native (yang membersihkan teks 'e'/'.' dan
+    // menampilkan spinner).
+    expect(input).toHaveAttribute('type', 'text');
+    fireEvent.change(input, { target: { value: '90' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan TTL' }));
+
+    await waitFor(() => {
+      expect(mockUpdateFn).toHaveBeenCalledWith(false, 5400);
+    });
+    expect(mockToastSuccess).toHaveBeenCalled();
+  });
+
+  it('kolom dikosongkan → galat per-field tampil dan simpan ditahan (nilai lama tidak tertulis)', async () => {
+    render(<CacheTab />);
+
+    // Neon ronde 1 PR #75: key={muatRev} me-remount InputBilangan saat
+    // muat berhasil — pegang referensi input HANYA sesudah muat selesai.
+    await screen.findByText('NONAKTIF');
+    const input = await screen.findByLabelText(/durasi simpan cache dalam menit/i);
+    fireEvent.change(input, { target: { value: '' } });
+    expect(await screen.findByText('Kolom angka tidak boleh kosong.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan TTL' }));
+
+    await waitFor(() => {
+      expect(document.getElementById('cache-ttl-galat')).toHaveTextContent(/tidak sah/);
+    });
+    expect(mockUpdateFn).not.toHaveBeenCalled();
+    expect(mockToastError).toHaveBeenCalled();
+  });
+
+  it('aktivasi ditahan selama kolom tak sah, jalan sesudah kolom diperbaiki', async () => {
+    render(<CacheTab />);
+
+    // Neon ronde 1 PR #75: key={muatRev} me-remount InputBilangan saat
+    // muat berhasil — pegang referensi input HANYA sesudah muat selesai.
+    await screen.findByText('NONAKTIF');
+    const input = await screen.findByLabelText(/durasi simpan cache dalam menit/i);
+    fireEvent.change(input, { target: { value: '2000' } });
+    fireEvent.click(await screen.findByRole('button', { name: /aktifkan cache/i }));
+
+    await waitFor(() => {
+      expect(document.getElementById('cache-ttl-galat')).toHaveTextContent(/tidak sah/);
+    });
+    expect(mockUpdateFn).not.toHaveBeenCalled();
+
+    // Perbaiki ke nilai sah → galat tingkat tab bersih, aktivasi jalan.
+    fireEvent.change(input, { target: { value: '120' } });
+    expect(document.getElementById('cache-ttl-galat')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /aktifkan cache/i }));
+
+    await waitFor(() => {
+      expect(mockUpdateFn).toHaveBeenCalledWith(true, 7200);
+    });
+  });
+
+  it('petunjuk masa berlaku mengikuti menit sah, rentang sah saat kolom tak sah', async () => {
+    render(<CacheTab />);
+
+    // Neon ronde 1 PR #75: key={muatRev} me-remount InputBilangan saat
+    // muat berhasil — pegang referensi input HANYA sesudah muat selesai.
+    await screen.findByText('NONAKTIF');
+    const input = await screen.findByLabelText(/durasi simpan cache dalam menit/i);
+    expect(await screen.findByText(/Sekitar 1,0 jam masa berlaku/)).toBeInTheDocument();
+    fireEvent.change(input, { target: { value: '30' } });
+    expect(await screen.findByText(/Sekitar 30 menit masa berlaku/)).toBeInTheDocument();
+    fireEvent.change(input, { target: { value: '2000' } });
+    expect(await screen.findByText(/Rentang sah 1–1440 menit \(maks 24 jam\)/)).toBeInTheDocument();
+  });
+
+  // Neon ronde 1 PR #75 (temuan 3): transisi onKotorChange untuk draf
+  // tak sah — penjaga pindah tab B-1188 wajib menahan draf tak sah
+  // walau nilai induk belum berubah (ttlMenit === ttlAwal).
+  it('onKotorChange: draf tak sah menandai kotor, pulih ke nilai awal membersihkan', async () => {
+    const mockKotor = vi.fn();
+    render(<CacheTab onKotorChange={mockKotor} />);
+
+    // Neon ronde 1 PR #75: key={muatRev} me-remount InputBilangan saat
+    // muat berhasil — pegang referensi input HANYA sesudah muat selesai.
+    await screen.findByText('NONAKTIF');
+    const input = await screen.findByLabelText(/durasi simpan cache dalam menit/i);
+    await waitFor(() => expect(mockKotor).toHaveBeenLastCalledWith(false));
+    // Di atas batas — nilai induk tetap 60, tapi draf kotor.
+    fireEvent.change(input, { target: { value: '2000' } });
+    await waitFor(() => expect(mockKotor).toHaveBeenLastCalledWith(true));
+    // Dikosongkan — tetap kotor.
+    fireEvent.change(input, { target: { value: '' } });
+    await waitFor(() => expect(mockKotor).toHaveBeenLastCalledWith(true));
+    // Dipulihkan ke nilai server (60) — bersih kembali.
+    fireEvent.change(input, { target: { value: '60' } });
+    await waitFor(() => expect(mockKotor).toHaveBeenLastCalledWith(false));
+  });
+
+  it('batas bawah (0) dan desimal (1.5) ditolak per-field dan simpan ditahan', async () => {
+    render(<CacheTab />);
+
+    // Neon ronde 1 PR #75: key={muatRev} me-remount InputBilangan saat
+    // muat berhasil — pegang referensi input HANYA sesudah muat selesai.
+    await screen.findByText('NONAKTIF');
+    const input = await screen.findByLabelText(/durasi simpan cache dalam menit/i);
+    fireEvent.change(input, { target: { value: '0' } });
+    expect(await screen.findByText('Nilai minimal 1.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan TTL' }));
+    await waitFor(() => {
+      expect(document.getElementById('cache-ttl-galat')).toHaveTextContent(/tidak sah/);
+    });
+    expect(mockUpdateFn).not.toHaveBeenCalled();
+
+    fireEvent.change(input, { target: { value: '1.5' } });
+    expect(await screen.findByText('Masukkan bilangan bulat yang sah (tanpa desimal).')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan TTL' }));
+    expect(mockUpdateFn).not.toHaveBeenCalled();
+  });
+
+  // Neon ronde 1 PR #75 (temuan 1): muat ulang sesudah draf tak sah
+  // membersihkan kolom walau TTL server sama dengan nilai sah terakhir
+  // — regresi yang dulu tertinggal karena InputBilangan hanya sinkron
+  // ulang saat prop value berubah (kini dipaksa remount lewat muatRev).
+  it('muat ulang sesudah draf tak sah membersihkan kolom (TTL server sama)', async () => {
+    render(<CacheTab />);
+
+    // Neon ronde 1 PR #75: key={muatRev} me-remount InputBilangan saat
+    // muat berhasil — pegang referensi input HANYA sesudah muat selesai.
+    await screen.findByText('NONAKTIF');
+    const input = await screen.findByLabelText(/durasi simpan cache dalam menit/i);
+    fireEvent.change(input, { target: { value: '2000' } });
+    expect(await screen.findByText('Nilai maksimal 1440.')).toBeInTheDocument();
+
+    // Kosongkan Cache memicu muat ulang; server tetap 3600 dtk = 60 menit.
+    fireEvent.click(screen.getByRole('button', { name: /kosongkan cache/i }));
+    await waitFor(() => {
+      expect(
+        (screen.getByLabelText(/durasi simpan cache dalam menit/i) as HTMLInputElement).value,
+      ).toBe('60');
+    });
+    expect(screen.queryByText('Nilai maksimal 1440.')).toBeNull();
+    expect(document.getElementById('cache-ttl-galat')).toBeNull();
+
+    // Simpan kini jalan dengan nilai server.
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan TTL' }));
+    await waitFor(() => {
+      expect(mockUpdateFn).toHaveBeenCalledWith(false, 3600);
+    });
   });
 });

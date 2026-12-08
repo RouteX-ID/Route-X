@@ -284,10 +284,15 @@ describe('B-1188 — pindah tab Pengaturan menjaga draf TTL CacheTab', () => {
     render(<QueryClientProvider client={new QueryClient()}><Settings /></QueryClientProvider>);
     // Tab awal 'domain' — pindah ke cache dan tunggu statistik termuat.
     fireEvent.click(screen.getByRole('button', { name: /Performa & Cache/ }));
+    // Neon ronde 1 PR #75: key={muatRev} me-remount InputBilangan saat
+    // muat berhasil — pegang referensi input HANYA sesudah muat selesai.
+    await screen.findByText('AKTIF');
     const inputTtl = await screen.findByLabelText('Durasi simpan cache dalam menit');
     // Statistik server: ttl 3600 dtk = 60 menit — ubah draf jadi 120.
     fireEvent.change(inputTtl, { target: { value: '120' } });
-    expect(inputTtl).toHaveValue(120);
+    // B-1843: InputBilangan kini type="text" — nilai dibaca sebagai
+    // string '120' (angka 120 hanya cocok untuk input type="number").
+    expect(inputTtl).toHaveValue('120');
     return inputTtl;
   }
 
@@ -319,7 +324,8 @@ describe('B-1188 — pindah tab Pengaturan menjaga draf TTL CacheTab', () => {
     });
     await act(async () => {});
     // Tetap di tab cache — draf 120 menit tidak hilang.
-    expect(screen.getByLabelText('Durasi simpan cache dalam menit')).toHaveValue(120);
+    // B-1843: InputBilangan kini type="text", nilai dibaca string.
+    expect(screen.getByLabelText('Durasi simpan cache dalam menit')).toHaveValue('120');
     expect(screen.queryByText('Domain Publik & Otomatis HTTPS (SSL)')).toBeNull();
   });
 

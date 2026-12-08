@@ -5,6 +5,7 @@ import type { ResponseCacheStats } from '../../types';
 import { Badge } from '../common/Badge';
 import { Button } from '../common/Button';
 import { GalatField } from '../common/GalatField';
+import { InputBilangan } from '../common/InputBilangan';
 import { Tooltip } from '../common/Tooltip';
 import { useToast } from '../../context/ToastContext';
 import { getErrorMessage } from './utils';
@@ -45,14 +46,29 @@ export const CacheTab: React.FC<CacheTabProps> = ({ onKotorChange }) => {
   const [cache, setCache] = useState<ResponseCacheStats | null>(null);
   const [memuat, setMemuat] = useState<boolean>(true);
   const [gagalMuat, setGagalMuat] = useState<string | null>(null);
-  // TTL dipegang sebagai TEKS mentah (audit3 V-FF-18): versi lama menjepit
-  // nilai di luar rentang secara diam-diam saat simpan (ketik 2000 -> 1440)
-  // dan mengosongkan kolom pun mustahil. Kini nilai di luar 1..1440 DITOLAK
-  // dengan pesan galat yang terlihat; yang tersimpan selalu yang diketik.
-  const [ttlTeks, setTtlTeks] = useState<string>('60');
-  // B-1188: potret TTL server terakhir (teks yang sama persis dengan
-  // yang ditulis muat() ke ttlTeks) — pembanding kekotoran draf.
-  const [ttlAwal, setTtlAwal] = useState<string>('');
+  // B-1782: TTL dipegang sebagai BILANGAN sah lewat komponen bersama
+  // InputBilangan (audit3 V-FF-18/V-FF-02): kolom memegang teks mentah
+  // secara lokal — boleh dikosongkan saat mengetik, nilai hanya
+  // diteruskan ke induk bila bilangan bulat sah 1..1440, teks tak sah
+  // menampilkan galat per-field tanpa mengubah state induk. Jadi yang
+  // tersimpan selalu yang operator maksud; tidak ada penjepitan senyap
+  // maupun simpan nilai lama diam-diam (submit ditahan selama kolom
+  // tak sah, pola validitas per-field FE-21 seperti ComboBuilder).
+  const [ttlMenit, setTtlMenit] = useState<number>(60);
+  // B-1188: potret TTL server terakhir (menit) — pembanding kekotoran draf.
+  const [ttlAwal, setTtlAwal] = useState<number | null>(null);
+  // B-1782: validitas per-field dari InputBilangan (FE-21) — false
+  // selama kolom menampilkan galat; submit ditahan selama false.
+  const [ttlSah, setTtlSah] = useState<boolean>(true);
+  // Neon ronde 1 PR #75 (temuan 1): pencacah revisi muat — pola
+  // presetRev CreateBudgetDrawer. InputBilangan hanya menyinkronkan
+  // ulang teks lokal bila prop value BERUBAH; bila draf tak sah
+  // ("2000"/kosong) lalu muat() mengembalikan TTL server yang SAMA
+  // dengan nilai sah terakhir, value tidak berubah dan draf tak sah
+  // tertinggal — padahal kontrak muat() "sesudah muat draf bersih
+  // kembali". key={muatRev} memaksa remount ke potret server tiap
+  // muat berhasil.
+  const [muatRev, setMuatRev] = useState<number>(0);
   const [ttlGalat, setTtlGalat] = useState<string | null>(null);
   const [menyimpan, setMenyimpan] = useState<boolean>(false);
   // B-1046 (Putaran #19 K-05): ref sinkron kembaran flag `menyimpan`
@@ -79,10 +95,15 @@ export const CacheTab: React.FC<CacheTabProps> = ({ onKotorChange }) => {
       setCache(stats);
       // B-1188: potret ikut diperbarui bersama draf — sesudah muat
       // (termasuk muat ulang pasca-simpan) draf bersih kembali.
-      const teksTtl = String(Math.max(1, Math.round((stats.ttl_seconds || 0) / 60) || 60));
-      setTtlTeks(teksTtl);
-      setTtlAwal(teksTtl);
+      const menit = Math.max(1, Math.round((stats.ttl_seconds || 0) / 60) || 60);
+      setTtlMenit(menit);
+      setTtlAwal(menit);
       setTtlGalat(null);
+      // Neon ronde 1 PR #75 (temuan 1): muat berhasil selalu
+      // mereset draf — termasuk draf tak sah saat TTL server sama
+      // dengan nilai sah terakhir (remount lewat key + sah=true).
+      setMuatRev((r) => r + 1);
+      setTtlSah(true);
       setGagalMuat(null);
     } catch (err: unknown) {
       setGagalMuat(getErrorMessage(err));
@@ -95,11 +116,14 @@ export const CacheTab: React.FC<CacheTabProps> = ({ onKotorChange }) => {
     void muat();
   }, [muat]);
 
-  // B-1188: draf kotor = teks TTL berbeda dari potret server terakhir.
-  // `cache != null` menggerbang sebelum statistik pertama termuat —
-  // saat itu ttlTeks masih bawaan '60' dan ttlAwal masih kosong, yang
-  // bukan edit operator.
-  const ttlKotor = cache != null && ttlTeks !== ttlAwal;
+  // B-1188: draf kotor = menit berbeda dari potret server terakhir,
+  // ATAU kolom sedang tak sah — draf tak sah itu edit operator yang
+  // ikut hilang bila pindah tab (teksnya hidup di InputBilangan),
+  // jadi penjaga pindah tab wajib menahannya walau nilai induk belum
+  // berubah. `cache != null` menggerbang sebelum statistik pertama
+  // termuat — saat itu ttlMenit masih bawaan 60 dan ttlAwal masih
+  // null, yang bukan edit operator.
+  const ttlKotor = cache != null && (ttlMenit !== ttlAwal || !ttlSah);
   useEffect(() => {
     onKotorChange?.(ttlKotor);
   }, [ttlKotor, onKotorChange]);
@@ -111,29 +135,31 @@ export const CacheTab: React.FC<CacheTabProps> = ({ onKotorChange }) => {
     toast.error(`${konteks}: ${getErrorMessage(err)}`);
   };
 
-  // Mengurai teks TTL menjadi menit yang sah, atau pesan galat. Tidak ada
-  // penjepitan senyap: di luar rentang berarti ditolak (V-FF-18).
-  const uraiTtl = (): { ttl: number } | { galat: string } => {
-    const t = ttlTeks.trim();
-    if (!/^\d+$/.test(t)) {
-      return { galat: 'TTL harus berupa bilangan bulat menit (tanpa desimal).' };
-    }
-    const ttl = Number(t);
-    if (ttl < 1 || ttl > TTL_MAKS_MENIT) {
-      return { galat: `TTL harus antara 1 dan ${TTL_MAKS_MENIT} menit (maks 24 jam) — nilai ${ttl} menit tidak disimpan.` };
-    }
-    return { ttl };
+  // B-1782: penahan submit saat kolom TTL tak sah (pola FE-21 seperti
+  // ComboBuilder/CreateBudgetDrawer). Nilai tak sah tidak pernah sampai
+  // ke state induk, jadi tanpa penahan ini simpan akan menulis nilai
+  // lama diam-diam selagi kolom menampilkan galat. Galat per-field
+  // ("Nilai maksimal 1440." dsb.) sudah tampil di bawah kolom lewat
+  // InputBilangan; galat tingkat tab ini (id cache-ttl-galat, dirujuk
+  // aria-describedby) menegaskan nilai tidak disimpan.
+  const tolakSimpanTakSah = (): boolean => {
+    if (ttlSah) return false;
+    const galat = 'TTL tidak sah — perbaiki isian yang ditandai galat sebelum menyimpan.';
+    setTtlGalat(galat);
+    toast.error(galat, 'TTL Tidak Valid');
+    return true;
+  };
+
+  // B-1782: galat tingkat tab dibersihkan begitu kolom kembali sah —
+  // perilaku lama membersihkan galat pada tiap perubahan kolom.
+  const tanganiValiditasTtl = (sah: boolean) => {
+    setTtlSah(sah);
+    if (sah) setTtlGalat(null);
   };
 
   const handleSimpanTTL = async () => {
     if (!cache) return;
-    const hasil = uraiTtl();
-    if ('galat' in hasil) {
-      setTtlGalat(hasil.galat);
-      toast.error(hasil.galat, 'TTL Tidak Valid');
-      return;
-    }
-    const ttl = hasil.ttl;
+    if (tolakSimpanTakSah()) return;
     setTtlGalat(null);
     // B-1046: lapis 1 — aksi lain (atau aksi ini) yang sedang
     // berjalan menahan penerbitan update kedua.
@@ -141,8 +167,8 @@ export const CacheTab: React.FC<CacheTabProps> = ({ onKotorChange }) => {
     try {
       // enabled selalu dikirim apa adanya dari statistik terakhir —
       // menyimpan TTL tidak mengubah status aktif/nonaktif.
-      await api.system.updateCacheSettings(cache.enabled, ttl * 60);
-      toast.success(`TTL cache respons tersimpan: ${ttl} menit.`, 'TTL Tersimpan');
+      await api.system.updateCacheSettings(cache.enabled, ttlMenit * 60);
+      toast.success(`TTL cache respons tersimpan: ${ttlMenit} menit.`, 'TTL Tersimpan');
       void muat();
     } catch (err: unknown) {
       tanganiGagalSimpan(err, 'Gagal menyimpan TTL');
@@ -165,21 +191,16 @@ export const CacheTab: React.FC<CacheTabProps> = ({ onKotorChange }) => {
     }
   };
 
-  // Mengaktifkan dengan TTL dari kolom yang sedang tampil (divalidasi
-  // dengan pengurai yang sama seperti simpan TTL — tidak ada nilai yang
-  // terkirim tanpa terlihat operator).
+  // Mengaktifkan dengan TTL dari kolom yang sedang tampil — kolom tak
+  // sah menahan aktivasi (penahan yang sama seperti simpan TTL), jadi
+  // tidak ada nilai yang terkirim tanpa terlihat operator.
   const handleAktifkan = async () => {
-    const hasil = uraiTtl();
-    if ('galat' in hasil) {
-      setTtlGalat(hasil.galat);
-      toast.error(hasil.galat, 'TTL Tidak Valid');
-      return;
-    }
+    if (tolakSimpanTakSah()) return;
     setTtlGalat(null);
     // B-1046: lapis 1 pada flag bersama (lihat handleSimpanTTL).
     if (!mulaiMenyimpan()) return;
     try {
-      await api.system.updateCacheSettings(true, hasil.ttl * 60);
+      await api.system.updateCacheSettings(true, ttlMenit * 60);
       toast.success('Cache respons diaktifkan.', 'Pengaturan Cache');
       void muat();
     } catch (err: unknown) {
@@ -383,27 +404,49 @@ export const CacheTab: React.FC<CacheTabProps> = ({ onKotorChange }) => {
           </span>
         </div>
 
-        <div className="py-3 flex items-start justify-between gap-4">
+        {/* Neon ronde 1 PR #75 (temuan 2 + UI 3): baris menumpuk di
+            ponsel (flex-col) agar kolom kanan petunjuk/galat mendapat
+            lebar penuh panel — sebelumnya terjepit 84px di 390px. */}
+        <div className="py-3 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2 sm:gap-4">
           <div className="flex-1">
             <span className="text-[11px] font-medium uppercase tracking-wider text-text-muted block">Durasi Simpan (TTL)</span>
-            <div className="flex items-center gap-1.5 mt-1">
-              <input
-                id="cache-ttl-minutes"
-                aria-label="Durasi simpan cache dalam menit"
-                type="number"
-                min="1"
-                max={TTL_MAKS_MENIT}
-                value={ttlTeks}
-                aria-invalid={ttlGalat !== null}
-                aria-describedby={ttlGalat ? 'cache-ttl-galat' : undefined}
-                onChange={(e) => {
-                  setTtlTeks(e.target.value);
-                  setTtlGalat(null);
-                }}
-                className="w-16 bg-bg-base border border-border/80 rounded px-1.5 py-0.5 min-h-[44px] sm:min-h-[38px] text-xs text-text-primary font-mono focus:border-accent focus:outline-none"
-              />
-              <span className="text-xs text-text-secondary">menit</span>
-              <Tooltip content="Simpan TTL" position="left">
+            {/* Neon ronde 1 PR #75 (temuan 2 + UI 1–2): baris kontrol
+                items-start + "menit" setinggi input, agar "menit" dan
+                tombol Simpan TTL tidak bergeser ke bawah saat galat
+                per-field tampil di bawah input. */}
+            <div className="flex items-start gap-1.5 mt-1">
+              {/* B-1782: kolom TTL memakai komponen bersama InputBilangan
+                  (inputMode="numeric" + galat per-field + validitas
+                  FE-21) — menggantikan <input type="number"> mentah.
+                  Pembungkus selebar input (w-28 = 112px, sama dengan
+                  input): pesan galat per-field muat satu baris untuk
+                  "Nilai maksimal 1440." (dua baris untuk pesan kosong),
+                  dan tidak ada celah ke "menit" — Neon ronde 1 mengukur
+                  celah 70px pada pembungkus w-36 yang lebih lebar dari
+                  input w-20 sebelumnya. */}
+              <div className="w-28 shrink-0">
+                <InputBilangan
+                  key={muatRev}
+                  id="cache-ttl-minutes"
+                  ariaLabel="Durasi simpan cache dalam menit"
+                  value={ttlMenit}
+                  onChange={setTtlMenit}
+                  onValidityChange={tanganiValiditasTtl}
+                  min={1}
+                  max={TTL_MAKS_MENIT}
+                  ariaInvalidTambahan={ttlGalat !== null}
+                  ariaDescribedByTambahan={ttlGalat ? 'cache-ttl-galat' : undefined}
+                  className="w-28 bg-bg-base border border-border/80 rounded px-1.5 py-0.5 min-h-[44px] sm:min-h-[38px] text-xs text-text-primary font-mono focus:border-accent focus:outline-none"
+                />
+              </div>
+              <span className="text-xs text-text-secondary h-[44px] sm:h-[38px] inline-flex items-center">menit</span>
+              {/* Neon ronde 2 PR #75: pembungkus Tooltip disejajarkan
+                  setinggi input (h-44 ponsel / h-38 desktop) agar tombol
+                  Simpan TTL 28px sejajar tengah dengan input dan "menit"
+                  di desktop — sebelumnya menempel tepi atas (sumbu tengah
+                  meleset -5px). Tooltip meneruskan className ke div
+                  pembungkusnya (relative inline-flex). */}
+              <Tooltip content="Simpan TTL" position="left" className="h-[44px] sm:h-[38px] items-center">
                 <button
                   type="button"
                   onClick={() => void handleSimpanTTL()}
@@ -423,13 +466,15 @@ export const CacheTab: React.FC<CacheTabProps> = ({ onKotorChange }) => {
           ) : (
             <span className="text-[11px] text-text-muted mt-1 block">
               {(() => {
-                const n = Number(ttlTeks);
-                if (!Number.isInteger(n) || n < 1) {
+                // B-1782: petunjuk dihitung dari menit sah terakhir;
+                // selama kolom tak sah, tampilkan rentang sah saja —
+                // angka "Sekitar …" dari nilai lama akan menyesatkan.
+                if (!ttlSah) {
                   return `Rentang sah 1–${TTL_MAKS_MENIT} menit (maks 24 jam)`;
                 }
-                return n >= 60
-                  ? `Sekitar ${formatDesimal(n / 60, 1)} jam masa berlaku (rentang sah 1–${TTL_MAKS_MENIT} menit)`
-                  : `Sekitar ${n} menit masa berlaku`;
+                return ttlMenit >= 60
+                  ? `Sekitar ${formatDesimal(ttlMenit / 60, 1)} jam masa berlaku (rentang sah 1–${TTL_MAKS_MENIT} menit)`
+                  : `Sekitar ${ttlMenit} menit masa berlaku`;
               })()}
             </span>
           )}

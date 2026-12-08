@@ -162,4 +162,42 @@ describe('InputBilangan', () => {
     rerender(<InputBilangan ariaLabel="Angka" value={9} onChange={onChange} />);
     expect((screen.getByLabelText('Angka') as HTMLInputElement).value).toBe('9');
   });
+
+  // B-1843: type="number" native hidup di dalam komponen bersama ini —
+  // browser membersihkan teks 'e'/'.'/'12e3' menjadi '' (galat yang
+  // tampil salah: "tidak boleh kosong") dan menampilkan spinner.
+  // Kini type="text" + inputMode="numeric": teks literal sampai ke
+  // validasi dan pesan galatnya jujur; papan tombol angka ponsel tetap.
+  it('B-1843: input memakai type text + inputMode numeric, bukan type number native', () => {
+    render(<InputBilangan ariaLabel="Angka" value={100} onChange={vi.fn()} />);
+    const input = screen.getByLabelText('Angka');
+    expect(input).toHaveAttribute('type', 'text');
+    expect(input).toHaveAttribute('inputmode', 'numeric');
+  });
+
+  it('B-1843: ketikan eksponen/desimal/huruf ditolak dengan pesan bilangan-bulat yang jujur', () => {
+    const onChange = vi.fn();
+    render(<InputBilangan ariaLabel="Angka" value={100} onChange={onChange} min={1} max={1440} />);
+    const input = screen.getByLabelText('Angka');
+    for (const teks of ['12e3', '1.5', 'x']) {
+      fireEvent.change(input, { target: { value: teks } });
+      expect(onChange).not.toHaveBeenCalled();
+      // Bukan "tidak boleh kosong" — kolom terisi, yang salah isinya.
+      expect(screen.getByRole('alert')).toHaveTextContent('bilangan bulat yang sah');
+    }
+    fireEvent.change(input, { target: { value: '90' } });
+    expect(onChange).toHaveBeenCalledWith(90);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('B-1843: rentang tetap ditegakkan pemeriksaan JS walau atribut min/max native dicabut', () => {
+    const onChange = vi.fn();
+    render(<InputBilangan ariaLabel="Angka" value={100} onChange={onChange} min={1} max={1440} />);
+    const input = screen.getByLabelText('Angka');
+    expect(input.getAttribute('min')).toBeNull();
+    expect(input.getAttribute('max')).toBeNull();
+    fireEvent.change(input, { target: { value: '2000' } });
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert')).toHaveTextContent('Nilai maksimal 1440.');
+  });
 });
