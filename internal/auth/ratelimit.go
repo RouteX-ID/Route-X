@@ -64,6 +64,15 @@ return {hits, redis.call('PTTL', KEYS[1])}
 // untuk memperbaiki Redis, sementara jaminan yang benar-benar melindungi akun individual
 // tetap berjalan di database.
 //
+// Gagal terbuka tetap bawaannya, tetapi bukan satu-satunya pilihan lagi:
+// WithLoginMemoryFallback (B-1831) menyalakan penghitung in-memory sebagai
+// cadangan saat Redis mati, sehingga penahan spraying tetap bekerja tanpa
+// mengorbankan ketersediaan — keberatan lama terhadap gagal-tertutup (semua
+// orang terkunci keluar) tidak berlaku bagi fallback, karena percobaan di
+// bawah batas tetap diloloskan dari memori. Penghitung cadangan ini per
+// proses dan hilang saat restart; itu diterima untuk jendela pemadaman,
+// karena pertahanan akun individual di database tidak bergantung padanya.
+//
 // Penerima nil sah dan berarti tanpa pembatasan, sehingga pemanggil tidak perlu
 // bercabang saat Redis tidak dikonfigurasi.
 type LoginLimiter struct {
@@ -73,6 +82,11 @@ type LoginLimiter struct {
 	window     time.Duration
 	ipLimit    int
 	emailLimit int
+
+	// failMemory menyalakan penghitung in-memory cadangan saat Redis tidak
+	// bisa dihubungi (B-1831). Lihat ratelimit_memory.go.
+	failMemory bool
+	memori     *penghitungLoginMemori
 }
 
 // LimiterOption menyetel LoginLimiter saat konstruksi.
@@ -98,6 +112,15 @@ func WithLoginRateLimits(perIP, perEmail int) LimiterOption {
 	}
 }
 
+// WithLoginMemoryFallback menyalakan fallback memori (B-1831): saat Redis
+// tidak bisa dihubungi, penghitung percobaan login dialihkan ke memori
+// proses ini alih-alih diloloskan tanpa batas. Dipasang dari
+// RATE_LIMIT_FALLBACK_MEMORY di main, setelan yang sama dengan fallback
+// pembatas laju /v1.
+func WithLoginMemoryFallback(aktif bool) LimiterOption {
+	return func(l *LoginLimiter) { l.failMemory = aktif }
+}
+
 // NewLoginLimiter membuat pembatas laju login di atas Redis.
 //
 // rdb nil menghasilkan pembatas yang selalu meloloskan, supaya deployment tanpa Redis —
@@ -112,6 +135,7 @@ func NewLoginLimiter(rdb *cache.Redis, logger *slog.Logger, opts ...LimiterOptio
 		window:     DefaultLoginRateWindow,
 		ipLimit:    DefaultLoginIPLimit,
 		emailLimit: DefaultLoginEmailLimit,
+		memori:     newPenghitungLoginMemori(),
 	}
 	for _, opt := range opts {
 		if opt != nil {
@@ -162,6 +186,13 @@ func (l *LoginLimiter) ResetEmail(ctx context.Context, email string) {
 		return
 	}
 	key := cache.RateLimitKey("login_email", id, l.bucket(time.Now()))
+	// B-1831: penghitung cadangan di memori dilepas juga, apa pun hasil
+	// DEL ke Redis — selama pemadaman, penghitung email hidup di memori,
+	// dan login yang berhasil harus melepasnya di tempat ia benar-benar
+	// tercatat, bukan hanya di Redis yang sedang tidak terjangkau.
+	if l.failMemory && l.memori != nil {
+		l.memori.hapus(key)
+	}
 	// DEL atas kunci yang tidak ada bukan kesalahan bagi Redis, jadi tidak perlu
 	// membedakan "tidak ada penghitung" dari "berhasil dihapus".
 	if err := l.redis.Client().Del(ctx, key).Err(); err != nil {
@@ -175,6 +206,23 @@ func (l *LoginLimiter) hit(ctx context.Context, scope, id string, limit int) (bo
 
 	res, err := l.redis.RunScript(ctx, loginCounterScript, []string{key}, l.window.Milliseconds())
 	if err != nil {
+		// B-1831: fallback memori bila menyala — penghitung yang sama
+		// ditegakkan dari memori proses ini, dengan masa berlaku jendela
+		// yang sama, supaya penahan spraying tidak ikut mati bersama Redis.
+		if l.failMemory && l.memori != nil {
+			hits, sisa := l.memori.naikkan(key, time.Now(), l.window)
+			l.logger.Warn("pembatas laju login memakai fallback memori karena redis tidak bisa dihubungi",
+				"scope", scope, "error", err.Error())
+			if hits <= int64(limit) {
+				return true, 0
+			}
+			if sisa <= 0 {
+				// Sama seperti jalur Redis: sisa umur nol hanya mengundang
+				// percobaan seketika, jadi jendela penuh dipakai.
+				sisa = l.window
+			}
+			return false, sisa
+		}
 		// Gagal terbuka. Lihat penjelasan di dokumentasi tipe.
 		l.logger.Warn("pembatas laju login tidak bisa menghubungi redis, percobaan diloloskan",
 			"scope", scope, "error", err.Error())
