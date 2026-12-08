@@ -147,12 +147,12 @@ export const ProviderHealthMatrix: React.FC<ProviderHealthMatrixProps> = ({
                       yang tampil apa adanya. */}
                   <p className="text-[11px] text-text-secondary font-mono truncate mt-0.5">
                     {p.kind}
-                    {/* Ronde 1 Neon PR #72 (1): 0 BUKAN latensi terukur di
-                        sini — backend menulis LatencyMS: &0 saat probe
-                        gagal menyiapkan adapter (health.go), jadi gerbang
-                        yang sama dengan ProviderCard/EgressPoolCard
-                        (B-651/B-1505): hanya tampil bila != null && > 0. */}
-                    {p.last_latency_ms != null && p.last_latency_ms > 0 ? ` · ${p.last_latency_ms} ms` : ''}
+                    {/* B-1841: gerbang Ronde 1 Neon PR #72 dicabut —
+                        backend kini menulis LatencyMS: nil saat probe
+                        gagal menyiapkan adapter (health.go), jadi 0
+                        adalah latensi TERUKUR dan tampil "· 0 ms";
+                        hanya null (belum terukur) yang tanpa akhiran. */}
+                    {p.last_latency_ms != null ? ` · ${p.last_latency_ms} ms` : ''}
                   </p>
                 </div>
                 <span className="hidden md:inline text-[11px] font-mono text-text-muted truncate">

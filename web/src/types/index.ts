@@ -49,7 +49,9 @@ export interface Provider {
   consecutive_failures: number;
   last_health_status?: string;
   last_health_at?: string;
-  last_latency_ms?: number;
+  // B-1841: null eksplisit — backend menulis NULL bila probe tidak
+  // pernah berjalan (adapter gagal disiapkan); 0 berarti terukur.
+  last_latency_ms?: number | null;
   rate_limit_rpm?: number;
   rate_limit_tpm?: number;
   max_concurrent?: number;
@@ -228,7 +230,9 @@ export interface EgressPool {
   region?: string;
   last_health_status?: 'healthy' | 'unhealthy' | string;
   last_health_at?: string;
-  last_latency_ms?: number;
+  // B-1841: null eksplisit — backend menulis NULL bila probe tidak
+  // pernah berjalan; 0 berarti terukur (sama seperti Provider).
+  last_latency_ms?: number | null;
   created_at: string;
   updated_at?: string;
 }

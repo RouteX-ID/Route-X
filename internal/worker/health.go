@@ -202,12 +202,15 @@ func (h *HealthCheckerJob) checkOne(ctx context.Context, p *upstream.Provider) {
 	if err != nil {
 		h.logger.WarnContext(ctx, "gagal menyiapkan adapter provider untuk health check",
 			"provider_id", p.ID, "provider_name", p.Name, "error", err)
+		// B-1841: probe TIDAK PERNAH berjalan — adapter gagal disiapkan
+		// sebelum kontak jaringan apa pun. Latensi tidak terukur, jadi
+		// catat LatencyMS: nil (bukan &0): API last_latency_ms = null
+		// membedakannya dari latensi terukur 0 ms.
 		h.recordResult(ctx, p, providers.HealthResult{
 			Healthy:      false,
-			Latency:      0,
 			ErrorKind:    providers.ErrKindNetwork,
 			ErrorMessage: err.Error(),
-		})
+		}, nil)
 		return
 	}
 
@@ -220,11 +223,18 @@ func (h *HealthCheckerJob) checkOne(ctx context.Context, p *upstream.Provider) {
 	defer cancel()
 
 	result := adapter.HealthCheck(chkCtx)
-	h.recordResult(ctx, p, result)
+	// Probe benar-benar berjalan: latensinya terukur, termasuk 0 ms.
+	latMS := int(result.Latency.Milliseconds())
+	h.recordResult(ctx, p, result, &latMS)
 }
 
 // recordResult menyimpan status ke database, metrik Prometheus, dan memproduksi event webhook jika status berganti.
-func (h *HealthCheckerJob) recordResult(ctx context.Context, p *upstream.Provider, res providers.HealthResult) {
+//
+// latensiTerukur adalah latensi hasil probe yang benar-benar berjalan;
+// nil berarti probe tidak pernah berjalan (B-1841: adapter gagal
+// disiapkan sebelum kontak jaringan), sehingga last_latency_ms tersimpan
+// NULL — bukan 0 yang tak terbedakan dari latensi terukur 0 ms.
+func (h *HealthCheckerJob) recordResult(ctx context.Context, p *upstream.Provider, res providers.HealthResult, latensiTerukur *int) {
 	status := "unhealthy"
 	if res.Healthy {
 		status = "healthy"
@@ -239,10 +249,9 @@ func (h *HealthCheckerJob) recordResult(ctx context.Context, p *upstream.Provide
 	// Aturan 9: Error message wajib disaring agar tidak membocorkan URL mentah dengan query string.
 	sanitizedErr := webhooks.SanitizeErrorMessage(res.ErrorMessage)
 
-	latMS := int(res.Latency.Milliseconds())
 	report := upstream.HealthReport{
 		Status:       status,
-		LatencyMS:    &latMS,
+		LatencyMS:    latensiTerukur,
 		StatusCode:   sc,
 		ErrorKind:    string(res.ErrorKind),
 		ErrorMessage: sanitizedErr,

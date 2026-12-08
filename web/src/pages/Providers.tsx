@@ -947,13 +947,17 @@ export const Providers: React.FC = () => {
                 // B-959: teks badge dari helper lokalisasi kesehatan
                 // (gaya kapital badge dipertahankan lewat toUpperCase)
                 // agar tidak campur bahasa dalam satu lencana.
+                // B-1841: gerbang latensi badge sehat kembali ke
+                // `!= null` — backend kini menulis nil bila probe
+                // tidak pernah berjalan, jadi 0 adalah latensi
+                // terukur dan tampil "(0 ms)".
                 const s = !selectedProvider.enabled
                   ? { kelas: 'bg-bg-surface-2 text-text-muted border-border', titik: 'bg-text-muted', teks: labelKesehatan('disabled').toUpperCase() }
                   : selectedProvider.last_health_status === 'healthy'
                     ? {
                         kelas: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
                         titik: 'bg-emerald-400 animate-pulse',
-                        teks: `${labelKesehatan('healthy').toUpperCase()} ${selectedProvider.last_latency_ms ? `(${selectedProvider.last_latency_ms} ms)` : ''}`,
+                        teks: `${labelKesehatan('healthy').toUpperCase()} ${selectedProvider.last_latency_ms != null ? `(${selectedProvider.last_latency_ms} ms)` : ''}`,
                       }
                     : selectedProvider.last_health_status === 'degraded'
                       ? { kelas: 'bg-amber-500/10 text-amber-400 border-amber-500/20', titik: 'bg-amber-400', teks: labelKesehatan('degraded').toUpperCase() }
