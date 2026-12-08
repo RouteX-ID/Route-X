@@ -3,13 +3,17 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Providers } from './Providers';
 import { ToastProvider } from '../context/ToastContext';
-import type { Provider, Credential, ProviderModel } from '../types';
+import type { Provider, Credential, OAuthSession } from '../types';
 
 // PR-F1 — FE-22 (issue #49): mutasi kredensial wajib menginvalidasi
-// ['providersPoolSummary'] dan mutasi model wajib menginvalidasi
-// ['models']. loadProviderDetails hanya menyegarkan state lokal
-// drawer; tanpa invalidasi eksplisit, ringkasan pool dan daftar model
-// global (halaman Kunci API, staleTime 5 menit) tampil basi.
+// ['providersPoolSummary'] — mencakup handler di Providers.tsx
+// (toggle/hapus kredensial) dan mutasi di CredentialsTab (toggle/hapus
+// sesi OAuth) yang berjalan lewat callback onMutasiKredensial.
+// loadProviderDetails hanya menyegarkan state lokal drawer; tanpa
+// invalidasi eksplisit, hitungan akun pada kartu penyedia tampil basi.
+// (Bagian ['models'] dari FE-22 gugur sejak konsolidasi Client 6 Des
+// 2026: tidak ada lagi konsumen useQuery ['models'] — lihat catatan
+// di Providers.tsx handleSyncModels.)
 
 const PROVIDER: Provider = {
   id: 'prov-f1',
@@ -36,20 +40,26 @@ const KREDENSIAL: Credential = {
   weight: 100,
 } as Credential;
 
-const MODEL: ProviderModel = {
-  id: 'map-f1',
+const SESI_OAUTH: OAuthSession = {
+  id: 'ses-f1',
   provider_id: 'prov-f1',
-  upstream_model_name: 'model-f1',
-  model_id: 'model-1',
-} as ProviderModel;
+  credential_id: 'kred-oauth-f1',
+  account_email: 'akun@f1.example',
+  client_id: 'client-f1',
+  redirect_uri: 'https://example.com/callback',
+  scopes: [],
+  enabled: true,
+  created_at: new Date().toISOString(),
+  updated_at: new Date().toISOString(),
+} as OAuthSession;
 
 const mockListAll = vi.fn();
 const mockCredentialsList = vi.fn();
-const mockModelsList = vi.fn();
+const mockOAuthList = vi.fn();
 const mockToggle = vi.fn();
 const mockHapusKredensial = vi.fn();
-const mockSyncModels = vi.fn();
-const mockDeleteModel = vi.fn();
+const mockToggleOAuth = vi.fn();
+const mockHapusOAuth = vi.fn();
 
 vi.mock('../api/client', () => ({
   // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec).
@@ -67,10 +77,11 @@ vi.mock('../api/client', () => ({
   api: {
     providers: {
       listAll: () => mockListAll(),
-      listOAuthSessions: async () => ({ items: [] }),
-      models: (id: string) => mockModelsList(id),
-      syncModels: (id: string) => mockSyncModels(id),
-      deleteModel: (pid: string, mid: string) => mockDeleteModel(pid, mid),
+      listOAuthSessions: (id: string) => mockOAuthList(id),
+      models: async () => ({ items: [] }),
+      toggleOAuthSession: (pid: string, sid: string, enabled: boolean) =>
+        mockToggleOAuth(pid, sid, enabled),
+      deleteOAuthSession: (pid: string, sid: string) => mockHapusOAuth(pid, sid),
     },
     egress: {
       list: async () => ({ items: [] }),
@@ -121,11 +132,11 @@ describe('Providers — invalidasi cache pasca mutasi (FE-22, PR-F1)', () => {
     vi.clearAllMocks();
     mockListAll.mockResolvedValue({ items: [PROVIDER] });
     mockCredentialsList.mockResolvedValue({ items: [KREDENSIAL] });
-    mockModelsList.mockResolvedValue({ items: [MODEL] });
+    mockOAuthList.mockResolvedValue({ items: [SESI_OAUTH] });
     mockToggle.mockResolvedValue({});
     mockHapusKredensial.mockResolvedValue({});
-    mockSyncModels.mockResolvedValue({ count: 1, message: 'ok' });
-    mockDeleteModel.mockResolvedValue({});
+    mockToggleOAuth.mockResolvedValue({});
+    mockHapusOAuth.mockResolvedValue({});
   });
 
   it('toggle kredensial → invalidateQueries [providersPoolSummary]', async () => {
@@ -153,22 +164,30 @@ describe('Providers — invalidasi cache pasca mutasi (FE-22, PR-F1)', () => {
     );
   });
 
-  it('sinkronisasi model → invalidateQueries [models]', async () => {
+  it('toggle sesi OAuth (CredentialsTab) → invalidateQueries [providersPoolSummary]', async () => {
     const { mataInvalidasi } = renderHalaman();
     await bukaDrawer();
+    fireEvent.click(await screen.findByRole('tab', { name: /Kunci API/ }));
     fireEvent.click(
-      await screen.findByRole('button', { name: 'Tarik daftar model dari upstream' }),
+      await screen.findByRole('button', { name: 'Nonaktifkan akun OAuth ke mode siaga' }),
     );
-    await waitFor(() => expect(mockSyncModels).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(dipanggilDenganKunci(mataInvalidasi, 'models')).toBe(true));
+    await waitFor(() => expect(mockToggleOAuth).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(dipanggilDenganKunci(mataInvalidasi, 'providersPoolSummary')).toBe(true),
+    );
   });
 
-  it('hapus model → invalidateQueries [models]', async () => {
+  it('hapus sesi OAuth (CredentialsTab) → invalidateQueries [providersPoolSummary]', async () => {
     const { mataInvalidasi } = renderHalaman();
     await bukaDrawer();
-    fireEvent.click(await screen.findByRole('button', { name: 'Hapus model model-f1' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Ya, Hapus' }));
-    await waitFor(() => expect(mockDeleteModel).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(dipanggilDenganKunci(mataInvalidasi, 'models')).toBe(true));
+    fireEvent.click(await screen.findByRole('tab', { name: /Kunci API/ }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Hapus akun OAuth dari pool' }),
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Hapus Akun' }));
+    await waitFor(() => expect(mockHapusOAuth).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(dipanggilDenganKunci(mataInvalidasi, 'providersPoolSummary')).toBe(true),
+    );
   });
 });

@@ -406,10 +406,12 @@ export const Providers: React.FC = () => {
       const msg = res.message || `Berhasil menyinkronkan ${res.count} model upstream.`;
       toast.success(msg, 'Model Disinkronkan');
       await loadProviderDetails(prov.id);
-      // FE-22 (issue #49): sinkronisasi mengubah daftar model global
-      // ['models'] yang dikonsumsi halaman Kunci API (staleTime 5
-      // menit) — invalidasi eksplisit, jangan tunggu staleTime.
-      await queryClient.invalidateQueries({ queryKey: ['models'] });
+      // Catatan FE-22 (PR-F1, ronde 1 Neon): daftar model global TIDAK
+      // lagi dikonsumsi lewat TanStack Query — halaman APIKeys lama
+      // dilebur ke Client pada konsolidasi 6 Des 2026 dan seluruh
+      // konsumen kini memanggil api.models.listAll() ke state lokal
+      // saat halaman terpasang, jadi tidak ada query ['models'] yang
+      // perlu (atau bisa) diinvalidasi dari sini.
     } catch (err: unknown) {
       const errMsg = err instanceof Error ? err.message : String(err);
       toast.error('Gagal menarik model upstream: ' + errMsg);
@@ -576,9 +578,9 @@ export const Providers: React.FC = () => {
       await api.providers.deleteModel(selectedProvider.id, modelMapping.id);
       toast.success(`Model "${modelMapping.upstream_model_name}" berhasil dicopot`, 'Model Dicopot');
       await loadProviderDetails(selectedProvider.id);
-      // FE-22 (issue #49): copot model mengubah daftar model global
-      // ['models'] — invalidasi eksplisit seperti sinkronisasi.
-      await queryClient.invalidateQueries({ queryKey: ['models'] });
+      // Tanpa invalidasi ['models']: tidak ada konsumen TanStack
+      // Query untuk daftar model global (lihat catatan di
+      // handleSyncModels).
     } catch (err) {
       toast.error('Gagal menghapus model: ' + (err instanceof Error ? err.message : String(err)));
     } finally {
@@ -1153,6 +1155,9 @@ export const Providers: React.FC = () => {
                   }
                   handleToggleKey={handleToggleKey}
                   handleDeleteKey={handleDeleteKey}
+                  onMutasiKredensial={() =>
+                    queryClient.invalidateQueries({ queryKey: ['providersPoolSummary'] })
+                  }
                   onKotorChange={setKredensialKotor}
                   togglingKeyId={togglingKeyId}
                   deletingKeyId={deletingCredentialId}

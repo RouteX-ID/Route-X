@@ -323,6 +323,15 @@ describe('ChangePassword — redirect sesudah sukses (FE-40, PR-F1)', () => {
       expect(mockRefresh).not.toHaveBeenCalled();
       expect(window.location.hash).toBe('#/change-password');
 
+      // Selama jeda redirect, formulir terkunci (ronde 1 Neon):
+      // tombol submit nonaktif dan klik ulang tidak mengirim
+      // changePassword kedua dengan sandi saat-ini yang sudah usang.
+      const tombolSimpan = screen.getByRole('button', { name: /simpan kata sandi baru/i });
+      expect(tombolSimpan).toBeDisabled();
+      fireEvent.click(tombolSimpan);
+      await act(async () => {});
+      expect(mockChangePassword).toHaveBeenCalledTimes(1);
+
       await act(async () => {
         vi.advanceTimersByTime(1500);
       });

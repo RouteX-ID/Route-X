@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, within, fireEvent, act } from '@testing-library/react';
+import { render, screen, within, fireEvent, act, waitFor } from '@testing-library/react';
 import { CredentialsTab } from './CredentialsTab';
 import type { api as ApiClient } from '../../api/client';
 import type { Credential, OAuthSession, Provider } from '../../types';
@@ -696,5 +696,54 @@ describe('CredentialsTab — Batal tunggal formulir inline (B-1683)', () => {
     expect(semuaBatal).toHaveLength(1);
     fireEvent.click(semuaBatal[0]);
     expect(document.getElementById('cred-secret')).toBeNull();
+  });
+});
+
+// PR-F1 — FE-22 (issue #49, ronde 1 Neon): mutasi kredensial di tab
+// ini wajib memberi tahu induk lewat onMutasiKredensial agar
+// ['providersPoolSummary'] diinvalidasi — buat kunci adalah salah
+// satunya (toggle/hapus sesi OAuth dikunci di Providers.pr-f1.spec).
+describe('CredentialsTab — callback mutasi kredensial (FE-22, PR-F1)', () => {
+  it('buat kunci baru memanggil onMutasiKredensial sesudah simpan', async () => {
+    const buatKunci = vi.fn(async () => ({}));
+    const onMutasi = vi.fn(async () => {});
+    const apiDenganBuat = {
+      credentials: {
+        setEgressPool: vi.fn(async () => ({})),
+        create: buatKunci,
+      },
+      providers: {
+        setCredentialStrategy: vi.fn(async () => ({})),
+        refreshOAuth: vi.fn(async () => ({})),
+        oauthSessionQuota: vi.fn(async () => ({})),
+        toggleOAuthSession: vi.fn(async () => ({})),
+        deleteOAuthSession: vi.fn(async () => ({})),
+      },
+    } as unknown as typeof ApiClient;
+
+    render(
+      <CredentialsTab
+        selectedProvider={PROVIDER}
+        credentials={KREDENSIAL_UJI}
+        oauthSessions={[]}
+        handleToggleKey={vi.fn()}
+        handleDeleteKey={vi.fn()}
+        loadProviderDetails={vi.fn(async () => {})}
+        onMutasiKredensial={onMutasi}
+        toast={{ success: vi.fn(), error: vi.fn(), info: vi.fn() }}
+        confirmModal={vi.fn(async () => true)}
+        api={apiDenganBuat}
+        copyWithFeedback={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Tambah Kunci/ }));
+    fireEvent.change(screen.getByLabelText(/Kunci Rahasia API/), {
+      target: { value: 'sk-uji-baru' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Kredensial/ }));
+
+    await waitFor(() => expect(buatKunci).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(onMutasi).toHaveBeenCalledTimes(1));
   });
 });

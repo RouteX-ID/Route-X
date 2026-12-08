@@ -89,7 +89,11 @@ export const ChangePassword: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     // B-1044 (Putaran #19): penjaga lapis 1 di kepala handler.
-    if (isLoading) return;
+    // FE-40 (PR-F1, ronde 1 Neon): sesudah sukses, formulir terkunci
+    // selama jeda redirect 1500ms — submit ulang akan mengirim sandi
+    // saat-ini yang baru saja usang dan memunculkan banner galat di
+    // samping banner sukses.
+    if (isLoading || success) return;
     setError(null);
     setTargetGalat(null);
 
@@ -359,7 +363,7 @@ export const ChangePassword: React.FC = () => {
               </div>
             </div>
 
-            <Button type="submit" variant="primary" size="lg" isLoading={isLoading} className="w-full mt-2 min-h-[42px] font-medium">
+            <Button type="submit" variant="primary" size="lg" isLoading={isLoading} disabled={success} className="w-full mt-2 min-h-[42px] font-medium">
               Simpan Kata Sandi Baru
             </Button>
 
