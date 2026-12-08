@@ -440,7 +440,13 @@ export const CacheTab: React.FC<CacheTabProps> = ({ onKotorChange }) => {
                 />
               </div>
               <span className="text-xs text-text-secondary h-[44px] sm:h-[38px] inline-flex items-center">menit</span>
-              <Tooltip content="Simpan TTL" position="left">
+              {/* Neon ronde 2 PR #75: pembungkus Tooltip disejajarkan
+                  setinggi input (h-44 ponsel / h-38 desktop) agar tombol
+                  Simpan TTL 28px sejajar tengah dengan input dan "menit"
+                  di desktop — sebelumnya menempel tepi atas (sumbu tengah
+                  meleset -5px). Tooltip meneruskan className ke div
+                  pembungkusnya (relative inline-flex). */}
+              <Tooltip content="Simpan TTL" position="left" className="h-[44px] sm:h-[38px] items-center">
                 <button
                   type="button"
                   onClick={() => void handleSimpanTTL()}
