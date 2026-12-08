@@ -103,8 +103,9 @@ describe('AdvancedSettingsTab — deskripsi parameter kustom membungkus (B-889)'
 // MEMBUNGKUS <Button> asli — interaktif di dalam interaktif: dua
 // perhentian Tab dan semantik ganda untuk satu aksi. Kini SATU
 // elemen interaktif: tautan bergaya tombol (kelas varian secondary +
-// ukuran sm primitif Button) yang menunjuk #/cli, tanpa <button>
-// di dalamnya dan tanpa peran button bernama sama.
+// ukuran sm primitif Button) yang menunjuk #/cli-integrations
+// (FE-28 PR-F6: #/cli lama adalah rute mati yang jatuh ke Dasbor),
+// tanpa <button> di dalamnya dan tanpa peran button bernama sama.
 const SETTING_CLI: RuntimeSettingItem = {
   key: 'cli:config:uji',
   value: 'nilai-cli-uji',
@@ -112,7 +113,7 @@ const SETTING_CLI: RuntimeSettingItem = {
 };
 
 describe('AdvancedSettingsTab — kontrol Buka Integrasi CLI satu elemen (B-903)', () => {
-  it('tautan #/cli bergaya tombol, tanpa tombol bersarang', () => {
+  it('tautan #/cli-integrations bergaya tombol, tanpa tombol bersarang', () => {
     render(
       <AdvancedSettingsTab
         {...propsDasar}
@@ -121,7 +122,7 @@ describe('AdvancedSettingsTab — kontrol Buka Integrasi CLI satu elemen (B-903)
       />,
     );
     const tautan = screen.getByRole('link', { name: 'Buka Integrasi CLI' });
-    expect(tautan).toHaveAttribute('href', '#/cli');
+    expect(tautan).toHaveAttribute('href', '#/cli-integrations');
     expect(tautan.querySelector('button')).toBeNull();
     expect(
       screen.queryByRole('button', { name: 'Buka Integrasi CLI' }),

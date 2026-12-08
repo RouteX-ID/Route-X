@@ -40,6 +40,16 @@ function formatTanggal(iso?: string | null): string {
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleString('id-ID');
 }
 
+// FE-19 (PR-F6): placeholder menganjurkan koma desimal id-ID
+// ("mis. 0,25") tetapi ParseUSD backend hanya menerima titik — koma
+// mentah ditolak 400. Normalisasi SATU koma desimal → titik sebelum
+// kirim; nilai dengan titik+koma ("1.000,25") atau koma ganda dibiarkan
+// apa adanya agar backend menolaknya secara jujur.
+export function normalisasiDesimal(nilai: string): string {
+  const t = nilai.trim();
+  return /^\d+,\d+$/.test(t) ? t.replace(',', '.') : t;
+}
+
 function BarisHarga({ label, nilai }: { label: string; nilai?: string | null }) {
   return (
     <div className="flex items-baseline justify-between gap-3 py-1">
@@ -171,11 +181,13 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
     setGalatValidasiHarga(false);
     try {
       await api.models.setPrice(mapping.id, {
-        input_per_1m_usd: input.trim(),
-        output_per_1m_usd: output.trim(),
+        // FE-19: normalisasi koma desimal → titik (lihat
+        // normalisasiDesimal) sebelum kirim ke ParseUSD.
+        input_per_1m_usd: normalisasiDesimal(input),
+        output_per_1m_usd: normalisasiDesimal(output),
         // Kosong SENGAJA tidak dikirim sebagai "0": backend menafsirkan
         // cached yang absen/kosong sebagai "ikuti harga input".
-        ...(cached.trim() ? { cached_input_per_1m_usd: cached.trim() } : {}),
+        ...(cached.trim() ? { cached_input_per_1m_usd: normalisasiDesimal(cached) } : {}),
       });
       toast.success(`Harga ${mapping.upstream_model_name} diperbarui dan langsung berlaku.`, 'Harga Diperbarui');
       setInput('');
@@ -190,7 +202,7 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
   };
 
   const inputKelas =
-    'w-full px-2.5 py-1.5 text-xs bg-bg-surface-2 border border-border rounded-lg text-text-primary font-mono placeholder:text-text-muted outline-none focus:border-accent';
+    'w-full px-2.5 py-1.5 min-h-[44px] sm:min-h-[38px] text-xs bg-bg-surface-2 border border-border rounded-lg text-text-primary font-mono placeholder:text-text-muted outline-none focus:border-accent';
 
   return (
     <Drawer

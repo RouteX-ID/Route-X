@@ -200,3 +200,22 @@ describe('Panel Pengaturan B-1626 — pindai sumber', () => {
     expect(halaman).not.toContain('bg-bg-surface-1/40');
   });
 });
+
+// PR-F6 — FE-28 (issue #49): tautan "Buka Integrasi CLI" memakai
+// href="#/cli" yang jatuh ke Dasbor (tidak ada rute /cli di App.tsx).
+// Tujuan yang benar adalah #/cli-integrations.
+describe('Panel Pengaturan — tautan Integrasi CLI (FE-28, PR-F6)', () => {
+  it('tautan "Buka Integrasi CLI" mengarah ke #/cli-integrations', () => {
+    render(
+      <AdvancedSettingsTab
+        {...propsLanjutan}
+        settings={[
+          { key: 'cli:config:version', value: '1.2.0', description: 'CLI Subsystem Config' },
+        ]}
+        editValues={{ 'cli:config:version': '1.2.0' }}
+      />,
+    );
+    const tautan = screen.getByRole('link', { name: /Buka Integrasi CLI/ });
+    expect(tautan).toHaveAttribute('href', '#/cli-integrations');
+  });
+});

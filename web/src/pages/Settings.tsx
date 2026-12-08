@@ -157,10 +157,13 @@ export const Settings: React.FC = () => {
       const res = await api.system.domain.get();
       setDomainConfig(res);
       setDomainError(null);
-      if (res.domain) {
-        setInputDomain(res.domain);
-        setInputMode(modeSSLFormDariDTO(res.mode));
-      }
+      // FE-32 (PR-F6): kedua setter SELALU dipanggil — membungkusnya
+      // dalam `if (res.domain)` membuat inputMode tertinggal
+      // 'cloudflare' sesudah domain dihapus (backend mengembalikan
+      // domain kosong + mode letsencrypt), sehingga domainKotor
+      // langsung true dan penjaga navigasi macet.
+      setInputDomain(res.domain || '');
+      setInputMode(modeSSLFormDariDTO(res.mode));
     } catch (err: unknown) {
       setDomainError(getErrorMessage(err));
       toast.error('Gagal memuat status domain: ' + getErrorMessage(err));

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { EditEgressDrawer } from './EditEgressDrawer';
+import { api } from '../../api/client';
 import type { EgressPool } from '../../types';
 
 // B-861 (Putaran Bersih UI/UX #5): tombol alih URL proxy drawer edit
@@ -59,5 +60,51 @@ describe('EditEgressDrawer — fokus terlihat sakelar URL proxy (B-861)', () => 
     render(<EditEgressDrawer pool={POOL} isOpen onClose={vi.fn()} onSuccess={vi.fn()} />);
     const tombol = screen.getByRole('button', { name: 'Tampilkan' });
     expect(tombol).toHaveClass('focus-visible:ring-2', 'focus-visible:ring-accent');
+  });
+});
+
+// PR-F6 — FE-33 (issue #49): `pool.region || 'auto'` menimpa region
+// NULL menjadi literal "auto" yang terkirim di payload PUT —
+// menyunting field lain diam-diam menulis "auto". Pool tanpa region
+// wajib berawal kosong (petunjuk "auto" lewat placeholder) dan
+// submit field lain wajib mengirim region "" (backend menyimpan ""
+// sebagai NULL).
+describe('EditEgressDrawer — region NULL tidak tertimpa "auto" (FE-33, PR-F6)', () => {
+  it('pool tanpa region → input kosong ber-placeholder auto; submit mengirim region ""', async () => {
+    const perbarui = vi.mocked(api.egress.update);
+    render(<EditEgressDrawer pool={POOL} isOpen onClose={vi.fn()} onSuccess={vi.fn()} />);
+
+    const region = screen.getByLabelText(/Wilayah \(Region\)/) as HTMLInputElement;
+    expect(region.value).toBe('');
+    expect(region).toHaveAttribute('placeholder', 'auto');
+
+    fireEvent.change(screen.getByLabelText(/Nama Pool/), {
+      target: { value: 'Pool Uji Baru' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Perubahan/ }));
+
+    await waitFor(() => expect(perbarui).toHaveBeenCalledTimes(1));
+    expect(perbarui).toHaveBeenCalledWith(
+      'pool-1',
+      expect.objectContaining({ region: '' }),
+    );
+  });
+
+  // Temuan UI Neon ronde 1 ([PERLU VERIFIKASI] live, terkonfirmasi
+  // dari kode): keempat input hanya `px-3 py-2` tanpa lantai tinggi
+  // — di bawah lantai formulir 44px ponsel / 38px desktop, berbeda
+  // dari CreateEgressDrawer yang patuh. Lantai kini di tiap input.
+  it('keempat input memenuhi lantai formulir 44px ponsel / 38px desktop', () => {
+    render(<EditEgressDrawer pool={POOL} isOpen onClose={vi.fn()} onSuccess={vi.fn()} />);
+    for (const label of [
+      /Nama Pool/,
+      /Deskripsi/,
+      /Ganti Proxy URL/,
+      /Wilayah \(Region\)/,
+    ]) {
+      const input = screen.getByLabelText(label) as HTMLInputElement;
+      expect(input.classList.contains('min-h-[44px]')).toBe(true);
+      expect(input.classList.contains('sm:min-h-[38px]')).toBe(true);
+    }
   });
 });
