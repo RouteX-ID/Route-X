@@ -116,6 +116,13 @@ type Config struct {
 	// tapi berarti pemadaman Redis mematikan semua pembatasan — untuk instalasi
 	// yang menganggap pembatasan sebagai kontrol keamanan, nyalakan ini.
 	RateLimitFailClosed bool
+	// RateLimitFallbackMemory menyalakan fallback memori (B-1831): saat Redis
+	// tidak bisa dihubungi, pembatas laju /v1 dan pembatas login menegakkan
+	// batas dari penghitung in-memory proses ini alih-alih meloloskan tanpa
+	// batas. Jalan tengah antara fail-open dan fail-closed; penghitungnya
+	// per proses dan hilang saat restart. RATE_LIMIT_FAIL_CLOSED tetap
+	// menang bila keduanya menyala.
+	RateLimitFallbackMemory bool
 
 	InitialAdminEmail    string
 	InitialAdminPassword security.Secret
@@ -258,8 +265,9 @@ func loadFrom(lookup lookupFunc) (*Config, error) {
 
 		// Token metrik dibaca lewat Secret agar tidak bocor ke log; validasi
 		// panjang minimum khusus produksi ada di validate.
-		MetricsToken:        security.Secret(r.str("METRICS_TOKEN", "")),
-		RateLimitFailClosed: r.boolean("RATE_LIMIT_FAIL_CLOSED", false),
+		MetricsToken:            security.Secret(r.str("METRICS_TOKEN", "")),
+		RateLimitFailClosed:     r.boolean("RATE_LIMIT_FAIL_CLOSED", false),
+		RateLimitFallbackMemory: r.boolean("RATE_LIMIT_FALLBACK_MEMORY", false),
 
 		InitialAdminEmail:    r.str("INITIAL_ADMIN_EMAIL", ""),
 		InitialAdminPassword: security.Secret(r.str("INITIAL_ADMIN_PASSWORD", "")),
