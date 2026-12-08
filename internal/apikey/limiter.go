@@ -199,8 +199,11 @@ type Decision struct {
 	// pemakaian ini dicatat", yaitu isyarat untuk request BERIKUTNYA.
 	Allowed bool
 
-	// Degraded true berarti keputusan ini diambil tanpa Redis: batas tidak benar-benar
-	// diperiksa dan request diloloskan. Lihat penjelasan gagal-terbuka di Limiter.
+	// Degraded true berarti keputusan ini diambil tanpa Redis. Pada mode
+	// gagal-terbuka dan gagal-tertutup batas tidak benar-benar diperiksa
+	// (request diloloskan, atau ditolak mentah-mentah); pada fallback
+	// memori (B-1831) batas DIPERIKSA, tetapi dari penghitung in-memory
+	// proses ini. Lihat penjelasan gagal-terbuka di Limiter.
 	Degraded bool
 
 	// Scope dan Limit menamai batas yang dilaporkan, mis. ("apikey", "rpm"). Kosong
@@ -424,6 +427,13 @@ return 1
 // kalau ia gagal tertutup, seluruh pelanggan berhenti bekerja dan tidak ada metrik yang
 // bisa memperbaiki itu.
 //
+// Instalasi yang tidak bisa menerima hilangnya penegakan selama pemadaman Redis
+// menyalakan fallback memori (WithFailMemoryFallback, B-1831): penegakan dialihkan
+// ke penghitung in-memory proses ini sampai Redis pulih. Itu jalan tengah yang
+// disengaja — ketersediaan gagal-terbuka dipertahankan, penegakannya tidak hilang —
+// dengan batasan yang didokumentasikan di limiter_memory.go (penghitung per proses,
+// hilang saat restart, tidak digabungkan balik ke Redis).
+//
 // # Batas token tidak ditegakkan di sini
 //
 // TPM dan batas token harian/bulanan tidak bisa diperiksa di middleware: jumlah token
@@ -462,6 +472,14 @@ type Limiter struct {
 	// semua pembatasan; instalasi yang menganggap pembatasan sebagai kontrol
 	// keamanan menyalakannya lewat RATE_LIMIT_FAIL_CLOSED=true.
 	failClosed bool
+
+	// failMemory menyalakan fallback memori (B-1831): saat Redis tidak bisa
+	// dihubungi, penegakan dialihkan ke penghitung in-memory proses ini
+	// (limiter_memory.go) alih-alih diloloskan tanpa batas. Diabaikan bila
+	// failClosed aktif — pilihan operator yang lebih keras menang.
+	// Dipasang dari RATE_LIMIT_FALLBACK_MEMORY di main.
+	failMemory bool
+	memori     *penghitungMemori
 
 	keyDefaults Limits
 	ipLimits    Limits
@@ -534,6 +552,15 @@ func WithFailClosed(aktif bool) LimiterOption {
 	return func(lim *Limiter) { lim.failClosed = aktif }
 }
 
+// WithFailMemoryFallback menyalakan fallback memori (B-1831): saat Redis
+// tidak bisa dihubungi, batas tetap ditegakkan dari penghitung in-memory
+// proses ini — keputusan ditandai Degraded — alih-alih diloloskan tanpa
+// batas. RATE_LIMIT_FAIL_CLOSED tetap menang bila keduanya aktif.
+// Dipasang dari RATE_LIMIT_FALLBACK_MEMORY di main.
+func WithFailMemoryFallback(aktif bool) LimiterOption {
+	return func(lim *Limiter) { lim.failMemory = aktif }
+}
+
 // WithClock mengganti sumber waktu limiter (bawaan time.Now).
 //
 // Seam pengujian yang disengaja (triage B-005): jendela tetap limiter
@@ -582,6 +609,7 @@ func NewLimiter(rdb *cache.Redis, metrics *observability.Metrics, logger *slog.L
 		redis:    rdb,
 		logger:   logger,
 		failOpen: registerFailOpen(metrics),
+		memori:   newPenghitungMemori(),
 		now:      time.Now,
 	}
 	if metrics != nil {
@@ -1070,6 +1098,14 @@ func (l *Limiter) RefundScopesAt(ctx context.Context, scopes []ScopeLimits, now 
 		keys[i] = w.key()
 	}
 	if _, err := l.redis.RunScript(ctx, refundScript, keys, 1); err != nil {
+		// B-1831: kenaikan yang terjadi di fallback memori harus dibatalkan
+		// di memori juga — skrip refund yang gagal tidak menurunkannya, dan
+		// hitungan hantu akan membakar kuota jendela ini sampai berganti.
+		// Syaratnya sama dengan titik cabang failDecision: fallback menyala
+		// dan failClosed mati.
+		if l.failMemory && !l.failClosed && l.memori != nil {
+			l.memori.refund(windows, 1, now)
+		}
 		l.log(ctx).LogAttrs(ctx, slog.LevelDebug,
 			"pengembalian kuota permintaan yang ditolak gagal",
 			slog.String("error", err.Error()))
@@ -1137,15 +1173,16 @@ func (l *Limiter) run(ctx context.Context, mode int, cost int64, windows []windo
 
 	res, err := l.redis.RunScript(ctx, limiterScript, redisKeys, args...)
 	if err != nil {
-		return l.failOpenDecision(ctx, op, err)
+		return l.failDecision(ctx, mode, cost, windows, now, op, err)
 	}
 
 	exceeded, counts, ok := parseScriptResult(res, len(windows))
 	if !ok {
 		// Bentuk kembalian yang tidak dikenali diperlakukan sama seperti Redis mati:
-		// diloloskan dan dicatat. Menebak isinya berarti mengambil keputusan penolakan
+		// failDecision yang memutuskan (gagal-terbuka, gagal-tertutup, atau fallback
+		// memori). Menebak isinya berarti mengambil keputusan penolakan
 		// dari data yang tidak dipahami.
-		return l.failOpenDecision(ctx, op, errors.New("bentuk kembalian skrip tidak dikenali"))
+		return l.failDecision(ctx, mode, cost, windows, now, op, errors.New("bentuk kembalian skrip tidak dikenali"))
 	}
 
 	decision := decisionFrom(windows, counts, exceeded, now)
