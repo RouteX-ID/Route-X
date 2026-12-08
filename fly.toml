@@ -15,6 +15,7 @@ primary_region = "sin" # Singapore (pilihan lain: hkg, nrt, syd, fra, iad)
   LOG_LEVEL = "info"
   METRICS_ALLOW_LOOPBACK = "false"
   RATE_LIMIT_FAIL_CLOSED = "false"
+  RATE_LIMIT_FALLBACK_MEMORY = "true"
   DB_MAX_CONNS = "15"
   DB_MIN_CONNS = "2"
 

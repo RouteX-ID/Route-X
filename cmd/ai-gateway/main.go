@@ -172,9 +172,12 @@ func run(migrateOnly bool) error {
 	// --- Router -------------------------------------------------------------
 	// Pembatas laju login memakai Redis dan sengaja gagal-terbuka: Redis mati tidak
 	// boleh membuat tidak seorang pun bisa masuk untuk memperbaikinya, sementara
-	// penguncian per akun tetap ditegakkan di database.
+	// penguncian per akun tetap ditegakkan di database. RATE_LIMIT_FALLBACK_MEMORY
+	// (B-1831) menambahkan penghitung in-memory sebagai cadangan selama Redis mati,
+	// supaya penahan password spraying tidak ikut hilang bersama Redis.
 	authSvc := auth.NewService(db.Pool, cfg, logger,
-		auth.WithLoginLimiter(auth.NewLoginLimiter(rdb, logger)),
+		auth.WithLoginLimiter(auth.NewLoginLimiter(rdb, logger,
+			auth.WithLoginMemoryFallback(cfg.RateLimitFallbackMemory))),
 		// TTL sesi dari konfigurasi (SESSION_TTL): opsi ini sebelumnya tidak
 		// pernah dipasang sehingga nilainya terkunci di bawaan kode.
 		auth.WithSessionTTL(cfg.SessionTTL))
@@ -552,6 +555,11 @@ func buildGatewaySurface(
 		// alih-alih meloloskan tanpa batas. Default tetap fail-open supaya
 		// login tidak mati saat Redis mati.
 		apikey.WithFailClosed(cfg.RateLimitFailClosed),
+		// RATE_LIMIT_FALLBACK_MEMORY=true (B-1831) berarti pemadaman Redis
+		// menegakkan batas dari penghitung in-memory proses ini alih-alih
+		// meloloskan tanpa batas; fail-closed tetap menang bila keduanya
+		// menyala.
+		apikey.WithFailMemoryFallback(cfg.RateLimitFallbackMemory),
 		// Penolakan 429 dicatat sebagai baris requests lewat recorder yang
 		// sama dengan jalur handler (audit3 V-GW-46).
 		apikey.WithLimiterRejectionSink(recorder),

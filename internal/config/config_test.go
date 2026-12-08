@@ -299,10 +299,14 @@ func TestMetricsDefaultsPerEnv(t *testing.T) {
 	if cfg.RateLimitFailClosed {
 		t.Error("RateLimitFailClosed harus default false")
 	}
+	if cfg.RateLimitFallbackMemory {
+		t.Error("RateLimitFallbackMemory harus default false")
+	}
 
 	// Operator bisa menyalakan loopback eksplisit di produksi dan fail-closed.
 	env["METRICS_ALLOW_LOOPBACK"] = "true"
 	env["RATE_LIMIT_FAIL_CLOSED"] = "true"
+	env["RATE_LIMIT_FALLBACK_MEMORY"] = "true"
 	cfg, err = loadEnv(t, env)
 	if err != nil {
 		t.Fatalf("produksi dengan override ditolak: %v", err)
@@ -312,6 +316,9 @@ func TestMetricsDefaultsPerEnv(t *testing.T) {
 	}
 	if !cfg.RateLimitFailClosed {
 		t.Error("RATE_LIMIT_FAIL_CLOSED=true tidak terbaca")
+	}
+	if !cfg.RateLimitFallbackMemory {
+		t.Error("RATE_LIMIT_FALLBACK_MEMORY=true tidak terbaca")
 	}
 }
 

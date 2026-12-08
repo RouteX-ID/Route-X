@@ -64,6 +64,10 @@
 //     - Default (RATE_LIMIT_FAIL_CLOSED=false): Request diloloskan (fail-open) dengan
 //     Decision{Allowed: true, Degraded: true}, metrik routex_rate_limit_failopen_total
 //     dinaikkan, dan log peringatan dicatat.
+//     - Fallback Memori (RATE_LIMIT_FALLBACK_MEMORY=true, B-1831): Batas tetap
+//     ditegakkan dari penghitung in-memory proses (Decision ditandai Degraded,
+//     metrik fail-open yang sama dinaikkan). Fail-Closed tetap menang bila
+//     keduanya menyala.
 //     - Fail-Closed (RATE_LIMIT_FAIL_CLOSED=true): Request ditolak dengan HTTP 429 Degraded
 //     secara aman.
 //
