@@ -210,3 +210,28 @@ describe('CLIToolCard — aria-pressed mode konfigurasi (B-917)', () => {
     expect(screen.getByRole('button', { name: '3. Combo' })).toHaveAttribute('aria-pressed', 'false');
   });
 });
+
+// B-1833: tombol mata "Tampilkan kunci API" per-tool di kartu CLI
+// halaman /#/cli-integrations dulu h-7 w-7 (28x28px di ponsel, di bawah
+// lantai sentuh 44px DS-10). Kini min-h-[44px] min-w-[44px] di ponsel,
+// kembali h-7 w-7 di desktop (sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7).
+// jsdom tidak menghitung gaya Tailwind, jadi bukti berupa kelas yang
+// dirender (preseden B-1704, B-819). Tombol ini ada di dalam disclosure
+// konfigurasi target, jadi disclosure dibuka dulu seperti B-841.
+describe('CLIToolCard — tombol mata kunci per-tool 44px di ponsel (B-1833)', () => {
+  it('tombol "Tampilkan kunci API" punya lantai 44px di ponsel, 28px di desktop', () => {
+    renderKartu();
+    fireEvent.click(screen.getByRole('button', { name: 'Buka konfigurasi target' }));
+    const tombol = screen.getByRole('button', { name: 'Tampilkan kunci API' });
+    const kelas = tombol.className.split(/\s+/);
+    expect(kelas).toContain('min-h-[44px]');
+    expect(kelas).toContain('min-w-[44px]');
+    expect(kelas).toContain('sm:min-h-0');
+    expect(kelas).toContain('sm:min-w-0');
+    expect(kelas).toContain('sm:h-7');
+    expect(kelas).toContain('sm:w-7');
+    // Tidak ada lagi ukuran 28px tanpa prefiks (keadaan lama).
+    expect(kelas).not.toContain('h-7');
+    expect(kelas).not.toContain('w-7');
+  });
+});

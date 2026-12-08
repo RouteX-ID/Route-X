@@ -362,7 +362,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
               }
             }}
             aria-disabled={poolsTerkunci || presetSedangDipilih || undefined}
-            className={`px-2.5 py-2 min-h-[44px] rounded-lg border transition-all flex items-center justify-between gap-2 focus:outline-none focus-visible:ring-1 focus-visible:ring-accent ${
+            className={`p-3 min-h-[44px] rounded-lg border transition-all flex items-center justify-between gap-2 focus:outline-none focus-visible:ring-1 focus-visible:ring-accent ${
               poolsTerkunci
                 ? 'cursor-not-allowed'
                 : 'cursor-pointer'
@@ -430,7 +430,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
       </div>
 
       <div className="pt-3 border-t border-border">
-        <div className="px-2.5 py-2 rounded-lg border border-red-500/30 bg-red-500/10 flex items-center justify-between gap-2">
+        <div className="p-3 rounded-lg border border-red-500/30 bg-red-500/10 flex items-center justify-between gap-2">
           <span className="text-[11px] text-red-400 font-bold flex items-center gap-1.5 min-w-0">
             <AlertTriangle className="w-3.5 h-3.5 text-red-400 flex-shrink-0" />
             <span className="truncate">Hapus · permanen, ikut kunci + model</span>

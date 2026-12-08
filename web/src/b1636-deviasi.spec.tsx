@@ -14,7 +14,10 @@
  *        ponsel; kelas permukaan padat berlantai 28px — sakelar
  *        bersama 22 → 28px, sakelar mode CLI 21 → 28, chip jendela
  *        Audit + tombol rentang Dasbor 25–27 → 28, tombol mata kunci
- *        API 14 → 28 (bantalan klik, ikon tetap).
+ *        API 14 → 28 (bantalan klik, ikon tetap). B-1833 (8 Des 2026)
+ *        menaikkan tombol mata kunci API ke lantai 44px di ponsel
+ *        (min-h/min-w 44px) dengan 28px kembali di desktop — asersi
+ *        DS-10 di bawah sudah diselaraskan.
  *  DS-11 judul seksi ProviderHealthMatrix 13px → 14px (text-sm).
  *  DS-12 tinggi kotak pencarian/filter seragam minimum 34px di ponsel.
  */
@@ -78,13 +81,21 @@ describe('B-1636 batch deviasi sensus simetri', () => {
     expect(baca('components/dashboard/TrafficChart.tsx')).not.toContain('min-h-[28px]');
   });
 
-  it('DS-10: tombol mata kunci API punya area klik 28px', () => {
-    // B-1668: area 28px kini kotak eksplisit h-7 w-7 terpusat
-    // vertikal (menggantikan turunan p-[7px] di sekeliling ikon).
+  it('DS-10/B-1833: tombol mata kunci API berlantai 44px di ponsel, 28px di desktop', () => {
+    // B-1833 (8 Des 2026): area 28px naik ke lantai sentuh 44px di
+    // ponsel (min-h/min-w 44px), kembali h-7 w-7 di desktop
+    // (sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7); rata tengah vertikal
+    // (top-1/2 -translate-y-1/2) dipertahankan.
     expect(baca('components/cli/CLIApiKeyToolbar.tsx')).toContain(
-      'top-1/2 -translate-y-1/2 h-7 w-7 inline-flex items-center justify-center',
+      'top-1/2 -translate-y-1/2 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7 inline-flex items-center justify-center',
     );
     expect(baca('components/cli/CLIToolCard.tsx')).toContain(
+      'top-1/2 -translate-y-1/2 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7 inline-flex items-center justify-center',
+    );
+    expect(baca('components/cli/CLIApiKeyToolbar.tsx')).not.toContain(
+      'top-1/2 -translate-y-1/2 h-7 w-7 inline-flex items-center justify-center',
+    );
+    expect(baca('components/cli/CLIToolCard.tsx')).not.toContain(
       'top-1/2 -translate-y-1/2 h-7 w-7 inline-flex items-center justify-center',
     );
   });

@@ -126,3 +126,26 @@ describe('CLIApiKeyToolbar — chip per status kunci (B-1673)', () => {
     expect(setUserApiKey).toHaveBeenCalledWith('sk_test_RAWUJI');
   });
 });
+
+// B-1833: tombol mata "Tampilkan kunci API" di toolbar kunci global
+// halaman /#/cli-integrations dulu h-7 w-7 (28x28px di ponsel, di bawah
+// lantai sentuh 44px DS-10). Kini min-h-[44px] min-w-[44px] di ponsel,
+// kembali h-7 w-7 di desktop (sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7).
+// jsdom tidak menghitung gaya Tailwind, jadi bukti berupa kelas yang
+// dirender (preseden B-1704, B-819).
+describe('CLIApiKeyToolbar — tombol mata kunci 44px di ponsel (B-1833)', () => {
+  it('tombol "Tampilkan kunci API" punya lantai 44px di ponsel, 28px di desktop', () => {
+    renderToolbar();
+    const tombol = screen.getByRole('button', { name: 'Tampilkan kunci API' });
+    const kelas = tombol.className.split(/\s+/);
+    expect(kelas).toContain('min-h-[44px]');
+    expect(kelas).toContain('min-w-[44px]');
+    expect(kelas).toContain('sm:min-h-0');
+    expect(kelas).toContain('sm:min-w-0');
+    expect(kelas).toContain('sm:h-7');
+    expect(kelas).toContain('sm:w-7');
+    // Tidak ada lagi ukuran 28px tanpa prefiks (keadaan lama).
+    expect(kelas).not.toContain('h-7');
+    expect(kelas).not.toContain('w-7');
+  });
+});

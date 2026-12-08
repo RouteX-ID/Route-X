@@ -391,7 +391,7 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
                     type="button"
                     onClick={() => setShowKey(!showKey)}
                     aria-pressed={showKey}
-                    className="absolute right-[1px] top-1/2 -translate-y-1/2 h-7 w-7 inline-flex items-center justify-center text-text-muted hover:text-white cursor-pointer"
+                    className="absolute right-[1px] top-1/2 -translate-y-1/2 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7 inline-flex items-center justify-center text-text-muted hover:text-white cursor-pointer"
                     title={showKey ? 'Sembunyikan' : 'Tampilkan'}
                     aria-label={showKey ? "Sembunyikan kunci API" : "Tampilkan kunci API"}
                   >
