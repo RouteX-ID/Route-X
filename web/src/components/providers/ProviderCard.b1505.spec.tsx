@@ -3,12 +3,12 @@ import { render, screen } from '@testing-library/react';
 import { ProviderCard } from './ProviderCard';
 import type { Provider } from '../../types';
 
-// Pengunci regresi (Putaran Bersih #41): gerbang kejujuran latensi B-651 (lihat EgressPoolCard:
-// "angka latensi hanya tampil bila sungguh terukur — gerbang yang
-// sama dengan ProviderCard (last_latency_ms != null && > 0)").
-// Baris meta ProviderCard mematuhi gerbang itu, tetapi StatusDot di
-// kartu yang sama menerima latencyMs TANPA gerbang dan merender
-// "0ms" untuk latensi 0 (penanda belum terukur) seolah terukur.
+// Pengunci regresi (Putaran Bersih #41, diperbarui B-1841): gerbang
+// kejujuran latensi B-651 dulu menahan 0 karena backend menulis
+// LatencyMS: &0 saat probe gagal menyiapkan adapter. Sejak B-1841
+// backend menulis LatencyMS: nil untuk probe yang tidak pernah
+// berjalan, jadi 0 adalah latensi TERUKUR dan wajib tampil "0ms";
+// hanya null (belum terukur) yang tidak tampil.
 const buatProvider = (overrides: Partial<Provider>): Provider => ({
   id: 'prov-1',
   name: 'openai-main',
@@ -34,7 +34,7 @@ const handlers = {
   onToggle: vi.fn(),
 };
 
-describe('B-1505 ProviderCard × latensi 0 (belum terukur)', () => {
+describe('B-1505 ProviderCard × latensi 0 terukur (B-1841: 0 kini berarti terukur, bukan belum terukur)', () => {
   it('KONTROL: latensi terukur 250 tampil', () => {
     render(
       <ProviderCard
@@ -46,7 +46,7 @@ describe('B-1505 ProviderCard × latensi 0 (belum terukur)', () => {
     expect(screen.getAllByText('250ms').length).toBeGreaterThanOrEqual(1);
   });
 
-  it('latensi 0 tidak tampil sebagai "0ms" terukur', () => {
+  it('latensi 0 terukur tampil sebagai "0ms" (B-1841: 0 bukan lagi penanda belum terukur)', () => {
     render(
       <ProviderCard
         provider={buatProvider({ last_health_status: 'healthy', last_latency_ms: 0 })}
@@ -54,6 +54,17 @@ describe('B-1505 ProviderCard × latensi 0 (belum terukur)', () => {
         {...handlers}
       />,
     );
-    expect(screen.queryByText('0ms')).toBeNull();
+    expect(screen.getByText('0ms')).toBeInTheDocument();
+  });
+
+  it('tanpa latensi (null) → tidak ada angka ms', () => {
+    render(
+      <ProviderCard
+        provider={buatProvider({ last_health_status: 'healthy', last_latency_ms: null })}
+        isCustom={false}
+        {...handlers}
+      />,
+    );
+    expect(screen.queryByText(/\d+ms/)).toBeNull();
   });
 });

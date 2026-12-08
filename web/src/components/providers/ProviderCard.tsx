@@ -156,12 +156,14 @@ export const ProviderCard: React.FC<ProviderCardProps> = ({
             }
             className={isToggling ? 'cursor-wait' : undefined}
           />
-          {/* B-1505: gerbang kejujuran latensi B-651 yang sama dengan
-              baris meta di atas — 0 adalah penanda belum terukur,
-              jangan teruskan ke StatusDot sebagai "0ms" terukur. */}
+          {/* B-1505/B-1841: gerbang kejujuran latensi — backend kini
+              menulis LatencyMS: nil bila probe tidak pernah berjalan
+              (adapter gagal disiapkan), jadi 0 adalah latensi TERUKUR
+              dan diteruskan ke StatusDot sebagai "0ms"; hanya null
+              (belum terukur) yang ditahan. */}
           <StatusDot
             status={providerStatus}
-            latencyMs={p.last_latency_ms != null && p.last_latency_ms > 0 ? p.last_latency_ms : undefined}
+            latencyMs={p.last_latency_ms != null ? p.last_latency_ms : undefined}
           />
         </div>
       </div>

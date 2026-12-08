@@ -167,7 +167,7 @@ describe('PR-F5 FE-39 — TTFT 0 ms sah tampil, TTFT tak tercatat tampil penanda
     expect(screen.getByText('TTFT -')).toBeInTheDocument();
   });
 
-  it('ProviderHealthMatrix: last_latency_ms 0 → TANPA akhiran (bukan latensi terukur — gerbang B-651/B-1505); terukur 12 → "· 12 ms"', () => {
+  it('ProviderHealthMatrix: last_latency_ms 0 terukur → "· 0 ms"; null → tanpa akhiran (B-1841)', () => {
     const penyedia: Provider = {
       id: 'p-1', name: 'openai-utama', display_name: 'OpenAI Utama', kind: 'openai',
       base_url: 'https://api.openai.com', enabled: true, priority: 1, weight: 100,
@@ -178,10 +178,10 @@ describe('PR-F5 FE-39 — TTFT 0 ms sah tampil, TTFT tak tercatat tampil penanda
     const { rerender } = render(
       <ProviderHealthMatrix providers={[penyedia]} onNavigate={vi.fn()} providersTerukur />,
     );
-    // Ronde 1 Neon PR #72 (1): backend menulis LatencyMS: &0 saat probe
-    // gagal menyiapkan adapter — 0 di sini penanda belum terukur, bukan
-    // latensi sah. FE-39 butir matriks ini GUGUR oleh bukti tersebut.
-    expect(screen.queryByText(/· .* ms/)).not.toBeInTheDocument();
+    // B-1841: backend kini menulis LatencyMS: nil saat probe gagal
+    // menyiapkan adapter — 0 di sini latensi terukur yang sah dan
+    // tampil "· 0 ms"; hanya null (belum terukur) tanpa akhiran.
+    expect(screen.getByText(/· 0 ms/)).toBeInTheDocument();
 
     rerender(
       <ProviderHealthMatrix
@@ -191,6 +191,18 @@ describe('PR-F5 FE-39 — TTFT 0 ms sah tampil, TTFT tak tercatat tampil penanda
       />,
     );
     expect(screen.getByText(/· 12 ms/)).toBeInTheDocument();
+
+    // B-1841 ronde 1 Neon: null eksplisit dari API (DTO *int tanpa
+    // omitempty) juga tanpa akhiran — jangan hanya menguji properti
+    // yang hilang (undefined).
+    rerender(
+      <ProviderHealthMatrix
+        providers={[{ ...penyedia, last_latency_ms: null }]}
+        onNavigate={vi.fn()}
+        providersTerukur
+      />,
+    );
+    expect(screen.queryByText(/· .* ms/)).not.toBeInTheDocument();
 
     const { last_latency_ms: _buang, ...tanpaLatensi } = penyedia;
     rerender(

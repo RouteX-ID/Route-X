@@ -79,12 +79,14 @@ export const EgressPoolCard: React.FC<EgressPoolCardProps> = ({
         {pool.last_health_status === 'healthy' ? (
           <span className="inline-flex items-center gap-1.5 font-medium text-emerald-400 select-none shrink-0">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
-            {/* B-651: angka latensi hanya tampil bila sungguh
-                terukur — gerbang yang sama dengan ProviderCard
-                (last_latency_ms != null && > 0). */}
+            {/* B-651/B-1841: angka latensi hanya tampil bila sungguh
+                terukur — backend egress sudah menulis nil bila tidak
+                terukur, dan backend provider kini sama (health.go:
+                LatencyMS nil saat adapter gagal disiapkan), jadi 0
+                adalah latensi terukur dan tampil "(0 ms)". */}
             <span>
               Terhubung
-              {pool.last_latency_ms != null && pool.last_latency_ms > 0
+              {pool.last_latency_ms != null
                 ? ` (${pool.last_latency_ms} ms)`
                 : ''}
             </span>
