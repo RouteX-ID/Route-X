@@ -48,6 +48,13 @@ func TestFallbackMemoriMenegakkanBatasSaatRedisMati(t *testing.T) {
 		map[string]string{"op": "enforce"}); got != 3 {
 		t.Errorf("metrik fail-open = %v, mau 3 (satu per pemeriksaan fallback)", got)
 	}
+	// Penolakan dari memori menaikkan metrik penolakan yang sama dengan
+	// penolakan kuota jalur Redis — tanpa ini penolakan selama pemadaman
+	// tidak terlihat di dasbor.
+	if got := counterValue(t, env.metrics.Registry(), "routex_rate_limit_rejected_total",
+		map[string]string{"scope": ScopeAPIKey, "limit": LimitRPS}); got != 1 {
+		t.Errorf("metrik penolakan = %v, mau 1", got)
+	}
 }
 
 // TestFallbackMemoriParitasDenganRedis menjalankan urutan request yang
@@ -202,5 +209,106 @@ func TestFallbackMemoriKonkurensiTidakMelebihiBatas(t *testing.T) {
 	close(lolos)
 	if got := len(lolos); got != batas {
 		t.Errorf("request yang lolos = %d, mau tepat %d", got, batas)
+	}
+}
+
+// TestFallbackMemoriRecordTidakMenaikkanMetrikFailOpen mengunci BE-24
+// pada jalur fallback: pencatatan token pasca-respons tetap ditulis ke
+// memori (supaya TokensExceededScopes membaca catatan yang benar),
+// tetapi tidak boleh menaikkan metrik fail-open atau menulis log
+// peringatan — derau itu menyembunyikan kegagalan jalur periksa yang
+// sungguhan.
+func TestFallbackMemoriRecordTidakMenaikkanMetrikFailOpen(t *testing.T) {
+	env := newLimiterEnv(t, WithFailMemoryFallback(true))
+	env.mr.Close()
+
+	ctx := context.Background()
+	limits := TokenLimits{TPM: 100}
+
+	if d := env.limiter.RecordTokens(ctx, testKeyID, limits, 60); !d.Allowed {
+		t.Fatalf("pencatatan 60 token dilaporkan habis: %+v", d)
+	}
+	if got := counterValue(t, env.metrics.Registry(), "routex_rate_limit_failopen_total",
+		map[string]string{"op": "record"}); got != 0 {
+		t.Errorf("metrik fail-open op=record = %v, mau 0 (BE-24)", got)
+	}
+	if d := env.limiter.RecordTokens(ctx, testKeyID, limits, 50); d.Allowed {
+		t.Error("pencatatan yang membawa total ke 110/100 tidak dilaporkan habis")
+	}
+	if got := counterValue(t, env.metrics.Registry(), "routex_rate_limit_failopen_total",
+		map[string]string{"op": "record"}); got != 0 {
+		t.Errorf("metrik fail-open op=record = %v sesudah dua pencatatan, mau 0 (BE-24)", got)
+	}
+}
+
+// TestPenghitungMemoriSapuanBerjedaDanBerbatas mengunci dua pengaman
+// pertumbuhan map (ronde 1 Neon PR #73):
+//
+//   - sapuan penuh hanya berjalan bila sudah lewat jeda minimum sejak
+//     sapuan terakhir — map besar berisi entri yang belum kedaluwarsa
+//     tidak dipindai O(n) pada setiap panggilan;
+//   - map tidak tumbuh melewati batas keras: kunci baru yang masuk saat
+//     batas tersentuh mengusir entri ber-akhir-jendela paling awal.
+func TestPenghitungMemoriSapuanBerjedaDanBerbatas(t *testing.T) {
+	now := time.Date(2026, 9, 2, 10, 30, 30, 0, time.UTC)
+	m := newPenghitungMemori()
+	jendela := func(id string) window {
+		return window{scope: ScopeAPIKey, limit: LimitRPS, id: id, bucket: "0",
+			value: 10, resetAt: now.Add(time.Second)}
+	}
+
+	isiKedaluwarsa := func(n int) {
+		for i := 0; i < n; i++ {
+			w := window{scope: ScopeAPIKey, limit: LimitRPS, id: "lama-" + time.Duration(i).String(),
+				bucket: "0", value: 10, resetAt: now.Add(-time.Second)}
+			m.entri[w.key()] = &entriMemori{nilai: 1, resetAt: w.resetAt}
+		}
+	}
+
+	// 5000 entri kedaluwarsa disapu pada panggilan pertama.
+	isiKedaluwarsa(5000)
+	if _, counts := m.terapkan(modeEnforce, 1, []window{jendela("baru-a")}, now); counts[0] != 1 {
+		t.Fatalf("hitungan kunci baru = %v, mau 1", counts[0])
+	}
+	if got := len(m.entri); got != 1 {
+		t.Errorf("ukuran map sesudah sapuan pertama = %d, mau 1 (hanya kunci baru)", got)
+	}
+
+	// Isi lagi 5000 entri kedaluwarsa pada jam yang SAMA: sapuan kedua
+	// wajib dilewati karena jeda minimum belum lewat — map tetap besar,
+	// tetapi entri kedaluwarsa tetap dibaca nol saat disentuh.
+	isiKedaluwarsa(5000)
+	if _, counts := m.terapkan(modeEnforce, 1, []window{jendela("baru-b")}, now); counts[0] != 1 {
+		t.Fatalf("hitungan kunci baru kedua = %v, mau 1", counts[0])
+	}
+	if got := len(m.entri); got != 5002 {
+		t.Errorf("ukuran map sesudah panggilan dalam jeda = %d, mau 5002 (sapuan dilewati)", got)
+	}
+
+	// Enam detik kemudian jeda terlewati: sapuan berjalan lagi dan
+	// membersihkan seluruh entri kedaluwarsa beserta kunci yang
+	// jendelanya sudah lewat.
+	if _, counts := m.terapkan(modeEnforce, 1, []window{jendela("baru-c")}, now.Add(6*time.Second)); counts[0] != 1 {
+		t.Fatalf("hitungan kunci baru ketiga = %v, mau 1", counts[0])
+	}
+	if got := len(m.entri); got != 1 {
+		t.Errorf("ukuran map sesudah sapuan kedua = %d, mau 1 (hanya kunci baru)", got)
+	}
+
+	// Batas keras: isi map sampai penuh dengan entri yang belum
+	// kedaluwarsa, lalu masukkan kunci baru — ukurannya tetap dan kunci
+	// baru tetap terlacak (satu entri tertua diusir untuk memberi ruang).
+	m.entri = make(map[string]*entriMemori)
+	m.sapuanTerakhir = time.Time{}
+	for i := 0; i < maksEntriMemori; i++ {
+		w := window{scope: ScopeAPIKey, limit: LimitRPS, id: "penuh-" + time.Duration(i).String(),
+			bucket: "0", value: 10, resetAt: now.Add(24 * time.Hour)}
+		m.entri[w.key()] = &entriMemori{nilai: 1, resetAt: w.resetAt}
+	}
+	if _, counts := m.terapkan(modeEnforce, 1, []window{jendela("baru-d")}, now); counts[0] != 1 {
+		t.Fatalf("hitungan kunci baru saat map penuh = %v, mau 1", counts[0])
+	}
+	if got := len(m.entri); got != maksEntriMemori {
+		t.Errorf("ukuran map saat penuh = %d, mau %d", got, maksEntriMemori)
 	}
 }

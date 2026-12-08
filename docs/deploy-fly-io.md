@@ -99,7 +99,7 @@ fly secrets set \
 # fly secrets set ANTIGRAVITY_CLIENT_SECRET="<client-secret-antigravity>"
 ```
 
-Daftar lengkap variabel yang dibaca aplikasi ada di `.env.fly.example` dan `internal/config/config.go`. Nilai bawaan `fly.toml` sudah menyetel `METRICS_ALLOW_LOOPBACK=false`, `RATE_LIMIT_FAIL_CLOSED=false`, dan pool DB `DB_MAX_CONNS=15`/`DB_MIN_CONNS=2` untuk ukuran mesin Fly.
+Daftar lengkap variabel yang dibaca aplikasi ada di `.env.fly.example` dan `internal/config/config.go`. Nilai bawaan `fly.toml` sudah menyetel `METRICS_ALLOW_LOOPBACK=false`, `RATE_LIMIT_FAIL_CLOSED=false`, `RATE_LIMIT_FALLBACK_MEMORY=true`, dan pool DB `DB_MAX_CONNS=15`/`DB_MIN_CONNS=2` untuk ukuran mesin Fly.
 
 ---
 

@@ -40,6 +40,23 @@ import (
 // jendelanya sudah lewat diperlakukan tidak ada saat disentuh.
 const ambangSapuanMemori = 4096
 
+// jedaSapuanMemori adalah jarak minimum antar-sapuan penuh. Tanpa jeda
+// ini, map yang sudah melewati ambang tetapi berisi entri yang belum
+// kedaluwarsa akan dipindai O(n) pada SETIAP panggilan sambil memegang
+// mutex — mudah terpicu saat pemadaman panjang dengan jendela
+// harian/bulanan, dan mengubah setiap request menjadi O(n) di bawah
+// satu kunci global.
+//
+// maksEntriMemori adalah batas keras ukuran map. Saat batas tersentuh,
+// kunci baru tetap bisa masuk dengan mengusir entri ber-akhir-jendela
+// paling awal (usirTerlamaTerkunci), supaya penegakan tetap berjalan
+// untuk kunci yang sudah terlacak alih-alih map tumbuh tanpa batas atau
+// kunci baru diam-diam tidak terlacak.
+const (
+	jedaSapuanMemori = 5 * time.Second
+	maksEntriMemori  = 65536
+)
+
 // penghitungMemori adalah penyimpan penghitung batas laju in-memory.
 //
 // Kuncinya string kunci Redis yang sama (window.key()), supaya satu
@@ -48,8 +65,9 @@ const ambangSapuanMemori = 4096
 // periksa-lalu-naikkan berjalan di bawah satu mutex, meniru atomicitas
 // skrip Lua yang ia gantikan.
 type penghitungMemori struct {
-	mu    sync.Mutex
-	entri map[string]*entriMemori
+	mu             sync.Mutex
+	entri          map[string]*entriMemori
+	sapuanTerakhir time.Time
 }
 
 // entriMemori adalah satu penghitung jendela beserta akhir jendelanya.
@@ -150,29 +168,57 @@ func (m *penghitungMemori) bacaTerkunci(kunci string, now time.Time) int64 {
 
 // naikkanTerkunci menaikkan satu penghitung dan mengembalikan nilai
 // barunya. Entri baru lahir dengan akhir jendela dari window-nya; entri
-// yang jendelanya sudah lewat digantikan, bukan ditambah.
+// yang jendelanya sudah lewat digantikan, bukan ditambah. Entri baru
+// yang masuk saat map sudah menyentuh batas keras mengusir dulu entri
+// ber-akhir-jendela paling awal, supaya map tidak tumbuh tanpa batas.
 func (m *penghitungMemori) naikkanTerkunci(w window, cost int64, now time.Time) int64 {
 	kunci := w.key()
 	if e, ok := m.entri[kunci]; ok && e.resetAt.After(now) {
 		e.nilai += cost
 		return e.nilai
 	}
+	if len(m.entri) >= maksEntriMemori {
+		m.usirTerlamaTerkunci()
+	}
 	m.entri[kunci] = &entriMemori{nilai: cost, resetAt: w.resetAt}
 	return cost
 }
 
-// sapuTerkunci membuang entri kedaluwarsa, hanya bila map sudah besar.
-// Tanpa ambang ini setiap panggilan membayar O(n); dengan ambang ini
-// pertumbuhan selama pemadaman panjang tetap terbatas tanpa goroutine
-// pembersih latar.
+// sapuTerkunci membuang entri kedaluwarsa, hanya bila map sudah besar
+// dan sudah lewat jeda minimum sejak sapuan terakhir. Tanpa ambang ini
+// setiap panggilan membayar O(n); tanpa jeda ini map yang besar tetapi
+// berisi entri yang belum kedaluwarsa tetap dipindai penuh pada setiap
+// panggilan. Dengan keduanya, pertumbuhan selama pemadaman panjang
+// tetap terbatas tanpa goroutine pembersih latar.
 func (m *penghitungMemori) sapuTerkunci(now time.Time) {
 	if len(m.entri) <= ambangSapuanMemori {
 		return
 	}
+	if !m.sapuanTerakhir.IsZero() && now.Sub(m.sapuanTerakhir) < jedaSapuanMemori {
+		return
+	}
+	m.sapuanTerakhir = now
 	for kunci, e := range m.entri {
 		if !e.resetAt.After(now) {
 			delete(m.entri, kunci)
 		}
+	}
+}
+
+// usirTerlamaTerkunci membuang satu entri dengan akhir jendela paling
+// awal. Dipakai saat map menyentuh batas keras, supaya kunci baru tetap
+// bisa masuk dan penegakan tidak diam-diam berhenti untuk kunci itu.
+func (m *penghitungMemori) usirTerlamaTerkunci() {
+	var terlama string
+	var palingAwal time.Time
+	pertama := true
+	for kunci, e := range m.entri {
+		if pertama || e.resetAt.Before(palingAwal) {
+			terlama, palingAwal, pertama = kunci, e.resetAt, false
+		}
+	}
+	if !pertama {
+		delete(m.entri, terlama)
 	}
 }
 
@@ -181,23 +227,34 @@ func (m *penghitungMemori) sapuTerkunci(now time.Time) {
 //
 // Presedensinya: failClosed menang atas fallback memori — pilihan
 // operator yang lebih keras tidak boleh dilembutkan oleh setelan kedua.
-// failOpenDecision mempertahankan seluruh perilaku lamanya, termasuk
-// pengecualian op "record" dari BE-24; jalur memori hanya menggantikan
-// hasil AKHIRNYA bila fallback menyala dan failClosed mati.
+// failOpenDecision mempertahankan seluruh perilaku lamanya; jalur memori
+// hanya menggantikan hasil AKHIRNYA bila fallback menyala dan failClosed
+// mati.
+//
+// BE-24 berlaku di kedua cabang: op "record" adalah pencatatan token
+// PASCA-respons, bukan keputusan gerbang — kegagalan Redis di sana tidak
+// boleh menaikkan metrik fail-open atau menulis log peringatan, supaya
+// derau pasca-respons tidak menyembunyikan kegagalan jalur periksa yang
+// sungguhan. Pencatatannya sendiri tetap dijalankan dari memori, supaya
+// TokensExceededScopes membaca catatan token yang benar selama pemadaman.
 func (l *Limiter) failDecision(ctx context.Context, mode int, cost int64, windows []window, now time.Time, op string, err error) Decision {
 	if l.failClosed || !l.failMemory || l.memori == nil {
 		return l.failOpenDecision(ctx, op, err)
 	}
-	l.failOpen.WithLabelValues(op).Inc()
+	if op != "record" {
+		l.failOpen.WithLabelValues(op).Inc()
+	}
 	exceeded, counts := l.memori.terapkan(mode, cost, windows, now)
 	decision := decisionFrom(windows, counts, exceeded, now)
 	decision.Degraded = true
 	if !decision.Allowed && mode != modeRecord && l.rejected != nil {
 		l.rejected.WithLabelValues(decision.Scope, decision.Limit).Inc()
 	}
-	l.log(ctx).LogAttrs(ctx, slog.LevelWarn,
-		"batas laju diperiksa dari fallback memori karena Redis tidak bisa dihubungi",
-		slog.String("op", op),
-		slog.String("error", err.Error()))
+	if op != "record" {
+		l.log(ctx).LogAttrs(ctx, slog.LevelWarn,
+			"batas laju diperiksa dari fallback memori karena Redis tidak bisa dihubungi",
+			slog.String("op", op),
+			slog.String("error", err.Error()))
+	}
 	return decision
 }

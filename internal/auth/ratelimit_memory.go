@@ -22,9 +22,23 @@ import (
 // kedaluwarsa, pola yang sama dengan fallback pembatas laju /v1.
 const ambangSapuanLoginMemori = 4096
 
+// jedaSapuanLoginMemori dan maksEntriLoginMemori adalah pasangan yang
+// sama seperti di fallback /v1: jeda minimum antar-sapuan penuh supaya
+// map besar berisi entri yang belum kedaluwarsa tidak dipindai O(n)
+// pada setiap percobaan login sambil memegang mutex, dan batas keras
+// ukuran map dengan pengusiran entri ber-akhir-paling-awal supaya kunci
+// baru tetap bisa masuk. Skenario pemicunya di sini nyata: endpoint
+// login publik tanpa autentikasi dengan jendela 15 menit saat password
+// spraying dari banyak IP/email.
+const (
+	jedaSapuanLoginMemori = 5 * time.Second
+	maksEntriLoginMemori  = 65536
+)
+
 type penghitungLoginMemori struct {
-	mu    sync.Mutex
-	entri map[string]*entriLoginMemori
+	mu             sync.Mutex
+	entri          map[string]*entriLoginMemori
+	sapuanTerakhir time.Time
 }
 
 // entriLoginMemori adalah penghitung satu kunci beserta akhir masa
@@ -50,6 +64,9 @@ func (m *penghitungLoginMemori) naikkan(kunci string, now time.Time, window time
 		e.hits++
 		return e.hits, e.resetAt.Sub(now)
 	}
+	if len(m.entri) >= maksEntriLoginMemori {
+		m.usirTerlamaTerkunci()
+	}
 	resetAt := now.Add(window)
 	m.entri[kunci] = &entriLoginMemori{hits: 1, resetAt: resetAt}
 	return 1, window
@@ -64,14 +81,36 @@ func (m *penghitungLoginMemori) hapus(kunci string) {
 }
 
 // sapuTerkunci membuang entri yang masa berlakunya sudah lewat, hanya
-// bila map sudah besar — tanpa goroutine pembersih latar.
+// bila map sudah besar dan sudah lewat jeda minimum sejak sapuan
+// terakhir — tanpa goroutine pembersih latar.
 func (m *penghitungLoginMemori) sapuTerkunci(now time.Time) {
 	if len(m.entri) <= ambangSapuanLoginMemori {
 		return
 	}
+	if !m.sapuanTerakhir.IsZero() && now.Sub(m.sapuanTerakhir) < jedaSapuanLoginMemori {
+		return
+	}
+	m.sapuanTerakhir = now
 	for kunci, e := range m.entri {
 		if !e.resetAt.After(now) {
 			delete(m.entri, kunci)
 		}
+	}
+}
+
+// usirTerlamaTerkunci membuang satu entri dengan akhir masa berlaku
+// paling awal, supaya kunci baru tetap bisa masuk saat map menyentuh
+// batas keras.
+func (m *penghitungLoginMemori) usirTerlamaTerkunci() {
+	var terlama string
+	var palingAwal time.Time
+	pertama := true
+	for kunci, e := range m.entri {
+		if pertama || e.resetAt.Before(palingAwal) {
+			terlama, palingAwal, pertama = kunci, e.resetAt, false
+		}
+	}
+	if !pertama {
+		delete(m.entri, terlama)
 	}
 }

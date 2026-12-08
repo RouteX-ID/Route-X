@@ -324,7 +324,7 @@ Route-X is configured entirely through environment variables. The table below li
 | `ANTIGRAVITY_CLIENT_SECRET` | – | Optional override for the Antigravity/Google OAuth provider. The binary embeds the public desktop-app client value as an automatic fallback (non-secret by Google's design for installed apps); set this only to override the embedded value. |
 | `METRICS_TOKEN` / `METRICS_ALLOW_LOOPBACK` | – | Protect the Prometheus `/metrics` endpoint (token and/or loopback-only access). |
 | `AUDIT_LOG_RETENTION_DAYS` / `REQUEST_LOG_RETENTION_DAYS` / `REQUEST_BODY_RETENTION_DAYS` | – | Retention windows (defaults 365 / 30 / 7 days). |
-| `LOG_LEVEL`, `READ_TIMEOUT`, `WRITE_TIMEOUT`, `SHUTDOWN_GRACE`, `DB_MIN_CONNS`, `DB_MAX_CONNS`, `HEALTH_CHECK_INTERVAL`, `USAGE_ROLLUP_INTERVAL`, `MAX_REQUEST_MIB`, `RATE_LIMIT_FAIL_CLOSED` | – | Operational tuning — see `.env.example`. |
+| `LOG_LEVEL`, `READ_TIMEOUT`, `WRITE_TIMEOUT`, `SHUTDOWN_GRACE`, `DB_MIN_CONNS`, `DB_MAX_CONNS`, `HEALTH_CHECK_INTERVAL`, `USAGE_ROLLUP_INTERVAL`, `MAX_REQUEST_MIB`, `RATE_LIMIT_FAIL_CLOSED`, `RATE_LIMIT_FALLBACK_MEMORY` | – | Operational tuning — see `.env.example`. |
 
 </details>
 
