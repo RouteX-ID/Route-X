@@ -50,8 +50,12 @@ steps:
 
   - label: "web — tsc, vitest, knip, build"
     key: web
+    # Web berjalan di queue hosted Aldaid (Small, paket free org route-x)
+    # supaya paralel dengan job go di agen self-hosted Jakarta; go dan
+    # docker tetap di linux-medium karena suite go terlalu berat untuk
+    # mesin Small 2 vCPU/4 GB.
     agents:
-      queue: linux-medium
+      queue: Aldaid
     timeout_in_minutes: 10
     # Kontainer node berjalan sebagai pengguna agen (--user), BUKAN root:
     # di agen self-hosted yang persisten, berkas root di dalam checkout
