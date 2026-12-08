@@ -36,7 +36,10 @@ export const MobileNav: React.FC<MobileNavProps> = ({ currentPath, onNavigate, o
       <div className="grid grid-cols-5">
         {ITEMS.map((item) => {
           const Icon = item.icon;
-          const isActive = currentPath === item.path;
+          // FE-40 (issue #49): potong query sebelum membandingkan —
+          // sama seperti Sidebar, agar penanda aktif tidak gagal pada
+          // rute ber-query.
+          const isActive = currentPath.split('?')[0] === item.path;
           return (
             <button
               key={item.path}

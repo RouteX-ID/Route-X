@@ -50,3 +50,24 @@ describe('AddModelModal — galat inline nama model (B-949)', () => {
     expect(addModel).not.toHaveBeenCalled();
   });
 });
+
+// PR-F1 — Tinjauan UI ronde 1 Neon: input ID Model adalah kontrol
+// formulir dan wajib berlantai tinggi formulir standar tata letak
+// (≥44px ponsel / ≥38px desktop), sejajar tombol footer modal.
+describe('AddModelModal — lantai tinggi input formulir (PR-F1)', () => {
+  it('input ID Model memakai min-h-[44px] sm:min-h-[38px]', () => {
+    render(
+      <AddModelModal
+        isOpen={true}
+        onClose={vi.fn()}
+        selectedProvider={PROVIDER}
+        loadProviderDetails={vi.fn(async () => {})}
+        toast={{ success: vi.fn(), error: vi.fn() }}
+        api={{ providers: { addModel: vi.fn(async () => ({})) } } as unknown as typeof ApiClient}
+      />,
+    );
+    const field = screen.getByLabelText(/ID Model/);
+    expect(field.className).toContain('min-h-[44px]');
+    expect(field.className).toContain('sm:min-h-[38px]');
+  });
+});

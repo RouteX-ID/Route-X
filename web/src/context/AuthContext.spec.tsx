@@ -1,7 +1,8 @@
 import React from 'react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { AuthProvider, useAuth } from './AuthContext';
+import { queryClient } from '../lib/queryClient';
 import type { Principal } from '../types';
 
 const mockMe = vi.fn();
@@ -69,6 +70,13 @@ const TestConsumer: React.FC = () => {
 describe('AuthContext — Provider & Value Memoization Spec', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  // PR-F1 (ronde 1 Neon): singleton queryClient dipakai bersama antar
+  // uji di berkas ini — bersihkan sesudah tiap uji agar kegagalan di
+  // tengah jalan tidak membocorkan isi cache ke uji berikutnya.
+  afterEach(() => {
+    queryClient.clear();
   });
 
   it('menginisialisasi sesi dari api.auth.me saat mount', async () => {
@@ -261,5 +269,103 @@ describe('AuthContext — Provider & Value Memoization Spec', () => {
       selesaikanMe({ principal: MOCK_PRINCIPAL, csrf_token: 'token-abc' });
     });
     expect(screen.getByTestId('auth-user')).toHaveTextContent('anonymous');
+  });
+
+  // PR-F1 — FE-16 (issue #49): sesi yang berakhir wajib membuang
+  // seluruh cache TanStack Query (singleton lib/queryClient) agar data
+  // sesi lama tidak bocor ke sesi berikutnya.
+  it('logout manual membersihkan seluruh cache query', async () => {
+    queryClient.clear();
+    queryClient.setQueryData(['providers'], [{ id: 'sisa-sesi-lama' }]);
+    expect(queryClient.getQueryCache().getAll().length).toBeGreaterThan(0);
+
+    mockMe.mockResolvedValueOnce({
+      principal: MOCK_PRINCIPAL,
+      csrf_token: 'token-abc',
+    });
+    mockLogout.mockResolvedValueOnce(undefined);
+
+    render(
+      <AuthProvider>
+        <TestConsumer />
+      </AuthProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('auth-user')).toHaveTextContent('admin@routex.internal');
+    });
+
+    fireEvent.click(screen.getByText('Logout'));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('auth-user')).toHaveTextContent('anonymous');
+    });
+    expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
+  });
+
+  it('kematian sesi 401 membersihkan seluruh cache query', async () => {
+    queryClient.clear();
+    queryClient.setQueryData(['models'], [{ id: 'sisa-sesi-lama' }]);
+    expect(queryClient.getQueryCache().getAll().length).toBeGreaterThan(0);
+
+    mockMe
+      .mockResolvedValueOnce({
+        principal: MOCK_PRINCIPAL,
+        csrf_token: 'token-abc',
+      })
+      .mockRejectedValueOnce(Object.assign(new Error('Sesi berakhir'), { status: 401 }));
+
+    render(
+      <AuthProvider>
+        <TestConsumer />
+      </AuthProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('auth-user')).toHaveTextContent('admin@routex.internal');
+    });
+
+    act(() => {
+      window.dispatchEvent(new CustomEvent('routex:unauthorized'));
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('auth-user')).toHaveTextContent('anonymous');
+    });
+    expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
+  });
+
+  it('jalur /me menjawab kosong sesudah sesi ada membersihkan seluruh cache query', async () => {
+    queryClient.clear();
+    queryClient.setQueryData(['providers'], [{ id: 'sisa-sesi-lama' }]);
+    expect(queryClient.getQueryCache().getAll().length).toBeGreaterThan(0);
+
+    mockMe
+      .mockResolvedValueOnce({
+        principal: MOCK_PRINCIPAL,
+        csrf_token: 'token-abc',
+      })
+      // Verifikasi berikutnya: /me menjawab kosong — sesi mati tanpa
+      // galat 401 (jalur else di refresh()).
+      .mockResolvedValueOnce(null);
+
+    render(
+      <AuthProvider>
+        <TestConsumer />
+      </AuthProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('auth-user')).toHaveTextContent('admin@routex.internal');
+    });
+
+    act(() => {
+      window.dispatchEvent(new CustomEvent('routex:unauthorized'));
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('auth-user')).toHaveTextContent('anonymous');
+    });
+    expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
   });
 });

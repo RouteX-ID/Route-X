@@ -60,6 +60,9 @@ export const AddModelModal: React.FC<AddModelModalProps> = ({
       setNewModelName('');
       onClose();
       await loadProviderDetails(selectedProvider.id);
+      // Tanpa invalidasi ['models']: tidak ada konsumen TanStack
+      // Query untuk daftar model global sejak konsolidasi Client
+      // (lihat catatan FE-22 di Providers.tsx handleSyncModels).
     } catch (err: unknown) {
       const errMsg = err instanceof Error ? err.message : String(err);
       toast.error('Gagal menambahkan model: ' + errMsg);
@@ -103,7 +106,7 @@ export const AddModelModal: React.FC<AddModelModalProps> = ({
             placeholder="mis. gpt-4o"
             value={newModelName}
             onChange={(e) => setNewModelName(e.target.value)}
-            className="w-full px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
+            className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
           />
           {galatNamaModel && (
             <GalatField id="add-model-id-galat" className="text-[11px] text-status-error mt-1">

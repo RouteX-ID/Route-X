@@ -92,6 +92,23 @@ describe('Sidebar Component — Obsidian Glass SOTA 2026', () => {
     expect(routingBtn).toHaveAttribute('aria-current', 'page');
   });
 
+  // PR-F1 — FE-40 (issue #49): rute ber-query tetap menandai menu
+  // induknya aktif (perbandingan memotong '?query').
+  it('menandai item aktif pada rute ber-query (?tab=limits)', async () => {
+    render(
+      <Sidebar
+        currentPath="/gateway/budgets?tab=limits"
+        onNavigate={vi.fn()}
+        isMobileOpen={false}
+        setIsMobileOpen={vi.fn()}
+      />
+    );
+    await act(async () => {});
+
+    const budgetsBtn = screen.getByRole('button', { name: 'Anggaran & Batas Laju' });
+    expect(budgetsBtn).toHaveAttribute('aria-current', 'page');
+  });
+
   it('memanggil fungsi logout saat tombol keluar ditekan', async () => {
     render(
       <Sidebar

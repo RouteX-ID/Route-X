@@ -89,7 +89,11 @@ export const ChangePassword: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     // B-1044 (Putaran #19): penjaga lapis 1 di kepala handler.
-    if (isLoading) return;
+    // FE-40 (PR-F1, ronde 1 Neon): sesudah sukses, formulir terkunci
+    // selama jeda redirect 1500ms — submit ulang akan mengirim sandi
+    // saat-ini yang baru saja usang dan memunculkan banner galat di
+    // samping banner sukses.
+    if (isLoading || success) return;
     setError(null);
     setTargetGalat(null);
 
@@ -126,11 +130,20 @@ export const ChangePassword: React.FC = () => {
         new_password: newPassword,
       });
       setSuccess(true);
-      await refresh();
+      // FE-40 (issue #49): hash tujuan + refresh() dipasang BERSAMAAN
+      // di dalam timer. Versi lama menjalankan await refresh() lebih
+      // dulu — refresh membalik must_change_password sehingga App
+      // meng-unmount halaman ini sebelum timer 1500ms sempat
+      // menavigasi (cleanup unmount ikut menghapus timernya), dan
+      // pengguna tertinggal di rute ganti sandi sesudah sandi berhasil
+      // diganti. Kini halaman tetap terpasang selama pesan sukses
+      // tampil; saat timer menembak, navigasi dan refresh berjalan
+      // bersamaan dan unmount sesudahnya tidak membatalkan apa pun.
       if (redirectTimerRef.current) clearTimeout(redirectTimerRef.current);
       redirectTimerRef.current = setTimeout(() => {
         redirectTimerRef.current = null;
         window.location.hash = '#/';
+        void refresh();
       }, 1500);
     } catch (err: unknown) {
       // B-1435: backend membedakan kode galatnya dengan sengaja —
@@ -350,7 +363,7 @@ export const ChangePassword: React.FC = () => {
               </div>
             </div>
 
-            <Button type="submit" variant="primary" size="lg" isLoading={isLoading} className="w-full mt-2 min-h-[42px] font-medium">
+            <Button type="submit" variant="primary" size="lg" isLoading={isLoading} disabled={success} className="w-full mt-2 min-h-[42px] font-medium">
               Simpan Kata Sandi Baru
             </Button>
 

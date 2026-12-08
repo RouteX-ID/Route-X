@@ -42,6 +42,13 @@ export interface CredentialsTabProps {
   handleToggleKey: (cred: Credential) => void | Promise<void>;
   handleDeleteKey: (cred: Credential) => void | Promise<void>;
   loadProviderDetails: (providerId: string) => Promise<void>;
+  // FE-22 (PR-F1, ronde 1 Neon): mutasi kredensial/sesi OAuth di tab
+  // ini (buat kunci, toggle sesi, hapus sesi) mengubah hitungan
+  // ['providersPoolSummary'] yang dibaca ProviderCard. Induk
+  // (Providers.tsx, pemilik queryClient) meneruskan callback ini;
+  // opsional agar uji unit tab ini tanpa QueryClientProvider tetap
+  // sah. Dipanggil sesudah loadProviderDetails pada handler terkait.
+  onMutasiKredensial?: () => void | Promise<void>;
   toast: {
     success: (msg: string, title?: string) => void;
     error: (msg: string, title?: string) => void;
@@ -94,6 +101,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
   handleToggleKey,
   handleDeleteKey,
   loadProviderDetails,
+  onMutasiKredensial,
   toast,
   confirmModal,
   api,
@@ -447,6 +455,8 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
       await api.providers.toggleOAuthSession(selectedProvider.id, session.id, !session.enabled);
       toast.success(`Akun ${session.account_email} ${!session.enabled ? 'diaktifkan' : 'dialihkan ke Siaga'}`, 'Status Akun Diubah');
       await loadProviderDetails(selectedProvider.id);
+      // FE-22: hitungan akun aktif pada ringkasan pool berubah.
+      await onMutasiKredensial?.();
     } catch (err: unknown) {
       const errMsg = err instanceof Error ? err.message : String(err);
       toast.error('Gagal mengubah status akun: ' + errMsg);
@@ -475,6 +485,8 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
       await api.providers.deleteOAuthSession(selectedProvider.id, session.id);
       toast.success(`Akun ${session.account_email} berhasil dihapus dari pool`, 'Akun Dihapus');
       await loadProviderDetails(selectedProvider.id);
+      // FE-22: hitungan akun pada ringkasan pool berubah.
+      await onMutasiKredensial?.();
     } catch (err: unknown) {
       const errMsg = err instanceof Error ? err.message : String(err);
       toast.error('Gagal menghapus akun: ' + errMsg);
@@ -529,6 +541,8 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
       }
       resetInlineForm();
       await loadProviderDetails(selectedProvider.id);
+      // FE-22: kredensial/sesi baru mengubah hitungan ringkasan pool.
+      await onMutasiKredensial?.();
     } catch (err: unknown) {
       const errMsg = err instanceof Error ? err.message : String(err);
       toast.error('Gagal menambahkan kredensial: ' + errMsg);
