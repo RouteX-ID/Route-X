@@ -957,7 +957,7 @@ export const Providers: React.FC = () => {
                     ? {
                         kelas: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
                         titik: 'bg-emerald-400 animate-pulse',
-                        teks: `${labelKesehatan('healthy').toUpperCase()} ${selectedProvider.last_latency_ms != null ? `(${selectedProvider.last_latency_ms} ms)` : ''}`,
+                        teks: `${labelKesehatan('healthy').toUpperCase()}${selectedProvider.last_latency_ms != null ? ` (${selectedProvider.last_latency_ms} ms)` : ''}`,
                       }
                     : selectedProvider.last_health_status === 'degraded'
                       ? { kelas: 'bg-amber-500/10 text-amber-400 border-amber-500/20', titik: 'bg-amber-400', teks: labelKesehatan('degraded').toUpperCase() }

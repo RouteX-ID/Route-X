@@ -40,6 +40,12 @@ describe('EgressPoolCard — gerbang latensi (B-651)', () => {
     expect(screen.queryByText(/0 ms/)).not.toBeInTheDocument();
   });
 
+  it('healthy dengan last_latency_ms null eksplisit → "Terhubung" tanpa angka ms (B-1841 ronde 1 Neon: API mengirim null, bukan properti hilang)', () => {
+    renderKartu({ ...POOL, last_latency_ms: null });
+    expect(screen.getByText('Terhubung')).toBeInTheDocument();
+    expect(screen.queryByText(/\(.* ms\)/)).not.toBeInTheDocument();
+  });
+
   it('healthy dengan latensi terukur → angka tampil apa adanya', () => {
     renderKartu({ ...POOL, last_latency_ms: 42 });
     expect(screen.getByText('Terhubung (42 ms)')).toBeInTheDocument();

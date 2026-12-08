@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/NexGen-X/Route-X/internal/database/repo/upstream"
+	"github.com/NexGen-X/Route-X/internal/observability"
 	"github.com/NexGen-X/Route-X/internal/providers"
 )
 
@@ -148,5 +149,87 @@ func TestCheckOneProbeGagalBerjalanLatensiTetapTerukur(t *testing.T) {
 	}
 	if *laporan.LatencyMS != 250 {
 		t.Errorf("LatencyMS = %d, mau 250", *laporan.LatencyMS)
+	}
+}
+
+// nilaiGaugeB1841 membaca satu gauge dari registry metrik; ada=false bila
+// serinya tidak diterbitkan sama sekali (mis. sesudah DeleteLabelValues).
+// Pola baca-registry langsung mengikuti kumpulkanSeriB1367 — tanpa
+// prometheus/testutil.
+func nilaiGaugeB1841(t *testing.T, m *observability.Metrics, namaMetrik, namaProvider string) (nilai float64, ada bool) {
+	t.Helper()
+	mfs, err := m.Registry().Gather()
+	if err != nil {
+		t.Fatalf("gather: %v", err)
+	}
+	for _, mf := range mfs {
+		if mf.GetName() != namaMetrik {
+			continue
+		}
+		for _, met := range mf.GetMetric() {
+			for _, lp := range met.GetLabel() {
+				if lp.GetName() == "provider" && lp.GetValue() == namaProvider {
+					return met.GetGauge().GetValue(), true
+				}
+			}
+		}
+	}
+	return 0, false
+}
+
+// TestCheckOneAdapterGagalGaugeLatensiHilang (B-1841 ronde 1 Neon): gauge
+// Prometheus harus sejujur basis data — bila probe tidak pernah berjalan,
+// serinya dihapus (bukan ditulis 0), sementara ProviderUp tetap tercatat 0.
+func TestCheckOneAdapterGagalGaugeLatensiHilang(t *testing.T) {
+	ctx := context.Background()
+	p := buatProviderUjiB1841()
+	src := &dummyProviderSource{providers: []*upstream.Provider{p}}
+	fac := &pabrikGagalB1841{galat: errors.New("kunci API penyedia tidak ditemukan")}
+	m := observability.NewMetrics()
+	job := NewHealthCheckerJob(nil, src, fac, nil, m, nil)
+
+	job.checkOne(ctx, p)
+
+	if _, ada := nilaiGaugeB1841(t, m, "routex_provider_health_latency_ms", "openai-utama"); ada {
+		t.Error("seri gauge latensi masih ada, mau hilang (probe tidak pernah berjalan)")
+	}
+	if nilai, ada := nilaiGaugeB1841(t, m, "routex_provider_up", "openai-utama"); !ada || nilai != 0 {
+		t.Errorf("gauge up = %v (ada=%v), mau 0 dan ada (kontrol: metrik tetap ditulis)", nilai, ada)
+	}
+}
+
+// TestCheckOneProbeBerjalanGaugeLatensiTerukur (B-1841 ronde 1 Neon):
+// bila probe berjalan, gauge mencatat nilai terukur apa adanya —
+// termasuk 0 ms, yang tetap diterbitkan sebagai seri bernilai 0.
+func TestCheckOneProbeBerjalanGaugeLatensiTerukur(t *testing.T) {
+	kasus := []struct {
+		nama    string
+		sehat   bool
+		latensi time.Duration
+		mau     float64
+	}{
+		{"sehat 150 ms", true, 150 * time.Millisecond, 150},
+		{"sehat 0 ms terukur", true, 0, 0},
+	}
+	for _, k := range kasus {
+		t.Run(k.nama, func(t *testing.T) {
+			ctx := context.Background()
+			p := buatProviderUjiB1841()
+			src := &dummyProviderSource{providers: []*upstream.Provider{p}}
+			adapter := &dummyProvider{name: "openai-utama", healthy: k.sehat, latency: k.latensi}
+			fac := &dummyFactory{provider: adapter}
+			m := observability.NewMetrics()
+			job := NewHealthCheckerJob(nil, src, fac, nil, m, nil)
+
+			job.checkOne(ctx, p)
+
+			nilai, ada := nilaiGaugeB1841(t, m, "routex_provider_health_latency_ms", "openai-utama")
+			if !ada {
+				t.Fatalf("seri gauge latensi hilang, mau ada dengan nilai %v", k.mau)
+			}
+			if nilai != k.mau {
+				t.Errorf("gauge latensi = %v, mau %v", nilai, k.mau)
+			}
+		})
 	}
 }

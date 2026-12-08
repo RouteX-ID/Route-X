@@ -34,7 +34,7 @@ const handlers = {
   onToggle: vi.fn(),
 };
 
-describe('B-1505 ProviderCard × latensi 0 (belum terukur)', () => {
+describe('B-1505 ProviderCard × latensi 0 terukur (B-1841: 0 kini berarti terukur, bukan belum terukur)', () => {
   it('KONTROL: latensi terukur 250 tampil', () => {
     render(
       <ProviderCard

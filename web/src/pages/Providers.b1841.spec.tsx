@@ -98,7 +98,7 @@ describe('Providers — lencana drawer latensi 0 terukur (B-1841)', () => {
   });
 
   it('healthy tanpa latensi (null) → lencana "SEHAT" tanpa angka ms', async () => {
-    renderHalaman(buatProvider({ last_latency_ms: undefined }));
+    renderHalaman(buatProvider({ last_latency_ms: null }));
     await bukaDrawer();
     expect(await screen.findByText('SEHAT')).toBeInTheDocument();
     expect(screen.queryByText(/\(\d+ ms\)/)).not.toBeInTheDocument();

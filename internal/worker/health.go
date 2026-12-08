@@ -278,7 +278,16 @@ func (h *HealthCheckerJob) recordResult(ctx context.Context, p *upstream.Provide
 			upVal = 1.0
 		}
 		h.metrics.ProviderUp.WithLabelValues(p.Name).Set(upVal)
-		h.metrics.ProviderLatencyMS.WithLabelValues(p.Name).Set(float64(res.Latency.Milliseconds()))
+		// B-1841 ronde 1 Neon: gauge latensi harus sejujur basis data.
+		// Bila probe tidak pernah berjalan (latensiTerukur nil), jangan
+		// tulis 0 — hapus serinya agar Prometheus tidak menyajikan
+		// latensi 0 ms semu. Bila probe berjalan, tulis nilai terukur
+		// apa adanya (termasuk 0 ms).
+		if latensiTerukur != nil {
+			h.metrics.ProviderLatencyMS.WithLabelValues(p.Name).Set(float64(*latensiTerukur))
+		} else {
+			h.metrics.ProviderLatencyMS.DeleteLabelValues(p.Name)
+		}
 	}
 
 	// Hanya produksi event saat terjadi transisi konkret

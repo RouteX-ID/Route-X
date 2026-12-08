@@ -192,6 +192,18 @@ describe('PR-F5 FE-39 — TTFT 0 ms sah tampil, TTFT tak tercatat tampil penanda
     );
     expect(screen.getByText(/· 12 ms/)).toBeInTheDocument();
 
+    // B-1841 ronde 1 Neon: null eksplisit dari API (DTO *int tanpa
+    // omitempty) juga tanpa akhiran — jangan hanya menguji properti
+    // yang hilang (undefined).
+    rerender(
+      <ProviderHealthMatrix
+        providers={[{ ...penyedia, last_latency_ms: null }]}
+        onNavigate={vi.fn()}
+        providersTerukur
+      />,
+    );
+    expect(screen.queryByText(/· .* ms/)).not.toBeInTheDocument();
+
     const { last_latency_ms: _buang, ...tanpaLatensi } = penyedia;
     rerender(
       <ProviderHealthMatrix providers={[tanpaLatensi]} onNavigate={vi.fn()} providersTerukur />,
