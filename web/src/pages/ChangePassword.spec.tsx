@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { ChangePassword } from './ChangePassword';
 
 const mockRefresh = vi.fn();
@@ -284,5 +284,52 @@ describe('ChangePassword — live region banner sukses (B-1010)', () => {
     const banner = sukses.closest('[role="status"]');
     expect(banner).not.toBeNull();
     expect(banner).toHaveAttribute('aria-live', 'polite');
+  });
+});
+
+// PR-F1 — FE-40 (issue #49): redirect sesudah ganti sandi sukses tidak
+// boleh mati. Versi lama menjalankan await refresh() SEBELUM memasang
+// timer — refresh membalik must_change_password, App meng-unmount
+// halaman, cleanup menghapus timer, navigasi tidak pernah terjadi.
+// Kini hash + refresh dipasang bersamaan di dalam timer 1500ms.
+describe('ChangePassword — redirect sesudah sukses (FE-40, PR-F1)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockRefresh.mockResolvedValue(undefined);
+    mockChangePassword.mockResolvedValue(undefined);
+  });
+
+  it('refresh belum berjalan sebelum timer; hash + refresh berjalan bersamaan saat timer menembak', async () => {
+    vi.useFakeTimers();
+    try {
+      window.location.hash = '#/change-password';
+      render(<ChangePassword />);
+
+      fireEvent.change(screen.getByLabelText(/^Kata Sandi Saat Ini/), {
+        target: { value: 'sandi-awal-123' },
+      });
+      fireEvent.change(screen.getByLabelText(/^Kata Sandi Baru/), {
+        target: { value: 'KucingTerbang42!' },
+      });
+      fireEvent.change(screen.getByLabelText(/Ulangi Kata Sandi Baru/), {
+        target: { value: 'KucingTerbang42!' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: /simpan kata sandi baru/i }));
+
+      // Tuntaskan janji changePassword: pesan sukses tampil, tetapi
+      // refresh BELUM dipanggil dan hash BELUM berpindah.
+      await act(async () => {});
+      expect(screen.getByText(/kata sandi berhasil diperbarui/i)).toBeInTheDocument();
+      expect(mockRefresh).not.toHaveBeenCalled();
+      expect(window.location.hash).toBe('#/change-password');
+
+      await act(async () => {
+        vi.advanceTimersByTime(1500);
+      });
+      expect(window.location.hash).toBe('#/');
+      expect(mockRefresh).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

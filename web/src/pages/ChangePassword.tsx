@@ -126,11 +126,20 @@ export const ChangePassword: React.FC = () => {
         new_password: newPassword,
       });
       setSuccess(true);
-      await refresh();
+      // FE-40 (issue #49): hash tujuan + refresh() dipasang BERSAMAAN
+      // di dalam timer. Versi lama menjalankan await refresh() lebih
+      // dulu — refresh membalik must_change_password sehingga App
+      // meng-unmount halaman ini sebelum timer 1500ms sempat
+      // menavigasi (cleanup unmount ikut menghapus timernya), dan
+      // pengguna tertinggal di rute ganti sandi sesudah sandi berhasil
+      // diganti. Kini halaman tetap terpasang selama pesan sukses
+      // tampil; saat timer menembak, navigasi dan refresh berjalan
+      // bersamaan dan unmount sesudahnya tidak membatalkan apa pun.
       if (redirectTimerRef.current) clearTimeout(redirectTimerRef.current);
       redirectTimerRef.current = setTimeout(() => {
         redirectTimerRef.current = null;
         window.location.hash = '#/';
+        void refresh();
       }, 1500);
     } catch (err: unknown) {
       // B-1435: backend membedakan kode galatnya dengan sengaja —

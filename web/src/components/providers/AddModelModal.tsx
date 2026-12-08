@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import type { Provider } from '../../types';
 import type { api as apiClient } from '../../api/client';
+import { queryClient } from '../../lib/queryClient';
 import { useDaftarkanPemeriksaKotor } from '../../lib/useDaftarkanPemeriksaKotor';
 import { Modal } from '../common/Modal';
 import { Button } from '../common/Button';
@@ -60,6 +61,12 @@ export const AddModelModal: React.FC<AddModelModalProps> = ({
       setNewModelName('');
       onClose();
       await loadProviderDetails(selectedProvider.id);
+      // FE-22 (issue #49): model baru mengubah daftar model global
+      // ['models'] yang dikonsumsi halaman Kunci API (staleTime 5
+      // menit) — invalidasi eksplisit lewat singleton queryClient
+      // (komponen ini juga dirender di luar QueryClientProvider pada
+      // sebagian uji, jadi bukan useQueryClient).
+      await queryClient.invalidateQueries({ queryKey: ['models'] });
     } catch (err: unknown) {
       const errMsg = err instanceof Error ? err.message : String(err);
       toast.error('Gagal menambahkan model: ' + errMsg);

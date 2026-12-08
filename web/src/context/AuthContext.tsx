@@ -1,6 +1,16 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { api, setCsrfToken, ApiError } from '../api/client';
+import { queryClient } from '../lib/queryClient';
 import type { Principal, User } from '../types';
+
+// FE-16 (issue #49): sesi yang berakhir — logout manual maupun
+// kematian sesi (401) — wajib membuang seluruh cache TanStack Query.
+// Cache ber-staleTime 5 menit; tanpa pembersihan ini, sesi berikutnya
+// (atau pengguna lain di peramban yang sama) disajikan data sesi lama
+// sampai staleTime lewat.
+const bersihkanCacheSesi = () => {
+  queryClient.clear();
+};
 
 interface AuthContextType {
   principal: Principal | null;
@@ -75,7 +85,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         refreshRetriedRef.current = false;
       } else {
         // /me menjawab kosong: sesi yang pernah ada kini mati.
-        if (pernahAdaPrincipalRef.current) setSesiBerakhir(true);
+        if (pernahAdaPrincipalRef.current) {
+          setSesiBerakhir(true);
+          bersihkanCacheSesi();
+        }
         pernahAdaPrincipalRef.current = false;
         setPrincipal(null);
       }
@@ -86,7 +99,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (status === 401) {
         // T-07: kematian sesi di tengah pemakaian (bukan muat awal
         // tanpa sesi) meninggalkan penanda untuk banner masuk.
-        if (pernahAdaPrincipalRef.current) setSesiBerakhir(true);
+        if (pernahAdaPrincipalRef.current) {
+          setSesiBerakhir(true);
+          bersihkanCacheSesi();
+        }
         pernahAdaPrincipalRef.current = false;
         setPrincipal(null);
       } else if (!refreshRetriedRef.current) {
@@ -160,6 +176,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setSesiBerakhir(false);
       setPrincipal(null);
       setCsrfToken('');
+      // FE-16: cache query sesi lama tidak boleh bocor ke sesi
+      // berikutnya di peramban yang sama.
+      bersihkanCacheSesi();
       window.location.hash = '#/login';
     }
   }, []);

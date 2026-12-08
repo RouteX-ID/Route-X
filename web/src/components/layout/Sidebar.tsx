@@ -303,7 +303,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
               {efektifCiut && <div className="h-px bg-border my-1.5 mx-1" aria-hidden="true" />}
               {group.items.map((item) => {
                 const Icon = item.icon;
-                const isActive = currentPath === item.path;
+                // FE-40 (issue #49): currentPath dapat membawa query
+                // (mis. /gateway/budgets?tab=limits) — bandingkan hanya
+                // bagian path-nya agar penanda menu aktif tidak gagal
+                // pada rute ber-query.
+                const isActive = currentPath.split('?')[0] === item.path;
                 const buttonContent = (
                   <button
                     type="button"

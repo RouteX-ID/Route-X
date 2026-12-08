@@ -406,6 +406,10 @@ export const Providers: React.FC = () => {
       const msg = res.message || `Berhasil menyinkronkan ${res.count} model upstream.`;
       toast.success(msg, 'Model Disinkronkan');
       await loadProviderDetails(prov.id);
+      // FE-22 (issue #49): sinkronisasi mengubah daftar model global
+      // ['models'] yang dikonsumsi halaman Kunci API (staleTime 5
+      // menit) — invalidasi eksplisit, jangan tunggu staleTime.
+      await queryClient.invalidateQueries({ queryKey: ['models'] });
     } catch (err: unknown) {
       const errMsg = err instanceof Error ? err.message : String(err);
       toast.error('Gagal menarik model upstream: ' + errMsg);
@@ -459,6 +463,11 @@ export const Providers: React.FC = () => {
       await api.credentials.toggle(selectedProvider.id, cred.id, !cred.enabled);
       toast.success(`API Key "${cred.label}" ${!cred.enabled ? 'diaktifkan' : 'dinonaktifkan'}`, 'Status Kredensial Diubah');
       await loadProviderDetails(selectedProvider.id);
+      // FE-22 (issue #49): toggle kredensial mengubah hitungan
+      // ringkasan pool — loadProviderDetails hanya menyegarkan state
+      // lokal drawer, jadi ['providersPoolSummary'] wajib diinvalidasi
+      // eksplisit agar kartu pool tidak basi sampai staleTime lewat.
+      await queryClient.invalidateQueries({ queryKey: ['providersPoolSummary'] });
     } catch (err) {
       toast.error('Gagal mengubah status key: ' + (err instanceof Error ? err.message : String(err)));
     } finally {
@@ -485,6 +494,10 @@ export const Providers: React.FC = () => {
       await api.credentials.delete(selectedProvider.id, cred.id);
       toast.success(`API Key "${cred.label}" berhasil dihapus`, 'Kredensial Dihapus');
       await loadProviderDetails(selectedProvider.id);
+      // FE-22 (issue #49): hapus kredensial mengubah hitungan
+      // ringkasan pool — invalidasi ['providersPoolSummary'] eksplisit,
+      // sama seperti toggle di atas.
+      await queryClient.invalidateQueries({ queryKey: ['providersPoolSummary'] });
     } catch (err) {
       toast.error('Gagal menghapus API Key: ' + (err instanceof Error ? err.message : String(err)));
     } finally {
@@ -563,6 +576,9 @@ export const Providers: React.FC = () => {
       await api.providers.deleteModel(selectedProvider.id, modelMapping.id);
       toast.success(`Model "${modelMapping.upstream_model_name}" berhasil dicopot`, 'Model Dicopot');
       await loadProviderDetails(selectedProvider.id);
+      // FE-22 (issue #49): copot model mengubah daftar model global
+      // ['models'] — invalidasi eksplisit seperti sinkronisasi.
+      await queryClient.invalidateQueries({ queryKey: ['models'] });
     } catch (err) {
       toast.error('Gagal menghapus model: ' + (err instanceof Error ? err.message : String(err)));
     } finally {

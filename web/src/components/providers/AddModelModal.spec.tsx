@@ -1,7 +1,8 @@
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { AddModelModal } from './AddModelModal';
+import { queryClient } from '../../lib/queryClient';
 import type { Provider } from '../../types';
 import type { api as ApiClient } from '../../api/client';
 
@@ -48,5 +49,37 @@ describe('AddModelModal — galat inline nama model (B-949)', () => {
     expect(field.getAttribute('aria-describedby')).toContain('add-model-id-galat');
     expect(field.getAttribute('aria-describedby')).toContain('add-model-id-hint');
     expect(addModel).not.toHaveBeenCalled();
+  });
+});
+
+// PR-F1 — FE-22 (issue #49): tambah model manual wajib menginvalidasi
+// daftar model global ['models'] (dikonsumsi halaman Kunci API,
+// staleTime 5 menit) lewat singleton queryClient.
+describe('AddModelModal — invalidasi [models] pasca tambah (FE-22, PR-F1)', () => {
+  it('tambah model sukses → query [models] terinvalidasi', async () => {
+    queryClient.clear();
+    queryClient.setQueryData(['models'], [{ id: 'model-lama' }]);
+    expect(queryClient.getQueryState(['models'])?.isInvalidated).toBe(false);
+
+    const addModel = vi.fn(async () => ({}));
+    render(
+      <AddModelModal
+        isOpen={true}
+        onClose={vi.fn()}
+        selectedProvider={PROVIDER}
+        loadProviderDetails={vi.fn(async () => {})}
+        toast={{ success: vi.fn(), error: vi.fn() }}
+        api={{ providers: { addModel } } as unknown as typeof ApiClient}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText(/ID Model/), {
+      target: { value: 'model-baru-f1' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Model/ }));
+
+    await waitFor(() => expect(addModel).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(queryClient.getQueryState(['models'])?.isInvalidated).toBe(true),
+    );
   });
 });

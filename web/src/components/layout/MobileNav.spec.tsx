@@ -26,4 +26,14 @@ describe('MobileNav (MR-E)', () => {
     const nav = screen.getByRole('navigation', { name: 'Navigasi Bawah Mobile' });
     expect(nav.className).toContain('pb-[env(safe-area-inset-bottom,0px)]');
   });
+
+  // PR-F1 — FE-40 (issue #49): rute ber-query tetap menandai item
+  // aktif (perbandingan memotong '?query'), sama seperti Sidebar.
+  it('menandai item aktif pada rute ber-query', () => {
+    render(
+      <MobileNav currentPath="/requests?status=error" onNavigate={vi.fn()} onOpenMore={vi.fn()} />
+    );
+    const btn = screen.getByRole('button', { name: 'Permintaan' });
+    expect(btn).toHaveAttribute('aria-current', 'page');
+  });
 });
