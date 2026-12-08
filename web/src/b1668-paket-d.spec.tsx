@@ -14,13 +14,21 @@ describe('B-1668: kontrol utama ponsel', () => {
     // B-1743 (6 Des 2026): input ini kontrol formulir — lantai
     // desktopnya 38px per Penyimpangan Sadar #5 (bukan 36px).
     expect(s).toContain('min-h-[44px] sm:min-h-[38px] text-xs text-text-primary');
-    expect(s).toContain('top-1/2 -translate-y-1/2 h-7 w-7 inline-flex');
+    // B-1833 (8 Des 2026): tombol mata berlantai 44px di ponsel,
+    // kembali 28px di desktop; rata tengah vertikal dipertahankan.
+    expect(s).toContain(
+      'top-1/2 -translate-y-1/2 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7 inline-flex',
+    );
     expect(s).not.toContain('top-[1px] p-[7px]');
   });
 
   it('tombol mata CLIToolCard rata tengah + wadah mode gap-2', () => {
     const s = baca('components/cli/CLIToolCard.tsx');
-    expect(s).toContain('top-1/2 -translate-y-1/2 h-7 w-7 inline-flex');
+    // B-1833 (8 Des 2026): tombol mata berlantai 44px di ponsel,
+    // kembali 28px di desktop; rata tengah vertikal dipertahankan.
+    expect(s).toContain(
+      'top-1/2 -translate-y-1/2 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7 inline-flex',
+    );
     expect(s).toContain('grid grid-cols-3 gap-2 p-1');
   });
 

@@ -71,13 +71,13 @@ export const CLIApiKeyToolbar: React.FC<CLIApiKeyToolbarProps> = ({
               placeholder="sk_..."
               value={userApiKey}
               onChange={(e) => handleKeyChange(e.target.value.trim())}
-              className="w-full bg-bg-surface-2 border border-border rounded-md px-3 py-1.5 min-h-[44px] sm:min-h-[38px] text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none font-mono pr-8"
+              className="w-full bg-bg-surface-2 border border-border rounded-md px-3 py-1.5 min-h-[44px] sm:min-h-[38px] text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none font-mono pr-12 sm:pr-8"
             />
             <button
               type="button"
               onClick={() => setShowGlobalKey(!showGlobalKey)}
               aria-pressed={showGlobalKey}
-              className="absolute right-[1px] top-1/2 -translate-y-1/2 h-7 w-7 inline-flex items-center justify-center text-text-muted hover:text-white cursor-pointer"
+              className="absolute right-[1px] top-1/2 -translate-y-1/2 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7 inline-flex items-center justify-center text-text-muted hover:text-white cursor-pointer"
               title={showGlobalKey ? 'Sembunyikan' : 'Tampilkan'}
               aria-label={showGlobalKey ? "Sembunyikan kunci API" : "Tampilkan kunci API"}
             >

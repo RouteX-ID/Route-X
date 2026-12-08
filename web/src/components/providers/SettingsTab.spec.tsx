@@ -221,3 +221,46 @@ describe('SettingsTab — ganti provider mereset validitas (Neon R1 #63)', () =>
     );
   });
 });
+
+// B-1836: kartu opsi "Direct (Tanpa Proxy)" + kotak bahaya "Hapus ·
+// permanen, ikut kunci + model" di drawer SettingsTab dulu ber-padding
+// px-2.5 py-2 (10px horizontal, 8px vertikal). Kini p-3 (12px merata).
+// Label "Direct (Tanpa Proxy)" TIDAK diubah (kunci korpus, keputusan
+// Arpay 29 Nov 2026; dikunci uiux20-bahasa.spec.tsx + uiux21).
+// jsdom tidak menghitung gaya Tailwind, jadi bukti berupa kelas yang
+// dirender (preseden B-1704, B-819).
+describe('SettingsTab — padding kartu Direct + kotak bahaya p-3 (B-1836)', () => {
+  it('kartu opsi "Direct (Tanpa Proxy)" ber-padding p-3, label tidak berubah', () => {
+    render(<SettingsTab {...propsDasar()} />);
+    const ubin = screen.getByRole('button', { name: /Direct \(Tanpa Proxy\)/ });
+    const kelas = ubin.className.split(/\s+/);
+    expect(kelas).toContain('p-3');
+    expect(kelas).not.toContain('px-2.5');
+    expect(kelas).not.toContain('py-2');
+    expect(screen.getByText('Direct (Tanpa Proxy)')).toBeInTheDocument();
+  });
+
+  it('kotak bahaya "Hapus · permanen, ikut kunci + model" ber-padding p-3', () => {
+    render(<SettingsTab {...propsDasar()} />);
+    const label = screen.getByText('Hapus · permanen, ikut kunci + model');
+    const kotak = label.closest('div');
+    expect(kotak).not.toBeNull();
+    const kelas = (kotak as HTMLElement).className.split(/\s+/);
+    expect(kelas).toContain('p-3');
+    expect(kelas).not.toContain('px-2.5');
+    expect(kelas).not.toContain('py-2');
+  });
+
+  it('ubin pool egress saudara ikut p-3 agar satu grid seragam (Neon ronde 1, butir 3)', () => {
+    render(<SettingsTab {...propsDasar()} />);
+    // propsDasar membawa 2 pool (Pool Jakarta terpilih, Pool Singapura).
+    for (const nama of ['Pool Jakarta', 'Pool Singapura']) {
+      const ubin = screen.getByRole('button', { name: new RegExp(nama) });
+      const kelas = ubin.className.split(/\s+/);
+      expect(kelas).toContain('p-3');
+      expect(kelas).not.toContain('px-2.5');
+      expect(kelas).not.toContain('py-2');
+      expect(kelas).toContain('min-h-[44px]');
+    }
+  });
+});

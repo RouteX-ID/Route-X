@@ -193,8 +193,12 @@ describe('B-1674: lantai target sentuh kontrol utama & padat', () => {
 
   it('ubin egress SettingsTab (Direct + pool) berlantai 44px', () => {
     const s = baca('components/providers/SettingsTab.tsx');
-    const hitung = s.split('px-2.5 py-2 min-h-[44px] rounded-lg').length - 1;
+    // B-1836 (8 Des 2026): kartu Direct naik dari px-2.5 py-2 ke p-3;
+    // Neon ronde 1 PR #77: ubin pool saudara diseragamkan ke p-3 juga.
+    // Lantai 44px keduanya tetap; hitungan kini 2 ubin p-3.
+    const hitung = s.split('p-3 min-h-[44px] rounded-lg').length - 1;
     expect(hitung).toBe(2);
+    expect(s).not.toContain('px-2.5 py-2 min-h-[44px] rounded-lg');
   });
 
   it('RuleCard: tiga tombol kaki kartu berlantai 44px di ponsel', () => {
