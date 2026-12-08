@@ -60,6 +60,15 @@ export const CacheTab: React.FC<CacheTabProps> = ({ onKotorChange }) => {
   // B-1782: validitas per-field dari InputBilangan (FE-21) — false
   // selama kolom menampilkan galat; submit ditahan selama false.
   const [ttlSah, setTtlSah] = useState<boolean>(true);
+  // Neon ronde 1 PR #75 (temuan 1): pencacah revisi muat — pola
+  // presetRev CreateBudgetDrawer. InputBilangan hanya menyinkronkan
+  // ulang teks lokal bila prop value BERUBAH; bila draf tak sah
+  // ("2000"/kosong) lalu muat() mengembalikan TTL server yang SAMA
+  // dengan nilai sah terakhir, value tidak berubah dan draf tak sah
+  // tertinggal — padahal kontrak muat() "sesudah muat draf bersih
+  // kembali". key={muatRev} memaksa remount ke potret server tiap
+  // muat berhasil.
+  const [muatRev, setMuatRev] = useState<number>(0);
   const [ttlGalat, setTtlGalat] = useState<string | null>(null);
   const [menyimpan, setMenyimpan] = useState<boolean>(false);
   // B-1046 (Putaran #19 K-05): ref sinkron kembaran flag `menyimpan`
@@ -90,6 +99,11 @@ export const CacheTab: React.FC<CacheTabProps> = ({ onKotorChange }) => {
       setTtlMenit(menit);
       setTtlAwal(menit);
       setTtlGalat(null);
+      // Neon ronde 1 PR #75 (temuan 1): muat berhasil selalu
+      // mereset draf — termasuk draf tak sah saat TTL server sama
+      // dengan nilai sah terakhir (remount lewat key + sah=true).
+      setMuatRev((r) => r + 1);
+      setTtlSah(true);
       setGagalMuat(null);
     } catch (err: unknown) {
       setGagalMuat(getErrorMessage(err));
@@ -390,19 +404,29 @@ export const CacheTab: React.FC<CacheTabProps> = ({ onKotorChange }) => {
           </span>
         </div>
 
-        <div className="py-3 flex items-start justify-between gap-4">
+        {/* Neon ronde 1 PR #75 (temuan 2 + UI 3): baris menumpuk di
+            ponsel (flex-col) agar kolom kanan petunjuk/galat mendapat
+            lebar penuh panel — sebelumnya terjepit 84px di 390px. */}
+        <div className="py-3 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2 sm:gap-4">
           <div className="flex-1">
             <span className="text-[11px] font-medium uppercase tracking-wider text-text-muted block">Durasi Simpan (TTL)</span>
-            <div className="flex items-center gap-1.5 mt-1">
+            {/* Neon ronde 1 PR #75 (temuan 2 + UI 1–2): baris kontrol
+                items-start + "menit" setinggi input, agar "menit" dan
+                tombol Simpan TTL tidak bergeser ke bawah saat galat
+                per-field tampil di bawah input. */}
+            <div className="flex items-start gap-1.5 mt-1">
               {/* B-1782: kolom TTL memakai komponen bersama InputBilangan
                   (inputMode="numeric" + galat per-field + validitas
                   FE-21) — menggantikan <input type="number"> mentah.
-                  Pembungkus w-36 memberi ruang satu baris bagi pesan
-                  galat per-field di bawah kolom (tanpa pembungkus,
-                  pesan terjepit selebar kolom w-20 dan membungkus
-                  4–5 baris). */}
-              <div className="w-36 shrink-0">
+                  Pembungkus selebar input (w-28 = 112px, sama dengan
+                  input): pesan galat per-field muat satu baris untuk
+                  "Nilai maksimal 1440." (dua baris untuk pesan kosong),
+                  dan tidak ada celah ke "menit" — Neon ronde 1 mengukur
+                  celah 70px pada pembungkus w-36 yang lebih lebar dari
+                  input w-20 sebelumnya. */}
+              <div className="w-28 shrink-0">
                 <InputBilangan
+                  key={muatRev}
                   id="cache-ttl-minutes"
                   ariaLabel="Durasi simpan cache dalam menit"
                   value={ttlMenit}
@@ -412,10 +436,10 @@ export const CacheTab: React.FC<CacheTabProps> = ({ onKotorChange }) => {
                   max={TTL_MAKS_MENIT}
                   ariaInvalidTambahan={ttlGalat !== null}
                   ariaDescribedByTambahan={ttlGalat ? 'cache-ttl-galat' : undefined}
-                  className="w-20 bg-bg-base border border-border/80 rounded px-1.5 py-0.5 min-h-[44px] sm:min-h-[38px] text-xs text-text-primary font-mono focus:border-accent focus:outline-none"
+                  className="w-28 bg-bg-base border border-border/80 rounded px-1.5 py-0.5 min-h-[44px] sm:min-h-[38px] text-xs text-text-primary font-mono focus:border-accent focus:outline-none"
                 />
               </div>
-              <span className="text-xs text-text-secondary">menit</span>
+              <span className="text-xs text-text-secondary h-[44px] sm:h-[38px] inline-flex items-center">menit</span>
               <Tooltip content="Simpan TTL" position="left">
                 <button
                   type="button"

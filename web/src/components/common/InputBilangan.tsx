@@ -136,9 +136,22 @@ export const InputBilangan: React.FC<InputBilanganProps> = ({
 
   return (
     <div>
+      {/* B-1843: type="text" + inputMode="numeric" — BUKAN type="number"
+          native. Type number punya dua cacat yang mengkhianati validasi
+          komponen ini: (1) browser membersihkan teks ketikan menjadi ''
+          untuk 'e'/'.'/'12e3' sehingga galat yang tampil salah
+          ("tidak boleh kosong" padahal kolom terisi); (2) spinner
+          naik/turun bawaan mengubah nilai tanpa mengetik. Dengan
+          type="text", teks literal sampai ke handleChange dan pesan
+          galatnya jujur ("bilangan bulat yang sah"), sementara
+          inputMode="numeric" tetap menampilkan papan tombol angka di
+          ponsel (preseden: field tanggal/jam di Client.tsx). Atribut
+          min/max native dicabut — tidak berlaku pada type="text";
+          rentang tetap ditegakkan pemeriksaan JS di atas dengan pesan
+          "Nilai minimal/maksimal …". */}
       <input
         id={idEfektif}
-        type="number"
+        type="text"
         inputMode="numeric"
         aria-label={ariaLabel}
         aria-invalid={galat !== null || !!ariaInvalidTambahan}
@@ -147,8 +160,6 @@ export const InputBilangan: React.FC<InputBilanganProps> = ({
             .filter(Boolean)
             .join(' ') || undefined
         }
-        min={min}
-        max={max}
         value={teks}
         onChange={handleChange}
         disabled={disabled}

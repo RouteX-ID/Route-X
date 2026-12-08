@@ -213,7 +213,8 @@ describe('SettingsTab — ganti provider mereset validitas (Neon R1 #63)', () =>
     );
     const bobotB = screen.getByLabelText('Bobot Penyeimbang Beban');
     expect(bobotB).not.toHaveAttribute('aria-invalid', 'true');
-    expect(bobotB).toHaveValue(100);
+    // B-1843: InputBilangan kini type="text", nilai dibaca string.
+    expect(bobotB).toHaveValue('100');
     fireEvent.click(screen.getByRole('button', { name: /Simpan Konfigurasi/ }));
     await waitFor(() =>
       expect(update).toHaveBeenCalledWith('prov-2', expect.objectContaining({ weight: 100 }))
