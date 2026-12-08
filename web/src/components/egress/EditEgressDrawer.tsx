@@ -159,7 +159,7 @@ export const EditEgressDrawer: React.FC<EditEgressDrawerProps> = ({
             }}
             aria-invalid={galatNama ? true : undefined}
             aria-describedby={galatNama ? 'edit-egress-name-galat' : undefined}
-            className="w-full px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-text-primary focus:outline-none focus:border-accent"
+            className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary focus:outline-none focus:border-accent"
           />
           {galatNama && (
             <GalatField id="edit-egress-name-galat" className="text-[11px] text-status-error mt-1.5">
@@ -175,7 +175,7 @@ export const EditEgressDrawer: React.FC<EditEgressDrawerProps> = ({
             placeholder="Catatan bebas untuk pool ini (opsional)"
             value={editForm.description}
             onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
-            className="w-full px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-text-primary focus:outline-none focus:border-accent"
+            className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary focus:outline-none focus:border-accent"
           />
         </div>
         <Select
@@ -220,7 +220,7 @@ export const EditEgressDrawer: React.FC<EditEgressDrawerProps> = ({
             placeholder="Kosongkan bila tidak diubah"
             value={editForm.proxy_url}
             onChange={(e) => setEditForm({ ...editForm, proxy_url: e.target.value })}
-            className="w-full px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono placeholder:text-text-muted focus:outline-none focus:border-accent"
+            className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono placeholder:text-text-muted focus:outline-none focus:border-accent"
           />
         </div>
         <div>
@@ -231,7 +231,7 @@ export const EditEgressDrawer: React.FC<EditEgressDrawerProps> = ({
             placeholder="auto"
             value={editForm.region}
             onChange={(e) => setEditForm({ ...editForm, region: e.target.value })}
-            className="w-full px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-text-primary focus:outline-none focus:border-accent"
+            className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary focus:outline-none focus:border-accent"
           />
         </div>
         <div className="pt-2">

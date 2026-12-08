@@ -500,6 +500,17 @@ describe('Settings — galat inline CreateSettingModal (B-947)', () => {
 // memuat konfigurasi cloudflare, melepas domain, lalu memastikan
 // mode kembali ke Let's Encrypt sesudah muat ulang.
 describe('Settings — reset inputMode sesudah domain dilepas (FE-32, PR-F6)', () => {
+  // Temuan Neon ronde 1: blok ini berada di luar beforeEach blok
+  // describe saudara — mock domain.get wajib disetel ulang di sini
+  // agar tidak tertinggal mengembalikan CONFIG_KOSONG bagi blok
+  // uji lain (dan agar urutan acak tidak mengubah hasil).
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(api.system.settings).mockResolvedValue({ items: [...MOCK_SETTINGS] });
+    vi.mocked(api.system.domain.get).mockResolvedValue({ ...MOCK_DOMAIN_CONFIG });
+    vi.mocked(api.system.backup.status).mockResolvedValue({ ...MOCK_BACKUP_STATUS });
+  });
+
   it('lepas domain mereset mode SSL ke letsencrypt, bukan macet di cloudflare', async () => {
     const CONFIG_KOSONG: DomainConfig = {
       domain: '',
@@ -512,7 +523,7 @@ describe('Settings — reset inputMode sesudah domain dilepas (FE-32, PR-F6)', (
     };
     vi.mocked(api.system.domain.get)
       .mockResolvedValueOnce({ ...MOCK_DOMAIN_CONFIG, mode: 'cloudflare' })
-      .mockResolvedValue({ ...CONFIG_KOSONG });
+      .mockResolvedValueOnce({ ...CONFIG_KOSONG });
     render(
       <QueryClientProvider client={new QueryClient()}>
         <Settings />

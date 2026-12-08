@@ -202,7 +202,7 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
   };
 
   const inputKelas =
-    'w-full px-2.5 py-1.5 text-xs bg-bg-surface-2 border border-border rounded-lg text-text-primary font-mono placeholder:text-text-muted outline-none focus:border-accent';
+    'w-full px-2.5 py-1.5 min-h-[44px] sm:min-h-[38px] text-xs bg-bg-surface-2 border border-border rounded-lg text-text-primary font-mono placeholder:text-text-muted outline-none focus:border-accent';
 
   return (
     <Drawer

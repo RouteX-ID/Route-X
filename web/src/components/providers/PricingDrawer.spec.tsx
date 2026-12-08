@@ -331,11 +331,18 @@ describe('PricingDrawer — normalisasi koma desimal (FE-19, PR-F6)', () => {
     fireEvent.change(screen.getByLabelText(/Output \(USD/), {
       target: { value: '1,5' },
     });
+    // Temuan Neon ronde 1: kolom Input cache adalah pemicu langsung
+    // FE-19 (placeholder "mis. 0,25") dan memakai cabang kondisional
+    // tersendiri — wajib ikut diisi berkoma dan dinormalisasi.
+    fireEvent.change(screen.getByLabelText(/Input cache/), {
+      target: { value: '0,25' },
+    });
     fireEvent.click(screen.getByRole('button', { name: /Pasang harga/ }));
     await waitFor(() => expect(mockSetPrice).toHaveBeenCalledTimes(1));
     expect(mockSetPrice).toHaveBeenCalledWith('pm-1', {
       input_per_1m_usd: '0.25',
       output_per_1m_usd: '1.5',
+      cached_input_per_1m_usd: '0.25',
     });
   });
 
@@ -345,5 +352,18 @@ describe('PricingDrawer — normalisasi koma desimal (FE-19, PR-F6)', () => {
     expect(normalisasiDesimal('0.25')).toBe('0.25');
     expect(normalisasiDesimal('1.000,25')).toBe('1.000,25');
     expect(normalisasiDesimal('0,2,5')).toBe('0,2,5');
+  });
+
+  // Temuan UI Neon ronde 1: ketiga input harga terukur 30px desktop /
+  // 35,3px ponsel — di bawah lantai formulir 44px ponsel / 38px
+  // desktop (standar tata letak baris 12). Lantai kini di inputKelas.
+  it('ketiga input harga memenuhi lantai formulir 44px ponsel / 38px desktop', async () => {
+    renderDrawer();
+    await screen.findByText(/platform\.claude\.com/);
+    for (const label of [/Input \(USD/, /Output \(USD/, /Input cache/]) {
+      const input = screen.getByLabelText(label) as HTMLInputElement;
+      expect(input.classList.contains('min-h-[44px]')).toBe(true);
+      expect(input.classList.contains('sm:min-h-[38px]')).toBe(true);
+    }
   });
 });

@@ -89,4 +89,22 @@ describe('EditEgressDrawer — region NULL tidak tertimpa "auto" (FE-33, PR-F6)'
       expect.objectContaining({ region: '' }),
     );
   });
+
+  // Temuan UI Neon ronde 1 ([PERLU VERIFIKASI] live, terkonfirmasi
+  // dari kode): keempat input hanya `px-3 py-2` tanpa lantai tinggi
+  // — di bawah lantai formulir 44px ponsel / 38px desktop, berbeda
+  // dari CreateEgressDrawer yang patuh. Lantai kini di tiap input.
+  it('keempat input memenuhi lantai formulir 44px ponsel / 38px desktop', () => {
+    render(<EditEgressDrawer pool={POOL} isOpen onClose={vi.fn()} onSuccess={vi.fn()} />);
+    for (const label of [
+      /Nama Pool/,
+      /Deskripsi/,
+      /Ganti Proxy URL/,
+      /Wilayah \(Region\)/,
+    ]) {
+      const input = screen.getByLabelText(label) as HTMLInputElement;
+      expect(input.classList.contains('min-h-[44px]')).toBe(true);
+      expect(input.classList.contains('sm:min-h-[38px]')).toBe(true);
+    }
+  });
 });
