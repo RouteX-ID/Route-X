@@ -406,7 +406,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                   }
                 }}
                 aria-disabled={poolsTerkunci || presetSedangDipilih || undefined}
-                className={`px-2.5 py-2 min-h-[44px] rounded-lg border transition-all flex items-center justify-between gap-2 focus:outline-none focus-visible:ring-1 focus-visible:ring-accent ${
+                className={`p-3 min-h-[44px] rounded-lg border transition-all flex items-center justify-between gap-2 focus:outline-none focus-visible:ring-1 focus-visible:ring-accent ${
                   poolsTerkunci
                     ? 'cursor-not-allowed'
                     : 'cursor-pointer'

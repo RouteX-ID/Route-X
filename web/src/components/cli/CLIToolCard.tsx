@@ -385,7 +385,7 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
                     }
                     value={config.apiKey}
                     onChange={(e) => onApiKeyChange(tool.id, e.target.value)}
-                    className="w-full bg-bg-surface-2 border border-border rounded px-2.5 py-1 min-h-[28px] text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none font-mono pr-8"
+                    className="w-full bg-bg-surface-2 border border-border rounded px-2.5 py-1 min-h-[44px] sm:min-h-[38px] text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none font-mono pr-12 sm:pr-8"
                   />
                   <button
                     type="button"

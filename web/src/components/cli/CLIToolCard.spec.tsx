@@ -234,4 +234,22 @@ describe('CLIToolCard — tombol mata kunci per-tool 44px di ponsel (B-1833)', (
     expect(kelas).not.toContain('h-7');
     expect(kelas).not.toContain('w-7');
   });
+
+  it('input kunci per-tool berlantai 44px/38px + pr-12 ponsel agar teks tak masuk bawah tombol mata (Neon ronde 1, butir 1–2)', () => {
+    renderKartu();
+    fireEvent.click(screen.getByRole('button', { name: 'Buka konfigurasi target' }));
+    const input = screen.getByLabelText(/Kunci API Khusus:/);
+    const kelas = input.className.split(/\s+/);
+    // Kontrol formulir: 44px ponsel / 38px desktop (Standar Tata Letak
+    // baris 12) — selaras input kunci global; tombol mata 44px tidak
+    // lagi meluap keluar kotak input.
+    expect(kelas).toContain('min-h-[44px]');
+    expect(kelas).toContain('sm:min-h-[38px]');
+    expect(kelas).not.toContain('min-h-[28px]');
+    // pr-12 (48px) ponsel menampung tombol 44px + right 1px = 45px;
+    // desktop kembali pr-8 (32px) untuk tombol 28px.
+    expect(kelas).toContain('pr-12');
+    expect(kelas).toContain('sm:pr-8');
+    expect(kelas).not.toContain('pr-8');
+  });
 });

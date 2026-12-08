@@ -71,7 +71,7 @@ export const CLIApiKeyToolbar: React.FC<CLIApiKeyToolbarProps> = ({
               placeholder="sk_..."
               value={userApiKey}
               onChange={(e) => handleKeyChange(e.target.value.trim())}
-              className="w-full bg-bg-surface-2 border border-border rounded-md px-3 py-1.5 min-h-[44px] sm:min-h-[38px] text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none font-mono pr-8"
+              className="w-full bg-bg-surface-2 border border-border rounded-md px-3 py-1.5 min-h-[44px] sm:min-h-[38px] text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none font-mono pr-12 sm:pr-8"
             />
             <button
               type="button"

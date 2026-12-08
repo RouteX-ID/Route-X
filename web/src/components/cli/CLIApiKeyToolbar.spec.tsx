@@ -148,4 +148,17 @@ describe('CLIApiKeyToolbar — tombol mata kunci 44px di ponsel (B-1833)', () =>
     expect(kelas).not.toContain('h-7');
     expect(kelas).not.toContain('w-7');
   });
+
+  it('input kunci global ber-padding kanan pr-12 ponsel agar teks tak masuk bawah tombol mata (Neon ronde 1, butir 2)', () => {
+    renderToolbar();
+    const input = screen.getByLabelText('Kunci API Route-X untuk CLI');
+    const kelas = input.className.split(/\s+/);
+    // Input sudah 44px/38px (B-1743); pr-12 (48px) ponsel menampung
+    // tombol 44px + right 1px = 45px; desktop kembali pr-8 (32px).
+    expect(kelas).toContain('min-h-[44px]');
+    expect(kelas).toContain('sm:min-h-[38px]');
+    expect(kelas).toContain('pr-12');
+    expect(kelas).toContain('sm:pr-8');
+    expect(kelas).not.toContain('pr-8');
+  });
 });

@@ -23,7 +23,11 @@ describe('B-1667: lantai padat 28px pada kontrol bernama', () => {
     // dicabut dari sini; penguncinya kini di b1673-paket-demo.spec.
     expect(s).toContain('gap-1 min-h-[28px] text-[11px] text-text-muted');
     expect(s.match(/min-h-\[28px\] rounded font-medium/g)).toHaveLength(3);
-    expect(s).toContain('py-1 min-h-[28px] text-xs text-text-primary');
+    // B-1833 (8 Des 2026, disposisi Neon ronde 1 PR #77): input kunci
+    // per-tool naik dari lantai 28px ke 44px ponsel / 38px desktop
+    // (kontrol formulir, Standar Tata Letak baris 12) agar tombol mata
+    // 44px tidak meluap keluar kotak input.
+    expect(s).toContain('py-1 min-h-[44px] sm:min-h-[38px] text-xs text-text-primary');
     // Blok pratinjau Alur Kaskade adalah teks penjelasan UI → 11px.
     expect(s).toContain('border-border text-[11px] font-mono space-y-1');
   });

@@ -250,4 +250,17 @@ describe('SettingsTab — padding kartu Direct + kotak bahaya p-3 (B-1836)', () 
     expect(kelas).not.toContain('px-2.5');
     expect(kelas).not.toContain('py-2');
   });
+
+  it('ubin pool egress saudara ikut p-3 agar satu grid seragam (Neon ronde 1, butir 3)', () => {
+    render(<SettingsTab {...propsDasar()} />);
+    // propsDasar membawa 2 pool (Pool Jakarta terpilih, Pool Singapura).
+    for (const nama of ['Pool Jakarta', 'Pool Singapura']) {
+      const ubin = screen.getByRole('button', { name: new RegExp(nama) });
+      const kelas = ubin.className.split(/\s+/);
+      expect(kelas).toContain('p-3');
+      expect(kelas).not.toContain('px-2.5');
+      expect(kelas).not.toContain('py-2');
+      expect(kelas).toContain('min-h-[44px]');
+    }
+  });
 });
