@@ -704,7 +704,7 @@ export const UsersPage: React.FC = () => {
                   >
                     Nonaktifkan
                   </Button>
-                ) : (
+                ) : u.status === 'disabled' ? (
                   <Button
                     variant="secondary"
                     size="sm"
@@ -715,7 +715,7 @@ export const UsersPage: React.FC = () => {
                   >
                     Aktifkan
                   </Button>
-                )}
+                ) : null}
                 <Button
                   variant="secondary"
                   size="sm"

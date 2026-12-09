@@ -108,4 +108,39 @@ describe('FE-35 — Muat Lebih Banyak mengikuti filter terapan, bukan draf', () 
     });
     expect((await screen.findAllByText(/tiga@routex\.local/)).length).toBeGreaterThan(0);
   });
+
+  it('terapan baru GAGAL dimuat: Muat Lebih Banyak tetap memakai konteks halaman tampil (filter + cursor lama)', async () => {
+    mockAuditLogs
+      .mockResolvedValueOnce({ items: [ENTRI_AWAL], next_cursor: 'kursor-2' })
+      .mockRejectedValueOnce(new Error('jaringan putus'))
+      .mockResolvedValueOnce({ items: [ENTRI_LANJUTAN], next_cursor: undefined });
+
+    renderHalaman();
+    expect((await screen.findAllByText(/satu@routex\.local/)).length).toBeGreaterThan(0);
+
+    // Terapkan filter baru — muatannya gagal; daftar + cursor lama
+    // tetap tampil di balik pesan galat.
+    fireEvent.change(screen.getByPlaceholderText('Contoh: provider.create'), {
+      target: { value: 'user.delete' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Terapkan Filter/ }));
+    await waitFor(() => expect(mockAuditLogs).toHaveBeenCalledTimes(2));
+    expect(mockAuditLogs).toHaveBeenLastCalledWith({
+      limit: '25',
+      window: '24h',
+      action: 'user.delete',
+    });
+
+    // Muat Lebih Banyak dari daftar lama: wajib cursor lama + TANPA
+    // filter baru yang gagal itu (konteks halaman tampil), bukan
+    // filterTerapan yang sudah berganti.
+    fireEvent.click(screen.getByRole('button', { name: /Muat Lebih Banyak/ }));
+    await waitFor(() => expect(mockAuditLogs).toHaveBeenCalledTimes(3));
+    expect(mockAuditLogs).toHaveBeenLastCalledWith({
+      limit: '25',
+      window: '24h',
+      cursor: 'kursor-2',
+    });
+    expect((await screen.findAllByText(/tiga@routex\.local/)).length).toBeGreaterThan(0);
+  });
 });

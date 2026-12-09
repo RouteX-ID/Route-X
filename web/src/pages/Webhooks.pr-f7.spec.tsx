@@ -101,7 +101,33 @@ describe('FE-31 — badge abandoned bervarian error, bukan warn', () => {
     expect(badge.className).not.toContain('text-amber-400');
   });
 
-  it('kontrol: badge delivered tetap emerald dan pending tetap amber', async () => {
+  it('badge modal Detail Pengiriman untuk abandoned juga rose (varian kedua yang diubah PR ini)', async () => {
+    const d = buatDelivery({ id: 9, status: 'abandoned' });
+    await renderDanBuka(d);
+    await bukaDetail(d);
+    // Tunggu isi modal selesai dimuat (badge modal hanya lahir
+    // sesudah detail tiba), lalu hitung kedua badge.
+    expect(
+      await screen.findByText('Ditinggalkan — server tidak menyertakan pesan galat.'),
+    ).toBeInTheDocument();
+    // Dua badge 'Ditinggalkan' tampil bersamaan: daftar + modal
+    // detail — keduanya wajib rose.
+    const badges = screen.getAllByText('Ditinggalkan');
+    expect(badges.length).toBe(2);
+    for (const b of badges) {
+      expect(b.className).toContain('text-rose-400');
+      expect(b.className).not.toContain('text-amber-400');
+    }
+  });
+
+  it('kontrol: badge delivered tetap emerald', async () => {
+    const d = buatDelivery({ id: 10, status: 'delivered' });
+    await renderDanBuka(d);
+    const badge = screen.getByText('Terkirim');
+    expect(badge.className).toContain('text-emerald-400');
+  });
+
+  it('kontrol: badge pending tetap amber', async () => {
     const d = buatDelivery({ id: 8, status: 'pending' });
     await renderDanBuka(d);
     const badge = screen.getByText('Menunggu');

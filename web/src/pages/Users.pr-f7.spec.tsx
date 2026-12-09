@@ -111,6 +111,12 @@ describe('FE-27 — tombol Aktifkan hanya untuk akun disabled', () => {
     expect(baris.getByRole('button', { name: 'Buka Kunci' })).toBeInTheDocument();
     expect(baris.queryByRole('button', { name: 'Aktifkan' })).toBeNull();
     expect(baris.queryByRole('button', { name: 'Nonaktifkan' })).toBeNull();
+    // Kartu mobile (blok sm:hidden) untuk akun terkunci juga tidak
+    // boleh menampilkan Aktifkan — total tombol Aktifkan di halaman
+    // tepat 2, keduanya milik akun disabled (tabel desktop + kartu
+    // mobile). Kode lama menghasilkan 3 (kartu mobile terkunci ikut
+    // merender Aktifkan semu).
+    expect(screen.getAllByRole('button', { name: 'Aktifkan' })).toHaveLength(2);
   });
 
   it('akun disabled: Aktifkan tampil; akun active: Nonaktifkan tampil', async () => {
@@ -121,6 +127,9 @@ describe('FE-27 — tombol Aktifkan hanya untuk akun disabled', () => {
     const barisAktif = barisPengguna(AKTIF.email);
     expect(barisAktif.getByRole('button', { name: 'Nonaktifkan' })).toBeInTheDocument();
     expect(barisAktif.queryByRole('button', { name: 'Aktifkan' })).toBeNull();
+    // Aktifkan akun disabled tampil di dua permukaan: tabel desktop
+    // + kartu mobile.
+    expect(screen.getAllByRole('button', { name: 'Aktifkan' })).toHaveLength(2);
   });
 });
 

@@ -108,4 +108,11 @@ describe('RequestFilterBar — tombol X meneruskan kata kunci eksplisit (FE-34)'
     fireEvent.keyDown(screen.getByPlaceholderText('Cari permintaan…'), { key: 'Enter' });
     expect(onSearchSubmit).toHaveBeenCalledWith();
   });
+
+  it('target sentuh tombol X memenuhi lantai 28px permukaan data padat (standar baris 12 kelas c)', () => {
+    render(<RequestFilterBar {...propsDasar} search="gpt" onSearchChange={vi.fn()} />);
+    const tombol = screen.getByRole('button', { name: 'Hapus kata kunci pencarian' });
+    expect(tombol.className).toContain('min-w-[28px]');
+    expect(tombol.className).toContain('min-h-[28px]');
+  });
 });

@@ -57,6 +57,18 @@ export const AuditLogs: React.FC = () => {
   // input; tanpa pemisahan ini "Muat Lebih Banyak" mencampur draf
   // belum diterapkan dengan nextCursor milik filter lama.
   const [filterTerapan, setFilterTerapan] = useState({ aksi: '', jenisSumberDaya: '', aktor: '' });
+  // Konteks halaman yang SEDANG tampil: snapshot filter + jendela dari
+  // muatan pertama yang SUKSES terakhir. "Muat Lebih Banyak" wajib
+  // memakai snapshot ini — bukan filterTerapan — karena filterTerapan
+  // sudah berganti begitu Terapkan ditekan, walau muatannya gagal;
+  // mencampur nextCursor lama dengan filter baru mengotori daftar
+  // (tinjauan Neon PR #80).
+  const [konteksHalaman, setKonteksHalaman] = useState<{ aksi: string; jenisSumberDaya: string; aktor: string; jendela: JendelaAudit }>({
+    aksi: '',
+    jenisSumberDaya: '',
+    aktor: '',
+    jendela: '24h',
+  });
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -65,7 +77,7 @@ export const AuditLogs: React.FC = () => {
   // Penjaga race daftar: abaikan respons basi bila filter sudah berganti.
   const listReqRef = useRef(0);
 
-  const loadEntries = async (cursor?: string, filter = filterTerapan) => {
+  const loadEntries = async (cursor?: string, filter = filterTerapan, jendelaPakai = jendela) => {
     const reqId = ++listReqRef.current;
     if (cursor) setIsLoadingMore(true);
     else setIsLoading(true);
@@ -77,8 +89,8 @@ export const AuditLogs: React.FC = () => {
       // Endpoint sudah menghormati parameter limit.
       params.limit = '25';
       if (cursor) params.cursor = cursor;
-      if (jendela === 'semua') params.from = AWAL_SEMUA_WAKTU;
-      else params.window = jendela;
+      if (jendelaPakai === 'semua') params.from = AWAL_SEMUA_WAKTU;
+      else params.window = jendelaPakai;
       if (filter.aksi.trim()) params.action = filter.aksi.trim();
       if (filter.jenisSumberDaya.trim()) params.resource_type = filter.jenisSumberDaya.trim();
       if (filter.aktor.trim()) params.actor_user_id = filter.aktor.trim();
@@ -89,6 +101,9 @@ export const AuditLogs: React.FC = () => {
         setEntries((prev) => [...prev, ...(res.items || [])]);
       } else {
         setEntries(res.items || []);
+        // Daftar + cursor baru kini milik konteks ini — catat sebagai
+        // konteks halaman tampil untuk muatan lanjutan berikutnya.
+        setKonteksHalaman({ ...filter, jendela: jendelaPakai });
       }
       setNextCursor(res.next_cursor);
       setLoadError(null);
@@ -334,7 +349,17 @@ export const AuditLogs: React.FC = () => {
               <Button
                 variant="secondary"
                 size="sm"
-                onClick={() => void loadEntries(nextCursor)}
+                onClick={() =>
+                  void loadEntries(
+                    nextCursor,
+                    {
+                      aksi: konteksHalaman.aksi,
+                      jenisSumberDaya: konteksHalaman.jenisSumberDaya,
+                      aktor: konteksHalaman.aktor,
+                    },
+                    konteksHalaman.jendela,
+                  )
+                }
                 isLoading={isLoadingMore}
               >
                 Muat Lebih Banyak…

@@ -112,4 +112,25 @@ describe('FE-34 — tombol X pencarian memuat tanpa kata kunci lama', () => {
     await new Promise((r) => setTimeout(r, 900));
     expect(mockListFn).toHaveBeenCalledTimes(1);
   }, 15000);
+
+  it('ketik lalu Enter sebelum 400ms: timer debounce yang sudah terjadwal dibatalkan, tepat satu muatan', async () => {
+    render(<Requests />);
+
+    await waitFor(() => expect(mockListFn).toHaveBeenCalledTimes(1));
+    mockListFn.mockClear();
+
+    // Ketik 'gpt' lalu langsung Enter — submit eksplisit harus
+    // membatalkan timer debounce yang telanjur terjadwal; bila tidak,
+    // timer menembak muatan kedua ±400ms kemudian. (Enter ditangani
+    // onKeyDown input, bukan form submit.)
+    const input = screen.getByPlaceholderText('Cari permintaan…');
+    fireEvent.change(input, { target: { value: 'gpt' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+
+    await waitFor(() => expect(mockListFn).toHaveBeenCalledTimes(1));
+    expect(mockListFn.mock.calls[0][0]).toHaveProperty('search', 'gpt');
+
+    await new Promise((r) => setTimeout(r, 900));
+    expect(mockListFn).toHaveBeenCalledTimes(1);
+  }, 15000);
 });

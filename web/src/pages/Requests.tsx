@@ -96,6 +96,10 @@ export const Requests: React.FC = () => {
   // pencarian melewati kata kunci yang sama agar submit eksplisit
   // (Enter / tombol X) tidak memicu muatan kedua.
   const pencarianTerakhirRef = useRef('');
+  // Handle timer debounce aktif — muatan eksplisit (Enter, tombol X,
+  // Setel Ulang, ganti filter) membatalkannya agar timer yang sudah
+  // terjadwal tidak menembak muatan kedua (tinjauan Neon PR #80).
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Debounce pencarian: mengetik tidak langsung menembak API, tunggu 400ms diam.
   const searchFirstRef = useRef(true);
@@ -107,13 +111,28 @@ export const Requests: React.FC = () => {
     // FE-34: kata kunci yang baru dimuat lewat submit eksplisit tidak
     // dimuat ulang oleh debounce.
     if (search === pencarianTerakhirRef.current) return;
-    const timer = setTimeout(() => {
+    debounceRef.current = setTimeout(() => {
+      debounceRef.current = null;
+      // Cek ulang saat menembak: submit eksplisit bisa saja sudah
+      // memuat kata kunci ini selama timer menunggu.
+      if (search === pencarianTerakhirRef.current) return;
       void loadRequests();
     }, 400);
-    return () => clearTimeout(timer);
+    return () => {
+      if (debounceRef.current) {
+        clearTimeout(debounceRef.current);
+        debounceRef.current = null;
+      }
+    };
   }, [search]);
 
   const loadRequests = async (cursor?: string, silent = false, kataKunci?: string) => {
+    // Muatan segar eksplisit membatalkan debounce yang masih menunggu —
+    // kata kuncinya sudah (atau sedang) dimuat oleh panggilan ini.
+    if (!cursor && !silent && debounceRef.current) {
+      clearTimeout(debounceRef.current);
+      debounceRef.current = null;
+    }
     const reqId = ++listReqRef.current;
     if (!silent) setIsLoading(true);
     try {
