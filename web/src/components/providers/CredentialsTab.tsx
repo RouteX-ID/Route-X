@@ -754,7 +754,11 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                     onClick={() => setShowNewKeySecret(!showNewKeySecret)}
                     aria-pressed={showNewKeySecret}
                     aria-label={showNewKeySecret ? "Sembunyikan kunci API" : "Tampilkan kunci API"}
-                    className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center justify-center min-w-[28px] min-h-[28px] rounded-md text-text-muted hover:text-white"
+                    // B-1862: samakan ke pola keluarga B-1833 (44px ponsel /
+                    // 28px desktop). Input sudah pr-9: ikon 14px terpusat
+                    // menempati 19–33px dari tepi kanan, teks mulai 36px —
+                    // teks tidak masuk ke bawah ikon.
+                    className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7 rounded-md text-text-muted hover:text-white"
                   >
                     {showNewKeySecret ? <EyeOff className="w-3.5 h-3.5" aria-hidden="true" /> : <Eye className="w-3.5 h-3.5" aria-hidden="true" />}
                   </button>

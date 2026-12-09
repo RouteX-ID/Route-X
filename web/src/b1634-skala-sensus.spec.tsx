@@ -59,8 +59,13 @@ describe('B-1634 skala mobile hasil sensus', () => {
     expect(src).not.toContain('h-10 px-3.5 bg-bg-surface-1/40');
   });
 
-  it('S-05: tombol label aksi audit mobile punya kawasan sentuh 28px', () => {
+  it('S-05: tombol label aksi audit mobile punya kawasan sentuh 44px (B-1863)', () => {
+    // B-1863 (9 Des 2026): kawasan sentuh vertikal kartu ponsel naik
+    // dari 28px ke 44px; kompensasi margin negatif ikut membesar
+    // (-my-1.5 → -my-3.5) agar ritme kartu tetap 16px. Instans
+    // tabel desktop (min-h-[28px]) sengaja tidak diubah (DS-10).
     const src = baca('pages/AuditLogs.tsx');
-    expect(src).toContain('py-1.5 -my-1.5');
+    expect(src).toContain('py-1.5 -my-3.5 min-h-[44px]');
+    expect(src).not.toContain('py-1.5 -my-1.5 min-h-[28px]');
   });
 });

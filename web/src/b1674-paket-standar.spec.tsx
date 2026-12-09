@@ -145,7 +145,10 @@ describe('B-1674: padding blok luar-grid pada permukaan bernama', () => {
     expect(s).not.toContain('w-full px-3 py-2 bg-bg-surface-2 border border-border rounded-nav');
     expect(s).toContain('w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav');
     expect(s).toContain('w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface border border-border rounded-nav');
-    expect(s).toContain('w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] pr-10 bg-bg-surface border border-border rounded-lg');
+    // B-1862 (9 Des 2026): input kunci cepat naik ke pr-14 ponsel /
+    // pr-10 desktop — tombol mata 44px + right-3 butuh 56px agar
+    // ikon 16px tidak menutupi 2px tepi kanan teks (pr-10 lama).
+    expect(s).toContain('w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] pr-14 sm:pr-10 bg-bg-surface border border-border rounded-lg');
     // Putaran 4: tab auth simetris py-1; wadah Base URL hanya melebar di sm+.
     expect(s).not.toContain('pb-1 font-medium');
     expect(s).toContain('<div className="sm:col-span-2">');

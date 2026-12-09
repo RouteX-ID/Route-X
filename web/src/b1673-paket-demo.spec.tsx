@@ -217,7 +217,11 @@ describe('B-1673: standar terukur (fon >= 11px, sentuh >= 28px, palet)', () => {
   });
 
   it('target sentuh bernama berlantai 28px', () => {
-    expect(baca('pages/Users.tsx')).toContain('min-w-[28px] min-h-[28px] inline-flex items-center justify-center');
+    // B-1864 (9 Des 2026): kedua tombol mata Users naik ke pola
+    // keluarga B-1833 (44px ponsel / 28px desktop); baris ini
+    // mengunci pola baru, bukan 28px lama.
+    expect(baca('pages/Users.tsx')).toContain('min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7 inline-flex items-center justify-center');
+    expect(baca('pages/Users.tsx')).not.toContain('min-w-[28px] min-h-[28px] inline-flex items-center justify-center');
     expect(baca('pages/Webhooks.tsx')).toContain('min-h-[28px] py-1');
     expect(baca('components/egress/CloudProvisionDrawer.tsx')).toContain(
       'min-w-[28px] min-h-[28px] inline-flex items-center justify-center',

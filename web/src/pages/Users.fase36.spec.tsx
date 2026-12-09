@@ -205,3 +205,43 @@ describe('UsersPage — istilah kata sandi & header Peran (B-882, B-888)', () =>
     expect(screen.queryByText(/password/i)).not.toBeInTheDocument();
   });
 });
+
+// B-1864: tombol mata "Lihat kata sandi" panel Setel Ulang Kata Sandi
+// Paksa di drawer Kelola disamakan ke pola keluarga B-1833 — 44px di
+// ponsel, kembali h-7 w-7 di desktop (sm:min-h-0 sm:min-w-0 sm:h-7
+// sm:w-7); posisi right-2 + padding visual ikon p-1.5 dipertahankan.
+// jsdom tidak menghitung gaya Tailwind, jadi bukti berupa kelas yang
+// dirender (preseden B-1704, B-819, B-1833).
+describe('UsersPage — tombol mata Setel Ulang 44px di ponsel (B-1864)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockList.mockResolvedValue({ items: [PENGGUNA_WAJIB_GANTI] });
+  });
+
+  it('tombol "Lihat kata sandi" punya lantai 44px di ponsel, 28px di desktop', async () => {
+    renderHalaman();
+    expect(
+      (await screen.findAllByText('wajib-ganti@routex.internal')).length,
+    ).toBeGreaterThan(0);
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Kelola' })[0]);
+    expect(await screen.findByText('Setel Ulang Kata Sandi Paksa *')).toBeInTheDocument();
+
+    const tombol = screen.getByRole('button', { name: 'Lihat kata sandi' });
+    const kelas = tombol.className.split(/\s+/);
+    expect(kelas).toContain('min-h-[44px]');
+    expect(kelas).toContain('min-w-[44px]');
+    expect(kelas).toContain('sm:min-h-0');
+    expect(kelas).toContain('sm:min-w-0');
+    expect(kelas).toContain('sm:h-7');
+    expect(kelas).toContain('sm:w-7');
+    // Tidak ada lagi ukuran 28px tanpa prefiks (keadaan lama).
+    expect(kelas).not.toContain('min-h-[28px]');
+    expect(kelas).not.toContain('min-w-[28px]');
+    // Posisi + padding visual ikon dipertahankan.
+    expect(kelas).toContain('right-2');
+    expect(kelas).toContain('p-1.5');
+    expect(kelas).toContain('top-1/2');
+    expect(kelas).toContain('-translate-y-1/2');
+  });
+});
