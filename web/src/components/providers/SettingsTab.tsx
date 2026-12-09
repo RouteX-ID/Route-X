@@ -333,7 +333,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
       )}
 
       <div>
-        <span className="block text-[11px] uppercase tracking-[0.09em] text-text-muted font-semibold mb-2">Jalur Egress Outbound</span>
+        <span className="block text-[11px] uppercase tracking-[0.09em] text-text-muted font-semibold mb-2">Jalur Egress Keluar</span>
         {/* B-1074: redaman ubin terkunci TIDAK lagi opacity-60 pada
             akar ubin — grup opacity itu ikut meredupkan lencana
             "Aktif" (putih atas aksen) ke 3,35:1. Redaman kini hanya

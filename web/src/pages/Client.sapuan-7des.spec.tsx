@@ -58,3 +58,15 @@ describe('Client — sapuan backlog 7 Des 2026', () => {
     expect(SUMBER).toContain("? 'Total'");
   });
 });
+
+describe('Client — migrasi input angka ubah (B-1846)', () => {
+  it('B-1846: tujuh batas ubah memakai type="text" + inputMode="numeric", bukan type="number"', () => {
+    expect(SUMBER).toContain('inputMode="numeric"');
+    expect(SUMBER).not.toContain('type="number"');
+  });
+
+  it('B-1846: validator angka() menolak pecahan dan notasi ilmiah (pola B-1843)', () => {
+    expect(SUMBER).toContain("!/^\\d+$/.test(kini)");
+    expect(SUMBER).toContain('Number.isFinite(n)');
+  });
+});

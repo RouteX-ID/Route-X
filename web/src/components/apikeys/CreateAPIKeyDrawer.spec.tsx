@@ -18,29 +18,49 @@ vi.mock('../../context/ToastContext', () => ({
   }),
 }));
 
-// B-812: galat batas laju (RPM/TPM) adalah galat inline pasangan field —
-// pesan ber-id 'key-batas-galat' dirujuk kedua field lewat
-// aria-describedby dan keduanya ber-aria-invalid selama galat tampil.
-// B-831: judul grup Masa Berlaku bukan <label> lagi.
-describe('CreateAPIKeyDrawer (B-812/B-831)', () => {
-  it('B-812: RPM pecahan → galat terhubung ke field RPM dan TPM', async () => {
+// B-1846: RPM/TPM kini lewat InputBilangan (pola B-1843) — galat
+// pasangan 'key-batas-galat' (B-812) diganti galat per-field seketika
+// + submit ditahan saluran FE-21. Pecahan tidak lagi sampai ke
+// validasi submit: ia ditolak saat mengetik dengan pesan yang jujur.
+describe('CreateAPIKeyDrawer (B-1846)', () => {
+  it('B-1846: RPM pecahan → galat per-field seketika, submit ditahan, onSubmit tidak dipanggil', async () => {
     const onSubmit = vi.fn().mockResolvedValue(undefined);
     render(<CreateAPIKeyDrawer isOpen onClose={vi.fn()} onSubmit={onSubmit} />);
     fireEvent.change(screen.getByLabelText(/Nama Kunci Klien/), { target: { value: 'Kunci Uji' } });
     const rpm = screen.getByLabelText(/Batas Permintaan \(RPM\)/);
-    const tpm = screen.getByLabelText(/Batas Token \(TPM\)/);
     fireEvent.change(rpm, { target: { value: '1.5' } });
+    const pesan = await screen.findByText('Masukkan bilangan bulat yang sah (tanpa desimal).');
+    expect(pesan).toHaveAttribute('role', 'alert');
+    expect(rpm).toHaveAttribute('aria-invalid', 'true');
     fireEvent.click(screen.getByRole('button', { name: /Hasilkan Kunci API/ }));
-    const pesan = await screen.findByRole('alert');
-    expect(pesan.id).toBe('key-batas-galat');
-    expect(pesan.textContent).toMatch(/bilangan bulat/);
-    for (const field of [rpm, tpm]) {
-      expect(field.getAttribute('aria-invalid')).toBe('true');
-      expect(field.getAttribute('aria-describedby')).toBe('key-batas-galat');
-    }
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
+  it('B-1846: RPM/TPM sah diteruskan sebagai bilangan ke onSubmit', async () => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined);
+    render(<CreateAPIKeyDrawer isOpen onClose={vi.fn()} onSubmit={onSubmit} />);
+    fireEvent.change(screen.getByLabelText(/Nama Kunci Klien/), { target: { value: 'Kunci Uji' } });
+    fireEvent.change(screen.getByLabelText(/Batas Permintaan \(RPM\)/), { target: { value: '200' } });
+    fireEvent.change(screen.getByLabelText(/Batas Token \(TPM\)/), { target: { value: '5000' } });
+    fireEvent.click(screen.getByRole('button', { name: /Hasilkan Kunci API/ }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ rpm_limit: 200, tpm_limit: 5000 }),
+    );
+  });
+
+  it('B-1846: RPM/TPM memakai type="text" + inputMode="numeric" (pola B-1843)', () => {
+    render(<CreateAPIKeyDrawer isOpen onClose={vi.fn()} onSubmit={vi.fn().mockResolvedValue(undefined)} />);
+    for (const label of [/Batas Permintaan \(RPM\)/, /Batas Token \(TPM\)/]) {
+      const field = screen.getByLabelText(label) as HTMLInputElement;
+      expect(field.type).toBe('text');
+      expect(field.getAttribute('inputmode')).toBe('numeric');
+    }
+  });
+});
+
+// B-831: judul grup Masa Berlaku bukan <label> lagi.
+describe('CreateAPIKeyDrawer (B-831)', () => {
   it('B-831: judul grup Masa Berlaku dirender sebagai span, bukan label', () => {
     render(<CreateAPIKeyDrawer isOpen onClose={vi.fn()} onSubmit={vi.fn().mockResolvedValue(undefined)} />);
     // Q-11: parentetikal Inggris "(Expiration Badge)" dibuang dari

@@ -280,7 +280,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
               <Sparkles className="w-4 h-4 text-accent-text" /> Langkah Selanjutnya:
             </h3>
             <p>
-              Buka menu <strong>Penyedia</strong>, ubah penyedia yang Anda inginkan (misal OpenAI atau Anthropic), lalu pilih <strong>{successResult.name}</strong> pada kolom <em>Jalur Egress Outbound</em>.
+              Buka menu <strong>Penyedia</strong>, ubah penyedia yang Anda inginkan (misal OpenAI atau Anthropic), lalu pilih <strong>{successResult.name}</strong> pada kolom <em>Jalur Egress Keluar</em>.
             </p>
           </div>
 

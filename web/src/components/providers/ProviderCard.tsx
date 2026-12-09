@@ -144,18 +144,23 @@ export const ProviderCard: React.FC<ProviderCardProps> = ({
         </div>
 
         <div className="flex items-center gap-3 flex-shrink-0 ml-auto">
-          <Toggle
-            checked={p.enabled}
-            disabled={isToggling}
-            onToggle={() => void onToggle(p)}
-            title={p.enabled ? 'Nonaktifkan penyedia' : 'Aktifkan penyedia'}
-            ariaLabel={
-              p.enabled
-                ? `Nonaktifkan penyedia ${p.display_name || p.name}`
-                : `Aktifkan penyedia ${p.display_name || p.name}`
-            }
-            className={isToggling ? 'cursor-wait' : undefined}
-          />
+          {/* B-1855: area sentuh sakelar 44px di ponsel — wrapper
+              min-h-[44px] (sm:min-h-0 mengembalikan tinggi alami);
+              visual sakelar 28px tidak berubah. */}
+          <span className="flex min-h-[44px] sm:min-h-0 items-center">
+            <Toggle
+              checked={p.enabled}
+              disabled={isToggling}
+              onToggle={() => void onToggle(p)}
+              title={p.enabled ? 'Nonaktifkan penyedia' : 'Aktifkan penyedia'}
+              ariaLabel={
+                p.enabled
+                  ? `Nonaktifkan penyedia ${p.display_name || p.name}`
+                  : `Aktifkan penyedia ${p.display_name || p.name}`
+              }
+              className={isToggling ? 'cursor-wait' : undefined}
+            />
+          </span>
           {/* B-1505/B-1841: gerbang kejujuran latensi — backend kini
               menulis LatencyMS: nil bila probe tidak pernah berjalan
               (adapter gagal disiapkan), jadi 0 adalah latensi TERUKUR
@@ -179,7 +184,7 @@ export const ProviderCard: React.FC<ProviderCardProps> = ({
               type="button"
               onClick={() => void onCopyBaseUrl(p.base_url)}
               aria-label={`Salin URL Dasar penyedia ${p.display_name || p.name}`}
-              className="p-1.5 rounded-nav text-text-muted hover:text-white hover:bg-bg-surface-2 transition-colors flex-shrink-0 cursor-pointer min-h-[32px] min-w-[32px] flex items-center justify-center focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+              className="p-1.5 rounded-nav text-text-muted hover:text-white hover:bg-bg-surface-2 transition-colors flex-shrink-0 cursor-pointer min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] flex items-center justify-center focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
             >
               <Copy className="w-3.5 h-3.5" aria-hidden="true" />
             </button>

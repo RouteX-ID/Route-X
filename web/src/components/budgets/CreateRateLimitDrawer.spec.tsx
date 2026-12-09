@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { CreateRateLimitDrawer } from './CreateRateLimitDrawer';
 import type { APIKey } from '../../types';
 
@@ -181,5 +181,52 @@ describe('CreateRateLimitDrawer — panel preset mengikuti skala panel p-3 sm:p-
     const kelas = (panel as HTMLElement).className.split(/\s+/);
     expect(kelas).toContain('space-y-2');
     expect(kelas).not.toContain('space-y-2.5');
+  });
+});
+
+// B-1846: RPM/TPM/RPS kini lewat InputBilangan (pola B-1843) —
+// type="text" + inputMode="numeric" + validasi JS; ketikan tak sah
+// ("1.5") menampilkan galat per-field seketika dan menahan submit
+// lewat saluran FE-21, bukan diam-diam menjadi 0 (parseInt || 0).
+describe('CreateRateLimitDrawer — RPM/TPM/RPS InputBilangan (B-1846)', () => {
+  const renderDrawer = (onSubmit = vi.fn(async () => undefined)) => {
+    render(
+      <CreateRateLimitDrawer
+        isOpen={true}
+        onClose={vi.fn()}
+        onSubmit={onSubmit}
+        apiKeys={KUNCI_UJI}
+        initialValues={{ scope: 'global' }}
+      />,
+    );
+    return onSubmit;
+  };
+
+  it('ketiga field memakai type="text" + inputMode="numeric"', () => {
+    renderDrawer();
+    for (const label of [/Permintaan \/ Menit/, /Token \/ Menit/, /Permintaan \/ Detik/]) {
+      const field = screen.getByLabelText(label) as HTMLInputElement;
+      expect(field.type).toBe('text');
+      expect(field.getAttribute('inputmode')).toBe('numeric');
+    }
+  });
+
+  it('RPM pecahan → galat per-field, submit ditahan, onSubmit tidak dipanggil', async () => {
+    const onSubmit = renderDrawer();
+    fireEvent.change(screen.getByLabelText(/Permintaan \/ Menit/), { target: { value: '1.5' } });
+    await screen.findByText('Masukkan bilangan bulat yang sah (tanpa desimal).');
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Batas Laju/ }));
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('nilai sah diteruskan sebagai bilangan ke onSubmit', async () => {
+    const onSubmit = renderDrawer();
+    fireEvent.change(screen.getByLabelText(/Permintaan \/ Menit/), { target: { value: '120' } });
+    fireEvent.change(screen.getByLabelText(/Token \/ Menit/), { target: { value: '250000' } });
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Batas Laju/ }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ requests_per_minute: 120, tokens_per_minute: 250000 }),
+    );
   });
 });

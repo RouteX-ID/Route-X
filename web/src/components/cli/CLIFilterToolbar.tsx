@@ -142,6 +142,10 @@ export const CLIFilterToolbar: React.FC<CLIFilterToolbarProps> = ({
           <div className="flex-1">
             <Select
               variant="compact"
+              // B-1848: pemicu filter setinggi bilah pencarian 34px di
+              // baris yang sama — triggerClassName menimpa min-h-[32px]
+              // varian compact hanya untuk pemicu ini (bukan global).
+              triggerClassName="min-h-[34px]"
               value={selectedCategory}
               onChange={(val) => setSelectedCategory(val)}
               options={[

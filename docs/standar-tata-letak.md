@@ -85,6 +85,12 @@ untuk setiap batch perubahan UI.
      ≥1024px untuk subnav vertikal Pengaturan); di ponsel tetap 44px.
      Tab garis-bawah tingkat halaman bukan bagian butir ini — ia
      kontrol utama berlantai 44px di semua lebar.
+6. Varian `size="sm"` komponen `Button` di desktop (30–36px) adalah
+   perilaku standar yang diterima, BUKAN penyimpangan — lantai 44px
+   hanya berlaku di ponsel untuk kontrol utama (B-1861; konsisten
+   dengan penolakan lantai 44px desktop B-1777, keputusan Arpay
+   6 Des 2026). Butir 3 di atas mencatat angka yang sama sebagai
+   penyimpangan sadar historis; sejak B-1861 statusnya standar.
 
 Di luar butir-butir ini, tidak ada penyimpangan yang disetujui.
 

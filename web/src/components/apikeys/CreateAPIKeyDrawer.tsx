@@ -31,13 +31,15 @@ export const CreateAPIKeyDrawer: React.FC<CreateAPIKeyDrawerProps> = ({
 }) => {
   const { toast, confirmModal } = useToast();
   const [name, setName] = useState('');
-  // RPM/TPM dipegang sebagai TEKS mentah (audit3 V-FF-06): Number(teks)
-  // versi lama mengubah "1.5" menjadi float yang ditolak server dengan
-  // pesan buram, dan teks/kosong menjadi NaN/0 senyap. Kini keduanya
-  // divalidasi sebagai bilangan bulat >= 0 saat submit dengan pesan jelas.
-  const [rpmTeks, setRpmTeks] = useState('120');
-  const [tpmTeks, setTpmTeks] = useState('100000');
-  const [galatBatas, setGalatBatas] = useState<string | null>(null);
+  // B-1846: RPM/TPM kini dipegang sebagai BILANGAN lewat
+  // InputBilangan (pola B-1843/PR #75) — dulu TEKS mentah (audit3
+  // V-FF-06) yang divalidasi sebagai bilangan bulat >= 0 saat submit.
+  // InputBilangan hanya meneruskan bilangan bulat sah >= 0 ke state
+  // dan menampilkan galat per-field seketika saat mengetik; kolom
+  // tak sah menahan submit lewat saluran FE-21 (kolomTakSah, B-1805)
+  // sehingga nilai lama tidak pernah tersimpan diam-diam.
+  const [rpm, setRpm] = useState(120);
+  const [tpm, setTpm] = useState(100000);
   // B-944: nama + anggaran kini berkabel GalatField yang sama seperti
   // pasangan RPM/TPM — sebelumnya keduanya hanya toast, asimetris
   // dalam satu formulir. Toast dipertahankan (pola B-926).
@@ -83,19 +85,6 @@ export const CreateAPIKeyDrawer: React.FC<CreateAPIKeyDrawerProps> = ({
       return;
     }
     setGalatNama(null);
-    // Validasi batas laju (V-FF-06): hanya bilangan bulat >= 0. Pecahan
-    // seperti 1.5 dulu terkirim sebagai float dan ditolak server; kini
-    // berhenti di sini dengan penjelasan.
-    const rpmBersih = rpmTeks.trim();
-    const tpmBersih = tpmTeks.trim();
-    if (!/^\d+$/.test(rpmBersih) || !/^\d+$/.test(tpmBersih)) {
-      const pesan =
-        'Batas RPM dan TPM harus bilangan bulat 0 atau lebih (0 = tanpa batas) — pecahan, teks, dan kolom kosong tidak diterima.';
-      setGalatBatas(pesan);
-      toast.error(pesan, 'Batas Laju Tidak Valid');
-      return;
-    }
-    setGalatBatas(null);
     // Anggaran divalidasi di sini juga (V-FF-07) agar format koma desimal
     // "10,5" tidak lolos menjadi NaN di halaman: halaman tetap memagarinya
     // sekali lagi sebelum kunci dibuat.
@@ -124,8 +113,8 @@ export const CreateAPIKeyDrawer: React.FC<CreateAPIKeyDrawerProps> = ({
     try {
       await onSubmit({
         name: name.trim(),
-        rpm_limit: Number(rpmBersih),
-        tpm_limit: Number(tpmBersih),
+        rpm_limit: rpm,
+        tpm_limit: tpm,
         monthlyBudgetUsd: anggaranTeks,
         expiresAt,
       });
@@ -148,9 +137,8 @@ export const CreateAPIKeyDrawer: React.FC<CreateAPIKeyDrawerProps> = ({
   // tutup di bawah), agar keduanya tidak pernah berbeda isi.
   const resetSemuaField = () => {
     setName('');
-    setRpmTeks('120');
-    setTpmTeks('100000');
-    setGalatBatas(null);
+    setRpm(120);
+    setTpm(100000);
     setGalatNama(null);
     setGalatAnggaran(null);
     setMonthlyBudgetUsd('');
@@ -189,7 +177,7 @@ export const CreateAPIKeyDrawer: React.FC<CreateAPIKeyDrawerProps> = ({
   // field pada setiap tutup (Batal/Esc/klik luar/X), jadi draf
   // musnah tanpa konfirmasi. Kotor = form berbeda dari keadaan
   // awal kosongnya: nama terisi, RPM/TPM menyimpang dari bawaan
-  // '120'/'100000', anggaran terisi, preset kedaluwarsa bukan
+  // 120/100000, anggaran terisi, preset kedaluwarsa bukan
   // 'never', atau hari kustom menyimpang dari 30. Reset jalur tutup
   // kini hanya berjalan sesudah bersih/terkonfirmasi lewat
   // mintaTutup; jalur simpan sukses ditutup langsung oleh induk
@@ -197,8 +185,8 @@ export const CreateAPIKeyDrawer: React.FC<CreateAPIKeyDrawerProps> = ({
   // berjalan lewat efek B-1242 di atas, bukan lewat penjaga.
   const formKotor =
     name !== '' ||
-    rpmTeks !== '120' ||
-    tpmTeks !== '100000' ||
+    rpm !== 120 ||
+    tpm !== 100000 ||
     monthlyBudgetUsd !== '' ||
     expirationPreset !== 'never' ||
     customDays !== 30 ||
@@ -349,14 +337,16 @@ export const CreateAPIKeyDrawer: React.FC<CreateAPIKeyDrawerProps> = ({
               <label htmlFor="key-rpm" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1">
                 Batas Permintaan (RPM)
               </label>
-              <input
+              {/* B-1846: RPM lewat InputBilangan (pola B-1843) —
+                  type="text" + inputMode="numeric" + validasi JS;
+                  galat tampil per-field seketika, submit ditahan
+                  saluran FE-21 selama kolom tak sah. */}
+              <InputBilangan
                 id="key-rpm"
-                type="number"
-                min="0"
-                value={rpmTeks}
-                onChange={(e) => setRpmTeks(e.target.value)}
-                aria-invalid={galatBatas ? true : undefined}
-                aria-describedby={galatBatas ? 'key-batas-galat' : undefined}
+                value={rpm}
+                onChange={setRpm}
+                min={0}
+                onValidityChange={catatValiditas('rpm')}
                 className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface border border-border rounded-nav text-text-primary font-mono"
               />
               <span className="text-[11px] text-text-muted block mt-0.5">0 = Tanpa Batas</span>
@@ -366,29 +356,19 @@ export const CreateAPIKeyDrawer: React.FC<CreateAPIKeyDrawerProps> = ({
               <label htmlFor="key-tpm" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1">
                 Batas Token (TPM)
               </label>
-              <input
+              {/* B-1846: TPM lewat InputBilangan (pola B-1843) —
+                  lihat catatan RPM di atas. */}
+              <InputBilangan
                 id="key-tpm"
-                type="number"
-                min="0"
-                step="1000"
-                value={tpmTeks}
-                onChange={(e) => setTpmTeks(e.target.value)}
-                aria-invalid={galatBatas ? true : undefined}
-                aria-describedby={galatBatas ? 'key-batas-galat' : undefined}
+                value={tpm}
+                onChange={setTpm}
+                min={0}
+                onValidityChange={catatValiditas('tpm')}
                 className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface border border-border rounded-nav text-text-primary font-mono"
               />
               <span className="text-[11px] text-text-muted block mt-0.5">0 = Tanpa Batas</span>
             </div>
           </div>
-          {/* B-812: galat batas adalah galat pasangan RPM+TPM — pesan
-              dirender GalatField ber-id 'key-batas-galat' dan kedua
-              field merujuknya lewat aria-describedby + aria-invalid
-              selama galat tampil (pola field-error bersama). */}
-          {galatBatas && (
-            <GalatField id="key-batas-galat" className="text-[11px] text-red-400">
-              {galatBatas}
-            </GalatField>
-          )}
         </div>
 
         {/* Anggaran Bulanan USD */}

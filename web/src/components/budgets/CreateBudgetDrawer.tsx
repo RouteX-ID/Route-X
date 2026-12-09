@@ -404,11 +404,17 @@ export const CreateBudgetDrawer: React.FC<CreateBudgetDrawerProps> = ({
               <DollarSign className="w-3.5 h-3.5 shrink-0 text-accent-text" aria-hidden="true" />
               <span>Batas Maksimal (USD) *</span>
             </label>
+            {/* B-1846: batas USD memakai type="text" +
+                inputMode="decimal" (pola B-1843/PR #75) — InputBilangan
+                tidak cocok karena nilai ini desimal, bukan bilangan
+                bulat. Dulu type="number": peramban membersihkan
+                ketikan "e"/"1e3" menjadi '' dan spinner mengubah nilai
+                tanpa mengetik; validasi desimal tetap di induk
+                (deskriptor 'batas' lewat onSubmit, pola B-948). */}
             <input
               id="budget-batas-usd"
-              type="number"
-              step="0.01"
-              min="0.01"
+              type="text"
+              inputMode="decimal"
               required
               value={formData.max_spend_usd}
               onChange={(e) => setFormData({ ...formData, max_spend_usd: e.target.value })}

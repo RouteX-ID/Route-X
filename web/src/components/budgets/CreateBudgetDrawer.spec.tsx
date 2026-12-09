@@ -395,3 +395,26 @@ describe('CreateBudgetDrawer — ronde 1 Neon PR #71', () => {
     await vi.waitFor(() => expect(mockConfirmModal).toHaveBeenCalled());
   });
 });
+
+// B-1846: batas USD memakai type="text" + inputMode="decimal" (pola
+// B-1843) — InputBilangan tidak cocok karena nilai ini desimal.
+// Peramban tidak lagi membersihkan ketikan "1e3" menjadi ''.
+describe('CreateBudgetDrawer — batas USD type text + inputMode decimal (B-1846)', () => {
+  it('field batas memakai type="text" + inputMode="decimal", ketikan "1e3" tidak dibersihkan', () => {
+    render(
+      <CreateBudgetDrawer
+        isOpen={true}
+        onClose={vi.fn()}
+        onSubmit={vi.fn()}
+        apiKeys={[]}
+        models={[]}
+        initialValues={{ name: 'Anggaran Uji' }}
+      />,
+    );
+    const batas = screen.getByLabelText(/Batas Maksimal/) as HTMLInputElement;
+    expect(batas.type).toBe('text');
+    expect(batas.getAttribute('inputmode')).toBe('decimal');
+    fireEvent.change(batas, { target: { value: '1e3' } });
+    expect(batas.value).toBe('1e3');
+  });
+});

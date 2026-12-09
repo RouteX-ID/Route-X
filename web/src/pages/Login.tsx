@@ -125,7 +125,7 @@ export const Login: React.FC = () => {
       {/* Latar datar token Calm Console (A03): tiga lapis dekorasi lama
           (grid teknologi, aurora, radial/blur) dihapus seluruhnya. */}
       <div className="w-full max-w-[420px]">
-        <div className="rounded-xl bg-bg-surface-1/60 border border-border/80 shadow-lg p-4 sm:p-6 flex flex-col">
+        <div className="rounded-xl bg-bg-surface-1/60 border border-border/80 shadow-lg p-3 sm:p-5 flex flex-col">
           {/* Header Brand */}
           <div className="flex items-center gap-3 mb-6">
             <RouteXLogo size={36} className="group cursor-default" />

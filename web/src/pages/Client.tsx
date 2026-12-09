@@ -1108,7 +1108,10 @@ export const Client: React.FC = () => {
         return;
       }
       const n = Number(kini);
-      if (!Number.isFinite(n) || n <= 0) {
+      // B-1846: batas adalah bilangan bulat — pecahan ("1.5") dan
+      // notasi ilmiah ("12e3") yang dulu lolos Number() kini ditolak
+      // di sini dengan pesan yang sama (pola validasi B-1843).
+      if (!/^\d+$/.test(kini) || !Number.isFinite(n) || n <= 0) {
         throw new Error(`Isian ${kolom} harus berupa angka lebih dari 0, atau kosongkan untuk menghapus batas.`);
       }
       muatan[kolom] = n;
@@ -1837,8 +1840,17 @@ export const Client: React.FC = () => {
                 ).map(([field, label]) => (
                   <label key={field} className="block space-y-1">
                     <span className="text-xs text-text-muted">{label}</span>
+                    {/* B-1846: tujuh batas ubah memakai type="text" +
+                        inputMode="numeric" (pola B-1843/PR #75) —
+                        InputBilangan tidak cocok karena kosong adalah
+                        nilai sah ("hapus batas"). Dulu input angka
+                        native: peramban membersihkan ketikan
+                        "e"/"1.5"/"12e3" menjadi '' sehingga validasi
+                        submit melihat kolom kosong, bukan ketikan
+                        operator. */}
                     <input
-                      type="number"
+                      type="text"
+                      inputMode="numeric"
                       min={1}
                       value={formUbah[field]}
                       onChange={(e) => ubahField(field, e.target.value)}

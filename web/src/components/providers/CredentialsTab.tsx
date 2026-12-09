@@ -586,7 +586,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
           <button
             type="button"
             onClick={bukaFormTambahInline}
-            className="px-2.5 py-1.5 min-h-[44px] sm:min-h-[30px] whitespace-nowrap shrink-0 rounded-lg bg-accent text-white font-bold hover:bg-accent-hover transition-colors flex items-center gap-1 text-xs"
+            className="px-2.5 py-1.5 min-h-[44px] sm:min-h-[38px] whitespace-nowrap shrink-0 rounded-lg bg-accent text-white font-bold hover:bg-accent-hover transition-colors flex items-center gap-1 text-xs"
           >
             <Plus className="w-3.5 h-3.5 shrink-0" />
             <span>{isAntigravity ? 'Hubungkan Akun Google' : 'Tambah Kunci'}</span>
@@ -843,7 +843,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
               </span>
               <div className="flex gap-2">
                 <button type="button" onClick={resetInlineForm} className="px-2.5 py-1.5 min-h-[44px] sm:min-h-[30px] text-xs rounded-lg bg-bg-surface-2 text-text-primary border border-border hover:text-white transition-colors">Batal</button>
-                <button type="submit" disabled={isSavingKey || poolsTerkunci} className="px-2.5 py-1.5 min-h-[44px] sm:min-h-[30px] text-xs rounded-lg bg-accent text-white font-bold hover:bg-accent-hover transition-colors disabled:opacity-50 flex items-center gap-1">
+                <button type="submit" disabled={isSavingKey || poolsTerkunci} className="px-2.5 py-1.5 min-h-[44px] sm:min-h-[38px] text-xs rounded-lg bg-accent text-white font-bold hover:bg-accent-hover transition-colors disabled:opacity-50 flex items-center gap-1">
                   {isSavingKey ? <RefreshCw className="w-3.5 h-3.5 shrink-0 animate-spin" /> : <Check className="w-3.5 h-3.5 shrink-0" />}
                   {isAntigravity ? 'Verifikasi & Hubungkan Akun' : 'Simpan Kredensial'}
                 </button>
@@ -1089,7 +1089,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
           {directCredentials.map((cred, index: number) => (
             <div
               key={cred.id}
-              className={`px-3 py-2 rounded-xl border flex flex-col gap-1.5 transition-all ${
+              className={`p-3 sm:p-5 rounded-xl border flex flex-col gap-1.5 transition-all ${
                 cred.enabled
                   ? 'border-border bg-bg-surface-2/40'
                   : 'border-border/60 bg-bg-surface-2/15'

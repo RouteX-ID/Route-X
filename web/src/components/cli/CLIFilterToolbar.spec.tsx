@@ -106,12 +106,15 @@ describe('CLIFilterToolbar — tab utama 44px di ponsel (B-1704)', () => {
     expect(cari.className.split(/\s+/)).toContain('min-h-[34px]');
   });
 
-  it('pemicu filter kategori tetap 32px (kelas padat, input filter)', () => {
+  // B-1848: pemicu filter disamakan 34px dengan bilah pencarian di
+  // baris yang sama (dulu 32px, kelas padat) — bukan lagi 32px.
+  it('pemicu filter kategori 34px sejajar bilah pencarian (B-1848)', () => {
     renderToolbar('installed');
     const pemicu = screen.getByRole('button', {
       name: 'Filter kategori alat CLI',
     });
-    expect(pemicu.className.split(/\s+/)).toContain('min-h-[32px]');
+    expect(pemicu.className.split(/\s+/)).toContain('min-h-[34px]');
+    expect(pemicu.className.split(/\s+/)).not.toContain('min-h-[32px]');
   });
 });
 

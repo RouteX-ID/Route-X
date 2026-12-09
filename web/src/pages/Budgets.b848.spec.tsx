@@ -158,13 +158,17 @@ describe('Budgets — validasi rancangan rate limit tampil pada jalur klik sungg
     expect(mockCreateRateLimit).not.toHaveBeenCalled();
   });
 
-  it('RPM negatif: klik Simpan menampilkan pesan rancangan negatif, API tidak terpanggil', async () => {
+  it('RPM negatif: galat per-field + submit ditahan, API tidak terpanggil (B-1846)', async () => {
     await bukaDrawerLimit();
     fireEvent.change(fieldById('rate-limit-target-kunci'), { target: { value: 'key-uuid-1' } });
     fireEvent.change(fieldById('rate-limit-rpm'), { target: { value: '-5' } });
+    // B-1846: negatif kini ditolak per-field saat mengetik (pesan
+    // "Nilai minimal 0.") dan submit ditahan saluran FE-21 — pesan
+    // rancangan induk tidak lagi tercapai (API tetap tidak terpanggil).
+    await screen.findByText('Nilai minimal 0.');
     klikSimpan();
     await waitFor(() => {
-      expect(mockToastError).toHaveBeenCalledWith('RPM/TPM/RPS tidak boleh negatif.', 'Data Anggaran Tidak Lengkap');
+      expect(mockToastError).toHaveBeenCalledWith('Masih ada kolom angka yang tidak sah — perbaiki isian yang ditandai galat sebelum menyimpan.', 'Data Batas Laju Tidak Lengkap');
     });
     expect(mockCreateRateLimit).not.toHaveBeenCalled();
   });
