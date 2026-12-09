@@ -1,0 +1,72 @@
+import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+// Sapuan triase VL PR #70–72 (B-1834, B-1835+B-1855, B-1837, B-1838) —
+// penugasan [TUGAS-EKSEKUSI — ANTRIAN BERIKUTNYA] Agen A, issue #28
+// komentar 7548464119, 9 Des 2026. Pengunci statis per butir: baca
+// sumber produksi dan kunci kelas/teks hasil perbaikan
+// (pola sensus B-1649 / sapuan 7 Des).
+const baca = (rel: string) => readFileSync(resolve(process.cwd(), rel), 'utf-8');
+
+describe('Sapuan triase VL PR #70–72', () => {
+  it('B-1834: tombol filter kategori CLI 44px di ponsel, 32px di desktop', () => {
+    const s = baca('src/components/cli/CLIFilterToolbar.tsx');
+    expect(s).toContain('triggerClassName="min-h-[44px] sm:min-h-[32px]"');
+    expect(s).not.toContain('triggerClassName="min-h-[34px]"');
+    // Kolom cari CLI 34px DITUTUP tanpa kode (kelas input-ringkas,
+    // keputusan Arpay 6 Des 2026) — tetap 34px.
+    expect(s).toContain('className="input-ringkas min-h-[34px] w-full');
+  });
+
+  it('B-1835+B-1855: area sentuh sakelar + tombol salin URL dasar kartu penyedia 44px di ponsel', () => {
+    const s = baca('src/components/providers/ProviderCard.tsx');
+    // Sakelar: visual tetap h-[28px] (Toggle); area sentuh diperluas
+    // ::before 8px atas/bawah di ponsel (28px → 44px), mati di
+    // desktop (sm:before:hidden). Sudah di main lewat disposisi Neon
+    // ronde 1–2 PR #81 — di sini dikunci agar tidak bergeser.
+    expect(s).toContain(
+      "before:content-[''] before:absolute before:-inset-y-2 before:inset-x-0 sm:before:hidden",
+    );
+    // Tombol salin URL dasar: 44px di ponsel, 32px di desktop.
+    // Sudah di main lewat PR #81 — di sini dikunci.
+    expect(s).toContain('min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px]');
+    // Desktop tidak berubah: sakelar tetap tanpa min-h, tombol salin
+    // tetap sm: 32px.
+    expect(s).toContain("aria-label={`Salin URL Dasar penyedia ${p.display_name || p.name}`}");
+  });
+
+  it('B-1837: pesan pemetaan model drawer memakai "Penyedia", bukan "Provider"', () => {
+    for (const rel of [
+      'src/components/routing/CreateRuleDrawer.tsx',
+      'src/components/routing/EditRuleDrawer.tsx',
+    ]) {
+      const s = baca(rel);
+      expect(s, rel).toContain('Penyedia "${');
+      expect(s, rel).toContain('Pilih penyedia yang menyediakan model ini');
+      expect(s, rel).not.toContain('Provider "${');
+      expect(s, rel).not.toContain('Pilih provider yang menyediakan model ini');
+    }
+  });
+
+  it('B-1837: detail mode combo memakai "Endpoint Virtual:", bukan "Virtual Endpoint:"', () => {
+    const s = baca('src/components/routing/types.ts');
+    expect(s).toContain('Endpoint Virtual: ${alias} · ${jumlah} model');
+    expect(s).not.toContain('Virtual Endpoint: ${alias}');
+  });
+
+  it('B-1838: EmptyState tanpa penimpaan py-6 — padding kembali standar panel', () => {
+    const s = baca('src/components/common/EmptyState.tsx');
+    expect(s).toContain('bodyClassName="px-3 sm:px-5 text-center"');
+    expect(s).not.toContain('bodyClassName="px-3 py-6 sm:px-5 sm:py-6 text-center"');
+    // Vertikal mengikuti bawaan Card p-3 sm:p-5 (12px ponsel /
+    // 20px desktop); kedua halaman (Anggaran + Batas Laju di
+    // Budgets.tsx) memakai EmptyState bersama tanpa penimpaan
+    // per halaman — sensus: tidak ada py-6 di Budgets.tsx.
+    expect(baca('src/components/common/Card.tsx')).toContain("cn('p-3 sm:p-5', bodyClassName)");
+    const budgets = baca('src/pages/Budgets.tsx');
+    expect(budgets).toContain('data-testid="budgets-empty-state"');
+    expect(budgets).toContain('data-testid="limits-empty-state"');
+    expect(budgets).not.toContain('py-6');
+  });
+});

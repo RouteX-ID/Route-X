@@ -83,10 +83,12 @@ describe('Sapuan lantai sentuh & ikon (sumber)', () => {
 
   it('B-1774: EmptyState mengikuti ritme padding panel', () => {
     const s = baca('components/common/EmptyState.tsx');
-    // Ronde 2 PR #56: sm:py-6 eksplisit — tanpa itu sm:p-5 bawaan
-    // Card menimpa py-6 di desktop (vertikal 20px, bukan 24px
-    // seperti yang diklaim Penyimpangan Sadar #4).
-    expect(s).toContain('bodyClassName="px-3 py-6 sm:px-5 sm:py-6 text-center"');
+    // B-1838 (triase VL PR #70-72, keputusan Agen A mengikat):
+    // penimpaan py-6 sm:py-6 dicabut — vertikal kembali ke bawaan
+    // Card p-3 sm:p-5 (12px ponsel / 20px desktop), menggantikan
+    // klaim vertikal 24px ronde 2 PR #56 / Penyimpangan Sadar #4.
+    expect(s).toContain('bodyClassName="px-3 sm:px-5 text-center"');
+    expect(s).not.toContain('bodyClassName="px-3 py-6 sm:px-5 sm:py-6 text-center"');
   });
 
   it('Ronde 2 PR #56: empat perbaikan lantai/ikon temuan Neon', () => {

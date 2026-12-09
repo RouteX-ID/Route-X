@@ -203,7 +203,7 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
           selModel?.providers &&
           !selModel.providers.some((mp) => mp.provider_id === targetProviderId)
         ) {
-          const pesan = `Provider "${selProv?.display_name || selProv?.name || targetProviderId}" tidak memetakan model ${modelName} — ikatan itu akan ditolak server. Pilih provider yang menyediakan model ini atau kosongkan target provider.`;
+          const pesan = `Penyedia "${selProv?.display_name || selProv?.name || targetProviderId}" tidak memetakan model ${modelName} — ikatan itu akan ditolak server. Pilih penyedia yang menyediakan model ini atau kosongkan target provider.`;
           setGalatProvider(pesan);
           toast.error(pesan, 'Data Aturan Tidak Lengkap');
           setIsSubmitting(false);

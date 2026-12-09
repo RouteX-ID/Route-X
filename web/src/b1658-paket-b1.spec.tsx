@@ -87,12 +87,15 @@ describe('B-1660: padding ganda Card hilang (padding hanya di badan)', () => {
     const s = baca('components/common/EmptyState.tsx');
     // B-1774 (6 Des 2026, temuan Verifikasi Live PR #54): padding
     // badan diselaraskan ke ritme panel standar — horizontal
-    // 12px/20px (px-3 sm:px-5) + vertikal py-6; nilai lama
-    // p-6 sm:p-8 (24/32px) adalah Penyimpangan Sadar #4 yang kini
-    // ditutup mengikuti rekomendasi Neon + instruksi Arpay.
-    // Ronde 2 PR #56: sm:py-6 eksplisit — tanpa itu sm:p-5 bawaan
-    // Card menimpa py-6 di desktop (vertikal 20px, bukan 24px).
-    expect(s).toContain('bodyClassName="px-3 py-6 sm:px-5 sm:py-6 text-center"');
+    // 12px/20px (px-3 sm:px-5); nilai lama p-6 sm:p-8 (24/32px)
+    // adalah Penyimpangan Sadar #4 yang kini ditutup mengikuti
+    // rekomendasi Neon + instruksi Arpay.
+    // B-1838 (triase VL PR #70-72, keputusan Agen A mengikat):
+    // penimpaan py-6 sm:py-6 dicabut — vertikal kembali ke bawaan
+    // Card p-3 sm:p-5 (12px ponsel / 20px desktop), menggantikan
+    // klaim vertikal 24px ronde 2 PR #56.
+    expect(s).toContain('bodyClassName="px-3 sm:px-5 text-center"');
+    expect(s).not.toContain('bodyClassName="px-3 py-6 sm:px-5 sm:py-6 text-center"');
     expect(s).not.toContain('bodyClassName="p-6 sm:p-8 text-center"');
   });
 

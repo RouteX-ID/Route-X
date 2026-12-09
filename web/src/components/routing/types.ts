@@ -62,8 +62,10 @@ export const getRuleMode = (r: RoutingRule, models: Model[]): RuleModeInfo => {
       // tidak boleh melempar — parsePipeline berkontrak tidak pernah
       // melempar agar tabel tetap merender, jadi label tak dikenal
       // jatuh ke label combo umum yang sama dengan jalur pipeline null.
+      // B-1837: selaras label RuleCard "Endpoint Virtual:"
+      // (penjaga B-1812).
       detail: alias
-        ? `Virtual Endpoint: ${alias} · ${jumlah} model`
+        ? `Endpoint Virtual: ${alias} · ${jumlah} model`
         : `${jumlah} model · ${pipeline ? (LABEL_STRATEGI[pipeline.strategy]?.label ?? 'Combo') : 'Combo'}`,
       alias,
       pipelineCount: jumlah,

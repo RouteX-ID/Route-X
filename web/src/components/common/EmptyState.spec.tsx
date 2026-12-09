@@ -25,4 +25,23 @@ describe('EmptyState (Fase 3 P5)', () => {
     expect(screen.getByText('Kosong Saja')).toBeInTheDocument();
     expect(screen.queryByRole('button')).toBeNull();
   });
+
+  it('badan memakai padding standar panel, tanpa penimpaan py-6 (B-1838)', () => {
+    render(
+      <EmptyState
+        icon={<Layers className="w-5 h-5" />}
+        title="Belum Ada Data"
+        description="Deskripsi keadaan kosong."
+      />,
+    );
+    const badan = screen.getByText('Belum Ada Data').parentElement;
+    expect(badan).not.toBeNull();
+    const kelas = (badan?.className ?? '').split(/\s+/);
+    // Horizontal tetap 12px ponsel / 20px desktop; vertikal mengikuti
+    // bawaan Card p-3 sm:p-5 — bukan lagi py-6 sm:py-6 (24px).
+    expect(kelas).toContain('px-3');
+    expect(kelas).toContain('sm:px-5');
+    expect(kelas).not.toContain('py-6');
+    expect(kelas).not.toContain('sm:py-6');
+  });
 });
