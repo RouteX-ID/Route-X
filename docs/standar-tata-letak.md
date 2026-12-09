@@ -65,11 +65,12 @@ untuk setiap batch perubahan UI.
    tombol aksi utama tetap berlantai 44px. (B-1645, dicatat 26 Nov
    2026; cakupan varian dilengkapi putaran tinjauan PR #25.)
 4. Padding keadaan kosong (komponen `EmptyState`) — DITUTUP
-   6 Des 2026 (B-1774, temuan Verifikasi Live PR #54): padding
-   badan kini mengikuti ritme panel baris 3 (horizontal 12px
-   ponsel / 20px desktop + vertikal 24px), sehingga penyimpangan
-   lama `p-6`/`sm:p-8` (24/32px, B-1645, dicatat 26 Nov 2026)
-   tidak berlaku lagi.
+   6 Des 2026 (B-1774, temuan Verifikasi Live PR #54) dan
+   diselaraskan 9 Des 2026 (B-1838, triase VL PR #70-72): padding
+   badan kini mengikuti standar panel baris 3 di semua sisi
+   (12px ponsel / 20px desktop), sehingga penyimpangan lama
+   `p-6`/`sm:p-8` (24/32px, B-1645, dicatat 26 Nov 2026) dan
+   penimpaan vertikal `py-6`/`sm:py-6` (24px) tidak berlaku lagi.
 5. Lantai tinggi kontrol desktop di luar komponen `Button` (baris
    12), atas putusan pemilik 29 Nov 2026 mengikuti vonis peninjau
    (issue #38; pengukuran live 390/768/1440px) — menutup B-1671

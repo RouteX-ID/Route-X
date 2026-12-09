@@ -106,15 +106,21 @@ describe('CLIFilterToolbar — tab utama 44px di ponsel (B-1704)', () => {
     expect(cari.className.split(/\s+/)).toContain('min-h-[34px]');
   });
 
-  // B-1848: pemicu filter disamakan 34px dengan bilah pencarian di
-  // baris yang sama (dulu 32px, kelas padat) — bukan lagi 32px.
-  it('pemicu filter kategori 34px sejajar bilah pencarian (B-1848)', () => {
+  // B-1834 (triase VL PR #70-72): pemicu filter 44px di ponsel,
+  // desktop 34px sejajar bilah pencarian — KOREKSI Agen A
+  // (komentar 7551946569, disposisi Neon ronde 1): "desktop tetap
+  // 32px" pada triase awal salah (mengembalikan selisih 2px
+  // B-1848); desktop kini 34px.
+  it('pemicu filter kategori 44px di ponsel, 34px di desktop (B-1834)', () => {
     renderToolbar('installed');
     const pemicu = screen.getByRole('button', {
       name: 'Filter kategori alat CLI',
     });
-    expect(pemicu.className.split(/\s+/)).toContain('min-h-[34px]');
-    expect(pemicu.className.split(/\s+/)).not.toContain('min-h-[32px]');
+    const kelas = pemicu.className.split(/\s+/);
+    expect(kelas).toContain('min-h-[44px]');
+    expect(kelas).toContain('sm:min-h-[34px]');
+    expect(kelas).not.toContain('min-h-[34px]');
+    expect(kelas).not.toContain('min-h-[32px]');
   });
 });
 
