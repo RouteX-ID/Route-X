@@ -186,8 +186,16 @@ describe('sensus permukaan B-988..B-996', () => {
 
   it("B-994: bidang Respons/Error webhook memakai 'Berhasil', bukan 'Success'", () => {
     const src = bacaSrc('pages/Webhooks.tsx');
-    expect(src).toContain("|| 'Berhasil'");
-    expect(src).not.toContain("|| 'Success'");
+    // FE-31 (PR-F7): fallback datar `error_message || 'Berhasil'`
+    // diganti helper teksIsiDetailPengiriman — 'Berhasil' kini hanya
+    // untuk status delivered, status lain mengikuti statusnya.
+    // Maksud B-994 dipertahankan penuh: teks sukses bidang ini
+    // 'Berhasil', tidak pernah 'Success'.
+    expect(src).toContain('teksIsiDetailPengiriman');
+    expect(src).toContain("case 'delivered':");
+    expect(src).toContain("return 'Berhasil';");
+    expect(src).not.toContain("'Success'");
+    expect(src).not.toContain("|| 'Berhasil'");
   });
 
   it("B-995: keempat deskripsi opsi egress memakai fallback 'Bawaan'", () => {

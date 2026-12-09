@@ -92,6 +92,14 @@ export const Requests: React.FC = () => {
   const inspectorReqRef = useRef(0);
   // Penjaga race daftar: abaikan respons basi bila user sudah ganti tab/cari.
   const listReqRef = useRef(0);
+  // FE-34: kata kunci muatan terakhir yang sudah ditembakkan — debounce
+  // pencarian melewati kata kunci yang sama agar submit eksplisit
+  // (Enter / tombol X) tidak memicu muatan kedua.
+  const pencarianTerakhirRef = useRef('');
+  // Handle timer debounce aktif — muatan eksplisit (Enter, tombol X,
+  // Setel Ulang, ganti filter) membatalkannya agar timer yang sudah
+  // terjadwal tidak menembak muatan kedua (tinjauan Neon PR #80).
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Debounce pencarian: mengetik tidak langsung menembak API, tunggu 400ms diam.
   const searchFirstRef = useRef(true);
@@ -100,13 +108,31 @@ export const Requests: React.FC = () => {
       searchFirstRef.current = false;
       return;
     }
-    const timer = setTimeout(() => {
+    // FE-34: kata kunci yang baru dimuat lewat submit eksplisit tidak
+    // dimuat ulang oleh debounce.
+    if (search === pencarianTerakhirRef.current) return;
+    debounceRef.current = setTimeout(() => {
+      debounceRef.current = null;
+      // Cek ulang saat menembak: submit eksplisit bisa saja sudah
+      // memuat kata kunci ini selama timer menunggu.
+      if (search === pencarianTerakhirRef.current) return;
       void loadRequests();
     }, 400);
-    return () => clearTimeout(timer);
+    return () => {
+      if (debounceRef.current) {
+        clearTimeout(debounceRef.current);
+        debounceRef.current = null;
+      }
+    };
   }, [search]);
 
-  const loadRequests = async (cursor?: string, silent = false) => {
+  const loadRequests = async (cursor?: string, silent = false, kataKunci?: string) => {
+    // Muatan segar eksplisit membatalkan debounce yang masih menunggu —
+    // kata kuncinya sudah (atau sedang) dimuat oleh panggilan ini.
+    if (!cursor && !silent && debounceRef.current) {
+      clearTimeout(debounceRef.current);
+      debounceRef.current = null;
+    }
     const reqId = ++listReqRef.current;
     if (!silent) setIsLoading(true);
     try {
@@ -117,7 +143,12 @@ export const Requests: React.FC = () => {
       // yang terputus (error_type terisi) ke tab Sukses; 'success' di
       // backend berarti status < 400 DAN error_type kosong.
       if (activeTab === 'success') params.status_class = 'success';
-      if (search) params.search = search;
+      // FE-34: override kata kunci eksplisit menang atas state — submit
+      // dari tombol X membawa '' sebelum state sempat berubah, sehingga
+      // muatan tidak lagi memakai kata kunci lama (stale closure).
+      const kataKunciEfektif = kataKunci !== undefined ? kataKunci : search;
+      if (!cursor) pencarianTerakhirRef.current = kataKunciEfektif;
+      if (kataKunciEfektif) params.search = kataKunciEfektif;
       // provider_id adalah filter kanonis backend; nilai dropdown kini ID
       // provider operator, bukan slug vendor (audit3 V-FJ-03).
       if (providerFilter) params.provider_id = providerFilter;
@@ -327,7 +358,7 @@ export const Requests: React.FC = () => {
           onTabChange={ubahTab}
           search={search}
           onSearchChange={setSearch}
-          onSearchSubmit={() => void loadRequests()}
+          onSearchSubmit={(kw) => void loadRequests(undefined, false, kw)}
           providerFilter={providerFilter}
           onProviderFilterChange={setProviderFilter}
           providers={providers}

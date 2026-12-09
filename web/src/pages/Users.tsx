@@ -317,6 +317,10 @@ export const UsersPage: React.FC = () => {
       await api.users.forceResetPassword(u.id, resetPw.temp);
       toast.success('Kata sandi disetel ulang, sesi dicabut. Sampaikan kata sandi sementara lewat jalur aman.', 'Kata Sandi Disetel Ulang');
       setResetPw(null);
+      // FE-27: muat ulang daftar — tanpa ini baris pengguna basi
+      // (must_change_password hasil reset tidak tampil sampai segarkan
+      // manual), tidak seperti mutasi lain yang memanggil loadAll.
+      await loadAll();
     } catch (err) {
       toast.error('Gagal menyetel ulang: ' + (err instanceof Error ? err.message : String(err)));
     } finally {
@@ -586,6 +590,11 @@ export const UsersPage: React.FC = () => {
                             Buka Kunci
                           </Button>
                         )}
+                        {/* FE-27: "Aktifkan" hanya untuk disabled. Akun
+                            locked tidak menampilkannya — SetStatus tidak
+                            membersihkan locked_until, jadi mengaktifkan
+                            akun terkunci adalah aksi semu; jalurnya
+                            "Buka Kunci" di atas. */}
                         {u.status === 'active' ? (
                           <Button
                             variant="secondary"
@@ -597,7 +606,7 @@ export const UsersPage: React.FC = () => {
                           >
                             Nonaktifkan
                           </Button>
-                        ) : (
+                        ) : u.status === 'disabled' ? (
                           <Button
                             variant="secondary"
                             size="sm"
@@ -608,7 +617,7 @@ export const UsersPage: React.FC = () => {
                           >
                             Aktifkan
                           </Button>
-                        )}
+                        ) : null}
                         <Button
                           variant="secondary"
                           size="sm"
@@ -695,7 +704,7 @@ export const UsersPage: React.FC = () => {
                   >
                     Nonaktifkan
                   </Button>
-                ) : (
+                ) : u.status === 'disabled' ? (
                   <Button
                     variant="secondary"
                     size="sm"
@@ -706,7 +715,7 @@ export const UsersPage: React.FC = () => {
                   >
                     Aktifkan
                   </Button>
-                )}
+                ) : null}
                 <Button
                   variant="secondary"
                   size="sm"

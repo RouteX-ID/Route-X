@@ -8,7 +8,9 @@ export interface RequestFilterBarProps {
   onTabChange: (tab: RequestTabFilter) => void;
   search: string;
   onSearchChange: (value: string) => void;
-  onSearchSubmit?: () => void;
+  // FE-34: kata kunci eksplisit opsional — tombol X meneruskan '' agar
+  // pemuatan ulang tidak membaca state lama (stale closure).
+  onSearchSubmit?: (kataKunci?: string) => void;
   providerFilter?: string;
   onProviderFilterChange?: (provider: string) => void;
   // Provider nyata milik operator (id + nama) dari API. Nilainya ID yang
@@ -145,10 +147,10 @@ export const RequestFilterBar: React.FC<RequestFilterBarProps> = ({
               type="button"
               onClick={() => {
                 onSearchChange('');
-                onSearchSubmit?.();
+                onSearchSubmit?.('');
               }}
               aria-label="Hapus kata kunci pencarian"
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-text-muted hover:text-white rounded-md transition-colors"
+              className="absolute right-1 top-1/2 -translate-y-1/2 min-w-[28px] min-h-[28px] inline-flex items-center justify-center text-text-muted hover:text-white rounded-md transition-colors"
             >
               <X className="w-3.5 h-3.5" aria-hidden="true" />
             </button>

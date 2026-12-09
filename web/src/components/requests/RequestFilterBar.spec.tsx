@@ -82,3 +82,37 @@ describe('RequestFilterBar — pola sakelar filter (B-876)', () => {
     expect(onTabChange).toHaveBeenCalledWith('success');
   });
 });
+
+describe('RequestFilterBar — tombol X meneruskan kata kunci eksplisit (FE-34)', () => {
+  it('klik X memanggil onSearchChange(\'\') dan onSearchSubmit(\'\')', () => {
+    const onSearchChange = vi.fn();
+    const onSearchSubmit = vi.fn();
+    render(
+      <RequestFilterBar
+        {...propsDasar}
+        search="gpt"
+        onSearchChange={onSearchChange}
+        onSearchSubmit={onSearchSubmit}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Hapus kata kunci pencarian' }));
+    expect(onSearchChange).toHaveBeenCalledWith('');
+    // FE-34: argumen '' eksplisit — pemuatan ulang tidak boleh membaca
+    // state lama dari closure (stale keyword).
+    expect(onSearchSubmit).toHaveBeenCalledWith('');
+  });
+
+  it('Enter memanggil onSearchSubmit tanpa argumen (memakai state semasa)', () => {
+    const onSearchSubmit = vi.fn();
+    render(<RequestFilterBar {...propsDasar} search="gpt" onSearchSubmit={onSearchSubmit} />);
+    fireEvent.keyDown(screen.getByPlaceholderText('Cari permintaan…'), { key: 'Enter' });
+    expect(onSearchSubmit).toHaveBeenCalledWith();
+  });
+
+  it('target sentuh tombol X memenuhi lantai 28px permukaan data padat (standar baris 12 kelas c)', () => {
+    render(<RequestFilterBar {...propsDasar} search="gpt" onSearchChange={vi.fn()} />);
+    const tombol = screen.getByRole('button', { name: 'Hapus kata kunci pencarian' });
+    expect(tombol.className).toContain('min-w-[28px]');
+    expect(tombol.className).toContain('min-h-[28px]');
+  });
+});

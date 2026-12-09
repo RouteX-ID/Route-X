@@ -90,10 +90,13 @@ describe('UsersPage — gerbang tombol status atas sumber utama basi (B-691)', (
 
     expect(await screen.findByText(/data terakhir yang berhasil dimuat/)).toBeInTheDocument();
 
-    // Tombol status untuk pengguna terkunci adalah "Aktifkan"
-    // (di tabel dan di kartu) — keduanya wajib nonaktif saat
-    // sumber utama basi.
-    const tombolStatus = screen.getAllByRole('button', { name: 'Aktifkan' });
+    // FE-27 (PR-F7) mengubah tombol status pengguna terkunci:
+    // "Aktifkan" tidak lagi dirender untuk status locked (di tabel
+    // maupun kartu) — jalur satu-satunya adalah Buka Kunci. Maksud
+    // B-691 dipertahankan: tombol aksi baris yang tersisa (Buka
+    // Kunci di kedua permukaan) wajib nonaktif saat sumber basi.
+    expect(screen.queryByRole('button', { name: 'Aktifkan' })).toBeNull();
+    const tombolStatus = screen.getAllByRole('button', { name: 'Buka Kunci' });
     expect(tombolStatus.length).toBeGreaterThan(0);
     tombolStatus.forEach((b) => expect(b).toBeDisabled());
   });
@@ -101,7 +104,8 @@ describe('UsersPage — gerbang tombol status atas sumber utama basi (B-691)', (
   it('sumber segar → tombol status aktif', async () => {
     renderHalaman();
     expect((await screen.findAllByText('terkunci-w22@routex.internal')).length).toBeGreaterThan(0);
-    const tombolStatus = await screen.findAllByRole('button', { name: 'Aktifkan' });
+    // Pasangan uji di atas pasca-FE-27: tombol aksinya Buka Kunci.
+    const tombolStatus = await screen.findAllByRole('button', { name: 'Buka Kunci' });
     tombolStatus.forEach((b) => expect(b).not.toBeDisabled());
   });
 });

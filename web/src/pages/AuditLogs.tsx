@@ -52,6 +52,23 @@ export const AuditLogs: React.FC = () => {
   const [aksi, setAksi] = useState('');
   const [jenisSumberDaya, setJenisSumberDaya] = useState('');
   const [aktor, setAktor] = useState('');
+  // FE-35: filter yang SUDAH diterapkan — satu-satunya yang dibaca
+  // loadEntries. State aksi/jenisSumberDaya/aktor di atas adalah draf
+  // input; tanpa pemisahan ini "Muat Lebih Banyak" mencampur draf
+  // belum diterapkan dengan nextCursor milik filter lama.
+  const [filterTerapan, setFilterTerapan] = useState({ aksi: '', jenisSumberDaya: '', aktor: '' });
+  // Konteks halaman yang SEDANG tampil: snapshot filter + jendela dari
+  // muatan pertama yang SUKSES terakhir. "Muat Lebih Banyak" wajib
+  // memakai snapshot ini — bukan filterTerapan — karena filterTerapan
+  // sudah berganti begitu Terapkan ditekan, walau muatannya gagal;
+  // mencampur nextCursor lama dengan filter baru mengotori daftar
+  // (tinjauan Neon PR #80).
+  const [konteksHalaman, setKonteksHalaman] = useState<{ aksi: string; jenisSumberDaya: string; aktor: string; jendela: JendelaAudit }>({
+    aksi: '',
+    jenisSumberDaya: '',
+    aktor: '',
+    jendela: '24h',
+  });
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -60,7 +77,7 @@ export const AuditLogs: React.FC = () => {
   // Penjaga race daftar: abaikan respons basi bila filter sudah berganti.
   const listReqRef = useRef(0);
 
-  const loadEntries = async (cursor?: string) => {
+  const loadEntries = async (cursor?: string, filter = filterTerapan, jendelaPakai = jendela) => {
     const reqId = ++listReqRef.current;
     if (cursor) setIsLoadingMore(true);
     else setIsLoading(true);
@@ -72,11 +89,11 @@ export const AuditLogs: React.FC = () => {
       // Endpoint sudah menghormati parameter limit.
       params.limit = '25';
       if (cursor) params.cursor = cursor;
-      if (jendela === 'semua') params.from = AWAL_SEMUA_WAKTU;
-      else params.window = jendela;
-      if (aksi.trim()) params.action = aksi.trim();
-      if (jenisSumberDaya.trim()) params.resource_type = jenisSumberDaya.trim();
-      if (aktor.trim()) params.actor_user_id = aktor.trim();
+      if (jendelaPakai === 'semua') params.from = AWAL_SEMUA_WAKTU;
+      else params.window = jendelaPakai;
+      if (filter.aksi.trim()) params.action = filter.aksi.trim();
+      if (filter.jenisSumberDaya.trim()) params.resource_type = filter.jenisSumberDaya.trim();
+      if (filter.aktor.trim()) params.actor_user_id = filter.aktor.trim();
 
       const res = await api.system.auditLogs(params);
       if (listReqRef.current !== reqId) return;
@@ -84,6 +101,9 @@ export const AuditLogs: React.FC = () => {
         setEntries((prev) => [...prev, ...(res.items || [])]);
       } else {
         setEntries(res.items || []);
+        // Daftar + cursor baru kini milik konteks ini — catat sebagai
+        // konteks halaman tampil untuk muatan lanjutan berikutnya.
+        setKonteksHalaman({ ...filter, jendela: jendelaPakai });
       }
       setNextCursor(res.next_cursor);
       setLoadError(null);
@@ -107,7 +127,12 @@ export const AuditLogs: React.FC = () => {
   }, [jendela]);
 
   const terapkanFilter = () => {
-    void loadEntries();
+    // FE-35: bekukan draf menjadi filter terapan, lalu muat dengan
+    // salinan itu — halaman lanjutan sesudahnya mengikuti filter ini,
+    // bukan draf yang mungkin sudah berubah lagi.
+    const f = { aksi, jenisSumberDaya, aktor };
+    setFilterTerapan(f);
+    void loadEntries(undefined, f);
   };
 
   return (
@@ -324,7 +349,17 @@ export const AuditLogs: React.FC = () => {
               <Button
                 variant="secondary"
                 size="sm"
-                onClick={() => void loadEntries(nextCursor)}
+                onClick={() =>
+                  void loadEntries(
+                    nextCursor,
+                    {
+                      aksi: konteksHalaman.aksi,
+                      jenisSumberDaya: konteksHalaman.jenisSumberDaya,
+                      aktor: konteksHalaman.aktor,
+                    },
+                    konteksHalaman.jendela,
+                  )
+                }
                 isLoading={isLoadingMore}
               >
                 Muat Lebih Banyak…
