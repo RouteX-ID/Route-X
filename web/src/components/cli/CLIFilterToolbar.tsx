@@ -142,15 +142,15 @@ export const CLIFilterToolbar: React.FC<CLIFilterToolbarProps> = ({
           <div className="flex-1">
             <Select
               variant="compact"
-              // B-1834 (triase VL PR #70-72, keputusan Agen A mengikat):
-              // pemicu filter 44px di ponsel, desktop kembali 32px
-              // (sm:min-h-[32px]) — menggantikan penyelarasan 34px
-              // B-1848 (PR #81) dengan bilah pencarian; selisih 2px
-              // desktop vs bilah cari 34px dicatat di badan PR untuk
-              // dikonfirmasi Agen A. triggerClassName menimpa
-              // min-h-[32px] varian compact hanya untuk pemicu ini
-              // (bukan global).
-              triggerClassName="min-h-[44px] sm:min-h-[32px]"
+              // B-1834 (triase VL PR #70-72): pemicu filter 44px di
+              // ponsel, desktop 34px (sm:min-h-[34px]) sejajar bilah
+              // pencarian 34px — KOREKSI Agen A (komentar 7551946569,
+              // disposisi Neon ronde 1): keputusan triase awal
+              // "desktop tetap 32px" salah karena mengembalikan
+              // ketidaksejajaran 2px yang sudah diselesaikan B-1848
+              // (PR #81). triggerClassName menimpa min-h-[32px]
+              // varian compact hanya untuk pemicu ini (bukan global).
+              triggerClassName="min-h-[44px] sm:min-h-[34px]"
               value={selectedCategory}
               onChange={(val) => setSelectedCategory(val)}
               options={[

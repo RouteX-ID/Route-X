@@ -10,9 +10,12 @@ import { resolve } from 'node:path';
 const baca = (rel: string) => readFileSync(resolve(process.cwd(), rel), 'utf-8');
 
 describe('Sapuan triase VL PR #70–72', () => {
-  it('B-1834: tombol filter kategori CLI 44px di ponsel, 32px di desktop', () => {
+  it('B-1834: tombol filter kategori CLI 44px di ponsel, 34px di desktop', () => {
     const s = baca('src/components/cli/CLIFilterToolbar.tsx');
-    expect(s).toContain('triggerClassName="min-h-[44px] sm:min-h-[32px]"');
+    // KOREKSI Agen A (komentar 7551946569, disposisi Neon ronde 1):
+    // desktop 34px sejajar bilah pencarian (B-1848), bukan 32px.
+    expect(s).toContain('triggerClassName="min-h-[44px] sm:min-h-[34px]"');
+    expect(s).not.toContain('triggerClassName="min-h-[44px] sm:min-h-[32px]"');
     expect(s).not.toContain('triggerClassName="min-h-[34px]"');
     // Kolom cari CLI 34px DITUTUP tanpa kode (kelas input-ringkas,
     // keputusan Arpay 6 Des 2026) — tetap 34px.
