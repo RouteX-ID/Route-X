@@ -25,8 +25,12 @@ describe('B-1708-A4: input formulir Tambah Pengguna + Kelola Pengguna (Users.tsx
       ),
     ).toBe(2);
   });
-  it('input kata sandi (pr-10, font-mono) membawa pola sebelum pr-10', () => {
-    expect(hitung(src, 'py-2 min-h-[44px] sm:min-h-[38px] pr-10')).toBe(2);
+  it('input kata sandi (pr-14 ponsel / pr-10 desktop, font-mono) membawa pola sebelum pr-14', () => {
+    // Ronde 1 Neon PR #83: pr-14 ponsel agar hitbox tombol mata
+    // (44px + right-2 = 52px) tidak menimpa area teks; desktop
+    // tetap pr-10 (tombol 28px + right-2 = 36px ≤ 40px).
+    expect(hitung(src, 'py-2 min-h-[44px] sm:min-h-[38px] pr-14 sm:pr-10')).toBe(2);
+    expect(hitung(src, 'py-2 min-h-[44px] sm:min-h-[38px] pr-10')).toBe(0);
   });
   it('input "Nama tampilan baru" Kelola Pengguna (flex-1) membawa pola lantai', () => {
     expect(

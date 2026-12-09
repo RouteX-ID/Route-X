@@ -319,12 +319,19 @@ export const AuditLogs: React.FC = () => {
                 <div className="flex items-baseline justify-between gap-2">
                   {/* B-1680 butir 2: chip aksi baris membawa min-w-[28px]
                       (lantai kelas padat) — sebelumnya min-w-0 sehingga
-                      chip "Uji" hanya 15px lebarnya di ponsel. */}
+                      chip "Uji" hanya 15px lebarnya di ponsel.
+                      B-1863: area sentuh vertikal kartu ponsel naik ke
+                      44px; -my-3 mengimbangi sebagian (44 − 24 = 20px
+                      tata letak baris) — dibatasi -my-3 (12px) agar
+                      tidak menembus padding kartu py-3 (ronde 1 Neon:
+                      kompensasi lama menonjol 2px di atas kartu dan menimpa
+                      kartu sebelumnya). min-w-[44px] agar label pendek
+                      seperti "Masuk" tetap 44px lebarnya. */}
                   <button
                     type="button"
                     onClick={() => setSelected(e)}
                     aria-label={`Lihat detail catatan audit ${e.action}`}
-                    className="py-1.5 -my-1.5 min-h-[28px] min-w-[28px] inline-flex items-center text-xs font-semibold text-text-primary hover:text-accent-text hover:underline underline-offset-2 cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent rounded text-left"
+                    className="py-1.5 -my-3 min-h-[44px] min-w-[44px] inline-flex items-center text-xs font-semibold text-text-primary hover:text-accent-text hover:underline underline-offset-2 cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent rounded text-left"
                   >
                     {/* B-1667: elipsis wajib pada span anak — text-overflow
                         tidak bekerja pada teks langsung flex container. */}

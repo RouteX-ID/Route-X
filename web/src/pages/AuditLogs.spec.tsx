@@ -197,3 +197,50 @@ describe('AuditLogs — pengumum live hasil filter (B-1006)', () => {
     expect(await screen.findByText('0 catatan audit ditampilkan.')).toBeInTheDocument();
   });
 });
+
+// B-1863: tombol detail kartu ponsel Log Audit naik ke lantai sentuh
+// vertikal 44px; kompensasi dibatasi -my-3 (12px = padding kartu py-3)
+// agar tidak menembus batas kartu (ronde 1 Neon PR #83: -my-3.5
+// menonjol 2px di atas kartu); min-w-[44px] agar label pendek seperti
+// "Masuk" tetap 44px lebarnya. Ritme kartu menjadi 20px (44 − 24).
+// Instans tabel desktop sengaja tetap 28px (keputusan DS-10).
+// jsdom tidak menghitung gaya Tailwind, jadi bukti berupa kelas yang
+// dirender (preseden B-1704, B-819, B-1833). Tabel desktop + kartu
+// ponsel sama-sama dirender di jsdom, jadi kedua tombol dibedakan
+// lewat kelas kompensasinya.
+describe('AuditLogs — tombol detail kartu ponsel 44px (B-1863)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockAuditLogs.mockResolvedValue({ items: [ENTRI], next_cursor: undefined });
+  });
+
+  it('kartu ponsel 44px + -my-3 + min-w-[44px]; tabel desktop tetap 28px', async () => {
+    renderHalaman();
+    const tombol = await screen.findAllByRole('button', {
+      name: 'Lihat detail catatan audit provider.create',
+    });
+    expect(tombol).toHaveLength(2);
+    const kelas = (t: HTMLElement) => t.className.split(/\s+/);
+    const ponsel = tombol.find((t) => kelas(t as HTMLElement).includes('-my-3'));
+    const desktop = tombol.find((t) => !kelas(t as HTMLElement).includes('-my-3'));
+    expect(ponsel).toBeDefined();
+    expect(desktop).toBeDefined();
+
+    const kelasPonsel = kelas(ponsel as HTMLElement);
+    expect(kelasPonsel).toContain('min-h-[44px]');
+    expect(kelasPonsel).toContain('-my-3');
+    expect(kelasPonsel).toContain('py-1.5');
+    // Lebar minimum 44px (ronde 1 Neon: label pendek "Masuk" hanya 39px
+    // dengan min-w-[28px]); -my-3.5 dilarang (menembus padding kartu).
+    expect(kelasPonsel).toContain('min-w-[44px]');
+    expect(kelasPonsel).not.toContain('min-h-[28px]');
+    expect(kelasPonsel).not.toContain('-my-1.5');
+    expect(kelasPonsel).not.toContain('-my-3.5');
+
+    const kelasDesktop = kelas(desktop as HTMLElement);
+    expect(kelasDesktop).toContain('min-h-[28px]');
+    expect(kelasDesktop).toContain('min-w-[28px]');
+    expect(kelasDesktop).not.toContain('min-h-[44px]');
+    expect(kelasDesktop).not.toContain('-my-3');
+  });
+});

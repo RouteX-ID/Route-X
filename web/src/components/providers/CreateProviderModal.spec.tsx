@@ -327,3 +327,54 @@ describe('CreateProviderModal — penentu jalur submit mengikuti tab aktif (FE-0
     });
   });
 });
+
+// B-1862 (keluarga B-1781): tombol mata "Tampilkan kunci API" kunci
+// cepat provider disamakan ke pola keluarga B-1833 — 44px di ponsel,
+// kembali h-7 w-7 di desktop (sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7).
+// jsdom tidak menghitung gaya Tailwind, jadi bukti berupa kelas yang
+// dirender (preseden B-1704, B-819, B-1833).
+describe('CreateProviderModal — tombol mata kunci 44px di ponsel (B-1862)', () => {
+  const existing = {
+    id: 'prov-openai',
+    name: 'openai',
+    display_name: 'OpenAI',
+    kind: 'openai',
+    base_url: 'https://api.openai.com/v1',
+    enabled: true,
+    created_at: '2026-01-01T00:00:00Z',
+    updated_at: '2026-01-01T00:00:00Z',
+  } as unknown as import('../../types').Provider;
+
+  it('tombol "Tampilkan kunci API" punya lantai 44px di ponsel, 28px di desktop', async () => {
+    renderModal({ selectedPreset: KNOWN_PROVIDERS[0], providers: [existing] });
+    await screen.findByLabelText(/Kunci Rahasia API/);
+    const tombol = screen.getByRole('button', { name: 'Tampilkan kunci API' });
+    const kelas = tombol.className.split(/\s+/);
+    expect(kelas).toContain('min-h-[44px]');
+    expect(kelas).toContain('min-w-[44px]');
+    expect(kelas).toContain('sm:min-h-0');
+    expect(kelas).toContain('sm:min-w-0');
+    expect(kelas).toContain('sm:h-7');
+    expect(kelas).toContain('sm:w-7');
+    // Tidak ada lagi ukuran 36px tanpa prefiks (keadaan lama).
+    expect(kelas).not.toContain('min-h-[36px]');
+    expect(kelas).not.toContain('min-w-[36px]');
+    // Rata tengah vertikal dipertahankan.
+    expect(kelas).toContain('top-1/2');
+    expect(kelas).toContain('-translate-y-1/2');
+  });
+
+  it('input kunci cepat ber-padding kanan pr-14 ponsel / pr-10 desktop agar teks tak masuk bawah tombol mata', async () => {
+    renderModal({ selectedPreset: KNOWN_PROVIDERS[0], providers: [existing] });
+    const input = await screen.findByLabelText(/Kunci Rahasia API/);
+    const kelas = (input as HTMLInputElement).className.split(/\s+/);
+    // Ponsel: tombol 44px + right-3 (12px) = 56px → pr-14.
+    // Desktop: tombol 28px + right-3 = 40px → pr-10. Sebelumnya
+    // pr-10 semua lebar — ikon 16px ponsel menutupi 2px tepi teks.
+    expect(kelas).toContain('pr-14');
+    expect(kelas).toContain('sm:pr-10');
+    expect(kelas).not.toContain('pr-10');
+    expect(kelas).toContain('min-h-[44px]');
+    expect(kelas).toContain('sm:min-h-[38px]');
+  });
+});

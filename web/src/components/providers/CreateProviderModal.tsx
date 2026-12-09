@@ -1003,14 +1003,21 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                     onChange={(e) => setQuickApiKey(e.target.value)}
                     aria-invalid={galatToken ? true : undefined}
                     aria-describedby={galatToken ? 'quick-api-key-galat' : undefined}
-                    className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] pr-10 bg-bg-surface border border-border rounded-lg text-text-primary font-mono text-xs focus:border-accent focus:outline-none"
+                    // B-1862 (keluarga B-1781): pr-14 ponsel menampung tombol
+                    // mata 44px + right-3 = 56px; desktop kembali pr-10
+                    // (tombol 28px + right-3 = 40px). Sebelumnya pr-10
+                    // semua lebar — ikon 16px ponsel menutupi 2px tepi
+                    // kanan teks.
+                    className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] pr-14 sm:pr-10 bg-bg-surface border border-border rounded-lg text-text-primary font-mono text-xs focus:border-accent focus:outline-none"
                   />
                   <button
                     type="button"
                     onClick={() => setShowApiKey(!showApiKey)}
                     aria-pressed={showApiKey}
                     aria-label={showApiKey ? "Sembunyikan kunci API" : "Tampilkan kunci API"}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted hover:text-white cursor-pointer min-h-[36px] min-w-[36px] flex items-center justify-center"
+                    // B-1862: samakan ke pola keluarga B-1833 (44px ponsel /
+                    // 28px desktop); sebelumnya 36px semua lebar.
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted hover:text-white cursor-pointer min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7 flex items-center justify-center"
                   >
                     {showApiKey ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
                   </button>

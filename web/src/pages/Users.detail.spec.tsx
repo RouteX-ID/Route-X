@@ -388,3 +388,66 @@ describe('UsersPage — galat inline kata sandi & drawer Kelola (B-943/B-950)', 
     expect(sandi.getAttribute('aria-describedby')).toContain('kelola-sandi-galat');
   });
 });
+
+// B-1864: tombol mata "Lihat kata sandi" formulir Tambah Pengguna
+// disamakan ke pola keluarga B-1833 — 44px di ponsel, kembali h-7
+// w-7 di desktop (sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7); posisi
+// right-2 + padding visual ikon p-1.5 dipertahankan. jsdom tidak
+// menghitung gaya Tailwind, jadi bukti berupa kelas yang dirender
+// (preseden B-1704, B-819, B-1833).
+describe('UsersPage — tombol mata Tambah Pengguna 44px di ponsel (B-1864)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockList.mockResolvedValue({ items: [PENGGUNA] });
+    mockGet.mockResolvedValue({ roles: ['User'], permissions: [] });
+    mockUpdate.mockResolvedValue({});
+  });
+
+  it('tombol "Lihat kata sandi" punya lantai 44px di ponsel, 28px di desktop', async () => {
+    render(
+      <ToastProvider>
+        <UsersPage />
+      </ToastProvider>
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Tambah Pengguna' }));
+
+    const tombol = screen.getByRole('button', { name: 'Lihat kata sandi' });
+    const kelas = tombol.className.split(/\s+/);
+    expect(kelas).toContain('min-h-[44px]');
+    expect(kelas).toContain('min-w-[44px]');
+    expect(kelas).toContain('sm:min-h-0');
+    expect(kelas).toContain('sm:min-w-0');
+    expect(kelas).toContain('sm:h-7');
+    expect(kelas).toContain('sm:w-7');
+    // Tidak ada lagi ukuran 28px tanpa prefiks (keadaan lama).
+    expect(kelas).not.toContain('min-h-[28px]');
+    expect(kelas).not.toContain('min-w-[28px]');
+    // Posisi + padding visual ikon dipertahankan.
+    expect(kelas).toContain('right-2');
+    expect(kelas).toContain('p-1.5');
+    expect(kelas).toContain('top-1/2');
+    expect(kelas).toContain('-translate-y-1/2');
+  });
+
+  it('input kata sandi awal ber-padding kanan pr-14 ponsel / pr-10 desktop agar teks tak masuk bawah tombol mata 44px', async () => {
+    render(
+      <ToastProvider>
+        <UsersPage />
+      </ToastProvider>
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Tambah Pengguna' }));
+
+    const input = screen.getByLabelText(/^Kata Sandi Awal/);
+    const kelas = (input as HTMLInputElement).className.split(/\s+/);
+    // Hitbox tombol mata ponsel 44px + right-2 (8px) = 52px; pr-14
+    // (56px) menjaga teks mulai di luar jangkauan hitbox. Desktop:
+    // tombol 28px + right-2 = 36px ≤ pr-10 (40px).
+    expect(kelas).toContain('pr-14');
+    expect(kelas).toContain('sm:pr-10');
+    expect(kelas).not.toContain('pr-10');
+    expect(kelas).toContain('min-h-[44px]');
+    expect(kelas).toContain('sm:min-h-[38px]');
+  });
+});

@@ -59,8 +59,15 @@ describe('B-1634 skala mobile hasil sensus', () => {
     expect(src).not.toContain('h-10 px-3.5 bg-bg-surface-1/40');
   });
 
-  it('S-05: tombol label aksi audit mobile punya kawasan sentuh 28px', () => {
+  it('S-05: tombol label aksi audit mobile punya kawasan sentuh 44px (B-1863)', () => {
+    // B-1863 (9 Des 2026): kawasan sentuh vertikal kartu ponsel naik
+    // dari 28px ke 44px. Ronde 1 Neon PR #83: kompensasi dibatasi
+    // -my-3 (12px = padding kartu py-3) agar tidak menembus batas
+    // kartu, dan min-w-[44px] agar label pendek tetap 44px lebarnya.
+    // Instans tabel desktop (min-h-[28px]) sengaja tidak diubah (DS-10).
     const src = baca('pages/AuditLogs.tsx');
-    expect(src).toContain('py-1.5 -my-1.5');
+    expect(src).toContain('py-1.5 -my-3 min-h-[44px] min-w-[44px]');
+    expect(src).not.toContain('py-1.5 -my-1.5 min-h-[28px]');
+    expect(src).not.toContain('-my-3.5');
   });
 });

@@ -784,3 +784,68 @@ describe('CredentialsTab — padding kartu sesi OAuth selaras kartu kunci langsu
     expect(kelasKunci).toContain('sm:p-5');
   });
 });
+
+// B-1862: tombol mata "Tampilkan kunci API" formulir inline Tambah
+// Kunci disamakan ke pola keluarga B-1833 — 44px di ponsel, kembali
+// h-7 w-7 di desktop (sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7).
+// jsdom tidak menghitung gaya Tailwind, jadi bukti berupa kelas yang
+// dirender (preseden B-1704, B-819, B-1833).
+describe('CredentialsTab — tombol mata kunci 44px di ponsel (B-1862)', () => {
+  const renderFormTambah = () => {
+    render(
+      <CredentialsTab
+        selectedProvider={PROVIDER}
+        credentials={[]}
+        oauthSessions={[]}
+        handleToggleKey={vi.fn()}
+        handleDeleteKey={vi.fn()}
+        loadProviderDetails={vi.fn(async () => {})}
+        toast={{ success: vi.fn(), error: vi.fn(), info: vi.fn() }}
+        confirmModal={vi.fn(async () => true)}
+        api={apiStub}
+        copyWithFeedback={vi.fn()}
+        egressPools={[]}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Tambah Kunci API Pertama/ }));
+  };
+
+  it('tombol "Tampilkan kunci API" punya lantai 44px di ponsel, 28px di desktop', () => {
+    renderFormTambah();
+    const tombol = screen.getByRole('button', { name: 'Tampilkan kunci API' });
+    const kelas = tombol.className.split(/\s+/);
+    expect(kelas).toContain('min-h-[44px]');
+    expect(kelas).toContain('min-w-[44px]');
+    expect(kelas).toContain('sm:min-h-0');
+    expect(kelas).toContain('sm:min-w-0');
+    expect(kelas).toContain('sm:h-7');
+    expect(kelas).toContain('sm:w-7');
+    // Tidak ada lagi ukuran 28px tanpa prefiks (keadaan lama B-1683).
+    expect(kelas).not.toContain('min-h-[28px]');
+    expect(kelas).not.toContain('min-w-[28px]');
+    // Rata tengah vertikal dipertahankan.
+    expect(kelas).toContain('top-1/2');
+    expect(kelas).toContain('-translate-y-1/2');
+    // Ronde 1 Neon PR #83: kursor penunjuk, samakan dengan tombol mata
+    // CreateProviderModal.
+    expect(kelas).toContain('cursor-pointer');
+  });
+
+  it('input kunci ber-padding kanan pr-12 ponsel / pr-9 desktop agar teks tak masuk bawah tombol mata 44px', () => {
+    renderFormTambah();
+    const tombol = screen.getByRole('button', { name: 'Tampilkan kunci API' });
+    // Input adalah saudara tombol di dalam wadah relative yang sama.
+    const wadah = tombol.closest('div') as HTMLElement;
+    const input = wadah.querySelector('input') as HTMLInputElement;
+    expect(input).not.toBeNull();
+    const kelas = input.className.split(/\s+/);
+    // Hitbox tombol mata ponsel 44px + right-1 (4px) = 48px; pr-12
+    // (48px) menjaga teks mulai di luar jangkauan hitbox. Desktop:
+    // tombol 28px + right-1 = 32px ≤ pr-9 (36px).
+    expect(kelas).toContain('pr-12');
+    expect(kelas).toContain('sm:pr-9');
+    expect(kelas).not.toContain('pr-9');
+    expect(kelas).toContain('min-h-[44px]');
+    expect(kelas).toContain('sm:min-h-[38px]');
+  });
+});

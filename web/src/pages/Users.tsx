@@ -812,13 +812,19 @@ export const UsersPage: React.FC = () => {
                 }}
                 aria-invalid={galatSandiBaru ? true : undefined}
                 aria-describedby={galatSandiBaru ? 'new-user-password-galat' : undefined}
-                className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] pr-10 bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
+                // Ronde 1 Neon PR #83: pr-14 ponsel agar hitbox tombol
+                // mata (44px + right-2 = 52px) tidak menimpa area teks;
+                // desktop tetap pr-10 (tombol 28px + right-2 = 36px).
+                className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] pr-14 sm:pr-10 bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
               />
               <button
                 type="button"
                 onClick={() => setShowNewUserPassword(!showNewUserPassword)}
                 aria-pressed={showNewUserPassword}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-text-muted hover:text-white p-1.5 min-w-[28px] min-h-[28px] inline-flex items-center justify-center cursor-pointer"
+                // B-1864: samakan ke pola keluarga B-1833 (44px ponsel /
+                // 28px desktop); right-2 + p-1.5 dipertahankan — area
+                // sentuh membesar, ikon 16px tetap terpusat.
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-text-muted hover:text-white p-1.5 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7 inline-flex items-center justify-center cursor-pointer"
                 aria-label={showNewUserPassword ? 'Sembunyikan kata sandi' : 'Lihat kata sandi'}
               >
                 {showNewUserPassword ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
@@ -1020,16 +1026,24 @@ export const UsersPage: React.FC = () => {
                     // B-1708-A4 (ronde 1 Neon): lantai formulir — tanpa
                     // ini input hanya 39,3px/34px dan tombol mata
                     // melenceng 2,35px dari sumbu tengah input.
-                    className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] pr-10 bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
+                    // Ronde 1 Neon PR #83: pr-14 ponsel agar hitbox tombol
+                    // mata (44px + right-2 = 52px) tidak menimpa area
+                    // teks; desktop tetap pr-10 (28px + right-2 = 36px).
+                    className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] pr-14 sm:pr-10 bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
                   />
                   <button
                     type="button"
                     onClick={() => setShowResetPassword(!showResetPassword)}
                     aria-pressed={showResetPassword}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 text-text-muted hover:text-white p-1.5 min-w-[28px] min-h-[28px] inline-flex items-center justify-center"
+                    // B-1864: samakan ke pola keluarga B-1833 (44px ponsel /
+                    // 28px desktop); right-2 + p-1.5 dipertahankan — area
+                    // sentuh membesar, ikon 16px tetap terpusat.
+                    // Ronde 1 Neon PR #83: cursor-pointer + aria-hidden
+                    // pada ikon, samakan dengan tombol mata Tambah Pengguna.
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-text-muted hover:text-white p-1.5 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7 inline-flex items-center justify-center cursor-pointer"
                     aria-label={showResetPassword ? 'Sembunyikan kata sandi' : 'Lihat kata sandi'}
                   >
-                    {showResetPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    {showResetPassword ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
                   </button>
                 </div>
                 <Button variant="secondary" disabled={sumberBasi || meresetSandi} isLoading={meresetSandi} onClick={() => { const u = users.find((x) => x.id === detailUserId); if (u) void handleForceReset(u); }} icon={<KeyRound className="w-3.5 h-3.5" />}>

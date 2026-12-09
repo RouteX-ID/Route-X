@@ -747,14 +747,23 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                     aria-describedby={galatSecret ? 'cred-secret-galat' : undefined}
                     // B-1727 (ronde 1 Neon, UI #4): sama seperti
                     // #cred-label di atas — lantai desktop 38px.
-                    className="w-full px-2.5 py-1.5 pr-9 min-h-[44px] sm:min-h-[38px] bg-bg-surface border border-border rounded-lg text-text-primary font-mono text-xs placeholder:text-text-muted outline-none focus:border-accent"
+                    // Ronde 1 Neon PR #83: pr-12 ponsel agar hitbox
+                    // tombol mata (44px + right-1 = 48px) tidak menimpa
+                    // area teks; desktop tetap pr-9 (tombol 28px +
+                    // right-1 = 32px ≤ 36px).
+                    className="w-full px-2.5 py-1.5 pr-12 sm:pr-9 min-h-[44px] sm:min-h-[38px] bg-bg-surface border border-border rounded-lg text-text-primary font-mono text-xs placeholder:text-text-muted outline-none focus:border-accent"
                   />
                   <button
                     type="button"
                     onClick={() => setShowNewKeySecret(!showNewKeySecret)}
                     aria-pressed={showNewKeySecret}
                     aria-label={showNewKeySecret ? "Sembunyikan kunci API" : "Tampilkan kunci API"}
-                    className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center justify-center min-w-[28px] min-h-[28px] rounded-md text-text-muted hover:text-white"
+                    // B-1862: samakan ke pola keluarga B-1833 (44px ponsel /
+                    // 28px desktop). Input pr-12 ponsel: hitbox tombol
+                    // (44px + right-1 = 48px) pas dengan padding, teks
+                    // tidak masuk ke bawah tombol; desktop pr-9 cukup
+                    // (tombol 28px + right-1 = 32px ≤ 36px).
+                    className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7 rounded-md text-text-muted hover:text-white cursor-pointer"
                   >
                     {showNewKeySecret ? <EyeOff className="w-3.5 h-3.5" aria-hidden="true" /> : <Eye className="w-3.5 h-3.5" aria-hidden="true" />}
                   </button>
