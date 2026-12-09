@@ -1,0 +1,73 @@
+# CI web Route-X di runner Namespace (jalur resmi paralel, diputuskan
+# Arpay 9 Des 2026): menjalankan gerbang web yang sama dengan job web
+# Buildkite — suite vitest penuh, tsc -b mandiri, dan knip — di runner
+# Namespace 4 vCPU / 16 GB, berjalan sejajar dengan Buildkite.
+# Gerbang merge tetap Buildkite + Neon; workflow ini adalah pemeriksa
+# independen yang cepat (terbukti: vonis web ±2 menit vs antre serial
+# agen tunggal Buildkite).
+name: Namespace CI Web
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'web/**'
+      - '.github/workflows/namespace-ci-web.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'web/**'
+      - '.github/workflows/namespace-ci-web.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    name: web — vitest + tsc + knip di nscloud 4x16
+    runs-on: nscloud-ubuntu-24.04-amd64-4x16
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Spesifikasi runner
+        working-directory: .
+        run: |
+          echo "== CPU =="; nproc
+          echo "== Memori =="; free -h
+
+      - name: Siapkan Node 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Pasang dependensi (npm ci)
+        run: |
+          node --version; npm --version
+          time npm ci
+
+      - name: Suite web penuh (TZ=UTC)
+        env:
+          TZ: UTC
+        # Tanpa pipa: exit code langkah adalah exit code vitest itu
+        # sendiri (jebakan pipa menelan exit code pernah membakar vonis
+        # suite lokal). Log lengkap dibaca dari keluaran job sesudahnya.
+        run: time npx vitest run
+
+      - name: Typecheck mandiri (tsc -b, tanpa tsbuildinfo basi)
+        run: |
+          rm -f tsconfig.tsbuildinfo
+          npx tsc -b
+
+      - name: Deadcode (knip)
+        run: npm run check:deadcode
+
+      - name: Ringkasan
+        working-directory: .
+        run: echo "Gerbang web lulus di runner Namespace."
