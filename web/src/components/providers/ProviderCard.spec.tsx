@@ -1,5 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { ProviderCard } from './ProviderCard';
 import type { Provider } from '../../types';
 
@@ -186,5 +188,39 @@ describe('ProviderCard — tombol Tambah Kunci selaras 44px ponsel (disposisi Ne
     const tombol = screen.getByRole('button', { name: 'Tambah kunci API untuk OpenAI Production' });
     expect(tombol.className).toContain('min-h-[44px]');
     expect(tombol.className).toContain('sm:min-h-[32px]');
+  });
+});
+
+// Disposisi Neon ronde 2 PR #81: uji jsdom di atas TIDAK bisa mengunci
+// temuan ini — string className runtime kebetulan utuh saat
+// isToggling false, sementara pemindai statis Tailwind membaca sumber
+// dan gagal membangkitkan `.sm\:before\:hidden`. Kunci di sumbernya
+// (pola sensus B-1649): token harus utuh, tidak menempel `${`.
+const SUMBER_PROVIDER_CARD = readFileSync(resolve(process.cwd(), 'src/components/providers/ProviderCard.tsx'), 'utf-8');
+
+describe('ProviderCard — token sm:before:hidden sakelar utuh di sumber (disposisi Neon ronde 2 PR #81)', () => {
+  it('sakelar memakai cn() dengan token statis sm:before:hidden, bukan interpolasi menempel ${', () => {
+    expect(SUMBER_PROVIDER_CARD).toContain(
+      "before:content-[''] before:absolute before:-inset-y-2 before:inset-x-0 sm:before:hidden"
+    );
+    // Bentuk menempel ditulis terbelah agar spec ini sendiri tidak
+    // mengandungnya saat disapu.
+    const menempel = 'sm:before:hidden' + '${';
+    expect(SUMBER_PROVIDER_CARD).not.toContain(menempel);
+  });
+
+  it('sakelar tetap membawa cursor-wait saat isToggling', () => {
+    render(
+      <ProviderCard
+        provider={buatProvider({ enabled: true })}
+        poolSummary={{ credentials: [], oauthSessions: [] }}
+        isCustom={false}
+        isToggling
+        {...handlers}
+      />
+    );
+    const saklar = screen.getByRole('switch', { name: 'Nonaktifkan penyedia OpenAI Production' });
+    expect(saklar.className).toContain('sm:before:hidden');
+    expect(saklar.className).toContain('cursor-wait');
   });
 });

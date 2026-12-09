@@ -4,6 +4,7 @@ import { Button } from '../common/Button';
 import { Toggle } from '../common/Toggle';
 import { StatusDot } from '../common/StatusDot';
 import { Tooltip } from '../common/Tooltip';
+import { cn } from '../../utils/cn';
 import {
   Sliders,
   Copy,
@@ -151,6 +152,14 @@ export const ProviderCard: React.FC<ProviderCardProps> = ({
               Pseudo-element before: memperluas hit-area tombol 8px ke
               atas/bawah di ponsel (28px → 44px) dan mati di desktop
               (sm:before:hidden); visual sakelar 28px tidak berubah. */}
+          {/* Disposisi Neon ronde 2 PR #81: token statis Tailwind
+              HARUS utuh di sumber. Interpolasi template literal yang
+              menempel pada sm:before:hidden membuat pemindai Tailwind
+              membaca satu token panjang, sehingga aturan sm-before-hidden
+              tidak pernah dibangkitkan ke bundle produksi dan ::before
+              tetap hidup di desktop (terukur Neon 1440px: ::before
+              46x44px aktif). cn() memisahkan token statis dari kelas
+              kondisional. */}
           <Toggle
             checked={p.enabled}
             disabled={isToggling}
@@ -161,7 +170,10 @@ export const ProviderCard: React.FC<ProviderCardProps> = ({
                 ? `Nonaktifkan penyedia ${p.display_name || p.name}`
                 : `Aktifkan penyedia ${p.display_name || p.name}`
             }
-            className={`before:content-[''] before:absolute before:-inset-y-2 before:inset-x-0 sm:before:hidden${isToggling ? ' cursor-wait' : ''}`}
+            className={cn(
+              "before:content-[''] before:absolute before:-inset-y-2 before:inset-x-0 sm:before:hidden",
+              isToggling && 'cursor-wait'
+            )}
           />
           {/* B-1505/B-1841: gerbang kejujuran latensi — backend kini
               menulis LatencyMS: nil bila probe tidak pernah berjalan
