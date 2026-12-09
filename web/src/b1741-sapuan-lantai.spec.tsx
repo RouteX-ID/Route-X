@@ -84,10 +84,14 @@ describe('Sapuan lantai sentuh & ikon (sumber)', () => {
   it('B-1774: EmptyState mengikuti ritme padding panel', () => {
     const s = baca('components/common/EmptyState.tsx');
     // B-1838 (triase VL PR #70-72, keputusan Agen A mengikat):
-    // penimpaan py-6 sm:py-6 dicabut — vertikal kembali ke bawaan
-    // Card p-3 sm:p-5 (12px ponsel / 20px desktop), menggantikan
-    // klaim vertikal 24px ronde 2 PR #56 / Penyimpangan Sadar #4.
-    expect(s).toContain('bodyClassName="px-3 sm:px-5 text-center"');
+    // penimpaan py-6 sm:py-6 dicabut — padding badan mengikuti
+    // bawaan Card p-3 sm:p-5 sepenuhnya (12px ponsel / 20px
+    // desktop di semua sisi), menggantikan klaim vertikal 24px
+    // ronde 2 PR #56 / Penyimpangan Sadar #4. Disposisi Neon
+    // ronde 1 PR #84: bodyClassName hanya "text-center" (tanpa
+    // px-3 sm:px-5 redundan di samping bawaan Card).
+    expect(s).toContain('bodyClassName="text-center"');
+    expect(s).not.toContain('bodyClassName="px-3 sm:px-5 text-center"');
     expect(s).not.toContain('bodyClassName="px-3 py-6 sm:px-5 sm:py-6 text-center"');
   });
 

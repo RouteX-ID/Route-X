@@ -37,10 +37,12 @@ describe('EmptyState (Fase 3 P5)', () => {
     const badan = screen.getByText('Belum Ada Data').parentElement;
     expect(badan).not.toBeNull();
     const kelas = (badan?.className ?? '').split(/\s+/);
-    // Horizontal tetap 12px ponsel / 20px desktop; vertikal mengikuti
-    // bawaan Card p-3 sm:p-5 — bukan lagi py-6 sm:py-6 (24px).
-    expect(kelas).toContain('px-3');
-    expect(kelas).toContain('sm:px-5');
+    // Padding badan mengikuti bawaan Card p-3 sm:p-5 sepenuhnya
+    // (12px ponsel / 20px desktop di semua sisi) — bukan lagi
+    // py-6 sm:py-6 (24px). Disposisi Neon ronde 1 PR #84: kunci
+    // p-3/sm:p-5 yang sebenarnya menentukan padding vertikal.
+    expect(kelas).toContain('p-3');
+    expect(kelas).toContain('sm:p-5');
     expect(kelas).not.toContain('py-6');
     expect(kelas).not.toContain('sm:py-6');
   });

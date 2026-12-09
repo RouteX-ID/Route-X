@@ -48,4 +48,17 @@ describe('B-1500 getRuleMode × strategi pipeline tak dikenal', () => {
     expect(panggil).not.toThrow();
     expect(panggil().mode).toBe('combo_routing');
   });
+
+  it('B-1837 (runtime, disposisi Neon ronde 1 PR #84): detail combo ber-alias memakai "Endpoint Virtual:"', () => {
+    const info = getRuleMode(
+      buatRule({
+        pipeline: { strategy: 'priority', attempts: 4, models: ['a', 'b'] },
+        virtual_alias: 'ep-virtual-uji',
+      }),
+      [],
+    );
+    expect(info.mode).toBe('combo_routing');
+    expect(info.detail).toBe('Endpoint Virtual: ep-virtual-uji · 2 model');
+    expect(info.detail).not.toContain('Virtual Endpoint:');
+  });
 });

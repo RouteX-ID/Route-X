@@ -346,7 +346,7 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
           selModel?.providers &&
           !selModel.providers.some((mp) => mp.provider_id === editTargetProviderId)
         ) {
-          const pesan = `Penyedia "${selProv?.display_name || selProv?.name || editTargetProviderId}" tidak memetakan model ${modelName} — ikatan itu akan ditolak server. Pilih penyedia yang menyediakan model ini atau kosongkan target provider.`;
+          const pesan = `Penyedia "${selProv?.display_name || selProv?.name || editTargetProviderId}" tidak memetakan model ${modelName} — ikatan itu akan ditolak server. Pilih penyedia yang menyediakan model ini atau kosongkan target penyedia.`;
           setGalatProvider(pesan);
           toast.error(pesan, 'Data Aturan Tidak Lengkap');
           setIsSubmitting(false);

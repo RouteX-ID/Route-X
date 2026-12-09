@@ -45,9 +45,12 @@ export const getRuleMode = (r: RoutingRule, models: Model[]): RuleModeInfo => {
   // B-1083: label badge berbahasa Indonesia mengikuti kosakata
   // B-1057 (pemilih mode CreateRuleDrawer/EditRuleDrawer) dan
   // CLIToolCard.modeLabels untuk mode routing — satu mode, satu
-  // label di semua permukaan. `detail` TIDAK diterjemahkan: ia
-  // tidak dirender ke pengguna mana pun (hanya data; konsumen
-  // getRuleMode hanya memakai .mode/.label/.alias).
+  // label di semua permukaan. `detail` adalah data internal (tidak
+  // dirender ke pengguna mana pun; konsumen getRuleMode hanya memakai
+  // .mode/.label/.alias), tetapi labelnya tetap berbahasa Indonesia
+  // selaras B-1837. `detail` mode model_only ('Direct 1:1
+  // Passthrough') adalah label teknis internal yang dipertahankan
+  // apa adanya (disposisi Neon ronde 1 PR #84).
   if (modeAturan(r) === 'combo') {
     const modelUtama = models.find((m) => m.id === r.match_model_id);
     const pipeline = parsePipeline(r) ?? parsePipelineDariTag(r.description, modelUtama?.model_id);

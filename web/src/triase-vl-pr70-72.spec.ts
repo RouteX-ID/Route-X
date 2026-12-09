@@ -44,8 +44,13 @@ describe('Sapuan triase VL PR #70–72', () => {
       const s = baca(rel);
       expect(s, rel).toContain('Penyedia "${');
       expect(s, rel).toContain('Pilih penyedia yang menyediakan model ini');
+      // Disposisi Neon ronde 1 PR #84: ujung kalimat juga diselaraskan
+      // ("kosongkan target penyedia", selaras label "Target Penyedia
+      // (Opsional)") — sisa "target provider" tidak boleh lolos.
+      expect(s, rel).toContain('kosongkan target penyedia.');
       expect(s, rel).not.toContain('Provider "${');
       expect(s, rel).not.toContain('Pilih provider yang menyediakan model ini');
+      expect(s, rel).not.toContain('target provider');
     }
   });
 
@@ -57,7 +62,11 @@ describe('Sapuan triase VL PR #70–72', () => {
 
   it('B-1838: EmptyState tanpa penimpaan py-6 — padding kembali standar panel', () => {
     const s = baca('src/components/common/EmptyState.tsx');
-    expect(s).toContain('bodyClassName="px-3 sm:px-5 text-center"');
+    // Disposisi Neon ronde 1 PR #84: bodyClassName hanya "text-center"
+    // — padding badan mengikuti bawaan Card p-3 sm:p-5 sepenuhnya
+    // (tanpa px-3 sm:px-5 redundan di samping bawaan Card).
+    expect(s).toContain('bodyClassName="text-center"');
+    expect(s).not.toContain('bodyClassName="px-3 sm:px-5 text-center"');
     expect(s).not.toContain('bodyClassName="px-3 py-6 sm:px-5 sm:py-6 text-center"');
     // Vertikal mengikuti bawaan Card p-3 sm:p-5 (12px ponsel /
     // 20px desktop); kedua halaman (Anggaran + Batas Laju di
