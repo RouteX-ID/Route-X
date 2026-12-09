@@ -8,6 +8,7 @@ import { Button } from '../components/common/Button';
 import { PageHeader } from '../components/common/PageHeader';
 import { Coins, Plus, Sparkles, Gauge, AlertCircle } from 'lucide-react';
 import { useToast } from '../context/ToastContext';
+import { parseJumlahUsd } from '../utils/money';
 import { QueryError } from '../components/common/QueryError';
 import { PenandaDataTerakhir } from '../components/common/PenandaDataTerakhir';
 import { PeringatanDaftarTerpotong } from '../components/common/PeringatanDaftarTerpotong';
@@ -278,10 +279,23 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
     // B-948: pesan validasi yang sama kini juga dikembalikan sebagai
     // deskriptor agar drawer menampilkannya inline terasosiasi ke
     // field-nya; toast tetap terpicu persis seperti sebelumnya.
-    const limit = Number(formData.max_spend_usd);
-    if (!Number.isFinite(limit) || limit <= 0) {
-      toast.error('Batas maksimal wajib angka lebih dari 0 USD.', 'Data Anggaran Tidak Lengkap');
-      return { field: 'batas' as const, pesan: 'Batas maksimal wajib angka lebih dari 0 USD.' };
+    // Disposisi Neon ronde 1 PR #81 (temuan 3): #budget-batas-usd kini
+    // type="text" sehingga "1e3"/"0x10" sampai ke sini apa adanya —
+    // Number("1e3") === 1000 lolos, lalu backend ParseUSD (ParseInt)
+    // menolaknya 400 dan galat inline tidak pernah tampil. Helper
+    // bersama parseJumlahUsd menolak notasi ilmiah/heksadesimal di
+    // klien dan menerima koma desimal ("10,5"). Pesan lama untuk
+    // kosong/nol dipertahankan apa adanya (dikunci spec
+    // polesan-batch-b1613); pesan format helper dipakai hanya untuk
+    // format tak valid. Nilai sah dikirim apa adanya (dikunci spec
+    // Budgets '100.00'), kecuali koma dinormalisasi ke titik.
+    const hasilBatas = parseJumlahUsd(formData.max_spend_usd);
+    if (!hasilBatas.ok) {
+      const pesan = hasilBatas.pesan.startsWith('Format jumlah tidak valid')
+        ? hasilBatas.pesan
+        : 'Batas maksimal wajib angka lebih dari 0 USD.';
+      toast.error(pesan, 'Data Anggaran Tidak Lengkap');
+      return { field: 'batas' as const, pesan };
     }
     if (!Number.isInteger(formData.alert_threshold) || formData.alert_threshold < 1 || formData.alert_threshold > 100) {
       toast.error('Ambang peringatan wajib 1-100 persen.', 'Data Anggaran Tidak Lengkap');
@@ -298,7 +312,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
         scope: formData.scope,
         scope_id: formData.scope === 'global' ? undefined : (formData.scope_id.trim() || undefined),
         period: formData.period,
-        limit_usd: formData.max_spend_usd,
+        limit_usd: formData.max_spend_usd.trim().replace(',', '.'),
         alert_threshold_pct: formData.alert_threshold,
         action_on_exceed: formData.action,
       });

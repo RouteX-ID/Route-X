@@ -34,7 +34,7 @@ sebagai kewajiban internal.
 | 9 | Tinggi sheet di ponsel | maks **85dvh** (tidak pernah menutup 100% layar; selalu ada scrim terlihat) | maks 100dvh − 56px | n/a | KEWAJIBAN prinsipnya — M3 margin atas 56/72dp; Apple detent large < penuh. Angka 85dvh = PUTUSAN (B-1635) di dalam amplop referensi |
 | 10 | Radius sudut | panel 12px; dialog/sheet 20px | sama | sama | PUTUSAN dalam rentang token bentuk referensi (M3 kartu 12, dialog 28, sheet 28) |
 | 11 | Drag handle sheet | wajib bila sheet bisa diubah ukurannya; 32×4px | sama | n/a | KEWAJIBAN bila resizable — M3; Apple grabber |
-| 12 | Target sentuh minimum — tiga kelas: (a) kontrol utama (tab tingkat halaman, tombol aksi halaman/dialog) ≥ 44px di semua lebar; (b) kontrol formulir & tombol `Button` pada desktop (≥640px) 38px, di ponsel tetap 44px (rincian penyimpangan 3 & 5); (c) kelas permukaan data padat (chip, sakelar, tombol aksi baris, input filter) ≥ 28px; jarak antar-target ≥ 8px | sama | sama | KEWAJIBAN lantainya — Apple 44×44pt; M3 48×48dp. **Tiga kelas = PUTUSAN pemilik 23 Nov 2026 (DS-10 opsi A) dilengkapi 6 Des 2026 (konsolidasi Client):** konsol data padat memakai lantai 28px untuk kontrol di dalam permukaan datanya; 44px tetap mengikat kontrol utama; kelas formulir desktop 38px adalah konvensi kepadatan yang konsisten (tombol "Hubungkan Perangkat Baru" diturunkan dari 44px ke kelas ini pada konsolidasi Client agar tidak ada outlier satu-satunya). **Penyimpangan diterima:** tombol Segarkan Log Audit 36px (di bawah lantai kontrol utama, PUTUSAN 22 Nov 2026) |
+| 12 | Target sentuh minimum — tiga kelas: (a) kontrol utama (tab tingkat halaman, tombol aksi halaman/dialog) ≥ 44px di semua lebar (kecuali varian `sm` Button — lihat (b) dan butir 6); (b) kontrol formulir & tombol `Button` pada desktop (≥640px) 30–38px (`sm` 30px, `md`/`lg` 38px), di ponsel tetap 44px (rincian butir 3, 5 & 6; `sm` desktop kini standar sejak B-1861); (c) kelas permukaan data padat (chip, sakelar, tombol aksi baris, input filter) ≥ 28px; jarak antar-target ≥ 8px | sama | sama | KEWAJIBAN lantainya — Apple 44×44pt; M3 48×48dp. **Tiga kelas = PUTUSAN pemilik 23 Nov 2026 (DS-10 opsi A) dilengkapi 6 Des 2026 (konsolidasi Client):** konsol data padat memakai lantai 28px untuk kontrol di dalam permukaan datanya; 44px tetap mengikat kontrol utama; kelas formulir desktop 38px adalah konvensi kepadatan yang konsisten (tombol "Hubungkan Perangkat Baru" diturunkan dari 44px ke kelas ini pada konsolidasi Client agar tidak ada outlier satu-satunya). **Penyimpangan diterima:** tombol Segarkan Log Audit 36px (di bawah lantai kontrol utama, PUTUSAN 22 Nov 2026) |
 | 13 | Safe area | hormati `env(safe-area-inset-*)` untuk konten dan footer lengket | sama | sama | KEWAJIBAN — Apple HIG Layout |
 | 14 | Skala teks | label 11–12px; isi 12px pada permukaan data padat (14px pada permukaan baca); judul seksi 14–16px; judul halaman di bilah atas 12–14px; nilai KPI 24px | sama | nilai KPI 28px | PUTUSAN mengikuti pola konsol data padat terukur (Sensus Simetri #1, DS-11, 23 Nov 2026) di dalam rentang referensi — Carbon label-01 12 / body-01 14; M3 body medium 14 / label medium 12. Permukaan padat Route-X berjalan satu stop di bawah body referensi demi kepadatan, konsisten di semua halaman |
 | 15 | Lebar konten maksimum | penuh (margin baris 2) | penuh | grid maks 1584px, terpusat bila terlampaui | PUTUSAN — Carbon grid maks 1584px |
@@ -56,8 +56,10 @@ untuk setiap batch perubahan UI.
    kontrol utama, diterima tercatat atas putusan pemilik. (Tombol
    label aksi audit 28px bukan lagi penyimpangan sejak 23 Nov 2026:
    ia tepat di lantai kelas permukaan data padat baris 12.)
-3. Tinggi tombol bersama (komponen `Button`) pada desktop: varian
-   `sm` 30px serta `md` dan `lg` 38px pada lebar ≥640px — di bawah
+3. Tinggi tombol bersama (komponen `Button`) pada desktop — DISERAP
+   (B-1861, 9 Des 2026): cakupan varian `sm` kini aturan standar
+   (butir 6); angka-angka di bawah tetap tercatat sebagai riwayat:
+   varian `sm` 30px serta `md` dan `lg` 38px pada lebar ≥640px — di bawah
    lantai 44px baris 12, sebagai konvensi kepadatan desktop yang
    disengaja dan konsisten di seluruh halaman/dialog. Di ponsel,
    tombol aksi utama tetap berlantai 44px. (B-1645, dicatat 26 Nov
@@ -85,12 +87,14 @@ untuk setiap batch perubahan UI.
      ≥1024px untuk subnav vertikal Pengaturan); di ponsel tetap 44px.
      Tab garis-bawah tingkat halaman bukan bagian butir ini — ia
      kontrol utama berlantai 44px di semua lebar.
-6. Varian `size="sm"` komponen `Button` di desktop (30–36px) adalah
-   perilaku standar yang diterima, BUKAN penyimpangan — lantai 44px
-   hanya berlaku di ponsel untuk kontrol utama (B-1861; konsisten
-   dengan penolakan lantai 44px desktop B-1777, keputusan Arpay
-   6 Des 2026). Butir 3 di atas mencatat angka yang sama sebagai
-   penyimpangan sadar historis; sejak B-1861 statusnya standar.
+6. Varian `size="sm"` komponen `Button` di desktop (30px bawaan;
+   36px hanya bila ditimpa kelas eksplisit) adalah perilaku standar
+   yang diterima, BUKAN penyimpangan — lantai 44px hanya berlaku di
+   ponsel untuk kontrol utama (B-1861; konsisten dengan penolakan
+   lantai 44px desktop B-1777, keputusan Arpay 6 Des 2026). Butir 3
+   di atas mencatat angka yang sama sebagai penyimpangan sadar
+   historis; sejak B-1861 statusnya standar (ditandai DISERAP di
+   butir 3).
 
 Di luar butir-butir ini, tidak ada penyimpangan yang disetujui.
 

@@ -747,3 +747,40 @@ describe('CredentialsTab — callback mutasi kredensial (FE-22, PR-F1)', () => {
     await waitFor(() => expect(onMutasi).toHaveBeenCalledTimes(1));
   });
 });
+
+// Disposisi Neon ronde 1 PR #81 (temuan 6): kartu sesi OAuth memakai
+// p-3 di semua lebar sementara kartu kredensial langsung (B-1850)
+// memakai p-3 sm:p-5 — keduanya kartu panel yang sama, padding
+// diselaraskan.
+describe('CredentialsTab — padding kartu sesi OAuth selaras kartu kunci langsung', () => {
+  it('kartu sesi OAuth dan kartu kredensial langsung sama-sama p-3 sm:p-5', () => {
+    render(
+      <CredentialsTab
+        selectedProvider={PROVIDER}
+        credentials={KREDENSIAL_UJI}
+        oauthSessions={[SESI_OAUTH]}
+        handleToggleKey={vi.fn()}
+        handleDeleteKey={vi.fn()}
+        loadProviderDetails={vi.fn(async () => {})}
+        toast={{ success: vi.fn(), error: vi.fn(), info: vi.fn() }}
+        confirmModal={vi.fn(async () => true)}
+        api={apiStub}
+        copyWithFeedback={vi.fn()}
+      />,
+    );
+    const kartuSesi = screen
+      .getByText('akun@example.com')
+      .closest('div[class*="rounded-xl"]');
+    expect(kartuSesi).not.toBeNull();
+    const kelasSesi = (kartuSesi as HTMLElement).className.split(/\s+/);
+    expect(kelasSesi).toContain('p-3');
+    expect(kelasSesi).toContain('sm:p-5');
+    const kartuKunci = screen
+      .getByText('Kunci Uji Aktif')
+      .closest('div[class*="rounded-xl"]');
+    expect(kartuKunci).not.toBeNull();
+    const kelasKunci = (kartuKunci as HTMLElement).className.split(/\s+/);
+    expect(kelasKunci).toContain('p-3');
+    expect(kelasKunci).toContain('sm:p-5');
+  });
+});

@@ -229,4 +229,31 @@ describe('CreateRateLimitDrawer — RPM/TPM/RPS InputBilangan (B-1846)', () => {
       expect.objectContaining({ requests_per_minute: 120, tokens_per_minute: 250000 }),
     );
   });
+
+  // Disposisi Neon ronde 1 PR #81 (temuan 1): preset "60 RPM" sama
+  // dengan nilai sah terakhir (60) — tanpa key={presetRev}, teks tak
+  // sah ("1.5") dan galatnya bertahan sesudah preset diklik.
+  it('preset "60 RPM" sesudah RPM tak sah → nilai kembali "60", galat hilang, submit jalan', async () => {
+    const onSubmit = renderDrawer();
+    fireEvent.change(screen.getByLabelText(/Permintaan \/ Menit/), { target: { value: '1.5' } });
+    await screen.findByText('Masukkan bilangan bulat yang sah (tanpa desimal).');
+    fireEvent.click(screen.getByRole('button', { name: /60 RPM/ }));
+    // key={presetRev} me-remount InputBilangan: node lama terlepas,
+    // ambil ulang node input sesudah preset.
+    const rpmSesudah = screen.getByLabelText(/Permintaan \/ Menit/) as HTMLInputElement;
+    expect(rpmSesudah.value).toBe('60');
+    expect(screen.queryByText('Masukkan bilangan bulat yang sah (tanpa desimal).')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Batas Laju/ }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ requests_per_minute: 60 }),
+    );
+  });
+
+  // Disposisi Neon ronde 1 PR #81 (temuan 4): 0 berarti dimensi itu
+  // tanpa batas — petunjuk wajib tampil di bawah ketiga field.
+  it('ketiga field menampilkan petunjuk "0 = Tanpa Batas"', () => {
+    renderDrawer();
+    expect(screen.getAllByText('0 = Tanpa Batas')).toHaveLength(3);
+  });
 });

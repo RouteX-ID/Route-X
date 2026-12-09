@@ -69,4 +69,11 @@ describe('Client — migrasi input angka ubah (B-1846)', () => {
     expect(SUMBER).toContain("!/^\\d+$/.test(kini)");
     expect(SUMBER).toContain('Number.isFinite(n)');
   });
+
+  it('Disposisi Neon ronde 1 PR #81 (temuan 5): tidak ada atribut min mati pada input type="text" ubah', () => {
+    // min tidak berlaku pada type="text" — satu-satunya pemakaian
+    // min={1} di berkas ini sudah dicabut; penolakan pecahan/notasi
+    // ilmiah tetap dikunci validator angka() di atas.
+    expect(SUMBER).not.toContain('min={');
+  });
 });

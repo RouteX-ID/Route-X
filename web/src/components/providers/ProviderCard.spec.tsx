@@ -152,4 +152,39 @@ describe('ProviderCard — saklar enable/disable provider (B-086)', () => {
     expect(screen.queryByText('Belum ada kredensial')).toBeNull();
     expect(screen.queryByText('Ringkasan kredensial gagal dimuat')).toBeNull();
   });
+
+  // Disposisi Neon ronde 1 PR #81 (temuan 2 + UI 1): area sentuh 44px
+  // ponsel HARUS hidup pada tombol sakelarnya sendiri — pembungkus
+  // <span> pasif sebelumnya hanya menambah ruang layout kosong
+  // (elementFromPoint jatuh ke <span>, bukan tombol).
+  it('saklar membawa perluasan hit-area 44px ponsel pada tombolnya sendiri, tanpa wrapper <span> pasif', () => {
+    render(
+      <ProviderCard
+        provider={buatProvider({ enabled: true })}
+        poolSummary={{ credentials: [], oauthSessions: [] }}
+        isCustom={false}
+        {...handlers}
+      />
+    );
+    const saklar = screen.getByRole('switch', { name: 'Nonaktifkan penyedia OpenAI Production' });
+    expect(saklar.className).toContain("before:-inset-y-2");
+    expect(saklar.className).toContain('sm:before:hidden');
+    expect(saklar.parentElement?.tagName).toBe('DIV');
+  });
+});
+
+describe('ProviderCard — tombol Tambah Kunci selaras 44px ponsel (disposisi Neon ronde 1 PR #81, UI 3)', () => {
+  it('tombol "+ Tambah Kunci" berlantai 44px di ponsel, 32px di desktop', () => {
+    render(
+      <ProviderCard
+        provider={buatProvider({})}
+        poolSummary={{ credentials: [], oauthSessions: [] }}
+        isCustom={false}
+        {...handlers}
+      />
+    );
+    const tombol = screen.getByRole('button', { name: 'Tambah kunci API untuk OpenAI Production' });
+    expect(tombol.className).toContain('min-h-[44px]');
+    expect(tombol.className).toContain('sm:min-h-[32px]');
+  });
 });

@@ -187,6 +187,77 @@ describe('Budgets — validasi rancangan rate limit tampil pada jalur klik sungg
   });
 });
 
+// Disposisi Neon ronde 1 PR #81 (temuan 3): #budget-batas-usd kini
+// type="text" — "1e3"/"0x10" dulu lolos Number() lalu gagal 400 di
+// backend (ParseUSD menolak); kini ditolak di klien dengan galat
+// inline, sementara koma desimal ("10,5") diterima dan dinormalisasi.
+describe('Budgets — batas anggaran menolak notasi ilmiah di klien (disposisi Neon ronde 1 PR #81)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockListBudgets.mockResolvedValue({ items: [] });
+    mockListRateLimits.mockResolvedValue({ items: [] });
+    mockListApiKeys.mockResolvedValue({ items: [] });
+    mockListModels.mockResolvedValue({ items: [] });
+    mockConfirmModal.mockResolvedValue(true);
+    mockCreateBudget.mockResolvedValue({ id: 'b-new' });
+  });
+
+  const bukaDrawerBudget = async (): Promise<void> => {
+    renderBudgets(<Budgets />);
+    const tombol = await screen.findByRole('button', { name: /Alokasikan Anggaran/i });
+    fireEvent.click(tombol);
+    await waitFor(() => {
+      expect(document.getElementById('create-budget-form')).not.toBeNull();
+    });
+  };
+
+  const isiNama = (): void => {
+    fireEvent.change(screen.getByPlaceholderText('Anggaran Bulanan Tim Internal'), {
+      target: { value: 'Budget Uji' },
+    });
+  };
+
+  it('"1e3" ditolak inline dengan galat format, API tidak terpanggil', async () => {
+    await bukaDrawerBudget();
+    isiNama();
+    fireEvent.change(fieldById('budget-batas-usd'), { target: { value: '1e3' } });
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Anggaran/ }));
+    const galat = await screen.findByText(
+      'Format jumlah tidak valid — gunakan angka biasa, mis. 10.5 atau 10,5 (tanpa pemisah ribuan).',
+      { selector: '#budget-batas-galat' },
+    );
+    expect(galat).toHaveAttribute('role', 'alert');
+    expect(mockToastError).toHaveBeenCalledWith(
+      'Format jumlah tidak valid — gunakan angka biasa, mis. 10.5 atau 10,5 (tanpa pemisah ribuan).',
+      'Data Anggaran Tidak Lengkap',
+    );
+    expect(mockCreateBudget).not.toHaveBeenCalled();
+  });
+
+  it('"0x10" ditolak inline, API tidak terpanggil', async () => {
+    await bukaDrawerBudget();
+    isiNama();
+    fireEvent.change(fieldById('budget-batas-usd'), { target: { value: '0x10' } });
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Anggaran/ }));
+    await screen.findByText('Format jumlah tidak valid — gunakan angka biasa, mis. 10.5 atau 10,5 (tanpa pemisah ribuan).', {
+      selector: '#budget-batas-galat',
+    });
+    expect(mockCreateBudget).not.toHaveBeenCalled();
+  });
+
+  it('"10,5" diterima dan dikirim ternormalisasi sebagai "10.5"', async () => {
+    await bukaDrawerBudget();
+    isiNama();
+    fireEvent.change(fieldById('budget-batas-usd'), { target: { value: '10,5' } });
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Anggaran/ }));
+    await waitFor(() => {
+      expect(mockCreateBudget).toHaveBeenCalledWith(
+        expect.objectContaining({ limit_usd: '10.5' }),
+      );
+    });
+  });
+});
+
 // B-948 (Putaran Bersih UI/UX #16): pesan validasi induk yang sama kini
 // JUGA tampil inline terasosiasi ke field target di dalam drawer
 // (GalatField pola B-812) — toast di atas tetap terpicu persis seperti

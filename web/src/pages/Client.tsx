@@ -1851,7 +1851,6 @@ export const Client: React.FC = () => {
                     <input
                       type="text"
                       inputMode="numeric"
-                      min={1}
                       value={formUbah[field]}
                       onChange={(e) => ubahField(field, e.target.value)}
                       placeholder="Tanpa batas"

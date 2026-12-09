@@ -144,23 +144,25 @@ export const ProviderCard: React.FC<ProviderCardProps> = ({
         </div>
 
         <div className="flex items-center gap-3 flex-shrink-0 ml-auto">
-          {/* B-1855: area sentuh sakelar 44px di ponsel — wrapper
-              min-h-[44px] (sm:min-h-0 mengembalikan tinggi alami);
-              visual sakelar 28px tidak berubah. */}
-          <span className="flex min-h-[44px] sm:min-h-0 items-center">
-            <Toggle
-              checked={p.enabled}
-              disabled={isToggling}
-              onToggle={() => void onToggle(p)}
-              title={p.enabled ? 'Nonaktifkan penyedia' : 'Aktifkan penyedia'}
-              ariaLabel={
-                p.enabled
-                  ? `Nonaktifkan penyedia ${p.display_name || p.name}`
-                  : `Aktifkan penyedia ${p.display_name || p.name}`
-              }
-              className={isToggling ? 'cursor-wait' : undefined}
-            />
-          </span>
+          {/* Disposisi Neon ronde 1 PR #81 (temuan 2 + UI 1): area
+              sentuh sakelar 44px di ponsel HARUS hidup pada tombolnya
+              sendiri — pembungkus <span> pasif sebelumnya hanya menambah
+              ruang layout kosong (elementFromPoint jatuh ke <span>).
+              Pseudo-element before: memperluas hit-area tombol 8px ke
+              atas/bawah di ponsel (28px → 44px) dan mati di desktop
+              (sm:before:hidden); visual sakelar 28px tidak berubah. */}
+          <Toggle
+            checked={p.enabled}
+            disabled={isToggling}
+            onToggle={() => void onToggle(p)}
+            title={p.enabled ? 'Nonaktifkan penyedia' : 'Aktifkan penyedia'}
+            ariaLabel={
+              p.enabled
+                ? `Nonaktifkan penyedia ${p.display_name || p.name}`
+                : `Aktifkan penyedia ${p.display_name || p.name}`
+            }
+            className={`before:content-[''] before:absolute before:-inset-y-2 before:inset-x-0 sm:before:hidden${isToggling ? ' cursor-wait' : ''}`}
+          />
           {/* B-1505/B-1841: gerbang kejujuran latensi — backend kini
               menulis LatencyMS: nil bila probe tidak pernah berjalan
               (adapter gagal disiapkan), jadi 0 adalah latensi TERUKUR
@@ -229,7 +231,7 @@ export const ProviderCard: React.FC<ProviderCardProps> = ({
                 type="button"
                 onClick={() => onQuickAddAccount(p)}
                 aria-label={`Tambah kunci API untuk ${p.display_name || p.name}`}
-                className="text-[11px] text-accent-text hover:underline shrink-0 font-medium cursor-pointer min-h-[32px] flex items-center"
+                className="text-[11px] text-accent-text hover:underline shrink-0 font-medium cursor-pointer min-h-[44px] sm:min-h-[32px] flex items-center"
               >
                 + Tambah Kunci
               </button>

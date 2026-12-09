@@ -880,9 +880,13 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                 // efektif baris: redup ≥5,64:1, sekunder ≥8,50:1
                 // (dikunci kontras-token.spec.ts B-1064). Berlaku juga
                 // untuk baris kredensial langsung nonaktif di bawah.
+                // Disposisi Neon ronde 1 PR #81 (temuan 6): padding
+                // kartu sesi OAuth diselaraskan ke p-3 sm:p-5 seperti
+                // kartu kredensial langsung (B-1850) — keduanya kartu
+                // panel yang sama.
                 <div
                   key={session.id}
-                  className={`p-3 rounded-xl border transition-all ${
+                  className={`p-3 sm:p-5 rounded-xl border transition-all ${
                     session.enabled
                       ? 'border-border bg-bg-surface-2/70 shadow-sm'
                       : 'border-border/60 bg-bg-surface-2/20'
