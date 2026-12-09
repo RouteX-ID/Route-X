@@ -160,4 +160,32 @@ describe('APIKeys — penjaga rotasi kunci (B-1050)', () => {
       expect(tombol).not.toBeDisabled();
     });
   });
+
+  it('B-1865: rotasi selesai lalu halaman dilepas sebelum timer 50ms — timer tidak menyala sesudah unmount', async () => {
+    // Timer 50ms memanggil document.getElementById lebih dulu — bila
+    // tidak dibatalkan, panggilan itu TETAP terjadi sesudah unmount
+    // (getElementById mengembalikan null, jadi `?.scrollIntoView`
+    // tidak terpanggil — memata-matai scrollIntoView saja TIDAK
+    // membedakan kode lama dan baru). Di lingkungan uji yang sudah
+    // dirobohkan, panggilan yang sama melempar `document is not
+    // defined` sebagai unhandled error (flake run 2 PR #83).
+    const cari = vi.spyOn(document, 'getElementById');
+    const { unmount } = renderHalaman();
+    const tombol = await screen.findByRole('button', {
+      name: 'Rotasi kunci API untuk Kunci Uji',
+    });
+
+    fireEvent.click(tombol);
+    fireEvent.click(await screen.findByRole('button', { name: 'Ya, Putar Kunci' }));
+
+    // Rotasi selesai → timer gulir 50ms dijadwalkan.
+    expect(await screen.findByText(/sk-raw-hasil-rotasi/)).toBeInTheDocument();
+    const panggilanSaatLepas = cari.mock.calls.length;
+    unmount();
+    // Lewati jendela 50ms: timer yang tidak dibatalkan akan menyala
+    // dan memanggil getElementById sesudah unmount.
+    await new Promise((r) => setTimeout(r, 150));
+    expect(cari.mock.calls.length).toBe(panggilanSaatLepas);
+    cari.mockRestore();
+  });
 });

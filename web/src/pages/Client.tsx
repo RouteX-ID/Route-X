@@ -195,6 +195,9 @@ export const Client: React.FC = () => {
 
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // B-1865: timer gulir wizard (50ms) — dibatalkan saat unmount agar
+  // tidak menyala sesudah lingkungan uji dirobohkan (unhandled error flaky).
+  const scrollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
 
   // Formulir ubah klien (B-1640). Konsolidasi Client (6 Des 2026):
@@ -375,6 +378,7 @@ export const Client: React.FC = () => {
     void loadData();
     return () => {
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      if (scrollTimerRef.current) clearTimeout(scrollTimerRef.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -512,7 +516,9 @@ export const Client: React.FC = () => {
     setWizardTerbuka(true);
     setModeKunci('lama');
     pilihKunciLama(k.id);
-    setTimeout(() => {
+    // B-1865: timer dicatat di ref agar dibatalkan saat unmount.
+    if (scrollTimerRef.current) clearTimeout(scrollTimerRef.current);
+    scrollTimerRef.current = setTimeout(() => {
       document.getElementById('wizard-klien')?.scrollIntoView({ behavior: 'smooth' });
     }, 50);
   };
@@ -632,7 +638,9 @@ export const Client: React.FC = () => {
           'Kunci Diputar (Tidak Aktif)',
         );
       }
-      setTimeout(() => {
+      // B-1865: timer dicatat di ref agar dibatalkan saat unmount.
+      if (scrollTimerRef.current) clearTimeout(scrollTimerRef.current);
+      scrollTimerRef.current = setTimeout(() => {
         document.getElementById('wizard-klien')?.scrollIntoView({ behavior: 'smooth' });
       }, 50);
     } catch (err: unknown) {
