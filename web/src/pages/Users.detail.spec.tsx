@@ -430,7 +430,7 @@ describe('UsersPage — tombol mata Tambah Pengguna 44px di ponsel (B-1864)', ()
     expect(kelas).toContain('-translate-y-1/2');
   });
 
-  it('input kata sandi awal ber-padding kanan pr-10 agar teks tak masuk bawah tombol mata 44px', async () => {
+  it('input kata sandi awal ber-padding kanan pr-14 ponsel / pr-10 desktop agar teks tak masuk bawah tombol mata 44px', async () => {
     render(
       <ToastProvider>
         <UsersPage />
@@ -441,9 +441,12 @@ describe('UsersPage — tombol mata Tambah Pengguna 44px di ponsel (B-1864)', ()
 
     const input = screen.getByLabelText(/^Kata Sandi Awal/);
     const kelas = (input as HTMLInputElement).className.split(/\s+/);
-    // Ikon 16px terpusat menempati 22–38px dari tepi kanan; pr-10
-    // (40px) menjaga teks mulai di luar jangkauan ikon.
-    expect(kelas).toContain('pr-10');
+    // Hitbox tombol mata ponsel 44px + right-2 (8px) = 52px; pr-14
+    // (56px) menjaga teks mulai di luar jangkauan hitbox. Desktop:
+    // tombol 28px + right-2 = 36px ≤ pr-10 (40px).
+    expect(kelas).toContain('pr-14');
+    expect(kelas).toContain('sm:pr-10');
+    expect(kelas).not.toContain('pr-10');
     expect(kelas).toContain('min-h-[44px]');
     expect(kelas).toContain('sm:min-h-[38px]');
   });

@@ -243,5 +243,19 @@ describe('UsersPage — tombol mata Setel Ulang 44px di ponsel (B-1864)', () => 
     expect(kelas).toContain('p-1.5');
     expect(kelas).toContain('top-1/2');
     expect(kelas).toContain('-translate-y-1/2');
+    // Ronde 1 Neon PR #83: kursor penunjuk + ikon tersembunyi dari
+    // pembaca layar, samakan dengan tombol mata Tambah Pengguna.
+    expect(kelas).toContain('cursor-pointer');
+    expect(tombol.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+
+    // Ronde 1 Neon PR #83: input Sandi baru ber-padding kanan pr-14
+    // ponsel / pr-10 desktop agar teks tak masuk bawah hitbox tombol
+    // mata (44px + right-2 = 52px ≤ 56px); desktop 28px + right-2
+    // = 36px ≤ pr-10 (40px).
+    const inputSandi = screen.getByPlaceholderText('Sandi baru') as HTMLInputElement;
+    const kelasInput = inputSandi.className.split(/\s+/);
+    expect(kelasInput).toContain('pr-14');
+    expect(kelasInput).toContain('sm:pr-10');
+    expect(kelasInput).not.toContain('pr-10');
   });
 });

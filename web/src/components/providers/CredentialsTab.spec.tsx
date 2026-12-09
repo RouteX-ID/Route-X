@@ -826,9 +826,12 @@ describe('CredentialsTab — tombol mata kunci 44px di ponsel (B-1862)', () => {
     // Rata tengah vertikal dipertahankan.
     expect(kelas).toContain('top-1/2');
     expect(kelas).toContain('-translate-y-1/2');
+    // Ronde 1 Neon PR #83: kursor penunjuk, samakan dengan tombol mata
+    // CreateProviderModal.
+    expect(kelas).toContain('cursor-pointer');
   });
 
-  it('input kunci ber-padding kanan pr-9 agar teks tak masuk bawah tombol mata 44px', () => {
+  it('input kunci ber-padding kanan pr-12 ponsel / pr-9 desktop agar teks tak masuk bawah tombol mata 44px', () => {
     renderFormTambah();
     const tombol = screen.getByRole('button', { name: 'Tampilkan kunci API' });
     // Input adalah saudara tombol di dalam wadah relative yang sama.
@@ -836,9 +839,12 @@ describe('CredentialsTab — tombol mata kunci 44px di ponsel (B-1862)', () => {
     const input = wadah.querySelector('input') as HTMLInputElement;
     expect(input).not.toBeNull();
     const kelas = input.className.split(/\s+/);
-    // Ikon 14px terpusat menempati 19–33px dari tepi kanan; pr-9
-    // (36px) menjaga teks mulai di luar jangkauan ikon.
-    expect(kelas).toContain('pr-9');
+    // Hitbox tombol mata ponsel 44px + right-1 (4px) = 48px; pr-12
+    // (48px) menjaga teks mulai di luar jangkauan hitbox. Desktop:
+    // tombol 28px + right-1 = 32px ≤ pr-9 (36px).
+    expect(kelas).toContain('pr-12');
+    expect(kelas).toContain('sm:pr-9');
+    expect(kelas).not.toContain('pr-9');
     expect(kelas).toContain('min-h-[44px]');
     expect(kelas).toContain('sm:min-h-[38px]');
   });
