@@ -67,6 +67,29 @@ const bentukAwalFormWebhook: FormWebhook = {
 
 type FieldFormWebhook = 'name' | 'url' | 'secret' | 'botToken' | 'chatId' | 'senderName';
 
+// FE-31: isi blok detail pengiriman. Pesan galat server selalu menang;
+// tanpa pesan galat, teks mengikuti status — versi lama memakai
+// cadangan 'Berhasil' untuk semua status, sehingga pengiriman
+// pending/delivering/failed tanpa pesan tampil sebagai keberhasilan
+// semu.
+const teksIsiDetailPengiriman = (d: WebhookDelivery): string => {
+  if (d.error_message) return d.error_message;
+  switch (d.status) {
+    case 'delivered':
+      return 'Berhasil';
+    case 'failed':
+      return 'Gagal — server tidak menyertakan pesan galat.';
+    case 'abandoned':
+      return 'Ditinggalkan — server tidak menyertakan pesan galat.';
+    case 'pending':
+      return 'Menunggu pengiriman.';
+    case 'delivering':
+      return 'Sedang dikirim.';
+    default:
+      return labelStatusPengiriman(d.status);
+  }
+};
+
 export const Webhooks: React.FC = () => {
   const { toast, confirmModal } = useToast();
   const [webhooks, setWebhooks] = useState<Webhook[]>([]);
@@ -1128,7 +1151,7 @@ export const Webhooks: React.FC = () => {
                   <div key={d.id} className="flex items-center justify-between p-3 bg-bg-surface-2 border border-border rounded-nav hover:border-accent/30 transition-colors">
                     <div>
                       <div className="flex items-center gap-2">
-                        <Badge variant={d.status === 'delivered' ? 'success' : d.status === 'failed' ? 'error' : 'warn'}>{labelStatusPengiriman(d.status)}</Badge>
+                        <Badge variant={d.status === 'delivered' ? 'success' : d.status === 'failed' || d.status === 'abandoned' ? 'error' : 'warn'}>{labelStatusPengiriman(d.status)}</Badge>
                         {/* W3-14: nama event sebagai tombol teks —
                             detail pengiriman tercapai keyboard. */}
                         <button
@@ -1187,7 +1210,7 @@ export const Webhooks: React.FC = () => {
               <div className="grid grid-cols-2 gap-4">
                 <div className="bg-bg-surface-2 p-3 rounded-nav border border-border">
                   <span className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1">Status</span>
-                  <Badge variant={deliveryDetails.status === 'delivered' ? 'success' : deliveryDetails.status === 'failed' ? 'error' : 'warn'}>{labelStatusPengiriman(deliveryDetails.status)}</Badge>
+                  <Badge variant={deliveryDetails.status === 'delivered' ? 'success' : deliveryDetails.status === 'failed' || deliveryDetails.status === 'abandoned' ? 'error' : 'warn'}>{labelStatusPengiriman(deliveryDetails.status)}</Badge>
                 </div>
                 <div className="bg-bg-surface-2 p-3 rounded-nav border border-border">
                   <span className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1">Kode Respons</span>
@@ -1208,7 +1231,7 @@ export const Webhooks: React.FC = () => {
                     pengiriman berhasil (delivered), merah saat gagal,
                     netral saat masih berjalan; bukan merah statis. */}
                 <pre className={`bg-bg-surface-2 border border-border p-3 rounded-nav overflow-x-auto text-[11px] font-mono whitespace-pre-wrap break-all ${deliveryDetails.status === 'delivered' ? 'text-emerald-300' : deliveryDetails.status === 'failed' || deliveryDetails.status === 'abandoned' ? 'text-red-300' : 'text-status-info'}`}>
-                  {deliveryDetails.error_message || 'Berhasil'}
+                  {teksIsiDetailPengiriman(deliveryDetails)}
                 </pre>
               </div>
             </>

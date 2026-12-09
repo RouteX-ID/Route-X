@@ -52,6 +52,11 @@ export const AuditLogs: React.FC = () => {
   const [aksi, setAksi] = useState('');
   const [jenisSumberDaya, setJenisSumberDaya] = useState('');
   const [aktor, setAktor] = useState('');
+  // FE-35: filter yang SUDAH diterapkan — satu-satunya yang dibaca
+  // loadEntries. State aksi/jenisSumberDaya/aktor di atas adalah draf
+  // input; tanpa pemisahan ini "Muat Lebih Banyak" mencampur draf
+  // belum diterapkan dengan nextCursor milik filter lama.
+  const [filterTerapan, setFilterTerapan] = useState({ aksi: '', jenisSumberDaya: '', aktor: '' });
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -60,7 +65,7 @@ export const AuditLogs: React.FC = () => {
   // Penjaga race daftar: abaikan respons basi bila filter sudah berganti.
   const listReqRef = useRef(0);
 
-  const loadEntries = async (cursor?: string) => {
+  const loadEntries = async (cursor?: string, filter = filterTerapan) => {
     const reqId = ++listReqRef.current;
     if (cursor) setIsLoadingMore(true);
     else setIsLoading(true);
@@ -74,9 +79,9 @@ export const AuditLogs: React.FC = () => {
       if (cursor) params.cursor = cursor;
       if (jendela === 'semua') params.from = AWAL_SEMUA_WAKTU;
       else params.window = jendela;
-      if (aksi.trim()) params.action = aksi.trim();
-      if (jenisSumberDaya.trim()) params.resource_type = jenisSumberDaya.trim();
-      if (aktor.trim()) params.actor_user_id = aktor.trim();
+      if (filter.aksi.trim()) params.action = filter.aksi.trim();
+      if (filter.jenisSumberDaya.trim()) params.resource_type = filter.jenisSumberDaya.trim();
+      if (filter.aktor.trim()) params.actor_user_id = filter.aktor.trim();
 
       const res = await api.system.auditLogs(params);
       if (listReqRef.current !== reqId) return;
@@ -107,7 +112,12 @@ export const AuditLogs: React.FC = () => {
   }, [jendela]);
 
   const terapkanFilter = () => {
-    void loadEntries();
+    // FE-35: bekukan draf menjadi filter terapan, lalu muat dengan
+    // salinan itu — halaman lanjutan sesudahnya mengikuti filter ini,
+    // bukan draf yang mungkin sudah berubah lagi.
+    const f = { aksi, jenisSumberDaya, aktor };
+    setFilterTerapan(f);
+    void loadEntries(undefined, f);
   };
 
   return (
