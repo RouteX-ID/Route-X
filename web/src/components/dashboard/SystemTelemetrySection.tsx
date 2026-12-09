@@ -80,7 +80,7 @@ export const SystemTelemetrySection: React.FC<SystemTelemetrySectionProps> = ({ 
               <Cpu className="w-4 h-4 text-text-secondary" aria-hidden="true" />
               <div>
                 <span className={judulKelas}>Memori Gateway</span>
-                <span className={subKelas}>RSS Process</span>
+                <span className={subKelas}>RSS Proses</span>
               </div>
             </div>
             <Badge variant="neutral" className="text-[11px] font-mono">
@@ -155,7 +155,7 @@ export const SystemTelemetrySection: React.FC<SystemTelemetrySectionProps> = ({ 
               {overview ? formatBytes(overview.net_total_bytes) : '-'}
             </div>
             <span className="text-[11px] text-text-muted font-mono block mt-0.5">
-              Sejak boot
+              Sejak mulai
             </span>
           </div>
 
@@ -261,7 +261,7 @@ export const SystemTelemetrySection: React.FC<SystemTelemetrySectionProps> = ({ 
             <div className="flex items-center gap-2">
               <Clock className="w-4 h-4 text-text-secondary" aria-hidden="true" />
               <div>
-                <span className={judulKelas}>Uptime &amp; Komputasi</span>
+                <span className={judulKelas}>Waktu Aktif &amp; Komputasi</span>
                 <span className={subKelas}>
                   PID {overview?.pid || '-'}
                 </span>

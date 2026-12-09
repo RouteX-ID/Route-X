@@ -225,11 +225,16 @@ describe('B-1159: keluarga "Edit" menjadi "Ubah" (6 situs)', () => {
 });
 
 describe('B-1160: keluarga "Rate Limit"/"limit"/"Batas Kecepatan" menjadi "Batas Laju" (11 situs)', () => {
+  // B-1846: judul toast "Batas Laju Tidak Valid" (validasi regex saat
+  // submit) hilang bersama galat pasangan B-812 — pecahan kini ditolak
+  // per-field saat mengetik (InputBilangan) dan submit ditahan saluran
+  // FE-21 ("Data Kunci API Tidak Lengkap").
   it('CreateAPIKeyDrawer: toast + header "Batas Kecepatan" hilang, "Batas Laju" tampil', () => {
     const src = baca('components/apikeys/CreateAPIKeyDrawer.tsx');
     expect(src).not.toContain('Batas Kecepatan Tidak Valid');
     expect(src).not.toContain('Batas Kecepatan Kunci (Rate Limiting)');
-    expect(src).toContain('Batas Laju Tidak Valid');
+    expect(src).not.toContain('Batas Laju Tidak Valid');
+    expect(src).toContain('Data Kunci API Tidak Lengkap');
     expect(src).toContain('Batas Laju Kunci');
   });
 

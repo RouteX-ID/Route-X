@@ -506,9 +506,12 @@ export const UsersPage: React.FC = () => {
         <>
         {/* Tabel akun — hanya tampil dari sm ke atas; di bawah itu
             daftar kartu mobile di bawah mengambil alih (Fase 3 P5).
-            W3-24: tabel berdiri di latar halaman tanpa pembungkus
-            Card dan kepala tabel tanpa latar. */}
-        <div className="hidden sm:block">
+            B-1856 (keputusan Arpay 9 Des 2026): tabel kini dibungkus
+            panel samar standar daftar baris — membalik penyimpangan
+            sadar W3-24 (dulu tabel berdiri di latar halaman tanpa
+            pembungkus dan kepala tabel tanpa latar). Kartu mobile
+            tidak diubah. */}
+        <div className="hidden sm:block bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">
           <DataTableShell>
               <thead>
                 <tr className="border-b border-border">

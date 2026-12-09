@@ -1,5 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { ProviderCard } from './ProviderCard';
 import type { Provider } from '../../types';
 
@@ -151,5 +153,74 @@ describe('ProviderCard — saklar enable/disable provider (B-086)', () => {
     expect(screen.getByText('Memuat ringkasan kredensial…')).toBeInTheDocument();
     expect(screen.queryByText('Belum ada kredensial')).toBeNull();
     expect(screen.queryByText('Ringkasan kredensial gagal dimuat')).toBeNull();
+  });
+
+  // Disposisi Neon ronde 1 PR #81 (temuan 2 + UI 1): area sentuh 44px
+  // ponsel HARUS hidup pada tombol sakelarnya sendiri — pembungkus
+  // <span> pasif sebelumnya hanya menambah ruang layout kosong
+  // (elementFromPoint jatuh ke <span>, bukan tombol).
+  it('saklar membawa perluasan hit-area 44px ponsel pada tombolnya sendiri, tanpa wrapper <span> pasif', () => {
+    render(
+      <ProviderCard
+        provider={buatProvider({ enabled: true })}
+        poolSummary={{ credentials: [], oauthSessions: [] }}
+        isCustom={false}
+        {...handlers}
+      />
+    );
+    const saklar = screen.getByRole('switch', { name: 'Nonaktifkan penyedia OpenAI Production' });
+    expect(saklar.className).toContain("before:-inset-y-2");
+    expect(saklar.className).toContain('sm:before:hidden');
+    expect(saklar.parentElement?.tagName).toBe('DIV');
+  });
+});
+
+describe('ProviderCard — tombol Tambah Kunci selaras 44px ponsel (disposisi Neon ronde 1 PR #81, UI 3)', () => {
+  it('tombol "+ Tambah Kunci" berlantai 44px di ponsel, 32px di desktop', () => {
+    render(
+      <ProviderCard
+        provider={buatProvider({})}
+        poolSummary={{ credentials: [], oauthSessions: [] }}
+        isCustom={false}
+        {...handlers}
+      />
+    );
+    const tombol = screen.getByRole('button', { name: 'Tambah kunci API untuk OpenAI Production' });
+    expect(tombol.className).toContain('min-h-[44px]');
+    expect(tombol.className).toContain('sm:min-h-[32px]');
+  });
+});
+
+// Disposisi Neon ronde 2 PR #81: uji jsdom di atas TIDAK bisa mengunci
+// temuan ini — string className runtime kebetulan utuh saat
+// isToggling false, sementara pemindai statis Tailwind membaca sumber
+// dan gagal membangkitkan `.sm\:before\:hidden`. Kunci di sumbernya
+// (pola sensus B-1649): token harus utuh, tidak menempel `${`.
+const SUMBER_PROVIDER_CARD = readFileSync(resolve(process.cwd(), 'src/components/providers/ProviderCard.tsx'), 'utf-8');
+
+describe('ProviderCard — token sm:before:hidden sakelar utuh di sumber (disposisi Neon ronde 2 PR #81)', () => {
+  it('sakelar memakai cn() dengan token statis sm:before:hidden, bukan interpolasi menempel ${', () => {
+    expect(SUMBER_PROVIDER_CARD).toContain(
+      "before:content-[''] before:absolute before:-inset-y-2 before:inset-x-0 sm:before:hidden"
+    );
+    // Bentuk menempel ditulis terbelah agar spec ini sendiri tidak
+    // mengandungnya saat disapu.
+    const menempel = 'sm:before:hidden' + '${';
+    expect(SUMBER_PROVIDER_CARD).not.toContain(menempel);
+  });
+
+  it('sakelar tetap membawa cursor-wait saat isToggling', () => {
+    render(
+      <ProviderCard
+        provider={buatProvider({ enabled: true })}
+        poolSummary={{ credentials: [], oauthSessions: [] }}
+        isCustom={false}
+        isToggling
+        {...handlers}
+      />
+    );
+    const saklar = screen.getByRole('switch', { name: 'Nonaktifkan penyedia OpenAI Production' });
+    expect(saklar.className).toContain('sm:before:hidden');
+    expect(saklar.className).toContain('cursor-wait');
   });
 });

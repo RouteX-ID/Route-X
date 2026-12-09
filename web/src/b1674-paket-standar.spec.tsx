@@ -26,11 +26,13 @@ const AKAR = resolve(__dirname);
 const baca = (rel: string) => readFileSync(resolve(AKAR, rel), 'utf8');
 
 describe('B-1674: Login — tombol utama & padding kartu', () => {
-  it('tombol "Masuk ke Konsol" berlantai 44px di ponsel; kartu berpading dialog 16/24', () => {
+  // B-1849: kartu masuk memakai padding panel 12/20 (dulu padding
+  // dialog 16/24).
+  it('tombol "Masuk ke Konsol" berlantai 44px di ponsel; kartu berpading panel 12/20 (B-1849)', () => {
     const s = baca('pages/Login.tsx');
     expect(s).toContain('min-h-[44px] font-medium');
     expect(s).not.toContain('min-h-[42px]');
-    expect(s).toContain('shadow-lg p-4 sm:p-6 flex flex-col');
+    expect(s).toContain('shadow-lg p-3 sm:p-5 flex flex-col');
     expect(s).not.toContain('shadow-lg p-6 sm:p-8');
   });
 });

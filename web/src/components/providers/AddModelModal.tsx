@@ -113,7 +113,7 @@ export const AddModelModal: React.FC<AddModelModalProps> = ({
               {galatNamaModel}
             </GalatField>
           )}
-          <p id="add-model-id-hint" className="text-[11px] text-text-muted mt-1">Sesuai dokumentasi provider.</p>
+          <p id="add-model-id-hint" className="text-[11px] text-text-muted mt-1">Sesuai dokumentasi penyedia.</p>
         </div>
       </form>
     </Modal>

@@ -158,13 +158,17 @@ describe('Budgets — validasi rancangan rate limit tampil pada jalur klik sungg
     expect(mockCreateRateLimit).not.toHaveBeenCalled();
   });
 
-  it('RPM negatif: klik Simpan menampilkan pesan rancangan negatif, API tidak terpanggil', async () => {
+  it('RPM negatif: galat per-field + submit ditahan, API tidak terpanggil (B-1846)', async () => {
     await bukaDrawerLimit();
     fireEvent.change(fieldById('rate-limit-target-kunci'), { target: { value: 'key-uuid-1' } });
     fireEvent.change(fieldById('rate-limit-rpm'), { target: { value: '-5' } });
+    // B-1846: negatif kini ditolak per-field saat mengetik (pesan
+    // "Nilai minimal 0.") dan submit ditahan saluran FE-21 — pesan
+    // rancangan induk tidak lagi tercapai (API tetap tidak terpanggil).
+    await screen.findByText('Nilai minimal 0.');
     klikSimpan();
     await waitFor(() => {
-      expect(mockToastError).toHaveBeenCalledWith('RPM/TPM/RPS tidak boleh negatif.', 'Data Anggaran Tidak Lengkap');
+      expect(mockToastError).toHaveBeenCalledWith('Masih ada kolom angka yang tidak sah — perbaiki isian yang ditandai galat sebelum menyimpan.', 'Data Batas Laju Tidak Lengkap');
     });
     expect(mockCreateRateLimit).not.toHaveBeenCalled();
   });
@@ -180,6 +184,77 @@ describe('Budgets — validasi rancangan rate limit tampil pada jalur klik sungg
       expect(mockToastError).toHaveBeenCalledWith('Isi minimal satu batas (RPM/TPM/RPS) lebih dari 0.', 'Data Anggaran Tidak Lengkap');
     });
     expect(mockCreateRateLimit).not.toHaveBeenCalled();
+  });
+});
+
+// Disposisi Neon ronde 1 PR #81 (temuan 3): #budget-batas-usd kini
+// type="text" — "1e3"/"0x10" dulu lolos Number() lalu gagal 400 di
+// backend (ParseUSD menolak); kini ditolak di klien dengan galat
+// inline, sementara koma desimal ("10,5") diterima dan dinormalisasi.
+describe('Budgets — batas anggaran menolak notasi ilmiah di klien (disposisi Neon ronde 1 PR #81)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockListBudgets.mockResolvedValue({ items: [] });
+    mockListRateLimits.mockResolvedValue({ items: [] });
+    mockListApiKeys.mockResolvedValue({ items: [] });
+    mockListModels.mockResolvedValue({ items: [] });
+    mockConfirmModal.mockResolvedValue(true);
+    mockCreateBudget.mockResolvedValue({ id: 'b-new' });
+  });
+
+  const bukaDrawerBudget = async (): Promise<void> => {
+    renderBudgets(<Budgets />);
+    const tombol = await screen.findByRole('button', { name: /Alokasikan Anggaran/i });
+    fireEvent.click(tombol);
+    await waitFor(() => {
+      expect(document.getElementById('create-budget-form')).not.toBeNull();
+    });
+  };
+
+  const isiNama = (): void => {
+    fireEvent.change(screen.getByPlaceholderText('Anggaran Bulanan Tim Internal'), {
+      target: { value: 'Budget Uji' },
+    });
+  };
+
+  it('"1e3" ditolak inline dengan galat format, API tidak terpanggil', async () => {
+    await bukaDrawerBudget();
+    isiNama();
+    fireEvent.change(fieldById('budget-batas-usd'), { target: { value: '1e3' } });
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Anggaran/ }));
+    const galat = await screen.findByText(
+      'Format jumlah tidak valid — gunakan angka biasa, mis. 10.5 atau 10,5 (tanpa pemisah ribuan).',
+      { selector: '#budget-batas-galat' },
+    );
+    expect(galat).toHaveAttribute('role', 'alert');
+    expect(mockToastError).toHaveBeenCalledWith(
+      'Format jumlah tidak valid — gunakan angka biasa, mis. 10.5 atau 10,5 (tanpa pemisah ribuan).',
+      'Data Anggaran Tidak Lengkap',
+    );
+    expect(mockCreateBudget).not.toHaveBeenCalled();
+  });
+
+  it('"0x10" ditolak inline, API tidak terpanggil', async () => {
+    await bukaDrawerBudget();
+    isiNama();
+    fireEvent.change(fieldById('budget-batas-usd'), { target: { value: '0x10' } });
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Anggaran/ }));
+    await screen.findByText('Format jumlah tidak valid — gunakan angka biasa, mis. 10.5 atau 10,5 (tanpa pemisah ribuan).', {
+      selector: '#budget-batas-galat',
+    });
+    expect(mockCreateBudget).not.toHaveBeenCalled();
+  });
+
+  it('"10,5" diterima dan dikirim ternormalisasi sebagai "10.5"', async () => {
+    await bukaDrawerBudget();
+    isiNama();
+    fireEvent.change(fieldById('budget-batas-usd'), { target: { value: '10,5' } });
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Anggaran/ }));
+    await waitFor(() => {
+      expect(mockCreateBudget).toHaveBeenCalledWith(
+        expect.objectContaining({ limit_usd: '10.5' }),
+      );
+    });
   });
 });
 

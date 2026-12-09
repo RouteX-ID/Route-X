@@ -4,6 +4,7 @@ import { Button } from '../common/Button';
 import { Toggle } from '../common/Toggle';
 import { StatusDot } from '../common/StatusDot';
 import { Tooltip } from '../common/Tooltip';
+import { cn } from '../../utils/cn';
 import {
   Sliders,
   Copy,
@@ -144,6 +145,21 @@ export const ProviderCard: React.FC<ProviderCardProps> = ({
         </div>
 
         <div className="flex items-center gap-3 flex-shrink-0 ml-auto">
+          {/* Disposisi Neon ronde 1 PR #81 (temuan 2 + UI 1): area
+              sentuh sakelar 44px di ponsel HARUS hidup pada tombolnya
+              sendiri — pembungkus <span> pasif sebelumnya hanya menambah
+              ruang layout kosong (elementFromPoint jatuh ke <span>).
+              Pseudo-element before: memperluas hit-area tombol 8px ke
+              atas/bawah di ponsel (28px → 44px) dan mati di desktop
+              (sm:before:hidden); visual sakelar 28px tidak berubah. */}
+          {/* Disposisi Neon ronde 2 PR #81: token statis Tailwind
+              HARUS utuh di sumber. Interpolasi template literal yang
+              menempel pada sm:before:hidden membuat pemindai Tailwind
+              membaca satu token panjang, sehingga aturan sm-before-hidden
+              tidak pernah dibangkitkan ke bundle produksi dan ::before
+              tetap hidup di desktop (terukur Neon 1440px: ::before
+              46x44px aktif). cn() memisahkan token statis dari kelas
+              kondisional. */}
           <Toggle
             checked={p.enabled}
             disabled={isToggling}
@@ -154,7 +170,10 @@ export const ProviderCard: React.FC<ProviderCardProps> = ({
                 ? `Nonaktifkan penyedia ${p.display_name || p.name}`
                 : `Aktifkan penyedia ${p.display_name || p.name}`
             }
-            className={isToggling ? 'cursor-wait' : undefined}
+            className={cn(
+              "before:content-[''] before:absolute before:-inset-y-2 before:inset-x-0 sm:before:hidden",
+              isToggling && 'cursor-wait'
+            )}
           />
           {/* B-1505/B-1841: gerbang kejujuran latensi — backend kini
               menulis LatencyMS: nil bila probe tidak pernah berjalan
@@ -179,7 +198,7 @@ export const ProviderCard: React.FC<ProviderCardProps> = ({
               type="button"
               onClick={() => void onCopyBaseUrl(p.base_url)}
               aria-label={`Salin URL Dasar penyedia ${p.display_name || p.name}`}
-              className="p-1.5 rounded-nav text-text-muted hover:text-white hover:bg-bg-surface-2 transition-colors flex-shrink-0 cursor-pointer min-h-[32px] min-w-[32px] flex items-center justify-center focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+              className="p-1.5 rounded-nav text-text-muted hover:text-white hover:bg-bg-surface-2 transition-colors flex-shrink-0 cursor-pointer min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] flex items-center justify-center focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
             >
               <Copy className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
@@ -224,7 +243,7 @@ export const ProviderCard: React.FC<ProviderCardProps> = ({
                 type="button"
                 onClick={() => onQuickAddAccount(p)}
                 aria-label={`Tambah kunci API untuk ${p.display_name || p.name}`}
-                className="text-[11px] text-accent-text hover:underline shrink-0 font-medium cursor-pointer min-h-[32px] flex items-center"
+                className="text-[11px] text-accent-text hover:underline shrink-0 font-medium cursor-pointer min-h-[44px] sm:min-h-[32px] flex items-center"
               >
                 + Tambah Kunci
               </button>

@@ -166,7 +166,7 @@ export const AuditLogs: React.FC = () => {
               type="button"
               onClick={() => setJendela(p.nilai)}
               aria-pressed={jendela === p.nilai}
-              className={`px-2.5 py-1 min-h-[28px] rounded transition-colors whitespace-nowrap focus:outline-none focus-visible:ring-1 focus-visible:ring-accent cursor-pointer ${
+              className={`px-2.5 py-1 min-h-[44px] sm:min-h-[28px] rounded transition-colors whitespace-nowrap focus:outline-none focus-visible:ring-1 focus-visible:ring-accent cursor-pointer ${
                 jendela === p.nilai
                   ? 'bg-bg-surface-2 text-accent-text font-medium border border-accent/30'
                   : 'text-text-secondary hover:text-white'

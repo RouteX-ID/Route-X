@@ -444,13 +444,15 @@ describe('Budgets Page — Modular Architecture & Unit Tests', () => {
     fireEvent.click(selectKeyBtn);
     fireEvent.click(await screen.findByRole('option', { name: /Dev Key Riset/i }));
 
-    // Kosongkan TPM dan RPS, biarkan RPM terisi (60 bawaan) — backend
-    // menolak nilai batas yang HADIR dan <= 0, jadi 0 eksplisit
-    // membuat pembuatan selalu gagal 400.
+    // Kosongkan TPM dan RPS, biarkan RPM terisi (60 bawaan).
+    // B-1846: "kosong" kini diungkapkan dengan 0 — InputBilangan
+    // menolak kolom kosong, dan induk memetakan 0 menjadi undefined
+    // (tidak hadir) sebelum dikirim, jadi muatan yang sampai ke
+    // backend sama seperti '' dulu (backend menolak 0 eksplisit).
     const inputTpm = document.getElementById('rate-limit-tpm') as HTMLInputElement;
     const inputRps = document.getElementById('rate-limit-rps') as HTMLInputElement;
-    fireEvent.change(inputTpm, { target: { value: '' } });
-    fireEvent.change(inputRps, { target: { value: '' } });
+    fireEvent.change(inputTpm, { target: { value: '0' } });
+    fireEvent.change(inputRps, { target: { value: '0' } });
 
     fireEvent.click(screen.getByRole('button', { name: /Simpan Batas Laju/i }));
 

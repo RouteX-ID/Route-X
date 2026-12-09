@@ -230,3 +230,39 @@ describe('B-1670: sapuan kosakata — string baru tampil, string lama hilang', (
     expect(src).not.toContain('ikut key + model');
   });
 });
+
+describe('B-1842/B-1845/B-1854: sapuan backlog 9 Des 2026 — label baru tampil, label lama hilang', () => {
+  it('SystemTelemetrySection: Waktu Aktif & Komputasi, RSS Proses, Sejak mulai', () => {
+    const src = baca('components/dashboard/SystemTelemetrySection.tsx');
+    expect(src).toContain('Waktu Aktif &amp; Komputasi');
+    expect(src).toContain('RSS Proses');
+    expect(src).toContain('Sejak mulai');
+    expect(src).not.toContain('Uptime &amp; Komputasi');
+    expect(src).not.toContain('RSS Process');
+    expect(src).not.toContain('Sejak boot');
+    // B-1842: "Goroutines" SENGAJA dipertahankan (terkunci korpus
+    // B-1112/paket 29 Nov) — bukan bagian sapuan ini.
+    expect(src).toContain('Goroutines');
+  });
+
+  it('SettingsTab + CloudProvisionDrawer: Jalur Egress Keluar', () => {
+    const settings = baca('components/providers/SettingsTab.tsx');
+    expect(settings).toContain('Jalur Egress Keluar');
+    expect(settings).not.toContain('Jalur Egress Outbound');
+    // Rujukan label yang sama di teks bantuan CloudProvisionDrawer
+    // ikut disesuaikan (B-1845).
+    const cloud = baca('components/egress/CloudProvisionDrawer.tsx');
+    expect(cloud).toContain('Jalur Egress Keluar');
+    expect(cloud).not.toContain('Jalur Egress Outbound');
+    // B-1845: "Direct (Tanpa Proxy)" dan "Priority Failover" TIDAK
+    // disentuh (terkunci korpus/keputusan).
+    expect(settings).toContain('Direct (Tanpa Proxy)');
+    expect(baca('components/providers/CredentialsTab.tsx')).toContain('Priority Failover');
+  });
+
+  it('AddModelModal: Sesuai dokumentasi penyedia.', () => {
+    const src = baca('components/providers/AddModelModal.tsx');
+    expect(src).toContain('Sesuai dokumentasi penyedia.');
+    expect(src).not.toContain('Sesuai dokumentasi provider.');
+  });
+});

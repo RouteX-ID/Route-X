@@ -64,10 +64,11 @@ describe('sapuan B-1739 — tombol preset masa berlaku menyentuh lantai formulir
 });
 
 describe('sapuan B-1740 — tombol header "Tambah Kunci" deterministik', () => {
+  // B-1853: tombol primer formulir desktop 38px (dulu 30px).
   it('CredentialsTab: min-h eksplisit + whitespace-nowrap + shrink-0', () => {
     const sumber = bacaWeb('components/providers/CredentialsTab.tsx');
     expect(sumber).toContain(
-      'px-2.5 py-1.5 min-h-[44px] sm:min-h-[30px] whitespace-nowrap shrink-0 rounded-lg bg-accent',
+      'px-2.5 py-1.5 min-h-[44px] sm:min-h-[38px] whitespace-nowrap shrink-0 rounded-lg bg-accent',
     );
   });
 });
@@ -138,8 +139,10 @@ describe('ronde 3 — sisa CredentialsTab: RefreshCw + lantai tombol form inline
     expect(sumber).toContain(
       'px-2.5 py-1.5 min-h-[44px] sm:min-h-[30px] text-xs rounded-lg bg-bg-surface-2',
     );
+    // B-1853: "Simpan Kredensial" naik ke lantai tombol primer
+    // formulir desktop 38px (dulu 30px); "Batal" tetap 30px.
     expect(sumber).toContain(
-      'px-2.5 py-1.5 min-h-[44px] sm:min-h-[30px] text-xs rounded-lg bg-accent',
+      'px-2.5 py-1.5 min-h-[44px] sm:min-h-[38px] text-xs rounded-lg bg-accent',
     );
   });
 });

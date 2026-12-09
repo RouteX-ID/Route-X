@@ -3,6 +3,7 @@ import { Drawer } from '../common/Drawer';
 import { Button } from '../common/Button';
 import { Select } from '../common/Select';
 import { GalatField } from '../common/GalatField';
+import { InputBilangan } from '../common/InputBilangan';
 import { BannerSumberGagal } from '../routing/BannerSumberGagal';
 import { Sparkles, Gauge, Activity, Zap } from 'lucide-react';
 import type { CreateRateLimitDrawerProps, RateLimitFormData } from './types';
@@ -26,7 +27,7 @@ export const CreateRateLimitDrawer: React.FC<CreateRateLimitDrawerProps> = ({
   initialValues,
   apiKeysGagal = false,
 }) => {
-  const { confirmModal } = useToast();
+  const { toast, confirmModal } = useToast();
   const [formData, setFormData] = useState<RateLimitFormData>(INITIAL_LIMIT_STATE);
   // B-1235 (Putaran Bersih UI/UX #27): potret awal form saat drawer
   // dibuka (INITIAL + initialValues induk) — pembanding keadaan
@@ -37,6 +38,36 @@ export const CreateRateLimitDrawer: React.FC<CreateRateLimitDrawerProps> = ({
   // (pola pasangan B-812), target lewat prop error Select / GalatField.
   const [galatBatas, setGalatBatas] = useState<string | null>(null);
   const [galatTarget, setGalatTarget] = useState<string | null>(null);
+  // B-1846 + FE-21: kolom angka tak sah yang sedang tampil — RPM/
+  // TPM/RPS kini lewat InputBilangan yang memegang teks mentah lokal
+  // (kolom boleh dikosongkan saat mengetik; dulu parseInt(...) || 0
+  // mengubah ketikan tak sah menjadi 0 senyap) dan melaporkan
+  // validitasnya lewat onValidityChange. Selama himpunan ini tak
+  // kosong, submit ditahan — nilai tak sah tidak pernah sampai ke
+  // state, jadi menyimpan akan menulis nilai lama (pola FE-25
+  // CreateBudgetDrawer / B-1805 CreateAPIKeyDrawer).
+  const [kolomTakSah, setKolomTakSah] = useState<ReadonlySet<string>>(new Set());
+  const catatValiditas = (nama: string) => (sah: boolean) => {
+    setKolomTakSah((prev) => {
+      if (sah === !prev.has(nama)) return prev;
+      const next = new Set(prev);
+      if (sah) next.delete(nama);
+      else next.add(nama);
+      return next;
+    });
+  };
+  // Disposisi Neon ronde 1 PR #81 (temuan 1): pencacah revisi preset —
+  // InputBilangan hanya menyinkronkan ulang teks lokal bila prop value
+  // BERUBAH; preset "60 RPM (Standar)" sama dengan nilai sah terakhir
+  // (60), jadi teks tak sah ("1.5") dan galatnya bertahan walau preset
+  // sah dipilih. key={presetRev} memaksa remount ke nilai preset
+  // (pola CreateBudgetDrawer terapkanPreset, ronde 1 Neon PR #71).
+  const [presetRev, setPresetRev] = useState(0);
+  const terapkanPreset = (preset: Partial<RateLimitFormData>) => {
+    setFormData((prev) => ({ ...prev, ...preset }));
+    setPresetRev((r) => r + 1);
+    setGalatBatas(null);
+  };
 
   useEffect(() => {
     if (isOpen) {
@@ -48,6 +79,7 @@ export const CreateRateLimitDrawer: React.FC<CreateRateLimitDrawerProps> = ({
       setPotretAwal(awal);
       setGalatBatas(null);
       setGalatTarget(null);
+      setKolomTakSah(new Set());
     }
   }, [isOpen, initialValues]);
 
@@ -65,6 +97,17 @@ export const CreateRateLimitDrawer: React.FC<CreateRateLimitDrawerProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (simpanTerkunci || mengirim) return;
+    // B-1846 + FE-21: tahan submit selama ada kolom angka tak sah —
+    // kolom itu menampilkan galat tetapi nilainya tidak pernah sampai
+    // ke state, jadi menyimpan sekarang akan menulis nilai lama yang
+    // tidak lagi operator lihat.
+    if (kolomTakSah.size > 0) {
+      toast.error(
+        'Masih ada kolom angka yang tidak sah — perbaiki isian yang ditandai galat sebelum menyimpan.',
+        'Data Batas Laju Tidak Lengkap'
+      );
+      return;
+    }
     setMengirim(true);
     setGalatBatas(null);
     setGalatTarget(null);
@@ -84,7 +127,7 @@ export const CreateRateLimitDrawer: React.FC<CreateRateLimitDrawerProps> = ({
   // tanya. Kotor = formData berbeda dari potret awalnya (banding
   // JSON sejajar CreateBudgetDrawer). Jalur simpan sukses ditutup
   // langsung oleh induk tanpa melewati penjaga ini.
-  const formKotor = JSON.stringify(formData) !== JSON.stringify(potretAwal);
+  const formKotor = JSON.stringify(formData) !== JSON.stringify(potretAwal) || kolomTakSah.size > 0;
   const mintaTutup = usePenjagaPerubahan(confirmModal, formKotor);
   useDaftarkanPemeriksaKotor(isOpen, formKotor);
   const handleClose = () => {
@@ -130,12 +173,11 @@ export const CreateRateLimitDrawer: React.FC<CreateRateLimitDrawerProps> = ({
             <button
               type="button"
               onClick={() =>
-                setFormData((prev) => ({
-                  ...prev,
+                terapkanPreset({
                   requests_per_minute: 30,
                   tokens_per_minute: 50000,
                   requests_per_second: 5,
-                }))
+                })
               }
               className="min-h-[44px] px-2 py-2 rounded-lg bg-bg-surface-2 border border-border hover:border-emerald-500/50 hover:bg-emerald-500/10 text-center transition-all cursor-pointer group"
             >
@@ -145,12 +187,11 @@ export const CreateRateLimitDrawer: React.FC<CreateRateLimitDrawerProps> = ({
             <button
               type="button"
               onClick={() =>
-                setFormData((prev) => ({
-                  ...prev,
+                terapkanPreset({
                   requests_per_minute: 60,
                   tokens_per_minute: 100000,
                   requests_per_second: 10,
-                }))
+                })
               }
               className="min-h-[44px] px-2 py-2 rounded-lg bg-bg-surface-2 border border-border hover:border-sky-500/50 hover:bg-sky-500/10 text-center transition-all cursor-pointer group"
             >
@@ -160,12 +201,11 @@ export const CreateRateLimitDrawer: React.FC<CreateRateLimitDrawerProps> = ({
             <button
               type="button"
               onClick={() =>
-                setFormData((prev) => ({
-                  ...prev,
+                terapkanPreset({
                   requests_per_minute: 120,
                   tokens_per_minute: 250000,
                   requests_per_second: 20,
-                }))
+                })
               }
               className="min-h-[44px] px-2 py-2 rounded-lg bg-bg-surface-2 border border-border hover:border-status-info/50 hover:bg-status-info/10 text-center transition-all cursor-pointer group"
             >
@@ -175,12 +215,11 @@ export const CreateRateLimitDrawer: React.FC<CreateRateLimitDrawerProps> = ({
             <button
               type="button"
               onClick={() =>
-                setFormData((prev) => ({
-                  ...prev,
+                terapkanPreset({
                   requests_per_minute: 300,
                   tokens_per_minute: 500000,
                   requests_per_second: 10,
-                }))
+                })
               }
               className="min-h-[44px] px-2 py-2 rounded-lg bg-bg-surface-2 border border-border hover:border-amber-500/50 hover:bg-amber-500/10 text-center transition-all cursor-pointer group"
             >
@@ -282,54 +321,67 @@ export const CreateRateLimitDrawer: React.FC<CreateRateLimitDrawerProps> = ({
               <Gauge className="w-3.5 h-3.5 shrink-0 text-accent-text" aria-hidden="true" />
               <span>Permintaan / Menit (RPM)</span>
             </label>
-            <input
+            {/* B-1846: RPM lewat InputBilangan — type="text" +
+                inputMode="numeric" + validasi JS (pola B-1843/PR #75).
+                Dulu input type="number" + parseInt(...) || 0: ketikan
+                tak sah ("e", "1.5", kosong) diam-diam menjadi 0. */}
+            <InputBilangan
               id="rate-limit-rpm"
-              type="number"
-              min="0"
+              key={presetRev}
               value={formData.requests_per_minute}
-              aria-invalid={galatBatas ? true : undefined}
-              aria-describedby={galatBatas ? 'rate-limit-batas-galat' : undefined}
-              onChange={(e) =>
-                setFormData({ ...formData, requests_per_minute: parseInt(e.target.value, 10) || 0 })
-              }
+              onChange={(n) => setFormData({ ...formData, requests_per_minute: n })}
+              min={0}
+              onValidityChange={catatValiditas('rpm')}
+              ariaInvalidTambahan={galatBatas ? true : undefined}
+              ariaDescribedByTambahan={galatBatas ? 'rate-limit-batas-galat' : undefined}
               className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
             />
+            {/* Disposisi Neon ronde 1 PR #81 (temuan 4): 0 berarti
+                dimensi itu tanpa batas — dulu kolom kosong diam-diam
+                menjadi 0 (parseInt || 0); kini kolom kosong adalah
+                galat, jadi petunjuk ini wajib tampil (pola
+                CreateAPIKeyDrawer "0 = Tanpa Batas"). */}
+            <span className="text-[11px] text-text-muted block mt-0.5">0 = Tanpa Batas</span>
           </div>
           <div>
             <label htmlFor="rate-limit-tpm" className="text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5 flex items-center gap-1">
               <Activity className="w-3.5 h-3.5 shrink-0 text-sky-400" aria-hidden="true" />
               <span>Token / Menit (TPM)</span>
             </label>
-            <input
+            {/* B-1846: TPM lewat InputBilangan (pola B-1843) — lihat
+                catatan RPM di atas; dulu parseInt(...) || 0. */}
+            <InputBilangan
               id="rate-limit-tpm"
-              type="number"
-              min="0"
+              key={presetRev}
               value={formData.tokens_per_minute}
-              aria-invalid={galatBatas ? true : undefined}
-              aria-describedby={galatBatas ? 'rate-limit-batas-galat' : undefined}
-              onChange={(e) =>
-                setFormData({ ...formData, tokens_per_minute: parseInt(e.target.value, 10) || 0 })
-              }
+              onChange={(n) => setFormData({ ...formData, tokens_per_minute: n })}
+              min={0}
+              onValidityChange={catatValiditas('tpm')}
+              ariaInvalidTambahan={galatBatas ? true : undefined}
+              ariaDescribedByTambahan={galatBatas ? 'rate-limit-batas-galat' : undefined}
               className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
             />
+            <span className="text-[11px] text-text-muted block mt-0.5">0 = Tanpa Batas</span>
           </div>
           <div>
             <label htmlFor="rate-limit-rps" className="text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5 flex items-center gap-1">
               <Zap className="w-3.5 h-3.5 shrink-0 text-amber-400" aria-hidden="true" />
               <span>Permintaan / Detik (Lonjakan RPS)</span>
             </label>
-            <input
+            {/* B-1846: RPS lewat InputBilangan (pola B-1843) — lihat
+                catatan RPM di atas; dulu parseInt(...) || 0. */}
+            <InputBilangan
               id="rate-limit-rps"
-              type="number"
-              min="0"
+              key={presetRev}
               value={formData.requests_per_second}
-              aria-invalid={galatBatas ? true : undefined}
-              aria-describedby={galatBatas ? 'rate-limit-batas-galat' : undefined}
-              onChange={(e) =>
-                setFormData({ ...formData, requests_per_second: parseInt(e.target.value, 10) || 0 })
-              }
+              onChange={(n) => setFormData({ ...formData, requests_per_second: n })}
+              min={0}
+              onValidityChange={catatValiditas('rps')}
+              ariaInvalidTambahan={galatBatas ? true : undefined}
+              ariaDescribedByTambahan={galatBatas ? 'rate-limit-batas-galat' : undefined}
               className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
             />
+            <span className="text-[11px] text-text-muted block mt-0.5">0 = Tanpa Batas</span>
           </div>
         </div>
         {/* B-948: galat batas adalah galat grup RPM+TPM+RPS — pesan
