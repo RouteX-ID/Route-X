@@ -1,10 +1,10 @@
 # CI web Route-X di runner Namespace (jalur resmi paralel, diputuskan
 # Arpay 9 Des 2026): menjalankan gerbang web yang sama dengan job web
-# Buildkite — suite vitest penuh, tsc -b mandiri, dan knip — di runner
-# Namespace 4 vCPU / 16 GB, berjalan sejajar dengan Buildkite.
-# Gerbang merge tetap Buildkite + Neon; workflow ini adalah pemeriksa
-# independen yang cepat (terbukti: vonis web ±2 menit vs antre serial
-# agen tunggal Buildkite).
+# Buildkite — suite vitest penuh, tsc -b mandiri, knip, dan build
+# produksi — di runner Namespace 4 vCPU / 16 GB, berjalan sejajar
+# dengan Buildkite. Gerbang merge tetap Buildkite + Neon; workflow ini
+# adalah pemeriksa independen yang cepat (terbukti: vonis web ±2 menit
+# vs antre serial agen tunggal Buildkite).
 name: Namespace CI Web
 
 on:
@@ -22,11 +22,17 @@ on:
 permissions:
   contents: read
 
+# Run PR lama yang tertimpa push baru dibatalkan (hemat menit runner
+# berbayar per menit); push ke main tidak pernah dibatalkan.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   web:
-    name: web — vitest + tsc + knip di nscloud 4x16
+    name: web — vitest + tsc + knip + build di nscloud 4x16
     runs-on: nscloud-ubuntu-24.04-amd64-4x16
-    timeout-minutes: 45
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: web
@@ -58,7 +64,7 @@ jobs:
         # Tanpa pipa: exit code langkah adalah exit code vitest itu
         # sendiri (jebakan pipa menelan exit code pernah membakar vonis
         # suite lokal). Log lengkap dibaca dari keluaran job sesudahnya.
-        run: time npx vitest run
+        run: time npm run test
 
       - name: Typecheck mandiri (tsc -b, tanpa tsbuildinfo basi)
         run: |
@@ -67,6 +73,9 @@ jobs:
 
       - name: Deadcode (knip)
         run: npm run check:deadcode
+
+      - name: Build produksi (vite build + postbuild cap versi SW)
+        run: npm run build
 
       - name: Ringkasan
         working-directory: .
