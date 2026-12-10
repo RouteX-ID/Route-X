@@ -160,4 +160,107 @@ describe('APIKeys — penjaga rotasi kunci (B-1050)', () => {
       expect(tombol).not.toBeDisabled();
     });
   });
+
+  it('B-1865: rotasi selesai lalu halaman dilepas sebelum timer 50ms — timer tidak menyala sesudah unmount', async () => {
+    // Timer 50ms memanggil document.getElementById lebih dulu — bila
+    // tidak dibatalkan, panggilan itu TETAP terjadi sesudah unmount
+    // (getElementById mengembalikan null, jadi `?.scrollIntoView`
+    // tidak terpanggil — memata-matai scrollIntoView saja TIDAK
+    // membedakan kode lama dan baru). Di lingkungan uji yang sudah
+    // dirobohkan, panggilan yang sama melempar `document is not
+    // defined` sebagai unhandled error (flake run 2 PR #83).
+    //
+    // Ronde 2 (tinjauan Sonnet PR #85): janji rotasi ditahan manual
+    // agar momen "rotasi selesai → timer terjadwal" dikendalikan
+    // penuh oleh uji ini. Versi sebelumnya menunggu teks hasil lewat
+    // findByText — jajak pendapatnya bisa lebih lambat dari 50ms,
+    // sehingga timer bisa keburu menyala SEBELUM unmount dan uji
+    // lolos kosong. Mata-mata juga disaring ke argumen
+    // 'wizard-klien' saja agar panggilan pihak lain tidak terhitung.
+    const cari = vi.spyOn(document, 'getElementById');
+    const panggilanWizard = () =>
+      cari.mock.calls.filter((c) => c[0] === 'wizard-klien').length;
+    let resolve!: (v: { raw_key: string }) => void;
+    mockRotate.mockImplementation(
+      () =>
+        new Promise<{ raw_key: string }>((r) => {
+          resolve = r;
+        }),
+    );
+
+    const { unmount } = renderHalaman();
+    const tombol = await screen.findByRole('button', {
+      name: 'Rotasi kunci API untuk Kunci Uji',
+    });
+
+    fireEvent.click(tombol);
+    fireEvent.click(await screen.findByRole('button', { name: 'Ya, Putar Kunci' }));
+    await waitFor(() => {
+      expect(mockRotate).toHaveBeenCalledTimes(1);
+    });
+
+    // Rotasi dituntaskan di dalam act: handler menyelesaikan
+    // await-nya dan menjadwalkan timer gulir 50ms selagi komponen
+    // MASIH terpasang — belum ada waktu nyata yang lewat sejak
+    // penjadwalan (act hanya menguras microtask), jadi timer belum
+    // mungkin menyala di titik ini.
+    await act(async () => {
+      resolve({ raw_key: 'sk-raw-hasil-rotasi' });
+    });
+    // Saksi sinkron bahwa handler SUDAH tuntas: blok finally
+    // mengaktifkan tombol lagi. Tanpa saksi ini uji bisa lolos
+    // kosong bila handler belum sempat menjadwalkan timernya.
+    expect(tombol).not.toBeDisabled();
+    const panggilanSebelumLepas = panggilanWizard();
+    unmount();
+    // Lewati jendela 50ms: timer yang tidak dibatalkan akan menyala
+    // dan memanggil getElementById('wizard-klien') sesudah unmount.
+    await new Promise((r) => setTimeout(r, 150));
+    expect(panggilanWizard()).toBe(panggilanSebelumLepas);
+    cari.mockRestore();
+  });
+
+  it('B-1865 ronde 2: halaman dilepas SELAGI rotasi masih menunggu — timer tidak pernah dijadwalkan sesudah unmount', async () => {
+    // Temuan Sonnet PR #85 (Sedang): handler rotasi menjadwalkan
+    // timer gulir SESUDAH beberapa await (konfirmasi → putar → muat
+    // ulang daftar). Bila unmount terjadi selama await itu, cleanup
+    // sudah lewat; tanpa penjaga terpasangRef, timer terjadwal
+    // sesudah unmount dan tidak pernah dibatalkan — getElementById
+    // menyala di komponen yang sudah mati.
+    const cari = vi.spyOn(document, 'getElementById');
+    const panggilanWizard = () =>
+      cari.mock.calls.filter((c) => c[0] === 'wizard-klien').length;
+    let resolve!: (v: { raw_key: string }) => void;
+    mockRotate.mockImplementation(
+      () =>
+        new Promise<{ raw_key: string }>((r) => {
+          resolve = r;
+        }),
+    );
+
+    const { unmount } = renderHalaman();
+    const tombol = await screen.findByRole('button', {
+      name: 'Rotasi kunci API untuk Kunci Uji',
+    });
+
+    fireEvent.click(tombol);
+    fireEvent.click(await screen.findByRole('button', { name: 'Ya, Putar Kunci' }));
+    await waitFor(() => {
+      expect(mockRotate).toHaveBeenCalledTimes(1);
+    });
+
+    // Halaman dilepas SELAGI janji rotasi masih menggantung.
+    const panggilanSaatLepas = panggilanWizard();
+    unmount();
+    // Rotasi baru selesai SESUDAH unmount: handler melanjutkan
+    // await-nya di komponen yang sudah mati.
+    await act(async () => {
+      resolve({ raw_key: 'sk-raw-hasil-rotasi' });
+    });
+    // Lewati jendela 50ms: timer yang (keliru) dijadwalkan sesudah
+    // unmount akan menyala dan memanggil getElementById di sini.
+    await new Promise((r) => setTimeout(r, 150));
+    expect(panggilanWizard()).toBe(panggilanSaatLepas);
+    cari.mockRestore();
+  });
 });

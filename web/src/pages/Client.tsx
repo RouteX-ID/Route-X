@@ -195,6 +195,15 @@ export const Client: React.FC = () => {
 
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // B-1865: timer gulir wizard (50ms) — dibatalkan saat unmount agar
+  // tidak menyala sesudah lingkungan uji dirobohkan (unhandled error flaky).
+  const scrollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // B-1865 ronde 2 (tinjauan Sonnet PR #85): penanda komponen masih
+  // terpasang — handler async yang menjadwalkan timer SESUDAH await
+  // wajib memeriksanya, karena cleanup unmount bisa sudah berjalan
+  // selama await itu; timer yang dijadwalkan sesudahnya tidak akan
+  // pernah dibatalkan dan menyala di komponen yang sudah mati.
+  const terpasangRef = useRef(true);
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
 
   // Formulir ubah klien (B-1640). Konsolidasi Client (6 Des 2026):
@@ -372,9 +381,12 @@ export const Client: React.FC = () => {
   };
 
   useEffect(() => {
+    terpasangRef.current = true;
     void loadData();
     return () => {
+      terpasangRef.current = false;
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      if (scrollTimerRef.current) clearTimeout(scrollTimerRef.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -386,6 +398,11 @@ export const Client: React.FC = () => {
     }
     try {
       await copyTextToClipboard(text);
+      // B-1865 ronde 3 (saran Sonnet ronde 2 PR #85): keluarga race
+      // yang sama — timer salin dijadwalkan sesudah await; bila
+      // halaman sudah dilepas selama penyalinan, jangan jadwalkan
+      // timer yang tidak akan pernah dibatalkan cleanup.
+      if (!terpasangRef.current) return;
       setCopiedKey(key);
       toast.success('Teks berhasil disalin.', 'Disalin');
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
@@ -512,7 +529,9 @@ export const Client: React.FC = () => {
     setWizardTerbuka(true);
     setModeKunci('lama');
     pilihKunciLama(k.id);
-    setTimeout(() => {
+    // B-1865: timer dicatat di ref agar dibatalkan saat unmount.
+    if (scrollTimerRef.current) clearTimeout(scrollTimerRef.current);
+    scrollTimerRef.current = setTimeout(() => {
       document.getElementById('wizard-klien')?.scrollIntoView({ behavior: 'smooth' });
     }, 50);
   };
@@ -632,7 +651,15 @@ export const Client: React.FC = () => {
           'Kunci Diputar (Tidak Aktif)',
         );
       }
-      setTimeout(() => {
+      // B-1865 ronde 2: titik ini dicapai SESUDAH beberapa await
+      // (konfirmasi, putar, muat ulang daftar) — bila halaman sudah
+      // dilepas selama salah satunya, cleanup unmount sudah lewat
+      // dan timer yang dijadwalkan sekarang tidak akan pernah
+      // dibatalkan. Jangan jadwalkan timer di komponen yang mati.
+      if (!terpasangRef.current) return;
+      // B-1865: timer dicatat di ref agar dibatalkan saat unmount.
+      if (scrollTimerRef.current) clearTimeout(scrollTimerRef.current);
+      scrollTimerRef.current = setTimeout(() => {
         document.getElementById('wizard-klien')?.scrollIntoView({ behavior: 'smooth' });
       }, 50);
     } catch (err: unknown) {

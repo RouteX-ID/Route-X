@@ -423,14 +423,14 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
                     placeholder="Token dengan izin 'AI Gateway: Edit'"
                     value={cfApiToken}
                     onChange={(e) => setCfApiToken(e.target.value)}
-                    className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] pr-10 bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
+                    className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] pr-14 sm:pr-10 bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
                   />
                   <button
                     type="button"
                     onClick={() => setShowCfToken(!showCfToken)}
                     aria-pressed={showCfToken}
                     aria-label={showCfToken ? 'Sembunyikan token API Cloudflare' : 'Tampilkan token API Cloudflare'}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 text-text-muted hover:text-white min-w-[28px] min-h-[28px] inline-flex items-center justify-center"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-text-muted hover:text-white p-1.5 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7 inline-flex items-center justify-center cursor-pointer"
                   >
                     {showCfToken ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
                   </button>
@@ -540,14 +540,14 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
                     placeholder="ddp_xxxxxxxxxxxxxxxxxxxxxxxx"
                     value={denoToken}
                     onChange={(e) => setDenoToken(e.target.value)}
-                    className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] pr-10 bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
+                    className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] pr-14 sm:pr-10 bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
                   />
                   <button
                     type="button"
                     onClick={() => setShowDenoToken(!showDenoToken)}
                     aria-pressed={showDenoToken}
                     aria-label={showDenoToken ? 'Sembunyikan token Deno' : 'Tampilkan token Deno'}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 text-text-muted hover:text-white min-w-[28px] min-h-[28px] inline-flex items-center justify-center"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-text-muted hover:text-white p-1.5 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7 inline-flex items-center justify-center cursor-pointer"
                   >
                     {showDenoToken ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
                   </button>

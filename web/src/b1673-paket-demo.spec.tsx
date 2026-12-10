@@ -223,7 +223,14 @@ describe('B-1673: standar terukur (fon >= 11px, sentuh >= 28px, palet)', () => {
     expect(baca('pages/Users.tsx')).toContain('min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7 inline-flex items-center justify-center');
     expect(baca('pages/Users.tsx')).not.toContain('min-w-[28px] min-h-[28px] inline-flex items-center justify-center');
     expect(baca('pages/Webhooks.tsx')).toContain('min-h-[28px] py-1');
+    // B-1866 (9 Des 2026): kedua tombol mata CloudProvisionDrawer
+    // naik ke pola keluarga B-1833 (44px ponsel / 28px desktop),
+    // sama seperti Users.tsx (B-1864); baris ini mengunci pola
+    // baru, bukan 28px lama.
     expect(baca('components/egress/CloudProvisionDrawer.tsx')).toContain(
+      'min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7 inline-flex items-center justify-center',
+    );
+    expect(baca('components/egress/CloudProvisionDrawer.tsx')).not.toContain(
       'min-w-[28px] min-h-[28px] inline-flex items-center justify-center',
     );
     expect(baca('components/providers/CreateProviderModal.tsx')).toContain('min-h-[44px] sm:min-h-[28px] px-1 -my-1');
