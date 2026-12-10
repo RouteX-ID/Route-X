@@ -332,6 +332,9 @@ export const Select: React.FC<SelectProps> = ({
     // melakukan apa pun (cabang !isOpen di atas tidak mengenalnya).
     switch (e.key) {
       case 'Escape':
+        // Komposisi IME (mis. CJK): Escape membatalkan komposisi,
+        // bukan menutup Select — jangan rebut tombolnya.
+        if (e.nativeEvent.isComposing) return;
         // stopPropagation: event tidak boleh naik ke penangan induk
         // mana pun — yang menutup hanya Select ini. Fokus kembali ke
         // pemicu lewat mekanisme tutup yang sudah ada (efek B-864 di

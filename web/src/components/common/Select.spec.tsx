@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, within } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { Select } from './Select';
 import { Drawer } from './Drawer';
 
@@ -135,25 +135,41 @@ describe('Select — bottom sheet mobile & jalur tutup (B-810/B-822/B-1522/B-177
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('B-1775: Escape menutup bottom sheet mobile (FocusTrap asli terpasang)', () => {
-    renderSelectMobile();
+  it('B-1775: Escape menutup bottom sheet mobile (FocusTrap asli terpasang)', async () => {
+    render(
+      <Select options={OPSI} value="" onChange={vi.fn()} placeholder="Pilih Jalur" label="Jalur" />,
+    );
+    // Fokus pemicu sebelum sheet terbuka: target returnFocusOnDeactivate.
+    tombolTrigger().focus();
+    fireEvent.click(tombolTrigger());
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     fireEvent.keyDown(screen.getByRole('button', { name: 'Tutup' }), { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
+    // Fokus kembali ke pemicu (returnFocusOnDeactivate FocusTrap).
+    await waitFor(() => expect(document.activeElement).toBe(tombolTrigger()));
   });
 
-  it('B-1775: Escape pada sheet di dalam Drawer menutup sheet saja, drawer tetap terbuka', () => {
+  it('B-1775: Escape pada sheet di dalam Drawer menutup sheet saja, drawer tetap terbuka', async () => {
     const onCloseDrawer = vi.fn();
+    const onKeyDownInduk = vi.fn();
     render(
-      <Drawer isOpen onClose={onCloseDrawer} title="Drawer Induk">
-        <Select options={OPSI} value="" onChange={vi.fn()} placeholder="Pilih Jalur" label="Jalur" />
-      </Drawer>,
+      <div onKeyDown={onKeyDownInduk}>
+        <Drawer isOpen onClose={onCloseDrawer} title="Drawer Induk">
+          <Select options={OPSI} value="" onChange={vi.fn()} placeholder="Pilih Jalur" label="Jalur" />
+        </Drawer>
+      </div>,
     );
+    tombolTrigger().focus();
     fireEvent.click(tombolTrigger());
     expect(screen.getByRole('dialog', { name: 'Jalur' })).toBeInTheDocument();
     fireEvent.keyDown(screen.getByRole('button', { name: 'Tutup' }), { key: 'Escape' });
     expect(screen.queryByRole('dialog', { name: 'Jalur' })).toBeNull();
     expect(onCloseDrawer).not.toHaveBeenCalled();
+    // Penjaga stopPropagation jalur mobile/portal yang sebenarnya:
+    // Drawer tidak punya penangan Escape (B-1522), jadi spy induk ini
+    // yang membuktikan event tidak naik melewati kontainer Select.
+    expect(onKeyDownInduk).not.toHaveBeenCalled();
+    await waitFor(() => expect(document.activeElement).toBe(tombolTrigger()));
   });
 
   it('B-1775: Escape menutup dropdown pada lebar >= 640px tanpa mengubah nilai', () => {
@@ -182,6 +198,17 @@ describe('Select — bottom sheet mobile & jalur tutup (B-810/B-822/B-1522/B-177
     fireEvent.keyDown(tombolTrigger(), { key: 'Escape' });
     expect(screen.queryByRole('listbox')).toBeNull();
     expect(onKeyDownInduk).not.toHaveBeenCalled();
+  });
+
+  it('B-1775: Escape saat komposisi IME tidak menutup dropdown', () => {
+    aturLebarJendela(1280);
+    render(
+      <Select options={OPSI} value="" onChange={vi.fn()} placeholder="Pilih Jalur" label="Jalur" />,
+    );
+    fireEvent.click(tombolTrigger());
+    expect(screen.getByRole('listbox')).toBeInTheDocument();
+    fireEvent.keyDown(tombolTrigger(), { key: 'Escape', isComposing: true });
+    expect(screen.getByRole('listbox')).toBeInTheDocument();
   });
 
   it('B-1775: Escape saat dropdown tertutup tidak melakukan apa pun (B-1522 utuh di luar pengecualian)', () => {
