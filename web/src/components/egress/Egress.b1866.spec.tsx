@@ -55,13 +55,16 @@ describe('Sapuan B-1865+B-1866', () => {
     expect(s).toContain('if (scrollTimerRef.current) clearTimeout(scrollTimerRef.current);');
     // Ronde 2 (tinjauan Sonnet PR #85): pernyataan negatif lama
     // bergantung indentasi + akhir baris persis sehingga rapuh.
-    // Diganti hitungan menyeluruh: SEMUA situs setTimeout menuju
-    // wizard-klien (regex longgar indentasi, berkas sudah
-    // dinormalisasi di baca) harus sama banyak dengan situs
-    // ber-scrollTimerRef di atas — selisih berarti ada timer
-    // telanjang yang tidak dibatalkan saat unmount.
-    const semua = (s.match(/setTimeout\(\(\) => \{\s*\n\s*document\.getElementById\('wizard-klien'\)/g) || []).length;
-    expect(semua).toBe(pakai);
+    // Ronde 3 (saran Sonnet ronde 2): hitung SEMUA rujukan
+    // getElementById('wizard-klien') dalam bentuk apa pun —
+    // termasuk timer tanpa kurung kurawal
+    // (setTimeout(() => document.getElementById(...), 50)) yang
+    // lolos dari regex bentuk badan fungsi. Jumlahnya wajib sama
+    // dengan situs timer ber-scrollTimerRef di atas; selisih
+    // berarti ada akses wizard-klien di luar timer yang
+    // dibatalkan saat unmount.
+    const totalWizard = (s.match(/getElementById\('wizard-klien'\)/g) || []).length;
+    expect(totalWizard).toBe(pakai);
     // Penjaga komponen-terpasang untuk jalur async handler rotasi:
     // timer tidak boleh dijadwalkan sesudah unmount di tengah await.
     expect(s).toContain('if (!terpasangRef.current) return;');

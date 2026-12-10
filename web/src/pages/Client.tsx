@@ -398,6 +398,11 @@ export const Client: React.FC = () => {
     }
     try {
       await copyTextToClipboard(text);
+      // B-1865 ronde 3 (saran Sonnet ronde 2 PR #85): keluarga race
+      // yang sama — timer salin dijadwalkan sesudah await; bila
+      // halaman sudah dilepas selama penyalinan, jangan jadwalkan
+      // timer yang tidak akan pernah dibatalkan cleanup.
+      if (!terpasangRef.current) return;
       setCopiedKey(key);
       toast.success('Teks berhasil disalin.', 'Disalin');
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
