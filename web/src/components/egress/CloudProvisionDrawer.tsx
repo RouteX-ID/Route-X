@@ -430,7 +430,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
                     onClick={() => setShowCfToken(!showCfToken)}
                     aria-pressed={showCfToken}
                     aria-label={showCfToken ? 'Sembunyikan token API Cloudflare' : 'Tampilkan token API Cloudflare'}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 text-text-muted hover:text-white min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7 inline-flex items-center justify-center cursor-pointer"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-text-muted hover:text-white p-1.5 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7 inline-flex items-center justify-center cursor-pointer"
                   >
                     {showCfToken ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
                   </button>
@@ -547,7 +547,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
                     onClick={() => setShowDenoToken(!showDenoToken)}
                     aria-pressed={showDenoToken}
                     aria-label={showDenoToken ? 'Sembunyikan token Deno' : 'Tampilkan token Deno'}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 text-text-muted hover:text-white min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7 inline-flex items-center justify-center cursor-pointer"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-text-muted hover:text-white p-1.5 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7 inline-flex items-center justify-center cursor-pointer"
                   >
                     {showDenoToken ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
                   </button>
