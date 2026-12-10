@@ -154,6 +154,21 @@ Urutan lama "rotasi dulu dengan gateway mati, ganti env, nyalakan" tidak
 lagi wajib — masa tenggang di langkah 2 menghapus jendela di mana gateway
 tidak bisa membaca datanya sendiri.
 
+### Batasan dekripsi kredensial warisan (AAD UUID kapital)
+
+Ciphertext kredensial provider diikat ke AAD berisi ID kredensial yang
+dikanonkan huruf kecil. Baris yang terenkripsi sebelum kanonisasi itu
+(PR #50) dengan ID berhuruf kapital — hanya mungkin lahir lewat
+panggilan API mentah ber-path UUID dikapitalkan manual, di luar alur
+UI/API yang didukung — tidak bisa didekripsi lagi. Keputusan pemilik
+10 Des 2026 (B-1755, rekomendasi peninjau issue #87 titik 4): risiko
+diterima, fallback dekripsi AAD mentah tidak dikerjakan; himpunan
+terdampak terbukti kosong pada instalasi preview saat keputusan
+diambil (kueri `provider_credentials`: 0 baris ber-ID kapital). Bila
+suatu kredensial ternyata tak terdekripsi karena sebab ini, solusinya
+memasukkan ulang rahasia penyedia lewat UI — tidak ada kehilangan yang
+tak terpulihkan karena rahasia asalnya dimiliki operator.
+
 ### METRICS_TOKEN — aman dirotasi
 
 Ganti nilainya (min 32 char), samakan konfigurasi scraper Prometheus,
