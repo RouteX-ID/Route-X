@@ -62,12 +62,22 @@ describe('Sapuan B-1865+B-1866', () => {
     // lolos dari regex bentuk badan fungsi. Jumlahnya wajib sama
     // dengan situs timer ber-scrollTimerRef di atas; selisih
     // berarti ada akses wizard-klien di luar timer yang
-    // dibatalkan saat unmount.
-    const totalWizard = (s.match(/getElementById\('wizard-klien'\)/g) || []).length;
+    // dibatalkan saat unmount. Ronde 4 (saran minor Sonnet ronde
+    // 3): kedua gaya kutip diterima — proyek tidak punya
+    // konfigurasi lint/prettier yang memaksa kutip tunggal.
+    // Batas penjaga yang disadari: id lewat variabel tidak
+    // terhitung hitungan sumber ini; jalur runtime rotasi
+    // ditutupi tes di APIKeys.uiux19.spec.tsx.
+    const totalWizard = (s.match(/getElementById\(['"]wizard-klien['"]\)/g) || []).length;
     expect(totalWizard).toBe(pakai);
-    // Penjaga komponen-terpasang untuk jalur async handler rotasi:
-    // timer tidak boleh dijadwalkan sesudah unmount di tengah await.
-    expect(s).toContain('if (!terpasangRef.current) return;');
+    // Penjaga komponen-terpasang untuk jalur async sesudah await:
+    // timer tidak boleh dijadwalkan sesudah unmount di tengah
+    // await. Ronde 4 (temuan rendah Sonnet ronde 3): ada DUA
+    // situs penjaga ini (handleCopy + handler rotasi) — hitung
+    // kemunculannya agar penghapusan salah satu membuat tes
+    // merah, bukan lolos lewat toContain.
+    const penjaga = (s.match(/if \(!terpasangRef\.current\) return;/g) || []).length;
+    expect(penjaga).toBe(2);
     expect(s).toContain('terpasangRef.current = false;');
   });
 });
