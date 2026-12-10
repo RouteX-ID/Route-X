@@ -101,11 +101,11 @@ untuk setiap batch perubahan UI.
    penolakan B-1751 dipertahankan): callout berwarna/notifikasi
    inline bukan panel seksi, jadi tidak mengikuti ritme panel
    12px/20px. Padding-nya tetap 16px (`p-4`) di semua lebar —
-   selaras dengan cangkang dialog/drawer baris 7 (16px ponsel /
-   24px desktop) tempat callout biasanya bersarang, dan dengan
-   praktik referensi (Carbon Inline Notification dan banner M3
-   berpadding tetap). Strip aksi ringkas satu baris (teks + tombol,
-   mis. kotak hapus penyedia) boleh 12px (`p-3`). Blok `<pre>`
+   sama dengan cangkang dialog/drawer baris 7 di ponsel (16px) dan
+   lebih sempit dari cangkang desktop (24px) tempat callout biasanya
+   bersarang; kesamaan nilai hanya berlaku di ponsel, bukan klaim
+   keselarasan di semua lebar. Strip aksi ringkas satu baris (teks +
+   tombol, mis. kotak hapus penyedia) boleh 12px (`p-3`). Blok `<pre>`
    permukaan kode adalah kelas terpisah, bukan callout. Butir ini
    menutup sisa B-1729, B-1784, dan B-1785 sebagai sesuai
    pengecualian.
