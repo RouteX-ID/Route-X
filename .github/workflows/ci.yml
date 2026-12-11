@@ -71,7 +71,7 @@ jobs:
       GOFLAGS: "-buildvcs=false"
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Spesifikasi runner
         run: |
@@ -108,7 +108,7 @@ jobs:
         working-directory: web
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Spesifikasi runner
         working-directory: .
@@ -154,7 +154,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Spesifikasi runner
         run: |
