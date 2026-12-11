@@ -9,8 +9,10 @@ import (
 // FASE 36 — pengunci permukaan installer (MR-D, B-720…B-724;
 // temuan W5 Putaran Bersih #23). install-native.sh adalah artefak
 // distribusi yang tidak disentuh suite Go mana pun, jadi
-// regresinya senyap: installer menunjuk GitHub berminggu-minggu
-// sesudah proyek pindah ke GitLab (B-720, keparahan TINGGI).
+// regresinya senyap: installer pernah menunjuk rumah lama
+// berminggu-minggu sesudah proyek pindah (B-720, keparahan
+// TINGGI). Rumah resmi sejak 11 Des 2026 adalah GitHub
+// RouteX-ID/Route-X (privat); era GitLab/Buildkite historis.
 // Test ini menegaskan penunjuk rumah resmi + perbaikan jalurnya
 // langsung dari berkas skrip.
 
@@ -23,24 +25,26 @@ func bacaInstaller(t *testing.T) string {
 	return string(b)
 }
 
-func TestInstallerMenunjukRumahResmiGitLab(t *testing.T) {
+func TestInstallerMenunjukRumahResmiGitHub(t *testing.T) {
 	s := bacaInstaller(t)
 
-	// B-720: rumah resmi proyek adalah GitLab sejak 8 Nov 2026;
-	// B-739 (Fase 37): namespace grup alfacorp-group sejak
-	// mutasi 9 Nov 2026 — string namespace lama di sini adalah
-	// persis regresi yang dikunci test ini.
-	if !strings.Contains(s, `REPO_URL="${REPO_URL:-https://gitlab.com/alfacorp-group/route-x.git}"`) {
-		t.Error("REPO_URL bawaan installer tidak menunjuk gitlab.com/alfacorp-group/route-x")
+	// Rumah resmi proyek adalah GitHub RouteX-ID/Route-X sejak
+	// 11 Des 2026; slug era GitLab di sini adalah persis regresi
+	// yang dikunci test ini (sejajar B-720/B-739 pada masanya).
+	if !strings.Contains(s, `REPO_URL="${REPO_URL:-https://github.com/RouteX-ID/Route-X.git}"`) {
+		t.Error("REPO_URL bawaan installer tidak menunjuk github.com/RouteX-ID/Route-X")
 	}
-	if !strings.Contains(s, "https://gitlab.com/alfacorp-group/route-x/-/releases/") {
-		t.Error("basis unduhan rilis installer tidak menunjuk rilis GitLab rumah kini")
+	if !strings.Contains(s, "https://github.com/RouteX-ID/Route-X/releases/download/") {
+		t.Error("basis unduhan rilis installer tidak menunjuk rilis GitHub rumah kini")
+	}
+	if strings.Contains(s, "gitlab.com/alfacorp-group/route-x") {
+		t.Error("installer masih menamai slug GitLab era historis")
 	}
 	if strings.Contains(s, "gitlab.com/GenX-id/route-x") {
 		t.Error("installer masih menamai namespace GitLab lama (B-739)")
 	}
-	// Penunjuk GitHub lama tidak boleh hidup lagi dalam bentuk URL
-	// unduhan/clone. (Nama modul Go di go.mod — string
+	// Penunjuk GitHub lama (akun tertangguh) tidak boleh hidup lagi
+	// dalam bentuk URL unduhan/clone. (Nama modul Go di go.mod — string
 	// "github.com/NexGen-X/Route-X" tanpa akhiran .git/releases —
 	// adalah jalur modul internal, bukan penunjuk rumah, dan tetap
 	// sah untuk deteksi checkout.)
@@ -51,7 +55,7 @@ func TestInstallerMenunjukRumahResmiGitLab(t *testing.T) {
 		t.Error("installer masih memuat URL rilis GitHub")
 	}
 	// Kegagalan clone wajib dinamai dengan jujur (proyek privat →
-	// akses, bukan jaringan): pesan kegagalan menyebut GitLab +
+	// akses, bukan jaringan): pesan kegagalan menyebut GitHub +
 	// keadaan privat.
 	if !strings.Contains(s, "PRIVAT: clone anonim ditolak") {
 		t.Error("pesan gagal clone jujur (proyek privat) tidak ditemukan di installer")

@@ -4,8 +4,8 @@ Thanks for your interest in improving Route-X. The project is maintained by a sm
 
 ## Ground rules
 
-- **`main` is MR-only.** Direct commits and pushes to `main` are forbidden. Every change — code, docs, scripts — lands through a merge request on GitLab, from an isolated branch (`feat/*`, `fix/*`, `docs/*`, `chore/*`), is squash-merged after its pipeline is green, and the branch is deleted.
-- **Branch protection requires up-to-date branches.** If `main` moved while your MR was open, update your branch from `main` before merging; a stale branch is rejected.
+- **`main` is PR-only.** Direct commits and pushes to `main` are forbidden. Every change — code, docs, scripts — lands through a pull request on GitHub ([github.com/RouteX-ID/Route-X](https://github.com/RouteX-ID/Route-X)), from an isolated branch (`feat/*`, `fix/*`, `docs/*`, `chore/*`), is squash-merged after its CI checks are green, and the branch is deleted.
+- **Branch protection requires up-to-date branches.** If `main` moved while your PR was open, update your branch from `main` before merging; a stale branch is rejected.
 - **No secrets, ever.** The repository contains code only. Credentials, tokens, and environment files from a real deployment must never be committed.
 
 ## Development setup
@@ -13,8 +13,8 @@ Thanks for your interest in improving Route-X. The project is maintained by a sm
 Prerequisites: **Go 1.27.5**, **Node.js 24**, **PostgreSQL 16**, **Redis 7**.
 
 ```bash
-git clone https://gitlab.com/alfacorp-group/route-x.git
-cd route-x
+git clone https://github.com/RouteX-ID/Route-X.git
+cd Route-X
 make build                 # web bundle + gateway binary + operations CLI into ./bin
 
 cd web && npm ci           # always a real install — do not symlink node_modules
@@ -52,7 +52,7 @@ For gateway behavior changes, also run the live probes against a running instanc
 ./scripts/check_metrics.sh
 ```
 
-Small, single-theme MRs merge fastest. If you discover an unrelated problem while working, note it in your MR description (or open an issue) instead of silently expanding the MR's scope — unrelated fixes get their own MR.
+Small, single-theme PRs merge fastest. If you discover an unrelated problem while working, note it in your PR description (or open an issue) instead of silently expanding the PR's scope — unrelated fixes get their own PR.
 
 ## A note on scope
 

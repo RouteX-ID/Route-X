@@ -5,7 +5,7 @@
 # 1. PostgreSQL (Database primer & auto-setup database/role)
 # 2. Redis Server (Distributed cache & rate limiter)
 # 3. Caddy Web Server (Edge reverse proxy & auto TLS)
-# 4. Route-X Core & Web UI (Biner rilis resmi dari GitLab Releases +
+# 4. Route-X Core & Web UI (Biner rilis resmi dari GitHub Releases +
 #    verifikasi checksum .sha256; kompilasi dari sumber hanya fallback
 #    bila unduhan tidak tersedia, dengan cap versi dev-<sha>)
 #    Pemasangan biner rilis bersifat ATOMIK (staging + rename; B-778)
@@ -58,14 +58,13 @@ fi
 # 3. Menentukan lokasi kode sumber: checkout repo dipakai langsung; di luar
 # checkout, source di-clone segar ke /opt/routex/src — baik skrip dijalankan
 # dari berkas lokal maupun via pipe/curl, hanya pesannya yang dibedakan.
-# Rumah resmi proyek adalah GitLab (B-720, Fase 36): proyek pindah
-# dari GitHub ke GitLab pada 8 Nov 2026 dan akun GitHub lamanya
-# tertangguh — menunjuk GitHub membuat instalasi segar mati total.
-# Sejak 9 Nov 2026 proyek tinggal di namespace grupnya,
-# gitlab.com/alfacorp-group/route-x (B-739, Fase 37). REPO_URL bisa
-# ditimpa lewat env (cermin atau URL berkredensial untuk repo
-# privat).
-REPO_URL="${REPO_URL:-https://gitlab.com/alfacorp-group/route-x.git}"
+# Rumah resmi proyek adalah GitHub (sejak 11 Des 2026):
+# github.com/RouteX-ID/Route-X, privat. Era GitLab/Buildkite
+# (8 Nov-11 Des 2026) adalah historis — menunjuk rumah lama
+# membuat instalasi segar mati total (pelajaran B-720, Fase 36).
+# REPO_URL bisa ditimpa lewat env (cermin atau URL berkredensial
+# untuk repo privat).
+REPO_URL="${REPO_URL:-https://github.com/RouteX-ID/Route-X.git}"
 # RELEASE_TAG adalah satu-satunya tempat versi rilis disebut di
 # installer ini — perbarui di sini saat menerbitkan rilis baru
 # (masuk checklist rilis). Didefinisikan di atas karena tahap clone
@@ -104,7 +103,7 @@ else
         # yang sama dengan biner yang dipasang.
         if ! git -c safe.directory=/opt/routex/src -C /opt/routex/src fetch origin "refs/tags/${RELEASE_TAG}:refs/tags/${RELEASE_TAG}"; then
             echo "❌ Gagal mengambil tag rilis ${RELEASE_TAG} dari ${REPO_URL}." >&2
-            echo "   Rumah resmi proyek adalah GitLab (gitlab.com/alfacorp-group/route-x) dan proyeknya" >&2
+            echo "   Rumah resmi proyek adalah GitHub (github.com/RouteX-ID/Route-X) dan proyeknya" >&2
             echo "   PRIVAT: pengambilan anonim ditolak. Jalankan installer dari checkout yang" >&2
             echo "   sudah ada, atau setel REPO_URL ke URL berkredensial (token/deploy key)." >&2
             exit 1
@@ -114,15 +113,15 @@ else
         # Clone membuat repo BARU (bukan membuka repo yang sudah ada), jadi
         # pemeriksaan kepemilikan tidak berlaku di sini. Clone dikunci ke
         # RELEASE_TAG (B-724) dan kegagalannya dinamai dengan jujur
-        # (B-720): proyek ini privat di GitLab, jadi clone anonim memang
+        # (B-720): proyek ini privat di GitHub, jadi clone anonim memang
         # akan ditolak — itu keadaan akses, bukan kerusakan jaringan.
         apt-get update -y && apt-get install -y git
         if ! git clone --depth 1 --branch "${RELEASE_TAG}" "$REPO_URL" /opt/routex/src; then
             echo "❌ Gagal mengunduh source code Route-X dari ${REPO_URL}." >&2
-            echo "   Rumah resmi proyek adalah GitLab (gitlab.com/alfacorp-group/route-x) dan proyeknya" >&2
+            echo "   Rumah resmi proyek adalah GitHub (github.com/RouteX-ID/Route-X) dan proyeknya" >&2
             echo "   PRIVAT: clone anonim ditolak. Pilihan: (1) jalankan installer dari dalam" >&2
             echo "   checkout repo yang sudah Anda ambil dengan kredensial Anda; (2) setel" >&2
-            echo "   REPO_URL ke URL berkredensial, mis. https://oauth2:<TOKEN>@gitlab.com/alfacorp-group/route-x.git" >&2
+            echo "   REPO_URL ke URL berkredensial, mis. https://x-access-token:GANTI_TOKEN@github.com/RouteX-ID/Route-X.git" >&2
             exit 1
         fi
     fi
@@ -397,12 +396,13 @@ else
     esac
 
     if [ -n "$TARBALL_NAME" ]; then
-        # B-720: basis unduhan rilis adalah GitLab (rumah resmi proyek).
-        # RELEASE_BASE_URL bisa ditimpa env (cermin rilis). Format path
-        # mengikuti tautan aset rilis GitLab.
-        RELEASE_BASE_URL="${RELEASE_BASE_URL:-https://gitlab.com/alfacorp-group/route-x/-/releases/${RELEASE_TAG}/downloads}"
+        # Basis unduhan rilis adalah GitHub Releases (rumah resmi
+        # proyek sejak 11 Des 2026). RELEASE_BASE_URL bisa ditimpa
+        # env (cermin rilis). Format path mengikuti URL aset rilis
+        # GitHub: /releases/download/<tag>/<aset>.
+        RELEASE_BASE_URL="${RELEASE_BASE_URL:-https://github.com/RouteX-ID/Route-X/releases/download/${RELEASE_TAG}}"
         DOWNLOAD_URL="${RELEASE_BASE_URL}/${TARBALL_NAME}"
-        echo "   Mengunduh biner rilis statis resmi dari GitLab: ${DOWNLOAD_URL}..."
+        echo "   Mengunduh biner rilis statis resmi dari GitHub: ${DOWNLOAD_URL}..."
         # B-786 (Fase 42): direktori unduh PER-LARI. Versi lama
         # mengunduh ke /tmp dengan nama tarball yang tetap —
         # dipakai BERSAMA semua proses pemasangan di mesin yang
@@ -516,8 +516,8 @@ else
             INSTALLED_FROM_RELEASE=1
         else
             rm -rf "$UNDUH_DIR"
-            echo "   Peringatan: Gagal mengunduh biner rilis dari GitLab. Bila rilis ${RELEASE_TAG}"
-            echo "   memang belum diterbitkan di GitLab (rumah baru proyek), keadaan itu wajar;"
+            echo "   Peringatan: Gagal mengunduh biner rilis dari GitHub. Bila rilis ${RELEASE_TAG}"
+            echo "   memang belum diterbitkan di GitHub (rumah proyek kini), keadaan itu wajar;"
             echo "   beralih ke fallback kompilasi dari sumber..."
         fi
     fi

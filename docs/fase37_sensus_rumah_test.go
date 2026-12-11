@@ -298,7 +298,10 @@ import (
 // ("masyarakat", "siapa pun" — bukan objek jangkar),
 // dan preposisi "for" (bukan jangkar "to") tetap di
 // luar persis seperti dinyatakan kelasnya masing-masing.
-const rumahResmiRouteX = "gitlab.com/alfacorp-group/route-x"
+// Rumah resmi sejak 11 Des 2026: GitHub RouteX-ID/Route-X
+// (privat). Era GitLab/Buildkite (8 Nov–11 Des 2026) historis;
+// slug era itu masuk lapisan terlarang di test utama.
+const rumahResmiRouteX = "github.com/RouteX-ID/Route-X"
 
 // docsDiLuarCakupanRumah: berkas *.md di docs/ yang BUKAN
 // panduan prosedural — dikecualikan dari sapuan penunjuk
@@ -916,11 +919,12 @@ func TestFase37SensusPenunjukRumah(t *testing.T) {
 	// salinan huruf-kecil seluruh berkas (normalisasi Fase
 	// 39 berlaku juga di lapisan ini).
 	terlarang := []string{
-		"genx-id/route-x",           // namespace GitLab lama (B-739)
-		"raw.githubusercontent.com", // unduhan mentah GitHub (B-740)
-		"uploads.github.com",        // unggah aset GitHub (B-741)
-		".gitlab-ci.yml",            // rumah CI era GitLab, historis sejak 11 Des 2026
-		".buildkite/",               // rumah CI era Buildkite, historis sejak 11 Des 2026
+		"gitlab.com/alfacorp-group/route-x", // slug rumah era GitLab, historis sejak 11 Des 2026
+		"genx-id/route-x",                   // namespace GitLab lama (B-739)
+		"raw.githubusercontent.com",         // unduhan mentah GitHub (B-740)
+		"uploads.github.com",                // unggah aset GitHub (B-741)
+		".gitlab-ci.yml",                    // rumah CI era GitLab, historis sejak 11 Des 2026
+		".buildkite/",                       // rumah CI era Buildkite, historis sejak 11 Des 2026
 	}
 	for nama, isi := range berkas {
 		kecil := strings.ToLower(isi)
@@ -957,10 +961,10 @@ func TestFase37SensusPenunjukRumah(t *testing.T) {
 		isi    string
 	}{
 		{"install-native.sh", "https://" + rumahResmiRouteX + ".git"},
-		{"install-native.sh", "https://" + rumahResmiRouteX + "/-/releases/"},
+		{"install-native.sh", "https://" + rumahResmiRouteX + "/releases/download/"},
 		{"README.md", "https://" + rumahResmiRouteX + ".git"},
-		{"README.md", "https://" + rumahResmiRouteX + "/-/raw/main/install-native.sh"},
-		{"README.md", "https://" + rumahResmiRouteX + "/badges/main/pipeline.svg"},
+		{"README.md", "https://" + rumahResmiRouteX + "/raw/main/install-native.sh"},
+		{"README.md", "https://" + rumahResmiRouteX + "/actions/workflows/ci.yml/badge.svg"},
 		{"SECURITY.md", "https://" + rumahResmiRouteX},
 		{"CONTRIBUTING.md", "https://" + rumahResmiRouteX + ".git"},
 		{"AGENTS.md", rumahResmiRouteX},
@@ -1049,7 +1053,7 @@ func TestFase39ModelSensusRumah(t *testing.T) {
 		{"README.md", "CI berjalan di GitHub Actions untuk github.com/RouteX-ID/Route-X."},
 		{"docs/QUICKSTART.md", "CI GitHub di github.com/RouteX-ID/Route-X wajib hijau."},
 		// Kontrol jujur dari pohon kini.
-		{"README.md", "The project is hosted on GitLab; see the repository link above."},
+		{"README.md", "The project is hosted on GitHub; see the repository link above."},
 		{"docs/QUICKSTART.md", "Route-X dulu di GitHub (historis); kini di GitLab."},
 		{"README.md", "provisioning for 11 tools (Claude Code, OpenCode, and GitHub Copilot CLI) — every tool is configured the same way."},
 		{"install-native.sh", "if [ -f \"./go.mod\" ] && grep -q \"github.com/NexGen-X/Route-X\" \"./go.mod\" 2>/dev/null; then"},

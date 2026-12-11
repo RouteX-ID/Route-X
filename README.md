@@ -9,12 +9,12 @@
 <p>OpenAI- and Anthropic-compatible ingestion, multi-provider routing with failover, hard budget guardrails, and a full operations dashboard — shipped as a single Go binary.</p>
 
 <p>
-<a href="https://gitlab.com/alfacorp-group/route-x/-/releases"><img src="https://img.shields.io/badge/Release-v1.8.0-10B981?style=for-the-badge&logo=gitlab" alt="Release v1.8.0"></a>
+<a href="https://github.com/RouteX-ID/Route-X/releases"><img src="https://img.shields.io/badge/Release-v1.8.0-10B981?style=for-the-badge&logo=github" alt="Release v1.8.0"></a>
 <a href="https://go.dev"><img src="https://img.shields.io/badge/Go-1.27.5+-00ADD8?style=for-the-badge&logo=go" alt="Go 1.27.5+"></a>
 <a href="https://react.dev"><img src="https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react" alt="React 19"></a>
 <a href="https://postgresql.org"><img src="https://img.shields.io/badge/PostgreSQL-16-336791?style=for-the-badge&logo=postgresql" alt="PostgreSQL 16"></a>
 <a href="https://redis.io"><img src="https://img.shields.io/badge/Redis-7-DC382D?style=for-the-badge&logo=redis" alt="Redis 7"></a>
-<a href="https://gitlab.com/alfacorp-group/route-x/-/pipelines"><img src="https://gitlab.com/alfacorp-group/route-x/badges/main/pipeline.svg" alt="CI status"></a>
+<a href="https://github.com/RouteX-ID/Route-X/actions/workflows/ci.yml"><img src="https://github.com/RouteX-ID/Route-X/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
 <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow?style=for-the-badge" alt="License: MIT"></a>
 </p>
 
@@ -31,7 +31,7 @@
 
 </div>
 
-> **Release status.** The latest release is **v1.8.0** — a feature release gathering everything since v1.7.4: per-account provider quota visibility on the dashboard (quota numbers always shown exactly as the upstream returns them, never with an invented total), **streaming `/v1/responses`** — the native OpenAI Responses API surface now answers `stream: true` with gateway-synthesised SSE events and accepts custom/freeform tools in both directions — the Fase 45 reliability package (a usage-source marker on every request row, fail-open per-provider quota pre-filtering, Google schema tightening after `$ref` dereferencing, structured quota-reset locking, and one re-execution after a successful OAuth refresh), an embeddings honesty fix (`stream: true` is now rejected with 400 instead of being silently ignored), `Retry-After` parity on the Anthropic surface, an installer that now **aborts** when a release publishes no `.sha256` file (override only via the explicit `ROUTEX_ALLOW_UNVERIFIED=1` marker), and a full Calm Console alignment of the dashboard. One new migration (**0027**, the usage-source marker — nullable, no backfill, so older rows honestly stay unmarked). The upgrade path from v1.7.4 is straight: run the installer again and the migration applies automatically on boot. OpenAI Codex CLI is fully supported: its temporary unsupported label was lifted once the live Codex end-to-end gate passed on a non-Google provider (16 November 2026) — all 11 registered tools are now detected and configurable. The project lives in a **private** GitLab repository, so release assets are only available to users with project access — see the access note under Installation for the current state. See [`CHANGELOG.md`](CHANGELOG.md) for the full release notes. Everything described in this README reflects the code in this repository.
+> **Release status.** The latest release is **v1.8.0**, the last release of the project's historical GitLab era — a feature release gathering everything since v1.7.4: per-account provider quota visibility on the dashboard (quota numbers always shown exactly as the upstream returns them, never with an invented total), **streaming `/v1/responses`** — the native OpenAI Responses API surface now answers `stream: true` with gateway-synthesised SSE events and accepts custom/freeform tools in both directions — the Fase 45 reliability package (a usage-source marker on every request row, fail-open per-provider quota pre-filtering, Google schema tightening after `$ref` dereferencing, structured quota-reset locking, and one re-execution after a successful OAuth refresh), an embeddings honesty fix (`stream: true` is now rejected with 400 instead of being silently ignored), `Retry-After` parity on the Anthropic surface, an installer that now **aborts** when a release publishes no `.sha256` file (override only via the explicit `ROUTEX_ALLOW_UNVERIFIED=1` marker), and a full Calm Console alignment of the dashboard. One new migration (**0027**, the usage-source marker — nullable, no backfill, so older rows honestly stay unmarked). The upgrade path from v1.7.4 is straight: run the installer again and the migration applies automatically on boot. OpenAI Codex CLI is fully supported: its temporary unsupported label was lifted once the live Codex end-to-end gate passed on a non-Google provider (16 November 2026) — all 11 registered tools are now detected and configurable. The project now lives in a **private** GitHub repository ([github.com/RouteX-ID/Route-X](https://github.com/RouteX-ID/Route-X)), so release assets are only available to users with repository access — see the access note under Installation for the current state. Note that `main` has moved well past v1.8.0 (database migrations now run to **0032**, versus 0027 in the release): this paragraph describes v1.8.0, while the rest of this README reflects the code on `main` in this repository. See [`CHANGELOG.md`](CHANGELOG.md) for the full release notes.
 
 > **Scope — read before deploying.** Route-X is an open-source project built for **personal use and small, trusted teams**. Its identity model is deliberately simple — there is no role-based access control and no multi-tenant isolation between dashboard users — but administrator rights are **not** automatic: a dashboard account is a full administrator only when it was explicitly created or promoted with the `admin` role, and accounts created without a role have no admin access at all. Do not expose a Route-X instance to untrusted users, and protect internet-facing instances like any other admin panel that stores paid upstream API credentials.
 
@@ -223,17 +223,17 @@ curl http://localhost:8080/v1/messages \
 
 ## Installation
 
-> **Access, honestly stated:** Route-X is developed and hosted in a **private** GitLab project ([gitlab.com/alfacorp-group/route-x](https://gitlab.com/alfacorp-group/route-x)). Anonymous installation is **not yet available**: the commands below are the correct ones for the official home, but cloning, fetching the installer script, and downloading release assets currently require access granted by the project owner (or a credential-bearing URL, as the installer itself explains when an anonymous attempt is refused). GitLab releases are published at that same home (v1.8.0 is the first); while the project is private, those assets remain available only to users with project access. Making anonymous installation available is an owner decision that has not been taken yet; this README will not pretend otherwise.
+> **Access, honestly stated:** Route-X is developed and hosted in a **private** GitHub repository ([github.com/RouteX-ID/Route-X](https://github.com/RouteX-ID/Route-X)). Anonymous installation is **not yet available**: the commands below are the correct ones for the official home, but cloning, fetching the installer script, and downloading release assets currently require access granted by the project owner (or a credential-bearing URL, as the installer itself explains when an anonymous attempt is refused). Releases are published at that same home (v1.8.0, the last release of the historical GitLab era, predates the move); while the project is private, those assets remain available only to users with repository access. Making anonymous installation available is an owner decision that has not been taken yet; this README will not pretend otherwise.
 
 ### Option A: Automated native installer (recommended for Linux servers)
 
 Installs Route-X, PostgreSQL, Redis, and Caddy (reverse proxy with automatic TLS) under systemd. PostgreSQL and Redis are installed from your distribution's own package repositories, so their exact versions follow the distro (Ubuntu 24.04, for example, provides PostgreSQL 16 and Redis 7 — the versions Route-X is developed and tested against). The installer downloads the official release binary for your architecture (`amd64`/`arm64`, selected via `uname -m`) and verifies its published `.sha256` checksum before installing; compiling from source is only a fallback. An existing Caddyfile is backed up before anything is overwritten.
 
 ```bash
-curl -fsSL https://gitlab.com/alfacorp-group/route-x/-/raw/main/install-native.sh | sudo bash
+curl -fsSL https://github.com/RouteX-ID/Route-X/raw/main/install-native.sh | sudo bash
 ```
 
-> Review the script before running it, as with any `curl | sudo bash` installer. While the project is private, fetching the script this way requires authentication — run the installer from an existing checkout instead, or use a credential-bearing URL. The installer pins a release tag (`RELEASE_TAG` in the script), which can lag the newest GitLab release — verify afterwards with `./ai-gateway -version`.
+> Review the script before running it, as with any `curl | sudo bash` installer. While the project is private, fetching the script this way requires authentication — run the installer from an existing checkout instead, or use a credential-bearing URL. The installer pins a release tag (`RELEASE_TAG` in the script), which can lag the newest GitHub release — verify afterwards with `./ai-gateway -version`.
 
 #### Updating a native install
 
@@ -249,8 +249,8 @@ This builds the new binary in isolation, applies migrations before the swap, swa
 Deploys the complete containerized stack (gateway, PostgreSQL, Redis, Caddy):
 
 ```bash
-git clone https://gitlab.com/alfacorp-group/route-x.git
-cd route-x
+git clone https://github.com/RouteX-ID/Route-X.git
+cd Route-X
 bash deploy.sh
 ```
 
@@ -258,7 +258,7 @@ bash deploy.sh
 
 ```bash
 # 1. Download the official release (adjust the architecture if needed)
-curl -fsSLO https://gitlab.com/alfacorp-group/route-x/-/releases/v1.8.0/downloads/routex-v1.8.0-linux-amd64.tar.gz
+curl -fsSLO https://github.com/RouteX-ID/Route-X/releases/download/v1.8.0/routex-v1.8.0-linux-amd64.tar.gz
 
 # 2. Extract and run (migrations apply automatically on boot)
 tar -xzvf routex-v1.8.0-linux-amd64.tar.gz
@@ -272,8 +272,8 @@ You need PostgreSQL 16 and Redis 7 reachable, plus the required environment vari
 Requirements: **Go 1.27.5+**, **Node.js 24+**, **PostgreSQL 16**, **Redis 7**.
 
 ```bash
-git clone https://gitlab.com/alfacorp-group/route-x.git
-cd route-x
+git clone https://github.com/RouteX-ID/Route-X.git
+cd Route-X
 make build           # frontend + gateway binary + operations CLI into ./bin
 ./bin/ai-gateway     # migrations apply automatically on boot
 ```

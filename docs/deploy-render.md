@@ -12,7 +12,7 @@ Arsitektur di Render:
 ## 1. Prasyarat
 
 1. Akun aktif di [Render.com](https://render.com).
-2. Repositori GitLab Route-X (`gitlab.com/alfacorp-group/route-x`) yang sudah terhubung ke akun Render Anda — Render resmi mendukung penyambungan GitLab.
+2. Repositori GitHub Route-X (`github.com/RouteX-ID/Route-X`, privat) yang sudah terhubung ke akun Render Anda — Render resmi mendukung penyambungan GitHub.
 3. OpenSSL di terminal lokal untuk menghasilkan kunci kriptografi.
 
 ---
@@ -41,7 +41,7 @@ Blueprint `render.yaml` di repositori ini secara otomatis mendirikan Web Service
 
 1. Buka **[Render Dashboard](https://dashboard.render.com/)**.
 2. Klik tombol **New +** di pojok kanan atas, lalu pilih **Blueprint**.
-3. Hubungkan repositori GitLab **Route-X** (`gitlab.com/alfacorp-group/route-x`).
+3. Hubungkan repositori GitHub **Route-X** (`github.com/RouteX-ID/Route-X`).
 4. Render akan otomatis mendeteksi berkas `render.yaml` dan menampilkan rencana sumber daya:
    - **Service**: `route-x` (Web Service - Docker)
    - **Database**: `route-x-db` (PostgreSQL)
