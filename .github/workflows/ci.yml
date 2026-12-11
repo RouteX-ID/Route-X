@@ -6,8 +6,8 @@
 # 11 Des 2026 atas perintah Arpay).
 #
 # Saklar runner (keputusan Arpay 11 Des 2026): label dibaca dari
-# variable repo CI_RUNNER; bawaan Namespace selama trial s.d.
-# ±8 Jan 2027. Urutan hemat: Namespace (trial) -> Blacksmith
+# variable repo CI_RUNNER; bawaan profil Namespace routex
+# (4 vCPU/16 GB amd64, workspace Route-X org) selama trial. Urutan hemat: Namespace (trial) -> Blacksmith
 # (label blacksmith-4vcpu-ubuntu-2404, $12 gratis/bulan, spend
 # limit blocking $1 terpasang) -> GitHub-hosted (ubuntu-latest,
 # cadangan darurat). Pindah mesin = ganti variable + rerun,
@@ -31,7 +31,7 @@ concurrency:
 jobs:
   go:
     name: go — build, vet, govulncheck, deadcode, test -race + verifikasi
-    runs-on: ${{ vars.CI_RUNNER || 'nscloud-ubuntu-24.04-amd64-4x16' }}
+    runs-on: ${{ vars.CI_RUNNER || 'namespace-profile-routex' }}
     timeout-minutes: 45
     # Padanan services: .github/ci/ci-compose.yml — image + auth persis.
     # Koneksi dari runner ke service container bersifat non-lokal, jadi
@@ -101,7 +101,7 @@ jobs:
 
   web:
     name: web — vitest + tsc + knip + build di Blacksmith 4x16
-    runs-on: ${{ vars.CI_RUNNER || 'nscloud-ubuntu-24.04-amd64-4x16' }}
+    runs-on: ${{ vars.CI_RUNNER || 'namespace-profile-routex' }}
     timeout-minutes: 45
     defaults:
       run:
@@ -150,7 +150,7 @@ jobs:
 
   docker:
     name: docker — build image + compose-smoke (B-1518)
-    runs-on: ${{ vars.CI_RUNNER || 'nscloud-ubuntu-24.04-amd64-4x16' }}
+    runs-on: ${{ vars.CI_RUNNER || 'namespace-profile-routex' }}
     timeout-minutes: 20
     steps:
       - name: Checkout

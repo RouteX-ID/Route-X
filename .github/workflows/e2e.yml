@@ -19,7 +19,7 @@ permissions:
 jobs:
   e2e:
     name: e2e — Playwright melawan instance goresan (B-1458)
-    runs-on: ${{ vars.CI_RUNNER || 'nscloud-ubuntu-24.04-amd64-4x16' }}
+    runs-on: ${{ vars.CI_RUNNER || 'namespace-profile-routex' }}
     timeout-minutes: 90
     env:
       POSTGRES_DB: routex_e2e
