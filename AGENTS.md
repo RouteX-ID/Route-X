@@ -1,6 +1,6 @@
 # Route-X — AGENTS.md
 
-AI Gateway (Go 1.27 + React/Vite). Repo: gitlab.com/alfacorp-group/route-x, branch utama `main`.
+AI Gateway (Go 1.27 + React/Vite). Repo: github.com/RouteX-ID/Route-X (privat), branch utama `main`.
 
 ## Struktur
 - `cmd/ai-gateway/` — binary utama gateway; `cmd/routex-rotate/` — rotasi kredensial; `cmd/routex-apikey/` — perkakas CLI pengelolaan kunci API
@@ -34,7 +34,7 @@ AI Gateway (Go 1.27 + React/Vite). Repo: gitlab.com/alfacorp-group/route-x, bran
 - **Alur Kerja Git Wajib MR (MR-Only Policy)**: Dilarang keras melakukan komit atau push langsung ke branch `main`. Setiap perubahan wajib dibuat pada branch terisolasi (`feat/*`, `fix/*`, `chore/*`), didorong ke remote, diajukan sebagai pull request di GitHub (API GitHub), dipantau hingga CI-nya hijau — job `go`/`web`/`docker` di runner saklar `CI_RUNNER` (Namespace selama trial, lalu Blacksmith, cadangan GitHub-hosted) (`.github/workflows/ci.yml`) wajib sukses, dibuktikan dari API GitHub (ID run + head cocok + kesimpulan per job), bukan dari ringkasan pemantau — dan digabungkan melalui merge PR (squash, branch sumber dihapus sesudah `merged` terkonfirmasi). Rumah proyek sejak 11 Des 2026 adalah github.com/RouteX-ID/Route-X; era GitLab/Buildkite (8 Nov–11 Des 2026) adalah historis.
 - **Forge Bersifat Kondisional (deteksi dari remote)**: Rumah proyek berpindah mengikuti keputusan pemilik; jangan menganggap satu forge sebagai kebenaran permanen. Tentukan forge aktif dari `git remote -v` pada checkout ini, lalu ikuti adaptornya:
   - **Inti bersama (berlaku di forge mana pun)**: disiplin bukti pada [multi_aspect_verification.md](.agents/rules/multi_aspect_verification.md) — saksi atas pohon final, bukti pipeline hanya dari API forge, merge berlapis, disiplin backlog, dan disiplin vonis — berlaku tanpa kecuali di semua forge.
-  - **Jika remote menunjuk GitLab**: alur merge request seperti butir Alur Kerja Git Wajib MR di atas (rumah proyek saat ini). Pipeline dibuktikan dari API; bila satu push menciptakan dua pipeline untuk head yang sama, JANGAN membatalkan pipeline yang lebih baru (ia adalah `head_pipeline`; membatalkannya membuat merge ditolak walau pipeline lama hijau).
+  - **Jika remote menunjuk GitLab (historis)**: era GitLab berakhir 11 Des 2026; alur merge request dan pelajaran pipeline duplikat `head_pipeline` adalah catatan sejarah, bukan alur yang berlaku — rumah proyek kini GitHub (butir Alur Kerja Git Wajib MR di atas).
   - **Jika remote menunjuk GitHub**: alur yang sejajar berlaku dalam bentuk pull request — buat PR dari branch terisolasi, buktikan status pemeriksaan otomatis dari API forge (ID run terbukti ada + head cocok + kesimpulan per job), gabungkan lewat API dengan metode PUT, dan JANGAN menghapus branch sumber sebelum status tergabung (`merged`) terkonfirmasi dari API (menghapus branch lebih dulu menutup PR dalam keadaan tidak tergabung).
   - **Aturan seri**: bila dua remote dari dua forge ada bersamaan, adaptor yang menang adalah adaptor forge tempat perubahan akan digabungkan — ikuti `origin` checkout ini.
 - **Standar Verifikasi Multi-Aspek & Protokol 7-Layer QA (Wajib Bukti Nyata)**:
@@ -76,5 +76,5 @@ Sebelum mempublikasikan patch atau rilis baru, lakukan verifikasi berurutan beri
 8. **Git Tagging & Publikasi**:
    - Lakukan commit perubahan: `git commit -m "release: vX.Y.Z - ..."`
    - Buat tag git: `git tag -a vX.Y.Z -m "Release vX.Y.Z"`
-   - Buat release di GitLab: `glab release create vX.Y.Z --name "vX.Y.Z" --notes-file ...` (atau API GitLab) pada proyek `gitlab.com/alfacorp-group/route-x`.
-   - Terbitkan checksum SATU berkas per tarball di rilis yang sama: `sha256sum routex-vX.Y.Z-linux-amd64.tar.gz > routex-vX.Y.Z-linux-amd64.tar.gz.sha256` (ulangi untuk arm64), lalu unggah tarball dan tiap `.sha256` sebagai aset rilis GitLab itu — installer native mengunduh `<tarball>.sha256` dari rilis dan memverifikasinya; tanpa berkas ini installer MEMBATALKAN pemasangan (B-798) — penimpaan hanya lewat penanda eksplisit `ROUTEX_ALLOW_UNVERIFIED=1`.
+   - Buat release di GitHub: `gh release create vX.Y.Z --repo RouteX-ID/Route-X --title "vX.Y.Z" --notes-file ...` (atau API GitHub) pada repo `github.com/RouteX-ID/Route-X`.
+   - Terbitkan checksum SATU berkas per tarball di rilis yang sama: `sha256sum routex-vX.Y.Z-linux-amd64.tar.gz > routex-vX.Y.Z-linux-amd64.tar.gz.sha256` (ulangi untuk arm64), lalu unggah tarball dan tiap `.sha256` sebagai aset rilis GitHub itu (mis. `gh release upload vX.Y.Z <berkas> --repo RouteX-ID/Route-X`) — installer native mengunduh `<tarball>.sha256` dari rilis dan memverifikasinya; tanpa berkas ini installer MEMBATALKAN pemasangan (B-798) — penimpaan hanya lewat penanda eksplisit `ROUTEX_ALLOW_UNVERIFIED=1`.

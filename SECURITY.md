@@ -4,7 +4,7 @@
 
 Please **do not open a public issue** for security vulnerabilities.
 
-Report privately through the project's home on GitLab, [alfacorp-group/route-x](https://gitlab.com/alfacorp-group/route-x): open a **confidential issue** there (Issues → New issue → check "This issue is confidential") describing the vulnerability. If you cannot access the project, contact the maintainer through their GitLab profile and ask for a private contact path — without any vulnerability details — and one will be provided. The project moved from GitHub to GitLab in November 2026; the old GitHub security-advisory channel is no longer the reporting path and is not monitored for this project.
+Report privately through the project's home on GitHub, [RouteX-ID/Route-X](https://github.com/RouteX-ID/Route-X): use **private vulnerability reporting** there if it is enabled for the repository (Security → Report a vulnerability); otherwise open an issue in that private repository — visible only to people with repository access — describing the vulnerability. If you cannot access the repository, contact the maintainer through their GitHub profile and ask for a private contact path — without any vulnerability details — and one will be provided. The project returned to GitHub in December 2026 (historis: it spent November–December 2026 on GitLab); the GitHub channel above is the monitored reporting path.
 
 Route-X is maintained by a single maintainer on a best-effort basis; there is no formal response-time SLA. Reports are triaged as quickly as realistically possible, and fixes for confirmed issues are prioritized over feature work.
 
