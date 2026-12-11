@@ -98,9 +98,9 @@ describe('sapuan B-1738 — metadata build terisi lewat -ldflags', () => {
     const install = bacaRepo('install-native.sh');
     expect(install).toContain('-X main.commit=${CAP_KOMIT}');
     expect(install).toContain('-X main.builtAt=${CAP_WAKTU}');
-    const pipeline = bacaRepo('.buildkite/pipeline.yml');
-    expect(pipeline).toContain('--build-arg COMMIT="$$(git rev-parse --short HEAD');
-    expect(pipeline).toContain('--build-arg BUILT_AT="$$(date -u');
+    const pipeline = bacaRepo('.github/workflows/ci.yml');
+    expect(pipeline).toContain('--build-arg COMMIT="$(git rev-parse --short HEAD');
+    expect(pipeline).toContain('--build-arg BUILT_AT="$(date -u');
   });
 });
 
