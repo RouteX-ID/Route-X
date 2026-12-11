@@ -36,7 +36,7 @@ Two environment prerequisites for a fully green local suite: (1) the admin backu
 
 ## Verification expectations
 
-Run the gates that match your change before opening the MR; CI runs all of them (the single GitLab gate job is `jembatan`, which mirrors the Buildkite `route-x` verdict — the `go`, `web`, and `docker` suites run on Buildkite):
+Run the gates that match your change before opening the PR; CI runs all of them (the `go`, `web`, and `docker` jobs, runner via the `CI_RUNNER` variable, `.github/workflows/ci.yml` at github.com/RouteX-ID/Route-X):
 
 ```bash
 gofmt -l .

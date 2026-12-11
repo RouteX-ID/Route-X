@@ -814,8 +814,16 @@ func nilaiBarisRumah(nama, baris string) []string {
 		langgar = append(langgar, "slug rumah lama (github.com/NexGen-X…)")
 	}
 
+	// Rumah kini (11 Des 2026): proyek kembali ke GitHub di
+	// github.com/RouteX-ID/Route-X. Klaim CI GitHub yang
+	// terikat eksplisit pada slug rumah kini dalam paragraf
+	// yang sama adalah klaim aktif yang sah, bukan penunjuk
+	// rumah lama; klaim CI GitHub generik tanpa slug itu
+	// tetap tertangkap (korpus Fase 40 tidak berubah).
+	rumahKini := strings.Contains(kecil, "github.com/routex-id/route-x")
+
 	if !historis {
-		if keluargaCIRumah(toks) {
+		if keluargaCIRumah(toks) && !rumahKini {
 			langgar = append(langgar, "klaim CI rumah lama")
 		}
 		if keluargaUnduhRumah(toks) {
@@ -828,7 +836,7 @@ func nilaiBarisRumah(nama, baris string) []string {
 		// GitHub apa pun tanpa penanda historis
 		// mengarahkan pembaca ke rumah mati; pengecualian
 		// modul B-759 berlaku sama di sini.
-		if strings.HasPrefix(nama, "docs/") && !barisPenjelasanModul(baris) {
+		if strings.HasPrefix(nama, "docs/") && !barisPenjelasanModul(baris) && !rumahKini {
 			for _, t := range toks {
 				if t == "github" {
 					langgar = append(langgar, "sebutan GitHub di panduan prosedural")
@@ -911,11 +919,8 @@ func TestFase37SensusPenunjukRumah(t *testing.T) {
 		"genx-id/route-x",           // namespace GitLab lama (B-739)
 		"raw.githubusercontent.com", // unduhan mentah GitHub (B-740)
 		"uploads.github.com",        // unggah aset GitHub (B-741)
-		".github/workflows",         // rumah workflow lama (B-741)
-		"gh pr create",              // alur PR GitHub CLI (B-741)
-		"gh pr checks",              // alur pantau GitHub CLI (B-741)
-		"gh pr merge",               // alur merge GitHub CLI (B-741)
-		"gh release",                // alur rilis GitHub CLI (B-741)
+		".gitlab-ci.yml",            // rumah CI era GitLab, historis sejak 11 Des 2026
+		".buildkite/",               // rumah CI era Buildkite, historis sejak 11 Des 2026
 	}
 	for nama, isi := range berkas {
 		kecil := strings.ToLower(isi)
@@ -1038,6 +1043,11 @@ func TestFase39ModelSensusRumah(t *testing.T) {
 		// tanpa konteks modul — ada di daftar gagal).
 		{"README.md", "The Go module path `github.com/NexGen-X/Route-X` in `go.mod` is an internal module identity, not a home pointer."},
 		{"docs/QUICKSTART.md", "Path modul `github.com/NexGen-X/Route-X` adalah identitas internal modul, bukan penunjuk rumah."},
+		// Rumah kini 11 Des 2026: klaim CI GitHub terikat
+		// slug rumah kini lolos; tanpa slug tetap gagal
+		// (arah gagalnya ada di daftar gagal di atas).
+		{"README.md", "CI berjalan di GitHub Actions untuk github.com/RouteX-ID/Route-X."},
+		{"docs/QUICKSTART.md", "CI GitHub di github.com/RouteX-ID/Route-X wajib hijau."},
 		// Kontrol jujur dari pohon kini.
 		{"README.md", "The project is hosted on GitLab; see the repository link above."},
 		{"docs/QUICKSTART.md", "Route-X dulu di GitHub (historis); kini di GitLab."},
