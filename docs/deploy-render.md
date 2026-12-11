@@ -62,7 +62,7 @@ Catatan: `render.yaml` tidak mendeklarasikan `ANTIGRAVITY_CLIENT_SECRET` karena 
 
 Selama proses deploy:
 1. **Stage 1 (Frontend Build)**: Render menjalankan `npm ci` dan `npm run build` di dalam Node 24.
-2. **Stage 2 (Backend Build)**: Binary Go `ai-gateway` (Go 1.27.4) dikompilasi dengan menyematkan aset `web/dist` ke dalamnya.
+2. **Stage 2 (Backend Build)**: Binary Go `ai-gateway` (Go 1.27.5) dikompilasi dengan menyematkan aset `web/dist` ke dalamnya.
 3. **Stage 3 (Runtime)**: Image Alpine 3.24 minimalis dijalankan (memuat `postgresql-client`, yang dibutuhkan fitur Backup/Restore admin).
 4. **Bootstrapping**:
    - `ai-gateway` otomatis terhubung ke `DATABASE_URL` dan menjalankan migrasi skema database (seluruh berkas di `internal/database/migrations/`).

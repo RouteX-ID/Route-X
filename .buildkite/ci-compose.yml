@@ -42,7 +42,7 @@ services:
       retries: 30
 
   go:
-    image: golang:1.27.4
+    image: golang:1.27.5
     working_dir: /work
     volumes:
       - ..:/work

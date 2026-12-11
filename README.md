@@ -10,7 +10,7 @@
 
 <p>
 <a href="https://gitlab.com/alfacorp-group/route-x/-/releases"><img src="https://img.shields.io/badge/Release-v1.8.0-10B981?style=for-the-badge&logo=gitlab" alt="Release v1.8.0"></a>
-<a href="https://go.dev"><img src="https://img.shields.io/badge/Go-1.27.4+-00ADD8?style=for-the-badge&logo=go" alt="Go 1.27.4+"></a>
+<a href="https://go.dev"><img src="https://img.shields.io/badge/Go-1.27.5+-00ADD8?style=for-the-badge&logo=go" alt="Go 1.27.5+"></a>
 <a href="https://react.dev"><img src="https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react" alt="React 19"></a>
 <a href="https://postgresql.org"><img src="https://img.shields.io/badge/PostgreSQL-16-336791?style=for-the-badge&logo=postgresql" alt="PostgreSQL 16"></a>
 <a href="https://redis.io"><img src="https://img.shields.io/badge/Redis-7-DC382D?style=for-the-badge&logo=redis" alt="Redis 7"></a>
@@ -269,7 +269,7 @@ You need PostgreSQL 16 and Redis 7 reachable, plus the required environment vari
 
 ### Option D: Build from source
 
-Requirements: **Go 1.27.4+**, **Node.js 24+**, **PostgreSQL 16**, **Redis 7**.
+Requirements: **Go 1.27.5+**, **Node.js 24+**, **PostgreSQL 16**, **Redis 7**.
 
 ```bash
 git clone https://gitlab.com/alfacorp-group/route-x.git
@@ -484,7 +484,7 @@ Stated precisely: the allocation-free micro-benchmarks (rule matching, tie-break
 
 ## Development & Testing
 
-Prerequisites: **Go 1.27.4**, **Node.js 24**, **PostgreSQL 16**, **Redis 7**.
+Prerequisites: **Go 1.27.5**, **Node.js 24**, **PostgreSQL 16**, **Redis 7**.
 
 ```bash
 make build        # web bundle + gateway binary + operations CLI into ./bin

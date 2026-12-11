@@ -196,7 +196,7 @@ Agen dari Departemen QA & Keamanan (khususnya `qa_audit_engineer` dan `security_
 Untuk mencegah *technical debt*, seluruh sub-agen wajib mengikuti versi & standar yang **benar-benar dipakai repo saat ini** — bukan standar aspiratif dari luar:
 - **Frontend / Arsitektur Web**: React **19** + Vite **8** dengan @vitejs/plugin-react **6** (lihat `web/package.json`) + TypeScript strict. Repo SUDAH bermigrasi ke React 19 dan Vite 8; jangan lagi menulis arahan seolah masih React 18/Vite lama.
 - **UI/UX Design Language**: Tema **Calm Console** (gelap ala Muse, token di `web/tailwind.config.js`, font **Noto Sans**) dan kepatuhan aksesibilitas **WCAG 2.1 AA** — target yang dipakai repo. Standar lama yang pernah tertulis di sini (*Adaptive Contrast* merespons ambient light, WCAG 2.2+) adalah **aspirasi tanpa dasar di kode dan telah dicabut**.
-- **Backend**: Go **1.27.4** (lihat `go.mod`); ikuti pola routing & pustaka yang sudah dipakai kode, jangan mengganti stack atas nama "terbaru".
+- **Backend**: Go **1.27.5** (lihat `go.mod`); ikuti pola routing & pustaka yang sudah dipakai kode, jangan mengganti stack atas nama "terbaru".
 - **AI**: Permukaan yang didukung produk adalah Chat Completions (OpenAI-compat), Anthropic Messages, dan `/v1/responses` sebagai permukaan **OpenAI Responses API asli** (streaming & non-streaming; respons tersimpan belum didukung, dan body berbentuk chat-completions ke rute itu ditolak — lihat B-105/B-153). `/v1/responses` **bukan** alias Chat Completions. Pola *Realtime WebRTC* **tidak** dimiliki produk saat ini — jangan diusulkan sebagai kewajiban.
 Agen yang tertangkap menggunakan pola usang (seperti *class components* React atau *goroutine leaks* konvensional) akan langsung ditolak pada tahap *Code Review*.
 
