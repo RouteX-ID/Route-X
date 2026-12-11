@@ -1,10 +1,17 @@
-# CI Route-X di runner Blacksmith (keputusan Arpay 10 Des 2026; repo
-# pindah ke org RouteX-ID 11 Des 2026): tiga job paralel go/web/docker
-# yang setara pipeline Buildkite lama — gerbang merge Route-X.
-# Pola job terbukti dari uji CI penuh Namespace 9 Des 2026 (hijau penuh
-# 10m35s di shape 4x16); yang berubah hanya runner dan pemicunya.
+# CI Route-X: tiga job paralel go/web/docker yang setara pipeline
+# Buildkite lama — gerbang merge Route-X (repo pindah ke org
+# RouteX-ID 11 Des 2026). Pola job terbukti dari uji CI penuh
+# Namespace 9 Des 2026 (hijau penuh 10m35s di shape 4x16).
 # Skrip job tinggal di .github/ci/ (dulu .buildkite/, dibersihkan
-# 11 Des 2026 atas perintah Arpay bersama runner bayangan Namespace).
+# 11 Des 2026 atas perintah Arpay).
+#
+# Saklar runner (keputusan Arpay 11 Des 2026): label dibaca dari
+# variable repo CI_RUNNER; bawaan Namespace selama trial s.d.
+# ±8 Jan 2027. Urutan hemat: Namespace (trial) -> Blacksmith
+# (label blacksmith-4vcpu-ubuntu-2404, $12 gratis/bulan, spend
+# limit blocking $1 terpasang) -> GitHub-hosted (ubuntu-latest,
+# cadangan darurat). Pindah mesin = ganti variable + rerun,
+# tanpa commit.
 name: CI
 
 on:
@@ -24,7 +31,7 @@ concurrency:
 jobs:
   go:
     name: go — build, vet, govulncheck, deadcode, test -race + verifikasi
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ${{ vars.CI_RUNNER || 'nscloud-ubuntu-24.04-amd64-4x16' }}
     timeout-minutes: 45
     # Padanan services: .github/ci/ci-compose.yml — image + auth persis.
     # Koneksi dari runner ke service container bersifat non-lokal, jadi
@@ -94,7 +101,7 @@ jobs:
 
   web:
     name: web — vitest + tsc + knip + build di Blacksmith 4x16
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ${{ vars.CI_RUNNER || 'nscloud-ubuntu-24.04-amd64-4x16' }}
     timeout-minutes: 45
     defaults:
       run:
@@ -143,7 +150,7 @@ jobs:
 
   docker:
     name: docker — build image + compose-smoke (B-1518)
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ${{ vars.CI_RUNNER || 'nscloud-ubuntu-24.04-amd64-4x16' }}
     timeout-minutes: 20
     steps:
       - name: Checkout
