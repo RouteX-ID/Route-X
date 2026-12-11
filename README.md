@@ -133,7 +133,7 @@ The dashboard is **designed toward WCAG 2.1 Level AA**: focus trapping in dialog
 
 ## Dashboard Preview
 
-Every screenshot below was captured from a live install built from the current `main` branch; the numbers shown are that test gateway's real recorded traffic — Route-X never renders placeholder or mock data.
+Every screenshot below was captured from a scratch install built from the current `main` branch, seeded with generic example providers and API keys; the numbers shown are that test gateway's real recorded traffic — Route-X never renders placeholder or mock data. The console UI is in Indonesian (Dasbor, Penyedia, Observabilitas, …) with translucent panels wrapping each section and entity.
 
 ### Desktop
 
@@ -141,14 +141,14 @@ Every screenshot below was captured from a live install built from the current `
 <tr>
 <td width="50%" valign="top">
 
-**Dashboard** — one plain status line, a flat KPI strip (requests, tokens & cost, latency), a live request feed, and provider health as simple rows.
+**Dashboard (Dasbor)** — one plain status line, translucent KPI panels (requests, tokens & cost, latency), a traffic chart panel, a live request feed, and provider health panels.
 
 ![Route-X Dashboard — desktop](docs/images/dashboard-desktop.png)
 
 </td>
 <td width="50%" valign="top">
 
-**Providers** — every upstream as a two-line row: status dot, model count, priority and weight. Provider presets (OpenAI, Anthropic, Google, OpenRouter, local runtimes, and more) are added with a single click, then mapped to models with per-provider pricing.
+**Providers (Penyedia)** — every upstream in its own translucent panel: health status and latency, base URL, egress path, active credentials, priority and weight. Provider presets (OpenAI, Anthropic, Google, OpenRouter, local runtimes, and more) are added with a single click, then mapped to models with per-provider pricing.
 
 ![Route-X Providers — desktop](docs/images/penyedia-desktop.png)
 
@@ -157,14 +157,14 @@ Every screenshot below was captured from a live install built from the current `
 <tr>
 <td width="50%" valign="top">
 
-**Observability** — underline metric tabs (Requests, Throughput, Tokens, Error Rate, Cost, Latency) over one large chart, traffic composition broken down by provider / model / API key, and server & pool health as plain rows.
+**Observability (Observabilitas)** — KPI panels (request rate, error rate, tokens & cost, cache hits), underline metric tabs (Requests, Throughput, Tokens, Error Rate, Cost, Latency) over one large chart panel, traffic composition broken down by provider / model / API key, and server & connection-pool health in its own panel.
 
 ![Route-X Observability — desktop](docs/images/observabilitas-desktop.png)
 
 </td>
 <td width="50%" valign="top">
 
-**Command Palette (`Ctrl+K` / `⌘K`)** — a Raycast-style palette for the whole console: results grouped by category (Navigation, Quick Actions, CLI Tools), full keyboard navigation.
+**Command Palette (`Ctrl+K` / `⌘K`)** — a Raycast-style palette for the whole console: results grouped by category (Navigation, Quick Actions, CLI integrations), full keyboard navigation.
 
 ![Route-X Command Palette — desktop](docs/images/palet-perintah-desktop.png)
 
@@ -173,14 +173,14 @@ Every screenshot below was captured from a live install built from the current `
 <tr>
 <td width="50%" valign="top">
 
-**API Keys** — key rows with masked secret, RPM/TPM limits, last-used time, and model/provider scope. When a key has a budget registered in the Budgets system, the row also shows a thin **budget bar with real recorded spend versus its limit** (amber at the alert threshold, red at 100%) — keys without a budget show no bar at all.
+**API Keys (Client)** — each key in its own translucent panel with masked secret, RPM/TPM limits, last-used time, 24-hour usage, and model/provider scope. When a key has a budget registered in the Budgets system, its panel also shows a **budget bar with real recorded spend versus its limit** (amber at the alert threshold, red at 100%) — keys without a budget show no bar at all.
 
 ![Route-X API Keys — desktop](docs/images/kunci-api-desktop.png)
 
 </td>
 <td width="50%" valign="top">
 
-**Settings** — Linear-style left sub-navigation with panel-free content: label–description–control rows for Domain & HTTPS (with DNS guidance and automatic Let's Encrypt), Performance & Cache, Backup & Recovery, and free-form Advanced runtime parameters.
+**Settings (Pengaturan)** — Linear-style left sub-navigation beside a translucent form panel: label–description–control rows for Domain & HTTPS (with DNS record guidance and automatic Let's Encrypt), Performance & Cache, Backup & Recovery, and free-form Advanced runtime parameters.
 
 ![Route-X Settings — desktop](docs/images/pengaturan-desktop.png)
 
