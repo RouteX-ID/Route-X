@@ -46,7 +46,7 @@ steps:
       set -e
       buildkite-agent artifact download "web/dist/*" .
       buildkite-agent artifact download "web/dist/**/*" . || true
-      docker run --rm -v "$$BUILDKITE_BUILD_CHECKOUT_PATH:/work" -w /work golang:1.27.4 bash -e /work/.buildkite/e2e-bin.sh
+      docker run --rm -v "$$BUILDKITE_BUILD_CHECKOUT_PATH:/work" -w /work golang:1.27.5 bash -e /work/.buildkite/e2e-bin.sh
       buildkite-agent artifact upload "e2e-bin/**/*"
 
   - label: "e2e — Playwright melawan instance goresan (B-1458)"

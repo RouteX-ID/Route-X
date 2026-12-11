@@ -111,7 +111,7 @@ fly deploy
 ```
 
 Fly.io akan:
-1. Membangun kontainer Docker secara multi-stage (Node 24 Vite + Go 1.27.4 + Alpine 3.24, sesuai `Dockerfile`).
+1. Membangun kontainer Docker secara multi-stage (Node 24 Vite + Go 1.27.5 + Alpine 3.24, sesuai `Dockerfile`).
 2. Menyalakan mesin di region yang dipilih.
 3. Menjalankan auto-migrasi skema database (seluruh berkas di internal/database/migrations/) dan inisialisasi akun admin.
 4. Memvalidasi health check di `/healthz` (respons hanya `{"status":"ok"}`; interval 30 detik sesuai `fly.toml`).
