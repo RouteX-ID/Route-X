@@ -10,7 +10,7 @@ Thanks for your interest in improving Route-X. The project is maintained by a sm
 
 ## Development setup
 
-Prerequisites: **Go 1.27.4**, **Node.js 24**, **PostgreSQL 16**, **Redis 7**.
+Prerequisites: **Go 1.27.5**, **Node.js 24**, **PostgreSQL 16**, **Redis 7**.
 
 ```bash
 git clone https://gitlab.com/alfacorp-group/route-x.git

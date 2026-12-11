@@ -542,9 +542,9 @@ if [ "$INSTALLED_FROM_RELEASE" -eq 0 ]; then
     fi
 
     if ! command -v go &>/dev/null; then
-        # Versi ini wajib mengikuti go.mod (saat ini 1.27.4); toolchain lebih lama
+        # Versi ini wajib mengikuti go.mod (saat ini 1.27.5); toolchain lebih lama
         # menolak membangun modul.
-        GO_VERSION="1.27.4"
+        GO_VERSION="1.27.5"
         ARCH="$(uname -m)"
         case "$ARCH" in
             x86_64) GO_ARCH="amd64" ;;
