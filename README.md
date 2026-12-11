@@ -494,7 +494,7 @@ make test         # Go test suite (integration tests use disposable test_* schem
 # Frontend
 cd web && npm ci && npm run build && npm test
 
-# The same gates CI enforces (single GitLab gate job: jembatan, mirroring the Buildkite route-x verdict; the go/web/docker suites run on Buildkite)
+# The same gates CI enforces (go/web/docker jobs on Blacksmith runners, .github/workflows/ci.yml)
 gofmt -l .                       # must print nothing
 go vet ./...
 go test -race ./...              # race detector across all packages

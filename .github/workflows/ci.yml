@@ -1,0 +1,166 @@
+# CI Route-X di runner Blacksmith (keputusan Arpay 10 Des 2026; repo
+# pindah ke org RouteX-ID 11 Des 2026): tiga job paralel go/web/docker
+# yang setara pipeline Buildkite lama — gerbang merge Route-X.
+# Pola job terbukti dari uji CI penuh Namespace 9 Des 2026 (hijau penuh
+# 10m35s di shape 4x16); yang berubah hanya runner dan pemicunya.
+# Skrip job tinggal di .github/ci/ (dulu .buildkite/, dibersihkan
+# 11 Des 2026 atas perintah Arpay bersama runner bayangan Namespace).
+name: CI
+
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+
+jobs:
+  go:
+    name: go — build, vet, govulncheck, deadcode, test -race + verifikasi
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 45
+    # Padanan services: .github/ci/ci-compose.yml — image + auth persis.
+    # Koneksi dari runner ke service container bersifat non-lokal, jadi
+    # trust disetel dua lapis (HOST_AUTH_METHOD + INITDB_ARGS auth-host),
+    # menutup kegagalan auth palsu yang pernah terbukti di PG sekali-pakai.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: routex
+          POSTGRES_DB: routex_test
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_INITDB_ARGS: "--auth-host=trust"
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U routex"
+          --health-interval 2s
+          --health-timeout 2s
+          --health-retries 30
+      redis:
+        image: redis:8.2
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 2s
+          --health-timeout 2s
+          --health-retries 30
+    env:
+      TEST_DATABASE_URL: "postgres://routex:test_secret_pw@127.0.0.1:5432/routex_test?sslmode=disable"
+      TEST_REDIS_URL: "redis://127.0.0.1:6379/0"
+      TZ: UTC
+      # Samakan dengan ci-compose.yml: penanda VCS tidak dipakai artefak
+      # CI, dan git di checkout harus lolos safe.directory karena langkah
+      # go.sh berjalan sebagai root (persis kontainer golang Buildkite).
+      GOFLAGS: "-buildvcs=false"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Spesifikasi runner
+        run: |
+          echo "== CPU =="; nproc
+          echo "== Memori =="; free -h
+
+      - name: Siapkan Go (versi dari go.mod)
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      # go.sh adalah skrip job go verbatim: ia memasang
+      # postgresql-client-16 dari repo PGDG (apt-get butuh root — di
+      # era Buildkite ia berjalan sebagai root di kontainer golang),
+      # lalu gofmt/build/govulncheck/vet/deadcode, suite -race penuh,
+      # TestSecretLeakLint, fuzz SSE 30s, dan blok verifikasi
+      # B-1451/B-1452/B-1453 (admin 15, cache 4, webhooks 1, 0 SKIP).
+      # Tanpa pipa: exit code langkah adalah exit code go.sh sendiri.
+      - name: Job go (go.sh verbatim, sebagai root)
+        run: |
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0=safe.directory
+          export GIT_CONFIG_VALUE_0="$GITHUB_WORKSPACE"
+          sudo --preserve-env=TEST_DATABASE_URL,TEST_REDIS_URL,TZ,GOFLAGS,GIT_CONFIG_COUNT,GIT_CONFIG_KEY_0,GIT_CONFIG_VALUE_0 \
+            env "PATH=$PATH" bash -e .github/ci/go.sh
+
+  web:
+    name: web — vitest + tsc + knip + build di Blacksmith 4x16
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Spesifikasi runner
+        working-directory: .
+        run: |
+          echo "== CPU =="; nproc
+          echo "== Memori =="; free -h
+
+      - name: Siapkan Node 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Pasang dependensi (npm ci)
+        run: |
+          node --version; npm --version
+          time npm ci
+
+      - name: Suite web penuh (TZ=UTC)
+        env:
+          TZ: UTC
+        # Tanpa pipa: exit code langkah adalah exit code vitest itu
+        # sendiri. Log lengkap dibaca dari keluaran job sesudahnya.
+        run: time npx vitest run
+
+      - name: Typecheck mandiri (tsc -b, tanpa tsbuildinfo basi)
+        run: |
+          rm -f tsconfig.tsbuildinfo
+          npx tsc -b
+
+      - name: Deadcode (knip)
+        run: npm run check:deadcode
+
+      # Job web Buildkite menutup dengan build produksi; disertakan agar
+      # cakupan job ini setara persis.
+      - name: Build produksi (vite)
+        run: npm run build
+
+  docker:
+    name: docker — build image + compose-smoke (B-1518)
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Spesifikasi runner
+        run: |
+          echo "== CPU =="; nproc
+          echo "== Memori =="; free -h
+          docker version
+
+      # Build image lalu smoke compose (B-1518).
+      - name: Build image
+        run: |
+          docker build --build-arg COMMIT="$(git rev-parse --short HEAD)" \
+            --build-arg BUILT_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            -t routex:ci .
+
+      - name: Compose smoke (B-1518)
+        run: bash -e .github/ci/compose-smoke.sh

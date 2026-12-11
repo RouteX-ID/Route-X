@@ -1,6 +1,6 @@
 # Padanan `services:` GitLab CI untuk step Buildkite yang butuh layanan
-# pendamping (go dan e2e). Dipakai .buildkite/pipeline.yml dan .buildkite/pipeline-e2e.yml lewat
-# `docker compose -f .buildkite/ci-compose.yml -p <proyek-per-step>`.
+# pendamping (go dan e2e). Dipakai .github/workflows/ci.yml dan .github/workflows/e2e.yml lewat
+# `docker compose -f .github/ci/ci-compose.yml -p <proyek-per-step>`.
 #
 # Kesetiaan pada .gitlab-ci.yml:
 # - Image layanan persis sama: postgres:16 dan redis:8.2 (bukan varian
