@@ -36,7 +36,7 @@ Two environment prerequisites for a fully green local suite: (1) the admin backu
 
 ## Verification expectations
 
-Run the gates that match your change before opening the PR; CI runs all of them (the `go`, `web`, and `docker` jobs on Blacksmith runners, `.github/workflows/ci.yml`):
+Run the gates that match your change before opening the PR; CI runs all of them (the `go`, `web`, and `docker` jobs on Blacksmith runners, `.github/workflows/ci.yml` at github.com/RouteX-ID/Route-X):
 
 ```bash
 gofmt -l .

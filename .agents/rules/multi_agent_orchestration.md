@@ -126,7 +126,7 @@ Sebelum branch diajukan untuk rilis, QA Auditor wajib memvalidasi kode melalui *
 1. **Audit Bounded Scope**: Memeriksa `git status` dan memastikan tidak ada berkas luar yang ikut ter-stage.
 2. **Komit Semantik Bahasa Indonesia**: Menulis commit message yang terstruktur rapi sesuai konvensi semantik Route-X.
 3. **Pengajuan Merge Request (MR-Only Policy)**: Mendorong branch ke remote origin dan membuat MR di GitLab (`glab mr create` atau API GitLab).
-4. **Pemantauan Remote CI**: Memantau CI GitHub (job `go`/`web`/`docker` di runner Blacksmith, `.github/workflows/ci.yml`) dari API GitHub hingga berstatus hijau — ID run, head, dan kesimpulan per job adalah buktinya, bukan ringkasan pemantau.
+4. **Pemantauan Remote CI**: Memantau CI GitHub (job `go`/`web`/`docker` di runner Blacksmith, `.github/workflows/ci.yml` di github.com/RouteX-ID/Route-X) dari API GitHub hingga berstatus hijau — ID run, head, dan kesimpulan per job adalah buktinya, bukan ringkasan pemantau.
 5. **Squash-Merge & Sinkronisasi**: Menggabungkan MR melalui merge squash di GitLab (branch sumber dihapus), beralih kembali ke local `main`, dan menjalankan `git pull origin main`.
 
 ---

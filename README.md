@@ -494,7 +494,7 @@ make test         # Go test suite (integration tests use disposable test_* schem
 # Frontend
 cd web && npm ci && npm run build && npm test
 
-# The same gates CI enforces (go/web/docker jobs on Blacksmith runners, .github/workflows/ci.yml)
+# The same gates CI enforces (go/web/docker jobs on Blacksmith runners, .github/workflows/ci.yml at github.com/RouteX-ID/Route-X)
 gofmt -l .                       # must print nothing
 go vet ./...
 go test -race ./...              # race detector across all packages
