@@ -342,15 +342,19 @@ func sertifikatUji(t *testing.T) tls.Certificate {
 	return tls.Certificate{Certificate: [][]byte{der}, PrivateKey: key}
 }
 
-// TestMekanismePrefaceHTTP2PadaProxyHTTPS membuktikan mekanisme akar
-// B-1263 secara permanen: transport bergaya lama (URL "proxy" HTTPS +
-// ForceAttemptHTTP2, seperti NewHTTPClient sebelum perbaikan) membaca
+// TestMekanismePrefaceHTTP2PadaProxyHTTPS menjaga mekanisme akar
+// B-1263: transport bergaya lama (URL "proxy" HTTPS + ForceAttemptHTTP2,
+// seperti NewHTTPClient sebelum perbaikan) pada Go <=1.27.4 membaca
 // preface SETTINGS server h2 sebagai respons CONNECT HTTP/1.1 dan gagal
-// "malformed HTTP response" — persis journal produksi. Tanpa
-// ForceAttemptHTTP2, ALPN h2 tidak ditawarkan dan CONNECT dijawab
-// HTTP/1.1 400 ("Bad Request", pola B-1249). Inilah alasan klasifikasi
-// relay di NewHTTPClient tidak boleh dilepas: URL relay tidak pernah
-// boleh mencapai http.ProxyURL pada transport ini.
+// "malformed HTTP response" — persis journal produksi. Go 1.27.5
+// (perbaikan CVE-2026-97053, proxy HTTPS) mengubah perilaku itu:
+// ForceAttemptHTTP2 tidak lagi menawarkan ALPN h2 ke proxy, sehingga
+// CONNECT dijawab HTTP/1.1 400 ("Bad Request", pola B-1249) sama seperti
+// tanpa ForceAttemptHTTP2. Kedua varian tetap gagal — URL relay tidak
+// pernah boleh mencapai http.ProxyURL pada transport ini, dan
+// klasifikasi relay di NewHTTPClient tidak boleh dilepas. Bila
+// "malformed HTTP response" muncul lagi, perilaku hulu berubah dan
+// asumsi ini wajib ditinjau ulang.
 func TestMekanismePrefaceHTTP2PadaProxyHTTPS(t *testing.T) {
 	cfg := &tls.Config{
 		Certificates: []tls.Certificate{sertifikatUji(t)},
@@ -407,8 +411,8 @@ func TestMekanismePrefaceHTTP2PadaProxyHTTPS(t *testing.T) {
 
 	klienH2 := &http.Client{Transport: transportGaya(true), Timeout: 5 * time.Second}
 	_, err = klienH2.Post(target, "application/json", strings.NewReader(`{}`))
-	if err == nil || !strings.Contains(err.Error(), "malformed HTTP response") {
-		t.Errorf("ForceAttemptHTTP2=true: err = %v, ingin 'malformed HTTP response' (preface h2 terbaca sebagai respons CONNECT)", err)
+	if err == nil || !strings.Contains(err.Error(), "Bad Request") {
+		t.Errorf("ForceAttemptHTTP2=true: err = %v, ingin 'Bad Request' (Go 1.27.5: ALPN h2 tidak ditawarkan ke proxy HTTPS, CONNECT dijawab HTTP/1.1 400)", err)
 	}
 
 	klienPolos := &http.Client{Transport: transportGaya(false), Timeout: 5 * time.Second}
