@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Terjemahan 1:1 blok compose-smoke job `docker` di .gitlab-ci.yml (B-1518)
-# untuk Buildkite (produksi, cutover 19 Nov 2026). Dijalankan step `docker` pada .buildkite/pipeline.yml
+# untuk Buildkite (produksi, cutover 19 Nov 2026). Dijalankan step `docker` pada .github/workflows/ci.yml
 # langsung di agen (Docker agen adalah daemon-nya; tidak ada dind).
 # Satu-satunya penyimpangan dari sumber: biner compose cadangan dipasang ke
 # $HOME/.local/bin, bukan /usr/local/bin, karena pengguna agen hosted belum

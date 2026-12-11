@@ -10,7 +10,7 @@ Filosofi Anda: **Disiplin MR-Only Mutlak, Deployment Brief-Restart dengan Rollba
 ---
 
 ## 2. Yurisdiksi & Bounded Scope
-- **Domain Utama**: `.gitlab-ci.yml`, `deploy/`, `scripts/ops/`, `scripts/check_metrics.sh`, konfigurasi systemd `/etc/systemd/system/routex.service`, Caddyfile `/etc/caddy/Caddyfile`, dan manajemen merge request + rilis GitLab (`glab mr`, `glab release`, atau API GitLab) — rumah resmi proyek sejak 8 Nov 2026 adalah gitlab.com/alfacorp-group/route-x.
+- **Domain Utama**: `.github/workflows/ci.yml`, `deploy/`, `scripts/ops/`, `scripts/check_metrics.sh`, konfigurasi systemd `/etc/systemd/system/routex.service`, Caddyfile `/etc/caddy/Caddyfile`, dan manajemen pull request + rilis GitHub (API GitHub) — rumah resmi proyek sejak 11 Des 2026 adalah github.com/RouteX-ID/Route-X; era GitLab/Buildkite adalah historis.
 - **Aturan Batasan**:
   - Dilarang merekayasa logika bisnis internal gateway tanpa instruksi Lead Orchestrator.
   - Fokus utama adalah keandalan pengiriman (*delivery*), sanitasi git, dan stabilitas operasional.

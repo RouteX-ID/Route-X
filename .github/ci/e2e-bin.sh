@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Terjemahan 1:1 script job `e2e-bin` di .gitlab-ci.yml untuk
-# Buildkite (produksi, cutover 19 Nov 2026). Dijalankan step `e2e-bin` pada .buildkite/pipeline-e2e.yml di
+# Buildkite (produksi, cutover 19 Nov 2026). Dijalankan step `e2e-bin` pada .github/workflows/e2e.yml di
 # dalam kontainer golang:1.27.5 dengan checkout ter-mount pada /work;
 # artefak web/dist sudah diunduh step ke checkout sebelum kontainer jalan.
 # Penyimpangan terpaksa dari sumber: GOCACHE/GOMODCACHE /ci-cache tidak

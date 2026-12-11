@@ -1,0 +1,59 @@
+# E2E Playwright terjadwal Route-X di runner Blacksmith (B-1458:
+# jadwal mingguan + pemicu manual, BUKAN gerbang PR). Dulu pipeline
+# terjadwal Buildkite route-x-e2e; dipindah 11 Des 2026 saat Buildkite
+# dibersihkan dari repo. Rantai satu job: build web -> build biner
+# dengan web/dist tertanam -> Playwright melawan instance goresan dari
+# pohon yang sama (skrip .github/ci/e2e-bin.sh + e2e.sh, layanan
+# postgres/redis dari .github/ci/ci-compose.yml).
+name: E2E Mingguan
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Senin 03:00 Asia/Makassar = Minggu 19:00 UTC.
+    - cron: '0 19 * * 0'
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    name: e2e — Playwright melawan instance goresan (B-1458)
+    runs-on: ${{ vars.CI_RUNNER || 'namespace-profile-routex' }}
+    timeout-minutes: 90
+    env:
+      POSTGRES_DB: routex_e2e
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build web untuk instance goresan
+        run: |
+          docker run --rm -v "$GITHUB_WORKSPACE:/work" -w /work/web -e npm_config_cache=/tmp/.npm node:24 bash -ec 'npm ci && npm run build'
+          test -s web/dist/index.html
+
+      - name: Build biner gateway dengan web/dist tertanam
+        run: |
+          docker run --rm -v "$GITHUB_WORKSPACE:/work" -w /work golang:1.27.5 bash -e /work/.github/ci/e2e-bin.sh
+          chmod +x e2e-bin/ai-gateway
+
+      - name: Playwright melawan instance goresan
+        run: |
+          set +e
+          docker compose -f .github/ci/ci-compose.yml -p routex-ci-e2e up -d --wait postgres redis
+          docker compose -f .github/ci/ci-compose.yml -p routex-ci-e2e run --rm e2e bash -e /work/.github/ci/e2e.sh
+          ec=$?
+          docker compose -f .github/ci/ci-compose.yml -p routex-ci-e2e down -v || true
+          exit $ec
+
+      - name: Unggah artefak kegagalan
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-artifacts
+          path: |
+            web/test-results/**
+            gateway.log
+            echo-sisa.log
+            echo-konten.log
+          if-no-files-found: ignore

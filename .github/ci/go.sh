@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Terjemahan 1:1 job `go` di .gitlab-ci.yml (before_script + script digabung
 # dalam satu shell, meneladani semantik GitLab) untuk Buildkite (produksi, cutover 19 Nov 2026).
-# Dijalankan step `go` pada .buildkite/pipeline.yml di dalam kontainer
-# golang:1.27.5 (service `go` di .buildkite/ci-compose.yml) dengan layanan
+# Dijalankan step `go` pada .github/workflows/ci.yml di dalam kontainer
+# golang:1.27.5 (service `go` di .github/ci/ci-compose.yml) dengan layanan
 # postgres/redis menyala di jaringan compose. Env TEST_DATABASE_URL,
 # TEST_REDIS_URL, GOCACHE, GOMODCACHE, GOFLAGS, GIT_CONFIG_* disuplai
 # ci-compose.yml.
