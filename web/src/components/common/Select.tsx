@@ -322,11 +322,28 @@ export const Select: React.FC<SelectProps> = ({
       return;
     }
 
-    // B-1522 (keputusan Arpay 18 Nov 2026): TIDAK ada cabang Escape —
-    // fitur Escape dihilangkan dari seluruh aplikasi; dropdown/sheet
-    // menutup lewat pemilihan opsi, tombol X sheet, atau klik di luar
-    // kontainer. Cabang panah/Enter di bawah tidak berubah.
+    // B-1522 (keputusan Arpay 18 Nov 2026) menghilangkan fitur Escape
+    // dari seluruh aplikasi. B-1775 (keputusan Arpay 10 Des 2026,
+    // rekomendasi Sonnet issue #87 titik 3) memberi SATU pengecualian
+    // sempit: Escape menutup dropdown/sheet Select yang sedang
+    // terbuka saja (cabang Escape di bawah) — tanpa mengubah nilai
+    // terpilih, dan panel/drawer/modal di sekelilingnya tetap tidak
+    // menutup lewat Escape. Escape saat dropdown tertutup tidak
+    // melakukan apa pun (cabang !isOpen di atas tidak mengenalnya).
     switch (e.key) {
+      case 'Escape':
+        // Komposisi IME (mis. CJK): Escape membatalkan komposisi,
+        // bukan menutup Select — jangan rebut tombolnya.
+        if (e.nativeEvent.isComposing) return;
+        // stopPropagation: event tidak boleh naik ke penangan induk
+        // mana pun — yang menutup hanya Select ini. Fokus kembali ke
+        // pemicu lewat mekanisme tutup yang sudah ada (efek B-864 di
+        // desktop; returnFocusOnDeactivate FocusTrap di sheet).
+        e.preventDefault();
+        e.stopPropagation();
+        setIsOpen(false);
+        setSearchQuery('');
+        break;
       case 'ArrowDown':
         e.preventDefault();
         // B-1517 O-1: panah melompati opsi disabled (pola ARIA listbox).
@@ -571,10 +588,13 @@ export const Select: React.FC<SelectProps> = ({
 
       {/* Custom Bottom Sheet untuk Mobile (< 640px) via React Portal */}
       {isOpen && isMobile && typeof document !== 'undefined' && createPortal(
-        // escapeDeactivates: false (B-1522): bawaan pustaka (true) membuat
-        // FocusTrap menonaktifkan dirinya pada tekanan Escape — sejak
-        // fitur Escape dihilangkan, Escape tidak boleh mengubah keadaan
-        // apa pun, termasuk kurungan fokus sheet yang masih terbuka.
+        // escapeDeactivates: false (B-1522, dipertahankan B-1775):
+        // penutupan sheet lewat Escape dimiliki handler kontainer
+        // (cabang Escape B-1775, event naik lewat pohon React dari
+        // portal ini) — FocusTrap tidak boleh menonaktifkan dirinya
+        // sendiri pada Escape, agar kurungan fokus dan pengembalian
+        // fokus ke pemicu berjalan lewat satu jalur tutup yang sama
+        // dengan tombol X/backdrop.
         <FocusTrap active={isOpen && isMobile} focusTrapOptions={{ clickOutsideDeactivates: true, escapeDeactivates: false }}>
           <div className="fixed inset-0 z-50 flex items-end justify-center select-none" role="dialog" aria-modal="true" aria-label={ariaLabel || label || (placeholder !== PLACEHOLDER_BAWAAN ? placeholder : undefined) || 'Pilih opsi'}>
             {/* Dark blur backdrop */}

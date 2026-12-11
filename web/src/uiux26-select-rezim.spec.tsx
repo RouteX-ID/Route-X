@@ -172,8 +172,7 @@ describe('Select — transisi rezim selagi terbuka (B-1225)', () => {
     await menetap();
 
     // Kontrol murni B-864: Enter memilih opsi tersorot sehingga
-    // dropdown menutup dan fokus kembali ke pemicu (jalur tutup
-    // Escape yang dulu dipakai di sini dibuang oleh B-1522).
+    // dropdown menutup dan fokus kembali ke pemicu.
     fireEvent.keyDown(screen.getByLabelText('Cari opsi'), { key: 'Enter' });
     expect(screen.queryByRole('listbox')).toBeNull();
     expect(document.activeElement).toBe(tombolTrigger());

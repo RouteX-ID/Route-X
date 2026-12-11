@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, within } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { Select } from './Select';
 import { Drawer } from './Drawer';
 
@@ -12,10 +12,13 @@ import { Drawer } from './Drawer';
 // pada div kontainer di luar portal. Spec ini menjalankan rantai event
 // yang sebenarnya: Escape ditekan pada elemen di dalam sheet.
 // B-1522 (keputusan Arpay 18 Nov 2026) menghilangkan fitur Escape dari
-// seluruh aplikasi: cabang Escape handler kontainer dibuang DAN
-// FocusTrap sheet kini membawa escapeDeactivates:false — yang dikunci
-// di bawah adalah Escape TIDAK menutup sheet/dropdown dan TIDAK
-// mengendurkan kurungan fokus sheet.
+// seluruh aplikasi. B-1775 (keputusan Arpay 10 Des 2026, rekomendasi
+// Sonnet issue #87 titik 3) memberi satu pengecualian sempit: Escape
+// menutup dropdown/sheet Select yang sedang terbuka saja — tanpa
+// mengubah nilai, tanpa menutup panel/drawer/modal di sekelilingnya,
+// dan Escape saat tertutup tidak melakukan apa pun. FocusTrap sheet
+// tetap escapeDeactivates:false (penutupan dimiliki handler
+// kontainer). Yang dikunci di bawah adalah perilaku pengecualian itu.
 //
 // Mode mobile dipilih dari window.innerWidth < 640 saat komponen
 // dipasang, jadi lebar jendela diatur sebelum render.
@@ -97,7 +100,7 @@ function renderSelectMobile(onChange = vi.fn()) {
   return hasil;
 }
 
-describe('Select — bottom sheet mobile & jalur tutup (B-810/B-822/B-1522)', () => {
+describe('Select — bottom sheet mobile & jalur tutup (B-810/B-822/B-1522/B-1775)', () => {
   beforeEach(() => {
     aturLebarJendela(375);
   });
@@ -132,35 +135,91 @@ describe('Select — bottom sheet mobile & jalur tutup (B-810/B-822/B-1522)', ()
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('B-1522: Escape TIDAK menutup bottom sheet mobile (FocusTrap asli terpasang)', () => {
-    renderSelectMobile();
+  it('B-1775: Escape menutup bottom sheet mobile (FocusTrap asli terpasang)', async () => {
+    render(
+      <Select options={OPSI} value="" onChange={vi.fn()} placeholder="Pilih Jalur" label="Jalur" />,
+    );
+    // Fokus pemicu sebelum sheet terbuka: target returnFocusOnDeactivate.
+    tombolTrigger().focus();
+    fireEvent.click(tombolTrigger());
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     fireEvent.keyDown(screen.getByRole('button', { name: 'Tutup' }), { key: 'Escape' });
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    // Fokus kembali ke pemicu (returnFocusOnDeactivate FocusTrap).
+    await waitFor(() => expect(document.activeElement).toBe(tombolTrigger()));
   });
 
-  it('B-1522: Escape pada sheet di dalam Drawer tidak menutup sheet maupun drawer', () => {
+  it('B-1775: Escape pada sheet di dalam Drawer menutup sheet saja, drawer tetap terbuka', async () => {
     const onCloseDrawer = vi.fn();
+    const onKeyDownInduk = vi.fn();
     render(
-      <Drawer isOpen onClose={onCloseDrawer} title="Drawer Induk">
-        <Select options={OPSI} value="" onChange={vi.fn()} placeholder="Pilih Jalur" label="Jalur" />
-      </Drawer>,
+      <div onKeyDown={onKeyDownInduk}>
+        <Drawer isOpen onClose={onCloseDrawer} title="Drawer Induk">
+          <Select options={OPSI} value="" onChange={vi.fn()} placeholder="Pilih Jalur" label="Jalur" />
+        </Drawer>
+      </div>,
     );
+    tombolTrigger().focus();
     fireEvent.click(tombolTrigger());
     expect(screen.getByRole('dialog', { name: 'Jalur' })).toBeInTheDocument();
     fireEvent.keyDown(screen.getByRole('button', { name: 'Tutup' }), { key: 'Escape' });
-    expect(screen.getByRole('dialog', { name: 'Jalur' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Jalur' })).toBeNull();
     expect(onCloseDrawer).not.toHaveBeenCalled();
+    // Penjaga stopPropagation jalur mobile/portal yang sebenarnya:
+    // Drawer tidak punya penangan Escape (B-1522), jadi spy induk ini
+    // yang membuktikan event tidak naik melewati kontainer Select.
+    expect(onKeyDownInduk).not.toHaveBeenCalled();
+    await waitFor(() => expect(document.activeElement).toBe(tombolTrigger()));
   });
 
-  it('B-1522: Escape TIDAK menutup dropdown pada lebar >= 640px', () => {
+  it('B-1775: Escape menutup dropdown pada lebar >= 640px tanpa mengubah nilai', () => {
+    const onChange = vi.fn();
+    aturLebarJendela(1280);
+    render(
+      <Select options={OPSI} value="" onChange={onChange} placeholder="Pilih Jalur" label="Jalur" />,
+    );
+    fireEvent.click(tombolTrigger());
+    expect(screen.getByRole('listbox')).toBeInTheDocument();
+    fireEvent.keyDown(tombolTrigger(), { key: 'Escape' });
+    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('B-1775: Escape yang menutup dropdown tidak naik ke penangan induk (stopPropagation)', () => {
+    const onKeyDownInduk = vi.fn();
+    aturLebarJendela(1280);
+    render(
+      <div onKeyDown={onKeyDownInduk}>
+        <Select options={OPSI} value="" onChange={vi.fn()} placeholder="Pilih Jalur" label="Jalur" />
+      </div>,
+    );
+    fireEvent.click(tombolTrigger());
+    expect(screen.getByRole('listbox')).toBeInTheDocument();
+    fireEvent.keyDown(tombolTrigger(), { key: 'Escape' });
+    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(onKeyDownInduk).not.toHaveBeenCalled();
+  });
+
+  it('B-1775: Escape saat komposisi IME tidak menutup dropdown', () => {
     aturLebarJendela(1280);
     render(
       <Select options={OPSI} value="" onChange={vi.fn()} placeholder="Pilih Jalur" label="Jalur" />,
     );
     fireEvent.click(tombolTrigger());
     expect(screen.getByRole('listbox')).toBeInTheDocument();
+    fireEvent.keyDown(tombolTrigger(), { key: 'Escape', isComposing: true });
+    expect(screen.getByRole('listbox')).toBeInTheDocument();
+  });
+
+  it('B-1775: Escape saat dropdown tertutup tidak melakukan apa pun (B-1522 utuh di luar pengecualian)', () => {
+    aturLebarJendela(1280);
+    render(
+      <Select options={OPSI} value="" onChange={vi.fn()} placeholder="Pilih Jalur" label="Jalur" />,
+    );
     fireEvent.keyDown(tombolTrigger(), { key: 'Escape' });
+    expect(screen.queryByRole('listbox')).toBeNull();
+    // Dropdown tetap bisa dibuka sesudahnya seperti biasa.
+    fireEvent.click(tombolTrigger());
     expect(screen.getByRole('listbox')).toBeInTheDocument();
   });
 });
@@ -170,10 +229,9 @@ describe('Select — bottom sheet mobile & jalur tutup (B-810/B-822/B-1522)', ()
 // sebelum perbaikan ini fokus tidak pernah dikembalikan, sehingga
 // saat dropdown ditutup fokus jatuh ke document.body dan pengguna
 // keyboard kehilangan posisinya. Spec ini mengunci pengembalian
-// fokus ke tombol pemicu pada kedua jalur tutup (Enter, klik opsi)
-// dan memastikan varian non-searchable tidak berubah. Jalur tutup
-// ketiga yang dulu ada (Escape) dibuang oleh B-1522 — test
-// pertamanya di bawah kini mengunci ketiadaannya.
+// fokus ke tombol pemicu pada jalur tutup (Enter, klik opsi, dan —
+// sejak pengecualian B-1775 — Escape) dan memastikan varian
+// non-searchable tidak berubah.
 describe('Select — pengembalian fokus dropdown desktop (B-864)', () => {
   beforeEach(() => {
     aturLebarJendela(1280);
@@ -195,11 +253,12 @@ describe('Select — pengembalian fokus dropdown desktop (B-864)', () => {
     return { onChange, input };
   }
 
-  it('B-1522: Escape dari input pencarian TIDAK menutup dropdown', () => {
-    const { input } = renderSearchableDesktop();
+  it('B-1775: Escape dari input pencarian menutup dropdown dan mengembalikan fokus ke pemicu', () => {
+    const { onChange, input } = renderSearchableDesktop();
     fireEvent.keyDown(input, { key: 'Escape' });
-    expect(screen.getByRole('listbox')).toBeInTheDocument();
-    expect(document.activeElement).toBe(input);
+    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(onChange).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(tombolTrigger());
   });
 
   it('Enter memilih opsi dan mengembalikan fokus ke pemicu', () => {
@@ -226,8 +285,7 @@ describe('Select — pengembalian fokus dropdown desktop (B-864)', () => {
     trigger.focus();
     fireEvent.keyDown(trigger, { key: 'Enter' });
     expect(screen.getByRole('listbox')).toBeInTheDocument();
-    // Tutup lewat Enter (memilih opsi tersorot) — jalur Escape
-    // dibuang oleh B-1522.
+    // Tutup lewat Enter (memilih opsi tersorot).
     fireEvent.keyDown(trigger, { key: 'Enter' });
     expect(screen.queryByRole('listbox')).toBeNull();
     expect(document.activeElement).toBe(trigger);
