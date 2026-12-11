@@ -52,7 +52,7 @@ Seksi ini adalah rujukan kanonik arsitektur identitas untuk seluruh berkas agen;
 
 ---
 
-## 6. Alur Kerja Git & Penegakan Wajib Merge Request (MR-Only Policy)
+## 6. Alur Kerja Git & Penegakan Wajib Pull Request (PR-Only Policy)
 - **Larangan Keras Direct Push**: Dilarang keras melakukan komit langsung atau `git push origin main`. Cabang `main` adalah cabang produksi yang dilindungi.
 - **Wajib Feature / Task Branch**: Setiap perubahan (fitur, bugfix, refaktor, perapian UI, atau dokumentasi) wajib dikerjakan pada cabang terisolasi baru yang dicabangkan dari `main` mutakhir (`git checkout -b feat/...`, `fix/...`, atau `chore/...`).
 - **Verifikasi Lokal Sebelum Push**:

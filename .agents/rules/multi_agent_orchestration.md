@@ -24,7 +24,7 @@ Dalam arsitektur orkestrasi Route-X, diberlakukan pemisahan tegas antara **isola
 |       (Sinkronisasi Mental Model, DTO Contracts, Dependency Graph, Review)        |
 +---------------------+-------------------------------+-----------------------------+
                       ^                               ^
-   send_message (DTO) |            send_message (QA)  |           send_message (MR)
+   send_message (DTO) |            send_message (QA)  |           send_message (PR)
                       v                               v                             v
 +---------------------+---------+   +-----------------+---------+   +---------------+---------+
 |     Domain Specialist A       |   |       QA Audit Engineer   |   | Release Delivery Eng    |
@@ -55,7 +55,7 @@ Repositori Route-X mengklasifikasikan keahlian rekayasa ke dalam 25 peran. Tabel
 | `settings_refactor_specialist` | Dekomposisi halaman Pengaturan: Domain & HTTPS, rotasi kredensial, backup & restore, identitas single-admin. |
 | `backend_router_specialist` | Inti routing Go: translasi protokol dua arah (OpenAI <-> Anthropic), streaming SSE, failover & load balancing berlatensi rendah. |
 | `qa_audit_engineer` | Auditor QA independen: eksekusi Protokol 7-Layer QA secara ketat dengan bukti empiris sebelum kode dirilis. |
-| `release_delivery_engineer` | Pengawalan rilis: pengajuan MR, pemantauan pipeline dari API hingga hijau, squash-merge, pembersihan branch. |
+| `release_delivery_engineer` | Pengawalan rilis: pengajuan PR, pemantauan pipeline dari API hingga hijau, squash-merge, pembersihan branch. |
 | `security_penetration_tester` | Red team gateway: pencegahan kebocoran kunci API, validasi SSRF pada proksi, DoS via eksploitasi buffer streaming. |
 | `database_migration_specialist` | Migrasi skema PostgreSQL yang aman (append-only, terverifikasi checksum), optimasi kueri dan indeks. |
 | `finops_cost_analyst` | FinOps: pelacakan konsumsi token, pemantauan batas anggaran, rekomendasi rute untuk efisiensi biaya. |
@@ -96,7 +96,7 @@ flowchart TD
 
     subgraph Tahap 4: Rilis & Integrasi
         C3 --> D1[Release Delivery Engineer]
-        D1 --> D2[MR-Only Pipeline & Remote Pipeline Watch]
+        D1 --> D2[PR-Only Pipeline & Remote Pipeline Watch]
         D2 --> D3[Squash Merge & Main Sync]
     end
 ```
@@ -125,9 +125,9 @@ Sebelum branch diajukan untuk rilis, QA Auditor wajib memvalidasi kode melalui *
 ### Tahap 4: Manajemen Rilis & Integrasi (DevOps / Release Delivery)
 1. **Audit Bounded Scope**: Memeriksa `git status` dan memastikan tidak ada berkas luar yang ikut ter-stage.
 2. **Komit Semantik Bahasa Indonesia**: Menulis commit message yang terstruktur rapi sesuai konvensi semantik Route-X.
-3. **Pengajuan Merge Request (MR-Only Policy)**: Mendorong branch ke remote origin dan membuat MR di GitLab (`glab mr create` atau API GitLab).
+3. **Pengajuan Pull Request (PR-Only Policy)**: Mendorong branch ke remote origin dan membuat PR di GitHub RouteX-ID/Route-X (`gh pr create --base main --head <branch>` atau API GitHub).
 4. **Pemantauan Remote CI**: Memantau CI GitHub (job `go`/`web`/`docker` di runner saklar `CI_RUNNER`, `.github/workflows/ci.yml` di github.com/RouteX-ID/Route-X) dari API GitHub hingga berstatus hijau — ID run, head, dan kesimpulan per job adalah buktinya, bukan ringkasan pemantau.
-5. **Squash-Merge & Sinkronisasi**: Menggabungkan MR melalui merge squash di GitLab (branch sumber dihapus), beralih kembali ke local `main`, dan menjalankan `git pull origin main`.
+5. **Squash-Merge & Sinkronisasi**: Menggabungkan PR melalui merge squash di GitHub (branch sumber dihapus sesudah `merged` terkonfirmasi dari API), beralih kembali ke local `main`, dan menjalankan `git pull origin main`.
 
 ---
 
@@ -153,18 +153,18 @@ Bukti empiris eksekusi terminal nyata yang mencakup:
 Catatan anomali, kode rapuh, inkonsistensi skema DB, atau potensi risiko regresi yang terdeteksi selama pengerjaan namun TIDAK disentuh agar tidak melanggar batasan bounded scope. Seksi ini tidak boleh dikosongkan jika ada temuan (atau tulis 'Tidak ditemukan kejanggalan sistem' jika lingkungan terkonfirmasi sepenuhnya bersih).
 
 ### 5. Rekomendasi & Tindak Lanjut (Next Steps / Recommendations)
-Langkah konkret berikutnya yang disarankan untuk orchestrator atau sub-agent penerus (misal: pemicuan MR, audit lanjutan, atau pembaruan dokumentasi terkait).
+Langkah konkret berikutnya yang disarankan untuk orchestrator atau sub-agent penerus (misal: pemicuan PR, audit lanjutan, atau pembaruan dokumentasi terkait).
 ```
 
 ---
 
-## 5. Penegakan Kebijakan MR-Only dan Anti-Halusinasi
+## 5. Penegakan Kebijakan PR-Only dan Anti-Halusinasi
 
-### 5.1. Kebijakan MR-Only (Strict Merge Request Delivery)
+### 5.1. Kebijakan PR-Only (Strict Pull Request Delivery)
 - **Larangan Direct Push ke `main`**: Dilarang keras melakukan komit atau push langsung ke branch `main`. Branch `main` adalah representasi lingkungan produksi yang stabil dan terproteksi.
 - **Kewajiban Branch Fitur**: Seluruh pekerjaan wajib menggunakan cabang terisolasi (`feat/*`, `fix/*`, `refactor/*`, `docs/*`).
 - **Verifikasi Pipeline Wajib Hijau**: Dilarang menggabungkan PR jika ada job CI yang berstatus merah (*failing*).
-- **Metode Penggabungan Squash-Merge**: Seluruh MR wajib digabungkan menggunakan strategi squash-merge di GitLab (branch sumber dihapus sesudah penggabungan terkonfirmasi) untuk menjaga linearitas pohon Git dan mengeliminasi noise branch sementara.
+- **Metode Penggabungan Squash-Merge**: Seluruh PR wajib digabungkan menggunakan strategi squash-merge di GitHub (branch sumber dihapus sesudah `merged` terkonfirmasi dari API) untuk menjaga linearitas pohon Git dan mengeliminasi noise branch sementara.
 
 ### 5.2. Prinsip Zero-Hallucination & Bukti Empiris
 - **Larangan Spekulasi**: Agen dilarang keras mengklaim fungsionalitas berjalan normal, test lulus, atau tipe data aman hanya berdasarkan analisa teoretis kode atau asumsi mental.
@@ -190,7 +190,7 @@ Sistem CI/CD lokal akan diperkeras dengan pengait (hooks) Git fisik. Skrip akan 
 Ini memaksa agen penulisan kode untuk mengulang dan memperbaiki kode tanpa bisa berhalusinasi "melewati" tahap ini.
 
 ### 6.4. Interogasi Permusuhan (Hostile QA Peer-Review)
-Agen dari Departemen QA & Keamanan (khususnya `qa_audit_engineer` dan `security_penetration_tester`) diinstruksikan beroperasi dengan persona **Kritis dan Permusuhan Teknis** terhadap agen pengembang. Mereka dilarang keras meloloskan kode dengan asumsi. Mereka harus bertindak seperti penyerang eksternal; sebuah rilis (MR) hanya sah jika lolos dari upaya "penghancuran" oleh agen QA ini.
+Agen dari Departemen QA & Keamanan (khususnya `qa_audit_engineer` dan `security_penetration_tester`) diinstruksikan beroperasi dengan persona **Kritis dan Permusuhan Teknis** terhadap agen pengembang. Mereka dilarang keras meloloskan kode dengan asumsi. Mereka harus bertindak seperti penyerang eksternal; sebuah rilis (PR) hanya sah jika lolos dari upaya "penghancuran" oleh agen QA ini.
 
 ### 6.5. Kewajiban Standar Teknologi (Sesuai Versi yang Dipakai Repo)
 Untuk mencegah *technical debt*, seluruh sub-agen wajib mengikuti versi & standar yang **benar-benar dipakai repo saat ini** — bukan standar aspiratif dari luar:

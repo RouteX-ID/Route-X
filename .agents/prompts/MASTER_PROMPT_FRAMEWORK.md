@@ -17,7 +17,7 @@ flowchart TD
     C --> D[4. Protokol Anti-Halusinasi & Bukti Empiris]
     D --> E[5. Kebijakan Eksekusi & Alat Bantu / MCP]
     E --> F[6. Format Laporan Baku 5-Seksi]
-    F --> G[7. Kriteria Selesai & Tindak Lanjut MR-Only]
+    F --> G[7. Kriteria Selesai & Tindak Lanjut PR-Only]
 ```
 
 1. **Identitas & Persona (Identity & Role)**:
@@ -35,7 +35,7 @@ flowchart TD
    - Panduan spesifik penggunaan tool lokal (`run_command`, `replace_file_content`, `view_file`) dan server MCP (`codebase-memory-mcp`, `puppeteer`, `postgres`).
 6. **Format Handoff 5-Seksi**:
    - Struktur laporan seragam untuk komunikasi antar-agen via `send_message` atau laporan ke Orchestrator.
-7. **Kepatuhan Alur Kerja MR-Only**:
+7. **Kepatuhan Alur Kerja PR-Only**:
    - Wajib bekerja pada cabang fitur terisolasi (`feat/*`, `fix/*`, `chore/*`).
    - Larangan direct push ke `main`.
    - Wajib memantau CI hingga hijau sebelum penggabungan squash-merge.
@@ -69,10 +69,10 @@ Setiap sub-agent yang menyelesaikan tugas atau berkomunikasi via `send_message` 
 
 | Nama Sub-Agent | Berkas Master Prompt | Fokus Keahlian Utama |
 | :--- | :--- | :--- |
-| **`orchestrator`** | `orchestrator_master_prompt.md` | Koordinasi multi-agent, dekomposisi task, mitigasi blast radius, pengawasan MR-only. |
+| **`orchestrator`** | `orchestrator_master_prompt.md` | Koordinasi multi-agent, dekomposisi task, mitigasi blast radius, pengawasan PR-only. |
 | **`backend_router`** | `backend_router_master_prompt.md` | Go 1.27, zero-alloc hot path, FNV-1a tie-breaking, dual-protocol OpenAI/Anthropic, SSE streaming. |
 | **`frontend_uiux`** | `frontend_uiux_master_prompt.md` | React 19, TypeScript strict (0 `any`), Calm Console dark aesthetic (Claude-inspired), WCAG 2.1 AA, mobile-first. |
 | **`qa_audit`** | `qa_audit_master_prompt.md` | Hostile peer review, Protokol 7-Layer QA, zero-race verification, ephemeral DB schema, anti-hallucination. |
-| **`devops_release`** | `devops_release_master_prompt.md` | GitLab CI/CD, systemd daemon, Caddy Auto-TLS, release asset packaging, pembaruan brief-restart dengan rollback. |
+| **`devops_release`** | `devops_release_master_prompt.md` | GitHub Actions CI/CD github.com/RouteX-ID/Route-X, systemd daemon, Caddy Auto-TLS, release asset packaging, pembaruan brief-restart dengan rollback. |
 | **`database_architect`**| `database_architect_master_prompt.md` | PostgreSQL 16, integritas migrasi di `internal/database/migrations/` (berurutan tanpa celah; hitungan mengikuti jumlah berkas di sana), evolusi skema append-only, connection pool pgx, partisi tabel. |
 | **`security_auditor`** | `security_auditor_master_prompt.md` | Zero-Trust, AES-256-GCM AEAD, Argon2id hashing, anti-SSRF dialer, anti-CSRF double cookie, token sanitization. |
