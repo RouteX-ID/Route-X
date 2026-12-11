@@ -96,6 +96,19 @@ untuk setiap batch perubahan UI.
    di atas mencatat angka yang sama sebagai penyimpangan sadar
    historis; sejak B-1861 statusnya standar (ditandai DISERAP di
    butir 3).
+7. Kotak info/callout inline (baris 3), atas putusan pemilik
+   10 Des 2026 (rekomendasi peninjau issue #87 titik 1; preseden
+   penolakan B-1751 dipertahankan): callout berwarna/notifikasi
+   inline bukan panel seksi, jadi tidak mengikuti ritme panel
+   12px/20px. Padding-nya tetap 16px (`p-4`) di semua lebar —
+   sama dengan cangkang dialog/drawer baris 7 di ponsel (16px) dan
+   lebih sempit dari cangkang desktop (24px) tempat callout biasanya
+   bersarang; kesamaan nilai hanya berlaku di ponsel, bukan klaim
+   keselarasan di semua lebar. Strip aksi ringkas satu baris (teks +
+   tombol, mis. kotak hapus penyedia) boleh 12px (`p-3`). Blok `<pre>`
+   permukaan kode adalah kelas terpisah, bukan callout. Butir ini
+   menutup sisa B-1729, B-1784, dan B-1785 sebagai sesuai
+   pengecualian.
 
 Di luar butir-butir ini, tidak ada penyimpangan yang disetujui.
 

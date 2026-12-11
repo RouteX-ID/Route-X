@@ -154,6 +154,38 @@ Urutan lama "rotasi dulu dengan gateway mati, ganti env, nyalakan" tidak
 lagi wajib — masa tenggang di langkah 2 menghapus jendela di mana gateway
 tidak bisa membaca datanya sendiri.
 
+### Batasan dekripsi ciphertext warisan (AAD ID non-kanonik)
+
+Lima jenis ciphertext diikat ke AAD berisi ID baris yang dikanonkan
+huruf kecil: kredensial provider (`CredentialAAD`), secret webhook
+(`WebhookAAD`), URL egress (memakai `CredentialAAD`), refresh
+token OAuth (`OAuthSessionAAD`), dan kredensial integrasi di tabel
+`integrations` (memakai `CredentialAAD`). Baris yang terenkripsi sebelum
+kanonisasi itu (PR #50) dengan ID bentuk non-kanonik — huruf
+kapital, 32-hex tanpa tanda hubung, berkurung kurawal, berawalan
+`urn:uuid:`, atau tanda hubung di posisi sembarang; hanya mungkin
+lahir lewat panggilan API mentah ber-path UUID bentuk alternatif,
+di luar alur UI/API yang didukung — tidak bisa didekripsi lagi.
+Keputusan pemilik 10 Des 2026 (B-1755, rekomendasi peninjau issue
+#87 titik 4): risiko diterima, fallback dekripsi AAD mentah tidak
+dikerjakan; himpunan terdampak diyakini kosong pada instalasi
+preview saat keputusan diambil. Keyakinan itu tidak bisa dibuktikan
+dengan kueri ID: kolom `id` bertipe `uuid` tidak menyimpan
+kapitalisasi, jadi kueri "baris ber-ID kapital" selalu memberi 0 dan
+tidak membuktikan apa pun — jejak AAD non-kanonik hanya ada di
+ciphertext. Bukti yang sah adalah percobaan dekripsi setiap baris:
+`routex-rotate --dry-run` memverifikasi integritas dekripsi seluruh
+baris kelima tabel itu — dan `settings cli:config:*`, yang AAD-nya
+diikat ke ID tool (`CLIToolAAD`) tanpa kanonisasi UUID sehingga di
+luar risiko warisan ini — tanpa menulis apa pun ke basis data; bukti
+semacam itu belum pernah dijalankan pada instalasi preview. Bila suatu baris ternyata tak terdekripsi karena sebab ini,
+solusinya memasukkan ulang rahasianya lewat UI (rahasia penyedia,
+secret webhook, URL egress, atau login ulang OAuth; kredensial
+`integrations` belum punya penulis UI, jadi barisnya hanya bisa
+dibuang dan dibuat ulang bila penulisnya kelak ada) — tidak ada
+kehilangan yang tak terpulihkan karena rahasia asalnya dimiliki
+operator.
+
 ### METRICS_TOKEN — aman dirotasi
 
 Ganti nilainya (min 32 char), samakan konfigurasi scraper Prometheus,
