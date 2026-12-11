@@ -14,7 +14,7 @@
 | `backend_router_master_prompt.md` | Backend Router Specialist — inti gateway Go |
 | `frontend_uiux_master_prompt.md` | Frontend UI/UX Architect — dashboard Calm Console |
 | `qa_audit_master_prompt.md` | Independent QA Auditor — Protokol 7-Layer QA |
-| `devops_release_master_prompt.md` | Release Delivery & DevOps Specialist — MR-only & rilis |
+| `devops_release_master_prompt.md` | Release Delivery & DevOps Specialist — PR-only & rilis |
 | `database_architect_master_prompt.md` | Database Architect — migrasi & PostgreSQL |
 | `security_auditor_master_prompt.md` | Security & Red Team Auditor |
 | `MASTER_PROMPT_FRAMEWORK.md` | Kerangka anatomi master prompt + format handoff 5 seksi |
