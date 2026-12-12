@@ -42,7 +42,7 @@ export const Tooltip: React.FC<TooltipProps> = ({
   }, []);
 
   // B-1522 (keputusan Arpay 18 Nov 2026): pendengar Escape B-829
-  // DIBUANG — fitur Escape dihilangkan dari seluruh aplikasi, jadi
+  // DIBUANG — fitur Escape dihilangkan dari seluruh aplikasi (satu-satunya pengecualian: Select menutup dropdown-nya sendiri, B-1775), jadi
   // gelembung tidak lagi disingkirkan lewat keyboard; ia hilang
   // lewat mouse-leave/blur seperti jalur tampilnya. Komponen Tooltip
   // sendiri tidak berubah selain ini.

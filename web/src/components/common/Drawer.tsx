@@ -76,7 +76,8 @@ export const Drawer: React.FC<DrawerProps> = ({
   // lapisan kini dikunci pada saat lapisan dibuka dan stabil
   // terhadap render ulang.
   // B-1522 (keputusan Arpay 18 Nov 2026): fitur Escape DIHILANGKAN
-  // dari seluruh aplikasi — drawer tidak lagi memasang penangkap
+  // dari seluruh aplikasi (satu-satunya pengecualian: Select menutup dropdown-nya sendiri, B-1775) — drawer
+  // tidak lagi memasang penangkap
   // keydown apa pun; penutupan hanya lewat tombol X dan klik latar.
   useEffect(() => {
     if (!isOpen) return;
@@ -193,7 +194,7 @@ export const Drawer: React.FC<DrawerProps> = ({
                   tutup DIBUANG — gelembung "Tutup Panel (Esc)" menimpa
                   judul drawer dan janji "(Esc)" sudah tidak berlaku
                   karena fitur Escape dihilangkan dari seluruh
-                  aplikasi. Tombol X berdiri sendiri; aria-label
+                  aplikasi (satu-satunya pengecualian: Select menutup dropdown-nya sendiri, B-1775). Tombol X berdiri sendiri; aria-label
                   dipertahankan untuk teknologi bantu. */}
               <button
                 ref={tombolTutupRef}

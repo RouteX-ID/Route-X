@@ -11,7 +11,8 @@
  * B-1771 TIDAK masuk paket ini: menaikkan input pencarian
  * Permintaan ke 44px bertentangan dengan sensus terkunci
  * b1634 S-02 (input-ringkas disengaja 34px) — menunggu keputusan
- * Arpay, sama seperti B-1775.
+ * Arpay. (B-1775 yang dulu sama-sama menunggu sudah
+ * diputuskan 10 Des 2026: pengecualian Escape Select, PR #90.)
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';

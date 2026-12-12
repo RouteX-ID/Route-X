@@ -151,7 +151,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   // semuanya mengurung fokus. escapeDeactivates:false pada trap di
   // bawah menjaga Escape tidak menonaktifkan kurungan fokus.
   // B-1522 (keputusan Arpay 18 Nov 2026): jalur tutup Escape B-817
-  // DIBUANG — fitur Escape dihilangkan dari seluruh aplikasi; drawer
+  // DIBUANG — fitur Escape dihilangkan dari seluruh aplikasi (satu-satunya pengecualian: Select menutup dropdown-nya sendiri, B-1775); drawer
   // navigasi menutup lewat backdrop, tombol X, navigasi, atau
   // peralihan rezim ke desktop. Pendaftaran tumpukan + kunci body
   // tetap berjalan seperti sebelumnya.
