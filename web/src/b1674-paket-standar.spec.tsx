@@ -290,7 +290,9 @@ describe('B-1674: lantai target sentuh kontrol utama & padat', () => {
 
   it('CloudProvisionDrawer: kedua tab berlantai 44px ponsel / 38px desktop', () => {
     const s = baca('components/egress/CloudProvisionDrawer.tsx');
-    const hitung = s.split('py-2 px-3 min-h-[44px] sm:min-h-[38px] text-xs font-semibold').length - 1;
+    // B-1871 (review Neon PR #101): padding ponsel px-2 agar kedua tab muat
+    // 297px < konten drawer 334px di viewport 390; desktop px-3 tetap.
+    const hitung = s.split('py-2 px-2 sm:px-3 min-h-[44px] sm:min-h-[38px] text-xs font-semibold').length - 1;
     expect(hitung).toBe(2);
     // Putaran 4: 7 input formulir drawer ini berlantai 44px ponsel / 38px desktop.
     expect(s).not.toContain('className="w-full px-3 py-2 bg-bg-surface-2');
