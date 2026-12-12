@@ -124,7 +124,7 @@ describe('Settings — sensus gerbang aksi tulis per tab atas keadaan basi (B-71
     render(<QueryClientProvider client={new QueryClient()}><Settings /></QueryClientProvider>);
     expect(await screen.findByText('Pengaturan gateway: domain dan HTTPS, performa dan cache, cadangan dan pemulihan, serta parameter runtime.')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /Pengaturan Lanjutan/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /Pengaturan Lanjutan/i }));
     expect(await screen.findByText('custom:timeout_threshold')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Simpan Perubahan' })).not.toBeDisabled();
     expect(screen.getByRole('button', { name: 'Hapus' })).not.toBeDisabled();
@@ -173,7 +173,7 @@ describe('Settings — sensus gerbang aksi tulis per tab atas keadaan basi (B-71
     render(<QueryClientProvider client={new QueryClient()}><Settings /></QueryClientProvider>);
     expect(await screen.findByText('Pengaturan gateway: domain dan HTTPS, performa dan cache, cadangan dan pemulihan, serta parameter runtime.')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /Pengaturan Lanjutan/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /Pengaturan Lanjutan/i }));
     expect(await screen.findByText('custom:timeout_threshold')).toBeInTheDocument();
     // Keadaan sehat: belum ada penanda basi.
     expect(screen.queryByText(/data terakhir yang berhasil dimuat/)).not.toBeInTheDocument();
@@ -211,7 +211,7 @@ describe('Settings — sensus gerbang aksi tulis per tab atas keadaan basi (B-71
     render(<QueryClientProvider client={new QueryClient()}><Settings /></QueryClientProvider>);
     expect(await screen.findByText('Pengaturan gateway: domain dan HTTPS, performa dan cache, cadangan dan pemulihan, serta parameter runtime.')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /Performa & Cache/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /Performa & Cache/i }));
     expect(await screen.findByRole('button', { name: 'Kosongkan Cache' })).not.toBeDisabled();
 
     // Induksi basi persis probe W4-K7: Nonaktifkan berhasil di

@@ -109,7 +109,7 @@ describe('Settings B-1444 — peringatan restore tidak boleh hilang', () => {
   it('B-1444: restore berhasil DENGAN peringatan pendamping → peringatan tampil ke operator (toast/feedback), bukan sukses murni senyap', async () => {
     render(<QueryClientProvider client={new QueryClient()}><Settings /></QueryClientProvider>);
 
-    fireEvent.click(await screen.findByRole('button', { name: /Cadangan & Pemulihan/i }));
+    fireEvent.click(await screen.findByRole('tab', { name: /Cadangan & Pemulihan/i }));
     expect(await screen.findByText('Pencadangan & Pemulihan Basis Data (SQL)')).toBeInTheDocument();
 
     const dummyFile = new File(['-- dump'], 'routex_restore_pb38.sql', { type: 'application/sql' });

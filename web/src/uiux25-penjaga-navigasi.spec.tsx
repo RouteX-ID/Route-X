@@ -175,7 +175,7 @@ async function bukaPengaturan() {
 }
 
 async function buatTtlKotor() {
-  fireEvent.click(screen.getByRole('button', { name: /Performa & Cache/i }));
+  fireEvent.click(screen.getByRole('tab', { name: /Performa & Cache/i }));
   await screen.findByText('Cache Respons Redis');
   const inputTtl = screen.getByLabelText('Durasi simpan cache dalam menit') as HTMLInputElement;
   // Tunggu muatan server: ttl_seconds 3600 → teks '60' (potret bersih).
@@ -245,7 +245,7 @@ describe('B-1208 — penjaga navigasi global: keadaan bersih (c)', () => {
 describe('B-1208 — penjaga navigasi global: edit parameter runtime (catatan sekunder)', () => {
   it('(e) edit nilai parameter runtime yang belum disimpan → confirm saat keluar halaman', async () => {
     await bukaPengaturan();
-    fireEvent.click(screen.getByRole('button', { name: /Pengaturan Lanjutan/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /Pengaturan Lanjutan/i }));
     await screen.findByText('Parameter Runtime');
     const inputNilai = screen.getByDisplayValue('5000') as HTMLTextAreaElement;
     fireEvent.change(inputNilai, { target: { value: '6000' } });

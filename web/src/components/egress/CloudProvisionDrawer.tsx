@@ -314,10 +314,10 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
           )}
 
           {/* Tab Selector */}
-          <div className="flex border-b border-border gap-1 sm:gap-2 overflow-x-auto">
+          <div role="tablist" aria-label="Penyedia Relay Cloud" className="flex border-b border-border gap-1 sm:gap-2 overflow-x-auto">
             <button
               type="button"
-              aria-pressed={activeTab === 'cloudflare'}
+              role="tab" id="cloud-tab-cloudflare" aria-controls="cloud-tabpanel-cloudflare" aria-selected={activeTab === 'cloudflare'}
               onClick={() => { setActiveTab('cloudflare'); setGalat(null); }}
               className={`py-2 px-2 sm:px-3 min-h-[44px] sm:min-h-[38px] text-xs font-semibold flex items-center gap-1.5 sm:gap-2 border-b-2 shrink-0 whitespace-nowrap transition-colors ${
                 activeTab === 'cloudflare'
@@ -333,7 +333,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
             </button>
             <button
               type="button"
-              aria-pressed={activeTab === 'deno'}
+              role="tab" id="cloud-tab-deno" aria-controls="cloud-tabpanel-deno" aria-selected={activeTab === 'deno'}
               onClick={() => { setActiveTab('deno'); setGalat(null); }}
               className={`py-2 px-2 sm:px-3 min-h-[44px] sm:min-h-[38px] text-xs font-semibold flex items-center gap-1.5 sm:gap-2 border-b-2 shrink-0 whitespace-nowrap transition-colors ${
                 activeTab === 'deno'
@@ -366,7 +366,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
             // tanpa ini validasi native peramban menghentikan klik/Enter
             // pada field required sebelum handler berjalan — sejajar
             // CreateEgressDrawer dan formulir lain.
-            <form noValidate onSubmit={handleProvisionCloudflare} className="space-y-4 text-xs">
+            <form noValidate onSubmit={handleProvisionCloudflare} role="tabpanel" id="cloud-tabpanel-cloudflare" aria-labelledby="cloud-tab-cloudflare" className="space-y-4 text-xs">
               <div className="p-4 bg-amber-500/10 border border-amber-500/20 rounded-nav text-amber-200/90 text-xs space-y-1.5">
                 <div className="font-semibold flex items-center gap-1.5 text-amber-300">
                   <Cloud className="w-4 h-4" />
@@ -504,7 +504,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
           {/* Tab Content: Deno */}
           {activeTab === 'deno' && (
             // noValidate (B-847): alasan yang sama seperti tab Cloudflare.
-            <form noValidate onSubmit={handleProvisionDeno} className="space-y-4 text-xs">
+            <form noValidate onSubmit={handleProvisionDeno} role="tabpanel" id="cloud-tabpanel-deno" aria-labelledby="cloud-tab-deno" className="space-y-4 text-xs">
               <div className="p-4 bg-accent/10 border border-status-info/20 rounded-nav text-status-info/90 text-xs space-y-1.5">
                 <div className="font-semibold flex items-center gap-1.5 text-status-info">
                   <span>Keunggulan Deno Deploy Relay:</span>

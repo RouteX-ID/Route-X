@@ -180,7 +180,7 @@ describe('Settings — Pengujian Halaman Modular & Terisolasi', () => {
     });
 
     // Pindah ke tab Cadangan & Pemulihan
-    fireEvent.click(screen.getByRole('button', { name: /Cadangan & Pemulihan/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /Cadangan & Pemulihan/i }));
 
     await waitFor(() => {
       expect(screen.getByText('Pencadangan & Pemulihan Basis Data (SQL)')).toBeInTheDocument();
@@ -216,7 +216,7 @@ describe('Settings — Pengujian Halaman Modular & Terisolasi', () => {
     });
 
     // Pindah ke tab Pengaturan Lanjutan
-    fireEvent.click(screen.getByRole('button', { name: /Pengaturan Lanjutan/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /Pengaturan Lanjutan/i }));
 
     await waitFor(() => {
       expect(screen.getByText('Parameter Runtime')).toBeInTheDocument();
@@ -243,7 +243,7 @@ describe('Settings — Pengujian Halaman Modular & Terisolasi', () => {
     });
 
     // Pindah ke tab Pengaturan Lanjutan
-    fireEvent.click(screen.getByRole('button', { name: /Pengaturan Lanjutan/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /Pengaturan Lanjutan/i }));
 
     await waitFor(() => {
       expect(screen.getByText('Parameter Runtime')).toBeInTheDocument();
@@ -296,7 +296,7 @@ describe('Settings — Pengujian Halaman Modular & Terisolasi', () => {
     });
 
     // Pindah ke tab Backup
-    fireEvent.click(screen.getByRole('button', { name: /Cadangan & Pemulihan/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /Cadangan & Pemulihan/i }));
 
     await waitFor(() => {
       expect(screen.getByText('Pencadangan & Pemulihan Basis Data (SQL)')).toBeInTheDocument();
@@ -346,7 +346,7 @@ describe('Settings — Pengujian Halaman Modular & Terisolasi', () => {
     });
     const panggilanDomainAwal = vi.mocked(api.system.domain.get).mock.calls.length;
 
-    fireEvent.click(screen.getByRole('button', { name: /Cadangan & Pemulihan/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /Cadangan & Pemulihan/i }));
     await waitFor(() => {
       expect(screen.getByText('Pencadangan & Pemulihan Basis Data (SQL)')).toBeInTheDocument();
     });
@@ -398,21 +398,21 @@ describe('Settings — Pengujian Halaman Modular & Terisolasi', () => {
     expect(pembatas()).not.toBeNull();
 
     // Performa & Cache (set-row).
-    fireEvent.click(screen.getByRole('button', { name: /Performa & Cache/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /Performa & Cache/i }));
     await waitFor(() => {
       expect(screen.getByText('Cache Respons Redis')).toBeInTheDocument();
     });
     expect(pembatas()).not.toBeNull();
 
     // Cadangan & Pemulihan (ringkasan set-row).
-    fireEvent.click(screen.getByRole('button', { name: /Cadangan & Pemulihan/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /Cadangan & Pemulihan/i }));
     await waitFor(() => {
       expect(screen.getByText('Pencadangan & Pemulihan Basis Data (SQL)')).toBeInTheDocument();
     });
     expect(pembatas()).not.toBeNull();
 
     // Pengaturan Lanjutan (daftar parameter formulir).
-    fireEvent.click(screen.getByRole('button', { name: /Pengaturan Lanjutan/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /Pengaturan Lanjutan/i }));
     await waitFor(() => {
       expect(screen.getByText('Parameter Runtime')).toBeInTheDocument();
     });
@@ -420,18 +420,19 @@ describe('Settings — Pengujian Halaman Modular & Terisolasi', () => {
   });
 });
 
-// B-917: subnav Pengaturan adalah kelompok pilihan bersegmen — keadaan
-// aktif wajib terumumkan lewat aria-pressed, bukan warna/border saja.
-describe('Settings — aria-pressed subnav (B-917)', () => {
-  it('tab aktif ber-aria-pressed true, lainnya false; klik memindahkan keadaan', async () => {
+// B-917 + B-1878: subnav Pengaturan adalah tab sejati (panel
+// berganti) — pola tablist baku repo: role=tab + aria-selected +
+// tabpanel terhubung, bukan warna/border saja.
+describe('Settings — tablist subnav (B-917/B-1878)', () => {
+  it('tab aktif ber-aria-selected true, lainnya false; klik memindahkan keadaan', async () => {
     render(<QueryClientProvider client={new QueryClient()}><Settings /></QueryClientProvider>);
-    const domain = await screen.findByRole('button', { name: /Domain & HTTPS/ });
-    const cache = screen.getByRole('button', { name: /Performa & Cache/ });
-    expect(domain).toHaveAttribute('aria-pressed', 'true');
-    expect(cache).toHaveAttribute('aria-pressed', 'false');
+    const domain = await screen.findByRole('tab', { name: /Domain & HTTPS/ });
+    const cache = screen.getByRole('tab', { name: /Performa & Cache/ });
+    expect(domain).toHaveAttribute('aria-selected', 'true');
+    expect(cache).toHaveAttribute('aria-selected', 'false');
     fireEvent.click(cache);
-    expect(cache).toHaveAttribute('aria-pressed', 'true');
-    expect(domain).toHaveAttribute('aria-pressed', 'false');
+    expect(cache).toHaveAttribute('aria-selected', 'true');
+    expect(domain).toHaveAttribute('aria-selected', 'false');
   });
 });
 
@@ -454,7 +455,7 @@ describe('Settings — galat inline CreateSettingModal (B-947)', () => {
         screen.getByText('Pengaturan gateway: domain dan HTTPS, performa dan cache, cadangan dan pemulihan, serta parameter runtime.')
       ).toBeInTheDocument();
     });
-    fireEvent.click(screen.getByRole('button', { name: /Pengaturan Lanjutan/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /Pengaturan Lanjutan/i }));
     await waitFor(() => {
       expect(screen.getByText('Parameter Runtime')).toBeInTheDocument();
     });

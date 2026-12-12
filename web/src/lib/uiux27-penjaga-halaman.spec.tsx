@@ -199,7 +199,7 @@ async function buatDomainKotor() {
 }
 
 async function buatNewSettingKotor() {
-  fireEvent.click(screen.getByRole('button', { name: /Pengaturan Lanjutan/i }));
+  fireEvent.click(screen.getByRole('tab', { name: /Pengaturan Lanjutan/i }));
   const tombolTambah = await screen.findAllByRole('button', { name: /Tambah Parameter/i });
   fireEvent.click(tombolTambah[0]);
   const inputKunci = await screen.findByLabelText(/Kunci Parameter/);

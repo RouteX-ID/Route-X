@@ -29,22 +29,24 @@ const blokTombol = (src: string, penanda: string): string[] => {
   return blok;
 };
 
-const kelompok: Array<{ berkas: string; penanda: string[] }> = [
+const kelompok: Array<{ berkas: string; penanda: string[]; atribut?: string }> = [
   // B-1639: entri CLIEnvBanner DIBUANG dari daftar ini — sakelar
   // konteks Server/Laptop di banner itu dihapus (Integrasi CLI murni
   // Server Host; konteks klien pindah ke halaman Client).
   { berkas: 'components/cli/CLIFilterToolbar.tsx', penanda: ["setMainTab('installed')", "setMainTab('all')"] },
-  { berkas: 'components/dashboard/QuickStartGuide.tsx', penanda: ['setActiveCodeTab(tab)'] },
-  { berkas: 'components/egress/CloudProvisionDrawer.tsx', penanda: ["setActiveTab('cloudflare')", "setActiveTab('deno')"] },
+  // B-1878: tab kode QuickStartGuide kini tab sejati (tabpanel berganti).
+  { berkas: 'components/dashboard/QuickStartGuide.tsx', penanda: ['setActiveCodeTab(tab)'], atribut: 'aria-selected={' },
+  // B-1876: tab drawer Cloud kini tab sejati (tabpanel berganti).
+  { berkas: 'components/egress/CloudProvisionDrawer.tsx', penanda: ["setActiveTab('cloudflare')", "setActiveTab('deno')"], atribut: 'aria-selected={' },
   { berkas: 'components/providers/CredentialsTab.tsx', penanda: ["handleStrategyChange('round_robin')", "handleStrategyChange('priority')"] },
   { berkas: 'components/routing/CreateRuleDrawer.tsx', penanda: ["setMode('model_only')", "setMode('combo_routing')"] },
   { berkas: 'components/routing/EditRuleDrawer.tsx', penanda: ["setEditMode('model_only')", "setEditMode('combo_routing')"] },
   { berkas: 'components/settings/BackupTab.tsx', penanda: ["setExportFormat('sql.gz')", "setExportFormat('sql')"] },
   { berkas: 'components/providers/CreateProviderModal.tsx', penanda: ['pilihPreset(preset)', 'pilihPreset(null)'] },
-  // B-952 (Putaran #16): sub-tab autentikasi inline CredentialsTab —
-  // penanda memakai handler onClick penuh agar tidak mengenai
-  // pemanggilan setter yang sama di fungsi lain berkas itu.
-  { berkas: 'components/providers/CredentialsTab.tsx', penanda: ["onClick={() => setInlineAuthTab('apikey')}", "onClick={() => setInlineAuthTab('authlogin')}"] },
+  // B-952 → B-1878 (supersesi sadar): sub-tab autentikasi inline
+  // CredentialsTab kini tab sejati; penanda memakai handler onClick
+  // penuh agar tidak mengenai pemanggilan setter yang sama.
+  { berkas: 'components/providers/CredentialsTab.tsx', penanda: ["onClick={() => setInlineAuthTab('apikey')}", "onClick={() => setInlineAuthTab('authlogin')}"], atribut: 'aria-selected={' },
   // B-965 (Putaran #16): kelompok breakdown Observability.
   { berkas: 'pages/Observability.tsx', penanda: ['onClick={() => setBreakdownBy(b)}'] },
   // B-966 (Putaran #16): tombol sakelar Live Polling Requests.
@@ -52,14 +54,14 @@ const kelompok: Array<{ berkas: string; penanda: string[] }> = [
 ];
 
 describe('tombol sakelar 9 kelompok — aria-pressed per tombol (B-930; diperluas B-952/B-965/B-966)', () => {
-  for (const { berkas, penanda } of kelompok) {
-    it(`${berkas}: setiap tombol pilihan membawa aria-pressed`, () => {
+  for (const { berkas, penanda, atribut } of kelompok) {
+    it(`${berkas}: setiap tombol pilihan membawa ${atribut ?? 'aria-pressed={'}`, () => {
       const src = baca(berkas);
       for (const p of penanda) {
         const blok = blokTombol(src, p);
         expect(blok.length, `${berkas} :: ${p}`).toBeGreaterThan(0);
         for (const b of blok) {
-          expect(b, `${berkas} :: ${p}`).toContain('aria-pressed={');
+          expect(b, `${berkas} :: ${p}`).toContain(atribut ?? 'aria-pressed={');
         }
       }
     });

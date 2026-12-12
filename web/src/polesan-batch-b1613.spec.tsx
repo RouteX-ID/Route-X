@@ -882,7 +882,7 @@ describe('B-1613 Budgets — judul toast validasi handler halaman', () => {
 describe('B-1613 Settings — judul toast validasi parameter & cadangan', () => {
   const bukaTabLanjutan = async () => {
     render(<QueryClientProvider client={new QueryClient()}><Settings /></QueryClientProvider>);
-    fireEvent.click(await screen.findByRole('button', { name: /Pengaturan Lanjutan/ }));
+    fireEvent.click(await screen.findByRole('tab', { name: /Pengaturan Lanjutan/ }));
   };
 
   it('simpan baris dicadangkan → judul "Parameter Dicadangkan"', async () => {
@@ -954,7 +954,7 @@ describe('B-1613 Settings — judul toast validasi parameter & cadangan', () => 
 
   it('berkas cadangan bukan .sql/.sql.gz → judul "Berkas Cadangan Tidak Valid"', async () => {
     render(<QueryClientProvider client={new QueryClient()}><Settings /></QueryClientProvider>);
-    fireEvent.click(await screen.findByRole('button', { name: /Cadangan & Pemulihan/ }));
+    fireEvent.click(await screen.findByRole('tab', { name: /Cadangan & Pemulihan/ }));
 
     const input = document.getElementById('restore-file-input') as HTMLInputElement;
     const berkas = new File(['isi'], 'cadangan.txt', { type: 'text/plain' });
@@ -968,7 +968,7 @@ describe('B-1613 Settings — judul toast validasi parameter & cadangan', () => 
 
   it('berkas cadangan melebihi 50 MB → judul "Berkas Cadangan Tidak Valid"', async () => {
     render(<QueryClientProvider client={new QueryClient()}><Settings /></QueryClientProvider>);
-    fireEvent.click(await screen.findByRole('button', { name: /Cadangan & Pemulihan/ }));
+    fireEvent.click(await screen.findByRole('tab', { name: /Cadangan & Pemulihan/ }));
 
     const input = document.getElementById('restore-file-input') as HTMLInputElement;
     const berkas = new File(['isi'], 'cadangan.sql', { type: 'application/sql' });

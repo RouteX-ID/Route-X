@@ -655,12 +655,14 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
 
           {/* Mode Switcher Tabs: Hanya untuk Provider Resmi NON-Antigravity */}
           {!isAntigravity && !isCustomProvider && (
-            <div className="flex border-b border-border/60 gap-3 text-xs">
-              {/* B-952: keadaan sub-tab terumumkan lewat aria-pressed
-                  (pola pemilih strategi di berkas ini), bukan warna saja. */}
+            <div role="tablist" aria-label="Metode autentikasi kredensial" className="flex border-b border-border/60 gap-3 text-xs">
+              {/* B-1878 (supersesi sadar B-952): sub-tab ini tab sejati
+                  (panel berganti), jadi pola tablist baku repo —
+                  role=tab + aria-selected + tabpanel terhubung —
+                  menggantikan aria-pressed keputusan B-952. */}
               <button
                 type="button"
-                aria-pressed={inlineAuthTab === 'apikey'}
+                role="tab" id="cred-tab-apikey" aria-controls="cred-tabpanel-apikey" aria-selected={inlineAuthTab === 'apikey'}
                 onClick={() => setInlineAuthTab('apikey')}
                 // B-1727 (ronde 1 Neon, UI #4): sub-tab desktop 30px,
                 // bukan 28px (tab lokal di dalam drawer ≥ 30px).
@@ -674,7 +676,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
               </button>
               <button
                 type="button"
-                aria-pressed={inlineAuthTab === 'authlogin'}
+                role="tab" id="cred-tab-authlogin" aria-controls="cred-tabpanel-authlogin" aria-selected={inlineAuthTab === 'authlogin'}
                 onClick={() => setInlineAuthTab('authlogin')}
                 // B-1727 (ronde 1 Neon, UI #4): sama seperti sub-tab di
                 // atas — lantai desktop 30px.
@@ -702,7 +704,18 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
             </div>
           )}
 
-          <form noValidate onSubmit={handleCreateKey} className="space-y-2.5 text-xs">
+          <form
+            noValidate
+            onSubmit={handleCreateKey}
+            {...(!isAntigravity && !isCustomProvider
+              ? {
+                  role: 'tabpanel' as const,
+                  id: `cred-tabpanel-${inlineAuthTab}`,
+                  'aria-labelledby': `cred-tab-${inlineAuthTab}`,
+                }
+              : {})}
+            className="space-y-2.5 text-xs"
+          >
             {!isAntigravity && (
               <div>
                 {/* B-1024: penanda wajib semu dicabut — label memang

@@ -244,12 +244,12 @@ describe('CredentialsTab — penanda label kredensial jujur (B-1024)', () => {
   });
 });
 
-// B-952 (Putaran #16): sub-tab autentikasi inline (API key / auth
-// login) adalah kelompok pilihan — keadaan aktif wajib terumumkan
-// lewat aria-pressed (keputusan induk: aria-pressed pola berkas yang
-// sama di pemilih strategi, BUKAN role=tab).
-describe('CredentialsTab — aria-pressed sub-tab autentikasi inline (B-952)', () => {
-  it('sub-tab aktif ber-aria-pressed true, yang lain false, dan berganti saat diklik', () => {
+// B-952 → B-1878 (supersesi sadar): sub-tab autentikasi inline
+// (API key / auth login) adalah tab sejati (panel berganti), jadi
+// pola tablist baku repo menggantikan aria-pressed B-952:
+// role=tab + aria-selected + tabpanel terhubung.
+describe('CredentialsTab — tablist sub-tab autentikasi inline (B-1878)', () => {
+  it('sub-tab aktif ber-aria-selected true, yang lain false, dan berganti saat diklik', () => {
     render(
       <CredentialsTab
         selectedProvider={PROVIDER}
@@ -266,13 +266,13 @@ describe('CredentialsTab — aria-pressed sub-tab autentikasi inline (B-952)', (
       />,
     );
     fireEvent.click(screen.getByRole('button', { name: /Tambah Kunci API Pertama/ }));
-    const tabApiKey = screen.getByRole('button', { name: /Masukkan Kunci API Manual/ });
-    const tabAuthLogin = screen.getByRole('button', { name: /Masuk OAuth \/ Salin Redirect URL/ });
-    expect(tabApiKey).toHaveAttribute('aria-pressed', 'true');
-    expect(tabAuthLogin).toHaveAttribute('aria-pressed', 'false');
+    const tabApiKey = screen.getByRole('tab', { name: /Masukkan Kunci API Manual/ });
+    const tabAuthLogin = screen.getByRole('tab', { name: /Masuk OAuth \/ Salin Redirect URL/ });
+    expect(tabApiKey).toHaveAttribute('aria-selected', 'true');
+    expect(tabAuthLogin).toHaveAttribute('aria-selected', 'false');
     fireEvent.click(tabAuthLogin);
-    expect(tabAuthLogin).toHaveAttribute('aria-pressed', 'true');
-    expect(tabApiKey).toHaveAttribute('aria-pressed', 'false');
+    expect(tabAuthLogin).toHaveAttribute('aria-selected', 'true');
+    expect(tabApiKey).toHaveAttribute('aria-selected', 'false');
   });
 });
 

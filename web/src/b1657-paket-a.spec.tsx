@@ -45,7 +45,7 @@ describe('B-1657 — contoh kode memakai origin aktif', () => {
     );
     const asal = window.location.origin;
     for (const tab of ['Python SDK', 'TypeScript', 'Variabel Shell', 'cURL']) {
-      fireEvent.click(screen.getByRole('button', { name: tab }));
+      fireEvent.click(screen.getByRole('tab', { name: tab }));
       const pre = document.querySelector('pre');
       if (!pre) throw new Error('blok kode tidak ditemukan');
       expect(pre.textContent).toContain(asal);
