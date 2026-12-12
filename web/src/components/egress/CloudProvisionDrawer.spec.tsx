@@ -83,7 +83,7 @@ describe('CloudProvisionDrawer — banner galat terhubung ke field (B-840)', () 
 
   it('tab Deno: token kosong dirujuk field deno-token', () => {
     renderDrawer();
-    fireEvent.click(screen.getByRole('button', { name: /Deno Deploy Relay/ }));
+    fireEvent.click(screen.getByRole('tab', { name: /Deno Deploy Relay/ }));
     fireEvent.submit(formAktif());
     const alert = screen.getByRole('alert');
     expect(alert).toHaveTextContent('Deno Deploy Access Token wajib diisi.');
@@ -125,7 +125,7 @@ describe('CloudProvisionDrawer — validasi rancangan tampil pada jalur klik sun
 
   it('Deno: formulir ber-noValidate; klik submit kosong menampilkan pesan rancangan', () => {
     renderDrawer();
-    fireEvent.click(screen.getByRole('button', { name: /Deno Deploy Relay/ }));
+    fireEvent.click(screen.getByRole('tab', { name: /Deno Deploy Relay/ }));
     expect(formAktif().noValidate).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: /Sebarkan & Hubungkan Deno Otomatis/ }));
     const alert = screen.getByRole('alert');
@@ -212,7 +212,7 @@ describe('CloudProvisionDrawer — sakelar mata bernama aksesibel (B-857)', () =
 
   it('token Deno: tombol bernama dinamis dan ikon aria-hidden', () => {
     renderDrawer();
-    fireEvent.click(screen.getByRole('button', { name: /Deno Deploy Relay/ }));
+    fireEvent.click(screen.getByRole('tab', { name: /Deno Deploy Relay/ }));
     const tombol = screen.getByRole('button', { name: 'Tampilkan token Deno' });
     expect(tombol.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
     fireEvent.click(tombol);
@@ -241,3 +241,26 @@ describe('CloudProvisionDrawer — judul URL hasil bukan label ke <code> (B-940)
   });
 });
 
+
+// B-1876: tab drawer Cloud pola tablist baku repo — role=tab +
+// aria-selected berganti + tabpanel terhubung id timbal-balik.
+describe('CloudProvisionDrawer — tablist penyedia relay (B-1876)', () => {
+  it('kedua tab ber-role tab, aria-selected berganti, panel terhubung', () => {
+    renderDrawer();
+    const tabCf = screen.getByRole('tab', { name: /Cloudflare AI Gateway/ });
+    const tabDeno = screen.getByRole('tab', { name: /Deno Deploy Relay/ });
+    expect(screen.getByRole('tablist', { name: 'Penyedia Relay Cloud' })).toBeInTheDocument();
+    expect(tabCf).toHaveAttribute('aria-selected', 'true');
+    expect(tabDeno).toHaveAttribute('aria-selected', 'false');
+    expect(tabCf).toHaveAttribute('aria-controls', 'cloud-tabpanel-cloudflare');
+    const panelCf = screen.getByRole('tabpanel');
+    expect(panelCf).toHaveAttribute('id', 'cloud-tabpanel-cloudflare');
+    expect(panelCf).toHaveAttribute('aria-labelledby', 'cloud-tab-cloudflare');
+    fireEvent.click(tabDeno);
+    expect(tabDeno).toHaveAttribute('aria-selected', 'true');
+    expect(tabCf).toHaveAttribute('aria-selected', 'false');
+    const panelDeno = screen.getByRole('tabpanel');
+    expect(panelDeno).toHaveAttribute('id', 'cloud-tabpanel-deno');
+    expect(panelDeno).toHaveAttribute('aria-labelledby', 'cloud-tab-deno');
+  });
+});

@@ -333,12 +333,12 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
                 petunjuk apa pun bahwa baris ini bisa digeser
                 (scrollbar disembunyikan). */}
             <div className="relative">
-              <div className="flex items-center gap-2 overflow-x-auto p-0.5 rounded-md bg-bg-surface-1 border border-border scrollbar-none">
+              <div role="tablist" aria-label="Contoh kode integrasi" className="flex items-center gap-2 overflow-x-auto p-0.5 rounded-md bg-bg-surface-1 border border-border scrollbar-none">
                 {(Object.keys(CODE_SNIPPETS) as CodeTab[]).map((tab) => (
                   <button
                     key={tab}
                     type="button"
-                    aria-pressed={activeCodeTab === tab}
+                    role="tab" id={`quickstart-tab-${tab}`} aria-controls="quickstart-tabpanel" aria-selected={activeCodeTab === tab}
                     onClick={() => setActiveCodeTab(tab)}
                     className={`px-2 py-0.5 min-h-[28px] inline-flex items-center whitespace-nowrap shrink-0 text-xs font-mono rounded transition-colors cursor-pointer ${
                       activeCodeTab === tab
@@ -357,7 +357,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
             </div>
           </div>
 
-          <div className="relative rounded-md bg-bg-base border border-border overflow-hidden font-mono text-xs">
+          <div role="tabpanel" id="quickstart-tabpanel" aria-labelledby={`quickstart-tab-${activeCodeTab}`} className="relative rounded-md bg-bg-base border border-border overflow-hidden font-mono text-xs">
             <div className="flex items-center justify-between px-3 py-1.5 border-b border-border bg-bg-surface-1/60 text-[11px] text-text-secondary">
               <span>Integrasi {CODE_SNIPPETS[activeCodeTab].label}</span>
               <button

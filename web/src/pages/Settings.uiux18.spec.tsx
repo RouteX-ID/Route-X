@@ -100,7 +100,7 @@ const keTabBackup = async () => {
       ),
     ).toBeInTheDocument();
   });
-  fireEvent.click(screen.getByRole('button', { name: /Cadangan & Pemulihan/i }));
+  fireEvent.click(screen.getByRole('tab', { name: /Cadangan & Pemulihan/i }));
   await waitFor(() => {
     expect(screen.getByText('Pencadangan & Pemulihan Basis Data (SQL)')).toBeInTheDocument();
   });

@@ -111,7 +111,7 @@ describe('Settings — alur Reset Data (B-1676)', () => {
 
   it('reset operasional: modal → ketik RESET → API terpanggil → umpan balik menyebut cadangan', async () => {
     render(<QueryClientProvider client={new QueryClient()}><Settings /></QueryClientProvider>);
-    fireEvent.click(await screen.findByRole('button', { name: /Cadangan & Pemulihan/i }));
+    fireEvent.click(await screen.findByRole('tab', { name: /Cadangan & Pemulihan/i }));
     fireEvent.click(await screen.findByRole('button', { name: 'Reset Operasional…' }));
 
     const kolom = await screen.findByLabelText(/Ketik RESET untuk mengonfirmasi/);
@@ -136,7 +136,7 @@ describe('Settings — alur Reset Data (B-1676)', () => {
         }),
     );
     render(<QueryClientProvider client={new QueryClient()}><Settings /></QueryClientProvider>);
-    fireEvent.click(await screen.findByRole('button', { name: /Cadangan & Pemulihan/i }));
+    fireEvent.click(await screen.findByRole('tab', { name: /Cadangan & Pemulihan/i }));
     fireEvent.click(await screen.findByRole('button', { name: 'Reset Operasional…' }));
 
     const kolom = await screen.findByLabelText(/Ketik RESET untuk mengonfirmasi/);
@@ -167,7 +167,7 @@ describe('Settings — alur Reset Data (B-1676)', () => {
       counts: { providers: 4 },
     });
     render(<QueryClientProvider client={new QueryClient()}><Settings /></QueryClientProvider>);
-    fireEvent.click(await screen.findByRole('button', { name: /Cadangan & Pemulihan/i }));
+    fireEvent.click(await screen.findByRole('tab', { name: /Cadangan & Pemulihan/i }));
     fireEvent.click(await screen.findByRole('button', { name: 'Reset Pabrik…' }));
 
     const kolom = await screen.findByLabelText(/Ketik RESET untuk mengonfirmasi/);
@@ -189,7 +189,7 @@ describe('Settings — alur Reset Data (B-1676)', () => {
       peringatan: 'Data berhasil direset, tetapi cache respons gagal dikosongkan.',
     });
     render(<QueryClientProvider client={new QueryClient()}><Settings /></QueryClientProvider>);
-    fireEvent.click(await screen.findByRole('button', { name: /Cadangan & Pemulihan/i }));
+    fireEvent.click(await screen.findByRole('tab', { name: /Cadangan & Pemulihan/i }));
     fireEvent.click(await screen.findByRole('button', { name: 'Reset Operasional…' }));
 
     const kolom = await screen.findByLabelText(/Ketik RESET untuk mengonfirmasi/);
@@ -210,7 +210,7 @@ describe('Settings — alur Reset Data (B-1676)', () => {
   it('kegagalan API: umpan balik galat menetap di tab dan API tidak dipanggil ulang', async () => {
     vi.mocked(api.system.backup.resetData).mockRejectedValue(new Error('cadangan gagal ditulis'));
     render(<QueryClientProvider client={new QueryClient()}><Settings /></QueryClientProvider>);
-    fireEvent.click(await screen.findByRole('button', { name: /Cadangan & Pemulihan/i }));
+    fireEvent.click(await screen.findByRole('tab', { name: /Cadangan & Pemulihan/i }));
     fireEvent.click(await screen.findByRole('button', { name: 'Reset Operasional…' }));
 
     const kolom = await screen.findByLabelText(/Ketik RESET untuk mengonfirmasi/);

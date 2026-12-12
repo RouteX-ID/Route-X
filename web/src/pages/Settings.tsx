@@ -612,10 +612,10 @@ export const Settings: React.FC = () => {
       {/* Subnav Pengaturan — grid 2 kolom berpill di ponsel (B-1664),
           kolom kiri ala Linear di desktop */}
       <div className="lg:flex lg:gap-10 lg:items-start">
-      <div className="grid grid-cols-2 lg:flex lg:flex-col border-b lg:border-b-0 border-border/80 gap-2 pb-3 lg:pb-0 mb-6 lg:mb-0 lg:w-52 lg:shrink-0">
+      <div role="tablist" aria-label="Subnavigasi Pengaturan" className="grid grid-cols-2 lg:flex lg:flex-col border-b lg:border-b-0 border-border/80 gap-2 pb-3 lg:pb-0 mb-6 lg:mb-0 lg:w-52 lg:shrink-0">
         <button
           type="button"
-          aria-pressed={activeTab === 'domain'}
+          role="tab" id="settings-tab-domain" aria-controls="settings-tabpanel-domain" aria-selected={activeTab === 'domain'}
           onClick={() => pindahTabBerpenjaga('domain')}
           className={`min-h-[44px] lg:min-h-0 px-4 py-2.5 lg:px-3 lg:py-2 text-xs font-semibold rounded-lg lg:w-full transition-colors flex items-center gap-2 cursor-pointer text-left ${
             activeTab === 'domain'
@@ -628,7 +628,7 @@ export const Settings: React.FC = () => {
         </button>
         <button
           type="button"
-          aria-pressed={activeTab === 'cache'}
+          role="tab" id="settings-tab-cache" aria-controls="settings-tabpanel-cache" aria-selected={activeTab === 'cache'}
           onClick={() => pindahTabBerpenjaga('cache')}
           className={`min-h-[44px] lg:min-h-0 px-4 py-2.5 lg:px-3 lg:py-2 text-xs font-semibold rounded-lg lg:w-full transition-colors flex items-center gap-2 cursor-pointer text-left ${
             activeTab === 'cache'
@@ -641,7 +641,7 @@ export const Settings: React.FC = () => {
         </button>
         <button
           type="button"
-          aria-pressed={activeTab === 'backup'}
+          role="tab" id="settings-tab-backup" aria-controls="settings-tabpanel-backup" aria-selected={activeTab === 'backup'}
           onClick={() => pindahTabBerpenjaga('backup')}
           className={`min-h-[44px] lg:min-h-0 px-4 py-2.5 lg:px-3 lg:py-2 text-xs font-semibold rounded-lg lg:w-full transition-colors flex items-center gap-2 cursor-pointer text-left ${
             activeTab === 'backup'
@@ -654,7 +654,7 @@ export const Settings: React.FC = () => {
         </button>
         <button
           type="button"
-          aria-pressed={activeTab === 'advanced'}
+          role="tab" id="settings-tab-advanced" aria-controls="settings-tabpanel-advanced" aria-selected={activeTab === 'advanced'}
           onClick={() => pindahTabBerpenjaga('advanced')}
           className={`min-h-[44px] lg:min-h-0 px-4 py-2.5 lg:px-3 lg:py-2 text-xs font-semibold rounded-lg lg:w-full transition-colors flex items-center gap-2 cursor-pointer text-left ${
             activeTab === 'advanced'
@@ -670,6 +670,7 @@ export const Settings: React.FC = () => {
       <div className="flex-1 min-w-0">
       {/* 1. Pengaturan Domain & HTTPS Otomatis */}
       {activeTab === 'domain' && (
+        <div role="tabpanel" id="settings-tabpanel-domain" aria-labelledby="settings-tab-domain">
         <DomainTab
           domainConfig={domainConfig}
           inputDomain={inputDomain}
@@ -686,13 +687,19 @@ export const Settings: React.FC = () => {
           onSaveDomain={handleSaveDomain}
           onDeleteDomain={() => void handleDeleteDomain()}
         />
+        </div>
       )}
 
       {/* 2. Performa & Cache Respons (Fase 2 R3 — dipindah dari Diagnostics) */}
-      {activeTab === 'cache' && <CacheTab onKotorChange={setCacheKotor} />}
+      {activeTab === 'cache' && (
+        <div role="tabpanel" id="settings-tabpanel-cache" aria-labelledby="settings-tab-cache">
+          <CacheTab onKotorChange={setCacheKotor} />
+        </div>
+      )}
 
       {/* 3. Pencadangan & Pemulihan Basis Data (SQL Backup & Disaster Recovery) */}
       {activeTab === 'backup' && (
+        <div role="tabpanel" id="settings-tabpanel-backup" aria-labelledby="settings-tab-backup">
         <BackupTab
           backupStatus={backupStatus}
           isBackupLoading={isBackupLoading}
@@ -713,10 +720,12 @@ export const Settings: React.FC = () => {
             setIsResetModalOpen(true);
           }}
         />
+        </div>
       )}
 
       {/* 3. Runtime Parameters Section (Pengaturan Lanjutan) */}
       {activeTab === 'advanced' && (
+        <div role="tabpanel" id="settings-tabpanel-advanced" aria-labelledby="settings-tab-advanced">
         <AdvancedSettingsTab
           settings={settings}
           editValues={editValues}
@@ -735,6 +744,7 @@ export const Settings: React.FC = () => {
           onSaveSetting={(key) => void handleSave(key)}
           onDeleteSetting={(key) => void handleDeleteSetting(key)}
         />
+        </div>
       )}
 
       </div>

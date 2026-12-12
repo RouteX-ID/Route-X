@@ -572,7 +572,7 @@ describe('B-1072 — Settings: dua klik hapus parameter dalam satu batch', () =>
     const d = tangguh<Record<string, never>>();
     mockDeleteSetting.mockImplementation(() => d.promise);
     renderDenganQuery(<Settings />);
-    fireEvent.click(await screen.findByRole('button', { name: /Pengaturan Lanjutan/ }));
+    fireEvent.click(await screen.findByRole('tab', { name: /Pengaturan Lanjutan/ }));
     const tombol = await screen.findByRole('button', { name: 'Hapus' });
     klikHapusGandaSatuBatch(tombol);
     await waitFor(() => expect(mockDeleteSetting).toHaveBeenCalled());

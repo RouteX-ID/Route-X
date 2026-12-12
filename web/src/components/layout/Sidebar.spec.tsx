@@ -128,7 +128,8 @@ describe('Sidebar Component — Obsidian Glass SOTA 2026', () => {
   // B-817 dulu memberi drawer navigasi mobile jalur tutup Escape
   // seperti drawer lain. B-1522 (keputusan Arpay 18 Nov 2026)
   // membuang jalur itu — fitur Escape dihilangkan dari seluruh
-  // aplikasi (satu-satunya pengecualian: Select menutup dropdown-nya sendiri, B-1775); yang dikunci kini adalah Escape TIDAK menutup drawer
+  // aplikasi (satu-satunya pengecualian: Select menutup dropdown/sheet-nya sendiri, B-1775); yang
+  // dikunci kini adalah Escape TIDAK menutup drawer
   // navigasi (pendaftaran tumpukan overlay-nya tetap berjalan).
   it('B-1522: Escape TIDAK menutup drawer navigasi mobile yang terbuka', async () => {
     const handleSetMobile = vi.fn();

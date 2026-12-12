@@ -5,7 +5,8 @@ import { Tooltip } from './Tooltip';
 // B-829 dulu mengunci gelembung tooltip dapat disingkirkan dengan
 // Escape (WCAG 1.4.13 dismissable). B-1522 (keputusan Arpay 18 Nov
 // 2026) MEMBALIK perilaku itu: fitur Escape dihilangkan dari seluruh
-// aplikasi (satu-satunya pengecualian: Select menutup dropdown-nya sendiri, B-1775), pendengar Escape Tooltip dibuang — gelembung kini hanya
+// aplikasi (satu-satunya pengecualian: Select menutup dropdown/sheet-nya sendiri, B-1775),
+// pendengar Escape Tooltip dibuang — gelembung kini hanya
 // hilang lewat mouse-leave/blur, dan Escape tidak berpengaruh apa pun
 // (sekaligus tidak pernah ditelan: tooltip tidak memasang pendengar
 // keyboard sama sekali).

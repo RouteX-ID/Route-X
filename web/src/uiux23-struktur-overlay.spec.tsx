@@ -283,7 +283,7 @@ describe('B-1188 — pindah tab Pengaturan menjaga draf TTL CacheTab', () => {
   async function bukaTabCacheDanKotoriTtl() {
     render(<QueryClientProvider client={new QueryClient()}><Settings /></QueryClientProvider>);
     // Tab awal 'domain' — pindah ke cache dan tunggu statistik termuat.
-    fireEvent.click(screen.getByRole('button', { name: /Performa & Cache/ }));
+    fireEvent.click(screen.getByRole('tab', { name: /Performa & Cache/ }));
     // Neon ronde 1 PR #75: key={muatRev} me-remount InputBilangan saat
     // muat berhasil — pegang referensi input HANYA sesudah muat selesai.
     await screen.findByText('AKTIF');
@@ -299,7 +299,7 @@ describe('B-1188 — pindah tab Pengaturan menjaga draf TTL CacheTab', () => {
   it('TTL kotor + pindah tab: konfirmasi tampil; bila disetujui, tab berpindah', async () => {
     await bukaTabCacheDanKotoriTtl();
 
-    fireEvent.click(screen.getByRole('button', { name: /Domain & HTTPS/ }));
+    fireEvent.click(screen.getByRole('tab', { name: /Domain & HTTPS/ }));
 
     await waitFor(() => {
       expect(mockConfirmModal).toHaveBeenCalledTimes(1);
@@ -317,7 +317,7 @@ describe('B-1188 — pindah tab Pengaturan menjaga draf TTL CacheTab', () => {
     mockConfirmModal.mockResolvedValue(false);
     await bukaTabCacheDanKotoriTtl();
 
-    fireEvent.click(screen.getByRole('button', { name: /Domain & HTTPS/ }));
+    fireEvent.click(screen.getByRole('tab', { name: /Domain & HTTPS/ }));
 
     await waitFor(() => {
       expect(mockConfirmModal).toHaveBeenCalledTimes(1);
@@ -331,10 +331,10 @@ describe('B-1188 — pindah tab Pengaturan menjaga draf TTL CacheTab', () => {
 
   it('TTL bersih + pindah tab: tanpa konfirmasi, tab langsung berpindah', async () => {
     render(<QueryClientProvider client={new QueryClient()}><Settings /></QueryClientProvider>);
-    fireEvent.click(screen.getByRole('button', { name: /Performa & Cache/ }));
+    fireEvent.click(screen.getByRole('tab', { name: /Performa & Cache/ }));
     await screen.findByLabelText('Durasi simpan cache dalam menit');
 
-    fireEvent.click(screen.getByRole('button', { name: /Domain & HTTPS/ }));
+    fireEvent.click(screen.getByRole('tab', { name: /Domain & HTTPS/ }));
 
     await waitFor(() => {
       expect(screen.getByText('Domain Publik & Otomatis HTTPS (SSL)')).toBeInTheDocument();

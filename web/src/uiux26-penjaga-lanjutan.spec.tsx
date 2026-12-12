@@ -182,7 +182,7 @@ async function bukaPengaturan() {
 }
 
 async function buatTtlKotor() {
-  fireEvent.click(screen.getByRole('button', { name: /Performa & Cache/i }));
+  fireEvent.click(screen.getByRole('tab', { name: /Performa & Cache/i }));
   await screen.findByText('Cache Respons Redis');
   const inputTtl = screen.getByLabelText('Durasi simpan cache dalam menit') as HTMLInputElement;
   // Tunggu muatan server: ttl_seconds 3600 → teks '60' (potret bersih).

@@ -1414,7 +1414,7 @@ export const Client: React.FC = () => {
               <div className="space-y-3">
                 <p className="text-[11px] text-text-muted">
                   Memakai kunci lama hanya lewat pilihan eksplisit di daftar ini. Kunci yang sedang
-                  dipakai konteks Server Host tidak dipilihkan diam-diam untuk Anda.
+                  dipakai pada Server Host tidak akan dipilihkan otomatis untuk Anda.
                 </p>
                 <div className="block space-y-1">
                   <label htmlFor={idPilihKunciLama} className="block text-xs text-text-muted">

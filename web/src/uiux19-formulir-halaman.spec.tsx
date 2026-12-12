@@ -239,7 +239,7 @@ const renderSettings = () =>
   );
 
 const keTabLanjutan = async () => {
-  fireEvent.click(await screen.findByRole('button', { name: /Pengaturan Lanjutan/ }));
+  fireEvent.click(await screen.findByRole('tab', { name: /Pengaturan Lanjutan/ }));
 };
 
 describe('B-1044 — Settings Domain: submit ganda = update sekali', () => {
@@ -247,7 +247,7 @@ describe('B-1044 — Settings Domain: submit ganda = update sekali', () => {
     const d = tangguh<DomainConfig>();
     mockDomainUpdate.mockImplementation(() => d.promise);
     const { container } = renderSettings();
-    const input = await screen.findByLabelText(/Domain Kustom|Nama Domain|Domain/);
+    const input = await screen.findByLabelText(/Nama Domain FQDN/);
     fireEvent.change(input, { target: { value: 'contoh.com' } });
     const form = container.querySelector('form')!;
     fireEvent.submit(form);

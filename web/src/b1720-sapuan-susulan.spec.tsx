@@ -343,8 +343,8 @@ describe('B-1727 (ronde 1 Neon): CTA keadaan kosong menginisialisasi form sepert
     );
     fireEvent.click(screen.getByRole('button', { name: 'Tambah Kunci API Pertama' }));
     expect(
-      screen.getByRole('button', { name: 'Masukkan Kunci API Manual' }),
-    ).toHaveAttribute('aria-pressed', 'true');
+      screen.getByRole('tab', { name: 'Masukkan Kunci API Manual' }),
+    ).toHaveAttribute('aria-selected', 'true');
     expect(
       (screen.getByLabelText('Label Kredensial') as HTMLInputElement).value,
     ).toBe('Kunci API Utama');
