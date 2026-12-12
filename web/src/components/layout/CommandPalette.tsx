@@ -92,7 +92,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   // sama seperti Drawer/Modal — pendaftaran ini yang membuat penjaga
   // palet di App (adaLapisanTerbuka) menolak membuka palet kedua di atas
   // lapisan yang sedang terbuka. (Peran tumpukan untuk Escape gugur oleh
-  // B-1522: fitur Escape dihilangkan dari seluruh aplikasi.)
+  // B-1522: fitur Escape dihilangkan dari seluruh aplikasi (satu-satunya pengecualian: Select menutup dropdown-nya sendiri, B-1775).)
   const penandaRef = useRef(buatPenandaOverlay());
   useEffect(() => {
     const penanda = penandaRef.current;
@@ -368,7 +368,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         }
       }
       // B-1522 (keputusan Arpay 18 Nov 2026): TIDAK ada cabang Escape —
-      // fitur Escape dihilangkan dari seluruh aplikasi; palet menutup
+      // fitur Escape dihilangkan dari seluruh aplikasi (satu-satunya pengecualian: Select menutup dropdown-nya sendiri, B-1775); palet menutup
       // lewat klik latar atau sakelar Ctrl/⌘+K di App. Navigasi panah
       // dan Enter di atas tidak berubah.
     };

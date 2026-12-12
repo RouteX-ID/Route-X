@@ -119,7 +119,7 @@ export const APIKeyScopeDrawer: React.FC<APIKeyScopeDrawerProps> = ({
               placeholder="Cari model atau penyedia AI…"
               value={scopeSearch}
               onChange={(e) => setScopeSearch(e.target.value)}
-              className="input-ringkas w-full bg-bg-surface-2 border border-border rounded-nav pl-9 pr-3 py-2 text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
+              className="input-ringkas min-h-[34px] w-full bg-bg-surface-2 border border-border rounded-nav pl-9 pr-3 py-2 text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
             />
           </div>
           <div className="flex items-center gap-2">

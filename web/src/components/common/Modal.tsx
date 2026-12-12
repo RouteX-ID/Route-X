@@ -68,7 +68,8 @@ export const Modal: React.FC<ModalProps> = ({
   // keluar→masuk. Pendaftaran lapisan kini dikunci saat lapisan
   // dibuka dan stabil terhadap render ulang.
   // B-1522 (keputusan Arpay 18 Nov 2026): fitur Escape DIHILANGKAN
-  // dari seluruh aplikasi — modal tidak lagi memasang penangkap
+  // dari seluruh aplikasi (satu-satunya pengecualian: Select menutup dropdown-nya sendiri, B-1775) — modal
+  // tidak lagi memasang penangkap
   // keydown apa pun; penutupan hanya lewat tombol X dan klik latar.
   useEffect(() => {
     if (!isOpen) return;
@@ -151,7 +152,7 @@ export const Modal: React.FC<ModalProps> = ({
                 prop closeTooltip B-818 — prop itu ikut dibuang karena
                 satu-satunya pemakainya adalah tooltip ini) — janji
                 "(Esc)" sudah tidak berlaku karena fitur Escape
-                dihilangkan dari seluruh aplikasi. Tombol X berdiri
+                dihilangkan dari seluruh aplikasi (satu-satunya pengecualian: Select menutup dropdown-nya sendiri, B-1775). Tombol X berdiri
                 sendiri; aria-label dipertahankan. */}
             <button
               type="button"

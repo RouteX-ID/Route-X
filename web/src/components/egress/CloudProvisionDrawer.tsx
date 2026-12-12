@@ -314,12 +314,12 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
           )}
 
           {/* Tab Selector */}
-          <div className="flex border-b border-border gap-2">
+          <div className="flex border-b border-border gap-1 sm:gap-2 overflow-x-auto">
             <button
               type="button"
               aria-pressed={activeTab === 'cloudflare'}
               onClick={() => { setActiveTab('cloudflare'); setGalat(null); }}
-              className={`py-2 px-3 min-h-[44px] sm:min-h-[38px] text-xs font-semibold flex items-center gap-2 border-b-2 transition-colors ${
+              className={`py-2 px-2 sm:px-3 min-h-[44px] sm:min-h-[38px] text-xs font-semibold flex items-center gap-1.5 sm:gap-2 border-b-2 shrink-0 whitespace-nowrap transition-colors ${
                 activeTab === 'cloudflare'
                   ? 'border-accent text-text-primary'
                   : 'border-transparent text-text-muted hover:text-white'
@@ -327,7 +327,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
             >
               <Cloud className="w-4 h-4 text-amber-400" />
               <span>Cloudflare AI Gateway</span>
-              <span className="text-[11px] font-normal px-1.5 py-0.5 bg-emerald-500/20 text-emerald-300 rounded">
+              <span className="hidden sm:inline-block text-[11px] font-normal px-1.5 py-0.5 bg-emerald-500/20 text-emerald-300 rounded">
                 Rekomendasi
               </span>
             </button>
@@ -335,14 +335,14 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
               type="button"
               aria-pressed={activeTab === 'deno'}
               onClick={() => { setActiveTab('deno'); setGalat(null); }}
-              className={`py-2 px-3 min-h-[44px] sm:min-h-[38px] text-xs font-semibold flex items-center gap-2 border-b-2 transition-colors ${
+              className={`py-2 px-2 sm:px-3 min-h-[44px] sm:min-h-[38px] text-xs font-semibold flex items-center gap-1.5 sm:gap-2 border-b-2 shrink-0 whitespace-nowrap transition-colors ${
                 activeTab === 'deno'
                   ? 'border-accent text-text-primary'
                   : 'border-transparent text-text-muted hover:text-white'
               }`}
             >
               <span>Deno Deploy Relay</span>
-              <span className="text-[11px] font-normal px-1.5 py-0.5 bg-accent/20 text-status-info rounded">
+              <span className="hidden sm:inline-block text-[11px] font-normal px-1.5 py-0.5 bg-accent/20 text-status-info rounded">
                 Streaming V8
               </span>
             </button>
@@ -406,7 +406,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
                     href="https://dash.cloudflare.com/profile/api-tokens"
                     target="_blank"
                     rel="noreferrer"
-                    className="text-[11px] text-accent-text hover:underline flex items-center gap-1 min-h-[28px] px-1 -my-1"
+                    className="text-[11px] text-accent-text hover:underline flex items-center gap-1 min-h-[44px] sm:min-h-[28px] px-1 sm:-my-1"
                   >
                     <span>Buat Token di Cloudflare</span>
                     <ExternalLink className="w-3 h-3" />
@@ -523,7 +523,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
                     href="https://dash.deno.com/account#access-tokens"
                     target="_blank"
                     rel="noreferrer"
-                    className="text-[11px] text-accent-text hover:underline flex items-center gap-1 min-h-[28px] px-1 -my-1"
+                    className="text-[11px] text-accent-text hover:underline flex items-center gap-1 min-h-[44px] sm:min-h-[28px] px-1 sm:-my-1"
                   >
                     <span>Dapatkan Token Deno</span>
                     <ExternalLink className="w-3 h-3" />

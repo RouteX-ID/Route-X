@@ -1662,7 +1662,7 @@ export const Client: React.FC = () => {
                   setSearchQuery(e.target.value);
                   setJumlahTampil(25);
                 }}
-                className="input-ringkas w-full bg-bg-surface-2 border border-border rounded-nav pl-9 pr-3 py-2 text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
+                className="input-ringkas min-h-[34px] w-full bg-bg-surface-2 border border-border rounded-nav pl-9 pr-3 py-2 text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
               />
             </div>
             <div className="text-xs text-text-muted">
