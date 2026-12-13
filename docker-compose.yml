@@ -117,7 +117,7 @@ services:
       - routex-network
 
   redis:
-    image: redis:7-alpine
+    image: redis:8.2-alpine
     container_name: routex-redis
     restart: unless-stopped
     volumes:
