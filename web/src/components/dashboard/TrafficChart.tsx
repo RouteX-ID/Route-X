@@ -209,7 +209,7 @@ export const TrafficChart: React.FC<TrafficChartProps> = ({
         <div
           role="group"
           aria-label="Pilih jenis metrik dan rentang waktu grafik"
-          className="flex flex-col items-start gap-2 @[510px]:flex-row @[510px]:items-center max-w-full bg-bg-surface-1 p-0.5 rounded-md border border-border text-[11px] font-mono"
+          className="flex flex-col items-start gap-2 @[510px]:flex-row @[510px]:items-center max-w-full bg-bg-surface-2/50 p-0.5 rounded-md border border-border/60 text-[11px] font-mono"
         >
           {/* Metric switcher */}
           <div className="flex items-center gap-2">

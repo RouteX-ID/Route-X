@@ -158,7 +158,7 @@ export const AuditLogs: React.FC = () => {
         <div
           role="group"
           aria-label="Pilih rentang waktu log audit"
-          className="flex items-center gap-2 overflow-x-auto max-w-full bg-bg-surface-1 p-0.5 rounded-md border border-border text-[11px] font-mono scrollbar-none self-start"
+          className="flex items-center gap-2 overflow-x-auto max-w-full bg-bg-surface-2/50 p-0.5 rounded-md border border-border/60 text-[11px] font-mono scrollbar-none self-start"
         >
           {PILIHAN_JENDELA.map((p) => (
             <button

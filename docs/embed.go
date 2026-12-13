@@ -128,7 +128,7 @@ const scalarHTML = `<!doctype html>
     <script
       id="api-reference"
       data-url="/docs/openapi.yaml"
-      data-configuration='{"theme":"none","darkMode":true,"layout":"modern","hideModels":false,"showSidebar":true}'>
+      data-configuration='{"theme":"none","darkMode":true,"layout":"modern","hideModels":false,"showSidebar":true,"withDefaultFonts":false}'>
     </script>
     <script src="/docs/scalar.standalone.js"></script>
     <noscript>

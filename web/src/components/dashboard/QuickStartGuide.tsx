@@ -333,7 +333,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
                 petunjuk apa pun bahwa baris ini bisa digeser
                 (scrollbar disembunyikan). */}
             <div className="relative">
-              <div role="tablist" aria-label="Contoh kode integrasi" className="flex items-center gap-2 overflow-x-auto p-0.5 rounded-md bg-bg-surface-1 border border-border scrollbar-none">
+              <div role="tablist" aria-label="Contoh kode integrasi" className="flex items-center gap-2 overflow-x-auto p-0.5 rounded-md bg-bg-surface-2/50 border border-border/60 scrollbar-none">
                 {(Object.keys(CODE_SNIPPETS) as CodeTab[]).map((tab) => (
                   <button
                     key={tab}

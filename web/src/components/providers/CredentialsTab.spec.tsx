@@ -273,6 +273,11 @@ describe('CredentialsTab — tablist sub-tab autentikasi inline (B-1878)', () =>
     fireEvent.click(tabAuthLogin);
     expect(tabAuthLogin).toHaveAttribute('aria-selected', 'true');
     expect(tabApiKey).toHaveAttribute('aria-selected', 'false');
+    // B-1879: pasangan aria-controls tab ↔ role=tabpanel terkunci.
+    expect(tabAuthLogin).toHaveAttribute('aria-controls', 'cred-tabpanel-authlogin');
+    const panel = screen.getByRole('tabpanel');
+    expect(panel).toHaveAttribute('id', 'cred-tabpanel-authlogin');
+    expect(panel).toHaveAttribute('aria-labelledby', 'cred-tab-authlogin');
   });
 });
 
