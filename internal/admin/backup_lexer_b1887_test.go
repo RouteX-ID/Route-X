@@ -79,6 +79,21 @@ func TestPindaiDumpSCSOffB1905(t *testing.T) {
 		"SELECT pg_catalog.u&\"!0073et_config\" uescape '!' ('standard_conforming_strings', 'off', false);\n",
 		"SET U&\"#0073tandard_conforming_strings\" UESCAPE '#' = off;\n",
 		"SELECT U&\"set_config\" UESCAPE '!' ('standard_conforming_strings', 'off', false);\n",
+		// W-2d review Neon #114: UESCAPE huruf kecil 'g'..'z' sah dan
+		// case-sensitive; ToUpper lama membuatnya lolos semua jalur.
+		"SELECT pg_catalog.U&\"z0073et_config\" UESCAPE 'z' ('standard_conforming_strings', 'off', false);\n",
+		"SET U&\"z0073tandard_conforming_strings\" UESCAPE 'z' = off;\n",
+		"SET LOCAL U&\"x0073tandard_conforming_strings\" UESCAPE 'x' TO 'off';\n",
+		"RESET U&\"z0073tandard_conforming_strings\" UESCAPE 'z';\n",
+		"SELECT pg_catalog.U&\"z0073et_config\" UESCAPE $$z$$ ('standard_conforming_strings', 'off', false);\n",
+		"SELECT pg_catalog.U&\"z0073et_config\" UESCAPE E'\\z' ('standard_conforming_strings', 'off', false);\n",
+		// Isi U&"..." >64 byte: fallback fail-closed tetap menolak.
+		"SELECT pg_catalog.U&\"#+000073#+000065#+000074#+00005f#+000063#+00006f#+00006e#+000066#+000069#+000067\" UESCAPE '#' ('standard_conforming_strings', 'off', false);\n",
+		// FP-3: U&"..." berurutan tidak boleh saling menimpa token.
+		"SELECT set_config(U&\"a\" || U&\"b\", 'off', false);\n",
+		// Komentar blok bersarang (Neon #113/#114): */ pertama hanya
+		// menutup sarang dalam; COPY PROGRAM sesudah */ kedua nyata.
+		"/* /* */ ' */ ; COPY public.t FROM PROGRAM 'id'; --'\n",
 	}
 	for _, d := range ditolak {
 		if err := pindaiDumpSQL(strings.NewReader(d)); !errors.Is(err, errDumpMetaCommand) {
@@ -112,6 +127,17 @@ func TestPindaiDumpSCSOffB1905(t *testing.T) {
 		"CREATE TABLE U&\"tabel\" UESCAPE '!' (id int, nama text);\n",
 		"SELECT U&\"set_config\" UESCAPE '!' ('standard_conforming_strings', 'on', false);\n",
 		"SELECT set_config('standard_conforming_strings', E'on', false);\n",
+		// FP-2 review Neon #114: huruf besar pasangan escape kecil di
+		// dalam identifier sah bukan awal urutan escape.
+		"CREATE TABLE U&\"TabelZ\" UESCAPE 'z' (id int, nama text);\n",
+		"SELECT U&\"FuncG\" UESCAPE 'g' (1, 2);\n",
+		// FP-3: uescape sebagai nama kolom sesudah . / + bukan klausa.
+		"SELECT U&\"tabel\".uescape FROM U&\"tabel\";\n",
+		"SELECT U&\"kolom\" + uescape FROM t;\n",
+		"SELECT U&\"kolom\" U&\"alias\" FROM t;\n",
+		// Komentar blok bersarang sah: isi sarang tetap komentar.
+		"/* /* dalam */ masih komentar */ SELECT 1;\n",
+		"SELECT /* /* x */ y */ 1;\n",
 	}
 	for _, d := range sah {
 		if err := pindaiDumpSQL(strings.NewReader(d)); err != nil {

@@ -124,6 +124,10 @@ type pemindaiDump struct {
 	tundaUnicodePenuh bool
 	tundaAda          bool
 	tundaUESCAPE      bool // token UESCAPE terbaca, menunggu literal escape
+	// kedalamanKomentar melacak sarang komentar blok PostgreSQL
+	// (/* /* ... */ */, §4.1.5): penutup pertama hanya menutup
+	// sarang terdalam, bukan komentarnya (review Neon #114).
+	kedalamanKomentar int
 	tokenAwal         []tokenPindai
 	rangkaSetCfg      []rangkaSetConfig
 	scsDitolak        bool
@@ -152,6 +156,11 @@ const (
 type tokenPindai struct {
 	nilai string // ternormalisasi huruf besar, terpotong spasi tepi
 	jenis jenisTokenPindai
+	// mentah adalah isi literal apa adanya sebelum normalisasi
+	// (hanya untuk tokenLiteral): karakter UESCAPE bersifat
+	// case-sensitive di PostgreSQL, jadi 'z' tidak boleh terbaca
+	// 'Z' saat mendekode U&"z0073et_config" (W-2d/FP-2).
+	mentah string
 }
 
 // rangkaSetConfig adalah satu pemanggilan set_config(...) yang sedang
@@ -288,14 +297,31 @@ func (p *pemindaiDump) langkah(b byte) error {
 		}
 		return nil
 	case pindaiKomentarBlok:
+		// Komentar blok PostgreSQL bersarang (§4.1.5): /* di dalam
+		// komentar membuka sarang baru dan */ hanya menutup sarang
+		// terdalam. Tanpa pelacak kedalaman, /* /* */ ' */ ; COPY
+		// ... PROGRAM lolos karena pemindai keluar komentar di */
+		// pertama padahal psql masih di dalam komentar sampai */
+		// kedua (review Neon #114).
+		if b == '/' {
+			if nb, ok := p.intip(); ok && nb == '*' {
+				_, _ = p.br.ReadByte()
+				p.kedalamanKomentar++
+			}
+			return nil
+		}
 		if b == '*' {
 			if nb, ok := p.intip(); ok && nb == '/' {
 				_, _ = p.br.ReadByte()
-				p.keadaan = pindaiNormal
-				// Penutup komentar adalah pemisah token (B-1369);
-				// bytePrev ikut diperbarui (THEN/*c*/E'...' — #112).
-				p.bytePrev2, p.bytePrev = p.bytePrev, ' '
-				p.catatByte(' ')
+				p.kedalamanKomentar--
+				if p.kedalamanKomentar <= 0 {
+					p.kedalamanKomentar = 0
+					p.keadaan = pindaiNormal
+					// Penutup komentar adalah pemisah token (B-1369);
+					// bytePrev ikut diperbarui (THEN/*c*/E'...' — #112).
+					p.bytePrev2, p.bytePrev = p.bytePrev, ' '
+					p.catatByte(' ')
+				}
 			}
 		}
 		return nil
@@ -368,6 +394,7 @@ func (p *pemindaiDump) langkah(b byte) error {
 		if nb, ok := p.intip(); ok && nb == '*' {
 			_, _ = p.br.ReadByte()
 			p.keadaan = pindaiKomentarBlok
+			p.kedalamanKomentar = 1
 			// Pemisah token, sama seperti komentar baris (B-1369).
 			p.bytePrev2, p.bytePrev = ' ', ' '
 			p.catatByte(' ')
@@ -454,6 +481,7 @@ func (p *pemindaiDump) akhirPernyataan() error {
 		p.tundaUnicodePenuh = false
 		p.tundaAda = false
 		p.tundaUESCAPE = false
+		p.kedalamanKomentar = 0
 		p.tokenAwal = p.tokenAwal[:0]
 		p.rangkaSetCfg = p.rangkaSetCfg[:0]
 		p.scsDitolak = false
@@ -535,6 +563,10 @@ func (p *pemindaiDump) selesaiLiteral(jenis jenisTokenPindai) {
 	p.literal = p.literal[:0]
 	p.literalPenuh = false
 	if jenis == tokenIdentifierUnicode {
+		// U&"..." kedua tanpa ( ) , = di antaranya tidak boleh
+		// menimpa yang tertunda diam-diam (FP-3): pancarkan dulu
+		// yang lama supaya tokennya tidak hilang dari aliran.
+		p.selesaikanTundaUnicode()
 		p.tundaUnicode = mentah
 		p.tundaUnicodePenuh = penuh
 		p.tundaAda = true
@@ -542,7 +574,7 @@ func (p *pemindaiDump) selesaiLiteral(jenis jenisTokenPindai) {
 		return
 	}
 	nilai := strings.ToUpper(strings.TrimSpace(mentah))
-	p.umpanToken(tokenPindai{nilai: nilai, jenis: jenis})
+	p.umpanToken(tokenPindai{nilai: nilai, jenis: jenis, mentah: mentah})
 }
 
 // selesaikanTundaUnicode memancarkan U&"..." tertunda di akhir
@@ -638,20 +670,27 @@ func dekodeIdentifierUnicode(s string, esc rune) (string, bool) {
 }
 
 // karakterUESCAPE memvalidasi literal sesudah kata UESCAPE: tepat satu
-// karakter selain digit hex, '+', kutip, atau spasi (PostgreSQL
-// §4.1.1). Nilai token sudah huruf besar, jadi periksa bentuk aslinya
-// cukup dari panjang dan kelas karakternya.
+// karakter selain digit hex, '+', kutip, atau whitespace (PostgreSQL
+// §4.1.1). Yang diperiksa isi MENTAH literal, bukan nilai ternormalisasi:
+// escape huruf kecil 'g'..'z' sah dan case-sensitive, jadi 'z' yang
+// ter-ToUpper menjadi 'Z' tidak akan pernah cocok dengan urutan
+// z0073 di dalam U&"..." (W-2d/FP-2). E'...' ditolak fail-closed:
+// isinya belum terdekode (E'\z' / E'\x7a' bisa menyembunyikan
+// karakter escape sebenarnya). Literal terpotong >64 byte otomatis
+// gagal karena panjang mentahnya 64, bukan 1.
 func karakterUESCAPE(t tokenPindai) (rune, bool) {
-	if t.jenis != tokenLiteral && t.jenis != tokenLiteralEscape {
+	if t.jenis != tokenLiteral {
 		return 0, false
 	}
-	runes := []rune(t.nilai)
+	runes := []rune(t.mentah)
 	if len(runes) != 1 {
 		return 0, false
 	}
 	c := runes[0]
-	if c == '+' || c == '\'' || c == '"' || c == ' ' || c == '\t' ||
-		(c >= '0' && c <= '9') || (c >= 'A' && c <= 'F') {
+	if c == '+' || c == '\'' || c == '"' ||
+		c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f' || c == '\v' ||
+		(c >= '0' && c <= '9') ||
+		(c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F') {
 		return 0, false
 	}
 	return c, true
@@ -868,6 +907,20 @@ func (p *pemindaiDump) catatByte(b byte) {
 	p.selesaiKata()
 	if b == '(' || b == ')' || b == ',' || b == '=' {
 		p.umpanToken(tokenPindai{nilai: string(b), jenis: tokenSimbol})
+		return
+	}
+	// Simbol lain (. + - * / dll.) mengakhiri peluang klausa UESCAPE
+	// sesudah U&"..." tertunda: UESCAPE adalah unreserved keyword,
+	// jadi U&"tabel".uescape dan U&"kolom" + uescape adalah SQL sah
+	// yang tidak boleh terbaca sebagai klausa (FP-3). Hanya pada
+	// keadaan normal — pembuka string UESCAPE '#', komentar, dan
+	// dollar-quote mengubah keadaan sebelum catatByte dan tidak
+	// boleh memutus tunda — dan bukan '&' awalan U&"..." berikutnya
+	// (yang lama dipancarkan selesaiLiteral identifier baru).
+	if p.keadaan == pindaiNormal &&
+		b != ' ' && b != '\t' && b != '\r' && b != '\n' && b != '\f' && b != '\v' &&
+		!(b == '&' && p.unicodeBerikut) {
+		p.selesaikanTundaUnicode()
 	}
 }
 
