@@ -96,7 +96,7 @@ func jalankanDeploy(t *testing.T, envAwal string, envProses ...string) (string, 
 			t.Fatal(err)
 		}
 	}
-	stub("docker", "#!/bin/sh\necho \"DOCKER DOMAIN=${DOMAIN:-} $*\"\nexit 0\n")
+	stub("docker", "#!/bin/sh\necho \"DOCKER DOMAIN=${DOMAIN:-} PUBLIC_URL=${PUBLIC_URL:-} $*\"\nexit 0\n")
 	stub("curl", "#!/bin/sh\necho \"CURL $*\" >> curl.log\nexit 0\n")
 	stub("git", "#!/bin/sh\nexit 1\n")
 
@@ -120,7 +120,7 @@ func TestPR6DeployDomainPersistenB1890(t *testing.T) {
 	if !strings.Contains(envAkhir, "DOMAIN=gw.example.com") {
 		t.Errorf(".env akhir tanpa DOMAIN tersimpan:\n%s", envAkhir)
 	}
-	if !strings.Contains(keluar, "DOCKER DOMAIN=gw.example.com compose build") {
+	if !strings.Contains(keluar, "DOCKER DOMAIN=gw.example.com PUBLIC_URL=https://gw.example.com compose build") {
 		t.Errorf("compose tidak menerima DOMAIN efektif:\n%s", keluar)
 	}
 	if !strings.Contains(keluar, "CURL") || !strings.Contains(keluar, "gw.example.com:443:127.0.0.1") {
@@ -181,22 +181,78 @@ func TestPR6DeployDomainPersistenB1890(t *testing.T) {
 	// Nilai berkutip gaya Compose dan akhiran CRLF diterima selaras
 	// parser compose.
 	for nama, envAwal := range map[string]string{
-		"kutip ganda":   "PUBLIC_URL=\"https://gw.example.com\"\n",
-		"kutip tunggal": "PUBLIC_URL='https://gw.example.com'\n",
-		"domain kutip":  "DOMAIN=\"gw.example.com\"\nPUBLIC_URL=https://gw.example.com\n",
-		"crlf":          "PUBLIC_URL=https://gw.example.com\r\n",
-		"komentar":      "PUBLIC_URL=https://gw.example.com # host utama\n",
+		"kutip ganda":            "PUBLIC_URL=\"https://gw.example.com\"\n",
+		"kutip tunggal":          "PUBLIC_URL='https://gw.example.com'\n",
+		"domain kutip":           "DOMAIN=\"gw.example.com\"\nPUBLIC_URL=https://gw.example.com\n",
+		"crlf":                   "PUBLIC_URL=https://gw.example.com\r\n",
+		"komentar":               "PUBLIC_URL=https://gw.example.com # host utama\n",
+		"kutip+komentar":         "PUBLIC_URL=\"https://gw.example.com\" # gateway\n",
+		"kutip tunggal+komentar": "PUBLIC_URL='https://gw.example.com' # gateway\n",
+		"domain kutip+komentar":  "DOMAIN=\"gw.example.com\" # host\nPUBLIC_URL=https://gw.example.com\n",
+		"spasi sama-dengan":      "PUBLIC_URL = https://gw.example.com\n",
+		"spasi awal":             "  PUBLIC_URL=https://gw.example.com\n",
+		"export":                 "export PUBLIC_URL=https://gw.example.com\n",
 	} {
 		keluar, envAkhir, err = jalankanDeploy(t, envAwal)
 		if err != nil {
 			t.Errorf("%s: deploy gagal: %v\n%s", nama, err, keluar)
 			continue
 		}
-		if !strings.Contains(keluar, "DOCKER DOMAIN=gw.example.com compose build") {
+		if !strings.Contains(keluar, "DOCKER DOMAIN=gw.example.com PUBLIC_URL=https://gw.example.com compose build") {
 			t.Errorf("%s: DOMAIN efektif bukan gw.example.com:\n%s", nama, keluar)
 		}
 		if !strings.Contains(envAkhir, "DOMAIN=gw.example.com") {
 			t.Errorf("%s: .env akhir tanpa DOMAIN tersimpan:\n%s", nama, envAkhir)
+		}
+	}
+
+	// Penugasan berspasi diganti di tempat saat pindah domain: tidak
+	// ada baris lama/duplikat DOMAIN/PUBLIC_URL yang tertinggal.
+	keluar, envAkhir, err = jalankanDeploy(t,
+		"DOMAIN = old.example.com\nPUBLIC_URL = https://old.example.com\n",
+		"DOMAIN=new.example.com")
+	if err != nil {
+		t.Fatalf("pindah domain .env berspasi gagal: %v\n%s", err, keluar)
+	}
+	if strings.Contains(envAkhir, "old.example.com") ||
+		strings.Count(envAkhir, "DOMAIN=") != 1 ||
+		strings.Count(envAkhir, "PUBLIC_URL=") != 1 {
+		t.Errorf(".env berspasi meninggalkan duplikat:\n%s", envAkhir)
+	}
+	// Split-brain dengan DOMAIN berspasi tetap terdeteksi.
+	keluar, _, err = jalankanDeploy(t,
+		"DOMAIN = old.example.com\nPUBLIC_URL=https://new.example.com\n")
+	if err == nil || strings.Contains(keluar, "compose build") {
+		t.Errorf("split-brain DOMAIN berspasi tidak ditolak sebelum build: %v\n%s", err, keluar)
+	}
+
+	// PUBLIC_URL terwaris di environment proses mengalahkan .env pada
+	// Compose: pindah domain eksplisit mengekspor PUBLIC_URL selaras
+	// ke compose, bukan host lama terwaris.
+	keluar, _, err = jalankanDeploy(t,
+		"DOMAIN=old.example.com\nPUBLIC_URL=https://old.example.com\n",
+		"DOMAIN=new.example.com", "PUBLIC_URL=https://old.example.com")
+	if err != nil {
+		t.Fatalf("pindah domain dengan PUBLIC_URL terwaris gagal: %v\n%s", err, keluar)
+	}
+	if !strings.Contains(keluar, "DOCKER DOMAIN=new.example.com PUBLIC_URL=https://new.example.com compose build") {
+		t.Errorf("compose menerima PUBLIC_URL terwaris yang menyimpang:\n%s", keluar)
+	}
+	// Tanpa DOMAIN eksplisit, PUBLIC_URL proses yang beda host dari
+	// DOMAIN efektif ditolak sebelum build (redeploy + instalasi baru).
+	for nama, tc := range map[string]struct {
+		envAwal   string
+		envProses []string
+	}{
+		"redeploy":       {"DOMAIN=old.example.com\nPUBLIC_URL=https://old.example.com\n", []string{"PUBLIC_URL=https://new.example.com"}},
+		"instalasi baru": {"", []string{"PUBLIC_URL=https://gw.example.com"}},
+	} {
+		keluar, _, err = jalankanDeploy(t, tc.envAwal, tc.envProses...)
+		if err == nil || strings.Contains(keluar, "compose build") {
+			t.Errorf("%s: PUBLIC_URL proses split-brain tidak ditolak sebelum build: %v\n%s", nama, err, keluar)
+		}
+		if !strings.Contains(keluar, "environment proses") {
+			t.Errorf("%s: pesan tidak menyebut konflik environment proses:\n%s", nama, keluar)
 		}
 	}
 

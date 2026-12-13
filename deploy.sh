@@ -58,21 +58,23 @@ detect_host() {
 }
 
 # env_get membaca nilai terakhir KEY dari .env (kosong bila tidak ada),
-# selaras parser Docker Compose: akhiran CRLF dibuang, spasi tepi
-# dipangkas, pasangan kutip luar "..." / '...' yang serasi dikupas, dan
-# komentar inline pada nilai tanpa kutip dibuang. Tanpa ini .env valid
-# gaya Compose (PUBLIC_URL="https://...") ditolak sebagai DOMAIN tidak
-# sah padahal compose menerimanya.
+# selaras parser Docker Compose: spasi awal, prefiks export, dan spasi
+# sekitar "=" diterima; akhiran CRLF dibuang, spasi tepi dipangkas,
+# nilai berkutip "..." / '...' dikupas sampai kutip penutupnya (spasi +
+# komentar inline sesudahnya diabaikan), dan komentar inline pada nilai
+# tanpa kutip dibuang. Tanpa ini .env valid gaya Compose
+# (PUBLIC_URL = "https://..." # host) ditolak atau terlewat diam-diam
+# padahal compose menerimanya.
 env_get() {
     if [ -f .env ]; then
-        _nilai="$(grep "^$1=" .env 2>/dev/null | tail -n 1 | cut -d= -f2-)"
+        _nilai="$(grep -E "^[[:space:]]*(export[[:space:]]+)?$1[[:space:]]*=" .env 2>/dev/null | tail -n 1 | cut -d= -f2-)"
         _nilai="${_nilai%$'\r'}"
         # Pangkas spasi/tab tepi.
         _nilai="${_nilai#"${_nilai%%[![:space:]]*}"}"
         _nilai="${_nilai%"${_nilai##*[![:space:]]}"}"
         case "$_nilai" in
-            \"*\") _nilai="${_nilai#\"}"; _nilai="${_nilai%\"}" ;;
-            \'*\') _nilai="${_nilai#\'}"; _nilai="${_nilai%\'}" ;;
+            \"*) _nilai="${_nilai#\"}"; _nilai="${_nilai%%\"*}" ;;
+            \'*) _nilai="${_nilai#\'}"; _nilai="${_nilai%%\'*}" ;;
             *)
                 # Komentar inline nilai tanpa kutip: " #..." dibuang.
                 _nilai="${_nilai%%[[:space:]]#*}"
@@ -84,9 +86,11 @@ env_get() {
 }
 
 # set_env menulis/mengganti KEY=nilai di .env dan mengunci izin 600.
+# Pola baris yang sama dengan env_get agar penugasan berspasi/export
+# yang valid di Compose diganti di tempat, bukan diduplikasi.
 set_env() {
-    if grep -q "^$1=" .env 2>/dev/null; then
-        sed -i "s|^$1=.*|$1=$2|" .env
+    if grep -Eq "^[[:space:]]*(export[[:space:]]+)?$1[[:space:]]*=" .env 2>/dev/null; then
+        sed -i -E "s|^[[:space:]]*(export[[:space:]]+)?$1[[:space:]]*=.*|$1=$2|" .env
     else
         # .env tanpa newline penutup: tambahkan pemisah baris dulu agar
         # kunci baru tidak menempel dan mengorupsi nilai baris terakhir.
@@ -117,10 +121,21 @@ host_valid() {
 DOMAIN_EKSPLISIT="${DOMAIN:-${PUBLIC_URL_HOST:-}}"
 DOMAIN_DARI_ENV="$(env_get DOMAIN)"
 PUBLIC_URL_TERSIMPAN="$(env_get PUBLIC_URL)"
-HOST_PUBLIC_URL="${PUBLIC_URL_TERSIMPAN#https://}"
-HOST_PUBLIC_URL="${HOST_PUBLIC_URL#http://}"
-HOST_PUBLIC_URL="${HOST_PUBLIC_URL%%/*}"
-HOST_PUBLIC_URL="${HOST_PUBLIC_URL%%:*}"
+# host_dari_url mengekstrak host dari URL (skema/path/port dibuang).
+host_dari_url() {
+    _host="${1#https://}"
+    _host="${_host#http://}"
+    _host="${_host%%/*}"
+    _host="${_host%%:*}"
+    printf '%s' "$_host"
+}
+HOST_PUBLIC_URL="$(host_dari_url "$PUBLIC_URL_TERSIMPAN")"
+# PUBLIC_URL yang diekspor di environment proses mengalahkan .env pada
+# Docker Compose, jadi ia ikut diperiksa: tanpa DOMAIN eksplisit, host
+# yang berbeda dari DOMAIN efektif adalah split-brain senyap (Caddy
+# satu host, gateway host lain, probe sehat di host yang salah).
+PUBLIC_URL_PROSES="${PUBLIC_URL:-}"
+HOST_PUBLIC_URL_PROSES="$(host_dari_url "$PUBLIC_URL_PROSES")"
 # Split-brain: tanpa DOMAIN eksplisit, DOMAIN tersimpan (Caddy) dan host
 # PUBLIC_URL tersimpan (gateway: CSRF/cookie/OAuth) wajib sama. Bila
 # operator hanya mengubah PUBLIC_URL di .env, memilih salah satu diam-
@@ -142,6 +157,13 @@ if [ -z "$DOMAIN" ]; then
 fi
 if ! host_valid "$DOMAIN"; then
     echo "❌ DOMAIN tidak sah: '${DOMAIN}' — pakai hostname/IP polos, mis. DOMAIN=domainanda.com." >&2
+    exit 1
+fi
+if [ -z "$DOMAIN_EKSPLISIT" ] && [ -n "$PUBLIC_URL_PROSES" ] \
+    && [ "$HOST_PUBLIC_URL_PROSES" != "$DOMAIN" ]; then
+    echo "❌ PUBLIC_URL di environment proses ('${PUBLIC_URL_PROSES}') berbeda host dari DOMAIN efektif ('${DOMAIN}')." >&2
+    echo "   Docker Compose memberi PUBLIC_URL proses prioritas di atas .env, jadi gateway dan Caddy akan beda host." >&2
+    echo "   Hapus PUBLIC_URL dari environment, atau jalankan ulang dengan DOMAIN=<host-baru> untuk pindah domain." >&2
     exit 1
 fi
 export DOMAIN
@@ -212,6 +234,11 @@ set_env DOMAIN "$DOMAIN"
 if [ -n "$DOMAIN_EKSPLISIT" ] || [ -z "$(env_get PUBLIC_URL)" ]; then
     set_env PUBLIC_URL "https://${DOMAIN}"
 fi
+# Ekspor PUBLIC_URL hasil penyelarasan .env agar PUBLIC_URL terwaris di
+# environment proses (mis. host lama saat pindah domain eksplisit)
+# tidak mengalahkan .env pada Docker Compose.
+PUBLIC_URL="$(env_get PUBLIC_URL)"
+export PUBLIC_URL
 
 # Instalasi lama yang .env-nya masih berisi placeholder publik bawaan
 # .env.example (awalan GANTI_, 32 karakter) diperbaiki otomatis: nilai itu
