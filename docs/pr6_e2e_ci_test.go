@@ -467,6 +467,48 @@ func TestPR6DeployDomainPersistenB1890(t *testing.T) {
 		t.Errorf("pesan split-brain urutan tidak menyebut kedua host:\n%s", keluar)
 	}
 
+	// PUBLIC_URL malformed (port non-numerik/di luar rentang, escape
+	// persen rusak) ditolak sebelum build dan .env yang bekerja tetap
+	// utuh — parser Go menolaknya saat migrasi, sesudah compose down.
+	for nama, tc := range map[string]struct {
+		envAwal   string
+		envProses []string
+	}{
+		"override port non-numerik": {
+			"DOMAIN=gw.example.com\nPUBLIC_URL=https://gw.example.com\n",
+			[]string{"PUBLIC_URL=https://gw.example.com:invalid"},
+		},
+		"override port di luar rentang": {
+			"DOMAIN=gw.example.com\nPUBLIC_URL=https://gw.example.com\n",
+			[]string{"PUBLIC_URL=https://gw.example.com:99999"},
+		},
+		"tersimpan port non-numerik": {
+			"DOMAIN=gw.example.com\nPUBLIC_URL=https://gw.example.com:invalid\n", nil,
+		},
+		"override escape rusak": {
+			"DOMAIN=gw.example.com\nPUBLIC_URL=https://gw.example.com\n",
+			[]string{"PUBLIC_URL=https://gw.example.com/%zz"},
+		},
+	} {
+		keluar, envAkhir, err = jalankanDeploy(t, tc.envAwal, tc.envProses...)
+		if err == nil || strings.Contains(keluar, "compose build") {
+			t.Errorf("%s: PUBLIC_URL malformed tidak ditolak sebelum build: %v\n%s", nama, err, keluar)
+		}
+		if envAkhir != tc.envAwal {
+			t.Errorf("%s: .env asli berubah:\n%s", nama, envAkhir)
+		}
+		if !strings.Contains(keluar, "bukan URL https yang sah") {
+			t.Errorf("%s: pesan tidak menyebut URL tidak sah:\n%s", nama, keluar)
+		}
+	}
+	// Kontrol positif: port numerik sah tetap diterima.
+	keluar, envAkhir, err = jalankanDeploy(t,
+		"DOMAIN=gw.example.com\nPUBLIC_URL=https://gw.example.com\n",
+		"PUBLIC_URL=https://gw.example.com:8443")
+	if err != nil || !strings.Contains(envAkhir, "PUBLIC_URL=https://gw.example.com:8443") {
+		t.Errorf("port numerik sah ditolak: %v\n%s\n%s", err, keluar, envAkhir)
+	}
+
 	// DOMAIN tidak sah (memuat skema) gagal cepat sebelum build.
 	keluar, _, err = jalankanDeploy(t, "", "DOMAIN=https://jahat.example.com/x")
 	if err == nil {

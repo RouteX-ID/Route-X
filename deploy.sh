@@ -343,6 +343,49 @@ host_valid() {
     esac
 }
 
+# public_url_valid memvalidasi URL https utuh sebelum .env ditulis
+# atau layanan dimatikan: skema saja tidak cukup — port non-numerik
+# (https://gw.example.com:invalid) lolos pemeriksaan host tetapi
+# ditolak parser URL Go saat migrasi memuat konfigurasi, sesudah
+# docker compose down dan .env yang bekerja tertimpa. Port wajib
+# numerik 1-65535, otoritas tanpa userinfo, dan seluruh URL tanpa
+# spasi/kontrol/backslash serta escape persen yang sah.
+public_url_valid() {
+    local sisa otoritas host port persen
+    case "$1" in
+        https://*) ;;
+        *) return 1 ;;
+    esac
+    if [[ "$1" =~ [[:space:][:cntrl:]\\] ]]; then
+        return 1
+    fi
+    persen="$1"
+    while [[ "$persen" == *%* ]]; do
+        persen="${persen#*%}"
+        if ! [[ "$persen" =~ ^[0-9A-Fa-f]{2} ]]; then
+            return 1
+        fi
+        persen="${persen:2}"
+    done
+    sisa="${1#https://}"
+    otoritas="${sisa%%[/?#]*}"
+    case "$otoritas" in
+        ''|*@*) return 1 ;;
+    esac
+    host="${otoritas%%:*}"
+    host_valid "$host" || return 1
+    if [ "$otoritas" != "$host" ]; then
+        port="${otoritas#*:}"
+        case "$port" in
+            ''|*[!0-9]*|??????*) return 1 ;;
+        esac
+        if [ "$((10#$port))" -lt 1 ] || [ "$((10#$port))" -gt 65535 ]; then
+            return 1
+        fi
+    fi
+    return 0
+}
+
 # Resolusi DOMAIN efektif (B-1890): env eksplisit menang, lalu DOMAIN
 # tersimpan di .env, lalu host PUBLIC_URL tersimpan, terakhir IP publik
 # utama (instalasi baru). Sebelumnya DOMAIN hanya hidup di env proses:
@@ -450,6 +493,15 @@ case "$PUBLIC_URL_EFEKTIF" in
         exit 1
         ;;
 esac
+# URL utuh wajib sah sebelum .env ditulis/layanan dimatikan: port
+# malformed dari override proses maupun .env tersimpan ditolak parser
+# Go saat migrasi, sesudah down — .env yang bekerja tidak boleh
+# tertimpa nilai yang membuat gateway offline.
+if ! public_url_valid "$PUBLIC_URL_EFEKTIF"; then
+    echo "❌ PUBLIC_URL efektif ('${PUBLIC_URL_EFEKTIF}') bukan URL https yang sah (host/port/escape tidak valid) — gateway menolak memuatnya." >&2
+    echo "   Perbaiki PUBLIC_URL di .env/environment, atau jalankan ulang dengan DOMAIN=<host-baru>. File .env tidak diubah." >&2
+    exit 1
+fi
 export DOMAIN
 
 # 1. Pastikan folder konfigurasi tersedia
