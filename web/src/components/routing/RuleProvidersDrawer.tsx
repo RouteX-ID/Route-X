@@ -255,25 +255,33 @@ export const RuleProvidersDrawer: React.FC<RuleProvidersDrawerProps> = ({
                     : 'bg-bg-surface-1 border-border/70 hover:border-border'
                 }`}
               >
-                <div className="flex items-center justify-between gap-2">
+                {/* PR-7/Neon PR-1: pil upstream di baris kedua —
+                    sebaris dengan nama, pil shrink-0 max-w-[220px]
+                    menekan label nama penyedia hingga 0px di
+                    768/1440px (kartu drawer tetap ±323px). Baris
+                    pertama utuh untuk checkbox + nama + kind;
+                    pil terpotong elipsis selebar kartu. */}
+                <div>
                   <div className="flex items-center gap-2 font-semibold text-text-primary cursor-pointer min-w-0">
                     <Checkbox id={`rule-provider-${p.id}`} checked={isChecked} onChange={() => toggleProvider(p.id)} aria-label={`Pilih penyedia ${p.display_name || p.name}`} className="px-2 -mx-2" aria-invalid={galatProviderIds.includes(p.id) ? true : undefined} aria-describedby={galatProviderIds.includes(p.id) ? 'rule-providers-galat' : undefined} />
-                    <label htmlFor={`rule-provider-${p.id}`} className="truncate cursor-pointer">{p.display_name || p.name}</label>
-                    <span className="text-[11px] text-text-muted font-mono">({p.kind})</span>
+                    <label htmlFor={`rule-provider-${p.id}`} className="truncate cursor-pointer min-w-0" title={p.display_name || p.name}>{p.display_name || p.name}</label>
+                    <span className="text-[11px] text-text-muted font-mono shrink-0 whitespace-nowrap">({p.kind})</span>
                   </div>
                   {targetM ? (
-                    matchedUpstream ? (
-                      <span
-                        className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 shrink-0 truncate max-w-[160px] sm:max-w-[220px]"
-                        title={matchedUpstream.upstream_model_name}
-                      >
-                        ✓ {matchedUpstream.upstream_model_name}
-                      </span>
-                    ) : (
-                      <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-bg-surface-2 text-text-muted border border-border/60 shrink-0">
-                        Model tidak tersedia
-                      </span>
-                    )
+                    <div className="mt-1.5 pl-8 min-w-0">
+                      {matchedUpstream ? (
+                        <span
+                          className="inline-block align-top px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 truncate max-w-full"
+                          title={matchedUpstream.upstream_model_name}
+                        >
+                          ✓ {matchedUpstream.upstream_model_name}
+                        </span>
+                      ) : (
+                        <span className="inline-block align-top px-2 py-0.5 rounded-full text-[11px] font-medium bg-bg-surface-2 text-text-muted border border-border/60">
+                          Model tidak tersedia
+                        </span>
+                      )}
+                    </div>
                   ) : null}
                 </div>
                 {isChecked && (

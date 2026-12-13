@@ -155,9 +155,13 @@ export const LiveRequestsFeed: React.FC<LiveRequestsFeedProps> = ({
                     </span>
                   </span>
 
-                  {/* Baris 2 kolom 2: Latency, Tokens, Time. */}
-                  <span className="col-start-2 flex items-center gap-2 font-mono text-[11px] text-text-secondary">
-                    <span className="tabular-nums">{req.duration_ms}ms</span>
+                  {/* Baris 2 kolom 2: Latency, Tokens, Time.
+                      Neon PR-3: flex-wrap + min-w-0 — di 1024px
+                      panel hanya ±232px dan meta nowrap meluber
+                      +25px keluar tombol; segmen membungkus ke
+                      baris berikutnya, bukan menembus batas. */}
+                  <span className="col-start-2 flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0 font-mono text-[11px] text-text-secondary">
+                    <span className="tabular-nums whitespace-nowrap">{req.duration_ms}ms</span>
                     <span className="text-text-muted select-none" aria-hidden="true">·</span>
                     {/* W2-12: format sama dengan tabel Requests
                         (formatAngka id-ID — Polesan Q-04 memusatkan
@@ -169,7 +173,7 @@ export const LiveRequestsFeed: React.FC<LiveRequestsFeedProps> = ({
                         meta pindah ke baris kedua sehingga tidak
                         lagi berebut ruang dengan nama model
                         (menggantikan pembatasan >= lg B-1673). */}
-                    <span className="text-text-muted tabular-nums">
+                    <span className="text-text-muted tabular-nums whitespace-nowrap">
                       {req.total_tokens != null ? `${formatAngka(req.total_tokens)} tok` : '—'}
                       {req.usage_source === 'lantai' && (
                         <span

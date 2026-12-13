@@ -35,7 +35,8 @@ describe('B-1673: keterbacaan data (pemotongan & perusakan teks)', () => {
     // meta kini oleh grid dua kolom (col-start-2), bukan offset
     // piksel hard-coded pl-[46px].
     expect(s).toContain('grid grid-cols-[auto_minmax(0,1fr)]');
-    expect(s).toContain('col-start-2 flex items-center gap-2');
+    // Neon PR-3: meta flex-wrap + min-w-0 (luber +25px di 1024px).
+    expect(s).toContain('col-start-2 flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0');
     expect(s).not.toContain('pl-[46px]');
     expect(s).not.toContain('hidden lg:inline');
   });

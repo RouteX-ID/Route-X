@@ -173,24 +173,33 @@ describe('PR-7 sensus kelas Header/CacheTab/pil (B-1894)', () => {
     const s = baca('components/layout/Header.tsx');
     expect(s).toContain('w-32 lg:w-[280px]');
     expect(s).not.toContain('h-9 w-[280px]');
+    // Neon PR-4: gap header + breadcrumb sembunyi md–lg agar
+    // judul panjang utuh di 768px (terukur 75/110px, gap 0).
+    expect(s).toContain('justify-between gap-2 sm:gap-3');
+    expect(s).toContain('max-[479px]:hidden md:max-lg:hidden');
   });
 
-  it('CacheTab: kepala bertumpuk sampai lg', () => {
+  it('CacheTab: kepala bertumpuk sampai xl (Neon PR-2)', () => {
     const s = baca('components/settings/CacheTab.tsx');
-    expect(s).toContain('flex flex-col lg:flex-row lg:items-center');
-    expect(s).toContain('w-full lg:w-auto shrink-0');
+    expect(s).toContain('flex flex-col xl:flex-row xl:items-center');
+    expect(s).toContain('w-full xl:w-auto shrink-0');
+    expect(s).not.toContain('lg:flex-row');
   });
 
-  it('LiveRequestsFeed: meta sejajar lewat grid, tanpa offset piksel hard-coded', () => {
+  it('LiveRequestsFeed: meta sejajar lewat grid + membungkus (Neon PR-3)', () => {
     const s = baca('components/dashboard/LiveRequestsFeed.tsx');
     expect(s).toContain('grid grid-cols-[auto_minmax(0,1fr)]');
-    expect(s).toContain('col-start-2 flex items-center gap-2');
+    expect(s).toContain('col-start-2 flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0');
     expect(s).not.toContain('pl-[46px]');
   });
 
-  it('RuleProvidersDrawer: pil upstream truncate ber-title', () => {
+  it('RuleProvidersDrawer: pil upstream baris kedua truncate ber-title (Neon PR-1)', () => {
     const s = baca('components/routing/RuleProvidersDrawer.tsx');
-    expect(s).toContain('truncate max-w-[160px] sm:max-w-[220px]');
+    // Pil sebaris shrink-0 max-w-[220px] menekan nama penyedia
+    // ke 0px di 768/1440px — pil kini baris kedua selebar kartu.
+    expect(s).toContain('mt-1.5 pl-8 min-w-0');
+    expect(s).toContain('truncate max-w-full');
+    expect(s).not.toContain('sm:max-w-[220px]');
     expect(s).toContain('title={matchedUpstream.upstream_model_name}');
   });
 });

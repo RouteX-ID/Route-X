@@ -26,7 +26,7 @@ export const Header: React.FC<HeaderProps> = ({
   const statusGateway = useGatewayStatus();
 
   return (
-    <header className="sticky top-0 z-30 h-14 border-b border-border bg-bg-base px-4 sm:px-6 flex items-center justify-between transition-colors">
+    <header className="sticky top-0 z-30 h-14 border-b border-border bg-bg-base px-4 sm:px-6 flex items-center justify-between gap-2 sm:gap-3 transition-colors">
       {/* Kiri: Mobile Hamburger + Breadcrumb tipis minimalis */}
       <div className="flex items-center gap-3 min-w-0">
         <button
@@ -52,8 +52,12 @@ export const Header: React.FC<HeaderProps> = ({
               disembunyikan (BUKAN dibelah — B-839 tetap dihormati)
               agar judul halaman mendapat ruang; merek tetap hidup
               di laci navigasi & sidebar. */}
-          <span className="text-text-muted font-normal select-none shrink-0 whitespace-nowrap max-[479px]:hidden">Route-X</span>
-          <span className="text-text-muted/60 select-none max-[479px]:hidden" aria-hidden="true">
+          {/* Neon PR-4: segmen merek + pemisah juga sembunyi
+              di md–lg (768–1023px, sidebar 232px sudah memuat
+              merek) — terukur 768px judul panjang terpotong
+              75/110px dan menempel pil status (gap 0). */}
+          <span className="text-text-muted font-normal select-none shrink-0 whitespace-nowrap max-[479px]:hidden md:max-lg:hidden">Route-X</span>
+          <span className="text-text-muted/60 select-none max-[479px]:hidden md:max-lg:hidden" aria-hidden="true">
             /
           </span>
           <h1 className="font-semibold text-text-primary tracking-tight truncate" title={title}>
