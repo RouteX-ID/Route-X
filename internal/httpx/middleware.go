@@ -707,7 +707,7 @@ func PeerLoopbackLangsung(r *http.Request) bool {
 	if !ok || !ip.IsLoopback() {
 		return false
 	}
-	for _, h := range []string{"X-Forwarded-For", "X-Real-Ip", "Forwarded", "CF-Connecting-IP"} {
+	for _, h := range []string{"X-Forwarded-For", "X-Real-Ip", "Forwarded", "CF-Connecting-IP", "True-Client-IP", "Fly-Client-IP", "X-Forwarded-Proto", "X-Forwarded-Host"} {
 		if r.Header.Get(h) != "" {
 			return false
 		}
