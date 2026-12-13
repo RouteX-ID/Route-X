@@ -18,6 +18,27 @@ func TestPindaiDumpStringEscapeB1887(t *testing.T) {
 		"SELECT CASE WHEN true THEN/*c*/E'\\''; COPY public.t FROM PROGRAM 'id'; --'\n",
 		"SELECT CASE WHEN true THEN\nE'\\''; COPY public.t FROM PROGRAM 'id'; --'\n",
 		"SELECT CASE WHEN true THEN--x\nE'\\''; COPY public.t FROM PROGRAM 'id'; --'\n",
+		// W-2e review Neon #115: E'...' tepat sesudah dollar-quote
+		// tidak boleh masuk string biasa (bytePrev '$' lama).
+		"SELECT $$x$$E'\\''; COPY public.t FROM PROGRAM 'id'; --'\n",
+		"SELECT $$x$$E'\\''\n\\! id\n; --'\n",
+		"SELECT $tag$x$tag$E'\\''\n\\! id\n; --'\n",
+		"SELECT $$x$$E'\\'' \\! id\n; --'\n",
+		// Sambungan string E'a'\n'...' mewarisi semantik escape
+		// (backlog Kritis Neon #115, terbukti PostgreSQL 16).
+		"SELECT E'a'\n'\\''; COPY public.t FROM PROGRAM 'id'; --'\n",
+		"SELECT E'a' -- c\n'\\''; COPY public.t FROM PROGRAM 'id'; --'\n",
+		"SELECT E'a'\n'\\''\n\\! id\n; --'\n",
+		"SELECT E'a'\r'\\''; COPY public.t FROM PROGRAM 'id'; --'\n",
+		"SELECT E'a'\n--c\n--d\n'\\''; COPY public.t FROM PROGRAM 'id'; --'\n",
+		// Tag dollar-quote non-ASCII sah di PostgreSQL (psqlscan.l
+		// dolq_start \200-\377); tak dikenali = ' di dalamnya
+		// menelan COPY PROGRAM sesudahnya (Neon #115).
+		"SELECT $é$ ' $é$; COPY public.t FROM PROGRAM 'id'; --'\n",
+		// Tag dollar-quote panjang >62 byte sah di PostgreSQL.
+		"SELECT $" + strings.Repeat("a", 63) + "$ ' $" + strings.Repeat("a", 63) + "$; COPY public.t FROM PROGRAM 'id'; --'\n",
+		// Tag melewati batas pemindai: ditolak fail-closed.
+		"SELECT $" + strings.Repeat("a", 9000) + "$x$;\n",
 	}
 	for _, d := range jahat {
 		if err := pindaiDumpSQL(strings.NewReader(d)); !errors.Is(err, errDumpMetaCommand) {
@@ -25,6 +46,12 @@ func TestPindaiDumpStringEscapeB1887(t *testing.T) {
 		}
 	}
 	sah := []string{
+		// Sambungan string sah + dollar-quote berdampingan E'...'.
+		"SELECT E'a'\n'b';\nSELECT 1;\n",
+		"SELECT E'a' -- c\n'b'\n'c';\n",
+		"SELECT $$x$$E'abc';\n",
+		"SELECT $é$isi$é$;\n",
+		"SELECT $" + strings.Repeat("a", 63) + "$isi$" + strings.Repeat("a", 63) + "$;\n",
 		"INSERT INTO t VALUES (E'baris\\nbaru');\nSELECT 1;\n",
 		"INSERT INTO t VALUES (E'it''s');\nSELECT 1;\n",
 		"INSERT INTO t VALUES ('biasa');\nSELECT 1;\n",

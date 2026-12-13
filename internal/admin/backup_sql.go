@@ -128,9 +128,20 @@ type pemindaiDump struct {
 	// (/* /* ... */ */, §4.1.5): penutup pertama hanya menutup
 	// sarang terdalam, bukan komentarnya (review Neon #114).
 	kedalamanKomentar int
-	tokenAwal         []tokenPindai
-	rangkaSetCfg      []rangkaSetConfig
-	scsDitolak        bool
+	// sambungEscape menandai literal E'...' yang baru tertutup dan
+	// sejak itu hanya whitespace/komentar baris yang lewat: segmen
+	// string berikutnya sesudah minimal satu newline adalah
+	// sambungan string PostgreSQL (§4.1.2.1) dan mewarisi semantik
+	// escape E, walau tanpa awalan E sendiri. Komentar blok memutus
+	// sambungan (terbukti di PostgreSQL 16: segmen sesudah /* */
+	// kembali string biasa). Tanpa pelacak ini E'a'\n'\''; COPY
+	// ... PROGRAM lolos karena segmen kedua terbaca string biasa
+	// (backlog Kritis review Neon #115).
+	sambungEscape  bool
+	sambungNewline bool
+	tokenAwal      []tokenPindai
+	rangkaSetCfg   []rangkaSetConfig
+	scsDitolak     bool
 }
 
 // jenisTokenPindai membedakan kata kerangka SQL dari literal string dan
@@ -246,6 +257,7 @@ func (p *pemindaiDump) langkah(b byte) error {
 			p.keadaan = pindaiNormal
 			p.selesaiLiteral(tokenLiteralEscape)
 			p.bytePrev, p.bytePrev2 = b, 0
+			p.sambungEscape, p.sambungNewline = true, false
 		}
 		return nil
 	case pindaiStringTunggal:
@@ -261,6 +273,7 @@ func (p *pemindaiDump) langkah(b byte) error {
 			p.keadaan = pindaiNormal
 			p.selesaiLiteral(tokenLiteral)
 			p.bytePrev, p.bytePrev2 = b, 0
+			p.sambungEscape, p.sambungNewline = false, false
 		}
 		return nil
 	case pindaiIdentifier:
@@ -281,6 +294,7 @@ func (p *pemindaiDump) langkah(b byte) error {
 			}
 			p.selesaiLiteral(jenis)
 			p.bytePrev, p.bytePrev2 = b, 0
+			p.sambungEscape, p.sambungNewline = false, false
 		}
 		return nil
 	case pindaiKomentarBaris:
@@ -293,6 +307,9 @@ func (p *pemindaiDump) langkah(b byte) error {
 			// membaca bytePrev2 huruf terakhir THEN dan E'...' keliru
 			// masuk string biasa (pra-eksis B-1887, review Neon #112).
 			p.bytePrev2, p.bytePrev = p.bytePrev, b
+			if p.sambungEscape {
+				p.sambungNewline = true
+			}
 			p.catatByte(b)
 		}
 		return nil
@@ -335,7 +352,14 @@ func (p *pemindaiDump) langkah(b byte) error {
 			p.keadaan = pindaiNormal
 			p.dollar = ""
 			p.selesaiLiteral(tokenLiteral)
-			p.bytePrev, p.bytePrev2 = '$', 0
+			// Penutup $tag$ mengakhiri literal string, bukan byte
+			// lanjutan identifier: '$' di bytePrev membuat
+			// isByteIdentifier(bytePrev2) benar saat E'...'
+			// menyusul tepat sesudahnya ($$x$$E'\''), sehingga
+			// string escape keliru terbaca string biasa dan
+			// meta-command sesudahnya tertelan (W-2e, Neon #115).
+			p.bytePrev, p.bytePrev2 = ' ', 0
+			p.sambungEscape, p.sambungNewline = false, false
 			return nil
 		}
 		p.catatLiteral(b)
@@ -347,11 +371,20 @@ func (p *pemindaiDump) langkah(b byte) error {
 		p.awalBaris = true
 		// bytePrev wajib diperbarui (THEN\nE'...' — #112).
 		p.bytePrev2, p.bytePrev = p.bytePrev, b
+		if p.sambungEscape {
+			p.sambungNewline = true
+		}
 		p.catatByte(b)
 		return nil
 	}
+	if b == '\r' && p.sambungEscape {
+		// CR tunggal juga newline bagi sambungan string
+		// (whitespace_with_newline PostgreSQL; terbukti PG 16).
+		p.sambungNewline = true
+	}
 	if b != ' ' && b != '\t' && b != '\r' {
 		if b == '\\' {
+			p.sambungEscape, p.sambungNewline = false, false
 			return p.tanganiBackslash()
 		}
 		if p.awalBaris {
@@ -360,7 +393,12 @@ func (p *pemindaiDump) langkah(b byte) error {
 	}
 	switch b {
 	case '\'':
-		if (p.bytePrev == 'E' || p.bytePrev == 'e') && !isByteIdentifier(p.bytePrev2) {
+		if p.sambungEscape && p.sambungNewline {
+			// Segmen sambungan E'a'\n'...' mewarisi semantik
+			// escape segmen pertamanya (Neon #115).
+			p.keadaan = pindaiStringEscape
+			p.sambungEscape, p.sambungNewline = false, false
+		} else if (p.bytePrev == 'E' || p.bytePrev == 'e') && !isByteIdentifier(p.bytePrev2) {
 			p.keadaan = pindaiStringEscape
 			// Awalan E bukan token tersendiri: jangan dorong "E" ke
 			// aliran token sebelum literalnya, atau indeks nilai
@@ -370,8 +408,10 @@ func (p *pemindaiDump) langkah(b byte) error {
 			}
 		} else {
 			p.keadaan = pindaiStringTunggal
+			p.sambungEscape, p.sambungNewline = false, false
 		}
 	case '"':
+		p.sambungEscape, p.sambungNewline = false, false
 		p.keadaan = pindaiIdentifier
 		p.identifierUnicode = p.unicodeBerikut
 		p.unicodeBerikut = false
@@ -393,6 +433,9 @@ func (p *pemindaiDump) langkah(b byte) error {
 	case '/':
 		if nb, ok := p.intip(); ok && nb == '*' {
 			_, _ = p.br.ReadByte()
+			// Komentar blok MEMUTUS sambungan string (terbukti
+			// PostgreSQL 16), berbeda dari komentar baris.
+			p.sambungEscape, p.sambungNewline = false, false
 			p.keadaan = pindaiKomentarBlok
 			p.kedalamanKomentar = 1
 			// Pemisah token, sama seperti komentar baris (B-1369).
@@ -401,7 +444,12 @@ func (p *pemindaiDump) langkah(b byte) error {
 			return nil
 		}
 	case '$':
-		if tag, ok := p.bacaPenandaDollar(); ok {
+		p.sambungEscape, p.sambungNewline = false, false
+		tag, ok, err := p.bacaPenandaDollar()
+		if err != nil {
+			return err
+		}
+		if ok {
 			p.keadaan = pindaiDollar
 			p.dollar = tag
 			p.catatByte(b)
@@ -420,12 +468,16 @@ func (p *pemindaiDump) langkah(b byte) error {
 			}
 		}
 	case ';':
+		p.sambungEscape, p.sambungNewline = false, false
 		if err := p.akhirPernyataan(); err != nil {
 			return err
 		}
 		p.bytePrev2, p.bytePrev = p.bytePrev, b
 		p.unicodeBerikut = false
 		return nil
+	}
+	if b != ' ' && b != '\t' && b != '\r' && b != '\f' && b != '\v' {
+		p.sambungEscape, p.sambungNewline = false, false
 	}
 	p.bytePrev2 = p.bytePrev
 	p.bytePrev = b
@@ -482,6 +534,8 @@ func (p *pemindaiDump) akhirPernyataan() error {
 		p.tundaAda = false
 		p.tundaUESCAPE = false
 		p.kedalamanKomentar = 0
+		p.sambungEscape = false
+		p.sambungNewline = false
 		p.tokenAwal = p.tokenAwal[:0]
 		p.rangkaSetCfg = p.rangkaSetCfg[:0]
 		p.scsDitolak = false
@@ -990,36 +1044,52 @@ func (p *pemindaiDump) cocokPenanda(tag string) bool {
 	return true
 }
 
+// batasTagDollar membatasi panjang tag dollar-quote yang dikenali.
+// PostgreSQL sendiri tidak membatasi (psqlscan.l dolq_start/dolq_cont),
+// tetapi tag pg_dump selalu pendek ($$/$function$/$_$); tag yang
+// melewati batas ini ditolak fail-closed alih-alih tidak dikenali —
+// tag tak dikenali membuat ' di dalam dollar-quote keliru membuka
+// string biasa dan menelan pernyataan sesudahnya (Neon #115).
+const batasTagDollar = 8192
+
 // bacaPenandaDollar mencoba membaca penanda dollar-quote sesudah '$' yang
-// baru dibaca: $$ atau $tag$ dengan tag beraturan identifier. Mengembalikan
-// penanda lengkap ("$tag$") dan mengonsumsi sisanya dari aliran bila cocok.
-// Parameter posisi ($1) BUKAN dollar-quote dan tidak dicocokkan.
-func (p *pemindaiDump) bacaPenandaDollar() (string, bool) {
-	bs, err := p.br.Peek(64)
+// baru dibaca: $$ atau $tag$ dengan tag beraturan psqlscan.l
+// (dolq_start [A-Za-z\200-\377_], dolq_cont ditambah digit — byte
+// non-ASCII >= 0x80 sah, mis. $é$). Mengembalikan penanda lengkap
+// ("$tag$") dan mengonsumsi sisanya dari aliran bila cocok. Parameter
+// posisi ($1) BUKAN dollar-quote dan tidak dicocokkan. Tag sah yang
+// melewati batasTagDollar mengembalikan error fail-closed.
+func (p *pemindaiDump) bacaPenandaDollar() (string, bool, error) {
+	bs, err := p.br.Peek(batasTagDollar + 1)
 	if err != nil && len(bs) == 0 {
-		return "", false
+		return "", false, nil
 	}
-	i := 0
-	if i < len(bs) && bs[i] == '$' {
+	if bs[0] == '$' {
 		_, _ = p.br.Discard(1)
-		return "$$", true
+		return "$$", true, nil
 	}
-	for i < len(bs) && i < 62 {
+	for i := 0; i < len(bs); i++ {
 		c := bs[i]
 		if c == '$' {
 			if i == 0 {
-				return "", false
+				return "", false, nil
 			}
 			tag := "$" + string(bs[:i]) + "$"
 			_, _ = p.br.Discard(i + 1)
-			return tag, true
+			return tag, true, nil
 		}
-		if !(c == '_' || ('a' <= c && c <= 'z') || ('A' <= c && c <= 'Z') || (i > 0 && '0' <= c && c <= '9')) {
-			return "", false
+		if !(c == '_' || c >= 0x80 ||
+			('a' <= c && c <= 'z') || ('A' <= c && c <= 'Z') ||
+			(i > 0 && '0' <= c && c <= '9')) {
+			return "", false, nil
 		}
-		i++
 	}
-	return "", false
+	if len(bs) > batasTagDollar {
+		// Seluruh jendela intip adalah byte tag sah tanpa '$'
+		// penutup: tag melewati batas. Jangan tebak — tolak.
+		return "", false, fmt.Errorf("%w: tag dollar-quote melewati %d byte", errDumpMetaCommand, batasTagDollar)
+	}
+	return "", false, nil
 }
 
 // potongBaris membatasi panjang baris yang dikutip ke pesan error/log.
