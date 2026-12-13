@@ -2,12 +2,16 @@ package gateway
 
 import (
 	"context"
+	"io"
 	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/NexGen-X/Route-X/internal/database/repo/policy"
 	"github.com/NexGen-X/Route-X/internal/database/repo/upstream"
 	"github.com/NexGen-X/Route-X/internal/providers"
+	"github.com/NexGen-X/Route-X/internal/router"
 )
 
 // Uji pengunci B-1888 sisi gateway: L-01 provider (sisa < estimasi
@@ -144,4 +148,157 @@ func TestB1888JalanGagalSesudahKebijakanMelepasTahanan(t *testing.T) {
 			t.Fatalf("permintaan sukses %d status = %d, mau 200 (body: %s)", i, w.Code, w.Body.String())
 		}
 	}
+}
+
+// N-3/W-2: cascade Tier1 gagal -> Tier2 pada pagu global ketat
+// (sisa < est1+est2, sisa >= max) tidak boleh self-block 402.
+func TestB1888CascadeTierFallbackTidakSelfBlock(t *testing.T) {
+	src := &sumberKebijakan{budgets: []*policy.Budget{{
+		ID: "bg", Name: "global", Scope: policy.ScopeGlobal,
+		Period: policy.PeriodMonthly, LimitUSD: upstream.MustParseUSD("1"),
+		SpentUSD: upstream.MustParseUSD("0"), ActionOnExceed: policy.ActionBlock,
+		AlertThresholdPct: 80, Enabled: true,
+	}}}
+	rule := &upstream.RoutingRule{
+		ID: "r-w2", Name: "W2", MatchModelID: ptrString("m-t1"),
+		Strategy: "priority", MaxAttempts: 1, Enabled: true,
+		Description: ptrString(`[combo:pipeline=[{"tier":2,"model":"tier2-model"}]]`),
+	}
+	h, _ := siapCombo3Tier(t, rule, func(nama string) *providerTiruan {
+		chat := chatGagal(providers.ErrKindServer)
+		if nama == "prov-t2" {
+			chat = chatSukses("tier2 ok")
+		}
+		return &providerTiruan{nama: nama, kind: providers.KindOpenAI, chat: chat}
+	})
+	h.models = &petaModelPemetaan{petaModel: h.models.(*petaModel)}
+	h.guard = guardUji(t, src)
+	h.penaksir = &penaksirStatisSaja{nilai: upstream.MustParseUSD("0.60"), ok: true}
+
+	w := panggilChatB1888(h, bodyComboChat)
+	if w.Code != http.StatusOK {
+		t.Fatalf("cascade status = %d, mau 200 bukan 402 self-block (body: %s)", w.Code, w.Body.String())
+	}
+}
+
+// aliranProbe memeriksa tahanan masih aktif saat stream dibaca (W-1).
+type aliranProbe struct {
+	probe func() bool
+	hasil *bool
+	i     int
+}
+
+func (s *aliranProbe) Recv() (*providers.StreamEvent, error) {
+	if s.i == 0 {
+		s.i++
+		v := s.probe()
+		s.hasil = &v
+		return peristiwa("chunk-tier2"), nil
+	}
+	if s.i == 1 {
+		s.i++
+		return peristiwa("[DONE]"), nil
+	}
+	return nil, io.EOF
+}
+func (s *aliranProbe) Close() error { return nil }
+
+// N-3/W-1+W-2 streaming: tahanan tier2 masih aktif selama stream
+// dibaca, dan cascade tidak self-block.
+func TestB1888CascadeStreamingTahananHidupSelamaStream(t *testing.T) {
+	src := &sumberKebijakan{budgets: []*policy.Budget{{
+		ID: "bg", Name: "global", Scope: policy.ScopeGlobal,
+		Period: policy.PeriodMonthly, LimitUSD: upstream.MustParseUSD("1"),
+		SpentUSD: upstream.MustParseUSD("0"), ActionOnExceed: policy.ActionBlock,
+		AlertThresholdPct: 80, Enabled: true,
+	}}}
+	rule := &upstream.RoutingRule{
+		ID: "r-w1", Name: "W1", MatchModelID: ptrString("m-t1"),
+		Strategy: "priority", MaxAttempts: 1, Enabled: true,
+		Description: ptrString(`[combo:pipeline=[{"tier":2,"model":"tier2-model"}]]`),
+	}
+	var probe *aliranProbe
+	var hRef *Handlers
+	h, _ := siapCombo3Tier(t, rule, func(nama string) *providerTiruan {
+		p := &providerTiruan{nama: nama, kind: providers.KindOpenAI}
+		if nama == "prov-t1" {
+			p.alir = func(_ context.Context, _ *providers.ChatRequest) (providers.Stream, error) {
+				return nil, providers.Newf(providers.ErrKindServer, nama, "gagal")
+			}
+		} else {
+			p.alir = func(_ context.Context, _ *providers.ChatRequest) (providers.Stream, error) {
+				probe = &aliranProbe{probe: func() bool {
+					// Paralel: estimasi $0.60 tidak muat di sisa pagu
+					// selagi tahanan tier2 $0.60 aktif.
+					_, lepas := hRef.guard.PeriksaAnggaranDenganReservasi(
+						context.Background(), nil, upstream.MustParseUSD("0.60"))
+					lepas()
+					rj, lepas2 := hRef.guard.PeriksaAnggaranDenganReservasi(
+						context.Background(), nil, upstream.MustParseUSD("0.60"))
+					lepas2()
+					return rj != nil
+				}}
+				return probe, nil
+			}
+		}
+		return p
+	})
+	hRef = h
+	h.models = &petaModelPemetaan{petaModel: h.models.(*petaModel)}
+	h.guard = guardUji(t, src)
+	h.penaksir = &penaksirStatisSaja{nilai: upstream.MustParseUSD("0.60"), ok: true}
+
+	w := panggilChatB1888(h, `{"model":"tier1-model","stream":true,"messages":[{"role":"user","content":"halo"}]}`)
+	if w.Code != http.StatusOK {
+		t.Fatalf("cascade streaming status = %d, mau 200 (body: %s)", w.Code, w.Body.String())
+	}
+	if probe == nil || probe.hasil == nil || !*probe.hasil {
+		t.Error("tahanan tier2 sudah lepas saat stream dibaca (W-1)")
+	}
+}
+
+// N-3/W-3: combo pipeline model jangkar + anggota berbagi ProviderID
+// pada pagu provider ketat tidak menyisihkan provider sendiri.
+func TestB1888ComboProviderBersamaTidakDitahanDuaKali(t *testing.T) {
+	src := &sumberKebijakan{budgets: []*policy.Budget{{
+		ID: "bp", Name: "provider", Scope: policy.ScopeProvider, ScopeID: "prov-sama",
+		Period: policy.PeriodMonthly, LimitUSD: upstream.MustParseUSD("1"),
+		SpentUSD: upstream.MustParseUSD("0"), ActionOnExceed: policy.ActionBlock,
+		AlertThresholdPct: 80, Enabled: true,
+	}}}
+	h, factory := siapCombo3Tier(t,
+		aturanPipeline("r-w3", router.StrategyPriority, 2, []string{"tier1-model", "tier2-model"}, 1),
+		func(nama string) *providerTiruan {
+			return &providerTiruan{nama: nama, kind: providers.KindOpenAI, chat: chatSukses("ok")}
+		})
+	sama1 := kandidatRute("sama", "upstream-t1")
+	sama2 := kandidatRute("sama", "upstream-t2")
+	sama2.ProviderModelID = "pm-sama-2"
+	h.candidates = &petaKandidat{cands: map[string][]*upstream.RouteCandidate{
+		"m-t1": {sama1}, "m-t2": {sama2},
+	}}
+	factory.perNama["sama"] = &providerTiruan{nama: "sama", kind: providers.KindOpenAI, chat: chatSukses("ok bersama")}
+	h.models = &petaModelPemetaan{petaModel: h.models.(*petaModel)}
+	h.guard = guardUji(t, src)
+	h.penaksir = &penaksirStatisSaja{nilai: upstream.MustParseUSD("0.60"), ok: true}
+
+	w := panggilChatB1888(h, bodyComboChat)
+	if w.Code != http.StatusOK {
+		t.Fatalf("combo provider bersama status = %d, mau 200 (body: %s)", w.Code, w.Body.String())
+	}
+}
+
+func panggilChatB1888(h *Handlers, body string) *httptest.ResponseRecorder {
+	w := httptest.NewRecorder()
+	r := httptest.NewRequest(http.MethodPost, "/chat/completions", strings.NewReader(body))
+	h.Routes().ServeHTTP(w, r)
+	return w
+}
+
+// petaModelPemetaan: petaModel + ListProviderModels agar estimasiBiaya
+// benar-benar menghasilkan estimasi (tanpa pemetaan estimasi = 0).
+type petaModelPemetaan struct{ *petaModel }
+
+func (p *petaModelPemetaan) ListProviderModels(_ context.Context, f upstream.ProviderModelFilter) ([]*upstream.ProviderModel, error) {
+	return []*upstream.ProviderModel{{ID: "pm-" + f.ModelID, ModelID: f.ModelID}}, nil
 }

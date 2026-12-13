@@ -128,3 +128,19 @@ func TestB1888TahanTargetTidakMenahanGlobal(t *testing.T) {
 		t.Error("CheckTarget provider lolos walau tahanannya memenuhi pagu")
 	}
 }
+
+// N-3: Announce/SapuPengumuman tidak menghapus tahanan aktif.
+func TestB1888AnnounceSapuTidakMenghapusTahanan(t *testing.T) {
+	src := &sumber{budgets: []*policy.Budget{
+		anggaran("g", policy.ScopeGlobal, "", "1.00", "0", nil),
+	}}
+	e := NewEnforcer(src, nil)
+	ctx := context.Background()
+	_, pelepas := e.Tahan(ctx, nil, upstream.MustParseUSD("0.80"))
+	defer pelepas()
+	e.Announce(ctx, src.budgets)
+	e.SapuPengumuman(ctx)
+	if v, _ := e.Tahan(ctx, nil, upstream.MustParseUSD("0.30")); !v.Blocked {
+		t.Error("tahanan aktif hilang sesudah Announce/SapuPengumuman")
+	}
+}

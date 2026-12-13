@@ -93,6 +93,8 @@ func tolakResponses(pesan string) *kekeliruanResponses {
 func (h *Handlers) Responses(w http.ResponseWriter, r *http.Request) {
 	h.pasangMemoBatas(r)
 	j, w := h.mulaiJejak(w, r)
+	var prTahan *persiapan // W-4, lihat ChatCompletions
+	defer func() { prTahan.lepasTahan() }()
 	defer j.selesai(r.Context())
 
 	// Penjaga kuota konkurensi yang sama seperti permukaan chat: slot dipegang
@@ -130,9 +132,7 @@ func (h *Handlers) Responses(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	// Pelepas reservasi anggaran sesudah eksekusi selesai (B-1888,
-	// lihat ChatCompletions).
-	defer pr.lepasTahan()
+	prTahan = pr // W-4
 	// Persiapan berhasil: eksekusi upstream pasti dicoba, jadi kuota yang
 	// terbakar memang sah. Tanpa baris ini penjaga mengembalikannya lewat
 	// tutup() dan penghitung RPM/RPD permukaan ini tidak pernah
@@ -1188,6 +1188,9 @@ func (h *Handlers) responsesSekali(w http.ResponseWriter, r *http.Request, pr *p
 	// Cascade combo fallback jalur lama — sama seperti permukaan lain.
 	if out.Err != nil && !pr.decision.Rule.Combo() {
 		if pipeline := ekstrakComboPipeline(pr.decision.Rule); len(pipeline) > 0 {
+			// W-2: Tier 1 gagal permanen — lepas tahanannya sebelum tier
+			// fallback mereservasi, agar tidak self-block 402 / tahanan ganda.
+			pr.lepasTahan()
 			for _, tier := range pipeline {
 				tOut, rj := h.cobaTierFallbackSekali(r.Context(), tier, pr, j)
 				switch {
@@ -1385,6 +1388,9 @@ func (h *Handlers) responsesMengalir(w http.ResponseWriter, r *http.Request, pr 
 		// Cascade combo jalur lama, sama seperti permukaan streaming
 		// lain; aturan combo pipeline jsonb tidak memakainya.
 		if pipeline := ekstrakComboPipeline(pr.decision.Rule); len(pipeline) > 0 {
+			// W-2: Tier 1 gagal permanen — lepas tahanannya sebelum tier
+			// fallback mereservasi, agar tidak self-block 402 / tahanan ganda.
+			pr.lepasTahan()
 			for _, tier := range pipeline {
 				tOut, rj := h.cobaTierFallbackMengalir(r.Context(), tier, pr, j)
 				switch {
