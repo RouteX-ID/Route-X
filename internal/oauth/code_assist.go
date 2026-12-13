@@ -174,6 +174,9 @@ func (c *GoogleOAuthClient) LoadCodeAssistProject(ctx context.Context, accessTok
 	if err != nil {
 		return "", err
 	}
+	if client != c.httpClient {
+		defer client.CloseIdleConnections()
+	}
 
 	resp, err := client.Do(req)
 	if err != nil {

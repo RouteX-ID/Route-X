@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -165,7 +166,23 @@ type GoogleOAuthClient struct {
 // NewGoogleOAuthClient membuat instance klien Google OAuth.
 func NewGoogleOAuthClient(client *http.Client) *GoogleOAuthClient {
 	if client == nil {
-		client = &http.Client{Timeout: 30 * time.Second}
+		// Penjaga SSRF dial-time + redirect tidak diikuti (audit 13 Des
+		// 2026): endpoint token/JWKS tetap, tetapi DNS rebinding dan
+		// pengalihan ke alamat tak tervalidasi wajib tertutup, pola sama
+		// dengan providers.NewHTTPClient.
+		client = &http.Client{
+			Timeout: 30 * time.Second,
+			Transport: &http.Transport{
+				DialContext:           security.GuardedDialContext(security.DefaultSSRFPolicy(), &net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second}),
+				TLSClientConfig:       &tls.Config{MinVersion: tls.VersionTLS12},
+				IdleConnTimeout:       90 * time.Second,
+				TLSHandshakeTimeout:   10 * time.Second,
+				ExpectContinueTimeout: 1 * time.Second,
+			},
+			CheckRedirect: func(*http.Request, []*http.Request) error {
+				return http.ErrUseLastResponse
+			},
+		}
 	}
 	return &GoogleOAuthClient{
 		httpClient:           client,
@@ -252,6 +269,7 @@ func (c *GoogleOAuthClient) httpClientForProxy(proxyURL security.Secret) (*http.
 		return nil, errors.New("egress pool Cloudflare AI Gateway tidak bisa melayani jalur OAuth Google: gateway tidak memetakan oauth2.googleapis.com maupun host Code Assist")
 	case security.RelayDeno, security.RelayWorker:
 		transportDasar := &http.Transport{
+			DialContext:         security.GuardedDialContext(security.DefaultSSRFPolicy(), &net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second}),
 			TLSClientConfig:     &tls.Config{MinVersion: tls.VersionTLS12},
 			IdleConnTimeout:     90 * time.Second,
 			TLSHandshakeTimeout: 10 * time.Second,
@@ -263,11 +281,15 @@ func (c *GoogleOAuthClient) httpClientForProxy(proxyURL security.Secret) (*http.
 		return &http.Client{
 			Transport: rt,
 			Timeout:   30 * time.Second,
+			CheckRedirect: func(*http.Request, []*http.Request) error {
+				return http.ErrUseLastResponse
+			},
 		}, nil
 	}
 
 	tr := &http.Transport{
 		Proxy:               http.ProxyURL(u),
+		DialContext:         security.GuardedDialContext(security.DefaultSSRFPolicy(), &net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second}),
 		TLSClientConfig:     &tls.Config{MinVersion: tls.VersionTLS12},
 		IdleConnTimeout:     90 * time.Second,
 		TLSHandshakeTimeout: 10 * time.Second,
@@ -275,6 +297,9 @@ func (c *GoogleOAuthClient) httpClientForProxy(proxyURL security.Secret) (*http.
 	return &http.Client{
 		Transport: tr,
 		Timeout:   30 * time.Second,
+		CheckRedirect: func(*http.Request, []*http.Request) error {
+			return http.ErrUseLastResponse
+		},
 	}, nil
 }
 
@@ -325,6 +350,9 @@ func (c *GoogleOAuthClient) ExchangeAuthCodeWithProxy(
 	client, err := c.httpClientForProxy(proxyURL)
 	if err != nil {
 		return nil, err
+	}
+	if client != c.httpClient {
+		defer client.CloseIdleConnections()
 	}
 
 	resp, err := client.Do(req)
@@ -431,6 +459,9 @@ func (c *GoogleOAuthClient) RefreshAccessTokenWithProxy(
 	client, err := c.httpClientForProxy(proxyURL)
 	if err != nil {
 		return nil, err
+	}
+	if client != c.httpClient {
+		defer client.CloseIdleConnections()
 	}
 
 	resp, err := client.Do(req)

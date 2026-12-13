@@ -13,8 +13,15 @@
 		-Server
 	}
 
+	# Endpoint internal (tls-check dsb.) hanya untuk pemanggil lokal
+	# langsung; jangan pernah diteruskan dari trafik publik (B-1886).
+	@internal path /api/internal/*
+	respond @internal 404
+
 	reverse_proxy routex:8080 {
 		flush_interval -1
+		# HSTS ditetapkan satu lapisan saja (aplikasi), tanpa preload.
+		header_down -Strict-Transport-Security
 		header_up X-Real-Ip {remote_host}
 		header_up X-Forwarded-Proto {scheme}
 

@@ -70,6 +70,7 @@ const (
 	pindaiKomentarBaris
 	pindaiKomentarBlok
 	pindaiDollar
+	pindaiStringEscape // E'...' — backslash meng-escape byte berikut (B-1887)
 )
 
 // pindaiDumpSQL memindai seluruh aliran dump dan mengembalikan error pada
@@ -98,6 +99,8 @@ type pemindaiDump struct {
 	programKetemu bool   // urutan FROM/TO diikuti PROGRAM terlihat
 
 	awalBaris   bool // hanya spasi/tab sejak newline terakhir
+	bytePrev    byte // byte normal terakhir (deteksi awalan E'...')
+	bytePrev2   byte // byte normal sebelum bytePrev
 	pendingCopy bool // kepala COPY ... FROM stdin selesai; data mulai baris berikut
 }
 
@@ -147,6 +150,23 @@ func (p *pemindaiDump) jalankan() error {
 // data COPY, yang ditangani konsumsiDataCopy).
 func (p *pemindaiDump) langkah(b byte) error {
 	switch p.keadaan {
+	case pindaiStringEscape:
+		// String E'...' PostgreSQL: backslash meng-escape byte berikut
+		// (\' dan \\ bukan penutup string); '' tetap escape. Tanpa
+		// keadaan ini pemindai desinkron dari psql (B-1887).
+		if b == '\\' {
+			_, _ = p.br.ReadByte()
+			return nil
+		}
+		if b == '\'' {
+			if nb, ok := p.intip(); ok && nb == '\'' {
+				_, _ = p.br.ReadByte()
+				return nil
+			}
+			p.keadaan = pindaiNormal
+			p.bytePrev, p.bytePrev2 = b, 0
+		}
+		return nil
 	case pindaiStringTunggal:
 		if b == '\'' {
 			if nb, ok := p.intip(); ok && nb == '\'' {
@@ -208,7 +228,11 @@ func (p *pemindaiDump) langkah(b byte) error {
 	}
 	switch b {
 	case '\'':
-		p.keadaan = pindaiStringTunggal
+		if (p.bytePrev == 'E' || p.bytePrev == 'e') && !isByteIdentifier(p.bytePrev2) {
+			p.keadaan = pindaiStringEscape
+		} else {
+			p.keadaan = pindaiStringTunggal
+		}
 	case '"':
 		p.keadaan = pindaiIdentifier
 	case '-':
@@ -246,8 +270,15 @@ func (p *pemindaiDump) langkah(b byte) error {
 		}
 		return nil
 	}
+	p.bytePrev2 = p.bytePrev
+	p.bytePrev = b
 	p.catatByte(b)
 	return nil
+}
+
+func isByteIdentifier(b byte) bool {
+	return b == '_' || b == '$' ||
+		(b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9')
 }
 
 // tanganiBackslash dipanggil saat '\' muncul pada keadaan SQL normal. Satu-

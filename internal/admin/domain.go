@@ -584,7 +584,7 @@ func (h *Handlers) deleteDomainConfig(w http.ResponseWriter, r *http.Request) {
 //     "domain tidak dikenal" dari "domain dikenal tapi tidak cocok": keduanya
 //     403 yang sama, supaya responsnya tidak bisa dipakai menebak konfigurasi.
 func (h *Handlers) CaddyTLSCheck(w http.ResponseWriter, r *http.Request) {
-	if ip, ok := httpx.PeerIPFrom(r); !ok || !ip.IsLoopback() {
+	if !httpx.PeerLoopbackLangsung(r) {
 		http.Error(w, "forbidden", http.StatusForbidden)
 		return
 	}
@@ -616,6 +616,11 @@ func (h *Handlers) CaddyTLSCheck(w http.ResponseWriter, r *http.Request) {
 		// tampak persis seperti penolakan domain biasa dan tak
 		// terdiagnosis.
 		h.logger.ErrorContext(ctx, "gagal membaca konfigurasi domain untuk pemeriksaan TLS Caddy; menjawab 403 fail-closed", "error", err)
+	}
+	if pub := h.domainDariPublicURL(); pub != "" && strings.EqualFold(domain, pub) {
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte("ok"))
+		return
 	}
 	if err == nil && cfg != nil && cfg.Domain != "" {
 		if strings.EqualFold(domain, cfg.Domain) {

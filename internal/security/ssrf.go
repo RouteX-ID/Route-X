@@ -187,10 +187,10 @@ func (p SSRFPolicy) allowsLoopbackName() bool {
 // Tanpa ini, ::ffff:127.0.0.1 melewati seluruh daftar rentang IPv4 hanya karena
 // dituliskan dalam bentuk terbungkus.
 func unmap4In6(addr netip.Addr) netip.Addr {
-	if addr.Is4In6() {
-		return addr.Unmap()
-	}
-	return addr
+	// Zone ID dibuang sekalian (audit 13 Des 2026): Prefix.Contains gagal
+	// untuk alamat ber-zone (fd00::/8 tidak memuat fd00:ec2::254%lo),
+	// sehingga literal ber-zone melewati seluruh daftar rentang terlarang.
+	return addr.Unmap().WithZone("")
 }
 
 // tampakNumerik melaporkan apakah host terlihat seperti alamat IP yang ditulis
@@ -269,6 +269,11 @@ func ValidateBaseURL(raw string, policy SSRFPolicy) error {
 	// AllowedPrivateAddrs, karena CheckAddr yang menghormatinya. Bila berupa nama, tidak
 	// diresolusi di sini: hasil resolusi saat menyimpan tidak menjamin apa pun tentang
 	// hasil resolusi saat menghubungi, dan pemeriksaan yang sesungguhnya ada di Dialer.
+	if strings.Contains(host, "%") {
+		// Literal IP ber-zone (fd00:ec2::254%lo) tidak pernah sah sebagai
+		// tujuan provider; tolak eksplisit sebelum ParseAddr.
+		return fmt.Errorf("%w: %q alamat ber-zone tidak diizinkan", ErrBlockedAddress, host)
+	}
 	if addr, err := netip.ParseAddr(host); err == nil {
 		return CheckAddr(addr, policy)
 	}
@@ -332,7 +337,7 @@ func CheckAddr(addr netip.Addr, policy SSRFPolicy) error {
 		}
 	}
 	// Jaring pengaman untuk rentang khusus yang mungkin lolos daftar di atas.
-	if addr.IsLoopback() || addr.IsLinkLocalUnicast() || addr.IsLinkLocalMulticast() ||
+	if addr.IsLoopback() || addr.IsPrivate() || addr.IsLinkLocalUnicast() || addr.IsLinkLocalMulticast() ||
 		addr.IsInterfaceLocalMulticast() || addr.IsUnspecified() {
 		return fmt.Errorf("%w: %s", ErrBlockedAddress, addr)
 	}

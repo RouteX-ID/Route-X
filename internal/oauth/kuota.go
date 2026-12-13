@@ -216,6 +216,9 @@ func (c *GoogleOAuthClient) AmbilKuotaSummary(ctx context.Context, accessToken s
 	if err != nil {
 		return nil, err
 	}
+	if client != c.httpClient {
+		defer client.CloseIdleConnections()
+	}
 
 	resp, err := client.Do(req)
 	if err != nil {

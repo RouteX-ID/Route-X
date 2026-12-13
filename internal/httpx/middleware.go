@@ -692,6 +692,32 @@ func PeerIPFrom(r *http.Request) (netip.Addr, bool) {
 	return ip, ip.IsValid()
 }
 
+// PeerLoopbackLangsung melaporkan apakah request benar-benar datang
+// langsung dari proses lokal: peer TCP loopback, TANPA header forwarding
+// apa pun, dan IP klien hasil resolusi (bila ada) juga loopback.
+//
+// PeerIPFrom saja TIDAK cukup (audit 13 Des 2026 B-1886): reverse proxy
+// same-host (Caddy/Nginx lokal) membuat SEMUA trafik internet ber-peer
+// 127.0.0.1, sehingga gerbang loopback endpoint internal/metrics terbuka
+// publik. Header forwarding adalah tanda request diteruskan proxy —
+// pemanggil lokal sejati (Caddy on_demand_tls, scraper Prometheus) tidak
+// mengirimnya. Fail-closed: header forwarding apa pun = bukan lokal.
+func PeerLoopbackLangsung(r *http.Request) bool {
+	ip, ok := PeerIPFrom(r)
+	if !ok || !ip.IsLoopback() {
+		return false
+	}
+	for _, h := range []string{"X-Forwarded-For", "X-Real-Ip", "Forwarded", "CF-Connecting-IP"} {
+		if r.Header.Get(h) != "" {
+			return false
+		}
+	}
+	if cip, ok := ClientIPFrom(r.Context()); ok && !cip.IsLoopback() {
+		return false
+	}
+	return true
+}
+
 // IsTrustedProxy melaporkan apakah koneksi langsung (peer) request ini datang
 // dari proxy yang terdaftar tepercaya.
 //
