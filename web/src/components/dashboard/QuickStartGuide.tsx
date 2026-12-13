@@ -333,7 +333,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
                 petunjuk apa pun bahwa baris ini bisa digeser
                 (scrollbar disembunyikan). */}
             <div className="relative">
-              <div role="tablist" aria-label="Contoh kode integrasi" className="flex items-center gap-2 overflow-x-auto p-0.5 rounded-md bg-bg-surface-1 border border-border scrollbar-none">
+              <div role="tablist" aria-label="Contoh kode integrasi" className="flex items-center gap-2 overflow-x-auto p-0.5 rounded-md bg-bg-surface-2/50 border border-border/60 scrollbar-none">
                 {(Object.keys(CODE_SNIPPETS) as CodeTab[]).map((tab) => (
                   <button
                     key={tab}
@@ -342,8 +342,8 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
                     onClick={() => setActiveCodeTab(tab)}
                     className={`px-2 py-0.5 min-h-[28px] inline-flex items-center whitespace-nowrap shrink-0 text-xs font-mono rounded transition-colors cursor-pointer ${
                       activeCodeTab === tab
-                        ? 'bg-bg-surface-2 text-text-primary font-medium'
-                        : 'text-text-secondary hover:text-white'
+                        ? 'bg-bg-surface-2 text-accent-text font-medium border border-accent/30'
+                        : 'text-text-secondary hover:text-white border border-transparent'
                     }`}
                   >
                     {CODE_SNIPPETS[tab].label}
@@ -351,7 +351,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
                 ))}
               </div>
               <div
-                className="pointer-events-none absolute inset-y-0 right-0 w-8 rounded-r-md bg-gradient-to-l from-bg-surface-1 to-transparent sm:hidden"
+                className="pointer-events-none absolute inset-y-px right-px w-8 rounded-r-md bg-gradient-to-l from-bg-surface-2/50 to-transparent sm:hidden"
                 aria-hidden="true"
               />
             </div>

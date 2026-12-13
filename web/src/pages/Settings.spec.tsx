@@ -434,6 +434,31 @@ describe('Settings — tablist subnav (B-917/B-1878)', () => {
     expect(cache).toHaveAttribute('aria-selected', 'true');
     expect(domain).toHaveAttribute('aria-selected', 'false');
   });
+
+  // B-1879: pasangan aria-controls tab ↔ role=tabpanel +
+  // aria-labelledby terkunci eksplisit; tablist vertikal di lg:
+  // ber-aria-orientation="vertical".
+  it('tab terhubung ke tabpanel-nya dan tablist berorientasi vertikal', async () => {
+    render(<QueryClientProvider client={new QueryClient()}><Settings /></QueryClientProvider>);
+    const domain = await screen.findByRole('tab', { name: /Domain & HTTPS/ });
+    expect(screen.getByRole('tablist')).toHaveAttribute('aria-orientation', 'vertical');
+    expect(domain).toHaveAttribute('aria-controls', 'settings-tabpanel-domain');
+    const panel = screen.getByRole('tabpanel');
+    expect(panel).toHaveAttribute('id', 'settings-tabpanel-domain');
+    expect(panel).toHaveAttribute('aria-labelledby', 'settings-tab-domain');
+    for (const [nama, kunci] of [
+      [/Performa & Cache/, 'cache'],
+      [/Cadangan & Pemulihan/, 'backup'],
+      [/Pengaturan Lanjutan/, 'advanced'],
+    ] as const) {
+      const tab = screen.getByRole('tab', { name: nama });
+      fireEvent.click(tab);
+      expect(tab).toHaveAttribute('aria-controls', `settings-tabpanel-${kunci}`);
+      const p = screen.getByRole('tabpanel');
+      expect(p).toHaveAttribute('id', `settings-tabpanel-${kunci}`);
+      expect(p).toHaveAttribute('aria-labelledby', `settings-tab-${kunci}`);
+    }
+  });
 });
 
 // B-947 (Putaran Bersih UI/UX #16): validasi kunci/awalan/nilai

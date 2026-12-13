@@ -612,7 +612,11 @@ export const Settings: React.FC = () => {
       {/* Subnav Pengaturan — grid 2 kolom berpill di ponsel (B-1664),
           kolom kiri ala Linear di desktop */}
       <div className="lg:flex lg:gap-10 lg:items-start">
-      <div role="tablist" aria-label="Subnavigasi Pengaturan" className="grid grid-cols-2 lg:flex lg:flex-col border-b lg:border-b-0 border-border/80 gap-2 pb-3 lg:pb-0 mb-6 lg:mb-0 lg:w-52 lg:shrink-0">
+      {/* B-1879: tablist vertikal di lg: (kolom kiri), grid 2 kolom
+          di bawahnya — aria-orientation statis "vertical" mengikuti
+          bentuk utama desktop; tanpa roving tabindex ini hanya
+          pengumuman teknologi bantu. */}
+      <div role="tablist" aria-orientation="vertical" aria-label="Subnavigasi Pengaturan" className="grid grid-cols-2 lg:flex lg:flex-col border-b lg:border-b-0 border-border/80 gap-2 pb-3 lg:pb-0 mb-6 lg:mb-0 lg:w-52 lg:shrink-0">
         <button
           type="button"
           role="tab" id="settings-tab-domain" aria-controls="settings-tabpanel-domain" aria-selected={activeTab === 'domain'}

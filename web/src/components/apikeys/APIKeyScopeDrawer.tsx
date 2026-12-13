@@ -112,7 +112,7 @@ export const APIKeyScopeDrawer: React.FC<APIKeyScopeDrawerProps> = ({
         {/* Search & Bulk Select Controls */}
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
           <div className="relative flex-1">
-            <Search className="w-4 h-4 absolute left-3 top-3 text-text-muted" aria-hidden="true" />
+            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" aria-hidden="true" />
             <input
               type="text"
               aria-label="Cari model atau penyedia AI"
@@ -184,17 +184,23 @@ export const APIKeyScopeDrawer: React.FC<APIKeyScopeDrawerProps> = ({
           ) : (
             filteredScopeOptions.map((opt) => {
               const checked = selectedScopeIds.includes(opt.id);
+              // B-1885: baris bukan <label> — Checkbox merender
+              // label-nya sendiri (label bersarang tidak valid);
+              // klik baris tetap mengalihkan pilihan.
               return (
-                <label
+                <div
                   key={opt.id}
+                  onClick={() => onToggleScopeItem(opt.id)}
                   className="flex items-center justify-between p-3 hover:bg-bg-surface-2/80 transition-colors cursor-pointer group"
                 >
                   <div className="flex items-center gap-3 min-w-0">
+                    <span onClick={(e) => e.stopPropagation()}>
                     <Checkbox
                       checked={checked}
                       onChange={() => onToggleScopeItem(opt.id)}
                       aria-label={`Pilih model ${opt.modelDisplayName} dari penyedia ${opt.providerDisplayName}`}
                     />
+                    </span>
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
                         <span className="font-semibold text-xs text-text-primary group-hover:text-accent-text transition-colors truncate">
@@ -213,7 +219,7 @@ export const APIKeyScopeDrawer: React.FC<APIKeyScopeDrawerProps> = ({
                       </span>
                     </div>
                   </div>
-                </label>
+                </div>
               );
             })
           )}

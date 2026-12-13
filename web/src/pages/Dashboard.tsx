@@ -45,7 +45,7 @@ const TrafficChartSkeleton: React.FC = () => (
           <div className="h-2.5 w-20 bg-bg-surface-2/60 rounded" />
         </div>
       </div>
-      <div className="flex items-center overflow-x-auto max-w-full bg-bg-surface-1 p-0.5 rounded-md border border-border gap-1">
+      <div className="flex items-center overflow-x-auto max-w-full bg-bg-surface-2/50 p-0.5 rounded-md border border-border/60 gap-1">
         <div className="h-6 w-10 bg-bg-surface-2 rounded" />
         <div className="h-6 w-10 bg-bg-surface-2 rounded" />
         <div className="h-6 w-12 bg-bg-surface-2 rounded" />

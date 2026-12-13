@@ -9,7 +9,7 @@ import { AlertCircle, CheckCircle2, Circle, Eye, EyeOff } from 'lucide-react';
 // Resep visual yang sama persis dengan Login (audit W4 A10): kedua layar
 // adalah pasangan satu alur pra-konsol dan harus terasa satu produk.
 const KELAS_KARTU =
-  'rounded-xl bg-bg-surface-1/60 border border-border/80 shadow-lg p-6 sm:p-8 flex flex-col';
+  'rounded-xl bg-bg-surface-1/40 border border-border/60 shadow-lg p-3 sm:p-5 flex flex-col';
 // Q-05: fokus bingkai tunggal pola P-16 — outline-none polos kalah
 // oleh aturan :focus-visible global (outline aksen padat) sehingga
 // fokus tampak ganda; focus:outline-none (spesifisitas lebih

@@ -339,7 +339,7 @@ func TestDocsHandlerEndpoints(t *testing.T) {
 			name:         "UI Dokumentasi HTML",
 			path:         "/docs",
 			wantCode:     http.StatusOK,
-			wantContains: "Route-X — Dokumentasi API Gateway",
+			wantContains: `"withDefaultFonts":false`,
 		},
 		{
 			name:         "UI Dokumentasi HTML dengan trailing slash",
