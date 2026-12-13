@@ -114,9 +114,11 @@ type pemindaiDump struct {
 	// set_config di mana pun dilacak terpisah oleh rangkaSetConfig
 	// sebagai jendela berjalan, jadi padding token tidak melewatinya
 	// (W-2 review Neon PR #110).
-	tokenAwal    []tokenPindai
-	rangkaSetCfg []rangkaSetConfig
-	scsDitolak   bool
+	unicodeBerikut    bool // U& tepat sebelum '"' — identifier berikutnya U&"..."
+	identifierUnicode bool // identifier yang sedang terbuka adalah U&"..."
+	tokenAwal         []tokenPindai
+	rangkaSetCfg      []rangkaSetConfig
+	scsDitolak        bool
 }
 
 // jenisTokenPindai membedakan kata kerangka SQL dari literal string dan
@@ -129,6 +131,13 @@ const (
 	tokenLiteral
 	tokenIdentifier
 	tokenSimbol
+	// tokenLiteralEscape: E'...' — isi mentah sesudah backslash belum
+	// terdekode (\x73/\163/\u0073 = 's' di PostgreSQL), jadi tidak
+	// boleh memakai jalan pintas "GUC lain" nilaiSetConfig (W-2b).
+	tokenLiteralEscape
+	// tokenIdentifierUnicode: U&"..." — identifier ter-escape Unicode;
+	// nilainya belum terdekode, dinilai fail-closed (W-2b).
+	tokenIdentifierUnicode
 )
 
 type tokenPindai struct {
@@ -217,7 +226,7 @@ func (p *pemindaiDump) langkah(b byte) error {
 				return nil
 			}
 			p.keadaan = pindaiNormal
-			p.selesaiLiteral(tokenLiteral)
+			p.selesaiLiteral(tokenLiteralEscape)
 			p.bytePrev, p.bytePrev2 = b, 0
 		}
 		return nil
@@ -233,6 +242,7 @@ func (p *pemindaiDump) langkah(b byte) error {
 			}
 			p.keadaan = pindaiNormal
 			p.selesaiLiteral(tokenLiteral)
+			p.bytePrev, p.bytePrev2 = b, 0
 		}
 		return nil
 	case pindaiIdentifier:
@@ -246,7 +256,13 @@ func (p *pemindaiDump) langkah(b byte) error {
 				return nil
 			}
 			p.keadaan = pindaiNormal
-			p.selesaiLiteral(tokenIdentifier)
+			jenis := tokenIdentifier
+			if p.identifierUnicode {
+				jenis = tokenIdentifierUnicode
+				p.identifierUnicode = false
+			}
+			p.selesaiLiteral(jenis)
+			p.bytePrev, p.bytePrev2 = b, 0
 		}
 		return nil
 	case pindaiKomentarBaris:
@@ -255,6 +271,10 @@ func (p *pemindaiDump) langkah(b byte) error {
 			p.awalBaris = true
 			// Newline penutup komentar adalah pemisah token (B-1369):
 			// catat sebagai pemisah, bukan ditelan diam-diam.
+			// bytePrev wajib ikut diperbarui: tanpa itu THEN--x\nE'...'
+			// membaca bytePrev2 huruf terakhir THEN dan E'...' keliru
+			// masuk string biasa (pra-eksis B-1887, review Neon #112).
+			p.bytePrev2, p.bytePrev = p.bytePrev, b
 			p.catatByte(b)
 		}
 		return nil
@@ -263,7 +283,9 @@ func (p *pemindaiDump) langkah(b byte) error {
 			if nb, ok := p.intip(); ok && nb == '/' {
 				_, _ = p.br.ReadByte()
 				p.keadaan = pindaiNormal
-				// Penutup komentar adalah pemisah token (B-1369).
+				// Penutup komentar adalah pemisah token (B-1369);
+				// bytePrev ikut diperbarui (THEN/*c*/E'...' — #112).
+				p.bytePrev2, p.bytePrev = p.bytePrev, ' '
 				p.catatByte(' ')
 			}
 		}
@@ -288,6 +310,8 @@ func (p *pemindaiDump) langkah(b byte) error {
 	// Keadaan normal.
 	if b == '\n' {
 		p.awalBaris = true
+		// bytePrev wajib diperbarui (THEN\nE'...' — #112).
+		p.bytePrev2, p.bytePrev = p.bytePrev, b
 		p.catatByte(b)
 		return nil
 	}
@@ -314,6 +338,8 @@ func (p *pemindaiDump) langkah(b byte) error {
 		}
 	case '"':
 		p.keadaan = pindaiIdentifier
+		p.identifierUnicode = p.unicodeBerikut
+		p.unicodeBerikut = false
 	case '-':
 		if nb, ok := p.intip(); ok && nb == '-' {
 			_, _ = p.br.ReadByte()
@@ -325,6 +351,7 @@ func (p *pemindaiDump) langkah(b byte) error {
 			// PostgreSQL (B-1369): catat SATU byte pemisah sebagai
 			// gantinya, supaya kata sebelum dan sesudah komentar tidak
 			// menyatu (FROM/**/PROGRAM, FROM--x\nPROGRAM).
+			p.bytePrev2, p.bytePrev = ' ', ' '
 			p.catatByte(' ')
 			return nil
 		}
@@ -333,6 +360,7 @@ func (p *pemindaiDump) langkah(b byte) error {
 			_, _ = p.br.ReadByte()
 			p.keadaan = pindaiKomentarBlok
 			// Pemisah token, sama seperti komentar baris (B-1369).
+			p.bytePrev2, p.bytePrev = ' ', ' '
 			p.catatByte(' ')
 			return nil
 		}
@@ -343,10 +371,24 @@ func (p *pemindaiDump) langkah(b byte) error {
 			p.catatByte(b)
 			return nil
 		}
+	case '&':
+		// U&"..." identifier ter-escape Unicode (W-2b): U tunggal
+		// tepat sebelum &" bukan token tersendiri — buang dari kata
+		// berjalan agar tidak menggeser indeks tokenAwal, tandai
+		// identifier berikutnya. Kata lebih panjang (fooU&) adalah
+		// identifier + operator, bukan awalan U&.
+		if len(p.kata) == 1 && (p.kata[0] == 'U' || p.kata[0] == 'u') {
+			if nb, ok := p.intip(); ok && nb == '"' {
+				p.kata = p.kata[:0]
+				p.unicodeBerikut = true
+			}
+		}
 	case ';':
 		if err := p.akhirPernyataan(); err != nil {
 			return err
 		}
+		p.bytePrev2, p.bytePrev = p.bytePrev, b
+		p.unicodeBerikut = false
 		return nil
 	}
 	p.bytePrev2 = p.bytePrev
@@ -372,6 +414,7 @@ func (p *pemindaiDump) tanganiBackslash() error {
 	baris := "\\" + strings.TrimRight(sisa, "\r\n")
 	if polaBarisRestrict.MatchString(strings.TrimSpace(baris)) {
 		p.awalBaris = true
+		p.bytePrev2, p.bytePrev = 0, '\n'
 		return nil
 	}
 	return fmt.Errorf("%w: meta-command psql %q", errDumpMetaCommand, potongBaris(baris))
@@ -494,7 +537,11 @@ func (p *pemindaiDump) umpanToken(t tokenPindai) {
 		}
 	}
 	p.rangkaSetCfg = hidup
-	if (t.jenis == tokenKata || t.jenis == tokenIdentifier) && t.nilai == "SET_CONFIG" {
+	if ((t.jenis == tokenKata || t.jenis == tokenIdentifier) && t.nilai == "SET_CONFIG") ||
+		t.jenis == tokenIdentifierUnicode {
+		// U&"..." ikut membuka rangka (W-2b): hanya ditolak bila
+		// langsung diikuti '(' dan argumen tak terbukti aman, jadi
+		// CREATE TABLE U&"..." tidak false positive.
 		p.rangkaSetCfg = append(p.rangkaSetCfg, rangkaSetConfig{})
 	}
 }
@@ -577,7 +624,8 @@ func (p *pemindaiDump) nilaiSetConfig(r *rangkaSetConfig) {
 		r.arg1Nilai != "STANDARD_CONFORMING_STRINGS" {
 		return // menyentuh GUC lain, bukan urusan pemindai
 	}
-	if r.arg2Jumlah == 1 && r.arg2Jenis == tokenLiteral && nilaiSCSHidup(r.arg2Nilai) {
+	if r.arg2Jumlah == 1 && (r.arg2Jenis == tokenLiteral || r.arg2Jenis == tokenLiteralEscape) &&
+		nilaiSCSHidup(r.arg2Nilai) {
 		return
 	}
 	p.scsDitolak = true
@@ -601,6 +649,12 @@ func scsMatiDariToken(token []tokenPindai) bool {
 		return false
 	}
 	namaSCS := func(t tokenPindai) bool {
+		// U&"..." fail-closed (W-2b): nilainya belum terdekode
+		// (\0073 = 's'), jadi di posisi nama GUC diperlakukan sama
+		// seperti namaSCS — hanya nilai hidup eksplisit yang lolos.
+		if t.jenis == tokenIdentifierUnicode {
+			return true
+		}
 		return (t.jenis == tokenKata || t.jenis == tokenIdentifier) &&
 			t.nilai == "STANDARD_CONFORMING_STRINGS"
 	}
@@ -627,7 +681,8 @@ func scsMatiDariToken(token []tokenPindai) bool {
 		return true
 	}
 	v := token[i]
-	return !((v.jenis == tokenKata || v.jenis == tokenLiteral) && nilaiSCSHidup(v.nilai))
+	return !((v.jenis == tokenKata || v.jenis == tokenLiteral || v.jenis == tokenLiteralEscape) &&
+		nilaiSCSHidup(v.nilai))
 }
 
 // catatByte mencatat satu byte keadaan normal: masuk buffer pernyataan

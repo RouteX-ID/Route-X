@@ -13,6 +13,11 @@ func TestPindaiDumpStringEscapeB1887(t *testing.T) {
 		"INSERT INTO t VALUES (E'\\''); COPY public.t FROM PROGRAM 'id';\n",
 		"INSERT INTO t VALUES (E'\\\\'); COPY public.t FROM PROGRAM 'id';\n",
 		"INSERT INTO t VALUES (e'\\'x'); COPY public.t TO PROGRAM 'id';\n",
+		// Pra-eksis B-1887 (review Neon #112): bytePrev basi sesudah
+		// newline/komentar membuat E'...' masuk string biasa.
+		"SELECT CASE WHEN true THEN/*c*/E'\\''; COPY public.t FROM PROGRAM 'id'; --'\n",
+		"SELECT CASE WHEN true THEN\nE'\\''; COPY public.t FROM PROGRAM 'id'; --'\n",
+		"SELECT CASE WHEN true THEN--x\nE'\\''; COPY public.t FROM PROGRAM 'id'; --'\n",
 	}
 	for _, d := range jahat {
 		if err := pindaiDumpSQL(strings.NewReader(d)); !errors.Is(err, errDumpMetaCommand) {
@@ -58,6 +63,16 @@ func TestPindaiDumpSCSOffB1905(t *testing.T) {
 		"SET standard_conforming_strings = DEFAULT;\n",
 		"SELECT set_config('standard_conforming_' || 'strings', 'off', false);\n",
 		"SELECT \"set_config\"('standard_conforming_strings', 'off', false);\n",
+		// W-2b review Neon #112: escape E'...' argumen pertama +
+		// identifier U&"...".
+		"SELECT pg_catalog.set_config(E'\\x73tandard_conforming_strings', 'off', false);\n",
+		"SELECT pg_catalog.set_config(E'\\163tandard_conforming_strings', 'off', false);\n",
+		"SELECT pg_catalog.set_config(E'\\u0073tandard_conforming_strings', 'off', false);\n",
+		"SET U&\"standard_conforming_strings\" = off;\n",
+		"SET U&\"\\0073tandard_conforming_strings\" = off;\n",
+		"SELECT pg_catalog.U&\"\\0073et_config\"('standard_conforming_strings', 'off', false);\n",
+		"RESET U&\"standard_conforming_strings\";\n",
+		"SET LOCAL U&\"standard_conforming_strings\" = off;\n",
 	}
 	for _, d := range ditolak {
 		if err := pindaiDumpSQL(strings.NewReader(d)); !errors.Is(err, errDumpMetaCommand) {
@@ -77,6 +92,11 @@ func TestPindaiDumpSCSOffB1905(t *testing.T) {
 		"SET standard_conforming_strings = E'on';\n",
 		"SELECT set_config('standard_conforming_strings', 'on', false);\n",
 		"SELECT set_config($$standard_conforming_strings$$, $$on$$, false);\n",
+		// W-2b: nilai hidup + U&"..." bukan pemanggilan tidak false positive.
+		"SET U&\"standard_conforming_strings\" = on;\n",
+		"CREATE TABLE U&\"tabel\" (id int);\n",
+		"SELECT U&\"kolom\" FROM t;\n",
+		"SELECT set_config('standard_conforming_strings', E'on', false);\n",
 	}
 	for _, d := range sah {
 		if err := pindaiDumpSQL(strings.NewReader(d)); err != nil {
