@@ -1623,14 +1623,24 @@ func (h *Handlers) anthropicChatSekali(w http.ResponseWriter, r *http.Request, p
 	}
 }
 
+// jedaPingSSE adalah jarak minimum antar-penulisan ke klien sebelum
+// keepalive "event: ping" dikirim selagi ada konten tertahan di antrian
+// (W-2 PR #121): fase antrian panjang tidak boleh membuat koneksi hening
+// melampaui idle timeout reverse proxy/CDN. Variabel (bukan konstanta)
+// supaya uji bisa memendekkannya tanpa menunggu belasan detik.
+var jedaPingSSE = 15 * time.Second
+
 // alatAliran adalah catatan satu tool pada aliran Anthropic: index kanonik
 // yang dilaporkan adapter, ID dan nama tool-nya, index block keluaran tempat
-// potongannya ditulis, dan buffer argumennya. Argumen SEMUA tool ditampung
-// di buffer dan baru dikirim sebagai satu input_json_delta di akhir aliran
-// sesudah divalidasi inputToolAnthropic — persis perlakuan jalur
-// non-streaming (argumen bukan objek JSON sah menjadi {} + peringatan),
-// yang mustahil ditegakkan bila potongan argumen sudah terlanjur mengalir
-// ke klien (Blacksmith P3 PR #121). sudahDibuka false berarti tool saudara
+// potongannya ditulis, dan buffer argumennya. Argumen tool AKTIF (block-nya
+// sedang terbuka) mengalir langsung potong demi potong seperti SSE Anthropic
+// asli (W-2 PR #121): menahannya sampai EOF mematikan live tool input dan
+// membuka risiko idle timeout, padahal partial_json adalah string biasa yang
+// tidak pernah memicu 500 marshal — argumen rusak/terpotong max_tokens
+// diteruskan apa adanya, persis perilaku native Anthropic. Hanya argumen
+// tool SAUDARA yang ditampung di buffer dan dikirim sebagai satu
+// input_json_delta tervalidasi inputToolAnthropic di akhir aliran (P3),
+// karena block-nya memang belum dipancarkan. sudahDibuka false berarti tool saudara
 // yang tiba selagi block tool_use lain masih terbuka (urutan interleaved
 // A→B→A, B-1896): block-nya belum dipancarkan sama sekali — memecahnya
 // menjadi dua block ber-ID sama dengan partial_json terpotong melanggar
@@ -1779,6 +1789,9 @@ func (h *Handlers) anthropicChatMengalir(w http.ResponseWriter, r *http.Request,
 		// antrianTertahan menampung konten yang tiba selagi block tool_use
 		// terbuka, berurutan kedatangan (Blacksmith P2 PR #121).
 		antrianTertahan []itemTertahan
+		// terakhirKirim adalah cap waktu penulisan SSE terakhir ke klien,
+		// untuk keepalive ping selagi antrian tertahan (W-2 PR #121).
+		terakhirKirim = time.Now()
 	)
 
 	// cariAlat menyelesaikan satu potongan tool ke posisi catatannya di
@@ -1826,7 +1839,21 @@ func (h *Handlers) anthropicChatMengalir(w http.ResponseWriter, r *http.Request,
 			tandaiGagalTulis()
 			return false
 		}
+		terakhirKirim = time.Now()
 		return true
+	}
+
+	// pingJikaPerlu mengirim keepalive SSE standar Anthropic bila ada
+	// konten tertahan di antrian dan kawat sudah hening >= jedaPingSSE
+	// (W-2 PR #121). Dipanggil sesudah tiap peristiwa upstream diproses —
+	// tanpa goroutine tambahan, jadi bebas data race; fase antrian yang
+	// peristiwanya terus tiba (tool saudara/teks panjang) tetap terlindungi
+	// dari idle timeout proxy/CDN. false berarti penulisan ke klien putus.
+	pingJikaPerlu := func() bool {
+		if len(antrianTertahan) == 0 || time.Since(terakhirKirim) < jedaPingSSE {
+			return true
+		}
+		return kirimEvent("ping", []byte(`{"type":"ping"}`))
 	}
 
 	// tutupBlok menutup content_block yang masih terbuka. Hanya ada satu blok
@@ -1844,12 +1871,14 @@ func (h *Handlers) anthropicChatMengalir(w http.ResponseWriter, r *http.Request,
 		tipeBlokSekarang = ""
 	}
 
-	// kirimArgumenAlat mengirim buffer argumen satu tool sebagai satu
-	// input_json_delta sesudah validasi inputToolAnthropic — perlakuan yang
-	// sama persis dengan jalur non-streaming: argumen bukan objek JSON sah
-	// menjadi {} dan dicatat peringatan (nama tool + panjang saja, isinya
-	// bisa memuat data klien), argumen kosong tanpa delta (input {} dari
-	// block_start sudah benar), objek sah diteruskan ter-trim.
+	// kirimArgumenAlat mengirim buffer argumen satu tool SAUDARA tertahan
+	// sebagai satu input_json_delta sesudah validasi inputToolAnthropic —
+	// perlakuan yang sama persis dengan jalur non-streaming: argumen bukan
+	// objek JSON sah menjadi {} dan dicatat peringatan (nama tool + panjang
+	// saja, isinya bisa memuat data klien), argumen kosong tanpa delta
+	// (input {} dari block_start sudah benar), objek sah diteruskan
+	// ter-trim. Tool aktif tidak lewat sini: argumennya sudah mengalir
+	// langsung (W-2 PR #121), jadi buffer-nya selalu kosong.
 	// false berarti penulisan ke klien putus.
 	kirimArgumenAlat := func(pos, idx int) bool {
 		buffer := alatDibuka[pos].buffer
@@ -1896,9 +1925,9 @@ func (h *Handlers) anthropicChatMengalir(w http.ResponseWriter, r *http.Request,
 		})
 	}
 
-	// buangBufferAlat menuntaskan aliran tool di akhir: argumen tool aktif
-	// yang block-nya masih terbuka dikirim tervalidasi lalu block-nya
-	// ditutup, kemudian tiap item tertahan (tool saudara B-1896, teks,
+	// buangBufferAlat menuntaskan aliran tool di akhir: block tool aktif
+	// yang masih terbuka ditutup (argumennya sudah mengalir langsung,
+	// W-2 PR #121), kemudian tiap item tertahan (tool saudara B-1896, teks,
 	// thinking, gambar/dokumen yang tiba selagi block tool terbuka)
 	// dikirim sebagai SATU block utuh berurutan kedatangan. Tool tanpa
 	// argumen tetap dipancarkan (start+stop tanpa delta) supaya tidak
@@ -2354,16 +2383,44 @@ func (h *Handlers) anthropicChatMengalir(w http.ResponseWriter, r *http.Request,
 					alatDibuka[pos].nama = tc.Function.Name
 				}
 			}
-			// Argumen SEMUA tool ditampung buffer, tidak dialirkan potong
-			// demi potong: hanya begitu validasi objek JSON di akhir aliran
-			// bisa menyamai jalur non-streaming (P3), dan argumen yang tiba
-			// sesudah teks/gambar/thinking tertahan tetap masuk ke tool-nya
-			// (P2). Dikirim sebagai satu input_json_delta tervalidasi oleh
-			// buangBufferAlat.
 			if tc.Function.Arguments != "" {
 				byteKonten += int64(len(tc.Function.Arguments))
-				alatDibuka[pos].buffer += tc.Function.Arguments
+				if alatDibuka[pos].sudahDibuka && blokTerbuka &&
+					tipeBlokSekarang == "tool_use" &&
+					alatDibuka[pos].indexBlok == indexBlokSekarang {
+					// Tool aktif: argumen mengalir LANGSUNG sebagai
+					// input_json_delta per potongan, seperti SSE Anthropic
+					// asli (W-2 PR #121). Penahanan antrianTertahan saja
+					// sudah menjaga block ini tetap terbuka sehingga
+					// argumen telat sesudah teks/thinking/gambar/tool
+					// saudara tetap masuk ke sini (P2). Validasi P3 tidak
+					// ditegakkan pada tool aktif — potongan yang sudah
+					// mengalir tidak bisa ditarik, dan partial_json rusak
+					// atau terpotong max_tokens memang diteruskan native
+					// Anthropic apa adanya.
+					deltaPayload, _ := json.Marshal(map[string]any{
+						"type":  "content_block_delta",
+						"index": indexBlokSekarang,
+						"delta": map[string]any{
+							"type":         "input_json_delta",
+							"partial_json": tc.Function.Arguments,
+						},
+					})
+					if !kirimEvent("content_block_delta", deltaPayload) {
+						return
+					}
+				} else {
+					// Tool saudara tertahan: argumen ditampung buffer dan
+					// dikirim sebagai satu input_json_delta tervalidasi
+					// oleh buangBufferAlat (P3 dipertahankan penuh).
+					alatDibuka[pos].buffer += tc.Function.Arguments
+				}
 			}
+		}
+
+		// Keepalive fase antrian tertahan (W-2 PR #121).
+		if !pingJikaPerlu() {
+			return
 		}
 	}
 

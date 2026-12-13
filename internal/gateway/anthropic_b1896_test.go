@@ -3,7 +3,10 @@ package gateway
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/NexGen-X/Route-X/internal/providers"
@@ -373,9 +376,11 @@ func TestAnthropicStreamArgumenTelatSesudahKontenLain(t *testing.T) {
 	}
 }
 
-// Blacksmith P3 PR #121: jalur streaming memperlakukan argumen rusak sama
-// dengan non-streaming — bukan objek JSON sah menjadi {}, objek sah
-// diteruskan ter-trim — untuk tool aktif maupun tool saudara tertahan.
+// Blacksmith P3 + W-2 PR #121: validasi argumen rusak (bukan objek JSON
+// sah menjadi {}, objek sah diteruskan ter-trim) dipertahankan penuh untuk
+// tool SAUDARA tertahan yang memang dibuffer; argumen tool AKTIF mengalir
+// langsung apa adanya seperti native Anthropic (potongan yang sudah
+// terkirim tidak bisa ditarik, partial_json tidak memicu 500 marshal).
 func TestAnthropicStreamArgumenRusakJadiObjekKosong(t *testing.T) {
 	akhir := &providers.StreamEvent{FinishReason: providers.FinishToolCalls,
 		Usage: &providers.Usage{InputTokens: 12, OutputTokens: 9, TotalTokens: 21}}
@@ -389,11 +394,37 @@ func TestAnthropicStreamArgumenRusakJadiObjekKosong(t *testing.T) {
 		peristiwaArgumenID(2, "toolu_c", "  {\"c\":3}\n"),
 		akhir,
 	}})
-	got := kumpulkanBlokTool(t, ps)
+	// kumpulkanBlokTool tidak dipakai di sini: ia menuntut partial_json
+	// terurai saat stop, padahal tool aktif memang meneruskan argumen rusak
+	// apa adanya (W-2). Kumpulkan manual per index block.
+	var got []blokToolHasil
+	perIndex := map[int]int{}
+	for _, p := range ps {
+		m := muatJSON(t, p)
+		idxF, ok := m["index"].(float64)
+		if !ok {
+			continue
+		}
+		idx := int(idxF)
+		switch p.nama {
+		case "content_block_start":
+			cb := contentBlock(t, p)
+			if cb["type"] != "tool_use" {
+				continue
+			}
+			perIndex[idx] = len(got)
+			got = append(got, blokToolHasil{id: cb["id"].(string), nama: cb["name"].(string)})
+		case "content_block_delta":
+			d := deltaBlok(t, p)
+			if d["type"] == "input_json_delta" {
+				got[perIndex[idx]].partial += d["partial_json"].(string)
+			}
+		}
+	}
 	mau := []blokToolHasil{
-		{"toolu_a", "alat_a", `{}`},
-		{"toolu_b", "alat_b", `{}`},
-		{"toolu_c", "alat_c", `{"c":3}`},
+		{"toolu_a", "alat_a", `bukan-json`}, // aktif: pass-through live (W-2)
+		{"toolu_b", "alat_b", `{}`},         // saudara: tervalidasi (P3)
+		{"toolu_c", "alat_c", `{"c":3}`},    // saudara sah: ter-trim (P3)
 	}
 	if len(got) != len(mau) {
 		t.Fatalf("block = %+v, mau %+v", got, mau)
@@ -402,5 +433,114 @@ func TestAnthropicStreamArgumenRusakJadiObjekKosong(t *testing.T) {
 		if got[i] != mau[i] {
 			t.Errorf("block %d = %+v, mau %+v", i, got[i], mau[i])
 		}
+	}
+}
+
+// aliranBerpengait membungkus daftar peristiwa dengan pengait yang dipanggil
+// pada Recv ke-n (1-based) SEBELUM peristiwa itu dikembalikan — untuk
+// membuktikan apa yang sudah tertulis ke klien di tengah aliran, bukan
+// sesudah EOF.
+type aliranBerpengait struct {
+	ev       []*providers.StreamEvent
+	i        int
+	padaRecv int
+	pengait  func()
+}
+
+func (s *aliranBerpengait) Recv() (*providers.StreamEvent, error) {
+	s.i++
+	if s.i == s.padaRecv && s.pengait != nil {
+		s.pengait()
+	}
+	if s.i <= len(s.ev) {
+		return s.ev[s.i-1], nil
+	}
+	return nil, io.EOF
+}
+
+func (s *aliranBerpengait) Close() error { return nil }
+
+// W-2 PR #121: argumen tool aktif wajib sampai ke klien SEBELUM upstream
+// selesai (live input_json_delta), bukan ditahan sampai EOF. Pengait pada
+// Recv ketiga memeriksa body yang sudah tertulis sesudah potongan argumen
+// pertama diproses tetapi sebelum peristiwa berikutnya tiba.
+func TestAnthropicStreamArgumenAktifMengalirLive(t *testing.T) {
+	akhir := &providers.StreamEvent{FinishReason: providers.FinishToolCalls,
+		Usage: &providers.Usage{InputTokens: 12, OutputTokens: 9, TotalTokens: 21}}
+	w := httptest.NewRecorder()
+	liveTerlihat := false
+	aliran := &aliranBerpengait{
+		ev: []*providers.StreamEvent{
+			peristiwaToolMulai(0, "toolu_a", "alat_a"),
+			peristiwaArgumenID(0, "toolu_a", `{"a":`),
+			peristiwaArgumenID(0, "toolu_a", `1}`),
+			akhir,
+		},
+		padaRecv: 3,
+		pengait: func() {
+			liveTerlihat = strings.Contains(w.Body.String(), `"partial_json":"{\"a\":`)
+		},
+	}
+	prov := &providerTiruan{
+		nama: "utama", kind: providers.KindAnthropic,
+		alir: func(_ context.Context, _ *providers.ChatRequest) (providers.Stream, error) {
+			return aliran, nil
+		},
+	}
+	s := susun(t, prov, nil)
+	r := httptest.NewRequest(http.MethodPost, "/v1/messages",
+		strings.NewReader(bodyMessagesStreaming))
+	s.h.Routes().ServeHTTP(w, r)
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, mau 200 (body: %s)", w.Code, w.Body.String())
+	}
+	if !liveTerlihat {
+		t.Fatalf("potongan argumen tool aktif belum tertulis ke klien sebelum EOF (W-2); body: %s",
+			w.Body.String())
+	}
+	got := kumpulkanBlokTool(t, uraikanSSE(t, w.Body.String()))
+	if len(got) != 1 || got[0].partial != `{"a":1}` {
+		t.Errorf("block tool = %+v, mau satu block argumen utuh {\"a\":1}", got)
+	}
+}
+
+// W-2 PR #121: selagi ada konten tertahan di antrian dan kawat hening
+// melewati jedaPingSSE, keepalive "event: ping" standar Anthropic dikirim
+// agar fase antrian panjang tidak kena idle timeout proxy/CDN.
+func TestAnthropicStreamPingSelagiAntrianTertahan(t *testing.T) {
+	lama := jedaPingSSE
+	jedaPingSSE = 0
+	defer func() { jedaPingSSE = lama }()
+	akhir := &providers.StreamEvent{FinishReason: providers.FinishToolCalls,
+		Usage: &providers.Usage{InputTokens: 12, OutputTokens: 9, TotalTokens: 21}}
+	ps := panggilStreamMessages(t, &aliranTiruan{ev: []*providers.StreamEvent{
+		peristiwaToolMulai(0, "toolu_a", "alat_a"),
+		peristiwaArgumenID(0, "toolu_a", `{"a":1}`),
+		peristiwaToolMulai(1, "toolu_b", "alat_b"),
+		peristiwaArgumenID(1, "toolu_b", `{"b":2}`),
+		akhir,
+	}})
+	pingPertama, mulaiB := -1, -1
+	for i, p := range ps {
+		if p.nama == "ping" && pingPertama < 0 {
+			pingPertama = i
+			if p.muat != `{"type":"ping"}` {
+				t.Errorf("muatan ping = %s, mau {\"type\":\"ping\"}", p.muat)
+			}
+		}
+		if p.nama == "content_block_start" && contentBlock(t, p)["id"] == "toolu_b" {
+			mulaiB = i
+		}
+	}
+	if pingPertama < 0 {
+		t.Fatalf("tidak ada event ping selagi antrian tertahan (W-2); peristiwa: %v", namaPeristiwa(ps))
+	}
+	if mulaiB < 0 || pingPertama > mulaiB {
+		t.Errorf("ping pertama di %d, block tool saudara mulai di %d; ping wajib mendahului flush antrian",
+			pingPertama, mulaiB)
+	}
+	got := kumpulkanBlokTool(t, ps)
+	if len(got) != 2 || got[0].partial != `{"a":1}` || got[1].partial != `{"b":2}` {
+		t.Errorf("block tool = %+v, mau dua block argumen utuh", got)
 	}
 }
