@@ -238,7 +238,6 @@ type googleTokenJSON struct {
 	ErrorDesc    string `json:"error_description"`
 }
 
-
 // kebijakanDialHostOperator: host proxy/relay adalah konfigurasi eksplisit
 // operator (egress pilihannya sendiri, boleh lokal/LAN/sidecar), jadi
 // alamat literalnya dikecualikan dari penjaga dial; tujuan akhir tetap
