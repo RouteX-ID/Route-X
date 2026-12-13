@@ -171,3 +171,26 @@ INSERT INTO public.penanda VALUES ('dump-rusak');
 		t.Fatalf("produksi berubah sesudah restore ditolak: %v", isi)
 	}
 }
+
+// Blacksmith P1 PR #110: ledger restore wajib rapat 1..versi; celah
+// (mis. 0033 tanpa 0019) atau kosong ditolak sebelum Migrate memutar
+// ulang migrasi lama menimpa yang baru.
+func TestB1897LedgerRestoreRapat(t *testing.T) {
+	for _, k := range []struct {
+		jumlah, min, maks int64
+		mau               bool
+	}{
+		{33, 1, 33, true},
+		{1, 1, 1, true},
+		{20, 1, 20, true},  // dump versi lama rapat: sah, migrasi maju
+		{32, 1, 33, false}, // celah di tengah (0019 hilang)
+		{1, 33, 33, false}, // ledger palsu satu baris terkini
+		{0, 0, 0, false},   // kosong
+		{33, 0, 33, false}, // versi 0 bukan migrasi sah
+		{34, 1, 33, false}, // baris melebihi rentang
+	} {
+		if got := ledgerRapat(k.jumlah, k.min, k.maks); got != k.mau {
+			t.Fatalf("ledgerRapat(%d,%d,%d) = %v, mau %v", k.jumlah, k.min, k.maks, got, k.mau)
+		}
+	}
+}

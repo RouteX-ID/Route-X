@@ -198,21 +198,25 @@ begin
         -- Tabel penampung sementara per-sesi dibuang eksplisit di akhir
         -- (bukan hanya ON COMMIT DROP) karena fungsi ini dipanggil
         -- berulang dalam satu transaksi oleh loop migrasi & maintainer.
+        -- Semua rujukan stash berkualifikasi pg_temp. eksplisit: DROP
+        -- tak berkualifikasi mengikuti search_path fungsi (skema induk)
+        -- dan bisa menghapus tabel PERMANEN senama routex_pindah_*
+        -- (Blacksmith P1 PR #110).
         for i in 1 .. coalesce(array_length(nama_bergeser, 1), 0) loop
             stash := 'routex_pindah_' || nama_bergeser[i];
-            execute format('drop table if exists %I', stash);
+            execute format('drop table if exists pg_temp.%I', stash);
             execute format(
-                'create temp table %I on commit drop as select * from %I where %I < $1 or %I >= $2',
+                'create temp table pg_temp.%I on commit drop as select * from %I where %I < $1 or %I >= $2',
                 stash, nama_bergeser[i], keycol, keycol)
                 using awal_bergeser[i], akhir_bergeser[i];
-            execute format('select exists (select 1 from %I)', stash) into ada_baris;
+            execute format('select exists (select 1 from pg_temp.%I)', stash) into ada_baris;
             if ada_baris then
                 execute format('delete from %I where %I < $1 or %I >= $2',
                     nama_bergeser[i], keycol, keycol)
                     using awal_bergeser[i], akhir_bergeser[i];
                 stashes := stashes || stash;
             else
-                execute format('drop table %I', stash);
+                execute format('drop table pg_temp.%I', stash);
             end if;
         end loop;
 
@@ -240,16 +244,16 @@ begin
             end if;
             if rentang_default <> '' then
                 stash := 'routex_pindah_' || defpart;
-                execute format('drop table if exists %I', stash);
+                execute format('drop table if exists pg_temp.%I', stash);
                 execute format(
-                    'create temp table %I on commit drop as select * from %I where %s',
+                    'create temp table pg_temp.%I on commit drop as select * from %I where %s',
                     stash, defpart, substr(rentang_default, 5));
-                execute format('select exists (select 1 from %I)', stash) into ada_baris;
+                execute format('select exists (select 1 from pg_temp.%I)', stash) into ada_baris;
                 if ada_baris then
                     execute format('delete from %I where %s', defpart, substr(rentang_default, 5));
                     stashes := stashes || stash;
                 else
-                    execute format('drop table %I', stash);
+                    execute format('drop table pg_temp.%I', stash);
                 end if;
             end if;
         end if;
@@ -282,8 +286,8 @@ begin
     -- partisi bulan UTC-nya, atau DEFAULT bila bulannya belum
     -- berpartisi.
     foreach stash in array stashes loop
-        execute format('insert into %I select * from %I', parent, stash);
-        execute format('drop table %I', stash);
+        execute format('insert into %I select * from pg_temp.%I', parent, stash);
+        execute format('drop table pg_temp.%I', stash);
     end loop;
     return part;
 end;

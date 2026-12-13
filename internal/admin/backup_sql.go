@@ -139,9 +139,18 @@ type pemindaiDump struct {
 	// (backlog Kritis review Neon #115).
 	sambungEscape  bool
 	sambungNewline bool
-	tokenAwal      []tokenPindai
-	rangkaSetCfg   []rangkaSetConfig
-	scsDitolak     bool
+	// identBerjalan menandai byte terakhir adalah bagian identifier
+	// tak-terkuotasi yang sedang berjalan (ident_start lalu
+	// ident_cont PostgreSQL [A-Za-z\200-\377_0-9$]): '$' di dalamnya
+	// adalah byte identifier (total$é$, a$$), BUKAN pembuka
+	// dollar-quote — membuka pindaiDollar di sana menolak identifier
+	// sah (Blacksmith P2 PR #110) dan menelan pernyataan sesudahnya
+	// (backlog Kritis Neon #118). Angka tidak memulai identifier,
+	// jadi 1$$ tetap angka 1 diikuti dollar-quote $$.
+	identBerjalan bool
+	tokenAwal     []tokenPindai
+	rangkaSetCfg  []rangkaSetConfig
+	scsDitolak    bool
 }
 
 // jenisTokenPindai membedakan kata kerangka SQL dari literal string dan
@@ -298,9 +307,14 @@ func (p *pemindaiDump) langkah(b byte) error {
 		}
 		return nil
 	case pindaiKomentarBaris:
-		if b == '\n' {
+		if b == '\n' || b == '\r' {
 			p.keadaan = pindaiNormal
-			p.awalBaris = true
+			// CR tunggal juga mengakhiri komentar baris
+			// (non_newline [^\n\r] psqlscan.l; backlog Kritis
+			// Neon #118) — tetapi TIDAK membuka awal baris
+			// logis psql, jadi \\! sesudahnya tetap meta-command
+			// di tengah baris dan ditolak.
+			p.awalBaris = b == '\n'
 			// Newline penutup komentar adalah pemisah token (B-1369):
 			// catat sebagai pemisah, bukan ditelan diam-diam.
 			// bytePrev wajib ikut diperbarui: tanpa itu THEN--x\nE'...'
@@ -382,6 +396,21 @@ func (p *pemindaiDump) langkah(b byte) error {
 		// (whitespace_with_newline PostgreSQL; terbukti PG 16).
 		p.sambungNewline = true
 	}
+	if adalahByteAwalIdentifier(b) || (p.identBerjalan && adalahByteLanjutanIdentifier(b)) {
+		p.identBerjalan = true
+		p.awalBaris = false
+		p.sambungEscape, p.sambungNewline = false, false
+		p.bytePrev2 = p.bytePrev
+		p.bytePrev = b
+		p.tambahStmt(b)
+		if len(p.kata) < kataMaksPindai {
+			p.kata = append(p.kata, b)
+		} else {
+			p.kataTerpotong = true
+		}
+		return nil
+	}
+	p.identBerjalan = false
 	if b != ' ' && b != '\t' && b != '\r' {
 		if b == '\\' {
 			p.sambungEscape, p.sambungNewline = false, false
@@ -486,8 +515,23 @@ func (p *pemindaiDump) langkah(b byte) error {
 }
 
 func isByteIdentifier(b byte) bool {
-	return b == '_' || b == '$' ||
-		(b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9')
+	return adalahByteLanjutanIdentifier(b)
+}
+
+// adalahByteAwalIdentifier: ident_start PostgreSQL
+// [A-Za-z\200-\377_] (scan.l/psqlscan.l). Byte non-ASCII >= 0x80
+// memulai identifier, jadi éE adalah satu identifier dan ' sesudahnya
+// membuka string biasa, bukan E'...' (backlog Kritis Neon #118).
+func adalahByteAwalIdentifier(b byte) bool {
+	return b == '_' || b >= 0x80 ||
+		(b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z')
+}
+
+// adalahByteLanjutanIdentifier: ident_cont PostgreSQL
+// [A-Za-z\200-\377_0-9$].
+func adalahByteLanjutanIdentifier(b byte) bool {
+	return adalahByteAwalIdentifier(b) || b == '$' ||
+		(b >= '0' && b <= '9')
 }
 
 // tanganiBackslash dipanggil saat '\' muncul pada keadaan SQL normal. Satu-
@@ -536,6 +580,7 @@ func (p *pemindaiDump) akhirPernyataan() error {
 		p.kedalamanKomentar = 0
 		p.sambungEscape = false
 		p.sambungNewline = false
+		p.identBerjalan = false
 		p.tokenAwal = p.tokenAwal[:0]
 		p.rangkaSetCfg = p.rangkaSetCfg[:0]
 		p.scsDitolak = false

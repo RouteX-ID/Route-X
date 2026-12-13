@@ -756,7 +756,7 @@ func (h *Handlers) jalankanRestore(ctx context.Context, berkasSQL, connStr strin
 	defer scratchPool.Close()
 
 	// Langkah 4: verifikasi & samakan versi skema di skratch.
-	versi, err := versiLedgerSkema(ctx, scratchPool)
+	versi, err := periksaLedgerRestore(ctx, scratchPool)
 	if err != nil {
 		return nil, fmt.Errorf("%w: ledger migrasi tidak ditemukan pada cadangan (%v)", errBackupTidakKompatibel, err)
 	}
@@ -798,6 +798,35 @@ func versiLedgerSkema(ctx context.Context, pool *pgxpool.Pool) (int64, error) {
 	var v int64
 	err := pool.QueryRow(ctx, `SELECT COALESCE(MAX(version), 0) FROM schema_migrations`).Scan(&v)
 	return v, err
+}
+
+// ledgerRapat melaporkan apakah ringkasan ledger membentuk rangkaian
+// 1..maks tanpa celah: versi adalah PK (unik), jadi jumlah baris ==
+// maks dan min == 1 membuktikan tidak ada nomor yang hilang.
+func ledgerRapat(jumlah, min, maks int64) bool {
+	return jumlah > 0 && min == 1 && jumlah == maks
+}
+
+// periksaLedgerRestore membaca versi ledger dump dan menolak ledger
+// kosong/bercelah SEBELUM Migrate (Blacksmith P1 PR #110): ledger
+// berlabel 0033 tetapi kehilangan 0019 membuat Migrate memutar ulang
+// 0019, yang create or replace function-nya menimpa fungsi partisi
+// 0033 — restore "berhasil" dengan fungsi lama yang racy. Ledger
+// kosong sama berbahayanya (seluruh migrasi diputar ulang di atas
+// skema yang sudah jadi). Dump Route-X sah selalu berledger rapat
+// 1..versi; dump versi lama yang rapat tetap diterima dan
+// dimigrasikan maju seperti biasa.
+func periksaLedgerRestore(ctx context.Context, pool *pgxpool.Pool) (int64, error) {
+	var jumlah, min, maks int64
+	err := pool.QueryRow(ctx, `SELECT count(*), COALESCE(MIN(version), 0),
+		COALESCE(MAX(version), 0) FROM schema_migrations`).Scan(&jumlah, &min, &maks)
+	if err != nil {
+		return 0, err
+	}
+	if !ledgerRapat(jumlah, min, maks) {
+		return 0, fmt.Errorf("ledger migrasi cadangan kosong/bercelah (baris %d, versi %d..%d) — bukan dump Route-X yang utuh", jumlah, min, maks)
+	}
+	return maks, nil
 }
 
 // tukarDatabase mengganti database target dengan skratch secara atomik di

@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/NexGen-X/Route-X/internal/database/repo/traffic"
@@ -378,5 +379,51 @@ func TestRetentionRelokasiBarisDefault(t *testing.T) {
 	}
 	if total != 0 {
 		t.Errorf("total baris payload = %d, mau 0", total)
+	}
+}
+
+// Blacksmith P2 PR #110: relokasi DEFAULT memilih bulan dalam UTC,
+// bukan TimeZone sesi. Baris akhir bulan 20.00 UTC adalah bulan
+// berikutnya di Asia/Jakarta; sesi Jakarta tidak boleh membuat
+// partisi bulan berikutnya dan meninggalkan baris di DEFAULT.
+func TestRetentionRelokasiBulanUTC(t *testing.T) {
+	pool := testPool(t)
+	ctx := context.Background()
+	now := time.Now().UTC()
+	bulan := awalBulan(now.AddDate(0, 0, -70))
+	saat := bulan.AddDate(0, 1, -1).Add(20 * time.Hour) // hari terakhir 20.00 UTC
+	if _, err := pool.Exec(ctx, `
+		insert into request_payloads (request_pk, created_at, request_body)
+		values (gen_random_uuid(), $1, '{"ujung-bulan":true}'::jsonb)`, saat); err != nil {
+		t.Fatalf("menyisipkan payload ujung bulan: %v", err)
+	}
+
+	cfg := pool.Config().Copy()
+	cfg.AfterConnect = func(ctx context.Context, conn *pgx.Conn) error {
+		_, err := conn.Exec(ctx, `set timezone = 'Asia/Jakarta'`)
+		return err
+	}
+	poolJakarta, err := pgxpool.NewWithConfig(ctx, cfg)
+	if err != nil {
+		t.Fatalf("pool Jakarta: %v", err)
+	}
+	defer poolJakarta.Close()
+
+	w := NewRetentionWorker(poolJakarta, nil, nil, 30, 7, 365, nil)
+	if err := w.relokasiBarisDefault(ctx, "request_payloads", "created_at", now); err != nil {
+		t.Fatalf("relokasiBarisDefault sesi Jakarta: %v", err)
+	}
+	var diDefault, diBulan int
+	if err := pool.QueryRow(ctx, `select count(*) from request_payloads_default`).Scan(&diDefault); err != nil {
+		t.Fatalf("menghitung DEFAULT: %v", err)
+	}
+	if err := pool.QueryRow(ctx, `select count(*) from `+namaPartisi("request_payloads", bulan)).Scan(&diBulan); err != nil {
+		t.Fatalf("menghitung partisi bulan UTC: %v", err)
+	}
+	if diDefault != 0 || diBulan != 1 {
+		t.Fatalf("DEFAULT=%d partisi %s=%d, mau 0 dan 1", diDefault, namaPartisi("request_payloads", bulan), diBulan)
+	}
+	if partisiAda(t, ctx, pool, namaPartisi("request_payloads", bulan.AddDate(0, 1, 0))) {
+		t.Fatal("partisi bulan berikutnya (Jakarta) ikut dibuat")
 	}
 }

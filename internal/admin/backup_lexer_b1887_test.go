@@ -39,6 +39,21 @@ func TestPindaiDumpStringEscapeB1887(t *testing.T) {
 		"SELECT $" + strings.Repeat("a", 63) + "$ ' $" + strings.Repeat("a", 63) + "$; COPY public.t FROM PROGRAM 'id'; --'\n",
 		// Tag melewati batas pemindai: ditolak fail-closed.
 		"SELECT $" + strings.Repeat("a", 9000) + "$x$;\n",
+		// Identifier tak-terkuotasi ber-$ adalah SATU token
+		// (ident_cont memuat $): a$$/a$tag$ bukan dollar-quote,
+		// pernyataan sesudahnya nyata (backlog Kritis Neon #118).
+		"SELECT 1 AS a$$; COPY public.t FROM PROGRAM 'id'; --$$\n",
+		"SELECT 1 AS a$$\n\\! id\n--$$;\n",
+		"SELECT 1 AS a$tag$; COPY public.t FROM PROGRAM 'id'; --$tag$\n",
+		// Komentar baris berakhir di CR tunggal (non_newline
+		// [^\n\r]); teks sesudahnya bukan komentar (Neon #118).
+		"SELECT 1; -- c\rCOPY public.t FROM PROGRAM 'id';\n",
+		"SELECT E'a' -- c\r'\\''; COPY public.t FROM PROGRAM 'id'; --'\n",
+		"SELECT 1; -- c\r\\! id\n",
+		// éE satu identifier (ident_start memuat >= 0x80): '
+		// sesudahnya string biasa, bukan E'...' (Neon #118).
+		"SELECT éE'\\'\n\\! id\n'\n",
+		"CREATE DOMAIN éE AS text;\nSELECT éE'\\'; COPY public.t FROM PROGRAM 'id'; --'\n",
 	}
 	for _, d := range jahat {
 		if err := pindaiDumpSQL(strings.NewReader(d)); !errors.Is(err, errDumpMetaCommand) {
@@ -55,6 +70,15 @@ func TestPindaiDumpStringEscapeB1887(t *testing.T) {
 		"INSERT INTO t VALUES (E'baris\\nbaru');\nSELECT 1;\n",
 		"INSERT INTO t VALUES (E'it''s');\nSELECT 1;\n",
 		"INSERT INTO t VALUES ('biasa');\nSELECT 1;\n",
+		// Identifier sah ber-$ dan non-ASCII (Blacksmith P2
+		// PR #110): total$é$ satu alias, bukan dollar-quote.
+		"SELECT 1 AS total$é$;\n",
+		"SELECT 1 AS a$$;\nSELECT 2;\n",
+		"SELECT foo$bar$, élan FROM t;\n",
+		// Angka diikuti dollar-quote tetap dollar-quote.
+		"SELECT 1$$x$$;\n",
+		// Komentar baris CRLF sah.
+		"SELECT 1; -- c\r\nSELECT 2;\n",
 	}
 	for _, d := range sah {
 		if err := pindaiDumpSQL(strings.NewReader(d)); err != nil {

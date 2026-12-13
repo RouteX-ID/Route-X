@@ -62,6 +62,13 @@ func TestMigrasi0033Data(t *testing.T) {
 		`create table uji_timur_202603 partition of uji_timur
 			for values from ('2026-02-28 17:00:00+00') to ('2026-03-31 17:00:00+00')`,
 		`create table uji_timur_default partition of uji_timur default`,
+		// Tabel PERMANEN senama stash transisi (Blacksmith P1 PR #110):
+		// DROP stash tak berkualifikasi mengikuti search_path fungsi
+		// dan akan menghapus tabel ini; pg_temp. wajib melindunginya.
+		`create table routex_pindah_uji_lama_202603 (penanda text)`,
+		`create table routex_pindah_uji_lama_default (penanda text)`,
+		`insert into routex_pindah_uji_lama_202603 values ('permanen-202603')`,
+		`insert into routex_pindah_uji_lama_default values ('permanen-default')`,
 	}
 	for _, q := range ddl {
 		if _, err := pool.Exec(ctx, q); err != nil {
@@ -278,6 +285,15 @@ func TestMigrasi0033Data(t *testing.T) {
 		}
 	}
 	batas("uji_lama_202606", "2026-06-01 00:00:00+00", "2026-07-01 00:00:00+00")
+	for tabel, penanda := range map[string]string{
+		"routex_pindah_uji_lama_202603":  "permanen-202603",
+		"routex_pindah_uji_lama_default": "permanen-default",
+	} {
+		var isi string
+		if err := pool.QueryRow(ctx, `select penanda from `+tabel).Scan(&isi); err != nil || isi != penanda {
+			t.Fatalf("tabel permanen %s hilang/berubah: isi=%q err=%v", tabel, isi, err)
+		}
+	}
 	if n := hitung(`select count(*) from uji_lama_202606`); n != 1 {
 		t.Fatalf("baris Juni = %d, mau 1 (berpindah dari DEFAULT)", n)
 	}
