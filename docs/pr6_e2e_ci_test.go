@@ -1,0 +1,152 @@
+package docs_test
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+)
+
+// TestPR6E2ECIB1889B1890B1900 mengunci paket audit PR-6: mount
+// ci-compose menunjuk root repo, image Playwright selaras versi paket
+// terkunci, actions dipin SHA penuh, job web menjalankan npm audit,
+// versi Redis produksi = CI, dan deploy.sh menyimpan DOMAIN efektif
+// ke .env serta memprobe host PUBLIC_URL aktual (bukan localhost).
+func TestPR6E2ECIB1889B1890B1900(t *testing.T) {
+	baca := func(path string) string {
+		b, err := os.ReadFile(filepath.Join("..", path))
+		if err != nil {
+			t.Fatalf("baca %s: %v", path, err)
+		}
+		return string(b)
+	}
+
+	ciCompose := baca(".github/ci/ci-compose.yml")
+	if strings.Count(ciCompose, "- ../..:/work") != 2 || strings.Contains(ciCompose, "- ..:/work") {
+		t.Error("ci-compose.yml: mount checkout bukan ../..:/work (root repo) di kedua service")
+	}
+
+	// Versi Playwright image = versi @playwright/test terkunci.
+	lock := baca("web/package-lock.json")
+	m := regexp.MustCompile(`"node_modules/@playwright/test": \{\s*"version": "([^"]+)"`).FindStringSubmatch(lock)
+	if m == nil {
+		t.Fatal("versi @playwright/test tidak ditemukan di package-lock.json")
+	}
+	if !strings.Contains(ciCompose, "playwright:v"+m[1]+"-noble") {
+		t.Errorf("image Playwright ci-compose tidak selaras @playwright/test %s", m[1])
+	}
+	if e2e := baca(".github/ci/e2e.sh"); !strings.Contains(e2e, "playwright:v"+m[1]+"-noble") {
+		t.Errorf("komentar image Playwright e2e.sh tidak selaras %s", m[1])
+	}
+
+	// Semua actions dipin SHA 40 heksadesimal (bukan tag bergerak).
+	pin := regexp.MustCompile(`uses: [\w.-]+/[\w.-]+@[0-9a-f]{40} # v`)
+	for _, wf := range []string{".github/workflows/ci.yml", ".github/workflows/e2e.yml"} {
+		for _, baris := range strings.Split(baca(wf), "\n") {
+			if strings.Contains(baris, "uses:") && !pin.MatchString(baris) {
+				t.Errorf("%s: action tidak dipin SHA penuh: %s", wf, strings.TrimSpace(baris))
+			}
+		}
+	}
+
+	ci := baca(".github/workflows/ci.yml")
+	if !strings.Contains(ci, "npm audit --audit-level=high") {
+		t.Error("job web ci.yml tanpa npm audit --audit-level=high")
+	}
+
+	// Versi Redis produksi = CI (varian alpine produksi boleh beda).
+	versiRedis := func(s string) string {
+		m := regexp.MustCompile(`image: redis:([0-9]+\.[0-9]+)`).FindStringSubmatch(s)
+		if m == nil {
+			return ""
+		}
+		return m[1]
+	}
+	prod, ciRedis, composeRedis := versiRedis(baca("docker-compose.yml")), versiRedis(ci), versiRedis(ciCompose)
+	if prod == "" || prod != ciRedis || prod != composeRedis {
+		t.Errorf("drift Redis: produksi=%q ci.yml=%q ci-compose=%q", prod, ciRedis, composeRedis)
+	}
+}
+
+// jalankanDeploy menjalankan deploy.sh di direktori goresan dengan stub
+// docker/curl/git, mengembalikan keluaran gabungan + isi .env akhir.
+func jalankanDeploy(t *testing.T, envAwal string, envProses ...string) (string, string, error) {
+	t.Helper()
+	dir := t.TempDir()
+	skrip, err := os.ReadFile(filepath.Join("..", "deploy.sh"))
+	if err != nil {
+		t.Fatalf("baca deploy.sh: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "deploy.sh"), skrip, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if envAwal != "" {
+		if err := os.WriteFile(filepath.Join(dir, ".env"), []byte(envAwal), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	bin := filepath.Join(dir, "stubbin")
+	if err := os.Mkdir(bin, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	stub := func(nama, isi string) {
+		if err := os.WriteFile(filepath.Join(bin, nama), []byte(isi), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	stub("docker", "#!/bin/sh\necho \"DOCKER DOMAIN=${DOMAIN:-} $*\"\nexit 0\n")
+	stub("curl", "#!/bin/sh\necho \"CURL $*\" >> curl.log\nexit 0\n")
+	stub("git", "#!/bin/sh\nexit 1\n")
+
+	cmd := exec.Command("bash", "deploy.sh")
+	cmd.Dir = dir
+	cmd.Env = append([]string{"PATH=" + bin + ":/usr/bin:/bin", "HOME=" + dir}, envProses...)
+	keluar, err := cmd.CombinedOutput()
+	envAkhir, _ := os.ReadFile(filepath.Join(dir, ".env"))
+	curlLog, _ := os.ReadFile(filepath.Join(dir, "curl.log"))
+	return string(keluar) + string(curlLog), string(envAkhir), err
+}
+
+func TestPR6DeployDomainPersistenB1890(t *testing.T) {
+	// Deploy ulang tanpa env DOMAIN: host diturunkan dari PUBLIC_URL
+	// tersimpan, disimpan sebagai DOMAIN, dan probe menembak host itu.
+	keluar, envAkhir, err := jalankanDeploy(t,
+		"PUBLIC_URL=https://gw.example.com\nINITIAL_ADMIN_PASSWORD=rahasia-uji\n")
+	if err != nil {
+		t.Fatalf("deploy ulang gagal: %v\n%s", err, keluar)
+	}
+	if !strings.Contains(envAkhir, "DOMAIN=gw.example.com") {
+		t.Errorf(".env akhir tanpa DOMAIN tersimpan:\n%s", envAkhir)
+	}
+	if !strings.Contains(keluar, "DOCKER DOMAIN=gw.example.com compose build") {
+		t.Errorf("compose tidak menerima DOMAIN efektif:\n%s", keluar)
+	}
+	if !strings.Contains(keluar, "CURL") || !strings.Contains(keluar, "gw.example.com:443:127.0.0.1") {
+		t.Errorf("probe tidak menembak host PUBLIC_URL aktual:\n%s", keluar)
+	}
+	if strings.Contains(keluar, "localhost:443") {
+		t.Errorf("probe masih menembak localhost (sukses palsu):\n%s", keluar)
+	}
+
+	// Instalasi baru dengan DOMAIN eksplisit: DOMAIN + PUBLIC_URL
+	// tersimpan selaras di .env.
+	keluar, envAkhir, err = jalankanDeploy(t, "", "DOMAIN=baru.example.com")
+	if err != nil {
+		t.Fatalf("deploy baru gagal: %v\n%s", err, keluar)
+	}
+	if !strings.Contains(envAkhir, "DOMAIN=baru.example.com") ||
+		!strings.Contains(envAkhir, "PUBLIC_URL=https://baru.example.com") {
+		t.Errorf(".env baru tidak menyimpan DOMAIN/PUBLIC_URL selaras:\n%s", envAkhir)
+	}
+
+	// DOMAIN tidak sah (memuat skema) gagal cepat sebelum build.
+	keluar, _, err = jalankanDeploy(t, "", "DOMAIN=https://jahat.example.com/x")
+	if err == nil {
+		t.Fatalf("DOMAIN tidak sah diterima:\n%s", keluar)
+	}
+	if strings.Contains(keluar, "compose build") {
+		t.Errorf("build tetap jalan sesudah DOMAIN tidak sah:\n%s", keluar)
+	}
+}

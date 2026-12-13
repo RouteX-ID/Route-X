@@ -45,7 +45,7 @@ services:
     image: golang:1.27.5
     working_dir: /work
     volumes:
-      - ..:/work
+      - ../..:/work
       - gocache:/ci-cache/go-build
       - gomodcache:/ci-cache/go-mod
     environment:
@@ -73,10 +73,10 @@ services:
         condition: service_healthy
 
   e2e:
-    image: mcr.microsoft.com/playwright:v1.64.1-noble
+    image: mcr.microsoft.com/playwright:v1.65.2-noble
     working_dir: /work
     volumes:
-      - ..:/work
+      - ../..:/work
     depends_on:
       postgres:
         condition: service_healthy

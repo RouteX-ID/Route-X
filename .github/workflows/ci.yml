@@ -71,7 +71,7 @@ jobs:
       GOFLAGS: "-buildvcs=false"
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Spesifikasi runner
         run: |
@@ -79,7 +79,7 @@ jobs:
           echo "== Memori =="; free -h
 
       - name: Siapkan Go (versi dari go.mod)
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           go-version-file: go.mod
           cache: false
@@ -108,7 +108,7 @@ jobs:
         working-directory: web
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Spesifikasi runner
         working-directory: .
@@ -117,7 +117,7 @@ jobs:
           echo "== Memori =="; free -h
 
       - name: Siapkan Node 24
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
@@ -127,6 +127,12 @@ jobs:
         run: |
           node --version; npm --version
           time npm ci
+
+      # Gerbang rantai pasok web (B-1900): kerentanan high/critical pada
+      # dependensi terkunci menggagalkan job; Dependabot mengusulkan
+      # perbaikannya sebagai PR terpisah.
+      - name: Audit dependensi (npm audit)
+        run: npm audit --audit-level=high
 
       - name: Suite web penuh (TZ=UTC)
         env:
@@ -154,7 +160,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Spesifikasi runner
         run: |

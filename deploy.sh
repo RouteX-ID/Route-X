@@ -8,9 +8,11 @@
 #               lama yang yatim (pulihkan .env dari cadangan Anda).
 #             - Build image SEBELUM kontainer lama dimatikan.
 #             - Sukses hanya diklaim sesudah /healthz menjawab lewat Caddy.
-# Variabel  : DOMAIN=domainanda.com  -> PUBLIC_URL memakai domain itu;
-#               tanpa DOMAIN, host adalah IP publik utama server dan
-#               sertifikat Caddy untuk IP adalah CA internal.
+# Variabel  : DOMAIN=domainanda.com  -> PUBLIC_URL memakai domain itu dan
+#               DOMAIN disimpan ke .env agar deploy berikutnya (tanpa env
+#               DOMAIN) tetap melayani domain yang sama; tanpa DOMAIN
+#               pada instalasi baru, host adalah IP publik utama server
+#               dan sertifikat Caddy untuk IP adalah CA internal.
 #             VERSION=vX.Y.Z         -> menimpa cap versi biner Docker
 #               (bawaan: dari web/package.json).
 # ==============================================================================
@@ -55,11 +57,58 @@ detect_host() {
     printf '%s' "$host"
 }
 
-if [ -z "${DOMAIN:-}" ]; then
-    echo "⚠️ DOMAIN tidak disetel: PUBLIC_URL akan memakai alamat IP publik utama server"
+# env_get membaca nilai terakhir KEY dari .env (kosong bila tidak ada).
+env_get() {
+    if [ -f .env ]; then
+        grep "^$1=" .env 2>/dev/null | tail -n 1 | cut -d= -f2-
+    fi
+}
+
+# set_env menulis/mengganti KEY=nilai di .env dan mengunci izin 600.
+set_env() {
+    if grep -q "^$1=" .env 2>/dev/null; then
+        sed -i "s|^$1=.*|$1=$2|" .env
+    else
+        printf '%s=%s\n' "$1" "$2" >> .env
+    fi
+    chmod 600 .env
+}
+
+# host_valid menolak nilai yang bukan hostname/IP polos (skema, path,
+# spasi, port) sebelum nilai itu masuk .env dan alamat situs Caddy.
+host_valid() {
+    case "$1" in
+        ''|*[!A-Za-z0-9.-]*|-*|.*|*-|*.|*..*) return 1 ;;
+        *) return 0 ;;
+    esac
+}
+
+# Resolusi DOMAIN efektif (B-1890): env eksplisit menang, lalu DOMAIN
+# tersimpan di .env, lalu host PUBLIC_URL tersimpan, terakhir IP publik
+# utama (instalasi baru). Sebelumnya DOMAIN hanya hidup di env proses:
+# deploy ulang tanpa DOMAIN membuat Caddy kembali ke localhost sementara
+# PUBLIC_URL tetap domain operator — probe localhost sukses palsu dan
+# domain publik mati. DOMAIN efektif kini diekspor ke compose DAN
+# disimpan ke .env sesudah .env dipastikan ada (di bawah).
+DOMAIN_EKSPLISIT="${DOMAIN:-${PUBLIC_URL_HOST:-}}"
+DOMAIN_DARI_ENV="$(env_get DOMAIN)"
+PUBLIC_URL_TERSIMPAN="$(env_get PUBLIC_URL)"
+HOST_PUBLIC_URL="${PUBLIC_URL_TERSIMPAN#https://}"
+HOST_PUBLIC_URL="${HOST_PUBLIC_URL#http://}"
+HOST_PUBLIC_URL="${HOST_PUBLIC_URL%%/*}"
+HOST_PUBLIC_URL="${HOST_PUBLIC_URL%%:*}"
+DOMAIN="${DOMAIN_EKSPLISIT:-${DOMAIN_DARI_ENV:-$HOST_PUBLIC_URL}}"
+if [ -z "$DOMAIN" ]; then
+    DOMAIN="$(detect_host)"
+    echo "⚠️ DOMAIN tidak disetel: PUBLIC_URL memakai alamat IP publik utama server"
     echo "   dan sertifikat Caddy untuk IP adalah CA internal (tidak tepercaya publik)."
     echo "   Untuk produksi nyata, jalankan ulang dengan DOMAIN=domainanda.com."
 fi
+if ! host_valid "$DOMAIN"; then
+    echo "❌ DOMAIN tidak sah: '${DOMAIN}' — pakai hostname/IP polos, mis. DOMAIN=domainanda.com." >&2
+    exit 1
+fi
+export DOMAIN
 
 # 1. Pastikan folder konfigurasi tersedia
 mkdir -p deploy/caddy
@@ -98,7 +147,7 @@ if [ ! -f .env ]; then
     # PUBLIC_URL wajib https saat APP_ENV=production (validasi config menolak
     # boot bila skemanya http). Host diambil dari DOMAIN operator atau alamat
     # publik utama server.
-    SEC_PUBLIC_URL="https://${PUBLIC_URL_HOST:-${DOMAIN:-$(detect_host)}}"
+    SEC_PUBLIC_URL="https://${DOMAIN}"
 
     KEY_SESS="SESSION_SECRET"
     KEY_ENC="ENCRYPTION_KEY"
@@ -117,6 +166,15 @@ if [ ! -f .env ]; then
     sed -i "s|^${KEY_ADMIN}=.*|${KEY_ADMIN}=${SEC_ADMIN}|" .env 2>/dev/null || true
     chmod 600 .env
     echo "   File .env berhasil dibuat dengan aman (izin 600)."
+fi
+
+# Simpan DOMAIN efektif ke .env (B-1890) agar compose pada deploy
+# berikutnya — tanpa env DOMAIN di shell — tetap mengikat Caddy ke host
+# yang sama dengan PUBLIC_URL. DOMAIN eksplisit dari operator juga
+# menyelaraskan PUBLIC_URL tersimpan ke host baru itu.
+set_env DOMAIN "$DOMAIN"
+if [ -n "$DOMAIN_EKSPLISIT" ] || [ -z "$(env_get PUBLIC_URL)" ]; then
+    set_env PUBLIC_URL "https://${DOMAIN}"
 fi
 
 # Instalasi lama yang .env-nya masih berisi placeholder publik bawaan
@@ -187,7 +245,7 @@ docker compose up -d routex caddy
 
 # Klaim BERHASIL hanya sesudah /healthz menjawab lewat Caddy (audit3
 # V-DP-08) — kontainer 'up' bukan bukti aplikasi sehat.
-PROBE_HOST="${DOMAIN:-localhost}"
+PROBE_HOST="$DOMAIN"
 echo "⏳ Memeriksa kesehatan gateway (https://${PROBE_HOST}/healthz)..."
 SEHAT=0
 for _try in $(seq 1 30); do
