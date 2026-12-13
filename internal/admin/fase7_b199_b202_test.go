@@ -187,7 +187,7 @@ func TestFase7B202AuditRefreshOAuth(t *testing.T) {
 		t.Fatalf("NewOAuthRepo: %v", err)
 	}
 	env.handlers.oauthRepo = oauthRepo
-	env.handlers.oauthClient = oauth.NewGoogleOAuthClient(nil).WithTokenEndpoint(tokenSrv.URL)
+	env.handlers.oauthClient = oauth.NewGoogleOAuthClient(tokenSrv.Client()).WithTokenEndpoint(tokenSrv.URL)
 
 	prov, err := provRepo.Create(ctx, upstream.CreateProviderParams{
 		Name: "oauth-refresh-audit", DisplayName: "oauth-refresh-audit", Kind: "google",

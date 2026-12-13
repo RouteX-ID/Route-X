@@ -112,11 +112,12 @@ func (s *Service) RequireSessionOrBearer(validToken string, allowLoopback bool) 
 			}
 
 			// 2. Periksa apakah koneksi langsung berasal dari loopback lokal
-			// jika diizinkan. PeerIPFrom dipakai — BUKAN ClientIPFrom: IP hasil
-			// resolusi proxy tampak sebagai loopback untuk seluruh trafik luar
-			// bila reverse proxy jalan di host yang sama tanpa TRUSTED_PROXIES.
+			// jika diizinkan. PeerLoopbackLangsung (B-1886): peer loopback
+			// saja tidak cukup — reverse proxy same-host membuat seluruh
+			// trafik internet ber-peer 127.0.0.1; header forwarding apa pun
+			// menggugurkan klaim lokal.
 			if allowLoopback {
-				if ip, ok := httpx.PeerIPFrom(r); ok && ip.IsLoopback() {
+				if httpx.PeerLoopbackLangsung(r) {
 					next.ServeHTTP(w, r)
 					return
 				}

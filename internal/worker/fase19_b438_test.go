@@ -32,7 +32,7 @@ func TestB438BackfillProjectFactoryMemanggilCallback(t *testing.T) {
 	}))
 	defer caSrv.Close()
 
-	klien := oauth.NewGoogleOAuthClient(nil).WithCodeAssistEndpoint(caSrv.URL)
+	klien := oauth.NewGoogleOAuthClient(caSrv.Client()).WithCodeAssistEndpoint(caSrv.URL)
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	p := NewPenyegarOAuth(env.pool, env.oauthRepo, env.egress, klien, logger)
 

@@ -121,7 +121,7 @@ func TestLoadCodeAssistProject(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	klien := NewGoogleOAuthClient(nil).WithCodeAssistEndpoint(srv.URL)
+	klien := NewGoogleOAuthClient(srv.Client()).WithCodeAssistEndpoint(srv.URL)
 	project, err := klien.LoadCodeAssistProject(context.Background(), "token-akses-uji", security.Secret(""))
 	if err != nil {
 		t.Fatalf("LoadCodeAssistProject: %v", err)
@@ -178,7 +178,7 @@ func TestLoadCodeAssistProjectDitolak(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	klien := NewGoogleOAuthClient(nil).WithCodeAssistEndpoint(srv.URL)
+	klien := NewGoogleOAuthClient(srv.Client()).WithCodeAssistEndpoint(srv.URL)
 	_, err := klien.LoadCodeAssistProject(context.Background(), "token-akses-uji", security.Secret(""))
 	if err == nil {
 		t.Fatal("status 403 harus menjadi error")

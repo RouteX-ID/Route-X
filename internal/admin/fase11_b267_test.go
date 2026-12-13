@@ -34,7 +34,7 @@ func TestFase11B267ExchangeTanpaEmailDitolak(t *testing.T) {
 		_, _ = w.Write([]byte(`{"access_token":"GANTI_akses_tanpa_idtoken","expires_in":3600,"refresh_token":"GANTI_refresh","token_type":"Bearer"}`))
 	}))
 	defer tokenSrv.Close()
-	env.handlers.oauthClient = oauth.NewGoogleOAuthClient(nil).WithTokenEndpoint(tokenSrv.URL)
+	env.handlers.oauthClient = oauth.NewGoogleOAuthClient(tokenSrv.Client()).WithTokenEndpoint(tokenSrv.URL)
 	// Test env tidak memasang OAuthRepo pada Config handler (produksi
 	// memasangnya di main.go) — pasang eksplisit seperti pola fase 7.
 	oauthRepoLokal, err := upstream.NewOAuthRepo(env.pool, env.cipher)
@@ -147,7 +147,7 @@ func TestFase11B267ExchangeBerhasilAtomik(t *testing.T) {
 	}))
 	defer caSrv.Close()
 
-	env.handlers.oauthClient = oauth.NewGoogleOAuthClient(nil).
+	env.handlers.oauthClient = oauth.NewGoogleOAuthClient(tokenSrv.Client()).
 		WithTokenEndpoint(tokenSrv.URL).
 		WithJWKSURL(jwksSrv.URL).
 		WithCodeAssistEndpoint(caSrv.URL)

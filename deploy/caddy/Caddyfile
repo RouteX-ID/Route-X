@@ -4,7 +4,7 @@
 	}
 
 	header {
-		Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+		# HSTS ditetapkan aplikasi (satu lapisan, tanpa preload).
 		X-Frame-Options "DENY"
 		X-Content-Type-Options "nosniff"
 		Referrer-Policy "strict-origin-when-cross-origin"
@@ -12,6 +12,11 @@
 		Cross-Origin-Resource-Policy "same-origin"
 		-Server
 	}
+
+	# Endpoint internal (tls-check dsb.) hanya untuk pemanggil lokal
+	# langsung; jangan pernah diteruskan dari trafik publik (B-1886).
+	@internal path /api/internal /api/internal/*
+	respond @internal 404
 
 	reverse_proxy routex:8080 {
 		flush_interval -1

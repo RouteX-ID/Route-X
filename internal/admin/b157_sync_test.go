@@ -75,7 +75,7 @@ func TestSyncModelsAntigravityProjectDanDisplayName(t *testing.T) {
 		t.Fatalf("NewOAuthRepo: %v", err)
 	}
 	env.handlers.oauthRepo = oauthRepo
-	env.handlers.oauthClient = oauth.NewGoogleOAuthClient(nil).
+	env.handlers.oauthClient = oauth.NewGoogleOAuthClient(srv.Client()).
 		WithCodeAssistEndpoint(srv.URL + "/v1internal:loadCodeAssist")
 	prefiks, err := security.ParsePrivateAddrs([]string{"127.0.0.1", "::1"})
 	if err != nil {

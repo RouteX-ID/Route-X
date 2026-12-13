@@ -200,7 +200,7 @@ func TestAmbilKuotaSummary(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	klien := NewGoogleOAuthClient(nil).WithKuotaSummaryEndpoint(srv.URL)
+	klien := NewGoogleOAuthClient(srv.Client()).WithKuotaSummaryEndpoint(srv.URL)
 	s, err := klien.AmbilKuotaSummary(context.Background(), "token-akses-uji", "proj-kuota-1", security.Secret(""))
 	if err != nil {
 		t.Fatalf("AmbilKuotaSummary: %v", err)
@@ -243,7 +243,7 @@ func TestAmbilKuotaSummaryProjectKosong(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	klien := NewGoogleOAuthClient(nil).WithKuotaSummaryEndpoint(srv.URL)
+	klien := NewGoogleOAuthClient(srv.Client()).WithKuotaSummaryEndpoint(srv.URL)
 	s, err := klien.AmbilKuotaSummary(context.Background(), "token-akses-uji", "", security.Secret(""))
 	if err != nil {
 		t.Fatalf("AmbilKuotaSummary: %v", err)
@@ -278,7 +278,7 @@ func TestAmbilKuotaSummaryPenolakan(t *testing.T) {
 
 	for _, status := range []int{http.StatusUnauthorized, http.StatusForbidden} {
 		srv := buatServer(status)
-		klien := NewGoogleOAuthClient(nil).WithKuotaSummaryEndpoint(srv.URL)
+		klien := NewGoogleOAuthClient(srv.Client()).WithKuotaSummaryEndpoint(srv.URL)
 		_, err := klien.AmbilKuotaSummary(context.Background(), token, "proj", security.Secret(""))
 		srv.Close()
 		if err == nil {
