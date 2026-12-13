@@ -73,6 +73,12 @@ func TestPindaiDumpSCSOffB1905(t *testing.T) {
 		"SELECT pg_catalog.U&\"\\0073et_config\"('standard_conforming_strings', 'off', false);\n",
 		"RESET U&\"standard_conforming_strings\";\n",
 		"SET LOCAL U&\"standard_conforming_strings\" = off;\n",
+		// W-2c review Neon #113: klausa UESCAPE sesudah U&"...".
+		"SELECT pg_catalog.U&\"#0073et_config\" UESCAPE '#' ('standard_conforming_strings', 'off', false);\n",
+		"SELECT pg_catalog.U&\"set_config\" UESCAPE '!' ('standard_conforming_strings', 'off', false);\n",
+		"SELECT pg_catalog.u&\"!0073et_config\" uescape '!' ('standard_conforming_strings', 'off', false);\n",
+		"SET U&\"#0073tandard_conforming_strings\" UESCAPE '#' = off;\n",
+		"SELECT U&\"set_config\" UESCAPE '!' ('standard_conforming_strings', 'off', false);\n",
 	}
 	for _, d := range ditolak {
 		if err := pindaiDumpSQL(strings.NewReader(d)); !errors.Is(err, errDumpMetaCommand) {
@@ -96,6 +102,15 @@ func TestPindaiDumpSCSOffB1905(t *testing.T) {
 		"SET U&\"standard_conforming_strings\" = on;\n",
 		"CREATE TABLE U&\"tabel\" (id int);\n",
 		"SELECT U&\"kolom\" FROM t;\n",
+		// FP-1 review Neon #113: U&"..." >= 2 kolom/argumen lolos.
+		"CREATE TABLE U&\"tabel\" (id int, nama text);\n",
+		"INSERT INTO U&\"tabel\" (id, nama) VALUES (1, 'a');\n",
+		"COPY U&\"tabel\" (id, nama) FROM stdin;\n1\ta\n\\.\n",
+		"CREATE INDEX idx ON U&\"tabel\" (id, nama);\n",
+		"SELECT U&\"my_func\"(1, 2);\n",
+		"SET U&\"search_path\" = 'public';\n",
+		"CREATE TABLE U&\"tabel\" UESCAPE '!' (id int, nama text);\n",
+		"SELECT U&\"set_config\" UESCAPE '!' ('standard_conforming_strings', 'on', false);\n",
 		"SELECT set_config('standard_conforming_strings', E'on', false);\n",
 	}
 	for _, d := range sah {

@@ -116,6 +116,14 @@ type pemindaiDump struct {
 	// (W-2 review Neon PR #110).
 	unicodeBerikut    bool // U& tepat sebelum '"' — identifier berikutnya U&"..."
 	identifierUnicode bool // identifier yang sedang terbuka adalah U&"..."
+	literalPenuh      bool // literal berjalan melewati potongan 64 byte
+	// tundaUnicode menahan isi U&"..." yang baru tertutup sampai token
+	// berikutnya tiba: klausa UESCAPE '<c>' opsional PostgreSQL harus
+	// terbaca dulu sebelum escape-nya didekode (W-2c/FP-1).
+	tundaUnicode      string
+	tundaUnicodePenuh bool
+	tundaAda          bool
+	tundaUESCAPE      bool // token UESCAPE terbaca, menunggu literal escape
 	tokenAwal         []tokenPindai
 	rangkaSetCfg      []rangkaSetConfig
 	scsDitolak        bool
@@ -135,8 +143,9 @@ const (
 	// terdekode (\x73/\163/\u0073 = 's' di PostgreSQL), jadi tidak
 	// boleh memakai jalan pintas "GUC lain" nilaiSetConfig (W-2b).
 	tokenLiteralEscape
-	// tokenIdentifierUnicode: U&"..." — identifier ter-escape Unicode;
-	// nilainya belum terdekode, dinilai fail-closed (W-2b).
+	// tokenIdentifierUnicode: U&"..." yang gagal didekode (terpotong
+	// >64 byte atau escape tidak valid) — fallback fail-closed
+	// (W-2b/W-2c). Yang berhasil didekode menjadi tokenIdentifier.
 	tokenIdentifierUnicode
 )
 
@@ -440,11 +449,17 @@ func (p *pemindaiDump) akhirPernyataan() error {
 		p.tokenTerakhir = ""
 		p.programKetemu = false
 		p.literal = p.literal[:0]
+		p.literalPenuh = false
+		p.tundaUnicode = ""
+		p.tundaUnicodePenuh = false
+		p.tundaAda = false
+		p.tundaUESCAPE = false
 		p.tokenAwal = p.tokenAwal[:0]
 		p.rangkaSetCfg = p.rangkaSetCfg[:0]
 		p.scsDitolak = false
 	}()
 	p.selesaiKata()
+	p.selesaikanTundaUnicode()
 	// B-1905: SET/set_config standard_conforming_strings mati membuat
 	// psql memperlakukan \' sebagai escape di string biasa,
 	// mendesinkron pemindai ini yang mengasumsikan perilaku on.
@@ -505,21 +520,173 @@ func (p *pemindaiDump) konsumsiDataCopy() error {
 func (p *pemindaiDump) catatLiteral(b byte) {
 	if len(p.literal) < 64 {
 		p.literal = append(p.literal, b)
+	} else {
+		p.literalPenuh = true
 	}
 }
 
 // selesaiLiteral menutup literal yang baru berakhir dan mengumpankannya
-// sebagai token berjenis ke aliran token pernyataan.
+// sebagai token berjenis ke aliran token pernyataan. U&"..." ditunda:
+// klausa UESCAPE opsional sesudahnya menentukan karakter escape yang
+// dipakai mendekodenya (W-2c).
 func (p *pemindaiDump) selesaiLiteral(jenis jenisTokenPindai) {
-	nilai := strings.ToUpper(strings.TrimSpace(string(p.literal)))
+	mentah := string(p.literal)
+	penuh := p.literalPenuh
 	p.literal = p.literal[:0]
+	p.literalPenuh = false
+	if jenis == tokenIdentifierUnicode {
+		p.tundaUnicode = mentah
+		p.tundaUnicodePenuh = penuh
+		p.tundaAda = true
+		p.tundaUESCAPE = false
+		return
+	}
+	nilai := strings.ToUpper(strings.TrimSpace(mentah))
 	p.umpanToken(tokenPindai{nilai: nilai, jenis: jenis})
+}
+
+// selesaikanTundaUnicode memancarkan U&"..." tertunda di akhir
+// pernyataan. UESCAPE tanpa literal escape sesudahnya adalah sintaks
+// tidak valid di PostgreSQL — ditolak fail-closed.
+func (p *pemindaiDump) selesaikanTundaUnicode() {
+	if !p.tundaAda {
+		return
+	}
+	if p.tundaUESCAPE {
+		p.scsDitolak = true
+		p.pancarkanTundaUnicode(0, false)
+		return
+	}
+	p.pancarkanTundaUnicode('\\', true)
+}
+
+// pancarkanTundaUnicode mendekode U&"..." tertunda dengan karakter
+// escape esc menjadi tokenIdentifier biasa, sehingga nama tabel/
+// fungsi biasa tidak membuka rangka set_config (FP-1) dan
+// U&"#0073et_config" UESCAPE '#' terbaca SET_CONFIG (W-2c). Isi
+// terpotong >64 byte atau escape tidak valid: fallback fail-closed
+// tokenIdentifierUnicode lama.
+func (p *pemindaiDump) pancarkanTundaUnicode(esc rune, dekode bool) {
+	mentah, penuh := p.tundaUnicode, p.tundaUnicodePenuh
+	p.tundaUnicode = ""
+	p.tundaUnicodePenuh = false
+	p.tundaAda = false
+	p.tundaUESCAPE = false
+	if dekode && !penuh {
+		if hasil, ok := dekodeIdentifierUnicode(mentah, esc); ok {
+			p.umpanTokenLangsung(tokenPindai{nilai: strings.ToUpper(hasil), jenis: tokenIdentifier})
+			return
+		}
+	}
+	p.umpanTokenLangsung(tokenPindai{
+		nilai: strings.ToUpper(strings.TrimSpace(mentah)),
+		jenis: tokenIdentifierUnicode,
+	})
+}
+
+// dekodeIdentifierUnicode mendekode urutan escape PostgreSQL pada
+// U&"...": <esc>XXXX (4 hex), <esc>+XXXXXX (6 hex), dan <esc><esc>
+// (karakter escape literal). Escape lain, codepoint 0/surrogate/
+// di atas U+10FFFF, atau hex tak lengkap tidak valid.
+func dekodeIdentifierUnicode(s string, esc rune) (string, bool) {
+	var b strings.Builder
+	runes := []rune(s)
+	for i := 0; i < len(runes); i++ {
+		if runes[i] != esc {
+			b.WriteRune(runes[i])
+			continue
+		}
+		if i+1 >= len(runes) {
+			return "", false
+		}
+		if runes[i+1] == esc {
+			b.WriteRune(esc)
+			i++
+			continue
+		}
+		jumlah := 4
+		awal := i + 1
+		if runes[awal] == '+' {
+			jumlah = 6
+			awal++
+		}
+		if awal+jumlah > len(runes) {
+			return "", false
+		}
+		var cp rune
+		for _, h := range runes[awal : awal+jumlah] {
+			var d rune
+			switch {
+			case h >= '0' && h <= '9':
+				d = h - '0'
+			case h >= 'a' && h <= 'f':
+				d = h - 'a' + 10
+			case h >= 'A' && h <= 'F':
+				d = h - 'A' + 10
+			default:
+				return "", false
+			}
+			cp = cp*16 + d
+		}
+		if cp == 0 || cp > 0x10FFFF || (cp >= 0xD800 && cp <= 0xDFFF) {
+			return "", false
+		}
+		b.WriteRune(cp)
+		i = awal + jumlah - 1
+	}
+	return b.String(), true
+}
+
+// karakterUESCAPE memvalidasi literal sesudah kata UESCAPE: tepat satu
+// karakter selain digit hex, '+', kutip, atau spasi (PostgreSQL
+// §4.1.1). Nilai token sudah huruf besar, jadi periksa bentuk aslinya
+// cukup dari panjang dan kelas karakternya.
+func karakterUESCAPE(t tokenPindai) (rune, bool) {
+	if t.jenis != tokenLiteral && t.jenis != tokenLiteralEscape {
+		return 0, false
+	}
+	runes := []rune(t.nilai)
+	if len(runes) != 1 {
+		return 0, false
+	}
+	c := runes[0]
+	if c == '+' || c == '\'' || c == '"' || c == ' ' || c == '\t' ||
+		(c >= '0' && c <= '9') || (c >= 'A' && c <= 'F') {
+		return 0, false
+	}
+	return c, true
 }
 
 // umpanToken mencatat satu token berjenis: token awal pernyataan untuk
 // penilaian SET/RESET, dan pelacak pemanggilan set_config berjalan di
 // seluruh pernyataan (tanpa batas jumlah token, W-2).
 func (p *pemindaiDump) umpanToken(t tokenPindai) {
+	// Token pertama sesudah U&"..." tertunda bisa jadi klausa
+	// UESCAPE '<c>' — konsumsi di sini, jangan umpankan ke rangka
+	// set_config (itulah celah W-2c: rangka dibuang sebelum '(').
+	if p.tundaAda {
+		if !p.tundaUESCAPE && t.jenis == tokenKata && t.nilai == "UESCAPE" {
+			p.tundaUESCAPE = true
+			return
+		}
+		if p.tundaUESCAPE {
+			if esc, ok := karakterUESCAPE(t); ok {
+				p.pancarkanTundaUnicode(esc, true)
+				return
+			}
+			// UESCAPE tanpa literal escape sah: sintaks tidak
+			// valid di PostgreSQL, tolak fail-closed lalu proses
+			// token ini seperti biasa.
+			p.scsDitolak = true
+			p.pancarkanTundaUnicode(0, false)
+		} else {
+			p.pancarkanTundaUnicode('\\', true)
+		}
+	}
+	p.umpanTokenLangsung(t)
+}
+
+func (p *pemindaiDump) umpanTokenLangsung(t tokenPindai) {
 	if len(p.tokenAwal) < 8 {
 		p.tokenAwal = append(p.tokenAwal, t)
 	}
@@ -539,9 +706,10 @@ func (p *pemindaiDump) umpanToken(t tokenPindai) {
 	p.rangkaSetCfg = hidup
 	if ((t.jenis == tokenKata || t.jenis == tokenIdentifier) && t.nilai == "SET_CONFIG") ||
 		t.jenis == tokenIdentifierUnicode {
-		// U&"..." ikut membuka rangka (W-2b): hanya ditolak bila
-		// langsung diikuti '(' dan argumen tak terbukti aman, jadi
-		// CREATE TABLE U&"..." tidak false positive.
+		// U&"..." yang gagal didekode ikut membuka rangka
+		// fail-closed (W-2b); yang terdekode menjadi
+		// tokenIdentifier biasa dan hanya membuka rangka bila
+		// namanya benar SET_CONFIG (W-2c/FP-1).
 		p.rangkaSetCfg = append(p.rangkaSetCfg, rangkaSetConfig{})
 	}
 }
