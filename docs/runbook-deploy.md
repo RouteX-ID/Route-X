@@ -82,7 +82,14 @@ halaman login BERUBAH dan sama dengan aset pada build baru:
 
 Segmen pasang §8 installer kini me-restart routex.service sendiri
 bila unitnya sudah ada (B-877); verifikasi aset ini tetap wajib
-sebagai gerbang penutup setiap deploy.
+sebagai gerbang penutup setiap deploy. Bila segmen §8 dijalankan
+SENDIRIAN (standalone, tanpa §9), pemanggil WAJIB menyetel
+`ROUTEX_SEGMENT_STANDALONE=1` agar segmen mem-probe `/healthz`
+sesudah restart dan me-rollback biner lama bila biner baru crash
+saat start (`Type=simple` membuat `systemctl restart` sukses
+sebelum gateway mendengarkan). Pada lari installer penuh penanda
+itu TIDAK disetel: gerbang `/healthz` + rollback ada di §9 sesudah
+migrasi `routex.env`/unit.
 
 Catatan: build web DULU baru build Go, karena dist tersemat via go:embed
 saat kompilasi. Urutan terbalik = dashboard basi.

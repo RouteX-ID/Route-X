@@ -1054,13 +1054,18 @@ func collectPoolStats(ctx context.Context, m *observability.Metrics, db *databas
 		m.PoolConnections.WithLabelValues("redis", "max").Set(float64(rs.PoolSize))
 	}
 
-	update() // satu kali di awal supaya metrik tidak kosong sampai tick pertama
+	// R-1 (PR #126): pulih PER TICK agar satu panic tidak membekukan gauge.
+	updateAman := func() {
+		defer safego.Pulihkan(slog.Default(), "collect-pool-stats-tick")
+		update()
+	}
+	updateAman() // satu kali di awal supaya metrik tidak kosong sampai tick pertama
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			update()
+			updateAman()
 		}
 	}
 }

@@ -160,9 +160,12 @@ func (w *WebhookWorker) jagaSewa(ctx context.Context, ids []int64) func() {
 			case <-ctx.Done():
 				return
 			case <-t.C:
-				if err := w.repo.RenewLeases(ctx, ids, w.workerID); err != nil {
-					w.logger.WarnContext(ctx, "gagal memperbarui sewa batch webhook", "error", err)
-				}
+				func() {
+					defer safego.Pulihkan(w.logger, "webhook-jaga-sewa-tick")
+					if err := w.repo.RenewLeases(ctx, ids, w.workerID); err != nil {
+						w.logger.WarnContext(ctx, "gagal memperbarui sewa batch webhook", "error", err)
+					}
+				}()
 			}
 		}
 	}()

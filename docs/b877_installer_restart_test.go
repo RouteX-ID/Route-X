@@ -216,3 +216,49 @@ func TestB877SegmenPasangRestartDinamis(t *testing.T) {
 		}
 	})
 }
+
+// TestPR5StandaloneHealthzRollback: mode standalone eksplisit mem-probe
+// /healthz sesudah restart §8; biner baru crash (curl selalu gagal)
+// wajib rollback ke biner lama + skrip gagal (P1 Blacksmith PR #126).
+func TestPR5StandaloneHealthzRollback(t *testing.T) {
+	akar := t.TempDir()
+	dirSrc := filepath.Join(akar, "src")
+	dirPasang := filepath.Join(akar, "pasang")
+	dirShim := filepath.Join(akar, "shim")
+	if err := os.MkdirAll(filepath.Join(dirSrc, "bin"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(dirPasang, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	binerPalsuBerversi(t, filepath.Join(dirSrc, "bin", "ai-gateway"), "v1.8.0")
+	if err := os.WriteFile(filepath.Join(dirPasang, "ai-gateway"), []byte("BINER-LAMA-SEHAT"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	shimSystemctlB877(t, dirShim)
+	if err := os.WriteFile(filepath.Join(dirShim, "curl"), []byte("#!/bin/sh\nexit 7\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	runner := "#!/usr/bin/env bash\nset -euo pipefail\n" +
+		"RELEASE_TAG=\"v1.8.0\"\nINSTALL_DIR=\"" + dirPasang + "\"\nSRC_DIR=\"" + dirSrc + "\"\n" +
+		segmenPasangInstaller(t, bacaInstaller(t)) + "\n"
+	jalur := filepath.Join(akar, "segmen.sh")
+	if err := os.WriteFile(jalur, []byte(runner), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command("bash", jalur)
+	cmd.Env = append(os.Environ(),
+		"PATH="+dirShim+":/usr/bin:/bin",
+		"SYSTEMCTL_UJI_LOG="+filepath.Join(akar, "systemctl.log"),
+		"SYSTEMCTL_UJI_UNIT_ADA=1", "SYSTEMCTL_UJI_RESTART_GAGAL=0",
+		"ROUTEX_SEGMENT_STANDALONE=1", "ROUTEX_HEALTHZ_TRIES=2")
+	var buf strings.Builder
+	cmd.Stdout, cmd.Stderr = &buf, &buf
+	if err := cmd.Run(); err == nil {
+		t.Fatalf("standalone sukses padahal /healthz gagal:\n%s", buf.String())
+	}
+	isi, err := os.ReadFile(filepath.Join(dirPasang, "ai-gateway"))
+	if err != nil || string(isi) != "BINER-LAMA-SEHAT" {
+		t.Fatalf("rollback tidak memulihkan biner lama: %q %v\n%s", isi, err, buf.String())
+	}
+}

@@ -357,22 +357,28 @@ mkdir -p "$INSTALL_DIR"
 # B-1898: hanya cadangan dari lari INI yang boleh di-rollback, dan
 # handler-nya hidup di §8 agar deploy standalone ikut membawanya.
 CADANGAN_LARI=0
+# R-2 (PR #126): nama cadangan UNIK per lari + kunci serialisasi per
+# direktori pasang — dua installer paralel tidak lagi saling menimpa/
+# menghapus cadangan, dan tahap tukar+sehat+rollback terserialisasi.
+CADANGAN_BINER="$INSTALL_DIR/.ai-gateway.bak.$$"
+if command -v flock >/dev/null 2>&1; then
+    exec 9>"$INSTALL_DIR/.routex-install.lock"
+    flock 9
+fi
 rollback_biner_lama() {
-    if [ "${CADANGAN_LARI:-0}" = "1" ] && [ -f "$INSTALL_DIR/ai-gateway.bak" ]; then
-        echo "   Mengembalikan biner sebelumnya dari ai-gateway.bak..." >&2
-        mv -f "$INSTALL_DIR/ai-gateway.bak" "$INSTALL_DIR/ai-gateway"
+    if [ "${CADANGAN_LARI:-0}" = "1" ] && [ -f "$CADANGAN_BINER" ]; then
+        echo "   Mengembalikan biner sebelumnya dari cadangan lari ini..." >&2
+        mv -f "$CADANGAN_BINER" "$INSTALL_DIR/ai-gateway"
         CADANGAN_LARI=0
         RESTART_ROLLBACK=0
         if systemctl cat routex >/dev/null 2>&1; then
             if systemctl restart routex; then
                 RESTART_ROLLBACK=1
             fi
-        else
-            RESTART_ROLLBACK=1
         fi
         for _try in $(seq 1 30); do
             [ "$RESTART_ROLLBACK" = "1" ] || break
-            if curl -fsS http://127.0.0.1:8080/healthz >/dev/null 2>&1; then
+            if curl -fsS "http://127.0.0.1:${PORT:-8080}/healthz" >/dev/null 2>&1; then
                 echo "   Rollback berhasil: biner sebelumnya sehat kembali." >&2
                 break
             fi
@@ -407,14 +413,15 @@ if [ -f "$SRC_DIR/bin/ai-gateway" ]; then
         exit 1
     fi
     # B-1898: cadangkan biner lama SEBELUM pertukaran, atomik lewat
-    # staging per-lari (aman dua installer paralel) dan INLINE di §8 —
+    # staging per-lari + nama unik per lari, INLINE di §8 —
     # segmen §8 diekstrak verbatim untuk deploy standalone (B-877),
     # helper di luar §8 tidak ikut terbawa.
     if [ -f "$INSTALL_DIR/ai-gateway" ]; then
+        CADANGAN_BINER="${CADANGAN_BINER:-$INSTALL_DIR/.ai-gateway.bak.$$}"
         cp -pf "$INSTALL_DIR/ai-gateway" "$STAGE_DIR/ai-gateway.bak"
-        mv -f "$STAGE_DIR/ai-gateway.bak" "$INSTALL_DIR/ai-gateway.bak"
+        mv -f "$STAGE_DIR/ai-gateway.bak" "$CADANGAN_BINER"
         CADANGAN_LARI=1
-        echo "   Biner lama dicadangkan ke $INSTALL_DIR/ai-gateway.bak (rollback bila gagal)."
+        echo "   Biner lama dicadangkan ke $CADANGAN_BINER (rollback bila gagal)."
     fi
     mv -f "$STAGE_DIR/ai-gateway" "$INSTALL_DIR/ai-gateway"
     rmdir "$STAGE_DIR"
@@ -547,13 +554,14 @@ else
                 fi
             fi
             # B-1898: cadangkan biner lama SEBELUM pertukaran, atomik lewat
-            # staging per-lari (aman dua installer paralel) dan INLINE di §8 —
+            # staging per-lari + nama unik per lari, INLINE di §8 —
             # segmen §8 diekstrak verbatim untuk deploy standalone (B-877).
             if [ -f "$INSTALL_DIR/ai-gateway" ]; then
+                CADANGAN_BINER="${CADANGAN_BINER:-$INSTALL_DIR/.ai-gateway.bak.$$}"
                 cp -pf "$INSTALL_DIR/ai-gateway" "$STAGE_DIR/ai-gateway.bak"
-                mv -f "$STAGE_DIR/ai-gateway.bak" "$INSTALL_DIR/ai-gateway.bak"
+                mv -f "$STAGE_DIR/ai-gateway.bak" "$CADANGAN_BINER"
                 CADANGAN_LARI=1
-                echo "   Biner lama dicadangkan ke $INSTALL_DIR/ai-gateway.bak (rollback bila gagal)."
+                echo "   Biner lama dicadangkan ke $CADANGAN_BINER (rollback bila gagal)."
             fi
             mv -f "$STAGE_DIR/ai-gateway" "$INSTALL_DIR/ai-gateway"
             rmdir "$STAGE_DIR"
@@ -707,14 +715,15 @@ if [ "$INSTALLED_FROM_RELEASE" -eq 0 ]; then
         exit 1
     fi
     # B-1898: cadangkan biner lama SEBELUM pertukaran, atomik lewat
-    # staging per-lari (aman dua installer paralel) dan INLINE di §8 —
+    # staging per-lari + nama unik per lari, INLINE di §8 —
     # segmen §8 diekstrak verbatim untuk deploy standalone (B-877),
     # helper di luar §8 tidak ikut terbawa.
     if [ -f "$INSTALL_DIR/ai-gateway" ]; then
+        CADANGAN_BINER="${CADANGAN_BINER:-$INSTALL_DIR/.ai-gateway.bak.$$}"
         cp -pf "$INSTALL_DIR/ai-gateway" "$STAGE_DIR/ai-gateway.bak"
-        mv -f "$STAGE_DIR/ai-gateway.bak" "$INSTALL_DIR/ai-gateway.bak"
+        mv -f "$STAGE_DIR/ai-gateway.bak" "$CADANGAN_BINER"
         CADANGAN_LARI=1
-        echo "   Biner lama dicadangkan ke $INSTALL_DIR/ai-gateway.bak (rollback bila gagal)."
+        echo "   Biner lama dicadangkan ke $CADANGAN_BINER (rollback bila gagal)."
     fi
     mv -f "$STAGE_DIR/ai-gateway" "$INSTALL_DIR/ai-gateway"
     rmdir "$STAGE_DIR"
@@ -749,6 +758,31 @@ if systemctl cat routex >/dev/null 2>&1; then
         exit 1
     fi
     echo "   routex.service di-restart: yang tersaji kini biner yang baru terpasang."
+    # P1 Blacksmith vs risiko Neon (PR #126): probe /healthz + rollback
+    # di §8 HANYA pada mode standalone eksplisit — pada upgrade penuh §9
+    # belum memigrasi routex.env/unit, probe paksa di sini bisa
+    # me-rollback upgrade sah sebelum §9 berjalan. Pemanggil standalone
+    # WAJIB menyetel ROUTEX_SEGMENT_STANDALONE=1 (runbook-deploy §3).
+    if [ "${ROUTEX_SEGMENT_STANDALONE:-0}" = "1" ]; then
+        SEHAT8=0
+        for _try in $(seq 1 "${ROUTEX_HEALTHZ_TRIES:-30}"); do
+            if curl -fsS "http://127.0.0.1:${PORT:-8080}/healthz" >/dev/null 2>&1; then
+                SEHAT8=1
+                break
+            fi
+            sleep 2
+        done
+        if [ "$SEHAT8" -ne 1 ]; then
+            echo "❌ Biner baru tidak menjawab /healthz (standalone §8) — rollback." >&2
+            rollback_biner_lama
+            exit 1
+        fi
+        if [ "${CADANGAN_LARI:-0}" = "1" ]; then
+            rm -f "$CADANGAN_BINER"
+            CADANGAN_LARI=0
+        fi
+        echo "   Biner baru sehat (/healthz menjawab, standalone §8)."
+    fi
 else
     echo "   Unit routex.service belum ada (instalasi baru) — restart dilewati; service dipasang dan dijalankan pada tahap konfigurasi."
 fi
@@ -895,7 +929,7 @@ fi
 echo "   Memeriksa kesehatan gateway (http://127.0.0.1:8080/healthz)..."
 SEHAT=0
 for _try in $(seq 1 30); do
-    if curl -fsS http://127.0.0.1:8080/healthz >/dev/null 2>&1; then
+    if curl -fsS "http://127.0.0.1:${PORT:-8080}/healthz" >/dev/null 2>&1; then
         SEHAT=1
         break
     fi
@@ -911,7 +945,7 @@ echo "   Gateway sehat (/healthz menjawab)."
 # B-1898: biner baru terbukti sehat — cadangan lari ini tidak lagi
 # diperlukan; hapus agar .bak basi tidak di-rollback lari berikutnya.
 if [ "${CADANGAN_LARI:-0}" = "1" ]; then
-    rm -f "$INSTALL_DIR/ai-gateway.bak"
+    rm -f "$CADANGAN_BINER"
     CADANGAN_LARI=0
 fi
 

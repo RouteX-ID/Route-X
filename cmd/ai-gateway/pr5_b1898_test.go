@@ -56,7 +56,7 @@ func TestPR5KeandalanOpsB1898(t *testing.T) {
 	if strings.Contains(inst, "cadangkan_biner_lama") {
 		t.Error("helper cadangkan_biner_lama di luar §8 masih ada — segmen standalone patah")
 	}
-	if n := strings.Count(inst, `mv -f "$STAGE_DIR/ai-gateway.bak" "$INSTALL_DIR/ai-gateway.bak"`); n != 3 {
+	if n := strings.Count(inst, `mv -f "$STAGE_DIR/ai-gateway.bak" "$CADANGAN_BINER"`); n != 3 {
 		t.Errorf("pencadangan atomik inline %d kali, mau 3 (tiga jalur pasang)", n)
 	}
 	// Definisi rollback + pencadangan pertama wajib di dalam §8.
@@ -66,7 +66,7 @@ func TestPR5KeandalanOpsB1898(t *testing.T) {
 		t.Fatal("jangkar §8/§9 tidak ditemukan")
 	}
 	seg8 := inst[awal8:akhir8]
-	for _, wajib := range []string{"rollback_biner_lama() {", "CADANGAN_LARI=1"} {
+	for _, wajib := range []string{"rollback_biner_lama() {", "CADANGAN_LARI=1", ".ai-gateway.bak.$$", "flock 9", "ROUTEX_SEGMENT_STANDALONE"} {
 		if !strings.Contains(seg8, wajib) {
 			t.Errorf("segmen §8 tanpa %q", wajib)
 		}
