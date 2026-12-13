@@ -68,15 +68,35 @@ detect_host() {
 declare -A ENV_PETA=()
 declare -A ENV_PETA_ADA=()
 
+# Snapshot environment proses yang BENAR-BENAR diekspor, diambil sekali
+# sebelum variabel skrip lain ditetapkan. Ekspansi ${!nama} memeriksa
+# lingkup shell Bash — termasuk variabel internal non-ekspor
+# (HOSTNAME, UID, HOSTTYPE) dan variabel local pemanggil lewat dynamic
+# scoping (nama, hasil, ...) — padahal docker compose hanya menerima
+# variabel yang diekspor ke proses anak. Tanpa snapshot ini .env sah
+# seperti HOSTNAME=gateway.example.com + DOMAIN=${HOSTNAME} dibelokkan
+# senyap ke hostname mesin lokal lalu ditimpa permanen ke .env.
+declare -A PROC_ENV=()
+declare -A PROC_ENV_ADA=()
+while IFS= read -r -d '' _entri_env; do
+    case "$_entri_env" in
+        *=*)
+            PROC_ENV["${_entri_env%%=*}"]="${_entri_env#*=}"
+            PROC_ENV_ADA["${_entri_env%%=*}"]=1
+            ;;
+    esac
+done < <(env -0)
+unset _entri_env
+
 # nilai_var menyelesaikan rujukan variabel gaya Compose ke VAR_NILAI
-# (VAR_ADA=1 bila terdefinisi): environment proses menang atas .env,
-# sisanya hanya entri peta dari baris-baris sebelumnya.
+# (VAR_ADA=1 bila terdefinisi): environment proses ter-export menang
+# atas .env, sisanya hanya entri peta dari baris-baris sebelumnya.
 nilai_var() {
     VAR_ADA=0
     VAR_NILAI=""
-    if [ -n "${!1+x}" ]; then
+    if [ -n "${PROC_ENV_ADA[$1]:-}" ]; then
         VAR_ADA=1
-        VAR_NILAI="${!1}"
+        VAR_NILAI="${PROC_ENV[$1]}"
         return 0
     fi
     if [ -n "${ENV_PETA_ADA[$1]:-}" ]; then
@@ -250,10 +270,15 @@ muat_env() {
             kunci="${BASH_REMATCH[1]}"
             nilai="${BASH_REMATCH[2]}"
         elif [[ "$baris" =~ ^([A-Za-z_][A-Za-z0-9_]*)$ ]]; then
-            # Kunci tanpa "=": nilainya dari environment proses.
+            # Kunci tanpa "=": nilainya dari environment proses
+            # ter-export saja; bila tidak ada di sana kunci tetap
+            # unset selaras compose (bawaan ${KUNCI-...} berlaku),
+            # bukan terdefinisi kosong dari variabel Bash non-ekspor.
             kunci="${BASH_REMATCH[1]}"
-            ENV_PETA["$kunci"]="${!kunci:-}"
-            ENV_PETA_ADA["$kunci"]=1
+            if [ -n "${PROC_ENV_ADA[$kunci]:-}" ]; then
+                ENV_PETA["$kunci"]="${PROC_ENV[$kunci]}"
+                ENV_PETA_ADA["$kunci"]=1
+            fi
             continue
         else
             continue
@@ -262,8 +287,8 @@ muat_env() {
         nilai="${nilai%"${nilai##*[![:space:]]}"}"
         kutip="polos"
         case "$nilai" in
-            \"*) kutip="ganda"; nilai="${nilai#\"}"; nilai="${nilai%%\" *}"; nilai="${nilai%%\"}" ;;
-            \'*) kutip="tunggal"; nilai="${nilai#\'}"; nilai="${nilai%%\' *}"; nilai="${nilai%%\'}" ;;
+            \"*) kutip="ganda"; nilai="${nilai#\"}"; nilai="${nilai%%\"[[:space:]]*}"; nilai="${nilai%%\"#*}"; nilai="${nilai%%\"}" ;;
+            \'*) kutip="tunggal"; nilai="${nilai#\'}"; nilai="${nilai%%\'[[:space:]]*}"; nilai="${nilai%%\'#*}"; nilai="${nilai%%\'}" ;;
             *)
                 nilai="${nilai%%[[:space:]]#*}"
                 nilai="${nilai%"${nilai##*[![:space:]]}"}"
@@ -396,14 +421,35 @@ if [ -z "$DOMAIN_EKSPLISIT" ] && [ -n "$PUBLIC_URL_PROSES" ] \
     exit 1
 fi
 # PUBLIC_URL efektif ditetapkan SEKALI dari resolusi tunggal di atas:
-# DOMAIN eksplisit (pindah domain) atau PUBLIC_URL tersimpan kosong
-# memakai https://DOMAIN; selain itu bentuk teresolusi tersimpan
-# dipertahankan apa adanya (skema/port/path operator tidak diubah).
-if [ -n "$DOMAIN_EKSPLISIT" ] || [ -z "$PUBLIC_URL_TERSIMPAN" ]; then
+# DOMAIN eksplisit (pindah domain) memakai https://DOMAIN; tanpa itu
+# override PUBLIC_URL environment proses (host sudah terbukti sama
+# dengan DOMAIN efektif di atas) menang atas .env selaras prioritas
+# Docker Compose — menimpanya balik dengan nilai .env membuang
+# override sah operator, mis. https:// atas .env http:// yang lalu
+# ditolak boot gateway produksi sesudah layanan lama dimatikan.
+# Selain itu bentuk teresolusi tersimpan dipertahankan apa adanya
+# (port/path operator tidak diubah).
+if [ -n "$DOMAIN_EKSPLISIT" ]; then
+    PUBLIC_URL_EFEKTIF="https://${DOMAIN}"
+elif [ -n "$PUBLIC_URL_PROSES" ]; then
+    PUBLIC_URL_EFEKTIF="$PUBLIC_URL_PROSES"
+elif [ -z "$PUBLIC_URL_TERSIMPAN" ]; then
     PUBLIC_URL_EFEKTIF="https://${DOMAIN}"
 else
     PUBLIC_URL_EFEKTIF="$PUBLIC_URL_TERSIMPAN"
 fi
+# Gateway produksi menolak PUBLIC_URL non-https saat boot
+# (internal/config), sesudah docker compose down mematikan layanan
+# lama — skema salah wajib gagal cepat sebelum build/teardown,
+# dari sumber mana pun (override proses maupun .env tersimpan).
+case "$PUBLIC_URL_EFEKTIF" in
+    https://*) ;;
+    *)
+        echo "❌ PUBLIC_URL efektif ('${PUBLIC_URL_EFEKTIF}') tidak berawalan https:// — gateway produksi menolak boot skema itu." >&2
+        echo "   Selaraskan PUBLIC_URL ke https:// di .env/environment, atau jalankan ulang dengan DOMAIN=<host-baru>." >&2
+        exit 1
+        ;;
+esac
 export DOMAIN
 
 # 1. Pastikan folder konfigurasi tersedia

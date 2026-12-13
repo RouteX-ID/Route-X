@@ -212,6 +212,22 @@ func TestPR6DeployDomainPersistenB1890(t *testing.T) {
 		"interpolasi kutip ganda":   "DOMAIN=gw.example.com\nPUBLIC_URL=\"https://${DOMAIN}\"\n",
 		"interpolasi bawaan":        "PUBLIC_URL=https://${DOMAIN:-gw.example.com}\n",
 		"interpolasi variabel lain": "GW_HOST=gw.example.com\nDOMAIN=${GW_HOST}\nPUBLIC_URL=https://${GW_HOST}\n",
+		// Variabel Bash non-ekspor (HOSTNAME/UID/HOSTTYPE) dan variabel
+		// local skrip (nama/hasil, dynamic scoping) tidak boleh
+		// mengalahkan .env — compose hanya melihat env ter-export.
+		"HOSTNAME non-ekspor": "HOSTNAME=gw.example.com\nDOMAIN=${HOSTNAME}\nPUBLIC_URL=https://${HOSTNAME}\n",
+		"UID non-ekspor":      "UID=gw\nDOMAIN=${UID}.example.com\nPUBLIC_URL=https://${UID}.example.com\n",
+		"HOSTTYPE non-ekspor": "HOSTTYPE=gw\nDOMAIN=${HOSTTYPE}.example.com\nPUBLIC_URL=https://${HOSTTYPE}.example.com\n",
+		"local nama":          "nama=gw.example.com\nDOMAIN=${nama}\nPUBLIC_URL=https://${nama}\n",
+		"local hasil":         "hasil=gw.example.com\nDOMAIN=${hasil}\nPUBLIC_URL=https://${hasil}\n",
+		// Kunci polos tanpa "=" dan tanpa env proses tetap unset:
+		// bawaan ${KUNCI-...} berlaku selaras compose.
+		"kunci polos":          "GW_HOST\nDOMAIN=${GW_HOST-gw.example.com}\nPUBLIC_URL=https://${DOMAIN}\n",
+		"kunci polos HOSTNAME": "HOSTNAME\nDOMAIN=${HOSTNAME:-gw.example.com}\nPUBLIC_URL=https://${DOMAIN}\n",
+		// Kutip penutup diikuti tab/# langsung sah di compose.
+		"kutip tab komentar":         "PUBLIC_URL=\"https://gw.example.com\"\t# tab\n",
+		"kutip pagar langsung":       "PUBLIC_URL=\"https://gw.example.com\"#nospace\n",
+		"kutip tunggal tab komentar": "PUBLIC_URL='https://gw.example.com'\t# tab\n",
 	} {
 		keluar, envAkhir, err = jalankanDeploy(t, envAwal)
 		if err != nil {
@@ -273,6 +289,64 @@ func TestPR6DeployDomainPersistenB1890(t *testing.T) {
 		}
 		if !strings.Contains(keluar, "environment proses") {
 			t.Errorf("%s: pesan tidak menyebut konflik environment proses:\n%s", nama, keluar)
+		}
+	}
+
+	// Sebaliknya HOSTNAME yang BENAR-BENAR diekspor menang atas .env
+	// selaras compose (snapshot hanya berisi env ter-export).
+	keluar, envAkhir, err = jalankanDeploy(t,
+		"HOSTNAME=old.example.com\nDOMAIN=${HOSTNAME}\nPUBLIC_URL=https://${HOSTNAME}\n",
+		"HOSTNAME=gw.example.com")
+	if err != nil {
+		t.Fatalf("HOSTNAME ter-export gagal: %v\n%s", err, keluar)
+	}
+	if !strings.Contains(keluar, "DOCKER DOMAIN=gw.example.com PUBLIC_URL=https://gw.example.com compose build") ||
+		!strings.Contains(envAkhir, "DOMAIN=gw.example.com") {
+		t.Errorf("HOSTNAME ter-export tidak menang atas .env:\n%s\n%s", keluar, envAkhir)
+	}
+
+	// Override PUBLIC_URL environment proses sehost menang atas .env
+	// selaras prioritas compose dan ikut dipersistensikan — bukan
+	// ditimpa balik nilai .env (http:// ditolak boot produksi
+	// sesudah down, port/path lama ikut kembali).
+	for nama, tc := range map[string]struct {
+		envAwal   string
+		envProses string
+		efektif   string
+	}{
+		"http .env https proses": {"PUBLIC_URL=http://gw.example.com\n", "PUBLIC_URL=https://gw.example.com", "https://gw.example.com"},
+		"domain+http .env":       {"DOMAIN=gw.example.com\nPUBLIC_URL=http://gw.example.com\n", "PUBLIC_URL=https://gw.example.com", "https://gw.example.com"},
+		"port .env":              {"DOMAIN=gw.example.com\nPUBLIC_URL=https://gw.example.com:8443\n", "PUBLIC_URL=https://gw.example.com", "https://gw.example.com"},
+		"path proses":            {"DOMAIN=gw.example.com\nPUBLIC_URL=https://gw.example.com\n", "PUBLIC_URL=https://gw.example.com/sub", "https://gw.example.com/sub"},
+		"tanpa PUBLIC_URL .env":  {"DOMAIN=gw.example.com\n", "PUBLIC_URL=https://gw.example.com:8443", "https://gw.example.com:8443"},
+	} {
+		keluar, envAkhir, err = jalankanDeploy(t, tc.envAwal, tc.envProses)
+		if err != nil {
+			t.Errorf("%s: deploy gagal: %v\n%s", nama, err, keluar)
+			continue
+		}
+		if !strings.Contains(keluar, "DOCKER DOMAIN=gw.example.com PUBLIC_URL="+tc.efektif+" compose build") {
+			t.Errorf("%s: override proses tidak diteruskan ke compose:\n%s", nama, keluar)
+		}
+		if !strings.Contains(envAkhir, "PUBLIC_URL="+tc.efektif+"\n") {
+			t.Errorf("%s: override proses tidak dipersistensikan:\n%s", nama, envAkhir)
+		}
+	}
+	// PUBLIC_URL efektif non-https dari sumber mana pun ditolak
+	// sebelum build/teardown (gateway produksi menolak boot-nya).
+	for nama, tc := range map[string]struct {
+		envAwal   string
+		envProses []string
+	}{
+		"http proses atas https .env": {"DOMAIN=gw.example.com\nPUBLIC_URL=https://gw.example.com\n", []string{"PUBLIC_URL=http://gw.example.com"}},
+		"http .env saja":              {"PUBLIC_URL=http://gw.example.com\n", nil},
+	} {
+		keluar, _, err = jalankanDeploy(t, tc.envAwal, tc.envProses...)
+		if err == nil || strings.Contains(keluar, "compose build") {
+			t.Errorf("%s: PUBLIC_URL non-https tidak ditolak sebelum build: %v\n%s", nama, err, keluar)
+		}
+		if !strings.Contains(keluar, "https://") {
+			t.Errorf("%s: pesan tidak menyebut syarat https:\n%s", nama, keluar)
 		}
 	}
 
