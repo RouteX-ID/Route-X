@@ -28,7 +28,7 @@ func anggaranGuardUji(limit, spent string) *sumberKebijakan {
 func TestB1251BelanjaNolEstimasiBesarBukanHabis(t *testing.T) {
 	g := guardUji(t, anggaranGuardUji("0.001", "0"))
 
-	rj := g.PeriksaAnggaranDenganReservasi(context.Background(), nil, upstream.MustParseUSD("0.008"))
+	rj, _ := g.PeriksaAnggaranDenganReservasi(context.Background(), nil, upstream.MustParseUSD("0.008"))
 	if rj == nil {
 		t.Fatal("penolakan nil, mau 402 estimasi")
 	}
@@ -72,7 +72,7 @@ func TestB1251HabisLewatJalurReservasiTetapBentukHabis(t *testing.T) {
 	// estimasi tidak boleh menutupi keadaan itu.
 	g := guardUji(t, anggaranGuardUji("0.001", "0.002"))
 
-	rj := g.PeriksaAnggaranDenganReservasi(context.Background(), nil, upstream.MustParseUSD("0.008"))
+	rj, _ := g.PeriksaAnggaranDenganReservasi(context.Background(), nil, upstream.MustParseUSD("0.008"))
 	if rj == nil {
 		t.Fatal("penolakan nil, mau 402 habis")
 	}
@@ -85,7 +85,7 @@ func TestB1251HabisLewatJalurReservasiTetapBentukHabis(t *testing.T) {
 }
 
 func TestB1251DuaSkenarioTerbedakan(t *testing.T) {
-	estimasi := guardUji(t, anggaranGuardUji("0.001", "0")).
+	estimasi, _ := guardUji(t, anggaranGuardUji("0.001", "0")).
 		PeriksaAnggaranDenganReservasi(context.Background(), nil, upstream.MustParseUSD("0.008"))
 	habis := guardUji(t, anggaranGuardUji("0.001", "0.001")).
 		PeriksaAnggaran(context.Background(), nil)

@@ -102,6 +102,10 @@ type WebhookEnqueuer interface {
 // tahanan adalah satu reservasi anggaran: estimasi biaya satu permintaan yang
 // sudah lolos gerbang tetapi belum tercatat sebagai spent.
 type tahanan struct {
+	// id menyatukan entri satu reservasi di semua anggaran yang berlaku,
+	// supaya pelepasnya menghapus tepat entri itu — bukan tahanan
+	// permintaan lain yang kebetulan sama jumlahnya (B-1888).
+	id     uint64
 	jumlah upstream.USD
 	sampai time.Time
 }
@@ -128,6 +132,8 @@ type Enforcer struct {
 	// keputusan "boleh jalan + tahan" harus atomik terhadap keputusan
 	// bersamaan lain — itulah seluruh gunanya (lihat Tahan).
 	tahan map[string][]tahanan
+	// seqTahan memberi id unik tiap reservasi (dijaga mu).
+	seqTahan uint64
 	// pemuatan menyatukan pemuatan ulang yang bersamaan menjadi satu query:
 	// tanpa ini, salinan yang kedaluwarsa di bawah beban menghasilkan satu
 	// query ActiveBudgets per permintaan yang datang dalam jendela pemuatan —
@@ -198,8 +204,30 @@ func NewEnforcer(source Source, logger *slog.Logger, opts ...Option) *Enforcer {
 }
 
 // Invalidate memaksa pembacaan ulang pada pemakaian berikutnya.
+//
+// Ia juga membersihkan seluruh tahanan reservasi (B-1888): Invalidate
+// adalah tindakan operator eksplisit (mutasi anggaran dari admin), dan
+// hold hantu dari permintaan yang sudah mati tidak boleh terus
+// mengunci anggaran sesudah operator campur tangan. Pelepas lama yang
+// dipanggil sesudahnya no-op aman — id-nya tidak ditemukan lagi.
 func (e *Enforcer) Invalidate() {
+	e.invalidate(true)
+}
+
+// invalidateSalinan hanya membatalkan salinan anggaran, TANPA menyentuh
+// tahanan: jalur internal Announce/SapuPengumuman memakainya, karena
+// pengumuman ambang bukan tindakan operator atas reservasi —
+// membersihkan tahanan di sana akan membebaskan reservasi permintaan
+// yang sedang berjalan tepat sesudah ia dipasang.
+func (e *Enforcer) invalidateSalinan() {
+	e.invalidate(false)
+}
+
+func (e *Enforcer) invalidate(bersihkanTahan bool) {
 	e.mu.Lock()
+	if bersihkanTahan {
+		e.tahan = nil
+	}
 	e.dimuat = time.Time{}
 	// Cache negatif ikut dibersihkan (BE-21): Invalidate adalah tindakan
 	// operator yang eksplisit, sedangkan cache negatif hanya menahan
@@ -227,15 +255,22 @@ func (e *Enforcer) Check(ctx context.Context, targets []policy.Target) Verdict {
 	defer e.mu.RUnlock()
 
 	var v Verdict
+	var sisaPemblokir upstream.USD
+	sekarang := e.now()
 	periksa := func(b *policy.Budget) {
 		if b.ShouldAlertThreshold() || b.ShouldAlertExceeded() {
 			v.Alerts = append(v.Alerts, b)
 		}
-		if !b.Blocks() {
+		// Sisa menghitung tahanan aktif (B-1888): Check yang mengabaikan
+		// reservasi permintaan berjalan meloloskan permintaan berikutnya
+		// melewati pagu yang sama yang Tahan jaga.
+		sisa := b.LimitUSD - b.SpentUSD - e.totalTahanTerkunci(b.ID, sekarang)
+		if !b.Enabled || b.ActionOnExceed != policy.ActionBlock || sisa > 0 {
 			return
 		}
-		if v.Budget == nil || b.LimitUSD-b.SpentUSD < v.Budget.LimitUSD-v.Budget.SpentUSD {
+		if v.Budget == nil || sisa < sisaPemblokir {
 			v.Blocked, v.Budget = true, b
+			sisaPemblokir = sisa
 		}
 	}
 
@@ -274,15 +309,21 @@ func (e *Enforcer) CheckTarget(ctx context.Context, target policy.Target) Verdic
 	if target.Scope == policy.ScopeGlobal || target.ID == "" {
 		return v
 	}
+	var sisaPemblokir upstream.USD
+	sekarang := e.now()
 	for _, b := range e.perCakupan[target.Scope][target.ID] {
 		if b.ShouldAlertThreshold() || b.ShouldAlertExceeded() {
 			v.Alerts = append(v.Alerts, b)
 		}
-		if !b.Blocks() {
+		// Sama seperti Check: tahanan aktif ikut mengurangi sisa
+		// (B-1888), tanpa mewarisi anggaran global (BE-19).
+		sisa := b.LimitUSD - b.SpentUSD - e.totalTahanTerkunci(b.ID, sekarang)
+		if !b.Enabled || b.ActionOnExceed != policy.ActionBlock || sisa > 0 {
 			continue
 		}
-		if v.Budget == nil || b.LimitUSD-b.SpentUSD < v.Budget.LimitUSD-v.Budget.SpentUSD {
+		if v.Budget == nil || sisa < sisaPemblokir {
 			v.Blocked, v.Budget = true, b
+			sisaPemblokir = sisa
 		}
 	}
 	return v
@@ -301,11 +342,14 @@ func (e *Enforcer) CheckTarget(ctx context.Context, target policy.Target) Verdic
 // berjalan di bawah satu kunci tulis — memeriksa lalu menahan dalam dua
 // langkah terpisah akan membuka kembali celah yang sama.
 //
-// Tahanan berumur ttlTahan lalu gugur sendiri. Sesudah AddSpend nyata
-// mendarat dan salinan menyegar, satu permintaan bisa terhitung dua kali
-// (spent + tahanannya) sampai tahanannya gugur — arah salahnya konservatif
-// (menolak lebih awal di dekat pagu, tidak pernah meloloskan melewatinya)
-// dan jendelanya dibatasi umur tahanan.
+// Nilai kembalian kedua adalah PELEPAS reservasi (B-1888): pemanggil
+// wajib memanggilnya di akhir permintaan, sesudah pencatatan usage
+// mendarat. Tanpa pelepas, spent yang sudah tercatat dan tahanannya
+// terhitung dua kali sampai TTL gugur — phantom lockout sampai 10
+// menit pada anggaran kecil. Pelepas selalu non-nil (no-op bila tidak
+// ada tahanan terpasang), aman dipanggil berulang, dan hanya menghapus
+// entri ber-id reservasinya sendiri. TTL tetap jaring pengaman
+// kebocoran untuk permintaan yang mati sebelum pelepas terpanggil.
 //
 // dedupeTarget membuang target yang (Scope, ID)-nya identik dengan
 // entri sebelumnya — kemunculan pertama menang (B-1289).
@@ -327,7 +371,23 @@ func dedupeTarget(targets []policy.Target) []policy.Target {
 
 // jumlah <= 0 berarti pemanggil tidak punya estimasi (mis. pemetaan belum
 // dihargai — yang memang menagih nol): jawabannya persis Check, tanpa tahanan.
-func (e *Enforcer) Tahan(ctx context.Context, targets []policy.Target, jumlah upstream.USD) Verdict {
+func (e *Enforcer) Tahan(ctx context.Context, targets []policy.Target, jumlah upstream.USD) (Verdict, func()) {
+	return e.tahanInternal(ctx, targets, jumlah, true)
+}
+
+// TahanTarget adalah Tahan untuk SATU cakupan persis, tanpa anggaran
+// global — pasangan CheckTarget (BE-19) untuk penyaringan kandidat
+// provider (B-1888): reservasi utama permintaan sudah menahan cakupan
+// global, menahannya lagi per provider akan menghitung estimasi yang
+// sama berkali-kali pada pagu global.
+func (e *Enforcer) TahanTarget(ctx context.Context, target policy.Target, jumlah upstream.USD) (Verdict, func()) {
+	if jumlah <= 0 {
+		return e.CheckTarget(ctx, target), func() {}
+	}
+	return e.tahanInternal(ctx, []policy.Target{target}, jumlah, false)
+}
+
+func (e *Enforcer) tahanInternal(ctx context.Context, targets []policy.Target, jumlah upstream.USD, sertakanGlobal bool) (Verdict, func()) {
 	// Target terduplikasi dideduplikasi lebih dulu (B-1289): entri
 	// yang sama dua kali menjalankan periksa dua kali atas anggaran
 	// yang sama — tahanan terpasang ganda dan Alerts berduplikat.
@@ -337,7 +397,7 @@ func (e *Enforcer) Tahan(ctx context.Context, targets []policy.Target, jumlah up
 	// delegasi Check di bawah.
 	targets = dedupeTarget(targets)
 	if jumlah <= 0 {
-		return e.Check(ctx, targets)
+		return e.Check(ctx, targets), func() {}
 	}
 	e.muat(ctx)
 
@@ -367,8 +427,10 @@ func (e *Enforcer) Tahan(ctx context.Context, targets []policy.Target, jumlah up
 			sisaPemblokir = sisa
 		}
 	}
-	for _, b := range e.global {
-		periksa(b)
+	if sertakanGlobal {
+		for _, b := range e.global {
+			periksa(b)
+		}
 	}
 	for _, t := range targets {
 		if t.Scope == policy.ScopeGlobal || t.ID == "" {
@@ -379,10 +441,13 @@ func (e *Enforcer) Tahan(ctx context.Context, targets []policy.Target, jumlah up
 		}
 	}
 	if v.Blocked {
-		return v
+		return v, func() {}
 	}
 
-	t := tahanan{jumlah: jumlah, sampai: sekarang.Add(e.ttlTahan)}
+	e.seqTahan++
+	id := e.seqTahan
+	t := tahanan{id: id, jumlah: jumlah, sampai: sekarang.Add(e.ttlTahan)}
+	var terpasang []string
 	for _, b := range berlaku {
 		if !b.Enabled || b.ActionOnExceed != policy.ActionBlock {
 			continue
@@ -391,8 +456,30 @@ func (e *Enforcer) Tahan(ctx context.Context, targets []policy.Target, jumlah up
 			e.tahan = make(map[string][]tahanan)
 		}
 		e.tahan[b.ID] = append(e.tahan[b.ID], t)
+		terpasang = append(terpasang, b.ID)
 	}
-	return v
+	var sekali sync.Once
+	pelepas := func() {
+		sekali.Do(func() {
+			e.mu.Lock()
+			defer e.mu.Unlock()
+			for _, budgetID := range terpasang {
+				daftar := e.tahan[budgetID]
+				sisa := daftar[:0]
+				for _, x := range daftar {
+					if x.id != id {
+						sisa = append(sisa, x)
+					}
+				}
+				if len(sisa) == 0 {
+					delete(e.tahan, budgetID)
+				} else {
+					e.tahan[budgetID] = sisa
+				}
+			}
+		})
+	}
+	return v, pelepas
 }
 
 // sapuTahanTerkunci membuang tahanan yang sudah kedaluwarsa. Pemanggil WAJIB
@@ -514,7 +601,7 @@ func (e *Enforcer) Announce(ctx context.Context, budgets []*policy.Budget) int {
 	}
 	// Salinan di memori dibatalkan agar pembacaan berikutnya memuat status alerted_at
 	// dan exceeded_alerted_at terbaru dari database.
-	e.Invalidate()
+	e.invalidateSalinan()
 	return terbit
 }
 
@@ -539,7 +626,7 @@ func (e *Enforcer) SapuPengumuman(ctx context.Context) int {
 	if e == nil || e.source == nil {
 		return 0
 	}
-	e.Invalidate()
+	e.invalidateSalinan()
 	e.muat(ctx)
 
 	e.mu.RLock()

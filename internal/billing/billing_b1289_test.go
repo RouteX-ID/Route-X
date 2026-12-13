@@ -29,14 +29,14 @@ func TestB1289TahanTargetGandaTidakMenggandakan(t *testing.T) {
 	target := policy.Target{Scope: policy.ScopeProvider, ID: "p1"}
 	ganda := []policy.Target{target, target}
 
-	if v := e.Tahan(context.Background(), ganda, upstream.MustParseUSD("60")); v.Blocked {
+	if v, _ := e.Tahan(context.Background(), ganda, upstream.MustParseUSD("60")); v.Blocked {
 		t.Fatal("Tahan(60) dengan target ganda ditolak padahal pagu 100")
 	}
-	if v := e.Tahan(context.Background(), []policy.Target{target}, upstream.MustParseUSD("30")); v.Blocked {
+	if v, _ := e.Tahan(context.Background(), []policy.Target{target}, upstream.MustParseUSD("30")); v.Blocked {
 		t.Fatal("Tahan(30) terblokir — tahanan tercatat ganda, sisa benar 40 seharusnya lolos")
 	}
 	// Total tahanan kini 90; 20 lagi harus terblokir (sisa 10 < 20).
-	if v := e.Tahan(context.Background(), []policy.Target{target}, upstream.MustParseUSD("20")); !v.Blocked {
+	if v, _ := e.Tahan(context.Background(), []policy.Target{target}, upstream.MustParseUSD("20")); !v.Blocked {
 		t.Error("Tahan(20) lolos padahal sisa tahanan seharusnya 10 — tahanan tercatat kurang dari seharusnya")
 	}
 }

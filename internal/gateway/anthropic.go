@@ -1148,6 +1148,8 @@ func kandidatAnthropicSaja(cands []*upstream.RouteCandidate) []*upstream.RouteCa
 func (h *Handlers) AnthropicMessages(w http.ResponseWriter, r *http.Request) {
 	h.pasangMemoBatas(r)
 	j, w := h.mulaiJejak(w, r)
+	var prTahan *persiapan // W-4, lihat ChatCompletions
+	defer func() { prTahan.lepasTahan() }()
 	defer j.selesai(r.Context())
 
 	// Penolakan pra-upstream mengembalikan kuota Limit() (audit3 V-AB-17).
@@ -1180,6 +1182,7 @@ func (h *Handlers) AnthropicMessages(w http.ResponseWriter, r *http.Request) {
 		teruskanSebagaiErrorAnthropic(w, j, tangkap)
 		return
 	}
+	prTahan = pr // W-4
 
 	// Dokumen PDF hanya bisa diteruskan utuh oleh upstream Anthropic; dialek
 	// lain tidak punya padanannya di gateway ini. Kandidat dibatasi ke
@@ -1329,6 +1332,9 @@ func (h *Handlers) anthropicChatSekali(w http.ResponseWriter, r *http.Request, p
 		// resep dalam satu loop bercadangan total, sehingga cascade di sini hanya akan
 		// mencoba model-model yang sudah habis anggarannya di loop itu.
 		if pipeline := ekstrakComboPipeline(pr.decision.Rule); len(pipeline) > 0 {
+			// W-2: Tier 1 gagal permanen — lepas tahanannya sebelum tier
+			// fallback mereservasi, agar tidak self-block 402 / tahanan ganda.
+			pr.lepasTahan()
 			for _, tier := range pipeline {
 				tOut, rj := h.cobaTierFallbackSekali(r.Context(), tier, pr, j)
 				switch {
@@ -1626,6 +1632,9 @@ func (h *Handlers) anthropicChatMengalir(w http.ResponseWriter, r *http.Request,
 		// resep dalam satu loop bercadangan total, sehingga cascade di sini hanya akan
 		// mencoba model-model yang sudah habis anggarannya di loop itu.
 		if pipeline := ekstrakComboPipeline(pr.decision.Rule); len(pipeline) > 0 {
+			// W-2: Tier 1 gagal permanen — lepas tahanannya sebelum tier
+			// fallback mereservasi, agar tidak self-block 402 / tahanan ganda.
+			pr.lepasTahan()
 			for _, tier := range pipeline {
 				tOut, rj := h.cobaTierFallbackMengalir(r.Context(), tier, pr, j)
 				switch {

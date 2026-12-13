@@ -362,6 +362,33 @@ type persiapan struct {
 	// permintaan ini. Daftar yang disusun dua kali adalah daftar yang bisa berbeda.
 	principal *apikey.Principal
 	targets   []policy.Target
+
+	// pelepasTahan mengumpulkan pelepas seluruh reservasi anggaran
+	// permintaan ini (reservasi utama, per provider kandidat, tier
+	// fallback) — B-1888. Titik masuk memanggil lepasTahan() sesudah
+	// eksekusi selesai; jalan keluar gagal di persiapan memanggilnya
+	// di tempat supaya tidak ada phantom lockout.
+	pelepasTahan []func()
+
+	// providerDitahan: ProviderID yang tahanannya sudah terpasang untuk
+	// permintaan ini (W-3 review Neon PR #106) — kandidatCombo tidak
+	// menahan ulang provider yang sama.
+	providerDitahan map[string]bool
+}
+
+// lepasTahan memanggil semua pelepas reservasi dan mengosongkan
+// daftarnya; aman dipanggil ulang dan pada persiapan nil.
+func (pr *persiapan) lepasTahan() {
+	if pr == nil {
+		return
+	}
+	for _, lepas := range pr.pelepasTahan {
+		if lepas != nil {
+			lepas()
+		}
+	}
+	pr.pelepasTahan = nil
+	pr.providerDitahan = nil
 }
 
 // siapkanChat menjalankan seluruh langkah yang harus selesai sebelum satu byte respons
@@ -425,9 +452,15 @@ func (h *Handlers) siapkanChatParsed(w http.ResponseWriter, r *http.Request, req
 	clientIP, _ := httpx.ClientIPFrom(r.Context())
 	targets := TargetsFor(p, model.ID, clientIP)
 	j.pasangKebijakan(p, targets)
-	if !h.kebijakan(w, r, p, model, targets, h.estimasiBiaya(r.Context(), model, req)) {
+	estimasi := h.estimasiBiaya(r.Context(), model, req)
+	lolos, pelepasUtama := h.kebijakan(w, r, p, model, targets, estimasi)
+	if !lolos {
 		return nil, false
 	}
+	// Dari titik ini setiap jalan keluar gagal WAJIB melepas seluruh
+	// tahanan yang sudah terpasang (B-1888); yang sukses menyerahkannya
+	// ke persiapan yang dikembalikan.
+	pr := &persiapan{pelepasTahan: []func(){pelepasUtama}, providerDitahan: map[string]bool{}}
 
 	rreq := router.Request{
 		ModelID:      model.ID,
@@ -439,8 +472,9 @@ func (h *Handlers) siapkanChatParsed(w http.ResponseWriter, r *http.Request, req
 		Tokens:       EstimateTokens(req),
 	}
 
-	cands, diagKand, ok := h.kandidat(w, r, rreq, p)
+	cands, diagKand, ok := h.kandidat(w, r, rreq, p, estimasi, &pr.pelepasTahan, pr.providerDitahan)
 	if !ok {
+		pr.lepasTahan()
 		return nil, false
 	}
 
@@ -457,8 +491,8 @@ func (h *Handlers) siapkanChatParsed(w http.ResponseWriter, r *http.Request, req
 	// penggunaan token tercatat untuk model itu — sama seperti klien OpenAI yang meminta
 	// "gpt-4o" tetap ditagih sebagai "gpt-4o" meski dilayani snapshot tertentu.
 	if keputusan.Rule.Combo() {
-		tempPr := &persiapan{req: req, model: model, decision: keputusan, principal: p}
-		if gabungan, namaModel, ok := h.kandidatCombo(r.Context(), tempPr, rreq); ok {
+		tempPr := &persiapan{req: req, model: model, decision: keputusan, principal: p, pelepasTahan: pr.pelepasTahan, providerDitahan: pr.providerDitahan}
+		if gabungan, namaModel, ok := h.kandidatCombo(r.Context(), tempPr, rreq, estimasi); ok {
 			pl := PlanFromRule(keputusan.Rule, model.ModelID, gabungan)
 			// Kunci pemutus arus per kandidat memakai nama kanonik
 			// model yang benar-benar dicoba (B-181), bukan nama
@@ -467,12 +501,13 @@ func (h *Handlers) siapkanChatParsed(w http.ResponseWriter, r *http.Request, req
 			return &persiapan{
 				req: req, model: model, decision: keputusan,
 				principal: p, targets: targets,
-				plan: pl,
+				plan: pl, pelepasTahan: tempPr.pelepasTahan,
 			}, true
 		}
 		// Resep combo tidak menghasilkan kandidat: jatuh ke daftar kandidat model yang
 		// diminta. Masih ada di keputusan.Candidates, dan kalau daftar itu juga kosong,
 		// tolakTanpaKandidat di bawah yang menjelaskan sebabnya.
+		pr.pelepasTahan = tempPr.pelepasTahan
 	}
 
 	// Opsi C (Smart Context Bypass):
@@ -484,11 +519,17 @@ func (h *Handlers) siapkanChatParsed(w http.ResponseWriter, r *http.Request, req
 		rreq.Tokens.InputTokens > 0 &&
 		semuaKandidatKekecilan(keputusan.Candidates, rreq.Tokens.InputTokens)
 
+	bypassDilepas := false
 	if len(keputusan.Candidates) == 0 || kandidatTier1Kekecilan {
 		if pipeline := ekstrakComboPipeline(keputusan.Rule); len(pipeline) > 0 {
+			// W-2: lepas tahanan Tier 1 sebelum tier bypass mereservasi
+			// (anti self-block/tahanan ganda); bila semua bypass gagal dan
+			// eksekusi jatuh kembali ke Tier 1, tahanan diambil ulang di bawah.
+			pr.lepasTahan()
+			bypassDilepas = true
 			tempPr := &persiapan{req: req, model: model, principal: p}
 			for _, tier := range pipeline {
-				tModel, tCands, tTargets, rj, ctxTier := h.siapkanTierFallback(r.Context(), tier.Model, tier.ProviderIDs, tempPr, req.Stream)
+				tModel, tCands, tTargets, rj, ctxTier, pelepasTier := h.siapkanTierFallback(r.Context(), tier.Model, tier.ProviderIDs, tempPr, req.Stream)
 				if rj == nil && tModel != nil && len(tCands) > 0 {
 					if rreq.Tokens.InputTokens > 0 && semuaKandidatKekecilan(tCands, rreq.Tokens.InputTokens) {
 						// Tier disiapkan (batas modelnya sudah dinaikkan
@@ -500,7 +541,8 @@ func (h *Handlers) siapkanChatParsed(w http.ResponseWriter, r *http.Request, req
 						// tidak membawa pemegang tanda tier ini, jadi
 						// refund dengannya no-op senyap.
 						h.guard.KembalikanKuotaModel(ctxTier, tModel.ID)
-						continue // Tier ini juga kekecilan, coba tier berikutnya
+						pelepasTier() // sejajar refund B-294 (B-1888)
+						continue      // Tier ini juga kekecilan, coba tier berikutnya
 					}
 					h.logger.InfoContext(r.Context(), "melewati Tier 1 combo karena context window tidak mencukupi, langsung ke fallback tier",
 						"tier", tier.Tier, "tier1_model", model.ModelID, "fallback_model", tModel.ModelID, "tokens", rreq.Tokens.InputTokens)
@@ -526,21 +568,56 @@ func (h *Handlers) siapkanChatParsed(w http.ResponseWriter, r *http.Request, req
 					return &persiapan{
 						req: &reqCopy, model: tModel, decision: keputusan,
 						principal: p, targets: tTargets,
-						plan: PlanFromRule(keputusan.Rule, tModel.ModelID, tCands),
+						plan:         PlanFromRule(keputusan.Rule, tModel.ModelID, tCands),
+						pelepasTahan: []func(){pelepasTier},
 					}, true
 				}
 			}
 		}
 	}
 
+	if bypassDilepas && len(keputusan.Candidates) > 0 {
+		// Semua bypass gagal: ambil ulang tahanan Tier 1 sebelum eksekusi.
+		rjAnggaran, pelepas := h.guard.PeriksaAnggaranDenganReservasi(r.Context(), targets, estimasi)
+		if rjAnggaran != nil {
+			rjAnggaran.Tulis(w, r)
+			return nil, false
+		}
+		pr.pelepasTahan = []func(){pelepas}
+		pr.providerDitahan = map[string]bool{}
+		// Slice BARU, bukan Candidates[:0]: j.kandidat menunjuk backing
+		// array yang sama (pasangKeputusan di atas), saringan in-place
+		// mengorupsinya jadi kandidat ganda fiktif di jejak routing (R-1).
+		saring := make([]*upstream.RouteCandidate, 0, len(keputusan.Candidates))
+		gugur := map[string]bool{}
+		for _, c := range keputusan.Candidates {
+			if gugur[c.ProviderID] {
+				continue
+			}
+			if !pr.providerDitahan[c.ProviderID] {
+				habis, lepas := h.guard.ProviderAnggaranHabis(r.Context(), c.ProviderID, estimasi)
+				if habis {
+					gugur[c.ProviderID] = true
+					continue
+				}
+				pr.providerDitahan[c.ProviderID] = true
+				pr.pelepasTahan = append(pr.pelepasTahan, lepas)
+			}
+			saring = append(saring, c)
+		}
+		keputusan.Candidates = saring
+		j.pasangKeputusan(keputusan, req.Stream)
+	}
+
 	if len(keputusan.Candidates) == 0 {
+		pr.lepasTahan()
 		h.tolakTanpaKandidat(w, r, rreq, model, cands, diagKand)
 		return nil, false
 	}
 
 	return &persiapan{
 		req: req, model: model, decision: keputusan,
-		principal: p, targets: targets,
+		principal: p, targets: targets, pelepasTahan: pr.pelepasTahan,
 		// Nama model kanonik, bukan nama upstream, menjadi bagian kunci pemutus arus:
 		// satu model kanonik dipetakan ke nama berbeda di setiap provider, dan kunci yang
 		// memakai nama upstream tidak bisa dibaca dashboard sebagai satu kesatuan.
@@ -617,13 +694,17 @@ func (h *Handlers) biayaPenaksir(ctx context.Context, providerModelID string, es
 // nol berarti tanpa reservasi (pemeriksaan biasa).
 //
 // ok false berarti jawaban sudah ditulis.
+// Nilai kembalian kedua adalah pelepas reservasi anggaran utama
+// (B-1888, non-nil selalu); ok false berarti jawaban sudah ditulis
+// dan pelepas sudah dipanggil di dalam bila reservasi sempat
+// terpasang.
 func (h *Handlers) kebijakan(
 	w http.ResponseWriter, r *http.Request,
 	p *apikey.Principal, model *upstream.Model, targets []policy.Target, estimasi upstream.USD,
-) bool {
+) (bool, func()) {
 	if rj := h.guard.SaringPermintaan(r.Context(), contentfilter.Subject{ModelID: model.ID}); rj != nil {
 		rj.Tulis(w, r)
-		return false
+		return false, func() {}
 	}
 	// B-187: batas cakupan model dicari dengan ID internal (UUID), bukan
 	// nama klien — admin menormalkan scope_id model menjadi UUID saat
@@ -633,7 +714,7 @@ func (h *Handlers) kebijakan(
 	ctxModel, rj := h.guard.PeriksaBatasModel(r.Context(), model.ID, model.ModelID)
 	if rj != nil {
 		rj.Tulis(w, r)
-		return false
+		return false, func() {}
 	}
 	// B-254: batas model LOLOS berarti penghitung cakupan model sudah
 	// naik. Bila tahap sesudah ini menolak (anggaran, gerbang token) —
@@ -644,15 +725,17 @@ func (h *Handlers) kebijakan(
 	// dipegang penjaga kuota, karena RefundRequest-nya resolver tidak
 	// mengenal cakupan model.
 	*r = *r.WithContext(ctxModel)
-	if rj := h.guard.PeriksaAnggaranDenganReservasi(r.Context(), targets, estimasi); rj != nil {
-		rj.Tulis(w, r)
-		return false
+	rjAnggaran, pelepas := h.guard.PeriksaAnggaranDenganReservasi(r.Context(), targets, estimasi)
+	if rjAnggaran != nil {
+		rjAnggaran.Tulis(w, r)
+		return false, func() {}
 	}
 	if rj := h.guard.GerbangToken(r.Context(), p, targets); rj != nil {
+		pelepas()
 		rj.Tulis(w, r)
-		return false
+		return false, func() {}
 	}
-	return true
+	return true, pelepas
 }
 
 // teksURLGambar menyumbang rujukan satu bagian gambar ke teks yang diperiksa
@@ -1144,7 +1227,14 @@ type diagnosaKandidat struct {
 // ketika API admin Fase 11 membuat pembatasan ini benar-benar banyak dipakai. Yang tidak
 // dilakukan adalah melewatkan pemeriksaannya: key yang dibatasi ke satu provider tidak
 // boleh dirutekan ke provider lain hanya karena pemeriksaannya mahal.
-func (h *Handlers) kandidat(w http.ResponseWriter, r *http.Request, rreq router.Request, p *apikey.Principal) (terpilih []*upstream.RouteCandidate, diag diagnosaKandidat, ok bool) {
+// estimasi adalah estimasi biaya permintaan ini (yang sama dengan
+// reservasi utama, tidak dihitung ulang): tiap provider unik yang
+// lolos saring anggaran menahan estimasi itu pada cakupan providernya
+// dan pelepasnya ditampung ke *tampungPelepas (B-1888 L-01). Catatan
+// sadar: tahanan terpasang pada semua provider layak selama
+// permintaan berjalan — konservatif, searah rancangan reservasi —
+// dan dilepas di akhir permintaan.
+func (h *Handlers) kandidat(w http.ResponseWriter, r *http.Request, rreq router.Request, p *apikey.Principal, estimasi upstream.USD, tampungPelepas *[]func(), providerDitahan map[string]bool) (terpilih []*upstream.RouteCandidate, diag diagnosaKandidat, ok bool) {
 	cands, err := h.candidates.RouteCandidates(r.Context(), upstream.RouteQuery{
 		ModelID:     rreq.ModelID,
 		OwnerUserID: rreq.OwnerUserID,
@@ -1214,8 +1304,12 @@ func (h *Handlers) kandidat(w http.ResponseWriter, r *http.Request, rreq router.
 			// sengaja tidak pernah dihubungi.
 			// Anggaran cakupan provider yang habis menyaring dengan cara yang sama
 			// (audit3 V-AB-04): ia tidak bisa diperiksa sebelum provider dipilih.
-			boleh = !h.guard.ProviderDilarang(r.Context(), c.ProviderID) &&
-				!h.guard.ProviderAnggaranHabis(r.Context(), c.ProviderID)
+			var pelepasProvider func()
+			boleh = !h.guard.ProviderDilarang(r.Context(), c.ProviderID)
+			if boleh {
+				habis, lepas := h.guard.ProviderAnggaranHabis(r.Context(), c.ProviderID, estimasi)
+				boleh, pelepasProvider = !habis, lepas
+			}
 			if !boleh {
 				sebabGugur[c.ProviderID] = "lain"
 			}
@@ -1223,6 +1317,9 @@ func (h *Handlers) kandidat(w http.ResponseWriter, r *http.Request, rreq router.
 				var err error
 				boleh, err = h.restrict.AllowsProvider(r.Context(), p.ID(), c.ProviderID)
 				if err != nil {
+					if pelepasProvider != nil {
+						pelepasProvider()
+					}
 					h.logger.ErrorContext(r.Context(), "pemeriksaan pembatasan provider gagal",
 						"api_key", p.Masked(), "error", err)
 					httpx.InternalError(w, r)
@@ -1231,6 +1328,18 @@ func (h *Handlers) kandidat(w http.ResponseWriter, r *http.Request, rreq router.
 				if !boleh {
 					sebabGugur[c.ProviderID] = "key"
 				}
+			}
+			if boleh {
+				if pelepasProvider != nil && tampungPelepas != nil {
+					*tampungPelepas = append(*tampungPelepas, pelepasProvider)
+					if estimasi > 0 && providerDitahan != nil {
+						providerDitahan[c.ProviderID] = true
+					}
+				}
+			} else if pelepasProvider != nil {
+				// Provider tersisih sesudah tahanannya terpasang
+				// (pembatasan key): lepas di tempat.
+				pelepasProvider()
 			}
 			diingat[c.ProviderID] = boleh
 		}
@@ -1261,7 +1370,10 @@ func (h *Handlers) kandidat(w http.ResponseWriter, r *http.Request, rreq router.
 //
 // namaModel memetakan models.id (UUID) tiap anggota resep ke nama
 // kanoniknya, untuk kunci pemutus arus per kandidat (B-181).
-func (h *Handlers) kandidatCombo(ctx context.Context, pr *persiapan, rreq router.Request) ([]*upstream.RouteCandidate, map[string]string, bool) {
+// estimasi sama seperti kandidat(): provider unik yang lolos menahan
+// estimasi pada cakupan providernya, pelepasnya masuk
+// pr.pelepasTahan (B-1888).
+func (h *Handlers) kandidatCombo(ctx context.Context, pr *persiapan, rreq router.Request, estimasi upstream.USD) ([]*upstream.RouteCandidate, map[string]string, bool) {
 	p := pr.principal
 	var ownerUserID string
 	if p != nil {
@@ -1269,6 +1381,11 @@ func (h *Handlers) kandidatCombo(ctx context.Context, pr *persiapan, rreq router
 	}
 
 	pernah := make(map[string]bool)
+	providerDitahan := pr.providerDitahan
+	if providerDitahan == nil {
+		providerDitahan = make(map[string]bool)
+		pr.providerDitahan = providerDitahan
+	}
 	namaModelPerID := make(map[string]string)
 	var gabungan []*upstream.RouteCandidate
 	// dilewati mengumpulkan anggota resep yang tidak dapat dipakai pada
@@ -1387,19 +1504,41 @@ func (h *Handlers) kandidatCombo(ctx context.Context, pr *persiapan, rreq router
 			if h.guard.ProviderDilarang(ctx, c.ProviderID) {
 				continue
 			}
-			if h.guard.ProviderAnggaranHabis(ctx, c.ProviderID) {
-				continue
+			// Provider yang sama melayani beberapa anggota resep hanya
+			// ditahan sekali (B-1888): pemeriksaan berikutnya untuk
+			// provider itu memakai estimasi 0 (CheckTarget, yang ikut
+			// menghitung tahanan yang baru terpasang).
+			// Sudah ditahan untuk permintaan ini = sudah lolos saring;
+			// memeriksa ulang akan membaca tahanannya sendiri sebagai
+			// sisa habis.
+			var pelepasProvider func()
+			if !providerDitahan[c.ProviderID] {
+				habis, lepas := h.guard.ProviderAnggaranHabis(ctx, c.ProviderID, estimasi)
+				if habis {
+					continue
+				}
+				pelepasProvider = lepas
 			}
 			if h.restrict != nil && p.ID() != "" {
 				boleh, err := h.restrict.AllowsProvider(ctx, p.ID(), c.ProviderID)
 				if err != nil {
+					if pelepasProvider != nil {
+						pelepasProvider()
+					}
 					h.logger.ErrorContext(ctx, "pemeriksaan pembatasan provider combo gagal",
 						"api_key", p.Masked(), "provider", c.ProviderID, "error", err)
 					continue
 				}
 				if !boleh {
+					if pelepasProvider != nil {
+						pelepasProvider()
+					}
 					continue
 				}
+			}
+			if !providerDitahan[c.ProviderID] {
+				providerDitahan[c.ProviderID] = true
+				pr.pelepasTahan = append(pr.pelepasTahan, pelepasProvider)
 			}
 			pernah[c.ProviderModelID] = true
 			// Nama kanonik anggota ini untuk kunci pemutus arus per
@@ -1691,6 +1830,13 @@ func (h *Handlers) ChatCompletions(w http.ResponseWriter, r *http.Request) {
 	// request. Writer yang dipakai selanjutnya adalah writer dari jejak, karena itulah yang
 	// tahu status dan envelope apa yang benar-benar terkirim.
 	j, w := h.mulaiJejak(w, r)
+	// W-4: pelepas reservasi didaftarkan SEBELUM j.selesai agar LIFO
+	// menjalankannya SESUDAH j.selesai (pencatatan usage). Jendela
+	// kurang-hitung yang tersisa jujur: latensi antrean Recorder
+	// asinkron + TTL salinan Enforcer (5 detik) — diterima sadar,
+	// ttlTahan tetap jaring pengaman kebocoran.
+	var prTahan *persiapan
+	defer func() { prTahan.lepasTahan() }()
 	defer j.selesai(r.Context())
 
 	jaga := h.jagaKuotaPraUpstream(r)
@@ -1700,6 +1846,7 @@ func (h *Handlers) ChatCompletions(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	prTahan = pr
 	jaga.lolos()
 	if pr.req.Stream {
 		h.chatMengalir(w, r, pr, j)
@@ -1792,19 +1939,24 @@ func semuaKandidatKekecilan(cands []*upstream.RouteCandidate, inputTokens int) b
 // pemegang tanda yang bisa diklaim refund menyeluruh di hilir.
 // Jalan keluar sebelum PeriksaBatasModel mengembalikan context
 // masukan apa adanya.
-func (h *Handlers) siapkanTierFallback(ctx context.Context, tierModelName string, allowedProviderIDs []string, pr *persiapan, stream bool) (*upstream.Model, []*upstream.RouteCandidate, []policy.Target, *Rejection, context.Context) {
+// Nilai kembalian keenam adalah pelepas seluruh reservasi tier ini
+// (reservasi estimasi tier + tahanan provider kandidatnya, B-1888):
+// jalan keluar gagal di dalam fungsi ini sudah melepasnya (pelepas
+// kembalian no-op), jalan sukses menyerahkannya ke pemanggil yang
+// wajib memanggilnya sesudah eksekusi tier selesai atau tier dibuang.
+func (h *Handlers) siapkanTierFallback(ctx context.Context, tierModelName string, allowedProviderIDs []string, pr *persiapan, stream bool) (*upstream.Model, []*upstream.RouteCandidate, []policy.Target, *Rejection, context.Context, func()) {
 	tModel, err := h.models.Resolve(ctx, tierModelName)
 	if err != nil {
 		h.logger.WarnContext(ctx, "resolusi combo fallback model gagal", "target_model", tierModelName, "error", err)
-		return nil, nil, nil, nil, ctx
+		return nil, nil, nil, nil, ctx, func() {}
 	}
 	if !tModel.Enabled {
 		h.logger.WarnContext(ctx, "combo fallback model dimatikan, fallback dilewati", "target_model", tierModelName)
-		return nil, nil, nil, nil, ctx
+		return nil, nil, nil, nil, ctx, func() {}
 	}
 	if pr.model != nil && tModel.ID == pr.model.ID {
 		h.logger.WarnContext(ctx, "combo fallback model sama dengan model saat ini, fallback dilewati", "target_model", tierModelName)
-		return nil, nil, nil, nil, ctx
+		return nil, nil, nil, nil, ctx, func() {}
 	}
 	p := pr.principal
 	if h.restrict != nil && p.ID() != "" {
@@ -1812,23 +1964,23 @@ func (h *Handlers) siapkanTierFallback(ctx context.Context, tierModelName string
 		if err != nil {
 			h.logger.ErrorContext(ctx, "pemeriksaan pembatasan model fallback gagal",
 				"api_key", p.Masked(), "model", tModel.ModelID, "error", err)
-			return nil, nil, nil, nil, ctx
+			return nil, nil, nil, nil, ctx, func() {}
 		}
 		if !boleh {
 			return nil, nil, nil, &Rejection{
 				Status: http.StatusForbidden, Type: httpx.ErrTypePermission, Code: "model_not_allowed",
 				Message: "API key ini tidak diizinkan memakai model " + kutip(tModel.ModelID),
-			}, ctx
+			}, ctx, func() {}
 		}
 	}
 	clientIP, _ := httpx.ClientIPFrom(ctx)
 	targets := TargetsFor(p, tModel.ID, clientIP)
 	if rj := h.guard.SaringPermintaan(ctx, contentfilter.Subject{ModelID: tModel.ID}); rj != nil {
-		return nil, nil, nil, rj, ctx
+		return nil, nil, nil, rj, ctx, func() {}
 	}
 	ctxBertanda, rj := h.guard.PeriksaBatasModel(ctx, tModel.ID, tModel.ModelID)
 	if rj != nil {
-		return nil, nil, nil, rj, ctx
+		return nil, nil, nil, rj, ctx, func() {}
 	}
 	// B-294: kenaikan batas model tier DITANDAI pada pemegang
 	// bersama (kini oleh PeriksaBatasModel sendiri pada context
@@ -1841,13 +1993,26 @@ func (h *Handlers) siapkanTierFallback(ctx context.Context, tierModelName string
 	// tidak pernah ditanam untuk tier.
 	ctx = ctxBertanda
 	batalkanTier := func() { h.guard.KembalikanKuotaModel(ctx, tModel.ID) }
-	if rj := h.guard.PeriksaAnggaran(ctx, targets); rj != nil {
+	// Reservasi estimasi TIER (B-1888 L-01): reservasi awal dihitung
+	// dari harga model utama; tier yang lebih mahal wajib menahan
+	// sebesar biayanya sendiri, bukan sekadar lolos Check.
+	estimasiTier := h.estimasiBiaya(ctx, tModel, pr.req)
+	rjAnggaran, pelepasTier := h.guard.PeriksaAnggaranDenganReservasi(ctx, targets, estimasiTier)
+	if rjAnggaran != nil {
 		batalkanTier()
-		return nil, nil, nil, rj, ctx
+		return nil, nil, nil, rjAnggaran, ctx, func() {}
+	}
+	var pelepasProvider []func()
+	lepasSemua := func() {
+		pelepasTier()
+		for _, lepas := range pelepasProvider {
+			lepas()
+		}
 	}
 	if rj := h.guard.GerbangToken(ctx, p, targets); rj != nil {
+		lepasSemua()
 		batalkanTier()
-		return nil, nil, nil, rj, ctx
+		return nil, nil, nil, rj, ctx, func() {}
 	}
 	var ownerUserID string
 	if p != nil {
@@ -1858,9 +2023,10 @@ func (h *Handlers) siapkanTierFallback(ctx context.Context, tierModelName string
 		OwnerUserID: ownerUserID,
 	})
 	if err != nil || len(cands) == 0 {
+		lepasSemua()
 		batalkanTier()
 		h.logger.WarnContext(ctx, "tidak ada kandidat untuk combo fallback model", "target_model", tierModelName, "error", err)
-		return nil, nil, nil, nil, ctx
+		return nil, nil, nil, nil, ctx, func() {}
 	}
 
 	// Filter kandidat berdasarkan allowedProviderIDs jika ditentukan untuk tier ini
@@ -1873,18 +2039,20 @@ func (h *Handlers) siapkanTierFallback(ctx context.Context, tierModelName string
 		}
 		cands = filtered
 		if len(cands) == 0 {
+			lepasSemua()
 			batalkanTier()
 			h.logger.WarnContext(ctx, "tidak ada kandidat lolos filter provider tier", "target_model", tierModelName, "allowed_providers", allowedProviderIDs)
-			return nil, nil, nil, nil, ctx
+			return nil, nil, nil, nil, ctx, func() {}
 		}
 	}
 
 	saring, ok := h.saringKandidatTier2(ctx, cands, p, stream,
-		slices.Contains(RequiredCapabilities(pr.req), upstream.CapTools))
+		slices.Contains(RequiredCapabilities(pr.req), upstream.CapTools), estimasiTier, &pelepasProvider)
 	if !ok || len(saring) == 0 {
+		lepasSemua()
 		batalkanTier()
 		h.logger.WarnContext(ctx, "tidak ada kandidat fallback yang lolos penyaringan provider", "target_model", tierModelName)
-		return nil, nil, nil, nil, ctx
+		return nil, nil, nil, nil, ctx, func() {}
 	}
 
 	// Permintaan berdokumen PDF hanya boleh jatuh ke kandidat Anthropic —
@@ -1895,12 +2063,13 @@ func (h *Handlers) siapkanTierFallback(ctx context.Context, tierModelName string
 	if mengandungDokumenPDF(pr.req) {
 		saring = kandidatAnthropicSaja(saring)
 		if len(saring) == 0 {
+			lepasSemua()
 			batalkanTier()
 			h.logger.WarnContext(ctx, "tidak ada kandidat Anthropic untuk fallback berdokumen PDF, tier dilewati", "target_model", tierModelName)
-			return nil, nil, nil, nil, ctx
+			return nil, nil, nil, nil, ctx, func() {}
 		}
 	}
-	return tModel, saring, targets, nil, ctx
+	return tModel, saring, targets, nil, ctx, lepasSemua
 }
 
 // saringKandidatTier2 menerapkan penyaringan provider yang sama seperti jalur
@@ -1913,7 +2082,10 @@ func (h *Handlers) siapkanTierFallback(ctx context.Context, tierModelName string
 // tier fallback diambil mentah dari RouteCandidates — tanpa saringan ini
 // permintaan ber-tool jatuh ke model yang tidak mendukung tool dan gagal
 // 400 dari upstream di tengah fallback.
-func (h *Handlers) saringKandidatTier2(ctx context.Context, cands []*upstream.RouteCandidate, p *apikey.Principal, stream, perluTools bool) ([]*upstream.RouteCandidate, bool) {
+// estimasi/tampungPelepas sama seperti kandidat(): provider unik
+// yang lolos menahan estimasi cakupan providernya (B-1888);
+// estimasi 0 (embeddings) adalah penyaringan lama tanpa tahanan.
+func (h *Handlers) saringKandidatTier2(ctx context.Context, cands []*upstream.RouteCandidate, p *apikey.Principal, stream, perluTools bool, estimasi upstream.USD, tampungPelepas *[]func()) ([]*upstream.RouteCandidate, bool) {
 	periksaKey := h.restrict != nil && p.ID() != ""
 	diingat := make(map[string]bool, len(cands))
 	out := make([]*upstream.RouteCandidate, 0, len(cands))
@@ -1926,16 +2098,30 @@ func (h *Handlers) saringKandidatTier2(ctx context.Context, cands []*upstream.Ro
 		}
 		boleh, ada := diingat[c.ProviderID]
 		if !ada {
-			boleh = !h.guard.ProviderDilarang(ctx, c.ProviderID) &&
-				!h.guard.ProviderAnggaranHabis(ctx, c.ProviderID)
+			var pelepasProvider func()
+			boleh = !h.guard.ProviderDilarang(ctx, c.ProviderID)
+			if boleh {
+				habis, lepas := h.guard.ProviderAnggaranHabis(ctx, c.ProviderID, estimasi)
+				boleh, pelepasProvider = !habis, lepas
+			}
 			if boleh && periksaKey {
 				var err error
 				boleh, err = h.restrict.AllowsProvider(ctx, p.ID(), c.ProviderID)
 				if err != nil {
+					if pelepasProvider != nil {
+						pelepasProvider()
+					}
 					h.logger.ErrorContext(ctx, "pemeriksaan pembatasan provider tier2 gagal",
 						"api_key", p.Masked(), "error", err)
 					return nil, false
 				}
+			}
+			if boleh {
+				if pelepasProvider != nil && tampungPelepas != nil {
+					*tampungPelepas = append(*tampungPelepas, pelepasProvider)
+				}
+			} else if pelepasProvider != nil {
+				pelepasProvider()
 			}
 			diingat[c.ProviderID] = boleh
 		}
@@ -1948,11 +2134,15 @@ func (h *Handlers) saringKandidatTier2(ctx context.Context, cands []*upstream.Ro
 
 // cobaTierFallbackSekali mencoba eksekusi satu tier fallback non-streaming.
 func (h *Handlers) cobaTierFallbackSekali(ctx context.Context, tier ComboTier, pr *persiapan, j *jejak) (*Outcome[*providers.ChatResponse], *Rejection) {
-	tModel, cands, targets, rj, ctxTier := h.siapkanTierFallback(ctx, tier.Model, tier.ProviderIDs, pr, false)
+	tModel, cands, targets, rj, ctxTier, pelepasTier := h.siapkanTierFallback(ctx, tier.Model, tier.ProviderIDs, pr, false)
+	// W-1: pelepas hanya langsung pada jalan gagal; sukses menyerahkan
+	// kepemilikan ke pr agar tahanan hidup sampai akhir handler.
 	if rj != nil {
+		pelepasTier()
 		return nil, rj
 	}
 	if tModel == nil {
+		pelepasTier()
 		return nil, nil
 	}
 
@@ -1982,12 +2172,14 @@ func (h *Handlers) cobaTierFallbackSekali(ctx context.Context, tier ComboTier, p
 
 	j.tambahPercobaan(out.Attempts, out.Candidate)
 	if out.Err == nil {
+		pr.pelepasTahan = append(pr.pelepasTahan, pelepasTier)
 		pr.model = tModel
 		pr.targets = targets
 		j.pasangModel(tModel)
 		j.pasangKebijakan(pr.principal, targets)
 		return out, nil
 	}
+	pelepasTier()
 	return out, nil
 }
 
@@ -2084,7 +2276,7 @@ func (h *Handlers) cobaTierFallbackEmbeddings(ctx context.Context, tier ComboTie
 		}
 	}
 	// Embeddings tidak pernah menuntut kemampuan tool: perluTools false.
-	saring, ok := h.saringKandidatTier2(ctx, cands, p, false, false)
+	saring, ok := h.saringKandidatTier2(ctx, cands, p, false, false, 0, nil)
 	if !ok || len(saring) == 0 {
 		batalkanTier()
 		h.logger.WarnContext(ctx, "tidak ada kandidat fallback embeddings yang lolos penyaringan provider", "target_model", tier.Model)
@@ -2121,11 +2313,15 @@ func (h *Handlers) cobaTierFallbackEmbeddings(ctx context.Context, tier ComboTie
 
 // cobaTierFallbackMengalir mencoba eksekusi satu tier fallback streaming.
 func (h *Handlers) cobaTierFallbackMengalir(ctx context.Context, tier ComboTier, pr *persiapan, j *jejak) (*Outcome[providers.Stream], *Rejection) {
-	tModel, cands, targets, rj, ctxTier := h.siapkanTierFallback(ctx, tier.Model, tier.ProviderIDs, pr, true)
+	tModel, cands, targets, rj, ctxTier, pelepasTier := h.siapkanTierFallback(ctx, tier.Model, tier.ProviderIDs, pr, true)
+	// W-1: streaming — tahanan WAJIB hidup selama stream dibaca pemanggil,
+	// bukan lepas saat fungsi ini return.
 	if rj != nil {
+		pelepasTier()
 		return nil, rj
 	}
 	if tModel == nil {
+		pelepasTier()
 		return nil, nil
 	}
 
@@ -2154,12 +2350,14 @@ func (h *Handlers) cobaTierFallbackMengalir(ctx context.Context, tier ComboTier,
 
 	j.tambahPercobaan(out.Attempts, out.Candidate)
 	if out.Err == nil {
+		pr.pelepasTahan = append(pr.pelepasTahan, pelepasTier)
 		pr.model = tModel
 		pr.targets = targets
 		j.pasangModel(tModel)
 		j.pasangKebijakan(pr.principal, targets)
 		return out, nil
 	}
+	pelepasTier()
 	return out, nil
 }
 
@@ -2512,6 +2710,9 @@ func (h *Handlers) chatSekali(w http.ResponseWriter, r *http.Request, pr *persia
 		// resep dalam satu loop bercadangan total, sehingga cascade di sini hanya akan
 		// mencoba model-model yang sudah gagal di loop itu.
 		if pipeline := ekstrakComboPipeline(pr.decision.Rule); len(pipeline) > 0 {
+			// W-2: Tier 1 gagal permanen — lepas tahanannya sebelum tier
+			// fallback mereservasi, agar tidak self-block 402 / tahanan ganda.
+			pr.lepasTahan()
 			for _, tier := range pipeline {
 				tOut, rj := h.cobaTierFallbackSekali(r.Context(), tier, pr, j)
 				switch {
@@ -2722,6 +2923,9 @@ func (h *Handlers) chatMengalir(w http.ResponseWriter, r *http.Request, pr *pers
 		// resep dalam satu loop bercadangan total, sehingga cascade di sini hanya akan
 		// mencoba model-model yang sudah habis anggarannya di loop itu.
 		if pipeline := ekstrakComboPipeline(pr.decision.Rule); len(pipeline) > 0 {
+			// W-2: Tier 1 gagal permanen — lepas tahanannya sebelum tier
+			// fallback mereservasi, agar tidak self-block 402 / tahanan ganda.
+			pr.lepasTahan()
 			for _, tier := range pipeline {
 				tOut, rj := h.cobaTierFallbackMengalir(r.Context(), tier, pr, j)
 				switch {
@@ -3048,6 +3252,8 @@ func requestID(r *http.Request) string {
 func (h *Handlers) Embeddings(w http.ResponseWriter, r *http.Request) {
 	h.pasangMemoBatas(r)
 	j, w := h.mulaiJejak(w, r)
+	var prTahan *persiapan // W-4, lihat ChatCompletions
+	defer func() { prTahan.lepasTahan() }()
 	defer j.selesai(r.Context())
 
 	// Penolakan pra-upstream mengembalikan kuota Limit() (audit3 V-AB-17).
@@ -3108,9 +3314,12 @@ func (h *Handlers) Embeddings(w http.ResponseWriter, r *http.Request) {
 	j.pasangKebijakan(p, targets)
 	// Embeddings tanpa reservasi (estimasi 0): taksiran token chat tidak
 	// berlaku untuk masukan embedding, dan pemeriksaan biasa tetap berjalan.
-	if !h.kebijakan(w, r, p, model, targets, 0) {
+	lolos, pelepasUtama := h.kebijakan(w, r, p, model, targets, 0)
+	if !lolos {
 		return
 	}
+	pr := &persiapan{pelepasTahan: []func(){pelepasUtama}, providerDitahan: map[string]bool{}}
+	prTahan = pr
 
 	rreq := router.Request{
 		ModelID:      model.ID,
@@ -3119,7 +3328,7 @@ func (h *Handlers) Embeddings(w http.ResponseWriter, r *http.Request) {
 		OwnerUserID:  p.OwnerUserID(),
 		Capabilities: []string{upstream.CapEmbeddings},
 	}
-	cands, diagKand, ok := h.kandidat(w, r, rreq, p)
+	cands, diagKand, ok := h.kandidat(w, r, rreq, p, 0, &pr.pelepasTahan, pr.providerDitahan)
 	if !ok {
 		return
 	}
@@ -3136,12 +3345,13 @@ func (h *Handlers) Embeddings(w http.ResponseWriter, r *http.Request) {
 	// perilaku lama di bawah.
 	var planCombo *Plan
 	if keputusan.Rule.Combo() {
-		tempPr := &persiapan{model: model, decision: keputusan, principal: p}
-		if gabungan, namaModel, ok := h.kandidatCombo(r.Context(), tempPr, rreq); ok {
+		tempPr := &persiapan{model: model, decision: keputusan, principal: p, pelepasTahan: pr.pelepasTahan, providerDitahan: pr.providerDitahan}
+		if gabungan, namaModel, ok := h.kandidatCombo(r.Context(), tempPr, rreq, 0); ok {
 			pl := PlanFromRule(keputusan.Rule, model.ModelID, gabungan)
 			pl.ModelNames = namaModel
 			planCombo = &pl
 		}
+		pr.pelepasTahan = tempPr.pelepasTahan
 	}
 	if len(keputusan.Candidates) == 0 && planCombo == nil {
 		// Penolakan yang sama seperti jalur chat (audit3 V-GW-43): sebab
