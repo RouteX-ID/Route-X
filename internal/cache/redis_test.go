@@ -168,7 +168,6 @@ func TestConnectMenolakDSNTidakValid(t *testing.T) {
 		{"jalur terlalu dalam", "redis://user:" + passwordUji + "@127.0.0.1:6379/0/1"},
 		{"opsi query tak dikenal", "redis://user:" + passwordUji + "@127.0.0.1:6379/0?opsi_ngawur=1"},
 		{"durasi query tidak sah", "redis://user:" + passwordUji + "@127.0.0.1:6379/0?dial_timeout=besok"},
-
 	}
 
 	for _, tc := range tests {
