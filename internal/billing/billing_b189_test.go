@@ -26,18 +26,18 @@ func TestTahanBawaanMasihTerhitungLewatBatasRencanaB189(t *testing.T) {
 	e := NewEnforcer(src, nil, WithClock(func() time.Time { return now }))
 
 	est := upstream.MustParseUSD("0.80")
-	if v := e.Tahan(context.Background(), nil, est); v.Blocked {
+	if v, _ := e.Tahan(context.Background(), nil, est); v.Blocked {
 		t.Fatal("tahanan pertama ditolak padahal anggaran kosong")
 	}
 
 	now = now.Add(3 * time.Minute)
-	if v := e.Tahan(context.Background(), nil, est); !v.Blocked {
+	if v, _ := e.Tahan(context.Background(), nil, est); !v.Blocked {
 		t.Error("tahanan kedua lolos pada menit ke-3: tahanan pertama sudah gugur " +
 			"sebelum spent-nya mendarat — pagu terlampaui (B-189)")
 	}
 
 	now = now.Add(8 * time.Minute) // total 11 menit sejak tahanan pertama
-	if v := e.Tahan(context.Background(), nil, est); v.Blocked {
+	if v, _ := e.Tahan(context.Background(), nil, est); v.Blocked {
 		t.Error("tahanan tetap dihitung sesudah 11 menit — TTL bawaan tidak lagi membatasi kebocoran")
 	}
 }

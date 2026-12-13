@@ -19,7 +19,7 @@ func TestB1251TahanMengisiEstimasiVerdict(t *testing.T) {
 	}}
 	e := NewEnforcer(src, nil)
 
-	v := e.Tahan(context.Background(), nil, upstream.MustParseUSD("0.008"))
+	v, _ := e.Tahan(context.Background(), nil, upstream.MustParseUSD("0.008"))
 	if !v.Blocked {
 		t.Fatal("Tahan tidak memblokir: belanja 0 + estimasi 0.008 vs batas 0.001 harus diblokir")
 	}

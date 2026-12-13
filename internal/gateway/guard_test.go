@@ -316,13 +316,13 @@ func TestProviderAnggaranHabisMenyaringKandidat(t *testing.T) {
 	g := guardUji(t, src)
 	ctx := context.Background()
 
-	if !g.ProviderAnggaranHabis(ctx, "prov-a") {
+	if habis, _ := g.ProviderAnggaranHabis(ctx, "prov-a", 0); !habis {
 		t.Error("prov-a anggarannya habis beraksi blokir, mau tersisih (true)")
 	}
-	if g.ProviderAnggaranHabis(ctx, "prov-b") {
+	if habis, _ := g.ProviderAnggaranHabis(ctx, "prov-b", 0); habis {
 		t.Error("prov-b beraksi warn, mau tidak tersisih (false)")
 	}
-	if g.ProviderAnggaranHabis(ctx, "prov-tidak-dikenal") {
+	if habis, _ := g.ProviderAnggaranHabis(ctx, "prov-tidak-dikenal", 0); habis {
 		t.Error("provider tanpa anggaran, mau tidak tersisih (false)")
 	}
 }

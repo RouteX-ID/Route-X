@@ -29,7 +29,7 @@ func TestTahanKonkurensiTidakMelampauiPagu(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			if v := e.Tahan(context.Background(), nil, estimasi); !v.Blocked {
+			if v, _ := e.Tahan(context.Background(), nil, estimasi); !v.Blocked {
 				lolos.Add(1)
 			}
 		}()
@@ -50,15 +50,15 @@ func TestTahanKedaluwarsaMembebaskanRuang(t *testing.T) {
 		WithClock(func() time.Time { return now }),
 		WithHoldTTL(time.Minute))
 
-	if v := e.Tahan(context.Background(), nil, upstream.MustParseUSD("1.00")); v.Blocked {
+	if v, _ := e.Tahan(context.Background(), nil, upstream.MustParseUSD("1.00")); v.Blocked {
 		t.Fatal("tahanan pertama ditolak padahal anggaran kosong")
 	}
-	if v := e.Tahan(context.Background(), nil, upstream.MustParseUSD("1.00")); !v.Blocked {
+	if v, _ := e.Tahan(context.Background(), nil, upstream.MustParseUSD("1.00")); !v.Blocked {
 		t.Fatal("tahanan kedua lolos padahal seluruh pagu sedang ditahan")
 	}
 
 	now = now.Add(2 * time.Minute)
-	if v := e.Tahan(context.Background(), nil, upstream.MustParseUSD("1.00")); v.Blocked {
+	if v, _ := e.Tahan(context.Background(), nil, upstream.MustParseUSD("1.00")); v.Blocked {
 		t.Error("tahanan sesudah kedaluwarsa tetap ditolak — ruang tidak dibebaskan")
 	}
 }
@@ -69,10 +69,10 @@ func TestTahanMenghitungSpentYangSudahTercatat(t *testing.T) {
 	}}
 	e := NewEnforcer(src, nil)
 
-	if v := e.Tahan(context.Background(), nil, upstream.MustParseUSD("0.10")); !v.Blocked {
+	if v, _ := e.Tahan(context.Background(), nil, upstream.MustParseUSD("0.10")); !v.Blocked {
 		t.Error("estimasi $0.10 di atas sisa $0.05 lolos")
 	}
-	if v := e.Tahan(context.Background(), nil, upstream.MustParseUSD("0.05")); v.Blocked {
+	if v, _ := e.Tahan(context.Background(), nil, upstream.MustParseUSD("0.05")); v.Blocked {
 		t.Error("estimasi tepat sebesar sisa ditolak")
 	}
 }
@@ -83,7 +83,7 @@ func TestTahanNolSamaDenganPemeriksaanBiasa(t *testing.T) {
 	}}
 	e := NewEnforcer(src, nil)
 
-	if v := e.Tahan(context.Background(), nil, 0); !v.Blocked {
+	if v, _ := e.Tahan(context.Background(), nil, 0); !v.Blocked {
 		t.Error("Tahan(0) pada anggaran habis harus memblokir, sama seperti Check")
 	}
 }

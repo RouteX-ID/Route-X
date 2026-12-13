@@ -593,21 +593,24 @@ func (g *Guard) PeriksaAnggaran(ctx context.Context, targets []policy.Target) *R
 // sebuah gerbang. estimasi <= 0 (harga tidak diketahui) jatuh ke pemeriksaan
 // biasa: pemetaan yang belum dihargai memang menagih nol, jadi tidak ada
 // pagu uang yang bisa ditembus lewatnya.
-func (g *Guard) PeriksaAnggaranDenganReservasi(ctx context.Context, targets []policy.Target, estimasi upstream.USD) *Rejection {
+// Nilai kembalian kedua adalah pelepas reservasi (B-1888): pemanggil
+// wajib memanggilnya di akhir permintaan. Selalu non-nil — jalur guard
+// nil, estimasi nol, dan penolakan mengembalikan no-op.
+func (g *Guard) PeriksaAnggaranDenganReservasi(ctx context.Context, targets []policy.Target, estimasi upstream.USD) (*Rejection, func()) {
 	if g == nil || g.budgets == nil {
-		return nil
+		return nil, func() {}
 	}
 	if estimasi <= 0 {
-		return g.PeriksaAnggaran(ctx, targets)
+		return g.PeriksaAnggaran(ctx, targets), func() {}
 	}
-	v := g.budgets.Tahan(ctx, targets, estimasi)
+	v, pelepas := g.budgets.Tahan(ctx, targets, estimasi)
 	if len(v.Alerts) > 0 {
 		g.budgets.Announce(ctx, v.Alerts)
 	}
 	if !v.Blocked {
-		return nil
+		return nil, pelepas
 	}
-	return g.penolakanAnggaran(ctx, v)
+	return g.penolakanAnggaran(ctx, v), pelepas
 }
 
 // penolakanAnggaran menyusun Rejection 402 dari satu keputusan anggaran yang
@@ -662,11 +665,25 @@ func (g *Guard) penolakanAnggaran(ctx context.Context, v billing.Verdict) *Rejec
 // selama masih ada. Tanpa ini anggaran cakupan provider tidak pernah menahan apa pun
 // (audit3 V-AB-04); pasangannya di sisi pencatatan ada di pencatat usage, yang kini
 // menyertakan target provider pada AddSpend agar spent baris ini benar-benar terisi.
-func (g *Guard) ProviderAnggaranHabis(ctx context.Context, providerID string) bool {
+// estimasi > 0 menaikkan penyaringan menjadi cek+tahan atomik cakupan
+// provider (B-1888 L-01): provider yang sisanya tidak memuat estimasi
+// permintaan ini tersisih walau spent-nya belum mencapai pagu, dan
+// provider yang lolos menahan estimasi itu selama permintaan berjalan
+// — permintaan paralel berikutnya melihat tahanan tersebut. Pelepas
+// diteruskan ke pemanggil (non-nil selalu); estimasi <= 0 adalah
+// perilaku lama CheckTarget, yang kini ikut menghitung tahanan aktif.
+func (g *Guard) ProviderAnggaranHabis(ctx context.Context, providerID string, estimasi upstream.USD) (bool, func()) {
 	if g == nil || g.budgets == nil || providerID == "" {
-		return false
+		return false, func() {}
 	}
-	v := g.budgets.CheckTarget(ctx, policy.Target{Scope: policy.ScopeProvider, ID: providerID})
+	target := policy.Target{Scope: policy.ScopeProvider, ID: providerID}
+	var v billing.Verdict
+	pelepas := func() {}
+	if estimasi > 0 {
+		v, pelepas = g.budgets.TahanTarget(ctx, target, estimasi)
+	} else {
+		v = g.budgets.CheckTarget(ctx, target)
+	}
 	if len(v.Alerts) > 0 {
 		g.budgets.Announce(ctx, v.Alerts)
 	}
@@ -675,7 +692,7 @@ func (g *Guard) ProviderAnggaranHabis(ctx context.Context, providerID string) bo
 			"provider", providerID, "anggaran", v.Budget.Name,
 			"terpakai_usd", v.Budget.SpentUSD.String(), "batas_usd", v.Budget.LimitUSD.String())
 	}
-	return v.Blocked
+	return v.Blocked, pelepas
 }
 
 // PeriksaBatasModel menegakkan batas laju cakupan MODEL.

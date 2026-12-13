@@ -88,7 +88,7 @@ func TestBE07AnggotaComboTersaringKontenDilewati(t *testing.T) {
 			Key: &keys.Key{ID: "key-be07", OwnerUserID: "user-be07", Prefix: "sk_live_", Last4: "0007"},
 		},
 	}
-	gabungan, _, ok := h.kandidatCombo(context.Background(), pr, router.Request{ModelID: "m-t1"})
+	gabungan, _, ok := h.kandidatCombo(context.Background(), pr, router.Request{ModelID: "m-t1"}, 0)
 	if !ok {
 		t.Fatal("kandidatCombo tidak menghasilkan kandidat; anggota sehat ikut gugur")
 	}
@@ -139,7 +139,7 @@ func persiapanComboBE07(idKunci string) *persiapan {
 
 func pastikanAnggotaKeduaDilewati(t *testing.T, h *Handlers, pr *persiapan) {
 	t.Helper()
-	gabungan, _, ok := h.kandidatCombo(context.Background(), pr, router.Request{ModelID: "m-t1"})
+	gabungan, _, ok := h.kandidatCombo(context.Background(), pr, router.Request{ModelID: "m-t1"}, 0)
 	if !ok {
 		t.Fatal("kandidatCombo tidak menghasilkan kandidat; anggota sehat ikut gugur")
 	}

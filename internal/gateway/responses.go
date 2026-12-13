@@ -130,6 +130,9 @@ func (h *Handlers) Responses(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	// Pelepas reservasi anggaran sesudah eksekusi selesai (B-1888,
+	// lihat ChatCompletions).
+	defer pr.lepasTahan()
 	// Persiapan berhasil: eksekusi upstream pasti dicoba, jadi kuota yang
 	// terbakar memang sah. Tanpa baris ini penjaga mengembalikannya lewat
 	// tutup() dan penghitung RPM/RPD permukaan ini tidak pernah

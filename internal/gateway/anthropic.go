@@ -1180,6 +1180,9 @@ func (h *Handlers) AnthropicMessages(w http.ResponseWriter, r *http.Request) {
 		teruskanSebagaiErrorAnthropic(w, j, tangkap)
 		return
 	}
+	// Pelepas reservasi anggaran sesudah eksekusi selesai (B-1888,
+	// lihat ChatCompletions).
+	defer pr.lepasTahan()
 
 	// Dokumen PDF hanya bisa diteruskan utuh oleh upstream Anthropic; dialek
 	// lain tidak punya padanannya di gateway ini. Kandidat dibatasi ke
