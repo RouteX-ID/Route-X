@@ -107,17 +107,20 @@ export const LiveRequestsFeed: React.FC<LiveRequestsFeedProps> = ({
                   onClick={() => onNavigate('/requests')}
                   aria-label={`Buka permintaan ${labelModel(req.requested_model || req.model_id)} di halaman Permintaan`}
                   title="Buka halaman Permintaan"
-                  className="w-full min-h-[44px] py-2 px-1 flex flex-col justify-center gap-1 text-left text-xs hover:bg-bg-surface-2/30 transition-colors cursor-pointer group focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+                  className="w-full min-h-[44px] py-2 px-1 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1 text-left text-xs hover:bg-bg-surface-2/30 transition-colors cursor-pointer group focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
                 >
                   {/* B-1894/PR-7: baris dua tingkat — panel umpan
                       hanya 1/3 grid di desktop sehingga satu baris
                       menekan nama model hingga 0–6 karakter.
-                      Baris 1: status + nama model + SSE + mata.
-                      Baris 2: meta durasi/token/waktu. */}
-                  <span className="flex items-center gap-2 min-w-0 w-full">
-                    <span className={`font-mono font-medium text-[11px] tabular-nums shrink-0 px-1.5 py-0.5 rounded border ${statusBadgeClass}`}>
-                      {req.status_code}
-                    </span>
+                      Grid dua kolom: lencana status di kolom 1,
+                      nama model + SSE + mata di kolom 2 baris 1,
+                      meta durasi/token/waktu di kolom 2 baris 2 —
+                      meta sejajar awal nama model oleh struktur
+                      grid, tanpa offset piksel hard-coded. */}
+                  <span className={`font-mono font-medium text-[11px] tabular-nums shrink-0 px-1.5 py-0.5 rounded border ${statusBadgeClass}`}>
+                    {req.status_code}
+                  </span>
+                  <span className="flex items-center gap-2 min-w-0">
                     {/* B-1063: title nilai penuh pada model terpotong
                         (pola B-890/B-963); nilai PENUH tampil di
                         inspektor Requests sebagai baris detail Model. */}
@@ -152,9 +155,8 @@ export const LiveRequestsFeed: React.FC<LiveRequestsFeedProps> = ({
                     </span>
                   </span>
 
-                  {/* Baris 2: Latency, Tokens, Time — sejajar
-                      awal nama model (lencana status + gap). */}
-                  <span className="flex items-center gap-2 font-mono text-[11px] text-text-secondary pl-[46px]">
+                  {/* Baris 2 kolom 2: Latency, Tokens, Time. */}
+                  <span className="col-start-2 flex items-center gap-2 font-mono text-[11px] text-text-secondary">
                     <span className="tabular-nums">{req.duration_ms}ms</span>
                     <span className="text-text-muted select-none" aria-hidden="true">·</span>
                     {/* W2-12: format sama dengan tabel Requests

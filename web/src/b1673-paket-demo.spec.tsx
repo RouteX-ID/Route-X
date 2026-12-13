@@ -30,9 +30,13 @@ describe('B-1673: keterbacaan data (pemotongan & perusakan teks)', () => {
     expect(s).not.toContain('w-24 min-w-0');
     expect(s).not.toContain('inline-flex w-[34px] shrink-0');
     // PR-7 menggantikan pembatasan token >= lg B-1673: meta
-    // pindah ke baris kedua (pl-[46px]) sehingga token selalu
-    // tampil tanpa menekan nama model.
-    expect(s).toContain('pl-[46px]');
+    // pindah ke baris kedua sehingga token selalu tampil tanpa
+    // menekan nama model. Ronde Blacksmith PR #140: kesejajaran
+    // meta kini oleh grid dua kolom (col-start-2), bukan offset
+    // piksel hard-coded pl-[46px].
+    expect(s).toContain('grid grid-cols-[auto_minmax(0,1fr)]');
+    expect(s).toContain('col-start-2 flex items-center gap-2');
+    expect(s).not.toContain('pl-[46px]');
     expect(s).not.toContain('hidden lg:inline');
   });
 

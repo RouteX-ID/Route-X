@@ -109,16 +109,10 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
     });
   };
 
-  // B-1893: kolom percobaan milik mode lain tidak ikut menggerbang
-  // simpan — max_attempts disembunyikan di mode combo (payload
-  // memakai Anggaran Percobaan ComboBuilder) dan attemptsCombo
-  // tidak tampil di mode model_only; entri basi dari mode
-  // sebelumnya tidak boleh memblokir mode yang sedang aktif.
-  const kolomTakSahEfektif = new Set(
-    [...kolomTakSah].filter((nama) =>
-      mode === 'combo_routing' ? nama !== 'maxAttempts' : nama !== 'attemptsCombo',
-    ),
-  );
+  // Catatan PR #140: tidak ada filter per-mode atas kolomTakSah —
+  // InputBilangan melaporkan sah saat dilepas (cleanup FE-21),
+  // jadi entri maxAttempts/attemptsCombo terhapus sendiri begitu
+  // mode berganti dan kolomnya unmount.
 
   const resetForm = () => {
     setNewRule(INITIAL_RULE_STATE);
@@ -178,7 +172,7 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
     // kolom itu menampilkan galat tetapi nilainya tidak pernah
     // sampai ke state, jadi menyimpan sekarang akan menulis
     // nilai lama yang tidak lagi operator lihat.
-    if (kolomTakSahEfektif.size > 0) {
+    if (kolomTakSah.size > 0) {
       toast.error(
         'Masih ada kolom angka yang tidak sah — perbaiki isian yang ditandai galat sebelum menyimpan.',
         'Data Aturan Tidak Lengkap'

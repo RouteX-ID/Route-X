@@ -102,6 +102,49 @@ describe('PR-7 Requests — skeleton awal + muat-lebih (B-1892)', () => {
   });
 });
 
+describe('PR-7 Requests — refresh senyap vs muat-lebih (Blacksmith PR #140)', () => {
+  beforeEach(() => mockListFn.mockReset());
+
+  it('refresh senyap 4s dilewati saat muat-lebih berjalan; halaman berikutnya tetap mendarat dan tombol bebas lagi', async () => {
+    vi.useFakeTimers();
+    try {
+      let selesaiKedua!: (v: unknown) => void;
+      mockListFn
+        .mockResolvedValueOnce({ items: [REQ], next_cursor: 'kursor-2' })
+        .mockReturnValueOnce(new Promise((r) => { selesaiKedua = r; }))
+        .mockResolvedValue({ items: [REQ], next_cursor: 'kursor-3' });
+      render(<Requests />);
+      await act(async () => {});
+      const tombol = screen.getByRole('button', { name: /Muat Lebih Banyak/ });
+      fireEvent.click(tombol);
+      expect(tombol).toBeDisabled();
+      expect(mockListFn).toHaveBeenCalledTimes(2);
+
+      // Aktifkan live dan lewati satu siklus refresh senyap
+      // selagi halaman kedua masih dimuat: tidak boleh menembak
+      // (dulu ia menaikkan penjaga race dan membuang halaman ini).
+      fireEvent.click(screen.getByRole('button', { name: /Pemantauan Berkala Nonaktif/ }));
+      await act(async () => { await vi.advanceTimersByTimeAsync(4000); });
+      expect(mockListFn).toHaveBeenCalledTimes(2);
+
+      await act(async () => {
+        selesaiKedua({
+          items: [{ ...REQ, id: 'req-pr7-2', request_id: 'req-uuid-pr7-2', model_id: 'model-halaman-kedua', requested_model: 'model-halaman-kedua' }],
+          next_cursor: 'kursor-3',
+        });
+      });
+      expect(screen.getAllByText(/model-halaman-kedua/).length).toBeGreaterThan(0);
+      expect(screen.getByRole('button', { name: /Muat Lebih Banyak/ })).not.toBeDisabled();
+
+      // Siklus berikutnya refresh senyap jalan lagi seperti biasa.
+      await act(async () => { await vi.advanceTimersByTimeAsync(4000); });
+      expect(mockListFn).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
 describe('PR-7 CreateRuleDrawer — max_attempts sembunyi di combo (B-1893)', () => {
   it('mode combo: field Maksimal Percobaan tidak tampil, Anggaran Percobaan tampil', async () => {
     render(
@@ -136,6 +179,13 @@ describe('PR-7 sensus kelas Header/CacheTab/pil (B-1894)', () => {
     const s = baca('components/settings/CacheTab.tsx');
     expect(s).toContain('flex flex-col lg:flex-row lg:items-center');
     expect(s).toContain('w-full lg:w-auto shrink-0');
+  });
+
+  it('LiveRequestsFeed: meta sejajar lewat grid, tanpa offset piksel hard-coded', () => {
+    const s = baca('components/dashboard/LiveRequestsFeed.tsx');
+    expect(s).toContain('grid grid-cols-[auto_minmax(0,1fr)]');
+    expect(s).toContain('col-start-2 flex items-center gap-2');
+    expect(s).not.toContain('pl-[46px]');
   });
 
   it('RuleProvidersDrawer: pil upstream truncate ber-title', () => {

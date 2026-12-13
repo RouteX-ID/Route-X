@@ -98,6 +98,17 @@ export const Requests: React.FC = () => {
   const inspectorReqRef = useRef(0);
   // Penjaga race daftar: abaikan respons basi bila user sudah ganti tab/cari.
   const listReqRef = useRef(0);
+  // PR #140 (Blacksmith): reqId muatan non-senyap yang sedang
+  // berjalan (segar / muat-lebih). Refresh senyap live yang
+  // menembak di tengahnya dulu menaikkan listReqRef, sehingga
+  // halaman muat-lebih yang pulang sesudahnya dianggap basi dan
+  // dibuang, dan finally-nya tidak mereset isLoadingMore (tombol
+  // terkunci selamanya). Refresh senyap kini dilewati selama
+  // muatan non-senyap berjalan — siklus 4 detik berikutnya
+  // menyusul. Ref (bukan state) karena closure interval tidak
+  // melihat state terbaru.
+  const muatSegarReqRef = useRef<number | null>(null);
+  const muatLebihReqRef = useRef<number | null>(null);
   // FE-34: kata kunci muatan terakhir yang sudah ditembakkan — debounce
   // pencarian melewati kata kunci yang sama agar submit eksplisit
   // (Enter / tombol X) tidak memicu muatan kedua.
@@ -133,6 +144,10 @@ export const Requests: React.FC = () => {
   }, [search]);
 
   const loadRequests = async (cursor?: string, silent = false, kataKunci?: string) => {
+    // PR #140: lewati refresh senyap selagi muatan non-senyap
+    // berjalan (lihat muatSegarReqRef) — jangan naikkan
+    // listReqRef di bawah muatan yang sedang ditunggu operator.
+    if (silent && (muatSegarReqRef.current !== null || muatLebihReqRef.current !== null)) return;
     // Muatan segar eksplisit membatalkan debounce yang masih menunggu —
     // kata kuncinya sudah (atau sedang) dimuat oleh panggilan ini.
     if (!cursor && !silent && debounceRef.current) {
@@ -141,8 +156,13 @@ export const Requests: React.FC = () => {
     }
     const reqId = ++listReqRef.current;
     if (!silent) {
-      if (cursor) setIsLoadingMore(true);
-      else setIsLoading(true);
+      if (cursor) {
+        muatLebihReqRef.current = reqId;
+        setIsLoadingMore(true);
+      } else {
+        muatSegarReqRef.current = reqId;
+        setIsLoading(true);
+      }
     }
     try {
       const params: Record<string, string | number> = { limit: 25 };
@@ -196,10 +216,16 @@ export const Requests: React.FC = () => {
       if (listReqRef.current !== reqId) return;
       setLoadError(err instanceof Error ? err.message : String(err));
     } finally {
-      if (listReqRef.current === reqId && !silent) {
-        setIsLoading(false);
+      // PR #140: pemilik muat-lebih selalu mereset penandanya,
+      // walau responsnya sudah basi (disusul muatan segar) —
+      // tanpa ini isLoadingMore bisa terkunci true. Penanda
+      // isLoading hanya dimatikan muatan non-senyap terkini.
+      if (muatLebihReqRef.current === reqId) {
+        muatLebihReqRef.current = null;
         setIsLoadingMore(false);
       }
+      if (muatSegarReqRef.current === reqId) muatSegarReqRef.current = null;
+      if (listReqRef.current === reqId && !silent) setIsLoading(false);
     }
   };
 
