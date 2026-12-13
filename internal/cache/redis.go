@@ -103,9 +103,13 @@ type Redis struct {
 
 // Connect membuka pool koneksi ke Redis lalu memverifikasinya dengan PING bertimeout.
 //
-// Yang dikembalikan sudah siap pakai: kalau fungsi ini mengembalikan nil error, Redis
-// terbukti menjawab. Kalau gagal, pool sudah ditutup kembali sehingga tidak ada goroutine
-// atau socket yang tertinggal.
+// PING yang gagal TIDAK menggagalkan start (B-1898): runtime memang dirancang
+// degraded tanpa Redis (limiter fail-open, checker kesehatan non-kritis),
+// jadi cold-start yang fatal hanya menukar penurunan mutu sesaat menjadi
+// gateway yang tidak menyala sama sekali. Klien tetap dikembalikan —
+// go-redis menyambung ulang sendiri begitu Redis hidup — dan kegagalannya
+// dicatat sebagai peringatan. Yang tetap fatal hanyalah konfigurasi yang
+// tidak sah (DSN kosong/rusak): itu kesalahan operator, bukan outage.
 //
 // Tidak ada pesan errornya yang memuat DSN atau password — lihat safeErrorf.
 func Connect(ctx context.Context, cfg *config.Config, logger *slog.Logger) (*Redis, error) {
@@ -142,10 +146,12 @@ func Connect(ctx context.Context, cfg *config.Config, logger *slog.Logger) (*Red
 	pingCtx, cancel := context.WithTimeout(ctx, connectPingTimeout)
 	defer cancel()
 	if err := client.Ping(pingCtx).Err(); err != nil {
-		// NewClient sudah menyalakan goroutine pemelihara pool; tanpa Close di sini
-		// setiap kegagalan start akan menetes.
-		_ = client.Close()
-		return nil, safeErrorf(err, secrets, "cache: redis di %s tidak menjawab PING", opt.Addr)
+		logger.LogAttrs(ctx, slog.LevelWarn,
+			"redis tidak menjawab PING saat start; gateway jalan degraded dan menyambung ulang otomatis",
+			slog.String("addr", opt.Addr),
+			slog.String("error", safeErrorf(err, secrets, "PING gagal").Error()),
+		)
+		return &Redis{client: client}, nil
 	}
 
 	// opt.Addr aman di-log: ia hasil parsing terstruktur dan hanya memuat host:port

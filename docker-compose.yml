@@ -39,6 +39,10 @@ services:
         BUILT_AT: ${BUILT_AT:-unknown}
     container_name: routex-core
     restart: unless-stopped
+    # B-1898: shutdown anggun worst-case 55 detik (drain server 25s +
+    # 3 tahap penutupan masing-masing 10s) — bawaan Docker 10s membunuh
+    # proses di tengah pengurasan antrean pemakaian.
+    stop_grace_period: 60s
     environment:
       - APP_ENV=production
       - PORT=8080

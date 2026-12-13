@@ -126,6 +126,18 @@ Untuk stack Docker Compose, bawaannya adalah subnet compose terpaku
 172.30.0.0/16 (lihat deploy/caddy/Caddyfile: keepalive 90s +
 flush_interval -1 + header keamanan).
 
+Di belakang Cloudflare (proxy oranye), IP klien asli hanya benar bila
+rantai kepercayaannya utuh: Cloudflare meneruskan IP pengunjung lewat
+X-Forwarded-For ke Caddy, dan Caddy meneruskannya ke gateway. Gateway
+hanya percaya X-Forwarded-For dari alamat di TRUSTED_PROXIES — jadi
+TRUSTED_PROXIES cukup memuat Caddy (pola di atas), BUKAN rentang IP edge
+Cloudflare: menambahkan rentang Cloudflare berarti siapa pun yang bisa
+menghubungi gateway langsung dapat memalsukan IP-nya. Syaratnya, origin
+tidak boleh bisa dihubungi selain lewat Cloudflare+Caddy (firewall hanya
+mengizinkan 80/443 dari rentang Cloudflare, atau tunnel) — bila origin
+terbuka langsung, penyerang melewati Cloudflare dan X-Forwarded-For dari
+Caddy tetap dipercaya apa adanya.
+
 ## 5. Setelah deploy pertama
 
   1. Login ke konsol dengan email/password dari `INITIAL_ADMIN_*` yang

@@ -47,11 +47,23 @@ func (h *Handlers) getBackupStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// B-1899: hitungan yang gagal dibaca adalah error, bukan nol —
+	// UI menampilkan 0 seolah database kosong.
 	var modelsCount, providersCount, rulesCount, apiKeysCount int
-	_ = h.pool.QueryRow(ctx, `SELECT count(*) FROM models`).Scan(&modelsCount)
-	_ = h.pool.QueryRow(ctx, `SELECT count(*) FROM providers`).Scan(&providersCount)
-	_ = h.pool.QueryRow(ctx, `SELECT count(*) FROM routing_rules`).Scan(&rulesCount)
-	_ = h.pool.QueryRow(ctx, `SELECT count(*) FROM api_keys`).Scan(&apiKeysCount)
+	for _, hitung := range []struct {
+		tabel string
+		ke    *int
+	}{
+		{"models", &modelsCount},
+		{"providers", &providersCount},
+		{"routing_rules", &rulesCount},
+		{"api_keys", &apiKeysCount},
+	} {
+		if err := h.pool.QueryRow(ctx, `SELECT count(*) FROM `+hitung.tabel).Scan(hitung.ke); err != nil {
+			mapRepoError(w, r, err, "status database")
+			return
+		}
+	}
 
 	status := BackupStatusDTO{
 		DatabaseName:      dbName,
@@ -216,21 +228,33 @@ func (h *Handlers) exportDatabaseSQL(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// B-1899: kegagalan menyalin ke klien (terputus di tengah) TIDAK
+	// dicatat sebagai ekspor sukses — audit hanya untuk berkas utuh.
+	var salinErr error
 	if format == "sql" {
 		fileName := fmt.Sprintf("routex_backup_%s.sql", timestamp)
 		w.Header().Set("Content-Type", "application/sql; charset=utf-8")
 		w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", fileName))
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Content-Length", fmt.Sprintf("%d", info.Size()))
-		_, _ = io.Copy(w, tmp)
+		_, salinErr = io.Copy(w, tmp)
 	} else {
 		fileName := fmt.Sprintf("routex_backup_%s.sql.gz", timestamp)
 		w.Header().Set("Content-Type", "application/gzip")
 		w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", fileName))
 		w.Header().Set("Cache-Control", "no-store")
 		gw := gzip.NewWriter(w)
-		_, _ = io.Copy(gw, tmp)
-		_ = gw.Close()
+		_, salinErr = io.Copy(gw, tmp)
+		if tutupErr := gw.Close(); salinErr == nil {
+			salinErr = tutupErr
+		}
+	}
+	if salinErr != nil {
+		h.logger.WarnContext(ctx, "ekspor database terpotong sebelum selesai",
+			slog.String("format", format), slog.Any("err", salinErr))
+		h.writeAudit(ctx, r, "export_failed", "database_backup", "all",
+			map[string]any{"format": format, "error": salinErr.Error()})
+		return
 	}
 
 	h.writeAudit(ctx, r, "export", "database_backup", "all", map[string]any{"format": format})

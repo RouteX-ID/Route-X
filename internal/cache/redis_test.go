@@ -169,8 +169,6 @@ func TestConnectMenolakDSNTidakValid(t *testing.T) {
 		{"opsi query tak dikenal", "redis://user:" + passwordUji + "@127.0.0.1:6379/0?opsi_ngawur=1"},
 		{"durasi query tidak sah", "redis://user:" + passwordUji + "@127.0.0.1:6379/0?dial_timeout=besok"},
 
-		// DSN sah tapi tidak ada yang menjawab: kegagalan pindah ke tahap PING.
-		{"redis tidak menjawab", "redis://user:" + passwordUji + "@127.0.0.1:1/0"},
 	}
 
 	for _, tc := range tests {
@@ -193,6 +191,23 @@ func TestConnectMenolakDSNTidakValid(t *testing.T) {
 				t.Fatalf("pesan error tidak menyebut sumber masalah: %q", err.Error())
 			}
 		})
+	}
+}
+
+// TestConnectDegradedTidakMembocorkanDSN (B-1898): Redis tidak menjawab
+// kini degraded, dan peringatan start-nya tetap tidak memuat DSN/password.
+func TestConnectDegradedTidakMembocorkanDSN(t *testing.T) {
+	logger, logBuf := loggerUji()
+	dsn := "redis://user:" + passwordUji + "@127.0.0.1:1/0"
+	cfg := &config.Config{AppEnv: config.EnvDevelopment, RedisURL: security.Secret(dsn)}
+	r, err := Connect(context.Background(), cfg, logger)
+	if err != nil {
+		t.Fatalf("Connect gagal padahal harus degraded: %v", err)
+	}
+	t.Cleanup(func() { _ = r.Close() })
+	assertTidakBocor(t, "log", logBuf.String(), passwordUji, dsn)
+	if !strings.Contains(logBuf.String(), "degraded") {
+		t.Fatalf("peringatan degraded tidak tercatat: %q", logBuf.String())
 	}
 }
 
@@ -241,14 +256,10 @@ func TestConnectMenolakKonfigurasiKosong(t *testing.T) {
 	})
 }
 
-// TestConnectMenutupPoolSaatPingGagal menjaga agar kegagalan start tidak meninggalkan
-// koneksi menggantung. Proses yang gagal start biasanya dicoba ulang oleh supervisor, dan
-// kebocoran semacam ini menumpuk setiap percobaan sampai Redis menolak klien baru.
-//
-// Hanya PING yang dibuat gagal, bukan seluruh perintah: dengan begitu dial dan handshake
-// tetap berhasil dan pool benar-benar terisi, sehingga yang diuji adalah pembereskan pool
-// yang sudah jadi — bukan pool yang gagal terbentuk sejak awal.
-func TestConnectMenutupPoolSaatPingGagal(t *testing.T) {
+// TestConnectDegradedSaatPingGagal (B-1898): PING gagal saat start tidak
+// menggagalkan Connect — gateway jalan degraded seperti runtime-nya, dan
+// klien yang dikembalikan hidup (menyambung ulang sendiri).
+func TestConnectDegradedSaatPingGagal(t *testing.T) {
 	mr := miniredis.RunT(t)
 	mr.Server().SetPreHook(func(c *server.Peer, cmd string, args ...string) bool {
 		if !strings.EqualFold(cmd, "PING") {
@@ -265,20 +276,21 @@ func TestConnectMenutupPoolSaatPingGagal(t *testing.T) {
 	logger, _ := loggerUji()
 
 	r, err := Connect(context.Background(), cfg, logger)
-	if err == nil {
-		_ = r.Close()
-		t.Fatal("Connect berhasil padahal PING dibalas error")
+	if err != nil {
+		t.Fatalf("Connect gagal padahal harus degraded: %v", err)
 	}
+	if r == nil || r.Client() == nil {
+		t.Fatal("Connect degraded mengembalikan klien nil")
+	}
+	t.Cleanup(func() { _ = r.Close() })
 	if mr.TotalConnectionCount() == 0 {
 		t.Fatal("tidak ada koneksi yang pernah dibuat, test tidak menguji apa yang dimaksud")
 	}
-
-	// Penutupan socket terlihat di sisi server secara asinkron.
-	tungguSampai(t, 5*time.Second, "koneksi ke redis masih terbuka setelah Connect gagal",
-		func() bool { return mr.CurrentConnectionCount() == 0 })
 }
 
-func TestConnectMenghormatiDeadlineContext(t *testing.T) {
+// TestConnectDegradedRedisMati (B-1898): Redis mati total saat start juga
+// degraded, dan Connect tetap menghormati deadline context pemanggil.
+func TestConnectDegradedRedisMati(t *testing.T) {
 	mr := miniredis.RunT(t)
 	addr := mr.Addr()
 	mr.Close()
@@ -290,10 +302,11 @@ func TestConnectMenghormatiDeadlineContext(t *testing.T) {
 	logger, _ := loggerUji()
 
 	mulai := time.Now()
-	if _, err := Connect(ctx, cfg, logger); err == nil {
-		t.Fatal("Connect berhasil padahal redis mati")
+	r, err := Connect(ctx, cfg, logger)
+	if err != nil {
+		t.Fatalf("Connect gagal padahal harus degraded: %v", err)
 	}
-	// Tanpa penghormatan deadline, retry bawaan akan memakan waktu jauh lebih lama.
+	t.Cleanup(func() { _ = r.Close() })
 	if elapsed := time.Since(mulai); elapsed > connectPingTimeout {
 		t.Fatalf("Connect mengabaikan deadline context: butuh %s", elapsed)
 	}

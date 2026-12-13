@@ -73,6 +73,17 @@ RELEASE_TAG="v1.8.0"
 INSTALL_DIR="/opt/routex"
 SRC_DIR=""
 
+# B-1898: biner lama dicadangkan ke ai-gateway.bak SEBELUM pertukaran
+# atomik, supaya kegagalan healthz sesudah upgrade bisa di-rollback ke
+# biner sebelumnya — bukan meninggalkan layanan dengan biner baru yang
+# gagal. Dipanggil tepat sebelum setiap mv pertukaran (3 jalur pasang).
+cadangkan_biner_lama() {
+    if [ -f "$INSTALL_DIR/ai-gateway" ]; then
+        cp -pf "$INSTALL_DIR/ai-gateway" "$INSTALL_DIR/ai-gateway.bak"
+        echo "   Biner lama dicadangkan ke $INSTALL_DIR/ai-gateway.bak (rollback bila healthz gagal)."
+    fi
+}
+
 if [ -f "./go.mod" ] && grep -q "github.com/NexGen-X/Route-X" "./go.mod" 2>/dev/null; then
     SRC_DIR="$(pwd)"
 elif [ -f "$(dirname "$0")/go.mod" ] && grep -q "github.com/NexGen-X/Route-X" "$(dirname "$0")/go.mod" 2>/dev/null; then
@@ -379,6 +390,7 @@ if [ -f "$SRC_DIR/bin/ai-gateway" ]; then
         rm -rf "$STAGE_DIR"
         exit 1
     fi
+    cadangkan_biner_lama
     mv -f "$STAGE_DIR/ai-gateway" "$INSTALL_DIR/ai-gateway"
     rmdir "$STAGE_DIR"
     INSTALLED_FROM_RELEASE=1
@@ -509,7 +521,8 @@ else
                     echo "   Catatan: versi biner terpasang/staged tidak terbaca sebagai semver — pemeriksaan downgrade dilewati."
                 fi
             fi
-            mv -f "$STAGE_DIR/ai-gateway" "$INSTALL_DIR/ai-gateway"
+            cadangkan_biner_lama
+    mv -f "$STAGE_DIR/ai-gateway" "$INSTALL_DIR/ai-gateway"
             rmdir "$STAGE_DIR"
             rm -rf "$UNDUH_DIR"
             echo "   Biner Route-X ${RELEASE_TAG} (${ARCH}) berhasil dipasang (bebas kompilasi)!"
@@ -660,6 +673,7 @@ if [ "$INSTALLED_FROM_RELEASE" -eq 0 ]; then
         rm -rf "$STAGE_DIR"
         exit 1
     fi
+    cadangkan_biner_lama
     mv -f "$STAGE_DIR/ai-gateway" "$INSTALL_DIR/ai-gateway"
     rmdir "$STAGE_DIR"
 fi
@@ -835,6 +849,19 @@ for _try in $(seq 1 30); do
 done
 if [ "$SEHAT" -ne 1 ]; then
     echo "❌ Gateway tidak menjawab /healthz sesudah ±60 detik — instalasi TIDAK dinyatakan berhasil." >&2
+    # B-1898: rollback ke biner sebelumnya bila ada cadangannya.
+    if [ -f "$INSTALL_DIR/ai-gateway.bak" ]; then
+        echo "   Mengembalikan biner sebelumnya dari ai-gateway.bak..." >&2
+        mv -f "$INSTALL_DIR/ai-gateway.bak" "$INSTALL_DIR/ai-gateway"
+        systemctl restart routex || true
+        for _try in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8080/healthz >/dev/null 2>&1; then
+                echo "   Rollback berhasil: biner sebelumnya sehat kembali." >&2
+                break
+            fi
+            sleep 2
+        done
+    fi
     echo "   Periksa: journalctl -u routex -n 100 --no-pager" >&2
     exit 1
 fi

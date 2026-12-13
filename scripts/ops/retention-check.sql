@@ -15,7 +15,7 @@ select
 -- 2. Daftar partisi bulanan beserta ukurannya, tertua dulu.
 -- Format nama partisi: <induk>_YYYYMM (lihat internal/worker/retention.go dropOldPartitions).
 select
-  p.relname as partisi,
+  c.relname as partisi,
   pg_size_pretty(pg_total_relation_size(c.oid)) as ukuran
 from pg_inherits i
 join pg_class c on c.oid = i.inhrelid

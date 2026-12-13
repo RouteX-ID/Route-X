@@ -50,6 +50,7 @@ import (
 	"github.com/NexGen-X/Route-X/internal/providers/anthropic"
 	"github.com/NexGen-X/Route-X/internal/providers/google"
 	"github.com/NexGen-X/Route-X/internal/providers/openai"
+	"github.com/NexGen-X/Route-X/internal/safego"
 	"github.com/NexGen-X/Route-X/internal/security"
 )
 
@@ -860,13 +861,13 @@ func (p *penandaPemakaian) tandai(id string, logger *slog.Logger) {
 	p.akhir[id] = now
 	p.mu.Unlock()
 
-	go func() {
+	safego.Jalankan(logger, "factory-mark-used", func() {
 		ctx, batal := context.WithTimeout(context.Background(), batasTandaiPemakaian)
 		defer batal()
 		if err := p.marker.MarkUsed(ctx, id); err != nil {
 			logger.WarnContext(ctx, "pemakaian kredensial provider gagal dicatat", "error", err)
 		}
-	}()
+	})
 }
 
 // BisaDilayani melaporkan apakah kandidat rute ini benar-benar bisa
