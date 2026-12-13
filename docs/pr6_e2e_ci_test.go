@@ -113,7 +113,7 @@ func TestPR6DeployDomainPersistenB1890(t *testing.T) {
 	// Deploy ulang tanpa env DOMAIN: host diturunkan dari PUBLIC_URL
 	// tersimpan, disimpan sebagai DOMAIN, dan probe menembak host itu.
 	keluar, envAkhir, err := jalankanDeploy(t,
-		"PUBLIC_URL=https://gw.example.com\nINITIAL_ADMIN_PASSWORD=rahasia-uji\n")
+		"PUBLIC_URL=https://gw.example.com\nINITIAL_ADMIN_PASSWORD=GANTI_uji\n")
 	if err != nil {
 		t.Fatalf("deploy ulang gagal: %v\n%s", err, keluar)
 	}
@@ -139,6 +139,65 @@ func TestPR6DeployDomainPersistenB1890(t *testing.T) {
 	if !strings.Contains(envAkhir, "DOMAIN=baru.example.com") ||
 		!strings.Contains(envAkhir, "PUBLIC_URL=https://baru.example.com") {
 		t.Errorf(".env baru tidak menyimpan DOMAIN/PUBLIC_URL selaras:\n%s", envAkhir)
+	}
+
+	// Split-brain: DOMAIN tersimpan != host PUBLIC_URL tersimpan tanpa
+	// DOMAIN eksplisit gagal cepat sebelum build (Caddy host lama vs
+	// gateway host baru tidak boleh dinyatakan sehat).
+	keluar, _, err = jalankanDeploy(t,
+		"DOMAIN=old.example.com\nPUBLIC_URL=https://new.example.com\n")
+	if err == nil {
+		t.Fatalf("split-brain DOMAIN/PUBLIC_URL diterima:\n%s", keluar)
+	}
+	if strings.Contains(keluar, "compose build") {
+		t.Errorf("build tetap jalan sesudah split-brain:\n%s", keluar)
+	}
+	if !strings.Contains(keluar, "old.example.com") || !strings.Contains(keluar, "new.example.com") {
+		t.Errorf("pesan split-brain tidak menyebut kedua host:\n%s", keluar)
+	}
+	// Pindah domain eksplisit tetap sah dan menyelaraskan keduanya.
+	keluar, envAkhir, err = jalankanDeploy(t,
+		"DOMAIN=old.example.com\nPUBLIC_URL=https://old.example.com\n",
+		"DOMAIN=new.example.com")
+	if err != nil {
+		t.Fatalf("pindah domain eksplisit gagal: %v\n%s", err, keluar)
+	}
+	if !strings.Contains(envAkhir, "DOMAIN=new.example.com") ||
+		!strings.Contains(envAkhir, "PUBLIC_URL=https://new.example.com") {
+		t.Errorf("pindah domain tidak menyelaraskan .env:\n%s", envAkhir)
+	}
+
+	// .env tanpa newline penutup: kunci DOMAIN baru tidak menempel dan
+	// mengorupsi nilai baris terakhir.
+	keluar, envAkhir, err = jalankanDeploy(t,
+		"PUBLIC_URL=https://gw.example.com\nPOSTGRES_PASSWORD=GANTI_uji")
+	if err != nil {
+		t.Fatalf("deploy .env tanpa newline gagal: %v\n%s", err, keluar)
+	}
+	if !strings.Contains(envAkhir, "POSTGRES_PASSWORD=GANTI_uji\nDOMAIN=gw.example.com\n") {
+		t.Errorf(".env tanpa newline terkorupsi:\n%q", envAkhir)
+	}
+
+	// Nilai berkutip gaya Compose dan akhiran CRLF diterima selaras
+	// parser compose.
+	for nama, envAwal := range map[string]string{
+		"kutip ganda":   "PUBLIC_URL=\"https://gw.example.com\"\n",
+		"kutip tunggal": "PUBLIC_URL='https://gw.example.com'\n",
+		"domain kutip":  "DOMAIN=\"gw.example.com\"\nPUBLIC_URL=https://gw.example.com\n",
+		"crlf":          "PUBLIC_URL=https://gw.example.com\r\n",
+		"komentar":      "PUBLIC_URL=https://gw.example.com # host utama\n",
+	} {
+		keluar, envAkhir, err = jalankanDeploy(t, envAwal)
+		if err != nil {
+			t.Errorf("%s: deploy gagal: %v\n%s", nama, err, keluar)
+			continue
+		}
+		if !strings.Contains(keluar, "DOCKER DOMAIN=gw.example.com compose build") {
+			t.Errorf("%s: DOMAIN efektif bukan gw.example.com:\n%s", nama, keluar)
+		}
+		if !strings.Contains(envAkhir, "DOMAIN=gw.example.com") {
+			t.Errorf("%s: .env akhir tanpa DOMAIN tersimpan:\n%s", nama, envAkhir)
+		}
 	}
 
 	// DOMAIN tidak sah (memuat skema) gagal cepat sebelum build.

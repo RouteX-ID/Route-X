@@ -57,10 +57,29 @@ detect_host() {
     printf '%s' "$host"
 }
 
-# env_get membaca nilai terakhir KEY dari .env (kosong bila tidak ada).
+# env_get membaca nilai terakhir KEY dari .env (kosong bila tidak ada),
+# selaras parser Docker Compose: akhiran CRLF dibuang, spasi tepi
+# dipangkas, pasangan kutip luar "..." / '...' yang serasi dikupas, dan
+# komentar inline pada nilai tanpa kutip dibuang. Tanpa ini .env valid
+# gaya Compose (PUBLIC_URL="https://...") ditolak sebagai DOMAIN tidak
+# sah padahal compose menerimanya.
 env_get() {
     if [ -f .env ]; then
-        grep "^$1=" .env 2>/dev/null | tail -n 1 | cut -d= -f2-
+        _nilai="$(grep "^$1=" .env 2>/dev/null | tail -n 1 | cut -d= -f2-)"
+        _nilai="${_nilai%$'\r'}"
+        # Pangkas spasi/tab tepi.
+        _nilai="${_nilai#"${_nilai%%[![:space:]]*}"}"
+        _nilai="${_nilai%"${_nilai##*[![:space:]]}"}"
+        case "$_nilai" in
+            \"*\") _nilai="${_nilai#\"}"; _nilai="${_nilai%\"}" ;;
+            \'*\') _nilai="${_nilai#\'}"; _nilai="${_nilai%\'}" ;;
+            *)
+                # Komentar inline nilai tanpa kutip: " #..." dibuang.
+                _nilai="${_nilai%%[[:space:]]#*}"
+                _nilai="${_nilai%"${_nilai##*[![:space:]]}"}"
+                ;;
+        esac
+        printf '%s' "$_nilai"
     fi
 }
 
@@ -69,6 +88,11 @@ set_env() {
     if grep -q "^$1=" .env 2>/dev/null; then
         sed -i "s|^$1=.*|$1=$2|" .env
     else
+        # .env tanpa newline penutup: tambahkan pemisah baris dulu agar
+        # kunci baru tidak menempel dan mengorupsi nilai baris terakhir.
+        if [ -s .env ] && [ -n "$(tail -c 1 .env)" ]; then
+            printf '\n' >> .env
+        fi
         printf '%s=%s\n' "$1" "$2" >> .env
     fi
     chmod 600 .env
@@ -97,6 +121,18 @@ HOST_PUBLIC_URL="${PUBLIC_URL_TERSIMPAN#https://}"
 HOST_PUBLIC_URL="${HOST_PUBLIC_URL#http://}"
 HOST_PUBLIC_URL="${HOST_PUBLIC_URL%%/*}"
 HOST_PUBLIC_URL="${HOST_PUBLIC_URL%%:*}"
+# Split-brain: tanpa DOMAIN eksplisit, DOMAIN tersimpan (Caddy) dan host
+# PUBLIC_URL tersimpan (gateway: CSRF/cookie/OAuth) wajib sama. Bila
+# operator hanya mengubah PUBLIC_URL di .env, memilih salah satu diam-
+# diam membuat Caddy melayani host lama sementara gateway memakai host
+# baru dan probe menyatakan sehat di host yang salah — berhenti lebih
+# awal, sebelum build/teardown, dan minta penyelarasan eksplisit.
+if [ -z "$DOMAIN_EKSPLISIT" ] && [ -n "$DOMAIN_DARI_ENV" ] && [ -n "$HOST_PUBLIC_URL" ] \
+    && [ "$DOMAIN_DARI_ENV" != "$HOST_PUBLIC_URL" ]; then
+    echo "❌ DOMAIN tersimpan ('${DOMAIN_DARI_ENV}') berbeda dari host PUBLIC_URL tersimpan ('${HOST_PUBLIC_URL}') di .env." >&2
+    echo "   Selaraskan keduanya di .env, atau jalankan ulang dengan DOMAIN=<host-baru> untuk pindah domain." >&2
+    exit 1
+fi
 DOMAIN="${DOMAIN_EKSPLISIT:-${DOMAIN_DARI_ENV:-$HOST_PUBLIC_URL}}"
 if [ -z "$DOMAIN" ]; then
     DOMAIN="$(detect_host)"
