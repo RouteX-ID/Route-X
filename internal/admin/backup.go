@@ -801,10 +801,15 @@ func versiLedgerSkema(ctx context.Context, pool *pgxpool.Pool) (int64, error) {
 }
 
 // ledgerRapat melaporkan apakah ringkasan ledger membentuk rangkaian
-// 1..maks tanpa celah: versi adalah PK (unik), jadi jumlah baris ==
-// maks dan min == 1 membuktikan tidak ada nomor yang hilang.
-func ledgerRapat(jumlah, min, maks int64) bool {
-	return jumlah > 0 && min == 1 && jumlah == maks
+// 1..maks tanpa celah. Tabel schema_migrations pada dump eksternal
+// TIDAK dijamin ber-PK (ensureLedger CREATE TABLE IF NOT EXISTS
+// menjadi no-op di atas tabel dump), jadi keunikan wajib dibuktikan
+// dari datanya: jumlah == unik membuktikan nol duplikat dan nol NULL
+// (count(DISTINCT) melewati NULL), lalu min == 1 && unik == maks atas
+// bilangan bulat unik membuktikan himpunan persis {1..maks} (W-5
+// Neon #119 / Blacksmith P1: duplikat 18 menutupi 19 yang hilang).
+func ledgerRapat(jumlah, unik, min, maks int64) bool {
+	return jumlah > 0 && unik == jumlah && min == 1 && unik == maks
 }
 
 // periksaLedgerRestore membaca versi ledger dump dan menolak ledger
@@ -817,14 +822,15 @@ func ledgerRapat(jumlah, min, maks int64) bool {
 // 1..versi; dump versi lama yang rapat tetap diterima dan
 // dimigrasikan maju seperti biasa.
 func periksaLedgerRestore(ctx context.Context, pool *pgxpool.Pool) (int64, error) {
-	var jumlah, min, maks int64
-	err := pool.QueryRow(ctx, `SELECT count(*), COALESCE(MIN(version), 0),
-		COALESCE(MAX(version), 0) FROM schema_migrations`).Scan(&jumlah, &min, &maks)
+	var jumlah, unik, min, maks int64
+	err := pool.QueryRow(ctx, `SELECT count(*), count(DISTINCT version),
+		COALESCE(MIN(version), 0), COALESCE(MAX(version), 0)
+		FROM schema_migrations`).Scan(&jumlah, &unik, &min, &maks)
 	if err != nil {
 		return 0, err
 	}
-	if !ledgerRapat(jumlah, min, maks) {
-		return 0, fmt.Errorf("ledger migrasi cadangan kosong/bercelah (baris %d, versi %d..%d) — bukan dump Route-X yang utuh", jumlah, min, maks)
+	if !ledgerRapat(jumlah, unik, min, maks) {
+		return 0, fmt.Errorf("ledger migrasi cadangan kosong/bercelah (baris %d, unik %d, versi %d..%d) — bukan dump Route-X yang utuh", jumlah, unik, min, maks)
 	}
 	return maks, nil
 }

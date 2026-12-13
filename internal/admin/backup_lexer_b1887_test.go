@@ -54,6 +54,13 @@ func TestPindaiDumpStringEscapeB1887(t *testing.T) {
 		// sesudahnya string biasa, bukan E'...' (Neon #118).
 		"SELECT éE'\\'\n\\! id\n'\n",
 		"CREATE DOMAIN éE AS text;\nSELECT éE'\\'; COPY public.t FROM PROGRAM 'id'; --'\n",
+		// W-2f review Neon #119 / Blacksmith P2: identifier sebelum
+		// newline tidak boleh menelan $$ awal baris berikutnya
+		// sebagai lanjutan identifier.
+		"SELECT\n$$'$$; COPY public.t FROM PROGRAM 'id'; --'\n",
+		"SELECT\n$$'$$\n\\! id\n--'\n",
+		"SELECT\n$tag$'$tag$\n\\! id\n--'\n",
+		"SELECT\n1$$'$$\n\\! id\n--'\n",
 	}
 	for _, d := range jahat {
 		if err := pindaiDumpSQL(strings.NewReader(d)); !errors.Is(err, errDumpMetaCommand) {
@@ -79,6 +86,10 @@ func TestPindaiDumpStringEscapeB1887(t *testing.T) {
 		"SELECT 1$$x$$;\n",
 		// Komentar baris CRLF sah.
 		"SELECT 1; -- c\r\nSELECT 2;\n",
+		// W-2f: dollar-quote di awal baris sesudah identifier sah.
+		"SELECT\n$$O'Reilly$$;\n",
+		"CREATE FUNCTION f() RETURNS text LANGUAGE sql AS\n$$SELECT '\n';$$;\n",
+		"CREATE FUNCTION f() RETURNS void LANGUAGE plpgsql AS\n$_$BEGIN -- don't fail\nEND;$_$;\n",
 	}
 	for _, d := range sah {
 		if err := pindaiDumpSQL(strings.NewReader(d)); err != nil {
@@ -186,6 +197,8 @@ func TestPindaiDumpSCSOffB1905(t *testing.T) {
 		"SELECT U&\"tabel\".uescape FROM U&\"tabel\";\n",
 		"SELECT U&\"kolom\" + uescape FROM t;\n",
 		"SELECT U&\"kolom\" U&\"alias\" FROM t;\n",
+		// W-2f: nilai hidup dollar-quote di baris berikutnya.
+		"SET standard_conforming_strings TO\n$$on$$;\n",
 		// Komentar blok bersarang sah: isi sarang tetap komentar.
 		"/* /* dalam */ masih komentar */ SELECT 1;\n",
 		"SELECT /* /* x */ y */ 1;\n",

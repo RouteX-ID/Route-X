@@ -382,6 +382,11 @@ func (p *pemindaiDump) langkah(b byte) error {
 
 	// Keadaan normal.
 	if b == '\n' {
+		// Newline mengakhiri identifier: tanpa reset ini, $$ di
+		// awal baris berikutnya tertelan sebagai lanjutan
+		// identifier baris sebelumnya dan tidak membuka
+		// dollar-quote (W-2f Neon #119 / Blacksmith P2).
+		p.identBerjalan = false
 		p.awalBaris = true
 		// bytePrev wajib diperbarui (THEN\nE'...' — #112).
 		p.bytePrev2, p.bytePrev = p.bytePrev, b

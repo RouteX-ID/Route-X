@@ -174,23 +174,79 @@ INSERT INTO public.penanda VALUES ('dump-rusak');
 
 // Blacksmith P1 PR #110: ledger restore wajib rapat 1..versi; celah
 // (mis. 0033 tanpa 0019) atau kosong ditolak sebelum Migrate memutar
-// ulang migrasi lama menimpa yang baru.
+// ulang migrasi lama menimpa yang baru. W-5 Neon #119: tabel dump
+// tanpa PK bisa menutupi celah dengan duplikat/NULL — unik wajib
+// sama dengan jumlah baris.
 func TestB1897LedgerRestoreRapat(t *testing.T) {
 	for _, k := range []struct {
-		jumlah, min, maks int64
-		mau               bool
+		jumlah, unik, min, maks int64
+		mau                     bool
 	}{
-		{33, 1, 33, true},
-		{1, 1, 1, true},
-		{20, 1, 20, true},  // dump versi lama rapat: sah, migrasi maju
-		{32, 1, 33, false}, // celah di tengah (0019 hilang)
-		{1, 33, 33, false}, // ledger palsu satu baris terkini
-		{0, 0, 0, false},   // kosong
-		{33, 0, 33, false}, // versi 0 bukan migrasi sah
-		{34, 1, 33, false}, // baris melebihi rentang
+		{33, 33, 1, 33, true},
+		{1, 1, 1, 1, true},
+		{20, 20, 1, 20, true},  // dump versi lama rapat: sah, migrasi maju
+		{32, 32, 1, 33, false}, // celah di tengah (0019 hilang)
+		{1, 1, 33, 33, false},  // ledger palsu satu baris terkini
+		{0, 0, 0, 0, false},    // kosong
+		{33, 33, 0, 33, false}, // versi 0 bukan migrasi sah
+		{34, 34, 1, 33, false}, // baris melebihi rentang
+		{33, 32, 1, 33, false}, // duplikat 18 menutupi 19 hilang (tanpa PK)
+		{33, 32, 1, 33, false}, // NULL menutupi 19 hilang (count DISTINCT abaikan NULL)
+		{34, 33, 1, 33, false}, // duplikat di atas ledger rapat
 	} {
-		if got := ledgerRapat(k.jumlah, k.min, k.maks); got != k.mau {
-			t.Fatalf("ledgerRapat(%d,%d,%d) = %v, mau %v", k.jumlah, k.min, k.maks, got, k.mau)
+		if got := ledgerRapat(k.jumlah, k.unik, k.min, k.maks); got != k.mau {
+			t.Fatalf("ledgerRapat(%d,%d,%d,%d) = %v, mau %v", k.jumlah, k.unik, k.min, k.maks, got, k.mau)
 		}
+	}
+}
+
+// W-5 Neon #119 / Blacksmith P1: dump dengan schema_migrations TANPA
+// primary key yang kehilangan 0019 tetapi menduplikat 0018 (33 baris,
+// rentang 1..33) wajib ditolak di periksaLedgerRestore sebelum
+// Migrate memutar ulang 0019 menimpa fungsi partisi 0033.
+func TestB1897RestoreLedgerDuplikatTanpaPKDitolak(t *testing.T) {
+	env := siapkanLingkunganB104(t)
+	ctx := context.Background()
+	if _, err := env.maint.Exec(ctx, fmt.Sprintf(
+		"ALTER USER %s WITH CREATEDB PASSWORD '%s'", pgxKutipIdent(env.role), kataSandiRoleB104)); err != nil {
+		t.Fatalf("beri CREATEDB: %v", err)
+	}
+	env.tanamPenanda("produksi-utuh")
+
+	terkini, err := database.LatestMigrationVersion()
+	if err != nil {
+		t.Fatalf("versi terkini: %v", err)
+	}
+	var nilai strings.Builder
+	for v := int64(1); v <= terkini; v++ {
+		if v == 19 {
+			continue // celah yang ditutupi duplikat 18 di bawah
+		}
+		fmt.Fprintf(&nilai, "(%d, 'm%d', 'checksum-%d'),", v, v, v)
+	}
+	nilai.WriteString("(18, 'm18-duplikat', 'checksum-18')")
+	dump := fmt.Sprintf(`
+CREATE TABLE public.schema_migrations (
+    version bigint, name text, checksum text,
+    applied_at timestamptz DEFAULT now());
+INSERT INTO public.schema_migrations (version, name, checksum)
+VALUES %s;
+CREATE TABLE public.penanda (isi text);
+INSERT INTO public.penanda VALUES ('dump-duplikat');
+`, nilai.String())
+	berkas := filepath.Join(t.TempDir(), "dump-duplikat.sql")
+	if err := os.WriteFile(berkas, []byte(dump), 0o600); err != nil {
+		t.Fatalf("tulis dump: %v", err)
+	}
+
+	_, err = env.handler.jalankanRestore(ctx, berkas, env.pool.Config().ConnString())
+	if err == nil {
+		t.Fatal("restore ledger duplikat tanpa PK harus ditolak, bukan ditukar")
+	}
+	if !strings.Contains(err.Error(), "ledger") {
+		t.Fatalf("penolakan harus dari pemeriksaan ledger, dapat: %v", err)
+	}
+	if isi := env.isiPenanda(env.namaDB); len(isi) != 1 || isi[0] != "produksi-utuh" {
+		t.Fatalf("produksi berubah sesudah restore ditolak: %v", isi)
 	}
 }
