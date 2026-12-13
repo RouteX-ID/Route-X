@@ -305,7 +305,15 @@ func (p *Provider) buildMessagesRequest(req *providers.ChatRequest, stream bool)
 		return nil, err
 	}
 	body.Tools = tools
-	body.ToolChoice = toolChoiceFor(req.ToolChoice, req.ParallelToolCalls)
+	// Anthropic menolak tool_choice tanpa tools (B-1896) — termasuk objek
+	// auto yang dibuat toolChoiceFor hanya untuk menyampaikan
+	// parallel_tool_calls=false. Tanpa tool yang benar-benar terkirim
+	// (daftar kosong, atau semua tool tersaring buildTools karena jenisnya
+	// tidak punya padanan) tidak ada pilihan yang bisa disampaikan, jadi
+	// field-nya tidak dikirim sama sekali alih-alih menggagalkan permintaan.
+	if len(tools) > 0 {
+		body.ToolChoice = toolChoiceFor(req.ToolChoice, req.ParallelToolCalls)
+	}
 
 	if req.User != "" {
 		// Anthropic membatasi user_id 256 karakter. Nilainya berasal dari klien, jadi

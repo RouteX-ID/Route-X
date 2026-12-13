@@ -497,6 +497,11 @@ func TestToolChoiceDiterjemahkan(t *testing.T) {
 		t.Run(tc.nama, func(t *testing.T) {
 			p, rec := newScriptedServer(t, textResponse)
 			req := simpleRequest()
+			// tool_choice hanya dikirim bersama tools (B-1896); kasus
+			// tanpa tools dikunci terpisah di translate_b1896_test.go.
+			req.Tools = []providers.Tool{
+				{Type: "function", Function: providers.FunctionDef{Name: "cuaca"}},
+			}
 			if tc.raw != "" {
 				req.ToolChoice = json.RawMessage(tc.raw)
 			}

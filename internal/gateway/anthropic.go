@@ -1256,6 +1256,26 @@ func (h *Handlers) AnthropicCountTokens(w http.ResponseWriter, r *http.Request) 
 	})
 }
 
+// inputToolAnthropic menyiapkan field input block tool_use dari Arguments
+// kanonik. Anthropic menuntut objek JSON, sedangkan Arguments upstream bisa
+// kosong, hanya spasi, terpotong di batas token, atau bukan objek sama
+// sekali. Bentuk yang tidak sah diganti objek kosong (B-1896): respons
+// upstream sudah dihasilkan dan pemakaiannya sudah dicatat sebelum titik
+// ini, jadi membiarkan json.RawMessage rusak mencapai encoder mengubah
+// jawaban yang sudah tertagih menjadi 500 tanpa isi. Objek yang sah
+// diteruskan apa adanya agar angka dan urutan kuncinya tidak berubah.
+func inputToolAnthropic(argumen string) (json.RawMessage, bool) {
+	rapi := strings.TrimSpace(argumen)
+	if rapi == "" {
+		return json.RawMessage("{}"), true
+	}
+	var objek map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(rapi), &objek); err != nil || objek == nil {
+		return json.RawMessage("{}"), false
+	}
+	return json.RawMessage(rapi), true
+}
+
 func (h *Handlers) anthropicChatSekali(w http.ResponseWriter, r *http.Request, pr *persiapan, j *jejak) {
 	// Response cache tahap awal (Batch C1) juga melayani permukaan
 	// Anthropic non-streaming, dengan kunci berpermukaan "anthropic":
@@ -1486,9 +1506,14 @@ func (h *Handlers) anthropicChatSekali(w http.ResponseWriter, r *http.Request, p
 			})
 		}
 		for _, tc := range choice.Message.ToolCalls {
-			inputRaw := json.RawMessage(tc.Function.Arguments)
-			if len(inputRaw) == 0 {
-				inputRaw = json.RawMessage("{}")
+			inputRaw, sah := inputToolAnthropic(tc.Function.Arguments)
+			if !sah {
+				// Isi argumen tidak dicatat: ia bisa memuat data
+				// klien. Nama tool dan panjangnya cukup untuk
+				// menelusuri upstream yang menghasilkan bentuk ini.
+				h.logger.WarnContext(r.Context(),
+					"argumen tool upstream bukan objek JSON sah; input diganti objek kosong",
+					"tool", tc.Function.Name, "byte_argumen", len(tc.Function.Arguments))
 			}
 			contentBlocks = append(contentBlocks, anthropicResponseContentBlock{
 				Type:  "tool_use",
@@ -1599,12 +1624,15 @@ func (h *Handlers) anthropicChatSekali(w http.ResponseWriter, r *http.Request, p
 }
 
 // alatAliran adalah catatan satu tool yang sudah dibuka block-nya pada aliran
-// Anthropic: index kanonik yang dilaporkan adapter, ID tool-nya, dan index
-// block keluaran tempat potongannya ditulis.
+// Anthropic: index kanonik yang dilaporkan adapter, ID dan nama tool-nya,
+// index block keluaran tempat potongannya ditulis, dan buffer argumen yang
+// tiba saat block tool ini sudah tidak aktif (B-1896).
 type alatAliran struct {
 	indexKanonik int
 	id           string
+	nama         string
 	indexBlok    int
+	buffer       string
 }
 
 func (h *Handlers) anthropicChatMengalir(w http.ResponseWriter, r *http.Request, pr *persiapan, j *jejak) {
@@ -1722,20 +1750,20 @@ func (h *Handlers) anthropicChatMengalir(w http.ResponseWriter, r *http.Request,
 		alatDibuka []alatAliran
 	)
 
-	// cariAlat menyelesaikan satu potongan tool ke index block keluaran.
-	// false berarti potongan ini membuka tool yang belum dikenal.
+	// cariAlat menyelesaikan satu potongan tool ke posisi catatannya di
+	// alatDibuka. false berarti potongan ini membuka tool yang belum dikenal.
 	cariAlat := func(tc providers.ToolCall) (int, bool) {
 		if tc.ID != "" {
-			for _, a := range alatDibuka {
+			for i, a := range alatDibuka {
 				if a.id == tc.ID {
-					return a.indexBlok, true
+					return i, true
 				}
 			}
 			return 0, false
 		}
 		for i := len(alatDibuka) - 1; i >= 0; i-- {
 			if alatDibuka[i].indexKanonik == tc.Index {
-				return alatDibuka[i].indexBlok, true
+				return i, true
 			}
 		}
 		return 0, false
@@ -1783,6 +1811,55 @@ func (h *Handlers) anthropicChatMengalir(w http.ResponseWriter, r *http.Request,
 		kirimEvent("content_block_stop", muat)
 		blokTerbuka = false
 		tipeBlokSekarang = ""
+	}
+
+	// buangBufferAlat mengirim argumen yang terbuffer untuk tool yang block
+	// asalnya sudah tertutup (B-1896). Urutan interleaved A→B→A tidak bisa
+	// ditulis sebagai delta ke block A lama — protokol Anthropic hanya
+	// mengenal satu block terbuka dan delta wajib menunjuk block itu — jadi
+	// sisa argumen A dibuka sebagai block tool_use baru ber-ID dan nama yang
+	// sama di akhir aliran, sesudah block yang sedang aktif ditutup. false
+	// berarti penulisan ke klien putus.
+	buangBufferAlat := func() bool {
+		for i := range alatDibuka {
+			if alatDibuka[i].buffer == "" {
+				continue
+			}
+			tutupBlok()
+			idx := blokBerikutnya
+			blokBerikutnya++
+			startPayload, _ := json.Marshal(map[string]any{
+				"type":  "content_block_start",
+				"index": idx,
+				"content_block": map[string]any{
+					"type":  "tool_use",
+					"id":    alatDibuka[i].id,
+					"name":  alatDibuka[i].nama,
+					"input": map[string]any{},
+				},
+			})
+			if !kirimEvent("content_block_start", startPayload) {
+				return false
+			}
+			blokTerbuka = true
+			tipeBlokSekarang = "tool_use"
+			indexBlokSekarang = idx
+			deltaPayload, _ := json.Marshal(map[string]any{
+				"type":  "content_block_delta",
+				"index": idx,
+				"delta": map[string]any{
+					"type":         "input_json_delta",
+					"partial_json": alatDibuka[i].buffer,
+				},
+			})
+			alatDibuka[i].buffer = ""
+			if !kirimEvent("content_block_delta", deltaPayload) {
+				return false
+			}
+			j.tandaiTTFT()
+			tutupBlok()
+		}
+		return true
 	}
 
 	// finalisasiPemakaian menerapkan lantai pemakaian dan mencatatnya, tepat
@@ -2075,7 +2152,9 @@ func (h *Handlers) anthropicChatMengalir(w http.ResponseWriter, r *http.Request,
 		// supaya tool yang index kanoniknya bertabrakan tetap menjadi block
 		// sendiri-sendiri (audit3 V-GW-19).
 		for _, tc := range ev.ToolCalls {
-			idx, dikenal := cariAlat(tc)
+			pos, dikenal := cariAlat(tc)
+			var idx int
+			aktif := false
 			if !dikenal {
 				// Tool baru: tutup blok yang sedang terbuka (text atau tool lain)
 				// sebelum membuka blok tool_use di index berikutnya.
@@ -2083,7 +2162,7 @@ func (h *Handlers) anthropicChatMengalir(w http.ResponseWriter, r *http.Request,
 				idx = blokBerikutnya
 				blokBerikutnya++
 				alatDibuka = append(alatDibuka, alatAliran{
-					indexKanonik: tc.Index, id: tc.ID, indexBlok: idx,
+					indexKanonik: tc.Index, id: tc.ID, nama: tc.Function.Name, indexBlok: idx,
 				})
 				indexBlokSekarang = idx
 				blockStartPayload, _ := json.Marshal(map[string]any{
@@ -2101,12 +2180,32 @@ func (h *Handlers) anthropicChatMengalir(w http.ResponseWriter, r *http.Request,
 				}
 				blokTerbuka = true
 				tipeBlokSekarang = "tool_use"
+				aktif = true
+			} else {
+				// Nama/ID bisa baru tiba pada potongan lanjutan; lengkapi
+				// catatan supaya block flush buffer tetap beridentitas sama.
+				if alatDibuka[pos].nama == "" {
+					alatDibuka[pos].nama = tc.Function.Name
+				}
+				if alatDibuka[pos].id == "" {
+					alatDibuka[pos].id = tc.ID
+				}
+				idx = alatDibuka[pos].indexBlok
+				aktif = blokTerbuka && tipeBlokSekarang == "tool_use" && indexBlokSekarang == idx
 			}
 			// Argumen dikirim sebagai delta JSON sebagaimana adanya, tanpa diurai:
 			// model kadang menghasilkan JSON tidak sah yang harus tetap sampai ke
 			// klien utuh (lihat dokumentasi providers.FunctionCall.Arguments).
+			// Pengecualiannya urutan interleaved (B-1896): delta untuk tool
+			// yang block-nya sudah tertutup tidak boleh dipancarkan ke index
+			// lama, jadi ia dibuffer dan dibuang di akhir aliran sebagai
+			// block baru ber-ID sama (buangBufferAlat).
 			if tc.Function.Arguments != "" {
 				byteKonten += int64(len(tc.Function.Arguments))
+				if !aktif {
+					alatDibuka[pos].buffer += tc.Function.Arguments
+					continue
+				}
 				deltaPayload, _ := json.Marshal(map[string]any{
 					"type":  "content_block_delta",
 					"index": idx,
@@ -2121,6 +2220,12 @@ func (h *Handlers) anthropicChatMengalir(w http.ResponseWriter, r *http.Request,
 				j.tandaiTTFT()
 			}
 		}
+	}
+
+	// Sisa argumen tool non-aktif yang terbuffer selama aliran interleaved
+	// dikirim sebelum gerbang respons-kosong dan message_delta penutup.
+	if !buangBufferAlat() {
+		return
 	}
 
 	// B-301: aliran berakhir TANPA konten sama sekali — tidak ada byte
