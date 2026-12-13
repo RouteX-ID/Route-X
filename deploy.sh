@@ -57,48 +57,20 @@ detect_host() {
     printf '%s' "$host"
 }
 
-# env_baca membaca nilai terakhir KEY dari .env ke ENV_NILAI (kosong
-# bila tidak ada; ENV_ADA=1 bila barisnya ada), selaras parser Docker
-# Compose: spasi awal, prefiks export, dan spasi sekitar "=" diterima;
-# akhiran CRLF dibuang, spasi tepi dipangkas, nilai berkutip "..." /
-# '...' dikupas sampai kutip penutupnya (spasi + komentar inline
-# sesudahnya diabaikan), dan komentar inline pada nilai tanpa kutip
-# dibuang. Tanpa ini .env valid gaya Compose
-# (PUBLIC_URL = "https://..." # host) ditolak atau terlewat diam-diam
-# padahal compose menerimanya. ENV_KUTIP mencatat jenis kutip karena
-# compose TIDAK menginterpolasi nilai berkutip tunggal.
-env_baca() {
-    ENV_NILAI=""
-    ENV_ADA=0
-    ENV_KUTIP="polos"
-    if [ -f .env ] && grep -Eq "^[[:space:]]*(export[[:space:]]+)?$1[[:space:]]*=" .env 2>/dev/null; then
-        ENV_ADA=1
-        _nilai="$(grep -E "^[[:space:]]*(export[[:space:]]+)?$1[[:space:]]*=" .env 2>/dev/null | tail -n 1 | cut -d= -f2-)"
-        _nilai="${_nilai%$'\r'}"
-        # Pangkas spasi/tab tepi.
-        _nilai="${_nilai#"${_nilai%%[![:space:]]*}"}"
-        _nilai="${_nilai%"${_nilai##*[![:space:]]}"}"
-        case "$_nilai" in
-            \"*) ENV_KUTIP="ganda"; _nilai="${_nilai#\"}"; _nilai="${_nilai%%\"*}" ;;
-            \'*) ENV_KUTIP="tunggal"; _nilai="${_nilai#\'}"; _nilai="${_nilai%%\'*}" ;;
-            *)
-                # Komentar inline nilai tanpa kutip: " #..." dibuang.
-                _nilai="${_nilai%%[[:space:]]#*}"
-                _nilai="${_nilai%"${_nilai##*[![:space:]]}"}"
-                ;;
-        esac
-        ENV_NILAI="$_nilai"
-    fi
-}
-
-env_get() {
-    env_baca "$1"
-    printf '%s' "$ENV_NILAI"
-}
+# Parser .env satu lintasan berurutan selaras Docker Compose
+# (compose-go/dotenv): baris diproses atas ke bawah, sisi kanan hanya
+# melihat environment proses dan variabel yang sudah didefinisikan
+# baris-baris sebelumnya. Scan seluruh berkas (grep | tail -n 1) +
+# rekursi global menyimpang: DOMAIN=${DOMAIN:-gw.example.com} yang
+# sah di compose membaca baris dirinya sendiri sampai batas rekursi,
+# dan penugasan ulang sesudahnya mengubah nilai baris sebelumnya.
+# Hasil resolusi per baris disimpan di peta ENV_PETA.
+declare -A ENV_PETA=()
+declare -A ENV_PETA_ADA=()
 
 # nilai_var menyelesaikan rujukan variabel gaya Compose ke VAR_NILAI
 # (VAR_ADA=1 bila terdefinisi): environment proses menang atas .env,
-# nilai .env berkutip tunggal literal, sisanya diinterpolasi rekursif.
+# sisanya hanya entri peta dari baris-baris sebelumnya.
 nilai_var() {
     VAR_ADA=0
     VAR_NILAI=""
@@ -107,14 +79,9 @@ nilai_var() {
         VAR_NILAI="${!1}"
         return 0
     fi
-    env_baca "$1"
-    if [ "$ENV_ADA" = "1" ]; then
+    if [ -n "${ENV_PETA_ADA[$1]:-}" ]; then
         VAR_ADA=1
-        if [ "$ENV_KUTIP" = "tunggal" ]; then
-            VAR_NILAI="$ENV_NILAI"
-        else
-            VAR_NILAI="$(interpola "$ENV_NILAI" "$2")"
-        fi
+        VAR_NILAI="${ENV_PETA[$1]}"
     fi
 }
 
@@ -127,7 +94,7 @@ nilai_var() {
 # berhenti (hasil literalnya lalu ditolak validasi host di bawah).
 interpola() {
     local sisa="$1" hasil="" kedalaman="${2:-0}"
-    local isi nama sisa_isi operator argumen tingkat karakter
+    local isi nama sisa_isi operator argumen tingkat karakter tambahan
     if [ "$kedalaman" -gt 10 ]; then
         printf '%s' "$sisa"
         return 0
@@ -195,24 +162,28 @@ interpola() {
                         if [ "$VAR_ADA" = "1" ] && [ -n "$VAR_NILAI" ]; then
                             hasil="${hasil}${VAR_NILAI}"
                         else
-                            hasil="${hasil}$(interpola "$argumen" $((kedalaman + 1)))"
+                            tambahan="$(interpola "$argumen" $((kedalaman + 1)))" || return 1
+                            hasil="${hasil}${tambahan}"
                         fi
                         ;;
                     '-')
                         if [ "$VAR_ADA" = "1" ]; then
                             hasil="${hasil}${VAR_NILAI}"
                         else
-                            hasil="${hasil}$(interpola "$argumen" $((kedalaman + 1)))"
+                            tambahan="$(interpola "$argumen" $((kedalaman + 1)))" || return 1
+                            hasil="${hasil}${tambahan}"
                         fi
                         ;;
                     ':+')
                         if [ "$VAR_ADA" = "1" ] && [ -n "$VAR_NILAI" ]; then
-                            hasil="${hasil}$(interpola "$argumen" $((kedalaman + 1)))"
+                            tambahan="$(interpola "$argumen" $((kedalaman + 1)))" || return 1
+                            hasil="${hasil}${tambahan}"
                         fi
                         ;;
                     '+')
                         if [ "$VAR_ADA" = "1" ]; then
-                            hasil="${hasil}$(interpola "$argumen" $((kedalaman + 1)))"
+                            tambahan="$(interpola "$argumen" $((kedalaman + 1)))" || return 1
+                            hasil="${hasil}${tambahan}"
                         fi
                         ;;
                     ':?')
@@ -253,23 +224,80 @@ interpola() {
     printf '%s' "$hasil"
 }
 
-# env_resolve membaca KEY dari .env lalu menginterpolasinya selaras
-# compose (kutip tunggal tetap literal).
-env_resolve() {
-    env_baca "$1"
-    if [ "$ENV_KUTIP" = "tunggal" ]; then
-        printf '%s' "$ENV_NILAI"
-    else
-        interpola "$ENV_NILAI"
-    fi
+# muat_env mengevaluasi .env satu lintasan berurutan ke ENV_PETA:
+# spasi awal, prefiks export, dan spasi sekitar "=" diterima; akhiran
+# CRLF dibuang, spasi tepi dipangkas, nilai berkutip "..." / '...'
+# dikupas sampai kutip penutupnya (spasi + komentar inline sesudahnya
+# diabaikan), komentar inline nilai tanpa kutip dibuang, dan nilai
+# berkutip tunggal TIDAK diinterpolasi (literal, selaras compose).
+# Kegagalan interpolasi wajib (:?/?) pada DOMAIN/PUBLIC_URL menggagalkan
+# deploy; pada kunci lain nilai dikosongkan di peta (compose sendiri
+# yang akan menolaknya saat up, bukan penjaga DOMAIN ini).
+muat_env() {
+    [ -f .env ] || return 0
+    local baris kunci nilai kutip
+    while IFS= read -r baris || [ -n "$baris" ]; do
+        baris="${baris%$'\r'}"
+        baris="${baris#"${baris%%[![:space:]]*}"}"
+        case "$baris" in
+            ''|'#'*) continue ;;
+            export[[:space:]]*)
+                baris="${baris#export}"
+                baris="${baris#"${baris%%[![:space:]]*}"}"
+                ;;
+        esac
+        if [[ "$baris" =~ ^([A-Za-z_][A-Za-z0-9_]*)[[:space:]]*=(.*)$ ]]; then
+            kunci="${BASH_REMATCH[1]}"
+            nilai="${BASH_REMATCH[2]}"
+        elif [[ "$baris" =~ ^([A-Za-z_][A-Za-z0-9_]*)$ ]]; then
+            # Kunci tanpa "=": nilainya dari environment proses.
+            kunci="${BASH_REMATCH[1]}"
+            ENV_PETA["$kunci"]="${!kunci:-}"
+            ENV_PETA_ADA["$kunci"]=1
+            continue
+        else
+            continue
+        fi
+        nilai="${nilai#"${nilai%%[![:space:]]*}"}"
+        nilai="${nilai%"${nilai##*[![:space:]]}"}"
+        kutip="polos"
+        case "$nilai" in
+            \"*) kutip="ganda"; nilai="${nilai#\"}"; nilai="${nilai%%\" *}"; nilai="${nilai%%\"}" ;;
+            \'*) kutip="tunggal"; nilai="${nilai#\'}"; nilai="${nilai%%\' *}"; nilai="${nilai%%\'}" ;;
+            *)
+                nilai="${nilai%%[[:space:]]#*}"
+                nilai="${nilai%"${nilai##*[![:space:]]}"}"
+                ;;
+        esac
+        if [ "$kutip" != "tunggal" ]; then
+            if ! nilai="$(interpola "$nilai" 2>/dev/null)"; then
+                if [ "$kunci" = "DOMAIN" ] || [ "$kunci" = "PUBLIC_URL" ]; then
+                    echo "❌ Interpolasi .env gagal pada ${kunci}: rujukan variabel wajib tidak terisi." >&2
+                    return 1
+                fi
+                nilai=""
+            fi
+        fi
+        ENV_PETA["$kunci"]="$nilai"
+        ENV_PETA_ADA["$kunci"]=1
+    done < .env
+}
+
+# env_peta_get membaca nilai teresolusi KEY dari peta .env (kosong
+# bila tidak ada).
+env_peta_get() {
+    printf '%s' "${ENV_PETA[$1]:-}"
 }
 
 # set_env menulis/mengganti KEY=nilai di .env dan mengunci izin 600.
-# Pola baris yang sama dengan env_get agar penugasan berspasi/export
+# Pola baris yang sama dengan muat_env agar penugasan berspasi/export
 # yang valid di Compose diganti di tempat, bukan diduplikasi.
 set_env() {
+    local nilai_aman="${2//\\/\\\\}"
+    nilai_aman="${nilai_aman//&/\\&}"
+    nilai_aman="${nilai_aman//|/\\|}"
     if grep -Eq "^[[:space:]]*(export[[:space:]]+)?$1[[:space:]]*=" .env 2>/dev/null; then
-        sed -i -E "s|^[[:space:]]*(export[[:space:]]+)?$1[[:space:]]*=.*|$1=$2|" .env
+        sed -i -E "s|^[[:space:]]*(export[[:space:]]+)?$1[[:space:]]*=.*|$1=${nilai_aman}|" .env
     else
         # .env tanpa newline penutup: tambahkan pemisah baris dulu agar
         # kunci baru tidak menempel dan mengorupsi nilai baris terakhir.
@@ -298,11 +326,18 @@ host_valid() {
 # domain publik mati. DOMAIN efektif kini diekspor ke compose DAN
 # disimpan ke .env sesudah .env dipastikan ada (di bawah).
 DOMAIN_EKSPLISIT="${DOMAIN:-${PUBLIC_URL_HOST:-}}"
-# Nilai tersimpan dibandingkan dalam bentuk TERINTERPOLASI compose:
-# PUBLIC_URL=https://${DOMAIN} adalah host DOMAIN itu sendiri, bukan
-# literal "${DOMAIN}" yang memblokir deploy ulang yang sah.
-DOMAIN_DARI_ENV="$(env_resolve DOMAIN)"
-PUBLIC_URL_TERSIMPAN="$(env_resolve PUBLIC_URL)"
+# Nilai tersimpan dibandingkan dalam bentuk TERINTERPOLASI compose
+# hasil evaluasi berurutan muat_env: PUBLIC_URL=https://${DOMAIN}
+# adalah host DOMAIN itu sendiri, bukan literal "${DOMAIN}" yang
+# memblokir deploy ulang yang sah. Resolusi dilakukan SEKALI di sini,
+# sebelum DOMAIN ditetapkan/diekspor/ditulis ke .env — resolusi kedua
+# sesudah mutasi DOMAIN mengubah hasil templat yang sama
+# (https://api.${DOMAIN:-example.com} menjadi api.api.example.com)
+# dan menciptakan split-brain senyap yang gagal pada deploy berikutnya.
+muat_env
+DOMAIN_DARI_ENV="$(env_peta_get DOMAIN)"
+PUBLIC_URL_TERSIMPAN="$(env_peta_get PUBLIC_URL)"
+PUBLIC_URL_ADA="${ENV_PETA_ADA[PUBLIC_URL]:-}"
 # host_dari_url mengekstrak host dari URL (skema/path/port dibuang).
 host_dari_url() {
     _host="${1#https://}"
@@ -330,6 +365,18 @@ if [ -z "$DOMAIN_EKSPLISIT" ] && [ -n "$DOMAIN_DARI_ENV" ] && [ -n "$HOST_PUBLIC
     echo "   Selaraskan keduanya di .env, atau jalankan ulang dengan DOMAIN=<host-baru> untuk pindah domain." >&2
     exit 1
 fi
+# PUBLIC_URL tersimpan yang teresolusi tanpa host (https://) tidak
+# boleh lolos ke compose: gateway menolak boot PUBLIC_URL ber-host
+# kosong di produksi, sesudah layanan lama dimatikan. Terjadi mis.
+# PUBLIC_URL=https://${GW_HOST} pada deploy ulang tanpa GW_HOST di
+# shell. Berhenti sebelum build; DOMAIN eksplisit tetap jalan keluar
+# karena ia menyelaraskan PUBLIC_URL ke host baru.
+if [ -z "$DOMAIN_EKSPLISIT" ] && [ "$PUBLIC_URL_ADA" = "1" ] \
+    && [ -n "$PUBLIC_URL_TERSIMPAN" ] && [ -z "$HOST_PUBLIC_URL" ]; then
+    echo "❌ PUBLIC_URL tersimpan teresolusi tanpa host ('${PUBLIC_URL_TERSIMPAN}') di .env." >&2
+    echo "   Selaraskan PUBLIC_URL di .env ke URL ber-host, atau jalankan ulang dengan DOMAIN=<host-baru>." >&2
+    exit 1
+fi
 DOMAIN="${DOMAIN_EKSPLISIT:-${DOMAIN_DARI_ENV:-$HOST_PUBLIC_URL}}"
 if [ -z "$DOMAIN" ]; then
     DOMAIN="$(detect_host)"
@@ -347,6 +394,15 @@ if [ -z "$DOMAIN_EKSPLISIT" ] && [ -n "$PUBLIC_URL_PROSES" ] \
     echo "   Docker Compose memberi PUBLIC_URL proses prioritas di atas .env, jadi gateway dan Caddy akan beda host." >&2
     echo "   Hapus PUBLIC_URL dari environment, atau jalankan ulang dengan DOMAIN=<host-baru> untuk pindah domain." >&2
     exit 1
+fi
+# PUBLIC_URL efektif ditetapkan SEKALI dari resolusi tunggal di atas:
+# DOMAIN eksplisit (pindah domain) atau PUBLIC_URL tersimpan kosong
+# memakai https://DOMAIN; selain itu bentuk teresolusi tersimpan
+# dipertahankan apa adanya (skema/port/path operator tidak diubah).
+if [ -n "$DOMAIN_EKSPLISIT" ] || [ -z "$PUBLIC_URL_TERSIMPAN" ]; then
+    PUBLIC_URL_EFEKTIF="https://${DOMAIN}"
+else
+    PUBLIC_URL_EFEKTIF="$PUBLIC_URL_TERSIMPAN"
 fi
 export DOMAIN
 
@@ -413,15 +469,19 @@ fi
 # yang sama dengan PUBLIC_URL. DOMAIN eksplisit dari operator juga
 # menyelaraskan PUBLIC_URL tersimpan ke host baru itu.
 set_env DOMAIN "$DOMAIN"
-if [ -n "$DOMAIN_EKSPLISIT" ] || [ -z "$(env_get PUBLIC_URL)" ]; then
-    set_env PUBLIC_URL "https://${DOMAIN}"
-fi
-# Ekspor PUBLIC_URL hasil penyelarasan .env agar PUBLIC_URL terwaris di
-# environment proses (mis. host lama saat pindah domain eksplisit)
-# tidak mengalahkan .env pada Docker Compose. Bentuk terinterpolasi
-# yang diekspor: nilai proses tidak diinterpolasi ulang oleh compose,
-# jadi literal https://${DOMAIN} tidak boleh lolos ke kontainer.
-PUBLIC_URL="$(env_resolve PUBLIC_URL)"
+# Pasangan DOMAIN + PUBLIC_URL dipersistensikan dalam bentuk
+# TERESOLUSI yang selaras, bukan templat mentah: templat yang
+# bergantung pada env proses (https://${GW_HOST}) atau bawaan
+# (https://api.${DOMAIN:-example.com}) berubah arti sesudah DOMAIN
+# ditulis, sehingga deploy berikutnya split-brain atau ber-host
+# kosong. Bentuk teresolusi membuat deploy ulang idempoten.
+set_env PUBLIC_URL "$PUBLIC_URL_EFEKTIF"
+# Ekspor PUBLIC_URL efektif agar PUBLIC_URL terwaris di environment
+# proses (mis. host lama saat pindah domain eksplisit) tidak
+# mengalahkan .env pada Docker Compose. Nilai proses tidak
+# diinterpolasi ulang oleh compose, jadi literal https://${DOMAIN}
+# tidak boleh lolos ke kontainer.
+PUBLIC_URL="$PUBLIC_URL_EFEKTIF"
 export PUBLIC_URL
 
 # Instalasi lama yang .env-nya masih berisi placeholder publik bawaan

@@ -70,9 +70,9 @@ func TestPR6E2ECIB1889B1890B1900(t *testing.T) {
 	}
 }
 
-// jalankanDeploy menjalankan deploy.sh di direktori goresan dengan stub
-// docker/curl/git, mengembalikan keluaran gabungan + isi .env akhir.
-func jalankanDeploy(t *testing.T, envAwal string, envProses ...string) (string, string, error) {
+// siapkanDeploy membuat direktori goresan berisi deploy.sh + stub
+// docker/curl/git dan .env awal (bila ada).
+func siapkanDeploy(t *testing.T, envAwal string) string {
 	t.Helper()
 	dir := t.TempDir()
 	skrip, err := os.ReadFile(filepath.Join("..", "deploy.sh"))
@@ -99,7 +99,14 @@ func jalankanDeploy(t *testing.T, envAwal string, envProses ...string) (string, 
 	stub("docker", "#!/bin/sh\necho \"DOCKER DOMAIN=${DOMAIN:-} PUBLIC_URL=${PUBLIC_URL:-} $*\"\nexit 0\n")
 	stub("curl", "#!/bin/sh\necho \"CURL $*\" >> curl.log\nexit 0\n")
 	stub("git", "#!/bin/sh\nexit 1\n")
+	return dir
+}
 
+// jalankanDeployDi menjalankan deploy.sh di direktori goresan yang
+// sudah disiapkan, mengembalikan keluaran gabungan + isi .env akhir.
+func jalankanDeployDi(t *testing.T, dir string, envProses ...string) (string, string, error) {
+	t.Helper()
+	bin := filepath.Join(dir, "stubbin")
 	cmd := exec.Command("bash", "deploy.sh")
 	cmd.Dir = dir
 	cmd.Env = append([]string{"PATH=" + bin + ":/usr/bin:/bin", "HOME=" + dir}, envProses...)
@@ -107,6 +114,12 @@ func jalankanDeploy(t *testing.T, envAwal string, envProses ...string) (string, 
 	envAkhir, _ := os.ReadFile(filepath.Join(dir, ".env"))
 	curlLog, _ := os.ReadFile(filepath.Join(dir, "curl.log"))
 	return string(keluar) + string(curlLog), string(envAkhir), err
+}
+
+// jalankanDeploy menjalankan deploy.sh sekali di direktori goresan baru.
+func jalankanDeploy(t *testing.T, envAwal string, envProses ...string) (string, string, error) {
+	t.Helper()
+	return jalankanDeployDi(t, siapkanDeploy(t, envAwal), envProses...)
 }
 
 func TestPR6DeployDomainPersistenB1890(t *testing.T) {
@@ -288,6 +301,96 @@ func TestPR6DeployDomainPersistenB1890(t *testing.T) {
 	}
 	if !strings.Contains(keluar, "old.example.com") || !strings.Contains(keluar, "new.example.com") {
 		t.Errorf("pesan split-brain interpolasi tidak menyebut host teresolusi:\n%s", keluar)
+	}
+
+	// Resolusi sekali + persistensi pasangan teresolusi: templat
+	// PUBLIC_URL yang bergantung pada bawaan/env proses tidak berubah
+	// arti sesudah DOMAIN ditulis ke .env. Deploy #1 dan deploy #2
+	// (tanpa env tambahan) wajib idempoten dan selaras host-nya —
+	// sebelumnya https://api.${DOMAIN:-example.com} menjadi
+	// api.api.example.com di gateway lalu gagal pada deploy ulang,
+	// dan https://${GW_HOST} menjadi https:// ber-host kosong.
+	for nama, tc := range map[string]struct {
+		envAwal    string
+		envProses1 []string
+		host       string
+	}{
+		"bawaan DOMAIN":       {"PUBLIC_URL=https://api.${DOMAIN:-example.com}\n", nil, "api.example.com"},
+		"bawaan DOMAIN dalam": {"PUBLIC_URL=https://${DOMAIN:-gw}.example.com\n", nil, "gw.example.com"},
+		"pengganti DOMAIN":    {"PUBLIC_URL=https://${DOMAIN:+prod.}gw.example.com\n", nil, "gw.example.com"},
+		"DOMAIN kosong":       {"DOMAIN=\nPUBLIC_URL=https://api.${DOMAIN:-example.com}\n", nil, "api.example.com"},
+		"env proses sesaat":   {"PUBLIC_URL=https://${GW_HOST}\n", []string{"GW_HOST=gw.example.com"}, "gw.example.com"},
+	} {
+		dir := siapkanDeploy(t, tc.envAwal)
+		for i, proses := range [][]string{tc.envProses1, nil} {
+			keluar, envAkhir, err = jalankanDeployDi(t, dir, proses...)
+			if err != nil {
+				t.Errorf("%s deploy #%d gagal: %v\n%s", nama, i+1, err, keluar)
+				break
+			}
+			if !strings.Contains(keluar, "DOCKER DOMAIN="+tc.host+" PUBLIC_URL=https://"+tc.host+" compose build") {
+				t.Errorf("%s deploy #%d: Caddy/gateway tidak selaras di %s:\n%s", nama, i+1, tc.host, keluar)
+			}
+			if !strings.Contains(envAkhir, "DOMAIN="+tc.host) ||
+				!strings.Contains(envAkhir, "PUBLIC_URL=https://"+tc.host) ||
+				strings.Contains(envAkhir, "${") {
+				t.Errorf("%s deploy #%d: pasangan teresolusi tidak dipersistensikan:\n%s", nama, i+1, envAkhir)
+			}
+		}
+	}
+
+	// PUBLIC_URL teresolusi tanpa host ditolak sebelum build, bukan
+	// diloloskan ke compose (gateway menolak boot sesudah down).
+	for nama, tc := range map[string]struct {
+		envAwal   string
+		envProses []string
+	}{
+		"rujukan tak terdefinisi": {"PUBLIC_URL=https://${GW_HOST}\n", nil},
+		"rujukan kosong":          {"PUBLIC_URL=https://${GW_HOST-gw.example.com}\n", []string{"GW_HOST="}},
+		"rujukan ke depan":        {"PUBLIC_URL=https://${GW_HOST}\nGW_HOST=gw.example.com\n", nil},
+		"host kosong literal":     {"DOMAIN=gw.example.com\nPUBLIC_URL=https://\n", nil},
+	} {
+		keluar, _, err = jalankanDeploy(t, tc.envAwal, tc.envProses...)
+		if err == nil || strings.Contains(keluar, "compose build") {
+			t.Errorf("%s: PUBLIC_URL tanpa host tidak ditolak sebelum build: %v\n%s", nama, err, keluar)
+		}
+		if !strings.Contains(keluar, "tanpa host") {
+			t.Errorf("%s: pesan tidak menyebut host kosong:\n%s", nama, keluar)
+		}
+	}
+
+	// Evaluasi .env berurutan selaras Compose: swa-rujuk berbawaan sah,
+	// penugasan ulang sesudahnya tidak mengubah baris sebelumnya, dan
+	// split-brain akibat urutan tetap terdeteksi.
+	for nama, envAwal := range map[string]string{
+		"swa-rujuk DOMAIN":  "DOMAIN=${DOMAIN:-gw.example.com}\nPUBLIC_URL=https://${DOMAIN}\n",
+		"swa-rujuk saja":    "DOMAIN=${DOMAIN:-gw.example.com}\n",
+		"penugasan ulang":   "GW_HOST=first.example.com\nDOMAIN=${GW_HOST}\nPUBLIC_URL=https://${GW_HOST}\nGW_HOST=second.example.com\n",
+		"swa-rujuk GW_HOST": "GW_HOST=${GW_HOST:-gw.example.com}\nDOMAIN=${GW_HOST}\nPUBLIC_URL=https://${GW_HOST}\n",
+	} {
+		host := "gw.example.com"
+		if nama == "penugasan ulang" {
+			host = "first.example.com"
+		}
+		keluar, envAkhir, err = jalankanDeploy(t, envAwal)
+		if err != nil {
+			t.Errorf("%s: deploy gagal: %v\n%s", nama, err, keluar)
+			continue
+		}
+		if !strings.Contains(keluar, "DOCKER DOMAIN="+host+" PUBLIC_URL=https://"+host+" compose build") {
+			t.Errorf("%s: hasil evaluasi berurutan bukan %s:\n%s", nama, host, keluar)
+		}
+		if !strings.Contains(envAkhir, "DOMAIN="+host) {
+			t.Errorf("%s: .env akhir tanpa DOMAIN teresolusi:\n%s", nama, envAkhir)
+		}
+	}
+	keluar, _, err = jalankanDeploy(t,
+		"GW_HOST=first.example.com\nPUBLIC_URL=https://${GW_HOST}\nGW_HOST=second.example.com\nDOMAIN=${GW_HOST}\n")
+	if err == nil || strings.Contains(keluar, "compose build") {
+		t.Errorf("split-brain urutan penugasan tidak ditolak sebelum build: %v\n%s", err, keluar)
+	}
+	if !strings.Contains(keluar, "first.example.com") || !strings.Contains(keluar, "second.example.com") {
+		t.Errorf("pesan split-brain urutan tidak menyebut kedua host:\n%s", keluar)
 	}
 
 	// DOMAIN tidak sah (memuat skema) gagal cepat sebelum build.
