@@ -215,8 +215,14 @@ func (w *RetentionWorker) relokasiBarisDefault(ctx context.Context, parentTable,
 
 	// Nama tabel/kolom berasal dari daftar tetap di Run — bukan masukan
 	// pengguna — jadi aman dirangkai ke SQL.
+	// Bulan dipilih dalam UTC eksplisit (Blacksmith P2 PR #110):
+	// date_trunc atas timestamptz mengikuti TimeZone sesi, jadi sesi
+	// Asia/Jakarta membaca baris 31 Mar 20.00 UTC sebagai bulan April
+	// dan membuat partisi April — barisnya tetap terdampar di DEFAULT
+	// karena partisi Maret UTC tidak pernah dibuat. Partisi bulanan
+	// berbatas UTC (migrasi 0033), jadi bulannya pun bulan UTC.
 	rows, err := w.pool.Query(ctx, fmt.Sprintf(
-		`select distinct date_trunc('month', %s)::date from %s where %s < $1 order by 1 asc limit $2`,
+		`select distinct date_trunc('month', %s at time zone 'UTC')::date from %s where %s < $1 order by 1 asc limit $2`,
 		kolomKunci, defTable, kolomKunci), cutoff, batasRelokasiPerPutaran)
 	if err != nil {
 		return repo.Err("membaca bulan partisi default "+parentTable, err)

@@ -17,6 +17,7 @@ import (
 	"github.com/NexGen-X/Route-X/internal/database/repo"
 	"github.com/NexGen-X/Route-X/internal/database/repo/identity"
 	"github.com/NexGen-X/Route-X/internal/database/repo/keys"
+	"github.com/NexGen-X/Route-X/internal/database/repo/policy"
 	"github.com/NexGen-X/Route-X/internal/database/seed"
 	"github.com/NexGen-X/Route-X/internal/httpx"
 	"github.com/NexGen-X/Route-X/internal/security"
@@ -792,10 +793,17 @@ func (h *Handlers) deleteAPIKey(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	id := chi.URLParam(r, "id")
 
-	if err := h.keyRepo.Delete(ctx, id); err != nil {
+	err := repo.InTx(ctx, h.pool, func(q repo.Querier) error {
+		if err := h.keyRepo.WithQuerier(q).Delete(ctx, id); err != nil {
+			return err
+		}
+		return hapusPolimorfikTx(ctx, q, policy.ScopeAPIKey, id)
+	})
+	if err != nil {
 		mapRepoError(w, r, err, "api key")
 		return
 	}
+	h.invalidateKebijakanPolimorfik(ctx)
 
 	h.bersihkanCounterRateLimitKey(ctx, id)
 	h.writeAudit(ctx, r, "delete", "api_key", id, nil)
@@ -1479,7 +1487,13 @@ func (h *Handlers) deleteUser(w http.ResponseWriter, r *http.Request) {
 				return errAdminAktifTerakhir
 			}
 		}
-		return users.Delete(ctx, id)
+		if err := hapusPolimorfikTurunanUserTx(ctx, q, targetID); err != nil {
+			return err
+		}
+		if err := users.Delete(ctx, id); err != nil {
+			return err
+		}
+		return hapusPolimorfikTx(ctx, q, policy.ScopeUser, targetID)
 	})
 	if errors.Is(err, errAdminAktifTerakhir) {
 		httpx.WriteError(w, r, http.StatusConflict, httpx.ErrTypeInvalidRequest, "last_admin_forbidden", "pengguna ini admin aktif terakhir; buat admin lain dulu sebelum menghapusnya")
@@ -1493,6 +1507,7 @@ func (h *Handlers) deleteUser(w http.ResponseWriter, r *http.Request) {
 	// Jejak audit memakai ID kanonik dari baris yang benar-benar
 	// dihapus (target.ID), sejajar updateUser — bukan olahan parameter
 	// mentah (ronde 2 PR #50).
+	h.invalidateKebijakanPolimorfik(ctx)
 	h.writeAudit(ctx, r, "delete", "user", targetID, nil)
 	_ = h.respond(w, r, http.StatusOK, StatusResponse{Status: "deleted"})
 }
@@ -1509,31 +1524,34 @@ func (h *Handlers) forceResetPassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.usersRepo.ChangePassword(ctx, id, security.Secret(req.TempPassword), true); err != nil {
-		mapRepoError(w, r, err, "reset password")
-		return
-	}
-
-	// Pencabutan sesi adalah bagian INVARIANSI reset paksa: password sudah
-	// diganti tetapi sesi bajakan tetap hidup bila ini gagal diam-diam.
-	// Kegagalannya dilaporkan eksplisit (500 + jumlah sesi yang BERHASIL
-	// dicabut) supaya operator tahu sesi mana yang masih hidup.
-	revoked, err := h.sessionsRepo.RevokeAllOfUser(ctx, id)
-	if err != nil {
-		h.logger.ErrorContext(ctx, "reset password berhasil tetapi pencabutan sesi gagal",
-			"sesi_tercabut", revoked, "user_id", id, "error", err)
-		// B-271: perubahan password SUDAH ter-commit pada titik ini — fakta
-		// kredensial berubah itu wajib tetap teraudit walau pencabutan sesi
-		// gagal. Sebelumnya jalur ini menjawab 500 tanpa satu pun baris
-		// audit, sehingga perubahan kredensial yang benar-benar terjadi
-		// tidak terlihat di jejak audit. Metadata menandai hasil sebagian
-		// secara eksplisit.
+	// B-1897: ganti password + cabut semua sesi SATU transaksi. Sebelumnya
+	// ChangePassword ter-commit lalu RevokeAllOfUser terpisah: gagal
+	// langkah kedua meninggalkan password baru dengan sesi lama (yang
+	// mungkin bajakan) tetap hidup sampai operator bertindak. Kini gagal
+	// salah satu membatalkan keduanya — password lama tetap berlaku dan
+	// operator mengulang resetnya utuh.
+	var revoked int
+	var errRevoke error
+	err := repo.InTx(ctx, h.pool, func(q repo.Querier) error {
+		if err := h.usersRepo.WithQuerier(q).ChangePassword(ctx, id, security.Secret(req.TempPassword), true); err != nil {
+			return err
+		}
+		revoked, errRevoke = h.sessionsRepo.WithQuerier(q).RevokeAllOfUser(ctx, id)
+		return errRevoke
+	})
+	if errRevoke != nil {
+		h.logger.ErrorContext(ctx, "reset password dibatalkan: pencabutan sesi gagal, password tidak berubah",
+			"user_id", id, "error", errRevoke)
 		h.writeAudit(ctx, r, "force_reset_password", "user", id, map[string]any{
-			"sesi_tercabut":         revoked,
+			"sesi_tercabut":         0,
 			"pencabutan_sesi_gagal": true,
 		})
 		httpx.WriteError(w, r, http.StatusInternalServerError, httpx.ErrTypeAPI,
-			"revoke_failed", "password sudah diganti tetapi pencabutan sesi gagal; cabut manual lewat revoke-sessions")
+			"revoke_failed", "pencabutan sesi gagal; reset dibatalkan dan password tidak berubah, coba lagi")
+		return
+	}
+	if err != nil {
+		mapRepoError(w, r, err, "reset password")
 		return
 	}
 

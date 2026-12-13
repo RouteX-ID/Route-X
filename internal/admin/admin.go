@@ -462,6 +462,68 @@ func (h *Handlers) invalidateBudgets() {
 	}
 }
 
+// hapusPolimorfikTx menghapus baris kebijakan polimorfik (budgets,
+// rate_limits, bans aktif) yang menunjuk entitas yang sedang dihapus,
+// di dalam transaksi yang sama dengan penghapusan induknya (B-1897).
+// Tanpa ini barisnya yatim: alert anggaran bisa menembak untuk entitas
+// yang sudah tidak ada dan cache kebijakan menyimpan rujukan mati.
+// Ban yang sudah dicabut dipertahankan sebagai riwayat audit.
+// scope memakai nilai kanonik policy (api_key/user/provider/model);
+// bans hanya mengenal api_key/user.
+func hapusPolimorfikTx(ctx context.Context, q repo.Querier, scope, id string) error {
+	for _, tabel := range []string{"budgets", "rate_limits"} {
+		if _, err := q.Exec(ctx,
+			`delete from `+tabel+` where scope = $1 and scope_id = lower($2)`, scope, id); err != nil {
+			return err
+		}
+	}
+	if scope == policy.ScopeAPIKey || scope == policy.ScopeUser {
+		if _, err := q.Exec(ctx,
+			`delete from bans where subject_kind = $1 and subject = lower($2) and lifted_at is null`,
+			scope, id); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// hapusPolimorfikTurunanUserTx membersihkan baris polimorfik entitas
+// turunan pengguna (api key + provider BYOK miliknya) yang ikut
+// ter-cascade saat pengguna dihapus — tanpa ini scope api_key/provider
+// mereka yatim walau scope user-nya bersih. Wajib dipanggil SEBELUM
+// users.Delete dalam tx yang sama, selagi baris turunannya masih ada.
+func hapusPolimorfikTurunanUserTx(ctx context.Context, q repo.Querier, userID string) error {
+	for _, t := range []struct{ tabel, scope, induk string }{
+		{"budgets", policy.ScopeAPIKey, "api_keys"},
+		{"rate_limits", policy.ScopeAPIKey, "api_keys"},
+		{"budgets", policy.ScopeProvider, "providers"},
+		{"rate_limits", policy.ScopeProvider, "providers"},
+	} {
+		kolom := "owner_user_id"
+		if _, err := q.Exec(ctx,
+			`delete from `+t.tabel+` where scope = $1 and scope_id in
+			 (select id::text from `+t.induk+` where `+kolom+` = $2)`,
+			t.scope, userID); err != nil {
+			return err
+		}
+	}
+	if _, err := q.Exec(ctx,
+		`delete from bans where subject_kind = $1 and lifted_at is null and subject in
+		 (select id::text from api_keys where owner_user_id = $2)`,
+		policy.ScopeAPIKey, userID); err != nil {
+		return err
+	}
+	return nil
+}
+
+// invalidateKebijakanPolimorfik membatalkan salinan cache kebijakan
+// sesudah penghapusan induk + baris polimorfiknya ter-commit.
+func (h *Handlers) invalidateKebijakanPolimorfik(ctx context.Context) {
+	h.invalidateBudgets()
+	h.invalidateRateLimits()
+	h.invalidateRules(ctx)
+}
+
 // kosongkanCacheRespons membuang seluruh entri response cache bila engine
 // terpasang — TANPA syarat keadaan enabled (B-436). Dipanggil sesudah
 // mutasi kredensial (buat/hapus/toggle): himpunan kredensial menentukan

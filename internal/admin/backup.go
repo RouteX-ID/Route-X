@@ -756,7 +756,7 @@ func (h *Handlers) jalankanRestore(ctx context.Context, berkasSQL, connStr strin
 	defer scratchPool.Close()
 
 	// Langkah 4: verifikasi & samakan versi skema di skratch.
-	versi, err := versiLedgerSkema(ctx, scratchPool)
+	versi, err := periksaLedgerRestore(ctx, scratchPool)
 	if err != nil {
 		return nil, fmt.Errorf("%w: ledger migrasi tidak ditemukan pada cadangan (%v)", errBackupTidakKompatibel, err)
 	}
@@ -767,17 +767,18 @@ func (h *Handlers) jalankanRestore(ctx context.Context, berkasSQL, connStr strin
 	if versi > terkini {
 		return nil, fmt.Errorf("%w: cadangan berasal dari skema versi %d, biner ini hanya mengenal sampai %d", errBackupTidakKompatibel, versi, terkini)
 	}
-	if versi < terkini {
-		// Migrasi dijalankan di skratch — kegagalannya tidak menyentuh
-		// produksi sama sekali, dan hasil akhirnya skema yang persis sama
-		// dengan yang diharapkan biner ini (tidak ada skema hibrida).
-		if _, err := database.Migrate(ctx, &database.DB{Pool: scratchPool}, h.logger); err != nil {
-			return nil, fmt.Errorf("memigrasikan database skratch: %w", err)
-		}
-		versi, err = versiLedgerSkema(ctx, scratchPool)
-		if err != nil || versi != terkini {
-			return nil, fmt.Errorf("%w: migrasi skratch berhenti di versi %d (target %d)", errBackupTidakKompatibel, versi, terkini)
-		}
+	// B-1897: Migrate dijalankan TANPA syarat versi. Dump berlabel versi
+	// terkini sebelumnya langsung ditukar tanpa verifyCoreSchema dan
+	// pemeriksaan checksum ledger yang hidup di dalam Migrate — dump
+	// rusak/termanipulasi berlabel terkini bisa menimpa produksi.
+	// Migrate tanpa migrasi tertunda tetap menjalankan kedua verifikasi
+	// itu; kegagalannya di skratch tidak menyentuh produksi.
+	if _, err := database.Migrate(ctx, &database.DB{Pool: scratchPool}, h.logger); err != nil {
+		return nil, fmt.Errorf("memigrasikan/memverifikasi database skratch: %w", err)
+	}
+	versi, err = versiLedgerSkema(ctx, scratchPool)
+	if err != nil || versi != terkini {
+		return nil, fmt.Errorf("%w: migrasi skratch berhenti di versi %d (target %d)", errBackupTidakKompatibel, versi, terkini)
 	}
 	// Pool skratch harus ditutup sebelum rename: koneksinya sendiri adalah
 	// "pengguna lain" bagi ALTER DATABASE.
@@ -797,6 +798,41 @@ func versiLedgerSkema(ctx context.Context, pool *pgxpool.Pool) (int64, error) {
 	var v int64
 	err := pool.QueryRow(ctx, `SELECT COALESCE(MAX(version), 0) FROM schema_migrations`).Scan(&v)
 	return v, err
+}
+
+// ledgerRapat melaporkan apakah ringkasan ledger membentuk rangkaian
+// 1..maks tanpa celah. Tabel schema_migrations pada dump eksternal
+// TIDAK dijamin ber-PK (ensureLedger CREATE TABLE IF NOT EXISTS
+// menjadi no-op di atas tabel dump), jadi keunikan wajib dibuktikan
+// dari datanya: jumlah == unik membuktikan nol duplikat dan nol NULL
+// (count(DISTINCT) melewati NULL), lalu min == 1 && unik == maks atas
+// bilangan bulat unik membuktikan himpunan persis {1..maks} (W-5
+// Neon #119 / Blacksmith P1: duplikat 18 menutupi 19 yang hilang).
+func ledgerRapat(jumlah, unik, min, maks int64) bool {
+	return jumlah > 0 && unik == jumlah && min == 1 && unik == maks
+}
+
+// periksaLedgerRestore membaca versi ledger dump dan menolak ledger
+// kosong/bercelah SEBELUM Migrate (Blacksmith P1 PR #110): ledger
+// berlabel 0033 tetapi kehilangan 0019 membuat Migrate memutar ulang
+// 0019, yang create or replace function-nya menimpa fungsi partisi
+// 0033 — restore "berhasil" dengan fungsi lama yang racy. Ledger
+// kosong sama berbahayanya (seluruh migrasi diputar ulang di atas
+// skema yang sudah jadi). Dump Route-X sah selalu berledger rapat
+// 1..versi; dump versi lama yang rapat tetap diterima dan
+// dimigrasikan maju seperti biasa.
+func periksaLedgerRestore(ctx context.Context, pool *pgxpool.Pool) (int64, error) {
+	var jumlah, unik, min, maks int64
+	err := pool.QueryRow(ctx, `SELECT count(*), count(DISTINCT version),
+		COALESCE(MIN(version), 0), COALESCE(MAX(version), 0)
+		FROM schema_migrations`).Scan(&jumlah, &unik, &min, &maks)
+	if err != nil {
+		return 0, err
+	}
+	if !ledgerRapat(jumlah, unik, min, maks) {
+		return 0, fmt.Errorf("ledger migrasi cadangan kosong/bercelah (baris %d, unik %d, versi %d..%d) — bukan dump Route-X yang utuh", jumlah, unik, min, maks)
+	}
+	return maks, nil
 }
 
 // tukarDatabase mengganti database target dengan skratch secara atomik di

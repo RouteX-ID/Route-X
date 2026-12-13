@@ -99,6 +99,10 @@ type Sessions struct {
 // NewSessions membuat repository sesi di atas q.
 func NewSessions(q repo.Querier) *Sessions { return &Sessions{q: q} }
 
+// WithQuerier membuat salinan Sessions di atas Querier baru (mis. pgx.Tx
+// dari repo.InTx) agar pencabutan sesi atomik bersama perubahan lain.
+func (r *Sessions) WithQuerier(q repo.Querier) *Sessions { return &Sessions{q: q} }
+
 // sessionColumns adalah kolom yang dibaca setiap query sesi, dalam urutan yang
 // diharapkan scanSession.
 const sessionColumns = `id::text, user_id::text, coalesce(host(ip), ''), coalesce(user_agent, ''),

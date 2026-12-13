@@ -182,6 +182,10 @@ type Users struct {
 // lain — misalnya membuat pengguna sekaligus memberinya peran.
 func NewUsers(q repo.Querier) *Users { return &Users{q: q} }
 
+// WithQuerier membuat salinan Users di atas Querier baru (mis. pgx.Tx
+// dari repo.InTx) agar operasinya atomik bersama repository lain.
+func (r *Users) WithQuerier(q repo.Querier) *Users { return &Users{q: q} }
+
 // userColumns adalah daftar kolom yang dibaca setiap query pengguna, dalam urutan
 // yang diharapkan scanUser.
 const userColumns = `id::text, email, coalesce(display_name, ''), password_hash, status,
