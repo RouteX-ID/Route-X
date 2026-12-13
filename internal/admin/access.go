@@ -173,7 +173,14 @@ func (h *Handlers) getAPIKey(w http.ResponseWriter, r *http.Request) {
 // cakupan yang benar. Kegagalan membaca cakupan DIPROPAGASI (B-1899):
 // DTO tanpa cakupan tampak berizin semua.
 func (h *Handlers) keyDetailResponse(ctx context.Context, k *keys.Key) (KeyDetailResponse, error) {
-	mIDs, pIDs, err := h.keyRepo.GetAllowed(ctx, k.ID)
+	return keyDetailResponseRepo(ctx, h.keyRepo, k)
+}
+
+// keyDetailResponseRepo sama dengan keyDetailResponse tetapi membaca
+// cakupan lewat repo yang diberikan — jalur mutasi memakainya dengan
+// repo transaksi agar mutasi + baca cakupan atomik (W-5 PR #126).
+func keyDetailResponseRepo(ctx context.Context, kr *keys.Repo, k *keys.Key) (KeyDetailResponse, error) {
+	mIDs, pIDs, err := kr.GetAllowed(ctx, k.ID)
 	if err != nil {
 		return KeyDetailResponse{}, err
 	}
@@ -702,14 +709,25 @@ func (h *Handlers) updateAPIKey(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	k, err := h.keyRepo.Update(ctx, id, params)
+	// Mutasi + baca cakupan satu transaksi: kegagalan baca membatalkan
+	// mutasi, bukan 500 sesudah commit yang retry-nya kena no_changes.
+	var detail KeyDetailResponse
+	err := repo.InTx(ctx, h.pool, func(q repo.Querier) error {
+		txRepo := h.keyRepo.WithQuerier(q)
+		k, err := txRepo.Update(ctx, id, params)
+		if err != nil {
+			return err
+		}
+		detail, err = keyDetailResponseRepo(ctx, txRepo, k)
+		return err
+	})
 	if err != nil {
 		mapRepoError(w, r, err, "api key")
 		return
 	}
 
 	h.writeAudit(ctx, r, "update", "api_key", id, nil)
-	h.respondKeyDetail(w, r, http.StatusOK, k)
+	_ = h.respond(w, r, http.StatusOK, detail)
 }
 
 // bersihkanCounterRateLimitKey menghapus seluruh counter rate limit Redis
@@ -776,16 +794,23 @@ func (h *Handlers) rotateAPIKey(w http.ResponseWriter, r *http.Request) {
 		actorID = &p.User.ID
 	}
 
-	// B-1899: cakupan kunci lama dibaca SEBELUM rotasi (rotasi menyalinnya
-	// persis ke kunci baru) — kegagalan membaca membatalkan rotasi sebelum
-	// mutasi, bukan menghasilkan DTO tampak berizin semua sesudahnya.
-	cakupanModel, cakupanProvider, err := h.keyRepo.GetAllowed(ctx, id)
-	if err != nil {
-		mapRepoError(w, r, err, "cakupan api key")
-		return
-	}
-
-	created, err := h.keyRepo.RotateWithPool(ctx, h.pool, id, actorID)
+	// Rotasi + baca cakupan pengganti satu transaksi: id bukan UUID
+	// dijawab Rotate sebagai ErrNotFound (404, bukan 400 dari cast
+	// GetAllowed), dan cakupan yang dilaporkan adalah yang benar-benar
+	// tersalin — bukan bacaan pra-transaksi yang bisa basi oleh edit
+	// bersamaan (TOCTOU).
+	var created *keys.Created
+	var cakupanModel, cakupanProvider []string
+	err := repo.InTx(ctx, h.pool, func(q repo.Querier) error {
+		txRepo := h.keyRepo.WithQuerier(q)
+		var err error
+		created, err = txRepo.Rotate(ctx, id, actorID)
+		if err != nil {
+			return err
+		}
+		cakupanModel, cakupanProvider, err = txRepo.GetAllowed(ctx, created.Key.ID)
+		return err
+	})
 	if err != nil {
 		mapRepoError(w, r, err, "rotasi api key")
 		return
@@ -812,8 +837,8 @@ func (h *Handlers) rotateAPIKey(w http.ResponseWriter, r *http.Request) {
 		"name":       created.Key.Name,
 		"prefix":     created.Key.Prefix,
 	})
-	// DTO dibangun dari cakupan tersimpan (disalin rotasi dari kunci lama,
-	// dibaca sebelum mutasi di atas), bukan nil — lihat B-112/B-1899.
+	// DTO dibangun dari cakupan tersimpan pengganti (dibaca di dalam
+	// transaksi rotasi di atas), bukan nil — lihat B-112/B-1899.
 	_ = h.respond(w, r, http.StatusOK, KeyCreatedResponse{
 		Key:    toKeyDTO(created.Key, cakupanModel, cakupanProvider),
 		Masked: created.Key.Masked(),
@@ -885,7 +910,16 @@ func (h *Handlers) toggleAPIKey(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	k, err := h.keyRepo.SetStatus(ctx, id, status)
+	var detail KeyDetailResponse
+	err = repo.InTx(ctx, h.pool, func(q repo.Querier) error {
+		txRepo := h.keyRepo.WithQuerier(q)
+		k, err := txRepo.SetStatus(ctx, id, status)
+		if err != nil {
+			return err
+		}
+		detail, err = keyDetailResponseRepo(ctx, txRepo, k)
+		return err
+	})
 	if err != nil {
 		mapRepoError(w, r, err, "api key")
 		return
@@ -899,7 +933,7 @@ func (h *Handlers) toggleAPIKey(w http.ResponseWriter, r *http.Request) {
 	// terpakai ikut terhapus dan pengaktifan kembali memberi jendela
 	// bersih di tengah periode berjalan.
 	h.writeAudit(ctx, r, "toggle", "api_key", id, map[string]any{"enabled": enabled})
-	h.respondKeyDetail(w, r, http.StatusOK, k)
+	_ = h.respond(w, r, http.StatusOK, detail)
 }
 
 func (h *Handlers) getAPIKeyAllowed(w http.ResponseWriter, r *http.Request) {

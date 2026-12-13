@@ -143,6 +143,16 @@ func Connect(ctx context.Context, cfg *config.Config, logger *slog.Logger) (*Red
 
 	client := redis.NewClient(opt)
 
+	if cfg.AppEnv.IsProduction() && opt.TLSConfig == nil && !isLocalAddr(opt.Network, opt.Addr) {
+		// Bukan error: sebagian deployment memakai jaringan privat yang sudah terenkripsi
+		// di lapisan bawah. Tapi trafik rate limit dan status breaker melewati kabel ini,
+		// jadi operator perlu tahu kalau ia terkirim polos.
+		logger.LogAttrs(ctx, slog.LevelWarn, "koneksi redis produksi tidak terenkripsi",
+			slog.String("addr", opt.Addr),
+			slog.String("saran", "pakai skema rediss:// bila Redis berada di luar host ini"),
+		)
+	}
+
 	pingCtx, cancel := context.WithTimeout(ctx, connectPingTimeout)
 	defer cancel()
 	if err := client.Ping(pingCtx).Err(); err != nil {
@@ -162,16 +172,6 @@ func Connect(ctx context.Context, cfg *config.Config, logger *slog.Logger) (*Red
 		slog.Int("pool_size", opt.PoolSize),
 		slog.Bool("tls", opt.TLSConfig != nil),
 	)
-
-	if cfg.AppEnv.IsProduction() && opt.TLSConfig == nil && !isLocalAddr(opt.Network, opt.Addr) {
-		// Bukan error: sebagian deployment memakai jaringan privat yang sudah terenkripsi
-		// di lapisan bawah. Tapi trafik rate limit dan status breaker melewati kabel ini,
-		// jadi operator perlu tahu kalau ia terkirim polos.
-		logger.LogAttrs(ctx, slog.LevelWarn, "koneksi redis produksi tidak terenkripsi",
-			slog.String("addr", opt.Addr),
-			slog.String("saran", "pakai skema rediss:// bila Redis berada di luar host ini"),
-		)
-	}
 
 	return &Redis{client: client}, nil
 }

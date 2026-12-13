@@ -39,4 +39,17 @@ func TestPR5ErrorDitelanMaterialB1899(t *testing.T) {
 	if !strings.Contains(string(backup), `"export_failed"`) {
 		t.Error("backup.go tidak mencatat audit export_failed untuk ekspor terpotong")
 	}
+	if !strings.Contains(string(backup), "context.WithoutCancel(ctx)") {
+		t.Error("audit export_failed tidak memakai context terlepas — klien putus membatalkan INSERT audit")
+	}
+	// Mutasi kunci + baca cakupan wajib satu transaksi (update/toggle/rotate).
+	if n := strings.Count(string(access), "keyDetailResponseRepo(ctx, txRepo"); n != 2 {
+		t.Errorf("keyDetailResponseRepo dalam tx %d kali, mau 2 (update+toggle)", n)
+	}
+	if !strings.Contains(string(access), "txRepo.Rotate(ctx, id, actorID)") {
+		t.Error("rotasi tidak berjalan di transaksi handler")
+	}
+	if strings.Contains(string(access), "RotateWithPool") {
+		t.Error("RotateWithPool masih dipakai — cakupan rotasi di luar transaksi")
+	}
 }

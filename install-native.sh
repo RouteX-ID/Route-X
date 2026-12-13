@@ -73,17 +73,6 @@ RELEASE_TAG="v1.8.0"
 INSTALL_DIR="/opt/routex"
 SRC_DIR=""
 
-# B-1898: biner lama dicadangkan ke ai-gateway.bak SEBELUM pertukaran
-# atomik, supaya kegagalan healthz sesudah upgrade bisa di-rollback ke
-# biner sebelumnya — bukan meninggalkan layanan dengan biner baru yang
-# gagal. Dipanggil tepat sebelum setiap mv pertukaran (3 jalur pasang).
-cadangkan_biner_lama() {
-    if [ -f "$INSTALL_DIR/ai-gateway" ]; then
-        cp -pf "$INSTALL_DIR/ai-gateway" "$INSTALL_DIR/ai-gateway.bak"
-        echo "   Biner lama dicadangkan ke $INSTALL_DIR/ai-gateway.bak (rollback bila healthz gagal)."
-    fi
-}
-
 if [ -f "./go.mod" ] && grep -q "github.com/NexGen-X/Route-X" "./go.mod" 2>/dev/null; then
     SRC_DIR="$(pwd)"
 elif [ -f "$(dirname "$0")/go.mod" ] && grep -q "github.com/NexGen-X/Route-X" "$(dirname "$0")/go.mod" 2>/dev/null; then
@@ -365,6 +354,33 @@ echo ""
 echo "🛠️ [5/6] Menyiapkan biner resmi Route-X Gateway ${RELEASE_TAG}..."
 mkdir -p "$INSTALL_DIR"
 
+# B-1898: hanya cadangan dari lari INI yang boleh di-rollback, dan
+# handler-nya hidup di §8 agar deploy standalone ikut membawanya.
+CADANGAN_LARI=0
+rollback_biner_lama() {
+    if [ "${CADANGAN_LARI:-0}" = "1" ] && [ -f "$INSTALL_DIR/ai-gateway.bak" ]; then
+        echo "   Mengembalikan biner sebelumnya dari ai-gateway.bak..." >&2
+        mv -f "$INSTALL_DIR/ai-gateway.bak" "$INSTALL_DIR/ai-gateway"
+        CADANGAN_LARI=0
+        RESTART_ROLLBACK=0
+        if systemctl cat routex >/dev/null 2>&1; then
+            if systemctl restart routex; then
+                RESTART_ROLLBACK=1
+            fi
+        else
+            RESTART_ROLLBACK=1
+        fi
+        for _try in $(seq 1 30); do
+            [ "$RESTART_ROLLBACK" = "1" ] || break
+            if curl -fsS http://127.0.0.1:8080/healthz >/dev/null 2>&1; then
+                echo "   Rollback berhasil: biner sebelumnya sehat kembali." >&2
+                break
+            fi
+            sleep 2
+        done
+    fi
+}
+
 INSTALLED_FROM_RELEASE=0
 if [ -f "$SRC_DIR/bin/ai-gateway" ]; then
     echo "   Ditemukan biner lokal $SRC_DIR/bin/ai-gateway. Memasang secara atomik ke $INSTALL_DIR..."
@@ -390,7 +406,16 @@ if [ -f "$SRC_DIR/bin/ai-gateway" ]; then
         rm -rf "$STAGE_DIR"
         exit 1
     fi
-    cadangkan_biner_lama
+    # B-1898: cadangkan biner lama SEBELUM pertukaran, atomik lewat
+    # staging per-lari (aman dua installer paralel) dan INLINE di §8 —
+    # segmen §8 diekstrak verbatim untuk deploy standalone (B-877),
+    # helper di luar §8 tidak ikut terbawa.
+    if [ -f "$INSTALL_DIR/ai-gateway" ]; then
+        cp -pf "$INSTALL_DIR/ai-gateway" "$STAGE_DIR/ai-gateway.bak"
+        mv -f "$STAGE_DIR/ai-gateway.bak" "$INSTALL_DIR/ai-gateway.bak"
+        CADANGAN_LARI=1
+        echo "   Biner lama dicadangkan ke $INSTALL_DIR/ai-gateway.bak (rollback bila gagal)."
+    fi
     mv -f "$STAGE_DIR/ai-gateway" "$INSTALL_DIR/ai-gateway"
     rmdir "$STAGE_DIR"
     INSTALLED_FROM_RELEASE=1
@@ -521,8 +546,16 @@ else
                     echo "   Catatan: versi biner terpasang/staged tidak terbaca sebagai semver — pemeriksaan downgrade dilewati."
                 fi
             fi
-            cadangkan_biner_lama
-    mv -f "$STAGE_DIR/ai-gateway" "$INSTALL_DIR/ai-gateway"
+            # B-1898: cadangkan biner lama SEBELUM pertukaran, atomik lewat
+            # staging per-lari (aman dua installer paralel) dan INLINE di §8 —
+            # segmen §8 diekstrak verbatim untuk deploy standalone (B-877).
+            if [ -f "$INSTALL_DIR/ai-gateway" ]; then
+                cp -pf "$INSTALL_DIR/ai-gateway" "$STAGE_DIR/ai-gateway.bak"
+                mv -f "$STAGE_DIR/ai-gateway.bak" "$INSTALL_DIR/ai-gateway.bak"
+                CADANGAN_LARI=1
+                echo "   Biner lama dicadangkan ke $INSTALL_DIR/ai-gateway.bak (rollback bila gagal)."
+            fi
+            mv -f "$STAGE_DIR/ai-gateway" "$INSTALL_DIR/ai-gateway"
             rmdir "$STAGE_DIR"
             rm -rf "$UNDUH_DIR"
             echo "   Biner Route-X ${RELEASE_TAG} (${ARCH}) berhasil dipasang (bebas kompilasi)!"
@@ -673,7 +706,16 @@ if [ "$INSTALLED_FROM_RELEASE" -eq 0 ]; then
         rm -rf "$STAGE_DIR"
         exit 1
     fi
-    cadangkan_biner_lama
+    # B-1898: cadangkan biner lama SEBELUM pertukaran, atomik lewat
+    # staging per-lari (aman dua installer paralel) dan INLINE di §8 —
+    # segmen §8 diekstrak verbatim untuk deploy standalone (B-877),
+    # helper di luar §8 tidak ikut terbawa.
+    if [ -f "$INSTALL_DIR/ai-gateway" ]; then
+        cp -pf "$INSTALL_DIR/ai-gateway" "$STAGE_DIR/ai-gateway.bak"
+        mv -f "$STAGE_DIR/ai-gateway.bak" "$INSTALL_DIR/ai-gateway.bak"
+        CADANGAN_LARI=1
+        echo "   Biner lama dicadangkan ke $INSTALL_DIR/ai-gateway.bak (rollback bila gagal)."
+    fi
     mv -f "$STAGE_DIR/ai-gateway" "$INSTALL_DIR/ai-gateway"
     rmdir "$STAGE_DIR"
 fi
@@ -701,7 +743,11 @@ fi
 # Deploy yang tidak live harus berbunyi, bukan senyap.
 if systemctl cat routex >/dev/null 2>&1; then
     echo "   Unit routex.service sudah ada — me-restart layanan agar biner baru live..."
-    systemctl restart routex
+    if ! systemctl restart routex; then
+        echo "❌ Restart routex gagal sesudah penukaran biner." >&2
+        rollback_biner_lama
+        exit 1
+    fi
     echo "   routex.service di-restart: yang tersaji kini biner yang baru terpasang."
 else
     echo "   Unit routex.service belum ada (instalasi baru) — restart dilewati; service dipasang dan dijalankan pada tahap konfigurasi."
@@ -828,12 +874,20 @@ set -a
 source /etc/routex/routex.env
 set +a
 cd "$INSTALL_DIR"
-./ai-gateway -migrate
+if ! ./ai-gateway -migrate; then
+    echo "❌ Migrasi database gagal." >&2
+    rollback_biner_lama
+    exit 1
+fi
 
 # Aktifkan dan jalankan routex.service
 systemctl daemon-reload
 systemctl enable routex
-systemctl restart routex
+if ! systemctl restart routex; then
+    echo "❌ Restart routex gagal." >&2
+    rollback_biner_lama
+    exit 1
+fi
 
 # Klaim BERHASIL hanya sesudah /healthz benar-benar menjawab (audit3
 # V-DP-08): service yang crash-loop tidak boleh dilaporkan sebagai
@@ -849,23 +903,17 @@ for _try in $(seq 1 30); do
 done
 if [ "$SEHAT" -ne 1 ]; then
     echo "❌ Gateway tidak menjawab /healthz sesudah ±60 detik — instalasi TIDAK dinyatakan berhasil." >&2
-    # B-1898: rollback ke biner sebelumnya bila ada cadangannya.
-    if [ -f "$INSTALL_DIR/ai-gateway.bak" ]; then
-        echo "   Mengembalikan biner sebelumnya dari ai-gateway.bak..." >&2
-        mv -f "$INSTALL_DIR/ai-gateway.bak" "$INSTALL_DIR/ai-gateway"
-        systemctl restart routex || true
-        for _try in $(seq 1 30); do
-            if curl -fsS http://127.0.0.1:8080/healthz >/dev/null 2>&1; then
-                echo "   Rollback berhasil: biner sebelumnya sehat kembali." >&2
-                break
-            fi
-            sleep 2
-        done
-    fi
+    rollback_biner_lama
     echo "   Periksa: journalctl -u routex -n 100 --no-pager" >&2
     exit 1
 fi
 echo "   Gateway sehat (/healthz menjawab)."
+# B-1898: biner baru terbukti sehat — cadangan lari ini tidak lagi
+# diperlukan; hapus agar .bak basi tidak di-rollback lari berikutnya.
+if [ "${CADANGAN_LARI:-0}" = "1" ]; then
+    rm -f "$INSTALL_DIR/ai-gateway.bak"
+    CADANGAN_LARI=0
+fi
 
 # B-723 (Fase 36): klaim sukses wajib memverifikasi EDGE Caddy/HTTPS,
 # bukan hanya gateway langsung — instalasi bisa sehat di

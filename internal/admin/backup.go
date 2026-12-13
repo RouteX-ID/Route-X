@@ -252,8 +252,14 @@ func (h *Handlers) exportDatabaseSQL(w http.ResponseWriter, r *http.Request) {
 	if salinErr != nil {
 		h.logger.WarnContext(ctx, "ekspor database terpotong sebelum selesai",
 			slog.String("format", format), slog.Any("err", salinErr))
-		h.writeAudit(ctx, r, "export_failed", "database_backup", "all",
+		// Klien yang memutus koneksi membatalkan ctx request — audit
+		// wajib memakai context terlepas berbatas waktu (pola postCtx
+		// restore), kalau tidak INSERT audit ikut batal persis pada
+		// skenario yang dicatatnya.
+		auditCtx, batalAudit := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		h.writeAudit(auditCtx, r, "export_failed", "database_backup", "all",
 			map[string]any{"format": format, "error": salinErr.Error()})
+		batalAudit()
 		return
 	}
 

@@ -84,7 +84,10 @@ func TestB877InstallerRestartTekstual(t *testing.T) {
 	// penempatan biner terakhir secara tekstual di segmen
 	// ini, jadi kemunculan TERAKHIR mv atomik yang dipakai).
 	idxPasang := strings.LastIndex(seg, `mv -f "$STAGE_DIR/ai-gateway" "$INSTALL_DIR/ai-gateway"`)
-	idxRestart := strings.Index(seg, "systemctl restart routex")
+	// Kemunculan TERAKHIR: helper rollback_biner_lama di awal §8
+	// (B-1898) juga memuat restart, tetapi restart penutup segmen
+	// sesudah penukaran terakhir adalah kontrak B-877.
+	idxRestart := strings.LastIndex(seg, "systemctl restart routex")
 	if idxPasang < 0 {
 		t.Fatal("baris penempatan biner cabang fallback tidak ditemukan di segmen §8")
 	}

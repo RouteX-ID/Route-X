@@ -127,16 +127,30 @@ Untuk stack Docker Compose, bawaannya adalah subnet compose terpaku
 flush_interval -1 + header keamanan).
 
 Di belakang Cloudflare (proxy oranye), IP klien asli hanya benar bila
-rantai kepercayaannya utuh: Cloudflare meneruskan IP pengunjung lewat
-X-Forwarded-For ke Caddy, dan Caddy meneruskannya ke gateway. Gateway
-hanya percaya X-Forwarded-For dari alamat di TRUSTED_PROXIES — jadi
-TRUSTED_PROXIES cukup memuat Caddy (pola di atas), BUKAN rentang IP edge
-Cloudflare: menambahkan rentang Cloudflare berarti siapa pun yang bisa
-menghubungi gateway langsung dapat memalsukan IP-nya. Syaratnya, origin
-tidak boleh bisa dihubungi selain lewat Cloudflare+Caddy (firewall hanya
-mengizinkan 80/443 dari rentang Cloudflare, atau tunnel) — bila origin
-terbuka langsung, penyerang melewati Cloudflare dan X-Forwarded-For dari
-Caddy tetap dipercaya apa adanya.
+rantai kepercayaannya utuh — dan bawaannya TIDAK utuh: Caddyfile contoh
+di atas tidak mengonfigurasi `trusted_proxies`, sehingga Caddy
+mengabaikan/menimpa `X-Forwarded-For` masuk dari edge Cloudflare dan
+hanya meneruskan IP edge itu sendiri. Gateway menelusuri
+`X-Forwarded-For` kanan-ke-kiri dan berhenti pada hop pertama di luar
+`TRUSTED_PROXIES`; bila daftar itu hanya memuat Caddy, seluruh
+pengunjung lewat edge yang sama berbagi satu kuota rate-limit IP.
+Dua pola yang benar:
+
+1. Caddy mempercayai rentang Cloudflare (`trusted_proxies` di Caddyfile
+   berisi rentang resmi Cloudflare) DAN `TRUSTED_PROXIES` gateway memuat
+   Caddy + rentang Cloudflare, sehingga rantai
+   `pengunjung, edge, Caddy` ditelusuri sampai pengunjung. Ini aman
+   selama peer langsung gateway memang Caddy: gateway hanya percaya
+   header bila peer-nya sendiri ada di `TRUSTED_PROXIES`.
+2. Origin terisolasi penuh di belakang Cloudflare (firewall hanya
+   mengizinkan 80/443 dari rentang Cloudflare, atau tunnel): Caddy
+   meneruskan `CF-Connecting-IP` sebagai satu-satunya nilai
+   `X-Forwarded-For` (`header_up X-Forwarded-For {http.request.header.CF-Connecting-IP}`),
+   dan `TRUSTED_PROXIES` cukup memuat Caddy.
+
+Tanpa isolasi origin, penyerang yang menghubungi origin langsung
+melewati Cloudflare dan header dari Caddy tetap dipercaya apa adanya —
+kunci firewall/tunnel adalah syarat kedua pola di atas.
 
 ## 5. Setelah deploy pertama
 
