@@ -270,6 +270,10 @@ describe('CredentialsTab — tablist sub-tab autentikasi inline (B-1878)', () =>
     const tabAuthLogin = screen.getByRole('tab', { name: /Masuk OAuth \/ Salin Redirect URL/ });
     expect(tabApiKey).toHaveAttribute('aria-selected', 'true');
     expect(tabAuthLogin).toHaveAttribute('aria-selected', 'false');
+    // B-1879: pasangan awal apikey ikut terkunci sebelum berpindah.
+    expect(tabApiKey).toHaveAttribute('aria-controls', 'cred-tabpanel-apikey');
+    expect(screen.getByRole('tabpanel')).toHaveAttribute('id', 'cred-tabpanel-apikey');
+    expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', 'cred-tab-apikey');
     fireEvent.click(tabAuthLogin);
     expect(tabAuthLogin).toHaveAttribute('aria-selected', 'true');
     expect(tabApiKey).toHaveAttribute('aria-selected', 'false');

@@ -446,6 +446,18 @@ describe('Settings — tablist subnav (B-917/B-1878)', () => {
     const panel = screen.getByRole('tabpanel');
     expect(panel).toHaveAttribute('id', 'settings-tabpanel-domain');
     expect(panel).toHaveAttribute('aria-labelledby', 'settings-tab-domain');
+    for (const [nama, kunci] of [
+      [/Performa & Cache/, 'cache'],
+      [/Cadangan & Pemulihan/, 'backup'],
+      [/Pengaturan Lanjutan/, 'advanced'],
+    ] as const) {
+      const tab = screen.getByRole('tab', { name: nama });
+      fireEvent.click(tab);
+      expect(tab).toHaveAttribute('aria-controls', `settings-tabpanel-${kunci}`);
+      const p = screen.getByRole('tabpanel');
+      expect(p).toHaveAttribute('id', `settings-tabpanel-${kunci}`);
+      expect(p).toHaveAttribute('aria-labelledby', `settings-tab-${kunci}`);
+    }
   });
 });
 

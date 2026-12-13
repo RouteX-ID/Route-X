@@ -69,7 +69,7 @@ describe('B-1673: keterbacaan data (pemotongan & perusakan teks)', () => {
 
   it('QuickStartGuide: tab kode berpetunjuk gulir di ponsel + contoh kunci placeholder', () => {
     const s = baca('components/dashboard/QuickStartGuide.tsx');
-    expect(s).toContain('bg-gradient-to-l from-bg-surface-1 to-transparent sm:hidden');
+    expect(s).toContain('bg-gradient-to-l from-bg-surface-2/50 to-transparent sm:hidden');
     expect(s).not.toContain('rx_live_secret_key');
     expect(s).toContain('<KUNCI_API_ROUTEX_ANDA>');
   });

@@ -231,7 +231,7 @@ export const TrafficChart: React.FC<TrafficChartProps> = ({
           </div>
           <span
             aria-hidden="true"
-            className="hidden @[510px]:block w-px self-stretch my-1 mx-1 bg-bg-surface-2"
+            className="hidden @[510px]:block w-px self-stretch my-1 mx-1 bg-border-hover/60"
           />
           {/* Window switcher */}
           <div className="flex items-center gap-2">
