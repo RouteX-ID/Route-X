@@ -585,11 +585,19 @@ func (h *Handlers) siapkanChatParsed(w http.ResponseWriter, r *http.Request, req
 		}
 		pr.pelepasTahan = []func(){pelepas}
 		pr.providerDitahan = map[string]bool{}
-		saring := keputusan.Candidates[:0]
+		// Slice BARU, bukan Candidates[:0]: j.kandidat menunjuk backing
+		// array yang sama (pasangKeputusan di atas), saringan in-place
+		// mengorupsinya jadi kandidat ganda fiktif di jejak routing (R-1).
+		saring := make([]*upstream.RouteCandidate, 0, len(keputusan.Candidates))
+		gugur := map[string]bool{}
 		for _, c := range keputusan.Candidates {
+			if gugur[c.ProviderID] {
+				continue
+			}
 			if !pr.providerDitahan[c.ProviderID] {
 				habis, lepas := h.guard.ProviderAnggaranHabis(r.Context(), c.ProviderID, estimasi)
 				if habis {
+					gugur[c.ProviderID] = true
 					continue
 				}
 				pr.providerDitahan[c.ProviderID] = true
@@ -598,6 +606,7 @@ func (h *Handlers) siapkanChatParsed(w http.ResponseWriter, r *http.Request, req
 			saring = append(saring, c)
 		}
 		keputusan.Candidates = saring
+		j.pasangKeputusan(keputusan, req.Stream)
 	}
 
 	if len(keputusan.Candidates) == 0 {

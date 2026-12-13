@@ -190,13 +190,19 @@ type aliranProbe struct {
 
 func (s *aliranProbe) Recv() (*providers.StreamEvent, error) {
 	if s.i == 0 {
+		// Recv pertama diintip ExecuteStream SEBELUM
+		// cobaTierFallbackMengalir kembali (R-2): probe di sini
+		// lulus palsu walau defer pelepasTier dikembalikan.
 		s.i++
-		v := s.probe()
-		s.hasil = &v
 		return peristiwa("chunk-tier2"), nil
 	}
 	if s.i == 1 {
+		// Recv kedua baru terjadi saat chatMengalir membaca stream
+		// sesudah cobaTierFallbackMengalir return — di sinilah
+		// tahanan tier2 wajib masih aktif (W-1).
 		s.i++
+		v := s.probe()
+		s.hasil = &v
 		return peristiwa("[DONE]"), nil
 	}
 	return nil, io.EOF
@@ -230,12 +236,9 @@ func TestB1888CascadeStreamingTahananHidupSelamaStream(t *testing.T) {
 				probe = &aliranProbe{probe: func() bool {
 					// Paralel: estimasi $0.60 tidak muat di sisa pagu
 					// selagi tahanan tier2 $0.60 aktif.
-					_, lepas := hRef.guard.PeriksaAnggaranDenganReservasi(
+					rj, lepas := hRef.guard.PeriksaAnggaranDenganReservasi(
 						context.Background(), nil, upstream.MustParseUSD("0.60"))
 					lepas()
-					rj, lepas2 := hRef.guard.PeriksaAnggaranDenganReservasi(
-						context.Background(), nil, upstream.MustParseUSD("0.60"))
-					lepas2()
 					return rj != nil
 				}}
 				return probe, nil
@@ -277,7 +280,16 @@ func TestB1888ComboProviderBersamaTidakDitahanDuaKali(t *testing.T) {
 	h.candidates = &petaKandidat{cands: map[string][]*upstream.RouteCandidate{
 		"m-t1": {sama1}, "m-t2": {sama2},
 	}}
-	factory.perNama["sama"] = &providerTiruan{nama: "sama", kind: providers.KindOpenAI, chat: chatSukses("ok bersama")}
+	// R-3: hanya upstream-t2 (anggota combo) yang sukses. Bila W-3
+	// rusak, kandidatCombo runtuh dan jalur jatuh ke kandidat jangkar
+	// [sama1] gagal 502 — tes tidak lagi lolos palsu 200.
+	factory.perNama["sama"] = &providerTiruan{nama: "sama", kind: providers.KindOpenAI,
+		chat: func(ctx context.Context, req *providers.ChatRequest) (*providers.ChatResponse, error) {
+			if req.Model == "upstream-t2" {
+				return chatSukses("ok upstream-t2")(ctx, req)
+			}
+			return chatGagal(providers.ErrKindServer)(ctx, req)
+		}}
 	h.models = &petaModelPemetaan{petaModel: h.models.(*petaModel)}
 	h.guard = guardUji(t, src)
 	h.penaksir = &penaksirStatisSaja{nilai: upstream.MustParseUSD("0.60"), ok: true}
@@ -285,6 +297,9 @@ func TestB1888ComboProviderBersamaTidakDitahanDuaKali(t *testing.T) {
 	w := panggilChatB1888(h, bodyComboChat)
 	if w.Code != http.StatusOK {
 		t.Fatalf("combo provider bersama status = %d, mau 200 (body: %s)", w.Code, w.Body.String())
+	}
+	if !strings.Contains(w.Body.String(), "ok upstream-t2") {
+		t.Fatalf("balasan bukan dari upstream-t2, rencana combo runtuh (body: %s)", w.Body.String())
 	}
 }
 
