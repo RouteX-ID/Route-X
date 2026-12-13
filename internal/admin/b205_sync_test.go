@@ -224,7 +224,7 @@ func TestSyncModelsMenghormatiEgressPool(t *testing.T) {
 		_, _ = w.Write([]byte(`{"models":{"model-b205-d":{}}}`))
 	}))
 	defer discD.Close()
-	env.handlers.oauthClient = oauth.NewGoogleOAuthClient(nil).
+	env.handlers.oauthClient = oauth.NewGoogleOAuthClient(loadD.Client()).
 		WithCodeAssistEndpoint(loadD.URL + "/v1internal:loadCodeAssist")
 	poolDMati := buatPool("pool-b205-d", false, proxyB.URL)
 	provD, _ := buatAntigravity("antigravity-b205-d", discD.URL, &poolDMati.ID)

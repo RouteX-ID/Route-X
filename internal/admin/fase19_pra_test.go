@@ -152,7 +152,7 @@ func TestB438SyncBackfillProjectMenyiramCache(t *testing.T) {
 		_, _ = w.Write([]byte(`{"cloudaicompanionProject":"proj-b438"}`))
 	}))
 	defer caSrv.Close()
-	env.handlers.oauthClient = oauth.NewGoogleOAuthClient(nil).WithCodeAssistEndpoint(caSrv.URL)
+	env.handlers.oauthClient = oauth.NewGoogleOAuthClient(caSrv.Client()).WithCodeAssistEndpoint(caSrv.URL)
 
 	tanamEntriLaluNonaktifkan(t, mesin, "kunci-b438")
 

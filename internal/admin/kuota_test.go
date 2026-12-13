@@ -142,7 +142,7 @@ func lingkunganKuota(t *testing.T, balas func(panggilan int, auth string) (int, 
 		t.Fatalf("NewOAuthRepo: %v", err)
 	}
 	env.handlers.oauthRepo = oauthRepo
-	env.handlers.oauthClient = oauth.NewGoogleOAuthClient(nil).
+	env.handlers.oauthClient = oauth.NewGoogleOAuthClient(srv.Client()).
 		WithKuotaSummaryEndpoint(srv.URL + "/v1internal:retrieveUserQuotaSummary").
 		WithTokenEndpoint(srv.URL + "/token").
 		WithCodeAssistEndpoint(srv.URL + "/v1internal:loadCodeAssist")

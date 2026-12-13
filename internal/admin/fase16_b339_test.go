@@ -159,7 +159,7 @@ func TestB339MutasiOAuthEgressMengosongkanCache(t *testing.T) {
 		_, _ = w.Write([]byte(`{"access_token":"GANTI_token_akses_baru","expires_in":3600,"token_type":"Bearer"}`))
 	}))
 	defer tokenSrv.Close()
-	env.handlers.oauthClient = oauth.NewGoogleOAuthClient(nil).WithTokenEndpoint(tokenSrv.URL)
+	env.handlers.oauthClient = oauth.NewGoogleOAuthClient(tokenSrv.Client()).WithTokenEndpoint(tokenSrv.URL)
 
 	tanam()
 	res, body = c.do(http.MethodPost,
@@ -224,7 +224,7 @@ func TestB339MutasiOAuthEgressMengosongkanCache(t *testing.T) {
 		_, _ = w.Write([]byte(`{}`))
 	}))
 	defer caSrv.Close()
-	env.handlers.oauthClient = oauth.NewGoogleOAuthClient(nil).
+	env.handlers.oauthClient = oauth.NewGoogleOAuthClient(tokenSrv2.Client()).
 		WithTokenEndpoint(tokenSrv2.URL).
 		WithJWKSURL(jwksSrv.URL).
 		WithCodeAssistEndpoint(caSrv.URL)

@@ -71,7 +71,7 @@ func TestB365RefreshGagalTotalDenganPenonaktifanTetapMenyiram(t *testing.T) {
 		_, _ = w.Write([]byte(`{"error":"invalid_grant","error_description":"Token has been expired or revoked."}`))
 	}))
 	defer tokenSrv.Close()
-	env.handlers.oauthClient = oauth.NewGoogleOAuthClient(nil).WithTokenEndpoint(tokenSrv.URL)
+	env.handlers.oauthClient = oauth.NewGoogleOAuthClient(tokenSrv.Client()).WithTokenEndpoint(tokenSrv.URL)
 
 	if err := mesin.Set(ctx, "kunci-b365", &responsecache.Entry{
 		Model: "model-uji", Raw: json.RawMessage(`{"id":"chatcmpl-b365"}`),
