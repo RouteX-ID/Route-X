@@ -281,8 +281,10 @@ func TestAnthropicStreamingToolCalls(t *testing.T) {
 			stop++
 		}
 	}
-	if mulai != 2 || delta != 3 || stop != 2 {
-		t.Fatalf("blok tool_use: start=%d delta=%d stop=%d, mau start=2 delta=3 stop=2 (events: %v)",
+	// Argumen ditampung dan dikirim sebagai SATU delta tervalidasi per tool
+	// (Blacksmith P3 PR #121), bukan potong demi potong: 2 delta, bukan 3.
+	if mulai != 2 || delta != 2 || stop != 2 {
+		t.Fatalf("blok tool_use: start=%d delta=%d stop=%d, mau start=2 delta=2 stop=2 (events: %v)",
 			mulai, delta, stop, namaPeristiwa(ps))
 	}
 
@@ -290,7 +292,7 @@ func TestAnthropicStreamingToolCalls(t *testing.T) {
 	// ditutup membuat klien menunggu sampai timeout-nya sendiri. (message_start
 	// mendahului seluruh blok, jadi perbandingan dimulai dari peristiwa kedua.)
 	urut := namaPeristiwa(ps)
-	if got := strings.Join(urut[1:7], ","); got != "content_block_start,content_block_delta,content_block_delta,content_block_stop,content_block_start,content_block_delta" {
+	if got := strings.Join(urut[1:7], ","); got != "content_block_start,content_block_delta,content_block_stop,content_block_start,content_block_delta,content_block_stop" {
 		t.Errorf("urutan 6 peristiwa blok pertama salah: %s", got)
 	}
 
