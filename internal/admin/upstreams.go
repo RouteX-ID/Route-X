@@ -398,7 +398,7 @@ func (h *Handlers) validasiPasanganPoolBerubah(w http.ResponseWriter, r *http.Re
 // (B-1897): NULL/absen sah berarti tanpa batas, tetapi 0/negatif dibaca
 // tidak konsisten oleh konsumen (guard mensyaratkan > 0, gateway membaca
 // <= 0 sebagai tanpa batas, router mengecualikan) dan kini juga ditolak
-// CHECK migrasi 0033. Menulis 400 validation_error menyebut field-nya.
+// CHECK migrasi 0033. Menulis 400 invalid_limit menyebut field-nya.
 func validasiBatasProvider(w http.ResponseWriter, r *http.Request, req createProviderReq) bool {
 	for _, f := range []struct {
 		nama  string
@@ -409,7 +409,7 @@ func validasiBatasProvider(w http.ResponseWriter, r *http.Request, req createPro
 		{"max_concurrent", req.MaxConcurrent.Nilai},
 	} {
 		if f.nilai != nil && *f.nilai <= 0 {
-			httpx.BadRequest(w, r, "validation_error", f.nama+" harus lebih besar dari 0 bila diisi; kosongkan untuk tanpa batas")
+			httpx.BadRequest(w, r, "invalid_limit", f.nama+" harus lebih besar dari 0 bila diisi; kosongkan untuk tanpa batas")
 			return false
 		}
 	}
@@ -711,7 +711,6 @@ func (h *Handlers) deleteProvider(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.invalidateKebijakanPolimorfik(ctx)
-	h.invalidateRules(ctx)
 	if h.priceCache != nil {
 		h.priceCache.Invalidate()
 	}

@@ -68,6 +68,18 @@ begin
         return part;
     end if;
 
+    -- Kunci induk lebih dulu (W-3 review Neon PR #110): DML/SELECT
+    -- produksi selalu mengunci parent sebelum anak, jadi mengunci
+    -- defpart lebih dulu membuka AB-BA deadlock. CREATE TABLE ...
+    -- PARTITION OF parent di bawah memang mengambil ACCESS EXCLUSIVE
+    -- atas parent, jadi memajukannya ke sini tidak menaikkan level
+    -- lock; sekaligus menserialisasi panggilan serentak, lalu cek
+    -- ulang partisi di bawah lock.
+    execute format('lock table %I in access exclusive mode', parent);
+    if to_regclass(part) is not null then
+        return part;
+    end if;
+
     -- Pindahkan baris DEFAULT yang masuk rentang bulan ini keluar dulu.
     -- Lock ACCESS EXCLUSIVE atas partisi DEFAULT menutup jendela race
     -- antara stash dan DELETE: penulis bersamaan menunggu sampai
@@ -95,6 +107,10 @@ begin
             if ada_baris then
                 execute format('delete from %I where %I >= $1 and %I < $2', defpart, keycol, keycol)
                     using start_at, end_at;
+            else
+                -- N-3: jangan tunggu ON COMMIT DROP; fungsi ini bisa
+                -- dipanggil berulang dalam satu transaksi.
+                execute format('drop table %I', stash);
             end if;
         end if;
     end if;
@@ -117,7 +133,7 @@ end;
 $$ language plpgsql;
 
 comment on function create_monthly_partition(text, date) is
-    'Membuat partisi bulanan bernama <parent>_YYYYMM bila belum ada; baris partisi DEFAULT dalam rentang dipindahkan ke partisi baru, bukan menggagalkan pembuatan. Batas bulan UTC eksplisit, partisi DEFAULT dikunci selama pemindahan. Dipakai migrasi dan worker pemeliharaan.';
+    'Membuat partisi bulanan bernama <parent>_YYYYMM bila belum ada; baris partisi DEFAULT dalam rentang dipindahkan ke partisi baru, bukan menggagalkan pembuatan. Batas bulan UTC eksplisit, induk dikunci lebih dulu lalu partisi DEFAULT selama pemindahan. Dipakai migrasi dan worker pemeliharaan.';
 
 -- Pakukan search_path fungsi ke skema tempat ia dibuat (pola migrasi 0018:
 -- skema dibaca dinamis dari current_schema(), bukan literal).

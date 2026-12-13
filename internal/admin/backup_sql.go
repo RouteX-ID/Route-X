@@ -104,16 +104,49 @@ type pemindaiDump struct {
 	bytePrev2   byte // byte normal sebelum bytePrev
 	pendingCopy bool // kepala COPY ... FROM stdin selesai; data mulai baris berikut
 
-	// literal berjalan/terakhir (string atau identifier, dipotong 64 byte):
-	// isi string tidak masuk buffer pernyataan, tetapi nilai
+	// literal berjalan (string/identifier/dollar-quote, dipotong 64
+	// byte): isi string tidak masuk buffer pernyataan, tetapi nilai
 	// SET standard_conforming_strings = 'off' harus terbaca (B-1905).
-	literal         []byte
-	literalTerakhir string
-	// tokenAwal menahan 12 token pertama pernyataan (kata kerangka +
-	// literal, huruf besar) — bahan deteksi SET/set_config
-	// standard_conforming_strings yang tidak bisa dilewati padding
-	// pernyataan panjang (jalur stmtPenuh) sekalipun.
-	tokenAwal []string
+	literal []byte
+	// tokenAwal menahan token berjenis pertama pernyataan (kata
+	// kerangka vs literal vs simbol) — bahan deteksi SET/RESET
+	// standard_conforming_strings di awal pernyataan. Pemanggilan
+	// set_config di mana pun dilacak terpisah oleh rangkaSetConfig
+	// sebagai jendela berjalan, jadi padding token tidak melewatinya
+	// (W-2 review Neon PR #110).
+	tokenAwal    []tokenPindai
+	rangkaSetCfg []rangkaSetConfig
+	scsDitolak   bool
+}
+
+// jenisTokenPindai membedakan kata kerangka SQL dari literal string dan
+// identifier terkuotasi: 'set_config' sebagai data INSERT bukan
+// pemanggilan fungsi (false positive W-2).
+type jenisTokenPindai int
+
+const (
+	tokenKata jenisTokenPindai = iota
+	tokenLiteral
+	tokenIdentifier
+	tokenSimbol
+)
+
+type tokenPindai struct {
+	nilai string // ternormalisasi huruf besar, terpotong spasi tepi
+	jenis jenisTokenPindai
+}
+
+// rangkaSetConfig adalah satu pemanggilan set_config(...) yang sedang
+// dilacak argumennya (bertumpuk untuk pemanggilan bersarang).
+type rangkaSetConfig struct {
+	tahap      int // 0 menunggu '(', 1 argumen pertama, 2 argumen kedua, 3 sisa
+	kedalaman  int
+	arg1Nilai  string
+	arg1Jenis  jenisTokenPindai
+	arg1Jumlah int
+	arg2Nilai  string
+	arg2Jenis  jenisTokenPindai
+	arg2Jumlah int
 }
 
 func (p *pemindaiDump) jalankan() error {
@@ -168,18 +201,23 @@ func (p *pemindaiDump) langkah(b byte) error {
 		}
 		// String E'...' PostgreSQL: backslash meng-escape byte berikut
 		// (\' dan \\ bukan penutup string); '' tetap escape. Tanpa
-		// keadaan ini pemindai desinkron dari psql (B-1887).
+		// keadaan ini pemindai desinkron dari psql (B-1887). Byte yang
+		// di-escape ikut dicatat sebagai isi literal: E'\off' bernilai
+		// 'off' di PostgreSQL dan harus terbaca begitu (W-2).
 		if b == '\\' {
-			_, _ = p.br.ReadByte()
+			if nb, err := p.br.ReadByte(); err == nil {
+				p.catatLiteral(nb)
+			}
 			return nil
 		}
 		if b == '\'' {
 			if nb, ok := p.intip(); ok && nb == '\'' {
 				_, _ = p.br.ReadByte()
+				p.catatLiteral('\'')
 				return nil
 			}
 			p.keadaan = pindaiNormal
-			p.selesaiLiteral()
+			p.selesaiLiteral(tokenLiteral)
 			p.bytePrev, p.bytePrev2 = b, 0
 		}
 		return nil
@@ -190,10 +228,11 @@ func (p *pemindaiDump) langkah(b byte) error {
 		if b == '\'' {
 			if nb, ok := p.intip(); ok && nb == '\'' {
 				_, _ = p.br.ReadByte() // '' adalah kutip ter-escape, tetap di string
+				p.catatLiteral('\'')
 				return nil
 			}
 			p.keadaan = pindaiNormal
-			p.selesaiLiteral()
+			p.selesaiLiteral(tokenLiteral)
 		}
 		return nil
 	case pindaiIdentifier:
@@ -203,10 +242,11 @@ func (p *pemindaiDump) langkah(b byte) error {
 		if b == '"' {
 			if nb, ok := p.intip(); ok && nb == '"' {
 				_, _ = p.br.ReadByte()
+				p.catatLiteral('"')
 				return nil
 			}
 			p.keadaan = pindaiNormal
-			p.selesaiLiteral()
+			p.selesaiLiteral(tokenIdentifier)
 		}
 		return nil
 	case pindaiKomentarBaris:
@@ -229,10 +269,19 @@ func (p *pemindaiDump) langkah(b byte) error {
 		}
 		return nil
 	case pindaiDollar:
+		// Isi dollar-quote dicatat sebagai literal: argumen
+		// set_config($$standard_conforming_strings$$, $$off$$, ...)
+		// harus terbaca nilainya (W-2). Badan fungsi $$...$$ yang
+		// panjang hanya tertahan 64 byte pertama, cukup untuk nilai
+		// yang dinilai.
 		if b == '$' && p.cocokPenanda(p.dollar) {
 			p.keadaan = pindaiNormal
 			p.dollar = ""
+			p.selesaiLiteral(tokenLiteral)
+			p.bytePrev, p.bytePrev2 = '$', 0
+			return nil
 		}
+		p.catatLiteral(b)
 		return nil
 	}
 
@@ -254,6 +303,12 @@ func (p *pemindaiDump) langkah(b byte) error {
 	case '\'':
 		if (p.bytePrev == 'E' || p.bytePrev == 'e') && !isByteIdentifier(p.bytePrev2) {
 			p.keadaan = pindaiStringEscape
+			// Awalan E bukan token tersendiri: jangan dorong "E" ke
+			// aliran token sebelum literalnya, atau indeks nilai
+			// SET ... = E'off' bergeser dan lolos (W-2).
+			if n := len(p.kata); n > 0 && (p.kata[n-1] == 'E' || p.kata[n-1] == 'e') {
+				p.kata = p.kata[:n-1]
+			}
 		} else {
 			p.keadaan = pindaiStringTunggal
 		}
@@ -342,8 +397,9 @@ func (p *pemindaiDump) akhirPernyataan() error {
 		p.tokenTerakhir = ""
 		p.programKetemu = false
 		p.literal = p.literal[:0]
-		p.literalTerakhir = ""
 		p.tokenAwal = p.tokenAwal[:0]
+		p.rangkaSetCfg = p.rangkaSetCfg[:0]
+		p.scsDitolak = false
 	}()
 	p.selesaiKata()
 	// B-1905: SET/set_config standard_conforming_strings mati membuat
@@ -354,7 +410,7 @@ func (p *pemindaiDump) akhirPernyataan() error {
 	// token awal supaya padding pernyataan panjang tidak melewatinya,
 	// dan kemunculan di dalam string/komentar tidak memicu (isi
 	// string hanya masuk sebagai token literal, bukan kerangka SET).
-	if scsMatiDariToken(p.tokenAwal) {
+	if p.scsDitolak || scsMatiDariToken(p.tokenAwal) {
 		return fmt.Errorf("%w: SET standard_conforming_strings mati", errDumpMetaCommand)
 	}
 	if p.stmtPenuh {
@@ -409,46 +465,169 @@ func (p *pemindaiDump) catatLiteral(b byte) {
 	}
 }
 
-// selesaiLiteral menutup literal yang baru berakhir sebagai literalTerakhir
-// ternormalisasi huruf kecil.
-func (p *pemindaiDump) selesaiLiteral() {
-	p.literalTerakhir = strings.ToLower(strings.TrimSpace(string(p.literal)))
+// selesaiLiteral menutup literal yang baru berakhir dan mengumpankannya
+// sebagai token berjenis ke aliran token pernyataan.
+func (p *pemindaiDump) selesaiLiteral(jenis jenisTokenPindai) {
+	nilai := strings.ToUpper(strings.TrimSpace(string(p.literal)))
 	p.literal = p.literal[:0]
-	if len(p.tokenAwal) < 12 {
-		p.tokenAwal = append(p.tokenAwal, strings.ToUpper(p.literalTerakhir))
+	p.umpanToken(tokenPindai{nilai: nilai, jenis: jenis})
+}
+
+// umpanToken mencatat satu token berjenis: token awal pernyataan untuk
+// penilaian SET/RESET, dan pelacak pemanggilan set_config berjalan di
+// seluruh pernyataan (tanpa batas jumlah token, W-2).
+func (p *pemindaiDump) umpanToken(t tokenPindai) {
+	if len(p.tokenAwal) < 8 {
+		p.tokenAwal = append(p.tokenAwal, t)
+	}
+	// Umpankan dulu ke rangka yang sudah terbuka (token ini bagian dari
+	// argumennya), baru buka rangka baru bila token ini kata set_config
+	// kerangka — literal 'set_config' sebagai data tidak memicu.
+	for i := range p.rangkaSetCfg {
+		p.langkahSetConfig(&p.rangkaSetCfg[i], t)
+	}
+	// Buang rangka yang sudah selesai (tahap -1).
+	hidup := p.rangkaSetCfg[:0]
+	for _, r := range p.rangkaSetCfg {
+		if r.tahap >= 0 {
+			hidup = append(hidup, r)
+		}
+	}
+	p.rangkaSetCfg = hidup
+	if (t.jenis == tokenKata || t.jenis == tokenIdentifier) && t.nilai == "SET_CONFIG" {
+		p.rangkaSetCfg = append(p.rangkaSetCfg, rangkaSetConfig{})
 	}
 }
 
-// scsMatiDariToken menilai urutan token awal pernyataan: bentuk
-// SET [LOCAL|SESSION] standard_conforming_strings [TO|=] <mati> dan
-// set_config('standard_conforming_strings', '<mati>', ...) sama-sama
-// mematikan standard_conforming_strings untuk sesi restore (B-1905).
-// Nilai mati boolean PostgreSQL: off/false/no/0.
-func scsMatiDariToken(token []string) bool {
-	mati := func(v string) bool {
-		return v == "OFF" || v == "FALSE" || v == "NO" || v == "0"
-	}
-	for i, t := range token {
-		if t == "SET_CONFIG" && i+2 < len(token) &&
-			token[i+1] == "STANDARD_CONFORMING_STRINGS" && mati(token[i+2]) {
-			return true
+// langkahSetConfig memajukan satu rangka pemanggilan set_config.
+// Penilaian konservatif (W-2): panggilan hanya lolos bila argumen
+// pertama literal tunggal yang BUKAN standard_conforming_strings, atau
+// argumen kedua literal tunggal bernilai hidup eksplisit. Ekspresi,
+// concat, dan identifier sebagai argumen pertama yang menyentuh SCS
+// tidak bisa dibuktikan aman dari lexer, jadi ditolak.
+func (p *pemindaiDump) langkahSetConfig(r *rangkaSetConfig, t tokenPindai) {
+	switch r.tahap {
+	case 0: // menunggu '('
+		if t.jenis == tokenSimbol && t.nilai == "(" {
+			r.tahap, r.kedalaman = 1, 1
+		} else {
+			r.tahap = -1 // set_config sebagai nama kolom, bukan panggilan
+		}
+	case 1, 2: // argumen pertama / kedua
+		if t.jenis == tokenSimbol {
+			switch t.nilai {
+			case "(":
+				r.kedalaman++
+				p.catatArgSetConfig(r, t)
+				return
+			case ")":
+				r.kedalaman--
+				if r.kedalaman == 0 {
+					if r.tahap == 2 {
+						p.nilaiSetConfig(r)
+					}
+					r.tahap = -1
+					return
+				}
+				p.catatArgSetConfig(r, t)
+				return
+			case ",":
+				if r.kedalaman == 1 {
+					if r.tahap == 1 {
+						r.tahap = 2
+					} else {
+						p.nilaiSetConfig(r)
+						r.tahap = 3
+					}
+					return
+				}
+			}
+		}
+		p.catatArgSetConfig(r, t)
+	case 3: // sisa argumen, hanya lacak kedalaman
+		if t.jenis == tokenSimbol {
+			if t.nilai == "(" {
+				r.kedalaman++
+			} else if t.nilai == ")" {
+				r.kedalaman--
+				if r.kedalaman == 0 {
+					r.tahap = -1
+				}
+			}
 		}
 	}
-	if len(token) == 0 || token[0] != "SET" {
+}
+
+func (p *pemindaiDump) catatArgSetConfig(r *rangkaSetConfig, t tokenPindai) {
+	if r.tahap == 1 {
+		if r.arg1Jumlah == 0 {
+			r.arg1Nilai, r.arg1Jenis = t.nilai, t.jenis
+		}
+		r.arg1Jumlah++
+	} else if r.tahap == 2 {
+		if r.arg2Jumlah == 0 {
+			r.arg2Nilai, r.arg2Jenis = t.nilai, t.jenis
+		}
+		r.arg2Jumlah++
+	}
+}
+
+func (p *pemindaiDump) nilaiSetConfig(r *rangkaSetConfig) {
+	if r.arg1Jumlah == 1 && r.arg1Jenis == tokenLiteral &&
+		r.arg1Nilai != "STANDARD_CONFORMING_STRINGS" {
+		return // menyentuh GUC lain, bukan urusan pemindai
+	}
+	if r.arg2Jumlah == 1 && r.arg2Jenis == tokenLiteral && nilaiSCSHidup(r.arg2Nilai) {
+		return
+	}
+	p.scsDitolak = true
+}
+
+// nilaiSCSHidup adalah allowlist nilai hidup eksplisit. pg_dump sah
+// menulis on; prefiks boolean PostgreSQL untuk mati (f/fa/fal/fals/n/
+// of) dan bentuk lain (DEFAULT, ekspresi) tidak ada di daftar ini,
+// jadi tertolak tanpa perlu mengenali tiap ejaan mati (W-2).
+func nilaiSCSHidup(v string) bool {
+	return v == "ON" || v == "TRUE" || v == "YES" || v == "1"
+}
+
+// scsMatiDariToken menilai token awal pernyataan bentuk
+// SET [LOCAL|SESSION] standard_conforming_strings [TO|=] <nilai> dan
+// RESET standard_conforming_strings: hanya nilai hidup eksplisit yang
+// lolos (allowlist, W-2). Nama GUC boleh kata kerangka atau identifier
+// terkuotasi; nilai boleh kata atau literal.
+func scsMatiDariToken(token []tokenPindai) bool {
+	if len(token) == 0 || token[0].jenis != tokenKata {
+		return false
+	}
+	namaSCS := func(t tokenPindai) bool {
+		return (t.jenis == tokenKata || t.jenis == tokenIdentifier) &&
+			t.nilai == "STANDARD_CONFORMING_STRINGS"
+	}
+	if token[0].nilai == "RESET" {
+		return len(token) > 1 && namaSCS(token[1])
+	}
+	if token[0].nilai != "SET" {
 		return false
 	}
 	i := 1
-	if i < len(token) && (token[i] == "LOCAL" || token[i] == "SESSION") {
+	if i < len(token) && token[i].jenis == tokenKata &&
+		(token[i].nilai == "LOCAL" || token[i].nilai == "SESSION") {
 		i++
 	}
-	if i >= len(token) || token[i] != "STANDARD_CONFORMING_STRINGS" {
+	if i >= len(token) || !namaSCS(token[i]) {
 		return false
 	}
 	i++
-	if i < len(token) && token[i] == "TO" {
+	if i < len(token) && ((token[i].jenis == tokenKata && token[i].nilai == "TO") ||
+		(token[i].jenis == tokenSimbol && token[i].nilai == "=")) {
 		i++
 	}
-	return i < len(token) && mati(token[i])
+	if i >= len(token) {
+		return true
+	}
+	v := token[i]
+	return !((v.jenis == tokenKata || v.jenis == tokenLiteral) && nilaiSCSHidup(v.nilai))
 }
 
 // catatByte mencatat satu byte keadaan normal: masuk buffer pernyataan
@@ -464,6 +643,9 @@ func (p *pemindaiDump) catatByte(b byte) {
 		return
 	}
 	p.selesaiKata()
+	if b == '(' || b == ')' || b == ',' || b == '=' {
+		p.umpanToken(tokenPindai{nilai: string(b), jenis: tokenSimbol})
+	}
 }
 
 // kataMaksPindai membatasi kata yang ditahan pelacak token; kata kunci
@@ -493,9 +675,7 @@ func (p *pemindaiDump) selesaiKata() {
 	if p.tokenPertama == "" {
 		p.tokenPertama = w
 	}
-	if len(p.tokenAwal) < 12 {
-		p.tokenAwal = append(p.tokenAwal, w)
-	}
+	p.umpanToken(tokenPindai{nilai: w, jenis: tokenKata})
 	if w == "PROGRAM" && (p.tokenTerakhir == "FROM" || p.tokenTerakhir == "TO") {
 		p.programKetemu = true
 	}

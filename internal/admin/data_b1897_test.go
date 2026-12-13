@@ -13,7 +13,7 @@ import (
 	"github.com/NexGen-X/Route-X/internal/database"
 )
 
-// B-1897: validasi batas provider di handler (400 validation_error
+// B-1897: validasi batas provider di handler (400 invalid_limit
 // menyebut field) dan penghapusan baris polimorfik budgets/rate_limits/
 // bans aktif dalam tx yang sama dengan penghapusan induknya.
 
@@ -27,7 +27,7 @@ func TestB1897ValidasiBatasProvider(t *testing.T) {
 			"name": "prov-b1897-" + field, "kind": "openai",
 			"base_url": "https://api.openai.com/v1", field: 0,
 		}, true)
-		if res.StatusCode != http.StatusBadRequest || !strings.Contains(string(body), field) {
+		if res.StatusCode != http.StatusBadRequest || !strings.Contains(string(body), field) || !strings.Contains(string(body), "\"invalid_limit\"") {
 			t.Fatalf("create %s=0: status=%d body=%s, mau 400 menyebut field", field, res.StatusCode, body)
 		}
 	}
@@ -47,7 +47,7 @@ func TestB1897ValidasiBatasProvider(t *testing.T) {
 	res, body = client.do(http.MethodPut, "/api/admin/upstreams/providers/"+prov.ID, map[string]any{
 		"max_concurrent": -2,
 	}, true)
-	if res.StatusCode != http.StatusBadRequest || !strings.Contains(string(body), "max_concurrent") {
+	if res.StatusCode != http.StatusBadRequest || !strings.Contains(string(body), "max_concurrent") || !strings.Contains(string(body), "\"invalid_limit\"") {
 		t.Fatalf("update max_concurrent=-2: status=%d body=%s, mau 400 menyebut field", res.StatusCode, body)
 	}
 	// Null eksplisit tetap sah (tanpa batas).

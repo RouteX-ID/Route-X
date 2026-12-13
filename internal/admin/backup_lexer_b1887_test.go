@@ -43,6 +43,21 @@ func TestPindaiDumpSCSOffB1905(t *testing.T) {
 		"SET standard_conforming_strings = no;\n",
 		"SELECT pg_catalog.set_config('standard_conforming_strings', 'off', false);\n",
 		"SET" + strings.Repeat(" ", 9000) + "standard_conforming_strings = off;\n",
+		// W-2 review Neon PR #110: 4 vektor bypass.
+		"SET standard_conforming_strings = E'off';\n",
+		"SELECT set_config('standard_conforming_strings', E'off', false);\n",
+		"SET standard_conforming_strings = f;\n",
+		"SET standard_conforming_strings = 'n';\n",
+		"SET standard_conforming_strings = of;\n",
+		"SET standard_conforming_strings = fa;\n",
+		"SELECT pg_catalog.set_config('standard_conforming_strings', 'f', false);\n",
+		"SELECT 1,2,3,4,5,6,7,8,9,10,11, pg_catalog.set_config('standard_conforming_strings', 'off', false);\n",
+		"SELECT pg_catalog.set_config($$standard_conforming_strings$$, $$off$$, false);\n",
+		"SELECT set_config('standard_conforming_strings', E'\\off', false);\n",
+		"RESET standard_conforming_strings;\n",
+		"SET standard_conforming_strings = DEFAULT;\n",
+		"SELECT set_config('standard_conforming_' || 'strings', 'off', false);\n",
+		"SELECT \"set_config\"('standard_conforming_strings', 'off', false);\n",
 	}
 	for _, d := range ditolak {
 		if err := pindaiDumpSQL(strings.NewReader(d)); !errors.Is(err, errDumpMetaCommand) {
@@ -57,6 +72,11 @@ func TestPindaiDumpSCSOffB1905(t *testing.T) {
 		"/* SET standard_conforming_strings = off */ SELECT 1;\n",
 		"UPDATE t SET standard_conforming_strings = 'off';\n",
 		"SELECT pg_catalog.set_config('search_path', '', false);\n",
+		// W-2: false positive INSERT + nilai hidup eksplisit lolos.
+		"INSERT INTO t VALUES ('set_config', 'standard_conforming_strings', 'off');\n",
+		"SET standard_conforming_strings = E'on';\n",
+		"SELECT set_config('standard_conforming_strings', 'on', false);\n",
+		"SELECT set_config($$standard_conforming_strings$$, $$on$$, false);\n",
 	}
 	for _, d := range sah {
 		if err := pindaiDumpSQL(strings.NewReader(d)); err != nil {
