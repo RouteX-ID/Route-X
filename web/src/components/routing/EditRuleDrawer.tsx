@@ -107,6 +107,16 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
     });
   };
 
+  // B-1893: kolom percobaan milik mode lain tidak ikut menggerbang
+  // simpan — max_attempts disembunyikan di mode combo (payload
+  // memakai Anggaran Percobaan ComboBuilder) dan attemptsCombo
+  // tidak tampil di mode model_only.
+  const kolomTakSahEfektif = new Set(
+    [...kolomTakSah].filter((nama) =>
+      editMode === 'combo_routing' ? nama !== 'maxAttempts' : nama !== 'attemptsCombo',
+    ),
+  );
+
   const [editRuleForm, setEditRuleForm] = useState<EditRuleFormState>({
     name: '',
     description: '',
@@ -269,7 +279,7 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
     // kolom itu menampilkan galat tetapi nilainya tidak pernah
     // sampai ke state, jadi menyimpan sekarang akan menulis
     // nilai lama yang tidak lagi operator lihat.
-    if (kolomTakSah.size > 0) {
+    if (kolomTakSahEfektif.size > 0) {
       toast.error(
         'Masih ada kolom angka yang tidak sah — perbaiki isian yang ditandai galat sebelum menyimpan.',
         'Data Aturan Tidak Lengkap'
@@ -668,6 +678,11 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
 
             {showEditAdvanced && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3">
+                {/* B-1893: di mode combo anggaran percobaan diatur
+                    ComboBuilder dan payload menimpa max_attempts —
+                    field ini disembunyikan agar tidak ada dua
+                    field percobaan yang satu diam-diam dibuang. */}
+                {editMode !== 'combo_routing' && (
                 <div>
                   <label htmlFor="edit-rule-max-attempts" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1">
                     Maksimal Percobaan
@@ -683,6 +698,7 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
                     className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono text-xs focus:outline-none focus:border-accent transition-colors"
                   />
                 </div>
+                )}
                 <div>
                   <label htmlFor="edit-rule-backoff" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1">
                     Jeda Backoff (ms)

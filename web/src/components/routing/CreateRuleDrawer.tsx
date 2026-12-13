@@ -109,6 +109,17 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
     });
   };
 
+  // B-1893: kolom percobaan milik mode lain tidak ikut menggerbang
+  // simpan — max_attempts disembunyikan di mode combo (payload
+  // memakai Anggaran Percobaan ComboBuilder) dan attemptsCombo
+  // tidak tampil di mode model_only; entri basi dari mode
+  // sebelumnya tidak boleh memblokir mode yang sedang aktif.
+  const kolomTakSahEfektif = new Set(
+    [...kolomTakSah].filter((nama) =>
+      mode === 'combo_routing' ? nama !== 'maxAttempts' : nama !== 'attemptsCombo',
+    ),
+  );
+
   const resetForm = () => {
     setNewRule(INITIAL_RULE_STATE);
     setMode('model_only');
@@ -167,7 +178,7 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
     // kolom itu menampilkan galat tetapi nilainya tidak pernah
     // sampai ke state, jadi menyimpan sekarang akan menulis
     // nilai lama yang tidak lagi operator lihat.
-    if (kolomTakSah.size > 0) {
+    if (kolomTakSahEfektif.size > 0) {
       toast.error(
         'Masih ada kolom angka yang tidak sah — perbaiki isian yang ditandai galat sebelum menyimpan.',
         'Data Aturan Tidak Lengkap'
@@ -503,6 +514,11 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
 
             {showAdvanced && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3">
+                {/* B-1893: di mode combo anggaran percobaan diatur
+                    ComboBuilder dan payload menimpa max_attempts —
+                    field ini disembunyikan agar tidak ada dua
+                    field percobaan yang satu diam-diam dibuang. */}
+                {mode !== 'combo_routing' && (
                 <div>
                   <label htmlFor="create-rule-max-attempts" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1">
                     Maksimal Percobaan
@@ -518,6 +534,7 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
                     className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono text-xs focus:outline-none focus:border-accent transition-colors"
                   />
                 </div>
+                )}
                 <div>
                   <label htmlFor="create-rule-backoff" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1">
                     Jeda Backoff (ms)

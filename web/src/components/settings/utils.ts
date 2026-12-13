@@ -34,6 +34,23 @@ export function labelSettingDikenal(key: string): string | null {
 }
 
 /**
+ * B-1893: tab Pengaturan pemilik pengelolaan kunci terkelola —
+ * tombol "Kelola" di tab Lanjutan menavigasi ke tab ini, bukan
+ * sekadar menggulir ke atas tab yang sama (no-op lama). Kunci
+ * terkelola tanpa tab pemilik dikenal mengembalikan null dan
+ * tidak menawarkan tombol kelola.
+ */
+const TAB_KUNCI_DIKENAL: Record<string, 'domain' | 'cache'> = {
+  'system:response_cache': 'cache',
+  'system:domain:config': 'domain',
+  'system:public_url': 'domain',
+};
+
+export function tabTujuanSetting(key: string): 'domain' | 'cache' | null {
+  return TAB_KUNCI_DIKENAL[key] ?? null;
+}
+
+/**
  * Cek apakah sebuah kunci parameter dicadangkan untuk subsistem internal Route-X
  */
 export function isReservedSetting(key: string): boolean {

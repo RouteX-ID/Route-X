@@ -271,8 +271,12 @@ export const CacheTab: React.FC<CacheTabProps> = ({ onKotorChange }) => {
     // dibatasi ±660px seperti patokan mockup Calm Console —
     // lihat catatan yang sama di DomainTab.
     <div className="max-w-[660px] bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
+      {/* B-1894: bertumpuk sampai lg — terukur render nyata
+          768px: baris sm:flex-row menekan judul hingga 65px
+          (72px tinggi, membungkus 4 baris) karena tombol
+          nowrap shrink-0 memakan 289px dari panel 448px. */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="flex items-center gap-3 min-w-0">
           <Zap className="w-5 h-5 text-accent-text shrink-0" aria-hidden="true" />
           <div>
             <div className="flex items-center gap-2">
@@ -291,7 +295,7 @@ export const CacheTab: React.FC<CacheTabProps> = ({ onKotorChange }) => {
         {/* B-1673: whitespace-nowrap + shrink-0 — label tombol
             header dulu membungkus 2 baris di desktop karena baris
             header berbagi ruang dengan blok judul. */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto shrink-0">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full lg:w-auto shrink-0">
           {cache?.enabled ? (
             <Button variant="danger" size="sm" isLoading={menyimpan} disabled={basi} onClick={() => void handleNonaktifkan()} className="whitespace-nowrap">
               Nonaktifkan Cache

@@ -747,6 +747,7 @@ export const Settings: React.FC = () => {
           }}
           onSaveSetting={(key) => void handleSave(key)}
           onDeleteSetting={(key) => void handleDeleteSetting(key)}
+          onNavigateTab={pindahTabBerpenjaga}
         />
         </div>
       )}

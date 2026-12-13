@@ -107,10 +107,14 @@ export const LiveRequestsFeed: React.FC<LiveRequestsFeedProps> = ({
                   onClick={() => onNavigate('/requests')}
                   aria-label={`Buka permintaan ${labelModel(req.requested_model || req.model_id)} di halaman Permintaan`}
                   title="Buka halaman Permintaan"
-                  className="w-full min-h-[44px] sm:min-h-[38px] py-2 px-1 flex items-center justify-between gap-2 text-left text-xs hover:bg-bg-surface-2/30 transition-colors cursor-pointer group focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+                  className="w-full min-h-[44px] py-2 px-1 flex flex-col justify-center gap-1 text-left text-xs hover:bg-bg-surface-2/30 transition-colors cursor-pointer group focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
                 >
-                  {/* Kiri: Status code, Model Name, Protocol */}
-                  <span className="flex items-center gap-2 min-w-0">
+                  {/* B-1894/PR-7: baris dua tingkat — panel umpan
+                      hanya 1/3 grid di desktop sehingga satu baris
+                      menekan nama model hingga 0–6 karakter.
+                      Baris 1: status + nama model + SSE + mata.
+                      Baris 2: meta durasi/token/waktu. */}
+                  <span className="flex items-center gap-2 min-w-0 w-full">
                     <span className={`font-mono font-medium text-[11px] tabular-nums shrink-0 px-1.5 py-0.5 rounded border ${statusBadgeClass}`}>
                       {req.status_code}
                     </span>
@@ -143,10 +147,14 @@ export const LiveRequestsFeed: React.FC<LiveRequestsFeedProps> = ({
                         </span>
                       </span>
                     )}
+                    <span className="p-1 text-text-muted group-hover:text-white transition-colors shrink-0" aria-hidden="true">
+                      <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+                    </span>
                   </span>
 
-                  {/* Kanan: Latency, Tokens, Time */}
-                  <span className="flex items-center gap-2 shrink-0 font-mono text-[11px] text-text-secondary">
+                  {/* Baris 2: Latency, Tokens, Time — sejajar
+                      awal nama model (lencana status + gap). */}
+                  <span className="flex items-center gap-2 font-mono text-[11px] text-text-secondary pl-[46px]">
                     <span className="tabular-nums">{req.duration_ms}ms</span>
                     <span className="text-text-muted select-none" aria-hidden="true">·</span>
                     {/* W2-12: format sama dengan tabel Requests
@@ -155,10 +163,11 @@ export const LiveRequestsFeed: React.FC<LiveRequestsFeedProps> = ({
                         absen tampil '—', bukan 0 karangan dari `|| 0`.
                         W2-01: penanda lantai redup yang sama seperti
                         tabel/kartu. */}
-                    {/* B-1673: segmen token hanya tampil >= lg —
-                        panel umpan sempit bahkan di desktop,
-                        ruangnya diprioritaskan untuk nama model. */}
-                    <span className="text-text-muted tabular-nums hidden lg:inline">
+                    {/* PR-7: segmen token kini selalu tampil —
+                        meta pindah ke baris kedua sehingga tidak
+                        lagi berebut ruang dengan nama model
+                        (menggantikan pembatasan >= lg B-1673). */}
+                    <span className="text-text-muted tabular-nums">
                       {req.total_tokens != null ? `${formatAngka(req.total_tokens)} tok` : '—'}
                       {req.usage_source === 'lantai' && (
                         <span
@@ -169,12 +178,9 @@ export const LiveRequestsFeed: React.FC<LiveRequestsFeedProps> = ({
                         </span>
                       )}
                     </span>
-                    <span className="text-text-muted select-none hidden lg:inline" aria-hidden="true">·</span>
+                    <span className="text-text-muted select-none" aria-hidden="true">·</span>
                     <span className="text-text-muted text-[11px] whitespace-nowrap">
                       {formatTimeAgo(req.created_at)}
-                    </span>
-                    <span className="p-1 text-text-muted group-hover:text-white transition-colors" aria-hidden="true">
-                      <Eye className="w-3.5 h-3.5" aria-hidden="true" />
                     </span>
                   </span>
                 </button>

@@ -263,7 +263,10 @@ export const RuleProvidersDrawer: React.FC<RuleProvidersDrawerProps> = ({
                   </div>
                   {targetM ? (
                     matchedUpstream ? (
-                      <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 shrink-0">
+                      <span
+                        className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 shrink-0 truncate max-w-[160px] sm:max-w-[220px]"
+                        title={matchedUpstream.upstream_model_name}
+                      >
                         ✓ {matchedUpstream.upstream_model_name}
                       </span>
                     ) : (

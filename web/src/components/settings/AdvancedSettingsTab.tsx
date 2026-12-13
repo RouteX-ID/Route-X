@@ -13,7 +13,7 @@ import {
 import { PenandaDataTerakhir } from '../common/PenandaDataTerakhir';
 import { GalatField } from '../common/GalatField';
 import type { AdvancedSettingsTabProps } from './types';
-import { isReservedSetting, labelSettingDikenal } from './utils';
+import { isReservedSetting, labelSettingDikenal, tabTujuanSetting } from './utils';
 import { keadaanMuat } from '../../lib/keadaanMuat';
 
 export const AdvancedSettingsTab: React.FC<AdvancedSettingsTabProps> = ({
@@ -30,6 +30,7 @@ export const AdvancedSettingsTab: React.FC<AdvancedSettingsTabProps> = ({
   onEditChange,
   onSaveSetting,
   onDeleteSetting,
+  onNavigateTab,
 }) => {
   // B-716 (Fase 36): keadaan basi tab ini — muat ulang gagal
   // sementara baris lama tampil (penanda data terakhir di
@@ -185,11 +186,6 @@ export const AdvancedSettingsTab: React.FC<AdvancedSettingsTabProps> = ({
                   <div className="flex items-center gap-2.5 min-w-0">
                     <Sliders className="w-3.5 h-3.5 text-accent-text flex-shrink-0 mt-0.5" />
                     <div className="min-w-0">
-                      {labelSettingDikenal(s.key) && (
-                        <span className="text-xs font-semibold text-text-primary block truncate">
-                          {labelSettingDikenal(s.key)}
-                        </span>
-                      )}
                       {/* B-865: nama parameter langsung di bawah judul tab (h2) = h3. */}
                       {/* B-964: kunci penuh pada title ELEMEN KUNCI (pola
                           B-890) — nilai tampil penuh di textarea, tetapi
@@ -285,7 +281,14 @@ export const AdvancedSettingsTab: React.FC<AdvancedSettingsTabProps> = ({
                     <div className="flex items-start justify-between gap-2 mb-1.5">
                       {/* B-865: nama item di bawah seksi h3 = h4. */}
                       {/* B-964: kunci penuh pada title elemen kunci (pola B-890). */}
-                      <h4 className="text-xs font-bold text-text-primary font-mono truncate" title={s.key}>{s.key}</h4>
+                      <div className="min-w-0">
+                        {labelSettingDikenal(s.key) && (
+                          <span className="text-xs font-semibold text-text-primary block truncate">
+                            {labelSettingDikenal(s.key)}
+                          </span>
+                        )}
+                        <h4 className="text-xs font-bold text-text-primary font-mono truncate" title={s.key}>{s.key}</h4>
+                      </div>
                       <Badge variant={isCLI ? 'neutral' : 'info'}>
                         {isCLI ? 'Integrasi CLI' : 'Sistem'}
                       </Badge>
@@ -313,24 +316,21 @@ export const AdvancedSettingsTab: React.FC<AdvancedSettingsTabProps> = ({
                         </span>
                         Buka Integrasi CLI
                       </a>
-                    ) : (
+                    ) : tabTujuanSetting(s.key) && onNavigateTab ? (
+                      // B-1893: tombol kelola menavigasi ke tab
+                      // pemilik setelan ini — versi lama hanya
+                      // menggulir ke atas tab Lanjutan (no-op,
+                      // pengelolaannya di tab lain).
                       <Button
                         variant="secondary"
                         size="sm"
-                        onClick={() =>
-                        window.scrollTo({
-                          top: 0,
-                          // B-923: hormati reduced-motion — gulir instan
-                          // bagi pengguna yang memintanya.
-                          behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
-                            ? 'auto'
-                            : 'smooth',
-                        })
-                      }
+                        onClick={() => onNavigateTab(tabTujuanSetting(s.key)!)}
                       >
-                        Kelola di Atas
+                        {tabTujuanSetting(s.key) === 'cache'
+                          ? 'Buka Tab Performa & Cache'
+                          : 'Buka Tab Domain'}
                       </Button>
-                    )}
+                    ) : null}
                   </div>
                 </div>
               );

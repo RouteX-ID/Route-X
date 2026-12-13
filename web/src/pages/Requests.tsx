@@ -75,7 +75,13 @@ export const Requests: React.FC = () => {
   // body memang direkam untuk request yang body-nya dibaca).
   const [payloadTidakTersimpan, setPayloadTidakTersimpan] = useState(false);
   const [isInspectorOpen, setIsInspectorOpen] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
+  // B-1892: muat awal dimulai dari true — render pertama sebelum
+  // efek menembak tidak boleh mengklaim "Tidak ada catatan"
+  // (kilasan empty-state). Muat-lebih punya penanda sendiri agar
+  // daftar yang sudah tampil tidak diganti skeleton (pola
+  // AuditLogs isLoadingMore).
+  const [isLoading, setIsLoading] = useState(true);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [isLiveFeed, setIsLiveFeed] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [inspectorError, setInspectorError] = useState<string | null>(null);
@@ -134,7 +140,10 @@ export const Requests: React.FC = () => {
       debounceRef.current = null;
     }
     const reqId = ++listReqRef.current;
-    if (!silent) setIsLoading(true);
+    if (!silent) {
+      if (cursor) setIsLoadingMore(true);
+      else setIsLoading(true);
+    }
     try {
       const params: Record<string, string | number> = { limit: 25 };
       if (cursor) params.cursor = cursor;
@@ -187,7 +196,10 @@ export const Requests: React.FC = () => {
       if (listReqRef.current !== reqId) return;
       setLoadError(err instanceof Error ? err.message : String(err));
     } finally {
-      if (listReqRef.current === reqId && !silent) setIsLoading(false);
+      if (listReqRef.current === reqId && !silent) {
+        setIsLoading(false);
+        setIsLoadingMore(false);
+      }
     }
   };
 
@@ -464,7 +476,7 @@ export const Requests: React.FC = () => {
               variant="secondary"
               size="sm"
               onClick={() => void loadRequests(nextCursor)}
-              isLoading={isLoading}
+              isLoading={isLoadingMore}
             >
               Muat Lebih Banyak…
             </Button>
