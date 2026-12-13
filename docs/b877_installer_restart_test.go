@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -223,7 +224,9 @@ func TestB877SegmenPasangRestartDinamis(t *testing.T) {
 // rollback ke biner lama + skrip gagal (P1 Blacksmith PR #126).
 // S-1/S-2/S-3: probe ber- --max-time, port dibaca dari routex.env,
 // dan pertukaran + dua restart terbukti — bukan sekadar biner lama
-// utuh karena gagal sebelum tukar.
+// utuh karena gagal sebelum tukar. P2/P3 Blacksmith: penugasan
+// PORT terakhir menang (seperti source §9) dan tenggat keseluruhan
+// probe menghentikan loop walau percobaan masih banyak.
 func TestPR5StandaloneHealthzRollback(t *testing.T) {
 	akar := t.TempDir()
 	dirSrc := filepath.Join(akar, "src")
@@ -243,14 +246,20 @@ func TestPR5StandaloneHealthzRollback(t *testing.T) {
 	// Shim curl: catat argumen (bukti --max-time + port dari
 	// routex.env), gagal selama biner BARU terpasang, sukses
 	// sesudah rollback memulihkan biner lama.
+	// Shim tidur 2 detik selama biner baru terpasang: dengan
+	// tenggat keseluruhan 1 detik, loop standalone wajib berhenti
+	// sesudah probe pertama walau ROUTEX_HEALTHZ_TRIES=30 (P3).
 	shimCurl := "#!/bin/sh\n" +
 		"printf '%s\\n' \"$*\" >> \"$CURL_UJI_LOG\"\n" +
-		"grep -q BINER-LAMA-SEHAT \"" + filepath.Join(dirPasang, "ai-gateway") + "\"\n"
+		"if grep -q BINER-LAMA-SEHAT \"" + filepath.Join(dirPasang, "ai-gateway") + "\"; then exit 0; fi\n" +
+		"sleep 2\nexit 1\n"
 	if err := os.WriteFile(filepath.Join(dirShim, "curl"), []byte(shimCurl), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	berkasEnv := filepath.Join(akar, "routex.env")
-	if err := os.WriteFile(berkasEnv, []byte("PORT=18099\n"), 0o600); err != nil {
+	// P2: dua penugasan PORT — yang terakhir (18099) wajib menang,
+	// sama seperti source routex.env di §9.
+	if err := os.WriteFile(berkasEnv, []byte("PORT=8080\nPORT=18099\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	runner := "#!/usr/bin/env bash\nset -euo pipefail\n" +
@@ -267,7 +276,8 @@ func TestPR5StandaloneHealthzRollback(t *testing.T) {
 		"SYSTEMCTL_UJI_UNIT_ADA=1", "SYSTEMCTL_UJI_RESTART_GAGAL=0",
 		"CURL_UJI_LOG="+filepath.Join(akar, "curl.log"),
 		"PORT=", "ROUTEX_ENV_FILE="+berkasEnv,
-		"ROUTEX_SEGMENT_STANDALONE=1", "ROUTEX_HEALTHZ_TRIES=2")
+		"ROUTEX_SEGMENT_STANDALONE=1", "ROUTEX_HEALTHZ_TRIES=30",
+		"ROUTEX_HEALTHZ_DEADLINE_S=1")
 	var buf strings.Builder
 	cmd.Stdout, cmd.Stderr = &buf, &buf
 	if err := cmd.Run(); err == nil {
@@ -290,13 +300,22 @@ func TestPR5StandaloneHealthzRollback(t *testing.T) {
 	if sisa, _ := filepath.Glob(filepath.Join(dirPasang, ".ai-gateway.bak.*")); len(sisa) != 0 {
 		t.Errorf("cadangan tertinggal sesudah rollback: %v", sisa)
 	}
+	if !regexp.MustCompile(`tidak menjawab /healthz \(standalone §8\) sesudah [0-9]+ detik`).MatchString(buf.String()) {
+		t.Errorf("pesan kegagalan tidak melaporkan waktu nyata:\n%s", buf.String())
+	}
 	// S-1/S-2: setiap probe ber- --max-time dan menunjuk port
-	// dari routex.env (18099), bukan fallback 8080.
+	// terakhir dari routex.env (18099), bukan 8080. P3: tepat dua
+	// probe total (1 standalone yang kena tenggat keseluruhan +
+	// 1 rollback sukses), bukan 30 percobaan standalone.
 	logCurl, _ := os.ReadFile(filepath.Join(akar, "curl.log"))
 	if len(logCurl) == 0 {
 		t.Fatal("probe curl tidak pernah dipanggil")
 	}
-	for _, baris := range strings.Split(strings.TrimSpace(string(logCurl)), "\n") {
+	barisCurl := strings.Split(strings.TrimSpace(string(logCurl)), "\n")
+	if len(barisCurl) != 2 {
+		t.Errorf("probe tercatat %d kali, wajib tepat 2 (tenggat keseluruhan):\n%s", len(barisCurl), logCurl)
+	}
+	for _, baris := range barisCurl {
 		if !strings.Contains(baris, "--max-time") || !strings.Contains(baris, "--connect-timeout") {
 			t.Errorf("probe tanpa batas waktu: %s", baris)
 		}

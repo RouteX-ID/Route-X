@@ -365,9 +365,10 @@ CADANGAN_BINER="$INSTALL_DIR/.ai-gateway.bak.$$"
 # menunjuk port layanan yang sebenarnya. routex.env baru di-source
 # §9, jadi di sini PORT diekstrak aman dari berkas itu bila
 # pemanggil belum menyetelnya (pola scripts/ops/update-live.sh);
-# PORT eksplisit pemanggil tetap menang.
+# PORT eksplisit pemanggil tetap menang. Penugasan TERAKHIR yang
+# menang, sama seperti source di §9 (P2 Blacksmith PR #126).
 if [ -z "${PORT:-}" ] && [ -r "${ROUTEX_ENV_FILE:-/etc/routex/routex.env}" ]; then
-    PORT_DARI_ENV="$(grep -E '^PORT=' "${ROUTEX_ENV_FILE:-/etc/routex/routex.env}" | head -n1 | cut -d'=' -f2 | tr -d ' "'"'"'' || true)"
+    PORT_DARI_ENV="$(grep -E '^PORT=' "${ROUTEX_ENV_FILE:-/etc/routex/routex.env}" | tail -n1 | cut -d'=' -f2 | tr -d ' "'"'"'' || true)"
     case "$PORT_DARI_ENV" in
         ''|*[!0-9]*) ;;
         *) PORT="$PORT_DARI_ENV" ;;
@@ -377,6 +378,37 @@ if command -v flock >/dev/null 2>&1; then
     exec 9>"$INSTALL_DIR/.routex-install.lock"
     flock 9
 fi
+# P3 Blacksmith PR #126: tenggat KESELURUHAN probe /healthz.
+# Tanpa ini 30 percobaan x (curl 5 dtk + tidur 2 dtk) bisa ±210
+# detik, bukan ±60 detik yang dilaporkan. Helper ini membatasi
+# totalnya (bawaan 60 detik, ROUTEX_HEALTHZ_DEADLINE_S untuk uji),
+# memangkas --max-time/--connect-timeout/tidur ke sisa tenggat,
+# dan mencatat waktu nyata di HEALTHZ_ELAPSED untuk pesan jujur.
+HEALTHZ_ELAPSED=0
+probe_healthz() {
+    _mulai=$SECONDS
+    _tenggat="${ROUTEX_HEALTHZ_DEADLINE_S:-60}"
+    case "$_tenggat" in ''|*[!0-9]*|0) _tenggat=60 ;; esac
+    for _try in $(seq 1 "${ROUTEX_HEALTHZ_TRIES:-30}"); do
+        _sisa=$((_tenggat - (SECONDS - _mulai)))
+        [ "$_sisa" -gt 0 ] || break
+        _maks=5; [ "$_sisa" -lt 5 ] && _maks="$_sisa"
+        _sambung=2; [ "$_sisa" -lt 2 ] && _sambung="$_sisa"
+        # S-1: batas waktu eksplisit — gateway yang menerima TCP
+        # tetapi tidak menjawab tidak boleh menggantung probe,
+        # membatalkan rollback, dan menahan flock selamanya.
+        if curl -fsS --connect-timeout "$_sambung" --max-time "$_maks" "http://127.0.0.1:${PORT:-8080}/healthz" >/dev/null 2>&1; then
+            HEALTHZ_ELAPSED=$((SECONDS - _mulai))
+            return 0
+        fi
+        _sisa=$((_tenggat - (SECONDS - _mulai)))
+        [ "$_sisa" -gt 0 ] || break
+        _tidur=2; [ "$_sisa" -lt 2 ] && _tidur="$_sisa"
+        sleep "$_tidur"
+    done
+    HEALTHZ_ELAPSED=$((SECONDS - _mulai))
+    return 1
+}
 rollback_biner_lama() {
     if [ "${CADANGAN_LARI:-0}" = "1" ] && [ -f "$CADANGAN_BINER" ]; then
         echo "   Mengembalikan biner sebelumnya dari cadangan lari ini..." >&2
@@ -388,17 +420,9 @@ rollback_biner_lama() {
                 RESTART_ROLLBACK=1
             fi
         fi
-        for _try in $(seq 1 "${ROUTEX_HEALTHZ_TRIES:-30}"); do
-            [ "$RESTART_ROLLBACK" = "1" ] || break
-            # S-1: batas waktu eksplisit — gateway yang menerima TCP
-            # tetapi tidak menjawab tidak boleh menggantung probe,
-            # membatalkan rollback, dan menahan flock selamanya.
-            if curl -fsS --connect-timeout 2 --max-time 5 "http://127.0.0.1:${PORT:-8080}/healthz" >/dev/null 2>&1; then
-                echo "   Rollback berhasil: biner sebelumnya sehat kembali." >&2
-                break
-            fi
-            sleep 2
-        done
+        if [ "$RESTART_ROLLBACK" = "1" ] && probe_healthz; then
+            echo "   Rollback berhasil: biner sebelumnya sehat kembali." >&2
+        fi
     fi
 }
 
@@ -780,15 +804,11 @@ if systemctl cat routex >/dev/null 2>&1; then
     # WAJIB menyetel ROUTEX_SEGMENT_STANDALONE=1 (runbook-deploy §3).
     if [ "${ROUTEX_SEGMENT_STANDALONE:-0}" = "1" ]; then
         SEHAT8=0
-        for _try in $(seq 1 "${ROUTEX_HEALTHZ_TRIES:-30}"); do
-            if curl -fsS --connect-timeout 2 --max-time 5 "http://127.0.0.1:${PORT:-8080}/healthz" >/dev/null 2>&1; then
-                SEHAT8=1
-                break
-            fi
-            sleep 2
-        done
+        if probe_healthz; then
+            SEHAT8=1
+        fi
         if [ "$SEHAT8" -ne 1 ]; then
-            echo "❌ Biner baru tidak menjawab /healthz (standalone §8) — rollback." >&2
+            echo "❌ Biner baru tidak menjawab /healthz (standalone §8) sesudah ${HEALTHZ_ELAPSED} detik — rollback." >&2
             rollback_biner_lama
             exit 1
         fi
@@ -943,15 +963,11 @@ fi
 # instalasi selesai.
 echo "   Memeriksa kesehatan gateway (http://127.0.0.1:${PORT:-8080}/healthz)..."
 SEHAT=0
-for _try in $(seq 1 "${ROUTEX_HEALTHZ_TRIES:-30}"); do
-    if curl -fsS --connect-timeout 2 --max-time 5 "http://127.0.0.1:${PORT:-8080}/healthz" >/dev/null 2>&1; then
-        SEHAT=1
-        break
-    fi
-    sleep 2
-done
+if probe_healthz; then
+    SEHAT=1
+fi
 if [ "$SEHAT" -ne 1 ]; then
-    echo "❌ Gateway tidak menjawab /healthz sesudah ±60 detik — instalasi TIDAK dinyatakan berhasil." >&2
+    echo "❌ Gateway tidak menjawab /healthz sesudah ${HEALTHZ_ELAPSED} detik — instalasi TIDAK dinyatakan berhasil." >&2
     rollback_biner_lama
     echo "   Periksa: journalctl -u routex -n 100 --no-pager" >&2
     exit 1
