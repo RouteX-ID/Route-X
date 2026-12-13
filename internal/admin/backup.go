@@ -767,17 +767,18 @@ func (h *Handlers) jalankanRestore(ctx context.Context, berkasSQL, connStr strin
 	if versi > terkini {
 		return nil, fmt.Errorf("%w: cadangan berasal dari skema versi %d, biner ini hanya mengenal sampai %d", errBackupTidakKompatibel, versi, terkini)
 	}
-	if versi < terkini {
-		// Migrasi dijalankan di skratch — kegagalannya tidak menyentuh
-		// produksi sama sekali, dan hasil akhirnya skema yang persis sama
-		// dengan yang diharapkan biner ini (tidak ada skema hibrida).
-		if _, err := database.Migrate(ctx, &database.DB{Pool: scratchPool}, h.logger); err != nil {
-			return nil, fmt.Errorf("memigrasikan database skratch: %w", err)
-		}
-		versi, err = versiLedgerSkema(ctx, scratchPool)
-		if err != nil || versi != terkini {
-			return nil, fmt.Errorf("%w: migrasi skratch berhenti di versi %d (target %d)", errBackupTidakKompatibel, versi, terkini)
-		}
+	// B-1897: Migrate dijalankan TANPA syarat versi. Dump berlabel versi
+	// terkini sebelumnya langsung ditukar tanpa verifyCoreSchema dan
+	// pemeriksaan checksum ledger yang hidup di dalam Migrate — dump
+	// rusak/termanipulasi berlabel terkini bisa menimpa produksi.
+	// Migrate tanpa migrasi tertunda tetap menjalankan kedua verifikasi
+	// itu; kegagalannya di skratch tidak menyentuh produksi.
+	if _, err := database.Migrate(ctx, &database.DB{Pool: scratchPool}, h.logger); err != nil {
+		return nil, fmt.Errorf("memigrasikan/memverifikasi database skratch: %w", err)
+	}
+	versi, err = versiLedgerSkema(ctx, scratchPool)
+	if err != nil || versi != terkini {
+		return nil, fmt.Errorf("%w: migrasi skratch berhenti di versi %d (target %d)", errBackupTidakKompatibel, versi, terkini)
 	}
 	// Pool skratch harus ditutup sebelum rename: koneksinya sendiri adalah
 	// "pengguna lain" bagi ALTER DATABASE.

@@ -20,6 +20,7 @@ import (
 
 	"github.com/NexGen-X/Route-X/internal/auth"
 	"github.com/NexGen-X/Route-X/internal/database/repo"
+	"github.com/NexGen-X/Route-X/internal/database/repo/policy"
 	"github.com/NexGen-X/Route-X/internal/database/repo/traffic"
 	"github.com/NexGen-X/Route-X/internal/database/repo/upstream"
 	"github.com/NexGen-X/Route-X/internal/database/seed"
@@ -393,11 +394,36 @@ func (h *Handlers) validasiPasanganPoolBerubah(w http.ResponseWriter, r *http.Re
 	return true
 }
 
+// validasiBatasProvider menolak batas provider terisi yang tidak positif
+// (B-1897): NULL/absen sah berarti tanpa batas, tetapi 0/negatif dibaca
+// tidak konsisten oleh konsumen (guard mensyaratkan > 0, gateway membaca
+// <= 0 sebagai tanpa batas, router mengecualikan) dan kini juga ditolak
+// CHECK migrasi 0033. Menulis 400 validation_error menyebut field-nya.
+func validasiBatasProvider(w http.ResponseWriter, r *http.Request, req createProviderReq) bool {
+	for _, f := range []struct {
+		nama  string
+		nilai *int
+	}{
+		{"rate_limit_rpm", req.RateLimitRPM.Nilai},
+		{"rate_limit_tpm", req.RateLimitTPM.Nilai},
+		{"max_concurrent", req.MaxConcurrent.Nilai},
+	} {
+		if f.nilai != nil && *f.nilai <= 0 {
+			httpx.BadRequest(w, r, "validation_error", f.nama+" harus lebih besar dari 0 bila diisi; kosongkan untuk tanpa batas")
+			return false
+		}
+	}
+	return true
+}
+
 func (h *Handlers) createProvider(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	var req createProviderReq
 	if err := decodeJSON(r, &req); err != nil {
 		httpx.BadRequest(w, r, "invalid_json", err.Error())
+		return
+	}
+	if !validasiBatasProvider(w, r, req) {
 		return
 	}
 
@@ -481,6 +507,9 @@ func (h *Handlers) updateProvider(w http.ResponseWriter, r *http.Request) {
 	// dibandingkan secara semantik dengan yang tersimpan, jadi
 	// PUT null atas metadata yang sudah {} adalah no_changes.
 	req.Metadata = normalisasiMetadataProvider(req.Metadata)
+	if !validasiBatasProvider(w, r, req) {
+		return
+	}
 
 	// Sama seperti pembuatan: base_url baru divalidasi sebelum disimpan
 	// (audit3 V-EO-10).
@@ -672,12 +701,22 @@ func (h *Handlers) deleteProvider(w http.ResponseWriter, r *http.Request) {
 		if err := txRepo.Delete(ctx, id); err != nil {
 			return err
 		}
+		if err := hapusPolimorfikTx(ctx, q, policy.ScopeProvider, id); err != nil {
+			return err
+		}
 		return h.writeAuditTx(ctx, q, r, "delete", "provider", id, nil)
 	})
 	if err != nil {
 		mapRepoError(w, r, err, "provider")
 		return
 	}
+	h.invalidateKebijakanPolimorfik(ctx)
+	h.invalidateRules(ctx)
+	if h.priceCache != nil {
+		h.priceCache.Invalidate()
+	}
+	h.invalidateContentFilters()
+	h.kosongkanCacheRespons(ctx)
 
 	_ = h.respond(w, r, http.StatusOK, StatusResponse{Status: "deleted"})
 }
@@ -2607,10 +2646,22 @@ func (h *Handlers) deleteModel(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	id := chi.URLParam(r, "id")
 
-	if err := h.modelRepo.Delete(ctx, id); err != nil {
+	err := repo.InTx(ctx, h.pool, func(q repo.Querier) error {
+		if err := upstream.NewModelRepo(q).Delete(ctx, id); err != nil {
+			return err
+		}
+		return hapusPolimorfikTx(ctx, q, policy.ScopeModel, id)
+	})
+	if err != nil {
 		mapRepoError(w, r, err, "model")
 		return
 	}
+	h.invalidateKebijakanPolimorfik(ctx)
+	if h.priceCache != nil {
+		h.priceCache.Invalidate()
+	}
+	h.invalidateContentFilters()
+	h.kosongkanCacheRespons(ctx)
 
 	h.writeAudit(ctx, r, "delete", "model", id, nil)
 	_ = h.respond(w, r, http.StatusOK, StatusResponse{Status: "deleted"})

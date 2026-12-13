@@ -5,19 +5,18 @@ import (
 	"net/http"
 	"strings"
 	"testing"
-
-	"github.com/NexGen-X/Route-X/internal/database/repo/identity"
 )
 
-// FASE 11 B-271 (PB-26): pada forceResetPassword, kegagalan RevokeAllOfUser
-// menjawab 500 revoke_failed TANPA writeAudit — padahal password pengguna
-// SUDAH diganti pada langkah sebelumnya. Perubahan kredensial yang benar-
-// benar terjadi tidak boleh absen dari jejak audit; jalur gagal itu kini
-// menulis audit force_reset_password dengan metadata penanda hasil sebagian
-// (pencabutan_sesi_gagal: true) sebelum menjawab 500.
+// FASE 11 B-271 + B-1897: forceResetPassword kini SATU transaksi
+// (ChangePassword + RevokeAllOfUser). Kegagalan pencabutan sesi
+// membatalkan keduanya: password LAMA tetap berlaku (semantik baru
+// lebih kuat dari B-271 yang membiarkan password baru ter-commit),
+// jawaban tetap 500, dan audit force_reset_password tetap tertulis
+// dengan metadata pencabutan_sesi_gagal: true.
 //
-// Kegagalan pencabutan dipicu secara deterministik dengan mengarahkan
-// sessionsRepo handler ke database yang tidak memuat tabel sessions.
+// Kegagalan pencabutan dipicu deterministik dengan trigger yang
+// menolak UPDATE/DELETE pada tabel sessions di skema uji — pembacaan
+// sesi login admin penguji tidak tersentuh.
 
 func TestFase11B271ForceResetGagalCabutTetapTeraudit(t *testing.T) {
 	env := setupTestEnv(t)
@@ -26,16 +25,26 @@ func TestFase11B271ForceResetGagalCabutTetapTeraudit(t *testing.T) {
 	ctx := context.Background()
 	target := env.viewerUser.ID
 
-	// Suntik kegagalan RevokeAllOfUser secara bedah: ganti sessionsRepo
-	// handler dengan repo di atas pool ke database yang tidak memuat
-	// tabel sessions sama sekali (database postgres bawaan di server
-	// yang sama) — query pencabutan pasti gagal, sementara
-	// ChangePassword dan penulisan audit (pool asli) tetap sehat.
-	// Menghancurkan tabel sessions di schema uji TIDAK bisa dipakai:
-	// tabel itu menampung sesi login admin si penguji (permintaan
-	// berikutnya akan 401), dan pegangan berskala server lain di atas
-	// namanya (indeks partisi requests) ikut rusak.
-	env.handlers.sessionsRepo = identity.NewSessions(bukaPoolButa(t))
+	var hashSebelum string
+	if err := env.pool.QueryRow(ctx,
+		`select password_hash from users where id = $1`, target).Scan(&hashSebelum); err != nil {
+		t.Fatalf("baca hash sebelum: %v", err)
+	}
+
+	// Suntik kegagalan RevokeAllOfUser: trigger penolak tulis sessions.
+	if _, err := env.pool.Exec(ctx, `
+		create or replace function tolak_tulis_sessions_b271() returns trigger as $$
+		begin raise exception 'suntikan gagal cabut B-271'; end;
+		$$ language plpgsql;
+		create trigger tolak_tulis_sessions_b271
+		before update or delete on sessions
+		for each statement execute function tolak_tulis_sessions_b271()`); err != nil {
+		t.Fatalf("pasang trigger suntikan: %v", err)
+	}
+	t.Cleanup(func() {
+		_, _ = env.pool.Exec(ctx, `drop trigger if exists tolak_tulis_sessions_b271 on sessions`)
+		_, _ = env.pool.Exec(ctx, `drop function if exists tolak_tulis_sessions_b271()`)
+	})
 
 	res, body := client.do(http.MethodPost,
 		"/api/admin/access/users/"+target+"/force-reset-password",
@@ -43,9 +52,16 @@ func TestFase11B271ForceResetGagalCabutTetapTeraudit(t *testing.T) {
 	if res.StatusCode != http.StatusInternalServerError {
 		t.Fatalf("status = %d, mau 500: %s", res.StatusCode, body)
 	}
-	// Catatan: kode revoke_failed dari httpx.WriteError tidak sampai ke
-	// body pada harness ini (envelope generik internal_error) — yang
-	// dikunci test ini adalah status 500 + baris auditnya, bukan teks body.
+
+	// B-1897: password TIDAK berubah karena tx dibatalkan utuh.
+	var hashSesudah string
+	if err := env.pool.QueryRow(ctx,
+		`select password_hash from users where id = $1`, target).Scan(&hashSesudah); err != nil {
+		t.Fatalf("baca hash sesudah: %v", err)
+	}
+	if hashSesudah != hashSebelum {
+		t.Fatal("password berubah padahal pencabutan sesi gagal — tx tidak atomik (B-1897)")
+	}
 
 	var meta string
 	err := env.pool.QueryRow(ctx,

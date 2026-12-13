@@ -26,6 +26,7 @@ import (
 //   - pernyataan COPY ... FROM/TO PROGRAM (eksekusi program OS oleh user
 //     server PostgreSQL);
 //   - dump terpotong (string/komentar/dollar-quote/COPY tak berujung).
+//   - SET standard_conforming_strings mati (B-1905: mendesinkron lexer).
 //
 // Pemindai memahami keadaan leksikal SQL yang diterbitkan pg_dump: string
 // '...', identifier "...", komentar -- dan /* */, string dollar-quote
@@ -102,6 +103,17 @@ type pemindaiDump struct {
 	bytePrev    byte // byte normal terakhir (deteksi awalan E'...')
 	bytePrev2   byte // byte normal sebelum bytePrev
 	pendingCopy bool // kepala COPY ... FROM stdin selesai; data mulai baris berikut
+
+	// literal berjalan/terakhir (string atau identifier, dipotong 64 byte):
+	// isi string tidak masuk buffer pernyataan, tetapi nilai
+	// SET standard_conforming_strings = 'off' harus terbaca (B-1905).
+	literal         []byte
+	literalTerakhir string
+	// tokenAwal menahan 12 token pertama pernyataan (kata kerangka +
+	// literal, huruf besar) — bahan deteksi SET/set_config
+	// standard_conforming_strings yang tidak bisa dilewati padding
+	// pernyataan panjang (jalur stmtPenuh) sekalipun.
+	tokenAwal []string
 }
 
 func (p *pemindaiDump) jalankan() error {
@@ -151,6 +163,9 @@ func (p *pemindaiDump) jalankan() error {
 func (p *pemindaiDump) langkah(b byte) error {
 	switch p.keadaan {
 	case pindaiStringEscape:
+		if b != '\\' && b != '\'' {
+			p.catatLiteral(b)
+		}
 		// String E'...' PostgreSQL: backslash meng-escape byte berikut
 		// (\' dan \\ bukan penutup string); '' tetap escape. Tanpa
 		// keadaan ini pemindai desinkron dari psql (B-1887).
@@ -164,25 +179,34 @@ func (p *pemindaiDump) langkah(b byte) error {
 				return nil
 			}
 			p.keadaan = pindaiNormal
+			p.selesaiLiteral()
 			p.bytePrev, p.bytePrev2 = b, 0
 		}
 		return nil
 	case pindaiStringTunggal:
+		if b != '\'' {
+			p.catatLiteral(b)
+		}
 		if b == '\'' {
 			if nb, ok := p.intip(); ok && nb == '\'' {
 				_, _ = p.br.ReadByte() // '' adalah kutip ter-escape, tetap di string
 				return nil
 			}
 			p.keadaan = pindaiNormal
+			p.selesaiLiteral()
 		}
 		return nil
 	case pindaiIdentifier:
+		if b != '"' {
+			p.catatLiteral(b)
+		}
 		if b == '"' {
 			if nb, ok := p.intip(); ok && nb == '"' {
 				_, _ = p.br.ReadByte()
 				return nil
 			}
 			p.keadaan = pindaiNormal
+			p.selesaiLiteral()
 		}
 		return nil
 	case pindaiKomentarBaris:
@@ -317,8 +341,22 @@ func (p *pemindaiDump) akhirPernyataan() error {
 		p.tokenSebelum = ""
 		p.tokenTerakhir = ""
 		p.programKetemu = false
+		p.literal = p.literal[:0]
+		p.literalTerakhir = ""
+		p.tokenAwal = p.tokenAwal[:0]
 	}()
 	p.selesaiKata()
+	// B-1905: SET/set_config standard_conforming_strings mati membuat
+	// psql memperlakukan \' sebagai escape di string biasa,
+	// mendesinkron pemindai ini yang mengasumsikan perilaku on.
+	// pg_dump sah selalu menulis = on; bentuk mati ditolak eksplisit
+	// alih-alih melacak keadaan sesi di lexer. Dinilai dari urutan
+	// token awal supaya padding pernyataan panjang tidak melewatinya,
+	// dan kemunculan di dalam string/komentar tidak memicu (isi
+	// string hanya masuk sebagai token literal, bukan kerangka SET).
+	if scsMatiDariToken(p.tokenAwal) {
+		return fmt.Errorf("%w: SET standard_conforming_strings mati", errDumpMetaCommand)
+	}
 	if p.stmtPenuh {
 		if p.tokenPertama == "COPY" {
 			if p.programKetemu {
@@ -363,6 +401,56 @@ func (p *pemindaiDump) konsumsiDataCopy() error {
 	}
 }
 
+// catatLiteral menahan isi literal berjalan (dipotong 64 byte; nilai yang
+// dinilai jauh lebih pendek).
+func (p *pemindaiDump) catatLiteral(b byte) {
+	if len(p.literal) < 64 {
+		p.literal = append(p.literal, b)
+	}
+}
+
+// selesaiLiteral menutup literal yang baru berakhir sebagai literalTerakhir
+// ternormalisasi huruf kecil.
+func (p *pemindaiDump) selesaiLiteral() {
+	p.literalTerakhir = strings.ToLower(strings.TrimSpace(string(p.literal)))
+	p.literal = p.literal[:0]
+	if len(p.tokenAwal) < 12 {
+		p.tokenAwal = append(p.tokenAwal, strings.ToUpper(p.literalTerakhir))
+	}
+}
+
+// scsMatiDariToken menilai urutan token awal pernyataan: bentuk
+// SET [LOCAL|SESSION] standard_conforming_strings [TO|=] <mati> dan
+// set_config('standard_conforming_strings', '<mati>', ...) sama-sama
+// mematikan standard_conforming_strings untuk sesi restore (B-1905).
+// Nilai mati boolean PostgreSQL: off/false/no/0.
+func scsMatiDariToken(token []string) bool {
+	mati := func(v string) bool {
+		return v == "OFF" || v == "FALSE" || v == "NO" || v == "0"
+	}
+	for i, t := range token {
+		if t == "SET_CONFIG" && i+2 < len(token) &&
+			token[i+1] == "STANDARD_CONFORMING_STRINGS" && mati(token[i+2]) {
+			return true
+		}
+	}
+	if len(token) == 0 || token[0] != "SET" {
+		return false
+	}
+	i := 1
+	if i < len(token) && (token[i] == "LOCAL" || token[i] == "SESSION") {
+		i++
+	}
+	if i >= len(token) || token[i] != "STANDARD_CONFORMING_STRINGS" {
+		return false
+	}
+	i++
+	if i < len(token) && token[i] == "TO" {
+		i++
+	}
+	return i < len(token) && mati(token[i])
+}
+
 // catatByte mencatat satu byte keadaan normal: masuk buffer pernyataan
 // (selama belum penuh) dan mengumpan pelacak token kerangka.
 func (p *pemindaiDump) catatByte(b byte) {
@@ -381,7 +469,7 @@ func (p *pemindaiDump) catatByte(b byte) {
 // kataMaksPindai membatasi kata yang ditahan pelacak token; kata kunci
 // yang dinilai (COPY/FROM/TO/PROGRAM/STDIN) jauh lebih pendek, jadi kata
 // yang melewati potongan ini pasti bukan salah satunya.
-const kataMaksPindai = 16
+const kataMaksPindai = 32
 
 func adalahByteKata(b byte) bool {
 	return b == '_' ||
@@ -404,6 +492,9 @@ func (p *pemindaiDump) selesaiKata() {
 	}
 	if p.tokenPertama == "" {
 		p.tokenPertama = w
+	}
+	if len(p.tokenAwal) < 12 {
+		p.tokenAwal = append(p.tokenAwal, w)
 	}
 	if w == "PROGRAM" && (p.tokenTerakhir == "FROM" || p.tokenTerakhir == "TO") {
 		p.programKetemu = true
