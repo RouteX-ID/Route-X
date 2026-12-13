@@ -87,7 +87,10 @@ SENDIRIAN (standalone, tanpa §9), pemanggil WAJIB menyetel
 `ROUTEX_SEGMENT_STANDALONE=1` agar segmen mem-probe `/healthz`
 sesudah restart dan me-rollback biner lama bila biner baru crash
 saat start (`Type=simple` membuat `systemctl restart` sukses
-sebelum gateway mendengarkan). Pada lari installer penuh penanda
+sebelum gateway mendengarkan). Port probe dibaca dari `PORT` di
+`/etc/routex/routex.env` (atau `${ROUTEX_ENV_FILE}` bila disetel);
+`PORT` eksplisit dari pemanggil menang, dan 8080 hanya fallback
+bila keduanya tidak ada. Pada lari installer penuh penanda
 itu TIDAK disetel: gerbang `/healthz` + rollback ada di §9 sesudah
 migrasi `routex.env`/unit.
 

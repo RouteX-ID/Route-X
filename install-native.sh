@@ -361,6 +361,18 @@ CADANGAN_LARI=0
 # direktori pasang — dua installer paralel tidak lagi saling menimpa/
 # menghapus cadangan, dan tahap tukar+sehat+rollback terserialisasi.
 CADANGAN_BINER="$INSTALL_DIR/.ai-gateway.bak.$$"
+# S-2 (PR #126): probe /healthz §8 (standalone + rollback) wajib
+# menunjuk port layanan yang sebenarnya. routex.env baru di-source
+# §9, jadi di sini PORT diekstrak aman dari berkas itu bila
+# pemanggil belum menyetelnya (pola scripts/ops/update-live.sh);
+# PORT eksplisit pemanggil tetap menang.
+if [ -z "${PORT:-}" ] && [ -r "${ROUTEX_ENV_FILE:-/etc/routex/routex.env}" ]; then
+    PORT_DARI_ENV="$(grep -E '^PORT=' "${ROUTEX_ENV_FILE:-/etc/routex/routex.env}" | head -n1 | cut -d'=' -f2 | tr -d ' "'"'"'' || true)"
+    case "$PORT_DARI_ENV" in
+        ''|*[!0-9]*) ;;
+        *) PORT="$PORT_DARI_ENV" ;;
+    esac
+fi
 if command -v flock >/dev/null 2>&1; then
     exec 9>"$INSTALL_DIR/.routex-install.lock"
     flock 9
@@ -376,9 +388,12 @@ rollback_biner_lama() {
                 RESTART_ROLLBACK=1
             fi
         fi
-        for _try in $(seq 1 30); do
+        for _try in $(seq 1 "${ROUTEX_HEALTHZ_TRIES:-30}"); do
             [ "$RESTART_ROLLBACK" = "1" ] || break
-            if curl -fsS "http://127.0.0.1:${PORT:-8080}/healthz" >/dev/null 2>&1; then
+            # S-1: batas waktu eksplisit — gateway yang menerima TCP
+            # tetapi tidak menjawab tidak boleh menggantung probe,
+            # membatalkan rollback, dan menahan flock selamanya.
+            if curl -fsS --connect-timeout 2 --max-time 5 "http://127.0.0.1:${PORT:-8080}/healthz" >/dev/null 2>&1; then
                 echo "   Rollback berhasil: biner sebelumnya sehat kembali." >&2
                 break
             fi
@@ -766,7 +781,7 @@ if systemctl cat routex >/dev/null 2>&1; then
     if [ "${ROUTEX_SEGMENT_STANDALONE:-0}" = "1" ]; then
         SEHAT8=0
         for _try in $(seq 1 "${ROUTEX_HEALTHZ_TRIES:-30}"); do
-            if curl -fsS "http://127.0.0.1:${PORT:-8080}/healthz" >/dev/null 2>&1; then
+            if curl -fsS --connect-timeout 2 --max-time 5 "http://127.0.0.1:${PORT:-8080}/healthz" >/dev/null 2>&1; then
                 SEHAT8=1
                 break
             fi
@@ -926,10 +941,10 @@ fi
 # Klaim BERHASIL hanya sesudah /healthz benar-benar menjawab (audit3
 # V-DP-08): service yang crash-loop tidak boleh dilaporkan sebagai
 # instalasi selesai.
-echo "   Memeriksa kesehatan gateway (http://127.0.0.1:8080/healthz)..."
+echo "   Memeriksa kesehatan gateway (http://127.0.0.1:${PORT:-8080}/healthz)..."
 SEHAT=0
-for _try in $(seq 1 30); do
-    if curl -fsS "http://127.0.0.1:${PORT:-8080}/healthz" >/dev/null 2>&1; then
+for _try in $(seq 1 "${ROUTEX_HEALTHZ_TRIES:-30}"); do
+    if curl -fsS --connect-timeout 2 --max-time 5 "http://127.0.0.1:${PORT:-8080}/healthz" >/dev/null 2>&1; then
         SEHAT=1
         break
     fi
@@ -962,7 +977,7 @@ EDGE_SEHAT=0
 if systemctl is-active --quiet caddy; then
     echo "   Memeriksa edge HTTPS lewat Caddy (https://${ROUTEX_HOST}/healthz via 127.0.0.1)..."
     for _try in $(seq 1 10); do
-        if curl -fsSk --resolve "${ROUTEX_HOST}:443:127.0.0.1" "https://${ROUTEX_HOST}/healthz" >/dev/null 2>&1; then
+        if curl -fsSk --connect-timeout 2 --max-time 5 --resolve "${ROUTEX_HOST}:443:127.0.0.1" "https://${ROUTEX_HOST}/healthz" >/dev/null 2>&1; then
             EDGE_SEHAT=1
             break
         fi
