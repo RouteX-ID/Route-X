@@ -343,7 +343,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
                     className={`px-2 py-0.5 min-h-[28px] inline-flex items-center whitespace-nowrap shrink-0 text-xs font-mono rounded transition-colors cursor-pointer ${
                       activeCodeTab === tab
                         ? 'bg-bg-surface-2 text-accent-text font-medium border border-accent/30'
-                        : 'text-text-secondary hover:text-white'
+                        : 'text-text-secondary hover:text-white border border-transparent'
                     }`}
                   >
                     {CODE_SNIPPETS[tab].label}
