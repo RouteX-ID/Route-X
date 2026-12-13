@@ -57,31 +57,210 @@ detect_host() {
     printf '%s' "$host"
 }
 
-# env_get membaca nilai terakhir KEY dari .env (kosong bila tidak ada),
-# selaras parser Docker Compose: spasi awal, prefiks export, dan spasi
-# sekitar "=" diterima; akhiran CRLF dibuang, spasi tepi dipangkas,
-# nilai berkutip "..." / '...' dikupas sampai kutip penutupnya (spasi +
-# komentar inline sesudahnya diabaikan), dan komentar inline pada nilai
-# tanpa kutip dibuang. Tanpa ini .env valid gaya Compose
+# env_baca membaca nilai terakhir KEY dari .env ke ENV_NILAI (kosong
+# bila tidak ada; ENV_ADA=1 bila barisnya ada), selaras parser Docker
+# Compose: spasi awal, prefiks export, dan spasi sekitar "=" diterima;
+# akhiran CRLF dibuang, spasi tepi dipangkas, nilai berkutip "..." /
+# '...' dikupas sampai kutip penutupnya (spasi + komentar inline
+# sesudahnya diabaikan), dan komentar inline pada nilai tanpa kutip
+# dibuang. Tanpa ini .env valid gaya Compose
 # (PUBLIC_URL = "https://..." # host) ditolak atau terlewat diam-diam
-# padahal compose menerimanya.
-env_get() {
-    if [ -f .env ]; then
+# padahal compose menerimanya. ENV_KUTIP mencatat jenis kutip karena
+# compose TIDAK menginterpolasi nilai berkutip tunggal.
+env_baca() {
+    ENV_NILAI=""
+    ENV_ADA=0
+    ENV_KUTIP="polos"
+    if [ -f .env ] && grep -Eq "^[[:space:]]*(export[[:space:]]+)?$1[[:space:]]*=" .env 2>/dev/null; then
+        ENV_ADA=1
         _nilai="$(grep -E "^[[:space:]]*(export[[:space:]]+)?$1[[:space:]]*=" .env 2>/dev/null | tail -n 1 | cut -d= -f2-)"
         _nilai="${_nilai%$'\r'}"
         # Pangkas spasi/tab tepi.
         _nilai="${_nilai#"${_nilai%%[![:space:]]*}"}"
         _nilai="${_nilai%"${_nilai##*[![:space:]]}"}"
         case "$_nilai" in
-            \"*) _nilai="${_nilai#\"}"; _nilai="${_nilai%%\"*}" ;;
-            \'*) _nilai="${_nilai#\'}"; _nilai="${_nilai%%\'*}" ;;
+            \"*) ENV_KUTIP="ganda"; _nilai="${_nilai#\"}"; _nilai="${_nilai%%\"*}" ;;
+            \'*) ENV_KUTIP="tunggal"; _nilai="${_nilai#\'}"; _nilai="${_nilai%%\'*}" ;;
             *)
                 # Komentar inline nilai tanpa kutip: " #..." dibuang.
                 _nilai="${_nilai%%[[:space:]]#*}"
                 _nilai="${_nilai%"${_nilai##*[![:space:]]}"}"
                 ;;
         esac
-        printf '%s' "$_nilai"
+        ENV_NILAI="$_nilai"
+    fi
+}
+
+env_get() {
+    env_baca "$1"
+    printf '%s' "$ENV_NILAI"
+}
+
+# nilai_var menyelesaikan rujukan variabel gaya Compose ke VAR_NILAI
+# (VAR_ADA=1 bila terdefinisi): environment proses menang atas .env,
+# nilai .env berkutip tunggal literal, sisanya diinterpolasi rekursif.
+nilai_var() {
+    VAR_ADA=0
+    VAR_NILAI=""
+    if [ -n "${!1+x}" ]; then
+        VAR_ADA=1
+        VAR_NILAI="${!1}"
+        return 0
+    fi
+    env_baca "$1"
+    if [ "$ENV_ADA" = "1" ]; then
+        VAR_ADA=1
+        if [ "$ENV_KUTIP" = "tunggal" ]; then
+            VAR_NILAI="$ENV_NILAI"
+        else
+            VAR_NILAI="$(interpola "$ENV_NILAI" "$2")"
+        fi
+    fi
+}
+
+# interpola mengekspansi rujukan $VAR / ${VAR} / ${VAR:-bawaan} /
+# ${VAR-bawaan} / ${VAR:+pengganti} / ${VAR+pengganti} /
+# ${VAR:?galat} / ${VAR?galat} dan escape $$ selaras interpolasi
+# Docker Compose atas nilai .env — mis. PUBLIC_URL=https://${DOMAIN}
+# yang sah di compose tidak boleh dibandingkan/diekspor sebagai
+# literal "${DOMAIN}". Kedalaman dibatasi agar rujukan melingkar
+# berhenti (hasil literalnya lalu ditolak validasi host di bawah).
+interpola() {
+    local sisa="$1" hasil="" kedalaman="${2:-0}"
+    local isi nama sisa_isi operator argumen tingkat karakter
+    if [ "$kedalaman" -gt 10 ]; then
+        printf '%s' "$sisa"
+        return 0
+    fi
+    while [ -n "$sisa" ]; do
+        case "$sisa" in
+            '$$'*)
+                hasil="${hasil}\$"
+                sisa="${sisa#\$\$}"
+                ;;
+            '${'*)
+                # Cari kurung kurawal tutup yang seimbang (argumen
+                # bawaan/pengganti boleh memuat rujukan bersarang).
+                isi=""
+                tingkat=1
+                sisa="${sisa#\$\{}"
+                while [ -n "$sisa" ] && [ "$tingkat" -gt 0 ]; do
+                    karakter="${sisa:0:1}"
+                    sisa="${sisa:1}"
+                    case "$karakter" in
+                        '{') tingkat=$((tingkat + 1)); isi="${isi}${karakter}" ;;
+                        '}')
+                            tingkat=$((tingkat - 1))
+                            if [ "$tingkat" -gt 0 ]; then
+                                isi="${isi}${karakter}"
+                            fi
+                            ;;
+                        *) isi="${isi}${karakter}" ;;
+                    esac
+                done
+                if [ "$tingkat" -gt 0 ]; then
+                    # Tanpa penutup: compose menolak; pertahankan
+                    # literal agar validasi host menolaknya dengan jelas.
+                    hasil="${hasil}\${${isi}"
+                    break
+                fi
+                if [[ "$isi" =~ ^([A-Za-z_][A-Za-z0-9_]*)(.*)$ ]]; then
+                    nama="${BASH_REMATCH[1]}"
+                    sisa_isi="${BASH_REMATCH[2]}"
+                else
+                    hasil="${hasil}\${${isi}}"
+                    continue
+                fi
+                operator=""
+                argumen=""
+                case "$sisa_isi" in
+                    ':-'*) operator=":-"; argumen="${sisa_isi#:-}" ;;
+                    ':+'*) operator=":+"; argumen="${sisa_isi#:+}" ;;
+                    ':?'*) operator=":?"; argumen="${sisa_isi#:?}" ;;
+                    '-'*) operator="-"; argumen="${sisa_isi#-}" ;;
+                    '+'*) operator="+"; argumen="${sisa_isi#+}" ;;
+                    '?'*) operator="?"; argumen="${sisa_isi#?}" ;;
+                    '') ;;
+                    *)
+                        hasil="${hasil}\${${isi}}"
+                        continue
+                        ;;
+                esac
+                nilai_var "$nama" $((kedalaman + 1))
+                case "$operator" in
+                    '')
+                        hasil="${hasil}${VAR_NILAI}"
+                        ;;
+                    ':-')
+                        if [ "$VAR_ADA" = "1" ] && [ -n "$VAR_NILAI" ]; then
+                            hasil="${hasil}${VAR_NILAI}"
+                        else
+                            hasil="${hasil}$(interpola "$argumen" $((kedalaman + 1)))"
+                        fi
+                        ;;
+                    '-')
+                        if [ "$VAR_ADA" = "1" ]; then
+                            hasil="${hasil}${VAR_NILAI}"
+                        else
+                            hasil="${hasil}$(interpola "$argumen" $((kedalaman + 1)))"
+                        fi
+                        ;;
+                    ':+')
+                        if [ "$VAR_ADA" = "1" ] && [ -n "$VAR_NILAI" ]; then
+                            hasil="${hasil}$(interpola "$argumen" $((kedalaman + 1)))"
+                        fi
+                        ;;
+                    '+')
+                        if [ "$VAR_ADA" = "1" ]; then
+                            hasil="${hasil}$(interpola "$argumen" $((kedalaman + 1)))"
+                        fi
+                        ;;
+                    ':?')
+                        if [ "$VAR_ADA" = "1" ] && [ -n "$VAR_NILAI" ]; then
+                            hasil="${hasil}${VAR_NILAI}"
+                        else
+                            echo "❌ Interpolasi .env gagal: ${argumen:-variabel $nama wajib terisi}." >&2
+                            return 1
+                        fi
+                        ;;
+                    '?')
+                        if [ "$VAR_ADA" = "1" ]; then
+                            hasil="${hasil}${VAR_NILAI}"
+                        else
+                            echo "❌ Interpolasi .env gagal: ${argumen:-variabel $nama wajib terdefinisi}." >&2
+                            return 1
+                        fi
+                        ;;
+                esac
+                ;;
+            '$'[A-Za-z_]*)
+                if [[ "$sisa" =~ ^\$([A-Za-z_][A-Za-z0-9_]*) ]]; then
+                    nama="${BASH_REMATCH[1]}"
+                    sisa="${sisa#\$${nama}}"
+                    nilai_var "$nama" $((kedalaman + 1))
+                    hasil="${hasil}${VAR_NILAI}"
+                else
+                    hasil="${hasil}${sisa:0:1}"
+                    sisa="${sisa:1}"
+                fi
+                ;;
+            *)
+                hasil="${hasil}${sisa:0:1}"
+                sisa="${sisa:1}"
+                ;;
+        esac
+    done
+    printf '%s' "$hasil"
+}
+
+# env_resolve membaca KEY dari .env lalu menginterpolasinya selaras
+# compose (kutip tunggal tetap literal).
+env_resolve() {
+    env_baca "$1"
+    if [ "$ENV_KUTIP" = "tunggal" ]; then
+        printf '%s' "$ENV_NILAI"
+    else
+        interpola "$ENV_NILAI"
     fi
 }
 
@@ -119,8 +298,11 @@ host_valid() {
 # domain publik mati. DOMAIN efektif kini diekspor ke compose DAN
 # disimpan ke .env sesudah .env dipastikan ada (di bawah).
 DOMAIN_EKSPLISIT="${DOMAIN:-${PUBLIC_URL_HOST:-}}"
-DOMAIN_DARI_ENV="$(env_get DOMAIN)"
-PUBLIC_URL_TERSIMPAN="$(env_get PUBLIC_URL)"
+# Nilai tersimpan dibandingkan dalam bentuk TERINTERPOLASI compose:
+# PUBLIC_URL=https://${DOMAIN} adalah host DOMAIN itu sendiri, bukan
+# literal "${DOMAIN}" yang memblokir deploy ulang yang sah.
+DOMAIN_DARI_ENV="$(env_resolve DOMAIN)"
+PUBLIC_URL_TERSIMPAN="$(env_resolve PUBLIC_URL)"
 # host_dari_url mengekstrak host dari URL (skema/path/port dibuang).
 host_dari_url() {
     _host="${1#https://}"
@@ -236,8 +418,10 @@ if [ -n "$DOMAIN_EKSPLISIT" ] || [ -z "$(env_get PUBLIC_URL)" ]; then
 fi
 # Ekspor PUBLIC_URL hasil penyelarasan .env agar PUBLIC_URL terwaris di
 # environment proses (mis. host lama saat pindah domain eksplisit)
-# tidak mengalahkan .env pada Docker Compose.
-PUBLIC_URL="$(env_get PUBLIC_URL)"
+# tidak mengalahkan .env pada Docker Compose. Bentuk terinterpolasi
+# yang diekspor: nilai proses tidak diinterpolasi ulang oleh compose,
+# jadi literal https://${DOMAIN} tidak boleh lolos ke kontainer.
+PUBLIC_URL="$(env_resolve PUBLIC_URL)"
 export PUBLIC_URL
 
 # Instalasi lama yang .env-nya masih berisi placeholder publik bawaan

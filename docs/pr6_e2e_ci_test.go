@@ -192,6 +192,13 @@ func TestPR6DeployDomainPersistenB1890(t *testing.T) {
 		"spasi sama-dengan":      "PUBLIC_URL = https://gw.example.com\n",
 		"spasi awal":             "  PUBLIC_URL=https://gw.example.com\n",
 		"export":                 "export PUBLIC_URL=https://gw.example.com\n",
+		// Interpolasi .env gaya Compose: nilai tersimpan dibandingkan
+		// dan diekspor dalam bentuk teresolusi, bukan literal rujukan.
+		"interpolasi DOMAIN":        "DOMAIN=gw.example.com\nPUBLIC_URL=https://${DOMAIN}\n",
+		"interpolasi polos":         "DOMAIN=gw.example.com\nPUBLIC_URL=https://$DOMAIN\n",
+		"interpolasi kutip ganda":   "DOMAIN=gw.example.com\nPUBLIC_URL=\"https://${DOMAIN}\"\n",
+		"interpolasi bawaan":        "PUBLIC_URL=https://${DOMAIN:-gw.example.com}\n",
+		"interpolasi variabel lain": "GW_HOST=gw.example.com\nDOMAIN=${GW_HOST}\nPUBLIC_URL=https://${GW_HOST}\n",
 	} {
 		keluar, envAkhir, err = jalankanDeploy(t, envAwal)
 		if err != nil {
@@ -254,6 +261,33 @@ func TestPR6DeployDomainPersistenB1890(t *testing.T) {
 		if !strings.Contains(keluar, "environment proses") {
 			t.Errorf("%s: pesan tidak menyebut konflik environment proses:\n%s", nama, keluar)
 		}
+	}
+
+	// Rujukan interpolasi dari environment proses menang atas .env
+	// selaras compose.
+	keluar, _, err = jalankanDeploy(t,
+		"PUBLIC_URL=https://${GW_HOST}\n", "GW_HOST=gw.example.com")
+	if err != nil {
+		t.Fatalf("interpolasi dari environment proses gagal: %v\n%s", err, keluar)
+	}
+	if !strings.Contains(keluar, "DOCKER DOMAIN=gw.example.com PUBLIC_URL=https://gw.example.com compose build") {
+		t.Errorf("interpolasi environment proses tidak teresolusi:\n%s", keluar)
+	}
+	// Kutip tunggal TIDAK diinterpolasi compose: literal ${DOMAIN}
+	// adalah split-brain sejati dan tetap ditolak sebelum build.
+	keluar, _, err = jalankanDeploy(t,
+		"DOMAIN=gw.example.com\nPUBLIC_URL='https://${DOMAIN}'\n")
+	if err == nil || strings.Contains(keluar, "compose build") {
+		t.Errorf("PUBLIC_URL kutip tunggal literal tidak ditolak sebelum build: %v\n%s", err, keluar)
+	}
+	// Interpolasi yang teresolusi ke host lain tetap split-brain.
+	keluar, _, err = jalankanDeploy(t,
+		"DOMAIN=old.example.com\nGW_HOST=new.example.com\nPUBLIC_URL=https://${GW_HOST}\n")
+	if err == nil || strings.Contains(keluar, "compose build") {
+		t.Errorf("split-brain hasil interpolasi tidak ditolak sebelum build: %v\n%s", err, keluar)
+	}
+	if !strings.Contains(keluar, "old.example.com") || !strings.Contains(keluar, "new.example.com") {
+		t.Errorf("pesan split-brain interpolasi tidak menyebut host teresolusi:\n%s", keluar)
 	}
 
 	// DOMAIN tidak sah (memuat skema) gagal cepat sebelum build.
