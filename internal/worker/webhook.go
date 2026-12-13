@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/NexGen-X/Route-X/internal/database/repo"
+	"github.com/NexGen-X/Route-X/internal/safego"
 	"github.com/NexGen-X/Route-X/internal/webhooks"
 )
 
@@ -124,6 +125,7 @@ func (w *WebhookWorker) Run(ctx context.Context) error {
 		}
 		wg.Add(1)
 		go func(d *webhooks.Delivery) {
+			defer safego.Pulihkan(w.logger, "webhook-dispatch")
 			defer wg.Done()
 			defer func() { <-sem }()
 
@@ -149,6 +151,7 @@ func (w *WebhookWorker) jagaSewa(ctx context.Context, ids []int64) func() {
 	ctx, cancel := context.WithCancel(ctx)
 	done := make(chan struct{})
 	go func() {
+		defer safego.Pulihkan(w.logger, "webhook-jaga-sewa")
 		defer close(done)
 		t := time.NewTicker(w.leaseRenewInterval)
 		defer t.Stop()
@@ -157,9 +160,12 @@ func (w *WebhookWorker) jagaSewa(ctx context.Context, ids []int64) func() {
 			case <-ctx.Done():
 				return
 			case <-t.C:
-				if err := w.repo.RenewLeases(ctx, ids, w.workerID); err != nil {
-					w.logger.WarnContext(ctx, "gagal memperbarui sewa batch webhook", "error", err)
-				}
+				func() {
+					defer safego.Pulihkan(w.logger, "webhook-jaga-sewa-tick")
+					if err := w.repo.RenewLeases(ctx, ids, w.workerID); err != nil {
+						w.logger.WarnContext(ctx, "gagal memperbarui sewa batch webhook", "error", err)
+					}
+				}()
 			}
 		}
 	}()

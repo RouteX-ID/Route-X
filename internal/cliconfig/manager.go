@@ -22,6 +22,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/NexGen-X/Route-X/internal/database/repo/identity"
+	"github.com/NexGen-X/Route-X/internal/safego"
 	"github.com/NexGen-X/Route-X/internal/security"
 	toml "github.com/pelletier/go-toml/v2"
 	yaml "go.yaml.in/yaml/v3"
@@ -545,6 +546,7 @@ func (m *Manager) Scan(ctx context.Context, defaultGatewayURL string) ([]ToolSta
 			}
 			wg.Add(1)
 			go func(i int, tool ToolDef, path string) {
+				defer safego.Pulihkan(m.logger, "cliconfig-detect-version")
 				defer wg.Done()
 				sem <- struct{}{}
 				defer func() { <-sem }()

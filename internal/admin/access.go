@@ -117,7 +117,13 @@ func (h *Handlers) listAPIKeys(w http.ResponseWriter, r *http.Request) {
 	for _, k := range items {
 		keyIDs = append(keyIDs, k.ID)
 	}
-	modelMap, providerMap, _ := h.keyRepo.GetAllowedMap(ctx, keyIDs)
+	// B-1899: error cakupan TIDAK ditelan — DTO tanpa cakupan tampak
+	// berizin semua, menyesatkan operator.
+	modelMap, providerMap, err := h.keyRepo.GetAllowedMap(ctx, keyIDs)
+	if err != nil {
+		mapRepoError(w, r, err, "cakupan api key")
+		return
+	}
 
 	keysDTO := make([]KeyDTO, 0, len(items))
 	for _, k := range items {
@@ -147,7 +153,12 @@ func (h *Handlers) getAPIKey(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	_ = h.respond(w, r, http.StatusOK, h.keyDetailResponse(ctx, k))
+	detail, err := h.keyDetailResponse(ctx, k)
+	if err != nil {
+		mapRepoError(w, r, err, "cakupan api key")
+		return
+	}
+	_ = h.respond(w, r, http.StatusOK, detail)
 }
 
 // keyDetailResponse membangun respons detail kunci dari keadaan TERSIMPAN
@@ -159,14 +170,34 @@ func (h *Handlers) getAPIKey(w http.ResponseWriter, r *http.Request) {
 // dengan cakupan nil sehingga allowed_models/allowed_providers tampil []
 // padahal cakupan di database utuh — klien yang memercayai respons mutasi
 // bisa menyimpulkan cakupan terhapus lalu "memperbaikinya" dengan menimpa
-// cakupan yang benar. Kegagalan membaca cakupan ditelan seperti jalur baca
-// lama (DTO tetap terkirim); cakupan yang terbaca selalu yang tersimpan.
-func (h *Handlers) keyDetailResponse(ctx context.Context, k *keys.Key) KeyDetailResponse {
-	mIDs, pIDs, _ := h.keyRepo.GetAllowed(ctx, k.ID)
+// cakupan yang benar. Kegagalan membaca cakupan DIPROPAGASI (B-1899):
+// DTO tanpa cakupan tampak berizin semua.
+func (h *Handlers) keyDetailResponse(ctx context.Context, k *keys.Key) (KeyDetailResponse, error) {
+	return keyDetailResponseRepo(ctx, h.keyRepo, k)
+}
+
+// keyDetailResponseRepo sama dengan keyDetailResponse tetapi membaca
+// cakupan lewat repo yang diberikan — jalur mutasi memakainya dengan
+// repo transaksi agar mutasi + baca cakupan atomik (W-5 PR #126).
+func keyDetailResponseRepo(ctx context.Context, kr *keys.Repo, k *keys.Key) (KeyDetailResponse, error) {
+	mIDs, pIDs, err := kr.GetAllowed(ctx, k.ID)
+	if err != nil {
+		return KeyDetailResponse{}, err
+	}
 	return KeyDetailResponse{
 		Key:    toKeyDTO(k, mIDs, pIDs),
 		Masked: k.Masked(),
+	}, nil
+}
+
+// respondKeyDetail mengirim detail kunci atau error cakupannya (B-1899).
+func (h *Handlers) respondKeyDetail(w http.ResponseWriter, r *http.Request, status int, k *keys.Key) {
+	detail, err := h.keyDetailResponse(r.Context(), k)
+	if err != nil {
+		mapRepoError(w, r, err, "cakupan api key")
+		return
 	}
+	_ = h.respond(w, r, status, detail)
 }
 
 type createAPIKeyReq struct {
@@ -369,6 +400,7 @@ func (h *Handlers) createAPIKey(w http.ResponseWriter, r *http.Request) {
 	// Bungkus pembuatan key beserta seluruh pembatasannya dalam SATU transaksi atomik.
 	// Jika pembatasan model/provider gagal, key tidak boleh tercipta bebas ke publik.
 	var created *keys.Created
+	var cakupanModel, cakupanProvider []string
 	err := repo.InTx(ctx, h.pool, func(q repo.Querier) error {
 		txKeyRepo := h.keyRepo.WithQuerier(q)
 		var err error
@@ -390,6 +422,13 @@ func (h *Handlers) createAPIKey(w http.ResponseWriter, r *http.Request) {
 			AllowedModelIDs:     req.ModelIDs,
 			AllowedProviderIDs:  req.ProviderIDs,
 		})
+		if err != nil {
+			return err
+		}
+		// B-1899: cakupan tersimpan dibaca DI DALAM transaksi — bila
+		// gagal, pembuatan batal utuh dan raw key tidak terbit setengah
+		// jalan dengan DTO tampak berizin semua.
+		cakupanModel, cakupanProvider, err = txKeyRepo.GetAllowed(ctx, created.Key.ID)
 		return err
 	})
 	if err != nil {
@@ -412,10 +451,9 @@ func (h *Handlers) createAPIKey(w http.ResponseWriter, r *http.Request) {
 	// provider yang dikirim pemanggil sudah diresolusi repo menjadi
 	// UUID saat disimpan; menggemakan daftar mentah membuat 201 dan
 	// GET atas kunci yang sama memuat isi yang berbeda.
-	detail := h.keyDetailResponse(ctx, created.Key)
 	_ = h.respond(w, r, http.StatusCreated, KeyCreatedResponse{
-		Key:    detail.Key,
-		Masked: detail.Masked,
+		Key:    toKeyDTO(created.Key, cakupanModel, cakupanProvider),
+		Masked: created.Key.Masked(),
 		RawKey: created.Raw.Reveal(),
 	})
 }
@@ -671,14 +709,25 @@ func (h *Handlers) updateAPIKey(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	k, err := h.keyRepo.Update(ctx, id, params)
+	// Mutasi + baca cakupan satu transaksi: kegagalan baca membatalkan
+	// mutasi, bukan 500 sesudah commit yang retry-nya kena no_changes.
+	var detail KeyDetailResponse
+	err := repo.InTx(ctx, h.pool, func(q repo.Querier) error {
+		txRepo := h.keyRepo.WithQuerier(q)
+		k, err := txRepo.Update(ctx, id, params)
+		if err != nil {
+			return err
+		}
+		detail, err = keyDetailResponseRepo(ctx, txRepo, k)
+		return err
+	})
 	if err != nil {
 		mapRepoError(w, r, err, "api key")
 		return
 	}
 
 	h.writeAudit(ctx, r, "update", "api_key", id, nil)
-	_ = h.respond(w, r, http.StatusOK, h.keyDetailResponse(ctx, k))
+	_ = h.respond(w, r, http.StatusOK, detail)
 }
 
 // bersihkanCounterRateLimitKey menghapus seluruh counter rate limit Redis
@@ -745,7 +794,23 @@ func (h *Handlers) rotateAPIKey(w http.ResponseWriter, r *http.Request) {
 		actorID = &p.User.ID
 	}
 
-	created, err := h.keyRepo.RotateWithPool(ctx, h.pool, id, actorID)
+	// Rotasi + baca cakupan pengganti satu transaksi: id bukan UUID
+	// dijawab Rotate sebagai ErrNotFound (404, bukan 400 dari cast
+	// GetAllowed), dan cakupan yang dilaporkan adalah yang benar-benar
+	// tersalin — bukan bacaan pra-transaksi yang bisa basi oleh edit
+	// bersamaan (TOCTOU).
+	var created *keys.Created
+	var cakupanModel, cakupanProvider []string
+	err := repo.InTx(ctx, h.pool, func(q repo.Querier) error {
+		txRepo := h.keyRepo.WithQuerier(q)
+		var err error
+		created, err = txRepo.Rotate(ctx, id, actorID)
+		if err != nil {
+			return err
+		}
+		cakupanModel, cakupanProvider, err = txRepo.GetAllowed(ctx, created.Key.ID)
+		return err
+	})
 	if err != nil {
 		mapRepoError(w, r, err, "rotasi api key")
 		return
@@ -772,11 +837,10 @@ func (h *Handlers) rotateAPIKey(w http.ResponseWriter, r *http.Request) {
 		"name":       created.Key.Name,
 		"prefix":     created.Key.Prefix,
 	})
-	// DTO dibangun dari cakupan tersimpan kunci BARU (yang disalin rotasi
-	// dari kunci lama), bukan nil — lihat keyDetailResponse (B-112).
-	mIDs, pIDs, _ := h.keyRepo.GetAllowed(ctx, created.Key.ID)
+	// DTO dibangun dari cakupan tersimpan pengganti (dibaca di dalam
+	// transaksi rotasi di atas), bukan nil — lihat B-112/B-1899.
 	_ = h.respond(w, r, http.StatusOK, KeyCreatedResponse{
-		Key:    toKeyDTO(created.Key, mIDs, pIDs),
+		Key:    toKeyDTO(created.Key, cakupanModel, cakupanProvider),
 		Masked: created.Key.Masked(),
 		RawKey: created.Raw.Reveal(),
 	})
@@ -842,11 +906,20 @@ func (h *Handlers) toggleAPIKey(w http.ResponseWriter, r *http.Request) {
 	// dibiarkan jatuh ke SetStatus yang menjawab errornya seperti
 	// biasa.
 	if ada, err := h.keyRepo.GetByID(ctx, id); err == nil && ada != nil && ada.Status == status {
-		_ = h.respond(w, r, http.StatusOK, h.keyDetailResponse(ctx, ada))
+		h.respondKeyDetail(w, r, http.StatusOK, ada)
 		return
 	}
 
-	k, err := h.keyRepo.SetStatus(ctx, id, status)
+	var detail KeyDetailResponse
+	err = repo.InTx(ctx, h.pool, func(q repo.Querier) error {
+		txRepo := h.keyRepo.WithQuerier(q)
+		k, err := txRepo.SetStatus(ctx, id, status)
+		if err != nil {
+			return err
+		}
+		detail, err = keyDetailResponseRepo(ctx, txRepo, k)
+		return err
+	})
 	if err != nil {
 		mapRepoError(w, r, err, "api key")
 		return
@@ -860,7 +933,7 @@ func (h *Handlers) toggleAPIKey(w http.ResponseWriter, r *http.Request) {
 	// terpakai ikut terhapus dan pengaktifan kembali memberi jendela
 	// bersih di tengah periode berjalan.
 	h.writeAudit(ctx, r, "toggle", "api_key", id, map[string]any{"enabled": enabled})
-	_ = h.respond(w, r, http.StatusOK, h.keyDetailResponse(ctx, k))
+	_ = h.respond(w, r, http.StatusOK, detail)
 }
 
 func (h *Handlers) getAPIKeyAllowed(w http.ResponseWriter, r *http.Request) {

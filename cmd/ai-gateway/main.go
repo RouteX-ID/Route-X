@@ -47,6 +47,7 @@ import (
 	"github.com/NexGen-X/Route-X/internal/ratelimit"
 	"github.com/NexGen-X/Route-X/internal/responsecache"
 	"github.com/NexGen-X/Route-X/internal/router"
+	"github.com/NexGen-X/Route-X/internal/safego"
 	"github.com/NexGen-X/Route-X/internal/security"
 	"github.com/NexGen-X/Route-X/internal/usage"
 	"github.com/NexGen-X/Route-X/internal/webhooks"
@@ -167,7 +168,7 @@ func run(migrateOnly bool) error {
 
 	// --- Observability ------------------------------------------------------
 	metrics := observability.NewMetrics()
-	go collectPoolStats(ctx, metrics, db, rdb)
+	safego.Jalankan(logger, "collect-pool-stats", func() { collectPoolStats(ctx, metrics, db, rdb) })
 
 	// --- Router -------------------------------------------------------------
 	// Pembatas laju login memakai Redis dan sengaja gagal-terbuka: Redis mati tidak
@@ -530,7 +531,7 @@ func buildGatewaySurface(
 	}
 
 	index := usage.NewIndex(trafficRepo, metrics, logger)
-	go index.Run(ctx)
+	safego.Jalankan(logger, "usage-index", func() { index.Run(ctx) })
 
 	recorder := usage.New(usage.Deps{
 		Store:   trafficRepo,
@@ -1053,13 +1054,18 @@ func collectPoolStats(ctx context.Context, m *observability.Metrics, db *databas
 		m.PoolConnections.WithLabelValues("redis", "max").Set(float64(rs.PoolSize))
 	}
 
-	update() // satu kali di awal supaya metrik tidak kosong sampai tick pertama
+	// R-1 (PR #126): pulih PER TICK agar satu panic tidak membekukan gauge.
+	updateAman := func() {
+		defer safego.Pulihkan(slog.Default(), "collect-pool-stats-tick")
+		update()
+	}
+	updateAman() // satu kali di awal supaya metrik tidak kosong sampai tick pertama
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			update()
+			updateAman()
 		}
 	}
 }

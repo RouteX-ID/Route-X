@@ -82,7 +82,17 @@ halaman login BERUBAH dan sama dengan aset pada build baru:
 
 Segmen pasang §8 installer kini me-restart routex.service sendiri
 bila unitnya sudah ada (B-877); verifikasi aset ini tetap wajib
-sebagai gerbang penutup setiap deploy.
+sebagai gerbang penutup setiap deploy. Bila segmen §8 dijalankan
+SENDIRIAN (standalone, tanpa §9), pemanggil WAJIB menyetel
+`ROUTEX_SEGMENT_STANDALONE=1` agar segmen mem-probe `/healthz`
+sesudah restart dan me-rollback biner lama bila biner baru crash
+saat start (`Type=simple` membuat `systemctl restart` sukses
+sebelum gateway mendengarkan). Port probe dibaca dari `PORT` di
+`/etc/routex/routex.env` (atau `${ROUTEX_ENV_FILE}` bila disetel);
+`PORT` eksplisit dari pemanggil menang, dan 8080 hanya fallback
+bila keduanya tidak ada. Pada lari installer penuh penanda
+itu TIDAK disetel: gerbang `/healthz` + rollback ada di §9 sesudah
+migrasi `routex.env`/unit.
 
 Catatan: build web DULU baru build Go, karena dist tersemat via go:embed
 saat kompilasi. Urutan terbalik = dashboard basi.
@@ -125,6 +135,32 @@ rate-limit IP yang benar. Tanpa ini, semua pengunjung terlihat sebagai
 Untuk stack Docker Compose, bawaannya adalah subnet compose terpaku
 172.30.0.0/16 (lihat deploy/caddy/Caddyfile: keepalive 90s +
 flush_interval -1 + header keamanan).
+
+Di belakang Cloudflare (proxy oranye), IP klien asli hanya benar bila
+rantai kepercayaannya utuh — dan bawaannya TIDAK utuh: Caddyfile contoh
+di atas tidak mengonfigurasi `trusted_proxies`, sehingga Caddy
+mengabaikan/menimpa `X-Forwarded-For` masuk dari edge Cloudflare dan
+hanya meneruskan IP edge itu sendiri. Gateway menelusuri
+`X-Forwarded-For` kanan-ke-kiri dan berhenti pada hop pertama di luar
+`TRUSTED_PROXIES`; bila daftar itu hanya memuat Caddy, seluruh
+pengunjung lewat edge yang sama berbagi satu kuota rate-limit IP.
+Dua pola yang benar:
+
+1. Caddy mempercayai rentang Cloudflare (`trusted_proxies` di Caddyfile
+   berisi rentang resmi Cloudflare) DAN `TRUSTED_PROXIES` gateway memuat
+   Caddy + rentang Cloudflare, sehingga rantai
+   `pengunjung, edge, Caddy` ditelusuri sampai pengunjung. Ini aman
+   selama peer langsung gateway memang Caddy: gateway hanya percaya
+   header bila peer-nya sendiri ada di `TRUSTED_PROXIES`.
+2. Origin terisolasi penuh di belakang Cloudflare (firewall hanya
+   mengizinkan 80/443 dari rentang Cloudflare, atau tunnel): Caddy
+   meneruskan `CF-Connecting-IP` sebagai satu-satunya nilai
+   `X-Forwarded-For` (`header_up X-Forwarded-For {http.request.header.CF-Connecting-IP}`),
+   dan `TRUSTED_PROXIES` cukup memuat Caddy.
+
+Tanpa isolasi origin, penyerang yang menghubungi origin langsung
+melewati Cloudflare dan header dari Caddy tetap dipercaya apa adanya —
+kunci firewall/tunnel adalah syarat kedua pola di atas.
 
 ## 5. Setelah deploy pertama
 

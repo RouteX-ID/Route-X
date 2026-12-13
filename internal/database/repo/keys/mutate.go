@@ -239,11 +239,6 @@ func RotateKey(ctx context.Context, pool *pgxpool.Pool, pepper []byte, id string
 	return out, nil
 }
 
-// RotateWithPool menjalankan rotasi key di dalam transaksi pool menggunakan pepper milik repo.
-func (r *Repo) RotateWithPool(ctx context.Context, pool *pgxpool.Pool, id string, createdBy *string) (*Created, error) {
-	return RotateKey(ctx, pool, r.pepper, id, createdBy)
-}
-
 // SetStatus mematikan atau menghidupkan kembali key: 'active' ↔ 'disabled'.
 //
 // 'revoked' tidak bisa disetel dari sini dan key yang sudah dicabut tidak bisa

@@ -9,6 +9,7 @@ import (
 	"github.com/NexGen-X/Route-X/internal/database/repo/traffic"
 	"github.com/NexGen-X/Route-X/internal/observability"
 	"github.com/NexGen-X/Route-X/internal/router"
+	"github.com/NexGen-X/Route-X/internal/safego"
 )
 
 // Nilai bawaan Index.
@@ -307,10 +308,15 @@ func (ix *Index) Run(ctx context.Context) {
 	if ix == nil || ix.store == nil {
 		return
 	}
-	if err := ix.Refresh(ctx); err != nil && ctx.Err() == nil {
-		ix.logger.WarnContext(ctx, "penyegaran cuplikan latensi gagal", "error", err)
+	// R-1 (PR #126): pulih PER TICK — satu panic Refresh tidak boleh
+	// mematikan loop penyegar sampai restart proses.
+	segarkan := func() {
+		defer safego.Pulihkan(ix.logger, "usage-index-tick")
+		if err := ix.Refresh(ctx); err != nil && ctx.Err() == nil {
+			ix.logger.WarnContext(ctx, "penyegaran cuplikan latensi gagal", "error", err)
+		}
 	}
-
+	segarkan()
 	t := time.NewTicker(ix.interval)
 	defer t.Stop()
 	for {
@@ -318,9 +324,7 @@ func (ix *Index) Run(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-t.C:
-			if err := ix.Refresh(ctx); err != nil && ctx.Err() == nil {
-				ix.logger.WarnContext(ctx, "penyegaran cuplikan latensi gagal", "error", err)
-			}
+			segarkan()
 		}
 	}
 }

@@ -13,6 +13,7 @@ import (
 	"github.com/NexGen-X/Route-X/internal/database/repo/upstream"
 	"github.com/NexGen-X/Route-X/internal/observability"
 	"github.com/NexGen-X/Route-X/internal/providers"
+	"github.com/NexGen-X/Route-X/internal/safego"
 	"github.com/NexGen-X/Route-X/internal/security"
 	"github.com/NexGen-X/Route-X/internal/webhooks"
 )
@@ -133,6 +134,7 @@ func (h *HealthCheckerJob) Run(ctx context.Context) error {
 		wg.Add(1)
 		sem <- struct{}{}
 		go func(p *upstream.Provider) {
+			defer safego.Pulihkan(h.logger, "health-check-provider")
 			defer wg.Done()
 			defer func() { <-sem }()
 			h.checkOne(ctx, p)

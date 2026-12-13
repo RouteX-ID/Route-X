@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -84,7 +85,10 @@ func TestB877InstallerRestartTekstual(t *testing.T) {
 	// penempatan biner terakhir secara tekstual di segmen
 	// ini, jadi kemunculan TERAKHIR mv atomik yang dipakai).
 	idxPasang := strings.LastIndex(seg, `mv -f "$STAGE_DIR/ai-gateway" "$INSTALL_DIR/ai-gateway"`)
-	idxRestart := strings.Index(seg, "systemctl restart routex")
+	// Kemunculan TERAKHIR: helper rollback_biner_lama di awal §8
+	// (B-1898) juga memuat restart, tetapi restart penutup segmen
+	// sesudah penukaran terakhir adalah kontrak B-877.
+	idxRestart := strings.LastIndex(seg, "systemctl restart routex")
 	if idxPasang < 0 {
 		t.Fatal("baris penempatan biner cabang fallback tidak ditemukan di segmen §8")
 	}
@@ -212,4 +216,111 @@ func TestB877SegmenPasangRestartDinamis(t *testing.T) {
 			t.Errorf("restart tidak dicoba:\n%s", logSystemctl)
 		}
 	})
+}
+
+// TestPR5StandaloneHealthzRollback: mode standalone eksplisit mem-probe
+// /healthz sesudah restart §8; biner baru crash (probe gagal selama
+// biner baru terpasang, sukses sesudah biner lama pulih) wajib
+// rollback ke biner lama + skrip gagal (P1 Blacksmith PR #126).
+// S-1/S-2/S-3: probe ber- --max-time, port dibaca dari routex.env,
+// dan pertukaran + dua restart terbukti — bukan sekadar biner lama
+// utuh karena gagal sebelum tukar. P2/P3 Blacksmith: penugasan
+// PORT terakhir menang (seperti source §9) dan tenggat keseluruhan
+// probe menghentikan loop walau percobaan masih banyak.
+func TestPR5StandaloneHealthzRollback(t *testing.T) {
+	akar := t.TempDir()
+	dirSrc := filepath.Join(akar, "src")
+	dirPasang := filepath.Join(akar, "pasang")
+	dirShim := filepath.Join(akar, "shim")
+	if err := os.MkdirAll(filepath.Join(dirSrc, "bin"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(dirPasang, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	binerPalsuBerversi(t, filepath.Join(dirSrc, "bin", "ai-gateway"), "v1.8.0")
+	if err := os.WriteFile(filepath.Join(dirPasang, "ai-gateway"), []byte("BINER-LAMA-SEHAT"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	shimSystemctlB877(t, dirShim)
+	// Shim curl: catat argumen (bukti --max-time + port dari
+	// routex.env), gagal selama biner BARU terpasang, sukses
+	// sesudah rollback memulihkan biner lama.
+	// Shim tidur 2 detik selama biner baru terpasang: dengan
+	// tenggat keseluruhan 1 detik, loop standalone wajib berhenti
+	// sesudah probe pertama walau ROUTEX_HEALTHZ_TRIES=30 (P3).
+	shimCurl := "#!/bin/sh\n" +
+		"printf '%s\\n' \"$*\" >> \"$CURL_UJI_LOG\"\n" +
+		"if grep -q BINER-LAMA-SEHAT \"" + filepath.Join(dirPasang, "ai-gateway") + "\"; then exit 0; fi\n" +
+		"sleep 2\nexit 1\n"
+	if err := os.WriteFile(filepath.Join(dirShim, "curl"), []byte(shimCurl), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	berkasEnv := filepath.Join(akar, "routex.env")
+	// P2: dua penugasan PORT — yang terakhir (18099) wajib menang,
+	// sama seperti source routex.env di §9.
+	if err := os.WriteFile(berkasEnv, []byte("PORT=8080\nPORT=18099\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	runner := "#!/usr/bin/env bash\nset -euo pipefail\n" +
+		"RELEASE_TAG=\"v1.8.0\"\nINSTALL_DIR=\"" + dirPasang + "\"\nSRC_DIR=\"" + dirSrc + "\"\n" +
+		segmenPasangInstaller(t, bacaInstaller(t)) + "\n"
+	jalur := filepath.Join(akar, "segmen.sh")
+	if err := os.WriteFile(jalur, []byte(runner), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command("bash", jalur)
+	cmd.Env = append(os.Environ(),
+		"PATH="+dirShim+":/usr/bin:/bin",
+		"SYSTEMCTL_UJI_LOG="+filepath.Join(akar, "systemctl.log"),
+		"SYSTEMCTL_UJI_UNIT_ADA=1", "SYSTEMCTL_UJI_RESTART_GAGAL=0",
+		"CURL_UJI_LOG="+filepath.Join(akar, "curl.log"),
+		"PORT=", "ROUTEX_ENV_FILE="+berkasEnv,
+		"ROUTEX_SEGMENT_STANDALONE=1", "ROUTEX_HEALTHZ_TRIES=30",
+		"ROUTEX_HEALTHZ_DEADLINE_S=1")
+	var buf strings.Builder
+	cmd.Stdout, cmd.Stderr = &buf, &buf
+	if err := cmd.Run(); err == nil {
+		t.Fatalf("standalone sukses padahal /healthz gagal:\n%s", buf.String())
+	}
+	isi, err := os.ReadFile(filepath.Join(dirPasang, "ai-gateway"))
+	if err != nil || string(isi) != "BINER-LAMA-SEHAT" {
+		t.Fatalf("rollback tidak memulihkan biner lama: %q %v\n%s", isi, err, buf.String())
+	}
+	if !strings.Contains(buf.String(), "Rollback berhasil") {
+		t.Errorf("pesan rollback berhasil tidak tercetak:\n%s", buf.String())
+	}
+	// Pertukaran + rollback benar-benar terjadi: tepat dua
+	// restart (pasca-tukar dan pasca-rollback), bukan gagal
+	// sebelum tukar yang menyisakan biner lama secara palsu.
+	logSystemctl, _ := os.ReadFile(filepath.Join(akar, "systemctl.log"))
+	if n := strings.Count(string(logSystemctl), "restart routex"); n != 2 {
+		t.Errorf("restart routex tercatat %d kali, wajib tepat 2:\n%s", n, logSystemctl)
+	}
+	if sisa, _ := filepath.Glob(filepath.Join(dirPasang, ".ai-gateway.bak.*")); len(sisa) != 0 {
+		t.Errorf("cadangan tertinggal sesudah rollback: %v", sisa)
+	}
+	if !regexp.MustCompile(`tidak menjawab /healthz \(standalone §8\) sesudah [0-9]+ detik`).MatchString(buf.String()) {
+		t.Errorf("pesan kegagalan tidak melaporkan waktu nyata:\n%s", buf.String())
+	}
+	// S-1/S-2: setiap probe ber- --max-time dan menunjuk port
+	// terakhir dari routex.env (18099), bukan 8080. P3: tepat dua
+	// probe total (1 standalone yang kena tenggat keseluruhan +
+	// 1 rollback sukses), bukan 30 percobaan standalone.
+	logCurl, _ := os.ReadFile(filepath.Join(akar, "curl.log"))
+	if len(logCurl) == 0 {
+		t.Fatal("probe curl tidak pernah dipanggil")
+	}
+	barisCurl := strings.Split(strings.TrimSpace(string(logCurl)), "\n")
+	if len(barisCurl) != 2 {
+		t.Errorf("probe tercatat %d kali, wajib tepat 2 (tenggat keseluruhan):\n%s", len(barisCurl), logCurl)
+	}
+	for _, baris := range barisCurl {
+		if !strings.Contains(baris, "--max-time") || !strings.Contains(baris, "--connect-timeout") {
+			t.Errorf("probe tanpa batas waktu: %s", baris)
+		}
+		if !strings.Contains(baris, "127.0.0.1:18099/healthz") {
+			t.Errorf("probe tidak memakai PORT dari routex.env: %s", baris)
+		}
+	}
 }

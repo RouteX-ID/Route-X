@@ -34,6 +34,7 @@ import (
 	"time"
 
 	"github.com/NexGen-X/Route-X/internal/database/repo/policy"
+	"github.com/NexGen-X/Route-X/internal/safego"
 )
 
 const (
@@ -379,6 +380,7 @@ func (e *Engine) cocok(ctx context.Context, a aturan, teks string) (cocok, habis
 	}
 	hasil := make(chan bool, 1)
 	go func() {
+		defer safego.Pulihkan(e.logger, "contentfilter-evaluasi")
 		defer func() { <-evalSema }()
 		hasil <- jalankan()
 	}()
@@ -407,14 +409,14 @@ func (e *Engine) catatWaktuHabis(ctx context.Context, f *policy.ContentFilter) {
 	e.logger.WarnContext(ctx, "penyaring konten melewati anggaran waktunya",
 		"penyaring", f.Name, "kind", f.Kind, "anggaran_ms", f.MaxEvalMS)
 
-	go func() {
+	safego.Jalankan(e.logger, "contentfilter-catat-waktu-habis", func() {
 		bg, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		if err := e.source.RecordEvalTimeout(bg, f.ID); err != nil {
 			e.logger.Warn("penghitung waktu habis penyaring gagal dinaikkan",
 				"penyaring", f.Name, "error", err)
 		}
-	}()
+	})
 }
 
 // alasan menyusun keterangan penolakan yang aman dikirim ke klien.

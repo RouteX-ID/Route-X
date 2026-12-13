@@ -14,6 +14,7 @@ import (
 	"github.com/NexGen-X/Route-X/internal/database/repo/keys"
 	"github.com/NexGen-X/Route-X/internal/httpx"
 	"github.com/NexGen-X/Route-X/internal/observability"
+	"github.com/NexGen-X/Route-X/internal/safego"
 )
 
 // Pesan yang boleh dilihat klien.
@@ -502,7 +503,7 @@ func (a *Authenticator) touchIfStale(ctx context.Context, p *Principal, ip netip
 
 	detached := context.WithoutCancel(ctx)
 	id := p.Key.ID
-	go func() {
+	safego.Jalankan(a.logger, "apikey-touch-usage", func() {
 		tctx, cancel := context.WithTimeout(detached, touchTimeout)
 		defer cancel()
 
@@ -512,5 +513,5 @@ func (a *Authenticator) touchIfStale(ctx context.Context, p *Principal, ip netip
 				slog.String("api_key_id", id),
 				slog.String("error", err.Error()))
 		}
-	}()
+	})
 }
