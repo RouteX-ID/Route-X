@@ -76,68 +76,64 @@ func TestAnthropicArgumentsTidakSahJadiObjekKosong(t *testing.T) {
 	}
 }
 
-// B-1896: urutan interleaved A→B→A. Delta lanjutan A tiba sesudah block A
-// ditutup oleh B; ia tidak boleh dipancarkan ke index block yang sudah
-// tertutup. Ia dibuffer dan dikirim di akhir aliran sebagai block tool_use
-// baru ber-ID sama, sesudah block B ditutup.
-func TestAnthropicStreamToolInterleaved(t *testing.T) {
-	aliran := &aliranTiruan{ev: []*providers.StreamEvent{
-		peristiwaToolMulai(0, "toolu_a", "alat_a"),
-		{ToolCalls: []providers.ToolCall{{
-			Index: 0, ID: "toolu_a",
-			Function: providers.FunctionCall{Arguments: `{"a":`},
-		}}},
-		peristiwaToolMulai(1, "toolu_b", "alat_b"),
-		{ToolCalls: []providers.ToolCall{{
-			Index: 1, ID: "toolu_b",
-			Function: providers.FunctionCall{Arguments: `{"b":2}`},
-		}}},
-		// A kembali sesudah B: block A (index 0) sudah tertutup.
-		{ToolCalls: []providers.ToolCall{{
-			Index: 0, ID: "toolu_a",
-			Function: providers.FunctionCall{Arguments: `1}`},
-		}}},
-		{ToolCalls: []providers.ToolCall{{
-			Index: 0, ID: "toolu_a",
-			Function: providers.FunctionCall{Arguments: ``},
-		}}},
-		{FinishReason: providers.FinishToolCalls,
-			Usage: &providers.Usage{InputTokens: 12, OutputTokens: 9, TotalTokens: 21}},
-	}}
-	ps := panggilStreamMessages(t, aliran)
+// blokToolHasil adalah satu block tool_use sebagaimana dilihat klien SDK
+// Anthropic: input dibangun HANYA dari partial_json block itu sendiri dan
+// diurai pada content_block_stop-nya.
+type blokToolHasil struct {
+	id, nama, partial string
+}
 
-	// Setiap delta wajib menunjuk block yang sedang terbuka saat itu, dan
-	// gabungan partial_json per ID tool wajib utuh.
+// kumpulkanBlokTool memvalidasi kontrak SSE Anthropic per block secara
+// independen: tepat satu block terbuka dalam satu waktu, delta/stop selalu
+// menunjuk block yang terbuka, ID tool unik, dan partial_json tiap block
+// terurai sebagai JSON utuh (kosong berarti input {} dari block_start).
+func kumpulkanBlokTool(t *testing.T, ps []ssePeristiwa) []blokToolHasil {
+	t.Helper()
 	terbuka := -1
-	deltaPerID := map[string]string{}
-	namaPerIndex := map[int]string{}
-	idPerIndex := map[int]string{}
-	var urutanBlok []string
+	perIndex := map[int]*blokToolHasil{}
+	var urutan []*blokToolHasil
+	idTerlihat := map[string]bool{}
 	for _, p := range ps {
 		m := muatJSON(t, p)
-		idx, _ := m["index"].(float64)
+		idxF, _ := m["index"].(float64)
+		idx := int(idxF)
 		switch p.nama {
 		case "content_block_start":
 			if terbuka != -1 {
-				t.Fatalf("block %v dibuka selagi block %d masih terbuka", idx, terbuka)
+				t.Fatalf("block %d dibuka selagi block %d masih terbuka", idx, terbuka)
 			}
-			terbuka = int(idx)
 			cb := contentBlock(t, p)
-			namaPerIndex[terbuka], _ = cb["name"].(string)
-			idPerIndex[terbuka], _ = cb["id"].(string)
-			urutanBlok = append(urutanBlok, idPerIndex[terbuka])
+			terbuka = idx
+			if cb["type"] != "tool_use" {
+				continue
+			}
+			b := &blokToolHasil{}
+			b.id, _ = cb["id"].(string)
+			b.nama, _ = cb["name"].(string)
+			if idTerlihat[b.id] {
+				t.Fatalf("tool_use.id duplikat %q (W-1)", b.id)
+			}
+			idTerlihat[b.id] = true
+			perIndex[idx] = b
+			urutan = append(urutan, b)
 		case "content_block_delta":
-			if int(idx) != terbuka {
-				t.Fatalf("delta ke index %v padahal block terbuka %d (delta ke block tertutup = B-1896): %s",
-					idx, terbuka, p.muat)
+			if idx != terbuka {
+				t.Fatalf("delta ke index %d padahal block terbuka %d: %s", idx, terbuka, p.muat)
 			}
 			d := deltaBlok(t, p)
-			if d["type"] == "input_json_delta" {
-				deltaPerID[idPerIndex[terbuka]] += d["partial_json"].(string)
+			if d["type"] == "input_json_delta" && perIndex[idx] != nil {
+				perIndex[idx].partial += d["partial_json"].(string)
 			}
 		case "content_block_stop":
-			if int(idx) != terbuka {
-				t.Fatalf("stop index %v padahal block terbuka %d", idx, terbuka)
+			if idx != terbuka {
+				t.Fatalf("stop index %d padahal block terbuka %d", idx, terbuka)
+			}
+			if b := perIndex[idx]; b != nil && b.partial != "" {
+				var objek map[string]any
+				if err := json.Unmarshal([]byte(b.partial), &objek); err != nil {
+					t.Fatalf("partial_json block %d (%s) = %q tidak terurai saat stop: %v (W-1)",
+						idx, b.id, b.partial, err)
+				}
 			}
 			terbuka = -1
 		}
@@ -145,17 +141,106 @@ func TestAnthropicStreamToolInterleaved(t *testing.T) {
 	if terbuka != -1 {
 		t.Fatalf("block %d tidak pernah ditutup", terbuka)
 	}
-	if deltaPerID["toolu_a"] != `{"a":1}` {
-		t.Errorf("argumen toolu_a = %q, mau {\"a\":1} utuh", deltaPerID["toolu_a"])
+	hasil := make([]blokToolHasil, len(urutan))
+	for i, b := range urutan {
+		hasil[i] = *b
 	}
-	if deltaPerID["toolu_b"] != `{"b":2}` {
-		t.Errorf("argumen toolu_b = %q, mau {\"b\":2}", deltaPerID["toolu_b"])
+	return hasil
+}
+
+func peristiwaArgumenID(index int, id, argumen string) *providers.StreamEvent {
+	return &providers.StreamEvent{ToolCalls: []providers.ToolCall{{
+		Index: index, ID: id,
+		Function: providers.FunctionCall{Arguments: argumen},
+	}}}
+}
+
+// B-1896/W-1: urutan interleaved tool paralel tidak boleh memecah satu
+// tool_use menjadi dua block ber-ID sama dengan partial_json terpotong.
+// Block tool pertama tetap terbuka sampai argumennya utuh; tool saudara
+// ditahan dan dikirim sebagai satu block utuh di akhir aliran.
+func TestAnthropicStreamToolInterleaved(t *testing.T) {
+	akhir := &providers.StreamEvent{FinishReason: providers.FinishToolCalls,
+		Usage: &providers.Usage{InputTokens: 12, OutputTokens: 9, TotalTokens: 21}}
+	kasus := []struct {
+		nama string
+		ev   []*providers.StreamEvent
+		mau  []blokToolHasil
+	}{
+		{
+			nama: "A B A",
+			ev: []*providers.StreamEvent{
+				peristiwaToolMulai(0, "toolu_a", "alat_a"),
+				peristiwaArgumenID(0, "toolu_a", `{"a":`),
+				peristiwaToolMulai(1, "toolu_b", "alat_b"),
+				peristiwaArgumenID(1, "toolu_b", `{"b":2}`),
+				peristiwaArgumenID(0, "toolu_a", `1}`),
+				akhir,
+			},
+			mau: []blokToolHasil{
+				{"toolu_a", "alat_a", `{"a":1}`},
+				{"toolu_b", "alat_b", `{"b":2}`},
+			},
+		},
+		{
+			nama: "header A header B args A args B",
+			ev: []*providers.StreamEvent{
+				peristiwaToolMulai(0, "toolu_a", "alat_a"),
+				peristiwaToolMulai(1, "toolu_b", "alat_b"),
+				peristiwaArgumenID(0, "toolu_a", `{"a":1}`),
+				peristiwaArgumenID(1, "toolu_b", `{"b":2}`),
+				akhir,
+			},
+			mau: []blokToolHasil{
+				{"toolu_a", "alat_a", `{"a":1}`},
+				{"toolu_b", "alat_b", `{"b":2}`},
+			},
+		},
+		{
+			nama: "tool saudara tanpa argumen tidak hilang",
+			ev: []*providers.StreamEvent{
+				peristiwaToolMulai(0, "toolu_a", "alat_a"),
+				peristiwaArgumenID(0, "toolu_a", `{"a":`),
+				peristiwaToolMulai(1, "toolu_b", "alat_b"),
+				peristiwaArgumenID(0, "toolu_a", `1}`),
+				akhir,
+			},
+			mau: []blokToolHasil{
+				{"toolu_a", "alat_a", `{"a":1}`},
+				{"toolu_b", "alat_b", ``},
+			},
+		},
+		{
+			nama: "tiga tool interleaved",
+			ev: []*providers.StreamEvent{
+				peristiwaToolMulai(0, "toolu_a", "alat_a"),
+				peristiwaArgumenID(0, "toolu_a", `{"a":`),
+				peristiwaToolMulai(1, "toolu_b", "alat_b"),
+				peristiwaToolMulai(2, "toolu_c", "alat_c"),
+				peristiwaArgumenID(2, "toolu_c", `{"c":3}`),
+				peristiwaArgumenID(0, "toolu_a", `1}`),
+				peristiwaArgumenID(1, "toolu_b", `{"b":2}`),
+				akhir,
+			},
+			mau: []blokToolHasil{
+				{"toolu_a", "alat_a", `{"a":1}`},
+				{"toolu_b", "alat_b", `{"b":2}`},
+				{"toolu_c", "alat_c", `{"c":3}`},
+			},
+		},
 	}
-	// Sisa A tiba sebagai block ketiga ber-ID dan nama yang sama.
-	if len(urutanBlok) != 3 || urutanBlok[0] != "toolu_a" || urutanBlok[1] != "toolu_b" || urutanBlok[2] != "toolu_a" {
-		t.Errorf("urutan block = %v, mau [toolu_a toolu_b toolu_a]", urutanBlok)
-	}
-	if namaPerIndex[2] != "alat_a" {
-		t.Errorf("nama block flush = %q, mau alat_a", namaPerIndex[2])
+	for _, tc := range kasus {
+		t.Run(tc.nama, func(t *testing.T) {
+			ps := panggilStreamMessages(t, &aliranTiruan{ev: tc.ev})
+			got := kumpulkanBlokTool(t, ps)
+			if len(got) != len(tc.mau) {
+				t.Fatalf("block = %+v, mau %+v", got, tc.mau)
+			}
+			for i := range tc.mau {
+				if got[i] != tc.mau[i] {
+					t.Errorf("block %d = %+v, mau %+v", i, got[i], tc.mau[i])
+				}
+			}
+		})
 	}
 }

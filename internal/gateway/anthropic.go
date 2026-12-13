@@ -1623,15 +1623,21 @@ func (h *Handlers) anthropicChatSekali(w http.ResponseWriter, r *http.Request, p
 	}
 }
 
-// alatAliran adalah catatan satu tool yang sudah dibuka block-nya pada aliran
-// Anthropic: index kanonik yang dilaporkan adapter, ID dan nama tool-nya,
-// index block keluaran tempat potongannya ditulis, dan buffer argumen yang
-// tiba saat block tool ini sudah tidak aktif (B-1896).
+// alatAliran adalah catatan satu tool pada aliran Anthropic: index kanonik
+// yang dilaporkan adapter, ID dan nama tool-nya, index block keluaran tempat
+// potongannya ditulis, dan buffer argumennya. sudahDibuka false berarti tool
+// saudara yang tiba selagi block tool_use lain masih terbuka (urutan
+// interleaved A→B→A, B-1896): block-nya belum dipancarkan sama sekali dan
+// seluruh argumennya ditampung di buffer untuk dikirim sebagai satu block
+// utuh di akhir aliran — memecahnya menjadi dua block ber-ID sama dengan
+// partial_json terpotong melanggar kontrak SSE Anthropic (SDK mengurai JSON
+// tiap block pada content_block_stop-nya sendiri).
 type alatAliran struct {
 	indexKanonik int
 	id           string
 	nama         string
 	indexBlok    int
+	sudahDibuka  bool
 	buffer       string
 }
 
@@ -1813,21 +1819,22 @@ func (h *Handlers) anthropicChatMengalir(w http.ResponseWriter, r *http.Request,
 		tipeBlokSekarang = ""
 	}
 
-	// buangBufferAlat mengirim argumen yang terbuffer untuk tool yang block
-	// asalnya sudah tertutup (B-1896). Urutan interleaved A→B→A tidak bisa
-	// ditulis sebagai delta ke block A lama — protokol Anthropic hanya
-	// mengenal satu block terbuka dan delta wajib menunjuk block itu — jadi
-	// sisa argumen A dibuka sebagai block tool_use baru ber-ID dan nama yang
-	// sama di akhir aliran, sesudah block yang sedang aktif ditutup. false
-	// berarti penulisan ke klien putus.
+	// buangBufferAlat mengirim tiap tool saudara yang ditahan selama urutan
+	// interleaved (B-1896) sebagai SATU block tool_use utuh di akhir aliran:
+	// block aktif ditutup lebih dulu, lalu start + satu delta berisi seluruh
+	// argumen terbuffer + stop. Tool saudara tanpa argumen tetap dipancarkan
+	// (start+stop tanpa delta) supaya tidak hilang. false berarti penulisan
+	// ke klien putus.
 	buangBufferAlat := func() bool {
 		for i := range alatDibuka {
-			if alatDibuka[i].buffer == "" {
+			if alatDibuka[i].sudahDibuka {
 				continue
 			}
 			tutupBlok()
 			idx := blokBerikutnya
 			blokBerikutnya++
+			alatDibuka[i].indexBlok = idx
+			alatDibuka[i].sudahDibuka = true
 			startPayload, _ := json.Marshal(map[string]any{
 				"type":  "content_block_start",
 				"index": idx,
@@ -1844,17 +1851,19 @@ func (h *Handlers) anthropicChatMengalir(w http.ResponseWriter, r *http.Request,
 			blokTerbuka = true
 			tipeBlokSekarang = "tool_use"
 			indexBlokSekarang = idx
-			deltaPayload, _ := json.Marshal(map[string]any{
-				"type":  "content_block_delta",
-				"index": idx,
-				"delta": map[string]any{
-					"type":         "input_json_delta",
-					"partial_json": alatDibuka[i].buffer,
-				},
-			})
-			alatDibuka[i].buffer = ""
-			if !kirimEvent("content_block_delta", deltaPayload) {
-				return false
+			if alatDibuka[i].buffer != "" {
+				deltaPayload, _ := json.Marshal(map[string]any{
+					"type":  "content_block_delta",
+					"index": idx,
+					"delta": map[string]any{
+						"type":         "input_json_delta",
+						"partial_json": alatDibuka[i].buffer,
+					},
+				})
+				alatDibuka[i].buffer = ""
+				if !kirimEvent("content_block_delta", deltaPayload) {
+					return false
+				}
 			}
 			j.tandaiTTFT()
 			tutupBlok()
@@ -2155,14 +2164,28 @@ func (h *Handlers) anthropicChatMengalir(w http.ResponseWriter, r *http.Request,
 			pos, dikenal := cariAlat(tc)
 			var idx int
 			aktif := false
-			if !dikenal {
-				// Tool baru: tutup blok yang sedang terbuka (text atau tool lain)
+			if !dikenal && blokTerbuka && tipeBlokSekarang == "tool_use" {
+				// Tool saudara tiba selagi block tool_use lain masih terbuka
+				// (paralel interleaved, B-1896): JANGAN tutup block aktif —
+				// argumen lanjutan tool aktif masih akan tiba dan harus
+				// mengalir ke block-nya sendiri sampai utuh. Tool saudara
+				// ditahan (sudahDibuka false) dan seluruh argumennya
+				// ditampung buffer untuk dikirim sebagai satu block utuh
+				// di akhir aliran (buangBufferAlat). Harga: tool paralel
+				// kedua dan seterusnya tidak lagi mengalir token demi token.
+				alatDibuka = append(alatDibuka, alatAliran{
+					indexKanonik: tc.Index, id: tc.ID, nama: tc.Function.Name, indexBlok: -1,
+				})
+				pos = len(alatDibuka) - 1
+			} else if !dikenal {
+				// Tool baru: tutup blok yang sedang terbuka (text/thinking)
 				// sebelum membuka blok tool_use di index berikutnya.
 				tutupBlok()
 				idx = blokBerikutnya
 				blokBerikutnya++
 				alatDibuka = append(alatDibuka, alatAliran{
 					indexKanonik: tc.Index, id: tc.ID, nama: tc.Function.Name, indexBlok: idx,
+					sudahDibuka: true,
 				})
 				indexBlokSekarang = idx
 				blockStartPayload, _ := json.Marshal(map[string]any{
@@ -2182,24 +2205,23 @@ func (h *Handlers) anthropicChatMengalir(w http.ResponseWriter, r *http.Request,
 				tipeBlokSekarang = "tool_use"
 				aktif = true
 			} else {
-				// Nama/ID bisa baru tiba pada potongan lanjutan; lengkapi
-				// catatan supaya block flush buffer tetap beridentitas sama.
+				// Nama bisa baru tiba pada potongan lanjutan; lengkapi
+				// catatan supaya block tool yang ditahan tetap beridentitas
+				// sama saat dibuang di akhir aliran.
 				if alatDibuka[pos].nama == "" {
 					alatDibuka[pos].nama = tc.Function.Name
 				}
-				if alatDibuka[pos].id == "" {
-					alatDibuka[pos].id = tc.ID
-				}
 				idx = alatDibuka[pos].indexBlok
-				aktif = blokTerbuka && tipeBlokSekarang == "tool_use" && indexBlokSekarang == idx
+				aktif = alatDibuka[pos].sudahDibuka && blokTerbuka &&
+					tipeBlokSekarang == "tool_use" && indexBlokSekarang == idx
 			}
 			// Argumen dikirim sebagai delta JSON sebagaimana adanya, tanpa diurai:
 			// model kadang menghasilkan JSON tidak sah yang harus tetap sampai ke
 			// klien utuh (lihat dokumentasi providers.FunctionCall.Arguments).
-			// Pengecualiannya urutan interleaved (B-1896): delta untuk tool
-			// yang block-nya sudah tertutup tidak boleh dipancarkan ke index
-			// lama, jadi ia dibuffer dan dibuang di akhir aliran sebagai
-			// block baru ber-ID sama (buangBufferAlat).
+			// Pengecualiannya tool saudara yang ditahan pada urutan
+			// interleaved (B-1896): block-nya belum dibuka, jadi argumennya
+			// dibuffer utuh dan dikirim sebagai satu block di akhir aliran
+			// (buangBufferAlat).
 			if tc.Function.Arguments != "" {
 				byteKonten += int64(len(tc.Function.Arguments))
 				if !aktif {
@@ -2222,8 +2244,8 @@ func (h *Handlers) anthropicChatMengalir(w http.ResponseWriter, r *http.Request,
 		}
 	}
 
-	// Sisa argumen tool non-aktif yang terbuffer selama aliran interleaved
-	// dikirim sebelum gerbang respons-kosong dan message_delta penutup.
+	// Tool saudara yang ditahan selama aliran interleaved dikirim sebagai
+	// block utuh sebelum gerbang respons-kosong dan message_delta penutup.
 	if !buangBufferAlat() {
 		return
 	}
