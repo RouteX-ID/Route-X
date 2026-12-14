@@ -88,13 +88,17 @@ describe('B-1677/B-1670: sapuan kosakata terkunci', () => {
   });
 
   it('keluarga "Pemulihan Basis Data" menggantikan "Pemulihan Database" di permukaan produksi', () => {
-    for (const rel of [
-      'components/settings/BackupTab.tsx',
-      'components/settings/RestoreConfirmModal.tsx',
-      'components/settings/ResetDataModal.tsx',
-    ]) {
+    // PR-I5: frasa kini kunci kamus per berkas; nilai id memuat
+    // 'Pemulihan Basis Data' persis seperti literal lama.
+    const kunciPerBerkas: Array<[string, keyof typeof kamusId]> = [
+      ['components/settings/BackupTab.tsx', 'pengaturan.pemulihanJudul'],
+      ['components/settings/RestoreConfirmModal.tsx', 'pengaturan.konfirmasiPemulihanJudul'],
+      ['components/settings/ResetDataModal.tsx', 'pengaturan.cadanganPraResetRingkas'],
+    ];
+    for (const [rel, kunci] of kunciPerBerkas) {
       const s = baca(rel);
-      expect(s).toContain('Pemulihan Basis Data');
+      expect(s).toContain(`t('${kunci}')`);
+      expect(kamusId[kunci]).toContain('Pemulihan Basis Data');
       expect(s).not.toContain('Pemulihan Database');
     }
   });
@@ -112,21 +116,25 @@ describe('B-1677/B-1670: sapuan kosakata terkunci', () => {
     expect(baca('components/routing/CircuitBreakersPanel.tsx')).toContain('perutean.seluruhSirkuitNormal'); expect(kamusId['perutean.seluruhSirkuitNormal']).toContain('Seluruh Sirkuit Penyedia Normal');
     expect(baca('components/routing/CircuitBreakersPanel.tsx')).toContain('perutean.penyediaDipantau'); expect(kamusId['perutean.penyediaDipantau']).toContain('Penyedia Dipantau');
     const label = baca('lib/labelStatus.ts');
-    expect(label).toContain("'Buat Penyedia'");
-    expect(label).toContain("'Tambah Model Penyedia'");
-    expect(label).toContain("provider: 'Penyedia'");
+    // PR-I5: label audit kini kunci kamus; nilai id identik.
+    expect(label).toContain("'umum.aksiAuditBuatPenyedia'");
+    expect(kamusId['umum.aksiAuditBuatPenyedia']).toBe('Buat Penyedia');
+    expect(label).toContain("'umum.aksiAuditTambahModelPenyedia'");
+    expect(kamusId['umum.aksiAuditTambahModelPenyedia']).toBe('Tambah Model Penyedia');
+    expect(label).toContain("provider: 'umum.sumberDayaAuditPenyedia'");
+    expect(kamusId['umum.sumberDayaAuditPenyedia']).toBe('Penyedia');
   });
 
   it('istilah Inggris lain yang jelas padanannya sudah terganti', () => {
     expect(baca('pages/Egress.tsx')).toContain('egress.tambahPoolSekarang'); expect(kamusId['egress.tambahPoolSekarang']).toContain('Tambah Pool Egress Sekarang');
     expect(baca('pages/Egress.tsx')).toContain('egress.belumAdaPool'); expect(kamusId['egress.belumAdaPool']).toContain('Belum Ada Pool Proksi Egress');
-    expect(baca('pages/Budgets.tsx')).toContain('Templat Dev');
+    expect(baca('pages/Budgets.tsx')).toContain("t('anggaran.templatDev')"); expect(kamusId['anggaran.templatDev']).toContain('Templat Dev');
     expect(baca('pages/Requests.tsx')).toContain('permintaan.pemantauanAktif'); expect(kamusId['permintaan.pemantauanAktif']).toContain('Pemantauan Berkala Aktif');
-    expect(baca('components/cli/CLIEnvBanner.tsx')).toContain('berkas konfigurasi');
-    expect(baca('components/cli/CLIEnvBanner.tsx')).toContain('URL Gateway:');
+    expect(baca('components/cli/CLIEnvBanner.tsx')).toContain("t('cli.stabilitasTeks')"); expect(kamusId['cli.stabilitasTeks']).toContain('berkas konfigurasi');
+    expect(baca('components/cli/CLIEnvBanner.tsx')).toContain("t('cli.urlGateway')"); expect(kamusId['cli.urlGateway']).toBe('URL Gateway:');
     expect(baca('components/dashboard/QuickStartGuide.tsx')).toContain("t('dasbor.panduanEndpointOpenAi')");
     expect(baca('components/dashboard/QuickStartGuide.tsx')).toContain("t('dasbor.panduanEndpointAnthropic')");
-    expect(baca('components/settings/AdvancedSettingsTab.tsx')).toContain('penanda fitur dan batas waktu');
+    expect(baca('components/settings/AdvancedSettingsTab.tsx')).toContain("t('pengaturan.parameterKosongDeskripsi')"); expect(kamusId['pengaturan.parameterKosongDeskripsi']).toContain('penanda fitur dan batas waktu');
   });
 });
 
@@ -139,8 +147,8 @@ describe('B-1677 putaran 2: sisa kosakata satu keluarga diselaraskan (tinjauan N
   });
 
   it('keluarga berkas yang sama tidak menyisakan istilah lama', () => {
-    expect(baca('components/cli/CLIEnvBanner.tsx')).toContain('menjaga berkas');
-    expect(baca('components/settings/RestoreConfirmModal.tsx')).toContain('Target Basis Data:');
+    expect(baca('components/cli/CLIEnvBanner.tsx')).toContain("t('cli.stabilitasTeks')"); expect(kamusId['cli.stabilitasTeks']).toContain('menjaga berkas');
+    expect(baca('components/settings/RestoreConfirmModal.tsx')).toContain("t('pengaturan.targetBasisDataLabel')"); expect(kamusId['pengaturan.targetBasisDataLabel']).toBe('Target Basis Data:');
     expect(baca('pages/Egress.tsx')).toContain('egress.hapusPoolJudul'); expect(kamusId['egress.hapusPoolJudul']).toContain('Hapus Pool Egress?');
     expect(baca('components/egress/CreateEgressDrawer.tsx')).toContain('egress.tambahPoolJudul'); expect(kamusId['egress.tambahPoolJudul']).toContain('Tambah Pool Proxy Egress');
     expect(baca('components/egress/CreateEgressDrawer.tsx')).toContain('egress.simpanPool'); expect(kamusId['egress.simpanPool']).toContain('Simpan Pool Egress');
@@ -150,7 +158,7 @@ describe('B-1677 putaran 2: sisa kosakata satu keluarga diselaraskan (tinjauan N
     expect(baca('components/routing/RuleCard.tsx')).toContain('perutean.penyediaTerpilih'); expect(kamusId['perutean.penyediaTerpilih']).toContain('Penyedia Terpilih');
     expect(baca('components/routing/CreateRuleDrawer.tsx')).toContain('perutean.targetPenyediaOpsional'); expect(kamusId['perutean.targetPenyediaOpsional']).toContain('Target Penyedia (Opsional)');
     expect(baca('components/routing/EditRuleDrawer.tsx')).toContain('perutean.targetPenyediaOpsional'); expect(kamusId['perutean.targetPenyediaOpsional']).toContain('Target Penyedia (Opsional)');
-    expect(baca('pages/Webhooks.tsx')).toContain('(failover penyedia,');
+    expect(baca('pages/Webhooks.tsx')).toContain("t('webhook.belumAdaDeskripsi')"); expect(kamusId['webhook.belumAdaDeskripsi']).toContain('(failover penyedia,');
     expect(baca('pages/Providers.tsx')).toContain("t('penyedia.kosongJudul')");
     expect(kamusId['penyedia.kosongJudul']).toBe('Belum Ada Penyedia Upstream');
     expect(baca('pages/RoutingRules.tsx')).toContain('perutean.konfigurasiPertama'); expect(kamusId['perutean.konfigurasiPertama']).toContain('Failover multi-penyedia otomatis');
@@ -225,9 +233,10 @@ describe('B-1677 putaran 5: kerangka tabel, galat pemulihan, dan modal tambah pe
 
   it('pesan galat pemulihan memakai "basis data" seperti pesan suksesnya', () => {
     const pengaturan = baca('pages/Settings.tsx');
-    expect(pengaturan).toContain('Basis data berhasil dipulihkan!');
+    // PR-I5: pesan kini kunci kamus; nilai id identik literal lama.
+    expect(pengaturan).toContain("t('pengaturan.basisDataDipulihkanPesan')"); expect(kamusId['pengaturan.basisDataDipulihkanPesan']).toBe('Basis data berhasil dipulihkan!');
     expect(pengaturan).not.toContain('Gagal memulihkan database');
-    expect(pengaturan).toContain('Gagal memulihkan basis data: ');
+    expect(pengaturan).toContain("t('pengaturan.gagalPulihkan'"); expect(kamusId['pengaturan.gagalPulihkan']).toContain('Gagal memulihkan basis data: ');
   });
 
   it('modal tambah penyedia tidak menyisakan "Provider"/"database" di permukaan terlihat', () => {

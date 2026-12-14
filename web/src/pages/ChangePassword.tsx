@@ -1,10 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { api, ApiError } from '../api/client';
 import { useAuth } from '../context/AuthContext';
-import { validasiPassword } from '../utils/password';
+import { kodeGalatPassword, validasiPassword } from '../utils/password';
 import { Button } from '../components/common/Button';
 import { RouteXLogo } from '../components/common/RouteXLogo';
 import { AlertCircle, CheckCircle2, Circle, Eye, EyeOff } from 'lucide-react';
+import { useBahasa } from '../lib/bahasa/BahasaProvider';
+import type { KunciBahasa } from '../lib/bahasa/kamus-id';
 
 // Resep visual yang sama persis dengan Login (audit W4 A10): kedua layar
 // adalah pasangan satu alur pra-konsol dan harus terasa satu produk.
@@ -25,6 +27,7 @@ const KELAS_TOMBOL_MATA =
   'absolute right-1 top-1/2 -translate-y-1/2 text-text-muted hover:text-white p-2.5 min-w-[44px] min-h-[44px] flex items-center justify-center transition-colors cursor-pointer rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-accent';
 
 export const ChangePassword: React.FC = () => {
+  const { t } = useBahasa();
   const { refresh, logout } = useAuth();
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -32,7 +35,7 @@ export const ChangePassword: React.FC = () => {
   const [showCurrentPassword, setShowCurrentPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ kunci: KunciBahasa } | { mentah: string } | null>(null);
   // B-812: field sasaran galat validasi klien saat ini — 'baru' untuk
   // kebijakan sandi, 'konfirmasi' untuk ketidakcocokan konfirmasi, null
   // untuk galat API/formulir umum (banner role="alert" saja, tanpa
@@ -62,11 +65,13 @@ export const ChangePassword: React.FC = () => {
   // Daftar periksa sandi live (A11). Aturannya BUKAN salinan terpisah:
   // panjang dihitung per rune dan kelas dihitung dengan pola yang sama
   // seperti utils/password.ts, sedangkan status "bukan sandi umum"
-  // diturunkan dari validasiPassword itu sendiri — sandi umum hanya
+  // diturunkan dari kodeGalatPassword itu sendiri — sandi umum hanya
   // dinyatakan lolos bila validasi sudah melewati tahap pemeriksaan
   // daftar umum (galatnya bukan galat daftar umum / batas byte) atau
   // tidak ada galat sama sekali.
-  const galatLive = validasiPassword(newPassword);
+  // PR-I5: jenis galat dibaca dari kode, bukan substring pesan —
+  // pesan validasi kini ikut bahasa aktif.
+  const kodeGalatLive = kodeGalatPassword(newPassword);
   const panjangTerpenuhi = [...newPassword].length >= 12;
   const jumlahKelas =
     (/[a-zA-Z]/.test(newPassword) ? 1 : 0) +
@@ -75,15 +80,15 @@ export const ChangePassword: React.FC = () => {
   const kelasTerpenuhi = jumlahKelas >= 2;
   const bukanUmumTerpenuhi =
     panjangTerpenuhi &&
-    (galatLive === null ||
-      (!galatLive.includes('kata sandi umum') && !galatLive.includes('terlalu panjang')));
+    kodeGalatLive !== 'umum' &&
+    kodeGalatLive !== 'terlalu-panjang';
   const syaratSandi: { label: string; terpenuhi: boolean }[] = [
-    { label: 'Minimal 12 karakter', terpenuhi: panjangTerpenuhi },
+    { label: t('kataSandi.syaratPanjang'), terpenuhi: panjangTerpenuhi },
     {
-      label: 'Minimal 2 dari 3 jenis karakter: huruf, angka, simbol',
+      label: t('kataSandi.syaratKelas'),
       terpenuhi: kelasTerpenuhi,
     },
-    { label: 'Bukan kata sandi umum yang mudah ditebak', terpenuhi: bukanUmumTerpenuhi },
+    { label: t('kataSandi.syaratBukanUmum'), terpenuhi: bukanUmumTerpenuhi },
   ];
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -101,13 +106,13 @@ export const ChangePassword: React.FC = () => {
     // ke field-nya — dulu lolos ke API dan galat servernya tampil di
     // banner global tanpa pernah dirujuk field penyebabnya.
     if (!currentPassword) {
-      setError('Kata sandi saat ini wajib diisi.');
+      setError({ kunci: 'kataSandi.saatIniWajib' });
       setTargetGalat('saat-ini');
       return;
     }
 
     if (newPassword !== confirmPassword) {
-      setError('Konfirmasi kata sandi baru tidak cocok.');
+      setError({ kunci: 'kataSandi.konfirmasiTidakCocok' });
       setTargetGalat('konfirmasi');
       return;
     }
@@ -118,7 +123,7 @@ export const ChangePassword: React.FC = () => {
     // internal/security/password.go persis, termasuk daftar sandi umum.
     const galatSandi = validasiPassword(newPassword);
     if (galatSandi) {
-      setError(galatSandi);
+      setError({ mentah: galatSandi });
       setTargetGalat('baru');
       return;
     }
@@ -167,11 +172,11 @@ export const ChangePassword: React.FC = () => {
         setTargetGalat('saat-ini');
       }
       if (err instanceof ApiError) {
-        setError(err.message);
+        setError({ mentah: err.message });
       } else if (err instanceof Error) {
-        setError(err.message);
+        setError({ mentah: err.message });
       } else {
-        setError('Gagal memperbarui kata sandi.');
+        setError({ kunci: 'kataSandi.gagalMemperbarui' });
       }
     } finally {
       setIsLoading(false);
@@ -199,15 +204,15 @@ export const ChangePassword: React.FC = () => {
                   Gateway
                 </span>
               </div>
-              <p className="text-xs text-text-secondary mt-0.5">Gateway AI pribadi</p>
+              <p className="text-xs text-text-secondary mt-0.5">{t('kataSandi.tagline')}</p>
             </div>
           </div>
 
           <h1 className="text-lg font-semibold text-text-primary tracking-tight">
-            Perbarui Kata Sandi
+            {t('umum.perbaruiKataSandi')}
           </h1>
           <p className="text-sm text-text-secondary mt-1.5 mb-6 leading-relaxed">
-            Kata sandi awal wajib diganti sebelum konsol dapat dipakai.
+            {t('kataSandi.wajibDiganti')}
           </p>
 
           {error && (
@@ -218,7 +223,7 @@ export const ChangePassword: React.FC = () => {
               className="mb-5 p-3 rounded-xl bg-status-error/10 border border-status-error/25 flex items-start gap-2.5 text-status-error text-xs shadow-sm"
             >
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-              <span className="leading-relaxed">{error}</span>
+              <span className="leading-relaxed">{'kunci' in error ? t(error.kunci) : error.mentah}</span>
             </div>
           )}
 
@@ -228,7 +233,7 @@ export const ChangePassword: React.FC = () => {
             // galat di atasnya yang sudah role="alert".
             <div role="status" aria-live="polite" className="mb-5 p-3 rounded-xl bg-status-success/10 border border-status-success/25 flex items-start gap-2.5 text-status-success text-xs shadow-sm">
               <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-              <span className="leading-relaxed">Kata sandi berhasil diperbarui! Mengalihkan…</span>
+              <span className="leading-relaxed">{t('kataSandi.berhasilDiperbarui')}</span>
             </div>
           )}
 
@@ -238,7 +243,7 @@ export const ChangePassword: React.FC = () => {
                 htmlFor="current-password"
                 className={KELAS_LABEL}
               >
-                Kata Sandi Saat Ini *
+                {t('kataSandi.labelSaatIni')}
               </label>
               <div className="relative">
                 <input
@@ -257,7 +262,7 @@ export const ChangePassword: React.FC = () => {
                   onClick={() => setShowCurrentPassword(!showCurrentPassword)}
                   aria-pressed={showCurrentPassword}
                   className={KELAS_TOMBOL_MATA}
-                  aria-label={showCurrentPassword ? 'Sembunyikan sandi' : 'Lihat sandi'}
+                  aria-label={showCurrentPassword ? t('kataSandi.sembunyikanSandi') : t('kataSandi.lihatSandi')}
                 >
                   {showCurrentPassword ? (
                     <EyeOff className="w-4 h-4" aria-hidden="true" />
@@ -273,7 +278,7 @@ export const ChangePassword: React.FC = () => {
                 htmlFor="new-password"
                 className={KELAS_LABEL}
               >
-                Kata Sandi Baru *
+                {t('kataSandi.labelBaru')}
               </label>
               <div className="relative">
                 <input
@@ -296,7 +301,7 @@ export const ChangePassword: React.FC = () => {
                   onClick={() => setShowNewPassword(!showNewPassword)}
                   aria-pressed={showNewPassword}
                   className={KELAS_TOMBOL_MATA}
-                  aria-label={showNewPassword ? 'Sembunyikan sandi' : 'Lihat sandi'}
+                  aria-label={showNewPassword ? t('kataSandi.sembunyikanSandi') : t('kataSandi.lihatSandi')}
                 >
                   {showNewPassword ? (
                     <EyeOff className="w-4 h-4" aria-hidden="true" />
@@ -306,7 +311,7 @@ export const ChangePassword: React.FC = () => {
                 </button>
               </div>
               {/* Daftar periksa live (A11): tercentang saat mengetik. */}
-              <ul id="syarat-sandi-baru" aria-label="Syarat kata sandi baru" className="mt-2 space-y-1">
+              <ul id="syarat-sandi-baru" aria-label={t('kataSandi.syaratAria')} className="mt-2 space-y-1">
                 {syaratSandi.map((syarat) => (
                   <li
                     key={syarat.label}
@@ -321,7 +326,7 @@ export const ChangePassword: React.FC = () => {
                     )}
                     <span>{syarat.label}</span>
                     <span className="sr-only">
-                      {syarat.terpenuhi ? '(terpenuhi)' : '(belum terpenuhi)'}
+                      {syarat.terpenuhi ? t('kataSandi.terpenuhi') : t('kataSandi.belumTerpenuhi')}
                     </span>
                   </li>
                 ))}
@@ -333,7 +338,7 @@ export const ChangePassword: React.FC = () => {
                 htmlFor="confirm-password"
                 className={KELAS_LABEL}
               >
-                Ulangi Kata Sandi Baru *
+                {t('kataSandi.labelUlangi')}
               </label>
               <div className="relative">
                 <input
@@ -352,7 +357,7 @@ export const ChangePassword: React.FC = () => {
                   onClick={() => setShowConfirmPassword(!showConfirmPassword)}
                   aria-pressed={showConfirmPassword}
                   className={KELAS_TOMBOL_MATA}
-                  aria-label={showConfirmPassword ? 'Sembunyikan sandi' : 'Lihat sandi'}
+                  aria-label={showConfirmPassword ? t('kataSandi.sembunyikanSandi') : t('kataSandi.lihatSandi')}
                 >
                   {showConfirmPassword ? (
                     <EyeOff className="w-4 h-4" aria-hidden="true" />
@@ -364,11 +369,11 @@ export const ChangePassword: React.FC = () => {
             </div>
 
             <Button type="submit" variant="primary" size="lg" isLoading={isLoading} disabled={success} className="w-full mt-2 min-h-[44px] font-medium">
-              Simpan Kata Sandi Baru
+              {t('kataSandi.simpanBaru')}
             </Button>
 
             <Button type="button" variant="ghost" onClick={logout} className="w-full text-xs">
-              Batalkan & Keluar
+              {t('kataSandi.batalkanKeluar')}
             </Button>
           </form>
         </div>

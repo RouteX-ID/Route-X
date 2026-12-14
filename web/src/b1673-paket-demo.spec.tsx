@@ -107,19 +107,22 @@ describe('B-1673: logika tampilan jujur', () => {
     const kartu = baca('components/apikeys/APIKeyCard.tsx');
     expect(kartu).toContain("const dicabut = status === 'Dicabut'");
     expect(kartu).toContain("t('kunciApi.hapusKunciPermanenAria'");
-    expect(s).toContain('Hapus Permanen Kunci Klien?');
+    // PR-I5: teks kini kunci kamus; nilai id identik literal lama.
+    expect(s).toContain("t('client.hapusPermanenKunciJudul')"); expect(kamusId['client.hapusPermanenKunciJudul']).toBe('Hapus Permanen Kunci Klien?');
     // Putaran review PR #21 ketiga: pesan galat juga dibedakan
     // per aksi (jalur Hapus Permanen tidak berkata "mencabut").
-    expect(s).toContain('Gagal menghapus catatan kunci: ');
-    expect(s).toContain("sudahDicabut ? 'Gagal Menghapus' : 'Gagal Mencabut'");
+    expect(s).toContain("'client.gagalMenghapusCatatanPesan'"); expect(kamusId['client.gagalMenghapusCatatanPesan']).toContain('Gagal menghapus catatan kunci: ');
+    expect(s).toContain("sudahDicabut ? t('client.gagalMenghapusJudul') : t('client.gagalMencabutJudul')");
+    expect(kamusId['client.gagalMenghapusJudul']).toBe('Gagal Menghapus');
+    expect(kamusId['client.gagalMencabutJudul']).toBe('Gagal Mencabut');
     expect(s).not.toContain('Laptop Arpay');
-    expect(s).toContain('Laptop Pribadi');
+    expect(s).toContain("t('client.labelPerangkatPlaceholder')"); expect(kamusId['client.labelPerangkatPlaceholder']).toContain('Laptop Pribadi');
   });
 
   it('AdvancedSettingsTab: rujukan Setelan Terkelola kondisional pada keberadaan seksinya', () => {
     const s = baca('components/settings/AdvancedSettingsTab.tsx');
     expect(s).toContain('managedSettings.length > 0');
-    expect(s).toContain("' yang tampil terkunci di bagian Setelan Terkelola di bawah.'");
+    expect(s).toContain("t('pengaturan.parameterKustomAkhirTerkelola')"); expect(kamusId['pengaturan.parameterKustomAkhirTerkelola']).toBe(' yang tampil terkunci di bagian Setelan Terkelola di bawah.');
   });
 
   it('RequestTableRow: affordance Detail selalu terlihat penuh (kontras B-1901)', () => {
@@ -162,14 +165,15 @@ describe('B-1673: format & bahasa (di luar keluarga keputusan B-1670)', () => {
 
   it('CacheTab: "Kena Cache" selaras, desimal koma', () => {
     const s = baca('components/settings/CacheTab.tsx');
-    expect(s).toContain('Kena Cache (Hemat Biaya)');
+    expect(s).toContain("t('pengaturan.kenaCacheHemat')"); expect(kamusId['pengaturan.kenaCacheHemat']).toBe('Kena Cache (Hemat Biaya)');
     expect(s).not.toContain('Hit Cache (Hemat Biaya)');
     expect(s).not.toContain('(n / 60).toFixed(1)');
   });
 
   it('Webhooks: "Percobaan:" menggantikan "Att:"', () => {
     const s = baca('pages/Webhooks.tsx');
-    expect(s).toContain('Percobaan: {d.attempt_count}');
+    expect(s).toContain("t('webhook.metaPengiriman', { waktu: formatTanggalWaktu(d.created_at), jumlah: d.attempt_count");
+    expect(kamusId['webhook.metaPengiriman']).toContain('Percobaan: {jumlah}');
     expect(s).not.toContain('Att: {d.attempt_count}');
   });
 
@@ -183,7 +187,7 @@ describe('B-1673: format & bahasa (di luar keluarga keputusan B-1670)', () => {
 
   it('DomainTab: "Kecocokan DNS:" menggantikan "DNS Match:"', () => {
     const s = baca('components/settings/DomainTab.tsx');
-    expect(s).toContain('Kecocokan DNS:');
+    expect(s).toContain("t('pengaturan.kecocokanDns')"); expect(kamusId['pengaturan.kecocokanDns']).toBe('Kecocokan DNS:');
     expect(s).not.toContain('DNS Match:');
   });
 

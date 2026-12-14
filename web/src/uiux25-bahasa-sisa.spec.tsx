@@ -324,14 +324,18 @@ describe('B-1219: "Guard" menjadi "Pelindung" pada batas laju', () => {
   it('sumber RateLimitCard: "Token Guard" hilang, "Pelindung Token" tampil', () => {
     const src = baca('components/budgets/RateLimitCard.tsx');
     expect(src).not.toContain('Token Guard');
-    expect(src).toContain('Pelindung Token Aktif');
-    expect(src).toContain('Pelindung Token Nonaktif');
+    // PR-I5: label kini kunci kamus; nilai id identik literal lama.
+    expect(src).toContain("t('anggaran.pelindungTokenAktif')");
+    expect(kamusId['anggaran.pelindungTokenAktif']).toBe('Pelindung Token Aktif');
+    expect(src).toContain("t('anggaran.pelindungTokenNonaktif')");
+    expect(kamusId['anggaran.pelindungTokenNonaktif']).toBe('Pelindung Token Nonaktif');
   });
 
   it('sumber CreateRateLimitDrawer: "Spike Guard" hilang, "Pelindung Lonjakan" tampil', () => {
     const src = baca('components/budgets/CreateRateLimitDrawer.tsx');
     expect(src).not.toContain('Spike Guard');
-    expect(src).toContain('Pelindung Lonjakan');
+    expect(src).toContain("t('anggaran.pelindungLonjakan')");
+    expect(kamusId['anggaran.pelindungLonjakan']).toBe('Pelindung Lonjakan');
   });
 
   it('RateLimitCard merender "Pelindung Token Aktif" saat aturan aktif', () => {

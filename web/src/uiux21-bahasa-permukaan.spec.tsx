@@ -144,7 +144,9 @@ describe('B-1098: deskripsi empty-state Webhooks — "real-time" menjadi "waktu-
   it('"event real-time" hilang, "event waktu-nyata" tampil; "event" dipertahankan', () => {
     const src = baca('pages/Webhooks.tsx');
     expect(src).not.toContain('event real-time');
-    expect(src).toContain(
+    // PR-I5: deskripsi kini kunci kamus; nilai id identik literal lama.
+    expect(src).toContain("description={t('webhook.belumAdaDeskripsi')}");
+    expect(kamusId['webhook.belumAdaDeskripsi']).toBe(
       'Kirim event waktu-nyata (failover penyedia, pelanggaran kuota, perubahan kredensial) ke tujuan preset Discord, Telegram, atau Slack — atau ke endpoint HTTP/HTTPS kustom — secara otomatis.',
     );
   });
@@ -157,7 +159,8 @@ describe('B-1100: placeholder contoh nama berbahasa Inggris menjadi Indonesia', 
     expect(kred).toContain("t('penyedia.placeholderKunciUtama')");
     const anggaran = baca('components/budgets/CreateBudgetDrawer.tsx');
     expect(anggaran).not.toContain('Budget Bulanan Tim Internal');
-    expect(anggaran).toContain('placeholder="Anggaran Bulanan Tim Internal"');
+    expect(anggaran).toContain("placeholder={t('anggaran.namaAnggaranPlaceholder')}");
+    expect(kamusId['anggaran.namaAnggaranPlaceholder']).toBe('Anggaran Bulanan Tim Internal');
     const kunci = baca('components/apikeys/CreateAPIKeyDrawer.tsx');
     expect(kunci).not.toContain('Backend Production');
     // W10-02 (Polesan #10): daftar contoh dipersingkat menjadi satu

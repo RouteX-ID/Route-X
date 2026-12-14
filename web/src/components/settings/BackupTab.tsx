@@ -14,6 +14,7 @@ import type { BackupTabProps } from './types';
 import { keadaanMuat } from '../../lib/keadaanMuat';
 import { formatByte } from '../../lib/formatToken';
 import { localeAktif } from '../../lib/bahasa/inti';
+import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 
 export const BackupTab: React.FC<BackupTabProps> = ({
   backupStatus,
@@ -32,6 +33,7 @@ export const BackupTab: React.FC<BackupTabProps> = ({
   isExporting,
   onOpenResetModal,
 }) => {
+  const { t, tJamak } = useBahasa();
   // B-447: keadaan status cadangan lewat modul keadaanMuat bersama
   // (menyatukan pola manual permukaan ini) — sel Basis Data tidak
   // lagi mengklaim 'Memuat…' selamanya saat muatan gagal.
@@ -52,10 +54,10 @@ export const BackupTab: React.FC<BackupTabProps> = ({
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-sm font-semibold text-text-primary">
-                Pencadangan & Pemulihan Basis Data (SQL)
+                {t('pengaturan.cadanganJudul')}
               </h2>
               <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-accent-text bg-accent/10 px-2 py-0.5 rounded-full border border-accent/20 whitespace-nowrap">
-                PostgreSQL Bawaan
+                {t('pengaturan.postgresqlBawaan')}
               </span>
             </div>
           </div>
@@ -66,11 +68,11 @@ export const BackupTab: React.FC<BackupTabProps> = ({
           onClick={onRefresh}
           isLoading={isBackupLoading}
           icon={<RefreshCw className="w-4 h-4" />}
-          title="Segarkan Status Pencadangan"
-          aria-label="Segarkan Status Pencadangan"
+          title={t('pengaturan.segarkanStatusPencadangan')}
+          aria-label={t('pengaturan.segarkanStatusPencadangan')}
           className="self-start md:self-auto shrink-0 whitespace-nowrap"
         >
-          Segarkan Status
+          {t('pengaturan.segarkanStatus')}
         </Button>
       </div>
 
@@ -101,9 +103,9 @@ export const BackupTab: React.FC<BackupTabProps> = ({
       {/* B-412: galat muat status tampil, tidak ditelan. */}
       {backupError && (
         <p role="alert" className="mt-4 text-xs text-red-400">
-          Gagal memuat status cadangan: {backupError}{' '}
+          {t('pengaturan.gagalMuatStatusCadangan', { pesan: backupError })}{' '}
           <button type="button" onClick={onRefresh} className="underline cursor-pointer inline-flex items-center min-h-[44px] sm:min-h-[28px] px-1">
-            Coba Lagi
+            {t('umum.cobaLagi')}
           </button>
         </p>
       )}
@@ -119,19 +121,19 @@ export const BackupTab: React.FC<BackupTabProps> = ({
           role="status"
           className="mt-4 text-xs text-amber-300 border border-amber-500/30 bg-amber-500/10 rounded-lg p-3"
         >
-          Angka di bawah adalah data terakhir yang berhasil dimuat, bukan keadaan terukur saat ini.
+          {t('pengaturan.angkaDataTerakhir')}
         </p>
       )}
 
       {/* Ringkasan Status Database */}
       <div className="mt-5 grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div className="py-1">
-          <span className="text-text-muted block text-[11px] font-medium">Basis Data</span>
+          <span className="text-text-muted block text-[11px] font-medium">{t('pengaturan.basisDataLabel')}</span>
           <span className="font-mono text-text-primary text-sm font-semibold truncate block">
             {keadaanStatus === 'ada'
               ? backupStatus?.database_name
               : keadaanStatus === 'memuat'
-                ? 'Memuat…'
+                ? t('pengaturan.memuat')
                 : '—'}
           </span>
           {/* Polesan Q-03+Q-04: sub-baris ukuran dulu biru aksen dan
@@ -139,31 +141,34 @@ export const BackupTab: React.FC<BackupTabProps> = ({
               netral redup (sejajar sub-baris tetangga) dan diformat
               id-ID dari byte mentah DTO (database_bytes). */}
           <span className="text-[11px] text-text-muted font-mono mt-0.5 block">
-            Ukuran: {backupStatus?.database_bytes != null
-              ? formatByte(backupStatus.database_bytes)
-              : backupStatus?.database_size || '-'}
+            {t('pengaturan.ukuranLabel', {
+              ukuran:
+                backupStatus?.database_bytes != null
+                  ? formatByte(backupStatus.database_bytes)
+                  : backupStatus?.database_size || '-',
+            })}
           </span>
         </div>
         <div className="py-1">
-          <span className="text-text-muted block text-[11px] font-medium">Total Tabel Sistem</span>
+          <span className="text-text-muted block text-[11px] font-medium">{t('pengaturan.totalTabelSistem')}</span>
           <span className="font-mono text-text-primary text-sm font-semibold block">
-            {backupStatus ? `${backupStatus.total_tables} Tabel` : '-'}
+            {backupStatus ? tJamak('pengaturan.tabelSatu', 'pengaturan.tabelLain', backupStatus.total_tables) : '-'}
           </span>
           <span className="text-[11px] text-text-muted font-mono mt-0.5 block">
-            DDL & DML terindeks
+            {t('pengaturan.ddlDmlTerindeks')}
           </span>
         </div>
         <div className="py-1">
-          <span className="text-text-muted block text-[11px] font-medium">Entitas Terkonfigurasi</span>
+          <span className="text-text-muted block text-[11px] font-medium">{t('pengaturan.entitasTerkonfigurasi')}</span>
           <span className="font-mono text-text-primary text-xs font-semibold block mt-0.5">
-            {backupStatus ? `${backupStatus.models_count} Model · ${backupStatus.providers_count} Penyedia` : '-'}
+            {backupStatus ? t('pengaturan.entitasJumlah', { model: tJamak('pengaturan.modelJumlahSatu', 'pengaturan.modelJumlahLain', backupStatus.models_count), penyedia: tJamak('pengaturan.penyediaJumlahSatu', 'pengaturan.penyediaJumlahLain', backupStatus.providers_count) }) : '-'}
           </span>
           <span className="text-[11px] text-text-muted font-mono mt-0.5 block">
-            {backupStatus ? `${backupStatus.routing_rules_count} Aturan · ${backupStatus.api_keys_count} Kunci` : '-'}
+            {backupStatus ? t('pengaturan.entitasJumlah', { model: tJamak('pengaturan.aturanJumlahSatu', 'pengaturan.aturanJumlahLain', backupStatus.routing_rules_count), penyedia: tJamak('pengaturan.kunciJumlahSatu', 'pengaturan.kunciJumlahLain', backupStatus.api_keys_count) }) : '-'}
           </span>
         </div>
         <div className="py-1">
-          <span className="text-text-muted block text-[11px] font-medium">Cadangan Server Terakhir</span>
+          <span className="text-text-muted block text-[11px] font-medium">{t('pengaturan.cadanganServerTerakhir')}</span>
           {/* B-412: sel ini dulu mengklaim 'Belum ada' hijau +
               'Sistem siap dicadangkan' bahkan saat status GAGAL
               dimuat — status tak-terukur kini netral, dan hijau
@@ -174,7 +179,7 @@ export const BackupTab: React.FC<BackupTabProps> = ({
             }`}
           >
             {isBackupLoading
-              ? 'Memuat…'
+              ? t('pengaturan.memuat')
               : backupStatus == null
                 ? '—'
                 : backupStatus.last_server_backup
@@ -182,7 +187,7 @@ export const BackupTab: React.FC<BackupTabProps> = ({
                     // formatByte id-ID; string ukuran terformat
                     // server berdesimal titik sudah dicabut dari DTO.
                     formatByte(backupStatus.last_server_backup.file_size_bytes)
-                  : 'Belum ada'}
+                  : t('pengaturan.belumAda')}
           </span>
           {/* B-1673: tanpa truncate — "Sistem siap dicadangkan"
               terpotong menjadi "Sistem siap dicadan..." di kolom
@@ -191,10 +196,10 @@ export const BackupTab: React.FC<BackupTabProps> = ({
             {backupStatus?.last_server_backup
               ? new Date(backupStatus.last_server_backup.created_at).toLocaleString(localeAktif())
               : backupStatus
-                ? 'Sistem siap dicadangkan'
+                ? t('pengaturan.sistemSiapDicadangkan')
                 : isBackupLoading
-                  ? 'Memuat…'
-                  : 'Status cadangan belum terukur'}
+                  ? t('pengaturan.memuat')
+                  : t('pengaturan.statusCadanganBelumTerukur')}
           </span>
         </div>
       </div>
@@ -206,17 +211,17 @@ export const BackupTab: React.FC<BackupTabProps> = ({
           <div className="space-y-3">
             <div className="flex items-center gap-2 text-text-primary font-semibold text-sm">
               <Download className="w-4 h-4 text-accent-text" />
-              <span>Ekspor Cuplikan Basis Data (SQL)</span>
+              <span>{t('pengaturan.eksporJudul')}</span>
             </div>
             <p className="text-xs text-text-secondary leading-relaxed">
-              Mengekstrak seluruh data Route-X menggunakan utilitas bawaan <code className="text-text-muted font-mono">pg_dump</code> dengan opsi <code className="text-text-muted font-mono">--clean --if-exists</code>. Berkas cadangan dapat langsung diimpor ke Route-X atau server PostgreSQL lain.
+              {t('pengaturan.eksporDeskripsiAwal')}<code className="text-text-muted font-mono">pg_dump</code>{t('pengaturan.eksporDeskripsiTengah')}<code className="text-text-muted font-mono">--clean --if-exists</code>{t('pengaturan.eksporDeskripsiAkhir')}
             </p>
 
             <div className="pt-2">
               {/* B-939: judul grup format, BUKAN <label> — grup tombol
                   aria-pressed bukan satu kontrol labelable, jadi <span>
                   berkelas identik (pola B-831). */}
-              <span className="block text-[11px] font-medium text-text-muted mb-2">Pilih Format Berkas:</span>
+              <span className="block text-[11px] font-medium text-text-muted mb-2">{t('pengaturan.pilihFormatBerkas')}</span>
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
@@ -230,9 +235,9 @@ export const BackupTab: React.FC<BackupTabProps> = ({
                 >
                   <div className="flex items-center justify-between">
                     <span className="font-mono text-xs font-bold text-accent-text">.sql.gz</span>
-                    <span className="text-[11px] bg-accent/20 text-accent-text font-semibold px-1.5 py-0.5 rounded">Rekomendasi</span>
+                    <span className="text-[11px] bg-accent/20 text-accent-text font-semibold px-1.5 py-0.5 rounded">{t('pengaturan.rekomendasi')}</span>
                   </div>
-                  <span className="text-[11px] text-text-secondary block mt-1">Kompresi Gzip ringkas, cepat diunduh.</span>
+                  <span className="text-[11px] text-text-secondary block mt-1">{t('pengaturan.kompresiGzip')}</span>
                 </button>
                 <button
                   type="button"
@@ -246,9 +251,9 @@ export const BackupTab: React.FC<BackupTabProps> = ({
                 >
                   <div className="flex items-center justify-between">
                     <span className="font-mono text-xs font-bold text-text-primary">.sql</span>
-                    <span className="text-[11px] bg-bg-surface-2 text-text-muted font-medium px-1.5 py-0.5 rounded">Polos</span>
+                    <span className="text-[11px] bg-bg-surface-2 text-text-muted font-medium px-1.5 py-0.5 rounded">{t('pengaturan.polos')}</span>
                   </div>
-                  <span className="text-[11px] text-text-secondary block mt-1">Teks SQL mentah yang dapat dibaca manusia.</span>
+                  <span className="text-[11px] text-text-secondary block mt-1">{t('pengaturan.teksSqlMentah')}</span>
                 </button>
               </div>
             </div>
@@ -263,7 +268,7 @@ export const BackupTab: React.FC<BackupTabProps> = ({
               icon={<Download className="w-4 h-4" />}
               className="w-full justify-center"
             >
-              {isExporting ? 'Menyiapkan Cadangan…' : `Unduh Cadangan SQL (${exportFormat === 'sql.gz' ? '.sql.gz' : '.sql'})`}
+              {isExporting ? t('pengaturan.menyiapkanCadangan') : t('pengaturan.unduhCadanganSql', { format: exportFormat === 'sql.gz' ? '.sql.gz' : '.sql' })}
             </Button>
           </div>
         </div>
@@ -273,10 +278,10 @@ export const BackupTab: React.FC<BackupTabProps> = ({
           <div className="space-y-3">
             <div className="flex items-center gap-2 text-text-primary font-semibold text-sm">
               <Upload className="w-4 h-4 text-amber-400" />
-              <span>Pemulihan Basis Data</span>
+              <span>{t('pengaturan.pemulihanJudul')}</span>
             </div>
             <p className="text-xs text-text-secondary leading-relaxed">
-              Memulihkan skema dan data Route-X dari berkas cadangan SQL. Mendukung berkas <code className="text-text-muted font-mono">.sql</code> maupun terkompresi <code className="text-text-muted font-mono">.sql.gz</code> (Maksimum 50 MB).
+              {t('pengaturan.pemulihanDeskripsiAwal')}<code className="text-text-muted font-mono">.sql</code>{t('pengaturan.pemulihanDeskripsiTengah')}<code className="text-text-muted font-mono">.sql.gz</code>{t('pengaturan.pemulihanDeskripsiAkhir')}
             </p>
 
             {/* Area File Picker */}
@@ -327,9 +332,9 @@ export const BackupTab: React.FC<BackupTabProps> = ({
                 ) : (
                   <div className="text-center">
                     <Upload className="w-6 h-6 text-text-muted mx-auto mb-1.5" />
-                    <span className="text-xs text-text-primary font-medium block">Pilih Berkas Cadangan</span>
+                    <span className="text-xs text-text-primary font-medium block">{t('pengaturan.pilihBerkasCadangan')}</span>
                     <span className="text-[11px] text-text-muted block mt-0.5">
-                      Klik untuk memilih berkas .sql atau .sql.gz
+                      {t('pengaturan.klikPilihBerkas')}
                     </span>
                   </div>
                 )}
@@ -340,7 +345,7 @@ export const BackupTab: React.FC<BackupTabProps> = ({
             <div className="text-[11px] text-amber-300 flex items-start gap-2">
               <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
               <span>
-                <strong>Perhatian:</strong> Pemulihan data akan menggantikan data konfigurasi saat ini. Disarankan melakukan ekspor cadangan terlebih dahulu sebelum melanjutkan.
+                <strong>{t('pengaturan.perhatianLabel')}</strong>{t('pengaturan.perhatianPemulihan')}
               </span>
             </div>
           </div>
@@ -355,7 +360,7 @@ export const BackupTab: React.FC<BackupTabProps> = ({
               icon={<Upload className="w-4 h-4" />}
               className="w-full justify-center"
             >
-              {selectedBackupFile ? 'Mulai Pemulihan Basis Data…' : 'Pilih Berkas Dahulu'}
+              {selectedBackupFile ? t('pengaturan.mulaiPemulihan') : t('pengaturan.pilihBerkasDahulu')}
             </Button>
           </div>
         </div>
@@ -369,20 +374,17 @@ export const BackupTab: React.FC<BackupTabProps> = ({
         <div className="rounded-xl border border-red-500/30 bg-red-500/5 p-3 sm:p-5">
           <div className="flex items-center gap-2 text-red-300 font-semibold text-sm">
             <AlertTriangle className="w-4 h-4 text-red-400 shrink-0" />
-            <span>Zona Bahaya — Reset Data</span>
+            <span>{t('pengaturan.zonaBahayaJudul')}</span>
           </div>
           <p className="text-xs text-text-secondary leading-relaxed mt-2">
-            Menghapus data secara permanen dari basis data. Sebelum setiap reset, server otomatis
-            menulis cadangan basis data ke direktori cadangan server, dan reset tercatat di Log
-            Audit. Keduanya tetap meminta konfirmasi ketik ulang di langkah berikutnya.
+            {t('pengaturan.zonaBahayaDeskripsi')}
           </p>
           <div className="mt-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="min-w-0">
-                <span className="text-xs font-semibold text-text-primary block">Reset Data Operasional</span>
+                <span className="text-xs font-semibold text-text-primary block">{t('pengaturan.resetOperasionalJudul')}</span>
                 <span className="text-[11px] text-text-muted block mt-0.5 leading-relaxed">
-                  Hapus log permintaan, statistik pemakaian, dan riwayat pemeriksaan &amp; pengiriman.
-                  Penyedia, kunci API, pengguna, dan pengaturan tetap utuh.
+                  {t('pengaturan.resetOperasionalDeskripsi')}
                 </span>
               </div>
               <Button
@@ -392,15 +394,14 @@ export const BackupTab: React.FC<BackupTabProps> = ({
                 onClick={() => onOpenResetModal('operasional')}
                 className="shrink-0 self-start sm:self-auto whitespace-nowrap"
               >
-                Reset Operasional…
+                {t('pengaturan.resetOperasionalTombol')}
               </Button>
             </div>
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mt-4 pt-4 border-t border-red-500/20">
               <div className="min-w-0">
-                <span className="text-xs font-semibold text-text-primary block">Reset Pabrik</span>
+                <span className="text-xs font-semibold text-text-primary block">{t('pengaturan.resetPabrikJudul')}</span>
                 <span className="text-[11px] text-text-muted block mt-0.5 leading-relaxed">
-                  Hapus seluruh entitas dan data — yang bertahan hanya akun admin, pengaturan sistem,
-                  dan sesi Anda saat ini. Semua sesi lain dikeluarkan.
+                  {t('pengaturan.resetPabrikDeskripsi')}
                 </span>
               </div>
               <Button
@@ -410,7 +411,7 @@ export const BackupTab: React.FC<BackupTabProps> = ({
                 onClick={() => onOpenResetModal('pabrik')}
                 className="shrink-0 self-start sm:self-auto whitespace-nowrap"
               >
-                Reset Pabrik…
+                {t('pengaturan.resetPabrikTombol')}
               </Button>
             </div>
           </div>

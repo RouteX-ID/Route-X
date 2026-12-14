@@ -1,6 +1,8 @@
 /**
  * Utilitas pembantu untuk format runtime setting dan validasi
  */
+import { t } from '../../lib/bahasa/inti';
+import type { KunciBahasa } from '../../lib/bahasa/kamus-id';
 
 /**
  * Format runtime setting value (unknown) ke string representasi tampilan
@@ -23,14 +25,15 @@ export function formatSettingValue(val: unknown): string {
  * mentah seperti "system:response_cache"; label ini menjelaskan milik
  * siapa kunci tersebut. Kunci asing tetap null (ditampilkan apa adanya).
  */
-const LABEL_KUNCI_DIKENAL: Record<string, string> = {
-  'system:response_cache': 'Cache Respons — dikelola tab Performa & Cache',
-  'system:domain:config': 'Konfigurasi Domain & HTTPS — dikelola tab Domain',
-  'system:public_url': 'URL Publik Gateway',
+const LABEL_KUNCI_DIKENAL: Record<string, KunciBahasa> = {
+  'system:response_cache': 'pengaturan.labelCacheRespons',
+  'system:domain:config': 'pengaturan.labelKonfigurasiDomain',
+  'system:public_url': 'pengaturan.labelUrlPublik',
 };
 
 export function labelSettingDikenal(key: string): string | null {
-  return LABEL_KUNCI_DIKENAL[key] ?? null;
+  const kunci = LABEL_KUNCI_DIKENAL[key];
+  return kunci ? t(kunci) : null;
 }
 
 /**
@@ -60,7 +63,7 @@ export function isReservedSetting(key: string): boolean {
 /**
  * Type guard aman untuk mengekstrak pesan error dari objek unknown
  */
-export function getErrorMessage(err: unknown, fallback = 'Terjadi kesalahan sistem'): string {
+export function getErrorMessage(err: unknown, fallback = t('umum.kesalahanSistem')): string {
   if (err instanceof Error) {
     return err.message;
   }

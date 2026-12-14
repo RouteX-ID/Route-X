@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { kamusId } from './lib/bahasa/kamus-id';
 
 // Putaran Bersih UI/UX #24 — MR-3 (B-1195, B-1197..B-1205): Bahasa
 // permukaan sisa — kata/istilah Inggris yang lolos dari sensus #23 di
@@ -45,7 +46,7 @@ describe('B-1197: "Gagal menyimpan allowed scope"', () => {
   it('toast galat simpan cakupan memakai "cakupan yang diizinkan"', () => {
     const src = baca('pages/Client.tsx');
     expect(src).not.toContain('Gagal menyimpan allowed scope: ');
-    expect(src).toContain("toast.error('Gagal menyimpan cakupan yang diizinkan: ' + getErrorMessage(err));");
+    expect(src).toContain("toast.error(t('client.gagalMenyimpanCakupanPesan', { pesan: getErrorMessage(err) }));"); expect(kamusId['client.gagalMenyimpanCakupanPesan']).toBe('Gagal menyimpan cakupan yang diizinkan: {pesan}');
   });
 });
 
@@ -61,7 +62,7 @@ describe('B-1199: "utilitas native pg_dump" di prosa cadangan', () => {
   it('prosa cadangan memakai "utilitas bawaan pg_dump"', () => {
     const src = baca('components/settings/BackupTab.tsx');
     expect(src).not.toContain('utilitas native <code');
-    expect(src).toContain('utilitas bawaan <code');
+    expect(src).toContain("{t('pengaturan.eksporDeskripsiAwal')}<code"); expect(kamusId['pengaturan.eksporDeskripsiAwal']).toContain('menggunakan utilitas bawaan ');
     // Nama perintah/opsi dipertahankan.
     expect(src).toContain('pg_dump');
     expect(src).toContain('--clean --if-exists');
@@ -80,7 +81,7 @@ describe('B-1201: lencana format "Plain"', () => {
   it('lencana opsi .sql memakai "Polos" (bukan "Mentah")', () => {
     const src = baca('components/settings/BackupTab.tsx');
     expect(src).not.toContain('>Plain<');
-    expect(src).toContain('>Polos<');
+    expect(src).toContain(">{t('pengaturan.polos')}</span>"); expect(kamusId['pengaturan.polos']).toBe('Polos');
     expect(src).not.toContain('>Mentah<');
   });
 });

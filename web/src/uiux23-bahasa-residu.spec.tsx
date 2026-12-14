@@ -57,17 +57,19 @@ describe('B-1140: bentuk nomina "login" di konteks sesi Users.tsx', () => {
   it('kedelapan situs memakai "masuk", bukan "login"', () => {
     const src = baca('pages/Users.tsx');
     expect(src).not.toContain('saat login pertama');
-    expect(src).toContain('saat masuk pertama');
+    expect(src).toContain("t('pengguna.adminBaruDibuat')"); expect(kamusId['pengguna.adminBaruDibuat']).toContain('saat masuk pertama');
+    expect(src).toContain("t('pengguna.biasaBaruDibuat')"); expect(kamusId['pengguna.biasaBaruDibuat']).toContain('saat masuk pertama');
     expect(src).not.toContain('Kunci login');
-    expect(src).toContain('Kunci masuk');
+    expect(src).toContain("t('pengguna.bukaKunciPesan'"); expect(kamusId['pengguna.bukaKunciPesan']).toContain('Kunci masuk');
     expect(src).not.toContain('penghitung gagal login');
-    expect(src).toContain('penghitung gagal masuk');
+    expect(kamusId['pengguna.bukaKunciPesan']).toContain('penghitung gagal masuk');
     expect(src).not.toContain('Seluruh sesi login');
-    expect(src).toContain('Seluruh sesi masuk');
+    expect(src).toContain("t('pengguna.cabutSesiPesan'"); expect(kamusId['pengguna.cabutSesiPesan']).toContain('Seluruh sesi masuk');
     expect(src).not.toContain('gagal login');
-    expect(src).toContain('gagal masuk');
+    expect(src).toContain("{t('pengguna.terkunciSementara')}"); expect(kamusId['pengguna.terkunciSementara']).toContain('gagal masuk');
     expect(src).not.toContain('sesi login');
-    expect(src).toContain('sesi masuk');
+    expect(src).toContain("{t('pengguna.petunjukSetelUlang')}"); expect(kamusId['pengguna.petunjukSetelUlang']).toContain('sesi masuk');
+    expect(src).toContain("{t('pengguna.cabutSeluruhSesi')}"); expect(kamusId['pengguna.cabutSeluruhSesi']).toContain('sesi masuk');
   });
 });
 
@@ -141,9 +143,9 @@ describe('B-1145: "snippet" + "error 401" di CLIApiKeyToolbar', () => {
   it('"snippet shell" + "error 401" hilang; "cuplikan shell" + "galat 401" tampil', () => {
     const src = baca('components/cli/CLIApiKeyToolbar.tsx');
     expect(src).not.toContain('snippet shell');
-    expect(src).toContain('cuplikan shell');
+    expect(src).toContain("{t('cli.kunciDipakaiUji')}"); expect(kamusId['cli.kunciDipakaiUji']).toContain('cuplikan shell');
     expect(src).not.toContain('error 401');
-    expect(src).toContain('galat 401');
+    expect(kamusId['cli.kunciDipakaiUji']).toContain('galat 401');
   });
 });
 
@@ -339,7 +341,7 @@ describe('B-1165: kosakata formulir (6 situs)', () => {
   it('CLIApiKeyToolbar: "kotak input" → "kotak isian"', () => {
     const src = baca('components/cli/CLIApiKeyToolbar.tsx');
     expect(src).not.toContain('kotak input');
-    expect(src).toContain('kotak isian');
+    expect(src).toContain("t('cli.kunciAktifTempelPesan'"); expect(kamusId['cli.kunciAktifTempelPesan']).toContain('kotak isian');
   });
 
   it('CredentialsTab: "Input API Key Manual" → "Masukkan Kunci API Manual"', () => {
@@ -426,9 +428,11 @@ describe('B-1170: "Rules · Keys" di ringkasan cadangan', () => {
   it('"Rules · Keys" hilang; "Aturan · Kunci" tampil', () => {
     const src = baca('components/settings/BackupTab.tsx');
     expect(src).not.toContain('} Rules ·');
-    expect(src).toContain('} Aturan ·');
+    expect(src).toContain("t('pengaturan.entitasJumlah', { model: tJamak('pengaturan.aturanJumlahSatu', 'pengaturan.aturanJumlahLain', backupStatus.routing_rules_count), penyedia: tJamak('pengaturan.kunciJumlahSatu', 'pengaturan.kunciJumlahLain', backupStatus.api_keys_count) })");
+    expect(kamusId['pengaturan.entitasJumlah']).toBe('{model} · {penyedia}');
+    expect(kamusId['pengaturan.aturanJumlahSatu']).toBe('{jumlah} Aturan'); expect(kamusId['pengaturan.aturanJumlahLain']).toBe('{jumlah} Aturan');
     expect(src).not.toContain(' Keys`');
-    expect(src).toContain(' Kunci`');
+    expect(kamusId['pengaturan.kunciJumlahSatu']).toBe('{jumlah} Kunci'); expect(kamusId['pengaturan.kunciJumlahLain']).toBe('{jumlah} Kunci');
   });
 });
 
@@ -436,7 +440,7 @@ describe('B-1171: "raw key" di toast toolbar kunci CLI', () => {
   it('"salinan raw key" hilang; "salinan kunci mentah" tampil; field kode dipertahankan', () => {
     const src = baca('components/cli/CLIApiKeyToolbar.tsx');
     expect(src).not.toContain('salinan raw key');
-    expect(src).toContain('salinan kunci mentah');
+    expect(src).toContain("t('cli.kunciAktifTempelPesan'"); expect(kamusId['cli.kunciAktifTempelPesan']).toContain('salinan kunci mentah');
     // Penjaga: `raw_key` sebagai nama field kode bukan teks tampil.
     expect(src).toContain('k.raw_key');
   });
@@ -446,7 +450,7 @@ describe('B-1172: "audit log" di deskripsi opsi anggaran', () => {
   it('"di audit log" hilang; "di log audit" tampil', () => {
     const src = baca('components/budgets/CreateBudgetDrawer.tsx');
     expect(src).not.toContain('di audit log');
-    expect(src).toContain('di log audit');
+    expect(src).toContain("description: t('anggaran.peringatanDeskripsi')"); expect(kamusId['anggaran.peringatanDeskripsi']).toContain('di log audit');
   });
 });
 
@@ -454,9 +458,9 @@ describe('B-1189: satu bentuk label cakupan "Per Kunci API"', () => {
   it('kedua drawer memakai "Per Kunci API"', () => {
     const anggaran = baca('components/budgets/CreateBudgetDrawer.tsx');
     expect(anggaran).not.toContain("label: 'Per API Key'");
-    expect(anggaran).toContain("label: 'Per Kunci API'");
+    expect(anggaran).toContain("label: t('anggaran.perKunciApi')"); expect(kamusId['anggaran.perKunciApi']).toBe('Per Kunci API');
     const batasLaju = baca('components/budgets/CreateRateLimitDrawer.tsx');
-    expect(batasLaju).toContain("label: 'Per Kunci API (Disarankan)'");
+    expect(batasLaju).toContain("label: t('anggaran.perKunciApiDisarankan')"); expect(kamusId['anggaran.perKunciApiDisarankan']).toBe('Per Kunci API (Disarankan)');
     expect(batasLaju).not.toContain("label: 'Per API Key'");
   });
 
@@ -472,6 +476,7 @@ describe('B-1189: satu bentuk label cakupan "Per Kunci API"', () => {
 describe('Batas MR-3 (penjaga): yang dinyatakan TIDAK disentuh tetap ada', () => {
   it('hasil terkunci B-1088 di components/cli/types.ts tetap ada', () => {
     const src = baca('components/cli/types.ts');
-    expect(src).toContain("let description = 'Aturan Kaskade Combo Cerdas';");
+    // PR-I5: fallback B-1088 kini kunci kamus (nilai id identik).
+    expect(src).toContain("let description = t('cli.deskripsiComboKaskade');");
   });
 });

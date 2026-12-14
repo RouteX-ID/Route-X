@@ -13,6 +13,7 @@ import { InfoBanner } from '../common/InfoBanner';
 import { QueryError } from '../common/QueryError';
 import { keadaanMuat } from '../../lib/keadaanMuat';
 import { formatDesimal } from '../../lib/formatToken';
+import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 
 // Tab "Performa & Cache" di Settings (Fase 2 R3) — rumah tunggal kontrol
 // cache respons. Sebelumnya kontrol ini tinggal di halaman Diagnostics,
@@ -43,6 +44,7 @@ export interface CacheTabProps {
 
 export const CacheTab: React.FC<CacheTabProps> = ({ onKotorChange }) => {
   const { toast, confirmModal } = useToast();
+  const { t, tJamak } = useBahasa();
   const [cache, setCache] = useState<ResponseCacheStats | null>(null);
   const [memuat, setMemuat] = useState<boolean>(true);
   const [gagalMuat, setGagalMuat] = useState<string | null>(null);
@@ -132,7 +134,7 @@ export const CacheTab: React.FC<CacheTabProps> = ({ onKotorChange }) => {
   // dengan kode kebijakan (Batch C1), jadi tidak ada penjelasan menetap
   // yang perlu ditampilkan.
   const tanganiGagalSimpan = (err: unknown, konteks: string) => {
-    toast.error(`${konteks}: ${getErrorMessage(err)}`);
+    toast.error(t('pengaturan.gagalSimpanCache', { konteks, pesan: getErrorMessage(err) }));
   };
 
   // B-1782: penahan submit saat kolom TTL tak sah (pola FE-21 seperti
@@ -144,9 +146,9 @@ export const CacheTab: React.FC<CacheTabProps> = ({ onKotorChange }) => {
   // aria-describedby) menegaskan nilai tidak disimpan.
   const tolakSimpanTakSah = (): boolean => {
     if (ttlSah) return false;
-    const galat = 'TTL tidak sah — perbaiki isian yang ditandai galat sebelum menyimpan.';
+    const galat = t('pengaturan.ttlTidakSah');
     setTtlGalat(galat);
-    toast.error(galat, 'TTL Tidak Valid');
+    toast.error(galat, t('pengaturan.ttlTidakValid'));
     return true;
   };
 
@@ -168,10 +170,10 @@ export const CacheTab: React.FC<CacheTabProps> = ({ onKotorChange }) => {
       // enabled selalu dikirim apa adanya dari statistik terakhir —
       // menyimpan TTL tidak mengubah status aktif/nonaktif.
       await api.system.updateCacheSettings(cache.enabled, ttlMenit * 60);
-      toast.success(`TTL cache respons tersimpan: ${ttlMenit} menit.`, 'TTL Tersimpan');
+      toast.success(tJamak('pengaturan.ttlTersimpanPesanSatu', 'pengaturan.ttlTersimpanPesanLain', ttlMenit), t('pengaturan.ttlTersimpan'));
       void muat();
     } catch (err: unknown) {
-      tanganiGagalSimpan(err, 'Gagal menyimpan TTL');
+      tanganiGagalSimpan(err, t('pengaturan.gagalSimpanTtl'));
     } finally {
       selesaiMenyimpan();
     }
@@ -182,10 +184,10 @@ export const CacheTab: React.FC<CacheTabProps> = ({ onKotorChange }) => {
     if (!mulaiMenyimpan()) return;
     try {
       await api.system.updateCacheSettings(false, cache?.ttl_seconds ?? 3600);
-      toast.info('Cache respons dinonaktifkan.', 'Pengaturan Cache');
+      toast.info(t('pengaturan.cacheDinonaktifkan'), t('pengaturan.pengaturanCache'));
       void muat();
     } catch (err: unknown) {
-      tanganiGagalSimpan(err, 'Gagal menonaktifkan cache');
+      tanganiGagalSimpan(err, t('pengaturan.gagalNonaktifkanCache'));
     } finally {
       selesaiMenyimpan();
     }
@@ -201,10 +203,10 @@ export const CacheTab: React.FC<CacheTabProps> = ({ onKotorChange }) => {
     if (!mulaiMenyimpan()) return;
     try {
       await api.system.updateCacheSettings(true, ttlMenit * 60);
-      toast.success('Cache respons diaktifkan.', 'Pengaturan Cache');
+      toast.success(t('pengaturan.cacheDiaktifkan'), t('pengaturan.pengaturanCache'));
       void muat();
     } catch (err: unknown) {
-      tanganiGagalSimpan(err, 'Gagal mengaktifkan cache');
+      tanganiGagalSimpan(err, t('pengaturan.gagalAktifkanCache'));
     } finally {
       selesaiMenyimpan();
     }
@@ -216,21 +218,20 @@ export const CacheTab: React.FC<CacheTabProps> = ({ onKotorChange }) => {
     // tertinggal, memberi rasa aman parsial di tab yang sama.
     if (basi) return;
     const ok = await confirmModal({
-      title: 'Kosongkan Cache Respons?',
-      message:
-        'Apakah Anda yakin ingin mengosongkan seluruh entri cache inferensi di Redis? Permintaan berikutnya akan langsung menuju ke upstream.',
-      confirmText: 'Ya, Kosongkan',
-      cancelText: 'Batal',
+      title: t('pengaturan.kosongkanCacheJudul'),
+      message: t('pengaturan.kosongkanCachePesan'),
+      confirmText: t('pengaturan.yaKosongkan'),
+      cancelText: t('umum.batal'),
       danger: true,
     });
     if (!ok) return;
     setMengosongkan(true);
     try {
       const res = await api.system.flushCache();
-      toast.success(res.message || 'Cache respons berhasil dibersihkan.', 'Cache Dikosongkan');
+      toast.success(res.message || t('pengaturan.cacheDibersihkan'), t('pengaturan.cacheDikosongkan'));
       void muat();
     } catch (err: unknown) {
-      toast.error('Gagal membersihkan cache: ' + getErrorMessage(err));
+      toast.error(t('pengaturan.gagalBersihkanCache', { pesan: getErrorMessage(err) }));
     } finally {
       setMengosongkan(false);
     }
@@ -285,13 +286,13 @@ export const CacheTab: React.FC<CacheTabProps> = ({ onKotorChange }) => {
             <div className="flex items-center gap-2">
               {/* B-865: judul tab = h2, sejajar DomainTab/BackupTab/
                   AdvancedSettingsTab (sebelumnya h3 sendiri). */}
-              <h2 className="text-base font-semibold text-text-primary">Cache Respons Redis</h2>
+              <h2 className="text-base font-semibold text-text-primary">{t('pengaturan.cacheJudul')}</h2>
               <Badge variant={terukur && cache?.enabled ? 'success' : 'neutral'}>
-                {!terukur ? (memuat ? 'MEMUAT…' : 'BELUM TERUKUR') : cache?.enabled ? 'AKTIF' : 'NONAKTIF'}
+                {!terukur ? (memuat ? t('pengaturan.lencanaMemuat') : t('pengaturan.lencanaBelumTerukur')) : cache?.enabled ? t('pengaturan.lencanaAktif') : t('pengaturan.lencanaNonaktif')}
               </Badge>
             </div>
             <p className="text-[11px] text-text-muted mt-0.5">
-              Respons identik dilayani dari Redis tanpa memanggil upstream.
+              {t('pengaturan.cacheDeskripsi')}
             </p>
           </div>
         </div>
@@ -301,11 +302,11 @@ export const CacheTab: React.FC<CacheTabProps> = ({ onKotorChange }) => {
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full xl:w-auto shrink-0">
           {cache?.enabled ? (
             <Button variant="danger" size="sm" isLoading={menyimpan} disabled={basi} onClick={() => void handleNonaktifkan()} className="whitespace-nowrap">
-              Nonaktifkan Cache
+              {t('pengaturan.nonaktifkanCache')}
             </Button>
           ) : (
             <Button variant="primary" size="sm" isLoading={menyimpan} disabled={!cache || basi} onClick={() => void handleAktifkan()} className="whitespace-nowrap">
-              Aktifkan Cache
+              {t('pengaturan.aktifkanCache')}
             </Button>
           )}
           <Button
@@ -317,7 +318,7 @@ export const CacheTab: React.FC<CacheTabProps> = ({ onKotorChange }) => {
             className="text-red-400 hover:text-red-300 border-red-900/40 hover:bg-red-950/20 whitespace-nowrap"
             icon={<Trash2 className="w-3.5 h-3.5" aria-hidden="true" />}
           >
-            Kosongkan Cache
+            {t('pengaturan.kosongkanCache')}
           </Button>
         </div>
       </div>
@@ -329,18 +330,13 @@ export const CacheTab: React.FC<CacheTabProps> = ({ onKotorChange }) => {
         className="mt-4"
         summary={
           !terukur
-            ? 'Statistik cache belum dapat dimuat — keadaan cache belum terukur.'
+            ? t('pengaturan.cacheBelumTerukur')
             : cache?.enabled
-              ? 'Cache aktif — hanya respons sukses non-streaming tanpa tool yang disimpan.'
-              : 'Cache nonaktif — aktifkan untuk melayani respons identik dari Redis.'
+              ? t('pengaturan.cacheAktifRingkasan')
+              : t('pengaturan.cacheNonaktifRingkasan')
         }
       >
-        Kunci cache terisolasi per API key: respons untuk satu kunci tidak pernah melayani kunci lain.
-        Yang disimpan hanya respons sukses (2xx) non-streaming dari chat completions dan permukaan
-        Anthropic; streaming, respons error, jawaban yang ditolak penyaring konten, dan permintaan
-        yang mendeklarasikan tool tidak pernah di-cache. Perubahan provider, routing, atau pemetaan
-        model membuat entri lama tidak terjangkau dan kedaluwarsa mengikuti TTL; perubahan kredensial
-        mengosongkan cache. Menonaktifkan cache menghentikan penyajian dari cache seketika.
+        {t('pengaturan.cacheRincian')}
       </InfoBanner>
 
 
@@ -352,7 +348,7 @@ export const CacheTab: React.FC<CacheTabProps> = ({ onKotorChange }) => {
       {gagalMuat && (
         <div className="mt-4">
           <QueryError
-            message={`Gagal memuat statistik cache: ${gagalMuat}`}
+            message={t('pengaturan.gagalMuatStatistikCache', { pesan: gagalMuat })}
             onRetry={() => void muat()}
           />
         </div>
@@ -368,16 +364,16 @@ export const CacheTab: React.FC<CacheTabProps> = ({ onKotorChange }) => {
           role="status"
           className="mt-4 text-xs text-amber-300 border border-amber-500/30 bg-amber-500/10 rounded-lg p-3"
         >
-          Angka di bawah adalah data terakhir yang berhasil dimuat, bukan keadaan terukur saat ini.
+          {t('pengaturan.angkaDataTerakhir')}
         </p>
       )}
 
       <div className="divide-y divide-border/60 mt-4">
         <div className="py-3 flex items-center justify-between gap-4">
           <div>
-            <span className="text-[11px] text-text-muted block">Rasio Kena Cache</span>
+            <span className="text-[11px] text-text-muted block">{t('pengaturan.rasioKenaCache')}</span>
             <span className="text-[11px] text-text-secondary block mt-0.5 font-mono">
-              {terukur ? `${cache?.hits || 0} kena / ${totalReq} total` : 'belum terukur'}
+              {terukur ? tJamak('pengaturan.kenaTotalSatu', 'pengaturan.kenaTotalLain', cache?.hits || 0, { total: totalReq }) : t('pengaturan.belumTerukur')}
             </span>
           </div>
           <span
@@ -389,9 +385,9 @@ export const CacheTab: React.FC<CacheTabProps> = ({ onKotorChange }) => {
 
         <div className="py-3 flex items-center justify-between gap-4">
           <div>
-            <span className="text-[11px] text-text-muted block">Kena Cache (Hemat Biaya)</span>
+            <span className="text-[11px] text-text-muted block">{t('pengaturan.kenaCacheHemat')}</span>
             <span className="text-[11px] text-emerald-400/80 block mt-0.5">
-              Dilayani lokal, tanpa upstream
+              {t('pengaturan.dilayaniLokal')}
             </span>
           </div>
           <span className="text-xl font-bold font-mono text-text-primary">
@@ -401,9 +397,9 @@ export const CacheTab: React.FC<CacheTabProps> = ({ onKotorChange }) => {
 
         <div className="py-3 flex items-center justify-between gap-4">
           <div>
-            <span className="text-[11px] text-text-muted block">Total Entri di Redis</span>
+            <span className="text-[11px] text-text-muted block">{t('pengaturan.totalEntriRedis')}</span>
             <span className="text-[11px] text-text-secondary block mt-0.5">
-              Prompt aktif tersimpan
+              {t('pengaturan.promptAktifTersimpan')}
             </span>
           </div>
           <span className="text-xl font-bold font-mono text-text-primary">
@@ -416,7 +412,7 @@ export const CacheTab: React.FC<CacheTabProps> = ({ onKotorChange }) => {
             lebar penuh panel — sebelumnya terjepit 84px di 390px. */}
         <div className="py-3 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2 sm:gap-4">
           <div className="flex-1">
-            <span className="text-[11px] font-medium uppercase tracking-wider text-text-muted block">Durasi Simpan (TTL)</span>
+            <span className="text-[11px] font-medium uppercase tracking-wider text-text-muted block">{t('pengaturan.durasiSimpanTtl')}</span>
             {/* Neon ronde 1 PR #75 (temuan 2 + UI 1–2): baris kontrol
                 items-start + "menit" setinggi input, agar "menit" dan
                 tombol Simpan TTL tidak bergeser ke bawah saat galat
@@ -435,7 +431,7 @@ export const CacheTab: React.FC<CacheTabProps> = ({ onKotorChange }) => {
                 <InputBilangan
                   key={muatRev}
                   id="cache-ttl-minutes"
-                  ariaLabel="Durasi simpan cache dalam menit"
+                  ariaLabel={t('pengaturan.durasiSimpanAria')}
                   value={ttlMenit}
                   onChange={setTtlMenit}
                   onValidityChange={tanganiValiditasTtl}
@@ -446,20 +442,20 @@ export const CacheTab: React.FC<CacheTabProps> = ({ onKotorChange }) => {
                   className="w-28 bg-bg-base border border-border/80 rounded px-1.5 py-0.5 min-h-[44px] sm:min-h-[38px] text-xs text-text-primary font-mono focus:border-accent focus:outline-none"
                 />
               </div>
-              <span className="text-xs text-text-secondary h-[44px] sm:h-[38px] inline-flex items-center">menit</span>
+              <span className="text-xs text-text-secondary h-[44px] sm:h-[38px] inline-flex items-center">{t('pengaturan.menit')}</span>
               {/* Neon ronde 2 PR #75: pembungkus Tooltip disejajarkan
                   setinggi input (h-44 ponsel / h-38 desktop) agar tombol
                   Simpan TTL 28px sejajar tengah dengan input dan "menit"
                   di desktop — sebelumnya menempel tepi atas (sumbu tengah
                   meleset -5px). Tooltip meneruskan className ke div
                   pembungkusnya (relative inline-flex). */}
-              <Tooltip content="Simpan TTL" position="left" className="h-[44px] sm:h-[38px] items-center">
+              <Tooltip content={t('pengaturan.simpanTtl')} position="left" className="h-[44px] sm:h-[38px] items-center">
                 <button
                   type="button"
                   onClick={() => void handleSimpanTTL()}
                   disabled={menyimpan || !cache || basi}
                   className="p-1.5 rounded bg-accent/20 hover:bg-accent/30 text-accent-text ml-auto text-xs min-w-[44px] min-h-[44px] sm:min-w-[28px] sm:min-h-[28px] flex items-center justify-center cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
-                  aria-label="Simpan TTL"
+                  aria-label={t('pengaturan.simpanTtl')}
                 >
                   <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
@@ -477,11 +473,11 @@ export const CacheTab: React.FC<CacheTabProps> = ({ onKotorChange }) => {
                 // selama kolom tak sah, tampilkan rentang sah saja —
                 // angka "Sekitar …" dari nilai lama akan menyesatkan.
                 if (!ttlSah) {
-                  return `Rentang sah 1–${TTL_MAKS_MENIT} menit (maks 24 jam)`;
+                  return t('pengaturan.rentangSahTtl', { maks: TTL_MAKS_MENIT });
                 }
                 return ttlMenit >= 60
-                  ? `Sekitar ${formatDesimal(ttlMenit / 60, 1)} jam masa berlaku (rentang sah 1–${TTL_MAKS_MENIT} menit)`
-                  : `Sekitar ${ttlMenit} menit masa berlaku`;
+                  ? t('pengaturan.sekitarJam', { jam: formatDesimal(ttlMenit / 60, 1), maks: TTL_MAKS_MENIT })
+                  : tJamak('pengaturan.sekitarMenitSatu', 'pengaturan.sekitarMenitLain', ttlMenit);
               })()}
             </span>
           )}

@@ -5,6 +5,7 @@ import { Checkbox } from '../common/Checkbox';
 import { QueryError } from '../common/QueryError';
 import { Copy, Check } from 'lucide-react';
 import { api } from '../../api/client';
+import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 
 export interface CLIExportModalProps {
   isOpen: boolean;
@@ -27,6 +28,7 @@ export const CLIExportModal: React.FC<CLIExportModalProps> = ({
   onCopy,
   konteks = 'server',
 }) => {
+  const { t, bahasa } = useBahasa();
   const [exportScriptContent, setExportScriptContent] = useState('');
   const [exportScriptLoading, setExportScriptLoading] = useState(false);
   // B-618: exportScript GAGAL — tombol Salin dinonaktifkan agar
@@ -54,7 +56,7 @@ export const CLIExportModal: React.FC<CLIExportModalProps> = ({
         if (isMounted) {
           const msg = err instanceof Error ? err.message : String(err);
           setExportScriptGagal(msg);
-          setExportScriptContent(`# Gagal memuat berkas: ${msg}`);
+          setExportScriptContent(t('cli.skripGagalDimuatBaris', { pesan: msg }));
         }
       })
       .finally(() => {
@@ -72,27 +74,28 @@ export const CLIExportModal: React.FC<CLIExportModalProps> = ({
 
     const keyToUse = userApiKey || '<KUNCI_API_ROUTEX_ANDA>';
     const header = [
-      '# Kunci API Route-X untuk autentikasi CLI',
+      t('cli.komentarKunciSkrip'),
       `export OPENAI_API_KEY='${keyToUse}'`,
       `export ANTHROPIC_API_KEY='${keyToUse}'`,
       '',
     ].join('\n');
 
     return header + exportScriptContent;
-  }, [exportScriptContent, includeKeyInModal, userApiKey]);
+    // bahasa: komentar header skrip ikut saklar bahasa.
+  }, [exportScriptContent, includeKeyInModal, userApiKey, bahasa]);
 
   return (
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="Skrip Lingkungan Terpadu CLI Route-X"
+      title={t('cli.skripLingkunganJudul')}
       maxWidth="lg"
       footer={
         <div className="flex items-center justify-between w-full">
           <Button
             variant="secondary"
             disabled={exportScriptGagal !== null}
-            title={exportScriptGagal !== null ? 'Skrip gagal dimuat — salin dinonaktifkan' : undefined}
+            title={exportScriptGagal !== null ? t('cli.skripGagalSalinNonaktif') : undefined}
             onClick={() => {
               // B-618: pertahanan lapis kedua — tombol sudah
               // disabled, tetapi klik paksa tidak boleh menyalin
@@ -108,10 +111,10 @@ export const CLIExportModal: React.FC<CLIExportModalProps> = ({
               )
             }
           >
-            {copiedKey === 'modal-full-script' ? 'Tersalin' : 'Salin Skrip'}
+            {copiedKey === 'modal-full-script' ? t('cli.tersalin') : t('cli.salinSkrip')}
           </Button>
           <Button variant="ghost" onClick={onClose}>
-            Tutup
+            {t('umum.tutup')}
           </Button>
         </div>
       }
@@ -119,20 +122,21 @@ export const CLIExportModal: React.FC<CLIExportModalProps> = ({
       <div className="space-y-4">
         {konteks === 'klien' ? (
           <p className="text-xs text-text-secondary">
-            Salin skrip ini ke laptop Anda, simpan sebagai <code>~/.routex/cli-env.sh</code> di
-            laptop, lalu muat dari terminal laptop — skrip ini mengarahkan perkakas CLI di laptop
-            ke gateway ini memakai kunci perangkat yang Anda pilih.
+            {t('cli.salinSkripKlien')}
+            <code>~/.routex/cli-env.sh</code>
+            {t('cli.salinSkripKlien2')}
           </p>
         ) : (
           <p className="text-xs text-text-secondary">
-            Berkas ini tersimpan di <code>~/.routex/cli-env.sh</code> dan otomatis disinkronkan setiap
-            kali Anda menekan tombol "Terapkan ke CLI".
+            {t('cli.berkasTersimpanServer')}
+            <code>~/.routex/cli-env.sh</code>
+            {t('cli.berkasTersimpanServer2')}
           </p>
         )}
 
         {userApiKey && (
           <div className="flex items-center justify-between bg-bg-surface-2 px-3 py-2 rounded-inner border border-border text-xs">
-            <span className="text-text-muted">Sertakan Kunci API Anda ke skrip ekspor:</span>
+            <span className="text-text-muted">{t('cli.sertakanKunciKeSkrip')}</span>
             <Checkbox
               checked={includeKeyInModal}
               onChange={(e) => setIncludeKeyInModal(e.target.checked)}
@@ -149,21 +153,19 @@ export const CLIExportModal: React.FC<CLIExportModalProps> = ({
           {exportScriptGagal !== null && (
             <div className="mb-3">
               <QueryError
-                message={`Gagal memuat skrip ekspor: ${exportScriptGagal}`}
+                message={t('cli.gagalMemuatSkripEkspor', { pesan: exportScriptGagal })}
                 onRetry={() => setMuatUlangSkrip((n) => n + 1)}
               />
             </div>
           )}
           <pre className="bg-bg-surface-2 p-4 rounded-inner border border-border text-xs font-mono text-text-primary overflow-x-auto max-h-96">
-            {exportScriptLoading ? 'Memuat skrip…' : modalRenderedScript}
+            {exportScriptLoading ? t('cli.memuatSkrip') : modalRenderedScript}
           </pre>
         </div>
 
         <div className="bg-bg-surface-2 p-3 rounded-inner border border-border text-xs text-text-muted">
-          <strong className="text-text-primary block mb-1">Tips Integrasi Shell:</strong>
-          {konteks === 'klien'
-            ? 'Untuk memuat otomatis setiap membuka sesi terminal baru di laptop Anda:'
-            : 'Untuk memuat otomatis setiap membuka sesi terminal baru di mesin Anda:'}
+          <strong className="text-text-primary block mb-1">{t('cli.tipsIntegrasiShell')}</strong>
+          {konteks === 'klien' ? t('cli.muatOtomatisLaptop') : t('cli.muatOtomatisMesin')}
           <code className="block mt-1 bg-bg-base p-1.5 rounded-inner font-mono text-accent-text">
             echo 'source ~/.routex/cli-env.sh' &gt;&gt; ~/.bashrc
           </code>

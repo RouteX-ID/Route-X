@@ -260,9 +260,9 @@ describe('B-1160: keluarga "Rate Limit"/"limit"/"Batas Kecepatan" menjadi "Batas
     expect(src).not.toContain('Tambah Aturan Rate Limit Baru');
     expect(src).not.toContain('Terapkan limit ke Kunci API tertentu');
     expect(src).not.toContain('Terapkan limit ke alamat IPv4/IPv6 asal');
-    expect(src).toContain('Tambah Aturan Batas Laju Baru');
-    expect(src).toContain('Terapkan batas ke Kunci API tertentu');
-    expect(src).toContain('Terapkan batas ke alamat IPv4/IPv6 asal');
+    expect(src).toContain("title={t('anggaran.drawerBatasJudul')}"); expect(kamusId['anggaran.drawerBatasJudul']).toBe('Tambah Aturan Batas Laju Baru');
+    expect(src).toContain("description: t('anggaran.cakupanKunciBatasDeskripsi')"); expect(kamusId['anggaran.cakupanKunciBatasDeskripsi']).toBe('Terapkan batas ke Kunci API tertentu');
+    expect(src).toContain("description: t('anggaran.cakupanIpDeskripsi')"); expect(kamusId['anggaran.cakupanIpDeskripsi']).toBe('Terapkan batas ke alamat IPv4/IPv6 asal');
   });
 
   it('render: CreateRateLimitDrawer menampilkan judul + deskripsi opsi "batas"', () => {
@@ -294,8 +294,8 @@ describe('B-1160: keluarga "Rate Limit"/"limit"/"Batas Kecepatan" menjadi "Batas
     const src = baca('components/budgets/RateLimitCard.tsx');
     expect(src).not.toContain('Hapus Aturan Limit');
     expect(src).not.toContain('Hapus limit');
-    expect(src).toContain('Hapus Aturan Batas Laju');
-    expect(src).toContain('Hapus batas');
+    expect(src).toContain("content={t('anggaran.hapusAturanBatas')}"); expect(kamusId['anggaran.hapusAturanBatas']).toBe('Hapus Aturan Batas Laju');
+    expect(src).toContain("aria-label={t('anggaran.hapusBatasAria')}"); expect(kamusId['anggaran.hapusBatasAria']).toBe('Hapus batas');
   });
 
   it('render: RateLimitCard menampilkan tombol hapus ber-aria-label "Hapus batas"', () => {
@@ -315,9 +315,9 @@ describe('B-1160: keluarga "Rate Limit"/"limit"/"Batas Kecepatan" menjadi "Batas
     expect(src).not.toContain('Hapus Aturan Rate Limit');
     expect(src).not.toContain('Tambah Rate Limit');
     expect(src).not.toContain('Belum Ada Aturan Rate Limit');
-    expect(src).toContain('Hapus Aturan Batas Laju');
-    expect(src).toContain('Tambah Batas Laju');
-    expect(src).toContain('Belum Ada Aturan Batas Laju');
+    expect(src).toContain("title: t('anggaran.hapusBatasJudul')"); expect(kamusId['anggaran.hapusBatasJudul']).toContain('Hapus Aturan Batas Laju');
+    expect(src).toContain("{t('anggaran.tambahBatas')}"); expect(kamusId['anggaran.tambahBatas']).toBe('Tambah Batas Laju');
+    expect(src).toContain("title={t('anggaran.batasKosongJudul')}"); expect(kamusId['anggaran.batasKosongJudul']).toBe('Belum Ada Aturan Batas Laju');
   });
 });
 
@@ -329,12 +329,12 @@ describe('Batas MR-2 (penjaga): yang dinyatakan TIDAK disentuh tetap ada', () =>
 
   it('satuan RPM/TPM/RPS dipertahankan', () => {
     const srcDrawer = baca('components/budgets/CreateRateLimitDrawer.tsx');
-    expect(srcDrawer).toContain('RPM');
-    expect(srcDrawer).toContain('TPM');
-    expect(srcDrawer).toContain('RPS');
+    expect(srcDrawer).toContain("{t('anggaran.permintaanPerMenitLabel')}"); expect(kamusId['anggaran.permintaanPerMenitLabel']).toContain('RPM');
+    expect(srcDrawer).toContain("{t('anggaran.tokenPerMenitLabel')}"); expect(kamusId['anggaran.tokenPerMenitLabel']).toContain('TPM');
+    expect(srcDrawer).toContain("{t('anggaran.permintaanPerDetikLabel')}"); expect(kamusId['anggaran.permintaanPerDetikLabel']).toContain('RPS');
     const srcBudgets = baca('pages/Budgets.tsx');
-    expect(srcBudgets).toContain('RPM');
-    expect(srcBudgets).toContain('TPM');
+    expect(srcBudgets).toContain("{t('anggaran.tabBatas')}"); expect(kamusId['anggaran.tabBatas']).toContain('RPM');
+    expect(kamusId['anggaran.tabBatas']).toContain('TPM');
   });
 
   it('pengenal internal tidak diubah', () => {

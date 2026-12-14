@@ -20,34 +20,36 @@ import { formatTanggalWaktu } from '../lib/formatWaktu';
 import { labelStatusPengiriman } from '../lib/labelStatus';
 import { useDaftarkanPemeriksaKotor } from '../lib/useDaftarkanPemeriksaKotor';
 import { usePenjagaPerubahan } from '../lib/usePenjagaPerubahan';
+import { useBahasa } from '../lib/bahasa/BahasaProvider';
+import type { KunciBahasa } from '../lib/bahasa/kamus-id';
 
 // Preset tujuan webhook (migrasi 0032): empat jenis tujuan, masing-masing
 // dengan konfigurasi khasnya. Umum = perilaku lama (endpoint milik
 // sendiri + secret HMAC diketik pengguna); preset chat dirender backend
 // menjadi pesan khas platform dan secret-nya dibangkitkan server.
-const LABEL_JENIS_WEBHOOK: Record<WebhookKind, string> = {
-  generic: 'Umum',
-  discord: 'Discord',
-  telegram: 'Telegram',
-  slack: 'Slack',
+const LABEL_JENIS_WEBHOOK: Record<WebhookKind, KunciBahasa> = {
+  generic: 'webhook.jenisUmum',
+  discord: 'webhook.jenisDiscord',
+  telegram: 'webhook.jenisTelegram',
+  slack: 'webhook.jenisSlack',
 };
 
 // B-1696: contoh nama mengikuti jenis tujuan yang dipilih —
 // placeholder lama "Contoh: Peringatan Slack" dikode keras untuk
 // semua kind sehingga menyesatkan saat kind lain dipilih. Pola ini
 // sejajar placeholder URL per-kind di formulir yang sama.
-const CONTOH_NAMA_WEBHOOK: Record<WebhookKind, string> = {
-  generic: 'Contoh: Peringatan Umum',
-  discord: 'Contoh: Peringatan Discord',
-  telegram: 'Contoh: Peringatan Telegram',
-  slack: 'Contoh: Peringatan Slack',
+const CONTOH_NAMA_WEBHOOK: Record<WebhookKind, KunciBahasa> = {
+  generic: 'webhook.contohNamaUmum',
+  discord: 'webhook.contohNamaDiscord',
+  telegram: 'webhook.contohNamaTelegram',
+  slack: 'webhook.contohNamaSlack',
 };
 
-const OPSI_JENIS_WEBHOOK: { kind: WebhookKind; label: string; deskripsi: string; Icon: typeof Globe }[] = [
-  { kind: 'generic', label: 'Umum', deskripsi: 'Endpoint HTTP/HTTPS milik sendiri; payload JSON ditandatangani HMAC.', Icon: Globe },
-  { kind: 'discord', label: 'Discord', deskripsi: 'Kirim peringatan ke kanal Discord lewat URL webhook.', Icon: MessagesSquare },
-  { kind: 'telegram', label: 'Telegram', deskripsi: 'Kirim peringatan ke chat, grup, atau kanal Telegram lewat bot.', Icon: Send },
-  { kind: 'slack', label: 'Slack', deskripsi: 'Kirim peringatan ke kanal Slack lewat URL webhook masuk.', Icon: Hash },
+const OPSI_JENIS_WEBHOOK: { kind: WebhookKind; labelKunci: KunciBahasa; deskripsiKunci: KunciBahasa; Icon: typeof Globe }[] = [
+  { kind: 'generic', labelKunci: 'webhook.jenisUmum', deskripsiKunci: 'webhook.deskripsiUmum', Icon: Globe },
+  { kind: 'discord', labelKunci: 'webhook.jenisDiscord', deskripsiKunci: 'webhook.deskripsiDiscord', Icon: MessagesSquare },
+  { kind: 'telegram', labelKunci: 'webhook.jenisTelegram', deskripsiKunci: 'webhook.deskripsiTelegram', Icon: Send },
+  { kind: 'slack', labelKunci: 'webhook.jenisSlack', deskripsiKunci: 'webhook.deskripsiSlack', Icon: Hash },
 ];
 
 interface FormWebhook {
@@ -73,29 +75,33 @@ type FieldFormWebhook = 'name' | 'url' | 'secret' | 'botToken' | 'chatId' | 'sen
 // cadangan 'Berhasil' untuk semua status, sehingga pengiriman
 // pending/delivering/failed tanpa pesan tampil sebagai keberhasilan
 // semu.
-const teksIsiDetailPengiriman = (d: WebhookDelivery): string => {
+const teksIsiDetailPengiriman = (
+  d: WebhookDelivery,
+  t: (kunci: KunciBahasa) => string,
+): string => {
   if (d.error_message) return d.error_message;
   switch (d.status) {
     case 'delivered':
-      return 'Berhasil';
+      return t('webhook.pengirimanBerhasil');
     case 'failed':
-      return 'Gagal — server tidak menyertakan pesan galat.';
+      return t('webhook.pengirimanGagalTanpaPesan');
     case 'abandoned':
-      return 'Ditinggalkan — server tidak menyertakan pesan galat.';
+      return t('webhook.pengirimanDitinggalkanTanpaPesan');
     case 'pending':
-      return 'Menunggu pengiriman.';
+      return t('webhook.pengirimanMenunggu');
     case 'delivering':
-      return 'Sedang dikirim.';
+      return t('webhook.pengirimanSedangDikirim');
     default:
       return labelStatusPengiriman(d.status);
   }
 };
 
 export const Webhooks: React.FC = () => {
+  const { t } = useBahasa();
   const { toast, confirmModal } = useToast();
   const [webhooks, setWebhooks] = useState<Webhook[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ galat: unknown } | null>(null);
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -119,14 +125,14 @@ export const Webhooks: React.FC = () => {
   // B-942: galat validasi form buat webhook terhubung ke field
   // pemiliknya (GalatField pola B-812); toast dipertahankan sebagai
   // pengumuman tambahan (pola B-926).
-  const [galatWebhook, setGalatWebhook] = useState<{ field: FieldFormWebhook; pesan: string } | null>(null);
+  const [galatWebhook, setGalatWebhook] = useState<{ field: FieldFormWebhook; pesanKunci: KunciBahasa } | null>(null);
   
   const [selectedWebhook, setSelectedWebhook] = useState<Webhook | null>(null);
   const [deliveries, setDeliveries] = useState<WebhookDelivery[]>([]);
   const [deliveriesLoading, setDeliveriesLoading] = useState(false);
   // B-415: galat muat riwayat pengiriman (keadaan persisten di
   // samping toast) untuk gerbang klaim kosong drawer.
-  const [deliveriesError, setDeliveriesError] = useState<string | null>(null);
+  const [deliveriesError, setDeliveriesError] = useState<{ galat: unknown } | null>(null);
 
   const [selectedDeliveryId, setSelectedDeliveryId] = useState<number | null>(null);
   const [deliveryDetails, setDeliveryDetails] = useState<WebhookDelivery | null>(null);
@@ -161,7 +167,7 @@ export const Webhooks: React.FC = () => {
       setError(null);
     } catch (err: unknown) {
       if (generasi !== generasiMuatRef.current) return;
-      setError(getErrorMessage(err, 'Gagal memuat daftar webhook.'));
+      setError({ galat: err });
     } finally {
       if (generasi === generasiMuatRef.current) {
         setLoading(false);
@@ -311,26 +317,26 @@ export const Webhooks: React.FC = () => {
 
   // validasiFormWebhook mencerminkan aturan server per jenis tujuan
   // (audit3 V-FF-14): galat menyebut field pemiliknya, bukan error buram.
-  const validasiFormWebhook = (f: FormWebhook, modeUbah: boolean, untukDraf = false): { field: FieldFormWebhook; pesan: string } | null => {
+  const validasiFormWebhook = (f: FormWebhook, modeUbah: boolean, untukDraf = false): { field: FieldFormWebhook; pesanKunci: KunciBahasa } | null => {
     // Uji draf tidak memakai nama (kontrak openapi testWebhookDraft):
     // jangan halangi uji hanya karena nama belum diisi.
     if (!untukDraf && !f.name.trim()) {
-      return { field: 'name', pesan: 'Nama webhook wajib diisi.' };
+      return { field: 'name', pesanKunci: 'webhook.namaWajib' };
     }
     if (f.kind === 'telegram') {
       const token = f.botToken.trim();
       if (!token && !modeUbah) {
-        return { field: 'botToken', pesan: 'Token bot wajib diisi: buat bot lewat @BotFather untuk mendapatkannya.' };
+        return { field: 'botToken', pesanKunci: 'webhook.tokenBotWajib' };
       }
       if (token && !/^\d{5,}:[A-Za-z0-9_-]{30,}$/.test(token)) {
-        return { field: 'botToken', pesan: 'Token bot tidak sah; bentuknya <id numerik>:<rahasia> dari @BotFather.' };
+        return { field: 'botToken', pesanKunci: 'webhook.tokenBotTidakSah' };
       }
       const chat = f.chatId.trim();
       if (!chat) {
-        return { field: 'chatId', pesan: 'Chat ID wajib diisi.' };
+        return { field: 'chatId', pesanKunci: 'webhook.chatIdWajib' };
       }
       if (!/^(-\d{1,20}|\d{1,20}|@[A-Za-z0-9_]{5,})$/.test(chat)) {
-        return { field: 'chatId', pesan: 'Chat ID harus ID numerik (grup/kanal boleh negatif) atau @username kanal publik.' };
+        return { field: 'chatId', pesanKunci: 'webhook.chatIdTidakSah' };
       }
       return null;
     }
@@ -340,7 +346,7 @@ export const Webhooks: React.FC = () => {
     // Pengirim Discord tetap diperiksa panjangnya).
     if (modeUbah && (f.kind === 'discord' || f.kind === 'slack') && !f.url.trim()) {
       if (f.kind === 'discord' && f.senderName.trim().length > 80) {
-        return { field: 'senderName', pesan: 'Nama pengirim Discord maksimal 80 karakter.' };
+        return { field: 'senderName', pesanKunci: 'webhook.namaPengirimMaks' };
       }
       return null;
     }
@@ -348,7 +354,7 @@ export const Webhooks: React.FC = () => {
     try {
       parsed = new URL(f.url.trim());
     } catch {
-      return { field: 'url', pesan: 'URL webhook tidak valid.' };
+      return { field: 'url', pesanKunci: 'webhook.urlTidakValid' };
     }
     // Segmen path diperiksa lengkap (bukan hanya awalan) sejajar
     // validasi server: URL setengah seperti /api/webhooks/123 tanpa
@@ -365,23 +371,23 @@ export const Webhooks: React.FC = () => {
       const hostSah = parsed.hostname === 'discord.com' || parsed.hostname === 'discordapp.com';
       const pathSah = segmenUtuh && segmen.length === 4 && segmen[0] === 'api' && segmen[1] === 'webhooks';
       if (parsed.protocol !== 'https:' || parsed.port !== '' || !hostSah || !pathSah) {
-        return { field: 'url', pesan: 'URL harus URL webhook Discord lengkap: https://discord.com/api/webhooks/<id>/<token>' };
+        return { field: 'url', pesanKunci: 'webhook.urlDiscordTidakSah' };
       }
       if (f.senderName.trim().length > 80) {
-        return { field: 'senderName', pesan: 'Nama pengirim Discord maksimal 80 karakter.' };
+        return { field: 'senderName', pesanKunci: 'webhook.namaPengirimMaks' };
       }
     } else if (f.kind === 'slack') {
       const pathSah = segmenUtuh && segmen.length === 4 && segmen[0] === 'services';
       if (parsed.protocol !== 'https:' || parsed.port !== '' || parsed.hostname !== 'hooks.slack.com' || !pathSah) {
-        return { field: 'url', pesan: 'URL harus URL webhook masuk Slack lengkap: https://hooks.slack.com/services/<...>/<...>/<...>' };
+        return { field: 'url', pesanKunci: 'webhook.urlSlackTidakSah' };
       }
     } else if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-      return { field: 'url', pesan: 'URL webhook harus diawali http:// atau https://.' };
+      return { field: 'url', pesanKunci: 'webhook.urlHarusHttp' };
     }
     if (f.kind === 'generic' && !modeUbah && !f.secret.trim()) {
       return {
         field: 'secret',
-        pesan: 'Rahasia wajib diisi: payload webhook selalu ditandatangani dengan rahasia ini.',
+        pesanKunci: 'webhook.rahasiaWajib',
       };
     }
     return null;
@@ -395,7 +401,7 @@ export const Webhooks: React.FC = () => {
     const galat = validasiFormWebhook(newWebhook, modeUbah);
     if (galat) {
       setGalatWebhook(galat);
-      toast.error(galat.pesan, 'Data Webhook Tidak Lengkap');
+      toast.error(t(galat.pesanKunci), t('webhook.dataTidakLengkapJudul'));
       return;
     }
     setGalatWebhook(null);
@@ -404,17 +410,17 @@ export const Webhooks: React.FC = () => {
       const payload = susunPayloadForm(newWebhook, modeUbah, !modeUbah);
       if (modeUbah && editingWebhook) {
         await api.webhooks.update(editingWebhook.id, { name: newWebhook.name.trim(), ...payload });
-        toast.success('Perubahan webhook berhasil disimpan.', 'Webhook Diubah');
+        toast.success(t('webhook.perubahanDisimpan'), t('webhook.diubahJudul'));
       } else {
         await api.webhooks.create({ name: newWebhook.name.trim(), enabled: newWebhook.enabled, ...payload });
-        toast.success('Webhook baru berhasil didaftarkan.', 'Webhook Dibuat');
+        toast.success(t('webhook.baruDidaftarkan'), t('webhook.dibuatJudul'));
       }
       setIsCreateOpen(false);
       setEditingWebhook(null);
       setNewWebhook(bentukAwalFormWebhook);
       void loadWebhooks();
     } catch (err: unknown) {
-      toast.error(getErrorMessage(err, modeUbah ? 'Gagal menyimpan perubahan webhook.' : 'Gagal mendaftarkan webhook.'));
+      toast.error(getErrorMessage(err, modeUbah ? t('webhook.gagalMenyimpanPerubahan') : t('webhook.gagalMendaftarkan')));
     } finally {
       setCreating(false);
     }
@@ -428,7 +434,7 @@ export const Webhooks: React.FC = () => {
     const galat = validasiFormWebhook(newWebhook, editingWebhook !== null, true);
     if (galat) {
       setGalatWebhook(galat);
-      toast.error(galat.pesan, 'Data Webhook Tidak Lengkap');
+      toast.error(t(galat.pesanKunci), t('webhook.dataTidakLengkapJudul'));
       return;
     }
     // Draf bersifat tanpa keadaan: kredensial tersimpan tidak bisa
@@ -437,24 +443,21 @@ export const Webhooks: React.FC = () => {
     // backend — sampaikan di klien dengan jelas dan arahkan ke tombol
     // Uji pada kartu tersimpan.
     if (editingWebhook && newWebhook.kind === 'telegram' && !newWebhook.botToken.trim()) {
-      const pesan = 'Uji kirim draf pada mode ubah memerlukan token bot diisi di formulir. Untuk menguji tujuan yang tersimpan, pakai tombol Uji pada kartu webhook.';
-      setGalatWebhook({ field: 'botToken', pesan });
-      toast.error(pesan, 'Uji Kirim Draf');
+      setGalatWebhook({ field: 'botToken', pesanKunci: 'webhook.ujiDrafButuhToken' });
+      toast.error(t('webhook.ujiDrafButuhToken'), t('webhook.ujiKirimDrafJudul'));
       return;
     }
     if (editingWebhook && newWebhook.kind === 'generic' && !newWebhook.secret.trim()) {
-      const pesan = 'Uji kirim draf pada mode ubah memerlukan rahasia diisi di formulir. Untuk menguji tujuan yang tersimpan, pakai tombol Uji pada kartu webhook.';
-      setGalatWebhook({ field: 'secret', pesan });
-      toast.error(pesan, 'Uji Kirim Draf');
+      setGalatWebhook({ field: 'secret', pesanKunci: 'webhook.ujiDrafButuhRahasia' });
+      toast.error(t('webhook.ujiDrafButuhRahasia'), t('webhook.ujiKirimDrafJudul'));
       return;
     }
     // Sejajar telegram/generic di atas: URL preset write-only tidak
     // bisa dirujuk dari tersimpan — uji draf mode ubah butuh URL
     // diisi di formulir (temuan Neon PR #27 ronde 6 butir 2).
     if (editingWebhook && (newWebhook.kind === 'discord' || newWebhook.kind === 'slack') && !newWebhook.url.trim()) {
-      const pesan = 'Uji kirim draf pada mode ubah memerlukan URL webhook diisi di formulir. Untuk menguji tujuan yang tersimpan, pakai tombol Uji pada kartu webhook.';
-      setGalatWebhook({ field: 'url', pesan });
-      toast.error(pesan, 'Uji Kirim Draf');
+      setGalatWebhook({ field: 'url', pesanKunci: 'webhook.ujiDrafButuhUrl' });
+      toast.error(t('webhook.ujiDrafButuhUrl'), t('webhook.ujiKirimDrafJudul'));
       return;
     }
     setTestingDraft(true);
@@ -467,13 +470,13 @@ export const Webhooks: React.FC = () => {
         (typeof statusCode === 'number' && (statusCode < 200 || statusCode >= 300)) ||
         (typeof res.status === 'string' && res.status.startsWith('HTTP '));
       if (!gagal) {
-        toast.success(`Uji kirim draf terkirim. Status: ${res.status}, Durasi: ${res.duration_ms}ms`, 'Uji Kirim Terkirim');
+        toast.success(t('webhook.ujiDrafTerkirim', { status: String(res.status), durasi: res.duration_ms }), t('webhook.ujiKirimTerkirimJudul'));
       } else {
-        const detail = res.error ? `: ${res.error}` : '';
-        toast.error(`Uji kirim draf gagal (Status: ${res.status}${detail})`, 'Uji Kirim Gagal');
+        const detail = res.error ? t('webhook.rincianGalat', { pesan: res.error }) : '';
+        toast.error(t('webhook.ujiDrafGagal', { status: String(res.status), detail }), t('webhook.ujiKirimGagalJudul'));
       }
     } catch (err: unknown) {
-      toast.error(getErrorMessage(err, 'Gagal menguji kirim draf webhook.'));
+      toast.error(getErrorMessage(err, t('webhook.gagalUjiDraf')));
     } finally {
       setTestingDraft(false);
     }
@@ -488,10 +491,10 @@ export const Webhooks: React.FC = () => {
     setTogglingId(wh.id);
     try {
       await api.webhooks.toggle(wh.id, !wh.enabled);
-      toast.success(!wh.enabled ? 'Webhook diaktifkan.' : 'Webhook dinonaktifkan.', 'Status Webhook Diubah');
+      toast.success(!wh.enabled ? t('webhook.diaktifkan') : t('webhook.dinonaktifkan'), t('webhook.statusDiubahJudul'));
       void loadWebhooks();
     } catch (err: unknown) {
-      toast.error(getErrorMessage(err, 'Gagal mengubah status webhook.'));
+      toast.error(getErrorMessage(err, t('webhook.gagalMengubahStatus')));
     } finally {
       setTogglingId(null);
     }
@@ -510,20 +513,20 @@ export const Webhooks: React.FC = () => {
     setDeletingWebhookId(wh.id);
     try {
       const ok = await confirmModal({
-        title: 'Hapus Webhook?',
-        message: `Anda yakin ingin menghapus webhook "${wh.name}"?`,
-        confirmText: 'Ya, Hapus',
+        title: t('webhook.hapusJudul'),
+        message: t('webhook.hapusPesan', { nama: wh.name }),
+        confirmText: t('webhook.yaHapus'),
         danger: true,
       });
       if (!ok) return;
       await api.webhooks.delete(wh.id);
-      toast.success('Webhook berhasil dihapus.', 'Webhook Dihapus');
+      toast.success(t('webhook.berhasilDihapus'), t('webhook.dihapusJudul'));
       void loadWebhooks();
       if (selectedWebhook?.id === wh.id) {
         setSelectedWebhook(null);
       }
     } catch (err: unknown) {
-      toast.error(getErrorMessage(err, 'Gagal menghapus webhook.'));
+      toast.error(getErrorMessage(err, t('webhook.gagalMenghapus')));
     } finally {
       deletingWebhookIdRef.current = null;
       setDeletingWebhookId(null);
@@ -545,10 +548,10 @@ export const Webhooks: React.FC = () => {
         (typeof res.status === 'string' && res.status.startsWith('HTTP '));
 
       if (!isFailed) {
-        toast.success(`Uji coba webhook terkirim. Status: ${res.status}, Durasi: ${res.duration_ms}ms`, 'Uji Webhook Terkirim');
+        toast.success(t('webhook.ujiTerkirim', { status: String(res.status), durasi: res.duration_ms }), t('webhook.ujiTerkirimJudul'));
       } else {
-        const errorDetail = res.error ? `: ${res.error}` : '';
-        toast.error(`Uji coba webhook gagal (Status: ${res.status}${errorDetail})`, 'Uji Webhook Gagal');
+        const errorDetail = res.error ? t('webhook.rincianGalat', { pesan: res.error }) : '';
+        toast.error(t('webhook.ujiGagal', { status: String(res.status), detail: errorDetail }), t('webhook.ujiGagalJudul'));
       }
 
       // Reload deliveries if currently viewing this webhook
@@ -556,7 +559,7 @@ export const Webhooks: React.FC = () => {
         loadDeliveries(wh.id);
       }
     } catch (err: unknown) {
-      toast.error(getErrorMessage(err, 'Gagal menguji webhook.'));
+      toast.error(getErrorMessage(err, t('webhook.gagalMenguji')));
     } finally {
       setTestingId(null);
     }
@@ -596,8 +599,8 @@ export const Webhooks: React.FC = () => {
       // toast sesaat — tanpa ini drawer jatuh ke klaim "Belum ada
       // riwayat pengiriman." untuk daftar yang tidak pernah
       // terukur.
-      setDeliveriesError(getErrorMessage(err, 'Gagal memuat riwayat pengiriman.'));
-      toast.error(getErrorMessage(err, 'Gagal memuat riwayat pengiriman.'));
+      setDeliveriesError({ galat: err });
+      toast.error(getErrorMessage(err, t('webhook.gagalMemuatRiwayat')));
     } finally {
       if (deliveriesReqRef.current === reqId) {
         setDeliveriesLoading(false);
@@ -628,7 +631,7 @@ export const Webhooks: React.FC = () => {
       setDeliveryDetails(res);
     } catch (err: unknown) {
       if (deliveryDetailReqRef.current !== reqId) return;
-      toast.error(getErrorMessage(err, 'Gagal memuat detail pengiriman.'));
+      toast.error(getErrorMessage(err, t('webhook.gagalMemuatDetail')));
     } finally {
       if (deliveryDetailReqRef.current === reqId) {
         setDetailsLoading(false);
@@ -653,7 +656,7 @@ export const Webhooks: React.FC = () => {
   return (
     <div className="space-y-6">
       <PageHeader
-        description="Kelola endpoint webhook penerima notifikasi peristiwa gateway dan lihat riwayat pengirimannya."
+        description={t('webhook.deskripsi')}
         actions={
           // B-1673 (putaran review PR #21): pola B-1665 — saat daftar
           // kosong, CTA EmptyState "Buat Webhook Pertama" adalah
@@ -661,7 +664,7 @@ export const Webhooks: React.FC = () => {
           // ada isi atau muat gagal.
           webhooks.length > 0 || (!loading && error != null) ? (
             <Button variant="primary" size="sm" onClick={openCreate} icon={<Plus className="w-4 h-4" />}>
-              Buat Webhook
+              {t('webhook.buat')}
             </Button>
           ) : undefined
         }
@@ -670,7 +673,7 @@ export const Webhooks: React.FC = () => {
       {/* B04: pola baku galat — QueryError sebaris + penanda data
           terakhir; daftar yang sudah termuat tetap tampil, bukan
           layar-penuh yang membuang konteks halaman. */}
-      {error && <QueryError message={error} onRetry={loadWebhooks} />}
+      {error && <QueryError message={getErrorMessage(error.galat, t('webhook.gagalMemuatDaftar'))} onRetry={loadWebhooks} />}
       {error != null && webhooks.length > 0 && <PenandaDataTerakhir />}
 
       {loading && webhooks.length === 0 ? (
@@ -687,12 +690,12 @@ export const Webhooks: React.FC = () => {
           ))}
         </div>
       ) : keadaanMuat({ memuat: loading, gagal: error != null, jumlah: webhooks.length }) === 'gagal' ? (
-        <p className="text-xs text-text-muted py-6 text-center">Daftar webhook belum dapat dimuat.</p>
+        <p className="text-xs text-text-muted py-6 text-center">{t('webhook.daftarBelumDimuat')}</p>
       ) : webhooks.length === 0 ? (
         <EmptyState
           icon={<WebhookIcon className="w-5 h-5" />}
-          title="Belum Ada Webhook Terkonfigurasi"
-          description="Kirim event waktu-nyata (failover penyedia, pelanggaran kuota, perubahan kredensial) ke tujuan preset Discord, Telegram, atau Slack — atau ke endpoint HTTP/HTTPS kustom — secara otomatis."
+          title={t('webhook.belumAdaJudul')}
+          description={t('webhook.belumAdaDeskripsi')}
           action={
             <Button
               variant="primary"
@@ -700,7 +703,7 @@ export const Webhooks: React.FC = () => {
               onClick={openCreate}
               icon={<Plus className="w-4 h-4" />}
             >
-              Buat Webhook Pertama
+              {t('webhook.buatPertama')}
             </Button>
           }
         />
@@ -721,15 +724,15 @@ export const Webhooks: React.FC = () => {
                 <div className="min-w-0">
                   <h3 className="font-semibold text-text-primary flex flex-wrap items-center gap-2">
                     {wh.name}
-                    {wh.enabled && <Badge variant="success">Aktif</Badge>}
-                    {!wh.enabled && <Badge variant="warn">Nonaktif</Badge>}
-                    <Badge variant="neutral">{LABEL_JENIS_WEBHOOK[wh.kind ?? 'generic']}</Badge>
+                    {wh.enabled && <Badge variant="success">{t('umum.statusAktif')}</Badge>}
+                    {!wh.enabled && <Badge variant="warn">{t('umum.statusNonaktif')}</Badge>}
+                    <Badge variant="neutral">{t(LABEL_JENIS_WEBHOOK[wh.kind ?? 'generic'])}</Badge>
                   </h3>
                   <p className="text-[11px] text-text-muted font-mono mt-1 break-all">
                     {(wh.kind ?? 'generic') === 'telegram'
                       ? (((wh.config ?? {}) as WebhookConfigTelegram).chat_id
-                        ? `Telegram • chat ${((wh.config ?? {}) as WebhookConfigTelegram).chat_id}`
-                        : 'Telegram • chat_id belum diatur')
+                        ? t('webhook.telegramChat', { chatId: String(((wh.config ?? {}) as WebhookConfigTelegram).chat_id) })
+                        : t('webhook.telegramChatBelumDiatur'))
                       : (wh.url_display ?? wh.url)}
                   </p>
                 </div>
@@ -739,11 +742,11 @@ export const Webhooks: React.FC = () => {
                     onClick={() => handleToggle(wh)}
                     disabled={aksiTerkunci || togglingId === wh.id}
                     className="p-2 rounded-md text-text-muted hover:text-white hover:bg-bg-surface-2 transition-colors cursor-pointer min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed"
-                    title={wh.enabled ? 'Nonaktifkan webhook' : 'Aktifkan webhook'}
+                    title={wh.enabled ? t('webhook.nonaktifkanAria') : t('webhook.aktifkanAria')}
                     // PR-8 ronde 2 (Blacksmith P3): label stabil +
                     // aria-pressed (PR8-5 Neon) — label aksi yang
                     // berubah konflik dengan semantik toggle.
-                    aria-label={`Webhook ${wh.name}`}
+                    aria-label={t('webhook.namaAria', { nama: wh.name })}
                     aria-pressed={wh.enabled}
                   >
                     <Zap className={`w-4 h-4 ${wh.enabled ? 'text-green-400' : ''}`} aria-hidden="true" />
@@ -766,21 +769,21 @@ export const Webhooks: React.FC = () => {
                     ))}
                   </span>
                 ) : (
-                  <span className="text-[11px] text-text-muted">Semua Peristiwa</span>
+                  <span className="text-[11px] text-text-muted">{t('webhook.semuaPeristiwa')}</span>
                 )}
               </div>
 
               <div className="mt-3 flex flex-wrap justify-between items-center gap-2">
                 <div className="text-[11px] text-text-muted flex items-center gap-2">
                   {wh.last_delivery_at ? (
-                    <Tooltip content={`Waktu: ${formatTanggalWaktu(wh.last_delivery_at)}`} position="top">
+                    <Tooltip content={t('webhook.waktuTooltip', { waktu: formatTanggalWaktu(wh.last_delivery_at) })} position="top">
                       <span className="cursor-default">
-                        Terakhir: {wh.last_delivery_status ? labelStatusPengiriman(wh.last_delivery_status) : 'Belum pernah'}
+                        {t('webhook.terakhir', { status: wh.last_delivery_status ? labelStatusPengiriman(wh.last_delivery_status) : t('webhook.belumPernah') })}
                       </span>
                     </Tooltip>
                   ) : (
                     <span>
-                      Terakhir: {wh.last_delivery_status ? labelStatusPengiriman(wh.last_delivery_status) : 'Belum pernah'}
+                      {t('webhook.terakhir', { status: wh.last_delivery_status ? labelStatusPengiriman(wh.last_delivery_status) : t('webhook.belumPernah') })}
                     </span>
                   )}
                 </div>
@@ -789,18 +792,18 @@ export const Webhooks: React.FC = () => {
                     variant="secondary"
                     size="sm"
                     onClick={() => openWebhookDeliveries(wh)}
-                    aria-label={`Riwayat pengiriman webhook ${wh.name}`}
+                    aria-label={t('webhook.riwayatAria', { nama: wh.name })}
                   >
-                    Riwayat
+                    {t('webhook.riwayat')}
                   </Button>
                   <Button variant="secondary" size="sm" onClick={() => openEdit(wh)} disabled={aksiTerkunci} icon={<Pencil className="w-3.5 h-3.5" />}>
-                    Ubah
+                    {t('webhook.ubah')}
                   </Button>
                   <Button variant="secondary" size="sm" onClick={() => handleTest(wh)} isLoading={testingId === wh.id} icon={<Play className="w-3.5 h-3.5" />}>
-                    Uji
+                    {t('webhook.uji')}
                   </Button>
                   <Button variant="secondary" size="sm" onClick={() => handleDelete(wh)} disabled={aksiTerkunci || deletingWebhookId === wh.id} isLoading={deletingWebhookId === wh.id} icon={<Trash2 className="w-3.5 h-3.5" />}>
-                    Hapus
+                    {t('webhook.hapus')}
                   </Button>
                 </div>
               </div>
@@ -813,25 +816,25 @@ export const Webhooks: React.FC = () => {
       <Drawer
         isOpen={isCreateOpen}
         onClose={() => void mintaTutupDrawerForm(tutupDrawerForm)}
-        title={editingWebhook ? 'Ubah Webhook' : 'Tambah Webhook'}
+        title={editingWebhook ? t('webhook.ubahJudul') : t('webhook.tambahJudul')}
         footer={
           <>
             <Button variant="ghost" onClick={() => void mintaTutupDrawerForm(tutupDrawerForm)}>
-              Batal
+              {t('umum.batal')}
             </Button>
             <Button variant="primary" type="submit" form="create-webhook-form" disabled={creating}>
-              {creating ? 'Menyimpan…' : editingWebhook ? 'Simpan Perubahan' : 'Simpan Webhook'}
+              {creating ? t('webhook.menyimpan') : editingWebhook ? t('webhook.simpanPerubahan') : t('webhook.simpan')}
             </Button>
           </>
         }
       >
         <form id="create-webhook-form" noValidate onSubmit={handleCreate} className="space-y-4 text-xs">
           <div>
-            <span className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">Jenis Tujuan</span>
+            <span className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">{t('webhook.jenisTujuan')}</span>
             <div
               className="grid grid-cols-2 gap-2"
               role="radiogroup"
-              aria-label="Jenis tujuan webhook"
+              aria-label={t('webhook.jenisTujuanAria')}
               onKeyDown={(e) => {
                 // Pola WAI-ARIA radiogroup: panah berpindah pilihan
                 // (dengan tabIndex keliling — hanya yang terpilih
@@ -851,7 +854,7 @@ export const Webhooks: React.FC = () => {
                 document.getElementById(`wh-jenis-${tujuan.kind}`)?.focus();
               }}
             >
-              {OPSI_JENIS_WEBHOOK.map(({ kind, label, deskripsi, Icon }) => {
+              {OPSI_JENIS_WEBHOOK.map(({ kind, labelKunci, deskripsiKunci, Icon }) => {
                 const terpilih = newWebhook.kind === kind;
                 const terkunci = editingWebhook !== null;
                 return (
@@ -861,7 +864,7 @@ export const Webhooks: React.FC = () => {
                     type="button"
                     role="radio"
                     aria-checked={terpilih}
-                    aria-label={`Pilih tujuan ${label}`}
+                    aria-label={t('webhook.pilihTujuanAria', { label: t(labelKunci) })}
                     tabIndex={terpilih ? 0 : -1}
                     disabled={terkunci}
                     onClick={() => { setNewWebhook({ ...newWebhook, kind }); setGalatWebhook(null); }}
@@ -875,19 +878,19 @@ export const Webhooks: React.FC = () => {
                   >
                     <span className="flex items-center gap-1.5 font-medium text-xs">
                       <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
-                      {label}
+                      {t(labelKunci)}
                     </span>
-                    <span className="block mt-1 text-[11px] leading-snug text-text-muted">{deskripsi}</span>
+                    <span className="block mt-1 text-[11px] leading-snug text-text-muted">{t(deskripsiKunci)}</span>
                   </button>
                 );
               })}
             </div>
             {editingWebhook !== null && (
-              <p className="mt-1.5 text-text-muted">Jenis tujuan tidak bisa diubah; hapus webhook ini dan buat ulang untuk mengganti jenisnya.</p>
+              <p className="mt-1.5 text-text-muted">{t('webhook.jenisTidakBisaDiubah')}</p>
             )}
           </div>
           <div>
-            <label htmlFor="wh-name" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">Nama *</label>
+            <label htmlFor="wh-name" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">{t('webhook.labelNama')}</label>
             <input
               id="wh-name"
               type="text"
@@ -900,11 +903,11 @@ export const Webhooks: React.FC = () => {
               aria-invalid={galatWebhook?.field === 'name' ? true : undefined}
               aria-describedby={galatWebhook?.field === 'name' ? 'wh-name-galat' : undefined}
               className="w-full px-3 py-2 bg-bg-surface-2 border border-border rounded-nav min-h-[44px] sm:min-h-[38px] text-text-primary focus:outline-none focus:border-accent"
-              placeholder={CONTOH_NAMA_WEBHOOK[newWebhook.kind]}
+              placeholder={t(CONTOH_NAMA_WEBHOOK[newWebhook.kind])}
             />
             {galatWebhook?.field === 'name' && (
               <GalatField id="wh-name-galat" className="text-[11px] text-status-error mt-1.5">
-                {galatWebhook.pesan}
+                {t(galatWebhook.pesanKunci)}
               </GalatField>
             )}
           </div>
@@ -912,18 +915,18 @@ export const Webhooks: React.FC = () => {
             <>
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label htmlFor="wh-bot-token" className="text-[11px] font-medium uppercase tracking-wider text-text-muted">Token Bot{editingWebhook ? '' : ' *'}</label>
+                  <label htmlFor="wh-bot-token" className="text-[11px] font-medium uppercase tracking-wider text-text-muted">{t('webhook.labelTokenBot')}{editingWebhook ? '' : ' *'}</label>
                   <button
                     type="button"
                     onClick={() => setShowBotToken(!showBotToken)}
                     aria-pressed={showBotToken}
-                    aria-label={showBotToken ? 'Sembunyikan token bot' : 'Tampilkan token bot'}
+                    aria-label={showBotToken ? t('webhook.sembunyikanTokenBot') : t('webhook.tampilkanTokenBot')}
                     className="text-[11px] text-text-muted hover:text-white flex items-center gap-1 min-h-[44px] sm:min-h-[28px] px-1 -my-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
                   >
                     {showBotToken ? (
-                      <><EyeOff className="w-3 h-3" aria-hidden="true" /><span>Sembunyikan</span></>
+                      <><EyeOff className="w-3 h-3" aria-hidden="true" /><span>{t('webhook.sembunyikan')}</span></>
                     ) : (
-                      <><Eye className="w-3 h-3" aria-hidden="true" /><span>Tampilkan</span></>
+                      <><Eye className="w-3 h-3" aria-hidden="true" /><span>{t('webhook.tampilkan')}</span></>
                     )}
                   </button>
                 </div>
@@ -940,16 +943,16 @@ export const Webhooks: React.FC = () => {
                   aria-invalid={galatWebhook?.field === 'botToken' ? true : undefined}
                   aria-describedby={galatWebhook?.field === 'botToken' ? 'wh-bot-token-galat' : undefined}
                   className="w-full px-3 py-2 bg-bg-surface-2 border border-border rounded-nav min-h-[44px] sm:min-h-[38px] text-text-primary font-mono focus:outline-none focus:border-accent"
-                  placeholder={editingWebhook ? 'Biarkan kosong untuk mempertahankan token saat ini' : '123456789:AA…'}
+                  placeholder={editingWebhook ? t('webhook.tokenPlaceholderPertahankan') : '123456789:AA…'}
                 />
                 {galatWebhook?.field === 'botToken' && (
                   <GalatField id="wh-bot-token-galat" className="text-[11px] text-status-error mt-1.5">
-                    {galatWebhook.pesan}
+                    {t(galatWebhook.pesanKunci)}
                   </GalatField>
                 )}
               </div>
               <div>
-                <label htmlFor="wh-chat-id" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">Chat ID *</label>
+                <label htmlFor="wh-chat-id" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">{t('webhook.labelChatId')}</label>
                 <input
                   id="wh-chat-id"
                   type="text"
@@ -963,25 +966,25 @@ export const Webhooks: React.FC = () => {
                   aria-invalid={galatWebhook?.field === 'chatId' ? true : undefined}
                   aria-describedby={galatWebhook?.field === 'chatId' ? 'wh-chat-id-galat' : undefined}
                   className="w-full px-3 py-2 bg-bg-surface-2 border border-border rounded-nav min-h-[44px] sm:min-h-[38px] text-text-primary font-mono focus:outline-none focus:border-accent"
-                  placeholder="-1001234567890 atau @namakanal"
+                  placeholder={t('webhook.chatIdPlaceholder')}
                 />
                 {galatWebhook?.field === 'chatId' && (
                   <GalatField id="wh-chat-id-galat" className="text-[11px] text-status-error mt-1.5">
-                    {galatWebhook.pesan}
+                    {t(galatWebhook.pesanKunci)}
                   </GalatField>
                 )}
               </div>
               <div className="p-3 sm:p-5 rounded-card border border-border bg-bg-surface-1/40 text-[11px] text-text-secondary space-y-1">
-                <p className="font-medium text-text-primary">Cara mendapatkan token &amp; Chat ID:</p>
-                <p>1. Kirim pesan ke @BotFather → kirim /newbot → salin token botnya ke kolom Token Bot.</p>
-                <p>2. Tambahkan bot ke grup/kanal (jadikan admin untuk kanal) dan kirim satu pesan di sana. Penerima perorangan wajib menekan "Start" pada bot lebih dulu.</p>
-                <p>3. Buka api.telegram.org/bot&lt;token&gt;/getUpdates dan baca chat.id dari pesan itu — atau pakai @username untuk kanal publik.</p>
+                <p className="font-medium text-text-primary">{t('webhook.caraTokenJudul')}</p>
+                <p>{t('webhook.caraToken1')}</p>
+                <p>{t('webhook.caraToken2')}</p>
+                <p>{t('webhook.caraToken3')}</p>
               </div>
             </>
           ) : (
             <div>
               <label htmlFor="wh-url" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">
-                {newWebhook.kind === 'discord' ? 'URL Webhook Discord' : newWebhook.kind === 'slack' ? 'URL Webhook Slack' : 'URL Endpoint'}{urlBolehKosong ? '' : ' *'}
+                {newWebhook.kind === 'discord' ? t('webhook.labelUrlDiscord') : newWebhook.kind === 'slack' ? t('webhook.labelUrlSlack') : t('webhook.labelUrlEndpoint')}{urlBolehKosong ? '' : ' *'}
               </label>
               <input
                 id="wh-url"
@@ -995,17 +998,17 @@ export const Webhooks: React.FC = () => {
                 aria-invalid={galatWebhook?.field === 'url' ? true : undefined}
                 aria-describedby={galatWebhook?.field === 'url' ? 'wh-url-galat' : undefined}
                 className="w-full px-3 py-2 bg-bg-surface-2 border border-border rounded-nav min-h-[44px] sm:min-h-[38px] text-text-primary font-mono focus:outline-none focus:border-accent"
-                placeholder={urlBolehKosong ? 'Biarkan kosong untuk mempertahankan URL saat ini' : newWebhook.kind === 'discord' ? 'https://discord.com/api/webhooks/…' : newWebhook.kind === 'slack' ? 'https://hooks.slack.com/services/…' : 'https://...'}
+                placeholder={urlBolehKosong ? t('webhook.urlPlaceholderPertahankan') : newWebhook.kind === 'discord' ? 'https://discord.com/api/webhooks/…' : newWebhook.kind === 'slack' ? 'https://hooks.slack.com/services/…' : 'https://...'}
               />
               {galatWebhook?.field === 'url' && (
                 <GalatField id="wh-url-galat" className="text-[11px] text-status-error mt-1.5">
-                  {galatWebhook.pesan}
+                  {t(galatWebhook.pesanKunci)}
                 </GalatField>
               )}
               {newWebhook.kind === 'discord' && (
                 <div className="mt-3 space-y-3">
                   <div>
-                    <label htmlFor="wh-sender" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">Nama Pengirim (opsional)</label>
+                    <label htmlFor="wh-sender" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">{t('webhook.labelNamaPengirim')}</label>
                     <input
                       id="wh-sender"
                       type="text"
@@ -1022,19 +1025,19 @@ export const Webhooks: React.FC = () => {
                       placeholder="Route-X"
                     />
                     {galatWebhook?.field === 'senderName' && (
-                      <GalatField id="wh-sender-galat" className="text-[11px] text-status-error mt-1.5">{galatWebhook.pesan}</GalatField>
+                      <GalatField id="wh-sender-galat" className="text-[11px] text-status-error mt-1.5">{t(galatWebhook.pesanKunci)}</GalatField>
                     )}
                   </div>
                   <div className="p-3 sm:p-5 rounded-card border border-border bg-bg-surface-1/40 text-[11px] text-text-secondary">
-                    <p className="font-medium text-text-primary">Cara mendapatkan URL:</p>
-                    <p className="mt-1">Di Discord: buka Pengaturan Server → Integrasi → Webhook → Webhook Baru → Salin URL Webhook, lalu tempel di sini.</p>
+                    <p className="font-medium text-text-primary">{t('webhook.caraUrlJudul')}</p>
+                    <p className="mt-1">{t('webhook.caraUrlDiscord')}</p>
                   </div>
                 </div>
               )}
               {newWebhook.kind === 'slack' && (
                 <div className="mt-3 p-3 sm:p-5 rounded-card border border-border bg-bg-surface-1/40 text-[11px] text-text-secondary">
-                  <p className="font-medium text-text-primary">Cara mendapatkan URL:</p>
-                  <p className="mt-1">Di api.slack.com/apps: buat aplikasi → "Incoming Webhooks" → aktifkan → "Add New Webhook to Workspace" → pilih kanal → salin URL-nya ke sini. Kanal terikat pada URL ini.</p>
+                  <p className="font-medium text-text-primary">{t('webhook.caraUrlJudul')}</p>
+                  <p className="mt-1">{t('webhook.caraUrlSlack')}</p>
                 </div>
               )}
             </div>
@@ -1042,23 +1045,23 @@ export const Webhooks: React.FC = () => {
           {newWebhook.kind === 'generic' ? (
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <label htmlFor="wh-secret" className="text-[11px] font-medium uppercase tracking-wider text-text-muted">{editingWebhook ? 'Rahasia (kosongkan bila tidak dirotasi)' : 'Rahasia *'}</label>
+              <label htmlFor="wh-secret" className="text-[11px] font-medium uppercase tracking-wider text-text-muted">{editingWebhook ? t('webhook.labelRahasiaUbah') : t('webhook.labelRahasia')}</label>
               <button
                 type="button"
                 onClick={() => setShowSecret(!showSecret)}
                 aria-pressed={showSecret}
-                aria-label={showSecret ? "Sembunyikan rahasia webhook" : "Tampilkan rahasia webhook"}
+                aria-label={showSecret ? t('webhook.sembunyikanRahasia') : t('webhook.tampilkanRahasia')}
                 className="text-[11px] text-text-muted hover:text-white flex items-center gap-1 min-h-[44px] sm:min-h-[28px] px-1 -my-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
               >
                 {showSecret ? (
                   <>
                     <EyeOff className="w-3 h-3" aria-hidden="true" />
-                    <span>Sembunyikan</span>
+                    <span>{t('webhook.sembunyikan')}</span>
                   </>
                 ) : (
                   <>
                     <Eye className="w-3 h-3" aria-hidden="true" />
-                    <span>Tampilkan</span>
+                    <span>{t('webhook.tampilkan')}</span>
                   </>
                 )}
               </button>
@@ -1085,19 +1088,19 @@ export const Webhooks: React.FC = () => {
             />
             {galatWebhook?.field === 'secret' && (
               <GalatField id="wh-secret-galat" className="text-[11px] text-status-error mt-1.5">
-                {galatWebhook.pesan}
+                {t(galatWebhook.pesanKunci)}
               </GalatField>
             )}
           </div>
           ) : (
             <p className="text-[11px] text-text-muted p-3 sm:p-5 rounded-card border border-border bg-bg-surface-1/40">
-              Rahasia tanda tangan dibuat otomatis oleh server untuk tujuan preset — platform chat tidak memakainya, tetapi tanda tangan Route-X tetap konsisten.
+              {t('webhook.rahasiaOtomatis')}
             </p>
           )}
           <div>
             {/* Judul grup centang, bukan <label> satu kontrol (B-831):
                 span berkelas identik, preseden MR-4. */}
-            <span className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">Langganan Peristiwa</span>
+            <span className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">{t('webhook.langgananPeristiwa')}</span>
             <div className="space-y-2 mt-2">
               {availableEvents.map(ev => (
                 <div key={ev}>
@@ -1115,7 +1118,7 @@ export const Webhooks: React.FC = () => {
                 </div>
               ))}
             </div>
-            <p className="mt-1.5 text-text-muted">Biarkan kosong untuk berlangganan semua peristiwa.</p>
+            <p className="mt-1.5 text-text-muted">{t('webhook.kosongSemuaPeristiwa')}</p>
           </div>
           {newWebhook.kind !== 'generic' &&
             (newWebhook.events.length === 0 ||
@@ -1123,7 +1126,7 @@ export const Webhooks: React.FC = () => {
               newWebhook.events.includes('request.completed') ||
               newWebhook.events.includes('request.failed')) && (
               <p role="note" className="text-[11px] text-amber-300 border border-amber-500/30 bg-amber-500/10 rounded-card p-3 sm:p-5">
-                Peristiwa permintaan (request.completed / request.failed / semua peristiwa) bervolume tinggi dan bisa membanjiri kanal chat serta memicu batas laju platform. Untuk tujuan chat, peristiwa peringatan — penyedia, anggaran, pemutus sirkuit — adalah pilihan yang disarankan.
+                {t('webhook.peringatanVolume')}
               </p>
             )}
           <div className="flex items-center gap-2">
@@ -1136,9 +1139,9 @@ export const Webhooks: React.FC = () => {
               isLoading={testingDraft}
               icon={<Send className="w-3.5 h-3.5" />}
             >
-              Uji Kirim
+              {t('webhook.ujiKirim')}
             </Button>
-            <span className="text-[11px] text-text-muted">Kirim pesan uji dari isian formulir ini sebelum disimpan.</span>
+            <span className="text-[11px] text-text-muted">{t('webhook.ujiKirimPetunjuk')}</span>
           </div>
         </form>
       </Drawer>
@@ -1147,16 +1150,16 @@ export const Webhooks: React.FC = () => {
       <Drawer
         isOpen={selectedWebhook !== null}
         onClose={() => setSelectedWebhook(null)}
-        title="Pengiriman Webhook"
+        title={t('webhook.pengirimanJudul')}
         lebar="lebar"
         footer={
           <Button variant="ghost" onClick={() => setSelectedWebhook(null)}>
-            Tutup
+            {t('umum.tutup')}
           </Button>
         }
       >
         {deliveriesLoading ? (
-          <p className="text-xs text-text-muted py-6 text-center">Memuat riwayat pengiriman…</p>
+          <p className="text-xs text-text-muted py-6 text-center">{t('webhook.memuatRiwayat')}</p>
         ) : (
           <div className="space-y-4">
             {/* B-452: muatan ULANG gagal saat daftar lama masih ada —
@@ -1164,14 +1167,14 @@ export const Webhooks: React.FC = () => {
                 seolah terkini (pola label data-terakhir Observability). */}
             {deliveries.length > 0 && deliveriesError && (
               <p role="alert" className="text-xs text-amber-300 border border-amber-500/30 bg-amber-500/10 rounded-lg p-3">
-                Riwayat di bawah mungkin basi — muatan ulang gagal: {deliveriesError}{' '}
+                {t('webhook.riwayatBasi', { pesan: getErrorMessage(deliveriesError.galat, t('webhook.gagalMemuatRiwayat')) })}{' '}
                 {selectedWebhook && (
                   <button
                     type="button"
                     onClick={() => void loadDeliveries(selectedWebhook.id)}
                     className="underline cursor-pointer inline-flex items-center min-h-[44px] sm:min-h-[28px] px-1"
                   >
-                    Coba Lagi
+                    {t('umum.cobaLagi')}
                   </button>
                 )}
               </p>
@@ -1184,15 +1187,15 @@ export const Webhooks: React.FC = () => {
               // B-415: muatan riwayat gagal — kosong berarti belum
               // terukur, bukan "belum ada riwayat".
               <div className="py-6 text-center space-y-2">
-                <p className="text-xs text-text-muted">Riwayat pengiriman belum dapat dimuat.</p>
+                <p className="text-xs text-text-muted">{t('webhook.riwayatBelumDimuat')}</p>
                 {selectedWebhook && (
                   <Button variant="secondary" size="sm" onClick={() => void loadDeliveries(selectedWebhook.id)}>
-                    Coba Lagi
+                    {t('umum.cobaLagi')}
                   </Button>
                 )}
               </div>
             ) : deliveries.length === 0 ? (
-              <p className="text-xs text-text-muted py-6 text-center">Belum ada riwayat pengiriman.</p>
+              <p className="text-xs text-text-muted py-6 text-center">{t('webhook.belumAdaRiwayat')}</p>
             ) : (
               <div className="space-y-2">
                 {deliveries.map(d => (
@@ -1205,14 +1208,14 @@ export const Webhooks: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => loadDeliveryDetails(d.id)}
-                          aria-label={`Lihat detail pengiriman ${d.event}`}
+                          aria-label={t('webhook.lihatDetailAria', { event: d.event })}
                           className="text-xs text-text-primary font-mono hover:text-accent-text hover:underline underline-offset-2 cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent rounded text-left inline-flex items-center min-h-[28px] py-1"
                         >
                           {d.event}
                         </button>
                       </div>
                       <div className="text-[11px] text-text-muted mt-1">
-                        {formatTanggalWaktu(d.created_at)} • Percobaan: {d.attempt_count} • HTTP {d.response_status_code || '-'}
+                        {t('webhook.metaPengiriman', { waktu: formatTanggalWaktu(d.created_at), jumlah: d.attempt_count, kode: d.response_status_code || '-' })}
                       </div>
                     </div>
                   </div>
@@ -1229,7 +1232,7 @@ export const Webhooks: React.FC = () => {
                   onClick={() => void loadDeliveries(selectedWebhook.id, deliveriesNextCursor)}
                   isLoading={deliveriesLoadingMore}
                 >
-                  Muat Lebih Banyak…
+                  {t('webhook.muatLebihBanyak')}
                 </Button>
               </div>
             )}
@@ -1241,53 +1244,53 @@ export const Webhooks: React.FC = () => {
       <Modal
         isOpen={selectedDeliveryId !== null}
         onClose={() => setSelectedDeliveryId(null)}
-        title="Detail Pengiriman"
+        title={t('webhook.detailJudul')}
         maxWidth="lg"
         footer={
           <Button variant="ghost" onClick={() => setSelectedDeliveryId(null)}>
-            Tutup
+            {t('umum.tutup')}
           </Button>
         }
       >
         <div className="space-y-4 text-xs">
           {detailsLoading ? (
-            <p className="text-center text-text-muted py-4">Memuat detail…</p>
+            <p className="text-center text-text-muted py-4">{t('webhook.memuatDetail')}</p>
           ) : deliveryDetails ? (
             <>
               <div className="grid grid-cols-2 gap-4">
                 <div className="bg-bg-surface-2 p-3 rounded-nav border border-border">
-                  <span className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1">Status</span>
+                  <span className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1">{t('webhook.labelStatus')}</span>
                   <Badge variant={deliveryDetails.status === 'delivered' ? 'success' : deliveryDetails.status === 'failed' || deliveryDetails.status === 'abandoned' ? 'error' : 'warn'}>{labelStatusPengiriman(deliveryDetails.status)}</Badge>
                 </div>
                 <div className="bg-bg-surface-2 p-3 rounded-nav border border-border">
-                  <span className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1">Kode Respons</span>
+                  <span className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1">{t('webhook.labelKodeRespons')}</span>
                   <span className="text-text-primary font-mono">{deliveryDetails.response_status_code || '-'}</span>
                 </div>
               </div>
               
               <div>
-                <h3 className="font-semibold text-text-primary mb-2">Payload Permintaan</h3>
+                <h3 className="font-semibold text-text-primary mb-2">{t('webhook.payloadPermintaan')}</h3>
                 <pre className="bg-bg-surface-2 border border-border p-3 rounded-nav overflow-x-auto text-[11px] text-status-info font-mono whitespace-pre-wrap break-all">
-                  {deliveryDetails.payload ? JSON.stringify(deliveryDetails.payload, null, 2) : 'Tidak ada payload tersedia'}
+                  {deliveryDetails.payload ? JSON.stringify(deliveryDetails.payload, null, 2) : t('webhook.tidakAdaPayload')}
                 </pre>
               </div>
               
               <div>
-                <h3 className="font-semibold text-text-primary mb-2">Respons / Galat</h3>
+                <h3 className="font-semibold text-text-primary mb-2">{t('webhook.responsGalat')}</h3>
                 {/* B-1014: warna mengikuti keadaan hasil — emerald saat
                     pengiriman berhasil (delivered), merah saat gagal,
                     netral saat masih berjalan; bukan merah statis. */}
                 <pre className={`bg-bg-surface-2 border border-border p-3 rounded-nav overflow-x-auto text-[11px] font-mono whitespace-pre-wrap break-all ${deliveryDetails.status === 'delivered' ? 'text-emerald-300' : deliveryDetails.status === 'failed' || deliveryDetails.status === 'abandoned' ? 'text-red-300' : 'text-status-info'}`}>
-                  {teksIsiDetailPengiriman(deliveryDetails)}
+                  {teksIsiDetailPengiriman(deliveryDetails, t)}
                 </pre>
               </div>
             </>
           ) : (
             <div className="py-4 text-center space-y-2">
-              <p className="text-text-muted">Gagal memuat detail</p>
+              <p className="text-text-muted">{t('webhook.gagalMemuatDetailSingkat')}</p>
               {selectedDeliveryId !== null && (
                 <Button variant="secondary" size="sm" onClick={() => loadDeliveryDetails(selectedDeliveryId)}>
-                  Coba Lagi
+                  {t('umum.cobaLagi')}
                 </Button>
               )}
             </div>

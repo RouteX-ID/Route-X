@@ -52,9 +52,9 @@ const PETA_STATUS_PEKERJAAN: Record<string, KunciBahasa> = {
 // B-993: aksi anggaran — kepala label yang sama dengan opsi di
 // CreateBudgetDrawer ('Blokir Permintaan (429 …)' /
 // 'Peringatan Saja (Catat Log)').
-const PETA_AKSI_ANGGARAN: PetaLabel = {
-  block: 'Blokir Permintaan',
-  warn: 'Peringatan Saja',
+const PETA_AKSI_ANGGARAN: Record<string, KunciBahasa> = {
+  block: 'umum.aksiAnggaranBlokir',
+  warn: 'umum.aksiAnggaranPeringatan',
 };
 
 // B-996: label peran — nilai mentah API dibuktikan dari Users.tsx
@@ -64,22 +64,22 @@ const PETA_PERAN: PetaLabel = {
   Admin: 'Admin',
 };
 
-const PETA_STATUS_PENGGUNA: PetaLabel = {
-  active: 'Aktif',
-  disabled: 'Nonaktif',
-  locked: 'Terkunci',
+const PETA_STATUS_PENGGUNA: Record<string, KunciBahasa> = {
+  active: 'umum.statusPenggunaAktif',
+  disabled: 'umum.statusPenggunaNonaktif',
+  locked: 'umum.statusPenggunaTerkunci',
 };
 
 // Nilai yang benar-benar dikirim API dibuktikan dari konstanta
 // backend internal/webhooks/webhooks.go (StatusPending/Delivering/
 // Delivered/Failed/Abandoned). 'success' TIDAK termasuk: API tidak
 // pernah mengirimnya untuk pengiriman, jadi ia tampil mentah.
-const PETA_STATUS_PENGIRIMAN: PetaLabel = {
-  pending: 'Menunggu',
-  delivering: 'Sedang Dikirim',
-  delivered: 'Terkirim',
-  failed: 'Gagal',
-  abandoned: 'Ditinggalkan',
+const PETA_STATUS_PENGIRIMAN: Record<string, KunciBahasa> = {
+  pending: 'umum.statusPengirimanMenunggu',
+  delivering: 'umum.statusPengirimanSedangDikirim',
+  delivered: 'umum.statusPengirimanTerkirim',
+  failed: 'umum.statusPengirimanGagal',
+  abandoned: 'umum.statusPengirimanDitinggalkan',
 };
 
 // PR-I4: status egress + keadaan biaya ikut bahasa aktif
@@ -92,11 +92,6 @@ const PETA_STATUS_EGRESS: Record<string, KunciBahasa> = {
 const PETA_STATUS_BIAYA: Record<string, KunciBahasa> = {
   UNPRICED: 'umum.statusBiayaBelumAdaHarga',
 };
-
-function petakan(peta: PetaLabel, status: string | null | undefined): string {
-  if (status == null || status === '') return '';
-  return Object.prototype.hasOwnProperty.call(peta, status) ? peta[status] : status;
-}
 
 // PR-I2 (tinjauan Blacksmith ronde 1): satu helper kunci kamus;
 // hasOwnProperty menjaga nilai seperti "constructor" tampil mentah.
@@ -112,12 +107,12 @@ export function labelKesehatan(status: string | null | undefined): string {
 
 /** Label status pengguna (enum: active/disabled/locked). */
 export function labelStatusPengguna(status: string | null | undefined): string {
-  return petakan(PETA_STATUS_PENGGUNA, status);
+  return petakanKunci(PETA_STATUS_PENGGUNA, status);
 }
 
 /** Label status pengiriman webhook (enum: pending/delivering/delivered/failed/abandoned). */
 export function labelStatusPengiriman(status: string | null | undefined): string {
-  return petakan(PETA_STATUS_PENGIRIMAN, status);
+  return petakanKunci(PETA_STATUS_PENGIRIMAN, status);
 }
 
 /** Label status aktif pool egress (enum: active/disabled). */
@@ -137,7 +132,7 @@ export function labelStatusPekerjaan(status: string | null | undefined): string 
 
 /** Label aksi anggaran (enum: block/warn). */
 export function labelAksiAnggaran(aksi: string | null | undefined): string {
-  return petakan(PETA_AKSI_ANGGARAN, aksi);
+  return petakanKunci(PETA_AKSI_ANGGARAN, aksi);
 }
 
 /** Fallback model tak tercatat (B-990): nama model apa adanya bila
@@ -176,39 +171,39 @@ const PETA_NAMA_PEKERJAAN: Record<string, KunciBahasa> = {
 // internal/admin (kata kerja polos). Nilai mentah adalah kunci
 // filter persis halaman Log Audit — peta ini HANYA label tampil,
 // filter/API tidak berubah.
-const PETA_AKSI_AUDIT: PetaLabel = {
-  'auth.login': 'Masuk',
-  'auth.logout': 'Keluar',
-  'auth.login_failed': 'Masuk Gagal',
-  'auth.password_change': 'Ganti Kata Sandi',
-  'auth.password_change_failed': 'Ganti Kata Sandi Gagal',
-  'provider.create': 'Buat Penyedia',
-  'provider.update': 'Ubah Penyedia',
-  'provider.delete': 'Hapus Penyedia',
-  'api_key.create': 'Buat Kunci API',
-  'api_key.rotate': 'Rotasi Kunci API',
-  'api_key.revoke': 'Cabut Kunci API',
-  'routing.update': 'Ubah Perutean',
-  'setting.update': 'Ubah Setelan',
-  create: 'Buat',
-  update: 'Ubah',
-  delete: 'Hapus',
-  put: 'Simpan',
-  toggle: 'Alihkan Status',
-  reset: 'Setel Ulang',
-  rotate: 'Rotasi',
-  revoke: 'Cabut',
-  revoke_all_sessions: 'Cabut Semua Sesi',
-  revoke_sessions: 'Cabut Sesi',
-  export: 'Ekspor',
-  restore: 'Pulihkan',
-  reset_data: 'Reset Data',
-  flush: 'Bersihkan',
-  lift: 'Cabut Larangan',
-  unlock: 'Buka Kunci',
-  probe: 'Uji',
-  test: 'Uji',
-  test_ping: 'Uji Ping',
+const PETA_AKSI_AUDIT: Record<string, KunciBahasa> = {
+  'auth.login': 'umum.aksiAuditMasuk',
+  'auth.logout': 'umum.aksiAuditKeluar',
+  'auth.login_failed': 'umum.aksiAuditMasukGagal',
+  'auth.password_change': 'umum.aksiAuditGantiKataSandi',
+  'auth.password_change_failed': 'umum.aksiAuditGantiKataSandiGagal',
+  'provider.create': 'umum.aksiAuditBuatPenyedia',
+  'provider.update': 'umum.aksiAuditUbahPenyedia',
+  'provider.delete': 'umum.aksiAuditHapusPenyedia',
+  'api_key.create': 'umum.aksiAuditBuatKunciApi',
+  'api_key.rotate': 'umum.aksiAuditRotasiKunciApi',
+  'api_key.revoke': 'umum.aksiAuditCabutKunciApi',
+  'routing.update': 'umum.aksiAuditUbahPerutean',
+  'setting.update': 'umum.aksiAuditUbahSetelan',
+  create: 'umum.aksiAuditBuat',
+  update: 'umum.aksiAuditUbah',
+  delete: 'umum.aksiAuditHapus',
+  put: 'umum.aksiAuditSimpan',
+  toggle: 'umum.aksiAuditAlihkanStatus',
+  reset: 'umum.aksiAuditSetelUlang',
+  rotate: 'umum.aksiAuditRotasi',
+  revoke: 'umum.aksiAuditCabut',
+  revoke_all_sessions: 'umum.aksiAuditCabutSemuaSesi',
+  revoke_sessions: 'umum.aksiAuditCabutSesi',
+  export: 'umum.aksiAuditEkspor',
+  restore: 'umum.aksiAuditPulihkan',
+  reset_data: 'umum.aksiAuditResetData',
+  flush: 'umum.aksiAuditBersihkan',
+  lift: 'umum.aksiAuditCabutLarangan',
+  unlock: 'umum.aksiAuditBukaKunci',
+  probe: 'umum.aksiAuditUjiProbe',
+  test: 'umum.aksiAuditUji',
+  test_ping: 'umum.aksiAuditUjiPing',
   // B-1702: uji kirim dari draf preset tujuan webhook (PR #27,
   // writeAudit "test_draft" di internal/admin/automation.go) —
   // satu-satunya aksi audit backend yang belum terpetakan (sensus
@@ -216,57 +211,57 @@ const PETA_AKSI_AUDIT: PetaLabel = {
   // literal writeAudit* di internal/ + 13 konstanta Action* di
   // identity/audit.go — vs 51 entri peta sebelum penambahan ini).
   // Pola korpus: test → 'Uji', test_ping → 'Uji Ping'.
-  test_draft: 'Uji Draf',
-  trigger_job: 'Jalankan Pekerjaan',
-  force_reset_password: 'Paksa Setel Ulang Kata Sandi',
-  set_allowed: 'Atur Izin Model',
-  set_pricing: 'Atur Harga',
-  set_providers: 'Atur Penyedia',
-  add_alias: 'Tambah Alias',
-  remove_alias: 'Hapus Alias',
-  attach_provider: 'Pasang Penyedia',
-  detach_provider: 'Lepas Penyedia',
-  add_provider_model: 'Tambah Model Penyedia',
-  configure: 'Konfigurasi',
-  connect_oauth: 'Hubungkan OAuth',
-  delete_oauth_session: 'Hapus Sesi OAuth',
-  refresh_oauth_session: 'Segarkan Sesi OAuth',
-  toggle_oauth_session: 'Alihkan Sesi OAuth',
-  provision: 'Provisi',
-  sync_models: 'Sinkronkan Model',
-  update_credential_strategy: 'Ubah Strategi Kredensial',
-  update_egress_pool: 'Ubah Pool Egress',
+  test_draft: 'umum.aksiAuditUjiDraf',
+  trigger_job: 'umum.aksiAuditJalankanPekerjaan',
+  force_reset_password: 'umum.aksiAuditPaksaSetelUlangKataSandi',
+  set_allowed: 'umum.aksiAuditAturIzinModel',
+  set_pricing: 'umum.aksiAuditAturHarga',
+  set_providers: 'umum.aksiAuditAturPenyedia',
+  add_alias: 'umum.aksiAuditTambahAlias',
+  remove_alias: 'umum.aksiAuditHapusAlias',
+  attach_provider: 'umum.aksiAuditPasangPenyedia',
+  detach_provider: 'umum.aksiAuditLepasPenyedia',
+  add_provider_model: 'umum.aksiAuditTambahModelPenyedia',
+  configure: 'umum.aksiAuditKonfigurasi',
+  connect_oauth: 'umum.aksiAuditHubungkanOauth',
+  delete_oauth_session: 'umum.aksiAuditHapusSesiOauth',
+  refresh_oauth_session: 'umum.aksiAuditSegarkanSesiOauth',
+  toggle_oauth_session: 'umum.aksiAuditAlihkanSesiOauth',
+  provision: 'umum.aksiAuditProvisi',
+  sync_models: 'umum.aksiAuditSinkronkanModel',
+  update_credential_strategy: 'umum.aksiAuditUbahStrategiKredensial',
+  update_egress_pool: 'umum.aksiAuditUbahPoolEgress',
 };
 
 // Q-10: jenis sumber daya audit dibuktikan dari pasangan writeAudit
 // yang sama + konstanta Resource* di identity/audit.go.
-const PETA_SUMBER_DAYA_AUDIT: PetaLabel = {
-  user: 'Pengguna',
-  role: 'Peran',
-  session: 'Sesi',
-  provider: 'Penyedia',
-  provider_model: 'Model Penyedia',
-  model: 'Model',
-  credential: 'Kredensial',
-  api_key: 'Kunci API',
-  routing: 'Perutean',
-  routing_rule: 'Aturan Perutean',
-  setting: 'Setelan',
-  egress_pool: 'Pool Egress',
-  egress_pool_cloudflare: 'Pool Egress Cloudflare',
-  egress_pool_deno: 'Pool Egress Deno',
-  budget: 'Anggaran',
-  rate_limit: 'Batas Laju',
-  webhook: 'Webhook',
-  ban: 'Larangan',
-  content_filter: 'Filter Konten',
-  cli_tool: 'Peralatan CLI',
-  system_domain: 'Domain Sistem',
-  system_job: 'Pekerjaan Sistem',
-  database: 'Basis Data',
-  database_backup: 'Cadangan Basis Data',
-  response_cache: 'Cache Respons',
-  circuit_breaker: 'Pemutus Sirkuit',
+const PETA_SUMBER_DAYA_AUDIT: Record<string, KunciBahasa> = {
+  user: 'umum.sumberDayaAuditPengguna',
+  role: 'umum.sumberDayaAuditPeran',
+  session: 'umum.sumberDayaAuditSesi',
+  provider: 'umum.sumberDayaAuditPenyedia',
+  provider_model: 'umum.sumberDayaAuditModelPenyedia',
+  model: 'umum.sumberDayaAuditModel',
+  credential: 'umum.sumberDayaAuditKredensial',
+  api_key: 'umum.sumberDayaAuditKunciApi',
+  routing: 'umum.sumberDayaAuditPerutean',
+  routing_rule: 'umum.sumberDayaAuditAturanPerutean',
+  setting: 'umum.sumberDayaAuditSetelan',
+  egress_pool: 'umum.sumberDayaAuditPoolEgress',
+  egress_pool_cloudflare: 'umum.sumberDayaAuditPoolEgressCloudflare',
+  egress_pool_deno: 'umum.sumberDayaAuditPoolEgressDeno',
+  budget: 'umum.sumberDayaAuditAnggaran',
+  rate_limit: 'umum.sumberDayaAuditBatasLaju',
+  webhook: 'umum.sumberDayaAuditWebhook',
+  ban: 'umum.sumberDayaAuditLarangan',
+  content_filter: 'umum.sumberDayaAuditFilterKonten',
+  cli_tool: 'umum.sumberDayaAuditPeralatanCli',
+  system_domain: 'umum.sumberDayaAuditDomainSistem',
+  system_job: 'umum.sumberDayaAuditPekerjaanSistem',
+  database: 'umum.sumberDayaAuditBasisData',
+  database_backup: 'umum.sumberDayaAuditCadanganBasisData',
+  response_cache: 'umum.sumberDayaAuditCacheRespons',
+  circuit_breaker: 'umum.sumberDayaAuditPemutusSirkuit',
 };
 
 /** Label tampil nama pekerjaan latar (Q-07; nama tak dikenal tampil mentah). */
@@ -276,12 +271,12 @@ export function labelNamaPekerjaan(nama: string | null | undefined): string {
 
 /** Label tampil aksi Log Audit (Q-10; aksi tak dikenal tampil mentah). */
 export function labelAksiAudit(aksi: string | null | undefined): string {
-  return petakan(PETA_AKSI_AUDIT, aksi);
+  return petakanKunci(PETA_AKSI_AUDIT, aksi);
 }
 
 /** Label tampil jenis sumber daya Log Audit (Q-10; jenis tak dikenal tampil mentah). */
 export function labelSumberDayaAudit(jenis: string | null | undefined): string {
-  return petakan(PETA_SUMBER_DAYA_AUDIT, jenis);
+  return petakanKunci(PETA_SUMBER_DAYA_AUDIT, jenis);
 }
 
 /** Label peran pengguna (B-996: nilai API 'Admin'/'User').

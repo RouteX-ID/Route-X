@@ -76,8 +76,8 @@ describe('B-1649 — sensus mekanis: nol elemen render bawaan browser di sumber 
   it('Client memakai Select kustom + dua input aplikasi untuk kedaluwarsa', () => {
     const src = readFileSync(join(AKAR_SRC, 'pages/Client.tsx'), 'utf8');
     expect(src).toContain("from '../components/common/Select'");
-    expect(src).toContain('Tanggal kedaluwarsa');
-    expect(src).toContain('Jam kedaluwarsa');
+    expect(src).toContain("aria-label={t('client.tanggalKedaluwarsaAria')}"); expect(kamusId['client.tanggalKedaluwarsaAria']).toBe('Tanggal kedaluwarsa');
+    expect(src).toContain("aria-label={t('client.jamKedaluwarsaAria')}"); expect(kamusId['client.jamKedaluwarsaAria']).toBe('Jam kedaluwarsa');
     expect(src).not.toContain('type="datetime-local"');
   });
 
@@ -91,7 +91,7 @@ describe('B-1649 — sensus mekanis: nol elemen render bawaan browser di sumber 
   it('B-1654: wizard Client berlabel htmlFor + blok kedaluwarsa ber-fieldset', () => {
     const src = readFileSync(join(AKAR_SRC, 'pages/Client.tsx'), 'utf8');
     expect(src).toContain('htmlFor={idPilihKunciLama}');
-    expect(src).toContain('placeholder="Pilih kunci yang dapat dipakai klien"');
+    expect(src).toContain("placeholder={t('client.pilihKunciDapatDipakaiKlien')}"); expect(kamusId['client.pilihKunciDapatDipakaiKlien']).toBe('Pilih kunci yang dapat dipakai klien');
     expect(src).toContain('aria-describedby={idPetunjukKedaluwarsa}');
   });
 

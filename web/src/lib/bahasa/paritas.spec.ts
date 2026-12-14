@@ -56,7 +56,7 @@ describe('paritas kamus i18n (PR-I1)', () => {
       }
       // Kunci sebagai nilai data (mis. ITEMS MobileNav name: 'navigasi.*')
       for (const m of isi.matchAll(
-        /'((?:navigasi|umum|palet|login|pengaturan|dasbor|observabilitas|penyedia|kunciApi|permintaan|perutean|egress)\.[\w]+)'/g,
+        /'((?:navigasi|umum|palet|login|pengaturan|dasbor|observabilitas|penyedia|kunciApi|permintaan|perutean|egress|client|cli|pengguna|webhook|audit|kataSandi|anggaran|galatKlien)\.[\w]+)'/g,
       )) {
         terpakai.add(m[1]);
       }

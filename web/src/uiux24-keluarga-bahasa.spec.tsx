@@ -69,7 +69,7 @@ describe('B-1190: "Simpan Limit" + "Gagal membuat limit" menjadi "Batas Laju" (K
   it('CreateRateLimitDrawer: tombol "Simpan Limit" hilang, "Simpan Batas Laju" tampil', () => {
     const src = baca('components/budgets/CreateRateLimitDrawer.tsx');
     expect(src).not.toContain('Simpan Limit');
-    expect(src).toContain('Simpan Batas Laju');
+    expect(src).toContain("{t('anggaran.simpanBatas')}"); expect(kamusId['anggaran.simpanBatas']).toBe('Simpan Batas Laju');
   });
 
   it('render: CreateRateLimitDrawer menampilkan tombol "Simpan Batas Laju"', () => {
@@ -94,7 +94,7 @@ describe('B-1190: "Simpan Limit" + "Gagal membuat limit" menjadi "Batas Laju" (K
   it('Budgets: toast "Gagal membuat limit" hilang, "Gagal membuat batas laju" tampil', () => {
     const src = baca('pages/Budgets.tsx');
     expect(src).not.toContain('Gagal membuat limit: ');
-    expect(src).toContain('Gagal membuat batas laju: ');
+    expect(src).toContain("toast.error(t('anggaran.gagalBuatBatas', { pesan: getErrorMessage(err) }))"); expect(kamusId['anggaran.gagalBuatBatas']).toContain('Gagal membuat batas laju: ');
   });
 });
 
@@ -102,9 +102,9 @@ describe('B-1192: judul kartu batas laju memakai label terjemahan cakupan (K-02)
   it('utils: getScopeTypeLabel memetakan ketiga scope ke label drawer', () => {
     const src = baca('components/budgets/utils.ts');
     expect(src).toContain('getScopeTypeLabel');
-    expect(src).toContain("'Per Kunci API'");
-    expect(src).toContain("'Per Alamat IP Klien'");
-    expect(src).toContain("'Gateway Global'");
+    expect(src).toContain("return t('anggaran.perKunciApi');"); expect(kamusId['anggaran.perKunciApi']).toBe('Per Kunci API');
+    expect(src).toContain("return t('anggaran.perAlamatIp');"); expect(kamusId['anggaran.perAlamatIp']).toBe('Per Alamat IP Klien');
+    expect(src).toContain("return t('anggaran.gatewayGlobal');"); expect(kamusId['anggaran.gatewayGlobal']).toBe('Gateway Global');
   });
 
   it('RateLimitCard: judul memakai getScopeTypeLabel(limit.scope), bukan nilai mentah', () => {
@@ -224,7 +224,7 @@ describe('B-1193: kata "clipboard" dibuang dari 18 situs salin (K-03)', () => {
   it('CLIIntegrations: toast "Disalin" tanpa "clipboard"', () => {
     const src = baca('pages/CLIIntegrations.tsx');
     expect(src).not.toContain('Disalin ke clipboard.');
-    expect(src).toContain("toast.success('Teks berhasil disalin.', 'Disalin')");
+    expect(src).toContain("toast.success(t('cli.teksBerhasilDisalin'), t('cli.disalinJudul'))"); expect(kamusId['cli.teksBerhasilDisalin']).toBe('Teks berhasil disalin.'); expect(kamusId['cli.disalinJudul']).toBe('Disalin');
   });
 
   it('Login: toast sukses + galat tanpa "clipboard"', () => {
@@ -249,13 +249,13 @@ describe('B-1194: parenthetical "(Scope)" dihapus dari label cakupan (K-04)', ()
   it('CreateBudgetDrawer: label "Cakupan (Scope)" hilang, "Cakupan" tampil', () => {
     const src = baca('components/budgets/CreateBudgetDrawer.tsx');
     expect(src).not.toContain('Cakupan (Scope)');
-    expect(src).toContain('label="Cakupan"');
+    expect(src).toContain("label={t('anggaran.cakupanLabel')}"); expect(kamusId['anggaran.cakupanLabel']).toBe('Cakupan');
   });
 
   it('CreateRateLimitDrawer: label "Cakupan Pembatasan (Scope)" hilang, "Cakupan Pembatasan" tampil', () => {
     const src = baca('components/budgets/CreateRateLimitDrawer.tsx');
     expect(src).not.toContain('Cakupan Pembatasan (Scope)');
-    expect(src).toContain('label="Cakupan Pembatasan"');
+    expect(src).toContain("label={t('anggaran.cakupanPembatasanLabel')}"); expect(kamusId['anggaran.cakupanPembatasanLabel']).toBe('Cakupan Pembatasan');
   });
 
   it('render: CreateRateLimitDrawer menampilkan label "Cakupan Pembatasan"', () => {
@@ -307,9 +307,9 @@ describe('Batas MR-2 (penjaga): yang dinyatakan TIDAK disentuh tetap ada', () =>
     expect(src).toContain("t('kunciApi.salinBertopengPeringatan')");
   });
 
-  it('kunci fallback B-1088 dipertahankan', () => {
+  it('kunci fallback B-1088 dipertahankan (PR-I5: lewat kunci kamus)', () => {
     const src = baca('components/cli/types.ts');
-    expect(src).toContain('Aturan Kaskade Combo Cerdas');
+    expect(src).toContain("t('cli.deskripsiComboKaskade')");
   });
 
   it('pengenal kode clipboard dipertahankan (hanya teks tampil yang dibuang)', () => {
@@ -320,11 +320,11 @@ describe('Batas MR-2 (penjaga): yang dinyatakan TIDAK disentuh tetap ada', () =>
 
   it('"Simpan Anggaran" di drawer anggaran dipertahankan', () => {
     const src = baca('components/budgets/CreateBudgetDrawer.tsx');
-    expect(src).toContain('Simpan Anggaran');
+    expect(src).toContain("{t('anggaran.simpanAnggaran')}"); expect(kamusId['anggaran.simpanAnggaran']).toBe('Simpan Anggaran');
   });
 
   it('opsi drawer "Per Kunci API (Disarankan)" dipertahankan', () => {
     const src = baca('components/budgets/CreateRateLimitDrawer.tsx');
-    expect(src).toContain('Per Kunci API (Disarankan)');
+    expect(src).toContain("label: t('anggaran.perKunciApiDisarankan')"); expect(kamusId['anggaran.perKunciApiDisarankan']).toBe('Per Kunci API (Disarankan)');
   });
 });

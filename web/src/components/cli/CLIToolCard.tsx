@@ -21,6 +21,8 @@ import { Select } from '../common/Select';
 import type { CLITool, Model, RoutingRule } from '../../types';
 import type { ToolConfig, DiagStatus, ComboOption } from './types';
 import { getToolCompleteSnippet, labelKategoriCli } from './types';
+import { useBahasa } from '../../lib/bahasa/BahasaProvider';
+import type { KunciBahasa } from '../../lib/bahasa/kamus-id';
 
 export interface CLIToolCardProps {
   tool: CLITool;
@@ -38,8 +40,10 @@ export interface CLIToolCardProps {
   userApiKey: string;
   publicBaseURL: string;
   isApplying: boolean;
-  successMsg: string | undefined;
-  warningMsg?: string | undefined;
+  // Pesan apply disimpan pemanggil sebagai kunci+nilai agar ikut
+  // saklar bahasa (pola PR-I2/I4).
+  successMsg: { kunci: KunciBahasa; nilai?: Record<string, string> } | undefined;
+  warningMsg?: { kunci: KunciBahasa; nilai?: Record<string, string> } | undefined;
   diag: DiagStatus | undefined;
   copiedKey: string | null;
   onModeChange: (toolId: string, mode: 'model_only' | 'routing' | 'combo') => void;
@@ -72,6 +76,7 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
   onTestConnection,
   onCopy,
 }) => {
+  const { t } = useBahasa();
   const [showKey, setShowKey] = useState(false);
   const [isConfigOpen, setIsConfigOpen] = useState(false);
   const completeSnippet = getToolCompleteSnippet(tool, config, models, userApiKey, publicBaseURL);
@@ -104,9 +109,9 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
   // (components/routing/types.ts): satu mode, satu label
   // di kartu CLI, kartu aturan, drawer, dan panduan.
   const modeLabels: Record<'model_only' | 'routing' | 'combo', string> = {
-    model_only: 'Model Saja',
-    routing: 'Perutean Cerdas',
-    combo: 'Failover & Kaskade Combo',
+    model_only: t('cli.modeModelSaja'),
+    routing: t('cli.modePeruteanCerdas'),
+    combo: t('cli.modeCombo'),
   };
 
   return (
@@ -148,22 +153,22 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
             {tidakDidukung ? (
               <Badge variant="warn" className="gap-1 font-medium">
                 <AlertTriangle className="w-3 h-3" />
-                Tidak Dapat Diarahkan ke Gateway
+                {t('cli.tidakDapatDiarahkan')}
               </Badge>
             ) : statusKonfigurasiTool(tool) === 'terkonfigurasi-routex' ? (
               <Badge variant="lime" className="gap-1 font-medium">
                 <CheckCircle2 className="w-3 h-3" />
-                Terarah ke Route-X
+                {t('cli.terarahKeRoutexBadge')}
               </Badge>
             ) : statusKonfigurasiTool(tool) === 'belum-dikonfigurasi' ? (
               <Badge variant="warn" className="gap-1 font-medium">
                 <AlertTriangle className="w-3 h-3" />
-                Terpasang · Belum Dikonfigurasi
+                {t('cli.terpasangBelumDikonfigurasiBadge')}
               </Badge>
             ) : (
               <Badge variant="neutral" className="gap-1 text-text-muted">
                 <XCircle className="w-3 h-3" />
-                Belum Ada
+                {t('cli.belumAda')}
               </Badge>
             )}
           </div>
@@ -177,8 +182,7 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
         {/* Alasan jujur untuk tool yang tidak dapat diarahkan ke gateway */}
         {tidakDidukung && (
           <p className="text-xs text-text-muted leading-relaxed">
-            {tool.unsupported_reason ||
-              'Alat ini tidak dapat diarahkan ke gateway Route-X.'}
+            {tool.unsupported_reason || t('cli.alatTidakDapatDiarahkan')}
           </p>
         )}
 
@@ -200,7 +204,7 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
         {!tidakDidukung && (
         <div className="flex items-center justify-between text-xs font-mono text-text-muted pt-0.5">
           <span className="truncate">
-            Mode:{' '}
+            {t('cli.modeLabel')}{' '}
             <strong className="text-text-secondary font-medium">
               {modeLabels[config.mode]}
             </strong>
@@ -210,10 +214,10 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
             type="button"
             onClick={() => setIsConfigOpen(!isConfigOpen)}
             className="inline-flex items-center gap-1 min-h-[28px] text-[11px] text-text-muted hover:text-white transition-colors cursor-pointer ml-2 shrink-0"
-            aria-label={isConfigOpen ? "Ciutkan konfigurasi target" : "Buka konfigurasi target"}
+            aria-label={isConfigOpen ? t('cli.ciutkanKonfigurasiTarget') : t('cli.bukaKonfigurasiTarget')}
             aria-expanded={isConfigOpen}
           >
-            <span>{isConfigOpen ? 'Tutup' : 'Ubah'}</span>
+            <span>{isConfigOpen ? t('umum.tutup') : t('cli.ubah')}</span>
             {isConfigOpen ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
           </button>
         </div>
@@ -227,7 +231,7 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
                     tombol aria-pressed bukan satu kontrol labelable,
                     jadi <span> berkelas identik (pola B-831). */}
                 <span className="text-xs font-medium text-text-secondary block mb-1.5">
-                  Mode Konfigurasi:
+                  {t('cli.modeKonfigurasi')}
                 </span>
                 <div className="grid grid-cols-3 gap-2 p-1 bg-bg-surface-2 rounded-nav border border-border">
                   <button
@@ -239,9 +243,9 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
                         ? 'bg-bg-surface-3 text-white font-semibold'
                         : 'text-text-muted hover:text-white'
                     }`}
-                    title="Terusan langsung ke satu model tanpa failover"
+                    title={t('cli.modeModelTitle')}
                   >
-                    1. Model
+                    {t('cli.modeModelTombol')}
                   </button>
 
                   <button
@@ -253,9 +257,9 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
                         ? 'bg-bg-surface-3 text-white font-semibold'
                         : 'text-text-muted hover:text-white'
                     }`}
-                    title="Perutean failover dinamis ke aturan rute"
+                    title={t('cli.modePeruteanTitle')}
                   >
-                    2. Perutean
+                    {t('cli.modePeruteanTombol')}
                   </button>
 
                   <button
@@ -267,9 +271,9 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
                         ? 'bg-bg-surface-3 text-white font-semibold'
                         : 'text-text-muted hover:text-white'
                     }`}
-                    title="Failover & Kaskade Combo Cerdas (Hemat/Cepat → Cadangan Unggulan)"
+                    title={t('cli.modeComboTitle')}
                   >
-                    3. Combo
+                    {t('cli.modeComboTombol')}
                   </button>
                 </div>
               </div>
@@ -277,9 +281,9 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
               {/* Target Selector Dropdown Sesuai Mode */}
               <div>
                 <label htmlFor={`cli-target-${tool.id}`} className="text-xs font-medium text-text-secondary block mb-1.5">
-                  {config.mode === 'model_only' && 'Target Model:'}
-                  {config.mode === 'routing' && 'Target Aturan Perutean:'}
-                  {config.mode === 'combo' && 'Target Failover & Kaskade Combo Cerdas:'}
+                  {config.mode === 'model_only' && t('cli.targetModel')}
+                  {config.mode === 'routing' && t('cli.targetAturanPerutean')}
+                  {config.mode === 'combo' && t('cli.targetCombo')}
                 </label>
 
                 {config.mode === 'model_only' &&
@@ -296,8 +300,8 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
                   ) : (
                     <div className="p-2.5 rounded bg-amber-500/10 border border-amber-500/20 text-[11px] text-amber-400">
                       {modelsGagal
-                        ? 'Daftar model gagal dimuat — katalog belum dapat dipastikan kosong.'
-                        : 'Belum ada model terdaftar di katalog.'}
+                        ? t('cli.daftarModelGagalKatalog')
+                        : t('cli.belumAdaModelKatalog')}
                     </div>
                   ))}
 
@@ -315,8 +319,8 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
                   ) : (
                     <div className="p-2.5 rounded bg-amber-500/10 border border-amber-500/20 text-[11px] text-amber-400">
                       {rulesGagal
-                        ? 'Daftar aturan perutean gagal dimuat — belum dapat dipastikan kosong.'
-                        : 'Belum ada aturan perutean terdaftar di basis data.'}
+                        ? t('cli.daftarAturanGagal')
+                        : t('cli.belumAdaAturanPerutean')}
                     </div>
                   ))}
 
@@ -331,7 +335,7 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
                       />
                       <div className="p-2 rounded bg-bg-surface-2 border border-border text-[11px] font-mono space-y-1">
                         <div className="text-text-muted flex items-center justify-between">
-                          <span>Alur Kaskade:</span>
+                          <span>{t('cli.alurKaskade')}</span>
                           <span className="text-text-primary font-medium">Auto-Failover</span>
                         </div>
                         <div className="flex items-center gap-1.5 overflow-x-auto py-0.5">
@@ -340,7 +344,7 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
                           </span>
                           <span className="text-text-muted">➔</span>
                           <span className="px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 whitespace-nowrap">
-                            {config.target || 'Combo terpilih'}
+                            {config.target || t('cli.comboTerpilih')}
                           </span>
                         </div>
                       </div>
@@ -348,8 +352,8 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
                   ) : (
                     <div className="p-2.5 rounded bg-amber-500/10 border border-amber-500/20 text-[11px] text-amber-400">
                       {rulesGagal
-                        ? 'Daftar aturan perutean gagal dimuat — combo belum dapat dipastikan kosong.'
-                        : 'Belum ada aturan combo bertingkat.'}
+                        ? t('cli.daftarAturanComboGagal')
+                        : t('cli.belumAdaAturanCombo')}
                     </div>
                   ))}
               </div>
@@ -359,14 +363,14 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
                 <div className="flex items-center justify-between mb-1">
                   <label htmlFor={`cli-apikey-${tool.id}`} className="text-[11px] font-medium text-text-muted flex items-center gap-1">
                     <Key className="w-3 h-3 text-accent-text" />
-                    Kunci API Khusus:
+                    {t('cli.kunciApiKhusus')}
                   </label>
                   {config.apiKey ? (
-                    <span className="text-[11px] text-accent-text font-mono font-medium">Kustom</span>
+                    <span className="text-[11px] text-accent-text font-mono font-medium">{t('cli.kustom')}</span>
                   ) : userApiKey ? (
-                    <span className="text-[11px] text-emerald-400 font-mono">Memakai Global</span>
+                    <span className="text-[11px] text-emerald-400 font-mono">{t('cli.memakaiGlobal')}</span>
                   ) : (
-                    <span className="text-[11px] text-text-muted font-mono">Opsional</span>
+                    <span className="text-[11px] text-text-muted font-mono">{t('cli.opsional')}</span>
                   )}
                 </div>
                 <div className="relative">
@@ -376,8 +380,10 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
                     autoComplete="off"
                     placeholder={
                       userApiKey
-                        ? 'Memakai kunci global'
-                        : `Isi ${tool.env_var_api_key || 'Kunci API'}…`
+                        ? t('cli.memakaiKunciGlobal')
+                        : t('cli.isiKunciPlaceholder', {
+                            variabel: tool.env_var_api_key || t('cli.kunciApiPlaceholder'),
+                          })
                     }
                     value={config.apiKey}
                     onChange={(e) => onApiKeyChange(tool.id, e.target.value)}
@@ -388,8 +394,8 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
                     onClick={() => setShowKey(!showKey)}
                     aria-pressed={showKey}
                     className="absolute right-[1px] top-1/2 -translate-y-1/2 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7 inline-flex items-center justify-center text-text-muted hover:text-white cursor-pointer"
-                    title={showKey ? 'Sembunyikan' : 'Tampilkan'}
-                    aria-label={showKey ? "Sembunyikan kunci API" : "Tampilkan kunci API"}
+                    title={showKey ? t('cli.sembunyikan') : t('cli.tampilkan')}
+                    aria-label={showKey ? t('cli.sembunyikanKunciApi') : t('cli.tampilkanKunciApi')}
                   >
                     {showKey ? (
                       <EyeOff className="w-3.5 h-3.5" aria-hidden="true" />
@@ -417,8 +423,8 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
                 kini berjudul tetap, isi pesan dari pemanggil tidak
                 berubah. */}
             <span>
-              <span className="font-semibold">Konfigurasi CLI Disimpan.</span>{' '}
-              {successMsg}
+              <span className="font-semibold">{t('cli.konfigurasiCliDisimpan')}</span>{' '}
+              {t(successMsg.kunci, successMsg.nilai)}
             </span>
           </div>
         )}
@@ -426,7 +432,7 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
         {warningMsg && (
           <div role="status" aria-live="polite" className="p-2 rounded bg-amber-500/10 border border-amber-500/30 text-[11px] font-mono text-amber-300 flex items-center gap-1.5">
             <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0" />
-            <span>{warningMsg}</span>
+            <span>{t(warningMsg.kunci, warningMsg.nilai)}</span>
           </div>
         )}
 
@@ -456,7 +462,7 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
                   lain yang menggema pesannya, jadi span membawa title ==
                   pesan penuh (pola B-890); saat testing title kosong. */}
               <span className="truncate" title={diag.testing ? undefined : diag.message}>
-                {diag.testing ? 'Menguji sambungan inferensi…' : diag.message}
+                {diag.testing ? t('cli.mengujiSambunganInferensi') : diag.message}
               </span>
             </div>
             {diag.latency !== undefined && !diag.testing && (
@@ -482,18 +488,18 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
             title={
               terapkanTerkunci
                 ? config.mode === 'model_only'
-                  ? 'Daftar model gagal dimuat — terapkan dibekukan sampai daftar model terukur lagi'
-                  : 'Daftar aturan perutean gagal dimuat — terapkan dibekukan sampai daftar aturan terukur lagi'
-                : 'Simpan preferensi dan sinkronkan langsung ke berkas konfigurasi host'
+                  ? t('cli.terapkanTerkunciModel')
+                  : t('cli.terapkanTerkunciAturan')
+                : t('cli.terapkanTitle')
             }
           >
             {isApplying ? (
               <>
                 <RefreshCw className="w-3 h-3 animate-spin mr-1.5" />
-                Menerapkan…
+                {t('cli.menerapkan')}
               </>
             ) : (
-              'Terapkan ke CLI'
+              t('cli.terapkanKeCli')
             )}
           </Button>
 
@@ -502,8 +508,8 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
             type="button"
             onClick={() => onTestConnection(tool)}
             disabled={diag?.testing}
-            title="Uji sambungan inferensi nyata (token uji) ke endpoint Route-X"
-            aria-label={`Uji sambungan ${tool.name}`}
+            title={t('cli.ujiSambunganTitle')}
+            aria-label={t('cli.ujiSambunganAria', { nama: tool.name })}
             className="min-h-[44px] sm:min-h-[36px] px-2.5 rounded-inner bg-bg-surface-2 hover:bg-bg-surface-3 border border-border text-xs text-text-secondary hover:text-white transition-all flex items-center gap-1 font-mono cursor-pointer"
           >
             {diag?.testing ? (
@@ -511,7 +517,7 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
             ) : (
               <>
                 <Activity className="w-3.5 h-3.5 text-accent-text" aria-hidden="true" />
-                <span className="text-[11px]">Uji</span>
+                <span className="text-[11px]">{t('cli.uji')}</span>
               </>
             )}
           </button>
@@ -523,19 +529,19 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
             variant="secondary"
             size="sm"
             className="min-h-[44px] sm:min-h-[36px] min-w-[44px] sm:min-w-0 px-2.5 text-xs gap-1 font-mono text-text-primary cursor-pointer"
-            title="Salin variabel lingkungan terminal lengkap"
-            aria-label={copiedKey === `snippet-${tool.id}` ? `Variabel lingkungan ${tool.name} tersalin` : `Salin variabel lingkungan ${tool.name}`}
+            title={t('cli.salinVariabelTitle')}
+            aria-label={copiedKey === `snippet-${tool.id}` ? t('cli.variabelTersalinAria', { nama: tool.name }) : t('cli.salinVariabelAria', { nama: tool.name })}
             onClick={() => onCopy(completeSnippet, `snippet-${tool.id}`)}
           >
             {copiedKey === `snippet-${tool.id}` ? (
               <>
                 <Check className="w-3.5 h-3.5 text-accent-text" />
-                <span className="hidden sm:inline">Tersalin</span>
+                <span className="hidden sm:inline">{t('cli.tersalin')}</span>
               </>
             ) : (
               <>
                 <Copy className="w-3.5 h-3.5 text-text-muted" />
-                <span className="hidden sm:inline">Salin</span>
+                <span className="hidden sm:inline">{t('cli.salin')}</span>
               </>
             )}
           </Button>

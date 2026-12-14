@@ -131,16 +131,23 @@ describe('CLIToolCard — live region umpan-balik apply & diagnostik (B-969)', (
     );
 
   it('pesan sukses apply berada di live region sopan', () => {
-    renderDengan({ successMsg: 'Konfigurasi diterapkan ke Claude Code' });
+    // PR-I5: successMsg adalah deskriptor kunci kamus; kunci nyata
+    // yang dipasang CLIIntegrations sesudah apply terverifikasi.
+    renderDengan({ successMsg: { kunci: 'cli.konfigurasiTersimpanTerverifikasi' } });
     const cocok = screen
       .getAllByRole('status')
-      .find((el) => el.textContent?.includes('Konfigurasi diterapkan'));
+      .find((el) => el.textContent?.includes('Konfigurasi berhasil disimpan dan terverifikasi'));
     expect(cocok).toBeDefined();
     expect(cocok).toHaveAttribute('aria-live', 'polite');
   });
 
   it('pesan peringatan apply berada di live region sopan', () => {
-    renderDengan({ warningMsg: 'Verifikasi sesudah apply tidak cocok' });
+    renderDengan({
+      warningMsg: {
+        kunci: 'cli.konfigurasiBelumTerverifikasi',
+        nilai: { pesan: 'Verifikasi sesudah apply tidak cocok' },
+      },
+    });
     const cocok = screen
       .getAllByRole('status')
       .find((el) => el.textContent?.includes('Verifikasi sesudah apply'));

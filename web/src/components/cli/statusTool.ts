@@ -1,4 +1,5 @@
 import type { CLITool } from '../../types';
+import { t } from '../../lib/bahasa/inti';
 
 // Status konfigurasi tool CLI (Fase 2 R4), diturunkan dari data pindaian
 // backend apa adanya. Backend menandai konfigurasi yang dikelola Route-X
@@ -37,18 +38,18 @@ export function verifikasiHasilApply(
   targetDiminta: string,
 ): HasilVerifikasiApply {
   if (!hasilScan) {
-    return { ok: false, pesan: 'tool tidak ditemukan pada pindaian ulang' };
+    return { ok: false, pesan: t('cli.verifikasiToolTidakDitemukan') };
   }
   if (!hasilScan.updated_at) {
     return {
       ok: false,
-      pesan: 'konfigurasi tidak tercatat di Route-X sesudah diterapkan',
+      pesan: t('cli.verifikasiTidakTercatat'),
     };
   }
   if (hasilScan.active_mode !== modeDiminta || hasilScan.active_target !== targetDiminta) {
     return {
       ok: false,
-      pesan: `hasil pindai ulang berbeda dari yang diterapkan — mode aktif "${hasilScan.active_mode}", target aktif "${hasilScan.active_target}"`,
+      pesan: t('cli.verifikasiBerbeda', { mode: hasilScan.active_mode, target: hasilScan.active_target }),
     };
   }
   return { ok: true };

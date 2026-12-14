@@ -110,9 +110,9 @@ describe('B-1084: satu mode = satu label kanonis', () => {
     const src = baca('components/cli/CLIToolCard.tsx');
     expect(src).not.toContain("model_only: 'Model Langsung'");
     expect(src).not.toContain("combo: 'Kaskade Combo'");
-    expect(src).toContain("model_only: 'Model Saja'");
-    expect(src).toContain("combo: 'Failover & Kaskade Combo'");
-    expect(src).toContain("routing: 'Perutean Cerdas'");
+    expect(src).toContain("model_only: t('cli.modeModelSaja')"); expect(kamusId['cli.modeModelSaja']).toBe('Model Saja');
+    expect(src).toContain("combo: t('cli.modeCombo')"); expect(kamusId['cli.modeCombo']).toBe('Failover & Kaskade Combo');
+    expect(src).toContain("routing: t('cli.modePeruteanCerdas')"); expect(kamusId['cli.modePeruteanCerdas']).toBe('Perutean Cerdas');
   });
 
   it('types.ts: badge/drawer sudah kanonis — "Model Saja" + "Failover & Kaskade Combo"', () => {
@@ -160,7 +160,7 @@ describe('B-1086: "Tier 2 (Flagship)" + "model flagship" menjadi "Unggulan"', ()
     expect(src).not.toContain('Tier 2 (Flagship)');
     expect(src).not.toContain('Tier 2 (Unggulan)');
     expect(src).not.toContain('Tier 1 (Cepat)');
-    expect(src).toContain("config.target || 'Combo terpilih'");
+    expect(src).toContain("config.target || t('cli.comboTerpilih')"); expect(kamusId['cli.comboTerpilih']).toBe('Combo terpilih');
   });
 
   it('QuickStartGuide: kedua "model flagship" hilang, "model unggulan" tampil', () => {
@@ -184,7 +184,7 @@ describe('B-1087: "Alur Cascade:" menjadi "Alur Kaskade:" ("Auto-Failover" tetap
   it('sumber: label berubah, glos "Auto-Failover" di sampingnya tetap', () => {
     const src = baca('components/cli/CLIToolCard.tsx');
     expect(src).not.toContain('<span>Alur Cascade:</span>');
-    expect(src).toContain('<span>Alur Kaskade:</span>');
+    expect(src).toContain("<span>{t('cli.alurKaskade')}</span>"); expect(kamusId['cli.alurKaskade']).toBe('Alur Kaskade:');
     expect(src).toContain('>Auto-Failover<');
   });
 
@@ -201,7 +201,9 @@ describe('B-1088: deskripsi fallback combo berbahasa Indonesia + terrender di op
   it('sumber: fallback Inggris hilang, "Aturan Kaskade Combo Cerdas" tampil', () => {
     const src = baca('components/cli/types.ts');
     expect(src).not.toContain("'Smart Tiered Cascade Rule'");
-    expect(src).toContain("let description = 'Aturan Kaskade Combo Cerdas';");
+    // PR-I5: fallback kini kunci kamus; nilai id identik.
+    expect(src).toContain("let description = t('cli.deskripsiComboKaskade');");
+    expect(kamusId['cli.deskripsiComboKaskade']).toBe('Aturan Kaskade Combo Cerdas');
   });
 
   it('unit: aturan combo tanpa pipeline/model/deskripsi memakai fallback Indonesia', () => {

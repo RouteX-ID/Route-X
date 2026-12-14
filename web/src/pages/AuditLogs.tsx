@@ -14,6 +14,8 @@ import { formatTanggalWaktu } from '../lib/formatWaktu';
 import { labelPeran, labelAksiAudit, labelSumberDayaAudit } from '../lib/labelStatus';
 import { Drawer } from '../components/common/Drawer';
 import { RefreshCw, ScrollText, Search } from 'lucide-react';
+import { useBahasa } from '../lib/bahasa/BahasaProvider';
+import type { KunciBahasa } from '../lib/bahasa/kamus-id';
 
 // Halaman Log Audit (B-108): endpoint GET /api/admin/system/audit-logs dan
 // klien `api.system.auditLogs` sudah lama ada, tetapi tidak ada UI yang
@@ -26,11 +28,11 @@ import { RefreshCw, ScrollText, Search } from 'lucide-react';
 
 type JendelaAudit = '24h' | '7d' | '30d' | 'semua';
 
-const PILIHAN_JENDELA: Array<{ nilai: JendelaAudit; label: string }> = [
-  { nilai: '24h', label: '24 Jam' },
-  { nilai: '7d', label: '7 Hari' },
-  { nilai: '30d', label: '30 Hari' },
-  { nilai: 'semua', label: 'Semua Waktu' },
+const PILIHAN_JENDELA: Array<{ nilai: JendelaAudit; labelKunci: KunciBahasa }> = [
+  { nilai: '24h', labelKunci: 'audit.jendela24Jam' },
+  { nilai: '7d', labelKunci: 'audit.jendela7Hari' },
+  { nilai: '30d', labelKunci: 'audit.jendela30Hari' },
+  { nilai: 'semua', labelKunci: 'audit.jendelaSemuaWaktu' },
 ];
 
 // Awal rentang untuk pilihan "Semua Waktu": dikirim sebagai from eksplisit
@@ -42,10 +44,10 @@ const AWAL_SEMUA_WAKTU = '1970-01-01T00:00:00Z';
 // (lib/formatWaktu) — sebelumnya locale bawaan peramban (en-US).
 const formatWaktu = formatTanggalWaktu;
 
-const labelAktor = (e: AuditLogEntry): string =>
-  e.actor_email || e.actor_user_id || 'Sistem / tidak tercatat';
-
 export const AuditLogs: React.FC = () => {
+  const { t, tJamak } = useBahasa();
+  const labelAktor = (e: AuditLogEntry): string =>
+    e.actor_email || e.actor_user_id || t('audit.aktorSistem');
   const [entries, setEntries] = useState<AuditLogEntry[]>([]);
   const [nextCursor, setNextCursor] = useState<string | undefined>();
   const [jendela, setJendela] = useState<JendelaAudit>('24h');
@@ -71,7 +73,7 @@ export const AuditLogs: React.FC = () => {
   });
   const [isLoading, setIsLoading] = useState(true);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<{ galat: unknown } | null>(null);
   const [selected, setSelected] = useState<AuditLogEntry | null>(null);
 
   // Penjaga race daftar: abaikan respons basi bila filter sudah berganti.
@@ -109,7 +111,7 @@ export const AuditLogs: React.FC = () => {
       setLoadError(null);
     } catch (err: unknown) {
       if (listReqRef.current !== reqId) return;
-      setLoadError(getErrorMessage(err, 'Gagal memuat log audit.'));
+      setLoadError({ galat: err });
     } finally {
       if (listReqRef.current === reqId) {
         setIsLoading(false);
@@ -138,7 +140,7 @@ export const AuditLogs: React.FC = () => {
   return (
     <div className="space-y-6">
       <PageHeader
-        description="Jejak aksi administratif pada panel ini: siapa melakukan apa, pada sumber daya mana, dan kapan. Data dibaca dari endpoint audit yang sama yang dicatat setiap mutasi admin."
+        description={t('audit.deskripsi')}
         actions={
           <Button
             variant="secondary"
@@ -148,7 +150,7 @@ export const AuditLogs: React.FC = () => {
             isLoading={isLoading}
             icon={<RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />}
           >
-            Segarkan
+            {t('umum.segarkan')}
           </Button>
         }
       />
@@ -157,7 +159,7 @@ export const AuditLogs: React.FC = () => {
       <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
         <div
           role="group"
-          aria-label="Pilih rentang waktu log audit"
+          aria-label={t('audit.pilihRentangAria')}
           className="flex items-center gap-2 overflow-x-auto max-w-full bg-bg-surface-2/50 p-0.5 rounded-md border border-border/60 text-[11px] font-mono scrollbar-none self-start"
         >
           {PILIHAN_JENDELA.map((p) => (
@@ -172,7 +174,7 @@ export const AuditLogs: React.FC = () => {
                   : 'text-text-secondary hover:text-white'
               }`}
             >
-              {p.label}
+              {t(p.labelKunci)}
             </button>
           ))}
         </div>
@@ -185,32 +187,32 @@ export const AuditLogs: React.FC = () => {
           }}
         >
           <label className="flex-1">
-            <span className="sr-only">Filter aksi (kecocokan persis)</span>
+            <span className="sr-only">{t('audit.filterAksi')}</span>
             <input
               type="text"
               value={aksi}
               onChange={(e) => setAksi(e.target.value)}
-              placeholder="Contoh: provider.create"
+              placeholder={t('audit.contohAksi')}
               className="input-ringkas min-h-[34px] w-full bg-bg-surface-1 border border-border rounded-md px-3 py-1.5 sm:py-2 text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
             />
           </label>
           <label className="flex-1">
-            <span className="sr-only">Filter jenis sumber daya (kecocokan persis)</span>
+            <span className="sr-only">{t('audit.filterSumberDaya')}</span>
             <input
               type="text"
               value={jenisSumberDaya}
               onChange={(e) => setJenisSumberDaya(e.target.value)}
-              placeholder="Contoh: provider"
+              placeholder={t('audit.contohSumberDaya')}
               className="input-ringkas min-h-[34px] w-full bg-bg-surface-1 border border-border rounded-md px-3 py-1.5 sm:py-2 text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
             />
           </label>
           <label className="flex-1">
-            <span className="sr-only">Filter aktor (ID pengguna, kecocokan persis)</span>
+            <span className="sr-only">{t('audit.filterAktor')}</span>
             <input
               type="text"
               value={aktor}
               onChange={(e) => setAktor(e.target.value)}
-              placeholder="UUID pengguna"
+              placeholder={t('audit.placeholderUuid')}
               className="input-ringkas min-h-[34px] w-full bg-bg-surface-1 border border-border rounded-md px-3 py-1.5 sm:py-2 text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
             />
           </label>
@@ -221,7 +223,7 @@ export const AuditLogs: React.FC = () => {
             icon={<Search className="w-3.5 h-3.5" aria-hidden="true" />}
             className="min-h-[44px] sm:min-h-[36px]"
           >
-            Terapkan Filter
+            {t('audit.terapkanFilter')}
           </Button>
         </form>
       </div>
@@ -230,7 +232,7 @@ export const AuditLogs: React.FC = () => {
           terakhir; daftar lama TIDAK di-unmount saat muat-ulang
           gagal (samakan Requests). */}
       {loadError && (
-        <QueryError message={loadError} onRetry={() => void loadEntries()} />
+        <QueryError message={getErrorMessage(loadError.galat, t('audit.gagalMemuat'))} onRetry={() => void loadEntries()} />
       )}
       {loadError != null && entries.length > 0 && <PenandaDataTerakhir />}
 
@@ -240,8 +242,8 @@ export const AuditLogs: React.FC = () => {
           region agar tidak bising. */}
       <span role="status" aria-live="polite" className="sr-only">
         {isLoading
-          ? 'Memuat hasil filter log audit…'
-          : `${entries.length} catatan audit ditampilkan.`}
+          ? t('audit.memuatHasil')
+          : tJamak('audit.ditampilkanSatu', 'audit.ditampilkanLain', entries.length)}
       </span>
 
       {entries.length > 0 ? (
@@ -253,10 +255,10 @@ export const AuditLogs: React.FC = () => {
           <DataTableShell testId="tabel-log-audit" className="hidden sm:block">
             <thead>
               <tr className="border-b border-border/60">
-                <th scope="col" className={kelasSelKepala}>Waktu</th>
-                <th scope="col" className={kelasSelKepala}>Aktor</th>
-                <th scope="col" className={kelasSelKepala}>Aksi</th>
-                <th scope="col" className={kelasSelKepala}>Sumber Daya</th>
+                <th scope="col" className={kelasSelKepala}>{t('audit.kolomWaktu')}</th>
+                <th scope="col" className={kelasSelKepala}>{t('audit.kolomAktor')}</th>
+                <th scope="col" className={kelasSelKepala}>{t('audit.kolomAksi')}</th>
+                <th scope="col" className={kelasSelKepala}>{t('audit.kolomSumberDaya')}</th>
                 <th scope="col" className={kelasSelKepala}>IP</th>
               </tr>
             </thead>
@@ -283,7 +285,7 @@ export const AuditLogs: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setSelected(e)}
-                      aria-label={`Lihat detail catatan audit ${e.action}`}
+                      aria-label={t('audit.lihatDetailAria', { aksi: e.action })}
                       className="text-text-primary hover:text-accent-text hover:underline underline-offset-2 cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent rounded text-left min-h-[28px] min-w-[28px] inline-flex items-center"
                     >
                       {labelAksiAudit(e.action)}
@@ -330,7 +332,7 @@ export const AuditLogs: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setSelected(e)}
-                    aria-label={`Lihat detail catatan audit ${e.action}`}
+                    aria-label={t('audit.lihatDetailAria', { aksi: e.action })}
                     className="py-1.5 -my-3 min-h-[44px] min-w-[44px] inline-flex items-center text-xs font-semibold text-text-primary hover:text-accent-text hover:underline underline-offset-2 cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent rounded text-left"
                   >
                     {/* B-1667: elipsis wajib pada span anak — text-overflow
@@ -369,14 +371,14 @@ export const AuditLogs: React.FC = () => {
                 }
                 isLoading={isLoadingMore}
               >
-                Muat Lebih Banyak…
+                {t('audit.muatLebihBanyak')}
               </Button>
             </div>
           )}
         </div>
       ) : isLoading ? (
         // W3-13/B06: skeleton baris tabel, bukan teks polos.
-        <div className="animate-pulse divide-y divide-border/60" role="status" aria-label="Memuat log audit">
+        <div className="animate-pulse divide-y divide-border/60" role="status" aria-label={t('audit.memuatLogAria')}>
           {[...Array(4)].map((_, i) => (
             <div key={i} className="flex items-center gap-4 py-3">
               <Skeleton className="h-3.5 w-24 shrink-0" />
@@ -390,16 +392,16 @@ export const AuditLogs: React.FC = () => {
         <div className="py-12 px-4 text-center space-y-3">
           <ScrollText className="w-8 h-8 mx-auto text-text-muted/40" aria-hidden="true" />
           {/* B-865: judul blok keadaan = h3, sejajar judul keadaan Egress. */}
-          <h3 className="text-sm font-semibold text-text-primary">Catatan audit belum dapat dimuat</h3>
+          <h3 className="text-sm font-semibold text-text-primary">{t('audit.belumDapatDimuatJudul')}</h3>
           <p className="text-xs text-text-muted max-w-sm mx-auto">
-            Daftar catatan audit belum terukur karena muatan gagal. Gunakan tombol coba lagi di pesan galat di atas.
+            {t('audit.belumTerukur')}
           </p>
         </div>
       ) : (
         <EmptyState
           icon={<ScrollText className="w-5 h-5" aria-hidden="true" />}
-          title="Belum ada catatan audit"
-          description="Tidak ada catatan audit pada rentang dan filter ini. Coba rentang waktu yang lebih panjang atau longgarkan filter."
+          title={t('audit.belumAdaJudul')}
+          description={t('audit.belumAdaDeskripsi')}
         />
       )}
 
@@ -407,14 +409,14 @@ export const AuditLogs: React.FC = () => {
       <Drawer
         isOpen={selected !== null}
         onClose={() => setSelected(null)}
-        title="Detail Catatan Audit"
+        title={t('audit.detailJudul')}
         subtitle={selected ? formatWaktu(selected.occurred_at) : undefined}
         lebar="standar"
       >
         {selected && (
           <dl className="space-y-3 text-xs">
             <div>
-              <dt className="text-text-muted font-mono text-[11px] uppercase tracking-wide">Aksi</dt>
+              <dt className="text-text-muted font-mono text-[11px] uppercase tracking-wide">{t('audit.kolomAksi')}</dt>
               <dd className="mt-0.5 text-text-primary break-all">
                 {labelAksiAudit(selected.action)}
                 {labelAksiAudit(selected.action) !== selected.action && (
@@ -423,14 +425,14 @@ export const AuditLogs: React.FC = () => {
               </dd>
             </div>
             <div>
-              <dt className="text-text-muted font-mono text-[11px] uppercase tracking-wide">Aktor</dt>
+              <dt className="text-text-muted font-mono text-[11px] uppercase tracking-wide">{t('audit.kolomAktor')}</dt>
               <dd className="mt-0.5 text-text-primary break-all">
                 {labelAktor(selected)}
                 {selected.actor_role ? ` · ${labelPeran(selected.actor_role)}` : ''}
               </dd>
             </div>
             <div>
-              <dt className="text-text-muted font-mono text-[11px] uppercase tracking-wide">Sumber Daya</dt>
+              <dt className="text-text-muted font-mono text-[11px] uppercase tracking-wide">{t('audit.kolomSumberDaya')}</dt>
               <dd className="mt-0.5 text-text-primary break-all">
                 {labelSumberDayaAudit(selected.resource_type)}
                 {labelSumberDayaAudit(selected.resource_type) !== selected.resource_type && (
@@ -441,25 +443,25 @@ export const AuditLogs: React.FC = () => {
             </div>
             {selected.ip && (
               <div>
-                <dt className="text-text-muted font-mono text-[11px] uppercase tracking-wide">Alamat IP</dt>
+                <dt className="text-text-muted font-mono text-[11px] uppercase tracking-wide">{t('audit.alamatIp')}</dt>
                 <dd className="mt-0.5 font-mono text-text-primary">{selected.ip}</dd>
               </div>
             )}
             {selected.request_id && (
               <div>
-                <dt className="text-text-muted font-mono text-[11px] uppercase tracking-wide">ID Permintaan</dt>
+                <dt className="text-text-muted font-mono text-[11px] uppercase tracking-wide">{t('audit.idPermintaan')}</dt>
                 <dd className="mt-0.5 font-mono text-text-primary break-all">{selected.request_id}</dd>
               </div>
             )}
             {selected.user_agent && (
               <div>
-                <dt className="text-text-muted font-mono text-[11px] uppercase tracking-wide">Agen Pengguna</dt>
+                <dt className="text-text-muted font-mono text-[11px] uppercase tracking-wide">{t('audit.agenPengguna')}</dt>
                 <dd className="mt-0.5 text-text-secondary break-all">{selected.user_agent}</dd>
               </div>
             )}
             {selected.metadata && Object.keys(selected.metadata).length > 0 && (
               <div>
-                <dt className="text-text-muted font-mono text-[11px] uppercase tracking-wide">Metadata</dt>
+                <dt className="text-text-muted font-mono text-[11px] uppercase tracking-wide">{t('audit.metadata')}</dt>
                 <dd className="mt-0.5">
                   <pre className="bg-bg-surface-2/60 border border-border/60 rounded-md p-3 font-mono text-[11px] text-text-secondary overflow-x-auto whitespace-pre-wrap break-all">
                     {JSON.stringify(selected.metadata, null, 2)}

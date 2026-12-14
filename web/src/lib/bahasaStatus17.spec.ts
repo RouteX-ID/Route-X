@@ -194,7 +194,9 @@ describe('sensus permukaan B-988..B-996', () => {
     // 'Berhasil', tidak pernah 'Success'.
     expect(src).toContain('teksIsiDetailPengiriman');
     expect(src).toContain("case 'delivered':");
-    expect(src).toContain("return 'Berhasil';");
+    // PR-I5: teks sukses kini kunci kamus; nilai id identik.
+    expect(src).toContain("return t('webhook.pengirimanBerhasil');");
+    expect(kamusId['webhook.pengirimanBerhasil']).toBe('Berhasil');
     expect(src).not.toContain("'Success'");
     expect(src).not.toContain("|| 'Berhasil'");
   });

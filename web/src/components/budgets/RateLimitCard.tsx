@@ -6,6 +6,7 @@ import { Gauge, Trash2, Shield } from 'lucide-react';
 import type { RateLimitCardProps } from './types';
 import { getScopeTypeLabel } from './utils';
 import { formatAngka } from '../../lib/formatToken';
+import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 
 export const RateLimitCard: React.FC<RateLimitCardProps> = ({
   limit,
@@ -14,6 +15,7 @@ export const RateLimitCard: React.FC<RateLimitCardProps> = ({
   hapusTerkunci = false,
   isDeleting = false,
 }) => {
+  const { t } = useBahasa();
   const rpm = limit.requests_per_minute ?? 0;
   const tpm = limit.tokens_per_minute ?? 0;
   const rps = limit.requests_per_second ?? 0;
@@ -50,22 +52,22 @@ export const RateLimitCard: React.FC<RateLimitCardProps> = ({
           {/* W2-03: lencana mengikuti limit.enabled — aturan
               nonaktif tidak boleh tampil berstatus aktif. */}
           {limit.enabled ? (
-            <Badge variant="info">Aktif</Badge>
+            <Badge variant="info">{t('umum.statusAktif')}</Badge>
           ) : (
-            <Badge variant="neutral">Nonaktif</Badge>
+            <Badge variant="neutral">{t('umum.statusNonaktif')}</Badge>
           )}
         </div>
 
         {/* 3 Metrik Batas Laju */}
         <div className="mt-5 grid grid-cols-3 gap-2 p-3 bg-bg-surface-2 rounded-lg border border-border/50 text-center">
           <div>
-            <span className="block text-[11px] text-text-muted uppercase">Permintaan / Mnt</span>
+            <span className="block text-[11px] text-text-muted uppercase">{t('anggaran.permintaanPerMenitSingkat')}</span>
             <span className="font-mono text-sm font-bold text-text-primary mt-0.5 block">
               {rpm > 0 ? formatAngka(rpm) : '∞'}
             </span>
           </div>
           <div>
-            <span className="block text-[11px] text-text-muted uppercase">Tok / Mnt</span>
+            <span className="block text-[11px] text-text-muted uppercase">{t('anggaran.tokenPerMenitSingkat')}</span>
             {/* Polesan Q-03+Q-04: nilai TOK/MNT dulu biru aksen +
                 berformat en-US ("100,000") — kini sewarna nilai
                 tetangganya dan berformat id-ID ("100.000"). */}
@@ -74,9 +76,9 @@ export const RateLimitCard: React.FC<RateLimitCardProps> = ({
             </span>
           </div>
           <div>
-            <span className="block text-[11px] text-text-muted uppercase">Burst / Dtk</span>
+            <span className="block text-[11px] text-text-muted uppercase">{t('anggaran.burstPerDetikSingkat')}</span>
             <span className="font-mono text-sm font-bold text-text-primary mt-0.5 block">
-              {rps > 0 ? `${rps}/dtk` : '∞'}
+              {rps > 0 ? t('anggaran.burstPerDetikNilai', { nilai: rps }) : '∞'}
             </span>
           </div>
         </div>
@@ -89,22 +91,22 @@ export const RateLimitCard: React.FC<RateLimitCardProps> = ({
         {limit.enabled ? (
           <div className="flex items-center gap-1.5 text-[11px] text-text-muted font-mono">
             <Shield className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
-            <span>Pelindung Token Aktif</span>
+            <span>{t('anggaran.pelindungTokenAktif')}</span>
           </div>
         ) : (
           <div className="flex items-center gap-1.5 text-[11px] text-text-muted font-mono">
             <Shield className="w-3.5 h-3.5 text-text-muted" aria-hidden="true" />
-            <span>Pelindung Token Nonaktif</span>
+            <span>{t('anggaran.pelindungTokenNonaktif')}</span>
           </div>
         )}
-        <Tooltip content="Hapus Aturan Batas Laju" position="left">
+        <Tooltip content={t('anggaran.hapusAturanBatas')} position="left">
           <button
             type="button"
             onClick={() => void onDelete(limit.id)}
             disabled={hapusTerkunci || isDeleting}
             aria-busy={isDeleting}
             className="min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] flex items-center justify-center rounded-md text-text-muted hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-            aria-label="Hapus batas"
+            aria-label={t('anggaran.hapusBatasAria')}
           >
             <Trash2 className="w-4 h-4" aria-hidden="true" />
           </button>

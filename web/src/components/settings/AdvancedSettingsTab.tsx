@@ -16,6 +16,7 @@ import type { AdvancedSettingsTabProps } from './types';
 import { isReservedSetting, labelSettingDikenal, tabTujuanSetting } from './utils';
 import { keadaanMuat } from '../../lib/keadaanMuat';
 import { localeAktif } from '../../lib/bahasa/inti';
+import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 
 export const AdvancedSettingsTab: React.FC<AdvancedSettingsTabProps> = ({
   settings,
@@ -33,6 +34,7 @@ export const AdvancedSettingsTab: React.FC<AdvancedSettingsTabProps> = ({
   onDeleteSetting,
   onNavigateTab,
 }) => {
+  const { t } = useBahasa();
   // B-716 (Fase 36): keadaan basi tab ini — muat ulang gagal
   // sementara baris lama tampil (penanda data terakhir di
   // bawah). Simpan/Hapus per baris dibekukan: nilainya dari
@@ -59,10 +61,10 @@ export const AdvancedSettingsTab: React.FC<AdvancedSettingsTabProps> = ({
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-sm sm:text-base font-bold text-text-primary tracking-tight">
-                Parameter Runtime
+                {t('pengaturan.parameterRuntime')}
               </h2>
               <span className="inline-flex items-center text-[11px] font-semibold text-accent-text bg-accent/10 px-2 py-0.5 rounded-full border border-accent/20 whitespace-nowrap">
-                Catatan Operator
+                {t('pengaturan.catatanOperator')}
               </span>
             </div>
           </div>
@@ -74,10 +76,10 @@ export const AdvancedSettingsTab: React.FC<AdvancedSettingsTabProps> = ({
             onClick={onRefresh}
             isLoading={isLoading}
             icon={<RefreshCw className="w-3.5 h-3.5" />}
-            title="Segarkan Parameter Runtime"
+            title={t('pengaturan.segarkanParameterRuntime')}
             className="flex-1 sm:flex-initial justify-center"
           >
-            Segarkan
+            {t('umum.segarkan')}
           </Button>
           {/* B-1667 (pola B-1665): CTA kepala hanya tampil saat daftar
               terisi atau gagal muat — keadaan kosong membawa CTA-nya
@@ -91,7 +93,7 @@ export const AdvancedSettingsTab: React.FC<AdvancedSettingsTabProps> = ({
               icon={<Plus className="w-3.5 h-3.5" />}
               className="flex-1 sm:flex-initial justify-center"
             >
-              Tambah Parameter
+              {t('pengaturan.tambahParameter')}
             </Button>
           )}
         </div>
@@ -109,12 +111,12 @@ export const AdvancedSettingsTab: React.FC<AdvancedSettingsTabProps> = ({
         <PenandaDataTerakhir
           pesan={
             dimuatPada != null
-              ? `Data di bawah adalah data terakhir yang berhasil dimuat pada ${new Date(
-                  dimuatPada,
-                ).toLocaleString(localeAktif(), {
-                  dateStyle: 'medium',
-                  timeStyle: 'medium',
-                })}, bukan keadaan terukur saat ini.`
+              ? t('pengaturan.penandaTerakhirPada', {
+                  waktu: new Date(dimuatPada).toLocaleString(localeAktif(), {
+                    dateStyle: 'medium',
+                    timeStyle: 'medium',
+                  }),
+                })
               : undefined
           }
         />
@@ -135,12 +137,11 @@ export const AdvancedSettingsTab: React.FC<AdvancedSettingsTabProps> = ({
           keadaan kosong kalimat lama merujuk seksi yang tidak
           tampil. */}
       <p className="text-xs text-text-muted leading-relaxed">
-        Parameter kustom adalah catatan nilai bebas milik operator dan{' '}
-        <span className="text-text-secondary font-medium">tidak diterapkan oleh sistem</span>{' '}
-        — mengubahnya tidak mengubah perilaku gateway. Perilaku hanya berubah lewat setelan
-        terkelola subsistem (tab Domain, tab Performa &amp; Cache, dan halaman terkait)
+        {t('pengaturan.parameterKustomAwal')}
+        <span className="text-text-secondary font-medium">{t('pengaturan.tidakDiterapkanSistem')}</span>
+        {t('pengaturan.parameterKustomTengah')}
         {managedSettings.length > 0
-          ? ' yang tampil terkunci di bagian Setelan Terkelola di bawah.'
+          ? t('pengaturan.parameterKustomAkhirTerkelola')
           : '.'}
       </p>
 
@@ -148,12 +149,12 @@ export const AdvancedSettingsTab: React.FC<AdvancedSettingsTabProps> = ({
       {keadaanCustom !== 'ada' ? (
         keadaanCustom === 'memuat' ? (
           <div className="py-8 text-center">
-            <p className="text-xs text-text-muted">Memuat parameter runtime…</p>
+            <p className="text-xs text-text-muted">{t('pengaturan.memuatParameterRuntime')}</p>
           </div>
         ) : keadaanCustom === 'gagal' ? (
           // B-411: muatan gagal — kosong berarti belum terukur.
           <div className="py-8 text-center">
-            <p className="text-xs text-text-muted">Parameter runtime belum dapat dimuat.</p>
+            <p className="text-xs text-text-muted">{t('pengaturan.parameterBelumDimuat')}</p>
           </div>
         ) : (
           <div className="py-8 text-center">
@@ -161,9 +162,9 @@ export const AdvancedSettingsTab: React.FC<AdvancedSettingsTabProps> = ({
               <Sliders className="w-5 h-5 text-accent-text mx-auto" />
               <div>
                 {/* B-865: judul blok keadaan di bawah judul tab (h2) = h3. */}
-                <h3 className="text-sm font-bold text-text-primary">Belum Ada Parameter Runtime Kustom</h3>
+                <h3 className="text-sm font-bold text-text-primary">{t('pengaturan.belumAdaParameterKustom')}</h3>
                 <p className="text-xs text-text-muted mt-1 leading-relaxed">
-                  Simpan catatan nilai bebas untuk keperluan operasional Anda sendiri. Sistem tidak membaca kunci kustom — penanda fitur dan batas waktu diatur di halaman pengaturannya masing-masing, bukan di sini.
+                  {t('pengaturan.parameterKosongDeskripsi')}
                 </p>
               </div>
               <Button
@@ -173,7 +174,7 @@ export const AdvancedSettingsTab: React.FC<AdvancedSettingsTabProps> = ({
                 icon={<Plus className="w-4 h-4" />}
                 className="text-xs mx-auto"
               >
-                Tambah Parameter
+                {t('pengaturan.tambahParameter')}
               </Button>
             </div>
           </div>
@@ -196,17 +197,17 @@ export const AdvancedSettingsTab: React.FC<AdvancedSettingsTabProps> = ({
                           truncate), disamakan dengan deskripsi daftar
                           terkelola di bawah. */}
                       <span className="text-[11px] text-text-muted block">
-                        {s.description || 'Parameter runtime kustom'}
+                        {s.description || t('pengaturan.parameterRuntimeKustom')}
                       </span>
                     </div>
                   </div>
-                  <Badge variant="neutral">Kustom</Badge>
+                  <Badge variant="neutral">{t('pengaturan.kustom')}</Badge>
                 </div>
 
                 <div className="mt-3">
                   <textarea
                     rows={3}
-                    aria-label={`Nilai parameter ${s.key}`}
+                    aria-label={t('pengaturan.nilaiParameterAria', { kunci: s.key })}
                     value={editValues[s.key] ?? ''}
                     onChange={(e) => onEditChange(s.key, e.target.value)}
                     aria-invalid={galatNilaiSetting?.key === s.key ? true : undefined}
@@ -216,7 +217,7 @@ export const AdvancedSettingsTab: React.FC<AdvancedSettingsTabProps> = ({
                         : undefined
                     }
                     className="w-full px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-xs text-text-primary font-mono focus:outline-none focus:border-accent"
-                    placeholder="Nilai parameter (teks biasa atau JSON)…"
+                    placeholder={t('pengaturan.nilaiParameterPlaceholder')}
                   />
                   {galatNilaiSetting?.key === s.key && (
                     <GalatField
@@ -239,7 +240,7 @@ export const AdvancedSettingsTab: React.FC<AdvancedSettingsTabProps> = ({
                   icon={<Trash2 className="w-3.5 h-3.5 text-red-400" />}
                   className="text-red-400 hover:text-red-300"
                 >
-                  Hapus
+                  {t('pengaturan.hapus')}
                 </Button>
                 <Button
                   variant="primary"
@@ -249,7 +250,7 @@ export const AdvancedSettingsTab: React.FC<AdvancedSettingsTabProps> = ({
                   isLoading={savingKey === s.key}
                   icon={<Save className="w-3.5 h-3.5" />}
                 >
-                  Simpan Perubahan
+                  {t('pengaturan.simpanPerubahan')}
                 </Button>
               </div>
             </div>
@@ -265,11 +266,11 @@ export const AdvancedSettingsTab: React.FC<AdvancedSettingsTabProps> = ({
               {/* B-865: judul seksi di bawah judul tab (h2) = h3. */}
               <h3 className="text-sm font-bold text-text-primary flex items-center gap-2">
                 <Lock className="w-4 h-4 text-sky-400" />
-                Setelan Terkelola Subsistem (Read-Only)
+                {t('pengaturan.setelanTerkelolaJudul')}
               </h3>
             </div>
             <Badge variant="info">
-              {managedSettings.length} Terkelola
+              {t('pengaturan.terkelolaJumlah', { jumlah: managedSettings.length })}
             </Badge>
           </div>
 
@@ -291,15 +292,15 @@ export const AdvancedSettingsTab: React.FC<AdvancedSettingsTabProps> = ({
                         <h4 className="text-xs font-bold text-text-primary font-mono truncate" title={s.key}>{s.key}</h4>
                       </div>
                       <Badge variant={isCLI ? 'neutral' : 'info'}>
-                        {isCLI ? 'Integrasi CLI' : 'Sistem'}
+                        {isCLI ? t('pengaturan.integrasiCli') : t('pengaturan.sistem')}
                       </Badge>
                     </div>
                     <p className="text-[11px] text-text-muted mb-2">
-                      {s.description || 'Konfigurasi subsistem internal'}
+                      {s.description || t('pengaturan.konfigurasiSubsistemInternal')}
                     </p>
 
                     <pre className="p-2.5 rounded-lg bg-bg-base/80 text-[11px] font-mono text-emerald-400/90 overflow-x-auto max-h-32 leading-relaxed whitespace-pre-wrap break-all">
-                      {editValues[s.key] || '(kosong)'}
+                      {editValues[s.key] || t('pengaturan.kosongNilai')}
                     </pre>
                   </div>
 
@@ -315,7 +316,7 @@ export const AdvancedSettingsTab: React.FC<AdvancedSettingsTabProps> = ({
                         <span className="inline-flex shrink-0 items-center justify-center" aria-hidden="true">
                           <ExternalLink className="w-3.5 h-3.5" />
                         </span>
-                        Buka Integrasi CLI
+                        {t('pengaturan.bukaIntegrasiCli')}
                       </a>
                     ) : tabTujuanSetting(s.key) && onNavigateTab ? (
                       // B-1893: tombol kelola menavigasi ke tab
@@ -328,8 +329,8 @@ export const AdvancedSettingsTab: React.FC<AdvancedSettingsTabProps> = ({
                         onClick={() => onNavigateTab(tabTujuanSetting(s.key)!)}
                       >
                         {tabTujuanSetting(s.key) === 'cache'
-                          ? 'Buka Tab Performa & Cache'
-                          : 'Buka Tab Domain'}
+                          ? t('pengaturan.bukaTabCache')
+                          : t('pengaturan.bukaTabDomain')}
                       </Button>
                     ) : null}
                   </div>

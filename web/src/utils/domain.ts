@@ -7,36 +7,37 @@
 // label: label boleh memuat tanda hubung di tengah (termasuk awalan
 // punycode "xn--"), tetapi tidak boleh diawali/diakhiri tanda hubung,
 // panjangnya 1–63, dan hanya huruf kecil/angka/tanda hubung.
+import { t } from '../lib/bahasa/inti';
 
 /**
- * Mengembalikan pesan galat Bahasa Indonesia bila domain tidak sah, atau
+ * Mengembalikan pesan galat dalam bahasa aktif bila domain tidak sah, atau
  * null bila sah. Nilai dinilai sesudah trim + huruf kecil, sama seperti
  * yang dikirim ke server.
  */
 export function validasiDomain(domainMentah: string): string | null {
   const domain = domainMentah.trim().toLowerCase();
   if (!domain) {
-    return 'Domain wajib diisi.';
+    return t('pengaturan.domainGalatWajib');
   }
   if (domain.length > 253) {
-    return 'Domain terlalu panjang (maksimal 253 karakter).';
+    return t('pengaturan.domainGalatTerlaluPanjang');
   }
   const labels = domain.split('.');
   if (labels.length < 2) {
-    return 'Domain harus memuat minimal satu titik, mis. api.contoh.com.';
+    return t('pengaturan.domainGalatTanpaTitik');
   }
   for (const label of labels) {
     if (label.length === 0) {
-      return 'Domain mengandung label kosong (titik ganda atau titik di awal/akhir).';
+      return t('pengaturan.domainGalatLabelKosong');
     }
     if (label.length > 63) {
-      return `Label "${label.slice(0, 24)}…" melebihi batas 63 karakter.`;
+      return t('pengaturan.domainGalatLabelTerlaluPanjang', { label: label.slice(0, 24) });
     }
     if (!/^[a-z0-9-]+$/.test(label)) {
-      return `Label "${label}" mengandung karakter tak sah — hanya huruf kecil, angka, dan tanda hubung.`;
+      return t('pengaturan.domainGalatLabelKarakter', { label });
     }
     if (label.startsWith('-') || label.endsWith('-')) {
-      return `Label "${label}" tidak boleh diawali atau diakhiri tanda hubung.`;
+      return t('pengaturan.domainGalatLabelTandaHubung', { label });
     }
   }
   const tld = labels[labels.length - 1];
@@ -47,10 +48,10 @@ export function validasiDomain(domainMentah: string): string | null {
   // lalu ditolak server. Periksa ini didahulukan dari periksa
   // panjang agar TLD angka tunggal pun tertangkap alasannya.
   if (!/[a-z]/.test(tld)) {
-    return 'Ekstensi domain (label terakhir) harus mengandung huruf — TLD serba angka bukan nama domain yang sah.';
+    return t('pengaturan.domainGalatTldTanpaHuruf');
   }
   if (tld.length < 2) {
-    return 'Ekstensi domain (label terakhir) minimal 2 karakter.';
+    return t('pengaturan.domainGalatTldTerlaluPendek');
   }
   return null;
 }

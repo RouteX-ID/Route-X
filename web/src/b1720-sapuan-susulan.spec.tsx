@@ -28,7 +28,9 @@ describe('B-1707: footer CreateBudgetDrawer mengikuti konvensi Button md', () =>
 describe('B-1718: label opsi blokir dipersingkat', () => {
   const src = baca('components/budgets/CreateBudgetDrawer.tsx');
   it("label 'Blokir Permintaan (HTTP 429)'; label panjang punah", () => {
-    expect(src).toContain("label: 'Blokir Permintaan (HTTP 429)'");
+    // PR-I5: label kini kunci kamus; nilai id identik literal lama.
+    expect(src).toContain("label: t('anggaran.blokirPermintaanLabel')");
+    expect(kamusId['anggaran.blokirPermintaanLabel']).toBe('Blokir Permintaan (HTTP 429)');
     expect(src).not.toContain('Blokir Permintaan (429 Terlalu Banyak Permintaan)');
   });
 });
@@ -81,7 +83,8 @@ describe('B-1722: CreateAPIKeyDrawer — jarak kotak + 4 input berlantai', () =>
 describe('B-1723: deskripsi opsi Cakupan dipersingkat', () => {
   const src = baca('components/budgets/CreateRateLimitDrawer.tsx');
   it("deskripsi 'Berlaku agregat untuk seluruh gateway'; kalimat lama punah", () => {
-    expect(src).toContain("description: 'Berlaku agregat untuk seluruh gateway'");
+    expect(src).toContain("description: t('anggaran.cakupanGlobalBatasDeskripsi')");
+    expect(kamusId['anggaran.cakupanGlobalBatasDeskripsi']).toBe('Berlaku agregat untuk seluruh gateway');
     expect(src).not.toContain('Terapkan ke seluruh gateway secara agregat');
   });
 });
@@ -244,8 +247,12 @@ describe('B-1720: tab-bar Anggaran satu baris di 390px', () => {
     // gap 4px, padding px-2 16px per tab, gap antar-tab 4px = 348px.
     // Pola flex-1/grid TERBUKTI mustahil: tab kedua butuh 191px
     // sementara separuh konten hanya 179px — lebar alami yang dipakai.
-    expect(src).toContain('<span>Batas Anggaran (USD)</span>');
-    expect(src).toContain('<span>Batas Laju Trafik (RPM / TPM)</span>');
+    // PR-I5: label tab kini kunci kamus; nilai id identik sehingga
+    // pengukuran lebar di atas tetap berlaku kata-per-kata.
+    expect(src).toContain("<span>{t('anggaran.tabAnggaran')}</span>");
+    expect(kamusId['anggaran.tabAnggaran']).toBe('Batas Anggaran (USD)');
+    expect(src).toContain("<span>{t('anggaran.tabBatas')}</span>");
+    expect(kamusId['anggaran.tabBatas']).toBe('Batas Laju Trafik (RPM / TPM)');
   });
 });
 

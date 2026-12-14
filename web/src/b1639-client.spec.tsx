@@ -24,6 +24,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { Client } from './pages/Client';
 import { api } from './api/client';
 import type { APIKey, CLITool, Model } from './types';
+import { kamusId } from './lib/bahasa/kamus-id';
 
 const baca = (rel: string) =>
   readFileSync(resolve(process.cwd(), 'src', rel), 'utf8');
@@ -135,7 +136,7 @@ describe('B-1639: perilaku LAMA hilang dari Integrasi CLI', () => {
     expect(src).not.toContain('isLocalGateway');
     // Toolbar kunci Server Host TETAP di halaman ini (konteks server).
     expect(src).toContain('CLIApiKeyToolbar');
-    expect(src).toContain('di server ini dan kelola konfigurasinya');
+    expect(src).toContain("t('cli.deskripsiHalaman')"); expect(kamusId['cli.deskripsiHalaman']).toContain('di server ini dan kelola konfigurasinya');
   });
 
   it('CLIEnvBanner.tsx: murni server — tanpa sakelar, tanpa cabang remote', () => {
@@ -146,8 +147,8 @@ describe('B-1639: perilaku LAMA hilang dari Integrasi CLI', () => {
     expect(src).not.toContain('Klien Remote');
     expect(src).not.toContain('Ekspor Cepat');
     expect(src).not.toContain('laptop-snippet');
-    expect(src).toContain('Mode Host Server:');
-    expect(src).toContain('Pemuatan-Otomatis Shell Host');
+    expect(src).toContain("t('cli.modeHostServerLabel')"); expect(kamusId['cli.modeHostServerLabel']).toBe('Mode Host Server:');
+    expect(src).toContain("t('cli.pemuatanOtomatisShellHost')"); expect(kamusId['cli.pemuatanOtomatisShellHost']).toBe('Pemuatan-Otomatis Shell Host');
     expect(src).toContain('source ~/.routex/cli-env.sh');
   });
 });
@@ -180,22 +181,22 @@ describe('B-1639: perilaku BARU — menu, rute, halaman Client', () => {
   it('Client.tsx: alur kunci khusus + peringatan + paket setup; tanpa toolbar bersama', () => {
     const src = baca('pages/Client.tsx');
     // Alur kunci khusus perangkat.
-    expect(src).toContain('Kunci Khusus Perangkat');
-    expect(src).toContain('Buat Kunci Perangkat');
+    expect(src).toContain("t('client.kunciKhususPerangkat')"); expect(kamusId['client.kunciKhususPerangkat']).toBe('Kunci Khusus Perangkat');
+    expect(src).toContain("t('client.buatKunciPerangkat')"); expect(kamusId['client.buatKunciPerangkat']).toBe('Buat Kunci Perangkat');
     expect(src).toContain("'inference'");
-    expect(src).toContain('Pakai Kunci yang Sudah Ada');
+    expect(src).toContain("t('client.pakaiKunciSudahAda')"); expect(kamusId['client.pakaiKunciSudahAda']).toBe('Pakai Kunci yang Sudah Ada');
     // Peringatan + rujukan cabut — Konsolidasi Client: tujuannya
     // kini daftar di halaman ini sendiri (menu Kunci API dilebur),
     // bukan lagi rute #/access/api-keys.
-    expect(src).toContain('tersalin ke mesin lain');
-    expect(src).toContain('daftar klien di bawah');
+    expect(src).toContain("t('client.tersalinKeMesinLain')"); expect(kamusId['client.tersalinKeMesinLain']).toBe('tersalin ke mesin lain');
+    expect(src).toContain("t('client.daftarKlienDiBawah')"); expect(kamusId['client.daftarKlienDiBawah']).toBe('daftar klien di bawah');
     expect(src).not.toContain('#/access/api-keys');
     // Paket setup: perintah satu-baris yang dipindah dari banner lama,
     // modal konteks klien, cuplikan per tool.
-    expect(src).toContain('Ekspor Cepat Terminal Laptop');
+    expect(src).toContain("t('client.eksporCepatTerminalLaptop')"); expect(kamusId['client.eksporCepatTerminalLaptop']).toBe('Ekspor Cepat Terminal Laptop');
     expect(src).toContain("'laptop-snippet'");
     expect(src).toContain('konteks="klien"');
-    expect(src).toContain('Salin Cuplikan');
+    expect(src).toContain("t('client.salinCuplikan')"); expect(kamusId['client.salinCuplikan']).toBe('Salin Cuplikan');
     expect(src).toContain('getToolCompleteSnippet');
     // Pagar keamanan & kejujuran.
     expect(src).not.toContain('CLIApiKeyToolbar');
@@ -208,14 +209,14 @@ describe('B-1639: perilaku BARU — menu, rute, halaman Client', () => {
     expect(src).not.toContain('Untuk Perangkat di Luar Server');
     expect(src).not.toContain('tidak dapat mengetahui perangkat mana yang sudah terhubung');
     // Kunci yang dapat dipakai klien dibingkai apa adanya + last_used.
-    expect(src).toContain('Kunci yang dapat dipakai klien');
+    expect(src).toContain("t('client.kunciDapatDipakaiKlien')"); expect(kamusId['client.kunciDapatDipakaiKlien']).toBe('Kunci yang dapat dipakai klien');
     expect(src).toContain('last_used_at');
   });
 
   it('CLIExportModal: konteks klien membingkai skrip sebagai bahan salin ke laptop', () => {
     const src = baca('components/cli/CLIExportModal.tsx');
     expect(src).toContain("konteks?: 'server' | 'klien'");
-    expect(src).toContain('Salin skrip ini ke laptop Anda');
+    expect(src).toContain("t('cli.salinSkripKlien')"); expect(kamusId['cli.salinSkripKlien']).toContain('Salin skrip ini ke laptop Anda');
   });
 });
 

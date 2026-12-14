@@ -78,7 +78,7 @@ describe('B-1173: kata kerja "Deploy" menjadi "Sebarkan" / "diterapkan"', () => 
   it('versi frontend: "dideploy" menjadi "diterapkan"', () => {
     const src = baca('components/common/GlobalErrorBoundary.tsx');
     expect(src).not.toContain('Versi frontend baru telah dideploy ke server.');
-    expect(src).toContain('Versi frontend baru telah diterapkan ke server.');
+    expect(src).toContain("t('umum.versiFrontendBaru')"); expect(kamusId['umum.versiFrontendBaru']).toContain('Versi frontend baru telah diterapkan ke server.');
   });
 });
 
@@ -96,7 +96,7 @@ describe('B-1175: "crash" + "White Screen of Death" di batas galat global', () =
   it('"crash total (White Screen of Death)" menjadi "kegagalan total (layar putih kosong)"', () => {
     const src = baca('components/common/GlobalErrorBoundary.tsx');
     expect(src).not.toContain('dicegah dari crash total (White Screen of Death)');
-    expect(src).toContain('dicegah dari kegagalan total (layar putih kosong)');
+    expect(src).toContain("t('umum.pengecualianRender')"); expect(kamusId['umum.pengecualianRender']).toContain('dicegah dari kegagalan total (layar putih kosong)');
   });
 });
 
@@ -226,7 +226,7 @@ describe('B-1183: "IP publik default" menjadi "IP publik bawaan"', () => {
   it('dialog konfirmasi lepas domain memakai "bawaan"', () => {
     const src = baca('pages/Settings.tsx');
     expect(src).not.toContain('mengembalikan akses ke IP publik default?');
-    expect(src).toContain('mengembalikan akses ke IP publik bawaan?');
+    expect(src).toContain("message: t('pengaturan.lepasDomainPesan')"); expect(kamusId['pengaturan.lepasDomainPesan']).toContain('mengembalikan akses ke IP publik bawaan?');
   });
 });
 
@@ -234,7 +234,7 @@ describe('B-1184: "(test token)" menjadi "(token uji)"', () => {
   it('tooltip uji sambungan CLI memakai "(token uji)"', () => {
     const src = baca('components/cli/CLIToolCard.tsx');
     expect(src).not.toContain('Uji sambungan inferensi nyata (test token) ke endpoint Route-X');
-    expect(src).toContain('Uji sambungan inferensi nyata (token uji) ke endpoint Route-X');
+    expect(src).toContain("title={t('cli.ujiSambunganTitle')}"); expect(kamusId['cli.ujiSambunganTitle']).toBe('Uji sambungan inferensi nyata (token uji) ke endpoint Route-X');
   });
 });
 
@@ -242,7 +242,7 @@ describe('B-1185: "Web Panel:" menjadi "Panel Web:"', () => {
   it('label baris URL panel web di tab Domain memakai urutan Indonesia', () => {
     const src = baca('components/settings/DomainTab.tsx');
     expect(src).not.toContain('>Web Panel:</span>');
-    expect(src).toContain('>Panel Web:</span>');
+    expect(src).toContain(">{t('pengaturan.panelWeb')}</span>"); expect(kamusId['pengaturan.panelWeb']).toBe('Panel Web:');
   });
 });
 

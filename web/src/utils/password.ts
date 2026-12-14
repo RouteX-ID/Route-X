@@ -11,6 +11,8 @@
 // - panjang <= 1024 BYTE UTF-8;
 // - minimal 2 dari 3 kelas: huruf [a-zA-Z], digit [0-9], karakter lain;
 // - tidak termasuk daftar kata sandi umum (perbandingan case-insensitive).
+import { t } from '../lib/bahasa/inti';
+import type { KunciBahasa } from '../lib/bahasa/kamus-id';
 
 const KATA_SANDI_UMUM = [
   'password1234',
@@ -27,29 +29,49 @@ const KATA_SANDI_UMUM = [
   'welcome12345',
 ];
 
-/**
- * Mengembalikan pesan galat Bahasa Indonesia bila kata sandi melanggar
- * kebijakan server, atau null bila sah. Nilai dinilai MENTAH apa adanya —
- * persis seperti yang akan dikirim dan diperiksa server.
- */
-export function validasiPassword(kataSandi: string): string | null {
+/** Kode galat kebijakan kata sandi (PR-I5): pemanggil yang perlu
+ * membedakan jenis galat (daftar periksa ChangePassword) memakai
+ * kode ini, bukan mencocokkan substring pesan — pesan kini ikut
+ * bahasa aktif sehingga substring Indonesia tidak lagi andal. */
+export type KodeGalatKataSandi = 'minimal-12' | 'terlalu-panjang' | 'umum' | 'kelas';
+
+const KUNCI_GALAT: Record<KodeGalatKataSandi, KunciBahasa> = {
+  'minimal-12': 'kataSandi.galatMinimal12',
+  'terlalu-panjang': 'kataSandi.galatTerlaluPanjang',
+  umum: 'kataSandi.galatUmum',
+  kelas: 'kataSandi.galatKelas',
+};
+
+/** Kode pelanggaran kebijakan server, atau null bila sah. Nilai
+ * dinilai MENTAH apa adanya — persis seperti yang akan dikirim dan
+ * diperiksa server. */
+export function kodeGalatPassword(kataSandi: string): KodeGalatKataSandi | null {
   if ([...kataSandi].length < 12) {
-    return 'Kata sandi minimal 12 karakter.';
+    return 'minimal-12';
   }
   if (new TextEncoder().encode(kataSandi).length > 1024) {
-    return 'Kata sandi terlalu panjang (maksimal 1024 byte).';
+    return 'terlalu-panjang';
   }
   if (KATA_SANDI_UMUM.includes(kataSandi.toLowerCase())) {
-    return 'Kata sandi ini termasuk daftar kata sandi umum yang mudah ditebak — pilih kata sandi lain.';
+    return 'umum';
   }
   let kelas = 0;
   if (/[a-zA-Z]/.test(kataSandi)) kelas += 1;
   if (/[0-9]/.test(kataSandi)) kelas += 1;
   if (/[^a-zA-Z0-9]/.test(kataSandi)) kelas += 1;
   if (kelas < 2) {
-    return 'Kata sandi harus memuat minimal 2 dari 3 jenis karakter: huruf, angka, dan simbol/tanda baca.';
+    return 'kelas';
   }
   return null;
+}
+
+/**
+ * Mengembalikan pesan galat dalam bahasa aktif bila kata sandi
+ * melanggar kebijakan server, atau null bila sah.
+ */
+export function validasiPassword(kataSandi: string): string | null {
+  const kode = kodeGalatPassword(kataSandi);
+  return kode === null ? null : t(KUNCI_GALAT[kode]);
 }
 
 /**
@@ -62,7 +84,7 @@ export function validasiPassword(kataSandi: string): string | null {
  */
 export function validasiSpasiTepiKataSandi(kataSandi: string): string | null {
   if (kataSandi !== kataSandi.trim()) {
-    return 'Kata sandi tidak boleh diawali atau diakhiri spasi — spasi tersebut ikut tersimpan apa adanya dan harus diketik persis saat masuk.';
+    return t('kataSandi.galatSpasiTepi');
   }
   return null;
 }

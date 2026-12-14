@@ -1,6 +1,7 @@
 import { Component, ErrorInfo, ReactNode } from 'react';
 import { AlertOctagon, RefreshCw, RotateCcw, Home, Copy, Check, ChevronDown, ChevronUp } from 'lucide-react';
 import { Button } from './Button';
+import { langgananBahasa, t } from '../../lib/bahasa/inti';
 
 interface GlobalErrorBoundaryProps {
   children: ReactNode;
@@ -49,24 +50,34 @@ export class GlobalErrorBoundary extends Component<GlobalErrorBoundaryProps, Glo
     // document.title per rute — sudah ter-unmount saat fallback ini
     // tampil, jadi tanpa baris ini tab tetap membawa judul rute
     // sebelumnya/judul statis dan tidak menyebut keadaan galat.
-    document.title = 'Terjadi Kesalahan — Route-X';
+    document.title = t('umum.judulTabGalat');
     this.setState({ errorInfo });
+  }
+
+  private lepasLanggananBahasa: (() => void) | null = null;
+
+  componentDidMount(): void {
+    // Kelas tidak bisa useBahasa — langganan singleton agar
+    // fallback ikut saklar bahasa seketika (pola WidgetErrorBoundary).
+    this.lepasLanggananBahasa = langgananBahasa(() => this.forceUpdate());
   }
 
   componentWillUnmount(): void {
     // B-927: timer salin tidak boleh menembak setState sesudah
     // boundary terlepas.
     if (this.copyTimer) clearTimeout(this.copyTimer);
+    this.lepasLanggananBahasa?.();
   }
 
   private handleCopyDetails = async (): Promise<void> => {
-    const errorDetails = [
-      `Laporan Kerusakan Konsol Route-X`,
-      `Waktu: ${new Date().toISOString()}`,
-      `Galat: ${this.state.error?.name || 'Error'}: ${this.state.error?.message || 'Kesalahan tidak diketahui'}`,
-      `Stack:\n${this.state.error?.stack || 'Stack trace tidak tersedia'}`,
-      `Stack Komponen:\n${this.state.errorInfo?.componentStack || 'Stack komponen tidak tersedia'}`,
-    ].join('\n\n');
+    const errorDetails = t('umum.laporanKerusakan', {
+      waktu: new Date().toISOString(),
+      nama: this.state.error?.name || 'Error',
+      pesan: this.state.error?.message || t('umum.kesalahanTidakDiketahui'),
+      stack: this.state.error?.stack || t('umum.stackTidakTersedia'),
+      stackKomponen:
+        this.state.errorInfo?.componentStack || t('umum.stackKomponenTidakTersedia'),
+    });
 
     try {
       await navigator.clipboard.writeText(errorDetails);
@@ -102,7 +113,7 @@ export class GlobalErrorBoundary extends Component<GlobalErrorBoundaryProps, Glo
 
   render(): ReactNode {
     if (this.state.hasError) {
-      const errorMessage = this.state.error?.message || 'Terjadi kesalahan sistem internal yang tidak tertangani.';
+      const errorMessage = this.state.error?.message || t('umum.galatSistemInternal');
       const isChunk = errorMessage.toLowerCase().includes('dynamically imported module') ||
         errorMessage.toLowerCase().includes('loading chunk');
 
@@ -127,17 +138,17 @@ export class GlobalErrorBoundary extends Component<GlobalErrorBoundaryProps, Glo
             {/* Badge System */}
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-status-error/10 border border-status-error/20 text-status-error text-xs font-mono mb-3">
               <span className="w-1.5 h-1.5 rounded-full bg-status-error animate-pulse" aria-hidden="true" />
-              <span>Pemulihan Konsol Route-X</span>
+              <span>{t('umum.pemulihanKonsol')}</span>
             </div>
 
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-text-primary mb-2">
-              {isChunk ? 'Pembaruan Modul Sistem Terdeteksi' : 'Gagal Memuat Antarmuka Route-X'}
+              {isChunk ? t('umum.pembaruanModulTerdeteksi') : t('umum.gagalMemuatAntarmuka')}
             </h1>
 
             <p className="text-xs sm:text-sm text-text-secondary max-w-lg mb-6 leading-relaxed">
               {isChunk
-                ? 'Versi frontend baru telah diterapkan ke server. Silakan muat ulang halaman untuk mendapatkan modul terbaru.'
-                : 'Sistem menangkap pengecualian rendering tak terduga. Dasbor dicegah dari kegagalan total (layar putih kosong) dan data lokal Anda tetap aman.'}
+                ? t('umum.versiFrontendBaru')
+                : t('umum.pengecualianRender')}
             </p>
 
             {/* Error Message Box — pesan mentah SENGAJA dipertahankan:
@@ -146,22 +157,22 @@ export class GlobalErrorBoundary extends Component<GlobalErrorBoundaryProps, Glo
                 pra-login seperti pada PageErrorBoundary A12. */}
             <div className="w-full bg-bg-base border border-border rounded-xl p-4 mb-6 text-left">
               <div className="flex items-center justify-between text-[11px] text-text-muted font-mono mb-1.5">
-                <span>Pesan Kesalahan:</span>
+                <span>{t('umum.pesanKesalahan')}</span>
                 <button
                   type="button"
                   onClick={this.handleCopyDetails}
                   className="inline-flex items-center gap-1 text-accent-text hover:text-white cursor-pointer transition-colors p-1"
-                  aria-label="Salin detail kesalahan sistem"
+                  aria-label={t('umum.salinDetailKesalahanAria')}
                 >
                   {this.state.copied ? (
                     <>
                       <Check className="w-3.5 h-3.5 text-status-success" aria-hidden="true" />
-                      <span className="text-status-success">Tersalin</span>
+                      <span className="text-status-success">{t('umum.tersalin')}</span>
                     </>
                   ) : (
                     <>
                       <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Salin Detail</span>
+                      <span>{t('umum.salinDetail')}</span>
                     </>
                   )}
                 </button>
@@ -184,19 +195,19 @@ export class GlobalErrorBoundary extends Component<GlobalErrorBoundaryProps, Glo
                   {this.state.showDetails ? (
                     <>
                       <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Sembunyikan Stack Trace</span>
+                      <span>{t('umum.sembunyikanStackTrace')}</span>
                     </>
                   ) : (
                     <>
                       <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Lihat Stack Trace Teknis</span>
+                      <span>{t('umum.lihatStackTraceTeknis')}</span>
                     </>
                   )}
                 </button>
 
                 {this.state.showDetails && (
                   <pre className="mt-2 text-[11px] text-text-muted font-mono max-h-48 overflow-y-auto overflow-x-auto p-2.5 bg-black/40 rounded-lg whitespace-pre-wrap">
-                    {this.state.error?.stack || 'Stack trace tidak tersedia.'}
+                    {this.state.error?.stack || t('umum.stackTidakTersediaTitik')}
                   </pre>
                 )}
               </div>
@@ -210,9 +221,9 @@ export class GlobalErrorBoundary extends Component<GlobalErrorBoundaryProps, Glo
                 onClick={() => window.location.reload()}
                 icon={<RefreshCw className="w-4 h-4" />}
                 className="w-full sm:w-auto min-h-[44px]"
-                aria-label="Muat ulang halaman browser"
+                aria-label={t('umum.muatUlangHalamanAria')}
               >
-                Muat Ulang Halaman
+                {t('umum.muatUlangHalaman')}
               </Button>
 
               <Button
@@ -221,9 +232,9 @@ export class GlobalErrorBoundary extends Component<GlobalErrorBoundaryProps, Glo
                 onClick={() => this.setState({ hasError: false, error: null, errorInfo: null })}
                 icon={<RotateCcw className="w-4 h-4" />}
                 className="w-full sm:w-auto min-h-[44px]"
-                aria-label="Coba pulihkan komponen antarmuka"
+                aria-label={t('umum.cobaPulihkanAria')}
               >
-                Coba Pulihkan
+                {t('umum.cobaPulihkan')}
               </Button>
 
               <Button
@@ -232,9 +243,9 @@ export class GlobalErrorBoundary extends Component<GlobalErrorBoundaryProps, Glo
                 onClick={this.handleResetCacheAndHome}
                 icon={<Home className="w-4 h-4" />}
                 className="w-full sm:w-auto min-h-[44px]"
-                aria-label="Kembali ke Beranda Route-X"
+                aria-label={t('umum.kembaliKeBerandaAria')}
               >
-                Kembali ke Beranda
+                {t('umum.kembaliKeBeranda')}
               </Button>
             </div>
           </div>

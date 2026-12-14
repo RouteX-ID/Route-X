@@ -131,14 +131,14 @@ describe('B-1105: nama halaman "Dashboard" menjadi "Dasbor" app-wide', () => {
   it('sumber: tombol kembali PageErrorBoundary memakai "Dasbor"', () => {
     const src = baca('components/common/PageErrorBoundary.tsx');
     expect(src).not.toContain('Kembali ke Dashboard');
-    expect(src).toContain('aria-label="Kembali ke Dasbor"');
-    expect(src).toMatch(/>\s*Dasbor\s*<\/Button>/);
+    expect(src).toContain("aria-label={t('umum.kembaliKeDasborAria')}"); expect(kamusId['umum.kembaliKeDasborAria']).toBe('Kembali ke Dasbor');
+    expect(src).toMatch(/>\s*\{t\('umum\.dasbor'\)\}\s*<\/Button>/); expect(kamusId['umum.dasbor']).toBe('Dasbor');
   });
 
   it('sumber: prosa GlobalErrorBoundary memakai "Dasbor" (bukan nama halaman Inggris)', () => {
     const src = baca('components/common/GlobalErrorBoundary.tsx');
     expect(src).not.toContain('Dashboard dicegah dari crash total');
-    expect(src).toContain('Dasbor dicegah dari kegagalan total');
+    expect(src).toContain("t('umum.pengecualianRender')"); expect(kamusId['umum.pengecualianRender']).toContain('Dasbor dicegah dari kegagalan total');
   });
 });
 
@@ -146,7 +146,7 @@ describe('B-1106: pesan konfirmasi Users.handleStatus memakai label Indonesia', 
   it('sumber: nilai mentah hilang, labelStatusPengguna tampil (seperti toast sesudahnya)', () => {
     const src = baca('pages/Users.tsx');
     expect(src).not.toContain('akan diubah statusnya menjadi ${status}.');
-    expect(src).toContain('akan diubah statusnya menjadi ${labelStatusPengguna(status)}.');
+    expect(src).toContain("message: t('pengguna.ubahStatusPesan', { email: u.email, status: labelStatusPengguna(status) })"); expect(kamusId['pengguna.ubahStatusPesan']).toBe('{email} akan diubah statusnya menjadi {status}.');
   });
 });
 
@@ -256,15 +256,16 @@ describe('B-1125: label kategori filter CLI Inggris menjadi Indonesia, nilai tet
     // agar kartu alat memakai pemetaan yang sama dengan toolbar filter.
     const src = baca('components/cli/types.ts');
     expect(baca('components/cli/CLIFilterToolbar.tsx')).toContain('labelKategoriCli(cat)');
-    for (const label of [
-      "'Agen Koding'",
-      "'Asisten Terminal'",
-      "'LLM Lokal'",
-      "'Otomasi Git'",
-      "'Alur Kerja & Prompt'",
-      "'DevOps & SRE'",
+    // PR-I5: peta kini enum -> kunci kamus; nilai id identik.
+    for (const kunci of [
+      "'cli.kategoriAgenKoding'",
+      "'cli.kategoriAsistenTerminal'",
+      "'cli.kategoriLlmLokal'",
+      "'cli.kategoriOtomasiGit'",
+      "'cli.kategoriAlurKerjaPrompt'",
+      "'cli.kategoriDevopsSre'",
     ]) {
-      expect(src).toContain(label);
+      expect(src).toContain(kunci);
     }
   });
 
@@ -322,7 +323,7 @@ describe('B-1129: label "Target Rule Routing:" menjadi "Target Aturan Perutean:"
   it('sumber: label Inggris hilang, padanan tampil', () => {
     const src = baca('components/cli/CLIToolCard.tsx');
     expect(src).not.toContain('Target Rule Routing:');
-    expect(src).toContain("{config.mode === 'routing' && 'Target Aturan Perutean:'}");
+    expect(src).toContain("{config.mode === 'routing' && t('cli.targetAturanPerutean')}"); expect(kamusId['cli.targetAturanPerutean']).toBe('Target Aturan Perutean:');
   });
 
   it('render: kartu mode routing menampilkan "Target Aturan Perutean:"', () => {
@@ -337,11 +338,9 @@ describe('B-1132: varian "Kaskade Combo Cerdas" diselaraskan ke "Failover & Kask
   it('sumber: tooltip + label target memakai prefix kanonis "Failover &"', () => {
     const src = baca('components/cli/CLIToolCard.tsx');
     expect(src).not.toContain('title="Kaskade Combo Cerdas (Hemat/Cepat → Cadangan Unggulan)"');
-    expect(src).toContain(
-      'title="Failover & Kaskade Combo Cerdas (Hemat/Cepat → Cadangan Unggulan)"',
-    );
+    expect(src).toContain("title={t('cli.modeComboTitle')}"); expect(kamusId['cli.modeComboTitle']).toBe('Failover & Kaskade Combo Cerdas (Hemat/Cepat → Cadangan Unggulan)');
     expect(src).not.toContain("'Target Kaskade Combo Cerdas:'");
-    expect(src).toContain("'Target Failover & Kaskade Combo Cerdas:'");
+    expect(src).toContain("{config.mode === 'combo' && t('cli.targetCombo')}"); expect(kamusId['cli.targetCombo']).toBe('Target Failover & Kaskade Combo Cerdas:');
   });
 
   it('render: kartu combo menampilkan tooltip + label target selaras', () => {
@@ -355,9 +354,9 @@ describe('B-1132: varian "Kaskade Combo Cerdas" diselaraskan ke "Failover & Kask
     );
   });
 
-  it('penjaga: fallback "Aturan Kaskade Combo Cerdas" di types.ts TIDAK disentuh (kunci B-1088)', () => {
+  it('penjaga: fallback combo B-1088 di types.ts kini kunci kamus PR-I5 (nilai id identik)', () => {
     expect(baca('components/cli/types.ts')).toContain(
-      "let description = 'Aturan Kaskade Combo Cerdas';",
+      "let description = t('cli.deskripsiComboKaskade');",
     );
   });
 });
@@ -366,7 +365,7 @@ describe('B-1133: toast "Error tidak diketahui" menjadi "Galat tidak diketahui"'
   it('sumber: fallback galat berbahasa Indonesia', () => {
     const src = baca('pages/CLIIntegrations.tsx');
     expect(src).not.toContain('Error tidak diketahui');
-    expect(src).toContain("${msg || 'Galat tidak diketahui'}");
+    expect(src).toContain("msg || t('cli.galatTidakDiketahui')"); expect(kamusId['cli.galatTidakDiketahui']).toBe('Galat tidak diketahui');
   });
 });
 

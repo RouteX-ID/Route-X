@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { kamusId } from './lib/bahasa/kamus-id';
 
 // Batch W-02 + W-03 (Polesan UI/UX #9; W-02 = B-1618 H-02..H-05 +
 // 5 situs baru sensus #9; W-03 = B-1619).
@@ -61,27 +62,28 @@ const semuaSumber = () =>
     .map((p) => readFileSync(p, 'utf8'))
     .join('\n');
 
-// [berkas, placeholder lama, placeholder baru]
-const SITUS: Array<[string, string, string]> = [
+// [berkas, placeholder lama, placeholder baru, (PR-I5) kunci kamus + literal id lama]
+const SITUS: Array<[string, string, string, [keyof typeof kamusId, string]?]> = [
   ['components/providers/PricingDrawer.tsx', 'kosongkan untuk mengikuti input', "t('penyedia.contohHargaCache')"],
   ['components/providers/AddModelModal.tsx', 'claude-3-7-sonnet, gpt-4o, atau deepseek/deepseek-chat', "t('penyedia.contohModelPlaceholder')"],
   ['components/providers/CreateProviderModal.tsx', 'mis. Akun Tim Kantor, Key Cadangan, Akun Tier-2', "t('penyedia.placeholderAkunKantor')"],
   ['components/providers/CredentialsTab.tsx', 'mis. Kunci API Utama atau Token Cadangan', "t('penyedia.placeholderKunciUtama')"],
   ['components/requests/RequestFilterBar.tsx', 'Cari ID permintaan, model, atau provider…', "t('permintaan.cariPlaceholder')"],
-  ['pages/Client.tsx', 'Cari berdasarkan nama atau prefix kunci…', 'Cari kunci API…'],
-  ['components/cli/CLIFilterToolbar.tsx', 'Cari (misal: claude, opencode)…', 'Cari CLI…'],
-  ['pages/AuditLogs.tsx', 'Aksi persis, mis. provider.create', 'provider.create'],
-  ['pages/AuditLogs.tsx', 'Jenis sumber daya, mis. provider', 'provider'],
-  ['pages/AuditLogs.tsx', 'ID pengguna aktor (UUID)', 'UUID pengguna'],
+  ['pages/Client.tsx', 'Cari berdasarkan nama atau prefix kunci…', "t('client.cariKunciApiPlaceholder')", ['client.cariKunciApiPlaceholder', 'Cari kunci API…']],
+  ['components/cli/CLIFilterToolbar.tsx', 'Cari (misal: claude, opencode)…', "t('cli.cariCliPlaceholder')", ['cli.cariCliPlaceholder', 'Cari CLI…']],
+  ['pages/AuditLogs.tsx', 'Aksi persis, mis. provider.create', "t('audit.contohAksi')", ['audit.contohAksi', 'provider.create']],
+  ['pages/AuditLogs.tsx', 'Jenis sumber daya, mis. provider', "t('audit.contohSumberDaya')", ['audit.contohSumberDaya', 'provider']],
+  ['pages/AuditLogs.tsx', 'ID pengguna aktor (UUID)', "t('audit.placeholderUuid')", ['audit.placeholderUuid', 'UUID pengguna']],
   ['pages/Webhooks.tsx', 'X-RouteX-Signature', 'whsec_GANTI_RAHASIA_ANDA'],
 ];
 
 describe('W-02 — placeholder dipersingkat di 10 situs (11 string)', () => {
-  for (const [berkas, lama, baru] of SITUS) {
+  for (const [berkas, lama, baru, kamus] of SITUS) {
     it(`${berkas}: "${baru}"`, () => {
       const src = baca(berkas);
       expect(src).toContain(baru);
       expect(src).not.toContain(lama);
+      if (kamus) expect(kamusId[kamus[0]]).toContain(kamus[1]);
     });
   }
 

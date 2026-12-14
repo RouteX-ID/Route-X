@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { kamusId } from './lib/bahasa/kamus-id';
 
 // B-1025 (Putaran Bersih UI/UX #18, Lane 3 K-07): `autocomplete` hilang
 // di 9 input rahasia non-login — tanpa autoComplete="off", peramban /
@@ -43,7 +44,9 @@ describe('B-1025 — autocomplete="off" pada input rahasia non-login', () => {
 
   it('kunci API CLI global (CLIApiKeyToolbar, tanpa id) membawa autoComplete="off"', () => {
     const sumber = baca('components/cli/CLIApiKeyToolbar.tsx');
-    const idx = sumber.indexOf('aria-label="Kunci API Route-X untuk CLI"');
+    // PR-I5: aria-label kini kunci kamus; nilai id identik literal lama.
+    expect(kamusId['cli.kunciApiUntukCli']).toBe('Kunci API Route-X untuk CLI');
+    const idx = sumber.indexOf("aria-label={t('cli.kunciApiUntukCli')}");
     expect(idx).toBeGreaterThan(-1);
     const blok = sumber.slice(sumber.lastIndexOf('<input', idx), sumber.indexOf('/>', idx));
     expect(blok).toContain('autoComplete="off"');

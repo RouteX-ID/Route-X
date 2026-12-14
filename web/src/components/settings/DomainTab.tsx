@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import type { DomainTabProps, SSLProviderMode } from './types';
 import { keadaanMuat } from '../../lib/keadaanMuat';
+import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 
 export const DomainTab: React.FC<DomainTabProps> = ({
   domainConfig,
@@ -31,6 +32,7 @@ export const DomainTab: React.FC<DomainTabProps> = ({
   onSaveDomain,
   onDeleteDomain,
 }) => {
+  const { t } = useBahasa();
   const handleModeChange = (val: string) => {
     if (val === 'letsencrypt' || val === 'cloudflare') {
       setInputMode(val as SSLProviderMode);
@@ -50,11 +52,11 @@ export const DomainTab: React.FC<DomainTabProps> = ({
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-sm font-semibold text-text-primary">
-                Domain Publik & Otomatis HTTPS (SSL)
+                {t('pengaturan.domainJudul')}
               </h2>
               {domainConfig?.status === 'active' && (
                 <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20 whitespace-nowrap">
-                  <ShieldCheck className="w-3 h-3" /> Aktif & Terlindungi
+                  <ShieldCheck className="w-3 h-3" /> {t('pengaturan.aktifTerlindungi')}
                 </span>
               )}
             </div>
@@ -70,10 +72,10 @@ export const DomainTab: React.FC<DomainTabProps> = ({
           disabled={isDomainDeleting}
           isLoading={isDomainLoading}
           icon={<RefreshCw className="w-4 h-4" />}
-          title="Segarkan Konfigurasi Domain"
+          title={t('pengaturan.segarkanKonfigurasiDomain')}
           className="self-start md:self-auto"
         >
-          <span>Segarkan</span>
+          <span>{t('umum.segarkan')}</span>
         </Button>
       </div>
 
@@ -90,9 +92,9 @@ export const DomainTab: React.FC<DomainTabProps> = ({
         >
           <AlertCircle className="w-4 h-4 shrink-0 text-red-400 mt-0.5" />
           <div className="flex-1">
-            Konfigurasi domain belum dapat dimuat: {domainError}{' '}
+            {t('pengaturan.domainBelumDimuat', { pesan: domainError ?? '' })}{' '}
             <button type="button" onClick={onRefresh} disabled={isDomainDeleting} className="underline cursor-pointer inline-flex items-center min-h-[44px] sm:min-h-[28px] px-1 disabled:opacity-50 disabled:cursor-not-allowed">
-              Coba Lagi
+              {t('umum.cobaLagi')}
             </button>
           </div>
         </div>
@@ -113,10 +115,9 @@ export const DomainTab: React.FC<DomainTabProps> = ({
         >
           <AlertCircle className="w-4 h-4 shrink-0 text-amber-400 mt-0.5" />
           <div className="flex-1">
-            Segarkan terakhir gagal: {domainError} Status di bawah adalah data terakhir yang
-            berhasil dimuat, bukan keadaan terukur saat ini.{' '}
+            {t('pengaturan.segarkanTerakhirGagal', { pesan: domainError ?? '' })}{' '}
             <button type="button" onClick={onRefresh} disabled={isDomainDeleting} className="underline cursor-pointer inline-flex items-center min-h-[44px] sm:min-h-[28px] px-1 disabled:opacity-50 disabled:cursor-not-allowed">
-              Coba Lagi
+              {t('umum.cobaLagi')}
             </button>
           </div>
         </div>
@@ -151,20 +152,20 @@ export const DomainTab: React.FC<DomainTabProps> = ({
       <div className="mt-6">
         <div className="flex items-center gap-2 text-xs font-semibold text-text-primary mb-2">
           <Info className="w-4 h-4 text-accent-text" />
-          Petunjuk Konfigurasi DNS di Registrar / Cloudflare:
+          {t('pengaturan.petunjukDns')}
         </div>
         <div className="divide-y divide-border/60 text-xs">
           <div className="flex items-center justify-between gap-4 py-3">
-            <span className="text-text-muted text-xs font-medium">Jenis Record</span>
-            <span className="font-mono text-text-primary font-semibold">A Record</span>
+            <span className="text-text-muted text-xs font-medium">{t('pengaturan.jenisRecord')}</span>
+            <span className="font-mono text-text-primary font-semibold">{t('pengaturan.aRecord')}</span>
           </div>
           <div className="flex items-center justify-between gap-4 py-3">
-            <span className="text-text-muted text-xs font-medium">Nama Host / Subdomain</span>
-            <span className="font-mono text-text-primary font-semibold">ai atau gateway (atau @)</span>
+            <span className="text-text-muted text-xs font-medium">{t('pengaturan.namaHost')}</span>
+            <span className="font-mono text-text-primary font-semibold">{t('pengaturan.namaHostContoh')}</span>
           </div>
           <div className="flex items-center justify-between gap-4 py-3">
-            <span className="text-text-muted text-xs font-medium">Nilai Target (IP Publik Server)</span>
-            <span className="font-mono text-text-primary font-semibold">{serverIP || 'Belum tersedia'}</span>
+            <span className="text-text-muted text-xs font-medium">{t('pengaturan.nilaiTarget')}</span>
+            <span className="font-mono text-text-primary font-semibold">{serverIP || t('pengaturan.belumTersedia')}</span>
           </div>
         </div>
       </div>
@@ -174,7 +175,7 @@ export const DomainTab: React.FC<DomainTabProps> = ({
         <div className="divide-y divide-border/60">
           <div className="py-4 space-y-1.5">
             <label htmlFor="custom-domain" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted">
-              Nama Domain FQDN *
+              {t('pengaturan.namaDomainFqdn')}
             </label>
             <div className="relative">
               <input
@@ -182,7 +183,7 @@ export const DomainTab: React.FC<DomainTabProps> = ({
                 name="domain"
                 type="text"
                 required
-                placeholder="ai.domainanda.com"
+                placeholder={t('pengaturan.contohDomain')}
                 value={inputDomain}
                 onChange={(e) => setInputDomain(e.target.value)}
                 aria-invalid={domainFeedback?.type === 'error' ? true : undefined}
@@ -191,25 +192,25 @@ export const DomainTab: React.FC<DomainTabProps> = ({
               />
             </div>
             <span className="text-[11px] text-text-muted block">
-              Masukkan nama domain tanpa <code>http://</code> atau <code>https://</code>.
+              {t('pengaturan.domainTanpaSkemaAwal')}<code>http://</code>{t('pengaturan.domainTanpaSkemaTengah')}<code>https://</code>.
             </span>
           </div>
 
           <div className="py-4 space-y-1.5">
             <Select
-              label="Metode Penyedia SSL"
+              label={t('pengaturan.metodePenyediaSsl')}
               value={inputMode}
               onChange={handleModeChange}
               options={[
                 {
                   value: 'letsencrypt',
-                  label: "Let's Encrypt / Standar DNS",
-                  description: 'Sertifikat TLS otomatis diterbitkan langsung dari Let’s Encrypt / ZeroSSL',
+                  label: t('pengaturan.letsEncryptLabel'),
+                  description: t('pengaturan.letsEncryptDeskripsi'),
                 },
                 {
                   value: 'cloudflare',
-                  label: 'Cloudflare Proxy (Awan Oranye)',
-                  description: 'Gunakan opsi ini jika domain Anda di-proxy oleh Cloudflare CDN (SSL Mode: Flexible / Full)',
+                  label: t('pengaturan.cloudflareLabel'),
+                  description: t('pengaturan.cloudflareDeskripsi'),
                 },
               ]}
             />
@@ -220,17 +221,17 @@ export const DomainTab: React.FC<DomainTabProps> = ({
         {domainConfig?.domain && (
           <div className="pt-4 border-t border-border space-y-2">
             <div className="text-xs font-semibold text-text-primary flex items-center justify-between">
-              <span>Alamat Aktif Terpasang:</span>
+              <span>{t('pengaturan.alamatAktif')}</span>
               <span className="text-[11px] font-mono text-text-muted">
-                Kecocokan DNS:{' '}
+                {t('pengaturan.kecocokanDns')}{' '}
                 <strong className={domainConfig.dns_matched ? 'text-emerald-400' : 'text-amber-400'}>
-                  {domainConfig.dns_matched ? 'Terverifikasi' : 'Belum Cocok'}
+                  {domainConfig.dns_matched ? t('pengaturan.dnsTerverifikasi') : t('pengaturan.dnsBelumCocok')}
                 </strong>
               </span>
             </div>
             <div className="divide-y divide-border/60 text-xs">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-2 min-w-0 py-2">
-                <span className="text-text-secondary shrink-0 text-[11px] sm:text-xs">Panel Web:</span>
+                <span className="text-text-secondary shrink-0 text-[11px] sm:text-xs">{t('pengaturan.panelWeb')}</span>
                 <a
                   href={domainConfig.public_url}
                   target="_blank"
@@ -243,7 +244,7 @@ export const DomainTab: React.FC<DomainTabProps> = ({
                 </a>
               </div>
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-2 min-w-0 py-2">
-                <span className="text-text-secondary shrink-0 text-[11px] sm:text-xs">URL Dasar Endpoint:</span>
+                <span className="text-text-secondary shrink-0 text-[11px] sm:text-xs">{t('pengaturan.urlDasarEndpoint')}</span>
                 <span className="text-emerald-400 font-mono font-semibold truncate max-w-full">
                   {domainConfig.base_url}
                 </span>
@@ -267,7 +268,7 @@ export const DomainTab: React.FC<DomainTabProps> = ({
             icon={<Lock className="w-3.5 h-3.5" />}
             className="w-full sm:w-auto justify-center"
           >
-            {domainConfig?.domain ? 'Perbarui & Verifikasi Domain' : 'Verifikasi & Aktifkan HTTPS'}
+            {domainConfig?.domain ? t('pengaturan.perbaruiVerifikasiDomain') : t('pengaturan.verifikasiAktifkanHttps')}
           </Button>
 
           <div>
@@ -282,7 +283,7 @@ export const DomainTab: React.FC<DomainTabProps> = ({
                 icon={<Trash2 className="w-3.5 h-3.5 text-red-400" />}
                 className="w-full sm:w-auto text-red-400 hover:text-red-300 justify-center"
               >
-                Lepas Domain
+                {t('pengaturan.lepasDomain')}
               </Button>
             )}
           </div>

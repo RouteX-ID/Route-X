@@ -14,6 +14,7 @@ import { CreateAPIKeyDrawer } from './components/apikeys/CreateAPIKeyDrawer';
 import { Client } from './pages/Client';
 import { AuditLogs } from './pages/AuditLogs';
 import type { APIKey } from './types';
+import { kamusId } from './lib/bahasa/kamus-id';
 
 // Spec pengunci Batch Polesan R (Putaran Polesan UI/UX #3,
 // kandidat R-01..R-08). Setiap asersi menarget perilaku BARU:
@@ -227,22 +228,29 @@ describe('R-04 — judul toast validasi formulir spesifik per formulir', () => {
     expect(bacaSumber('components/providers/CreateProviderModal.tsx')).toContain(
       "t('penyedia.dataPenyediaTidakLengkap')",
     );
-    expect(bacaSumber('pages/Webhooks.tsx')).toContain("'Data Webhook Tidak Lengkap'");
+    // PR-I5: judul toast webhook kini kunci kamus (pola penyedia di atas).
+    expect(bacaSumber('pages/Webhooks.tsx')).toContain("t('webhook.dataTidakLengkapJudul')");
   });
 });
 
 // ---------------------------------------------------------------- R-05
 describe('R-05 — elipsis satu karakter "…" di semua teks dinamis', () => {
-  const situs: Array<[string, string[], string[]]> = [
-    // [berkas, string lama yang harus hilang, string baru yang harus ada]
+  const situs: Array<[string, string[], string[], Array<[keyof typeof kamusId, string]>?]> = [
+    // [berkas, string lama yang harus hilang, string baru yang harus ada,
+    //  (PR-I5) kunci kamus + literal id lama bila teks pindah ke kamus]
     ['lib/bahasa/kamus-id.ts', ['Memuat modul {nama}...'], ['Memuat modul {nama}…']],
     ['lib/bahasa/kamus-id.ts', ['Memuat data telemetri...'], ['Memuat data telemetri…']],
     ['lib/bahasa/kamus-id.ts', ['Muat Lebih Banyak...'], ['Muat Lebih Banyak…']],
-    ['pages/AuditLogs.tsx', [], ['Muat Lebih Banyak…']],
+    ['pages/AuditLogs.tsx', [], ["t('audit.muatLebihBanyak')"], [['audit.muatLebihBanyak', 'Muat Lebih Banyak…']]],
     [
       'pages/Webhooks.tsx',
       ['Menyimpan...', 'Memuat riwayat pengiriman...', 'Memuat detail...'],
-      ['Menyimpan…', 'Memuat riwayat pengiriman…', 'Muat Lebih Banyak…'],
+      ["t('webhook.menyimpan')", "t('webhook.memuatRiwayat')", "t('webhook.muatLebihBanyak')"],
+      [
+        ['webhook.menyimpan', 'Menyimpan…'],
+        ['webhook.memuatRiwayat', 'Memuat riwayat pengiriman…'],
+        ['webhook.muatLebihBanyak', 'Muat Lebih Banyak…'],
+      ],
     ],
     ['lib/bahasa/kamus-id.ts', ['Cari cepat...'], ['Cari cepat…']],
     [
@@ -253,11 +261,15 @@ describe('R-05 — elipsis satu karakter "…" di semua teks dinamis', () => {
     [
       'components/settings/BackupTab.tsx',
       ["'Memuat...'", 'Mulai Pemulihan Basis Data...'],
-      ["'Memuat…'", 'Mulai Pemulihan Basis Data…'],
+      ["t('pengaturan.memuat')", "t('pengaturan.mulaiPemulihan')"],
+      [
+        ['pengaturan.memuat', 'Memuat…'],
+        ['pengaturan.mulaiPemulihan', 'Mulai Pemulihan Basis Data…'],
+      ],
     ],
-    ['pages/Users.tsx', ['Memuat detail...'], ['Memuat detail…']],
-    ['pages/ChangePassword.tsx', ['Mengalihkan...'], ['Mengalihkan…']],
-    ['components/cli/CLIExportModal.tsx', ['Memuat skrip...'], ['Memuat skrip…']],
+    ['pages/Users.tsx', ['Memuat detail...'], ["t('pengguna.memuatDetail')"], [['pengguna.memuatDetail', 'Memuat detail…']]],
+    ['pages/ChangePassword.tsx', ['Mengalihkan...'], ["t('kataSandi.berhasilDiperbarui')"], [['kataSandi.berhasilDiperbarui', 'Mengalihkan…']]],
+    ['components/cli/CLIExportModal.tsx', ['Memuat skrip...'], ["t('cli.memuatSkrip')"], [['cli.memuatSkrip', 'Memuat skrip…']]],
     [
       'lib/bahasa/kamus-id.ts',
       ['Menguji Gateway...'],
@@ -269,7 +281,8 @@ describe('R-05 — elipsis satu karakter "…" di semua teks dinamis', () => {
     [
       'components/cli/CLIFilterToolbar.tsx',
       ['Cari CLI...'],
-      ['Cari CLI…'],
+      ["t('cli.cariCliPlaceholder')"],
+      [['cli.cariCliPlaceholder', 'Cari CLI…']],
     ],
     [
       'lib/bahasa/kamus-id.ts',
@@ -284,7 +297,8 @@ describe('R-05 — elipsis satu karakter "…" di semua teks dinamis', () => {
     [
       'pages/Client.tsx',
       ['Cari kunci API...'],
-      ['Cari kunci API…'],
+      ["t('client.cariKunciApiPlaceholder')"],
+      [['client.cariKunciApiPlaceholder', 'Cari kunci API…']],
     ],
     [
       'lib/bahasa/kamus-id.ts',
@@ -293,10 +307,11 @@ describe('R-05 — elipsis satu karakter "…" di semua teks dinamis', () => {
     ],
   ];
 
-  it.each(situs)('%s: elipsis lama hilang, elipsis tunggal tampil', (berkas, lama, baru) => {
+  it.each(situs)('%s: elipsis lama hilang, elipsis tunggal tampil', (berkas, lama, baru, kamus) => {
     const isi = bacaSumber(berkas);
     for (const s of lama) expect(isi).not.toContain(s);
     for (const s of baru) expect(isi).toContain(s);
+    for (const [kunci, literal] of kamus ?? []) expect(kamusId[kunci]).toContain(literal);
   });
 });
 
@@ -331,7 +346,7 @@ describe('R-06 — bahasa memuat Dasbor: skeleton pulse + teks pendamping', () =
 describe('R-07 — sisa istilah Inggris tombol/label', () => {
   it('halaman Client: tombol "Buat Kunci API" (bukan "Buat API Key")', () => {
     const isi = bacaSumber('pages/Client.tsx');
-    expect(isi).toContain('Buat Kunci API');
+    expect(isi).toContain("t('client.buatKunciApi')"); expect(kamusId['client.buatKunciApi']).toBe('Buat Kunci API');
     expect(isi).not.toContain('Buat API Key');
   });
 

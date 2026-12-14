@@ -32,6 +32,8 @@ import { keadaanMuat } from '../lib/keadaanMuat';
 import { usePenjagaPerubahan } from '../lib/usePenjagaPerubahan';
 import { useDaftarkanPemeriksaKotor } from '../lib/useDaftarkanPemeriksaKotor';
 import { statusKlien } from '../lib/statusKunci';
+import { useBahasa } from '../lib/bahasa/BahasaProvider';
+import type { KunciBahasa } from '../lib/bahasa/kamus-id';
 import type { APIKey, BreakdownItem, Budget, CLITool, Model } from '../types';
 import { getToolCompleteSnippet } from '../components/cli/types';
 import { CLIExportModal } from '../components/cli/CLIExportModal';
@@ -119,6 +121,7 @@ const semaiKedaluwarsaLokal = (iso?: string | null): string => {
 
 export const Client: React.FC = () => {
   const { toast, confirmModal } = useToast();
+  const { t, tJamak, bahasa } = useBahasa();
   // B-1654(c): id stabil untuk asosiasi label wizard + petunjuk
   // kedaluwarsa (aria-describedby kedua input).
   const idPilihKunciLama = useId();
@@ -130,7 +133,7 @@ export const Client: React.FC = () => {
   const [pemakaian, setPemakaian] = useState<Map<string, BreakdownItem>>(new Map());
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [sumberGagal, setSumberGagal] = useState<string[]>([]);
+  const [sumberGagal, setSumberGagal] = useState<KunciBahasa[]>([]);
   // Konsolidasi Client (6 Des 2026): penanda terpotong per sumber
   // (FE-38) + keadaan model khusus untuk drawer cakupan.
   const [keysTerpotong, setKeysTerpotong] = useState(false);
@@ -243,7 +246,7 @@ export const Client: React.FC = () => {
 
   // Neon #4b: pemulihan per sumber menghapus labelnya dari
   // sumberGagal — banner generik tidak menempel dengan info basi.
-  const hapusGagal = (label: string) =>
+  const hapusGagal = (label: KunciBahasa) =>
     setSumberGagal((prev) => prev.filter((x) => x !== label));
 
   const muatAnggaran = async () => {
@@ -252,7 +255,7 @@ export const Client: React.FC = () => {
       setBudgets(segar.items || []);
       setBudgetsTerpotong(!!segar.terpotong);
       setBudgetsGagal(false);
-      hapusGagal('anggaran');
+      hapusGagal('client.sumberAnggaran');
     } else {
       setBudgetsGagal(true);
     }
@@ -267,7 +270,7 @@ export const Client: React.FC = () => {
       setModels(segar.items || []);
       setModelsTerpotong(!!segar.terpotong);
       setModelsGagal(false);
-      hapusGagal('model');
+      hapusGagal('client.sumberModel');
     } else {
       setModelsGagal(true);
     }
@@ -287,7 +290,7 @@ export const Client: React.FC = () => {
     setModelsLoading(true);
     setToolsLoading(true);
     setSumberGagal([]);
-    const catatGagal = (label: string) =>
+    const catatGagal = (label: KunciBahasa) =>
       setSumberGagal((prev) => (prev.includes(label) ? prev : [...prev, label]));
 
     // Lemparan sinkron saat MEMBANGUN rantai (namespace api tidak
@@ -310,7 +313,7 @@ export const Client: React.FC = () => {
       })
       .catch((err: unknown) => {
         if (loadReqRef.current !== req) return;
-        catatGagal('kunci API');
+        catatGagal('client.sumberKunciApi');
         // Pesan galat nyata tampil di QueryError (paritas halaman
         // Kunci API lama, B-555) — bukan teks generik yang menelan
         // penyebabnya.
@@ -324,11 +327,11 @@ export const Client: React.FC = () => {
       .then((res) => {
         if (loadReqRef.current !== req) return;
         if (res) setTools(res.tools || []);
-        else catatGagal('katalog perkakas');
+        else catatGagal('client.sumberKatalogPerkakas');
       })
       .catch(() => {
         if (loadReqRef.current !== req) return;
-        catatGagal('katalog perkakas');
+        catatGagal('client.sumberKatalogPerkakas');
       })
       .finally(() => {
         if (loadReqRef.current === req) setToolsLoading(false);
@@ -343,7 +346,7 @@ export const Client: React.FC = () => {
       })
       .catch(() => {
         if (loadReqRef.current !== req) return;
-        catatGagal('model');
+        catatGagal('client.sumberModel');
         setModelsGagal(true);
       })
       .finally(() => {
@@ -359,7 +362,7 @@ export const Client: React.FC = () => {
       })
       .catch(() => {
         if (loadReqRef.current !== req) return;
-        catatGagal('anggaran');
+        catatGagal('client.sumberAnggaran');
         setBudgetsGagal(true);
       });
 
@@ -373,7 +376,7 @@ export const Client: React.FC = () => {
       })
       .catch(() => {
         if (loadReqRef.current !== req) return;
-        catatGagal('pemakaian');
+        catatGagal('client.sumberPemakaian');
         setPemakaianTermuat(false);
       });
 
@@ -393,7 +396,7 @@ export const Client: React.FC = () => {
 
   const handleCopy = async (text: string, key: string) => {
     if (!text) {
-      toast.error('Tidak ada teks untuk disalin.', 'Tidak Ada Teks');
+      toast.error(t('client.tidakAdaTeksDisalin'), t('client.tidakAdaTeksJudul'));
       return;
     }
     try {
@@ -404,18 +407,18 @@ export const Client: React.FC = () => {
       // timer yang tidak akan pernah dibatalkan cleanup.
       if (!terpasangRef.current) return;
       setCopiedKey(key);
-      toast.success('Teks berhasil disalin.', 'Disalin');
+      toast.success(t('client.teksBerhasilDisalin'), t('client.disalinJudul'));
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
       copyTimerRef.current = setTimeout(() => setCopiedKey(null), 2000);
     } catch (err: unknown) {
-      toast.error('Gagal menyalin: ' + (err instanceof Error ? err.message : String(err)));
+      toast.error(t('umum.gagalMenyalin', { pesan: err instanceof Error ? err.message : String(err) }));
     }
   };
 
   const handleBuatKunci = async () => {
     const nama = namaPerangkat.trim();
     if (!nama) {
-      toast.error('Isi dulu label perangkatnya, misalnya "Laptop Pribadi".', 'Label Kosong');
+      toast.error(t('client.labelPerangkatKosong'), t('client.labelKosongJudul'));
       return;
     }
     if (membuatKunci) return;
@@ -426,16 +429,16 @@ export const Client: React.FC = () => {
       const raw = res.raw_key || '';
       setKunciTerpilih({ id: res.key?.id || '', name: res.key?.name || nama, raw });
       toast.success(
-        `Kunci khusus perangkat "${nama}" dibuat. Nilai mentahnya hanya tampil saat ini — salin ke laptop Anda lewat paket penyiapan di bawah.`,
-        'Kunci Perangkat Dibuat',
+        t('client.kunciPerangkatDibuatPesan', { nama }),
+        t('client.kunciPerangkatDibuatJudul'),
       );
       // Segarkan daftar kunci agar kunci baru tampil juga sebagai
       // kartu klien di daftar bawah.
       await muatDaftarKunci();
     } catch (err: unknown) {
       toast.error(
-        'Gagal membuat kunci: ' + (err instanceof Error ? err.message : String(err)),
-        'Gagal Membuat Kunci',
+        t('client.gagalMembuatKunciPesan', { pesan: err instanceof Error ? err.message : String(err) }),
+        t('client.gagalMembuatKunciJudul'),
       );
     } finally {
       setMembuatKunci(false);
@@ -492,17 +495,18 @@ export const Client: React.FC = () => {
         periodLabel:
           // FE-24: 'total' bukan 'Bulanan' — pagu seumur anggaran.
           b.period === 'daily'
-            ? 'Harian'
+            ? t('client.periodeHarian')
             : b.period === 'weekly'
-              ? 'Mingguan'
+              ? t('client.periodeMingguan')
               : b.period === 'total'
-                ? 'Total'
-                : 'Bulanan',
+                ? t('client.periodeTotal')
+                : t('client.periodeBulanan'),
         thresholdPct: b.alert_threshold ?? b.alert_threshold_pct ?? 80,
       });
     }
     return map;
-  }, [budgets]);
+    // bahasa: label periode ikut saklar bahasa.
+  }, [budgets, bahasa]);
 
   const filteredKeys = useMemo(() => {
     if (!searchQuery.trim()) return keys;
@@ -548,29 +552,30 @@ export const Client: React.FC = () => {
     const sudahDicabut = statusKlien(k) === 'Dicabut';
     try {
       const ok = await confirmModal({
-        title: sudahDicabut ? 'Hapus Permanen Kunci Klien?' : 'Cabut Kunci Klien?',
+        title: sudahDicabut ? t('client.hapusPermanenKunciJudul') : t('client.cabutKunciJudul'),
         message: sudahDicabut
-          ? `Hapus catatan kunci "${k.name}" secara permanen? Kunci ini sudah dicabut dan tidak dapat dipakai lagi; yang dihapus adalah catatannya dari daftar. Riwayat permintaan milik kunci ini tetap tersimpan.`
-          : `Cabut kunci "${k.name}" secara permanen? Tindakan ini tidak bisa dibatalkan: seluruh klien dan skrip yang memakainya akan langsung ditolak, dan kunci tidak bisa dipulihkan. Riwayat permintaan milik kunci ini tetap tersimpan. Untuk mematikan sementara tanpa menghapus, gunakan tombol Nonaktifkan pada kartunya di halaman ini.`,
-        confirmText: sudahDicabut ? 'Ya, Hapus Permanen' : 'Ya, Cabut Permanen',
-        cancelText: 'Batal',
+          ? t('client.hapusCatatanKunciPesan', { nama: k.name })
+          : t('client.cabutKunciPesan', { nama: k.name }),
+        confirmText: sudahDicabut ? t('client.yaHapusPermanen') : t('client.yaCabutPermanen'),
+        cancelText: t('umum.batal'),
         danger: true,
       });
       if (!ok) return;
       await api.apiKeys.remove(k.id);
       toast.success(
         sudahDicabut
-          ? `Catatan kunci klien "${k.name}" berhasil dihapus permanen.`
-          : `Kunci klien "${k.name}" berhasil dicabut secara permanen.`,
-        sudahDicabut ? 'Catatan Dihapus' : 'Kunci Dicabut',
+          ? t('client.catatanKunciDihapusPesan', { nama: k.name })
+          : t('client.kunciDicabutPesan', { nama: k.name }),
+        sudahDicabut ? t('client.catatanDihapusJudul') : t('client.kunciDicabutJudul'),
       );
       if (kunciTerpilih?.id === k.id) setKunciTerpilih(null);
       await muatDaftarKunci();
     } catch (err: unknown) {
       toast.error(
-        (sudahDicabut ? 'Gagal menghapus catatan kunci: ' : 'Gagal mencabut kunci: ') +
-          (err instanceof Error ? err.message : String(err)),
-        sudahDicabut ? 'Gagal Menghapus' : 'Gagal Mencabut',
+        t(sudahDicabut ? 'client.gagalMenghapusCatatanPesan' : 'client.gagalMencabutKunciPesan', {
+          pesan: err instanceof Error ? err.message : String(err),
+        }),
+        sudahDicabut ? t('client.gagalMenghapusJudul') : t('client.gagalMencabutJudul'),
       );
     } finally {
       deletingKeyIdRef.current = null;
@@ -589,10 +594,10 @@ export const Client: React.FC = () => {
     setRotatingKeyId(k.id);
     try {
       const ok = await confirmModal({
-        title: 'Putar Kunci Klien?',
-        message: `Putar kunci "${k.name}"? Kunci lama langsung tidak berlaku dan klien yang memakainya harus memakai kunci baru. Nilai kunci baru hanya tampil satu kali — salin lewat paket penyiapan yang terbuka sesudah ini.`,
-        confirmText: 'Ya, Putar Kunci',
-        cancelText: 'Batal',
+        title: t('client.putarKunciJudul'),
+        message: t('client.putarKunciPesan', { nama: k.name }),
+        confirmText: t('client.yaPutarKunci'),
+        cancelText: t('umum.batal'),
         danger: true,
       });
       if (!ok) return;
@@ -635,20 +640,32 @@ export const Client: React.FC = () => {
         // tak terdaftar karena kunci tercabut tidak ada di kunciAktif.
         setIdKunciLama(res.key?.id || '');
         toast.success(
-          `Kunci klien "${k.name}" berhasil diputar. Salin nilai barunya dari paket penyiapan di atas — nilai itu tidak tampil lagi sesudah halaman ini ditutup.`,
-          'Kunci Diputar',
+          t('client.kunciDiputarPesan', { nama: k.name }),
+          t('client.kunciDiputarJudul'),
         );
       } else if (statusBaru === 'Kedaluwarsa') {
         setIdKunciLama('');
         toast.warn(
-          `Kunci klien "${k.name}" berhasil diputar, tetapi kunci baru mewarisi status Kedaluwarsa dari kunci lama — perpanjang atau hapus tanggal kedaluwarsa lewat tombol Ubah di kartunya sebelum dipakai. Nilai barunya hanya tampil sekali: salin dari paket penyiapan di atas.`,
-          'Kunci Diputar (Kedaluwarsa)',
+          t('client.kunciDiputarKedaluwarsaPesan', { nama: k.name }),
+          t('client.kunciDiputarKedaluwarsaJudul'),
         );
       } else {
         setIdKunciLama('');
         toast.warn(
-          `Kunci klien "${k.name}" berhasil diputar, tetapi kunci baru mewarisi status ${statusBaru} dari kunci lama — aktifkan dari kartunya sebelum dipakai. Nilai barunya hanya tampil sekali: salin dari paket penyiapan di atas.`,
-          'Kunci Diputar (Tidak Aktif)',
+          t('client.kunciDiputarTidakAktifPesan', {
+            nama: k.name,
+            status: t(
+              (
+                {
+                  Aktif: 'client.statusAktif',
+                  Nonaktif: 'client.statusNonaktif',
+                  Dicabut: 'client.statusDicabut',
+                  Kedaluwarsa: 'client.statusKedaluwarsa',
+                } as const
+              )[statusBaru],
+            ),
+          }),
+          t('client.kunciDiputarTidakAktifJudul'),
         );
       }
       // B-1865 ronde 2: titik ini dicapai SESUDAH beberapa await
@@ -664,8 +681,8 @@ export const Client: React.FC = () => {
       }, 50);
     } catch (err: unknown) {
       toast.error(
-        'Gagal memutar kunci: ' + (err instanceof Error ? err.message : String(err)),
-        'Gagal Memutar Kunci',
+        t('client.gagalMemutarKunciPesan', { pesan: err instanceof Error ? err.message : String(err) }),
+        t('client.gagalMemutarKunciJudul'),
       );
     } finally {
       rotatingKeyIdRef.current = null;
@@ -683,10 +700,10 @@ export const Client: React.FC = () => {
     try {
       if (k.enabled) {
         const ok = await confirmModal({
-          title: 'Nonaktifkan Klien?',
-          message: `Nonaktifkan kunci "${k.name}"? Klien dan skrip yang memakainya akan langsung ditolak sampai kunci ini diaktifkan kembali. Kunci tidak dihapus — aktifkan lagi kapan saja dari kartu ini.`,
-          confirmText: 'Ya, Nonaktifkan',
-          cancelText: 'Batal',
+          title: t('client.nonaktifkanKlienJudul'),
+          message: t('client.nonaktifkanKlienPesan', { nama: k.name }),
+          confirmText: t('client.yaNonaktifkan'),
+          cancelText: t('umum.batal'),
           danger: true,
         });
         if (!ok) return;
@@ -694,15 +711,15 @@ export const Client: React.FC = () => {
       await api.apiKeys.toggle(k.id, !k.enabled);
       toast.success(
         k.enabled
-          ? `Klien "${k.name}" dinonaktifkan. Klien yang memakainya akan ditolak sampai diaktifkan kembali.`
-          : `Klien "${k.name}" diaktifkan kembali.`,
-        k.enabled ? 'Klien Nonaktif' : 'Klien Aktif',
+          ? t('client.klienDinonaktifkanPesan', { nama: k.name })
+          : t('client.klienDiaktifkanPesan', { nama: k.name }),
+        k.enabled ? t('client.klienNonaktifJudul') : t('client.klienAktifJudul'),
       );
       await muatDaftarKunci();
     } catch (err: unknown) {
       toast.error(
-        'Gagal mengubah status klien: ' + (err instanceof Error ? err.message : String(err)),
-        'Gagal Mengubah Status',
+        t('client.gagalMengubahStatusPesan', { pesan: err instanceof Error ? err.message : String(err) }),
+        t('client.gagalMengubahStatusJudul'),
       );
     } finally {
       setTogglingKeyId(null);
@@ -849,7 +866,7 @@ export const Client: React.FC = () => {
     jumlah: scopeSiap ? scopeOptions.length : 0,
   });
   const galatScope =
-    allowedError ?? (modelsGagal ? 'Daftar model gagal dimuat.' : null);
+    allowedError ?? (modelsGagal ? t('client.daftarModelGagalDimuat') : null);
   const handleRetryScope = () => {
     if (allowedError != null && selectedKey) {
       void handleOpenAllowed(selectedKey);
@@ -935,11 +952,11 @@ export const Client: React.FC = () => {
         model_ids: modelIds,
         provider_ids: providerIds,
       });
-      toast.success('Cakupan Hak Akses Kunci API berhasil diperbarui.', 'Cakupan Kunci Diperbarui');
+      toast.success(t('client.cakupanDiperbaruiPesan'), t('client.cakupanDiperbaruiJudul'));
       setIsAllowedOpen(false);
       await muatDaftarKunci();
     } catch (err: unknown) {
-      toast.error('Gagal menyimpan cakupan yang diizinkan: ' + getErrorMessage(err));
+      toast.error(t('client.gagalMenyimpanCakupanPesan', { pesan: getErrorMessage(err) }));
     } finally {
       setIsSavingAllowed(false);
     }
@@ -990,11 +1007,11 @@ export const Client: React.FC = () => {
     // B-1044: penjaga lapis 1 — buat kunci tidak idempoten.
     if (isSubmittingCreate) return;
     if (!formData.name) {
-      toast.error('Nama kunci wajib diisi.', 'Data Kunci API Tidak Lengkap');
+      toast.error(t('client.namaKunciWajib'), t('client.dataKunciTidakLengkapJudul'));
       return;
     }
     if (formData.rpm_limit < 0 || formData.tpm_limit < 0) {
-      toast.error('Batas RPM/TPM tidak boleh negatif (0 = tanpa batas).', 'Batas Laju Tidak Valid');
+      toast.error(t('client.batasRpmTpmNegatif'), t('client.batasLajuTidakValidJudul'));
       return;
     }
     const anggaranTeks = formData.monthlyBudgetUsd.trim();
@@ -1002,7 +1019,7 @@ export const Client: React.FC = () => {
     if (anggaranTeks !== '') {
       const hasil = parseJumlahUsd(anggaranTeks);
       if (!hasil.ok) {
-        toast.error(hasil.pesan, 'Anggaran Tidak Valid');
+        toast.error(hasil.pesan, t('client.anggaranTidakValidJudul'));
         return;
       }
       budgetNum = hasil.nilai;
@@ -1025,12 +1042,12 @@ export const Client: React.FC = () => {
       const keyId = res.key?.id;
       let budgetWarning: string | null = null;
       if (budgetNum !== null && !keyId) {
-        budgetWarning = 'respons pembuatan kunci tidak memuat id kunci, jadi alokasi anggaran tidak dapat dibuat otomatis.';
+        budgetWarning = t('client.responsTanpaIdKunci');
       }
       if (keyId && budgetNum !== null) {
         try {
           await api.budgets.create({
-            name: `Anggaran ${formData.name}`,
+            name: t('client.namaAnggaranKunci', { nama: formData.name }),
             scope: 'api_key',
             scope_id: keyId,
             period: 'monthly',
@@ -1048,21 +1065,21 @@ export const Client: React.FC = () => {
 
       if (budgetWarning) {
         toast.warn(
-          `Kunci API dibuat, namun alokasi anggaran otomatis gagal: ${budgetWarning}`,
-          'Kunci Dibuat Sebagian',
+          t('client.kunciDibuatAnggaranGagalPesan', { pesan: budgetWarning }),
+          t('client.kunciDibuatSebagianJudul'),
         );
       } else {
         toast.success(
           budgetNum !== null
-            ? `Kunci API dan alokasi anggaran $${budgetNum.toFixed(2)}/bulan berhasil dibuat.`
-            : 'Kunci API baru berhasil dibuat.',
-          'Kunci API Dibuat',
+            ? t('client.kunciDanAnggaranDibuatPesan', { jumlah: budgetNum.toFixed(2) })
+            : t('client.kunciBaruDibuatPesan'),
+          t('client.kunciApiDibuatJudul'),
         );
       }
       await muatDaftarKunci();
       await muatAnggaran();
     } catch (err: unknown) {
-      toast.error('Gagal membuat API key: ' + getErrorMessage(err));
+      toast.error(t('client.gagalMembuatApiKeyPesan', { pesan: getErrorMessage(err) }));
     } finally {
       setIsSubmittingCreate(false);
     }
@@ -1134,15 +1151,19 @@ export const Client: React.FC = () => {
     const muatan: Record<string, unknown> = {};
     if (formUbah.nama.trim() !== potretUbah.nama) muatan.name = formUbah.nama.trim();
     const labelIsian = (field: keyof FormUbah): string =>
-      ({
-        rps: 'Batas RPS',
-        rpm: 'Batas RPM',
-        tpm: 'Batas TPM',
-        reqHarian: 'Batas Permintaan Harian',
-        reqBulanan: 'Batas Permintaan Bulanan',
-        tokenHarian: 'Batas Token Harian',
-        tokenBulanan: 'Batas Token Bulanan',
-      })[field as string] ?? 'batas';
+      t(
+        (
+          {
+            rps: 'client.batasRps',
+            rpm: 'client.batasRpm',
+            tpm: 'client.batasTpm',
+            reqHarian: 'client.batasPermintaanHarian',
+            reqBulanan: 'client.batasPermintaanBulanan',
+            tokenHarian: 'client.batasTokenHarian',
+            tokenBulanan: 'client.batasTokenBulanan',
+          } as Record<string, KunciBahasa>
+        )[field as string] ?? 'client.batasFallback',
+      );
     const angka = (
       field: keyof FormUbah,
       kolom: string,
@@ -1159,7 +1180,7 @@ export const Client: React.FC = () => {
       // notasi ilmiah ("12e3") yang dulu lolos Number() kini ditolak
       // di sini dengan pesan yang sama (pola validasi B-1843).
       if (!/^\d+$/.test(kini) || !Number.isFinite(n) || n <= 0) {
-        throw new Error(`Isian ${labelIsian(field)} harus berupa angka lebih dari 0, atau kosongkan untuk menghapus batas.`);
+        throw new Error(t('client.isianBatasHarusAngka', { label: labelIsian(field) }));
       }
       muatan[kolom] = n;
     };
@@ -1172,7 +1193,7 @@ export const Client: React.FC = () => {
       angka('tokenHarian', 'daily_token_limit', potretUbah.tokenHarian);
       angka('tokenBulanan', 'monthly_token_limit', potretUbah.tokenBulanan);
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : String(err), 'Isian Tidak Sah');
+      toast.error(err instanceof Error ? err.message : String(err), t('client.isianTidakSahJudul'));
       return;
     }
     const ipKini = formUbah.ip
@@ -1215,8 +1236,8 @@ export const Client: React.FC = () => {
         );
         if (!tglSah || !jamSah || Number.isNaN(dt.getTime())) {
           toast.error(
-            'Isian Kedaluwarsa harus memuat tanggal (TTTT-BB-HH) dan jam (JJ:MM) yang sah, atau kosongkan keduanya untuk menghapus kedaluwarsa.',
-            'Isian Tidak Sah',
+            t('client.isianKedaluwarsaTidakSah'),
+            t('client.isianTidakSahJudul'),
           );
           return;
         }
@@ -1224,7 +1245,7 @@ export const Client: React.FC = () => {
       }
     }
     if (Object.keys(muatan).length === 0) {
-      toast.info('Tidak ada perubahan untuk disimpan.', 'Tanpa Perubahan');
+      toast.info(t('client.tidakAdaPerubahanDisimpan'), t('client.tanpaPerubahanJudul'));
       return;
     }
     setMenyimpanUbah(true);
@@ -1248,13 +1269,13 @@ export const Client: React.FC = () => {
         ip: ipKini.join('\n'),
         kedaluwarsa: formUbah.kedaluwarsa,
       });
-      toast.success(`Klien "${kunciUbah.name}" berhasil diperbarui.`, 'Klien Diperbarui');
+      toast.success(t('client.klienDiperbaruiPesan', { nama: kunciUbah.name }), t('client.klienDiperbaruiJudul'));
       tutupUbah();
       await muatDaftarKunci();
     } catch (err: unknown) {
       toast.error(
-        'Gagal menyimpan perubahan: ' + (err instanceof Error ? err.message : String(err)),
-        'Gagal Menyimpan',
+        t('client.gagalMenyimpanPerubahanPesan', { pesan: err instanceof Error ? err.message : String(err) }),
+        t('client.gagalMenyimpanJudul'),
       );
     } finally {
       setMenyimpanUbah(false);
@@ -1264,7 +1285,7 @@ export const Client: React.FC = () => {
   return (
     <div className="space-y-6">
       <PageHeader
-        description="Kelola kunci API untuk perangkat & aplikasi yang terhubung ke gateway, beserta cakupan model, batas, dan paket penyiapannya."
+        description={t('client.deskripsiHalaman')}
         actions={
           <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
             <Button
@@ -1273,7 +1294,7 @@ export const Client: React.FC = () => {
               onClick={() => void loadData()}
               isLoading={loading}
               icon={<RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />}
-              aria-label="Segarkan daftar kunci"
+              aria-label={t('client.segarkanDaftarKunciAria')}
               className="min-h-[44px] sm:min-h-[38px] min-w-[44px] sm:min-w-[38px]"
             />
             {/* B-1690: saat daftar kosong, CTA EmptyState adalah
@@ -1287,7 +1308,7 @@ export const Client: React.FC = () => {
                 icon={<Plus className="w-4 h-4" aria-hidden="true" />}
                 className="font-semibold"
               >
-                Buat Kunci API
+                {t('client.buatKunciApi')}
               </Button>
             )}
             <Button
@@ -1298,14 +1319,14 @@ export const Client: React.FC = () => {
               onClick={() => setWizardTerbuka((v) => !v)}
             >
               <Plus className="w-4 h-4" />
-              Hubungkan Perangkat Baru
+              {t('client.hubungkanPerangkatBaru')}
             </Button>
           </div>
         }
       />
 
       {loadError && <QueryError message={loadError} onRetry={() => void loadData()} />}
-      {sumberGagal.filter((x) => x !== 'anggaran').length > 0 && !loadError && (
+      {sumberGagal.filter((x) => x !== 'client.sumberAnggaran').length > 0 && !loadError && (
         <div
           role="status"
           aria-live="polite"
@@ -1313,8 +1334,12 @@ export const Client: React.FC = () => {
         >
           <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" aria-hidden="true" />
           <span>
-            Sebagian data gagal dimuat: {sumberGagal.filter((x) => x !== 'anggaran').join(', ')}. Bagian terkait tampil kosong karena
-            datanya tidak termuat — bukan karena datanya tidak ada.
+            {t('client.sebagianDataGagal', {
+              sumber: sumberGagal
+                .filter((x) => x !== 'client.sumberAnggaran')
+                .map((x) => t(x))
+                .join(', '),
+            })}
           </span>
         </div>
       )}
@@ -1328,7 +1353,7 @@ export const Client: React.FC = () => {
           <section className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5 space-y-4">
             <h2 className="text-sm font-semibold text-text-primary flex items-center gap-2">
               <KeyRound className="w-4 h-4 text-accent-text" aria-hidden="true" />
-              Kunci Khusus Perangkat
+              {t('client.kunciKhususPerangkat')}
             </h2>
 
             <div
@@ -1338,12 +1363,12 @@ export const Client: React.FC = () => {
               <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
               <span className="space-y-1">
                 <span className="block">
-                  Kunci yang dipilih di halaman ini akan <strong>tersalin ke mesin lain</strong> —
-                  perlakukan seperti kata sandi. Jangan memakai kunci yang dipakai server itu
-                  sendiri untuk perangkat luar.
+                  {t('client.peringatanKunciTersalin')}
+                  <strong>{t('client.tersalinKeMesinLain')}</strong>
+                  {t('client.peringatanKunciTersalin2')}
                 </span>
                 <span className="block">
-                  Bila kunci perangkat bocor, cabut segera dari{' '}
+                  {t('client.bilaKunciBocor')}
                   {/* B-1673: target sentuh kelas permukaan data
                       >= 28px (DS-10 A) — dulu tautan sebaris 16px.
                       Konsolidasi Client: tujuannya kini daftar di
@@ -1357,7 +1382,7 @@ export const Client: React.FC = () => {
                         ?.scrollIntoView({ behavior: 'smooth' });
                     }}
                   >
-                    daftar klien di bawah
+                    {t('client.daftarKlienDiBawah')}
                   </button>
                   .
                 </span>
@@ -1375,7 +1400,7 @@ export const Client: React.FC = () => {
                     : 'bg-bg-surface-2 text-text-muted border-border hover:text-white'
                 }`}
               >
-                Buat Kunci Baru (disarankan)
+                {t('client.buatKunciBaruDisarankan')}
               </button>
               <button
                 type="button"
@@ -1387,7 +1412,7 @@ export const Client: React.FC = () => {
                     : 'bg-bg-surface-2 text-text-muted border-border hover:text-white'
                 }`}
               >
-                Pakai Kunci yang Sudah Ada
+                {t('client.pakaiKunciSudahAda')}
               </button>
             </div>
 
@@ -1395,12 +1420,12 @@ export const Client: React.FC = () => {
               <div className="space-y-3">
                 <div className="flex flex-col sm:flex-row gap-2 sm:items-end">
                   <label className="flex-1 space-y-1">
-                    <span className="text-xs text-text-muted">Label perangkat</span>
+                    <span className="text-xs text-text-muted">{t('client.labelPerangkat')}</span>
                     <input
                       type="text"
                       value={namaPerangkat}
                       onChange={(e) => setNamaPerangkat(e.target.value)}
-                      placeholder='misalnya "Laptop Pribadi"'
+                      placeholder={t('client.labelPerangkatPlaceholder')}
                       autoComplete="off"
                       className="w-full bg-bg-surface-2 border border-border rounded-md px-3 py-2 min-h-[44px] sm:min-h-[38px] text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
                     />
@@ -1412,7 +1437,7 @@ export const Client: React.FC = () => {
                     className="gap-1.5"
                   >
                     <KeyRound className="w-3.5 h-3.5" />
-                    {membuatKunci ? 'Membuat…' : 'Buat Kunci Perangkat'}
+                    {membuatKunci ? t('client.membuat') : t('client.buatKunciPerangkat')}
                   </Button>
                 </div>
                 <Checkbox
@@ -1420,25 +1445,28 @@ export const Client: React.FC = () => {
                   onChange={(e) => setTambahModelsRead(e.target.checked)}
                   label={
                     <span className="text-xs text-text-secondary">
-                      Tambahkan cakupan <code>models:read</code> (bawaan: hanya <code>inference</code>)
+                      {t('client.tambahCakupanModelsRead')}
+                      <code>models:read</code>
+                      {t('client.tambahCakupanModelsRead2')}
+                      <code>inference</code>
+                      {t('client.tambahCakupanModelsRead3')}
                     </span>
                   }
                 />
                 <p className="text-[11px] text-text-muted">
-                  Kunci baru dibuat khusus untuk perangkat ini dengan cakupan bawaan{' '}
-                  <code>inference</code>. Nilai mentahnya hanya tampil satu kali — paket penyiapan di
-                  bawah langsung memakainya selama halaman ini terbuka.
+                  {t('client.kunciBaruKhususPerangkat')}
+                  <code>inference</code>
+                  {t('client.kunciBaruKhususPerangkat2')}
                 </p>
               </div>
             ) : (
               <div className="space-y-3">
                 <p className="text-[11px] text-text-muted">
-                  Memakai kunci lama hanya lewat pilihan eksplisit di daftar ini. Kunci yang sedang
-                  dipakai pada Server Host tidak akan dipilihkan otomatis untuk Anda.
+                  {t('client.memakaiKunciLamaEksplisit')}
                 </p>
                 <div className="block space-y-1">
                   <label htmlFor={idPilihKunciLama} className="block text-xs text-text-muted">
-                    Kunci yang dapat dipakai klien
+                    {t('client.kunciDapatDipakaiKlien')}
                   </label>
                   {/* B-1649: Select kustom proyek menggantikan elemen
                       select native (render bawaan browser dilarang).
@@ -1448,16 +1476,16 @@ export const Client: React.FC = () => {
                     id={idPilihKunciLama}
                     value={idKunciLama}
                     onChange={pilihKunciLama}
-                    placeholder="Pilih kunci yang dapat dipakai klien"
-                    aria-label="Kunci yang dapat dipakai klien"
+                    placeholder={t('client.pilihKunciDapatDipakaiKlien')}
+                    aria-label={t('client.kunciDapatDipakaiKlien')}
                     options={[
-                      { value: '', label: '— Pilih kunci aktif —' },
+                      { value: '', label: t('client.pilihKunciAktif') },
                       ...kunciAktif.map((k) => ({
                         value: k.id,
                         label: `${k.name} (${k.masked_key})`,
-                        description: `Terakhir dipakai: ${
-                          k.last_used_at ? formatTanggal(k.last_used_at) : 'belum pernah'
-                        }`,
+                        description: t('client.terakhirDipakai', {
+                          waktu: k.last_used_at ? formatTanggal(k.last_used_at) : t('client.belumPernah'),
+                        }),
                       })),
                     ]}
                   />
@@ -1465,8 +1493,7 @@ export const Client: React.FC = () => {
                 {kunciTerpilih && modeKunci === 'lama' && (
                   <label className="block space-y-1">
                     <span className="text-xs text-text-muted">
-                      Nilai mentah kunci "{kunciTerpilih.name}" (daftar kunci tidak menyimpannya —
-                      tempel salinan Anda bila punya; kosongkan untuk memakai penanda tempat)
+                      {t('client.nilaiMentahKunciLabel', { nama: kunciTerpilih.name })}
                     </span>
                     <input
                       type="password"
@@ -1490,10 +1517,11 @@ export const Client: React.FC = () => {
 
             {kunciTerpilih && (
               <p role="status" className="text-xs text-text-secondary">
-                Kunci terpilih untuk paket penyiapan: <strong>{kunciTerpilih.name}</strong>
+                {t('client.kunciTerpilihPaket')}
+                <strong>{kunciTerpilih.name}</strong>
                 {kunciTerpilih.raw
-                  ? ' — nilai mentah siap disalin lewat cuplikan di bawah.'
-                  : ' — nilai mentah belum diisi; cuplikan memakai penanda tempat <KUNCI_API_ROUTEX_ANDA> yang harus Anda ganti di laptop.'}
+                  ? t('client.nilaiMentahSiapDisalin')
+                  : t('client.nilaiMentahBelumDiisi')}
               </p>
             )}
           </section>
@@ -1504,7 +1532,7 @@ export const Client: React.FC = () => {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-sm font-semibold text-text-primary flex items-center gap-2 min-w-0">
                   <FileCode className="w-4 h-4 shrink-0 text-accent-text" aria-hidden="true" />
-                  Paket Penyiapan untuk "{kunciTerpilih.name}"
+                  {t('client.paketPenyiapanUntuk', { nama: kunciTerpilih.name })}
                 </h2>
                 <Button
                   variant="ghost"
@@ -1513,17 +1541,16 @@ export const Client: React.FC = () => {
                   className="text-xs gap-1 whitespace-nowrap shrink-0 text-text-muted hover:text-white"
                 >
                   <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-                  Lihat Skrip Penuh
+                  {t('client.lihatSkripPenuh')}
                 </Button>
               </div>
 
               <div className="space-y-2">
                 <h3 className="text-xs font-semibold text-text-muted uppercase tracking-wider">
-                  Ekspor Cepat Terminal Laptop
+                  {t('client.eksporCepatTerminalLaptop')}
                 </h3>
                 <p className="text-xs text-text-secondary">
-                  Jalankan perintah ini di terminal komputer/laptop Anda untuk CLI yang membaca
-                  variabel lingkungan Anthropic/OpenAI:
+                  {t('client.jalankanPerintahTerminal')}
                 </p>
                 <div className="flex items-start gap-2 bg-bg-surface-2 border border-border p-2 rounded-lg">
                   <pre className="text-[11px] font-mono text-accent-text flex-1 overflow-x-auto whitespace-pre leading-relaxed select-all m-0">
@@ -1540,7 +1567,7 @@ export const Client: React.FC = () => {
                     ) : (
                       <Copy className="w-3.5 h-3.5" />
                     )}
-                    {copiedKey === 'laptop-snippet' ? 'Tersalin' : 'Salin'}
+                    {copiedKey === 'laptop-snippet' ? t('client.tersalin') : t('client.salin')}
                   </Button>
                 </div>
                 {/* P1 Codex (temuan peninjau PR #55, 6 Des 2026):
@@ -1559,27 +1586,34 @@ export const Client: React.FC = () => {
                     Istilah "provider" diganti "penyedia" mengikuti
                     kosakata proyek. */}
                 <p className="text-[11px] leading-relaxed text-amber-300/90">
-                  Perhatian untuk Codex: perintah di atas tidak cukup untuk
-                  Codex — ia tidak membaca <code className="font-mono">OPENAI_API_BASE</code>.
-                  Tanpa penyedia di <code className="font-mono">~/.codex/config.toml</code>{' '}
-                  (<code className="font-mono">model_provider = &quot;routex&quot;</code>{' '}
-                  di tingkat akar, lalu{' '}
-                  <code className="font-mono">[model_providers.routex]</code> dengan{' '}
-                  <code className="font-mono">base_url</code> ke {publicBaseURL}/v1,{' '}
-                  <code className="font-mono">env_key = &quot;OPENAI_API_KEY&quot;</code>, dan{' '}
-                  <code className="font-mono">wire_api = &quot;responses&quot;</code>),
-                  kunci ini terkirim ke endpoint bawaan OpenAI.
+                  {t('client.peringatanCodex')}
+                  <code className="font-mono">OPENAI_API_BASE</code>
+                  {t('client.peringatanCodex2')}
+                  <code className="font-mono">~/.codex/config.toml</code>
+                  {t('client.peringatanCodex3')}
+                  <code className="font-mono">model_provider = &quot;routex&quot;</code>
+                  {t('client.peringatanCodex4')}
+                  <code className="font-mono">[model_providers.routex]</code>
+                  {t('client.peringatanCodex5')}
+                  <code className="font-mono">base_url</code>
+                  {t('client.peringatanCodex6')}
+                  {publicBaseURL}/v1
+                  {t('client.peringatanCodex7')}
+                  <code className="font-mono">env_key = &quot;OPENAI_API_KEY&quot;</code>
+                  {t('client.peringatanCodex8')}
+                  <code className="font-mono">wire_api = &quot;responses&quot;</code>
+                  {t('client.peringatanCodex9')}
                 </p>
               </div>
 
               <div className="space-y-2">
                 <h3 className="text-xs font-semibold text-text-muted uppercase tracking-wider">
-                  Cuplikan per Perkakas
+                  {t('client.cuplikanPerPerkakas')}
                 </h3>
-                {toolsLoading && <p className="text-xs text-text-muted">Memuat katalog perkakas…</p>}
+                {toolsLoading && <p className="text-xs text-text-muted">{t('client.memuatKatalogPerkakas')}</p>}
                 {!toolsLoading && tools.length === 0 && (
                   <p className="text-xs text-text-muted">
-                    Katalog perkakas tidak termuat — cuplikan per perkakas belum dapat disusun.
+                    {t('client.katalogPerkakasTidakTermuat')}
                   </p>
                 )}
                 <div className="divide-y divide-border/60">
@@ -1611,7 +1645,7 @@ export const Client: React.FC = () => {
                               ) : (
                                 <Copy className="w-3.5 h-3.5" />
                               )}
-                              {copiedKey === `snippet-${tool.id}` ? 'Tersalin' : 'Salin Cuplikan'}
+                              {copiedKey === `snippet-${tool.id}` ? t('client.tersalin') : t('client.salinCuplikan')}
                             </Button>
                           )}
                         </div>
@@ -1632,18 +1666,17 @@ export const Client: React.FC = () => {
                                 bawaan perkakas. */}
                             {Object.keys(tool.env_vars || {}).length === 0 && tool.env_var_api_key && (
                               <p className="text-[11px] leading-relaxed text-amber-300/90">
-                                Perkakas ini memakai berkas konfigurasi — arahkan ke{' '}
-                                {publicBaseURL}/v1 mengikuti dokumentasi perkakasnya; cuplikan di
-                                atas hanya mengekspor kuncinya.
+                                {t('client.perkakasBerkasKonfigurasi')}
+                                {publicBaseURL}/v1
+                                {t('client.perkakasBerkasKonfigurasi2')}
                               </p>
                             )}
                           </>
                         ) : (
                           <p className="text-[11px] text-text-muted">
-                            Perkakas ini tidak memakai variabel lingkungan untuk diarahkan ke
-                            gateway — atur berkas konfigurasinya di laptop mengikuti dokumentasi
-                            perkakasnya, memakai URL {publicBaseURL}/v1 dan kunci perangkat
-                            terpilih.
+                            {t('client.perkakasTanpaVariabelLingkungan')}
+                            {publicBaseURL}/v1
+                            {t('client.perkakasTanpaVariabelLingkungan2')}
                           </p>
                         )}
                       </div>
@@ -1663,10 +1696,10 @@ export const Client: React.FC = () => {
           penanda terpotong, spanduk gagal anggaran, EmptyState, dan
           Skeleton. Panel samar membungkus satu seksi hasil
           keseluruhan (aturan panel daftar baris Arpay). */}
-      <section id="daftar-klien" aria-label="Daftar Klien" className="space-y-4 scroll-mt-20">
+      <section id="daftar-klien" aria-label={t('client.daftarKlienAria')} className="space-y-4 scroll-mt-20">
         <h2 className="text-sm font-semibold text-text-primary flex items-center gap-2">
           <Laptop className="w-4 h-4 text-accent-text" aria-hidden="true" />
-          Klien Terdaftar
+          {t('client.klienTerdaftar')}
         </h2>
 
         {keys.length > 0 && (
@@ -1675,8 +1708,8 @@ export const Client: React.FC = () => {
               <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" aria-hidden="true" />
               <input
                 type="text"
-                aria-label="Cari kunci API berdasarkan nama atau awalan kunci"
-                placeholder="Cari kunci API…"
+                aria-label={t('client.cariKunciApiAria')}
+                placeholder={t('client.cariKunciApiPlaceholder')}
                 value={searchQuery}
                 onChange={(e) => {
                   setSearchQuery(e.target.value);
@@ -1688,10 +1721,11 @@ export const Client: React.FC = () => {
             <div className="text-xs text-text-muted">
               {/* B-555: saat muat gagal hitungan tidak boleh tetap
                   definitif dari data basi — penanda netral '—'. */}
-              Menampilkan{' '}
-              <span className="text-text-primary font-medium">{loadError ? '—' : kunciTampil.length}</span>{' '}
-              dari <span className="text-text-primary font-medium">{loadError ? '—' : keys.length}</span>{' '}
-              kunci
+              {t('client.menampilkan')}
+              <span className="text-text-primary font-medium">{loadError ? '—' : kunciTampil.length}</span>
+              {t('client.dari')}
+              <span className="text-text-primary font-medium">{loadError ? '—' : keys.length}</span>
+              {t('client.kunciSuffix')}
             </div>
           </div>
         )}
@@ -1699,9 +1733,9 @@ export const Client: React.FC = () => {
         {/* Penanda daftar terpotong (FE-38): kunci adalah daftar
             yang dirender; model adalah sumber pilihan drawer
             cakupan; anggaran adalah sumber meter pada kartu. */}
-        {keysTerpotong && <PeringatanDaftarTerpotong sumber="kunci API" className="mb-4" />}
-        {modelsTerpotong && <PeringatanDaftarTerpotong sumber="model (pilihan pada drawer cakupan)" className="mb-4" />}
-        {budgetsTerpotong && <PeringatanDaftarTerpotong sumber="anggaran (meter kartu kunci)" className="mb-4" />}
+        {keysTerpotong && <PeringatanDaftarTerpotong sumber={t('client.sumberKunciApi')} className="mb-4" />}
+        {modelsTerpotong && <PeringatanDaftarTerpotong sumber={t('client.sumberTerpotongModel')} className="mb-4" />}
+        {budgetsTerpotong && <PeringatanDaftarTerpotong sumber={t('client.sumberTerpotongAnggaran')} className="mb-4" />}
 
         {/* B-558/B-572: penanda gagal-muat anggaran yang persisten —
             meter pada kartu tidak menampilkan angka terakhir, bukan
@@ -1713,8 +1747,7 @@ export const Client: React.FC = () => {
           >
             <AlertCircle className="w-4 h-4 shrink-0 text-amber-400 mt-0.5" aria-hidden="true" />
             <div className="flex-1">
-              Anggaran gagal dimuat: meter anggaran pada kartu tidak menampilkan angka terakhir
-              (atau tidak tampil bila belum pernah termuat), bukan keadaan terukur saat ini.
+              {t('client.anggaranGagalDimuat')}
             </div>
           </div>
         )}
@@ -1722,15 +1755,15 @@ export const Client: React.FC = () => {
         {/* B-1002: pengumum live sopan jumlah hasil (pola B-970). */}
         <span role="status" aria-live="polite" className="sr-only">
           {loading
-            ? 'Memuat daftar kunci API…'
+            ? t('client.memuatDaftarKunciApi')
             : loadError
-              ? 'Daftar kunci API gagal dimuat.'
-              : `${kunciTampil.length} kunci API ditampilkan.`}
+              ? t('client.daftarKunciApiGagalDimuat')
+              : tJamak('client.kunciApiDitampilkanSatu', 'client.kunciApiDitampilkanLain', kunciTampil.length)}
         </span>
 
         {loadError ? null : loading && keys.length === 0 ? (
           <div className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">
-            <div className="divide-y divide-border/60 animate-pulse" role="status" aria-label="Memuat daftar kunci API">
+            <div className="divide-y divide-border/60 animate-pulse" role="status" aria-label={t('client.memuatDaftarKunciApiAria')}>
               {[...Array(3)].map((_, i) => (
                 <div key={i} className="py-4 space-y-3">
                   <div className="flex items-center gap-3">
@@ -1753,8 +1786,8 @@ export const Client: React.FC = () => {
         ) : keys.length === 0 && !loadError ? (
           <EmptyState
             icon={<KeyRound className="w-6 h-6" aria-hidden="true" />}
-            title="Belum Ada Kunci API Klien"
-            description="Buat kunci API pertama untuk menghubungkan editor atau aplikasi Anda (Cursor, Cline, Open WebUI, LibreChat, atau skrip personal) ke Route-X Gateway — atau pakai tombol Hubungkan Perangkat Baru untuk kunci khusus perangkat beserta paket penyiapannya."
+            title={t('client.belumAdaKunciApiKlien')}
+            description={t('client.belumAdaKunciApiDeskripsi')}
             action={
               <Button
                 variant="primary"
@@ -1763,13 +1796,13 @@ export const Client: React.FC = () => {
                 icon={<Plus className="w-4 h-4" aria-hidden="true" />}
                 className="min-h-[44px] px-5 font-semibold mx-auto"
               >
-                Buat Kunci API Pertama
+                {t('client.buatKunciApiPertama')}
               </Button>
             }
           />
         ) : filteredKeys.length === 0 ? (
           <Card bodyClassName="p-3 sm:p-5 text-center text-xs text-text-muted">
-            Tidak ada kunci API yang cocok dengan &quot;{searchQuery}&quot;.
+            {t('client.tidakAdaKunciCocok', { kueri: searchQuery })}
           </Card>
         ) : (
           <>
@@ -1807,7 +1840,7 @@ export const Client: React.FC = () => {
                   size="sm"
                   onClick={() => setJumlahTampil((n) => n + 25)}
                 >
-                  Muat Lebih Banyak…
+                  {t('client.muatLebihBanyak')}
                 </Button>
               </div>
             )}
@@ -1820,7 +1853,7 @@ export const Client: React.FC = () => {
       <Modal
         isOpen={kunciUbah !== null && formUbah !== null}
         onClose={() => void mintaTutupUbah(tutupUbah)}
-        title={kunciUbah ? `Ubah Klien "${kunciUbah.name}"` : 'Ubah Klien'}
+        title={kunciUbah ? t('client.ubahKlienJudul', { nama: kunciUbah.name }) : t('client.ubahKlien')}
         maxWidth="lg"
         footer={
           // Rata kanan (B-1644): aksi utama paling kanan, sekunder di
@@ -1828,14 +1861,14 @@ export const Client: React.FC = () => {
           // halaman ini agar komponen Modal bersama tidak berubah.
           <div className="flex w-full flex-wrap items-center justify-end gap-3">
             <Button variant="ghost" onClick={() => void mintaTutupUbah(tutupUbah)} disabled={menyimpanUbah}>
-              Batal
+              {t('umum.batal')}
             </Button>
             <Button
               variant="primary"
               onClick={() => void handleSimpanUbah()}
               disabled={menyimpanUbah}
             >
-              {menyimpanUbah ? 'Menyimpan…' : 'Simpan Perubahan'}
+              {menyimpanUbah ? t('client.menyimpan') : t('client.simpanPerubahan')}
             </Button>
           </div>
         }
@@ -1843,7 +1876,7 @@ export const Client: React.FC = () => {
         {kunciUbah && formUbah && (
           <div className="space-y-4">
             <label className="block space-y-1">
-              <span className="text-xs text-text-muted">Nama klien</span>
+              <span className="text-xs text-text-muted">{t('client.namaKlien')}</span>
               <input
                 type="text"
                 value={formUbah.nama}
@@ -1854,13 +1887,13 @@ export const Client: React.FC = () => {
             </label>
 
             <p className="text-xs text-text-secondary">
-              Cakupan akses (tetap):{' '}
+              {t('client.cakupanAksesTetap')}
               <strong>
-                {(kunciUbah.scopes || []).map((s) => (s === 'inference' ? 'Inferensi' : s)).join(', ') || '—'}
-              </strong>{' '}
-              — cakupan akses tidak dapat diubah dari formulir ini. Pembatasan model &amp;
-              penyedia diatur lewat tombol <strong>Cakupan yang Diizinkan</strong> pada kartu
-              kunci ini.
+                {(kunciUbah.scopes || []).map((s) => (s === 'inference' ? t('client.inferensi') : s)).join(', ') || '—'}
+              </strong>
+              {t('client.cakupanTidakDapatDiubah')}
+              <strong>{t('client.cakupanYangDiizinkan')}</strong>
+              {t('client.cakupanTidakDapatDiubah2')}
             </p>
 
             {/* Konsolidasi Client (6 Des 2026): fieldset Cakupan
@@ -1871,18 +1904,18 @@ export const Client: React.FC = () => {
 
             <fieldset className="space-y-2">
               <legend className="text-xs font-semibold text-text-muted uppercase tracking-wider">
-                Batas Laju &amp; Kuota
+                {t('client.batasLajuKuota')}
               </legend>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                 {(
                   [
-                    ['rps', 'Batas RPS'],
-                    ['rpm', 'Batas RPM'],
-                    ['tpm', 'Batas TPM'],
-                    ['reqHarian', 'Permintaan / hari'],
-                    ['reqBulanan', 'Permintaan / bulan'],
-                    ['tokenHarian', 'Token / hari'],
-                    ['tokenBulanan', 'Token / bulan'],
+                    ['rps', t('client.batasRps')],
+                    ['rpm', t('client.batasRpm')],
+                    ['tpm', t('client.batasTpm')],
+                    ['reqHarian', t('client.permintaanPerHari')],
+                    ['reqBulanan', t('client.permintaanPerBulan')],
+                    ['tokenHarian', t('client.tokenPerHari')],
+                    ['tokenBulanan', t('client.tokenPerBulan')],
                   ] as [keyof FormUbah, string][]
                 ).map(([field, label]) => (
                   <label key={field} className="block space-y-1">
@@ -1900,20 +1933,20 @@ export const Client: React.FC = () => {
                       inputMode="numeric"
                       value={formUbah[field]}
                       onChange={(e) => ubahField(field, e.target.value)}
-                      placeholder="Tanpa batas"
+                      placeholder={t('client.tanpaBatas')}
                       className="w-full bg-bg-surface-2 border border-border rounded-md px-3 py-2 min-h-[44px] sm:min-h-[38px] text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
                     />
                   </label>
                 ))}
               </div>
               <p className="text-[11px] text-text-muted">
-                Kosongkan isian untuk menghapus batas itu.
+                {t('client.kosongkanIsianHapusBatas')}
               </p>
             </fieldset>
 
             <label className="block space-y-1">
               <span className="text-xs text-text-muted">
-                Daftar IP yang diizinkan (satu alamat/CIDR per baris; kosong = dari mana saja)
+                {t('client.daftarIpDiizinkan')}
               </span>
               <textarea
                 value={formUbah.ip}
@@ -1930,7 +1963,7 @@ export const Client: React.FC = () => {
                 Batas Laju; petunjuk terhubung aria-describedby. */}
             <fieldset className="space-y-2 min-w-0">
               <legend className="text-xs font-semibold text-text-muted uppercase tracking-wider">
-                Kedaluwarsa
+                {t('client.kedaluwarsa')}
               </legend>
               {/* B-1792 (ronde 2 PR #61): fieldset tanpa min-w-0
                   memaksa lebar min-content — input Jam meluber 17px
@@ -1941,9 +1974,9 @@ export const Client: React.FC = () => {
                   type="text"
                   inputMode="numeric"
                   autoComplete="off"
-                  aria-label="Tanggal kedaluwarsa"
+                  aria-label={t('client.tanggalKedaluwarsaAria')}
                   aria-describedby={idPetunjukKedaluwarsa}
-                  placeholder="TTTT-BB-HH"
+                  placeholder={t('client.formatTanggalPlaceholder')}
                   value={tglKedaluwarsa ?? ''}
                   onChange={(e) => setTglKedaluwarsa(e.target.value)}
                   className="flex-1 min-w-0 bg-bg-surface-2 border border-border rounded-md px-3 py-2 min-h-[44px] sm:min-h-[38px] text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none font-mono"
@@ -1952,17 +1985,16 @@ export const Client: React.FC = () => {
                   type="text"
                   inputMode="numeric"
                   autoComplete="off"
-                  aria-label="Jam kedaluwarsa"
+                  aria-label={t('client.jamKedaluwarsaAria')}
                   aria-describedby={idPetunjukKedaluwarsa}
-                  placeholder="JJ:MM"
+                  placeholder={t('client.formatJamPlaceholder')}
                   value={jamKedaluwarsa ?? ''}
                   onChange={(e) => setJamKedaluwarsa(e.target.value)}
                   className="w-24 bg-bg-surface-2 border border-border rounded-md px-3 py-2 min-h-[44px] sm:min-h-[38px] text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none font-mono"
                 />
               </div>
               <p id={idPetunjukKedaluwarsa} className="text-[11px] text-text-muted">
-                Isi tanggal dan jam menurut zona waktu perangkat Anda; kosongkan keduanya untuk
-                menghapus kedaluwarsa.
+                {t('client.petunjukKedaluwarsa')}
               </p>
             </fieldset>
           </div>

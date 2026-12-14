@@ -46,16 +46,20 @@ describe('B-1666: padanan Bahasa Indonesia', () => {
     expect(shs).not.toContain('Circuit Breaker Upstream');
     expect(shs).toContain("'observabilitas.cekBreakerNama'");
     expect(baca('components/settings/BackupTab.tsx')).toContain(
-      "'Sistem siap dicadangkan'",
+      "t('pengaturan.sistemSiapDicadangkan')",
     );
+    expect(kamusId['pengaturan.sistemSiapDicadangkan']).toBe('Sistem siap dicadangkan');
     expect(baca('pages/RoutingRules.tsx')).toContain('perutean.deskripsi'); expect(kamusId['perutean.deskripsi']).toContain('pantau pemutus sirkuit yang memutus rute');
-    expect(baca('pages/AuditLogs.tsx')).toContain('>Agen Pengguna</dt>');
+    // PR-I5: label kini kunci kamus; nilai id identik literal lama.
+    expect(baca('pages/AuditLogs.tsx')).toContain(">{t('audit.agenPengguna')}</dt>");
+    expect(kamusId['audit.agenPengguna']).toBe('Agen Pengguna');
     expect(baca('components/layout/CommandPalette.tsx')).toContain(
       'Palet Perintah Route-X',
     );
     expect(baca('components/cli/CLIFilterToolbar.tsx')).toContain(
-      'Cari alat CLI',
+      "t('cli.cariAlatCli')",
     );
+    expect(kamusId['cli.cariAlatCli']).toBe('Cari alat CLI');
   });
 
   it('QSG + Client + fallback kunci', () => {
@@ -64,11 +68,13 @@ describe('B-1666: padanan Bahasa Indonesia', () => {
     expect(qsg).toContain("t('dasbor.panduanAsistenKode')");
     expect(qsg).not.toContain('Auto Failover');
     const cl = baca('pages/Client.tsx');
-    expect(cl).toContain('Paket Penyiapan');
+    expect(cl).toContain("t('client.paketPenyiapanUntuk'");
+    expect(kamusId['client.paketPenyiapanUntuk']).toContain('Paket Penyiapan');
     expect(cl).not.toContain('Paket Setup');
     expect(baca('components/cli/CLIToolCard.tsx')).toContain(
-      "|| 'Kunci API'",
+      "|| t('cli.kunciApiPlaceholder')",
     );
+    expect(kamusId['cli.kunciApiPlaceholder']).toBe('Kunci API');
   });
 });
 
@@ -82,8 +88,11 @@ describe('B-1669: CTA kosong Dasbor + aria-label Salin', () => {
 
   it('tombol Salin CLIToolCard bernama aksesibel + lebar sentuh ponsel', () => {
     const s = baca('components/cli/CLIToolCard.tsx');
-    expect(s).toContain('Salin variabel lingkungan ${tool.name}');
-    expect(s).toContain('Variabel lingkungan ${tool.name} tersalin');
+    // PR-I5: aria-label kini kunci kamus berparameter {nama}.
+    expect(s).toContain("t('cli.salinVariabelAria', { nama: tool.name })");
+    expect(kamusId['cli.salinVariabelAria']).toBe('Salin variabel lingkungan {nama}');
+    expect(s).toContain("t('cli.variabelTersalinAria', { nama: tool.name })");
+    expect(kamusId['cli.variabelTersalinAria']).toBe('Variabel lingkungan {nama} tersalin');
     expect(s).toContain('min-w-[44px] sm:min-w-0');
   });
 

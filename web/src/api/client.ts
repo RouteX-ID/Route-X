@@ -47,7 +47,7 @@ import type {
   DomainUpdateRequest,
   BackupStatusResponse,
 } from '../types';
-import { t, type NilaiInterpolasi } from '../lib/bahasa/inti';
+import { t, tJamak, type NilaiInterpolasi } from '../lib/bahasa/inti';
 import type { KunciBahasa } from '../lib/bahasa/kamus-id';
 
 export class ApiError extends Error {
@@ -604,7 +604,7 @@ async function fetchAllPages<T>(
   }
   if (terpotong) {
     console.warn(
-      `fetchAllPages berhenti sebelum seluruh data terbaca (terkumpul ${items.length} item) — daftar mungkin tidak lengkap.`
+      tJamak('galatKlien.daftarTerpotongSatu', 'galatKlien.daftarTerpotongLain', items.length),
     );
   }
   return { items, terpotong: terpotong || undefined };
@@ -1230,18 +1230,22 @@ export const api = {
               }
               let code = 'unknown_error';
               let message = t('umum.terjadiKesalahanSistem');
+              let kunciPesan: KunciBahasa | undefined = 'umum.terjadiKesalahanSistem';
               try {
                 const data: unknown = await res.json();
                 const errObj = (data && typeof data === 'object' && 'error' in data && data.error && typeof data.error === 'object')
                   ? (data.error as Record<string, unknown>)
                   : undefined;
                 if (typeof errObj?.code === 'string') code = errObj.code;
-                if (typeof errObj?.message === 'string') message = errObj.message;
+                if (typeof errObj?.message === 'string') {
+                  message = errObj.message;
+                  kunciPesan = undefined;
+                }
               } catch (err) {
                 if ((err as { name?: string } | null)?.name === 'AbortError') throw err;
                 // Badan error bukan JSON — pertahankan pesan generik.
               }
-              throw new ApiError(res.status, code, message);
+              throw new ApiError(res.status, code, message, undefined, kunciPesan);
             }
             return {
               blob: await res.blob(),

@@ -26,8 +26,16 @@ import { EmptyState } from '../components/common/EmptyState';
 import { Skeleton } from '../components/common/Skeleton';
 import { Select } from '../components/common/Select';
 import { GalatField } from '../components/common/GalatField';
+import { useBahasa } from '../lib/bahasa/BahasaProvider';
+import type { KunciBahasa } from '../lib/bahasa/kamus-id';
+
+// Galat field: kunci kamus (mengikuti saklar bahasa) atau pesan
+// mentah validasiPassword/backend apa adanya (pola Requests).
+type GalatTampil = { kunci: KunciBahasa } | { mentah: string };
 
 export const UsersPage: React.FC = () => {
+  const { t, tJamak } = useBahasa();
+  const teksGalat = (g: GalatTampil): string => ('kunci' in g ? t(g.kunci) : g.mentah);
   const { toast, confirmModal } = useToast();
   const [users, setUsers] = useState<User[]>([]);
   // B-925: detak waktu kini agar status kunci sementara dinilai ulang
@@ -94,15 +102,15 @@ export const UsersPage: React.FC = () => {
   // galat drawer Kelola (nama + sandi sementara, konteks non-form
   // mengikuti pola CacheTab) terhubung ke field pemiliknya lewat
   // GalatField pola B-812; toast dipertahankan (pola B-926).
-  const [galatSandiBaru, setGalatSandiBaru] = useState<string | null>(null);
+  const [galatSandiBaru, setGalatSandiBaru] = useState<GalatTampil | null>(null);
   // B-1020: galat validasi Email & Nama Tampilan form buat pengguna —
   // dua field wajib ini dulu tanpa pemeriksaan per-field sama sekali
   // (hanya sandi yang diperiksa), jadi kosong/format rusak lolos ke
   // API dan kembali hanya sebagai toast umum.
-  const [galatEmailBaru, setGalatEmailBaru] = useState<string | null>(null);
-  const [galatNamaBaru, setGalatNamaBaru] = useState<string | null>(null);
-  const [galatKelolaNama, setGalatKelolaNama] = useState<string | null>(null);
-  const [galatKelolaSandi, setGalatKelolaSandi] = useState<string | null>(null);
+  const [galatEmailBaru, setGalatEmailBaru] = useState<GalatTampil | null>(null);
+  const [galatNamaBaru, setGalatNamaBaru] = useState<GalatTampil | null>(null);
+  const [galatKelolaNama, setGalatKelolaNama] = useState<GalatTampil | null>(null);
+  const [galatKelolaSandi, setGalatKelolaSandi] = useState<GalatTampil | null>(null);
 
   // PR-8 ronde 6 (Blacksmith P2): generasi muat daftar, pola
   // Webhooks — hanya muatan TERBARU yang boleh diterapkan.
@@ -181,7 +189,7 @@ export const UsersPage: React.FC = () => {
       if (detailReqRef.current !== reqId) return;
       const pesan = err instanceof Error ? err.message : String(err);
       setDetailError(pesan);
-      toast.error('Gagal memuat detail pengguna: ' + pesan);
+      toast.error(t('pengguna.gagalMuatDetail', { pesan }));
     }
   };
 
@@ -192,16 +200,21 @@ export const UsersPage: React.FC = () => {
     // lebih dulu (kosong + format email), sejajar pemeriksaan sandi
     // di bawah — submit tidak sah tidak memanggil API.
     const emailTrim = newUser.email.trim();
-    const galatEmail = !emailTrim
-      ? 'Email wajib diisi.'
+    const galatEmail: GalatTampil | null = !emailTrim
+      ? { kunci: 'pengguna.emailWajib' }
       : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailTrim)
-        ? 'Format email tidak valid.'
+        ? { kunci: 'pengguna.formatEmailTidakValid' }
         : null;
-    const galatNama = newUser.name.trim() ? null : 'Nama tampilan wajib diisi.';
+    const galatNama: GalatTampil | null = newUser.name.trim()
+      ? null
+      : { kunci: 'pengguna.namaTampilanWajib' };
     setGalatEmailBaru(galatEmail);
     setGalatNamaBaru(galatNama);
     if (galatEmail || galatNama) {
-      toast.error(galatEmail ?? galatNama ?? 'Periksa kembali formulir.', 'Data Pengguna Tidak Lengkap');
+      toast.error(
+        galatEmail || galatNama ? teksGalat((galatEmail ?? galatNama) as GalatTampil) : t('pengguna.periksaFormulir'),
+        t('pengguna.dataTidakLengkapJudul'),
+      );
       return;
     }
     // Validasi kata sandi mencerminkan kebijakan server persis (audit3
@@ -211,8 +224,8 @@ export const UsersPage: React.FC = () => {
     const galatSandi =
       validasiSpasiTepiKataSandi(newUser.password) ?? validasiPassword(newUser.password);
     if (galatSandi) {
-      setGalatSandiBaru(galatSandi);
-      toast.error(galatSandi, 'Kata Sandi Tidak Memenuhi Kebijakan');
+      setGalatSandiBaru({ mentah: galatSandi });
+      toast.error(galatSandi, t('pengguna.sandiTidakMemenuhiKebijakanJudul'));
       return;
     }
     setGalatSandiBaru(null);
@@ -228,14 +241,12 @@ export const UsersPage: React.FC = () => {
       setIsCreateOpen(false);
       setNewUser({ email: '', name: '', password: '', role: 'user' });
       toast.success(
-        newUser.role === 'admin'
-          ? 'Pengguna admin baru berhasil dibuat. Ia wajib ganti kata sandi saat masuk pertama.'
-          : 'Pengguna biasa baru berhasil dibuat (tanpa akses admin). Ia wajib ganti kata sandi saat masuk pertama.',
-        'Pengguna Dibuat'
+        newUser.role === 'admin' ? t('pengguna.adminBaruDibuat') : t('pengguna.biasaBaruDibuat'),
+        t('pengguna.dibuatJudul')
       );
       void loadAll();
     } catch (err) {
-      toast.error('Gagal membuat pengguna: ' + (err instanceof Error ? err.message : String(err)));
+      toast.error(t('pengguna.gagalMembuat', { pesan: err instanceof Error ? err.message : String(err) }));
     } finally {
       setMembuatPengguna(false);
     }
@@ -253,17 +264,17 @@ export const UsersPage: React.FC = () => {
     setMengubahStatusId(u.id);
     try {
       const ok = await confirmModal({
-        title: status === 'active' ? 'Aktifkan Pengguna?' : 'Nonaktifkan Pengguna?',
-        message: `${u.email} akan diubah statusnya menjadi ${labelStatusPengguna(status)}.`,
-        confirmText: status === 'active' ? 'Ya, Aktifkan' : 'Ya, Nonaktifkan',
+        title: status === 'active' ? t('pengguna.aktifkanJudul') : t('pengguna.nonaktifkanJudul'),
+        message: t('pengguna.ubahStatusPesan', { email: u.email, status: labelStatusPengguna(status) }),
+        confirmText: status === 'active' ? t('pengguna.yaAktifkan') : t('pengguna.yaNonaktifkan'),
         danger: status !== 'active',
       });
       if (!ok) return;
       await api.users.update(u.id, { status });
-      toast.success(`Status ${u.email} menjadi ${labelStatusPengguna(status)}.`, 'Status Pengguna Diubah');
+      toast.success(t('pengguna.statusMenjadi', { email: u.email, status: labelStatusPengguna(status) }), t('pengguna.statusDiubahJudul'));
       void loadAll();
     } catch (err) {
-      toast.error('Gagal mengubah status: ' + (err instanceof Error ? err.message : String(err)));
+      toast.error(t('pengguna.gagalMengubahStatus', { pesan: err instanceof Error ? err.message : String(err) }));
     } finally {
       mengubahStatusIdRef.current = null;
       setMengubahStatusId(null);
@@ -283,17 +294,17 @@ export const UsersPage: React.FC = () => {
     setMenghapusPenggunaId(u.id);
     try {
       const ok = await confirmModal({
-        title: 'Hapus Pengguna?',
-        message: `Hapus ${u.email} secara permanen? Akun sendiri dan admin aktif terakhir dilindungi backend.`,
-        confirmText: 'Ya, Hapus',
+        title: t('pengguna.hapusJudul'),
+        message: t('pengguna.hapusPesan', { email: u.email }),
+        confirmText: t('pengguna.yaHapus'),
         danger: true,
       });
       if (!ok) return;
       await api.users.delete(u.id);
-      toast.success(`${u.email} dihapus.`, 'Pengguna Dihapus');
+      toast.success(t('pengguna.dihapusPesan', { email: u.email }), t('pengguna.dihapusJudul'));
       void loadAll();
     } catch (err) {
-      toast.error('Gagal menghapus: ' + (err instanceof Error ? err.message : String(err)));
+      toast.error(t('pengguna.gagalMenghapus', { pesan: err instanceof Error ? err.message : String(err) }));
     } finally {
       menghapusPenggunaIdRef.current = null;
       setMenghapusPenggunaId(null);
@@ -305,8 +316,8 @@ export const UsersPage: React.FC = () => {
     // akar yang sama dengan Cabut Sesi (W4-K4).
     if (aksiTerkunci) return;
     if (!resetPw || resetPw.userId !== u.id || !resetPw.temp) {
-      setGalatKelolaSandi('Kata sandi sementara wajib diisi.');
-      toast.error('Kata sandi sementara wajib diisi.', 'Data Pengguna Tidak Lengkap');
+      setGalatKelolaSandi({ kunci: 'pengguna.sandiSementaraWajib' });
+      toast.error(t('pengguna.sandiSementaraWajib'), t('pengguna.dataTidakLengkapJudul'));
       return;
     }
     // Audit3 V-FF-13: versi lama memvalidasi nilai yang SUDAH di-trim
@@ -317,8 +328,8 @@ export const UsersPage: React.FC = () => {
     const galatSandi =
       validasiSpasiTepiKataSandi(resetPw.temp) ?? validasiPassword(resetPw.temp);
     if (galatSandi) {
-      setGalatKelolaSandi(galatSandi);
-      toast.error(galatSandi, 'Kata Sandi Tidak Memenuhi Kebijakan');
+      setGalatKelolaSandi({ mentah: galatSandi });
+      toast.error(galatSandi, t('pengguna.sandiTidakMemenuhiKebijakanJudul'));
       return;
     }
     setGalatKelolaSandi(null);
@@ -330,21 +341,21 @@ export const UsersPage: React.FC = () => {
     setMeresetSandi(true);
     try {
       const ok = await confirmModal({
-        title: 'Setel Ulang Kata Sandi Paksa?',
-        message: `Kata sandi ${u.email} diganti dan seluruh sesinya dicabut.`,
-        confirmText: 'Ya, Setel Ulang',
+        title: t('pengguna.setelUlangPaksaJudul'),
+        message: t('pengguna.setelUlangPesan', { email: u.email }),
+        confirmText: t('pengguna.yaSetelUlang'),
         danger: true,
       });
       if (!ok) return;
       await api.users.forceResetPassword(u.id, resetPw.temp);
-      toast.success('Kata sandi disetel ulang, sesi dicabut. Sampaikan kata sandi sementara lewat jalur aman.', 'Kata Sandi Disetel Ulang');
+      toast.success(t('pengguna.sandiDisetelUlang'), t('pengguna.sandiDisetelUlangJudul'));
       setResetPw(null);
       // FE-27: muat ulang daftar — tanpa ini baris pengguna basi
       // (must_change_password hasil reset tidak tampil sampai segarkan
       // manual), tidak seperti mutasi lain yang memanggil loadAll.
       await loadAll();
     } catch (err) {
-      toast.error('Gagal menyetel ulang: ' + (err instanceof Error ? err.message : String(err)));
+      toast.error(t('pengguna.gagalMenyetelUlang', { pesan: err instanceof Error ? err.message : String(err) }));
     } finally {
       meresetSandiRef.current = false;
       setMeresetSandi(false);
@@ -375,16 +386,16 @@ export const UsersPage: React.FC = () => {
     setMembukaKunciId(u.id);
     try {
       const ok = await confirmModal({
-        title: 'Buka Kunci Pengguna?',
-        message: `Kunci masuk ${u.email} dibuka: penghitung gagal masuk dinolkan dan masa kunci sementara dihapus.`,
-        confirmText: 'Ya, Buka Kunci',
+        title: t('pengguna.bukaKunciJudul'),
+        message: t('pengguna.bukaKunciPesan', { email: u.email }),
+        confirmText: t('pengguna.yaBukaKunci'),
       });
       if (!ok) return;
       await api.users.unlock(u.id);
-      toast.success(`Kunci ${u.email} dibuka.`, 'Kunci Masuk Dibuka');
+      toast.success(t('pengguna.kunciDibukaPesan', { email: u.email }), t('pengguna.kunciDibukaJudul'));
       void loadAll();
     } catch (err) {
-      toast.error('Gagal membuka kunci: ' + (err instanceof Error ? err.message : String(err)));
+      toast.error(t('pengguna.gagalMembukaKunci', { pesan: err instanceof Error ? err.message : String(err) }));
     } finally {
       membukaKunciIdRef.current = null;
       setMembukaKunciId(null);
@@ -400,16 +411,16 @@ export const UsersPage: React.FC = () => {
     setMencabutSesi(true);
     try {
       const ok = await confirmModal({
-        title: 'Cabut Semua Sesi?',
-        message: `Seluruh sesi masuk ${u.email} dicabut, termasuk milik Anda bila itu akun Anda.`,
-        confirmText: 'Ya, Cabut',
+        title: t('pengguna.cabutSesiJudul'),
+        message: t('pengguna.cabutSesiPesan', { email: u.email }),
+        confirmText: t('pengguna.yaCabut'),
         danger: true,
       });
       if (!ok) return;
       const res = await api.users.revokeSessions(u.id);
-      toast.success(`${res.count} sesi dicabut.`, 'Sesi Dicabut');
+      toast.success(tJamak('pengguna.sesiDicabutSatu', 'pengguna.sesiDicabutLain', res.count), t('pengguna.sesiDicabutJudul'));
     } catch (err) {
-      toast.error('Gagal mencabut sesi: ' + (err instanceof Error ? err.message : String(err)));
+      toast.error(t('pengguna.gagalMencabutSesi', { pesan: err instanceof Error ? err.message : String(err) }));
     } finally {
       mencabutSesiRef.current = false;
       setMencabutSesi(false);
@@ -478,15 +489,15 @@ export const UsersPage: React.FC = () => {
   return (
     <div className="space-y-6">
       <PageHeader
-        description="Kelola akun yang dapat masuk ke panel ini, termasuk peran admin dan pencabutan sesi."
+        description={t('pengguna.deskripsi')}
         actions={
           <Button variant="primary" size="sm" onClick={() => setIsCreateOpen(true)} icon={<Plus className="w-4 h-4" />} className="w-full sm:w-auto justify-center">
-            Tambah Pengguna
+            {t('pengguna.tambah')}
           </Button>
         }
       />
 
-      {daftarTerpotong && <PeringatanDaftarTerpotong sumber="pengguna" className="mb-4" />}
+      {daftarTerpotong && <PeringatanDaftarTerpotong sumber={t('pengguna.sumberTerpotong')} className="mb-4" />}
 
       {loadError && (
         <div className="mb-4">
@@ -523,14 +534,14 @@ export const UsersPage: React.FC = () => {
         // membawa rincian + coba lagi.
         <EmptyState
           icon={<Users className="w-5 h-5" />}
-          title="Pengguna Belum Dapat Dimuat"
-          description="Daftar pengguna belum terukur karena muatan gagal. Gunakan tombol coba lagi di pesan galat di atas."
+          title={t('pengguna.belumDapatDimuatJudul')}
+          description={t('pengguna.belumTerukur')}
         />
       ) : users.length === 0 ? (
         <EmptyState
           icon={<Users className="w-5 h-5" />}
-          title="Belum Ada Pengguna Terdaftar"
-          description="Tambahkan akun administrator baru untuk mengelola Route-X AI Gateway."
+          title={t('pengguna.belumAdaJudul')}
+          description={t('pengguna.belumAdaDeskripsi')}
           action={
             <Button
               variant="primary"
@@ -539,7 +550,7 @@ export const UsersPage: React.FC = () => {
               icon={<Plus className="w-4 h-4" />}
               className="h-9 px-4 text-xs font-semibold"
             >
-              Tambah Pengguna Pertama
+              {t('pengguna.tambahPertama')}
             </Button>
           }
         />
@@ -556,11 +567,11 @@ export const UsersPage: React.FC = () => {
           <DataTableShell>
               <thead>
                 <tr className="border-b border-border">
-                  <th className={kelasSelKepala}>Pengguna</th>
-                  <th className={`${kelasSelKepala} hidden sm:table-cell`}>Peran</th>
-                  <th className={kelasSelKepala}>Status</th>
-                  <th className={`${kelasSelKepala} hidden md:table-cell`}>Keterangan</th>
-                  <th className={kelasSelKepalaKanan}>Aksi</th>
+                  <th className={kelasSelKepala}>{t('pengguna.kolomPengguna')}</th>
+                  <th className={`${kelasSelKepala} hidden sm:table-cell`}>{t('pengguna.kolomPeran')}</th>
+                  <th className={kelasSelKepala}>{t('pengguna.kolomStatus')}</th>
+                  <th className={`${kelasSelKepala} hidden md:table-cell`}>{t('pengguna.kolomKeterangan')}</th>
+                  <th className={kelasSelKepalaKanan}>{t('pengguna.kolomAksi')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -587,7 +598,7 @@ export const UsersPage: React.FC = () => {
                     <td className={`${kelasSelIsi} hidden sm:table-cell`}>
                       {adalahAdmin(u) ? (
                         <Badge variant="lime" className="text-[11px] font-mono px-2 py-0.5 flex items-center gap-1 w-fit">
-                          <Shield className="w-3 h-3" /> Admin
+                          <Shield className="w-3 h-3" /> {t('pengguna.admin')}
                         </Badge>
                       ) : (
                         <Badge variant="neutral" className="text-[11px] font-mono px-2 py-0.5 flex items-center gap-1 w-fit">
@@ -602,9 +613,9 @@ export const UsersPage: React.FC = () => {
                     {/* Keterangan */}
                     <td className={`${kelasSelIsi} hidden md:table-cell`}>
                       {u.must_change_password ? (
-                        <span className="text-[11px] text-amber-300">Wajib ganti kata sandi</span>
+                        <span className="text-[11px] text-amber-300">{t('pengguna.wajibGantiSandi')}</span>
                       ) : sedangTerkunci(u) && u.status !== 'locked' ? (
-                        <span className="text-[11px] text-amber-300">Terkunci sementara (gagal masuk)</span>
+                        <span className="text-[11px] text-amber-300">{t('pengguna.terkunciSementara')}</span>
                       ) : (
                         <span className="text-[11px] text-text-muted">—</span>
                       )}
@@ -620,7 +631,7 @@ export const UsersPage: React.FC = () => {
                           icon={<UserCheck className="w-3.5 h-3.5" />}
                           className="text-xs"
                         >
-                          Kelola
+                          {t('pengguna.kelola')}
                         </Button>
                         {sedangTerkunci(u) && (
                           <Button
@@ -632,7 +643,7 @@ export const UsersPage: React.FC = () => {
                             icon={<LockOpen className="w-3.5 h-3.5" />}
                             className="text-xs"
                           >
-                            Buka Kunci
+                            {t('pengguna.bukaKunci')}
                           </Button>
                         )}
                         {/* FE-27: "Aktifkan" hanya untuk disabled. Akun
@@ -649,7 +660,7 @@ export const UsersPage: React.FC = () => {
                             isLoading={mengubahStatusId === u.id}
                             className="text-xs hidden sm:inline-flex"
                           >
-                            Nonaktifkan
+                            {t('pengguna.nonaktifkan')}
                           </Button>
                         ) : u.status === 'disabled' ? (
                           <Button
@@ -660,7 +671,7 @@ export const UsersPage: React.FC = () => {
                             isLoading={mengubahStatusId === u.id}
                             className="text-xs hidden sm:inline-flex"
                           >
-                            Aktifkan
+                            {t('pengguna.aktifkan')}
                           </Button>
                         ) : null}
                         <Button
@@ -671,8 +682,8 @@ export const UsersPage: React.FC = () => {
                           isLoading={menghapusPenggunaId === u.id}
                           icon={<Trash2 className="w-3.5 h-3.5 text-status-error/80" aria-hidden="true" />}
                           className="text-xs text-status-error/80 border-status-error/20 hover:bg-status-error/10 hover:text-status-error min-w-[44px] sm:min-w-0"
-                          title="Hapus pengguna"
-                          aria-label={`Hapus pengguna ${u.email}`}
+                          title={t('pengguna.hapusPengguna')}
+                          aria-label={t('pengguna.hapusPenggunaAria', { email: u.email })}
                         />
                       </div>
                     </td>
@@ -701,7 +712,7 @@ export const UsersPage: React.FC = () => {
               <div className="flex items-center gap-2 flex-wrap">
                 {adalahAdmin(u) ? (
                   <Badge variant="lime" className="text-[11px] font-mono px-2 py-0.5 flex items-center gap-1 w-fit">
-                    <Shield className="w-3 h-3" /> Admin
+                    <Shield className="w-3 h-3" /> {t('pengguna.admin')}
                   </Badge>
                 ) : (
                   <Badge variant="neutral" className="text-[11px] font-mono px-2 py-0.5 flex items-center gap-1 w-fit">
@@ -709,10 +720,10 @@ export const UsersPage: React.FC = () => {
                   </Badge>
                 )}
                 {u.must_change_password && (
-                  <span className="text-[11px] text-amber-300">Wajib ganti kata sandi</span>
+                  <span className="text-[11px] text-amber-300">{t('pengguna.wajibGantiSandi')}</span>
                 )}
                 {sedangTerkunci(u) && u.status !== 'locked' && (
-                  <span className="text-[11px] text-amber-300">Terkunci sementara (gagal masuk)</span>
+                  <span className="text-[11px] text-amber-300">{t('pengguna.terkunciSementara')}</span>
                 )}
               </div>
               <div className="flex items-center gap-2">
@@ -724,7 +735,7 @@ export const UsersPage: React.FC = () => {
                   icon={<UserCheck className="w-3.5 h-3.5" />}
                   className="text-xs flex-1 min-h-[44px]"
                 >
-                  Kelola
+                  {t('pengguna.kelola')}
                 </Button>
                 {sedangTerkunci(u) && (
                   <Button
@@ -736,7 +747,7 @@ export const UsersPage: React.FC = () => {
                     icon={<LockOpen className="w-3.5 h-3.5" />}
                     className="text-xs flex-1 min-h-[44px]"
                   >
-                    Buka Kunci
+                    {t('pengguna.bukaKunci')}
                   </Button>
                 )}
                 {u.status === 'active' ? (
@@ -748,7 +759,7 @@ export const UsersPage: React.FC = () => {
                     isLoading={mengubahStatusId === u.id}
                     className="text-xs flex-1 min-h-[44px]"
                   >
-                    Nonaktifkan
+                    {t('pengguna.nonaktifkan')}
                   </Button>
                 ) : u.status === 'disabled' ? (
                   <Button
@@ -759,7 +770,7 @@ export const UsersPage: React.FC = () => {
                     isLoading={mengubahStatusId === u.id}
                     className="text-xs flex-1 min-h-[44px]"
                   >
-                    Aktifkan
+                    {t('pengguna.aktifkan')}
                   </Button>
                 ) : null}
                 <Button
@@ -770,8 +781,8 @@ export const UsersPage: React.FC = () => {
                   isLoading={menghapusPenggunaId === u.id}
                   icon={<Trash2 className="w-3.5 h-3.5 text-status-error/80" aria-hidden="true" />}
                   className="text-xs text-status-error/80 border-status-error/20 hover:bg-status-error/10 hover:text-status-error min-h-[44px] min-w-[44px] sm:min-w-0"
-                  title="Hapus pengguna"
-                  aria-label={`Hapus pengguna ${u.email}`}
+                  title={t('pengguna.hapusPengguna')}
+                  aria-label={t('pengguna.hapusPenggunaAria', { email: u.email })}
                 />
               </div>
             </Card>
@@ -783,21 +794,21 @@ export const UsersPage: React.FC = () => {
       <Drawer
         isOpen={isCreateOpen}
         onClose={() => void mintaTutupBuat(tutupBuat)}
-        title="Tambah Pengguna"
+        title={t('pengguna.tambah')}
         footer={
           <>
             <Button variant="ghost" onClick={() => void mintaTutupBuat(tutupBuat)}>
-              Batal
+              {t('umum.batal')}
             </Button>
             <Button variant="primary" type="submit" form="create-user-form" disabled={membuatPengguna} isLoading={membuatPengguna}>
-              Simpan Pengguna
+              {t('pengguna.simpanPengguna')}
             </Button>
           </>
         }
       >
         <form id="create-user-form" noValidate onSubmit={handleCreate} className="space-y-4 text-xs">
           <div>
-            <label htmlFor="new-user-email" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">Email *</label>
+            <label htmlFor="new-user-email" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">{t('pengguna.labelEmail')}</label>
             <input
               id="new-user-email"
               type="email"
@@ -814,12 +825,12 @@ export const UsersPage: React.FC = () => {
             />
             {galatEmailBaru && (
               <GalatField id="new-user-email-galat" className="text-[11px] text-status-error mt-1.5">
-                {galatEmailBaru}
+                {teksGalat(galatEmailBaru)}
               </GalatField>
             )}
           </div>
           <div>
-            <label htmlFor="new-user-name" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">Nama Tampilan *</label>
+            <label htmlFor="new-user-name" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">{t('pengguna.labelNamaTampilan')}</label>
             <input
               id="new-user-name"
               type="text"
@@ -836,12 +847,12 @@ export const UsersPage: React.FC = () => {
             />
             {galatNamaBaru && (
               <GalatField id="new-user-name-galat" className="text-[11px] text-status-error mt-1.5">
-                {galatNamaBaru}
+                {teksGalat(galatNamaBaru)}
               </GalatField>
             )}
           </div>
           <div>
-            <label htmlFor="new-user-password" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">Kata Sandi Awal *</label>
+            <label htmlFor="new-user-password" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">{t('pengguna.labelKataSandiAwal')}</label>
             <div className="relative">
               <input
                 id="new-user-password"
@@ -868,33 +879,33 @@ export const UsersPage: React.FC = () => {
                 // 28px desktop); right-2 + p-1.5 dipertahankan — area
                 // sentuh membesar, ikon 16px tetap terpusat.
                 className="absolute right-2 top-1/2 -translate-y-1/2 text-text-muted hover:text-white p-1.5 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7 inline-flex items-center justify-center cursor-pointer"
-                aria-label={showNewUserPassword ? 'Sembunyikan kata sandi' : 'Lihat kata sandi'}
+                aria-label={showNewUserPassword ? t('pengguna.sembunyikanKataSandi') : t('pengguna.lihatKataSandi')}
               >
                 {showNewUserPassword ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
               </button>
             </div>
             {galatSandiBaru && (
               <GalatField id="new-user-password-galat" className="text-[11px] text-status-error mt-1.5">
-                {galatSandiBaru}
+                {teksGalat(galatSandiBaru)}
               </GalatField>
             )}
             <p className="text-[11px] text-text-muted mt-1.5">
-              Minimal 12 karakter dan memuat minimal 2 dari: huruf, angka, simbol. Tanpa spasi di awal/akhir.
+              {t('pengguna.petunjukSandiAwal')}
             </p>
           </div>
           <div>
             <Select
               id="new-user-role"
-              label="Peran"
+              label={t('pengguna.labelPeran')}
               value={newUser.role}
               onChange={(val) => setNewUser({ ...newUser, role: val as 'admin' | 'user' })}
               options={[
-                { value: 'user', label: 'Pengguna Biasa — tanpa akses admin' },
-                { value: 'admin', label: 'Admin — akses penuh' },
+                { value: 'user', label: t('pengguna.opsiBiasa') },
+                { value: 'admin', label: t('pengguna.opsiAdmin') },
               ]}
             />
             <p className="text-[11px] text-text-muted mt-1.5">
-              Bawaan pengguna biasa. Pilih Admin hanya untuk akun yang memang harus mengelola gateway.
+              {t('pengguna.petunjukPeran')}
             </p>
           </div>
         </form>
@@ -903,29 +914,29 @@ export const UsersPage: React.FC = () => {
       <Drawer
         isOpen={detailUserId !== null}
         onClose={() => void mintaTutupDetail(tutupDetail)}
-        title="Kelola Pengguna"
+        title={t('pengguna.kelolaJudul')}
         lebar="lebar"
         footer={
           <Button variant="ghost" onClick={() => void mintaTutupDetail(tutupDetail)}>
-            Tutup
+            {t('umum.tutup')}
           </Button>
         }
       >
         {!detail && detailError ? (
           <div className="py-6 text-center space-y-3">
             <p role="alert" className="text-xs text-red-400">
-              Detail pengguna belum dapat dimuat: {detailError}
+              {t('pengguna.detailBelumDimuat', { pesan: detailError })}
             </p>
             <Button
               variant="secondary"
               size="sm"
               onClick={() => detailUserId && void openDetail(detailUserId)}
             >
-              Coba Lagi
+              {t('umum.cobaLagi')}
             </Button>
           </div>
         ) : !detail ? (
-          <p className="text-xs text-text-muted py-6 text-center">Memuat detail…</p>
+          <p className="text-xs text-text-muted py-6 text-center">{t('pengguna.memuatDetail')}</p>
         ) : (
           <div className="space-y-5 text-xs">
             {/* B-1063: email PENUH di drawer detail — di tabel desktop
@@ -934,7 +945,7 @@ export const UsersPage: React.FC = () => {
                 tidak ada jalur membaca email utuh (pola permukaan
                 detail B-963; kartu mobile sudah break-all). */}
             <div>
-              <span className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1">Email</span>
+              <span className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1">{t('pengguna.labelEmailPolos')}</span>
               <p className="font-mono text-xs text-text-primary break-all">
                 {users.find((x) => x.id === detailUserId)?.email ?? '—'}
               </p>
@@ -943,25 +954,25 @@ export const UsersPage: React.FC = () => {
             <div className="flex items-center justify-between p-3 bg-bg-surface-2 border border-border rounded-nav">
               <div className="flex items-center gap-2">
                 <Shield className="w-4 h-4 text-accent-text" />
-                <span className="text-text-primary font-semibold">Tingkat Akses</span>
+                <span className="text-text-primary font-semibold">{t('pengguna.tingkatAkses')}</span>
               </div>
               {detail.roles.includes('Admin') ? (
-                <Badge variant="lime" className="font-mono">Administrator Penuh</Badge>
+                <Badge variant="lime" className="font-mono">{t('pengguna.administratorPenuh')}</Badge>
               ) : (
-                <Badge variant="neutral" className="font-mono">Pengguna Biasa</Badge>
+                <Badge variant="neutral" className="font-mono">{t('pengguna.penggunaBiasa')}</Badge>
               )}
             </div>
 
             <div>
-              <span className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-2">Ubah Peran:</span>
+              <span className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-2">{t('pengguna.ubahPeran')}</span>
               <div className="flex gap-2">
                 <Select
-                  aria-label="Peran pengguna"
+                  aria-label={t('pengguna.peranAria')}
                   value={peranDetail}
                   onChange={(val) => setPeranDetail(val as 'admin' | 'user')}
                   options={[
-                    { value: 'user', label: 'Pengguna Biasa — tanpa akses admin' },
-                    { value: 'admin', label: 'Admin — akses penuh' },
+                    { value: 'user', label: t('pengguna.opsiBiasa') },
+                    { value: 'admin', label: t('pengguna.opsiAdmin') },
                   ]}
                   className="flex-1"
                 />
@@ -974,36 +985,36 @@ export const UsersPage: React.FC = () => {
                     if (!detailUserId) return;
                     setMenyimpanPeran(true);
                     void api.users.update(detailUserId, { role: peranDetail }).then(() => {
-                      toast.success('Peran diperbarui.', 'Peran Diperbarui');
+                      toast.success(t('pengguna.peranDiperbarui'), t('pengguna.peranDiperbaruiJudul'));
                       setDetail({
                         roles: peranDetail === 'admin' ? ['Admin'] : ['User'],
                         permissions: peranDetail === 'admin' ? ['*'] : [],
                       });
                       void loadAll();
                     }).catch((err) => {
-                      toast.error('Gagal mengubah peran: ' + (err instanceof Error ? err.message : String(err)));
+                      toast.error(t('pengguna.gagalMengubahPeran', { pesan: err instanceof Error ? err.message : String(err) }));
                     }).finally(() => {
                       setMenyimpanPeran(false);
                     });
                   }}
                 >
-                  Simpan Peran
+                  {t('pengguna.simpanPeran')}
                 </Button>
               </div>
-              <p className="mt-1.5 text-[11px] text-text-muted">Perubahan berlaku pada permintaan berikutnya dari sesi pengguna itu. Peran akun sendiri tidak bisa diturunkan.</p>
+              <p className="mt-1.5 text-[11px] text-text-muted">{t('pengguna.petunjukUbahPeran')}</p>
             </div>
 
             <div className="pt-3 border-t border-border">
               <div className="flex items-center gap-1.5 text-text-muted text-[11px] font-medium uppercase tracking-wider mb-2">
                 <Pencil className="w-3.5 h-3.5 text-accent-text" />
-                <span>Ubah Nama Tampilan: *</span>
+                <span>{t('pengguna.ubahNamaTampilan')}</span>
               </div>
               <div className="flex gap-2">
                 <input
                   type="text"
-                  aria-label="Nama tampilan baru"
+                  aria-label={t('pengguna.namaTampilanBaru')}
                   aria-required={true}
-                  placeholder="Nama tampilan baru"
+                  placeholder={t('pengguna.namaTampilanBaru')}
                   value={renameName}
                   onChange={(e) => {
                     setRenameName(e.target.value);
@@ -1023,42 +1034,42 @@ export const UsersPage: React.FC = () => {
                     if (aksiTerkunci || menyimpanNama) return;
                     const name = renameName.trim();
                     if (!name || !detailUserId) {
-                      setGalatKelolaNama('Nama tampilan baru wajib diisi.');
-                      toast.error('Nama tampilan baru wajib diisi.', 'Data Pengguna Tidak Lengkap');
+                      setGalatKelolaNama({ kunci: 'pengguna.namaBaruWajib' });
+                      toast.error(t('pengguna.namaBaruWajib'), t('pengguna.dataTidakLengkapJudul'));
                       return;
                     }
                     setGalatKelolaNama(null);
                     setMenyimpanNama(true);
                     void api.users.update(detailUserId, { name }).then(() => {
-                      toast.success('Nama tampilan diperbarui.', 'Nama Tampilan Diperbarui');
+                      toast.success(t('pengguna.namaDiperbarui'), t('pengguna.namaDiperbaruiJudul'));
                       void loadAll();
                     }).catch((err) => {
-                      toast.error('Gagal mengubah nama: ' + (err instanceof Error ? err.message : String(err)));
+                      toast.error(t('pengguna.gagalMengubahNama', { pesan: err instanceof Error ? err.message : String(err) }));
                     }).finally(() => {
                       setMenyimpanNama(false);
                     });
                   }}
                 >
-                  Simpan Nama
+                  {t('pengguna.simpanNama')}
                 </Button>
               </div>
               {galatKelolaNama && (
                 <GalatField id="kelola-nama-galat" className="text-[11px] text-status-error mt-1.5">
-                  {galatKelolaNama}
+                  {teksGalat(galatKelolaNama)}
                 </GalatField>
               )}
             </div>
 
             <div className="pt-3 border-t border-border">
-              <span className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-2">Setel Ulang Kata Sandi Paksa *</span>
+              <span className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-2">{t('pengguna.setelUlangPaksaLabel')}</span>
               <div className="flex gap-2">
                 <div className="relative flex-1">
                   <input
                     type={showResetPassword ? 'text' : 'password'}
-                    aria-label="Kata sandi sementara"
+                    aria-label={t('pengguna.kataSandiSementara')}
                     aria-required={true}
                     autoComplete="new-password"
-                    placeholder="Sandi baru"
+                    placeholder={t('pengguna.sandiBaruPlaceholder')}
                     value={resetPw?.userId === detailUserId ? resetPw.temp : ''}
                     onChange={(e) => {
                       setResetPw({ userId: detailUserId as string, temp: e.target.value });
@@ -1084,27 +1095,27 @@ export const UsersPage: React.FC = () => {
                     // Ronde 1 Neon PR #83: cursor-pointer + aria-hidden
                     // pada ikon, samakan dengan tombol mata Tambah Pengguna.
                     className="absolute right-2 top-1/2 -translate-y-1/2 text-text-muted hover:text-white p-1.5 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7 inline-flex items-center justify-center cursor-pointer"
-                    aria-label={showResetPassword ? 'Sembunyikan kata sandi' : 'Lihat kata sandi'}
+                    aria-label={showResetPassword ? t('pengguna.sembunyikanKataSandi') : t('pengguna.lihatKataSandi')}
                   >
                     {showResetPassword ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
                   </button>
                 </div>
                 <Button variant="secondary" disabled={aksiTerkunci || meresetSandi} isLoading={meresetSandi} onClick={() => { const u = users.find((x) => x.id === detailUserId); if (u) void handleForceReset(u); }} icon={<KeyRound className="w-3.5 h-3.5" />}>
-                  Setel Ulang
+                  {t('pengguna.setelUlang')}
                 </Button>
               </div>
               {galatKelolaSandi && (
                 <GalatField id="kelola-sandi-galat" className="text-[11px] text-status-error mt-1.5">
-                  {galatKelolaSandi}
+                  {teksGalat(galatKelolaSandi)}
                 </GalatField>
               )}
-              <p className="mt-1.5 text-[11px] text-text-muted">Mengirim kata sandi baru dan mencabut seluruh sesi masuk pengguna. Kebijakan: minimal 12 karakter, minimal 2 dari huruf/angka/simbol, tanpa spasi di awal/akhir.</p>
+              <p className="mt-1.5 text-[11px] text-text-muted">{t('pengguna.petunjukSetelUlang')}</p>
             </div>
 
             <div className="pt-3 border-t border-border flex items-center justify-between">
-              <span className="text-text-secondary">Cabut seluruh sesi masuk pengguna ini.</span>
+              <span className="text-text-secondary">{t('pengguna.cabutSeluruhSesi')}</span>
               <Button variant="secondary" disabled={aksiTerkunci || mencabutSesi} isLoading={mencabutSesi} onClick={() => { const u = users.find((x) => x.id === detailUserId); if (u) void handleRevokeSessions(u); }} icon={<LogOut className="w-3.5 h-3.5" />}>
-                Cabut Sesi
+                {t('pengguna.cabutSesi')}
               </Button>
             </div>
           </div>
