@@ -56,9 +56,9 @@ const PETA_AKSI_ANGGARAN: PetaLabel = {
 
 // B-996: label peran — nilai mentah API dibuktikan dari Users.tsx
 // ('Admin'/'User', peran bawaan 'user').
+// 'User' ditangani labelPeran lewat kamus (umum.peranPengguna).
 const PETA_PERAN: PetaLabel = {
   Admin: 'Admin',
-  User: 'Pengguna',
 };
 
 const PETA_STATUS_PENGGUNA: PetaLabel = {
