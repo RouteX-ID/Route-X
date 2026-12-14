@@ -129,11 +129,10 @@ const Shell: React.FC = () => {
   // Keadaan bersih → pindah langsung, tanpa confirm.
   const { confirmModal } = useToast();
   const mintaNavigasi = usePenjagaPerubahan(confirmModal, adaPerubahanBelumTersimpan, {
-    title: 'Buang Perubahan Belum Tersimpan?',
-    message:
-      'Ada perubahan yang belum disimpan. Pindah halaman sekarang akan membuang perubahan itu.',
-    confirmText: 'Buang Perubahan & Pindah',
-    cancelText: 'Tetap di Sini',
+    title: t('umum.penjagaJudul'),
+    message: t('umum.penjagaPesan'),
+    confirmText: t('umum.penjagaKonfirmasi'),
+    cancelText: t('umum.penjagaBatal'),
     danger: true,
   });
   // Ref ke penjaga terbaru untuk listener hashchange yang dipasang
@@ -470,7 +469,7 @@ const Shell: React.FC = () => {
         }}
         className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-[60] focus:rounded-nav focus:bg-bg-surface focus:px-3 focus:py-2 focus:text-xs focus:font-semibold focus:text-text-primary focus:ring-2 focus:ring-accent"
       >
-        Lewati ke konten utama
+        {t('umum.lewatiKeKonten')}
       </a>
       {redirectKe ? <EfekRedirect tujuan={redirectKe} jalankan={(p) => navigate(p, true)} /> : null}
       <WidgetErrorBoundary title={t('umum.batasNavigasi')} className="m-2 rounded-xl">
@@ -507,7 +506,7 @@ const Shell: React.FC = () => {
               fallback={
                 <div className="flex flex-col items-center justify-center py-24 text-text-muted">
                   <Loader2 className="w-7 h-7 animate-spin text-accent-text mb-2" />
-                  <span className="text-xs font-mono">Memuat modul {title}…</span>
+                  <span className="text-xs font-mono">{t('umum.memuatModul', { nama: title })}</span>
                 </div>
               }
             >

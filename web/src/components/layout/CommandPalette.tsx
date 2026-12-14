@@ -172,7 +172,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       subtitle: t('palet.subCli'),
       category: t('palet.kategoriNavigasi'),
       icon: Code2,
-      badge: jumlahToolCli !== null ? `${jumlahToolCli} Alat` : undefined,
+      badge: jumlahToolCli !== null ? tJamak('palet.alatSatu', 'palet.alatLain', jumlahToolCli) : undefined,
       action: () => {
         onNavigate('/cli-integrations');
         onClose();

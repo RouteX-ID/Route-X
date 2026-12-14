@@ -1,3 +1,4 @@
+import { t } from './bahasa/inti';
 // Pemetaan label status bersama (B-955..B-960, Putaran Bersih UI/UX #16;
 // diperluas B-988..B-996, Putaran Bersih UI/UX #17).
 //
@@ -281,6 +282,8 @@ export function labelSumberDayaAudit(jenis: string | null | undefined): string {
 // sudah diputuskan kanonisnya. Nilai peran tak dikenal tetap tampil
 // mentah apa adanya. */
 export function labelPeran(peran: string | null | undefined): string {
-  if (peran == null || peran === '') return 'Pengguna';
+  // PR-I1: lencana peran di kerangka ikut bahasa aktif.
+  if (peran == null || peran === '' || peran === 'User')
+    return t('umum.peranPengguna');
   return PETA_PERAN[peran] ?? peran;
 }

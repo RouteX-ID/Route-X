@@ -32,6 +32,19 @@ function terapkanLang(): void {
 }
 terapkanLang();
 
+// Sinkron antar-tab terbuka: saklar di satu tab mengubah tab lain
+// seketika lewat peristiwa storage (tab penulis tidak menerimanya).
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (e) => {
+    if (e.key !== KUNCI_SIMPAN_BAHASA) return;
+    const baru: Bahasa = e.newValue === 'en' ? 'en' : 'id';
+    if (baru === aktif) return;
+    aktif = baru;
+    terapkanLang();
+    pendengar.forEach((fn) => fn());
+  });
+}
+
 export function bahasaAktif(): Bahasa {
   return aktif;
 }

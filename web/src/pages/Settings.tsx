@@ -700,7 +700,7 @@ export const Settings: React.FC = () => {
           type="button"
           role="tab" id="settings-tab-bahasa" aria-controls="settings-tabpanel-bahasa" aria-selected={activeTab === 'bahasa'}
           onClick={() => pindahTabBerpenjaga('bahasa')}
-          className={`min-h-[44px] lg:min-h-0 px-4 py-2.5 lg:px-3 lg:py-2 text-xs font-semibold rounded-lg lg:w-full transition-colors flex items-center gap-2 cursor-pointer text-left ${
+          className={`col-span-2 min-h-[44px] lg:min-h-0 px-4 py-2.5 lg:px-3 lg:py-2 text-xs font-semibold rounded-lg lg:w-full transition-colors flex items-center gap-2 cursor-pointer text-left ${
             activeTab === 'bahasa'
               ? 'text-text-primary bg-bg-surface-2 ring-1 ring-inset ring-accent/40'
               : 'text-text-muted hover:text-text-primary hover:bg-bg-surface-2/40'
