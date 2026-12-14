@@ -31,7 +31,7 @@
 
 </div>
 
-> **Release status.** The latest release is **v1.8.0**, the last release of the project's historical GitLab era — a feature release gathering everything since v1.7.4: per-account provider quota visibility on the dashboard (quota numbers always shown exactly as the upstream returns them, never with an invented total), **streaming `/v1/responses`** — the native OpenAI Responses API surface now answers `stream: true` with gateway-synthesised SSE events and accepts custom/freeform tools in both directions — the Fase 45 reliability package (a usage-source marker on every request row, fail-open per-provider quota pre-filtering, Google schema tightening after `$ref` dereferencing, structured quota-reset locking, and one re-execution after a successful OAuth refresh), an embeddings honesty fix (`stream: true` is now rejected with 400 instead of being silently ignored), `Retry-After` parity on the Anthropic surface, an installer that now **aborts** when a release publishes no `.sha256` file (override only via the explicit `ROUTEX_ALLOW_UNVERIFIED=1` marker), and a full Calm Console alignment of the dashboard. One new migration (**0027**, the usage-source marker — nullable, no backfill, so older rows honestly stay unmarked). The upgrade path from v1.7.4 is straight: run the installer again and the migration applies automatically on boot. OpenAI Codex CLI is fully supported: its temporary unsupported label was lifted once the live Codex end-to-end gate passed on a non-Google provider (16 November 2026) — all 11 registered tools are now detected and configurable. The project now lives in a **private** GitHub repository ([github.com/RouteX-ID/Route-X](https://github.com/RouteX-ID/Route-X)), so release assets are only available to users with repository access — see the access note under Installation for the current state. Note that `main` has moved well past v1.8.0 (database migrations now run to **0033**, versus 0027 in the release): this paragraph describes v1.8.0, while the rest of this README reflects the code on `main` in this repository. See [`CHANGELOG.md`](CHANGELOG.md) for the full release notes.
+> **Release status.** The latest release is **v1.8.0**, the last release of the project's historical GitLab era — a feature release gathering everything since v1.7.4: per-account provider quota visibility on the dashboard (quota numbers always shown exactly as the upstream returns them, never with an invented total), **streaming `/v1/responses`** — the native OpenAI Responses API surface now answers `stream: true` with gateway-synthesised SSE events and accepts custom/freeform tools in both directions — the Fase 45 reliability package (a usage-source marker on every request row, fail-open per-provider quota pre-filtering, Google schema tightening after `$ref` dereferencing, structured quota-reset locking, and one re-execution after a successful OAuth refresh), an embeddings honesty fix (`stream: true` is now rejected with 400 instead of being silently ignored), `Retry-After` parity on the Anthropic surface, an installer that now **aborts** when a release publishes no `.sha256` file (override only via the explicit `ROUTEX_ALLOW_UNVERIFIED=1` marker), and a full Calm Console alignment of the dashboard. One new migration (**0027**, the usage-source marker — nullable, no backfill, so older rows honestly stay unmarked). The upgrade path from v1.7.4 is straight: run the installer again and the migration applies automatically on boot. OpenAI Codex CLI is fully supported: its temporary unsupported label was lifted once the live Codex end-to-end gate passed on a non-Google provider (16 November 2026) — all 11 registered tools are now detected and configurable. The project now lives in a **public** GitHub repository ([github.com/RouteX-ID/Route-X](https://github.com/RouteX-ID/Route-X)) — see the access note under Installation for the current state. Note that `main` has moved well past v1.8.0 (database migrations now run to **0033**, versus 0027 in the release): this paragraph describes v1.8.0, while the rest of this README reflects the code on `main` in this repository. See [`CHANGELOG.md`](CHANGELOG.md) for the full release notes.
 
 > **Scope — read before deploying.** Route-X is an open-source project built for **personal use and small, trusted teams**. Its identity model is deliberately simple — there is no role-based access control and no multi-tenant isolation between dashboard users — but administrator rights are **not** automatic: a dashboard account is a full administrator only when it was explicitly created or promoted with the `admin` role, and accounts created without a role have no admin access at all. Do not expose a Route-X instance to untrusted users, and protect internet-facing instances like any other admin panel that stores paid upstream API credentials.
 
@@ -173,9 +173,9 @@ Every screenshot below was captured from a scratch install built from the curren
 <tr>
 <td width="50%" valign="top">
 
-**API Keys (Client)** — each key in its own translucent panel with masked secret, RPM/TPM limits, last-used time, 24-hour usage, and model/provider scope. When a key has a budget registered in the Budgets system, its panel also shows a **budget bar with real recorded spend versus its limit** (amber at the alert threshold, red at 100%) — keys without a budget show no bar at all.
+**Client (API keys)** — each key in its own translucent panel with masked secret, RPM/TPM limits, last-used time, 24-hour usage, and model/provider scope. When a key has a budget registered in the Budgets system, its panel also shows a **budget bar with real recorded spend versus its limit** (amber at the alert threshold, red at 100%) — keys without a budget show no bar at all.
 
-![Route-X API Keys — desktop](docs/images/kunci-api-desktop.png)
+![Route-X Client — desktop](docs/images/kunci-api-desktop.png)
 
 </td>
 <td width="50%" valign="top">
@@ -190,9 +190,9 @@ Every screenshot below was captured from a scratch install built from the curren
 
 ### Mobile (responsive web + PWA — no separate native app)
 
-| Dashboard | Providers | API Keys with budget bar |
+| Dashboard | Providers | Client with budget bar |
 |---|---|---|
-| <img src="docs/images/dashboard-mobile.png" alt="Route-X Dashboard — mobile" width="260"> | <img src="docs/images/penyedia-mobile.png" alt="Route-X Providers — mobile" width="260"> | <img src="docs/images/kunci-api-mobile.png" alt="Route-X API Keys with per-key budget bar — mobile" width="260"> |
+| <img src="docs/images/dashboard-mobile.png" alt="Route-X Dashboard — mobile" width="260"> | <img src="docs/images/penyedia-mobile.png" alt="Route-X Providers — mobile" width="260"> | <img src="docs/images/kunci-api-mobile.png" alt="Route-X Client with per-key budget bar — mobile" width="260"> |
 
 **Request detail as a bottom sheet** — tapping any request in the mobile list raises its full inspector as a sheet from the bottom (status, tokens, cost, latency waterfall, event timeline, payload & cURL) without leaving the list or losing scroll context.
 
@@ -223,7 +223,7 @@ curl http://localhost:8080/v1/messages \
 
 ## Installation
 
-> **Access, honestly stated:** Route-X is developed and hosted in a **private** GitHub repository ([github.com/RouteX-ID/Route-X](https://github.com/RouteX-ID/Route-X)). Anonymous installation is **not yet available**: the commands below are the correct ones for the official home, but cloning, fetching the installer script, and downloading release assets currently require access granted by the project owner (or a credential-bearing URL, as the installer itself explains when an anonymous attempt is refused). Releases are published at that same home (v1.8.0, the last release of the historical GitLab era, predates the move); while the project is private, those assets remain available only to users with repository access. Making anonymous installation available is an owner decision that has not been taken yet; this README will not pretend otherwise.
+> **Access, honestly stated:** Route-X is developed and hosted in a **public** GitHub repository ([github.com/RouteX-ID/Route-X](https://github.com/RouteX-ID/Route-X)): cloning, fetching the installer script, and release assets are available anonymously. Releases are published at that same home (v1.8.0, the last release of the historical GitLab era, predates the move).
 
 ### Option A: Automated native installer (recommended for Linux servers)
 
@@ -233,7 +233,7 @@ Installs Route-X, PostgreSQL, Redis, and Caddy (reverse proxy with automatic TLS
 curl -fsSL https://github.com/RouteX-ID/Route-X/raw/main/install-native.sh | sudo bash
 ```
 
-> Review the script before running it, as with any `curl | sudo bash` installer. While the project is private, fetching the script this way requires authentication — run the installer from an existing checkout instead, or use a credential-bearing URL. The installer pins a release tag (`RELEASE_TAG` in the script), which can lag the newest GitHub release — verify afterwards with `./ai-gateway -version`.
+> Review the script before running it, as with any `curl | sudo bash` installer. The installer pins a release tag (`RELEASE_TAG` in the script), which can lag the newest GitHub release — verify afterwards with `./ai-gateway -version`.
 
 #### Updating a native install
 
@@ -314,7 +314,7 @@ Route-X is configured entirely through environment variables. The table below li
 | `API_KEY_PEPPER` | ✅ | Server-side pepper for API-key HMAC hashing. **Never rotate it routinely** — rotating invalidates every existing API key. |
 | `INITIAL_ADMIN_EMAIL` / `INITIAL_ADMIN_PASSWORD` | – | First-admin seed (see onboarding). Password ≥ 16 chars in production; empty password = no admin created. |
 | `PORT` | – | HTTP port (default `8080`). |
-| `PUBLIC_URL` | – | Public base URL used for generated links and gateway URL discovery. |
+| `PUBLIC_URL` | ✅ in production | Public base URL used for generated links and gateway URL discovery. Required (valid `https://` URL with host) when `APP_ENV=production`; optional otherwise. |
 | `APP_ENV` | – | `production` enables production hardening (e.g. `__Host-` session cookie on HTTPS). |
 | `SESSION_TTL` | – | Sliding session lifetime, 5 min – 7 days (default 12 h); an absolute 7-day cap applies to regular sessions (sessions created with "remember me" carry their own 30-day absolute cap), and a limit of 10 concurrent sessions per user always applies. |
 | `BUDGET_TIMEZONE` | – | IANA timezone for budget period boundaries (default `UTC`). An invalid name fails startup instead of silently falling back. |
@@ -322,7 +322,8 @@ Route-X is configured entirely through environment variables. The table below li
 | `UPSTREAM_TIMEOUT` | – | Default per-request upstream timeout (default 120 s). |
 | `UPSTREAM_ALLOW_HTTP` / `UPSTREAM_ALLOWED_PRIVATE_ADDRS` | – | Controlled exceptions to the anti-SSRF egress policy (e.g. local runtimes). Off/empty by default. |
 | `ANTIGRAVITY_CLIENT_SECRET` | – | Optional override for the Antigravity/Google OAuth provider. The binary embeds the public desktop-app client value as an automatic fallback (non-secret by Google's design for installed apps); set this only to override the embedded value. |
-| `METRICS_TOKEN` / `METRICS_ALLOW_LOOPBACK` | – | Protect the Prometheus `/metrics` endpoint (token and/or loopback-only access). |
+| `METRICS_TOKEN` | ✅ in production | Protects the Prometheus `/metrics` endpoint. Required (≥ 32 characters) when `APP_ENV=production`. |
+| `METRICS_ALLOW_LOOPBACK` | – | Additionally allow loopback access to `/metrics` without the token. |
 | `AUDIT_LOG_RETENTION_DAYS` / `REQUEST_LOG_RETENTION_DAYS` / `REQUEST_BODY_RETENTION_DAYS` | – | Retention windows (defaults 365 / 30 / 7 days). |
 | `LOG_LEVEL`, `READ_TIMEOUT`, `WRITE_TIMEOUT`, `SHUTDOWN_GRACE`, `DB_MIN_CONNS`, `DB_MAX_CONNS`, `HEALTH_CHECK_INTERVAL`, `USAGE_ROLLUP_INTERVAL`, `MAX_REQUEST_MIB`, `RATE_LIMIT_FAIL_CLOSED`, `RATE_LIMIT_FALLBACK_MEMORY` | – | Operational tuning — see `.env.example`. |
 
@@ -343,7 +344,7 @@ flowchart LR
     subgraph RouteX["Route-X — single Go binary"]
         IN["Dual-protocol ingestion<br/>/v1/chat/completions · /v1/messages<br/>bidirectional transpilation & SSE streaming"]
         ENG["Routing & policy engine<br/>Redis rate limiter · atomic budget reservation<br/>combo routing · 3-state circuit breaker · cascade failover"]
-        DASH["Embedded dashboard<br/>Calm Console — React 19 + Tailwind 3.4 (go:embed)"]
+        DASH["Embedded dashboard<br/>Calm Console — React 19 + Tailwind 4 (go:embed)"]
         IN --> ENG
     end
 

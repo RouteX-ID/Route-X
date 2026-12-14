@@ -832,7 +832,12 @@ func nilaiBarisRumah(nama, baris string) []string {
 		if keluargaUnduhRumah(toks) {
 			langgar = append(langgar, "klaim unduh anonim")
 		}
-		if keluargaStatusRumah(toks) {
+		// Sejak 13 Des 2026 repo rumah kini publik (B-1903):
+		// klaim status publik yang terikat eksplisit pada slug
+		// rumah kini dalam paragraf yang sama adalah klaim
+		// aktif yang sah, sejajar pengecualian CI di atas;
+		// klaim publik generik tanpa slug itu tetap tertangkap.
+		if keluargaStatusRumah(toks) && !rumahKini {
 			langgar = append(langgar, "klaim status publik rumah")
 		}
 		// Khusus panduan prosedural docs/ (B-745): token

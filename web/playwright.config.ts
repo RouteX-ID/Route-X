@@ -1,8 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 
-// Konfigurasi e2e Route-X: 46 test dalam 6 berkas spec (alur inti,
+// Konfigurasi e2e Route-X: 48 test dalam 6 berkas spec (alur inti,
 // menyeluruh, aksi tulis, latensi dashboard, mobile, sisa kritis)
-// x 5 proyek peramban + proyek setup = 232 test per lari penuh.
+// x 5 proyek peramban + proyek setup = 242 test per lari penuh.
 // Jalankan: BASE_URL=http://127.0.0.1:18080 E2E_EMAIL=... E2E_PASSWORD=... npx playwright test
 // Server staging dan kredensial disiapkan di luar (lihat runbook e2e), bukan di sini,
 // supaya test tidak membuat user sendiri dan tidak bergantung pada state database.
