@@ -202,7 +202,7 @@ describe('B-1644 (sumber): ukuran, pemisahan destruktif, siklus hidup', () => {
     const kartu = baca('components/apikeys/APIKeyCard.tsx');
     expect(kartu).toContain('justify-end');
     // Peringatan kedaluwarsa dini B-1644 dalam bentuk lencana kartu.
-    expect(kartu).toContain('Sisa {diffDays} hari');
+    expect(kartu).toContain("tJamak('kunciApi.sisaHariSatu', 'kunciApi.sisaHariLain', diffDays)");
   });
 });
 

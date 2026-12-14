@@ -9,18 +9,18 @@ const mockPreset: KnownProviderPreset = {
   displayName: 'OpenAI',
   kind: 'openai',
   baseUrl: 'https://api.openai.com/v1',
-  tag: 'GPT-4o',
-  description: 'OpenAI official',
+  tagKey: 'penyedia.presetOpenAITag',
+  descriptionKey: 'penyedia.presetOpenAIDeskripsi',
   color: '#10A37F',
   bgColor: 'rgba(16, 163, 127, 0.12)',
   borderColor: 'rgba(16, 163, 127, 0.35)',
-  apiKeyPlaceholder: 'sk-...',
-  apiKeyHelp: 'platform.openai.com',
+  apiKeyPlaceholderKey: 'penyedia.presetQwenPlaceholderKunci',
+  apiKeyHelpKey: 'penyedia.presetOpenAIBantuanKunci',
   defaultPriority: 100,
   defaultWeight: 100,
   highlightModels: ['gpt-4o'],
   authLoginType: 'console_token',
-  authInstructions: 'Enter API key',
+  authInstructionsKey: 'penyedia.presetOpenAIPetunjuk',
 };
 
 const makeProvider = (overrides: Partial<Provider>): Provider => ({

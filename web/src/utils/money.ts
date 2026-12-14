@@ -1,3 +1,6 @@
+import { t } from '../lib/bahasa/inti';
+import type { KunciBahasa } from '../lib/bahasa/kamus-id';
+
 const DECIMAL_RE = /^(-?)(\d+)(?:\.(\d+))?$/;
 const MAX_FRACTION_DIGITS = 20;
 
@@ -66,7 +69,16 @@ export function formatUSD(value?: string | number | null, fractionDigits = 4): s
 
 export type HasilParseJumlahUsd =
   | { ok: true; nilai: number }
-  | { ok: false; pesan: string };
+  // PR-I3 (temuan Blacksmith #3): kunci galat bertipe agar
+  // pemanggil menyimpan kunci (mengikuti ganti bahasa); pesan
+  // dipertahankan untuk pemanggil lama pada bahasa saat parse.
+  | { ok: false; kunci: KunciBahasa; pesan: string };
+
+const galatJumlah = (kunci: KunciBahasa): HasilParseJumlahUsd => ({
+  ok: false,
+  kunci,
+  pesan: t(kunci),
+});
 
 /**
  * Mengurai jumlah USD yang diketik operator (audit3 V-FF-07).
@@ -81,17 +93,14 @@ export type HasilParseJumlahUsd =
 export function parseJumlahUsd(teks: string): HasilParseJumlahUsd {
   const t = teks.trim();
   if (t === '') {
-    return { ok: false, pesan: 'Jumlah anggaran wajib diisi.' };
+    return galatJumlah('umum.jumlahAnggaranWajib');
   }
   if (!/^\d+(?:[.,]\d+)?$/.test(t)) {
-    return {
-      ok: false,
-      pesan: 'Format jumlah tidak valid — gunakan angka biasa, mis. 10.5 atau 10,5 (tanpa pemisah ribuan).',
-    };
+    return galatJumlah('umum.formatJumlahTidakValid');
   }
   const nilai = Number(t.replace(',', '.'));
   if (!Number.isFinite(nilai) || nilai <= 0) {
-    return { ok: false, pesan: 'Jumlah anggaran harus lebih besar dari 0.' };
+    return galatJumlah('umum.jumlahAnggaranHarusPositif');
   }
   return { ok: true, nilai };
 }

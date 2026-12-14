@@ -1,5 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { GalatField } from './GalatField';
+import { useBahasa } from '../../lib/bahasa/BahasaProvider';
+import type { KunciBahasa } from '../../lib/bahasa/kamus-id';
 
 interface InputBilanganProps {
   /** Nilai bilangan bulat yang dipegang induk. */
@@ -61,8 +63,11 @@ export const InputBilangan: React.FC<InputBilanganProps> = ({
   ariaDescribedByTambahan,
   onValidityChange,
 }) => {
+  const { t } = useBahasa();
   const [teks, setTeks] = useState<string>(() => String(value));
-  const [galat, setGalat] = useState<string | null>(null);
+  // PR-I3 (temuan Blacksmith #3): galat sebagai kunci (+min/max)
+  // agar pesan yang tampil mengikuti ganti bahasa.
+  const [galat, setGalat] = useState<{ kunci: KunciBahasa; nilai?: Record<string, number> } | null>(null);
   // B-812: id efektif input — dari prop bila diberikan, atau dibangkitkan
   // stabil per instans — agar pesan galat selalu punya id yang dapat
   // dirujuk aria-describedby input (pola field-error bersama GalatField).
@@ -106,11 +111,11 @@ export const InputBilangan: React.FC<InputBilanganProps> = ({
     setTeks(mentah);
     const t = mentah.trim();
     if (t === '') {
-      setGalat('Kolom angka tidak boleh kosong.');
+      setGalat({ kunci: 'umum.kolomAngkaKosong' });
       return;
     }
     if (!/^-?\d+$/.test(t)) {
-      setGalat('Masukkan bilangan bulat yang sah (tanpa desimal).');
+      setGalat({ kunci: 'umum.bilanganBulatSah' });
       return;
     }
     const n = Number(t);
@@ -118,15 +123,15 @@ export const InputBilangan: React.FC<InputBilanganProps> = ({
     // Number() atas ratusan digit adalah Infinity — bukan bilangan
     // bulat dan di luar jangkauan; tolak dengan pesan, jangan teruskan.
     if (!Number.isFinite(n)) {
-      setGalat('Bilangan terlalu besar — di luar jangkauan yang dapat disimpan.');
+      setGalat({ kunci: 'umum.bilanganTerlaluBesar' });
       return;
     }
     if (min !== undefined && n < min) {
-      setGalat(`Nilai minimal ${min}.`);
+      setGalat({ kunci: 'umum.nilaiMinimal', nilai: { min } });
       return;
     }
     if (max !== undefined && n > max) {
-      setGalat(`Nilai maksimal ${max}.`);
+      setGalat({ kunci: 'umum.nilaiMaksimal', nilai: { max } });
       return;
     }
     setGalat(null);
@@ -171,7 +176,7 @@ export const InputBilangan: React.FC<InputBilanganProps> = ({
       />
       {galat && (
         <GalatField id={`${idEfektif}-galat`} className="text-[11px] text-red-400 mt-1">
-          {galat}
+          {t(galat.kunci, galat.nilai)}
         </GalatField>
       )}
     </div>

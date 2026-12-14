@@ -41,7 +41,7 @@ describe('B-1013: tidak ada lagi "(Default)" Inggris di opsi egress', () => {
     ]) {
       const src = bacaSrc(rel);
       expect(src, rel).not.toContain('(Default)');
-      expect(src, rel).toContain('(Bawaan)');
+      expect(src, rel).toContain("t('penyedia.ikutiPenyediaLangsung')");
     }
   });
 
@@ -54,8 +54,8 @@ describe('B-1013: tidak ada lagi "(Default)" Inggris di opsi egress', () => {
 
   it('placeholder modal sama dengan label opsinya (konsisten, tanpa selisih Outbound)', () => {
     const modal = bacaSrc('components/providers/CreateProviderModal.tsx');
-    expect(modal).toContain('placeholder="Ikuti Penyedia / Langsung (Bawaan)"');
-    expect(modal).toContain("label: 'Ikuti Penyedia / Langsung (Bawaan)'");
+    expect(modal).toContain("placeholder={t('penyedia.ikutiPenyediaLangsung')}");
+    expect(modal).toContain("label: t('penyedia.ikutiPenyediaLangsung')");
   });
 });
 

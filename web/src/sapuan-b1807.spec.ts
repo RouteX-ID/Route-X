@@ -65,8 +65,8 @@ describe('Sapuan B-1807–B-1820', () => {
   });
 
   it('B-1815: label SettingsTab memakai "Prioritas Perutean"', () => {
-    expect(settingsTab).toContain('>Prioritas Perutean</label>');
-    expect(settingsTab).toContain('ariaLabel="Prioritas Perutean"');
+    expect(settingsTab).toContain(">{t('penyedia.prioritasPerutean')}</label>");
+    expect(settingsTab).toContain("ariaLabel={t('penyedia.prioritasPerutean')}");
     expect(settingsTab).not.toContain('Prioritas Routing');
   });
 

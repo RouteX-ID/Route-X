@@ -6,6 +6,7 @@ import { Checkbox } from '../common/Checkbox';
 import type { ScopeOption } from './types';
 import type { APIKey } from '../../types';
 import type { KeadaanMuat } from '../../lib/keadaanMuat';
+import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 
 export interface APIKeyScopeDrawerProps {
   isOpen: boolean;
@@ -56,6 +57,7 @@ export const APIKeyScopeDrawer: React.FC<APIKeyScopeDrawerProps> = ({
   simpanNonaktif = false,
   penyediaTakTerwakili = [],
 }) => {
+  const { t, tJamak } = useBahasa();
   const scopeBelumTerukur = keadaanScope === 'gagal' || keadaanScope === 'memuat';
   return (
     <Drawer
@@ -66,12 +68,12 @@ export const APIKeyScopeDrawer: React.FC<APIKeyScopeDrawerProps> = ({
           <div className="w-8 h-8 rounded-lg bg-accent/15 text-accent-text flex items-center justify-center">
             <Layers className="w-4 h-4" aria-hidden="true" />
           </div>
-          <span>Cakupan Model & Penyedia yang Diizinkan</span>
+          <span>{t('kunciApi.cakupanJudul')}</span>
         </div>
       }
       subtitle={
         selectedKey
-          ? `Batasi model atau penyedia upstream yang diizinkan untuk ${selectedKey.name}. Biarkan kosong untuk mengizinkan seluruh model.`
+          ? t('kunciApi.cakupanSubjudul', { nama: selectedKey.name })
           : undefined
       }
       lebar="lebar"
@@ -83,17 +85,17 @@ export const APIKeyScopeDrawer: React.FC<APIKeyScopeDrawerProps> = ({
           <span className="text-xs text-text-muted">
             {scopeBelumTerukur
               ? keadaanScope === 'gagal'
-                ? 'Daftar model belum dapat dimuat — simpan dinonaktifkan.'
-                : 'Memuat daftar model…'
+                ? t('kunciApi.daftarModelBelumDimuatSimpan')
+                : t('kunciApi.memuatDaftarModel')
               : selectedScopeIds.length === 0 && penyediaTakTerwakili.length > 0
-                ? `Dibatasi pada ${penyediaTakTerwakili.length} penyedia yang dipertahankan`
+                ? tJamak('kunciApi.dibatasiPenyediaDipertahankanSatu', 'kunciApi.dibatasiPenyediaDipertahankanLain', penyediaTakTerwakili.length)
                 : selectedScopeIds.length === 0
-                  ? 'Akses Bebas (Seluruh model diizinkan)'
-                  : `${selectedScopeIds.length} target dipilih`}
+                  ? t('kunciApi.aksesBebas')
+                  : tJamak('kunciApi.targetDipilihSatu', 'kunciApi.targetDipilihLain', selectedScopeIds.length)}
           </span>
           <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
             <Button variant="ghost" onClick={onClose} className="min-h-[44px]">
-              Batal
+              {t('kunciApi.batal')}
             </Button>
             <Button
               variant="primary"
@@ -102,7 +104,7 @@ export const APIKeyScopeDrawer: React.FC<APIKeyScopeDrawerProps> = ({
               disabled={simpanNonaktif}
               className="min-h-[44px] px-5 font-semibold whitespace-nowrap"
             >
-              Simpan Hak Akses
+              {t('kunciApi.simpanHakAkses')}
             </Button>
           </div>
         </div>
@@ -115,8 +117,8 @@ export const APIKeyScopeDrawer: React.FC<APIKeyScopeDrawerProps> = ({
             <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" aria-hidden="true" />
             <input
               type="text"
-              aria-label="Cari model atau penyedia AI"
-              placeholder="Cari model atau penyedia AI…"
+              aria-label={t('kunciApi.cariModelPenyedia')}
+              placeholder={t('kunciApi.placeholderCariModelPenyedia')}
               value={scopeSearch}
               onChange={(e) => setScopeSearch(e.target.value)}
               className="input-ringkas min-h-[34px] w-full bg-bg-surface-2 border border-border rounded-nav pl-9 pr-3 py-2 text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
@@ -131,7 +133,7 @@ export const APIKeyScopeDrawer: React.FC<APIKeyScopeDrawerProps> = ({
               icon={<CheckSquare className="w-3.5 h-3.5" aria-hidden="true" />}
               className="text-xs flex-1 sm:flex-initial"
             >
-              Pilih Semua
+              {t('kunciApi.pilihSemua')}
             </Button>
             <Button
               variant="secondary"
@@ -141,7 +143,7 @@ export const APIKeyScopeDrawer: React.FC<APIKeyScopeDrawerProps> = ({
               icon={<Square className="w-3.5 h-3.5" aria-hidden="true" />}
               className="text-xs flex-1 sm:flex-initial"
             >
-              Bersihkan Pilihan
+              {t('kunciApi.bersihkanPilihan')}
             </Button>
           </div>
         </div>
@@ -151,10 +153,8 @@ export const APIKeyScopeDrawer: React.FC<APIKeyScopeDrawerProps> = ({
             role="note"
             className="border border-border rounded-xl bg-bg-surface-2/40 p-3 text-xs text-text-secondary"
           >
-            Pembatasan untuk penyedia berikut dipertahankan walau tidak tampil di daftar —
-            penyedia ini belum memiliki model terdaftar:{' '}
-            <span className="font-mono">{penyediaTakTerwakili.join(', ')}</span>. Menyimpan
-            cakupan tidak menghapus pembatasan tersebut.
+            {t('kunciApi.pembatasanDipertahankanAwal')}{' '}
+            <span className="font-mono">{penyediaTakTerwakili.join(', ')}</span>{t('kunciApi.pembatasanDipertahankanAkhir')}
           </div>
         )}
 
@@ -162,16 +162,16 @@ export const APIKeyScopeDrawer: React.FC<APIKeyScopeDrawerProps> = ({
         <div className="border border-border rounded-xl divide-y divide-border/60 max-h-[500px] overflow-y-auto bg-bg-surface-2/40">
           {keadaanScope === 'gagal' ? (
             <div role="alert" className="p-8 text-center text-xs text-text-muted space-y-3">
-              <p>Daftar model belum dapat dimuat.{galatScope ? ` ${galatScope}` : ''}</p>
+              <p>{t('kunciApi.daftarModelBelumDimuat')}{galatScope ? ` ${galatScope}` : ''}</p>
               {onRetryScope && (
                 <Button variant="secondary" size="sm" onClick={onRetryScope}>
-                  Coba Lagi
+                  {t('kunciApi.cobaLagi')}
                 </Button>
               )}
             </div>
           ) : keadaanScope === 'memuat' ? (
             <div className="p-8 text-center text-xs text-text-muted">
-              Memuat daftar model…
+              {t('kunciApi.memuatDaftarModel')}
             </div>
           ) : filteredScopeOptions.length === 0 ? (
             // B-1005: keadaan kosong hasil pencarian adalah live
@@ -179,7 +179,7 @@ export const APIKeyScopeDrawer: React.FC<APIKeyScopeDrawerProps> = ({
             // sejajar cabang gagal muat di atas yang sudah
             // role="alert".
             <div role="status" aria-live="polite" className="p-8 text-center text-xs text-text-muted">
-              Tidak ada model atau penyedia yang cocok dengan kriteria pencarian.
+              {t('kunciApi.tidakAdaModelCocok')}
             </div>
           ) : (
             filteredScopeOptions.map((opt) => {
@@ -198,7 +198,7 @@ export const APIKeyScopeDrawer: React.FC<APIKeyScopeDrawerProps> = ({
                     <Checkbox
                       checked={checked}
                       onChange={() => onToggleScopeItem(opt.id)}
-                      aria-label={`Pilih model ${opt.modelDisplayName} dari penyedia ${opt.providerDisplayName}`}
+                      aria-label={t('kunciApi.pilihModelAria', { model: opt.modelDisplayName, penyedia: opt.providerDisplayName })}
                     />
                     </span>
                     <div className="min-w-0">
@@ -215,7 +215,7 @@ export const APIKeyScopeDrawer: React.FC<APIKeyScopeDrawerProps> = ({
                         )}
                       </div>
                       <span className="text-[11px] text-text-muted font-mono block truncate">
-                        Penyedia: {opt.providerDisplayName} ({opt.modelSlug})
+                        {t('kunciApi.penyediaBaris', { penyedia: opt.providerDisplayName, slug: opt.modelSlug })}
                       </span>
                     </div>
                   </div>

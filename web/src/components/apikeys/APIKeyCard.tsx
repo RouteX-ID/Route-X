@@ -28,6 +28,8 @@ import { formatTanggal } from '../../lib/formatWaktu';
 import { formatToken } from '../../lib/formatToken';
 import type { APIKeyCardProps } from './types';
 import { localeAktif } from '../../lib/bahasa/inti';
+import { useBahasa } from '../../lib/bahasa/BahasaProvider';
+import type { KunciBahasa } from '../../lib/bahasa/kamus-id';
 
 export const APIKeyCard: React.FC<APIKeyCardProps> = ({
   apiKey,
@@ -45,6 +47,7 @@ export const APIKeyCard: React.FC<APIKeyCardProps> = ({
   pemakaian,
   pemakaianTermuat = false,
 }) => {
+  const { t, tJamak } = useBahasa();
   const budgetPct =
     budget && budget.limitUsd > 0 ? (budget.spentUsd / budget.limitUsd) * 100 : 0;
   const { toast } = useToast();
@@ -88,10 +91,24 @@ export const APIKeyCard: React.FC<APIKeyCardProps> = ({
   // lencana daripada mengarang label.
   const labelLingkungan =
     apiKey.prefix === 'sk_live_'
-      ? 'PRODUKSI'
+      ? t('kunciApi.produksi')
       : apiKey.prefix === 'sk_test_'
-        ? 'PENGUJIAN'
+        ? t('kunciApi.pengujian')
         : null;
+  // Label status tampil mengikuti bahasa; nilai statusKlien tetap
+  // kunci internal Indonesia untuk perbandingan (Client I5).
+  const labelStatus: Record<string, KunciBahasa> = {
+    Aktif: 'kunciApi.statusAktif',
+    Nonaktif: 'kunciApi.statusNonaktif',
+    Dicabut: 'kunciApi.statusDicabut',
+    Kedaluwarsa: 'kunciApi.statusKedaluwarsa',
+  };
+  const labelPeriode: Record<string, KunciBahasa> = {
+    Harian: 'kunciApi.periodeHarian',
+    Mingguan: 'kunciApi.periodeMingguan',
+    Bulanan: 'kunciApi.periodeBulanan',
+    Total: 'kunciApi.periodeTotal',
+  };
 
   const handleCopy = async () => {
     // Kejujuran salin (audit3 V-FJ-10): kunci penuh hanya tersedia sesaat
@@ -104,17 +121,17 @@ export const APIKeyCard: React.FC<APIKeyCardProps> = ({
       await copyTextToClipboard(textToCopy);
       setCopied(true);
       if (punyaRaw) {
-        toast.success('Kunci API berhasil disalin.', 'Disalin');
+        toast.success(t('kunciApi.kunciDisalinPesan'), t('kunciApi.disalin'));
       } else {
         toast.warn(
-          'Yang disalin hanya nilai bertopeng — kunci penuh hanya tampil satu kali saat pembuatan atau rotasi.',
-          'Menyalin Nilai Bertopeng'
+          t('kunciApi.salinBertopengPeringatan'),
+          t('kunciApi.menyalinBertopeng')
         );
       }
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
       copyTimerRef.current = setTimeout(() => setCopied(false), 2000);
     } catch (err: unknown) {
-      toast.error('Gagal menyalin kunci API: ' + getErrorMessage(err));
+      toast.error(t('kunciApi.gagalSalinKunci', { pesan: getErrorMessage(err) }));
     }
   };
 
@@ -124,7 +141,7 @@ export const APIKeyCard: React.FC<APIKeyCardProps> = ({
       return (
         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-border/40 text-text-muted border border-border">
           <Calendar className="w-3 h-3 text-text-muted" aria-hidden="true" />
-          Tanpa Kedaluwarsa
+          {t('kunciApi.tanpaKedaluwarsa')}
         </span>
       );
     }
@@ -141,7 +158,7 @@ export const APIKeyCard: React.FC<APIKeyCardProps> = ({
       return (
         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/20">
           <ShieldAlert className="w-3 h-3 text-rose-400" aria-hidden="true" />
-          Kedaluwarsa sejak {formatTanggal(expiryDate)}
+          {t('kunciApi.kedaluwarsaSejak', { tanggal: formatTanggal(expiryDate) })}
         </span>
       );
     }
@@ -150,7 +167,7 @@ export const APIKeyCard: React.FC<APIKeyCardProps> = ({
       return (
         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-500/10 text-amber-400 border border-amber-500/20">
           <Calendar className="w-3 h-3 text-amber-400" aria-hidden="true" />
-          Sisa {diffDays} hari
+          {tJamak('kunciApi.sisaHariSatu', 'kunciApi.sisaHariLain', diffDays)}
         </span>
       );
     }
@@ -158,7 +175,7 @@ export const APIKeyCard: React.FC<APIKeyCardProps> = ({
     return (
       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
         <Calendar className="w-3 h-3 text-emerald-400" aria-hidden="true" />
-        Hingga {formatTanggal(expiryDate)}
+        {t('kunciApi.hinggaTanggal', { tanggal: formatTanggal(expiryDate) })}
       </span>
     );
   };
@@ -197,7 +214,7 @@ export const APIKeyCard: React.FC<APIKeyCardProps> = ({
             }
             className="shrink-0"
           >
-            {status}
+            {t(labelStatus[status])}
           </Badge>
         </div>
 
@@ -216,12 +233,12 @@ export const APIKeyCard: React.FC<APIKeyCardProps> = ({
 
           <div className="flex items-center gap-2 shrink-0">
             {apiKey.raw_key && (
-              <Tooltip content={isRevealed ? 'Sembunyikan Kunci' : 'Tampilkan Kunci'} position="top">
+              <Tooltip content={isRevealed ? t('kunciApi.sembunyikanKunci') : t('kunciApi.tampilkanKunci')} position="top">
                 <button
                   type="button"
                   onClick={() => setIsRevealed(!isRevealed)}
                   aria-pressed={isRevealed}
-                  aria-label={isRevealed ? 'Sembunyikan kunci API mentah' : 'Lihat kunci API mentah'}
+                  aria-label={isRevealed ? t('kunciApi.sembunyikanKunciMentahAria') : t('kunciApi.lihatKunciMentahAria')}
                   className="min-h-[44px] min-w-[44px] p-2 text-text-muted hover:text-text-primary rounded-nav transition-colors flex items-center justify-center cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
                 >
                   {isRevealed ? (
@@ -239,11 +256,11 @@ export const APIKeyCard: React.FC<APIKeyCardProps> = ({
                 overflow-hidden Card; tombol salin tetap dapat dipakai
                 di ponsel (aria-label utuh), gelembungnya saja yang
                 tidak tampil di layar kecil. */}
-            <Tooltip content={copied ? 'Tersalin!' : apiKey.raw_key ? 'Salin Kunci API' : 'Salin nilai bertopeng (kunci penuh hanya tampil saat pembuatan/rotasi)'} position="top" hideOnMobile>
+            <Tooltip content={copied ? t('kunciApi.tersalin') : apiKey.raw_key ? t('kunciApi.salinKunciApi') : t('kunciApi.salinBertopengTooltip')} position="top" hideOnMobile>
               <button
                 type="button"
                 onClick={handleCopy}
-                aria-label={`Salin kunci API untuk ${apiKey.name}`}
+                aria-label={t('kunciApi.salinKunciUntukAria', { nama: apiKey.name })}
                 className="min-h-[44px] min-w-[44px] p-2 text-text-muted hover:text-accent-text rounded-nav transition-colors flex items-center justify-center cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
               >
                 {copied ? (
@@ -261,7 +278,7 @@ export const APIKeyCard: React.FC<APIKeyCardProps> = ({
           <div className="flex justify-between py-1 items-center">
             <span className="text-text-muted flex items-center gap-1.5">
               <Activity className="w-3.5 h-3.5 text-text-muted" aria-hidden="true" />
-              Batas RPM / TPM
+              {t('kunciApi.batasRpmTpm')}
             </span>
             <span className="font-mono text-text-primary font-medium">
               {apiKey.rate_limit_rpm ?? apiKey.rpm_limit ?? '∞'} RPM /{' '}
@@ -272,17 +289,17 @@ export const APIKeyCard: React.FC<APIKeyCardProps> = ({
           <div className="flex justify-between py-1 items-center">
             <span className="text-text-muted flex items-center gap-1.5">
               <Calendar className="w-3.5 h-3.5 text-text-muted" aria-hidden="true" />
-              Terakhir Digunakan
+              {t('kunciApi.terakhirDigunakan')}
             </span>
             <span className="font-mono text-text-secondary">
-              {apiKey.last_used_at ? formatTanggal(apiKey.last_used_at) : 'Belum pernah'}
+              {apiKey.last_used_at ? formatTanggal(apiKey.last_used_at) : t('kunciApi.belumPernah')}
             </span>
           </div>
 
           <div className="flex justify-between py-1 items-center">
             <span className="text-text-muted flex items-center gap-1.5">
               <Calendar className="w-3.5 h-3.5 text-text-muted" aria-hidden="true" />
-              Dibuat
+              {t('kunciApi.dibuat')}
             </span>
             <span className="font-mono text-text-secondary">
               {formatTanggal(apiKey.created_at)}
@@ -292,24 +309,24 @@ export const APIKeyCard: React.FC<APIKeyCardProps> = ({
           <div className="flex justify-between py-1 items-center">
             <span className="text-text-muted flex items-center gap-1.5">
               <Layers className="w-3.5 h-3.5 text-text-muted" aria-hidden="true" />
-              Cakupan yang Diizinkan
+              {t('kunciApi.cakupanDiizinkan')}
             </span>
             <span className="font-mono text-xs">
               {apiKey.allowed_models && apiKey.allowed_models.length > 0 ? (
                 <span className="text-amber-400 font-medium">
-                  {apiKey.allowed_models.length} Model Dibatasi
+                  {tJamak('kunciApi.modelDibatasiSatu', 'kunciApi.modelDibatasiLain', apiKey.allowed_models.length)}
                   {apiKey.allowed_providers && apiKey.allowed_providers.length > 0
-                    ? ` (${apiKey.allowed_providers.length} Penyedia)`
+                    ? tJamak('kunciApi.penyediaKurungSatu', 'kunciApi.penyediaKurungLain', apiKey.allowed_providers.length)
                     : ''}
                 </span>
               ) : apiKey.allowed_providers && apiKey.allowed_providers.length > 0 ? (
                 // FE-08 (issue #49): pembatasan khusus-penyedia
                 // (tanpa batasan model) BUKAN akses bebas.
                 <span className="text-amber-400 font-medium">
-                  Hanya {apiKey.allowed_providers.length} Penyedia
+                  {tJamak('kunciApi.hanyaPenyediaSatu', 'kunciApi.hanyaPenyediaLain', apiKey.allowed_providers.length)}
                 </span>
               ) : (
-                <span className="text-text-primary font-medium">Semua Model (Bebas)</span>
+                <span className="text-text-primary font-medium">{t('kunciApi.semuaModelBebas')}</span>
               )}
             </span>
           </div>
@@ -318,7 +335,7 @@ export const APIKeyCard: React.FC<APIKeyCardProps> = ({
             <div className="flex justify-between py-1 items-center gap-3">
               <span className="text-text-muted flex items-center gap-1.5 shrink-0">
                 <Activity className="w-3.5 h-3.5 text-text-muted" aria-hidden="true" />
-                Batas Kuota
+                {t('kunciApi.batasKuota')}
               </span>
               <span className="font-mono text-text-primary font-medium text-right">
                 {batasKuota.join(' · ')}
@@ -330,7 +347,7 @@ export const APIKeyCard: React.FC<APIKeyCardProps> = ({
             <div className="flex justify-between py-1 items-center gap-3">
               <span className="text-text-muted flex items-center gap-1.5 shrink-0">
                 <ShieldAlert className="w-3.5 h-3.5 text-text-muted" aria-hidden="true" />
-                IP Diizinkan
+                {t('kunciApi.ipDiizinkan')}
               </span>
               <span className="font-mono text-[11px] text-text-secondary text-right">
                 {(apiKey.ip_allowlist || []).join(', ')}
@@ -342,12 +359,17 @@ export const APIKeyCard: React.FC<APIKeyCardProps> = ({
             <div className="flex justify-between py-1 items-center">
               <span className="text-text-muted flex items-center gap-1.5">
                 <Activity className="w-3.5 h-3.5 text-text-muted" aria-hidden="true" />
-                Pemakaian 24 Jam
+                {t('kunciApi.pemakaian24Jam')}
               </span>
               <span className="font-mono text-text-secondary">
                 {pemakaian
-                  ? `${pemakaian.requests.toLocaleString(localeAktif())} permintaan · ${formatToken(pemakaian.total_tokens)} token`
-                  : 'Belum ada pemakaian'}
+                  ? t('kunciApi.pemakaianRingkasan', {
+                      permintaan: pemakaian.requests.toLocaleString(localeAktif()),
+                      labelPermintaan: tJamak('kunciApi.labelPermintaanSatu', 'kunciApi.labelPermintaanLain', pemakaian.requests),
+                      token: formatToken(pemakaian.total_tokens),
+                      labelToken: tJamak('kunciApi.labelTokenSatu', 'kunciApi.labelTokenLain', pemakaian.total_tokens),
+                    })
+                  : t('kunciApi.belumAdaPemakaian')}
               </span>
             </div>
           )}
@@ -356,7 +378,7 @@ export const APIKeyCard: React.FC<APIKeyCardProps> = ({
         {dorman && (
           <p className="text-[11px] text-amber-300/90 flex items-center gap-1.5">
             <span className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" aria-hidden="true" />
-            {dorman} Tinjau lagi apakah klien ini masih diperlukan.
+            {t('kunciApi.dormanTinjau', { catatan: dorman })}
           </p>
         )}
 
@@ -372,17 +394,17 @@ export const APIKeyCard: React.FC<APIKeyCardProps> = ({
               <div className="flex justify-between items-center text-xs">
                 <span className="text-text-muted flex items-center gap-1.5">
                   <Wallet className="w-3.5 h-3.5 text-text-muted" aria-hidden="true" />
-                  Anggaran {budget.periodLabel}
+                  {t('kunciApi.anggaranPeriode', { periode: labelPeriode[budget.periodLabel] ? t(labelPeriode[budget.periodLabel]) : budget.periodLabel })}
                 </span>
                 <span className="font-mono text-amber-400">—</span>
               </div>
               <div
                 className="w-full h-[5px] bg-bg-surface-2 rounded-full overflow-hidden"
                 role="progressbar"
-                aria-label={`Pemakaian anggaran ${apiKey.name} belum terukur`}
+                aria-label={t('kunciApi.pemakaianAnggaranBelumTerukurAria', { nama: apiKey.name })}
               />
               <p className="text-[11px] leading-relaxed text-amber-300">
-                Data anggaran basi — muat ulang gagal, angka terakhir tidak ditampilkan.
+                {t('kunciApi.dataAnggaranBasi')}
               </p>
             </div>
           ) : (
@@ -390,7 +412,7 @@ export const APIKeyCard: React.FC<APIKeyCardProps> = ({
               <div className="flex justify-between items-center text-xs">
                 <span className="text-text-muted flex items-center gap-1.5">
                   <Wallet className="w-3.5 h-3.5 text-text-muted" aria-hidden="true" />
-                  Anggaran {budget.periodLabel}
+                  {t('kunciApi.anggaranPeriode', { periode: labelPeriode[budget.periodLabel] ? t(labelPeriode[budget.periodLabel]) : budget.periodLabel })}
                 </span>
                 <span className="font-mono text-text-secondary">
                   ${budget.spentUsd.toFixed(2)} / ${budget.limitUsd.toFixed(2)} ({Math.min(100, Math.round(budgetPct))}%)
@@ -399,7 +421,7 @@ export const APIKeyCard: React.FC<APIKeyCardProps> = ({
               <div
                 className="w-full h-[5px] bg-bg-surface-2 rounded-full overflow-hidden"
                 role="progressbar"
-                aria-label={`Pemakaian anggaran ${apiKey.name}`}
+                aria-label={t('kunciApi.pemakaianAnggaranAria', { nama: apiKey.name })}
                 aria-valuemin={0}
                 aria-valuemax={100}
                 aria-valuenow={Math.min(100, Math.round(budgetPct))}
@@ -439,9 +461,9 @@ export const APIKeyCard: React.FC<APIKeyCardProps> = ({
             onClick={() => onOpenAllowed(apiKey)}
             icon={<Sliders className="w-3.5 h-3.5" aria-hidden="true" />}
             className="w-full sm:w-auto min-h-[44px] sm:min-h-0 text-xs"
-            aria-label={`Konfigurasi cakupan model untuk ${apiKey.name}`}
+            aria-label={t('kunciApi.konfigurasiCakupanAria', { nama: apiKey.name })}
           >
-            Cakupan yang Diizinkan
+            {t('kunciApi.cakupanDiizinkan')}
           </Button>
         )}
         <div className="flex items-center gap-2 w-full sm:w-auto justify-end flex-wrap">
@@ -458,9 +480,9 @@ export const APIKeyCard: React.FC<APIKeyCardProps> = ({
                   onClick={() => onPaketPenyiapan(apiKey)}
                   icon={<FileCode className="w-3.5 h-3.5" aria-hidden="true" />}
                   className="flex-1 sm:flex-initial min-h-[44px] sm:min-h-0 whitespace-nowrap text-xs"
-                  aria-label={`Paket penyiapan untuk ${apiKey.name}`}
+                  aria-label={t('kunciApi.paketPenyiapanAria', { nama: apiKey.name })}
                 >
-                  Paket Penyiapan
+                  {t('kunciApi.paketPenyiapan')}
                 </Button>
               )}
               {onUbah && (
@@ -470,9 +492,9 @@ export const APIKeyCard: React.FC<APIKeyCardProps> = ({
                   onClick={() => onUbah(apiKey)}
                   icon={<Pencil className="w-3.5 h-3.5" aria-hidden="true" />}
                   className="flex-1 sm:flex-initial min-h-[44px] sm:min-h-0 text-xs"
-                  aria-label={`Ubah klien ${apiKey.name}`}
+                  aria-label={t('kunciApi.ubahKlienAria', { nama: apiKey.name })}
                 >
-                  Ubah
+                  {t('kunciApi.ubah')}
                 </Button>
               )}
               {/* B-1644: sakelar hanya untuk kunci yang masih bisa
@@ -488,11 +510,11 @@ export const APIKeyCard: React.FC<APIKeyCardProps> = ({
                   className="flex-1 sm:flex-initial min-h-[44px] sm:min-h-0 text-xs"
                   aria-label={
                     apiKey.enabled
-                      ? `Nonaktifkan kunci API ${apiKey.name}`
-                      : `Aktifkan kunci API ${apiKey.name}`
+                      ? t('kunciApi.nonaktifkanKunciAria', { nama: apiKey.name })
+                      : t('kunciApi.aktifkanKunciAria', { nama: apiKey.name })
                   }
                 >
-                  {apiKey.enabled ? 'Nonaktifkan' : 'Aktifkan'}
+                  {apiKey.enabled ? t('kunciApi.nonaktifkan') : t('kunciApi.aktifkan')}
                 </Button>
               )}
               <Button
@@ -503,9 +525,9 @@ export const APIKeyCard: React.FC<APIKeyCardProps> = ({
                 isLoading={isRotating}
                 icon={<RotateCw className="w-3.5 h-3.5" aria-hidden="true" />}
                 className="flex-1 sm:flex-initial min-h-[44px] sm:min-h-0 text-xs"
-                aria-label={`Rotasi kunci API untuk ${apiKey.name}`}
+                aria-label={t('kunciApi.rotasiKunciAria', { nama: apiKey.name })}
               >
-                Rotasi
+                {t('kunciApi.rotasi')}
               </Button>
             </>
           )}
@@ -517,9 +539,9 @@ export const APIKeyCard: React.FC<APIKeyCardProps> = ({
             isLoading={isDeleting}
             icon={<Trash2 className="w-3.5 h-3.5" aria-hidden="true" />}
             className="flex-1 sm:flex-initial min-h-[44px] sm:min-h-0 text-xs"
-            aria-label={`Hapus kunci API ${apiKey.name} secara permanen`}
+            aria-label={t('kunciApi.hapusKunciPermanenAria', { nama: apiKey.name })}
           >
-            Hapus
+            {t('kunciApi.hapus')}
           </Button>
         </div>
       </div>

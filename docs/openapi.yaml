@@ -10034,9 +10034,12 @@ components:
           items:
             type: string
           description: "Nama model upstream yang terpasang tetapi tidak lagi ditemukan pada discovery terakhir (B-207) — hanya laporan, tidak dilepas/dinonaktifkan"
+        failed_count:
+          type: integer
+          description: "Jumlah model yang gagal disimpan pada sync parsial (peringatan di message) — field terstruktur untuk klien dwibahasa"
         message:
           type: string
-      required: [count, models, stale_models, message]
+      required: [count, models, stale_models, failed_count, message]
     SystemOverviewDTO:
       type: object
       properties:

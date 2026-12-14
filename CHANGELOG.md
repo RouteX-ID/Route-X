@@ -10,6 +10,7 @@ Pekerjaan sejak v1.8.0 (11 Nov 2026) sampai 11 Des 2026: label Codex dicabut ses
 
 ### Added
 
+- **Bahasa Inggris antarmuka, tahap penyedia + kunci API (PR-I3)**: halaman Penyedia beserta modal buat penyedia, tab kredensial/model/harga/pengaturan, panel kuota sesi, dan komponen kunci API kini mengikuti saklar bahasa; nama bawaan kredensial mengikuti bahasa aktif saat dibuat (mis. "Primary API Key" pada bahasa Inggris).
 - **Bahasa Inggris antarmuka, tahap fondasi (PR-I1)**: modul i18n custom ringan bertipe (`web/src/lib/bahasa/`, kamus id sumber kebenaran + en berparitas compiler), saklar bahasa tab kelima Pengaturan (berlaku seketika, tersimpan di peramban, bawaan Indonesia), formatter tanggal/angka mengikuti bahasa (en-GB 24 jam), dan migrasi kerangka (sidebar, header, navigasi ponsel, palet perintah, halaman masuk, judul rute). Isi halaman lain menyusul bertahap; yang belum diterjemahkan tetap Indonesia.
 
 - **Reset Data (B-1676)**: operator kini dapat mereset data dari dashboard/API admin, dengan cadangan pra-reset yang dibuat sebelum penghapusan; permukaan API-nya terdaftar di OpenAPI dan tab Cadangan di Pengaturan menyediakan antarmukanya.

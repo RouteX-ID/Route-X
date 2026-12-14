@@ -77,7 +77,7 @@ describe('B-1203: toast salin nilai bertopeng di APIKeyCard', () => {
     const src = baca('components/apikeys/APIKeyCard.tsx');
     expect(src).not.toContain('nilai bertopeng (masked)');
     expect(src).toContain(
-      "'Yang disalin hanya nilai bertopeng — kunci penuh hanya tampil satu kali saat pembuatan atau rotasi.'",
+      "t('kunciApi.salinBertopengPeringatan')",
     );
   });
 });

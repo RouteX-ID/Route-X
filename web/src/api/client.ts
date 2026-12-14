@@ -694,7 +694,7 @@ export const api = {
         { method: 'POST' }
       ),
     syncModels: (id: string) =>
-      request<{ count: number; models: string[]; message: string }>(
+      request<{ count: number; models: string[]; stale_models: string[]; failed_count: number; message: string }>(
         `/api/admin/upstreams/providers/${encodeURIComponent(id)}/sync-models`,
         { method: 'POST' }
       ),

@@ -22,11 +22,11 @@ const baca = (rel: string) =>
 describe('B-1670: sapuan kosakata — string baru tampil, string lama hilang', () => {
   it('CredentialsTab: Kunci API', () => {
     const src = baca('components/providers/CredentialsTab.tsx');
-    expect(src).toContain('Tambah Kunci API Pertama');
-    expect(src).toContain('Kunci API Reguler (');
-    expect(src).toContain('Masukkan Kunci API Manual');
-    expect(src).toContain('Belum ada kredensial kunci API untuk penyedia ini.');
-    expect(src).toContain('Jalur Keluar (Proksi):');
+    expect(src).toContain("t('penyedia.tambahKunciApiPertama')");
+    expect(src).toContain("tJamak('penyedia.kunciApiRegulerSatu', 'penyedia.kunciApiRegulerLain'");
+    expect(src).toContain("t('penyedia.masukkanKunciManual')");
+    expect(src).toContain("t('penyedia.belumAdaKredensialPenyedia')");
+    expect(src).toContain("t('penyedia.jalurKeluarProksiLabel')");
     expect(src).not.toContain('Tambah API Key Pertama');
     expect(src).not.toContain('API Key Reguler');
     expect(src).not.toContain('Masukkan API Key Manual');
@@ -38,11 +38,11 @@ describe('B-1670: sapuan kosakata — string baru tampil, string lama hilang', (
     expect(src).not.toContain('Nonaktifkan API key ke mode siaga');
     expect(src).not.toContain('Aktifkan API key');
     expect(src).not.toContain('Hapus API key');
-    expect(src).toContain('Sembunyikan kunci API');
-    expect(src).toContain('Tampilkan kunci API');
-    expect(src).toContain('Nonaktifkan kunci API ke mode siaga');
-    expect(src).toContain('Aktifkan kunci API');
-    expect(src).toContain('Hapus kunci API');
+    expect(src).toContain("t('penyedia.sembunyikanKunciApi')");
+    expect(src).toContain("t('penyedia.tampilkanKunciApi')");
+    expect(src).toContain("t('penyedia.nonaktifkanKunciSiagaAria')");
+    expect(src).toContain("t('penyedia.aktifkanKunciApiAria')");
+    expect(src).toContain("t('penyedia.hapusKunciApiAria')");
   });
 
   it('CloudProvisionDrawer: Analitik + dasbor', () => {
@@ -55,7 +55,7 @@ describe('B-1670: sapuan kosakata — string baru tampil, string lama hilang', (
 
   it('CreateAPIKeyDrawer: batas henti otomatis', () => {
     const src = baca('components/apikeys/CreateAPIKeyDrawer.tsx');
-    expect(src).toContain('batas henti otomatis dan notifikasi peringatan 80%');
+    expect(src).toContain("t('kunciApi.petunjukAnggaran')");
     expect(src).not.toContain('hard-stop 80%');
   });
 
@@ -107,14 +107,14 @@ describe('B-1670: sapuan kosakata — string baru tampil, string lama hilang', (
     expect(egress).toContain('Proksi tidak merespons atau rute koneksi terputus.');
     expect(egress).not.toContain('Proxy tidak merespons atau rute koneksi terputus.');
     const kartu = baca('components/providers/ProviderCard.tsx');
-    expect(kartu).toContain('Langsung (Tanpa Proksi)');
+    expect(kartu).toContain("t('penyedia.langsungTanpaProksi')");
     // Ronde 2 PR #40: aria-label tombol tambah kunci ikut "kunci API".
-    expect(kartu).toContain('Tambah kunci API untuk');
+    expect(kartu).toContain("t('penyedia.tambahKunciAria'");
     expect(kartu).not.toContain('Tambah API key untuk');
     const pengaturan = baca('components/providers/SettingsTab.tsx');
-    expect(pengaturan).toContain('Langsung (Tanpa Proksi)');
+    expect(pengaturan).toContain("t('penyedia.langsungTanpaProksi')");
     // Nama protokol/field teknis dipertahankan.
-    expect(pengaturan).toContain('Direct (Tanpa Proxy)');
+    expect(pengaturan).toContain("t('penyedia.langsungDirect')");
   });
 
   it('belum bertarif (bukan "belum berharga")', () => {
@@ -226,7 +226,7 @@ describe('B-1670: sapuan kosakata — string baru tampil, string lama hilang', (
 
   it('SettingsTab: baris hapus memakai "ikut kunci + model" (ronde 1 PR #40)', () => {
     const src = baca('components/providers/SettingsTab.tsx');
-    expect(src).toContain('Hapus · permanen, ikut kunci + model');
+    expect(src).toContain("t('penyedia.hapusPermanenCatatan')");
     expect(src).not.toContain('ikut key + model');
   });
 });
@@ -247,7 +247,7 @@ describe('B-1842/B-1845/B-1854: sapuan backlog 9 Des 2026 — label baru tampil,
 
   it('SettingsTab + CloudProvisionDrawer: Jalur Egress Keluar', () => {
     const settings = baca('components/providers/SettingsTab.tsx');
-    expect(settings).toContain('Jalur Egress Keluar');
+    expect(settings).toContain("t('penyedia.jalurEgressKeluar')");
     expect(settings).not.toContain('Jalur Egress Outbound');
     // Rujukan label yang sama di teks bantuan CloudProvisionDrawer
     // ikut disesuaikan (B-1845).
@@ -256,13 +256,13 @@ describe('B-1842/B-1845/B-1854: sapuan backlog 9 Des 2026 — label baru tampil,
     expect(cloud).not.toContain('Jalur Egress Outbound');
     // B-1845: "Direct (Tanpa Proxy)" dan "Priority Failover" TIDAK
     // disentuh (terkunci korpus/keputusan).
-    expect(settings).toContain('Direct (Tanpa Proxy)');
-    expect(baca('components/providers/CredentialsTab.tsx')).toContain('Priority Failover');
+    expect(settings).toContain("t('penyedia.langsungDirect')");
+    expect(baca('components/providers/CredentialsTab.tsx')).toContain("t('penyedia.priorityFailover')");
   });
 
   it('AddModelModal: Sesuai dokumentasi penyedia.', () => {
     const src = baca('components/providers/AddModelModal.tsx');
-    expect(src).toContain('Sesuai dokumentasi penyedia.');
+    expect(src).toContain("t('penyedia.petunjukModel')");
     expect(src).not.toContain('Sesuai dokumentasi provider.');
   });
 });

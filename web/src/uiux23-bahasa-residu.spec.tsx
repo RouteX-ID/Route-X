@@ -9,6 +9,7 @@ import { BudgetCard } from './components/budgets/BudgetCard';
 import { RequestCardMobile } from './components/requests/RequestCardMobile';
 import type { ScopeOption } from './components/apikeys/types';
 import type { APIKey, Budget, RequestLog } from './types';
+import { kamusId } from './lib/bahasa/kamus-id';
 
 // Putaran Bersih UI/UX #23 — MR-3 (B-1139..B-1149, B-1158, B-1161..B-1163,
 // B-1165..B-1172, B-1189): Bahasa residu — sisa kata/frasa Inggris di
@@ -74,7 +75,7 @@ describe('B-1141: tombol "Reset" drawer cakupan kunci API', () => {
   it('label "Reset" hilang dari sumber; "Bersihkan Pilihan" tampil', () => {
     const src = baca('components/apikeys/APIKeyScopeDrawer.tsx');
     expect(src).not.toMatch(/>\s*Reset\s*</);
-    expect(src).toContain('Bersihkan Pilihan');
+    expect(src).toContain("t('kunciApi.bersihkanPilihan')");
   });
 
   it('render: tombol bernama "Bersihkan Pilihan", tanpa tombol "Reset"', () => {
@@ -250,7 +251,7 @@ describe('B-1158: "icon" di cabang non-kustom tooltip kartu provider', () => {
   it('"Klik icon provider" hilang; "Klik ikon penyedia" tampil', () => {
     const src = baca('components/providers/ProviderCard.tsx');
     expect(src).not.toContain('Klik icon provider');
-    expect(src).toContain('Klik ikon penyedia untuk membuka drawer konfigurasi');
+    expect(src).toContain("t('penyedia.ikonTitle')");
   });
 });
 
@@ -318,7 +319,7 @@ describe('B-1165: kosakata formulir (6 situs)', () => {
   it('CreateProviderModal: "isian form" → "isian formulir"', () => {
     const src = baca('components/providers/CreateProviderModal.tsx');
     expect(src).not.toContain('isian form saat ini');
-    expect(src).toContain('isian formulir saat ini');
+    expect(src).toContain("t('penyedia.gantiPresetPesan')");
   });
 
   it('CreateEgressDrawer: "field wajib" → "kolom wajib"', () => {
@@ -332,7 +333,7 @@ describe('B-1165: kosakata formulir (6 situs)', () => {
   it('ProviderIcons: "ke input di bawah ini" → "ke kolom di bawah ini"', () => {
     const src = baca('components/providers/ProviderIcons.tsx');
     expect(src).not.toContain('ke input di bawah ini');
-    expect(src).toContain('ke kolom di bawah ini');
+    expect(kamusId['penyedia.presetHuggingFacePetunjuk']).toContain('ke kolom di bawah ini');
   });
 
   it('CLIApiKeyToolbar: "kotak input" → "kotak isian"', () => {
@@ -344,13 +345,13 @@ describe('B-1165: kosakata formulir (6 situs)', () => {
   it('CredentialsTab: "Input API Key Manual" → "Masukkan Kunci API Manual"', () => {
     const src = baca('components/providers/CredentialsTab.tsx');
     expect(src).not.toContain('Input API Key Manual');
-    expect(src).toContain('Masukkan Kunci API Manual');
+    expect(src).toContain("t('penyedia.masukkanKunciManual')");
   });
 
   it('penjaga: label harga token "Input"/"Output" di PricingDrawer dipertahankan', () => {
     const src = baca('components/providers/PricingDrawer.tsx');
-    expect(src).toContain('label="Input"');
-    expect(src).toContain('label="Output"');
+    expect(src).toContain("label={t('penyedia.labelInput')}");
+    expect(src).toContain("label={t('penyedia.labelOutput')}");
   });
 });
 
@@ -358,7 +359,7 @@ describe('B-1166: "scope" di aria-label kartu kunci API', () => {
   it('"Konfigurasi scope model" hilang; "Konfigurasi cakupan model" tampil', () => {
     const src = baca('components/apikeys/APIKeyCard.tsx');
     expect(src).not.toContain('Konfigurasi scope model');
-    expect(src).toContain('Konfigurasi cakupan model');
+    expect(src).toContain("t('kunciApi.konfigurasiCakupanAria'");
   });
 
   it('render: tombol bernama "Konfigurasi cakupan model untuk Kunci Uji"', () => {
@@ -462,9 +463,9 @@ describe('B-1189: satu bentuk label cakupan "Per Kunci API"', () => {
   it('instruksi auth yang mencampur keduanya disamakan ke "Kunci API"', () => {
     const src = baca('components/providers/ProviderIcons.tsx');
     expect(src).not.toContain('buat API Key baru di menu Settings > Kunci API');
-    expect(src).toContain('buat Kunci API baru di menu Settings > Kunci API');
+    expect(kamusId['penyedia.presetAnthropicPetunjuk']).toContain('buat Kunci API baru di menu Settings > Kunci API');
     expect(src).not.toContain('buat API Key baru di menu Codestral/Kunci API');
-    expect(src).toContain('buat Kunci API baru di menu Codestral/Kunci API');
+    expect(kamusId['penyedia.presetMistralPetunjuk']).toContain('buat Kunci API baru di menu Codestral/Kunci API');
   });
 });
 

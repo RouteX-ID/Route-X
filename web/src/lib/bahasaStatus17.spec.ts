@@ -200,10 +200,10 @@ describe('sensus permukaan B-988..B-996', () => {
 
   it("B-995: keempat deskripsi opsi egress memakai fallback 'Bawaan'", () => {
     const modal = bacaSrc('components/providers/CreateProviderModal.tsx');
-    expect(modal).toContain("Region: ${ep.region || 'Bawaan'}");
+    expect(modal).toContain("region: ep.region || t('penyedia.regionBawaan')");
     expect(modal).not.toContain("Region: ${ep.region || 'Default'}");
     const kred = bacaSrc('components/providers/CredentialsTab.tsx');
-    expect(kred.match(/\$\{ep\.region \|\| 'Bawaan'\}/g)?.length).toBe(3);
+    expect(kred.match(/region: ep\.region \|\| t\('penyedia\.regionBawaan'\)/g)?.length).toBe(3);
     expect(kred).not.toContain("Region: ${ep.region || 'Default'}");
   });
 

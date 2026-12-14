@@ -1,6 +1,6 @@
 import { formatToken } from './formatToken';
 import type { APIKey } from '../types';
-import { localeAktif } from './bahasa/inti';
+import { localeAktif, t, tJamak } from './bahasa/inti';
 
 // Status tampil kunci: status tersimpan backend adalah
 // active|disabled|revoked; "Kedaluwarsa" adalah turunan dari
@@ -30,13 +30,13 @@ export const ringkasanBatas = (k: APIKey): string[] => {
   const tpm = positif(k.rate_limit_tpm ?? k.tpm_limit);
   if (tpm) bagian.push(`TPM ${formatToken(tpm)}`);
   const harian = positif(k.daily_request_limit);
-  if (harian) bagian.push(`Permintaan harian ${harian.toLocaleString(localeAktif())}`);
+  if (harian) bagian.push(t('kunciApi.permintaanHarian', { jumlah: harian.toLocaleString(localeAktif()) }));
   const bulanan = positif(k.monthly_request_limit);
-  if (bulanan) bagian.push(`Permintaan bulanan ${bulanan.toLocaleString(localeAktif())}`);
+  if (bulanan) bagian.push(t('kunciApi.permintaanBulanan', { jumlah: bulanan.toLocaleString(localeAktif()) }));
   const tokenHarian = positif(k.daily_token_limit);
-  if (tokenHarian) bagian.push(`Token harian ${formatToken(tokenHarian)}`);
+  if (tokenHarian) bagian.push(t('kunciApi.tokenHarian', { jumlah: formatToken(tokenHarian) }));
   const tokenBulanan = positif(k.monthly_token_limit);
-  if (tokenBulanan) bagian.push(`Token bulanan ${formatToken(tokenBulanan)}`);
+  if (tokenBulanan) bagian.push(t('kunciApi.tokenBulanan', { jumlah: formatToken(tokenBulanan) }));
   return bagian;
 };
 
@@ -49,10 +49,10 @@ export const catatanDorman = (k: APIKey): string | null => {
   const kini = Date.now();
   if (!k.last_used_at) {
     const sejakBuat = Math.floor((kini - new Date(k.created_at).getTime()) / HARI);
-    return sejakBuat > 30 ? `Belum pernah dipakai sejak dibuat ${sejakBuat} hari lalu.` : null;
+    return sejakBuat > 30 ? tJamak('kunciApi.dormanBelumDipakaiSatu', 'kunciApi.dormanBelumDipakaiLain', sejakBuat) : null;
   }
   const sejakPakai = Math.floor((kini - new Date(k.last_used_at).getTime()) / HARI);
-  return sejakPakai > 30 ? `Tidak aktif ${sejakPakai} hari terakhir.` : null;
+  return sejakPakai > 30 ? tJamak('kunciApi.dormanTidakAktifSatu', 'kunciApi.dormanTidakAktifLain', sejakPakai) : null;
 };
 
 // Catatan: peringatan kedaluwarsa dini B-1644 kini hidup sebagai

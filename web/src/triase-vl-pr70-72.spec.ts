@@ -36,7 +36,7 @@ describe('Sapuan triase VL PR #70–72', () => {
     expect(s).toContain('min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px]');
     // Desktop tidak berubah: sakelar tetap tanpa min-h, tombol salin
     // tetap sm: 32px.
-    expect(s).toContain("aria-label={`Salin URL Dasar penyedia ${p.display_name || p.name}`}");
+    expect(s).toContain("aria-label={t('penyedia.salinUrlDasarAria', { nama: p.display_name || p.name })}");
   });
 
   it('B-1837: pesan pemetaan model drawer memakai "Penyedia", bukan "Provider"', () => {

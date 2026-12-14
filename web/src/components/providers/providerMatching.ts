@@ -1,4 +1,6 @@
 import type { Provider } from '../../types';
+import { t, tJamak, type Bahasa } from '../../lib/bahasa/inti';
+import type { KunciBahasa } from '../../lib/bahasa/kamus-id';
 import {
   KNOWN_PROVIDERS,
   type KnownProviderPreset,
@@ -177,8 +179,19 @@ type FieldProviderBaru = 'name' | 'display_name' | 'base_url';
 
 export interface GalatProviderBaru {
   field: FieldProviderBaru;
+  // PR-I3 (temuan Blacksmith #5): kunci+nilai agar galat inline
+  // yang sudah tampil mengikuti ganti bahasa; pesan dipertahankan
+  // untuk toast/validasiProviderBaru pada bahasa saat submit.
+  kunci: KunciBahasa;
+  nilai?: Record<string, string>;
   pesan: string;
 }
+
+const buatGalat = (
+  field: FieldProviderBaru,
+  kunci: KunciBahasa,
+  nilai?: Record<string, string>,
+): GalatProviderBaru => ({ field, kunci, nilai, pesan: t(kunci, nilai) });
 
 /**
  * Bentuk terstruktur dari validasi yang sama (B-945): pesan DAN field
@@ -191,40 +204,31 @@ export function galatProviderBaru(
   providers: Provider[],
 ): GalatProviderBaru | null {
   if (!form.name.trim()) {
-    return { field: 'name', pesan: 'Nama teknis provider wajib diisi.' };
+    return buatGalat('name', 'penyedia.namaTeknisWajib');
   }
   if (!form.display_name.trim()) {
-    return { field: 'display_name', pesan: 'Nama tampilan provider wajib diisi.' };
+    return buatGalat('display_name', 'penyedia.namaTampilanProviderWajib');
   }
   const baseUrl = form.base_url.trim();
   if (!baseUrl) {
-    return { field: 'base_url', pesan: 'URL Dasar endpoint wajib diisi.' };
+    return buatGalat('base_url', 'penyedia.urlDasarWajib');
   }
   let parsed: URL;
   try {
     parsed = new URL(baseUrl);
   } catch {
-    return {
-      field: 'base_url',
-      pesan: `URL Dasar "${baseUrl}" bukan URL yang valid — contoh: https://api.openai.com/v1.`,
-    };
+    return buatGalat('base_url', 'penyedia.urlDasarTidakValid', { url: baseUrl });
   }
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-    return { field: 'base_url', pesan: 'URL Dasar harus diawali http:// atau https://.' };
+    return buatGalat('base_url', 'penyedia.urlDasarSkema');
   }
   const slug = slugNamaProvider(form.name);
   if (!slug || /^-+$/.test(slug)) {
-    return {
-      field: 'name',
-      pesan: 'Nama teknis provider tidak menghasilkan nama yang sah — gunakan huruf, angka, tanda hubung, atau garis bawah.',
-    };
+    return buatGalat('name', 'penyedia.namaTeknisTidakSah');
   }
   const tabrakan = providers.find((p) => p.name === slug);
   if (tabrakan) {
-    return {
-      field: 'name',
-      pesan: `Nama "${form.name.trim()}" tersimpan sebagai "${slug}" yang sudah dipakai provider "${tabrakan.display_name || tabrakan.name}" — ganti nama teknisnya.`,
-    };
+    return buatGalat('name', 'penyedia.namaTabrakan', { nama: form.name.trim(), slug, penyedia: tabrakan.display_name || tabrakan.name });
   }
   return null;
 }
@@ -240,4 +244,33 @@ export function validasiProviderBaru(
   providers: Provider[],
 ): string | null {
   return galatProviderBaru(form, providers)?.pesan ?? null;
+}
+
+/**
+ * Pesan hasil sinkron model (PR-I3, temuan Blacksmith #7):
+ * message backend selalu Indonesia, jadi pada bahasa Inggris
+ * pesan dirakit dari field terstruktur (count, failed_count,
+ * stale_models) — peringatan simpan parsial dan model basi
+ * tidak boleh hilang. Bahasa Indonesia memakai message backend
+ * apa adanya; tanpa message, rakitan kamus yang sama dipakai.
+ */
+export function pesanHasilSinkron(
+  res: { count: number; failed_count?: number; stale_models?: string[]; message?: string },
+  namaPenyedia: string,
+  bahasa: Bahasa,
+): string {
+  if (bahasa === 'id' && res.message) return res.message;
+  return (
+    tJamak('penyedia.sinkronDariSatu', 'penyedia.sinkronDariLain', res.count, {
+      nama: namaPenyedia,
+    }) +
+    (res.failed_count
+      ? tJamak('penyedia.sinkronGagalSimpanSatu', 'penyedia.sinkronGagalSimpanLain', res.failed_count)
+      : '') +
+    (res.stale_models && res.stale_models.length > 0
+      ? tJamak('penyedia.sinkronBasiSatu', 'penyedia.sinkronBasiLain', res.stale_models.length, {
+          daftar: res.stale_models.join(', '),
+        })
+      : '')
+  );
 }

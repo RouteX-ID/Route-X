@@ -36,13 +36,13 @@ describe('B-1683: tombol mata + Batal tunggal di CredentialsTab', () => {
   });
 
   it('tepat satu tombol Batal pada formulir inline (duplikat header tiada)', () => {
-    expect(hitung(kredensial, '>Batal</button>')).toBe(1);
+    expect(hitung(kredensial, ">{t('penyedia.batal')}</button>")).toBe(1);
     expect(kredensial).not.toContain(
       'className="text-[11px] text-text-muted hover:text-white">Batal</button>',
     );
     // Batal yang dipertahankan adalah tombol kaki formulir.
     expect(kredensial).toContain(
-      'bg-bg-surface-2 text-text-primary border border-border hover:text-white transition-colors">Batal</button>',
+      'bg-bg-surface-2 text-text-primary border border-border hover:text-white transition-colors">{t(\'penyedia.batal\')}</button>',
     );
   });
 });

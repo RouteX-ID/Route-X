@@ -15,6 +15,7 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import { ProviderBrandIcon } from './ProviderIcons';
+import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 
 export interface ProviderCardProps {
   provider: Provider;
@@ -59,6 +60,7 @@ export const ProviderCard: React.FC<ProviderCardProps> = ({
   isProbing = false,
   isToggling = false,
 }) => {
+  const { t, tJamak } = useBahasa();
   const pool = poolSummary || { credentials: [], oauthSessions: [] };
   const directCreds = (pool.credentials || []).filter(
     (c: Credential) =>
@@ -96,11 +98,11 @@ export const ProviderCard: React.FC<ProviderCardProps> = ({
         <button
           type="button"
           onClick={() => onOpenDrawer(p, 'settings')}
-          aria-label={`Buka pengaturan penyedia ${p.display_name || p.name}`}
+          aria-label={t('penyedia.bukaPengaturanAria', { nama: p.display_name || p.name })}
           title={
             isCustom
-              ? 'Klik ikon penyedia kustom ini untuk membuka drawer konfigurasi & kelola'
-              : 'Klik ikon penyedia untuk membuka drawer konfigurasi'
+              ? t('penyedia.ikonKustomTitle')
+              : t('penyedia.ikonTitle')
           }
           className="relative w-11 h-11 sm:w-10 sm:h-10 rounded-lg flex items-center justify-center flex-shrink-0 transition-colors cursor-pointer bg-bg-surface-2/70 border border-border text-text-primary hover:border-border-hover"
         >
@@ -125,7 +127,7 @@ export const ProviderCard: React.FC<ProviderCardProps> = ({
             </h3>
             {isCustom && (
               <span className="px-1.5 py-0.5 text-[11px] font-mono rounded bg-bg-surface-2 text-text-secondary border border-border flex-shrink-0">
-                Kustom
+                {t('penyedia.kustom')}
               </span>
             )}
           </div>
@@ -164,11 +166,11 @@ export const ProviderCard: React.FC<ProviderCardProps> = ({
             checked={p.enabled}
             disabled={isToggling}
             onToggle={() => void onToggle(p)}
-            title={p.enabled ? 'Nonaktifkan penyedia' : 'Aktifkan penyedia'}
+            title={p.enabled ? t('penyedia.nonaktifkanPenyedia') : t('penyedia.aktifkanPenyedia')}
             ariaLabel={
               p.enabled
-                ? `Nonaktifkan penyedia ${p.display_name || p.name}`
-                : `Aktifkan penyedia ${p.display_name || p.name}`
+                ? t('penyedia.nonaktifkanPenyediaAria', { nama: p.display_name || p.name })
+                : t('penyedia.aktifkanPenyediaAria', { nama: p.display_name || p.name })
             }
             className={cn(
               "before:content-[''] before:absolute before:-inset-y-2 before:inset-x-0 sm:before:hidden",
@@ -193,11 +195,11 @@ export const ProviderCard: React.FC<ProviderCardProps> = ({
           <span className="truncate" title={p.base_url}>
             {cleanBaseUrl}
           </span>
-          <Tooltip content="Salin URL Dasar" position="top">
+          <Tooltip content={t('penyedia.salinUrlDasar')} position="top">
             <button
               type="button"
               onClick={() => void onCopyBaseUrl(p.base_url)}
-              aria-label={`Salin URL Dasar penyedia ${p.display_name || p.name}`}
+              aria-label={t('penyedia.salinUrlDasarAria', { nama: p.display_name || p.name })}
               className="p-1.5 rounded-nav text-text-muted hover:text-white hover:bg-bg-surface-2 transition-colors flex-shrink-0 cursor-pointer min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] flex items-center justify-center focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
             >
               <Copy className="w-3.5 h-3.5" aria-hidden="true" />
@@ -206,7 +208,7 @@ export const ProviderCard: React.FC<ProviderCardProps> = ({
         </span>
 
         <span className="text-text-muted font-mono">
-          {egressPool ? egressPool.name : 'Langsung (Tanpa Proksi)'}
+          {egressPool ? egressPool.name : t('penyedia.langsungTanpaProksi')}
         </span>
 
         {pool.memuat ? (
@@ -214,7 +216,7 @@ export const ProviderCard: React.FC<ProviderCardProps> = ({
           // netral, sebelum cabang gagal-muat maupun kosong.
           <span className="inline-flex items-center gap-2 text-text-muted" role="status">
             <Users className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span className="font-medium">Memuat ringkasan kredensial…</span>
+            <span className="font-medium">{t('penyedia.memuatRingkasan')}</span>
           </span>
         ) : pool.gagalMuat ? (
           // Ringkasan gagal dibaca: tampilkan kegagalannya secara jujur.
@@ -222,30 +224,31 @@ export const ProviderCard: React.FC<ProviderCardProps> = ({
           // (audit3 B-075) — kredensial bisa saja ada, hanya tak terbaca.
           <span className="inline-flex items-center gap-2 text-amber-300/90" role="status">
             <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span className="font-medium">Ringkasan kredensial gagal dimuat</span>
+            <span className="font-medium">{t('penyedia.ringkasanGagal')}</span>
           </span>
         ) : (
           <span className="inline-flex items-center gap-2 text-text-secondary">
             <Users className="w-3.5 h-3.5 text-text-muted shrink-0" aria-hidden="true" />
             <span className="font-medium">
               {totalAccounts === 0
-                ? 'Belum ada kredensial'
-                : `${activeAccounts} Kredensial Aktif · ${
-                    p.credential_strategy === 'priority'
-                      // B-1084: satu label strategi priority — "Prioritas",
-                      // sama dengan LABEL_STRATEGI.priority.label.
-                      ? 'Prioritas'
-                      : 'Round Robin'
-                  }`}
+                ? t('penyedia.belumAdaKredensial')
+                : tJamak('penyedia.kredensialAktifSatu', 'penyedia.kredensialAktifLain', activeAccounts, {
+                    // B-1084: satu label strategi priority — "Prioritas",
+                    // sama dengan LABEL_STRATEGI.priority.label.
+                    strategi:
+                      p.credential_strategy === 'priority'
+                        ? t('penyedia.strategiPrioritas')
+                        : t('penyedia.strategiRoundRobin'),
+                  })}
             </span>
             {totalAccounts === 0 ? (
               <button
                 type="button"
                 onClick={() => onQuickAddAccount(p)}
-                aria-label={`Tambah kunci API untuk ${p.display_name || p.name}`}
+                aria-label={t('penyedia.tambahKunciAria', { nama: p.display_name || p.name })}
                 className="text-[11px] text-accent-text hover:underline shrink-0 font-medium cursor-pointer min-h-[44px] sm:min-h-[32px] flex items-center"
               >
-                + Tambah Kunci
+                {t('penyedia.tambahKunci')}
               </button>
             ) : (
               <span className="text-[11px] text-text-muted font-mono flex items-center gap-1 shrink-0">
@@ -264,9 +267,9 @@ export const ProviderCard: React.FC<ProviderCardProps> = ({
             isLoading={isProbing}
             icon={<FlaskConical className="w-3.5 h-3.5 text-accent-text" aria-hidden="true" />}
             className="min-h-[44px] sm:min-h-[36px] text-xs"
-            aria-label={`Uji latensi koneksi ${p.display_name || p.name}`}
+            aria-label={t('penyedia.ujiLatensiAria', { nama: p.display_name || p.name })}
           >
-            Uji Latensi
+            {t('penyedia.ujiLatensi')}
           </Button>
 
           <Button
@@ -275,9 +278,9 @@ export const ProviderCard: React.FC<ProviderCardProps> = ({
             onClick={() => onOpenDrawer(p, 'models')}
             icon={<ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />}
             className="min-h-[44px] sm:min-h-[36px] text-xs font-semibold"
-            aria-label={`Kelola model dan akun penyedia ${p.display_name || p.name}`}
+            aria-label={t('penyedia.kelolaAkunAria', { nama: p.display_name || p.name })}
           >
-            Kelola &amp; Akun
+            {t('penyedia.kelolaAkun')}
           </Button>
         </span>
       </div>

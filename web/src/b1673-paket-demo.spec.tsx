@@ -68,7 +68,7 @@ describe('B-1673: keterbacaan data (pemotongan & perusakan teks)', () => {
   it('SettingsTab egress: label ubin Direct tidak truncate', () => {
     const s = baca('components/providers/SettingsTab.tsx');
     expect(s).not.toContain('font-bold text-text-primary truncate">Direct');
-    expect(s).toContain('font-bold text-text-primary leading-tight">Direct');
+    expect(s).toContain("font-bold text-text-primary leading-tight\">{t('penyedia.langsungDirect')}");
   });
 
   it('BackupTab: teks status cadangan tidak truncate', () => {
@@ -105,7 +105,7 @@ describe('B-1673: logika tampilan jujur', () => {
     // jalur hapus permanen dari jalur cabut di halaman.
     const kartu = baca('components/apikeys/APIKeyCard.tsx');
     expect(kartu).toContain("const dicabut = status === 'Dicabut'");
-    expect(kartu).toContain('Hapus kunci API');
+    expect(kartu).toContain("t('kunciApi.hapusKunciPermanenAria'");
     expect(s).toContain('Hapus Permanen Kunci Klien?');
     // Putaran review PR #21 ketiga: pesan galat juga dibedakan
     // per aksi (jalur Hapus Permanen tidak berkata "mencabut").

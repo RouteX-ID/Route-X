@@ -7,6 +7,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { kamusId } from './lib/bahasa/kamus-id';
 
 const AKAR = resolve(__dirname);
 const baca = (rel: string) => readFileSync(resolve(AKAR, rel), 'utf8');
@@ -99,8 +100,12 @@ describe('B-1677/B-1670: sapuan kosakata terkunci', () => {
   });
 
   it('label Provider yang bernama menjadi Penyedia', () => {
-    expect(baca('pages/Providers.tsx')).toContain('Total Penyedia');
-    expect(baca('pages/Providers.tsx')).toContain('Katalog Preset Penyedia');
+    expect(baca('pages/Providers.tsx')).toContain("t('penyedia.totalPenyedia')");
+    expect(baca('pages/Providers.tsx')).toContain("t('penyedia.katalogPreset')");
+    // PR-I3 (temuan Blacksmith #8): asersi nilai id dipulihkan —
+    // titik pakai kunci saja tidak menjamin bunyi Indonesia lama.
+    expect(kamusId['penyedia.totalPenyedia']).toBe('Total Penyedia');
+    expect(kamusId['penyedia.katalogPreset']).toBe('Katalog Preset Penyedia');
     expect(baca('components/requests/RequestFilterBar.tsx')).toContain('Semua Penyedia');
     expect(baca('components/routing/RuleCard.tsx')).toContain('Semua Penyedia (Bawaan)');
     expect(baca('pages/Observability.tsx')).toContain("'observabilitas.tanpaPenyedia'");
@@ -140,20 +145,25 @@ describe('B-1677 putaran 2: sisa kosakata satu keluarga diselaraskan (tinjauan N
     expect(baca('components/egress/CreateEgressDrawer.tsx')).toContain('title="Tambah Pool Proxy Egress"');
     expect(baca('components/egress/CreateEgressDrawer.tsx')).toContain('Simpan Pool Egress');
     expect(baca('components/egress/EditEgressDrawer.tsx')).toContain('title="Ubah Pool Proxy Egress"');
-    expect(baca('components/apikeys/APIKeyScopeDrawer.tsx')).toContain('Cakupan Model & Penyedia yang Diizinkan');
+    expect(baca('components/apikeys/APIKeyScopeDrawer.tsx')).toContain("t('kunciApi.cakupanJudul')");
+    expect(kamusId['kunciApi.cakupanJudul']).toBe('Cakupan Model & Penyedia yang Diizinkan');
     expect(baca('components/routing/RuleCard.tsx')).toContain('Penyedia Terpilih');
     expect(baca('components/routing/CreateRuleDrawer.tsx')).toContain('label="Target Penyedia (Opsional)"');
     expect(baca('components/routing/EditRuleDrawer.tsx')).toContain('label="Target Penyedia (Opsional)"');
     expect(baca('pages/Webhooks.tsx')).toContain('(failover penyedia,');
-    expect(baca('pages/Providers.tsx')).toContain('Belum Ada Penyedia Upstream');
+    expect(baca('pages/Providers.tsx')).toContain("t('penyedia.kosongJudul')");
+    expect(kamusId['penyedia.kosongJudul']).toBe('Belum Ada Penyedia Upstream');
     expect(baca('pages/RoutingRules.tsx')).toContain('Failover multi-penyedia otomatis');
   });
 
   it('aria-label memakai "penyedia" pada kartu penyedia dan filter permintaan', () => {
     const kartu = baca('components/providers/ProviderCard.tsx');
-    expect(kartu).toContain('Buka pengaturan penyedia ');
-    expect(kartu).toContain('Salin URL Dasar penyedia ');
-    expect(kartu).toContain('Kelola model dan akun penyedia ');
+    expect(kartu).toContain("t('penyedia.bukaPengaturanAria'");
+    expect(kartu).toContain("t('penyedia.salinUrlDasarAria'");
+    expect(kartu).toContain("t('penyedia.kelolaAkunAria'");
+    expect(kamusId['penyedia.bukaPengaturanAria']).toBe('Buka pengaturan penyedia {nama}');
+    expect(kamusId['penyedia.salinUrlDasarAria']).toBe('Salin URL Dasar penyedia {nama}');
+    expect(kamusId['penyedia.kelolaAkunAria']).toBe('Kelola model dan akun penyedia {nama}');
     const filter = baca('components/requests/RequestFilterBar.tsx');
     expect(filter).toContain('aria-label="Filter berdasarkan penyedia upstream"');
   });
@@ -185,8 +195,10 @@ describe('B-1677 putaran 3: sisa tepat di sebelah baris yang diubah (tinjauan Ne
 
   it('drawer cakupan, filter permintaan, dan drawer penyedia memakai "penyedia"', () => {
     const cakupan = baca('components/apikeys/APIKeyScopeDrawer.tsx');
-    expect(cakupan).toContain('Penyedia: {opt.providerDisplayName}');
-    expect(cakupan).toContain('dari penyedia ${opt.providerDisplayName}');
+    expect(cakupan).toContain("t('kunciApi.penyediaBaris', { penyedia: opt.providerDisplayName");
+    expect(cakupan).toContain("t('kunciApi.pilihModelAria'");
+    expect(kamusId['kunciApi.penyediaBaris']).toBe('Penyedia: {penyedia} ({slug})');
+    expect(kamusId['kunciApi.pilihModelAria']).toBe('Pilih model {model} dari penyedia {penyedia}');
     const filter = baca('components/requests/RequestFilterBar.tsx');
     expect(filter).toContain('placeholder="Pilih penyedia"');
     expect(filter).toContain('Daftar penyedia gagal dimuat');
@@ -195,9 +207,12 @@ describe('B-1677 putaran 3: sisa tepat di sebelah baris yang diubah (tinjauan Ne
     expect(perutean).toContain('sumberGagalBagian.push(`penyedia (${providersError})`)');
     expect(perutean).not.toContain('push(`provider (${providersError})`)');
     const penyedia = baca('pages/Providers.tsx');
-    expect(penyedia).toContain('Hubungkan penyedia AI pertama Anda');
-    expect(penyedia).toContain('aria-label="Tab Konfigurasi Penyedia"');
-    expect(penyedia).toContain('aria-label="Periksa status kesehatan penyedia"');
+    expect(penyedia).toContain("t('penyedia.kosongDeskripsi')");
+    expect(penyedia).toContain("aria-label={t('penyedia.tabKonfigurasiAria')}");
+    expect(penyedia).toContain("aria-label={t('penyedia.periksaKesehatanAria')}");
+    expect(kamusId['penyedia.kosongDeskripsi']).toContain('Hubungkan penyedia AI pertama Anda');
+    expect(kamusId['penyedia.tabKonfigurasiAria']).toBe('Tab Konfigurasi Penyedia');
+    expect(kamusId['penyedia.periksaKesehatanAria']).toBe('Periksa status kesehatan penyedia');
     expect(penyedia).toContain('w-11 h-11 sm:w-9 sm:h-9');
   });
 });
@@ -217,10 +232,14 @@ describe('B-1677 putaran 5: kerangka tabel, galat pemulihan, dan modal tambah pe
 
   it('modal tambah penyedia tidak menyisakan "Provider"/"database" di permukaan terlihat', () => {
     const modal = baca('components/providers/CreateProviderModal.tsx');
-    expect(modal).toContain("'Daftarkan Penyedia'");
-    expect(modal).toContain("'Simpan penyedia baru ke basis data'");
-    expect(modal).toContain('Ikuti Penyedia / Langsung (Bawaan)');
-    expect(modal).toContain('placeholder="Nama Penyedia"');
+    expect(modal).toContain("t('penyedia.daftarkanPenyediaTombol')");
+    expect(modal).toContain("t('penyedia.simpanPenyediaTitle')");
+    expect(modal).toContain("t('penyedia.ikutiPenyediaLangsung')");
+    expect(modal).toContain("placeholder={t('penyedia.placeholderNamaPenyedia')}");
+    expect(kamusId['penyedia.daftarkanPenyediaTombol']).toBe('Daftarkan Penyedia');
+    expect(kamusId['penyedia.simpanPenyediaTitle']).toBe('Simpan penyedia baru ke basis data');
+    expect(kamusId['penyedia.ikutiPenyediaLangsung']).toBe('Ikuti Penyedia / Langsung (Bawaan)');
+    expect(kamusId['penyedia.placeholderNamaPenyedia']).toBe('Nama Penyedia');
   });
 });
 
@@ -230,7 +249,8 @@ describe('B-1677 putaran 6: label inspektur, keadaan kosong kredensial, mode per
   });
 
   it('keadaan kosong kredensial menyebut "penyedia ini"', () => {
-    expect(baca('components/providers/CredentialsTab.tsx')).toContain('Belum ada kredensial kunci API untuk penyedia ini.');
+    expect(baca('components/providers/CredentialsTab.tsx')).toContain("t('penyedia.belumAdaKredensialPenyedia')");
+    expect(kamusId['penyedia.belumAdaKredensialPenyedia']).toBe('Belum ada kredensial kunci API untuk penyedia ini.');
   });
 
   it('pemilih mode di kedua drawer aturan memakai "Perutean"', () => {
@@ -254,7 +274,8 @@ describe('B-1677 putaran 7: petunjuk ikatan aturan, cabang kartu pemutus, deskri
   });
 
   it('deskripsi opsi bawaan #cred-egress konsisten "penyedia"', () => {
-    expect(baca('components/providers/CredentialsTab.tsx')).toContain('Mengikuti konfigurasi bawaan penyedia atau koneksi langsung');
+    expect(baca('components/providers/CredentialsTab.tsx')).toContain("t('penyedia.ikutiPenyediaDeskripsiKred')");
+    expect(kamusId['penyedia.ikutiPenyediaDeskripsiKred']).toBe('Mengikuti konfigurasi bawaan penyedia atau koneksi langsung');
   });
 });
 
