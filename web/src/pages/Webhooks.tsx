@@ -709,6 +709,7 @@ export const Webhooks: React.FC = () => {
                     className="p-2 rounded-md text-text-muted hover:text-white hover:bg-bg-surface-2 transition-colors cursor-pointer min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed"
                     title={wh.enabled ? 'Nonaktifkan webhook' : 'Aktifkan webhook'}
                     aria-label={wh.enabled ? `Nonaktifkan webhook ${wh.name}` : `Aktifkan webhook ${wh.name}`}
+                    aria-pressed={wh.enabled}
                   >
                     <Zap className={`w-4 h-4 ${wh.enabled ? 'text-green-400' : ''}`} aria-hidden="true" />
                   </button>
@@ -749,7 +750,12 @@ export const Webhooks: React.FC = () => {
                   )}
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  <Button variant="secondary" size="sm" onClick={() => openWebhookDeliveries(wh)}>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => openWebhookDeliveries(wh)}
+                    aria-label={`Riwayat pengiriman webhook ${wh.name}`}
+                  >
                     Riwayat
                   </Button>
                   <Button variant="secondary" size="sm" onClick={() => openEdit(wh)} icon={<Pencil className="w-3.5 h-3.5" />}>
@@ -1242,7 +1248,7 @@ export const Webhooks: React.FC = () => {
               </div>
             </>
           ) : (
-<div className="py-4 text-center space-y-2">
+            <div className="py-4 text-center space-y-2">
               <p className="text-text-muted">Gagal memuat detail</p>
               {selectedDeliveryId !== null && (
                 <Button variant="secondary" size="sm" onClick={() => loadDeliveryDetails(selectedDeliveryId)}>

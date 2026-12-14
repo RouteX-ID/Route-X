@@ -1083,12 +1083,15 @@ export const Client: React.FC = () => {
     setPotretUbah(null);
   };
   // B-1901: tutup lokal modal Ubah berpenjaga draf kotor.
-  const mintaTutupUbah = usePenjagaPerubahan(
-    confirmModal,
+  const ubahKotor =
     formUbah !== null &&
-      potretUbah !== null &&
-      JSON.stringify(formUbah) !== JSON.stringify(potretUbah),
-  );
+    potretUbah !== null &&
+    JSON.stringify(formUbah) !== JSON.stringify(potretUbah);
+  const mintaTutupUbah = usePenjagaPerubahan(confirmModal, ubahKotor);
+  // PR-8 (Blacksmith P2): penjaga tutup lokal saja tidak menahan
+  // tombol Kembali peramban — daftarkan draf modal Ubah ke penjaga
+  // navigasi global seperti drawer Cakupan di halaman ini.
+  useDaftarkanPemeriksaKotor(kunciUbah !== null && formUbah !== null, ubahKotor);
 
   const ubahField = (field: keyof FormUbah, nilai: string) => {
     setFormUbah((prev) => (prev ? { ...prev, [field]: nilai } : prev));

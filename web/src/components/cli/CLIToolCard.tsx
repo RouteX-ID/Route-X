@@ -503,13 +503,14 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
             onClick={() => onTestConnection(tool)}
             disabled={diag?.testing}
             title="Uji sambungan inferensi nyata (token uji) ke endpoint Route-X"
+            aria-label={`Uji sambungan ${tool.name}`}
             className="min-h-[44px] sm:min-h-[36px] px-2.5 rounded-inner bg-bg-surface-2 hover:bg-bg-surface-3 border border-border text-xs text-text-secondary hover:text-white transition-all flex items-center gap-1 font-mono cursor-pointer"
           >
             {diag?.testing ? (
-              <RefreshCw className="w-3.5 h-3.5 animate-spin text-accent-text" />
+              <RefreshCw className="w-3.5 h-3.5 animate-spin text-accent-text" aria-hidden="true" />
             ) : (
               <>
-                <Activity className="w-3.5 h-3.5 text-accent-text" />
+                <Activity className="w-3.5 h-3.5 text-accent-text" aria-hidden="true" />
                 <span className="text-[11px]">Uji</span>
               </>
             )}

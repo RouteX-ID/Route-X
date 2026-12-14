@@ -82,7 +82,7 @@ describe('Webhooks — muatan ulang riwayat gagal (B-452)', () => {
     );
 
     // Buka drawer riwayat lewat kartu webhook.
-    fireEvent.click(await screen.findByRole('button', { name: 'Riwayat' })); // B-1901 tombol eksplisit
+    fireEvent.click(await screen.findByRole('button', { name: /Riwayat pengiriman webhook/ })); // B-1901 tombol eksplisit
     expect(await screen.findByText('request.completed')).toBeInTheDocument();
     expect(screen.queryByText(/mungkin basi/)).toBeNull();
 
@@ -205,7 +205,7 @@ describe('Webhooks — riwayat via tombol eksplisit (B-1901, supersesi B-878)', 
         <Webhooks />
       </ToastProvider>
     );
-    const tombol = await screen.findByRole('button', { name: 'Riwayat' });
+    const tombol = await screen.findByRole('button', { name: /Riwayat pengiriman webhook/ });
     // Kartu induk tidak interaktif (nested-interactive B-1901).
     expect(tombol.closest('[role="button"]')).toBeNull();
     fireEvent.click(tombol);
@@ -219,7 +219,7 @@ describe('Webhooks — riwayat via tombol eksplisit (B-1901, supersesi B-878)', 
         <Webhooks />
       </ToastProvider>
     );
-    const tombol = await screen.findByRole('button', { name: 'Riwayat' });
+    const tombol = await screen.findByRole('button', { name: /Riwayat pengiriman webhook/ });
     const kartu = tombol.closest('.rounded-xl');
     expect(kartu?.className).toContain('bg-bg-surface-1/40');
     expect(kartu?.className).toContain('border-border/60');
@@ -296,7 +296,7 @@ describe('Webhooks — judul detail pengiriman Indonesia-primer (B-883)', () => 
         <Webhooks />
       </ToastProvider>
     );
-    fireEvent.click(await screen.findByRole('button', { name: 'Riwayat' })); // B-1901 tombol eksplisit
+    fireEvent.click(await screen.findByRole('button', { name: /Riwayat pengiriman webhook/ })); // B-1901 tombol eksplisit
     const tombolDetail = await screen.findByRole('button', {
       name: 'Lihat detail pengiriman request.completed',
     });

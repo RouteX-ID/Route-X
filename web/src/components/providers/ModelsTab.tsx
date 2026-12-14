@@ -207,7 +207,7 @@ export const ModelsTab: React.FC<ModelsTabProps> = ({
                       {testResult.ok ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 flex-shrink-0" aria-hidden="true" /> : <AlertTriangle className="w-3.5 h-3.5 text-red-400 flex-shrink-0" aria-hidden="true" />}
                       <span className="truncate">{testResult.ok ? 'Uji ok' : 'Uji gagal'}{testResult.latency_ms > 0 && ` · ${testResult.latency_ms} ms`}</span>
                     </span>
-                    <span className="opacity-70 font-mono flex-shrink-0 text-[11px]">{testResult.timestamp}</span>
+                    <span className="font-mono flex-shrink-0 text-[11px]">{testResult.timestamp}</span>
                   </div>
                 )}
               </div>

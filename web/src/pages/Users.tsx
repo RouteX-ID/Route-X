@@ -440,6 +440,18 @@ export const UsersPage: React.FC = () => {
     JSON.stringify(newUser) !==
       JSON.stringify({ email: '', name: '', password: '', role: 'user' }),
   );
+  // PR-8 (Blacksmith P2): "Buang Perubahan" wajib benar-benar
+  // membuang — sebelumnya drawer hanya ditutup sehingga isian,
+  // toggle lihat sandi, dan galat field muncul lagi utuh saat
+  // drawer dibuka ulang.
+  const tutupBuat = () => {
+    setIsCreateOpen(false);
+    setNewUser({ email: '', name: '', password: '', role: 'user' });
+    setShowNewUserPassword(false);
+    setGalatEmailBaru(null);
+    setGalatNamaBaru(null);
+    setGalatSandiBaru(null);
+  };
 
   return (
     <div className="space-y-6">
@@ -746,11 +758,11 @@ export const UsersPage: React.FC = () => {
 
       <Drawer
         isOpen={isCreateOpen}
-        onClose={() => void mintaTutupBuat(() => setIsCreateOpen(false))}
+        onClose={() => void mintaTutupBuat(tutupBuat)}
         title="Tambah Pengguna"
         footer={
           <>
-            <Button variant="ghost" onClick={() => void mintaTutupBuat(() => setIsCreateOpen(false))}>
+            <Button variant="ghost" onClick={() => void mintaTutupBuat(tutupBuat)}>
               Batal
             </Button>
             <Button variant="primary" type="submit" form="create-user-form" disabled={membuatPengguna} isLoading={membuatPengguna}>

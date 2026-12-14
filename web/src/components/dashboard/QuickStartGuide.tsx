@@ -214,7 +214,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
               onClick={toggleCollapse}
               aria-label="Ciutkan Panduan"
               aria-expanded={true}
-              className="inline-flex items-center gap-1 px-2 py-1 min-h-[28px] whitespace-nowrap text-xs text-text-secondary hover:text-white rounded-md hover:bg-bg-surface-2 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1 px-2 py-1 min-h-[44px] sm:min-h-[28px] whitespace-nowrap text-xs text-text-secondary hover:text-white rounded-md hover:bg-bg-surface-2 transition-colors cursor-pointer"
               title="Ciutkan panduan untuk mengosongkan ruang layar"
             >
               <span>Ciutkan Panduan</span>

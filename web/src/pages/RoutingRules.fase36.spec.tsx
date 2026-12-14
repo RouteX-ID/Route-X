@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
 import { RoutingRules } from './RoutingRules';
 import type { RoutingRule } from '../types';
 
@@ -128,5 +128,30 @@ describe('RoutingRules — sensus gerbang aksi kartu atas rules basi (B-714)', (
       fireEvent.click(tombol);
     }
     expect(mockDelete).not.toHaveBeenCalled();
+  });
+
+  it('PR-8: selama muat ulang sesudah toggle berjalan ketiga aksi baris lama NONAKTIF', async () => {
+    render(<RoutingRules />);
+    expect(await screen.findByText('aturan-w23')).toBeInTheDocument();
+
+    let selesaikan!: (v: { items: RoutingRule[] }) => void;
+    mockListAll.mockImplementation(
+      () => new Promise<{ items: RoutingRule[] }>((r) => { selesaikan = r; }),
+    );
+    // Toggle sukses memicu loadRules (refresh) — selama refresh itu
+    // baris lama tidak boleh dibuka untuk diedit.
+    fireEvent.click(screen.getByRole('switch', { name: 'Nonaktifkan aturan' }));
+    await waitFor(() => expect(mockToggle).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Ubah aturan aturan-w23' })).toBeDisabled(),
+    );
+    for (const aksi of AKSI_KARTU) {
+      expect(screen.getByRole('button', { name: aksi.label })).toBeDisabled();
+    }
+
+    await act(async () => { selesaikan({ items: [RULE_LAMA] }); });
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Ubah aturan aturan-w23' })).not.toBeDisabled(),
+    );
   });
 });

@@ -61,6 +61,13 @@ export const Egress: React.FC = () => {
   // kartu dibekukan — daftarnya sendiri dinyatakan basi,
   // jadi Edit/Hapus atas barisnya tidak boleh dieksekusi.
   const sumberBasi = loadError != null && pools.length > 0;
+  // PR-8 (Blacksmith P1): selama muat ulang berjalan baris lama
+  // tetap tampil (skeleton hanya untuk daftar kosong) — membuka
+  // Ubah dari baris lama membangun payload pra-simpan pertama,
+  // sehingga simpan kedua membatalkan simpan pertama yang baru
+  // saja selesai. Aksi tulis kartu dikunci sampai refresh selesai,
+  // sama seperti keadaan basi di atas.
+  const aksiTerkunci = sumberBasi || isLoading;
 
   const queryClient = useQueryClient();
   // FE-12 (issue #49): mutasi pool egress wajib menginvalidasi
@@ -77,7 +84,7 @@ export const Egress: React.FC = () => {
 
   const handleDelete = async (id: string, name: string) => {
     // Pertahanan lapis kedua di belakang tombol yang nonaktif.
-    if (sumberBasi) return;
+    if (aksiTerkunci) return;
     // B-1072 (Putaran #20 K-02): lapis 1 dipasang SEBELUM
     // konfirmasi, pola B-1050 — hapus kedua selagi konfirmasi/
     // DELETE pertama berjalan tidak membuka konfirmasi tandingan
@@ -256,10 +263,10 @@ export const Egress: React.FC = () => {
               onEdit={(pool) => {
                 // B-691: jangan buka drawer edit dengan payload
                 // pool basi (lapis kedua di belakang tombol).
-                if (!sumberBasi) setEditingPool(pool);
+                if (!aksiTerkunci) setEditingPool(pool);
               }}
               onDelete={handleDelete}
-              aksiTerkunci={sumberBasi}
+              aksiTerkunci={aksiTerkunci}
               isDeleting={deletingPoolId === p.id}
             />
           ))}

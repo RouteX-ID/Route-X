@@ -34,6 +34,41 @@ describe('PR-8 — kejujuran angka', () => {
     expect(screen.getByText('60%').className).not.toContain('emerald');
   });
 
+  it.each([
+    // [terpakai, ambang, kelas batang, teks persen tampil]
+    ['79.6', 80, 'bg-accent', '80%'], // tampil 80% tetapi mentah < ambang
+    ['80', 80, 'bg-amber-400', '80%'], // tepat ambang = peringatan
+    ['99.6', 80, 'bg-amber-400', '100%'], // tampil 100% tetapi belum terlampaui
+    ['100', 80, 'bg-rose-400', '100%'], // tepat batas = terlampaui
+    ['0', 0, 'bg-accent', '0%'], // PR8-3: ambang 0 mati, bukan kuning
+    ['50', 0, 'bg-accent', '50%'], // ambang mati di pemakaian berapa pun
+  ])(
+    'BudgetCard: terpakai %s ambang %s dinilai mentah (batang %s, tampil %s)',
+    (spent, threshold, kelas, tampil) => {
+      render(
+        <BudgetCard
+          budget={{
+            id: 'b-mentah',
+            name: 'Mentah',
+            scope: 'global',
+            period: 'monthly',
+            max_spend_usd: '100',
+            spent_usd: spent,
+            alert_threshold: threshold,
+            enabled: true,
+          } as never}
+          scopeDisplay={{ label: 'Global', isRaw: false }}
+          onToggle={vi.fn()}
+          onReset={vi.fn()}
+          onDelete={vi.fn()}
+        />,
+      );
+      const batang = document.querySelector('[role="progressbar"] > div');
+      expect(batang?.className).toContain(kelas);
+      expect(screen.getAllByText(tampil).length).toBeGreaterThan(0);
+    },
+  );
+
   it('RestoreConfirmModal tanpa databaseName tidak mengarang routex_prod', () => {
     render(
       <RestoreConfirmModal
@@ -67,6 +102,20 @@ describe('PR-8 — sensus situs', () => {
     ['pages/Webhooks.tsx', 'mintaTutupDrawerForm'],
     ['pages/Users.tsx', 'mintaTutupBuat'],
     ['pages/Client.tsx', 'mintaTutupUbah'],
+    ['pages/Egress.tsx', 'aksiTerkunci = sumberBasi || isLoading'],
+    ['pages/RoutingRules.tsx', 'rulesTerkunci = rulesBasi || isRulesLoading'],
+    ['pages/Users.tsx', 'mintaTutupBuat(tutupBuat)'],
+    ['pages/Client.tsx', 'useDaftarkanPemeriksaKotor(kunciUbah !== null && formUbah !== null, ubahKotor)'],
+    ['pages/Webhooks.tsx', 'aria-label={`Riwayat pengiriman webhook ${wh.name}`}'],
+    ['pages/Webhooks.tsx', 'aria-pressed={wh.enabled}'],
+    ['components/dashboard/QuickStartGuide.tsx', 'min-h-[44px] sm:min-h-[28px] whitespace-nowrap'],
+    ['components/cli/CLIToolCard.tsx', 'aria-label={`Uji sambungan ${tool.name}`}'],
+    ['index.css', 'input[type="checkbox"]:not(.sr-only):hover:not(:disabled)'],
+    ['index.css', 'input[type="checkbox"]:not(.sr-only):focus-visible'],
+    ['index.css', 'input[type="checkbox"]:not(.sr-only):checked {'],
+    ['index.css', 'input[type="checkbox"]:not(.sr-only):checked::before'],
+    ['index.css', 'input[type="checkbox"]:not(.sr-only):disabled'],
+    ['components/budgets/BudgetCard.tsx', 'persenMentahMencapai'],
     ['components/layout/CommandPalette.tsx', "id: 'nav-egress'"],
     ['components/layout/CommandPalette.tsx', "id: 'nav-users'"],
     ['components/layout/CommandPalette.tsx', "id: 'nav-webhooks'"],
@@ -82,6 +131,7 @@ describe('PR-8 — sensus situs', () => {
     ['components/requests/RequestTableRow.tsx', 'text-accent-text opacity-60'],
     ['components/dashboard/QuickStartGuide.tsx', 'Perutean Cerdas'],
     ['pages/Webhooks.tsx', 'role="button"'],
+    ['components/providers/ModelsTab.tsx', 'opacity-70 font-mono'],
   ])('%s tidak lagi memuat %s', (rel, pola) => {
     expect(baca(rel)).not.toContain(pola);
   });

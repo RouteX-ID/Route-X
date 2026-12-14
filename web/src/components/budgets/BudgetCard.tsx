@@ -4,7 +4,7 @@ import { Badge } from '../common/Badge';
 import { Button } from '../common/Button';
 import { Tooltip } from '../common/Tooltip';
 import { Coins, RotateCcw, Power, Trash2, CalendarClock } from 'lucide-react';
-import { formatUSD, percentageOfDecimal } from '../../utils/money';
+import { formatUSD, percentageOfDecimal, persenMentahMencapai } from '../../utils/money';
 import { labelAksiAnggaran } from '../../lib/labelStatus';
 import type { BudgetCardProps } from './types';
 
@@ -22,6 +22,16 @@ export const BudgetCard: React.FC<BudgetCardProps> = ({
 }) => {
   const pct = percentageOfDecimal(budget.spent_usd || '0', budget.max_spend_usd || '0');
   const threshold = budget.alert_threshold ?? budget.alert_threshold_pct ?? 80;
+  // PR-8 (Blacksmith P2): warna/lencana dinilai dari nilai MENTAH
+  // seperti backend, bukan persen tampilan yang terbulat — 79,6%
+  // tampil 80% tetapi belum mencapai ambang 80; 99,6% tampil 100%
+  // tetapi belum terlampaui.
+  const terlampaui = persenMentahMencapai(budget.spent_usd || '0', budget.max_spend_usd || '0', 100);
+  const mencapaiAmbang = persenMentahMencapai(
+    budget.spent_usd || '0',
+    budget.max_spend_usd || '0',
+    threshold,
+  );
 
   /**
    * Isian batang kuota POLOS (W2-05): sampel Calm Console memakai
@@ -33,9 +43,9 @@ export const BudgetCard: React.FC<BudgetCardProps> = ({
    * Ambang dibaca dari anggaran (B-1901) — bukan hardcode 70/90
    * yang membuat anggaran berambang 50% tetap hijau di 60%.
    */
-  const getProgressFill = (percent: number) => {
-    if (percent >= 100) return 'bg-rose-400';
-    if (percent >= threshold) return 'bg-amber-400';
+  const getProgressFill = () => {
+    if (terlampaui) return 'bg-rose-400';
+    if (mencapaiAmbang) return 'bg-amber-400';
     return 'bg-accent';
   };
 
@@ -113,7 +123,7 @@ export const BudgetCard: React.FC<BudgetCardProps> = ({
             <CalendarClock className="w-3 h-3 text-accent-text" aria-hidden="true" />
             <span>{getResetLabel(budget.period)}</span>
           </span>
-          <Badge variant={pct >= 100 ? 'error' : pct >= threshold ? 'warn' : 'success'}>
+          <Badge variant={terlampaui ? 'error' : mencapaiAmbang ? 'warn' : 'success'}>
             {pct}%
           </Badge>
         </div>
@@ -137,7 +147,7 @@ export const BudgetCard: React.FC<BudgetCardProps> = ({
             className="w-full h-2.5 bg-bg-surface-2 rounded-full overflow-hidden border border-border/40 p-0.5"
           >
             <div
-              className={`h-full transition-all duration-500 rounded-full ${getProgressFill(pct)}`}
+              className={`h-full transition-all duration-500 rounded-full ${getProgressFill()}`}
               style={{ width: `${Math.min(pct, 100)}%` }}
             />
           </div>

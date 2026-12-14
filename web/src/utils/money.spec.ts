@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { formatUSD, percentageOfDecimal, parseJumlahUsd } from './money';
+import { formatUSD, percentageOfDecimal, parseJumlahUsd, persenMentahMencapai } from './money';
 
 describe('money utility', () => {
   describe('formatUSD', () => {
@@ -131,6 +131,29 @@ describe('money utility', () => {
       expect(percentageOfDecimal('abc', '100')).toBe(0);
       expect(percentageOfDecimal('100', 'xyz')).toBe(0);
       expect(percentageOfDecimal('-10', '100')).toBe(0);
+    });
+  });
+
+  // PR-8 PR8-3: ambang dinilai mentah paritas backend
+  // (ShouldAlertThreshold), bukan persen tampilan terbulat.
+  describe('persenMentahMencapai', () => {
+    it('ambang 0 (mati) tidak pernah tercapai, termasuk pemakaian 0', () => {
+      expect(persenMentahMencapai('0', '100', 0)).toBe(false);
+      expect(persenMentahMencapai('50', '100', 0)).toBe(false);
+      expect(persenMentahMencapai('100', '100', 0)).toBe(false);
+    });
+
+    it('di bawah ambang mentah belum tercapai walau tampilan terbulat naik', () => {
+      expect(persenMentahMencapai('49.50', '100', 50)).toBe(false);
+      expect(persenMentahMencapai('99.50', '100', 100)).toBe(false);
+      expect(persenMentahMencapai('50', '100', 50)).toBe(true);
+      expect(persenMentahMencapai('100', '100', 100)).toBe(true);
+    });
+
+    it('limit nol/tak sah dan ambang tak sah = belum tercapai', () => {
+      expect(persenMentahMencapai('50', '0', 80)).toBe(false);
+      expect(persenMentahMencapai('abc', '100', 80)).toBe(false);
+      expect(persenMentahMencapai('50', '100', NaN)).toBe(false);
     });
   });
 

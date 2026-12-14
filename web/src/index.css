@@ -162,11 +162,11 @@ input[type="checkbox"]:not(.sr-only) {
   outline: none;
 }
 
-input[type="checkbox"]:hover:not(:disabled) {
+input[type="checkbox"]:not(.sr-only):hover:not(:disabled) {
   border-color: #4A4A4A;
 }
 
-input[type="checkbox"]:focus-visible {
+input[type="checkbox"]:not(.sr-only):focus-visible {
   border-color: #0070E0;
   /* B-1628 (W13-02): cincin opak penuh — alfa 0.4 lama melanggar
      kunci B-896/B-900 (cincin fokus beralfa dilarang); bayangan CSS
@@ -174,12 +174,12 @@ input[type="checkbox"]:focus-visible {
   box-shadow: 0 0 0 2px #181818, 0 0 0 4px #0070E0;
 }
 
-input[type="checkbox"]:checked {
+input[type="checkbox"]:not(.sr-only):checked {
   background-color: #ECECEC;
   border-color: #ECECEC;
 }
 
-input[type="checkbox"]:checked::before {
+input[type="checkbox"]:not(.sr-only):checked::before {
   content: "";
   width: 0.55rem;
   height: 0.55rem;
@@ -187,7 +187,7 @@ input[type="checkbox"]:checked::before {
   background-color: #181818;
 }
 
-input[type="checkbox"]:disabled {
+input[type="checkbox"]:not(.sr-only):disabled {
   opacity: 0.4;
   cursor: not-allowed;
 }
