@@ -32,6 +32,7 @@ import {
 import { getRuleMode, bangunDeskripsiAutoModelOnly, normalisasiDeskripsiAutoModelOnly, adalahDeskripsiAutoModelOnly } from './types';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 import type { KunciBahasa } from '../../lib/bahasa/kamus-id';
+import { getErrorMessage } from '../../utils/error';
 
 export interface EditRuleDrawerProps {
   isOpen: boolean;
@@ -172,12 +173,19 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
       const namaPenyediaTersimpan = (rule.providers ?? [])
         .map((rp) => providers.find((p) => p.id === rp.provider_id)?.name)
         .filter((n): n is string => Boolean(n));
-      const penyediaCocok = namaPenyediaTersimpan.find((nama) =>
-        adalahDeskripsiAutoModelOnly(cleanDesc, modelTersimpan?.model_id, nama),
+      // Bentuk tanpa via diperiksa dulu: helper mengembalikan true
+      // untuknya apa pun nama penyedia, jadi mencari nama lebih
+      // dulu akan menempelkan penyedia pertama secara keliru.
+      const tanpaPenyedia = adalahDeskripsiAutoModelOnly(
+        cleanDesc,
+        modelTersimpan?.model_id,
       );
-      const otomatis =
-        adalahDeskripsiAutoModelOnly(cleanDesc, modelTersimpan?.model_id) ||
-        penyediaCocok !== undefined;
+      const penyediaCocok = tanpaPenyedia
+        ? undefined
+        : namaPenyediaTersimpan.find((nama) =>
+            adalahDeskripsiAutoModelOnly(cleanDesc, modelTersimpan?.model_id, nama),
+          );
+      const otomatis = tanpaPenyedia || penyediaCocok !== undefined;
       setDeskripsiOtomatis(otomatis);
       cleanDesc = normalisasiDeskripsiAutoModelOnly(
         cleanDesc,
@@ -352,7 +360,7 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
       );
 
       const customDesc =
-        deskripsiOtomatis && providerDiubah
+        deskripsiOtomatis && (providerDiubah || editMode === 'combo_routing')
           ? ''
           : editRuleForm.description?.trim();
 
@@ -488,7 +496,7 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
       onSuccess();
       onClose();
     } catch (err: unknown) {
-      toast.error(t('perutean.gagalMemperbaruiAturan', { pesan: err instanceof Error ? err.message : String(err) }));
+      toast.error(t('perutean.gagalMemperbaruiAturan', { pesan: getErrorMessage(err) }));
     } finally {
       setIsSubmitting(false);
     }

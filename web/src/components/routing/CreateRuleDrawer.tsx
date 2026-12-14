@@ -29,6 +29,7 @@ import {
 import { bangunDeskripsiAutoModelOnly } from './types';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 import type { KunciBahasa } from '../../lib/bahasa/kamus-id';
+import { getErrorMessage } from '../../utils/error';
 
 export interface CreateRuleDrawerProps {
   isOpen: boolean;
@@ -305,7 +306,7 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
       onSuccess();
       onClose();
     } catch (err: unknown) {
-      toast.error(t('perutean.gagalMembuatAturan', { pesan: err instanceof Error ? err.message : String(err) }));
+      toast.error(t('perutean.gagalMembuatAturan', { pesan: getErrorMessage(err) }));
     } finally {
       setIsSubmitting(false);
     }
