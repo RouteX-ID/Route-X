@@ -1,6 +1,7 @@
 import { Component, ErrorInfo, ReactNode } from 'react';
 import { AlertCircle, RefreshCw } from 'lucide-react';
 import { Button } from './Button';
+import { langgananBahasa, t } from '../../lib/bahasa/inti';
 
 interface WidgetErrorBoundaryProps {
   title?: string;
@@ -29,6 +30,18 @@ export class WidgetErrorBoundary extends Component<WidgetErrorBoundaryProps, Wid
     return { hasError: true, error };
   }
 
+  private lepasLanggananBahasa: (() => void) | null = null;
+
+  componentDidMount(): void {
+    // Kelas tidak bisa useBahasa — langganan singleton agar
+    // fallback ikut saklar bahasa seketika (PR-I2).
+    this.lepasLanggananBahasa = langgananBahasa(() => this.forceUpdate());
+  }
+
+  componentWillUnmount(): void {
+    this.lepasLanggananBahasa?.();
+  }
+
   componentDidCatch(error: Error, errorInfo: ErrorInfo): void {
     console.warn(`[WidgetErrorBoundary] Kegagalan widget "${this.props.title || 'Widget'}":`, error, errorInfo);
   }
@@ -42,9 +55,11 @@ export class WidgetErrorBoundary extends Component<WidgetErrorBoundaryProps, Wid
 
   render(): ReactNode {
     if (this.state.hasError) {
-      const widgetTitle = this.props.title || 'Komponen';
+      const widgetTitle = this.props.title || t('umum.komponen');
       const fallbackText = this.props.fallbackMessage ||
-        (this.state.error?.message ? `Gagal merender ${widgetTitle}: ${this.state.error.message}` : `Komponen ${widgetTitle} mengalami galat internal.`);
+        (this.state.error?.message
+          ? t('umum.widgetGalatRender', { judul: widgetTitle, pesan: this.state.error.message })
+          : t('umum.widgetGalatInternal', { judul: widgetTitle }));
 
       return (
         <div
@@ -65,9 +80,9 @@ export class WidgetErrorBoundary extends Component<WidgetErrorBoundaryProps, Wid
                   (role="alert" pada akarnya), bukan struktur dokumen. */}
               <p
                 className="text-xs sm:text-sm font-semibold text-text-primary truncate"
-                title={`${widgetTitle} Gagal Dimuat`}
+                title={t('umum.widgetGagalDimuat', { judul: widgetTitle })}
               >
-                {widgetTitle} Gagal Dimuat
+                {t('umum.widgetGagalDimuat', { judul: widgetTitle })}
               </p>
               <p
                 className="text-xs text-text-muted mt-1 font-mono break-words line-clamp-2"
@@ -85,9 +100,9 @@ export class WidgetErrorBoundary extends Component<WidgetErrorBoundaryProps, Wid
               onClick={this.handleRetry}
               icon={<RefreshCw className="w-3.5 h-3.5" />}
               className="min-h-[44px] sm:min-h-[32px]"
-              aria-label={`Coba muat ulang ${widgetTitle}`}
+              aria-label={t('umum.cobaMuatUlangWidget', { judul: widgetTitle })}
             >
-              Coba Lagi
+              {t('umum.cobaLagi')}
             </Button>
           </div>
         </div>

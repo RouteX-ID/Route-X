@@ -236,7 +236,7 @@ describe('R-05 — elipsis satu karakter "…" di semua teks dinamis', () => {
   const situs: Array<[string, string[], string[]]> = [
     // [berkas, string lama yang harus hilang, string baru yang harus ada]
     ['lib/bahasa/kamus-id.ts', ['Memuat modul {nama}...'], ['Memuat modul {nama}…']],
-    ['pages/Observability.tsx', ['Memuat data telemetri...'], ['Memuat data telemetri…']],
+    ['lib/bahasa/kamus-id.ts', ['Memuat data telemetri...'], ['Memuat data telemetri…']],
     ['pages/Requests.tsx', ['Muat Lebih Banyak...'], ['Muat Lebih Banyak…']],
     ['pages/AuditLogs.tsx', [], ['Muat Lebih Banyak…']],
     [
@@ -259,7 +259,7 @@ describe('R-05 — elipsis satu karakter "…" di semua teks dinamis', () => {
     ['pages/ChangePassword.tsx', ['Mengalihkan...'], ['Mengalihkan…']],
     ['components/cli/CLIExportModal.tsx', ['Memuat skrip...'], ['Memuat skrip…']],
     [
-      'components/observability/SystemHealthSection.tsx',
+      'lib/bahasa/kamus-id.ts',
       ['Menguji Gateway...'],
       ['Menguji Gateway…'],
     ],

@@ -59,7 +59,7 @@ describe('B-1117: keluarga "Auto-Refresh" menjadi "segarkan-otomatis"', () => {
   it('situs tambahan (terlewat sensus): label LiveRequestsFeed memakai "Segarkan-otomatis"', () => {
     const src = baca('components/dashboard/LiveRequestsFeed.tsx');
     expect(src).not.toContain('Auto-refresh (5s)');
-    expect(src).toContain('Segarkan-otomatis (5 dtk)');
+    expect(src).toContain("t('dasbor.segarkanOtomatis')");
   });
 });
 
@@ -208,7 +208,7 @@ describe('B-1120: "fallback" di prosa panduan menjadi "cadangan"', () => {
   it('QuickStartGuide: "fallback cerdas" menjadi "cadangan cerdas"', () => {
     const src = baca('components/dashboard/QuickStartGuide.tsx');
     expect(src).not.toContain('fallback cerdas');
-    expect(src).toContain('cadangan cerdas ke model unggulan');
+    expect(baca('lib/bahasa/kamus-id.ts')).toContain('cadangan cerdas ke model unggulan');
   });
 
   it('situs tambahan se-kata di berkas yang sudah disentuh MR ini', () => {
@@ -232,15 +232,15 @@ describe('B-1123: keluarga "Throughput" menjadi "Laju Permintaan" / "Laju I/O"',
     expect(src).not.toContain('Throughput per titik memakai');
     expect(src).not.toContain('mendukung throughput & error rate');
     expect(src).toContain('avgThroughputRps');
-    expect(src.split("'Laju Permintaan'").length - 1).toBe(3);
-    expect(src).toContain('Laju &amp; Jumlah Permintaan');
+    expect(src.split("'observabilitas.lajuPermintaan'").length - 1).toBe(3);
+    expect(src).toContain("t('observabilitas.kpiLajuJumlah'");
     expect(src).toContain('Perhitungan Laju Permintaan rata-rata');
   });
 
   it('SystemTelemetrySection: "Throughput I/O" menjadi "Laju I/O"', () => {
     const src = baca('components/dashboard/SystemTelemetrySection.tsx');
     expect(src).not.toContain('Throughput I/O');
-    expect(src).toContain('Laju I/O');
+    expect(src).toContain("t('dasbor.lajuIo')");
   });
 
   it('situs tambahan: teks bantu Round Robin CredentialsTab memakai "laju permintaan"', () => {
@@ -266,13 +266,13 @@ describe('B-1124: nama pemeriksa kesehatan memakai padanan Indonesia', () => {
     expect(src).not.toContain('Upstream Circuit Breakers');
     expect(src).not.toContain('Background Task Supervisor');
     for (const nama of [
-      'Inti Gateway & Proksi HTTP',
-      'Mesin Cache Respons Redis',
-      'Basis Data & Pool PostgreSQL',
-      'Pemutus Sirkuit Upstream',
-      'Supervisor Pekerja Latar',
+      'cekIntiNama',
+      'cekCacheNama',
+      'cekDbNama',
+      'cekBreakerNama',
+      'cekSupervisorNama',
     ]) {
-      expect(src.split(`name: '${nama}'`).length - 1).toBe(2);
+      expect(src.split(`nameKunci: 'observabilitas.${nama}'`).length - 1).toBe(2);
     }
   });
 });
@@ -310,8 +310,8 @@ describe('B-1131: "Salin Snippet" menjadi "Salin Cuplikan"', () => {
     const src = baca('components/dashboard/QuickStartGuide.tsx');
     expect(src).not.toContain('Salin Snippet');
     expect(src).not.toContain('Snippet resep disalin');
-    expect(src).toContain('Salin Cuplikan');
-    expect(src).toContain('Cuplikan resep disalin.');
+    expect(src).toContain("t('dasbor.panduanSalinCuplikan')");
+    expect(src).toContain("t('dasbor.panduanCuplikanResepDisalin')");
   });
 
   it('penjaga: pengenal kode snippet dipertahankan (bukan teks tampil)', () => {

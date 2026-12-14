@@ -75,16 +75,16 @@ describe('Sapuan B-1807–B-1820', () => {
   });
 
   it('B-1817: tombol uji latensi Observability bernama "Uji Latensi", tegas berbeda dari "Uji Langsung Gateway"', () => {
-    expect(observability).toContain("'Uji Latensi'");
-    expect(observability).toContain('aria-label="Uji latensi gateway"');
+    expect(observability).toContain("t('observabilitas.ujiLatensi')");
+    expect(observability).toContain("aria-label={t('observabilitas.ujiLatensiAria')}");
   });
 
   it('B-1818: tombol aksi header Observability berukuran md (38px desktop)', () => {
     // Ronde 1 Neon PR #70: pengunci awal hanya memeriksa aria-label
     // (duplikat B-1817) dan tidak membuktikan size — kini regex
     // mengunci size="md" tepat sebelum aria-label tiap tombol.
-    expect(observability).toMatch(/size="md"[\s\S]{0,300}aria-label="Segarkan data observabilitas"/);
-    expect(observability).toMatch(/size="md"[\s\S]{0,300}aria-label="Uji latensi gateway"/);
+    expect(observability).toMatch(/size="md"[\s\S]{0,300}aria-label=\{t\('observabilitas\.segarkanAria'\)\}/);
+    expect(observability).toMatch(/size="md"[\s\S]{0,300}aria-label=\{t\('observabilitas\.ujiLatensiAria'\)\}/);
     expect(observability).not.toContain('aria-label="Uji latensi langsung gateway"');
   });
 

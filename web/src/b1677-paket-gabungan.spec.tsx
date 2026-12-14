@@ -103,7 +103,7 @@ describe('B-1677/B-1670: sapuan kosakata terkunci', () => {
     expect(baca('pages/Providers.tsx')).toContain('Katalog Preset Penyedia');
     expect(baca('components/requests/RequestFilterBar.tsx')).toContain('Semua Penyedia');
     expect(baca('components/routing/RuleCard.tsx')).toContain('Semua Penyedia (Bawaan)');
-    expect(baca('pages/Observability.tsx')).toContain('(Tanpa Penyedia)');
+    expect(baca('pages/Observability.tsx')).toContain("'observabilitas.tanpaPenyedia'");
     expect(baca('components/routing/CircuitBreakersPanel.tsx')).toContain('Seluruh Sirkuit Penyedia Normal');
     expect(baca('components/routing/CircuitBreakersPanel.tsx')).toContain('Penyedia Dipantau');
     const label = baca('lib/labelStatus.ts');
@@ -119,8 +119,8 @@ describe('B-1677/B-1670: sapuan kosakata terkunci', () => {
     expect(baca('pages/Requests.tsx')).toContain('Pemantauan Berkala Aktif');
     expect(baca('components/cli/CLIEnvBanner.tsx')).toContain('berkas konfigurasi');
     expect(baca('components/cli/CLIEnvBanner.tsx')).toContain('URL Gateway:');
-    expect(baca('components/dashboard/QuickStartGuide.tsx')).toContain('Endpoint OpenAI:');
-    expect(baca('components/dashboard/QuickStartGuide.tsx')).toContain('Endpoint Anthropic:');
+    expect(baca('components/dashboard/QuickStartGuide.tsx')).toContain("t('dasbor.panduanEndpointOpenAi')");
+    expect(baca('components/dashboard/QuickStartGuide.tsx')).toContain("t('dasbor.panduanEndpointAnthropic')");
     expect(baca('components/settings/AdvancedSettingsTab.tsx')).toContain('penanda fitur dan batas waktu');
   });
 });
@@ -164,7 +164,7 @@ describe('B-1677 putaran 2: sisa kosakata satu keluarga diselaraskan (tinjauan N
     // diselaraskan 30px → 38px mengikuti min-h desktop 38px (B-1800);
     // lantai sentuh ponsel 44px tidak berubah.
     expect(baca('pages/Client.tsx')).toContain('min-w-[44px] sm:min-w-[38px]');
-    expect(baca('components/observability/SystemHealthSection.tsx')).toContain('aria-label="Muat ulang data kesehatan sistem" className="min-w-[44px] sm:min-w-0"');
+    expect(baca('components/observability/SystemHealthSection.tsx')).toContain('aria-label={t(\'observabilitas.muatUlangKesehatan\')} className="min-w-[44px] sm:min-w-0"');
     expect(baca('pages/Observability.tsx')).toContain('min-h-[44px] sm:min-h-[30px] min-w-[44px] sm:min-w-0');
     // B-1757 (6 Des 2026): tab rincian diselaraskan ke lantai tab
     // permukaan padat desktop 30px, sama dengan tab metrik — string

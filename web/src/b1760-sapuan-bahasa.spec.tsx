@@ -18,12 +18,12 @@ const hitung = (s: string, pola: string) => s.split(pola).length - 1;
 describe('Sapuan bahasa (sumber)', () => {
   it('B-1760: label diagnostik "Runtime Go", bukan "Go Runtime"', () => {
     const s = baca('pages/Observability.tsx');
-    expect(s).toContain('>Runtime Go<');
+    expect(s).toContain("{t('observabilitas.runtimeGo')}");
     expect(s).not.toContain('>Go Runtime<');
     // Dua butir lain temuan yang sama GUGUR oleh kunci korpus
     // PR #40 — keduanya wajib tetap ada persis seperti ini.
-    expect(s).toContain('>Goroutines<');
-    expect(s).toContain('PostgreSQL Pool');
+    expect(s).toContain("{t('dasbor.goroutines')}");
+    expect(s).toContain("t('observabilitas.postgresqlPool')");
   });
 
   it('B-1761c: teks bantuan kunci API memakai "awalan" dan "hash"', () => {

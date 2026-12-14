@@ -19,6 +19,7 @@ import { Modal } from '../common/Modal';
 import { Button } from '../common/Button';
 import { copyTextToClipboard } from '../../utils/clipboard';
 import { useToast } from '../../context/ToastContext';
+import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 
 export interface QuickStartGuideProps {
   onNavigate: (path: string) => void;
@@ -39,12 +40,14 @@ type CodeTab = 'curl' | 'python' | 'typescript' | 'shell';
 // pengguna sendiri, bukan ke gateway-nya.
 const buatCuplikan = (
   asal: string,
+  kunciPlaceholder: string,
+  labelShell: string,
 ): Record<CodeTab, { label: string; language: string; code: string }> => ({
   curl: {
     label: 'cURL',
     language: 'bash',
     code: `curl ${asal}/v1/chat/completions \\
-  -H "Authorization: Bearer <KUNCI_API_ROUTEX_ANDA>" \\
+  -H "Authorization: Bearer ${kunciPlaceholder}" \\
   -H "Content-Type: application/json" \\
   -d '{
     "model": "gpt-4o",
@@ -58,7 +61,7 @@ const buatCuplikan = (
 
 client = OpenAI(
     base_url="${asal}/v1",
-    api_key="<KUNCI_API_ROUTEX_ANDA>"
+    api_key="${kunciPlaceholder}"
 )
 
 response = client.chat.completions.create(
@@ -74,7 +77,7 @@ print(response.choices[0].message.content)`,
 
 const client = new OpenAI({
   baseURL: '${asal}/v1',
-  apiKey: '<KUNCI_API_ROUTEX_ANDA>',
+  apiKey: '${kunciPlaceholder}',
 });
 
 const response = await client.chat.completions.create({
@@ -84,12 +87,12 @@ const response = await client.chat.completions.create({
 console.log(response.choices[0].message.content);`,
   },
   shell: {
-    label: 'Variabel Shell',
+    label: labelShell,
     language: 'bash',
     code: `export OPENAI_BASE_URL="${asal}/v1"
 export ANTHROPIC_BASE_URL="${asal}"
-export OPENAI_API_KEY="<KUNCI_API_ROUTEX_ANDA>"
-export ANTHROPIC_API_KEY="<KUNCI_API_ROUTEX_ANDA>"`,
+export OPENAI_API_KEY="${kunciPlaceholder}"
+export ANTHROPIC_API_KEY="${kunciPlaceholder}"`,
   },
 });
 
@@ -100,9 +103,11 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
   onToggleCollapse,
 }) => {
   const { toast } = useToast();
+  const { t } = useBahasa();
   // B-1657: origin aktif tempat dasbor disajikan.
   const asal = window.location.origin;
-  const CODE_SNIPPETS = buatCuplikan(asal);
+  const kunciPlaceholder = t('dasbor.panduanKunciPlaceholder');
+  const CODE_SNIPPETS = buatCuplikan(asal, kunciPlaceholder, t('dasbor.panduanVariabelShell'));
   const [activeCodeTab, setActiveCodeTab] = useState<CodeTab>('curl');
   const [codeCopied, setCodeCopied] = useState(false);
   const codeCopyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -129,12 +134,12 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
     try {
       await copyTextToClipboard(text);
       setCodeCopied(true);
-      toast.success('Cuplikan kode disalin.', 'Disalin');
+      toast.success(t('dasbor.panduanCuplikanKodeDisalin'), t('dasbor.panduanDisalinJudul'));
       if (codeCopyTimerRef.current) clearTimeout(codeCopyTimerRef.current);
       codeCopyTimerRef.current = setTimeout(() => setCodeCopied(false), 2000);
     } catch (err: unknown) {
       toast.error(
-        'Gagal menyalin: ' + (err instanceof Error ? err.message : String(err)),
+        t('umum.gagalMenyalin', { pesan: err instanceof Error ? err.message : String(err) }),
       );
     }
   };
@@ -143,12 +148,12 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
     try {
       await copyTextToClipboard(text);
       setRecipeCopied(true);
-      toast.success('Cuplikan resep disalin.', 'Disalin');
+      toast.success(t('dasbor.panduanCuplikanResepDisalin'), t('dasbor.panduanDisalinJudul'));
       if (recipeCopyTimerRef.current) clearTimeout(recipeCopyTimerRef.current);
       recipeCopyTimerRef.current = setTimeout(() => setRecipeCopied(false), 2000);
     } catch (err: unknown) {
       toast.error(
-        'Gagal menyalin: ' + (err instanceof Error ? err.message : String(err)),
+        t('umum.gagalMenyalin', { pesan: err instanceof Error ? err.message : String(err) }),
       );
     }
   };
@@ -167,27 +172,27 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
       <div className="min-h-[48px] sm:min-h-0 sm:h-10 px-3 sm:px-5 bg-bg-surface-1/40 border border-border/80 rounded-card flex items-center justify-between gap-2 sm:gap-4 text-xs transition-colors shadow-sm">
         <div className="flex items-center gap-2 truncate">
           <Sparkles className="w-3.5 h-3.5 text-text-secondary shrink-0" aria-hidden="true" />
-          <span className="text-text-primary font-medium truncate" title="Panduan Cepat Memulai Route-X">
-            Panduan Cepat Memulai Route-X
+          <span className="text-text-primary font-medium truncate" title={t('dasbor.panduanJudul')}>
+            {t('dasbor.panduanJudul')}
           </span>
         </div>
         <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={toggleCollapse}
-            aria-label="Buka Panduan"
+            aria-label={t('dasbor.panduanBuka')}
             aria-expanded={false}
             className="inline-flex items-center gap-1 px-2.5 py-1 min-h-[44px] sm:min-h-[28px] text-xs text-text-secondary hover:text-white bg-bg-surface-1 hover:bg-bg-surface-2 border border-border rounded-md transition-colors cursor-pointer"
           >
-            <span>Buka Panduan</span>
+            <span>{t('dasbor.panduanBuka')}</span>
             <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
           <button
             type="button"
             onClick={dismissOnboarding}
-            aria-label="tutup panduan"
+            aria-label={t('dasbor.panduanTutupAria')}
             className="text-text-muted hover:text-white p-1 rounded-md hover:bg-bg-surface-2 transition-colors cursor-pointer min-w-[44px] min-h-[44px] sm:min-w-[28px] sm:min-h-[28px] inline-flex items-center justify-center"
-            title="Tutup panduan secara permanen"
+            title={t('dasbor.panduanTutupPermanen')}
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -205,27 +210,27 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
               <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
             </div>
             <h3 className="text-sm font-medium text-text-primary tracking-tight">
-              Panduan Cepat Memulai Route-X
+              {t('dasbor.panduanJudul')}
             </h3>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={toggleCollapse}
-              aria-label="Ciutkan Panduan"
+              aria-label={t('dasbor.panduanCiutkan')}
               aria-expanded={true}
               className="inline-flex items-center gap-1 px-2 py-1 min-h-[44px] sm:min-h-[28px] whitespace-nowrap text-xs text-text-secondary hover:text-white rounded-md hover:bg-bg-surface-2 transition-colors cursor-pointer"
-              title="Ciutkan panduan untuk mengosongkan ruang layar"
+              title={t('dasbor.panduanCiutkanTitle')}
             >
-              <span>Ciutkan Panduan</span>
+              <span>{t('dasbor.panduanCiutkan')}</span>
               <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
             <button
               type="button"
               onClick={dismissOnboarding}
-              aria-label="tutup panduan"
+              aria-label={t('dasbor.panduanTutupAria')}
               className="text-text-muted hover:text-white p-1 rounded-md hover:bg-bg-surface-2 transition-colors cursor-pointer min-w-[44px] min-h-[44px] sm:min-w-[28px] sm:min-h-[28px] inline-flex items-center justify-center"
-              title="Tutup panduan secara permanen"
+              title={t('dasbor.panduanTutupPermanen')}
             >
               <X className="w-4 h-4" aria-hidden="true" />
             </button>
@@ -249,15 +254,15 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
           >
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-bg-surface-2 text-text-secondary border border-border-hover/60 font-medium">
-                Langkah 1
+                {t('dasbor.panduanLangkah', { nomor: 1 })}
               </span>
               <Server className="w-3.5 h-3.5 text-text-muted group-hover:text-text-secondary transition-colors" aria-hidden="true" />
             </div>
             <h4 className="text-xs font-medium text-text-primary group-hover:text-white transition-colors">
-              Tambah Penyedia Upstream
+              {t('dasbor.panduanLangkah1Judul')}
             </h4>
             <p className="text-[11px] text-text-secondary leading-relaxed">
-              Daftarkan OpenAI, Anthropic, Gemini, Groq, atau Ollama dengan Kunci API Anda.
+              {t('dasbor.panduanLangkah1Isi')}
             </p>
           </div>
 
@@ -278,15 +283,15 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
           >
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-bg-surface-2 text-text-secondary border border-border-hover/60 font-medium">
-                Langkah 2
+                {t('dasbor.panduanLangkah', { nomor: 2 })}
               </span>
               <KeyRound className="w-3.5 h-3.5 text-text-muted group-hover:text-text-secondary transition-colors" aria-hidden="true" />
             </div>
             <h4 className="text-xs font-medium text-text-primary group-hover:text-white transition-colors">
-              Terbitkan Kunci API Klien
+              {t('dasbor.panduanLangkah2Judul')}
             </h4>
             <p className="text-[11px] text-text-secondary leading-relaxed">
-              Buat Bearer token aman untuk mengautentikasi aplikasi, skrip, dan CLI Anda.
+              {t('dasbor.panduanLangkah2Isi')}
             </p>
           </div>
 
@@ -305,15 +310,15 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
           >
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-bg-surface-2 text-text-secondary border border-border-hover/60 font-medium">
-                Langkah 3
+                {t('dasbor.panduanLangkah', { nomor: 3 })}
               </span>
               <Terminal className="w-3.5 h-3.5 text-text-muted group-hover:text-text-secondary transition-colors" aria-hidden="true" />
             </div>
             <h4 className="text-xs font-medium text-text-primary group-hover:text-white transition-colors">
-              Sambungkan Editor atau CLI
+              {t('dasbor.panduanLangkah3Judul')}
             </h4>
             <p className="text-[11px] text-text-secondary leading-relaxed">
-              Integrasikan Claude Code, OpenCode, Cline, Codex, atau Aider dalam 1-klik.
+              {t('dasbor.panduanLangkah3Isi')}
             </p>
           </div>
         </div>
@@ -324,7 +329,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
             <div className="flex items-center gap-2">
               <Code2 className="w-3.5 h-3.5 text-text-secondary" aria-hidden="true" />
               <span className="text-xs font-medium text-text-primary">
-                Tab Kode Instan (Uji Konektivitas Gateway)
+                {t('dasbor.panduanTabKodeJudul')}
               </span>
             </div>
 
@@ -333,7 +338,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
                 petunjuk apa pun bahwa baris ini bisa digeser
                 (scrollbar disembunyikan). */}
             <div className="relative">
-              <div role="tablist" aria-label="Contoh kode integrasi" className="flex items-center gap-2 overflow-x-auto p-0.5 rounded-md bg-bg-surface-2/50 border border-border/60 scrollbar-none">
+              <div role="tablist" aria-label={t('dasbor.panduanContohKodeAria')} className="flex items-center gap-2 overflow-x-auto p-0.5 rounded-md bg-bg-surface-2/50 border border-border/60 scrollbar-none">
                 {(Object.keys(CODE_SNIPPETS) as CodeTab[]).map((tab) => (
                   <button
                     key={tab}
@@ -359,7 +364,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
 
           <div role="tabpanel" id="quickstart-tabpanel" aria-labelledby={`quickstart-tab-${activeCodeTab}`} className="relative rounded-md bg-bg-base border border-border overflow-hidden font-mono text-xs">
             <div className="flex items-center justify-between px-3 py-1.5 border-b border-border bg-bg-surface-1/60 text-[11px] text-text-secondary">
-              <span>Integrasi {CODE_SNIPPETS[activeCodeTab].label}</span>
+              <span>{t('dasbor.panduanIntegrasiLabel', { label: CODE_SNIPPETS[activeCodeTab].label })}</span>
               <button
                 type="button"
                 onClick={() => handleCopyCodeSnippet(CODE_SNIPPETS[activeCodeTab].code)}
@@ -368,12 +373,12 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
                 {codeCopied ? (
                   <>
                     <Check className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
-                    <span className="text-emerald-400">Tersalin!</span>
+                    <span className="text-emerald-400">{t('dasbor.panduanTersalin')}</span>
                   </>
                 ) : (
                   <>
                     <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Salin Kode</span>
+                    <span>{t('dasbor.panduanSalinKode')}</span>
                   </>
                 )}
               </button>
@@ -389,7 +394,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
           <div className="flex items-center justify-between mb-3">
             <span className="text-xs font-medium text-text-secondary tracking-wide flex items-center gap-1.5 font-mono">
               <Sparkles className="w-3.5 h-3.5 text-text-muted" aria-hidden="true" />
-              Resep Cepat 1-Klik (Siap Pakai untuk Pemula)
+              {t('dasbor.panduanResepJudul')}
             </span>
           </div>
 
@@ -402,14 +407,14 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
               <div className="flex items-center justify-between mb-1">
                 <span className="text-xs font-medium text-text-primary group-hover:text-white transition-colors inline-flex items-center gap-1.5">
                   <Wrench className="w-3.5 h-3.5 text-text-muted" aria-hidden="true" />
-                  Asisten Kode
+                  {t('dasbor.panduanAsistenKode')}
                 </span>
                 <span className="text-[11px] px-1.5 py-0.5 rounded bg-bg-surface-2 text-text-secondary border border-border-hover/60 font-mono">
                   Claude / Codex
                 </span>
               </div>
               <p className="text-[11px] text-text-secondary leading-relaxed">
-                Panduan konfigurasi instan untuk menghubungkan Claude Code, Cline, atau Codex.
+                {t('dasbor.panduanAsistenKodeIsi')}
               </p>
             </button>
 
@@ -421,14 +426,14 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
               <div className="flex items-center justify-between mb-1">
                 <span className="text-xs font-medium text-text-primary group-hover:text-white transition-colors inline-flex items-center gap-1.5">
                   <Coins className="w-3.5 h-3.5 text-text-muted" aria-hidden="true" />
-                  Hemat Biaya 90%
+                  {t('dasbor.panduanHematBiaya')}
                 </span>
                 <span className="text-[11px] px-1.5 py-0.5 rounded bg-bg-surface-2 text-text-secondary border border-border-hover/60 font-mono">
                   DeepSeek / Groq
                 </span>
               </div>
               <p className="text-[11px] text-text-secondary leading-relaxed">
-                Alihkan prompt harian ke model hemat dengan cadangan cerdas ke model unggulan.
+                {t('dasbor.panduanHematBiayaIsi')}
               </p>
             </button>
 
@@ -440,14 +445,14 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
               <div className="flex items-center justify-between mb-1">
                 <span className="text-xs font-medium text-text-primary group-hover:text-white transition-colors inline-flex items-center gap-1.5">
                   <ShieldCheck className="w-3.5 h-3.5 text-text-muted" aria-hidden="true" />
-                  Anti-Gangguan
+                  {t('dasbor.panduanAntiGangguan')}
                 </span>
                 <span className="text-[11px] px-1.5 py-0.5 rounded bg-bg-surface-2 text-text-secondary border border-border-hover/60 font-mono">
-                  Failover Otomatis
+                  {t('dasbor.panduanFailoverOtomatis')}
                 </span>
               </div>
               <p className="text-[11px] text-text-secondary leading-relaxed">
-                Kombinasi multi-upstream: jika OpenAI sibuk/galat, otomatis beralih ke Claude/Gemini.
+                {t('dasbor.panduanAntiGangguanIsi')}
               </p>
             </button>
           </div>
@@ -460,16 +465,16 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
         onClose={() => setSelectedRecipe(null)}
         title={
           selectedRecipe === 'coding'
-            ? 'Resep: Hubungkan Asisten Kode (Claude Code / Cline / Codex)'
+            ? t('dasbor.panduanResepCodingJudul')
             : selectedRecipe === 'budget'
-            ? 'Resep: Hemat Biaya Inferensi Hingga 90%'
-            : 'Resep: Anti-Gangguan dengan Failover Otomatis Multi-Penyedia'
+            ? t('dasbor.panduanResepBudgetJudul')
+            : t('dasbor.panduanResepUptimeJudul')
         }
         maxWidth="2xl"
         footer={
           <div className="flex items-center justify-between w-full">
             <Button variant="ghost" size="sm" onClick={() => setSelectedRecipe(null)}>
-              Tutup
+              {t('umum.tutup')}
             </Button>
             <Button
               variant="primary"
@@ -482,7 +487,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
               }}
               icon={<ChevronRight className="w-4 h-4" aria-hidden="true" />}
             >
-              {selectedRecipe === 'coding' ? 'Buka Pengaturan CLI Lengkap' : 'Atur Perutean & Failover'}
+              {selectedRecipe === 'coding' ? t('dasbor.panduanBukaPengaturanCli') : t('dasbor.panduanAturPerutean')}
             </Button>
           </div>
         }
@@ -491,20 +496,20 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
           {selectedRecipe === 'coding' && (
             <>
               <div className="p-3 rounded-lg bg-bg-surface-1 border border-border text-text-secondary leading-relaxed">
-                Route-X mendukung <strong>Dua-Protokol</strong> bawaan: OpenAI API (
-                <code className="font-mono text-text-primary">/v1/chat/completions</code>) dan Anthropic Claude (
-                <code className="font-mono text-text-primary">/v1/messages</code>) secara bersamaan!
+                {t('dasbor.panduanDuaProtokolAwal')}<strong>{t('dasbor.panduanDuaProtokol')}</strong>{t('dasbor.panduanDuaProtokolTengah')}
+                <code className="font-mono text-text-primary">/v1/chat/completions</code>{t('dasbor.panduanDuaProtokolTengah2')}
+                <code className="font-mono text-text-primary">/v1/messages</code>{t('dasbor.panduanDuaProtokolAkhir')}
               </div>
 
               <div className="space-y-2">
-                <h3 className="font-medium text-text-primary">1. Parameter Sambungan Gateway</h3>
+                <h3 className="font-medium text-text-primary">{t('dasbor.panduanParameterSambungan')}</h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 font-mono text-[11px]">
                   <div className="p-2.5 rounded-md bg-bg-surface-1 border border-border">
-                    <span className="text-text-muted block text-[11px]">Endpoint OpenAI:</span>
+                    <span className="text-text-muted block text-[11px]">{t('dasbor.panduanEndpointOpenAi')}</span>
                     <span className="text-text-primary">{asal}/v1</span>
                   </div>
                   <div className="p-2.5 rounded-md bg-bg-surface-1 border border-border">
-                    <span className="text-text-muted block text-[11px]">Endpoint Anthropic:</span>
+                    <span className="text-text-muted block text-[11px]">{t('dasbor.panduanEndpointAnthropic')}</span>
                     <span className="text-text-primary">{asal}</span>
                   </div>
                 </div>
@@ -512,12 +517,12 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
 
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <h3 className="font-medium text-text-primary">2. Ekspor Variabel Shell Seketika</h3>
+                  <h3 className="font-medium text-text-primary">{t('dasbor.panduanEksporShell')}</h3>
                   <button
                     type="button"
                     onClick={() =>
                       handleCopyRecipeText(
-                        `export OPENAI_BASE_URL="${asal}/v1"\nexport ANTHROPIC_BASE_URL="${asal}"\nexport OPENAI_API_KEY="<KUNCI_API_ROUTEX_ANDA>"\nexport ANTHROPIC_API_KEY="<KUNCI_API_ROUTEX_ANDA>"`
+                        `export OPENAI_BASE_URL="${asal}/v1"\nexport ANTHROPIC_BASE_URL="${asal}"\nexport OPENAI_API_KEY="${kunciPlaceholder}"\nexport ANTHROPIC_API_KEY="${kunciPlaceholder}"`
                       )
                     }
                     className="inline-flex items-center gap-1 min-h-[28px] px-2 py-0.5 rounded hover:bg-bg-surface-2 text-[11px] text-text-secondary hover:text-white font-mono cursor-pointer"
@@ -527,14 +532,14 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
                     ) : (
                       <Copy className="w-3 h-3" aria-hidden="true" />
                     )}
-                    <span>{recipeCopied ? 'Tersalin!' : 'Salin Cuplikan'}</span>
+                    <span>{recipeCopied ? t('dasbor.panduanTersalin') : t('dasbor.panduanSalinCuplikan')}</span>
                   </button>
                 </div>
                 <pre className="p-3 rounded-md bg-bg-surface-1 border border-border font-mono text-[11px] text-text-secondary overflow-x-auto leading-relaxed">
 {`export OPENAI_BASE_URL="${asal}/v1"
 export ANTHROPIC_BASE_URL="${asal}"
-export OPENAI_API_KEY="<KUNCI_API_ROUTEX_ANDA>"
-export ANTHROPIC_API_KEY="<KUNCI_API_ROUTEX_ANDA>"`}
+export OPENAI_API_KEY="${kunciPlaceholder}"
+export ANTHROPIC_API_KEY="${kunciPlaceholder}"`}
                 </pre>
               </div>
             </>
@@ -543,21 +548,20 @@ export ANTHROPIC_API_KEY="<KUNCI_API_ROUTEX_ANDA>"`}
           {selectedRecipe === 'budget' && (
             <>
               <div className="p-3 rounded-lg bg-bg-surface-1 border border-border text-text-secondary leading-relaxed">
-                Hemat anggaran token hingga <strong>90%</strong> dengan mengarahkan percakapan rutin ke model
-                ultra-hemat (DeepSeek V3 / Groq LLaMA 3.3) dan hanya beralih ke model unggulan saat diperlukan.
+                {t('dasbor.panduanHematIsiAwal')}<strong>90%</strong>{t('dasbor.panduanHematIsiAkhir')}
               </div>
 
               <div className="space-y-2">
-                <h3 className="font-medium text-text-primary">Langkah Mudah Penerapan:</h3>
+                <h3 className="font-medium text-text-primary">{t('dasbor.panduanLangkahPenerapan')}</h3>
                 <ol className="list-decimal list-inside space-y-1.5 text-text-secondary">
                   <li>
-                    Buka menu <strong className="text-text-primary">Penyedia</strong> dan tambahkan Kunci API DeepSeek atau Groq.
+                    {t('dasbor.panduanBudgetLangkah1Awal')}<strong className="text-text-primary">{t('dasbor.panduanMenuPenyedia')}</strong>{t('dasbor.panduanBudgetLangkah1Akhir')}
                   </li>
                   <li>
-                    Buka menu <strong className="text-text-primary">Perutean &amp; Failover</strong>, pilih mode Failover &amp; Kaskade Combo.
+                    {t('dasbor.panduanMenuPeruteanAwal')}<strong className="text-text-primary">{t('dasbor.panduanMenuPerutean')}</strong>{t('dasbor.panduanMenuPeruteanAkhir')}
                   </li>
                   <li>
-                    Setel Tier 1 ke DeepSeek V3, dan Tier 2 ke Claude 3.5 Sonnet / GPT-4o.
+                    {t('dasbor.panduanBudgetLangkah3')}
                   </li>
                 </ol>
               </div>
@@ -567,20 +571,20 @@ export ANTHROPIC_API_KEY="<KUNCI_API_ROUTEX_ANDA>"`}
           {selectedRecipe === 'uptime' && (
             <>
               <div className="p-3 rounded-lg bg-bg-surface-1 border border-border text-text-secondary leading-relaxed">
-                Jaminan keandalan tinggi: Jika OpenAI mengalami lonjakan galat atau batas kuota, Route-X otomatis mengalihkan permintaan ke Anthropic atau Google dalam &lt; 200 ms.
+                {t('dasbor.panduanUptimeIsi')}
               </div>
 
               <div className="space-y-2">
-                <h3 className="font-medium text-text-primary">Langkah Pengaktifan:</h3>
+                <h3 className="font-medium text-text-primary">{t('dasbor.panduanLangkahPengaktifan')}</h3>
                 <ol className="list-decimal list-inside space-y-1.5 text-text-secondary">
                   <li>
-                    Pastikan minimal 2 penyedia upstream terhubung.
+                    {t('dasbor.panduanUptimeLangkah1')}
                   </li>
                   <li>
-                    Buka menu <strong className="text-text-primary">Perutean &amp; Failover</strong>, pilih mode Failover &amp; Kaskade Combo.
+                    {t('dasbor.panduanMenuPeruteanAwal')}<strong className="text-text-primary">{t('dasbor.panduanMenuPerutean')}</strong>{t('dasbor.panduanMenuPeruteanAkhir')}
                   </li>
                   <li>
-                    Centang kedua penyedia untuk mengaktifkan pemulihan otomatis.
+                    {t('dasbor.panduanUptimeLangkah3')}
                   </li>
                 </ol>
               </div>

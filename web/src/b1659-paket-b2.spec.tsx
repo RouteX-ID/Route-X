@@ -65,16 +65,16 @@ describe('B-1663: label bernama tak lagi 10px', () => {
 describe('B-1662-lanjutan: bahasa Dasbor', () => {
   it('kepala blok kode "Integrasi …", resep "Asisten Kode"', () => {
     const s = baca('components/dashboard/QuickStartGuide.tsx');
-    expect(s).toContain('Integrasi {CODE_SNIPPETS[activeCodeTab].label}');
+    expect(s).toContain("t('dasbor.panduanIntegrasiLabel'");
     expect(s).not.toContain('} Integration');
-    expect(s).toContain('Asisten Kode');
+    expect(s).toContain("t('dasbor.panduanAsistenKode')");
     expect(s).not.toContain('Coding Asisten');
     expect(s).not.toContain('Coding Assistant');
   });
 
   it('tombol hero "Riwayat Permintaan" (bukan "Permintaan" polos)', () => {
     const s = baca('components/dashboard/DashboardHero.tsx');
-    expect(s).toContain('Riwayat Permintaan');
+    expect(s).toContain("t('dasbor.riwayatPermintaan')");
   });
 });
 

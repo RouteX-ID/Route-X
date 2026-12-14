@@ -3,6 +3,7 @@ import { RefreshCw, ArrowUpRight, Terminal, Shield, Zap, Sparkles } from 'lucide
 import { Button } from '../common/Button';
 import type { SystemOverview } from '../../types';
 import { formatUptime } from './utils';
+import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 
 export interface DashboardHeroProps {
   loadError: string | null;
@@ -42,6 +43,7 @@ export const DashboardHero: React.FC<DashboardHeroProps> = ({
   onNavigate,
   onShowGuide,
 }) => {
+  const { t } = useBahasa();
   // B-346: klaim "Beroperasi" digerbangi keberadaan overview —
   // sumber status gateway itu sendiri. Muatan parsial yang
   // menggagalkan overview (tetapi bukan ringkasan) dulu tetap
@@ -50,13 +52,13 @@ export const DashboardHero: React.FC<DashboardHeroProps> = ({
   const statusTidakDiketahui = !loadError && !isLoading && overview === null;
   const labelStatus = loadError
     ? loadErrorIzin
-      ? 'Akses Ditolak'
-      : 'Gateway Tidak Tersedia'
+      ? t('umum.aksesDitolak')
+      : t('umum.gatewayTidakTersedia')
     : isLoading
-      ? 'Memuat Status…'
+      ? t('dasbor.memuatStatus')
       : statusTidakDiketahui
-        ? 'Status Tidak Diketahui'
-        : 'Beroperasi';
+        ? t('dasbor.statusTidakDiketahui')
+        : t('dasbor.beroperasi');
   return (
     <div className="border-b border-border/60 pb-4">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4">
@@ -105,7 +107,7 @@ export const DashboardHero: React.FC<DashboardHeroProps> = ({
           </div>
 
           <h2 className="text-xs sm:text-sm font-medium text-text-secondary tracking-tight shrink-0">
-            Kontrol Gateway Route-X
+            {t('dasbor.kontrolGateway')}
           </h2>
 
           <span className="hidden sm:inline text-text-muted" aria-hidden="true">·</span>
@@ -123,7 +125,7 @@ export const DashboardHero: React.FC<DashboardHeroProps> = ({
                     sumber provider selesai TANPA isLoading dan
                     tanpa loadError, tetapi hitungannya tetap belum
                     terukur. */}
-                <span className="text-text-primary font-medium">{providersTerukur ? `${healthyProvidersCount}/${totalProvidersCount}` : '—'}</span> upstream sehat
+                <span className="text-text-primary font-medium">{providersTerukur ? `${healthyProvidersCount}/${totalProvidersCount}` : '—'}</span>{t('dasbor.upstreamSehatAkhir')}
               </span>
             </span>
 
@@ -134,7 +136,7 @@ export const DashboardHero: React.FC<DashboardHeroProps> = ({
               <span>
                 {/* B-346: in-flight dari overview; tanpa overview
                     angkanya belum terukur ("—"), bukan 0 karangan. */}
-                <span className="text-text-primary font-medium">{overview ? overview.in_flight_requests : '—'}</span> berjalan
+                <span className="text-text-primary font-medium">{overview ? overview.in_flight_requests : '—'}</span>{t('dasbor.berjalanAkhir')}
               </span>
             </span>
 
@@ -142,7 +144,7 @@ export const DashboardHero: React.FC<DashboardHeroProps> = ({
               <>
                 <span className="text-text-muted" aria-hidden="true">·</span>
                 <span>
-                  waktu aktif <span className="text-text-primary font-medium">{formatUptime(overview.uptime_seconds)}</span>
+                  {t('dasbor.waktuAktifAwal')}<span className="text-text-primary font-medium">{formatUptime(overview.uptime_seconds)}</span>
                 </span>
               </>
             )}
@@ -155,10 +157,10 @@ export const DashboardHero: React.FC<DashboardHeroProps> = ({
             type="button"
             onClick={() => onNavigate('/cli-integrations')}
             className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-bg-surface-1 hover:bg-bg-surface-2 text-xs text-text-secondary hover:text-white transition-colors font-mono cursor-pointer border border-border hover:border-border-hover"
-            aria-label="Buka Integrasi CLI"
+            aria-label={t('dasbor.bukaIntegrasiCli')}
           >
             <Terminal className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Integrasi CLI</span>
+            <span>{t('dasbor.integrasiCli')}</span>
           </button>
 
           <Button
@@ -172,9 +174,9 @@ export const DashboardHero: React.FC<DashboardHeroProps> = ({
                 aria-hidden="true"
               />
             }
-            aria-label="Segarkan metrik dashboard"
+            aria-label={t('dasbor.segarkanMetrikAria')}
           >
-            Segarkan
+            {t('umum.segarkan')}
           </Button>
 
           {onShowGuide && (
@@ -182,10 +184,10 @@ export const DashboardHero: React.FC<DashboardHeroProps> = ({
               type="button"
               onClick={onShowGuide}
               className="flex items-center gap-1.5 px-2.5 py-1.5 min-h-[44px] sm:min-h-[32px] rounded-md bg-bg-surface-1 hover:bg-bg-surface-2 text-xs text-text-secondary hover:text-white transition-colors font-mono cursor-pointer border border-border hover:border-border-hover"
-              aria-label="Buka Panduan Cepat"
+              aria-label={t('dasbor.bukaPanduanCepat')}
             >
               <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Panduan</span>
+              <span>{t('dasbor.panduan')}</span>
             </button>
           )}
 
@@ -194,9 +196,9 @@ export const DashboardHero: React.FC<DashboardHeroProps> = ({
             size="sm"
             onClick={() => onNavigate('/requests')}
             icon={<ArrowUpRight className="w-3.5 h-3.5 text-white" aria-hidden="true" />}
-            aria-label="Buka halaman Permintaan"
+            aria-label={t('dasbor.bukaHalamanPermintaan')}
           >
-            Riwayat Permintaan
+            {t('dasbor.riwayatPermintaan')}
           </Button>
         </div>
       </div>

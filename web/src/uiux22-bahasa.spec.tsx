@@ -285,7 +285,7 @@ describe('B-1115: "request belum berharga" menjadi "permintaan belum bertarif"',
   it('frasa Inggris hilang dari strip metrik, padanan tampil', () => {
     const src = baca('components/dashboard/PerformanceMetricsRibbon.tsx');
     expect(src).not.toContain('request belum berharga');
-    expect(src).toContain('permintaan belum bertarif');
+    expect(src).toContain("'dasbor.belumBertarifLain'");
   });
 
   it('render: strip menampilkan "3 permintaan belum bertarif"', () => {
@@ -315,9 +315,9 @@ describe('B-1116: tombol metrik "Req" menjadi "Permintaan"', () => {
   it('"Req" hilang; tombol memakai "Permintaan" penuh', () => {
     const src = baca('components/dashboard/TrafficChart.tsx');
     expect(src).not.toContain("? 'Req' :");
-    expect(src).toContain("? 'Permintaan' :");
+    expect(src).toContain("? t('umum.permintaan') :");
     // Label panjang di permukaan yang sama tetap "Permintaan".
-    expect(src).toContain("requests: 'Permintaan'");
+    expect(src).toContain("requests: t('umum.permintaan')");
   });
 });
 
@@ -326,8 +326,8 @@ describe('B-1127: "uptime" + "in-flight" di strip DashboardHero', () => {
     const src = baca('components/dashboard/DashboardHero.tsx');
     expect(src).not.toContain('}</span> in-flight');
     expect(src).not.toContain('uptime <span');
-    expect(src).toContain('berjalan');
-    expect(src).toContain('waktu aktif');
+    expect(src).toContain("t('dasbor.berjalanAkhir')");
+    expect(src).toContain("t('dasbor.waktuAktifAwal')");
   });
 
   it('render: strip menampilkan jumlah berjalan + waktu aktif', () => {

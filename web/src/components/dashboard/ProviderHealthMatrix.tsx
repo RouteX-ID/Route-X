@@ -7,6 +7,8 @@ import { ProviderBrandIcon } from '../providers/ProviderIcons';
 import { labelKesehatan } from '../../lib/labelStatus';
 import { formatDesimal } from '../../lib/formatToken';
 import type { Provider } from '../../types';
+import { useBahasa } from '../../lib/bahasa/BahasaProvider';
+import { t as terjemah } from '../../lib/bahasa/inti';
 
 export interface ProviderHealthMatrixProps {
   providers: Provider[];
@@ -44,7 +46,7 @@ const getProtocolBadge = (kind: string): string => {
     case 'cohere':
       return 'Cohere Command';
     default:
-      return `${k.toUpperCase()} Protokol`;
+      return terjemah('dasbor.protokolLain', { jenis: k.toUpperCase() });
   }
 };
 
@@ -57,33 +59,34 @@ export const ProviderHealthMatrix: React.FC<ProviderHealthMatrixProps> = ({
   providersTerukur = false,
   memuat = false,
 }) => {
+  const { t } = useBahasa();
   return (
     <div className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">
       <div className="flex items-center justify-between gap-3 mb-1">
-        <h3 className="text-sm font-medium text-text-primary tracking-tight truncate" title="Status Kesehatan Penyedia Upstream">
-          Status Kesehatan Penyedia Upstream
+        <h3 className="text-sm font-medium text-text-primary tracking-tight truncate" title={t('dasbor.judulKesehatanPenyedia')}>
+          {t('dasbor.judulKesehatanPenyedia')}
         </h3>
         <Button
           variant="ghost"
           size="sm"
           onClick={() => onNavigate('/upstreams/providers')}
-          aria-label="Buka halaman kelola penyedia"
+          aria-label={t('dasbor.bukaKelolaPenyedia')}
           className="text-xs text-text-secondary hover:text-white"
         >
-          Kelola &rarr;
+          {t('dasbor.kelola')}
         </Button>
       </div>
 
       {providers.length === 0 ? (
         providersTerukur ? (
           <div className="py-8 text-center text-xs text-text-muted space-y-2">
-            <p>Belum ada penyedia upstream yang terdaftar.</p>
+            <p>{t('dasbor.belumAdaPenyedia')}</p>
             <button
               type="button"
               onClick={() => onNavigate('/upstreams/providers')}
               className="text-text-secondary hover:text-white hover:underline font-medium cursor-pointer inline-flex items-center gap-1 min-h-[44px] px-1"
             >
-              <span>Tambahkan penyedia sekarang</span>
+              <span>{t('dasbor.tambahPenyedia')}</span>
               <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
           </div>
@@ -105,7 +108,7 @@ export const ProviderHealthMatrix: React.FC<ProviderHealthMatrixProps> = ({
                 ))}
               </div>
             )}
-            <p>{memuat ? 'Memuat status penyedia…' : 'Status penyedia tidak diketahui.'}</p>
+            <p>{memuat ? t('dasbor.memuatStatusPenyedia') : t('dasbor.statusPenyediaTidakDiketahui')}</p>
           </div>
         )
       ) : (
@@ -157,12 +160,12 @@ export const ProviderHealthMatrix: React.FC<ProviderHealthMatrixProps> = ({
                 </div>
                 <span className="hidden md:inline text-[11px] font-mono text-text-muted truncate">
                   {protocolLabel} · P{p.priority} · W{p.weight} ·{' '}
-                  {p.timeout_ms ? `${formatDesimal(p.timeout_ms / 1000, p.timeout_ms % 1000 === 0 ? 0 : 1)} dtk` : '30 dtk'}
+                  {p.timeout_ms ? t('dasbor.timeoutDetik', { detik: formatDesimal(p.timeout_ms / 1000, p.timeout_ms % 1000 === 0 ? 0 : 1) }) : t('dasbor.timeoutBawaan')}
                 </span>
                 {/* B-955: label dari helper lokalisasi atas statusKey
                     yang sudah diturunkan di atas — nilai API mentah
                     (healthy/unknown/disabled) tidak lagi tampil. */}
-                <StatusDot status={statusKey} label={statusKey === 'neutral' ? 'Belum Diuji' : labelKesehatan(statusKey)} />
+                <StatusDot status={statusKey} label={statusKey === 'neutral' ? t('umum.statusBelumDiuji') : labelKesehatan(statusKey)} />
               </div>
             );
           })}

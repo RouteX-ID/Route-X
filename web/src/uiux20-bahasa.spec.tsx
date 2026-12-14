@@ -39,8 +39,8 @@ describe('B-1075: kata status gateway "Live"/"Online" menjadi "Aktif"', () => {
   it('Observability: judul seksi "Server Live & Pool Koneksi" menjadi "Server Aktif & Pool Koneksi"', () => {
     const src = baca('pages/Observability.tsx');
     expect(src).not.toContain('Server Live & Pool Koneksi');
-    expect(src).toContain('aria-label="Server Aktif & Pool Koneksi"');
-    expect(src).toContain('>Server Aktif & Pool Koneksi</h2>');
+    expect(src).toContain("aria-label={t('observabilitas.serverPoolJudul')}");
+    expect(src).toContain("{t('observabilitas.serverPoolJudul')}</h2>");
   });
 });
 
@@ -101,15 +101,15 @@ describe('B-1079: kategori pemeriksa + lencana ringkasan SystemHealthSection', (
     expect(src).not.toContain("category: 'Persistence'");
     expect(src).not.toContain("category: 'Reliability'");
     expect(src).not.toContain("category: 'Workers'");
-    for (const kategori of ['Sistem Inti', 'Cache & Memori', 'Persistensi', 'Keandalan', 'Pekerja']) {
-      expect(src.split(`category: '${kategori}'`).length - 1).toBe(2);
+    for (const kategori of ['cekIntiKategori', 'cekCacheKategori', 'cekDbKategori', 'cekBreakerKategori', 'cekSupervisorKategori']) {
+      expect(src.split(`categoryKunci: 'observabilitas.${kategori}'`).length - 1).toBe(2);
     }
   });
 
   it('lencana "ADA SISTEM OFFLINE" menjadi "ADA SISTEM LURING"', () => {
     const src = baca('components/observability/SystemHealthSection.tsx');
     expect(src).not.toContain('ADA SISTEM OFFLINE');
-    expect(src).toContain("label: 'ADA SISTEM LURING'");
+    expect(src).toContain("label: t('observabilitas.lencanaLuring')");
   });
 
   // B-1124 (Putaran #22): keputusan berubah — kelima nama pemeriksa
@@ -128,15 +128,15 @@ describe('B-1079: kategori pemeriksa + lencana ringkasan SystemHealthSection', (
       expect(src).not.toContain(`name: '${lama}'`);
     }
     for (const nama of [
-      'Inti Gateway & Proksi HTTP',
-      'Mesin Cache Respons Redis',
-      'Basis Data & Pool PostgreSQL',
-      'Pemutus Sirkuit Upstream',
-      'Supervisor Pekerja Latar',
+      'cekIntiNama',
+      'cekCacheNama',
+      'cekDbNama',
+      'cekBreakerNama',
+      'cekSupervisorNama',
     ]) {
-      expect(src.split(`name: '${nama}'`).length - 1).toBe(2);
+      expect(src.split(`nameKunci: 'observabilitas.${nama}'`).length - 1).toBe(2);
     }
-    expect(src).toContain("label: 'SEMUA SISTEM OK'");
+    expect(src).toContain("label: t('observabilitas.lencanaSemuaOk')");
   });
 });
 

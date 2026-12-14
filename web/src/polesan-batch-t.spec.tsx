@@ -180,9 +180,9 @@ describe('T-03: emoji/glif bukan lagi ikonografi di permukaan batch ini', () => 
     expect(src).toContain('Wrench');
     expect(src).toContain('Coins');
     expect(src).toContain('ShieldCheck');
-    expect(src).toContain('Asisten Kode');
-    expect(src).toContain('Hemat Biaya 90%');
-    expect(src).toContain('Anti-Gangguan');
+    expect(src).toContain("t('dasbor.panduanAsistenKode')");
+    expect(src).toContain("t('dasbor.panduanHematBiaya')");
+    expect(src).toContain("t('dasbor.panduanAntiGangguan')");
   });
 });
 

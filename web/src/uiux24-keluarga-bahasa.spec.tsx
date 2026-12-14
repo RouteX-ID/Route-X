@@ -195,9 +195,9 @@ describe('B-1193: kata "clipboard" dibuang dari 18 situs salin (K-03)', () => {
     expect(src).not.toContain('Cuplikan kode disalin ke clipboard.');
     expect(src).not.toContain('Cuplikan resep disalin ke clipboard.');
     expect(src).not.toContain('Gagal menyalin ke clipboard: ');
-    expect(src).toContain('Cuplikan kode disalin.');
-    expect(src).toContain('Cuplikan resep disalin.');
-    expect(src).toContain('Gagal menyalin: ');
+    expect(src).toContain("t('dasbor.panduanCuplikanKodeDisalin')");
+    expect(src).toContain("t('dasbor.panduanCuplikanResepDisalin')");
+    expect(src).toContain("t('umum.gagalMenyalin'");
   });
 
   it('CloudProvisionDrawer: toast sukses + galat tanpa "clipboard"', () => {

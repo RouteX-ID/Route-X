@@ -18,10 +18,9 @@ const baca = (rel: string) => readFileSync(resolve(AKAR, rel), 'utf8');
 describe('B-1666: padanan Bahasa Indonesia', () => {
   it('ribbon KPI: berhasil/galat + Masuk/Keluar', () => {
     const s = baca('components/dashboard/PerformanceMetricsRibbon.tsx');
-    expect(s).toContain('} berhasil</span>');
-    expect(s).toContain("galat` : 'galat —'");
-    expect(s).toContain('Masuk: {formatToken');
-    expect(s).toContain('Keluar:{');
+    expect(s).toContain("t('dasbor.berhasilJumlah'");
+    expect(s).toContain("t('dasbor.galatKosong')");
+    expect(s).toContain("t('dasbor.masukKeluar'");
     expect(s).not.toContain('} ok</span>');
     expect(s).not.toContain('In: {formatToken');
   });
@@ -34,17 +33,17 @@ describe('B-1666: padanan Bahasa Indonesia', () => {
     expect(tc).toContain('{labelRentangWaktu(w)}');
     const obs = baca('pages/Observability.tsx');
     expect(obs).toContain('{labelRentangWaktu(w)}');
-    expect(obs).toContain('Belum ada data rincian untuk kategori ini.');
+    expect(obs).toContain("t('observabilitas.belumAdaRincian')");
     expect(obs).not.toContain('data breakdown untuk kategori');
   });
 
   it('istilah tunggal: CLI Hub, Circuit Breaker, backup, Spotlight, User Agent', () => {
     expect(baca('components/dashboard/DashboardHero.tsx')).toContain(
-      '<span>Integrasi CLI</span>',
+      "<span>{t('dasbor.integrasiCli')}</span>",
     );
     const shs = baca('components/observability/SystemHealthSection.tsx');
     expect(shs).not.toContain('Circuit Breaker Upstream');
-    expect(shs).toContain('Pemutus Sirkuit Upstream');
+    expect(shs).toContain("'observabilitas.cekBreakerNama'");
     expect(baca('components/settings/BackupTab.tsx')).toContain(
       "'Sistem siap dicadangkan'",
     );
@@ -62,8 +61,8 @@ describe('B-1666: padanan Bahasa Indonesia', () => {
 
   it('QSG + Client + fallback kunci', () => {
     const qsg = baca('components/dashboard/QuickStartGuide.tsx');
-    expect(qsg).toContain('Failover Otomatis');
-    expect(qsg).toContain('Asisten Kode');
+    expect(qsg).toContain("t('dasbor.panduanFailoverOtomatis')");
+    expect(qsg).toContain("t('dasbor.panduanAsistenKode')");
     expect(qsg).not.toContain('Auto Failover');
     const cl = baca('pages/Client.tsx');
     expect(cl).toContain('Paket Penyiapan');
@@ -78,7 +77,7 @@ describe('B-1669: CTA kosong Dasbor + aria-label Salin', () => {
   it('CTA tambah penyedia berlantai 44px ponsel + label Indonesia', () => {
     const s = baca('components/dashboard/ProviderHealthMatrix.tsx');
     expect(s).toContain('min-h-[44px] px-1');
-    expect(s).toContain('Tambahkan penyedia sekarang');
+    expect(s).toContain("t('dasbor.tambahPenyedia')");
     expect(s).not.toContain('Tambahkan provider sekarang');
   });
 
@@ -91,17 +90,17 @@ describe('B-1669: CTA kosong Dasbor + aria-label Salin', () => {
 
   it('tidak ada kunci rentang mentah di teks terlihat TrafficChart/Observability', () => {
     const tc = baca('components/dashboard/TrafficChart.tsx');
-    expect(tc).toContain('rentang ${labelRentangWaktu(timeWindow)}');
+    expect(tc).toContain('rentang: labelRentangWaktu(timeWindow)');
     expect(tc).not.toContain('rentang waktu ${timeWindow}');
     const obs = baca('pages/Observability.tsx');
     expect(obs).toContain('labelRentangWaktu(windowTime)');
-    expect(obs).toContain('Data rincian belum dapat dimuat.');
+    expect(obs).toContain("t('observabilitas.rincianBelumDimuat')");
     expect(obs).not.toContain('Data breakdown belum');
   });
 
   it('judul modal Failover Otomatis + paket penyiapan konsisten di Client', () => {
     expect(baca('components/dashboard/QuickStartGuide.tsx')).toContain(
-      'Resep: Anti-Gangguan dengan Failover Otomatis Multi-Penyedia',
+      "t('dasbor.panduanResepUptimeJudul')",
     );
     const cl = baca('pages/Client.tsx');
     expect(cl).not.toContain('paket setup');

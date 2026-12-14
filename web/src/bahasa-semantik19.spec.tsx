@@ -116,7 +116,7 @@ describe('B-1057: label mode/strategi Inggris polos menjadi Bahasa Indonesia', (
     {
       berkas: 'components/dashboard/SystemTelemetrySection.tsx',
       hilang: ['Direct Routing'],
-      tampil: ['Perutean Langsung'],
+      tampil: ["t('dasbor.peruteanLangsung')"],
     },
   ];
 

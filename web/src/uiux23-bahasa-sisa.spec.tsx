@@ -87,7 +87,7 @@ describe('B-1174: "Script"/"script" menjadi "Skrip"', () => {
     expect(drawer).toContain('Skrip relay streaming berhasil disebarkan ke Deno.');
     const panduan = baca('components/dashboard/QuickStartGuide.tsx');
     expect(panduan).not.toContain('mengautentikasi aplikasi, script, dan CLI Anda.');
-    expect(panduan).toContain('mengautentikasi aplikasi, skrip, dan CLI Anda.');
+    expect(baca('lib/bahasa/kamus-id.ts')).toContain('mengautentikasi aplikasi, skrip, dan CLI Anda.');
   });
 });
 
@@ -103,7 +103,7 @@ describe('B-1176: label tab "Shell Env" menjadi "Variabel Shell"', () => {
   it('label tab di sumber berbahasa Indonesia', () => {
     const src = baca('components/dashboard/QuickStartGuide.tsx');
     expect(src).not.toContain("label: 'Shell Env'");
-    expect(src).toContain("label: 'Variabel Shell'");
+    expect(src).toContain('label: labelShell');
   });
 
   it('render: tab "Variabel Shell" tampil, "Shell Env" tidak ada', () => {
@@ -195,7 +195,7 @@ describe('B-1180: "offline!" menjadi "luring!" di pesan diagnostik', () => {
   it('pesan hasil uji di sumber memakai "luring!"', () => {
     const src = baca('components/observability/SystemHealthSection.tsx');
     expect(src).not.toContain('} offline!');
-    expect(src).toContain('} luring!');
+    expect(src).toContain("t('observabilitas.toastLuring'");
   });
 });
 
@@ -211,7 +211,7 @@ describe('B-1182: satuan "cores" menjadi "inti"', () => {
   it('lencana batas CPU di sumber memakai "inti"', () => {
     const src = baca('components/dashboard/SystemTelemetrySection.tsx');
     expect(src).not.toContain('} cores`');
-    expect(src).toContain('} inti`');
+    expect(src).toContain("'dasbor.intiLain'");
   });
 
   it('render: lencana menampilkan "2,5 inti", bukan "cores"', () => {
@@ -286,7 +286,7 @@ describe('B-1187: "Tingkat error" menjadi "Tingkat galat"', () => {
   it('penanda grafik Observabilitas memakai "Tingkat galat"', () => {
     const src = baca('pages/Observability.tsx');
     expect(src).not.toContain('Tingkat error belum terukur');
-    expect(src).toContain('Tingkat galat belum terukur');
+    expect(src).toContain("t('observabilitas.tingkatGalatBelumTerukur')");
   });
 });
 

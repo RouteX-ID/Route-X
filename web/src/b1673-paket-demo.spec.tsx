@@ -14,7 +14,7 @@ describe('B-1673: keterbacaan data (pemotongan & perusakan teks)', () => {
   it('ProviderHealthMatrix: tanpa capitalize perusak satuan, satuan waktu "dtk"', () => {
     const s = baca('components/dashboard/ProviderHealthMatrix.tsx');
     expect(s).not.toContain('font-mono capitalize');
-    expect(s).toContain("} dtk`");
+    expect(s).toContain("t('dasbor.timeoutDetik'");
     expect(s).not.toContain("}s` : '30s'");
   });
 
@@ -80,7 +80,7 @@ describe('B-1673: keterbacaan data (pemotongan & perusakan teks)', () => {
     const s = baca('components/dashboard/QuickStartGuide.tsx');
     expect(s).toContain('bg-gradient-to-l from-bg-surface-2/50 to-transparent sm:hidden');
     expect(s).not.toContain('rx_live_secret_key');
-    expect(s).toContain('<KUNCI_API_ROUTEX_ANDA>');
+    expect(s).toContain("t('dasbor.panduanKunciPlaceholder')");
   });
 });
 

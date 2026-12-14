@@ -161,12 +161,12 @@ describe('sensus kanonisasi label lain (B-953, B-954, B-961, B-962)', () => {
     const src = bacaSrc('pages/Observability.tsx');
     expect(src).not.toContain('Tingkat Error');
     expect(src).not.toContain('(Error Rate)');
-    expect(src).toContain("error_rate: 'Tingkat Kesalahan'");
+    expect(src).toContain("error_rate: 'observabilitas.tingkatKesalahan'");
   });
 
   it('B-954: permukaan log permintaan memakai kanonis Permintaan', () => {
     const umpan = bacaSrc('components/dashboard/LiveRequestsFeed.tsx');
-    expect(umpan).toContain('Umpan Permintaan Langsung');
+    expect(umpan).toContain("t('dasbor.judulUmpan')");
     expect(umpan).not.toContain('Live Requests Feed');
     expect(umpan).not.toContain('Inspeksi request');
     expect(umpan).not.toContain('Jejak Audit Request');
@@ -185,7 +185,7 @@ describe('sensus kanonisasi label lain (B-953, B-954, B-961, B-962)', () => {
   });
 
   it('B-962: sisa string Inggris permukaan utama terlokalisasi', () => {
-    expect(bacaSrc('components/dashboard/DashboardHero.tsx')).toContain('Kontrol Gateway Route-X');
+    expect(bacaSrc('components/dashboard/DashboardHero.tsx')).toContain("t('dasbor.kontrolGateway')");
     expect(bacaSrc('components/layout/Header.tsx')).not.toContain('<span>API Docs</span>');
     const ikon = bacaSrc('components/providers/ProviderIcons.tsx');
     expect(ikon).not.toContain('Default port:');
@@ -194,7 +194,7 @@ describe('sensus kanonisasi label lain (B-953, B-954, B-961, B-962)', () => {
     expect(grafik).not.toContain('P95 Latency (ms)');
     // Label metrik dipersingkat "Latensi" (instruksi Arpay 22 Nov
     // 2026) — nama tooltip kini 'Latensi (ms)', nilai tetap p95.
-    expect(grafik).toContain('Latensi (ms)');
+    expect(grafik).toContain("t('dasbor.latensiMs')");
     const kred = bacaSrc('components/providers/CredentialsTab.tsx');
     expect(kred).not.toContain("'Antigravity Session Token'");
     expect(kred).not.toContain("'Auth Login Credential'");
