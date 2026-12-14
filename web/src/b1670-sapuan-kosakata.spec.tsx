@@ -253,7 +253,7 @@ describe('B-1842/B-1845/B-1854: sapuan backlog 9 Des 2026 — label baru tampil,
     // Rujukan label yang sama di teks bantuan CloudProvisionDrawer
     // ikut disesuaikan (B-1845).
     const cloud = baca('components/egress/CloudProvisionDrawer.tsx');
-    expect(cloud).toContain('egress.langkahJalurEgress'); expect(kamusId['egress.langkahJalurEgress']).toContain('Jalur Egress Keluar');
+    expect(cloud).toContain("t('penyedia.jalurEgressKeluar')"); expect(kamusId['penyedia.jalurEgressKeluar']).toContain('Jalur Egress Keluar');
     expect(cloud).not.toContain('Jalur Egress Outbound');
     // B-1845: "Direct (Tanpa Proxy)" dan "Priority Failover" TIDAK
     // disentuh (terkunci korpus/keputusan).

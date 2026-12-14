@@ -166,7 +166,7 @@ describe('S-02 — pola teks dialog konfirmasi', () => {
   it('dialog hapus aturan berjudul tanya dan menyebut nama aturan', () => {
     const isi = bacaSumber('pages/RoutingRules.tsx');
     expect(isi).toContain('perutean.hapusAturanJudul'); expect(kamusId['perutean.hapusAturanJudul']).toContain('Hapus Aturan Perutean?');
-    expect(isi).toContain('perutean.hapusAturanPesanNama'); expect(kamusId['perutean.hapusAturanPesanNama']).toContain('menghapus aturan perutean "{nama}"');
+    expect(isi).toContain("t('perutean.hapusAturanPesanNama', { nama: target.name })"); expect(kamusId['perutean.hapusAturanPesanNama']).toContain('menghapus aturan perutean "{nama}"');
   });
 
   it('label konfirmasi pengguna/webhook/penyedia berawalan Ya', () => {

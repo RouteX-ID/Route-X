@@ -3442,11 +3442,12 @@ func (h *Handlers) testEgressPool(w http.ResponseWriter, r *http.Request) {
 		}
 		h.writeAudit(ctx, r, "test", "egress_pool", id, map[string]any{"status": "healthy"})
 		_ = h.respond(w, r, http.StatusOK, EgressProbeResponseDTO{
-			Status:    "healthy",
-			Success:   true,
-			LatencyMS: &duration,
-			CheckedAt: now,
-			Message:   fmt.Sprintf("Gateway Cloudflare milik pool merespons HTTP %d (Latensi: %dms)", resp.StatusCode, duration),
+			Status:     "healthy",
+			Success:    true,
+			LatencyMS:  &duration,
+			HTTPStatus: &resp.StatusCode,
+			CheckedAt:  now,
+			Message:    fmt.Sprintf("Gateway Cloudflare milik pool merespons HTTP %d (Latensi: %dms)", resp.StatusCode, duration),
 		})
 		return
 	}

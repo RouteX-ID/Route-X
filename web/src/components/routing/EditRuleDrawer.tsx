@@ -161,7 +161,18 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
     // ('Direct 1:1 passthrough …') diterjemahkan saat tampil; data di
     // DB tidak dimigrasi (disimpan ulang dalam bentuk baru saat operator
     // menyimpan dari drawer ini).
-    cleanDesc = normalisasiDeskripsiAutoModelOnly(cleanDesc);
+    if (mMode === 'model_only') {
+      const modelTersimpan = models.find((m) => m.id === rule.match_model_id);
+      const penyediaTersimpan =
+        rule.providers && rule.providers.length === 1
+          ? providers.find((p) => p.id === rule.providers![0].provider_id)
+          : undefined;
+      cleanDesc = normalisasiDeskripsiAutoModelOnly(
+        cleanDesc,
+        modelTersimpan?.model_id,
+        penyediaTersimpan?.name,
+      );
+    }
 
     const aliasMatch = (rule.description || '').match(/\[combo:alias=([^\]]+)\]/);
     const currAlias =

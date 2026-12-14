@@ -272,7 +272,7 @@ describe('R-05 — elipsis satu karakter "…" di semua teks dinamis', () => {
       ['Cari CLI…'],
     ],
     [
-      'components/common/Select.tsx',
+      'lib/bahasa/kamus-id.ts',
       ['Ketik untuk memfilter...'],
       ['Ketik untuk memfilter…'],
     ],

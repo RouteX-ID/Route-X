@@ -17,7 +17,7 @@ export const EgressProbeFeedback: React.FC<EgressProbeFeedbackProps> = ({
   feedback,
   onDismiss,
 }) => {
-  const { t } = useBahasa();
+  const { t, bahasa } = useBahasa();
   if (!feedback) return null;
 
   const { result } = feedback;
@@ -49,7 +49,17 @@ export const EgressProbeFeedback: React.FC<EgressProbeFeedbackProps> = ({
             </span>
           )}
         </div>
-        <p>{result.message}</p>
+        {/* Pesan sukses backend berbahasa Indonesia; dalam mode
+            Inggris ringkasan dirender dari telemetri terstruktur
+            (latensi/IP/wilayah tampil di bawah). Galat backend
+            tetap apa adanya (keputusan Arpay). */}
+        <p>
+          {!isHealthy || bahasa === 'id'
+            ? result.message
+            : result.http_status != null
+              ? t('egress.gatewayMerespons', { status: result.http_status })
+              : t('egress.koneksiBerhasil')}
+        </p>
         {result.exit_ip && (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-[11px] text-text-secondary font-mono">
             <span>

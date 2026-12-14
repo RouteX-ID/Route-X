@@ -76,13 +76,16 @@ export type NilaiInterpolasi = Record<string, string | number>;
 
 /** Terjemahan kunci kamus dengan interpolasi {nama}. */
 export function t(kunci: KunciBahasa, nilai?: NilaiInterpolasi): string {
-  let teks = kamus[aktif][kunci];
-  if (nilai) {
-    for (const [nama, isi] of Object.entries(nilai)) {
-      teks = teks.split(`{${nama}}`).join(String(isi));
-    }
-  }
-  return teks;
+  const teks = kamus[aktif][kunci];
+  if (!nilai) return teks;
+  // Satu lintasan atas templat asli: nilai yang kebetulan memuat
+  // pola {nama} (mis. nama model 'my-{penyedia}') tetap harfiah,
+  // tidak ikut tersubstitusi putaran berikutnya.
+  return teks.replace(/\{(\w+)\}/g, (asal, nama: string) =>
+    Object.prototype.hasOwnProperty.call(nilai, nama)
+      ? String(nilai[nama])
+      : asal,
+  );
 }
 
 /**

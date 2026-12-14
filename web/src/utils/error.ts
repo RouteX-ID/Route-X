@@ -7,6 +7,10 @@
  * referensi sirkular (circular reference).
  */
 
+import { t } from '../lib/bahasa/inti';
+import type { KunciBahasa } from '../lib/bahasa/kamus-id';
+import type { NilaiInterpolasi } from '../lib/bahasa/inti';
+
 interface ErrorWithResponse {
   response?: {
     data?: unknown;
@@ -123,8 +127,17 @@ function extractFromObject(obj: unknown, visited = new WeakSet<object>()): strin
  */
 export function getErrorMessage(
   err: unknown,
-  fallback = 'Terjadi kesalahan sistem'
+  fallback = t('umum.kesalahanSistem')
 ): string {
+  // Galat buatan frontend (api/client) dirender ulang dari kunci
+  // kamusnya dalam bahasa aktif saat tampil; pesan backend mentah
+  // tetap apa adanya.
+  const berkunci = err as
+    | { kunciPesan?: KunciBahasa; nilaiPesan?: NilaiInterpolasi }
+    | null;
+  if (berkunci && typeof berkunci === 'object' && berkunci.kunciPesan) {
+    return t(berkunci.kunciPesan, berkunci.nilaiPesan);
+  }
   if (err === null || err === undefined) {
     return fallback;
   }

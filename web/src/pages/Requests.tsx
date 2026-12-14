@@ -91,7 +91,14 @@ export const Requests: React.FC = () => {
   // pesan mentah backend apa adanya) agar tampil mengikuti
   // bahasa aktif, bukan teks terterjemah sebelum await selesai.
   const [inspectorError, setInspectorError] = useState<
-    { kunci: KunciBahasa; nilai?: Record<string, string> } | { mentah: string } | null
+    | { kunci: KunciBahasa; nilai?: Record<string, string> }
+    | { mentah: string }
+    // Rincian kegagalan per sumber disimpan sebagai deskriptor
+    // galat mentah dan diterjemahkan saat render (getErrorMessage
+    // menyelesaikan kunci galat frontend dalam bahasa aktif;
+    // pesan backend tetap apa adanya).
+    | { rincian: Array<{ sumber: string; galat: unknown }> }
+    | null
   >(null);
   // B-593: penanda kegagalan EVENTS secara terpisah dari `inspectorError`
   // gabungan (events dan/atau payload). Bila HANYA payload gagal sementara
@@ -296,14 +303,14 @@ export const Requests: React.FC = () => {
         api.requests.payload(targetId, req.created_at),
       ]);
       if (inspectorReqRef.current !== reqId) return;
-      const gagal: string[] = [];
+      const gagal: Array<{ sumber: string; galat: unknown }> = [];
       if (eventsRes.status === 'fulfilled') {
         setReqEvents(eventsRes.value.events || []);
         setEventsGagal(false);
       } else {
         setReqEvents([]);
         setEventsGagal(true);
-        gagal.push('events: ' + getErrorMessage(eventsRes.reason));
+        gagal.push({ sumber: 'events', galat: eventsRes.reason });
       }
       if (payloadRes.status === 'fulfilled') {
         setReqPayload(payloadRes.value);
@@ -320,10 +327,10 @@ export const Requests: React.FC = () => {
         setPayloadTidakTersimpan(true);
       } else {
         setReqPayload(null);
-        gagal.push('payload: ' + getErrorMessage(payloadRes.reason));
+        gagal.push({ sumber: 'payload', galat: payloadRes.reason });
       }
       if (gagal.length > 0) {
-        setInspectorError({ kunci: 'permintaan.sebagianInspectorGagal', nilai: { rincian: gagal.join('; ') } });
+        setInspectorError({ rincian: gagal });
       }
     } catch (err: unknown) {
       if (inspectorReqRef.current !== reqId) return;
@@ -529,7 +536,19 @@ export const Requests: React.FC = () => {
         payloadTidakTersimpan={payloadTidakTersimpan}
         eventsGagal={eventsGagal}
         memuat={inspectorMemuat}
-        error={inspectorError ? ('mentah' in inspectorError ? inspectorError.mentah : t(inspectorError.kunci, inspectorError.nilai)) : null}
+        error={
+          inspectorError
+            ? 'mentah' in inspectorError
+              ? inspectorError.mentah
+              : 'rincian' in inspectorError
+                ? t('permintaan.sebagianInspectorGagal', {
+                    rincian: inspectorError.rincian
+                      .map((g) => `${g.sumber}: ${getErrorMessage(g.galat)}`)
+                      .join('; '),
+                  })
+                : t(inspectorError.kunci, inspectorError.nilai)
+            : null
+        }
         onRetry={() => {
           if (selectedReq) void handleInspect(selectedReq);
         }}

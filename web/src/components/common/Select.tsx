@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom';
 import FocusTrap from 'focus-trap-react';
 import { ChevronDown, Check, Search, X } from 'lucide-react';
 import { cn } from '../../utils/cn';
+import { useBahasa } from '../../lib/bahasa/BahasaProvider';
+import { kamusId } from '../../lib/bahasa/kamus-id';
 
 declare global {
   interface Window {
@@ -72,7 +74,7 @@ function sorotanBerikutnya(daftar: SelectOption[], dari: number, arah: 1 | -1): 
 // B-1714 (ronde 1 Neon): nilai bawaan placeholder — judul terlihat
 // sheet TIDAK boleh menampilkan string mentah ini bila pemanggil
 // hanya memberi aria-label; ariaLabel dipakai sebagai cadangan judul.
-const PLACEHOLDER_BAWAAN = '-- Pilih Opsi --';
+const PLACEHOLDER_BAWAAN = kamusId['umum.pilihOpsiPlaceholder'];
 
 interface SelectOption {
   value: string;
@@ -109,7 +111,7 @@ export const Select: React.FC<SelectProps> = ({
   options,
   value,
   onChange,
-  placeholder = PLACEHOLDER_BAWAAN,
+  placeholder,
   label,
   disabled = false,
   error,
@@ -122,6 +124,15 @@ export const Select: React.FC<SelectProps> = ({
   'aria-label': ariaLabel,
   'aria-describedby': ariaDescribedByEksternal,
 }) => {
+  const { t } = useBahasa();
+  // Placeholder bawaan mengikuti bahasa aktif; placeholder eksplisit
+  // pemanggil (termasuk literal lama PLACEHOLDER_BAWAAN) dihormati,
+  // tetapi tidak dipakai sebagai judul sheet (B-1714).
+  const placeholderTampil = placeholder ?? t('umum.pilihOpsiPlaceholder');
+  const placeholderEksplisit =
+    placeholder !== undefined && placeholder !== PLACEHOLDER_BAWAAN
+      ? placeholder
+      : undefined;
   const generatedId = useId();
   const selectId = id || generatedId;
   const [isOpen, setIsOpen] = useState(false);
@@ -426,7 +437,7 @@ export const Select: React.FC<SelectProps> = ({
               ini membawa title dengan nilai penuhnya. B-1206: label opsi
               terpilih yang panjang juga membawa title == label penuh. */}
           <span className={cn('truncate', selectedOption ? 'text-text-primary font-medium' : nilaiYatim ? 'text-amber-300 font-medium' : 'text-text-muted font-normal')} title={selectedOption ? selectedOption.label : nilaiYatim ? value : undefined}>
-            {selectedOption ? selectedOption.label : nilaiYatim ? value : placeholder}
+            {selectedOption ? selectedOption.label : nilaiYatim ? value : placeholderTampil}
           </span>
         </div>
 
@@ -443,7 +454,7 @@ export const Select: React.FC<SelectProps> = ({
       {error && <span id={`${selectId}-error`} role="alert" className="text-[11px] text-status-error mt-1 block">{error}</span>}
       {!error && nilaiYatim && (
         <span id={`${selectId}-peringatan-yatim`} className="text-[11px] text-amber-300/90 mt-1 block">
-          Nilai tersimpan tidak ada dalam daftar opsi — nilai ini tetap terkirim apa adanya sampai Anda memilih opsi lain.
+          {t('umum.nilaiYatimPeringatan')}
         </span>
       )}
 
@@ -479,7 +490,7 @@ export const Select: React.FC<SelectProps> = ({
                 aria-activedescendant={isOpen && highlightedIndex >= 0 && highlightedIndex < filteredOptions.length ? `${selectId}-opt-${highlightedIndex}` : undefined}
                 ref={searchInputRef}
                 type="text"
-                aria-label="Cari opsi"
+                aria-label={t('umum.cariOpsi')}
                 value={searchQuery}
                 onChange={(e) => {
                   const queryBaru = e.target.value;
@@ -489,7 +500,7 @@ export const Select: React.FC<SelectProps> = ({
                   // absen) saat hasil kosong/semua disabled.
                   setHighlightedIndex(sorotanPertamaAktif(saringOpsi(queryBaru)));
                 }}
-                placeholder="Ketik untuk memfilter…"
+                placeholder={t('umum.ketikUntukMemfilter')}
                 className="input-ringkas w-full bg-transparent text-xs text-text-primary placeholder:text-text-muted focus:outline-none font-sans"
               />
               {searchQuery && (
@@ -499,7 +510,7 @@ export const Select: React.FC<SelectProps> = ({
                     setSearchQuery('');
                     setHighlightedIndex(sorotanPertamaAktif(saringOpsi('')));
                   }}
-                  aria-label="Hapus kata kunci pencarian"
+                  aria-label={t('umum.hapusKataKunciPencarian')}
                   className="p-1 min-w-[44px] min-h-[44px] sm:min-w-[28px] sm:min-h-[28px] inline-flex items-center justify-center text-text-muted hover:text-white rounded cursor-pointer shrink-0"
                 >
                   <X className="w-3 h-3" aria-hidden="true" />
@@ -532,7 +543,7 @@ export const Select: React.FC<SelectProps> = ({
               // aria-live="polite") — semantik listbox di sekitarnya
               // sudah benar, yang diumumkan hanya keadaan kosongnya.
               <div role="status" aria-live="polite" className="py-4 px-3 text-center text-xs text-text-muted">
-                Tidak ada opsi yang cocok dengan "{searchQuery}"
+                {t('umum.opsiTidakCocok', { kueri: searchQuery })}
               </div>
             ) : (
               filteredOptions.map((opt, index) => {
@@ -596,7 +607,7 @@ export const Select: React.FC<SelectProps> = ({
         // fokus ke pemicu berjalan lewat satu jalur tutup yang sama
         // dengan tombol X/backdrop.
         <FocusTrap active={isOpen && isMobile} focusTrapOptions={{ clickOutsideDeactivates: true, escapeDeactivates: false }}>
-          <div className="fixed inset-0 z-50 flex items-end justify-center select-none" role="dialog" aria-modal="true" aria-label={ariaLabel || label || (placeholder !== PLACEHOLDER_BAWAAN ? placeholder : undefined) || 'Pilih opsi'}>
+          <div className="fixed inset-0 z-50 flex items-end justify-center select-none" role="dialog" aria-modal="true" aria-label={ariaLabel || label || placeholderEksplisit || t('umum.pilihOpsi')}>
             {/* Dark blur backdrop */}
             <div
               className="fixed inset-0 bg-black/60 transition-opacity"
@@ -616,7 +627,7 @@ export const Select: React.FC<SelectProps> = ({
               <div className="flex items-center justify-between px-4 pb-3 border-b border-border-subtle">
                 <div className="flex items-center gap-2 min-w-0">
                   <span className="text-sm font-semibold text-text-primary truncate">
-                    {label || (placeholder !== PLACEHOLDER_BAWAAN ? placeholder : undefined) || ariaLabel || 'Pilih Opsi'}
+                    {label || placeholderEksplisit || ariaLabel || t('umum.pilihOpsiJudul')}
                   </span>
                   {required && <span className="text-status-error text-xs">*</span>}
                 </div>
@@ -627,7 +638,7 @@ export const Select: React.FC<SelectProps> = ({
                     setSearchQuery('');
                   }}
                   className="p-2 min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-text-muted hover:text-white hover:bg-bg-surface-2 transition-colors cursor-pointer"
-                  aria-label="Tutup"
+                  aria-label={t('umum.tutup')}
                 >
                   <X className="w-4 h-4" aria-hidden="true" />
                 </button>
@@ -653,7 +664,7 @@ export const Select: React.FC<SelectProps> = ({
                     aria-activedescendant={isOpen && highlightedIndex >= 0 && highlightedIndex < filteredOptions.length ? `${selectId}-mobile-opt-${highlightedIndex}` : undefined}
                     ref={searchInputRef}
                     type="text"
-                    aria-label="Cari opsi"
+                    aria-label={t('umum.cariOpsi')}
                     value={searchQuery}
                     onChange={(e) => {
                       const queryBaru = e.target.value;
@@ -661,7 +672,7 @@ export const Select: React.FC<SelectProps> = ({
                       // B-1517 O-1: sama seperti input desktop.
                       setHighlightedIndex(sorotanPertamaAktif(saringOpsi(queryBaru)));
                     }}
-                    placeholder="Ketik untuk memfilter…"
+                    placeholder={t('umum.ketikUntukMemfilter')}
                     className="input-ringkas w-full bg-transparent text-xs text-text-primary placeholder:text-text-muted focus:outline-none font-sans"
                   />
                   {searchQuery && (
@@ -671,7 +682,7 @@ export const Select: React.FC<SelectProps> = ({
                         setSearchQuery('');
                         setHighlightedIndex(sorotanPertamaAktif(saringOpsi('')));
                       }}
-                      aria-label="Hapus kata kunci pencarian"
+                      aria-label={t('umum.hapusKataKunciPencarian')}
                       className="p-2 min-h-[44px] min-w-[44px] inline-flex items-center justify-center text-text-muted hover:text-white rounded cursor-pointer"
                     >
                       <X className="w-3.5 h-3.5" aria-hidden="true" />
@@ -702,7 +713,7 @@ export const Select: React.FC<SelectProps> = ({
                   // B-1008: varian mobile — keadaan nol-hasil yang
                   // sama, live region sopan yang sama.
                   <div role="status" aria-live="polite" className="py-8 px-4 text-center text-xs text-text-muted">
-                    Tidak ada opsi yang cocok dengan "{searchQuery}"
+                    {t('umum.opsiTidakCocok', { kueri: searchQuery })}
                   </div>
                 ) : (
                   filteredOptions.map((opt, index) => {

@@ -210,6 +210,11 @@ describe('B-1731: layar sukses CloudProvisionDrawer', () => {
   it("proksi + menu Penyedia; frasa lama punah", () => {
     expect(src).toContain('egress.jalurBaruAwal'); expect(kamusId['egress.jalurBaruAwal']).toContain('Jalur proksi egress baru');
     expect(src).toContain('egress.langkahAwal'); expect(kamusId['egress.langkahAwal']).toContain('Buka menu '); expect(kamusId['egress.langkahPenyedia']).toContain('Penyedia'); expect(kamusId['egress.langkahTengah']).toContain(', ubah penyedia yang Anda inginkan');
+    // Instruksi sukses utuh di konsumen: kunci bersama label
+    // pengaturan (B-1845) + potongan akhir kalimat.
+    expect(src).toContain("t('penyedia.jalurEgressKeluar')");
+    expect(src).toContain('egress.langkahAkhirAwal'); expect(kamusId['egress.langkahAkhirAwal']).toContain(' pada kolom ');
+    expect(src).toContain('egress.langkahAkhir');
     expect(src).not.toContain('Jalur proxy egress baru');
     expect(src).not.toContain('<strong>AI Providers</strong>');
   });

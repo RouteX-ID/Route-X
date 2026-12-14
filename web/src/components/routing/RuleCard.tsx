@@ -20,10 +20,9 @@ import {
   ArrowDownNarrowWide,
   AlertTriangle,
 } from 'lucide-react';
-import { getRuleMode } from './types';
+import { getRuleMode, adalahDeskripsiAutoModelOnly } from './types';
 import { parsePipeline, parsePipelineDariTag, LABEL_STRATEGI } from '../../lib/rulePipeline';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
-import { kamusEn } from '../../lib/bahasa/kamus-en';
 
 export interface RuleCardProps {
   rule: RoutingRule;
@@ -66,7 +65,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
   onToggle,
   onDelete,
 }) => {
-  const { t } = useBahasa();
+  const { t, tJamak } = useBahasa();
   const ruleMode = getRuleMode(rule, models);
   const matchedModel = rule.match_model_id
     ? models.find((m) => m.id === rule.match_model_id || m.model_id === rule.match_model_id)
@@ -82,13 +81,17 @@ export const RuleCard: React.FC<RuleCardProps> = ({
     : '';
 
   const isAutoDesc =
-    cleanCustomDesc.startsWith('Direct 1:1 passthrough') ||
-    // B-1108: generator baru menulis awalan Indonesia — kartu tetap
-    // menyembunyikan deskripsi auto baru maupun aturan lama.
-    cleanCustomDesc.startsWith('Terusan 1:1 langsung ke model') ||
-    // PR-I4: deskripsi auto berbahasa Inggris (dibuat saat saklar
-    // en) ikut disembunyikan — awalannya dari kamus en.
-    cleanCustomDesc.startsWith(kamusEn['perutean.deskripsiAutoModelOnly'].split('{model}')[0]) ||
+    // Deskripsi auto Model Saja (lama/Indonesia/Inggris) hanya
+    // disembunyikan bila cocok persis bentuk generator untuk
+    // model aturan ini — catatan kustom berawalan sama tetap tampil.
+    adalahDeskripsiAutoModelOnly(cleanCustomDesc, matchedModel?.model_id) ||
+    (rule.providers ?? []).some((rp) =>
+      adalahDeskripsiAutoModelOnly(
+        cleanCustomDesc,
+        matchedModel?.model_id,
+        providers.find((prov) => prov.id === rp.provider_id)?.name,
+      ),
+    ) ||
     cleanCustomDesc.startsWith('Smart Tiered Cascade:') ||
     cleanCustomDesc.startsWith('Failover multi-penyedia') ||
     // Aturan lama di basis data masih berawalan Inggris — tetap dikenali
@@ -240,7 +243,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
                     untuk setiap aturan yang dikonfigurasi selain 1
                     (dan simpan drawer memang menghormati isian
                     operator, V-FF-10). */}
-                <CheckCircle2 className="w-3 h-3" aria-hidden="true" /> {t('perutean.percobaanKapital', { jumlah: rule.max_attempts })}
+                <CheckCircle2 className="w-3 h-3" aria-hidden="true" /> {tJamak('perutean.percobaanKapitalSatu', 'perutean.percobaanKapitalLain', rule.max_attempts)}
               </span>
             </div>
             <div className="flex items-center justify-between gap-2 p-2.5 rounded bg-bg-surface-1/40 border border-border/50 text-xs">
@@ -335,7 +338,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
                 </span>
               </div>
               <span className="font-mono text-text-secondary">
-                {t('perutean.percobaanNilai', { jumlah: rule.max_attempts })}
+                {tJamak('perutean.percobaanSatu', 'perutean.percobaanLain', rule.max_attempts)}
               </span>
             </div>
           </div>
@@ -356,7 +359,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
             </div>
             <div className="flex justify-between py-1">
               <span className="text-text-muted">{t('perutean.maksimalPercobaan')}</span>
-              <span className="font-mono text-text-primary">{t('perutean.percobaanNilai', { jumlah: rule.max_attempts })}</span>
+              <span className="font-mono text-text-primary">{tJamak('perutean.percobaanSatu', 'perutean.percobaanLain', rule.max_attempts)}</span>
             </div>
             <div className="flex justify-between py-1">
               <span className="text-text-muted">{t('perutean.jedaBackoff')}</span>

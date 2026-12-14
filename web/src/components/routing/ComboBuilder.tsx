@@ -50,7 +50,7 @@ export const ComboBuilder: React.FC<ComboBuilderProps> = ({
   idPrefix,
   onAttemptsValidityChange,
 }) => {
-  const { t } = useBahasa();
+  const { t, tJamak } = useBahasa();
   const opsiStrategi = STRATEGI_COMBO.map((s) => ({
     value: s,
     label: t(LABEL_STRATEGI[s].label),
@@ -155,7 +155,7 @@ export const ComboBuilder: React.FC<ComboBuilderProps> = ({
               <span>{t('perutean.visualisasiDistribusi')}</span>
             </span>
             <span className="text-[11px] font-mono text-text-muted">
-              {t('perutean.anggaranNilai', { jumlah: value.attempts })}
+              {tJamak('perutean.anggaranSatu', 'perutean.anggaranLain', value.attempts)}
             </span>
           </div>
 
@@ -328,7 +328,11 @@ export const ComboBuilder: React.FC<ComboBuilderProps> = ({
           className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-xs text-text-primary focus:outline-none font-mono"
         />
         <p className="mt-1 text-[11px] text-text-muted">
-          {t('perutean.catatanAnggaran', { anggaran: value.attempts, jumlah: value.models.length })}
+          {t('perutean.catatanAnggaranAwal', { anggaran: value.attempts })}
+          {tJamak('perutean.catatanModelSatu', 'perutean.catatanModelLain', value.models.length)}
+          {t('perutean.catatanAnggaranTengah')}
+          {tJamak('perutean.catatanPermintaanSatu', 'perutean.catatanPermintaanLain', value.attempts)}
+          {t('perutean.catatanAnggaranAkhir')}
         </p>
       </div>
 

@@ -294,7 +294,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
               {t('egress.langkahTengah')}
               <strong>{successResult.name}</strong>
               {t('egress.langkahAkhirAwal')}
-              <em>{t('egress.langkahJalurEgress')}</em>
+              <em>{t('penyedia.jalurEgressKeluar')}</em>
               {t('egress.langkahAkhir')}
             </p>
           </div>

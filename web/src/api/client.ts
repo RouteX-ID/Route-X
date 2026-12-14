@@ -47,17 +47,34 @@ import type {
   DomainUpdateRequest,
   BackupStatusResponse,
 } from '../types';
+import { t, type NilaiInterpolasi } from '../lib/bahasa/inti';
+import type { KunciBahasa } from '../lib/bahasa/kamus-id';
 
 export class ApiError extends Error {
   constructor(
     public status: number,
     public code: string,
     message: string,
-    public param?: string
+    public param?: string,
+    // Galat yang dibuat frontend sendiri (jaringan/timeout/fallback)
+    // membawa kunci kamus agar pesannya bisa dirender ulang dalam
+    // bahasa aktif saat tampil, bukan membeku saat dilempar.
+    // Pesan backend mentah tidak mengisi field ini.
+    public kunciPesan?: KunciBahasa,
+    public nilaiPesan?: NilaiInterpolasi
   ) {
     super(message);
     this.name = 'ApiError';
   }
+}
+
+function galatFrontend(
+  status: number,
+  code: string,
+  kunci: KunciBahasa,
+  nilai?: NilaiInterpolasi,
+): ApiError {
+  return new ApiError(status, code, t(kunci, nilai), undefined, kunci, nilai);
 }
 
 let cachedCsrfToken = '';
@@ -172,24 +189,22 @@ async function fetchBertenggat<T>(
     if (err instanceof ApiError) throw err;
     if ((err as { name?: string } | null)?.name === 'AbortError') {
       if (gabungan.kenaTimeout()) {
-        throw new ApiError(
-          0,
-          'request_timeout',
-          `Permintaan ke server melewati batas waktu ${Math.max(1, Math.round((labelTimeoutMs ?? timeoutMs) / 1000))} detik. Server mungkin sibuk — coba lagi.`
-        );
+        throw galatFrontend(0, 'request_timeout', 'umum.permintaanMelewatiBatasWaktu', {
+          detik: Math.max(1, Math.round((labelTimeoutMs ?? timeoutMs) / 1000)),
+        });
       }
-      throw new ApiError(0, 'request_aborted', 'Permintaan dibatalkan.');
+      throw galatFrontend(0, 'request_aborted', 'umum.permintaanDibatalkan');
     }
     // Jaringan mati/DNS gagal/CORS: fetch melempar TypeError mentah. Bungkus
     // menjadi ApiError agar seluruh pemanggil mendapat bentuk error yang sama
     // dan bisa membedakan gangguan jaringan dari respons server.
-    throw new ApiError(0, 'network_error', 'Tidak dapat menghubungi server Route-X. Periksa koneksi jaringan.');
+    throw galatFrontend(0, 'network_error', 'umum.tidakDapatMenghubungiServer');
   } finally {
     gabungan.bersihkan();
   }
 }
 
-function ekstrakError(data: unknown, status: number): { code: string; message: string; param?: string } {
+function ekstrakError(data: unknown, status: number): { code: string; message: string; param?: string; kunci?: KunciBahasa; nilai?: NilaiInterpolasi } {
   const errObj = (data && typeof data === 'object' && 'error' in data && data.error && typeof data.error === 'object')
     ? (data.error as Record<string, unknown>)
     : undefined;
@@ -206,12 +221,10 @@ function ekstrakError(data: unknown, status: number): { code: string; message: s
       return { code, message: ringkas };
     }
   }
-  return {
-    code,
-    message: status >= 500
-      ? 'Terjadi kesalahan sistem.'
-      : `Permintaan gagal dengan status ${status}.`,
-  };
+  const kunci: KunciBahasa =
+    status >= 500 ? 'umum.terjadiKesalahanSistem' : 'umum.permintaanGagalStatus';
+  const nilai = status >= 500 ? undefined : { status };
+  return { code, message: t(kunci, nilai), kunci, nilai };
 }
 
 // Menyegarkan token CSRF dari /api/auth/me memakai fetch mentah (bukan
@@ -313,7 +326,7 @@ async function lakukanRequest<T>(path: string, options: OpsiRequest, sudahUlangC
     if (status === 401 && pathname !== '/api/auth/me' && pathname !== '/api/auth/login') {
       window.dispatchEvent(new CustomEvent('routex:unauthorized'));
     }
-    throw new ApiError(status, galat.code, galat.message, galat.param);
+    throw new ApiError(status, galat.code, galat.message, galat.param, galat.kunci, galat.nilai);
   }
 
   if (jsonCacat) {
@@ -321,7 +334,7 @@ async function lakukanRequest<T>(path: string, options: OpsiRequest, sudahUlangC
     // datanya tidak bisa dikarang, jadi ini tetap kesalahan — bedanya dari
     // versi lama, kesalahan pada respons ERROR kini selalu melaporkan
     // status/kode aslinya, bukan invalid_json_response (V-FF-27).
-    throw new ApiError(status, 'invalid_json_response', 'Respons server bukan JSON yang valid.');
+    throw galatFrontend(status, 'invalid_json_response', 'umum.responsBukanJsonValid');
   }
 
   return data as T;
@@ -522,11 +535,9 @@ async function requestInternal<T>(
     if (adaMutasiTerdampakSejak(generasiAwal, pathnameDari(path))) {
       const sisaMs = tenggatAkhir - Date.now();
       if (sisaMs <= 0) {
-        throw new ApiError(
-          0,
-          'request_timeout',
-          `Permintaan ke server melewati batas waktu ${Math.round(durasiTenggatMs / 1000)} detik. Server mungkin sibuk — coba lagi.`,
-        );
+        throw galatFrontend(0, 'request_timeout', 'umum.permintaanMelewatiBatasWaktu', {
+          detik: Math.round(durasiTenggatMs / 1000),
+        });
       }
       return requestInternal<T>(path, { ...options, timeoutMs: sisaMs }, tenggatAkhir, durasiTenggatMs);
     }
@@ -1218,7 +1229,7 @@ export const api = {
                 window.dispatchEvent(new CustomEvent('routex:unauthorized'));
               }
               let code = 'unknown_error';
-              let message = 'Terjadi kesalahan sistem.';
+              let message = t('umum.terjadiKesalahanSistem');
               try {
                 const data: unknown = await res.json();
                 const errObj = (data && typeof data === 'object' && 'error' in data && data.error && typeof data.error === 'object')

@@ -53,20 +53,24 @@ describe('B-1108: generator deskripsi auto Model Saja berbahasa Indonesia', () =
     expect(bangunDeskripsiAutoModelOnly('gpt-5', 'OpenAI')).toBe(
       'Terusan 1:1 langsung ke model gpt-5 via OpenAI',
     );
-    // Aturan lama tersimpan Inggris → diterjemahkan saat baca.
+    // Aturan lama tersimpan Inggris → diterjemahkan saat baca
+    // (cocok persis bentuk generator untuk model aturan ini;
+    // Blacksmith #168 ronde 1).
     expect(
-      normalisasiDeskripsiAutoModelOnly('Direct 1:1 passthrough ke model gpt-5'),
+      normalisasiDeskripsiAutoModelOnly('Direct 1:1 passthrough ke model gpt-5', 'gpt-5'),
     ).toBe('Terusan 1:1 langsung ke model gpt-5');
     expect(
       normalisasiDeskripsiAutoModelOnly(
         'Direct 1:1 passthrough ke model gpt-5 via OpenAI',
+        'gpt-5',
+        'OpenAI',
       ),
     ).toBe('Terusan 1:1 langsung ke model gpt-5 via OpenAI');
     // Teks baru dan deskripsi kustom tidak berubah.
     expect(
-      normalisasiDeskripsiAutoModelOnly('Terusan 1:1 langsung ke model gpt-5'),
+      normalisasiDeskripsiAutoModelOnly('Terusan 1:1 langsung ke model gpt-5', 'gpt-5'),
     ).toBe('Terusan 1:1 langsung ke model gpt-5');
-    expect(normalisasiDeskripsiAutoModelOnly('Aturan khusus tim')).toBe(
+    expect(normalisasiDeskripsiAutoModelOnly('Aturan khusus tim', 'gpt-5')).toBe(
       'Aturan khusus tim',
     );
   });
@@ -84,8 +88,7 @@ describe('B-1108: generator deskripsi auto Model Saja berbahasa Indonesia', () =
 
   it('RuleCard menyembunyikan deskripsi auto lama DAN baru', () => {
     const src = baca('components/routing/RuleCard.tsx');
-    expect(src).toContain("startsWith('Direct 1:1 passthrough')");
-    expect(src).toContain("startsWith('Terusan 1:1 langsung ke model')");
+    expect(src).toContain('adalahDeskripsiAutoModelOnly(cleanCustomDesc, matchedModel?.model_id)');
   });
 
   it('render: EditRuleDrawer menampilkan deskripsi auto lama yang sudah diterjemahkan', () => {

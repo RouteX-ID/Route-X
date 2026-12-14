@@ -87,7 +87,7 @@ describe('B-1209: galat fallback salin di clipboard.ts', () => {
   it('"Clipboard" tampil hilang, "Papan klip" tampil', () => {
     const src = baca('utils/clipboard.ts');
     expect(src).not.toContain('Clipboard tidak dapat diakses');
-    expect(src).toContain("throw new Error('Papan klip tidak dapat diakses di peramban ini.');");
+    expect(src).toContain("throw new Error(t('umum.papanKlipTidakTersedia'));"); expect(kamusId['umum.papanKlipTidakTersedia']).toBe('Papan klip tidak dapat diakses di peramban ini.');
   });
 });
 

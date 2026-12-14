@@ -97,7 +97,7 @@ describe('B-1095: "request" menjadi "Permintaan" di 7 situs', () => {
     expect(src).not.toContain('saat request tiba');
     expect(src).not.toContain('request upstream, lalu berhenti');
     expect(src).toContain('perutean.catatanLatensiTerendah'); expect(kamusId['perutean.catatanLatensiTerendah']).toContain('saat permintaan tiba');
-    expect(src).toContain('perutean.catatanAnggaran'); expect(kamusId['perutean.catatanAnggaran']).toContain('permintaan upstream, lalu berhenti');
+    expect(src).toContain('perutean.catatanPermintaanLain'); expect(kamusId['perutean.catatanPermintaanLain']).toContain('permintaan upstream'); expect(kamusId['perutean.catatanAnggaranAkhir']).toContain(', lalu berhenti.');
   });
 
   it('Client + Users: pesan konfirmasi hapus + catatan peran memakai "permintaan"', () => {
@@ -113,14 +113,14 @@ describe('B-1096: "attempt(s)" menjadi "{n} percobaan"', () => {
     const src = baca('components/routing/ComboBuilder.tsx');
     expect(src).not.toContain("attempt{value.attempts > 1 ? 's' : ''}");
     expect(src).not.toContain('Anggaran Attempts');
-    expect(src).toContain('perutean.anggaranNilai'); expect(kamusId['perutean.anggaranNilai']).toContain('Anggaran: {jumlah} percobaan');
+    expect(src).toContain('perutean.anggaranSatu'); expect(kamusId['perutean.anggaranLain']).toContain('Anggaran: {jumlah} percobaan');
     expect(src).toContain('perutean.anggaranPercobaan'); expect(kamusId['perutean.anggaranPercobaan']).toContain('Anggaran Percobaan');
   });
 
   it('RuleCard: hitung percobaan kartu combo memakai "percobaan"', () => {
     const src = baca('components/routing/RuleCard.tsx');
     expect(src).not.toContain('{rule.max_attempts} attempts');
-    expect(src).toContain('perutean.percobaanNilai'); expect(kamusId['perutean.percobaanNilai']).toContain('{jumlah} percobaan');
+    expect(src).toContain('perutean.percobaanSatu'); expect(kamusId['perutean.percobaanLain']).toContain('{jumlah} percobaan');
   });
 
   it('situs tambahan (terlewat sensus): pesan galat validasi rulePipeline memakai "percobaan"', () => {

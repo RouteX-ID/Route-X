@@ -31,11 +31,21 @@ const DESKRIPSI_AUTO_MODEL_ONLY_LAMA = 'Direct 1:1 passthrough ke model ';
 // bentuk lama dikenali saat baca dan dinormalisasi ke bahasa
 // aktif. Awalan diturunkan dari kamus agar tidak ada salinan
 // literal kedua yang bisa menyimpang.
-const AWALAN_AUTO_MODEL_ONLY = [
-  DESKRIPSI_AUTO_MODEL_ONLY_LAMA,
-  kamusId['perutean.deskripsiAutoModelOnly'].split('{model}')[0],
-  kamusEn['perutean.deskripsiAutoModelOnly'].split('{model}')[0],
+const TEMPLATE_AUTO_MODEL_ONLY = [
+  `${DESKRIPSI_AUTO_MODEL_ONLY_LAMA}{model}`,
+  kamusId['perutean.deskripsiAutoModelOnly'],
+  kamusEn['perutean.deskripsiAutoModelOnly'],
 ];
+const TEMPLATE_AUTO_MODEL_ONLY_PENYEDIA = [
+  `${DESKRIPSI_AUTO_MODEL_ONLY_LAMA}{model} via {penyedia}`,
+  kamusId['perutean.deskripsiAutoModelOnlyPenyedia'],
+  kamusEn['perutean.deskripsiAutoModelOnlyPenyedia'],
+];
+
+const isiTemplate = (template: string, model: string, penyedia?: string): string =>
+  template.replace(/\{(model|penyedia)\}/g, (_asal, nama: string) =>
+    nama === 'model' ? model : (penyedia ?? ''),
+  );
 
 export const bangunDeskripsiAutoModelOnly = (
   modelName: string,
@@ -45,15 +55,37 @@ export const bangunDeskripsiAutoModelOnly = (
     ? t('perutean.deskripsiAutoModelOnlyPenyedia', { model: modelName, penyedia: providerName })
     : t('perutean.deskripsiAutoModelOnly', { model: modelName });
 
-export const normalisasiDeskripsiAutoModelOnly = (deskripsi: string): string => {
-  const awalan = AWALAN_AUTO_MODEL_ONLY.find((a) => deskripsi.startsWith(a));
-  if (!awalan) return deskripsi;
-  const sisa = deskripsi.slice(awalan.length);
-  const via = sisa.lastIndexOf(' via ');
-  return via > 0
-    ? bangunDeskripsiAutoModelOnly(sisa.slice(0, via), sisa.slice(via + 5))
-    : bangunDeskripsiAutoModelOnly(sisa);
+/**
+ * Deskripsi dianggap auto HANYA bila cocok persis dengan bentuk
+ * hasil generator (lama/Indonesia/Inggris) untuk model (+penyedia)
+ * aturan ini. Catatan kustom operator yang kebetulan berawalan
+ * sama tidak boleh ditulis ulang senyap (temuan Blacksmith PR
+ * #168 ronde 1).
+ */
+export const adalahDeskripsiAutoModelOnly = (
+  deskripsi: string,
+  modelName?: string,
+  providerName?: string,
+): boolean => {
+  if (!modelName) return false;
+  if (TEMPLATE_AUTO_MODEL_ONLY.some((tpl) => deskripsi === isiTemplate(tpl, modelName))) {
+    return true;
+  }
+  return providerName
+    ? TEMPLATE_AUTO_MODEL_ONLY_PENYEDIA.some(
+        (tpl) => deskripsi === isiTemplate(tpl, modelName, providerName),
+      )
+    : false;
 };
+
+export const normalisasiDeskripsiAutoModelOnly = (
+  deskripsi: string,
+  modelName?: string,
+  providerName?: string,
+): string =>
+  modelName && adalahDeskripsiAutoModelOnly(deskripsi, modelName, providerName)
+    ? bangunDeskripsiAutoModelOnly(modelName, providerName)
+    : deskripsi;
 
 export const getRuleMode = (r: RoutingRule, models: Model[]): RuleModeInfo => {
   // Sumber kebenaran mode adalah kolom pipeline (migrasi 0014), BUKAN max_attempts.

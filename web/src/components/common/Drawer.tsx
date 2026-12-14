@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import FocusTrap from 'focus-trap-react';
 import { X } from 'lucide-react';
 import { buatPenandaOverlay } from '../../lib/tumpukanOverlay';
+import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 
 declare global {
   interface Window {
@@ -57,6 +58,7 @@ export const Drawer: React.FC<DrawerProps> = ({
   ariaDescribedBy,
   fokusAwalPadaTutup = false,
 }) => {
+  const { t } = useBahasa();
   // ID unik untuk heading agar aria-labelledby selalu menunjuk target yang benar.
   const generatedTitleId = useId();
   const titleId = `drawer-title-${generatedTitleId.replace(/:/g, '')}`;
@@ -202,7 +204,7 @@ export const Drawer: React.FC<DrawerProps> = ({
                 ref={tombolTutupRef}
                 type="button"
                 onClick={onClose}
-                aria-label="Tutup panel"
+                aria-label={t('umum.tutupPanel')}
                 className="text-text-muted hover:text-white p-2 rounded-xl hover:bg-bg-surface-2/80 border border-transparent hover:border-border transition-all flex-shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent min-h-[44px] min-w-[44px] inline-flex items-center justify-center"
               >
                 <X className="w-4 h-4" aria-hidden="true" />

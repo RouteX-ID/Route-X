@@ -5,6 +5,8 @@ import { RequestTableSkeleton } from './components/requests/RequestTableSkeleton
 import { RuleCard } from './components/routing/RuleCard';
 import { CircuitBreakersPanel } from './components/routing/CircuitBreakersPanel';
 import { EgressPoolCard } from './components/egress/EgressPoolCard';
+import { EgressProbeFeedback } from './components/egress/EgressProbeFeedback';
+import { Select } from './components/common/Select';
 import { aturBahasaAktif, t, tJamak } from './lib/bahasa/inti';
 import {
   bangunDeskripsiAutoModelOnly,
@@ -153,13 +155,36 @@ describe('i18n PR-I4: perutean berbahasa Inggris', () => {
     expect(
       normalisasiDeskripsiAutoModelOnly(
         'Terusan 1:1 langsung ke model gpt-5 via OpenAI',
+        'gpt-5',
+        'OpenAI',
       ),
     ).toBe('Direct 1:1 passthrough to model gpt-5 via OpenAI');
     expect(
-      normalisasiDeskripsiAutoModelOnly('Direct 1:1 passthrough ke model gpt-5'),
+      normalisasiDeskripsiAutoModelOnly(
+        'Direct 1:1 passthrough ke model gpt-5',
+        'gpt-5',
+      ),
     ).toBe('Direct 1:1 passthrough to model gpt-5');
-    expect(normalisasiDeskripsiAutoModelOnly('Catatan operator')).toBe(
+    expect(normalisasiDeskripsiAutoModelOnly('Catatan operator', 'gpt-5')).toBe(
       'Catatan operator',
+    );
+    // Regresi Blacksmith #168 ronde 1: catatan kustom yang
+    // berawalan sama dengan deskripsi auto tidak ditulis ulang.
+    expect(
+      normalisasiDeskripsiAutoModelOnly(
+        'Terusan 1:1 langsung ke model gpt-5 hanya untuk tim QA',
+        'gpt-5',
+      ),
+    ).toBe('Terusan 1:1 langsung ke model gpt-5 hanya untuk tim QA');
+    // Target tak terpecahkan: deskripsi dipertahankan apa adanya.
+    expect(
+      normalisasiDeskripsiAutoModelOnly(
+        'Terusan 1:1 langsung ke model gpt-5 via OpenAI',
+      ),
+    ).toBe('Terusan 1:1 langsung ke model gpt-5 via OpenAI');
+    // Nama model berpolakan {penyedia} tetap harfiah.
+    expect(bangunDeskripsiAutoModelOnly('my-{penyedia}', 'OpenAI')).toBe(
+      'Direct 1:1 passthrough to model my-{penyedia} via OpenAI',
     );
   });
 });
@@ -194,5 +219,61 @@ describe('i18n PR-I4: egress berbahasa Inggris', () => {
     expect(screen.getByText('Edit')).toBeInTheDocument();
     expect(screen.getByText('Delete')).toBeInTheDocument();
     expect(screen.queryByText(/Terhubung|Uji Ping/)).not.toBeInTheDocument();
+  });
+});
+
+describe('i18n PR-I4: regresi Blacksmith #168 ronde 1', () => {
+  it('jamak Inggris anggaran/percobaan: 1 tunggal, 2 jamak', () => {
+    aturBahasaAktif('en');
+    expect(tJamak('perutean.anggaranSatu', 'perutean.anggaranLain', 1)).toBe(
+      'Budget: 1 attempt',
+    );
+    expect(tJamak('perutean.anggaranSatu', 'perutean.anggaranLain', 2)).toBe(
+      'Budget: 2 attempts',
+    );
+    expect(
+      tJamak('perutean.percobaanKapitalSatu', 'perutean.percobaanKapitalLain', 1),
+    ).toBe('1 Attempt');
+    expect(tJamak('perutean.catatanModelSatu', 'perutean.catatanModelLain', 1)).toBe(
+      '1 model',
+    );
+    expect(
+      tJamak('perutean.catatanPermintaanSatu', 'perutean.catatanPermintaanLain', 1),
+    ).toBe('1 upstream request');
+  });
+
+  it('probe egress sukses Inggris dirender dari telemetri, bukan pesan backend', () => {
+    aturBahasaAktif('en');
+    render(
+      <EgressProbeFeedback
+        feedback={{
+          poolId: 'pool-1',
+          result: {
+            status: 'healthy',
+            latency_ms: 12,
+            exit_ip: '203.0.113.7',
+            country: 'ID',
+            checked_at: '',
+            message: 'Koneksi berhasil (Latensi: 12ms, IP Keluar: 203.0.113.7, Negara: ID)',
+          },
+        }}
+        onDismiss={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('Connection succeeded')).toBeInTheDocument();
+    expect(screen.queryByText(/Koneksi berhasil/)).not.toBeInTheDocument();
+  });
+
+  it('Select bersama: placeholder bawaan Inggris', () => {
+    aturBahasaAktif('en');
+    render(
+      <Select
+        options={[{ value: 'a', label: 'Alpha' }]}
+        value=""
+        onChange={vi.fn()}
+        aria-label="Pick"
+      />,
+    );
+    expect(screen.getByText('-- Select Option --')).toBeInTheDocument();
   });
 });
