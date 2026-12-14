@@ -3,7 +3,7 @@
 Dokumen ini berisi PROSEDUR yang tetap berlaku. Seluruh hasil uji
 bertanggal dipindah ke Lampiran di akhir berkas dan berlabel historis —
 jangan jadikan angka lampiran sebagai patokan keadaan suite saat ini.
-Patokan terkini: suite Playwright 232 test (46 × 5 proyek + 2 setup) dalam 6 proyek (setup, chromium, firefox, webkit, mobile-chrome, mobile-safari); hasil verifikasi penutup audit3 (Sept 2026, keadaan 227 test): 223 lulus / 4 skip / 0 gagal nyata.
+Patokan terkini: suite Playwright 242 test (48 × 5 proyek + 2 setup) dalam 6 proyek (setup, chromium, firefox, webkit, mobile-chrome, mobile-safari); hasil verifikasi penutup audit3 (Sept 2026, keadaan 227 test): 223 lulus / 4 skip / 0 gagal nyata.
 Rute uji: gateway -> 2 echo OpenAI-compatible lokal.
 
 ## 1. Siapkan database staging
@@ -44,7 +44,7 @@ Hanya untuk staging lokal, jangan tiru di produksi.
 
   go build -o /tmp/ai-gateway-staging ./cmd/ai-gateway
   set -a; . /tmp/staging.env; set +a
-  /tmp/ai-gateway-staging -migrate   # harus: applied=31, seed akun admin awal
+  /tmp/ai-gateway-staging -migrate   # harus: applied=33, seed akun admin awal
   /tmp/ai-gateway-staging            # di latar; healthz di :18080
 
 ## 4. Nyalakan echo upstream

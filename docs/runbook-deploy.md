@@ -29,7 +29,7 @@ acuan memahami apa yang installer lakukan.
   APP_ENV=production
   PORT=8080
   PUBLIC_URL=https://gateway.example.com
-  DATABASE_URL=postgres://routex:***@127.0.0.1:5432/routex_prod?sslmode=require
+  DATABASE_URL=postgres://routex:***@127.0.0.1:5432/routex_prod?sslmode=prefer
   REDIS_URL=redis://127.0.0.1:6379/0
   SESSION_SECRET=<hasilkan via scripts/ops/generate-secrets.sh>
   ENCRYPTION_KEY=<base64 tepat 32 byte — generate-secrets.sh>
