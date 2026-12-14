@@ -37,6 +37,7 @@ const mockList = vi.fn(async () => ({ items: [WH] as Webhook[] }));
 const mockDeliveries = vi.fn();
 const mockTest = vi.fn(async (_id: string) => ({ status: 'success', duration_ms: 12 }));
 const mockToggle = vi.fn(async (_id: string, _enabled: boolean) => ({}));
+const mockDelete = vi.fn(async (_id: string) => ({}));
 
 vi.mock('../api/client', () => ({
   // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
@@ -59,7 +60,7 @@ vi.mock('../api/client', () => ({
       test: (id: string) => mockTest(id),
       create: async () => ({}),
       toggle: (id: string, enabled: boolean) => mockToggle(id, enabled),
-      delete: async () => ({}),
+      delete: (id: string) => mockDelete(id),
       getDelivery: async () => DELIVERY,
     },
   },
@@ -595,5 +596,54 @@ describe('Webhooks — kunci refresh sesudah toggle (PR-8 ronde 3)', () => {
     await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Ubah' })).not.toBeDisabled());
     fireEvent.click(screen.getByRole('button', { name: 'Ubah' }));
     expect(await screen.findByText('Ubah Webhook')).toBeInTheDocument();
+  });
+});
+
+// PR8-R4-1 (Neon ronde 4): sesudah DELETE pertama selesai
+// kunci per-item lepas sementara refresh daftar tertunda —
+// Hapus atas kartu basi yang sama menerbitkan DELETE kedua.
+describe('Webhooks — kunci refresh sesudah hapus (PR8-R4-1)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockToggle.mockResolvedValue({});
+    mockDelete.mockResolvedValue({});
+  });
+
+  it('respons daftar tertunda sesudah DELETE → Hapus nonaktif, klik kedua ditolak, DELETE tepat 1x, lepas sesudah refresh', async () => {
+    const WH2: Webhook = { ...WH, id: 'wh-2', name: 'Webhook Kedua' };
+    mockList.mockResolvedValue({ items: [WH, WH2] });
+    render(
+      <ToastProvider>
+        <Webhooks />
+      </ToastProvider>,
+    );
+    const tombolHapus = await screen.findAllByRole('button', { name: 'Hapus' });
+    expect(tombolHapus).toHaveLength(2);
+    expect(tombolHapus[0]).not.toBeDisabled();
+
+    let selesaikan!: (v: { items: Webhook[] }) => void;
+    mockList.mockImplementationOnce(
+      () => new Promise<{ items: Webhook[] }>((r) => { selesaikan = r; }),
+    );
+    fireEvent.click(tombolHapus[0]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Ya, Hapus' }));
+    await vi.waitFor(() => expect(mockDelete).toHaveBeenCalledTimes(1));
+    expect(mockDelete).toHaveBeenCalledWith('wh-1');
+
+    // Refresh tertunda: kartu basi masih tampil, Hapus terkunci.
+    await vi.waitFor(() =>
+      expect(screen.getAllByRole('button', { name: 'Hapus' })[0]).toBeDisabled(),
+    );
+    fireEvent.click(screen.getAllByRole('button', { name: 'Hapus' })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Hapus' })[1]);
+    expect(screen.queryByRole('button', { name: 'Ya, Hapus' })).toBeNull();
+    expect(mockDelete).toHaveBeenCalledTimes(1);
+
+    selesaikan({ items: [WH2] });
+    await vi.waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Hapus' })).not.toBeDisabled(),
+    );
+    expect(screen.queryByText('Webhook Uji')).toBeNull();
+    expect(mockDelete).toHaveBeenCalledTimes(1);
   });
 });

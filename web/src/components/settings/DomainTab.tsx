@@ -272,7 +272,7 @@ export const DomainTab: React.FC<DomainTabProps> = ({
                 type="button"
                 variant="secondary"
                 size="sm"
-                disabled={domainError != null && domainConfig != null}
+                disabled={isDomainLoading || (domainError != null && domainConfig != null)}
                 onClick={onDeleteDomain}
                 isLoading={isDomainDeleting}
                 icon={<Trash2 className="w-3.5 h-3.5 text-red-400" />}

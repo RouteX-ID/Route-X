@@ -183,6 +183,10 @@ export const Webhooks: React.FC = () => {
   // simpan berikutnya (payload utuh) membatalkan simpan
   // pertama; toggle atas enabled lama juga membatalkan toggle
   // pertama. Keduanya terkunci sampai muat ulang selesai.
+  // Ronde 4 (PR8-R4-1 Neon): Hapus ikut terkunci — sesudah
+  // DELETE pertama selesai kunci per-item lepas sementara
+  // refresh tertunda, sehingga klik kedua atas kartu basi
+  // yang sama menerbitkan DELETE kedua.
   const aksiTerkunci = loading || (error != null && webhooks.length > 0);
 
   const openCreate = () => {
@@ -479,6 +483,9 @@ export const Webhooks: React.FC = () => {
   };
 
   const handleDelete = async (wh: Webhook) => {
+    // PR8-R4-1: hapus atas kartu basi/refresh tertunda ditolak
+    // di lapis handler, sama seperti Ubah/toggle di atas.
+    if (aksiTerkunci) return;
     // B-1072 (Putaran #20 K-02): lapis 1 dipasang SEBELUM
     // konfirmasi, pola B-1050 — hapus kedua selagi konfirmasi/
     // DELETE pertama berjalan tidak membuka konfirmasi tandingan
@@ -777,7 +784,7 @@ export const Webhooks: React.FC = () => {
                   <Button variant="secondary" size="sm" onClick={() => handleTest(wh)} isLoading={testingId === wh.id} icon={<Play className="w-3.5 h-3.5" />}>
                     Uji
                   </Button>
-                  <Button variant="secondary" size="sm" onClick={() => handleDelete(wh)} isLoading={deletingWebhookId === wh.id} icon={<Trash2 className="w-3.5 h-3.5" />}>
+                  <Button variant="secondary" size="sm" onClick={() => handleDelete(wh)} disabled={aksiTerkunci || deletingWebhookId === wh.id} isLoading={deletingWebhookId === wh.id} icon={<Trash2 className="w-3.5 h-3.5" />}>
                     Hapus
                   </Button>
                 </div>

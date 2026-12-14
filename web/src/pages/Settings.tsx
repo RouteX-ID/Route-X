@@ -106,6 +106,10 @@ export const Settings: React.FC = () => {
   // dulu berbagi satu flag, jadi keduanya berputar bersama dan yang tidak
   // diklik pun tampak sibuk/disabled.
   const [isDomainDeleting, setIsDomainDeleting] = useState(false);
+  // PR-8 ronde 4 (sensus PR8-R4-1): ref sinkron menahan klik
+  // Lepas Domain kedua selagi konfirmasi/DELETE pertama
+  // berjalan, pola B-1050 seperti hapus parameter di atas.
+  const deletingDomainRef = useRef(false);
   const [domainFeedback, setDomainFeedback] = useState<DomainFeedback>(null);
   // B-451: galat muat konfigurasi domain sebagai keadaan persisten
   // untuk tab — dulu hanya toast, sehingga domain terpasang tampak
@@ -569,19 +573,27 @@ export const Settings: React.FC = () => {
     // — saat segarkan konfigurasi gagal (data terakhir),
     // domain terpasang sebenarnya bisa sudah berbeda.
     if (domainError != null && domainConfig != null) return;
-    const confirmed = await confirmModal({
-      title: 'Lepas Domain Kustom',
-      message: 'Apakah Anda yakin ingin melepas domain dan mengembalikan akses ke IP publik bawaan?',
-      danger: true,
-      confirmText: 'Ya, Lepas Domain',
-    });
-    if (!confirmed) {
-      return;
-    }
-
+    // PR-8 ronde 4 (sensus PR8-R4-1): selama muat ulang
+    // konfigurasi berjalan konfigurasi lama tetap tampil —
+    // sesudah DELETE pertama selesai flag hapus lepas
+    // sementara refresh tertunda, jadi klik kedua menerbitkan
+    // DELETE kedua atas domain yang sudah terlepas.
+    if (isDomainLoading) return;
+    if (deletingDomainRef.current) return;
+    deletingDomainRef.current = true;
     setIsDomainDeleting(true);
-    setDomainFeedback(null);
     try {
+      const confirmed = await confirmModal({
+        title: 'Lepas Domain Kustom',
+        message: 'Apakah Anda yakin ingin melepas domain dan mengembalikan akses ke IP publik bawaan?',
+        danger: true,
+        confirmText: 'Ya, Lepas Domain',
+      });
+      if (!confirmed) {
+        return;
+      }
+
+      setDomainFeedback(null);
       await api.system.domain.delete();
       setInputDomain('');
       setDomainFeedback({
@@ -595,6 +607,7 @@ export const Settings: React.FC = () => {
         message: 'Gagal menghapus domain: ' + getErrorMessage(err),
       });
     } finally {
+      deletingDomainRef.current = false;
       setIsDomainDeleting(false);
     }
   };
