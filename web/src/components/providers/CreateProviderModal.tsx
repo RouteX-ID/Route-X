@@ -32,7 +32,7 @@ import {
   ProviderBrandIcon,
   type KnownProviderPreset,
 } from './ProviderIcons';
-import { matchExistingProvider, slugNamaProvider, galatProviderBaru, type GalatProviderBaru } from './providerMatching';
+import { matchExistingProvider, slugNamaProvider, galatProviderBaru, pesanHasilSinkron, type GalatProviderBaru } from './providerMatching';
 import { GalatField } from '../common/GalatField';
 import { extractAuthTokenFromInput, type PetunjukEkstraksi } from '../../utils/authExtractor';
 import type { KunciBahasa } from '../../lib/bahasa/kamus-id';
@@ -40,6 +40,7 @@ import { useToast } from '../../context/ToastContext';
 import { usePenjagaPerubahan } from '../../lib/usePenjagaPerubahan';
 import { useDaftarkanPemeriksaKotor } from '../../lib/useDaftarkanPemeriksaKotor';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
+import { bahasaAktif } from '../../lib/bahasa/inti';
 
 export interface CreateProviderModalProps {
   isOpen: boolean;
@@ -418,7 +419,21 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
         if (syncAfterSave) {
           setSavingStep(t('penyedia.menyinkronkanModel'));
           try {
-            await api.providers.syncModels(targetExistingProvider.id);
+            const syncRes = await api.providers.syncModels(targetExistingProvider.id);
+            // Kegagalan parsial (HTTP 200, sebagian model gagal
+            // disimpan / model basi) tidak boleh tenggelam di
+            // notifikasi sukses akun (temuan Blacksmith ronde 2
+            // PR #167): akun tetap sukses, hasil sinkron
+            // diperingatkan terpisah.
+            if ((syncRes.failed_count ?? 0) > 0 || (syncRes.stale_models?.length ?? 0) > 0) {
+              toast.warn(
+                pesanHasilSinkron(
+                  syncRes,
+                  targetExistingProvider.display_name || targetExistingProvider.name,
+                  bahasaAktif(),
+                ),
+              );
+            }
           } catch {
             // Non-blocking sync error
           }
@@ -501,6 +516,16 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
           try {
             const syncRes = await api.providers.syncModels(created.id);
             pulledCount = syncRes.count;
+            // Sama seperti jalur pool: kegagalan parsial HTTP 200
+            // wajib tampil sebagai peringatan, bukan sukses polos
+            // (temuan Blacksmith ronde 2 PR #167).
+            if ((syncRes.failed_count ?? 0) > 0 || (syncRes.stale_models?.length ?? 0) > 0) {
+              syncWarning = pesanHasilSinkron(
+                syncRes,
+                created.display_name || created.name,
+                bahasaAktif(),
+              );
+            }
           } catch (err: unknown) {
             const errMsg = err instanceof Error ? err.message : String(err);
             syncWarning = t('penyedia.sinkronisasiModelGagal', { pesan: errMsg });

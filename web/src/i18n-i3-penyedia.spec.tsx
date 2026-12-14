@@ -373,7 +373,11 @@ describe('i18n PR-I3 ronde Blacksmith: preset, label bawaan, validasi, konfirmas
     expect(screen.getByText('Maximum value 10.')).toBeInTheDocument();
   });
 
-  it('#3/#5 drawer kunci API: galat anggaran + nama Inggris dan mengikuti ganti bahasa', () => {
+  it('#3/#5 drawer kunci API: galat inline anggaran + nama kosong mengikuti ganti bahasa', () => {
+    // Temuan Blacksmith ronde 2 PR #167: uji lama mulai langsung
+    // Inggris dan mencari teks di seluruh dokumen — bisa lolos
+    // dari toast saja. Kini galat INLINE per id dibuktikan
+    // berganti bahasa saat form tetap terbuka.
     aturBahasaAktif('en');
     render(
       <ToastProvider>
@@ -383,8 +387,20 @@ describe('i18n PR-I3 ronde Blacksmith: preset, label bawaan, validasi, konfirmas
     fireEvent.change(screen.getByLabelText(/Client Key Name/), { target: { value: 'Klien' } });
     fireEvent.change(screen.getByLabelText(/Monthly Budget Limit/), { target: { value: 'abc' } });
     fireEvent.click(screen.getByRole('button', { name: /Generate API Key/ }));
-    expect(screen.getAllByText(/Invalid amount format/).length).toBeGreaterThan(0);
-    expect(screen.queryByText(/Format jumlah tidak valid/)).not.toBeInTheDocument();
+    const galatAnggaran = () => document.getElementById('key-anggaran-galat');
+    expect(galatAnggaran()).toHaveTextContent(/Invalid amount format/);
+    act(() => aturBahasaAktif('id'));
+    expect(galatAnggaran()).toHaveTextContent(/Format jumlah tidak valid/);
+    // Nama kosong, pola yang sama (arah sebaliknya): kosongkan
+    // nama + anggaran sah, submit dalam bahasa Indonesia, lalu
+    // ganti ke Inggris selagi galat inline tampil.
+    fireEvent.change(screen.getByLabelText(/Nama Kunci Klien/), { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText(/Batas Anggaran Bulanan/), { target: { value: '10' } });
+    fireEvent.click(screen.getByRole('button', { name: /Hasilkan Kunci API/ }));
+    const galatNama = () => document.getElementById('api-key-name-galat');
+    expect(galatNama()).toHaveTextContent('Nama kunci wajib diisi.');
+    act(() => aturBahasaAktif('en'));
+    expect(galatNama()).toHaveTextContent('Key name is required.');
   });
 
   it('#4 konfirmasi: tombol batal bawaan + penjaga tutup dwibahasa', async () => {

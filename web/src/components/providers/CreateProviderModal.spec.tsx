@@ -378,3 +378,97 @@ describe('CreateProviderModal — tombol mata kunci 44px di ponsel (B-1862)', ()
     expect(kelas).toContain('sm:min-h-[38px]');
   });
 });
+
+// Temuan Blacksmith ronde 2 PR #167: sinkronisasi otomatis
+// sesudah simpan mengembalikan HTTP 200 walau sebagian model
+// gagal disimpan — kegagalan parsial wajib tampil sebagai
+// peringatan di KEDUA jalur (pool + penyedia baru), akun tetap
+// sukses.
+describe('CreateProviderModal — sinkron parsial sesudah simpan (Blacksmith PR #167)', () => {
+  const hasilParsial = { count: 1, failed_count: 2, stale_models: [] as string[] };
+  const toastBaru = () => ({
+    success: vi.fn(),
+    error: vi.fn(),
+    warn: vi.fn(),
+    info: vi.fn(),
+  });
+
+  it('jalur pool: {count:1, failed_count:2} → sukses akun + warn hasil sinkron', async () => {
+    const existing = {
+      id: 'prov-openai',
+      name: 'openai',
+      display_name: 'OpenAI',
+      kind: 'openai',
+      base_url: 'https://api.openai.com/v1',
+      enabled: true,
+      created_at: '2026-01-01T00:00:00Z',
+      updated_at: '2026-01-01T00:00:00Z',
+    } as unknown as Provider;
+    const toast = toastBaru();
+    const handleOpenDrawer = vi.fn();
+    const api = {
+      providers: {
+        oauthExchange: vi.fn(async () => ({ account_email: 'uji@example.com' })),
+        syncModels: vi.fn(async () => hasilParsial),
+      },
+      credentials: { create: vi.fn(async () => ({})) },
+    };
+    renderModal({
+      selectedPreset: KNOWN_PROVIDERS[0],
+      providers: [existing],
+      toast,
+      handleOpenDrawer,
+      api: api as unknown as typeof ApiClient,
+    });
+    fireEvent.change(await screen.findByLabelText(/Kunci Rahasia API/), {
+      target: { value: 'sk-uji-123' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Tambahkan ke Pool/ }));
+    await waitFor(() => {
+      expect(toast.warn).toHaveBeenCalledWith(
+        expect.stringContaining('2 model gagal disimpan'),
+      );
+    });
+    // Akun tetap sukses: toast sukses kredensial + drawer dibuka.
+    expect(toast.success).toHaveBeenCalled();
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(handleOpenDrawer).toHaveBeenCalledWith(existing, 'credentials');
+  });
+
+  it('jalur penyedia baru: {count:1, failed_count:2} → warn dibuat-namun, bukan sukses polos', async () => {
+    const toast = toastBaru();
+    const handleOpenDrawer = vi.fn();
+    const api = {
+      providers: {
+        create: vi.fn(async () => ({ id: 'prov-baru', name: 'openai', display_name: 'OpenAI' })),
+        oauthExchange: vi.fn(async () => ({ account_email: 'uji@example.com' })),
+        syncModels: vi.fn(async () => hasilParsial),
+      },
+      credentials: { create: vi.fn(async () => ({})) },
+    };
+    renderModal({
+      selectedPreset: KNOWN_PROVIDERS[0],
+      providers: [],
+      toast,
+      handleOpenDrawer,
+      api: api as unknown as typeof ApiClient,
+    });
+    fireEvent.change(await screen.findByLabelText(/Kunci Rahasia API/), {
+      target: { value: 'sk-uji-123' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Daftarkan Penyedia/ }));
+    await waitFor(() => {
+      expect(toast.warn).toHaveBeenCalledWith(
+        expect.stringContaining('2 model gagal disimpan'),
+      );
+    });
+    expect(toast.warn.mock.calls[0][0]).toContain('dibuat, namun');
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(toast.error).not.toHaveBeenCalled();
+    // Penyedia tetap jadi: drawer dibuka ke kredensialnya.
+    expect(handleOpenDrawer).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'prov-baru' }),
+      'credentials',
+    );
+  });
+});

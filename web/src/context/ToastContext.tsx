@@ -100,6 +100,7 @@ interface ToastNotificationCardProps {
 }
 
 const ToastNotificationCard: React.FC<ToastNotificationCardProps> = ({ toast, onClose }) => {
+  const { t } = useBahasa();
   const { id, type, title, message, duration = 4000 } = toast;
   const config = typeConfigs[type] || typeConfigs.info;
 
@@ -212,7 +213,7 @@ const ToastNotificationCard: React.FC<ToastNotificationCardProps> = ({ toast, on
         </div>
         <button
           type="button"
-          aria-label="Tutup notifikasi"
+          aria-label={t('umum.tutupNotifikasi')}
           onClick={() => onClose(id)}
           className="p-1 min-w-[28px] min-h-[28px] inline-flex items-center justify-center rounded-md text-text-muted hover:text-text-primary hover:bg-border transition-colors -mr-1 -mt-1"
         >
@@ -344,18 +345,18 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         showToast('success', msg, titleOrOpt, opt);
       },
       error: (msg: string, titleOrOpt?: string | ToastOptions, opt?: ToastOptions) => {
-        const defaultTitle = typeof titleOrOpt === 'string' ? titleOrOpt : titleOrOpt?.title || 'Terjadi Kesalahan';
+        const defaultTitle = typeof titleOrOpt === 'string' ? titleOrOpt : titleOrOpt?.title || t('umum.terjadiKesalahan');
         showToast('error', msg, typeof titleOrOpt === 'string' ? defaultTitle : { ...titleOrOpt, title: defaultTitle }, opt);
       },
       warn: (msg: string, titleOrOpt?: string | ToastOptions, opt?: ToastOptions) => {
-        const defaultTitle = typeof titleOrOpt === 'string' ? titleOrOpt : titleOrOpt?.title || 'Peringatan';
+        const defaultTitle = typeof titleOrOpt === 'string' ? titleOrOpt : titleOrOpt?.title || t('umum.peringatan');
         showToast('warn', msg, typeof titleOrOpt === 'string' ? defaultTitle : { ...titleOrOpt, title: defaultTitle }, opt);
       },
       info: (msg: string, titleOrOpt?: string | ToastOptions, opt?: ToastOptions) => {
         showToast('info', msg, titleOrOpt, opt);
       },
     }),
-    [showToast]
+    [showToast, t]
   );
 
   // Penanda janji konfirmasi yang masih menggantung (audit3 V-FF-24):

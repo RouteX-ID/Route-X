@@ -47,12 +47,13 @@ import { useDaftarkanPemeriksaKotor } from '../lib/useDaftarkanPemeriksaKotor';
 import { labelKesehatan } from '../lib/labelStatus';
 import { formatWaktu } from '../lib/formatWaktu';
 import { useBahasa } from '../lib/bahasa/BahasaProvider';
+import { bahasaAktif } from '../lib/bahasa/inti';
 
 export { matchPresetForProvider, matchExistingProvider };
 
 export const Providers: React.FC = () => {
   const { toast, confirmModal } = useToast();
-  const { t, bahasa } = useBahasa();
+  const { t } = useBahasa();
 
   const queryClient = useQueryClient();
 
@@ -405,7 +406,10 @@ export const Providers: React.FC = () => {
     setSyncingId(prov.id);
     try {
       const res = await api.providers.syncModels(prov.id);
-      const msg = pesanHasilSinkron(res, prov.display_name || prov.name, bahasa);
+      // Bahasa dibaca SESUDAH await: bahasa bisa diganti dari tab
+      // lain selagi sinkron berjalan — judul t() dan isi pesan
+      // wajib satu bahasa (temuan Blacksmith ronde 2 PR #167).
+      const msg = pesanHasilSinkron(res, prov.display_name || prov.name, bahasaAktif());
       toast.success(msg, t('penyedia.modelDisinkronkan'));
       await loadProviderDetails(prov.id);
       // Catatan FE-22 (PR-F1, ronde 1 Neon): daftar model global TIDAK
