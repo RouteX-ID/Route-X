@@ -1,0 +1,39 @@
+name: Pemantauan dan review PR
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: routex-pr-review-${{ github.event.pull_request.number || 'cron' }}
+  cancel-in-progress: false
+
+jobs:
+  review:
+    name: Review PR secara baca-saja
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Jalankan reviewer PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ROUTEX_OPENAI_API_KEY: ${{ secrets.ROUTEX_OPENAI_API_KEY }}
+          ROUTEX_ANTHROPIC_API_KEY: ${{ secrets.ROUTEX_ANTHROPIC_API_KEY }}
+          OPENAI_MODEL: gpt-4.1-mini
+          ANTHROPIC_MODEL: claude-sonnet-4-5
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: python3 scripts/review_active_prs.py
