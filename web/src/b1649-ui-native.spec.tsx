@@ -3,6 +3,7 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { RequestFilterBar } from './components/requests/RequestFilterBar';
+import { kamusId } from './lib/bahasa/kamus-id';
 
 // B-1649 — pengunci aturan render UI (Arpay, 24 Nov 2026): SEMUA UI
 // wajib dirender aplikasi/project; tidak boleh ada kontrol yang
@@ -96,9 +97,9 @@ describe('B-1649 — sensus mekanis: nol elemen render bawaan browser di sumber 
 
   it('B-1654: ketiga Select RequestFilterBar ber-placeholder deskriptif + opsi galat provider', () => {
     const src = readFileSync(join(AKAR_SRC, 'components/requests/RequestFilterBar.tsx'), 'utf8');
-    expect(src).toContain('placeholder="Pilih penyedia"');
-    expect(src).toContain('placeholder="Pilih status"');
-    expect(src).toContain('placeholder="Pilih rentang waktu"');
+    expect(src).toContain('permintaan.pilihPenyedia'); expect(kamusId['permintaan.pilihPenyedia']).toContain('Pilih penyedia');
+    expect(src).toContain('permintaan.pilihStatus'); expect(kamusId['permintaan.pilihStatus']).toContain('Pilih status');
+    expect(src).toContain('permintaan.pilihRentangWaktu'); expect(kamusId['permintaan.pilihRentangWaktu']).toContain('Pilih rentang waktu');
     expect(src).toContain('__galat_provider');
   });
 

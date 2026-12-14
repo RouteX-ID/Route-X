@@ -119,12 +119,12 @@ describe('B-1118: keluarga "Reset" menjadi "Setel Ulang"', () => {
     expect(src).not.toContain('Circuit breaker berhasil disetel ulang');
     expect(src).not.toContain('Breaker Disetel Ulang');
     expect(src).not.toContain('Gagal menyetel ulang circuit breaker');
-    expect(src).toContain("title: 'Setel Ulang Pemutus Sirkuit'");
-    expect(src).toContain('Setel ulang pemutus sirkuit');
-    expect(src).toContain("confirmText: 'Ya, Setel Ulang Pemutus Sirkuit'");
-    expect(src).toContain('Pemutus sirkuit berhasil disetel ulang');
-    expect(src).toContain('Pemutus Sirkuit Disetel Ulang');
-    expect(src).toContain('Gagal menyetel ulang pemutus sirkuit');
+    expect(src).toContain('perutean.setelUlangSirkuitJudul'); expect(kamusId['perutean.setelUlangSirkuitJudul']).toContain('Setel Ulang Pemutus Sirkuit');
+    expect(src).toContain('perutean.setelUlangSirkuitPesan'); expect(kamusId['perutean.setelUlangSirkuitPesan']).toContain('Setel ulang pemutus sirkuit');
+    expect(src).toContain('perutean.yaSetelUlangSirkuit'); expect(kamusId['perutean.yaSetelUlangSirkuit']).toContain('Ya, Setel Ulang Pemutus Sirkuit');
+    expect(src).toContain('perutean.sirkuitDisetelUlang'); expect(kamusId['perutean.sirkuitDisetelUlang']).toContain('Pemutus sirkuit berhasil disetel ulang');
+    expect(src).toContain('perutean.sirkuitDisetelUlangJudul'); expect(kamusId['perutean.sirkuitDisetelUlangJudul']).toContain('Pemutus Sirkuit Disetel Ulang');
+    expect(src).toContain('perutean.gagalSetelUlangSirkuit'); expect(kamusId['perutean.gagalSetelUlangSirkuit']).toContain('Gagal menyetel ulang pemutus sirkuit');
   });
 
   it('Users: dialog + label + tombol + toast reset kata sandi memakai "Setel Ulang"', () => {
@@ -148,7 +148,7 @@ describe('B-1118: keluarga "Reset" menjadi "Setel Ulang"', () => {
     const src = baca('components/requests/RequestFilterBar.tsx');
     expect(src).not.toContain('aria-label="Reset semua filter permintaan"');
     expect(src).not.toContain('Reset Filter');
-    expect(src).toContain('aria-label="Setel ulang semua filter permintaan"');
+    expect(src).toContain('permintaan.setelUlangAria'); expect(kamusId['permintaan.setelUlangAria']).toContain('Setel ulang semua filter permintaan');
     expect(src).toContain('Setel Ulang Filter');
   });
 
@@ -224,7 +224,7 @@ describe('B-1120: "fallback" di prosa panduan menjadi "cadangan"', () => {
     expect(baca('pages/Budgets.tsx')).not.toContain('Kebijakan fallback default');
     expect(baca('pages/Budgets.tsx')).toContain('Kebijakan cadangan bawaan');
     expect(baca('pages/RoutingRules.tsx')).not.toContain('Jalur fallback akan');
-    expect(baca('pages/RoutingRules.tsx')).toContain('Jalur cadangan akan');
+    expect(baca('pages/RoutingRules.tsx')).toContain('perutean.hapusAturanPesanNama'); expect(kamusId['perutean.hapusAturanPesanNama']).toContain('Jalur cadangan akan');
   });
 });
 
@@ -336,7 +336,7 @@ describe('B-1137: "provisioning relay" menjadi "penyediaan relay"', () => {
   it('Egress: deskripsi halaman memakai "penyediaan relay"', () => {
     const src = baca('pages/Egress.tsx');
     expect(src).not.toContain('provisioning relay');
-    expect(src).toContain('penyediaan relay dan uji koneksi');
+    expect(src).toContain('egress.deskripsi'); expect(kamusId['egress.deskripsi']).toContain('penyediaan relay dan uji koneksi');
   });
 });
 

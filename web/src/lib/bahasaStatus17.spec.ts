@@ -1,3 +1,4 @@
+import { kamusId } from './bahasa/kamus-id';
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -169,8 +170,8 @@ describe('sensus permukaan B-988..B-996', () => {
 
   it('B-992: sakelar Pemantauan Berkala memakai satu label kanonis Indonesia di kedua keadaan', () => {
     const src = bacaSrc('pages/Requests.tsx');
-    expect(src).toContain("'Pemantauan Berkala Aktif'");
-    expect(src).toContain("'Pemantauan Berkala Nonaktif'");
+    expect(src).toContain('permintaan.pemantauanAktif'); expect(kamusId['permintaan.pemantauanAktif']).toContain('Pemantauan Berkala Aktif');
+    expect(src).toContain('permintaan.pemantauanNonaktif'); expect(kamusId['permintaan.pemantauanNonaktif']).toContain('Pemantauan Berkala Nonaktif');
     expect(src).not.toContain('Live Stream');
   });
 

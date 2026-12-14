@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { kamusId } from './lib/bahasa/kamus-id';
 
 // Putaran Bersih UI/UX #25 — MR-1 (Residu #24: B-1195, B-1196, B-1203, B-1209):
 // String bahasa permukaan yang lolos dari Perbaikan #24 karena spec
@@ -68,7 +69,7 @@ describe('B-1195 + B-1196: galat deploy Deno di CloudProvisionDrawer', () => {
     expect(src).not.toContain('Gagal mendeploy ke Deno Deploy. Pastikan access token valid.');
     expect(src).not.toContain('mendeploy');
     expect(src).not.toContain('Pastikan access token valid.');
-    expect(src).toContain("setGalat(message || 'Gagal menyebarkan ke Deno Deploy. Pastikan token akses valid.');");
+    expect(src).toContain("'egress.gagalDeno'"); expect(kamusId['egress.gagalDeno']).toContain('Gagal menyebarkan ke Deno Deploy. Pastikan token akses valid.');
   });
 });
 
@@ -93,7 +94,7 @@ describe('B-1209: galat fallback salin di clipboard.ts', () => {
 describe('Penjaga: yang dinyatakan TIDAK disentuh tetap ada', () => {
   it('"Deno Deploy Access Token" sebagai nama field produk dipertahankan', () => {
     const src = baca('components/egress/CloudProvisionDrawer.tsx');
-    expect(src).toContain("setGalat('Deno Deploy Access Token wajib diisi.', 'deno-token');");
+    expect(src).toContain("setGalat({ kunci: 'egress.denoTokenWajib' }, 'deno-token')"); expect(kamusId['egress.denoTokenWajib']).toContain('Deno Deploy Access Token wajib diisi.');
     expect(src).toContain('Deno Deploy Access Token *');
   });
 

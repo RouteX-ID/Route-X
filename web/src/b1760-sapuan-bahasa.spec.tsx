@@ -113,20 +113,20 @@ describe('Sapuan bahasa (sumber)', () => {
 
   it('B-1773: kata kelas 4xx "PERINGATAN" + pemberitahuan payload berbahasa "permintaan"', () => {
     const u = baca('components/requests/utils.ts');
-    expect(u).toContain("return 'PERINGATAN';");
+    expect(u).toContain('permintaan.kelasPeringatan'); expect(kamusId['permintaan.kelasPeringatan']).toContain('PERINGATAN');
     expect(u).not.toContain("return 'WARN';");
     // Ronde 2 PR #57: kelas 5xx diselaraskan dari 'ERR' ke 'GALAT'
     // agar pasangan 4xx/5xx berbahasa konsisten.
-    expect(u).toContain("return 'GALAT';");
+    expect(u).toContain('permintaan.kelasGalat'); expect(kamusId['permintaan.kelasGalat']).toContain('GALAT');
     expect(u).not.toContain("return 'ERR';");
     const m = baca('components/requests/RequestInspectorModal.tsx');
-    expect(m).toContain('Payload permintaan tidak disimpan untuk permintaan ini.');
+    expect(m).toContain('permintaan.payloadTidakDisimpan'); expect(kamusId['permintaan.payloadTidakDisimpan']).toContain('Payload permintaan tidak disimpan untuk permintaan ini.');
     expect(m).not.toContain('Payload request tidak disimpan');
     // Kata "event" dipertahankan oleh keputusan Arpay 29 Nov 2026 —
     // klaim kosong linimasa di spec fase 27 TIDAK ikut diubah.
     // Ronde 2 PR #57: pengunci memeriksa berkas produksi (m) secara
     // langsung, bukan berkas spec lain — teks itu dirender di
     // RequestInspectorModal.tsx:451.
-    expect(m).toContain('Tidak ada rekaman event sekunder.');
+    expect(m).toContain('permintaan.tidakAdaEvent'); expect(kamusId['permintaan.tidakAdaEvent']).toContain('Tidak ada rekaman event sekunder.');
   });
 });

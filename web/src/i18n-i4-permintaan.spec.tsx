@@ -1,0 +1,198 @@
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import { RequestFilterBar } from './components/requests/RequestFilterBar';
+import { RequestTableSkeleton } from './components/requests/RequestTableSkeleton';
+import { RuleCard } from './components/routing/RuleCard';
+import { CircuitBreakersPanel } from './components/routing/CircuitBreakersPanel';
+import { EgressPoolCard } from './components/egress/EgressPoolCard';
+import { aturBahasaAktif, t, tJamak } from './lib/bahasa/inti';
+import {
+  bangunDeskripsiAutoModelOnly,
+  normalisasiDeskripsiAutoModelOnly,
+} from './components/routing/types';
+import { LABEL_STRATEGI, validasiPipeline } from './lib/rulePipeline';
+import type { EgressPool, RoutingRule } from './types';
+
+// PR-I4: satu uji render en untuk permukaan permintaan +
+// perutean + egress (pola PR-I2/I3) — bukan duplikasi suite id.
+// Nilai id identik kata-per-kata dijaga suite lama yang tak
+// diubah + paritas.spec.
+
+afterEach(() => aturBahasaAktif('id'));
+
+const rule = {
+  id: 'r-1',
+  name: 'Aturan Uji',
+  priority: 1,
+  match_capabilities: [],
+  strategy: 'priority',
+  max_attempts: 3,
+  backoff_ms: 100,
+  failure_threshold: 5,
+  open_duration_ms: 30000,
+  half_open_probes: 1,
+  enabled: true,
+  created_at: '',
+  updated_at: '',
+  providers: [],
+} as unknown as RoutingRule;
+
+describe('i18n PR-I4: permintaan berbahasa Inggris', () => {
+  it('RequestFilterBar: tab, pencarian, dan filter lanjutan Inggris', () => {
+    aturBahasaAktif('en');
+    render(
+      <RequestFilterBar
+        activeTab="all"
+        onTabChange={vi.fn()}
+        search=""
+        onSearchChange={vi.fn()}
+        onProviderFilterChange={vi.fn()}
+        providers={[]}
+        providersError="network down"
+        onStatusFilterChange={vi.fn()}
+        onTimeRangeFilterChange={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('All Requests')).toBeInTheDocument();
+    expect(screen.getByText('Success')).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('Search requests…')).toBeInTheDocument();
+    expect(screen.getByText('Provider list failed to load')).toBeInTheDocument();
+    expect(
+      screen.getByLabelText('Filter by upstream provider'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Semua Permintaan|Cari permintaan/)).not.toBeInTheDocument();
+  });
+
+  it('RequestTableSkeleton: kepala kolom Inggris', () => {
+    aturBahasaAktif('en');
+    render(<RequestTableSkeleton />);
+    expect(screen.getByText('Status & Request ID')).toBeInTheDocument();
+    expect(screen.getByText('Model & Provider')).toBeInTheDocument();
+    expect(screen.getByText('Time & Client')).toBeInTheDocument();
+    expect(screen.getByText('Actions')).toBeInTheDocument();
+  });
+
+  it('jamak ditampilkan: satu vs banyak', () => {
+    aturBahasaAktif('en');
+    expect(
+      tJamak('permintaan.ditampilkanSatu', 'permintaan.ditampilkanLain', 1),
+    ).toBe('1 request shown.');
+    expect(
+      tJamak('permintaan.ditampilkanSatu', 'permintaan.ditampilkanLain', 7),
+    ).toBe('7 requests shown.');
+  });
+});
+
+describe('i18n PR-I4: perutean berbahasa Inggris', () => {
+  it('RuleCard: mode, strategi, dan aksi Inggris', () => {
+    aturBahasaAktif('en');
+    render(
+      <RuleCard
+        rule={rule}
+        models={[]}
+        providers={[]}
+        onEdit={vi.fn()}
+        onConfigureProviders={vi.fn()}
+        onToggle={vi.fn()}
+        onDelete={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('Smart Routing')).toBeInTheDocument();
+    expect(screen.getByText('Priority: 1')).toBeInTheDocument();
+    expect(screen.getByText('Routing Strategy')).toBeInTheDocument();
+    expect(screen.getByText('Priority')).toBeInTheDocument();
+    expect(screen.getByText('3 attempts')).toBeInTheDocument();
+    expect(screen.getByText('Edit Rule')).toBeInTheDocument();
+    expect(screen.getByLabelText('Edit rule Aturan Uji')).toBeInTheDocument();
+    expect(screen.queryByText(/Perutean Cerdas|Ubah Aturan/)).not.toBeInTheDocument();
+  });
+
+  it('CircuitBreakersPanel sehat: judul + chip Inggris', () => {
+    aturBahasaAktif('en');
+    render(
+      <CircuitBreakersPanel
+        breakers={[]}
+        providers={[]}
+        rules={[]}
+        models={[]}
+        isBreakersLoading={false}
+        breakersError={null}
+        loadBreakers={vi.fn()}
+        handleResetBreaker={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('Circuit Breakers')).toBeInTheDocument();
+    expect(screen.getByText('All Operating Normally')).toBeInTheDocument();
+    expect(
+      screen.getByText('All Provider Circuits Normal (Closed)'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Providers Monitored')).toBeInTheDocument();
+    expect(screen.getByText('0 Connected')).toBeInTheDocument();
+    expect(screen.queryByText(/Pemutus Sirkuit|Terhubung/)).not.toBeInTheDocument();
+  });
+
+  it('LABEL_STRATEGI + validasiPipeline mengikuti bahasa', () => {
+    expect(t(LABEL_STRATEGI.priority.label)).toBe('Prioritas');
+    aturBahasaAktif('en');
+    expect(t(LABEL_STRATEGI.priority.label)).toBe('Priority');
+    expect(t(LABEL_STRATEGI.lowest_latency.label)).toBe('Lowest Latency');
+    expect(validasiPipeline(null)).toEqual([
+      'The pipeline recipe must not be empty.',
+    ]);
+  });
+
+  it('deskripsi auto model-only mengikuti bahasa saat dibuat + normalisasi dua arah', () => {
+    expect(bangunDeskripsiAutoModelOnly('gpt-5', 'OpenAI')).toBe(
+      'Terusan 1:1 langsung ke model gpt-5 via OpenAI',
+    );
+    aturBahasaAktif('en');
+    expect(bangunDeskripsiAutoModelOnly('gpt-5', 'OpenAI')).toBe(
+      'Direct 1:1 passthrough to model gpt-5 via OpenAI',
+    );
+    // Bentuk id lama terbaca dan dinormalisasi ke bahasa aktif.
+    expect(
+      normalisasiDeskripsiAutoModelOnly(
+        'Terusan 1:1 langsung ke model gpt-5 via OpenAI',
+      ),
+    ).toBe('Direct 1:1 passthrough to model gpt-5 via OpenAI');
+    expect(
+      normalisasiDeskripsiAutoModelOnly('Direct 1:1 passthrough ke model gpt-5'),
+    ).toBe('Direct 1:1 passthrough to model gpt-5');
+    expect(normalisasiDeskripsiAutoModelOnly('Catatan operator')).toBe(
+      'Catatan operator',
+    );
+  });
+});
+
+describe('i18n PR-I4: egress berbahasa Inggris', () => {
+  it('EgressPoolCard: status, latensi, dan aksi Inggris', () => {
+    aturBahasaAktif('en');
+    const pool = {
+      id: 'pool-1',
+      name: 'Pool Uji',
+      description: '',
+      kind: 'PROXY',
+      enabled: true,
+      weight: 1,
+      region: 'global',
+      last_health_status: 'healthy',
+      last_latency_ms: 42,
+      created_at: '',
+    } as unknown as EgressPool;
+    render(
+      <EgressPoolCard
+        pool={pool}
+        isTesting={false}
+        onTestProbe={vi.fn()}
+        onEdit={vi.fn()}
+        onDelete={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('Active')).toBeInTheDocument();
+    expect(screen.getByText('Connected (42 ms)')).toBeInTheDocument();
+    expect(screen.getByText('Ping Test')).toBeInTheDocument();
+    expect(screen.getByText('Edit')).toBeInTheDocument();
+    expect(screen.getByText('Delete')).toBeInTheDocument();
+    expect(screen.queryByText(/Terhubung|Uji Ping/)).not.toBeInTheDocument();
+  });
+});

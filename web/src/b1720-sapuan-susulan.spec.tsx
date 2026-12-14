@@ -9,6 +9,7 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { CredentialsTab } from './components/providers/CredentialsTab';
 import type { api as ApiClient } from './api/client';
 import type { Provider } from './types';
+import { kamusId } from './lib/bahasa/kamus-id';
 
 const AKAR = resolve(__dirname);
 const baca = (rel: string) => readFileSync(resolve(AKAR, rel), 'utf8');
@@ -207,8 +208,8 @@ describe('B-1730: label jalur egress memakai Proksi', () => {
 describe('B-1731: layar sukses CloudProvisionDrawer', () => {
   const src = baca('components/egress/CloudProvisionDrawer.tsx');
   it("proksi + menu Penyedia; frasa lama punah", () => {
-    expect(src).toContain('Jalur proksi egress baru');
-    expect(src).toContain('Buka menu <strong>Penyedia</strong>, ubah penyedia yang Anda inginkan');
+    expect(src).toContain('egress.jalurBaruAwal'); expect(kamusId['egress.jalurBaruAwal']).toContain('Jalur proksi egress baru');
+    expect(src).toContain('egress.langkahAwal'); expect(kamusId['egress.langkahAwal']).toContain('Buka menu '); expect(kamusId['egress.langkahPenyedia']).toContain('Penyedia'); expect(kamusId['egress.langkahTengah']).toContain(', ubah penyedia yang Anda inginkan');
     expect(src).not.toContain('Jalur proxy egress baru');
     expect(src).not.toContain('<strong>AI Providers</strong>');
   });
@@ -392,10 +393,10 @@ describe('B-1708-A2 (ronde 1 Neon, UI #7): wadah pemilih mode CreateRuleDrawer s
 describe('B-1730/B-1731 (ronde 1 Neon): sisa bahasa Inggris CloudProvisionDrawer + SettingsTab + Providers', () => {
   it('CloudProvisionDrawer: proksi/proyek', () => {
     const src = baca('components/egress/CloudProvisionDrawer.tsx');
-    expect(src).toContain('URL proksi berhasil disalin.');
-    expect(src).toContain('Mengunggah skrip streaming proksi ke Deno Edge…');
-    expect(src).toContain('URL Endpoint Proksi:');
-    expect(src).toContain('Nama Proyek Deno');
+    expect(src).toContain('egress.urlProksiDisalin'); expect(kamusId['egress.urlProksiDisalin']).toContain('URL proksi berhasil disalin.');
+    expect(src).toContain('egress.progresDenoUnggah'); expect(kamusId['egress.progresDenoUnggah']).toContain('Mengunggah skrip streaming proksi ke Deno Edge…');
+    expect(src).toContain('egress.urlEndpointProksi'); expect(kamusId['egress.urlEndpointProksi']).toContain('URL Endpoint Proksi:');
+    expect(src).toContain('egress.namaProyekDeno'); expect(kamusId['egress.namaProyekDeno']).toContain('Nama Proyek Deno');
     expect(src).not.toContain('URL proxy berhasil disalin.');
     expect(src).not.toContain('Mengunggah skrip streaming proxy');
     expect(src).not.toContain('URL Endpoint Proxy:');

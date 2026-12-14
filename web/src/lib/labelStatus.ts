@@ -82,13 +82,15 @@ const PETA_STATUS_PENGIRIMAN: PetaLabel = {
   abandoned: 'Ditinggalkan',
 };
 
-const PETA_STATUS_EGRESS: PetaLabel = {
-  active: 'Aktif',
-  disabled: 'Nonaktif',
+// PR-I4: status egress + keadaan biaya ikut bahasa aktif
+// (permukaan egress/permintaan); peta enum -> kunci kamus.
+const PETA_STATUS_EGRESS: Record<string, KunciBahasa> = {
+  active: 'umum.statusEgressAktif',
+  disabled: 'umum.statusEgressNonaktif',
 };
 
-const PETA_STATUS_BIAYA: PetaLabel = {
-  UNPRICED: 'Belum Ada Harga',
+const PETA_STATUS_BIAYA: Record<string, KunciBahasa> = {
+  UNPRICED: 'umum.statusBiayaBelumAdaHarga',
 };
 
 function petakan(peta: PetaLabel, status: string | null | undefined): string {
@@ -120,12 +122,12 @@ export function labelStatusPengiriman(status: string | null | undefined): string
 
 /** Label status aktif pool egress (enum: active/disabled). */
 export function labelStatusEgress(status: string | null | undefined): string {
-  return petakan(PETA_STATUS_EGRESS, status);
+  return petakanKunci(PETA_STATUS_EGRESS, status);
 }
 
 /** Label keadaan biaya (enum: UNPRICED = belum ada harga berlaku). */
 export function labelStatusBiaya(status: string | null | undefined): string {
-  return petakan(PETA_STATUS_BIAYA, status);
+  return petakanKunci(PETA_STATUS_BIAYA, status);
 }
 
 /** Label status pekerjaan latar (enum backend: ok/running/failed/idle). */

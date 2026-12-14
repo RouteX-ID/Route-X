@@ -1,3 +1,4 @@
+import { kamusId } from './lib/bahasa/kamus-id';
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
@@ -81,7 +82,7 @@ describe('W10-03: placeholder Deskripsi aturan perutean dipersingkat', () => {
       'components/routing/CreateRuleDrawer.tsx',
       'components/routing/EditRuleDrawer.tsx',
     ]) {
-      expect(baca(rel)).toContain('placeholder="Catatan tujuan aturan…"');
+      expect(baca(rel)).toContain("placeholder={t('perutean.deskripsiPlaceholder')}"); expect(kamusId['perutean.deskripsiPlaceholder']).toContain('Catatan tujuan aturan…');
     }
     expect(semuaSumber()).not.toContain(
       'Catatan tujuan atau spesifikasi aturan…',

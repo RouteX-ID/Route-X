@@ -237,7 +237,7 @@ describe('R-05 — elipsis satu karakter "…" di semua teks dinamis', () => {
     // [berkas, string lama yang harus hilang, string baru yang harus ada]
     ['lib/bahasa/kamus-id.ts', ['Memuat modul {nama}...'], ['Memuat modul {nama}…']],
     ['lib/bahasa/kamus-id.ts', ['Memuat data telemetri...'], ['Memuat data telemetri…']],
-    ['pages/Requests.tsx', ['Muat Lebih Banyak...'], ['Muat Lebih Banyak…']],
+    ['lib/bahasa/kamus-id.ts', ['Muat Lebih Banyak...'], ['Muat Lebih Banyak…']],
     ['pages/AuditLogs.tsx', [], ['Muat Lebih Banyak…']],
     [
       'pages/Webhooks.tsx',
@@ -287,7 +287,7 @@ describe('R-05 — elipsis satu karakter "…" di semua teks dinamis', () => {
       ['Cari kunci API…'],
     ],
     [
-      'components/requests/RequestFilterBar.tsx',
+      'lib/bahasa/kamus-id.ts',
       ['Cari permintaan...'],
       ['Cari permintaan…'],
     ],

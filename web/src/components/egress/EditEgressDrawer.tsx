@@ -10,6 +10,7 @@ import { useToast } from '../../context/ToastContext';
 import { usePenjagaPerubahan } from '../../lib/usePenjagaPerubahan';
 import { useDaftarkanPemeriksaKotor } from '../../lib/useDaftarkanPemeriksaKotor';
 import type { EgressPool } from '../../types';
+import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 
 interface EditEgressFormData {
   name: string;
@@ -43,6 +44,7 @@ export const EditEgressDrawer: React.FC<EditEgressDrawerProps> = ({
   onSuccess,
 }) => {
   const { toast, confirmModal } = useToast();
+  const { t } = useBahasa();
   const isDrawerOpen = isOpen !== undefined ? isOpen : Boolean(pool);
   const [editForm, setEditForm] = useState<EditEgressFormData>(INITIAL_EDIT_FORM);
   const [showProxyUrl, setShowProxyUrl] = useState(false);
@@ -50,7 +52,8 @@ export const EditEgressDrawer: React.FC<EditEgressDrawerProps> = ({
   // B-1019: galat validasi klien Nama Pool (satu-satunya field wajib
   // di drawer edit; URL proxy opsional-oleh-rancangan — kosong
   // berarti tidak mengubah URL saat ini). Pola GalatField B-812.
-  const [galatNama, setGalatNama] = useState<string | null>(null);
+  // PR-I4: galat sebagai boolean, teks dari kamus saat tampil.
+  const [galatNama, setGalatNama] = useState(false);
 
   // B-1053: potret awal form (saat pool dimuat) — pembanding
   // keadaan kotor untuk penjaga tutup di bawah.
@@ -74,7 +77,7 @@ export const EditEgressDrawer: React.FC<EditEgressDrawerProps> = ({
       setEditForm(awal);
       setPotretAwal(awal);
       setShowProxyUrl(false);
-      setGalatNama(null);
+      setGalatNama(false);
     }
   }, [pool]);
 
@@ -86,11 +89,11 @@ export const EditEgressDrawer: React.FC<EditEgressDrawerProps> = ({
 
     // B-1019: nama kosong/putih tidak boleh memanggil API.
     if (!editForm.name.trim()) {
-      setGalatNama('Nama pool wajib diisi.');
-      toast.error('Nama pool wajib diisi.', 'Data Egress Tidak Lengkap');
+      setGalatNama(true);
+      toast.error(t('egress.namaPoolWajib'), t('egress.dataTidakLengkap'));
       return;
     }
-    setGalatNama(null);
+    setGalatNama(false);
 
     setIsSubmitting(true);
     try {
@@ -106,12 +109,12 @@ export const EditEgressDrawer: React.FC<EditEgressDrawerProps> = ({
       }
 
       await api.egress.update(pool.id, payload);
-      toast.success('Pool proxy egress berhasil diperbarui.', 'Perubahan Disimpan');
+      toast.success(t('egress.poolDiperbarui'), t('egress.perubahanDisimpan'));
       onSuccess();
       onClose();
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : String(err);
-      toast.error('Gagal memperbarui pool egress: ' + message);
+      toast.error(t('egress.gagalMemperbaruiPool', { pesan: message }));
     } finally {
       setIsSubmitting(false);
     }
@@ -133,21 +136,21 @@ export const EditEgressDrawer: React.FC<EditEgressDrawerProps> = ({
     <Drawer
       isOpen={isDrawerOpen}
       onClose={handleClose}
-      title="Ubah Pool Proxy Egress"
+      title={t('egress.ubahPoolJudul')}
       footer={
         <>
           <Button variant="ghost" onClick={handleClose} disabled={isSubmitting}>
-            Batal
+            {t('umum.batal')}
           </Button>
           <Button variant="primary" type="submit" form="edit-egress-form" isLoading={isSubmitting}>
-            Simpan Perubahan
+            {t('egress.simpanPerubahan')}
           </Button>
         </>
       }
     >
       <form id="edit-egress-form" noValidate onSubmit={handleSubmit} className="space-y-4 text-xs">
         <div>
-          <label htmlFor="edit-egress-name" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">Nama Pool *</label>
+          <label htmlFor="edit-egress-name" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">{t('egress.namaPool')}</label>
           <input
             id="edit-egress-name"
             type="text"
@@ -155,7 +158,7 @@ export const EditEgressDrawer: React.FC<EditEgressDrawerProps> = ({
             value={editForm.name}
             onChange={(e) => {
               setEditForm({ ...editForm, name: e.target.value });
-              if (galatNama) setGalatNama(null);
+              if (galatNama) setGalatNama(false);
             }}
             aria-invalid={galatNama ? true : undefined}
             aria-describedby={galatNama ? 'edit-egress-name-galat' : undefined}
@@ -163,16 +166,16 @@ export const EditEgressDrawer: React.FC<EditEgressDrawerProps> = ({
           />
           {galatNama && (
             <GalatField id="edit-egress-name-galat" className="text-[11px] text-status-error mt-1.5">
-              {galatNama}
+              {t('egress.namaPoolWajib')}
             </GalatField>
           )}
         </div>
         <div>
-          <label htmlFor="edit-egress-description" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">Deskripsi</label>
+          <label htmlFor="edit-egress-description" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">{t('egress.deskripsiLabel')}</label>
           <input
             id="edit-egress-description"
             type="text"
-            placeholder="Catatan bebas untuk pool ini (opsional)"
+            placeholder={t('egress.deskripsiPlaceholder')}
             value={editForm.description}
             onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
             className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary focus:outline-none focus:border-accent"
@@ -180,19 +183,19 @@ export const EditEgressDrawer: React.FC<EditEgressDrawerProps> = ({
         </div>
         <Select
           id="edit-egress-kind"
-          label="Protokol Proxy"
+          label={t('egress.protokolProxy')}
           value={editForm.kind}
           onChange={(val) => setEditForm({ ...editForm, kind: val })}
           options={[
-            { value: 'socks5', label: 'SOCKS5 Proxy', description: 'Protokol soket mentah tcp/udp dengan transpor siluman' },
-            { value: 'http', label: 'HTTP Proxy', description: 'Penerus proksi http standar' },
-            { value: 'https', label: 'HTTPS Proxy', description: 'Http proxy terenkripsi TLS' },
+            { value: 'socks5', label: 'SOCKS5 Proxy', description: t('egress.socks5Deskripsi') },
+            { value: 'http', label: 'HTTP Proxy', description: t('egress.httpDeskripsi') },
+            { value: 'https', label: 'HTTPS Proxy', description: t('egress.httpsDeskripsi') },
           ]}
         />
         <div>
           <div className="flex items-center justify-between mb-1.5">
             <label htmlFor="edit-egress-proxy-url" className="text-[11px] font-medium uppercase tracking-wider text-text-muted">
-              Ganti Proxy URL (Rotasi Sandi)
+              {t('egress.gantiProxyUrl')}
             </label>
             <button
               type="button"
@@ -203,12 +206,12 @@ export const EditEgressDrawer: React.FC<EditEgressDrawerProps> = ({
               {showProxyUrl ? (
                 <>
                   <EyeOff className="w-3 h-3" aria-hidden="true" />
-                  <span>Sembunyikan</span>
+                  <span>{t('egress.sembunyikan')}</span>
                 </>
               ) : (
                 <>
                   <Eye className="w-3 h-3" aria-hidden="true" />
-                  <span>Tampilkan</span>
+                  <span>{t('egress.tampilkan')}</span>
                 </>
               )}
             </button>
@@ -217,14 +220,14 @@ export const EditEgressDrawer: React.FC<EditEgressDrawerProps> = ({
             id="edit-egress-proxy-url"
             type={showProxyUrl ? 'text' : 'password'}
             autoComplete="off"
-            placeholder="Kosongkan bila tidak diubah"
+            placeholder={t('egress.kosongkanBilaTidakDiubah')}
             value={editForm.proxy_url}
             onChange={(e) => setEditForm({ ...editForm, proxy_url: e.target.value })}
             className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono placeholder:text-text-muted focus:outline-none focus:border-accent"
           />
         </div>
         <div>
-          <label htmlFor="edit-egress-region" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">Wilayah (Region)</label>
+          <label htmlFor="edit-egress-region" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">{t('egress.wilayahRegion')}</label>
           <input
             id="edit-egress-region"
             type="text"
@@ -239,7 +242,7 @@ export const EditEgressDrawer: React.FC<EditEgressDrawerProps> = ({
             id="editPoolEnabled"
             checked={editForm.enabled}
             onChange={(e) => setEditForm({ ...editForm, enabled: e.target.checked })}
-            label="Aktifkan pool ini untuk menerima lalu lintas keluar"
+            label={t('egress.aktifkanPool')}
           />
         </div>
       </form>

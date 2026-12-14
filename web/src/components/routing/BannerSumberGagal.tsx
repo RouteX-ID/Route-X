@@ -1,4 +1,5 @@
 import React from 'react';
+import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 
 interface BannerSumberGagalProps {
   // Nama sumber yang gagal saat daftar lamanya MASIH ADA
@@ -36,23 +37,17 @@ export const BannerSumberGagal: React.FC<BannerSumberGagalProps> = ({
   sumberKosong,
   sumberGagal,
 }) => {
+  const { t } = useBahasa();
   if (!sumberBasi && !sumberKosong && !sumberGagal) return null;
   return (
     <p
       role="alert"
       className="text-xs text-amber-300 border border-amber-500/30 bg-amber-500/10 rounded-lg p-3"
     >
-      {sumberBasi && (
-        <>
-          Daftar gagal dimuat: {sumberBasi} — pilihan di bawah memakai data terakhir yang
-          berhasil dimuat, bukan keadaan terukur saat ini.{' '}
-        </>
-      )}
-      {sumberKosong && (
-        <>Daftar gagal dimuat: {sumberKosong} — pilihan di bawah belum terukur, bukan daftar kosong.</>
-      )}
+      {sumberBasi && <>{t('perutean.bannerBasi', { sumber: sumberBasi })} </>}
+      {sumberKosong && <>{t('perutean.bannerKosong', { sumber: sumberKosong })}</>}
       {!sumberBasi && !sumberKosong && sumberGagal && (
-        <>Daftar gagal dimuat: {sumberGagal} — pilihan di bawah belum terukur, bukan daftar kosong.</>
+        <>{t('perutean.bannerKosong', { sumber: sumberGagal })}</>
       )}
     </p>
   );

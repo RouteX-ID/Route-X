@@ -18,9 +18,12 @@ import {
 } from '../components/routing';
 import { EmptyState } from '../components/common/EmptyState';
 import { Skeleton } from '../components/common/Skeleton';
+import { useBahasa } from '../lib/bahasa/BahasaProvider';
+import type { KunciBahasa } from '../lib/bahasa/kamus-id';
 
 export const RoutingRules: React.FC = () => {
   const { toast, confirmModal } = useToast();
+  const { t } = useBahasa();
   const [rules, setRules] = useState<RoutingRule[]>([]);
   const [breakers, setBreakers] = useState<CircuitBreakerStatus[]>([]);
   const [models, setModels] = useState<Model[]>([]);
@@ -59,7 +62,8 @@ export const RoutingRules: React.FC = () => {
   const [providersError, setProvidersError] = useState<string | null>(null);
   // Sumber daftar yang terpotong saat dimuat (sisa V-FF-28): nama sumber
   // yang hasil listAll-nya bertanda `terpotong`, untuk peringatan visual.
-  const [sumberTerpotong, setSumberTerpotong] = useState<string[]>([]);
+  // PR-I4: nama sumber sebagai kunci kamus, diterjemahkan saat tampil.
+  const [sumberTerpotong, setSumberTerpotong] = useState<KunciBahasa[]>([]);
 
   const loadRules = async () => {
     setIsRulesLoading(true);
@@ -97,10 +101,10 @@ export const RoutingRules: React.FC = () => {
 
       // Penanda terpotong per sumber (sisa V-FF-28): daftar yang tidak
       // terbaca utuh tidak boleh tampil seolah lengkap.
-      const terpotong: string[] = [];
-      if (resRules.status === 'fulfilled' && resRules.value?.terpotong) terpotong.push('aturan routing');
-      if (resModels.status === 'fulfilled' && resModels.value?.terpotong) terpotong.push('model');
-      if (resProv.status === 'fulfilled' && !Array.isArray(resProv.value) && resProv.value?.terpotong) terpotong.push('provider');
+      const terpotong: KunciBahasa[] = [];
+      if (resRules.status === 'fulfilled' && resRules.value?.terpotong) terpotong.push('perutean.sumberAturanRouting');
+      if (resModels.status === 'fulfilled' && resModels.value?.terpotong) terpotong.push('perutean.sumberModel');
+      if (resProv.status === 'fulfilled' && !Array.isArray(resProv.value) && resProv.value?.terpotong) terpotong.push('perutean.sumberProvider');
       setSumberTerpotong(terpotong);
     } catch (err: unknown) {
       setRulesError(err instanceof Error ? err.message : String(err));
@@ -144,19 +148,21 @@ export const RoutingRules: React.FC = () => {
     setResettingBreakerKey(kunci);
     try {
       const confirmed = await confirmModal({
-        title: 'Setel Ulang Pemutus Sirkuit',
-        message: `Setel ulang pemutus sirkuit${model ? ` untuk model ${model}` : ''} pada provider ini? Pemutus sirkuit yang sedang terbuka akan langsung ditutup dan trafik diteruskan kembali ke provider tersebut.`,
+        title: t('perutean.setelUlangSirkuitJudul'),
+        message: model
+          ? t('perutean.setelUlangSirkuitPesanModel', { model })
+          : t('perutean.setelUlangSirkuitPesan'),
         danger: true,
-        confirmText: 'Ya, Setel Ulang Pemutus Sirkuit',
+        confirmText: t('perutean.yaSetelUlangSirkuit'),
       });
       if (!confirmed) return;
 
       await api.breakers.reset(providerId, model);
-      toast.success('Pemutus sirkuit berhasil disetel ulang', 'Pemutus Sirkuit Disetel Ulang');
+      toast.success(t('perutean.sirkuitDisetelUlang'), t('perutean.sirkuitDisetelUlangJudul'));
       void loadBreakers();
     } catch (err: unknown) {
       toast.error(
-        'Gagal menyetel ulang pemutus sirkuit: ' + (err instanceof Error ? err.message : String(err)),
+        t('perutean.gagalSetelUlangSirkuit', { pesan: err instanceof Error ? err.message : String(err) }),
       );
     } finally {
       resettingBreakerKeyRef.current = null;
@@ -178,10 +184,10 @@ export const RoutingRules: React.FC = () => {
     setTogglingRuleId(r.id);
     try {
       await api.routing.toggle(r.id, !r.enabled);
-      toast.success(`Aturan ${!r.enabled ? 'diaktifkan' : 'dinonaktifkan'}`, 'Status Aturan Diubah');
+      toast.success(t(!r.enabled ? 'perutean.aturanDiaktifkan' : 'perutean.aturanDinonaktifkan'), t('perutean.statusAturanDiubah'));
       void loadRules();
     } catch (err: unknown) {
-      toast.error('Gagal mengubah status aturan: ' + (err instanceof Error ? err.message : String(err)));
+      toast.error(t('perutean.gagalUbahStatusAturan', { pesan: err instanceof Error ? err.message : String(err) }));
     } finally {
       setTogglingRuleId(null);
     }
@@ -202,20 +208,20 @@ export const RoutingRules: React.FC = () => {
     try {
       const target = rules.find((r) => r.id === id);
       const confirmed = await confirmModal({
-        title: 'Hapus Aturan Perutean?',
+        title: t('perutean.hapusAturanJudul'),
         message: target
-          ? `Apakah Anda yakin ingin menghapus aturan perutean "${target.name}"? Jalur cadangan akan disesuaikan secara dinamis.`
-          : 'Apakah Anda yakin ingin menghapus aturan perutean ini? Jalur cadangan akan disesuaikan secara dinamis.',
+          ? t('perutean.hapusAturanPesanNama', { nama: target.name })
+          : t('perutean.hapusAturanPesan'),
         danger: true,
-        confirmText: 'Ya, Hapus Aturan',
+        confirmText: t('perutean.yaHapusAturan'),
       });
       if (!confirmed) return;
 
       await api.routing.delete(id);
-      toast.success('Aturan perutean berhasil dihapus', 'Aturan Dihapus');
+      toast.success(t('perutean.aturanDihapusPesan'), t('perutean.aturanDihapusJudul'));
       void loadRules();
     } catch (err: unknown) {
-      toast.error('Gagal menghapus: ' + (err instanceof Error ? err.message : String(err)));
+      toast.error(t('perutean.gagalMenghapus', { pesan: err instanceof Error ? err.message : String(err) }));
     } finally {
       deletingRuleIdRef.current = null;
       setDeletingRuleId(null);
@@ -248,8 +254,8 @@ export const RoutingRules: React.FC = () => {
   // B-449: nama + alasan sumber sekunder yang gagal, untuk banner
   // halaman, panel breaker, dan penanda di dalam drawer aturan.
   const sumberGagalBagian: string[] = [];
-  if (modelsError) sumberGagalBagian.push(`model (${modelsError})`);
-  if (providersError) sumberGagalBagian.push(`penyedia (${providersError})`);
+  if (modelsError) sumberGagalBagian.push(t('perutean.sumberModelGalat', { pesan: modelsError }));
+  if (providersError) sumberGagalBagian.push(t('perutean.sumberPenyediaGalat', { pesan: providersError }));
   const sumberGagal = sumberGagalBagian.length > 0 ? sumberGagalBagian.join('; ') : null;
 
   // B-674: banner halaman sadar keadaan PER SUMBER — sumber yang
@@ -261,8 +267,8 @@ export const RoutingRules: React.FC = () => {
   // simpan sepenuhnya apa pun cabangnya.)
   const sumberBasiBagian: string[] = [];
   const sumberKosongBagian: string[] = [];
-  if (modelsError) (models.length > 0 ? sumberBasiBagian : sumberKosongBagian).push(`model (${modelsError})`);
-  if (providersError) (providers.length > 0 ? sumberBasiBagian : sumberKosongBagian).push(`penyedia (${providersError})`);
+  if (modelsError) (models.length > 0 ? sumberBasiBagian : sumberKosongBagian).push(t('perutean.sumberModelGalat', { pesan: modelsError }));
+  if (providersError) (providers.length > 0 ? sumberBasiBagian : sumberKosongBagian).push(t('perutean.sumberPenyediaGalat', { pesan: providersError }));
   const sumberBasi = sumberBasiBagian.length > 0 ? sumberBasiBagian.join('; ') : null;
   const sumberKosong = sumberKosongBagian.length > 0 ? sumberKosongBagian.join('; ') : null;
   const modelsBasi = modelsError != null && models.length > 0;
@@ -282,14 +288,14 @@ export const RoutingRules: React.FC = () => {
   // objek aturan basi.
   const sumberGagalDrawer = rulesBasi
     ? sumberGagal
-      ? `${sumberGagal}; aturan routing`
-      : 'aturan routing'
+      ? `${sumberGagal}; ${t('perutean.sumberAturanRouting')}`
+      : t('perutean.sumberAturanRouting')
     : sumberGagal;
 
   return (
     <div className="space-y-6">
       <PageHeader
-        description="Atur aturan pemilihan penyedia per model dan pantau pemutus sirkuit yang memutus rute saat penyedia gagal."
+        description={t('perutean.deskripsi')}
         actions={
           // B-1672/B-1673 (pola B-1665): CTA header disembunyikan
           // pada keadaan kosong yang sudah termuat — EmptyState
@@ -304,7 +310,7 @@ export const RoutingRules: React.FC = () => {
               icon={<Plus className="w-4 h-4" />}
               className="w-full sm:w-auto justify-center"
             >
-              Tambah Aturan
+              {t('perutean.tambahAturan')}
             </Button>
           ) : undefined
         }
@@ -322,21 +328,17 @@ export const RoutingRules: React.FC = () => {
       {rulesError != null && rules.length > 0 && <PenandaDataTerakhir />}
 
       {sumberTerpotong.length > 0 && (
-        <PeringatanDaftarTerpotong sumber={sumberTerpotong.join(', ')} className="mb-4" />
+        <PeringatanDaftarTerpotong sumber={sumberTerpotong.map((k) => t(k)).join(', ')} className="mb-4" />
       )}
 
       {sumberGagal && (
         <div role="alert" className="mb-4 text-xs text-amber-300 border border-amber-500/30 bg-amber-500/10 rounded-lg p-3 flex items-center justify-between gap-3">
           <span>
-            {sumberBasi && (
-              <>Daftar gagal dimuat: {sumberBasi} — nama terkait memakai data terakhir yang berhasil dimuat, bukan keadaan terukur saat ini. </>
-            )}
-            {sumberKosong && (
-              <>Daftar gagal dimuat: {sumberKosong} — daftar terkait belum terukur, bukan kosong.</>
-            )}
+            {sumberBasi && <>{t('perutean.bannerBasiNama', { sumber: sumberBasi })} </>}
+            {sumberKosong && <>{t('perutean.bannerKosongDaftar', { sumber: sumberKosong })}</>}
           </span>
           <Button variant="secondary" size="sm" onClick={() => void loadRules()}>
-            Coba Lagi
+            {t('umum.cobaLagi')}
           </Button>
         </div>
       )}
@@ -362,14 +364,14 @@ export const RoutingRules: React.FC = () => {
         // membawa rincian + coba lagi.
         <EmptyState
           icon={<Layers className="w-5 h-5" />}
-          title="Aturan Perutean Belum Dapat Dimuat"
-          description="Daftar aturan belum terukur karena muatan gagal. Gunakan tombol coba lagi di pesan galat di atas."
+          title={t('perutean.belumDapatDimuat')}
+          description={t('perutean.belumTerukur')}
         />
       ) : rules.length === 0 ? (
         <EmptyState
           icon={<Layers className="w-5 h-5" />}
-          title="Belum Ada Aturan Perutean Aktif"
-          description="Konfigurasikan aturan perutean pertama: Terusan langsung 1:1, Failover multi-penyedia otomatis, atau Kaskade hemat biaya."
+          title={t('perutean.belumAdaAktif')}
+          description={t('perutean.konfigurasiPertama')}
           action={
             <Button
               variant="primary"
@@ -378,7 +380,7 @@ export const RoutingRules: React.FC = () => {
               icon={<Plus className="w-4 h-4" />}
               className="h-9 px-4 text-xs font-semibold"
             >
-              Tambah Aturan Pertama
+              {t('perutean.tambahAturanPertama')}
             </Button>
           }
         />

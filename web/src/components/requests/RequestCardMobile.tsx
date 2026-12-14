@@ -6,6 +6,7 @@ import { formatUSD } from '../../utils/money';
 import { labelStatusBiaya, labelModel } from '../../lib/labelStatus';
 import { formatAngka } from '../../lib/formatToken';
 import type { RequestLog } from '../../types';
+import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 import {
   getHttpStatusDotVariant,
   getLatencyPillStyle,
@@ -28,6 +29,7 @@ export const RequestCardMobile: React.FC<RequestCardMobileProps> = ({
     }
   };
 
+  const { t } = useBahasa();
   const latencyStyle = getLatencyPillStyle(request.duration_ms);
   const statusColor = getHttpStatusColor(request.status_code);
 
@@ -37,7 +39,7 @@ export const RequestCardMobile: React.FC<RequestCardMobileProps> = ({
       tabIndex={0}
       onKeyDown={handleKeyDown}
       onClick={() => onInspect(request)}
-      aria-label={`Buka detail permintaan ${request.request_id}`}
+      aria-label={t('permintaan.bukaDetailAria', { id: request.request_id })}
       className="p-3 hover:bg-bg-surface-2/60 active:bg-bg-surface-2 cursor-pointer transition-colors space-y-2.5 focus:outline-none focus-visible:bg-bg-surface-2 focus-visible:ring-1 focus-visible:ring-accent min-h-[44px]"
       data-testid={`request-card-mobile-${request.request_id}`}
     >
@@ -106,9 +108,9 @@ export const RequestCardMobile: React.FC<RequestCardMobileProps> = ({
             {request.usage_source === 'lantai' && (
               <span
                 className="ml-1.5 font-mono text-[11px] font-normal text-text-muted"
-                title="Sebagian angka token adalah taksiran (lantai), bukan laporan upstream"
+                title={t('permintaan.tokenLantaiJudul')}
               >
-                lantai
+                {t('permintaan.lantai')}
               </span>
             )}
           </span>
@@ -120,7 +122,7 @@ export const RequestCardMobile: React.FC<RequestCardMobileProps> = ({
       <div className="flex items-center justify-between text-[11px] font-mono text-text-secondary gap-2">
         <span className="text-text-primary font-semibold">
           {request.unpriced ? (
-            <span className="text-amber-400" title="Belum ada harga berlaku untuk pemetaan model ini">
+            <span className="text-amber-400" title={t('permintaan.belumAdaHargaJudul')}>
               {labelStatusBiaya('UNPRICED')}
             </span>
           ) : (
@@ -139,7 +141,7 @@ export const RequestCardMobile: React.FC<RequestCardMobileProps> = ({
         {/* B-963: nilai penuh pada title elemen terpotong (pola B-890). */}
         <span className="truncate max-w-[200px]" title={request.request_id}>ID: {request.request_id}</span>
         <span className="text-accent-text flex items-center gap-0.5 font-medium min-h-[32px] items-center">
-          Detail <ChevronRight className="w-3 h-3" aria-hidden="true" />
+          {t('permintaan.detail')} <ChevronRight className="w-3 h-3" aria-hidden="true" />
         </span>
       </div>
     </div>

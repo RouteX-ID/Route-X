@@ -7,6 +7,7 @@ import { CreateRuleDrawer } from './components/routing/CreateRuleDrawer';
 import { EditRuleDrawer } from './components/routing/EditRuleDrawer';
 import { CircuitBreakersPanel } from './components/routing/CircuitBreakersPanel';
 import type { Model, Provider, RoutingRule } from './types';
+import { kamusId } from './lib/bahasa/kamus-id';
 
 // Putaran Bersih UI/UX #26 — bahasa drawer aturan + panel sirkuit
 // (B-1227, B-1228). Spec pengunci ditulis MERAH-DULU di atas basis
@@ -120,7 +121,7 @@ describe('B-1227: header akordion drawer aturan memakai "Coba Lagi"', () => {
     for (const baris of header) {
       expect(baris).not.toContain('Retry');
     }
-    expect(src).toContain('Pengaturan Lanjutan (Coba Lagi, Prioritas &amp; Pemutus Sirkuit)');
+    expect(src).toContain('perutean.pengaturanLanjutan'); expect(kamusId['perutean.pengaturanLanjutan']).toContain('Pengaturan Lanjutan (Coba Lagi, Prioritas & Pemutus Sirkuit)');
     expect(src).toContain('Pengaturan Lanjutan (Coba Lagi, Prioritas & Pemutus Sirkuit)');
     // Penjaga retensi: glos terkunci tidak ikut diterjemahkan/dihapus.
     expect(src).toContain('Pemutus Sirkuit');
@@ -134,7 +135,7 @@ describe('B-1227: header akordion drawer aturan memakai "Coba Lagi"', () => {
     for (const baris of header) {
       expect(baris).not.toContain('Retry');
     }
-    expect(src).toContain('Pengaturan Lanjutan (Coba Lagi, Prioritas &amp; Pemutus Sirkuit)');
+    expect(src).toContain('perutean.pengaturanLanjutan'); expect(kamusId['perutean.pengaturanLanjutan']).toContain('Pengaturan Lanjutan (Coba Lagi, Prioritas & Pemutus Sirkuit)');
     expect(src).toContain('Pengaturan Lanjutan (Coba Lagi, Prioritas & Pemutus Sirkuit)');
     expect(src).toContain('Pemutus Sirkuit');
   });
@@ -195,15 +196,11 @@ describe('B-1228: status panel sirkuit memakai "Status sirkuit"', () => {
   it('sumber: "Status breaker" hilang; kedua kalimat "Status sirkuit" tampil utuh', () => {
     const src = baca('components/routing/CircuitBreakersPanel.tsx');
     expect(src).not.toContain('Status breaker');
-    expect(src).toContain(
-      'Status sirkuit sedang dimuat; belum ada keadaan yang bisa dinyatakan.',
-    );
-    expect(src).toContain(
-      'Status sirkuit gagal dimuat; keadaan sirkuit belum bisa dinyatakan normal maupun terganggu.',
-    );
+    expect(src).toContain('perutean.statusSirkuitDimuat'); expect(kamusId['perutean.statusSirkuitDimuat']).toContain('Status sirkuit sedang dimuat; belum ada keadaan yang bisa dinyatakan.');
+    expect(src).toContain('perutean.statusSirkuitGagal'); expect(kamusId['perutean.statusSirkuitGagal']).toContain('Status sirkuit gagal dimuat; keadaan sirkuit belum bisa dinyatakan normal maupun terganggu.');
     // Konsistensi dengan kalimat yang sudah ada di berkas yang sama.
-    expect(src).toContain('Memuat status sirkuit…');
-    expect(src).toContain('Status sirkuit tidak tersedia');
+    expect(src).toContain('perutean.memuatStatusSirkuitKecil'); expect(kamusId['perutean.memuatStatusSirkuitKecil']).toContain('Memuat status sirkuit…');
+    expect(src).toContain('perutean.statusSirkuitTidakTersediaKecil'); expect(kamusId['perutean.statusSirkuitTidakTersediaKecil']).toContain('Status sirkuit tidak tersedia');
   });
 
   it('panel keadaan memuat merender "Status sirkuit sedang dimuat"', () => {

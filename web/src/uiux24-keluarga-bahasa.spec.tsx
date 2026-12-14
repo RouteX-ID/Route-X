@@ -8,6 +8,7 @@ import { CreateBudgetDrawer } from './components/budgets/CreateBudgetDrawer';
 import { RateLimitCard } from './components/budgets/RateLimitCard';
 import { APIKeyRevealModal } from './components/apikeys/APIKeyRevealModal';
 import type { APIKey, Model, RateLimit } from './types';
+import { kamusId } from './lib/bahasa/kamus-id';
 
 // Putaran Bersih UI/UX #24 — MR-2 (B-1190, B-1192..B-1194):
 // Keluarga bahasa besar (Sensus #24 Lane 4, K-01..K-04).
@@ -204,8 +205,8 @@ describe('B-1193: kata "clipboard" dibuang dari 18 situs salin (K-03)', () => {
     const src = baca('components/egress/CloudProvisionDrawer.tsx');
     expect(src).not.toContain('URL proksi berhasil disalin ke clipboard.');
     expect(src).not.toContain('Gagal menyalin ke clipboard: ');
-    expect(src).toContain('URL proksi berhasil disalin.');
-    expect(src).toContain('Gagal menyalin: ');
+    expect(src).toContain('egress.urlProksiDisalin'); expect(kamusId['egress.urlProksiDisalin']).toContain('URL proksi berhasil disalin.');
+    expect(src).toContain('egress.gagalMenyalin'); expect(kamusId['egress.gagalMenyalin']).toContain('Gagal menyalin:');
   });
 
   it('CommandPalette: toast base URL tanpa "clipboard"', () => {
@@ -217,7 +218,7 @@ describe('B-1193: kata "clipboard" dibuang dari 18 situs salin (K-03)', () => {
   it('RequestInspectorModal: toast cURL tanpa "clipboard"', () => {
     const src = baca('components/requests/RequestInspectorModal.tsx');
     expect(src).not.toContain('Perintah cURL disalin ke clipboard.');
-    expect(src).toContain('Perintah cURL disalin.');
+    expect(src).toContain('permintaan.curlDisalinToast'); expect(kamusId['permintaan.curlDisalinToast']).toContain('Perintah cURL disalin.');
   });
 
   it('CLIIntegrations: toast "Disalin" tanpa "clipboard"', () => {

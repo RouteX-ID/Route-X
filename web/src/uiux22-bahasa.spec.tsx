@@ -14,6 +14,7 @@ import {
   normalisasiDeskripsiAutoModelOnly,
 } from './components/routing/types';
 import type { APIKey, Model, ObservabilitySummary, RoutingRule, SystemOverview } from './types';
+import { kamusId } from './lib/bahasa/kamus-id';
 
 // Putaran Bersih UI/UX #22 — MR-2 (B-1108, B-1109, B-1110, B-1111, B-1114,
 // B-1115, B-1116, B-1127, B-1128): Bahasa permukaan utama — sisa frasa
@@ -142,24 +143,24 @@ describe('B-1109: tab + opsi status HTTP berbahasa Indonesia', () => {
     // 200 terputus), bukan kelas 4xx/5xx harfiah, jadi akhiran kelas
     // pada label tidak lagi jujur. Aseri B-1109 diperbarui mengikuti
     // perubahan semantik yang disengaja ini.
-    expect(src).toContain("label: 'Galat'");
+    expect(src).toContain('permintaan.tabGalat'); expect(kamusId['permintaan.tabGalat']).toContain('Galat');
     expect(src).not.toContain('400 Bad Request');
     expect(src).not.toContain('401 Unauthorized');
     expect(src).not.toContain('429 Rate Limited');
     expect(src).not.toContain('500 Server Error');
     expect(src).not.toContain('502 Bad Gateway');
     expect(src).not.toContain('504 Timeout');
-    expect(src).toContain("label: '400 Permintaan Buruk'");
-    expect(src).toContain("label: '401 Tanpa Izin'");
-    expect(src).toContain("label: '429 Terlalu Banyak Permintaan'");
-    expect(src).toContain("label: '500 Galat Server'");
-    expect(src).toContain("label: '502 Gateway Buruk'");
-    expect(src).toContain("label: '504 Batas Waktu'");
+    expect(src).toContain('permintaan.status400'); expect(kamusId['permintaan.status400']).toContain('400 Permintaan Buruk');
+    expect(src).toContain('permintaan.status401'); expect(kamusId['permintaan.status401']).toContain('401 Tanpa Izin');
+    expect(src).toContain('permintaan.status429'); expect(kamusId['permintaan.status429']).toContain('429 Terlalu Banyak Permintaan');
+    expect(src).toContain('permintaan.status500'); expect(kamusId['permintaan.status500']).toContain('500 Galat Server');
+    expect(src).toContain('permintaan.status502'); expect(kamusId['permintaan.status502']).toContain('502 Gateway Buruk');
+    expect(src).toContain('permintaan.status504'); expect(kamusId['permintaan.status504']).toContain('504 Batas Waktu');
     // Batas: "200 OK" dipertahankan (OK ada di daftar yang dipertahankan).
     expect(src).toContain("label: '200 OK'");
     // Idem: 'Sukses' tanpa akhiran (2xx) — definisi BE-17 adalah
     // status < 400 dan tanpa galat tercatat.
-    expect(src).toContain("label: 'Sukses'");
+    expect(src).toContain('permintaan.tabSukses'); expect(kamusId['permintaan.tabSukses']).toContain('Sukses');
   });
 
   it('render: tab Galat + opsi status Indonesia tampil', () => {
@@ -199,8 +200,8 @@ describe('B-1110: sakelar polling "Live" menjadi "Langsung"', () => {
     const src = baca('pages/Requests.tsx');
     expect(src).not.toContain('Live Polling Aktif');
     expect(src).not.toContain('Live Polling Nonaktif');
-    expect(src).toContain("'Pemantauan Berkala Aktif'");
-    expect(src).toContain("'Pemantauan Berkala Nonaktif'");
+    expect(src).toContain('permintaan.pemantauanAktif'); expect(kamusId['permintaan.pemantauanAktif']).toContain('Pemantauan Berkala Aktif');
+    expect(src).toContain('permintaan.pemantauanNonaktif'); expect(kamusId['permintaan.pemantauanNonaktif']).toContain('Pemantauan Berkala Nonaktif');
   });
 });
 
@@ -371,6 +372,6 @@ describe('Batas MR-2 (penjaga): yang dinyatakan TIDAK disentuh tetap ada', () =>
 
   it('akhiran "via <provider>" pada generator deskripsi auto dipertahankan', () => {
     const src = baca('components/routing/types.ts');
-    expect(src).toContain('via ${providerName}');
+    expect(src).toContain('perutean.deskripsiAutoModelOnlyPenyedia'); expect(kamusId['perutean.deskripsiAutoModelOnlyPenyedia']).toContain('via {penyedia}');
   });
 });

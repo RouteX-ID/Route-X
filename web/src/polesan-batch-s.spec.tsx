@@ -12,6 +12,7 @@ import { CreateRuleDrawer } from './components/routing/CreateRuleDrawer';
 import { Client } from './pages/Client';
 import { formatTanggal, formatTanggalWaktu, formatWaktu } from './lib/formatWaktu';
 import type { APIKey, Provider, RequestLog } from './types';
+import { kamusId } from './lib/bahasa/kamus-id';
 
 // Spec pengunci Batch Polesan S (Putaran Polesan UI/UX #4,
 // kandidat S-01..S-08). Setiap asersi menarget perilaku BARU:
@@ -164,8 +165,8 @@ describe('S-02 — pola teks dialog konfirmasi', () => {
 
   it('dialog hapus aturan berjudul tanya dan menyebut nama aturan', () => {
     const isi = bacaSumber('pages/RoutingRules.tsx');
-    expect(isi).toContain("title: 'Hapus Aturan Perutean?'");
-    expect(isi).toContain('menghapus aturan perutean "${target.name}"');
+    expect(isi).toContain('perutean.hapusAturanJudul'); expect(kamusId['perutean.hapusAturanJudul']).toContain('Hapus Aturan Perutean?');
+    expect(isi).toContain('perutean.hapusAturanPesanNama'); expect(kamusId['perutean.hapusAturanPesanNama']).toContain('menghapus aturan perutean "{nama}"');
   });
 
   it('label konfirmasi pengguna/webhook/penyedia berawalan Ya', () => {
@@ -259,8 +260,8 @@ describe('S-04 — toast sukses satu struktur berjudul', () => {
       ['components/providers/AddModelModal.tsx', "t('penyedia.modelDitambahkan')"],
       ['pages/Webhooks.tsx', "'Webhook Dibuat'"],
       ['pages/Webhooks.tsx', "'Uji Webhook Terkirim'"],
-      ['components/routing/CreateRuleDrawer.tsx', "'Aturan Dibuat'"],
-      ['pages/RoutingRules.tsx', "'Aturan Dihapus'"],
+      ['components/routing/CreateRuleDrawer.tsx', "t('perutean.aturanDibuatJudul')"],
+      ['pages/RoutingRules.tsx', "t('perutean.aturanDihapusJudul')"],
       ['pages/Budgets.tsx', "'Batas Laju Dibuat'"],
       ['pages/Client.tsx', "'Cakupan Kunci Diperbarui'"],
       ['pages/Settings.tsx', "'Basis Data Dipulihkan'"],

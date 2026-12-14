@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CircuitBreakersPanel } from '../components/routing/CircuitBreakersPanel';
 import type { CircuitBreakerStatus, Model, Provider, RoutingRule } from '../types';
+import { kamusId } from './bahasa/kamus-id';
 
 // Putaran Bersih UI/UX #27 — B-1237: kata Inggris "rule" pada tiga
 // kalimat tampil CircuitBreakersPanel diganti padanan Indonesia
@@ -88,9 +89,9 @@ describe('B-1237: sumber CircuitBreakersPanel memakai "aturan" pada kalimat tamp
     expect(src).not.toContain('dari rule &quot;');
     expect(src).not.toContain('rule lain juga mencakup');
     // Positif: frasa tampil baru.
-    expect(src).toContain('Belum terukur (daftar aturan/model gagal dimuat)');
-    expect(src).toContain('dari aturan &quot;');
-    expect(src).toContain('aturan lain juga mencakup');
+    expect(src).toContain('perutean.belumTerukurAturanModel'); expect(kamusId['perutean.belumTerukurAturanModel']).toContain('Belum terukur (daftar aturan/model gagal dimuat)');
+    expect(src).toContain('perutean.dariAturan'); expect(kamusId['perutean.dariAturan']).toContain('dari aturan "');
+    expect(src).toContain('perutean.aturanLainMencakupSatu'); expect(kamusId['perutean.aturanLainMencakupSatu']).toContain('aturan lain juga mencakup'); expect(kamusId['perutean.aturanLainMencakupLain']).toContain('aturan lain juga mencakup');
   });
 });
 

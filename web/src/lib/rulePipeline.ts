@@ -1,4 +1,6 @@
 import type { RoutingRule } from '../types';
+import { t } from './bahasa/inti';
+import type { KunciBahasa } from './bahasa/kamus-id';
 
 // Pustaka murni untuk resep combo pipeline routing.
 //
@@ -50,29 +52,33 @@ export type InputModeAturan = Partial<
 // mengambil dari sini. Kunci 'weighted' adalah strategi aturan warisan
 // (di luar 4 strategi combo backend) yang dulu hanya punya label
 // Inggris di RuleCard; padanan Indonesianya kini tinggal di peta ini.
+// PR-I4: label/ringkas sebagai kunci kamus, diterjemahkan saat
+// tampil (atau saat deskripsi auto dibuat, mengikuti bahasa saat
+// itu). 'Round Robin' sama di kedua bahasa, tetap lewat kamus
+// agar satu jalur.
 export const LABEL_STRATEGI: Record<
   StrategiCombo | 'weighted',
-  { label: string; ringkas: string }
+  { label: KunciBahasa; ringkas: KunciBahasa }
 > = {
   priority: {
-    label: 'Prioritas',
-    ringkas: 'Urutkan kandidat gabungan per prioritas penyedia.',
+    label: 'perutean.strategiPrioritas',
+    ringkas: 'perutean.strategiPrioritasRingkas',
   },
   round_robin: {
-    label: 'Round Robin',
-    ringkas: 'Bagi beban merata ke seluruh kandidat yang sehat.',
+    label: 'perutean.strategiRoundRobin',
+    ringkas: 'perutean.strategiRoundRobinRingkas',
   },
   lowest_latency: {
-    label: 'Latensi Terendah',
-    ringkas: 'Utamakan kandidat dengan latensi terukur terendah.',
+    label: 'perutean.strategiLatensiTerendah',
+    ringkas: 'perutean.strategiLatensiTerendahRingkas',
   },
   lowest_cost: {
-    label: 'Biaya Terendah',
-    ringkas: 'Utamakan kandidat dengan biaya per token terendah.',
+    label: 'perutean.strategiBiayaTerendah',
+    ringkas: 'perutean.strategiBiayaTerendahRingkas',
   },
   weighted: {
-    label: 'Probabilistik Berbobot',
-    ringkas: 'Pilih kandidat secara acak dengan peluang sebanding bobotnya.',
+    label: 'perutean.strategiBerbobot',
+    ringkas: 'perutean.strategiBerbobotRingkas',
   },
 };
 
@@ -171,33 +177,33 @@ export function normalisasiModels(models: string[] | undefined | null): string[]
 // pesan error (kosong = sah) — tidak melempar — supaya UI bisa menampilkan error
 // per field tanpa try/catch di setiap pemanggilan.
 export function validasiPipeline(p: ComboPipeline | null | undefined): string[] {
-  if (!p) return ['Resep pipeline tidak boleh kosong.'];
+  if (!p) return [t('perutean.validasiResepKosong')];
   const errors: string[] = [];
 
   if (!STRATEGI_COMBO.includes(p.strategy)) {
-    errors.push(`Strategi "${p.strategy}" tidak dikenal. Pilih salah satu: ${STRATEGI_COMBO.join(', ')}.`);
+    errors.push(t('perutean.validasiStrategi', { strategi: p.strategy, pilihan: STRATEGI_COMBO.join(', ') }));
   }
   if (!Number.isInteger(p.attempts) || p.attempts < ATTEMPTS_MIN || p.attempts > ATTEMPTS_MAX) {
-    errors.push(`Anggaran percobaan harus bilangan bulat ${ATTEMPTS_MIN}-${ATTEMPTS_MAX}, dapat ${p.attempts}.`);
+    errors.push(t('perutean.validasiAnggaran', { min: ATTEMPTS_MIN, max: ATTEMPTS_MAX, nilai: p.attempts }));
   }
 
   const models = normalisasiModels(p.models);
   if (models.length < MODELS_MIN) {
-    errors.push(`Daftar model minimal ${MODELS_MIN} model (saat ini ${models.length}).`);
+    errors.push(t('perutean.validasiModelMinimal', { min: MODELS_MIN, jumlah: models.length }));
   }
   if (models.length > MODELS_MAX) {
-    errors.push(`Daftar model maksimal ${MODELS_MAX} model (saat ini ${models.length}).`);
+    errors.push(t('perutean.validasiModelMaksimal', { max: MODELS_MAX, jumlah: models.length }));
   }
   // Elemen kosong/duplikat sudah dibuang normalisasi; laporkan bila input asli
   // mengandunginya supaya operator tahu mengapa modelnya hilang saat disimpan.
   if (Array.isArray(p.models)) {
     const mentah = p.models.filter((m) => typeof m === 'string' && m.trim() === '');
     if (mentah.length > 0) {
-      errors.push('Daftar model mengandung elemen kosong — elemen tersebut akan dibuang.');
+      errors.push(t('perutean.validasiModelKosong'));
     }
     const unik = new Set(p.models.filter((m): m is string => typeof m === 'string').map((m) => m.trim()));
     if (unik.size !== p.models.filter((m) => typeof m === 'string').length) {
-      errors.push('Daftar model mengandung duplikat — duplikat akan dibuang.');
+      errors.push(t('perutean.validasiModelDuplikat'));
     }
   }
   return errors;
@@ -213,7 +219,7 @@ export function validasiAlias(
   const aliasBersih = (alias || '').trim();
   if (aliasBersih === '') return null;
   if (!pipeline || validasiPipeline(pipeline).length > 0) {
-    return 'Virtual endpoint (alias) hanya boleh dipasang pada aturan combo dengan resep pipeline sah.';
+    return t('perutean.validasiAlias');
   }
   return null;
 }

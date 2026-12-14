@@ -27,6 +27,8 @@ import {
   type ComboPipeline,
 } from '../../lib/rulePipeline';
 import { bangunDeskripsiAutoModelOnly } from './types';
+import { useBahasa } from '../../lib/bahasa/BahasaProvider';
+import type { KunciBahasa } from '../../lib/bahasa/kamus-id';
 
 export interface CreateRuleDrawerProps {
   isOpen: boolean;
@@ -79,6 +81,7 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
   sumberKosong,
 }) => {
   const { toast, confirmModal } = useToast();
+  const { t } = useBahasa();
   const [mode, setMode] = useState<'model_only' | 'combo_routing'>('model_only');
   const [targetModelId, setTargetModelId] = useState('');
   const [targetProviderId, setTargetProviderId] = useState('');
@@ -86,9 +89,12 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
   // B-926: galat validasi kirim terhubung ke field pemiliknya
   // (aria-invalid + aria-describedby via prop error Select / GalatField),
   // bukan toast-saja. Toast dipertahankan sebagai pengumuman tambahan.
-  const [galatModel, setGalatModel] = useState<string | null>(null);
-  const [galatProvider, setGalatProvider] = useState<string | null>(null);
-  const [galatRegistry, setGalatRegistry] = useState<string | null>(null);
+  // PR-I4: galat inline sebagai kunci+nilai agar tampil
+  // mengikuti bahasa aktif (pola InputBilangan PR-I3).
+  type GalatKunci = { kunci: KunciBahasa; nilai?: Record<string, string> };
+  const [galatModel, setGalatModel] = useState<GalatKunci | null>(null);
+  const [galatProvider, setGalatProvider] = useState<GalatKunci | null>(null);
+  const [galatRegistry, setGalatRegistry] = useState<GalatKunci | null>(null);
   const [createPipeline, setCreatePipeline] = useState<ComboPipeline>(pipelineKosong());
   const [newRule, setNewRule] = useState<NewRuleState>(INITIAL_RULE_STATE);
   const [showAdvanced, setShowAdvanced] = useState(false);
@@ -163,8 +169,8 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
     // terukur (daftar gagal-muat) dilarang.
     if (sumberGagal) {
       toast.error(
-        `Belum dapat menyimpan: daftar ${sumberGagal} gagal dimuat — pilihan di formulir belum terukur. Muat ulang halaman lebih dulu.`,
-        'Daftar Gagal Dimuat'
+        t('perutean.belumDapatSimpanPilihan', { sumber: sumberGagal }),
+        t('perutean.daftarGagalDimuat'),
       );
       return;
     }
@@ -174,8 +180,8 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
     // nilai lama yang tidak lagi operator lihat.
     if (kolomTakSah.size > 0) {
       toast.error(
-        'Masih ada kolom angka yang tidak sah — perbaiki isian yang ditandai galat sebelum menyimpan.',
-        'Data Aturan Tidak Lengkap'
+        t('perutean.kolomAngkaTidakSah'),
+        t('perutean.dataAturanTidakLengkap')
       );
       return;
     }
@@ -191,8 +197,8 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
 
       if (mode === 'model_only') {
         if (!targetModelId) {
-          setGalatModel('Pilih model target dulu — tanpa model, aturan menjadi catch-all semua model.');
-          toast.error('Pilih model target dulu — tanpa model, aturan menjadi catch-all semua model.', 'Data Aturan Tidak Lengkap');
+          setGalatModel({ kunci: 'perutean.pilihModelTargetDulu' });
+          toast.error(t('perutean.pilihModelTargetDulu'), t('perutean.dataAturanTidakLengkap'));
           setIsSubmitting(false);
           return;
         }
@@ -208,9 +214,12 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
           selModel?.providers &&
           !selModel.providers.some((mp) => mp.provider_id === targetProviderId)
         ) {
-          const pesan = `Penyedia "${selProv?.display_name || selProv?.name || targetProviderId}" tidak memetakan model ${modelName} — ikatan itu akan ditolak server. Pilih penyedia yang menyediakan model ini atau kosongkan target penyedia.`;
-          setGalatProvider(pesan);
-          toast.error(pesan, 'Data Aturan Tidak Lengkap');
+          const galat: GalatKunci = {
+            kunci: 'perutean.penyediaTidakMemetakan',
+            nilai: { penyedia: selProv?.display_name || selProv?.name || targetProviderId, model: modelName },
+          };
+          setGalatProvider(galat);
+          toast.error(t(galat.kunci, galat.nilai), t('perutean.dataAturanTidakLengkap'));
           setIsSubmitting(false);
           return;
         }
@@ -242,9 +251,9 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
             ? models.find((m) => m.model_id === bersih.models[0])
             : undefined;
         if (bersih.models.length > 0 && !modelPertama) {
-          const pesan = `Model "${bersih.models[0]}" tidak terdaftar di registry.`;
-          setGalatRegistry(pesan);
-          toast.error(pesan, 'Data Aturan Tidak Lengkap');
+          const galat: GalatKunci = { kunci: 'perutean.modelTidakTerdaftar', nilai: { model: bersih.models[0] } };
+          setGalatRegistry(galat);
+          toast.error(t(galat.kunci, galat.nilai), t('perutean.dataAturanTidakLengkap'));
           setIsSubmitting(false);
           return;
         }
@@ -253,7 +262,7 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
           validasiAlias(virtualAlias, createPipeline),
         ].filter((errItem): errItem is string => typeof errItem === 'string');
         if (errors.length > 0) {
-          toast.error(errors[0], 'Data Aturan Tidak Lengkap');
+          toast.error(errors[0], t('perutean.dataAturanTidakLengkap'));
           setIsSubmitting(false);
           return;
         }
@@ -284,7 +293,7 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
           match_model_id: modelUtama.id,
           description: newRule.description?.trim()
             ? newRule.description.trim()
-            : `Combo ${LABEL_STRATEGI[bersih.strategy].label}: ${namaModel.join(' -> ')}`,
+            : t('perutean.deskripsiComboAuto', { strategi: t(LABEL_STRATEGI[bersih.strategy].label), model: namaModel.join(' -> ') }),
           pipeline: bersih,
           virtual_alias: cleanAlias,
         };
@@ -292,11 +301,11 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
 
       await api.routing.create(payload);
       resetForm();
-      toast.success('Aturan perutean cerdas berhasil diterapkan', 'Aturan Dibuat');
+      toast.success(t('perutean.aturanDibuatPesan'), t('perutean.aturanDibuatJudul'));
       onSuccess();
       onClose();
     } catch (err: unknown) {
-      toast.error('Gagal membuat aturan: ' + (err instanceof Error ? err.message : String(err)));
+      toast.error(t('perutean.gagalMembuatAturan', { pesan: err instanceof Error ? err.message : String(err) }));
     } finally {
       setIsSubmitting(false);
     }
@@ -307,12 +316,12 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
       fokusAwalPadaTutup
       isOpen={isOpen}
       onClose={handleClose}
-      title="Buat Aturan Perutean Cerdas"
+      title={t('perutean.buatAturanJudul')}
       lebar="lebar"
       footer={
         <div className="flex items-center justify-between gap-3 w-full">
           <Button type="button" variant="ghost" size="md" onClick={handleClose}>
-            Batal
+            {t('umum.batal')}
           </Button>
           <Button
             type="submit"
@@ -323,7 +332,7 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
             disabled={!!sumberGagal}
             className="flex-1 sm:flex-initial"
           >
-            Simpan Aturan {mode === 'combo_routing' ? '(Failover & Kaskade Combo)' : ''}
+            {mode === 'combo_routing' ? t('perutean.simpanAturanCombo') : t('perutean.simpanAturan')}
           </Button>
         </div>
       }
@@ -333,7 +342,7 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
                 {/* Mode Selector */}
         <div>
           <span className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">
-            Pilih Mode Perutean
+            {t('perutean.pilihMode')}
           </span>
           <div className="grid grid-cols-2 gap-2 p-1 bg-bg-surface-2/40 border border-border rounded-xl">
             <button
@@ -351,7 +360,7 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
                   mode === 'model_only' ? 'text-sky-400' : 'text-text-muted'
                 }`}
               />
-              <span className="text-[11px] sm:text-xs">Model Saja</span>
+              <span className="text-[11px] sm:text-xs">{t('perutean.modeModelSaja')}</span>
             </button>
             <button
               type="button"
@@ -368,7 +377,7 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
                   mode === 'combo_routing' ? 'text-accent-text' : 'text-text-muted'
                 }`}
               />
-              <span className="text-[11px] sm:text-xs">Failover &amp; Kaskade Combo</span>
+              <span className="text-[11px] sm:text-xs">{t('perutean.modeCombo')}</span>
             </button>
           </div>
         </div>
@@ -377,7 +386,7 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label htmlFor="create-rule-nama" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1">
-                Nama Aturan
+                {t('perutean.namaAturan')}
               </label>
               <input
                 id="create-rule-nama"
@@ -389,17 +398,17 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
                 className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary text-xs placeholder:text-text-muted focus:outline-none focus:border-accent transition-colors"
               />
               <span id="create-rule-nama-hint" className="text-[11px] text-text-muted mt-0.5 block">
-                Kosongkan untuk nama otomatis berdasarkan mode &amp; model.
+                {t('perutean.petunjukNamaOtomatis')}
               </span>
             </div>
             <div>
               <label htmlFor="create-rule-deskripsi" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1">
-                Deskripsi (Opsional)
+                {t('perutean.deskripsiOpsional')}
               </label>
               <input
                 id="create-rule-deskripsi"
                 type="text"
-                placeholder="Catatan tujuan aturan…"
+                placeholder={t('perutean.deskripsiPlaceholder')}
                 value={newRule.description}
                 onChange={(e) => setNewRule({ ...newRule, description: e.target.value })}
                 className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary text-xs placeholder:text-text-muted focus:outline-none focus:border-accent transition-colors"
@@ -411,9 +420,9 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
           {mode === 'model_only' && (
             <div className="space-y-3 pt-1 border-t border-border/40">
               <Select
-                label="Target Model"
+                label={t('perutean.targetModel')}
                 required
-                error={galatModel ?? undefined}
+                error={galatModel ? t(galatModel.kunci, galatModel.nilai) : undefined}
                 value={targetModelId}
                 onChange={(val) => {
                   setTargetModelId(val);
@@ -421,7 +430,7 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
                   setGalatModel(null);
                   setGalatProvider(null);
                 }}
-                placeholder="-- Pilih Model Target --"
+                placeholder={t('perutean.pilihModelTargetPlaceholder')}
                 options={models.map((m) => {
                   const provNames = m.providers
                     ?.map((p) => p.display_name || p.provider_name)
@@ -430,34 +439,34 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
                     value: m.id,
                     label: `${m.display_name} (${m.model_id})`,
                     description: provNames
-                      ? `Tersedia di: ${provNames}`
+                      ? t('perutean.tersediaDi', { penyedia: provNames })
                       : m.family
-                      ? `Keluarga: ${m.family}`
+                      ? t('perutean.keluarga', { keluarga: m.family })
                       : undefined,
                   };
                 })}
               />
               <Select
-                label="Target Penyedia (Opsional)"
-                error={galatProvider ?? undefined}
+                label={t('perutean.targetPenyediaOpsional')}
+                error={galatProvider ? t(galatProvider.kunci, galatProvider.nilai) : undefined}
                 value={targetProviderId}
                 onChange={(val) => {
                   setTargetProviderId(val);
                   setGalatProvider(null);
                 }}
-                placeholder="-- Bawaan (Semua Penyedia Model) --"
+                placeholder={t('perutean.bawaanSemuaPenyedia')}
                 options={[
-                  { value: '', label: '-- Bawaan (Semua Penyedia Model) --' },
+                  { value: '', label: t('perutean.bawaanSemuaPenyedia') },
                   ...providers.map((p) => {
                     const selModel = models.find((m) => m.id === targetModelId);
                     const matched = selModel?.providers?.find((mp) => mp.provider_id === p.id);
                     return {
                       value: p.id,
                       label: `${p.display_name || p.name} (${p.kind})${
-                        matched ? ' ✓ Menyediakan Model' : ''
+                        matched ? t('perutean.menyediakanModel') : ''
                       }`,
                       description: matched
-                        ? `Model upstream: ${matched.upstream_model_name}`
+                        ? t('perutean.modelUpstream', { model: matched.upstream_model_name })
                         : undefined,
                     };
                   }),
@@ -482,7 +491,7 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
                 onAttemptsValidityChange={catatValiditas('attemptsCombo')}
               />
               {galatRegistry && (
-                <GalatField id="create-combo-registry-galat">{galatRegistry}</GalatField>
+                <GalatField id="create-combo-registry-galat">{t(galatRegistry.kunci, galatRegistry.nilai)}</GalatField>
               )}
             </div>
           )}
@@ -497,7 +506,7 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
             >
               <span className="flex items-center gap-1.5">
                 <Settings className="w-3.5 h-3.5 shrink-0 text-text-muted" aria-hidden="true" />
-                Pengaturan Lanjutan (Coba Lagi, Prioritas &amp; Pemutus Sirkuit)
+                {t('perutean.pengaturanLanjutan')}
               </span>
               {showAdvanced ? (
                 <ChevronUp className="w-4 h-4 shrink-0 text-text-muted" aria-hidden="true" />
@@ -515,11 +524,11 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
                 {mode !== 'combo_routing' && (
                 <div>
                   <label htmlFor="create-rule-max-attempts" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1">
-                    Maksimal Percobaan
+                    {t('perutean.maksimalPercobaan')}
                   </label>
                   <InputBilangan
                     id="create-rule-max-attempts"
-                    ariaLabel="Maksimal Percobaan"
+                    ariaLabel={t('perutean.maksimalPercobaan')}
                     value={newRule.max_attempts}
                     onChange={(n) => setNewRule({ ...newRule, max_attempts: n })}
                     onValidityChange={catatValiditas('maxAttempts')}
@@ -531,11 +540,11 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
                 )}
                 <div>
                   <label htmlFor="create-rule-backoff" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1">
-                    Jeda Backoff (ms)
+                    {t('perutean.jedaBackoffMs')}
                   </label>
                   <InputBilangan
                     id="create-rule-backoff"
-                    ariaLabel="Jeda Backoff (ms)"
+                    ariaLabel={t('perutean.jedaBackoffMs')}
                     value={newRule.backoff_ms}
                     onChange={(n) => setNewRule({ ...newRule, backoff_ms: n })}
                     onValidityChange={catatValiditas('backoff')}
@@ -545,11 +554,11 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
                 </div>
                 <div>
                   <label htmlFor="create-rule-priority" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1">
-                    Prioritas Evaluasi
+                    {t('perutean.prioritasEvaluasi')}
                   </label>
                   <InputBilangan
                     id="create-rule-priority"
-                    ariaLabel="Prioritas Evaluasi"
+                    ariaLabel={t('perutean.prioritasEvaluasi')}
                     value={newRule.priority}
                     onChange={(n) => setNewRule({ ...newRule, priority: n })}
                     onValidityChange={catatValiditas('prioritas')}
@@ -559,11 +568,11 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
                 </div>
                 <div>
                   <label htmlFor="create-rule-threshold" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1">
-                    Ambang Pemutus Sirkuit
+                    {t('perutean.ambangPemutusSirkuit')}
                   </label>
                   <InputBilangan
                     id="create-rule-threshold"
-                    ariaLabel="Ambang Pemutus Sirkuit"
+                    ariaLabel={t('perutean.ambangPemutusSirkuit')}
                     value={newRule.failure_threshold}
                     onChange={(n) => setNewRule({ ...newRule, failure_threshold: n })}
                     onValidityChange={catatValiditas('ambang')}
