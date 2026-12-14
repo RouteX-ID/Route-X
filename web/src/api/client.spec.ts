@@ -146,6 +146,35 @@ describe('dedup GET (V-FF-32)', () => {
     await api.providers.list();
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
+
+  it('PR-8 ronde 5: GET pra-DELETE yang ditahan tidak dipakai ulang sesudah DELETE — refresh segar, respons lama dibaca ulang', async () => {
+    let selesaikanGetLama: (r: Response) => void = () => {};
+    let panggilanGet = 0;
+    fetchMock.mockImplementation((url: string, init: RequestInit) => {
+      if ((init.method || 'GET') === 'DELETE') {
+        return Promise.resolve(responsJson(200, { status: 'ok' }));
+      }
+      panggilanGet += 1;
+      if (panggilanGet === 1) {
+        // GET pra-hapus ditahan: server sudah menangkap daftar lama.
+        return new Promise<Response>((resolve) => { selesaikanGetLama = resolve; });
+      }
+      return Promise.resolve(responsJson(200, { items: [] }));
+    });
+
+    const getLama = api.webhooks.list();
+    await api.webhooks.delete('wh-1');
+    // Refresh pasca-hapus WAJIB fetch baru, bukan promise lama.
+    const segar = await api.webhooks.list();
+    expect(segar).toEqual({ items: [] });
+    expect(panggilanGet).toBe(2);
+
+    // GET lama akhirnya selesai membawa item terhapus: pemanggilnya
+    // menerima bacaan segar, bukan respons pra-hapus.
+    selesaikanGetLama(responsJson(200, { items: [{ id: 'wh-1' }] }));
+    await expect(getLama).resolves.toEqual({ items: [] });
+    expect(panggilanGet).toBe(3);
+  });
 });
 
 describe('timeout (V-FF-23)', () => {

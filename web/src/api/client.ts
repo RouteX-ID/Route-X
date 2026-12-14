@@ -301,18 +301,53 @@ async function lakukanRequest<T>(path: string, options: OpsiRequest, sudahUlangC
 // GET identik yang sedang dalam penerbangan berbagi satu promise (V-FF-32).
 const getSedangTerbang = new Map<string, Promise<unknown>>();
 
+// PR-8 ronde 5 (Blacksmith P2): dedup tidak boleh melintasi mutasi.
+// GET yang mulai sebelum DELETE/PUT/POST berhasil bisa membawa data
+// pra-mutasi; refresh pasca-mutasi yang memakai ulang promise itu
+// (atau pemanggil lama yang menerapkan responsnya sesudah refresh
+// segar) memunculkan lagi item terhapus dengan aksi tulis aktif.
+// Setiap mutasi yang BERHASIL menaikkan generasi dan membuang peta
+// dedup: GET berikutnya selalu fetch baru, dan GET lama yang baru
+// selesai sesudah generasi berubah dibaca ulang segar alih-alih
+// menyerahkan respons pra-mutasi ke pemanggilnya. Ini menutup pola
+// yang sama di semua halaman yang refresh sesudah mutasi lewat
+// api.* (Providers/Users/Egress/Budgets/RoutingRules/Client/dst.),
+// bukan hanya Settings/Webhooks yang disebut temuan.
+let generasiMutasi = 0;
+
 async function request<T>(path: string, options: OpsiRequest = {}): Promise<T> {
   const method = (options.method || 'GET').toUpperCase();
   const bisaDedup = method === 'GET' && !options.body && !options.signal;
   if (!bisaDedup) {
-    return lakukanRequest<T>(path, options, false);
+    const hasil = await lakukanRequest<T>(path, options, false);
+    if (METODE_MUTASI.includes(method)) {
+      generasiMutasi += 1;
+      getSedangTerbang.clear();
+    }
+    return hasil;
   }
   const kunci = `${method} ${path}`;
   const ada = getSedangTerbang.get(kunci);
   if (ada) {
     return ada as Promise<T>;
   }
-  const janji = lakukanRequest<T>(path, options, false);
+  const generasiAwal = generasiMutasi;
+  const janji = (async (): Promise<T> => {
+    try {
+      const hasil = await lakukanRequest<T>(path, options, false);
+      if (generasiMutasi !== generasiAwal) {
+        return request<T>(path, options);
+      }
+      return hasil;
+    } catch (err) {
+      // Galat pra-mutasi juga basi: keadaan sesudah mutasi berhasil
+      // belum tentu galat yang sama — baca segar sebelum menyerah.
+      if (generasiMutasi !== generasiAwal) {
+        return request<T>(path, options);
+      }
+      throw err;
+    }
+  })();
   getSedangTerbang.set(kunci, janji as Promise<unknown>);
   const bersihkan = () => {
     if (getSedangTerbang.get(kunci) === (janji as Promise<unknown>)) {

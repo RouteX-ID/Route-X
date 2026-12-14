@@ -64,6 +64,10 @@ export const DomainTab: React.FC<DomainTabProps> = ({
           variant="secondary"
           size="sm"
           onClick={onRefresh}
+          // PR-8 ronde 5: Segarkan terkunci selama Lepas Domain
+          // tertunda — GET pra-hapus tidak boleh mulai di tengah
+          // DELETE lalu diterapkan sesudahnya.
+          disabled={isDomainDeleting}
           isLoading={isDomainLoading}
           icon={<RefreshCw className="w-4 h-4" />}
           title="Segarkan Konfigurasi Domain"
@@ -87,7 +91,7 @@ export const DomainTab: React.FC<DomainTabProps> = ({
           <AlertCircle className="w-4 h-4 shrink-0 text-red-400 mt-0.5" />
           <div className="flex-1">
             Konfigurasi domain belum dapat dimuat: {domainError}{' '}
-            <button type="button" onClick={onRefresh} className="underline cursor-pointer inline-flex items-center min-h-[44px] sm:min-h-[28px] px-1">
+            <button type="button" onClick={onRefresh} disabled={isDomainDeleting} className="underline cursor-pointer inline-flex items-center min-h-[44px] sm:min-h-[28px] px-1 disabled:opacity-50 disabled:cursor-not-allowed">
               Coba Lagi
             </button>
           </div>
@@ -111,7 +115,7 @@ export const DomainTab: React.FC<DomainTabProps> = ({
           <div className="flex-1">
             Segarkan terakhir gagal: {domainError} Status di bawah adalah data terakhir yang
             berhasil dimuat, bukan keadaan terukur saat ini.{' '}
-            <button type="button" onClick={onRefresh} className="underline cursor-pointer inline-flex items-center min-h-[44px] sm:min-h-[28px] px-1">
+            <button type="button" onClick={onRefresh} disabled={isDomainDeleting} className="underline cursor-pointer inline-flex items-center min-h-[44px] sm:min-h-[28px] px-1 disabled:opacity-50 disabled:cursor-not-allowed">
               Coba Lagi
             </button>
           </div>

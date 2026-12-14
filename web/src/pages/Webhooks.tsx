@@ -145,16 +145,27 @@ export const Webhooks: React.FC = () => {
 
   const availableEvents = ["*","request.completed","request.failed","provider.unhealthy","provider.recovered","circuit.opened","circuit.closed","budget.threshold","budget.exceeded","ratelimit.exceeded","content.blocked","api_key.created","api_key.revoked","ban.created"];
 
+  // PR-8 ronde 5 (Blacksmith P2): generasi muat daftar — hanya
+  // muatan TERBARU yang boleh diterapkan. GET yang mulai
+  // sebelum DELETE (mis. refresh toggle webhook lain selagi
+  // hapus tertunda) dan selesai sesudah refresh pasca-hapus
+  // tidak boleh memunculkan lagi webhook terhapus.
+  const generasiMuatRef = useRef(0);
   const loadWebhooks = async () => {
+    const generasi = ++generasiMuatRef.current;
     try {
       setLoading(true);
       const res = await api.webhooks.list();
+      if (generasi !== generasiMuatRef.current) return;
       setWebhooks(res.items || []);
       setError(null);
     } catch (err: unknown) {
+      if (generasi !== generasiMuatRef.current) return;
       setError(getErrorMessage(err, 'Gagal memuat daftar webhook.'));
     } finally {
-      setLoading(false);
+      if (generasi === generasiMuatRef.current) {
+        setLoading(false);
+      }
     }
   };
 
@@ -187,7 +198,11 @@ export const Webhooks: React.FC = () => {
   // DELETE pertama selesai kunci per-item lepas sementara
   // refresh tertunda, sehingga klik kedua atas kartu basi
   // yang sama menerbitkan DELETE kedua.
-  const aksiTerkunci = loading || (error != null && webhooks.length > 0);
+  // Ronde 5: selama DELETE tertunda aksi kartu lain (toggle
+  // webhook lain) ikut terkunci agar refresh-nya tidak mulai
+  // di tengah hapus; generasi muat + epoch mutasi klien tetap
+  // menjadi lapis berikutnya untuk GET yang sudah terlanjur jalan.
+  const aksiTerkunci = loading || deletingWebhookId !== null || (error != null && webhooks.length > 0);
 
   const openCreate = () => {
     setEditingWebhook(null);

@@ -110,6 +110,12 @@ export const Settings: React.FC = () => {
   // Lepas Domain kedua selagi konfirmasi/DELETE pertama
   // berjalan, pola B-1050 seperti hapus parameter di atas.
   const deletingDomainRef = useRef(false);
+  // PR-8 ronde 5 (Blacksmith P2): generasi muat konfigurasi
+  // domain — hanya muatan TERBARU yang boleh diterapkan.
+  // GET Segarkan yang mulai sebelum DELETE dan selesai
+  // sesudah refresh pasca-hapus tidak boleh memunculkan lagi
+  // domain terlepas (dengan Lepas Domain aktif).
+  const generasiMuatDomainRef = useRef(0);
   const [domainFeedback, setDomainFeedback] = useState<DomainFeedback>(null);
   // B-451: galat muat konfigurasi domain sebagai keadaan persisten
   // untuk tab — dulu hanya toast, sehingga domain terpasang tampak
@@ -156,9 +162,11 @@ export const Settings: React.FC = () => {
   };
 
   const loadDomainConfig = async () => {
+    const generasi = ++generasiMuatDomainRef.current;
     setIsDomainLoading(true);
     try {
       const res = await api.system.domain.get();
+      if (generasi !== generasiMuatDomainRef.current) return;
       setDomainConfig(res);
       setDomainError(null);
       // FE-32 (PR-F6): kedua setter SELALU dipanggil — membungkusnya
@@ -169,10 +177,13 @@ export const Settings: React.FC = () => {
       setInputDomain(res.domain || '');
       setInputMode(modeSSLFormDariDTO(res.mode));
     } catch (err: unknown) {
+      if (generasi !== generasiMuatDomainRef.current) return;
       setDomainError(getErrorMessage(err));
       toast.error('Gagal memuat status domain: ' + getErrorMessage(err));
     } finally {
-      setIsDomainLoading(false);
+      if (generasi === generasiMuatDomainRef.current) {
+        setIsDomainLoading(false);
+      }
     }
   };
 
@@ -700,7 +711,7 @@ export const Settings: React.FC = () => {
           serverIP={serverIP}
           setInputDomain={setInputDomain}
           setInputMode={setInputMode}
-          onRefresh={() => void loadDomainConfig()}
+          onRefresh={() => { if (!deletingDomainRef.current) void loadDomainConfig(); }}
           onSaveDomain={handleSaveDomain}
           onDeleteDomain={() => void handleDeleteDomain()}
         />

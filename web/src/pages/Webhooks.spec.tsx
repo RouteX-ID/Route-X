@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, act } from '@testing-library/react';
 import { Webhooks } from './Webhooks';
 import { ToastProvider } from '../context/ToastContext';
 import type { Webhook, WebhookDelivery } from '../types';
@@ -644,6 +644,47 @@ describe('Webhooks — kunci refresh sesudah hapus (PR8-R4-1)', () => {
       expect(screen.getByRole('button', { name: 'Hapus' })).not.toBeDisabled(),
     );
     expect(screen.queryByText('Webhook Uji')).toBeNull();
+    expect(mockDelete).toHaveBeenCalledTimes(1);
+  });
+
+  it('PR-8 ronde 5: respons muatan lebih lama yang selesai sesudah muatan terbaru diabaikan — webhook terhapus tidak muncul lagi', async () => {
+    const WH2: Webhook = { ...WH, id: 'wh-2', name: 'Webhook Kedua' };
+    mockList.mockResolvedValue({ items: [WH, WH2] });
+    render(
+      <ToastProvider>
+        <Webhooks />
+      </ToastProvider>,
+    );
+    expect(await screen.findAllByRole('button', { name: 'Hapus' })).toHaveLength(2);
+
+    // Toggle webhook kedua tertunda di server.
+    let selesaikanToggle!: (v: Record<string, never>) => void;
+    mockToggle.mockImplementationOnce(
+      () => new Promise<Record<string, never>>((r) => { selesaikanToggle = r; }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Webhook Webhook Kedua' }));
+    await vi.waitFor(() => expect(mockToggle).toHaveBeenCalledTimes(1));
+
+    // Hapus webhook pertama; refresh pasca-hapus (muatan lama)
+    // ditahan membawa daftar pra-hapus.
+    let selesaikanMuatLama!: (v: { items: Webhook[] }) => void;
+    mockList.mockImplementationOnce(
+      () => new Promise<{ items: Webhook[] }>((r) => { selesaikanMuatLama = r; }),
+    );
+    fireEvent.click(screen.getAllByRole('button', { name: 'Hapus' })[0]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Ya, Hapus' }));
+    await vi.waitFor(() => expect(mockDelete).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(mockList).toHaveBeenCalledTimes(2));
+
+    // Toggle selesai → refresh-nya (muatan terbaru) segar tanpa wh-1.
+    mockList.mockResolvedValueOnce({ items: [{ ...WH2, enabled: false }] });
+    await act(async () => { selesaikanToggle({}); });
+    await vi.waitFor(() => expect(screen.queryByText('Webhook Uji')).toBeNull());
+
+    // Muatan lama akhirnya selesai membawa wh-1 lagi: diabaikan.
+    await act(async () => { selesaikanMuatLama({ items: [WH, WH2] }); });
+    expect(screen.queryByText('Webhook Uji')).toBeNull();
+    expect(screen.getByText('Webhook Kedua')).toBeInTheDocument();
     expect(mockDelete).toHaveBeenCalledTimes(1);
   });
 });
