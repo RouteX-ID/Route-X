@@ -8018,9 +8018,12 @@ components:
         deleted:
           type: integer
           format: int64
+        engine_available:
+          type: boolean
+          description: "false bila response cache engine tidak terpasang (deleted selalu 0); membedakannya dari flush sukses atas cache kosong."
         message:
           type: string
-      required: [deleted, message]
+      required: [deleted, engine_available, message]
     CacheSettingsRequest:
       type: object
       properties:

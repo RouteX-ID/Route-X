@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { kamusId } from '../lib/bahasa/kamus-id';
+import { kamusEn } from '../lib/bahasa/kamus-en';
 
 // Sapuan backlog 7 Des 2026 — pengunci statis perbaikan halaman
 // Client (tidak ada spec halaman Client; pola sensus B-1649: baca
@@ -28,12 +29,25 @@ describe('Client — sapuan backlog 7 Des 2026', () => {
     expect(kamusId['client.terakhirDipakai']).toContain('Terakhir dipakai:');
   });
 
-  it('B-1796: penanda tempat memakai bentuk panjang di seluruh Client.tsx', () => {
+  it('B-1796: satu penanda tempat untuk instruksi dan cuplikan, dua bahasa', () => {
     // Bentuk pendek ditulis terbelah agar spec ini sendiri tidak
     // mengandungnya saat disapu.
     const pendek = '<KUNCI_API_' + 'ROUTEX>';
     expect(SUMBER).not.toContain(pendek);
-    expect(SUMBER).toContain('<KUNCI_API_ROUTEX_ANDA>');
+    // Blacksmith ronde 1 PR #170 temuan 1: literal Indonesia tidak
+    // lagi tertanam di sumber — ekspor cepat, cuplikan per perkakas,
+    // dan instruksi nilai mentah semuanya membaca penanda bahasa
+    // aktif yang sama, jadi instruksi Inggris menyebut penanda
+    // Inggris yang benar-benar ada di cuplikan.
+    expect(SUMBER).not.toContain(kamusId['cli.placeholderKunciApiRoutex']);
+    expect(SUMBER).toContain("rawDipakai || t('cli.placeholderKunciApiRoutex')");
+    expect(SUMBER).toContain(
+      "t('client.nilaiMentahBelumDiisi', { penanda: t('cli.placeholderKunciApiRoutex') })",
+    );
+    expect(kamusId['client.nilaiMentahBelumDiisi']).toContain('{penanda}');
+    expect(kamusEn['client.nilaiMentahBelumDiisi']).toContain('{penanda}');
+    expect(kamusId['cli.placeholderKunciApiRoutex']).toBe('<KUNCI_API_ROUTEX_ANDA>');
+    expect(kamusEn['cli.placeholderKunciApiRoutex']).toBe('<YOUR_ROUTEX_API_KEY>');
   });
 
   it('B-1799: banner Kunci Khusus Perangkat selaras padding panel (p-3 sm:p-5)', () => {

@@ -72,7 +72,7 @@ export const CLIExportModal: React.FC<CLIExportModalProps> = ({
     if (!exportScriptContent) return '';
     if (!includeKeyInModal) return exportScriptContent;
 
-    const keyToUse = userApiKey || '<KUNCI_API_ROUTEX_ANDA>';
+    const keyToUse = userApiKey || t('cli.placeholderKunciApiRoutex');
     const header = [
       t('cli.komentarKunciSkrip'),
       `export OPENAI_API_KEY='${keyToUse}'`,

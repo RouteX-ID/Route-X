@@ -1,4 +1,5 @@
 import type { DomainConfig, BackupStatusResponse, ResetDataScope } from '../../types';
+import type { KunciBahasa } from '../../lib/bahasa/kamus-id';
 
 export type SettingsTab = 'domain' | 'cache' | 'backup' | 'advanced' | 'bahasa';
 
@@ -21,17 +22,33 @@ export interface RuntimeSettingItem {
   description?: string;
 }
 
-export type DomainFeedback = {
-  type: 'success' | 'error' | 'info';
-  message: string;
-} | null;
+// Umpan balik menetap tab Pengaturan (Blacksmith ronde 1 PR #170
+// temuan 4): teks hasil terjemahan frontend disimpan sebagai
+// kunci+nilai agar ikut saklar bahasa walau tab ditinggalkan dan
+// kembali; hanya pesan mentah backend yang disimpan apa adanya
+// ({ message }). Nilai interpolasi boleh bersarang berkunci
+// (mis. label reset + kalimat cadangan pra-reset) agar komposisi
+// dua kalimat terjemahan tidak membekukan bahasa salah satunya.
+export interface TeksBerkunci {
+  kunci: KunciBahasa;
+  nilai?: NilaiUmpanBalik;
+  // Pesan sukses backend yang hanya berbahasa Indonesia (domain
+  // aktif): tampil apa adanya saat bahasa Indonesia, dan diganti
+  // terjemahan kunci saat bahasa Inggris — diputuskan saat render,
+  // bukan saat respons tiba (temuan 2).
+  mentahBahasaId?: string;
+}
 
-export type BackupFeedback = {
+type NilaiUmpanBalik = Record<string, string | number | TeksBerkunci>;
+
+export type IsiUmpanBalik = TeksBerkunci | { message: string };
+
+export type DomainFeedback = ({ type: 'success' | 'error' | 'info' } & IsiUmpanBalik) | null;
+
+export type BackupFeedback =
   // 'warning' (B-1444): restore berhasil dengan peringatan pendamping —
   // bukan sukses murni, bukan pula kegagalan.
-  type: 'success' | 'error' | 'warning';
-  message: string;
-} | null;
+  ({ type: 'success' | 'error' | 'warning' } & IsiUmpanBalik) | null;
 
 export interface NewSettingForm {
   key: string;

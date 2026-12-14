@@ -8,7 +8,7 @@ import { useToast } from '../context/ToastContext';
 import { useQueryClient } from '@tanstack/react-query';
 import { usePenjagaPerubahan } from '../lib/usePenjagaPerubahan';
 import { useDaftarkanPemeriksaKotor } from '../lib/useDaftarkanPemeriksaKotor';
-import { validasiDomain } from '../utils/domain';
+import { validasiDomainKunci } from '../utils/domain';
 import {
   DomainTab,
   CacheTab,
@@ -231,17 +231,14 @@ export const Settings: React.FC = () => {
       // penanda dan berkas yang sama dapat dipilih ulang.
       if (!name.endsWith('.sql') && !name.endsWith('.sql.gz')) {
         toast.error(t('pengaturan.berkasCadanganFormat'), t('pengaturan.berkasCadanganTidakValid'));
-        setBackupFeedback({
-          type: 'error',
-          message: t('pengaturan.berkasCadanganFormat'),
-        });
+        setBackupFeedback({ type: 'error', kunci: 'pengaturan.berkasCadanganFormat' });
         setSelectedBackupFile(null);
         e.target.value = '';
         return;
       }
       if (file.size > 50 * 1024 * 1024) {
         toast.error(t('pengaturan.berkasTerlaluBesar'), t('pengaturan.berkasCadanganTidakValid'));
-        setBackupFeedback({ type: 'error', message: t('pengaturan.berkasTerlaluBesar') });
+        setBackupFeedback({ type: 'error', kunci: 'pengaturan.berkasTerlaluBesar' });
         setSelectedBackupFile(null);
         e.target.value = '';
         return;
@@ -282,11 +279,17 @@ export const Settings: React.FC = () => {
       void loadBackupStatus();
       void loadSettings();
     } catch (err: unknown) {
-      const msg = getErrorMessage(err);
-      toast.error(t('pengaturan.gagalPulihkan', { pesan: msg }));
+      const msg = getErrorMessage(err, '');
+      toast.error(t('pengaturan.gagalPulihkan', { pesan: msg || t('umum.kesalahanSistem') }));
       // B-1023: galat restore menetap di slot backupFeedback (tab
-      // Backup), bukan hanya toast yang lenyap.
-      setBackupFeedback({ type: 'error', message: t('pengaturan.gagalPulihkan', { pesan: msg }) });
+      // Backup), bukan hanya toast yang lenyap. Disimpan berkunci
+      // (Blacksmith ronde 1 PR #170 temuan 4); pesan backend mentah
+      // tetap apa adanya sebagai nilai.
+      setBackupFeedback({
+        type: 'error',
+        kunci: 'pengaturan.gagalPulihkan',
+        nilai: { pesan: msg || { kunci: 'umum.kesalahanSistem' } },
+      });
     } finally {
       setIsRestoring(false);
     }
@@ -315,12 +318,33 @@ export const Settings: React.FC = () => {
       // kembali sesudah reset, jadi operator harus bisa menemukannya
       // lagi. Peringatan pendamping (B-475) menimpanya sebagai
       // 'warning' dengan berkas cadangan tetap disebut.
-      const pesanCadangan = t('pengaturan.cadanganPraReset', { berkas: hasil.backup_file });
+      // Umpan balik menetap disimpan berkunci bersarang agar ikut
+      // saklar bahasa (Blacksmith ronde 1 PR #170 temuan 4);
+      // peringatan backend tetap mentah apa adanya.
+      const cadanganBerkunci = {
+        kunci: 'pengaturan.cadanganPraReset' as const,
+        nilai: { berkas: hasil.backup_file },
+      };
       if (hasil.peringatan) {
         toast.warn(hasil.peringatan, t('pengaturan.resetDenganPeringatan'));
-        setBackupFeedback({ type: 'warning', message: t('pengaturan.peringatanDanCadangan', { peringatan: hasil.peringatan, cadangan: pesanCadangan }) });
+        setBackupFeedback({
+          type: 'warning',
+          kunci: 'pengaturan.peringatanDanCadangan',
+          nilai: { peringatan: hasil.peringatan, cadangan: cadanganBerkunci },
+        });
       } else {
-        setBackupFeedback({ type: 'success', message: t('pengaturan.resetSelesaiPesan', { label, cadangan: pesanCadangan }) });
+        setBackupFeedback({
+          type: 'success',
+          kunci: 'pengaturan.resetSelesaiPesan',
+          nilai: {
+            label: {
+              kunci: resetScope === 'pabrik'
+                ? 'pengaturan.resetPabrikLabel' as const
+                : 'pengaturan.resetOperasionalLabel' as const,
+            },
+            cadangan: cadanganBerkunci,
+          },
+        });
       }
       setIsResetModalOpen(false);
       // FE-11 (issue #49): sama seperti restore — reset menukar isi
@@ -329,9 +353,13 @@ export const Settings: React.FC = () => {
       void loadBackupStatus();
       void loadSettings();
     } catch (err: unknown) {
-      const msg = getErrorMessage(err);
-      toast.error(t('pengaturan.gagalReset', { pesan: msg }));
-      setBackupFeedback({ type: 'error', message: t('pengaturan.gagalReset', { pesan: msg }) });
+      const msg = getErrorMessage(err, '');
+      toast.error(t('pengaturan.gagalReset', { pesan: msg || t('umum.kesalahanSistem') }));
+      setBackupFeedback({
+        type: 'error',
+        kunci: 'pengaturan.gagalReset',
+        nilai: { pesan: msg || { kunci: 'umum.kesalahanSistem' } },
+      });
       // Modal ditutup saat gagal: pesan galat menetap dirender di tab
       // di belakang scrim modal — membiarkan modal terbuka akan
       // menyembunyikannya tepat saat operator paling membutuhkannya
@@ -550,11 +578,13 @@ export const Settings: React.FC = () => {
     if (isDomainSaving) return;
     const domain = inputDomain.trim().toLowerCase();
     // Validasi per label (V-FF-19): regex lama menolak semua label ber-"--"
-    // termasuk punycode sah seperti xn--mnchen-3ya.de. validasiDomain
-    // memberi pesan spesifik per pelanggaran.
-    const galatDomain = validasiDomain(domain);
+    // termasuk punycode sah seperti xn--mnchen-3ya.de.
+    // validasiDomainKunci memberi kunci spesifik per pelanggaran
+    // agar umpan balik menetap ikut saklar bahasa (Blacksmith
+    // ronde 1 PR #170 temuan 4).
+    const galatDomain = validasiDomainKunci(domain);
     if (galatDomain) {
-      setDomainFeedback({ type: 'error', message: galatDomain });
+      setDomainFeedback({ type: 'error', ...galatDomain });
       return;
     }
 
@@ -566,15 +596,22 @@ export const Settings: React.FC = () => {
         mode: inputMode,
       });
       setDomainConfig(res);
+      // Blacksmith ronde 1 PR #170 temuan 2: pesan sukses backend
+      // selalu Indonesia — disimpan sebagai mentahBahasaId dan
+      // diputuskan saat render (Indonesia: apa adanya; Inggris:
+      // terjemahan kunci), termasuk sesudah saklar bahasa.
       setDomainFeedback({
         type: 'success',
-        message: res.message || t('pengaturan.domainAktifPesan'),
+        kunci: 'pengaturan.domainAktifPesan',
+        mentahBahasaId: res.message || undefined,
       });
     } catch (err: unknown) {
-      setDomainFeedback({
-        type: 'error',
-        message: getErrorMessage(err, t('pengaturan.gagalKonfigurasiDomain')),
-      });
+      const mentah = getErrorMessage(err, '');
+      setDomainFeedback(
+        mentah
+          ? { type: 'error', message: mentah }
+          : { type: 'error', kunci: 'pengaturan.gagalKonfigurasiDomain' },
+      );
     } finally {
       setIsDomainSaving(false);
     }
@@ -609,15 +646,14 @@ export const Settings: React.FC = () => {
       setDomainFeedback(null);
       await api.system.domain.delete();
       setInputDomain('');
-      setDomainFeedback({
-        type: 'info',
-        message: t('pengaturan.domainDilepasPesan'),
-      });
+      setDomainFeedback({ type: 'info', kunci: 'pengaturan.domainDilepasPesan' });
       void loadDomainConfig();
     } catch (err: unknown) {
+      const mentah = getErrorMessage(err, '');
       setDomainFeedback({
         type: 'error',
-        message: t('pengaturan.gagalHapusDomain', { pesan: getErrorMessage(err) }),
+        kunci: 'pengaturan.gagalHapusDomain',
+        nilai: { pesan: mentah || { kunci: 'umum.kesalahanSistem' } },
       });
     } finally {
       deletingDomainRef.current = false;

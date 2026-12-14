@@ -13,6 +13,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import type { DomainTabProps, SSLProviderMode } from './types';
+import { teksUmpanBalik } from './utils';
 import { keadaanMuat } from '../../lib/keadaanMuat';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 
@@ -144,7 +145,7 @@ export const DomainTab: React.FC<DomainTabProps> = ({
           ) : (
             <Info className="w-4 h-4 shrink-0 text-accent-text mt-0.5" />
           )}
-          <div className="flex-1">{domainFeedback.message}</div>
+          <div className="flex-1">{teksUmpanBalik(domainFeedback)}</div>
         </div>
       )}
 

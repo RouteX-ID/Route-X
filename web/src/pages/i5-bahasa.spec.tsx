@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, act } from '@testing-library/react';
+import { createRef, type FormEvent } from 'react';
 import { ChangePassword } from './ChangePassword';
 import { aturBahasaAktif } from '../lib/bahasa/inti';
 import {
@@ -12,6 +13,12 @@ import {
 import { labelKategoriCli } from '../components/cli/types';
 import { kodeGalatPassword, validasiPassword } from '../utils/password';
 import { validasiDomain } from '../utils/domain';
+import { api } from '../api/client';
+import { DomainTab } from '../components/settings/DomainTab';
+import { BackupTab } from '../components/settings/BackupTab';
+import { CLIToolCard } from '../components/cli/CLIToolCard';
+import { PageErrorBoundary } from '../components/common/PageErrorBoundary';
+import type { CLITool } from '../types';
 
 // PR-I5: satu uji render en untuk permukaan halaman I5 (pola
 // PR-I2/I3/I4) — bukan duplikasi suite id. Nilai id identik
@@ -120,5 +127,190 @@ describe('i18n PR-I5: residu label & validasi berbahasa Inggris', () => {
     aturBahasaAktif('id');
     expect(kodeGalatPassword('Password1234')).toBe('umum');
     expect(validasiPassword('Abc123!xyz')).toBe('Kata sandi minimal 12 karakter.');
+  });
+});
+
+// Blacksmith ronde 1 PR #170: uji mounted-switch — umpan balik yang
+// SUDAH tampil saat saklar bahasa diganti (tab lain) wajib ikut
+// berganti, nilai formulir bertahan, dan pesan mentah backend tetap
+// apa adanya. Uji render-awal-Inggris di atas tidak menangkap kelas
+// cacat ini.
+describe('i18n PR-I5: saklar bahasa saat terpasang (Blacksmith ronde 1)', () => {
+  it('galat kebijakan kata sandi ikut berganti bahasa, nilai formulir bertahan', () => {
+    aturBahasaAktif('id');
+    render(<ChangePassword />);
+    fireEvent.change(screen.getByLabelText(/^Kata Sandi Saat Ini \*$/), {
+      target: { value: 'SandiLama123!' },
+    });
+    fireEvent.change(screen.getByLabelText(/^Kata Sandi Baru \*$/), {
+      target: { value: 'Abc123!xyz' },
+    });
+    fireEvent.change(screen.getByLabelText(/^Ulangi Kata Sandi Baru \*$/), {
+      target: { value: 'Abc123!xyz' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan Kata Sandi Baru' }));
+    expect(screen.getByText('Kata sandi minimal 12 karakter.')).toBeInTheDocument();
+
+    act(() => aturBahasaAktif('en'));
+    expect(screen.getByText('Password must be at least 12 characters.')).toBeInTheDocument();
+    expect(screen.queryByText('Kata sandi minimal 12 karakter.')).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/^New Password \*$/)).toHaveValue('Abc123!xyz');
+    expect(screen.getByLabelText(/^Current Password \*$/)).toHaveValue('SandiLama123!');
+  });
+
+  it('pesan mentah backend tetap apa adanya sesudah saklar bahasa', async () => {
+    aturBahasaAktif('id');
+    vi.mocked(api.auth.changePassword).mockRejectedValueOnce(
+      new Error('Pesan mentah backend XYZ'),
+    );
+    render(<ChangePassword />);
+    fireEvent.change(screen.getByLabelText(/^Kata Sandi Saat Ini \*$/), {
+      target: { value: 'SandiLama123!' },
+    });
+    fireEvent.change(screen.getByLabelText(/^Kata Sandi Baru \*$/), {
+      target: { value: 'KucingTerbang42!' },
+    });
+    fireEvent.change(screen.getByLabelText(/^Ulangi Kata Sandi Baru \*$/), {
+      target: { value: 'KucingTerbang42!' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan Kata Sandi Baru' }));
+    expect(await screen.findByText('Pesan mentah backend XYZ')).toBeInTheDocument();
+
+    act(() => aturBahasaAktif('en'));
+    expect(screen.getByText('Pesan mentah backend XYZ')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Update Password' })).toBeInTheDocument();
+  });
+
+  it('umpan balik menetap Domain & Cadangan ikut berganti bahasa', () => {
+    aturBahasaAktif('id');
+    render(
+      <>
+        <DomainTab
+          domainConfig={null}
+          inputDomain="ai.contoh.id"
+          inputMode="letsencrypt"
+          isDomainLoading={false}
+          isDomainSaving={false}
+          isDomainDeleting={false}
+          domainFeedback={{
+            type: 'success',
+            kunci: 'pengaturan.domainAktifPesan',
+            mentahBahasaId:
+              'Domain dan HTTPS otomatis berhasil diaktifkan. Anda kini dapat mengakses dashboard dan API via HTTPS.',
+          }}
+          domainError={null}
+          serverIP="203.0.113.10"
+          setInputDomain={vi.fn()}
+          setInputMode={vi.fn()}
+          onRefresh={vi.fn()}
+          onSaveDomain={vi.fn((e: FormEvent) => e.preventDefault())}
+          onDeleteDomain={vi.fn()}
+        />
+        <BackupTab
+          backupStatus={null}
+          isBackupLoading={false}
+          backupError={null}
+          exportFormat="sql.gz"
+          selectedBackupFile={null}
+          isRestoring={false}
+          backupFeedback={{ type: 'error', kunci: 'pengaturan.berkasCadanganFormat' }}
+          fileInputRef={createRef<HTMLInputElement>()}
+          setExportFormat={vi.fn()}
+          onRefresh={vi.fn()}
+          onFileChange={vi.fn()}
+          onOpenRestoreModal={vi.fn()}
+          onExport={vi.fn()}
+          isExporting={false}
+          onOpenResetModal={vi.fn()}
+        />
+      </>,
+    );
+    // Indonesia: pesan sukses backend apa adanya.
+    expect(screen.getByText(/Domain dan HTTPS otomatis berhasil diaktifkan/)).toBeInTheDocument();
+    expect(
+      screen.getByText('Berkas cadangan harus berupa format .sql atau .sql.gz'),
+    ).toBeInTheDocument();
+
+    act(() => aturBahasaAktif('en'));
+    expect(
+      screen.getByText('Domain verified and automatic HTTPS has been enabled!'),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(/Domain dan HTTPS otomatis berhasil diaktifkan/),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByText('The backup file must be in .sql or .sql.gz format'),
+    ).toBeInTheDocument();
+  });
+
+  it('peringatan verifikasi CLI + diagnostik ikut berganti bahasa', () => {
+    aturBahasaAktif('id');
+    const tool = {
+      id: 'claude-code',
+      name: 'Claude Code',
+      description: 'CLI uji',
+      category: 'cli',
+      installed: true,
+      supported_modes: ['model_only', 'routing', 'combo'],
+      active_mode: 'model_only',
+      active_target: '',
+      env_vars: {},
+      export_snippet: '',
+      gateway_supported: true,
+    } as CLITool;
+    render(
+      <CLIToolCard
+        tool={tool}
+        config={{ mode: 'model_only', target: '', apiKey: '' }}
+        models={[]}
+        rules={[]}
+        dynamicComboOptions={[]}
+        userApiKey=""
+        publicBaseURL=""
+        isApplying={false}
+        successMsg={undefined}
+        warningMsg={{
+          kunci: 'cli.verifikasiBerbeda',
+          nilai: { mode: 'routing', target: 'model-lain' },
+        }}
+        diag={{ testing: false, ok: true, latency: 42 }}
+        copiedKey={null}
+        onModeChange={vi.fn()}
+        onTargetChange={vi.fn()}
+        onApiKeyChange={vi.fn()}
+        onApply={vi.fn()}
+        onTestConnection={vi.fn()}
+        onCopy={vi.fn()}
+      />,
+    );
+    expect(screen.getByText(/belum terverifikasi: hasil pindai ulang berbeda/)).toBeInTheDocument();
+    expect(screen.getByText('200 OK • Terhubung (42ms)')).toBeInTheDocument();
+
+    act(() => aturBahasaAktif('en'));
+    expect(
+      screen.getByText(/not yet verified: rescan result differs/),
+    ).toBeInTheDocument();
+    expect(screen.getByText('200 OK • Connected (42ms)')).toBeInTheDocument();
+  });
+
+  it('judul galat halaman pra-auth diterjemahkan utuh', () => {
+    aturBahasaAktif('en');
+    const Meledak = () => {
+      throw new Error('ledakan uji');
+    };
+    const diam = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      render(
+        <PageErrorBoundary pageName="Masuk">
+          <Meledak />
+        </PageErrorBoundary>,
+      );
+    } finally {
+      diam.mockRestore();
+    }
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Failed to Load Sign In Page' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Failed to Load Masuk/)).not.toBeInTheDocument();
   });
 });

@@ -1180,7 +1180,11 @@ export const api = {
     diagnostics: () => request<Diagnostics>('/api/admin/system/diagnostics'),
     overview: () => request<SystemOverview>('/api/admin/system/overview'),
     cacheStats: () => request<ResponseCacheStats>('/api/admin/system/cache'),
-    flushCache: () => request<{ deleted: number; message: string }>('/api/admin/system/cache/flush', { method: 'POST' }),
+    flushCache: () =>
+      request<{ deleted: number; engine_available: boolean; message: string }>(
+        '/api/admin/system/cache/flush',
+        { method: 'POST' },
+      ),
     updateCacheSettings: (enabled: boolean, ttlSeconds: number) =>
       request<{ enabled: boolean; ttl_seconds: number; message: string }>('/api/admin/system/cache/settings', {
         method: 'POST',

@@ -15,7 +15,7 @@ import { keadaanMuat } from '../lib/keadaanMuat';
 import { usePenjagaPerubahan } from '../lib/usePenjagaPerubahan';
 import { useDaftarkanPemeriksaKotor } from '../lib/useDaftarkanPemeriksaKotor';
 import { labelPeran, labelStatusPengguna } from '../lib/labelStatus';
-import { validasiPassword, validasiSpasiTepiKataSandi } from '../utils/password';
+import { kunciGalatPassword } from '../utils/password';
 import {
   DataTableShell,
   kelasSelKepala,
@@ -30,7 +30,7 @@ import { useBahasa } from '../lib/bahasa/BahasaProvider';
 import type { KunciBahasa } from '../lib/bahasa/kamus-id';
 
 // Galat field: kunci kamus (mengikuti saklar bahasa) atau pesan
-// mentah validasiPassword/backend apa adanya (pola Requests).
+// mentah backend apa adanya (pola Requests).
 type GalatTampil = { kunci: KunciBahasa } | { mentah: string };
 
 export const UsersPage: React.FC = () => {
@@ -221,11 +221,13 @@ export const UsersPage: React.FC = () => {
     // V-FF-12): form ini dulu TANPA validasi sama sekali, jadi sandi lemah
     // baru ditolak server sesudah submit. Spasi tepi ditolak eksplisit
     // (V-FF-13) karena nilai dikirim mentah apa adanya.
-    const galatSandi =
-      validasiSpasiTepiKataSandi(newUser.password) ?? validasiPassword(newUser.password);
-    if (galatSandi) {
-      setGalatSandiBaru({ mentah: galatSandi });
-      toast.error(galatSandi, t('pengguna.sandiTidakMemenuhiKebijakanJudul'));
+    const kunciSandi =
+      newUser.password !== newUser.password.trim()
+        ? 'kataSandi.galatSpasiTepi'
+        : kunciGalatPassword(newUser.password);
+    if (kunciSandi) {
+      setGalatSandiBaru({ kunci: kunciSandi });
+      toast.error(t(kunciSandi), t('pengguna.sandiTidakMemenuhiKebijakanJudul'));
       return;
     }
     setGalatSandiBaru(null);
@@ -325,11 +327,13 @@ export const UsersPage: React.FC = () => {
     // tersimpan apa adanya, tak akan pernah cocok saat diketik ulang.
     // Kini nilai mentah yang dinilai, dengan kebijakan server yang sama
     // (min 12 + kelas karakter), dan spasi tepi ditolak secara eksplisit.
-    const galatSandi =
-      validasiSpasiTepiKataSandi(resetPw.temp) ?? validasiPassword(resetPw.temp);
-    if (galatSandi) {
-      setGalatKelolaSandi({ mentah: galatSandi });
-      toast.error(galatSandi, t('pengguna.sandiTidakMemenuhiKebijakanJudul'));
+    const kunciSandi =
+      resetPw.temp !== resetPw.temp.trim()
+        ? 'kataSandi.galatSpasiTepi'
+        : kunciGalatPassword(resetPw.temp);
+    if (kunciSandi) {
+      setGalatKelolaSandi({ kunci: kunciSandi });
+      toast.error(t(kunciSandi), t('pengguna.sandiTidakMemenuhiKebijakanJudul'));
       return;
     }
     setGalatKelolaSandi(null);

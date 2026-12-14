@@ -16,6 +16,7 @@ const mockConfirmModal = vi.fn(async () => true);
 const mockToastSuccess = vi.fn();
 const mockToastError = vi.fn();
 const mockToastInfo = vi.fn();
+const mockToastWarn = vi.fn();
 
 vi.mock('../../api/client', async () => {
   const actual = await vi.importActual<typeof import('../../api/client')>('../../api/client');
@@ -37,7 +38,7 @@ vi.mock('../../context/ToastContext', () => ({
       success: mockToastSuccess,
       error: mockToastError,
       info: mockToastInfo,
-      warn: vi.fn(),
+      warn: mockToastWarn,
     },
     confirmModal: mockConfirmModal,
   }),
@@ -237,12 +238,16 @@ describe('CacheTab — keadaan basi (B-650)', () => {
     });
   });
 
-  // B-897 (Putaran Bersih UI/UX #8): fallback toast sesudah flush
-  // TANPA pesan dari server memakai rumusan sensus "Cache respons
-  // berhasil dibersihkan." — string lama "Response cache berhasil
-  // dibersihkan." tidak boleh kembali.
-  it('fallback toast flush berbunyi "Cache respons berhasil dibersihkan." (B-897)', async () => {
-    mockFlushFn.mockResolvedValueOnce({ deleted: 5 });
+  // B-897 (Putaran Bersih UI/UX #8) diperbarui Blacksmith ronde 1
+  // PR #170 temuan 2: toast flush tidak lagi menggemakan pesan
+  // backend (selalu Indonesia) — dirumuskan dari kamus + jumlah
+  // terhapus; rumusan id identik kata pesan backend lama.
+  it('toast flush menyebut jumlah terhapus dari kamus, bukan pesan backend (B-897)', async () => {
+    mockFlushFn.mockResolvedValueOnce({
+      deleted: 5,
+      engine_available: true,
+      message: 'Pesan backend yang tidak boleh tampil',
+    });
     render(<CacheTab />);
     expect(await screen.findByText('AKTIF')).toBeInTheDocument();
 
@@ -250,14 +255,34 @@ describe('CacheTab — keadaan basi (B-650)', () => {
 
     await waitFor(() => {
       expect(mockToastSuccess).toHaveBeenCalledWith(
-        'Cache respons berhasil dibersihkan.',
+        'Berhasil menghapus 5 entri response cache',
         'Cache Dikosongkan',
       );
     });
     expect(mockToastSuccess).not.toHaveBeenCalledWith(
-      'Response cache berhasil dibersihkan.',
+      expect.stringContaining('Pesan backend'),
       expect.anything(),
     );
+  });
+
+  // Blacksmith ronde 1 PR #170 temuan 2: engine tak terpasang
+  // (deleted 0, engine_available false) adalah peringatan, bukan
+  // sukses mengosongkan cache kosong.
+  it('flush engine tak terpasang → toast peringatan, bukan sukses', async () => {
+    mockFlushFn.mockResolvedValueOnce({
+      deleted: 0,
+      engine_available: false,
+      message: 'Response cache engine tidak terpasang',
+    });
+    render(<CacheTab />);
+    expect(await screen.findByText('AKTIF')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /kosongkan cache/i }));
+
+    await waitFor(() => {
+      expect(mockToastWarn).toHaveBeenCalledWith('Response cache engine tidak terpasang');
+    });
+    expect(mockToastSuccess).not.toHaveBeenCalled();
   });
 
   // B-865 (konvensi heading): judul tab Pengaturan = h2. CacheTab

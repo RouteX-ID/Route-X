@@ -142,15 +142,17 @@ describe('CLIToolCard — live region umpan-balik apply & diagnostik (B-969)', (
   });
 
   it('pesan peringatan apply berada di live region sopan', () => {
+    // Blacksmith ronde 1 PR #170 temuan 5: warningMsg adalah ALASAN
+    // berkunci; kartu membungkusnya dengan kalimat belum-terverifikasi.
     renderDengan({
       warningMsg: {
-        kunci: 'cli.konfigurasiBelumTerverifikasi',
-        nilai: { pesan: 'Verifikasi sesudah apply tidak cocok' },
+        kunci: 'cli.verifikasiBerbeda',
+        nilai: { mode: 'routing', target: 'model-lain' },
       },
     });
     const cocok = screen
       .getAllByRole('status')
-      .find((el) => el.textContent?.includes('Verifikasi sesudah apply'));
+      .find((el) => el.textContent?.includes('belum terverifikasi'));
     expect(cocok).toBeDefined();
     expect(cocok).toHaveAttribute('aria-live', 'polite');
   });
@@ -188,7 +190,7 @@ describe('CLIToolCard — live region umpan-balik apply & diagnostik (B-969)', (
         publicBaseURL=""
         isApplying={false}
         successMsg={undefined}
-        diag={{ testing: false, ok: true, message: 'Sambungan inferensi OK', latency: 42 }}
+        diag={{ testing: false, ok: true, latency: 42 }}
         copiedKey={null}
         onModeChange={vi.fn()}
         onTargetChange={vi.fn()}
@@ -200,7 +202,7 @@ describe('CLIToolCard — live region umpan-balik apply & diagnostik (B-969)', (
     );
     const cocok = screen
       .getAllByRole('status')
-      .find((el) => el.textContent?.includes('Sambungan inferensi OK'));
+      .find((el) => el.textContent?.includes('200 OK • Terhubung (42ms)'));
     expect(cocok).toBeDefined();
     expect(cocok).toHaveAttribute('aria-live', 'polite');
   });

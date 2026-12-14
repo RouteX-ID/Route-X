@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { api, ApiError } from '../api/client';
 import { useAuth } from '../context/AuthContext';
-import { kodeGalatPassword, validasiPassword } from '../utils/password';
+import { kodeGalatPassword, kunciGalatPassword } from '../utils/password';
 import { Button } from '../components/common/Button';
 import { RouteXLogo } from '../components/common/RouteXLogo';
 import { AlertCircle, CheckCircle2, Circle, Eye, EyeOff } from 'lucide-react';
@@ -119,11 +119,13 @@ export const ChangePassword: React.FC = () => {
 
     // Kebijakan penuh server (audit3 V-FF-12): dulu halaman ini hanya
     // memeriksa panjang >= 12, sehingga sandi satu kelas (mis. hanya huruf)
-    // lolos UI lalu ditolak server. validasiPassword mencerminkan
-    // internal/security/password.go persis, termasuk daftar sandi umum.
-    const galatSandi = validasiPassword(newPassword);
-    if (galatSandi) {
-      setError({ mentah: galatSandi });
+    // lolos UI lalu ditolak server. kunciGalatPassword mencerminkan
+    // internal/security/password.go persis, termasuk daftar sandi umum;
+    // galat disimpan sebagai kunci agar ikut saklar bahasa (Blacksmith
+    // ronde 1 PR #170 temuan 3).
+    const kunciSandi = kunciGalatPassword(newPassword);
+    if (kunciSandi) {
+      setError({ kunci: kunciSandi });
       setTargetGalat('baru');
       return;
     }
@@ -167,7 +169,7 @@ export const ChangePassword: React.FC = () => {
       } else {
         // B-1021: penolakan server pada form terautentikasi ini
         // menyangkut kata sandi saat ini (kebijakan sandi baru sudah
-        // dicerminkan persis di klien lewat validasiPassword) — arahkan
+        // dicerminkan persis di klien lewat kunciGalatPassword) — arahkan
         // galatnya ke field saat-ini agar terasosiasi.
         setTargetGalat('saat-ini');
       }

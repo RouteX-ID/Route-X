@@ -22,6 +22,7 @@ import { CLIToolCard } from '../components/cli/CLIToolCard';
 import { CLIExportModal } from '../components/cli/CLIExportModal';
 import { useBahasa } from '../lib/bahasa/BahasaProvider';
 import type { KunciBahasa } from '../lib/bahasa/kamus-id';
+import type { NilaiInterpolasi } from '../lib/bahasa/inti';
 
 const CATEGORIES = [
   'all',
@@ -36,7 +37,7 @@ const CATEGORIES = [
 
 export const CLIIntegrations: React.FC = () => {
   const { toast } = useToast();
-  const { t, tJamak } = useBahasa();
+  const { t, tJamak, bahasa } = useBahasa();
   const [data, setData] = useState<CLIDetectedResponse | null>(null);
   const [models, setModels] = useState<Model[]>([]);
   const [rules, setRules] = useState<RoutingRule[]>([]);
@@ -144,7 +145,7 @@ export const CLIIntegrations: React.FC = () => {
   const [applySuccess, setApplySuccess] = useState<Record<string, { kunci: KunciBahasa; nilai?: Record<string, string> }>>({});
   // Peringatan verifikasi sesudah apply (Fase 2 R4): konfigurasi tersimpan
   // tetapi pindai ulang tidak cocok — tidak boleh tertutup pesan sukses.
-  const [applyWarning, setApplyWarning] = useState<Record<string, { kunci: KunciBahasa; nilai?: Record<string, string> }>>({});
+  const [applyWarning, setApplyWarning] = useState<Record<string, { kunci: KunciBahasa; nilai?: NilaiInterpolasi }>>({});
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   // B-928: timer sukses apply disimpan sebagai peta per toolId —
   // apply ulang tool yang sama membersihkan timer lamanya dulu
@@ -180,8 +181,13 @@ export const CLIIntegrations: React.FC = () => {
     return 'http://localhost:8080';
   }, []);
 
-  // Temukan aturan combo dinamis dari database
-  const dynamicComboOptions = useMemo(() => extractDynamicComboOptions(rules), [rules]);
+  // Temukan aturan combo dinamis dari database. bahasa: deskripsi
+  // fallback combo hasil terjemahan ikut saklar bahasa (Blacksmith
+  // ronde 1 PR #170 temuan 5).
+  const dynamicComboOptions = useMemo(
+    () => extractDynamicComboOptions(rules),
+    [rules, bahasa],
+  );
 
   // Modal skrip ekspor global
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
@@ -397,7 +403,9 @@ export const CLIIntegrations: React.FC = () => {
           return next;
         });
         let terverifikasi = false;
-        let pesanVerifikasi = '';
+        let alasanVerifikasi: { kunci: KunciBahasa; nilai?: NilaiInterpolasi } = {
+          kunci: 'cli.pindaianUlangTidakTersedia',
+        };
         try {
           const segar = await api.cli.detected();
           setData(segar);
@@ -415,9 +423,9 @@ export const CLIIntegrations: React.FC = () => {
             config.target,
           );
           terverifikasi = ver.ok;
-          pesanVerifikasi = ver.pesan ?? '';
+          if (ver.alasan) alasanVerifikasi = ver.alasan;
         } catch {
-          pesanVerifikasi = t('cli.pindaianUlangTidakTersedia');
+          alasanVerifikasi = { kunci: 'cli.pindaianUlangTidakTersedia' };
           // Pindai ulang gagal: tampilkan hasil respons configure apa
           // adanya, tetapi tetap tandai belum terverifikasi di bawah.
           setData((prev) => {
@@ -451,12 +459,15 @@ export const CLIIntegrations: React.FC = () => {
             }, 4000),
           );
         } else {
-          setApplyWarning((prev) => ({
-            ...prev,
-            [toolId]: { kunci: 'cli.konfigurasiBelumTerverifikasi', nilai: { pesan: pesanVerifikasi } },
-          }));
+          // Peringatan menetap menyimpan ALASAN berkunci; kalimat
+          // pembungkusnya diterjemahkan kartu saat render agar dua
+          // lapisnya ikut saklar bahasa (temuan 5).
+          setApplyWarning((prev) => ({ ...prev, [toolId]: alasanVerifikasi }));
           toast.warn(
-            t('cli.konfigurasiTersimpanVerifikasiGagal', { tool: toolId, pesan: pesanVerifikasi }),
+            t('cli.konfigurasiTersimpanVerifikasiGagal', {
+              tool: toolId,
+              pesan: t(alasanVerifikasi.kunci, alasanVerifikasi.nilai),
+            }),
             t('cli.verifikasiKonfigurasiJudul'),
           );
         }
@@ -508,9 +519,9 @@ export const CLIIntegrations: React.FC = () => {
           // latensi yang terukur, jadi `latency` dibiarkan undefined
           // agar chip `ms` tidak mengarang angka (dulu `latency: 0`).
           ok: false,
-          message: modelsGagal
-            ? t('cli.ujiDibatalkanModelGagal')
-            : t('cli.ujiDibatalkanBelumAdaModel'),
+          kunci: modelsGagal
+            ? 'cli.ujiDibatalkanModelGagal'
+            : 'cli.ujiDibatalkanBelumAdaModel',
         },
       }));
       return;
@@ -565,7 +576,6 @@ export const CLIIntegrations: React.FC = () => {
             testing: false,
             latency,
             ok: true,
-            message: t('cli.terhubungLatensi', { latensi: latency }),
           },
         }));
       } else {
@@ -596,12 +606,11 @@ export const CLIIntegrations: React.FC = () => {
           // Cabang HTTP non-ok di atas tetap memakai latensi round-trip
           // terukur yang nyata.
           ok: false,
-          message:
-            err instanceof Error && err.name === 'AbortError'
-              ? t('cli.ujiMelewatiBatasWaktu')
-              : err instanceof Error
-                ? err.message
-                : t('cli.koneksiGagal'),
+          ...(err instanceof Error && err.name === 'AbortError'
+            ? { kunci: 'cli.ujiMelewatiBatasWaktu' as const }
+            : err instanceof Error
+              ? { message: err.message }
+              : { kunci: 'cli.koneksiGagal' as const }),
         },
       }));
     } finally {

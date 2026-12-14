@@ -13,6 +13,11 @@ export interface DiagStatus {
   testing: boolean;
   latency?: number;
   ok?: boolean;
+  // Pesan diagnostik frontend disimpan sebagai kunci (sukses
+  // dirender dari latency) agar ikut saklar bahasa; message hanya
+  // untuk teks galat mentah hulu apa adanya (Blacksmith ronde 1
+  // PR #170 temuan 5).
+  kunci?: KunciBahasa;
   message?: string;
 }
 

@@ -23,6 +23,7 @@ import type { ToolConfig, DiagStatus, ComboOption } from './types';
 import { getToolCompleteSnippet, labelKategoriCli } from './types';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 import type { KunciBahasa } from '../../lib/bahasa/kamus-id';
+import type { NilaiInterpolasi } from '../../lib/bahasa/inti';
 
 export interface CLIToolCardProps {
   tool: CLITool;
@@ -43,7 +44,7 @@ export interface CLIToolCardProps {
   // Pesan apply disimpan pemanggil sebagai kunci+nilai agar ikut
   // saklar bahasa (pola PR-I2/I4).
   successMsg: { kunci: KunciBahasa; nilai?: Record<string, string> } | undefined;
-  warningMsg?: { kunci: KunciBahasa; nilai?: Record<string, string> } | undefined;
+  warningMsg?: { kunci: KunciBahasa; nilai?: NilaiInterpolasi } | undefined;
   diag: DiagStatus | undefined;
   copiedKey: string | null;
   onModeChange: (toolId: string, mode: 'model_only' | 'routing' | 'combo') => void;
@@ -77,6 +78,16 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
   onCopy,
 }) => {
   const { t } = useBahasa();
+  // Pesan diagnostik dirender dari keadaan, bukan teks beku:
+  // sukses dari latency, galat frontend dari kunci, galat hulu
+  // mentah apa adanya (Blacksmith ronde 1 PR #170 temuan 5).
+  const pesanDiag = !diag
+    ? undefined
+    : diag.ok
+      ? t('cli.terhubungLatensi', { latensi: diag.latency ?? 0 })
+      : diag.kunci
+        ? t(diag.kunci)
+        : diag.message;
   const [showKey, setShowKey] = useState(false);
   const [isConfigOpen, setIsConfigOpen] = useState(false);
   const completeSnippet = getToolCompleteSnippet(tool, config, models, userApiKey, publicBaseURL);
@@ -432,7 +443,11 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
         {warningMsg && (
           <div role="status" aria-live="polite" className="p-2 rounded bg-amber-500/10 border border-amber-500/30 text-[11px] font-mono text-amber-300 flex items-center gap-1.5">
             <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0" />
-            <span>{t(warningMsg.kunci, warningMsg.nilai)}</span>
+            <span>
+              {t('cli.konfigurasiBelumTerverifikasi', {
+                pesan: t(warningMsg.kunci, warningMsg.nilai),
+              })}
+            </span>
           </div>
         )}
 
@@ -461,8 +476,8 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
                   kotak ini bukan elemen interaktif dan tidak ada tampilan
                   lain yang menggema pesannya, jadi span membawa title ==
                   pesan penuh (pola B-890); saat testing title kosong. */}
-              <span className="truncate" title={diag.testing ? undefined : diag.message}>
-                {diag.testing ? t('cli.mengujiSambunganInferensi') : diag.message}
+              <span className="truncate" title={diag.testing ? undefined : pesanDiag}>
+                {diag.testing ? t('cli.mengujiSambunganInferensi') : pesanDiag}
               </span>
             </div>
             {diag.latency !== undefined && !diag.testing && (

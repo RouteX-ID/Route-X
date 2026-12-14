@@ -471,7 +471,7 @@ export const Client: React.FC = () => {
   // dibaca Qwen Code (tools.go:188), SDK resmi OpenAI, dan
   // QuickStartGuide; OPENAI_API_BASE saja tidak cukup untuk
   // perkakas-perkakas itu.
-  const perintahSatuBaris = `export ANTHROPIC_BASE_URL="${publicBaseURL}"\nexport ANTHROPIC_API_KEY="${rawDipakai || '<KUNCI_API_ROUTEX_ANDA>'}"\nexport OPENAI_API_BASE="${publicBaseURL}/v1"\nexport OPENAI_BASE_URL="${publicBaseURL}/v1"\nexport OPENAI_API_KEY="${rawDipakai || '<KUNCI_API_ROUTEX_ANDA>'}"`;
+  const perintahSatuBaris = `export ANTHROPIC_BASE_URL="${publicBaseURL}"\nexport ANTHROPIC_API_KEY="${rawDipakai || t('cli.placeholderKunciApiRoutex')}"\nexport OPENAI_API_BASE="${publicBaseURL}/v1"\nexport OPENAI_BASE_URL="${publicBaseURL}/v1"\nexport OPENAI_API_KEY="${rawDipakai || t('cli.placeholderKunciApiRoutex')}"`;
 
   // Konsolidasi Client (6 Des 2026): pengelompokan per pemilik
   // DIHAPUS sebagai struktur permanen (keputusan Opsi A — daftar
@@ -1521,7 +1521,7 @@ export const Client: React.FC = () => {
                 <strong>{kunciTerpilih.name}</strong>
                 {kunciTerpilih.raw
                   ? t('client.nilaiMentahSiapDisalin')
-                  : t('client.nilaiMentahBelumDiisi')}
+                  : t('client.nilaiMentahBelumDiisi', { penanda: t('cli.placeholderKunciApiRoutex') })}
               </p>
             )}
           </section>

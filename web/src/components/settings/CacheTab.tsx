@@ -228,7 +228,18 @@ export const CacheTab: React.FC<CacheTabProps> = ({ onKotorChange }) => {
     setMengosongkan(true);
     try {
       const res = await api.system.flushCache();
-      toast.success(res.message || t('pengaturan.cacheDibersihkan'), t('pengaturan.cacheDikosongkan'));
+      // Blacksmith ronde 1 PR #170 temuan 2: pesan sukses backend
+      // selalu Indonesia — toast dirumuskan dari kamus + jumlah
+      // terhapus, dan engine tak terpasang (deleted 0 juga)
+      // dibedakan lewat engine_available, bukan teks pesan.
+      if (res.engine_available === false) {
+        toast.warn(t('pengaturan.cacheEngineTidakTerpasang'));
+      } else {
+        toast.success(
+          tJamak('pengaturan.cacheDihapusSatu', 'pengaturan.cacheDihapusLain', res.deleted),
+          t('pengaturan.cacheDikosongkan'),
+        );
+      }
       void muat();
     } catch (err: unknown) {
       toast.error(t('pengaturan.gagalBersihkanCache', { pesan: getErrorMessage(err) }));

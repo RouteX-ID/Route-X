@@ -66,12 +66,23 @@ export function kodeGalatPassword(kataSandi: string): KodeGalatKataSandi | null 
 }
 
 /**
+ * Kunci kamus galat kebijakan kata sandi, atau null bila sah
+ * (Blacksmith ronde 1 PR #170 temuan 3): formulir menyimpan kunci
+ * ini — bukan teks hasil terjemahan — agar galat yang sedang tampil
+ * ikut saklar bahasa, sejajar galat berkunci lain di formulir itu.
+ */
+export function kunciGalatPassword(kataSandi: string): KunciBahasa | null {
+  const kode = kodeGalatPassword(kataSandi);
+  return kode === null ? null : KUNCI_GALAT[kode];
+}
+
+/**
  * Mengembalikan pesan galat dalam bahasa aktif bila kata sandi
  * melanggar kebijakan server, atau null bila sah.
  */
 export function validasiPassword(kataSandi: string): string | null {
-  const kode = kodeGalatPassword(kataSandi);
-  return kode === null ? null : t(KUNCI_GALAT[kode]);
+  const kunci = kunciGalatPassword(kataSandi);
+  return kunci === null ? null : t(kunci);
 }
 
 /**

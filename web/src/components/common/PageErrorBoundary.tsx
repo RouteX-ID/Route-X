@@ -101,6 +101,16 @@ export class PageErrorBoundary extends Component<Props, State> {
       // jadi fallback tetap kartu dengan judul <h2>. <h3> yatim lama
       // melompat dari nol/<h1> langsung ke level 3 di kedua konteks.
       const Judul: 'h1' | 'h2' = isPreAuth ? 'h1' : 'h2';
+      // Blacksmith ronde 1 PR #170 temuan 6: pageName tetap stabil
+      // (penanda pra-auth, reload chunk, reset galat), hanya nilai
+      // tampilnya yang diterjemahkan — judul Inggris tidak lagi
+      // berbunyi "Failed to Load Masuk Page".
+      const halaman =
+        this.props.pageName === 'Masuk'
+          ? t('umum.masuk')
+          : this.props.pageName === 'Ganti Kata Sandi'
+            ? t('umum.aksiAuditGantiKataSandi')
+            : this.props.pageName;
 
       const kartu = (
         <div
@@ -113,7 +123,7 @@ export class PageErrorBoundary extends Component<Props, State> {
           </div>
 
           <Judul className="text-base sm:text-lg font-bold text-text-primary mb-1">
-            {isChunk ? t('umum.pembaruanVersiTerdeteksi') : t('umum.gagalMemuatHalaman', { halaman: this.props.pageName })}
+            {isChunk ? t('umum.pembaruanVersiTerdeteksi') : t('umum.gagalMemuatHalaman', { halaman })}
           </Judul>
 
           <p
@@ -171,7 +181,7 @@ export class PageErrorBoundary extends Component<Props, State> {
               }}
               icon={<RotateCcw className="w-3.5 h-3.5" />}
               className="min-h-[44px] sm:min-h-[36px]"
-              aria-label={isChunk ? t('umum.muatUlangVersiTerbaruAria') : t('umum.cobaMuatUlangHalamanAria', { halaman: this.props.pageName })}
+              aria-label={isChunk ? t('umum.muatUlangVersiTerbaruAria') : t('umum.cobaMuatUlangHalamanAria', { halaman })}
             >
               {isChunk ? t('umum.muatUlangVersiTerbaru') : t('umum.cobaLagi')}
             </Button>

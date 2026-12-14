@@ -11,6 +11,7 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import type { BackupTabProps } from './types';
+import { teksUmpanBalik } from './utils';
 import { keadaanMuat } from '../../lib/keadaanMuat';
 import { formatByte } from '../../lib/formatToken';
 import { localeAktif } from '../../lib/bahasa/inti';
@@ -96,7 +97,7 @@ export const BackupTab: React.FC<BackupTabProps> = ({
           ) : (
             <AlertCircle className="w-4 h-4 shrink-0 text-red-400 mt-0.5" />
           )}
-          <div className="flex-1">{backupFeedback.message}</div>
+          <div className="flex-1">{teksUmpanBalik(backupFeedback)}</div>
         </div>
       )}
 

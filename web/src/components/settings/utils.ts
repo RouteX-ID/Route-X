@@ -1,8 +1,9 @@
 /**
  * Utilitas pembantu untuk format runtime setting dan validasi
  */
-import { t } from '../../lib/bahasa/inti';
+import { bahasaAktif, t, type NilaiInterpolasi } from '../../lib/bahasa/inti';
 import type { KunciBahasa } from '../../lib/bahasa/kamus-id';
+import type { IsiUmpanBalik, TeksBerkunci } from './types';
 
 /**
  * Format runtime setting value (unknown) ke string representasi tampilan
@@ -77,4 +78,27 @@ export function getErrorMessage(err: unknown, fallback = t('umum.kesalahanSistem
     }
   }
   return fallback;
+}
+
+/**
+ * Render umpan balik menetap tab Pengaturan dalam bahasa aktif
+ * (Blacksmith ronde 1 PR #170 temuan 2+4): cabang berkunci
+ * diterjemahkan saat render — termasuk nilai bersarang — cabang
+ * { message } adalah pesan mentah backend apa adanya, dan
+ * mentahBahasaId (pesan sukses backend berbahasa Indonesia) hanya
+ * tampil saat bahasa Indonesia.
+ */
+export function teksUmpanBalik(isi: IsiUmpanBalik): string {
+  if ('message' in isi) return isi.message;
+  return teksBerkunci(isi);
+}
+
+function teksBerkunci(teks: TeksBerkunci): string {
+  if (teks.mentahBahasaId && bahasaAktif() === 'id') return teks.mentahBahasaId;
+  if (!teks.nilai) return t(teks.kunci);
+  const nilai: NilaiInterpolasi = {};
+  for (const [nama, v] of Object.entries(teks.nilai)) {
+    nilai[nama] = typeof v === 'object' ? teksBerkunci(v) : v;
+  }
+  return t(teks.kunci, nilai);
 }

@@ -7,37 +7,49 @@
 // label: label boleh memuat tanda hubung di tengah (termasuk awalan
 // punycode "xn--"), tetapi tidak boleh diawali/diakhiri tanda hubung,
 // panjangnya 1–63, dan hanya huruf kecil/angka/tanda hubung.
-import { t } from '../lib/bahasa/inti';
+import { t, type NilaiInterpolasi } from '../lib/bahasa/inti';
+import type { KunciBahasa } from '../lib/bahasa/kamus-id';
+
+/** Galat validasi domain sebagai kunci+nilai (Blacksmith ronde 1
+ * PR #170 temuan 4): umpan balik menetap tab Domain menyimpannya
+ * agar ikut saklar bahasa, bukan membekukan teks terjemahan. */
+export interface GalatDomainBerkunci {
+  kunci: KunciBahasa;
+  nilai?: NilaiInterpolasi;
+}
 
 /**
- * Mengembalikan pesan galat dalam bahasa aktif bila domain tidak sah, atau
- * null bila sah. Nilai dinilai sesudah trim + huruf kecil, sama seperti
- * yang dikirim ke server.
+ * Kunci galat bila domain tidak sah, atau null bila sah. Nilai
+ * dinilai sesudah trim + huruf kecil, sama seperti yang dikirim
+ * ke server.
  */
-export function validasiDomain(domainMentah: string): string | null {
+export function validasiDomainKunci(domainMentah: string): GalatDomainBerkunci | null {
   const domain = domainMentah.trim().toLowerCase();
   if (!domain) {
-    return t('pengaturan.domainGalatWajib');
+    return { kunci: 'pengaturan.domainGalatWajib' };
   }
   if (domain.length > 253) {
-    return t('pengaturan.domainGalatTerlaluPanjang');
+    return { kunci: 'pengaturan.domainGalatTerlaluPanjang' };
   }
   const labels = domain.split('.');
   if (labels.length < 2) {
-    return t('pengaturan.domainGalatTanpaTitik');
+    return { kunci: 'pengaturan.domainGalatTanpaTitik' };
   }
   for (const label of labels) {
     if (label.length === 0) {
-      return t('pengaturan.domainGalatLabelKosong');
+      return { kunci: 'pengaturan.domainGalatLabelKosong' };
     }
     if (label.length > 63) {
-      return t('pengaturan.domainGalatLabelTerlaluPanjang', { label: label.slice(0, 24) });
+      return {
+        kunci: 'pengaturan.domainGalatLabelTerlaluPanjang',
+        nilai: { label: label.slice(0, 24) },
+      };
     }
     if (!/^[a-z0-9-]+$/.test(label)) {
-      return t('pengaturan.domainGalatLabelKarakter', { label });
+      return { kunci: 'pengaturan.domainGalatLabelKarakter', nilai: { label } };
     }
     if (label.startsWith('-') || label.endsWith('-')) {
-      return t('pengaturan.domainGalatLabelTandaHubung', { label });
+      return { kunci: 'pengaturan.domainGalatLabelTandaHubung', nilai: { label } };
     }
   }
   const tld = labels[labels.length - 1];
@@ -48,10 +60,19 @@ export function validasiDomain(domainMentah: string): string | null {
   // lalu ditolak server. Periksa ini didahulukan dari periksa
   // panjang agar TLD angka tunggal pun tertangkap alasannya.
   if (!/[a-z]/.test(tld)) {
-    return t('pengaturan.domainGalatTldTanpaHuruf');
+    return { kunci: 'pengaturan.domainGalatTldTanpaHuruf' };
   }
   if (tld.length < 2) {
-    return t('pengaturan.domainGalatTldTerlaluPendek');
+    return { kunci: 'pengaturan.domainGalatTldTerlaluPendek' };
   }
   return null;
+}
+
+/**
+ * Mengembalikan pesan galat dalam bahasa aktif bila domain tidak sah, atau
+ * null bila sah.
+ */
+export function validasiDomain(domainMentah: string): string | null {
+  const galat = validasiDomainKunci(domainMentah);
+  return galat === null ? null : t(galat.kunci, galat.nilai);
 }
