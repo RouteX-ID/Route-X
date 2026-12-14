@@ -425,27 +425,35 @@ function mutasiMempengaruhi(mutasiPathname: string, getPathname: string): boolea
   // persisnya, bukan akhiran segmen terakhir — akhiran membebaskan
   // tulisan asli berujung sama (mis. DELETE pengaturan bernama
   // "test") dan menyembunyikan dampak probe penyedia.
-  // Probe penyedia MENULIS health+latency (RecordHealth di
-  // internal/admin/upstreams.go): daftar penyedia dan health
-  // observabilitas yang mulai sebelum probe wajib dibaca ulang.
+  // PR-8 ronde 8 (Blacksmith P2/P3): semua rute uji di bawah
+  // menulis audit (writeAudit), jadi bacaan audit-logs pra-uji
+  // wajib dibaca ulang; dampak tambahannya per rute terverifikasi
+  // ke handler backend-nya.
+  const audit = getPathname === scopeAdmin('system', 'audit-logs');
+  // Probe penyedia MENULIS health+latency (RecordHealth) + audit:
+  // daftar penyedia dan health observabilitas pra-probe dibaca ulang.
   if (/^\/api\/admin\/upstreams\/providers\/[^/]+\/probe$/.test(mutasiPathname)) {
     return (
-      getPathname === '/api/admin/upstreams/providers' ||
-      getPathname === '/api/admin/observability/health'
+      audit ||
+      getPathname === scopeAdmin('upstreams', 'providers') ||
+      getPathname === scopeAdmin('observability', 'health')
     );
   }
-  // Uji webhook mencatat satu pengiriman: hanya riwayat webhook
-  // itu yang terdampak, bukan daftar webhook-nya.
-  const ping = mutasiPathname.match(/^\/api\/admin\/automation\/webhooks\/([^/]+)\/test$/);
-  if (ping) {
-    return diBawahScope(getPathname, `/api/admin/automation/webhooks/${ping[1]}/deliveries`);
+  // Probe pool egress MENULIS health pool (RecordHealth sehat maupun
+  // tidak) + audit: daftar pool pra-probe dibaca ulang agar kartu
+  // tidak bertentangan dengan hasil probe.
+  if (/^\/api\/admin\/upstreams\/egress-pools\/[^/]+\/test$/.test(mutasiPathname)) {
+    return audit || getPathname === scopeAdmin('upstreams', 'egress-pools');
   }
-  // Uji draf webhook, uji model, dan uji pool egress tidak menulis
-  // keadaan apa pun di server (terverifikasi ke handler-nya).
-  if (
-    mutasiPathname === '/api/admin/automation/webhooks/test-draft' ||
-    /^\/api\/admin\/upstreams\/(providers\/[^/]+\/test-model|egress-pools\/[^/]+\/test)$/.test(mutasiPathname)
-  ) {
+  // Ping webhook (tersimpan maupun draf) mengirim langsung dan
+  // hanya menulis audit test_ping/test_draft — BUKAN antrean
+  // deliveries, jadi riwayat deliveries tidak dibaca ulang.
+  if (/^\/api\/admin\/automation\/webhooks\/(?:[^/]+\/test|test-draft)$/.test(mutasiPathname)) {
+    return audit;
+  }
+  // Uji model tidak menulis keadaan apa pun di server
+  // (terverifikasi ke handler testProviderModel).
+  if (/^\/api\/admin\/upstreams\/providers\/[^/]+\/test-model$/.test(mutasiPathname)) {
     return false;
   }
   const scope = scopeDari(mutasiPathname);

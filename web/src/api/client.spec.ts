@@ -336,6 +336,65 @@ describe('dedup GET (V-FF-32)', () => {
     expect(panggilanGet.get('/api/admin/observability/health')).toBe(2);
   });
 
+  it('PR-8 ronde 8: probe egress menulis health pool — daftar pra-probe dibaca ulang', async () => {
+    let selesaikanGet: (r: Response) => void = () => {};
+    let panggilanGet = 0;
+    fetchMock.mockImplementation((_url: string, init: RequestInit) => {
+      if ((init.method || 'GET') === 'POST') {
+        return Promise.resolve(responsJson(200, { status: 'healthy', success: true }));
+      }
+      panggilanGet += 1;
+      if (panggilanGet === 1) {
+        return new Promise<Response>((resolve) => { selesaikanGet = resolve; });
+      }
+      return Promise.resolve(
+        responsJson(200, { items: [{ id: 'pool-b', health_status: 'healthy' }] }),
+      );
+    });
+
+    const daftar = api.egress.list();
+    await api.egress.test('pool-b');
+    // Bacaan pra-probe selesai membawa health lama: wajib dibaca
+    // ulang, bukan diserahkan apa adanya.
+    selesaikanGet(responsJson(200, { items: [{ id: 'pool-b', health_status: 'unhealthy' }] }));
+    await expect(daftar).resolves.toEqual({
+      items: [{ id: 'pool-b', health_status: 'healthy' }],
+    });
+    expect(panggilanGet).toBe(2);
+  });
+
+  it('PR-8 ronde 8: ping webhook hanya menulis audit — audit dibaca ulang, deliveries tidak', async () => {
+    const penahan = new Map<string, (r: Response) => void>();
+    const panggilanGet = new Map<string, number>();
+    fetchMock.mockImplementation((url: string, init: RequestInit) => {
+      if ((init.method || 'GET') === 'POST') {
+        return Promise.resolve(responsJson(200, { status: 'ok', status_code: 200 }));
+      }
+      const n = (panggilanGet.get(url) ?? 0) + 1;
+      panggilanGet.set(url, n);
+      if (n === 1) {
+        return new Promise<Response>((resolve) => { penahan.set(url, resolve); });
+      }
+      return Promise.resolve(
+        responsJson(200, { items: [{ id: 'audit-1', action: 'test_ping' }] }),
+      );
+    });
+
+    const audit = api.system.auditLogs();
+    const riwayat = api.webhooks.getDeliveries('wh-1');
+    await api.webhooks.test('wh-1');
+    penahan.get('/api/admin/system/audit-logs?')?.(responsJson(200, { items: [] }));
+    penahan.get('/api/admin/automation/webhooks/wh-1/deliveries?')?.(
+      responsJson(200, { items: [{ id: 'del-1' }] }),
+    );
+    await expect(audit).resolves.toEqual({
+      items: [{ id: 'audit-1', action: 'test_ping' }],
+    });
+    await expect(riwayat).resolves.toEqual({ items: [{ id: 'del-1' }] });
+    expect(panggilanGet.get('/api/admin/system/audit-logs?')).toBe(2);
+    expect(panggilanGet.get('/api/admin/automation/webhooks/wh-1/deliveries?')).toBe(1);
+  });
+
   it('PR-8 ronde 7: DELETE pengaturan bernama test adalah tulisan asli, bukan uji', async () => {
     let selesaikanGet: (r: Response) => void = () => {};
     let panggilanGet = 0;
