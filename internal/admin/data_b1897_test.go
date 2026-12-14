@@ -265,8 +265,9 @@ INSERT INTO public.penanda VALUES ('dump-duplikat');
 // M-4 sapuan audit: deleteUser membersihkan polimorfik turunan
 // transitif (api_key + provider BYOK + ban aktif keduanya, ban
 // tercabut dipertahankan), membersihkan counter rate limit key
-// turunan, dan menginvalidasi priceCache/contentFilters/cache
-// respons karena BYOK ikut terhapus. deleteModel (jalur yang
+// turunan, memancarkan api_key.revoked untuk key turunan, dan
+// menginvalidasi priceCache/contentFilters/cache respons karena
+// BYOK ikut terhapus. deleteModel (jalur yang
 // sebelumnya juga tanpa uji integrasi) membersihkan polimorfik
 // scope model.
 func TestSapuanAuditHapusUserTransitifDanModel(t *testing.T) {
@@ -293,6 +294,8 @@ func TestSapuanAuditHapusUserTransitifDanModel(t *testing.T) {
 	mesin, _ := mesinCacheDenganRedis(t)
 	env.handlers.responseCache = mesin
 	tanamEntriLaluNonaktifkan(t, mesin, "kunci-sapuan-audit")
+	sink := &sinkEventPalsu{}
+	env.handlers.webhookEvents = sink
 
 	// Korban + turunan api_key & provider BYOK.
 	res, body := client.do(http.MethodPost, "/api/admin/access/users", map[string]any{
@@ -384,6 +387,9 @@ func TestSapuanAuditHapusUserTransitifDanModel(t *testing.T) {
 	}
 	if mr.Exists(counter) {
 		t.Errorf("counter rate limit key turunan %q tidak dibersihkan deleteUser", counter)
+	}
+	if !sink.punya("api_key.revoked") {
+		t.Errorf("api_key.revoked tidak dipancarkan deleteUser untuk key turunan; events=%v", sink.events)
 	}
 	if harga.dipanggil == 0 {
 		t.Errorf("priceCache tidak diinvalidasi deleteUser ber-BYOK")
