@@ -1,6 +1,6 @@
 # Route-X — AGENTS.md
 
-AI Gateway (Go 1.27 + React/Vite). Repo: github.com/RouteX-ID/Route-X (privat), branch utama `main`.
+AI Gateway (Go 1.27 + React/Vite). Repo: github.com/RouteX-ID/Route-X (publik), branch utama `main`.
 
 ## Struktur
 - `cmd/ai-gateway/` — binary utama gateway; `cmd/routex-rotate/` — rotasi kredensial; `cmd/routex-apikey/` — perkakas CLI pengelolaan kunci API
