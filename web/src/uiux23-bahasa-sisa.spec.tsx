@@ -1,3 +1,4 @@
+import { kamusId } from './lib/bahasa/kamus-id';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
@@ -65,13 +66,13 @@ describe('B-1173: kata kerja "Deploy" menjadi "Sebarkan" / "diterapkan"', () => 
     expect(drawer).not.toContain('Deploy & Hubungkan Cloudflare Otomatis');
     expect(drawer).not.toContain('Deploy & Hubungkan Deno Otomatis');
     expect(drawer).not.toContain('Script streaming relay berhasil di-deploy ke Deno.');
-    expect(drawer).toContain('Sebarkan Otomatis Relay Proksi Cloud');
-    expect(drawer).toContain('Sebarkan & Hubungkan Cloudflare Otomatis');
-    expect(drawer).toContain('Sebarkan & Hubungkan Deno Otomatis');
-    expect(drawer).toContain('Skrip relay streaming berhasil disebarkan ke Deno.');
+    expect(drawer).toContain('egress.sebarkanOtomatis'); expect(kamusId['egress.sebarkanOtomatis']).toContain('Sebarkan Otomatis Relay Proksi Cloud');
+    expect(drawer).toContain('egress.sebarkanCf'); expect(kamusId['egress.sebarkanCf']).toContain('Sebarkan & Hubungkan Cloudflare Otomatis');
+    expect(drawer).toContain('egress.sebarkanDeno'); expect(kamusId['egress.sebarkanDeno']).toContain('Sebarkan & Hubungkan Deno Otomatis');
+    expect(drawer).toContain('egress.denoDisebarkan'); expect(kamusId['egress.denoDisebarkan']).toContain('Skrip relay streaming berhasil disebarkan ke Deno.');
     const egress = baca('pages/Egress.tsx');
     expect(egress).not.toContain('Deploy Otomatis Relay Proksi Cloud');
-    expect(egress).toContain('Sebarkan Otomatis Relay Proksi Cloud');
+    expect(egress).toContain('egress.sebarkanOtomatis'); expect(kamusId['egress.sebarkanOtomatis']).toContain('Sebarkan Otomatis Relay Proksi Cloud');
   });
 
   it('versi frontend: "dideploy" menjadi "diterapkan"', () => {
@@ -84,7 +85,7 @@ describe('B-1173: kata kerja "Deploy" menjadi "Sebarkan" / "diterapkan"', () => 
 describe('B-1174: "Script"/"script" menjadi "Skrip"', () => {
   it('toast provision + prosa panduan memakai "Skrip"/"skrip"', () => {
     const drawer = baca('components/egress/CloudProvisionDrawer.tsx');
-    expect(drawer).toContain('Skrip relay streaming berhasil disebarkan ke Deno.');
+    expect(drawer).toContain('egress.denoDisebarkan'); expect(kamusId['egress.denoDisebarkan']).toContain('Skrip relay streaming berhasil disebarkan ke Deno.');
     const panduan = baca('components/dashboard/QuickStartGuide.tsx');
     expect(panduan).not.toContain('mengautentikasi aplikasi, script, dan CLI Anda.');
     expect(baca('lib/bahasa/kamus-id.ts')).toContain('mengautentikasi aplikasi, skrip, dan CLI Anda.');
@@ -122,8 +123,8 @@ describe('B-1177: "Timeline" menjadi "Linimasa" di modal inspector', () => {
     const src = baca('components/requests/RequestInspectorModal.tsx');
     expect(src).not.toContain('Detail Permintaan & Timeline Peristiwa');
     expect(src).not.toContain('Timeline Peristiwa (Failover &amp; Percobaan)');
-    expect(src).toContain('Detail Permintaan & Linimasa Peristiwa');
-    expect(src).toContain('Linimasa Peristiwa (Failover &amp; Percobaan)');
+    expect(src).toContain('permintaan.inspectorJudul'); expect(kamusId['permintaan.inspectorJudul']).toContain('Detail Permintaan & Linimasa Peristiwa');
+    expect(src).toContain('permintaan.linimasa'); expect(kamusId['permintaan.linimasa']).toContain('Linimasa Peristiwa (Failover & Percobaan)');
   });
 
   it('render: judul + tab "Linimasa Peristiwa" tampil, "Timeline" tidak ada', () => {
@@ -172,7 +173,7 @@ describe('B-1179: aria-label tablist "inspector" menjadi "pemeriksa"', () => {
   it('aria-label tablist di sumber berbahasa Indonesia', () => {
     const src = baca('components/requests/RequestInspectorModal.tsx');
     expect(src).not.toContain('aria-label="Tab konten inspector"');
-    expect(src).toContain('aria-label="Tab konten pemeriksa"');
+    expect(src).toContain('permintaan.tabKontenAria'); expect(kamusId['permintaan.tabKontenAria']).toContain('Tab konten pemeriksa');
   });
 
   it('render: tablist ber-aria-label "Tab konten pemeriksa"', () => {
@@ -203,7 +204,7 @@ describe('B-1181: "API native" menjadi "API bawaan"', () => {
   it('prosa keunggulan Deno Deploy Relay memakai "bawaan"', () => {
     const src = baca('components/egress/CloudProvisionDrawer.tsx');
     expect(src).not.toContain('Didukung Web Streams API native tanpa batas timeout 30 detik.');
-    expect(src).toContain('Didukung Web Streams API bawaan tanpa batas timeout 30 detik.');
+    expect(src).toContain('egress.keunggulanDenoIsi'); expect(kamusId['egress.keunggulanDenoIsi']).toContain('Didukung Web Streams API bawaan tanpa batas timeout 30 detik.');
   });
 });
 
@@ -298,8 +299,8 @@ describe('Batas MR-4 (penjaga): yang dinyatakan dipertahankan tetap ada', () => 
 
   it('"Header" sebagai istilah HTTP dipertahankan di isi tab inspector', () => {
     const src = baca('components/requests/RequestInspectorModal.tsx');
-    expect(src).toContain('Header Permintaan:');
-    expect(src).toContain('Header Respons:');
+    expect(src).toContain('permintaan.headerPermintaan'); expect(kamusId['permintaan.headerPermintaan']).toContain('Header Permintaan:');
+    expect(src).toContain('permintaan.headerRespons'); expect(kamusId['permintaan.headerRespons']).toContain('Header Respons:');
   });
 });
 

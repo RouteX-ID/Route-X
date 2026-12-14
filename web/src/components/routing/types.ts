@@ -5,6 +5,9 @@ import {
   parsePipeline,
   parsePipelineDariTag,
 } from '../../lib/rulePipeline';
+import { t } from '../../lib/bahasa/inti';
+import { kamusId } from '../../lib/bahasa/kamus-id';
+import { kamusEn } from '../../lib/bahasa/kamus-en';
 
 export interface RuleModeInfo {
   mode: 'model_only' | 'combo_routing' | 'routing';
@@ -23,17 +26,65 @@ export interface RuleModeInfo {
 // normalisasiDeskripsiAutoModelOnly, dan RuleCard menyembunyikan kedua
 // bentuknya (awalan lama + baru).
 const DESKRIPSI_AUTO_MODEL_ONLY_LAMA = 'Direct 1:1 passthrough ke model ';
-const DESKRIPSI_AUTO_MODEL_ONLY = 'Terusan 1:1 langsung ke model ';
+// PR-I4: deskripsi auto mengikuti bahasa aktif saat dibuat
+// (sejajar nama bawaan kredensial); awalan kedua bahasa +
+// bentuk lama dikenali saat baca dan dinormalisasi ke bahasa
+// aktif. Awalan diturunkan dari kamus agar tidak ada salinan
+// literal kedua yang bisa menyimpang.
+const TEMPLATE_AUTO_MODEL_ONLY = [
+  `${DESKRIPSI_AUTO_MODEL_ONLY_LAMA}{model}`,
+  kamusId['perutean.deskripsiAutoModelOnly'],
+  kamusEn['perutean.deskripsiAutoModelOnly'],
+];
+const TEMPLATE_AUTO_MODEL_ONLY_PENYEDIA = [
+  `${DESKRIPSI_AUTO_MODEL_ONLY_LAMA}{model} via {penyedia}`,
+  kamusId['perutean.deskripsiAutoModelOnlyPenyedia'],
+  kamusEn['perutean.deskripsiAutoModelOnlyPenyedia'],
+];
+
+const isiTemplate = (template: string, model: string, penyedia?: string): string =>
+  template.replace(/\{(model|penyedia)\}/g, (_asal, nama: string) =>
+    nama === 'model' ? model : (penyedia ?? ''),
+  );
 
 export const bangunDeskripsiAutoModelOnly = (
   modelName: string,
   providerName?: string,
 ): string =>
-  `${DESKRIPSI_AUTO_MODEL_ONLY}${modelName}${providerName ? ` via ${providerName}` : ''}`;
+  providerName
+    ? t('perutean.deskripsiAutoModelOnlyPenyedia', { model: modelName, penyedia: providerName })
+    : t('perutean.deskripsiAutoModelOnly', { model: modelName });
 
-export const normalisasiDeskripsiAutoModelOnly = (deskripsi: string): string =>
-  deskripsi.startsWith(DESKRIPSI_AUTO_MODEL_ONLY_LAMA)
-    ? DESKRIPSI_AUTO_MODEL_ONLY + deskripsi.slice(DESKRIPSI_AUTO_MODEL_ONLY_LAMA.length)
+/**
+ * Deskripsi dianggap auto HANYA bila cocok persis dengan bentuk
+ * hasil generator (lama/Indonesia/Inggris) untuk model (+penyedia)
+ * aturan ini. Catatan kustom operator yang kebetulan berawalan
+ * sama tidak boleh ditulis ulang senyap (temuan Blacksmith PR
+ * #168 ronde 1).
+ */
+export const adalahDeskripsiAutoModelOnly = (
+  deskripsi: string,
+  modelName?: string,
+  providerName?: string,
+): boolean => {
+  if (!modelName) return false;
+  if (TEMPLATE_AUTO_MODEL_ONLY.some((tpl) => deskripsi === isiTemplate(tpl, modelName))) {
+    return true;
+  }
+  return providerName
+    ? TEMPLATE_AUTO_MODEL_ONLY_PENYEDIA.some(
+        (tpl) => deskripsi === isiTemplate(tpl, modelName, providerName),
+      )
+    : false;
+};
+
+export const normalisasiDeskripsiAutoModelOnly = (
+  deskripsi: string,
+  modelName?: string,
+  providerName?: string,
+): string =>
+  modelName && adalahDeskripsiAutoModelOnly(deskripsi, modelName, providerName)
+    ? bangunDeskripsiAutoModelOnly(modelName, providerName)
     : deskripsi;
 
 export const getRuleMode = (r: RoutingRule, models: Model[]): RuleModeInfo => {
@@ -59,7 +110,7 @@ export const getRuleMode = (r: RoutingRule, models: Model[]): RuleModeInfo => {
     const jumlah = pipeline?.models.length ?? 1;
     return {
       mode: 'combo_routing',
-      label: 'Failover & Kaskade Combo',
+      label: t('perutean.modeCombo'),
       badgeVariant: 'lime',
       // B-1500: strategi jsonb di luar peta label (data warisan/cacat)
       // tidak boleh melempar — parsePipeline berkontrak tidak pernah
@@ -68,14 +119,21 @@ export const getRuleMode = (r: RoutingRule, models: Model[]): RuleModeInfo => {
       // B-1837: selaras label RuleCard "Endpoint Virtual:"
       // (penjaga B-1812).
       detail: alias
-        ? `Endpoint Virtual: ${alias} · ${jumlah} model`
-        : `${jumlah} model · ${pipeline ? (LABEL_STRATEGI[pipeline.strategy]?.label ?? 'Combo') : 'Combo'}`,
+        ? t('perutean.detailEndpointVirtual', { alias, jumlah })
+        : t('perutean.detailJumlahModel', {
+            jumlah,
+            strategi: pipeline
+              ? LABEL_STRATEGI[pipeline.strategy]
+                ? t(LABEL_STRATEGI[pipeline.strategy].label)
+                : 'Combo'
+              : 'Combo',
+          }),
       alias,
       pipelineCount: jumlah,
     };
   }
   if (r.max_attempts === 1 || (r.description || '').includes('[model_only]')) {
-    return { mode: 'model_only', label: 'Model Saja', badgeVariant: 'info', detail: 'Direct 1:1 Passthrough' };
+    return { mode: 'model_only', label: t('perutean.modeModelSaja'), badgeVariant: 'info', detail: 'Direct 1:1 Passthrough' };
   }
-  return { mode: 'routing', label: 'Perutean Cerdas', badgeVariant: 'warn', detail: `${r.max_attempts} percobaan failover` };
+  return { mode: 'routing', label: t('perutean.modePeruteanCerdas'), badgeVariant: 'warn', detail: t('perutean.detailPercobaanFailover', { jumlah: r.max_attempts }) };
 };

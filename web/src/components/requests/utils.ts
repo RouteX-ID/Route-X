@@ -1,5 +1,6 @@
 import type { RequestLog, RequestPayload } from '../../types';
 import type { StatusDotVariant } from '../common/StatusDot';
+import { t } from '../../lib/bahasa/inti';
 
 export type RequestTabFilter = 'all' | 'success' | 'errors';
 
@@ -89,8 +90,8 @@ export const getHttpStatusColor = (code: number): { text: string; bg: string; bo
  * dan placeholder bila kosong.
  */
 export const formatRawPayload = (raw: unknown): string => {
-  if (raw === null || raw === undefined) return '(kosong atau tidak direkam)';
-  if (typeof raw === 'string') return raw.trim() || '(kosong atau tidak direkam)';
+  if (raw === null || raw === undefined) return t('permintaan.payloadKosong');
+  if (typeof raw === 'string') return raw.trim() || t('permintaan.payloadKosong');
   try {
     return JSON.stringify(raw, null, 2);
   } catch {
@@ -123,8 +124,8 @@ const extractPromptText = (body: unknown): string => {
 // dan gerbang deadcode CI menolak ekspor yatim.)
 export const getStatusClassLabel = (code: number): string => {
   if (code >= 200 && code < 300) return 'OK';
-  if (code >= 400 && code < 500) return 'PERINGATAN';
-  if (code >= 500) return 'GALAT';
+  if (code >= 400 && code < 500) return t('permintaan.kelasPeringatan');
+  if (code >= 500) return t('permintaan.kelasGalat');
   return '';
 };
 
@@ -149,5 +150,5 @@ export const generateCurlCommand = (
   // kutip tunggal di dalam prompt wajib lolos sebagai '\'' supaya
   // perintahnya tetap sah saat ditempel ke terminal.
   const badan = `{\n    "model": ${JSON.stringify(model)},\n    "messages": [{"role": "user", "content": ${JSON.stringify(promptText)}}]\n  }`.replace(/'/g, `'\\''`);
-  return `curl -X POST "${gwURL}" \\\n  -H "Content-Type: application/json" \\\n  -H "Authorization: Bearer <KUNCI_API_ROUTEX_ANDA>" \\\n  -d '${badan}'`;
+  return `curl -X POST "${gwURL}" \\\n  -H "Content-Type: application/json" \\\n  -H "Authorization: Bearer ${t('permintaan.kunciApiPlaceholder')}" \\\n  -d '${badan}'`;
 };

@@ -16,6 +16,7 @@ import {
 } from '../../lib/rulePipeline';
 import type { Model } from '../../types';
 import { formatPersen } from '../../lib/formatToken';
+import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 
 export interface ComboBuilderProps {
   value: ComboPipeline;
@@ -34,11 +35,8 @@ export interface ComboBuilderProps {
   onAttemptsValidityChange?: (sah: boolean) => void;
 }
 
-const OPSI_STRATEGI = STRATEGI_COMBO.map((s) => ({
-  value: s,
-  label: LABEL_STRATEGI[s].label,
-  description: LABEL_STRATEGI[s].ringkas,
-}));
+// PR-I4: opsi strategi dibangun saat render agar labelnya
+// mengikuti bahasa aktif (dulu konstanta modul berlabel id).
 
 
 export const ComboBuilder: React.FC<ComboBuilderProps> = ({
@@ -52,6 +50,12 @@ export const ComboBuilder: React.FC<ComboBuilderProps> = ({
   idPrefix,
   onAttemptsValidityChange,
 }) => {
+  const { t, tJamak } = useBahasa();
+  const opsiStrategi = STRATEGI_COMBO.map((s) => ({
+    value: s,
+    label: t(LABEL_STRATEGI[s].label),
+    description: t(LABEL_STRATEGI[s].ringkas),
+  }));
   const uid = useId();
   const prefix = idPrefix || uid;
 
@@ -122,15 +126,15 @@ export const ComboBuilder: React.FC<ComboBuilderProps> = ({
       <div>
         <Select
           id={idStrategi}
-          label="Strategi"
-          options={OPSI_STRATEGI}
+          label={t('perutean.strategi')}
+          options={opsiStrategi}
           value={value.strategy}
           onChange={ubahStrategi}
           disabled={disabled}
           aria-describedby={tampilkanError ? idGalat : undefined}
         />
         <p className="mt-1 text-[11px] text-text-muted">
-          {LABEL_STRATEGI[value.strategy].ringkas}
+          {t(LABEL_STRATEGI[value.strategy].ringkas)}
         </p>
       </div>
 
@@ -148,10 +152,10 @@ export const ComboBuilder: React.FC<ComboBuilderProps> = ({
               ) : (
                 <Layers className="w-3.5 h-3.5 text-accent-text" aria-hidden="true" />
               )}
-              <span>Visualisasi Distribusi &amp; Probabilitas</span>
+              <span>{t('perutean.visualisasiDistribusi')}</span>
             </span>
             <span className="text-[11px] font-mono text-text-muted">
-              Anggaran: {value.attempts} percobaan
+              {tJamak('perutean.anggaranSatu', 'perutean.anggaranLain', value.attempts)}
             </span>
           </div>
 
@@ -179,28 +183,28 @@ export const ComboBuilder: React.FC<ComboBuilderProps> = ({
               </div>
               {validModelsCount > 0 ? (
                 <div className="flex items-center justify-between text-[11px] font-mono text-text-muted">
-                  <span>Pembagian Rata Beban:</span>
+                  <span>{t('perutean.pembagianRata')}</span>
                   {/* Polesan Q-03: nilai statis, bukan tautan — teks utama. */}
-                  <span className="text-text-primary font-semibold">~{equalPercent} per model</span>
+                  <span className="text-text-primary font-semibold">{t('perutean.perModel', { persen: equalPercent })}</span>
                 </div>
               ) : (
                 // B-652: belum ada model valid — jangan render
                 // "~0% per model" (keadaan belum terkonfigurasi
                 // menyamar sebagai nilai terukur).
                 <p className="text-[11px] font-mono text-text-muted">
-                  Belum ada model terpilih — distribusi belum terbentuk.
+                  {t('perutean.belumAdaModelTerpilih')}
                 </p>
               )}
             </div>
           ) : value.strategy === 'lowest_latency' ? (
             <div className="p-2 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-[11px] text-emerald-300 flex items-center gap-2">
               <Activity className="w-3.5 h-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
-              <span>Prioritas inferensi dinamis otomatis dialirkan ke model dengan latensi terukur terendah saat permintaan tiba.</span>
+              <span>{t('perutean.catatanLatensiTerendah')}</span>
             </div>
           ) : value.strategy === 'lowest_cost' ? (
             <div className="p-2 rounded-lg bg-accent/10 border border-accent/20 text-[11px] text-accent-text flex items-center gap-2">
               <Coins className="w-3.5 h-3.5 text-accent-text shrink-0" aria-hidden="true" />
-              <span>Gateway otomatis mengutamakan model dengan tarif per 1M token terhemat dari katalog harga.</span>
+              <span>{t('perutean.catatanBiayaTerendah')}</span>
             </div>
           ) : (
             /* Priority Cascade */
@@ -208,7 +212,7 @@ export const ComboBuilder: React.FC<ComboBuilderProps> = ({
               <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-[11px]">
                 {value.models.map((mId, i) => {
                   const mObj = models.find((m) => m.model_id === mId);
-                  const name = mObj?.display_name || mId || `Pilih Model ${i + 1}`;
+                  const name = mObj?.display_name || mId || t('perutean.pilihModelNomor', { nomor: i + 1 });
                   return (
                     <React.Fragment key={i}>
                       {i > 0 && <ArrowRight className="w-3 h-3 text-text-muted shrink-0" aria-hidden="true" />}
@@ -225,9 +229,9 @@ export const ComboBuilder: React.FC<ComboBuilderProps> = ({
               </div>
               <div className="flex items-center justify-between text-[11px] text-text-muted font-sans">
                 <span className="flex items-center gap-1 text-status-info">
-                  <ShieldCheck className="w-3 h-3" aria-hidden="true" /> Tier 1 Utama
+                  <ShieldCheck className="w-3 h-3" aria-hidden="true" /> {t('perutean.tier1Utama')}
                 </span>
-                <span className="font-mono">Failover bertahap jika timeout / 429</span>
+                <span className="font-mono">{t('perutean.failoverBertahap')}</span>
               </div>
             </div>
           )}
@@ -247,10 +251,10 @@ export const ComboBuilder: React.FC<ComboBuilderProps> = ({
             icon={<Plus className="w-3.5 h-3.5" aria-hidden="true" />}
             onClick={tambahModel}
             disabled={disabled || value.models.length >= MODELS_MAX}
-            aria-label="Tambah Model"
+            aria-label={t('perutean.tambahModel')}
             className="min-h-[44px] sm:min-h-[38px] font-semibold"
           >
-            Tambah Model
+            {t('perutean.tambahModel')}
           </Button>
         </div>
 
@@ -271,10 +275,10 @@ export const ComboBuilder: React.FC<ComboBuilderProps> = ({
                     options={options}
                     value={modelId}
                     onChange={(v) => ubahModel(index, v)}
-                    placeholder="-- Pilih Model --"
+                    placeholder={t('perutean.pilihModelPlaceholder')}
                     disabled={disabled}
                     searchable
-                    aria-label={`Model urutan ${index + 1}`}
+                    aria-label={t('perutean.modelUrutanAria', { nomor: index + 1 })}
                     aria-describedby={tampilkanError ? idGalat : undefined}
                   />
                 </div>
@@ -285,7 +289,7 @@ export const ComboBuilder: React.FC<ComboBuilderProps> = ({
                   icon={<Trash2 className="w-3.5 h-3.5" aria-hidden="true" />}
                   onClick={() => hapusModel(index)}
                   disabled={disabled}
-                  aria-label={`Hapus model urutan ${index + 1}`}
+                  aria-label={t('perutean.hapusModelUrutanAria', { nomor: index + 1 })}
                   className="min-h-[44px] sm:min-h-[38px] min-w-[44px] sm:min-w-[38px] flex items-center justify-center text-text-muted hover:text-red-400 hover:bg-red-500/10"
                 />
               </div>
@@ -293,13 +297,12 @@ export const ComboBuilder: React.FC<ComboBuilderProps> = ({
           })}
           {value.models.length === 0 && (
             <p className="text-[11px] text-text-muted italic p-3 rounded-lg border border-dashed border-border text-center">
-              Belum ada model — tambahkan minimal dua model untuk resep combo.
+              {t('perutean.belumAdaModelCombo')}
             </p>
           )}
         </div>
         <p className="mt-1 text-[11px] text-text-muted">
-          Urutan adalah preferensi cadangan. Strategi Prioritas dapat menggeser urutan
-          ini karena mengurutkan per prioritas penyedia.
+          {t('perutean.catatanUrutan')}
         </p>
       </div>
 
@@ -309,11 +312,11 @@ export const ComboBuilder: React.FC<ComboBuilderProps> = ({
           htmlFor={idAttempts}
           className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1"
         >
-          Anggaran Percobaan
+          {t('perutean.anggaranPercobaan')}
         </label>
         <InputBilangan
           id={idAttempts}
-          ariaLabel="Anggaran Percobaan"
+          ariaLabel={t('perutean.anggaranPercobaan')}
           value={value.attempts}
           onChange={ubahAttempts}
           onValidityChange={onAttemptsValidityChange}
@@ -325,9 +328,11 @@ export const ComboBuilder: React.FC<ComboBuilderProps> = ({
           className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-xs text-text-primary focus:outline-none font-mono"
         />
         <p className="mt-1 text-[11px] text-text-muted">
-          Anggaran TOTAL percobaan lintas seluruh model, bukan per model. Contoh:
-          anggaran {value.attempts} dengan {value.models.length} model berarti maksimal{' '}
-          {value.attempts} permintaan upstream, lalu berhenti.
+          {t('perutean.catatanAnggaranAwal', { anggaran: value.attempts })}
+          {tJamak('perutean.catatanModelSatu', 'perutean.catatanModelLain', value.models.length)}
+          {t('perutean.catatanAnggaranTengah')}
+          {tJamak('perutean.catatanPermintaanSatu', 'perutean.catatanPermintaanLain', value.attempts)}
+          {t('perutean.catatanAnggaranAkhir')}
         </p>
       </div>
 
@@ -337,7 +342,7 @@ export const ComboBuilder: React.FC<ComboBuilderProps> = ({
           htmlFor={idAlias}
           className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1"
         >
-          Endpoint Virtual (Alias)
+          {t('perutean.endpointVirtualAlias')}
         </label>
         <input
           id={idAlias}
@@ -347,13 +352,12 @@ export const ComboBuilder: React.FC<ComboBuilderProps> = ({
           disabled={disabled}
           aria-invalid={tampilkanError ? true : undefined}
           aria-describedby={tampilkanError ? idGalat : undefined}
-          placeholder="contoh: murah-cerdas"
+          placeholder={t('perutean.aliasPlaceholder')}
           className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-xs text-text-primary focus:outline-none font-mono"
         />
         <p className="mt-1 text-[11px] text-text-muted flex items-center gap-1">
           <Zap className="w-3 h-3 flex-shrink-0 text-accent-text" aria-hidden="true" />
-          Opsional. Klien memanggil pengenal ini alih-alih nama model. Wajib ada resep
-          pipeline yang sah.
+          {t('perutean.catatanAlias')}
         </p>
       </div>
 

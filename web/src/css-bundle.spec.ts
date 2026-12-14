@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { kamusId } from './lib/bahasa/kamus-id';
 
 // B-915: dua aturan CSS mati tidak boleh kembali ke bundle produksi.
 // Akar masalah: pemindai Tailwind menyertakan berkas spec/test sehingga
@@ -136,7 +137,7 @@ describe('jalur baca penuh elemen terpotong (B-918) & titik hiasan (B-919)', () 
 
   it('EgressPoolCard: nama & deskripsi pool ber-title penuh', () => {
     const src = baca('components/egress/EgressPoolCard.tsx');
-    expect(src).toContain("title={pool.name || 'tanpa nama'}");
+    expect(src).toContain("title={pool.name || t('egress.tanpaNama')}"); expect(kamusId['egress.tanpaNama']).toContain('tanpa nama');
     expect(src).toContain('title={pool.description}');
   });
 

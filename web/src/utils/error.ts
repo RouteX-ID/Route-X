@@ -7,6 +7,10 @@
  * referensi sirkular (circular reference).
  */
 
+import { t } from '../lib/bahasa/inti';
+import { kamusId } from '../lib/bahasa/kamus-id';
+import { ApiError } from '../api/client';
+
 interface ErrorWithResponse {
   response?: {
     data?: unknown;
@@ -123,8 +127,18 @@ function extractFromObject(obj: unknown, visited = new WeakSet<object>()): strin
  */
 export function getErrorMessage(
   err: unknown,
-  fallback = 'Terjadi kesalahan sistem'
+  fallback = t('umum.kesalahanSistem')
 ): string {
+  // Galat buatan frontend (api/client) dirender ulang dari kunci
+  // kamusnya dalam bahasa aktif saat tampil; pesan backend mentah
+  // tetap apa adanya.
+  if (
+    err instanceof ApiError &&
+    err.kunciPesan &&
+    Object.prototype.hasOwnProperty.call(kamusId, err.kunciPesan)
+  ) {
+    return t(err.kunciPesan, err.nilaiPesan);
+  }
   if (err === null || err === undefined) {
     return fallback;
   }

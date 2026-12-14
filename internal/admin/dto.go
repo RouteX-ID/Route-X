@@ -930,12 +930,16 @@ func (DomainConfigDTO) adalahDTO() {}
 
 // EgressProbeResponseDTO adalah hasil pengujian konektivitas live ke proxy keluar.
 type EgressProbeResponseDTO struct {
-	Status     string    `json:"status"`
-	Success    bool      `json:"success"`
-	LatencyMS  *int      `json:"latency_ms,omitempty"`
-	ExitIP     string    `json:"exit_ip,omitempty"`
-	Country    string    `json:"country,omitempty"`
-	Datacenter string    `json:"datacenter,omitempty"`
+	Status     string `json:"status"`
+	Success    bool   `json:"success"`
+	LatencyMS  *int   `json:"latency_ms,omitempty"`
+	ExitIP     string `json:"exit_ip,omitempty"`
+	Country    string `json:"country,omitempty"`
+	Datacenter string `json:"datacenter,omitempty"`
+	// HTTPStatus terisi pada probe gateway Cloudflare: status HTTP
+	// jawaban gateway agar ringkasan sukses bisa dirender klien
+	// dalam bahasa aktif tanpa mengurai pesan Indonesia (PR-I4).
+	HTTPStatus *int      `json:"http_status,omitempty"`
 	CheckedAt  time.Time `json:"checked_at"`
 	Message    string    `json:"message"`
 	Error      string    `json:"error,omitempty"`

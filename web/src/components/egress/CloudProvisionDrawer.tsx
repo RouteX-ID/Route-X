@@ -19,6 +19,9 @@ import {
   EyeOff,
   Sparkles,
 } from 'lucide-react';
+import { useBahasa } from '../../lib/bahasa/BahasaProvider';
+import type { KunciBahasa } from '../../lib/bahasa/kamus-id';
+import { getErrorMessage } from '../../utils/error';
 
 interface CloudProvisionDrawerProps {
   isOpen: boolean;
@@ -34,6 +37,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
   onSuccess,
 }) => {
   const { toast } = useToast();
+  const { t } = useBahasa();
   const [activeTab, setActiveTab] = useState<TabType>('cloudflare');
 
   // Cloudflare state
@@ -53,14 +57,20 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
 
   // Execution state
   const [isLoading, setIsLoading] = useState(false);
-  const [progressMsg, setProgressMsg] = useState('');
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  // PR-I4: progres + galat disimpan sebagai kunci kamus (galat
+  // API mentah apa adanya) agar tampil mengikuti bahasa aktif,
+  // bukan teks terterjemah sebelum await selesai.
+  const [progressMsg, setProgressMsg] = useState<KunciBahasa | null>(null);
+  const [errorMsg, setErrorMsg] = useState<{ kunci: KunciBahasa } | { mentah: string } | { galat: unknown } | null>(null);
   // B-840: pola GalatField (B-812) — banner galat ber-id dirujuk
   // aria-describedby field penyebabnya; errorField mencatat field mana
   // yang ditarget pesan saat ini (null untuk galat API umum).
   const idGalat = `provision-galat-${useId().replace(/:/g, '')}`;
   const [errorField, setErrorField] = useState<string | null>(null);
-  const setGalat = (msg: string | null, field: string | null = null) => {
+  const setGalat = (
+    msg: { kunci: KunciBahasa } | { mentah: string } | { galat: unknown } | null,
+    field: string | null = null,
+  ) => {
     setErrorMsg(msg);
     setErrorField(field);
   };
@@ -107,7 +117,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
 
   const resetForm = () => {
     setIsLoading(false);
-    setProgressMsg('');
+    setProgressMsg(null);
     setGalat(null);
     setSuccessResult(null);
     setIsCopied(false);
@@ -128,12 +138,12 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
     try {
       await copyTextToClipboard(text);
       setIsCopied(true);
-      toast.success('URL proksi berhasil disalin.', 'Disalin');
+      toast.success(t('egress.urlProksiDisalin'), t('egress.disalin'));
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
       copyTimerRef.current = setTimeout(() => setIsCopied(false), 2000);
     } catch (err: unknown) {
       toast.error(
-        'Gagal menyalin: ' + (err instanceof Error ? err.message : String(err)),
+        t('egress.gagalMenyalin', { pesan: getErrorMessage(err) }),
       );
     }
   };
@@ -144,20 +154,20 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
     // bersama dua form di drawer ini; submit kedua ditolak di handler.
     if (isLoading) return;
     if (!cfAccountId.trim()) {
-      setGalat('Cloudflare Account ID wajib diisi.', 'cf-account-id');
+      setGalat({ kunci: 'egress.cfAccountIdWajib' }, 'cf-account-id');
       return;
     }
     if (!cfApiToken.trim()) {
-      setGalat('Cloudflare API Token wajib diisi.', 'cf-api-token');
+      setGalat({ kunci: 'egress.cfApiTokenWajib' }, 'cf-api-token');
       return;
     }
 
     setIsLoading(true);
     setGalat(null);
-    setProgressMsg('Menghubungi Cloudflare API v4…');
+    setProgressMsg('egress.progresCfApi');
 
     try {
-      setProgressMsg('Mendaftarkan AI Gateway di Cloudflare Edge…');
+      setProgressMsg('egress.progresCfGateway');
       const res = await api.egress.provisionCloudflare({
         account_id: cfAccountId.trim(),
         api_token: cfApiToken.trim(),
@@ -167,7 +177,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
         enable_cache: cfEnableCache,
       });
 
-      setProgressMsg('Menyimpan ke Pool Egress Route-X…');
+      setProgressMsg('egress.progresSimpanPool');
       setSuccessResult({
         provider: 'Cloudflare AI Gateway',
         url: res.target_url,
@@ -175,15 +185,13 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
         alreadyExist: res.already_exist,
       });
       toast.success(
-        res.already_exist
-          ? 'AI Gateway yang sudah ada di Cloudflare berhasil dihubungkan.'
-          : 'AI Gateway baru berhasil dibuat di Cloudflare.',
-        'Cloudflare Terhubung'
+        t(res.already_exist ? 'egress.cfGatewaySudahAda' : 'egress.cfGatewayBaru'),
+        t('egress.cloudflareTerhubung'),
       );
       onSuccess();
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : String(err);
-      setGalat(message || 'Gagal membuat Cloudflare AI Gateway. Pastikan token dan account ID benar.');
+      setGalat(message ? { galat: err } : { kunci: 'egress.gagalCfGateway' });
     } finally {
       setIsLoading(false);
     }
@@ -194,33 +202,33 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
     // B-1044 (Putaran #19): penjaga lapis 1 (state bersama Cloudflare).
     if (isLoading) return;
     if (!denoToken.trim()) {
-      setGalat('Deno Deploy Access Token wajib diisi.', 'deno-token');
+      setGalat({ kunci: 'egress.denoTokenWajib' }, 'deno-token');
       return;
     }
 
     setIsLoading(true);
     setGalat(null);
-    setProgressMsg('Menghubungi Deno Deploy API…');
+    setProgressMsg('egress.progresDenoApi');
 
     try {
-      setProgressMsg('Mengunggah skrip streaming proksi ke Deno Edge…');
+      setProgressMsg('egress.progresDenoUnggah');
       const res = await api.egress.provisionDeno({
         access_token: denoToken.trim(),
         project_name: denoProjectName.trim() || undefined,
         name: denoPoolName.trim() || undefined,
       });
 
-      setProgressMsg('Menyimpan ke Pool Egress Route-X…');
+      setProgressMsg('egress.progresSimpanPool');
       setSuccessResult({
         provider: 'Deno Deploy Streaming Relay',
         url: res.target_url,
         name: res.pool.name,
       });
-      toast.success('Skrip relay streaming berhasil disebarkan ke Deno.', 'Deno Terhubung');
+      toast.success(t('egress.denoDisebarkan'), t('egress.denoTerhubung'));
       onSuccess();
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : String(err);
-      setGalat(message || 'Gagal menyebarkan ke Deno Deploy. Pastikan token akses valid.');
+      setGalat(message ? { galat: err } : { kunci: 'egress.gagalDeno' });
     } finally {
       setIsLoading(false);
     }
@@ -234,7 +242,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
       title={
         <div className="flex items-center gap-2">
           <Zap className="w-5 h-5 text-accent-text" />
-          <span>Sebarkan Otomatis Relay Proksi Cloud</span>
+          <span>{t('egress.sebarkanOtomatis')}</span>
         </div>
       }
     >
@@ -244,11 +252,13 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
           <div className="p-4 bg-emerald-500/10 border border-emerald-500/30 rounded-nav text-emerald-300 space-y-2">
             <div className="flex items-center gap-2 text-sm font-semibold">
               <CheckCircle2 className="w-5 h-5 text-emerald-400" />
-              <span>{successResult.provider} Berhasil Dikonfigurasi!</span>
+              <span>{t('egress.berhasilDikonfigurasi', { penyedia: successResult.provider })}</span>
             </div>
             <p className="text-xs text-emerald-400/90 leading-relaxed">
-              Jalur proksi egress baru dengan nama <strong>{successResult.name}</strong> telah aktif dan tersimpan terenkripsi di Route-X.
-              {successResult.alreadyExist && ' (Menggunakan AI Gateway yang sudah terdaftar di Cloudflare Anda).'}
+              {t('egress.jalurBaruAwal')}
+              <strong>{successResult.name}</strong>
+              {t('egress.jalurBaruAkhir')}
+              {successResult.alreadyExist && t('egress.menggunakanGatewayTerdaftar')}
             </p>
           </div>
 
@@ -257,7 +267,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
                 bukan elemen labelable, jadi htmlFor semu; <span>
                 berkelas identik (pola B-831). */}
             <span className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">
-              URL Endpoint Proksi:
+              {t('egress.urlEndpointProksi')}
             </span>
             <div className="flex items-center gap-2">
               <code id="cloud-success-url" className="flex-1 px-3 py-2 bg-bg-surface-1 border border-border rounded text-xs text-accent-text font-mono break-all select-all">
@@ -269,7 +279,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
                 onClick={() => handleCopy(successResult.url)}
                 icon={isCopied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
               >
-                {isCopied ? 'Tersalin' : 'Salin'}
+                {isCopied ? t('egress.tersalin') : t('egress.salin')}
               </Button>
             </div>
           </div>
@@ -277,19 +287,25 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
           <div className="p-3 sm:p-5 bg-bg-surface-1/40 border border-border rounded-nav text-xs text-text-muted space-y-2">
             {/* B-865: judul seksi di dalam Drawer (judul dialog h2) = h3. */}
             <h3 className="font-semibold text-text-primary flex items-center gap-1.5">
-              <Sparkles className="w-4 h-4 text-accent-text" /> Langkah Selanjutnya:
+              <Sparkles className="w-4 h-4 text-accent-text" /> {t('egress.langkahSelanjutnya')}
             </h3>
             <p>
-              Buka menu <strong>Penyedia</strong>, ubah penyedia yang Anda inginkan (misal OpenAI atau Anthropic), lalu pilih <strong>{successResult.name}</strong> pada kolom <em>Jalur Egress Keluar</em>.
+              {t('egress.langkahAwal')}
+              <strong>{t('egress.langkahPenyedia')}</strong>
+              {t('egress.langkahTengah')}
+              <strong>{successResult.name}</strong>
+              {t('egress.langkahAkhirAwal')}
+              <em>{t('penyedia.jalurEgressKeluar')}</em>
+              {t('egress.langkahAkhir')}
             </p>
           </div>
 
           <div className="flex justify-end gap-2 pt-4">
             <Button variant="secondary" onClick={resetForm}>
-              Tambah Lagi
+              {t('egress.tambahLagi')}
             </Button>
             <Button variant="primary" onClick={handleClose}>
-              Selesai & Tutup
+              {t('egress.selesaiTutup')}
             </Button>
           </div>
         </div>
@@ -309,12 +325,12 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
               className="p-3 rounded-lg bg-accent/10 border border-accent/20 text-accent-text text-xs flex items-center gap-2"
             >
               <Zap className="w-4 h-4 animate-pulse flex-shrink-0" aria-hidden="true" />
-              <span>{progressMsg}</span>
+              <span>{t(progressMsg)}</span>
             </div>
           )}
 
           {/* Tab Selector */}
-          <div role="tablist" aria-label="Penyedia Relay Cloud" className="flex border-b border-border gap-1 sm:gap-2 overflow-x-auto">
+          <div role="tablist" aria-label={t('egress.penyediaRelayCloudAria')} className="flex border-b border-border gap-1 sm:gap-2 overflow-x-auto">
             <button
               type="button"
               role="tab" id="cloud-tab-cloudflare" aria-controls="cloud-tabpanel-cloudflare" aria-selected={activeTab === 'cloudflare'}
@@ -328,7 +344,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
               <Cloud className="w-4 h-4 text-amber-400" />
               <span>Cloudflare AI Gateway</span>
               <span className="hidden sm:inline-block text-[11px] font-normal px-1.5 py-0.5 bg-emerald-500/20 text-emerald-300 rounded">
-                Rekomendasi
+                {t('egress.rekomendasi')}
               </span>
             </button>
             <button
@@ -354,7 +370,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
             <div className="p-3 bg-rose-500/10 border border-rose-500/30 rounded-nav text-rose-300 text-xs flex items-start gap-2">
               <AlertCircle className="w-4 h-4 text-rose-400 flex-shrink-0 mt-0.5" />
               <GalatField id={idGalat} className="flex-1">
-                {errorMsg}
+                {'mentah' in errorMsg ? errorMsg.mentah : 'galat' in errorMsg ? getErrorMessage(errorMsg.galat) : t(errorMsg.kunci)}
               </GalatField>
             </div>
           )}
@@ -370,10 +386,10 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
               <div className="p-4 bg-amber-500/10 border border-amber-500/20 rounded-nav text-amber-200/90 text-xs space-y-1.5">
                 <div className="font-semibold flex items-center gap-1.5 text-amber-300">
                   <Cloud className="w-4 h-4" />
-                  <span>Keunggulan Cloudflare AI Gateway:</span>
+                  <span>{t('egress.keunggulanCf')}</span>
                 </div>
                 <p className="text-[11px] leading-relaxed text-amber-200/80">
-                  Kuota gratis tanpa batas, fitur auto-caching prompt, dan koneksi peering langsung ke OpenAI/Azure.
+                  {t('egress.keunggulanCfIsi')}
                 </p>
               </div>
 
@@ -387,13 +403,13 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
                   required
                   aria-invalid={errorField === 'cf-account-id' ? true : undefined}
                   aria-describedby={errorField === 'cf-account-id' ? idGalat : undefined}
-                  placeholder="Contoh: 8f3a92b04c8172948e9102cba8471..."
+                  placeholder={t('egress.cfAccountIdPlaceholder')}
                   value={cfAccountId}
                   onChange={(e) => setCfAccountId(e.target.value)}
                   className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
                 />
                 <span className="text-[11px] text-text-muted mt-1 block">
-                  Dapat disalin dari URL dasbor Cloudflare (setelah dash.cloudflare.com/...).
+                  {t('egress.cfAccountIdPetunjuk')}
                 </span>
               </div>
 
@@ -408,7 +424,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
                     rel="noreferrer"
                     className="text-[11px] text-accent-text hover:underline flex items-center gap-1 min-h-[44px] sm:min-h-[28px] px-1 sm:-my-1"
                   >
-                    <span>Buat Token di Cloudflare</span>
+                    <span>{t('egress.buatTokenCf')}</span>
                     <ExternalLink className="w-3 h-3" />
                   </a>
                 </div>
@@ -420,7 +436,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
                     autoComplete="off"
                     aria-invalid={errorField === 'cf-api-token' ? true : undefined}
                     aria-describedby={errorField === 'cf-api-token' ? idGalat : undefined}
-                    placeholder="Token dengan izin 'AI Gateway: Edit'"
+                    placeholder={t('egress.cfTokenPlaceholder')}
                     value={cfApiToken}
                     onChange={(e) => setCfApiToken(e.target.value)}
                     className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] pr-14 sm:pr-10 bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
@@ -429,7 +445,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
                     type="button"
                     onClick={() => setShowCfToken(!showCfToken)}
                     aria-pressed={showCfToken}
-                    aria-label={showCfToken ? 'Sembunyikan token API Cloudflare' : 'Tampilkan token API Cloudflare'}
+                    aria-label={showCfToken ? t('egress.sembunyikanTokenCfAria') : t('egress.tampilkanTokenCfAria')}
                     className="absolute right-2 top-1/2 -translate-y-1/2 text-text-muted hover:text-white p-1.5 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7 inline-flex items-center justify-center cursor-pointer"
                   >
                     {showCfToken ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
@@ -453,7 +469,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
                 </div>
                 <div>
                   <label htmlFor="cf-pool-name" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">
-                    Nama Pool di Route-X (Opsional)
+                    {t('egress.namaPoolRoutexOpsional')}
                   </label>
                   <input
                     id="cf-pool-name"
@@ -469,18 +485,18 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
               <div className="p-3 sm:p-5 bg-bg-surface-1/40 border border-border rounded-nav space-y-2">
                 <Checkbox
                   id="cf-cache"
-                  label="Aktifkan Edge Cache"
+                  label={t('egress.aktifkanEdgeCache')}
                   checked={cfEnableCache}
                   onChange={(e) => setCfEnableCache(e.target.checked)}
                 />
                 <span className="text-[11px] text-text-muted block pl-6">
-                  Menyimpan respons prompt yang identik di CDN Cloudflare untuk menghemat saldo OpenAI Anda.
+                  {t('egress.edgeCachePetunjuk')}
                 </span>
 
                 <div className="pt-1">
                   <Checkbox
                     id="cf-logs"
-                    label="Kumpulkan Log & Analitik di Cloudflare"
+                    label={t('egress.kumpulkanLogCf')}
                     checked={cfCollectLogs}
                     onChange={(e) => setCfCollectLogs(e.target.checked)}
                   />
@@ -495,7 +511,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
                   isLoading={isLoading}
                   icon={<Zap className="w-4 h-4" />}
                 >
-                  {isLoading ? progressMsg : 'Sebarkan & Hubungkan Cloudflare Otomatis'}
+                  {isLoading && progressMsg ? t(progressMsg) : t('egress.sebarkanCf')}
                 </Button>
               </div>
             </form>
@@ -507,10 +523,10 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
             <form noValidate onSubmit={handleProvisionDeno} role="tabpanel" id="cloud-tabpanel-deno" aria-labelledby="cloud-tab-deno" className="space-y-4 text-xs">
               <div className="p-4 bg-accent/10 border border-status-info/20 rounded-nav text-status-info/90 text-xs space-y-1.5">
                 <div className="font-semibold flex items-center gap-1.5 text-status-info">
-                  <span>Keunggulan Deno Deploy Relay:</span>
+                  <span>{t('egress.keunggulanDeno')}</span>
                 </div>
                 <p className="text-[11px] leading-relaxed text-status-info/80">
-                  Didukung Web Streams API bawaan tanpa batas timeout 30 detik. Sangat stabil untuk streaming SSE percakapan panjang.
+                  {t('egress.keunggulanDenoIsi')}
                 </p>
               </div>
 
@@ -525,7 +541,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
                     rel="noreferrer"
                     className="text-[11px] text-accent-text hover:underline flex items-center gap-1 min-h-[44px] sm:min-h-[28px] px-1 sm:-my-1"
                   >
-                    <span>Dapatkan Token Deno</span>
+                    <span>{t('egress.dapatkanTokenDeno')}</span>
                     <ExternalLink className="w-3 h-3" />
                   </a>
                 </div>
@@ -546,7 +562,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
                     type="button"
                     onClick={() => setShowDenoToken(!showDenoToken)}
                     aria-pressed={showDenoToken}
-                    aria-label={showDenoToken ? 'Sembunyikan token Deno' : 'Tampilkan token Deno'}
+                    aria-label={showDenoToken ? t('egress.sembunyikanTokenDenoAria') : t('egress.tampilkanTokenDenoAria')}
                     className="absolute right-2 top-1/2 -translate-y-1/2 text-text-muted hover:text-white p-1.5 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7 inline-flex items-center justify-center cursor-pointer"
                   >
                     {showDenoToken ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
@@ -557,7 +573,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label htmlFor="deno-project-name" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">
-                    Nama Proyek Deno
+                    {t('egress.namaProyekDeno')}
                   </label>
                   <input
                     id="deno-project-name"
@@ -568,12 +584,12 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
                     className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
                   />
                   <span className="text-[11px] text-text-muted mt-1 block">
-                    Domain akhir: {denoProjectName || 'project'}.deno.dev
+                    {t('egress.domainAkhir', { nama: denoProjectName || 'project' })}
                   </span>
                 </div>
                 <div>
                   <label htmlFor="deno-pool-name" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">
-                    Nama Pool di Route-X (Opsional)
+                    {t('egress.namaPoolRoutexOpsional')}
                   </label>
                   <input
                     id="deno-pool-name"
@@ -594,7 +610,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
                   isLoading={isLoading}
                   icon={<Zap className="w-4 h-4" />}
                 >
-                  {isLoading ? progressMsg : 'Sebarkan & Hubungkan Deno Otomatis'}
+                  {isLoading && progressMsg ? t(progressMsg) : t('egress.sebarkanDeno')}
                 </Button>
               </div>
             </form>

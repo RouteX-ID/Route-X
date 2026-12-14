@@ -117,19 +117,19 @@ describe('B-1084: satu mode = satu label kanonis', () => {
 
   it('types.ts: badge/drawer sudah kanonis — "Model Saja" + "Failover & Kaskade Combo"', () => {
     const src = baca('components/routing/types.ts');
-    expect(src).toContain("label: 'Failover & Kaskade Combo'");
-    expect(src).toContain("label: 'Model Saja'");
-    expect(src).toContain("label: 'Perutean Cerdas'");
+    expect(src).toContain('perutean.modeCombo'); expect(kamusId['perutean.modeCombo']).toContain('Failover & Kaskade Combo');
+    expect(src).toContain('perutean.modeModelSaja'); expect(kamusId['perutean.modeModelSaja']).toContain('Model Saja');
+    expect(src).toContain('perutean.modePeruteanCerdas'); expect(kamusId['perutean.modePeruteanCerdas']).toContain('Perutean Cerdas');
   });
 
   it('strategi priority: satu label "Prioritas" dari LABEL_STRATEGI — hardcode "Failover Prioritas" hilang', () => {
     const kartu = baca('components/routing/RuleCard.tsx');
     expect(kartu).not.toContain('<span>Failover Prioritas</span>');
-    expect(kartu).toContain('{LABEL_STRATEGI.priority.label}');
+    expect(kartu).toContain('{t(LABEL_STRATEGI.priority.label)}');
     const provider = baca('components/providers/ProviderCard.tsx');
     expect(provider).not.toContain("'Failover Prioritas'");
     expect(provider).toContain("t('penyedia.strategiPrioritas')");
-    expect(baca('lib/rulePipeline.ts')).toContain("label: 'Prioritas'");
+    expect(baca('lib/rulePipeline.ts')).toContain('perutean.strategiPrioritas'); expect(kamusId['perutean.strategiPrioritas']).toContain('Prioritas');
   });
 
   it('QuickStartGuide: varian "Kaskade Combo"/"Failover" hilang, kanonis tampil di kedua langkah', () => {

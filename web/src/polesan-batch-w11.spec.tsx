@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { kamusId } from './lib/bahasa/kamus-id';
 
 // Batch W11 (Polesan UI/UX #11, B-1621): empat placeholder yang lolos
 // dari sapuan #9/#10 karena keadaannya tidak pernah benar-benar dibuka
@@ -66,7 +67,7 @@ describe('W11-01: placeholder Kunci Parameter dipersingkat', () => {
 describe('W11-02: placeholder Ganti Proxy URL drawer Ubah Egress dipersingkat', () => {
   it('EditEgressDrawer memakai "Kosongkan bila tidak diubah"; string lama hilang di seluruh sumber', () => {
     const src = baca('components/egress/EditEgressDrawer.tsx');
-    expect(src).toContain('placeholder="Kosongkan bila tidak diubah"');
+    expect(src).toContain('egress.kosongkanBilaTidakDiubah'); expect(kamusId['egress.kosongkanBilaTidakDiubah']).toContain('Kosongkan bila tidak diubah');
     expect(semuaSumber()).not.toContain(
       'Kosongkan jika tidak ingin mengubah URL proxy saat ini',
     );

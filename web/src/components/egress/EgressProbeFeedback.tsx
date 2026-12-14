@@ -1,6 +1,7 @@
 import React from 'react';
 import { CheckCircle2, AlertCircle, X } from 'lucide-react';
 import type { EgressProbeResult } from '../../types';
+import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 
 export interface EgressProbeFeedbackData {
   poolId: string;
@@ -16,6 +17,7 @@ export const EgressProbeFeedback: React.FC<EgressProbeFeedbackProps> = ({
   feedback,
   onDismiss,
 }) => {
+  const { t, bahasa } = useBahasa();
   if (!feedback) return null;
 
   const { result } = feedback;
@@ -39,7 +41,7 @@ export const EgressProbeFeedback: React.FC<EgressProbeFeedbackProps> = ({
       <div className="flex-1 space-y-1">
         <div className="flex items-center justify-between">
           <span className="font-bold uppercase tracking-wider">
-            {isHealthy ? 'Uji Koneksi Berhasil' : 'Uji Koneksi Gagal'}
+            {isHealthy ? t('egress.ujiBerhasil') : t('egress.ujiGagal')}
           </span>
           {result.latency_ms !== undefined && (
             <span className="font-mono text-[11px] bg-bg-surface-2 px-2 py-0.5 rounded border border-border text-emerald-400">
@@ -47,7 +49,17 @@ export const EgressProbeFeedback: React.FC<EgressProbeFeedbackProps> = ({
             </span>
           )}
         </div>
-        <p>{result.message}</p>
+        {/* Pesan sukses backend berbahasa Indonesia; dalam mode
+            Inggris ringkasan dirender dari telemetri terstruktur
+            (latensi/IP/wilayah tampil di bawah). Galat backend
+            tetap apa adanya (keputusan Arpay). */}
+        <p>
+          {!isHealthy || bahasa === 'id'
+            ? result.message
+            : result.http_status != null
+              ? t('egress.gatewayMerespons', { status: result.http_status })
+              : t('egress.koneksiBerhasil')}
+        </p>
         {result.exit_ip && (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-[11px] text-text-secondary font-mono">
             <span>
@@ -55,7 +67,7 @@ export const EgressProbeFeedback: React.FC<EgressProbeFeedbackProps> = ({
             </span>
             {result.country && (
               <span>
-                Wilayah: <strong className="text-accent-text">{result.country}</strong>
+                {t('egress.wilayahNilai')} <strong className="text-accent-text">{result.country}</strong>
               </span>
             )}
             {result.datacenter && (
@@ -70,7 +82,7 @@ export const EgressProbeFeedback: React.FC<EgressProbeFeedbackProps> = ({
         type="button"
         onClick={onDismiss}
         className="text-text-muted hover:text-white text-xs font-bold px-1 cursor-pointer min-w-[44px] min-h-[44px] sm:min-w-[28px] sm:min-h-[28px] inline-flex items-center justify-center shrink-0"
-        aria-label="Tutup notifikasi"
+        aria-label={t('egress.tutupNotifikasiAria')}
       >
         <X className="w-3.5 h-3.5" aria-hidden="true" />
       </button>

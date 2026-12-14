@@ -14,7 +14,8 @@ import {
   AlertTriangle,
   Radio,
 } from 'lucide-react';
-import { localeAktif } from '../../lib/bahasa/inti';
+import { localeAktif, t as terjemah } from '../../lib/bahasa/inti';
+import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 
 export interface CircuitBreakersPanelProps {
   breakers: CircuitBreakerStatus[];
@@ -85,11 +86,13 @@ export function konfigurasiEfektif(
 
 // Format durasi terbuka rule: milidetik → label ringkas yang terbaca.
 export function labelDurasiBuka(ms: number): string {
-  if (!ms || ms <= 0) return '0 dtk';
+  if (!ms || ms <= 0) return terjemah('perutean.durasiDetik', { jumlah: 0 });
   if (ms < 1000) return `${ms} ms`;
   const dtk = Math.round(ms / 1000);
-  if (dtk < 60) return `${dtk} dtk`;
-  return `${(dtk / 60).toFixed(dtk % 60 === 0 ? 0 : 1)} mnt`;
+  if (dtk < 60) return terjemah('perutean.durasiDetik', { jumlah: dtk });
+  return terjemah('perutean.durasiMenit', {
+    jumlah: (dtk / 60).toFixed(dtk % 60 === 0 ? 0 : 1),
+  });
 }
 
 export const CircuitBreakersPanel: React.FC<CircuitBreakersPanelProps> = ({
@@ -106,6 +109,7 @@ export const CircuitBreakersPanel: React.FC<CircuitBreakersPanelProps> = ({
   rulesGagal = false,
   modelsGagal = false,
 }) => {
+  const { t, tJamak } = useBahasa();
   // FE-20 (ronde 2 PR #62): 'unknown' berarti state Redis gagal
   // dibaca, BUKAN bukti sirkuit terganggu — pisahkan hitungannya
   // dari sirkuit yang benar-benar terganggu (open/half_open),
@@ -211,32 +215,32 @@ export const CircuitBreakersPanel: React.FC<CircuitBreakersPanelProps> = ({
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="text-base font-bold text-text-primary tracking-tight">
-                  Pemutus Sirkuit
+                  {t('perutean.pemutusSirkuit')}
                 </h3>
                 {klaimTerganggu ? (
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-500/15 text-rose-400 border border-rose-500/30">
                     <span className="w-2 h-2 rounded-full bg-rose-400 animate-ping" aria-hidden="true" />
-                    {totalAbnormalBreakers} Sirkuit Terganggu
+                    {tJamak('perutean.sirkuitTergangguSatu', 'perutean.sirkuitTergangguLain', totalAbnormalBreakers)}
                   </span>
                 ) : klaimSehat ? (
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
                     <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" aria-hidden="true" />
-                    Semua Beroperasi Normal
+                    {t('perutean.semuaNormal')}
                   </span>
                 ) : klaimBelumTerukur ? (
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-bg-surface-2 text-text-muted border border-border">
                     <span className="w-2 h-2 rounded-full bg-text-muted" aria-hidden="true" />
-                    {totalUnknownBreakers} Sirkuit Belum Terukur
+                    {tJamak('perutean.sirkuitBelumTerukurSatu', 'perutean.sirkuitBelumTerukurLain', totalUnknownBreakers)}
                   </span>
                 ) : (
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-bg-surface-2 text-text-muted border border-border">
                     <span className="w-2 h-2 rounded-full bg-text-muted" aria-hidden="true" />
-                    {isBreakersLoading ? 'Memuat Status Sirkuit…' : 'Status Sirkuit Tidak Tersedia'}
+                    {isBreakersLoading ? t('perutean.memuatStatusSirkuit') : t('perutean.statusSirkuitTidakTersedia')}
                   </span>
                 )}
               </div>
               <p className="text-xs text-text-secondary mt-0.5 leading-relaxed">
-                Proteksi isolasi otomatis yang mengkarantina penyedia saat terjadi lonjakan kegagalan dan failover darurat.
+                {t('perutean.proteksiIsolasi')}
               </p>
             </div>
           </div>
@@ -248,10 +252,10 @@ export const CircuitBreakersPanel: React.FC<CircuitBreakersPanelProps> = ({
               onClick={loadBreakers}
               isLoading={isBreakersLoading}
               className="min-h-[44px] sm:min-h-[34px] px-3 text-xs"
-              aria-label="Segarkan status pemutus sirkuit"
+              aria-label={t('perutean.segarkanSirkuitAria')}
             >
               {!isBreakersLoading && <RefreshCw className="w-3.5 h-3.5 mr-1.5" aria-hidden="true" />}
-              Segarkan
+              {t('umum.segarkan')}
             </Button>
           </div>
         </div>
@@ -264,19 +268,19 @@ export const CircuitBreakersPanel: React.FC<CircuitBreakersPanelProps> = ({
             wajib menyatakan datanya basi dari breakersError panel
             ini, bukan meminjam penanda sumber lain. */}
         {breakersError != null && breakers.length > 0 && (
-          <PenandaDataTerakhir pesan="Status sirkuit di bawah adalah data terakhir yang berhasil dimuat, bukan keadaan terukur saat ini." />
+          <PenandaDataTerakhir pesan={t('perutean.penandaSirkuitBasi')} />
         )}
 
         {/* Body: Unknown / Healthy State vs Tripped State */}
         {tampilNetral ? (
           <div className="pt-3 sm:pt-4 border-t border-border/40">
             <h4 className="text-xs font-bold text-text-primary">
-              {isBreakersLoading ? 'Memuat status sirkuit…' : 'Status sirkuit tidak tersedia'}
+              {isBreakersLoading ? t('perutean.memuatStatusSirkuitKecil') : t('perutean.statusSirkuitTidakTersediaKecil')}
             </h4>
             <p className="text-xs text-text-secondary mt-0.5 leading-relaxed max-w-xl">
               {isBreakersLoading
-                ? 'Status sirkuit sedang dimuat; belum ada keadaan yang bisa dinyatakan.'
-                : 'Status sirkuit gagal dimuat; keadaan sirkuit belum bisa dinyatakan normal maupun terganggu.'}
+                ? t('perutean.statusSirkuitDimuat')
+                : t('perutean.statusSirkuitGagal')}
             </p>
           </div>
         ) : breakers.length === 0 ||
@@ -288,10 +292,10 @@ export const CircuitBreakersPanel: React.FC<CircuitBreakersPanelProps> = ({
               </div>
               <div>
                 <h4 className="text-xs font-bold text-text-primary">
-                  Seluruh Sirkuit Penyedia Normal (Tertutup)
+                  {t('perutean.seluruhSirkuitNormal')}
                 </h4>
                 <p className="text-xs text-text-secondary mt-0.5 leading-relaxed max-w-xl">
-                  Proteksi isolasi otomatis aktif. Tidak ada upstream yang mengalami lonjakan kegagalan beruntun atau terisolasi dari perutean model.
+                  {t('perutean.proteksiAktif')}
                 </p>
               </div>
             </div>
@@ -299,30 +303,31 @@ export const CircuitBreakersPanel: React.FC<CircuitBreakersPanelProps> = ({
             {/* 3 Telemetry Chips */}
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 w-full md:w-auto flex-shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-border/40">
               <div className="px-3 py-2 text-center">
-                <span className="text-[11px] text-text-muted block font-sans">Penyedia Dipantau</span>
+                <span className="text-[11px] text-text-muted block font-sans">{t('perutean.penyediaDipantau')}</span>
                 <span className="text-xs font-bold font-mono text-text-primary">
-                  {teksHitungKeadaan(
-                    keadaanMuat({ memuat: false, gagal: providersGagal, jumlah: providers.length }),
-                    providers.length,
-                  )}{' '}
-                  Terhubung
+                  {t('perutean.terhubungNilai', {
+                    jumlah: teksHitungKeadaan(
+                      keadaanMuat({ memuat: false, gagal: providersGagal, jumlah: providers.length }),
+                      providers.length,
+                    ),
+                  })}
                 </span>
               </div>
               <div className="px-3 py-2 text-center">
-                <span className="text-[11px] text-text-muted block font-sans">Sirkuit Terputus</span>
+                <span className="text-[11px] text-text-muted block font-sans">{t('perutean.sirkuitTerputus')}</span>
                 <span className="text-xs font-bold font-mono text-emerald-400">
-                  0 (Aman)
+                  {t('perutean.nolAman')}
                 </span>
               </div>
               <div className="col-span-2 sm:col-span-1 px-3 py-2 text-center">
-                <span className="text-[11px] text-text-muted block font-sans">Ambang Isolasi</span>
+                <span className="text-[11px] text-text-muted block font-sans">{t('perutean.ambangIsolasi')}</span>
                 {/* Polesan Q-03: nilai pasif — teks utama, bukan aksen. */}
                 <span className="text-xs font-bold font-mono text-text-primary">
                   {ruleGlobalTeratas && !rulesGagal
-                    ? `50% gagal (≥${ruleGlobalTeratas.failure_threshold} sampel)`
+                    ? t('perutean.ambangGagalSampel', { jumlah: ruleGlobalTeratas.failure_threshold })
                     : rulesGagal || modelsGagal
                       ? '—'
-                      : 'Bawaan Server'}
+                      : t('perutean.bawaanServerKapital')}
                 </span>
               </div>
             </div>
@@ -393,7 +398,7 @@ export const CircuitBreakersPanel: React.FC<CircuitBreakersPanelProps> = ({
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <span className="text-[11px] text-text-muted font-sans uppercase tracking-wider block font-semibold">
-                          Penyedia Upstream
+                          {t('perutean.penyediaUpstream')}
                         </span>
                         <h4 className="text-xs font-bold text-text-primary truncate">
                           {providerName}
@@ -408,19 +413,19 @@ export const CircuitBreakersPanel: React.FC<CircuitBreakersPanelProps> = ({
                         {providersGagal && provObj && (
                           <p role="status" className="text-[11px] text-amber-300 flex items-start gap-1.5 mt-0.5">
                             <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-px" aria-hidden="true" />
-                            <span>Nama penyedia pada kartu ini berasal dari data terakhir yang berhasil dimuat.</span>
+                            <span>{t('perutean.namaPenyediaBasi')}</span>
                           </p>
                         )}
                         <span className="text-[11px] font-mono text-sky-300 block truncate font-medium">
-                          {b.model || 'Semua Model Penyedia'}
+                          {b.model || t('perutean.semuaModelPenyedia')}
                         </span>
                       </div>
                       {statusDikenal ? (
                         <Badge variant={isTrip ? 'error' : isHalf ? 'warn' : 'success'}>
-                          {isTrip ? 'Terisolasi' : isHalf ? 'Uji Coba' : 'Normal'}
+                          {isTrip ? t('perutean.terisolasi') : isHalf ? t('perutean.ujiCoba') : t('perutean.normal')}
                         </Badge>
                       ) : (
-                        <Badge variant="neutral">Tidak Diketahui</Badge>
+                        <Badge variant="neutral">{t('perutean.tidakDiketahui')}</Badge>
                       )}
                     </div>
 
@@ -430,7 +435,7 @@ export const CircuitBreakersPanel: React.FC<CircuitBreakersPanelProps> = ({
                       <div className="flex justify-between items-center text-text-muted text-[11px]">
                         <span className="flex items-center gap-1">
                           <AlertTriangle className="w-3 h-3 text-rose-400" aria-hidden="true" />
-                          Kegagalan Konsekutif:
+                          {t('perutean.kegagalanKonsekutif')}
                         </span>
                         <span className={`font-bold px-1.5 py-0.5 rounded ${isTrip ? 'bg-rose-500/20 text-rose-300' : 'text-text-primary'}`}>
                           {b.failure_count ?? 0}x
@@ -440,7 +445,7 @@ export const CircuitBreakersPanel: React.FC<CircuitBreakersPanelProps> = ({
                         <div className="flex justify-between items-center text-text-muted text-[11px]">
                           <span className="flex items-center gap-1">
                             <Radio className="w-3 h-3 text-amber-400" aria-hidden="true" />
-                            Jadwal Uji Probe:
+                            {t('perutean.jadwalUjiProbe')}
                           </span>
                           <span className="text-amber-300 font-semibold">
                             {new Date(b.next_probe_at).toLocaleTimeString(localeAktif(), {
@@ -451,7 +456,7 @@ export const CircuitBreakersPanel: React.FC<CircuitBreakersPanelProps> = ({
                             {sisaProbeDtk !== null && (
                               <span className="text-text-muted font-normal">
                                 {' '}
-                                ({sisaProbeDtk > 0 ? `${sisaProbeDtk} dtk lagi` : 'segera'})
+                                ({sisaProbeDtk > 0 ? t('perutean.detikLagi', { jumlah: sisaProbeDtk }) : t('perutean.segera')})
                               </span>
                             )}
                           </span>
@@ -460,20 +465,29 @@ export const CircuitBreakersPanel: React.FC<CircuitBreakersPanelProps> = ({
                       <div className="flex justify-between items-center text-text-muted text-[11px]">
                         <span className="flex items-center gap-1">
                           <ShieldCheck className="w-3 h-3 text-sky-400" aria-hidden="true" />
-                          Konfigurasi Efektif:
+                          {t('perutean.konfigurasiEfektif')}
                         </span>
                         <span className="text-text-primary font-semibold text-right">
                           {konf && !konfMeragukan
-                            ? `Ambang 50% (min ${konf.rule.failure_threshold} sampel) · jeda ${labelDurasiBuka(konf.rule.open_duration_ms)} · probe ${konf.rule.half_open_probes}x`
+                            ? t('perutean.ambangKonfigurasi', {
+                                sampel: konf.rule.failure_threshold,
+                                jeda: labelDurasiBuka(konf.rule.open_duration_ms),
+                                probe: konf.rule.half_open_probes,
+                              })
                             : rulesGagal || modelsGagal
-                              ? 'Belum terukur (daftar aturan/model gagal dimuat)'
-                              : 'Bawaan server'}
+                              ? t('perutean.belumTerukurAturanModel')
+                              : t('perutean.bawaanServer')}
                         </span>
                       </div>
                       {konf && !konfMeragukan && (
                         <div className="text-[11px] text-text-muted text-right">
-                          dari aturan &quot;{konf.rule.name}&quot;
-                          {konf.jumlahRuleLain > 0 && ` · +${konf.jumlahRuleLain} aturan lain juga mencakup`}
+                          {t('perutean.dariAturan', { nama: konf.rule.name })}
+                          {konf.jumlahRuleLain > 0 &&
+                            tJamak(
+                              'perutean.aturanLainMencakupSatu',
+                              'perutean.aturanLainMencakupLain',
+                              konf.jumlahRuleLain,
+                            )}
                         </div>
                       )}
                     </div>
@@ -488,11 +502,11 @@ export const CircuitBreakersPanel: React.FC<CircuitBreakersPanelProps> = ({
                         onClick={() => handleResetBreaker(b.provider_id, b.model || '')}
                         disabled={breakersError != null || sedangDireset}
                         aria-busy={sedangDireset}
-                        title={breakersError != null ? 'Status sirkuit sedang basi — segarkan dulu sebelum menyetel ulang' : undefined}
-                        aria-label={`Pulihkan sirkuit untuk penyedia ${providerName}`}
+                        title={breakersError != null ? t('perutean.sirkuitBasiJudul') : undefined}
+                        aria-label={t('perutean.pulihkanSirkuitAria', { nama: providerName })}
                       >
                         <RotateCcw className="w-3.5 h-3.5 mr-1.5 text-accent-text" aria-hidden="true" />
-                        Pulihkan Sirkuit Sekarang
+                        {t('perutean.pulihkanSirkuitSekarang')}
                       </Button>
                     </div>
                   )}

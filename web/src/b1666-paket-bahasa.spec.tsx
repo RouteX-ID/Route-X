@@ -1,3 +1,4 @@
+import { kamusId } from './lib/bahasa/kamus-id';
 // B-1666 + B-1669 — spec pengunci Paket Bahasa: teks terlihat memakai
 // padanan Bahasa Indonesia; kunci API internal ('1h', 'provider', dst)
 // TIDAK berubah. Perilaku lama dinyatakan tiada.
@@ -47,9 +48,7 @@ describe('B-1666: padanan Bahasa Indonesia', () => {
     expect(baca('components/settings/BackupTab.tsx')).toContain(
       "'Sistem siap dicadangkan'",
     );
-    expect(baca('pages/RoutingRules.tsx')).toContain(
-      'pantau pemutus sirkuit yang memutus rute',
-    );
+    expect(baca('pages/RoutingRules.tsx')).toContain('perutean.deskripsi'); expect(kamusId['perutean.deskripsi']).toContain('pantau pemutus sirkuit yang memutus rute');
     expect(baca('pages/AuditLogs.tsx')).toContain('>Agen Pengguna</dt>');
     expect(baca('components/layout/CommandPalette.tsx')).toContain(
       'Palet Perintah Route-X',

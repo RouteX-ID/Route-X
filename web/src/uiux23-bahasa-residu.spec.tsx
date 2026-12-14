@@ -125,7 +125,7 @@ describe('B-1143: "fallback" di ComboBuilder', () => {
   it('"preferensi fallback" hilang; "preferensi cadangan" tampil', () => {
     const src = baca('components/routing/ComboBuilder.tsx');
     expect(src).not.toContain('preferensi fallback');
-    expect(src).toContain('preferensi cadangan');
+    expect(src).toContain('perutean.catatanUrutan'); expect(kamusId['perutean.catatanUrutan']).toContain('preferensi cadangan');
   });
 });
 
@@ -133,7 +133,7 @@ describe('B-1144: "Rantai Fallback Model" di RuleCard', () => {
   it('label Inggris hilang; "Rantai Cadangan Model" tampil', () => {
     const src = baca('components/routing/RuleCard.tsx');
     expect(src).not.toContain('Rantai Fallback Model');
-    expect(src).toContain('Rantai Cadangan Model');
+    expect(src).toContain('perutean.rantaiCadangan'); expect(kamusId['perutean.rantaiCadangan']).toContain('Rantai Cadangan Model');
   });
 });
 
@@ -151,7 +151,7 @@ describe('B-1146: tab "cURL Snippet" di inspector permintaan', () => {
   it('label Inggris hilang; "Cuplikan cURL" tampil', () => {
     const src = baca('components/requests/RequestInspectorModal.tsx');
     expect(src).not.toContain('cURL Snippet');
-    expect(src).toContain('Cuplikan cURL');
+    expect(src).toContain('permintaan.cuplikanCurl'); expect(kamusId['permintaan.cuplikanCurl']).toContain('Cuplikan cURL');
   });
 });
 
@@ -259,7 +259,7 @@ describe('B-1161: parenthetical "(unlimited)" di keunggulan Cloudflare', () => {
   it('"(unlimited)" hilang; kalimat tanpa parenthetical tampil', () => {
     const src = baca('components/egress/CloudProvisionDrawer.tsx');
     expect(src).not.toContain('tanpa batas (unlimited)');
-    expect(src).toContain('Kuota gratis tanpa batas, fitur auto-caching prompt');
+    expect(src).toContain('egress.keunggulanCfIsi'); expect(kamusId['egress.keunggulanCfIsi']).toContain('Kuota gratis tanpa batas, fitur auto-caching prompt');
   });
 });
 
@@ -285,7 +285,7 @@ describe('B-1162: "request" di aria-label kartu permintaan ponsel', () => {
   it('"Buka detail request" hilang; "Buka detail permintaan" tampil', () => {
     const src = baca('components/requests/RequestCardMobile.tsx');
     expect(src).not.toContain('Buka detail request');
-    expect(src).toContain('Buka detail permintaan');
+    expect(src).toContain('permintaan.bukaDetailAria'); expect(kamusId['permintaan.bukaDetailAria']).toContain('Buka detail permintaan');
   });
 
   it('render: kartu bernama "Buka detail permintaan req-uji-1"', () => {
@@ -327,7 +327,7 @@ describe('B-1165: kosakata formulir (6 situs)', () => {
     // Hanya toast tampil yang diuji: dua kemunculan "field wajib" lain
     // adalah komentar kode (bukan teks tampil) dan dipertahankan.
     expect(src).not.toContain('Periksa kembali field wajib');
-    expect(src).toContain('Periksa kembali kolom wajib yang belum terisi.');
+    expect(src).toContain('egress.periksaKolomWajib'); expect(kamusId['egress.periksaKolomWajib']).toContain('Periksa kembali kolom wajib yang belum terisi.');
   });
 
   it('ProviderIcons: "ke input di bawah ini" → "ke kolom di bawah ini"', () => {
@@ -400,7 +400,7 @@ describe('B-1167: "toggle" di toast galat perubahan status aturan', () => {
   it('"Gagal toggle aturan" hilang; "Gagal mengubah status aturan" tampil', () => {
     const src = baca('pages/RoutingRules.tsx');
     expect(src).not.toContain('Gagal toggle aturan');
-    expect(src).toContain('Gagal mengubah status aturan');
+    expect(src).toContain('perutean.gagalUbahStatusAturan'); expect(kamusId['perutean.gagalUbahStatusAturan']).toContain('Gagal mengubah status aturan');
   });
 });
 
@@ -408,7 +408,7 @@ describe('B-1168: "mereset" di tooltip status sirkuit basi', () => {
   it('"sebelum mereset" hilang; "sebelum menyetel ulang" tampil', () => {
     const src = baca('components/routing/CircuitBreakersPanel.tsx');
     expect(src).not.toContain('sebelum mereset');
-    expect(src).toContain('sebelum menyetel ulang');
+    expect(src).toContain('perutean.sirkuitBasiJudul'); expect(kamusId['perutean.sirkuitBasiJudul']).toContain('sebelum menyetel ulang');
   });
 });
 

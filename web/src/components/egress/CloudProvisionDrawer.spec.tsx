@@ -264,3 +264,43 @@ describe('CloudProvisionDrawer — tablist penyedia relay (B-1876)', () => {
     expect(panelDeno).toHaveAttribute('aria-labelledby', 'cloud-tab-deno');
   });
 });
+
+// Blacksmith #168 ronde 2 temuan 6: kalimat instruksi sukses utuh
+// hasil render (bukan potongan sumber/kamus terpisah), dua bahasa.
+describe('CloudProvisionDrawer — instruksi langkah selanjutnya utuh (PR-I4)', () => {
+  const jalankanSukses = async () => {
+    vi.mocked(api.egress.provisionCloudflare).mockResolvedValue({
+      pool: { name: 'Pool Uji' } as EgressPool,
+      provider_type: 'cloudflare-ai-gateway',
+      target_url: 'https://gateway.contoh/v1',
+    });
+    renderDrawer();
+    fireEvent.change(fieldById('cf-account-id'), { target: { value: 'akun-123' } });
+    fireEvent.change(fieldById('cf-api-token'), { target: { value: 'token-123' } });
+    fireEvent.submit(formAktif());
+  };
+
+  it('Indonesia: kalimat lengkap dengan nama pool pada kolom Jalur Egress Keluar', async () => {
+    await jalankanSukses();
+    const judul = await screen.findByText('Langkah Selanjutnya:');
+    expect(judul.nextElementSibling).toHaveTextContent(
+      'Buka menu Penyedia, ubah penyedia yang Anda inginkan (misal OpenAI atau Anthropic), lalu pilih Pool Uji pada kolom Jalur Egress Keluar.',
+    );
+    vi.mocked(api.egress.provisionCloudflare).mockClear();
+  });
+
+  it('Inggris: Open Providers + Outbound Egress Route', async () => {
+    const { aturBahasaAktif } = await import('../../lib/bahasa/inti');
+    aturBahasaAktif('en');
+    try {
+      await jalankanSukses();
+      const judul = await screen.findByText('Next Steps:');
+      expect(judul.nextElementSibling).toHaveTextContent(
+        'Open Providers, edit the provider you want (for example OpenAI or Anthropic), then select Pool Uji in the Outbound Egress Route field.',
+      );
+    } finally {
+      aturBahasaAktif('id');
+      vi.mocked(api.egress.provisionCloudflare).mockClear();
+    }
+  });
+});

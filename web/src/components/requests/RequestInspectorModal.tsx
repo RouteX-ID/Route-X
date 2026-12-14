@@ -10,6 +10,9 @@ import { formatUSD } from '../../utils/money';
 import { labelStatusBiaya, labelModel } from '../../lib/labelStatus';
 import { formatTanggal, formatWaktu, formatDurasiMs } from '../../lib/formatWaktu';
 import { formatAngka, formatPersen } from '../../lib/formatToken';
+import { useBahasa } from '../../lib/bahasa/BahasaProvider';
+import { t as terjemah } from '../../lib/bahasa/inti';
+import type { KunciBahasa } from '../../lib/bahasa/kamus-id';
 import type { RequestLog, RequestEvent, RequestPayload } from '../../types';
 import {
   formatRawPayload,
@@ -56,23 +59,25 @@ const WATERFALL_COLOR = 'bg-accent';
 // pencatat. Kind di luar peta ini (warisan atau masa depan) dirender
 // apa adanya sebagai teks mentah — inspector tidak boleh crash atau
 // menyembunyikan kind yang belum dikenalnya.
-const LABEL_KIND_EVENT: Record<string, string> = {
-  attempt_started: 'Percobaan dimulai',
-  attempt_succeeded: 'Percobaan berhasil',
-  attempt_failed: 'Percobaan gagal',
-  retry_scheduled: 'Pengulangan dijadwalkan',
-  failover: 'Beralih provider (failover)',
-  circuit_open: 'Pemutus sirkuit terbuka',
-  rate_limited: 'Terkena batas laju',
-  budget_exceeded: 'Anggaran terlampaui',
-  content_blocked: 'Diblokir penyaring konten',
-  cache_hit: 'Terjawab dari cache',
-  finish_reason_unknown: 'Alasan selesai tidak dikenal',
-  attempt_skipped: 'Percobaan dilewati',
+// PR-I4: peta kind -> kunci kamus; kind tak dikenal tampil mentah.
+const LABEL_KIND_EVENT: Record<string, KunciBahasa> = {
+  attempt_started: 'permintaan.eventPercobaanDimulai',
+  attempt_succeeded: 'permintaan.eventPercobaanBerhasil',
+  attempt_failed: 'permintaan.eventPercobaanGagal',
+  retry_scheduled: 'permintaan.eventPengulangan',
+  failover: 'permintaan.eventFailover',
+  circuit_open: 'permintaan.eventSirkuitTerbuka',
+  rate_limited: 'permintaan.eventBatasLaju',
+  budget_exceeded: 'permintaan.eventAnggaran',
+  content_blocked: 'permintaan.eventKontenDiblokir',
+  cache_hit: 'permintaan.eventCache',
+  finish_reason_unknown: 'permintaan.eventAlasanSelesai',
+  attempt_skipped: 'permintaan.eventPercobaanDilewati',
 };
 
 function labelKindEvent(kind: string): string {
-  return LABEL_KIND_EVENT[kind] ?? kind;
+  const kunci = LABEL_KIND_EVENT[kind];
+  return kunci ? terjemah(kunci) : kind;
 }
 
 // B-1447: event penyela dan pembuka (attempt_started, retry_scheduled,
@@ -162,6 +167,7 @@ export const RequestInspectorModal: React.FC<RequestInspectorModalProps> = ({
   onRetry,
 }) => {
   const { toast } = useToast();
+  const { t } = useBahasa();
   const [isCurlCopied, setIsCurlCopied] = useState(false);
   const [activeInspectorTab, setActiveInspectorTab] = useState<'payload' | 'headers' | 'curl'>('payload');
   const curlTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -182,7 +188,7 @@ export const RequestInspectorModal: React.FC<RequestInspectorModalProps> = ({
     try {
       await copyTextToClipboard(curlCmd);
       setIsCurlCopied(true);
-      toast.success('Perintah cURL disalin.', 'Disalin');
+      toast.success(t('permintaan.curlDisalinToast'), t('permintaan.disalin'));
       if (curlTimerRef.current) clearTimeout(curlTimerRef.current);
       curlTimerRef.current = setTimeout(() => {
         curlTimerRef.current = null;
@@ -190,7 +196,7 @@ export const RequestInspectorModal: React.FC<RequestInspectorModalProps> = ({
       }, 2000);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
-      toast.error(`Gagal menyalin perintah cURL: ${msg}`);
+      toast.error(t('permintaan.gagalSalinCurl', { pesan: msg }));
     }
   };
 
@@ -230,7 +236,7 @@ export const RequestInspectorModal: React.FC<RequestInspectorModalProps> = ({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="Detail Permintaan & Linimasa Peristiwa"
+      title={t('permintaan.inspectorJudul')}
       maxWidth="2xl"
       sheetOnMobile
       footer={
@@ -239,8 +245,8 @@ export const RequestInspectorModal: React.FC<RequestInspectorModalProps> = ({
             size="sm"
             variant={isCurlCopied ? 'primary' : 'secondary'}
             onClick={handleCopyAsCurl}
-            title={isCurlCopied ? 'Tersalin!' : 'Salin sebagai perintah cURL'}
-            aria-label={isCurlCopied ? 'Tersalin' : 'Salin sebagai cURL'}
+            title={isCurlCopied ? t('permintaan.tersalinSeru') : t('permintaan.salinCurlJudul')}
+            aria-label={isCurlCopied ? t('permintaan.tersalin') : t('permintaan.salinCurlAria')}
             icon={
               isCurlCopied ? (
                 <Check className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
@@ -249,10 +255,10 @@ export const RequestInspectorModal: React.FC<RequestInspectorModalProps> = ({
               )
             }
           >
-            {isCurlCopied ? 'cURL Tersalin' : 'Salin cURL'}
+            {isCurlCopied ? t('permintaan.curlTersalin') : t('permintaan.salinCurl')}
           </Button>
           <Button variant="ghost" onClick={onClose}>
-            Tutup
+            {t('umum.tutup')}
           </Button>
         </div>
       }
@@ -263,7 +269,7 @@ export const RequestInspectorModal: React.FC<RequestInspectorModalProps> = ({
         {/* Quick Metrics Grid */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div className="py-1">
-            <span className="text-xs font-medium text-text-muted">Status HTTP</span>
+            <span className="text-xs font-medium text-text-muted">{t('permintaan.statusHttp')}</span>
             <div className="mt-1 flex items-center gap-1.5">
               {/* P-03: badge di bawah memuat angkanya; titik hanya
                   membawa kata kelas (PERINGATAN/OK/GALAT) — angka tidak lagi
@@ -278,7 +284,7 @@ export const RequestInspectorModal: React.FC<RequestInspectorModalProps> = ({
             </div>
           </div>
           <div className="py-1">
-            <span className="text-xs font-medium text-text-muted">Total Durasi</span>
+            <span className="text-xs font-medium text-text-muted">{t('permintaan.totalDurasi')}</span>
             <div className="mt-1 flex items-center gap-1.5">
               <span className="font-mono font-bold text-text-primary">{formatDurasiMs(request.duration_ms)}</span>
               <span className={`text-[11px] font-mono px-1.5 py-0.5 rounded-chip border ${latencyStyle.bg} ${latencyStyle.text} ${latencyStyle.border}`}>
@@ -287,7 +293,7 @@ export const RequestInspectorModal: React.FC<RequestInspectorModalProps> = ({
             </div>
           </div>
           <div className="py-1">
-            <span className="text-xs font-medium text-text-muted">Total Token</span>
+            <span className="text-xs font-medium text-text-muted">{t('umum.totalToken')}</span>
             <div className="mt-1 font-mono font-bold text-text-primary">
               {request.total_tokens != null ? `${formatAngka(request.total_tokens)} tok` : '-'}
             </div>
@@ -297,20 +303,20 @@ export const RequestInspectorModal: React.FC<RequestInspectorModalProps> = ({
                 untuk baris warisan). */}
             {request.usage_source === 'lantai' && (
               <div className="mt-0.5 text-[11px] font-mono text-text-muted">
-                Sumber: lantai — sebagian taksiran
+                {t('permintaan.sumberLantai')}
               </div>
             )}
             {request.usage_source === 'upstream' && (
               <div className="mt-0.5 text-[11px] font-mono text-text-muted">
-                Sumber: upstream
+                {t('permintaan.sumberUpstream')}
               </div>
             )}
           </div>
           <div className="py-1">
-            <span className="text-xs font-medium text-text-muted">Biaya USD</span>
+            <span className="text-xs font-medium text-text-muted">{t('permintaan.biayaUsd')}</span>
             <div className="mt-1 font-mono font-bold text-text-primary">
               {request.unpriced ? (
-                <span className="text-amber-400" title="Belum ada harga berlaku untuk pemetaan model ini">
+                <span className="text-amber-400" title={t('permintaan.belumAdaHargaJudul')}>
                   {labelStatusBiaya('UNPRICED')}
                 </span>
               ) : (
@@ -326,7 +332,7 @@ export const RequestInspectorModal: React.FC<RequestInspectorModalProps> = ({
             ada permukaan untuk membacanya utuh. break-all memastikan
             UUID tampil lengkap di lebar berapa pun. */}
         <div className="py-1">
-          <span className="text-xs font-medium text-text-muted">ID Permintaan</span>
+          <span className="text-xs font-medium text-text-muted">{t('permintaan.idPermintaan')}</span>
           <div className="mt-1 font-mono text-xs text-text-primary break-all">
             {request.request_id}
           </div>
@@ -339,7 +345,7 @@ export const RequestInspectorModal: React.FC<RequestInspectorModalProps> = ({
             adalah formatter terpusat yang sama dengan Log Audit,
             ditambah detik: "14 Nov 2026, 08.15.00". */}
         <div className="py-1">
-          <span className="text-xs font-medium text-text-muted">Waktu</span>
+          <span className="text-xs font-medium text-text-muted">{t('permintaan.waktu')}</span>
           <div className="mt-1 font-mono text-xs text-text-primary">
             {formatTanggal(request.created_at)}, {formatWaktu(request.created_at)}
           </div>
@@ -352,13 +358,13 @@ export const RequestInspectorModal: React.FC<RequestInspectorModalProps> = ({
             untuk membacanya utuh (pola baris detail B-963). */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="py-1">
-            <span className="text-xs font-medium text-text-muted">Model</span>
+            <span className="text-xs font-medium text-text-muted">{t('permintaan.model')}</span>
             <div className="mt-1 font-mono text-xs text-text-primary break-all">
               {labelModel(request.requested_model || request.model_id)}
             </div>
           </div>
           <div className="py-1">
-            <span className="text-xs font-medium text-text-muted">Penyedia</span>
+            <span className="text-xs font-medium text-text-muted">{t('permintaan.penyedia')}</span>
             <div className="mt-1 font-mono text-xs text-text-primary break-all">
               {request.provider_name || request.provider_id || '-'}
             </div>
@@ -370,7 +376,7 @@ export const RequestInspectorModal: React.FC<RequestInspectorModalProps> = ({
           <div className="flex items-center justify-between text-xs">
             <span className="font-semibold text-text-secondary flex items-center gap-1.5">
               <Layers className="w-3.5 h-3.5 text-accent-text" aria-hidden="true" />
-              <span>Jejak Latensi Inferensi</span>
+              <span>{t('permintaan.jejakLatensi')}</span>
             </span>
             <span className="font-mono text-text-primary font-bold">{formatDurasiMs(request.duration_ms)}</span>
           </div>
@@ -386,7 +392,7 @@ export const RequestInspectorModal: React.FC<RequestInspectorModalProps> = ({
                   <div
                     key={idx}
                     style={{ width: `${pct}%`, minWidth: pct > 0 ? 2 : 0 }}
-                    title={`${ev.provider_id || ev.kind}: ${teksLatensiEvent(ev.latency_ms)} (${formatPersen(pct, 1)} dari total durasi)`}
+                    title={t('permintaan.segmenLatensiJudul', { sumber: ev.provider_id || ev.kind, latensi: teksLatensiEvent(ev.latency_ms), persen: formatPersen(pct, 1) })}
                     className={`${WATERFALL_COLOR} hover:opacity-80 transition-all border-r border-black/30 first:rounded-l-full last:rounded-r-full`}
                   />
                 );
@@ -395,7 +401,7 @@ export const RequestInspectorModal: React.FC<RequestInspectorModalProps> = ({
               <div
                 style={{ width: '100%' }}
                 className="bg-accent rounded-full"
-                title={`Total durasi: ${formatDurasiMs(request.duration_ms)}`}
+                title={t('permintaan.totalDurasiNilai', { durasi: formatDurasiMs(request.duration_ms) })}
               />
             )}
           </div>
@@ -416,7 +422,7 @@ export const RequestInspectorModal: React.FC<RequestInspectorModalProps> = ({
                 {/* Tanpa rincian event, batang ini adalah total durasi
                     request — bukan "upstream roundtrip": latensi upstream
                     murni tidak tersedia di baris daftar (audit3 V-FJ-06). */}
-                Total durasi: {formatDurasiMs(request.duration_ms)}
+                {t('permintaan.totalDurasiNilai', { durasi: formatDurasiMs(request.duration_ms) })}
               </span>
             )}
           </div>
@@ -425,7 +431,7 @@ export const RequestInspectorModal: React.FC<RequestInspectorModalProps> = ({
         {/* Error Message if any */}
         {request.error_message && (
           <div className="p-4 rounded-inner bg-status-error/10 border border-status-error/20 text-status-error text-xs">
-            <div className="font-semibold mb-1">Pesan Kesalahan:</div>
+            <div className="font-semibold mb-1">{t('permintaan.pesanKesalahan')}</div>
             <div className="font-mono">{request.error_message}</div>
           </div>
         )}
@@ -435,20 +441,20 @@ export const RequestInspectorModal: React.FC<RequestInspectorModalProps> = ({
           {/* B-865: judul seksi di dalam Modal (judul dialog h2) = h3. */}
           <h3 className="text-xs font-semibold text-text-secondary mb-3 flex items-center gap-1.5">
             <Network className="w-3.5 h-3.5 text-accent-text" aria-hidden="true" />
-            <span>Linimasa Peristiwa (Failover &amp; Percobaan)</span>
+            <span>{t('permintaan.linimasa')}</span>
           </h3>
           <div className="space-y-2">
             {memuat ? (
               // B-612: fetch dalam penerbangan — belum ada data
               // terukur, jadi klaim kosong/gagal belum boleh tampil.
-              <p className="text-xs text-text-muted">Memuat…</p>
+              <p className="text-xs text-text-muted">{t('permintaan.memuat')}</p>
             ) : events.length === 0 ? (
               eventsGagal ? (
                 <p className="text-xs text-text-muted">
-                  Riwayat event belum dapat dimuat.
+                  {t('permintaan.riwayatEventGagal')}
                 </p>
               ) : (
-                <p className="text-xs text-text-muted">Tidak ada rekaman event sekunder.</p>
+                <p className="text-xs text-text-muted">{t('permintaan.tidakAdaEvent')}</p>
               )
             ) : (
               events.map((ev, idx) => (
@@ -478,7 +484,7 @@ export const RequestInspectorModal: React.FC<RequestInspectorModalProps> = ({
             timbal-balik (inspector-tab-* ↔ inspector-panel-*). */}
         <div className="pt-2 border-t border-border/60">
           <div className="flex items-center justify-between mb-3">
-            <div className="flex items-center gap-1 bg-bg-surface-2 p-1 rounded-inner border border-border" role="tablist" aria-label="Tab konten pemeriksa">
+            <div className="flex items-center gap-1 bg-bg-surface-2 p-1 rounded-inner border border-border" role="tablist" aria-label={t('permintaan.tabKontenAria')}>
               <button
                 type="button"
                 role="tab"
@@ -525,7 +531,7 @@ export const RequestInspectorModal: React.FC<RequestInspectorModalProps> = ({
                 }`}
               >
                 <Terminal className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Cuplikan cURL</span>
+                <span>{t('permintaan.cuplikanCurl')}</span>
               </button>
             </div>
           </div>
@@ -536,41 +542,35 @@ export const RequestInspectorModal: React.FC<RequestInspectorModalProps> = ({
           {activeInspectorTab === 'headers' && (
             <div role="tabpanel" id="inspector-panel-headers" aria-labelledby="inspector-tab-headers" className="space-y-4 text-xs">
               {memuat ? (
-                <p className="text-xs text-text-muted">Memuat…</p>
+                <p className="text-xs text-text-muted">{t('permintaan.memuat')}</p>
               ) : !reqHeadersAda && !resHeadersAda ? (
                 <div className="flex items-start gap-2.5 p-4 rounded-inner bg-bg-surface-2/40 border border-border text-xs text-text-secondary">
                   <Info className="w-4 h-4 text-text-muted shrink-0 mt-px" aria-hidden="true" />
-                  <p>
-                    Header tidak disimpan untuk permintaan ini. Header
-                    permintaan dan respons tersimpan bersama payload —
-                    header kredensial selalu disaring sebelum disimpan —
-                    jadi tanpa payload tersimpan tidak ada header yang
-                    dapat ditampilkan.
-                  </p>
+                  <p>{t('permintaan.headerTidakDisimpan')}</p>
                 </div>
               ) : (
                 <>
                   <div>
-                    <span className="text-text-muted font-semibold block mb-1.5">Header Permintaan:</span>
+                    <span className="text-text-muted font-semibold block mb-1.5">{t('permintaan.headerPermintaan')}</span>
                     {reqHeadersAda ? (
                       <pre className="p-4 bg-bg-surface-1 rounded-inner border border-border/80 font-mono text-[11px] overflow-x-auto max-h-48 whitespace-pre-wrap text-text-primary">
                         {reqHeadersFormatted}
                       </pre>
                     ) : (
                       <p className="text-xs text-text-muted">
-                        Header permintaan tidak disimpan untuk permintaan ini.
+                        {t('permintaan.headerPermintaanTidakDisimpan')}
                       </p>
                     )}
                   </div>
                   <div>
-                    <span className="text-text-muted font-semibold block mb-1.5">Header Respons:</span>
+                    <span className="text-text-muted font-semibold block mb-1.5">{t('permintaan.headerRespons')}</span>
                     {resHeadersAda ? (
                       <pre className="p-4 bg-bg-surface-1 rounded-inner border border-border/80 font-mono text-[11px] overflow-x-auto max-h-48 whitespace-pre-wrap text-text-primary">
                         {resHeadersFormatted}
                       </pre>
                     ) : (
                       <p className="text-xs text-text-muted">
-                        Header respons tidak disimpan untuk permintaan ini.
+                        {t('permintaan.headerResponsTidakDisimpan')}
                       </p>
                     )}
                   </div>
@@ -583,14 +583,14 @@ export const RequestInspectorModal: React.FC<RequestInspectorModalProps> = ({
           {activeInspectorTab === 'curl' && (
             <div role="tabpanel" id="inspector-panel-curl" aria-labelledby="inspector-tab-curl" className="space-y-2 text-xs">
               <div className="flex items-center justify-between">
-                <span className="text-text-muted font-semibold">Perintah cURL:</span>
+                <span className="text-text-muted font-semibold">{t('permintaan.perintahCurl')}</span>
                 <Button
                   size="sm"
                   variant="secondary"
                   onClick={handleCopyAsCurl}
                   icon={isCurlCopied ? <Check className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" /> : <Copy className="w-3.5 h-3.5" aria-hidden="true" />}
                 >
-                  {isCurlCopied ? 'cURL Tersalin' : 'Salin cURL'}
+                  {isCurlCopied ? t('permintaan.curlTersalin') : t('permintaan.salinCurl')}
                 </Button>
               </div>
               <pre className="p-4 bg-bg-surface-1 rounded-inner border border-border/80 font-mono text-[11px] overflow-x-auto max-h-56 whitespace-pre-wrap text-emerald-300">
@@ -603,27 +603,27 @@ export const RequestInspectorModal: React.FC<RequestInspectorModalProps> = ({
           <div role="tabpanel" id="inspector-panel-payload" aria-labelledby="inspector-tab-payload" className={activeInspectorTab === 'payload' ? 'block' : 'hidden'}>
             {/* B-865: judul seksi di dalam Modal (judul dialog h2) = h3. */}
             <h3 className="text-xs font-semibold text-text-secondary mb-2">
-              Muatan Permintaan &amp; Respons
+              {t('permintaan.muatanJudul')}
             </h3>
             {memuat ? (
               // B-612: fetch dalam penerbangan — payload belum
               // terukur, jadi klaim "tidak disimpan" belum boleh tampil.
-              <p className="text-xs text-text-muted">Memuat…</p>
+              <p className="text-xs text-text-muted">{t('permintaan.memuat')}</p>
             ) : payload ? (
               <div className="space-y-3 text-xs">
                 {payload.truncated && (
                   <div className="text-[11px] text-amber-500">
-                    Payload terpotong saat perekaman ({payload.size_bytes ?? 0} byte).
+                    {t('permintaan.payloadTerpotong', { ukuran: payload.size_bytes ?? 0 })}
                   </div>
                 )}
                 <div>
-                  <span className="text-text-muted block mb-1 font-medium">Body Permintaan:</span>
+                  <span className="text-text-muted block mb-1 font-medium">{t('permintaan.bodyPermintaan')}</span>
                   <pre className="p-4 bg-bg-surface-1 rounded-inner border border-border/80 font-mono text-[11px] overflow-x-auto max-h-48 whitespace-pre-wrap text-text-primary">
                     {highlightJson(requestFormatted)}
                   </pre>
                 </div>
                 <div>
-                  <span className="text-text-muted block mb-1 font-medium">Body Respons:</span>
+                  <span className="text-text-muted block mb-1 font-medium">{t('permintaan.bodyRespons')}</span>
                   <pre className="p-4 bg-bg-surface-1 rounded-inner border border-border/80 font-mono text-[11px] overflow-x-auto max-h-48 whitespace-pre-wrap text-text-primary">
                     {highlightJson(responseFormatted)}
                   </pre>
@@ -640,19 +640,11 @@ export const RequestInspectorModal: React.FC<RequestInspectorModalProps> = ({
               // diluruskan Putaran #57.)
               <div className="flex items-start gap-2.5 p-4 rounded-inner bg-bg-surface-2/40 border border-border text-xs text-text-secondary">
                 <Info className="w-4 h-4 text-text-muted shrink-0 mt-px" aria-hidden="true" />
-                <p>
-                  Payload permintaan tidak disimpan untuk permintaan ini. Body
-                  permintaan dan respons direkam untuk permintaan yang
-                  body-nya dibaca gateway; payload permintaan ini tidak ada
-                  — kemungkinan permintaan ditolak sebelum body dibaca
-                  (kunci tidak sah, batas laju, atau body tidak sah),
-                  atau payload-nya sudah terhapus oleh retensi yang masa
-                  simpannya lebih pendek daripada log permintaan.
-                </p>
+                <p>{t('permintaan.payloadTidakDisimpan')}</p>
               </div>
             ) : (
               <p className="text-xs text-text-muted italic">
-                Payload tidak tersedia untuk permintaan ini.
+                {t('permintaan.payloadTidakTersedia')}
               </p>
             )}
           </div>

@@ -7,6 +7,7 @@ import { RuleCard } from './components/routing/RuleCard';
 import { getRuleMode } from './components/routing/types';
 import { ToastProvider } from './context/ToastContext';
 import type { AuditLogEntry, Model, Provider, RoutingRule } from './types';
+import { kamusId } from './lib/bahasa/kamus-id';
 
 // Putaran Bersih UI/UX #20 — Semantik residu (B-1073, B-1083):
 // spec pengunci ditulis MERAH-DULU di atas basis 31899c16.
@@ -163,9 +164,9 @@ describe('B-1083: badge mode RuleCard berbahasa Indonesia (B-1057)', () => {
     expect(src).not.toContain("'MODEL ONLY'");
     expect(src).not.toContain("'COMBO PIPELINE'");
     expect(src).not.toContain("'ROUTING'");
-    expect(src).toContain("'Model Saja'");
-    expect(src).toContain("'Failover & Kaskade Combo'");
-    expect(src).toContain("'Perutean Cerdas'");
+    expect(src).toContain('perutean.modeModelSaja'); expect(kamusId['perutean.modeModelSaja']).toContain('Model Saja');
+    expect(src).toContain('perutean.modeCombo'); expect(kamusId['perutean.modeCombo']).toContain('Failover & Kaskade Combo');
+    expect(src).toContain('perutean.modePeruteanCerdas'); expect(kamusId['perutean.modePeruteanCerdas']).toContain('Perutean Cerdas');
   });
 
   it('getRuleMode: model_only → "Model Saja"', () => {

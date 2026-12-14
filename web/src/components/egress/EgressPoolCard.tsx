@@ -4,6 +4,7 @@ import { Badge } from '../common/Badge';
 import { Button } from '../common/Button';
 import { labelStatusEgress } from '../../lib/labelStatus';
 import type { EgressPool } from '../../types';
+import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 
 export interface EgressPoolCardProps {
   pool: EgressPool;
@@ -36,6 +37,7 @@ export const EgressPoolCard: React.FC<EgressPoolCardProps> = ({
   aksiTerkunci = false,
   isDeleting = false,
 }) => {
+  const { t } = useBahasa();
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
       {/* Q-06 (sisa P-12): blok nama TIDAK lagi flex-1 — ruang
@@ -50,12 +52,12 @@ export const EgressPoolCard: React.FC<EgressPoolCardProps> = ({
         <div className="min-w-0">
           <h3
             className="text-sm font-bold text-text-primary truncate"
-            title={pool.name || 'tanpa nama'}
+            title={pool.name || t('egress.tanpaNama')}
           >
-            {pool.name || 'tanpa nama'}
+            {pool.name || t('egress.tanpaNama')}
           </h3>
           <span className="text-[11px] text-text-muted font-mono uppercase">
-            {(pool.kind || 'PROKSI')} • {pool.region || 'Global'}
+            {(pool.kind || t('egress.proksiJenis'))} • {pool.region || 'Global'}
           </span>
           {pool.description ? (
             <p className="text-[11px] text-text-secondary truncate" title={pool.description}>
@@ -85,25 +87,24 @@ export const EgressPoolCard: React.FC<EgressPoolCardProps> = ({
                 LatencyMS nil saat adapter gagal disiapkan), jadi 0
                 adalah latensi terukur dan tampil "(0 ms)". */}
             <span>
-              Terhubung
               {pool.last_latency_ms != null
-                ? ` (${pool.last_latency_ms} ms)`
-                : ''}
+                ? t('egress.terhubungLatensi', { latensi: pool.last_latency_ms })
+                : t('egress.terhubung')}
             </span>
           </span>
         ) : pool.last_health_status === 'unhealthy' ? (
           <span className="inline-flex items-center gap-1.5 font-medium text-rose-400 select-none shrink-0">
             <span className="w-1.5 h-1.5 rounded-full bg-rose-400 shrink-0" />
-            <span>Tidak Terhubung</span>
+            <span>{t('egress.tidakTerhubung')}</span>
           </span>
         ) : (
           <span className="inline-flex items-center gap-1.5 text-text-muted select-none shrink-0">
             <span className="w-1.5 h-1.5 rounded-full bg-text-muted shrink-0" />
-            <span>Belum Diuji</span>
+            <span>{t('egress.belumDiuji')}</span>
           </span>
         )}
         <span className="text-accent-text truncate flex-1 min-w-0" title={pool.masked_hint || undefined}>
-          {pool.masked_hint || '[Terenkripsi]'}
+          {pool.masked_hint || t('egress.terenkripsi')}
         </span>
       </div>
 
@@ -116,7 +117,7 @@ export const EgressPoolCard: React.FC<EgressPoolCardProps> = ({
           icon={<Play className="w-3.5 h-3.5 text-emerald-400" />}
           className="text-xs"
         >
-          Uji Ping
+          {t('egress.ujiPing')}
         </Button>
         <Button
           variant="secondary"
@@ -126,7 +127,7 @@ export const EgressPoolCard: React.FC<EgressPoolCardProps> = ({
           icon={<Edit2 className="w-3.5 h-3.5" />}
           className="text-xs"
         >
-          Ubah
+          {t('egress.ubah')}
         </Button>
         <Button
           variant="danger"
@@ -137,7 +138,7 @@ export const EgressPoolCard: React.FC<EgressPoolCardProps> = ({
           icon={<Trash2 className="w-3.5 h-3.5" />}
           className="text-xs"
         >
-          Hapus
+          {t('egress.hapus')}
         </Button>
       </div>
     </div>

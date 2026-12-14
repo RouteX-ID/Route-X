@@ -1,3 +1,4 @@
+import { kamusId } from './bahasa/kamus-id';
 import { describe, it, expect } from 'vitest';
 import {
   parsePipeline,
@@ -227,10 +228,11 @@ describe('pipelineKosong dan LABEL_STRATEGI', () => {
       'round_robin',
       'weighted',
     ]);
-    expect(LABEL_STRATEGI.priority.label).toBe('Prioritas');
+    expect(LABEL_STRATEGI.priority.label).toBe('perutean.strategiPrioritas');
+    expect(kamusId[LABEL_STRATEGI.priority.label]).toBe('Prioritas');
     // B-961: padanan Indonesia strategi berbobot tinggal di peta kanonis ini.
-    expect(LABEL_STRATEGI.weighted.label).toBe('Probabilistik Berbobot');
-    expect(LABEL_STRATEGI.lowest_latency.label).toBe('Latensi Terendah');
-    expect(LABEL_STRATEGI.lowest_cost.label).toBe('Biaya Terendah');
+    expect(kamusId[LABEL_STRATEGI.weighted.label]).toBe('Probabilistik Berbobot');
+    expect(kamusId[LABEL_STRATEGI.lowest_latency.label]).toBe('Latensi Terendah');
+    expect(kamusId[LABEL_STRATEGI.lowest_cost.label]).toBe('Biaya Terendah');
   });
 });

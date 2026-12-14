@@ -1,4 +1,5 @@
 import React from 'react';
+import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 
 export interface RequestTableSkeletonProps {
   mobileCount?: number;
@@ -9,6 +10,7 @@ export const RequestTableSkeleton: React.FC<RequestTableSkeletonProps> = ({
   mobileCount = 5,
   desktopCount = 6,
 }) => {
+  const { t } = useBahasa();
   return (
     <div className="p-4 sm:p-0">
       {/* Mobile skeleton */}
@@ -33,12 +35,12 @@ export const RequestTableSkeleton: React.FC<RequestTableSkeletonProps> = ({
         <table className="w-full text-left text-xs">
           <thead>
             <tr className="border-b border-border text-text-muted font-medium text-xs bg-bg-surface-2/40">
-              <th className="py-3 px-4 font-semibold">Status &amp; ID Permintaan</th>
-              <th className="py-3 px-4 font-semibold">Model &amp; Penyedia</th>
-              <th className="py-3 px-4 font-semibold">Token &amp; Biaya</th>
-              <th className="py-3 px-4 font-semibold">Durasi &amp; TTFT</th>
-              <th className="py-3 px-4 font-semibold">Waktu &amp; Klien</th>
-              <th className="py-3 px-4 text-right">Aksi</th>
+              <th className="py-3 px-4 font-semibold">{t('permintaan.kolomStatusId')}</th>
+              <th className="py-3 px-4 font-semibold">{t('permintaan.kolomModelPenyedia')}</th>
+              <th className="py-3 px-4 font-semibold">{t('permintaan.kolomTokenBiaya')}</th>
+              <th className="py-3 px-4 font-semibold">{t('permintaan.kolomDurasiTtft')}</th>
+              <th className="py-3 px-4 font-semibold">{t('permintaan.kolomWaktuKlien')}</th>
+              <th className="py-3 px-4 text-right">{t('permintaan.kolomAksi')}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border/60">

@@ -200,7 +200,7 @@ describe('B-1121: parenthetical "(Open)"/"(Half-Open)" dihapus dari lencana brea
     const src = baca('components/routing/CircuitBreakersPanel.tsx');
     expect(src).not.toContain('(Open)');
     expect(src).not.toContain('(Half-Open)');
-    expect(src).toContain("{isTrip ? 'Terisolasi' : isHalf ? 'Uji Coba' : 'Normal'}");
+    expect(src).toContain("{isTrip ? t('perutean.terisolasi') : isHalf ? t('perutean.ujiCoba') : t('perutean.normal')}"); expect(kamusId['perutean.terisolasi']).toContain('Terisolasi'); expect(kamusId['perutean.ujiCoba']).toContain('Uji Coba'); expect(kamusId['perutean.normal']).toContain('Normal');
   });
 
   it('render: kartu open menampilkan "Terisolasi" tanpa "(Open)"', () => {

@@ -19,12 +19,15 @@ import {
   CloudProvisionDrawer,
   type EgressProbeFeedbackData,
 } from '../components/egress';
+import { useBahasa } from '../lib/bahasa/BahasaProvider';
+import { getErrorMessage } from '../utils/error';
 
 export const Egress: React.FC = () => {
   const { toast, confirmModal } = useToast();
+  const { t } = useBahasa();
   const [pools, setPools] = useState<EgressPool[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<{ galat: unknown } | null>(null);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [isProvisionOpen, setIsProvisionOpen] = useState(false);
   const [editingPool, setEditingPool] = useState<EgressPool | null>(null);
@@ -45,7 +48,7 @@ export const Egress: React.FC = () => {
       setPools(res.items || []);
       setLoadError(null);
     } catch (err: unknown) {
-      setLoadError(err instanceof Error ? err.message : String(err));
+      setLoadError({ galat: err });
     } finally {
       setIsLoading(false);
     }
@@ -94,24 +97,24 @@ export const Egress: React.FC = () => {
     setDeletingPoolId(id);
     try {
       const ok = await confirmModal({
-        title: 'Hapus Pool Egress?',
-        message: `Hapus pool egress "${name}"? Penyedia upstream terkait akan beralih ke koneksi langsung secara otomatis.`,
-        confirmText: 'Ya, Hapus',
-        cancelText: 'Batal',
+        title: t('egress.hapusPoolJudul'),
+        message: t('egress.hapusPoolPesan', { nama: name }),
+        confirmText: t('egress.yaHapus'),
+        cancelText: t('umum.batal'),
         danger: true,
       });
       if (!ok) return;
 
       await api.egress.delete(id);
-      toast.success(`Pool egress "${name}" berhasil dihapus.`, 'Egress Dihapus');
+      toast.success(t('egress.poolDihapusPesan', { nama: name }), t('egress.egressDihapusJudul'));
       // FE-12: hasil ping milik pool yang baru dihapus tidak boleh
       // tertinggal tampil.
       if (probeFeedback?.poolId === id) setProbeFeedback(null);
       segarkanKueriEgress(true);
       void loadPools();
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : String(err);
-      toast.error('Gagal menghapus pool egress: ' + message);
+      const message = getErrorMessage(err);
+      toast.error(t('egress.gagalHapusPool', { pesan: message }));
     } finally {
       deletingPoolIdRef.current = null;
       setDeletingPoolId(null);
@@ -139,14 +142,14 @@ export const Egress: React.FC = () => {
         // Redam banner error in-page; pusatkan notifikasi kegagalan secara tunggal ke Toast
         setProbeFeedback(null);
         const errorDetail =
-          res.message || res.error || 'Proksi tidak merespons atau rute koneksi terputus.';
-        toast.error(errorDetail, 'Uji Egress Gagal', { dedupeKey: `probe-${id}` });
+          res.message || res.error || t('egress.proksiTidakMerespons');
+        toast.error(errorDetail, t('egress.ujiEgressGagal'), { dedupeKey: `probe-${id}` });
       }
       void loadPools();
     } catch (err: unknown) {
       setProbeFeedback(null);
-      const message = err instanceof Error ? err.message : String(err);
-      toast.error('Uji koneksi egress gagal: ' + message, 'Uji Egress Gagal', { dedupeKey: `probe-${id}` });
+      const message = getErrorMessage(err);
+      toast.error(t('egress.ujiKoneksiGagal', { pesan: message }), t('egress.ujiEgressGagal'), { dedupeKey: `probe-${id}` });
     } finally {
       setTestingId(null);
     }
@@ -156,7 +159,7 @@ export const Egress: React.FC = () => {
     <div className="space-y-6">
       {/* Header Halaman */}
       <PageHeader
-        description="Kelola pool proksi keluar untuk koneksi gateway ke penyedia, termasuk penyediaan relay dan uji koneksi."
+        description={t('egress.deskripsi')}
         actions={
           <div className="flex items-center gap-2">
             {/* B-852: tombol ikon-saja wajib bernama aksesibel (aria-label
@@ -166,8 +169,8 @@ export const Egress: React.FC = () => {
               size="sm"
               onClick={() => void loadPools()}
               isLoading={isLoading}
-              aria-label="Muat ulang daftar pool egress" className="min-w-[44px] sm:min-w-0"
-              title="Muat ulang daftar pool egress"
+              aria-label={t('egress.muatUlangAria')} className="min-w-[44px] sm:min-w-0"
+              title={t('egress.muatUlangAria')}
             >
               <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
             </Button>
@@ -178,7 +181,7 @@ export const Egress: React.FC = () => {
               icon={<Zap className="w-3.5 h-3.5 text-accent-text" />}
               className="border-accent/40 hover:border-accent"
             >
-              Sebarkan Otomatis Relay Proksi Cloud
+              {t('egress.sebarkanOtomatis')}
             </Button>
             {/* B-1673 (pola B-1665): CTA primer header disembunyikan
                 pada keadaan kosong yang sudah termuat — EmptyState
@@ -192,14 +195,14 @@ export const Egress: React.FC = () => {
                 onClick={() => setIsCreateOpen(true)}
                 icon={<Plus className="w-4 h-4" />}
               >
-                Tambah Pool
+                {t('egress.tambahPool')}
               </Button>
             )}
           </div>
         }
       />
 
-      {loadError && <QueryError message={loadError} onRetry={() => void loadPools()} />}
+      {loadError && <QueryError message={getErrorMessage(loadError.galat)} onRetry={() => void loadPools()} />}
 
       {/* B-668: penanda "data terakhir" persisten standar B-650 —
           QueryError di atas persisten tetapi tidak menyatakan
@@ -231,16 +234,16 @@ export const Egress: React.FC = () => {
         // membawa rincian + coba lagi; di sini cukup teks netral
         // tanpa CTA buat-baru yang menyiratkan kekosongan.
         <Card bodyClassName="p-3 sm:p-5 text-center">
-          <h3 className="text-base font-bold text-text-primary">Pool Egress Belum Dapat Dimuat</h3>
+          <h3 className="text-base font-bold text-text-primary">{t('egress.belumDapatDimuat')}</h3>
           <p className="text-xs text-text-secondary mt-1 max-w-md mx-auto">
-            Daftar pool belum terukur karena muatan gagal. Gunakan tombol coba lagi di pesan galat di atas.
+            {t('egress.belumTerukur')}
           </p>
         </Card>
       ) : pools.length === 0 ? (
         <EmptyState
           icon={<Network className="w-5 h-5" />}
-          title="Belum Ada Pool Proksi Egress"
-          description="Tambahkan proksi keluar (seperti BrightData, Smartproxy, atau VPS) untuk menyembunyikan IP gateway atau melewati pemblokiran wilayah AI."
+          title={t('egress.belumAdaPool')}
+          description={t('egress.tambahProksiDeskripsi')}
           action={
             <Button
               variant="primary"
@@ -248,7 +251,7 @@ export const Egress: React.FC = () => {
               onClick={() => setIsCreateOpen(true)}
               icon={<Plus className="w-4 h-4" />}
             >
-              Tambah Pool Egress Sekarang
+              {t('egress.tambahPoolSekarang')}
             </Button>
           }
         />

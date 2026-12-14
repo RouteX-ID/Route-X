@@ -388,3 +388,137 @@ describe('EditRuleDrawer — galat inline terhubung field (B-926)', () => {
     expect(document.getElementById(terhubung as string)?.textContent).toMatch(/model/i);
   });
 });
+
+// Blacksmith #168 ronde 2 temuan 1: deskripsi otomatis tidak boleh
+// menunjukkan target lama sesudah model/penyedia diganti; aturan
+// dua penyedia dikenali drawer sama seperti kartu.
+describe('EditRuleDrawer — deskripsi otomatis mengikuti target baru (PR-I4)', () => {
+  beforeEach(() => {
+    payloadStore.update = null;
+  });
+
+  it('ganti penyedia tanpa menyunting deskripsi → deskripsi dibangun ulang', async () => {
+    const model: Model = {
+      ...MODEL,
+      providers: [
+        ...(MODEL.providers ?? []),
+        {
+          provider_id: 'prov-b',
+          provider_name: 'Provider B',
+          display_name: 'Provider B',
+          upstream_model_name: 'gpt-uji-b',
+        },
+      ],
+    };
+    const rule: RoutingRule = {
+      ...RULE,
+      description: '[model_only] Terusan 1:1 langsung ke model gpt-uji via provider-a',
+    };
+    render(
+      <EditRuleDrawer
+        isOpen={true}
+        onClose={vi.fn()}
+        rule={rule}
+        models={[model]}
+        providers={PROVIDERS}
+        onSuccess={vi.fn()}
+      />,
+    );
+    await screen.findByDisplayValue('aturan-multi');
+    fireEvent.click(screen.getByRole('button', { name: /target penyedia/i }));
+    fireEvent.click(await screen.findByRole('option', { name: /Provider B/ }));
+    fireEvent.click(screen.getByRole('button', { name: /simpan perubahan/i }));
+    await waitFor(() => {
+      expect(payloadStore.update).not.toBeNull();
+    });
+    expect(payloadStore.update).toMatchObject({
+      description: '[model_only] Terusan 1:1 langsung ke model gpt-uji via provider-b',
+      provider_ids: ['prov-b'],
+    });
+  });
+});
+
+// Blacksmith #168 ronde 3: deskripsi otomatis tanpa via tidak
+// menempelkan penyedia pertama; konversi ke Combo tidak
+// mempertahankan deskripsi 1:1 lama.
+describe('EditRuleDrawer — deskripsi otomatis ronde 3 (PR-I4)', () => {
+  beforeEach(() => {
+    payloadStore.update = null;
+  });
+
+  it.each([
+    ['prov-a', 'prov-b'],
+    ['prov-b', 'prov-a'],
+  ])(
+    'ubah nama saja, urutan penyedia %s/%s: deskripsi tetap tanpa via, ikatan utuh',
+    async (pertama, kedua) => {
+      const rule: RoutingRule = {
+        ...RULE,
+        description: '[model_only] Terusan 1:1 langsung ke model gpt-uji',
+        providers: [
+          { provider_id: pertama, position: 0, weight: 5 },
+          { provider_id: kedua, position: 1, weight: 7 },
+        ],
+      };
+      render(
+        <EditRuleDrawer
+          isOpen={true}
+          onClose={vi.fn()}
+          rule={rule}
+          models={[MODEL]}
+          providers={PROVIDERS}
+          onSuccess={vi.fn()}
+        />,
+      );
+      const nama = await screen.findByDisplayValue('aturan-multi');
+      fireEvent.change(nama, { target: { value: 'aturan-multi-baru' } });
+      fireEvent.click(screen.getByRole('button', { name: /simpan perubahan/i }));
+      await waitFor(() => {
+        expect(payloadStore.update).not.toBeNull();
+      });
+      expect(payloadStore.update).toMatchObject({
+        description: '[model_only] Terusan 1:1 langsung ke model gpt-uji',
+        provider_ids: [pertama, kedua],
+      });
+    },
+  );
+
+  it('konversi Model Saja otomatis ke Combo: deskripsi combo baru, provider_ids kosong', async () => {
+    const modelLain: Model = {
+      ...MODEL,
+      id: 'm-2',
+      model_id: 'gpt-lain',
+      display_name: 'GPT Lain',
+    };
+    const rule: RoutingRule = {
+      ...RULE,
+      description: '[model_only] Terusan 1:1 langsung ke model gpt-uji via provider-a',
+      providers: [{ provider_id: 'prov-a', position: 0, weight: 5 }],
+    };
+    render(
+      <EditRuleDrawer
+        isOpen={true}
+        onClose={vi.fn()}
+        rule={rule}
+        models={[MODEL, modelLain]}
+        providers={PROVIDERS}
+        onSuccess={vi.fn()}
+      />,
+    );
+    await screen.findByDisplayValue('aturan-multi');
+    fireEvent.click(screen.getByRole('button', { name: /Failover & Kaskade Combo/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tambah Model' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tambah Model' }));
+    fireEvent.click(screen.getByRole('button', { name: /Model urutan 1/ }));
+    fireEvent.click(await screen.findByRole('option', { name: /GPT Uji/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Model urutan 2/ }));
+    fireEvent.click(await screen.findByRole('option', { name: /GPT Lain/ }));
+    fireEvent.click(screen.getByRole('button', { name: /simpan perubahan/i }));
+    await waitFor(() => {
+      expect(payloadStore.update).not.toBeNull();
+    });
+    expect(payloadStore.update).toMatchObject({ provider_ids: [] });
+    expect(String(payloadStore.update?.description)).not.toContain('provider-a');
+    expect(String(payloadStore.update?.description)).toContain('Combo');
+  });
+});

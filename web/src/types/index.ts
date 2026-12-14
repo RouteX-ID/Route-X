@@ -244,6 +244,7 @@ export interface EgressProbeResult {
   exit_ip?: string;
   country?: string;
   datacenter?: string;
+  http_status?: number;
   checked_at: string;
   message: string;
   error?: string;

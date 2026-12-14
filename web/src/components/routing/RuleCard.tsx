@@ -20,8 +20,9 @@ import {
   ArrowDownNarrowWide,
   AlertTriangle,
 } from 'lucide-react';
-import { getRuleMode } from './types';
+import { getRuleMode, adalahDeskripsiAutoModelOnly } from './types';
 import { parsePipeline, parsePipelineDariTag, LABEL_STRATEGI } from '../../lib/rulePipeline';
+import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 
 export interface RuleCardProps {
   rule: RoutingRule;
@@ -64,6 +65,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
   onToggle,
   onDelete,
 }) => {
+  const { t, tJamak } = useBahasa();
   const ruleMode = getRuleMode(rule, models);
   const matchedModel = rule.match_model_id
     ? models.find((m) => m.id === rule.match_model_id || m.model_id === rule.match_model_id)
@@ -79,10 +81,17 @@ export const RuleCard: React.FC<RuleCardProps> = ({
     : '';
 
   const isAutoDesc =
-    cleanCustomDesc.startsWith('Direct 1:1 passthrough') ||
-    // B-1108: generator baru menulis awalan Indonesia — kartu tetap
-    // menyembunyikan deskripsi auto baru maupun aturan lama.
-    cleanCustomDesc.startsWith('Terusan 1:1 langsung ke model') ||
+    // Deskripsi auto Model Saja (lama/Indonesia/Inggris) hanya
+    // disembunyikan bila cocok persis bentuk generator untuk
+    // model aturan ini — catatan kustom berawalan sama tetap tampil.
+    adalahDeskripsiAutoModelOnly(cleanCustomDesc, matchedModel?.model_id) ||
+    (rule.providers ?? []).some((rp) =>
+      adalahDeskripsiAutoModelOnly(
+        cleanCustomDesc,
+        matchedModel?.model_id,
+        providers.find((prov) => prov.id === rp.provider_id)?.name,
+      ),
+    ) ||
     cleanCustomDesc.startsWith('Smart Tiered Cascade:') ||
     cleanCustomDesc.startsWith('Failover multi-penyedia') ||
     // Aturan lama di basis data masih berawalan Inggris — tetap dikenali
@@ -94,14 +103,14 @@ export const RuleCard: React.FC<RuleCardProps> = ({
     ? matchedModel.display_name && matchedModel.display_name !== matchedModel.model_id
       ? `${matchedModel.display_name} (${matchedModel.model_id})`
       : matchedModel.model_id
-    : rule.match_model_id || 'Semua Model';
+    : rule.match_model_id || t('perutean.semuaModel');
 
   // FE-26 (ronde 2 PR #62): nama penyedia ikatan aturan dihitung
   // SEKALI untuk cabang model_only — dipakai teks baris ("Nama
   // pertama +N lainnya") dan title tooltip daftar lengkap.
   const namaPenyedia = (rule.providers ?? []).map((rp) => {
     const p = providers.find((prov) => prov.id === rp.provider_id);
-    return p?.display_name || p?.name || 'Penyedia Terpilih';
+    return p?.display_name || p?.name || t('perutean.penyediaTerpilih');
   });
 
   // Helper untuk visualisasi strategi routing
@@ -114,7 +123,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
           {/* B-1084: strategi priority memakai LABEL_STRATEGI
               (lib/rulePipeline.ts) — satu-satunya sumber label
               strategi, sama seperti weighted/latency/cost di bawah. */}
-          <span>{LABEL_STRATEGI.priority.label}</span>
+          <span>{t(LABEL_STRATEGI.priority.label)}</span>
         </span>
       );
     }
@@ -122,7 +131,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
       return (
         <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-semibold bg-bg-surface-1 text-text-secondary border border-border">
           <Scale className="w-3 h-3 text-accent-text" aria-hidden="true" />
-          <span>{LABEL_STRATEGI.weighted.label}</span>
+          <span>{t(LABEL_STRATEGI.weighted.label)}</span>
         </span>
       );
     }
@@ -130,7 +139,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
       return (
         <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-semibold bg-bg-surface-1 text-text-secondary border border-border">
           <Zap className="w-3 h-3 text-accent-text" aria-hidden="true" />
-          <span>{LABEL_STRATEGI.lowest_latency.label}</span>
+          <span>{t(LABEL_STRATEGI.lowest_latency.label)}</span>
         </span>
       );
     }
@@ -138,7 +147,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
       return (
         <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-semibold bg-bg-surface-1 text-text-secondary border border-border">
           <Coins className="w-3 h-3 text-accent-text" aria-hidden="true" />
-          <span>{LABEL_STRATEGI.lowest_cost.label}</span>
+          <span>{t(LABEL_STRATEGI.lowest_cost.label)}</span>
         </span>
       );
     }
@@ -146,7 +155,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
       return (
         <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-semibold bg-bg-surface-1 text-text-secondary border border-border">
           <RefreshCw className="w-3 h-3 text-accent-text" aria-hidden="true" />
-          <span>{LABEL_STRATEGI.round_robin.label}</span>
+          <span>{t(LABEL_STRATEGI.round_robin.label)}</span>
         </span>
       );
     }
@@ -182,7 +191,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
               <h3 className="text-sm font-bold text-text-primary truncate">{rule.name}</h3>
               <div className="flex items-center gap-2 mt-1">
                 <Badge variant="neutral">{ruleMode.label}</Badge>
-                <span className="text-[11px] text-text-muted font-mono">Prioritas: {rule.priority}</span>
+                <span className="text-[11px] text-text-muted font-mono">{t('perutean.prioritasNilai', { prioritas: rule.priority })}</span>
               </div>
             </div>
           </div>
@@ -191,8 +200,8 @@ export const RuleCard: React.FC<RuleCardProps> = ({
               checked={rule.enabled}
               disabled={rulesBasi || isToggling}
               onToggle={() => void onToggle(rule)}
-              title={rule.enabled ? 'Nonaktifkan aturan' : 'Aktifkan aturan'}
-              ariaLabel={rule.enabled ? 'Nonaktifkan aturan' : 'Aktifkan aturan'}
+              title={rule.enabled ? t('perutean.nonaktifkanAturan') : t('perutean.aktifkanAturan')}
+              ariaLabel={rule.enabled ? t('perutean.nonaktifkanAturan') : t('perutean.aktifkanAturan')}
             />
           </div>
         </div>
@@ -210,7 +219,13 @@ export const RuleCard: React.FC<RuleCardProps> = ({
           <p role="status" className="mt-3 text-[11px] text-amber-300 flex items-start gap-1.5">
             <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-px" aria-hidden="true" />
             <span>
-              Nama {modelsBasi && providersBasi ? 'model/penyedia' : modelsBasi ? 'model' : 'penyedia'} pada kartu ini berasal dari data terakhir yang berhasil dimuat.
+              {t(
+                modelsBasi && providersBasi
+                  ? 'perutean.namaBasiModelPenyedia'
+                  : modelsBasi
+                    ? 'perutean.namaBasiModel'
+                    : 'perutean.namaBasiPenyedia',
+              )}
             </span>
           </p>
         )}
@@ -220,7 +235,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
           <div className="mt-3 p-3 rounded-lg bg-bg-surface-2/60 border border-border space-y-2.5">
             <div className="flex items-center justify-between text-[11px] text-text-muted font-mono">
               <span className="flex items-center gap-1 text-accent-text font-semibold">
-                <Zap className="w-3 h-3" aria-hidden="true" /> Terusan Langsung 1:1
+                <Zap className="w-3 h-3" aria-hidden="true" /> {t('perutean.terusanLangsung')}
               </span>
               <span className="text-emerald-400 flex items-center gap-1 font-sans">
                 {/* FE-26 (issue #49): jumlah percobaan WAJIB dari
@@ -228,12 +243,12 @@ export const RuleCard: React.FC<RuleCardProps> = ({
                     untuk setiap aturan yang dikonfigurasi selain 1
                     (dan simpan drawer memang menghormati isian
                     operator, V-FF-10). */}
-                <CheckCircle2 className="w-3 h-3" aria-hidden="true" /> {rule.max_attempts} Percobaan
+                <CheckCircle2 className="w-3 h-3" aria-hidden="true" /> {tJamak('perutean.percobaanKapitalSatu', 'perutean.percobaanKapitalLain', rule.max_attempts)}
               </span>
             </div>
             <div className="flex items-center justify-between gap-2 p-2.5 rounded bg-bg-surface-1/40 border border-border/50 text-xs">
               <div className="min-w-0 flex-1">
-                <span className="text-[11px] text-text-muted block font-sans">Target Model</span>
+                <span className="text-[11px] text-text-muted block font-sans">{t('perutean.targetModel')}</span>
                 <span className="font-mono font-bold text-text-primary truncate block">
                   {modelDisplayName}
                 </span>
@@ -242,7 +257,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
                 <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
               </div>
               <div className="min-w-0 flex-1 text-right">
-                <span className="text-[11px] text-text-muted block font-sans">Penyedia Upstream</span>
+                <span className="text-[11px] text-text-muted block font-sans">{t('perutean.penyediaUpstream')}</span>
                 <span
                   className="font-medium text-accent-text truncate block"
                   title={namaPenyedia.length > 0 ? namaPenyedia.join(', ') : undefined}
@@ -256,10 +271,10 @@ export const RuleCard: React.FC<RuleCardProps> = ({
                   {namaPenyedia.length > 0 ? (
                     <>
                       {namaPenyedia[0]}
-                      {namaPenyedia.length > 1 && ` +${namaPenyedia.length - 1} lainnya`}
+                      {namaPenyedia.length > 1 && t('perutean.lainnyaNilai', { jumlah: namaPenyedia.length - 1 })}
                     </>
                   ) : (
-                    'Semua Penyedia (Bawaan)'
+                    t('perutean.semuaPenyediaBawaan')
                   )}
                 </span>
               </div>
@@ -273,7 +288,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
             {ruleMode.alias && (
               <div className="flex items-center justify-between pb-1.5 border-b border-border/40">
                 <span className="text-[11px] text-text-muted flex items-center gap-1 font-sans">
-                  <Terminal className="w-3 h-3 text-text-secondary" aria-hidden="true" /> Endpoint Virtual:
+                  <Terminal className="w-3 h-3 text-text-secondary" aria-hidden="true" /> {t('perutean.endpointVirtual')}
                 </span>
                 <code className="text-[11px] font-mono font-semibold text-text-primary bg-bg-surface-2 px-1.5 py-0.5 rounded border border-border/60">
                   {ruleMode.alias}
@@ -284,7 +299,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
             {/* Fallback chain tag pills */}
             <div className="space-y-1">
               <span className="text-[11px] text-text-muted uppercase tracking-wider block font-medium">
-                Rantai Cadangan Model
+                {t('perutean.rantaiCadangan')}
               </span>
               <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
                 {(() => {
@@ -294,7 +309,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
 
                   if (!pipeline) {
                     return (
-                      <span className="text-[11px] text-text-muted italic">Resep combo tidak terbaca</span>
+                      <span className="text-[11px] text-text-muted italic">{t('perutean.resepTidakTerbaca')}</span>
                     );
                   }
                   return pipeline.models.map((modelId, i) => {
@@ -315,7 +330,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
             <div className="flex items-center justify-between pt-1 text-[11px] text-text-muted font-sans border-t border-border/30">
               <div className="flex items-center gap-2">
                 <span className="flex items-center gap-1 text-emerald-400">
-                  <Zap className="w-2.5 h-2.5" aria-hidden="true" /> Lewat Konteks
+                  <Zap className="w-2.5 h-2.5" aria-hidden="true" /> {t('perutean.lewatKonteks')}
                 </span>
                 <span>•</span>
                 <span className="flex items-center gap-1 text-accent-text">
@@ -323,7 +338,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
                 </span>
               </div>
               <span className="font-mono text-text-secondary">
-                {rule.max_attempts} percobaan
+                {tJamak('perutean.percobaanSatu', 'perutean.percobaanLain', rule.max_attempts)}
               </span>
             </div>
           </div>
@@ -333,26 +348,26 @@ export const RuleCard: React.FC<RuleCardProps> = ({
         {ruleMode.mode === 'routing' && (
           <div className="mt-3 space-y-1.5 text-xs">
             <div className="flex justify-between py-1">
-              <span className="text-text-muted">Target Model</span>
+              <span className="text-text-muted">{t('perutean.targetModel')}</span>
               <span className="font-mono text-text-primary truncate max-w-[180px]">
                 {modelDisplayName}
               </span>
             </div>
             <div className="flex items-center justify-between py-1">
-              <span className="text-text-muted">Strategi Perutean</span>
+              <span className="text-text-muted">{t('perutean.strategiPerutean')}</span>
               {renderStrategyVisual(rule.strategy)}
             </div>
             <div className="flex justify-between py-1">
-              <span className="text-text-muted">Maksimal Percobaan</span>
-              <span className="font-mono text-text-primary">{rule.max_attempts} percobaan</span>
+              <span className="text-text-muted">{t('perutean.maksimalPercobaan')}</span>
+              <span className="font-mono text-text-primary">{tJamak('perutean.percobaanSatu', 'perutean.percobaanLain', rule.max_attempts)}</span>
             </div>
             <div className="flex justify-between py-1">
-              <span className="text-text-muted">Jeda Backoff</span>
+              <span className="text-text-muted">{t('perutean.jedaBackoff')}</span>
               <span className="font-mono text-text-primary">{rule.backoff_ms} ms</span>
             </div>
             <div className="pt-1.5">
               <div className="text-xs font-semibold text-text-muted mb-1 flex items-center justify-between">
-                <span>Penyedia Terpilih ({rule.providers?.length || 0})</span>
+                <span>{t('perutean.penyediaTerpilihJumlah', { jumlah: rule.providers?.length || 0 })}</span>
               </div>
               <div className="flex flex-wrap gap-1">
                 {rule.providers && rule.providers.length > 0 ? (
@@ -370,7 +385,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
                     );
                   })
                 ) : (
-                  <span className="text-[11px] text-text-muted italic">Semua Penyedia (Bawaan)</span>
+                  <span className="text-[11px] text-text-muted italic">{t('perutean.semuaPenyediaBawaan')}</span>
                 )}
               </div>
             </div>
@@ -387,9 +402,9 @@ export const RuleCard: React.FC<RuleCardProps> = ({
           onClick={() => onEdit(rule)}
           icon={<Edit2 className="w-3.5 h-3.5" aria-hidden="true" />}
           className="text-xs min-h-[44px] sm:min-h-[34px] font-semibold"
-          aria-label={`Ubah aturan ${rule.name}`}
+          aria-label={t('perutean.ubahAturanAria', { nama: rule.name })}
         >
-          Ubah Aturan
+          {t('perutean.ubahAturan')}
         </Button>
         <div className="flex items-center gap-2">
           {/* FE-37 (issue #49, ronde 2 PR #62): backend menolak
@@ -418,10 +433,10 @@ export const RuleCard: React.FC<RuleCardProps> = ({
               onClick={() => onConfigureProviders(rule)}
               icon={<Server className="w-3.5 h-3.5" aria-hidden="true" />}
               className="text-xs min-h-[44px] sm:min-h-[34px]"
-              title="Kelola Penyedia Upstream"
-              aria-label={`Kelola penyedia untuk aturan ${rule.name}`}
+              title={t('perutean.kelolaPenyediaJudul')}
+              aria-label={t('perutean.kelolaPenyediaAria', { nama: rule.name })}
             >
-              Penyedia
+              {t('perutean.penyedia')}
           </Button>
           )}
           <Button
@@ -432,10 +447,10 @@ export const RuleCard: React.FC<RuleCardProps> = ({
             onClick={() => void onDelete(rule.id)}
             icon={<Trash2 className="w-3.5 h-3.5" aria-hidden="true" />}
             className="text-xs min-h-[44px] sm:min-h-[34px]"
-            title="Hapus Aturan"
-            aria-label={`Hapus aturan ${rule.name}`}
+            title={t('perutean.hapusAturan')}
+            aria-label={t('perutean.hapusAturanAria', { nama: rule.name })}
           >
-            Hapus
+            {t('perutean.hapus')}
           </Button>
         </div>
       </div>

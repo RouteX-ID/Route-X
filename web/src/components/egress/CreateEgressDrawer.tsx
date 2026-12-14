@@ -8,6 +8,7 @@ import { api } from '../../api/client';
 import { useToast } from '../../context/ToastContext';
 import { usePenjagaPerubahan } from '../../lib/usePenjagaPerubahan';
 import { useDaftarkanPemeriksaKotor } from '../../lib/useDaftarkanPemeriksaKotor';
+import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 
 interface CreateEgressFormData {
   name: string;
@@ -37,6 +38,7 @@ export const CreateEgressDrawer: React.FC<CreateEgressDrawerProps> = ({
   onSuccess,
 }) => {
   const { toast, confirmModal } = useToast();
+  const { t } = useBahasa();
   const [formData, setFormData] = useState<CreateEgressFormData>(INITIAL_FORM);
   const [showProxyUrl, setShowProxyUrl] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -44,15 +46,16 @@ export const CreateEgressDrawer: React.FC<CreateEgressDrawerProps> = ({
   // B-812, sejajar CloudProvisionDrawer di folder yang sama) — dulu
   // form noValidate ini tanpa satu pun pemeriksaan, jadi submit
   // kosong memanggil API dengan name/proxy_url kosong.
-  const [galatNama, setGalatNama] = useState<string | null>(null);
-  const [galatProxyUrl, setGalatProxyUrl] = useState<string | null>(null);
+  // PR-I4: galat sebagai boolean, teks dari kamus saat tampil.
+  const [galatNama, setGalatNama] = useState(false);
+  const [galatProxyUrl, setGalatProxyUrl] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
       setFormData(INITIAL_FORM);
       setShowProxyUrl(false);
-      setGalatNama(null);
-      setGalatProxyUrl(null);
+      setGalatNama(false);
+      setGalatProxyUrl(false);
     }
   }, [isOpen]);
 
@@ -64,22 +67,22 @@ export const CreateEgressDrawer: React.FC<CreateEgressDrawerProps> = ({
     // tidak sah TIDAK memanggil API sama sekali.
     const namaKosong = !formData.name.trim();
     const proxyKosong = !formData.proxy_url.trim();
-    setGalatNama(namaKosong ? 'Nama pool wajib diisi.' : null);
-    setGalatProxyUrl(proxyKosong ? 'Proxy URL wajib diisi.' : null);
+    setGalatNama(namaKosong);
+    setGalatProxyUrl(proxyKosong);
     if (namaKosong || proxyKosong) {
-      toast.error('Periksa kembali kolom wajib yang belum terisi.', 'Data Egress Tidak Lengkap');
+      toast.error(t('egress.periksaKolomWajib'), t('egress.dataTidakLengkap'));
       return;
     }
     setIsSubmitting(true);
     try {
       await api.egress.create(formData);
-      toast.success('Pool proxy egress baru berhasil ditambahkan.', 'Egress Dibuat');
+      toast.success(t('egress.poolDitambahkan'), t('egress.egressDibuat'));
       setFormData(INITIAL_FORM);
       onSuccess();
       onClose();
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : String(err);
-      toast.error('Gagal membuat pool egress: ' + message);
+      toast.error(t('egress.gagalMembuatPool', { pesan: message }));
     } finally {
       setIsSubmitting(false);
     }
@@ -100,8 +103,8 @@ export const CreateEgressDrawer: React.FC<CreateEgressDrawerProps> = ({
     void mintaTutup(() => {
       setFormData(INITIAL_FORM);
       setShowProxyUrl(false);
-      setGalatNama(null);
-      setGalatProxyUrl(null);
+      setGalatNama(false);
+      setGalatProxyUrl(false);
       onClose();
     });
   };
@@ -110,30 +113,30 @@ export const CreateEgressDrawer: React.FC<CreateEgressDrawerProps> = ({
     <Drawer
       isOpen={isOpen}
       onClose={handleClose}
-      title="Tambah Pool Proxy Egress"
+      title={t('egress.tambahPoolJudul')}
       footer={
         <>
           <Button variant="ghost" onClick={handleClose} disabled={isSubmitting}>
-            Batal
+            {t('umum.batal')}
           </Button>
           <Button variant="primary" type="submit" form="create-egress-form" isLoading={isSubmitting}>
-            Simpan Pool Egress
+            {t('egress.simpanPool')}
           </Button>
         </>
       }
     >
       <form id="create-egress-form" noValidate onSubmit={handleSubmit} className="space-y-4 text-xs">
         <div>
-          <label htmlFor="create-egress-name" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">Nama Pool *</label>
+          <label htmlFor="create-egress-name" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">{t('egress.namaPool')}</label>
           <input
             id="create-egress-name"
             type="text"
             required
-            placeholder="residential-sg-1 atau my-proxy"
+            placeholder={t('egress.namaPoolPlaceholder')}
             value={formData.name}
             onChange={(e) => {
               setFormData({ ...formData, name: e.target.value });
-              if (galatNama) setGalatNama(null);
+              if (galatNama) setGalatNama(false);
             }}
             aria-invalid={galatNama ? true : undefined}
             aria-describedby={galatNama ? 'create-egress-name-galat' : undefined}
@@ -141,16 +144,16 @@ export const CreateEgressDrawer: React.FC<CreateEgressDrawerProps> = ({
           />
           {galatNama && (
             <GalatField id="create-egress-name-galat" className="text-[11px] text-status-error mt-1.5">
-              {galatNama}
+              {t('egress.namaPoolWajib')}
             </GalatField>
           )}
         </div>
         <div>
-          <label htmlFor="create-egress-description" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">Deskripsi</label>
+          <label htmlFor="create-egress-description" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">{t('egress.deskripsiLabel')}</label>
           <input
             id="create-egress-description"
             type="text"
-            placeholder="Catatan bebas untuk pool ini (opsional)"
+            placeholder={t('egress.deskripsiPlaceholder')}
             value={formData.description}
             onChange={(e) => setFormData({ ...formData, description: e.target.value })}
             className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary focus:outline-none focus:border-accent"
@@ -158,18 +161,18 @@ export const CreateEgressDrawer: React.FC<CreateEgressDrawerProps> = ({
         </div>
         <Select
           id="create-egress-kind"
-          label="Protokol Proxy"
+          label={t('egress.protokolProxy')}
           value={formData.kind}
           onChange={(val) => setFormData({ ...formData, kind: val })}
           options={[
-            { value: 'socks5', label: 'SOCKS5 Proxy', description: 'Protokol soket mentah tcp/udp dengan transpor siluman' },
-            { value: 'http', label: 'HTTP Proxy', description: 'Penerus proksi http standar' },
-            { value: 'https', label: 'HTTPS Proxy', description: 'Http proxy terenkripsi TLS' },
+            { value: 'socks5', label: 'SOCKS5 Proxy', description: t('egress.socks5Deskripsi') },
+            { value: 'http', label: 'HTTP Proxy', description: t('egress.httpDeskripsi') },
+            { value: 'https', label: 'HTTPS Proxy', description: t('egress.httpsDeskripsi') },
           ]}
         />
         <div>
           <div className="flex items-center justify-between mb-1.5">
-            <label htmlFor="create-egress-proxy-url" className="text-[11px] font-medium uppercase tracking-wider text-text-muted">Proxy URL Lengkap *</label>
+            <label htmlFor="create-egress-proxy-url" className="text-[11px] font-medium uppercase tracking-wider text-text-muted">{t('egress.proxyUrlLengkap')}</label>
             <button
               type="button"
               onClick={() => setShowProxyUrl(!showProxyUrl)}
@@ -179,12 +182,12 @@ export const CreateEgressDrawer: React.FC<CreateEgressDrawerProps> = ({
               {showProxyUrl ? (
                 <>
                   <EyeOff className="w-3 h-3" aria-hidden="true" />
-                  <span>Sembunyikan</span>
+                  <span>{t('egress.sembunyikan')}</span>
                 </>
               ) : (
                 <>
                   <Eye className="w-3 h-3" aria-hidden="true" />
-                  <span>Tampilkan</span>
+                  <span>{t('egress.tampilkan')}</span>
                 </>
               )}
             </button>
@@ -198,7 +201,7 @@ export const CreateEgressDrawer: React.FC<CreateEgressDrawerProps> = ({
             value={formData.proxy_url}
             onChange={(e) => {
               setFormData({ ...formData, proxy_url: e.target.value });
-              if (galatProxyUrl) setGalatProxyUrl(null);
+              if (galatProxyUrl) setGalatProxyUrl(false);
             }}
             aria-invalid={galatProxyUrl ? true : undefined}
             aria-describedby={galatProxyUrl ? 'create-egress-proxy-url-galat' : undefined}
@@ -206,12 +209,12 @@ export const CreateEgressDrawer: React.FC<CreateEgressDrawerProps> = ({
           />
           {galatProxyUrl && (
             <GalatField id="create-egress-proxy-url-galat" className="text-[11px] text-status-error mt-1.5">
-              {galatProxyUrl}
+              {t('egress.proxyUrlWajib')}
             </GalatField>
           )}
         </div>
         <div>
-          <label htmlFor="create-egress-region" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">Wilayah (Region)</label>
+          <label htmlFor="create-egress-region" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">{t('egress.wilayahRegion')}</label>
           <input
             id="create-egress-region"
             type="text"

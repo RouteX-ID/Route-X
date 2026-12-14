@@ -72,6 +72,13 @@ describe('getErrorMessage utility', () => {
   });
 
   describe('Input bertipe Objek (Plain JSON, message, code, param)', () => {
+    it('objek biasa berkunciPesan tak dikenal tidak membajak jalur kamus', () => {
+      expect(getErrorMessage({ message: 'Contoh', kunciPesan: 'unknown.key' })).toBe('Contoh');
+      expect(
+        getErrorMessage({ message: 'Contoh', kunciPesan: 'unknown.key', nilaiPesan: {} }),
+      ).toBe('Contoh');
+    });
+
     it('mengekstrak properti message', () => {
       expect(getErrorMessage({ message: 'Token telah dicabut' })).toBe('Token telah dicabut');
     });

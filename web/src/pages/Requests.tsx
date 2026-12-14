@@ -9,6 +9,8 @@ import { QueryError } from '../components/common/QueryError';
 import { PenandaDataTerakhir } from '../components/common/PenandaDataTerakhir';
 import { keadaanMuat } from '../lib/keadaanMuat';
 import { RefreshCw, Activity } from 'lucide-react';
+import { useBahasa } from '../lib/bahasa/BahasaProvider';
+import type { KunciBahasa } from '../lib/bahasa/kamus-id';
 import {
   RequestFilterBar,
   ID_REGION_HASIL_PERMINTAAN,
@@ -25,6 +27,7 @@ import {
 const AWAL_SEMUA_WAKTU = '1970-01-01T00:00:00Z';
 
 export const Requests: React.FC = () => {
+  const { t, tJamak } = useBahasa();
   const [requests, setRequests] = useState<RequestLog[]>([]);
   const [nextCursor, setNextCursor] = useState<string | undefined>();
   const [activeTab, setActiveTab] = useState<RequestTabFilter>('all');
@@ -64,7 +67,7 @@ export const Requests: React.FC = () => {
   // B-454: kegagalan daftar provider untuk filter dicatat — dulu
   // ditelan sehingga "tidak ada provider" dan "gagal dimuat" tidak
   // dapat dibedakan operator.
-  const [providersError, setProvidersError] = useState<string | null>(null);
+  const [providersError, setProvidersError] = useState<{ galat: unknown } | null>(null);
   const [selectedReq, setSelectedReq] = useState<RequestLog | null>(null);
   const [reqEvents, setReqEvents] = useState<RequestEvent[]>([]);
   const [reqPayload, setReqPayload] = useState<RequestPayload | null>(null);
@@ -83,8 +86,21 @@ export const Requests: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [isLiveFeed, setIsLiveFeed] = useState(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [inspectorError, setInspectorError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<{ galat: unknown } | null>(null);
+  // PR-I4: galat inspector disimpan sebagai kunci+nilai (atau
+  // pesan mentah backend apa adanya) agar tampil mengikuti
+  // bahasa aktif, bukan teks terterjemah sebelum await selesai.
+  const [inspectorError, setInspectorError] = useState<
+    | { kunci: KunciBahasa; nilai?: Record<string, string> }
+    | { mentah: string }
+    // Rincian kegagalan per sumber disimpan sebagai deskriptor
+    // galat mentah dan diterjemahkan saat render (getErrorMessage
+    // menyelesaikan kunci galat frontend dalam bahasa aktif;
+    // pesan backend tetap apa adanya).
+    | { rincian: Array<{ sumber: string; galat: unknown }> }
+    | { galat: unknown }
+    | null
+  >(null);
   // B-593: penanda kegagalan EVENTS secara terpisah dari `inspectorError`
   // gabungan (events dan/atau payload). Bila HANYA payload gagal sementara
   // events kosong secara sah, klaim kosong timeline tetap benar — jadi
@@ -214,7 +230,7 @@ export const Requests: React.FC = () => {
       setLoadError(null);
     } catch (err: unknown) {
       if (listReqRef.current !== reqId) return;
-      setLoadError(err instanceof Error ? err.message : String(err));
+      setLoadError({ galat: err });
     } finally {
       // PR #140: pemilik muat-lebih selalu mereset penandanya,
       // walau responsnya sudah basi (disusul muatan segar) —
@@ -244,7 +260,7 @@ export const Requests: React.FC = () => {
         // B-454: dropdown tetap tinggal "Semua Provider" (bukan
         // daftar karangan), tetapi kegagalannya kini DITANDAI di
         // filter lewat providersError.
-        if (aktif) setProvidersError(getErrorMessage(err));
+        if (aktif) setProvidersError({ galat: err });
       });
     return () => {
       aktif = false;
@@ -288,14 +304,14 @@ export const Requests: React.FC = () => {
         api.requests.payload(targetId, req.created_at),
       ]);
       if (inspectorReqRef.current !== reqId) return;
-      const gagal: string[] = [];
+      const gagal: Array<{ sumber: string; galat: unknown }> = [];
       if (eventsRes.status === 'fulfilled') {
         setReqEvents(eventsRes.value.events || []);
         setEventsGagal(false);
       } else {
         setReqEvents([]);
         setEventsGagal(true);
-        gagal.push('events: ' + getErrorMessage(eventsRes.reason));
+        gagal.push({ sumber: 'events', galat: eventsRes.reason });
       }
       if (payloadRes.status === 'fulfilled') {
         setReqPayload(payloadRes.value);
@@ -312,10 +328,10 @@ export const Requests: React.FC = () => {
         setPayloadTidakTersimpan(true);
       } else {
         setReqPayload(null);
-        gagal.push('payload: ' + getErrorMessage(payloadRes.reason));
+        gagal.push({ sumber: 'payload', galat: payloadRes.reason });
       }
       if (gagal.length > 0) {
-        setInspectorError('Sebagian data inspector gagal dimuat — ' + gagal.join('; '));
+        setInspectorError({ rincian: gagal });
       }
     } catch (err: unknown) {
       if (inspectorReqRef.current !== reqId) return;
@@ -323,7 +339,7 @@ export const Requests: React.FC = () => {
       setReqPayload(null);
       setPayloadTidakTersimpan(false);
       setEventsGagal(true);
-      setInspectorError(err instanceof Error ? err.message : String(err));
+      setInspectorError({ galat: err });
     } finally {
       // B-612: hanya permintaan TERKINI yang boleh mematikan penanda
       // muat — respons basi yang pulang belakangan (early return di
@@ -344,7 +360,7 @@ export const Requests: React.FC = () => {
     <div className="space-y-6">
       {/* Header & Filter Bar */}
       <PageHeader
-        description="Telusuri riwayat permintaan yang melewati gateway beserta status, model, dan latensinya."
+        description={t('permintaan.deskripsi')}
         actions={
           <>
             <button
@@ -362,7 +378,7 @@ export const Requests: React.FC = () => {
                   isLiveFeed ? 'bg-emerald-400 ring-2 ring-emerald-400/20' : 'bg-text-muted/60'
                 }`}
               />
-              <span>{isLiveFeed ? 'Pemantauan Berkala Aktif' : 'Pemantauan Berkala Nonaktif'}</span>
+              <span>{isLiveFeed ? t('permintaan.pemantauanAktif') : t('permintaan.pemantauanNonaktif')}</span>
             </button>
             <Button
               variant="secondary"
@@ -371,14 +387,14 @@ export const Requests: React.FC = () => {
               isLoading={isLoading}
               icon={<RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />}
             >
-              Segarkan
+              {t('umum.segarkan')}
             </Button>
           </>
         }
       />
 
       {loadError && (
-        <QueryError message={loadError} onRetry={() => void loadRequests()} />
+        <QueryError message={getErrorMessage(loadError.galat)} onRetry={() => void loadRequests()} />
       )}
 
       {/* B-668: penanda "data terakhir" persisten standar B-650 —
@@ -400,7 +416,7 @@ export const Requests: React.FC = () => {
           providerFilter={providerFilter}
           onProviderFilterChange={setProviderFilter}
           providers={providers}
-          providersError={providersError}
+          providersError={providersError ? getErrorMessage(providersError.galat) : null}
           statusFilter={statusFilter}
           onStatusFilterChange={ubahStatusFilter}
           timeRangeFilter={timeRangeFilter}
@@ -415,7 +431,7 @@ export const Requests: React.FC = () => {
             untuk region ini): section hasil adalah SATU box samar
             yang mencakup keseluruhan hasil — daftar ponsel + tabel
             desktop + baris muat-lebih — bukan box per permintaan. */}
-        <section id={ID_REGION_HASIL_PERMINTAAN} aria-label="Hasil filter permintaan" className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">
+        <section id={ID_REGION_HASIL_PERMINTAAN} aria-label={t('permintaan.hasilFilterAria')} className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">
         {/* B-970: pengumum live sopan JUMLAH hasil filter — section
             hasil sendiri bukan live region (mengumumkan seluruh isi
             tabel akan sangat bising, apalagi saat polling), jadi
@@ -425,8 +441,8 @@ export const Requests: React.FC = () => {
             Perilaku filter tidak berubah. */}
         <span role="status" aria-live="polite" className="sr-only">
           {isLoading
-            ? 'Memuat hasil filter permintaan…'
-            : `${requests.length} permintaan ditampilkan.`}
+            ? t('permintaan.memuatHasil')
+            : tJamak('permintaan.ditampilkanSatu', 'permintaan.ditampilkanLain', requests.length)}
         </span>
         {/* Requests List: Card List on Mobile, Table on Desktop */}
         {isLoading ? (
@@ -439,10 +455,10 @@ export const Requests: React.FC = () => {
             <Activity className="w-8 h-8 mx-auto text-text-muted/40" aria-hidden="true" />
             {/* B-865: judul blok keadaan = h3, sejajar judul keadaan Egress. */}
             <h3 className="text-sm font-semibold text-text-primary">
-              Catatan permintaan belum dapat dimuat
+              {t('permintaan.belumDapatDimuat')}
             </h3>
             <p className="text-xs text-text-muted max-w-sm mx-auto">
-              Daftar permintaan belum terukur karena muatan gagal. Gunakan tombol coba lagi di pesan galat di atas.
+              {t('permintaan.belumTerukur')}
             </p>
           </div>
         ) : requests.length === 0 ? (
@@ -450,10 +466,10 @@ export const Requests: React.FC = () => {
             <Activity className="w-8 h-8 mx-auto text-text-muted/40" aria-hidden="true" />
             {/* B-865: judul blok keadaan = h3. */}
             <h3 className="text-sm font-semibold text-text-primary">
-              Tidak ada catatan permintaan
+              {t('permintaan.tidakAdaCatatan')}
             </h3>
             <p className="text-xs text-text-muted max-w-sm mx-auto">
-              Belum ada permintaan inferensi yang cocok dengan kriteria filter atau kata kunci pencarian.
+              {t('permintaan.tidakAdaCocok')}
             </p>
           </div>
         ) : (
@@ -473,12 +489,12 @@ export const Requests: React.FC = () => {
             <DataTableShell className="hidden sm:block">
                 <thead>
                   <tr className="border-b border-border text-text-muted font-medium text-xs bg-bg-surface-2/40">
-                    <th className={`${kelasSelIsi} font-semibold`}>Status &amp; ID Permintaan</th>
-                    <th className={`${kelasSelIsi} font-semibold`}>Model &amp; Penyedia</th>
-                    <th className={`${kelasSelIsi} font-semibold`}>Token &amp; Biaya</th>
-                    <th className={`${kelasSelIsi} font-semibold`}>Durasi &amp; TTFT</th>
-                    <th className={`${kelasSelIsi} font-semibold`}>Waktu &amp; Klien</th>
-                    <th className={`${kelasSelIsi} text-right`}>Aksi</th>
+                    <th className={`${kelasSelIsi} font-semibold`}>{t('permintaan.kolomStatusId')}</th>
+                    <th className={`${kelasSelIsi} font-semibold`}>{t('permintaan.kolomModelPenyedia')}</th>
+                    <th className={`${kelasSelIsi} font-semibold`}>{t('permintaan.kolomTokenBiaya')}</th>
+                    <th className={`${kelasSelIsi} font-semibold`}>{t('permintaan.kolomDurasiTtft')}</th>
+                    <th className={`${kelasSelIsi} font-semibold`}>{t('permintaan.kolomWaktuKlien')}</th>
+                    <th className={`${kelasSelIsi} text-right`}>{t('permintaan.kolomAksi')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/60">
@@ -504,7 +520,7 @@ export const Requests: React.FC = () => {
               onClick={() => void loadRequests(nextCursor)}
               isLoading={isLoadingMore}
             >
-              Muat Lebih Banyak…
+              {t('permintaan.muatLebihBanyak')}
             </Button>
           </div>
         )}
@@ -521,7 +537,21 @@ export const Requests: React.FC = () => {
         payloadTidakTersimpan={payloadTidakTersimpan}
         eventsGagal={eventsGagal}
         memuat={inspectorMemuat}
-        error={inspectorError}
+        error={
+          inspectorError
+            ? 'mentah' in inspectorError
+              ? inspectorError.mentah
+              : 'galat' in inspectorError
+                ? getErrorMessage(inspectorError.galat)
+                : 'rincian' in inspectorError
+                ? t('permintaan.sebagianInspectorGagal', {
+                    rincian: inspectorError.rincian
+                      .map((g) => `${g.sumber}: ${getErrorMessage(g.galat)}`)
+                      .join('; '),
+                  })
+                : t(inspectorError.kunci, inspectorError.nilai)
+            : null
+        }
         onRetry={() => {
           if (selectedReq) void handleInspect(selectedReq);
         }}

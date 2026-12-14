@@ -6,6 +6,7 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { kamusId } from './lib/bahasa/kamus-id';
 
 const AKAR = resolve(__dirname);
 const baca = (rel: string) => readFileSync(resolve(AKAR, rel), 'utf8');
@@ -174,9 +175,9 @@ describe('B-1673: format & bahasa (di luar keluarga keputusan B-1670)', () => {
 
   it('RequestInspectorModal: "Pemutus sirkuit" konsisten + label jejak berbahasa Indonesia', () => {
     const s = baca('components/requests/RequestInspectorModal.tsx');
-    expect(s).toContain("'Pemutus sirkuit terbuka'");
+    expect(s).toContain('permintaan.eventSirkuitTerbuka'); expect(kamusId['permintaan.eventSirkuitTerbuka']).toContain('Pemutus sirkuit terbuka');
     expect(s).not.toContain('Pemutus arus');
-    expect(s).toContain('Jejak Latensi Inferensi');
+    expect(s).toContain('permintaan.jejakLatensi'); expect(kamusId['permintaan.jejakLatensi']).toContain('Jejak Latensi Inferensi');
     expect(s).not.toContain('Waterfall Latensi Inferensi');
   });
 

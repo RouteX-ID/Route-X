@@ -1,3 +1,4 @@
+import { kamusId } from './lib/bahasa/kamus-id';
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
@@ -34,11 +35,8 @@ describe('B-1085: deskripsi empty-state RoutingRules berbahasa Indonesia', () =>
     const src = baca('pages/RoutingRules.tsx');
     expect(src).not.toContain('Passthrough langsung 1:1 ke upstream');
     expect(src).not.toContain('Cascade hemat biaya');
-    expect(src).toContain(
-      'Konfigurasikan aturan perutean pertama: Terusan langsung 1:1, Failover multi-penyedia otomatis, atau Kaskade hemat biaya.',
-    );
     // Hanya dua kata yang berubah — sisanya kalimat yang sama.
-    expect(src).toContain('Failover multi-penyedia otomatis');
+    expect(src).toContain('perutean.konfigurasiPertama'); expect(kamusId['perutean.konfigurasiPertama']).toContain('Konfigurasikan aturan perutean pertama: Terusan langsung 1:1, Failover multi-penyedia otomatis, atau Kaskade hemat biaya.');
   });
 });
 
@@ -82,7 +80,7 @@ describe('B-1094: parenthetical Inggris pada judul dihapus', () => {
   it('CreateRuleDrawer: "(Routing Rule)" hilang dari judul', () => {
     const src = baca('components/routing/CreateRuleDrawer.tsx');
     expect(src).not.toContain('(Routing Rule)');
-    expect(src).toContain('title="Buat Aturan Perutean Cerdas"');
+    expect(src).toContain('perutean.buatAturanJudul'); expect(kamusId['perutean.buatAturanJudul']).toContain('Buat Aturan Perutean Cerdas');
   });
 
   it('App + PageErrorBoundary: "Masuk (Login)" menjadi "Masuk" di semua situs', () => {

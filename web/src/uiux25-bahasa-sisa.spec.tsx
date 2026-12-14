@@ -1,3 +1,4 @@
+import { kamusId } from './lib/bahasa/kamus-id';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
@@ -102,8 +103,8 @@ describe('B-1215: deskripsi opsi protokol egress berbahasa Indonesia', () => {
     expect(src).not.toContain('raw socket');
     expect(src).not.toContain('stealth transport');
     expect(src).not.toContain('http proxy forwarder');
-    expect(src).toContain('Protokol soket mentah tcp/udp dengan transpor siluman');
-    expect(src).toContain('Penerus proksi http standar');
+    expect(src).toContain('egress.socks5Deskripsi'); expect(kamusId['egress.socks5Deskripsi']).toContain('Protokol soket mentah tcp/udp dengan transpor siluman');
+    expect(src).toContain('egress.httpDeskripsi'); expect(kamusId['egress.httpDeskripsi']).toContain('Penerus proksi http standar');
     // Label opsi adalah nama protokol — dipertahankan.
     expect(src).toContain("'SOCKS5 Proxy'");
     expect(src).toContain("'HTTP Proxy'");
@@ -114,8 +115,8 @@ describe('B-1215: deskripsi opsi protokol egress berbahasa Indonesia', () => {
     expect(src).not.toContain('raw socket');
     expect(src).not.toContain('stealth transport');
     expect(src).not.toContain('http proxy forwarder');
-    expect(src).toContain('Protokol soket mentah tcp/udp dengan transpor siluman');
-    expect(src).toContain('Penerus proksi http standar');
+    expect(src).toContain('egress.socks5Deskripsi'); expect(kamusId['egress.socks5Deskripsi']).toContain('Protokol soket mentah tcp/udp dengan transpor siluman');
+    expect(src).toContain('egress.httpDeskripsi'); expect(kamusId['egress.httpDeskripsi']).toContain('Penerus proksi http standar');
     expect(src).toContain("'SOCKS5 Proxy'");
     expect(src).toContain("'HTTP Proxy'");
   });
@@ -272,7 +273,7 @@ describe('B-1218: label perintah cURL berbahasa Indonesia', () => {
   it('sumber: label lama hilang, label baru tampil', () => {
     const src = baca('components/requests/RequestInspectorModal.tsx');
     expect(src).not.toContain('Executable Command cURL:');
-    expect(src).toContain('Perintah cURL:');
+    expect(src).toContain('permintaan.perintahCurl'); expect(kamusId['permintaan.perintahCurl']).toContain('Perintah cURL:');
   });
 
   it('tab cURL merender "Perintah cURL:"', () => {
@@ -402,9 +403,9 @@ describe('B-1220: judul, aria-label, dan keadaan sehat pemutus sirkuit', () => {
     expect(src).not.toContain('(Circuit Breakers)');
     expect(src).not.toContain('aria-label="Segarkan status circuit breakers"');
     expect(src).not.toContain('Seluruh Sirkuit Provider Normal (Closed)');
-    expect(src).toContain('Pemutus Sirkuit');
-    expect(src).toContain('aria-label="Segarkan status pemutus sirkuit"');
-    expect(src).toContain('Seluruh Sirkuit Penyedia Normal (Tertutup)');
+    expect(src).toContain('perutean.pemutusSirkuit'); expect(kamusId['perutean.pemutusSirkuit']).toContain('Pemutus Sirkuit');
+    expect(src).toContain('perutean.segarkanSirkuitAria'); expect(kamusId['perutean.segarkanSirkuitAria']).toContain('Segarkan status pemutus sirkuit');
+    expect(src).toContain('perutean.seluruhSirkuitNormal'); expect(kamusId['perutean.seluruhSirkuitNormal']).toContain('Seluruh Sirkuit Penyedia Normal (Tertutup)');
     // Pengenal kode circuitBreakers BOLEH tetap — di berkas ini pengenal
     // yang dipakai memang `breakers`/`loadBreakers`/`CircuitBreakerStatus`
     // (tidak ada `circuitBreakers` camelCase); asersi negatif di atas

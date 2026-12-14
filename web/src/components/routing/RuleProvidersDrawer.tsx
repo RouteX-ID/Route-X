@@ -11,6 +11,8 @@ import { useDaftarkanPemeriksaKotor } from '../../lib/useDaftarkanPemeriksaKotor
 import { api } from '../../api/client';
 import { getErrorMessage } from '../../utils/error';
 import { BannerSumberGagal } from './BannerSumberGagal';
+import { useBahasa } from '../../lib/bahasa/BahasaProvider';
+import type { KunciBahasa } from '../../lib/bahasa/kamus-id';
 
 export interface RuleProvidersDrawerProps {
   isOpen: boolean;
@@ -41,6 +43,7 @@ export const RuleProvidersDrawer: React.FC<RuleProvidersDrawerProps> = ({
   sumberKosong,
 }) => {
   const { toast, confirmModal } = useToast();
+  const { t } = useBahasa();
   const [ruleProviders, setRuleProviders] = useState<string[]>([]);
   const [ruleWeights, setRuleWeights] = useState<Record<string, number>>({});
   // B-1235 (Putaran Bersih UI/UX #27): potret pilihan + bobot saat
@@ -54,7 +57,8 @@ export const RuleProvidersDrawer: React.FC<RuleProvidersDrawerProps> = ({
   // CreateRuleDrawer/EditRuleDrawer — dulu hanya toast, sehingga
   // alasan penolakan hilang bersama toast. Id provider penyebab
   // disimpan agar checkbox-nya membawa aria-invalid/aria-describedby.
-  const [galatProvider, setGalatProvider] = useState<string | null>(null);
+  // PR-I4: galat inline sebagai kunci+nilai (pola PR-I3).
+  const [galatProvider, setGalatProvider] = useState<{ kunci: KunciBahasa; nilai?: Record<string, string> } | null>(null);
   const [galatProviderIds, setGalatProviderIds] = useState<string[]>([]);
   // FE-21 (issue #49, ronde 2 PR #62): nama kolom bobot yang teksnya
   // sedang tak sah, dilaporkan tiap InputBilangan lewat
@@ -118,8 +122,8 @@ export const RuleProvidersDrawer: React.FC<RuleProvidersDrawerProps> = ({
     // ikatan aturan yang sebenarnya.
     if (sumberGagal) {
       toast.error(
-        `Belum dapat menyimpan: daftar ${sumberGagal} gagal dimuat — pilihan penyedia belum terukur. Muat ulang halaman lebih dulu.`,
-        'Daftar Gagal Dimuat'
+        t('perutean.belumDapatSimpanPenyedia', { sumber: sumberGagal }),
+        t('perutean.daftarGagalDimuat'),
       );
       return;
     }
@@ -129,8 +133,8 @@ export const RuleProvidersDrawer: React.FC<RuleProvidersDrawerProps> = ({
     // bobot lama yang tidak lagi operator lihat.
     if (kolomTakSah.size > 0) {
       toast.error(
-        'Masih ada kolom angka yang tidak sah — perbaiki isian yang ditandai galat sebelum menyimpan.',
-        'Data Aturan Tidak Lengkap'
+        t('perutean.kolomAngkaTidakSah'),
+        t('perutean.dataAturanTidakLengkap'),
       );
       return;
     }
@@ -152,11 +156,13 @@ export const RuleProvidersDrawer: React.FC<RuleProvidersDrawerProps> = ({
         // B-1022: inline (pola setGalatProvider dua cermin lain),
         // bukan lagi hanya toast — pesan menetap di atas daftar dan
         // checkbox provider penyebab terasosiasi ke pesan ini.
-        setGalatProvider(
-          `Penyedia berikut tidak memetakan model ${targetM.model_id}: ${tanpaPemetaan
-            .map((p) => p.display_name || p.name)
-            .join(', ')}. Lepas centangnya atau petakan dulu modelnya di halaman Penyedia.`
-        );
+        setGalatProvider({
+          kunci: 'perutean.penyediaTidakMemetakanDaftar',
+          nilai: {
+            model: targetM.model_id,
+            penyedia: tanpaPemetaan.map((p) => p.display_name || p.name).join(', '),
+          },
+        });
         setGalatProviderIds(tanpaPemetaan.map((p) => p.id));
         return;
       }
@@ -167,11 +173,11 @@ export const RuleProvidersDrawer: React.FC<RuleProvidersDrawerProps> = ({
         provider_ids: ruleProviders,
         weights: ruleWeights,
       });
-      toast.success('Penyedia & bobot aturan berhasil diperbarui.', 'Aturan Diperbarui');
+      toast.success(t('perutean.penyediaBobotDiperbarui'), t('perutean.aturanDiperbaruiJudul'));
       onSuccess();
       onClose();
     } catch (err: unknown) {
-      toast.error('Gagal menyimpan penyedia: ' + getErrorMessage(err));
+      toast.error(t('perutean.gagalSimpanPenyedia', { pesan: getErrorMessage(err) }));
     } finally {
       setIsSubmitting(false);
     }
@@ -205,11 +211,11 @@ export const RuleProvidersDrawer: React.FC<RuleProvidersDrawerProps> = ({
     <Drawer
       isOpen={isOpen}
       onClose={handleClose}
-      title="Ubah Penyedia & Bobot"
+      title={t('perutean.ubahPenyediaBobotJudul')}
       footer={
         <div className="flex items-center justify-between gap-3 w-full">
           <Button type="button" variant="ghost" size="md" onClick={handleClose}>
-            Batal
+            {t('umum.batal')}
           </Button>
           <Button
             type="submit"
@@ -220,7 +226,7 @@ export const RuleProvidersDrawer: React.FC<RuleProvidersDrawerProps> = ({
             disabled={!!sumberGagal}
             className="flex-1 sm:flex-initial"
           >
-            Simpan Penyedia
+            {t('perutean.simpanPenyedia')}
           </Button>
         </div>
       }
@@ -234,7 +240,7 @@ export const RuleProvidersDrawer: React.FC<RuleProvidersDrawerProps> = ({
 <BannerSumberGagal sumberBasi={sumberBasi} sumberKosong={sumberKosong} sumberGagal={sumberGagal} />
         {galatProvider && (
           <GalatField id="rule-providers-galat" className="text-[11px] text-status-error">
-            {galatProvider}
+            {t(galatProvider.kunci, galatProvider.nilai)}
           </GalatField>
         )}
                 <div className="space-y-2">
@@ -263,7 +269,7 @@ export const RuleProvidersDrawer: React.FC<RuleProvidersDrawerProps> = ({
                     pil terpotong elipsis selebar kartu. */}
                 <div>
                   <div className="flex items-center gap-2 font-semibold text-text-primary cursor-pointer min-w-0">
-                    <Checkbox id={`rule-provider-${p.id}`} checked={isChecked} onChange={() => toggleProvider(p.id)} aria-label={`Pilih penyedia ${p.display_name || p.name}`} className="px-2 -mx-2" aria-invalid={galatProviderIds.includes(p.id) ? true : undefined} aria-describedby={galatProviderIds.includes(p.id) ? 'rule-providers-galat' : undefined} />
+                    <Checkbox id={`rule-provider-${p.id}`} checked={isChecked} onChange={() => toggleProvider(p.id)} aria-label={t('perutean.pilihPenyediaAria', { nama: p.display_name || p.name })} className="px-2 -mx-2" aria-invalid={galatProviderIds.includes(p.id) ? true : undefined} aria-describedby={galatProviderIds.includes(p.id) ? 'rule-providers-galat' : undefined} />
                     <label htmlFor={`rule-provider-${p.id}`} className="truncate cursor-pointer min-w-0" title={p.display_name || p.name}>{p.display_name || p.name}</label>
                     <span className="text-[11px] text-text-muted font-mono shrink-0 whitespace-nowrap">({p.kind})</span>
                   </div>
@@ -278,7 +284,7 @@ export const RuleProvidersDrawer: React.FC<RuleProvidersDrawerProps> = ({
                         </span>
                       ) : (
                         <span className="inline-block align-top px-2 py-0.5 rounded-full text-[11px] font-medium bg-bg-surface-2 text-text-muted border border-border/60">
-                          Model tidak tersedia
+                          {t('perutean.modelTidakTersedia')}
                         </span>
                       )}
                     </div>
@@ -289,11 +295,11 @@ export const RuleProvidersDrawer: React.FC<RuleProvidersDrawerProps> = ({
                     {/* B-831: label kini terasosiasi sungguhan — InputBilangan
                         menerima id unik per provider dan label merujuknya
                         lewat htmlFor (sebelumnya label tanpa target). */}
-                    <label htmlFor={`bobot-provider-${p.id}`} className="text-[11px] font-medium uppercase tracking-wider text-text-muted">Bobot:</label>
+                    <label htmlFor={`bobot-provider-${p.id}`} className="text-[11px] font-medium uppercase tracking-wider text-text-muted">{t('perutean.bobot')}</label>
                     <div className="w-24">
                       <InputBilangan
                         id={`bobot-provider-${p.id}`}
-                        ariaLabel={`Bobot ${p.display_name || p.name}`}
+                        ariaLabel={t('perutean.bobotAria', { nama: p.display_name || p.name })}
                         value={ruleWeights[p.id] ?? 1}
                         onChange={(n) => updateWeight(p.id, n)}
                         onValidityChange={catatValiditas(`bobot-${p.id}`)}

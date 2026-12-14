@@ -7,6 +7,7 @@ import { labelStatusBiaya, labelModel } from '../../lib/labelStatus';
 import { formatWaktu, formatTanggalWaktu, formatDurasiMs } from '../../lib/formatWaktu';
 import { formatAngka } from '../../lib/formatToken';
 import type { RequestLog } from '../../types';
+import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 import {
   getHttpStatusDotVariant,
   getLatencyPillStyle,
@@ -29,6 +30,7 @@ export const RequestTableRow: React.FC<RequestTableRowProps> = ({
     }
   };
 
+  const { t } = useBahasa();
   const latencyStyle = getLatencyPillStyle(request.duration_ms);
   const statusColor = getHttpStatusColor(request.status_code);
   // S-01: baris BUKAN hari ini wajib membawa tanggal — tanpa itu
@@ -48,7 +50,7 @@ export const RequestTableRow: React.FC<RequestTableRowProps> = ({
       tabIndex={0}
       onKeyDown={handleKeyDown}
       onClick={() => onInspect(request)}
-      aria-label={`Lihat detail permintaan ${request.request_id}, status ${request.status_code}`}
+      aria-label={t('permintaan.lihatDetailAria', { id: request.request_id, status: request.status_code })}
       className="hover:bg-bg-surface-2/60 active:bg-bg-surface-2 cursor-pointer transition-colors group focus:outline-none focus-visible:bg-bg-surface-2 focus-visible:ring-1 focus-visible:ring-accent"
       data-testid={`request-row-${request.request_id}`}
     >
@@ -104,15 +106,15 @@ export const RequestTableRow: React.FC<RequestTableRowProps> = ({
           {request.usage_source === 'lantai' && (
             <span
               className="ml-1.5 font-mono text-[11px] text-text-muted"
-              title="Sebagian angka token adalah taksiran (lantai), bukan laporan upstream"
+              title={t('permintaan.tokenLantaiJudul')}
             >
-              lantai
+              {t('permintaan.lantai')}
             </span>
           )}
         </div>
         <div className="text-[11px] text-text-primary font-mono mt-0.5">
           {request.unpriced ? (
-            <span className="text-amber-400" title="Belum ada harga berlaku untuk pemetaan model ini">
+            <span className="text-amber-400" title={t('permintaan.belumAdaHargaJudul')}>
               {labelStatusBiaya('UNPRICED')}
             </span>
           ) : (
@@ -128,7 +130,7 @@ export const RequestTableRow: React.FC<RequestTableRowProps> = ({
           {/* Latency Pill (<100ms hijau, <300ms biru, >500ms kuning) */}
           <span
             className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-chip text-[11px] font-mono font-bold border ${latencyStyle.bg} ${latencyStyle.text} ${latencyStyle.border}`}
-            title={`Latensi ${formatDurasiMs(request.duration_ms)} (${latencyStyle.label})`}
+            title={t('permintaan.latensiJudul', { durasi: formatDurasiMs(request.duration_ms), label: latencyStyle.label })}
           >
             <span className={`w-1.5 h-1.5 rounded-full ${latencyStyle.dot}`} aria-hidden="true" />
             <span>{latencyStyle.label}</span>
@@ -162,7 +164,7 @@ export const RequestTableRow: React.FC<RequestTableRowProps> = ({
             opacity-0 membuat kolom Aksi tampak kosong dan baris
             tak terlihat dapat diklik. */}
         <span className="inline-flex items-center gap-1 text-accent-text transition-opacity font-medium">
-          Detail <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+          {t('permintaan.detail')} <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
         </span>
       </td>
     </tr>

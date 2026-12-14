@@ -11,6 +11,7 @@ import { PerformanceMetricsRibbon } from './components/dashboard/PerformanceMetr
 import { formatDurasiMs } from './lib/formatWaktu';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import type { RequestLog, ObservabilitySummary, Principal } from './types';
+import { kamusId } from './lib/bahasa/kamus-id';
 
 // Spec pengunci Batch T (Putaran Polesan UI/UX #5, T-01..T-07).
 // Setiap uji di sini GAGAL OLEH ASERSI pada pohon main lama dan hijau
@@ -172,7 +173,7 @@ describe('T-03: emoji/glif bukan lagi ikonografi di permukaan batch ini', () => 
   it('panel probe egress ditutup tombol ikon X lucide ber-aria-label', () => {
     const src = sumber('components/egress/EgressProbeFeedback.tsx');
     expect(src).toContain("import { CheckCircle2, AlertCircle, X } from 'lucide-react';");
-    expect(src).toContain('aria-label="Tutup notifikasi"');
+    expect(src).toContain('egress.tutupNotifikasiAria'); expect(kamusId['egress.tutupNotifikasiAria']).toContain('Tutup notifikasi');
     expect(src).not.toContain('✕');
   });
   it('judul kartu Panduan Cepat memakai ikon lucide, bukan emoji', () => {

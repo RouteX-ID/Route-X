@@ -1,3 +1,4 @@
+import { kamusId } from './lib/bahasa/kamus-id';
 // Sapuan aman-paralel Agen A — pengunci sisa B-1708 (A4/A5/A6),
 // B-1712, dan sisa B-1714. Setiap asersi menyatakan pola BARU terkunci
 // pada berkas produksi dan pola LAMA sudah tiada di permukaan yang
@@ -72,7 +73,7 @@ describe('B-1712: label tab utama CLI tidak membungkus dua baris', () => {
 describe('B-1714 (sisa): aria-label dialog bottom-sheet Select meneruskan ariaLabel pemicu', () => {
   const src = baca('components/common/Select.tsx');
   it('dialog sheet memakai ariaLabel pemicu sebagai pilihan pertama', () => {
-    expect(src).toContain("aria-label={ariaLabel || label || (placeholder !== PLACEHOLDER_BAWAAN ? placeholder : undefined) || 'Pilih opsi'}");
+    expect(src).toContain("aria-label={ariaLabel || label || placeholderEksplisit || t('umum.pilihOpsi')}"); expect(kamusId['umum.pilihOpsi']).toContain('Pilih opsi');
   });
   it('aria-label dialog memakai cadangan bila placeholder masih bawaan (ronde 2 Neon)', () => {
     expect(src).not.toContain("aria-label={ariaLabel || label || placeholder || 'Pilih opsi'}");
@@ -81,7 +82,7 @@ describe('B-1714 (sisa): aria-label dialog bottom-sheet Select meneruskan ariaLa
     expect(src).not.toContain("aria-label={label || placeholder || 'Pilih opsi'}");
   });
   it('judul terlihat sheet memakai ariaLabel bila placeholder masih bawaan (ronde 1 Neon)', () => {
-    expect(src).toContain("label || (placeholder !== PLACEHOLDER_BAWAAN ? placeholder : undefined) || ariaLabel || 'Pilih Opsi'");
+    expect(src).toContain("label || placeholderEksplisit || ariaLabel || t('umum.pilihOpsiJudul')"); expect(kamusId['umum.pilihOpsiJudul']).toContain('Pilih Opsi');
   });
   it('judul terlihat sheet tidak lagi menampilkan placeholder mentah sebagai judul', () => {
     expect(src).not.toContain("{label || placeholder || 'Pilih Opsi'}");

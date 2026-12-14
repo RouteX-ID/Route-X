@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { kamusId } from './lib/bahasa/kamus-id';
 
 // Sapuan backlog B-1807–B-1820 (temuan VL PR #62/#63/#64/#65) —
 // pengunci statis per butir: baca sumber produksi dan kunci ejaan
@@ -27,7 +28,7 @@ describe('Sapuan B-1807–B-1820', () => {
   });
 
   it('B-1809: label Checkbox "Pilih penyedia" diperluas area sentuhnya (px-2 -mx-2)', () => {
-    expect(ruleProviders).toContain('aria-label={`Pilih penyedia ${p.display_name || p.name}`} className="px-2 -mx-2"');
+    expect(ruleProviders).toContain("aria-label={t('perutean.pilihPenyediaAria'"); expect(ruleProviders).toContain('className="px-2 -mx-2"'); expect(kamusId['perutean.pilihPenyediaAria']).toContain('Pilih penyedia {nama}');
   });
 
   it('B-1810: tombol Pengaturan Lanjutan EditRuleDrawer setinggi CreateRuleDrawer', () => {
@@ -37,22 +38,22 @@ describe('Sapuan B-1807–B-1820', () => {
   it('B-1811: istilah RuleProvidersDrawer berbahasa Indonesia', () => {
     expect(ruleProviders).toContain('Simpan Penyedia');
     expect(ruleProviders).not.toContain('Simpan Provider');
-    expect(ruleProviders).toContain('>Bobot:</label>');
+    expect(ruleProviders).toContain("t('perutean.bobot')"); expect(kamusId['perutean.bobot']).toContain('Bobot:');
     expect(ruleProviders).not.toContain('Bobot (Weight):');
     // Ronde 1 Neon PR #70: tiga pesan pengguna di berkas yang sama
     // juga memakai istilah Inggris — diselaraskan.
-    expect(ruleProviders).toContain('pilihan penyedia belum terukur.');
-    expect(ruleProviders).toContain('Penyedia berikut tidak memetakan model');
-    expect(ruleProviders).toContain("Gagal menyimpan penyedia: ");
+    expect(ruleProviders).toContain('perutean.belumDapatSimpanPenyedia'); expect(kamusId['perutean.belumDapatSimpanPenyedia']).toContain('pilihan penyedia belum terukur.');
+    expect(ruleProviders).toContain('perutean.penyediaTidakMemetakanDaftar'); expect(kamusId['perutean.penyediaTidakMemetakanDaftar']).toContain('Penyedia berikut tidak memetakan model');
+    expect(ruleProviders).toContain('perutean.gagalSimpanPenyedia'); expect(kamusId['perutean.gagalSimpanPenyedia']).toContain('Gagal menyimpan penyedia:');
     expect(ruleProviders).not.toContain('pilihan provider belum terukur.');
     expect(ruleProviders).not.toContain('Provider berikut tidak memetakan model');
     expect(ruleProviders).not.toContain('Gagal menyimpan providers:');
   });
 
   it('B-1812: RuleCard memakai "Endpoint Virtual:" dan aria breaker memakai "penyedia"', () => {
-    expect(ruleCard).toContain('Endpoint Virtual:');
+    expect(ruleCard).toContain('perutean.endpointVirtual'); expect(kamusId['perutean.endpointVirtual']).toContain('Endpoint Virtual:');
     expect(ruleCard).not.toContain('Virtual Endpoint:');
-    expect(breakers).toContain('Pulihkan sirkuit untuk penyedia ${providerName}');
+    expect(breakers).toContain('perutean.pulihkanSirkuitAria'); expect(kamusId['perutean.pulihkanSirkuitAria']).toContain('Pulihkan sirkuit untuk penyedia {nama}');
     expect(breakers).not.toContain('Pulihkan sirkuit untuk provider');
   });
 

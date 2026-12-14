@@ -9,6 +9,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { kamusId } from './lib/bahasa/kamus-id';
 
 const AKAR_SRC = join(__dirname);
 const baca = (rel: string) => readFileSync(join(AKAR_SRC, rel), 'utf8');
@@ -31,7 +32,7 @@ describe('B-1658: kartu bersarang diratakan', () => {
     const s = baca('components/routing/CircuitBreakersPanel.tsx');
     expect(s).not.toContain('rounded-lg bg-bg-surface-1 border border-border/60 text-center');
     expect(s).not.toContain('bg-bg-surface-1/90');
-    expect(s).toContain('Penyedia Dipantau');
+    expect(s).toContain('perutean.penyediaDipantau'); expect(kamusId['perutean.penyediaDipantau']).toContain('Penyedia Dipantau');
   });
 
   it('ubin langkah & resep QuickStartGuide tanpa bingkai sendiri', () => {

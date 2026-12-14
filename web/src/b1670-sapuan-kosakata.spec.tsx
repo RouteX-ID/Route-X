@@ -15,6 +15,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { kamusId } from './lib/bahasa/kamus-id';
 
 const baca = (rel: string) =>
   readFileSync(join(process.cwd(), 'src', rel), 'utf8');
@@ -47,8 +48,8 @@ describe('B-1670: sapuan kosakata — string baru tampil, string lama hilang', (
 
   it('CloudProvisionDrawer: Analitik + dasbor', () => {
     const src = baca('components/egress/CloudProvisionDrawer.tsx');
-    expect(src).toContain('Kumpulkan Log & Analitik di Cloudflare');
-    expect(src).toContain('URL dasbor Cloudflare');
+    expect(src).toContain('egress.kumpulkanLogCf'); expect(kamusId['egress.kumpulkanLogCf']).toContain('Kumpulkan Log & Analitik di Cloudflare');
+    expect(src).toContain('egress.cfAccountIdPetunjuk'); expect(kamusId['egress.cfAccountIdPetunjuk']).toContain('URL dasbor Cloudflare');
     expect(src).not.toContain('Kumpulkan Log & Analytics di Cloudflare');
     expect(src).not.toContain('URL dashboard Cloudflare');
   });
@@ -97,14 +98,14 @@ describe('B-1670: sapuan kosakata — string baru tampil, string lama hilang', (
 
   it('Egress + ProviderCard + SettingsTab: proksi (kata benda umum)', () => {
     const egress = baca('pages/Egress.tsx');
-    expect(egress).toContain('Kelola pool proksi keluar');
-    expect(egress).toContain('Belum Ada Pool Proksi Egress');
-    expect(egress).toContain('Tambahkan proksi keluar');
+    expect(egress).toContain('egress.deskripsi'); expect(kamusId['egress.deskripsi']).toContain('Kelola pool proksi keluar');
+    expect(egress).toContain('egress.belumAdaPool'); expect(kamusId['egress.belumAdaPool']).toContain('Belum Ada Pool Proksi Egress');
+    expect(egress).toContain('egress.tambahProksiDeskripsi'); expect(kamusId['egress.tambahProksiDeskripsi']).toContain('Tambahkan proksi keluar');
     expect(egress).not.toContain('Kelola pool proxy keluar');
     expect(egress).not.toContain('Belum Ada Pool Proxy Egress');
     expect(egress).not.toContain('Tambahkan proxy keluar');
     // Ronde 1 PR #40: pesan fallback galat uji koneksi ikut "Proksi".
-    expect(egress).toContain('Proksi tidak merespons atau rute koneksi terputus.');
+    expect(egress).toContain('egress.proksiTidakMerespons'); expect(kamusId['egress.proksiTidakMerespons']).toContain('Proksi tidak merespons atau rute koneksi terputus.');
     expect(egress).not.toContain('Proxy tidak merespons atau rute koneksi terputus.');
     const kartu = baca('components/providers/ProviderCard.tsx');
     expect(kartu).toContain("t('penyedia.langsungTanpaProksi')");
@@ -134,15 +135,15 @@ describe('B-1670: sapuan kosakata — string baru tampil, string lama hilang', (
       expect(src).not.toContain('Circuit Breaker');
     }
     const aturan = baca('pages/RoutingRules.tsx');
-    expect(aturan).toContain("title: 'Setel Ulang Pemutus Sirkuit'");
+    expect(aturan).toContain('perutean.setelUlangSirkuitJudul'); expect(kamusId['perutean.setelUlangSirkuitJudul']).toContain('Setel Ulang Pemutus Sirkuit');
     expect(aturan).not.toContain('Setel Ulang Circuit Breaker');
     // Ronde 1 PR #40: isi dialog + toast diselaraskan ke keluarga
     // "Pemutus Sirkuit" (pengenal kode handleResetBreaker dipertahankan).
-    expect(aturan).toContain('Setel ulang pemutus sirkuit');
-    expect(aturan).toContain("confirmText: 'Ya, Setel Ulang Pemutus Sirkuit'");
-    expect(aturan).toContain('Pemutus sirkuit berhasil disetel ulang');
-    expect(aturan).toContain('Pemutus Sirkuit Disetel Ulang');
-    expect(aturan).toContain('Gagal menyetel ulang pemutus sirkuit');
+    expect(aturan).toContain('perutean.setelUlangSirkuitPesan'); expect(kamusId['perutean.setelUlangSirkuitPesan']).toContain('Setel ulang pemutus sirkuit');
+    expect(aturan).toContain('perutean.yaSetelUlangSirkuit'); expect(kamusId['perutean.yaSetelUlangSirkuit']).toContain('Ya, Setel Ulang Pemutus Sirkuit');
+    expect(aturan).toContain('perutean.sirkuitDisetelUlang'); expect(kamusId['perutean.sirkuitDisetelUlang']).toContain('Pemutus sirkuit berhasil disetel ulang');
+    expect(aturan).toContain('perutean.sirkuitDisetelUlangJudul'); expect(kamusId['perutean.sirkuitDisetelUlangJudul']).toContain('Pemutus Sirkuit Disetel Ulang');
+    expect(aturan).toContain('perutean.gagalSetelUlangSirkuit'); expect(kamusId['perutean.gagalSetelUlangSirkuit']).toContain('Gagal menyetel ulang pemutus sirkuit');
     expect(aturan).not.toContain('Setel ulang circuit breaker');
     expect(aturan).not.toContain("confirmText: 'Ya, Setel Ulang Breaker'");
     expect(aturan).not.toContain('Circuit breaker berhasil disetel ulang');
@@ -252,7 +253,7 @@ describe('B-1842/B-1845/B-1854: sapuan backlog 9 Des 2026 — label baru tampil,
     // Rujukan label yang sama di teks bantuan CloudProvisionDrawer
     // ikut disesuaikan (B-1845).
     const cloud = baca('components/egress/CloudProvisionDrawer.tsx');
-    expect(cloud).toContain('Jalur Egress Keluar');
+    expect(cloud).toContain("t('penyedia.jalurEgressKeluar')"); expect(kamusId['penyedia.jalurEgressKeluar']).toContain('Jalur Egress Keluar');
     expect(cloud).not.toContain('Jalur Egress Outbound');
     // B-1845: "Direct (Tanpa Proxy)" dan "Priority Failover" TIDAK
     // disentuh (terkunci korpus/keputusan).

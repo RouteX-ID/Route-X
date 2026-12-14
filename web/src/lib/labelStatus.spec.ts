@@ -132,7 +132,7 @@ describe('sensus permukaan pemakai helper labelStatus (B-955..B-960)', () => {
     expect(src).toContain('labelStatusEgress(');
     expect(src).not.toContain("{pool.enabled ? 'active' : 'disabled'}");
     expect(src).not.toContain('[ENCRYPTED AT REST]');
-    expect(src).toContain('[Terenkripsi]');
+    expect(src).toContain("t('egress.terenkripsi')"); expect(kamusId['egress.terenkripsi']).toBe('[Terenkripsi]');
   });
 
   it('B-959: badge kesehatan drawer Providers seluruhnya dari labelKesehatan', () => {
@@ -171,10 +171,11 @@ describe('sensus kanonisasi label lain (B-953, B-954, B-961, B-962)', () => {
     expect(umpan).not.toContain('Live Requests Feed');
     expect(umpan).not.toContain('Inspeksi request');
     expect(umpan).not.toContain('Jejak Audit Request');
-    expect(bacaSrc('pages/Requests.tsx')).toContain('Status &amp; ID Permintaan');
+    expect(bacaSrc('pages/Requests.tsx')).toContain("t('permintaan.kolomStatusId')");
     expect(bacaSrc('components/requests/RequestTableSkeleton.tsx')).toContain(
-      'Status &amp; ID Permintaan',
+      "t('permintaan.kolomStatusId')",
     );
+    expect(kamusId['permintaan.kolomStatusId']).toBe('Status & ID Permintaan');
   });
 
   it('B-961: RuleCard mengambil label strategi dari LABEL_STRATEGI kanonis', () => {

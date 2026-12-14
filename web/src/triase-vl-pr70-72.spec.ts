@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { kamusId } from './lib/bahasa/kamus-id';
 
 // Sapuan triase VL PR #70–72 (B-1834, B-1835+B-1855, B-1837, B-1838) —
 // penugasan [TUGAS-EKSEKUSI — ANTRIAN BERIKUTNYA] Agen A, issue #28
@@ -45,12 +46,13 @@ describe('Sapuan triase VL PR #70–72', () => {
       'src/components/routing/EditRuleDrawer.tsx',
     ]) {
       const s = baca(rel);
-      expect(s, rel).toContain('Penyedia "${');
-      expect(s, rel).toContain('Pilih penyedia yang menyediakan model ini');
+      expect(s, rel).toContain('perutean.penyediaTidakMemetakan');
+      expect(kamusId['perutean.penyediaTidakMemetakan']).toContain('Penyedia "{penyedia}"');
+      expect(kamusId['perutean.penyediaTidakMemetakan']).toContain('Pilih penyedia yang menyediakan model ini');
       // Disposisi Neon ronde 1 PR #84: ujung kalimat juga diselaraskan
       // ("kosongkan target penyedia", selaras label "Target Penyedia
       // (Opsional)") — sisa "target provider" tidak boleh lolos.
-      expect(s, rel).toContain('kosongkan target penyedia.');
+      expect(kamusId['perutean.penyediaTidakMemetakan']).toContain('kosongkan target penyedia.');
       expect(s, rel).not.toContain('Provider "${');
       expect(s, rel).not.toContain('Pilih provider yang menyediakan model ini');
       expect(s, rel).not.toContain('target provider');
@@ -59,7 +61,7 @@ describe('Sapuan triase VL PR #70–72', () => {
 
   it('B-1837: detail mode combo memakai "Endpoint Virtual:", bukan "Virtual Endpoint:"', () => {
     const s = baca('src/components/routing/types.ts');
-    expect(s).toContain('Endpoint Virtual: ${alias} · ${jumlah} model');
+    expect(s).toContain('perutean.detailEndpointVirtual'); expect(kamusId['perutean.detailEndpointVirtual']).toContain('Endpoint Virtual: {alias} · {jumlah} model');
     expect(s).not.toContain('Virtual Endpoint: ${alias}');
   });
 

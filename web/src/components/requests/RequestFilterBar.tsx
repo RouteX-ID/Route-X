@@ -2,6 +2,8 @@ import React, { useId, useState } from 'react';
 import { Search, Filter, Clock, Server, CheckCircle2, AlertCircle, ChevronDown, X } from 'lucide-react';
 import { Select } from '../common/Select';
 import type { RequestTabFilter } from './utils';
+import { useBahasa } from '../../lib/bahasa/BahasaProvider';
+import type { KunciBahasa } from '../../lib/bahasa/kamus-id';
 
 export interface RequestFilterBarProps {
   activeTab: RequestTabFilter;
@@ -33,31 +35,32 @@ export interface RequestFilterBarProps {
 // ini pada section hasilnya, komponen ini merujuknya.
 export const ID_REGION_HASIL_PERMINTAAN = 'hasil-permintaan';
 
-const TABS: Array<{ id: RequestTabFilter; label: string }> = [
-  { id: 'all', label: 'Semua Permintaan' },
-  { id: 'success', label: 'Sukses' },
-  { id: 'errors', label: 'Galat' },
+// PR-I4: label sebagai kunci kamus, diterjemahkan saat render.
+const TABS: Array<{ id: RequestTabFilter; label: KunciBahasa }> = [
+  { id: 'all', label: 'permintaan.tabSemua' },
+  { id: 'success', label: 'permintaan.tabSukses' },
+  { id: 'errors', label: 'permintaan.tabGalat' },
 ];
 
 
 
-const STATUS_OPTIONS = [
-  { value: '', label: 'Semua Status' },
+const STATUS_OPTIONS: Array<{ value: string; label: KunciBahasa | '200 OK' }> = [
+  { value: '', label: 'permintaan.statusSemua' },
   { value: '200', label: '200 OK' },
-  { value: '400', label: '400 Permintaan Buruk' },
-  { value: '401', label: '401 Tanpa Izin' },
-  { value: '429', label: '429 Terlalu Banyak Permintaan' },
-  { value: '500', label: '500 Galat Server' },
-  { value: '502', label: '502 Gateway Buruk' },
-  { value: '504', label: '504 Batas Waktu' },
+  { value: '400', label: 'permintaan.status400' },
+  { value: '401', label: 'permintaan.status401' },
+  { value: '429', label: 'permintaan.status429' },
+  { value: '500', label: 'permintaan.status500' },
+  { value: '502', label: 'permintaan.status502' },
+  { value: '504', label: 'permintaan.status504' },
 ];
 
-const TIME_RANGES = [
-  { value: '', label: 'Semua Waktu' },
-  { value: '15m', label: '15 Menit Terakhir' },
-  { value: '1h', label: '1 Jam Terakhir' },
-  { value: '24h', label: '24 Jam Terakhir' },
-  { value: '7d', label: '7 Hari Terakhir' },
+const TIME_RANGES: Array<{ value: string; label: KunciBahasa }> = [
+  { value: '', label: 'permintaan.waktuSemua' },
+  { value: '15m', label: 'permintaan.waktu15m' },
+  { value: '1h', label: 'permintaan.waktu1j' },
+  { value: '24h', label: 'permintaan.waktu24j' },
+  { value: '7d', label: 'permintaan.waktu7h' },
 ];
 
 export const RequestFilterBar: React.FC<RequestFilterBarProps> = ({
@@ -79,6 +82,7 @@ export const RequestFilterBar: React.FC<RequestFilterBarProps> = ({
   // B-840: span galat muat provider ber-id, dirujuk aria-describedby
   // Select provider selama galatnya tampil (pola GalatField B-812;
   // sejak B-1649 pemicunya Select kustom proyek, bukan select native).
+  const { t } = useBahasa();
   const idGalatProvider = `provider-galat-${useId().replace(/:/g, '')}`;
   // Filter lanjutan terlipat bawaan di viewport kecil (Fase 3 P5):
   // panel filter dulu memakan ±45% layar pertama di mobile. Dari sm ke
@@ -105,7 +109,7 @@ export const RequestFilterBar: React.FC<RequestFilterBarProps> = ({
             akan menciptakan rujukan yang salah). Pola yang benar:
             grup berisi tombol sakelar aria-pressed yang merujuk
             region hasil ber-id milik halaman lewat aria-controls. */}
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter status permintaan">
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t('permintaan.filterStatusAria')}>
           {TABS.map((tab) => {
             const isActive = activeTab === tab.id;
             return (
@@ -114,7 +118,7 @@ export const RequestFilterBar: React.FC<RequestFilterBarProps> = ({
                 type="button"
                 aria-pressed={isActive}
                 aria-controls={ID_REGION_HASIL_PERMINTAAN}
-                aria-label={`Filter ${tab.label}`}
+                aria-label={t('permintaan.filterAria', { label: t(tab.label) })}
                 onClick={() => onTabChange(tab.id)}
                 className={`min-h-[44px] sm:min-h-[36px] px-3.5 py-1.5 rounded-md text-xs font-medium transition-colors inline-flex items-center gap-1.5 cursor-pointer ${
                   isActive
@@ -124,7 +128,7 @@ export const RequestFilterBar: React.FC<RequestFilterBarProps> = ({
               >
                 {tab.id === 'success' && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />}
                 {tab.id === 'errors' && <AlertCircle className="w-3.5 h-3.5 text-rose-400" aria-hidden="true" />}
-                <span>{tab.label}</span>
+                <span>{t(tab.label)}</span>
               </button>
             );
           })}
@@ -135,11 +139,11 @@ export const RequestFilterBar: React.FC<RequestFilterBarProps> = ({
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none" aria-hidden="true" />
           <input
             type="text"
-            placeholder="Cari permintaan…"
+            placeholder={t('permintaan.cariPlaceholder')}
             value={search}
             onChange={(e) => onSearchChange(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && onSearchSubmit?.()}
-            aria-label="Cari permintaan berdasarkan ID permintaan, model yang diminta, atau nama penyedia"
+            aria-label={t('permintaan.cariAria')}
             className="input-ringkas w-full min-h-[34px] sm:min-h-[36px] pl-9 pr-8 py-2 bg-bg-surface-2 border border-border rounded-nav text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent transition-colors"
           />
           {search && (
@@ -149,7 +153,7 @@ export const RequestFilterBar: React.FC<RequestFilterBarProps> = ({
                 onSearchChange('');
                 onSearchSubmit?.('');
               }}
-              aria-label="Hapus kata kunci pencarian"
+              aria-label={t('permintaan.hapusKataKunciAria')}
               className="absolute right-1 top-1/2 -translate-y-1/2 min-w-[28px] min-h-[28px] inline-flex items-center justify-center text-text-muted hover:text-white rounded-md transition-colors"
             >
               <X className="w-3.5 h-3.5" aria-hidden="true" />
@@ -166,7 +170,7 @@ export const RequestFilterBar: React.FC<RequestFilterBarProps> = ({
         className="sm:hidden inline-flex items-center gap-1.5 min-h-[44px] px-2 text-xs font-medium text-text-secondary cursor-pointer"
       >
         <Filter className="w-3.5 h-3.5 text-accent-text" aria-hidden="true" />
-        <span>Filter Lanjutan</span>
+        <span>{t('permintaan.filterLanjutan')}</span>
         {jumlahFilterLanjutan > 0 && (
           <span className="px-1.5 py-0.5 rounded-full bg-accent/15 text-accent-text text-[11px] font-mono">
             {jumlahFilterLanjutan}
@@ -184,7 +188,7 @@ export const RequestFilterBar: React.FC<RequestFilterBarProps> = ({
       >
         <div className="flex items-center gap-1.5 text-text-muted font-medium text-[11px] mr-1">
           <Filter className="w-3.5 h-3.5 text-accent-text" aria-hidden="true" />
-          <span>Filter Lanjutan:</span>
+          <span>{t('permintaan.filterLanjutanTitik')}</span>
         </div>
 
         {/* Dropdown Provider — B-1649: Select kustom proyek menggantikan
@@ -201,23 +205,23 @@ export const RequestFilterBar: React.FC<RequestFilterBarProps> = ({
                 value={providerFilter}
                 onChange={onProviderFilterChange}
                 options={[
-                  { value: '', label: 'Semua Penyedia' },
+                  { value: '', label: t('permintaan.semuaPenyedia') },
                   ...providers.map((p) => ({ value: p.id, label: p.name })),
                   // B-1654(b): keterangan galat ikut tampil DI DALAM
                   // daftar (opsi nonaktif) — di ponsel span alert di
                   // samping tertutup backdrop bottom sheet.
                   ...(providersError
-                    ? [{ value: '__galat_provider', label: 'Daftar penyedia gagal dimuat', disabled: true }]
+                    ? [{ value: '__galat_provider', label: t('permintaan.daftarPenyediaGagal'), disabled: true }]
                     : []),
                 ]}
-                placeholder="Pilih penyedia"
-                aria-label="Filter berdasarkan penyedia upstream"
+                placeholder={t('permintaan.pilihPenyedia')}
+                aria-label={t('permintaan.filterPenyediaAria')}
                 aria-describedby={providersError ? idGalatProvider : undefined}
               />
             </div>
             {providersError && (
               <span id={idGalatProvider} role="alert" className="text-[11px] text-red-400">
-                Daftar penyedia gagal dimuat
+                {t('permintaan.daftarPenyediaGagal')}
               </span>
             )}
           </div>
@@ -231,9 +235,9 @@ export const RequestFilterBar: React.FC<RequestFilterBarProps> = ({
               triggerClassName="min-h-[44px] sm:min-h-[32px]"
               value={statusFilter}
               onChange={onStatusFilterChange}
-              options={STATUS_OPTIONS}
-              placeholder="Pilih status"
-              aria-label="Filter berdasarkan kode status HTTP"
+              options={STATUS_OPTIONS.map((o) => ({ value: o.value, label: o.label === '200 OK' ? o.label : t(o.label) }))}
+              placeholder={t('permintaan.pilihStatus')}
+              aria-label={t('permintaan.filterStatusHttpAria')}
             />
           </div>
         )}
@@ -248,9 +252,9 @@ export const RequestFilterBar: React.FC<RequestFilterBarProps> = ({
                 triggerClassName="min-h-[44px] sm:min-h-[32px]"
                 value={timeRangeFilter}
                 onChange={onTimeRangeFilterChange}
-                options={TIME_RANGES}
-                placeholder="Pilih rentang waktu"
-                aria-label="Filter berdasarkan rentang waktu"
+                options={TIME_RANGES.map((o) => ({ value: o.value, label: t(o.label) }))}
+                placeholder={t('permintaan.pilihRentangWaktu')}
+                aria-label={t('permintaan.filterRentangAria')}
               />
             </div>
           </div>
@@ -261,11 +265,11 @@ export const RequestFilterBar: React.FC<RequestFilterBarProps> = ({
           <button
             type="button"
             onClick={onResetFilters}
-            aria-label="Setel ulang semua filter permintaan"
+            aria-label={t('permintaan.setelUlangAria')}
             className="min-h-[44px] sm:min-h-[32px] px-2.5 py-1 text-[11px] text-text-muted hover:text-rose-400 hover:bg-rose-500/10 rounded-inner transition-colors ml-auto inline-flex items-center gap-1 cursor-pointer"
           >
             <X className="w-3 h-3" aria-hidden="true" />
-            <span>Setel Ulang Filter</span>
+            <span>{t('permintaan.setelUlangFilter')}</span>
           </button>
         )}
       </div>

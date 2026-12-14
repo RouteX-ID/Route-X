@@ -7,6 +7,7 @@ import { LiveRequestsFeed } from './components/dashboard/LiveRequestsFeed';
 import { RuleProvidersDrawer } from './components/routing/RuleProvidersDrawer';
 import { ToastProvider } from './context/ToastContext';
 import type { EgressPool, Provider, RequestLog, RoutingRule } from './types';
+import { kamusId } from './lib/bahasa/kamus-id';
 
 // Putaran Bersih UI/UX #19 — Lane 4 (B-1054..B-1062, B-1065):
 // spec pengunci ditulis MERAH-DULU di atas basis 21064052.
@@ -77,7 +78,7 @@ describe('B-1056: fallback wilayah/jenis egress berbahasa antarmuka', () => {
   it('sumber EgressPoolCard memakai fallback Global/PROKSI', () => {
     const src = baca('components/egress/EgressPoolCard.tsx');
     expect(src).toContain("pool.region || 'Global'");
-    expect(src).toContain("pool.kind || 'PROKSI'");
+    expect(src).toContain("pool.kind || t('egress.proksiJenis')"); expect(kamusId['egress.proksiJenis']).toContain('PROKSI');
   });
 });
 
@@ -86,17 +87,17 @@ describe('B-1057: label mode/strategi Inggris polos menjadi Bahasa Indonesia', (
     {
       berkas: 'components/routing/CreateRuleDrawer.tsx',
       hilang: ['>Model Only<', 'Failover &amp; Combo Cascade'],
-      tampil: ['>Model Saja<', 'Failover &amp; Kaskade Combo'],
+      tampil: ["t('perutean.modeModelSaja')", "t('perutean.modeCombo')"],
     },
     {
       berkas: 'components/routing/EditRuleDrawer.tsx',
       hilang: ['>Model Only<', 'Failover &amp; Combo Cascade'],
-      tampil: ['>Model Saja<', 'Failover &amp; Kaskade Combo'],
+      tampil: ["t('perutean.modeModelSaja')", "t('perutean.modeCombo')"],
     },
     {
       berkas: 'components/routing/RuleCard.tsx',
       hilang: ['<span>Priority Failover</span>', 'Direct 1:1 Passthrough', 'Providers\n          </Button>', 'Provider\n          </Button>'],
-      tampil: ['{LABEL_STRATEGI.priority.label}', 'Terusan Langsung 1:1', 'Penyedia\n          </Button>'],
+      tampil: ['{t(LABEL_STRATEGI.priority.label)}', "t('perutean.terusanLangsung')", "{t('perutean.penyedia')}"],
     },
     {
       berkas: 'components/providers/ProviderCard.tsx',

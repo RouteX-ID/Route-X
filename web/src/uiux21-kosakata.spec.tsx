@@ -87,17 +87,17 @@ describe('B-1095: "request" menjadi "Permintaan" di 7 situs', () => {
     expect(src).not.toContain('Filter status request');
     expect(src).not.toContain('Cari ID request, model, atau provider...');
     expect(src).not.toContain('Cari request berdasarkan ID request');
-    expect(src).toContain('Filter status permintaan');
-    expect(src).toContain('Cari permintaan…');
-    expect(src).toContain('Cari permintaan berdasarkan ID permintaan');
+    expect(src).toContain('permintaan.filterStatusAria'); expect(kamusId['permintaan.filterStatusAria']).toContain('Filter status permintaan');
+    expect(src).toContain('permintaan.cariPlaceholder'); expect(kamusId['permintaan.cariPlaceholder']).toContain('Cari permintaan…');
+    expect(src).toContain('permintaan.cariAria'); expect(kamusId['permintaan.cariAria']).toContain('Cari permintaan berdasarkan ID permintaan');
   });
 
   it('ComboBuilder: teks bantu strategi + anggaran memakai "permintaan"', () => {
     const src = baca('components/routing/ComboBuilder.tsx');
     expect(src).not.toContain('saat request tiba');
     expect(src).not.toContain('request upstream, lalu berhenti');
-    expect(src).toContain('saat permintaan tiba');
-    expect(src).toContain('permintaan upstream, lalu berhenti');
+    expect(src).toContain('perutean.catatanLatensiTerendah'); expect(kamusId['perutean.catatanLatensiTerendah']).toContain('saat permintaan tiba');
+    expect(src).toContain('perutean.catatanPermintaanLain'); expect(kamusId['perutean.catatanPermintaanLain']).toContain('permintaan upstream'); expect(kamusId['perutean.catatanAnggaranAkhir']).toContain(', lalu berhenti.');
   });
 
   it('Client + Users: pesan konfirmasi hapus + catatan peran memakai "permintaan"', () => {
@@ -113,14 +113,14 @@ describe('B-1096: "attempt(s)" menjadi "{n} percobaan"', () => {
     const src = baca('components/routing/ComboBuilder.tsx');
     expect(src).not.toContain("attempt{value.attempts > 1 ? 's' : ''}");
     expect(src).not.toContain('Anggaran Attempts');
-    expect(src).toContain('Anggaran: {value.attempts} percobaan');
-    expect(src).toContain('Anggaran Percobaan');
+    expect(src).toContain('perutean.anggaranSatu'); expect(kamusId['perutean.anggaranLain']).toContain('Anggaran: {jumlah} percobaan');
+    expect(src).toContain('perutean.anggaranPercobaan'); expect(kamusId['perutean.anggaranPercobaan']).toContain('Anggaran Percobaan');
   });
 
   it('RuleCard: hitung percobaan kartu combo memakai "percobaan"', () => {
     const src = baca('components/routing/RuleCard.tsx');
     expect(src).not.toContain('{rule.max_attempts} attempts');
-    expect(src).toContain('{rule.max_attempts} percobaan');
+    expect(src).toContain('perutean.percobaanSatu'); expect(kamusId['perutean.percobaanLain']).toContain('{jumlah} percobaan');
   });
 
   it('situs tambahan (terlewat sensus): pesan galat validasi rulePipeline memakai "percobaan"', () => {
@@ -128,7 +128,7 @@ describe('B-1096: "attempt(s)" menjadi "{n} percobaan"', () => {
     // + drawer aturan — kata yang sama di permukaan yang sama.
     const src = baca('lib/rulePipeline.ts');
     expect(src).not.toContain('Anggaran attempts harus bilangan bulat');
-    expect(src).toContain('Anggaran percobaan harus bilangan bulat');
+    expect(src).toContain('perutean.validasiAnggaran'); expect(kamusId['perutean.validasiAnggaran']).toContain('Anggaran percobaan harus bilangan bulat');
   });
 });
 
@@ -136,7 +136,7 @@ describe('B-1097: "bypass" menjadi padanan Indonesia', () => {
   it('Egress: deskripsi empty-state memakai "melewati pemblokiran"', () => {
     const src = baca('pages/Egress.tsx');
     expect(src).not.toContain('bypass pemblokiran wilayah AI');
-    expect(src).toContain('melewati pemblokiran wilayah AI');
+    expect(src).toContain('egress.tambahProksiDeskripsi'); expect(kamusId['egress.tambahProksiDeskripsi']).toContain('melewati pemblokiran wilayah AI');
   });
 
   it('RuleCard: chip "Context Bypass" menjadi "Lewat Konteks"', () => {
@@ -145,7 +145,7 @@ describe('B-1097: "bypass" menjadi padanan Indonesia', () => {
     // "Konteks Bypass" yang masih menyimpan kata Inggrisnya).
     const src = baca('components/routing/RuleCard.tsx');
     expect(src).not.toContain('Context Bypass');
-    expect(src).toContain('Lewat Konteks');
+    expect(src).toContain('perutean.lewatKonteks'); expect(kamusId['perutean.lewatKonteks']).toContain('Lewat Konteks');
     // Chip tetangga dipertahankan sebagai glos berkode.
     expect(src).toContain('429/5xx Failover');
   });

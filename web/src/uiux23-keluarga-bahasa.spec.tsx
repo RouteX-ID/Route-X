@@ -1,3 +1,4 @@
+import { kamusId } from './lib/bahasa/kamus-id';
 import { describe, it, expect } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
@@ -101,7 +102,7 @@ describe('B-1159: keluarga "Edit" menjadi "Ubah" (6 situs)', () => {
   it('EditRuleDrawer: judul "Edit Aturan:" hilang, "Ubah Aturan:" tampil', () => {
     const src = baca('components/routing/EditRuleDrawer.tsx');
     expect(src).not.toContain('Edit Aturan:');
-    expect(src).toContain('Ubah Aturan:');
+    expect(src).toContain('perutean.ubahAturanJudul'); expect(kamusId['perutean.ubahAturanJudul']).toContain('Ubah Aturan:');
   });
 
   it('render: EditRuleDrawer menampilkan judul "Ubah Aturan: aturan-uji"', () => {
@@ -125,8 +126,8 @@ describe('B-1159: keluarga "Edit" menjadi "Ubah" (6 situs)', () => {
     const src = baca('components/routing/RuleCard.tsx');
     expect(src).not.toContain('Edit aturan ${rule.name}');
     expect(src).not.toContain('Edit Aturan');
-    expect(src).toContain('Ubah aturan ${rule.name}');
-    expect(src).toContain('Ubah Aturan');
+    expect(src).toContain('perutean.ubahAturanAria'); expect(kamusId['perutean.ubahAturanAria']).toContain('Ubah aturan {nama}');
+    expect(src).toContain('perutean.ubahAturan'); expect(kamusId['perutean.ubahAturan']).toContain('Ubah Aturan');
   });
 
   it('render: RuleCard menampilkan tombol "Ubah Aturan"', () => {
@@ -155,7 +156,7 @@ describe('B-1159: keluarga "Edit" menjadi "Ubah" (6 situs)', () => {
   it('RuleProvidersDrawer: judul "Edit Penyedia & Bobot" hilang, "Ubah …" tampil', () => {
     const src = baca('components/routing/RuleProvidersDrawer.tsx');
     expect(src).not.toContain('Edit Penyedia & Bobot');
-    expect(src).toContain('Ubah Penyedia & Bobot');
+    expect(src).toContain('perutean.ubahPenyediaBobotJudul'); expect(kamusId['perutean.ubahPenyediaBobotJudul']).toContain('Ubah Penyedia & Bobot');
   });
 
   it('render: RuleProvidersDrawer menampilkan judul "Ubah Penyedia & Bobot"', () => {
@@ -178,7 +179,7 @@ describe('B-1159: keluarga "Edit" menjadi "Ubah" (6 situs)', () => {
   it('EditEgressDrawer: judul "Edit Egress Proxy Pool" hilang, "Ubah …" tampil', () => {
     const src = baca('components/egress/EditEgressDrawer.tsx');
     expect(src).not.toContain('Edit Egress Proxy Pool');
-    expect(src).toContain('Ubah Pool Proxy Egress');
+    expect(src).toContain('egress.ubahPoolJudul'); expect(kamusId['egress.ubahPoolJudul']).toContain('Ubah Pool Proxy Egress');
   });
 
   it('render: EditEgressDrawer menampilkan judul "Ubah Pool Proxy Egress"', () => {
@@ -200,7 +201,7 @@ describe('B-1159: keluarga "Edit" menjadi "Ubah" (6 situs)', () => {
     const src = baca('components/egress/EgressPoolCard.tsx');
     // Teks tombol berdiri di baris sendiri (">\n  Ubah\n</Button>").
     expect(src).not.toContain('          Edit\n');
-    expect(src).toContain('          Ubah\n');
+    expect(src).toContain("{t('egress.ubah')}"); expect(kamusId['egress.ubah']).toContain('Ubah');
   });
 
   it('render: EgressPoolCard menampilkan tombol "Ubah"', () => {
@@ -220,7 +221,7 @@ describe('B-1159: keluarga "Edit" menjadi "Ubah" (6 situs)', () => {
   it('CloudProvisionDrawer: prosa "edit provider" hilang, "ubah penyedia" tampil (B-1731)', () => {
     const src = baca('components/egress/CloudProvisionDrawer.tsx');
     expect(src).not.toContain('edit provider yang Anda inginkan');
-    expect(src).toContain('ubah penyedia yang Anda inginkan');
+    expect(src).toContain('egress.langkahTengah'); expect(kamusId['egress.langkahTengah']).toContain('ubah penyedia yang Anda inginkan');
   });
 });
 
@@ -323,7 +324,7 @@ describe('B-1160: keluarga "Rate Limit"/"limit"/"Batas Kecepatan" menjadi "Batas
 describe('Batas MR-2 (penjaga): yang dinyatakan TIDAK disentuh tetap ada', () => {
   it('kutipan harfiah nama izin Cloudflare dipertahankan', () => {
     const src = baca('components/egress/CloudProvisionDrawer.tsx');
-    expect(src).toContain("Token dengan izin 'AI Gateway: Edit'");
+    expect(src).toContain('egress.cfTokenPlaceholder'); expect(kamusId['egress.cfTokenPlaceholder']).toContain('Token dengan izin \'AI Gateway: Edit\'');
   });
 
   it('satuan RPM/TPM/RPS dipertahankan', () => {

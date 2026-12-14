@@ -1,3 +1,5 @@
+import { t } from '../lib/bahasa/inti';
+
 export async function copyTextToClipboard(text: string): Promise<void> {
   if (navigator.clipboard?.writeText) {
     try {
@@ -22,7 +24,7 @@ export async function copyTextToClipboard(text: string): Promise<void> {
   try {
     const successful = document.execCommand('copy');
     if (!successful) {
-      throw new Error('Papan klip tidak dapat diakses di peramban ini.');
+      throw new Error(t('umum.papanKlipTidakTersedia'));
     }
   } finally {
     document.body.removeChild(textArea);
