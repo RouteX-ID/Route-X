@@ -225,7 +225,7 @@ describe('B-1732: aria-label hapus penyedia', () => {
 describe('B-1720: tab-bar Anggaran satu baris di 390px', () => {
   const src = baca('pages/Budgets.tsx');
   it('wadah tanpa wrap + dapat digulir di lebar sangat sempit; kedua tab 11px ponsel + px-2 + nowrap + ikon shrink-0', () => {
-    expect(src).toContain('flex flex-nowrap overflow-x-auto border-b border-border/80 gap-1 sm:gap-2');
+    expect(src).toContain('flex flex-nowrap overflow-x-auto border-b border-border/80 gap-2'); // B-1901
     expect(hitung(src, 'text-[11px] sm:text-xs')).toBe(2);
     expect(hitung(src, 'px-2 sm:px-4')).toBe(2);
     expect(hitung(src, 'whitespace-nowrap')).toBe(2);
@@ -384,8 +384,8 @@ describe('B-1727 (ronde 1 Neon, UI #4/#5): lantai + padding form inline Credenti
 describe('B-1708-A2 (ronde 1 Neon, UI #7): wadah pemilih mode CreateRuleDrawer samar', () => {
   const src = baca('components/routing/CreateRuleDrawer.tsx');
   it('wadah mode bg-bg-surface-2/40; pola solid punah', () => {
-    expect(src).toContain('grid grid-cols-2 gap-1.5 p-1 bg-bg-surface-2/40 border border-border rounded-xl');
-    expect(src).not.toContain('grid grid-cols-2 gap-1.5 p-1 bg-bg-surface-2 border border-border rounded-xl');
+    expect(src).toContain('grid grid-cols-2 gap-2 p-1 bg-bg-surface-2/40 border border-border rounded-xl'); // B-1901 gap-2
+    expect(src).not.toContain('grid grid-cols-2 gap-2 p-1 bg-bg-surface-2 border border-border rounded-xl');
   });
 });
 

@@ -340,11 +340,7 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
                           </span>
                           <span className="text-text-muted">➔</span>
                           <span className="px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 whitespace-nowrap">
-                            Tier 1 (Cepat)
-                          </span>
-                          <span className="text-text-muted">➔</span>
-                          <span className="px-1.5 py-0.5 rounded bg-bg-surface-1 border border-border text-text-secondary whitespace-nowrap">
-                            Tier 2 (Unggulan)
+                            {config.target || 'Combo terpilih'}
                           </span>
                         </div>
                       </div>

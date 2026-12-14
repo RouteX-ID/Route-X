@@ -249,7 +249,7 @@ export const CircuitBreakersPanel: React.FC<CircuitBreakersPanelProps> = ({
               className="min-h-[44px] sm:min-h-[34px] px-3 text-xs"
               aria-label="Segarkan status pemutus sirkuit"
             >
-              <RefreshCw className={`w-3.5 h-3.5 mr-1.5 ${isBreakersLoading ? 'animate-spin' : ''}`} aria-hidden="true" />
+              {!isBreakersLoading && <RefreshCw className="w-3.5 h-3.5 mr-1.5" aria-hidden="true" />}
               Segarkan
             </Button>
           </div>

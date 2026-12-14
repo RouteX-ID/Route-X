@@ -433,6 +433,13 @@ export const UsersPage: React.FC = () => {
   // kelolaKotor yang sudah ada (ia sendiri sudah bergating
   // detailUserId !== null).
   useDaftarkanPemeriksaKotor(detailUserId !== null, kelolaKotor);
+  // B-1901: tutup lokal drawer Tambah Pengguna berpenjaga draf
+  // (sebelumnya onClose polos membuang isian tanpa konfirmasi).
+  const mintaTutupBuat = usePenjagaPerubahan(
+    confirmModal,
+    JSON.stringify(newUser) !==
+      JSON.stringify({ email: '', name: '', password: '', role: 'user' }),
+  );
 
   return (
     <div className="space-y-6">
@@ -458,7 +465,7 @@ export const UsersPage: React.FC = () => {
           bawahnya adalah data terakhir saat muat ulang gagal. */}
       {loadError != null && users.length > 0 && <PenandaDataTerakhir />}
 
-      {isLoading ? (
+      {isLoading && users.length === 0 ? (
         /* Loading skeleton — tabel minimalis (Item 4.2) */
         <Card className="overflow-hidden">
           <div className="animate-pulse divide-y divide-border">
@@ -739,11 +746,11 @@ export const UsersPage: React.FC = () => {
 
       <Drawer
         isOpen={isCreateOpen}
-        onClose={() => setIsCreateOpen(false)}
+        onClose={() => void mintaTutupBuat(() => setIsCreateOpen(false))}
         title="Tambah Pengguna"
         footer={
           <>
-            <Button variant="ghost" onClick={() => setIsCreateOpen(false)}>
+            <Button variant="ghost" onClick={() => void mintaTutupBuat(() => setIsCreateOpen(false))}>
               Batal
             </Button>
             <Button variant="primary" type="submit" form="create-user-form" disabled={membuatPengguna} isLoading={membuatPengguna}>

@@ -213,7 +213,7 @@ export const APIKeyCard: React.FC<APIKeyCardProps> = ({
             </span>
           </div>
 
-          <div className="flex items-center gap-1 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
             {apiKey.raw_key && (
               <Tooltip content={isRevealed ? 'Sembunyikan Kunci' : 'Tampilkan Kunci'} position="top">
                 <button

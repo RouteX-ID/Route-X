@@ -68,7 +68,7 @@ export const Settings: React.FC = () => {
   // Pengaturan Runtime state
   const [settings, setSettings] = useState<RuntimeSettingItem[]>([]);
   const [editValues, setEditValues] = useState<Record<string, string>>({});
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   // Sisa W4-B04 (Tahap Redesain): waktu muat PENUH daftar
   // parameter terakhir yang BERHASIL — dicantumkan pada penanda
@@ -100,7 +100,7 @@ export const Settings: React.FC = () => {
   const [domainConfig, setDomainConfig] = useState<DomainConfig | null>(null);
   const [inputDomain, setInputDomain] = useState('');
   const [inputMode, setInputMode] = useState<SSLProviderMode>('letsencrypt');
-  const [isDomainLoading, setIsDomainLoading] = useState(false);
+  const [isDomainLoading, setIsDomainLoading] = useState(true);
   const [isDomainSaving, setIsDomainSaving] = useState(false);
   // Flag lepas-domain terpisah (audit3 V-FF-19): tombol Simpan dan Lepas
   // dulu berbagi satu flag, jadi keduanya berputar bersama dan yang tidak
@@ -114,7 +114,7 @@ export const Settings: React.FC = () => {
 
   // Backup & Disaster Recovery state
   const [backupStatus, setBackupStatus] = useState<BackupStatusResponse | null>(null);
-  const [isBackupLoading, setIsBackupLoading] = useState(false);
+  const [isBackupLoading, setIsBackupLoading] = useState(true);
   // B-412: galat muat status backup — dulu kegagalannya hanya
   // console.error, jadi tab menampilkan status tak-terukur sebagai
   // klaim definitif.

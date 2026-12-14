@@ -333,16 +333,16 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
     const tpm = num(formData.tokens_per_minute);
     const rps = num(formData.requests_per_second);
     if (rpm < 0 || tpm < 0 || rps < 0) {
-      toast.error('RPM/TPM/RPS tidak boleh negatif.', 'Data Anggaran Tidak Lengkap');
+      toast.error('RPM/TPM/RPS tidak boleh negatif.', 'Data Batas Laju Tidak Lengkap');
       return { field: 'batas' as const, pesan: 'RPM/TPM/RPS tidak boleh negatif.' };
     }
     if (rpm === 0 && tpm === 0 && rps === 0) {
-      toast.error('Isi minimal satu batas (RPM/TPM/RPS) lebih dari 0.', 'Data Anggaran Tidak Lengkap');
+      toast.error('Isi minimal satu batas (RPM/TPM/RPS) lebih dari 0.', 'Data Batas Laju Tidak Lengkap');
       return { field: 'batas' as const, pesan: 'Isi minimal satu batas (RPM/TPM/RPS) lebih dari 0.' };
     }
     const finalScopeId = formData.scope === 'global' ? 'global' : formData.scope_id.trim();
     if (!finalScopeId) {
-      toast.error('Pilih atau masukkan target cakupan.', 'Data Anggaran Tidak Lengkap');
+      toast.error('Pilih atau masukkan target cakupan.', 'Data Batas Laju Tidak Lengkap');
       return { field: 'target' as const, pesan: 'Pilih atau masukkan target cakupan.' };
     }
     try {
@@ -451,7 +451,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
       />
 
       {/* Tab Switcher Pills */}
-      <div className="flex flex-nowrap overflow-x-auto border-b border-border/80 gap-1 sm:gap-2" role="tablist">
+      <div className="flex flex-nowrap overflow-x-auto border-b border-border/80 gap-2" role="tablist">
         <button
           type="button"
           role="tab"
@@ -528,7 +528,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
       {/* ===================== TAB 1: BATAS ANGGARAN (USD) ===================== */}
       {activeTab === 'budgets' && (
         <div role="tabpanel" id="panel-budgets" aria-labelledby="tab-budgets" className="space-y-6">
-          {isLoading ? (
+          {isLoading && budgets.length === 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" data-testid="budgets-loading-skeleton">
               {[1, 2, 3].map((i) => (
                 <Card key={i} bodyClassName="p-3 sm:p-5 space-y-4" className="animate-pulse">
@@ -629,7 +629,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
       {/* ===================== TAB 2: BATAS LAJU TRAFIK (RATE LIMITS) ===================== */}
       {activeTab === 'limits' && (
         <div role="tabpanel" id="panel-limits" aria-labelledby="tab-limits" className="space-y-6">
-          {isLoading ? (
+          {isLoading && limits.length === 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" data-testid="limits-loading-skeleton">
               {[1, 2, 3].map((i) => (
                 <Card key={i} bodyClassName="p-3 sm:p-5 space-y-4" className="animate-pulse">

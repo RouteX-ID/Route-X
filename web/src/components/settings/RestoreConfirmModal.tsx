@@ -8,7 +8,7 @@ export const RestoreConfirmModal: React.FC<RestoreConfirmModalProps> = ({
   isOpen,
   isRestoring,
   selectedBackupFile,
-  databaseName = 'routex_prod',
+  databaseName,
   onClose,
   onConfirmRestore,
 }) => {
@@ -65,12 +65,12 @@ export const RestoreConfirmModal: React.FC<RestoreConfirmModalProps> = ({
           <div className="flex justify-between text-text-secondary">
             <span>Ukuran Berkas:</span>
             <span className="text-accent-text">
-              {selectedBackupFile ? `${(selectedBackupFile.size / 1024).toFixed(1)} KB` : '-'}
+              {selectedBackupFile ? `${(selectedBackupFile.size / 1024).toLocaleString('id-ID', { maximumFractionDigits: 1 })} KB` : '-'}
             </span>
           </div>
           <div className="flex justify-between text-text-secondary">
             <span>Target Basis Data:</span>
-            <span className="text-text-primary">{databaseName}</span>
+            <span className="text-text-primary">{databaseName || 'Belum terukur — status cadangan belum termuat'}</span>
           </div>
         </div>
 

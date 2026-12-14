@@ -363,7 +363,7 @@ export const ChangePassword: React.FC = () => {
               </div>
             </div>
 
-            <Button type="submit" variant="primary" size="lg" isLoading={isLoading} disabled={success} className="w-full mt-2 min-h-[42px] font-medium">
+            <Button type="submit" variant="primary" size="lg" isLoading={isLoading} disabled={success} className="w-full mt-2 min-h-[44px] font-medium">
               Simpan Kata Sandi Baru
             </Button>
 

@@ -279,7 +279,7 @@ export const CreateAPIKeyDrawer: React.FC<CreateAPIKeyDrawerProps> = ({
             <Clock className="w-3.5 h-3.5 shrink-0 text-accent-text" aria-hidden="true" />
             Masa Berlaku Kunci
           </span>
-          <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
+          <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
             {[
               { id: 'never', label: 'Selamanya' },
               { id: '30d', label: '30 Hari' },

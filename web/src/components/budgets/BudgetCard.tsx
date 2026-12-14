@@ -27,13 +27,15 @@ export const BudgetCard: React.FC<BudgetCardProps> = ({
    * Isian batang kuota POLOS (W2-05): sampel Calm Console memakai
    * isian aksen polos dan warna hangat hanya untuk masalah —
    * gradien + glow berwarna pada keadaan sehat dihapus.
-   * - <70%: aksen
-   * - 70-90%: amber-400 polos
-   * - >90%: status-error polos
+   * - di bawah ambang peringatan anggaran ini: aksen
+   * - mencapai/melewati ambang: amber-400 polos
+   * - >=100%: status-error polos
+   * Ambang dibaca dari anggaran (B-1901) — bukan hardcode 70/90
+   * yang membuat anggaran berambang 50% tetap hijau di 60%.
    */
   const getProgressFill = (percent: number) => {
-    if (percent > 90) return 'bg-rose-400';
-    if (percent >= 70) return 'bg-amber-400';
+    if (percent >= 100) return 'bg-rose-400';
+    if (percent >= threshold) return 'bg-amber-400';
     return 'bg-accent';
   };
 
@@ -111,7 +113,7 @@ export const BudgetCard: React.FC<BudgetCardProps> = ({
             <CalendarClock className="w-3 h-3 text-accent-text" aria-hidden="true" />
             <span>{getResetLabel(budget.period)}</span>
           </span>
-          <Badge variant={pct > 90 ? 'error' : pct >= 70 ? 'warn' : 'success'}>
+          <Badge variant={pct >= 100 ? 'error' : pct >= threshold ? 'warn' : 'success'}>
             {pct}%
           </Badge>
         </div>
@@ -170,7 +172,7 @@ export const BudgetCard: React.FC<BudgetCardProps> = ({
           <Power className="w-3 h-3" aria-hidden="true" />
           <span>{budget.enabled ? 'Aktif' : 'Nonaktif'}</span>
         </button>
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-2">
           <Button
             variant="secondary"
             size="sm"

@@ -82,7 +82,7 @@ describe('Webhooks — muatan ulang riwayat gagal (B-452)', () => {
     );
 
     // Buka drawer riwayat lewat kartu webhook.
-    fireEvent.click(await screen.findByText('Webhook Uji'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Riwayat' })); // B-1901 tombol eksplisit
     expect(await screen.findByText('request.completed')).toBeInTheDocument();
     expect(screen.queryByText(/mungkin basi/)).toBeNull();
 
@@ -191,7 +191,7 @@ describe('Webhooks — ikon tombol keadaan kosong (B-819)', () => {
 // tabIndex 0 + aria-label + Enter/Spasi dengan PENJAGA TARGET
 // (e.target === e.currentTarget) agar tombol bersarang (toggle,
 // Test, Hapus) tidak ikut memicu baris.
-describe('Webhooks — baris terjangkau keyboard (B-878)', () => {
+describe('Webhooks — riwayat via tombol eksplisit (B-1901, supersesi B-878)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockList.mockResolvedValue({ items: [WH] });
@@ -199,58 +199,33 @@ describe('Webhooks — baris terjangkau keyboard (B-878)', () => {
     mockTest.mockResolvedValue({ status: 'success', duration_ms: 12 });
   });
 
-  const renderHalaman = async () => {
+  it('kartu bukan role=button bersarang; tombol Riwayat membuka riwayat', async () => {
     render(
       <ToastProvider>
         <Webhooks />
       </ToastProvider>
     );
-    return screen.findByRole('button', {
-      name: 'Lihat riwayat pengiriman webhook Webhook Uji',
-    });
-  };
-
-  it('baris ter-render dengan role button dan tabIndex 0', async () => {
-    const baris = await renderHalaman();
-    expect(baris).toHaveAttribute('tabIndex', '0');
-  });
-
-  it('B-1701: baris adalah panel samar per entitas, bukan daftar datar berpembagi', async () => {
-    const baris = await renderHalaman();
-    // Panel samar per entitas meniru ProviderCard (aturan B-1631).
-    expect(baris.className).toContain('bg-bg-surface-1/40');
-    expect(baris.className).toContain('border-border/60');
-    expect(baris.className).toContain('rounded-xl');
-    expect(baris.className).toContain('p-3');
-    expect(baris.className).toContain('sm:p-5');
-    // Wadah tumpukan berjarak, BUKAN pembagi daftar lama.
-    const wadah = baris.parentElement;
-    expect(wadah?.className).toContain('space-y-4');
-    expect(wadah?.className).not.toContain('divide-y');
-    expect(wadah?.className).not.toContain('border-y');
-  });
-
-  it('Enter pada baris membuka riwayat pengiriman', async () => {
-    const baris = await renderHalaman();
-    fireEvent.keyDown(baris, { key: 'Enter' });
+    const tombol = await screen.findByRole('button', { name: 'Riwayat' });
+    // Kartu induk tidak interaktif (nested-interactive B-1901).
+    expect(tombol.closest('[role="button"]')).toBeNull();
+    fireEvent.click(tombol);
     expect(mockDeliveries).toHaveBeenCalledWith('wh-1');
     expect(await screen.findByText('Pengiriman Webhook')).toBeInTheDocument();
   });
 
-  it('Spasi pada baris membuka riwayat pengiriman', async () => {
-    const baris = await renderHalaman();
-    fireEvent.keyDown(baris, { key: ' ' });
-    expect(mockDeliveries).toHaveBeenCalledWith('wh-1');
-  });
-
-  it('Enter pada tombol toggle bersarang TIDAK membuka riwayat (penjaga target)', async () => {
-    const baris = await renderHalaman();
-    expect(baris).toHaveAttribute('tabIndex', '0');
-    const toggle = screen.getByRole('button', {
-      name: 'Nonaktifkan webhook Webhook Uji',
-    });
-    fireEvent.keyDown(toggle, { key: 'Enter' });
-    expect(mockDeliveries).not.toHaveBeenCalled();
+  it('B-1701: kartu adalah panel samar per entitas', async () => {
+    render(
+      <ToastProvider>
+        <Webhooks />
+      </ToastProvider>
+    );
+    const tombol = await screen.findByRole('button', { name: 'Riwayat' });
+    const kartu = tombol.closest('.rounded-xl');
+    expect(kartu?.className).toContain('bg-bg-surface-1/40');
+    expect(kartu?.className).toContain('border-border/60');
+    expect(kartu?.className).toContain('p-3');
+    expect(kartu?.className).toContain('sm:p-5');
+    expect(kartu?.parentElement?.className).toContain('space-y-4');
   });
 });
 
@@ -321,7 +296,7 @@ describe('Webhooks — judul detail pengiriman Indonesia-primer (B-883)', () => 
         <Webhooks />
       </ToastProvider>
     );
-    fireEvent.click(await screen.findByText('Webhook Uji'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Riwayat' })); // B-1901 tombol eksplisit
     const tombolDetail = await screen.findByRole('button', {
       name: 'Lihat detail pengiriman request.completed',
     });

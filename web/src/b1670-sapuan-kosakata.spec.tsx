@@ -150,10 +150,10 @@ describe('B-1670: sapuan kosakata — string baru tampil, string lama hilang', (
     expect(aturan).not.toContain('Gagal menyetel ulang circuit breaker');
   });
 
-  it('ModelsTab: badge Standar', () => {
+  it('ModelsTab: badge konteks tebakan dihapus (B-1901)', () => {
     const src = baca('components/providers/ModelsTab.tsx');
-    expect(src).toContain("let context = 'Standar';");
-    expect(src).not.toContain("let context = 'Standard';");
+    expect(src).not.toContain("let context");
+    expect(src).not.toContain("'Standard'");
   });
 
   it('RateLimit/Budget: Permintaan + Gateway Global', () => {

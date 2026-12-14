@@ -204,7 +204,7 @@ export const Egress: React.FC = () => {
       <EgressProbeFeedback feedback={probeFeedback} onDismiss={() => setProbeFeedback(null)} />
 
       {/* Daftar Baris Egress Pool (W3-04) */}
-      {isLoading ? (
+      {isLoading && pools.length === 0 ? (
         <div className="divide-y divide-border/60 animate-pulse" aria-hidden="true">
           {[1, 2, 3].map((i) => (
             <div key={i} className="flex items-center gap-3 py-3">
@@ -223,7 +223,7 @@ export const Egress: React.FC = () => {
         // terukur, bukan "belum ada pool". QueryError di atas sudah
         // membawa rincian + coba lagi; di sini cukup teks netral
         // tanpa CTA buat-baru yang menyiratkan kekosongan.
-        <Card bodyClassName="p-8 sm:p-12 text-center">
+        <Card bodyClassName="p-3 sm:p-5 text-center">
           <h3 className="text-base font-bold text-text-primary">Pool Egress Belum Dapat Dimuat</h3>
           <p className="text-xs text-text-secondary mt-1 max-w-md mx-auto">
             Daftar pool belum terukur karena muatan gagal. Gunakan tombol coba lagi di pesan galat di atas.

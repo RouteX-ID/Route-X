@@ -110,8 +110,8 @@ describe('B-1057: label mode/strategi Inggris polos menjadi Bahasa Indonesia', (
     },
     {
       berkas: 'components/providers/ModelsTab.tsx',
-      hilang: ["brand = 'Local'", "'Local Host'"],
-      tampil: ["brand = 'Lokal'", "'Host Lokal'"],
+      hilang: ["'Local'", "'Local Host'"],
+      tampil: ["return 'Lokal'"], // B-1901 badge konteks dihapus
     },
     {
       berkas: 'components/dashboard/SystemTelemetrySection.tsx',

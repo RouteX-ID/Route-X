@@ -13,6 +13,9 @@ import {
   Sliders,
   ScrollText,
   HeartPulse,
+  Network,
+  Users,
+  Webhook,
   Copy,
   Globe,
   ArrowRight,
@@ -266,6 +269,40 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       },
     },
 
+    {
+      id: 'nav-egress',
+      title: 'Pool Egress',
+      subtitle: 'Proksi keluar untuk menyembunyikan IP gateway',
+      category: 'Navigasi',
+      icon: Network,
+      action: () => {
+        onNavigate('/upstreams/egress');
+        onClose();
+      },
+    },
+    {
+      id: 'nav-users',
+      title: 'Pengguna',
+      subtitle: 'Akun administrator dan pencabutan sesi',
+      category: 'Navigasi',
+      icon: Users,
+      action: () => {
+        onNavigate('/access/users');
+        onClose();
+      },
+    },
+    {
+      id: 'nav-webhooks',
+      title: 'Webhook',
+      subtitle: 'Notifikasi peristiwa gateway ke tujuan eksternal',
+      category: 'Navigasi',
+      icon: Webhook,
+      action: () => {
+        onNavigate('/system/webhooks');
+        onClose();
+      },
+    },
+
     // Aksi Cepat
     {
       id: 'act-copy-url',
@@ -510,7 +547,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                     aria-selected={isSelected}
                     onClick={item.action}
                     onMouseEnter={() => setSelectedIndex(idx)}
-                    className={`w-full text-left px-3 py-2 rounded-nav flex items-center justify-between transition-colors cursor-pointer ${
+                    className={`group w-full text-left px-3 py-2 rounded-nav flex items-center justify-between transition-colors cursor-pointer ${
                       isSelected
                         ? 'bg-bg-surface-2 text-text-primary font-medium border border-transparent'
                         : 'text-text-secondary hover:bg-bg-surface-2/60 hover:text-text-primary border border-transparent'

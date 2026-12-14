@@ -76,18 +76,19 @@ export const ModelsTab: React.FC<ModelsTabProps> = ({
     copyTimerRef.current = setTimeout(() => setCopiedModelId(null), 2000);
   };
 
-  const getModelBadges = (modelName: string, providerKind: string) => {
+  // B-1901: lencana jendela konteks tebakan substring nama
+  // (claude->200K dst.) dihapus — ditampilkan sebagai fakta
+  // padahal varian model bisa berbeda. Merek dari nama tetap.
+  const getModelBrand = (modelName: string, providerKind: string) => {
     const lower = modelName.toLowerCase();
-    let brand = 'Upstream';
-    let context = 'Standar';
-    if (lower.includes('claude')) { brand = 'Anthropic'; context = '200K'; }
-    else if (lower.includes('gpt-4') || lower.includes('o1') || lower.includes('o3')) { brand = 'OpenAI'; context = '128K'; }
-    else if (lower.includes('deepseek')) { brand = 'DeepSeek'; context = lower.includes('r1') ? '128K' : '64K'; }
-    else if (lower.includes('gemini')) { brand = 'Google'; context = '1M'; }
-    else if (lower.includes('llama')) { brand = 'Meta'; context = '128K'; }
-    else if (lower.includes('mistral') || lower.includes('codestral')) { brand = 'Mistral'; context = '32K'; }
-    else if (providerKind === 'ollama') { brand = 'Lokal'; context = 'Host Lokal'; }
-    return { brand, context };
+    if (lower.includes('claude')) return 'Anthropic';
+    if (lower.includes('gpt-4') || lower.includes('o1') || lower.includes('o3')) return 'OpenAI';
+    if (lower.includes('deepseek')) return 'DeepSeek';
+    if (lower.includes('gemini')) return 'Google';
+    if (lower.includes('llama')) return 'Meta';
+    if (lower.includes('mistral') || lower.includes('codestral')) return 'Mistral';
+    if (providerKind === 'ollama') return 'Lokal';
+    return 'Upstream';
   };
 
   const filteredModels = useMemo(() => {
@@ -148,20 +149,19 @@ export const ModelsTab: React.FC<ModelsTabProps> = ({
       {filteredModels.length > 0 ? (
         <div className="space-y-2.5 min-h-0 max-h-[45dvh] sm:max-h-[40dvh] overflow-y-auto overscroll-contain pr-0.5 scrollbar-thin">
           {filteredModels.map((model) => {
-            const { brand, context } = getModelBadges(model.upstream_model_name, selectedProvider.kind);
+            const brand = getModelBrand(model.upstream_model_name, selectedProvider.kind);
             const isTesting = testingModelId === model.id;
             const testResult = modelTestResults[model.id];
 
             return (
               <div key={model.id} className="px-3 py-2 sm:p-3 rounded-xl border border-border bg-bg-surface-2/40 hover:border-border/80 transition-all space-y-1.5">
-                <div className="flex items-center gap-1.5 min-w-0">
+                <div className="flex items-center gap-2 min-w-0">
                   <span
                     className="w-1.5 h-1.5 rounded-full bg-emerald-400 flex-shrink-0"
                     aria-hidden="true"
                   />
                   <span className="font-mono text-xs sm:text-sm font-bold text-text-primary truncate min-w-0 flex-1" title={model.upstream_model_name}>{model.upstream_model_name}</span>
                   <span className="hidden md:inline px-1.5 py-0.5 text-[11px] rounded bg-bg-surface-1 text-text-secondary border border-border font-mono flex-shrink-0">{brand}</span>
-                  <span className="hidden sm:inline px-1.5 py-0.5 text-[11px] rounded bg-accent/10 text-status-info border border-status-info/20 font-mono flex-shrink-0">{context}</span>
                   <button
                     type="button"
                     onClick={() => void copyWithFeedback(model.upstream_model_name, `Model ID "${model.upstream_model_name}" disalin`, () => tandaiTersalinModel(model.id))}
@@ -215,7 +215,7 @@ export const ModelsTab: React.FC<ModelsTabProps> = ({
           })}
         </div>
       ) : (
-        <div className="p-5 rounded-xl border border-dashed border-border text-center space-y-2">
+        <div className="p-3 sm:p-5 rounded-xl border border-dashed border-border text-center space-y-2">
           <Bot className="w-8 h-8 text-text-muted mx-auto" aria-hidden="true" />
           <p className="text-xs text-text-secondary">{gagalMuat ? 'Model belum dapat dimuat.' : modelSearch ? 'Tidak ada model yang cocok dengan kata kunci.' : 'Belum ada model upstream yang terhubung.'}</p>
           {!gagalMuat && (

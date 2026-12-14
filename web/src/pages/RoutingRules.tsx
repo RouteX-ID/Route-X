@@ -328,7 +328,7 @@ export const RoutingRules: React.FC = () => {
         </div>
       )}
 
-      {isRulesLoading ? (
+      {isRulesLoading && rules.length === 0 ? (
         <div className="divide-y divide-border/60 animate-pulse" aria-hidden="true">
           {[...Array(3)].map((_, idx) => (
             <div key={idx} className="py-5 space-y-3">

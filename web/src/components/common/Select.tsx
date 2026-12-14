@@ -500,7 +500,7 @@ export const Select: React.FC<SelectProps> = ({
                     setHighlightedIndex(sorotanPertamaAktif(saringOpsi('')));
                   }}
                   aria-label="Hapus kata kunci pencarian"
-                  className="p-1 text-text-muted hover:text-white rounded cursor-pointer"
+                  className="p-1 min-w-[44px] min-h-[44px] sm:min-w-[28px] sm:min-h-[28px] inline-flex items-center justify-center text-text-muted hover:text-white rounded cursor-pointer shrink-0"
                 >
                   <X className="w-3 h-3" aria-hidden="true" />
                 </button>

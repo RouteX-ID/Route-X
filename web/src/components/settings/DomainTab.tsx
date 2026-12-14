@@ -87,7 +87,7 @@ export const DomainTab: React.FC<DomainTabProps> = ({
           <AlertCircle className="w-4 h-4 shrink-0 text-red-400 mt-0.5" />
           <div className="flex-1">
             Konfigurasi domain belum dapat dimuat: {domainError}{' '}
-            <button type="button" onClick={onRefresh} className="underline cursor-pointer">
+            <button type="button" onClick={onRefresh} className="underline cursor-pointer inline-flex items-center min-h-[44px] sm:min-h-[28px] px-1">
               Coba Lagi
             </button>
           </div>
@@ -111,7 +111,7 @@ export const DomainTab: React.FC<DomainTabProps> = ({
           <div className="flex-1">
             Segarkan terakhir gagal: {domainError} Status di bawah adalah data terakhir yang
             berhasil dimuat, bukan keadaan terukur saat ini.{' '}
-            <button type="button" onClick={onRefresh} className="underline cursor-pointer">
+            <button type="button" onClick={onRefresh} className="underline cursor-pointer inline-flex items-center min-h-[44px] sm:min-h-[28px] px-1">
               Coba Lagi
             </button>
           </div>

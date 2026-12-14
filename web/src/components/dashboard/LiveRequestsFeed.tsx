@@ -32,7 +32,7 @@ export const LiveRequestsFeed: React.FC<LiveRequestsFeedProps> = ({
     <div className="flex flex-col justify-between h-full bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">
       <div>
         {/* Header — clean minimal dot + title */}
-        <div className="flex items-center justify-between mb-3">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 mb-3">
           <div className="flex items-center gap-2">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" aria-hidden="true" />
             <h3 className="text-sm font-medium text-text-primary tracking-tight">

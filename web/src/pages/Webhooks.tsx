@@ -10,7 +10,7 @@ import { Checkbox } from '../components/common/Checkbox';
 import { GalatField } from '../components/common/GalatField';
 import { Tooltip } from '../components/common/Tooltip';
 import { PageHeader } from '../components/common/PageHeader';
-import { Webhook as WebhookIcon, Plus, Trash2, Zap, Play, ChevronRight, Eye, EyeOff, Pencil, Send, MessagesSquare, Hash, Globe } from 'lucide-react';
+import { Webhook as WebhookIcon, Plus, Trash2, Zap, Play, Eye, EyeOff, Pencil, Send, MessagesSquare, Hash, Globe } from 'lucide-react';
 import { useToast } from '../context/ToastContext';
 import { QueryError } from '../components/common/QueryError';
 import { PenandaDataTerakhir } from '../components/common/PenandaDataTerakhir';
@@ -19,6 +19,7 @@ import { keadaanMuat } from '../lib/keadaanMuat';
 import { formatTanggalWaktu } from '../lib/formatWaktu';
 import { labelStatusPengiriman } from '../lib/labelStatus';
 import { useDaftarkanPemeriksaKotor } from '../lib/useDaftarkanPemeriksaKotor';
+import { usePenjagaPerubahan } from '../lib/usePenjagaPerubahan';
 
 // Preset tujuan webhook (migrasi 0032): empat jenis tujuan, masing-masing
 // dengan konfigurasi khasnya. Umum = perilaku lama (endpoint milik
@@ -168,6 +169,13 @@ export const Webhooks: React.FC = () => {
     setGalatWebhook(null);
     setEditingWebhook(null);
   };
+  // B-1901: tutup lokal drawer form berpenjaga draf kotor (pola
+  // Users detail) — sebelumnya Batal/klik luar membuang draf
+  // tanpa konfirmasi; penjaga navigasi global saja tidak cukup.
+  const mintaTutupDrawerForm = usePenjagaPerubahan(
+    confirmModal,
+    JSON.stringify(newWebhook) !== potretAwalFormRef.current,
+  );
 
   const openCreate = () => {
     setEditingWebhook(null);
@@ -670,23 +678,12 @@ export const Webhooks: React.FC = () => {
         // berpembagi (divide-y/border-y).
         <div className="space-y-4">
           {webhooks.map((wh) => (
+            // B-1901: kartu BUKAN role=button — tombol bersarang di
+            // dalamnya (toggle/Ubah/Uji/Hapus) membuat nested-
+            // interactive. Riwayat dibuka tombol eksplisit di bawah.
             <div
               key={wh.id}
-              role="button"
-              tabIndex={0}
-              aria-label={`Lihat riwayat pengiriman webhook ${wh.name}`}
-              onClick={() => openWebhookDeliveries(wh)}
-              onKeyDown={(e) => {
-                // B-878: penjaga target WAJIB — Enter/Spasi pada tombol
-                // bersarang (toggle, Test, Hapus) tidak boleh ikut
-                // membuka riwayat baris ini.
-                if (e.target !== e.currentTarget) return;
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  openWebhookDeliveries(wh);
-                }
-              }}
-              className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5 cursor-pointer group hover:bg-bg-surface-1/60 transition-colors focus:outline-none focus-visible:bg-bg-surface-1/60 focus-visible:ring-1 focus-visible:ring-accent"
+              className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5 group hover:bg-bg-surface-1/60 transition-colors"
             >
               <div className="flex justify-between items-start gap-2">
                 <div className="min-w-0">
@@ -704,7 +701,7 @@ export const Webhooks: React.FC = () => {
                       : (wh.url_display ?? wh.url)}
                   </p>
                 </div>
-                <div onClick={(e) => e.stopPropagation()} className="shrink-0">
+                <div className="shrink-0">
                   <button
                     type="button"
                     onClick={() => handleToggle(wh)}
@@ -737,7 +734,7 @@ export const Webhooks: React.FC = () => {
                 )}
               </div>
 
-              <div className="mt-3 flex flex-wrap justify-between items-center gap-2" onClick={(e) => e.stopPropagation()}>
+              <div className="mt-3 flex flex-wrap justify-between items-center gap-2">
                 <div className="text-[11px] text-text-muted flex items-center gap-2">
                   {wh.last_delivery_at ? (
                     <Tooltip content={`Waktu: ${formatTanggalWaktu(wh.last_delivery_at)}`} position="top">
@@ -751,7 +748,10 @@ export const Webhooks: React.FC = () => {
                     </span>
                   )}
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="secondary" size="sm" onClick={() => openWebhookDeliveries(wh)}>
+                    Riwayat
+                  </Button>
                   <Button variant="secondary" size="sm" onClick={() => openEdit(wh)} icon={<Pencil className="w-3.5 h-3.5" />}>
                     Ubah
                   </Button>
@@ -771,11 +771,11 @@ export const Webhooks: React.FC = () => {
       {/* Create/Edit Drawer */}
       <Drawer
         isOpen={isCreateOpen}
-        onClose={tutupDrawerForm}
+        onClose={() => void mintaTutupDrawerForm(tutupDrawerForm)}
         title={editingWebhook ? 'Ubah Webhook' : 'Tambah Webhook'}
         footer={
           <>
-            <Button variant="ghost" onClick={tutupDrawerForm}>
+            <Button variant="ghost" onClick={() => void mintaTutupDrawerForm(tutupDrawerForm)}>
               Batal
             </Button>
             <Button variant="primary" type="submit" form="create-webhook-form" disabled={creating}>
@@ -1128,7 +1128,7 @@ export const Webhooks: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => void loadDeliveries(selectedWebhook.id)}
-                    className="underline cursor-pointer"
+                    className="underline cursor-pointer inline-flex items-center min-h-[44px] sm:min-h-[28px] px-1"
                   >
                     Coba Lagi
                   </button>
@@ -1142,13 +1142,20 @@ export const Webhooks: React.FC = () => {
             }) === 'gagal' ? (
               // B-415: muatan riwayat gagal — kosong berarti belum
               // terukur, bukan "belum ada riwayat".
-              <p className="text-xs text-text-muted py-6 text-center">Riwayat pengiriman belum dapat dimuat.</p>
+              <div className="py-6 text-center space-y-2">
+                <p className="text-xs text-text-muted">Riwayat pengiriman belum dapat dimuat.</p>
+                {selectedWebhook && (
+                  <Button variant="secondary" size="sm" onClick={() => void loadDeliveries(selectedWebhook.id)}>
+                    Coba Lagi
+                  </Button>
+                )}
+              </div>
             ) : deliveries.length === 0 ? (
               <p className="text-xs text-text-muted py-6 text-center">Belum ada riwayat pengiriman.</p>
             ) : (
               <div className="space-y-2">
                 {deliveries.map(d => (
-                  <div key={d.id} className="flex items-center justify-between p-3 bg-bg-surface-2 border border-border rounded-nav hover:border-accent/30 transition-colors">
+                  <div key={d.id} className="flex items-center justify-between p-3 bg-bg-surface-2 border border-border rounded-nav">
                     <div>
                       <div className="flex items-center gap-2">
                         <Badge variant={d.status === 'delivered' ? 'success' : d.status === 'failed' || d.status === 'abandoned' ? 'error' : 'warn'}>{labelStatusPengiriman(d.status)}</Badge>
@@ -1167,7 +1174,6 @@ export const Webhooks: React.FC = () => {
                         {formatTanggalWaktu(d.created_at)} • Percobaan: {d.attempt_count} • HTTP {d.response_status_code || '-'}
                       </div>
                     </div>
-                    <ChevronRight className="w-4 h-4 text-text-muted" />
                   </div>
                 ))}
               </div>
@@ -1236,7 +1242,14 @@ export const Webhooks: React.FC = () => {
               </div>
             </>
           ) : (
-            <p className="text-center text-text-muted py-4">Gagal memuat detail</p>
+<div className="py-4 text-center space-y-2">
+              <p className="text-text-muted">Gagal memuat detail</p>
+              {selectedDeliveryId !== null && (
+                <Button variant="secondary" size="sm" onClick={() => loadDeliveryDetails(selectedDeliveryId)}>
+                  Coba Lagi
+                </Button>
+              )}
+            </div>
           )}
         </div>
       </Modal>
