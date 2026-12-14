@@ -59,11 +59,10 @@ fi
 # checkout, source di-clone segar ke /opt/routex/src — baik skrip dijalankan
 # dari berkas lokal maupun via pipe/curl, hanya pesannya yang dibedakan.
 # Rumah resmi proyek adalah GitHub (sejak 11 Des 2026):
-# github.com/RouteX-ID/Route-X, privat. Era GitLab/Buildkite
+# github.com/RouteX-ID/Route-X, publik. Era GitLab/Buildkite
 # (8 Nov-11 Des 2026) adalah historis — menunjuk rumah lama
 # membuat instalasi segar mati total (pelajaran B-720, Fase 36).
-# REPO_URL bisa ditimpa lewat env (cermin atau URL berkredensial
-# untuk repo privat).
+# REPO_URL bisa ditimpa lewat env (mis. cermin).
 REPO_URL="${REPO_URL:-https://github.com/RouteX-ID/Route-X.git}"
 # RELEASE_TAG adalah satu-satunya tempat versi rilis disebut di
 # installer ini — perbarui di sini saat menerbitkan rilis baru
@@ -103,9 +102,8 @@ else
         # yang sama dengan biner yang dipasang.
         if ! git -c safe.directory=/opt/routex/src -C /opt/routex/src fetch origin "refs/tags/${RELEASE_TAG}:refs/tags/${RELEASE_TAG}"; then
             echo "❌ Gagal mengambil tag rilis ${RELEASE_TAG} dari ${REPO_URL}." >&2
-            echo "   Rumah resmi proyek adalah GitHub (github.com/RouteX-ID/Route-X) dan proyeknya" >&2
-            echo "   PRIVAT: pengambilan anonim ditolak. Jalankan installer dari checkout yang" >&2
-            echo "   sudah ada, atau setel REPO_URL ke URL berkredensial (token/deploy key)." >&2
+            echo "   Pastikan tag ${RELEASE_TAG} sudah diterbitkan di github.com/RouteX-ID/Route-X," >&2
+            echo "   atau jalankan installer dari checkout yang sudah ada." >&2
             exit 1
         fi
         git -c safe.directory=/opt/routex/src -C /opt/routex/src reset --hard "${RELEASE_TAG}"
@@ -113,15 +111,13 @@ else
         # Clone membuat repo BARU (bukan membuka repo yang sudah ada), jadi
         # pemeriksaan kepemilikan tidak berlaku di sini. Clone dikunci ke
         # RELEASE_TAG (B-724) dan kegagalannya dinamai dengan jujur
-        # (B-720): proyek ini privat di GitHub, jadi clone anonim memang
-        # akan ditolak — itu keadaan akses, bukan kerusakan jaringan.
+        # (B-720): repo github.com/RouteX-ID/Route-X publik, jadi kegagalan
+        # di sini berarti tag RELEASE_TAG belum terbit atau jaringan bermasalah.
         apt-get update -y && apt-get install -y git
         if ! git clone --depth 1 --branch "${RELEASE_TAG}" "$REPO_URL" /opt/routex/src; then
             echo "❌ Gagal mengunduh source code Route-X dari ${REPO_URL}." >&2
-            echo "   Rumah resmi proyek adalah GitHub (github.com/RouteX-ID/Route-X) dan proyeknya" >&2
-            echo "   PRIVAT: clone anonim ditolak. Pilihan: (1) jalankan installer dari dalam" >&2
-            echo "   checkout repo yang sudah Anda ambil dengan kredensial Anda; (2) setel" >&2
-            echo "   REPO_URL ke URL berkredensial, mis. https://x-access-token:GANTI_TOKEN@github.com/RouteX-ID/Route-X.git" >&2
+            echo "   Pastikan tag ${RELEASE_TAG} sudah diterbitkan di github.com/RouteX-ID/Route-X," >&2
+            echo "   atau jalankan installer dari checkout yang sudah ada." >&2
             exit 1
         fi
     fi

@@ -223,7 +223,7 @@ curl http://localhost:8080/v1/messages \
 
 ## Installation
 
-> **Access, honestly stated:** Route-X is developed and hosted in a **public** GitHub repository ([github.com/RouteX-ID/Route-X](https://github.com/RouteX-ID/Route-X)): cloning, fetching the installer script, and release assets are available anonymously. Releases are published at that same home (v1.8.0, the last release of the historical GitLab era, predates the move).
+> **Access, honestly stated:** Route-X is developed and hosted in a **public** GitHub repository ([github.com/RouteX-ID/Route-X](https://github.com/RouteX-ID/Route-X)): cloning and fetching the installer script work anonymously. No release has been published at this home yet: v1.8.0, the last release of the historical GitLab era, predates the move and its tag and assets were not carried over, so Options A and C fail until a GitHub release is published. Use Option B or D meanwhile.
 
 ### Option A: Automated native installer (recommended for Linux servers)
 

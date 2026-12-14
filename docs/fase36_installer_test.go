@@ -12,7 +12,8 @@ import (
 // regresinya senyap: installer pernah menunjuk rumah lama
 // berminggu-minggu sesudah proyek pindah (B-720, keparahan
 // TINGGI). Rumah resmi sejak 11 Des 2026 adalah GitHub
-// RouteX-ID/Route-X (privat); era GitLab/Buildkite historis.
+// RouteX-ID/Route-X (publik sejak 13 Des 2026, B-1903);
+// era GitLab/Buildkite historis.
 // Test ini menegaskan penunjuk rumah resmi + perbaikan jalurnya
 // langsung dari berkas skrip.
 
@@ -54,11 +55,14 @@ func TestInstallerMenunjukRumahResmiGitHub(t *testing.T) {
 	if strings.Contains(s, "github.com/NexGen-X/Route-X/releases") {
 		t.Error("installer masih memuat URL rilis GitHub")
 	}
-	// Kegagalan clone wajib dinamai dengan jujur (proyek privat →
-	// akses, bukan jaringan): pesan kegagalan menyebut GitHub +
-	// keadaan privat.
-	if !strings.Contains(s, "PRIVAT: clone anonim ditolak") {
-		t.Error("pesan gagal clone jujur (proyek privat) tidak ditemukan di installer")
+	// Kegagalan clone wajib dinamai dengan jujur: repo kini publik
+	// (B-1903), jadi penyebabnya tag rilis belum terbit atau
+	// jaringan — bukan lagi penolakan akses privat.
+	if !strings.Contains(s, "Pastikan tag ${RELEASE_TAG} sudah diterbitkan di github.com/RouteX-ID/Route-X") {
+		t.Error("pesan gagal clone jujur (tag belum terbit) tidak ditemukan di installer")
+	}
+	if strings.Contains(s, "PRIVAT:") {
+		t.Error("installer masih menyebut repo privat (B-1903)")
 	}
 }
 

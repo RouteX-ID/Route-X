@@ -299,7 +299,8 @@ import (
 // dan preposisi "for" (bukan jangkar "to") tetap di
 // luar persis seperti dinyatakan kelasnya masing-masing.
 // Rumah resmi sejak 11 Des 2026: GitHub RouteX-ID/Route-X
-// (privat). Era GitLab/Buildkite (8 Nov–11 Des 2026) historis;
+// (publik sejak 13 Des 2026, B-1903). Era GitLab/Buildkite
+// (8 Nov–11 Des 2026) historis;
 // slug era itu masuk lapisan terlarang di test utama.
 const rumahResmiRouteX = "github.com/RouteX-ID/Route-X"
 
@@ -1057,6 +1058,9 @@ func TestFase39ModelSensusRumah(t *testing.T) {
 		// (arah gagalnya ada di daftar gagal di atas).
 		{"README.md", "CI berjalan di GitHub Actions untuk github.com/RouteX-ID/Route-X."},
 		{"docs/QUICKSTART.md", "CI GitHub di github.com/RouteX-ID/Route-X wajib hijau."},
+		// B-1903: klaim status publik terikat slug rumah kini lolos.
+		{"README.md", "The project now lives in a public GitHub repository (github.com/RouteX-ID/Route-X)."},
+		{"docs/deploy-render.md", "Repositori github.com/RouteX-ID/Route-X kini publik."},
 		// Kontrol jujur dari pohon kini.
 		{"README.md", "The project is hosted on GitHub; see the repository link above."},
 		{"docs/QUICKSTART.md", "Route-X dulu di GitHub (historis); kini di GitLab."},
