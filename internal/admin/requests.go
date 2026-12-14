@@ -37,6 +37,10 @@ func (h *Handlers) listRequests(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	naik, ok := orderQueryAtau400(w, r)
+	if !ok {
+		return
+	}
 
 	page := repo.Page{
 		Limit:  limit,
@@ -53,7 +57,7 @@ func (h *Handlers) listRequests(w http.ResponseWriter, r *http.Request) {
 		OnlyErrors: onlyErrors,
 		Search:     r.URL.Query().Get("search"),
 		Sort:       r.URL.Query().Get("sort"),
-		Ascending:  r.URL.Query().Get("order") == "asc",
+		Ascending:  naik,
 	}
 
 	// Alias yang dikirim halaman Permintaan (audit3 V-FJ-03): status_class dan

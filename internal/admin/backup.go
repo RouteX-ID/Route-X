@@ -18,6 +18,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/NexGen-X/Route-X/internal/auth"
@@ -728,6 +729,56 @@ func (h *Handlers) poolDatabaseLain(ctx context.Context, database string, maksKo
 	return pgxpool.NewWithConfig(ctx, cfg)
 }
 
+// galatMigrateDumpTidakKompatibel mengklasifikasikan kegagalan
+// database.Migrate di atas skratch restore (M-2): true berarti
+// sebabnya ISI dump klien (kelas 400 incompatible_backup), false
+// berarti kegagalan infrastruktur/biner (kelas 500).
+//
+// Yang jujur bisa dibedakan:
+//   - ErrChecksumMismatch / ErrSkemaTidakLengkap: isi dump.
+//   - *pgconn.PgError hanya kelas yang terbukti berasal dari
+//     bentuk/data dump: 22 (data), 23 (integritas, mis. 23514
+//     data lama melanggar CHECK baru), P0 (raise dari dump),
+//     dan 42 (bentuk skema, mis. 42703 kolom ledger hilang)
+//     kecuali 42501 (hak akses = infrastruktur).
+//   - Kelas lain (08 koneksi, 40 deadlock, 53 sumber daya,
+//     55 kunci, 57 intervensi operator, 58 sistem, XX internal
+//     PG, 0A/25/54, ...): tidak terbukti dari dump, tetap 500.
+//   - ErrUnavailable/ErrClosed, konteks batal/tenggat,
+//     ErrInvalidMigration (bug biner), dan galat non-PgError
+//     (termasuk *pgconn.ConnectError/net.Error):
+//     infrastruktur/biner, bukan berkas klien.
+//   - Sisanya (mis. versi PostgreSQL terlalu lama, parse versi):
+//     tidak terbukti berasal dari dump, jadi tetap 500 —
+//     mengklaim 400 tanpa bukti sama menyesatkannya.
+func galatMigrateDumpTidakKompatibel(err error) bool {
+	switch {
+	case errors.Is(err, database.ErrChecksumMismatch),
+		errors.Is(err, database.ErrSkemaTidakLengkap):
+		return true
+	case errors.Is(err, database.ErrUnavailable),
+		errors.Is(err, database.ErrClosed),
+		errors.Is(err, database.ErrInvalidMigration),
+		errors.Is(err, context.Canceled),
+		errors.Is(err, context.DeadlineExceeded):
+		return false
+	}
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) || len(pgErr.Code) < 2 {
+		return false
+	}
+	// Hanya kelas yang terbukti berasal dari bentuk/data dump; kelas
+	// lain (40, 55, 54, 0A, 25, ...) tidak terbukti -> tetap 500.
+	switch pgErr.Code[:2] {
+	case "22", "23", "P0":
+		return true
+	case "42":
+		return pgErr.Code != "42501" // hak akses = infrastruktur
+	default:
+		return false
+	}
+}
+
 // jalankanRestore mengeksekusi langkah 3–5 desain restore (skratch →
 // verifikasi versi → migrasi → tukar). Error yang membungkus
 // errBackupTidakKompatibel berarti dump ditolak karena versi; error lain
@@ -804,6 +855,16 @@ func (h *Handlers) jalankanRestore(ctx context.Context, berkasSQL, connStr strin
 	// Migrate tanpa migrasi tertunda tetap menjalankan kedua verifikasi
 	// itu; kegagalannya di skratch tidak menyentuh produksi.
 	if _, err := database.Migrate(ctx, &database.DB{Pool: scratchPool}, h.logger); err != nil {
+		// M-2: kegagalan verifikasi/migrasi atas ISI dump klien
+		// (checksum ledger tidak cocok, skema inti tidak lengkap,
+		// SQL migrasi menabrak bentuk/data dump) adalah kelas
+		// 400 incompatible_backup, bukan 500. Kegagalan
+		// infrastruktur yang bisa dibedakan jujur (koneksi,
+		// sumber daya, konteks batal, bug biner) tetap error
+		// operasional -> 500 di handler.
+		if galatMigrateDumpTidakKompatibel(err) {
+			return nil, fmt.Errorf("%w: memigrasikan/memverifikasi database skratch: %w", errBackupTidakKompatibel, err)
+		}
 		return nil, fmt.Errorf("memigrasikan/memverifikasi database skratch: %w", err)
 	}
 	versi, err = versiLedgerSkema(ctx, scratchPool)

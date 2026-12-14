@@ -30,6 +30,11 @@ func TestB1515PesanConstraintMenyebutField(t *testing.T) {
 		{"bans_reason_not_empty", "ban", "reason"},
 		{"routing_rule_providers_weight_positive", "aturan routing", "weight"},
 		{"routing_rules_pipeline_strategy_valid", "aturan routing", "pipeline"},
+		// M-1 sapuan audit: constraint positif migrasi 0033.
+		{"providers_rate_limit_rpm_positive", "provider", "rate_limit_rpm"},
+		{"providers_rate_limit_tpm_positive", "provider", "rate_limit_tpm"},
+		{"providers_max_concurrent_positive", "provider", "max_concurrent"},
+		{"provider_models_max_context_window_positive", "model", "max_context_window"},
 	}
 	for _, k := range kasus {
 		t.Run(k.constraint, func(t *testing.T) {

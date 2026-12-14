@@ -161,14 +161,22 @@ func (r *EgressRepo) Get(ctx context.Context, id string) (*EgressPool, error) {
 
 // List mengembalikan jalur keluar, terurut nama. Tanpa paginasi: jumlahnya sekelas
 // jumlah region yang dipakai operator, bukan jumlah pengguna.
-func (r *EgressRepo) List(ctx context.Context, enabledOnly bool) ([]*EgressPool, error) {
+//
+// enabled nil berarti semua pool; menunjuk true hanya yang aktif,
+// menunjuk false hanya yang NONAKTIF (LS-01 sapuan audit: pola
+// *bool yang sama dengan listProviders/listModels — boolean polos
+// lama membuat ?enabled=false mengembalikan semua pool, bukan
+// hanya nonaktif seperti dijanjikan OpenAPI).
+func (r *EgressRepo) List(ctx context.Context, enabled *bool) ([]*EgressPool, error) {
 	const op = "mendaftar jalur keluar"
 
 	where := ""
-	if enabledOnly {
-		where = " where enabled"
+	var args []any
+	if enabled != nil {
+		where = " where enabled = $1"
+		args = append(args, *enabled)
 	}
-	rows, err := r.q.Query(ctx, `select `+egressColumns+` from egress_pool`+where+` order by name asc`)
+	rows, err := r.q.Query(ctx, `select `+egressColumns+` from egress_pool`+where+` order by name asc`, args...)
 	if err != nil {
 		return nil, repo.Err(op, err)
 	}

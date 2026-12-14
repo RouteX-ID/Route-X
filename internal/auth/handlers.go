@@ -391,6 +391,12 @@ func (h *Handlers) fail(w http.ResponseWriter, r *http.Request, msg string, err 
 // penyerang tidak bisa membentuk permintaan yang lolos syarat ini sama sekali, tanpa
 // bergantung pada token maupun pada pemeriksaan Origin.
 func decodeJSON(w http.ResponseWriter, r *http.Request, dst any) bool {
+	// LS-03: simetris dengan admin.decodeJSON — body ditutup di
+	// sini juga, tidak hanya mengandalkan net/http.Server
+	// (pemakaian langsung/unit test tidak punya penutup itu).
+	if r.Body != nil {
+		defer r.Body.Close()
+	}
 	mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if err != nil || mediaType != "application/json" {
 		httpx.WriteError(w, r, http.StatusUnsupportedMediaType, httpx.ErrTypeInvalidRequest,

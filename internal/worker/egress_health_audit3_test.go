@@ -27,10 +27,10 @@ type sumberEgressPalsu struct {
 	listAktif *bool
 }
 
-func (s *sumberEgressPalsu) List(_ context.Context, enabledOnly bool) ([]*upstream.EgressPool, error) {
+func (s *sumberEgressPalsu) List(_ context.Context, enabled *bool) ([]*upstream.EgressPool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.listAktif = &enabledOnly
+	s.listAktif = enabled
 	return s.pools, nil
 }
 

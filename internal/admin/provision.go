@@ -132,7 +132,7 @@ func (h *Handlers) provisionCloudflareAIGateway(w http.ResponseWriter, r *http.R
 	// di bawah — masked hint pool Cloudflare hanya memuat host
 	// bersama gateway.ai.cloudflare.com, jadi identitas gateway
 	// tidak bisa dicocokkan dari pool yang tersimpan.
-	pools, err := h.egressRepo.List(ctx, false)
+	pools, err := h.egressRepo.List(ctx, nil)
 	if err != nil {
 		mapRepoError(w, r, err, "egress pool")
 		return
@@ -270,7 +270,7 @@ func (h *Handlers) provisionDenoRelay(w http.ResponseWriter, r *http.Request) {
 	// panggilan Deno apa pun. Batas jujur: pool dengan domain kustom di
 	// luar *.deno.dev tidak tertangkap pemeriksaan host; pemeriksaan
 	// nama pool menutup jalur retry nama-bawaan yang umum.
-	pools, err := h.egressRepo.List(ctx, false)
+	pools, err := h.egressRepo.List(ctx, nil)
 	if err != nil {
 		mapRepoError(w, r, err, "egress pool")
 		return

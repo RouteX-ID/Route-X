@@ -570,6 +570,8 @@ var klasifikasiEnumParameter = map[string][]string{
 	"by":        {"provider", "model", "api_key"},
 	// backup export: sql / sql.gz.
 	"format": {"sql", "sql.gz"},
+	// requests order: orderQueryAtau400 (LS-03 sapuan audit).
+	"order": {"asc", "desc"},
 }
 
 func TestFase35SensusEnumParameter(t *testing.T) {

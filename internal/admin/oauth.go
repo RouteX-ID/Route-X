@@ -515,7 +515,11 @@ func (h *Handlers) deleteOAuthSession(w http.ResponseWriter, r *http.Request) {
 	// respons (lihat exchange).
 	h.kosongkanCacheRespons(ctx)
 
-	w.WriteHeader(http.StatusNoContent)
+	// LS-03: 200 {status: deleted} sejajar deleteProvider/
+	// deleteUser/deleteAPIKey/deleteModel — satu-satunya delete
+	// yang menjawab 204 tanpa isi sebelumnya. Frontend
+	// (request<void>) mengabaikan isi JSON ini.
+	_ = h.respond(w, r, http.StatusOK, StatusResponse{Status: "deleted"})
 }
 
 // setProviderCredentialStrategy mengatur strategi rotasi antar-akun/kredensial untuk provider ini.

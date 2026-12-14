@@ -1331,9 +1331,12 @@ paths:
               - cost
         - name: order
           in: query
-          description: "Arah urutan (asc/desc)"
+          description: "Arah urutan (asc/desc); nilai selain asc/desc/kosong dijawab 400"
           schema:
             type: string
+            enum:
+              - asc
+              - desc
         - name: status_class
           in: query
           description: "Filter kelas status: success (status < 400 dan tanpa galat tercatat), error/errors (status >= 400 atau ada galat tercatat), atau kelas HTTP harfiah (2xx, 3xx, 4xx, 5xx)"
@@ -1789,6 +1792,11 @@ paths:
           description: "ID sumber daya (UUID)"
           schema:
             type: string
+        - name: limit
+          in: query
+          description: "Jumlah maksimum entri per halaman (paginasi kursor); nilai rusak atau <= 0 dijawab 400"
+          schema:
+            type: integer
         - name: cursor
           in: query
           description: "Kursor paginasi dari respons sebelumnya"
@@ -2569,8 +2577,12 @@ paths:
           schema:
             type: string
       responses:
-        '204':
-          description: Sesi OAuth berhasil dihapus — respons tanpa isi
+        '200':
+          description: Permintaan berhasil diproses
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatusResponse"
         '401':
           $ref: '#/components/responses/401Unauthorized'
         '403':
@@ -3094,6 +3106,11 @@ paths:
           description: "ID pemetaan provider–model"
           schema:
             type: string
+        - name: limit
+          in: query
+          description: "Jumlah maksimum entri per halaman (paginasi kursor); nilai rusak atau <= 0 dijawab 400"
+          schema:
+            type: integer
         - name: cursor
           in: query
           description: "Kursor paginasi dari respons sebelumnya"
@@ -5366,7 +5383,7 @@ paths:
         '405':
           $ref: "#/components/responses/405MethodNotAllowed"
         '500':
-          description: Kegagalan internal (code internal_error), termasuk kegagalan mencabut sesi sesudah kata sandi berhasil diganti (code revoke_failed)
+          description: Kegagalan internal (code internal_error), termasuk kegagalan mencabut sesi (code revoke_failed) — reset bersifat atomik dalam satu transaksi, jadi bila pencabutan sesi gagal kata sandi TIDAK berubah dan reset dibatalkan seluruhnya
           content:
             application/json:
               schema:
@@ -5466,6 +5483,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SessionListEnvelope"
+        '400':
+          $ref: "#/components/responses/400BadRequest"
         '401':
           $ref: "#/components/responses/401Unauthorized"
         '403':

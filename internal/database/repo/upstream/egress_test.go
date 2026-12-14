@@ -123,16 +123,23 @@ func TestEgressPoolIntegration(t *testing.T) {
 			t.Errorf("jalur keluar = %+v", updated)
 		}
 
-		all, err := egress.List(ctx, false)
+		all, err := egress.List(ctx, nil)
 		if err != nil {
 			t.Fatalf("List: %v", err)
 		}
-		enabled, err := egress.List(ctx, true)
+		aktif := true
+		enabled, err := egress.List(ctx, &aktif)
 		if err != nil {
 			t.Fatalf("List aktif: %v", err)
 		}
-		if len(all) != 1 || len(enabled) != 0 {
-			t.Errorf("jumlah semua/aktif = %d/%d, ingin 1/0", len(all), len(enabled))
+		// LS-01: false berarti HANYA nonaktif, bukan semua.
+		nonaktif := false
+		disabled, err := egress.List(ctx, &nonaktif)
+		if err != nil {
+			t.Fatalf("List nonaktif: %v", err)
+		}
+		if len(all) != 1 || len(enabled) != 0 || len(disabled) != 1 {
+			t.Errorf("jumlah semua/aktif/nonaktif = %d/%d/%d, ingin 1/0/1", len(all), len(enabled), len(disabled))
 		}
 	})
 
