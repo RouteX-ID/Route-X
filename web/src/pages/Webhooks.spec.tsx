@@ -36,6 +36,7 @@ const DELIVERY: WebhookDelivery = {
 const mockList = vi.fn(async () => ({ items: [WH] as Webhook[] }));
 const mockDeliveries = vi.fn();
 const mockTest = vi.fn(async (_id: string) => ({ status: 'success', duration_ms: 12 }));
+const mockToggle = vi.fn(async (_id: string, _enabled: boolean) => ({}));
 
 vi.mock('../api/client', () => ({
   // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
@@ -57,7 +58,7 @@ vi.mock('../api/client', () => ({
       getDeliveries: (id: string) => mockDeliveries(id),
       test: (id: string) => mockTest(id),
       create: async () => ({}),
-      toggle: async () => ({}),
+      toggle: (id: string, enabled: boolean) => mockToggle(id, enabled),
       delete: async () => ({}),
       getDelivery: async () => DELIVERY,
     },
@@ -553,5 +554,46 @@ describe('Webhooks — chip event kartu saat `*` aktif (B-1700)', () => {
     await renderDaftar([{ ...WH, events: [] }]);
     expect(screen.getByText('Semua Peristiwa')).toBeInTheDocument();
     expect(screen.queryByText('*')).toBeNull();
+  });
+});
+
+// PR-8 ronde 3 (sensus pola Users): refresh sesudah toggle
+// tertunda — Ubah dari baris basi menyalin formulir pra-simpan
+// (payload utuh membatalkan simpan pertama) dan toggle kedua
+// atas enabled lama membatalkan toggle pertama.
+describe('Webhooks — kunci refresh sesudah toggle (PR-8 ronde 3)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockList.mockResolvedValue({ items: [WH] });
+    mockToggle.mockResolvedValue({});
+  });
+
+  it('respons daftar tertunda → Ubah + toggle nonaktif, klik ditolak, lepas sesudah refresh', async () => {
+    render(
+      <ToastProvider>
+        <Webhooks />
+      </ToastProvider>,
+    );
+    const tombolToggle = await screen.findByRole('button', { name: 'Webhook Webhook Uji' });
+    expect(screen.getByRole('button', { name: 'Ubah' })).not.toBeDisabled();
+
+    let selesaikan!: (v: { items: Webhook[] }) => void;
+    mockList.mockImplementationOnce(
+      () => new Promise<{ items: Webhook[] }>((r) => { selesaikan = r; }),
+    );
+    fireEvent.click(tombolToggle);
+    await vi.waitFor(() => expect(mockToggle).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Ubah' })).toBeDisabled());
+    expect(screen.getByRole('button', { name: 'Webhook Webhook Uji' })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ubah' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Webhook Webhook Uji' }));
+    expect(screen.queryByText('Ubah Webhook')).toBeNull();
+    expect(mockToggle).toHaveBeenCalledTimes(1);
+
+    selesaikan({ items: [{ ...WH, enabled: false }] });
+    await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Ubah' })).not.toBeDisabled());
+    fireEvent.click(screen.getByRole('button', { name: 'Ubah' }));
+    expect(await screen.findByText('Ubah Webhook')).toBeInTheDocument();
   });
 });

@@ -180,6 +180,15 @@ describe('UsersPage — kunci refresh sesudah ubah status (PR-8 ronde 2)', () =>
     );
     screen.getAllByRole('button', { name: /Hapus pengguna/ })
       .forEach((b) => expect(b).toBeDisabled());
+    // PR-8 ronde 3 (Blacksmith): kedua tombol Kelola (tabel +
+    // kartu) ikut terkunci — openDetail menyalin nama lama ke
+    // isian rename sehingga Simpan Nama membatalkan rename.
+    const tombolKelola = screen.getAllByRole('button', { name: 'Kelola' });
+    expect(tombolKelola.length).toBe(2);
+    tombolKelola.forEach((b) => expect(b).toBeDisabled());
+    tombolKelola.forEach((b) => fireEvent.click(b));
+    expect(screen.queryByText('Kelola Pengguna')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Simpan Nama' })).toBeNull();
 
     // Klik kedua selama refresh tertunda tidak menerbitkan
     // update/hapus atas baris basi.
@@ -195,5 +204,10 @@ describe('UsersPage — kunci refresh sesudah ubah status (PR-8 ronde 2)', () =>
       screen.getAllByRole('button', { name: 'Nonaktifkan' })
         .forEach((b) => expect(b).not.toBeDisabled()),
     );
+    // Kunci Kelola lepas dan drawer bisa dibuka lagi.
+    const kelolaSegar = screen.getAllByRole('button', { name: 'Kelola' });
+    kelolaSegar.forEach((b) => expect(b).not.toBeDisabled());
+    fireEvent.click(kelolaSegar[0]);
+    expect(await screen.findByText('Kelola Pengguna')).toBeInTheDocument();
   });
 });

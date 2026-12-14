@@ -127,6 +127,16 @@ export const UsersPage: React.FC = () => {
     void loadAll();
   }, []);
 
+  // B-691: sumber utama basi = muat ulang daftar gagal
+  // sementara daftar lamanya tampil. PR-8 ronde 2/3
+  // (Blacksmith): selama refresh sesudah mutasi berjalan
+  // (isLoading, baris lama masih tampil) aksi tulis DAN
+  // pembuka drawer Kelola atas baris basi wajib terkunci —
+  // openDetail menyalin nama lama ke isian rename, sehingga
+  // Simpan Nama dapat membatalkan rename yang baru tersimpan.
+  const sumberBasi = loadError != null && users.length > 0;
+  const aksiTerkunci = sumberBasi || isLoading;
+
   // B-486: token urutan muat detail (pola yang sama seperti
   // providerDetailsReqRef B-446 / allowedReqRef APIKeys). Tanpa
   // penjaga ini, membuka pengguna A lalu B dengan cepat membuat
@@ -135,6 +145,8 @@ export const UsersPage: React.FC = () => {
   const detailReqRef = useRef(0);
 
   const openDetail = async (id: string) => {
+    // Pertahanan lapis kedua di belakang tombol Kelola nonaktif.
+    if (aksiTerkunci) return;
     const reqId = ++detailReqRef.current;
     setDetailUserId(id);
     setDetail(null);
@@ -212,16 +224,6 @@ export const UsersPage: React.FC = () => {
       setMembuatPengguna(false);
     }
   };
-
-  // B-691 (Fase 35): sumber utama basi = muat ulang daftar
-  // pengguna gagal sementara daftar lamanya tampil (penanda
-  // B-668). Tombol status baris basi dibekukan selama keadaan
-  // ini — daftarnya sendiri dinyatakan bukan keadaan terukur.
-  const sumberBasi = loadError != null && users.length > 0;
-  // PR-8 ronde 2 (Blacksmith P2): selama refresh sesudah mutasi
-  // berjalan (isLoading, baris lama masih tampil), status/hapus
-  // atas baris basi wajib terkunci — pola aksiTerkunci Egress.
-  const aksiTerkunci = sumberBasi || isLoading;
 
   const handleStatus = async (u: User, status: 'active' | 'disabled' | 'locked') => {
     // Pertahanan lapis kedua di belakang tombol yang nonaktif.
@@ -598,6 +600,7 @@ export const UsersPage: React.FC = () => {
                           variant="secondary"
                           size="sm"
                           onClick={() => void openDetail(u.id)}
+                          disabled={aksiTerkunci}
                           icon={<UserCheck className="w-3.5 h-3.5" />}
                           className="text-xs"
                         >
@@ -701,6 +704,7 @@ export const UsersPage: React.FC = () => {
                   variant="secondary"
                   size="sm"
                   onClick={() => void openDetail(u.id)}
+                  disabled={aksiTerkunci}
                   icon={<UserCheck className="w-3.5 h-3.5" />}
                   className="text-xs flex-1 min-h-[44px]"
                 >

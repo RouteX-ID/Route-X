@@ -177,6 +177,14 @@ export const Webhooks: React.FC = () => {
     JSON.stringify(newWebhook) !== potretAwalFormRef.current,
   );
 
+  // PR-8 ronde 3 (sensus pola Users/Egress): selama refresh
+  // sesudah mutasi berjalan atau daftar basi tampil, membuka
+  // Ubah dari baris lama menyalin formulir pra-simpan dan
+  // simpan berikutnya (payload utuh) membatalkan simpan
+  // pertama; toggle atas enabled lama juga membatalkan toggle
+  // pertama. Keduanya terkunci sampai muat ulang selesai.
+  const aksiTerkunci = loading || (error != null && webhooks.length > 0);
+
   const openCreate = () => {
     setEditingWebhook(null);
     setNewWebhook(bentukAwalFormWebhook);
@@ -188,6 +196,7 @@ export const Webhooks: React.FC = () => {
   };
 
   const openEdit = (wh: Webhook) => {
+    if (aksiTerkunci) return;
     const kind = wh.kind ?? 'generic';
     const cfg = (wh.config ?? {}) as Record<string, unknown>;
     const terisi: FormWebhook = {
@@ -455,6 +464,7 @@ export const Webhooks: React.FC = () => {
     // B-984: pertahanan lapis kedua di belakang tombol kartu yang
     // nonaktif — tidak ada PUT toggle kedua atas webhook yang sama
     // selama PUT pertamanya berjalan.
+    if (aksiTerkunci) return;
     if (togglingId === wh.id) return;
     setTogglingId(wh.id);
     try {
@@ -705,7 +715,7 @@ export const Webhooks: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => handleToggle(wh)}
-                    disabled={togglingId === wh.id}
+                    disabled={aksiTerkunci || togglingId === wh.id}
                     className="p-2 rounded-md text-text-muted hover:text-white hover:bg-bg-surface-2 transition-colors cursor-pointer min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed"
                     title={wh.enabled ? 'Nonaktifkan webhook' : 'Aktifkan webhook'}
                     // PR-8 ronde 2 (Blacksmith P3): label stabil +
@@ -761,7 +771,7 @@ export const Webhooks: React.FC = () => {
                   >
                     Riwayat
                   </Button>
-                  <Button variant="secondary" size="sm" onClick={() => openEdit(wh)} icon={<Pencil className="w-3.5 h-3.5" />}>
+                  <Button variant="secondary" size="sm" onClick={() => openEdit(wh)} disabled={aksiTerkunci} icon={<Pencil className="w-3.5 h-3.5" />}>
                     Ubah
                   </Button>
                   <Button variant="secondary" size="sm" onClick={() => handleTest(wh)} isLoading={testingId === wh.id} icon={<Play className="w-3.5 h-3.5" />}>
