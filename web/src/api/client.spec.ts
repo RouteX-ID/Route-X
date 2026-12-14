@@ -297,6 +297,65 @@ describe('dedup GET (V-FF-32)', () => {
     await penolakan;
     expect(panggilanGet).toBe(3);
   });
+
+  it('PR-8 ronde 7: probe penyedia menulis health — daftar dan health pra-probe dibaca ulang', async () => {
+    const penahan = new Map<string, (r: Response) => void>();
+    const panggilanGet = new Map<string, number>();
+    fetchMock.mockImplementation((url: string, init: RequestInit) => {
+      if ((init.method || 'GET') === 'POST') {
+        return Promise.resolve(responsJson(200, { status: 'healthy', latency_ms: 12 }));
+      }
+      const n = (panggilanGet.get(url) ?? 0) + 1;
+      panggilanGet.set(url, n);
+      if (n === 1) {
+        return new Promise<Response>((resolve) => { penahan.set(url, resolve); });
+      }
+      return Promise.resolve(
+        url.endsWith('/health')
+          ? responsJson(200, { providers: [{ id: 'prov-1', name: 'P', status: 'healthy' }] })
+          : responsJson(200, { items: [{ id: 'prov-1', status: 'healthy' }] }),
+      );
+    });
+
+    const daftar = api.providers.list();
+    const health = api.observability.health();
+    await api.providers.probe('prov-1');
+    // Bacaan pra-probe selesai membawa health lama: keduanya wajib
+    // dibaca ulang, bukan diserahkan apa adanya.
+    penahan.get('/api/admin/upstreams/providers')?.(
+      responsJson(200, { items: [{ id: 'prov-1', status: 'unhealthy' }] }),
+    );
+    penahan.get('/api/admin/observability/health')?.(
+      responsJson(200, { providers: [{ id: 'prov-1', name: 'P', status: 'unhealthy' }] }),
+    );
+    await expect(daftar).resolves.toEqual({ items: [{ id: 'prov-1', status: 'healthy' }] });
+    await expect(health).resolves.toEqual({
+      providers: [{ id: 'prov-1', name: 'P', status: 'healthy' }],
+    });
+    expect(panggilanGet.get('/api/admin/upstreams/providers')).toBe(2);
+    expect(panggilanGet.get('/api/admin/observability/health')).toBe(2);
+  });
+
+  it('PR-8 ronde 7: DELETE pengaturan bernama test adalah tulisan asli, bukan uji', async () => {
+    let selesaikanGet: (r: Response) => void = () => {};
+    let panggilanGet = 0;
+    fetchMock.mockImplementation((_url: string, init: RequestInit) => {
+      if ((init.method || 'GET') === 'DELETE') {
+        return Promise.resolve(responsJson(200, { status: 'ok' }));
+      }
+      panggilanGet += 1;
+      if (panggilanGet === 1) {
+        return new Promise<Response>((resolve) => { selesaikanGet = resolve; });
+      }
+      return Promise.resolve(responsJson(200, { items: [] }));
+    });
+
+    const daftar = api.system.settings();
+    await api.system.deleteSetting('test');
+    selesaikanGet(responsJson(200, { items: [{ key: 'test', value: 1 }] }));
+    await expect(daftar).resolves.toEqual({ items: [] });
+    expect(panggilanGet).toBe(2);
+  });
 });
 
 describe('timeout (V-FF-23)', () => {
@@ -308,6 +367,32 @@ describe('timeout (V-FF-23)', () => {
           reject(new DOMException('The operation was aborted', 'AbortError'));
         });
       });
+    });
+    const janji = api.providers.list();
+    const penolakan = expect(janji).rejects.toMatchObject({
+      status: 0,
+      code: 'request_timeout',
+    });
+    await vi.advanceTimersByTimeAsync(30_000);
+    await penolakan;
+  });
+
+  it('PR-8 ronde 7: header tiba tetapi badan macet tetap dibatalkan pada tenggat', async () => {
+    vi.useFakeTimers();
+    fetchMock.mockImplementation((_url: string, init: RequestInit) => {
+      // Header langsung tiba; badan JSON tidak pernah selesai
+      // sampai signal tenggat membatalkannya.
+      const res = {
+        status: 200,
+        headers: new Headers({ 'Content-Type': 'application/json' }),
+        json: () =>
+          new Promise((_resolve, reject) => {
+            init.signal?.addEventListener('abort', () => {
+              reject(new DOMException('The operation was aborted', 'AbortError'));
+            });
+          }),
+      };
+      return Promise.resolve(res as Response);
     });
     const janji = api.providers.list();
     const penolakan = expect(janji).rejects.toMatchObject({

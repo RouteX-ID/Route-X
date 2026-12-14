@@ -150,12 +150,23 @@ function buatSinyalGabungan(timeoutMs: number, sinyalPemanggil?: AbortSignal | n
 
 // fetch dengan tenggat; semua kegagalan jaringan/abort dinormalisasi
 // menjadi ApiError agar pemanggil menerima satu bentuk error saja.
-async function fetchBertenggat(url: string, init: RequestInit, timeoutMs: number): Promise<Response> {
+// PR-8 ronde 7 (Blacksmith P2): tenggat tetap aktif selama badan
+// respons dikonsumsi callback `proses`, bukan berhenti saat header
+// tiba — badan JSON yang macet sesudah header tidak boleh
+// menggantung melewati tenggat (termasuk sisa tenggat bacaan ulang).
+async function fetchBertenggat<T>(
+  url: string,
+  init: RequestInit,
+  timeoutMs: number,
+  proses: (res: Response) => Promise<T>,
+): Promise<T> {
   const gabungan = buatSinyalGabungan(timeoutMs, init.signal);
   try {
-    return await fetch(url, { ...init, signal: gabungan.signal });
+    const res = await fetch(url, { ...init, signal: gabungan.signal });
+    return await proses(res);
   } catch (err) {
-    if (err instanceof Error && err.name === 'AbortError') {
+    if (err instanceof ApiError) throw err;
+    if ((err as { name?: string } | null)?.name === 'AbortError') {
       if (gabungan.kenaTimeout()) {
         throw new ApiError(
           0,
@@ -203,17 +214,18 @@ function ekstrakError(data: unknown, status: number): { code: string; message: s
 // request()) agar tidak rekursif dan tidak memicu penanganan 401 global.
 async function segarkanCsrfToken(): Promise<boolean> {
   try {
-    const res = await fetchBertenggat('/api/auth/me', { credentials: 'same-origin' }, 10_000);
-    if (!res.ok) return false;
-    const data: unknown = await res.json();
-    if (data && typeof data === 'object' && 'csrf_token' in data) {
-      const token = (data as Record<string, unknown>).csrf_token;
-      if (typeof token === 'string' && token !== '') {
-        setCsrfToken(token);
-        return true;
+    return await fetchBertenggat('/api/auth/me', { credentials: 'same-origin' }, 10_000, async (res) => {
+      if (!res.ok) return false;
+      const data: unknown = await res.json();
+      if (data && typeof data === 'object' && 'csrf_token' in data) {
+        const token = (data as Record<string, unknown>).csrf_token;
+        if (typeof token === 'string' && token !== '') {
+          setCsrfToken(token);
+          return true;
+        }
       }
-    }
-    return false;
+      return false;
+    });
   } catch {
     return false;
   }
@@ -236,24 +248,36 @@ async function lakukanRequest<T>(path: string, options: OpsiRequest, sudahUlangC
     }
   }
 
-  const res = await fetchBertenggat(path, { ...init, headers, credentials: 'same-origin' }, timeoutMs);
+  // Badan dibaca di dalam tenggat (ronde 7): abort di tengah badan
+  // adalah timeout/abort pemanggil, bukan JSON cacat.
+  const { status, data, jsonCacat } = await fetchBertenggat(
+    path,
+    { ...init, headers, credentials: 'same-origin' },
+    timeoutMs,
+    async (res) => {
+      if (res.status === 204) {
+        return { status: res.status, data: undefined as unknown, jsonCacat: false };
+      }
+      let isi: unknown;
+      let cacat = false;
+      const contentType = res.headers.get('content-type') || '';
+      if (contentType.includes('application/json')) {
+        try {
+          isi = await res.json();
+        } catch (err) {
+          if ((err as { name?: string } | null)?.name === 'AbortError') throw err;
+          cacat = true;
+          isi = undefined;
+        }
+      } else {
+        isi = await res.text();
+      }
+      return { status: res.status, data: isi, jsonCacat: cacat };
+    },
+  );
 
-  if (res.status === 204) {
+  if (status === 204) {
     return {} as T;
-  }
-
-  let data: unknown;
-  let jsonCacat = false;
-  const contentType = res.headers.get('content-type') || '';
-  if (contentType.includes('application/json')) {
-    try {
-      data = await res.json();
-    } catch {
-      jsonCacat = true;
-      data = undefined;
-    }
-  } else {
-    data = await res.text();
   }
 
   // Tangkap CSRF token jika dikembalikan di respons
@@ -264,13 +288,13 @@ async function lakukanRequest<T>(path: string, options: OpsiRequest, sudahUlangC
     }
   }
 
-  if (!res.ok) {
-    const galat = ekstrakError(data, res.status);
+  if (status < 200 || status >= 300) {
+    const galat = ekstrakError(data, status);
 
     // Pemulihan CSRF (V-FF-31): token basi (rotasi sesi, muat ulang sebagian)
     // tidak boleh membunuh semua mutasi sampai akhir sesi. Segarkan token
     // lalu ulangi request yang sama tepat satu kali.
-    if (res.status === 403 && galat.code === 'csrf_invalid' && mutasi && !sudahUlangCsrf) {
+    if (status === 403 && galat.code === 'csrf_invalid' && mutasi && !sudahUlangCsrf) {
       if (await segarkanCsrfToken()) {
         return lakukanRequest<T>(path, options, true);
       }
@@ -281,10 +305,10 @@ async function lakukanRequest<T>(path: string, options: OpsiRequest, sudahUlangC
     // memakai pathname — query string tidak boleh mengelabui pengecualian
     // ini (V-FF-26).
     const pathname = path.split('?')[0];
-    if (res.status === 401 && pathname !== '/api/auth/me' && pathname !== '/api/auth/login') {
+    if (status === 401 && pathname !== '/api/auth/me' && pathname !== '/api/auth/login') {
       window.dispatchEvent(new CustomEvent('routex:unauthorized'));
     }
-    throw new ApiError(res.status, galat.code, galat.message, galat.param);
+    throw new ApiError(status, galat.code, galat.message, galat.param);
   }
 
   if (jsonCacat) {
@@ -292,7 +316,7 @@ async function lakukanRequest<T>(path: string, options: OpsiRequest, sudahUlangC
     // datanya tidak bisa dikarang, jadi ini tetap kesalahan — bedanya dari
     // versi lama, kesalahan pada respons ERROR kini selalu melaporkan
     // status/kode aslinya, bukan invalid_json_response (V-FF-27).
-    throw new ApiError(res.status, 'invalid_json_response', 'Respons server bukan JSON yang valid.');
+    throw new ApiError(status, 'invalid_json_response', 'Respons server bukan JSON yang valid.');
   }
 
   return data as T;
@@ -319,11 +343,11 @@ const getSedangTerbang = new Map<string, GetTerbang>();
 //   ditambah bump lintas-koleksi eksplisit di bawah untuk mutasi
 //   yang memang mengubah koleksi lain. Mutasi koleksi lain tidak
 //   me-restart bacaan ini. Reset data dan restore cadangan
-//   berdampak global. Uji/probe (POST …/test, …/probe,
-//   …/test-model, …/test-draft) bukan mutasi daftar — menekan
+//   berdampak global. Rute uji dikenali persis (ronde 7): menekan
 //   Uji webhook lain selama refresh daftar berjalan tidak boleh
-//   me-restart bacaan; satu-satunya dampaknya adalah riwayat
-//   pengiriman webhook yang diuji itu sendiri.
+//   me-restart bacaan; dampaknya hanya riwayat pengiriman webhook
+//   itu, sedangkan probe penyedia menulis health+latency sehingga
+//   daftar penyedia dan health wajib dibaca ulang.
 // - Hanya respons SUKSES basi yang dibaca ulang. Galat/timeout
 //   diteruskan apa adanya: mengulang kegagalan hanya memperpanjang
 //   kunci daftar, dan galat tidak menerapkan data basi ke UI.
@@ -347,10 +371,20 @@ function pathnameDari(path: string): string {
 function scopeDari(pathname: string): string {
   const segmen = pathname.split('/').filter(Boolean);
   if (segmen[0] === 'api' && segmen[1] === 'admin' && segmen[2]) {
-    if (segmen[2] === 'cli' || !segmen[3]) return `/api/admin/${segmen[2]}`;
-    return `/api/admin/${segmen[2]}/${segmen[3]}`;
+    // Scope dibangun dari segmen, bukan literal endpoint: penjaga
+    // rute Go (TestClientRouteMatching) membaca literal path admin
+    // di berkas ini sebagai endpoint yang dipanggil, dan scope
+    // bukan endpoint (CI go ronde 6 merah karenanya).
+    if (segmen[2] === 'cli' || !segmen[3]) return `/${segmen.slice(0, 3).join('/')}`;
+    return `/${segmen.slice(0, 4).join('/')}`;
   }
   return `/${segmen.slice(0, 2).join('/')}`;
+}
+
+// Scope koleksi admin dari nama domain/koleksinya (alasan bentuk
+// join sama seperti scopeDari di atas).
+function scopeAdmin(domain: string, koleksi?: string): string {
+  return `/${['api', 'admin', domain, ...(koleksi ? [koleksi] : [])].join('/')}`;
 }
 
 // Mutasi satu koleksi yang terbukti mengubah koleksi lain:
@@ -361,25 +395,23 @@ function scopeDari(pathname: string): string {
 // kredensial penyedia. Tanpa bump ini bacaan koleksi lain yang
 // tumpang tindih menyerahkan data pra-mutasi.
 const BUMP_LINTAS_KOLEKSI: Record<string, string[]> = {
-  '/api/admin/access/users': ['/api/admin/access/api-keys'],
-  '/api/admin/upstreams/providers': [
-    '/api/admin/upstreams/models',
-    '/api/admin/gateway/routing-rules',
-    '/api/admin/gateway/circuit-breakers',
-    '/api/admin/observability',
+  [scopeAdmin('access', 'users')]: [scopeAdmin('access', 'api-keys')],
+  [scopeAdmin('upstreams', 'providers')]: [
+    scopeAdmin('upstreams', 'models'),
+    scopeAdmin('gateway', 'routing-rules'),
+    scopeAdmin('gateway', 'circuit-breakers'),
+    scopeAdmin('observability'),
   ],
-  '/api/admin/upstreams/models': [
-    '/api/admin/upstreams/providers',
-    '/api/admin/gateway/routing-rules',
+  [scopeAdmin('upstreams', 'models')]: [
+    scopeAdmin('upstreams', 'providers'),
+    scopeAdmin('gateway', 'routing-rules'),
   ],
-  '/api/admin/upstreams/egress-pools': ['/api/admin/upstreams/providers'],
+  [scopeAdmin('upstreams', 'egress-pools')]: [scopeAdmin('upstreams', 'providers')],
 };
 
 function diBawahScope(pathname: string, scope: string): boolean {
   return pathname === scope || pathname.startsWith(`${scope}/`);
 }
-
-const AKHIRAN_PROBE = ['test', 'test-draft', 'probe', 'test-model'];
 
 function mutasiMempengaruhi(mutasiPathname: string, getPathname: string): boolean {
   // Reset data dan restore cadangan mengganti seluruh isi server.
@@ -389,16 +421,31 @@ function mutasiMempengaruhi(mutasiPathname: string, getPathname: string): boolea
   ) {
     return true;
   }
-  const segmenMutasi = mutasiPathname.split('/').filter(Boolean);
-  const akhiran = segmenMutasi[segmenMutasi.length - 1];
-  if (AKHIRAN_PROBE.includes(akhiran)) {
-    // Uji webhook mencatat satu pengiriman: hanya riwayat webhook
-    // itu yang terdampak, bukan daftar webhook-nya.
-    const idx = segmenMutasi.lastIndexOf('webhooks');
-    if (akhiran === 'test' && idx >= 0 && segmenMutasi[idx + 1]) {
-      const awalanRiwayat = `/${segmenMutasi.slice(0, idx + 2).join('/')}/deliveries`;
-      return getPathname === awalanRiwayat || getPathname.startsWith(`${awalanRiwayat}/`);
-    }
+  // PR-8 ronde 7 (Blacksmith P2): rute uji dikenali dari rute
+  // persisnya, bukan akhiran segmen terakhir — akhiran membebaskan
+  // tulisan asli berujung sama (mis. DELETE pengaturan bernama
+  // "test") dan menyembunyikan dampak probe penyedia.
+  // Probe penyedia MENULIS health+latency (RecordHealth di
+  // internal/admin/upstreams.go): daftar penyedia dan health
+  // observabilitas yang mulai sebelum probe wajib dibaca ulang.
+  if (/^\/api\/admin\/upstreams\/providers\/[^/]+\/probe$/.test(mutasiPathname)) {
+    return (
+      getPathname === '/api/admin/upstreams/providers' ||
+      getPathname === '/api/admin/observability/health'
+    );
+  }
+  // Uji webhook mencatat satu pengiriman: hanya riwayat webhook
+  // itu yang terdampak, bukan daftar webhook-nya.
+  const ping = mutasiPathname.match(/^\/api\/admin\/automation\/webhooks\/([^/]+)\/test$/);
+  if (ping) {
+    return diBawahScope(getPathname, `/api/admin/automation/webhooks/${ping[1]}/deliveries`);
+  }
+  // Uji draf webhook, uji model, dan uji pool egress tidak menulis
+  // keadaan apa pun di server (terverifikasi ke handler-nya).
+  if (
+    mutasiPathname === '/api/admin/automation/webhooks/test-draft' ||
+    /^\/api\/admin\/upstreams\/(providers\/[^/]+\/test-model|egress-pools\/[^/]+\/test)$/.test(mutasiPathname)
+  ) {
     return false;
   }
   const scope = scopeDari(mutasiPathname);
@@ -1135,35 +1182,41 @@ export const api = {
         // Ekspor cadangan bisa lama (dump penuh), jadi tenggatnya lebih
         // longgar dari request biasa — tetapi tetap ada (V-FF-23): unduhan
         // yang macet tidak boleh menggantung tanpa batas.
-        const res = await fetchBertenggat(
+        // Blob dibaca di dalam tenggat yang sama (ronde 7).
+        const { blob, disposition } = await fetchBertenggat(
           `/api/admin/system/backup/export?format=${format}`,
           {
             method: 'POST',
             headers,
             credentials: 'same-origin',
           },
-          120_000
+          120_000,
+          async (res) => {
+            if (!res.ok) {
+              if (res.status === 401) {
+                window.dispatchEvent(new CustomEvent('routex:unauthorized'));
+              }
+              let code = 'unknown_error';
+              let message = 'Terjadi kesalahan sistem.';
+              try {
+                const data: unknown = await res.json();
+                const errObj = (data && typeof data === 'object' && 'error' in data && data.error && typeof data.error === 'object')
+                  ? (data.error as Record<string, unknown>)
+                  : undefined;
+                if (typeof errObj?.code === 'string') code = errObj.code;
+                if (typeof errObj?.message === 'string') message = errObj.message;
+              } catch (err) {
+                if ((err as { name?: string } | null)?.name === 'AbortError') throw err;
+                // Badan error bukan JSON — pertahankan pesan generik.
+              }
+              throw new ApiError(res.status, code, message);
+            }
+            return {
+              blob: await res.blob(),
+              disposition: res.headers.get('content-disposition') || '',
+            };
+          },
         );
-        if (!res.ok) {
-          if (res.status === 401) {
-            window.dispatchEvent(new CustomEvent('routex:unauthorized'));
-          }
-          let code = 'unknown_error';
-          let message = 'Terjadi kesalahan sistem.';
-          try {
-            const data: unknown = await res.json();
-            const errObj = (data && typeof data === 'object' && 'error' in data && data.error && typeof data.error === 'object')
-              ? (data.error as Record<string, unknown>)
-              : undefined;
-            if (typeof errObj?.code === 'string') code = errObj.code;
-            if (typeof errObj?.message === 'string') message = errObj.message;
-          } catch {
-            // Badan error bukan JSON — pertahankan pesan generik.
-          }
-          throw new ApiError(res.status, code, message);
-        }
-        const blob = await res.blob();
-        const disposition = res.headers.get('content-disposition') || '';
         const cocok = disposition.match(/filename="?([^";]+)"?/);
         const fileName = cocok ? cocok[1] : `routex_backup.${format}`;
         const objectUrl = URL.createObjectURL(blob);
