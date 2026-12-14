@@ -86,6 +86,14 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
     limitsAdaRef.current = limits.length > 0;
   }, [limits]);
   const [limitsBasi, setLimitsBasi] = useState(false);
+  // PR-8 ronde 2 (Blacksmith P2): selama refresh sesudah mutasi
+  // berjalan (isLoading, daftar lama masih tampil), kartu adalah
+  // keadaan basi — Setel Ulang Periode kedua sebelum refresh
+  // selesai akan menghapus belanja baru yang masuk sesudah reset
+  // pertama. Kunci aksi kartu selama basi ATAU refresh, pola
+  // aksiTerkunci Egress.
+  const budgetsTerkunci = budgetsBasi || isLoading;
+  const limitsTerkunci = limitsBasi || isLoading;
   // B-1072 (Putaran #20 K-02): aturan limit yang sedang dihapus —
   // pola yang sama dengan hapus anggaran di halaman ini.
   const [deletingLimitId, setDeletingLimitId] = useState<string | null>(null);
@@ -182,7 +190,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
   const handleResetBudget = async (id: string) => {
     // B-713: reset adalah tulis destruktif atas kartu basi —
     // gerbang lapis kedua di belakang tombol yang nonaktif.
-    if (budgetsBasi) return;
+    if (budgetsTerkunci) return;
     // B-1090 (Putaran #21 K-01): lapis 1 dipasang SEBELUM
     // konfirmasi, pola B-1050 — reset kedua selagi konfirmasi/
     // reset pertama berjalan tidak membuka konfirmasi tandingan
@@ -215,7 +223,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
   const handleToggleBudget = async (b: Budget) => {
     // B-691: pertahanan lapis kedua di belakang tombol kartu
     // yang nonaktif — tidak ada toggle atas kartu anggaran basi.
-    if (budgetsBasi) return;
+    if (budgetsTerkunci) return;
     // B-984: pertahanan lapis kedua di belakang tombol kartu yang
     // nonaktif — tidak ada PUT toggle kedua atas anggaran yang sama
     // selama PUT pertamanya berjalan.
@@ -235,7 +243,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
 
   const handleDeleteBudget = async (id: string) => {
     // B-713: hapus atas kartu basi ditolak di lapis handler.
-    if (budgetsBasi) return;
+    if (budgetsTerkunci) return;
     // B-1072 (Putaran #20 K-02): lapis 1 dipasang SEBELUM
     // konfirmasi, pola B-1050 — hapus kedua selagi konfirmasi/
     // DELETE pertama berjalan tidak membuka konfirmasi tandingan
@@ -369,7 +377,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
   const handleDeleteLimit = async (id: string) => {
     // B-713: hapus limit atas daftar limits basi ditolak di
     // lapis handler (keadaan basi per sumber limits).
-    if (limitsBasi) return;
+    if (limitsTerkunci) return;
     // B-1072 (Putaran #20 K-02): lapis 1 dipasang SEBELUM
     // konfirmasi, pola B-1050 — lihat handleDeleteBudget.
     if (deletingLimitIdRef.current !== null) return;
@@ -614,8 +622,8 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
                   onToggle={handleToggleBudget}
                   onReset={handleResetBudget}
                   onDelete={handleDeleteBudget}
-                  toggleTerkunci={budgetsBasi}
-                  aksiTerkunci={budgetsBasi}
+                  toggleTerkunci={budgetsTerkunci}
+                  aksiTerkunci={budgetsTerkunci}
                   isToggling={togglingBudgetId === b.id}
                   isDeleting={deletingBudgetId === b.id}
                   isResetting={resettingBudgetId === b.id}
@@ -687,7 +695,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
                   limit={l}
                   scopeDisplay={getScopeDisplay(l.scope, l.scope_id, apiKeys, models)}
                   onDelete={handleDeleteLimit}
-                  hapusTerkunci={limitsBasi}
+                  hapusTerkunci={limitsTerkunci}
                   isDeleting={deletingLimitId === l.id}
                 />
               ))}

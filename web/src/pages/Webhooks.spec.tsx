@@ -128,7 +128,7 @@ describe('Webhooks — pola baku galat halaman (B04)', () => {
     expect(await screen.findByText('Webhook Uji')).toBeInTheDocument();
     // Toggle memicu loadWebhooks ulang — kali ini gagal.
     fireEvent.click(
-      screen.getByRole('button', { name: 'Nonaktifkan webhook Webhook Uji' })
+      screen.getByRole('button', { name: 'Webhook Webhook Uji' })
     );
     expect(
       await screen.findByText(/data terakhir yang berhasil dimuat/)
@@ -250,8 +250,11 @@ describe('Webhooks — sakelar kartu 44px di ponsel (B-1703)', () => {
       </ToastProvider>
     );
     const toggle = await screen.findByRole('button', {
-      name: 'Nonaktifkan webhook Webhook Uji',
+      name: 'Webhook Webhook Uji',
     });
+    // PR-8 ronde 2 (Blacksmith P3): label stabil, keadaan lewat
+    // aria-pressed — bukan label aksi yang berubah.
+    expect(toggle).toHaveAttribute('aria-pressed', 'true');
     const kelas = toggle.className.split(/\s+/);
     // Lantai 44px di ponsel (tanpa prefiks sm:).
     expect(kelas).toContain('min-h-[44px]');
@@ -274,7 +277,7 @@ describe('Webhooks — sakelar kartu 44px di ponsel (B-1703)', () => {
       </ToastProvider>
     );
     const toggle = await screen.findByRole('button', {
-      name: 'Nonaktifkan webhook Webhook Uji',
+      name: 'Webhook Webhook Uji',
     });
     const pembungkus = toggle.parentElement;
     expect(pembungkus?.className.split(/\s+/)).toContain('shrink-0');

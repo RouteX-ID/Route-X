@@ -108,6 +108,9 @@ describe('PR-8 — sensus situs', () => {
     ['pages/Client.tsx', 'useDaftarkanPemeriksaKotor(kunciUbah !== null && formUbah !== null, ubahKotor)'],
     ['pages/Webhooks.tsx', 'aria-label={`Riwayat pengiriman webhook ${wh.name}`}'],
     ['pages/Webhooks.tsx', 'aria-pressed={wh.enabled}'],
+    ['pages/Webhooks.tsx', 'aria-label={`Webhook ${wh.name}`}'],
+    ['pages/Budgets.tsx', 'budgetsTerkunci = budgetsBasi || isLoading'],
+    ['pages/Users.tsx', 'aksiTerkunci = sumberBasi || isLoading'],
     ['components/dashboard/QuickStartGuide.tsx', 'min-h-[44px] sm:min-h-[28px] whitespace-nowrap'],
     ['components/cli/CLIToolCard.tsx', 'aria-label={`Uji sambungan ${tool.name}`}'],
     ['index.css', 'input[type="checkbox"]:not(.sr-only):hover:not(:disabled)'],
@@ -131,6 +134,8 @@ describe('PR-8 — sensus situs', () => {
     ['components/requests/RequestTableRow.tsx', 'text-accent-text opacity-60'],
     ['components/dashboard/QuickStartGuide.tsx', 'Perutean Cerdas'],
     ['pages/Webhooks.tsx', 'role="button"'],
+    ['pages/Webhooks.tsx', 'Nonaktifkan webhook ${wh.name}'],
+    ['pages/Webhooks.tsx', 'Aktifkan webhook ${wh.name}'],
     ['components/providers/ModelsTab.tsx', 'opacity-70 font-mono'],
   ])('%s tidak lagi memuat %s', (rel, pola) => {
     expect(baca(rel)).not.toContain(pola);

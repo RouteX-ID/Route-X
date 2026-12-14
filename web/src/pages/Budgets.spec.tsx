@@ -605,3 +605,51 @@ describe('Budgets — tab berpanel (B-873)', () => {
     expect(screen.queryByRole('tabpanel', { name: /Batas Anggaran/ })).not.toBeInTheDocument();
   });
 });
+
+// PR-8 ronde 2 (Blacksmith P2): sesudah reset, refresh daftar
+// tertunda — kartu lama masih tampil tetapi Setel Ulang Periode
+// kedua wajib terkunci (tombol nonaktif + handler menolak), kalau
+// tidak reset kedua menghapus belanja baru pasca-reset pertama.
+describe('Budgets — kunci refresh sesudah reset (PR-8 ronde 2)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockListBudgets.mockResolvedValue({ items: MOCK_BUDGETS });
+    mockListRateLimits.mockResolvedValue({ items: MOCK_LIMITS });
+    mockListApiKeys.mockResolvedValue({ items: MOCK_API_KEYS });
+    mockListModels.mockResolvedValue({ items: MOCK_MODELS });
+    mockConfirmModal.mockResolvedValue(true);
+    mockResetBudget.mockResolvedValue({ success: true });
+  });
+
+  it('respons daftar tertunda → tombol reset nonaktif, klik kedua tidak mereset lagi', async () => {
+    renderBudgets(<Budgets />);
+    const tombolReset = await screen.findAllByRole('button', { name: 'Setel Ulang Periode' });
+    expect(tombolReset[0]).not.toBeDisabled();
+
+    // Refresh sesudah reset: daftar anggaran tertunda.
+    let selesaikan!: (v: { items: Budget[] }) => void;
+    mockListBudgets.mockImplementationOnce(
+      () => new Promise<{ items: Budget[] }>((r) => { selesaikan = r; }),
+    );
+    fireEvent.click(tombolReset[0]);
+
+    await waitFor(() => expect(mockResetBudget).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      screen.getAllByRole('button', { name: 'Setel Ulang Periode' })
+        .forEach((b) => expect(b).toBeDisabled()),
+    );
+
+    // Klik kedua selama refresh tertunda: tidak ada konfirmasi
+    // maupun reset kedua.
+    fireEvent.click(screen.getAllByRole('button', { name: 'Setel Ulang Periode' })[0]);
+    expect(mockConfirmModal).toHaveBeenCalledTimes(1);
+    expect(mockResetBudget).toHaveBeenCalledTimes(1);
+
+    // Refresh selesai → kunci lepas.
+    selesaikan({ items: MOCK_BUDGETS });
+    await waitFor(() =>
+      screen.getAllByRole('button', { name: 'Setel Ulang Periode' })
+        .forEach((b) => expect(b).not.toBeDisabled()),
+    );
+  });
+});

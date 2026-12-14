@@ -84,7 +84,7 @@ describe('Webhooks — penjaga pending toggle + uji (B-984/B-985)', () => {
     renderHalaman();
 
     const tombol = await screen.findByRole('button', {
-      name: 'Nonaktifkan webhook Webhook Uji',
+      name: 'Webhook Webhook Uji',
     });
     fireEvent.click(tombol);
     expect(mockToggle).toHaveBeenCalledTimes(1);

@@ -708,7 +708,10 @@ export const Webhooks: React.FC = () => {
                     disabled={togglingId === wh.id}
                     className="p-2 rounded-md text-text-muted hover:text-white hover:bg-bg-surface-2 transition-colors cursor-pointer min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed"
                     title={wh.enabled ? 'Nonaktifkan webhook' : 'Aktifkan webhook'}
-                    aria-label={wh.enabled ? `Nonaktifkan webhook ${wh.name}` : `Aktifkan webhook ${wh.name}`}
+                    // PR-8 ronde 2 (Blacksmith P3): label stabil +
+                    // aria-pressed (PR8-5 Neon) — label aksi yang
+                    // berubah konflik dengan semantik toggle.
+                    aria-label={`Webhook ${wh.name}`}
                     aria-pressed={wh.enabled}
                   >
                     <Zap className={`w-4 h-4 ${wh.enabled ? 'text-green-400' : ''}`} aria-hidden="true" />
