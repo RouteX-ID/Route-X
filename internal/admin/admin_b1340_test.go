@@ -52,7 +52,7 @@ func TestB1340PutSettingKesalahanKlienHarus400Bukan500(t *testing.T) {
 }
 
 // B-1341 (kejujuran status): getSystemOverview memanggil
-// egressRepo.List(ctx, false) — enabledOnly=false — lalu menyimpulkan
+// egressRepo.List(ctx, nil) — semua pool — lalu menyimpulkan
 // EgressActiveMode "PROXIES on" dari keberadaan pool APA PUN. Satu pool
 // NONAKTIF pun membuat dashboard menyatakan tunnel beroperasi.
 func TestB1341OverviewPoolNonaktifTidakBolehModeProxiesOn(t *testing.T) {

@@ -67,6 +67,16 @@ var (
 	// berubah. Migrasi tidak dilanjutkan karena database dan biner sudah tidak
 	// sepakat soal riwayat skema.
 	ErrChecksumMismatch = errors.New("checksum migrasi tidak cocok")
+
+	// ErrSkemaTidakLengkap berarti verifyCoreSchema tidak menemukan
+	// objek inti sesudah migrasi: database ini tidak dibentuk oleh
+	// rangkaian migrasi Route-X yang utuh (mis. dump rusak/
+	// termanipulasi). Sentinel ini yang membedakan kegagalan
+	// verifikasi ISI database dari kegagalan infrastruktur
+	// (koneksi dsb.) bagi pemanggil seperti restore backup (M-2
+	// sapuan audit: yang pertama kelas 400 berkas klien, yang
+	// kedua tetap 500).
+	ErrSkemaTidakLengkap = errors.New("skema hasil migrasi tidak lengkap")
 )
 
 // migration adalah satu file migrasi yang sudah diurai.
@@ -438,8 +448,8 @@ func verifyCoreSchema(ctx context.Context, conn *pgxpool.Conn) error {
 		missing = append(missing, "create_monthly_partition(text, date)")
 	}
 	if len(missing) > 0 {
-		return fmt.Errorf("skema hasil migrasi tidak lengkap: objek inti tidak ditemukan: %s — database ini tidak dibentuk oleh rangkaian migrasi Route-X yang utuh",
-			strings.Join(missing, ", "))
+		return fmt.Errorf("%w: objek inti tidak ditemukan: %s — database ini tidak dibentuk oleh rangkaian migrasi Route-X yang utuh",
+			ErrSkemaTidakLengkap, strings.Join(missing, ", "))
 	}
 	return nil
 }

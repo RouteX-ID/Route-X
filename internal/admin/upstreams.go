@@ -767,6 +767,13 @@ func (h *Handlers) listProviderHealthChecks(w http.ResponseWriter, r *http.Reque
 	ctx := r.Context()
 	id := chi.URLParam(r, "id")
 
+	// LS-03: ?limit= dibaca tervalidasi seperti daftar lain
+	// (limitQueryAtau400); sebelumnya diabaikan diam-diam.
+	limit, ok := limitQueryAtau400(w, r)
+	if !ok {
+		return
+	}
+
 	// Isolasi BYOK: pastikan pemanggil berhak mengakses provider ini
 	if _, err := h.authorizeProviderAccess(ctx, id); err != nil {
 		mapRepoError(w, r, err, "provider")
@@ -774,7 +781,7 @@ func (h *Handlers) listProviderHealthChecks(w http.ResponseWriter, r *http.Reque
 	}
 
 	page := repo.Page{
-		Limit:  repo.DefaultPageLimit,
+		Limit:  limit,
 		Cursor: r.URL.Query().Get("cursor"),
 	}
 
@@ -2978,8 +2985,15 @@ func (h *Handlers) listPricingHistory(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	mappingID := chi.URLParam(r, "mapping_id")
 
+	// LS-03: ?limit= dibaca tervalidasi seperti daftar lain
+	// (limitQueryAtau400); sebelumnya diabaikan diam-diam.
+	limit, ok := limitQueryAtau400(w, r)
+	if !ok {
+		return
+	}
+
 	page := repo.Page{
-		Limit:  repo.DefaultPageLimit,
+		Limit:  limit,
 		Cursor: r.URL.Query().Get("cursor"),
 	}
 
@@ -3006,12 +3020,14 @@ func (h *Handlers) listPricingHistory(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handlers) listEgressPools(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	enabledOnly, _, ok := boolQueryAtau400(w, r, "enabled")
-	if !ok {
+	var enabled *bool
+	if en, ada, ok := boolQueryAtau400(w, r, "enabled"); !ok {
 		return
+	} else if ada {
+		enabled = &en
 	}
 
-	items, err := h.egressRepo.List(ctx, enabledOnly)
+	items, err := h.egressRepo.List(ctx, enabled)
 	if err != nil {
 		mapRepoError(w, r, err, "egress pool")
 		return

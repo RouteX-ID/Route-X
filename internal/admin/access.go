@@ -1534,6 +1534,12 @@ func (h *Handlers) deleteUser(w http.ResponseWriter, r *http.Request) {
 	// FAIL-CLOSED seperti sebelumnya (audit F5): error di dalam transaksi =
 	// mutasi batal.
 	var targetID string
+	// M-4: turunan yang ikut ter-cascade dicatat di dalam tx (selagi
+	// barisnya ada) supaya sesudah commit counter rate limit key-nya
+	// bisa dibersihkan dan cache provider BYOK diinvalidasi —
+	// sejajar deleteAPIKey/deleteProvider.
+	var keyTurunan []string
+	var punyaBYOK bool
 	err := repo.InTx(ctx, h.pool, func(q repo.Querier) error {
 		if err := kunciPenjagaAdminTx(ctx, q); err != nil {
 			return err
@@ -1544,6 +1550,18 @@ func (h *Handlers) deleteUser(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		targetID = target.ID
+		// M-4: kunci baris user FOR UPDATE sebelum membersihkan
+		// turunan. Tanpa ini, pembuatan api_key/provider BYOK baru
+		// milik user bisa menyelip di antara
+		// hapusPolimorfikTurunanUserTx dan users.Delete, lalu
+		// ter-cascade tanpa pembersihan polimorfiknya. Kunci ini
+		// memblokir penyisipan anak lewat FK FOR KEY SHARE sampai
+		// tx selesai. GetByID di atas sudah membuktikan barisnya
+		// ada; id kanonik target dipakai di sini.
+		var terkunci int
+		if err := q.QueryRow(ctx, `select 1 from users where id = $1 for update`, targetID).Scan(&terkunci); err != nil {
+			return err
+		}
 		// Sama seperti penonaktifan: yang dijaga adalah ADMIN aktif
 		// terakhir (B-102), bukan pengguna aktif terakhir.
 		if target.IsAdmin && target.Status == identity.UserStatusActive {
@@ -1554,6 +1572,28 @@ func (h *Handlers) deleteUser(w http.ResponseWriter, r *http.Request) {
 			if jumlah <= 1 {
 				return errAdminAktifTerakhir
 			}
+		}
+		rows, err := q.Query(ctx, `select id::text from api_keys where owner_user_id = $1`, targetID)
+		if err != nil {
+			return err
+		}
+		keyTurunan = keyTurunan[:0]
+		for rows.Next() {
+			var keyID string
+			if err := rows.Scan(&keyID); err != nil {
+				rows.Close()
+				return err
+			}
+			keyTurunan = append(keyTurunan, keyID)
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		if err := q.QueryRow(ctx,
+			`select exists (select 1 from providers where owner_user_id = $1 and is_byok)`,
+			targetID).Scan(&punyaBYOK); err != nil {
+			return err
 		}
 		if err := hapusPolimorfikTurunanUserTx(ctx, q, targetID); err != nil {
 			return err
@@ -1576,6 +1616,20 @@ func (h *Handlers) deleteUser(w http.ResponseWriter, r *http.Request) {
 	// dihapus (target.ID), sejajar updateUser — bukan olahan parameter
 	// mentah (ronde 2 PR #50).
 	h.invalidateKebijakanPolimorfik(ctx)
+	// M-4: counter rate limit key turunan yang ter-cascade ikut
+	// dibersihkan (sejajar deleteAPIKey); provider BYOK yang ikut
+	// terhapus menginvalidasi harga/filter/cache respons (sejajar
+	// deleteProvider). Tanpa BYOK, ketiga cache itu tidak disentuh.
+	for _, keyID := range keyTurunan {
+		h.bersihkanCounterRateLimitKey(ctx, keyID)
+	}
+	if punyaBYOK {
+		if h.priceCache != nil {
+			h.priceCache.Invalidate()
+		}
+		h.invalidateContentFilters()
+		h.kosongkanCacheRespons(ctx)
+	}
 	h.writeAudit(ctx, r, "delete", "user", targetID, nil)
 	_ = h.respond(w, r, http.StatusOK, StatusResponse{Status: "deleted"})
 }
@@ -1601,6 +1655,11 @@ func (h *Handlers) forceResetPassword(w http.ResponseWriter, r *http.Request) {
 	var revoked int
 	var errRevoke error
 	err := repo.InTx(ctx, h.pool, func(q repo.Querier) error {
+		// Defensif (M-3): nilai awal closure ditegaskan di sini agar
+		// errRevoke/revoked tidak pernah membawa sisa keadaan dari
+		// luar transaksi ini.
+		errRevoke = nil
+		revoked = 0
 		if err := h.usersRepo.WithQuerier(q).ChangePassword(ctx, id, security.Secret(req.TempPassword), true); err != nil {
 			return err
 		}
@@ -1613,6 +1672,10 @@ func (h *Handlers) forceResetPassword(w http.ResponseWriter, r *http.Request) {
 		h.writeAudit(ctx, r, "force_reset_password", "user", id, map[string]any{
 			"sesi_tercabut":         0,
 			"pencabutan_sesi_gagal": true,
+			// M-3: penanda eksplisit bahwa reset DIBATALKAN atomik
+			// (password tidak berubah), membedakannya dari perilaku
+			// parsial lama B-271.
+			"dibatalkan": true,
 		})
 		httpx.WriteError(w, r, http.StatusInternalServerError, httpx.ErrTypeAPI,
 			"revoke_failed", "pencabutan sesi gagal; reset dibatalkan dan password tidak berubah, coba lagi")
@@ -1706,6 +1769,15 @@ func (h *Handlers) revokeUserSessions(w http.ResponseWriter, r *http.Request) {
 func (h *Handlers) listSessions(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	userID := r.URL.Query().Get("user_id")
+	// LS-02: user_id eksplisit yang bukan UUID adalah parameter
+	// rusak (400 invalid_parameter, kini terdeklarasi OpenAPI),
+	// bukan 404 — repo ListActive menjawab ErrNotFound untuk
+	// bentuk itu sehingga deklarasi 400 saja akan berdusta.
+	// user_id UUID sah tanpa sesi tetap 200 daftar kosong.
+	if userID != "" && !bentukUUID(userID) {
+		httpx.BadRequest(w, r, "invalid_parameter", "user_id harus UUID")
+		return
+	}
 	if userID == "" {
 		if p, ok := auth.PrincipalFrom(ctx); ok && p != nil {
 			userID = p.User.ID

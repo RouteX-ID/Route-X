@@ -1669,8 +1669,9 @@ var errScopeTakSah = errors.New("scope_id tidak sah untuk cakupannya")
 //   - global: scope_id dipaksa kosong (constraint presence).
 //   - model: resolusi nama/alias → UUID lewat normalisasiScopeModel.
 //   - api_key/user/provider: entitasnya wajib ada (ErrNotFound → 400).
-//     Bentuk UUID diperiksa lebih dulu untuk api_key karena repo
-//     kuncinya meneruskan string apa pun ke pgx.
+//     Bentuk UUID diperiksa lebih dulu agar pengenal salah bentuk
+//     di konteks cakupan ini tetap errScopeTakSah (400), bukan
+//     ErrNotFound repo yang di permukaan entitas berarti 404.
 //   - ip: diuraikan dan disimpan dalam bentuk kanonik netip, persis
 //     bentuk yang dibandingkan penegak.
 //   - cakupan tak dikenal: diteruskan apa adanya — constraint

@@ -173,7 +173,9 @@ func TestB339MutasiOAuthEgressMengosongkanCache(t *testing.T) {
 	tanam()
 	res, body = c.do(http.MethodDelete,
 		"/api/admin/upstreams/providers/"+prov.ID+"/oauth/sessions/"+sesi.ID, nil, true)
-	if res.StatusCode != http.StatusNoContent {
+	// LS-03: delete sesi OAuth kini 200 {status: deleted} sejajar
+	// delete lain, bukan 204 tanpa isi.
+	if res.StatusCode != http.StatusOK {
 		t.Fatalf("hapus sesi: status %d (body %s)", res.StatusCode, body)
 	}
 	sudahKosong("menghapus sesi OAuth")

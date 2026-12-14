@@ -741,7 +741,17 @@ func (r *Repo) AllowsProvider(ctx context.Context, keyID, providerID string) (bo
 }
 
 // GetByID mengambil satu key.
+//
+// Pengenal bukan UUID dijawab ErrNotFound (404), sejajar repo lain
+// dan method keys lain (Rotate/Delete/SetStatus lewat idOK) —
+// LS-03 sapuan audit. Sebelumnya string apa pun diteruskan ke
+// pgx dan 22P02 terpetakan ErrInvalidReference (400), jadi
+// GET api-keys/<bukan-uuid> menjawab 400 sementara permukaan
+// entitas lain menjawab 404 untuk pengenal salah bentuk yang sama.
 func (r *Repo) GetByID(ctx context.Context, id string) (*Key, error) {
+	if !idOK(id) {
+		return nil, fmt.Errorf("%s: %w", "mengambil API key", repo.ErrNotFound)
+	}
 	key, err := scanKey(r.q.QueryRow(ctx, `select `+keyColumns+` from api_keys where id = $1`, id))
 	if err != nil {
 		return nil, repo.Err("mengambil API key", err)

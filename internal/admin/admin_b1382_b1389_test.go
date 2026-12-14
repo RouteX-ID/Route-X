@@ -315,7 +315,7 @@ func TestB1389ProvisionCloudflareGanda(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewEgressRepo: %v", err)
 	}
-	pools, err := egressRepo.List(ctx, false)
+	pools, err := egressRepo.List(ctx, nil)
 	if err != nil {
 		t.Fatalf("List egress: %v", err)
 	}

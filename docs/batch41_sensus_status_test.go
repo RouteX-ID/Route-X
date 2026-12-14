@@ -388,7 +388,9 @@ func TestB1492DeleteUser400Terdeklarasi(t *testing.T) {
 }
 
 // B-1493 (K41-20): force-reset-password menerbitkan 500 berkode
-// khusus revoke_failed sesudah kata sandi terganti.
+// khusus revoke_failed; sejak B-1897 resetnya atomik (kata sandi
+// tidak berubah bila pencabutan sesi gagal — M-3 sapuan audit
+// menyelaraskan deskripsi OpenAPI-nya, string revoke_failed tetap).
 func TestB1493ForceReset500RevokeFailedTerdeklarasi(t *testing.T) {
 	doc := muatDokumen35(t)
 	desk := deskripsiResponsOperasi(t, doc, "/api/admin/access/users/{id}/force-reset-password", "post", "500")

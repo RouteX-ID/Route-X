@@ -14,7 +14,7 @@ import (
 // EgressHealthSource memasok daftar egress pool beserta pencatatan
 // kesehatannya. Dipenuhi *upstream.EgressRepo.
 type EgressHealthSource interface {
-	List(ctx context.Context, enabledOnly bool) ([]*upstream.EgressPool, error)
+	List(ctx context.Context, enabled *bool) ([]*upstream.EgressPool, error)
 	ProxyURL(ctx context.Context, id string) (security.Secret, error)
 	RecordHealth(ctx context.Context, id string, status string, latencyMS *int) error
 }
@@ -100,7 +100,8 @@ func probeEgressPool(ctx context.Context, rawProxy string, policy security.SSRFP
 // periksaEgress menjalankan satu putaran probe untuk seluruh pool aktif dan
 // mencatatnya. Kegagalan satu pool tidak menghentikan pool lain.
 func (h *HealthCheckerJob) periksaEgress(ctx context.Context) {
-	pools, err := h.egress.List(ctx, true)
+	aktif := true
+	pools, err := h.egress.List(ctx, &aktif)
 	if err != nil {
 		h.logger.WarnContext(ctx, "gagal mengambil daftar egress pool untuk health check", "error", err)
 		return

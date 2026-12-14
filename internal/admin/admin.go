@@ -689,6 +689,23 @@ func boolQueryAtau400(w http.ResponseWriter, r *http.Request, nama string) (nila
 	}
 }
 
+// orderQueryAtau400 mengurai ?order= daftar log request (LS-03
+// sapuan audit): absen dan "desc" berarti menurun (bawaan lama),
+// "asc" menaik; nilai lain dijawab 400 invalid_parameter, bukan
+// diam-diam dianggap desc seperti perbandingan == "asc" lama —
+// klien yang salah ketik mengira urutannya berlaku padahal tidak.
+func orderQueryAtau400(w http.ResponseWriter, r *http.Request) (naik, ok bool) {
+	switch r.URL.Query().Get("order") {
+	case "", "desc":
+		return false, true
+	case "asc":
+		return true, true
+	default:
+		httpx.BadRequest(w, r, "invalid_parameter", "order harus asc atau desc")
+		return false, false
+	}
+}
+
 // fieldTeks adalah field string JSON yang MENCATAT KEHADIRAN
 // kuncinya (B-398): *string polos melebur "tidak disebut" dan
 // "disebut null" menjadi nil yang sama, padahal untuk field yang
@@ -912,6 +929,17 @@ func mapRepoError(w http.ResponseWriter, r *http.Request, err error, resource st
 			msg = "batas waktu timeout harus di antara 1.000 ms dan 900.000 ms"
 		case "providers_retries_range":
 			msg = "jumlah percobaan ulang (retries) harus di antara 0 dan 10"
+		// Constraint positif migrasi 0033 (M-1 sapuan audit): jalur
+		// repo/non-handler yang melanggarnya wajib menyebut field,
+		// bukan pesan generik — pola B-1515.
+		case "providers_rate_limit_rpm_positive":
+			msg = "field rate_limit_rpm pada provider harus lebih besar dari 0; kosongkan untuk tanpa batas"
+		case "providers_rate_limit_tpm_positive":
+			msg = "field rate_limit_tpm pada provider harus lebih besar dari 0; kosongkan untuk tanpa batas"
+		case "providers_max_concurrent_positive":
+			msg = "field max_concurrent pada provider harus lebih besar dari 0; kosongkan untuk tanpa batas"
+		case "provider_models_max_context_window_positive":
+			msg = "field max_context_window pada pemetaan model provider harus lebih besar dari 0; kosongkan untuk tanpa batas"
 		case "budgets_scope_id_presence":
 			msg = "untuk cakupan global, target ID harus kosong; untuk cakupan selain global, target ID wajib diisi"
 		case "budgets_limit_positive":

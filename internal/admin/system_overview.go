@@ -270,7 +270,7 @@ func (h *Handlers) getSystemOverview(w http.ResponseWriter, r *http.Request) {
 	activeMode := "DIRECT"
 
 	if h.egressRepo != nil {
-		pools, err := h.egressRepo.List(ctx, false)
+		pools, err := h.egressRepo.List(ctx, nil)
 		if err != nil {
 			// Kegagalan membaca keadaan pool bukan keadaan itu sendiri:
 			// menelannya menjadi klaim DIRECT/0 rute menyamarkan kegagalan

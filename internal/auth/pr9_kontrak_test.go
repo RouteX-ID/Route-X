@@ -72,3 +72,28 @@ func TestPR9AuthMaxBytesReader413(t *testing.T) {
 		t.Fatalf("body 413 tanpa kode payload_too_large: %s", w.Body.String())
 	}
 }
+
+// LS-03 sapuan audit: decodeJSON auth menutup body-nya sendiri,
+// simetris admin.decodeJSON (tidak hanya mengandalkan server).
+type bodyPelacakTutup struct {
+	*strings.Reader
+	ditutup bool
+}
+
+func (b *bodyPelacakTutup) Close() error { b.ditutup = true; return nil }
+
+func TestSapuanAuditAuthDecodeJSONMenutupBody(t *testing.T) {
+	for _, body := range []string{
+		`{"email":"a@b.c","password":"x"}`,
+		`{"email":"a@b.c","password":"x","asing":true}`,
+	} {
+		w, r := pr9Permintaan(body)
+		pelacak := &bodyPelacakTutup{Reader: strings.NewReader(body)}
+		r.Body = pelacak
+		var in LoginRequest
+		_ = decodeJSON(w, r, &in)
+		if !pelacak.ditutup {
+			t.Errorf("body %q tidak ditutup decodeJSON auth", body)
+		}
+	}
+}

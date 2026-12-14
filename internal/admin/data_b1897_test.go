@@ -3,14 +3,22 @@ package admin
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/alicebob/miniredis/v2"
+	"github.com/jackc/pgx/v5/pgconn"
+
+	"github.com/NexGen-X/Route-X/internal/cache"
+	"github.com/NexGen-X/Route-X/internal/config"
 	"github.com/NexGen-X/Route-X/internal/database"
+	"github.com/NexGen-X/Route-X/internal/security"
 )
 
 // B-1897: validasi batas provider di handler (400 invalid_limit
@@ -164,8 +172,11 @@ INSERT INTO public.penanda VALUES ('dump-rusak');
 		t.Fatalf("tulis dump: %v", err)
 	}
 
-	if _, err := env.handler.jalankanRestore(ctx, berkas, env.pool.Config().ConnString()); err == nil {
-		t.Fatal("restore dump terkini rusak harus ditolak verifikasi, bukan ditukar")
+	// M-2: penolakan dump klien wajib berkelas
+	// errBackupTidakKompatibel (-> 400 incompatible_backup di
+	// handler), bukan error operasional (-> 500).
+	if _, err := env.handler.jalankanRestore(ctx, berkas, env.pool.Config().ConnString()); !errors.Is(err, errBackupTidakKompatibel) {
+		t.Fatalf("restore dump terkini rusak: err = %v, mau membungkus errBackupTidakKompatibel", err)
 	}
 	if isi := env.isiPenanda(env.namaDB); len(isi) != 1 || isi[0] != "produksi-utuh" {
 		t.Fatalf("produksi berubah sesudah restore ditolak: %v", isi)
@@ -245,6 +256,242 @@ INSERT INTO public.penanda VALUES ('dump-duplikat');
 	}
 	if !strings.Contains(err.Error(), "ledger") {
 		t.Fatalf("penolakan harus dari pemeriksaan ledger, dapat: %v", err)
+	}
+	if isi := env.isiPenanda(env.namaDB); len(isi) != 1 || isi[0] != "produksi-utuh" {
+		t.Fatalf("produksi berubah sesudah restore ditolak: %v", isi)
+	}
+}
+
+// M-4 sapuan audit: deleteUser membersihkan polimorfik turunan
+// transitif (api_key + provider BYOK + ban aktif keduanya, ban
+// tercabut dipertahankan), membersihkan counter rate limit key
+// turunan, dan menginvalidasi priceCache/contentFilters/cache
+// respons karena BYOK ikut terhapus. deleteModel (jalur yang
+// sebelumnya juga tanpa uji integrasi) membersihkan polimorfik
+// scope model.
+func TestSapuanAuditHapusUserTransitifDanModel(t *testing.T) {
+	env := setupTestEnv(t)
+	client := env.newClient(t)
+	client.login("superadmin@routex.internal", testPassword)
+	ctx := context.Background()
+
+	// Redis counter + stub cache + mesin cache respons.
+	mr := miniredis.RunT(t)
+	rdb, err := cache.Connect(ctx, &config.Config{
+		AppEnv:   config.EnvDevelopment,
+		RedisURL: security.Secret("redis://" + mr.Addr()),
+	}, slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatalf("cache.Connect: %v", err)
+	}
+	t.Cleanup(func() { _ = rdb.Close() })
+	env.handlers.redis = rdb.Client()
+	harga := &stubCacheInvalidasi{}
+	filter := &stubCacheInvalidasi{}
+	env.handlers.priceCache = harga
+	env.handlers.contentFilters = filter
+	mesin, _ := mesinCacheDenganRedis(t)
+	env.handlers.responseCache = mesin
+	tanamEntriLaluNonaktifkan(t, mesin, "kunci-sapuan-audit")
+
+	// Korban + turunan api_key & provider BYOK.
+	res, body := client.do(http.MethodPost, "/api/admin/access/users", map[string]any{
+		"email": "korban-sapuan@routex.internal", "name": "Korban Sapuan",
+		"password": "GANTI_sandi_korban_2026", "role": "user",
+	}, true)
+	if res.StatusCode != http.StatusCreated {
+		t.Fatalf("buat korban status=%d body=%s", res.StatusCode, body)
+	}
+	var korban struct {
+		ID string `json:"id"`
+	}
+	if err := json.Unmarshal(body, &korban); err != nil || korban.ID == "" {
+		t.Fatalf("urai korban: %v body=%s", err, body)
+	}
+	var keyID, provID, modelID string
+	if err := env.pool.QueryRow(ctx, `
+		insert into api_keys (name, key_hash, key_prefix, last4, owner_user_id)
+		values ('kunci-sapuan', 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', 'sk_test_', '1906', $1)
+		returning id::text`, korban.ID).Scan(&keyID); err != nil {
+		t.Fatalf("sisip api key korban: %v", err)
+	}
+	if err := env.pool.QueryRow(ctx, `
+		insert into providers (name, display_name, kind, base_url, is_byok, owner_user_id)
+		values ('byok-sapuan', 'BYOK Sapuan', 'openai', 'https://api.openai.com/v1', true, $1)
+		returning id::text`, korban.ID).Scan(&provID); err != nil {
+		t.Fatalf("sisip provider BYOK korban: %v", err)
+	}
+	if err := env.pool.QueryRow(ctx, `
+		insert into models (model_id, display_name)
+		values ('model-sapuan-audit', 'Model Sapuan Audit') returning id::text`).Scan(&modelID); err != nil {
+		t.Fatalf("sisip model: %v", err)
+	}
+
+	sisip := []string{
+		`insert into budgets (name, scope, scope_id, period, limit_usd) values ('b-user', 'user', '` + korban.ID + `', 'monthly', 10)`,
+		`insert into rate_limits (scope, scope_id, requests_per_minute) values ('user', '` + korban.ID + `', 5)`,
+		`insert into budgets (name, scope, scope_id, period, limit_usd) values ('b-key', 'api_key', '` + keyID + `', 'monthly', 10)`,
+		`insert into rate_limits (scope, scope_id, requests_per_minute) values ('api_key', '` + keyID + `', 5)`,
+		`insert into budgets (name, scope, scope_id, period, limit_usd) values ('b-prov', 'provider', '` + provID + `', 'monthly', 10)`,
+		`insert into rate_limits (scope, scope_id, requests_per_minute) values ('provider', '` + provID + `', 5)`,
+		`insert into budgets (name, scope, scope_id, period, limit_usd) values ('b-model', 'model', '` + modelID + `', 'monthly', 10)`,
+		`insert into rate_limits (scope, scope_id, requests_per_minute) values ('model', '` + modelID + `', 5)`,
+		`insert into bans (subject_kind, subject, reason) values ('user', '` + korban.ID + `', 'ban aktif user')`,
+		`insert into bans (subject_kind, subject, reason, lifted_at) values ('user', '` + korban.ID + `', 'riwayat user', now())`,
+		`insert into bans (subject_kind, subject, reason) values ('api_key', '` + keyID + `', 'ban aktif key')`,
+		`insert into bans (subject_kind, subject, reason, lifted_at) values ('api_key', '` + keyID + `', 'riwayat key', now())`,
+	}
+	for _, q := range sisip {
+		if _, err := env.pool.Exec(ctx, q); err != nil {
+			t.Fatalf("sisip polimorfik %q: %v", q, err)
+		}
+	}
+	counter := cache.Key(cache.NamespaceRateLimit, "apikey", keyID) + ":harian"
+	mr.Set(counter, "42")
+
+	hitung := func(q string, args ...any) int {
+		var n int
+		if err := env.pool.QueryRow(ctx, q, args...).Scan(&n); err != nil {
+			t.Fatalf("hitung %q: %v", q, err)
+		}
+		return n
+	}
+
+	res, body = client.do(http.MethodDelete, "/api/admin/access/users/"+korban.ID, nil, true)
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("delete user status=%d body=%s", res.StatusCode, body)
+	}
+	if n := hitung(`select count(*) from users where id = $1`, korban.ID); n != 0 {
+		t.Errorf("user tersisa %d, mau 0", n)
+	}
+	if n := hitung(`select count(*) from api_keys where id = $1`, keyID); n != 0 {
+		t.Errorf("api_key turunan tersisa %d, mau 0 (cascade)", n)
+	}
+	if n := hitung(`select count(*) from providers where id = $1`, provID); n != 0 {
+		t.Errorf("provider BYOK turunan tersisa %d, mau 0 (cascade)", n)
+	}
+	if n := hitung(`select count(*) from budgets where scope_id in ($1, $2, $3)`, korban.ID, keyID, provID); n != 0 {
+		t.Errorf("budgets yatim user/key/provider tersisa %d, mau 0", n)
+	}
+	if n := hitung(`select count(*) from rate_limits where scope_id in ($1, $2, $3)`, korban.ID, keyID, provID); n != 0 {
+		t.Errorf("rate_limits yatim user/key/provider tersisa %d, mau 0", n)
+	}
+	if n := hitung(`select count(*) from bans where subject in ($1, $2) and lifted_at is null`, korban.ID, keyID); n != 0 {
+		t.Errorf("ban aktif yatim tersisa %d, mau 0", n)
+	}
+	if n := hitung(`select count(*) from bans where subject in ($1, $2) and lifted_at is not null`, korban.ID, keyID); n != 2 {
+		t.Errorf("riwayat ban tercabut = %d, mau 2 dipertahankan", n)
+	}
+	if mr.Exists(counter) {
+		t.Errorf("counter rate limit key turunan %q tidak dibersihkan deleteUser", counter)
+	}
+	if harga.dipanggil == 0 {
+		t.Errorf("priceCache tidak diinvalidasi deleteUser ber-BYOK")
+	}
+	if filter.dipanggil == 0 {
+		t.Errorf("contentFilters tidak diinvalidasi deleteUser ber-BYOK")
+	}
+	if entriMasihHidup(t, mesin, "kunci-sapuan-audit") {
+		t.Errorf("cache respons tidak dikosongkan deleteUser ber-BYOK")
+	}
+
+	// deleteModel: polimorfik scope model ikut bersih.
+	harga.dipanggil = 0
+	filter.dipanggil = 0
+	res, body = client.do(http.MethodDelete, "/api/admin/upstreams/models/"+modelID, nil, true)
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("delete model status=%d body=%s", res.StatusCode, body)
+	}
+	if n := hitung(`select count(*) from models where id = $1`, modelID); n != 0 {
+		t.Errorf("model tersisa %d, mau 0", n)
+	}
+	if n := hitung(`select count(*) from budgets where scope_id = $1`, modelID); n != 0 {
+		t.Errorf("budgets yatim model tersisa %d, mau 0", n)
+	}
+	if n := hitung(`select count(*) from rate_limits where scope_id = $1`, modelID); n != 0 {
+		t.Errorf("rate_limits yatim model tersisa %d, mau 0", n)
+	}
+	if harga.dipanggil == 0 || filter.dipanggil == 0 {
+		t.Errorf("deleteModel tidak menginvalidasi harga/filter: %d/%d", harga.dipanggil, filter.dipanggil)
+	}
+}
+
+// M-2 sapuan audit: klasifikasi galat Migrate restore — isi dump
+// (400) vs infrastruktur/biner (500).
+func TestSapuanAuditKlasifikasiGalatMigrateRestore(t *testing.T) {
+	for _, k := range []struct {
+		nama string
+		err  error
+		mau  bool
+	}{
+		{"checksum ledger", database.ErrChecksumMismatch, true},
+		{"skema inti tidak lengkap", database.ErrSkemaTidakLengkap, true},
+		{"kolom ledger hilang 42703", &pgconn.PgError{Code: "42703"}, true},
+		{"data melanggar CHECK 23514", &pgconn.PgError{Code: "23514"}, true},
+		{"koneksi putus 08006", &pgconn.PgError{Code: "08006"}, false},
+		{"sumber daya habis 53300", &pgconn.PgError{Code: "53300"}, false},
+		{"server mati 57P03", &pgconn.PgError{Code: "57P03"}, false},
+		{"pool tidak terjangkau", database.ErrUnavailable, false},
+		{"pool tertutup", database.ErrClosed, false},
+		{"file migrasi rusak (biner)", database.ErrInvalidMigration, false},
+		{"konteks batal", context.Canceled, false},
+		{"gagal konek", &pgconn.ConnectError{}, false},
+		{"galat tak dikenal", errors.New("entah"), false},
+	} {
+		if got := galatMigrateDumpTidakKompatibel(k.err); got != k.mau {
+			t.Errorf("%s: galatMigrateDumpTidakKompatibel = %v, mau %v", k.nama, got, k.mau)
+		}
+		// Bungkus %w seperti jalur Migrate sungguhan tidak boleh
+		// mengubah vonis.
+		if got := galatMigrateDumpTidakKompatibel(fmt.Errorf("bungkus: %w", k.err)); got != k.mau {
+			t.Errorf("%s terbungkus: = %v, mau %v", k.nama, got, k.mau)
+		}
+	}
+}
+
+// M-2 sapuan audit: dump berledger RAPAT 1..terkini tetapi checksum
+// palsu lolos periksaLedgerRestore lalu gagal di Migrate
+// (ErrChecksumMismatch) — wajib berkelas errBackupTidakKompatibel
+// (400), bukan error operasional (500), dan produksi tidak berubah.
+func TestSapuanAuditRestoreChecksumPalsu400(t *testing.T) {
+	env := siapkanLingkunganB104(t)
+	ctx := context.Background()
+	if _, err := env.maint.Exec(ctx, fmt.Sprintf(
+		"ALTER USER %s WITH CREATEDB PASSWORD '%s'", pgxKutipIdent(env.role), kataSandiRoleB104)); err != nil {
+		t.Fatalf("beri CREATEDB: %v", err)
+	}
+	env.tanamPenanda("produksi-utuh")
+
+	terkini, err := database.LatestMigrationVersion()
+	if err != nil {
+		t.Fatalf("versi terkini: %v", err)
+	}
+	var nilai strings.Builder
+	for v := int64(1); v <= terkini; v++ {
+		if v > 1 {
+			nilai.WriteString(",")
+		}
+		fmt.Fprintf(&nilai, "(%d, 'm%d', 'checksum-palsu-%d')", v, v, v)
+	}
+	dump := fmt.Sprintf(`
+CREATE TABLE public.schema_migrations (
+    version bigint PRIMARY KEY, name text NOT NULL,
+    checksum text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now());
+INSERT INTO public.schema_migrations (version, name, checksum) VALUES %s;
+CREATE TABLE public.penanda (isi text);
+INSERT INTO public.penanda VALUES ('dump-checksum-palsu');
+`, nilai.String())
+	berkas := filepath.Join(t.TempDir(), "dump-checksum-palsu.sql")
+	if err := os.WriteFile(berkas, []byte(dump), 0o600); err != nil {
+		t.Fatalf("tulis dump: %v", err)
+	}
+
+	_, err = env.handler.jalankanRestore(ctx, berkas, env.pool.Config().ConnString())
+	if !errors.Is(err, errBackupTidakKompatibel) {
+		t.Fatalf("restore checksum palsu: err = %v, mau membungkus errBackupTidakKompatibel (400)", err)
+	}
+	if !errors.Is(err, database.ErrChecksumMismatch) {
+		t.Fatalf("restore checksum palsu: err = %v, mau rantai ErrChecksumMismatch utuh", err)
 	}
 	if isi := env.isiPenanda(env.namaDB); len(isi) != 1 || isi[0] != "produksi-utuh" {
 		t.Fatalf("produksi berubah sesudah restore ditolak: %v", isi)
