@@ -175,6 +175,128 @@ describe('dedup GET (V-FF-32)', () => {
     await expect(getLama).resolves.toEqual({ items: [] });
     expect(panggilanGet).toBe(3);
   });
+
+  it('PR-8 ronde 6: Uji webhook lain selama refresh daftar tidak me-restart bacaan', async () => {
+    let selesaikanGet: (r: Response) => void = () => {};
+    let panggilanGet = 0;
+    fetchMock.mockImplementation((url: string, init: RequestInit) => {
+      if ((init.method || 'GET') === 'POST') {
+        return Promise.resolve(responsJson(200, { status: 'ok', duration_ms: 1 }));
+      }
+      panggilanGet += 1;
+      return new Promise<Response>((resolve) => { selesaikanGet = resolve; });
+    });
+
+    const daftar = api.webhooks.list();
+    // Tombol Uji adalah POST, tetapi bukan mutasi daftar.
+    await api.webhooks.test('wh-2');
+    selesaikanGet(responsJson(200, { items: [{ id: 'wh-1' }] }));
+    await expect(daftar).resolves.toEqual({ items: [{ id: 'wh-1' }] });
+    expect(panggilanGet).toBe(1);
+  });
+
+  it('PR-8 ronde 6: mutasi domain lain tidak me-restart bacaan', async () => {
+    let selesaikanGet: (r: Response) => void = () => {};
+    let panggilanGet = 0;
+    fetchMock.mockImplementation((_url: string, init: RequestInit) => {
+      if ((init.method || 'GET') === 'DELETE') {
+        return Promise.resolve(responsJson(200, { status: 'ok' }));
+      }
+      panggilanGet += 1;
+      return new Promise<Response>((resolve) => { selesaikanGet = resolve; });
+    });
+
+    const daftar = api.webhooks.list();
+    await api.providers.delete('prov-1');
+    selesaikanGet(responsJson(200, { items: [{ id: 'wh-1' }] }));
+    await expect(daftar).resolves.toEqual({ items: [{ id: 'wh-1' }] });
+    expect(panggilanGet).toBe(1);
+  });
+
+  it('PR-8 ronde 6: mutasi koleksi lain dalam domain sama tidak me-restart bacaan', async () => {
+    let selesaikanGet: (r: Response) => void = () => {};
+    let panggilanGet = 0;
+    fetchMock.mockImplementation((_url: string, init: RequestInit) => {
+      if ((init.method || 'GET') === 'POST') {
+        return Promise.resolve(responsJson(200, { id: 'budget-1' }));
+      }
+      panggilanGet += 1;
+      return new Promise<Response>((resolve) => { selesaikanGet = resolve; });
+    });
+
+    const daftar = api.routing.list();
+    await api.budgets.toggle('budget-1', false);
+    selesaikanGet(responsJson(200, { items: [{ id: 'aturan-1' }] }));
+    await expect(daftar).resolves.toEqual({ items: [{ id: 'aturan-1' }] });
+    expect(panggilanGet).toBe(1);
+  });
+
+  it('PR-8 ronde 6: galat bacaan terdampak diteruskan tanpa bacaan ulang', async () => {
+    let gagalkanGet: (r: Response) => void = () => {};
+    let panggilanGet = 0;
+    fetchMock.mockImplementation((_url: string, init: RequestInit) => {
+      if ((init.method || 'GET') === 'DELETE') {
+        return Promise.resolve(responsJson(200, { status: 'ok' }));
+      }
+      panggilanGet += 1;
+      return new Promise<Response>((resolve) => { gagalkanGet = resolve; });
+    });
+
+    const daftar = api.webhooks.list();
+    const penolakan = expect(daftar).rejects.toMatchObject({ status: 502 });
+    await api.webhooks.delete('wh-1');
+    gagalkanGet(responsJson(502, { error: { code: 'upstream', message: 'Bad gateway' } }));
+    await penolakan;
+    expect(panggilanGet).toBe(1);
+  });
+
+  it('PR-8 ronde 6: bacaan ulang dibatasi tenggat asli, mutasi berulang tidak memperpanjang', async () => {
+    vi.useFakeTimers();
+    const penahan: { selesaikan: (r: Response) => void; init: RequestInit }[] = [];
+    let panggilanGet = 0;
+    fetchMock.mockImplementation((_url: string, init: RequestInit) => {
+      if ((init.method || 'GET') === 'DELETE') {
+        return Promise.resolve(responsJson(200, { status: 'ok' }));
+      }
+      panggilanGet += 1;
+      return new Promise<Response>((resolve, reject) => {
+        penahan.push({ selesaikan: resolve, init });
+        init.signal?.addEventListener('abort', () => {
+          reject(new DOMException('The operation was aborted', 'AbortError'));
+        });
+      });
+    });
+
+    const daftar = api.webhooks.list();
+    const penolakan = expect(daftar).rejects.toMatchObject({
+      status: 0,
+      code: 'request_timeout',
+    });
+
+    // t=20 dtk: hapus berhasil; t=25 dtk GET lama selesai basi →
+    // bacaan ulang hanya punya sisa 5 dtk dari tenggat asli 30 dtk.
+    await vi.advanceTimersByTimeAsync(20_000);
+    await api.webhooks.delete('wh-1');
+    await vi.advanceTimersByTimeAsync(5_000);
+    penahan[0].selesaikan(responsJson(200, { items: [{ id: 'wh-1' }] }));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(panggilanGet).toBe(2);
+
+    // t=28 dtk: mutasi kedua; t=29 dtk bacaan ulang selesai basi →
+    // bacaan ketiga hanya punya sisa 1 dtk, bukan timeout segar.
+    await vi.advanceTimersByTimeAsync(3_000);
+    await api.webhooks.delete('wh-2');
+    await vi.advanceTimersByTimeAsync(1_000);
+    penahan[1].selesaikan(responsJson(200, { items: [{ id: 'wh-2' }] }));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(panggilanGet).toBe(3);
+
+    // t=30 dtk: tenggat asli tercapai dan permintaan berakhir,
+    // bukan menggantung sampai t=59 dtk.
+    await vi.advanceTimersByTimeAsync(1_000);
+    await penolakan;
+    expect(panggilanGet).toBe(3);
+  });
 });
 
 describe('timeout (V-FF-23)', () => {

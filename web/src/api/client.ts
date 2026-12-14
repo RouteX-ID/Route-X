@@ -299,59 +299,190 @@ async function lakukanRequest<T>(path: string, options: OpsiRequest, sudahUlangC
 }
 
 // GET identik yang sedang dalam penerbangan berbagi satu promise (V-FF-32).
-const getSedangTerbang = new Map<string, Promise<unknown>>();
+interface GetTerbang {
+  janji: Promise<unknown>;
+  generasiAwal: number;
+  tenggatAkhir: number;
+}
+const getSedangTerbang = new Map<string, GetTerbang>();
 
 // PR-8 ronde 5 (Blacksmith P2): dedup tidak boleh melintasi mutasi.
 // GET yang mulai sebelum DELETE/PUT/POST berhasil bisa membawa data
 // pra-mutasi; refresh pasca-mutasi yang memakai ulang promise itu
 // (atau pemanggil lama yang menerapkan responsnya sesudah refresh
 // segar) memunculkan lagi item terhapus dengan aksi tulis aktif.
-// Setiap mutasi yang BERHASIL menaikkan generasi dan membuang peta
-// dedup: GET berikutnya selalu fetch baru, dan GET lama yang baru
-// selesai sesudah generasi berubah dibaca ulang segar alih-alih
-// menyerahkan respons pra-mutasi ke pemanggilnya. Ini menutup pola
-// yang sama di semua halaman yang refresh sesudah mutasi lewat
-// api.* (Providers/Users/Egress/Budgets/RoutingRules/Client/dst.),
-// bukan hanya Settings/Webhooks yang disebut temuan.
+//
+// PR-8 ronde 6 (Blacksmith P2) membatasi mekanisme itu agar tidak
+// mengunci daftar tanpa batas:
+// - Invalidasi hanya untuk bacaan TERDAMPAK: scope per koleksi
+//   (/api/admin/<domain>/<koleksi>/…, sketsa Blacksmith ronde 6)
+//   ditambah bump lintas-koleksi eksplisit di bawah untuk mutasi
+//   yang memang mengubah koleksi lain. Mutasi koleksi lain tidak
+//   me-restart bacaan ini. Reset data dan restore cadangan
+//   berdampak global. Uji/probe (POST …/test, …/probe,
+//   …/test-model, …/test-draft) bukan mutasi daftar — menekan
+//   Uji webhook lain selama refresh daftar berjalan tidak boleh
+//   me-restart bacaan; satu-satunya dampaknya adalah riwayat
+//   pengiriman webhook yang diuji itu sendiri.
+// - Hanya respons SUKSES basi yang dibaca ulang. Galat/timeout
+//   diteruskan apa adanya: mengulang kegagalan hanya memperpanjang
+//   kunci daftar, dan galat tidak menerapkan data basi ke UI.
+// - Bacaan ulang dibatasi tenggat ASLI permintaan pertama: sisa
+//   waktu yang dipakai, bukan timeout segar, sehingga mutasi
+//   berulang tidak dapat memperpanjang kunci melewati tenggat itu.
 let generasiMutasi = 0;
+let riwayatMutasi: { generasi: number; pathname: string }[] = [];
+let jumlahGetTerbang = 0;
+
+function pathnameDari(path: string): string {
+  return path.split('?')[0];
+}
+
+// Scope koleksi sebuah pathname: /api/admin/<domain>/<koleksi>
+// (mis. /api/admin/automation/webhooks menaungi daftar, detail,
+// dan riwayat pengirimannya). Grup cli tidak punya tingkat
+// koleksi (detected/configure/env-export adalah aksi sejajar),
+// jadi scope-nya grup itu sendiri. Di luar admin, scope adalah
+// /api/<domain> (mis. /api/auth menaungi me/login/logout).
+function scopeDari(pathname: string): string {
+  const segmen = pathname.split('/').filter(Boolean);
+  if (segmen[0] === 'api' && segmen[1] === 'admin' && segmen[2]) {
+    if (segmen[2] === 'cli' || !segmen[3]) return `/api/admin/${segmen[2]}`;
+    return `/api/admin/${segmen[2]}/${segmen[3]}`;
+  }
+  return `/${segmen.slice(0, 2).join('/')}`;
+}
+
+// Mutasi satu koleksi yang terbukti mengubah koleksi lain:
+// menghapus pengguna mencabut kunci API-nya; menghapus/menonaktifkan
+// penyedia mengubah daftar model, aturan routing yang merujuknya,
+// pemutus sirkuit, dan ringkasan observabilitas; alias/harga model
+// tampil di daftar penyedia dan aturan; pool egress tampil pada
+// kredensial penyedia. Tanpa bump ini bacaan koleksi lain yang
+// tumpang tindih menyerahkan data pra-mutasi.
+const BUMP_LINTAS_KOLEKSI: Record<string, string[]> = {
+  '/api/admin/access/users': ['/api/admin/access/api-keys'],
+  '/api/admin/upstreams/providers': [
+    '/api/admin/upstreams/models',
+    '/api/admin/gateway/routing-rules',
+    '/api/admin/gateway/circuit-breakers',
+    '/api/admin/observability',
+  ],
+  '/api/admin/upstreams/models': [
+    '/api/admin/upstreams/providers',
+    '/api/admin/gateway/routing-rules',
+  ],
+  '/api/admin/upstreams/egress-pools': ['/api/admin/upstreams/providers'],
+};
+
+function diBawahScope(pathname: string, scope: string): boolean {
+  return pathname === scope || pathname.startsWith(`${scope}/`);
+}
+
+const AKHIRAN_PROBE = ['test', 'test-draft', 'probe', 'test-model'];
+
+function mutasiMempengaruhi(mutasiPathname: string, getPathname: string): boolean {
+  // Reset data dan restore cadangan mengganti seluruh isi server.
+  if (
+    mutasiPathname === '/api/admin/system/reset-data' ||
+    mutasiPathname === '/api/admin/system/backup/restore'
+  ) {
+    return true;
+  }
+  const segmenMutasi = mutasiPathname.split('/').filter(Boolean);
+  const akhiran = segmenMutasi[segmenMutasi.length - 1];
+  if (AKHIRAN_PROBE.includes(akhiran)) {
+    // Uji webhook mencatat satu pengiriman: hanya riwayat webhook
+    // itu yang terdampak, bukan daftar webhook-nya.
+    const idx = segmenMutasi.lastIndexOf('webhooks');
+    if (akhiran === 'test' && idx >= 0 && segmenMutasi[idx + 1]) {
+      const awalanRiwayat = `/${segmenMutasi.slice(0, idx + 2).join('/')}/deliveries`;
+      return getPathname === awalanRiwayat || getPathname.startsWith(`${awalanRiwayat}/`);
+    }
+    return false;
+  }
+  const scope = scopeDari(mutasiPathname);
+  if (diBawahScope(getPathname, scope)) return true;
+  return (BUMP_LINTAS_KOLEKSI[scope] ?? []).some((lain) => diBawahScope(getPathname, lain));
+}
+
+function adaMutasiTerdampakSejak(generasiAwal: number, getPathname: string): boolean {
+  return riwayatMutasi.some(
+    (m) => m.generasi > generasiAwal && mutasiMempengaruhi(m.pathname, getPathname),
+  );
+}
 
 async function request<T>(path: string, options: OpsiRequest = {}): Promise<T> {
+  return requestInternal<T>(path, options, undefined, options.timeoutMs ?? TIMEOUT_BAWAAN_MS);
+}
+
+async function requestInternal<T>(
+  path: string,
+  options: OpsiRequest,
+  tenggatAkhirWarisan: number | undefined,
+  durasiTenggatMs: number,
+): Promise<T> {
   const method = (options.method || 'GET').toUpperCase();
   const bisaDedup = method === 'GET' && !options.body && !options.signal;
   if (!bisaDedup) {
     const hasil = await lakukanRequest<T>(path, options, false);
     if (METODE_MUTASI.includes(method)) {
       generasiMutasi += 1;
-      getSedangTerbang.clear();
+      // Tanpa GET terbang tidak ada bacaan lama yang perlu dilindungi;
+      // riwayat hanya hidup selama ada bacaan yang tumpang tindih.
+      if (jumlahGetTerbang > 0) {
+        riwayatMutasi.push({ generasi: generasiMutasi, pathname: pathnameDari(path) });
+      }
     }
     return hasil;
   }
+  const timeoutMs = options.timeoutMs ?? TIMEOUT_BAWAAN_MS;
+  const tenggatAkhir = tenggatAkhirWarisan ?? Date.now() + timeoutMs;
   const kunci = `${method} ${path}`;
   const ada = getSedangTerbang.get(kunci);
-  if (ada) {
-    return ada as Promise<T>;
+  if (
+    ada &&
+    // Promise lama hanya boleh dipakai ulang bila tidak ada mutasi
+    // terdampak sejak ia mulai, dan tenggatnya tidak melewati
+    // tenggat pemanggil ini (bacaan ulang tidak boleh meminjam
+    // tenggat yang lebih panjang dari tenggat aslinya).
+    !adaMutasiTerdampakSejak(ada.generasiAwal, pathnameDari(path)) &&
+    ada.tenggatAkhir <= tenggatAkhir
+  ) {
+    return ada.janji as Promise<T>;
   }
   const generasiAwal = generasiMutasi;
+  jumlahGetTerbang += 1;
   const janji = (async (): Promise<T> => {
-    try {
-      const hasil = await lakukanRequest<T>(path, options, false);
-      if (generasiMutasi !== generasiAwal) {
-        return request<T>(path, options);
+    // Galat (termasuk timeout) diteruskan tanpa bacaan ulang —
+    // lihat catatan ronde 6 di atas.
+    const hasil = await lakukanRequest<T>(path, options, false);
+    if (adaMutasiTerdampakSejak(generasiAwal, pathnameDari(path))) {
+      const sisaMs = tenggatAkhir - Date.now();
+      if (sisaMs <= 0) {
+        throw new ApiError(
+          0,
+          'request_timeout',
+          `Permintaan ke server melewati batas waktu ${Math.round(durasiTenggatMs / 1000)} detik. Server mungkin sibuk — coba lagi.`,
+        );
       }
-      return hasil;
-    } catch (err) {
-      // Galat pra-mutasi juga basi: keadaan sesudah mutasi berhasil
-      // belum tentu galat yang sama — baca segar sebelum menyerah.
-      if (generasiMutasi !== generasiAwal) {
-        return request<T>(path, options);
-      }
-      throw err;
+      return requestInternal<T>(path, { ...options, timeoutMs: sisaMs }, tenggatAkhir, durasiTenggatMs);
     }
+    return hasil;
   })();
-  getSedangTerbang.set(kunci, janji as Promise<unknown>);
+  const entri: GetTerbang = {
+    janji: janji as Promise<unknown>,
+    generasiAwal,
+    tenggatAkhir,
+  };
+  getSedangTerbang.set(kunci, entri);
   const bersihkan = () => {
-    if (getSedangTerbang.get(kunci) === (janji as Promise<unknown>)) {
+    if (getSedangTerbang.get(kunci) === entri) {
       getSedangTerbang.delete(kunci);
+    }
+    jumlahGetTerbang -= 1;
+    if (jumlahGetTerbang === 0) {
+      riwayatMutasi = [];
     }
   };
   void janji.then(bersihkan, bersihkan);

@@ -104,7 +104,19 @@ export const UsersPage: React.FC = () => {
   const [galatKelolaNama, setGalatKelolaNama] = useState<string | null>(null);
   const [galatKelolaSandi, setGalatKelolaSandi] = useState<string | null>(null);
 
+  // PR-8 ronde 6 (Blacksmith P2): generasi muat daftar, pola
+  // Webhooks — hanya muatan TERBARU yang boleh diterapkan.
+  // listAll multi-halaman: muatan lama bisa sudah mengumpulkan
+  // halaman 1 (memuat pengguna yang kemudian terhapus) saat
+  // muatan segar sesudah hapus selesai lebih dulu; tanpa penjaga
+  // ini muatan lama yang selesai terakhir menimpa daftar segar,
+  // memunculkan lagi pengguna terhapus, dan mengaktifkan lagi
+  // aksi tulis atasnya. Flag loading pun hanya dilepas muatan
+  // terbaru, agar kunci aksi tidak lepas selagi muatan segar
+  // masih berjalan.
+  const generasiMuatRef = useRef(0);
   const loadAll = async () => {
+    const generasi = ++generasiMuatRef.current;
     setIsLoading(true);
     try {
       // B-1440: dulu hanya halaman pertama (50) yang dibaca dan
@@ -113,13 +125,17 @@ export const UsersPage: React.FC = () => {
       // daftar kunci API; bila pengaman fetchAllPages berhenti lebih
       // dulu, penanda terpotong ditampilkan, bukan disembunyikan.
       const uRes = await api.users.listAll();
+      if (generasi !== generasiMuatRef.current) return;
       setUsers(uRes.items || []);
       setDaftarTerpotong(!!uRes.terpotong);
       setLoadError(null);
     } catch (err) {
+      if (generasi !== generasiMuatRef.current) return;
       setLoadError(err instanceof Error ? err.message : String(err));
     } finally {
-      setIsLoading(false);
+      if (generasi === generasiMuatRef.current) {
+        setIsLoading(false);
+      }
     }
   };
 
