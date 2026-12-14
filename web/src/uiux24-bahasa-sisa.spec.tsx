@@ -53,7 +53,7 @@ describe('B-1198: "Dual-Protocol native" di prosa panduan cepat', () => {
   it('prosa panduan memakai "Dua-Protokol bawaan"', () => {
     const src = baca('components/dashboard/QuickStartGuide.tsx');
     expect(src).not.toContain('<strong>Dual-Protocol</strong> native:');
-    expect(src).toContain('<strong>Dua-Protokol</strong> bawaan:');
+    expect(src).toContain("<strong>{t('dasbor.panduanDuaProtokol')}</strong>");
   });
 });
 
@@ -89,7 +89,7 @@ describe('B-1202: sub-label "Proxies"', () => {
   it('sub-label telemetri memakai loanword tunggal "Proxy" (bukan "Proksi")', () => {
     const src = baca('components/dashboard/SystemTelemetrySection.tsx');
     expect(src).not.toContain('>Proxies<');
-    expect(src).toContain('>Proxy<');
+    expect(src).toContain(">{t('dasbor.proxy')}<");
     expect(src).not.toContain('>Proksi<');
   });
 });

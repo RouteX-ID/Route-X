@@ -81,7 +81,7 @@ describe('B-1104: "Pembaruan live gagal" menjadi "Pembaruan langsung gagal"', ()
   it('sumber: banner role="status" Dashboard berbahasa Indonesia', () => {
     const src = baca('pages/Dashboard.tsx');
     expect(src).not.toContain('Pembaruan live gagal');
-    expect(src).toContain('Pembaruan langsung gagal: {pesan}. Data terakhir tetap ditampilkan.');
+    expect(src).toContain("t('dasbor.bannerPembaruanGagal', { pesan })");
   });
 });
 
@@ -206,7 +206,7 @@ describe('B-1122: lencana "Degraded" menjadi "Terdegradasi"', () => {
   it('sumber: "Degraded" hilang, "Terdegradasi" tampil (pasangan "Nominal" tetap)', () => {
     const src = baca('pages/Observability.tsx');
     expect(src).not.toContain("'Degraded'");
-    expect(src).toContain("{errorRate > 5 ? 'Terdegradasi' : 'Nominal'}");
+    expect(src).toContain("{errorRate > 5 ? t('umum.statusTerdegradasi') : t('observabilitas.nominal')}");
   });
 });
 
@@ -364,7 +364,7 @@ describe('B-1136: judul widget error "Feed Permintaan Terbaru" menjadi "Umpan Pe
   it('sumber: WidgetErrorBoundary feed berjudul Indonesia', () => {
     const src = baca('pages/Dashboard.tsx');
     expect(src).not.toContain('title="Feed Permintaan Terbaru"');
-    expect(src).toContain('title="Umpan Permintaan Terbaru"');
+    expect(src).toContain("title={t('dasbor.widgetUmpan')}");
   });
 });
 

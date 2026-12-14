@@ -126,7 +126,7 @@ describe('jalur baca penuh elemen terpotong (B-918) & titik hiasan (B-919)', () 
 
   it('WidgetErrorBoundary: judul & teks fallback ber-title penuh', () => {
     const src = baca('components/common/WidgetErrorBoundary.tsx');
-    expect(src).toContain('title={`${widgetTitle} Gagal Dimuat`}');
+    expect(src).toContain("title={t('umum.widgetGagalDimuat', { judul: widgetTitle })}");
     expect(src).toContain('title={fallbackText}');
   });
 

@@ -25,6 +25,9 @@ import { getErrorMessage } from '../../utils/error';
 import { APP_VERSION } from '../../lib/version';
 import { keadaanMuat } from '../../lib/keadaanMuat';
 import { labelKesehatan, labelStatusPekerjaan, labelNamaPekerjaan } from '../../lib/labelStatus';
+import { useBahasa } from '../../lib/bahasa/BahasaProvider';
+import type { NilaiInterpolasi } from '../../lib/bahasa/inti';
+import type { KunciBahasa } from '../../lib/bahasa/kamus-id';
 
 // Section "Kesehatan Sistem" di halaman Observability (Fase 2 R6) —
 // rumah baru isi halaman Diagnostics yang dipensiunkan: checklist Uji
@@ -33,13 +36,18 @@ import { labelKesehatan, labelStatusPekerjaan, labelNamaPekerjaan } from '../../
 // di kartu "Server Aktif & Pool Koneksi"; status breaker lengkap
 // tinggal di Routing dan kontrol cache di Settings (tautan di bawah).
 
+// PR-I2: nama/kategori/detail checklist disimpan sebagai kunci
+// kamus (+nilai interpolasi) agar saklar bahasa mengubah checklist
+// yang sudah terisi hasil uji, bukan hanya render berikutnya.
 interface GatewayCheckItem {
   id: string;
-  name: string;
-  category: string;
+  nameKunci: KunciBahasa;
+  categoryKunci: KunciBahasa;
   status: 'healthy' | 'degraded' | 'offline' | 'unknown';
   latencyMs?: number;
-  details: string;
+  detailsKunci: KunciBahasa;
+  detailsNilai?: NilaiInterpolasi;
+  detailsJamak?: { satu: KunciBahasa; lain: KunciBahasa; jumlah: number };
 }
 
 interface SystemHealthSectionProps {
@@ -53,6 +61,7 @@ interface SystemHealthSectionProps {
 
 export const SystemHealthSection: React.FC<SystemHealthSectionProps> = ({ onNavigate }) => {
   const { toast } = useToast();
+  const { t, tJamak } = useBahasa();
   // B-1208/L-06: kedua tautan di bawah keluar halaman lewat
   // App.navigate (berpenjaga) bila prop tersedia; fallback hash
   // langsung hanya untuk render mandiri tanpa prop.
@@ -66,7 +75,7 @@ export const SystemHealthSection: React.FC<SystemHealthSectionProps> = ({ onNavi
   const [jobs, setJobs] = useState<BackgroundJob[]>([]);
   const [triggeringJob, setTriggeringJob] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | { sumber: KunciBahasa[]; pesan: string } | null>(null);
   // B-413: kegagalan sumber JOBS secara khusus — klaim "tidak ada
   // worker" digerbang keadaan ini, bukan oleh loadError gabungan.
   const [jobsGagal, setJobsGagal] = useState(false);
@@ -84,11 +93,11 @@ export const SystemHealthSection: React.FC<SystemHealthSectionProps> = ({ onNavi
   // header selalu mengklaim SEMUA SISTEM OK — halaman diagnostik yang
   // menampilkan kesehatan karangan lebih buruk daripada halaman kosong.
   const [gatewayChecks, setGatewayChecks] = useState<GatewayCheckItem[]>([
-    { id: 'core-engine', name: 'Inti Gateway & Proksi HTTP', category: 'Sistem Inti', status: 'unknown', details: 'Belum diuji — jalankan Uji Langsung' },
-    { id: 'response-cache', name: 'Mesin Cache Respons Redis', category: 'Cache & Memori', status: 'unknown', details: 'Belum diuji — jalankan Uji Langsung' },
-    { id: 'db-pool', name: 'Basis Data & Pool PostgreSQL', category: 'Persistensi', status: 'unknown', details: 'Belum diuji — jalankan Uji Langsung' },
-    { id: 'circuit-breakers', name: 'Pemutus Sirkuit Upstream', category: 'Keandalan', status: 'unknown', details: 'Belum diuji — jalankan Uji Langsung' },
-    { id: 'supervisor-workers', name: 'Supervisor Pekerja Latar', category: 'Pekerja', status: 'unknown', details: 'Belum diuji — jalankan Uji Langsung' },
+    { id: 'core-engine', nameKunci: 'observabilitas.cekIntiNama', categoryKunci: 'observabilitas.cekIntiKategori', status: 'unknown', detailsKunci: 'observabilitas.belumDiujiDetail' },
+    { id: 'response-cache', nameKunci: 'observabilitas.cekCacheNama', categoryKunci: 'observabilitas.cekCacheKategori', status: 'unknown', detailsKunci: 'observabilitas.belumDiujiDetail' },
+    { id: 'db-pool', nameKunci: 'observabilitas.cekDbNama', categoryKunci: 'observabilitas.cekDbKategori', status: 'unknown', detailsKunci: 'observabilitas.belumDiujiDetail' },
+    { id: 'circuit-breakers', nameKunci: 'observabilitas.cekBreakerNama', categoryKunci: 'observabilitas.cekBreakerKategori', status: 'unknown', detailsKunci: 'observabilitas.belumDiujiDetail' },
+    { id: 'supervisor-workers', nameKunci: 'observabilitas.cekSupervisorNama', categoryKunci: 'observabilitas.cekSupervisorKategori', status: 'unknown', detailsKunci: 'observabilitas.belumDiujiDetail' },
   ]);
 
   const loadData = async () => {
@@ -110,12 +119,12 @@ export const SystemHealthSection: React.FC<SystemHealthSectionProps> = ({ onNavi
       // mengosongkan daftar tanpa satu pun penanda dan klaim
       // "tidak ada worker" tampil definitif. Sumber yang gagal
       // DINAMAI di pesan QueryError.
-      const gagal: string[] = [];
-      if (resDiag.status === 'rejected') gagal.push('diagnostik');
-      if (resJobs.status === 'rejected') gagal.push('daftar worker');
+      const gagal: KunciBahasa[] = [];
+      if (resDiag.status === 'rejected') gagal.push('observabilitas.sumberDiagnostik');
+      if (resJobs.status === 'rejected') gagal.push('observabilitas.sumberDaftarWorker');
       if (gagal.length > 0) {
         const alasan = resDiag.status === 'rejected' ? resDiag.reason : (resJobs as PromiseRejectedResult).reason;
-        setLoadError(`${gagal.join(' dan ')} gagal dimuat: ${getErrorMessage(alasan)}`);
+        setLoadError({ sumber: gagal, pesan: getErrorMessage(alasan) });
       } else {
         setLoadError(null);
       }
@@ -229,38 +238,44 @@ export const SystemHealthSection: React.FC<SystemHealthSectionProps> = ({ onNavi
       const checksBaru: GatewayCheckItem[] = [
         {
           id: 'core-engine',
-          name: 'Inti Gateway & Proksi HTTP',
-          category: 'Sistem Inti',
+          nameKunci: 'observabilitas.cekIntiNama',
+          categoryKunci: 'observabilitas.cekIntiKategori',
           // Sehat karena endpoint diagnostik benar-benar menjawab;
           // latencyMs di sini adalah round-trip uji yang terukur.
           status: 'healthy',
           latencyMs: duration,
-          details: `Gateway ${diagRes.version || APP_VERSION} aktif, ${diagRes.num_goroutine} goroutines`,
+          detailsKunci: 'observabilitas.gatewayAktifDetail',
+          detailsNilai: { versi: diagRes.version || APP_VERSION, jumlah: diagRes.num_goroutine },
         },
         {
           id: 'response-cache',
-          name: 'Mesin Cache Respons Redis',
-          category: 'Cache & Memori',
+          nameKunci: 'observabilitas.cekCacheNama',
+          categoryKunci: 'observabilitas.cekCacheKategori',
           status: !cacheTersedia ? 'unknown' : isCacheOk ? 'healthy' : 'degraded',
-          details: !cacheTersedia
-            ? 'Statistik cache tidak tersedia'
+          detailsKunci: !cacheTersedia
+            ? 'observabilitas.statistikCacheTidakTersediaBesar'
             : isCacheOk
-            ? `${cacheSegar?.total_entries ?? 0} entri aktif`
-            : 'Cache dinonaktifkan',
+            ? 'observabilitas.entriAktifLain'
+            : 'observabilitas.cacheDinonaktifkan',
+          detailsJamak:
+            cacheTersedia && isCacheOk
+              ? { satu: 'observabilitas.entriAktifSatu', lain: 'observabilitas.entriAktifLain', jumlah: cacheSegar?.total_entries ?? 0 }
+              : undefined,
         },
         {
           id: 'db-pool',
-          name: 'Basis Data & Pool PostgreSQL',
-          category: 'Persistensi',
+          nameKunci: 'observabilitas.cekDbNama',
+          categoryKunci: 'observabilitas.cekDbKategori',
           status: isDbOk ? 'healthy' : 'offline',
-          details: isDbOk
-            ? `${diagRes.db_pool?.acquired_conns ?? 0}/${diagRes.db_pool?.max_conns ?? 0} koneksi aktif`
-            : 'Blok db_pool tidak tersedia dari endpoint diagnostik',
+          detailsKunci: isDbOk ? 'observabilitas.koneksiAktif' : 'observabilitas.blokDbPool',
+          detailsNilai: isDbOk
+            ? { terpakai: diagRes.db_pool?.acquired_conns ?? 0, maks: diagRes.db_pool?.max_conns ?? 0 }
+            : undefined,
         },
         {
           id: 'circuit-breakers',
-          name: 'Pemutus Sirkuit Upstream',
-          category: 'Keandalan',
+          nameKunci: 'observabilitas.cekBreakerNama',
+          categoryKunci: 'observabilitas.cekBreakerKategori',
           // FE-15 (issue #49) + ronde 1 Neon PR #53: urutan
           // penilaian — (1) bukti masalah terukur selalu menang
           // (breaker terbuka/setengah-terbuka, provider tidak
@@ -275,25 +290,33 @@ export const SystemHealthSection: React.FC<SystemHealthSectionProps> = ({ onNavi
               : !healthTersedia || !breakerTersedia || breakerTakDiketahui > 0
               ? 'unknown'
               : 'healthy',
-          details:
+          detailsKunci:
             breakerTerbuka > 0
-              ? `${breakerTerbuka} pemutus sirkuit upstream sedang terbuka`
+              ? 'observabilitas.breakerTerbukaLain'
               : breakerSetengahTerbuka > 0
-              ? `${breakerSetengahTerbuka} pemutus sirkuit sedang uji coba (setengah terbuka)`
+              ? 'observabilitas.breakerSetengahLain'
               : hasUnhealthyProviders
-              ? 'Terdapat penyedia tidak sehat/degradasi'
+              ? 'observabilitas.penyediaTidakSehat'
               : !breakerTersedia
-              ? 'Data pemutus sirkuit tidak tersedia'
+              ? 'observabilitas.dataBreakerTidakTersedia'
               : !healthTersedia
-              ? 'Data kesehatan penyedia tidak tersedia'
+              ? 'observabilitas.dataKesehatanTidakTersedia'
               : breakerTakDiketahui > 0
-              ? `Status ${breakerTakDiketahui} pemutus sirkuit tidak dapat ditentukan`
-              : 'Semua penyedia upstream siaga',
+              ? 'observabilitas.breakerTakDiketahuiLain'
+              : 'observabilitas.semuaPenyediaSiaga',
+          detailsJamak:
+            breakerTerbuka > 0
+              ? { satu: 'observabilitas.breakerTerbukaSatu', lain: 'observabilitas.breakerTerbukaLain', jumlah: breakerTerbuka }
+              : breakerSetengahTerbuka > 0
+              ? { satu: 'observabilitas.breakerSetengahSatu', lain: 'observabilitas.breakerSetengahLain', jumlah: breakerSetengahTerbuka }
+              : !hasUnhealthyProviders && breakerTersedia && healthTersedia && breakerTakDiketahui > 0
+              ? { satu: 'observabilitas.breakerTakDiketahuiSatu', lain: 'observabilitas.breakerTakDiketahuiLain', jumlah: breakerTakDiketahui }
+              : undefined,
         },
         {
           id: 'supervisor-workers',
-          name: 'Supervisor Pekerja Latar',
-          category: 'Pekerja',
+          nameKunci: 'observabilitas.cekSupervisorNama',
+          categoryKunci: 'observabilitas.cekSupervisorKategori',
           status:
             !daftarJobs || daftarJobs.length === 0
               ? 'unknown'
@@ -302,16 +325,26 @@ export const SystemHealthSection: React.FC<SystemHealthSectionProps> = ({ onNavi
               : !adaJobPernahJalan
               ? 'unknown'
               : 'healthy',
-          details:
+          detailsKunci:
             !daftarJobs
-              ? 'Data worker tidak tersedia'
+              ? 'observabilitas.dataWorkerTidakTersedia'
               : daftarJobs.length === 0
-              ? 'tidak ada worker terdaftar'
+              ? 'observabilitas.tidakAdaWorker'
               : jobGagal > 0
-              ? `${jobGagal} dari ${daftarJobs.length} worker terakhir gagal`
+              ? 'observabilitas.workerGagal'
               : !adaJobPernahJalan
-              ? `${daftarJobs.length} worker belum pernah berjalan`
-              : `${daftarJobs.length} worker pengawas aktif`,
+              ? 'observabilitas.workerBelumJalanLain'
+              : 'observabilitas.workerAktifLain',
+          detailsNilai:
+            daftarJobs && jobGagal > 0
+              ? { gagal: jobGagal, total: daftarJobs.length }
+              : undefined,
+          detailsJamak:
+            daftarJobs && daftarJobs.length > 0 && jobGagal === 0
+              ? !adaJobPernahJalan
+                ? { satu: 'observabilitas.workerBelumJalanSatu', lain: 'observabilitas.workerBelumJalanLain', jumlah: daftarJobs.length }
+                : { satu: 'observabilitas.workerAktifSatu', lain: 'observabilitas.workerAktifLain', jumlah: daftarJobs.length }
+              : undefined,
         },
       ];
       setGatewayChecks(checksBaru);
@@ -325,16 +358,16 @@ export const SystemHealthSection: React.FC<SystemHealthSectionProps> = ({ onNavi
       const yangBermasalah = checksBaru.filter((c) => c.status === 'degraded' || c.status === 'unknown');
       if (yangOffline.length > 0) {
         toast.error(
-          `Uji diagnostik: ${yangOffline.map((c) => c.name).join(', ')} luring!`,
-          'Diagnosa Kritis',
+          t('observabilitas.toastLuring', { nama: yangOffline.map((c) => t(c.nameKunci)).join(', ') }),
+          t('observabilitas.diagnosaKritis'),
         );
       } else if (yangBermasalah.length > 0) {
         toast.warn(
-          `Uji diagnostik selesai (${duration} ms): ${yangBermasalah.map((c) => c.name).join(', ')} terdegradasi atau tidak diketahui statusnya.`,
-          'Sistem Terdegradasi',
+          t('observabilitas.toastTerdegradasi', { durasi: duration, nama: yangBermasalah.map((c) => t(c.nameKunci)).join(', ') }),
+          t('observabilitas.sistemTerdegradasi'),
         );
       } else {
-        toast.success(`Uji kesehatan langsung berhasil (${duration} ms). Semua sistem nominal.`, 'Diagnosa Langsung OK');
+        toast.success(t('observabilitas.toastNominal', { durasi: duration }), t('observabilitas.diagnosaOk'));
       }
     } catch (err: unknown) {
       // B-637: diagnostics adalah satu-satunya sumber di Promise.all
@@ -356,10 +389,12 @@ export const SystemHealthSection: React.FC<SystemHealthSectionProps> = ({ onNavi
           ...c,
           status: 'unknown' as const,
           latencyMs: undefined,
-          details: 'Uji langsung gagal — hasil uji terakhir tidak dapat dipastikan',
+          detailsKunci: 'observabilitas.ujiGagalDetail',
+          detailsNilai: undefined,
+          detailsJamak: undefined,
         })),
       );
-      toast.error('Uji langsung diagnostik mengalami kegagalan: ' + pesan);
+      toast.error(t('observabilitas.ujiGagalToast', { pesan }));
     } finally {
       testingLiveRef.current = false;
       setIsTestingLive(false);
@@ -377,10 +412,10 @@ export const SystemHealthSection: React.FC<SystemHealthSectionProps> = ({ onNavi
     setTriggeringJob(name);
     try {
       const res = await api.system.triggerJob(name);
-      toast.success(res.message || 'Pekerjaan berhasil dipicu di latar belakang.', 'Worker Dijalankan');
+      toast.success(res.message || t('observabilitas.pekerjaanDipicu'), t('observabilitas.workerDijalankan'));
       void loadData();
     } catch (err: unknown) {
-      toast.error('Gagal memicu worker: ' + getErrorMessage(err));
+      toast.error(t('observabilitas.gagalPicuWorker', { pesan: getErrorMessage(err) }));
     } finally {
       if (triggeringJobRef.current === name) triggeringJobRef.current = null;
       setTriggeringJob(null);
@@ -388,12 +423,12 @@ export const SystemHealthSection: React.FC<SystemHealthSectionProps> = ({ onNavi
   };
 
   return (
-    <section className="pt-6 border-t border-border/40 space-y-6" aria-label="Kesehatan Sistem">
+    <section className="pt-6 border-t border-border/40 space-y-6" aria-label={t('observabilitas.kesehatanJudul')}>
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 className="text-base font-semibold text-text-primary tracking-tight">Kesehatan Sistem</h2>
+          <h2 className="text-base font-semibold text-text-primary tracking-tight">{t('observabilitas.kesehatanJudul')}</h2>
           <p className="text-xs text-text-muted mt-0.5">
-            Daftar periksa uji langsung gateway dan supervisor pekerja latar.
+            {t('observabilitas.kesehatanDeskripsi')}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -404,38 +439,50 @@ export const SystemHealthSection: React.FC<SystemHealthSectionProps> = ({ onNavi
             isLoading={isTestingLive}
             icon={<Zap className="w-3.5 h-3.5 text-amber-300" aria-hidden="true" />}
           >
-            {isTestingLive ? 'Menguji Gateway…' : 'Uji Langsung Gateway'}
+            {isTestingLive ? t('observabilitas.mengujiGateway') : t('observabilitas.ujiLangsungGateway')}
           </Button>
           <Button
             variant="secondary"
             size="sm"
             onClick={() => void loadData()}
             isLoading={isLoading}
-            title="Muat ulang data kesehatan sistem"
-            aria-label="Muat ulang data kesehatan sistem" className="min-w-[44px] sm:min-w-0"
+            title={t('observabilitas.muatUlangKesehatan')}
+            aria-label={t('observabilitas.muatUlangKesehatan')} className="min-w-[44px] sm:min-w-0"
             icon={<RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />}
           />
         </div>
       </div>
 
-      {loadError && <QueryError message={loadError} onRetry={() => void loadData()} />}
+      {loadError && (
+        <QueryError
+          message={
+            typeof loadError === 'string'
+              ? loadError
+              : t('observabilitas.gagalDimuatSumber', {
+                  sumber: loadError.sumber.map((k) => t(k)).join(t('umum.penghubungDan')),
+                  pesan: loadError.pesan,
+                })
+          }
+          onRetry={() => void loadData()}
+        />
+      )}
 
       {/* Kartu Diagnosa Sistem dengan Visualisasi Daftar Periksa Kesehatan Gateway */}
       <Card
         className="bg-bg-surface-1/40 border-border/60"
-        title="Daftar Periksa Kesehatan Gateway & Komponen Inti"
+        title={t('observabilitas.daftarPeriksaJudul')}
         action={
           <div className="flex items-center gap-2 text-xs">
             {liveTestGagal ? (
               // B-637: stempel jam lama TIDAK disajikan sebagai keadaan
               // kini sesudah uji ulang gagal — diganti penanda gagal.
               <span className="text-[11px] text-amber-300 font-mono hidden sm:inline">
-                Uji terakhir gagal
+                {t('observabilitas.ujiTerakhirGagal')}
               </span>
             ) : (
               lastLiveTestAt && (
                 <span className="text-[11px] text-text-muted font-mono hidden sm:inline">
-                  Uji terakhir: {lastLiveTestAt} ({liveTestDurationMs} ms)
+                  {t('observabilitas.ujiTerakhir', { waktu: lastLiveTestAt, durasi: liveTestDurationMs ?? 0 })}
                 </span>
               )
             )}
@@ -449,14 +496,14 @@ export const SystemHealthSection: React.FC<SystemHealthSectionProps> = ({ onNavi
               // LURING" tampil bercentang yang menyesatkan. Check
               // hanya untuk keadaan sehat/lulus.
               const ringkasan = liveTestGagal
-                ? { variant: 'warn' as const, label: 'UJI TERAKHIR GAGAL', ikon: XCircle }
+                ? { variant: 'warn' as const, label: t('observabilitas.lencanaUjiGagal'), ikon: XCircle }
                 : gatewayChecks.some((c) => c.status === 'offline')
-                ? { variant: 'error' as const, label: 'ADA SISTEM LURING', ikon: XCircle }
+                ? { variant: 'error' as const, label: t('observabilitas.lencanaLuring'), ikon: XCircle }
                 : gatewayChecks.some((c) => c.status === 'degraded')
-                ? { variant: 'warn' as const, label: 'ADA DEGRADASI', ikon: AlertTriangle }
+                ? { variant: 'warn' as const, label: t('observabilitas.lencanaDegradasi'), ikon: AlertTriangle }
                 : gatewayChecks.every((c) => c.status === 'healthy')
-                ? { variant: 'success' as const, label: 'SEMUA SISTEM OK', ikon: Check }
-                : { variant: 'neutral' as const, label: 'BELUM DIUJI', ikon: HelpCircle };
+                ? { variant: 'success' as const, label: t('observabilitas.lencanaSemuaOk'), ikon: Check }
+                : { variant: 'neutral' as const, label: t('observabilitas.lencanaBelumDiuji'), ikon: HelpCircle };
               const IkonRingkasan = ringkasan.ikon;
               return (
                 <Badge variant={ringkasan.variant}>
@@ -479,8 +526,7 @@ export const SystemHealthSection: React.FC<SystemHealthSectionProps> = ({ onNavi
             role="status"
             className="mb-3 text-xs text-amber-300 border border-amber-500/30 bg-amber-500/10 rounded-lg p-3"
           >
-            Uji langsung terakhir gagal: {liveTestGagal}. Daftar periksa di bawah tidak lagi menunjukkan hasil uji
-            sebelumnya sebagai keadaan kini.
+            {t('observabilitas.penandaUjiGagal', { pesan: liveTestGagal })}
           </p>
         )}
         <div className="divide-y divide-border/60">
@@ -513,12 +559,16 @@ export const SystemHealthSection: React.FC<SystemHealthSectionProps> = ({ onNavi
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="text-xs font-semibold text-text-primary">{check.name}</span>
+                      <span className="text-xs font-semibold text-text-primary">{t(check.nameKunci)}</span>
                       <span className="text-[11px] px-1.5 py-0.5 rounded bg-bg-surface-2 text-text-muted border border-border/50 font-mono">
-                        {check.category}
+                        {t(check.categoryKunci)}
                       </span>
                     </div>
-                    <p className="text-[11px] text-text-secondary mt-0.5">{check.details}</p>
+                    <p className="text-[11px] text-text-secondary mt-0.5">
+                      {check.detailsJamak
+                        ? tJamak(check.detailsJamak.satu, check.detailsJamak.lain, check.detailsJamak.jumlah)
+                        : t(check.detailsKunci, check.detailsNilai)}
+                    </p>
                   </div>
                 </div>
 
@@ -557,7 +607,7 @@ export const SystemHealthSection: React.FC<SystemHealthSectionProps> = ({ onNavi
           }}
           className="flex items-center text-left gap-1.5 text-[11px] text-text-secondary hover:text-white bg-bg-surface-2/60 hover:bg-bg-surface-2 border border-border/60 rounded-lg px-3 py-2 min-h-[44px] sm:min-h-[36px] transition-colors cursor-pointer"
         >
-          Kontrol cache respons ada di Pengaturan → Performa &amp; Cache
+          {t('observabilitas.tautanCache')}
           <ArrowUpRight className="w-3 h-3 shrink-0" aria-hidden="true" />
         </button>
         <button
@@ -567,7 +617,7 @@ export const SystemHealthSection: React.FC<SystemHealthSectionProps> = ({ onNavi
           }}
           className="flex items-center text-left gap-1.5 text-[11px] text-text-secondary hover:text-white bg-bg-surface-2/60 hover:bg-bg-surface-2 border border-border/60 rounded-lg px-3 py-2 min-h-[44px] sm:min-h-[36px] transition-colors cursor-pointer"
         >
-          Status &amp; konfigurasi pemutus sirkuit lengkap ada di Perutean &amp; Failover
+          {t('observabilitas.tautanBreaker')}
           <ArrowUpRight className="w-3 h-3 shrink-0" aria-hidden="true" />
         </button>
       </div>
@@ -578,7 +628,7 @@ export const SystemHealthSection: React.FC<SystemHealthSectionProps> = ({ onNavi
           <div>
             <h3 className="text-sm font-semibold text-text-primary tracking-tight flex items-center gap-2">
               <Clock className="w-4 h-4 text-accent-text" aria-hidden="true" />
-              Supervisor Pekerja Latar &amp; Tugas
+              {t('observabilitas.supervisorJudul')}
             </h3>
           </div>
         </div>
@@ -607,11 +657,11 @@ export const SystemHealthSection: React.FC<SystemHealthSectionProps> = ({ onNavi
             // B-413: sumber jobs gagal — daftar kosong berarti
             // belum terukur, bukan "tidak ada worker".
             <div className="col-span-full p-3 sm:p-5 text-center rounded-card bg-bg-surface-2 border border-border/40 text-xs text-text-muted">
-              Daftar worker latar belakang belum dapat dimuat.
+              {t('observabilitas.daftarWorkerBelumDimuat')}
             </div>
           ) : jobs.length === 0 ? (
             <div className="col-span-full p-3 sm:p-5 text-center rounded-card bg-bg-surface-2 border border-border/40 text-xs text-text-muted">
-              Tidak ada worker latar belakang yang terdaftar atau sedang berjalan.
+              {t('observabilitas.tidakAdaWorkerTerdaftar')}
             </div>
           ) : (
             jobs.map((j) => (
@@ -634,7 +684,7 @@ export const SystemHealthSection: React.FC<SystemHealthSectionProps> = ({ onNavi
                       {labelNamaPekerjaan(j.name) !== j.name && (
                         <span className="block text-[11px] text-text-muted font-mono truncate" title={j.name}>{j.name}</span>
                       )}
-                      <span className="text-[11px] text-text-muted">Interval: {formatIntervalPekerjaan(j.interval)}</span>
+                      <span className="text-[11px] text-text-muted">{t('observabilitas.intervalLabel', { interval: formatIntervalPekerjaan(j.interval) })}</span>
                     </div>
                     {/* B-594: status kosong (belum pernah berjalan) adalah
                         keadaan NETRAL, bukan gagal — varian `neutral`, bukan
@@ -652,19 +702,19 @@ export const SystemHealthSection: React.FC<SystemHealthSectionProps> = ({ onNavi
                               : 'neutral'
                       }
                     >
-                      {(labelStatusPekerjaan(j.last_status) || 'Siaga').toUpperCase()}
+                      {(labelStatusPekerjaan(j.last_status) || t('umum.pekerjaanSiaga')).toUpperCase()}
                     </Badge>
                   </div>
 
                   <div className="mt-3 text-xs space-y-1">
                     <div className="flex justify-between text-text-muted">
-                      <span>Eksekusi Terakhir:</span>
+                      <span>{t('observabilitas.eksekusiTerakhir')}</span>
                       <span className="font-mono text-text-primary">
-                        {j.last_run_at ? formatWaktu(j.last_run_at) : 'Belum pernah'}
+                        {j.last_run_at ? formatWaktu(j.last_run_at) : t('observabilitas.belumPernah')}
                       </span>
                     </div>
                     <div className="flex justify-between text-text-muted">
-                      <span>Durasi Terakhir:</span>
+                      <span>{t('observabilitas.durasiTerakhir')}</span>
                       <span className="font-mono text-text-primary">
                         {/* B-594: belum pernah berjalan → durasi belum
                             terukur, tampilkan '—' bukan "0 ms" karangan
@@ -685,7 +735,7 @@ export const SystemHealthSection: React.FC<SystemHealthSectionProps> = ({ onNavi
                     isLoading={triggeringJob === j.name}
                     icon={<Play className="w-3.5 h-3.5 text-accent-text" aria-hidden="true" />}
                   >
-                    Jalankan Sekarang
+                    {t('observabilitas.jalankanSekarang')}
                   </Button>
                 </div>
               </Card>

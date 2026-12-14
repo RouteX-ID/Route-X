@@ -19,6 +19,7 @@ import {
   formatWaktuSingkat,
   labelRentangWaktu,
 } from '../../lib/formatWaktu';
+import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 
 export interface TrafficChartProps {
   series: TimeSeriesPoint[];
@@ -93,15 +94,16 @@ type CustomDarkTooltipProps = Partial<
 >;
 
 const CustomDarkTooltip: React.FC<CustomDarkTooltipProps> = ({ active, payload, label }) => {
+  const { t } = useBahasa();
   if (active && payload && payload.length) {
     const item = payload[0];
     const val = typeof item.value === 'number' ? formatAngka(item.value) : item.value;
     // B-962: nama metrik tooltip dari peta label Indonesia; dataKey
     // yang tidak dikenal tampil apa adanya (mentah), bukan dikarang.
     const LABEL_METRIK_TOOLTIP: Record<string, string> = {
-      requests: 'Permintaan',
-      tokens: 'Token',
-      p95_latency_ms: 'Latensi (ms)',
+      requests: t('umum.permintaan'),
+      tokens: t('umum.token'),
+      p95_latency_ms: t('dasbor.latensiMs'),
     };
     const metricName = LABEL_METRIK_TOOLTIP[String(item.dataKey)] ?? String(item.dataKey);
 
@@ -159,6 +161,7 @@ export const TrafficChart: React.FC<TrafficChartProps> = ({
   memuat = false,
   gagal = false,
 }) => {
+  const { t } = useBahasa();
   const keadaan = keadaanMuat({ memuat, gagal, jumlah: series.length });
   // B-617: P95 atas NOL permintaan bukan pengukuran — deret dengan
   // bucket nol-trafik diganti penanda netral, bukan garis datar 0.
@@ -170,7 +173,7 @@ export const TrafficChart: React.FC<TrafficChartProps> = ({
   // W2-09: alternatif teks grafik — metrik + rentang + nilai
   // terakhir + puncak, semuanya dari deret yang sudah terhitung.
   const namaMetrik =
-    metricType === 'latency' ? 'Latensi' : metricType === 'tokens' ? 'Token' : 'Permintaan';
+    metricType === 'latency' ? t('umum.latensi') : metricType === 'tokens' ? t('umum.token') : t('umum.permintaan');
   // Ronde 1 Neon PR #72 (3): bucket tanpa sampel latensi bernilai null —
   // jangan dipaksa 0 untuk nilai terakhir/puncak pada label grafik.
   const nilaiSeri = series.map((p) =>
@@ -179,7 +182,12 @@ export const TrafficChart: React.FC<TrafficChartProps> = ({
   const nilaiTerukur = nilaiSeri.filter((n): n is number => n != null);
   const nilaiTerakhir = nilaiTerukur.length > 0 ? nilaiTerukur[nilaiTerukur.length - 1] : null;
   const nilaiPuncak = nilaiTerukur.length > 0 ? Math.max(...nilaiTerukur) : null;
-  const labelGrafik = `Grafik ${namaMetrik} rentang ${labelRentangWaktu(timeWindow)}: nilai terakhir ${nilaiTerakhir != null ? formatAngka(nilaiTerakhir) : '—'}, puncak ${nilaiPuncak != null ? formatAngka(nilaiPuncak) : '—'}`;
+  const labelGrafik = t('umum.labelGrafik', {
+    metrik: namaMetrik,
+    rentang: labelRentangWaktu(timeWindow),
+    terakhir: nilaiTerakhir != null ? formatAngka(nilaiTerakhir) : '—',
+    puncak: nilaiPuncak != null ? formatAngka(nilaiPuncak) : '—',
+  });
   return (
     <div className="@container lg:col-span-2 h-full bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5 flex flex-col justify-between">
       {/* R-01 (Polesan #3): titik tumpuk judul↔kontrol diperluas ke
@@ -191,7 +199,7 @@ export const TrafficChart: React.FC<TrafficChartProps> = ({
         <div className="flex items-center gap-2">
           <BarChart3 className="w-4 h-4 text-accent-text flex-shrink-0" aria-hidden="true" />
           <h3 className="text-sm font-medium text-text-primary tracking-tight truncate">
-            Volume &amp; Dinamika Lalu Lintas
+            {t('dasbor.judulVolume')}
           </h3>
         </div>
 
@@ -208,7 +216,7 @@ export const TrafficChart: React.FC<TrafficChartProps> = ({
             baris header sebaris pada lebar kartu >=745px. */}
         <div
           role="group"
-          aria-label="Pilih jenis metrik dan rentang waktu grafik"
+          aria-label={t('dasbor.pilihMetrikAria')}
           className="flex flex-col items-start gap-2 @[510px]:flex-row @[510px]:items-center max-w-full bg-bg-surface-2/50 p-0.5 rounded-md border border-border/60 text-[11px] font-mono"
         >
           {/* Metric switcher */}
@@ -225,7 +233,7 @@ export const TrafficChart: React.FC<TrafficChartProps> = ({
                     : 'text-text-secondary hover:text-white'
                 }`}
               >
-                {m === 'requests' ? 'Permintaan' : m === 'tokens' ? 'Token' : 'Latensi'}
+                {m === 'requests' ? t('umum.permintaan') : m === 'tokens' ? t('umum.token') : t('umum.latensi')}
               </button>
             ))}
           </div>
@@ -241,7 +249,7 @@ export const TrafficChart: React.FC<TrafficChartProps> = ({
                 type="button"
                 onClick={() => setTimeWindow(w)}
                 aria-pressed={timeWindow === w}
-                aria-label={`Rentang waktu ${labelRentangWaktu(w)}`}
+                aria-label={t('umum.rentangWaktuAria', { rentang: labelRentangWaktu(w) })}
                 className={`px-2 py-1 min-h-[44px] sm:min-h-[30px] inline-flex items-center rounded whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-accent cursor-pointer ${
                   timeWindow === w
                     ? 'bg-bg-surface-2 text-accent-text font-medium border border-accent/30'
@@ -261,12 +269,12 @@ export const TrafficChart: React.FC<TrafficChartProps> = ({
             <Activity className="w-5 h-5 text-text-muted" aria-hidden="true" />
             <span>
               {keadaan === 'memuat'
-                ? 'Memuat sampel metrik…'
+                ? t('dasbor.memuatSampel')
                 : keadaan === 'gagal'
-                  ? 'Sampel metrik belum dapat dimuat.'
+                  ? t('dasbor.sampelBelumDimuat')
                   : latensiBelumTerukur
-                    ? 'Latensi belum terukur — belum ada permintaan pada rentang ini.'
-                    : `Belum ada sampel metrik untuk rentang waktu ${labelRentangWaktu(timeWindow)}`}
+                    ? t('umum.latensiBelumTerukur')
+                    : t('dasbor.belumAdaSampel', { rentang: labelRentangWaktu(timeWindow) })}
             </span>
           </div>
         ) : (

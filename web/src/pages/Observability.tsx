@@ -30,7 +30,9 @@ import {
 import { formatUSD } from '../utils/money';
 import { formatToken, formatAngka, formatPersen, formatDesimal } from '../lib/formatToken';
 import { bucketSecondsFromSeries } from '../utils/series';
-import { localeAktif } from '../lib/bahasa/inti';
+import { localeAktif, t as terjemah, tJamak as terjemahJamak } from '../lib/bahasa/inti';
+import { useBahasa } from '../lib/bahasa/BahasaProvider';
+import type { KunciBahasa } from '../lib/bahasa/kamus-id';
 
 // W4-B09: animasi bagan Recharts berjalan lewat JavaScript, bukan
 // CSS — blok prefers-reduced-motion di index.css tidak
@@ -74,18 +76,18 @@ type TooltipKartuObsProps = Partial<
 function formatNilaiTooltipObs(metrik: string, value: unknown): [string, string] {
   // Ronde 1 Neon PR #72 (3): nilai null (bucket tanpa sampel latensi)
   // bukan 0 — Number(null) bernilai 0 dan akan mencetak "0,0 ms".
-  if (value === null || value === undefined) return ['—', LABEL_METRIK_GRAFIK[metrik] ?? metrik];
+  if (value === null || value === undefined) return ['—', labelMetrikGrafik(metrik)];
   const num = Number(value);
-  if (!Number.isFinite(num)) return [String(value ?? ''), LABEL_METRIK_GRAFIK[metrik] ?? metrik];
-  if (metrik === 'cost') return [formatUSD(num, 4), 'Biaya USD'];
-  if (metrik === 'latency') return [`${formatDesimal(num, 1)} ms`, 'Latensi'];
-  if (metrik === 'tokens') return [`${formatAngka(num)}`, 'Total Token'];
+  if (!Number.isFinite(num)) return [String(value ?? ''), labelMetrikGrafik(metrik)];
+  if (metrik === 'cost') return [formatUSD(num, 4), terjemah('observabilitas.biayaUsd')];
+  if (metrik === 'latency') return [`${formatDesimal(num, 1)} ms`, terjemah('umum.latensi')];
+  if (metrik === 'tokens') return [`${formatAngka(num)}`, terjemah('umum.totalToken')];
   // B-1673: desimal id-ID (koma) lewat formatDesimal/formatPersen —
   // toFixed(2) lama mencetak "0.00"/"71.56%" bertitik di halaman
   // yang sama dengan angka berkoma ("15,7k", "67,1%").
-  if (metrik === 'throughput') return [`${formatDesimal(num, 2)} permintaan/dtk`, 'Laju Permintaan'];
-  if (metrik === 'error_rate') return [`${formatPersen(num, 2)}`, 'Tingkat Kesalahan'];
-  return [`${formatAngka(num)} permintaan`, 'Permintaan'];
+  if (metrik === 'throughput') return [terjemah('observabilitas.permintaanPerDetik', { nilai: formatDesimal(num, 2) }), terjemah('observabilitas.lajuPermintaan')];
+  if (metrik === 'error_rate') return [`${formatPersen(num, 2)}`, terjemah('observabilitas.tingkatKesalahan')];
+  return [terjemahJamak('observabilitas.permintaanSatu', 'observabilitas.permintaanLain', num, { jumlah: formatAngka(num) }), terjemah('umum.permintaan')];
 }
 
 export const TooltipKartuObs: React.FC<TooltipKartuObsProps> = ({
@@ -95,6 +97,8 @@ export const TooltipKartuObs: React.FC<TooltipKartuObsProps> = ({
   metrikObs,
   warnaObs,
 }) => {
+  // Langganan bahasa agar label tooltip ikut saklar seketika.
+  useBahasa();
   if (active && payload && payload.length) {
     const item = payload[0];
     const [nilai, namaMetrik] = formatNilaiTooltipObs(metrikObs ?? 'requests', item.value);
@@ -120,32 +124,37 @@ export const TooltipKartuObs: React.FC<TooltipKartuObsProps> = ({
   return null;
 };
 
-const LABEL_METRIK_GRAFIK: Record<string, string> = {
-  requests: 'Permintaan',
-  throughput: 'Laju Permintaan',
-  tokens: 'Token',
-  error_rate: 'Tingkat Kesalahan',
-  cost: 'Biaya USD',
-  latency: 'Latensi',
+const LABEL_METRIK_GRAFIK: Record<string, KunciBahasa> = {
+  requests: 'umum.permintaan',
+  throughput: 'observabilitas.lajuPermintaan',
+  tokens: 'umum.token',
+  error_rate: 'observabilitas.tingkatKesalahan',
+  cost: 'observabilitas.biayaUsd',
+  latency: 'umum.latensi',
+};
+
+const labelMetrikGrafik = (metrik: string): string => {
+  const kunci = LABEL_METRIK_GRAFIK[metrik];
+  return kunci ? terjemah(kunci) : metrik;
 };
 
 // B-991 (Putaran #17): label kanonis Bahasa Indonesia tombol dimensi
 // breakdown — kunci mentah API ('provider'/'model'/'api_key') tidak
 // boleh tampil sebagai teks tombol.
-const LABEL_BREAKDOWN: Record<'provider' | 'model' | 'api_key', string> = {
-  provider: 'Penyedia',
-  model: 'Model',
-  api_key: 'Kunci API',
+const LABEL_BREAKDOWN: Record<'provider' | 'model' | 'api_key', KunciBahasa> = {
+  provider: 'observabilitas.dimensiPenyedia',
+  model: 'observabilitas.dimensiModel',
+  api_key: 'observabilitas.dimensiKunciApi',
 };
 
 // B-1602: bucket breakdown tanpa entitas (id dan nama kosong dari API —
 // request yang ditolak sebelum dimensi itu terpilih) wajib berlabel
 // eksplisit per dimensi; baris tanpa nama menyembunyikan pangsa lalu
 // lintas dari operator.
-const LABEL_IRISAN_KOSONG: Record<'provider' | 'model' | 'api_key', string> = {
-  provider: '(Tanpa Penyedia)',
-  model: '(Tanpa Model)',
-  api_key: '(Tanpa Kunci API)',
+const LABEL_IRISAN_KOSONG: Record<'provider' | 'model' | 'api_key', KunciBahasa> = {
+  provider: 'observabilitas.tanpaPenyedia',
+  model: 'observabilitas.tanpaModel',
+  api_key: 'observabilitas.tanpaKunciApi',
 };
 
 interface ObservabilityProps {
@@ -157,6 +166,7 @@ interface ObservabilityProps {
 }
 
 export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
+  const { t, tJamak } = useBahasa();
   const [windowTime, setWindowTime] = useState('24h');
   const [metric, setMetric] = useState('requests');
   const [series, setSeries] = useState<TimeSeriesPoint[]>([]);
@@ -177,11 +187,11 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
   const [diag, setDiag] = useState<Diagnostics | null>(null);
   const [cacheStats, setCacheStats] = useState<ResponseCacheStats | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | { kunci: KunciBahasa } | null>(null);
   const [diagnosticsError, setDiagnosticsError] = useState<string | null>(null);
   // Peringatan muatan parsial (B-225): sebagian sumber gagal tetapi
   // halaman tetap tampil — kegagalannya harus terlihat, bukan diam.
-  const [partialError, setPartialError] = useState<string | null>(null);
+  const [partialError, setPartialError] = useState<KunciBahasa[] | null>(null);
   // Bendera gagal PER SUMBER untuk gerbang klaim kosong grafik dan
   // rincian (B-397): sumber yang gagal pada muatan pertama tidak
   // boleh tampil sebagai "tidak ada data" yang definitif. Ditulis
@@ -213,7 +223,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
     if (metric === 'cost') return formatUSD(val, Number.isInteger(val) ? 0 : 4);
     if (metric === 'latency') return `${formatDesimal(val, Number.isInteger(val) ? 0 : 1)}ms`;
     if (metric === 'error_rate') return `${formatDesimal(val, Number.isInteger(val) ? 0 : 2)}%`;
-    if (metric === 'throughput') return `${formatDesimal(val, Number.isInteger(val) ? 0 : 2)}/dtk`;
+    if (metric === 'throughput') return t('observabilitas.sumbuPerDetik', { nilai: formatDesimal(val, Number.isInteger(val) ? 0 : 2) });
     if (val >= 1000000) return `${formatDesimal(val / 1000000, 1)}M`;
     if (val >= 1000) return `${(val / 1000).toFixed(0)}k`;
     return formatDesimal(val, Number.isInteger(val) ? 0 : 1);
@@ -265,20 +275,20 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
       // versi lama hanya memeriksa tiga sumber pertama (kegagalan
       // statistik cache tidak pernah terlihat) dan kegagalan sebagian
       // pun lolos diam-diam seolah muatan sukses penuh.
-      const gagal: string[] = [];
-      if (sRes.status === 'rejected') gagal.push('deret waktu');
-      if (bRes.status === 'rejected') gagal.push('rincian');
-      if (sumRes.status === 'rejected') gagal.push('ringkasan');
+      const gagal: KunciBahasa[] = [];
+      if (sRes.status === 'rejected') gagal.push('observabilitas.sumberDeret');
+      if (bRes.status === 'rejected') gagal.push('observabilitas.sumberRincian');
+      if (sumRes.status === 'rejected') gagal.push('observabilitas.sumberRingkasan');
       if (cRes.status === 'rejected') {
-        gagal.push('statistik cache');
+        gagal.push('observabilitas.sumberStatistikCache');
         setCacheStats(null);
       }
       if (gagal.length === 4) {
-        setLoadError('Seluruh layanan observabilitas gagal merespons. Periksa koneksi jaringan.');
+        setLoadError({ kunci: 'observabilitas.semuaLayananGagal' });
         setPartialError(null);
       } else {
         setLoadError(null);
-        setPartialError(gagal.length > 0 ? gagal.join(', ') : null);
+        setPartialError(gagal.length > 0 ? gagal : null);
       }
 
       try {
@@ -421,9 +431,12 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
     .filter((v) => v != null)
     .map((v) => Number(v))
     .filter((n) => Number.isFinite(n));
-  const labelGrafikObs = `Grafik ${LABEL_METRIK_GRAFIK[metric] ?? metric} rentang ${labelRentangWaktu(windowTime)}: nilai terakhir ${
-    nilaiGrafik.length > 0 ? formatAngka(nilaiGrafik[nilaiGrafik.length - 1]) : '—'
-  }, puncak ${nilaiGrafik.length > 0 ? formatAngka(Math.max(...nilaiGrafik)) : '—'}`;
+  const labelGrafikObs = t('umum.labelGrafik', {
+    metrik: labelMetrikGrafik(metric),
+    rentang: labelRentangWaktu(windowTime),
+    terakhir: nilaiGrafik.length > 0 ? formatAngka(nilaiGrafik[nilaiGrafik.length - 1]) : '—',
+    puncak: nilaiGrafik.length > 0 ? formatAngka(Math.max(...nilaiGrafik)) : '—',
+  });
 
   useEffect(() => {
     void loadData();
@@ -432,16 +445,16 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
   return (
     <div className="space-y-6">
       <PageHeader
-        description="Pantau telemetri gateway: deret waktu latensi dan lalu lintas, komposisi trafik, serta kesehatan sistem."
+        description={t('observabilitas.deskripsi')}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-2 bg-bg-surface-2 p-1 rounded-nav border border-border" role="group" aria-label="Pilihan rentang waktu telemetri">
+            <div className="flex items-center gap-2 bg-bg-surface-2 p-1 rounded-nav border border-border" role="group" aria-label={t('observabilitas.pilihanRentangAria')}>
               {['1h', '24h', '7d', '30d'].map((w) => (
                 <button
                   key={w}
                   type="button"
                   aria-pressed={windowTime === w}
-                  aria-label={`Rentang waktu ${labelRentangWaktu(w)}`}
+                  aria-label={t('umum.rentangWaktuAria', { rentang: labelRentangWaktu(w) })}
                   onClick={() => setWindowTime(w)}
                   className={`min-h-[44px] sm:min-h-[32px] px-3 py-1 rounded-inner text-xs font-semibold transition-colors cursor-pointer ${
                     windowTime === w
@@ -458,10 +471,10 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
               size="md"
               onClick={() => void loadData()}
               isLoading={isLoading}
-              aria-label="Segarkan data observabilitas"
+              aria-label={t('observabilitas.segarkanAria')}
               icon={<RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />}
             >
-              Segarkan
+              {t('umum.segarkan')}
             </Button>
             {/* B-1662: tombol ini uji latensi ringkas, BUKAN uji
                 checklist penuh — varian diturunkan ke secondary agar
@@ -476,10 +489,10 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
               size="md"
               onClick={() => void handleTestLive()}
               isLoading={isTestingLive}
-              aria-label="Uji latensi gateway"
+              aria-label={t('observabilitas.ujiLatensiAria')}
               icon={<Zap className="w-3.5 h-3.5 text-amber-300" aria-hidden="true" />}
             >
-              {liveTestLatency !== null ? `Latensi: ${liveTestLatency}ms` : 'Uji Latensi'}
+              {liveTestLatency !== null ? t('observabilitas.latensiTombol', { ms: liveTestLatency }) : t('observabilitas.ujiLatensi')}
             </Button>
           </div>
         }
@@ -493,17 +506,17 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
           ber-role="alert". */}
       {liveTestLatency !== null && (
         <p role="status" aria-live="polite" className="text-xs text-emerald-400">
-          Uji latensi berhasil: latensi {liveTestLatency} ms.
+          {t('observabilitas.ujiLatensiBerhasil', { ms: liveTestLatency })}
         </p>
       )}
 
       {liveTestError && (
         <p role="alert" className="text-xs text-rose-400">
-          Uji latensi gagal: {liveTestError}
+          {t('observabilitas.ujiLatensiGagal', { pesan: liveTestError })}
         </p>
       )}
 
-      {loadError && <QueryError message={loadError} onRetry={() => void loadData()} />}
+      {loadError && <QueryError message={typeof loadError === 'string' ? loadError : t(loadError.kunci)} onRetry={() => void loadData()} />}
 
       {/* B-397: label cap waktu juga wajib tampil pada kegagalan
           PARSIAL (partialError) — data basi dari sumber yang selamat
@@ -513,12 +526,12 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
           sebelumnya (dataTerakhirPada terisi). */}
       {(loadError || partialError) && dataTerakhirPada !== null && dataTampilAda && (
         <p role="status" className="text-xs text-text-muted">
-          Menampilkan data terakhir yang diterima{' '}
-          {new Date(dataTerakhirPada).toLocaleString(localeAktif(), {
-            dateStyle: 'medium',
-            timeStyle: 'medium',
+          {t('observabilitas.dataTerakhirDiterima', {
+            waktu: new Date(dataTerakhirPada).toLocaleString(localeAktif(), {
+              dateStyle: 'medium',
+              timeStyle: 'medium',
+            }),
           })}
-          . Angka di halaman ini adalah data terakhir, bukan pengukuran baru.
         </p>
       )}
 
@@ -529,7 +542,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
           className="text-xs text-amber-300 border border-amber-500/30 bg-amber-500/10 rounded-xl p-3 flex items-center gap-2"
         >
           <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" aria-hidden="true" />
-          <span>Sebagian data gagal dimuat: {partialError}. Angka yang tampil mungkin tidak lengkap.</span>
+          <span>{t('observabilitas.sebagianGagal', { sumber: partialError.map((k) => t(k)).join(', ') })}</span>
         </div>
       )}
 
@@ -537,7 +550,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="min-w-0 bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">
           <span className="text-[11px] font-medium uppercase tracking-wider text-text-muted block">
-            Laju &amp; Jumlah Permintaan ({labelRentangWaktu(windowTime)})
+            {t('observabilitas.kpiLajuJumlah', { rentang: labelRentangWaktu(windowTime) })}
           </span>
           {kpiTerukur ? (
             <>
@@ -545,7 +558,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
                 {formatAngka(summaryAktif?.total_requests ?? totalRequestsFromSeries)}
               </div>
               <div className="mt-2 text-[11px] text-text-muted font-mono tabular-nums">
-                Rata-rata: {formatDesimal(avgThroughputRps, 2)} permintaan/dtk
+                {t('observabilitas.rataRataPermintaan', { nilai: formatDesimal(avgThroughputRps, 2) })}
               </div>
             </>
           ) : (
@@ -554,7 +567,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
                 —
               </div>
               <div className="mt-2 text-[11px] text-text-muted font-mono tabular-nums">
-                belum ada data terukur
+                {t('observabilitas.belumAdaDataTerukur')}
               </div>
             </>
           )}
@@ -562,7 +575,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
 
         <div className="min-w-0 bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">
           <span className="text-[11px] font-medium uppercase tracking-wider text-text-muted block">
-            Tingkat Kesalahan
+            {t('observabilitas.tingkatKesalahan')}
           </span>
           {/* B-617: sel error-rate digerbang `total_requests > 0` —
               summary nol-trafik menampilkan "—" netral, bukan "0.00%"
@@ -576,11 +589,11 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
                 <span className={`text-[11px] px-1.5 py-0.5 rounded border ${
                   errorRate > 5 ? 'bg-rose-500/10 text-rose-400 border-rose-500/30' : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
                 }`}>
-                  {errorRate > 5 ? 'Terdegradasi' : 'Nominal'}
+                  {errorRate > 5 ? t('umum.statusTerdegradasi') : t('observabilitas.nominal')}
                 </span>
               </div>
               <div className="mt-2 text-[11px] text-text-muted font-mono tabular-nums">
-                {summaryAktif?.error_requests ?? seriesAktif.reduce((acc, p) => acc + (p.errors || 0), 0)} gagal
+                {t('observabilitas.gagalJumlah', { jumlah: summaryAktif?.error_requests ?? seriesAktif.reduce((acc, p) => acc + (p.errors || 0), 0) })}
               </div>
             </>
           ) : (
@@ -589,7 +602,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
                 —
               </div>
               <div className="mt-2 text-[11px] text-text-muted font-mono tabular-nums">
-                {kpiTerukur ? 'belum ada permintaan terukur' : 'belum ada data terukur'}
+                {kpiTerukur ? t('observabilitas.belumAdaPermintaanTerukur') : t('observabilitas.belumAdaDataTerukur')}
               </div>
             </>
           )}
@@ -597,7 +610,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
 
         <div className="min-w-0 bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">
           <span className="text-[11px] font-medium uppercase tracking-wider text-text-muted block">
-            Konsumsi Token &amp; Biaya
+            {t('observabilitas.konsumsiTokenBiaya')}
           </span>
           {kpiTerukur ? (
             <>
@@ -605,10 +618,10 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
                 {formatToken(summaryAktif?.total_tokens ?? totalTokensFromSeries)}
               </div>
               <div className="mt-2 text-[11px] text-text-muted font-mono tabular-nums">
-                Estimasi: {formatUSD(summaryAktif?.total_cost_usd || totalCostFromSeries)}
+                {t('observabilitas.estimasiBiayaNilai', { biaya: formatUSD(summaryAktif?.total_cost_usd || totalCostFromSeries) })}
                 {(summaryAktif?.unpriced_requests ?? 0) > 0 && (
                   <span className="text-amber-400">
-                    {' '}· {summaryAktif?.unpriced_requests} permintaan belum bertarif (tidak termasuk estimasi)
+                    {' '}{tJamak('observabilitas.belumBertarifRinciSatu', 'observabilitas.belumBertarifRinciLain', summaryAktif?.unpriced_requests ?? 0)}
                   </span>
                 )}
               </div>
@@ -619,7 +632,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
                 —
               </div>
               <div className="mt-2 text-[11px] text-text-muted font-mono tabular-nums">
-                belum ada data terukur
+                {t('observabilitas.belumAdaDataTerukur')}
               </div>
             </>
           )}
@@ -627,7 +640,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
 
         <div className="min-w-0 bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">
           <span className="text-[11px] font-medium uppercase tracking-wider text-text-muted block">
-            Rasio Kena Cache
+            {t('observabilitas.rasioKenaCache')}
           </span>
           <div className="mt-1.5 flex items-center gap-2">
             {/* Statistik cache yang GAGAL dimuat tampil "tidak tersedia"
@@ -656,31 +669,33 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
           </div>
           <div className="mt-2 text-[11px] text-text-muted font-mono tabular-nums">
             {cacheStats === null
-              ? 'statistik cache tidak tersedia'
-              : `${cacheStats.hits ?? 0} kena / ${cacheStats.total_entries ?? 0} entri`}
+              ? t('observabilitas.statistikCacheTidakTersedia')
+              : t('observabilitas.kenaEntri', { kena: cacheStats.hits ?? 0, entri: cacheStats.total_entries ?? 0 })}
           </div>
         </div>
       </div>
 
       {/* Metric Selector & Main Time Series Chart */}
-      <section aria-label="Deret Waktu Telemetri & Analitik" className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">
+      <section aria-label={t('observabilitas.deretJudul')} className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           {/* B-865: judul seksi halaman = h2 (sebelumnya h3 melompat dari h1). */}
-          <h2 className="text-sm font-medium text-text-primary tracking-tight">Deret Waktu Telemetri & Analitik</h2>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 max-w-full" role="group" aria-label="Pilihan metrik deret waktu">
-            {[
-              { key: 'requests', label: 'Permintaan' },
-              { key: 'throughput', label: 'Laju Permintaan' },
-              { key: 'tokens', label: 'Token' },
-              { key: 'error_rate', label: 'Tingkat Kesalahan' },
-              { key: 'cost', label: 'Biaya USD' },
-              { key: 'latency', label: 'Latensi' },
-            ].map((m) => (
+          <h2 className="text-sm font-medium text-text-primary tracking-tight">{t('observabilitas.deretJudul')}</h2>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 max-w-full" role="group" aria-label={t('observabilitas.pilihanMetrikAria')}>
+            {(
+              [
+                { key: 'requests', labelKunci: 'umum.permintaan' },
+                { key: 'throughput', labelKunci: 'observabilitas.lajuPermintaan' },
+                { key: 'tokens', labelKunci: 'umum.token' },
+                { key: 'error_rate', labelKunci: 'observabilitas.tingkatKesalahan' },
+                { key: 'cost', labelKunci: 'observabilitas.biayaUsd' },
+                { key: 'latency', labelKunci: 'umum.latensi' },
+              ] as const
+            ).map((m) => (
               <button
                 key={m.key}
                 type="button"
                 aria-pressed={metric === m.key}
-                aria-label={`Metrik ${m.label}`}
+                aria-label={t('observabilitas.metrikAria', { label: t(m.labelKunci) })}
                 onClick={() => setMetric(m.key)}
                 className={`min-h-[44px] sm:min-h-[30px] min-w-[44px] sm:min-w-0 py-1 text-[11px] sm:text-xs transition-colors whitespace-nowrap text-center cursor-pointer border-b-2 ${
                   metric === m.key
@@ -688,7 +703,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
                     : 'border-transparent text-text-muted hover:text-text-primary'
                 }`}
               >
-                {m.label}
+                {t(m.labelKunci)}
               </button>
             ))}
           </div>
@@ -702,18 +717,18 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
             <div className="h-full flex items-center justify-center">
               <div className="animate-pulse flex flex-col items-center gap-2.5 text-text-muted text-xs">
                 <RefreshCw className="w-5 h-5 animate-spin text-accent-text" aria-hidden="true" />
-                <span>Memuat data telemetri…</span>
+                <span>{t('observabilitas.memuatTelemetri')}</span>
               </div>
             </div>
           ) : keadaanMuat({ memuat: isLoading, gagal: seriGagal, jumlah: seriesAktif.length }) === 'gagal' ? (
             // B-397: sumber deret waktu gagal — seri kosong berarti
             // belum terukur, bukan "tidak ada data".
             <div className="h-full flex items-center justify-center text-xs text-text-muted">
-              Data deret waktu belum dapat dimuat.
+              {t('observabilitas.deretBelumDimuat')}
             </div>
           ) : seriesAktif.length === 0 ? (
             <div className="h-full flex items-center justify-center text-xs text-text-muted">
-              Tidak ada data deret waktu untuk rentang yang dipilih.
+              {t('observabilitas.tidakAdaDeret')}
             </div>
           ) : (metric === 'latency' || metric === 'error_rate') && !adaPermintaanTerukur ? (
             // B-617: P95/error-rate atas NOL permintaan — garis datar
@@ -721,8 +736,8 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
             // grafik diganti penanda netral, bukan garis nol.
             <div className="h-full flex items-center justify-center text-xs text-text-muted">
               {metric === 'latency'
-                ? 'Latensi belum terukur — belum ada permintaan pada rentang ini.'
-                : 'Tingkat galat belum terukur — belum ada permintaan pada rentang ini.'}
+                ? t('umum.latensiBelumTerukur')
+                : t('observabilitas.tingkatGalatBelumTerukur')}
             </div>
           ) : (
             <div role="img" aria-label={labelGrafikObs} className="h-full">
@@ -770,10 +785,10 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
 
       {/* Breakdown Komposisi & Runtime Server */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <section aria-label="Komposisi Lalu Lintas" className="lg:col-span-2 bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">
+        <section aria-label={t('observabilitas.komposisiJudul')} className="lg:col-span-2 bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             {/* B-865: judul seksi halaman = h2. */}
-            <h2 className="text-sm font-medium text-text-primary tracking-tight">Komposisi Lalu Lintas</h2>
+            <h2 className="text-sm font-medium text-text-primary tracking-tight">{t('observabilitas.komposisiJudul')}</h2>
             <div className="flex items-center gap-4 max-w-full">
               {(['provider', 'model', 'api_key'] as const).map((b) => (
                 <button
@@ -787,7 +802,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
                       : 'border-transparent text-text-muted hover:text-text-primary'
                   }`}
                 >
-                  {LABEL_BREAKDOWN[b]}
+                  {t(LABEL_BREAKDOWN[b])}
                 </button>
               ))}
             </div>
@@ -808,18 +823,18 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
             ) : keadaanMuat({ memuat: isLoading, gagal: rincianGagal, jumlah: breakdownsAktif.length }) === 'gagal' ? (
               // B-397: sumber rincian gagal — kosong berarti belum
               // terukur, bukan "belum ada data".
-              <p className="text-xs text-text-muted py-6 text-center">Data rincian belum dapat dimuat.</p>
+              <p className="text-xs text-text-muted py-6 text-center">{t('observabilitas.rincianBelumDimuat')}</p>
             ) : breakdownsAktif.length === 0 ? (
-              <p className="text-xs text-text-muted py-6 text-center">Belum ada data rincian untuk kategori ini.</p>
+              <p className="text-xs text-text-muted py-6 text-center">{t('observabilitas.belumAdaRincian')}</p>
             ) : (
               breakdownsAktif.map((item) => {
-                const labelIrisan = item.name || item.id || LABEL_IRISAN_KOSONG[breakdownBy];
+                const labelIrisan = item.name || item.id || t(LABEL_IRISAN_KOSONG[breakdownBy]);
                 return (
                 <div key={item.id} className="space-y-1">
                   <div className="flex justify-between text-xs">
                     <span className="font-semibold text-text-primary">{labelIrisan}</span>
                     <span className="font-mono text-text-secondary">
-                      {formatAngka(item.requests ?? 0)} permintaan ({formatPersen(item.percentage ?? 0)})
+                      {tJamak('observabilitas.permintaanPersenSatu', 'observabilitas.permintaanPersenLain', item.requests ?? 0, { jumlah: formatAngka(item.requests ?? 0), persen: formatPersen(item.percentage ?? 0) })}
                     </span>
                   </div>
                   {/* W2-17: semantik progressbar pada batang
@@ -827,7 +842,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
                       teks di baris di atas batang ini. */}
                   <div
                     role="progressbar"
-                    aria-label={`Pangsa lalu lintas ${labelIrisan}`}
+                    aria-label={t('observabilitas.pangsaAria', { label: labelIrisan })}
                     aria-valuemin={0}
                     aria-valuemax={100}
                     aria-valuenow={Math.round(Math.min(100, Math.max(0, item.percentage ?? 0)))}
@@ -846,12 +861,12 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
         </section>
 
         {/* Live Pool & Diagnostics */}
-        <section aria-label="Server Aktif & Pool Koneksi" className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">
+        <section aria-label={t('observabilitas.serverPoolJudul')} className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">
           <div>
             {/* B-865: judul seksi halaman = h2; urutan tingkat kini
                 mengikuti urutan tampil (Kesehatan Sistem h2 tampil
                 sesudah ketiga seksi ini, bukan sebelumnya). */}
-            <h2 className="text-sm font-medium text-text-primary tracking-tight">Server Aktif & Pool Koneksi</h2>
+            <h2 className="text-sm font-medium text-text-primary tracking-tight">{t('observabilitas.serverPoolJudul')}</h2>
           </div>
           <div className="pt-4">
           {isLoading && !diag && !diagnosticsError ? (
@@ -872,7 +887,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
                 <div className="flex items-center justify-between text-xs mb-1">
                   <span className="text-text-secondary flex items-center gap-1.5">
                     <Database className="w-3.5 h-3.5 text-accent-text" aria-hidden="true" />
-                    PostgreSQL Pool
+                    {t('observabilitas.postgresqlPool')}
                   </span>
                   <span className="font-mono font-bold text-text-primary">
                     {/* B-615: blok db_pool ABSEN → "—", bukan "0 / 0"
@@ -884,30 +899,30 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
                 <div className="text-[11px] text-text-muted font-mono flex justify-between">
                   {diag?.db_pool ? (
                     <>
-                      <span>Nganggur: {diag.db_pool.idle_conns ?? 0}</span>
-                      <span>Terpakai: {diag.db_pool.acquired_conns ?? 0}</span>
+                      <span>{t('observabilitas.nganggur', { jumlah: diag.db_pool.idle_conns ?? 0 })}</span>
+                      <span>{t('observabilitas.terpakai', { jumlah: diag.db_pool.acquired_conns ?? 0 })}</span>
                     </>
                   ) : (
-                    <span>Blok db_pool tidak tersedia dari endpoint diagnostik</span>
+                    <span>{t('observabilitas.blokDbPool')}</span>
                   )}
                 </div>
               </div>
 
               <div className="space-y-2 text-xs">
                 <div className="flex justify-between py-1 border-b border-border/40">
-                  <span className="text-text-muted">Versi Gateway</span>
-                  <span className="font-mono font-semibold text-text-primary">{diag?.version || 'tidak tersedia'}</span>
+                  <span className="text-text-muted">{t('observabilitas.versiGateway')}</span>
+                  <span className="font-mono font-semibold text-text-primary">{diag?.version || t('observabilitas.tidakTersedia')}</span>
                 </div>
                 <div className="flex justify-between py-1 border-b border-border/40">
-                  <span className="text-text-muted">Runtime Go</span>
-                  <span className="font-mono text-text-primary">{diag?.go_version || 'tidak tersedia'}</span>
+                  <span className="text-text-muted">{t('observabilitas.runtimeGo')}</span>
+                  <span className="font-mono text-text-primary">{diag?.go_version || t('observabilitas.tidakTersedia')}</span>
                 </div>
                 <div className="flex justify-between py-1 border-b border-border/40">
-                  <span className="text-text-muted">Goroutines</span>
+                  <span className="text-text-muted">{t('dasbor.goroutines')}</span>
                   <span className="font-mono text-text-primary">{diag?.num_goroutine ?? 0}</span>
                 </div>
                 <div className="flex justify-between py-1">
-                  <span className="text-text-muted">Memori Terpakai</span>
+                  <span className="text-text-muted">{t('observabilitas.memoriTerpakai')}</span>
                   {/* B-1443: backend tidak pernah menerbitkan memory_allocated_mb;
                       sumber nyatanya DiagnosticsDTO.memory.alloc_bytes. */}
                   <span className="font-mono text-text-primary">{diag?.memory ? Math.round(diag.memory.alloc_bytes / 1048576) : 0} MB</span>

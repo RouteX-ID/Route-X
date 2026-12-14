@@ -4,6 +4,7 @@ import { formatUSD } from '../../utils/money';
 import { formatToken, formatAngka, formatPersen } from '../../lib/formatToken';
 import { formatDurasiMs } from '../../lib/formatWaktu';
 import { Skeleton } from '../common/Skeleton';
+import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 
 export interface PerformanceMetricsRibbonProps {
   summary: ObservabilitySummary | null;
@@ -31,14 +32,15 @@ export const PerformanceMetricsRibbon: React.FC<PerformanceMetricsRibbonProps> =
   loadError = null,
   loadErrorIzin = false,
 }) => {
+  const { t, tJamak } = useBahasa();
   const belumAda = summary == null;
   const keteranganKeadaan = loadError
     ? loadErrorIzin
-      ? 'Gagal dimuat — akun Anda tidak memiliki izin untuk melihat data ini.'
-      : 'Gagal dimuat — periksa koneksi lalu muat ulang.'
+      ? t('dasbor.kpiGagalIzin')
+      : t('dasbor.kpiGagalKoneksi')
     : isLoading
-      ? 'Memuat data…'
-      : 'Belum ada data.';
+      ? t('dasbor.memuatData')
+      : t('dasbor.belumAdaData');
   const errorRate = summary?.error_rate ?? 0;
   const isHealthyError = errorRate <= 5;
   // B-617: error-rate/P95 hanya bermakna bila ADA permintaan
@@ -82,22 +84,22 @@ export const PerformanceMetricsRibbon: React.FC<PerformanceMetricsRibbonProps> =
     return (
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-5 animate-pulse">
         <div className={selKelas}>
-          <span className={labelKelas}>Total Permintaan</span>
+          <span className={labelKelas}>{t('dasbor.totalPermintaan')}</span>
           <Skeleton className="mt-2 h-7 w-20" />
           <div className={subKelas}>{keteranganKeadaan}</div>
         </div>
         <div className={selKelas}>
-          <span className={labelKelas}>Total Token</span>
+          <span className={labelKelas}>{t('umum.totalToken')}</span>
           <Skeleton className="mt-2 h-7 w-16" />
           <Skeleton className="mt-2 h-3 w-24" />
         </div>
         <div className={selKelas}>
-          <span className={labelKelas}>Estimasi Biaya</span>
+          <span className={labelKelas}>{t('dasbor.estimasiBiaya')}</span>
           <Skeleton className="mt-2 h-7 w-16" />
           <Skeleton className="mt-2 h-3 w-20" />
         </div>
         <div className={selKelas}>
-          <span className={labelKelas}>Latensi</span>
+          <span className={labelKelas}>{t('umum.latensi')}</span>
           <Skeleton className="mt-2 h-7 w-16" />
           <Skeleton className="mt-2 h-3 w-24" />
         </div>
@@ -109,22 +111,22 @@ export const PerformanceMetricsRibbon: React.FC<PerformanceMetricsRibbonProps> =
     return (
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-5">
         <div className={selKelas}>
-          <span className={labelKelas}>Total Permintaan</span>
+          <span className={labelKelas}>{t('dasbor.totalPermintaan')}</span>
           <div className={nilaiKelas}>—</div>
           <div className={subKelas}>{keteranganKeadaan}</div>
         </div>
         <div className={selKelas}>
-          <span className={labelKelas}>Total Token</span>
+          <span className={labelKelas}>{t('umum.totalToken')}</span>
           <div className={nilaiKelas}>—</div>
           <div className={subKelas}>—</div>
         </div>
         <div className={selKelas}>
-          <span className={labelKelas}>Estimasi Biaya</span>
+          <span className={labelKelas}>{t('dasbor.estimasiBiaya')}</span>
           <div className={nilaiKelas}>—</div>
           <div className={subKelas}>—</div>
         </div>
         <div className={selKelas}>
-          <span className={labelKelas}>Latensi</span>
+          <span className={labelKelas}>{t('umum.latensi')}</span>
           <div className={nilaiKelas}>—</div>
           <div className={subKelas}>—</div>
         </div>
@@ -136,47 +138,49 @@ export const PerformanceMetricsRibbon: React.FC<PerformanceMetricsRibbonProps> =
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-5">
       {/* Metrik 1: Total Requests */}
       <div className={selKelas}>
-        <span className={labelKelas}>Total Permintaan</span>
+        <span className={labelKelas}>{t('dasbor.totalPermintaan')}</span>
         <div className={nilaiKelas} title={formatAngka(summary?.total_requests ?? 0)}>{formatAngka(summary?.total_requests ?? 0)}</div>
         <div className={subKelas}>
-          <span>{formatAngka(summary?.success_requests ?? 0)} berhasil</span>
+          <span>{t('dasbor.berhasilJumlah', { jumlah: formatAngka(summary?.success_requests ?? 0) })}</span>
           <span aria-hidden="true"> · </span>
           <span className={adaPermintaan ? (isHealthyError ? 'text-emerald-400' : 'text-rose-400') : 'text-text-muted'}>
-            {adaPermintaan ? `${formatPersen(errorRate)} galat` : 'galat —'}
+            {adaPermintaan ? t('dasbor.galatPersen', { persen: formatPersen(errorRate) }) : t('dasbor.galatKosong')}
           </span>
         </div>
       </div>
 
       {/* Metrik 2: Total Tokens */}
       <div className={selKelas}>
-        <span className={labelKelas}>Total Token</span>
+        <span className={labelKelas}>{t('umum.totalToken')}</span>
         <div className={nilaiKelas} title={formattedTokens}>{formattedTokens}</div>
         <div className={subKelas}>
-          Masuk: {formatToken(summary?.prompt_tokens ?? 0)} · Keluar:{' '}
-          {formatToken(summary?.completion_tokens ?? 0)}
+          {t('dasbor.masukKeluar', {
+            masuk: formatToken(summary?.prompt_tokens ?? 0),
+            keluar: formatToken(summary?.completion_tokens ?? 0),
+          })}
         </div>
       </div>
 
       {/* Metrik 3: Estimated Cost */}
       <div className={selKelas}>
-        <span className={labelKelas}>Estimasi Biaya</span>
+        <span className={labelKelas}>{t('dasbor.estimasiBiaya')}</span>
         {/* W2-13: presisi total periode disamakan 4 digit seperti
             Observability (sebelumnya 8 — angka yang sama terbaca
             berbeda antarlayar). */}
         <div className={nilaiKelas} title={formatUSD(summary?.total_cost_usd, 4)}>{formatUSD(summary?.total_cost_usd, 4)}</div>
         <div className={subKelas}>
           {(summary?.unpriced_requests ?? 0) > 0
-            ? `${summary?.unpriced_requests} permintaan belum bertarif`
-            : 'Kumulatif jendela'}
+            ? tJamak('dasbor.belumBertarifSatu', 'dasbor.belumBertarifLain', summary?.unpriced_requests ?? 0)
+            : t('dasbor.kumulatifJendela')}
         </div>
       </div>
 
       {/* Metrik 4: P95 Latency */}
       <div className={selKelas}>
-        <span className={labelKelas}>Latensi</span>
+        <span className={labelKelas}>{t('umum.latensi')}</span>
         <div className={nilaiKelas} title={summary?.p95_latency_ms != null ? formatDurasiMs(summary.p95_latency_ms) : '—'}>{summary?.p95_latency_ms != null ? formatDurasiMs(summary.p95_latency_ms) : '—'}</div>
         <div className={subKelas}>
-          Rata-rata: {summary?.avg_latency_ms != null ? formatDurasiMs(summary.avg_latency_ms) : '—'}
+          {t('dasbor.rataRata', { nilai: summary?.avg_latency_ms != null ? formatDurasiMs(summary.avg_latency_ms) : '—' })}
         </div>
       </div>
     </div>

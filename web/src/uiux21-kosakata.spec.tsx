@@ -39,11 +39,11 @@ describe('B-1093: kosakata "Live" pada fitur uji menjadi "Langsung"', () => {
     // tegas berbeda dari tombol "Uji Langsung Gateway" di Kesehatan
     // Sistem (dua label hampir identik di satu halaman membingungkan);
     // kunci B-1093 (tanpa kata "Live") tetap berlaku penuh.
-    expect(src).toContain("'Uji Latensi'");
-    expect(src).toContain('`Latensi: ${liveTestLatency}ms`');
-    expect(src).toContain('aria-label="Uji latensi gateway"');
-    expect(src).toContain('Uji latensi berhasil: latensi');
-    expect(src).toContain('Uji latensi gagal:');
+    expect(src).toContain("t('observabilitas.ujiLatensi')");
+    expect(src).toContain("t('observabilitas.latensiTombol', { ms: liveTestLatency })");
+    expect(src).toContain("aria-label={t('observabilitas.ujiLatensiAria')}");
+    expect(src).toContain("t('observabilitas.ujiLatensiBerhasil'");
+    expect(src).toContain("t('observabilitas.ujiLatensiGagal'");
   });
 
   it('Observability: mekanisme live region B-1066 TIDAK disentuh', () => {
@@ -62,15 +62,15 @@ describe('B-1093: kosakata "Live" pada fitur uji menjadi "Langsung"', () => {
     expect(src).not.toContain('Checklist uji live');
     expect(src).not.toContain("'Uji Live Gateway'");
     expect(src).not.toContain('Uji live terakhir gagal');
-    expect(src).toContain('jalankan Uji Langsung');
-    expect(src).toContain('Uji kesehatan langsung berhasil');
-    expect(src).toContain("'Diagnosa Langsung OK'");
-    expect(src).toContain('Uji langsung gagal');
-    expect(src).toContain('Uji langsung diagnostik');
+    expect(src).toContain("'observabilitas.belumDiujiDetail'");
+    expect(src).toContain("t('observabilitas.toastNominal'");
+    expect(src).toContain("t('observabilitas.diagnosaOk')");
+    expect(src).toContain("'observabilitas.ujiGagalDetail'");
+    expect(src).toContain("t('observabilitas.ujiGagalToast'");
     // B-1662 (PR #14): "Checklist" diganti padanan "Daftar periksa".
-    expect(src).toContain('Daftar periksa uji langsung');
-    expect(src).toContain("'Uji Langsung Gateway'");
-    expect(src).toContain('Uji langsung terakhir gagal');
+    expect(src).toContain("t('observabilitas.kesehatanDeskripsi')");
+    expect(src).toContain("t('observabilitas.ujiLangsungGateway')");
+    expect(src).toContain("t('observabilitas.penandaUjiGagal'");
   });
 
   it('CommandPalette: subtitle navigasi diagnostik memakai "uji langsung"', () => {
@@ -159,12 +159,13 @@ describe('B-1099: prosa resep QuickStartGuide berbahasa Indonesia', () => {
     expect(src).not.toContain('lonjakan error atau limit kuota');
     expect(src).not.toContain('mengalihkan request ke Anthropic');
     expect(src).not.toContain('recovery otomatis');
-    expect(src).toContain('Anti-Gangguan');
-    expect(src).toContain('sibuk/galat');
-    expect(src).toContain('Resep: Anti-Gangguan dengan Failover Otomatis Multi-Penyedia');
-    expect(src).toContain('lonjakan galat atau batas kuota');
-    expect(src).toContain('mengalihkan permintaan ke Anthropic');
-    expect(src).toContain('pemulihan otomatis');
+    expect(src).toContain("t('dasbor.panduanAntiGangguan')");
+    const kamus = baca('lib/bahasa/kamus-id.ts');
+    expect(kamus).toContain('sibuk/galat');
+    expect(src).toContain("t('dasbor.panduanResepUptimeJudul')");
+    expect(kamus).toContain('lonjakan galat atau batas kuota');
+    expect(kamus).toContain('mengalihkan permintaan ke Anthropic');
+    expect(kamus).toContain('pemulihan otomatis');
   });
 
   it('penjaga: "flagship" sudah diganti "model unggulan" oleh B-1086 (!159, mendarat) + lencana "Failover Otomatis" tetap', () => {
@@ -174,8 +175,8 @@ describe('B-1099: prosa resep QuickStartGuide berbahasa Indonesia', () => {
     // bukan lagi frasa lama yang sudah tidak ada di main.
     expect(src).not.toContain('model flagship');
     expect(src).not.toContain('flagship');
-    expect(src).toContain('model unggulan');
-    expect(src).toContain('Failover Otomatis');
+    expect(baca('lib/bahasa/kamus-id.ts')).toContain('model unggulan');
+    expect(src).toContain("t('dasbor.panduanFailoverOtomatis')");
   });
 });
 

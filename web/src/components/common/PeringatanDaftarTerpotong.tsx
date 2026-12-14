@@ -1,5 +1,6 @@
 import React from 'react';
 import { InfoBanner } from './InfoBanner';
+import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 
 // PeringatanDaftarTerpotong — penanda visual daftar yang tidak terbaca
 // utuh (sisa audit3 V-FF-28). `fetchAllPages` di api/client berhenti di
@@ -15,7 +16,9 @@ export interface PeringatanDaftarTerpotongProps {
 export const PeringatanDaftarTerpotong: React.FC<PeringatanDaftarTerpotongProps> = ({
   sumber,
   className = '',
-}) => (
+}) => {
+  const { t } = useBahasa();
+  return (
   // B-1009: banner ini muncul SESUDAH muatan asinkron (daftar
   // terpotong diketahui dari hasil fetch) di 7 halaman — ia wajib
   // live region sopan. Dinyalakan di tingkat komponen ini, bukan
@@ -24,6 +27,7 @@ export const PeringatanDaftarTerpotong: React.FC<PeringatanDaftarTerpotongProps>
     variant="warning"
     liveRegion
     className={className}
-    summary={`Daftar ${sumber} mungkin tidak lengkap — sebagian data tidak terbaca karena jumlahnya melebihi batas aman pemuatan. Data yang tampil tetap valid.`}
+    summary={t('umum.daftarTerpotong', { sumber })}
   />
-);
+  );
+};

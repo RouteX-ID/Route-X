@@ -118,8 +118,8 @@ describe('B-1670: sapuan kosakata — string baru tampil, string lama hilang', (
   });
 
   it('belum bertarif (bukan "belum berharga")', () => {
-    expect(baca('components/dashboard/PerformanceMetricsRibbon.tsx')).toContain('permintaan belum bertarif');
-    expect(baca('pages/Observability.tsx')).toContain('permintaan belum bertarif');
+    expect(baca('components/dashboard/PerformanceMetricsRibbon.tsx')).toContain("'dasbor.belumBertarifLain'");
+    expect(baca('pages/Observability.tsx')).toContain("'observabilitas.belumBertarifRinciLain'");
     expect(baca('components/dashboard/PerformanceMetricsRibbon.tsx')).not.toContain('belum berharga');
     expect(baca('pages/Observability.tsx')).not.toContain('belum berharga');
   });
@@ -234,15 +234,15 @@ describe('B-1670: sapuan kosakata — string baru tampil, string lama hilang', (
 describe('B-1842/B-1845/B-1854: sapuan backlog 9 Des 2026 — label baru tampil, label lama hilang', () => {
   it('SystemTelemetrySection: Waktu Aktif & Komputasi, RSS Proses, Sejak mulai', () => {
     const src = baca('components/dashboard/SystemTelemetrySection.tsx');
-    expect(src).toContain('Waktu Aktif &amp; Komputasi');
-    expect(src).toContain('RSS Proses');
-    expect(src).toContain('Sejak mulai');
+    expect(src).toContain("t('dasbor.waktuAktifKomputasi')");
+    expect(src).toContain("t('dasbor.rssProses')");
+    expect(src).toContain("t('dasbor.sejakMulai')");
     expect(src).not.toContain('Uptime &amp; Komputasi');
     expect(src).not.toContain('RSS Process');
     expect(src).not.toContain('Sejak boot');
     // B-1842: "Goroutines" SENGAJA dipertahankan (terkunci korpus
     // B-1112/paket 29 Nov) — bukan bagian sapuan ini.
-    expect(src).toContain('Goroutines');
+    expect(src).toContain("t('dasbor.goroutines')");
   });
 
   it('SettingsTab + CloudProvisionDrawer: Jalur Egress Keluar', () => {

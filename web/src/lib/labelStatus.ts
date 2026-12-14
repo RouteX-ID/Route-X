@@ -1,4 +1,5 @@
 import { t } from './bahasa/inti';
+import type { KunciBahasa } from './bahasa/kamus-id';
 // Pemetaan label status bersama (B-955..B-960, Putaran Bersih UI/UX #16;
 // diperluas B-988..B-996, Putaran Bersih UI/UX #17).
 //
@@ -27,23 +28,25 @@ type PetaLabel = Record<string, string>;
 // ('healthy'|'degraded'|'offline'|'unknown'). 'offline' → 'Luring'
 // (padanan baku bahasa Indonesia); 'unknown' → 'Belum Diuji' (label
 // yang sudah dipakai UI itu sendiri untuk keadaan belum diuji).
-const PETA_KESEHATAN: PetaLabel = {
-  healthy: 'Sehat',
-  degraded: 'Terdegradasi',
-  unhealthy: 'Terganggu',
-  disabled: 'Nonaktif',
-  active: 'Aktif',
-  offline: 'Luring',
-  unknown: 'Belum Diuji',
+// PR-I2: label kesehatan/pekerjaan/nama pekerjaan/model ikut
+// bahasa aktif lewat kamus; peta kini enum -> kunci kamus.
+const PETA_KESEHATAN: Record<string, KunciBahasa> = {
+  healthy: 'umum.statusSehat',
+  degraded: 'umum.statusTerdegradasi',
+  unhealthy: 'umum.statusTerganggu',
+  disabled: 'umum.statusNonaktif',
+  active: 'umum.statusAktif',
+  offline: 'umum.statusLuring',
+  unknown: 'umum.statusBelumDiuji',
 };
 
 // B-988: enum status pekerjaan latar dibuktikan dari backend
 // internal/worker/worker.go:179 — "ok", "failed", "running", "idle".
-const PETA_STATUS_PEKERJAAN: PetaLabel = {
-  ok: 'Berhasil',
-  running: 'Berjalan',
-  failed: 'Gagal',
-  idle: 'Siaga',
+const PETA_STATUS_PEKERJAAN: Record<string, KunciBahasa> = {
+  ok: 'umum.pekerjaanBerhasil',
+  running: 'umum.pekerjaanBerjalan',
+  failed: 'umum.pekerjaanGagal',
+  idle: 'umum.pekerjaanSiaga',
 };
 
 // B-993: aksi anggaran — kepala label yang sama dengan opsi di
@@ -95,7 +98,9 @@ function petakan(peta: PetaLabel, status: string | null | undefined): string {
 
 /** Label kesehatan provider/egress (enum: healthy/degraded/unhealthy/disabled/active/offline/unknown). */
 export function labelKesehatan(status: string | null | undefined): string {
-  return petakan(PETA_KESEHATAN, status);
+  if (status == null || status === '') return '';
+  const kunci = PETA_KESEHATAN[status];
+  return kunci ? t(kunci) : status;
 }
 
 /** Label status pengguna (enum: active/disabled/locked). */
@@ -120,7 +125,9 @@ export function labelStatusBiaya(status: string | null | undefined): string {
 
 /** Label status pekerjaan latar (enum backend: ok/running/failed/idle). */
 export function labelStatusPekerjaan(status: string | null | undefined): string {
-  return petakan(PETA_STATUS_PEKERJAAN, status);
+  if (status == null || status === '') return '';
+  const kunci = PETA_STATUS_PEKERJAAN[status];
+  return kunci ? t(kunci) : status;
 }
 
 /** Label aksi anggaran (enum: block/warn). */
@@ -133,7 +140,7 @@ export function labelAksiAnggaran(aksi: string | null | undefined): string {
  *  keempat permukaan kembar (LiveRequestsFeed, RequestCardMobile,
  *  RequestTableRow). */
 export function labelModel(model: string | null | undefined): string {
-  return model || 'Tidak diketahui';
+  return model || t('umum.modelTidakDiketahui');
 }
 
 // Q-07 (Putaran Polesan #2): nama pekerjaan latar dibuktikan dari
@@ -144,18 +151,18 @@ export function labelModel(model: string | null | undefined): string {
 // (provider_health_checker, usage_rollup_scheduler, retention_cleaner)
 // terlewat dari sensus awal yang mengklaim "(6) Name()" — kini lengkap
 // 11 dan dikunci uji sensus polesan-batch-b1612.spec.tsx.
-const PETA_NAMA_PEKERJAAN: PetaLabel = {
-  partition_maintainer: 'Pemelihara Partisi',
-  budget_period_resetter: 'Penyetel Ulang Periode Anggaran',
-  budget_announcer: 'Pengumum Anggaran',
-  webhook_delivery_worker: 'Pekerja Pengiriman Webhook',
-  oauth_token_refresher: 'Penyegar Token OAuth',
-  session_cleanup: 'Pembersih Sesi',
-  ban_expired_purge: 'Pembersih Larangan Kedaluwarsa',
-  response_cache_rekonsiliasi: 'Rekonsiliasi Cache Respons',
-  provider_health_checker: 'Pemeriksa Kesehatan Penyedia',
-  usage_rollup_scheduler: 'Penjadwal Rekap Penggunaan',
-  retention_cleaner: 'Pembersih Retensi',
+const PETA_NAMA_PEKERJAAN: Record<string, KunciBahasa> = {
+  partition_maintainer: 'umum.namaPekerjaanPartisi',
+  budget_period_resetter: 'umum.namaPekerjaanResetAnggaran',
+  budget_announcer: 'umum.namaPekerjaanPengumumAnggaran',
+  webhook_delivery_worker: 'umum.namaPekerjaanPengirimanWebhook',
+  oauth_token_refresher: 'umum.namaPekerjaanPenyegarOauth',
+  session_cleanup: 'umum.namaPekerjaanPembersihSesi',
+  ban_expired_purge: 'umum.namaPekerjaanPembersihLarangan',
+  response_cache_rekonsiliasi: 'umum.namaPekerjaanRekonsiliasiCache',
+  provider_health_checker: 'umum.namaPekerjaanKesehatanPenyedia',
+  usage_rollup_scheduler: 'umum.namaPekerjaanRekapPenggunaan',
+  retention_cleaner: 'umum.namaPekerjaanPembersihRetensi',
 };
 
 // Q-10 (Putaran Polesan #2): kosakata aksi audit dibuktikan dari
@@ -259,7 +266,9 @@ const PETA_SUMBER_DAYA_AUDIT: PetaLabel = {
 
 /** Label tampil nama pekerjaan latar (Q-07; nama tak dikenal tampil mentah). */
 export function labelNamaPekerjaan(nama: string | null | undefined): string {
-  return petakan(PETA_NAMA_PEKERJAAN, nama);
+  if (nama == null || nama === '') return '';
+  const kunci = PETA_NAMA_PEKERJAAN[nama];
+  return kunci ? t(kunci) : nama;
 }
 
 /** Label tampil aksi Log Audit (Q-10; aksi tak dikenal tampil mentah). */

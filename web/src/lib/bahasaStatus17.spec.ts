@@ -162,8 +162,8 @@ describe('sensus permukaan B-988..B-996', () => {
   it('B-991: tombol breakdown Observability memakai label kanonis Indonesia', () => {
     const src = bacaSrc('pages/Observability.tsx');
     expect(src).toContain('LABEL_BREAKDOWN');
-    expect(src).toContain("'Penyedia'");
-    expect(src).toContain("'Kunci API'");
+    expect(src).toContain("'observabilitas.dimensiPenyedia'");
+    expect(src).toContain("'observabilitas.dimensiKunciApi'");
     expect(src).not.toContain("{b.replace('_', ' ')}");
   });
 

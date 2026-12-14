@@ -25,16 +25,25 @@ import {
   type PrefQuickStart,
 } from '../components/dashboard/quickstartPrefs';
 import { ChevronDown, Cpu } from 'lucide-react';
-import { localeAktif } from '../lib/bahasa/inti';
+import { localeAktif, type NilaiInterpolasi } from '../lib/bahasa/inti';
+import { useBahasa } from '../lib/bahasa/BahasaProvider';
+import type { KunciBahasa } from '../lib/bahasa/kamus-id';
+
+// PR-I2: pesan banner disimpan sebagai kunci+nilai agar saklar
+// bahasa mengubah banner yang sudah tampil; pesan backend mentah
+// tetap string apa adanya (di luar kamus web, keputusan Arpay).
+type PesanTerjemah = { kunci: KunciBahasa; nilai?: NilaiInterpolasi };
 
 const TrafficChart = React.lazy(() =>
   import('../components/dashboard/TrafficChart').then((m) => ({ default: m.TrafficChart }))
 );
 
-const TrafficChartSkeleton: React.FC = () => (
+const TrafficChartSkeleton: React.FC = () => {
+  const { t } = useBahasa();
+  return (
   <div
     role="status"
-    aria-label="Memuat grafik analitik lalu lintas"
+    aria-label={t('dasbor.memuatGrafik')}
     className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5 flex flex-col justify-between animate-pulse min-h-[340px]"
   >
     {/* Minimalist zinc header skeleton */}
@@ -78,7 +87,8 @@ const TrafficChartSkeleton: React.FC = () => (
       </div>
     </div>
   </div>
-);
+  );
+};
 
 export interface DashboardProps {
   onNavigate: (path: string) => void;
@@ -86,6 +96,7 @@ export interface DashboardProps {
 
 export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
   const { toast } = useToast();
+  const { t } = useBahasa();
   const [summary, setSummary] = useState<ObservabilitySummary | null>(null);
   const [series, setSeries] = useState<TimeSeriesPoint[]>([]);
   const [providers, setProviders] = useState<Provider[]>([]);
@@ -112,8 +123,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
   // (poll 5 dtk). Versi lama berbagi satu state sehingga kedua poller
   // saling menimpa & menghapus pesan satu sama lain — banner berkedip dan
   // kegagalan yang masih berlangsung tampak sembuh setiap 5 detik.
-  const [pollError, setPollError] = useState<string | null>(null);
-  const [liveError, setLiveError] = useState<string | null>(null);
+  const [pollError, setPollError] = useState<string | PesanTerjemah | null>(null);
+  const [liveError, setLiveError] = useState<string | PesanTerjemah | null>(null);
   // Bendera gagal PER SUMBER untuk gerbang klaim kosong komponen
   // (B-395): grafik dan feed permintaan menerima prop gagal dari
   // sumbernya masing-masing, supaya muatan pertama yang gagal
@@ -186,19 +197,19 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
           setDataTerakhirPada(Date.now());
         }
 
-        const failedEndpoints: string[] = [];
+        const failedEndpoints: KunciBahasa[] = [];
 
         if (sumRes.status === 'fulfilled' && sumRes.value) {
           setSummary(sumRes.value);
         } else if (sumRes.status === 'rejected') {
-          failedEndpoints.push('Ringkasan Telemetri');
+          failedEndpoints.push('dasbor.sumberRingkasan');
         }
 
         if (serRes.status === 'fulfilled' && serRes.value) {
           setSeries(serRes.value.points || []);
           setGrafikGagal(false);
         } else if (serRes.status === 'rejected') {
-          failedEndpoints.push('Grafik Trafik');
+          failedEndpoints.push('dasbor.sumberGrafik');
           setGrafikGagal(true);
         }
 
@@ -208,20 +219,20 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
           setProvidersPernahDimuat(true);
           setProvidersTerpotong(!Array.isArray(provRes.value) && !!provRes.value.terpotong);
         } else if (provRes.status === 'rejected') {
-          failedEndpoints.push('Penyedia Upstream');
+          failedEndpoints.push('dasbor.sumberPenyedia');
         }
 
         if (overRes.status === 'fulfilled' && overRes.value) {
           setOverview(overRes.value);
         } else if (overRes.status === 'rejected') {
-          failedEndpoints.push('Status Gateway');
+          failedEndpoints.push('dasbor.sumberStatusGateway');
         }
 
         if (reqRes.status === 'fulfilled' && reqRes.value) {
           setRecentRequests(reqRes.value.items || []);
           setLogGagal(false);
         } else if (reqRes.status === 'rejected') {
-          failedEndpoints.push('Log Permintaan');
+          failedEndpoints.push('dasbor.sumberLog');
           setLogGagal(true);
         }
 
@@ -230,7 +241,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
           setLoadError(err instanceof Error ? err.message : String(err));
           setLoadErrorIzin(err instanceof ApiError && err.status === 403);
         } else if (failedEndpoints.length === 5) {
-          setLoadError('Seluruh layanan upstream tidak merespons. Periksa status jaringan gateway.');
+          setLoadError(t('dasbor.semuaUpstreamMati'));
           setLoadErrorIzin(false);
         } else {
           setLoadError(null);
@@ -246,20 +257,19 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
           const semuaIzin = [sumRes, serRes, provRes, overRes, reqRes]
             .filter((r): r is PromiseRejectedResult => r.status === 'rejected')
             .every((r) => r.reason instanceof ApiError && r.reason.status === 403);
-          setPollError(
-            semuaIzin
-              ? `${failedEndpoints.join(', ')} gagal dimuat — akun Anda tidak memiliki izin untuk melihat data ini. Komponen lainnya tetap aktif.`
-              : `Layanan upstream ${failedEndpoints.join(', ')} sedang tidak merespons. Komponen lainnya tetap aktif.`
-          );
+          setPollError({
+            kunci: semuaIzin ? 'dasbor.gagalIzinSebagian' : 'dasbor.upstreamTidakMerespons',
+            nilai: { sumber: failedEndpoints.map((k) => t(k)).join(', ') },
+          });
         } else {
           setPollError(null);
         }
 
         if (showToast) {
           if (failedEndpoints.length === 0) {
-            toastRef.current.success('Metrik telemetri dashboard berhasil disegarkan');
+            toastRef.current.success(t('dasbor.metrikDisegarkan'));
           } else {
-            toastRef.current.info(`Data diperbarui sebagian (${5 - failedEndpoints.length}/5 layanan merespons)`);
+            toastRef.current.info(t('dasbor.dataSebagian', { berhasil: 5 - failedEndpoints.length }));
           }
         }
       } catch (err: unknown) {
@@ -269,7 +279,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
         setLoadError(errMsg);
         setLoadErrorIzin(false);
         if (showToast) {
-          toastRef.current.error('Gagal menyegarkan data: ' + errMsg);
+          toastRef.current.error(t('dasbor.gagalSegarkan', { pesan: errMsg }));
         }
       } finally {
         if (mountedRef.current && seq === loadSeqRef.current) {
@@ -279,7 +289,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
         }
       }
     },
-    [timeWindow, metricType]
+    [timeWindow, metricType, t]
   );
 
   // Polling data overview cepat setiap 5 detik dengan isolasi kegagalan
@@ -314,20 +324,19 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
       // pernah tampil di banner, seolah poll sehat. Kini sumber
       // yang ditolak DINAMAI, dan error hanya bersih bila kedua
       // sumber berhasil.
-      const gagalLive: string[] = [];
-      if (overRes.status === 'rejected') gagalLive.push('Ringkasan gateway');
-      if (reqRes.status === 'rejected') gagalLive.push('permintaan terbaru');
+      const gagalLive: KunciBahasa[] = [];
+      if (overRes.status === 'rejected') gagalLive.push('dasbor.sumberRingkasanGateway');
+      if (reqRes.status === 'rejected') gagalLive.push('dasbor.sumberPermintaanTerbaru');
       if (gagalLive.length > 0) {
         // B-1537: banner live pun membedakan sebab — penolakan
         // 403 izin (non-admin B-102) bukan kegagalan respons.
         const semuaIzin = [overRes, reqRes]
           .filter((r): r is PromiseRejectedResult => r.status === 'rejected')
           .every((r) => r.reason instanceof ApiError && r.reason.status === 403);
-        setLiveError(
-          semuaIzin
-            ? `${gagalLive.join(' dan ')} gagal dimuat — akun Anda tidak memiliki izin untuk melihat data ini.`
-            : `${gagalLive.join(' dan ')} tidak merespons.`,
-        );
+        setLiveError({
+          kunci: semuaIzin ? 'dasbor.gagalIzinLive' : 'dasbor.tidakMerespons',
+          nilai: { sumber: gagalLive.map((k) => t(k)).join(t('umum.penghubungDan')) },
+        });
       } else {
         setLiveError(null);
       }
@@ -335,7 +344,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
       if (!mountedRef.current || seq !== refreshSeqRef.current) return;
       setLiveError(err instanceof Error ? err.message : String(err));
     }
-  }, []);
+  }, [t]);
 
   // Status setup dinilai sekali dari data awal: provider aktif + API key.
   // Kegagalan membaca kunci dianggap "belum ada kunci" — panduan tetap
@@ -429,7 +438,10 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
     // menumpuk keduanya membuat Dashboard beranimasi dua kali.
     <div className="space-y-6 pb-12">
       {[pollError, liveError]
-        .filter((pesan): pesan is string => Boolean(pesan))
+        .filter((pesan): pesan is string | PesanTerjemah => Boolean(pesan))
+        .map((pesan) =>
+          typeof pesan === 'string' ? pesan : t(pesan.kunci, pesan.nilai),
+        )
         // Putaran Bersih UI/UX (sasaran B-1540): pesan pollError/
         // liveError sudah berakhiran "." dari produsennya, dan
         // kalimat banner di bawah menambahkan ". Data terakhir…" —
@@ -446,7 +458,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
             className="text-xs text-amber-300 border border-amber-500/30 bg-amber-500/10 rounded-xl p-3 flex items-center gap-2"
           >
             <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" aria-hidden="true" />
-            <span>Pembaruan langsung gagal: {pesan}. Data terakhir tetap ditampilkan.</span>
+            <span>{t('dasbor.bannerPembaruanGagal', { pesan })}</span>
           </div>
         ))}
 
@@ -458,18 +470,18 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
         <PenandaDataTerakhir
           pesan={
             dataTerakhirPada !== null
-              ? `Data di bawah adalah data terakhir yang berhasil dimuat pada ${new Date(
-                  dataTerakhirPada,
-                ).toLocaleString(localeAktif(), {
-                  dateStyle: 'medium',
-                  timeStyle: 'medium',
-                })}, bukan keadaan terukur saat ini.`
+              ? t('dasbor.penandaTerakhirPada', {
+                  waktu: new Date(dataTerakhirPada).toLocaleString(localeAktif(), {
+                    dateStyle: 'medium',
+                    timeStyle: 'medium',
+                  }),
+                })
               : undefined
           }
         />
       )}
 
-      {providersTerpotong && <PeringatanDaftarTerpotong sumber="provider" />}
+      {providersTerpotong && <PeringatanDaftarTerpotong sumber={t('dasbor.sumberProvider')} />}
 
       {/* 1. HERO OPERATIONAL STATUS & ACTION BAR */}
       <DashboardHero
@@ -498,14 +510,14 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
       )}
 
       {/* 3. INFERENCE PERFORMANCE METRICS RIBBON (4 CARDS) */}
-      <WidgetErrorBoundary title="Metrik Kinerja Inferensi" onRetry={() => void loadData(true)}>
+      <WidgetErrorBoundary title={t('dasbor.widgetKinerja')} onRetry={() => void loadData(true)}>
         <PerformanceMetricsRibbon summary={summary} isLoading={isLoading} loadError={loadError} loadErrorIzin={loadErrorIzin} />
       </WidgetErrorBoundary>
 
       {/* 4. TRAFFIC CHART & RECENT REQUESTS FEED */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
         <div className="lg:col-span-2">
-          <WidgetErrorBoundary title="Grafik Analitik Trafik" onRetry={() => void loadData(true)}>
+          <WidgetErrorBoundary title={t('dasbor.widgetGrafik')} onRetry={() => void loadData(true)}>
             <React.Suspense fallback={<TrafficChartSkeleton />}>
               <TrafficChart
                 series={series}
@@ -520,14 +532,14 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
           </WidgetErrorBoundary>
         </div>
         <div>
-          <WidgetErrorBoundary title="Umpan Permintaan Terbaru" onRetry={() => void refreshOverview()}>
+          <WidgetErrorBoundary title={t('dasbor.widgetUmpan')} onRetry={() => void refreshOverview()}>
             <LiveRequestsFeed recentRequests={recentRequests} onNavigate={onNavigate} memuat={isLoading} gagal={logGagal} />
           </WidgetErrorBoundary>
         </div>
       </div>
 
       {/* 5. UPSTREAM PROVIDER HEALTH & STATUS MATRIX */}
-      <WidgetErrorBoundary title="Status Matriks Provider" onRetry={() => void loadData(true)}>
+      <WidgetErrorBoundary title={t('dasbor.widgetMatriks')} onRetry={() => void loadData(true)}>
         <ProviderHealthMatrix
           providers={providers}
           onNavigate={onNavigate}
@@ -537,19 +549,19 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
       </WidgetErrorBoundary>
 
       {/* 6. SYSTEM TELEMETRY — collapsible, tersembunyi secara default */}
-      <WidgetErrorBoundary title="Runtime Telemetri Gateway">
+      <WidgetErrorBoundary title={t('dasbor.widgetRuntime')}>
         <div className="bg-bg-surface-1/40 border border-border/60 rounded-xl">
           <button
             type="button"
             onClick={() => setTelemetryExpanded((v) => !v)}
             className="w-full flex items-center justify-between px-3 sm:px-5 py-3 hover:bg-bg-surface-2/40 transition-colors text-left cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent min-h-[44px] sm:min-h-[40px]"
             aria-expanded={telemetryExpanded}
-            aria-label="Tampilkan atau sembunyikan runtime telemetri gateway"
+            aria-label={t('dasbor.runtimeAria')}
           >
             <div className="flex items-center gap-2">
               <Cpu className="w-4 h-4 text-text-secondary" aria-hidden="true" />
               <span className="text-xs font-medium text-text-secondary">
-                Runtime Telemetri Gateway
+                {t('dasbor.widgetRuntime')}
               </span>
             </div>
             <ChevronDown

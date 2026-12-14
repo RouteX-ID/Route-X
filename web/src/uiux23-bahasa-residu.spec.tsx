@@ -48,7 +48,7 @@ describe('B-1139: "request belum berharga" di kartu Observabilitas', () => {
   it('frasa Inggris hilang, "permintaan belum bertarif" tampil', () => {
     const src = baca('pages/Observability.tsx');
     expect(src).not.toContain('request belum berharga');
-    expect(src).toContain('permintaan belum bertarif');
+    expect(src).toContain("'observabilitas.belumBertarifRinciLain'");
   });
 });
 
@@ -302,9 +302,9 @@ describe('B-1163: nama sumber Inggris di banner gagal Dasbor', () => {
   it('"Gateway overview" + "recent requests" hilang; padanan tampil', () => {
     const src = baca('pages/Dashboard.tsx');
     expect(src).not.toContain('Gateway overview');
-    expect(src).toContain('Ringkasan gateway');
+    expect(src).toContain("'dasbor.sumberRingkasanGateway'");
     expect(src).not.toContain('recent requests');
-    expect(src).toContain('permintaan terbaru');
+    expect(src).toContain("'dasbor.sumberPermintaanTerbaru'");
   });
 });
 
@@ -415,9 +415,9 @@ describe('B-1169: "Hit"/"hits" di kartu cache Observabilitas', () => {
   it('judul + subteks Inggris hilang; "Rasio Kena Cache" + "kena / entri" tampil', () => {
     const src = baca('pages/Observability.tsx');
     expect(src).not.toContain('Status Cache Respons Hit');
-    expect(src).toContain('Rasio Kena Cache');
+    expect(src).toContain("t('observabilitas.rasioKenaCache')");
     expect(src).not.toContain('} hits / ${');
-    expect(src).toContain('} kena / ${');
+    expect(src).toContain("t('observabilitas.kenaEntri'");
   });
 });
 

@@ -74,7 +74,7 @@ describe('B-1029: fallback protokol memakai kata Protokol', () => {
   it('ProviderHealthMatrix tidak lagi memuat fallback "Protocol" Inggris', () => {
     const src = bacaSrc('components/dashboard/ProviderHealthMatrix.tsx');
     expect(src).not.toContain('} Protocol`');
-    expect(src).toContain('} Protokol`');
+    expect(src).toContain("terjemah('dasbor.protokolLain'");
   });
 });
 

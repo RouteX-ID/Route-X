@@ -147,14 +147,24 @@ export function formatIntervalPekerjaan(interval?: string | null): string {
     }
   }
   if (sisa !== '' || total <= 0) return interval;
+  const en = bahasaAktif() === 'en';
   if (total < 1) {
-    return `setiap ${String(total).replace('.', ',')} detik`;
+    return en
+      ? `every ${total} seconds`
+      : `setiap ${String(total).replace('.', ',')} detik`;
   }
   const hari = Math.floor(total / 86400);
   const jam = Math.floor((total % 86400) / 3600);
   const menit = Math.floor((total % 3600) / 60);
   const detik = Math.round(total % 60);
   const bagian: string[] = [];
+  if (en) {
+    if (hari > 0) bagian.push(`${hari} ${hari === 1 ? 'day' : 'days'}`);
+    if (jam > 0) bagian.push(`${jam} ${jam === 1 ? 'hour' : 'hours'}`);
+    if (menit > 0) bagian.push(`${menit} ${menit === 1 ? 'minute' : 'minutes'}`);
+    if (detik > 0) bagian.push(`${detik} ${detik === 1 ? 'second' : 'seconds'}`);
+    return `every ${bagian.join(' ')}`;
+  }
   if (hari > 0) bagian.push(`${hari} hari`);
   if (jam > 0) bagian.push(`${jam} jam`);
   if (menit > 0) bagian.push(`${menit} menit`);

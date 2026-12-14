@@ -130,13 +130,13 @@ describe('Panel Samar B-1623 — pindai sumber halaman', () => {
 
   it('P-05/P-06/P-07: ketiga section Observabilitas berpanel; kepala melepas border-b', () => {
     expect(obs).toContain(
-      '<section aria-label="Deret Waktu Telemetri & Analitik" className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">',
+      '<section aria-label={t(\'observabilitas.deretJudul\')} className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">',
     );
     expect(obs).toContain(
       'className="lg:col-span-2 bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5"',
     );
     expect(obs).toContain(
-      '<section aria-label="Server Aktif & Pool Koneksi" className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">',
+      '<section aria-label={t(\'observabilitas.serverPoolJudul\')} className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">',
     );
     expect(obs).not.toContain('sm:justify-between border-b border-border pb-2');
     expect(obs).not.toContain('<div className="border-b border-border pb-2">');

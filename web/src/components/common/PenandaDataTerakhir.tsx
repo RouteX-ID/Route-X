@@ -1,4 +1,5 @@
 import React from 'react';
+import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 
 interface PenandaDataTerakhirProps {
   /** Kalimat penanda; bawaan adalah kalimat standar B-650. */
@@ -16,11 +17,14 @@ interface PenandaDataTerakhirProps {
  * yang mencolok pun tidak mengaitkan angka/kartu di bawahnya
  * sebagai data lama.
  */
-export const PenandaDataTerakhir: React.FC<PenandaDataTerakhirProps> = ({ pesan }) => (
+export const PenandaDataTerakhir: React.FC<PenandaDataTerakhirProps> = ({ pesan }) => {
+  const { t } = useBahasa();
+  return (
   <p
     role="status"
     className="mt-4 text-xs text-amber-300 border border-amber-500/30 bg-amber-500/10 rounded-lg p-3"
   >
-    {pesan ?? 'Data di bawah adalah data terakhir yang berhasil dimuat, bukan keadaan terukur saat ini.'}
+    {pesan ?? t('umum.penandaDataTerakhir')}
   </p>
-);
+  );
+};

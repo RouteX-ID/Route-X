@@ -7,6 +7,7 @@ import { formatTimeAgo } from './utils';
 import { formatAngka } from '../../lib/formatToken';
 import { keadaanMuat } from '../../lib/keadaanMuat';
 import { labelModel } from '../../lib/labelStatus';
+import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 
 export interface LiveRequestsFeedProps {
   recentRequests: RequestLog[];
@@ -27,6 +28,7 @@ export const LiveRequestsFeed: React.FC<LiveRequestsFeedProps> = ({
   memuat = false,
   gagal = false,
 }) => {
+  const { t } = useBahasa();
   const keadaan = keadaanMuat({ memuat, gagal, jumlah: recentRequests.length });
   return (
     <div className="flex flex-col justify-between h-full bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">
@@ -36,11 +38,11 @@ export const LiveRequestsFeed: React.FC<LiveRequestsFeedProps> = ({
           <div className="flex items-center gap-2">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" aria-hidden="true" />
             <h3 className="text-sm font-medium text-text-primary tracking-tight">
-              Umpan Permintaan Langsung
+              {t('dasbor.judulUmpan')}
             </h3>
           </div>
           <span className="text-[11px] font-mono text-text-muted">
-            Segarkan-otomatis (5 dtk)
+            {t('dasbor.segarkanOtomatis')}
           </span>
         </div>
 
@@ -60,24 +62,24 @@ export const LiveRequestsFeed: React.FC<LiveRequestsFeedProps> = ({
                   </div>
                 ))}
               </div>
-              <p className="pt-4 pb-2 text-center text-xs text-text-muted">Memuat permintaan terbaru…</p>
+              <p className="pt-4 pb-2 text-center text-xs text-text-muted">{t('dasbor.memuatPermintaan')}</p>
             </div>
           ) : keadaan === 'gagal' ? (
             <div className="py-10 text-center text-xs text-text-muted space-y-2">
               <Activity className="w-4 h-4 mx-auto text-text-muted" aria-hidden="true" />
-              <p>Permintaan terbaru belum dapat dimuat.</p>
+              <p>{t('dasbor.permintaanBelumDimuat')}</p>
             </div>
           ) : (
             <div className="py-10 text-center text-xs text-text-muted space-y-2">
               <Activity className="w-4 h-4 mx-auto text-text-muted" aria-hidden="true" />
-              <p>Belum ada permintaan inferensi yang tercatat.</p>
+              <p>{t('dasbor.belumAdaPermintaan')}</p>
               <Button
                 variant="secondary"
                 size="sm"
                 onClick={() => onNavigate('/cli-integrations')}
                 className="mt-2 text-xs"
               >
-                Buka Panduan Integrasi
+                {t('dasbor.bukaPanduanIntegrasi')}
               </Button>
             </div>
           )
@@ -105,8 +107,8 @@ export const LiveRequestsFeed: React.FC<LiveRequestsFeedProps> = ({
                   key={req.id || req.request_id}
                   type="button"
                   onClick={() => onNavigate('/requests')}
-                  aria-label={`Buka permintaan ${labelModel(req.requested_model || req.model_id)} di halaman Permintaan`}
-                  title="Buka halaman Permintaan"
+                  aria-label={t('dasbor.bukaPermintaanAria', { model: labelModel(req.requested_model || req.model_id) })}
+                  title={t('dasbor.bukaHalamanPermintaan')}
                   className="w-full min-h-[44px] py-2 px-1 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1 text-left text-xs hover:bg-bg-surface-2/30 transition-colors cursor-pointer group focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
                 >
                   {/* B-1894/PR-7: baris dua tingkat — panel umpan
@@ -174,13 +176,13 @@ export const LiveRequestsFeed: React.FC<LiveRequestsFeedProps> = ({
                         lagi berebut ruang dengan nama model
                         (menggantikan pembatasan >= lg B-1673). */}
                     <span className="text-text-muted tabular-nums whitespace-nowrap">
-                      {req.total_tokens != null ? `${formatAngka(req.total_tokens)} tok` : '—'}
+                      {req.total_tokens != null ? t('dasbor.tokenSingkat', { jumlah: formatAngka(req.total_tokens) }) : '—'}
                       {req.usage_source === 'lantai' && (
                         <span
                           className="ml-1.5 font-mono text-[11px] text-text-muted"
-                          title="Sebagian angka token adalah taksiran (lantai), bukan laporan upstream"
+                          title={t('dasbor.lantaiTitle')}
                         >
-                          lantai
+                          {t('dasbor.lantai')}
                         </span>
                       )}
                     </span>
@@ -203,7 +205,7 @@ export const LiveRequestsFeed: React.FC<LiveRequestsFeedProps> = ({
           onClick={() => onNavigate('/requests')}
           className="w-full py-1.5 min-h-[44px] sm:min-h-[32px] text-center text-xs text-accent-text hover:text-white font-medium rounded-md transition-colors cursor-pointer flex items-center justify-center gap-1.5"
         >
-          <span>Inspeksi Seluruh Jejak Audit Permintaan</span>
+          <span>{t('dasbor.inspeksiJejak')}</span>
           <ExternalLink className="w-3 h-3 text-text-muted" aria-hidden="true" />
         </button>
       </div>

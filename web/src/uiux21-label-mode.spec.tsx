@@ -135,11 +135,11 @@ describe('B-1084: satu mode = satu label kanonis', () => {
     const src = baca('components/dashboard/QuickStartGuide.tsx');
     expect(src).not.toContain('pilih mode Kaskade Combo');
     expect(src).not.toContain('pilih mode Failover.');
-    expect(src.match(/pilih mode Failover &amp; Kaskade Combo/g)?.length).toBe(2);
+    expect(src.match(/t\('dasbor\.panduanMenuPeruteanAkhir'\)/g)?.length).toBe(2);
   });
 
   it('penjaga: "Perutean Langsung" SystemTelemetrySection TIDAK diubah (label keadaan tunnel)', () => {
-    expect(baca('components/dashboard/SystemTelemetrySection.tsx')).toContain('Perutean Langsung');
+    expect(baca('components/dashboard/SystemTelemetrySection.tsx')).toContain("t('dasbor.peruteanLangsung')");
   });
 
   it('render: ringkasan kartu menampilkan label kanonis per mode', () => {
@@ -165,7 +165,7 @@ describe('B-1086: "Tier 2 (Flagship)" + "model flagship" menjadi "Unggulan"', ()
   it('QuickStartGuide: kedua "model flagship" hilang, "model unggulan" tampil', () => {
     const src = baca('components/dashboard/QuickStartGuide.tsx');
     expect(src).not.toContain('model flagship');
-    expect(src.match(/model unggulan/g)?.length).toBe(2);
+    expect(baca('lib/bahasa/kamus-id.ts').match(/model unggulan/g)?.length).toBe(2);
   });
 
   it('render: diagram kaskade kartu combo menampilkan target terpilih, bukan Tier statis (B-1901)', () => {

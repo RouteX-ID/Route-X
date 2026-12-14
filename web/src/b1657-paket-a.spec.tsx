@@ -113,7 +113,7 @@ describe('B-1662 — Kesehatan Sistem bersih dari teks Inggris/sejarah internal'
 
   it('judul supervisor berbahasa Indonesia penuh', () => {
     expect(sumber()).not.toContain('Background Workers');
-    expect(sumber()).toContain('Supervisor Pekerja Latar &amp; Tugas');
+    expect(sumber()).toContain("t('observabilitas.supervisorJudul')");
   });
 
   it('subjudul tanpa sejarah internal halaman lama', () => {
@@ -123,7 +123,7 @@ describe('B-1662 — Kesehatan Sistem bersih dari teks Inggris/sejarah internal'
     // di komentar kode internal bukan teks antarmuka.
     expect(sumber()).not.toContain('Checklist uji langsung');
     expect(sumber()).not.toContain('Checklist di bawah');
-    expect(sumber()).toContain('Daftar periksa uji langsung gateway dan supervisor pekerja latar.');
+    expect(sumber()).toContain("t('observabilitas.kesehatanDeskripsi')");
   });
 
   it('tombol uji latensi halaman Observabilitas bukan primary', () => {

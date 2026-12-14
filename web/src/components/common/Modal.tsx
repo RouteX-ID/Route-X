@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import FocusTrap from 'focus-trap-react';
 import { X } from 'lucide-react';
 import { buatPenandaOverlay } from '../../lib/tumpukanOverlay';
+import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 
 declare global {
   interface Window {
@@ -52,6 +53,7 @@ export const Modal: React.FC<ModalProps> = ({
   ariaDescribedBy,
   sheetOnMobile = false,
 }) => {
+  const { t } = useBahasa();
   const generatedTitleId = useId();
   const titleId = `modal-title-${generatedTitleId.replace(/:/g, '')}`;
   const subtitleId = `modal-subtitle-${generatedTitleId.replace(/:/g, '')}`;
@@ -159,7 +161,7 @@ export const Modal: React.FC<ModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              aria-label="Tutup modal"
+              aria-label={t('umum.tutupModal')}
               className="text-text-muted hover:text-white p-2 min-h-[44px] min-w-[44px] rounded-inner hover:bg-bg-surface-2/80 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer flex items-center justify-center shrink-0"
             >
               <X className="w-4 h-4" aria-hidden="true" />
