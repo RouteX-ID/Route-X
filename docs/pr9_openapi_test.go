@@ -265,9 +265,7 @@ func TestPR9OpenAPIParameterQueryHandlerAST(t *testing.T) {
 	// (1) Handler -> parameter query tervalidasi.
 	paramHandler := map[string]map[string]bool{}
 	for nama, fn := range fungsi {
-		if fn.Recv == nil {
-			continue
-		}
+		bebas := fn.Recv == nil
 		ast.Inspect(fn.Body, func(n ast.Node) bool {
 			call, ok := n.(*ast.CallExpr)
 			if !ok {
@@ -279,6 +277,10 @@ func TestPR9OpenAPIParameterQueryHandlerAST(t *testing.T) {
 			}
 			helper := ident.Name
 			if helper != "rentangAtau400" && !strings.HasSuffix(helper, "QueryAtau400") {
+				return true
+			}
+			if bebas {
+				t.Errorf("LS-04: %s (bukan method handler) memanggil %s; pemindai tidak bisa memetakannya ke rute, panggil helper langsung dari handler", nama, helper)
 				return true
 			}
 			var params []string

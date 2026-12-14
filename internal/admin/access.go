@@ -1617,11 +1617,17 @@ func (h *Handlers) deleteUser(w http.ResponseWriter, r *http.Request) {
 	// mentah (ronde 2 PR #50).
 	h.invalidateKebijakanPolimorfik(ctx)
 	// M-4: counter rate limit key turunan yang ter-cascade ikut
-	// dibersihkan (sejajar deleteAPIKey); provider BYOK yang ikut
-	// terhapus menginvalidasi harga/filter/cache respons (sejajar
-	// deleteProvider). Tanpa BYOK, ketiga cache itu tidak disentuh.
+	// dibersihkan dan pelanggan webhook diberi tahu key itu mati
+	// (sejajar deleteAPIKey; reason membedakannya); provider BYOK
+	// yang ikut terhapus menginvalidasi harga/filter/cache respons
+	// (sejajar deleteProvider). Tanpa BYOK, ketiga cache itu tidak
+	// disentuh.
 	for _, keyID := range keyTurunan {
 		h.bersihkanCounterRateLimitKey(ctx, keyID)
+		h.pancarkanEvent(ctx, "api_key.revoked", map[string]any{
+			"api_key_id": keyID,
+			"reason":     "pemilik dihapus",
+		})
 	}
 	if punyaBYOK {
 		if h.priceCache != nil {
@@ -1655,11 +1661,6 @@ func (h *Handlers) forceResetPassword(w http.ResponseWriter, r *http.Request) {
 	var revoked int
 	var errRevoke error
 	err := repo.InTx(ctx, h.pool, func(q repo.Querier) error {
-		// Defensif (M-3): nilai awal closure ditegaskan di sini agar
-		// errRevoke/revoked tidak pernah membawa sisa keadaan dari
-		// luar transaksi ini.
-		errRevoke = nil
-		revoked = 0
 		if err := h.usersRepo.WithQuerier(q).ChangePassword(ctx, id, security.Secret(req.TempPassword), true); err != nil {
 			return err
 		}

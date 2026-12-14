@@ -11,7 +11,6 @@ import (
 	"io"
 	"log/slog"
 	"mime/multipart"
-	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -737,13 +736,17 @@ func (h *Handlers) poolDatabaseLain(ctx context.Context, database string, maksKo
 //
 // Yang jujur bisa dibedakan:
 //   - ErrChecksumMismatch / ErrSkemaTidakLengkap: isi dump.
-//   - *pgconn.PgError kelas SQLSTATE selain infrastruktur: SQL
-//     migrasi/ledger menabrak bentuk atau data dump (mis. 42703
-//     kolom ledger hilang, 23514 data lama melanggar CHECK baru).
-//   - Kelas 08 (koneksi), 53 (sumber daya), 57 (intervensi
-//     operator), 58 (sistem), XX (internal PG): infrastruktur.
-//   - ErrUnavailable/ErrClosed, *pgconn.ConnectError, net.Error,
-//     konteks batal/tenggat, ErrInvalidMigration (bug biner):
+//   - *pgconn.PgError hanya kelas yang terbukti berasal dari
+//     bentuk/data dump: 22 (data), 23 (integritas, mis. 23514
+//     data lama melanggar CHECK baru), P0 (raise dari dump),
+//     dan 42 (bentuk skema, mis. 42703 kolom ledger hilang)
+//     kecuali 42501 (hak akses = infrastruktur).
+//   - Kelas lain (08 koneksi, 40 deadlock, 53 sumber daya,
+//     55 kunci, 57 intervensi operator, 58 sistem, XX internal
+//     PG, 0A/25/54, ...): tidak terbukti dari dump, tetap 500.
+//   - ErrUnavailable/ErrClosed, konteks batal/tenggat,
+//     ErrInvalidMigration (bug biner), dan galat non-PgError
+//     (termasuk *pgconn.ConnectError/net.Error):
 //     infrastruktur/biner, bukan berkas klien.
 //   - Sisanya (mis. versi PostgreSQL terlalu lama, parse versi):
 //     tidak terbukti berasal dari dump, jadi tetap 500 —
@@ -761,26 +764,19 @@ func galatMigrateDumpTidakKompatibel(err error) bool {
 		return false
 	}
 	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) {
-		if len(pgErr.Code) < 2 {
-			return false
-		}
-		switch pgErr.Code[:2] {
-		case "08", "53", "57", "58", "XX":
-			return false
-		default:
-			return true
-		}
-	}
-	var connErr *pgconn.ConnectError
-	if errors.As(err, &connErr) {
+	if !errors.As(err, &pgErr) || len(pgErr.Code) < 2 {
 		return false
 	}
-	var netErr net.Error
-	if errors.As(err, &netErr) {
+	// Hanya kelas yang terbukti berasal dari bentuk/data dump; kelas
+	// lain (40, 55, 54, 0A, 25, ...) tidak terbukti -> tetap 500.
+	switch pgErr.Code[:2] {
+	case "22", "23", "P0":
+		return true
+	case "42":
+		return pgErr.Code != "42501" // hak akses = infrastruktur
+	default:
 		return false
 	}
-	return false
 }
 
 // jalankanRestore mengeksekusi langkah 3–5 desain restore (skratch →
