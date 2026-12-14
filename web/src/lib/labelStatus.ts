@@ -93,14 +93,19 @@ const PETA_STATUS_BIAYA: PetaLabel = {
 
 function petakan(peta: PetaLabel, status: string | null | undefined): string {
   if (status == null || status === '') return '';
-  return peta[status] ?? status;
+  return Object.prototype.hasOwnProperty.call(peta, status) ? peta[status] : status;
+}
+
+// PR-I2 (tinjauan Blacksmith ronde 1): satu helper kunci kamus;
+// hasOwnProperty menjaga nilai seperti "constructor" tampil mentah.
+function petakanKunci(peta: Record<string, KunciBahasa>, nilai: string | null | undefined): string {
+  if (nilai == null || nilai === '') return '';
+  return Object.prototype.hasOwnProperty.call(peta, nilai) ? t(peta[nilai]) : nilai;
 }
 
 /** Label kesehatan provider/egress (enum: healthy/degraded/unhealthy/disabled/active/offline/unknown). */
 export function labelKesehatan(status: string | null | undefined): string {
-  if (status == null || status === '') return '';
-  const kunci = PETA_KESEHATAN[status];
-  return kunci ? t(kunci) : status;
+  return petakanKunci(PETA_KESEHATAN, status);
 }
 
 /** Label status pengguna (enum: active/disabled/locked). */
@@ -125,9 +130,7 @@ export function labelStatusBiaya(status: string | null | undefined): string {
 
 /** Label status pekerjaan latar (enum backend: ok/running/failed/idle). */
 export function labelStatusPekerjaan(status: string | null | undefined): string {
-  if (status == null || status === '') return '';
-  const kunci = PETA_STATUS_PEKERJAAN[status];
-  return kunci ? t(kunci) : status;
+  return petakanKunci(PETA_STATUS_PEKERJAAN, status);
 }
 
 /** Label aksi anggaran (enum: block/warn). */
@@ -266,9 +269,7 @@ const PETA_SUMBER_DAYA_AUDIT: PetaLabel = {
 
 /** Label tampil nama pekerjaan latar (Q-07; nama tak dikenal tampil mentah). */
 export function labelNamaPekerjaan(nama: string | null | undefined): string {
-  if (nama == null || nama === '') return '';
-  const kunci = PETA_NAMA_PEKERJAAN[nama];
-  return kunci ? t(kunci) : nama;
+  return petakanKunci(PETA_NAMA_PEKERJAAN, nama);
 }
 
 /** Label tampil aksi Log Audit (Q-10; aksi tak dikenal tampil mentah). */

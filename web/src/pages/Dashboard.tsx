@@ -25,14 +25,17 @@ import {
   type PrefQuickStart,
 } from '../components/dashboard/quickstartPrefs';
 import { ChevronDown, Cpu } from 'lucide-react';
-import { localeAktif, type NilaiInterpolasi } from '../lib/bahasa/inti';
+import { localeAktif } from '../lib/bahasa/inti';
 import { useBahasa } from '../lib/bahasa/BahasaProvider';
 import type { KunciBahasa } from '../lib/bahasa/kamus-id';
 
 // PR-I2: pesan banner disimpan sebagai kunci+nilai agar saklar
 // bahasa mengubah banner yang sudah tampil; pesan backend mentah
 // tetap string apa adanya (di luar kamus web, keputusan Arpay).
-type PesanTerjemah = { kunci: KunciBahasa; nilai?: NilaiInterpolasi };
+// PR-I2 (tinjauan Blacksmith ronde 1): sumber disimpan sebagai kunci
+// agar nama sumber ikut berganti saat saklar bahasa, bukan hanya
+// kalimat bingkainya.
+type PesanTerjemah = { kunci: KunciBahasa; sumber: KunciBahasa[]; pemisah: KunciBahasa | null };
 
 const TrafficChart = React.lazy(() =>
   import('../components/dashboard/TrafficChart').then((m) => ({ default: m.TrafficChart }))
@@ -259,7 +262,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
             .every((r) => r.reason instanceof ApiError && r.reason.status === 403);
           setPollError({
             kunci: semuaIzin ? 'dasbor.gagalIzinSebagian' : 'dasbor.upstreamTidakMerespons',
-            nilai: { sumber: failedEndpoints.map((k) => t(k)).join(', ') },
+            sumber: failedEndpoints,
+            pemisah: null,
           });
         } else {
           setPollError(null);
@@ -335,7 +339,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
           .every((r) => r.reason instanceof ApiError && r.reason.status === 403);
         setLiveError({
           kunci: semuaIzin ? 'dasbor.gagalIzinLive' : 'dasbor.tidakMerespons',
-          nilai: { sumber: gagalLive.map((k) => t(k)).join(t('umum.penghubungDan')) },
+          sumber: gagalLive,
+          pemisah: 'umum.penghubungDan',
         });
       } else {
         setLiveError(null);
@@ -440,7 +445,11 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
       {[pollError, liveError]
         .filter((pesan): pesan is string | PesanTerjemah => Boolean(pesan))
         .map((pesan) =>
-          typeof pesan === 'string' ? pesan : t(pesan.kunci, pesan.nilai),
+          typeof pesan === 'string'
+            ? pesan
+            : t(pesan.kunci, {
+                sumber: pesan.sumber.map((k) => t(k)).join(pesan.pemisah ? t(pesan.pemisah) : ', '),
+              }),
         )
         // Putaran Bersih UI/UX (sasaran B-1540): pesan pollError/
         // liveError sudah berakhiran "." dari produsennya, dan

@@ -82,7 +82,7 @@ export const SystemHealthSection: React.FC<SystemHealthSectionProps> = ({ onNavi
 
   // Live Gateway Diagnostic Test State
   const [isTestingLive, setIsTestingLive] = useState(false);
-  const [lastLiveTestAt, setLastLiveTestAt] = useState<string | null>(null);
+  const [lastLiveTestAt, setLastLiveTestAt] = useState<number | null>(null);
   const [liveTestDurationMs, setLiveTestDurationMs] = useState<number | null>(null);
   // B-637: pesan galat uji langsung TERAKHIR yang gagal — penanda basi
   // persisten. Tanpa ini kegagalan diagnostics pada uji ulang hanya
@@ -174,7 +174,7 @@ export const SystemHealthSection: React.FC<SystemHealthSectionProps> = ({ onNavi
       const end = performance.now();
       const duration = Math.round(end - start);
       setLiveTestDurationMs(duration);
-      setLastLiveTestAt(formatWaktu(new Date()));
+      setLastLiveTestAt(Date.now());
       // B-637: uji yang selesai (walau sebagian sumber unknown)
       // menghapus penanda gagal uji sebelumnya.
       setLiveTestGagal(null);
@@ -482,7 +482,7 @@ export const SystemHealthSection: React.FC<SystemHealthSectionProps> = ({ onNavi
             ) : (
               lastLiveTestAt && (
                 <span className="text-[11px] text-text-muted font-mono hidden sm:inline">
-                  {t('observabilitas.ujiTerakhir', { waktu: lastLiveTestAt, durasi: liveTestDurationMs ?? 0 })}
+                  {t('observabilitas.ujiTerakhir', { waktu: formatWaktu(new Date(lastLiveTestAt)), durasi: liveTestDurationMs ?? 0 })}
                 </span>
               )
             )}
