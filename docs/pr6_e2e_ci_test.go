@@ -37,8 +37,15 @@ func TestPR6E2ECIB1889B1890B1900(t *testing.T) {
 	if !strings.Contains(ciCompose, "playwright:v"+m[1]+"-noble") {
 		t.Errorf("image Playwright ci-compose tidak selaras @playwright/test %s", m[1])
 	}
-	if e2e := baca(".github/ci/e2e.sh"); !strings.Contains(e2e, "playwright:v"+m[1]+"-noble") {
+	e2e := baca(".github/ci/e2e.sh")
+	if !strings.Contains(e2e, "playwright:v"+m[1]+"-noble") {
 		t.Errorf("komentar image Playwright e2e.sh tidak selaras %s", m[1])
+	}
+	// Image Playwright v1.66.0-noble tidak lagi membawa python3,
+	// padahal e2e.sh memakainya untuk echo upstream/probe/seed:
+	// skrip wajib memasangnya bila absen sebelum layanan dimulai.
+	if !strings.Contains(e2e, "apt-get install -y --no-install-recommends python3") {
+		t.Error("e2e.sh tanpa pemasangan python3 untuk image Playwright tanpa python3")
 	}
 
 	// Semua actions dipin SHA 40 heksadesimal (bukan tag bergerak).
