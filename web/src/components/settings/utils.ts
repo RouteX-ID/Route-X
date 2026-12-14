@@ -4,6 +4,7 @@
 import { bahasaAktif, t, type NilaiInterpolasi } from '../../lib/bahasa/inti';
 import type { KunciBahasa } from '../../lib/bahasa/kamus-id';
 import type { IsiUmpanBalik, TeksBerkunci } from './types';
+import { ApiError } from '../../api/client';
 
 /**
  * Format runtime setting value (unknown) ke string representasi tampilan
@@ -65,6 +66,12 @@ export function isReservedSetting(key: string): boolean {
  * Type guard aman untuk mengekstrak pesan error dari objek unknown
  */
 export function getErrorMessage(err: unknown, fallback = t('umum.kesalahanSistem')): string {
+  // Galat buatan frontend membawa kunci kamus: render dalam bahasa
+  // aktif saat tampil, bukan pesan beku saat dilempar (Blacksmith
+  // ronde 2 PR #170 temuan 1; pola utils/error.ts).
+  if (err instanceof ApiError && err.kunciPesan) {
+    return t(err.kunciPesan, err.nilaiPesan);
+  }
   if (err instanceof Error) {
     return err.message;
   }
@@ -78,6 +85,21 @@ export function getErrorMessage(err: unknown, fallback = t('umum.kesalahanSistem
     }
   }
   return fallback;
+}
+
+/**
+ * Konversi galat untuk umpan balik MENETAP (Blacksmith ronde 2
+ * PR #170 temuan 1): galat frontend berkunci dipertahankan sebagai
+ * { kunci, nilai } agar ikut saklar bahasa — termasuk nilai
+ * interpolasinya (mis. durasi timeout) — sedangkan pesan backend
+ * mentah tetap string apa adanya ('' bila tak ada pesan, pemanggil
+ * memasang kunci cadangannya sendiri).
+ */
+export function nilaiPesanGalat(err: unknown): string | TeksBerkunci {
+  if (err instanceof ApiError && err.kunciPesan) {
+    return { kunci: err.kunciPesan, nilai: err.nilaiPesan };
+  }
+  return getErrorMessage(err, '');
 }
 
 /**

@@ -11,6 +11,7 @@ import { useToast } from '../../context/ToastContext';
 import { usePenjagaPerubahan } from '../../lib/usePenjagaPerubahan';
 import { useDaftarkanPemeriksaKotor } from '../../lib/useDaftarkanPemeriksaKotor';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
+import type { KunciBahasa } from '../../lib/bahasa/kamus-id';
 
 const INITIAL_LIMIT_STATE: RateLimitFormData = {
   scope: 'api_key',
@@ -38,8 +39,11 @@ export const CreateRateLimitDrawer: React.FC<CreateRateLimitDrawerProps> = ({
   // B-948: galat validasi induk (deskriptor onSubmit) ditampilkan
   // inline — pesan lintas-field batas menempel ke grup RPM/TPM/RPS
   // (pola pasangan B-812), target lewat prop error Select / GalatField.
-  const [galatBatas, setGalatBatas] = useState<string | null>(null);
-  const [galatTarget, setGalatTarget] = useState<string | null>(null);
+  // Galat validasi disimpan sebagai kunci kamus dan diterjemahkan
+  // saat render agar ikut saklar bahasa (Blacksmith ronde 2 PR #170
+  // temuan 2).
+  const [galatBatas, setGalatBatas] = useState<KunciBahasa | null>(null);
+  const [galatTarget, setGalatTarget] = useState<KunciBahasa | null>(null);
   // B-1846 + FE-21: kolom angka tak sah yang sedang tampil — RPM/
   // TPM/RPS kini lewat InputBilangan yang memegang teks mentah lokal
   // (kolom boleh dikosongkan saat mengetik; dulu parseInt(...) || 0
@@ -116,8 +120,8 @@ export const CreateRateLimitDrawer: React.FC<CreateRateLimitDrawerProps> = ({
     try {
       const galat = await onSubmit(formData);
       if (galat) {
-        if (galat.field === 'batas') setGalatBatas(galat.pesan);
-        else setGalatTarget(galat.pesan);
+        if (galat.field === 'batas') setGalatBatas(galat.kunci);
+        else setGalatTarget(galat.kunci);
       }
     } finally {
       setMengirim(false);
@@ -254,7 +258,7 @@ export const CreateRateLimitDrawer: React.FC<CreateRateLimitDrawerProps> = ({
                 id="rate-limit-target-kunci-pilih"
                 label={t('anggaran.targetKunciLabel')}
                 required
-                error={galatTarget ?? undefined}
+                error={galatTarget ? t(galatTarget) : undefined}
                 value={formData.scope_id}
                 onChange={(val) => setFormData({ ...formData, scope_id: val })}
                 options={[
@@ -283,7 +287,7 @@ export const CreateRateLimitDrawer: React.FC<CreateRateLimitDrawerProps> = ({
               />
               {galatTarget && (
                 <GalatField id="rate-limit-target-galat" className="text-[11px] text-status-error mt-1">
-                  {galatTarget}
+                  {t(galatTarget)}
                 </GalatField>
               )}
               </>
@@ -310,7 +314,7 @@ export const CreateRateLimitDrawer: React.FC<CreateRateLimitDrawerProps> = ({
             />
             {galatTarget && (
               <GalatField id="rate-limit-target-galat" className="text-[11px] text-status-error mt-1">
-                {galatTarget}
+                {t(galatTarget)}
               </GalatField>
             )}
           </div>
@@ -391,7 +395,7 @@ export const CreateRateLimitDrawer: React.FC<CreateRateLimitDrawerProps> = ({
             ketiga field merujuknya (pola pasangan B-812). */}
         {galatBatas && (
           <GalatField id="rate-limit-batas-galat" className="text-[11px] text-status-error">
-            {galatBatas}
+            {t(galatBatas)}
           </GalatField>
         )}
       </form>

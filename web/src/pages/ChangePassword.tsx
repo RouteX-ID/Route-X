@@ -7,6 +7,7 @@ import { RouteXLogo } from '../components/common/RouteXLogo';
 import { AlertCircle, CheckCircle2, Circle, Eye, EyeOff } from 'lucide-react';
 import { useBahasa } from '../lib/bahasa/BahasaProvider';
 import type { KunciBahasa } from '../lib/bahasa/kamus-id';
+import { getErrorMessage } from '../utils/error';
 
 // Resep visual yang sama persis dengan Login (audit W4 A10): kedua layar
 // adalah pasangan satu alur pra-konsol dan harus terasa satu produk.
@@ -35,7 +36,7 @@ export const ChangePassword: React.FC = () => {
   const [showCurrentPassword, setShowCurrentPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [error, setError] = useState<{ kunci: KunciBahasa } | { mentah: string } | null>(null);
+  const [error, setError] = useState<{ kunci: KunciBahasa } | { galat: unknown } | null>(null);
   // B-812: field sasaran galat validasi klien saat ini — 'baru' untuk
   // kebijakan sandi, 'konfirmasi' untuk ketidakcocokan konfirmasi, null
   // untuk galat API/formulir umum (banner role="alert" saja, tanpa
@@ -173,10 +174,11 @@ export const ChangePassword: React.FC = () => {
         // galatnya ke field saat-ini agar terasosiasi.
         setTargetGalat('saat-ini');
       }
-      if (err instanceof ApiError) {
-        setError({ mentah: err.message });
-      } else if (err instanceof Error) {
-        setError({ mentah: err.message });
+      // Galat disimpan apa adanya dan dirender saat tampil
+      // (getErrorMessage): galat frontend berkunci ikut saklar
+      // bahasa, pesan backend tetap mentah.
+      if (err instanceof Error) {
+        setError({ galat: err });
       } else {
         setError({ kunci: 'kataSandi.gagalMemperbarui' });
       }
@@ -225,7 +227,7 @@ export const ChangePassword: React.FC = () => {
               className="mb-5 p-3 rounded-xl bg-status-error/10 border border-status-error/25 flex items-start gap-2.5 text-status-error text-xs shadow-sm"
             >
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-              <span className="leading-relaxed">{'kunci' in error ? t(error.kunci) : error.mentah}</span>
+              <span className="leading-relaxed">{'kunci' in error ? t(error.kunci) : getErrorMessage(error.galat)}</span>
             </div>
           )}
 

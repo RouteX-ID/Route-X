@@ -27,9 +27,11 @@ import {
   formatSettingValue,
   isReservedSetting,
   getErrorMessage,
+  nilaiPesanGalat,
   modeSSLFormDariDTO,
 } from '../components/settings';
 import { useBahasa } from '../lib/bahasa/BahasaProvider';
+import type { KunciBahasa } from '../lib/bahasa/kamus-id';
 
 export const Settings: React.FC = () => {
   const { toast, confirmModal } = useToast();
@@ -91,11 +93,11 @@ export const Settings: React.FC = () => {
   // B-947: galat validasi CreateSettingModal terhubung ke field
   // pemiliknya di dalam modal (GalatField pola B-812) — validasi tetap
   // di handler induk ini; toast dipertahankan (pola B-926).
-  const [galatSetting, setGalatSetting] = useState<{ field: 'key' | 'value'; pesan: string } | null>(null);
+  const [galatSetting, setGalatSetting] = useState<{ field: 'key' | 'value'; kunci: KunciBahasa } | null>(null);
   // B-1052 (Putaran #19): galat validasi nilai kosong pada jalur EDIT
   // parameter runtime — tampil inline terasosiasi ke textarea baris
   // pemiliknya di AdvancedSettingsTab (pola GalatField B-812).
-  const [galatNilaiSetting, setGalatNilaiSetting] = useState<{ key: string; pesan: string } | null>(null);
+  const [galatNilaiSetting, setGalatNilaiSetting] = useState<{ key: string; kunci: KunciBahasa } | null>(null);
   const [isCreatingSetting, setIsCreatingSetting] = useState(false);
 
   // Domain & HTTPS state
@@ -285,10 +287,11 @@ export const Settings: React.FC = () => {
       // Backup), bukan hanya toast yang lenyap. Disimpan berkunci
       // (Blacksmith ronde 1 PR #170 temuan 4); pesan backend mentah
       // tetap apa adanya sebagai nilai.
+      const pesan = nilaiPesanGalat(err);
       setBackupFeedback({
         type: 'error',
         kunci: 'pengaturan.gagalPulihkan',
-        nilai: { pesan: msg || { kunci: 'umum.kesalahanSistem' } },
+        nilai: { pesan: pesan || { kunci: 'umum.kesalahanSistem' } },
       });
     } finally {
       setIsRestoring(false);
@@ -355,10 +358,11 @@ export const Settings: React.FC = () => {
     } catch (err: unknown) {
       const msg = getErrorMessage(err, '');
       toast.error(t('pengaturan.gagalReset', { pesan: msg || t('umum.kesalahanSistem') }));
+      const pesan = nilaiPesanGalat(err);
       setBackupFeedback({
         type: 'error',
         kunci: 'pengaturan.gagalReset',
-        nilai: { pesan: msg || { kunci: 'umum.kesalahanSistem' } },
+        nilai: { pesan: pesan || { kunci: 'umum.kesalahanSistem' } },
       });
       // Modal ditutup saat gagal: pesan galat menetap dirender di tab
       // di belakang scrim modal — membiarkan modal terbuka akan
@@ -440,7 +444,7 @@ export const Settings: React.FC = () => {
     // '' ke API secara diam-diam.
     if (!(editValues[key] ?? '').trim()) {
       const pesan = t('pengaturan.nilaiKosongEdit');
-      setGalatNilaiSetting({ key, pesan });
+      setGalatNilaiSetting({ key, kunci: 'pengaturan.nilaiKosongEdit' });
       toast.error(pesan, t('pengaturan.dataParameterTidakLengkap'));
       return;
     }
@@ -515,14 +519,14 @@ export const Settings: React.FC = () => {
     if (isCreatingSetting) return;
     const key = newSetting.key.trim();
     if (!key) {
-      setGalatSetting({ field: 'key', pesan: t('pengaturan.kunciKosong') });
+      setGalatSetting({ field: 'key', kunci: 'pengaturan.kunciKosong' });
       toast.error(t('pengaturan.kunciKosong'), t('pengaturan.dataParameterTidakLengkap'));
       return;
     }
     if (isReservedSetting(key)) {
       setGalatSetting({
         field: 'key',
-        pesan: t('pengaturan.kunciDicadangkan'),
+        kunci: 'pengaturan.kunciDicadangkan',
       });
       toast.error(t('pengaturan.kunciDicadangkan'), t('pengaturan.parameterDicadangkan'));
       return;
@@ -532,7 +536,7 @@ export const Settings: React.FC = () => {
     if (!newSetting.value.trim()) {
       setGalatSetting({
         field: 'value',
-        pesan: t('pengaturan.nilaiKosongBuat'),
+        kunci: 'pengaturan.nilaiKosongBuat',
       });
       toast.error(t('pengaturan.nilaiKosongBuat'), t('pengaturan.dataParameterTidakLengkap'));
       return;
@@ -606,12 +610,14 @@ export const Settings: React.FC = () => {
         mentahBahasaId: res.message || undefined,
       });
     } catch (err: unknown) {
-      const mentah = getErrorMessage(err, '');
-      setDomainFeedback(
-        mentah
-          ? { type: 'error', message: mentah }
-          : { type: 'error', kunci: 'pengaturan.gagalKonfigurasiDomain' },
-      );
+      const pesan = nilaiPesanGalat(err);
+      if (typeof pesan !== 'string') {
+        setDomainFeedback({ type: 'error', ...pesan });
+      } else if (pesan) {
+        setDomainFeedback({ type: 'error', message: pesan });
+      } else {
+        setDomainFeedback({ type: 'error', kunci: 'pengaturan.gagalKonfigurasiDomain' });
+      }
     } finally {
       setIsDomainSaving(false);
     }
@@ -649,11 +655,11 @@ export const Settings: React.FC = () => {
       setDomainFeedback({ type: 'info', kunci: 'pengaturan.domainDilepasPesan' });
       void loadDomainConfig();
     } catch (err: unknown) {
-      const mentah = getErrorMessage(err, '');
+      const pesan = nilaiPesanGalat(err);
       setDomainFeedback({
         type: 'error',
         kunci: 'pengaturan.gagalHapusDomain',
-        nilai: { pesan: mentah || { kunci: 'umum.kesalahanSistem' } },
+        nilai: { pesan: pesan || { kunci: 'umum.kesalahanSistem' } },
       });
     } finally {
       deletingDomainRef.current = false;
@@ -813,7 +819,12 @@ export const Settings: React.FC = () => {
           dimuatPada={settingsDimuatPada}
           savingKey={savingKey}
           deletingKey={deletingSettingKey}
-          galatNilaiSetting={galatNilaiSetting}
+          galatNilaiSetting={
+            galatNilaiSetting && {
+              key: galatNilaiSetting.key,
+              pesan: t(galatNilaiSetting.kunci),
+            }
+          }
           onRefresh={() => void loadSettings()}
           onOpenCreateModal={() => setIsCreateSettingOpen(true)}
           onEditChange={(key, val) => {
@@ -842,8 +853,8 @@ export const Settings: React.FC = () => {
         isOpen={isCreateSettingOpen}
         isCreating={isCreatingSetting}
         newSetting={newSetting}
-        galatKunci={galatSetting?.field === 'key' ? galatSetting.pesan : undefined}
-        galatNilai={galatSetting?.field === 'value' ? galatSetting.pesan : undefined}
+        galatKunci={galatSetting?.field === 'key' ? t(galatSetting.kunci) : undefined}
+        galatNilai={galatSetting?.field === 'value' ? t(galatSetting.kunci) : undefined}
         onClose={() => { setIsCreateSettingOpen(false); setGalatSetting(null); }}
         onChange={(field, value) => {
           setNewSetting((prev) => ({ ...prev, [field]: value }));

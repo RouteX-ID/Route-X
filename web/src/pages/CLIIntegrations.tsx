@@ -23,6 +23,7 @@ import { CLIExportModal } from '../components/cli/CLIExportModal';
 import { useBahasa } from '../lib/bahasa/BahasaProvider';
 import type { KunciBahasa } from '../lib/bahasa/kamus-id';
 import type { NilaiInterpolasi } from '../lib/bahasa/inti';
+import { getErrorMessage } from '../utils/error';
 
 const CATEGORIES = [
   'all',
@@ -44,9 +45,10 @@ export const CLIIntegrations: React.FC = () => {
   const [registeredKeys, setRegisteredKeys] = useState<APIKey[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  // Galat muat disimpan sebagai kunci (pesan frontend) atau mentah
-  // (pesan backend apa adanya) agar mengikuti saklar bahasa.
-  const [loadError, setLoadError] = useState<{ kunci: KunciBahasa } | { mentah: string } | null>(null);
+  // Galat muat disimpan sebagai kunci (pesan frontend) atau galat
+  // aslinya (dirender getErrorMessage saat tampil: kunci frontend
+  // ikut saklar bahasa, pesan backend tetap apa adanya).
+  const [loadError, setLoadError] = useState<{ kunci: KunciBahasa } | { galat: unknown } | null>(null);
   // Sumber data pilihan (model/aturan/kunci) yang terpotong saat dimuat
   // (sisa V-FF-28): pilihan konfigurasi yang tidak terbaca utuh wajib
   // menampilkan peringatan, bukan tampil seolah lengkap.
@@ -286,13 +288,13 @@ export const CLIIntegrations: React.FC = () => {
       } else {
         if (cliRes.status === 'rejected') {
           const err = cliRes.reason;
-          setLoadError({ mentah: err instanceof Error ? err.message : String(err) });
+          setLoadError({ galat: err });
         } else {
           setLoadError({ kunci: 'cli.gagalMemuatStatusCli' });
         }
       }
     } catch (err: unknown) {
-      setLoadError({ mentah: err instanceof Error ? err.message : String(err) });
+      setLoadError({ galat: err });
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -719,14 +721,14 @@ export const CLIIntegrations: React.FC = () => {
           <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" aria-hidden="true" />
           <span>
             {t('cli.pindaiUlangGagal', {
-              pesan: 'kunci' in loadError ? t(loadError.kunci) : loadError.mentah,
+              pesan: 'kunci' in loadError ? t(loadError.kunci) : getErrorMessage(loadError.galat),
             })}
           </span>
         </div>
       )}
       {loadError && data && <PenandaDataTerakhir />}
       {loadError && !data && (
-        <QueryError message={'kunci' in loadError ? t(loadError.kunci) : loadError.mentah} onRetry={() => void loadData()} />
+        <QueryError message={'kunci' in loadError ? t(loadError.kunci) : getErrorMessage(loadError.galat)} onRetry={() => void loadData()} />
       )}
       <PageHeader
         description={t('cli.deskripsiHalaman')}

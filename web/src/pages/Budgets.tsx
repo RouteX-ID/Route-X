@@ -285,7 +285,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
     // di lapis mana pun, jadi anggaran bernama kosong lolos ke API.
     if (!formData.name.trim()) {
       toast.error(t('anggaran.namaWajib'), t('anggaran.dataTidakLengkap'));
-      return { field: 'nama' as const, pesan: t('anggaran.namaWajib') };
+      return { field: 'nama' as const, kunci: 'anggaran.namaWajib' as const };
     }
     // B-948: pesan validasi yang sama kini juga dikembalikan sebagai
     // deskriptor agar drawer menampilkannya inline terasosiasi ke
@@ -302,20 +302,21 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
     // Budgets '100.00'), kecuali koma dinormalisasi ke titik.
     const hasilBatas = parseJumlahUsd(formData.max_spend_usd);
     if (!hasilBatas.ok) {
-      const pesan = hasilBatas.kunci === 'umum.formatJumlahTidakValid'
-        ? hasilBatas.pesan
-        : t('anggaran.batasWajibPositif');
-      toast.error(pesan, t('anggaran.dataTidakLengkap'));
-      return { field: 'batas' as const, pesan };
+      const kunci: KunciBahasa = hasilBatas.kunci === 'umum.formatJumlahTidakValid'
+        ? hasilBatas.kunci
+        : 'anggaran.batasWajibPositif';
+      toast.error(t(kunci), t('anggaran.dataTidakLengkap'));
+      return { field: 'batas' as const, kunci };
     }
     if (!Number.isInteger(formData.alert_threshold) || formData.alert_threshold < 1 || formData.alert_threshold > 100) {
       toast.error(t('anggaran.ambangWajib'), t('anggaran.dataTidakLengkap'));
-      return { field: 'ambang' as const, pesan: t('anggaran.ambangWajib') };
+      return { field: 'ambang' as const, kunci: 'anggaran.ambangWajib' as const };
     }
     if (formData.scope !== 'global' && !formData.scope_id.trim()) {
-      const pesan = t(formData.scope === 'api_key' ? 'anggaran.pilihTargetKunci' : 'anggaran.pilihTargetModel');
-      toast.error(pesan, t('anggaran.dataTidakLengkap'));
-      return { field: 'target' as const, pesan };
+      const kunci: KunciBahasa =
+        formData.scope === 'api_key' ? 'anggaran.pilihTargetKunci' : 'anggaran.pilihTargetModel';
+      toast.error(t(kunci), t('anggaran.dataTidakLengkap'));
+      return { field: 'target' as const, kunci };
     }
     try {
       await api.budgets.create({
@@ -345,16 +346,16 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
     const rps = num(formData.requests_per_second);
     if (rpm < 0 || tpm < 0 || rps < 0) {
       toast.error(t('anggaran.batasNegatif'), t('anggaran.dataBatasTidakLengkap'));
-      return { field: 'batas' as const, pesan: t('anggaran.batasNegatif') };
+      return { field: 'batas' as const, kunci: 'anggaran.batasNegatif' as const };
     }
     if (rpm === 0 && tpm === 0 && rps === 0) {
       toast.error(t('anggaran.isiMinimalSatuBatas'), t('anggaran.dataBatasTidakLengkap'));
-      return { field: 'batas' as const, pesan: t('anggaran.isiMinimalSatuBatas') };
+      return { field: 'batas' as const, kunci: 'anggaran.isiMinimalSatuBatas' as const };
     }
     const finalScopeId = formData.scope === 'global' ? 'global' : formData.scope_id.trim();
     if (!finalScopeId) {
       toast.error(t('anggaran.pilihTargetCakupan'), t('anggaran.dataBatasTidakLengkap'));
-      return { field: 'target' as const, pesan: t('anggaran.pilihTargetCakupan') };
+      return { field: 'target' as const, kunci: 'anggaran.pilihTargetCakupan' as const };
     }
     try {
       await api.rateLimits.create({

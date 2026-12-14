@@ -11,6 +11,7 @@ import { useToast } from '../../context/ToastContext';
 import { usePenjagaPerubahan } from '../../lib/usePenjagaPerubahan';
 import { useDaftarkanPemeriksaKotor } from '../../lib/useDaftarkanPemeriksaKotor';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
+import type { KunciBahasa } from '../../lib/bahasa/kamus-id';
 
 const INITIAL_FORM_STATE: BudgetFormData = {
   name: '',
@@ -45,10 +46,13 @@ export const CreateBudgetDrawer: React.FC<CreateBudgetDrawerProps> = ({
   // B-1042 (Putaran #19): nama anggaran — field wajib pertama form —
   // kini divalidasi di klien dan galatnya tampil inline terasosiasi
   // (pola GalatField B-812, sejajar galat batas/ambang/target B-948).
-  const [galatNama, setGalatNama] = useState<string | null>(null);
-  const [galatBatas, setGalatBatas] = useState<string | null>(null);
-  const [galatAmbang, setGalatAmbang] = useState<string | null>(null);
-  const [galatTarget, setGalatTarget] = useState<string | null>(null);
+  // Galat validasi disimpan sebagai kunci kamus dan diterjemahkan
+  // saat render agar ikut saklar bahasa (Blacksmith ronde 2 PR #170
+  // temuan 2).
+  const [galatNama, setGalatNama] = useState<KunciBahasa | null>(null);
+  const [galatBatas, setGalatBatas] = useState<KunciBahasa | null>(null);
+  const [galatAmbang, setGalatAmbang] = useState<KunciBahasa | null>(null);
+  const [galatTarget, setGalatTarget] = useState<KunciBahasa | null>(null);
   // FE-25 + FE-21: kolom angka tak sah yang sedang tampil — ambang
   // kini lewat InputBilangan yang memegang teks mentah lokal (kolom
   // boleh dikosongkan saat mengetik; dulu parseInt NaN langsung
@@ -128,7 +132,7 @@ export const CreateBudgetDrawer: React.FC<CreateBudgetDrawerProps> = ({
     setGalatAmbang(null);
     setGalatTarget(null);
     if (!formData.name.trim()) {
-      setGalatNama(t('anggaran.namaWajib'));
+      setGalatNama('anggaran.namaWajib');
       return;
     }
     // FE-25: tahan submit selama kolom angka tak sah (pola FE-21).
@@ -143,10 +147,10 @@ export const CreateBudgetDrawer: React.FC<CreateBudgetDrawerProps> = ({
     try {
       const galat = await onSubmit(formData);
       if (galat) {
-        if (galat.field === 'nama') setGalatNama(galat.pesan);
-        else if (galat.field === 'batas') setGalatBatas(galat.pesan);
-        else if (galat.field === 'ambang') setGalatAmbang(galat.pesan);
-        else setGalatTarget(galat.pesan);
+        if (galat.field === 'nama') setGalatNama(galat.kunci);
+        else if (galat.field === 'batas') setGalatBatas(galat.kunci);
+        else if (galat.field === 'ambang') setGalatAmbang(galat.kunci);
+        else setGalatTarget(galat.kunci);
       }
     } finally {
       setMengirim(false);
@@ -277,7 +281,7 @@ export const CreateBudgetDrawer: React.FC<CreateBudgetDrawerProps> = ({
           />
           {galatNama && (
             <GalatField id="budget-nama-galat" className="text-[11px] text-status-error mt-1">
-              {galatNama}
+              {t(galatNama)}
             </GalatField>
           )}
         </div>
@@ -314,7 +318,7 @@ export const CreateBudgetDrawer: React.FC<CreateBudgetDrawerProps> = ({
                 id="budget-target-kunci-pilih"
                 label={t('anggaran.targetKunciLabel')}
                 required
-                error={galatTarget ?? undefined}
+                error={galatTarget ? t(galatTarget) : undefined}
                 value={formData.scope_id}
                 onChange={(val) => setFormData({ ...formData, scope_id: val })}
                 options={[
@@ -343,7 +347,7 @@ export const CreateBudgetDrawer: React.FC<CreateBudgetDrawerProps> = ({
               />
               {galatTarget && (
                 <GalatField id="budget-target-galat" className="text-[11px] text-status-error mt-1">
-                  {galatTarget}
+                  {t(galatTarget)}
                 </GalatField>
               )}
               </>
@@ -359,7 +363,7 @@ export const CreateBudgetDrawer: React.FC<CreateBudgetDrawerProps> = ({
                 id="budget-target-model-pilih"
                 label={t('anggaran.targetModelLabel')}
                 required
-                error={galatTarget ?? undefined}
+                error={galatTarget ? t(galatTarget) : undefined}
                 value={formData.scope_id}
                 onChange={(val) => setFormData({ ...formData, scope_id: val })}
                 options={[
@@ -391,7 +395,7 @@ export const CreateBudgetDrawer: React.FC<CreateBudgetDrawerProps> = ({
               />
               {galatTarget && (
                 <GalatField id="budget-target-galat" className="text-[11px] text-status-error mt-1">
-                  {galatTarget}
+                  {t(galatTarget)}
                 </GalatField>
               )}
               </>
@@ -426,7 +430,7 @@ export const CreateBudgetDrawer: React.FC<CreateBudgetDrawerProps> = ({
             />
             {galatBatas && (
               <GalatField id="budget-batas-galat" className="text-[11px] text-status-error mt-1">
-                {galatBatas}
+                {t(galatBatas)}
               </GalatField>
             )}
           </div>
@@ -463,7 +467,7 @@ export const CreateBudgetDrawer: React.FC<CreateBudgetDrawerProps> = ({
             />
             {galatAmbang && (
               <GalatField id="budget-ambang-galat" className="text-[11px] text-status-error mt-1">
-                {galatAmbang}
+                {t(galatAmbang)}
               </GalatField>
             )}
           </div>

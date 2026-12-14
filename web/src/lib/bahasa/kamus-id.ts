@@ -1842,6 +1842,7 @@ export const kamusId = {
   'client.kunciKhususPerangkat': 'Kunci Khusus Perangkat',
   'client.kunciPerangkatDibuatJudul': 'Kunci Perangkat Dibuat',
   'client.kunciPerangkatDibuatPesan': 'Kunci khusus perangkat "{nama}" dibuat. Nilai mentahnya hanya tampil saat ini — salin ke laptop Anda lewat paket penyiapan di bawah.',
+  'client.kunciSuffixSatu': ' kunci',
   'client.kunciSuffix': ' kunci',
   'client.kunciTerpilihPaket': 'Kunci terpilih untuk paket penyiapan: ',
   'client.labelKosongJudul': 'Label Kosong',

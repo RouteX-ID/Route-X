@@ -13,7 +13,8 @@ import {
 import { labelKategoriCli } from '../components/cli/types';
 import { kodeGalatPassword, validasiPassword } from '../utils/password';
 import { validasiDomain } from '../utils/domain';
-import { api } from '../api/client';
+import { api, ApiError } from '../api/client';
+import { nilaiPesanGalat, teksUmpanBalik } from '../components/settings/utils';
 import { DomainTab } from '../components/settings/DomainTab';
 import { BackupTab } from '../components/settings/BackupTab';
 import { CLIToolCard } from '../components/cli/CLIToolCard';
@@ -42,6 +43,8 @@ vi.mock('../api/client', () => {
       public code: string,
       message: string,
       public param?: string,
+      public kunciPesan?: string,
+      public nilaiPesan?: Record<string, string | number>,
     ) {
       super(message);
       this.name = 'ApiError';
@@ -312,5 +315,76 @@ describe('i18n PR-I5: saklar bahasa saat terpasang (Blacksmith ronde 1)', () => 
       screen.getByRole('heading', { level: 1, name: 'Failed to Load Sign In Page' }),
     ).toBeInTheDocument();
     expect(screen.queryByText(/Failed to Load Masuk/)).not.toBeInTheDocument();
+  });
+
+  // Blacksmith ronde 2 PR #170 temuan 1: galat frontend BERKUNCI
+  // (timeout) yang sudah tampil wajib ikut saklar bahasa dengan
+  // nilai interpolasinya (durasi) utuh — uji mentah di atas hanya
+  // mencakup Error tanpa kunci.
+  it('galat timeout berkunci ikut berganti bahasa, durasi utuh', async () => {
+    aturBahasaAktif('id');
+    vi.mocked(api.auth.changePassword).mockRejectedValueOnce(
+      new ApiError(
+        0,
+        'request_timeout',
+        'Permintaan ke server melewati batas waktu 30 detik. Server mungkin sibuk — coba lagi.',
+        undefined,
+        // Mock ApiError melonggarkan tipe kunci ke string.
+        'umum.permintaanMelewatiBatasWaktu' as never,
+        { detik: 30 },
+      ),
+    );
+    render(<ChangePassword />);
+    fireEvent.change(screen.getByLabelText(/^Kata Sandi Saat Ini \*$/), {
+      target: { value: 'SandiLama123!' },
+    });
+    fireEvent.change(screen.getByLabelText(/^Kata Sandi Baru \*$/), {
+      target: { value: 'KucingTerbang42!' },
+    });
+    fireEvent.change(screen.getByLabelText(/^Ulangi Kata Sandi Baru \*$/), {
+      target: { value: 'KucingTerbang42!' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan Kata Sandi Baru' }));
+    expect(
+      await screen.findByText(
+        'Permintaan ke server melewati batas waktu 30 detik. Server mungkin sibuk — coba lagi.',
+      ),
+    ).toBeInTheDocument();
+
+    act(() => aturBahasaAktif('en'));
+    expect(
+      screen.getByText(
+        'The request to the server exceeded the 30-second time limit. The server may be busy — try again.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/melewati batas waktu/)).not.toBeInTheDocument();
+  });
+
+  it('nilaiPesanGalat mempertahankan kunci+nilai galat frontend untuk umpan balik menetap', () => {
+    aturBahasaAktif('id');
+    const galat = new ApiError(
+      0,
+      'network_error',
+      'Tidak dapat menghubungi server Route-X. Periksa koneksi jaringan.',
+      undefined,
+      'umum.tidakDapatMenghubungiServer' as never,
+    );
+    const nilai = nilaiPesanGalat(galat);
+    expect(nilai).toEqual({
+      kunci: 'umum.tidakDapatMenghubungiServer',
+      nilai: undefined,
+    });
+    if (typeof nilai === 'string') throw new Error('seharusnya berkunci');
+    expect(teksUmpanBalik(nilai)).toBe(
+      'Tidak dapat menghubungi server Route-X. Periksa koneksi jaringan.',
+    );
+    aturBahasaAktif('en');
+    expect(teksUmpanBalik(nilai)).toBe(
+      'Cannot reach the Route-X server. Check your network connection.',
+    );
+    // Pesan backend mentah tetap string apa adanya.
+    expect(nilaiPesanGalat(new Error('Pesan mentah backend XYZ'))).toBe(
+      'Pesan mentah backend XYZ',
+    );
   });
 });

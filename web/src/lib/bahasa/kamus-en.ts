@@ -1842,6 +1842,7 @@ export const kamusEn: Record<KunciBahasa, string> = {
   'client.kunciKhususPerangkat': 'Device-Specific Key',
   'client.kunciPerangkatDibuatJudul': 'Device Key Created',
   'client.kunciPerangkatDibuatPesan': 'Device-specific key "{nama}" created. Its raw value is shown only now — copy it to your laptop via the setup package below.',
+  'client.kunciSuffixSatu': ' key',
   'client.kunciSuffix': ' keys',
   'client.kunciTerpilihPaket': 'Key selected for the setup package: ',
   'client.labelKosongJudul': 'Empty Label',

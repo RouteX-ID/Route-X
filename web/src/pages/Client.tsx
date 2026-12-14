@@ -1725,7 +1725,7 @@ export const Client: React.FC = () => {
               <span className="text-text-primary font-medium">{loadError ? '—' : kunciTampil.length}</span>
               {t('client.dari')}
               <span className="text-text-primary font-medium">{loadError ? '—' : keys.length}</span>
-              {t('client.kunciSuffix')}
+              {tJamak('client.kunciSuffixSatu', 'client.kunciSuffix', loadError ? 0 : keys.length)}
             </div>
           </div>
         )}

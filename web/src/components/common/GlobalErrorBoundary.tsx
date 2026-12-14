@@ -59,7 +59,14 @@ export class GlobalErrorBoundary extends Component<GlobalErrorBoundaryProps, Glo
   componentDidMount(): void {
     // Kelas tidak bisa useBahasa — langganan singleton agar
     // fallback ikut saklar bahasa seketika (pola WidgetErrorBoundary).
-    this.lepasLanggananBahasa = langgananBahasa(() => this.forceUpdate());
+    this.lepasLanggananBahasa = langgananBahasa(() => {
+      // Judul tab ikut saklar bahasa hanya selagi fallback aktif —
+      // pemilik judul per rute sudah ter-unmount (Blacksmith ronde 2
+      // PR #170 temuan 3).
+      if (!this.state.hasError) return;
+      document.title = t('umum.judulTabGalat');
+      this.forceUpdate();
+    });
   }
 
   componentWillUnmount(): void {
