@@ -66,7 +66,7 @@ Route-X membutuhkan PostgreSQL dan Redis. Anda memiliki dua opsi:
 Jika Anda menggunakan Neon.tech dan Upstash.com:
 ```bash
 fly secrets set DATABASE_URL="postgres://neondb_owner:password@ep-xyz.ap-southeast-1.aws.neon.tech/neondb?sslmode=require"
-fly secrets set REDIS_URL="redis://default:password@endpoint.upstash.io:6379"
+fly secrets set REDIS_URL="rediss://default:password@endpoint.upstash.io:6379"
 ```
 
 ---
@@ -111,7 +111,7 @@ fly deploy
 ```
 
 Fly.io akan:
-1. Membangun kontainer Docker secara multi-stage (Node 24 Vite + Go 1.27.5 + Alpine 3.24, sesuai `Dockerfile`).
+1. Membangun kontainer Docker secara multi-stage (Node 24 Vite + Go 1.27.5 builder Alpine 3.24 + runtime Alpine 3.25, sesuai `Dockerfile`).
 2. Menyalakan mesin di region yang dipilih.
 3. Menjalankan auto-migrasi skema database (seluruh berkas di internal/database/migrations/) dan inisialisasi akun admin.
 4. Memvalidasi health check di `/healthz` (respons hanya `{"status":"ok"}`; interval 30 detik sesuai `fly.toml`).
