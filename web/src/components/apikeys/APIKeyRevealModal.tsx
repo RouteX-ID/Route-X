@@ -78,7 +78,7 @@ export const APIKeyRevealModal: React.FC<APIKeyRevealModalProps> = ({
           </Tooltip>
         </div>
 
-        <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/25 flex items-start gap-2.5 text-xs text-amber-200">
+        <div className="p-4 rounded-lg bg-amber-500/10 border border-amber-500/25 flex items-start gap-2.5 text-xs text-amber-200">
           <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" aria-hidden="true" />
           <p className="leading-relaxed">
             Pastikan Anda telah menyalin dan menyimpan token di atas di tempat yang aman (seperti environment variable). Token ini tidak akan dapat ditampilkan lagi setelah jendela ini ditutup.

@@ -69,7 +69,7 @@ export const AuditLogs: React.FC = () => {
     aktor: '',
     jendela: '24h',
   });
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selected, setSelected] = useState<AuditLogEntry | null>(null);
@@ -143,7 +143,7 @@ export const AuditLogs: React.FC = () => {
           <Button
             variant="secondary"
             size="sm"
-            className="min-h-[36px]"
+            className="min-h-[44px] sm:min-h-[36px]"
             onClick={() => void loadEntries()}
             isLoading={isLoading}
             icon={<RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />}

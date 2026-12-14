@@ -796,7 +796,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                       href={matchedPreset.authLoginUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="px-2.5 py-1 rounded bg-accent text-white font-semibold text-[11px] flex items-center gap-1 hover:opacity-90 flex-shrink-0"
+                      className="px-2.5 py-1 min-h-[44px] sm:min-h-[28px] rounded bg-accent text-white font-semibold text-[11px] flex items-center gap-1 hover:opacity-90 flex-shrink-0"
                     >
                       Buka Portal <ExternalLink className="w-3 h-3" />
                     </a>

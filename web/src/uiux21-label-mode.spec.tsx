@@ -154,12 +154,12 @@ describe('B-1084: satu mode = satu label kanonis', () => {
 });
 
 describe('B-1086: "Tier 2 (Flagship)" + "model flagship" menjadi "Unggulan"', () => {
-  it('CLIToolCard: "Tier 2 (Flagship)" hilang, "Tier 2 (Unggulan)" tampil', () => {
+  it('CLIToolCard: diagram kaskade statis Tier dihapus, nama combo terpilih tampil (B-1901)', () => {
     const src = baca('components/cli/CLIToolCard.tsx');
     expect(src).not.toContain('Tier 2 (Flagship)');
-    expect(src).toContain('Tier 2 (Unggulan)');
-    // Pasangannya tetap: Tier 1 "Cepat" tidak disentuh.
-    expect(src).toContain('Tier 1 (Cepat)');
+    expect(src).not.toContain('Tier 2 (Unggulan)');
+    expect(src).not.toContain('Tier 1 (Cepat)');
+    expect(src).toContain("config.target || 'Combo terpilih'");
   });
 
   it('QuickStartGuide: kedua "model flagship" hilang, "model unggulan" tampil', () => {
@@ -168,10 +168,10 @@ describe('B-1086: "Tier 2 (Flagship)" + "model flagship" menjadi "Unggulan"', ()
     expect(src.match(/model unggulan/g)?.length).toBe(2);
   });
 
-  it('render: diagram kaskade kartu combo menampilkan "Tier 2 (Unggulan)"', () => {
+  it('render: diagram kaskade kartu combo menampilkan target terpilih, bukan Tier statis (B-1901)', () => {
     renderKartu('combo', [{ value: 'hemat', label: 'Aturan Hemat (hemat)', description: 'Aturan Kaskade Combo Cerdas' }]);
     bukaKonfigurasi();
-    expect(screen.getByText('Tier 2 (Unggulan)')).toBeInTheDocument();
+    expect(screen.queryByText('Tier 2 (Unggulan)')).not.toBeInTheDocument();
     expect(screen.queryByText('Tier 2 (Flagship)')).not.toBeInTheDocument();
   });
 });

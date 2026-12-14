@@ -101,7 +101,7 @@ export const BackupTab: React.FC<BackupTabProps> = ({
       {backupError && (
         <p role="alert" className="mt-4 text-xs text-red-400">
           Gagal memuat status cadangan: {backupError}{' '}
-          <button type="button" onClick={onRefresh} className="underline cursor-pointer">
+          <button type="button" onClick={onRefresh} className="underline cursor-pointer inline-flex items-center min-h-[44px] sm:min-h-[28px] px-1">
             Coba Lagi
           </button>
         </p>

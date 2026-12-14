@@ -38,7 +38,7 @@ describe('B-1211: "target scope" di toast + pesan validasi anggaran', () => {
     // B-1613: panggilan kini membawa judul "Data Anggaran Tidak Lengkap"
     // (patokan teks sumber diperbarui mengikuti bentuk panggilan baru;
     // kekuatan asersi sama — teks panggilan persis).
-    expect(src).toContain("toast.error('Pilih atau masukkan target cakupan.', 'Data Anggaran Tidak Lengkap');");
+    expect(src).toContain("toast.error('Pilih atau masukkan target cakupan.', 'Data Batas Laju Tidak Lengkap');");
   });
 
   it('pesan validasi memakai "target cakupan"', () => {

@@ -98,9 +98,9 @@ describe('B-1628 W13-02 — fokus Login tanpa cincin beralfa', () => {
     expect(css).not.toContain('rgba(0, 112, 224, 0.4)');
   });
 
-  it('cincin fokus checkbox + radio kini aksen opak penuh (2 situs)', () => {
+  it('cincin fokus checkbox aksen opak penuh (radio mati dihapus B-1901)', () => {
     const cincinOpak = 'box-shadow: 0 0 0 2px #181818, 0 0 0 4px #0070E0;';
-    expect(css.split(cincinOpak).length - 1).toBe(2);
+    expect(css.split(cincinOpak).length - 1).toBe(1);
   });
 
   it('input Login mempertahankan bingkai fokus tunggal focus:border-accent', () => {

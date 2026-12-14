@@ -845,36 +845,36 @@ describe('B-1613 Budgets — judul toast validasi handler halaman', () => {
     );
   });
 
-  it('batas laju negatif → judul "Data Anggaran Tidak Lengkap"', async () => {
+  it('batas laju negatif → judul "Data Batas Laju Tidak Lengkap"', async () => {
     renderBudgets();
 
     fireEvent.click(await screen.findByRole('button', { name: 'Stub Batas Negatif' }));
 
     expect(toastMock.error).toHaveBeenCalledWith(
       'RPM/TPM/RPS tidak boleh negatif.',
-      'Data Anggaran Tidak Lengkap'
+      'Data Batas Laju Tidak Lengkap'
     );
   });
 
-  it('semua batas laju nol → judul "Data Anggaran Tidak Lengkap"', async () => {
+  it('semua batas laju nol → judul "Data Batas Laju Tidak Lengkap"', async () => {
     renderBudgets();
 
     fireEvent.click(await screen.findByRole('button', { name: 'Stub Batas Semua Nol' }));
 
     expect(toastMock.error).toHaveBeenCalledWith(
       'Isi minimal satu batas (RPM/TPM/RPS) lebih dari 0.',
-      'Data Anggaran Tidak Lengkap'
+      'Data Batas Laju Tidak Lengkap'
     );
   });
 
-  it('batas laju cakupan api_key tanpa target → judul "Data Anggaran Tidak Lengkap"', async () => {
+  it('batas laju cakupan api_key tanpa target → judul "Data Batas Laju Tidak Lengkap"', async () => {
     renderBudgets();
 
     fireEvent.click(await screen.findByRole('button', { name: 'Stub Batas Tanpa Target' }));
 
     expect(toastMock.error).toHaveBeenCalledWith(
       'Pilih atau masukkan target cakupan.',
-      'Data Anggaran Tidak Lengkap'
+      'Data Batas Laju Tidak Lengkap'
     );
   });
 });

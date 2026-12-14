@@ -121,9 +121,9 @@ describe('B-1673: logika tampilan jujur', () => {
     expect(s).toContain("' yang tampil terkunci di bagian Setelan Terkelola di bawah.'");
   });
 
-  it('RequestTableRow: affordance Detail selalu terlihat redup', () => {
+  it('RequestTableRow: affordance Detail selalu terlihat penuh (kontras B-1901)', () => {
     const s = baca('components/requests/RequestTableRow.tsx');
-    expect(s).toContain('opacity-60 group-hover:opacity-100');
+    expect(s).not.toContain('text-accent-text opacity-60');
     expect(s).not.toContain('opacity-0 group-hover:opacity-100');
   });
 });

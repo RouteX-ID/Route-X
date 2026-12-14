@@ -451,3 +451,44 @@ describe('UsersPage — tombol mata Tambah Pengguna 44px di ponsel (B-1864)', ()
     expect(kelas).toContain('sm:min-h-[38px]');
   });
 });
+
+// PR-8 (Blacksmith P2): "Ya, Buang Perubahan" pada drawer Tambah
+// Pengguna wajib benar-benar membuang isian — sebelumnya drawer
+// hanya ditutup dan form/toggle/galats muncul lagi saat dibuka ulang.
+describe('UsersPage — buang perubahan drawer Tambah Pengguna mereset form (PR-8)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockList.mockResolvedValue({ items: [PENGGUNA] });
+    mockGet.mockResolvedValue({ roles: ['User'], permissions: [] });
+  });
+
+  it('isi + tampilkan sandi + galat, buang, buka ulang → semua bersih', async () => {
+    render(
+      <ToastProvider>
+        <UsersPage />
+      </ToastProvider>
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Tambah Pengguna' }));
+
+    const email = await screen.findByLabelText(/^Email/);
+    fireEvent.change(email, { target: { value: 'buang@routex.internal' } });
+    const sandi = screen.getByLabelText(/^Kata Sandi Awal/);
+    fireEvent.change(sandi, { target: { value: 'SandiBuang123!' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Lihat kata sandi' }));
+    expect(sandi).toHaveAttribute('type', 'text');
+    // Nama kosong → galat field tampil.
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan Pengguna' }));
+    expect(await screen.findByText('Nama tampilan wajib diisi.')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Batal' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Ya, Buang Perubahan' }));
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Tambah Pengguna' }));
+    expect(await screen.findByLabelText(/^Email/)).toHaveValue('');
+    expect(screen.getByLabelText(/^Nama Tampilan/)).toHaveValue('');
+    const sandiBaru = screen.getByLabelText(/^Kata Sandi Awal/);
+    expect(sandiBaru).toHaveValue('');
+    expect(sandiBaru).toHaveAttribute('type', 'password');
+    expect(screen.queryByText('Nama tampilan wajib diisi.')).toBeNull();
+  });
+});

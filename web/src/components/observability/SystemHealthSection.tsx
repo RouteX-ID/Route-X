@@ -606,11 +606,11 @@ export const SystemHealthSection: React.FC<SystemHealthSectionProps> = ({ onNavi
           ) : keadaanMuat({ memuat: isLoading, gagal: jobsGagal, jumlah: jobs.length }) === 'gagal' ? (
             // B-413: sumber jobs gagal — daftar kosong berarti
             // belum terukur, bukan "tidak ada worker".
-            <div className="col-span-3 p-6 text-center rounded-card bg-bg-surface-2 border border-border/40 text-xs text-text-muted">
+            <div className="col-span-full p-3 sm:p-5 text-center rounded-card bg-bg-surface-2 border border-border/40 text-xs text-text-muted">
               Daftar worker latar belakang belum dapat dimuat.
             </div>
           ) : jobs.length === 0 ? (
-            <div className="col-span-3 p-6 text-center rounded-card bg-bg-surface-2 border border-border/40 text-xs text-text-muted">
+            <div className="col-span-full p-3 sm:p-5 text-center rounded-card bg-bg-surface-2 border border-border/40 text-xs text-text-muted">
               Tidak ada worker latar belakang yang terdaftar atau sedang berjalan.
             </div>
           ) : (

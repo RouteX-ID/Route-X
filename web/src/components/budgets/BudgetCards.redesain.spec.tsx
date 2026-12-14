@@ -84,7 +84,7 @@ describe('BudgetCard — batang polos + progressbar (W2-05/W2-17)', () => {
     expect(isian.className).not.toContain('shadow');
   });
 
-  it('pemakaian >90%: isian status-error polos, bukan gradien rose→red', () => {
+  it('pemakaian melewati ambang 80% tapi <100%: amber polos (B-1901 ambang menggerakkan warna)', () => {
     render(
       <BudgetCard
         budget={buatBudget({ spent_usd: '95.00' })}
@@ -97,11 +97,11 @@ describe('BudgetCard — batang polos + progressbar (W2-05/W2-17)', () => {
     const bar = screen.getByRole('progressbar');
     expect(bar).toHaveAttribute('aria-valuenow', '95');
     const isian = bar.firstElementChild as HTMLElement;
-    expect(isian.className).toContain('bg-rose-400');
+    expect(isian.className).toContain('bg-amber-400');
     expect(isian.className).not.toContain('gradient');
   });
 
-  it('pemakaian >=70%: isian amber-400 polos', () => {
+  it('pemakaian 75% di bawah ambang 80%: aksen polos (B-1901)', () => {
     render(
       <BudgetCard
         budget={buatBudget({ spent_usd: '75.00' })}
@@ -112,7 +112,7 @@ describe('BudgetCard — batang polos + progressbar (W2-05/W2-17)', () => {
       />,
     );
     const isian = screen.getByRole('progressbar').firstElementChild as HTMLElement;
-    expect(isian.className).toContain('bg-amber-400');
+    expect(isian.className).toContain('bg-accent');
     expect(isian.className).not.toContain('gradient');
   });
 });

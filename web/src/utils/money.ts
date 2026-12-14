@@ -96,16 +96,34 @@ export function parseJumlahUsd(teks: string): HasilParseJumlahUsd {
   return { ok: true, nilai };
 }
 
-export function percentageOfDecimal(spent: string, limit: string): number {
-  const parse = (value: string): { whole: string; fraction: string } | null => {
-    const match = value.trim().match(DECIMAL_RE);
-    if (!match || match[1] === '-') return null;
-    return { whole: match[2], fraction: match[3] || '' };
-  };
+function parseDesimalNonNegatif(
+  value: string,
+): { whole: string; fraction: string } | null {
+  const match = value.trim().match(DECIMAL_RE);
+  if (!match || match[1] === '-') return null;
+  return { whole: match[2], fraction: match[3] || '' };
+}
 
-  const a = parse(spent || '0');
-  const b = parse(limit || '0');
-  if (a === null || b === null) return 0;
+// Skala kedua operand ke BigInt pada presisi penuhnya (tanpa
+// pembulatan/pemotongan digit), atau null bila salah satu tak sah.
+function skalaDesimal(
+  spent: string,
+  limit: string,
+): { numerator: bigint; denominator: bigint } | null {
+  const a = parseDesimalNonNegatif(spent || '0');
+  const b = parseDesimalNonNegatif(limit || '0');
+  if (a === null || b === null) return null;
+  const skala = Math.max(a.fraction.length, b.fraction.length, 1);
+  const faktor = 10n ** BigInt(skala);
+  const toScaled = (p: { whole: string; fraction: string }): bigint =>
+    BigInt(p.whole) * faktor + BigInt(p.fraction.padEnd(skala, '0'));
+  return { numerator: toScaled(a), denominator: toScaled(b) };
+}
+
+export function percentageOfDecimal(spent: string, limit: string): number {
+  const diskala = skalaDesimal(spent, limit);
+  if (diskala === null) return 0;
+  const { numerator, denominator } = diskala;
 
   // B-1517 O-6: versi lama menskala kedua operand ke 8 digit
   // pecahan dengan MEMOTONG digit selebihnya, sehingga persen bisa
@@ -117,14 +135,30 @@ export function percentageOfDecimal(spent: string, limit: string): number {
   // penuhnya — satu-satunya pembulatan adalah pembulatan half-up
   // persen akhir di bawah, sama seperti yang diklaim spec fungsi
   // ini (33.333 -> 33, 66.666 -> 67).
-  const skala = Math.max(a.fraction.length, b.fraction.length, 1);
-  const faktor = 10n ** BigInt(skala);
-  const toScaled = (p: { whole: string; fraction: string }): bigint =>
-    BigInt(p.whole) * faktor + BigInt(p.fraction.padEnd(skala, '0'));
-
-  const numerator = toScaled(a);
-  const denominator = toScaled(b);
   if (denominator === 0n) return 0;
   const rounded = (numerator * 100n + denominator / 2n) / denominator;
   return Number(rounded > 100n ? 100n : rounded);
+}
+
+/**
+ * Apakah pemakaian mentah sudah mencapai ambang persen tertentu —
+ * perbandingan cross-multiply eksak spent*100 >= limit*ambang,
+ * sama seperti ShouldAlertThreshold backend (policy/budgets.go).
+ * Berbeda dari percentageOfDecimal yang MEMBULATKAN untuk tampilan:
+ * 79,6% tampil "80%" tetapi belum mencapai ambang 80, dan 99,6%
+ * tampil "100%" tetapi belum terlampaui. Ambang <= 0 berarti
+ * peringatan mati (semantik backend), limit 0/tak sah = belum.
+ */
+export function persenMentahMencapai(
+  spent: string,
+  limit: string,
+  ambangPersen: number,
+): boolean {
+  if (!Number.isFinite(ambangPersen) || ambangPersen <= 0) return false;
+  const diskala = skalaDesimal(spent, limit);
+  if (diskala === null || diskala.denominator === 0n) return false;
+  // Ambang anggaran adalah bilangan bulat 1-100; pecahan ambang
+  // diskalakan ke per-mille agar cross-multiply tetap eksak.
+  const ambangMili = BigInt(Math.round(ambangPersen * 1000));
+  return diskala.numerator * 100n * 1000n >= diskala.denominator * ambangMili;
 }

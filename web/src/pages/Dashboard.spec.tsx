@@ -266,7 +266,7 @@ describe('Dashboard Page — Modularity & Integration Spec', () => {
 
     // 2. Onboarding QuickStartGuide
     expect(screen.getByText('Panduan Cepat Memulai Route-X')).toBeInTheDocument();
-    expect(screen.getByText('Tambah Penyedia AI Upstream')).toBeInTheDocument();
+    expect(screen.getByText('Tambah Penyedia Upstream')).toBeInTheDocument();
 
     // 3. System Telemetry Section — collapsed by default, only toggle button visible
     expect(screen.getByText('Runtime Telemetri Gateway')).toBeInTheDocument();
@@ -413,11 +413,11 @@ describe('Dashboard Page — Modularity & Integration Spec', () => {
     await waitFor(() => {
       expect(screen.getByRole('button', { name: 'Buka Panduan' })).toBeInTheDocument();
     });
-    expect(screen.queryByText('Tambah Penyedia AI Upstream')).not.toBeInTheDocument();
+    expect(screen.queryByText('Tambah Penyedia Upstream')).not.toBeInTheDocument();
 
     // Operator membuka manual: pilihan manual menang atas bawaan cerdas.
     fireEvent.click(screen.getByRole('button', { name: 'Buka Panduan' }));
-    expect(screen.getByText('Tambah Penyedia AI Upstream')).toBeInTheDocument();
+    expect(screen.getByText('Tambah Penyedia Upstream')).toBeInTheDocument();
     const pref = JSON.parse(localStorage.getItem('routex.ui.quickstart') ?? '{}') as {
       collapsed?: boolean | null;
     };
@@ -438,7 +438,7 @@ describe('Dashboard Page — Modularity & Integration Spec', () => {
     fireEvent.click(tombol);
 
     await waitFor(() => {
-      expect(screen.getByText('Tambah Penyedia AI Upstream')).toBeInTheDocument();
+      expect(screen.getByText('Tambah Penyedia Upstream')).toBeInTheDocument();
     });
   });
 

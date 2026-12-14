@@ -31,6 +31,7 @@ const PENGGUNA_TERKUNCI: User = {
 const mockList = vi.fn();
 const mockUnlock = vi.fn(async (_id: string) => PENGGUNA_TERKUNCI as User);
 const mockUpdate = vi.fn(async (_id: string, _data: unknown) => ({}));
+const mockDelete = vi.fn(async (_id: string) => ({}));
 
 vi.mock('../api/client', () => ({
   // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
@@ -53,7 +54,7 @@ vi.mock('../api/client', () => ({
       get: async () => ({ roles: [], permissions: [] }),
       create: async () => ({}),
       update: (id: string, data: unknown) => mockUpdate(id, data),
-      delete: async () => ({}),
+      delete: (id: string) => mockDelete(id),
       forceResetPassword: async () => ({}),
       revokeSessions: async () => ({ status: 'revoked', count: 0 }),
       unlock: (id: string) => mockUnlock(id),
@@ -137,5 +138,76 @@ describe('UsersPage — status kunci mengikuti waktu (B-925)', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+// PR-8 ronde 2 (Blacksmith P2): sesudah ubah status, refresh
+// daftar tertunda — baris lama masih tampil tetapi tombol
+// status/hapus wajib terkunci (nonaktif + handler menolak).
+describe('UsersPage — kunci refresh sesudah ubah status (PR-8 ronde 2)', () => {
+  const PENGGUNA_AKTIF: User = {
+    ...PENGGUNA_TERKUNCI,
+    id: 'user-aktif-r2',
+    email: 'aktif-r2@routex.internal',
+    status: 'active',
+    locked_until: undefined,
+  } as User;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockList.mockResolvedValue({ items: [PENGGUNA_AKTIF] });
+    mockUpdate.mockResolvedValue({});
+    mockDelete.mockResolvedValue({});
+  });
+
+  it('respons daftar tertunda → Nonaktifkan + Hapus nonaktif, klik kedua ditolak', async () => {
+    renderHalaman();
+    const tombolNonaktif = await screen.findAllByRole('button', { name: 'Nonaktifkan' });
+    expect(tombolNonaktif[0]).not.toBeDisabled();
+
+    // Refresh sesudah ubah status: daftar tertunda.
+    let selesaikan!: (v: { items: User[] }) => void;
+    mockList.mockImplementationOnce(
+      () => new Promise<{ items: User[] }>((r) => { selesaikan = r; }),
+    );
+    fireEvent.click(tombolNonaktif[0]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Ya, Nonaktifkan' }));
+
+    await vi.waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() =>
+      screen.getAllByRole('button', { name: 'Nonaktifkan' })
+        .forEach((b) => expect(b).toBeDisabled()),
+    );
+    screen.getAllByRole('button', { name: /Hapus pengguna/ })
+      .forEach((b) => expect(b).toBeDisabled());
+    // PR-8 ronde 3 (Blacksmith): kedua tombol Kelola (tabel +
+    // kartu) ikut terkunci — openDetail menyalin nama lama ke
+    // isian rename sehingga Simpan Nama membatalkan rename.
+    const tombolKelola = screen.getAllByRole('button', { name: 'Kelola' });
+    expect(tombolKelola.length).toBe(2);
+    tombolKelola.forEach((b) => expect(b).toBeDisabled());
+    tombolKelola.forEach((b) => fireEvent.click(b));
+    expect(screen.queryByText('Kelola Pengguna')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Simpan Nama' })).toBeNull();
+
+    // Klik kedua selama refresh tertunda tidak menerbitkan
+    // update/hapus atas baris basi.
+    fireEvent.click(screen.getAllByRole('button', { name: 'Nonaktifkan' })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: /Hapus pengguna/ })[0]);
+    expect(mockUpdate).toHaveBeenCalledTimes(1);
+    expect(mockDelete).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Ya, Hapus' })).toBeNull();
+
+    // Refresh selesai → kunci lepas.
+    selesaikan({ items: [PENGGUNA_AKTIF] });
+    await vi.waitFor(() =>
+      screen.getAllByRole('button', { name: 'Nonaktifkan' })
+        .forEach((b) => expect(b).not.toBeDisabled()),
+    );
+    // Kunci Kelola lepas dan drawer bisa dibuka lagi.
+    const kelolaSegar = screen.getAllByRole('button', { name: 'Kelola' });
+    kelolaSegar.forEach((b) => expect(b).not.toBeDisabled());
+    fireEvent.click(kelolaSegar[0]);
+    expect(await screen.findByText('Kelola Pengguna')).toBeInTheDocument();
   });
 });

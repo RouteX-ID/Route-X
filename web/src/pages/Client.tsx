@@ -1082,6 +1082,16 @@ export const Client: React.FC = () => {
     setFormUbah(null);
     setPotretUbah(null);
   };
+  // B-1901: tutup lokal modal Ubah berpenjaga draf kotor.
+  const ubahKotor =
+    formUbah !== null &&
+    potretUbah !== null &&
+    JSON.stringify(formUbah) !== JSON.stringify(potretUbah);
+  const mintaTutupUbah = usePenjagaPerubahan(confirmModal, ubahKotor);
+  // PR-8 (Blacksmith P2): penjaga tutup lokal saja tidak menahan
+  // tombol Kembali peramban — daftarkan draf modal Ubah ke penjaga
+  // navigasi global seperti drawer Cakupan di halaman ini.
+  useDaftarkanPemeriksaKotor(kunciUbah !== null && formUbah !== null, ubahKotor);
 
   const ubahField = (field: keyof FormUbah, nilai: string) => {
     setFormUbah((prev) => (prev ? { ...prev, [field]: nilai } : prev));
@@ -1123,6 +1133,16 @@ export const Client: React.FC = () => {
     // Bangun muatan tri-state: hanya field yang berubah dari potret.
     const muatan: Record<string, unknown> = {};
     if (formUbah.nama.trim() !== potretUbah.nama) muatan.name = formUbah.nama.trim();
+    const labelIsian = (field: keyof FormUbah): string =>
+      ({
+        rps: 'Batas RPS',
+        rpm: 'Batas RPM',
+        tpm: 'Batas TPM',
+        reqHarian: 'Batas Permintaan Harian',
+        reqBulanan: 'Batas Permintaan Bulanan',
+        tokenHarian: 'Batas Token Harian',
+        tokenBulanan: 'Batas Token Bulanan',
+      })[field as string] ?? 'batas';
     const angka = (
       field: keyof FormUbah,
       kolom: string,
@@ -1139,7 +1159,7 @@ export const Client: React.FC = () => {
       // notasi ilmiah ("12e3") yang dulu lolos Number() kini ditolak
       // di sini dengan pesan yang sama (pola validasi B-1843).
       if (!/^\d+$/.test(kini) || !Number.isFinite(n) || n <= 0) {
-        throw new Error(`Isian ${kolom} harus berupa angka lebih dari 0, atau kosongkan untuk menghapus batas.`);
+        throw new Error(`Isian ${labelIsian(field)} harus berupa angka lebih dari 0, atau kosongkan untuk menghapus batas.`);
       }
       muatan[kolom] = n;
     };
@@ -1748,7 +1768,7 @@ export const Client: React.FC = () => {
             }
           />
         ) : filteredKeys.length === 0 ? (
-          <Card bodyClassName="p-8 text-center text-xs text-text-muted">
+          <Card bodyClassName="p-3 sm:p-5 text-center text-xs text-text-muted">
             Tidak ada kunci API yang cocok dengan &quot;{searchQuery}&quot;.
           </Card>
         ) : (
@@ -1799,7 +1819,7 @@ export const Client: React.FC = () => {
           Cakupan TIDAK di sini — diatur lewat APIKeyScopeDrawer. */}
       <Modal
         isOpen={kunciUbah !== null && formUbah !== null}
-        onClose={tutupUbah}
+        onClose={() => void mintaTutupUbah(tutupUbah)}
         title={kunciUbah ? `Ubah Klien "${kunciUbah.name}"` : 'Ubah Klien'}
         maxWidth="lg"
         footer={
@@ -1807,7 +1827,7 @@ export const Client: React.FC = () => {
           // kirinya — konvensi dialog Material/Apple; dibungkus di
           // halaman ini agar komponen Modal bersama tidak berubah.
           <div className="flex w-full flex-wrap items-center justify-end gap-3">
-            <Button variant="ghost" onClick={tutupUbah} disabled={menyimpanUbah}>
+            <Button variant="ghost" onClick={() => void mintaTutupUbah(tutupUbah)} disabled={menyimpanUbah}>
               Batal
             </Button>
             <Button

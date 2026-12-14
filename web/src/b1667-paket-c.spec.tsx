@@ -94,9 +94,9 @@ describe('B-1667: elipsis Log Audit + tab Pengaturan + Anggaran', () => {
     );
   });
 
-  it('tab Anggaran gap-1 ponsel / gap-2 desktop (B-1720)', () => {
+  it('tab Anggaran gap-2 semua lebar (B-1901 jarak antar-target 8px)', () => {
     expect(baca('pages/Budgets.tsx')).toContain(
-      'border-b border-border/80 gap-1 sm:gap-2" role="tablist"',
+      'border-b border-border/80 gap-2" role="tablist"',
     );
   });
 });

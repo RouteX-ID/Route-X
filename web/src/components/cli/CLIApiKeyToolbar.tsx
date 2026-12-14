@@ -38,7 +38,7 @@ export const CLIApiKeyToolbar: React.FC<CLIApiKeyToolbarProps> = ({
 
   return (
     <div className="bg-bg-surface-1/40 p-3 sm:p-5 rounded-card border border-border/60 space-y-3">
-      <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
+      <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <div className="p-2 rounded-lg bg-accent/10 text-accent-text flex-shrink-0">
             <Key className="w-4 h-4" />
@@ -62,8 +62,8 @@ export const CLIApiKeyToolbar: React.FC<CLIApiKeyToolbarProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center gap-2 w-full md:w-auto">
-          <div className="relative flex-1 md:w-80">
+        <div className="flex items-center gap-2 w-full lg:w-auto">
+          <div className="relative flex-1 lg:w-80">
             <input
               type={showGlobalKey ? 'text' : 'password'}
               autoComplete="off"

@@ -68,7 +68,7 @@ export const Settings: React.FC = () => {
   // Pengaturan Runtime state
   const [settings, setSettings] = useState<RuntimeSettingItem[]>([]);
   const [editValues, setEditValues] = useState<Record<string, string>>({});
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   // Sisa W4-B04 (Tahap Redesain): waktu muat PENUH daftar
   // parameter terakhir yang BERHASIL — dicantumkan pada penanda
@@ -100,12 +100,22 @@ export const Settings: React.FC = () => {
   const [domainConfig, setDomainConfig] = useState<DomainConfig | null>(null);
   const [inputDomain, setInputDomain] = useState('');
   const [inputMode, setInputMode] = useState<SSLProviderMode>('letsencrypt');
-  const [isDomainLoading, setIsDomainLoading] = useState(false);
+  const [isDomainLoading, setIsDomainLoading] = useState(true);
   const [isDomainSaving, setIsDomainSaving] = useState(false);
   // Flag lepas-domain terpisah (audit3 V-FF-19): tombol Simpan dan Lepas
   // dulu berbagi satu flag, jadi keduanya berputar bersama dan yang tidak
   // diklik pun tampak sibuk/disabled.
   const [isDomainDeleting, setIsDomainDeleting] = useState(false);
+  // PR-8 ronde 4 (sensus PR8-R4-1): ref sinkron menahan klik
+  // Lepas Domain kedua selagi konfirmasi/DELETE pertama
+  // berjalan, pola B-1050 seperti hapus parameter di atas.
+  const deletingDomainRef = useRef(false);
+  // PR-8 ronde 5 (Blacksmith P2): generasi muat konfigurasi
+  // domain — hanya muatan TERBARU yang boleh diterapkan.
+  // GET Segarkan yang mulai sebelum DELETE dan selesai
+  // sesudah refresh pasca-hapus tidak boleh memunculkan lagi
+  // domain terlepas (dengan Lepas Domain aktif).
+  const generasiMuatDomainRef = useRef(0);
   const [domainFeedback, setDomainFeedback] = useState<DomainFeedback>(null);
   // B-451: galat muat konfigurasi domain sebagai keadaan persisten
   // untuk tab — dulu hanya toast, sehingga domain terpasang tampak
@@ -114,7 +124,7 @@ export const Settings: React.FC = () => {
 
   // Backup & Disaster Recovery state
   const [backupStatus, setBackupStatus] = useState<BackupStatusResponse | null>(null);
-  const [isBackupLoading, setIsBackupLoading] = useState(false);
+  const [isBackupLoading, setIsBackupLoading] = useState(true);
   // B-412: galat muat status backup — dulu kegagalannya hanya
   // console.error, jadi tab menampilkan status tak-terukur sebagai
   // klaim definitif.
@@ -152,9 +162,11 @@ export const Settings: React.FC = () => {
   };
 
   const loadDomainConfig = async () => {
+    const generasi = ++generasiMuatDomainRef.current;
     setIsDomainLoading(true);
     try {
       const res = await api.system.domain.get();
+      if (generasi !== generasiMuatDomainRef.current) return;
       setDomainConfig(res);
       setDomainError(null);
       // FE-32 (PR-F6): kedua setter SELALU dipanggil — membungkusnya
@@ -165,10 +177,13 @@ export const Settings: React.FC = () => {
       setInputDomain(res.domain || '');
       setInputMode(modeSSLFormDariDTO(res.mode));
     } catch (err: unknown) {
+      if (generasi !== generasiMuatDomainRef.current) return;
       setDomainError(getErrorMessage(err));
       toast.error('Gagal memuat status domain: ' + getErrorMessage(err));
     } finally {
-      setIsDomainLoading(false);
+      if (generasi === generasiMuatDomainRef.current) {
+        setIsDomainLoading(false);
+      }
     }
   };
 
@@ -569,19 +584,27 @@ export const Settings: React.FC = () => {
     // — saat segarkan konfigurasi gagal (data terakhir),
     // domain terpasang sebenarnya bisa sudah berbeda.
     if (domainError != null && domainConfig != null) return;
-    const confirmed = await confirmModal({
-      title: 'Lepas Domain Kustom',
-      message: 'Apakah Anda yakin ingin melepas domain dan mengembalikan akses ke IP publik bawaan?',
-      danger: true,
-      confirmText: 'Ya, Lepas Domain',
-    });
-    if (!confirmed) {
-      return;
-    }
-
+    // PR-8 ronde 4 (sensus PR8-R4-1): selama muat ulang
+    // konfigurasi berjalan konfigurasi lama tetap tampil —
+    // sesudah DELETE pertama selesai flag hapus lepas
+    // sementara refresh tertunda, jadi klik kedua menerbitkan
+    // DELETE kedua atas domain yang sudah terlepas.
+    if (isDomainLoading) return;
+    if (deletingDomainRef.current) return;
+    deletingDomainRef.current = true;
     setIsDomainDeleting(true);
-    setDomainFeedback(null);
     try {
+      const confirmed = await confirmModal({
+        title: 'Lepas Domain Kustom',
+        message: 'Apakah Anda yakin ingin melepas domain dan mengembalikan akses ke IP publik bawaan?',
+        danger: true,
+        confirmText: 'Ya, Lepas Domain',
+      });
+      if (!confirmed) {
+        return;
+      }
+
+      setDomainFeedback(null);
       await api.system.domain.delete();
       setInputDomain('');
       setDomainFeedback({
@@ -595,6 +618,7 @@ export const Settings: React.FC = () => {
         message: 'Gagal menghapus domain: ' + getErrorMessage(err),
       });
     } finally {
+      deletingDomainRef.current = false;
       setIsDomainDeleting(false);
     }
   };
@@ -687,7 +711,7 @@ export const Settings: React.FC = () => {
           serverIP={serverIP}
           setInputDomain={setInputDomain}
           setInputMode={setInputMode}
-          onRefresh={() => void loadDomainConfig()}
+          onRefresh={() => { if (!deletingDomainRef.current) void loadDomainConfig(); }}
           onSaveDomain={handleSaveDomain}
           onDeleteDomain={() => void handleDeleteDomain()}
         />

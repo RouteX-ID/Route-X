@@ -8,7 +8,7 @@ interface QueryErrorProps {
 }
 
 export const QueryError: React.FC<QueryErrorProps> = ({ message, onRetry }) => (
-  <div role="alert" aria-live="assertive" className="p-5 rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-200 flex items-start justify-between gap-4">
+  <div role="alert" aria-live="assertive" className="p-4 rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-200 flex items-start justify-between gap-4">
     <div className="flex items-start gap-3 min-w-0">
       <AlertCircle className="w-5 h-5 text-rose-400 flex-shrink-0 mt-0.5" aria-hidden="true" />
       <div>

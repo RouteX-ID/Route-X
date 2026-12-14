@@ -106,10 +106,10 @@ describe('Susulan tinjauan UI PR #15: titik bernama tambahan', () => {
     }
   });
 
-  it('Terapkan Filter Log Audit 44px di ponsel; Segarkan tetap 36px (penyimpangan tercatat)', () => {
+  it('Terapkan Filter + Segarkan Log Audit 44px ponsel / 36px desktop (B-1908)', () => {
     const s = baca('pages/AuditLogs.tsx');
     expect(s).toContain('className="min-h-[44px] sm:min-h-[36px]"');
-    expect(s).toContain('className="min-h-[36px]"');
+    expect(s).not.toContain('className="min-h-[36px]"');
   });
 
   it('aksi kartu Penyedia 44px di ponsel + tautan Dokumentasi API 28px', () => {

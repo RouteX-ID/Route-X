@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, act } from '@testing-library/react';
 import { Webhooks } from './Webhooks';
 import { ToastProvider } from '../context/ToastContext';
 import type { Webhook, WebhookDelivery } from '../types';
@@ -36,6 +36,8 @@ const DELIVERY: WebhookDelivery = {
 const mockList = vi.fn(async () => ({ items: [WH] as Webhook[] }));
 const mockDeliveries = vi.fn();
 const mockTest = vi.fn(async (_id: string) => ({ status: 'success', duration_ms: 12 }));
+const mockToggle = vi.fn(async (_id: string, _enabled: boolean) => ({}));
+const mockDelete = vi.fn(async (_id: string) => ({}));
 
 vi.mock('../api/client', () => ({
   // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
@@ -57,8 +59,8 @@ vi.mock('../api/client', () => ({
       getDeliveries: (id: string) => mockDeliveries(id),
       test: (id: string) => mockTest(id),
       create: async () => ({}),
-      toggle: async () => ({}),
-      delete: async () => ({}),
+      toggle: (id: string, enabled: boolean) => mockToggle(id, enabled),
+      delete: (id: string) => mockDelete(id),
       getDelivery: async () => DELIVERY,
     },
   },
@@ -82,7 +84,7 @@ describe('Webhooks — muatan ulang riwayat gagal (B-452)', () => {
     );
 
     // Buka drawer riwayat lewat kartu webhook.
-    fireEvent.click(await screen.findByText('Webhook Uji'));
+    fireEvent.click(await screen.findByRole('button', { name: /Riwayat pengiriman webhook/ })); // B-1901 tombol eksplisit
     expect(await screen.findByText('request.completed')).toBeInTheDocument();
     expect(screen.queryByText(/mungkin basi/)).toBeNull();
 
@@ -128,7 +130,7 @@ describe('Webhooks — pola baku galat halaman (B04)', () => {
     expect(await screen.findByText('Webhook Uji')).toBeInTheDocument();
     // Toggle memicu loadWebhooks ulang — kali ini gagal.
     fireEvent.click(
-      screen.getByRole('button', { name: 'Nonaktifkan webhook Webhook Uji' })
+      screen.getByRole('button', { name: 'Webhook Webhook Uji' })
     );
     expect(
       await screen.findByText(/data terakhir yang berhasil dimuat/)
@@ -191,7 +193,7 @@ describe('Webhooks — ikon tombol keadaan kosong (B-819)', () => {
 // tabIndex 0 + aria-label + Enter/Spasi dengan PENJAGA TARGET
 // (e.target === e.currentTarget) agar tombol bersarang (toggle,
 // Test, Hapus) tidak ikut memicu baris.
-describe('Webhooks — baris terjangkau keyboard (B-878)', () => {
+describe('Webhooks — riwayat via tombol eksplisit (B-1901, supersesi B-878)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockList.mockResolvedValue({ items: [WH] });
@@ -199,58 +201,33 @@ describe('Webhooks — baris terjangkau keyboard (B-878)', () => {
     mockTest.mockResolvedValue({ status: 'success', duration_ms: 12 });
   });
 
-  const renderHalaman = async () => {
+  it('kartu bukan role=button bersarang; tombol Riwayat membuka riwayat', async () => {
     render(
       <ToastProvider>
         <Webhooks />
       </ToastProvider>
     );
-    return screen.findByRole('button', {
-      name: 'Lihat riwayat pengiriman webhook Webhook Uji',
-    });
-  };
-
-  it('baris ter-render dengan role button dan tabIndex 0', async () => {
-    const baris = await renderHalaman();
-    expect(baris).toHaveAttribute('tabIndex', '0');
-  });
-
-  it('B-1701: baris adalah panel samar per entitas, bukan daftar datar berpembagi', async () => {
-    const baris = await renderHalaman();
-    // Panel samar per entitas meniru ProviderCard (aturan B-1631).
-    expect(baris.className).toContain('bg-bg-surface-1/40');
-    expect(baris.className).toContain('border-border/60');
-    expect(baris.className).toContain('rounded-xl');
-    expect(baris.className).toContain('p-3');
-    expect(baris.className).toContain('sm:p-5');
-    // Wadah tumpukan berjarak, BUKAN pembagi daftar lama.
-    const wadah = baris.parentElement;
-    expect(wadah?.className).toContain('space-y-4');
-    expect(wadah?.className).not.toContain('divide-y');
-    expect(wadah?.className).not.toContain('border-y');
-  });
-
-  it('Enter pada baris membuka riwayat pengiriman', async () => {
-    const baris = await renderHalaman();
-    fireEvent.keyDown(baris, { key: 'Enter' });
+    const tombol = await screen.findByRole('button', { name: /Riwayat pengiriman webhook/ });
+    // Kartu induk tidak interaktif (nested-interactive B-1901).
+    expect(tombol.closest('[role="button"]')).toBeNull();
+    fireEvent.click(tombol);
     expect(mockDeliveries).toHaveBeenCalledWith('wh-1');
     expect(await screen.findByText('Pengiriman Webhook')).toBeInTheDocument();
   });
 
-  it('Spasi pada baris membuka riwayat pengiriman', async () => {
-    const baris = await renderHalaman();
-    fireEvent.keyDown(baris, { key: ' ' });
-    expect(mockDeliveries).toHaveBeenCalledWith('wh-1');
-  });
-
-  it('Enter pada tombol toggle bersarang TIDAK membuka riwayat (penjaga target)', async () => {
-    const baris = await renderHalaman();
-    expect(baris).toHaveAttribute('tabIndex', '0');
-    const toggle = screen.getByRole('button', {
-      name: 'Nonaktifkan webhook Webhook Uji',
-    });
-    fireEvent.keyDown(toggle, { key: 'Enter' });
-    expect(mockDeliveries).not.toHaveBeenCalled();
+  it('B-1701: kartu adalah panel samar per entitas', async () => {
+    render(
+      <ToastProvider>
+        <Webhooks />
+      </ToastProvider>
+    );
+    const tombol = await screen.findByRole('button', { name: /Riwayat pengiriman webhook/ });
+    const kartu = tombol.closest('.rounded-xl');
+    expect(kartu?.className).toContain('bg-bg-surface-1/40');
+    expect(kartu?.className).toContain('border-border/60');
+    expect(kartu?.className).toContain('p-3');
+    expect(kartu?.className).toContain('sm:p-5');
+    expect(kartu?.parentElement?.className).toContain('space-y-4');
   });
 });
 
@@ -275,8 +252,11 @@ describe('Webhooks — sakelar kartu 44px di ponsel (B-1703)', () => {
       </ToastProvider>
     );
     const toggle = await screen.findByRole('button', {
-      name: 'Nonaktifkan webhook Webhook Uji',
+      name: 'Webhook Webhook Uji',
     });
+    // PR-8 ronde 2 (Blacksmith P3): label stabil, keadaan lewat
+    // aria-pressed — bukan label aksi yang berubah.
+    expect(toggle).toHaveAttribute('aria-pressed', 'true');
     const kelas = toggle.className.split(/\s+/);
     // Lantai 44px di ponsel (tanpa prefiks sm:).
     expect(kelas).toContain('min-h-[44px]');
@@ -299,7 +279,7 @@ describe('Webhooks — sakelar kartu 44px di ponsel (B-1703)', () => {
       </ToastProvider>
     );
     const toggle = await screen.findByRole('button', {
-      name: 'Nonaktifkan webhook Webhook Uji',
+      name: 'Webhook Webhook Uji',
     });
     const pembungkus = toggle.parentElement;
     expect(pembungkus?.className.split(/\s+/)).toContain('shrink-0');
@@ -321,7 +301,7 @@ describe('Webhooks — judul detail pengiriman Indonesia-primer (B-883)', () => 
         <Webhooks />
       </ToastProvider>
     );
-    fireEvent.click(await screen.findByText('Webhook Uji'));
+    fireEvent.click(await screen.findByRole('button', { name: /Riwayat pengiriman webhook/ })); // B-1901 tombol eksplisit
     const tombolDetail = await screen.findByRole('button', {
       name: 'Lihat detail pengiriman request.completed',
     });
@@ -575,5 +555,136 @@ describe('Webhooks — chip event kartu saat `*` aktif (B-1700)', () => {
     await renderDaftar([{ ...WH, events: [] }]);
     expect(screen.getByText('Semua Peristiwa')).toBeInTheDocument();
     expect(screen.queryByText('*')).toBeNull();
+  });
+});
+
+// PR-8 ronde 3 (sensus pola Users): refresh sesudah toggle
+// tertunda — Ubah dari baris basi menyalin formulir pra-simpan
+// (payload utuh membatalkan simpan pertama) dan toggle kedua
+// atas enabled lama membatalkan toggle pertama.
+describe('Webhooks — kunci refresh sesudah toggle (PR-8 ronde 3)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockList.mockResolvedValue({ items: [WH] });
+    mockToggle.mockResolvedValue({});
+  });
+
+  it('respons daftar tertunda → Ubah + toggle nonaktif, klik ditolak, lepas sesudah refresh', async () => {
+    render(
+      <ToastProvider>
+        <Webhooks />
+      </ToastProvider>,
+    );
+    const tombolToggle = await screen.findByRole('button', { name: 'Webhook Webhook Uji' });
+    expect(screen.getByRole('button', { name: 'Ubah' })).not.toBeDisabled();
+
+    let selesaikan!: (v: { items: Webhook[] }) => void;
+    mockList.mockImplementationOnce(
+      () => new Promise<{ items: Webhook[] }>((r) => { selesaikan = r; }),
+    );
+    fireEvent.click(tombolToggle);
+    await vi.waitFor(() => expect(mockToggle).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Ubah' })).toBeDisabled());
+    expect(screen.getByRole('button', { name: 'Webhook Webhook Uji' })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ubah' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Webhook Webhook Uji' }));
+    expect(screen.queryByText('Ubah Webhook')).toBeNull();
+    expect(mockToggle).toHaveBeenCalledTimes(1);
+
+    selesaikan({ items: [{ ...WH, enabled: false }] });
+    await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Ubah' })).not.toBeDisabled());
+    fireEvent.click(screen.getByRole('button', { name: 'Ubah' }));
+    expect(await screen.findByText('Ubah Webhook')).toBeInTheDocument();
+  });
+});
+
+// PR8-R4-1 (Neon ronde 4): sesudah DELETE pertama selesai
+// kunci per-item lepas sementara refresh daftar tertunda —
+// Hapus atas kartu basi yang sama menerbitkan DELETE kedua.
+describe('Webhooks — kunci refresh sesudah hapus (PR8-R4-1)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockToggle.mockResolvedValue({});
+    mockDelete.mockResolvedValue({});
+  });
+
+  it('respons daftar tertunda sesudah DELETE → Hapus nonaktif, klik kedua ditolak, DELETE tepat 1x, lepas sesudah refresh', async () => {
+    const WH2: Webhook = { ...WH, id: 'wh-2', name: 'Webhook Kedua' };
+    mockList.mockResolvedValue({ items: [WH, WH2] });
+    render(
+      <ToastProvider>
+        <Webhooks />
+      </ToastProvider>,
+    );
+    const tombolHapus = await screen.findAllByRole('button', { name: 'Hapus' });
+    expect(tombolHapus).toHaveLength(2);
+    expect(tombolHapus[0]).not.toBeDisabled();
+
+    let selesaikan!: (v: { items: Webhook[] }) => void;
+    mockList.mockImplementationOnce(
+      () => new Promise<{ items: Webhook[] }>((r) => { selesaikan = r; }),
+    );
+    fireEvent.click(tombolHapus[0]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Ya, Hapus' }));
+    await vi.waitFor(() => expect(mockDelete).toHaveBeenCalledTimes(1));
+    expect(mockDelete).toHaveBeenCalledWith('wh-1');
+
+    // Refresh tertunda: kartu basi masih tampil, Hapus terkunci.
+    await vi.waitFor(() =>
+      expect(screen.getAllByRole('button', { name: 'Hapus' })[0]).toBeDisabled(),
+    );
+    fireEvent.click(screen.getAllByRole('button', { name: 'Hapus' })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Hapus' })[1]);
+    expect(screen.queryByRole('button', { name: 'Ya, Hapus' })).toBeNull();
+    expect(mockDelete).toHaveBeenCalledTimes(1);
+
+    selesaikan({ items: [WH2] });
+    await vi.waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Hapus' })).not.toBeDisabled(),
+    );
+    expect(screen.queryByText('Webhook Uji')).toBeNull();
+    expect(mockDelete).toHaveBeenCalledTimes(1);
+  });
+
+  it('PR-8 ronde 5: respons muatan lebih lama yang selesai sesudah muatan terbaru diabaikan — webhook terhapus tidak muncul lagi', async () => {
+    const WH2: Webhook = { ...WH, id: 'wh-2', name: 'Webhook Kedua' };
+    mockList.mockResolvedValue({ items: [WH, WH2] });
+    render(
+      <ToastProvider>
+        <Webhooks />
+      </ToastProvider>,
+    );
+    expect(await screen.findAllByRole('button', { name: 'Hapus' })).toHaveLength(2);
+
+    // Toggle webhook kedua tertunda di server.
+    let selesaikanToggle!: (v: Record<string, never>) => void;
+    mockToggle.mockImplementationOnce(
+      () => new Promise<Record<string, never>>((r) => { selesaikanToggle = r; }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Webhook Webhook Kedua' }));
+    await vi.waitFor(() => expect(mockToggle).toHaveBeenCalledTimes(1));
+
+    // Hapus webhook pertama; refresh pasca-hapus (muatan lama)
+    // ditahan membawa daftar pra-hapus.
+    let selesaikanMuatLama!: (v: { items: Webhook[] }) => void;
+    mockList.mockImplementationOnce(
+      () => new Promise<{ items: Webhook[] }>((r) => { selesaikanMuatLama = r; }),
+    );
+    fireEvent.click(screen.getAllByRole('button', { name: 'Hapus' })[0]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Ya, Hapus' }));
+    await vi.waitFor(() => expect(mockDelete).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(mockList).toHaveBeenCalledTimes(2));
+
+    // Toggle selesai → refresh-nya (muatan terbaru) segar tanpa wh-1.
+    mockList.mockResolvedValueOnce({ items: [{ ...WH2, enabled: false }] });
+    await act(async () => { selesaikanToggle({}); });
+    await vi.waitFor(() => expect(screen.queryByText('Webhook Uji')).toBeNull());
+
+    // Muatan lama akhirnya selesai membawa wh-1 lagi: diabaikan.
+    await act(async () => { selesaikanMuatLama({ items: [WH, WH2] }); });
+    expect(screen.queryByText('Webhook Uji')).toBeNull();
+    expect(screen.getByText('Webhook Kedua')).toBeInTheDocument();
+    expect(mockDelete).toHaveBeenCalledTimes(1);
   });
 });

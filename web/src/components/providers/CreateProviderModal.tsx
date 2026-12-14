@@ -619,7 +619,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
             <button
               type="button"
               onClick={() => void loadData()}
-              className="underline font-medium shrink-0 cursor-pointer"
+              className="underline font-medium shrink-0 cursor-pointer inline-flex items-center min-h-[44px] sm:min-h-[28px] px-1"
             >
               Muat Ulang
             </button>
@@ -1052,7 +1052,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                       onClick={handleTestSocket}
                       isLoading={socketPingStatus?.testing}
                       icon={<Activity className="w-3.5 h-3.5 text-accent-text" aria-hidden="true" />}
-                      className="min-h-[38px] text-xs"
+                      className="min-h-[44px] sm:min-h-[38px] text-xs"
                       aria-label="Uji respons socket server lokal"
                     >
                       Uji Respons Socket ({newProv.base_url})

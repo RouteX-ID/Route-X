@@ -161,7 +161,7 @@ export const RequestTableRow: React.FC<RequestTableRowProps> = ({
             dan menyala penuh saat hover/fokus — sebelumnya
             opacity-0 membuat kolom Aksi tampak kosong dan baris
             tak terlihat dapat diklik. */}
-        <span className="inline-flex items-center gap-1 text-accent-text opacity-60 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity font-medium">
+        <span className="inline-flex items-center gap-1 text-accent-text transition-opacity font-medium">
           Detail <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
         </span>
       </td>

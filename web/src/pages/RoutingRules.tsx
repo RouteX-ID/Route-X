@@ -167,6 +167,9 @@ export const RoutingRules: React.FC = () => {
   const handleToggle = async (r: RoutingRule) => {
     // B-691: pertahanan lapis kedua di belakang switch yang
     // nonaktif — tidak ada toggle atas kartu aturan basi.
+    // PR-8 (Blacksmith P1): baris lama selama muat ulang juga
+    // dikunci — payload/keadaan pra-refresh tidak boleh menulis.
+    if (isRulesLoading) return;
     if (rulesError != null && rules.length > 0) return;
     // B-984: pertahanan lapis kedua di belakang switch kartu yang
     // nonaktif — tidak ada PUT toggle kedua atas aturan yang sama
@@ -187,6 +190,7 @@ export const RoutingRules: React.FC = () => {
   const handleDelete = async (id: string) => {
     // B-714 (Fase 36): hapus adalah tulis destruktif atas
     // kartu basi — Fase 35 hanya membekukan toggle.
+    if (isRulesLoading) return;
     if (rulesError != null && rules.length > 0) return;
     // B-1072 (Putaran #20 K-02): lapis 1 dipasang SEBELUM
     // konfirmasi, pola B-1050 — hapus kedua selagi konfirmasi/
@@ -222,6 +226,11 @@ export const RoutingRules: React.FC = () => {
     // B-714: drawer edit membangun payload utuh dari objek
     // aturan — aturan basi tidak boleh dibuka untuk diedit
     // (pola yang ditutup B-691 untuk Edit di halaman Egress).
+    // PR-8 (Blacksmith P1): selama refresh sesudah simpan pertama
+    // baris lama masih tampil — membuka Ubah darinya membangun
+    // payload pra-simpan sehingga simpan kedua membatalkan yang
+    // pertama. Dikunci sampai muat ulang selesai.
+    if (isRulesLoading) return;
     if (rulesError != null && rules.length > 0) return;
     setEditingRule(r);
     setIsEditOpen(true);
@@ -230,6 +239,7 @@ export const RoutingRules: React.FC = () => {
   const handleOpenProviders = (r: RoutingRule) => {
     // B-714: drawer provider menyimpan bobot untuk objek
     // aturan yang sama — gerbang yang sama.
+    if (isRulesLoading) return;
     if (rulesError != null && rules.length > 0) return;
     setSelectedRuleForProviders(r);
     setIsProvidersDrawerOpen(true);
@@ -261,6 +271,9 @@ export const RoutingRules: React.FC = () => {
   // basi — muat ulang aturan gagal sementara daftar lamanya
   // tampil. Toggle kartu dibekukan selama keadaan ini.
   const rulesBasi = rulesError != null && rules.length > 0;
+  // PR-8 (Blacksmith P1): kunci kartu yang sama selama muat ulang
+  // berjalan (baris lama tampil), bukan hanya sesudahnya gagal.
+  const rulesTerkunci = rulesBasi || isRulesLoading;
 
   // B-714: penjaga simpan drawer Edit/Providers membaca
   // sumberGagal (sumber sekunder) — keadaan rules basi wajib
@@ -328,7 +341,7 @@ export const RoutingRules: React.FC = () => {
         </div>
       )}
 
-      {isRulesLoading ? (
+      {isRulesLoading && rules.length === 0 ? (
         <div className="divide-y divide-border/60 animate-pulse" aria-hidden="true">
           {[...Array(3)].map((_, idx) => (
             <div key={idx} className="py-5 space-y-3">
@@ -379,7 +392,7 @@ export const RoutingRules: React.FC = () => {
               providers={providers}
               modelsBasi={modelsBasi}
               providersBasi={providersBasi}
-              rulesBasi={rulesBasi}
+              rulesBasi={rulesTerkunci}
               isToggling={togglingRuleId === r.id}
               isDeleting={deletingRuleId === r.id}
               onEdit={handleOpenEdit}

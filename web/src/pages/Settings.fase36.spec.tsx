@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Settings } from './Settings';
 import { api } from '../api/client';
@@ -227,5 +227,62 @@ describe('Settings — sensus gerbang aksi tulis per tab atas keadaan basi (B-71
     expect(kosongkan).toBeDisabled();
     fireEvent.click(kosongkan);
     expect(api.system.flushCache).not.toHaveBeenCalled();
+  });
+
+  it('PR-8 ronde 4 (sensus PR8-R4-1): DELETE domain selesai, refresh konfigurasi tertunda → Lepas Domain TERKUNCI, DELETE tepat 1x', async () => {
+    render(<QueryClientProvider client={new QueryClient()}><Settings /></QueryClientProvider>);
+    const lepas = await screen.findByRole('button', { name: /Lepas Domain/i });
+    expect(lepas).not.toBeDisabled();
+
+    let selesaikan!: (v: DomainConfig) => void;
+    vi.mocked(api.system.domain.get).mockImplementationOnce(
+      () => new Promise<DomainConfig>((r) => { selesaikan = r; }),
+    );
+    fireEvent.click(lepas);
+    await waitFor(() => expect(api.system.domain.delete).toHaveBeenCalledTimes(1));
+
+    // Refresh tertunda: konfigurasi lama (berdomain) masih
+    // tampil, tombol terkunci dan klik kedua ditolak handler.
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /Lepas Domain/i })).toBeDisabled(),
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Lepas Domain/i }));
+    expect(api.system.domain.delete).toHaveBeenCalledTimes(1);
+    expect(mockConfirmModal).toHaveBeenCalledTimes(1);
+
+    selesaikan({ ...MOCK_DOMAIN_CONFIG, domain: '', status: 'unconfigured' });
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: /Lepas Domain/i })).toBeNull(),
+    );
+    expect(api.system.domain.delete).toHaveBeenCalledTimes(1);
+  });
+
+  it('PR-8 ronde 5: DELETE domain tertunda → Segarkan TERKUNCI, tidak ada GET pra-hapus, domain tidak muncul lagi', async () => {
+    render(<QueryClientProvider client={new QueryClient()}><Settings /></QueryClientProvider>);
+    const lepas = await screen.findByRole('button', { name: /Lepas Domain/i });
+    const panggilanGetAwal = vi.mocked(api.system.domain.get).mock.calls.length;
+
+    let selesaikanDelete!: (v: { status: string }) => void;
+    vi.mocked(api.system.domain.delete).mockImplementationOnce(
+      () => new Promise<{ status: string }>((r) => { selesaikanDelete = r; }),
+    );
+    fireEvent.click(lepas);
+    await waitFor(() => expect(api.system.domain.delete).toHaveBeenCalledTimes(1));
+
+    // Selama DELETE tertunda Segarkan nonaktif dan kliknya tidak
+    // memulai GET yang bisa menangkap konfigurasi pra-hapus.
+    const segarkan = screen.getByRole('button', { name: /Segarkan/ });
+    expect(segarkan).toBeDisabled();
+    fireEvent.click(segarkan);
+    expect(vi.mocked(api.system.domain.get).mock.calls.length).toBe(panggilanGetAwal);
+
+    vi.mocked(api.system.domain.get).mockResolvedValue({
+      ...MOCK_DOMAIN_CONFIG, domain: '', status: 'unconfigured',
+    });
+    await act(async () => { selesaikanDelete({ status: 'ok' }); });
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: /Lepas Domain/i })).toBeNull(),
+    );
+    expect(api.system.domain.delete).toHaveBeenCalledTimes(1);
   });
 });

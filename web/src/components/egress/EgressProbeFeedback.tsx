@@ -67,8 +67,9 @@ export const EgressProbeFeedback: React.FC<EgressProbeFeedbackProps> = ({
         )}
       </div>
       <button
+        type="button"
         onClick={onDismiss}
-        className="text-text-muted hover:text-white text-xs font-bold px-1 cursor-pointer"
+        className="text-text-muted hover:text-white text-xs font-bold px-1 cursor-pointer min-w-[44px] min-h-[44px] sm:min-w-[28px] sm:min-h-[28px] inline-flex items-center justify-center shrink-0"
         aria-label="Tutup notifikasi"
       >
         <X className="w-3.5 h-3.5" aria-hidden="true" />

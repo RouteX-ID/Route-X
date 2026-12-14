@@ -45,11 +45,11 @@ describe('sapuan B-1735 — wadah pemilih mode EditRuleDrawer samar /40', () => 
     const edit = bacaWeb('components/routing/EditRuleDrawer.tsx');
     const buat = bacaWeb('components/routing/CreateRuleDrawer.tsx');
     const wadah =
-      'grid grid-cols-2 gap-1.5 p-1 bg-bg-surface-2/40 border border-border rounded-xl';
+      'grid grid-cols-2 gap-2 p-1 bg-bg-surface-2/40 border border-border rounded-xl';
     expect(edit).toContain(wadah);
     expect(buat).toContain(wadah);
     expect(edit).not.toContain(
-      'grid grid-cols-2 gap-1.5 p-1 bg-bg-surface-2 border border-border rounded-xl',
+      'grid grid-cols-2 gap-2 p-1 bg-bg-surface-2 border border-border rounded-xl',
     );
   });
 });

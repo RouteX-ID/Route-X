@@ -214,7 +214,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
               onClick={toggleCollapse}
               aria-label="Ciutkan Panduan"
               aria-expanded={true}
-              className="inline-flex items-center gap-1 px-2 py-1 min-h-[28px] whitespace-nowrap text-xs text-text-secondary hover:text-white rounded-md hover:bg-bg-surface-2 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1 px-2 py-1 min-h-[44px] sm:min-h-[28px] whitespace-nowrap text-xs text-text-secondary hover:text-white rounded-md hover:bg-bg-surface-2 transition-colors cursor-pointer"
               title="Ciutkan panduan untuk mengosongkan ruang layar"
             >
               <span>Ciutkan Panduan</span>
@@ -254,7 +254,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
               <Server className="w-3.5 h-3.5 text-text-muted group-hover:text-text-secondary transition-colors" aria-hidden="true" />
             </div>
             <h4 className="text-xs font-medium text-text-primary group-hover:text-white transition-colors">
-              Tambah Penyedia AI Upstream
+              Tambah Penyedia Upstream
             </h4>
             <p className="text-[11px] text-text-secondary leading-relaxed">
               Daftarkan OpenAI, Anthropic, Gemini, Groq, atau Ollama dengan Kunci API Anda.
@@ -482,7 +482,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
               }}
               icon={<ChevronRight className="w-4 h-4" aria-hidden="true" />}
             >
-              {selectedRecipe === 'coding' ? 'Buka Pengaturan CLI Lengkap' : 'Atur Perutean Cerdas'}
+              {selectedRecipe === 'coding' ? 'Buka Pengaturan CLI Lengkap' : 'Atur Perutean & Failover'}
             </Button>
           </div>
         }
@@ -551,10 +551,10 @@ export ANTHROPIC_API_KEY="<KUNCI_API_ROUTEX_ANDA>"`}
                 <h3 className="font-medium text-text-primary">Langkah Mudah Penerapan:</h3>
                 <ol className="list-decimal list-inside space-y-1.5 text-text-secondary">
                   <li>
-                    Buka menu <strong className="text-text-primary">Penyedia AI</strong> dan tambahkan Kunci API DeepSeek atau Groq.
+                    Buka menu <strong className="text-text-primary">Penyedia</strong> dan tambahkan Kunci API DeepSeek atau Groq.
                   </li>
                   <li>
-                    Buka menu <strong className="text-text-primary">Perutean Cerdas</strong>, pilih mode Failover &amp; Kaskade Combo.
+                    Buka menu <strong className="text-text-primary">Perutean &amp; Failover</strong>, pilih mode Failover &amp; Kaskade Combo.
                   </li>
                   <li>
                     Setel Tier 1 ke DeepSeek V3, dan Tier 2 ke Claude 3.5 Sonnet / GPT-4o.
@@ -574,10 +574,10 @@ export ANTHROPIC_API_KEY="<KUNCI_API_ROUTEX_ANDA>"`}
                 <h3 className="font-medium text-text-primary">Langkah Pengaktifan:</h3>
                 <ol className="list-decimal list-inside space-y-1.5 text-text-secondary">
                   <li>
-                    Pastikan minimal 2 Penyedia AI upstream terhubung.
+                    Pastikan minimal 2 penyedia upstream terhubung.
                   </li>
                   <li>
-                    Buka menu <strong className="text-text-primary">Perutean Cerdas</strong>, pilih mode Failover &amp; Kaskade Combo.
+                    Buka menu <strong className="text-text-primary">Perutean &amp; Failover</strong>, pilih mode Failover &amp; Kaskade Combo.
                   </li>
                   <li>
                     Centang kedua penyedia untuk mengaktifkan pemulihan otomatis.

@@ -734,6 +734,7 @@ export const Providers: React.FC = () => {
             {KNOWN_PROVIDERS.map((preset) => (
               <button
                 key={preset.id}
+                type="button"
                 onClick={() => handleSelectPreset(preset)}
                 className="w-full py-2.5 hover:bg-bg-surface-1/60 transition-colors flex items-center text-left gap-3 group cursor-pointer"
               >

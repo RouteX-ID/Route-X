@@ -122,13 +122,19 @@ describe('UsersPage — sensus gerbang aksi tulis atas daftar basi (B-715)', () 
     expect(mockDelete).not.toHaveBeenCalled();
   });
 
-  it('daftar basi → Cabut Sesi di drawer Kelola ditolak di handler', async () => {
+  it('daftar basi → Kelola terkunci, drawer tidak terbuka, Cabut Sesi tak terjangkau', async () => {
+    // PR-8 ronde 3 (Blacksmith) supersesi sadar: dulu drawer
+    // Kelola masih bisa dibuka dari daftar basi dan hanya
+    // handler Cabut Sesi yang menolak; kini pembukanya sendiri
+    // terkunci (openDetail menyalin nama basi ke isian rename),
+    // jadi permukaan tulis drawer tak terjangkau sama sekali.
     await jadikanDaftarBasi();
-    const kelola = screen.getAllByRole('button', { name: 'Kelola' })[0];
-    fireEvent.click(kelola);
-    const cabut = await screen.findByRole('button', { name: /Cabut Sesi/ });
-    fireEvent.click(cabut);
-    expect(screen.queryByRole('button', { name: 'Ya, Cabut' })).not.toBeInTheDocument();
+    const kelola = screen.getAllByRole('button', { name: 'Kelola' });
+    expect(kelola.length).toBe(2);
+    kelola.forEach((b) => expect(b).toBeDisabled());
+    kelola.forEach((b) => fireEvent.click(b));
+    expect(screen.queryByText('Kelola Pengguna')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Cabut Sesi/ })).not.toBeInTheDocument();
     expect(mockRevoke).not.toHaveBeenCalled();
   });
 });

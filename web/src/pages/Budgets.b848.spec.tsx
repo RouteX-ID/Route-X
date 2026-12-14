@@ -153,7 +153,7 @@ describe('Budgets — validasi rancangan rate limit tampil pada jalur klik sungg
       // B-1613: asersi toast di berkas ini kini menyertakan judul
       // "Data Anggaran Tidak Lengkap" (argumen kedua baru) — pesan dan
       // kekuatan asersi tidak berubah.
-      expect(mockToastError).toHaveBeenCalledWith('Pilih atau masukkan target cakupan.', 'Data Anggaran Tidak Lengkap');
+      expect(mockToastError).toHaveBeenCalledWith('Pilih atau masukkan target cakupan.', 'Data Batas Laju Tidak Lengkap');
     });
     expect(mockCreateRateLimit).not.toHaveBeenCalled();
   });
@@ -181,7 +181,7 @@ describe('Budgets — validasi rancangan rate limit tampil pada jalur klik sungg
     fireEvent.change(fieldById('rate-limit-rps'), { target: { value: '0' } });
     klikSimpan();
     await waitFor(() => {
-      expect(mockToastError).toHaveBeenCalledWith('Isi minimal satu batas (RPM/TPM/RPS) lebih dari 0.', 'Data Anggaran Tidak Lengkap');
+      expect(mockToastError).toHaveBeenCalledWith('Isi minimal satu batas (RPM/TPM/RPS) lebih dari 0.', 'Data Batas Laju Tidak Lengkap');
     });
     expect(mockCreateRateLimit).not.toHaveBeenCalled();
   });
@@ -283,7 +283,7 @@ describe('Budgets — galat inline drawer rate limit (B-948)', () => {
     const target = fieldById('rate-limit-target-kunci');
     expect(target).toHaveAttribute('aria-invalid', 'true');
     expect(target.getAttribute('aria-describedby')).toContain('rate-limit-target-galat');
-    expect(mockToastError).toHaveBeenCalledWith('Pilih atau masukkan target cakupan.', 'Data Anggaran Tidak Lengkap');
+    expect(mockToastError).toHaveBeenCalledWith('Pilih atau masukkan target cakupan.', 'Data Batas Laju Tidak Lengkap');
     expect(mockCreateRateLimit).not.toHaveBeenCalled();
   });
 

@@ -86,6 +86,14 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
     limitsAdaRef.current = limits.length > 0;
   }, [limits]);
   const [limitsBasi, setLimitsBasi] = useState(false);
+  // PR-8 ronde 2 (Blacksmith P2): selama refresh sesudah mutasi
+  // berjalan (isLoading, daftar lama masih tampil), kartu adalah
+  // keadaan basi — Setel Ulang Periode kedua sebelum refresh
+  // selesai akan menghapus belanja baru yang masuk sesudah reset
+  // pertama. Kunci aksi kartu selama basi ATAU refresh, pola
+  // aksiTerkunci Egress.
+  const budgetsTerkunci = budgetsBasi || isLoading;
+  const limitsTerkunci = limitsBasi || isLoading;
   // B-1072 (Putaran #20 K-02): aturan limit yang sedang dihapus —
   // pola yang sama dengan hapus anggaran di halaman ini.
   const [deletingLimitId, setDeletingLimitId] = useState<string | null>(null);
@@ -182,7 +190,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
   const handleResetBudget = async (id: string) => {
     // B-713: reset adalah tulis destruktif atas kartu basi —
     // gerbang lapis kedua di belakang tombol yang nonaktif.
-    if (budgetsBasi) return;
+    if (budgetsTerkunci) return;
     // B-1090 (Putaran #21 K-01): lapis 1 dipasang SEBELUM
     // konfirmasi, pola B-1050 — reset kedua selagi konfirmasi/
     // reset pertama berjalan tidak membuka konfirmasi tandingan
@@ -215,7 +223,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
   const handleToggleBudget = async (b: Budget) => {
     // B-691: pertahanan lapis kedua di belakang tombol kartu
     // yang nonaktif — tidak ada toggle atas kartu anggaran basi.
-    if (budgetsBasi) return;
+    if (budgetsTerkunci) return;
     // B-984: pertahanan lapis kedua di belakang tombol kartu yang
     // nonaktif — tidak ada PUT toggle kedua atas anggaran yang sama
     // selama PUT pertamanya berjalan.
@@ -235,7 +243,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
 
   const handleDeleteBudget = async (id: string) => {
     // B-713: hapus atas kartu basi ditolak di lapis handler.
-    if (budgetsBasi) return;
+    if (budgetsTerkunci) return;
     // B-1072 (Putaran #20 K-02): lapis 1 dipasang SEBELUM
     // konfirmasi, pola B-1050 — hapus kedua selagi konfirmasi/
     // DELETE pertama berjalan tidak membuka konfirmasi tandingan
@@ -333,16 +341,16 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
     const tpm = num(formData.tokens_per_minute);
     const rps = num(formData.requests_per_second);
     if (rpm < 0 || tpm < 0 || rps < 0) {
-      toast.error('RPM/TPM/RPS tidak boleh negatif.', 'Data Anggaran Tidak Lengkap');
+      toast.error('RPM/TPM/RPS tidak boleh negatif.', 'Data Batas Laju Tidak Lengkap');
       return { field: 'batas' as const, pesan: 'RPM/TPM/RPS tidak boleh negatif.' };
     }
     if (rpm === 0 && tpm === 0 && rps === 0) {
-      toast.error('Isi minimal satu batas (RPM/TPM/RPS) lebih dari 0.', 'Data Anggaran Tidak Lengkap');
+      toast.error('Isi minimal satu batas (RPM/TPM/RPS) lebih dari 0.', 'Data Batas Laju Tidak Lengkap');
       return { field: 'batas' as const, pesan: 'Isi minimal satu batas (RPM/TPM/RPS) lebih dari 0.' };
     }
     const finalScopeId = formData.scope === 'global' ? 'global' : formData.scope_id.trim();
     if (!finalScopeId) {
-      toast.error('Pilih atau masukkan target cakupan.', 'Data Anggaran Tidak Lengkap');
+      toast.error('Pilih atau masukkan target cakupan.', 'Data Batas Laju Tidak Lengkap');
       return { field: 'target' as const, pesan: 'Pilih atau masukkan target cakupan.' };
     }
     try {
@@ -369,7 +377,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
   const handleDeleteLimit = async (id: string) => {
     // B-713: hapus limit atas daftar limits basi ditolak di
     // lapis handler (keadaan basi per sumber limits).
-    if (limitsBasi) return;
+    if (limitsTerkunci) return;
     // B-1072 (Putaran #20 K-02): lapis 1 dipasang SEBELUM
     // konfirmasi, pola B-1050 — lihat handleDeleteBudget.
     if (deletingLimitIdRef.current !== null) return;
@@ -451,7 +459,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
       />
 
       {/* Tab Switcher Pills */}
-      <div className="flex flex-nowrap overflow-x-auto border-b border-border/80 gap-1 sm:gap-2" role="tablist">
+      <div className="flex flex-nowrap overflow-x-auto border-b border-border/80 gap-2" role="tablist">
         <button
           type="button"
           role="tab"
@@ -528,7 +536,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
       {/* ===================== TAB 1: BATAS ANGGARAN (USD) ===================== */}
       {activeTab === 'budgets' && (
         <div role="tabpanel" id="panel-budgets" aria-labelledby="tab-budgets" className="space-y-6">
-          {isLoading ? (
+          {isLoading && budgets.length === 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" data-testid="budgets-loading-skeleton">
               {[1, 2, 3].map((i) => (
                 <Card key={i} bodyClassName="p-3 sm:p-5 space-y-4" className="animate-pulse">
@@ -614,8 +622,8 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
                   onToggle={handleToggleBudget}
                   onReset={handleResetBudget}
                   onDelete={handleDeleteBudget}
-                  toggleTerkunci={budgetsBasi}
-                  aksiTerkunci={budgetsBasi}
+                  toggleTerkunci={budgetsTerkunci}
+                  aksiTerkunci={budgetsTerkunci}
                   isToggling={togglingBudgetId === b.id}
                   isDeleting={deletingBudgetId === b.id}
                   isResetting={resettingBudgetId === b.id}
@@ -629,7 +637,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
       {/* ===================== TAB 2: BATAS LAJU TRAFIK (RATE LIMITS) ===================== */}
       {activeTab === 'limits' && (
         <div role="tabpanel" id="panel-limits" aria-labelledby="tab-limits" className="space-y-6">
-          {isLoading ? (
+          {isLoading && limits.length === 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" data-testid="limits-loading-skeleton">
               {[1, 2, 3].map((i) => (
                 <Card key={i} bodyClassName="p-3 sm:p-5 space-y-4" className="animate-pulse">
@@ -687,7 +695,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
                   limit={l}
                   scopeDisplay={getScopeDisplay(l.scope, l.scope_id, apiKeys, models)}
                   onDelete={handleDeleteLimit}
-                  hapusTerkunci={limitsBasi}
+                  hapusTerkunci={limitsTerkunci}
                   isDeleting={deletingLimitId === l.id}
                 />
               ))}

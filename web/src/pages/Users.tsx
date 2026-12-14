@@ -104,7 +104,19 @@ export const UsersPage: React.FC = () => {
   const [galatKelolaNama, setGalatKelolaNama] = useState<string | null>(null);
   const [galatKelolaSandi, setGalatKelolaSandi] = useState<string | null>(null);
 
+  // PR-8 ronde 6 (Blacksmith P2): generasi muat daftar, pola
+  // Webhooks — hanya muatan TERBARU yang boleh diterapkan.
+  // listAll multi-halaman: muatan lama bisa sudah mengumpulkan
+  // halaman 1 (memuat pengguna yang kemudian terhapus) saat
+  // muatan segar sesudah hapus selesai lebih dulu; tanpa penjaga
+  // ini muatan lama yang selesai terakhir menimpa daftar segar,
+  // memunculkan lagi pengguna terhapus, dan mengaktifkan lagi
+  // aksi tulis atasnya. Flag loading pun hanya dilepas muatan
+  // terbaru, agar kunci aksi tidak lepas selagi muatan segar
+  // masih berjalan.
+  const generasiMuatRef = useRef(0);
   const loadAll = async () => {
+    const generasi = ++generasiMuatRef.current;
     setIsLoading(true);
     try {
       // B-1440: dulu hanya halaman pertama (50) yang dibaca dan
@@ -113,19 +125,33 @@ export const UsersPage: React.FC = () => {
       // daftar kunci API; bila pengaman fetchAllPages berhenti lebih
       // dulu, penanda terpotong ditampilkan, bukan disembunyikan.
       const uRes = await api.users.listAll();
+      if (generasi !== generasiMuatRef.current) return;
       setUsers(uRes.items || []);
       setDaftarTerpotong(!!uRes.terpotong);
       setLoadError(null);
     } catch (err) {
+      if (generasi !== generasiMuatRef.current) return;
       setLoadError(err instanceof Error ? err.message : String(err));
     } finally {
-      setIsLoading(false);
+      if (generasi === generasiMuatRef.current) {
+        setIsLoading(false);
+      }
     }
   };
 
   useEffect(() => {
     void loadAll();
   }, []);
+
+  // B-691: sumber utama basi = muat ulang daftar gagal
+  // sementara daftar lamanya tampil. PR-8 ronde 2/3
+  // (Blacksmith): selama refresh sesudah mutasi berjalan
+  // (isLoading, baris lama masih tampil) aksi tulis DAN
+  // pembuka drawer Kelola atas baris basi wajib terkunci —
+  // openDetail menyalin nama lama ke isian rename, sehingga
+  // Simpan Nama dapat membatalkan rename yang baru tersimpan.
+  const sumberBasi = loadError != null && users.length > 0;
+  const aksiTerkunci = sumberBasi || isLoading;
 
   // B-486: token urutan muat detail (pola yang sama seperti
   // providerDetailsReqRef B-446 / allowedReqRef APIKeys). Tanpa
@@ -135,6 +161,8 @@ export const UsersPage: React.FC = () => {
   const detailReqRef = useRef(0);
 
   const openDetail = async (id: string) => {
+    // Pertahanan lapis kedua di belakang tombol Kelola nonaktif.
+    if (aksiTerkunci) return;
     const reqId = ++detailReqRef.current;
     setDetailUserId(id);
     setDetail(null);
@@ -213,15 +241,9 @@ export const UsersPage: React.FC = () => {
     }
   };
 
-  // B-691 (Fase 35): sumber utama basi = muat ulang daftar
-  // pengguna gagal sementara daftar lamanya tampil (penanda
-  // B-668). Tombol status baris basi dibekukan selama keadaan
-  // ini — daftarnya sendiri dinyatakan bukan keadaan terukur.
-  const sumberBasi = loadError != null && users.length > 0;
-
   const handleStatus = async (u: User, status: 'active' | 'disabled' | 'locked') => {
     // Pertahanan lapis kedua di belakang tombol yang nonaktif.
-    if (sumberBasi) return;
+    if (aksiTerkunci) return;
     // B-1090 (Putaran #21 K-01): lapis 1 dipasang SEBELUM
     // konfirmasi, pola B-1049/B-1072 — ubah status kedua selagi
     // konfirmasi/update pertama berjalan tidak membuka konfirmasi
@@ -251,7 +273,7 @@ export const UsersPage: React.FC = () => {
   const handleDelete = async (u: User) => {
     // B-715 (Fase 36): hapus pengguna adalah tulis destruktif
     // atas daftar basi — Fase 35 hanya membekukan tombol status.
-    if (sumberBasi) return;
+    if (aksiTerkunci) return;
     // B-1072 (Putaran #20 K-02): lapis 1 dipasang SEBELUM
     // konfirmasi, pola B-1049 — hapus kedua selagi konfirmasi/
     // DELETE pertama berjalan tidak membuka konfirmasi tandingan
@@ -281,7 +303,7 @@ export const UsersPage: React.FC = () => {
   const handleForceReset = async (u: User) => {
     // B-715: aksi drawer Kelola atas objek dari daftar basi —
     // akar yang sama dengan Cabut Sesi (W4-K4).
-    if (sumberBasi) return;
+    if (aksiTerkunci) return;
     if (!resetPw || resetPw.userId !== u.id || !resetPw.temp) {
       setGalatKelolaSandi('Kata sandi sementara wajib diisi.');
       toast.error('Kata sandi sementara wajib diisi.', 'Data Pengguna Tidak Lengkap');
@@ -343,7 +365,7 @@ export const UsersPage: React.FC = () => {
 
   const handleUnlock = async (u: User) => {
     // B-715: buka kunci atas daftar basi ditolak di handler.
-    if (sumberBasi) return;
+    if (aksiTerkunci) return;
     // B-1072 (Putaran #20 K-02): lapis 1 dipasang SEBELUM
     // konfirmasi, pola B-1049 — buka-kunci kedua selagi
     // konfirmasi/unlock pertama berjalan tidak membuka konfirmasi
@@ -371,7 +393,7 @@ export const UsersPage: React.FC = () => {
 
   const handleRevokeSessions = async (u: User) => {
     // B-715: cabut sesi atas daftar basi ditolak di handler.
-    if (sumberBasi) return;
+    if (aksiTerkunci) return;
     // B-1049: lapis 1 + pending, pola yang sama dengan Reset Sandi.
     if (mencabutSesiRef.current) return;
     mencabutSesiRef.current = true;
@@ -433,6 +455,25 @@ export const UsersPage: React.FC = () => {
   // kelolaKotor yang sudah ada (ia sendiri sudah bergating
   // detailUserId !== null).
   useDaftarkanPemeriksaKotor(detailUserId !== null, kelolaKotor);
+  // B-1901: tutup lokal drawer Tambah Pengguna berpenjaga draf
+  // (sebelumnya onClose polos membuang isian tanpa konfirmasi).
+  const mintaTutupBuat = usePenjagaPerubahan(
+    confirmModal,
+    JSON.stringify(newUser) !==
+      JSON.stringify({ email: '', name: '', password: '', role: 'user' }),
+  );
+  // PR-8 (Blacksmith P2): "Buang Perubahan" wajib benar-benar
+  // membuang — sebelumnya drawer hanya ditutup sehingga isian,
+  // toggle lihat sandi, dan galat field muncul lagi utuh saat
+  // drawer dibuka ulang.
+  const tutupBuat = () => {
+    setIsCreateOpen(false);
+    setNewUser({ email: '', name: '', password: '', role: 'user' });
+    setShowNewUserPassword(false);
+    setGalatEmailBaru(null);
+    setGalatNamaBaru(null);
+    setGalatSandiBaru(null);
+  };
 
   return (
     <div className="space-y-6">
@@ -458,7 +499,7 @@ export const UsersPage: React.FC = () => {
           bawahnya adalah data terakhir saat muat ulang gagal. */}
       {loadError != null && users.length > 0 && <PenandaDataTerakhir />}
 
-      {isLoading ? (
+      {isLoading && users.length === 0 ? (
         /* Loading skeleton — tabel minimalis (Item 4.2) */
         <Card className="overflow-hidden">
           <div className="animate-pulse divide-y divide-border">
@@ -575,6 +616,7 @@ export const UsersPage: React.FC = () => {
                           variant="secondary"
                           size="sm"
                           onClick={() => void openDetail(u.id)}
+                          disabled={aksiTerkunci}
                           icon={<UserCheck className="w-3.5 h-3.5" />}
                           className="text-xs"
                         >
@@ -585,7 +627,7 @@ export const UsersPage: React.FC = () => {
                             variant="secondary"
                             size="sm"
                             onClick={() => void handleUnlock(u)}
-                            disabled={sumberBasi}
+                            disabled={aksiTerkunci}
                             isLoading={membukaKunciId === u.id}
                             icon={<LockOpen className="w-3.5 h-3.5" />}
                             className="text-xs"
@@ -603,7 +645,7 @@ export const UsersPage: React.FC = () => {
                             variant="secondary"
                             size="sm"
                             onClick={() => void handleStatus(u, 'disabled')}
-                            disabled={sumberBasi}
+                            disabled={aksiTerkunci}
                             isLoading={mengubahStatusId === u.id}
                             className="text-xs hidden sm:inline-flex"
                           >
@@ -614,7 +656,7 @@ export const UsersPage: React.FC = () => {
                             variant="secondary"
                             size="sm"
                             onClick={() => void handleStatus(u, 'active')}
-                            disabled={sumberBasi}
+                            disabled={aksiTerkunci}
                             isLoading={mengubahStatusId === u.id}
                             className="text-xs hidden sm:inline-flex"
                           >
@@ -625,7 +667,7 @@ export const UsersPage: React.FC = () => {
                           variant="secondary"
                           size="sm"
                           onClick={() => void handleDelete(u)}
-                          disabled={sumberBasi}
+                          disabled={aksiTerkunci}
                           isLoading={menghapusPenggunaId === u.id}
                           icon={<Trash2 className="w-3.5 h-3.5 text-status-error/80" aria-hidden="true" />}
                           className="text-xs text-status-error/80 border-status-error/20 hover:bg-status-error/10 hover:text-status-error min-w-[44px] sm:min-w-0"
@@ -678,6 +720,7 @@ export const UsersPage: React.FC = () => {
                   variant="secondary"
                   size="sm"
                   onClick={() => void openDetail(u.id)}
+                  disabled={aksiTerkunci}
                   icon={<UserCheck className="w-3.5 h-3.5" />}
                   className="text-xs flex-1 min-h-[44px]"
                 >
@@ -688,7 +731,7 @@ export const UsersPage: React.FC = () => {
                     variant="secondary"
                     size="sm"
                     onClick={() => void handleUnlock(u)}
-                    disabled={sumberBasi}
+                    disabled={aksiTerkunci}
                     isLoading={membukaKunciId === u.id}
                     icon={<LockOpen className="w-3.5 h-3.5" />}
                     className="text-xs flex-1 min-h-[44px]"
@@ -701,7 +744,7 @@ export const UsersPage: React.FC = () => {
                     variant="secondary"
                     size="sm"
                     onClick={() => void handleStatus(u, 'disabled')}
-                    disabled={sumberBasi}
+                    disabled={aksiTerkunci}
                     isLoading={mengubahStatusId === u.id}
                     className="text-xs flex-1 min-h-[44px]"
                   >
@@ -712,7 +755,7 @@ export const UsersPage: React.FC = () => {
                     variant="secondary"
                     size="sm"
                     onClick={() => void handleStatus(u, 'active')}
-                    disabled={sumberBasi}
+                    disabled={aksiTerkunci}
                     isLoading={mengubahStatusId === u.id}
                     className="text-xs flex-1 min-h-[44px]"
                   >
@@ -723,7 +766,7 @@ export const UsersPage: React.FC = () => {
                   variant="secondary"
                   size="sm"
                   onClick={() => void handleDelete(u)}
-                  disabled={sumberBasi}
+                  disabled={aksiTerkunci}
                   isLoading={menghapusPenggunaId === u.id}
                   icon={<Trash2 className="w-3.5 h-3.5 text-status-error/80" aria-hidden="true" />}
                   className="text-xs text-status-error/80 border-status-error/20 hover:bg-status-error/10 hover:text-status-error min-h-[44px] min-w-[44px] sm:min-w-0"
@@ -739,11 +782,11 @@ export const UsersPage: React.FC = () => {
 
       <Drawer
         isOpen={isCreateOpen}
-        onClose={() => setIsCreateOpen(false)}
+        onClose={() => void mintaTutupBuat(tutupBuat)}
         title="Tambah Pengguna"
         footer={
           <>
-            <Button variant="ghost" onClick={() => setIsCreateOpen(false)}>
+            <Button variant="ghost" onClick={() => void mintaTutupBuat(tutupBuat)}>
               Batal
             </Button>
             <Button variant="primary" type="submit" form="create-user-form" disabled={membuatPengguna} isLoading={membuatPengguna}>
@@ -924,10 +967,10 @@ export const UsersPage: React.FC = () => {
                 />
                 <Button
                   variant="secondary"
-                  disabled={sumberBasi}
+                  disabled={aksiTerkunci}
                   isLoading={menyimpanPeran}
                   onClick={() => {
-                    if (sumberBasi || menyimpanPeran) return;
+                    if (aksiTerkunci || menyimpanPeran) return;
                     if (!detailUserId) return;
                     setMenyimpanPeran(true);
                     void api.users.update(detailUserId, { role: peranDetail }).then(() => {
@@ -974,10 +1017,10 @@ export const UsersPage: React.FC = () => {
                 />
                 <Button
                   variant="secondary"
-                  disabled={sumberBasi}
+                  disabled={aksiTerkunci}
                   isLoading={menyimpanNama}
                   onClick={() => {
-                    if (sumberBasi || menyimpanNama) return;
+                    if (aksiTerkunci || menyimpanNama) return;
                     const name = renameName.trim();
                     if (!name || !detailUserId) {
                       setGalatKelolaNama('Nama tampilan baru wajib diisi.');
@@ -1046,7 +1089,7 @@ export const UsersPage: React.FC = () => {
                     {showResetPassword ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
                   </button>
                 </div>
-                <Button variant="secondary" disabled={sumberBasi || meresetSandi} isLoading={meresetSandi} onClick={() => { const u = users.find((x) => x.id === detailUserId); if (u) void handleForceReset(u); }} icon={<KeyRound className="w-3.5 h-3.5" />}>
+                <Button variant="secondary" disabled={aksiTerkunci || meresetSandi} isLoading={meresetSandi} onClick={() => { const u = users.find((x) => x.id === detailUserId); if (u) void handleForceReset(u); }} icon={<KeyRound className="w-3.5 h-3.5" />}>
                   Setel Ulang
                 </Button>
               </div>
@@ -1060,7 +1103,7 @@ export const UsersPage: React.FC = () => {
 
             <div className="pt-3 border-t border-border flex items-center justify-between">
               <span className="text-text-secondary">Cabut seluruh sesi masuk pengguna ini.</span>
-              <Button variant="secondary" disabled={sumberBasi || mencabutSesi} isLoading={mencabutSesi} onClick={() => { const u = users.find((x) => x.id === detailUserId); if (u) void handleRevokeSessions(u); }} icon={<LogOut className="w-3.5 h-3.5" />}>
+              <Button variant="secondary" disabled={aksiTerkunci || mencabutSesi} isLoading={mencabutSesi} onClick={() => { const u = users.find((x) => x.id === detailUserId); if (u) void handleRevokeSessions(u); }} icon={<LogOut className="w-3.5 h-3.5" />}>
                 Cabut Sesi
               </Button>
             </div>

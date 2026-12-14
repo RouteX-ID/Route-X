@@ -10,7 +10,7 @@ import { Checkbox } from '../components/common/Checkbox';
 import { GalatField } from '../components/common/GalatField';
 import { Tooltip } from '../components/common/Tooltip';
 import { PageHeader } from '../components/common/PageHeader';
-import { Webhook as WebhookIcon, Plus, Trash2, Zap, Play, ChevronRight, Eye, EyeOff, Pencil, Send, MessagesSquare, Hash, Globe } from 'lucide-react';
+import { Webhook as WebhookIcon, Plus, Trash2, Zap, Play, Eye, EyeOff, Pencil, Send, MessagesSquare, Hash, Globe } from 'lucide-react';
 import { useToast } from '../context/ToastContext';
 import { QueryError } from '../components/common/QueryError';
 import { PenandaDataTerakhir } from '../components/common/PenandaDataTerakhir';
@@ -19,6 +19,7 @@ import { keadaanMuat } from '../lib/keadaanMuat';
 import { formatTanggalWaktu } from '../lib/formatWaktu';
 import { labelStatusPengiriman } from '../lib/labelStatus';
 import { useDaftarkanPemeriksaKotor } from '../lib/useDaftarkanPemeriksaKotor';
+import { usePenjagaPerubahan } from '../lib/usePenjagaPerubahan';
 
 // Preset tujuan webhook (migrasi 0032): empat jenis tujuan, masing-masing
 // dengan konfigurasi khasnya. Umum = perilaku lama (endpoint milik
@@ -144,16 +145,27 @@ export const Webhooks: React.FC = () => {
 
   const availableEvents = ["*","request.completed","request.failed","provider.unhealthy","provider.recovered","circuit.opened","circuit.closed","budget.threshold","budget.exceeded","ratelimit.exceeded","content.blocked","api_key.created","api_key.revoked","ban.created"];
 
+  // PR-8 ronde 5 (Blacksmith P2): generasi muat daftar — hanya
+  // muatan TERBARU yang boleh diterapkan. GET yang mulai
+  // sebelum DELETE (mis. refresh toggle webhook lain selagi
+  // hapus tertunda) dan selesai sesudah refresh pasca-hapus
+  // tidak boleh memunculkan lagi webhook terhapus.
+  const generasiMuatRef = useRef(0);
   const loadWebhooks = async () => {
+    const generasi = ++generasiMuatRef.current;
     try {
       setLoading(true);
       const res = await api.webhooks.list();
+      if (generasi !== generasiMuatRef.current) return;
       setWebhooks(res.items || []);
       setError(null);
     } catch (err: unknown) {
+      if (generasi !== generasiMuatRef.current) return;
       setError(getErrorMessage(err, 'Gagal memuat daftar webhook.'));
     } finally {
-      setLoading(false);
+      if (generasi === generasiMuatRef.current) {
+        setLoading(false);
+      }
     }
   };
 
@@ -168,6 +180,29 @@ export const Webhooks: React.FC = () => {
     setGalatWebhook(null);
     setEditingWebhook(null);
   };
+  // B-1901: tutup lokal drawer form berpenjaga draf kotor (pola
+  // Users detail) — sebelumnya Batal/klik luar membuang draf
+  // tanpa konfirmasi; penjaga navigasi global saja tidak cukup.
+  const mintaTutupDrawerForm = usePenjagaPerubahan(
+    confirmModal,
+    JSON.stringify(newWebhook) !== potretAwalFormRef.current,
+  );
+
+  // PR-8 ronde 3 (sensus pola Users/Egress): selama refresh
+  // sesudah mutasi berjalan atau daftar basi tampil, membuka
+  // Ubah dari baris lama menyalin formulir pra-simpan dan
+  // simpan berikutnya (payload utuh) membatalkan simpan
+  // pertama; toggle atas enabled lama juga membatalkan toggle
+  // pertama. Keduanya terkunci sampai muat ulang selesai.
+  // Ronde 4 (PR8-R4-1 Neon): Hapus ikut terkunci — sesudah
+  // DELETE pertama selesai kunci per-item lepas sementara
+  // refresh tertunda, sehingga klik kedua atas kartu basi
+  // yang sama menerbitkan DELETE kedua.
+  // Ronde 5: selama DELETE tertunda aksi kartu lain (toggle
+  // webhook lain) ikut terkunci agar refresh-nya tidak mulai
+  // di tengah hapus; generasi muat + epoch mutasi klien tetap
+  // menjadi lapis berikutnya untuk GET yang sudah terlanjur jalan.
+  const aksiTerkunci = loading || deletingWebhookId !== null || (error != null && webhooks.length > 0);
 
   const openCreate = () => {
     setEditingWebhook(null);
@@ -180,6 +215,7 @@ export const Webhooks: React.FC = () => {
   };
 
   const openEdit = (wh: Webhook) => {
+    if (aksiTerkunci) return;
     const kind = wh.kind ?? 'generic';
     const cfg = (wh.config ?? {}) as Record<string, unknown>;
     const terisi: FormWebhook = {
@@ -447,6 +483,7 @@ export const Webhooks: React.FC = () => {
     // B-984: pertahanan lapis kedua di belakang tombol kartu yang
     // nonaktif — tidak ada PUT toggle kedua atas webhook yang sama
     // selama PUT pertamanya berjalan.
+    if (aksiTerkunci) return;
     if (togglingId === wh.id) return;
     setTogglingId(wh.id);
     try {
@@ -461,6 +498,9 @@ export const Webhooks: React.FC = () => {
   };
 
   const handleDelete = async (wh: Webhook) => {
+    // PR8-R4-1: hapus atas kartu basi/refresh tertunda ditolak
+    // di lapis handler, sama seperti Ubah/toggle di atas.
+    if (aksiTerkunci) return;
     // B-1072 (Putaran #20 K-02): lapis 1 dipasang SEBELUM
     // konfirmasi, pola B-1050 — hapus kedua selagi konfirmasi/
     // DELETE pertama berjalan tidak membuka konfirmasi tandingan
@@ -670,23 +710,12 @@ export const Webhooks: React.FC = () => {
         // berpembagi (divide-y/border-y).
         <div className="space-y-4">
           {webhooks.map((wh) => (
+            // B-1901: kartu BUKAN role=button — tombol bersarang di
+            // dalamnya (toggle/Ubah/Uji/Hapus) membuat nested-
+            // interactive. Riwayat dibuka tombol eksplisit di bawah.
             <div
               key={wh.id}
-              role="button"
-              tabIndex={0}
-              aria-label={`Lihat riwayat pengiriman webhook ${wh.name}`}
-              onClick={() => openWebhookDeliveries(wh)}
-              onKeyDown={(e) => {
-                // B-878: penjaga target WAJIB — Enter/Spasi pada tombol
-                // bersarang (toggle, Test, Hapus) tidak boleh ikut
-                // membuka riwayat baris ini.
-                if (e.target !== e.currentTarget) return;
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  openWebhookDeliveries(wh);
-                }
-              }}
-              className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5 cursor-pointer group hover:bg-bg-surface-1/60 transition-colors focus:outline-none focus-visible:bg-bg-surface-1/60 focus-visible:ring-1 focus-visible:ring-accent"
+              className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5 group hover:bg-bg-surface-1/60 transition-colors"
             >
               <div className="flex justify-between items-start gap-2">
                 <div className="min-w-0">
@@ -704,14 +733,18 @@ export const Webhooks: React.FC = () => {
                       : (wh.url_display ?? wh.url)}
                   </p>
                 </div>
-                <div onClick={(e) => e.stopPropagation()} className="shrink-0">
+                <div className="shrink-0">
                   <button
                     type="button"
                     onClick={() => handleToggle(wh)}
-                    disabled={togglingId === wh.id}
+                    disabled={aksiTerkunci || togglingId === wh.id}
                     className="p-2 rounded-md text-text-muted hover:text-white hover:bg-bg-surface-2 transition-colors cursor-pointer min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed"
                     title={wh.enabled ? 'Nonaktifkan webhook' : 'Aktifkan webhook'}
-                    aria-label={wh.enabled ? `Nonaktifkan webhook ${wh.name}` : `Aktifkan webhook ${wh.name}`}
+                    // PR-8 ronde 2 (Blacksmith P3): label stabil +
+                    // aria-pressed (PR8-5 Neon) — label aksi yang
+                    // berubah konflik dengan semantik toggle.
+                    aria-label={`Webhook ${wh.name}`}
+                    aria-pressed={wh.enabled}
                   >
                     <Zap className={`w-4 h-4 ${wh.enabled ? 'text-green-400' : ''}`} aria-hidden="true" />
                   </button>
@@ -737,7 +770,7 @@ export const Webhooks: React.FC = () => {
                 )}
               </div>
 
-              <div className="mt-3 flex flex-wrap justify-between items-center gap-2" onClick={(e) => e.stopPropagation()}>
+              <div className="mt-3 flex flex-wrap justify-between items-center gap-2">
                 <div className="text-[11px] text-text-muted flex items-center gap-2">
                   {wh.last_delivery_at ? (
                     <Tooltip content={`Waktu: ${formatTanggalWaktu(wh.last_delivery_at)}`} position="top">
@@ -751,14 +784,22 @@ export const Webhooks: React.FC = () => {
                     </span>
                   )}
                 </div>
-                <div className="flex gap-2">
-                  <Button variant="secondary" size="sm" onClick={() => openEdit(wh)} icon={<Pencil className="w-3.5 h-3.5" />}>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => openWebhookDeliveries(wh)}
+                    aria-label={`Riwayat pengiriman webhook ${wh.name}`}
+                  >
+                    Riwayat
+                  </Button>
+                  <Button variant="secondary" size="sm" onClick={() => openEdit(wh)} disabled={aksiTerkunci} icon={<Pencil className="w-3.5 h-3.5" />}>
                     Ubah
                   </Button>
                   <Button variant="secondary" size="sm" onClick={() => handleTest(wh)} isLoading={testingId === wh.id} icon={<Play className="w-3.5 h-3.5" />}>
                     Uji
                   </Button>
-                  <Button variant="secondary" size="sm" onClick={() => handleDelete(wh)} isLoading={deletingWebhookId === wh.id} icon={<Trash2 className="w-3.5 h-3.5" />}>
+                  <Button variant="secondary" size="sm" onClick={() => handleDelete(wh)} disabled={aksiTerkunci || deletingWebhookId === wh.id} isLoading={deletingWebhookId === wh.id} icon={<Trash2 className="w-3.5 h-3.5" />}>
                     Hapus
                   </Button>
                 </div>
@@ -771,11 +812,11 @@ export const Webhooks: React.FC = () => {
       {/* Create/Edit Drawer */}
       <Drawer
         isOpen={isCreateOpen}
-        onClose={tutupDrawerForm}
+        onClose={() => void mintaTutupDrawerForm(tutupDrawerForm)}
         title={editingWebhook ? 'Ubah Webhook' : 'Tambah Webhook'}
         footer={
           <>
-            <Button variant="ghost" onClick={tutupDrawerForm}>
+            <Button variant="ghost" onClick={() => void mintaTutupDrawerForm(tutupDrawerForm)}>
               Batal
             </Button>
             <Button variant="primary" type="submit" form="create-webhook-form" disabled={creating}>
@@ -1128,7 +1169,7 @@ export const Webhooks: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => void loadDeliveries(selectedWebhook.id)}
-                    className="underline cursor-pointer"
+                    className="underline cursor-pointer inline-flex items-center min-h-[44px] sm:min-h-[28px] px-1"
                   >
                     Coba Lagi
                   </button>
@@ -1142,13 +1183,20 @@ export const Webhooks: React.FC = () => {
             }) === 'gagal' ? (
               // B-415: muatan riwayat gagal — kosong berarti belum
               // terukur, bukan "belum ada riwayat".
-              <p className="text-xs text-text-muted py-6 text-center">Riwayat pengiriman belum dapat dimuat.</p>
+              <div className="py-6 text-center space-y-2">
+                <p className="text-xs text-text-muted">Riwayat pengiriman belum dapat dimuat.</p>
+                {selectedWebhook && (
+                  <Button variant="secondary" size="sm" onClick={() => void loadDeliveries(selectedWebhook.id)}>
+                    Coba Lagi
+                  </Button>
+                )}
+              </div>
             ) : deliveries.length === 0 ? (
               <p className="text-xs text-text-muted py-6 text-center">Belum ada riwayat pengiriman.</p>
             ) : (
               <div className="space-y-2">
                 {deliveries.map(d => (
-                  <div key={d.id} className="flex items-center justify-between p-3 bg-bg-surface-2 border border-border rounded-nav hover:border-accent/30 transition-colors">
+                  <div key={d.id} className="flex items-center justify-between p-3 bg-bg-surface-2 border border-border rounded-nav">
                     <div>
                       <div className="flex items-center gap-2">
                         <Badge variant={d.status === 'delivered' ? 'success' : d.status === 'failed' || d.status === 'abandoned' ? 'error' : 'warn'}>{labelStatusPengiriman(d.status)}</Badge>
@@ -1167,7 +1215,6 @@ export const Webhooks: React.FC = () => {
                         {formatTanggalWaktu(d.created_at)} • Percobaan: {d.attempt_count} • HTTP {d.response_status_code || '-'}
                       </div>
                     </div>
-                    <ChevronRight className="w-4 h-4 text-text-muted" />
                   </div>
                 ))}
               </div>
@@ -1236,7 +1283,14 @@ export const Webhooks: React.FC = () => {
               </div>
             </>
           ) : (
-            <p className="text-center text-text-muted py-4">Gagal memuat detail</p>
+            <div className="py-4 text-center space-y-2">
+              <p className="text-text-muted">Gagal memuat detail</p>
+              {selectedDeliveryId !== null && (
+                <Button variant="secondary" size="sm" onClick={() => loadDeliveryDetails(selectedDeliveryId)}>
+                  Coba Lagi
+                </Button>
+              )}
+            </div>
           )}
         </div>
       </Modal>
