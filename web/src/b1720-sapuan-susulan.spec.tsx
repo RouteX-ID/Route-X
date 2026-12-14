@@ -199,7 +199,7 @@ describe('B-1727+B-1728: CredentialsTab saat daftar kosong', () => {
 describe('B-1730: label jalur egress memakai Proksi', () => {
   const src = baca('components/providers/CredentialsTab.tsx');
   it("label 'Jalur Keluar / Proksi Egress (Opsional)'; frasa Proxy punah dari label", () => {
-    expect(src).toContain('Jalur Keluar / Proksi Egress (Opsional)');
+    expect(src).toContain("t('penyedia.jalurKeluarEgressOpsional')");
     expect(src).not.toContain('Jalur Keluar / Proxy Egress');
   });
 });
@@ -217,7 +217,7 @@ describe('B-1731: layar sukses CloudProvisionDrawer', () => {
 describe('B-1732: aria-label hapus penyedia', () => {
   const src = baca('components/providers/SettingsTab.tsx');
   it('aria-label "Hapus penyedia"; frasa lama punah', () => {
-    expect(src).toContain('aria-label="Hapus penyedia"');
+    expect(src).toContain("aria-label={t('penyedia.hapusPenyediaAria')}");
     expect(src).not.toContain('aria-label="Hapus provider"');
   });
 });
@@ -403,21 +403,21 @@ describe('B-1730/B-1731 (ronde 1 Neon): sisa bahasa Inggris CloudProvisionDrawer
   });
   it('SettingsTab: penyedia', () => {
     const src = baca('components/providers/SettingsTab.tsx');
-    expect(src).toContain('Nama tampilan penyedia wajib diisi.');
-    expect(src).toContain('Penyedia Google biasa tidak terpengaruh oleh sakelar ini.');
-    expect(src).toContain('Mitigasi system-sebagai-user diaktifkan untuk penyedia ini');
-    expect(src).toContain('Mitigasi system-sebagai-user dimatikan untuk penyedia ini');
+    expect(src).toContain("'penyedia.namaTampilanWajib'");
+    expect(src).toContain("t('penyedia.mitigasiDeskripsi')");
+    expect(src).toContain("t('penyedia.mitigasiDiaktifkan')");
+    expect(src).toContain("t('penyedia.mitigasiDimatikan')");
     expect(src).not.toContain('Nama tampilan provider wajib diisi.');
     expect(src).not.toContain('Provider Google biasa');
     expect(src).not.toContain('untuk provider ini');
   });
   it("Providers: tab 'Pengaturan & Proksi'", () => {
     const src = baca('pages/Providers.tsx');
-    expect(src).toContain('Pengaturan & Proksi');
+    expect(src).toContain("t('penyedia.tabPengaturanProksi')");
     expect(src).not.toContain('Pengaturan & Proxy');
   });
   it("ubin 'Direct (Tanpa Proxy)' DIPERTAHANKAN (paket sapuan PR #40 + kunci b1670/uiux20/uiux21)", () => {
     const src = baca('components/providers/SettingsTab.tsx');
-    expect(src).toContain('>Direct (Tanpa Proxy)</span>');
+    expect(src).toContain(">{t('penyedia.langsungDirect')}</span>");
   });
 });

@@ -196,8 +196,8 @@ describe('B-1217: banner dan toast OAuth berbahasa Indonesia', () => {
     const src = baca('components/providers/CredentialsTab.tsx');
     expect(src).not.toContain('OAuth Token Exchange Engine');
     expect(src).not.toContain('OAuth engine!');
-    expect(src).toContain('Mesin Pertukaran Token OAuth');
-    expect(src).toContain('Token akun berhasil diperbarui oleh mesin OAuth!');
+    expect(src).toContain("t('penyedia.mesinPertukaranToken')");
+    expect(src).toContain("t('penyedia.tokenDiperbaruiPesan')");
   });
 
   it('banner Antigravity merender judul baru sesudah "Hubungkan Akun Google" diklik', () => {
@@ -468,7 +468,7 @@ describe('B-1221: subtitel PricingDrawer tak lagi memuat nilai enum kind mentah'
     const src = baca('components/providers/PricingDrawer.tsx');
     expect(src).not.toContain('(${provider.kind})');
     expect(src).toContain(
-      'Pemetaan ke ${provider.display_name || provider.name}. Harga dalam USD per 1M token.',
+      "t('penyedia.subjudulPemetaan'",
     );
   });
 

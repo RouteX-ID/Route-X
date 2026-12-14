@@ -33,6 +33,7 @@ import {
 } from './ProviderIcons';
 import { matchPresetForProvider } from './providerMatching';
 import { extractAuthTokenFromInput } from '../../utils/authExtractor';
+import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 
 export interface CredentialsTabProps {
   selectedProvider: Provider;
@@ -119,9 +120,10 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
   // B-1236: pelapor keadaan kotor form kunci inline ke induk.
   onKotorChange,
 }) => {
+  const { t, tJamak } = useBahasa();
   const [isAddingKeyInline, setIsAddingKeyInline] = useState(false);
   const [inlineAuthTab, setInlineAuthTab] = useState<'apikey' | 'authlogin'>('apikey');
-  const [newKeyForm, setNewKeyForm] = useState({ label: 'Kunci API Utama', api_key: '' });
+  const [newKeyForm, setNewKeyForm] = useState({ label: t('penyedia.namaBawaanKunciUtama'), api_key: '' });
   const [authFallbackInput, setAuthFallbackInput] = useState('');
   const [authExtractedToken, setAuthExtractedToken] = useState('');
   const [authExtractionHint, setAuthExtractionHint] = useState('');
@@ -311,8 +313,8 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     setInlineEgressPoolId('');
     setNewKeyForm({
       label: isAntigravity
-        ? 'Token Sesi Antigravity'
-        : directCredentials.length === 0 ? 'Kunci API Utama' : `Akun Cadangan #${directCredentials.length + 1}`,
+        ? t('penyedia.tokenSesiAntigravity')
+        : directCredentials.length === 0 ? t('penyedia.namaBawaanKunciUtama') : t('penyedia.akunCadanganNomor', { nomor: directCredentials.length + 1 }),
       api_key: '',
     });
   };
@@ -362,9 +364,9 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
       // keadaan pilihan terakhir.
       if (galatTerakhir) {
         const errMsg = galatTerakhir instanceof Error ? galatTerakhir.message : String(galatTerakhir);
-        toast.error('Gagal mengubah jalur keluar: ' + errMsg);
+        toast.error(t('penyedia.gagalUbahJalurKeluar', { pesan: errMsg }));
       } else {
-        toast.success('Jalur keluar akun berhasil diperbarui', 'Jalur Keluar Diperbarui');
+        toast.success(t('penyedia.jalurKeluarDiperbaruiPesan'), t('penyedia.jalurKeluarDiperbarui'));
         await loadProviderDetails(selectedProvider.id);
       }
     } finally {
@@ -384,13 +386,13 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     setIsUpdatingStrategy(true);
     try {
       await api.providers.setCredentialStrategy(selectedProvider.id, newStrategy);
-      toast.success(`Strategi antar-akun diubah ke: ${newStrategy === 'round_robin' ? 'Round Robin (Beban Seimbang)' : 'Priority Failover (Utama -> Cadangan)'}`, 'Strategi Diubah');
+      toast.success(t('penyedia.strategiDiubahPesan', { strategi: newStrategy === 'round_robin' ? t('penyedia.roundRobinBebanSeimbang') : t('penyedia.priorityFailoverUtamaCadangan') }), t('penyedia.strategiDiubah'));
       if (onUpdateProvider) {
         onUpdateProvider({ ...selectedProvider, credential_strategy: newStrategy });
       }
     } catch (err: unknown) {
       const errMsg = err instanceof Error ? err.message : String(err);
-      toast.error('Gagal memperbarui strategi: ' + errMsg);
+      toast.error(t('penyedia.gagalPerbaruiStrategi', { pesan: errMsg }));
     } finally {
       strategiBerjalanRef.current = false;
       setIsUpdatingStrategy(false);
@@ -406,11 +408,11 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     setIsRefreshingOAuth(sessionId);
     try {
       await api.providers.refreshOAuth(selectedProvider.id, sessionId);
-      toast.success('Token akun berhasil diperbarui oleh mesin OAuth!', 'Token Diperbarui');
+      toast.success(t('penyedia.tokenDiperbaruiPesan'), t('penyedia.tokenDiperbarui'));
       await loadProviderDetails(selectedProvider.id);
     } catch (err: unknown) {
       const errMsg = err instanceof Error ? err.message : String(err);
-      toast.error('Gagal menyegarkan token: ' + errMsg);
+      toast.error(t('penyedia.gagalSegarkanToken', { pesan: errMsg }));
     } finally {
       if (refreshBerjalanRef.current === sessionId) refreshBerjalanRef.current = null;
       setIsRefreshingOAuth(null);
@@ -437,7 +439,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
       // gagal DI DALAM DTO (respons 200) ditangani KuotaSesiPanel.
       setKuotaPerSesi((prev) => ({
         ...prev,
-        [sessionId]: { ...prev[sessionId], memuat: false, galat: 'Gagal memuat kuota; coba lagi' },
+        [sessionId]: { ...prev[sessionId], memuat: false, galat: t('penyedia.gagalMuatKuotaCoba') },
       }));
     } finally {
       kuotaBerjalanRef.current.delete(sessionId);
@@ -453,13 +455,13 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     setTogglingSessionId(session.id);
     try {
       await api.providers.toggleOAuthSession(selectedProvider.id, session.id, !session.enabled);
-      toast.success(`Akun ${session.account_email} ${!session.enabled ? 'diaktifkan' : 'dialihkan ke Siaga'}`, 'Status Akun Diubah');
+      toast.success(!session.enabled ? t('penyedia.akunDiaktifkan', { email: session.account_email }) : t('penyedia.akunDialihkanSiaga', { email: session.account_email }), t('penyedia.statusAkunDiubah'));
       await loadProviderDetails(selectedProvider.id);
       // FE-22: hitungan akun aktif pada ringkasan pool berubah.
       await onMutasiKredensial?.();
     } catch (err: unknown) {
       const errMsg = err instanceof Error ? err.message : String(err);
-      toast.error('Gagal mengubah status akun: ' + errMsg);
+      toast.error(t('penyedia.gagalUbahStatusAkun', { pesan: errMsg }));
     } finally {
       setTogglingSessionId(null);
     }
@@ -476,20 +478,20 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     setDeletingSessionId(session.id);
     try {
       const confirmed = await confirmModal({
-        title: `Hapus Akun "${session.account_email}"?`,
-        message: 'Sesi OAuth dan kredensial akses untuk akun ini akan dihapus dari pool. Gateway tidak akan lagi menggunakan akun ini.',
-        confirmText: 'Hapus Akun',
+        title: t('penyedia.hapusAkunJudul', { email: session.account_email }),
+        message: t('penyedia.hapusAkunPesan'),
+        confirmText: t('penyedia.hapusAkun'),
         danger: true,
       });
       if (!confirmed) return;
       await api.providers.deleteOAuthSession(selectedProvider.id, session.id);
-      toast.success(`Akun ${session.account_email} berhasil dihapus dari pool`, 'Akun Dihapus');
+      toast.success(t('penyedia.akunDihapusPesan', { email: session.account_email }), t('penyedia.akunDihapus'));
       await loadProviderDetails(selectedProvider.id);
       // FE-22: hitungan akun pada ringkasan pool berubah.
       await onMutasiKredensial?.();
     } catch (err: unknown) {
       const errMsg = err instanceof Error ? err.message : String(err);
-      toast.error('Gagal menghapus akun: ' + errMsg);
+      toast.error(t('penyedia.gagalHapusAkun', { pesan: errMsg }));
     } finally {
       deletingSessionIdRef.current = null;
       setDeletingSessionId(null);
@@ -511,14 +513,14 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     // diam-diam: kredensial tersimpan tanpa pool yang operator
     // kira terpilih adalah sukses yang tidak jujur.
     if (poolsTerkunci) return;
-    const keyLabel = newKeyForm.label.trim() || (isAntigravity ? 'Token Sesi Antigravity' : inlineAuthTab === 'authlogin' ? 'Kredensial Masuk Auth' : 'Kunci API Utama');
+    const keyLabel = newKeyForm.label.trim() || (isAntigravity ? t('penyedia.tokenSesiAntigravity') : inlineAuthTab === 'authlogin' ? t('penyedia.kredensialMasukAuth') : t('penyedia.namaBawaanKunciUtama'));
     const keySecret = inlineAuthTab === 'apikey'
       ? newKeyForm.api_key.trim()
       : (authExtractedToken.trim() || authFallbackInput.trim());
 
     if (!keySecret) {
-      setGalatSecret('Secret token atau URL redirect / kode otorisasi wajib diisi');
-      toast.error('Secret token atau URL redirect / kode otorisasi wajib diisi', 'Data Kredensial Tidak Lengkap');
+      setGalatSecret(t('penyedia.secretWajib'));
+      toast.error(t('penyedia.secretWajib'), t('penyedia.dataKredensialTidakLengkap'));
       return;
     }
     setGalatSecret(null);
@@ -530,14 +532,14 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
           code: keySecret,
           egress_pool_id: inlineEgressPoolId || undefined,
         });
-        toast.success(`Akun Google (${oauthRes.account_email || 'Antigravity'}) berhasil dihubungkan ke pool! Segarkan-otomatis aktif.`, 'Akun Dihubungkan');
+        toast.success(t('penyedia.akunGoogleDihubungkan', { email: oauthRes.account_email || 'Antigravity' }), t('penyedia.akunDihubungkan'));
       } else {
         await api.credentials.create(selectedProvider.id, {
           label: keyLabel,
           api_key: keySecret,
           egress_pool_id: inlineEgressPoolId || undefined,
         });
-        toast.success('Kredensial berhasil ditambahkan dengan enkripsi AES-256-GCM', 'Kredensial Ditambahkan');
+        toast.success(t('penyedia.kredensialDitambahkanEnkripsi'), t('penyedia.kredensialDitambahkan'));
       }
       resetInlineForm();
       await loadProviderDetails(selectedProvider.id);
@@ -545,7 +547,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
       await onMutasiKredensial?.();
     } catch (err: unknown) {
       const errMsg = err instanceof Error ? err.message : String(err);
-      toast.error('Gagal menambahkan kredensial: ' + errMsg);
+      toast.error(t('penyedia.gagalTambahKredensial', { pesan: errMsg }));
     } finally {
       setIsSavingKey(false);
     }
@@ -558,16 +560,16 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     // sesaat — lencana berubah status saat detak melewati kedaluwarsa.
     const diffMs = expiresAt - sekarang;
     if (diffMs <= 0) {
-      return { text: 'Kedaluwarsa (Menunggu Segarkan-Otomatis)', color: 'text-red-400 bg-red-500/10 border-red-500/30' };
+      return { text: t('penyedia.kedaluwarsaMenunggu'), color: 'text-red-400 bg-red-500/10 border-red-500/30' };
     }
     const diffMins = Math.round(diffMs / 60000);
     if (diffMins <= 15) {
-      return { text: `Kedaluwarsa dlm ${diffMins}m (Segera disegarkan)`, color: 'text-amber-400 bg-amber-500/10 border-amber-500/30' };
+      return { text: t('penyedia.kedaluwarsaDalamMenit', { menit: diffMins }), color: 'text-amber-400 bg-amber-500/10 border-amber-500/30' };
     }
     const hours = Math.floor(diffMins / 60);
     const mins = diffMins % 60;
     return {
-      text: hours > 0 ? `Aktif dlm ${hours}j ${mins}m` : `Aktif dlm ${mins}m`,
+      text: hours > 0 ? t('penyedia.aktifDalamJamMenit', { jam: hours, menit: mins }) : t('penyedia.aktifDalamMenit', { menit: mins }),
       color: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30',
     };
   };
@@ -580,7 +582,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-bold text-text-primary flex items-center gap-1.5 min-w-0">
           <KeyRound className="w-3.5 h-3.5 text-accent-text flex-shrink-0" />
-          <span className="truncate">Kredensial & Pool Akun · AES-256-GCM</span>
+          <span className="truncate">{t('penyedia.kredensialPoolAkun')}</span>
         </span>
         {!isAddingKeyInline && (gagalMuat || directCredentials.length > 0 || oauthSessions.length > 0) && (
           <button
@@ -589,7 +591,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
             className="px-2.5 py-1.5 min-h-[44px] sm:min-h-[38px] whitespace-nowrap shrink-0 rounded-lg bg-accent text-white font-bold hover:bg-accent-hover transition-colors flex items-center gap-1 text-xs"
           >
             <Plus className="w-3.5 h-3.5 shrink-0" />
-            <span>{isAntigravity ? 'Hubungkan Akun Google' : 'Tambah Kunci'}</span>
+            <span>{isAntigravity ? t('penyedia.hubungkanAkunGoogle') : t('penyedia.tambahKunciTombol')}</span>
           </button>
         )}
       </div>
@@ -600,9 +602,9 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
           <div className="flex items-center gap-2">
             <Layers className="w-4 h-4 text-accent-text flex-shrink-0" />
             <div>
-              <span className="text-xs font-bold text-text-primary block">Strategi Rotasi Antar-Akun</span>
+              <span className="text-xs font-bold text-text-primary block">{t('penyedia.strategiRotasi')}</span>
               <span className="text-[11px] text-text-muted">
-                Aturan pemilihan akun / kredensial aktif saat inferensi
+                {t('penyedia.strategiRotasiDeskripsi')}
               </span>
             </div>
           </div>
@@ -619,7 +621,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
               }`}
             >
               <RotateCcw className="w-3 h-3 shrink-0" />
-              Round Robin (50:50)
+              {t('penyedia.roundRobin5050')}
             </button>
             <button
               type="button"
@@ -633,14 +635,14 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
               }`}
             >
               <Sliders className="w-3 h-3 shrink-0" />
-              Priority Failover
+              {t('penyedia.priorityFailover')}
             </button>
           </div>
         </div>
         <p className="text-[11px] text-text-secondary leading-relaxed pl-6">
           {currentStrategy === 'round_robin'
-            ? 'Round Robin: Permintaan LLM dibagi merata secara bergantian ke seluruh akun aktif untuk memaksimalkan laju permintaan bersamaan.'
-            : 'Priority Failover: Menggunakan Akun Utama terlebih dahulu. Jika kuota habis atau terkena rate limit (429), otomatis beralih ke akun Cadangan.'}
+            ? t('penyedia.strategiRoundRobinDeskripsi')
+            : t('penyedia.strategiPriorityDeskripsi')}
         </p>
       </div>
 
@@ -649,13 +651,13 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
         <div className="p-3 sm:p-5 rounded-xl border border-accent/40 bg-accent/5 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-semibold text-text-primary">
-              {isAntigravity ? 'Hubungkan Akun Google Antigravity Tambahan' : 'Tambah Kredensial Baru'}
+              {isAntigravity ? t('penyedia.hubungkanAntigravityTambahan') : t('penyedia.tambahKredensialBaru')}
             </span>
           </div>
 
           {/* Mode Switcher Tabs: Hanya untuk Provider Resmi NON-Antigravity */}
           {!isAntigravity && !isCustomProvider && (
-            <div role="tablist" aria-label="Metode autentikasi kredensial" className="flex border-b border-border/60 gap-3 text-xs">
+            <div role="tablist" aria-label={t('penyedia.metodeAutentikasiKredensial')} className="flex border-b border-border/60 gap-3 text-xs">
               {/* B-1878 (supersesi sadar B-952): sub-tab ini tab sejati
                   (panel berganti), jadi pola tablist baku repo —
                   role=tab + aria-selected + tabpanel terhubung —
@@ -672,7 +674,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                     : 'text-text-muted hover:text-white'
                 }`}
               >
-                <KeyRound className="w-3 h-3 shrink-0" /> Masukkan Kunci API Manual
+                <KeyRound className="w-3 h-3 shrink-0" /> {t('penyedia.masukkanKunciManual')}
               </button>
               <button
                 type="button"
@@ -686,7 +688,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                     : 'text-text-muted hover:text-white'
                 }`}
               >
-                <ArrowUpRight className="w-3 h-3 shrink-0" /> Masuk OAuth / Salin Redirect URL
+                <ArrowUpRight className="w-3 h-3 shrink-0" /> {t('penyedia.masukOauthRedirect')}
               </button>
             </div>
           )}
@@ -696,9 +698,9 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
             <div className="p-2.5 rounded-lg bg-accent/10 border border-accent/20 text-xs text-text-secondary flex items-start gap-2">
               <Shield className="w-4 h-4 text-accent-text shrink-0 mt-0.5" />
               <div>
-                <span className="font-semibold text-text-primary block">Mesin Pertukaran Token OAuth</span>
+                <span className="font-semibold text-text-primary block">{t('penyedia.mesinPertukaranToken')}</span>
                 <span className="text-[11px] text-text-muted">
-                  Buka halaman masuk Google di bawah, beri izin, lalu salin seluruh URL redirect browser (mis. http://localhost:4567/?code=...) atau kodenya ke kolom di bawah. Backend Route-X otomatis menukarkan token dan mengaktifkan segarkan-otomatis tanpa input Client ID/Secret.
+                  {t('penyedia.mesinPertukaranDeskripsi')}
                 </span>
               </div>
             </div>
@@ -722,11 +724,11 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                     opsional-oleh-perilaku (handler mengganti kosong
                     dengan nama bawaan), jadi '*' dan required dibuang
                     dan bawaannya dinyatakan di teks bantu. */}
-                <label htmlFor="cred-label" className="block text-[11px] font-medium text-text-secondary mb-1">Label Kredensial</label>
+                <label htmlFor="cred-label" className="block text-[11px] font-medium text-text-secondary mb-1">{t('penyedia.labelKredensial')}</label>
                 <input
                   id="cred-label"
                   type="text"
-                  placeholder="mis. Kunci API Utama"
+                  placeholder={t('penyedia.placeholderKunciUtama')}
                   value={newKeyForm.label}
                   onChange={(e) => setNewKeyForm({ ...newKeyForm, label: e.target.value })}
                   // B-1727 (ronde 1 Neon, UI #4): lantai formulir
@@ -734,7 +736,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                   className="w-full px-2.5 py-1.5 min-h-[44px] sm:min-h-[38px] bg-bg-surface border border-border rounded-lg text-text-primary font-mono text-xs placeholder:text-text-muted outline-none focus:border-accent"
                 />
                 <p className="text-[11px] text-text-muted mt-1">
-                  Boleh dikosongkan — nama bawaan akan dipakai otomatis.
+                  {t('penyedia.bolehKosongBawaan')}
                 </p>
               </div>
             )}
@@ -742,7 +744,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
             {inlineAuthTab === 'apikey' && !isAntigravity ? (
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label htmlFor="cred-secret" className="text-[11px] font-medium text-text-secondary">Kunci Rahasia API *</label>
+                  <label htmlFor="cred-secret" className="text-[11px] font-medium text-text-secondary">{t('penyedia.kunciRahasiaApi')}</label>
                   {matchedPreset?.apiKeyHelp && (
                     <span className="text-[11px] text-accent-text font-mono">{matchedPreset.apiKeyHelp}</span>
                   )}
@@ -753,7 +755,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                     type={showNewKeySecret ? 'text' : 'password'}
                     required
                     autoComplete="off"
-                    placeholder={matchedPreset?.apiKeyPlaceholder || 'sk-... atau Secret Key'}
+                    placeholder={matchedPreset?.apiKeyPlaceholder || t('penyedia.placeholderSecretKey')}
                     value={newKeyForm.api_key}
                     onChange={(e) => setNewKeyForm({ ...newKeyForm, api_key: e.target.value })}
                     aria-invalid={galatSecret ? true : undefined}
@@ -770,7 +772,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                     type="button"
                     onClick={() => setShowNewKeySecret(!showNewKeySecret)}
                     aria-pressed={showNewKeySecret}
-                    aria-label={showNewKeySecret ? "Sembunyikan kunci API" : "Tampilkan kunci API"}
+                    aria-label={showNewKeySecret ? t('penyedia.sembunyikanKunciApi') : t('penyedia.tampilkanKunciApi')}
                     // B-1862: samakan ke pola keluarga B-1833 (44px ponsel /
                     // 28px desktop). Input pr-12 ponsel: hitbox tombol
                     // (44px + right-1 = 48px) pas dengan padding, teks
@@ -791,25 +793,25 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
               <div className="space-y-2 pt-0.5">
                 {matchedPreset?.authLoginUrl && (
                   <div className="flex items-center justify-between p-2 rounded-lg bg-bg-surface/80 border border-border/60">
-                    <span className="text-[11px] text-text-secondary truncate">{matchedPreset.authLoginLabel || 'Buka Halaman Masuk'}</span>
+                    <span className="text-[11px] text-text-secondary truncate">{matchedPreset.authLoginLabel || t('penyedia.bukaHalamanMasuk')}</span>
                     <a
                       href={matchedPreset.authLoginUrl}
                       target="_blank"
                       rel="noreferrer"
                       className="px-2.5 py-1 min-h-[44px] sm:min-h-[28px] rounded bg-accent text-white font-semibold text-[11px] flex items-center gap-1 hover:opacity-90 flex-shrink-0"
                     >
-                      Buka Portal <ExternalLink className="w-3 h-3" />
+                      {t('penyedia.bukaPortal')} <ExternalLink className="w-3 h-3" />
                     </a>
                   </div>
                 )}
                 <p className="text-[11px] text-text-muted">
-                  {matchedPreset?.authInstructions || 'Salin URL redirect / callback atau token yang didapatkan dari portal masuk dan tempelkan ke bawah.'}
+                  {matchedPreset?.authInstructions || t('penyedia.petunjukRedirectBawaan')}
                 </p>
                 <div>
                   <textarea
                     rows={2}
-                    aria-label="Salin URL redirect atau kode otorisasi"
-                    placeholder="Tempel seluruh URL redirect (misal: http://localhost:4567/?code=...) atau kode di sini…"
+                    aria-label={t('penyedia.salinRedirectAria')}
+                    placeholder={t('penyedia.placeholderRedirectKodePendek')}
                     value={authFallbackInput}
                     onChange={(e) => handleInlineFallbackChange(e.target.value)}
                     aria-invalid={galatSecret ? true : undefined}
@@ -825,7 +827,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                     <div className="mt-1.5 p-1.5 rounded bg-emerald-500/10 border border-emerald-500/30 text-[11px] font-mono text-emerald-400 flex items-center gap-1.5">
                       <Check className="w-3.5 h-3.5 flex-shrink-0" />
                       <span className="truncate">
-                        Kode Terdeteksi ({authExtractionHint}):{' '}
+                        {t('penyedia.kodeTerdeteksi', { petunjuk: authExtractionHint })}{' '}
                         <strong className="text-text-primary">
                           {authExtractedToken.length > 20 ? `${authExtractedToken.slice(0, 8)}...${authExtractedToken.slice(-6)}` : authExtractedToken}
                         </strong>
@@ -840,20 +842,20 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
             <div>
               <label htmlFor="cred-egress" className="text-[11px] font-medium text-text-secondary mb-1 flex items-center gap-1">
                 <Globe className="w-3 h-3 shrink-0 text-accent-text" />
-                Jalur Keluar / Proksi Egress (Opsional)
+                {t('penyedia.jalurKeluarEgressOpsional')}
               </label>
               <Select
                 id="cred-egress"
                 disabled={poolsTerkunci}
                 value={inlineEgressPoolId}
                 onChange={(val) => setInlineEgressPoolId(val)}
-                placeholder="Ikuti Penyedia / Langsung (Bawaan)"
+                placeholder={t('penyedia.ikutiPenyediaLangsung')}
                 options={[
-                  { value: '', label: 'Ikuti Penyedia / Langsung (Bawaan)', description: 'Mengikuti konfigurasi bawaan penyedia atau koneksi langsung' },
+                  { value: '', label: t('penyedia.ikutiPenyediaLangsung'), description: t('penyedia.ikutiPenyediaDeskripsiKred') },
                   ...egressPools.map((ep) => ({
                     value: ep.id,
                     label: `${ep.name} (${ep.kind.toUpperCase()})`,
-                    description: `Protokol: ${ep.kind} · Region: ${ep.region || 'Bawaan'}`,
+                    description: t('penyedia.protokolRegion', { protokol: ep.kind, region: ep.region || t('penyedia.regionBawaan') }),
                   })),
                 ]}
               />
@@ -861,13 +863,13 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
 
             <div className="flex items-center justify-between pt-1">
               <span className="text-[11px] text-text-muted flex items-center gap-1">
-                <Lock className="w-3 h-3 text-accent-text flex-shrink-0" /> Enkripsi AES-256-GCM
+                <Lock className="w-3 h-3 text-accent-text flex-shrink-0" /> {t('penyedia.enkripsiAes')}
               </span>
               <div className="flex gap-2">
-                <button type="button" onClick={resetInlineForm} className="px-2.5 py-1.5 min-h-[44px] sm:min-h-[30px] text-xs rounded-lg bg-bg-surface-2 text-text-primary border border-border hover:text-white transition-colors">Batal</button>
+                <button type="button" onClick={resetInlineForm} className="px-2.5 py-1.5 min-h-[44px] sm:min-h-[30px] text-xs rounded-lg bg-bg-surface-2 text-text-primary border border-border hover:text-white transition-colors">{t('penyedia.batal')}</button>
                 <button type="submit" disabled={isSavingKey || poolsTerkunci} className="px-2.5 py-1.5 min-h-[44px] sm:min-h-[38px] text-xs rounded-lg bg-accent text-white font-bold hover:bg-accent-hover transition-colors disabled:opacity-50 flex items-center gap-1">
                   {isSavingKey ? <RefreshCw className="w-3.5 h-3.5 shrink-0 animate-spin" /> : <Check className="w-3.5 h-3.5 shrink-0" />}
-                  {isAntigravity ? 'Verifikasi & Hubungkan Akun' : 'Simpan Kredensial'}
+                  {isAntigravity ? t('penyedia.verifikasiHubungkanAkun') : t('penyedia.simpanKredensial')}
                 </button>
               </div>
             </div>
@@ -881,10 +883,10 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
           <div className="flex items-center justify-between text-xs px-0.5">
             <span className="font-semibold text-text-primary flex items-center gap-1.5">
               <Users className="w-3.5 h-3.5 text-accent-text" />
-              Pool Akun Google ({oauthSessions.length} Terdaftar · {oauthSessions.filter((s) => s.enabled).length} Aktif)
+              {t('penyedia.poolAkunGoogle', { total: oauthSessions.length, aktif: oauthSessions.filter((s) => s.enabled).length })}
             </span>
             <span className="text-[11px] text-emerald-400 flex items-center gap-1 font-mono">
-              <Clock className="w-3 h-3" /> Worker Segarkan-Otomatis (10 mnt)
+              <Clock className="w-3 h-3" /> {t('penyedia.workerSegarkanOtomatis')}
             </span>
           </div>
 
@@ -927,7 +929,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                               penuh — nilai penuhnya tidak tampil di mana
                               pun, jadi span ini membawa title. */}
                           <span className="font-bold text-text-primary text-xs truncate" title={session.account_email || undefined}>
-                            {session.account_email || 'Akun Google'}
+                            {session.account_email || t('penyedia.akunGoogle')}
                           </span>
                           {session.account_name && (
                             <span className="text-[11px] text-text-muted truncate hidden sm:inline" title={session.account_name}>
@@ -947,8 +949,8 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                                   hanya untuk sesi yang kredensialnya
                                   tidak ada pada daftar termuat. */}
                               {credentials.some((c) => c.id === session.credential_id && c.is_primary)
-                                ? 'Utama'
-                                : `Cadangan #${peringkatCadangan.get(session.credential_id) ?? oauthSessions.slice(0, index + 1).filter((s) => !credentials.some((c) => c.id === s.credential_id && c.is_primary)).length}`}
+                                ? t('penyedia.utama')
+                                : t('penyedia.cadanganNomor', { nomor: peringkatCadangan.get(session.credential_id) ?? oauthSessions.slice(0, index + 1).filter((s) => !credentials.some((c) => c.id === s.credential_id && c.is_primary)).length })}
                             </span>
                           )}
                         </div>
@@ -956,7 +958,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                           {/* Polesan P-14: lencana status memakai Badge
                               bersama (dulu buatan tangan di berkas ini). */}
                           <Badge variant={session.enabled ? 'success' : 'neutral'} dot>
-                            {session.enabled ? 'Aktif' : 'Siaga'}
+                            {session.enabled ? t('penyedia.aktif') : t('penyedia.siaga')}
                           </Badge>
 
                           {expiry && (
@@ -967,11 +969,11 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
 
                           {session.last_refresh_error ? (
                             <span className="px-1.5 py-0.5 rounded text-[11px] bg-red-500/10 text-red-400 border border-red-500/30 truncate max-w-[200px]" title={session.last_refresh_error}>
-                              Gagal Refresh: {session.last_refresh_error}
+                              {t('penyedia.gagalRefresh', { pesan: session.last_refresh_error })}
                             </span>
                           ) : (
                             <span className="text-[11px] text-text-muted hidden md:inline">
-                              Segarkan-otomatis aktif
+                              {t('penyedia.segarkanOtomatisAktif')}
                             </span>
                           )}
                         </div>
@@ -984,8 +986,8 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                         type="button"
                         onClick={() => handleToggleOAuthSession(session)}
                         disabled={togglingSessionId === session.id}
-                        title={session.enabled ? 'Alihkan ke Siaga (Nonaktifkan sementara tanpa menghapus)' : 'Aktifkan Akun'}
-                        aria-label={session.enabled ? "Nonaktifkan akun OAuth ke mode siaga" : "Aktifkan akun OAuth"}
+                        title={session.enabled ? t('penyedia.alihkanSiagaTitle') : t('penyedia.aktifkanAkun')}
+                        aria-label={session.enabled ? t('penyedia.nonaktifkanOauthSiagaAria') : t('penyedia.aktifkanOauthAria')}
                         className={`p-1.5 rounded-lg border text-xs transition-colors cursor-pointer flex items-center gap-1 disabled:opacity-50 disabled:cursor-not-allowed ${
                           session.enabled
                             ? 'bg-bg-surface border-border text-amber-400 hover:bg-amber-500/10 hover:border-amber-500/30'
@@ -994,7 +996,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                       >
                         <Power className="w-3.5 h-3.5" aria-hidden="true" />
                         <span className="text-[11px] font-medium hidden sm:inline">
-                          {session.enabled ? 'Siaga' : 'Aktifkan'}
+                          {session.enabled ? t('penyedia.siaga') : t('penyedia.aktifkan')}
                         </span>
                       </button>
 
@@ -1002,8 +1004,8 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                         type="button"
                         onClick={() => handleRefreshOAuthSession(session.id)}
                         disabled={isRefreshing}
-                        title="Segarkan token akses OAuth sekarang"
-                        aria-label="Segarkan token akses OAuth sekarang"
+                        title={t('penyedia.segarkanTokenTitle')}
+                        aria-label={t('penyedia.segarkanTokenTitle')}
                         className="p-1.5 rounded-lg border border-border bg-bg-surface text-text-muted hover:text-white hover:bg-bg-surface-2 transition-colors cursor-pointer disabled:opacity-50"
                       >
                         <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin text-accent-text' : ''}`} aria-hidden="true" />
@@ -1016,8 +1018,8 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                         type="button"
                         onClick={() => void handleMuatKuota(session.id, Boolean(kuota?.data))}
                         disabled={kuota?.memuat}
-                        title={kuota?.data ? 'Segarkan kuota dari upstream' : 'Lihat kuota akun'}
-                        aria-label={kuota?.data ? `Segarkan kuota akun ${session.account_email}` : `Lihat kuota akun ${session.account_email}`}
+                        title={kuota?.data ? t('penyedia.segarkanKuotaUpstream') : t('penyedia.lihatKuotaAkun')}
+                        aria-label={kuota?.data ? t('penyedia.segarkanKuotaAkunAria', { email: session.account_email }) : t('penyedia.lihatKuotaAkunAria', { email: session.account_email })}
                         className="p-1.5 rounded-lg border border-border bg-bg-surface text-text-muted hover:text-white hover:bg-bg-surface-2 transition-colors cursor-pointer disabled:opacity-50 flex items-center gap-1"
                       >
                         {kuota?.memuat ? (
@@ -1026,7 +1028,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                           <Gauge className="w-3.5 h-3.5" aria-hidden="true" />
                         )}
                         <span className="text-[11px] font-medium hidden sm:inline">
-                          {kuota?.data ? 'Segarkan' : 'Kuota'}
+                          {kuota?.data ? t('penyedia.segarkan') : t('penyedia.kuota')}
                         </span>
                       </button>
 
@@ -1034,8 +1036,8 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                         type="button"
                         onClick={() => handleDeleteOAuthSession(session)}
                         disabled={deletingSessionId === session.id}
-                        title="Hapus Akun dari Pool"
-                        aria-label="Hapus akun OAuth dari pool"
+                        title={t('penyedia.hapusAkunPoolTitle')}
+                        aria-label={t('penyedia.hapusOauthPoolAria')}
                         className="p-1.5 rounded-lg border border-border bg-bg-surface text-text-muted hover:text-red-400 hover:bg-red-500/10 hover:border-red-500/30 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                       >
                         <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1047,23 +1049,23 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                   <div className="mt-2.5 pt-2 border-t border-border/40 flex flex-col sm:flex-row sm:items-center justify-between text-xs gap-1.5 sm:gap-2">
                     <span className="text-text-muted text-[11px] flex items-center gap-1 shrink-0">
                       <Globe className="w-3 h-3 text-accent-text" aria-hidden="true" />
-                      Jalur Keluar (Proksi):
+                      {t('penyedia.jalurKeluarProksiLabel')}
                     </span>
                     <div className="w-full sm:w-56 shrink-0" aria-busy={egressPendingId === session.credential_id}>
                       <Select
                         disabled={poolsTerkunci}
                         variant="compact"
                         className="[&>button]:min-h-[44px] [&>button]:sm:min-h-[32px]"
-                        aria-label={`Jalur Keluar (Proksi) untuk akun ${session.account_email || 'Akun Google'}`}
+                        aria-label={t('penyedia.jalurKeluarUntukAkunAria', { email: session.account_email || t('penyedia.akunGoogle') })}
                         value={session.egress_pool_id || ''}
                         onChange={(val) => handleUpdateAccountEgress(session.credential_id, val || null)}
-                        placeholder="Ikuti Penyedia / Langsung (Bawaan)"
+                        placeholder={t('penyedia.ikutiPenyediaLangsung')}
                         options={[
-                          { value: '', label: 'Ikuti Penyedia / Langsung (Bawaan)' },
+                          { value: '', label: t('penyedia.ikutiPenyediaLangsung') },
                           ...egressPools.map((ep) => ({
                             value: ep.id,
                             label: `${ep.name} (${ep.kind.toUpperCase()})`,
-                            description: `Protokol: ${ep.kind} · Region: ${ep.region || 'Bawaan'}`,
+                            description: t('penyedia.protokolRegion', { protokol: ep.kind, region: ep.region || t('penyedia.regionBawaan') }),
                           })),
                         ]}
                       />
@@ -1090,7 +1092,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                           <KuotaSesiPanel data={kuota.data} />
                         </div>
                       ) : (
-                        <p role="status" aria-live="polite" className="text-[11px] text-text-muted">Memuat kuota…</p>
+                        <p role="status" aria-live="polite" className="text-[11px] text-text-muted">{t('penyedia.memuatKuota')}</p>
                       )}
                     </div>
                   )}
@@ -1108,7 +1110,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
             <div className="flex items-center justify-between text-xs px-0.5 pt-2">
               <span className="font-semibold text-text-primary flex items-center gap-1.5">
                 <KeyRound className="w-3.5 h-3.5 text-accent-text" aria-hidden="true" />
-                Kunci API Reguler ({directCredentials.length} Kunci · {directCredentials.filter((c) => c.enabled).length} Aktif)
+                {tJamak('penyedia.kunciApiRegulerSatu', 'penyedia.kunciApiRegulerLain', directCredentials.length, { total: directCredentials.length, aktif: directCredentials.filter((c) => c.enabled).length })}
               </span>
             </div>
           )}
@@ -1126,7 +1128,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                   {/* B-902: kata status titik+teks mengikuti pola lencana
                       sesi di berkas ini — status tidak lagi warna semata. */}
                   <Badge variant={cred.enabled ? 'success' : 'neutral'} dot className="shrink-0">
-                    {cred.enabled ? 'Aktif' : 'Siaga'}
+                    {cred.enabled ? t('penyedia.aktif') : t('penyedia.siaga')}
                   </Badge>
                   {/* B-998: label kredensial terpotong tanpa jalur baca
                       penuh — tidak ada UI ubah label, jadi span ini
@@ -1141,15 +1143,15 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                           B-1293: nomor cadangan dari peringkat failover
                           (peringkatCadangan), bukan posisi daftar. */}
                       {cred.is_primary
-                        ? 'Utama'
-                        : `Cadangan #${peringkatCadangan.get(cred.id)}`}
+                        ? t('penyedia.utama')
+                        : t('penyedia.cadanganNomor', { nomor: peringkatCadangan.get(cred.id) ?? '' })}
                     </span>
                   )}
                   <span className="text-[11px] text-text-muted font-mono truncate hidden sm:inline">{cred.masked_hint || 'sk-****'}</span>
                   <button
                     type="button"
-                    onClick={() => void copyWithFeedback(cred.masked_hint || '', 'Kunci bertopeng disalin', () => tandaiTersalinToken(cred.id))}
-                    aria-label="Salin petunjuk token"
+                    onClick={() => void copyWithFeedback(cred.masked_hint || '', t('penyedia.kunciBertopengDisalin'), () => tandaiTersalinToken(cred.id))}
+                    aria-label={t('penyedia.salinPetunjukToken')}
                     className="text-text-muted hover:text-white flex-shrink-0 min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] flex items-center justify-center cursor-pointer"
                   >
                     {copiedTokenId === cred.id ? <Check className="w-3 h-3 text-emerald-400" aria-hidden="true" /> : <Copy className="w-3 h-3" aria-hidden="true" />}
@@ -1160,8 +1162,8 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                     type="button"
                     onClick={() => handleToggleKey(cred)}
                     disabled={togglingKeyId === cred.id}
-                    title={cred.enabled ? 'Alihkan ke Siaga' : 'Aktifkan'}
-                    aria-label={cred.enabled ? "Nonaktifkan kunci API ke mode siaga" : "Aktifkan kunci API"}
+                    title={cred.enabled ? t('penyedia.alihkanSiaga') : t('penyedia.aktifkan')}
+                    aria-label={cred.enabled ? t('penyedia.nonaktifkanKunciSiagaAria') : t('penyedia.aktifkanKunciApiAria')}
                     className={`p-1.5 rounded-md transition-colors cursor-pointer flex items-center gap-1 text-[11px] min-h-[44px] sm:min-h-[36px] min-w-[44px] sm:min-w-0 justify-center disabled:opacity-50 disabled:cursor-not-allowed ${
                       cred.enabled
                         ? 'text-amber-400 hover:bg-amber-500/10'
@@ -1169,13 +1171,13 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                     }`}
                   >
                     <Power className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span className="text-[11px] hidden sm:inline">{cred.enabled ? 'Siaga' : 'Aktif'}</span>
+                    <span className="text-[11px] hidden sm:inline">{cred.enabled ? t('penyedia.siaga') : t('penyedia.aktif')}</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => handleDeleteKey(cred)}
                     disabled={deletingKeyId === cred.id}
-                    aria-label="Hapus kunci API"
+                    aria-label={t('penyedia.hapusKunciApiAria')}
                     className="p-1.5 rounded-md text-text-muted hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1185,23 +1187,23 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
               <div className="pt-1.5 border-t border-border/40 flex flex-col sm:flex-row sm:items-center justify-between text-xs gap-1.5 sm:gap-2">
                 <span className="text-text-muted text-[11px] flex items-center gap-1 shrink-0">
                   <Globe className="w-3 h-3 text-accent-text" aria-hidden="true" />
-                  Jalur Keluar (Proksi):
+                  {t('penyedia.jalurKeluarProksiLabel')}
                 </span>
                 <div className="w-full sm:w-56 shrink-0" aria-busy={egressPendingId === cred.id}>
                   <Select
                     disabled={poolsTerkunci}
                     variant="compact"
                     className="[&>button]:min-h-[44px] [&>button]:sm:min-h-[32px]"
-                    aria-label={`Jalur Keluar (Proksi) untuk kredensial ${cred.label}`}
+                    aria-label={t('penyedia.jalurKeluarUntukKredensialAria', { label: cred.label })}
                     value={cred.egress_pool_id || ''}
                     onChange={(val) => handleUpdateAccountEgress(cred.id, val || null)}
-                    placeholder="Ikuti Penyedia / Langsung (Bawaan)"
+                    placeholder={t('penyedia.ikutiPenyediaLangsung')}
                     options={[
-                      { value: '', label: 'Ikuti Penyedia / Langsung (Bawaan)' },
+                      { value: '', label: t('penyedia.ikutiPenyediaLangsung') },
                       ...egressPools.map((ep) => ({
                         value: ep.id,
                         label: `${ep.name} (${ep.kind.toUpperCase()})`,
-                        description: `Protokol: ${ep.kind} · Region: ${ep.region || 'Bawaan'}`,
+                        description: t('penyedia.protokolRegion', { protokol: ep.kind, region: ep.region || t('penyedia.regionBawaan') }),
                       })),
                     ]}
                   />
@@ -1218,10 +1220,10 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
           <KeyRound className="w-8 h-8 text-text-muted mx-auto" aria-hidden="true" />
           <p className="text-xs text-text-secondary">
             {gagalMuat
-              ? 'Kredensial belum dapat dimuat.'
+              ? t('penyedia.kredensialBelumDimuat')
               : isAntigravity
-                ? 'Belum ada akun Google Antigravity yang terhubung ke pool.'
-                : 'Belum ada kredensial kunci API untuk penyedia ini.'}
+                ? t('penyedia.belumAdaAntigravity')
+                : t('penyedia.belumAdaKredensialPenyedia')}
           </p>
           {!gagalMuat && (
             <Button
@@ -1231,7 +1233,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
               icon={<Plus className="w-3.5 h-3.5" aria-hidden="true" />}
               className="min-h-[44px] sm:min-h-[38px]"
             >
-              {isAntigravity ? 'Hubungkan Akun Google Pertama' : 'Tambah Kunci API Pertama'}
+              {isAntigravity ? t('penyedia.hubungkanGooglePertama') : t('penyedia.tambahKunciApiPertama')}
             </Button>
           )}
         </div>

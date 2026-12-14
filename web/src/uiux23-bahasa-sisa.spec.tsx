@@ -249,7 +249,7 @@ describe('B-1186: "Putar rotasi" menjadi "Rotasi kunci API"', () => {
   it('aria-label tombol rotasi di sumber mengikuti label tombol "Rotasi"', () => {
     const src = baca('components/apikeys/APIKeyCard.tsx');
     expect(src).not.toContain('Putar rotasi kunci API untuk');
-    expect(src).toContain('Rotasi kunci API untuk');
+    expect(src).toContain("t('kunciApi.rotasiKunciAria'");
   });
 
   it('render: tombol rotasi ber-aria-label "Rotasi kunci API untuk Kunci Uji"', () => {

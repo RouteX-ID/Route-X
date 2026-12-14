@@ -67,21 +67,21 @@ describe('B-1077: kata "Custom" menjadi "Kustom" di tiga permukaan provider manu
   it('ProviderCard: chip "Custom" menjadi "Kustom"', () => {
     const src = baca('components/providers/ProviderCard.tsx');
     expect(src).not.toMatch(/>\s*Custom\s*</);
-    expect(src).toMatch(/>\s*Kustom\s*</);
+    expect(src).toContain("{t('penyedia.kustom')}");
   });
 
   it('Providers: chip drawer "Custom Provider" menjadi "Penyedia Kustom"', () => {
     const src = baca('pages/Providers.tsx');
     expect(src).not.toContain('Custom Provider');
-    expect(src).toContain('Penyedia Kustom');
+    expect(src).toContain("{t('penyedia.penyediaKustom')}");
   });
 
   it('CreateProviderModal: ubin "Custom Manual" + aria-label menjadi "Pilih Penyedia Kustom Manual"', () => {
     const src = baca('components/providers/CreateProviderModal.tsx');
     expect(src).not.toContain('Custom Manual');
     expect(src).not.toContain('Pilih Custom Manual Provider');
-    expect(src).toContain('aria-label="Pilih Penyedia Kustom Manual"');
-    expect(src).toContain('>Kustom Manual</span>');
+    expect(src).toContain("aria-label={t('penyedia.pilihKustomManualAria')}");
+    expect(src).toContain(">{t('penyedia.kustomManual')}</span>");
   });
 });
 
@@ -89,7 +89,7 @@ describe('B-1078: judul kotak info OAuth berbahasa Indonesia', () => {
   it('"OAuth Multi-Account Auto-Refresh" menjadi "OAuth Multi-Akun & Segarkan Otomatis"', () => {
     const src = baca('components/providers/CreateProviderModal.tsx');
     expect(src).not.toContain('OAuth Multi-Account Auto-Refresh');
-    expect(src).toContain('OAuth Multi-Akun & Segarkan Otomatis');
+    expect(src).toContain("t('penyedia.oauthMultiAkun')");
   });
 });
 
@@ -144,12 +144,12 @@ describe('B-1080: toast jalur proxy memakai "Langsung (Tanpa Proksi)"', () => {
   it('SettingsTab meneruskan "Langsung (Tanpa Proksi)" di kedua jalur (klik + keyboard)', () => {
     const src = baca('components/providers/SettingsTab.tsx');
     expect(src).not.toContain('Direct Outbound (Tanpa Proxy)');
-    expect(src.split("handleSelectProxyPreset(null, 'Langsung (Tanpa Proksi)')").length - 1).toBe(2);
+    expect(src.split("handleSelectProxyPreset(null, t('penyedia.langsungTanpaProksi'))").length - 1).toBe(2);
   });
 
   it('batas: label ubin "Direct (Tanpa Proxy)" (terglos) TIDAK diubah', () => {
     const src = baca('components/providers/SettingsTab.tsx');
-    expect(src).toContain('>Direct (Tanpa Proxy)</span>');
+    expect(src).toContain(">{t('penyedia.langsungDirect')}</span>");
   });
 });
 

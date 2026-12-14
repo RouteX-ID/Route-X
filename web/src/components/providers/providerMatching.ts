@@ -1,4 +1,5 @@
 import type { Provider } from '../../types';
+import { t } from '../../lib/bahasa/inti';
 import {
   KNOWN_PROVIDERS,
   type KnownProviderPreset,
@@ -191,14 +192,14 @@ export function galatProviderBaru(
   providers: Provider[],
 ): GalatProviderBaru | null {
   if (!form.name.trim()) {
-    return { field: 'name', pesan: 'Nama teknis provider wajib diisi.' };
+    return { field: 'name', pesan: t('penyedia.namaTeknisWajib') };
   }
   if (!form.display_name.trim()) {
-    return { field: 'display_name', pesan: 'Nama tampilan provider wajib diisi.' };
+    return { field: 'display_name', pesan: t('penyedia.namaTampilanProviderWajib') };
   }
   const baseUrl = form.base_url.trim();
   if (!baseUrl) {
-    return { field: 'base_url', pesan: 'URL Dasar endpoint wajib diisi.' };
+    return { field: 'base_url', pesan: t('penyedia.urlDasarWajib') };
   }
   let parsed: URL;
   try {
@@ -206,24 +207,24 @@ export function galatProviderBaru(
   } catch {
     return {
       field: 'base_url',
-      pesan: `URL Dasar "${baseUrl}" bukan URL yang valid — contoh: https://api.openai.com/v1.`,
+      pesan: t('penyedia.urlDasarTidakValid', { url: baseUrl }),
     };
   }
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-    return { field: 'base_url', pesan: 'URL Dasar harus diawali http:// atau https://.' };
+    return { field: 'base_url', pesan: t('penyedia.urlDasarSkema') };
   }
   const slug = slugNamaProvider(form.name);
   if (!slug || /^-+$/.test(slug)) {
     return {
       field: 'name',
-      pesan: 'Nama teknis provider tidak menghasilkan nama yang sah — gunakan huruf, angka, tanda hubung, atau garis bawah.',
+      pesan: t('penyedia.namaTeknisTidakSah'),
     };
   }
   const tabrakan = providers.find((p) => p.name === slug);
   if (tabrakan) {
     return {
       field: 'name',
-      pesan: `Nama "${form.name.trim()}" tersimpan sebagai "${slug}" yang sudah dipakai provider "${tabrakan.display_name || tabrakan.name}" — ganti nama teknisnya.`,
+      pesan: t('penyedia.namaTabrakan', { nama: form.name.trim(), slug, penyedia: tabrakan.display_name || tabrakan.name }),
     };
   }
   return null;

@@ -127,7 +127,7 @@ describe('B-1084: satu mode = satu label kanonis', () => {
     expect(kartu).toContain('{LABEL_STRATEGI.priority.label}');
     const provider = baca('components/providers/ProviderCard.tsx');
     expect(provider).not.toContain("'Failover Prioritas'");
-    expect(provider).toContain("'Prioritas'");
+    expect(provider).toContain("t('penyedia.strategiPrioritas')");
     expect(baca('lib/rulePipeline.ts')).toContain("label: 'Prioritas'");
   });
 
@@ -272,7 +272,7 @@ describe('B-1101: "Highlight Model:" menjadi "Model Unggulan:"', () => {
   it('sumber: label Inggris hilang, label Indonesia tampil', () => {
     const src = baca('components/providers/CreateProviderModal.tsx');
     expect(src).not.toContain('Highlight Model:');
-    expect(src).toContain('Model Unggulan:');
+    expect(src).toContain("t('penyedia.modelUnggulan')");
   });
 
   it('render: banner preset menampilkan "Model Unggulan:" + 2 model unggulan', () => {

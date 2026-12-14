@@ -202,7 +202,7 @@ describe('B-1102: instruksi auth ProviderIcons memakai "buat" + "segarkan-otomat
     // dengan instruksi preset :123 — satu konsep, satu kata.
     const src = baca('components/providers/CredentialsTab.tsx');
     expect(src).not.toContain('mengaktifkan auto-refresh tanpa input');
-    expect(src).toContain('mengaktifkan segarkan-otomatis tanpa input');
+    expect(src).toContain("t('penyedia.mesinPertukaranDeskripsi')");
   });
 
   it('penjaga: kutipan "Create API key" + "Client ID / Secret" dipertahankan', () => {

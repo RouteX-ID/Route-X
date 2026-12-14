@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import type { KuotaBucket, KuotaGrup, KuotaSesi, StatusKuotaSesi } from '../../types';
-import { localeAktif } from '../../lib/bahasa/inti';
+import { localeAktif, t, tJamak } from '../../lib/bahasa/inti';
+import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 
 // Panel kuota per sesi OAuth (fase fitur kuota provider, MR-B).
 // Komponen MURNI render: pengambilan data dilakukan CredentialsTab supaya
@@ -31,14 +32,14 @@ function kelasTeksPersen(persen: number): string {
 // "sudah lewat" bila waktunya lampau.
 function teksRelatifReset(tanggal: Date, sekarang: number): string {
   const diffMs = tanggal.getTime() - sekarang;
-  if (diffMs <= 0) return 'sudah lewat';
+  if (diffMs <= 0) return t('penyedia.resetSudahLewat');
   const totalMenit = Math.floor(diffMs / 60000);
   const hari = Math.floor(totalMenit / (60 * 24));
-  if (hari >= 1) return `dalam ${hari} hari`;
+  if (hari >= 1) return tJamak('penyedia.resetDalamHariSatu', 'penyedia.resetDalamHariLain', hari);
   const jam = Math.floor(totalMenit / 60);
   const menit = totalMenit % 60;
-  if (jam > 0) return `dalam ${jam}j ${menit}m`;
-  return `dalam ${menit}m`;
+  if (jam > 0) return t('penyedia.resetDalamJamMenit', { jam, menit });
+  return t('penyedia.resetDalamMenit', { menit });
 }
 
 // Teks reset lengkap: tanggal absolut lokal id-ID (gaya formatTanggal di
@@ -46,10 +47,13 @@ function teksRelatifReset(tanggal: Date, sekarang: number): string {
 // reset_time kosong → "Waktu setel ulang tidak diketahui"; tak terparse →
 // teks mentah server ditampilkan apa adanya.
 function formatResetKuota(resetTime: string, sekarang: number = Date.now()): string {
-  if (!resetTime) return 'Waktu setel ulang tidak diketahui';
+  if (!resetTime) return t('penyedia.resetTidakDiketahui');
   const tanggal = new Date(resetTime);
   if (Number.isNaN(tanggal.getTime())) return resetTime;
-  return `Setel ulang ${tanggal.toLocaleString(localeAktif())} (${teksRelatifReset(tanggal, sekarang)})`;
+  return t('penyedia.setelUlangPada', {
+    waktu: tanggal.toLocaleString(localeAktif()),
+    relatif: teksRelatifReset(tanggal, sekarang),
+  });
 }
 
 function formatDiambilPada(diambilPada: string): string {
@@ -83,21 +87,21 @@ const BarisBucket: React.FC<{ bucket: KuotaBucket; sekarang: number }> = ({ buck
           )}
           {bucket.disabled && (
             <span className="px-1.5 py-0.5 rounded text-[11px] font-bold uppercase bg-bg-surface-2 text-text-muted border border-border shrink-0">
-              Nonaktif
+              {t('umum.statusNonaktif')}
             </span>
           )}
         </span>
         {persen === null ? (
-          <span className="font-mono text-text-muted shrink-0">Sisa tidak diketahui</span>
+          <span className="font-mono text-text-muted shrink-0">{t('penyedia.sisaTidakDiketahui')}</span>
         ) : (
-          <span className={`font-mono shrink-0 ${kelasTeksPersen(persen)}`}>Sisa {persen}%</span>
+          <span className={`font-mono shrink-0 ${kelasTeksPersen(persen)}`}>{t('penyedia.sisaPersen', { persen })}</span>
         )}
       </div>
       {persen !== null && (
         <div
           className="w-full h-[5px] bg-bg-surface-2 rounded-full overflow-hidden"
           role="progressbar"
-          aria-label={`Sisa kuota ${label}`}
+          aria-label={t('penyedia.sisaKuotaAria', { label })}
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={persen}
@@ -119,7 +123,7 @@ const GrupKuota: React.FC<{ grup: KuotaGrup; sekarang: number }> = ({ grup, seka
     {grup.display_name ? (
       <p className="text-[11px] font-semibold text-text-primary">{grup.display_name}</p>
     ) : (
-      <p className="text-[11px] font-semibold text-text-muted">Grup tanpa nama</p>
+      <p className="text-[11px] font-semibold text-text-muted">{t('penyedia.grupTanpaNama')}</p>
     )}
     <div className="space-y-2.5">
       {grup.buckets.map((bucket) => (
@@ -143,12 +147,15 @@ const PesanStatusKuota: React.FC<{ status: StatusKuotaSesi; pesan?: string }> = 
       : 'bg-red-500/10 text-red-400 border-red-500/30';
   return (
     <div className={`p-2 rounded-lg border text-[11px] leading-relaxed ${kelasKotak}`} role="alert">
-      {pesan || 'Kuota tidak dapat diambil untuk sesi ini.'}
+      {pesan || t('penyedia.kuotaTidakDapatDiambil')}
     </div>
   );
 };
 
 export const KuotaSesiPanel: React.FC<KuotaSesiPanelProps> = ({ data }) => {
+  // Langganan bahasa: helper teks di atas membaca singleton inti;
+  // hook ini memicu render ulang panel saat saklar bahasa berubah.
+  useBahasa();
   // B-924: detak waktu kini agar hitung mundur reset tidak membeku
   // sejak render (teks relatif bergranularitas menit; detak 30 dtk
   // membatasi kebasian < 30 dtk). Dibersihkan saat unmount.
@@ -160,8 +167,8 @@ export const KuotaSesiPanel: React.FC<KuotaSesiPanelProps> = ({ data }) => {
 
   const kaki = (
     <p className="text-[11px] text-text-muted pt-1">
-      Diambil {formatDiambilPada(data.diambil_pada)}
-      {data.dari_cache ? ' · dari cache' : ''}
+      {t('penyedia.diambilPada', { waktu: formatDiambilPada(data.diambil_pada) })}
+      {data.dari_cache ? t('penyedia.dariCache') : ''}
     </p>
   );
 
@@ -169,7 +176,7 @@ export const KuotaSesiPanel: React.FC<KuotaSesiPanelProps> = ({ data }) => {
     return (
       <div className="space-y-1.5">
         <p className="text-[11px] text-text-muted leading-relaxed">
-          {data.pesan || 'Upstream belum menyediakan data kuota untuk sesi ini.'}
+          {data.pesan || t('penyedia.upstreamBelumAdaKuota')}
         </p>
         {kaki}
       </div>
@@ -191,7 +198,7 @@ export const KuotaSesiPanel: React.FC<KuotaSesiPanelProps> = ({ data }) => {
         <GrupKuota key={`${grup.display_name}-${idxGrup}`} grup={grup} sekarang={sekarang} />
       ))}
       {data.groups.length === 0 && (
-        <p className="text-[11px] text-text-muted">Tidak ada grup kuota pada respons ini.</p>
+        <p className="text-[11px] text-text-muted">{t('penyedia.tidakAdaGrupKuota')}</p>
       )}
       {kaki}
     </div>

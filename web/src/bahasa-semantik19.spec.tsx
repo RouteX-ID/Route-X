@@ -101,7 +101,7 @@ describe('B-1057: label mode/strategi Inggris polos menjadi Bahasa Indonesia', (
     {
       berkas: 'components/providers/ProviderCard.tsx',
       hilang: ["'Direct Outbound'", "'Priority Failover'"],
-      tampil: ["'Langsung (Tanpa Proksi)'", "'Prioritas'"],
+      tampil: ["t('penyedia.langsungTanpaProksi')", "t('penyedia.strategiPrioritas')"],
     },
     {
       berkas: 'components/cli/CLIToolCard.tsx',
@@ -111,7 +111,7 @@ describe('B-1057: label mode/strategi Inggris polos menjadi Bahasa Indonesia', (
     {
       berkas: 'components/providers/ModelsTab.tsx',
       hilang: ["'Local'", "'Local Host'"],
-      tampil: ["return 'Lokal'"], // B-1901 badge konteks dihapus
+      tampil: ["return t('penyedia.merekLokal')"], // B-1901 badge konteks dihapus
     },
     {
       berkas: 'components/dashboard/SystemTelemetrySection.tsx',
@@ -136,10 +136,10 @@ describe('B-1058: bawaan terprogram modal buat provider berbahasa Indonesia', ()
     expect(src).not.toContain("'Custom Provider'");
     expect(src).not.toContain("'Custom Engine'");
     expect(src).not.toContain('proprietary');
-    expect(src).toContain("'Kunci Utama'");
-    expect(src).toContain("'Penyedia Kustom'");
-    expect(src).toContain("'Mesin Kustom'");
-    expect(src).toContain("'Kompatibel OpenAI'");
+    expect(src).toContain("t('penyedia.kunciUtama')");
+    expect(src).toContain("t('penyedia.penyediaKustom')");
+    expect(src).toContain("t('penyedia.mesinKustom')");
+    expect(src).toContain("t('penyedia.kompatibelOpenai')");
   });
 });
 

@@ -47,7 +47,7 @@ describe('B-1091: deskripsi empty-state Providers — "custom" menjadi "kustom"'
     const src = baca('pages/Providers.tsx');
     expect(src).not.toContain('server AI custom');
     expect(src).toContain(
-      'atau daftarkan server AI kustom / proxy lokal secara mandiri.',
+      "t('penyedia.kosongDeskripsi')",
     );
   });
 });
@@ -57,24 +57,24 @@ describe('B-1092: opsi egress "Direct" telanjang menjadi "Langsung"', () => {
     const modal = baca('components/providers/CreateProviderModal.tsx');
     expect(modal).not.toContain('Ikuti Provider / Direct (Bawaan)');
     // Modal: 1 placeholder + 1 label opsi.
-    expect(modal.split('Ikuti Penyedia / Langsung (Bawaan)').length - 1).toBe(2);
+    expect(modal.split("t('penyedia.ikutiPenyediaLangsung')").length - 1).toBe(2);
     const kred = baca('components/providers/CredentialsTab.tsx');
     expect(kred).not.toContain('Ikuti Provider / Direct (Bawaan)');
     // CredentialsTab: 3 placeholder + 3 label opsi.
-    expect(kred.split('Ikuti Penyedia / Langsung (Bawaan)').length - 1).toBe(6);
+    expect(kred.split("t('penyedia.ikutiPenyediaLangsung')").length - 1).toBe(6);
   });
 
   it('deskripsi opsi CredentialsTab "direct outbound" menjadi "koneksi langsung"', () => {
     const kred = baca('components/providers/CredentialsTab.tsx');
     expect(kred).not.toContain('direct outbound');
     expect(kred).toContain(
-      'Mengikuti konfigurasi bawaan penyedia atau koneksi langsung',
+      "t('penyedia.ikutiPenyediaDeskripsiKred')",
     );
   });
 
   it('batas: deskripsi opsi modal yang sudah Indonesia TIDAK berubah', () => {
     const modal = baca('components/providers/CreateProviderModal.tsx');
-    expect(modal).toContain('Koneksi langsung dari server atau pool bawaan penyedia');
+    expect(modal).toContain("t('penyedia.ikutiPenyediaDeskripsiModal')");
   });
 });
 
@@ -156,7 +156,7 @@ describe('B-1100: placeholder contoh nama berbahasa Inggris menjadi Indonesia', 
   it('ketiga placeholder Inggris hilang, padanan Indonesia tampil', () => {
     const kred = baca('components/providers/CredentialsTab.tsx');
     expect(kred).not.toContain('Primary API Key');
-    expect(kred).toContain('mis. Kunci API Utama');
+    expect(kred).toContain("t('penyedia.placeholderKunciUtama')");
     const anggaran = baca('components/budgets/CreateBudgetDrawer.tsx');
     expect(anggaran).not.toContain('Budget Bulanan Tim Internal');
     expect(anggaran).toContain('placeholder="Anggaran Bulanan Tim Internal"');
@@ -166,7 +166,7 @@ describe('B-1100: placeholder contoh nama berbahasa Inggris menjadi Indonesia', 
     // nama produk — string panjangnya terpotong parah di ponsel 390
     // (392 vs 292px). Asersi B-1100 diselaraskan ke string baru;
     // larangan bentuk Inggrisnya utuh.
-    expect(kunci).toContain('Contoh: Cursor IDE');
+    expect(kunci).toContain("t('kunciApi.placeholderNamaKunci')");
     expect(kunci).not.toContain('Contoh: Cursor IDE, Backend Produksi, OpenWebUI');
   });
 
@@ -217,11 +217,12 @@ describe('B-1100: placeholder contoh nama berbahasa Inggris menjadi Indonesia', 
 describe('Batas MR-2 (penjaga): yang dinyatakan TIDAK disentuh tetap ada', () => {
   it('ubin "Direct (Tanpa Proxy)" (terglos) TIDAK diubah', () => {
     const src = baca('components/providers/SettingsTab.tsx');
-    expect(src).toContain('>Direct (Tanpa Proxy)</span>');
+    expect(src).toContain(">{t('penyedia.langsungDirect')}</span>");
   });
 
   it('nama produk "Cursor IDE" dipertahankan di placeholder', () => {
-    const src = baca('components/apikeys/CreateAPIKeyDrawer.tsx');
+    // PR-I3 bagian 2: nilai placeholder hidup di kamus id.
+    const src = baca('lib/bahasa/kamus-id.ts');
     expect(src).toContain('Cursor IDE');
     // "OpenWebUI" dulu ikut dijaga di sini, tetapi W10-02 (Polesan
     // #10) mempersingkat daftar contoh placeholder menjadi satu nama

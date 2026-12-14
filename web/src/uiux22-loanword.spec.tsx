@@ -41,19 +41,19 @@ describe('B-1117: keluarga "Auto-Refresh" menjadi "segarkan-otomatis"', () => {
     expect(src).not.toContain('Menunggu Auto-Refresh');
     expect(src).not.toContain('Segera direfresh');
     expect(src).not.toContain('Worker Auto-Refresh');
-    expect(src).toContain('Segarkan-otomatis aktif');
-    expect(src).toContain('Kedaluwarsa (Menunggu Segarkan-Otomatis)');
-    expect(src).toContain('Segera disegarkan');
+    expect(src).toContain("t('penyedia.segarkanOtomatisAktif')");
+    expect(src).toContain("t('penyedia.kedaluwarsaMenunggu')");
+    expect(src).toContain("t('penyedia.kedaluwarsaDalamMenit'");
     // "Worker" dipertahankan sebagai istilah teknis.
-    expect(src).toContain('Worker Segarkan-Otomatis (10 mnt)');
+    expect(src).toContain("t('penyedia.workerSegarkanOtomatis')");
   });
 
   it('CreateProviderModal: toast + langkah progres memakai padanan Indonesia', () => {
     const src = baca('components/providers/CreateProviderModal.tsx');
     expect(src).not.toContain('Auto-refresh aktif');
     expect(src).not.toContain('mengaktifkan auto-refresh worker');
-    expect(src).toContain('Segarkan-otomatis aktif');
-    expect(src).toContain('mengaktifkan worker segarkan-otomatis');
+    expect(src).toContain("t('penyedia.akunGoogleDitambahkan'");
+    expect(src).toContain("t('penyedia.menukarTokenOauthWorker')");
   });
 
   it('situs tambahan (terlewat sensus): label LiveRequestsFeed memakai "Segarkan-otomatis"', () => {
@@ -179,19 +179,19 @@ describe('B-1119: keluarga "Login" di instruksi auth menjadi "Masuk"', () => {
     expect(src).not.toContain('Buka login Google di bawah');
     expect(src).not.toContain('Buka Halaman Login');
     expect(src).not.toContain('portal login dan tempelkan');
-    expect(src).toContain('Masuk OAuth / Salin Redirect URL');
-    expect(src).toContain('Kredensial Masuk Auth');
-    expect(src).toContain('Buka halaman masuk Google di bawah');
-    expect(src).toContain('Buka Halaman Masuk');
-    expect(src).toContain('portal masuk dan tempelkan');
+    expect(src).toContain("t('penyedia.masukOauthRedirect')");
+    expect(src).toContain("t('penyedia.kredensialMasukAuth')");
+    expect(src).toContain("t('penyedia.mesinPertukaranDeskripsi')");
+    expect(src).toContain("t('penyedia.bukaHalamanMasuk')");
+    expect(src).toContain("t('penyedia.petunjukRedirectBawaan')");
   });
 
   it('CreateProviderModal: aria-label + label cadangan tombol OAuth memakai "Masuk"', () => {
     const src = baca('components/providers/CreateProviderModal.tsx');
     expect(src).not.toContain('aria-label="Login dengan Akun Google Otorisasi"');
     expect(src).not.toContain("'Login dengan Akun Google'");
-    expect(src).toContain('aria-label="Masuk dengan Akun Google Otorisasi"');
-    expect(src).toContain("'Masuk dengan Akun Google'");
+    expect(src).toContain("aria-label={t('penyedia.masukGoogleAria')}");
+    expect(src).toContain("t('penyedia.masukGoogle')");
   });
 
   it('penjaga: pengenal kode authLogin + kutipan pihak ketiga dipertahankan', () => {
@@ -246,7 +246,7 @@ describe('B-1123: keluarga "Throughput" menjadi "Laju Permintaan" / "Laju I/O"',
   it('situs tambahan: teks bantu Round Robin CredentialsTab memakai "laju permintaan"', () => {
     const src = baca('components/providers/CredentialsTab.tsx');
     expect(src).not.toContain('throughput bersamaan');
-    expect(src).toContain('laju permintaan bersamaan');
+    expect(src).toContain("t('penyedia.strategiRoundRobinDeskripsi')");
   });
 
   it('penjaga: tag ProviderIcons :388/:568 jatah B-1112 kini diselesaikan !165 (MR-2) — padanan "GPU Laju Tinggi" 2×', () => {

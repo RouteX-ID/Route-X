@@ -1,3 +1,5 @@
+import { t } from '../lib/bahasa/inti';
+
 /**
  * Result of token extraction from an input string (e.g. redirect URL, callback hash, or raw key).
  */
@@ -61,7 +63,7 @@ export function extractAuthTokenFromInput(input: string): AuthExtractionResult {
           token: val.trim(),
           source: 'hash_param',
           paramName: key,
-          cleanHint: `Hash fragment "${key}"`,
+          cleanHint: t('penyedia.hashFragment', { kunci: key }),
         };
       }
     }
@@ -96,7 +98,7 @@ export function extractAuthTokenFromInput(input: string): AuthExtractionResult {
             token: val.trim(),
             source: 'query_param',
             paramName: key,
-            cleanHint: `URL param "${key}"`,
+            cleanHint: t('penyedia.urlParam', { kunci: key }),
           };
         }
       }
@@ -112,7 +114,7 @@ export function extractAuthTokenFromInput(input: string): AuthExtractionResult {
               token: val.trim(),
               source: 'hash_param',
               paramName: key,
-              cleanHint: `Hash fragment "${key}"`,
+              cleanHint: t('penyedia.hashFragment', { kunci: key }),
             };
           }
         }
@@ -126,6 +128,6 @@ export function extractAuthTokenFromInput(input: string): AuthExtractionResult {
   return {
     token: trimmed,
     source: 'direct',
-    cleanHint: 'Token langsung',
+    cleanHint: t('penyedia.tokenLangsung'),
   };
 }

@@ -174,7 +174,7 @@ describe('S-02 — pola teks dialog konfirmasi', () => {
     );
     expect(bacaSumber('pages/Webhooks.tsx')).toContain("confirmText: 'Ya, Hapus'");
     expect(bacaSumber('pages/Providers.tsx')).toContain(
-      "confirmText: 'Ya, Hapus Permanen'",
+      "confirmText: t('penyedia.hapusPermanenKonfirmasi')",
     );
   });
 });
@@ -252,11 +252,11 @@ describe('S-04 — toast sukses satu struktur berjudul', () => {
       ['pages/Users.tsx', "'Pengguna Dibuat'"],
       ['pages/Users.tsx', "'Pengguna Dihapus'"],
       ['pages/Users.tsx', "'Kata Sandi Disetel Ulang'"],
-      ['pages/Providers.tsx', "'Penyedia Dihapus'"],
-      ['pages/Providers.tsx', "'Disalin'"],
-      ['pages/Providers.tsx', "'Probe Selesai'"],
-      ['components/providers/CredentialsTab.tsx', "'Token Diperbarui'"],
-      ['components/providers/AddModelModal.tsx', "'Model Ditambahkan'"],
+      ['pages/Providers.tsx', "t('penyedia.penyediaDihapus')"],
+      ['pages/Providers.tsx', "t('penyedia.disalin')"],
+      ['pages/Providers.tsx', "t('penyedia.probeSelesai')"],
+      ['components/providers/CredentialsTab.tsx', "t('penyedia.tokenDiperbarui')"],
+      ['components/providers/AddModelModal.tsx', "t('penyedia.modelDitambahkan')"],
       ['pages/Webhooks.tsx', "'Webhook Dibuat'"],
       ['pages/Webhooks.tsx', "'Uji Webhook Terkirim'"],
       ['components/routing/CreateRuleDrawer.tsx', "'Aturan Dibuat'"],
@@ -264,7 +264,7 @@ describe('S-04 — toast sukses satu struktur berjudul', () => {
       ['pages/Budgets.tsx', "'Batas Laju Dibuat'"],
       ['pages/Client.tsx', "'Cakupan Kunci Diperbarui'"],
       ['pages/Settings.tsx', "'Basis Data Dipulihkan'"],
-      ['components/apikeys/APIKeyCard.tsx', "'Disalin'"],
+      ['components/apikeys/APIKeyCard.tsx', "t('kunciApi.disalin')"],
       ['pages/Login.tsx', "t('palet.disalin')"],
     ];
     for (const [berkas, judul] of pasangan) {
@@ -309,8 +309,8 @@ describe('S-05 — title teks penuh pada nama terpotong', () => {
       'title={model.upstream_model_name}',
     );
     const modal = bacaSumber('components/providers/CreateProviderModal.tsx');
-    expect(modal).toContain('Sudah Terdaftar`}');
-    expect(modal).toContain('Penyedia sudah ada di sistem (${');
+    expect(modal).toContain("title={t('penyedia.penyediaSudahTerdaftar'");
+    expect(modal).toContain("title={t('penyedia.penyediaSudahAda'");
   });
 });
 

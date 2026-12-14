@@ -198,7 +198,7 @@ describe('T-04: dialog di luar 8 sensus mengikuti pola S-02', () => {
     const src = sumber('pages/Providers.tsx');
     expect(src).not.toContain("confirmText: 'Hapus Kredensial'");
     expect(src).not.toContain("confirmText: 'Hapus Model'");
-    expect(src.match(/confirmText: 'Ya, Hapus'/g)?.length).toBeGreaterThanOrEqual(2);
+    expect(src.match(/confirmText: t\('penyedia\.yaHapus'\)/g)?.length).toBeGreaterThanOrEqual(2);
   });
   it('Parameter Sudah Ada: judul bertanda tanya', () => {
     const src = sumber('pages/Settings.tsx');

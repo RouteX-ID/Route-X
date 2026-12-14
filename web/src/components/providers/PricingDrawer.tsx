@@ -11,6 +11,8 @@ import { Button } from '../common/Button';
 import { GalatField } from '../common/GalatField';
 import { QueryError } from '../common/QueryError';
 import { localeAktif } from '../../lib/bahasa/inti';
+import { useBahasa } from '../../lib/bahasa/BahasaProvider';
+import type { KunciBahasa } from '../../lib/bahasa/kamus-id';
 
 // hargaEfektifSekarang memilih baris harga yang sedang menagih dari riwayat
 // yang dikembalikan GET .../pricing/history, memakai predikat yang sama
@@ -52,13 +54,14 @@ export function normalisasiDesimal(nilai: string): string {
 }
 
 function BarisHarga({ label, nilai }: { label: string; nilai?: string | null }) {
+  const { t } = useBahasa();
   return (
     <div className="flex items-baseline justify-between gap-3 py-1">
       <span className="text-xs text-text-secondary">{label}</span>
       <span className="font-mono text-xs text-text-primary">
         {/* formatUSD 6 digit pecahan: kolom harga numeric(14,6), jadi tidak
             ada presisi tersimpan yang terpotong oleh tampilan. */}
-        {nilai === undefined || nilai === null || nilai === '' ? '— (ikuti input)' : `${formatUSD(nilai, 6)} / 1M token`}
+        {nilai === undefined || nilai === null || nilai === '' ? t('penyedia.ikutiInput') : t('penyedia.hargaPerToken', { harga: formatUSD(nilai, 6) })}
       </span>
     </div>
   );
@@ -80,16 +83,19 @@ export interface PricingDrawerProps {
 // Endpoint reference bersifat per-pemetaan — backend tidak menyediakan
 // daftar katalog acuan global, jadi tidak ada tabel katalog di sini.
 export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider, onClose }) => {
+  const { t } = useBahasa();
   const { toast } = useToast();
   const [riwayat, setRiwayat] = useState<Price[]>([]);
   const [acuan, setAcuan] = useState<ReferencePrice | null>(null);
   const [memuat, setMemuat] = useState(false);
-  const [galat, setGalat] = useState<string | null>(null);
+  // Galat disimpan sebagai kunci kamus (fallback klien) atau teks
+  // mentah server — dirakit saat render agar ikut saklar bahasa.
+  const [galat, setGalat] = useState<{ kunci: KunciBahasa } | { teks: string } | null>(null);
   const [input, setInput] = useState('');
   const [output, setOutput] = useState('');
   const [cached, setCached] = useState('');
   const [menyimpan, setMenyimpan] = useState(false);
-  const [galatForm, setGalatForm] = useState<string | null>(null);
+  const [galatForm, setGalatForm] = useState<{ kunci: KunciBahasa } | { teks: string } | null>(null);
   // B-812: penanda bahwa galatForm saat ini berasal dari validasi klien
   // (field input/output memang salah) — hanya keadaan ini yang memberi
   // aria-invalid pada kedua field; galat API tetap terhubung lewat
@@ -120,7 +126,8 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
       setAcuan(ref);
     } catch (err) {
       if (muatReqRef.current !== reqId) return;
-      setGalat(getErrorMessage(err, 'Gagal memuat harga pemetaan ini.'));
+      const pesanGalat = getErrorMessage(err, '');
+      setGalat(pesanGalat ? { teks: pesanGalat } : { kunci: 'penyedia.gagalMuatHarga' });
     } finally {
       if (muatReqRef.current === reqId) setMemuat(false);
     }
@@ -173,7 +180,7 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
     // setPrice pertama masih berjalan tidak boleh memasang harga lagi.
     if (menyimpan) return;
     if (!input.trim() || !output.trim()) {
-      setGalatForm('Harga input dan output wajib diisi (USD per 1M token).');
+      setGalatForm({ kunci: 'penyedia.hargaWajib' });
       setGalatValidasiHarga(true);
       return;
     }
@@ -190,13 +197,14 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
         // cached yang absen/kosong sebagai "ikuti harga input".
         ...(cached.trim() ? { cached_input_per_1m_usd: normalisasiDesimal(cached) } : {}),
       });
-      toast.success(`Harga ${mapping.upstream_model_name} diperbarui dan langsung berlaku.`, 'Harga Diperbarui');
+      toast.success(t('penyedia.hargaDiperbaruiPesan', { nama: mapping.upstream_model_name }), t('penyedia.hargaDiperbarui'));
       setInput('');
       setOutput('');
       setCached('');
       await muat();
     } catch (err) {
-      setGalatForm(getErrorMessage(err, 'Gagal memasang harga baru.'));
+      const pesanGalat = getErrorMessage(err, '');
+      setGalatForm(pesanGalat ? { teks: pesanGalat } : { kunci: 'penyedia.gagalPasangHarga' });
     } finally {
       setMenyimpan(false);
     }
@@ -213,74 +221,72 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
         /* O-01 (Polesan #9): atribut title memuat nama model penuh
            agar tetap terbaca saat judul ter-elipsis oleh truncate
            pada lebar kecil. */
-        <span className="inline-flex items-center gap-2" title={`Harga — ${mapping.upstream_model_name}`}>
+        <span className="inline-flex items-center gap-2" title={t('penyedia.hargaJudul', { nama: mapping.upstream_model_name })}>
           <DollarSign className="w-4 h-4 text-accent-text" aria-hidden="true" />
-          Harga — {mapping.upstream_model_name}
+          {t('penyedia.hargaJudul', { nama: mapping.upstream_model_name })}
         </span>
       }
       subtitle={
         provider
-          ? `Pemetaan ke ${provider.display_name || provider.name}. Harga dalam USD per 1M token.`
-          : 'Harga dalam USD per 1M token.'
+          ? t('penyedia.subjudulPemetaan', { nama: provider.display_name || provider.name })
+          : t('penyedia.subjudulHarga')
       }
     >
       {memuat ? (
-        <p className="text-xs text-text-secondary py-4">Memuat harga…</p>
+        <p className="text-xs text-text-secondary py-4">{t('penyedia.memuatHarga')}</p>
       ) : galat ? (
-        <QueryError message={galat} onRetry={() => void muat()} />
+        <QueryError message={'kunci' in galat ? t(galat.kunci) : galat.teks} onRetry={() => void muat()} />
       ) : (
         <div className="space-y-6">
           {/* Harga efektif — satu-satunya yang menagih request. */}
-          <section aria-label="Harga efektif">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-text-secondary">Harga efektif saat ini</h3>
+          <section aria-label={t('penyedia.hargaEfektifAria')}>
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-text-secondary">{t('penyedia.hargaEfektifJudul')}</h3>
             {efektif ? (
               <div className="mt-1.5">
-                <BarisHarga label="Input" nilai={efektif.input_per_1m_usd} />
-                <BarisHarga label="Output" nilai={efektif.output_per_1m_usd} />
-                <BarisHarga label="Input cache" nilai={efektif.cached_input_per_1m_usd} />
-                <BarisHarga label="Reasoning" nilai={efektif.reasoning_per_1m_usd} />
+                <BarisHarga label={t('penyedia.labelInput')} nilai={efektif.input_per_1m_usd} />
+                <BarisHarga label={t('penyedia.labelOutput')} nilai={efektif.output_per_1m_usd} />
+                <BarisHarga label={t('penyedia.labelInputCache')} nilai={efektif.cached_input_per_1m_usd} />
+                <BarisHarga label={t('penyedia.labelReasoning')} nilai={efektif.reasoning_per_1m_usd} />
                 <p className="text-[11px] text-text-muted mt-1.5">
-                  Berlaku sejak {formatTanggal(efektif.effective_from)} · sumber: {efektif.source || 'manual'}
+                  {t('penyedia.berlakuSejak', { tanggal: formatTanggal(efektif.effective_from), sumber: efektif.source || t('penyedia.sumberManual') })}
                 </p>
               </div>
             ) : (
               <p className="text-xs text-text-secondary mt-1.5">
-                Belum ada harga yang berlaku untuk pemetaan ini. Permintaan lewat pemetaan ini tercatat{' '}
-                <span className="text-amber-300">tanpa biaya</span> sampai harga dipasang di bawah.
+                {t('penyedia.belumAdaHargaAwal')}{' '}
+                <span className="text-amber-300">{t('penyedia.tanpaBiaya')}</span> {t('penyedia.belumAdaHargaAkhir')}
               </p>
             )}
           </section>
 
           {/* Harga acuan katalog — tawaran awal, BUKAN harga efektif. */}
-          <section aria-label="Harga acuan">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-text-secondary">Harga acuan</h3>
+          <section aria-label={t('penyedia.hargaAcuan')}>
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-text-secondary">{t('penyedia.hargaAcuan')}</h3>
             {acuan?.available ? (
               <div className="mt-1.5">
-                <BarisHarga label="Input" nilai={acuan.input_per_1m_usd} />
-                <BarisHarga label="Output" nilai={acuan.output_per_1m_usd} />
-                <BarisHarga label="Input cache" nilai={acuan.cached_input_per_1m_usd} />
+                <BarisHarga label={t('penyedia.labelInput')} nilai={acuan.input_per_1m_usd} />
+                <BarisHarga label={t('penyedia.labelOutput')} nilai={acuan.output_per_1m_usd} />
+                <BarisHarga label={t('penyedia.labelInputCache')} nilai={acuan.cached_input_per_1m_usd} />
                 <p className="text-[11px] text-text-muted mt-1.5">
-                  Sumber: {acuan.source || '—'} · diambil {acuan.fetched_on || '—'}. Harga acuan hanya tawaran awal
-                  dari katalog bawaan — ia tidak menagih apa pun sampai dipasang lewat formulir di bawah.
+                  {t('penyedia.sumberAcuan', { sumber: acuan.source || '—', tanggal: acuan.fetched_on || '—' })}
                 </p>
                 <div className="mt-2">
                   <Button variant="secondary" size="sm" onClick={pakaiAcuan}>
-                    Pakai harga acuan sebagai isian
+                    {t('penyedia.pakaiHargaAcuan')}
                   </Button>
                 </div>
               </div>
             ) : (
               <p className="text-xs text-text-secondary mt-1.5">
-                Katalog acuan tidak punya harga yang bisa dipertanggungjawabkan untuk{' '}
-                {acuan ? `${acuan.upstream_model}` : 'pemetaan ini'}. Gateway tidak
-                mengarang angka pengganti — isi harga secara manual di bawah.
+                {t('penyedia.acuanTidakAdaAwal')}{' '}
+                {acuan ? `${acuan.upstream_model}` : t('penyedia.pemetaanIni')}{t('penyedia.acuanTidakAdaAkhir')}
               </p>
             )}
           </section>
 
           {/* Pasang harga manual — endpoint tulis POST pricing (models:write). */}
-          <section aria-label="Pasang harga baru">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-text-secondary">Pasang harga baru</h3>
+          <section aria-label={t('penyedia.pasangHargaBaru')}>
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-text-secondary">{t('penyedia.pasangHargaBaru')}</h3>
             {/* B-905: harga input/output sungguh wajib — penanda
                 pola dominan formulir (P1): asterisk pada label +
                 required natif pada kolom, di dalam form noValidate
@@ -289,7 +295,7 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
             <form noValidate onSubmit={simpan} className="mt-2 space-y-2.5">
               <div>
                 <label htmlFor="harga-input" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1">
-                  Input (USD / 1M token) *
+                  {t('penyedia.labelHargaInput')}
                 </label>
                 <input
                   id="harga-input"
@@ -300,13 +306,13 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
                   onChange={(e) => setInput(e.target.value)}
                   aria-invalid={galatValidasiHarga ? true : undefined}
                   aria-describedby={galatForm ? 'harga-form-galat' : undefined}
-                  placeholder="mis. 2"
+                  placeholder={t('penyedia.contohHargaInput')}
                   className={inputKelas}
                 />
               </div>
               <div>
                 <label htmlFor="harga-output" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1">
-                  Output (USD / 1M token) *
+                  {t('penyedia.labelHargaOutput')}
                 </label>
                 <input
                   id="harga-output"
@@ -317,13 +323,13 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
                   onChange={(e) => setOutput(e.target.value)}
                   aria-invalid={galatValidasiHarga ? true : undefined}
                   aria-describedby={galatForm ? 'harga-form-galat' : undefined}
-                  placeholder="mis. 10"
+                  placeholder={t('penyedia.contohHargaOutput')}
                   className={inputKelas}
                 />
               </div>
               <div>
                 <label htmlFor="harga-cached" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1">
-                  Input cache (USD / 1M token, opsional — kosong berarti mengikuti harga input)
+                  {t('penyedia.labelHargaCache')}
                 </label>
                 <input
                   id="harga-cached"
@@ -331,7 +337,7 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
                   inputMode="decimal"
                   value={cached}
                   onChange={(e) => setCached(e.target.value)}
-                  placeholder="mis. 0,25"
+                  placeholder={t('penyedia.contohHargaCache')}
                   className={inputKelas}
                 />
               </div>
@@ -342,38 +348,41 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
                   pada galat API — field-nya tidak salah). */}
               {galatForm && (
                 <GalatField id="harga-form-galat" className="text-xs text-rose-300">
-                  {galatForm}
+                  {'kunci' in galatForm ? t(galatForm.kunci) : galatForm.teks}
                 </GalatField>
               )}
               <Button type="submit" variant="primary" size="sm" isLoading={menyimpan}>
-                Pasang harga
+                {t('penyedia.pasangHarga')}
               </Button>
               <p className="text-[11px] text-text-muted">
-                Harga baru langsung berlaku dan menutup harga sebelumnya; riwayat lama tetap tersimpan di bawah.
+                {t('penyedia.hargaBaruCatatan')}
               </p>
             </form>
           </section>
 
           {/* Riwayat harga dari endpoint history. */}
-          <section aria-label="Riwayat harga">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-text-secondary">Riwayat harga</h3>
+          <section aria-label={t('penyedia.riwayatHarga')}>
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-text-secondary">{t('penyedia.riwayatHarga')}</h3>
             {riwayat.length > 0 ? (
               <ul className="mt-1.5 divide-y divide-border">
                 {riwayat.map((p) => (
                   <li key={p.id} className="py-2">
                     <p className="font-mono text-xs text-text-primary">
-                      {formatUSD(p.input_per_1m_usd, 6)} in · {formatUSD(p.output_per_1m_usd, 6)} out
-                      {p.cached_input_per_1m_usd ? ` · ${formatUSD(p.cached_input_per_1m_usd, 6)} cache` : ''}
+                      {t('penyedia.riwayatHargaBaris', { input: formatUSD(p.input_per_1m_usd, 6), output: formatUSD(p.output_per_1m_usd, 6) })}
+                      {p.cached_input_per_1m_usd ? t('penyedia.riwayatHargaCache', { harga: formatUSD(p.cached_input_per_1m_usd, 6) }) : ''}
                     </p>
                     <p className="text-[11px] text-text-muted mt-0.5">
-                      {formatTanggal(p.effective_from)} → {p.effective_to ? formatTanggal(p.effective_to) : 'masih terbuka'} ·
-                      sumber: {p.source || 'manual'}
+                      {t('penyedia.riwayatSumber', {
+                        dari: formatTanggal(p.effective_from),
+                        sampai: p.effective_to ? formatTanggal(p.effective_to) : t('penyedia.masihTerbuka'),
+                        sumber: p.source || t('penyedia.sumberManual'),
+                      })}
                     </p>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="text-xs text-text-secondary mt-1.5">Belum ada riwayat harga untuk pemetaan ini.</p>
+              <p className="text-xs text-text-secondary mt-1.5">{t('penyedia.belumAdaRiwayat')}</p>
             )}
           </section>
         </div>

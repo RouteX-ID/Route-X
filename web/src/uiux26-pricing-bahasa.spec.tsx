@@ -143,8 +143,8 @@ describe('B-1229: parenthetical Inggris "(unpriced)" dan "(reference)" dihapus',
     expect(src).not.toContain('(unpriced)');
     expect(src).not.toContain('(reference)');
     // Asersi positif sumber: padanan Indonesianya tetap ada.
-    expect(src).toContain('tanpa biaya');
-    expect(src).toContain('Harga acuan');
+    expect(src).toContain("t('penyedia.tanpaBiaya')");
+    expect(src).toContain("t('penyedia.hargaAcuan')");
   });
 
   it('render: "tanpa biaya" tampil tanpa (unpriced); judul "Harga acuan" tampil tanpa (reference)', async () => {

@@ -51,12 +51,12 @@ describe('B-1212: "Bobot Load Balance" di label + aria-label', () => {
   it('label memakai "Bobot Penyeimbang Beban"', () => {
     const src = baca('components/providers/SettingsTab.tsx');
     expect(src).not.toContain('Bobot Load Balance');
-    expect(src).toContain('>Bobot Penyeimbang Beban</label>');
+    expect(src).toContain(">{t('penyedia.bobotPenyeimbang')}</label>");
   });
 
   it('aria-label memakai "Bobot Penyeimbang Beban"', () => {
     const src = baca('components/providers/SettingsTab.tsx');
-    expect(src).toContain('ariaLabel="Bobot Penyeimbang Beban"');
+    expect(src).toContain("ariaLabel={t('penyedia.bobotPenyeimbang')}");
   });
 });
 
@@ -64,13 +64,13 @@ describe('B-1213: "Reset ..." / "Waktu reset tidak diketahui" di kuota sesi', ()
   it('template tanggal memakai "Setel ulang ..."', () => {
     const src = baca('components/providers/KuotaSesiPanel.tsx');
     expect(src).not.toContain('Reset ${');
-    expect(src).toContain('`Setel ulang ${tanggal.toLocaleString(localeAktif())} (${teksRelatifReset(tanggal, sekarang)})`');
+    expect(src).toContain("t('penyedia.setelUlangPada'");
   });
 
   it('pesan waktu tidak diketahui memakai "Waktu setel ulang tidak diketahui"', () => {
     const src = baca('components/providers/KuotaSesiPanel.tsx');
     expect(src).not.toContain('Waktu reset tidak diketahui');
-    expect(src).toContain("return 'Waktu setel ulang tidak diketahui';");
+    expect(src).toContain("return t('penyedia.resetTidakDiketahui');");
   });
 });
 

@@ -181,8 +181,8 @@ describe('B-1647: struktur ringkas terkunci (sumber)', () => {
     const lib = baca('lib/statusKunci.ts');
     expect(lib).toContain('ringkasanBatas');
     const kartu = baca('components/apikeys/APIKeyCard.tsx');
-    expect(kartu).toContain('Semua Model (Bebas)');
-    expect(kartu).toContain('Model Dibatasi');
+    expect(kartu).toContain("t('kunciApi.semuaModelBebas')");
+    expect(kartu).toContain("tJamak('kunciApi.modelDibatasiSatu', 'kunciApi.modelDibatasiLain'");
     expect(kartu).not.toContain('Scope model: ');
     expect(kartu).not.toContain('Scope penyedia: ');
     expect(kartu).not.toContain('Tanpa batas tambahan');

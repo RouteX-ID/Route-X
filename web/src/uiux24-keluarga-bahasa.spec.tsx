@@ -162,8 +162,8 @@ describe('B-1193: kata "clipboard" dibuang dari 18 situs salin (K-03)', () => {
     const src = baca('components/apikeys/APIKeyCard.tsx');
     expect(src).not.toContain('Kunci API berhasil disalin ke clipboard.');
     expect(src).not.toContain('Tersalin ke clipboard!');
-    expect(src).toContain('Kunci API berhasil disalin.');
-    expect(src).toContain("copied ? 'Tersalin!'");
+    expect(src).toContain("t('kunciApi.kunciDisalinPesan')");
+    expect(src).toContain("copied ? t('kunciApi.tersalin')");
   });
 
   it('APIKeyRevealModal: toast + tooltip + aria-label tanpa "clipboard"', () => {
@@ -171,9 +171,9 @@ describe('B-1193: kata "clipboard" dibuang dari 18 situs salin (K-03)', () => {
     expect(src).not.toContain('Kunci API disalin ke clipboard.');
     expect(src).not.toContain('Tersalin ke clipboard!');
     expect(src).not.toContain('aria-label="Salin kunci API ke clipboard"');
-    expect(src).toContain('Kunci API disalin.');
-    expect(src).toContain("copied ? 'Tersalin!'");
-    expect(src).toContain('aria-label="Salin kunci API"');
+    expect(src).toContain("t('kunciApi.kunciDisalinSingkat')");
+    expect(src).toContain("copied ? t('kunciApi.tersalin')");
+    expect(src).toContain("aria-label={t('kunciApi.salinKunciApiAria')}");
   });
 
   it('render: APIKeyRevealModal tombol ber-aria-label "Salin kunci API"', () => {
@@ -238,8 +238,8 @@ describe('B-1193: kata "clipboard" dibuang dari 18 situs salin (K-03)', () => {
     const src = baca('pages/Providers.tsx');
     expect(src).not.toContain('Gagal menyalin ke clipboard: ');
     expect(src).not.toContain('Base URL disalin ke clipboard');
-    expect(src).toContain('Gagal menyalin: ');
-    expect(src).toContain("'URL Dasar disalin'");
+    expect(src).toContain("t('umum.gagalMenyalin'");
+    expect(src).toContain("t('penyedia.urlDasarDisalin')");
     expect(src).not.toContain('Base URL disalin');
   });
 });
@@ -303,7 +303,7 @@ describe('Batas MR-2 (penjaga): yang dinyatakan TIDAK disentuh tetap ada', () =>
   it('toast nilai bertopeng tanpa "(masked)" di APIKeyCard — B-1203, jatah MR-1 ronde #25 (perbaikan C-03: frasa lama TIDAK boleh dikunci sebagai nilai yang diharapkan)', () => {
     const src = baca('components/apikeys/APIKeyCard.tsx');
     expect(src).not.toContain('nilai bertopeng (masked)');
-    expect(src).toContain('Yang disalin hanya nilai bertopeng — kunci penuh hanya tampil satu kali saat pembuatan atau rotasi.');
+    expect(src).toContain("t('kunciApi.salinBertopengPeringatan')");
   });
 
   it('kunci fallback B-1088 dipertahankan', () => {

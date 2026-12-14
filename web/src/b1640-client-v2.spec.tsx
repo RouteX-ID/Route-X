@@ -199,7 +199,7 @@ describe('B-1640: panel penjelasan lama hilang (sumber)', () => {
     expect(src).toContain('APIKeyCard');
     expect(src).toContain("breakdown('api_key', '24h')");
     const kartu = baca('components/apikeys/APIKeyCard.tsx');
-    expect(kartu).toContain('Pemakaian 24 Jam');
+    expect(kartu).toContain("t('kunciApi.pemakaian24Jam')");
   });
 });
 

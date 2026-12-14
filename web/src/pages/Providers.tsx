@@ -45,11 +45,13 @@ import { usePenjagaPerubahan } from '../lib/usePenjagaPerubahan';
 import { useDaftarkanPemeriksaKotor } from '../lib/useDaftarkanPemeriksaKotor';
 import { labelKesehatan } from '../lib/labelStatus';
 import { formatWaktu } from '../lib/formatWaktu';
+import { useBahasa } from '../lib/bahasa/BahasaProvider';
 
 export { matchPresetForProvider, matchExistingProvider };
 
 export const Providers: React.FC = () => {
   const { toast, confirmModal } = useToast();
+  const { t, tJamak } = useBahasa();
 
   const queryClient = useQueryClient();
 
@@ -217,11 +219,10 @@ export const Providers: React.FC = () => {
     confirmModal,
     drawerKotor,
     {
-      title: 'Buang Perubahan Belum Tersimpan?',
-      message:
-        'Ada perubahan yang belum disimpan. Pindah tab sekarang akan membuang perubahan itu.',
-      confirmText: 'Buang Perubahan & Pindah',
-      cancelText: 'Tetap di Sini',
+      title: t('penyedia.pindahTabJudul'),
+      message: t('penyedia.pindahTabPesan'),
+      confirmText: t('penyedia.pindahTabKonfirmasi'),
+      cancelText: t('penyedia.pindahTabBatal'),
       danger: true,
     },
   );
@@ -356,15 +357,15 @@ export const Providers: React.FC = () => {
     try {
       const res = await api.providers.probe(prov.id);
       if (res.status === 'healthy') {
-        toast.success(`Probe ${provName} sehat (200 OK, ${res.latency_ms} ms)`, 'Probe Selesai');
+        toast.success(t('penyedia.probeSehat', { nama: provName, latensi: res.latency_ms }), t('penyedia.probeSelesai'));
       } else {
         const errorDetail = res.error ? `: ${res.error}` : '';
-        toast.error(`Probe ${provName} gagal (${labelKesehatan(res.status).toUpperCase()}${errorDetail})`, 'Probe Gagal');
+        toast.error(t('penyedia.probeGagalDetail', { nama: provName, status: labelKesehatan(res.status).toUpperCase(), detail: errorDetail }), t('penyedia.probeGagal'));
       }
       await loadData();
     } catch (err: unknown) {
       const errMsg = err instanceof Error ? err.message : String(err);
-      toast.error('Gagal melakukan probe provider: ' + errMsg);
+      toast.error(t('penyedia.probeGalat', { pesan: errMsg }));
     } finally {
       setProbingId(null);
     }
@@ -382,13 +383,13 @@ export const Providers: React.FC = () => {
     try {
       await api.providers.toggle(prov.id, !prov.enabled);
       toast.success(
-        `Provider "${prov.display_name || prov.name}" ${!prov.enabled ? 'diaktifkan' : 'dinonaktifkan'}`,
-        'Status Penyedia Diubah'
+        t(!prov.enabled ? 'penyedia.penyediaDiaktifkan' : 'penyedia.penyediaDinonaktifkan', { nama: prov.display_name || prov.name }),
+        t('penyedia.statusPenyediaDiubah')
       );
       await loadData();
     } catch (err) {
       toast.error(
-        'Gagal mengubah status provider: ' + (err instanceof Error ? err.message : String(err))
+        t('penyedia.gagalUbahStatusPenyedia', { pesan: err instanceof Error ? err.message : String(err) })
       );
     } finally {
       setTogglingProviderId(null);
@@ -403,8 +404,8 @@ export const Providers: React.FC = () => {
     setSyncingId(prov.id);
     try {
       const res = await api.providers.syncModels(prov.id);
-      const msg = res.message || `Berhasil menyinkronkan ${res.count} model upstream.`;
-      toast.success(msg, 'Model Disinkronkan');
+      const msg = res.message || tJamak('penyedia.sinkronBerhasilSatu', 'penyedia.sinkronBerhasilLain', res.count);
+      toast.success(msg, t('penyedia.modelDisinkronkan'));
       await loadProviderDetails(prov.id);
       // Catatan FE-22 (PR-F1, ronde 1 Neon): daftar model global TIDAK
       // lagi dikonsumsi lewat TanStack Query — halaman APIKeys lama
@@ -414,7 +415,7 @@ export const Providers: React.FC = () => {
       // perlu (atau bisa) diinvalidasi dari sini.
     } catch (err: unknown) {
       const errMsg = err instanceof Error ? err.message : String(err);
-      toast.error('Gagal menarik model upstream: ' + errMsg);
+      toast.error(t('penyedia.gagalTarikModel', { pesan: errMsg }));
     } finally {
       setSyncingId(null);
     }
@@ -430,20 +431,20 @@ export const Providers: React.FC = () => {
     setDeletingProviderId(prov.id);
     try {
       const confirmed = await confirmModal({
-        title: `Hapus Penyedia "${prov.display_name || prov.name}"?`,
-        message: `Tindakan ini akan menghapus permanen provider ini beserta seluruh kredensial API key dan pemetaan model upstream dari basis data.`,
-        confirmText: 'Ya, Hapus Permanen',
+        title: t('penyedia.hapusPenyediaJudul', { nama: prov.display_name || prov.name }),
+        message: t('penyedia.hapusPenyediaPesan'),
+        confirmText: t('penyedia.hapusPermanenKonfirmasi'),
         danger: true,
       });
       if (!confirmed) return;
 
       await api.providers.delete(prov.id);
-      toast.success(`Provider "${prov.display_name || prov.name}" berhasil dihapus`, 'Penyedia Dihapus');
+      toast.success(t('penyedia.penyediaDihapusPesan', { nama: prov.display_name || prov.name }), t('penyedia.penyediaDihapus'));
       setIsDrawerOpen(false);
       setSelectedProvider(null);
       await loadData();
     } catch (err) {
-      toast.error('Gagal menghapus provider: ' + (err instanceof Error ? err.message : String(err)));
+      toast.error(t('penyedia.gagalHapusPenyedia', { pesan: err instanceof Error ? err.message : String(err) }));
     } finally {
       deletingProviderIdRef.current = null;
       setDeletingProviderId(null);
@@ -463,7 +464,7 @@ export const Providers: React.FC = () => {
     setTogglingKeyId(cred.id);
     try {
       await api.credentials.toggle(selectedProvider.id, cred.id, !cred.enabled);
-      toast.success(`API Key "${cred.label}" ${!cred.enabled ? 'diaktifkan' : 'dinonaktifkan'}`, 'Status Kredensial Diubah');
+      toast.success(t(!cred.enabled ? 'penyedia.kunciDiaktifkan' : 'penyedia.kunciDinonaktifkan', { label: cred.label }), t('penyedia.statusKredensialDiubah'));
       await loadProviderDetails(selectedProvider.id);
       // FE-22 (issue #49): toggle kredensial mengubah hitungan
       // ringkasan pool — loadProviderDetails hanya menyegarkan state
@@ -471,7 +472,7 @@ export const Providers: React.FC = () => {
       // eksplisit agar kartu pool tidak basi sampai staleTime lewat.
       await queryClient.invalidateQueries({ queryKey: ['providersPoolSummary'] });
     } catch (err) {
-      toast.error('Gagal mengubah status key: ' + (err instanceof Error ? err.message : String(err)));
+      toast.error(t('penyedia.gagalUbahStatusKunci', { pesan: err instanceof Error ? err.message : String(err) }));
     } finally {
       setTogglingKeyId(null);
     }
@@ -486,22 +487,22 @@ export const Providers: React.FC = () => {
     setDeletingCredentialId(cred.id);
     try {
       const confirmed = await confirmModal({
-        title: `Hapus API Key "${cred.label}"?`,
-        message: 'Kredensial ini akan dihapus permanen. Worker gateway tidak dapat lagi menggunakan token ini untuk inferensi.',
-        confirmText: 'Ya, Hapus',
+        title: t('penyedia.hapusKunciJudul', { label: cred.label }),
+        message: t('penyedia.hapusKunciPesan'),
+        confirmText: t('penyedia.yaHapus'),
         danger: true,
       });
       if (!confirmed) return;
 
       await api.credentials.delete(selectedProvider.id, cred.id);
-      toast.success(`API Key "${cred.label}" berhasil dihapus`, 'Kredensial Dihapus');
+      toast.success(t('penyedia.kunciDihapusPesan', { label: cred.label }), t('penyedia.kredensialDihapus'));
       await loadProviderDetails(selectedProvider.id);
       // FE-22 (issue #49): hapus kredensial mengubah hitungan
       // ringkasan pool — invalidasi ['providersPoolSummary'] eksplisit,
       // sama seperti toggle di atas.
       await queryClient.invalidateQueries({ queryKey: ['providersPoolSummary'] });
     } catch (err) {
-      toast.error('Gagal menghapus API Key: ' + (err instanceof Error ? err.message : String(err)));
+      toast.error(t('penyedia.gagalHapusKunci', { pesan: err instanceof Error ? err.message : String(err) }));
     } finally {
       deletingCredentialIdRef.current = null;
       setDeletingCredentialId(null);
@@ -538,9 +539,9 @@ export const Providers: React.FC = () => {
       }));
 
       if (isOk) {
-        toast.success(`Model ${modelMapping.upstream_model_name} aktif (200 OK, ${res.latency_ms} ms)`, 'Uji Model Selesai');
+        toast.success(t('penyedia.modelAktifUji', { nama: modelMapping.upstream_model_name, latensi: res.latency_ms }), t('penyedia.ujiModelSelesai'));
       } else {
-        toast.error(`Model ${modelMapping.upstream_model_name} gagal: ${res.error || 'Galat inferensi'}`);
+        toast.error(t('penyedia.modelGagalUji', { nama: modelMapping.upstream_model_name, pesan: res.error || t('penyedia.galatInferensi') }));
       }
     } catch (err: unknown) {
       const errMsg = err instanceof Error ? err.message : String(err);
@@ -553,7 +554,7 @@ export const Providers: React.FC = () => {
           error: errMsg,
         },
       }));
-      toast.error('Gagal menguji model: ' + errMsg);
+      toast.error(t('penyedia.gagalUjiModel', { pesan: errMsg }));
     } finally {
       setTestingModelId(null);
     }
@@ -568,21 +569,21 @@ export const Providers: React.FC = () => {
     setDeletingModelId(modelMapping.id);
     try {
       const confirmed = await confirmModal({
-        title: `Hapus Model "${modelMapping.upstream_model_name}"?`,
-        message: `Pemetaan model ini akan dihapus dari provider ${selectedProvider.display_name || selectedProvider.name}.`,
-        confirmText: 'Ya, Hapus',
+        title: t('penyedia.hapusModelJudul', { nama: modelMapping.upstream_model_name }),
+        message: t('penyedia.hapusModelPesan', { nama: selectedProvider.display_name || selectedProvider.name }),
+        confirmText: t('penyedia.yaHapus'),
         danger: true,
       });
       if (!confirmed) return;
 
       await api.providers.deleteModel(selectedProvider.id, modelMapping.id);
-      toast.success(`Model "${modelMapping.upstream_model_name}" berhasil dicopot`, 'Model Dicopot');
+      toast.success(t('penyedia.modelDicopotPesan', { nama: modelMapping.upstream_model_name }), t('penyedia.modelDicopot'));
       await loadProviderDetails(selectedProvider.id);
       // Tanpa invalidasi ['models']: tidak ada konsumen TanStack
       // Query untuk daftar model global (lihat catatan di
       // handleSyncModels).
     } catch (err) {
-      toast.error('Gagal menghapus model: ' + (err instanceof Error ? err.message : String(err)));
+      toast.error(t('penyedia.gagalHapusModel', { pesan: err instanceof Error ? err.message : String(err) }));
     } finally {
       deletingModelIdRef.current = null;
       setDeletingModelId(null);
@@ -604,10 +605,10 @@ export const Providers: React.FC = () => {
       await api.providers.update(selectedProvider.id, {
         egress_pool_id: poolId === null ? "" : poolId,
       });
-      toast.success(`Jalur proxy diubah ke: ${poolName}`, 'Jalur Proxy Diubah');
+      toast.success(t('penyedia.jalurProxyDiubahPesan', { nama: poolName }), t('penyedia.jalurProxyDiubah'));
       await loadData();
     } catch (err) {
-      toast.error('Gagal mengubah jalur proxy: ' + (err instanceof Error ? err.message : String(err)));
+      toast.error(t('penyedia.gagalUbahJalurProxy', { pesan: err instanceof Error ? err.message : String(err) }));
     } finally {
       setSelectingProxyPresetId(null);
     }
@@ -639,9 +640,9 @@ export const Providers: React.FC = () => {
     try {
       await copyTextToClipboard(text);
       onSuccess?.();
-      toast.success(successMessage, 'Disalin');
+      toast.success(successMessage, t('penyedia.disalin'));
     } catch (err) {
-      toast.error('Gagal menyalin: ' + (err instanceof Error ? err.message : String(err)));
+      toast.error(t('umum.gagalMenyalin', { pesan: err instanceof Error ? err.message : String(err) }));
     }
   };
 
@@ -692,7 +693,7 @@ export const Providers: React.FC = () => {
       {/* 1. HEADER HALAMAN & KATALOG PRESET SHOWCASE                         */}
       {/* ------------------------------------------------------------------- */}
       <PageHeader
-        description="Kelola penyedia AI upstream: koneksi dan kredensialnya, model yang dilayani, serta kuota sesi OAuth."
+        description={t('penyedia.deskripsiHalaman')}
         actions={
           <Button
             variant="primary"
@@ -700,7 +701,7 @@ export const Providers: React.FC = () => {
             onClick={handleOpenCustomCreate}
             icon={<Plus className="w-4 h-4" />}
           >
-            Tambah Penyedia Manual
+            {t('penyedia.tambahPenyediaManual')}
           </Button>
         }
       />
@@ -714,7 +715,7 @@ export const Providers: React.FC = () => {
             </div>
             <div>
               <h3 className="text-xs font-semibold text-text-primary">
-                Katalog Preset Penyedia
+                {t('penyedia.katalogPreset')}
               </h3>
             </div>
           </div>
@@ -725,7 +726,7 @@ export const Providers: React.FC = () => {
             aria-expanded={isCatalogExpanded}
             icon={isCatalogExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
           >
-            {isCatalogExpanded ? 'Tutup' : 'Lihat Semua'}
+            {isCatalogExpanded ? t('umum.tutup') : t('penyedia.lihatSemua')}
           </Button>
         </div>
 
@@ -761,11 +762,11 @@ export const Providers: React.FC = () => {
           belum-terukur menampilkan "—" sampai query-nya ber-data. */}
       <div className="flex flex-wrap items-center gap-x-8 gap-y-3 bg-bg-surface-1/40 border border-border/60 rounded-xl px-3 py-3 sm:px-5 sm:py-5">
         <span className="flex items-baseline gap-2">
-          <span className="text-xs font-medium text-text-muted">Total Penyedia</span>
+          <span className="text-xs font-medium text-text-muted">{t('penyedia.totalPenyedia')}</span>
           <span className="text-base font-bold text-text-primary">{stripProviderTerukur ? providers.length : '—'}</span>
         </span>
         <span className="flex items-baseline gap-2">
-          <span className="text-xs font-medium text-text-muted">Status Sehat</span>
+          <span className="text-xs font-medium text-text-muted">{t('penyedia.statusSehatLabel')}</span>
           {/* B-384: warna hanya untuk nilai yang BENAR-BENAR terukur;
               placeholder "—" selama belum ada data memakai warna
               senyap seperti angka strip lain. Polesan P-06: warna kini
@@ -788,11 +789,11 @@ export const Providers: React.FC = () => {
           </span>
         </span>
         <span className="flex items-baseline gap-2">
-          <span className="text-xs font-medium text-text-muted">Pool Egress</span>
+          <span className="text-xs font-medium text-text-muted">{t('penyedia.poolEgress')}</span>
           <span className="text-base font-bold text-text-primary">{stripPoolTerukur ? egressPools.length : '—'}</span>
         </span>
         <span className="flex items-baseline gap-2">
-          <span className="text-xs font-medium text-text-muted">Enkripsi Kunci</span>
+          <span className="text-xs font-medium text-text-muted">{t('penyedia.enkripsiKunci')}</span>
           <span className="text-xs font-bold text-accent-text flex items-center gap-1">
             <Shield className="w-3.5 h-3.5" />
             <span>AES-256-GCM</span>
@@ -803,7 +804,7 @@ export const Providers: React.FC = () => {
       {/* ------------------------------------------------------------------- */}
       {/* 3. DAFTAR KARTU PROVIDER (RINGKAS & BERSIH)                         */}
       {/* ------------------------------------------------------------------- */}
-      {providersTerpotong && <PeringatanDaftarTerpotong sumber="provider" />}
+      {providersTerpotong && <PeringatanDaftarTerpotong sumber={t('penyedia.sumberTerpotong')} />}
 
       {/* B-667: penanda tingkat daftar standar B-650/B-668 untuk
           label egress per kartu — saat refetch egressPools gagal,
@@ -813,15 +814,15 @@ export const Providers: React.FC = () => {
           dalam drawer. Penanda ini mengaitkan label-label itu
           sebagai data terakhir di permukaan daftar itu sendiri. */}
       {isPoolsError && poolsData != null && providers.length > 0 && (
-        <PenandaDataTerakhir pesan="Daftar egress gagal dimuat ulang — label jalur egress pada kartu di bawah adalah data terakhir yang berhasil dimuat." />
+        <PenandaDataTerakhir pesan={t('penyedia.penandaEgressBasi')} />
       )}
       {isProvidersError ? (
         <QueryError
-          message={providersError instanceof Error ? providersError.message : 'Daftar provider tidak tersedia.'}
+          message={providersError instanceof Error ? providersError.message : t('penyedia.daftarTidakTersedia')}
           onRetry={() => void refetchProviders()}
         />
       ) : isProvidersLoading ? (
-        <div className="divide-y divide-border/60 animate-pulse" role="status" aria-label="Memuat daftar provider…">
+        <div className="divide-y divide-border/60 animate-pulse" role="status" aria-label={t('penyedia.memuatDaftar')}>
           {[1, 2, 3].map((i) => (
             <div key={i} className="flex items-center gap-3 py-4">
               <Skeleton className="w-9 h-9 rounded-lg shrink-0" />
@@ -862,7 +863,7 @@ export const Providers: React.FC = () => {
                 onOpenDrawer={handleOpenDrawer}
                 onProbe={handleProbe}
                 onQuickAddAccount={handleQuickAddAccount}
-                onCopyBaseUrl={(url) => void copyWithFeedback(url, 'URL Dasar disalin')}
+                onCopyBaseUrl={(url) => void copyWithFeedback(url, t('penyedia.urlDasarDisalin'))}
                 onToggle={handleToggleProvider}
                 isProbing={probingId === p.id}
                 isToggling={togglingProviderId === p.id}
@@ -873,11 +874,11 @@ export const Providers: React.FC = () => {
       ) : (
         <EmptyState
           icon={<Server className="w-5 h-5" />}
-          title="Belum Ada Penyedia Upstream"
-          description="Hubungkan penyedia AI pertama Anda dari Katalog Preset resmi di atas, atau daftarkan server AI kustom / proxy lokal secara mandiri."
+          title={t('penyedia.kosongJudul')}
+          description={t('penyedia.kosongDeskripsi')}
           action={
             <Button variant="primary" size="md" onClick={handleOpenCustomCreate} icon={<Plus className="w-4 h-4" />}>
-              Daftarkan Penyedia Sekarang
+              {t('penyedia.daftarkanPenyedia')}
             </Button>
           }
         />
@@ -896,7 +897,7 @@ export const Providers: React.FC = () => {
               {selectedProvider?.display_name || selectedProvider?.name}
             </span>
             <Button variant="ghost" onClick={tutupDrawerBerpenjaga}>
-              Tutup
+              {t('umum.tutup')}
             </Button>
           </div>
         }
@@ -907,12 +908,12 @@ export const Providers: React.FC = () => {
                 tepi kiri header Drawer; gelembung terpusat 31 karakter
                 meluber ke x ≈ −37 s.d. −60px pada viewport 375px dan
                 terpotong overflow-hidden panel Drawer. */}
-            <Tooltip content="Uji kesehatan penyedia sekarang" position="bottom" hideOnMobile>
+            <Tooltip content={t('penyedia.ujiKesehatanTooltip')} position="bottom" hideOnMobile>
               <button
                 type="button"
                 onClick={() => selectedProvider && handleProbe(selectedProvider)}
                 disabled={probingId === selectedProvider?.id}
-                aria-label="Periksa status kesehatan penyedia"
+                aria-label={t('penyedia.periksaKesehatanAria')}
                 className={`w-11 h-11 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center flex-shrink-0 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-wait shadow-sm focus:outline-none focus-visible:ring-1 focus-visible:ring-accent ${
                   isManualProvider
                     ? 'bg-bg-surface border border-border text-text-secondary hover:scale-105 hover:border-border-hover'
@@ -936,7 +937,7 @@ export const Providers: React.FC = () => {
                 </span>
                 {isManualProvider && (
                   <span className="px-1.5 py-0.5 text-[11px] font-mono rounded bg-bg-surface-1 text-text-secondary border border-border flex-shrink-0">
-                    Penyedia Kustom
+                    {t('penyedia.penyediaKustom')}
                   </span>
                 )}
               </div>
@@ -982,7 +983,7 @@ export const Providers: React.FC = () => {
                       ? { kelas: 'bg-amber-500/10 text-amber-400 border-amber-500/20', titik: 'bg-amber-400', teks: labelKesehatan('degraded').toUpperCase() }
                       : selectedProvider.last_health_status === 'unhealthy'
                         ? { kelas: 'bg-red-500/10 text-red-400 border-red-500/20', titik: 'bg-red-400', teks: labelKesehatan('unhealthy').toUpperCase() }
-                        : { kelas: 'bg-bg-surface-2 text-text-muted border-border', titik: 'bg-text-muted', teks: 'BELUM DIUJI' };
+                        : { kelas: 'bg-bg-surface-2 text-text-muted border-border', titik: 'bg-text-muted', teks: labelKesehatan('unknown').toUpperCase() };
                 return (
                   <span
                     className={`px-2 py-0.5 rounded-full text-[11px] font-bold border flex items-center gap-1.5 flex-shrink-0 ${s.kelas}`}
@@ -993,7 +994,7 @@ export const Providers: React.FC = () => {
                 );
               })()}
               <span className="text-[11px] text-text-muted font-mono">
-                {`${teksJumlahModel} Model • ${teksJumlahKredensial} Kunci`}
+                {t('penyedia.hitunganDrawer', { model: teksJumlahModel, kunci: teksJumlahKredensial })}
               </span>
             </div>
           )
@@ -1019,12 +1020,12 @@ export const Providers: React.FC = () => {
             {isPoolsError && (
               <div role="alert" className="text-xs text-amber-300 border border-amber-500/30 bg-amber-500/10 rounded-lg p-3">
                 {poolsData != null
-                  ? 'Daftar egress gagal dimuat ulang — pilihan jalur egress di bawah memakai data terakhir yang berhasil dimuat, bukan keadaan terukur saat ini. Aksi jalur egress dinonaktifkan sampai daftar itu termuat.'
-                  : 'Daftar egress gagal dimuat — pilihan jalur egress di bawah belum terukur, bukan daftar kosong. Aksi jalur egress dinonaktifkan sampai daftar itu termuat.'}
+                  ? t('penyedia.alertEgressBasi')
+                  : t('penyedia.alertEgressGagal')}
               </div>
             )}
             {/* Navigasi Tab di Dalam Drawer */}
-            <div role="tablist" aria-label="Tab Konfigurasi Penyedia" className="grid grid-cols-3 gap-1 p-1 bg-bg-surface-2/80 rounded-xl border border-border">
+            <div role="tablist" aria-label={t('penyedia.tabKonfigurasiAria')} className="grid grid-cols-3 gap-1 p-1 bg-bg-surface-2/80 rounded-xl border border-border">
               <button
                 type="button"
                 role="tab"
@@ -1040,8 +1041,8 @@ export const Providers: React.FC = () => {
               >
                 <Bot className="w-3.5 h-3.5 flex-shrink-0" aria-hidden="true" />
                 <span className="truncate">
-                  <span className="sm:inline hidden">Model Upstream</span>
-                  <span className="sm:hidden inline">Model</span>
+                  <span className="sm:inline hidden">{t('penyedia.tabModelUpstream')}</span>
+                  <span className="sm:hidden inline">{t('penyedia.tabModel')}</span>
                 </span>
                 <span
                   className={`px-1.5 py-0.5 rounded-full text-[11px] font-mono flex-shrink-0 ${
@@ -1067,8 +1068,8 @@ export const Providers: React.FC = () => {
               >
                 <KeyRound className="w-3.5 h-3.5 flex-shrink-0" aria-hidden="true" />
                 <span className="truncate">
-                  <span className="sm:inline hidden">Kunci API</span>
-                  <span className="sm:hidden inline">Kunci</span>
+                  <span className="sm:inline hidden">{t('penyedia.tabKunciApi')}</span>
+                  <span className="sm:hidden inline">{t('penyedia.tabKunci')}</span>
                 </span>
                 <span
                   className={`px-1.5 py-0.5 rounded-full text-[11px] font-mono flex-shrink-0 ${
@@ -1094,8 +1095,8 @@ export const Providers: React.FC = () => {
               >
                 <Sliders className="w-3.5 h-3.5 flex-shrink-0" aria-hidden="true" />
                 <span className="truncate">
-                  <span className="sm:inline hidden">Pengaturan & Proksi</span>
-                  <span className="sm:hidden inline">Setelan</span>
+                  <span className="sm:inline hidden">{t('penyedia.tabPengaturanProksi')}</span>
+                  <span className="sm:hidden inline">{t('penyedia.tabSetelan')}</span>
                 </span>
               </button>
             </div>
@@ -1134,7 +1135,7 @@ export const Providers: React.FC = () => {
               >
                 {oauthSessionsError && (
                   <QueryError
-                    message={`Sesi OAuth gagal dimuat: ${oauthSessionsError}`}
+                    message={t('penyedia.sesiOauthGagal', { pesan: oauthSessionsError })}
                     onRetry={() => void loadProviderDetails(selectedProvider.id)}
                   />
                 )}

@@ -54,13 +54,27 @@ import type { CLITool } from './types';
 const baca = (rel: string) => readFileSync(join(process.cwd(), 'src', rel), 'utf8');
 
 describe('B-1103: nama bawaan kredensial "Primary API Key" menjadi "Kunci API Utama"', () => {
-  it('sumber: fallback Inggris hilang, "Kunci API Utama" tampil', () => {
+  // DIPERBARUI PR-I3 bagian 2 (i18n, keputusan Arpay nama bawaan
+  // mengikuti bahasa saat dibuat): literal pindah ke kamus —
+  // id tetap tepat "Kunci API Utama", en "Primary API Key" —
+  // dan titik pakai memakai kunci kamus. Penjaga tidak
+  // dilonggarkan: nilai id + kunci + titik pakai dikunci di sini.
+  it('sumber: fallback memakai kunci kamus, nilai id/en tepat di kamus', () => {
     const src = baca('components/providers/CreateProviderModal.tsx');
     expect(src).not.toContain('Primary API Key');
-    expect(src).toContain("const finalLabel = accountLabel.trim() || 'Kunci API Utama';");
+    expect(src).not.toContain("'Kunci API Utama'");
+    expect(src).toContain(
+      "const finalLabel = accountLabel.trim() || t('penyedia.namaBawaanKunciUtama');",
+    );
+    expect(baca('lib/bahasa/kamus-id.ts')).toContain(
+      "'penyedia.namaBawaanKunciUtama': 'Kunci API Utama',",
+    );
+    expect(baca('lib/bahasa/kamus-en.ts')).toContain(
+      "'penyedia.namaBawaanKunciUtama': 'Primary API Key',",
+    );
   });
 
-  it('penjaga: 4 situs "Kunci API Utama" di CredentialsTab TIDAK disentuh', () => {
+  it('penjaga: 4 situs nama bawaan di CredentialsTab tetap 4 titik pakai kunci', () => {
     const kred = baca('components/providers/CredentialsTab.tsx');
     // 3 bawaan (:116 useState awal, :307 resetInlineForm, :502
     // cadangan handleCreateKey) + 1 placeholder (:702) = 4 situs —
@@ -73,7 +87,13 @@ describe('B-1103: nama bawaan kredensial "Primary API Key" menjadi "Kunci API Ut
     // header) DILEBUR ke resetInlineForm agar pembuka form inline
     // hanya punya SATU jalur init — literal dan perilakunya sama,
     // total menjadi 4 dengan sengaja, bukan karena string diubah.
-    expect(kred.match(/Kunci API Utama/g)?.length).toBe(4);
+    // PR-I3 bagian 2: keempat situs kini titik pakai kunci kamus
+    // (3 nama bawaan + 1 placeholder 'penyedia.placeholderKunciUtama'
+    // yang nilai id-nya "mis. Kunci API Utama"); literal id tidak
+    // lagi hidup di komponen, nilainya dikunci di kamus di atas.
+    expect(kred.match(/t\('penyedia\.namaBawaanKunciUtama'\)/g)?.length).toBe(3);
+    expect(kred.match(/t\('penyedia\.placeholderKunciUtama'\)/g)?.length).toBe(1);
+    expect(kred).not.toContain('Kunci API Utama');
   });
 });
 
@@ -164,7 +184,7 @@ describe('B-1113: tooltip "icon custom provider" menjadi Indonesia', () => {
     const src = baca('components/providers/ProviderCard.tsx');
     expect(src).not.toContain('Klik icon custom provider');
     expect(src).toContain(
-      'Klik ikon penyedia kustom ini untuk membuka drawer konfigurasi & kelola',
+      "t('penyedia.ikonKustomTitle')",
     );
   });
 });

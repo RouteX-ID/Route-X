@@ -30,8 +30,8 @@ describe('Sapuan bahasa (sumber)', () => {
     const s = baca('components/apikeys/CreateAPIKeyDrawer.tsx');
     // Ronde 2 PR #57: "diawali awalan" adalah pleonasme (mengulang
     // kata dasar yang sama) — kalimatnya "akan memakai awalan".
-    expect(s).toContain('akan memakai awalan');
-    expect(s).toContain('menggunakan hash HMAC-SHA256');
+    expect(s).toContain("t('kunciApi.keamananAwal')");
+    expect(s).toContain("t('kunciApi.keamananAkhir')");
     expect(s).not.toContain('diawali prefix');
     expect(s).not.toContain('diawali awalan');
     expect(s).not.toContain('menggunakan hashing');
@@ -39,9 +39,9 @@ describe('Sapuan bahasa (sumber)', () => {
 
   it('B-1766 + B-1767 teks: modal Penyedia memakai "URL Dasar" dan "Proksi Egress"', () => {
     const s = baca('components/providers/CreateProviderModal.tsx');
-    expect(hitung(s, '>URL Dasar *</label>')).toBe(2);
+    expect(hitung(s, ">{t('penyedia.urlDasarLabel')}</label>")).toBe(2);
     expect(s).not.toContain('>Base URL *</label>');
-    expect(s).toContain('Pengaturan Lanjutan (ID Unik, URL Dasar, Proksi Egress)');
+    expect(s).toContain("t('penyedia.pengaturanLanjutan')");
     expect(s).not.toContain('Egress Proxy)');
   });
 
@@ -50,27 +50,28 @@ describe('Sapuan bahasa (sumber)', () => {
     // ("Base URL ...") membuat pengguna melihat dua istilah untuk
     // satu field yang sama — pesan validasi, label tab pengaturan,
     // dan pesan konfirmasi pergantian preset diselaraskan.
-    for (const rel of [
-      'components/providers/providerMatching.ts',
-      'components/providers/SettingsTab.tsx',
-    ]) {
-      const s = baca(rel);
-      expect(s).toContain('URL Dasar endpoint wajib diisi.');
-      expect(s).toContain('URL Dasar harus diawali http:// atau https://.');
-      expect(s).not.toContain('Base URL endpoint wajib diisi.');
-      expect(s).not.toContain('Base URL harus diawali');
-    }
-    expect(baca('components/providers/SettingsTab.tsx')).toContain('>URL Dasar Endpoint</label>');
+    const s = baca('components/providers/providerMatching.ts');
+    expect(s).toContain("t('penyedia.urlDasarWajib')");
+    expect(s).toContain("t('penyedia.urlDasarSkema')");
+    expect(s).not.toContain('Base URL endpoint wajib diisi.');
+    expect(s).not.toContain('Base URL harus diawali');
+    // PR-I3: SettingsTab lewat kunci kamus (nilai id dijaga paritas.spec).
+    const pengaturan = baca('components/providers/SettingsTab.tsx');
+    expect(pengaturan).toContain("'penyedia.urlDasarWajib'");
+    expect(pengaturan).toContain("'penyedia.urlDasarSkema'");
+    expect(pengaturan).not.toContain('Base URL endpoint wajib diisi.');
+    expect(pengaturan).not.toContain('Base URL harus diawali');
+    expect(pengaturan).toContain("{t('penyedia.urlDasarEndpoint')}</label>");
     expect(baca('components/providers/CreateProviderModal.tsx')).toContain(
-      '(nama, URL Dasar, dan kredensial yang belum disimpan)',
+      "t('penyedia.gantiPresetPesan')",
     );
-    expect(baca('components/providers/ProviderCard.tsx')).toContain('Salin URL Dasar penyedia ');
+    expect(baca('components/providers/ProviderCard.tsx')).toContain("t('penyedia.salinUrlDasarAria'");
   });
 
   it('Ronde 3 PR #57: toast salin + aria-label cari memakai "URL Dasar" dan "awalan"', () => {
     // Temuan baru Neon DELTA: tooltip "Salin URL Dasar" memunculkan
     // toast "Base URL disalin" — dua istilah untuk satu aksi.
-    expect(baca('pages/Providers.tsx')).toContain("'URL Dasar disalin'");
+    expect(baca('pages/Providers.tsx')).toContain("t('penyedia.urlDasarDisalin')");
     expect(baca('pages/Providers.tsx')).not.toContain('Base URL disalin');
     // Temuan UI #3 Neon DELTA: aria-label kolom cari Kunci API
     // masih memakai "prefix" di halaman yang sama tempat "prefix"

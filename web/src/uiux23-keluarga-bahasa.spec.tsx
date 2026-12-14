@@ -234,8 +234,8 @@ describe('B-1160: keluarga "Rate Limit"/"limit"/"Batas Kecepatan" menjadi "Batas
     expect(src).not.toContain('Batas Kecepatan Tidak Valid');
     expect(src).not.toContain('Batas Kecepatan Kunci (Rate Limiting)');
     expect(src).not.toContain('Batas Laju Tidak Valid');
-    expect(src).toContain('Data Kunci API Tidak Lengkap');
-    expect(src).toContain('Batas Laju Kunci');
+    expect(src).toContain("t('kunciApi.dataKunciTidakLengkap')");
+    expect(src).toContain("t('kunciApi.batasLajuKunci')");
   });
 
   it('render: CreateAPIKeyDrawer menampilkan header "Batas Laju Kunci"', () => {

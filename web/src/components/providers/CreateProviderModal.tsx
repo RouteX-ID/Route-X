@@ -38,6 +38,7 @@ import { extractAuthTokenFromInput } from '../../utils/authExtractor';
 import { useToast } from '../../context/ToastContext';
 import { usePenjagaPerubahan } from '../../lib/usePenjagaPerubahan';
 import { useDaftarkanPemeriksaKotor } from '../../lib/useDaftarkanPemeriksaKotor';
+import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 
 export interface CreateProviderModalProps {
   isOpen: boolean;
@@ -81,6 +82,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
   api,
   targetProviderOverride,
 }) => {
+  const { t, tJamak } = useBahasa();
   const [currentPreset, setCurrentPreset] = useState<KnownProviderPreset | null>(initialPreset);
   const [showPresetPicker, setShowPresetPicker] = useState<boolean>(false);
 
@@ -144,7 +146,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
           ? ''
           : preset.accountLabelPlaceholder
             ? ''
-            : 'Akun Tambahan';
+            : t('penyedia.akunTambahan');
         setAccountLabel(labelAwalPool);
         labelPotretRef.current = labelAwalPool;
         potretFormRef.current = {
@@ -157,8 +159,8 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
         setTargetExistingProvider(null);
         setModalMode('create_new');
         setAuthTab(preset.authLoginType === 'oauth_fallback' ? 'oauth' : 'apikey');
-        setAccountLabel('Akun Utama');
-        labelPotretRef.current = 'Akun Utama';
+        setAccountLabel(t('penyedia.akunUtama'));
+        labelPotretRef.current = t('penyedia.akunUtama');
         const provBaru = {
           name: preset.name,
           display_name: preset.displayName,
@@ -181,11 +183,11 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
       setTargetExistingProvider(null);
       setModalMode('create_new');
       setAuthTab('apikey');
-      setAccountLabel('Kunci Utama');
-      labelPotretRef.current = 'Kunci Utama';
+      setAccountLabel(t('penyedia.kunciUtama'));
+      labelPotretRef.current = t('penyedia.kunciUtama');
       const provBaru = {
         name: 'custom-provider',
-        display_name: 'Penyedia Kustom',
+        display_name: t('penyedia.penyediaKustom'),
         kind: 'openai_compatible' as Provider['kind'],
         base_url: 'https://api.openai-proxy.local/v1',
         priority: 100,
@@ -217,11 +219,10 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
           potret.base_url !== newProv.base_url));
     if (isianBerubah) {
       const ok = await confirmModal({
-        title: 'Ganti Preset?',
-        message:
-          'Beralih preset akan menimpa isian formulir saat ini (nama, URL Dasar, dan kredensial yang belum disimpan). Lanjutkan?',
-        confirmText: 'Ya, Ganti Preset',
-        cancelText: 'Batal',
+        title: t('penyedia.gantiPresetJudul'),
+        message: t('penyedia.gantiPresetPesan'),
+        confirmText: t('penyedia.yaGantiPreset'),
+        cancelText: t('penyedia.batal'),
       });
       if (!ok) return;
     }
@@ -317,11 +318,11 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
         timeout_ms: 30000,
         egress_pool_id: undefined,
       });
-      setAccountLabel('Akun Utama');
+      setAccountLabel(t('penyedia.akunUtama'));
       // B-1235: beralih mode lewat tombol banner adalah penetapan
       // ulang yang disengaja operator, bukan edit draf — potret
       // penjaga tutup mengikuti keadaan hasil alih mode ini.
-      labelPotretRef.current = 'Akun Utama';
+      labelPotretRef.current = t('penyedia.akunUtama');
       potretFormRef.current = {
         name: uniqueName,
         display_name: currentPreset.displayName,
@@ -340,7 +341,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
         ? ''
         : currentPreset?.accountLabelPlaceholder
           ? ''
-          : 'Akun Tambahan';
+          : t('penyedia.akunTambahan');
       setAccountLabel(labelAwalPool);
       // B-1235: sama seperti switchToCreateNew — alih mode yang
       // disengaja menetapkan ulang potret label penjaga tutup.
@@ -354,9 +355,9 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
 
   // B-488: simpan terblokir selama sumber referensi gagal dimuat.
   const sumberGagalBagian: string[] = [];
-  if (isProvidersError) sumberGagalBagian.push('daftar penyedia');
-  if (isPoolsError) sumberGagalBagian.push('daftar pool egress');
-  const sumberGagalModal = sumberGagalBagian.length > 0 ? sumberGagalBagian.join(' dan ') : null;
+  if (isProvidersError) sumberGagalBagian.push(t('penyedia.daftarPenyedia'));
+  if (isPoolsError) sumberGagalBagian.push(t('penyedia.daftarPoolEgress'));
+  const sumberGagalModal = sumberGagalBagian.length > 0 ? sumberGagalBagian.join(t('penyedia.danGabung')) : null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -365,8 +366,8 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
     if (isSaving) return;
     if (sumberGagalModal) {
       toast.error(
-        `Belum dapat menyimpan: ${sumberGagalModal} gagal dimuat, jadi pemeriksaan nama ganda dan pencocokan pool belum terukur. Muat ulang daftar itu lebih dulu.`,
-        'Daftar Gagal Dimuat'
+        t('penyedia.belumDapatSimpan', { daftar: sumberGagalModal }),
+        t('penyedia.daftarGagalDimuatJudul')
       );
       return;
     }
@@ -375,8 +376,8 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
     if (modalMode === 'add_to_pool' && targetExistingProvider) {
       try {
         if (!effectiveApiKey) {
-          setGalatToken('Token, URL redirect, atau API Key wajib diisi');
-          toast.error('Token, URL redirect, atau API Key wajib diisi', 'Data Penyedia Tidak Lengkap');
+          setGalatToken(t('penyedia.tokenWajib'));
+          toast.error(t('penyedia.tokenWajib'), t('penyedia.dataPenyediaTidakLengkap'));
           setIsSaving(false);
           return;
         }
@@ -391,25 +392,25 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
         const isOauth = authTab === 'oauth';
 
         if (isOauth) {
-          setSavingStep('Menukarkan token OAuth ke Google & memverifikasi identitas akun…');
+          setSavingStep(t('penyedia.menukarTokenOauthPool'));
           const oauthRes = await api.providers.oauthExchange(targetExistingProvider.id, {
             code: effectiveApiKey,
             egress_pool_id: selectedEgressPoolId || undefined,
           });
-          toast.success(`Akun Google (${oauthRes.account_email || 'Antigravity'}) berhasil ditambahkan ke pool! Segarkan-otomatis aktif.`, 'Akun Ditambahkan');
+          toast.success(t('penyedia.akunGoogleDitambahkan', { email: oauthRes.account_email || 'Antigravity' }), t('penyedia.akunDitambahkan'));
         } else {
-          setSavingStep('Menyimpan dan mengenkripsi kredensial (AES-256-GCM)…');
-          const finalLabel = accountLabel.trim() || `Kredensial #${Date.now().toString().slice(-4)}`;
+          setSavingStep(t('penyedia.menyimpanEnkripsiKredensial'));
+          const finalLabel = accountLabel.trim() || t('penyedia.kredensialBawaanNomor', { nomor: Date.now().toString().slice(-4) });
           await api.credentials.create(targetExistingProvider.id, {
             label: finalLabel,
             api_key: effectiveApiKey,
             egress_pool_id: selectedEgressPoolId || undefined,
           });
-          toast.success(`Kredensial "${finalLabel}" berhasil ditambahkan ke pool ${targetExistingProvider.display_name || targetExistingProvider.name}!`, 'Kredensial Ditambahkan');
+          toast.success(t('penyedia.kredensialDitambahkanPool', { label: finalLabel, nama: targetExistingProvider.display_name || targetExistingProvider.name }), t('penyedia.kredensialDitambahkan'));
         }
 
         if (syncAfterSave) {
-          setSavingStep('Menyinkronkan model upstream…');
+          setSavingStep(t('penyedia.menyinkronkanModel'));
           try {
             await api.providers.syncModels(targetExistingProvider.id);
           } catch {
@@ -422,7 +423,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
         handleOpenDrawer(targetExistingProvider, 'credentials');
       } catch (err: unknown) {
         const errMsg = err instanceof Error ? err.message : String(err);
-        toast.error('Gagal menambahkan kredensial ke pool: ' + errMsg);
+        toast.error(t('penyedia.gagalTambahKredensialPool', { pesan: errMsg }));
       } finally {
         setIsSaving(false);
         setSavingStep('');
@@ -435,13 +436,13 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
       const galatForm = galatProviderBaru(newProv, providers);
       if (galatForm) {
         setGalatProvider(galatForm);
-        toast.error(galatForm.pesan, 'Data Penyedia Tidak Lengkap');
+        toast.error(galatForm.pesan, t('penyedia.dataPenyediaTidakLengkap'));
         setIsSaving(false);
         return;
       }
       setGalatProvider(null);
       setIsSaving(true);
-      setSavingStep('Mendaftarkan provider ke PostgreSQL…');
+      setSavingStep(t('penyedia.mendaftarkanProvider'));
 
       try {
         const created = await api.providers.create({
@@ -456,7 +457,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
         let authWarning = '';
         if (effectiveApiKey) {
           if (authTab === 'oauth') {
-            setSavingStep('Menukarkan token OAuth ke Google & mengaktifkan worker segarkan-otomatis…');
+            setSavingStep(t('penyedia.menukarTokenOauthWorker'));
             try {
               const oauthRes = await api.providers.oauthExchange(created.id, {
                 code: effectiveApiKey,
@@ -466,23 +467,23 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                 // add_to_pool sudah meneruskannya).
                 egress_pool_id: selectedEgressPoolId || undefined,
               });
-              authNote = `Akun Google (${oauthRes.account_email || 'Antigravity'}) terhubung`;
+              authNote = t('penyedia.akunGoogleTerhubung', { email: oauthRes.account_email || 'Antigravity' });
             } catch (oauthErr: unknown) {
               const errMsg = oauthErr instanceof Error ? oauthErr.message : String(oauthErr);
-              authWarning = `autentikasi OAuth gagal ditukar: ${errMsg}`;
+              authWarning = t('penyedia.autentikasiOauthGagal', { pesan: errMsg });
             }
           } else {
-            setSavingStep('Menyimpan dan mengenkripsi Kredensial (AES-256-GCM)…');
+            setSavingStep(t('penyedia.menyimpanEnkripsiKredensialBesar'));
             try {
-              const finalLabel = accountLabel.trim() || 'Kunci API Utama';
+              const finalLabel = accountLabel.trim() || t('penyedia.namaBawaanKunciUtama');
               await api.credentials.create(created.id, {
                 label: finalLabel,
                 api_key: effectiveApiKey,
               });
-              authNote = 'kredensial tersimpan';
+              authNote = t('penyedia.kredensialTersimpan');
             } catch (keyErr: unknown) {
               const errMsg = keyErr instanceof Error ? keyErr.message : String(keyErr);
-              authWarning = `kredensial gagal disimpan: ${errMsg}`;
+              authWarning = t('penyedia.kredensialGagalSimpan', { pesan: errMsg });
             }
           }
         }
@@ -490,13 +491,13 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
         let pulledCount = 0;
         let syncWarning = '';
         if (syncAfterSave && (effectiveApiKey || currentPreset?.authLoginType === 'local_socket')) {
-          setSavingStep('Melakukan discovery & menarik model upstream…');
+          setSavingStep(t('penyedia.discoveryModel'));
           try {
             const syncRes = await api.providers.syncModels(created.id);
             pulledCount = syncRes.count;
           } catch (err: unknown) {
             const errMsg = err instanceof Error ? err.message : String(err);
-            syncWarning = `sinkronisasi model gagal: ${errMsg}`;
+            syncWarning = t('penyedia.sinkronisasiModelGagal', { pesan: errMsg });
           }
         }
 
@@ -506,27 +507,27 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
         const providerLabel = created.display_name || created.name;
         if (authWarning || syncWarning) {
           const warnings = [authWarning, syncWarning].filter(Boolean).join('; ');
-          toast.warn(`Provider "${providerLabel}" dibuat, namun ${warnings}`);
+          toast.warn(t('penyedia.providerDibuatNamun', { nama: providerLabel, peringatan: warnings }));
         } else if (pulledCount > 0) {
           toast.success(
             authNote
-              ? `Provider "${providerLabel}" berhasil didaftarkan (${authNote}, ${pulledCount} model ditarik)`
-              : `Provider "${providerLabel}" berhasil didaftarkan (${pulledCount} model ditarik)`,
-            'Penyedia Dibuat'
+              ? tJamak('penyedia.providerTerdaftarCatatanModelSatu', 'penyedia.providerTerdaftarCatatanModelLain', pulledCount, { nama: providerLabel, catatan: authNote })
+              : tJamak('penyedia.providerTerdaftarModelSatu', 'penyedia.providerTerdaftarModelLain', pulledCount, { nama: providerLabel }),
+            t('penyedia.penyediaDibuat')
           );
         } else {
           toast.success(
             authNote
-              ? `Provider "${providerLabel}" berhasil didaftarkan (${authNote})`
-              : `Provider "${providerLabel}" berhasil didaftarkan`,
-            'Penyedia Dibuat'
+              ? t('penyedia.providerTerdaftarCatatan', { nama: providerLabel, catatan: authNote })
+              : t('penyedia.providerTerdaftar', { nama: providerLabel }),
+            t('penyedia.penyediaDibuat')
           );
         }
 
         handleOpenDrawer(created, effectiveApiKey ? 'credentials' : 'models');
       } catch (err: unknown) {
         const errMsg = err instanceof Error ? err.message : String(err);
-        toast.error('Gagal mendaftarkan provider: ' + errMsg);
+        toast.error(t('penyedia.gagalDaftarkanProvider', { pesan: errMsg }));
       } finally {
         setIsSaving(false);
         setSavingStep('');
@@ -571,10 +572,10 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
   };
 
   const modalTitle = isAddToPoolMode
-    ? `Hubungkan Akun ke Pool ${targetExistingProvider.display_name || targetExistingProvider.name}`
+    ? t('penyedia.hubungkanAkunPool', { nama: targetExistingProvider.display_name || targetExistingProvider.name })
     : currentPreset
-    ? `Hubungkan ${currentPreset.displayName}`
-    : 'Tambah Penyedia AI Manual';
+    ? t('penyedia.hubungkanPreset', { nama: currentPreset.displayName })
+    : t('penyedia.tambahPenyediaManualJudul');
 
   // Quick preset cards for 1-click selection inside modal
   const popularPresets = KNOWN_PROVIDERS.filter((p) =>
@@ -590,7 +591,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
       footer={
         <>
           <Button variant="ghost" onClick={handleClose} className="min-h-[44px] sm:min-h-[38px]">
-            Batal
+            {t('penyedia.batal')}
           </Button>
           <Button
             type="submit"
@@ -599,10 +600,10 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
             isLoading={isSaving}
             disabled={sumberGagalModal != null}
             icon={isAddToPoolMode ? <Plus className="w-4 h-4" aria-hidden="true" /> : <Check className="w-4 h-4" aria-hidden="true" />}
-            title={isAddToPoolMode ? 'Tambahkan akun ke pool penyedia' : 'Simpan penyedia baru ke basis data'}
+            title={isAddToPoolMode ? t('penyedia.tambahAkunPoolTitle') : t('penyedia.simpanPenyediaTitle')}
             className="min-h-[44px] sm:min-h-[38px] font-semibold"
           >
-            {isAddToPoolMode ? 'Tambahkan ke Pool' : 'Daftarkan Penyedia'}
+            {isAddToPoolMode ? t('penyedia.tambahkanKePool') : t('penyedia.daftarkanPenyediaTombol')}
           </Button>
         </>
       }
@@ -614,14 +615,14 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
             className="text-xs text-amber-300 border border-amber-500/30 bg-amber-500/10 rounded-lg p-3 flex items-center justify-between gap-3"
           >
             <span>
-              {`Daftar gagal dimuat: ${sumberGagalModal} — pemeriksaan nama ganda dan pilihan pool di bawah belum terukur, bukan daftar kosong. Simpan dinonaktifkan sampai daftar itu termuat.`}
+              {t('penyedia.daftarGagalDimuatAlert', { daftar: sumberGagalModal })}
             </span>
             <button
               type="button"
               onClick={() => void loadData()}
               className="underline font-medium shrink-0 cursor-pointer inline-flex items-center min-h-[44px] sm:min-h-[28px] px-1"
             >
-              Muat Ulang
+              {t('penyedia.muatUlang')}
             </button>
           </div>
         )}
@@ -630,16 +631,16 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-semibold text-text-secondary flex items-center gap-1.5 uppercase tracking-wide">
               <Sparkles className="w-3.5 h-3.5 text-accent-text" aria-hidden="true" />
-              Pilih Preset Resmi 1-Klik
+              {t('penyedia.pilihPresetResmi')}
             </span>
             <button
               type="button"
               onClick={() => setShowPresetPicker(!showPresetPicker)}
               className="text-[11px] text-accent-text hover:underline cursor-pointer flex items-center gap-1 min-h-[44px] sm:min-h-[28px] px-1 -my-1"
-              aria-label={showPresetPicker ? 'Sembunyikan preset' : 'Lihat semua preset'}
+              aria-label={showPresetPicker ? t('penyedia.sembunyikanPreset') : t('penyedia.lihatSemuaPreset')}
               aria-expanded={showPresetPicker}
             >
-              <span>{showPresetPicker ? 'Kecilkan' : 'Lihat Preset'}</span>
+              <span>{showPresetPicker ? t('penyedia.kecilkan') : t('penyedia.lihatPreset')}</span>
               {showPresetPicker ? <ChevronUp className="w-3 h-3" aria-hidden="true" /> : <ChevronDown className="w-3 h-3" aria-hidden="true" />}
             </button>
           </div>
@@ -669,7 +670,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                       ? 'bg-accent/15 border-accent text-text-primary shadow-sm ring-1 ring-accent'
                       : 'bg-bg-surface border-border/70 text-text-muted hover:border-accent/50 hover:text-white'
                   }`}
-                  aria-label={`Pilih preset ${preset.displayName}`}
+                  aria-label={t('penyedia.pilihPresetAria', { nama: preset.displayName })}
                 >
                   <ProviderBrandIcon providerIdOrKind={preset.kind} name={preset.name} className="w-4 h-4 shrink-0" />
                   <span className="text-[11px] font-medium leading-tight line-clamp-2 break-words w-full">{preset.displayName}</span>
@@ -691,7 +692,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                       ? 'bg-accent/15 border-accent text-text-primary'
                       : 'bg-bg-surface border-border/60 text-text-secondary hover:text-white hover:border-border'
                   }`}
-                  aria-label={`Pilih preset ${preset.displayName}`}
+                  aria-label={t('penyedia.pilihPresetAria', { nama: preset.displayName })}
                 >
                   <ProviderBrandIcon providerIdOrKind={preset.kind} name={preset.name} className="w-3.5 h-3.5 shrink-0" />
                   <span className="text-[11px] font-medium line-clamp-2 break-words min-w-0">{preset.displayName}</span>
@@ -706,10 +707,10 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                     ? 'bg-accent/10 border-accent text-accent-text'
                     : 'bg-bg-surface border-border/60 text-text-muted hover:text-white'
                 }`}
-                aria-label="Pilih Penyedia Kustom Manual"
+                aria-label={t('penyedia.pilihKustomManualAria')}
               >
                 <Server className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span className="text-[11px] font-medium line-clamp-2 break-words min-w-0">Kustom Manual</span>
+                <span className="text-[11px] font-medium line-clamp-2 break-words min-w-0">{t('penyedia.kustomManual')}</span>
               </button>
             </div>
           )}
@@ -738,14 +739,14 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                 {/* B-865: judul blok ringkasan di dalam Modal (judul dialog h2) = h3. */}
                 <h3 className="font-bold text-text-primary text-sm">{currentPreset.displayName}</h3>
                 <span className="text-[11px] text-text-secondary font-mono">
-                  Dialek: {currentPreset.kind} • {currentPreset.tag}
+                  {t('penyedia.dialek', { jenis: currentPreset.kind, tag: currentPreset.tag })}
                 </span>
               </div>
             </div>
 
             {currentPreset.highlightModels && currentPreset.highlightModels.length > 0 && (
               <div className="hidden sm:block text-right">
-                <span className="text-[11px] text-text-muted block font-mono uppercase">Model Unggulan:</span>
+                <span className="text-[11px] text-text-muted block font-mono uppercase">{t('penyedia.modelUnggulan')}</span>
                 <span className="text-[11px] font-mono text-text-primary font-semibold">
                   {currentPreset.highlightModels.slice(0, 2).join(', ')}
                 </span>
@@ -760,29 +761,29 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
                 <Users className="w-4 h-4 text-accent-text shrink-0" aria-hidden="true" />
-                <span className="font-bold text-text-primary text-xs truncate" title={`Penyedia "${targetExistingProvider.display_name || targetExistingProvider.name}" Sudah Terdaftar`}>
-                  Penyedia "{targetExistingProvider.display_name || targetExistingProvider.name}" Sudah Terdaftar
+                <span className="font-bold text-text-primary text-xs truncate" title={t('penyedia.penyediaSudahTerdaftar', { nama: targetExistingProvider.display_name || targetExistingProvider.name })}>
+                  {t('penyedia.penyediaSudahTerdaftar', { nama: targetExistingProvider.display_name || targetExistingProvider.name })}
                 </span>
               </div>
               <button
                 type="button"
                 onClick={switchToCreateNew}
                 className="text-[11px] text-accent-text hover:underline font-medium shrink-0 cursor-pointer min-h-[44px] sm:min-h-[36px] flex items-center"
-                title="Buat entitas penyedia baru terpisah di luar pool ini"
-                aria-label="Buat entitas penyedia baru terpisah"
+                title={t('penyedia.buatPenyediaTerpisahTitle')}
+                aria-label={t('penyedia.buatPenyediaTerpisahAria')}
               >
-                + Buat Penyedia Baru Terpisah
+                {t('penyedia.buatPenyediaBaruTerpisah')}
               </button>
             </div>
             <p className="text-[11px] text-text-secondary leading-relaxed">
-              Akun baru akan otomatis digabungkan ke pool multi-account{' '}
+              {t('penyedia.gabungPoolAwal')}{' '}
               <strong className="text-text-primary">{targetExistingProvider.display_name || targetExistingProvider.name}</strong>{' '}
-              dengan strategi rotasi{' '}
+              {t('penyedia.gabungPoolStrategi')}{' '}
               <strong className="text-accent-text font-mono">
                 {targetExistingProvider.credential_strategy === 'priority'
-                  ? 'Priority Failover (Utama → Cadangan)'
-                  : 'Round Robin (Beban Seimbang 50:50)'}
-              </strong>. Gateway akan merotasi permintaan inferensi secara otomatis tanpa perlu mengubah konfigurasi klien.
+                  ? t('penyedia.priorityFailoverUtama')
+                  : t('penyedia.roundRobinSeimbang')}
+              </strong>{t('penyedia.gabungPoolAkhir')}
             </p>
           </div>
         )}
@@ -790,17 +791,17 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
         {/* BANNER MODE 2: Create New (Jika ada existing provider yang cocok) */}
         {!isAddToPoolMode && targetExistingProvider && (
           <div className="p-3 sm:p-5 rounded-xl bg-bg-surface-2/40 border border-border flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="text-text-muted truncate" title={`Penyedia sudah ada di sistem (${targetExistingProvider.display_name || targetExistingProvider.name}).`}>
-              Penyedia sudah ada di sistem ({targetExistingProvider.display_name || targetExistingProvider.name}).
+            <span className="text-text-muted truncate" title={t('penyedia.penyediaSudahAda', { nama: targetExistingProvider.display_name || targetExistingProvider.name })}>
+              {t('penyedia.penyediaSudahAda', { nama: targetExistingProvider.display_name || targetExistingProvider.name })}
             </span>
             <button
               type="button"
               onClick={switchAddToPool}
               className="text-accent-text hover:underline font-semibold flex items-center gap-1 shrink-0 cursor-pointer min-h-[44px] sm:min-h-[36px]"
-              aria-label="Gabungkan ke pool penyedia yang sudah ada"
+              aria-label={t('penyedia.gabungkanPoolAria')}
             >
               <RotateCcw className="w-3 h-3" aria-hidden="true" />
-              Gabungkan ke Pool Saja
+              {t('penyedia.gabungkanKePool')}
             </button>
           </div>
         )}
@@ -812,12 +813,12 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
               <>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5" htmlFor="provider-unique-id">ID Unik *</label>
+                    <label className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5" htmlFor="provider-unique-id">{t('penyedia.idUnikLabel')}</label>
                     <input
                       id="provider-unique-id"
                       type="text"
                       required
-                      placeholder="nama-penyedia-unik"
+                      placeholder={t('penyedia.placeholderIdUnik')}
                       value={newProv.name}
                       onChange={(e) => setNewProv({ ...newProv, name: e.target.value })}
                       aria-invalid={galatProvider?.field === 'name' ? true : undefined}
@@ -831,18 +832,18 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                     )}
                     {slugNamaProvider(newProv.name) !== '' && slugNamaProvider(newProv.name) !== newProv.name.trim() && (
                       <p className="text-[11px] text-text-muted mt-1">
-                        Nama teknis yang akan tersimpan:{' '}
+                        {t('penyedia.namaTeknisTersimpan')}{' '}
                         <span className="font-mono text-text-secondary">{slugNamaProvider(newProv.name)}</span>
                       </p>
                     )}
                   </div>
                   <div>
-                    <label className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5" htmlFor="provider-display-name">Nama Tampilan *</label>
+                    <label className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5" htmlFor="provider-display-name">{t('penyedia.namaTampilanWajibLabel')}</label>
                     <input
                       id="provider-display-name"
                       type="text"
                       required
-                      placeholder="Nama Penyedia"
+                      placeholder={t('penyedia.placeholderNamaPenyedia')}
                       value={newProv.display_name}
                       onChange={(e) => setNewProv({ ...newProv, display_name: e.target.value })}
                       aria-invalid={galatProvider?.field === 'display_name' ? true : undefined}
@@ -860,20 +861,20 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div className="col-span-1">
                     <Select
-                      label="Jenis"
+                      label={t('penyedia.jenisLabel')}
                       value={newProv.kind}
                       onChange={(val) => setNewProv({ ...newProv, kind: val })}
                       options={[
-                        { value: 'openai', label: 'OpenAI', description: 'Model keluarga GPT & reasoning o-series' },
-                        { value: 'anthropic', label: 'Anthropic', description: 'Model Claude 3.5 & 3.7 series' },
-                        { value: 'google', label: 'Google Gemini', description: 'Model Gemini 1.5, 2.0 & Flash series' },
-                        { value: 'openai_compatible', label: 'Kompatibel OpenAI', description: 'Groq, DeepSeek, Together, Ollama, dll.' },
-                        { value: 'custom', label: 'Mesin Kustom', description: 'Format payload khusus/internal' },
+                        { value: 'openai', label: 'OpenAI', description: t('penyedia.opsiOpenaiDeskripsi') },
+                        { value: 'anthropic', label: 'Anthropic', description: t('penyedia.opsiAnthropicDeskripsi') },
+                        { value: 'google', label: 'Google Gemini', description: t('penyedia.opsiGoogleDeskripsi') },
+                        { value: 'openai_compatible', label: t('penyedia.kompatibelOpenai'), description: t('penyedia.opsiKompatibelDeskripsi') },
+                        { value: 'custom', label: t('penyedia.mesinKustom'), description: t('penyedia.opsiKustomDeskripsi') },
                       ]}
                     />
                   </div>
                   <div className="sm:col-span-2">
-                    <label className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1" htmlFor="provider-base-url">URL Dasar *</label>
+                    <label className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1" htmlFor="provider-base-url">{t('penyedia.urlDasarLabel')}</label>
                     <input
                       id="provider-base-url"
                       type="text"
@@ -894,7 +895,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
               </>
             ) : (
               <div>
-                <label className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5" htmlFor="provider-preset-label">Nama Label di Route-X *</label>
+                <label className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5" htmlFor="provider-preset-label">{t('penyedia.namaLabelRouteX')}</label>
                 <input
                   id="provider-preset-label"
                   type="text"
@@ -918,7 +919,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
 
         {/* TAB AUTENTIKASI: API KEY VS GOOGLE OAUTH */}
         <div className="rounded-xl border border-border bg-bg-surface-2/60 p-3 sm:p-5 space-y-3">
-          <div role="tablist" aria-label="Metode Autentikasi" className="flex border-b border-border/80 gap-2 pb-2 text-xs">
+          <div role="tablist" aria-label={t('penyedia.metodeAutentikasi')} className="flex border-b border-border/80 gap-2 pb-2 text-xs">
             <button
               type="button"
               role="tab"
@@ -933,7 +934,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
               }`}
             >
               <KeyRound className="w-3.5 h-3.5" aria-hidden="true" />
-              Kunci API &amp; Token
+              {t('penyedia.kunciApiToken')}
             </button>
             <button
               type="button"
@@ -949,7 +950,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
               }`}
             >
               <Shield className="w-3.5 h-3.5" aria-hidden="true" />
-              Google OAuth / Antigravity
+              {t('penyedia.tabOauthGoogle')}
             </button>
           </div>
 
@@ -962,27 +963,27 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                     bawaan, jadi '*' dan required dibuang dan bawaannya
                     dinyatakan di teks bantu. */}
                 <label className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5" htmlFor="provider-account-label">
-                  Nama Akun / Label Kredensial
+                  {t('penyedia.namaAkunLabel')}
                 </label>
                 <input
                   id="provider-account-label"
                   type="text"
                   placeholder={
-                    currentPreset?.accountLabelPlaceholder || 'mis. Akun Tim Kantor'
+                    currentPreset?.accountLabelPlaceholder || t('penyedia.placeholderAkunKantor')
                   }
                   value={accountLabel}
                   onChange={(e) => setAccountLabel(e.target.value)}
                   className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface border border-border rounded-nav text-text-primary text-xs focus:outline-none focus:border-accent"
                 />
                 <p className="text-[11px] text-text-muted mt-1">
-                  Beri nama deskriptif untuk membedakan akun ini dalam rotasi pool Route-X. Boleh dikosongkan — nama bawaan akan dipakai otomatis.
+                  {t('penyedia.petunjukLabelAkun')}
                 </p>
               </div>
 
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
                   <label htmlFor="quick-api-key" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted">
-                    Kunci Rahasia API *
+                    {t('penyedia.kunciRahasiaApi')}
                   </label>
                   {currentPreset?.apiKeyHelp && (
                     <span className="text-[11px] text-accent-text font-mono flex items-center gap-1">
@@ -998,7 +999,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                     type={showApiKey ? 'text' : 'password'}
                     required
                     autoComplete="off"
-                    placeholder={currentPreset?.apiKeyPlaceholder || 'sk-... atau Bearer'}
+                    placeholder={currentPreset?.apiKeyPlaceholder || t('penyedia.placeholderKunciRahasia')}
                     value={quickApiKey}
                     onChange={(e) => setQuickApiKey(e.target.value)}
                     aria-invalid={galatToken ? true : undefined}
@@ -1014,7 +1015,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                     type="button"
                     onClick={() => setShowApiKey(!showApiKey)}
                     aria-pressed={showApiKey}
-                    aria-label={showApiKey ? "Sembunyikan kunci API" : "Tampilkan kunci API"}
+                    aria-label={showApiKey ? t('penyedia.sembunyikanKunciApi') : t('penyedia.tampilkanKunciApi')}
                     // B-1862: samakan ke pola keluarga B-1833 (44px ponsel /
                     // 28px desktop); sebelumnya 36px semua lebar.
                     className="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted hover:text-white cursor-pointer min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7 flex items-center justify-center"
@@ -1029,7 +1030,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                 )}
                 <p className="text-[11px] text-text-muted flex items-center gap-1.5">
                   <Lock className="w-3.5 h-3.5 text-accent-text flex-shrink-0" aria-hidden="true" />
-                  Dienkripsi amplop AES-256-GCM tingkat baris PostgreSQL dengan AAD.
+                  {t('penyedia.enkripsiAmplop')}
                 </p>
               </div>
 
@@ -1038,11 +1039,11 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                 <div className="pt-2 border-t border-border/50 space-y-2">
                   <div className="flex items-center gap-2 text-text-primary font-semibold text-xs">
                     <Server className="w-4 h-4 text-accent-text" aria-hidden="true" />
-                    <span>Socket Server Lokal (Zero-Config)</span>
+                    <span>{t('penyedia.socketLokalJudul')}</span>
                   </div>
                   <p className="text-[11px] text-text-muted">
                     {currentPreset?.authInstructions ||
-                      'Provider lokal tidak memerlukan API key eksternal. Pastikan server lokal aktif di port yang sesuai.'}
+                      t('penyedia.petunjukSocketLokal')}
                   </p>
                   <div className="pt-1 flex flex-wrap items-center gap-2">
                     <Button
@@ -1053,9 +1054,9 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                       isLoading={socketPingStatus?.testing}
                       icon={<Activity className="w-3.5 h-3.5 text-accent-text" aria-hidden="true" />}
                       className="min-h-[44px] sm:min-h-[38px] text-xs"
-                      aria-label="Uji respons socket server lokal"
+                      aria-label={t('penyedia.ujiSocketAria')}
                     >
-                      Uji Respons Socket ({newProv.base_url})
+                      {t('penyedia.ujiResponsSocket', { url: newProv.base_url })}
                     </Button>
                     {socketPingStatus && !socketPingStatus.testing && (
                       // B-1001: hasil uji socket tiba asinkron dan
@@ -1072,8 +1073,8 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                       >
                         {socketPingStatus.ok ? <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" /> : <XCircle className="w-3.5 h-3.5" aria-hidden="true" />}
                         {socketPingStatus.ok
-                          ? `Tersambung (${socketPingStatus.latency} ms)`
-                          : 'Gagal tersambung ke socket'}
+                          ? t('penyedia.tersambungMs', { latensi: socketPingStatus.latency ?? 0 })
+                          : t('penyedia.gagalTersambungSocket')}
                       </span>
                     )}
                   </div>
@@ -1088,9 +1089,9 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
               <div className="p-2.5 rounded-lg bg-accent/10 border border-accent/20 text-xs text-text-secondary flex items-start gap-2">
                 <Shield className="w-4 h-4 text-accent-text shrink-0 mt-0.5" aria-hidden="true" />
                 <div>
-                  <span className="font-semibold text-text-primary block">OAuth Multi-Akun & Segarkan Otomatis</span>
+                  <span className="font-semibold text-text-primary block">{t('penyedia.oauthMultiAkun')}</span>
                   <span className="text-[11px] text-text-muted">
-                    Identitas Nama &amp; Email Akun Google akan dideteksi dan diverifikasi secara otomatis oleh Route-X melalui pertukaran token. Tanpa konfigurasi manual Client ID / Secret.
+                    {t('penyedia.oauthMultiAkunDeskripsi')}
                   </span>
                 </div>
               </div>
@@ -1101,10 +1102,10 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                     1
                   </span>
                   <div>
-                    <p className="font-semibold text-text-primary">Buka Halaman Otorisasi Google</p>
+                    <p className="font-semibold text-text-primary">{t('penyedia.bukaOtorisasiGoogle')}</p>
                     <p className="text-[11px] text-text-muted mt-0.5">
                       {currentPreset?.authInstructions ||
-                        'Klik tombol untuk membuka halaman persetujuan otorisasi Google di tab peramban baru.'}
+                        t('penyedia.petunjukOtorisasiGoogle')}
                     </p>
                     <a
                       href={
@@ -1114,9 +1115,9 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                       target="_blank"
                       rel="noreferrer"
                       className="inline-flex items-center gap-1.5 mt-2 px-3 py-2 rounded-lg bg-accent text-white font-semibold text-xs hover:opacity-90 transition-opacity min-h-[44px] sm:min-h-[38px]"
-                      aria-label="Masuk dengan Akun Google Otorisasi"
+                      aria-label={t('penyedia.masukGoogleAria')}
                     >
-                      <span>{currentPreset?.authLoginLabel || 'Masuk dengan Akun Google'}</span>
+                      <span>{currentPreset?.authLoginLabel || t('penyedia.masukGoogle')}</span>
                       <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
                     </a>
                   </div>
@@ -1128,7 +1129,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                   </span>
                   <div className="flex-1 space-y-1.5">
                     <label className="block text-[11px] font-medium uppercase tracking-wider text-text-muted" htmlFor="oauth-fallback-input">
-                      Salin URL Redirect / Kode Otorisasi:
+                      {t('penyedia.salinUrlRedirectLabel')}
                     </label>
                     <textarea
                       id="oauth-fallback-input"
@@ -1137,7 +1138,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                       onChange={(e) => handleFallbackInputChange(e.target.value)}
                       aria-invalid={galatToken ? true : undefined}
                       aria-describedby={galatToken ? 'oauth-fallback-input-galat' : undefined}
-                      placeholder="Tempel seluruh URL redirect (misal: http://localhost:4567/?code=4/0A...) atau kode otorisasi di sini…"
+                      placeholder={t('penyedia.placeholderRedirectKode')}
                       className="w-full px-3 py-2 bg-bg-surface border border-border rounded-lg text-text-primary font-mono text-xs focus:border-accent focus:outline-none"
                     />
                     {galatToken && (
@@ -1149,7 +1150,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                       <div className="p-2 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-[11px] font-mono text-emerald-400 flex items-center gap-1.5">
                         <Check className="w-3.5 h-3.5 flex-shrink-0" aria-hidden="true" />
                         <span>
-                          Kode Otorisasi Terdeteksi ({authExtractionHint}):{' '}
+                          {t('penyedia.kodeOtorisasiTerdeteksi', { petunjuk: authExtractionHint })}{' '}
                           <strong className="text-text-primary">
                             {authExtractedToken.length > 25
                               ? `${authExtractedToken.slice(0, 12)}...${authExtractedToken.slice(-6)}`
@@ -1171,19 +1172,19 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
           <div className="pt-2.5 border-t border-border/50">
             <label htmlFor="provider-egress" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5 flex items-center gap-1.5">
               <Globe className="w-3.5 h-3.5 text-accent-text" aria-hidden="true" />
-              Jalur Keluar (Proksi Egress) Opsional
+              {t('penyedia.jalurKeluarOpsional')}
             </label>
             <Select
               id="provider-egress"
               value={selectedEgressPoolId}
               onChange={(val) => setSelectedEgressPoolId(val)}
-              placeholder="Ikuti Penyedia / Langsung (Bawaan)"
+              placeholder={t('penyedia.ikutiPenyediaLangsung')}
               options={[
-                { value: '', label: 'Ikuti Penyedia / Langsung (Bawaan)', description: 'Koneksi langsung dari server atau pool bawaan penyedia' },
+                { value: '', label: t('penyedia.ikutiPenyediaLangsung'), description: t('penyedia.ikutiPenyediaDeskripsiModal') },
                 ...egressPools.map((ep) => ({
                   value: ep.id,
                   label: `${ep.name} (${ep.kind.toUpperCase()})`,
-                  description: `Protokol: ${ep.kind} · Region: ${ep.region || 'Bawaan'}`,
+                  description: t('penyedia.protokolRegion', { protokol: ep.kind, region: ep.region || t('penyedia.regionBawaan') }),
                 })),
               ]}
             />
@@ -1196,7 +1197,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
               id="syncModelsToggle"
               checked={syncAfterSave}
               onChange={(e) => setSyncAfterSave(e.target.checked)}
-              label="Tarik model upstream otomatis setelah disimpan (Rekomendasi)"
+              label={t('penyedia.tarikModelOtomatis')}
             />
           </div>
         )}
@@ -1208,22 +1209,22 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
               type="button"
               onClick={() => setShowAdvanced(!showAdvanced)}
               className="inline-flex items-center gap-1.5 text-xs text-text-muted hover:text-accent-text font-medium transition-colors py-1 cursor-pointer min-h-[44px] sm:min-h-[38px]"
-              aria-label={showAdvanced ? 'Sembunyikan Pengaturan Lanjutan' : 'Tampilkan Pengaturan Lanjutan'}
+              aria-label={showAdvanced ? t('penyedia.sembunyikanLanjutan') : t('penyedia.tampilkanLanjutan')}
               aria-expanded={showAdvanced}
             >
               {showAdvanced ? <ChevronUp className="w-3.5 h-3.5 shrink-0 text-accent-text" aria-hidden="true" /> : <ChevronDown className="w-3.5 h-3.5 shrink-0 text-accent-text" aria-hidden="true" />}
-              <span>{showAdvanced ? 'Sembunyikan Pengaturan Lanjutan' : 'Pengaturan Lanjutan (ID Unik, URL Dasar, Proksi Egress)'}</span>
+              <span>{showAdvanced ? t('penyedia.sembunyikanLanjutan') : t('penyedia.pengaturanLanjutan')}</span>
             </button>
             {showAdvanced && (
               <div className="mt-3 p-3 sm:p-5 rounded-xl border border-border/80 bg-bg-surface-2/40 space-y-3">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5" htmlFor="adv-provider-name">ID Unik *</label>
+                    <label className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5" htmlFor="adv-provider-name">{t('penyedia.idUnikLabel')}</label>
                     <input
                       id="adv-provider-name"
                       type="text"
                       required
-                      placeholder="nama-penyedia-unik"
+                      placeholder={t('penyedia.placeholderIdUnik')}
                       value={newProv.name}
                       onChange={(e) => setNewProv({ ...newProv, name: e.target.value })}
                       aria-invalid={galatProvider?.field === 'name' ? true : undefined}
@@ -1237,13 +1238,13 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                     )}
                     {slugNamaProvider(newProv.name) !== '' && slugNamaProvider(newProv.name) !== newProv.name.trim() && (
                       <p className="text-[11px] text-text-muted mt-1">
-                        Nama teknis yang akan tersimpan:{' '}
+                        {t('penyedia.namaTeknisTersimpan')}{' '}
                         <span className="font-mono text-text-secondary">{slugNamaProvider(newProv.name)}</span>
                       </p>
                     )}
                   </div>
                   <div>
-                    <label className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5" htmlFor="adv-provider-baseurl">URL Dasar *</label>
+                    <label className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5" htmlFor="adv-provider-baseurl">{t('penyedia.urlDasarLabel')}</label>
                     <input
                       id="adv-provider-baseurl"
                       type="text"

@@ -225,7 +225,7 @@ describe('R-04 — judul toast validasi formulir spesifik per formulir', () => {
 
   it('CreateProviderModal & Webhooks memakai judul pola yang sama (penjaga sumber)', () => {
     expect(bacaSumber('components/providers/CreateProviderModal.tsx')).toContain(
-      "'Data Penyedia Tidak Lengkap'",
+      "t('penyedia.dataPenyediaTidakLengkap')",
     );
     expect(bacaSumber('pages/Webhooks.tsx')).toContain("'Data Webhook Tidak Lengkap'");
   });
@@ -246,7 +246,7 @@ describe('R-05 — elipsis satu karakter "…" di semua teks dinamis', () => {
     ],
     ['lib/bahasa/kamus-id.ts', ['Cari cepat...'], ['Cari cepat…']],
     [
-      'components/apikeys/APIKeyScopeDrawer.tsx',
+      'lib/bahasa/kamus-id.ts',
       ['Cari model atau penyedia AI...', 'Memuat daftar model...'],
       ['Cari model atau penyedia AI…', 'Memuat daftar model…'],
     ],
@@ -337,10 +337,10 @@ describe('R-07 — sisa istilah Inggris tombol/label', () => {
 
   it('kartu penyedia & tab kredensial: "Tambah Kunci" (bukan "Tambah Key")', () => {
     const kartu = bacaSumber('components/providers/ProviderCard.tsx');
-    expect(kartu).toContain('+ Tambah Kunci');
+    expect(kartu).toContain("t('penyedia.tambahKunci')");
     expect(kartu).not.toContain('Tambah Key');
     const tab = bacaSumber('components/providers/CredentialsTab.tsx');
-    expect(tab).toContain('Tambah Kunci');
+    expect(tab).toContain("t('penyedia.tambahKunciTombol')");
     expect(tab).not.toContain("'Tambah Key'");
   });
 });
