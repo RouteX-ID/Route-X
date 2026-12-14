@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Terjemahan 1:1 blok script job `e2e` di .gitlab-ci.yml (B-1458) untuk
 # Buildkite (produksi, cutover 19 Nov 2026). Dijalankan step `e2e` pada .github/workflows/e2e.yml di
-# dalam kontainer mcr.microsoft.com/playwright:v1.65.2-noble (service `e2e`
+# dalam kontainer mcr.microsoft.com/playwright:v1.66.0-noble (service `e2e`
 # di .github/ci/ci-compose.yml) dengan postgres/redis menyala di jaringan
 # compose; artefak e2e-bin sudah diunduh step ke checkout dan binernya
 # terlihat di /work/e2e-bin lewat mount checkout.
