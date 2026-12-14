@@ -474,8 +474,14 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
           egress_pool_id: selectedEgressPoolId || undefined,
         });
 
-        let authNote = '';
-        let authWarning = '';
+        // Catatan/peringatan disimpan sebagai thunk, BUKAN string
+        // jadi (temuan Blacksmith ronde 3 PR #167): bahasa bisa
+        // berganti selama await berikutnya (termasuk loadData),
+        // jadi terjemahan baru dijalankan saat toast ditampilkan
+        // agar bungkus dan isi toast sebahasa (bahasaAktif saat
+        // tampil).
+        let authNote: (() => string) | null = null;
+        let authWarning: (() => string) | null = null;
         if (effectiveApiKey) {
           if (authTab === 'oauth') {
             setSavingStep(t('penyedia.menukarTokenOauthWorker'));
@@ -488,10 +494,11 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                 // add_to_pool sudah meneruskannya).
                 egress_pool_id: selectedEgressPoolId || undefined,
               });
-              authNote = t('penyedia.akunGoogleTerhubung', { email: oauthRes.account_email || 'Antigravity' });
+              const email = oauthRes.account_email || 'Antigravity';
+              authNote = () => t('penyedia.akunGoogleTerhubung', { email });
             } catch (oauthErr: unknown) {
               const errMsg = oauthErr instanceof Error ? oauthErr.message : String(oauthErr);
-              authWarning = t('penyedia.autentikasiOauthGagal', { pesan: errMsg });
+              authWarning = () => t('penyedia.autentikasiOauthGagal', { pesan: errMsg });
             }
           } else {
             setSavingStep(t('penyedia.menyimpanEnkripsiKredensialBesar'));
@@ -501,16 +508,16 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                 label: finalLabel,
                 api_key: effectiveApiKey,
               });
-              authNote = t('penyedia.kredensialTersimpan');
+              authNote = () => t('penyedia.kredensialTersimpan');
             } catch (keyErr: unknown) {
               const errMsg = keyErr instanceof Error ? keyErr.message : String(keyErr);
-              authWarning = t('penyedia.kredensialGagalSimpan', { pesan: errMsg });
+              authWarning = () => t('penyedia.kredensialGagalSimpan', { pesan: errMsg });
             }
           }
         }
 
         let pulledCount = 0;
-        let syncWarning = '';
+        let syncWarning: (() => string) | null = null;
         if (syncAfterSave && (effectiveApiKey || currentPreset?.authLoginType === 'local_socket')) {
           setSavingStep(t('penyedia.discoveryModel'));
           try {
@@ -520,15 +527,16 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
             // wajib tampil sebagai peringatan, bukan sukses polos
             // (temuan Blacksmith ronde 2 PR #167).
             if ((syncRes.failed_count ?? 0) > 0 || (syncRes.stale_models?.length ?? 0) > 0) {
-              syncWarning = pesanHasilSinkron(
-                syncRes,
-                created.display_name || created.name,
-                bahasaAktif(),
-              );
+              syncWarning = () =>
+                pesanHasilSinkron(
+                  syncRes,
+                  created.display_name || created.name,
+                  bahasaAktif(),
+                );
             }
           } catch (err: unknown) {
             const errMsg = err instanceof Error ? err.message : String(err);
-            syncWarning = t('penyedia.sinkronisasiModelGagal', { pesan: errMsg });
+            syncWarning = () => t('penyedia.sinkronisasiModelGagal', { pesan: errMsg });
           }
         }
 
@@ -536,20 +544,23 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
         onClose();
 
         const providerLabel = created.display_name || created.name;
+        // Thunk diterjemahkan di sini — sesudah await loadData()
+        // di atas — dengan bahasaAktif saat toast tampil.
+        const authNoteTeks = authNote?.() ?? '';
         if (authWarning || syncWarning) {
-          const warnings = [authWarning, syncWarning].filter(Boolean).join('; ');
+          const warnings = [authWarning?.(), syncWarning?.()].filter(Boolean).join('; ');
           toast.warn(t('penyedia.providerDibuatNamun', { nama: providerLabel, peringatan: warnings }));
         } else if (pulledCount > 0) {
           toast.success(
-            authNote
-              ? tJamak('penyedia.providerTerdaftarCatatanModelSatu', 'penyedia.providerTerdaftarCatatanModelLain', pulledCount, { nama: providerLabel, catatan: authNote })
+            authNoteTeks
+              ? tJamak('penyedia.providerTerdaftarCatatanModelSatu', 'penyedia.providerTerdaftarCatatanModelLain', pulledCount, { nama: providerLabel, catatan: authNoteTeks })
               : tJamak('penyedia.providerTerdaftarModelSatu', 'penyedia.providerTerdaftarModelLain', pulledCount, { nama: providerLabel }),
             t('penyedia.penyediaDibuat')
           );
         } else {
           toast.success(
-            authNote
-              ? t('penyedia.providerTerdaftarCatatan', { nama: providerLabel, catatan: authNote })
+            authNoteTeks
+              ? t('penyedia.providerTerdaftarCatatan', { nama: providerLabel, catatan: authNoteTeks })
               : t('penyedia.providerTerdaftar', { nama: providerLabel }),
             t('penyedia.penyediaDibuat')
           );

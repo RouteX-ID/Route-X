@@ -1,6 +1,7 @@
 import React from 'react';
-import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { aturBahasaAktif } from '../../lib/bahasa/inti';
 import { CreateProviderModal } from './CreateProviderModal';
 import { KNOWN_PROVIDERS } from './ProviderIcons';
 import type { api as ApiClient } from '../../api/client';
@@ -385,6 +386,9 @@ describe('CreateProviderModal — tombol mata kunci 44px di ponsel (B-1862)', ()
 // peringatan di KEDUA jalur (pool + penyedia baru), akun tetap
 // sukses.
 describe('CreateProviderModal — sinkron parsial sesudah simpan (Blacksmith PR #167)', () => {
+  afterEach(() => {
+    act(() => aturBahasaAktif('id'));
+  });
   const hasilParsial = { count: 1, failed_count: 2, stale_models: [] as string[] };
   const toastBaru = () => ({
     success: vi.fn(),
@@ -470,5 +474,47 @@ describe('CreateProviderModal — sinkron parsial sesudah simpan (Blacksmith PR 
       expect.objectContaining({ id: 'prov-baru' }),
       'credentials',
     );
+  });
+
+  // Temuan Blacksmith ronde 3 PR #167: authNote/authWarning/
+  // syncWarning dulu diterjemahkan SEBELUM await loadData(),
+  // sedangkan bungkus toast sesudahnya — ganti bahasa selama
+  // loadData menghasilkan toast campur bahasa. Kini ketiganya
+  // thunk yang diterjemahkan saat toast tampil.
+  it('ganti bahasa ke EN di dalam loadData → toast.warn Inggris utuh, tanpa sisa Indonesia', async () => {
+    aturBahasaAktif('id');
+    const toast = toastBaru();
+    const handleOpenDrawer = vi.fn();
+    const api = {
+      providers: {
+        create: vi.fn(async () => ({ id: 'prov-baru', name: 'openai', display_name: 'OpenAI' })),
+        oauthExchange: vi.fn(async () => ({ account_email: 'uji@example.com' })),
+        syncModels: vi.fn(async () => hasilParsial),
+      },
+      credentials: { create: vi.fn(async () => ({})) },
+    };
+    renderModal({
+      selectedPreset: KNOWN_PROVIDERS[0],
+      providers: [],
+      toast,
+      handleOpenDrawer,
+      loadData: vi.fn(async () => {
+        aturBahasaAktif('en');
+      }),
+      api: api as unknown as typeof ApiClient,
+    });
+    fireEvent.change(await screen.findByLabelText(/Kunci Rahasia API/), {
+      target: { value: 'sk-uji-123' },
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /Daftarkan Penyedia/ }));
+    });
+    expect(toast.warn).toHaveBeenCalledWith(
+      expect.stringContaining('2 models failed to save'),
+    );
+    expect(toast.warn.mock.calls[0][0]).toContain('was created');
+    expect(toast.warn.mock.calls[0][0]).not.toContain('gagal disimpan');
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(toast.error).not.toHaveBeenCalled();
   });
 });
