@@ -103,7 +103,7 @@ func (h *Handlers) configureCLI(w http.ResponseWriter, r *http.Request) {
 
 	var req CLIConfigureRequestDTO
 	if err := decodeJSON(r, &req); err != nil {
-		httpx.BadRequest(w, r, "invalid_json", "Format JSON konfigurasi CLI tidak valid: "+err.Error())
+		tolakDecodeJSON(w, r, err, "Format JSON konfigurasi CLI tidak valid: ")
 		return
 	}
 

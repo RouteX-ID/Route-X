@@ -74,7 +74,7 @@ func (h *Handlers) provisionCloudflareAIGateway(w http.ResponseWriter, r *http.R
 	ctx := r.Context()
 	var req provisionCloudflareReq
 	if err := decodeJSON(r, &req); err != nil {
-		httpx.BadRequest(w, r, "invalid_json", err.Error())
+		tolakDecodeJSON(w, r, err)
 		return
 	}
 
@@ -222,7 +222,7 @@ func (h *Handlers) provisionDenoRelay(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	var req provisionDenoReq
 	if err := decodeJSON(r, &req); err != nil {
-		httpx.BadRequest(w, r, "invalid_json", err.Error())
+		tolakDecodeJSON(w, r, err)
 		return
 	}
 

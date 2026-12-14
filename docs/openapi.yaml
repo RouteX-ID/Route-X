@@ -175,7 +175,7 @@ paths:
         '404':
           $ref: '#/components/responses/404NotFoundAnthropic'
         '405':
-          $ref: "#/components/responses/405MethodNotAllowed"
+          $ref: "#/components/responses/405MethodNotAllowedAnthropic"
         '413':
           $ref: '#/components/responses/413PayloadTooLargeAnthropic'
         '415':
@@ -189,7 +189,7 @@ paths:
         '504':
           $ref: '#/components/responses/504GatewayTimeoutAnthropic'
         '500':
-          $ref: '#/components/responses/500InternalError'
+          $ref: '#/components/responses/500InternalErrorAnthropic'
 
   /v1/responses:
     post:
@@ -495,7 +495,7 @@ paths:
         '404':
           $ref: '#/components/responses/404NotFoundAnthropic'
         '405':
-          $ref: "#/components/responses/405MethodNotAllowed"
+          $ref: "#/components/responses/405MethodNotAllowedAnthropic"
         '413':
           $ref: '#/components/responses/413PayloadTooLargeAnthropic'
         '415':
@@ -509,7 +509,7 @@ paths:
         '504':
           $ref: '#/components/responses/504GatewayTimeoutAnthropic'
         '500':
-          $ref: '#/components/responses/500InternalError'
+          $ref: '#/components/responses/500InternalErrorAnthropic'
 
   /v1/messages/count_tokens:
     post:
@@ -549,13 +549,13 @@ paths:
         '404':
           $ref: '#/components/responses/404NotFoundAnthropic'
         '405':
-          $ref: "#/components/responses/405MethodNotAllowed"
+          $ref: "#/components/responses/405MethodNotAllowedAnthropic"
         '413':
           $ref: '#/components/responses/413PayloadTooLargeAnthropic'
         '415':
           $ref: '#/components/responses/415UnsupportedMediaTypeAnthropic'
         '500':
-          $ref: '#/components/responses/500InternalError'
+          $ref: '#/components/responses/500InternalErrorAnthropic'
 
   /v1/v1/messages/count_tokens:
     post:
@@ -591,13 +591,13 @@ paths:
         '404':
           $ref: '#/components/responses/404NotFoundAnthropic'
         '405':
-          $ref: "#/components/responses/405MethodNotAllowed"
+          $ref: "#/components/responses/405MethodNotAllowedAnthropic"
         '413':
           $ref: '#/components/responses/413PayloadTooLargeAnthropic'
         '415':
           $ref: '#/components/responses/415UnsupportedMediaTypeAnthropic'
         '500':
-          $ref: '#/components/responses/500InternalError'
+          $ref: '#/components/responses/500InternalErrorAnthropic'
 
   # ============================================================================
   # 2. Health & Observability Endpoints
@@ -797,6 +797,8 @@ paths:
           $ref: '#/components/responses/401Unauthorized'
         '405':
           $ref: "#/components/responses/405MethodNotAllowed"
+        '413':
+          $ref: "#/components/responses/413PayloadTooLargeAuth"
         '415':
           $ref: '#/components/responses/415UnsupportedMediaType'
         '429':
@@ -891,6 +893,8 @@ paths:
           $ref: '#/components/responses/403Forbidden'
         '405':
           $ref: "#/components/responses/405MethodNotAllowed"
+        '413':
+          $ref: "#/components/responses/413PayloadTooLargeAuth"
         '415':
           $ref: '#/components/responses/415UnsupportedMediaType'
         '429':
@@ -2689,6 +2693,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ModelListEnvelope"
+        '400':
+          $ref: "#/components/responses/400BadRequest"
         '401':
           $ref: "#/components/responses/401Unauthorized"
         '403':
@@ -3790,6 +3796,11 @@ paths:
       security:
         - SessionCookie: []
       parameters:
+        - name: limit
+          in: query
+          description: "Jumlah maksimum entri per halaman (paginasi kursor); nilai rusak atau <= 0 dijawab 400"
+          schema:
+            type: integer
         - name: cursor
           in: query
           description: "Kursor paginasi dari respons sebelumnya"
@@ -4283,6 +4294,12 @@ paths:
       operationId: listBans
       security:
         - SessionCookie: []
+      parameters:
+        - name: limit
+          in: query
+          description: "Jumlah maksimum entri per halaman (paginasi kursor); nilai rusak atau <= 0 dijawab 400"
+          schema:
+            type: integer
       responses:
         '200':
           description: Permintaan berhasil diproses
@@ -4290,6 +4307,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/BanListEnvelope"
+        '400':
+          $ref: "#/components/responses/400BadRequest"
         '401':
           $ref: "#/components/responses/401Unauthorized"
         '403':
@@ -4381,6 +4400,11 @@ paths:
       security:
         - SessionCookie: []
       parameters:
+        - name: limit
+          in: query
+          description: "Jumlah maksimum entri per halaman (paginasi kursor); nilai rusak atau <= 0 dijawab 400"
+          schema:
+            type: integer
         - name: cursor
           in: query
           description: "Kursor paginasi dari respons sebelumnya"
@@ -5104,6 +5128,11 @@ paths:
       security:
         - SessionCookie: []
       parameters:
+        - name: limit
+          in: query
+          description: "Jumlah maksimum entri per halaman (paginasi kursor); nilai rusak atau <= 0 dijawab 400"
+          schema:
+            type: integer
         - name: cursor
           in: query
           description: "Kursor paginasi dari respons sebelumnya"
@@ -6497,11 +6526,6 @@ paths:
             enum:
               - sql
               - sql.gz
-        - name: sslmode
-          in: query
-          description: "Parameter kueri sebagaimana dibaca handler"
-          schema:
-            type: string
       responses:
         '200':
           description: Berkas dump SQL database sebagai lampiran unduhan (Content-Disposition attachment)
@@ -6537,12 +6561,6 @@ paths:
       security:
         - SessionCookie: []
           CSRFToken: []
-      parameters:
-        - name: sslmode
-          in: query
-          description: "Parameter kueri sebagaimana dibaca handler"
-          schema:
-            type: string
       requestBody:
         required: true
         content:
@@ -7810,10 +7828,6 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/BanDTO"
-        next_cursor:
-          type: string
-          nullable: true
-          description: "Kursor halaman berikutnya; kosong/null bila tidak ada lagi"
       required: [items]
     BudgetDTO:
       type: object
@@ -11072,7 +11086,7 @@ components:
           schema:
             $ref: '#/components/schemas/ErrorEnvelope'
     413PayloadTooLargeAdmin:
-      description: Body request melebihi batas ukuran global (code payload_too_large) — diterbitkan middleware httpx.MaxBytes (MAX_REQUEST_MIB, bawaan 10 MiB) sebelum handler berjalan. Perilaku berlapis operasi admin — body JSON di bawah batas global tetapi di atas 1 MiB dipotong pembaca decodeJSON dan dijawab 400 invalid_json, bukan 413
+      description: Body request melebihi batas ukuran global (code payload_too_large) — diterbitkan middleware httpx.MaxBytes (MAX_REQUEST_MIB, bawaan 10 MiB) sebelum handler berjalan. Body JSON di bawah batas global tetapi di atas 1 MiB dijawab 413 payload_too_large yang sama oleh decodeJSON admin (B-1902)
       content:
         application/json:
           schema:
@@ -11155,3 +11169,21 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/AnthropicErrorEnvelope'
+    405MethodNotAllowedAnthropic:
+      description: Metode HTTP tidak diizinkan pada rute Anthropic ini (tipe invalid_request_error) (envelope error gaya Anthropic)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/AnthropicErrorEnvelope'
+    500InternalErrorAnthropic:
+      description: Kegagalan internal yang tidak terduga (tipe api_error) (envelope error gaya Anthropic)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/AnthropicErrorEnvelope'
+    413PayloadTooLargeAuth:
+      description: Body request melebihi batas 8 KiB handler auth (code payload_too_large); batas global MAX_REQUEST_MIB tetap berlaku lebih dulu untuk body yang lebih besar lagi
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'

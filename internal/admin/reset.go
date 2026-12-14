@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -215,6 +216,10 @@ func (h *Handlers) resetData(w http.ResponseWriter, r *http.Request) {
 
 	var req ResetDataRequest
 	if err := decodeJSON(r, &req); err != nil {
+		if errors.Is(err, errBodyTerlaluBesar) {
+			tolakDecodeJSON(w, r, err)
+			return
+		}
 		httpx.BadRequest(w, r, "invalid_body", "body permintaan reset tidak sah")
 		return
 	}

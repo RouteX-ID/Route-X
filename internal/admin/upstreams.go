@@ -12,7 +12,6 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -146,23 +145,23 @@ func (h *Handlers) upstreamsRoutes(r chi.Router) {
 
 func (h *Handlers) listProviders(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	limit := repo.DefaultPageLimit
-	if s := r.URL.Query().Get("limit"); s != "" {
-		if n, err := strconv.Atoi(s); err == nil && n > 0 {
-			limit = n
-		}
+	limit, ok := limitQueryAtau400(w, r)
+	if !ok {
+		return
 	}
 
 	filter := upstream.ProviderFilter{
 		Search: r.URL.Query().Get("search"),
 		Kind:   r.URL.Query().Get("kind"),
 	}
-	if s := r.URL.Query().Get("enabled"); s != "" {
-		en := s == "true"
+	if en, ada, ok := boolQueryAtau400(w, r, "enabled"); !ok {
+		return
+	} else if ada {
 		filter.Enabled = &en
 	}
-	if s := r.URL.Query().Get("is_byok"); s != "" {
-		byok := s == "true"
+	if byok, ada, ok := boolQueryAtau400(w, r, "is_byok"); !ok {
+		return
+	} else if ada {
 		filter.IsBYOK = &byok
 	}
 	if s := r.URL.Query().Get("owner_user_id"); s != "" {
@@ -420,7 +419,7 @@ func (h *Handlers) createProvider(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	var req createProviderReq
 	if err := decodeJSON(r, &req); err != nil {
-		httpx.BadRequest(w, r, "invalid_json", err.Error())
+		tolakDecodeJSON(w, r, err)
 		return
 	}
 	if !validasiBatasProvider(w, r, req) {
@@ -499,7 +498,7 @@ func (h *Handlers) updateProvider(w http.ResponseWriter, r *http.Request) {
 
 	var req createProviderReq
 	if err := decodeJSON(r, &req); err != nil {
-		httpx.BadRequest(w, r, "invalid_json", err.Error())
+		tolakDecodeJSON(w, r, err)
 		return
 	}
 	// B-647: normalisasi SEBELUM pemeriksaan no_changes B-469 di
@@ -1785,7 +1784,7 @@ func (h *Handlers) addProviderModel(w http.ResponseWriter, r *http.Request) {
 
 	var req addProviderModelReq
 	if err := decodeJSON(r, &req); err != nil {
-		httpx.BadRequest(w, r, "invalid_json", err.Error())
+		tolakDecodeJSON(w, r, err)
 		return
 	}
 	name := strings.TrimSpace(req.Name)
@@ -1857,7 +1856,7 @@ func (h *Handlers) testProviderModel(w http.ResponseWriter, r *http.Request) {
 
 	var req testProviderModelReq
 	if err := decodeJSON(r, &req); err != nil {
-		httpx.BadRequest(w, r, "invalid_json", err.Error())
+		tolakDecodeJSON(w, r, err)
 		return
 	}
 	modelName := strings.TrimSpace(req.Model)
@@ -2063,7 +2062,7 @@ func (h *Handlers) createCredential(w http.ResponseWriter, r *http.Request) {
 
 	var req createCredentialReq
 	if err := decodeJSON(r, &req); err != nil {
-		httpx.BadRequest(w, r, "invalid_json", err.Error())
+		tolakDecodeJSON(w, r, err)
 		return
 	}
 	// B-1387: api_key spasi-saja ditolak (pola B-1336) — pemeriksaan
@@ -2235,7 +2234,7 @@ func (h *Handlers) setCredentialEgressPool(w http.ResponseWriter, r *http.Reques
 
 	var req setCredentialEgressPoolReq
 	if err := decodeJSON(r, &req); err != nil {
-		httpx.BadRequest(w, r, "invalid_json", err.Error())
+		tolakDecodeJSON(w, r, err)
 		return
 	}
 
@@ -2327,19 +2326,18 @@ func (h *Handlers) setCredentialEgressPool(w http.ResponseWriter, r *http.Reques
 
 func (h *Handlers) listModels(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	limit := repo.DefaultPageLimit
-	if s := r.URL.Query().Get("limit"); s != "" {
-		if n, err := strconv.Atoi(s); err == nil && n > 0 {
-			limit = n
-		}
+	limit, ok := limitQueryAtau400(w, r)
+	if !ok {
+		return
 	}
 
 	filter := upstream.ModelFilter{
 		Search: r.URL.Query().Get("search"),
 		Family: r.URL.Query().Get("family"),
 	}
-	if s := r.URL.Query().Get("enabled"); s != "" {
-		en := s == "true"
+	if en, ada, ok := boolQueryAtau400(w, r, "enabled"); !ok {
+		return
+	} else if ada {
 		filter.Enabled = &en
 	}
 
@@ -2499,7 +2497,7 @@ func (h *Handlers) createModel(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	var req createModelReq
 	if err := decodeJSON(r, &req); err != nil {
-		httpx.BadRequest(w, r, "invalid_json", err.Error())
+		tolakDecodeJSON(w, r, err)
 		return
 	}
 
@@ -2548,7 +2546,7 @@ func (h *Handlers) updateModel(w http.ResponseWriter, r *http.Request) {
 
 	var req createModelReq
 	if err := decodeJSON(r, &req); err != nil {
-		httpx.BadRequest(w, r, "invalid_json", err.Error())
+		tolakDecodeJSON(w, r, err)
 		return
 	}
 
@@ -2674,7 +2672,7 @@ func (h *Handlers) addModelAlias(w http.ResponseWriter, r *http.Request) {
 		Alias string `json:"alias"`
 	}
 	if err := decodeJSON(r, &req); err != nil {
-		httpx.BadRequest(w, r, "invalid_json", err.Error())
+		tolakDecodeJSON(w, r, err)
 		return
 	}
 
@@ -2721,7 +2719,7 @@ func (h *Handlers) attachProviderModel(w http.ResponseWriter, r *http.Request) {
 
 	var req attachProviderReq
 	if err := decodeJSON(r, &req); err != nil {
-		httpx.BadRequest(w, r, "invalid_json", err.Error())
+		tolakDecodeJSON(w, r, err)
 		return
 	}
 
@@ -2794,7 +2792,7 @@ func (h *Handlers) setPricing(w http.ResponseWriter, r *http.Request) {
 
 	var req setPriceReq
 	if err := decodeJSON(r, &req); err != nil {
-		httpx.BadRequest(w, r, "invalid_json", err.Error())
+		tolakDecodeJSON(w, r, err)
 		return
 	}
 
@@ -3008,7 +3006,10 @@ func (h *Handlers) listPricingHistory(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handlers) listEgressPools(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	enabledOnly := r.URL.Query().Get("enabled") == "true"
+	enabledOnly, _, ok := boolQueryAtau400(w, r, "enabled")
+	if !ok {
+		return
+	}
 
 	items, err := h.egressRepo.List(ctx, enabledOnly)
 	if err != nil {
@@ -3056,7 +3057,7 @@ func (h *Handlers) createEgressPool(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	var req createEgressReq
 	if err := decodeJSON(r, &req); err != nil {
-		httpx.BadRequest(w, r, "invalid_json", err.Error())
+		tolakDecodeJSON(w, r, err)
 		return
 	}
 	// B-1514: cek kosong berjalan SEBELUM validator — urutan lama
@@ -3126,7 +3127,7 @@ func (h *Handlers) updateEgressPool(w http.ResponseWriter, r *http.Request) {
 		Region fieldNullable[string] `json:"region"`
 	}
 	if err := decodeJSON(r, &mentah); err != nil {
-		httpx.BadRequest(w, r, "invalid_json", err.Error())
+		tolakDecodeJSON(w, r, err)
 		return
 	}
 	req := mentah.createEgressReq

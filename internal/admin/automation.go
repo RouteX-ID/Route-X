@@ -139,7 +139,7 @@ func (h *Handlers) createWebhook(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	var req createWebhookReq
 	if err := decodeJSON(r, &req); err != nil {
-		httpx.BadRequest(w, r, "invalid_json", err.Error())
+		tolakDecodeJSON(w, r, err)
 		return
 	}
 	if strings.TrimSpace(req.Name) == "" {
@@ -277,7 +277,7 @@ func (h *Handlers) updateWebhook(w http.ResponseWriter, r *http.Request) {
 		BotToken   *string          `json:"bot_token"`
 	}
 	if err := decodeJSON(r, &req); err != nil {
-		httpx.BadRequest(w, r, "invalid_json", err.Error())
+		tolakDecodeJSON(w, r, err)
 		return
 	}
 
@@ -570,7 +570,7 @@ func (h *Handlers) testWebhookDraft(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	var req createWebhookReq
 	if err := decodeJSON(r, &req); err != nil {
-		httpx.BadRequest(w, r, "invalid_json", err.Error())
+		tolakDecodeJSON(w, r, err)
 		return
 	}
 	kind := req.Kind
@@ -710,11 +710,9 @@ func (h *Handlers) listWebhookDeliveries(w http.ResponseWriter, r *http.Request)
 		}
 	}
 
-	limit := repo.DefaultPageLimit
-	if s := r.URL.Query().Get("limit"); s != "" {
-		if n, err := strconv.Atoi(s); err == nil && n > 0 {
-			limit = n
-		}
+	limit, ok := limitQueryAtau400(w, r)
+	if !ok {
+		return
 	}
 
 	page := repo.Page{

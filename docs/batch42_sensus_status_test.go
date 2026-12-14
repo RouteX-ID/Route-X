@@ -19,15 +19,22 @@ import (
 // B-1508: httpx.MethodNotAllowedHandler terpasang di router akar,
 // auth, admin, dan /v1 — metode yang salah pada rute terdaftar
 // mana pun menerbitkan 405 method_not_allowed, jadi SEMUA operasi
-// wajib mendeklarasikannya lewat komponen bersama.
+// wajib mendeklarasikannya lewat komponen bersama — rute Anthropic
+// memakai varian envelope Anthropic sejak B-1902 (runtime
+// MethodNotAllowedHandler memilih dialek menurut IsAnthropicPath).
 func TestB1508SemuaOperasiMendeklarasikan405(t *testing.T) {
 	doc := muatDokumen35(t)
 	jumlah := 0
 	for path, item := range doc.Paths {
 		for metode := range item {
 			jumlah++
-			if ref := refResponsOperasi(t, doc, path, metode, "405"); ref != "#/components/responses/405MethodNotAllowed" {
-				t.Errorf("%s %s: 405 ber-$ref %q, mau komponen 405MethodNotAllowed (B-1508)", metode, path, ref)
+			mau := "#/components/responses/405MethodNotAllowed"
+			switch path {
+			case "/v1/messages", "/v1/v1/messages", "/v1/messages/count_tokens", "/v1/v1/messages/count_tokens":
+				mau = "#/components/responses/405MethodNotAllowedAnthropic"
+			}
+			if ref := refResponsOperasi(t, doc, path, metode, "405"); ref != mau {
+				t.Errorf("%s %s: 405 ber-$ref %q, mau komponen %s (B-1508)", metode, path, ref, mau)
 			}
 		}
 	}
@@ -51,8 +58,9 @@ func TestB1508SemuaOperasiMendeklarasikan405(t *testing.T) {
 
 // B-1509: middleware MaxBytes global menerbitkan 413
 // payload_too_large sebelum handler untuk operasi admin yang
-// membaca body; ambang kedua decodeJSON (1 MiB) menjawab 400
-// invalid_json untuk body terpotong — keduanya dinyatakan
+// membaca body; ambang kedua decodeJSON (1 MiB) menjawab 413
+// payload_too_large yang sama sejak B-1902 (sebelumnya body
+// terpotong menyamar sebagai 400 invalid_json) — keduanya dinyatakan
 // komponen 413PayloadTooLargeAdmin. Himpunan sasarannya mekanis:
 // tepat operasi /api/admin/* yang ber-requestBody.
 func TestB1509AdminBerbodyMendeklarasikan413(t *testing.T) {
@@ -92,7 +100,7 @@ func TestB1509AdminBerbodyMendeklarasikan413(t *testing.T) {
 		t.Fatal("komponen 413PayloadTooLargeAdmin tidak ada")
 	}
 	desk := nodePeta(&komp)["description"].Value
-	for _, wajib := range []string{"payload_too_large", "MAX_REQUEST_MIB", "decodeJSON", "1 MiB", "invalid_json"} {
+	for _, wajib := range []string{"payload_too_large", "MAX_REQUEST_MIB", "decodeJSON", "1 MiB"} {
 		if !strings.Contains(desk, wajib) {
 			t.Errorf("deskripsi 413PayloadTooLargeAdmin tidak menyebut %q (perilaku berlapis B-1509): %q", wajib, desk)
 		}

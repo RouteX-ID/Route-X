@@ -90,18 +90,17 @@ func (h *Handlers) gatewayRoutes(r chi.Router) {
 
 func (h *Handlers) listRoutingRules(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	limit := repo.DefaultPageLimit
-	if s := r.URL.Query().Get("limit"); s != "" {
-		if n, err := strconv.Atoi(s); err == nil && n > 0 {
-			limit = n
-		}
+	limit, ok := limitQueryAtau400(w, r)
+	if !ok {
+		return
 	}
 
 	filter := upstream.RoutingRuleFilter{
 		Search: r.URL.Query().Get("search"),
 	}
-	if s := r.URL.Query().Get("enabled"); s != "" {
-		en := s == "true"
+	if en, ada, ok := boolQueryAtau400(w, r, "enabled"); !ok {
+		return
+	} else if ada {
 		filter.Enabled = &en
 	}
 
@@ -439,7 +438,7 @@ func (h *Handlers) createRoutingRule(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	var req createRoutingRuleReq
 	if err := decodeJSON(r, &req); err != nil {
-		httpx.BadRequest(w, r, "invalid_json", err.Error())
+		tolakDecodeJSON(w, r, err)
 		return
 	}
 
@@ -592,7 +591,7 @@ func (h *Handlers) updateRoutingRule(w http.ResponseWriter, r *http.Request) {
 		VirtualAlias  fieldNullable[string] `json:"virtual_alias"`
 	}
 	if err := decodeJSON(r, &mentah); err != nil {
-		httpx.BadRequest(w, r, "invalid_json", err.Error())
+		tolakDecodeJSON(w, r, err)
 		return
 	}
 	req := mentah.createRoutingRuleReq
@@ -1211,7 +1210,7 @@ func (h *Handlers) setRuleProviders(w http.ResponseWriter, r *http.Request) {
 		Weights     map[string]int `json:"weights"`
 	}
 	if err := decodeJSON(r, &req); err != nil {
-		httpx.BadRequest(w, r, "invalid_json", err.Error())
+		tolakDecodeJSON(w, r, err)
 		return
 	}
 
@@ -1282,11 +1281,9 @@ func (h *Handlers) listRateLimits(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	// B-1791: hormati parameter limit seperti listBudgets —
 	// sebelumnya limit diabaikan dan selalu 50.
-	limit := repo.DefaultPageLimit
-	if s := r.URL.Query().Get("limit"); s != "" {
-		if n, err := strconv.Atoi(s); err == nil && n > 0 {
-			limit = n
-		}
+	limit, ok := limitQueryAtau400(w, r)
+	if !ok {
+		return
 	}
 	page := repo.Page{
 		Limit:  limit,
@@ -1339,7 +1336,7 @@ func (h *Handlers) createRateLimit(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	var req createRateLimitReq
 	if err := decodeJSON(r, &req); err != nil {
-		httpx.BadRequest(w, r, "invalid_json", err.Error())
+		tolakDecodeJSON(w, r, err)
 		return
 	}
 
@@ -1440,7 +1437,7 @@ func (h *Handlers) updateRateLimit(w http.ResponseWriter, r *http.Request) {
 		Enabled             *bool                `json:"enabled"`
 	}
 	if err := decodeJSON(r, &req); err != nil {
-		httpx.BadRequest(w, r, "invalid_json", err.Error())
+		tolakDecodeJSON(w, r, err)
 		return
 	}
 
@@ -1593,11 +1590,9 @@ func (h *Handlers) listBudgets(w http.ResponseWriter, r *http.Request) {
 	// sehingga listAll frontend (limit=200) mencapai penjaga 25
 	// halaman fetchAllPages sesudah 1.250 anggaran. Normalize() di
 	// ListBudgets membatasi ke MaxPageLimit 500.
-	limit := repo.DefaultPageLimit
-	if s := r.URL.Query().Get("limit"); s != "" {
-		if n, err := strconv.Atoi(s); err == nil && n > 0 {
-			limit = n
-		}
+	limit, ok := limitQueryAtau400(w, r)
+	if !ok {
+		return
 	}
 	page := repo.Page{
 		Limit:  limit,
@@ -1820,7 +1815,7 @@ func (h *Handlers) createBudget(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	var req createBudgetReq
 	if err := decodeJSON(r, &req); err != nil {
-		httpx.BadRequest(w, r, "invalid_json", err.Error())
+		tolakDecodeJSON(w, r, err)
 		return
 	}
 
@@ -1890,7 +1885,7 @@ func (h *Handlers) updateBudget(w http.ResponseWriter, r *http.Request) {
 		Enabled           *bool   `json:"enabled"`
 	}
 	if err := decodeJSON(r, &req); err != nil {
-		httpx.BadRequest(w, r, "invalid_json", err.Error())
+		tolakDecodeJSON(w, r, err)
 		return
 	}
 
@@ -2027,11 +2022,9 @@ func (h *Handlers) resetBudget(w http.ResponseWriter, r *http.Request) {
 func (h *Handlers) listBans(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	// B-1791: hormati parameter limit seperti listBudgets.
-	limit := repo.DefaultPageLimit
-	if s := r.URL.Query().Get("limit"); s != "" {
-		if n, err := strconv.Atoi(s); err == nil && n > 0 {
-			limit = n
-		}
+	limit, ok := limitQueryAtau400(w, r)
+	if !ok {
+		return
 	}
 	page := repo.Page{
 		Limit: limit,
@@ -2064,7 +2057,7 @@ func (h *Handlers) createBan(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	var req createBanReq
 	if err := decodeJSON(r, &req); err != nil {
-		httpx.BadRequest(w, r, "invalid_json", err.Error())
+		tolakDecodeJSON(w, r, err)
 		return
 	}
 
@@ -2140,11 +2133,9 @@ func (h *Handlers) liftBan(w http.ResponseWriter, r *http.Request) {
 func (h *Handlers) listContentFilters(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	// B-1791: hormati parameter limit seperti listBudgets.
-	limit := repo.DefaultPageLimit
-	if s := r.URL.Query().Get("limit"); s != "" {
-		if n, err := strconv.Atoi(s); err == nil && n > 0 {
-			limit = n
-		}
+	limit, ok := limitQueryAtau400(w, r)
+	if !ok {
+		return
 	}
 	page := repo.Page{
 		Limit:  limit,
@@ -2202,7 +2193,7 @@ func (h *Handlers) createContentFilter(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	var req createFilterReq
 	if err := decodeJSON(r, &req); err != nil {
-		httpx.BadRequest(w, r, "invalid_json", err.Error())
+		tolakDecodeJSON(w, r, err)
 		return
 	}
 
@@ -2269,7 +2260,7 @@ func (h *Handlers) updateContentFilter(w http.ResponseWriter, r *http.Request) {
 		CaseSensitive   *bool                 `json:"case_sensitive"`
 	}
 	if err := decodeJSON(r, &req); err != nil {
-		httpx.BadRequest(w, r, "invalid_json", err.Error())
+		tolakDecodeJSON(w, r, err)
 		return
 	}
 
@@ -2590,7 +2581,7 @@ func (h *Handlers) resetCircuitBreaker(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	var req resetBreakerReq
 	if err := decodeJSON(r, &req); err != nil {
-		httpx.BadRequest(w, r, "invalid_json", err.Error())
+		tolakDecodeJSON(w, r, err)
 		return
 	}
 

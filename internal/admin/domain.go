@@ -324,7 +324,7 @@ func (h *Handlers) updateDomainConfig(w http.ResponseWriter, r *http.Request) {
 
 	var req UpdateDomainRequestDTO
 	if err := decodeJSON(r, &req); err != nil {
-		httpx.BadRequest(w, r, "invalid_json", "Payload JSON tidak valid: "+err.Error())
+		tolakDecodeJSON(w, r, err, "Payload JSON tidak valid: ")
 		return
 	}
 

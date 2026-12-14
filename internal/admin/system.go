@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"net/url"
 	"runtime"
-	"strconv"
 	"strings"
 	"time"
 
@@ -170,7 +169,7 @@ func (h *Handlers) putSetting(w http.ResponseWriter, r *http.Request) {
 		Description string          `json:"description"`
 	}
 	if err := decodeJSON(r, &req); err != nil {
-		httpx.BadRequest(w, r, "invalid_json", err.Error())
+		tolakDecodeJSON(w, r, err)
 		return
 	}
 
@@ -308,11 +307,9 @@ func (h *Handlers) listAuditLogs(w http.ResponseWriter, r *http.Request) {
 	// limit dihormati seperti endpoint daftar lain (pola listAPIKeys):
 	// nilai tak sah/diabaikan memakai bawaan, dan repo.Page.Normalize
 	// menjepitnya ke MaxPageLimit (B-139).
-	limit := repo.DefaultPageLimit
-	if s := r.URL.Query().Get("limit"); s != "" {
-		if n, err := strconv.Atoi(s); err == nil && n > 0 {
-			limit = n
-		}
+	limit, ok := limitQueryAtau400(w, r)
+	if !ok {
+		return
 	}
 
 	page := repo.Page{
@@ -478,7 +475,7 @@ func (h *Handlers) updateCacheSettings(w http.ResponseWriter, r *http.Request) {
 	// Pakai decodeJSON bersama (audit F5): handler ini sebelumnya satu-satunya
 	// yang men-decode tanpa batas 1 MB + DisallowUnknownFields.
 	if err := decodeJSON(r, &req); err != nil {
-		httpx.BadRequest(w, r, "invalid_json", err.Error())
+		tolakDecodeJSON(w, r, err)
 		return
 	}
 	// B-399: body tanpa satu pun field bukan pembaruan — tolak
