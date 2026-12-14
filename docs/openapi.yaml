@@ -8852,6 +8852,9 @@ components:
           type: string
         datacenter:
           type: string
+        http_status:
+          type: integer
+          description: Status HTTP jawaban gateway pada probe Cloudflare.
         checked_at:
           type: string
           format: date-time

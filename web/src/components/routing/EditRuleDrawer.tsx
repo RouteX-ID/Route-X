@@ -29,7 +29,7 @@ import {
   validasiAlias,
   type ComboPipeline,
 } from '../../lib/rulePipeline';
-import { getRuleMode, bangunDeskripsiAutoModelOnly, normalisasiDeskripsiAutoModelOnly } from './types';
+import { getRuleMode, bangunDeskripsiAutoModelOnly, normalisasiDeskripsiAutoModelOnly, adalahDeskripsiAutoModelOnly } from './types';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 import type { KunciBahasa } from '../../lib/bahasa/kamus-id';
 
@@ -93,6 +93,12 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
   // kembali sebagai [] — ikatan lamanya terhapus oleh edit yang tidak
   // bermaksud menyentuhnya sama sekali.
   const [providerDiubah, setProviderDiubah] = useState(false);
+  // Penanda deskripsi hasil generator saat inisialisasi (cocok
+  // persis model + salah satu penyedia tersimpan). Bila target
+  // berubah dan deskripsi tidak disunting operator, deskripsi
+  // dibangun ulang dari target baru saat simpan — bukan
+  // mempertahankan target lama sebagai catatan kustom.
+  const [deskripsiOtomatis, setDeskripsiOtomatis] = useState(false);
   const [editVirtualAlias, setEditVirtualAlias] = useState('');
   const [editPipeline, setEditPipeline] = useState<ComboPipeline>(pipelineKosong());
   const [showEditAdvanced, setShowEditAdvanced] = useState(false);
@@ -163,15 +169,23 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
     // menyimpan dari drawer ini).
     if (mMode === 'model_only') {
       const modelTersimpan = models.find((m) => m.id === rule.match_model_id);
-      const penyediaTersimpan =
-        rule.providers && rule.providers.length === 1
-          ? providers.find((p) => p.id === rule.providers![0].provider_id)
-          : undefined;
+      const namaPenyediaTersimpan = (rule.providers ?? [])
+        .map((rp) => providers.find((p) => p.id === rp.provider_id)?.name)
+        .filter((n): n is string => Boolean(n));
+      const penyediaCocok = namaPenyediaTersimpan.find((nama) =>
+        adalahDeskripsiAutoModelOnly(cleanDesc, modelTersimpan?.model_id, nama),
+      );
+      const otomatis =
+        adalahDeskripsiAutoModelOnly(cleanDesc, modelTersimpan?.model_id) ||
+        penyediaCocok !== undefined;
+      setDeskripsiOtomatis(otomatis);
       cleanDesc = normalisasiDeskripsiAutoModelOnly(
         cleanDesc,
         modelTersimpan?.model_id,
-        penyediaTersimpan?.name,
+        penyediaCocok,
       );
+    } else {
+      setDeskripsiOtomatis(false);
     }
 
     const aliasMatch = (rule.description || '').match(/\[combo:alias=([^\]]+)\]/);
@@ -337,7 +351,10 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
         },
       );
 
-      const customDesc = editRuleForm.description?.trim();
+      const customDesc =
+        deskripsiOtomatis && providerDiubah
+          ? ''
+          : editRuleForm.description?.trim();
 
       if (editMode === 'model_only') {
         if (!editTargetModelId) {
@@ -572,9 +589,10 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
                 type="text"
                 placeholder={t('perutean.deskripsiPlaceholder')}
                 value={editRuleForm.description}
-                onChange={(e) =>
-                  setEditRuleForm({ ...editRuleForm, description: e.target.value })
-                }
+                onChange={(e) => {
+                  setDeskripsiOtomatis(false);
+                  setEditRuleForm({ ...editRuleForm, description: e.target.value });
+                }}
                 className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary text-xs placeholder:text-text-muted focus:outline-none focus:border-accent transition-colors"
               />
             </div>

@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 import type { KunciBahasa } from '../../lib/bahasa/kamus-id';
+import { getErrorMessage } from '../../utils/error';
 
 interface CloudProvisionDrawerProps {
   isOpen: boolean;
@@ -60,14 +61,14 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
   // API mentah apa adanya) agar tampil mengikuti bahasa aktif,
   // bukan teks terterjemah sebelum await selesai.
   const [progressMsg, setProgressMsg] = useState<KunciBahasa | null>(null);
-  const [errorMsg, setErrorMsg] = useState<{ kunci: KunciBahasa } | { mentah: string } | null>(null);
+  const [errorMsg, setErrorMsg] = useState<{ kunci: KunciBahasa } | { mentah: string } | { galat: unknown } | null>(null);
   // B-840: pola GalatField (B-812) — banner galat ber-id dirujuk
   // aria-describedby field penyebabnya; errorField mencatat field mana
   // yang ditarget pesan saat ini (null untuk galat API umum).
   const idGalat = `provision-galat-${useId().replace(/:/g, '')}`;
   const [errorField, setErrorField] = useState<string | null>(null);
   const setGalat = (
-    msg: { kunci: KunciBahasa } | { mentah: string } | null,
+    msg: { kunci: KunciBahasa } | { mentah: string } | { galat: unknown } | null,
     field: string | null = null,
   ) => {
     setErrorMsg(msg);
@@ -142,7 +143,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
       copyTimerRef.current = setTimeout(() => setIsCopied(false), 2000);
     } catch (err: unknown) {
       toast.error(
-        t('egress.gagalMenyalin', { pesan: err instanceof Error ? err.message : String(err) }),
+        t('egress.gagalMenyalin', { pesan: getErrorMessage(err) }),
       );
     }
   };
@@ -190,7 +191,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
       onSuccess();
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : String(err);
-      setGalat(message ? { mentah: message } : { kunci: 'egress.gagalCfGateway' });
+      setGalat(message ? { galat: err } : { kunci: 'egress.gagalCfGateway' });
     } finally {
       setIsLoading(false);
     }
@@ -227,7 +228,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
       onSuccess();
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : String(err);
-      setGalat(message ? { mentah: message } : { kunci: 'egress.gagalDeno' });
+      setGalat(message ? { galat: err } : { kunci: 'egress.gagalDeno' });
     } finally {
       setIsLoading(false);
     }
@@ -369,7 +370,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
             <div className="p-3 bg-rose-500/10 border border-rose-500/30 rounded-nav text-rose-300 text-xs flex items-start gap-2">
               <AlertCircle className="w-4 h-4 text-rose-400 flex-shrink-0 mt-0.5" />
               <GalatField id={idGalat} className="flex-1">
-                {'mentah' in errorMsg ? errorMsg.mentah : t(errorMsg.kunci)}
+                {'mentah' in errorMsg ? errorMsg.mentah : 'galat' in errorMsg ? getErrorMessage(errorMsg.galat) : t(errorMsg.kunci)}
               </GalatField>
             </div>
           )}

@@ -65,6 +65,8 @@ export const kamusId = {
   'umum.pilihOpsiJudul': 'Pilih Opsi',
   'umum.pilihOpsiPlaceholder': '-- Pilih Opsi --',
   'umum.tutupPanel': 'Tutup panel',
+  'umum.nilaiYatimDesktop': 'nilai tersimpan — tidak ada dalam daftar',
+  'umum.nilaiYatimMobile': 'nilai tersimpan',
   'umum.nilaiYatimPeringatan': 'Nilai tersimpan tidak ada dalam daftar opsi — nilai ini tetap terkirim apa adanya sampai Anda memilih opsi lain.',
   'umum.papanKlipTidakTersedia': 'Papan klip tidak dapat diakses di peramban ini.',
   'umum.tidakDapatMenghubungiServer': 'Tidak dapat menghubungi server Route-X. Periksa koneksi jaringan.',

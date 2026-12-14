@@ -67,7 +67,7 @@ export const Requests: React.FC = () => {
   // B-454: kegagalan daftar provider untuk filter dicatat — dulu
   // ditelan sehingga "tidak ada provider" dan "gagal dimuat" tidak
   // dapat dibedakan operator.
-  const [providersError, setProvidersError] = useState<string | null>(null);
+  const [providersError, setProvidersError] = useState<{ galat: unknown } | null>(null);
   const [selectedReq, setSelectedReq] = useState<RequestLog | null>(null);
   const [reqEvents, setReqEvents] = useState<RequestEvent[]>([]);
   const [reqPayload, setReqPayload] = useState<RequestPayload | null>(null);
@@ -86,7 +86,7 @@ export const Requests: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [isLiveFeed, setIsLiveFeed] = useState(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<{ galat: unknown } | null>(null);
   // PR-I4: galat inspector disimpan sebagai kunci+nilai (atau
   // pesan mentah backend apa adanya) agar tampil mengikuti
   // bahasa aktif, bukan teks terterjemah sebelum await selesai.
@@ -98,6 +98,7 @@ export const Requests: React.FC = () => {
     // menyelesaikan kunci galat frontend dalam bahasa aktif;
     // pesan backend tetap apa adanya).
     | { rincian: Array<{ sumber: string; galat: unknown }> }
+    | { galat: unknown }
     | null
   >(null);
   // B-593: penanda kegagalan EVENTS secara terpisah dari `inspectorError`
@@ -229,7 +230,7 @@ export const Requests: React.FC = () => {
       setLoadError(null);
     } catch (err: unknown) {
       if (listReqRef.current !== reqId) return;
-      setLoadError(err instanceof Error ? err.message : String(err));
+      setLoadError({ galat: err });
     } finally {
       // PR #140: pemilik muat-lebih selalu mereset penandanya,
       // walau responsnya sudah basi (disusul muatan segar) —
@@ -259,7 +260,7 @@ export const Requests: React.FC = () => {
         // B-454: dropdown tetap tinggal "Semua Provider" (bukan
         // daftar karangan), tetapi kegagalannya kini DITANDAI di
         // filter lewat providersError.
-        if (aktif) setProvidersError(getErrorMessage(err));
+        if (aktif) setProvidersError({ galat: err });
       });
     return () => {
       aktif = false;
@@ -338,7 +339,7 @@ export const Requests: React.FC = () => {
       setReqPayload(null);
       setPayloadTidakTersimpan(false);
       setEventsGagal(true);
-      setInspectorError({ mentah: err instanceof Error ? err.message : String(err) });
+      setInspectorError({ galat: err });
     } finally {
       // B-612: hanya permintaan TERKINI yang boleh mematikan penanda
       // muat — respons basi yang pulang belakangan (early return di
@@ -393,7 +394,7 @@ export const Requests: React.FC = () => {
       />
 
       {loadError && (
-        <QueryError message={loadError} onRetry={() => void loadRequests()} />
+        <QueryError message={getErrorMessage(loadError.galat)} onRetry={() => void loadRequests()} />
       )}
 
       {/* B-668: penanda "data terakhir" persisten standar B-650 —
@@ -415,7 +416,7 @@ export const Requests: React.FC = () => {
           providerFilter={providerFilter}
           onProviderFilterChange={setProviderFilter}
           providers={providers}
-          providersError={providersError}
+          providersError={providersError ? getErrorMessage(providersError.galat) : null}
           statusFilter={statusFilter}
           onStatusFilterChange={ubahStatusFilter}
           timeRangeFilter={timeRangeFilter}
@@ -540,7 +541,9 @@ export const Requests: React.FC = () => {
           inspectorError
             ? 'mentah' in inspectorError
               ? inspectorError.mentah
-              : 'rincian' in inspectorError
+              : 'galat' in inspectorError
+                ? getErrorMessage(inspectorError.galat)
+                : 'rincian' in inspectorError
                 ? t('permintaan.sebagianInspectorGagal', {
                     rincian: inspectorError.rincian
                       .map((g) => `${g.sumber}: ${getErrorMessage(g.galat)}`)

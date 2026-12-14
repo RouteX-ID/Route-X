@@ -65,6 +65,8 @@ export const kamusEn: Record<KunciBahasa, string> = {
   'umum.pilihOpsiJudul': 'Select Option',
   'umum.pilihOpsiPlaceholder': '-- Select Option --',
   'umum.tutupPanel': 'Close panel',
+  'umum.nilaiYatimDesktop': 'saved value (not in the list)',
+  'umum.nilaiYatimMobile': 'saved value',
   'umum.nilaiYatimPeringatan': 'The saved value is not in the option list — it is still sent as-is until you choose another option.',
   'umum.papanKlipTidakTersedia': 'The clipboard cannot be accessed in this browser.',
   'umum.tidakDapatMenghubungiServer': 'Cannot reach the Route-X server. Check your network connection.',

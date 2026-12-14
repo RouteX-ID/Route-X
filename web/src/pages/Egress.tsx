@@ -20,13 +20,14 @@ import {
   type EgressProbeFeedbackData,
 } from '../components/egress';
 import { useBahasa } from '../lib/bahasa/BahasaProvider';
+import { getErrorMessage } from '../utils/error';
 
 export const Egress: React.FC = () => {
   const { toast, confirmModal } = useToast();
   const { t } = useBahasa();
   const [pools, setPools] = useState<EgressPool[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<{ galat: unknown } | null>(null);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [isProvisionOpen, setIsProvisionOpen] = useState(false);
   const [editingPool, setEditingPool] = useState<EgressPool | null>(null);
@@ -47,7 +48,7 @@ export const Egress: React.FC = () => {
       setPools(res.items || []);
       setLoadError(null);
     } catch (err: unknown) {
-      setLoadError(err instanceof Error ? err.message : String(err));
+      setLoadError({ galat: err });
     } finally {
       setIsLoading(false);
     }
@@ -112,7 +113,7 @@ export const Egress: React.FC = () => {
       segarkanKueriEgress(true);
       void loadPools();
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : String(err);
+      const message = getErrorMessage(err);
       toast.error(t('egress.gagalHapusPool', { pesan: message }));
     } finally {
       deletingPoolIdRef.current = null;
@@ -147,7 +148,7 @@ export const Egress: React.FC = () => {
       void loadPools();
     } catch (err: unknown) {
       setProbeFeedback(null);
-      const message = err instanceof Error ? err.message : String(err);
+      const message = getErrorMessage(err);
       toast.error(t('egress.ujiKoneksiGagal', { pesan: message }), t('egress.ujiEgressGagal'), { dedupeKey: `probe-${id}` });
     } finally {
       setTestingId(null);
@@ -201,7 +202,7 @@ export const Egress: React.FC = () => {
         }
       />
 
-      {loadError && <QueryError message={loadError} onRetry={() => void loadPools()} />}
+      {loadError && <QueryError message={getErrorMessage(loadError.galat)} onRetry={() => void loadPools()} />}
 
       {/* B-668: penanda "data terakhir" persisten standar B-650 —
           QueryError di atas persisten tetapi tidak menyatakan

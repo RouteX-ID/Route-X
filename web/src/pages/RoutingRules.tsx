@@ -20,6 +20,7 @@ import { EmptyState } from '../components/common/EmptyState';
 import { Skeleton } from '../components/common/Skeleton';
 import { useBahasa } from '../lib/bahasa/BahasaProvider';
 import type { KunciBahasa } from '../lib/bahasa/kamus-id';
+import { getErrorMessage } from '../utils/error';
 
 export const RoutingRules: React.FC = () => {
   const { toast, confirmModal } = useToast();
@@ -38,8 +39,8 @@ export const RoutingRules: React.FC = () => {
   const [isProvidersDrawerOpen, setIsProvidersDrawerOpen] = useState(false);
   const [selectedRuleForProviders, setSelectedRuleForProviders] = useState<RoutingRule | null>(null);
 
-  const [rulesError, setRulesError] = useState<string | null>(null);
-  const [breakersError, setBreakersError] = useState<string | null>(null);
+  const [rulesError, setRulesError] = useState<{ galat: unknown } | null>(null);
+  const [breakersError, setBreakersError] = useState<{ galat: unknown } | null>(null);
   // B-984: aturan yang sedang ditoggle (PUT berjalan) — switch
   // kartu itu nonaktif selama pending, mengikuti pola
   // togglingProviderId di Providers.
@@ -58,8 +59,8 @@ export const RoutingRules: React.FC = () => {
   // B-449: kegagalan sumber sekunder (model/provider) dicatat
   // sebagai keadaan tersendiri — dulu ditelan sehingga daftar
   // kosongnya terbaca sebagai "0 Terhubung"/pilihan kosong.
-  const [modelsError, setModelsError] = useState<string | null>(null);
-  const [providersError, setProvidersError] = useState<string | null>(null);
+  const [modelsError, setModelsError] = useState<{ galat: unknown } | null>(null);
+  const [providersError, setProvidersError] = useState<{ galat: unknown } | null>(null);
   // Sumber daftar yang terpotong saat dimuat (sisa V-FF-28): nama sumber
   // yang hasil listAll-nya bertanda `terpotong`, untuk peringatan visual.
   // PR-I4: nama sumber sebagai kunci kamus, diterjemahkan saat tampil.
@@ -79,7 +80,7 @@ export const RoutingRules: React.FC = () => {
         setRulesError(null);
       } else {
         const err = resRules.reason;
-        setRulesError(err instanceof Error ? err.message : String(err));
+        setRulesError({ galat: err });
       }
 
       if (resModels.status === 'fulfilled') {
@@ -87,7 +88,7 @@ export const RoutingRules: React.FC = () => {
         setModelsError(null);
       } else {
         const err = resModels.reason;
-        setModelsError(err instanceof Error ? err.message : String(err));
+        setModelsError({ galat: err });
       }
 
       if (resProv.status === 'fulfilled') {
@@ -96,7 +97,7 @@ export const RoutingRules: React.FC = () => {
         setProvidersError(null);
       } else {
         const err = resProv.reason;
-        setProvidersError(err instanceof Error ? err.message : String(err));
+        setProvidersError({ galat: err });
       }
 
       // Penanda terpotong per sumber (sisa V-FF-28): daftar yang tidak
@@ -107,7 +108,7 @@ export const RoutingRules: React.FC = () => {
       if (resProv.status === 'fulfilled' && !Array.isArray(resProv.value) && resProv.value?.terpotong) terpotong.push('perutean.sumberProvider');
       setSumberTerpotong(terpotong);
     } catch (err: unknown) {
-      setRulesError(err instanceof Error ? err.message : String(err));
+      setRulesError({ galat: err });
     } finally {
       setIsRulesLoading(false);
     }
@@ -120,7 +121,7 @@ export const RoutingRules: React.FC = () => {
       setBreakers(res.items || []);
       setBreakersError(null);
     } catch (err: unknown) {
-      setBreakersError(err instanceof Error ? err.message : String(err));
+      setBreakersError({ galat: err });
     } finally {
       setIsBreakersLoading(false);
     }
@@ -162,7 +163,7 @@ export const RoutingRules: React.FC = () => {
       void loadBreakers();
     } catch (err: unknown) {
       toast.error(
-        t('perutean.gagalSetelUlangSirkuit', { pesan: err instanceof Error ? err.message : String(err) }),
+        t('perutean.gagalSetelUlangSirkuit', { pesan: getErrorMessage(err) }),
       );
     } finally {
       resettingBreakerKeyRef.current = null;
@@ -187,7 +188,7 @@ export const RoutingRules: React.FC = () => {
       toast.success(t(!r.enabled ? 'perutean.aturanDiaktifkan' : 'perutean.aturanDinonaktifkan'), t('perutean.statusAturanDiubah'));
       void loadRules();
     } catch (err: unknown) {
-      toast.error(t('perutean.gagalUbahStatusAturan', { pesan: err instanceof Error ? err.message : String(err) }));
+      toast.error(t('perutean.gagalUbahStatusAturan', { pesan: getErrorMessage(err) }));
     } finally {
       setTogglingRuleId(null);
     }
@@ -221,7 +222,7 @@ export const RoutingRules: React.FC = () => {
       toast.success(t('perutean.aturanDihapusPesan'), t('perutean.aturanDihapusJudul'));
       void loadRules();
     } catch (err: unknown) {
-      toast.error(t('perutean.gagalMenghapus', { pesan: err instanceof Error ? err.message : String(err) }));
+      toast.error(t('perutean.gagalMenghapus', { pesan: getErrorMessage(err) }));
     } finally {
       deletingRuleIdRef.current = null;
       setDeletingRuleId(null);
@@ -254,8 +255,8 @@ export const RoutingRules: React.FC = () => {
   // B-449: nama + alasan sumber sekunder yang gagal, untuk banner
   // halaman, panel breaker, dan penanda di dalam drawer aturan.
   const sumberGagalBagian: string[] = [];
-  if (modelsError) sumberGagalBagian.push(t('perutean.sumberModelGalat', { pesan: modelsError }));
-  if (providersError) sumberGagalBagian.push(t('perutean.sumberPenyediaGalat', { pesan: providersError }));
+  if (modelsError) sumberGagalBagian.push(t('perutean.sumberModelGalat', { pesan: getErrorMessage(modelsError.galat) }));
+  if (providersError) sumberGagalBagian.push(t('perutean.sumberPenyediaGalat', { pesan: getErrorMessage(providersError.galat) }));
   const sumberGagal = sumberGagalBagian.length > 0 ? sumberGagalBagian.join('; ') : null;
 
   // B-674: banner halaman sadar keadaan PER SUMBER — sumber yang
@@ -267,8 +268,8 @@ export const RoutingRules: React.FC = () => {
   // simpan sepenuhnya apa pun cabangnya.)
   const sumberBasiBagian: string[] = [];
   const sumberKosongBagian: string[] = [];
-  if (modelsError) (models.length > 0 ? sumberBasiBagian : sumberKosongBagian).push(t('perutean.sumberModelGalat', { pesan: modelsError }));
-  if (providersError) (providers.length > 0 ? sumberBasiBagian : sumberKosongBagian).push(t('perutean.sumberPenyediaGalat', { pesan: providersError }));
+  if (modelsError) (models.length > 0 ? sumberBasiBagian : sumberKosongBagian).push(t('perutean.sumberModelGalat', { pesan: getErrorMessage(modelsError.galat) }));
+  if (providersError) (providers.length > 0 ? sumberBasiBagian : sumberKosongBagian).push(t('perutean.sumberPenyediaGalat', { pesan: getErrorMessage(providersError.galat) }));
   const sumberBasi = sumberBasiBagian.length > 0 ? sumberBasiBagian.join('; ') : null;
   const sumberKosong = sumberKosongBagian.length > 0 ? sumberKosongBagian.join('; ') : null;
   const modelsBasi = modelsError != null && models.length > 0;
@@ -318,7 +319,7 @@ export const RoutingRules: React.FC = () => {
 
       {rulesError && (
         <div className="mb-4">
-          <QueryError message={rulesError} onRetry={() => void loadRules()} />
+          <QueryError message={getErrorMessage(rulesError.galat)} onRetry={() => void loadRules()} />
         </div>
       )}
 
@@ -413,7 +414,7 @@ export const RoutingRules: React.FC = () => {
         rules={rules}
         models={models}
         isBreakersLoading={isBreakersLoading}
-        breakersError={breakersError}
+        breakersError={breakersError ? getErrorMessage(breakersError.galat) : null}
         loadBreakers={loadBreakers}
         handleResetBreaker={handleResetBreaker}
         resettingBreakerKey={resettingBreakerKey}

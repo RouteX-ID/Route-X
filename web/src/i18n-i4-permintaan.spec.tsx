@@ -277,3 +277,43 @@ describe('i18n PR-I4: regresi Blacksmith #168 ronde 1', () => {
     expect(screen.getByText('-- Select Option --')).toBeInTheDocument();
   });
 });
+
+describe('i18n PR-I4: regresi Blacksmith #168 ronde 2', () => {
+  it('probe gateway Cloudflare Inggris memakai http_status terstruktur', () => {
+    aturBahasaAktif('en');
+    render(
+      <EgressProbeFeedback
+        feedback={{
+          poolId: 'pool-1',
+          result: {
+            status: 'healthy',
+            latency_ms: 9,
+            http_status: 401,
+            checked_at: '',
+            message: 'Gateway Cloudflare milik pool merespons HTTP 401 (Latensi: 9ms)',
+          },
+        }}
+        onDismiss={vi.fn()}
+      />,
+    );
+    expect(
+      screen.getByText('The pool Cloudflare gateway responded with HTTP 401'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/milik pool/)).not.toBeInTheDocument();
+  });
+
+  it('Select nilai yatim: label tersimpan Inggris di dropdown', async () => {
+    aturBahasaAktif('en');
+    const { fireEvent } = await import('@testing-library/react');
+    render(
+      <Select
+        options={[{ value: 'a', label: 'Alpha' }]}
+        value="lama"
+        onChange={vi.fn()}
+        aria-label="Pick"
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Pick/ }));
+    expect(screen.getByText('saved value (not in the list)')).toBeInTheDocument();
+  });
+});

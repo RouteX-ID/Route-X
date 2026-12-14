@@ -8,8 +8,8 @@
  */
 
 import { t } from '../lib/bahasa/inti';
-import type { KunciBahasa } from '../lib/bahasa/kamus-id';
-import type { NilaiInterpolasi } from '../lib/bahasa/inti';
+import { kamusId } from '../lib/bahasa/kamus-id';
+import { ApiError } from '../api/client';
 
 interface ErrorWithResponse {
   response?: {
@@ -132,11 +132,12 @@ export function getErrorMessage(
   // Galat buatan frontend (api/client) dirender ulang dari kunci
   // kamusnya dalam bahasa aktif saat tampil; pesan backend mentah
   // tetap apa adanya.
-  const berkunci = err as
-    | { kunciPesan?: KunciBahasa; nilaiPesan?: NilaiInterpolasi }
-    | null;
-  if (berkunci && typeof berkunci === 'object' && berkunci.kunciPesan) {
-    return t(berkunci.kunciPesan, berkunci.nilaiPesan);
+  if (
+    err instanceof ApiError &&
+    err.kunciPesan &&
+    Object.prototype.hasOwnProperty.call(kamusId, err.kunciPesan)
+  ) {
+    return t(err.kunciPesan, err.nilaiPesan);
   }
   if (err === null || err === undefined) {
     return fallback;

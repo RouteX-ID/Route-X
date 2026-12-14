@@ -388,3 +388,52 @@ describe('EditRuleDrawer — galat inline terhubung field (B-926)', () => {
     expect(document.getElementById(terhubung as string)?.textContent).toMatch(/model/i);
   });
 });
+
+// Blacksmith #168 ronde 2 temuan 1: deskripsi otomatis tidak boleh
+// menunjukkan target lama sesudah model/penyedia diganti; aturan
+// dua penyedia dikenali drawer sama seperti kartu.
+describe('EditRuleDrawer — deskripsi otomatis mengikuti target baru (PR-I4)', () => {
+  beforeEach(() => {
+    payloadStore.update = null;
+  });
+
+  it('ganti penyedia tanpa menyunting deskripsi → deskripsi dibangun ulang', async () => {
+    const model: Model = {
+      ...MODEL,
+      providers: [
+        ...(MODEL.providers ?? []),
+        {
+          provider_id: 'prov-b',
+          provider_name: 'Provider B',
+          display_name: 'Provider B',
+          upstream_model_name: 'gpt-uji-b',
+        },
+      ],
+    };
+    const rule: RoutingRule = {
+      ...RULE,
+      description: '[model_only] Terusan 1:1 langsung ke model gpt-uji via provider-a',
+    };
+    render(
+      <EditRuleDrawer
+        isOpen={true}
+        onClose={vi.fn()}
+        rule={rule}
+        models={[model]}
+        providers={PROVIDERS}
+        onSuccess={vi.fn()}
+      />,
+    );
+    await screen.findByDisplayValue('aturan-multi');
+    fireEvent.click(screen.getByRole('button', { name: /target penyedia/i }));
+    fireEvent.click(await screen.findByRole('option', { name: /Provider B/ }));
+    fireEvent.click(screen.getByRole('button', { name: /simpan perubahan/i }));
+    await waitFor(() => {
+      expect(payloadStore.update).not.toBeNull();
+    });
+    expect(payloadStore.update).toMatchObject({
+      description: '[model_only] Terusan 1:1 langsung ke model gpt-uji via provider-b',
+      provider_ids: ['prov-b'],
+    });
+  });
+});
