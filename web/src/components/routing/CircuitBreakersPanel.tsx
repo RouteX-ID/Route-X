@@ -14,6 +14,7 @@ import {
   AlertTriangle,
   Radio,
 } from 'lucide-react';
+import { localeAktif } from '../../lib/bahasa/inti';
 
 export interface CircuitBreakersPanelProps {
   breakers: CircuitBreakerStatus[];
@@ -442,7 +443,7 @@ export const CircuitBreakersPanel: React.FC<CircuitBreakersPanelProps> = ({
                             Jadwal Uji Probe:
                           </span>
                           <span className="text-amber-300 font-semibold">
-                            {new Date(b.next_probe_at).toLocaleTimeString('id-ID', {
+                            {new Date(b.next_probe_at).toLocaleTimeString(localeAktif(), {
                               hour: '2-digit',
                               minute: '2-digit',
                               second: '2-digit',

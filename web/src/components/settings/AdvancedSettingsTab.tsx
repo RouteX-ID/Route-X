@@ -15,6 +15,7 @@ import { GalatField } from '../common/GalatField';
 import type { AdvancedSettingsTabProps } from './types';
 import { isReservedSetting, labelSettingDikenal, tabTujuanSetting } from './utils';
 import { keadaanMuat } from '../../lib/keadaanMuat';
+import { localeAktif } from '../../lib/bahasa/inti';
 
 export const AdvancedSettingsTab: React.FC<AdvancedSettingsTabProps> = ({
   settings,
@@ -110,7 +111,7 @@ export const AdvancedSettingsTab: React.FC<AdvancedSettingsTabProps> = ({
             dimuatPada != null
               ? `Data di bawah adalah data terakhir yang berhasil dimuat pada ${new Date(
                   dimuatPada,
-                ).toLocaleString('id-ID', {
+                ).toLocaleString(localeAktif(), {
                   dateStyle: 'medium',
                   timeStyle: 'medium',
                 })}, bukan keadaan terukur saat ini.`

@@ -244,7 +244,7 @@ describe('R-05 — elipsis satu karakter "…" di semua teks dinamis', () => {
       ['Menyimpan...', 'Memuat riwayat pengiriman...', 'Memuat detail...'],
       ['Menyimpan…', 'Memuat riwayat pengiriman…', 'Muat Lebih Banyak…'],
     ],
-    ['components/layout/Header.tsx', ['Cari cepat...'], ['Cari cepat…']],
+    ['lib/bahasa/kamus-id.ts', ['Cari cepat...'], ['Cari cepat…']],
     [
       'components/apikeys/APIKeyScopeDrawer.tsx',
       ['Cari model atau penyedia AI...', 'Memuat daftar model...'],
@@ -277,9 +277,9 @@ describe('R-05 — elipsis satu karakter "…" di semua teks dinamis', () => {
       ['Ketik untuk memfilter…'],
     ],
     [
-      'components/layout/CommandPalette.tsx',
+      'lib/bahasa/kamus-id.ts',
       ["'Cache')..."],
-      ["'Cache')…"],
+      ["Cache')…"],
     ],
     [
       'pages/Client.tsx',

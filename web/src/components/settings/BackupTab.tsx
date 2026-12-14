@@ -13,6 +13,7 @@ import {
 import type { BackupTabProps } from './types';
 import { keadaanMuat } from '../../lib/keadaanMuat';
 import { formatByte } from '../../lib/formatToken';
+import { localeAktif } from '../../lib/bahasa/inti';
 
 export const BackupTab: React.FC<BackupTabProps> = ({
   backupStatus,
@@ -188,7 +189,7 @@ export const BackupTab: React.FC<BackupTabProps> = ({
               desktop yang sempit; teks status kini membungkus. */}
           <span className="text-[11px] text-text-muted font-mono mt-0.5 block">
             {backupStatus?.last_server_backup
-              ? new Date(backupStatus.last_server_backup.created_at).toLocaleString('id-ID')
+              ? new Date(backupStatus.last_server_backup.created_at).toLocaleString(localeAktif())
               : backupStatus
                 ? 'Sistem siap dicadangkan'
                 : isBackupLoading

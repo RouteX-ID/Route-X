@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import { Tooltip } from '../common/Tooltip';
 import { useGatewayStatus } from '../../lib/useGatewayStatus';
 import { labelPeran } from '../../lib/labelStatus';
+import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 
 export interface HeaderProps {
   title: string;
@@ -24,6 +25,7 @@ export const Header: React.FC<HeaderProps> = ({
 }) => {
   const { principal } = useAuth();
   const statusGateway = useGatewayStatus();
+  const { t } = useBahasa();
 
   return (
     <header className="sticky top-0 z-30 h-14 border-b border-border bg-bg-base px-4 sm:px-6 flex items-center justify-between gap-2 sm:gap-3 transition-colors">
@@ -35,12 +37,12 @@ export const Header: React.FC<HeaderProps> = ({
           aria-expanded={mobileMenuOpen}
           aria-controls="drawer-navigasi-mobile"
           className="md:hidden min-w-[44px] min-h-[44px] flex items-center justify-center p-1.5 text-text-secondary hover:text-white rounded-full bg-bg-surface-1 border border-border hover:bg-bg-surface-2 shrink-0 cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
-          aria-label="Buka menu navigasi"
+          aria-label={t('navigasi.bukaMenu')}
         >
           <Menu className="w-4 h-4" aria-hidden="true" />
         </button>
 
-        <nav aria-label="Jalur navigasi" className="min-w-0 flex items-center gap-2 text-xs">
+        <nav aria-label={t('navigasi.jalur')} className="min-w-0 flex items-center gap-2 text-xs">
           {/* B-839: brand TIDAK boleh membelah kata. Tanda hubung pada
               "Route-X" adalah peluang patah baris lunak CSS, sehingga
               tanpa nowrap span flex ini menyusut sampai lebar "Route-"
@@ -86,7 +88,7 @@ export const Header: React.FC<HeaderProps> = ({
             membaca status (B-1540). */}
         <div
           role="status"
-          aria-label="Status Telemetri Gateway"
+          aria-label={t('umum.statusTelemetri')}
           className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-bg-surface-1 border border-border text-xs font-mono"
         >
           <span
@@ -109,12 +111,12 @@ export const Header: React.FC<HeaderProps> = ({
             }`}
           >
             {statusGateway === 'online'
-              ? 'Gateway Aktif'
+              ? t('umum.gatewayAktif')
               : statusGateway === 'offline'
-                ? 'Gateway Tidak Tersedia'
+                ? t('umum.gatewayTidakTersedia')
                 : statusGateway === 'terbatas'
-                  ? 'Akses Ditolak'
-                  : 'Memeriksa Gateway…'}
+                  ? t('umum.aksesDitolak')
+                  : t('umum.memeriksaGateway')}
           </span>
           <span
             className={`sm:hidden font-medium ${
@@ -126,11 +128,11 @@ export const Header: React.FC<HeaderProps> = ({
             }`}
           >
             {statusGateway === 'online'
-              ? 'Aktif'
+              ? t('umum.aktif')
               : statusGateway === 'offline'
-                ? 'Terputus'
+                ? t('umum.terputus')
                 : statusGateway === 'terbatas'
-                  ? 'Terbatas'
+                  ? t('umum.terbatas')
                   : '…'}
           </span>
         </div>
@@ -147,12 +149,12 @@ export const Header: React.FC<HeaderProps> = ({
                 (hanya tampil di ponsel) — hideOnMobile mengikuti
                 keluarga B-874 agar gelembung hover (yang menjanjikan
                 ⌘K) tidak tampil di konteks sentuh tanpa papan ketik. */}
-            <Tooltip content="Cari Cepat (⌘K)" position="bottom" hideOnMobile>
+            <Tooltip content={t('umum.cariCepat')} position="bottom" hideOnMobile>
               <button
                 type="button"
                 onClick={onOpenCommandPalette}
                 className="sm:hidden min-w-[44px] min-h-[44px] flex items-center justify-center p-2 rounded-full bg-bg-surface-1 hover:bg-bg-surface-2 border border-border text-text-secondary hover:text-white transition-colors cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
-                aria-label="Buka Palet Perintah Cepat"
+                aria-label={t('umum.bukaPalet')}
               >
                 <Search className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
@@ -161,13 +163,13 @@ export const Header: React.FC<HeaderProps> = ({
               type="button"
               onClick={onOpenCommandPalette}
               className="hidden sm:inline-flex items-center gap-2 h-9 w-32 lg:w-[280px] max-w-full px-3 rounded-[9px] bg-bg-surface hover:bg-bg-surface-2 border border-border hover:border-border-hover text-xs text-text-secondary hover:text-white transition-colors group cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
-              aria-label="Buka Palet Perintah Cepat (Ctrl+K atau ⌘K)"
+              aria-label={t('umum.bukaPaletPintasan')}
             >
               <Search
                 className="w-3.5 h-3.5 text-text-muted group-hover:text-white transition-colors"
                 aria-hidden="true"
               />
-              <span className="text-text-secondary group-hover:text-white text-xs truncate">Cari cepat…</span>
+              <span className="text-text-secondary group-hover:text-white text-xs truncate">{t('umum.cariCepatPlaceholder')}</span>
               <kbd
                 className="ml-auto hidden lg:inline-block text-[11px] font-mono px-1.5 py-0.5 rounded-full bg-bg-surface-2 text-text-secondary border border-border group-hover:text-white transition-colors"
                 aria-hidden="true"
@@ -184,10 +186,10 @@ export const Header: React.FC<HeaderProps> = ({
           target="_blank"
           rel="noopener noreferrer"
           className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1 min-h-[28px] rounded-md bg-bg-surface-1 hover:bg-bg-surface-2 border border-border hover:border-border-hover text-xs font-mono text-text-secondary hover:text-white transition-colors"
-          aria-label="Dokumentasi API Gateway (buka tab baru)"
+          aria-label={t('umum.dokumentasiApiAria')}
         >
           <BookOpen className="w-3.5 h-3.5 text-text-secondary" aria-hidden="true" />
-          <span>Dokumentasi API</span>
+          <span>{t('umum.dokumentasiApi')}</span>
         </a>
 
         {/* Principal Role Badge — Clean Zinc Pill */}

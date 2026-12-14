@@ -10,6 +10,8 @@ Pekerjaan sejak v1.8.0 (11 Nov 2026) sampai 11 Des 2026: label Codex dicabut ses
 
 ### Added
 
+- **Bahasa Inggris antarmuka, tahap fondasi (PR-I1)**: modul i18n custom ringan bertipe (`web/src/lib/bahasa/`, kamus id sumber kebenaran + en berparitas compiler), saklar bahasa tab kelima Pengaturan (berlaku seketika, tersimpan di peramban, bawaan Indonesia), formatter tanggal/angka mengikuti bahasa (en-GB 24 jam), dan migrasi kerangka (sidebar, header, navigasi ponsel, palet perintah, halaman masuk, judul rute). Isi halaman lain menyusul bertahap; yang belum diterjemahkan tetap Indonesia.
+
 - **Reset Data (B-1676)**: operator kini dapat mereset data dari dashboard/API admin, dengan cadangan pra-reset yang dibuat sebelum penghapusan; permukaan API-nya terdaftar di OpenAPI dan tab Cadangan di Pengaturan menyediakan antarmukanya.
 - **Preset Tujuan Webhook (Discord, Telegram, Slack, Umum)**: tujuan webhook kini menyatakan jenisnya secara eksplisit lewat kolom `kind` + `config` (migrasi `0032`), menggantikan tebakan substring URL di dispatcher — payload dibungkus sesuai format tujuan, Telegram mempunyai tempat menyimpan `chat_id`, dan Slack kini ditangani. Baris lama diklasifikasikan dari pola URL-nya sehingga tujuannya tidak berubah; rahasia HMAC tetap wajib dan untuk preset dibangkitkan server.
 - **Fallback limiter in-memory saat Redis gagal (B-1831)**: pembatas laju tidak lagi lumpuh ketika Redis tidak terjangkau — gateway beralih ke limiter dalam memori proses sampai Redis pulih.

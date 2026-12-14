@@ -46,15 +46,15 @@ describe('B-1164: nama komponen layout diterjemahkan', () => {
     const app = baca('App.tsx');
     expect(app).not.toContain('title="Navigasi Sidebar"');
     expect(app).not.toContain('title="Header Panel"');
-    expect(app).toContain('title="Navigasi Bilah Sisi"');
-    expect(app).toContain('title="Panel Tajuk"');
+    expect(app).toContain("title={t('umum.batasNavigasi')}");
+    expect(app).toContain("title={t('umum.batasPanelTajuk')}");
     const sidebar = baca('components/layout/Sidebar.tsx');
     expect(sidebar).not.toContain('aria-label="Sidebar Navigasi"');
     expect(sidebar).not.toContain("'Perluas Sidebar'");
     expect(sidebar).not.toContain("'Ciutkan Sidebar'");
-    expect(sidebar).toContain('aria-label="Bilah Sisi Navigasi"');
-    expect(sidebar).toContain("'Perluas Bilah Sisi'");
-    expect(sidebar).toContain("'Ciutkan Bilah Sisi'");
+    expect(sidebar).toContain("aria-label={t('navigasi.bilahSisi')}");
+    expect(sidebar).toContain("t('navigasi.perluas')");
+    expect(sidebar).toContain("t('navigasi.ciutkan')");
   });
 });
 

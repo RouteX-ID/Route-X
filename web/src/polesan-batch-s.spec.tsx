@@ -265,7 +265,7 @@ describe('S-04 — toast sukses satu struktur berjudul', () => {
       ['pages/Client.tsx', "'Cakupan Kunci Diperbarui'"],
       ['pages/Settings.tsx', "'Basis Data Dipulihkan'"],
       ['components/apikeys/APIKeyCard.tsx', "'Disalin'"],
-      ['pages/Login.tsx', "'Disalin'"],
+      ['pages/Login.tsx', "t('palet.disalin')"],
     ];
     for (const [berkas, judul] of pasangan) {
       expect(bacaSumber(berkas), `${berkas} memuat ${judul}`).toContain(judul);

@@ -10,6 +10,7 @@ import { Drawer } from '../common/Drawer';
 import { Button } from '../common/Button';
 import { GalatField } from '../common/GalatField';
 import { QueryError } from '../common/QueryError';
+import { localeAktif } from '../../lib/bahasa/inti';
 
 // hargaEfektifSekarang memilih baris harga yang sedang menagih dari riwayat
 // yang dikembalikan GET .../pricing/history, memakai predikat yang sama
@@ -37,7 +38,7 @@ export function hargaEfektifSekarang(items: Price[], sekarang: Date = new Date()
 function formatTanggal(iso?: string | null): string {
   if (!iso) return '—';
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? iso : d.toLocaleString('id-ID');
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleString(localeAktif());
 }
 
 // FE-19 (PR-F6): placeholder menganjurkan koma desimal id-ID

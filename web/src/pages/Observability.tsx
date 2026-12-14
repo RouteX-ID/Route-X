@@ -30,6 +30,7 @@ import {
 import { formatUSD } from '../utils/money';
 import { formatToken, formatAngka, formatPersen, formatDesimal } from '../lib/formatToken';
 import { bucketSecondsFromSeries } from '../utils/series';
+import { localeAktif } from '../lib/bahasa/inti';
 
 // W4-B09: animasi bagan Recharts berjalan lewat JavaScript, bukan
 // CSS — blok prefers-reduced-motion di index.css tidak
@@ -513,7 +514,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
       {(loadError || partialError) && dataTerakhirPada !== null && dataTampilAda && (
         <p role="status" className="text-xs text-text-muted">
           Menampilkan data terakhir yang diterima{' '}
-          {new Date(dataTerakhirPada).toLocaleString('id-ID', {
+          {new Date(dataTerakhirPada).toLocaleString(localeAktif(), {
             dateStyle: 'medium',
             timeStyle: 'medium',
           })}

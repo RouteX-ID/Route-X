@@ -211,7 +211,7 @@ describe('B-1193: kata "clipboard" dibuang dari 18 situs salin (K-03)', () => {
   it('CommandPalette: toast base URL tanpa "clipboard"', () => {
     const src = baca('components/layout/CommandPalette.tsx');
     expect(src).not.toContain('Base URL API berhasil disalin ke clipboard: ');
-    expect(src).toContain('Base URL API berhasil disalin: ');
+    expect(src).toContain("t('palet.baseUrlDisalin'");
   });
 
   it('RequestInspectorModal: toast cURL tanpa "clipboard"', () => {
@@ -230,8 +230,8 @@ describe('B-1193: kata "clipboard" dibuang dari 18 situs salin (K-03)', () => {
     const src = baca('pages/Login.tsx');
     expect(src).not.toContain('Email admin disalin ke clipboard.');
     expect(src).not.toContain('Gagal menyalin ke clipboard: ');
-    expect(src).toContain('Email admin disalin.');
-    expect(src).toContain('Gagal menyalin: ');
+    expect(src).toContain("t('login.emailDisalin')");
+    expect(src).toContain("t('login.gagalMenyalin'");
   });
 
   it('Providers: toast galat + pesan salin base URL tanpa "clipboard"', () => {

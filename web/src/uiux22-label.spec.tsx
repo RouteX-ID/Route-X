@@ -89,19 +89,19 @@ describe('B-1105: nama halaman "Dashboard" menjadi "Dasbor" app-wide', () => {
   it('sumber: judulUntukPath (kanonis <h1> + document.title) memakai "Dasbor"', () => {
     const src = baca('App.tsx');
     expect(src).not.toContain("return 'Dashboard';");
-    expect(src).toContain("return 'Dasbor';");
+    expect(src).toContain("return terjemah('navigasi.dasbor');");
   });
 
   it('sumber: nav desktop + nav ponsel + palet memakai "Dasbor"', () => {
     expect(baca('components/layout/Sidebar.tsx')).toContain(
-      "{ name: 'Dasbor', path: '/', icon: LayoutDashboard },",
+      "{ name: t('navigasi.dasbor'), path: '/', icon: LayoutDashboard },",
     );
     expect(baca('components/layout/Sidebar.tsx')).not.toContain("{ name: 'Dashboard'");
     expect(baca('components/layout/MobileNav.tsx')).toContain(
-      "{ name: 'Dasbor', path: '/', icon: LayoutDashboard },",
+      "{ name: 'navigasi.dasbor', path: '/', icon: LayoutDashboard },",
     );
     expect(baca('components/layout/MobileNav.tsx')).not.toContain("{ name: 'Dashboard'");
-    expect(baca('components/layout/CommandPalette.tsx')).toContain("title: 'Dasbor',");
+    expect(baca('components/layout/CommandPalette.tsx')).toContain("title: t('navigasi.dasbor'),");
     expect(baca('components/layout/CommandPalette.tsx')).not.toContain("title: 'Dashboard',");
   });
 
@@ -285,9 +285,9 @@ describe('B-1126: judul halaman "Webhooks" menjadi "Webhook"', () => {
   it('sumber: judulUntukPath + nav memakai "Webhook"', () => {
     const app = baca('App.tsx');
     expect(app).not.toContain("return 'Webhooks';");
-    expect(app).toContain("return 'Webhook';");
+    expect(app).toContain("return terjemah('navigasi.webhook');");
     const sidebar = baca('components/layout/Sidebar.tsx');
-    expect(sidebar).toContain("{ name: 'Webhook', path: '/system/webhooks', icon: Webhook },");
+    expect(sidebar).toContain("{ name: t('navigasi.webhook'), path: '/system/webhooks', icon: Webhook },");
     expect(sidebar).not.toContain("{ name: 'Webhooks'");
   });
 });
@@ -348,7 +348,7 @@ describe('B-1134: aria-label "Breadcrumb" menjadi "Jalur navigasi"', () => {
   it('sumber: landmark remah roti berlabel Indonesia', () => {
     const src = baca('components/layout/Header.tsx');
     expect(src).not.toContain('aria-label="Breadcrumb"');
-    expect(src).toContain('aria-label="Jalur navigasi"');
+    expect(src).toContain("aria-label={t('navigasi.jalur')}");
   });
 });
 
@@ -356,7 +356,7 @@ describe('B-1135: judul widget error "Command Palette" menjadi "Palet Perintah C
   it('sumber: WidgetErrorBoundary palet berjudul Indonesia', () => {
     const src = baca('App.tsx');
     expect(src).not.toContain('<WidgetErrorBoundary title="Command Palette">');
-    expect(src).toContain('<WidgetErrorBoundary title="Palet Perintah Cepat">');
+    expect(src).toContain("<WidgetErrorBoundary title={t('palet.judul')}>");
   });
 });
 

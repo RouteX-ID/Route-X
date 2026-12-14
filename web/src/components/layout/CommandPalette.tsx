@@ -27,6 +27,7 @@ import { useToast } from '../../context/ToastContext';
 import { copyTextToClipboard } from '../../utils/clipboard';
 import { muatJumlahToolCli } from '../../lib/cliCount';
 import { buatPenandaOverlay } from '../../lib/tumpukanOverlay';
+import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 
 declare global {
   interface Window {
@@ -64,7 +65,7 @@ interface PaletteItem {
   id: string;
   title: string;
   subtitle?: string;
-  category: 'Navigasi' | 'Aksi Cepat' | 'Perkakas CLI';
+  category: string;
   icon: React.ComponentType<{ className?: string }>;
   action: () => void;
   badge?: string;
@@ -77,6 +78,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   onSelectCLI,
 }) => {
   const { toast } = useToast();
+  const { t, tJamak } = useBahasa();
   const [query, setQuery] = useState('');
   // Badge jumlah tool pada perintah CLI dihitung dari registri backend
   // (cache bersama lib/cliCount) — bukan konstanta.
@@ -144,9 +146,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     // Navigasi
     {
       id: 'nav-dashboard',
-      title: 'Dasbor',
-      subtitle: 'Ringkasan performa sistem, volume token, dan latensi model',
-      category: 'Navigasi',
+      title: t('navigasi.dasbor'),
+      subtitle: t('palet.subDasbor'),
+      category: t('palet.kategoriNavigasi'),
       icon: LayoutDashboard,
       action: () => {
         onNavigate('/');
@@ -155,9 +157,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     },
     {
       id: 'nav-requests',
-      title: 'Permintaan',
-      subtitle: 'Penelusuran log audit permintaan, payload prompt, dan failover',
-      category: 'Navigasi',
+      title: t('navigasi.permintaan'),
+      subtitle: t('palet.subPermintaan'),
+      category: t('palet.kategoriNavigasi'),
       icon: Terminal,
       action: () => {
         onNavigate('/requests');
@@ -166,9 +168,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     },
     {
       id: 'nav-cli',
-      title: 'Integrasi CLI',
-      subtitle: 'Konfigurasi Claude, OpenCode, dan perkakas AI terminal lainnya',
-      category: 'Navigasi',
+      title: t('navigasi.integrasiCli'),
+      subtitle: t('palet.subCli'),
+      category: t('palet.kategoriNavigasi'),
       icon: Code2,
       badge: jumlahToolCli !== null ? `${jumlahToolCli} Alat` : undefined,
       action: () => {
@@ -178,9 +180,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     },
     {
       id: 'nav-routing',
-      title: 'Perutean & Failover',
-      subtitle: 'Pengaturan Model Saja, Perutean Cerdas, dan Combo Tingkat 1/Tingkat 2',
-      category: 'Navigasi',
+      title: t('navigasi.perutean'),
+      subtitle: t('palet.subPerutean'),
+      category: t('palet.kategoriNavigasi'),
       icon: GitFork,
       action: () => {
         onNavigate('/gateway/routing');
@@ -189,9 +191,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     },
     {
       id: 'nav-providers',
-      title: 'Penyedia',
-      subtitle: 'Koneksi ke OpenAI, Anthropic, Google, Ollama, dan penyedia AI',
-      category: 'Navigasi',
+      title: t('navigasi.penyedia'),
+      subtitle: t('palet.subPenyedia'),
+      category: t('palet.kategoriNavigasi'),
       icon: Server,
       action: () => {
         onNavigate('/upstreams/providers');
@@ -204,9 +206,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       // (rute /client sebelumnya tidak terdaftar di palet perintah —
       // halaman hanya bisa dicapai lewat bilah sisi).
       id: 'nav-client',
-      title: 'Client',
-      subtitle: 'Kunci API, perangkat terhubung, & paket penyiapan',
-      category: 'Navigasi',
+      title: t('navigasi.client'),
+      subtitle: t('palet.subClient'),
+      category: t('palet.kategoriNavigasi'),
       icon: Laptop,
       action: () => {
         onNavigate('/client');
@@ -215,9 +217,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     },
     {
       id: 'nav-observability',
-      title: 'Observabilitas',
-      subtitle: 'Deret waktu latensi, laju permintaan, dan telemetri sistem Prometheus',
-      category: 'Navigasi',
+      title: t('navigasi.observabilitas'),
+      subtitle: t('palet.subObservabilitas'),
+      category: t('palet.kategoriNavigasi'),
       icon: Activity,
       action: () => {
         onNavigate('/observability');
@@ -226,9 +228,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     },
     {
       id: 'nav-budgets',
-      title: 'Anggaran & Batas Laju',
-      subtitle: 'Alokasi plafon keuangan moneter dan pembatasan RPM/TPM',
-      category: 'Navigasi',
+      title: t('navigasi.anggaran'),
+      subtitle: t('palet.subAnggaran'),
+      category: t('palet.kategoriNavigasi'),
       icon: Coins,
       action: () => {
         onNavigate('/gateway/budgets');
@@ -237,9 +239,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     },
     {
       id: 'nav-settings',
-      title: 'Pengaturan',
-      subtitle: 'Konfigurasi nama domain publik, SSL otomatis Caddy, dan setelan runtime',
-      category: 'Navigasi',
+      title: t('navigasi.pengaturan'),
+      subtitle: t('palet.subPengaturan'),
+      category: t('palet.kategoriNavigasi'),
       icon: Sliders,
       action: () => {
         onNavigate('/system/settings');
@@ -248,9 +250,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     },
     {
       id: 'nav-audit-logs',
-      title: 'Log Audit',
-      subtitle: 'Jejak aksi administratif: siapa melakukan apa dan kapan',
-      category: 'Navigasi',
+      title: t('navigasi.logAudit'),
+      subtitle: t('palet.subLogAudit'),
+      category: t('palet.kategoriNavigasi'),
       icon: ScrollText,
       action: () => {
         onNavigate('/system/audit-logs');
@@ -259,9 +261,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     },
     {
       id: 'nav-diagnostics',
-      title: 'Kesehatan Sistem (Observabilitas)',
-      subtitle: 'Daftar periksa uji langsung gateway dan supervisor pekerja latar',
-      category: 'Navigasi',
+      title: t('palet.kesehatanSistem'),
+      subtitle: t('palet.subKesehatan'),
+      category: t('palet.kategoriNavigasi'),
       icon: HeartPulse,
       action: () => {
         onNavigate('/observability');
@@ -271,9 +273,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
     {
       id: 'nav-egress',
-      title: 'Pool Egress',
-      subtitle: 'Proksi keluar untuk menyembunyikan IP gateway',
-      category: 'Navigasi',
+      title: t('navigasi.poolEgress'),
+      subtitle: t('palet.subPoolEgress'),
+      category: t('palet.kategoriNavigasi'),
       icon: Network,
       action: () => {
         onNavigate('/upstreams/egress');
@@ -282,9 +284,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     },
     {
       id: 'nav-users',
-      title: 'Pengguna',
-      subtitle: 'Akun administrator dan pencabutan sesi',
-      category: 'Navigasi',
+      title: t('navigasi.pengguna'),
+      subtitle: t('palet.subPengguna'),
+      category: t('palet.kategoriNavigasi'),
       icon: Users,
       action: () => {
         onNavigate('/access/users');
@@ -293,9 +295,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     },
     {
       id: 'nav-webhooks',
-      title: 'Webhook',
-      subtitle: 'Notifikasi peristiwa gateway ke tujuan eksternal',
-      category: 'Navigasi',
+      title: t('navigasi.webhook'),
+      subtitle: t('palet.subWebhook'),
+      category: t('palet.kategoriNavigasi'),
       icon: Webhook,
       action: () => {
         onNavigate('/system/webhooks');
@@ -306,27 +308,27 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     // Aksi Cepat
     {
       id: 'act-copy-url',
-      title: 'Salin Base URL API Gateway',
-      subtitle: 'Salin endpoint /v1 untuk ditempel ke SDK atau konfigurasi alat',
-      category: 'Aksi Cepat',
+      title: t('palet.salinBaseUrl'),
+      subtitle: t('palet.subSalinBaseUrl'),
+      category: t('palet.kategoriAksi'),
       icon: Copy,
       action: async () => {
         const gwURL = `${window.location.protocol}//${window.location.host}/v1`;
         try {
           await copyTextToClipboard(gwURL);
-          toast.success(`Base URL API berhasil disalin: ${gwURL}`, 'Disalin');
+          toast.success(t('palet.baseUrlDisalin', { url: gwURL }), t('palet.disalin'));
           onClose();
         } catch (err: unknown) {
           const msg = err instanceof Error ? err.message : String(err);
-          toast.error(`Gagal menyalin Base URL: ${msg}`);
+          toast.error(t('palet.gagalSalinBaseUrl', { pesan: msg }));
         }
       },
     },
     {
       id: 'act-domain-https',
-      title: 'Atur Domain Kustom & HTTPS',
-      subtitle: 'Buka formulir pengaturan nama domain untuk Cloudflare / Let’s Encrypt',
-      category: 'Aksi Cepat',
+      title: t('palet.aturDomain'),
+      subtitle: t('palet.subAturDomain'),
+      category: t('palet.kategoriAksi'),
       icon: Globe,
       action: () => {
         onNavigate('/system/settings');
@@ -343,24 +345,24 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     // lewat onSelectCLI (App meneruskannya lewat sessionStorage
     // yang dikonsumsi CLIIntegrations saat termuat).
     ...[
-      ['claude', 'Claude Code', 'Asisten koding terminal Anthropic'],
-      ['opencode', 'OpenCode', 'Agen koding terminal sumber terbuka'],
-      ['copilot', 'GitHub Copilot CLI', 'Asisten CLI GitHub Copilot'],
-      ['goose', 'Goose', 'Agen koding lokal Block'],
-      ['aider', 'Aider', 'Pair-programming AI di terminal untuk alur git'],
-      ['qwen', 'Qwen Code', 'CLI koding Qwen (fork Gemini CLI)'],
-      ['crush', 'Crush', 'Agen koding terminal Charm'],
-      ['hermes', 'Hermes Agent', 'Agen Hermes (penyedia kustom)'],
-      ['grok-build', 'Grok Build', 'CLI koding xAI Grok Build'],
-      ['cline', 'Cline CLI', 'Agen koding otonom Cline'],
-      ['codex', 'Codex CLI', 'CLI koding OpenAI (Responses API)'],
+      ['claude', 'Claude Code', t('palet.cliClaude')],
+      ['opencode', 'OpenCode', t('palet.cliOpencode')],
+      ['copilot', 'GitHub Copilot CLI', t('palet.cliCopilot')],
+      ['goose', 'Goose', t('palet.cliGoose')],
+      ['aider', 'Aider', t('palet.cliAider')],
+      ['qwen', 'Qwen Code', t('palet.cliQwen')],
+      ['crush', 'Crush', t('palet.cliCrush')],
+      ['hermes', 'Hermes Agent', t('palet.cliHermes')],
+      ['grok-build', 'Grok Build', t('palet.cliGrok')],
+      ['cline', 'Cline CLI', t('palet.cliCline')],
+      ['codex', 'Codex CLI', t('palet.cliCodex')],
     ].map(([toolId, nama, deskripsi]) => ({
       id: `cli-${toolId}`,
-      title: `Konfigurasi: ${nama}`,
+      title: t('palet.konfigurasi', { nama }),
       subtitle: deskripsi,
-      category: 'Perkakas CLI' as const,
+      category: t('palet.kategoriCli'),
       icon: Code2,
-      badge: 'Agen CLI',
+      badge: t('palet.badgeAgenCli'),
       action: () => {
         onNavigate('/cli-integrations');
         onSelectCLI?.(toolId);
@@ -445,7 +447,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Palet Perintah Cepat"
+          aria-label={t('palet.judul')}
           className="relative w-full max-w-[640px] bg-bg-drawer border border-border rounded-[20px] shadow-2xl shadow-black/60 overflow-hidden z-10 animate-fade-in flex flex-col max-h-[calc(100dvh-5rem)] sm:max-h-[calc(100dvh-7rem)]"
         >
           {/* Search Bar */}
@@ -468,8 +470,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                   ? `command-palette-opt-${selectedIndex}`
                   : undefined
               }
-              aria-label="Palet Perintah Cepat"
-              placeholder="Cari perintah, navigasi rute, atau panduan CLI (mis. 'Claude', 'Cache')…"
+              aria-label={t('palet.judul')}
+              placeholder={t('palet.placeholder')}
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value);
@@ -486,7 +488,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
             <button
               type="button"
               onClick={onClose}
-              aria-label="Tutup palet perintah"
+              aria-label={t('palet.tutup')}
               className="shrink-0 -mr-2 min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-text-muted hover:text-white hover:bg-bg-surface-2/80 border border-transparent hover:border-border transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
               <X className="w-4 h-4" aria-hidden="true" />
@@ -501,8 +503,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
               hanya terbaca pembaca layar (sr-only), rupa tak berubah. */}
           <span role="status" aria-live="polite" className="sr-only">
             {filteredItems.length === 0
-              ? `Tidak ada hasil yang cocok dengan "${query}".`
-              : `${filteredItems.length} hasil ditemukan.`}
+              ? t('palet.tidakAdaHasil', { query })
+              : tJamak('umum.hasilSatu', 'umum.hasilLain', filteredItems.length)}
           </span>
 
           {/* Results List */}
@@ -515,7 +517,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
             {filteredItems.length === 0 ? (
               <div className="py-12 text-center text-xs text-text-muted space-y-2">
                 <Sparkles className="w-5 h-5 mx-auto text-text-muted" aria-hidden="true" />
-                <p>Tidak ada perintah atau perkakas yang cocok dengan "{query}".</p>
+                <p>{t('palet.tidakAdaPerintah', { query })}</p>
               </div>
             ) : (
               (() => {
@@ -610,12 +612,12 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
               <span className="flex items-center gap-1">
                 <kbd className="px-1 py-0.5 bg-bg-surface-1 border border-border/80 rounded text-[11px]" aria-hidden="true">↑</kbd>
                 <kbd className="px-1 py-0.5 bg-bg-surface-1 border border-border/80 rounded text-[11px]" aria-hidden="true">↓</kbd>
-                <span>Pilih</span>
+                <span>{t('palet.pilih')}</span>
               </span>
               <span className="text-border" aria-hidden="true">•</span>
               <span className="flex items-center gap-1">
                 <kbd className="px-1.5 py-0.5 bg-bg-surface-1 border border-border/80 rounded text-[11px]" aria-hidden="true">↵</kbd>
-                <span>Jalankan</span>
+                <span>{t('palet.jalankan')}</span>
               </span>
               {/* B-1522: petunjuk "ESC Tutup" DIBUANG bersama hilangnya
                   fitur Escape; petunjuk panah/Enter tetap. */}

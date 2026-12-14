@@ -1,5 +1,6 @@
 import { formatToken } from './formatToken';
 import type { APIKey } from '../types';
+import { localeAktif } from './bahasa/inti';
 
 // Status tampil kunci: status tersimpan backend adalah
 // active|disabled|revoked; "Kedaluwarsa" adalah turunan dari
@@ -29,9 +30,9 @@ export const ringkasanBatas = (k: APIKey): string[] => {
   const tpm = positif(k.rate_limit_tpm ?? k.tpm_limit);
   if (tpm) bagian.push(`TPM ${formatToken(tpm)}`);
   const harian = positif(k.daily_request_limit);
-  if (harian) bagian.push(`Permintaan harian ${harian.toLocaleString('id-ID')}`);
+  if (harian) bagian.push(`Permintaan harian ${harian.toLocaleString(localeAktif())}`);
   const bulanan = positif(k.monthly_request_limit);
-  if (bulanan) bagian.push(`Permintaan bulanan ${bulanan.toLocaleString('id-ID')}`);
+  if (bulanan) bagian.push(`Permintaan bulanan ${bulanan.toLocaleString(localeAktif())}`);
   const tokenHarian = positif(k.daily_token_limit);
   if (tokenHarian) bagian.push(`Token harian ${formatToken(tokenHarian)}`);
   const tokenBulanan = positif(k.monthly_token_limit);

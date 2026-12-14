@@ -19,10 +19,12 @@ import {
   Check,
 } from 'lucide-react';
 import { APP_VERSION } from '../lib/version';
+import { useBahasa } from '../lib/bahasa/BahasaProvider';
 
 export const Login: React.FC = () => {
   const { login, sesiBerakhir } = useAuth();
   const { toast } = useToast();
+  const { t } = useBahasa();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -66,12 +68,14 @@ export const Login: React.FC = () => {
     try {
       await copyTextToClipboard(adminEmail);
       setCopiedEmail(true);
-      toast.success('Email admin disalin.', 'Disalin');
+      toast.success(t('login.emailDisalin'), t('palet.disalin'));
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
       copyTimerRef.current = setTimeout(() => setCopiedEmail(false), 2000);
     } catch (err: unknown) {
       toast.error(
-        'Gagal menyalin: ' + (err instanceof Error ? err.message : String(err)),
+        t('login.gagalMenyalin', {
+          pesan: err instanceof Error ? err.message : String(err),
+        }),
       );
     }
   };
@@ -89,11 +93,11 @@ export const Login: React.FC = () => {
     const trimmedEmail = email.trim();
     let emailErr: string | null = null;
     if (!trimmedEmail) {
-      emailErr = 'Alamat email wajib diisi.';
+      emailErr = t('login.emailWajib');
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
-      emailErr = 'Format alamat email tidak valid.';
+      emailErr = t('login.emailTidakValid');
     }
-    const passwordErr = password ? null : 'Kata sandi wajib diisi.';
+    const passwordErr = password ? null : t('login.sandiWajib');
     setEmailError(emailErr);
     setPasswordError(passwordErr);
     if (emailErr || passwordErr) {
@@ -109,7 +113,7 @@ export const Login: React.FC = () => {
       if (err instanceof ApiError) {
         setError(err.message);
       } else {
-        setError('Gagal masuk ke sistem. Periksa kembali kredensial Anda.');
+        setError(t('login.gagalMasuk'));
       }
     } finally {
       setIsLoading(false);
@@ -139,7 +143,7 @@ export const Login: React.FC = () => {
                 </span>
               </div>
               <p className="text-xs text-text-secondary mt-0.5">
-                Gateway AI pribadi
+                {t('login.tagline')}
               </p>
             </div>
           </div>
@@ -150,15 +154,15 @@ export const Login: React.FC = () => {
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-1.5 text-accent-text font-semibold text-xs">
                   <Sparkles className="w-3.5 h-3.5 text-accent-text" aria-hidden="true" />
-                  <span>Instalasi Baru</span>
+                  <span>{t('login.instalasiBaru')}</span>
                 </div>
                 <span className="text-[11px] uppercase font-mono font-semibold px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-300 border border-amber-500/30">
-                  Setup Awal
+                  {t('login.setupAwal')}
                 </span>
               </div>
 
               <p className="text-[11px] text-text-secondary leading-relaxed">
-                Akun admin pertama memakai kredensial awal. Masuk dengan email di bawah, lalu ambil kata sandi awal dari berkas <code className="px-1 py-0.5 rounded bg-bg-base/90 text-accent-text font-mono text-[11px]">.env</code> atau perintah <code className="px-1 py-0.5 rounded bg-bg-base/90 text-accent-text font-mono text-[11px]">routex-rotate</code>.
+                {t('login.setupPenjelasanAwal')}<code className="px-1 py-0.5 rounded bg-bg-base/90 text-accent-text font-mono text-[11px]">.env</code>{t('login.setupPenjelasanTengah')}<code className="px-1 py-0.5 rounded bg-bg-base/90 text-accent-text font-mono text-[11px]">routex-rotate</code>{t('login.setupPenjelasanAkhir')}
               </p>
 
               {/* 1-Klik Salin & Isi Email Admin */}
@@ -169,7 +173,7 @@ export const Login: React.FC = () => {
                     type="button"
                     onClick={() => setupHint.default_email && handleCopyEmail(setupHint.default_email)}
                     className="text-text-primary hover:text-accent-text truncate transition-colors cursor-pointer select-all font-mono"
-                    aria-label="Isi alamat email admin"
+                    aria-label={t('login.isiEmailAdmin')}
                   >
                     {setupHint.default_email ?? '-'}
                   </button>
@@ -179,17 +183,17 @@ export const Login: React.FC = () => {
                     type="button"
                     onClick={() => handleCopyEmail(setupHint.default_email!)}
                     className="inline-flex items-center gap-1 px-2 py-1 min-h-[28px] rounded bg-bg-surface-2 hover:bg-bg-surface-3 border border-border text-[11px] text-accent-text hover:text-white transition-all active:scale-95 cursor-pointer shrink-0 ml-2"
-                    aria-label="Salin dan isi email otomatis"
+                    aria-label={t('login.salinIsiAria')}
                   >
                     {copiedEmail ? (
                       <>
                         <Check className="w-3 h-3 text-status-success" aria-hidden="true" />
-                        <span className="text-status-success">Tersalin</span>
+                        <span className="text-status-success">{t('login.tersalin')}</span>
                       </>
                     ) : (
                       <>
                         <Copy className="w-3 h-3" aria-hidden="true" />
-                        <span>Salin &amp; Isi</span>
+                        <span>{t('login.salinIsi')}</span>
                       </>
                     )}
                   </button>
@@ -198,7 +202,7 @@ export const Login: React.FC = () => {
 
               <div className="flex items-start gap-1.5 text-[11px] text-text-muted leading-tight pt-0.5">
                 <Info className="w-3 h-3 shrink-0 mt-0.5 text-accent-text" aria-hidden="true" />
-                <span>Kata sandi tidak disajikan di antarmuka ini demi keamanan instance.</span>
+                <span>{t('login.sandiTidakDisajikan')}</span>
               </div>
             </div>
           )}
@@ -214,7 +218,7 @@ export const Login: React.FC = () => {
             >
               <Info className="w-4 h-4 shrink-0 mt-0.5 text-accent-text" aria-hidden="true" />
               <span className="leading-relaxed">
-                Sesi Anda telah berakhir. Silakan masuk kembali untuk melanjutkan.
+                {t('login.sesiBerakhir')}
               </span>
             </div>
           )}
@@ -244,7 +248,7 @@ export const Login: React.FC = () => {
                 htmlFor="login-email"
                 className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5"
               >
-                Alamat Email *
+                {t('login.alamatEmail')}
               </label>
               <input
                 id="login-email"
@@ -283,7 +287,7 @@ export const Login: React.FC = () => {
                 htmlFor="login-password"
                 className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5"
               >
-                Kata Sandi *
+                {t('login.kataSandi')}
               </label>
               <div className="relative">
                 <input
@@ -315,7 +319,7 @@ export const Login: React.FC = () => {
                   onClick={() => setShowPassword(!showPassword)}
                   aria-pressed={showPassword}
                   className="absolute right-1 top-1/2 -translate-y-1/2 text-text-muted hover:text-white p-2.5 min-w-[44px] min-h-[44px] flex items-center justify-center transition-colors cursor-pointer rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                  aria-label={showPassword ? 'Sembunyikan sandi' : 'Lihat sandi'}
+                  aria-label={showPassword ? t('login.sembunyikanSandi') : t('login.lihatSandi')}
                 >
                   {showPassword ? (
                     <EyeOff className="w-4 h-4" aria-hidden="true" />
@@ -335,7 +339,7 @@ export const Login: React.FC = () => {
               <Checkbox
                 checked={keepSignedIn}
                 onChange={(e) => setKeepSignedIn(e.target.checked)}
-                label="Ingat saya selama 30 hari"
+                label={t('login.ingatSaya')}
               />
             </div>
 
@@ -348,7 +352,7 @@ export const Login: React.FC = () => {
               className="w-full mt-2 min-h-[44px] font-medium"
               icon={<ArrowRight className="w-4 h-4 text-white" aria-hidden="true" />}
             >
-              Masuk ke Konsol
+              {t('login.masukKonsol')}
             </Button>
           </form>
 
@@ -357,7 +361,7 @@ export const Login: React.FC = () => {
           <div className="mt-8 pt-5 border-t border-white/[0.06] flex items-center justify-between text-[11px] text-text-secondary">
             <div className="flex items-center gap-1.5">
               <ShieldCheck className="w-3.5 h-3.5 text-accent-text" aria-hidden="true" />
-              <span>Kata sandi ter-hash aman</span>
+              <span>{t('login.sandiTerhash')}</span>
             </div>
             <span className="font-mono text-[11px] text-text-muted">{APP_VERSION}</span>
           </div>

@@ -20,20 +20,20 @@ describe('B-1075: kata status gateway "Live"/"Online" menjadi "Aktif"', () => {
     const src = baca('components/layout/Header.tsx');
     expect(src).not.toContain("'Gateway Online'");
     expect(src).not.toContain("'Online'");
-    expect(src).toContain("'Gateway Aktif'");
-    expect(src).toContain("'Aktif'");
+    expect(src).toContain("t('umum.gatewayAktif')");
+    expect(src).toContain("t('umum.aktif')");
     // Keadaan lawan tetap: offline sudah Indonesia.
-    expect(src).toContain("'Gateway Tidak Tersedia'");
-    expect(src).toContain("'Terputus'");
+    expect(src).toContain("t('umum.gatewayTidakTersedia')");
+    expect(src).toContain("t('umum.terputus')");
   });
 
   it('Sidebar: title/sr-only "Gateway Live" dan teks "Live" hilang, "Aktif" tampil', () => {
     const src = baca('components/layout/Sidebar.tsx');
     expect(src).not.toContain("'Gateway Live'");
     expect(src).not.toMatch(/>\s*'Live'\s*:/);
-    expect(src).toContain("'Gateway Aktif'");
-    expect(src).toContain("'Aktif'");
-    expect(src).toContain("'Terputus'");
+    expect(src).toContain("t('umum.gatewayAktif')");
+    expect(src).toContain("t('umum.aktif')");
+    expect(src).toContain("t('umum.terputus')");
   });
 
   it('Observability: judul seksi "Server Live & Pool Koneksi" menjadi "Server Aktif & Pool Koneksi"', () => {
@@ -157,9 +157,9 @@ describe('B-1081: sisa kata Inggris satu-kata', () => {
   it('Sidebar: tooltip "Keluar (Logout)" menjadi "Keluar"', () => {
     const src = baca('components/layout/Sidebar.tsx');
     expect(src).not.toContain('Keluar (Logout)');
-    expect(src).toContain('content="Keluar"');
+    expect(src).toContain("content={t('navigasi.keluar')}");
     // aria-label tombol sudah benar — jangan berubah.
-    expect(src).toContain('aria-label="Keluar dari akun"');
+    expect(src).toContain("aria-label={t('navigasi.keluarAkun')}");
   });
 
   it('Webhooks: judul "Respons / Error" menjadi "Respons / Galat"', () => {
