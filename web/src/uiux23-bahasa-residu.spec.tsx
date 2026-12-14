@@ -9,6 +9,7 @@ import { BudgetCard } from './components/budgets/BudgetCard';
 import { RequestCardMobile } from './components/requests/RequestCardMobile';
 import type { ScopeOption } from './components/apikeys/types';
 import type { APIKey, Budget, RequestLog } from './types';
+import { kamusId } from './lib/bahasa/kamus-id';
 
 // Putaran Bersih UI/UX #23 — MR-3 (B-1139..B-1149, B-1158, B-1161..B-1163,
 // B-1165..B-1172, B-1189): Bahasa residu — sisa kata/frasa Inggris di
@@ -332,7 +333,7 @@ describe('B-1165: kosakata formulir (6 situs)', () => {
   it('ProviderIcons: "ke input di bawah ini" → "ke kolom di bawah ini"', () => {
     const src = baca('components/providers/ProviderIcons.tsx');
     expect(src).not.toContain('ke input di bawah ini');
-    expect(src).toContain('ke kolom di bawah ini');
+    expect(kamusId['penyedia.presetHuggingFacePetunjuk']).toContain('ke kolom di bawah ini');
   });
 
   it('CLIApiKeyToolbar: "kotak input" → "kotak isian"', () => {
@@ -462,9 +463,9 @@ describe('B-1189: satu bentuk label cakupan "Per Kunci API"', () => {
   it('instruksi auth yang mencampur keduanya disamakan ke "Kunci API"', () => {
     const src = baca('components/providers/ProviderIcons.tsx');
     expect(src).not.toContain('buat API Key baru di menu Settings > Kunci API');
-    expect(src).toContain('buat Kunci API baru di menu Settings > Kunci API');
+    expect(kamusId['penyedia.presetAnthropicPetunjuk']).toContain('buat Kunci API baru di menu Settings > Kunci API');
     expect(src).not.toContain('buat API Key baru di menu Codestral/Kunci API');
-    expect(src).toContain('buat Kunci API baru di menu Codestral/Kunci API');
+    expect(kamusId['penyedia.presetMistralPetunjuk']).toContain('buat Kunci API baru di menu Codestral/Kunci API');
   });
 });
 

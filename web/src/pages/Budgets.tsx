@@ -299,7 +299,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
     // Budgets '100.00'), kecuali koma dinormalisasi ke titik.
     const hasilBatas = parseJumlahUsd(formData.max_spend_usd);
     if (!hasilBatas.ok) {
-      const pesan = hasilBatas.pesan.startsWith('Format jumlah tidak valid')
+      const pesan = hasilBatas.kunci === 'umum.formatJumlahTidakValid'
         ? hasilBatas.pesan
         : 'Batas maksimal wajib angka lebih dari 0 USD.';
       toast.error(pesan, 'Data Anggaran Tidak Lengkap');

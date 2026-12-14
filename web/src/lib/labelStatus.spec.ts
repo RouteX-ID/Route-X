@@ -10,6 +10,7 @@ import {
   labelAksiAudit,
   labelSumberDayaAudit,
 } from './labelStatus';
+import { kamusId } from './bahasa/kamus-id';
 
 // B-955..B-960 (Putaran Bersih UI/UX #16): helper lokalisasi status
 // bersama. Kontrak kejujuran: nilai enum yang TIDAK dikenal helper
@@ -189,7 +190,10 @@ describe('sensus kanonisasi label lain (B-953, B-954, B-961, B-962)', () => {
     expect(bacaSrc('components/layout/Header.tsx')).not.toContain('<span>API Docs</span>');
     const ikon = bacaSrc('components/providers/ProviderIcons.tsx');
     expect(ikon).not.toContain('Default port:');
-    expect(ikon).toContain('Port bawaan:');
+    // PR-I3: teks preset kini kunci kamus — nilai id dikunci di kamus.
+    expect(kamusId['penyedia.presetOllamaBantuanKunci']).toBe('Port bawaan: 11434');
+    expect(kamusId['penyedia.presetLmStudioBantuanKunci']).toBe('Port bawaan: 1234');
+    expect(kamusId['penyedia.presetVllmBantuanKunci']).toBe('Port bawaan: 8000');
     const grafik = bacaSrc('components/dashboard/TrafficChart.tsx');
     expect(grafik).not.toContain('P95 Latency (ms)');
     // Label metrik dipersingkat "Latensi" (instruksi Arpay 22 Nov

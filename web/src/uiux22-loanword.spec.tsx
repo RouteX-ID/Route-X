@@ -9,6 +9,7 @@ import { QuickStartGuide } from './components/dashboard/QuickStartGuide';
 import { CLIEnvBanner, type CLIEnvBannerProps } from './components/cli/CLIEnvBanner';
 import { ToastProvider } from './context/ToastContext';
 import type { Budget } from './types';
+import { kamusId } from './lib/bahasa/kamus-id';
 
 // Putaran Bersih UI/UX #22 — Keluarga loanword (B-1117, B-1118, B-1119,
 // B-1120, B-1123, B-1124, B-1130, B-1131, B-1137): spec pengunci
@@ -164,12 +165,18 @@ describe('B-1119: keluarga "Login" di instruksi auth menjadi "Masuk"', () => {
     const src = baca('components/providers/ProviderIcons.tsx');
     expect(src).not.toContain('Login ke ');
     expect(src).not.toContain('Login dengan ');
-    expect(src.split('Masuk ke ').length - 1).toBe(15);
-    expect(src.split('Masuk dengan ').length - 1).toBe(2);
-    expect(src).toContain('Masuk ke platform OpenAI');
-    expect(src).toContain('Masuk dengan Akun Google Anda');
-    expect(src).toContain('Masuk dengan Akun Google Antigravity');
-    expect(src).toContain('Masuk ke Azure Portal');
+    // PR-I3: instruksi/label preset kini kunci kamus — hitungan dan
+    // nilai id dikunci pada nilai kamus preset.
+    const nilaiPreset = Object.entries(kamusId)
+      .filter(([kunci]) => kunci.startsWith('penyedia.preset'))
+      .map(([, nilai]) => nilai)
+      .join('\n');
+    expect(nilaiPreset.split('Masuk ke ').length - 1).toBe(15);
+    expect(nilaiPreset.split('Masuk dengan ').length - 1).toBe(2);
+    expect(kamusId['penyedia.presetOpenAIPetunjuk']).toContain('Masuk ke platform OpenAI');
+    expect(kamusId['penyedia.presetGooglePetunjuk']).toContain('Masuk dengan Akun Google Anda');
+    expect(kamusId['penyedia.presetAntigravityLabelMasuk']).toBe('Masuk dengan Akun Google Antigravity');
+    expect(kamusId['penyedia.presetAzurePetunjuk']).toContain('Masuk ke Azure Portal');
   });
 
   it('CredentialsTab: tab + label bawaan + teks bantuan memakai "Masuk"', () => {
@@ -198,9 +205,9 @@ describe('B-1119: keluarga "Login" di instruksi auth menjadi "Masuk"', () => {
     const src = baca('components/providers/ProviderIcons.tsx');
     expect(src).toContain('authLoginType');
     expect(src).toContain('authLoginUrl');
-    expect(src).toContain('authLoginLabel');
-    expect(src).toContain('Create API key');
-    expect(src).toContain('Client ID / Secret');
+    expect(src).toContain('authLoginLabelKey');
+    expect(kamusId['penyedia.presetGooglePetunjuk']).toContain('Create API key');
+    expect(kamusId['penyedia.presetAntigravityPetunjuk']).toContain('Client ID / Secret');
   });
 });
 
@@ -213,7 +220,7 @@ describe('B-1120: "fallback" di prosa panduan menjadi "cadangan"', () => {
 
   it('situs tambahan se-kata di berkas yang sudah disentuh MR ini', () => {
     expect(baca('components/providers/ProviderIcons.tsx')).not.toContain('URL redirect fallback');
-    expect(baca('components/providers/ProviderIcons.tsx')).toContain('URL redirect cadangan');
+    expect(kamusId['penyedia.presetHuggingFacePetunjuk']).toContain('URL redirect cadangan');
     expect(baca('pages/Budgets.tsx')).not.toContain('Kebijakan fallback default');
     expect(baca('pages/Budgets.tsx')).toContain('Kebijakan cadangan bawaan');
     expect(baca('pages/RoutingRules.tsx')).not.toContain('Jalur fallback akan');
@@ -253,7 +260,10 @@ describe('B-1123: keluarga "Throughput" menjadi "Laju Permintaan" / "Laju I/O"',
     const src = baca('components/providers/ProviderIcons.tsx');
     expect(src).not.toContain("tag: 'GPU Throughput Tinggi'");
     expect(src).not.toContain("tag: 'High-Throughput GPU'");
-    expect(src.match(/tag: 'GPU Laju Tinggi'/g)).toHaveLength(2);
+    const nilaiTag = Object.entries(kamusId)
+      .filter(([kunci]) => kunci.startsWith('penyedia.preset') && kunci.endsWith('Tag'))
+      .map(([, nilai]) => nilai);
+    expect(nilaiTag.filter((nilai) => nilai === 'GPU Laju Tinggi')).toHaveLength(2);
   });
 });
 

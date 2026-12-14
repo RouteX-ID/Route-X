@@ -1641,6 +1641,7 @@ func (h *Handlers) syncProviderModels(w http.ResponseWriter, r *http.Request) {
 		Count:       len(syncedModels),
 		Models:      syncedModels,
 		StaleModels: staleModels,
+		FailedCount: len(gagal),
 		Message:     pesan,
 	})
 }

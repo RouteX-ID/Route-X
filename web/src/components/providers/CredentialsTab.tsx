@@ -32,7 +32,8 @@ import {
   type KnownProviderPreset,
 } from './ProviderIcons';
 import { matchPresetForProvider } from './providerMatching';
-import { extractAuthTokenFromInput } from '../../utils/authExtractor';
+import { extractAuthTokenFromInput, type PetunjukEkstraksi } from '../../utils/authExtractor';
+import type { KunciBahasa } from '../../lib/bahasa/kamus-id';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 
 export interface CredentialsTabProps {
@@ -123,15 +124,25 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
   const { t, tJamak } = useBahasa();
   const [isAddingKeyInline, setIsAddingKeyInline] = useState(false);
   const [inlineAuthTab, setInlineAuthTab] = useState<'apikey' | 'authlogin'>('apikey');
-  const [newKeyForm, setNewKeyForm] = useState({ label: t('penyedia.namaBawaanKunciUtama'), api_key: '' });
+  const [newKeyForm, setNewKeyForm] = useState({ api_key: '' });
+  // PR-I3 (temuan Blacksmith #2): label bawaan belum-tersentuh
+  // adalah deskriptor kunci (null-state edit) — ganti bahasa saat
+  // form terbuka mengubah label bawaan tampil & tersimpan; edit
+  // manual dipertahankan apa adanya.
+  const [labelEdit, setLabelEdit] = useState<string | null>(null);
+  const [labelBawaan, setLabelBawaan] = useState<{ kunci: KunciBahasa; nomor?: number }>({
+    kunci: 'penyedia.namaBawaanKunciUtama',
+  });
+  const labelBawaanTeks = t(labelBawaan.kunci, { nomor: labelBawaan.nomor ?? '' });
+  const labelTampil = labelEdit ?? labelBawaanTeks;
   const [authFallbackInput, setAuthFallbackInput] = useState('');
   const [authExtractedToken, setAuthExtractedToken] = useState('');
-  const [authExtractionHint, setAuthExtractionHint] = useState('');
+  const [authExtractionHint, setAuthExtractionHint] = useState<PetunjukEkstraksi | null>(null);
   const [inlineEgressPoolId, setInlineEgressPoolId] = useState<string>('');
   const [showNewKeySecret, setShowNewKeySecret] = useState(false);
   // B-946: galat secret/token wajib tampil inline terasosiasi ke
   // field-nya (GalatField pola B-812); toast dipertahankan (B-926).
-  const [galatSecret, setGalatSecret] = useState<string | null>(null);
+  const [galatSecret, setGalatSecret] = useState(false);
   const [isSavingKey, setIsSavingKey] = useState(false);
   const [copiedTokenId, setCopiedTokenId] = useState<string | null>(null);
   const [isUpdatingStrategy, setIsUpdatingStrategy] = useState(false);
@@ -179,7 +190,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
   // Kuota), tidak pernah otomatis untuk semua sesi saat tab dibuka —
   // sesuai desain backend dan agar upstream tidak dibebani.
   const [kuotaPerSesi, setKuotaPerSesi] = useState<
-    Record<string, { memuat: boolean; data?: KuotaSesi; galat?: string }>
+    Record<string, { memuat: boolean; data?: KuotaSesi; galat?: boolean }>
   >({});
   // B-921: SATU timer umpan-balik salin (state copiedTokenId tunggal)
   // dengan clear-before-set — larik timer per-klik membiarkan timer
@@ -193,17 +204,14 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
   }, []);
 
   // B-1236 (perbaikan presisi): potret keadaan form tepat saat
-  // dibuka — {label, api_key, authFallbackInput, inlineEgressPoolId}
+  // dibuka — {api_key, authFallbackInput, inlineEgressPoolId}
   // (B-1244: pool egress inline ikut payload simpan, jadi wajib
-  // ikut dinilai). Label awal
-  // TIDAK selalu label bawaan utama: provider yang sudah
-  // berkredensial mendapat 'Akun Cadangan #N' dan Antigravity
-  // 'Token Sesi Antigravity', jadi membandingkan label ke satu
-  // literal membuat form yang baru dibuka (tanpa satu ketikan
-  // pun) terbaca kotor dan dialog buang muncul tanpa edit nyata.
-  // Kekotoran kini dinilai melawan potret ini, bukan literal.
+  // ikut dinilai). Kekotoran label dinilai dari null-state edit
+  // (PR-I3 #2): label bawaan TIDAK selalu label utama (provider
+  // berkredensial 'Akun Cadangan #N', Antigravity 'Token Sesi
+  // Antigravity'), dan label belum-tersentuh tidak pernah kotor
+  // walau bahasanya berganti di tengah form terbuka.
   const potretFormAwalRef = useRef<{
-    label: string;
     api_key: string;
     authFallbackInput: string;
     inlineEgressPoolId: string;
@@ -218,7 +226,6 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
       // selama form terbuka TIDAK menangkap ulang (penjaga ref
       // terbuka), agar ketikan pengguna tidak menjadi potret baru.
       potretFormAwalRef.current = {
-        label: newKeyForm.label,
         api_key: newKeyForm.api_key,
         authFallbackInput,
         inlineEgressPoolId,
@@ -226,7 +233,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     }
     formInlineTerbukaRef.current = isAddingKeyInline;
     if (!isAddingKeyInline) potretFormAwalRef.current = null;
-  }, [isAddingKeyInline, newKeyForm.label, newKeyForm.api_key, authFallbackInput, inlineEgressPoolId]);
+  }, [isAddingKeyInline, newKeyForm.api_key, authFallbackInput, inlineEgressPoolId]);
 
   // Form kotor hanya selama terbuka dan keadaannya menyimpang
   // dari potret saat dibuka; sebelum potret tertangkap (render
@@ -237,7 +244,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
   const formKotor =
     isAddingKeyInline &&
     potretFormAwal !== null &&
-    (newKeyForm.label !== potretFormAwal.label ||
+    ((labelEdit !== null && labelEdit !== labelBawaanTeks) ||
       newKeyForm.api_key !== potretFormAwal.api_key ||
       authFallbackInput !== potretFormAwal.authFallbackInput ||
       inlineEgressPoolId !== potretFormAwal.inlineEgressPoolId);
@@ -295,7 +302,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     setAuthFallbackInput(val);
     const res = extractAuthTokenFromInput(val);
     setAuthExtractedToken(res.token);
-    setAuthExtractionHint(res.cleanHint || '');
+    setAuthExtractionHint(res.petunjuk ?? null);
     // B-1727 (ronde 1 Neon): api_key SELALU diselaraskan dengan token
     // hasil ekstraksi — termasuk saat textarea dikosongkan (res.token
     // ''). Tanpa ini, token lama tetap tersimpan di newKeyForm.api_key
@@ -304,17 +311,22 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
   };
 
   const resetInlineForm = () => {
-    setGalatSecret(null);
+    setGalatSecret(false);
     setIsAddingKeyInline(false);
     setInlineAuthTab(isAntigravity ? 'authlogin' : 'apikey');
     setAuthFallbackInput('');
     setAuthExtractedToken('');
-    setAuthExtractionHint('');
+    setAuthExtractionHint(null);
     setInlineEgressPoolId('');
+    setLabelEdit(null);
+    setLabelBawaan(
+      isAntigravity
+        ? { kunci: 'penyedia.tokenSesiAntigravity' }
+        : directCredentials.length === 0
+          ? { kunci: 'penyedia.namaBawaanKunciUtama' }
+          : { kunci: 'penyedia.akunCadanganNomor', nomor: directCredentials.length + 1 },
+    );
     setNewKeyForm({
-      label: isAntigravity
-        ? t('penyedia.tokenSesiAntigravity')
-        : directCredentials.length === 0 ? t('penyedia.namaBawaanKunciUtama') : t('penyedia.akunCadanganNomor', { nomor: directCredentials.length + 1 }),
       api_key: '',
     });
   };
@@ -439,7 +451,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
       // gagal DI DALAM DTO (respons 200) ditangani KuotaSesiPanel.
       setKuotaPerSesi((prev) => ({
         ...prev,
-        [sessionId]: { ...prev[sessionId], memuat: false, galat: t('penyedia.gagalMuatKuotaCoba') },
+        [sessionId]: { ...prev[sessionId], memuat: false, galat: true },
       }));
     } finally {
       kuotaBerjalanRef.current.delete(sessionId);
@@ -513,17 +525,17 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     // diam-diam: kredensial tersimpan tanpa pool yang operator
     // kira terpilih adalah sukses yang tidak jujur.
     if (poolsTerkunci) return;
-    const keyLabel = newKeyForm.label.trim() || (isAntigravity ? t('penyedia.tokenSesiAntigravity') : inlineAuthTab === 'authlogin' ? t('penyedia.kredensialMasukAuth') : t('penyedia.namaBawaanKunciUtama'));
+    const keyLabel = labelEdit === null ? labelTampil : labelEdit.trim() || (isAntigravity ? t('penyedia.tokenSesiAntigravity') : inlineAuthTab === 'authlogin' ? t('penyedia.kredensialMasukAuth') : t('penyedia.namaBawaanKunciUtama'));
     const keySecret = inlineAuthTab === 'apikey'
       ? newKeyForm.api_key.trim()
       : (authExtractedToken.trim() || authFallbackInput.trim());
 
     if (!keySecret) {
-      setGalatSecret(t('penyedia.secretWajib'));
+      setGalatSecret(true);
       toast.error(t('penyedia.secretWajib'), t('penyedia.dataKredensialTidakLengkap'));
       return;
     }
-    setGalatSecret(null);
+    setGalatSecret(false);
 
     setIsSavingKey(true);
     try {
@@ -729,8 +741,8 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                   id="cred-label"
                   type="text"
                   placeholder={t('penyedia.placeholderKunciUtama')}
-                  value={newKeyForm.label}
-                  onChange={(e) => setNewKeyForm({ ...newKeyForm, label: e.target.value })}
+                  value={labelTampil}
+                  onChange={(e) => setLabelEdit(e.target.value)}
                   // B-1727 (ronde 1 Neon, UI #4): lantai formulir
                   // desktop 38px, bukan sm:min-h-0 (terukur 30px).
                   className="w-full px-2.5 py-1.5 min-h-[44px] sm:min-h-[38px] bg-bg-surface border border-border rounded-lg text-text-primary font-mono text-xs placeholder:text-text-muted outline-none focus:border-accent"
@@ -745,8 +757,8 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
               <div>
                 <div className="flex items-center justify-between mb-1">
                   <label htmlFor="cred-secret" className="text-[11px] font-medium text-text-secondary">{t('penyedia.kunciRahasiaApi')}</label>
-                  {matchedPreset?.apiKeyHelp && (
-                    <span className="text-[11px] text-accent-text font-mono">{matchedPreset.apiKeyHelp}</span>
+                  {matchedPreset?.apiKeyHelpKey && (
+                    <span className="text-[11px] text-accent-text font-mono">{t(matchedPreset.apiKeyHelpKey)}</span>
                   )}
                 </div>
                 <div className="relative">
@@ -755,7 +767,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                     type={showNewKeySecret ? 'text' : 'password'}
                     required
                     autoComplete="off"
-                    placeholder={matchedPreset?.apiKeyPlaceholder || t('penyedia.placeholderSecretKey')}
+                    placeholder={matchedPreset?.apiKeyPlaceholderKey ? t(matchedPreset.apiKeyPlaceholderKey) : t('penyedia.placeholderSecretKey')}
                     value={newKeyForm.api_key}
                     onChange={(e) => setNewKeyForm({ ...newKeyForm, api_key: e.target.value })}
                     aria-invalid={galatSecret ? true : undefined}
@@ -785,7 +797,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                 </div>
                 {galatSecret && (
                   <GalatField id="cred-secret-galat" className="text-[11px] text-status-error mt-1">
-                    {galatSecret}
+                    {t('penyedia.secretWajib')}
                   </GalatField>
                 )}
               </div>
@@ -793,7 +805,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
               <div className="space-y-2 pt-0.5">
                 {matchedPreset?.authLoginUrl && (
                   <div className="flex items-center justify-between p-2 rounded-lg bg-bg-surface/80 border border-border/60">
-                    <span className="text-[11px] text-text-secondary truncate">{matchedPreset.authLoginLabel || t('penyedia.bukaHalamanMasuk')}</span>
+                    <span className="text-[11px] text-text-secondary truncate">{matchedPreset.authLoginLabelKey ? t(matchedPreset.authLoginLabelKey) : t('penyedia.bukaHalamanMasuk')}</span>
                     <a
                       href={matchedPreset.authLoginUrl}
                       target="_blank"
@@ -805,7 +817,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                   </div>
                 )}
                 <p className="text-[11px] text-text-muted">
-                  {matchedPreset?.authInstructions || t('penyedia.petunjukRedirectBawaan')}
+                  {matchedPreset?.authInstructionsKey ? t(matchedPreset.authInstructionsKey) : t('penyedia.petunjukRedirectBawaan')}
                 </p>
                 <div>
                   <textarea
@@ -820,14 +832,14 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                   />
                   {galatSecret && (
                     <GalatField id="cred-secret-galat" className="text-[11px] text-status-error mt-1">
-                      {galatSecret}
+                      {t('penyedia.secretWajib')}
                     </GalatField>
                   )}
                   {authExtractedToken && (
                     <div className="mt-1.5 p-1.5 rounded bg-emerald-500/10 border border-emerald-500/30 text-[11px] font-mono text-emerald-400 flex items-center gap-1.5">
                       <Check className="w-3.5 h-3.5 flex-shrink-0" />
                       <span className="truncate">
-                        {t('penyedia.kodeTerdeteksi', { petunjuk: authExtractionHint })}{' '}
+                        {t('penyedia.kodeTerdeteksi', { petunjuk: authExtractionHint ? ('kunci' in authExtractionHint ? t(authExtractionHint.kunci, authExtractionHint.nilai) : authExtractionHint.mentah) : '' })}{' '}
                         <strong className="text-text-primary">
                           {authExtractedToken.length > 20 ? `${authExtractedToken.slice(0, 8)}...${authExtractedToken.slice(-6)}` : authExtractedToken}
                         </strong>
@@ -1079,7 +1091,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                     <div className="mt-2.5 pt-2.5 border-t border-border/40">
                       {kuota.galat ? (
                         <div className="p-2 rounded-lg border text-[11px] leading-relaxed bg-red-500/10 text-red-400 border-red-500/30" role="alert">
-                          {kuota.galat}
+                          {t('penyedia.gagalMuatKuotaCoba')}
                         </div>
                       ) : kuota.data ? (
                         // B-1007: hasil kuota sukses tiba asinkron

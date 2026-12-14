@@ -9,6 +9,7 @@ import { Select } from './components/common/Select';
 import { CreateProviderModal } from './components/providers/CreateProviderModal';
 import { KNOWN_PROVIDERS } from './components/providers/ProviderIcons';
 import { ToastProvider } from './context/ToastContext';
+import { kamusId } from './lib/bahasa/kamus-id';
 import type { CLITool, Model, RoutingRule } from './types';
 import type { api as ApiClient } from './api/client';
 
@@ -165,7 +166,10 @@ describe('B-1086: "Tier 2 (Flagship)" + "model flagship" menjadi "Unggulan"', ()
   it('QuickStartGuide: kedua "model flagship" hilang, "model unggulan" tampil', () => {
     const src = baca('components/dashboard/QuickStartGuide.tsx');
     expect(src).not.toContain('model flagship');
-    expect(baca('lib/bahasa/kamus-id.ts').match(/model unggulan/g)?.length).toBe(2);
+    // PR-I3: hitungan se-berkas kini ikut memuat deskripsi preset
+    // OpenAI; sensus dipersempit ke dua kunci panduan dasbor ini.
+    expect(kamusId['dasbor.panduanHematBiayaIsi']).toContain('model unggulan');
+    expect(kamusId['dasbor.panduanHematIsiAkhir']).toContain('model unggulan');
   });
 
   it('render: diagram kaskade kartu combo menampilkan target terpilih, bukan Tier statis (B-1901)', () => {
@@ -233,16 +237,17 @@ describe('B-1089: tag preset "OAuth Fallback Multi-Account" menjadi "OAuth Cadan
   it('sumber: tag Inggris hilang, tag Indonesia tampil; deskripsi mati dirapikan ke Indonesia penuh', () => {
     const src = baca('components/providers/ProviderIcons.tsx');
     expect(src).not.toContain("tag: 'OAuth Fallback Multi-Account'");
-    expect(src).toContain("tag: 'OAuth Cadangan Multi-Akun'");
+    // PR-I3: teks preset kini kunci kamus — nilai id dikunci di kamus.
+    expect(kamusId['penyedia.presetAntigravityTag']).toBe('OAuth Cadangan Multi-Akun');
     expect(src).not.toContain('multi-account pooling');
     expect(src).not.toContain('auto-refresh token otomatis');
-    expect(src).toContain('pengumpulan multi-akun');
-    expect(src).toContain('penyegaran token otomatis');
+    expect(kamusId['penyedia.presetAntigravityDeskripsi']).toContain('pengumpulan multi-akun');
+    expect(kamusId['penyedia.presetAntigravityDeskripsi']).toContain('penyegaran token otomatis');
     // Deskripsi real-time mati (:435, :458) ikut dirapikan.
     expect(src).not.toContain('pencarian web real-time');
     expect(src).not.toContain('akses data real-time');
-    expect(src).toContain('pencarian web waktu-nyata');
-    expect(src).toContain('akses data waktu-nyata');
+    expect(kamusId['penyedia.presetPerplexityDeskripsi']).toContain('pencarian web waktu-nyata');
+    expect(kamusId['penyedia.presetXaiDeskripsi']).toContain('akses data waktu-nyata');
   });
 
   it('render: banner modal preset Antigravity menampilkan tag Indonesia', () => {

@@ -25,6 +25,7 @@ import {
 import {
   matchPresetForProvider,
   matchExistingProvider,
+  pesanHasilSinkron,
 } from '../components/providers/providerMatching';
 import { ModelsTab } from '../components/providers/ModelsTab';
 import { CredentialsTab } from '../components/providers/CredentialsTab';
@@ -51,7 +52,7 @@ export { matchPresetForProvider, matchExistingProvider };
 
 export const Providers: React.FC = () => {
   const { toast, confirmModal } = useToast();
-  const { t, tJamak } = useBahasa();
+  const { t, bahasa } = useBahasa();
 
   const queryClient = useQueryClient();
 
@@ -404,7 +405,7 @@ export const Providers: React.FC = () => {
     setSyncingId(prov.id);
     try {
       const res = await api.providers.syncModels(prov.id);
-      const msg = res.message || tJamak('penyedia.sinkronBerhasilSatu', 'penyedia.sinkronBerhasilLain', res.count);
+      const msg = pesanHasilSinkron(res, prov.display_name || prov.name, bahasa);
       toast.success(msg, t('penyedia.modelDisinkronkan'));
       await loadProviderDetails(prov.id);
       // Catatan FE-22 (PR-F1, ronde 1 Neon): daftar model global TIDAK
@@ -746,7 +747,7 @@ export const Providers: React.FC = () => {
                   <ProviderBrandIcon providerIdOrKind={preset.kind} name={preset.name} className="w-5 h-5" />
                 </div>
                 <span className="font-semibold text-xs text-text-primary truncate">{preset.displayName}</span>
-                <span className="text-[11px] text-text-muted truncate font-mono">{preset.tag}</span>
+                <span className="text-[11px] text-text-muted truncate font-mono">{t(preset.tagKey)}</span>
               </button>
             ))}
           </div>
@@ -994,7 +995,7 @@ export const Providers: React.FC = () => {
                 );
               })()}
               <span className="text-[11px] text-text-muted font-mono">
-                {t('penyedia.hitunganDrawer', { model: teksJumlahModel, kunci: teksJumlahKredensial })}
+                {`${teksJumlahModel} ${t(teksJumlahModel === '1' ? 'penyedia.modelSatu' : 'penyedia.tabModel')} • ${teksJumlahKredensial} ${t(teksJumlahKredensial === '1' ? 'penyedia.kunciSatu' : 'penyedia.tabKunci')}`}
               </span>
             </div>
           )

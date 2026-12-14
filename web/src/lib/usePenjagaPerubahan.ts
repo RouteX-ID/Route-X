@@ -1,4 +1,5 @@
 import { useCallback, useRef } from 'react';
+import { t } from './bahasa/inti';
 
 // Penjaga perubahan belum tersimpan (B-1053, Putaran Bersih UI/UX
 // #19 Lane 3 K-12): sebelum putaran ini satu-satunya penjaga dirty
@@ -40,12 +41,14 @@ interface OpsiKonfirmasiBuang {
 
 export type FungsiKonfirmasiBuang = (opsi: OpsiKonfirmasiBuang) => Promise<boolean>;
 
+// PR-I3 (temuan Blacksmith #4): opsi diurai dari kamus saat
+// dialog dibuka (fungsi ini dipanggil saat tutup diminta),
+// bukan literal Indonesia.
 const opsiKonfirmasiBuangPerubahan = (): OpsiKonfirmasiBuang => ({
-  title: 'Buang Perubahan Belum Tersimpan?',
-  message:
-    'Formulir ini memiliki perubahan yang belum disimpan. Menutup sekarang akan membuang perubahan itu.',
-  confirmText: 'Ya, Buang Perubahan',
-  cancelText: 'Tetap di Sini',
+  title: t('umum.penjagaJudul'),
+  message: t('umum.penjagaTutupPesan'),
+  confirmText: t('umum.penjagaTutupKonfirmasi'),
+  cancelText: t('umum.penjagaBatal'),
   danger: true,
 });
 

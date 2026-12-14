@@ -8,6 +8,7 @@ import { CircuitBreakersPanel } from './components/routing/CircuitBreakersPanel'
 import type { ToolConfig } from './components/cli/types';
 import type { CircuitBreakerStatus, Model, Provider } from './types';
 import type { CLITool } from './types';
+import { kamusId } from './lib/bahasa/kamus-id';
 
 // Putaran Bersih UI/UX #22 — MR-4 Label, kartu & penamaan
 // (B-1103, B-1104, B-1105, B-1106, B-1112, B-1113, B-1121, B-1122,
@@ -91,7 +92,9 @@ describe('B-1103: nama bawaan kredensial "Primary API Key" menjadi "Kunci API Ut
     // (3 nama bawaan + 1 placeholder 'penyedia.placeholderKunciUtama'
     // yang nilai id-nya "mis. Kunci API Utama"); literal id tidak
     // lagi hidup di komponen, nilainya dikunci di kamus di atas.
-    expect(kred.match(/t\('penyedia\.namaBawaanKunciUtama'\)/g)?.length).toBe(3);
+    // PR-I3 (temuan Blacksmith #2): dua situs bawaan kini deskriptor
+    // kunci null-state + satu fallback t() saat simpan = 3 rujukan kunci.
+    expect(kred.match(/'penyedia\.namaBawaanKunciUtama'/g)?.length).toBe(3);
     expect(kred.match(/t\('penyedia\.placeholderKunciUtama'\)/g)?.length).toBe(1);
     expect(kred).not.toContain('Kunci API Utama');
   });
@@ -148,34 +151,37 @@ describe('B-1106: pesan konfirmasi Users.handleStatus memakai label Indonesia', 
 });
 
 describe('B-1112: 11 tag preset provider Inggris menjadi Indonesia', () => {
+  // PR-I3: tag preset kini kunci kamus — nilai id dikunci di kamus,
+  // bukan literal di ProviderIcons.
+  const nilaiTag = Object.entries(kamusId)
+    .filter(([kunci]) => kunci.startsWith('penyedia.preset') && kunci.endsWith('Tag'))
+    .map(([, nilai]) => nilai);
   const PADANAN: Array<[string, string]> = [
-    ["tag: 'V3 & R1 Reasoner'", "tag: 'V3 & R1 Penalar'"],
-    ["tag: 'Global Edge Network'", "tag: 'Jaringan Edge Global'"],
-    ["tag: 'Meta Aggregator 100+'", "tag: 'Agregator Meta 100+'"],
-    ["tag: 'GPU Throughput Tinggi'", "tag: 'GPU Laju Tinggi'"],
-    ["tag: 'Open Source Cloud'", "tag: 'Cloud Sumber Terbuka'"],
-    ["tag: 'Sonar Real-Time Web'", "tag: 'Sonar Web Waktu-Nyata'"],
-    ["tag: 'Command R+ & Embeddings'", "tag: 'Command R+ & Embedding'"],
-    ["tag: 'Enterprise Managed Cloud'", "tag: 'Cloud Terkelola Enterprise'"],
-    ["tag: 'Offline / Self-Hosted'", "tag: 'Luring / Host Sendiri'"],
-    ["tag: 'Desktop Server (1234)'", "tag: 'Server Desktop (1234)'"],
-    ["tag: 'High-Throughput GPU'", "tag: 'GPU Laju Tinggi'"],
+    ['V3 & R1 Reasoner', 'V3 & R1 Penalar'],
+    ['Global Edge Network', 'Jaringan Edge Global'],
+    ['Meta Aggregator 100+', 'Agregator Meta 100+'],
+    ['GPU Throughput Tinggi', 'GPU Laju Tinggi'],
+    ['Open Source Cloud', 'Cloud Sumber Terbuka'],
+    ['Sonar Real-Time Web', 'Sonar Web Waktu-Nyata'],
+    ['Command R+ & Embeddings', 'Command R+ & Embedding'],
+    ['Enterprise Managed Cloud', 'Cloud Terkelola Enterprise'],
+    ['Offline / Self-Hosted', 'Luring / Host Sendiri'],
+    ['Desktop Server (1234)', 'Server Desktop (1234)'],
+    ['High-Throughput GPU', 'GPU Laju Tinggi'],
   ];
 
-  it('sumber: kesebelas tag Inggris hilang, padanan Indonesia tampil', () => {
-    const src = baca('components/providers/ProviderIcons.tsx');
+  it('nilai kamus: kesebelas tag Inggris hilang, padanan Indonesia tampil', () => {
     for (const [lama, baru] of PADANAN) {
-      expect(src).not.toContain(lama);
-      expect(src).toContain(baru);
+      expect(nilaiTag).not.toContain(lama);
+      expect(nilaiTag).toContain(baru);
     }
   });
 
-  it('sumber: tag nama produk/model dipertahankan', () => {
-    const src = baca('components/providers/ProviderIcons.tsx');
-    expect(src).toContain("tag: 'GPT-4o & o3-mini'");
-    expect(src).toContain("tag: 'Claude 3.7 Sonnet & Opus'");
-    expect(src).toContain("tag: 'Gemini 2.5 Pro & 2.0 Flash'");
-    expect(src).toContain("tag: 'Grok-2 & Grok Beta'");
+  it('nilai kamus: tag nama produk/model dipertahankan', () => {
+    expect(nilaiTag).toContain('GPT-4o & o3-mini');
+    expect(nilaiTag).toContain('Claude 3.7 Sonnet & Opus');
+    expect(nilaiTag).toContain('Gemini 2.5 Pro & 2.0 Flash');
+    expect(nilaiTag).toContain('Grok-2 & Grok Beta');
   });
 });
 

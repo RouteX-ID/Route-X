@@ -11,6 +11,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { kamusId } from './lib/bahasa/kamus-id';
 
 const baca = (rel: string) => readFileSync(resolve(process.cwd(), 'src', rel), 'utf8');
 const hitung = (s: string, pola: string) => s.split(pola).length - 1;
@@ -32,6 +33,9 @@ describe('Sapuan bahasa (sumber)', () => {
     // kata dasar yang sama) — kalimatnya "akan memakai awalan".
     expect(s).toContain("t('kunciApi.keamananAwal')");
     expect(s).toContain("t('kunciApi.keamananAkhir')");
+    // PR-I3 (temuan Blacksmith #8): asersi nilai id dipulihkan.
+    expect(kamusId['kunciApi.keamananAwal']).toContain('akan memakai awalan');
+    expect(kamusId['kunciApi.keamananAkhir']).toContain('menggunakan hash HMAC-SHA256');
     expect(s).not.toContain('diawali prefix');
     expect(s).not.toContain('diawali awalan');
     expect(s).not.toContain('menggunakan hashing');
@@ -42,6 +46,8 @@ describe('Sapuan bahasa (sumber)', () => {
     expect(hitung(s, ">{t('penyedia.urlDasarLabel')}</label>")).toBe(2);
     expect(s).not.toContain('>Base URL *</label>');
     expect(s).toContain("t('penyedia.pengaturanLanjutan')");
+    expect(kamusId['penyedia.urlDasarLabel']).toBe('URL Dasar *');
+    expect(kamusId['penyedia.pengaturanLanjutan']).toBe('Pengaturan Lanjutan (ID Unik, URL Dasar, Proksi Egress)');
     expect(s).not.toContain('Egress Proxy)');
   });
 
@@ -51,27 +57,37 @@ describe('Sapuan bahasa (sumber)', () => {
     // satu field yang sama — pesan validasi, label tab pengaturan,
     // dan pesan konfirmasi pergantian preset diselaraskan.
     const s = baca('components/providers/providerMatching.ts');
-    expect(s).toContain("t('penyedia.urlDasarWajib')");
-    expect(s).toContain("t('penyedia.urlDasarSkema')");
+    expect(s).toContain("'penyedia.urlDasarWajib'");
+    expect(s).toContain("'penyedia.urlDasarSkema'");
+    expect(kamusId['penyedia.urlDasarWajib']).toBe('URL Dasar endpoint wajib diisi.');
+    expect(kamusId['penyedia.urlDasarSkema']).toBe(
+      'URL Dasar harus diawali http:// atau https://.',
+    );
     expect(s).not.toContain('Base URL endpoint wajib diisi.');
     expect(s).not.toContain('Base URL harus diawali');
-    // PR-I3: SettingsTab lewat kunci kamus (nilai id dijaga paritas.spec).
+    // PR-I3: SettingsTab lewat kunci kamus (nilai id dikunci di atas).
     const pengaturan = baca('components/providers/SettingsTab.tsx');
     expect(pengaturan).toContain("'penyedia.urlDasarWajib'");
     expect(pengaturan).toContain("'penyedia.urlDasarSkema'");
     expect(pengaturan).not.toContain('Base URL endpoint wajib diisi.');
     expect(pengaturan).not.toContain('Base URL harus diawali');
     expect(pengaturan).toContain("{t('penyedia.urlDasarEndpoint')}</label>");
+    expect(kamusId['penyedia.urlDasarEndpoint']).toBe('URL Dasar Endpoint');
     expect(baca('components/providers/CreateProviderModal.tsx')).toContain(
       "t('penyedia.gantiPresetPesan')",
     );
+    expect(kamusId['penyedia.gantiPresetPesan']).toContain(
+      '(nama, URL Dasar, dan kredensial yang belum disimpan)',
+    );
     expect(baca('components/providers/ProviderCard.tsx')).toContain("t('penyedia.salinUrlDasarAria'");
+    expect(kamusId['penyedia.salinUrlDasarAria']).toBe('Salin URL Dasar penyedia {nama}');
   });
 
   it('Ronde 3 PR #57: toast salin + aria-label cari memakai "URL Dasar" dan "awalan"', () => {
     // Temuan baru Neon DELTA: tooltip "Salin URL Dasar" memunculkan
     // toast "Base URL disalin" — dua istilah untuk satu aksi.
     expect(baca('pages/Providers.tsx')).toContain("t('penyedia.urlDasarDisalin')");
+    expect(kamusId['penyedia.urlDasarDisalin']).toBe('URL Dasar disalin');
     expect(baca('pages/Providers.tsx')).not.toContain('Base URL disalin');
     // Temuan UI #3 Neon DELTA: aria-label kolom cari Kunci API
     // masih memakai "prefix" di halaman yang sama tempat "prefix"

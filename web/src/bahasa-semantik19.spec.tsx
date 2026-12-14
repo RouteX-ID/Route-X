@@ -136,7 +136,9 @@ describe('B-1058: bawaan terprogram modal buat provider berbahasa Indonesia', ()
     expect(src).not.toContain("'Custom Provider'");
     expect(src).not.toContain("'Custom Engine'");
     expect(src).not.toContain('proprietary');
-    expect(src).toContain("t('penyedia.kunciUtama')");
+    // PR-I3 ronde Blacksmith #2: label bawaan kini deskriptor
+    // kunci null-state, bukan t() string jadi.
+    expect(src).toContain("{ kunci: 'penyedia.kunciUtama' }");
     expect(src).toContain("t('penyedia.penyediaKustom')");
     expect(src).toContain("t('penyedia.mesinKustom')");
     expect(src).toContain("t('penyedia.kompatibelOpenai')");

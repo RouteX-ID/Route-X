@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useCallback, useId, useRef, useEffect, useMemo } from 'react';
 import { CheckCircle2, AlertCircle, AlertTriangle, Info, X, Trash2, HelpCircle } from 'lucide-react';
 import { Modal } from '../components/common/Modal';
+import { useBahasa } from '../lib/bahasa/BahasaProvider';
 
 type ToastType = 'success' | 'error' | 'warn' | 'info';
 
@@ -238,6 +239,7 @@ const ToastNotificationCard: React.FC<ToastNotificationCardProps> = ({ toast, on
 };
 
 export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { t } = useBahasa();
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [confirmState, setConfirmState] = useState<{
     isOpen: boolean;
@@ -450,7 +452,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
                 onClick={() => handleConfirmClose(false)}
                 className="px-4 py-2 min-h-[44px] rounded-lg bg-bg-surface-2 hover:bg-bg-surface-3 text-xs font-semibold text-text-primary border border-border transition-all"
               >
-                {confirmState.options.cancelText || 'Batal'}
+                {confirmState.options.cancelText || t('umum.batal')}
               </button>
               <button
                 type="button"
@@ -465,7 +467,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
                     : 'bg-accent hover:bg-accent-hover text-white shadow-md shadow-accent/20'
                 }`}
               >
-                {confirmState.options.confirmText || 'Ya, Lanjutkan'}
+                {confirmState.options.confirmText || t('umum.yaLanjutkan')}
               </button>
             </div>
           </div>

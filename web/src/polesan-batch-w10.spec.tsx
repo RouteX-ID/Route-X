@@ -50,7 +50,11 @@ const semuaSumber = () =>
 describe('W10-01: fallback Secret API Key CreateProviderModal dipersingkat', () => {
   it('fallback persis "sk-... atau Bearer"; bentuk lama yang lebih panjang hilang', () => {
     const src = baca('components/providers/CreateProviderModal.tsx');
-    expect(src).toContain("|| t('penyedia.placeholderKunciRahasia')");
+    // PR-I3 ronde Blacksmith #1: placeholder preset kini kunci
+    // kamus; fallback tanpa preset tetap kunci yang sama.
+    expect(src).toContain(
+      "currentPreset?.apiKeyPlaceholderKey ? t(currentPreset.apiKeyPlaceholderKey) : t('penyedia.placeholderKunciRahasia')",
+    );
     // Bentuk lama: fallback yang sama tetapi diteruskan contoh mirip
     // token sesudah "Bearer " — pola regex, stringnya tidak disalin.
     expect(src).not.toMatch(/\|\| 'sk-\.\.\. atau Bearer\s[^']+'/);

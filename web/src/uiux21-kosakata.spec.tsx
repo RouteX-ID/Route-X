@@ -9,6 +9,7 @@ import { QuickStartGuide } from './components/dashboard/QuickStartGuide';
 import { ToastProvider } from './context/ToastContext';
 import type { ComboPipeline } from './lib/rulePipeline';
 import type { Model, Provider, RoutingRule } from './types';
+import { kamusId } from './lib/bahasa/kamus-id';
 
 // Putaran Bersih UI/UX #21 — Kosakata (B-1093, B-1095, B-1096, B-1097,
 // B-1099, B-1102): spec pengunci ditulis MERAH-DULU di atas basis
@@ -186,15 +187,16 @@ describe('B-1102: instruksi auth ProviderIcons memakai "buat" + "segarkan-otomat
     expect(src).not.toContain('generate API key baru');
     expect(src).not.toContain('generate API Key baru');
     expect(src).not.toContain('generate Key baru');
-    expect(src).toContain('buat API key baru berawalan fw_');
-    expect(src).toContain('buat API Key baru, lalu salin');
-    expect(src).toContain('buat Key baru pada menu Key Management');
+    // PR-I3: instruksi preset kini kunci kamus — nilai id di kamus.
+    expect(kamusId['penyedia.presetFireworksPetunjuk']).toContain('buat API key baru berawalan fw_');
+    expect(kamusId['penyedia.presetDeepSeekPetunjuk']).toContain('buat API Key baru, lalu salin');
+    expect(kamusId['penyedia.presetNovitaPetunjuk']).toContain('buat Key baru pada menu Key Management');
   });
 
   it('instruksi OAuth memakai "segarkan-otomatis", bukan "auto-refresh"', () => {
     const src = baca('components/providers/ProviderIcons.tsx');
     expect(src).not.toContain('mengaktifkan auto-refresh tanpa');
-    expect(src).toContain('mengaktifkan segarkan-otomatis tanpa');
+    expect(kamusId['penyedia.presetAntigravityPetunjuk']).toContain('mengaktifkan segarkan-otomatis tanpa');
   });
 
   it('situs tambahan (terlewat sensus): teks bantuan OAuth CredentialsTab memakai "segarkan-otomatis"', () => {
@@ -206,9 +208,8 @@ describe('B-1102: instruksi auth ProviderIcons memakai "buat" + "segarkan-otomat
   });
 
   it('penjaga: kutipan "Create API key" + "Client ID / Secret" dipertahankan', () => {
-    const src = baca('components/providers/ProviderIcons.tsx');
-    expect(src).toContain('Create API key');
-    expect(src).toContain('Client ID / Secret');
+    expect(kamusId['penyedia.presetGooglePetunjuk']).toContain('Create API key');
+    expect(kamusId['penyedia.presetAntigravityPetunjuk']).toContain('Client ID / Secret');
   });
 });
 

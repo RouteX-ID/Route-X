@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, act } from '@testing-library/react';
 import { ProviderCard } from './components/providers/ProviderCard';
 import { KuotaSesiPanel } from './components/providers/KuotaSesiPanel';
 import { AddModelModal } from './components/providers/AddModelModal';
@@ -9,7 +9,13 @@ import { kamusEn } from './lib/bahasa/kamus-en';
 import { CredentialsTab } from './components/providers/CredentialsTab';
 import { CreateProviderModal } from './components/providers/CreateProviderModal';
 import { APIKeyCard } from './components/apikeys/APIKeyCard';
-import { ToastProvider } from './context/ToastContext';
+import { ToastProvider, useToast } from './context/ToastContext';
+import { KNOWN_PROVIDERS } from './components/providers/ProviderIcons';
+import { InputBilangan } from './components/common/InputBilangan';
+import { CreateAPIKeyDrawer } from './components/apikeys/CreateAPIKeyDrawer';
+import { parseJumlahUsd } from './utils/money';
+import { pesanHasilSinkron } from './components/providers/providerMatching';
+import { usePenjagaPerubahan } from './lib/usePenjagaPerubahan';
 import type { APIKey, Credential } from './types';
 import type { Provider } from './types';
 
@@ -245,5 +251,188 @@ describe('i18n PR-I3 bagian 2: kredensial & kunci API berbahasa Inggris', () => 
     aturBahasaAktif('en');
     expect(t('penyedia.akunCadanganNomor', { nomor: 3 })).toBe('Backup Account #3');
     expect(t('penyedia.kredensialMasukAuth')).toBe('Auth Sign-in Credential');
+  });
+});
+
+// Ronde perbaikan Blacksmith PR #167: regresi per temuan.
+describe('i18n PR-I3 ronde Blacksmith: preset, label bawaan, validasi, konfirmasi, sinkron', () => {
+  it('#1 preset Ollama + Antigravity tampil Inggris penuh (tag/bantuan/petunjuk/label)', () => {
+    aturBahasaAktif('en');
+    const ollama = KNOWN_PROVIDERS.find((preset) => preset.id === 'ollama')!;
+    const { unmount } = render(
+      <ToastProvider>
+        <CreateProviderModal
+          isOpen onClose={vi.fn()} selectedPreset={ollama} providers={[]} egressPools={[]}
+          loadData={vi.fn(async () => {})} handleOpenDrawer={vi.fn()}
+          toast={{ success: vi.fn(), error: vi.fn(), warn: vi.fn() }} api={{} as never}
+        />
+      </ToastProvider>,
+    );
+    expect(screen.getByText(/Dialect: openai_compatible • Offline \/ Self-Hosted/)).toBeInTheDocument();
+    expect(screen.getByText('Default port: 11434')).toBeInTheDocument();
+    expect(screen.getByText(/Make sure the Ollama daemon is running/)).toBeInTheDocument();
+    expect(screen.queryByText(/Luring|Port bawaan|Pastikan daemon/)).not.toBeInTheDocument();
+    unmount();
+    const antigravity = KNOWN_PROVIDERS.find((preset) => preset.id === 'antigravity')!;
+    render(
+      <ToastProvider>
+        <CreateProviderModal
+          isOpen onClose={vi.fn()} selectedPreset={antigravity} providers={[]} egressPools={[]}
+          loadData={vi.fn(async () => {})} handleOpenDrawer={vi.fn()}
+          toast={{ success: vi.fn(), error: vi.fn(), warn: vi.fn() }} api={{} as never}
+        />
+      </ToastProvider>,
+    );
+    expect(screen.getByText(/Multi-Account OAuth Fallback/)).toBeInTheDocument();
+    expect(screen.getByText('Sign in with a Google Antigravity Account')).toBeInTheDocument();
+    expect(screen.getByText(/open the Google authorization page/)).toBeInTheDocument();
+  });
+
+  const renderTabSimpan = (create: ReturnType<typeof vi.fn>) =>
+    render(
+      <CredentialsTab
+        selectedProvider={provider} credentials={[]} oauthSessions={[]} egressPools={[]}
+        handleToggleKey={vi.fn()} handleDeleteKey={vi.fn()}
+        loadProviderDetails={vi.fn(async () => {})}
+        toast={{ success: vi.fn(), error: vi.fn(), info: vi.fn() }}
+        confirmModal={vi.fn(async () => true)}
+        api={{ credentials: { create } } as never}
+        copyWithFeedback={vi.fn()}
+      />,
+    );
+
+  it('#2 label bawaan belum-tersentuh mengikuti bahasa saat simpan (ganti bahasa form terbuka)', async () => {
+    const create = vi.fn(async (_id: string, _body: { label: string }) => ({}));
+    renderTabSimpan(create);
+    fireEvent.click(screen.getByRole('button', { name: /Tambah Kunci API Pertama/ }));
+    const label = screen.getByLabelText('Label Kredensial') as HTMLInputElement;
+    expect(label.value).toBe('Kunci API Utama');
+    fireEvent.change(screen.getByLabelText(/Kunci Rahasia API/), { target: { value: 'sk-uji' } });
+    act(() => aturBahasaAktif('en'));
+    expect((screen.getByLabelText('Credential Label') as HTMLInputElement).value).toBe('Primary API Key');
+    fireEvent.click(screen.getByRole('button', { name: /Save Credential/ }));
+    await vi.waitFor(() => expect(create).toHaveBeenCalled());
+    expect(create.mock.calls[0][1]).toMatchObject({ label: 'Primary API Key' });
+  });
+
+  it('#2 edit manual label dipertahankan saat ganti bahasa + tersimpan apa adanya', async () => {
+    const create = vi.fn(async (_id: string, _body: { label: string }) => ({}));
+    renderTabSimpan(create);
+    fireEvent.click(screen.getByRole('button', { name: /Tambah Kunci API Pertama/ }));
+    fireEvent.change(screen.getByLabelText('Label Kredensial'), { target: { value: 'Label Saya' } });
+    fireEvent.change(screen.getByLabelText(/Kunci Rahasia API/), { target: { value: 'sk-uji' } });
+    act(() => aturBahasaAktif('en'));
+    expect((screen.getByLabelText('Credential Label') as HTMLInputElement).value).toBe('Label Saya');
+    fireEvent.click(screen.getByRole('button', { name: /Save Credential/ }));
+    await vi.waitFor(() => expect(create).toHaveBeenCalled());
+    expect(create.mock.calls[0][1]).toMatchObject({ label: 'Label Saya' });
+  });
+
+  it('#2 modal buat penyedia: bawaan mengikuti bahasa, edit manual dipertahankan', () => {
+    const { unmount } = render(
+      <ToastProvider>
+        <CreateProviderModal
+          isOpen onClose={vi.fn()} selectedPreset={null} providers={[]} egressPools={[]}
+          loadData={vi.fn(async () => {})} handleOpenDrawer={vi.fn()}
+          toast={{ success: vi.fn(), error: vi.fn(), warn: vi.fn() }} api={{} as never}
+        />
+      </ToastProvider>,
+    );
+    expect((screen.getByLabelText(/Nama Akun/) as HTMLInputElement).value).toBe('Kunci Utama');
+    act(() => aturBahasaAktif('en'));
+    expect((screen.getByLabelText(/Account Name/) as HTMLInputElement).value).toBe('Primary Key');
+    unmount();
+    act(() => aturBahasaAktif('id'));
+    render(
+      <ToastProvider>
+        <CreateProviderModal
+          isOpen onClose={vi.fn()} selectedPreset={null} providers={[]} egressPools={[]}
+          loadData={vi.fn(async () => {})} handleOpenDrawer={vi.fn()}
+          toast={{ success: vi.fn(), error: vi.fn(), warn: vi.fn() }} api={{} as never}
+        />
+      </ToastProvider>,
+    );
+    fireEvent.change(screen.getByLabelText(/Nama Akun/), { target: { value: 'Akun Kantor Saya' } });
+    act(() => aturBahasaAktif('en'));
+    expect((screen.getByLabelText(/Account Name/) as HTMLInputElement).value).toBe('Akun Kantor Saya');
+  });
+
+  it('#3 validasi klien berkunci: money + InputBilangan mengikuti bahasa', () => {
+    aturBahasaAktif('en');
+    const hasil = parseJumlahUsd('abc');
+    expect(hasil.ok).toBe(false);
+    if (!hasil.ok) {
+      expect(hasil.kunci).toBe('umum.formatJumlahTidakValid');
+      expect(hasil.pesan).toMatch(/^Invalid amount format/);
+    }
+    act(() => aturBahasaAktif('id'));
+    render(<InputBilangan ariaLabel="Angka" value={5} onChange={vi.fn()} min={1} max={10} />);
+    fireEvent.change(screen.getByLabelText('Angka'), { target: { value: '99' } });
+    expect(screen.getByText('Nilai maksimal 10.')).toBeInTheDocument();
+    act(() => aturBahasaAktif('en'));
+    expect(screen.getByText('Maximum value 10.')).toBeInTheDocument();
+  });
+
+  it('#3/#5 drawer kunci API: galat anggaran + nama Inggris dan mengikuti ganti bahasa', () => {
+    aturBahasaAktif('en');
+    render(
+      <ToastProvider>
+        <CreateAPIKeyDrawer isOpen onClose={vi.fn()} onSubmit={vi.fn(async () => {})} />
+      </ToastProvider>,
+    );
+    fireEvent.change(screen.getByLabelText(/Client Key Name/), { target: { value: 'Klien' } });
+    fireEvent.change(screen.getByLabelText(/Monthly Budget Limit/), { target: { value: 'abc' } });
+    fireEvent.click(screen.getByRole('button', { name: /Generate API Key/ }));
+    expect(screen.getAllByText(/Invalid amount format/).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Format jumlah tidak valid/)).not.toBeInTheDocument();
+  });
+
+  it('#4 konfirmasi: tombol batal bawaan + penjaga tutup dwibahasa', async () => {
+    const Pemicu = () => {
+      const { confirmModal } = useToast();
+      const mintaTutup = usePenjagaPerubahan(confirmModal, true);
+      return (
+        <>
+          <button onClick={() => void confirmModal({ title: 'Delete?', message: 'Sure?', confirmText: 'Delete', danger: true })}>hapus</button>
+          <button onClick={() => void mintaTutup(() => {})}>tutup</button>
+        </>
+      );
+    };
+    aturBahasaAktif('en');
+    render(
+      <ToastProvider>
+        <Pemicu />
+      </ToastProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'hapus' }));
+    expect(await screen.findByRole('button', { name: 'Cancel' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'tutup' }));
+    expect(await screen.findByText('Discard Unsaved Changes?')).toBeInTheDocument();
+    expect(screen.getByText('This form has unsaved changes. Closing now will discard them.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Yes, Discard Changes' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Stay Here' })).toBeInTheDocument();
+  });
+
+  it('#6 jamak drawer + Direct (Tanpa Proxy) dipertahankan; #7 pesan sinkron en dari field', () => {
+    expect(kamusId['penyedia.modelSatu']).toBe('Model');
+    expect(kamusEn['penyedia.modelSatu']).toBe('Model');
+    expect(kamusEn['penyedia.tabModel']).toBe('Models');
+    expect(kamusEn['penyedia.kunciSatu']).toBe('Key');
+    expect(kamusEn['penyedia.tabKunci']).toBe('Keys');
+    // Keputusan kosakata Arpay: label ini dipertahankan apa adanya.
+    expect(kamusId['penyedia.langsungDirect']).toBe('Direct (Tanpa Proxy)');
+    expect(kamusEn['penyedia.langsungDirect']).toBe('Direct (Tanpa Proxy)');
+    const res = {
+      count: 1,
+      failed_count: 2,
+      stale_models: ['model-lama'],
+      message: 'Berhasil menyinkronkan 1 model dari provider OpenAI; 2 model gagal disimpan (lihat log server); 1 model terpasang tidak lagi ada di upstream: model-lama — tidak diubah, menunggu keputusan operator',
+    };
+    expect(pesanHasilSinkron(res, 'OpenAI', 'id')).toBe(res.message);
+    aturBahasaAktif('en');
+    expect(pesanHasilSinkron(res, 'OpenAI', 'en')).toBe(
+      'Successfully synced 1 model from provider OpenAI; 2 models failed to save (see server log); 1 installed model is no longer available upstream: model-lama — left unchanged, awaiting operator decision',
+    );
   });
 });

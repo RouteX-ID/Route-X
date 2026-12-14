@@ -10,6 +10,7 @@ import { useDaftarkanPemeriksaKotor } from '../../lib/useDaftarkanPemeriksaKotor
 import { parseJumlahUsd } from '../../utils/money';
 import type { ExpirationPreset } from './types';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
+import type { KunciBahasa } from '../../lib/bahasa/kamus-id';
 
 export interface CreateAPIKeyDrawerProps {
   isOpen: boolean;
@@ -45,8 +46,8 @@ export const CreateAPIKeyDrawer: React.FC<CreateAPIKeyDrawerProps> = ({
   // B-944: nama + anggaran kini berkabel GalatField yang sama seperti
   // pasangan RPM/TPM — sebelumnya keduanya hanya toast, asimetris
   // dalam satu formulir. Toast dipertahankan (pola B-926).
-  const [galatNama, setGalatNama] = useState<string | null>(null);
-  const [galatAnggaran, setGalatAnggaran] = useState<string | null>(null);
+  const [galatNama, setGalatNama] = useState(false);
+  const [galatAnggaran, setGalatAnggaran] = useState<KunciBahasa | null>(null);
   const [monthlyBudgetUsd, setMonthlyBudgetUsd] = useState('');
   const [expirationPreset, setExpirationPreset] = useState<ExpirationPreset>('never');
   const [customDays, setCustomDays] = useState(30);
@@ -82,11 +83,11 @@ export const CreateAPIKeyDrawer: React.FC<CreateAPIKeyDrawerProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) {
-      setGalatNama(t('kunciApi.namaKunciWajib'));
+      setGalatNama(true);
       toast.error(t('kunciApi.namaKunciWajib'), t('kunciApi.dataKunciTidakLengkap'));
       return;
     }
-    setGalatNama(null);
+    setGalatNama(false);
     // Anggaran divalidasi di sini juga (V-FF-07) agar format koma desimal
     // "10,5" tidak lolos menjadi NaN di halaman: halaman tetap memagarinya
     // sekali lagi sebelum kunci dibuat.
@@ -94,8 +95,8 @@ export const CreateAPIKeyDrawer: React.FC<CreateAPIKeyDrawerProps> = ({
     if (anggaranTeks !== '') {
       const hasil = parseJumlahUsd(anggaranTeks);
       if (!hasil.ok) {
-        setGalatAnggaran(hasil.pesan);
-        toast.error(hasil.pesan, t('kunciApi.anggaranTidakValid'));
+        setGalatAnggaran(hasil.kunci);
+        toast.error(t(hasil.kunci), t('kunciApi.anggaranTidakValid'));
         return;
       }
     }
@@ -141,7 +142,7 @@ export const CreateAPIKeyDrawer: React.FC<CreateAPIKeyDrawerProps> = ({
     setName('');
     setRpm(120);
     setTpm(100000);
-    setGalatNama(null);
+    setGalatNama(false);
     setGalatAnggaran(null);
     setMonthlyBudgetUsd('');
     setExpirationPreset('never');
@@ -263,7 +264,7 @@ export const CreateAPIKeyDrawer: React.FC<CreateAPIKeyDrawerProps> = ({
           />
           {galatNama && (
             <GalatField id="api-key-name-galat" className="text-[11px] text-red-400">
-              {galatNama}
+              {t('kunciApi.namaKunciWajib')}
             </GalatField>
           )}
           <p className="text-[11px] text-text-muted">
@@ -396,7 +397,7 @@ export const CreateAPIKeyDrawer: React.FC<CreateAPIKeyDrawerProps> = ({
           </div>
           {galatAnggaran && (
             <GalatField id="key-anggaran-galat" className="text-[11px] text-red-400">
-              {galatAnggaran}
+              {t(galatAnggaran)}
             </GalatField>
           )}
           <p className="text-[11px] text-text-muted">

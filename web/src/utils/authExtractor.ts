@@ -1,13 +1,21 @@
-import { t } from '../lib/bahasa/inti';
+import type { KunciBahasa } from '../lib/bahasa/kamus-id';
 
 /**
  * Result of token extraction from an input string (e.g. redirect URL, callback hash, or raw key).
  */
+// PR-I3 (temuan Blacksmith #5): petunjuk ekstraksi disimpan
+// sebagai kunci kamus (+nilai) atau teks mentah netral-bahasa
+// (pasangan key=value) — bukan string terjemahan yang membeku
+// pada bahasa saat ditempel.
+export type PetunjukEkstraksi =
+  | { kunci: KunciBahasa; nilai?: Record<string, string> }
+  | { mentah: string };
+
 export interface AuthExtractionResult {
   token: string;
   source: 'query_param' | 'hash_param' | 'direct' | 'empty';
   paramName?: string;
-  cleanHint?: string;
+  petunjuk?: PetunjukEkstraksi;
 }
 
 /**
@@ -45,7 +53,7 @@ export function extractAuthTokenFromInput(input: string): AuthExtractionResult {
           token: val,
           source: 'query_param',
           paramName: key,
-          cleanHint: `${key}=${val.length > 16 ? val.slice(0, 8) + '...' : val}`,
+          petunjuk: { mentah: `${key}=${val.length > 16 ? val.slice(0, 8) + '...' : val}` },
         };
       }
     }
@@ -63,7 +71,7 @@ export function extractAuthTokenFromInput(input: string): AuthExtractionResult {
           token: val.trim(),
           source: 'hash_param',
           paramName: key,
-          cleanHint: t('penyedia.hashFragment', { kunci: key }),
+          petunjuk: { kunci: 'penyedia.hashFragment', nilai: { kunci: key } },
         };
       }
     }
@@ -98,7 +106,7 @@ export function extractAuthTokenFromInput(input: string): AuthExtractionResult {
             token: val.trim(),
             source: 'query_param',
             paramName: key,
-            cleanHint: t('penyedia.urlParam', { kunci: key }),
+            petunjuk: { kunci: 'penyedia.urlParam', nilai: { kunci: key } },
           };
         }
       }
@@ -114,7 +122,7 @@ export function extractAuthTokenFromInput(input: string): AuthExtractionResult {
               token: val.trim(),
               source: 'hash_param',
               paramName: key,
-              cleanHint: t('penyedia.hashFragment', { kunci: key }),
+              petunjuk: { kunci: 'penyedia.hashFragment', nilai: { kunci: key } },
             };
           }
         }
@@ -128,6 +136,6 @@ export function extractAuthTokenFromInput(input: string): AuthExtractionResult {
   return {
     token: trimmed,
     source: 'direct',
-    cleanHint: t('penyedia.tokenLangsung'),
+    petunjuk: { kunci: 'penyedia.tokenLangsung' },
   };
 }

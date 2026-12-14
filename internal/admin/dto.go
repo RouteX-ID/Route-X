@@ -1858,7 +1858,11 @@ type SyncModelsResponseDTO struct {
 	// ini tetapi tidak lagi ditemukan pada discovery terakhir (B-207).
 	// Hanya laporan — modelnya tidak dilepas/dinonaktifkan oleh sync.
 	StaleModels []string `json:"stale_models"`
-	Message     string   `json:"message"`
+	// FailedCount adalah jumlah model yang gagal disimpan pada
+	// sync parsial — field terstruktur agar klien dwibahasa dapat
+	// merakit peringatan tanpa mengurai Message Indonesia.
+	FailedCount int    `json:"failed_count"`
+	Message     string `json:"message"`
 }
 
 func (SyncModelsResponseDTO) adalahDTO() {}

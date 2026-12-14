@@ -34,7 +34,8 @@ import {
 } from './ProviderIcons';
 import { matchExistingProvider, slugNamaProvider, galatProviderBaru, type GalatProviderBaru } from './providerMatching';
 import { GalatField } from '../common/GalatField';
-import { extractAuthTokenFromInput } from '../../utils/authExtractor';
+import { extractAuthTokenFromInput, type PetunjukEkstraksi } from '../../utils/authExtractor';
+import type { KunciBahasa } from '../../lib/bahasa/kamus-id';
 import { useToast } from '../../context/ToastContext';
 import { usePenjagaPerubahan } from '../../lib/usePenjagaPerubahan';
 import { useDaftarkanPemeriksaKotor } from '../../lib/useDaftarkanPemeriksaKotor';
@@ -88,14 +89,26 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
 
   const [modalMode, setModalMode] = useState<'add_to_pool' | 'create_new'>('create_new');
   const [targetExistingProvider, setTargetExistingProvider] = useState<Provider | null>(null);
-  const [accountLabel, setAccountLabel] = useState('');
+  // PR-I3 (temuan Blacksmith #2): label bawaan yang belum disentuh
+  // disimpan sebagai deskriptor kunci (null-state edit), bukan
+  // string jadi — ganti bahasa saat form terbuka mengubah label
+  // bawaan yang tampil & tersimpan, edit manual dipertahankan.
+  type LabelBawaan = { kunci: KunciBahasa } | { kosong: true };
+  const [accountLabelEdit, setAccountLabelEdit] = useState<string | null>(null);
+  const [labelBawaan, setLabelBawaan] = useState<LabelBawaan>({ kosong: true });
+  const labelBawaanTeks = 'kunci' in labelBawaan ? t(labelBawaan.kunci) : '';
+  const accountLabel = accountLabelEdit ?? labelBawaanTeks;
+  const pasangLabelBawaan = (bawaan: LabelBawaan) => {
+    setLabelBawaan(bawaan);
+    setAccountLabelEdit(null);
+  };
 
   const [authTab, setAuthTab] = useState<'apikey' | 'oauth'>('apikey');
   const [quickApiKey, setQuickApiKey] = useState('');
   const [showApiKey, setShowApiKey] = useState(false);
   const [authFallbackInput, setAuthFallbackInput] = useState('');
   const [authExtractedToken, setAuthExtractedToken] = useState('');
-  const [authExtractionHint, setAuthExtractionHint] = useState('');
+  const [authExtractionHint, setAuthExtractionHint] = useState<PetunjukEkstraksi | null>(null);
   const [socketPingStatus, setSocketPingStatus] = useState<{ testing: boolean; latency?: number; ok?: boolean } | null>(null);
   // B-1051: ref sinkron penjaga lapis 1 handleTestSocket.
   const socketTestingRef = useRef(false);
@@ -107,7 +120,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
   // galatProviderBaru (satu sumber dengan validasiProviderBaru);
   // toast dipertahankan sebagai pengumuman tambahan.
   const [galatProvider, setGalatProvider] = useState<GalatProviderBaru | null>(null);
-  const [galatToken, setGalatToken] = useState<string | null>(null);
+  const [galatToken, setGalatToken] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [savingStep, setSavingStep] = useState('');
 
@@ -127,11 +140,11 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
   // klik preset dulu menimpa SELURUH isian form tanpa konfirmasi, termasuk
   // nama/base URL/API key yang sudah diketik operator. Kini penyimpangan
   // dari potret ini berarti ada isian manual yang akan hilang.
-  // B-1235: potret diperluas dengan `kind` dan disertai potret label
-  // akun (labelPotretRef) agar penjaga tutup di bawah menilai
-  // himpunan field yang sama dengan penjaga ganti-preset.
+  // B-1235: potret diperluas dengan `kind` agar penjaga tutup di
+  // bawah menilai himpunan field yang sama dengan penjaga
+  // ganti-preset. Kekotoran label akun dinilai dari null-state
+  // edit di atas (PR-I3 #2), bukan potret string.
   const potretFormRef = useRef<{ name: string; display_name: string; base_url: string; kind: string } | null>(null);
-  const labelPotretRef = useRef<string | null>(null);
 
   const setupPreset = (preset: KnownProviderPreset | null) => {
     setCurrentPreset(preset);
@@ -142,13 +155,11 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
         setModalMode('add_to_pool');
         const isOauth = preset.authLoginType === 'oauth_fallback';
         setAuthTab(isOauth ? 'oauth' : 'apikey');
-        const labelAwalPool = isOauth
-          ? ''
-          : preset.accountLabelPlaceholder
-            ? ''
-            : t('penyedia.akunTambahan');
-        setAccountLabel(labelAwalPool);
-        labelPotretRef.current = labelAwalPool;
+        pasangLabelBawaan(
+          isOauth || preset.accountLabelPlaceholderKey
+            ? { kosong: true }
+            : { kunci: 'penyedia.akunTambahan' },
+        );
         potretFormRef.current = {
           name: newProv.name,
           display_name: newProv.display_name,
@@ -159,8 +170,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
         setTargetExistingProvider(null);
         setModalMode('create_new');
         setAuthTab(preset.authLoginType === 'oauth_fallback' ? 'oauth' : 'apikey');
-        setAccountLabel(t('penyedia.akunUtama'));
-        labelPotretRef.current = t('penyedia.akunUtama');
+        pasangLabelBawaan({ kunci: 'penyedia.akunUtama' });
         const provBaru = {
           name: preset.name,
           display_name: preset.displayName,
@@ -183,8 +193,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
       setTargetExistingProvider(null);
       setModalMode('create_new');
       setAuthTab('apikey');
-      setAccountLabel(t('penyedia.kunciUtama'));
-      labelPotretRef.current = t('penyedia.kunciUtama');
+      pasangLabelBawaan({ kunci: 'penyedia.kunciUtama' });
       const provBaru = {
         name: 'custom-provider',
         display_name: t('penyedia.penyediaKustom'),
@@ -242,14 +251,14 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
       setQuickApiKey('');
       setAuthFallbackInput('');
       setAuthExtractedToken('');
-      setAuthExtractionHint('');
+      setAuthExtractionHint(null);
       setShowApiKey(false);
       setSelectedEgressPoolId('');
       setSocketPingStatus(null);
       setIsSaving(false);
       setSavingStep('');
       setGalatProvider(null);
-      setGalatToken(null);
+      setGalatToken(false);
       setShowPresetPicker(!initialPreset);
       setupPreset(initialPreset);
     }
@@ -260,7 +269,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
     setAuthFallbackInput(val);
     const res = extractAuthTokenFromInput(val);
     setAuthExtractedToken(res.token);
-    setAuthExtractionHint(res.cleanHint || '');
+    setAuthExtractionHint(res.petunjuk ?? null);
   };
 
   const handleTestSocket = async () => {
@@ -318,11 +327,10 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
         timeout_ms: 30000,
         egress_pool_id: undefined,
       });
-      setAccountLabel(t('penyedia.akunUtama'));
       // B-1235: beralih mode lewat tombol banner adalah penetapan
-      // ulang yang disengaja operator, bukan edit draf — potret
-      // penjaga tutup mengikuti keadaan hasil alih mode ini.
-      labelPotretRef.current = t('penyedia.akunUtama');
+      // ulang yang disengaja operator, bukan edit draf — label
+      // kembali ke bawaan belum-tersentuh hasil alih mode ini.
+      pasangLabelBawaan({ kunci: 'penyedia.akunUtama' });
       potretFormRef.current = {
         name: uniqueName,
         display_name: currentPreset.displayName,
@@ -337,15 +345,13 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
       setModalMode('add_to_pool');
       const isOauth = currentPreset?.authLoginType === 'oauth_fallback';
       setAuthTab(isOauth ? 'oauth' : 'apikey');
-      const labelAwalPool = isOauth
-        ? ''
-        : currentPreset?.accountLabelPlaceholder
-          ? ''
-          : t('penyedia.akunTambahan');
-      setAccountLabel(labelAwalPool);
       // B-1235: sama seperti switchToCreateNew — alih mode yang
-      // disengaja menetapkan ulang potret label penjaga tutup.
-      labelPotretRef.current = labelAwalPool;
+      // disengaja menetapkan ulang label bawaan belum-tersentuh.
+      pasangLabelBawaan(
+        isOauth || currentPreset?.accountLabelPlaceholderKey
+          ? { kosong: true }
+          : { kunci: 'penyedia.akunTambahan' },
+      );
     }
   };
 
@@ -376,12 +382,12 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
     if (modalMode === 'add_to_pool' && targetExistingProvider) {
       try {
         if (!effectiveApiKey) {
-          setGalatToken(t('penyedia.tokenWajib'));
+          setGalatToken(true);
           toast.error(t('penyedia.tokenWajib'), t('penyedia.dataPenyediaTidakLengkap'));
           setIsSaving(false);
           return;
         }
-        setGalatToken(null);
+        setGalatToken(false);
 
         // FE-03 (issue #49, temuan Neon ronde 2 PR #53): penentu jalur
         // saat submit HANYA tab yang sedang aktif. authLoginType
@@ -544,8 +550,8 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
   // cadangan tak-kosong — quickApiKey, authFallbackInput, atau
   // token terekstrak authExtractedToken; ATAU (b) form provider
   // (mode create_new) menyimpang dari potret preset awal pada
-  // name/display_name/base_url/kind; ATAU (c) label akun menyimpang
-  // dari potret label saat preset/mode terakhir diterapkan; ATAU
+  // name/display_name/base_url/kind; ATAU (c) label akun diedit
+  // manual menyimpang dari bawaan preset/mode terakhir; ATAU
   // (d) egress pool dipilih (selectedEgressPoolId tak-kosong, awal
   // selalu ''); ATAU (e) centang sinkronisasi diubah dari bawaan
   // true. Konfirmasi ganti-preset (pilihPreset, V-FF-09) TIDAK
@@ -562,7 +568,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
         potretForm.display_name !== newProv.display_name ||
         potretForm.base_url !== newProv.base_url ||
         potretForm.kind !== newProv.kind)) ||
-    (labelPotretRef.current !== null && accountLabel !== labelPotretRef.current) ||
+    (accountLabelEdit !== null && accountLabelEdit !== labelBawaanTeks) ||
     selectedEgressPoolId !== '' ||
     syncAfterSave !== true;
   const mintaTutup = usePenjagaPerubahan(confirmModal, formKotor);
@@ -739,7 +745,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                 {/* B-865: judul blok ringkasan di dalam Modal (judul dialog h2) = h3. */}
                 <h3 className="font-bold text-text-primary text-sm">{currentPreset.displayName}</h3>
                 <span className="text-[11px] text-text-secondary font-mono">
-                  {t('penyedia.dialek', { jenis: currentPreset.kind, tag: currentPreset.tag })}
+                  {t('penyedia.dialek', { jenis: currentPreset.kind, tag: t(currentPreset.tagKey) })}
                 </span>
               </div>
             </div>
@@ -827,7 +833,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                     />
                     {galatProvider?.field === 'name' && (
                       <GalatField id="provider-unique-id-galat" className="text-[11px] text-status-error mt-1">
-                        {galatProvider.pesan}
+                        {t(galatProvider.kunci, galatProvider.nilai)}
                       </GalatField>
                     )}
                     {slugNamaProvider(newProv.name) !== '' && slugNamaProvider(newProv.name) !== newProv.name.trim() && (
@@ -852,7 +858,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                     />
                     {galatProvider?.field === 'display_name' && (
                       <GalatField id="provider-display-name-galat" className="text-[11px] text-status-error mt-1">
-                        {galatProvider.pesan}
+                        {t(galatProvider.kunci, galatProvider.nilai)}
                       </GalatField>
                     )}
                   </div>
@@ -887,7 +893,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                     />
                     {galatProvider?.field === 'base_url' && (
                       <GalatField id="provider-base-url-galat" className="text-[11px] text-status-error mt-1">
-                        {galatProvider.pesan}
+                        {t(galatProvider.kunci, galatProvider.nilai)}
                       </GalatField>
                     )}
                   </div>
@@ -909,7 +915,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                 />
                 {galatProvider?.field === 'display_name' && (
                   <GalatField id="provider-preset-label-galat" className="text-[11px] text-status-error mt-1">
-                    {galatProvider.pesan}
+                    {t(galatProvider.kunci, galatProvider.nilai)}
                   </GalatField>
                 )}
               </div>
@@ -969,10 +975,10 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                   id="provider-account-label"
                   type="text"
                   placeholder={
-                    currentPreset?.accountLabelPlaceholder || t('penyedia.placeholderAkunKantor')
+                    currentPreset?.accountLabelPlaceholderKey ? t(currentPreset.accountLabelPlaceholderKey) : t('penyedia.placeholderAkunKantor')
                   }
                   value={accountLabel}
-                  onChange={(e) => setAccountLabel(e.target.value)}
+                  onChange={(e) => setAccountLabelEdit(e.target.value)}
                   className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface border border-border rounded-nav text-text-primary text-xs focus:outline-none focus:border-accent"
                 />
                 <p className="text-[11px] text-text-muted mt-1">
@@ -985,10 +991,10 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                   <label htmlFor="quick-api-key" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted">
                     {t('penyedia.kunciRahasiaApi')}
                   </label>
-                  {currentPreset?.apiKeyHelp && (
+                  {currentPreset?.apiKeyHelpKey && (
                     <span className="text-[11px] text-accent-text font-mono flex items-center gap-1">
                       <ExternalLink className="w-2.5 h-2.5" aria-hidden="true" />
-                      {currentPreset.apiKeyHelp}
+                      {t(currentPreset.apiKeyHelpKey)}
                     </span>
                   )}
                 </div>
@@ -999,7 +1005,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                     type={showApiKey ? 'text' : 'password'}
                     required
                     autoComplete="off"
-                    placeholder={currentPreset?.apiKeyPlaceholder || t('penyedia.placeholderKunciRahasia')}
+                    placeholder={currentPreset?.apiKeyPlaceholderKey ? t(currentPreset.apiKeyPlaceholderKey) : t('penyedia.placeholderKunciRahasia')}
                     value={quickApiKey}
                     onChange={(e) => setQuickApiKey(e.target.value)}
                     aria-invalid={galatToken ? true : undefined}
@@ -1025,7 +1031,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                 </div>
                 {galatToken && (
                   <GalatField id="quick-api-key-galat" className="text-[11px] text-status-error">
-                    {galatToken}
+                    {t('penyedia.tokenWajib')}
                   </GalatField>
                 )}
                 <p className="text-[11px] text-text-muted flex items-center gap-1.5">
@@ -1042,8 +1048,9 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                     <span>{t('penyedia.socketLokalJudul')}</span>
                   </div>
                   <p className="text-[11px] text-text-muted">
-                    {currentPreset?.authInstructions ||
-                      t('penyedia.petunjukSocketLokal')}
+                    {currentPreset?.authInstructionsKey
+                      ? t(currentPreset.authInstructionsKey)
+                      : t('penyedia.petunjukSocketLokal')}
                   </p>
                   <div className="pt-1 flex flex-wrap items-center gap-2">
                     <Button
@@ -1104,8 +1111,9 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                   <div>
                     <p className="font-semibold text-text-primary">{t('penyedia.bukaOtorisasiGoogle')}</p>
                     <p className="text-[11px] text-text-muted mt-0.5">
-                      {currentPreset?.authInstructions ||
-                        t('penyedia.petunjukOtorisasiGoogle')}
+                      {currentPreset?.authInstructionsKey
+                        ? t(currentPreset.authInstructionsKey)
+                        : t('penyedia.petunjukOtorisasiGoogle')}
                     </p>
                     <a
                       href={
@@ -1117,7 +1125,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                       className="inline-flex items-center gap-1.5 mt-2 px-3 py-2 rounded-lg bg-accent text-white font-semibold text-xs hover:opacity-90 transition-opacity min-h-[44px] sm:min-h-[38px]"
                       aria-label={t('penyedia.masukGoogleAria')}
                     >
-                      <span>{currentPreset?.authLoginLabel || t('penyedia.masukGoogle')}</span>
+                      <span>{currentPreset?.authLoginLabelKey ? t(currentPreset.authLoginLabelKey) : t('penyedia.masukGoogle')}</span>
                       <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
                     </a>
                   </div>
@@ -1143,14 +1151,14 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                     />
                     {galatToken && (
                       <GalatField id="oauth-fallback-input-galat" className="text-[11px] text-status-error">
-                        {galatToken}
+                        {t('penyedia.tokenWajib')}
                       </GalatField>
                     )}
                     {authExtractedToken && (
                       <div className="p-2 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-[11px] font-mono text-emerald-400 flex items-center gap-1.5">
                         <Check className="w-3.5 h-3.5 flex-shrink-0" aria-hidden="true" />
                         <span>
-                          {t('penyedia.kodeOtorisasiTerdeteksi', { petunjuk: authExtractionHint })}{' '}
+                          {t('penyedia.kodeOtorisasiTerdeteksi', { petunjuk: authExtractionHint ? ('kunci' in authExtractionHint ? t(authExtractionHint.kunci, authExtractionHint.nilai) : authExtractionHint.mentah) : '' })}{' '}
                           <strong className="text-text-primary">
                             {authExtractedToken.length > 25
                               ? `${authExtractedToken.slice(0, 12)}...${authExtractedToken.slice(-6)}`
@@ -1233,7 +1241,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                     />
                     {galatProvider?.field === 'name' && (
                       <GalatField id="adv-provider-name-galat" className="text-[11px] text-status-error mt-1">
-                        {galatProvider.pesan}
+                        {t(galatProvider.kunci, galatProvider.nilai)}
                       </GalatField>
                     )}
                     {slugNamaProvider(newProv.name) !== '' && slugNamaProvider(newProv.name) !== newProv.name.trim() && (
@@ -1257,7 +1265,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                     />
                     {galatProvider?.field === 'base_url' && (
                       <GalatField id="adv-provider-baseurl-galat" className="text-[11px] text-status-error mt-1">
-                        {galatProvider.pesan}
+                        {t(galatProvider.kunci, galatProvider.nilai)}
                       </GalatField>
                     )}
                   </div>
