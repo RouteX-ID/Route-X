@@ -109,6 +109,11 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
     });
   };
 
+  // Catatan PR #140: tidak ada filter per-mode atas kolomTakSah —
+  // InputBilangan melaporkan sah saat dilepas (cleanup FE-21),
+  // jadi entri maxAttempts/attemptsCombo terhapus sendiri begitu
+  // mode berganti dan kolomnya unmount.
+
   const resetForm = () => {
     setNewRule(INITIAL_RULE_STATE);
     setMode('model_only');
@@ -503,6 +508,11 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
 
             {showAdvanced && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3">
+                {/* B-1893: di mode combo anggaran percobaan diatur
+                    ComboBuilder dan payload menimpa max_attempts —
+                    field ini disembunyikan agar tidak ada dua
+                    field percobaan yang satu diam-diam dibuang. */}
+                {mode !== 'combo_routing' && (
                 <div>
                   <label htmlFor="create-rule-max-attempts" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1">
                     Maksimal Percobaan
@@ -518,6 +528,7 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
                     className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono text-xs focus:outline-none focus:border-accent transition-colors"
                   />
                 </div>
+                )}
                 <div>
                   <label htmlFor="create-rule-backoff" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1">
                     Jeda Backoff (ms)

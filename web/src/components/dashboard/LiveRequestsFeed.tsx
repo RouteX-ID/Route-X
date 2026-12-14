@@ -107,13 +107,20 @@ export const LiveRequestsFeed: React.FC<LiveRequestsFeedProps> = ({
                   onClick={() => onNavigate('/requests')}
                   aria-label={`Buka permintaan ${labelModel(req.requested_model || req.model_id)} di halaman Permintaan`}
                   title="Buka halaman Permintaan"
-                  className="w-full min-h-[44px] sm:min-h-[38px] py-2 px-1 flex items-center justify-between gap-2 text-left text-xs hover:bg-bg-surface-2/30 transition-colors cursor-pointer group focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+                  className="w-full min-h-[44px] py-2 px-1 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1 text-left text-xs hover:bg-bg-surface-2/30 transition-colors cursor-pointer group focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
                 >
-                  {/* Kiri: Status code, Model Name, Protocol */}
+                  {/* B-1894/PR-7: baris dua tingkat — panel umpan
+                      hanya 1/3 grid di desktop sehingga satu baris
+                      menekan nama model hingga 0–6 karakter.
+                      Grid dua kolom: lencana status di kolom 1,
+                      nama model + SSE + mata di kolom 2 baris 1,
+                      meta durasi/token/waktu di kolom 2 baris 2 —
+                      meta sejajar awal nama model oleh struktur
+                      grid, tanpa offset piksel hard-coded. */}
+                  <span className={`font-mono font-medium text-[11px] tabular-nums shrink-0 px-1.5 py-0.5 rounded border ${statusBadgeClass}`}>
+                    {req.status_code}
+                  </span>
                   <span className="flex items-center gap-2 min-w-0">
-                    <span className={`font-mono font-medium text-[11px] tabular-nums shrink-0 px-1.5 py-0.5 rounded border ${statusBadgeClass}`}>
-                      {req.status_code}
-                    </span>
                     {/* B-1063: title nilai penuh pada model terpotong
                         (pola B-890/B-963); nilai PENUH tampil di
                         inspektor Requests sebagai baris detail Model. */}
@@ -143,11 +150,18 @@ export const LiveRequestsFeed: React.FC<LiveRequestsFeedProps> = ({
                         </span>
                       </span>
                     )}
+                    <span className="p-1 text-text-muted group-hover:text-white transition-colors shrink-0" aria-hidden="true">
+                      <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+                    </span>
                   </span>
 
-                  {/* Kanan: Latency, Tokens, Time */}
-                  <span className="flex items-center gap-2 shrink-0 font-mono text-[11px] text-text-secondary">
-                    <span className="tabular-nums">{req.duration_ms}ms</span>
+                  {/* Baris 2 kolom 2: Latency, Tokens, Time.
+                      Neon PR-3: flex-wrap + min-w-0 — di 1024px
+                      panel hanya ±232px dan meta nowrap meluber
+                      +25px keluar tombol; segmen membungkus ke
+                      baris berikutnya, bukan menembus batas. */}
+                  <span className="col-start-2 flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0 font-mono text-[11px] text-text-secondary">
+                    <span className="tabular-nums whitespace-nowrap">{req.duration_ms}ms</span>
                     <span className="text-text-muted select-none" aria-hidden="true">·</span>
                     {/* W2-12: format sama dengan tabel Requests
                         (formatAngka id-ID — Polesan Q-04 memusatkan
@@ -155,10 +169,11 @@ export const LiveRequestsFeed: React.FC<LiveRequestsFeedProps> = ({
                         absen tampil '—', bukan 0 karangan dari `|| 0`.
                         W2-01: penanda lantai redup yang sama seperti
                         tabel/kartu. */}
-                    {/* B-1673: segmen token hanya tampil >= lg —
-                        panel umpan sempit bahkan di desktop,
-                        ruangnya diprioritaskan untuk nama model. */}
-                    <span className="text-text-muted tabular-nums hidden lg:inline">
+                    {/* PR-7: segmen token kini selalu tampil —
+                        meta pindah ke baris kedua sehingga tidak
+                        lagi berebut ruang dengan nama model
+                        (menggantikan pembatasan >= lg B-1673). */}
+                    <span className="text-text-muted tabular-nums whitespace-nowrap">
                       {req.total_tokens != null ? `${formatAngka(req.total_tokens)} tok` : '—'}
                       {req.usage_source === 'lantai' && (
                         <span
@@ -169,12 +184,9 @@ export const LiveRequestsFeed: React.FC<LiveRequestsFeedProps> = ({
                         </span>
                       )}
                     </span>
-                    <span className="text-text-muted select-none hidden lg:inline" aria-hidden="true">·</span>
+                    <span className="text-text-muted select-none" aria-hidden="true">·</span>
                     <span className="text-text-muted text-[11px] whitespace-nowrap">
                       {formatTimeAgo(req.created_at)}
-                    </span>
-                    <span className="p-1 text-text-muted group-hover:text-white transition-colors" aria-hidden="true">
-                      <Eye className="w-3.5 h-3.5" aria-hidden="true" />
                     </span>
                   </span>
                 </button>

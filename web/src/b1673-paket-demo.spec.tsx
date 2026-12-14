@@ -24,12 +24,21 @@ describe('B-1673: keterbacaan data (pemotongan & perusakan teks)', () => {
     expect(s).not.toContain('rounded-full text-[10px]');
   });
 
-  it('LiveRequestsFeed: nama model flex-1, slot SSE kondisional, token hanya >= lg', () => {
+  it('LiveRequestsFeed: nama model flex-1, slot SSE kondisional, meta dua baris (PR-7)', () => {
     const s = baca('components/dashboard/LiveRequestsFeed.tsx');
     expect(s).toContain('flex-1 min-w-0');
     expect(s).not.toContain('w-24 min-w-0');
     expect(s).not.toContain('inline-flex w-[34px] shrink-0');
-    expect(s).toContain('hidden lg:inline');
+    // PR-7 menggantikan pembatasan token >= lg B-1673: meta
+    // pindah ke baris kedua sehingga token selalu tampil tanpa
+    // menekan nama model. Ronde Blacksmith PR #140: kesejajaran
+    // meta kini oleh grid dua kolom (col-start-2), bukan offset
+    // piksel hard-coded pl-[46px].
+    expect(s).toContain('grid grid-cols-[auto_minmax(0,1fr)]');
+    // Neon PR-3: meta flex-wrap + min-w-0 (luber +25px di 1024px).
+    expect(s).toContain('col-start-2 flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0');
+    expect(s).not.toContain('pl-[46px]');
+    expect(s).not.toContain('hidden lg:inline');
   });
 
   it('ProviderCard: latensi tunggal (StatusDot), tanpa panah literal, kepala membungkus', () => {

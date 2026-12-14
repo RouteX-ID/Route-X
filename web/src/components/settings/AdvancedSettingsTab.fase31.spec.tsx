@@ -150,52 +150,51 @@ describe('AdvancedSettingsTab — nama aksesibel nilai parameter (B-907)', () =>
   });
 });
 
-// B-923: gulir "Kelola di Atas" menghormati prefers-reduced-motion —
-// pengguna reduced-motion mendapat gulir instan ('auto'), bukan halus.
-describe('AdvancedSettingsTab — gulir Kelola di Atas sadar reduced-motion (B-923)', () => {
-  const rendering = () => {
-    const gulir = vi.fn();
-    window.scrollTo = gulir as never;
+// B-1893 (menggantikan B-923): tombol kelola setelan terkelola
+// menavigasi ke tab pemiliknya — gulir "Kelola di Atas" lama
+// adalah no-op (pengelolaan di tab lain). Kunci terkelola tanpa
+// tab pemilik dikenal tidak menawarkan tombol kelola.
+describe('AdvancedSettingsTab — kelola menavigasi tab pemilik (B-1893)', () => {
+  it('system:response_cache → tombol membuka tab Performa & Cache + label tampil', () => {
+    const onNavigateTab = vi.fn();
+    render(
+      <AdvancedSettingsTab
+        {...propsDasar}
+        settings={[{ key: 'system:response_cache', value: 'x', description: 'Cache' }]}
+        editValues={{ 'system:response_cache': 'x' }}
+        onNavigateTab={onNavigateTab}
+      />,
+    );
+    expect(screen.getByText(/Cache Respons — dikelola tab Performa & Cache/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Buka Tab Performa & Cache/ }));
+    expect(onNavigateTab).toHaveBeenCalledWith('cache');
+    expect(screen.queryByRole('button', { name: /Kelola di Atas/ })).not.toBeInTheDocument();
+  });
+
+  it('system:domain:config → tombol membuka tab Domain', () => {
+    const onNavigateTab = vi.fn();
+    render(
+      <AdvancedSettingsTab
+        {...propsDasar}
+        settings={[{ key: 'system:domain:config', value: 'x', description: 'Domain' }]}
+        editValues={{ 'system:domain:config': 'x' }}
+        onNavigateTab={onNavigateTab}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Buka Tab Domain/ }));
+    expect(onNavigateTab).toHaveBeenCalledWith('domain');
+  });
+
+  it('kunci terkelola tak dikenal → tanpa tombol kelola', () => {
     render(
       <AdvancedSettingsTab
         {...propsDasar}
         settings={[{ key: 'system:reserved-uji', value: 'x', description: 'Baris terkelola non-CLI' }]}
         editValues={{ 'system:reserved-uji': 'x' }}
+        onNavigateTab={vi.fn()}
       />,
     );
-    return gulir;
-  };
-
-  it('reduced-motion cocok → scrollTo dengan behavior auto', () => {
-    const asli = window.matchMedia;
-    window.matchMedia = vi.fn().mockImplementation((q: string) => ({
-      matches: q.includes('prefers-reduced-motion'),
-      media: q, addEventListener: vi.fn(), removeEventListener: vi.fn(),
-      addListener: vi.fn(), removeListener: vi.fn(), dispatchEvent: vi.fn(),
-    })) as never;
-    try {
-      const gulir = rendering();
-      fireEvent.click(screen.getByRole('button', { name: /Kelola di Atas/ }));
-      expect(gulir).toHaveBeenCalledWith({ top: 0, behavior: 'auto' });
-    } finally {
-      window.matchMedia = asli;
-    }
-  });
-
-  it('reduced-motion tidak cocok → scrollTo tetap smooth', () => {
-    const asli = window.matchMedia;
-    window.matchMedia = vi.fn().mockImplementation((q: string) => ({
-      matches: false,
-      media: q, addEventListener: vi.fn(), removeEventListener: vi.fn(),
-      addListener: vi.fn(), removeListener: vi.fn(), dispatchEvent: vi.fn(),
-    })) as never;
-    try {
-      const gulir = rendering();
-      fireEvent.click(screen.getByRole('button', { name: /Kelola di Atas/ }));
-      expect(gulir).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' });
-    } finally {
-      window.matchMedia = asli;
-    }
+    expect(screen.queryByRole('button', { name: /Buka Tab|Kelola/ })).not.toBeInTheDocument();
   });
 });
 

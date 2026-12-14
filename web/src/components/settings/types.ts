@@ -116,6 +116,9 @@ export interface AdvancedSettingsTabProps {
   onEditChange: (key: string, value: string) => void;
   onSaveSetting: (key: string) => void;
   onDeleteSetting: (key: string) => void;
+  // B-1893: navigasi ke tab pemilik setelan terkelola (Domain /
+  // Performa & Cache) — menggantikan gulir-ke-atas no-op lama.
+  onNavigateTab?: (tab: SettingsTab) => void;
 }
 
 export interface CreateSettingModalProps {

@@ -26,7 +26,7 @@ export const Header: React.FC<HeaderProps> = ({
   const statusGateway = useGatewayStatus();
 
   return (
-    <header className="sticky top-0 z-30 h-14 border-b border-border bg-bg-base px-4 sm:px-6 flex items-center justify-between transition-colors">
+    <header className="sticky top-0 z-30 h-14 border-b border-border bg-bg-base px-4 sm:px-6 flex items-center justify-between gap-2 sm:gap-3 transition-colors">
       {/* Kiri: Mobile Hamburger + Breadcrumb tipis minimalis */}
       <div className="flex items-center gap-3 min-w-0">
         <button
@@ -52,8 +52,12 @@ export const Header: React.FC<HeaderProps> = ({
               disembunyikan (BUKAN dibelah — B-839 tetap dihormati)
               agar judul halaman mendapat ruang; merek tetap hidup
               di laci navigasi & sidebar. */}
-          <span className="text-text-muted font-normal select-none shrink-0 whitespace-nowrap max-[479px]:hidden">Route-X</span>
-          <span className="text-text-muted/60 select-none max-[479px]:hidden" aria-hidden="true">
+          {/* Neon PR-4: segmen merek + pemisah juga sembunyi
+              di md–lg (768–1023px, sidebar 232px sudah memuat
+              merek) — terukur 768px judul panjang terpotong
+              75/110px dan menempel pil status (gap 0). */}
+          <span className="text-text-muted font-normal select-none shrink-0 whitespace-nowrap max-[479px]:hidden md:max-lg:hidden">Route-X</span>
+          <span className="text-text-muted/60 select-none max-[479px]:hidden md:max-lg:hidden" aria-hidden="true">
             /
           </span>
           <h1 className="font-semibold text-text-primary tracking-tight truncate" title={title}>
@@ -131,7 +135,12 @@ export const Header: React.FC<HeaderProps> = ({
           </span>
         </div>
 
-        {/* Search button: clean minimal keycap pill (⌘K) */}
+        {/* Search button: clean minimal keycap pill (⌘K).
+            B-1894: lebar sedang w-32, penuh 280px mulai lg —
+            terukur render nyata 768px: w-[280px] menekan h1
+            judul halaman hingga lebar 0 dan w-44 masih
+            memotongnya di 32px (sidebar 232px); w-32 +
+            kbd sembunyi di bawah lg memberi h1 ruang penuh. */}
         {onOpenCommandPalette && (
           <>
             {/* B-935: tombol di dalam tooltip ini ber-kelas sm:hidden
@@ -151,16 +160,16 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               type="button"
               onClick={onOpenCommandPalette}
-              className="hidden sm:inline-flex items-center gap-2 h-9 w-[280px] max-w-full px-3 rounded-[9px] bg-bg-surface hover:bg-bg-surface-2 border border-border hover:border-border-hover text-xs text-text-secondary hover:text-white transition-colors group cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+              className="hidden sm:inline-flex items-center gap-2 h-9 w-32 lg:w-[280px] max-w-full px-3 rounded-[9px] bg-bg-surface hover:bg-bg-surface-2 border border-border hover:border-border-hover text-xs text-text-secondary hover:text-white transition-colors group cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
               aria-label="Buka Palet Perintah Cepat (Ctrl+K atau ⌘K)"
             >
               <Search
                 className="w-3.5 h-3.5 text-text-muted group-hover:text-white transition-colors"
                 aria-hidden="true"
               />
-              <span className="text-text-secondary group-hover:text-white text-xs">Cari cepat…</span>
+              <span className="text-text-secondary group-hover:text-white text-xs truncate">Cari cepat…</span>
               <kbd
-                className="ml-auto text-[11px] font-mono px-1.5 py-0.5 rounded-full bg-bg-surface-2 text-text-secondary border border-border group-hover:text-white transition-colors"
+                className="ml-auto hidden lg:inline-block text-[11px] font-mono px-1.5 py-0.5 rounded-full bg-bg-surface-2 text-text-secondary border border-border group-hover:text-white transition-colors"
                 aria-hidden="true"
               >
                 ⌘K
