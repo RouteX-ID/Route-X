@@ -132,7 +132,10 @@ export const Client: React.FC = () => {
   const [budgets, setBudgets] = useState<Budget[]>([]);
   const [pemakaian, setPemakaian] = useState<Map<string, BreakdownItem>>(new Map());
   const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  // Blacksmith ronde 4 PR #170: galat muat disimpan mentah
+  // ({ galat }), diterjemahkan saat render (pola Settings) agar
+  // mengikuti saklar bahasa; cek null untuk retry/simpan tetap.
+  const [loadError, setLoadError] = useState<{ galat: unknown } | null>(null);
   const [sumberGagal, setSumberGagal] = useState<KunciBahasa[]>([]);
   // Konsolidasi Client (6 Des 2026): penanda terpotong per sumber
   // (FE-38) + keadaan model khusus untuk drawer cakupan.
@@ -177,7 +180,7 @@ export const Client: React.FC = () => {
   const [scopeSearch, setScopeSearch] = useState('');
   const [allowedMentah, setAllowedMentah] = useState<{ model_ids: string[]; provider_ids: string[] } | null>(null);
   const [isSavingAllowed, setIsSavingAllowed] = useState(false);
-  const [allowedError, setAllowedError] = useState<string | null>(null);
+  const [allowedError, setAllowedError] = useState<{ galat: unknown } | null>(null);
   const [isAllowedLoading, setIsAllowedLoading] = useState(false);
   const allowedReqRef = useRef(0);
   const allowedEditedRef = useRef(false);
@@ -317,7 +320,7 @@ export const Client: React.FC = () => {
         // Pesan galat nyata tampil di QueryError (paritas halaman
         // Kunci API lama, B-555) — bukan teks generik yang menelan
         // penyebabnya.
-        setLoadError(getErrorMessage(err));
+        setLoadError({ galat: err });
       })
       .finally(() => {
         if (loadReqRef.current === req) setLoading(false);
@@ -851,7 +854,7 @@ export const Client: React.FC = () => {
     } catch (err: unknown) {
       if (allowedReqRef.current !== reqId) return;
       // B-445: kegagalan getAllowed tampil sebagai keadaan galat.
-      setAllowedError(getErrorMessage(err));
+      setAllowedError({ galat: err });
     } finally {
       if (allowedReqRef.current === reqId) setIsAllowedLoading(false);
     }
@@ -865,8 +868,11 @@ export const Client: React.FC = () => {
     gagal: modelsGagal || allowedError != null,
     jumlah: scopeSiap ? scopeOptions.length : 0,
   });
-  const galatScope =
-    allowedError ?? (modelsGagal ? t('client.daftarModelGagalDimuat') : null);
+  const galatScope = allowedError
+    ? getErrorMessage(allowedError.galat)
+    : modelsGagal
+      ? t('client.daftarModelGagalDimuat')
+      : null;
   const handleRetryScope = () => {
     if (allowedError != null && selectedKey) {
       void handleOpenAllowed(selectedKey);
@@ -1325,7 +1331,9 @@ export const Client: React.FC = () => {
         }
       />
 
-      {loadError && <QueryError message={loadError} onRetry={() => void loadData()} />}
+      {loadError && (
+        <QueryError message={getErrorMessage(loadError.galat)} onRetry={() => void loadData()} />
+      )}
       {sumberGagal.filter((x) => x !== 'client.sumberAnggaran').length > 0 && !loadError && (
         <div
           role="status"

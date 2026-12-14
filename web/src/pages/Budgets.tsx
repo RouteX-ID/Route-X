@@ -12,6 +12,11 @@ import { parseJumlahUsd } from '../utils/money';
 import { useBahasa } from '../lib/bahasa/BahasaProvider';
 import type { KunciBahasa } from '../lib/bahasa/kamus-id';
 import { QueryError } from '../components/common/QueryError';
+// Blacksmith ronde 4 PR #170: pesan galat muat yang TAMPIL
+// diterjemahkan saat render lewat helper utils/error (sadar
+// kunci kamus); helper budgets di bawah hanya membaca .message
+// dan tetap dipakai toast mutasi.
+import { getErrorMessage as pesanGalatTampil } from '../utils/error';
 import { PenandaDataTerakhir } from '../components/common/PenandaDataTerakhir';
 import { PeringatanDaftarTerpotong } from '../components/common/PeringatanDaftarTerpotong';
 import {
@@ -52,8 +57,8 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
   // FE-23: galat muat DIPISAH per sumber (budgetsError/limitsError) —
   // sebelumnya satu loadError bersama membuat tab yang sehat ikut
   // menampilkan layar galat dan CTA-nya lumpuh saat sumber lain gagal.
-  const [budgetsError, setBudgetsError] = useState<string | null>(null);
-  const [limitsError, setLimitsError] = useState<string | null>(null);
+  const [budgetsError, setBudgetsError] = useState<{ galat: unknown } | null>(null);
+  const [limitsError, setLimitsError] = useState<{ galat: unknown } | null>(null);
   // B-691 (Fase 35): keadaan basi PER SUMBER untuk daftar
   // anggaran — galat halaman dulu berbagi dengan daftar limits,
   // jadi gerbang toggle anggaran tidak boleh membaca galat bersama
@@ -169,17 +174,16 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
 
       // FE-23: galat dicatat per sumber — tab yang sehat tidak lagi
       // ikut lumpuh oleh kegagalan sumber lain.
-      setBudgetsError(bRes.status === 'rejected' ? getErrorMessage(bRes.reason) : null);
-      setLimitsError(lRes.status === 'rejected' ? getErrorMessage(lRes.reason) : null);
+      setBudgetsError(bRes.status === 'rejected' ? { galat: bRes.reason } : null);
+      setLimitsError(lRes.status === 'rejected' ? { galat: lRes.reason } : null);
       // B-691: daftar anggaran basi hanya bila SUMBER ANGGARAN
       // yang gagal sementara daftar lamanya tampil.
       setBudgetsBasi(bRes.status === 'rejected' && budgetsAdaRef.current);
       // B-713: hal yang sama untuk daftar limits.
       setLimitsBasi(lRes.status === 'rejected' && limitsAdaRef.current);
     } catch (err: unknown) {
-      const pesan = getErrorMessage(err);
-      setBudgetsError(pesan);
-      setLimitsError(pesan);
+      setBudgetsError({ galat: err });
+      setLimitsError({ galat: err });
     } finally {
       setIsLoading(false);
     }
@@ -515,7 +519,15 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
           // Ronde 1 Neon PR #71 (4): dedupe pesan identik — kedua
           // sumber bisa gagal dengan pesan yang sama (mis. 502 /
           // blok catch mengisi keduanya dengan string yang sama).
-          message={Array.from(new Set([budgetsError, limitsError].filter(Boolean))).join(' ')}
+          // Dedupe SESUDAH terjemahan: kegagalan identik dari dua
+          // sumber tetap tampil sekali dalam bahasa aktif.
+          message={Array.from(
+            new Set(
+              [budgetsError, limitsError].flatMap((e) =>
+                e ? [pesanGalatTampil(e.galat)] : [],
+              ),
+            ),
+          ).join(' ')}
           onRetry={() => void loadData()}
         />
       )}

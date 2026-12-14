@@ -16,6 +16,7 @@ import { usePenjagaPerubahan } from '../lib/usePenjagaPerubahan';
 import { useDaftarkanPemeriksaKotor } from '../lib/useDaftarkanPemeriksaKotor';
 import { labelPeran, labelStatusPengguna } from '../lib/labelStatus';
 import { kunciGalatPassword } from '../utils/password';
+import { getErrorMessage } from '../utils/error';
 import {
   DataTableShell,
   kelasSelKepala,
@@ -46,7 +47,11 @@ export const UsersPage: React.FC = () => {
     return () => clearInterval(id);
   }, []);
   const [isLoading, setIsLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  // Blacksmith ronde 4 PR #170: galat muat disimpan mentah
+  // ({ galat }) dan diterjemahkan saat render (pola Settings) —
+  // string hasil terjemahan membeku dalam bahasa saat gagal,
+  // sehingga saklar bahasa meninggalkan pesan bahasa lama.
+  const [loadError, setLoadError] = useState<{ galat: unknown } | null>(null);
   // B-1440: penanda daftar terpotong dari fetchAllPages (pengaman
   // halaman tercapai) — pola PeringatanDaftarTerpotong halaman APIKeys.
   const [daftarTerpotong, setDaftarTerpotong] = useState(false);
@@ -84,7 +89,7 @@ export const UsersPage: React.FC = () => {
   const [detail, setDetail] = useState<{ roles: string[]; permissions: string[] } | null>(null);
   // B-450: galat muat detail adalah keadaan tersendiri — dulu hanya
   // toast, sehingga drawer terjebak "Memuat detail…" selamanya.
-  const [detailError, setDetailError] = useState<string | null>(null);
+  const [detailError, setDetailError] = useState<{ galat: unknown } | null>(null);
   const [newUser, setNewUser] = useState<{ email: string; name: string; password: string; role: 'admin' | 'user' }>({
     email: '',
     name: '',
@@ -139,7 +144,7 @@ export const UsersPage: React.FC = () => {
       setLoadError(null);
     } catch (err) {
       if (generasi !== generasiMuatRef.current) return;
-      setLoadError(err instanceof Error ? err.message : String(err));
+      setLoadError({ galat: err });
     } finally {
       if (generasi === generasiMuatRef.current) {
         setIsLoading(false);
@@ -187,9 +192,8 @@ export const UsersPage: React.FC = () => {
       setPeranDetail(roles.includes('Admin') ? 'admin' : 'user');
     } catch (err) {
       if (detailReqRef.current !== reqId) return;
-      const pesan = err instanceof Error ? err.message : String(err);
-      setDetailError(pesan);
-      toast.error(t('pengguna.gagalMuatDetail', { pesan }));
+      setDetailError({ galat: err });
+      toast.error(t('pengguna.gagalMuatDetail', { pesan: getErrorMessage(err) }));
     }
   };
 
@@ -505,7 +509,7 @@ export const UsersPage: React.FC = () => {
 
       {loadError && (
         <div className="mb-4">
-          <QueryError message={loadError} onRetry={() => void loadAll()} />
+          <QueryError message={getErrorMessage(loadError.galat)} onRetry={() => void loadAll()} />
         </div>
       )}
 
@@ -929,7 +933,7 @@ export const UsersPage: React.FC = () => {
         {!detail && detailError ? (
           <div className="py-6 text-center space-y-3">
             <p role="alert" className="text-xs text-red-400">
-              {t('pengguna.detailBelumDimuat', { pesan: detailError })}
+              {t('pengguna.detailBelumDimuat', { pesan: getErrorMessage(detailError.galat) })}
             </p>
             <Button
               variant="secondary"
