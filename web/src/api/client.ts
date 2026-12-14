@@ -159,6 +159,10 @@ async function fetchBertenggat<T>(
   init: RequestInit,
   timeoutMs: number,
   proses: (res: Response) => Promise<T>,
+  // PR-8 ronde 9 (Neon PR8-R9-1): label pesan timeout memakai
+  // durasi tenggat ASLI pemanggil, bukan sisa tenggat bacaan
+  // ulang internal — sisa 400 ms tidak boleh terbaca "0 detik".
+  labelTimeoutMs?: number,
 ): Promise<T> {
   const gabungan = buatSinyalGabungan(timeoutMs, init.signal);
   try {
@@ -171,7 +175,7 @@ async function fetchBertenggat<T>(
         throw new ApiError(
           0,
           'request_timeout',
-          `Permintaan ke server melewati batas waktu ${Math.round(timeoutMs / 1000)} detik. Server mungkin sibuk — coba lagi.`
+          `Permintaan ke server melewati batas waktu ${Math.max(1, Math.round((labelTimeoutMs ?? timeoutMs) / 1000))} detik. Server mungkin sibuk — coba lagi.`
         );
       }
       throw new ApiError(0, 'request_aborted', 'Permintaan dibatalkan.');
@@ -231,7 +235,7 @@ async function segarkanCsrfToken(): Promise<boolean> {
   }
 }
 
-async function lakukanRequest<T>(path: string, options: OpsiRequest, sudahUlangCsrf: boolean): Promise<T> {
+async function lakukanRequest<T>(path: string, options: OpsiRequest, sudahUlangCsrf: boolean, labelTimeoutMs?: number): Promise<T> {
   const { timeoutMs = TIMEOUT_BAWAAN_MS, ...init } = options;
   const headers = new Headers(init.headers);
   if (!headers.has('Content-Type') && init.body && typeof init.body === 'string') {
@@ -274,6 +278,7 @@ async function lakukanRequest<T>(path: string, options: OpsiRequest, sudahUlangC
       }
       return { status: res.status, data: isi, jsonCacat: cacat };
     },
+    labelTimeoutMs,
   );
 
   if (status === 204) {
@@ -296,7 +301,7 @@ async function lakukanRequest<T>(path: string, options: OpsiRequest, sudahUlangC
     // lalu ulangi request yang sama tepat satu kali.
     if (status === 403 && galat.code === 'csrf_invalid' && mutasi && !sudahUlangCsrf) {
       if (await segarkanCsrfToken()) {
-        return lakukanRequest<T>(path, options, true);
+        return lakukanRequest<T>(path, options, true, labelTimeoutMs);
       }
     }
 
@@ -345,9 +350,10 @@ const getSedangTerbang = new Map<string, GetTerbang>();
 //   me-restart bacaan ini. Reset data dan restore cadangan
 //   berdampak global. Rute uji dikenali persis (ronde 7): menekan
 //   Uji webhook lain selama refresh daftar berjalan tidak boleh
-//   me-restart bacaan; dampaknya hanya riwayat pengiriman webhook
-//   itu, sedangkan probe penyedia menulis health+latency sehingga
-//   daftar penyedia dan health wajib dibaca ulang.
+//   me-restart bacaan; ping webhook hanya menulis audit, probe
+//   penyedia/egress menulis health+latency+audit, dan uji model
+//   menulis baris requests diagnostik (B-191) — bacaan yang
+//   dibaca ulang persis yang terdampak tulisan itu.
 // - Hanya respons SUKSES basi yang dibaca ulang. Galat/timeout
 //   diteruskan apa adanya: mengulang kegagalan hanya memperpanjang
 //   kunci daftar, dan galat tidak menerapkan data basi ke UI.
@@ -451,10 +457,11 @@ function mutasiMempengaruhi(mutasiPathname: string, getPathname: string): boolea
   if (/^\/api\/admin\/automation\/webhooks\/(?:[^/]+\/test|test-draft)$/.test(mutasiPathname)) {
     return audit;
   }
-  // Uji model tidak menulis keadaan apa pun di server
-  // (terverifikasi ke handler testProviderModel).
+  // Uji model menulis SATU baris requests diagnostik
+  // (catatJejakUjiModel, B-191; tanpa audit): daftar requests
+  // pra-uji wajib dibaca ulang, bacaan lain tidak terdampak.
   if (/^\/api\/admin\/upstreams\/providers\/[^/]+\/test-model$/.test(mutasiPathname)) {
-    return false;
+    return getPathname === scopeAdmin('requests');
   }
   const scope = scopeDari(mutasiPathname);
   if (diBawahScope(getPathname, scope)) return true;
@@ -511,7 +518,7 @@ async function requestInternal<T>(
   const janji = (async (): Promise<T> => {
     // Galat (termasuk timeout) diteruskan tanpa bacaan ulang —
     // lihat catatan ronde 6 di atas.
-    const hasil = await lakukanRequest<T>(path, options, false);
+    const hasil = await lakukanRequest<T>(path, options, false, durasiTenggatMs);
     if (adaMutasiTerdampakSejak(generasiAwal, pathnameDari(path))) {
       const sisaMs = tenggatAkhir - Date.now();
       if (sisaMs <= 0) {
@@ -530,7 +537,13 @@ async function requestInternal<T>(
     generasiAwal,
     tenggatAkhir,
   };
-  getSedangTerbang.set(kunci, entri);
+  // PR-8 ronde 9 (Neon PR8-R9-1): bacaan ulang internal
+  // ber-tenggat sisa pendek TIDAK didaftarkan ke peta dedup —
+  // ia tidak boleh menggusur entri segar pemanggil lain maupun
+  // dipinjam pemanggil baru yang tenggatnya jauh lebih panjang.
+  if (tenggatAkhirWarisan === undefined) {
+    getSedangTerbang.set(kunci, entri);
+  }
   const bersihkan = () => {
     if (getSedangTerbang.get(kunci) === entri) {
       getSedangTerbang.delete(kunci);
