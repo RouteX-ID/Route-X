@@ -73,7 +73,12 @@ export const Settings: React.FC = () => {
   const [settings, setSettings] = useState<RuntimeSettingItem[]>([]);
   const [editValues, setEditValues] = useState<Record<string, string>>({});
   const [isLoading, setIsLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  // Blacksmith ronde 3 PR #170 (P3): galat muat disimpan MENTAH
+  // ({ galat }) dan dirender getErrorMessage saat tampil — string
+  // beku saat gagal membuat banner tertinggal bahasa lama sesudah
+  // saklar bahasa (pindah tab tidak memuat ulang). Pola sama untuk
+  // domainError/backupError di bawah dan gagalMuat CacheTab.
+  const [loadError, setLoadError] = useState<{ galat: unknown } | null>(null);
   // Sisa W4-B04 (Tahap Redesain): waktu muat PENUH daftar
   // parameter terakhir yang BERHASIL — dicantumkan pada penanda
   // data terakhir di tab Lanjutan saat muat ulang gagal dan
@@ -124,7 +129,7 @@ export const Settings: React.FC = () => {
   // B-451: galat muat konfigurasi domain sebagai keadaan persisten
   // untuk tab — dulu hanya toast, sehingga domain terpasang tampak
   // "belum ada domain" sesudah toast hilang.
-  const [domainError, setDomainError] = useState<string | null>(null);
+  const [domainError, setDomainError] = useState<{ galat: unknown } | null>(null);
 
   // Backup & Disaster Recovery state
   const [backupStatus, setBackupStatus] = useState<BackupStatusResponse | null>(null);
@@ -132,7 +137,7 @@ export const Settings: React.FC = () => {
   // B-412: galat muat status backup — dulu kegagalannya hanya
   // console.error, jadi tab menampilkan status tak-terukur sebagai
   // klaim definitif.
-  const [backupError, setBackupError] = useState<string | null>(null);
+  const [backupError, setBackupError] = useState<{ galat: unknown } | null>(null);
   const [exportFormat, setExportFormat] = useState<'sql.gz' | 'sql'>('sql.gz');
   const [selectedBackupFile, setSelectedBackupFile] = useState<File | null>(null);
   const [isExporting, setIsExporting] = useState(false);
@@ -159,7 +164,7 @@ export const Settings: React.FC = () => {
       setLoadError(null);
       setSettingsDimuatPada(Date.now());
     } catch (err: unknown) {
-      setLoadError(getErrorMessage(err));
+      setLoadError({ galat: err });
     } finally {
       setIsLoading(false);
     }
@@ -182,7 +187,7 @@ export const Settings: React.FC = () => {
       setInputMode(modeSSLFormDariDTO(res.mode));
     } catch (err: unknown) {
       if (generasi !== generasiMuatDomainRef.current) return;
-      setDomainError(getErrorMessage(err));
+      setDomainError({ galat: err });
       toast.error(t('pengaturan.gagalMuatDomain', { pesan: getErrorMessage(err) }));
     } finally {
       if (generasi === generasiMuatDomainRef.current) {
@@ -203,7 +208,7 @@ export const Settings: React.FC = () => {
       // sebagai "Belum ada / Sistem siap di-backup" yang definitif
       // padahal statusnya tidak pernah terukur.
       console.error(t('pengaturan.gagalMuatStatusBackupLog'), err);
-      setBackupError(err instanceof Error ? err.message : String(err));
+      setBackupError({ galat: err });
     } finally {
       setIsBackupLoading(false);
     }
@@ -674,7 +679,7 @@ export const Settings: React.FC = () => {
       <PageHeader description={t('pengaturan.deskripsi')} />
 
       {loadError && (
-        <QueryError message={loadError} onRetry={() => void loadSettings()} />
+        <QueryError message={getErrorMessage(loadError.galat)} onRetry={() => void loadSettings()} />
       )}
 
       {/* Subnav Pengaturan — grid 2 kolom berpill di ponsel (B-1664),
@@ -764,7 +769,7 @@ export const Settings: React.FC = () => {
           isDomainSaving={isDomainSaving}
           isDomainDeleting={isDomainDeleting}
           domainFeedback={domainFeedback}
-          domainError={domainError}
+          domainError={domainError ? getErrorMessage(domainError.galat) : null}
           serverIP={serverIP}
           setInputDomain={setInputDomain}
           setInputMode={setInputMode}
@@ -788,7 +793,7 @@ export const Settings: React.FC = () => {
         <BackupTab
           backupStatus={backupStatus}
           isBackupLoading={isBackupLoading}
-          backupError={backupError}
+          backupError={backupError ? getErrorMessage(backupError.galat) : null}
           exportFormat={exportFormat}
           selectedBackupFile={selectedBackupFile}
           isRestoring={isRestoring}

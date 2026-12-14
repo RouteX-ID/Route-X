@@ -5,6 +5,7 @@ import { Checkbox } from '../common/Checkbox';
 import { QueryError } from '../common/QueryError';
 import { Copy, Check } from 'lucide-react';
 import { api } from '../../api/client';
+import { getErrorMessage } from '../../utils/error';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 
 export interface CLIExportModalProps {
@@ -32,9 +33,13 @@ export const CLIExportModal: React.FC<CLIExportModalProps> = ({
   const [exportScriptContent, setExportScriptContent] = useState('');
   const [exportScriptLoading, setExportScriptLoading] = useState(false);
   // B-618: exportScript GAGAL — tombol Salin dinonaktifkan agar
-  // payload yang diketahui gagal (header kunci + baris kegagalan)
-  // tidak tersalin; QueryError + Coba Lagi memulihkannya.
-  const [exportScriptGagal, setExportScriptGagal] = useState<string | null>(null);
+  // payload yang diketahui gagal tidak tersalin; QueryError + Coba
+  // Lagi memulihkannya. Blacksmith ronde 3 PR #170 (P3): yang
+  // disimpan galat MENTAH-nya — baris kegagalan pratinjau dulu
+  // dibekukan sebagai isi skrip dalam bahasa saat gagal, jadi
+  // sesudah saklar bahasa modal menampilkan dua bahasa; kedua
+  // pesan kini diturunkan getErrorMessage saat render.
+  const [exportScriptGagal, setExportScriptGagal] = useState<{ galat: unknown } | null>(null);
   // Pemicu muat ulang sesudah "Coba Lagi".
   const [muatUlangSkrip, setMuatUlangSkrip] = useState(0);
   const [includeKeyInModal, setIncludeKeyInModal] = useState(true);
@@ -54,9 +59,7 @@ export const CLIExportModal: React.FC<CLIExportModalProps> = ({
       })
       .catch((err: unknown) => {
         if (isMounted) {
-          const msg = err instanceof Error ? err.message : String(err);
-          setExportScriptGagal(msg);
-          setExportScriptContent(t('cli.skripGagalDimuatBaris', { pesan: msg }));
+          setExportScriptGagal({ galat: err });
         }
       })
       .finally(() => {
@@ -153,13 +156,17 @@ export const CLIExportModal: React.FC<CLIExportModalProps> = ({
           {exportScriptGagal !== null && (
             <div className="mb-3">
               <QueryError
-                message={t('cli.gagalMemuatSkripEkspor', { pesan: exportScriptGagal })}
+                message={t('cli.gagalMemuatSkripEkspor', { pesan: getErrorMessage(exportScriptGagal.galat) })}
                 onRetry={() => setMuatUlangSkrip((n) => n + 1)}
               />
             </div>
           )}
           <pre className="bg-bg-surface-2 p-4 rounded-inner border border-border text-xs font-mono text-text-primary overflow-x-auto max-h-96">
-            {exportScriptLoading ? t('cli.memuatSkrip') : modalRenderedScript}
+            {exportScriptLoading
+              ? t('cli.memuatSkrip')
+              : exportScriptGagal
+                ? t('cli.skripGagalDimuatBaris', { pesan: getErrorMessage(exportScriptGagal.galat) })
+                : modalRenderedScript}
           </pre>
         </div>
 

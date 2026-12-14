@@ -44,7 +44,15 @@ describe('B-1211: "target scope" di toast + pesan validasi anggaran', () => {
 
   it('pesan validasi memakai "target cakupan"', () => {
     const src = baca('pages/Budgets.tsx');
-    expect(src).toContain("pesan: t('anggaran.pilihTargetCakupan')"); expect(kamusId['anggaran.pilihTargetCakupan']).toBe('Pilih atau masukkan target cakupan.');
+    // Blacksmith ronde 3 PR #170 (P2): handler kini mengembalikan
+    // deskriptor berkunci { field, kunci } yang dirender dalam bahasa
+    // aktif, bukan pesan beku — kunci deskriptor lengkapnya (toast di
+    // baris atasnya memakai kunci yang sama, jadi asersi kunci saja
+    // tidak membuktikan jalur validasi).
+    expect(src).toContain(
+      "return { field: 'target' as const, kunci: 'anggaran.pilihTargetCakupan' as const };",
+    );
+    expect(kamusId['anggaran.pilihTargetCakupan']).toBe('Pilih atau masukkan target cakupan.');
   });
 });
 

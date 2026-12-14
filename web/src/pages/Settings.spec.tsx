@@ -1,9 +1,10 @@
 import React from 'react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Settings } from './Settings';
-import { api } from '../api/client';
+import { api, ApiError } from '../api/client';
+import { aturBahasaAktif } from '../lib/bahasa/inti';
 import type { DomainConfig, BackupStatusResponse } from '../types';
 
 // Mock focus-trap-react untuk jsdom
@@ -86,10 +87,23 @@ vi.mock('../api/client', () => ({
   ApiError: class ApiError extends Error {
     status: number;
     code: string;
-    constructor(status: number, code: string, message: string) {
+    param?: string;
+    kunciPesan?: string;
+    nilaiPesan?: Record<string, string | number>;
+    constructor(
+      status: number,
+      code: string,
+      message: string,
+      param?: string,
+      kunciPesan?: string,
+      nilaiPesan?: Record<string, string | number>,
+    ) {
       super(message);
       this.status = status;
       this.code = code;
+      this.param = param;
+      this.kunciPesan = kunciPesan;
+      this.nilaiPesan = nilaiPesan;
     }
   },
   setCsrfToken: vi.fn(),
@@ -120,6 +134,11 @@ vi.mock('../api/client', () => ({
 }));
 
 describe('Settings — Pengujian Halaman Modular & Terisolasi', () => {
+  afterEach(() => {
+    act(() => aturBahasaAktif('id'));
+    localStorage.removeItem('routex_bahasa');
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(api.system.settings).mockResolvedValue({ items: [...MOCK_SETTINGS] });
@@ -170,6 +189,42 @@ describe('Settings — Pengujian Halaman Modular & Terisolasi', () => {
     expect(
       await screen.findByText(/Konfigurasi domain belum dapat dimuat: jaringan putus/)
     ).toBeInTheDocument();
+  });
+
+  it('Blacksmith ronde 3 PR #170: banner galat muat domain ikut saklar bahasa tanpa request ulang', async () => {
+    // Galat frontend berkunci (offline): pesannya lahir Indonesia,
+    // tetapi banner wajib berubah PENUH sesudah saklar bahasa —
+    // pindah tab tidak memuat ulang, jadi string beku akan
+    // tertinggal bahasa lama di belakang judul Inggris.
+    vi.mocked(api.system.domain.get).mockRejectedValue(
+      new ApiError(
+        0,
+        'network',
+        'Tidak dapat menghubungi server Route-X. Periksa koneksi jaringan.',
+        undefined,
+        'umum.tidakDapatMenghubungiServer',
+      ),
+    );
+    render(<QueryClientProvider client={new QueryClient()}><Settings /></QueryClientProvider>);
+
+    expect(
+      await screen.findByText(
+        /Konfigurasi domain belum dapat dimuat: Tidak dapat menghubungi server Route-X\. Periksa koneksi jaringan\./,
+      ),
+    ).toBeInTheDocument();
+    expect(api.system.domain.get).toHaveBeenCalledTimes(1);
+
+    act(() => aturBahasaAktif('en'));
+
+    expect(
+      screen.getByText(
+        /Domain configuration could not be loaded: Cannot reach the Route-X server\. Check your network connection\./,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Tidak dapat menghubungi/)).not.toBeInTheDocument();
+    // Tanpa request ulang: perubahan murni render ulang dari galat
+    // mentah yang disimpan.
+    expect(api.system.domain.get).toHaveBeenCalledTimes(1);
   });
 
   it('berganti ke tab Backup dan memverifikasi status backup serta tombol download/upload', async () => {

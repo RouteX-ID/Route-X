@@ -1,6 +1,8 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, fireEvent, act } from '@testing-library/react';
 import { CLIExportModal } from './CLIExportModal';
+import { ApiError } from '../../api/client';
+import { aturBahasaAktif } from '../../lib/bahasa/inti';
 
 // Spec pengunci B-618: bila `exportScript()` GAGAL, tombol "Salin
 // Skrip" dinonaktifkan (+ QueryError + "Coba Lagi") sehingga payload
@@ -18,10 +20,23 @@ vi.mock('../../api/client', () => ({
   ApiError: class ApiError extends Error {
     status: number;
     code: string;
-    constructor(status: number, code: string, message: string) {
+    param?: string;
+    kunciPesan?: string;
+    nilaiPesan?: Record<string, string | number>;
+    constructor(
+      status: number,
+      code: string,
+      message: string,
+      param?: string,
+      kunciPesan?: string,
+      nilaiPesan?: Record<string, string | number>,
+    ) {
       super(message);
       this.status = status;
       this.code = code;
+      this.param = param;
+      this.kunciPesan = kunciPesan;
+      this.nilaiPesan = nilaiPesan;
     }
   },
   setCsrfToken: vi.fn(),
@@ -61,6 +76,11 @@ beforeEach(() => {
   exportScriptMock.mockReset();
 });
 
+afterEach(() => {
+  act(() => aturBahasaAktif('id'));
+  localStorage.removeItem('routex_bahasa');
+});
+
 describe('CLIExportModal — tombol Salin saat exportScript gagal (B-618)', () => {
   it('exportScript reject → QueryError + "Coba Lagi" tampil, tombol Salin DISABLED, klik tidak menyalin', async () => {
     exportScriptMock.mockRejectedValue(new Error('berkas hilang'));
@@ -73,6 +93,50 @@ describe('CLIExportModal — tombol Salin saat exportScript gagal (B-618)', () =
     expect(salin).toBeDisabled();
     fireEvent.click(salin);
     expect(onCopyMock).not.toHaveBeenCalled();
+  });
+
+  it('Blacksmith ronde 3 PR #170: kedua pesan gagal ikut saklar bahasa, Salin tetap disabled', async () => {
+    // Galat frontend berkunci: judul QueryError DAN baris pratinjau
+    // wajib berubah penuh sesudah saklar — baris pratinjau dulu
+    // dibekukan sebagai isi skrip bahasa lama.
+    exportScriptMock.mockRejectedValue(
+      new ApiError(
+        0,
+        'network',
+        'Tidak dapat menghubungi server Route-X. Periksa koneksi jaringan.',
+        undefined,
+        'umum.tidakDapatMenghubungiServer',
+      ),
+    );
+    renderModal();
+
+    expect(
+      await screen.findByText(
+        /Gagal memuat skrip ekspor: Tidak dapat menghubungi server Route-X\. Periksa koneksi jaringan\./,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /# Gagal memuat berkas: Tidak dapat menghubungi server Route-X\. Periksa koneksi jaringan\./,
+      ),
+    ).toBeInTheDocument();
+    expect(tombolSalin()).toBeDisabled();
+
+    act(() => aturBahasaAktif('en'));
+
+    expect(
+      screen.getByText(
+        /Failed to load export script: Cannot reach the Route-X server\. Check your network connection\./,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /# Failed to load file: Cannot reach the Route-X server\. Check your network connection\./,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Tidak dapat menghubungi/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Gagal memuat berkas/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Copy Script' })).toBeDisabled();
   });
 
   it('klik "Coba Lagi" sesudah gagal → fetch diulang dan tombol Salin aktif kembali', async () => {

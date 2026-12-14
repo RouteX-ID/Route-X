@@ -47,7 +47,10 @@ export const CacheTab: React.FC<CacheTabProps> = ({ onKotorChange }) => {
   const { t, tJamak } = useBahasa();
   const [cache, setCache] = useState<ResponseCacheStats | null>(null);
   const [memuat, setMemuat] = useState<boolean>(true);
-  const [gagalMuat, setGagalMuat] = useState<string | null>(null);
+  // Blacksmith ronde 3 PR #170 (P3): galat muat disimpan mentah dan
+  // dirender getErrorMessage saat tampil agar ikut saklar bahasa
+  // (pola loadError/domainError/backupError di Settings).
+  const [gagalMuat, setGagalMuat] = useState<{ galat: unknown } | null>(null);
   // B-1782: TTL dipegang sebagai BILANGAN sah lewat komponen bersama
   // InputBilangan (audit3 V-FF-18/V-FF-02): kolom memegang teks mentah
   // secara lokal — boleh dikosongkan saat mengetik, nilai hanya
@@ -108,7 +111,7 @@ export const CacheTab: React.FC<CacheTabProps> = ({ onKotorChange }) => {
       setTtlSah(true);
       setGagalMuat(null);
     } catch (err: unknown) {
-      setGagalMuat(getErrorMessage(err));
+      setGagalMuat({ galat: err });
     } finally {
       setMemuat(false);
     }
@@ -359,7 +362,7 @@ export const CacheTab: React.FC<CacheTabProps> = ({ onKotorChange }) => {
       {gagalMuat && (
         <div className="mt-4">
           <QueryError
-            message={t('pengaturan.gagalMuatStatistikCache', { pesan: gagalMuat })}
+            message={t('pengaturan.gagalMuatStatistikCache', { pesan: getErrorMessage(gagalMuat.galat) })}
             onRetry={() => void muat()}
           />
         </div>
