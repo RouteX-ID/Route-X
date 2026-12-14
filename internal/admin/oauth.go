@@ -269,7 +269,9 @@ func (h *Handlers) refreshOAuthSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if errBaca != nil {
-		httpx.BadRequest(w, r, "invalid_json", errBodyJSON.Error())
+		// MaxBytesError middleware (MAX_REQUEST_MIB=1, body chunked)
+		// kelasnya 413, bukan 400 invalid_json (PR-9-02).
+		tolakDecodeJSON(w, r, errBacaBody(errBaca))
 		return
 	}
 	if len(bytes.TrimSpace(mentah)) > 0 {

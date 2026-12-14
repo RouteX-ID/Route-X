@@ -591,8 +591,24 @@ var errBodyJSON = errors.New("body request bukan JSON yang sah, memuat field yan
 // LimitReader lama memotong body di batas lalu parser gagal di tengah
 // nilai sehingga klien disuruh memperbaiki JSON yang sebenarnya sah,
 // hanya terlalu besar. Batas global middleware (MAX_REQUEST_MIB)
-// tetap 413 lebih dulu untuk body yang lebih besar lagi.
+// bisa sama persis dengan batas ini (minimum 1 MiB): body chunked
+// yang melewatinya membuat MaxBytesReader middleware gagal di byte
+// ke-(batas+1) dengan *http.MaxBytesError — errBacaBody memetakannya
+// ke kelas yang sama agar tidak menyamar 400 invalid_json dan
+// menelan fallback 413 middleware (PR-9-02).
 var errBodyTerlaluBesar = errors.New("body request melebihi batas ukuran 1 MiB")
+
+// errBacaBody memetakan kegagalan membaca body ke kelas kontraknya:
+// *http.MaxBytesError dari MaxBytesReader middleware (MAX_REQUEST_MIB
+// bisa sama dengan maxAdminBodyBytes, body chunked tanpa
+// Content-Length) adalah 413, kegagalan baca lain 400 invalid_json.
+func errBacaBody(err error) error {
+	var maxErr *http.MaxBytesError
+	if errors.As(err, &maxErr) {
+		return errBodyTerlaluBesar
+	}
+	return errBodyJSON
+}
 
 // decodeJSON membaca request body JSON dengan batas ukuran aman maxAdminBodyBytes.
 // Body wajib memuat TEPAT satu nilai JSON: data berlebih sesudah nilai pertama
@@ -604,7 +620,7 @@ func decodeJSON(r *http.Request, v any) error {
 	// eksplisit, bukan menyamar sebagai JSON rusak.
 	mentah, err := io.ReadAll(io.LimitReader(r.Body, maxAdminBodyBytes+1))
 	if err != nil {
-		return errBodyJSON
+		return errBacaBody(err)
 	}
 	if len(mentah) > maxAdminBodyBytes {
 		return errBodyTerlaluBesar
@@ -748,8 +764,9 @@ type toggleEnabledReq struct {
 var errEnabledAbsen = errors.New("field enabled wajib diisi pada body toggle")
 
 // decodeToggleEnabled membaca body toggle dan mengembalikan nilai enabled
-// yang diminta. Error pertama adalah errBodyJSON (dari decodeJSON) atau
-// errEnabledAbsen; keduanya dipetakan pemanggil ke 400 yang sama.
+// yang diminta. Error-nya errBodyJSON/errBodyTerlaluBesar (dari
+// decodeJSON) atau errEnabledAbsen; tolakToggle memetakannya ke
+// 400/413 sesuai kelasnya.
 func decodeToggleEnabled(r *http.Request) (bool, error) {
 	var req toggleEnabledReq
 	if err := decodeJSON(r, &req); err != nil {
@@ -761,8 +778,9 @@ func decodeToggleEnabled(r *http.Request) (bool, error) {
 	return *req.Enabled, nil
 }
 
-// tolakToggle membalas 400 untuk body toggle yang tidak sah (JSON rusak,
-// field tak dikenal, atau enabled absen — B-088).
+// tolakToggle membalas penolakan body toggle yang tidak sah: 400
+// untuk JSON rusak/field tak dikenal/enabled absen (B-088), 413
+// untuk body kelewat besar (lewat tolakDecodeJSON).
 func tolakToggle(w http.ResponseWriter, r *http.Request, err error) {
 	if errors.Is(err, errEnabledAbsen) {
 		httpx.BadRequest(w, r, "enabled_required", err.Error())

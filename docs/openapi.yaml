@@ -2638,6 +2638,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/KuotaSesiResponseDTO"
+        '400':
+          $ref: "#/components/responses/400BadRequest"
         '401':
           $ref: "#/components/responses/401Unauthorized"
         '403':
@@ -3199,6 +3201,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/EgressPoolListEnvelope"
+        '400':
+          $ref: "#/components/responses/400BadRequest"
         '401':
           $ref: "#/components/responses/401Unauthorized"
         '403':
@@ -4297,7 +4301,7 @@ paths:
       parameters:
         - name: limit
           in: query
-          description: "Jumlah maksimum entri per halaman (paginasi kursor); nilai rusak atau <= 0 dijawab 400"
+          description: "Jumlah maksimum entri yang dikembalikan; nilai rusak atau <= 0 dijawab 400"
           schema:
             type: integer
       responses:

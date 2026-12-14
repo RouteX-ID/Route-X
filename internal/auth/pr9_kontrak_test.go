@@ -53,3 +53,22 @@ func TestPR9AuthSahLolos(t *testing.T) {
 		t.Fatalf("hasil urai salah: %+v", in)
 	}
 }
+
+// PR-9-02: di belakang MaxBytesReader middleware berambang <= batas
+// auth, body chunked kelewat besar gagal sebagai *http.MaxBytesError
+// dan wajib dijawab 413, bukan 400 JSON rusak.
+func TestPR9AuthMaxBytesReader413(t *testing.T) {
+	body := `{"email":"a@b.c","password":"` + strings.Repeat("a", maxAuthBodyBytes) + `"}`
+	w, r := pr9Permintaan(body)
+	r.Body = http.MaxBytesReader(w, r.Body, maxAuthBodyBytes)
+	var in LoginRequest
+	if decodeJSON(w, r, &in) {
+		t.Fatalf("body kelewat besar di belakang MaxBytesReader lolos decodeJSON auth")
+	}
+	if w.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("status %d, mau 413; body %s", w.Code, w.Body.String())
+	}
+	if !strings.Contains(w.Body.String(), "payload_too_large") {
+		t.Fatalf("body 413 tanpa kode payload_too_large: %s", w.Body.String())
+	}
+}

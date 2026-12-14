@@ -305,8 +305,9 @@ func (h *Handlers) listAuditLogs(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// limit dihormati seperti endpoint daftar lain (pola listAPIKeys):
-	// nilai tak sah/diabaikan memakai bawaan, dan repo.Page.Normalize
-	// menjepitnya ke MaxPageLimit (B-139).
+	// absen memakai bawaan, nilai rusak dijawab 400 invalid_parameter
+	// (B-1902), dan repo.Page.Normalize menjepitnya ke MaxPageLimit
+	// (B-139).
 	limit, ok := limitQueryAtau400(w, r)
 	if !ok {
 		return

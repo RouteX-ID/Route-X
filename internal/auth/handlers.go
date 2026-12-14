@@ -406,6 +406,15 @@ func decodeJSON(w http.ResponseWriter, r *http.Request, dst any) bool {
 	// akibat pemotongan LimitReader (B-1902, sama seperti admin).
 	mentah, err := io.ReadAll(io.LimitReader(r.Body, maxAuthBodyBytes+1))
 	if err != nil {
+		// MaxBytesReader middleware dengan ambang <= batas ini
+		// (body chunked) gagal sebagai *http.MaxBytesError:
+		// kelasnya 413, bukan 400 JSON rusak (PR-9-02).
+		var maxErr *http.MaxBytesError
+		if errors.As(err, &maxErr) {
+			httpx.WriteError(w, r, http.StatusRequestEntityTooLarge, httpx.ErrTypeInvalidRequest,
+				"payload_too_large", "body request melebihi batas ukuran 8 KiB")
+			return false
+		}
 		httpx.BadRequest(w, r, httpx.CodeInvalidRequest, "body request bukan JSON yang sah")
 		return false
 	}

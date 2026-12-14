@@ -7,6 +7,7 @@ package admin
 
 import (
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -100,5 +101,33 @@ func TestPR9CreatedAtRusak400(t *testing.T) {
 	r = httptest.NewRequest(http.MethodGet, "/", nil)
 	if ts, ok := createdAtQueryAtau400(w, r); !ok || !ts.IsZero() {
 		t.Errorf("created_at absen: ts=%v ok=%v, mau zero/true", ts, ok)
+	}
+}
+
+// PR-9-02: MAX_REQUEST_MIB=1 menyamai maxAdminBodyBytes; body chunked
+// melewati batas membuat MaxBytesReader middleware gagal dengan
+// *http.MaxBytesError di byte ke-(batas+1). Kelasnya wajib 413,
+// bukan 400 invalid_json yang menelan fallback 413 middleware.
+func TestPR9DecodeJSONMaxBytesReader413(t *testing.T) {
+	body := `{"nama":"` + strings.Repeat("a", maxAdminBodyBytes) + `"}`
+	w := httptest.NewRecorder()
+	r := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(body))
+	r.Body = http.MaxBytesReader(w, r.Body, maxAdminBodyBytes)
+	var req struct {
+		Nama string `json:"nama"`
+	}
+	err := decodeJSON(r, &req)
+	if !errors.Is(err, errBodyTerlaluBesar) {
+		t.Fatalf("decodeJSON di belakang MaxBytesReader sebatas: err=%v, mau errBodyTerlaluBesar", err)
+	}
+	// Jalur baca mentah refreshOAuthSession memakai pemetaan yang sama.
+	r2 := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(body))
+	r2.Body = http.MaxBytesReader(httptest.NewRecorder(), r2.Body, maxAdminBodyBytes)
+	_, errBaca := io.ReadAll(io.LimitReader(r2.Body, maxAdminBodyBytes+1))
+	if !errors.Is(errBacaBody(errBaca), errBodyTerlaluBesar) {
+		t.Fatalf("errBacaBody(MaxBytesError)=%v, mau errBodyTerlaluBesar", errBacaBody(errBaca))
+	}
+	if !errors.Is(errBacaBody(errors.New("putus")), errBodyJSON) {
+		t.Fatalf("errBacaBody(galat lain) mau errBodyJSON")
 	}
 }

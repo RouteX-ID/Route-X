@@ -9,6 +9,13 @@ package docs_test
 //  4. 400 hilang di GET upstreams/models, 413 hilang di
 //     login/change-password,
 //  5. BanListEnvelope.next_cursor fiktif (tidak pernah terbit).
+//
+// Ronde perbaikan Neon #145/Blacksmith PR #144 (PR-9-01/PR-9-04):
+// penjaga mekanis, bukan daftar statis — setiap operasi berparameter
+// query yang handler-nya validasi (limit/boolean/created_at/rentang
+// from-to lewat *QueryAtau400/rentangAtau400) wajib mendeklarasikan
+// respons 400, dan seluruh respons 4xx/5xx operasi Anthropic wajib
+// varian Anthropic.
 
 import (
 	"strings"
@@ -22,6 +29,7 @@ import (
 type pr9Operasi struct {
 	Parameters []struct {
 		Name string `yaml:"name"`
+		In   string `yaml:"in"`
 	} `yaml:"parameters"`
 	Responses map[string]struct {
 		Ref string `yaml:"$ref"`
@@ -97,10 +105,15 @@ func TestPR9OpenAPITanpaDrift(t *testing.T) {
 		if !ada {
 			t.Fatalf("PR9: POST %s hilang", jalur)
 		}
+		for status, resp := range op.Responses {
+			if len(status) == 3 && (status[0] == '4' || status[0] == '5') &&
+				!strings.HasSuffix(resp.Ref, "Anthropic") {
+				t.Errorf("PR9: POST %s respons %s merujuk %q, mau varian Anthropic", jalur, status, resp.Ref)
+			}
+		}
 		for _, status := range []string{"405", "500"} {
-			ref := op.Responses[status].Ref
-			if !strings.HasSuffix(ref, "Anthropic") {
-				t.Errorf("PR9: POST %s respons %s merujuk %q, mau varian Anthropic", jalur, status, ref)
+			if _, ada := op.Responses[status]; !ada {
+				t.Errorf("PR9: POST %s tidak mendeklarasikan %s", jalur, status)
 			}
 		}
 	}
@@ -118,5 +131,28 @@ func TestPR9OpenAPITanpaDrift(t *testing.T) {
 	// 5. BanListEnvelope tanpa next_cursor fiktif.
 	if _, ada := skema["BanListEnvelope"]["next_cursor"]; ada {
 		t.Errorf("PR9: BanListEnvelope masih memuat next_cursor yang tidak pernah terbit")
+	}
+
+	// 6. Mekanis (PR-9-01): operasi berparameter query tervalidasi
+	// handler (*QueryAtau400 / rentangAtau400) wajib deklarasi 400.
+	// Nama parameter di bawah adalah persis yang divalidasi helper
+	// itu; operasi baru yang memakainya tanpa 400 langsung merah.
+	tervalidasi := map[string]bool{
+		"limit": true, "enabled": true, "is_byok": true,
+		"only_errors": true, "refresh": true, "created_at": true,
+		"from": true, "to": true,
+	}
+	for jalur, item := range paths {
+		for metode, op := range item {
+			for _, param := range op.Parameters {
+				if param.In == "query" && tervalidasi[param.Name] {
+					if _, ada := op.Responses["400"]; !ada {
+						t.Errorf("PR9: %s %s berparameter query tervalidasi %q tetapi tidak mendeklarasikan 400",
+							strings.ToUpper(metode), jalur, param.Name)
+					}
+					break
+				}
+			}
+		}
 	}
 }
