@@ -159,13 +159,13 @@ describe('B-1639: perilaku BARU — menu, rute, halaman Client', () => {
     // sebagai entri pertama; menu Kunci API dilebur (tidak ada
     // lagi entri rute api-keys di bilah sisi).
     const src = baca('components/layout/Sidebar.tsx');
-    const grup = src.indexOf("title: 'Akses & Anggaran'");
+    const grup = src.indexOf("title: t('navigasi.grupAkses')");
     const klien = src.indexOf("path: '/client'", grup);
     const pengguna = src.indexOf("path: '/access/users'", grup);
     expect(grup).toBeGreaterThanOrEqual(0);
     expect(klien).toBeGreaterThan(grup);
     expect(pengguna).toBeGreaterThan(klien);
-    expect(src).toContain("{ name: 'Client', path: '/client', icon: Laptop }");
+    expect(src).toContain("{ name: t('navigasi.client'), path: '/client', icon: Laptop }");
     expect(src).not.toContain("path: '/access/api-keys'");
     expect(src).not.toContain("name: 'Kunci API'");
   });
@@ -173,7 +173,7 @@ describe('B-1639: perilaku BARU — menu, rute, halaman Client', () => {
   it('App: rute /client terdaftar dengan judul Client', () => {
     const src = baca('App.tsx');
     expect(src).toContain("case '/client':");
-    expect(src).toContain("return 'Client';");
+    expect(src).toContain("return terjemah('navigasi.client');");
     expect(src).toContain('<Client />');
   });
 

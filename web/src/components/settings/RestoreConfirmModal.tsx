@@ -3,6 +3,7 @@ import { Modal } from '../common/Modal';
 import { Button } from '../common/Button';
 import { Upload, AlertCircle } from 'lucide-react';
 import type { RestoreConfirmModalProps } from './types';
+import { localeAktif } from '../../lib/bahasa/inti';
 
 export const RestoreConfirmModal: React.FC<RestoreConfirmModalProps> = ({
   isOpen,
@@ -65,7 +66,7 @@ export const RestoreConfirmModal: React.FC<RestoreConfirmModalProps> = ({
           <div className="flex justify-between text-text-secondary">
             <span>Ukuran Berkas:</span>
             <span className="text-accent-text">
-              {selectedBackupFile ? `${(selectedBackupFile.size / 1024).toLocaleString('id-ID', { maximumFractionDigits: 1 })} KB` : '-'}
+              {selectedBackupFile ? `${(selectedBackupFile.size / 1024).toLocaleString(localeAktif(), { maximumFractionDigits: 1 })} KB` : '-'}
             </span>
           </div>
           <div className="flex justify-between text-text-secondary">

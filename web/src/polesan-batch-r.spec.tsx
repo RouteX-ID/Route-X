@@ -235,7 +235,7 @@ describe('R-04 — judul toast validasi formulir spesifik per formulir', () => {
 describe('R-05 — elipsis satu karakter "…" di semua teks dinamis', () => {
   const situs: Array<[string, string[], string[]]> = [
     // [berkas, string lama yang harus hilang, string baru yang harus ada]
-    ['App.tsx', ['Memuat modul {title}...'], ['Memuat modul {title}…']],
+    ['lib/bahasa/kamus-id.ts', ['Memuat modul {nama}...'], ['Memuat modul {nama}…']],
     ['pages/Observability.tsx', ['Memuat data telemetri...'], ['Memuat data telemetri…']],
     ['pages/Requests.tsx', ['Muat Lebih Banyak...'], ['Muat Lebih Banyak…']],
     ['pages/AuditLogs.tsx', [], ['Muat Lebih Banyak…']],
@@ -244,7 +244,7 @@ describe('R-05 — elipsis satu karakter "…" di semua teks dinamis', () => {
       ['Menyimpan...', 'Memuat riwayat pengiriman...', 'Memuat detail...'],
       ['Menyimpan…', 'Memuat riwayat pengiriman…', 'Muat Lebih Banyak…'],
     ],
-    ['components/layout/Header.tsx', ['Cari cepat...'], ['Cari cepat…']],
+    ['lib/bahasa/kamus-id.ts', ['Cari cepat...'], ['Cari cepat…']],
     [
       'components/apikeys/APIKeyScopeDrawer.tsx',
       ['Cari model atau penyedia AI...', 'Memuat daftar model...'],
@@ -277,9 +277,9 @@ describe('R-05 — elipsis satu karakter "…" di semua teks dinamis', () => {
       ['Ketik untuk memfilter…'],
     ],
     [
-      'components/layout/CommandPalette.tsx',
+      'lib/bahasa/kamus-id.ts',
       ["'Cache')..."],
-      ["'Cache')…"],
+      ["Cache')…"],
     ],
     [
       'pages/Client.tsx',

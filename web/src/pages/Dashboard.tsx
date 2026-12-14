@@ -25,6 +25,7 @@ import {
   type PrefQuickStart,
 } from '../components/dashboard/quickstartPrefs';
 import { ChevronDown, Cpu } from 'lucide-react';
+import { localeAktif } from '../lib/bahasa/inti';
 
 const TrafficChart = React.lazy(() =>
   import('../components/dashboard/TrafficChart').then((m) => ({ default: m.TrafficChart }))
@@ -459,7 +460,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
             dataTerakhirPada !== null
               ? `Data di bawah adalah data terakhir yang berhasil dimuat pada ${new Date(
                   dataTerakhirPada,
-                ).toLocaleString('id-ID', {
+                ).toLocaleString(localeAktif(), {
                   dateStyle: 'medium',
                   timeStyle: 'medium',
                 })}, bukan keadaan terukur saat ini.`

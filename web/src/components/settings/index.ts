@@ -7,3 +7,4 @@ export * from './AdvancedSettingsTab';
 export * from './CreateSettingModal';
 export * from './RestoreConfirmModal';
 export * from './ResetDataModal';
+export * from './BahasaTab';

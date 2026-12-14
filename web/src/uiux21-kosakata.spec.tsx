@@ -76,7 +76,7 @@ describe('B-1093: kosakata "Live" pada fitur uji menjadi "Langsung"', () => {
   it('CommandPalette: subtitle navigasi diagnostik memakai "uji langsung"', () => {
     const src = baca('components/layout/CommandPalette.tsx');
     expect(src).not.toContain('Checklist uji live gateway');
-    expect(src).toContain('Daftar periksa uji langsung gateway');
+    expect(src).toContain("t('palet.subKesehatan')");
   });
 });
 

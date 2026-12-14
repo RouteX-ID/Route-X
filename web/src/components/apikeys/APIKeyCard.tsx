@@ -27,6 +27,7 @@ import { statusKlien, ringkasanBatas, catatanDorman } from '../../lib/statusKunc
 import { formatTanggal } from '../../lib/formatWaktu';
 import { formatToken } from '../../lib/formatToken';
 import type { APIKeyCardProps } from './types';
+import { localeAktif } from '../../lib/bahasa/inti';
 
 export const APIKeyCard: React.FC<APIKeyCardProps> = ({
   apiKey,
@@ -345,7 +346,7 @@ export const APIKeyCard: React.FC<APIKeyCardProps> = ({
               </span>
               <span className="font-mono text-text-secondary">
                 {pemakaian
-                  ? `${pemakaian.requests.toLocaleString('id-ID')} permintaan · ${formatToken(pemakaian.total_tokens)} token`
+                  ? `${pemakaian.requests.toLocaleString(localeAktif())} permintaan · ${formatToken(pemakaian.total_tokens)} token`
                   : 'Belum ada pemakaian'}
               </span>
             </div>

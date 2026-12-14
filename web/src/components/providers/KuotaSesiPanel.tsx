@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import type { KuotaBucket, KuotaGrup, KuotaSesi, StatusKuotaSesi } from '../../types';
+import { localeAktif } from '../../lib/bahasa/inti';
 
 // Panel kuota per sesi OAuth (fase fitur kuota provider, MR-B).
 // Komponen MURNI render: pengambilan data dilakukan CredentialsTab supaya
@@ -41,21 +42,21 @@ function teksRelatifReset(tanggal: Date, sekarang: number): string {
 }
 
 // Teks reset lengkap: tanggal absolut lokal id-ID (gaya formatTanggal di
-// PricingDrawer: toLocaleString('id-ID')) + hitung mundur relatif.
+// PricingDrawer: toLocaleString(localeAktif())) + hitung mundur relatif.
 // reset_time kosong → "Waktu setel ulang tidak diketahui"; tak terparse →
 // teks mentah server ditampilkan apa adanya.
 function formatResetKuota(resetTime: string, sekarang: number = Date.now()): string {
   if (!resetTime) return 'Waktu setel ulang tidak diketahui';
   const tanggal = new Date(resetTime);
   if (Number.isNaN(tanggal.getTime())) return resetTime;
-  return `Setel ulang ${tanggal.toLocaleString('id-ID')} (${teksRelatifReset(tanggal, sekarang)})`;
+  return `Setel ulang ${tanggal.toLocaleString(localeAktif())} (${teksRelatifReset(tanggal, sekarang)})`;
 }
 
 function formatDiambilPada(diambilPada: string): string {
   if (!diambilPada) return '';
   const tanggal = new Date(diambilPada);
   if (Number.isNaN(tanggal.getTime())) return diambilPada;
-  return tanggal.toLocaleString('id-ID');
+  return tanggal.toLocaleString(localeAktif());
 }
 
 const BarisBucket: React.FC<{ bucket: KuotaBucket; sekarang: number }> = ({ bucket, sekarang }) => {

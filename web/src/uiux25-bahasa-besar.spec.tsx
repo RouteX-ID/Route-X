@@ -64,7 +64,7 @@ describe('B-1213: "Reset ..." / "Waktu reset tidak diketahui" di kuota sesi', ()
   it('template tanggal memakai "Setel ulang ..."', () => {
     const src = baca('components/providers/KuotaSesiPanel.tsx');
     expect(src).not.toContain('Reset ${');
-    expect(src).toContain('`Setel ulang ${tanggal.toLocaleString(\'id-ID\')} (${teksRelatifReset(tanggal, sekarang)})`');
+    expect(src).toContain('`Setel ulang ${tanggal.toLocaleString(localeAktif())} (${teksRelatifReset(tanggal, sekarang)})`');
   });
 
   it('pesan waktu tidak diketahui memakai "Waktu setel ulang tidak diketahui"', () => {

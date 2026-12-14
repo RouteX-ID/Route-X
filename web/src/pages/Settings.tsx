@@ -3,7 +3,7 @@ import { api } from '../api/client';
 import type { DomainConfig, BackupStatusResponse, ResetDataScope } from '../types';
 import { PageHeader } from '../components/common/PageHeader';
 import { QueryError } from '../components/common/QueryError';
-import { Globe, Sliders, Database, Zap } from 'lucide-react';
+import { Globe, Sliders, Database, Zap, Languages } from 'lucide-react';
 import { useToast } from '../context/ToastContext';
 import { useQueryClient } from '@tanstack/react-query';
 import { usePenjagaPerubahan } from '../lib/usePenjagaPerubahan';
@@ -14,6 +14,7 @@ import {
   CacheTab,
   BackupTab,
   AdvancedSettingsTab,
+  BahasaTab,
   CreateSettingModal,
   RestoreConfirmModal,
   ResetDataModal,
@@ -28,9 +29,11 @@ import {
   getErrorMessage,
   modeSSLFormDariDTO,
 } from '../components/settings';
+import { useBahasa } from '../lib/bahasa/BahasaProvider';
 
 export const Settings: React.FC = () => {
   const { toast, confirmModal } = useToast();
+  const { t } = useBahasa();
 
   // Tab Navigasi: 'domain' | 'backup' | 'advanced'
   const [activeTab, setActiveTab] = useState<SettingsTab>('domain');
@@ -627,7 +630,7 @@ export const Settings: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <PageHeader description="Pengaturan gateway: domain dan HTTPS, performa dan cache, cadangan dan pemulihan, serta parameter runtime." />
+      <PageHeader description={t('pengaturan.deskripsi')} />
 
       {loadError && (
         <QueryError message={loadError} onRetry={() => void loadSettings()} />
@@ -640,7 +643,7 @@ export const Settings: React.FC = () => {
           di bawahnya — aria-orientation statis "vertical" mengikuti
           bentuk utama desktop; tanpa roving tabindex ini hanya
           pengumuman teknologi bantu. */}
-      <div role="tablist" aria-orientation="vertical" aria-label="Subnavigasi Pengaturan" className="grid grid-cols-2 lg:flex lg:flex-col border-b lg:border-b-0 border-border/80 gap-2 pb-3 lg:pb-0 mb-6 lg:mb-0 lg:w-52 lg:shrink-0">
+      <div role="tablist" aria-orientation="vertical" aria-label={t('pengaturan.subnavigasi')} className="grid grid-cols-2 lg:flex lg:flex-col border-b lg:border-b-0 border-border/80 gap-2 pb-3 lg:pb-0 mb-6 lg:mb-0 lg:w-52 lg:shrink-0">
         <button
           type="button"
           role="tab" id="settings-tab-domain" aria-controls="settings-tabpanel-domain" aria-selected={activeTab === 'domain'}
@@ -652,7 +655,7 @@ export const Settings: React.FC = () => {
           }`}
         >
           <Globe className="w-4 h-4 shrink-0 text-accent-text" />
-          <span>Domain & HTTPS</span>
+          <span>{t('pengaturan.tabDomain')}</span>
         </button>
         <button
           type="button"
@@ -665,7 +668,7 @@ export const Settings: React.FC = () => {
           }`}
         >
           <Zap className="w-4 h-4 shrink-0 text-accent-text" />
-          <span>Performa &amp; Cache</span>
+          <span>{t('pengaturan.tabCache')}</span>
         </button>
         <button
           type="button"
@@ -678,7 +681,7 @@ export const Settings: React.FC = () => {
           }`}
         >
           <Database className="w-4 h-4 shrink-0 text-accent-text" />
-          <span>Cadangan & Pemulihan</span>
+          <span>{t('pengaturan.tabBackup')}</span>
         </button>
         <button
           type="button"
@@ -691,7 +694,20 @@ export const Settings: React.FC = () => {
           }`}
         >
           <Sliders className="w-4 h-4 shrink-0 text-accent-text" />
-          <span>Pengaturan Lanjutan</span>
+          <span>{t('pengaturan.tabLanjutan')}</span>
+        </button>
+        <button
+          type="button"
+          role="tab" id="settings-tab-bahasa" aria-controls="settings-tabpanel-bahasa" aria-selected={activeTab === 'bahasa'}
+          onClick={() => pindahTabBerpenjaga('bahasa')}
+          className={`col-span-2 min-h-[44px] lg:min-h-0 px-4 py-2.5 lg:px-3 lg:py-2 text-xs font-semibold rounded-lg lg:w-full transition-colors flex items-center gap-2 cursor-pointer text-left ${
+            activeTab === 'bahasa'
+              ? 'text-text-primary bg-bg-surface-2 ring-1 ring-inset ring-accent/40'
+              : 'text-text-muted hover:text-text-primary hover:bg-bg-surface-2/40'
+          }`}
+        >
+          <Languages className="w-4 h-4 shrink-0 text-accent-text" />
+          <span>{t('pengaturan.tabBahasa')}</span>
         </button>
       </div>
 
@@ -773,6 +789,13 @@ export const Settings: React.FC = () => {
           onDeleteSetting={(key) => void handleDeleteSetting(key)}
           onNavigateTab={pindahTabBerpenjaga}
         />
+        </div>
+      )}
+
+      {/* 4. Bahasa Antarmuka (PR-I1) */}
+      {activeTab === 'bahasa' && (
+        <div role="tabpanel" id="settings-tabpanel-bahasa" aria-labelledby="settings-tab-bahasa">
+          <BahasaTab />
         </div>
       )}
 

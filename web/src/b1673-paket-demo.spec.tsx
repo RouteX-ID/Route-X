@@ -220,7 +220,7 @@ describe('B-1673: standar terukur (fon >= 11px, sentuh >= 28px, palet)', () => {
 
   it('CommandPalette: tombol tutup X + input berlantai 44/32px (B-1677, menggantikan lantai 28px B-1673) + footer membungkus bercelah', () => {
     const s = baca('components/layout/CommandPalette.tsx');
-    expect(s).toContain('aria-label="Tutup palet perintah"');
+    expect(s).toContain("aria-label={t('palet.tutup')}");
     expect(s).toContain('min-h-[44px] sm:min-h-[32px] py-1');
     expect(s).toContain('flex flex-wrap items-center justify-between gap-x-3 gap-y-1');
   });

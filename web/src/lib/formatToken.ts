@@ -1,8 +1,9 @@
+import { localeAktif } from './bahasa/inti';
 // Polesan P-07: satu aturan format jumlah token untuk semua
 // permukaan — <1000 angka penuh, >=1000 ringkas satu desimal
 // mengikuti locale id-ID ("1,2k"), >=1jt "M" dengan aturan sama.
 const ringkas = (n: number, pembagi: number) =>
-  (n / pembagi).toLocaleString('id-ID', {
+  (n / pembagi).toLocaleString(localeAktif(), {
     minimumFractionDigits: 1,
     maximumFractionDigits: 1,
   });
@@ -11,7 +12,7 @@ export function formatToken(n: number): string {
   if (!Number.isFinite(n)) return '0';
   if (n >= 1_000_000) return `${ringkas(n, 1_000_000)}M`;
   if (n >= 1000) return `${ringkas(n, 1000)}k`;
-  return n.toLocaleString('id-ID');
+  return n.toLocaleString(localeAktif());
 }
 
 // Polesan Q-04 (Putaran Polesan UI/UX #2): angka penuh, persen, dan
@@ -24,13 +25,13 @@ export function formatToken(n: number): string {
 /** Angka penuh id-ID: 100000 → "100.000". */
 export function formatAngka(n: number): string {
   if (!Number.isFinite(n)) return '0';
-  return n.toLocaleString('id-ID');
+  return n.toLocaleString(localeAktif());
 }
 
 /** Desimal id-ID polos: 2.5 → "2,5" (untuk satuan seperti MB/s, inti). */
 export function formatDesimal(n: number, desimal = 1): string {
   if (!Number.isFinite(n)) return '0';
-  return n.toLocaleString('id-ID', {
+  return n.toLocaleString(localeAktif(), {
     minimumFractionDigits: desimal,
     maximumFractionDigits: desimal,
   });
@@ -52,7 +53,7 @@ export function formatByte(bytes?: number): string {
     sizes.length - 1,
   );
   if (i === 0) return `${Math.round(bytes)} B`;
-  return `${(bytes / Math.pow(k, i)).toLocaleString('id-ID', {
+  return `${(bytes / Math.pow(k, i)).toLocaleString(localeAktif(), {
     minimumFractionDigits: 1,
     maximumFractionDigits: 1,
   })} ${sizes[i]}`;

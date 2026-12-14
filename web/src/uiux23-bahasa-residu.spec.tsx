@@ -116,7 +116,7 @@ describe('B-1142: "throughput" di subtitle CommandPalette', () => {
   it('"throughput" hilang; "laju permintaan" tampil', () => {
     const src = baca('components/layout/CommandPalette.tsx');
     expect(src).not.toContain('throughput, dan telemetri');
-    expect(src).toContain('laju permintaan, dan telemetri');
+    expect(src).toContain("t('palet.subObservabilitas')");
   });
 });
 
@@ -228,8 +228,8 @@ describe('B-1149: aria-label "Buka Command Palette" di Header', () => {
   it('nama Inggris hilang; "Buka Palet Perintah Cepat" tampil di kedua tombol', () => {
     const src = baca('components/layout/Header.tsx');
     expect(src).not.toContain('Buka Command Palette');
-    expect(src).toContain('Buka Palet Perintah Cepat');
-    expect(src).toContain('Buka Palet Perintah Cepat (Ctrl+K atau ⌘K)');
+    expect(src).toContain("t('umum.bukaPalet')");
+    expect(src).toContain("t('umum.bukaPaletPintasan')");
   });
 
   it('spec pengunci yang mengunci nama lama ikut diperbarui', () => {
@@ -312,7 +312,7 @@ describe('B-1165: kosakata formulir (6 situs)', () => {
   it('CommandPalette: "form pengaturan" → "formulir pengaturan"', () => {
     const src = baca('components/layout/CommandPalette.tsx');
     expect(src).not.toContain('Buka form pengaturan');
-    expect(src).toContain('Buka formulir pengaturan nama domain');
+    expect(src).toContain("t('palet.subAturDomain')");
   });
 
   it('CreateProviderModal: "isian form" → "isian formulir"', () => {

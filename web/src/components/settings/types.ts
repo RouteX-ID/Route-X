@@ -1,6 +1,6 @@
 import type { DomainConfig, BackupStatusResponse, ResetDataScope } from '../../types';
 
-export type SettingsTab = 'domain' | 'cache' | 'backup' | 'advanced';
+export type SettingsTab = 'domain' | 'cache' | 'backup' | 'advanced' | 'bahasa';
 
 export type SSLProviderMode = 'letsencrypt' | 'cloudflare';
 

@@ -82,7 +82,7 @@ describe('B-1677/B-1682: tombol ikon Simpan TTL berlantai 44px di ponsel', () =>
 describe('B-1677/B-1670: sapuan kosakata terkunci', () => {
   it('Header memakai "Palet", bukan "Palette", pada label aria', () => {
     const s = baca('components/layout/Header.tsx');
-    expect(s).toContain('Buka Palet Perintah Cepat');
+    expect(s).toContain("t('umum.bukaPalet')");
     expect(s).not.toContain('Buka Palette');
   });
 
@@ -128,9 +128,9 @@ describe('B-1677/B-1670: sapuan kosakata terkunci', () => {
 describe('B-1677 putaran 2: sisa kosakata satu keluarga diselaraskan (tinjauan Neon PR #25)', () => {
   it('Palet konsisten: dialog palet + batas galat App memakai "Palet Perintah Cepat"', () => {
     const palet = baca('components/layout/CommandPalette.tsx');
-    expect(palet.split('aria-label="Palet Perintah Cepat"').length - 1).toBe(2);
+    expect(palet.split("aria-label={t('palet.judul')}").length - 1).toBe(2);
     expect(palet).not.toContain('Palette Perintah');
-    expect(baca('App.tsx')).toContain('title="Palet Perintah Cepat"');
+    expect(baca('App.tsx')).toContain("title={t('palet.judul')}");
   });
 
   it('keluarga berkas yang sama tidak menyisakan istilah lama', () => {

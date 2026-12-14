@@ -310,6 +310,6 @@ describe('T-07: sesi berakhir di tengah pemakaian meninggalkan penanda pesan', (
   it('halaman masuk memuat banner penjelasan yang terikat penanda itu', () => {
     const src = sumber('pages/Login.tsx');
     expect(src).toContain('sesiBerakhir');
-    expect(src).toContain('Sesi Anda telah berakhir. Silakan masuk kembali untuk melanjutkan.');
+    expect(src).toContain("t('login.sesiBerakhir')");
   });
 });

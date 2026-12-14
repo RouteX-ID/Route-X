@@ -26,6 +26,7 @@ import { muatJumlahToolCli } from '../../lib/cliCount';
 import { useGatewayStatus } from '../../lib/useGatewayStatus';
 import { labelPeran } from '../../lib/labelStatus';
 import { buatPenandaOverlay } from '../../lib/tumpukanOverlay';
+import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 
 declare global {
   interface Window {
@@ -117,6 +118,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     };
   }, []);
   const { user, principal, logout } = useAuth();
+  const { t } = useBahasa();
   const statusGateway = useGatewayStatus();
   // B-1155/B-1156: keadaan drawer mobile — dipakai untuk `inert` saat
   // tertutup dan peran dialog saat terbuka (lihat <aside> di bawah).
@@ -174,39 +176,39 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const navGroups: NavGroup[] = [
     {
-      title: 'Ringkasan & Aktivitas',
+      title: t('navigasi.grupRingkasan'),
       items: [
-        { name: 'Dasbor', path: '/', icon: LayoutDashboard },
-        { name: 'Permintaan', path: '/requests', icon: Terminal },
-        { name: 'Observabilitas', path: '/observability', icon: Activity },
+        { name: t('navigasi.dasbor'), path: '/', icon: LayoutDashboard },
+        { name: t('navigasi.permintaan'), path: '/requests', icon: Terminal },
+        { name: t('navigasi.observabilitas'), path: '/observability', icon: Activity },
       ],
     },
     {
-      title: 'Penyedia AI & Perutean',
+      title: t('navigasi.grupPenyedia'),
       items: [
-        { name: 'Penyedia', path: '/upstreams/providers', icon: Server },
-        { name: 'Perutean & Failover', path: '/gateway/routing', icon: GitFork },
-        { name: 'Integrasi CLI', path: '/cli-integrations', icon: Code2, badge: jumlahToolCli !== null ? String(jumlahToolCli) : undefined },
-        { name: 'Pool Egress', path: '/upstreams/egress', icon: Network },
+        { name: t('navigasi.penyedia'), path: '/upstreams/providers', icon: Server },
+        { name: t('navigasi.perutean'), path: '/gateway/routing', icon: GitFork },
+        { name: t('navigasi.integrasiCli'), path: '/cli-integrations', icon: Code2, badge: jumlahToolCli !== null ? String(jumlahToolCli) : undefined },
+        { name: t('navigasi.poolEgress'), path: '/upstreams/egress', icon: Network },
       ],
     },
     {
-      title: 'Akses & Anggaran',
+      title: t('navigasi.grupAkses'),
       items: [
         // Konsolidasi Client (6 Des 2026): Client adalah satu-satunya
         // pintu kunci API + perangkat — menu Kunci API dilebur ke sini
         // dan Client pindah ke grup ini sebagai entri pertama.
-        { name: 'Client', path: '/client', icon: Laptop },
-        { name: 'Pengguna', path: '/access/users', icon: Users },
-        { name: 'Anggaran & Batas Laju', path: '/gateway/budgets', icon: Coins },
+        { name: t('navigasi.client'), path: '/client', icon: Laptop },
+        { name: t('navigasi.pengguna'), path: '/access/users', icon: Users },
+        { name: t('navigasi.anggaran'), path: '/gateway/budgets', icon: Coins },
       ],
     },
     {
-      title: 'Sistem & Pengaturan',
+      title: t('navigasi.grupSistem'),
       items: [
-        { name: 'Webhook', path: '/system/webhooks', icon: Webhook },
-        { name: 'Log Audit', path: '/system/audit-logs', icon: ScrollText },
-        { name: 'Pengaturan', path: '/system/settings', icon: Sliders },
+        { name: t('navigasi.webhook'), path: '/system/webhooks', icon: Webhook },
+        { name: t('navigasi.logAudit'), path: '/system/audit-logs', icon: ScrollText },
+        { name: t('navigasi.pengaturan'), path: '/system/settings', icon: Sliders },
       ],
     },
   ];
@@ -245,7 +247,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         className={`fixed md:static top-0 left-0 bottom-0 z-50 flex flex-col bg-bg-sidebar border-r border-border transition-all duration-200 select-none ${
           efektifCiut ? 'w-[64px]' : 'w-[232px]'
         } ${isMobileOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}`}
-        aria-label="Bilah Sisi Navigasi"
+        aria-label={t('navigasi.bilahSisi')}
         // B-1155: saat tertutup di ponsel aside hanya digeser keluar
         // layar — tanpa `inert`, 16 tombol tak terlihat tetap dalam
         // urutan Tab. `inert` (React 19, atribut boolean) mengeluarkan
@@ -264,7 +266,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             type="button"
             className={`group flex items-center justify-center gap-2.5 overflow-hidden cursor-pointer text-left focus:outline-none focus-visible:ring-1 focus-visible:ring-accent rounded-md p-1 min-w-[44px] min-h-[44px] transition-colors ${efektifCiut ? '' : '-m-1'}`}
             onClick={() => onNavigate('/')}
-            aria-label="Route-X Beranda"
+            aria-label={t('navigasi.beranda')}
           >
             <RouteXLogo size={24} className="shrink-0" />
 
@@ -284,7 +286,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <button
               type="button"
               onClick={() => setIsMobileOpen(false)}
-              aria-label="Tutup menu navigasi"
+              aria-label={t('navigasi.tutupMenu')}
               className="md:hidden shrink-0 inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-md text-text-secondary hover:text-white hover:bg-bg-surface-2 transition-colors cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
             >
               <X className="w-5 h-5" aria-hidden="true" />
@@ -293,7 +295,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
 
         {/* Navigation List */}
-        <nav aria-label="Navigasi Utama" className="flex-1 overflow-y-auto px-2 py-3 space-y-4 scrollbar-thin">
+        <nav aria-label={t('navigasi.utama')} className="flex-1 overflow-y-auto px-2 py-3 space-y-4 scrollbar-thin">
           {navGroups.map((group, gIdx) => (
             <div key={gIdx} className="space-y-0.5">
               {!efektifCiut && (
@@ -398,12 +400,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   }`}
                   title={
                     statusGateway === 'online'
-                      ? 'Gateway Aktif'
+                      ? t('umum.gatewayAktif')
                       : statusGateway === 'offline'
-                        ? 'Gateway Tidak Tersedia'
+                        ? t('umum.gatewayTidakTersedia')
                         : statusGateway === 'terbatas'
-                          ? 'Akses Ditolak'
-                          : 'Status Gateway Belum Diketahui'
+                          ? t('umum.aksesDitolak')
+                          : t('umum.statusGatewayTakDiketahui')
                   }
                 >
                   <span
@@ -418,28 +420,28 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   />
                   <span className="hidden xl:inline">
                     {statusGateway === 'online'
-                      ? 'Aktif'
+                      ? t('umum.aktif')
                       : statusGateway === 'offline'
-                        ? 'Terputus'
+                        ? t('umum.terputus')
                         : statusGateway === 'terbatas'
-                          ? 'Terbatas'
+                          ? t('umum.terbatas')
                           : '…'}
                   </span>
                   <span className="sr-only">
                     {statusGateway === 'online'
-                      ? 'Gateway Aktif'
+                      ? t('umum.gatewayAktif')
                       : statusGateway === 'offline'
-                        ? 'Gateway Tidak Tersedia'
+                        ? t('umum.gatewayTidakTersedia')
                         : statusGateway === 'terbatas'
-                          ? 'Akses Ditolak'
-                          : 'Status Gateway Belum Diketahui'}
+                          ? t('umum.aksesDitolak')
+                          : t('umum.statusGatewayTakDiketahui')}
                   </span>
                 </div>
-                <Tooltip content="Keluar" position="top">
+                <Tooltip content={t('navigasi.keluar')} position="top">
                   <button
                     type="button"
                     onClick={logout}
-                    aria-label="Keluar dari akun"
+                    aria-label={t('navigasi.keluarAkun')}
                     className="p-1 min-w-[44px] min-h-[44px] lg:min-w-[28px] lg:min-h-[28px] inline-flex items-center justify-center text-text-secondary hover:text-rose-400 rounded-full hover:bg-bg-surface-2 transition-colors cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
                   >
                     <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
@@ -457,11 +459,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   {user.display_name.charAt(0).toUpperCase()}
                 </div>
               </Tooltip>
-              <Tooltip content="Keluar dari akun" position="right">
+              <Tooltip content={t('navigasi.keluarAkun')} position="right">
                 <button
                   type="button"
                   onClick={logout}
-                  aria-label="Keluar dari akun"
+                  aria-label={t('navigasi.keluarAkun')}
                   className="p-1.5 min-w-[28px] min-h-[28px] inline-flex items-center justify-center text-text-secondary hover:text-rose-400 rounded-full hover:bg-bg-surface-2 transition-colors cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
                 >
                   <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
@@ -472,14 +474,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
           {/* Collapser Toggle */}
           <div className="flex items-center justify-end px-1 pt-0.5">
-            <Tooltip content={isCollapsed ? 'Perluas Bilah Sisi' : 'Ciutkan Bilah Sisi'} position="right">
+            <Tooltip content={isCollapsed ? t('navigasi.perluas') : t('navigasi.ciutkan')} position="right">
               <button
                 type="button"
                 onClick={() => setIsCollapsed(!isCollapsed)}
                 className={`hidden md:flex min-w-[28px] min-h-[28px] items-center justify-center rounded text-text-muted hover:text-white hover:bg-bg-surface-2 transition-colors cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent ${
                   isCollapsed ? 'mx-auto' : 'ml-auto'
                 }`}
-                aria-label={isCollapsed ? 'Perluas Bilah Sisi' : 'Ciutkan Bilah Sisi'}
+                aria-label={isCollapsed ? t('navigasi.perluas') : t('navigasi.ciutkan')}
                 aria-expanded={!isCollapsed}
               >
                 {isCollapsed ? (

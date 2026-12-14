@@ -14,6 +14,8 @@ import { CommandPalette } from './components/common/CommandPalette';
 import { adaLapisanTerbuka } from './lib/tumpukanOverlay';
 import { RouteXLogo } from './components/common/RouteXLogo';
 import { Loader2 } from 'lucide-react';
+import { BahasaProvider, useBahasa } from './lib/bahasa/BahasaProvider';
+import { t as terjemah } from './lib/bahasa/inti';
 
 // Code-splitting dinamis via React.lazy() untuk memperkecil ukuran bundle awal dan mempercepat FCP
 const Dashboard = React.lazy(() => import('./pages/Dashboard').then((m) => ({ default: m.Dashboard })));
@@ -39,57 +41,57 @@ const UsersPage = React.lazy(() => import('./pages/Users').then((m) => ({ defaul
 function judulUntukPath(pathname: string): string {
   switch (pathname) {
     case '/observability':
-      return 'Observabilitas';
+      return terjemah('navigasi.observabilitas');
     case '/requests':
-      return 'Permintaan';
+      return terjemah('navigasi.permintaan');
     case '/upstreams/providers':
     case '/providers':
     case '/upstreams/models':
     case '/models':
-      return 'Penyedia';
+      return terjemah('navigasi.penyedia');
     case '/upstreams/egress':
     case '/egress':
-      return 'Pool Egress';
+      return terjemah('navigasi.poolEgress');
     case '/upstreams/routing':
     case '/gateway/routing':
     case '/routing':
     case '/gateway/breakers':
     case '/breakers':
-      return 'Perutean & Failover';
+      return terjemah('navigasi.perutean');
     case '/cli-integrations':
     case '/integrations':
-      return 'Integrasi CLI';
+      return terjemah('navigasi.integrasiCli');
     case '/client':
     case '/access/api-keys':
     case '/api-keys':
       // Konsolidasi Client (6 Des 2026): rute lama adalah redirect ke
       // /client (lihat getPageInfo) — alias berbagi judul kanonis yang
       // sama dengan rute utamanya, sesuai konvensi B-867 di atas.
-      return 'Client';
+      return terjemah('navigasi.client');
     case '/gateway/rate-limits':
     case '/rate-limits':
     case '/gateway/budgets':
     case '/budgets':
-      return 'Anggaran & Batas Laju';
+      return terjemah('navigasi.anggaran');
     case '/access/users':
     case '/users':
-      return 'Pengguna';
+      return terjemah('navigasi.pengguna');
     case '/webhooks':
     case '/system/webhooks':
-      return 'Webhook';
+      return terjemah('navigasi.webhook');
     case '/system/settings':
     case '/settings':
-      return 'Pengaturan';
+      return terjemah('navigasi.pengaturan');
     case '/system/audit-logs':
     case '/audit-logs':
-      return 'Log Audit';
+      return terjemah('navigasi.logAudit');
     case '/system/jobs':
     case '/system/diagnostics':
     case '/diagnostics':
-      return 'Observabilitas';
+      return terjemah('navigasi.observabilitas');
     case '/':
     default:
-      return 'Dasbor';
+      return terjemah('navigasi.dasbor');
   }
 }
 
@@ -113,6 +115,7 @@ const EfekRedirect: React.FC<{ tujuan: string; jalankan: (path: string) => void 
 };
 
 const Shell: React.FC = () => {
+  const { t, bahasa } = useBahasa();
   const { principal, user, isLoading } = useAuth();
   const [currentPath, setCurrentPath] = useState('/');
   const [isMobileOpen, setIsMobileOpen] = useState(false);
@@ -126,11 +129,10 @@ const Shell: React.FC = () => {
   // Keadaan bersih → pindah langsung, tanpa confirm.
   const { confirmModal } = useToast();
   const mintaNavigasi = usePenjagaPerubahan(confirmModal, adaPerubahanBelumTersimpan, {
-    title: 'Buang Perubahan Belum Tersimpan?',
-    message:
-      'Ada perubahan yang belum disimpan. Pindah halaman sekarang akan membuang perubahan itu.',
-    confirmText: 'Buang Perubahan & Pindah',
-    cancelText: 'Tetap di Sini',
+    title: t('umum.penjagaJudul'),
+    message: t('umum.penjagaPesan'),
+    confirmText: t('umum.penjagaKonfirmasi'),
+    cancelText: t('umum.penjagaBatal'),
     danger: true,
   });
   // Ref ke penjaga terbaru untuk listener hashchange yang dipasang
@@ -198,20 +200,20 @@ const Shell: React.FC = () => {
   // Route-X" (judul mengikuti cabang yang tampil, bukan rute hash).
   useEffect(() => {
     if (isLoading) {
-      document.title = 'Memeriksa sesi… — Route-X';
+      document.title = `${t('umum.memeriksaSesi')} — Route-X`;
       return;
     }
     if (!principal || !user) {
-      document.title = 'Masuk — Route-X';
+      document.title = `${t('umum.masuk')} — Route-X`;
       return;
     }
     if (user.must_change_password) {
-      document.title = 'Perbarui Kata Sandi — Route-X';
+      document.title = `${t('umum.perbaruiKataSandi')} — Route-X`;
       return;
     }
     const [pathname] = currentPath.split('?');
     document.title = `${judulUntukPath(pathname)} — Route-X`;
-  }, [currentPath, isLoading, principal, user]);
+  }, [currentPath, isLoading, principal, user, t, bahasa]);
 
   // B-809: palet tidak dibuka di atas lapisan overlay lain (Drawer/Modal/
   // sidebar mobile). Palet adalah lapisan tumpukan teratas; membukanya di
@@ -467,10 +469,10 @@ const Shell: React.FC = () => {
         }}
         className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-[60] focus:rounded-nav focus:bg-bg-surface focus:px-3 focus:py-2 focus:text-xs focus:font-semibold focus:text-text-primary focus:ring-2 focus:ring-accent"
       >
-        Lewati ke konten utama
+        {t('umum.lewatiKeKonten')}
       </a>
       {redirectKe ? <EfekRedirect tujuan={redirectKe} jalankan={(p) => navigate(p, true)} /> : null}
-      <WidgetErrorBoundary title="Navigasi Bilah Sisi" className="m-2 rounded-xl">
+      <WidgetErrorBoundary title={t('umum.batasNavigasi')} className="m-2 rounded-xl">
         <Sidebar
           currentPath={currentPath}
           onNavigate={navigate}
@@ -479,7 +481,7 @@ const Shell: React.FC = () => {
         />
       </WidgetErrorBoundary>
       <div className="flex-1 flex flex-col min-w-0">
-        <WidgetErrorBoundary title="Panel Tajuk" className="m-2 rounded-xl">
+        <WidgetErrorBoundary title={t('umum.batasPanelTajuk')} className="m-2 rounded-xl">
           <Header
             title={title}
             mobileMenuOpen={isMobileOpen}
@@ -504,7 +506,7 @@ const Shell: React.FC = () => {
               fallback={
                 <div className="flex flex-col items-center justify-center py-24 text-text-muted">
                   <Loader2 className="w-7 h-7 animate-spin text-accent-text mb-2" />
-                  <span className="text-xs font-mono">Memuat modul {title}…</span>
+                  <span className="text-xs font-mono">{t('umum.memuatModul', { nama: title })}</span>
                 </div>
               }
             >
@@ -524,7 +526,7 @@ const Shell: React.FC = () => {
         onOpenMore={() => setIsMobileOpen(true)}
         mobileMenuOpen={isMobileOpen}
       />
-      <WidgetErrorBoundary title="Palet Perintah Cepat">
+      <WidgetErrorBoundary title={t('palet.judul')}>
         <CommandPalette
           isOpen={isCommandPaletteOpen}
           onClose={() => setIsCommandPaletteOpen(false)}
@@ -553,10 +555,12 @@ const Shell: React.FC = () => {
 
 export const App: React.FC = () => {
   return (
+    <BahasaProvider>
     <ToastProvider>
       <AuthProvider>
         <Shell />
       </AuthProvider>
     </ToastProvider>
+    </BahasaProvider>
   );
 };

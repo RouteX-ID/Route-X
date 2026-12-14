@@ -1,3 +1,4 @@
+import { bahasaAktif, localeAktif } from './bahasa/inti';
 // Formatter tanggal/waktu TERPUSAT id-ID 24 jam (Polesan P-01,
 // Putaran Polesan UI/UX #1). Sebelum modul ini ada, permukaan web
 // terbagi dua: sebagian memakai locale bawaan peramban (en-US —
@@ -14,31 +15,31 @@
 // Input cacat dikembalikan apa adanya — pola permukaan lama — agar
 // string mentah dari API tetap terlihat, bukan disembunyikan.
 
-const dtfTanggal = new Intl.DateTimeFormat('id-ID', {
+const dtfTanggal = (): Intl.DateTimeFormat => formatterTercache('dtfTanggal', {
   day: 'numeric',
   month: 'short',
   year: 'numeric',
 });
 
-const dtfTanggalSingkat = new Intl.DateTimeFormat('id-ID', {
+const dtfTanggalSingkat = (): Intl.DateTimeFormat => formatterTercache('dtfTanggalSingkat', {
   day: 'numeric',
   month: 'short',
 });
 
-const dtfWaktu = new Intl.DateTimeFormat('id-ID', {
+const dtfWaktu = (): Intl.DateTimeFormat => formatterTercache('dtfWaktu', {
   hour: '2-digit',
   minute: '2-digit',
   second: '2-digit',
   hour12: false,
 });
 
-const dtfWaktuSingkat = new Intl.DateTimeFormat('id-ID', {
+const dtfWaktuSingkat = (): Intl.DateTimeFormat => formatterTercache('dtfWaktuSingkat', {
   hour: '2-digit',
   minute: '2-digit',
   hour12: false,
 });
 
-const dtfTanggalWaktu = new Intl.DateTimeFormat('id-ID', {
+const dtfTanggalWaktu = (): Intl.DateTimeFormat => formatterTercache('dtfTanggalWaktu', {
   day: 'numeric',
   month: 'short',
   year: 'numeric',
@@ -46,6 +47,22 @@ const dtfTanggalWaktu = new Intl.DateTimeFormat('id-ID', {
   minute: '2-digit',
   hour12: false,
 });
+
+// PR-I1: instans Intl per locale (cache dua bahasa) — saklar
+// bahasa mengubah format seketika tanpa reload; en-GB 24 jam.
+const cacheFormatter = new Map<string, Intl.DateTimeFormat>();
+function formatterTercache(
+  nama: string,
+  opsi: Intl.DateTimeFormatOptions,
+): Intl.DateTimeFormat {
+  const kunci = `${localeAktif()}:${nama}`;
+  let dtf = cacheFormatter.get(kunci);
+  if (!dtf) {
+    dtf = new Intl.DateTimeFormat(localeAktif(), { ...opsi, hour12: false });
+    cacheFormatter.set(kunci, dtf);
+  }
+  return dtf;
+}
 
 const keTanggal = (nilai: string | Date): Date | null => {
   if (nilai instanceof Date) return isNaN(nilai.getTime()) ? null : nilai;
@@ -55,11 +72,11 @@ const keTanggal = (nilai: string | Date): Date | null => {
 };
 
 const denganFormatter =
-  (dtf: Intl.DateTimeFormat) =>
+  (dtf: () => Intl.DateTimeFormat) =>
   (nilai: string | Date): string => {
     const d = keTanggal(nilai);
     if (!d) return typeof nilai === 'string' ? nilai : '';
-    return dtf.format(d);
+    return dtf().format(d);
   };
 
 /** "20 Nov 2026" */
@@ -87,15 +104,16 @@ export const formatTanggalWaktu = denganFormatter(dtfTanggalWaktu);
 
 /** Durasi dari detik: 1031 → "17 mnt 11 dtk", 90061 → "1 hari 1 jam 1 mnt". */
 export function formatDurasi(totalDetik?: number): string {
-  if (!totalDetik || totalDetik < 0) return '0 dtk';
+  const en = bahasaAktif() === 'en';
+  if (!totalDetik || totalDetik < 0) return en ? '0s' : '0 dtk';
   const d = Math.floor(totalDetik / 86400);
   const h = Math.floor((totalDetik % 86400) / 3600);
   const m = Math.floor((totalDetik % 3600) / 60);
   const s = Math.floor(totalDetik % 60);
-  if (d > 0) return `${d} hari ${h} jam ${m} mnt`;
-  if (h > 0) return `${h} jam ${m} mnt ${s} dtk`;
-  if (m > 0) return `${m} mnt ${s} dtk`;
-  return `${s} dtk`;
+  if (d > 0) return en ? `${d}d ${h}h ${m}m` : `${d} hari ${h} jam ${m} mnt`;
+  if (h > 0) return en ? `${h}h ${m}m ${s}s` : `${h} jam ${m} mnt ${s} dtk`;
+  if (m > 0) return en ? `${m}m ${s}s` : `${m} mnt ${s} dtk`;
+  return en ? `${s}s` : `${s} dtk`;
 }
 
 /**
@@ -161,16 +179,17 @@ export function formatDurasiMs(ms?: number | null): string {
 /** Waktu relatif: "baru saja", "13 dtk lalu", "16 mnt lalu", "3 hari lalu". */
 export function formatRelatif(nilai: string | Date): string {
   const d = keTanggal(nilai);
-  if (!d) return 'waktu tak dikenal';
+  if (!d) return bahasaAktif() === 'en' ? 'unknown time' : 'waktu tak dikenal';
   const diff = Math.floor((Date.now() - d.getTime()) / 1000);
-  if (diff < 5) return 'baru saja';
-  if (diff < 60) return `${diff} dtk lalu`;
+  const en = bahasaAktif() === 'en';
+  if (diff < 5) return en ? 'just now' : 'baru saja';
+  if (diff < 60) return en ? `${diff}s ago` : `${diff} dtk lalu`;
   const m = Math.floor(diff / 60);
-  if (m < 60) return `${m} mnt lalu`;
+  if (m < 60) return en ? `${m}m ago` : `${m} mnt lalu`;
   const h = Math.floor(m / 60);
-  if (h < 24) return `${h} jam lalu`;
+  if (h < 24) return en ? `${h}h ago` : `${h} jam lalu`;
   const hari = Math.floor(h / 24);
-  return `${hari} hari lalu`;
+  return en ? `${hari}d ago` : `${hari} hari lalu`;
 }
 
 /** B-1666: label rentang waktu Bahasa Indonesia untuk kunci API —
@@ -184,6 +203,16 @@ const LABEL_RENTANG_WAKTU: Record<string, string> = {
   '30d': '30 Hari',
 };
 
+const LABEL_RENTANG_WAKTU_EN: Record<string, string> = {
+  '1h': '1 Hour',
+  '6h': '6 Hours',
+  '24h': '24 Hours',
+  '7d': '7 Days',
+  '30d': '30 Days',
+};
+
 export function labelRentangWaktu(kunci: string): string {
-  return LABEL_RENTANG_WAKTU[kunci] ?? kunci;
+  const peta =
+    bahasaAktif() === 'en' ? LABEL_RENTANG_WAKTU_EN : LABEL_RENTANG_WAKTU;
+  return peta[kunci] ?? kunci;
 }
