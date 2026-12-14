@@ -12,7 +12,7 @@ Arsitektur di Render:
 ## 1. Prasyarat
 
 1. Akun aktif di [Render.com](https://render.com).
-2. Repositori GitHub Route-X (`github.com/RouteX-ID/Route-X`, privat) yang sudah terhubung ke akun Render Anda — Render resmi mendukung penyambungan GitHub.
+2. Repositori GitHub Route-X (`github.com/RouteX-ID/Route-X`, publik) yang sudah terhubung ke akun Render Anda — Render resmi mendukung penyambungan GitHub.
 3. OpenSSL di terminal lokal untuk menghasilkan kunci kriptografi.
 
 ---
@@ -63,7 +63,7 @@ Catatan: `render.yaml` tidak mendeklarasikan `ANTIGRAVITY_CLIENT_SECRET` karena 
 Selama proses deploy:
 1. **Stage 1 (Frontend Build)**: Render menjalankan `npm ci` dan `npm run build` di dalam Node 24.
 2. **Stage 2 (Backend Build)**: Binary Go `ai-gateway` (Go 1.27.5) dikompilasi dengan menyematkan aset `web/dist` ke dalamnya.
-3. **Stage 3 (Runtime)**: Image Alpine 3.24 minimalis dijalankan (memuat `postgresql-client`, yang dibutuhkan fitur Backup/Restore admin).
+3. **Stage 3 (Runtime)**: Image Alpine 3.25 minimalis dijalankan (memuat `postgresql-client`, yang dibutuhkan fitur Backup/Restore admin).
 4. **Bootstrapping**:
    - `ai-gateway` otomatis terhubung ke `DATABASE_URL` dan menjalankan migrasi skema database (seluruh berkas di `internal/database/migrations/`).
    - `seed.Run` membuat akun Admin pertama hanya jika tabel pengguna kosong DAN `INITIAL_ADMIN_PASSWORD` disetel (email dari `INITIAL_ADMIN_EMAIL`, bawaan `admin@routex.local`; tanpa password, tidak ada admin yang dibuat).

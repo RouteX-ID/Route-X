@@ -41,8 +41,8 @@ Opsi:
   -h, --help           Tampilkan bantuan ini
 
 Contoh:
-  $0 -k rx-admin-secret-key -m claude-3-5-sonnet
-  $0 --url http://127.0.0.1:8080 -k rx-...
+  $0 -k sk_live_... -m claude-3-5-sonnet
+  $0 --url http://127.0.0.1:8080 -k sk_test_...
 EOF
   exit 0
 }
