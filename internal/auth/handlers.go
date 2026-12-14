@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"io"
@@ -400,7 +401,33 @@ func decodeJSON(w http.ResponseWriter, r *http.Request, dst any) bool {
 	// Body dibatasi di sini, bukan hanya oleh middleware global: handler ini bisa dipasang
 	// di router mana pun, dan jalur yang belum terautentikasi tidak boleh bergantung pada
 	// middleware yang mungkin lupa dipasang.
-	dec := json.NewDecoder(io.LimitReader(r.Body, maxAuthBodyBytes))
+	// Satu byte di atas batas: body kelewat besar dijawab 413
+	// payload_too_large, bukan menyamar sebagai JSON rusak 400
+	// akibat pemotongan LimitReader (B-1902, sama seperti admin).
+	mentah, err := io.ReadAll(io.LimitReader(r.Body, maxAuthBodyBytes+1))
+	if err != nil {
+		// MaxBytesReader middleware dengan ambang <= batas ini
+		// (body chunked) gagal sebagai *http.MaxBytesError:
+		// kelasnya 413, bukan 400 JSON rusak (PR-9-02).
+		var maxErr *http.MaxBytesError
+		if errors.As(err, &maxErr) {
+			httpx.WriteError(w, r, http.StatusRequestEntityTooLarge, httpx.ErrTypeInvalidRequest,
+				"payload_too_large", "body request melebihi batas ukuran 8 KiB")
+			return false
+		}
+		httpx.BadRequest(w, r, httpx.CodeInvalidRequest, "body request bukan JSON yang sah")
+		return false
+	}
+	if len(mentah) > maxAuthBodyBytes {
+		httpx.WriteError(w, r, http.StatusRequestEntityTooLarge, httpx.ErrTypeInvalidRequest,
+			"payload_too_large", "body request melebihi batas ukuran 8 KiB")
+		return false
+	}
+	dec := json.NewDecoder(bytes.NewReader(mentah))
+	// Field tak dikenal ditolak seperti permukaan admin (B-1902):
+	// body auth yang memuat kunci asing adalah kontrak ambigu, dan
+	// menerimanya diam-diam menyembunyikan salah ketik klien.
+	dec.DisallowUnknownFields()
 	if err := dec.Decode(dst); err != nil {
 		// Pesan error json bisa memuat cuplikan body — yang di rute ini berarti password.
 		// Karena itu hanya jenis kegagalannya yang disampaikan, tanpa teks aslinya.

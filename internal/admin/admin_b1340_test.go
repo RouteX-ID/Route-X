@@ -126,8 +126,10 @@ func TestB1341OverviewErrorEgressTidakBolehDijawabDirect(t *testing.T) {
 }
 
 // B-1342 (sisi handler): payload yang ADA tidak boleh dijawab 404 hanya
-// karena created_at hilang/rusak — repo Payload wajib menoleransi waktu
-// nol seperti Get/Events.
+// karena created_at hilang — repo Payload wajib menoleransi waktu
+// nol seperti Get/Events. created_at yang ADA tetapi rusak dijawab
+// 400 sejak B-1902 (supersesi sadar: query rusak tidak lagi jatuh
+// diam-diam ke zero-time).
 func TestB1342PayloadTanpaCreatedAtSahHarusDitemukan(t *testing.T) {
 	env := setupTestEnv(t)
 	client := env.newClient(t)
@@ -168,10 +170,11 @@ func TestB1342PayloadTanpaCreatedAtSahHarusDitemukan(t *testing.T) {
 		t.Errorf("payload tanpa created_at: status %d, mau 200 — payload ADA tetapi dijawab tidak ditemukan", res.StatusCode)
 	}
 
-	// (b) created_at rusak bentuknya.
+	// (b) created_at rusak bentuknya: 400 invalid_parameter (B-1902),
+	// konsisten di handler detail/events/payload.
 	res, _ = client.do(http.MethodGet, "/api/admin/requests/"+id+"/payload?created_at=kemarin-sore", nil, false)
-	if res.StatusCode != http.StatusOK {
-		t.Fatalf("payload dengan created_at rusak: status %d, mau 200 (konsisten handler detail/events)", res.StatusCode)
+	if res.StatusCode != http.StatusBadRequest {
+		t.Fatalf("payload dengan created_at rusak: status %d, mau 400 (B-1902)", res.StatusCode)
 	}
 }
 

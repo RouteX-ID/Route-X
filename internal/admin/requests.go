@@ -29,11 +29,13 @@ func (h *Handlers) listRequests(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	limit := repo.DefaultPageLimit
-	if s := r.URL.Query().Get("limit"); s != "" {
-		if n, err := strconv.Atoi(s); err == nil && n > 0 {
-			limit = n
-		}
+	limit, ok := limitQueryAtau400(w, r)
+	if !ok {
+		return
+	}
+	onlyErrors, _, ok := boolQueryAtau400(w, r, "only_errors")
+	if !ok {
+		return
 	}
 
 	page := repo.Page{
@@ -48,7 +50,7 @@ func (h *Handlers) listRequests(w http.ResponseWriter, r *http.Request) {
 		ModelID:    r.URL.Query().Get("model_id"),
 		APIKeyID:   r.URL.Query().Get("api_key_id"),
 		Status:     r.URL.Query().Get("status"),
-		OnlyErrors: r.URL.Query().Get("only_errors") == "true",
+		OnlyErrors: onlyErrors,
 		Search:     r.URL.Query().Get("search"),
 		Sort:       r.URL.Query().Get("sort"),
 		Ascending:  r.URL.Query().Get("order") == "asc",
@@ -110,13 +112,9 @@ func (h *Handlers) getRequest(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	id := chi.URLParam(r, "id")
 
-	var createdAt time.Time
-	if s := r.URL.Query().Get("created_at"); s != "" {
-		if t, err := time.Parse(time.RFC3339Nano, s); err == nil {
-			createdAt = t
-		} else if t, err := time.Parse(time.RFC3339, s); err == nil {
-			createdAt = t
-		}
+	createdAt, ok := createdAtQueryAtau400(w, r)
+	if !ok {
+		return
 	}
 
 	detail, err := h.trafficRepo.Get(ctx, id, createdAt)
@@ -132,13 +130,9 @@ func (h *Handlers) getRequestEvents(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	id := chi.URLParam(r, "id")
 
-	var createdAt time.Time
-	if s := r.URL.Query().Get("created_at"); s != "" {
-		if t, err := time.Parse(time.RFC3339Nano, s); err == nil {
-			createdAt = t
-		} else if t, err := time.Parse(time.RFC3339, s); err == nil {
-			createdAt = t
-		}
+	createdAt, ok := createdAtQueryAtau400(w, r)
+	if !ok {
+		return
 	}
 
 	events, err := h.trafficRepo.Events(ctx, id, createdAt)
@@ -162,13 +156,9 @@ func (h *Handlers) getRequestPayload(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	id := chi.URLParam(r, "id")
 
-	var createdAt time.Time
-	if s := r.URL.Query().Get("created_at"); s != "" {
-		if t, err := time.Parse(time.RFC3339Nano, s); err == nil {
-			createdAt = t
-		} else if t, err := time.Parse(time.RFC3339, s); err == nil {
-			createdAt = t
-		}
+	createdAt, ok := createdAtQueryAtau400(w, r)
+	if !ok {
+		return
 	}
 
 	payload, err := h.trafficRepo.Payload(ctx, id, createdAt)
@@ -178,4 +168,20 @@ func (h *Handlers) getRequestPayload(w http.ResponseWriter, r *http.Request) {
 	}
 
 	_ = h.respond(w, r, http.StatusOK, toTrafficPayloadDTO(&payload))
+}
+
+// createdAtQueryAtau400 mengurai ?created_at= (B-1902): absen
+// berarti zero-time (repo mencari tanpa petunjuk partisi), tetapi
+// nilai yang ada dan rusak dijawab 400 — pola lama jatuh diam-diam
+// ke zero-time sehingga klien mengira petunjuknya dipakai.
+func createdAtQueryAtau400(w http.ResponseWriter, r *http.Request) (time.Time, bool) {
+	s := r.URL.Query().Get("created_at")
+	if s == "" {
+		return time.Time{}, true
+	}
+	if t, err := time.Parse(time.RFC3339Nano, s); err == nil {
+		return t, true
+	}
+	httpx.BadRequest(w, r, "invalid_parameter", "created_at harus cap waktu RFC3339")
+	return time.Time{}, false
 }

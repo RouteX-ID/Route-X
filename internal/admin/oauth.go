@@ -59,7 +59,7 @@ func (h *Handlers) exchangeOAuthCode(w http.ResponseWriter, r *http.Request) {
 
 	var req exchangeOAuthCodeReq
 	if err := decodeJSON(r, &req); err != nil {
-		httpx.BadRequest(w, r, "invalid_json", err.Error())
+		tolakDecodeJSON(w, r, err)
 		return
 	}
 
@@ -262,16 +262,22 @@ func (h *Handlers) refreshOAuthSession(w http.ResponseWriter, r *http.Request) {
 	// jadi body dibaca dulu: kosong (atau hanya spasi) dilewati tanpa
 	// decode, sisanya wajib lolos decodeJSON.
 	var req refreshOAuthSessionReq
-	mentah, errBaca := io.ReadAll(io.LimitReader(r.Body, maxAdminBodyBytes))
+	mentah, errBaca := io.ReadAll(io.LimitReader(r.Body, maxAdminBodyBytes+1))
 	_ = r.Body.Close()
+	if errBaca == nil && len(mentah) > maxAdminBodyBytes {
+		tolakDecodeJSON(w, r, errBodyTerlaluBesar)
+		return
+	}
 	if errBaca != nil {
-		httpx.BadRequest(w, r, "invalid_json", errBodyJSON.Error())
+		// MaxBytesError middleware (MAX_REQUEST_MIB=1, body chunked)
+		// kelasnya 413, bukan 400 invalid_json (PR-9-02).
+		tolakDecodeJSON(w, r, errBacaBody(errBaca))
 		return
 	}
 	if len(bytes.TrimSpace(mentah)) > 0 {
 		r.Body = io.NopCloser(bytes.NewReader(mentah))
 		if err := decodeJSON(r, &req); err != nil {
-			httpx.BadRequest(w, r, "invalid_json", err.Error())
+			tolakDecodeJSON(w, r, err)
 			return
 		}
 	}
@@ -435,7 +441,7 @@ func (h *Handlers) toggleOAuthSession(w http.ResponseWriter, r *http.Request) {
 
 	var req toggleOAuthSessionReq
 	if err := decodeJSON(r, &req); err != nil {
-		httpx.BadRequest(w, r, "invalid_json", err.Error())
+		tolakDecodeJSON(w, r, err)
 		return
 	}
 	if req.Enabled == nil {
@@ -525,7 +531,7 @@ func (h *Handlers) setProviderCredentialStrategy(w http.ResponseWriter, r *http.
 
 	var req setCredentialStrategyReq
 	if err := decodeJSON(r, &req); err != nil {
-		httpx.BadRequest(w, r, "invalid_json", err.Error())
+		tolakDecodeJSON(w, r, err)
 		return
 	}
 

@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/netip"
-	"strconv"
 	"strings"
 	"time"
 
@@ -89,11 +88,9 @@ func kunciPenjagaAdminTx(ctx context.Context, q repo.Querier) error {
 
 func (h *Handlers) listAPIKeys(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	limit := repo.DefaultPageLimit
-	if s := r.URL.Query().Get("limit"); s != "" {
-		if n, err := strconv.Atoi(s); err == nil && n > 0 {
-			limit = n
-		}
+	limit, ok := limitQueryAtau400(w, r)
+	if !ok {
+		return
 	}
 
 	filter := keys.ListFilter{
@@ -280,7 +277,7 @@ func (h *Handlers) createAPIKey(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	var req createAPIKeyReq
 	if err := decodeJSON(r, &req); err != nil {
-		httpx.BadRequest(w, r, "invalid_json", err.Error())
+		tolakDecodeJSON(w, r, err)
 		return
 	}
 
@@ -568,7 +565,7 @@ func (h *Handlers) updateAPIKey(w http.ResponseWriter, r *http.Request) {
 		ExpiresAt           fieldNullable[string] `json:"expires_at"`
 	}
 	if err := decodeJSON(r, &req); err != nil {
-		httpx.BadRequest(w, r, "invalid_json", err.Error())
+		tolakDecodeJSON(w, r, err)
 		return
 	}
 
@@ -987,7 +984,7 @@ func (h *Handlers) setAllowedAPIKey(w http.ResponseWriter, r *http.Request) {
 		AllowedProviders []string `json:"allowed_providers"`
 	}
 	if err := decodeJSON(r, &req); err != nil {
-		httpx.BadRequest(w, r, "invalid_json", err.Error())
+		tolakDecodeJSON(w, r, err)
 		return
 	}
 
@@ -1160,11 +1157,9 @@ func (h *Handlers) listUsers(w http.ResponseWriter, r *http.Request) {
 	// B-1439: parameter limit dulu diabaikan (Limit ditanam
 	// DefaultPageLimit) padahal listAPIKeys dan listAuditLogs di paket
 	// yang sama menghormatinya — samakan pola penguraiannya persis.
-	limit := repo.DefaultPageLimit
-	if s := r.URL.Query().Get("limit"); s != "" {
-		if n, err := strconv.Atoi(s); err == nil && n > 0 {
-			limit = n
-		}
+	limit, ok := limitQueryAtau400(w, r)
+	if !ok {
+		return
 	}
 	page := repo.Page{
 		Limit:  limit,
@@ -1244,7 +1239,7 @@ func (h *Handlers) createUser(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	var req createUserReq
 	if err := decodeJSON(r, &req); err != nil {
-		httpx.BadRequest(w, r, "invalid_json", err.Error())
+		tolakDecodeJSON(w, r, err)
 		return
 	}
 
@@ -1289,7 +1284,7 @@ func (h *Handlers) updateUser(w http.ResponseWriter, r *http.Request) {
 		Role   *string               `json:"role"`
 	}
 	if err := decodeJSON(r, &req); err != nil {
-		httpx.BadRequest(w, r, "invalid_json", err.Error())
+		tolakDecodeJSON(w, r, err)
 		return
 	}
 
@@ -1593,7 +1588,7 @@ func (h *Handlers) forceResetPassword(w http.ResponseWriter, r *http.Request) {
 		TempPassword string `json:"temp_password"`
 	}
 	if err := decodeJSON(r, &req); err != nil {
-		httpx.BadRequest(w, r, "invalid_json", err.Error())
+		tolakDecodeJSON(w, r, err)
 		return
 	}
 

@@ -187,7 +187,10 @@ func (h *Handlers) getOAuthSessionQuota(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	segar := r.URL.Query().Get("refresh") == "true"
+	segar, _, ok := boolQueryAtau400(w, r, "refresh")
+	if !ok {
+		return
+	}
 	cache := h.cacheKuota()
 
 	if !segar {

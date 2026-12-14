@@ -4,6 +4,7 @@
 package admin
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -12,6 +13,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/netip"
+	"strconv"
 	"strings"
 	"time"
 
@@ -584,14 +586,46 @@ func (h *Handlers) siramanCacheRespons(ctx context.Context) error {
 // bila perlu, tidak lewat respons.
 var errBodyJSON = errors.New("body request bukan JSON yang sah, memuat field yang tidak dikenal, atau tipe nilainya tidak sesuai")
 
+// errBodyTerlaluBesar menandai body yang melewati maxAdminBodyBytes
+// (B-1902): kelasnya 413 payload_too_large, bukan 400 invalid_json —
+// LimitReader lama memotong body di batas lalu parser gagal di tengah
+// nilai sehingga klien disuruh memperbaiki JSON yang sebenarnya sah,
+// hanya terlalu besar. Batas global middleware (MAX_REQUEST_MIB)
+// bisa sama persis dengan batas ini (minimum 1 MiB): body chunked
+// yang melewatinya membuat MaxBytesReader middleware gagal di byte
+// ke-(batas+1) dengan *http.MaxBytesError — errBacaBody memetakannya
+// ke kelas yang sama agar tidak menyamar 400 invalid_json dan
+// menelan fallback 413 middleware (PR-9-02).
+var errBodyTerlaluBesar = errors.New("body request melebihi batas ukuran 1 MiB")
+
+// errBacaBody memetakan kegagalan membaca body ke kelas kontraknya:
+// *http.MaxBytesError dari MaxBytesReader middleware (MAX_REQUEST_MIB
+// bisa sama dengan maxAdminBodyBytes, body chunked tanpa
+// Content-Length) adalah 413, kegagalan baca lain 400 invalid_json.
+func errBacaBody(err error) error {
+	var maxErr *http.MaxBytesError
+	if errors.As(err, &maxErr) {
+		return errBodyTerlaluBesar
+	}
+	return errBodyJSON
+}
+
 // decodeJSON membaca request body JSON dengan batas ukuran aman maxAdminBodyBytes.
 // Body wajib memuat TEPAT satu nilai JSON: data berlebih sesudah nilai pertama
 // ditolak, sama seperti field tak dikenal — body yang ditafsirkan sebagian lalu
 // sisanya dibuang diam-diam adalah kontrak yang ambigu.
 func decodeJSON(r *http.Request, v any) error {
 	defer r.Body.Close()
-	limited := io.LimitReader(r.Body, maxAdminBodyBytes)
-	dec := json.NewDecoder(limited)
+	// Baca satu byte di atas batas: kelebihan ukuran terdeteksi
+	// eksplisit, bukan menyamar sebagai JSON rusak.
+	mentah, err := io.ReadAll(io.LimitReader(r.Body, maxAdminBodyBytes+1))
+	if err != nil {
+		return errBacaBody(err)
+	}
+	if len(mentah) > maxAdminBodyBytes {
+		return errBodyTerlaluBesar
+	}
+	dec := json.NewDecoder(bytes.NewReader(mentah))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(v); err != nil {
 		return errBodyJSON
@@ -600,6 +634,59 @@ func decodeJSON(r *http.Request, v any) error {
 		return errBodyJSON
 	}
 	return nil
+}
+
+// tolakDecodeJSON menulis penolakan decodeJSON dengan kelas yang
+// benar: 413 payload_too_large untuk body kelewat besar (B-1902),
+// 400 invalid_json untuk sisanya. Prefiks opsional mempertahankan
+// konteks handler pada pesan 400.
+func tolakDecodeJSON(w http.ResponseWriter, r *http.Request, err error, prefiks ...string) {
+	if errors.Is(err, errBodyTerlaluBesar) {
+		httpx.WriteError(w, r, http.StatusRequestEntityTooLarge, httpx.ErrTypeInvalidRequest, "payload_too_large", err.Error())
+		return
+	}
+	pesan := err.Error()
+	if len(prefiks) > 0 && prefiks[0] != "" {
+		pesan = prefiks[0] + pesan
+	}
+	httpx.BadRequest(w, r, "invalid_json", pesan)
+}
+
+// limitQueryAtau400 mengurai ?limit= bersama endpoint daftar
+// (B-1902): absen memakai DefaultPageLimit dan nilai di atas
+// MaxPageLimit dijepit repo.Page.Normalize seperti sebelumnya,
+// tetapi nilai rusak (bukan bilangan / <= 0) dijawab 400
+// invalid_parameter — pola lama mengabaikannya diam-diam sehingga
+// klien mengira batasnya berlaku padahal bawaan yang dipakai.
+func limitQueryAtau400(w http.ResponseWriter, r *http.Request) (int, bool) {
+	s := r.URL.Query().Get("limit")
+	if s == "" {
+		return repo.DefaultPageLimit, true
+	}
+	n, err := strconv.Atoi(s)
+	if err != nil || n <= 0 {
+		httpx.BadRequest(w, r, "invalid_parameter", "limit harus bilangan positif")
+		return 0, false
+	}
+	return n, true
+}
+
+// boolQueryAtau400 mengurai parameter query boolean (B-1902):
+// hanya "true"/"false" yang sah; nilai lain (mis. "1", "ya",
+// salah ketik) dijawab 400 invalid_parameter, bukan diam-diam
+// dianggap false seperti perbandingan == "true" lama.
+func boolQueryAtau400(w http.ResponseWriter, r *http.Request, nama string) (nilai, ada, ok bool) {
+	switch r.URL.Query().Get(nama) {
+	case "":
+		return false, false, true
+	case "true":
+		return true, true, true
+	case "false":
+		return false, true, true
+	default:
+		httpx.BadRequest(w, r, "invalid_parameter", nama+" harus true atau false")
+		return false, false, false
+	}
 }
 
 // fieldTeks adalah field string JSON yang MENCATAT KEHADIRAN
@@ -677,8 +764,9 @@ type toggleEnabledReq struct {
 var errEnabledAbsen = errors.New("field enabled wajib diisi pada body toggle")
 
 // decodeToggleEnabled membaca body toggle dan mengembalikan nilai enabled
-// yang diminta. Error pertama adalah errBodyJSON (dari decodeJSON) atau
-// errEnabledAbsen; keduanya dipetakan pemanggil ke 400 yang sama.
+// yang diminta. Error-nya errBodyJSON/errBodyTerlaluBesar (dari
+// decodeJSON) atau errEnabledAbsen; tolakToggle memetakannya ke
+// 400/413 sesuai kelasnya.
 func decodeToggleEnabled(r *http.Request) (bool, error) {
 	var req toggleEnabledReq
 	if err := decodeJSON(r, &req); err != nil {
@@ -690,14 +778,15 @@ func decodeToggleEnabled(r *http.Request) (bool, error) {
 	return *req.Enabled, nil
 }
 
-// tolakToggle membalas 400 untuk body toggle yang tidak sah (JSON rusak,
-// field tak dikenal, atau enabled absen — B-088).
+// tolakToggle membalas penolakan body toggle yang tidak sah: 400
+// untuk JSON rusak/field tak dikenal/enabled absen (B-088), 413
+// untuk body kelewat besar (lewat tolakDecodeJSON).
 func tolakToggle(w http.ResponseWriter, r *http.Request, err error) {
 	if errors.Is(err, errEnabledAbsen) {
 		httpx.BadRequest(w, r, "enabled_required", err.Error())
 		return
 	}
-	httpx.BadRequest(w, r, "invalid_json", err.Error())
+	tolakDecodeJSON(w, r, err)
 }
 
 // tidakTersedia membalas 503 untuk dependensi internal yang tidak terpasang
