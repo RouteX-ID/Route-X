@@ -193,7 +193,7 @@ export const AuditLogs: React.FC = () => {
               value={aksi}
               onChange={(e) => setAksi(e.target.value)}
               placeholder={t('audit.contohAksi')}
-              className="input-ringkas min-h-[34px] w-full bg-bg-surface-1 border border-border rounded-md px-3 py-1.5 sm:py-2 text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+              className="input-ringkas min-h-[44px] sm:min-h-[34px] w-full bg-bg-surface-1 border border-border rounded-md px-3 py-1.5 sm:py-2 text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
             />
           </label>
           <label className="flex-1">
@@ -203,7 +203,7 @@ export const AuditLogs: React.FC = () => {
               value={jenisSumberDaya}
               onChange={(e) => setJenisSumberDaya(e.target.value)}
               placeholder={t('audit.contohSumberDaya')}
-              className="input-ringkas min-h-[34px] w-full bg-bg-surface-1 border border-border rounded-md px-3 py-1.5 sm:py-2 text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+              className="input-ringkas min-h-[44px] sm:min-h-[34px] w-full bg-bg-surface-1 border border-border rounded-md px-3 py-1.5 sm:py-2 text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
             />
           </label>
           <label className="flex-1">
@@ -213,7 +213,7 @@ export const AuditLogs: React.FC = () => {
               value={aktor}
               onChange={(e) => setAktor(e.target.value)}
               placeholder={t('audit.placeholderUuid')}
-              className="input-ringkas min-h-[34px] w-full bg-bg-surface-1 border border-border rounded-md px-3 py-1.5 sm:py-2 text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+              className="input-ringkas min-h-[44px] sm:min-h-[34px] w-full bg-bg-surface-1 border border-border rounded-md px-3 py-1.5 sm:py-2 text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
             />
           </label>
           <Button

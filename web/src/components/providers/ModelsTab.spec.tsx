@@ -196,7 +196,7 @@ describe('ModelsTab — pengumum live hasil pencarian model (B-1003)', () => {
 // B-1790 (sapuan backlog): input cari model tanpa min-h hanya 30px —
 // norma input-ringkas pemakai lain adalah min-h 34px.
 describe('ModelsTab — input cari memenuhi lantai 34px (B-1790)', () => {
-  it('input "Cari model upstream" memakai min-h-[34px]', () => {
+  it('input "Cari model upstream" memakai min-h-[44px] (B-1759)', () => {
     render(
       <ModelsTab
         models={[MODEL]}
@@ -211,7 +211,7 @@ describe('ModelsTab — input cari memenuhi lantai 34px (B-1790)', () => {
         copyWithFeedback={vi.fn()}
       />
     );
-    expect(screen.getByLabelText('Cari model upstream')).toHaveClass('min-h-[34px]');
+    expect(screen.getByLabelText('Cari model upstream')).toHaveClass('min-h-[44px]');
   });
 
   it('ikon Search terpusat vertikal (Neon R1 #63)', () => {

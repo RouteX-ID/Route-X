@@ -18,9 +18,9 @@ describe('Sapuan triase VL PR #70–72', () => {
     expect(s).toContain('triggerClassName="min-h-[44px] sm:min-h-[34px]"');
     expect(s).not.toContain('triggerClassName="min-h-[44px] sm:min-h-[32px]"');
     expect(s).not.toContain('triggerClassName="min-h-[34px]"');
-    // Kolom cari CLI 34px DITUTUP tanpa kode (kelas input-ringkas,
-    // keputusan Arpay 6 Des 2026) — tetap 34px.
-    expect(s).toContain('className="input-ringkas min-h-[34px] w-full');
+    // Kolom cari CLI: amendemen B-1759 (15 Des 2026) menaikkan input
+    // teks pencarian ke 44px ponsel, desktop tetap 34px.
+    expect(s).toContain('className="input-ringkas min-h-[44px] sm:min-h-[34px] w-full');
   });
 
   it('B-1835+B-1855: area sentuh sakelar + tombol salin URL dasar kartu penyedia 44px di ponsel', () => {

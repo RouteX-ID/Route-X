@@ -100,10 +100,11 @@ describe('CLIFilterToolbar — tab utama 44px di ponsel (B-1704)', () => {
     },
   );
 
-  it('kolom cari tetap 34px (kelas padat DS-12, bukan kontrol utama)', () => {
+  it('kolom cari 44px ponsel / 34px desktop (amendemen B-1759)', () => {
     renderToolbar('installed');
     const cari = screen.getByRole('textbox', { name: 'Cari alat CLI' });
-    expect(cari.className.split(/\s+/)).toContain('min-h-[34px]');
+    expect(cari.className.split(/\s+/)).toContain('min-h-[44px]');
+    expect(cari.className.split(/\s+/)).toContain('sm:min-h-[34px]');
   });
 
   // B-1834 (triase VL PR #70-72): pemicu filter 44px di ponsel,
