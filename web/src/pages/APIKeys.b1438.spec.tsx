@@ -44,36 +44,31 @@ const mockKeysList = vi.fn(async () => ({ items: [] as APIKey[] }));
 const mockModelsList = vi.fn(async () => ({ items: [] as unknown[] }));
 const mockBudgetsList = vi.fn(async () => ({ items: [] as unknown[] }));
 
-vi.mock('../api/client', () => ({
-  // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
-  // binding yang hilang di factory mock melempar saat diakses kode bersama.
-  ApiError: class ApiError extends Error {
-    status: number;
-    code: string;
-    constructor(status: number, code: string, message: string) {
-      super(message);
-      this.status = status;
-      this.code = code;
-    }
-  },
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    cli: { detected: vi.fn(async () => ({ tools: [] })) },
-    observability: { breakdown: vi.fn(async () => ({ items: [] })) },
-    apiKeys: {
-      listAll: () => mockKeysList(),
-      create: (data: unknown) => mockCreate(data),
-      getAllowed: vi.fn(async () => ({ model_ids: [], provider_ids: [] })),
-      setAllowed: vi.fn(async () => ({})),
-      toggle: vi.fn(async () => ({})),
-      rotate: vi.fn(async () => ({})),
-      remove: vi.fn(async () => ({})),
+vi.mock('../api/client', async () => {
+  const { ApiErrorMock } = await import('../test/mock-bersama');
+  return {
+    // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
+    // binding yang hilang di factory mock melempar saat diakses kode bersama.
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      cli: { detected: vi.fn(async () => ({ tools: [] })) },
+      observability: { breakdown: vi.fn(async () => ({ items: [] })) },
+      apiKeys: {
+        listAll: () => mockKeysList(),
+        create: (data: unknown) => mockCreate(data),
+        getAllowed: vi.fn(async () => ({ model_ids: [], provider_ids: [] })),
+        setAllowed: vi.fn(async () => ({})),
+        toggle: vi.fn(async () => ({})),
+        rotate: vi.fn(async () => ({})),
+        remove: vi.fn(async () => ({})),
+      },
+      models: { listAll: () => mockModelsList() },
+      budgets: { list: () => mockBudgetsList(), listAll: () => mockBudgetsList(), create: (data: Record<string, unknown>) => mockBudgetsCreate(data) },
     },
-    models: { listAll: () => mockModelsList() },
-    budgets: { list: () => mockBudgetsList(), listAll: () => mockBudgetsList(), create: (data: Record<string, unknown>) => mockBudgetsCreate(data) },
-  },
-}));
+  };
+});
 
 const renderHalaman = () => {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });

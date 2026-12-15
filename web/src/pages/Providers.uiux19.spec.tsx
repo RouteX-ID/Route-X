@@ -46,41 +46,36 @@ const mockCredentialsList = vi.fn(async (_id: string) => ({ items: [] as unknown
 const mockModelsList = vi.fn(async (_id: string) => ({ items: [MODEL] as ProviderModel[] }));
 const mockOAuthSessions = vi.fn(async (_id: string) => ({ items: [] as unknown[] }));
 
-vi.mock('../api/client', () => ({
-  // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
-  // binding yang hilang di factory mock melempar saat diakses kode bersama.
-  ApiError: class ApiError extends Error {
-    status: number;
-    code: string;
-    constructor(status: number, code: string, message: string) {
-      super(message);
-      this.status = status;
-      this.code = code;
-    }
-  },
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    providers: {
-      listAll: () => mockListAll(),
-      listOAuthSessions: (id: string) => mockOAuthSessions(id),
-      models: (id: string) => mockModelsList(id),
-      toggle: vi.fn(async () => ({})),
-      probe: vi.fn(async () => ({ status: 'healthy', latency_ms: 5 })),
-      testModel: vi.fn(async () => ({ status: 'healthy', latency_ms: 5 })),
-      syncModels: vi.fn(async () => ({ count: 0, message: '' })),
-      update: vi.fn(async () => ({})),
-      setCredentialStrategy: vi.fn(async () => ({})),
-      refreshOAuth: vi.fn(async () => ({})),
+vi.mock('../api/client', async () => {
+  const { ApiErrorMock } = await import('../test/mock-bersama');
+  return {
+    // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
+    // binding yang hilang di factory mock melempar saat diakses kode bersama.
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      providers: {
+        listAll: () => mockListAll(),
+        listOAuthSessions: (id: string) => mockOAuthSessions(id),
+        models: (id: string) => mockModelsList(id),
+        toggle: vi.fn(async () => ({})),
+        probe: vi.fn(async () => ({ status: 'healthy', latency_ms: 5 })),
+        testModel: vi.fn(async () => ({ status: 'healthy', latency_ms: 5 })),
+        syncModels: vi.fn(async () => ({ count: 0, message: '' })),
+        update: vi.fn(async () => ({})),
+        setCredentialStrategy: vi.fn(async () => ({})),
+        refreshOAuth: vi.fn(async () => ({})),
+      },
+      egress: {
+        list: vi.fn(async () => ({ items: [] })),
+      },
+      credentials: {
+        list: (id: string) => mockCredentialsList(id),
+      },
     },
-    egress: {
-      list: vi.fn(async () => ({ items: [] })),
-    },
-    credentials: {
-      list: (id: string) => mockCredentialsList(id),
-    },
-  },
-}));
+  };
+});
 
 const renderHalaman = () => {
   const queryClient = new QueryClient({

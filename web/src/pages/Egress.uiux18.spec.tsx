@@ -39,32 +39,27 @@ const POOL: EgressPool = {
 const mockListFn = vi.fn(async () => ({ items: [POOL] as EgressPool[] }));
 const mockTestFn = vi.fn();
 
-vi.mock('../api/client', () => ({
-  // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
-  // binding yang hilang di factory mock melempar saat diakses kode bersama.
-  ApiError: class ApiError extends Error {
-    status: number;
-    code: string;
-    constructor(status: number, code: string, message: string) {
-      super(message);
-      this.status = status;
-      this.code = code;
-    }
-  },
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    egress: {
-      list: () => mockListFn(),
-      create: vi.fn(),
-      update: vi.fn(),
-      delete: vi.fn(),
-      test: (id: string) => mockTestFn(id),
-      provisionCloudflare: vi.fn(),
-      provisionDeno: vi.fn(),
+vi.mock('../api/client', async () => {
+  const { ApiErrorMock } = await import('../test/mock-bersama');
+  return {
+    // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
+    // binding yang hilang di factory mock melempar saat diakses kode bersama.
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      egress: {
+        list: () => mockListFn(),
+        create: vi.fn(),
+        update: vi.fn(),
+        delete: vi.fn(),
+        test: (id: string) => mockTestFn(id),
+        provisionCloudflare: vi.fn(),
+        provisionDeno: vi.fn(),
+      },
     },
-  },
-}));
+  };
+});
 
 describe('Egress — penjaga pending probe egress (B-1027, preseden B-985)', () => {
   beforeEach(() => {

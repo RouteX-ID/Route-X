@@ -46,33 +46,27 @@ const REQUEST_LAMA: RequestLog = {
 const mockListFn = vi.fn();
 const mockProvidersFn = vi.fn();
 
-vi.mock('../api/client', () => ({
-  // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
-  // binding yang hilang di factory mock melempar saat diakses kode bersama.
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  ApiError: class ApiError extends Error {
-    status: number;
-    code: string;
-    constructor(status: number, code: string, message: string) {
-      super(message);
-      this.name = 'ApiError';
-      this.status = status;
-      this.code = code;
-    }
-  },
-  api: {
-    requests: {
-      list: (params: Record<string, string | number>) => mockListFn(params),
-      get: vi.fn(),
-      events: vi.fn(async () => ({ events: [] })),
-      payload: vi.fn(async () => ({})),
+vi.mock('../api/client', async () => {
+  const { ApiErrorMock } = await import('../test/mock-bersama');
+  return {
+    // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
+    // binding yang hilang di factory mock melempar saat diakses kode bersama.
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    ApiError: ApiErrorMock,
+    api: {
+      requests: {
+        list: (params: Record<string, string | number>) => mockListFn(params),
+        get: vi.fn(),
+        events: vi.fn(async () => ({ events: [] })),
+        payload: vi.fn(async () => ({})),
+      },
+      providers: {
+        list: (params?: Record<string, unknown>) => mockProvidersFn(params),
+      },
     },
-    providers: {
-      list: (params?: Record<string, unknown>) => mockProvidersFn(params),
-    },
-  },
-}));
+  };
+});
 
 describe('Requests — penanda data terakhir (B-668)', () => {
   beforeEach(() => {

@@ -35,34 +35,29 @@ const mockGet = vi.fn(async () => ({ roles: ['User'], permissions: [] as string[
 const mockForceReset = vi.fn();
 const mockRevoke = vi.fn();
 
-vi.mock('../api/client', () => ({
-  // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
-  // binding yang hilang di factory mock melempar saat diakses kode bersama.
-  ApiError: class ApiError extends Error {
-    status: number;
-    code: string;
-    constructor(status: number, code: string, message: string) {
-      super(message);
-      this.status = status;
-      this.code = code;
-    }
-  },
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    users: {
-      list: () => mockList(),
-      listAll: () => mockList(),
-      get: (...a: unknown[]) => mockGet(...(a as [])),
-      create: vi.fn(async () => ({})),
-      update: vi.fn(async () => ({})),
-      delete: vi.fn(async () => ({})),
-      forceResetPassword: (...a: unknown[]) => mockForceReset(...a),
-      revokeSessions: (...a: unknown[]) => mockRevoke(...a),
-      unlock: vi.fn(async () => ({})),
+vi.mock('../api/client', async () => {
+  const { ApiErrorMock } = await import('../test/mock-bersama');
+  return {
+    // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
+    // binding yang hilang di factory mock melempar saat diakses kode bersama.
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      users: {
+        list: () => mockList(),
+        listAll: () => mockList(),
+        get: (...a: unknown[]) => mockGet(...(a as [])),
+        create: vi.fn(async () => ({})),
+        update: vi.fn(async () => ({})),
+        delete: vi.fn(async () => ({})),
+        forceResetPassword: (...a: unknown[]) => mockForceReset(...a),
+        revokeSessions: (...a: unknown[]) => mockRevoke(...a),
+        unlock: vi.fn(async () => ({})),
+      },
     },
-  },
-}));
+  };
+});
 
 const SANDI_SAH = 'KucingTerbang42!';
 

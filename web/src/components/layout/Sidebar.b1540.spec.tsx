@@ -21,27 +21,22 @@ vi.mock('../../lib/cliCount', () => ({
 }));
 
 const overviewMock = vi.fn();
-vi.mock('../../api/client', () => ({
-  // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
-  // binding yang hilang di factory mock melempar saat diakses kode bersama.
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  // Tiruan ApiError klien asli (client.ts) — pola B-1532.
-  ApiError: class ApiError extends Error {
-    status: number;
-    code: string;
-    constructor(status: number, code: string, message: string) {
-      super(message);
-      this.status = status;
-      this.code = code;
-    }
-  },
-  api: {
-    system: {
-      overview: () => overviewMock(),
+vi.mock('../../api/client', async () => {
+  const { ApiErrorMock } = await import('../../test/mock-bersama');
+  return {
+    // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
+    // binding yang hilang di factory mock melempar saat diakses kode bersama.
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    // Tiruan ApiError klien asli (client.ts) — pola B-1532.
+    ApiError: ApiErrorMock,
+    api: {
+      system: {
+        overview: () => overviewMock(),
+      },
     },
-  },
-}));
+  };
+});
 
 import { ApiError } from '../../api/client';
 

@@ -24,45 +24,29 @@ const mockList = vi.fn(async () => ({ items: [PENGGUNA] as User[] }));
 const mockGet = vi.fn();
 const mockUpdate = vi.fn(async (_id: string, _data: unknown) => ({}));
 
-vi.mock('../api/client', () => ({
-  // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
-  // binding yang hilang di factory mock melempar saat diakses kode bersama.
-  ApiError: class ApiError extends Error {
-    status: number;
-    code: string;
-    kunciPesan?: string;
-    nilaiPesan?: Record<string, string | number>;
-    constructor(
-      status: number,
-      code: string,
-      message: string,
-      _param?: string,
-      kunciPesan?: string,
-      nilaiPesan?: Record<string, string | number>,
-    ) {
-      super(message);
-      this.status = status;
-      this.code = code;
-      this.kunciPesan = kunciPesan;
-      this.nilaiPesan = nilaiPesan;
-    }
-  },
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    users: {
-      list: () => mockList(),
-      listAll: () => mockList(),
-      get: (id: string) => mockGet(id),
-      create: async () => ({}),
-      update: (id: string, data: unknown) => mockUpdate(id, data),
-      delete: async () => ({}),
-      forceResetPassword: async () => ({}),
-      revokeSessions: async () => ({ status: 'revoked', count: 0 }),
-      unlock: async () => ({}),
+vi.mock('../api/client', async () => {
+  const { ApiErrorMock } = await import('../test/mock-bersama');
+  return {
+    // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
+    // binding yang hilang di factory mock melempar saat diakses kode bersama.
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      users: {
+        list: () => mockList(),
+        listAll: () => mockList(),
+        get: (id: string) => mockGet(id),
+        create: async () => ({}),
+        update: (id: string, data: unknown) => mockUpdate(id, data),
+        delete: async () => ({}),
+        forceResetPassword: async () => ({}),
+        revokeSessions: async () => ({ status: 'revoked', count: 0 }),
+        unlock: async () => ({}),
+      },
     },
-  },
-}));
+  };
+});
 
 describe('UsersPage — drawer detail gagal dimuat (B-450)', () => {
   beforeEach(() => {

@@ -9,26 +9,23 @@ const mockMe = vi.fn();
 const mockLogin = vi.fn();
 const mockLogout = vi.fn();
 
-vi.mock('../api/client', () => ({
-  // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
-  // binding yang hilang di factory mock melempar saat diakses kode bersama.
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    auth: {
-      me: () => mockMe(),
-      login: (creds: { email: string; password: string; keep_signed_in?: boolean }) => mockLogin(creds),
-      logout: () => mockLogout(),
+vi.mock('../api/client', async () => {
+  const { ApiErrorMock } = await import('../test/mock-bersama');
+  return {
+    // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
+    // binding yang hilang di factory mock melempar saat diakses kode bersama.
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      auth: {
+        me: () => mockMe(),
+        login: (creds: { email: string; password: string; keep_signed_in?: boolean }) => mockLogin(creds),
+        logout: () => mockLogout(),
+      },
     },
-  },
-  setCsrfToken: vi.fn(),
-  ApiError: class ApiError extends Error {
-    status?: number;
-    constructor(msg: string, status?: number) {
-      super(msg);
-      this.status = status;
-    }
-  },
-}));
+    setCsrfToken: vi.fn(),
+    ApiError: ApiErrorMock,
+  };
+});
 
 const MOCK_PRINCIPAL: Principal = {
   user: {

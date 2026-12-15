@@ -113,41 +113,36 @@ const mockProvidersListAll = vi.fn(async () => ({
   items: [buatProvider('prov-a', 'Provider Alpha'), buatProvider('prov-b', 'Provider Beta')],
 }));
 
-vi.mock('./api/client', () => ({
-  // B-1541: stub setia ekspor runtime api/client.
-  ApiError: class ApiError extends Error {
-    status: number;
-    code: string;
-    constructor(status: number, code: string, message: string) {
-      super(message);
-      this.status = status;
-      this.code = code;
-    }
-  },
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    system: {
-      auditLogs: () => mockAuditLogs(),
+vi.mock('./api/client', async () => {
+  const { ApiErrorMock } = await import('./test/mock-bersama');
+  return {
+    // B-1541: stub setia ekspor runtime api/client.
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      system: {
+        auditLogs: () => mockAuditLogs(),
+      },
+      requests: {
+        list: () => mockRequestsList(),
+        get: vi.fn(),
+        events: vi.fn(async () => ({ items: [] })),
+        payload: vi.fn(async () => ({})),
+      },
+      providers: {
+        list: vi.fn(async () => ({
+          items: [{ id: 'openai-main', name: 'OpenAI Production' }],
+        })),
+        listAll: () => mockProvidersListAll(),
+        listOAuthSessions: vi.fn(async () => ({ items: [] })),
+        models: vi.fn(async () => ({ items: [] })),
+      },
+      egress: { list: vi.fn(async () => ({ items: [] })) },
+      credentials: { list: vi.fn(async () => ({ items: [] })) },
     },
-    requests: {
-      list: () => mockRequestsList(),
-      get: vi.fn(),
-      events: vi.fn(async () => ({ items: [] })),
-      payload: vi.fn(async () => ({})),
-    },
-    providers: {
-      list: vi.fn(async () => ({
-        items: [{ id: 'openai-main', name: 'OpenAI Production' }],
-      })),
-      listAll: () => mockProvidersListAll(),
-      listOAuthSessions: vi.fn(async () => ({ items: [] })),
-      models: vi.fn(async () => ({ items: [] })),
-    },
-    egress: { list: vi.fn(async () => ({ items: [] })) },
-    credentials: { list: vi.fn(async () => ({ items: [] })) },
-  },
-}));
+  };
+});
 
 const KELAS_PANEL = 'bg-bg-surface-1/40';
 

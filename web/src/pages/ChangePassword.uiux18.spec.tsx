@@ -15,19 +15,8 @@ import { ChangePassword } from './ChangePassword';
 const mockChangePassword = vi.fn();
 const mockRefresh = vi.fn(async () => {});
 
-vi.mock('../api/client', () => {
-  class MockApiError extends Error {
-    constructor(
-      public status: number,
-      public code: string,
-      message: string,
-      public param?: string,
-    ) {
-      super(message);
-      this.name = 'ApiError';
-    }
-  }
-
+vi.mock('../api/client', async () => {
+  const { ApiErrorMock } = await import('../test/mock-bersama');
   return {
     // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
     // binding yang hilang di factory mock melempar saat diakses kode bersama.
@@ -38,7 +27,7 @@ vi.mock('../api/client', () => {
         changePassword: (...args: unknown[]) => mockChangePassword(...args),
       },
     },
-    ApiError: MockApiError,
+    ApiError: ApiErrorMock,
   };
 });
 

@@ -61,3 +61,32 @@ export function Passthrough({ children }: { children: ReactNode }) {
 export function bacaSumber(rel: string): string {
   return readFileSync(join(process.cwd(), 'src', rel), 'utf8');
 }
+
+// Kelas ApiError mock bersama (B-1904 R1b): superset setia tanda
+// tangan kelas asli api/client — status, code, message, param?,
+// kunciPesan?, nilaiPesan?, name='ApiError'. Modul ini tidak
+// mengimpor api/client (runtime).
+export class ApiErrorMock extends Error {
+  status: number;
+  code: string;
+  param?: string;
+  kunciPesan?: string;
+  nilaiPesan?: Record<string, string | number>;
+
+  constructor(
+    status: number,
+    code: string,
+    message: string,
+    param?: string,
+    kunciPesan?: string,
+    nilaiPesan?: Record<string, string | number>,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = code;
+    this.param = param;
+    this.kunciPesan = kunciPesan;
+    this.nilaiPesan = nilaiPesan;
+  }
+}

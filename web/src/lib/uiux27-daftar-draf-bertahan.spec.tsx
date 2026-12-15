@@ -31,52 +31,47 @@ const mockSetPrice = vi.fn();
 const mockUsersList = vi.fn();
 const mockUsersGet = vi.fn();
 
-vi.mock('../api/client', () => ({
-  // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
-  // binding yang hilang di factory mock melempar saat diakses kode bersama.
-  ApiError: class ApiError extends Error {
-    status: number;
-    code: string;
-    constructor(status: number, code: string, message: string) {
-      super(message);
-      this.status = status;
-      this.code = code;
-    }
-  },
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    models: {
-      pricingHistory: (...args: unknown[]) => mockHistory(...args),
-      pricingReference: (...args: unknown[]) => mockReference(...args),
-      setPrice: (...args: unknown[]) => mockSetPrice(...args),
+vi.mock('../api/client', async () => {
+  const { ApiErrorMock } = await import('../test/mock-bersama');
+  return {
+    // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
+    // binding yang hilang di factory mock melempar saat diakses kode bersama.
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      models: {
+        pricingHistory: (...args: unknown[]) => mockHistory(...args),
+        pricingReference: (...args: unknown[]) => mockReference(...args),
+        setPrice: (...args: unknown[]) => mockSetPrice(...args),
+      },
+      egress: {
+        provisionCloudflare: vi.fn(async () => ({})),
+        provisionDeno: vi.fn(async () => ({})),
+      },
+      users: {
+        list: () => mockUsersList(),
+        listAll: () => mockUsersList(),
+        get: (id: string) => mockUsersGet(id),
+        create: async () => ({}),
+        update: async () => ({}),
+        delete: async () => ({}),
+        forceResetPassword: async () => ({}),
+        revokeSessions: async () => ({ status: 'revoked', count: 0 }),
+        unlock: async () => ({}),
+      },
+      webhooks: {
+        list: async () => ({ items: [] }),
+        getDeliveries: async () => ({ items: [] }),
+        test: async () => ({ status: 'success', duration_ms: 1 }),
+        create: async () => ({}),
+        toggle: async () => ({}),
+        delete: async () => ({}),
+        getDelivery: async () => ({}),
+      },
     },
-    egress: {
-      provisionCloudflare: vi.fn(async () => ({})),
-      provisionDeno: vi.fn(async () => ({})),
-    },
-    users: {
-      list: () => mockUsersList(),
-      listAll: () => mockUsersList(),
-      get: (id: string) => mockUsersGet(id),
-      create: async () => ({}),
-      update: async () => ({}),
-      delete: async () => ({}),
-      forceResetPassword: async () => ({}),
-      revokeSessions: async () => ({ status: 'revoked', count: 0 }),
-      unlock: async () => ({}),
-    },
-    webhooks: {
-      list: async () => ({ items: [] }),
-      getDeliveries: async () => ({ items: [] }),
-      test: async () => ({ status: 'success', duration_ms: 1 }),
-      create: async () => ({}),
-      toggle: async () => ({}),
-      delete: async () => ({}),
-      getDelivery: async () => ({}),
-    },
-  },
-}));
+  };
+});
 
 const MAPPING_A: ProviderModel = {
   id: 'pm-1',

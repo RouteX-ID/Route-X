@@ -57,38 +57,33 @@ const mockTestModel = vi.fn(async (_id: string, _model: string) => ({
   latency_ms: 5,
 }));
 
-vi.mock('../api/client', () => ({
-  // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
-  // binding yang hilang di factory mock melempar saat diakses kode bersama.
-  ApiError: class ApiError extends Error {
-    status: number;
-    code: string;
-    constructor(status: number, code: string, message: string) {
-      super(message);
-      this.status = status;
-      this.code = code;
-    }
-  },
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    providers: {
-      listAll: () => mockListAll(),
-      listOAuthSessions: (id: string) => mockOAuthSessions(id),
-      models: (id: string) => mockModelsList(id),
-      toggle: (id: string, enabled: boolean) => mockToggle(id, enabled),
-      probe: (id: string) => mockProbe(id),
-      testModel: (id: string, model: string) => mockTestModel(id, model),
-      syncModels: async () => ({ count: 0, message: '' }),
+vi.mock('../api/client', async () => {
+  const { ApiErrorMock } = await import('../test/mock-bersama');
+  return {
+    // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
+    // binding yang hilang di factory mock melempar saat diakses kode bersama.
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      providers: {
+        listAll: () => mockListAll(),
+        listOAuthSessions: (id: string) => mockOAuthSessions(id),
+        models: (id: string) => mockModelsList(id),
+        toggle: (id: string, enabled: boolean) => mockToggle(id, enabled),
+        probe: (id: string) => mockProbe(id),
+        testModel: (id: string, model: string) => mockTestModel(id, model),
+        syncModels: async () => ({ count: 0, message: '' }),
+      },
+      egress: {
+        list: async () => ({ items: [] }),
+      },
+      credentials: {
+        list: (id: string) => mockCredentialsList(id),
+      },
     },
-    egress: {
-      list: async () => ({ items: [] }),
-    },
-    credentials: {
-      list: (id: string) => mockCredentialsList(id),
-    },
-  },
-}));
+  };
+});
 
 const renderHalaman = () => {
   const queryClient = new QueryClient({

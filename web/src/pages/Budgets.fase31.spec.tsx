@@ -42,43 +42,38 @@ const mockListBudgets = vi.fn();
 const mockListRateLimits = vi.fn();
 const mockToggleBudget = vi.fn();
 
-vi.mock('../api/client', () => ({
-  // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
-  // binding yang hilang di factory mock melempar saat diakses kode bersama.
-  ApiError: class ApiError extends Error {
-    status: number;
-    code: string;
-    constructor(status: number, code: string, message: string) {
-      super(message);
-      this.status = status;
-      this.code = code;
-    }
-  },
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    budgets: {
-      list: () => mockListBudgets(),
-      create: vi.fn(async () => ({ id: 'b-baru' })),
-      reset: vi.fn(async () => ({ success: true })),
-      toggle: (id: string, enabled: boolean) => mockToggleBudget(id, enabled),
-      delete: vi.fn(async () => ({})),
+vi.mock('../api/client', async () => {
+  const { ApiErrorMock } = await import('../test/mock-bersama');
+  return {
+    // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
+    // binding yang hilang di factory mock melempar saat diakses kode bersama.
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      budgets: {
+        list: () => mockListBudgets(),
+        create: vi.fn(async () => ({ id: 'b-baru' })),
+        reset: vi.fn(async () => ({ success: true })),
+        toggle: (id: string, enabled: boolean) => mockToggleBudget(id, enabled),
+        delete: vi.fn(async () => ({})),
+      },
+      rateLimits: {
+        list: () => mockListRateLimits(),
+        create: vi.fn(async () => ({ id: 'rl-baru' })),
+        delete: vi.fn(async () => ({})),
+      },
+      apiKeys: {
+        list: vi.fn(async () => ({ items: [] })),
+        listAll: vi.fn(async () => ({ items: [] })),
+      },
+      models: {
+        list: vi.fn(async () => ({ items: [] })),
+        listAll: vi.fn(async () => ({ items: [] })),
+      },
     },
-    rateLimits: {
-      list: () => mockListRateLimits(),
-      create: vi.fn(async () => ({ id: 'rl-baru' })),
-      delete: vi.fn(async () => ({})),
-    },
-    apiKeys: {
-      list: vi.fn(async () => ({ items: [] })),
-      listAll: vi.fn(async () => ({ items: [] })),
-    },
-    models: {
-      list: vi.fn(async () => ({ items: [] })),
-      listAll: vi.fn(async () => ({ items: [] })),
-    },
-  },
-}));
+  };
+});
 
 const renderHalaman = () =>
   render(

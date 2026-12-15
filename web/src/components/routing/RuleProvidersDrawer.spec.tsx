@@ -14,26 +14,21 @@ vi.mock('focus-trap-react', async () => {
   return { FocusTrap: Passthrough, default: Passthrough };
 });
 
-vi.mock('../../api/client', () => ({
-  // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
-  // binding yang hilang di factory mock melempar saat diakses kode bersama.
-  ApiError: class ApiError extends Error {
-    status: number;
-    code: string;
-    constructor(status: number, code: string, message: string) {
-      super(message);
-      this.status = status;
-      this.code = code;
-    }
-  },
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    routing: {
-      setProviders: vi.fn(async (_id: string, _data: unknown) => ({})),
+vi.mock('../../api/client', async () => {
+  const { ApiErrorMock } = await import('../../test/mock-bersama');
+  return {
+    // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
+    // binding yang hilang di factory mock melempar saat diakses kode bersama.
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      routing: {
+        setProviders: vi.fn(async (_id: string, _data: unknown) => ({})),
+      },
     },
-  },
-}));
+  };
+});
 
 // B-846 — pengunci sub-butir B-831 yang belum punya spec (preseden
 // B-837: perilaku yang sudah benar dikunci agar tidak regresi diam-

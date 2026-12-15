@@ -78,47 +78,42 @@ const requests = {
   ],
 };
 
-vi.mock('./api/client', () => ({
-  ApiError: class ApiError extends Error {
-    status: number;
-    code: string;
-    constructor(status: number, code: string, message: string) {
-      super(message);
-      this.status = status;
-      this.code = code;
-    }
-  },
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    observability: {
-      summary: vi.fn(async () => summary),
-      series: vi.fn(async () => series),
-      breakdown: vi.fn(async () => ({ items: [{ id: 'p1', name: 'openai-main', requests: 10, percentage: 100 }] })),
-      health: vi.fn(async () => ({ providers: [] })),
+vi.mock('./api/client', async () => {
+  const { ApiErrorMock } = await import('./test/mock-bersama');
+  return {
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      observability: {
+        summary: vi.fn(async () => summary),
+        series: vi.fn(async () => series),
+        breakdown: vi.fn(async () => ({ items: [{ id: 'p1', name: 'openai-main', requests: 10, percentage: 100 }] })),
+        health: vi.fn(async () => ({ providers: [] })),
+      },
+      providers: { list: vi.fn(async () => providers), listAll: vi.fn(async () => providers) },
+      apiKeys: { list: vi.fn(async () => ({ items: [] })), listAll: vi.fn(async () => ({ items: [{}] })) },
+      system: {
+        overview: vi.fn(async () => overview),
+        cacheStats: vi.fn(async () => ({ enabled: true, total_entries: 5, hits: 3, misses: 1 })),
+        diagnostics: vi.fn(async () => ({
+          version: 'v-test', go_version: 'go1.22.4', num_goroutine: 42,
+          db_pool: { total_conns: 5, max_conns: 10, idle_conns: 3, acquired_conns: 2 },
+          memory: { alloc_bytes: 1048576 },
+        })),
+        jobs: vi.fn(async () => ({
+          items: [{
+            name: 'session_cleanup', interval: 'every 12h', last_status: 'ok',
+            last_run_at: '2026-12-14T10:00:00Z', last_duration_ms: 12,
+          }],
+        })),
+        triggerJob: vi.fn(),
+      },
+      requests: { list: vi.fn(async () => requests) },
+      breakers: { list: vi.fn(async () => ({ items: [] })) },
     },
-    providers: { list: vi.fn(async () => providers), listAll: vi.fn(async () => providers) },
-    apiKeys: { list: vi.fn(async () => ({ items: [] })), listAll: vi.fn(async () => ({ items: [{}] })) },
-    system: {
-      overview: vi.fn(async () => overview),
-      cacheStats: vi.fn(async () => ({ enabled: true, total_entries: 5, hits: 3, misses: 1 })),
-      diagnostics: vi.fn(async () => ({
-        version: 'v-test', go_version: 'go1.22.4', num_goroutine: 42,
-        db_pool: { total_conns: 5, max_conns: 10, idle_conns: 3, acquired_conns: 2 },
-        memory: { alloc_bytes: 1048576 },
-      })),
-      jobs: vi.fn(async () => ({
-        items: [{
-          name: 'session_cleanup', interval: 'every 12h', last_status: 'ok',
-          last_run_at: '2026-12-14T10:00:00Z', last_duration_ms: 12,
-        }],
-      })),
-      triggerJob: vi.fn(),
-    },
-    requests: { list: vi.fn(async () => requests) },
-    breakers: { list: vi.fn(async () => ({ items: [] })) },
-  },
-}));
+  };
+});
 
 beforeEach(() => aturBahasaAktif('en'));
 afterEach(() => aturBahasaAktif('id'));

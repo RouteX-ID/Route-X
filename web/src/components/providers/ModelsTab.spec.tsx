@@ -20,28 +20,23 @@ vi.mock('../../context/ToastContext', async () => {
   return { useToast: buatUseToastMock(() => ({ confirmModal: vi.fn() })) };
 });
 
-vi.mock('../../api/client', () => ({
-  // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
-  // binding yang hilang di factory mock melempar saat diakses kode bersama.
-  ApiError: class ApiError extends Error {
-    status: number;
-    code: string;
-    constructor(status: number, code: string, message: string) {
-      super(message);
-      this.status = status;
-      this.code = code;
-    }
-  },
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    models: {
-      pricingHistory: vi.fn().mockResolvedValue({ items: [] }),
-      pricingReference: vi.fn().mockResolvedValue(null),
-      setPrice: vi.fn(),
+vi.mock('../../api/client', async () => {
+  const { ApiErrorMock } = await import('../../test/mock-bersama');
+  return {
+    // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
+    // binding yang hilang di factory mock melempar saat diakses kode bersama.
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      models: {
+        pricingHistory: vi.fn().mockResolvedValue({ items: [] }),
+        pricingReference: vi.fn().mockResolvedValue(null),
+        setPrice: vi.fn(),
+      },
     },
-  },
-}));
+  };
+});
 
 const MODEL: ProviderModel = {
   id: 'pm-1',

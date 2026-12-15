@@ -54,32 +54,27 @@ const mockUpdateFn = vi.fn();
 const mockDeleteFn = vi.fn();
 const mockTestFn = vi.fn();
 
-vi.mock('../api/client', () => ({
-  // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
-  // binding yang hilang di factory mock melempar saat diakses kode bersama.
-  ApiError: class ApiError extends Error {
-    status: number;
-    code: string;
-    constructor(status: number, code: string, message: string) {
-      super(message);
-      this.status = status;
-      this.code = code;
-    }
-  },
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    egress: {
-      list: () => mockListFn(),
-      create: (data: unknown) => mockCreateFn(data),
-      update: (id: string, data: unknown) => mockUpdateFn(id, data),
-      delete: (id: string) => mockDeleteFn(id),
-      test: (id: string) => mockTestFn(id),
-      provisionCloudflare: vi.fn(),
-      provisionDeno: vi.fn(),
+vi.mock('../api/client', async () => {
+  const { ApiErrorMock } = await import('../test/mock-bersama');
+  return {
+    // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
+    // binding yang hilang di factory mock melempar saat diakses kode bersama.
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      egress: {
+        list: () => mockListFn(),
+        create: (data: unknown) => mockCreateFn(data),
+        update: (id: string, data: unknown) => mockUpdateFn(id, data),
+        delete: (id: string) => mockDeleteFn(id),
+        test: (id: string) => mockTestFn(id),
+        provisionCloudflare: vi.fn(),
+        provisionDeno: vi.fn(),
+      },
     },
-  },
-}));
+  };
+});
 
 describe('Egress Page — Unit & Modular Decomposition Tests', () => {
   beforeEach(() => {

@@ -132,100 +132,95 @@ const MOCK_CLI_DATA: CLIDetectedResponse = {
   ],
 };
 
-vi.mock('./api/client', () => ({
-  // B-1541: stub setia ekspor runtime api/client.
-  ApiError: class ApiError extends Error {
-    status: number;
-    code: string;
-    constructor(status: number, code: string, message: string) {
-      super(message);
-      this.status = status;
-      this.code = code;
-    }
-  },
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    routing: {
-      list: vi.fn(async () => ({ items: [] })),
-      listAll: vi.fn(async () => ({ items: [] })),
-      create: vi.fn(async () => ({ id: 'rule-uji' })),
-      update: vi.fn(async () => ({ id: 'rule-uji' })),
-    },
-    webhooks: {
-      list: vi.fn(async () => ({ items: [] })),
-      getDeliveries: vi.fn(async () => ({ items: [] })),
-      getDelivery: vi.fn(async () => ({})),
-      test: vi.fn(async () => ({ status: 'success', duration_ms: 1 })),
-      create: vi.fn(async () => ({})),
-      toggle: vi.fn(async () => ({})),
-      delete: vi.fn(async () => ({})),
-    },
-    users: {
-      list: vi.fn(async () => ({ items: [MOCK_USER] })),
-      listAll: vi.fn(async () => ({ items: [MOCK_USER] })),
-      get: (id: string) => mockGetUser(id),
-      create: vi.fn(async () => ({})),
-      update: vi.fn(async () => ({})),
-      delete: vi.fn(async () => ({})),
-      forceResetPassword: vi.fn(async () => ({})),
-      revokeSessions: vi.fn(async () => ({ status: 'revoked', count: 0 })),
-      unlock: vi.fn(async () => ({})),
-    },
-    apiKeys: {
-      list: vi.fn(async () => ({ items: [] })),
-      listAll: vi.fn(async () => ({ items: [] })),
-      create: vi.fn(async () => ({})),
-      rotate: vi.fn(async () => ({})),
-      delete: vi.fn(async () => ({})),
-      update: vi.fn(async () => ({})),
-    },
-    budgets: {
-      list: vi.fn(async () => ({ items: [] })),
-      listAll: vi.fn(async () => ({ items: [] })),
-      create: vi.fn(async () => ({})),
-      delete: vi.fn(async () => ({})),
-    },
-    rateLimits: {
-      list: vi.fn(async () => ({ items: [] })),
-      create: vi.fn(async () => ({})),
-      delete: vi.fn(async () => ({})),
-    },
-    models: {
-      list: vi.fn(async () => ({ items: [] })),
-      listAll: vi.fn(async () => ({ items: [] })),
-    },
-    providers: {
-      list: vi.fn(async () => ({ items: [] })),
-      listAll: vi.fn(async () => ({ items: [] })),
-    },
-    system: {
-      settings: vi.fn(async () => ({ items: MOCK_SETTINGS })),
-      updateSetting: vi.fn(async () => {}),
-      deleteSetting: vi.fn(async () => {}),
-      cacheStats: vi.fn(async () => MOCK_CACHE_STATS),
-      domain: {
-        get: vi.fn(async () => MOCK_DOMAIN),
-        update: vi.fn(async () => MOCK_DOMAIN),
-        delete: vi.fn(async () => ({ status: 'ok' })),
+vi.mock('./api/client', async () => {
+  const { ApiErrorMock } = await import('./test/mock-bersama');
+  return {
+    // B-1541: stub setia ekspor runtime api/client.
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      routing: {
+        list: vi.fn(async () => ({ items: [] })),
+        listAll: vi.fn(async () => ({ items: [] })),
+        create: vi.fn(async () => ({ id: 'rule-uji' })),
+        update: vi.fn(async () => ({ id: 'rule-uji' })),
       },
-      backup: {
-        status: vi.fn(async () => MOCK_BACKUP_STATUS),
-        download: vi.fn(async () => {}),
-        restore: vi.fn(async () => ({ status: 'ok' })),
+      webhooks: {
+        list: vi.fn(async () => ({ items: [] })),
+        getDeliveries: vi.fn(async () => ({ items: [] })),
+        getDelivery: vi.fn(async () => ({})),
+        test: vi.fn(async () => ({ status: 'success', duration_ms: 1 })),
+        create: vi.fn(async () => ({})),
+        toggle: vi.fn(async () => ({})),
+        delete: vi.fn(async () => ({})),
+      },
+      users: {
+        list: vi.fn(async () => ({ items: [MOCK_USER] })),
+        listAll: vi.fn(async () => ({ items: [MOCK_USER] })),
+        get: (id: string) => mockGetUser(id),
+        create: vi.fn(async () => ({})),
+        update: vi.fn(async () => ({})),
+        delete: vi.fn(async () => ({})),
+        forceResetPassword: vi.fn(async () => ({})),
+        revokeSessions: vi.fn(async () => ({ status: 'revoked', count: 0 })),
+        unlock: vi.fn(async () => ({})),
+      },
+      apiKeys: {
+        list: vi.fn(async () => ({ items: [] })),
+        listAll: vi.fn(async () => ({ items: [] })),
+        create: vi.fn(async () => ({})),
+        rotate: vi.fn(async () => ({})),
+        delete: vi.fn(async () => ({})),
+        update: vi.fn(async () => ({})),
+      },
+      budgets: {
+        list: vi.fn(async () => ({ items: [] })),
+        listAll: vi.fn(async () => ({ items: [] })),
+        create: vi.fn(async () => ({})),
+        delete: vi.fn(async () => ({})),
+      },
+      rateLimits: {
+        list: vi.fn(async () => ({ items: [] })),
+        create: vi.fn(async () => ({})),
+        delete: vi.fn(async () => ({})),
+      },
+      models: {
+        list: vi.fn(async () => ({ items: [] })),
+        listAll: vi.fn(async () => ({ items: [] })),
+      },
+      providers: {
+        list: vi.fn(async () => ({ items: [] })),
+        listAll: vi.fn(async () => ({ items: [] })),
+      },
+      system: {
+        settings: vi.fn(async () => ({ items: MOCK_SETTINGS })),
+        updateSetting: vi.fn(async () => {}),
+        deleteSetting: vi.fn(async () => {}),
+        cacheStats: vi.fn(async () => MOCK_CACHE_STATS),
+        domain: {
+          get: vi.fn(async () => MOCK_DOMAIN),
+          update: vi.fn(async () => MOCK_DOMAIN),
+          delete: vi.fn(async () => ({ status: 'ok' })),
+        },
+        backup: {
+          status: vi.fn(async () => MOCK_BACKUP_STATUS),
+          download: vi.fn(async () => {}),
+          restore: vi.fn(async () => ({ status: 'ok' })),
+        },
+      },
+      cli: {
+        detected: vi.fn(async () => MOCK_CLI_DATA),
+        configure: vi.fn(async () => ({ success: true })),
+        exportScript: vi.fn(async () => ({ content: '' })),
+      },
+      egress: {
+        list: vi.fn(async () => ({ items: [] })),
+        listAll: vi.fn(async () => ({ items: [] })),
       },
     },
-    cli: {
-      detected: vi.fn(async () => MOCK_CLI_DATA),
-      configure: vi.fn(async () => ({ success: true })),
-      exportScript: vi.fn(async () => ({ content: '' })),
-    },
-    egress: {
-      list: vi.fn(async () => ({ items: [] })),
-      listAll: vi.fn(async () => ({ items: [] })),
-    },
-  },
-}));
+  };
+});
 
 // Stub drawer buat kunci API: handler halaman (lapis kedua) hanya tercapai
 // lewat onSubmit drawer; stub memanggilnya dengan muatan terkontrol supaya

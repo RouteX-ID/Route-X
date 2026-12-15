@@ -33,34 +33,29 @@ const mockCredentialsList = vi.fn();
 const mockModelsList = vi.fn();
 const mockOAuthSessions = vi.fn(async (_id: string) => ({ items: [] as unknown[] }));
 
-vi.mock('../api/client', () => ({
-  // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
-  // binding yang hilang di factory mock melempar saat diakses kode bersama.
-  ApiError: class ApiError extends Error {
-    status: number;
-    code: string;
-    constructor(status: number, code: string, message: string) {
-      super(message);
-      this.status = status;
-      this.code = code;
-    }
-  },
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    providers: {
-      listAll: () => mockListAll(),
-      listOAuthSessions: (id: string) => mockOAuthSessions(id),
-      models: (id: string) => mockModelsList(id),
+vi.mock('../api/client', async () => {
+  const { ApiErrorMock } = await import('../test/mock-bersama');
+  return {
+    // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
+    // binding yang hilang di factory mock melempar saat diakses kode bersama.
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      providers: {
+        listAll: () => mockListAll(),
+        listOAuthSessions: (id: string) => mockOAuthSessions(id),
+        models: (id: string) => mockModelsList(id),
+      },
+      egress: {
+        list: async () => ({ items: [] }),
+      },
+      credentials: {
+        list: (id: string) => mockCredentialsList(id),
+      },
     },
-    egress: {
-      list: async () => ({ items: [] }),
-    },
-    credentials: {
-      list: (id: string) => mockCredentialsList(id),
-    },
-  },
-}));
+  };
+});
 
 const renderHalaman = () => {
   const queryClient = new QueryClient({

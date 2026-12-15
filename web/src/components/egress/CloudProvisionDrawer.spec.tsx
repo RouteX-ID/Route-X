@@ -14,27 +14,22 @@ vi.mock('focus-trap-react', async () => {
   return { FocusTrap: Passthrough, default: Passthrough };
 });
 
-vi.mock('../../api/client', () => ({
-  // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
-  // binding yang hilang di factory mock melempar saat diakses kode bersama.
-  ApiError: class ApiError extends Error {
-    status: number;
-    code: string;
-    constructor(status: number, code: string, message: string) {
-      super(message);
-      this.status = status;
-      this.code = code;
-    }
-  },
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    egress: {
-      provisionCloudflare: vi.fn(),
-      provisionDeno: vi.fn(),
+vi.mock('../../api/client', async () => {
+  const { ApiErrorMock } = await import('../../test/mock-bersama');
+  return {
+    // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
+    // binding yang hilang di factory mock melempar saat diakses kode bersama.
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      egress: {
+        provisionCloudflare: vi.fn(),
+        provisionDeno: vi.fn(),
+      },
     },
-  },
-}));
+  };
+});
 
 // B-840 (lanjutan pola GalatField B-812): banner galat drawer ini kini
 // komponen GalatField ber-id, dan field penyebab galat validasi

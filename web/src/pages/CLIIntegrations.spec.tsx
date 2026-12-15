@@ -112,49 +112,44 @@ const MOCK_CLI_DATA: CLIDetectedResponse = {
   ],
 };
 
-vi.mock('../api/client', () => ({
-  // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
-  // binding yang hilang di factory mock melempar saat diakses kode bersama.
-  ApiError: class ApiError extends Error {
-    status: number;
-    code: string;
-    constructor(status: number, code: string, message: string) {
-      super(message);
-      this.status = status;
-      this.code = code;
-    }
-  },
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    cli: {
-      detected: vi.fn(async () => MOCK_CLI_DATA),
-      configure: vi.fn(async (payload) => ({
-        success: true,
-        tool: {
-          ...MOCK_CLI_DATA.tools[0],
-          active_mode: payload.mode,
-          active_target: payload.target,
-        },
-      })),
-      exportScript: vi.fn(async () => ({
-        content: '#!/usr/bin/env bash\nexport ROUTEX_GATEWAY="http://localhost:8080/v1"',
-      })),
+vi.mock('../api/client', async () => {
+  const { ApiErrorMock } = await import('../test/mock-bersama');
+  return {
+    // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
+    // binding yang hilang di factory mock melempar saat diakses kode bersama.
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      cli: {
+        detected: vi.fn(async () => MOCK_CLI_DATA),
+        configure: vi.fn(async (payload) => ({
+          success: true,
+          tool: {
+            ...MOCK_CLI_DATA.tools[0],
+            active_mode: payload.mode,
+            active_target: payload.target,
+          },
+        })),
+        exportScript: vi.fn(async () => ({
+          content: '#!/usr/bin/env bash\nexport ROUTEX_GATEWAY="http://localhost:8080/v1"',
+        })),
+      },
+      models: {
+        list: vi.fn(async () => ({ items: MOCK_MODELS })),
+        listAll: vi.fn(async () => ({ items: MOCK_MODELS })),
+      },
+      routing: {
+        list: vi.fn(async () => ({ items: MOCK_RULES })),
+        listAll: vi.fn(async () => ({ items: MOCK_RULES })),
+      },
+      apiKeys: {
+        list: vi.fn(async () => ({ items: MOCK_KEYS })),
+        listAll: vi.fn(async () => ({ items: MOCK_KEYS })),
+      },
     },
-    models: {
-      list: vi.fn(async () => ({ items: MOCK_MODELS })),
-      listAll: vi.fn(async () => ({ items: MOCK_MODELS })),
-    },
-    routing: {
-      list: vi.fn(async () => ({ items: MOCK_RULES })),
-      listAll: vi.fn(async () => ({ items: MOCK_RULES })),
-    },
-    apiKeys: {
-      list: vi.fn(async () => ({ items: MOCK_KEYS })),
-      listAll: vi.fn(async () => ({ items: MOCK_KEYS })),
-    },
-  },
-}));
+  };
+});
 
 vi.mock('../context/ToastContext', async () => {
   const { buatUseToastMock } = await import('../test/mock-bersama');

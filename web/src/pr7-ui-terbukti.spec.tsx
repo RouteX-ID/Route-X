@@ -24,29 +24,24 @@ vi.mock('./context/ToastContext', async () => {
 });
 
 const mockListFn = vi.fn();
-vi.mock('./api/client', () => ({
-  ApiError: class ApiError extends Error {
-    status: number;
-    code: string;
-    constructor(status: number, code: string, message: string) {
-      super(message);
-      this.status = status;
-      this.code = code;
-    }
-  },
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    requests: {
-      list: (params: Record<string, string | number>) => mockListFn(params),
-      get: vi.fn(),
-      events: vi.fn(async () => ({ events: [] })),
-      payload: vi.fn(async () => null),
+vi.mock('./api/client', async () => {
+  const { ApiErrorMock } = await import('./test/mock-bersama');
+  return {
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      requests: {
+        list: (params: Record<string, string | number>) => mockListFn(params),
+        get: vi.fn(),
+        events: vi.fn(async () => ({ events: [] })),
+        payload: vi.fn(async () => null),
+      },
+      providers: { list: vi.fn(async () => ({ items: [] })) },
+      routing: { create: vi.fn(async () => ({ id: 'rule-uji' })) },
     },
-    providers: { list: vi.fn(async () => ({ items: [] })) },
-    routing: { create: vi.fn(async () => ({ id: 'rule-uji' })) },
-  },
-}));
+  };
+});
 
 const REQ: RequestLog = {
   id: 'req-pr7',

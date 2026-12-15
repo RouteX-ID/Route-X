@@ -92,40 +92,35 @@ vi.mock('./lib/useGatewayStatus', () => ({
   useGatewayStatus: () => 'online',
 }));
 
-vi.mock('./api/client', () => ({
-  ApiError: class ApiError extends Error {
-    status: number;
-    code: string;
-    constructor(status: number, code: string, message: string) {
-      super(message);
-      this.status = status;
-      this.code = code;
-    }
-  },
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    budgets: { listAll: vi.fn(async () => ({ items: [] })), list: vi.fn(async () => ({ items: [] })) },
-    cli: {
-      detected: vi.fn(async () => ({ tools: [TOOL_UJI] })),
-      exportScript: vi.fn(async () => ({ content: '# skrip uji' })),
+vi.mock('./api/client', async () => {
+  const { ApiErrorMock } = await import('./test/mock-bersama');
+  return {
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      budgets: { listAll: vi.fn(async () => ({ items: [] })), list: vi.fn(async () => ({ items: [] })) },
+      cli: {
+        detected: vi.fn(async () => ({ tools: [TOOL_UJI] })),
+        exportScript: vi.fn(async () => ({ content: '# skrip uji' })),
+      },
+      models: { listAll: vi.fn(async () => ({ items: [MODEL_UJI] })) },
+      users: { listAll: vi.fn(async () => ({ items: [] })) },
+      providers: { listAll: vi.fn(async () => ({ items: [] })) },
+      observability: { breakdown: vi.fn(async () => ({ items: [] })) },
+      apiKeys: {
+        listAll: vi.fn(async () => ({ items: [KUNCI_AKTIF] })),
+        create: vi.fn(async () => ({ key: KUNCI_AKTIF, masked: 'sk_test_••••9999', raw_key: 'sk_test_RAWBARU123' })),
+        update: vi.fn(async () => KUNCI_AKTIF),
+        remove: vi.fn(async () => ({ status: 'ok' })),
+        getAllowed: vi.fn(async () => ({ model_ids: [], provider_ids: [] })),
+        setAllowed: vi.fn(async () => KUNCI_AKTIF),
+        toggle: vi.fn(async () => ({})),
+        rotate: vi.fn(async () => ({ key: KUNCI_AKTIF, masked: 'sk_test_••••0000', raw_key: 'sk_test_RAWPUTAR456' })),
+      },
     },
-    models: { listAll: vi.fn(async () => ({ items: [MODEL_UJI] })) },
-    users: { listAll: vi.fn(async () => ({ items: [] })) },
-    providers: { listAll: vi.fn(async () => ({ items: [] })) },
-    observability: { breakdown: vi.fn(async () => ({ items: [] })) },
-    apiKeys: {
-      listAll: vi.fn(async () => ({ items: [KUNCI_AKTIF] })),
-      create: vi.fn(async () => ({ key: KUNCI_AKTIF, masked: 'sk_test_••••9999', raw_key: 'sk_test_RAWBARU123' })),
-      update: vi.fn(async () => KUNCI_AKTIF),
-      remove: vi.fn(async () => ({ status: 'ok' })),
-      getAllowed: vi.fn(async () => ({ model_ids: [], provider_ids: [] })),
-      setAllowed: vi.fn(async () => KUNCI_AKTIF),
-      toggle: vi.fn(async () => ({})),
-      rotate: vi.fn(async () => ({ key: KUNCI_AKTIF, masked: 'sk_test_••••0000', raw_key: 'sk_test_RAWPUTAR456' })),
-    },
-  },
-}));
+  };
+});
 
 vi.mock('./context/ToastContext', () => ({
   useToast: () => ({ toast: toastMock, confirmModal: confirmModalMock }),

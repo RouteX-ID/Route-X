@@ -74,62 +74,57 @@ const mockBreakerReset = vi.fn();
 const mockUsersUpdate = vi.fn();
 const mockUsersList = vi.fn();
 
-vi.mock('./api/client', () => ({
-  // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
-  // binding yang hilang di factory mock melempar saat diakses kode bersama.
-  ApiError: class ApiError extends Error {
-    status: number;
-    code: string;
-    constructor(status: number, code: string, message: string) {
-      super(message);
-      this.status = status;
-      this.code = code;
-    }
-  },
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    budgets: {
-      list: vi.fn(async () => ({ items: [BUDGET] })),
-      create: vi.fn(async () => ({ id: 'b-baru' })),
-      reset: (id: string) => mockResetBudget(id),
-      toggle: vi.fn(async () => ({})),
-      delete: (id: string) => mockDeleteBudget(id),
+vi.mock('./api/client', async () => {
+  const { ApiErrorMock } = await import('./test/mock-bersama');
+  return {
+    // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
+    // binding yang hilang di factory mock melempar saat diakses kode bersama.
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      budgets: {
+        list: vi.fn(async () => ({ items: [BUDGET] })),
+        create: vi.fn(async () => ({ id: 'b-baru' })),
+        reset: (id: string) => mockResetBudget(id),
+        toggle: vi.fn(async () => ({})),
+        delete: (id: string) => mockDeleteBudget(id),
+      },
+      rateLimits: {
+        list: vi.fn(async () => ({ items: [LIMIT] })),
+        create: vi.fn(async () => ({ id: 'rl-baru' })),
+        delete: vi.fn(async () => undefined),
+      },
+      apiKeys: { list: vi.fn(async () => ({ items: [KEY] })), listAll: vi.fn(async () => ({ items: [KEY] })) },
+      models: { list: vi.fn(async () => ({ items: [MODEL] })), listAll: vi.fn(async () => ({ items: [MODEL] })) },
+      routing: {
+        list: vi.fn(async () => ({ items: [] as RoutingRule[] })),
+        listAll: vi.fn(async () => ({ items: [] as RoutingRule[] })),
+        create: vi.fn(async () => ({ id: 'r-baru' })),
+        update: vi.fn(async () => ({})),
+        delete: vi.fn(async () => undefined),
+        toggle: vi.fn(async () => ({})),
+        setProviders: vi.fn(async () => ({})),
+      },
+      providers: { list: vi.fn(async () => ({ items: [PROVIDER_A] })), listAll: vi.fn(async () => ({ items: [PROVIDER_A] })) },
+      breakers: {
+        list: vi.fn(async () => ({ items: [BREAKER_OPEN] })),
+        reset: (...args: unknown[]) => mockBreakerReset(...args),
+      },
+      users: {
+        list: () => mockUsersList(),
+        listAll: () => mockUsersList(),
+        get: vi.fn(async () => ({ roles: [], permissions: [] })),
+        create: vi.fn(async () => ({})),
+        update: (...args: unknown[]) => mockUsersUpdate(...args),
+        delete: vi.fn(async () => ({})),
+        forceResetPassword: vi.fn(async () => ({})),
+        revokeSessions: vi.fn(async () => ({ status: 'revoked', count: 0 })),
+        unlock: vi.fn(async () => ({})),
+      },
     },
-    rateLimits: {
-      list: vi.fn(async () => ({ items: [LIMIT] })),
-      create: vi.fn(async () => ({ id: 'rl-baru' })),
-      delete: vi.fn(async () => undefined),
-    },
-    apiKeys: { list: vi.fn(async () => ({ items: [KEY] })), listAll: vi.fn(async () => ({ items: [KEY] })) },
-    models: { list: vi.fn(async () => ({ items: [MODEL] })), listAll: vi.fn(async () => ({ items: [MODEL] })) },
-    routing: {
-      list: vi.fn(async () => ({ items: [] as RoutingRule[] })),
-      listAll: vi.fn(async () => ({ items: [] as RoutingRule[] })),
-      create: vi.fn(async () => ({ id: 'r-baru' })),
-      update: vi.fn(async () => ({})),
-      delete: vi.fn(async () => undefined),
-      toggle: vi.fn(async () => ({})),
-      setProviders: vi.fn(async () => ({})),
-    },
-    providers: { list: vi.fn(async () => ({ items: [PROVIDER_A] })), listAll: vi.fn(async () => ({ items: [PROVIDER_A] })) },
-    breakers: {
-      list: vi.fn(async () => ({ items: [BREAKER_OPEN] })),
-      reset: (...args: unknown[]) => mockBreakerReset(...args),
-    },
-    users: {
-      list: () => mockUsersList(),
-      listAll: () => mockUsersList(),
-      get: vi.fn(async () => ({ roles: [], permissions: [] })),
-      create: vi.fn(async () => ({})),
-      update: (...args: unknown[]) => mockUsersUpdate(...args),
-      delete: vi.fn(async () => ({})),
-      forceResetPassword: vi.fn(async () => ({})),
-      revokeSessions: vi.fn(async () => ({ status: 'revoked', count: 0 })),
-      unlock: vi.fn(async () => ({})),
-    },
-  },
-}));
+  };
+});
 
 const bungkus = (node: React.ReactNode) =>
   render(

@@ -117,48 +117,43 @@ const summaryMock = vi.fn(async (..._a: unknown[]) => ({
   total_cost_usd: 0.1,
 }));
 
-vi.mock('./api/client', () => ({
-  // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
-  // binding yang hilang di factory mock melempar saat diakses kode bersama.
-  ApiError: class ApiError extends Error {
-    status: number;
-    code: string;
-    constructor(status: number, code: string, message: string) {
-      super(message);
-      this.status = status;
-      this.code = code;
-    }
-  },
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    observability: {
-      series: (...a: unknown[]) => seriesMock(...a),
-      breakdown: (...a: unknown[]) => breakdownMock(...a),
-      summary: (...a: unknown[]) => summaryMock(...a),
-      health: () => healthMock(),
-    },
-    system: {
-      settings: (...a: unknown[]) => settingsMock(...a),
-      updateSetting: vi.fn(async () => {}),
-      deleteSetting: vi.fn(async () => {}),
-      cacheStats: (...a: unknown[]) => cacheStatsMock(...a),
-      diagnostics: (...a: unknown[]) => diagMock(...a),
-      jobs: (...a: unknown[]) => jobsMock(...a),
-      triggerJob: vi.fn(async () => ({})),
-      domain: {
-        get: vi.fn(async () => MOCK_DOMAIN_CONFIG),
-        update: vi.fn(async () => ({})),
-        delete: vi.fn(async () => ({ status: 'ok' })),
+vi.mock('./api/client', async () => {
+  const { ApiErrorMock } = await import('./test/mock-bersama');
+  return {
+    // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
+    // binding yang hilang di factory mock melempar saat diakses kode bersama.
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      observability: {
+        series: (...a: unknown[]) => seriesMock(...a),
+        breakdown: (...a: unknown[]) => breakdownMock(...a),
+        summary: (...a: unknown[]) => summaryMock(...a),
+        health: () => healthMock(),
       },
-      backup: {
-        status: vi.fn(async () => MOCK_BACKUP_STATUS),
-        download: vi.fn(async () => {}),
-        restore: vi.fn(async () => ({ status: 'ok' })),
+      system: {
+        settings: (...a: unknown[]) => settingsMock(...a),
+        updateSetting: vi.fn(async () => {}),
+        deleteSetting: vi.fn(async () => {}),
+        cacheStats: (...a: unknown[]) => cacheStatsMock(...a),
+        diagnostics: (...a: unknown[]) => diagMock(...a),
+        jobs: (...a: unknown[]) => jobsMock(...a),
+        triggerJob: vi.fn(async () => ({})),
+        domain: {
+          get: vi.fn(async () => MOCK_DOMAIN_CONFIG),
+          update: vi.fn(async () => ({})),
+          delete: vi.fn(async () => ({ status: 'ok' })),
+        },
+        backup: {
+          status: vi.fn(async () => MOCK_BACKUP_STATUS),
+          download: vi.fn(async () => {}),
+          restore: vi.fn(async () => ({ status: 'ok' })),
+        },
       },
     },
-  },
-}));
+  };
+});
 
 const DESKRIPSI_PENGATURAN =
   'Pengaturan gateway: domain dan HTTPS, performa dan cache, cadangan dan pemulihan, serta parameter runtime.';

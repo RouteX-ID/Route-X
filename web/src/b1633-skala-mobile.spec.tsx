@@ -43,24 +43,19 @@ const mockAuditLogs = vi.fn(async () => ({
   next_cursor: undefined as string | undefined,
 }));
 
-vi.mock('./api/client', () => ({
-  ApiError: class ApiError extends Error {
-    status: number;
-    code: string;
-    constructor(status: number, code: string, message: string) {
-      super(message);
-      this.status = status;
-      this.code = code;
-    }
-  },
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    system: {
-      auditLogs: () => mockAuditLogs(),
+vi.mock('./api/client', async () => {
+  const { ApiErrorMock } = await import('./test/mock-bersama');
+  return {
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      system: {
+        auditLogs: () => mockAuditLogs(),
+      },
     },
-  },
-}));
+  };
+});
 
 describe('B-1632 — skala ringkas filter Log Audit di mobile', () => {
   beforeEach(() => {

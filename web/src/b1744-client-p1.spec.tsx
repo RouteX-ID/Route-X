@@ -155,44 +155,39 @@ const { listAllMock, rotateMock, toastMock } = vi.hoisted(() => ({
   })),
 }));
 
-vi.mock('./api/client', () => ({
-  ApiError: class ApiError extends Error {
-    status: number;
-    code: string;
-    constructor(status: number, code: string, message: string) {
-      super(message);
-      this.status = status;
-      this.code = code;
-    }
-  },
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    budgets: { listAll: vi.fn(async () => ({ items: [] })), list: vi.fn(async () => ({ items: [] })) },
-    cli: {
-      detected: vi.fn(async () => ({ tools: [TOOL_UJI] })),
-      exportScript: vi.fn(async () => ({ content: '# skrip uji' })),
+vi.mock('./api/client', async () => {
+  const { ApiErrorMock } = await import('./test/mock-bersama');
+  return {
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      budgets: { listAll: vi.fn(async () => ({ items: [] })), list: vi.fn(async () => ({ items: [] })) },
+      cli: {
+        detected: vi.fn(async () => ({ tools: [TOOL_UJI] })),
+        exportScript: vi.fn(async () => ({ content: '# skrip uji' })),
+      },
+      models: { listAll: vi.fn(async () => ({ items: [MODEL_UJI] })) },
+      users: { listAll: vi.fn(async () => ({ items: [PEMILIK] })) },
+      providers: { listAll: vi.fn(async () => ({ items: [PENYEDIA_UJI] })) },
+      observability: { breakdown: vi.fn(async () => ({ items: [] })) },
+      apiKeys: {
+        listAll: listAllMock,
+        create: vi.fn(async () => ({
+          key: KUNCI_AKTIF,
+          masked: 'sk_test_••••1111',
+          raw_key: 'sk_test_RAWBARU123',
+        })),
+        update: vi.fn(async () => KUNCI_AKTIF),
+        remove: vi.fn(async () => ({ status: 'ok' })),
+        getAllowed: vi.fn(async () => ({ model_ids: [], provider_ids: [] })),
+        setAllowed: vi.fn(async () => KUNCI_AKTIF),
+        toggle: vi.fn(async () => ({})),
+        rotate: rotateMock,
+      },
     },
-    models: { listAll: vi.fn(async () => ({ items: [MODEL_UJI] })) },
-    users: { listAll: vi.fn(async () => ({ items: [PEMILIK] })) },
-    providers: { listAll: vi.fn(async () => ({ items: [PENYEDIA_UJI] })) },
-    observability: { breakdown: vi.fn(async () => ({ items: [] })) },
-    apiKeys: {
-      listAll: listAllMock,
-      create: vi.fn(async () => ({
-        key: KUNCI_AKTIF,
-        masked: 'sk_test_••••1111',
-        raw_key: 'sk_test_RAWBARU123',
-      })),
-      update: vi.fn(async () => KUNCI_AKTIF),
-      remove: vi.fn(async () => ({ status: 'ok' })),
-      getAllowed: vi.fn(async () => ({ model_ids: [], provider_ids: [] })),
-      setAllowed: vi.fn(async () => KUNCI_AKTIF),
-      toggle: vi.fn(async () => ({})),
-      rotate: rotateMock,
-    },
-  },
-}));
+  };
+});
 
 vi.mock('./context/ToastContext', async () => {
   const { buatUseToastMock } = await import('./test/mock-bersama');

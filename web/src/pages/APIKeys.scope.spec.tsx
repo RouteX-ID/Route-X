@@ -28,37 +28,32 @@ const mockBudgetsList = vi.fn(async () => ({ items: [] as unknown[] }));
 const mockGetAllowed = vi.fn(async (_id: string) => ({ model_ids: [] as string[], provider_ids: [] as string[] }));
 const mockSetAllowed = vi.fn(async (_id: string, _body: unknown) => ({}));
 
-vi.mock('../api/client', () => ({
-  // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
-  // binding yang hilang di factory mock melempar saat diakses kode bersama.
-  ApiError: class ApiError extends Error {
-    status: number;
-    code: string;
-    constructor(status: number, code: string, message: string) {
-      super(message);
-      this.status = status;
-      this.code = code;
-    }
-  },
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    cli: { detected: vi.fn(async () => ({ tools: [] })) },
-    observability: { breakdown: vi.fn(async () => ({ items: [] })) },
-    apiKeys: {
-      listAll: () => mockKeysList(),
-      getAllowed: (id: string) => mockGetAllowed(id),
-      setAllowed: (id: string, body: unknown) => mockSetAllowed(id, body),
+vi.mock('../api/client', async () => {
+  const { ApiErrorMock } = await import('../test/mock-bersama');
+  return {
+    // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
+    // binding yang hilang di factory mock melempar saat diakses kode bersama.
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      cli: { detected: vi.fn(async () => ({ tools: [] })) },
+      observability: { breakdown: vi.fn(async () => ({ items: [] })) },
+      apiKeys: {
+        listAll: () => mockKeysList(),
+        getAllowed: (id: string) => mockGetAllowed(id),
+        setAllowed: (id: string, body: unknown) => mockSetAllowed(id, body),
+      },
+      models: {
+        listAll: () => mockModelsList(),
+      },
+      budgets: {
+        list: () => mockBudgetsList(),
+        listAll: () => mockBudgetsList(),
+      },
     },
-    models: {
-      listAll: () => mockModelsList(),
-    },
-    budgets: {
-      list: () => mockBudgetsList(),
-      listAll: () => mockBudgetsList(),
-    },
-  },
-}));
+  };
+});
 
 const MODEL_CAMPURAN = [
   {

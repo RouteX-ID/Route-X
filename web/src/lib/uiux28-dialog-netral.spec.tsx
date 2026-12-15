@@ -103,67 +103,62 @@ const mockCredentialsList = vi.fn(async (_id: string) => ({ items: [] as unknown
 const mockModelsList = vi.fn(async (_id: string) => ({ items: [MODEL] as ProviderModel[] }));
 const mockOAuthSessions = vi.fn(async (_id: string) => ({ items: [] as unknown[] }));
 
-vi.mock('../api/client', () => ({
-  // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
-  // binding yang hilang di factory mock melempar saat diakses kode bersama.
-  ApiError: class ApiError extends Error {
-    status: number;
-    code: string;
-    constructor(status: number, code: string, message: string) {
-      super(message);
-      this.status = status;
-      this.code = code;
-    }
-  },
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    providers: {
-      listAll: () => mockListAll(),
-      listOAuthSessions: (id: string) => mockOAuthSessions(id),
-      models: (id: string) => mockModelsList(id),
-      toggle: vi.fn(async () => ({})),
-      probe: vi.fn(async () => ({ status: 'healthy', latency_ms: 5 })),
-      testModel: vi.fn(async () => ({ status: 'healthy', latency_ms: 5 })),
-      syncModels: vi.fn(async () => ({ count: 0, message: '' })),
-      update: vi.fn(async () => ({})),
-      delete: vi.fn(async () => ({})),
-      deleteModel: vi.fn(async () => ({})),
-      setCredentialStrategy: vi.fn(async () => ({})),
-      refreshOAuth: vi.fn(async () => ({})),
+vi.mock('../api/client', async () => {
+  const { ApiErrorMock } = await import('../test/mock-bersama');
+  return {
+    // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
+    // binding yang hilang di factory mock melempar saat diakses kode bersama.
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      providers: {
+        listAll: () => mockListAll(),
+        listOAuthSessions: (id: string) => mockOAuthSessions(id),
+        models: (id: string) => mockModelsList(id),
+        toggle: vi.fn(async () => ({})),
+        probe: vi.fn(async () => ({ status: 'healthy', latency_ms: 5 })),
+        testModel: vi.fn(async () => ({ status: 'healthy', latency_ms: 5 })),
+        syncModels: vi.fn(async () => ({ count: 0, message: '' })),
+        update: vi.fn(async () => ({})),
+        delete: vi.fn(async () => ({})),
+        deleteModel: vi.fn(async () => ({})),
+        setCredentialStrategy: vi.fn(async () => ({})),
+        refreshOAuth: vi.fn(async () => ({})),
+      },
+      egress: {
+        list: vi.fn(async () => ({ items: [] })),
+      },
+      credentials: {
+        list: (id: string) => mockCredentialsList(id),
+        create: vi.fn(async () => ({})),
+        setEgressPool: vi.fn(async () => ({})),
+        toggle: vi.fn(async () => ({})),
+        delete: vi.fn(async () => ({})),
+      },
+      observability: {
+        series: vi.fn(async () => ({ points: [] })),
+        breakdown: vi.fn(async () => ({ items: [] })),
+        summary: vi.fn(async () => ({})),
+        health: vi.fn(async () => ({ providers: [] })),
+      },
+      system: {
+        settings: vi.fn(async () => ({ items: [] })),
+        cacheStats: vi.fn(async () => ({})),
+        diagnostics: vi.fn(async () => ({})),
+        jobs: vi.fn(async () => ({ items: [] })),
+        domain: { get: vi.fn(async () => ({})), update: vi.fn(async () => ({})), delete: vi.fn(async () => ({})) },
+        backup: { status: vi.fn(async () => ({})), download: vi.fn(async () => {}), restore: vi.fn(async () => ({})) },
+      },
+      budgets: { list: vi.fn(async () => ({ items: [] })) },
+      rateLimits: { list: vi.fn(async () => ({ items: [] })) },
+      apiKeys: { listAll: vi.fn(async () => ({ items: [] })), list: vi.fn(async () => ({ items: [] })) },
+      models: { listAll: vi.fn(async () => ({ items: [] })), list: vi.fn(async () => ({ items: [] })) },
+      routing: { listAll: vi.fn(async () => ({ items: [] })), list: vi.fn(async () => ({ items: [] })) },
+      cli: { detected: vi.fn(async () => ({ tools: [] })), configure: vi.fn(async () => ({})), exportScript: vi.fn(async () => ({ content: '' })) },
     },
-    egress: {
-      list: vi.fn(async () => ({ items: [] })),
-    },
-    credentials: {
-      list: (id: string) => mockCredentialsList(id),
-      create: vi.fn(async () => ({})),
-      setEgressPool: vi.fn(async () => ({})),
-      toggle: vi.fn(async () => ({})),
-      delete: vi.fn(async () => ({})),
-    },
-    observability: {
-      series: vi.fn(async () => ({ points: [] })),
-      breakdown: vi.fn(async () => ({ items: [] })),
-      summary: vi.fn(async () => ({})),
-      health: vi.fn(async () => ({ providers: [] })),
-    },
-    system: {
-      settings: vi.fn(async () => ({ items: [] })),
-      cacheStats: vi.fn(async () => ({})),
-      diagnostics: vi.fn(async () => ({})),
-      jobs: vi.fn(async () => ({ items: [] })),
-      domain: { get: vi.fn(async () => ({})), update: vi.fn(async () => ({})), delete: vi.fn(async () => ({})) },
-      backup: { status: vi.fn(async () => ({})), download: vi.fn(async () => {}), restore: vi.fn(async () => ({})) },
-    },
-    budgets: { list: vi.fn(async () => ({ items: [] })) },
-    rateLimits: { list: vi.fn(async () => ({ items: [] })) },
-    apiKeys: { listAll: vi.fn(async () => ({ items: [] })), list: vi.fn(async () => ({ items: [] })) },
-    models: { listAll: vi.fn(async () => ({ items: [] })), list: vi.fn(async () => ({ items: [] })) },
-    routing: { listAll: vi.fn(async () => ({ items: [] })), list: vi.fn(async () => ({ items: [] })) },
-    cli: { detected: vi.fn(async () => ({ tools: [] })), configure: vi.fn(async () => ({})), exportScript: vi.fn(async () => ({ content: '' })) },
-  },
-}));
+  };
+});
 
 beforeEach(() => {
   vi.clearAllMocks();

@@ -30,38 +30,33 @@ const mockModelsList = vi.fn(async () => ({ items: [] as unknown[] }));
 const mockBudgetsList = vi.fn(async () => ({ items: [] as unknown[] }));
 const mockToggle = vi.fn(async (_id: string, _enabled: boolean) => ({}));
 
-vi.mock('../api/client', () => ({
-  // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
-  // binding yang hilang di factory mock melempar saat diakses kode bersama.
-  ApiError: class ApiError extends Error {
-    status: number;
-    code: string;
-    constructor(status: number, code: string, message: string) {
-      super(message);
-      this.status = status;
-      this.code = code;
-    }
-  },
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    cli: { detected: vi.fn(async () => ({ tools: [] })) },
-    observability: { breakdown: vi.fn(async () => ({ items: [] })) },
-    apiKeys: {
-      listAll: () => mockKeysList(),
-      getAllowed: vi.fn(async () => ({ model_ids: [], provider_ids: [] })),
-      setAllowed: vi.fn(async () => ({})),
-      toggle: (id: string, enabled: boolean) => mockToggle(id, enabled),
+vi.mock('../api/client', async () => {
+  const { ApiErrorMock } = await import('../test/mock-bersama');
+  return {
+    // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
+    // binding yang hilang di factory mock melempar saat diakses kode bersama.
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      cli: { detected: vi.fn(async () => ({ tools: [] })) },
+      observability: { breakdown: vi.fn(async () => ({ items: [] })) },
+      apiKeys: {
+        listAll: () => mockKeysList(),
+        getAllowed: vi.fn(async () => ({ model_ids: [], provider_ids: [] })),
+        setAllowed: vi.fn(async () => ({})),
+        toggle: (id: string, enabled: boolean) => mockToggle(id, enabled),
+      },
+      models: {
+        listAll: () => mockModelsList(),
+      },
+      budgets: {
+        list: () => mockBudgetsList(),
+        listAll: () => mockBudgetsList(),
+      },
     },
-    models: {
-      listAll: () => mockModelsList(),
-    },
-    budgets: {
-      list: () => mockBudgetsList(),
-      listAll: () => mockBudgetsList(),
-    },
-  },
-}));
+  };
+});
 
 const renderHalaman = () => {
   const queryClient = new QueryClient({

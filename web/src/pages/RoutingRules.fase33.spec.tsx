@@ -84,45 +84,40 @@ const mockModelsListAll = vi.fn();
 const mockProvidersListAll = vi.fn();
 const mockToggle = vi.fn();
 
-vi.mock('../api/client', () => ({
-  // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
-  // binding yang hilang di factory mock melempar saat diakses kode bersama.
-  ApiError: class ApiError extends Error {
-    status: number;
-    code: string;
-    constructor(status: number, code: string, message: string) {
-      super(message);
-      this.status = status;
-      this.code = code;
-    }
-  },
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    routing: {
-      list: () => mockRulesListAll(),
-      listAll: () => mockRulesListAll(),
-      create: vi.fn(async () => ({ id: 'r-baru' })),
-      update: vi.fn(async () => ({})),
-      delete: vi.fn(async () => undefined),
-      toggle: (id: string, enabled: boolean) => mockToggle(id, enabled),
-      setProviders: vi.fn(async () => ({})),
+vi.mock('../api/client', async () => {
+  const { ApiErrorMock } = await import('../test/mock-bersama');
+  return {
+    // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
+    // binding yang hilang di factory mock melempar saat diakses kode bersama.
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      routing: {
+        list: () => mockRulesListAll(),
+        listAll: () => mockRulesListAll(),
+        create: vi.fn(async () => ({ id: 'r-baru' })),
+        update: vi.fn(async () => ({})),
+        delete: vi.fn(async () => undefined),
+        toggle: (id: string, enabled: boolean) => mockToggle(id, enabled),
+        setProviders: vi.fn(async () => ({})),
+      },
+      models: {
+        list: () => mockModelsListAll(),
+        listAll: () => mockModelsListAll(),
+        addAlias: vi.fn(async () => ({})),
+      },
+      providers: {
+        list: () => mockProvidersListAll(),
+        listAll: () => mockProvidersListAll(),
+      },
+      breakers: {
+        list: vi.fn(async () => ({ items: [] })),
+        reset: vi.fn(async () => undefined),
+      },
     },
-    models: {
-      list: () => mockModelsListAll(),
-      listAll: () => mockModelsListAll(),
-      addAlias: vi.fn(async () => ({})),
-    },
-    providers: {
-      list: () => mockProvidersListAll(),
-      listAll: () => mockProvidersListAll(),
-    },
-    breakers: {
-      list: vi.fn(async () => ({ items: [] })),
-      reset: vi.fn(async () => undefined),
-    },
-  },
-}));
+  };
+});
 
 // Pemicu refetch: toggle aturan memanggil loadRules ulang di
 // halaman; mock sumber yang dituju dibuat gagal mulai titik ini.

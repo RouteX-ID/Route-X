@@ -46,45 +46,40 @@ const RULE_LAMA: RoutingRule = {
 const mockListAll = vi.fn();
 const mockToggle = vi.fn();
 
-vi.mock('../api/client', () => ({
-  // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
-  // binding yang hilang di factory mock melempar saat diakses kode bersama.
-  ApiError: class ApiError extends Error {
-    status: number;
-    code: string;
-    constructor(status: number, code: string, message: string) {
-      super(message);
-      this.status = status;
-      this.code = code;
-    }
-  },
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    routing: {
-      list: () => mockListAll(),
-      listAll: () => mockListAll(),
-      create: vi.fn(async () => ({ id: 'r-baru' })),
-      update: vi.fn(async () => ({})),
-      delete: vi.fn(async () => undefined),
-      toggle: (id: string, enabled: boolean) => mockToggle(id, enabled),
-      setProviders: vi.fn(async () => ({})),
+vi.mock('../api/client', async () => {
+  const { ApiErrorMock } = await import('../test/mock-bersama');
+  return {
+    // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
+    // binding yang hilang di factory mock melempar saat diakses kode bersama.
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      routing: {
+        list: () => mockListAll(),
+        listAll: () => mockListAll(),
+        create: vi.fn(async () => ({ id: 'r-baru' })),
+        update: vi.fn(async () => ({})),
+        delete: vi.fn(async () => undefined),
+        toggle: (id: string, enabled: boolean) => mockToggle(id, enabled),
+        setProviders: vi.fn(async () => ({})),
+      },
+      models: {
+        list: vi.fn(async () => ({ items: [] })),
+        listAll: vi.fn(async () => ({ items: [] })),
+        addAlias: vi.fn(async () => ({})),
+      },
+      providers: {
+        list: vi.fn(async () => ({ items: [] })),
+        listAll: vi.fn(async () => ({ items: [] })),
+      },
+      breakers: {
+        list: vi.fn(async () => ({ items: [] })),
+        reset: vi.fn(async () => undefined),
+      },
     },
-    models: {
-      list: vi.fn(async () => ({ items: [] })),
-      listAll: vi.fn(async () => ({ items: [] })),
-      addAlias: vi.fn(async () => ({})),
-    },
-    providers: {
-      list: vi.fn(async () => ({ items: [] })),
-      listAll: vi.fn(async () => ({ items: [] })),
-    },
-    breakers: {
-      list: vi.fn(async () => ({ items: [] })),
-      reset: vi.fn(async () => undefined),
-    },
-  },
-}));
+  };
+});
 
 describe('RoutingRules — gerbang toggle atas sumber utama basi (B-691)', () => {
   beforeEach(() => {

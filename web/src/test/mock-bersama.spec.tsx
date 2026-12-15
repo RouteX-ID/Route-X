@@ -1,9 +1,10 @@
 // B-1904 R1a: pengunci perilaku helper uji bersama.
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { bacaSumber, buatUseToastMock, Passthrough } from './mock-bersama';
+import { ApiErrorMock, bacaSumber, buatUseToastMock, Passthrough } from './mock-bersama';
+import type { ApiError } from '../api/client';
 
-describe('mock-bersama (B-1904 R1a)', () => {
+describe('mock-bersama (B-1904 R1a/R1b)', () => {
   it('bawaan: empat metode + showToast vi.fn, confirmModal true', async () => {
     const useToast = buatUseToastMock();
     const { toast, showToast, confirmModal } = useToast();
@@ -59,5 +60,23 @@ describe('mock-bersama (B-1904 R1a)', () => {
 
   it('bacaSumber membaca relatif web/src', () => {
     expect(bacaSumber('test/mock-bersama.ts')).toContain('buatUseToastMock');
+  });
+
+  it('ApiErrorMock setia tanda tangan kelas asli', () => {
+    const e = new ApiErrorMock(404, 'tidak_ditemukan', 'Tidak ada', 'id', 'kunci.x', { n: 1 });
+    expect(e).toBeInstanceOf(Error);
+    expect(e.name).toBe('ApiError');
+    expect(e.status).toBe(404);
+    expect(e.code).toBe('tidak_ditemukan');
+    expect(e.message).toBe('Tidak ada');
+    expect(e.param).toBe('id');
+    expect(e.kunciPesan).toBe('kunci.x');
+    expect(e.nilaiPesan).toEqual({ n: 1 });
+    const polos = new ApiErrorMock(500, 'galat', 'Rusak');
+    expect(polos.param).toBeUndefined();
+    expect(polos.kunciPesan).toBeUndefined();
+    // Paritas tipe: setiap argumen sah untuk kelas asli wajib sah untuk mock.
+    const paritas = (...a: ConstructorParameters<typeof ApiError>) => new ApiErrorMock(...a);
+    expect(paritas(400, 'x', 'y')).toBeInstanceOf(ApiErrorMock);
   });
 });

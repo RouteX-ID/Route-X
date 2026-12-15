@@ -14,39 +14,21 @@ import { aturBahasaAktif } from '../../lib/bahasa/inti';
 
 const exportScriptMock = vi.fn();
 
-vi.mock('../../api/client', () => ({
-  // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
-  // binding yang hilang di factory mock melempar saat diakses kode bersama.
-  ApiError: class ApiError extends Error {
-    status: number;
-    code: string;
-    param?: string;
-    kunciPesan?: string;
-    nilaiPesan?: Record<string, string | number>;
-    constructor(
-      status: number,
-      code: string,
-      message: string,
-      param?: string,
-      kunciPesan?: string,
-      nilaiPesan?: Record<string, string | number>,
-    ) {
-      super(message);
-      this.status = status;
-      this.code = code;
-      this.param = param;
-      this.kunciPesan = kunciPesan;
-      this.nilaiPesan = nilaiPesan;
-    }
-  },
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    cli: {
-      exportScript: (...a: unknown[]) => exportScriptMock(...a),
+vi.mock('../../api/client', async () => {
+  const { ApiErrorMock } = await import('../../test/mock-bersama');
+  return {
+    // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
+    // binding yang hilang di factory mock melempar saat diakses kode bersama.
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      cli: {
+        exportScript: (...a: unknown[]) => exportScriptMock(...a),
+      },
     },
-  },
-}));
+  };
+});
 
 vi.mock('focus-trap-react', async () => {
   const { Passthrough } = await import('../../test/mock-bersama');

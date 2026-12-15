@@ -81,46 +81,41 @@ vi.mock('./context/ToastContext', async () => {
   return { useToast: buatUseToastMock(() => ({ toast: mockToast, confirmModal: mockConfirmModal })) };
 });
 
-vi.mock('./api/client', () => ({
-  // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
-  // binding yang hilang di factory mock melempar saat diakses kode bersama.
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  // Tiruan ApiError klien asli (client.ts) — useGatewayStatus
-  // membedakan 403 izin dari kegagalan jaringan lewat kelas ini
-  // (B-1540); tanpa ekspor ini mock melempar saat hook menilai
-  // galat overview (pola stub yang sama dengan Dashboard.spec).
-  ApiError: class ApiError extends Error {
-    status: number;
-    code: string;
-    constructor(status: number, code: string, message: string) {
-      super(message);
-      this.status = status;
-      this.code = code;
-    }
-  },
-  api: {
-    system: {
-      settings: vi.fn(async () => ({ items: [] })),
-      updateSetting: vi.fn(async () => {}),
-      deleteSetting: vi.fn(async () => {}),
-      cacheStats: () => mockCacheStats(),
-      updateCacheSettings: (enabled: boolean, ttl: number) =>
-        mockUpdateCacheSettings(enabled, ttl),
-      flushCache: () => mockFlushCache(),
-      domain: {
-        get: vi.fn(async () => ({ ...MOCK_DOMAIN_CONFIG })),
-        update: vi.fn(async () => ({ ...MOCK_DOMAIN_CONFIG, message: 'ok' })),
-        delete: vi.fn(async () => ({ status: 'ok' })),
-      },
-      backup: {
-        status: vi.fn(async () => ({ ...MOCK_BACKUP_STATUS })),
-        download: vi.fn(async () => {}),
-        restore: vi.fn(async () => ({ status: 'ok' })),
+vi.mock('./api/client', async () => {
+  const { ApiErrorMock } = await import('./test/mock-bersama');
+  return {
+    // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
+    // binding yang hilang di factory mock melempar saat diakses kode bersama.
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    // Tiruan ApiError klien asli (client.ts) — useGatewayStatus
+    // membedakan 403 izin dari kegagalan jaringan lewat kelas ini
+    // (B-1540); tanpa ekspor ini mock melempar saat hook menilai
+    // galat overview (pola stub yang sama dengan Dashboard.spec).
+    ApiError: ApiErrorMock,
+    api: {
+      system: {
+        settings: vi.fn(async () => ({ items: [] })),
+        updateSetting: vi.fn(async () => {}),
+        deleteSetting: vi.fn(async () => {}),
+        cacheStats: () => mockCacheStats(),
+        updateCacheSettings: (enabled: boolean, ttl: number) =>
+          mockUpdateCacheSettings(enabled, ttl),
+        flushCache: () => mockFlushCache(),
+        domain: {
+          get: vi.fn(async () => ({ ...MOCK_DOMAIN_CONFIG })),
+          update: vi.fn(async () => ({ ...MOCK_DOMAIN_CONFIG, message: 'ok' })),
+          delete: vi.fn(async () => ({ status: 'ok' })),
+        },
+        backup: {
+          status: vi.fn(async () => ({ ...MOCK_BACKUP_STATUS })),
+          download: vi.fn(async () => {}),
+          restore: vi.fn(async () => ({ status: 'ok' })),
+        },
       },
     },
-  },
-}));
+  };
+});
 
 // Stub matchMedia: gerbang rezim sidebar adalah md (768px) —
 // '(max-width: 767px)' = ponsel, selain itu = desktop.

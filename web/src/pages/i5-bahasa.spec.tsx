@@ -36,25 +36,13 @@ vi.mock('../context/AuthContext', () => ({
   }),
 }));
 
-vi.mock('../api/client', () => {
-  class MockApiError extends Error {
-    constructor(
-      public status: number,
-      public code: string,
-      message: string,
-      public param?: string,
-      public kunciPesan?: string,
-      public nilaiPesan?: Record<string, string | number>,
-    ) {
-      super(message);
-      this.name = 'ApiError';
-    }
-  }
+vi.mock('../api/client', async () => {
+  const { ApiErrorMock } = await import('../test/mock-bersama');
   return {
     setCsrfToken: vi.fn(),
     getCsrfToken: vi.fn(() => ''),
     api: { auth: { changePassword: vi.fn() } },
-    ApiError: MockApiError,
+    ApiError: ApiErrorMock,
   };
 });
 

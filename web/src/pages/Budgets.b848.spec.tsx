@@ -57,43 +57,38 @@ const mockDeleteRateLimit = vi.fn();
 const mockListApiKeys = vi.fn();
 const mockListModels = vi.fn();
 
-vi.mock('../api/client', () => ({
-  // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
-  // binding yang hilang di factory mock melempar saat diakses kode bersama.
-  ApiError: class ApiError extends Error {
-    status: number;
-    code: string;
-    constructor(status: number, code: string, message: string) {
-      super(message);
-      this.status = status;
-      this.code = code;
-    }
-  },
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    budgets: {
-      list: () => mockListBudgets(),
-      create: (data: unknown) => mockCreateBudget(data),
-      reset: (id: string) => mockResetBudget(id),
-      toggle: (id: string, enabled: boolean) => mockToggleBudget(id, enabled),
-      delete: (id: string) => mockDeleteBudget(id),
+vi.mock('../api/client', async () => {
+  const { ApiErrorMock } = await import('../test/mock-bersama');
+  return {
+    // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
+    // binding yang hilang di factory mock melempar saat diakses kode bersama.
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      budgets: {
+        list: () => mockListBudgets(),
+        create: (data: unknown) => mockCreateBudget(data),
+        reset: (id: string) => mockResetBudget(id),
+        toggle: (id: string, enabled: boolean) => mockToggleBudget(id, enabled),
+        delete: (id: string) => mockDeleteBudget(id),
+      },
+      rateLimits: {
+        list: () => mockListRateLimits(),
+        create: (data: unknown) => mockCreateRateLimit(data),
+        delete: (id: string) => mockDeleteRateLimit(id),
+      },
+      apiKeys: {
+        list: () => mockListApiKeys(),
+        listAll: () => mockListApiKeys(),
+      },
+      models: {
+        list: () => mockListModels(),
+        listAll: () => mockListModels(),
+      },
     },
-    rateLimits: {
-      list: () => mockListRateLimits(),
-      create: (data: unknown) => mockCreateRateLimit(data),
-      delete: (id: string) => mockDeleteRateLimit(id),
-    },
-    apiKeys: {
-      list: () => mockListApiKeys(),
-      listAll: () => mockListApiKeys(),
-    },
-    models: {
-      list: () => mockListModels(),
-      listAll: () => mockListModels(),
-    },
-  },
-}));
+  };
+});
 
 const formLimit = (): HTMLFormElement => {
   const form = document.getElementById('create-rate-limit-form');
