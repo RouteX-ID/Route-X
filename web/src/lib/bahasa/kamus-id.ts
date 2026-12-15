@@ -2427,6 +2427,7 @@ export const kamusId = {
   'webhook.tidakAdaPayload': 'Tidak ada payload tersedia',
   'webhook.responsGalat': 'Respons / Galat',
   'webhook.gagalMemuatDetailSingkat': 'Gagal memuat detail',
+  'webhook.placeholderRahasia': 'whsec_GANTI_RAHASIA_ANDA',
   'anggaran.sumberKunciApi': 'kunci API',
   'anggaran.sumberModel': 'model',
   'anggaran.sumberAnggaran': 'anggaran',

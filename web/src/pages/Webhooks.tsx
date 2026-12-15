@@ -1084,7 +1084,7 @@ export const Webhooks: React.FC = () => {
               // internal/webhooks/dispatcher.go) — bukan nama header.
               // Konvensi GANTI_...: penanda pola, bukan nilai siap pakai
               // (disposisi Neon ronde 2 PR #29).
-              placeholder="whsec_GANTI_RAHASIA_ANDA"
+              placeholder={t('webhook.placeholderRahasia')}
             />
             {galatWebhook?.field === 'secret' && (
               <GalatField id="wh-secret-galat" className="text-[11px] text-status-error mt-1.5">

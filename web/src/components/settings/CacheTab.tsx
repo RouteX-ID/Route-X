@@ -14,6 +14,7 @@ import { QueryError } from '../common/QueryError';
 import { keadaanMuat } from '../../lib/keadaanMuat';
 import { formatDesimal } from '../../lib/formatToken';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
+import type { KunciBahasa } from '../../lib/bahasa/kamus-id';
 
 // Tab "Performa & Cache" di Settings (Fase 2 R3) — rumah tunggal kontrol
 // cache respons. Sebelumnya kontrol ini tinggal di halaman Diagnostics,
@@ -74,7 +75,7 @@ export const CacheTab: React.FC<CacheTabProps> = ({ onKotorChange }) => {
   // kembali". key={muatRev} memaksa remount ke potret server tiap
   // muat berhasil.
   const [muatRev, setMuatRev] = useState<number>(0);
-  const [ttlGalat, setTtlGalat] = useState<string | null>(null);
+  const [ttlGalat, setTtlGalat] = useState<KunciBahasa | null>(null);
   const [menyimpan, setMenyimpan] = useState<boolean>(false);
   // B-1046 (Putaran #19 K-05): ref sinkron kembaran flag `menyimpan`
   // — lapis 1 untuk ketiga aksi yang berbagi flag itu (Simpan TTL,
@@ -150,7 +151,7 @@ export const CacheTab: React.FC<CacheTabProps> = ({ onKotorChange }) => {
   const tolakSimpanTakSah = (): boolean => {
     if (ttlSah) return false;
     const galat = t('pengaturan.ttlTidakSah');
-    setTtlGalat(galat);
+    setTtlGalat('pengaturan.ttlTidakSah');
     toast.error(galat, t('pengaturan.ttlTidakValid'));
     return true;
   };
@@ -478,7 +479,7 @@ export const CacheTab: React.FC<CacheTabProps> = ({ onKotorChange }) => {
           </div>
           {ttlGalat ? (
             <GalatField id="cache-ttl-galat" className="text-[11px] text-red-400 mt-1 block">
-              {ttlGalat}
+              {t(ttlGalat)}
             </GalatField>
           ) : (
             <span className="text-[11px] text-text-muted mt-1 block">
