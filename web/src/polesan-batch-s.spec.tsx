@@ -27,25 +27,25 @@ const mockBudgetsList = vi.fn();
 vi.mock('./api/client', async () => {
   const { ApiErrorMock } = await import('./test/mock-bersama');
   return {
-      ApiError: ApiErrorMock,
-      setCsrfToken: vi.fn(),
-      getCsrfToken: vi.fn(() => ''),
-      api: {
-      cli: { detected: vi.fn(async () => ({ tools: [] })) },
-      observability: { breakdown: vi.fn(async () => ({ items: [] })) },
-        apiKeys: {
-          listAll: () => mockKeysList(),
-          toggle: (id: string, enabled: boolean) => mockToggle(id, enabled),
-          getAllowed: vi.fn(async () => ({ model_ids: [], provider_ids: [] })),
-          setAllowed: vi.fn(async () => ({})),
-          create: vi.fn(async () => ({})),
-          delete: vi.fn(async () => ({})),
-          rotate: vi.fn(async () => ({})),
-        },
-        models: { listAll: () => mockModelsList() },
-        budgets: { list: () => mockBudgetsList(), listAll: () => mockBudgetsList() },
-        providers: { listAll: vi.fn(async () => ({ items: [] })) },
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+    cli: { detected: vi.fn(async () => ({ tools: [] })) },
+    observability: { breakdown: vi.fn(async () => ({ items: [] })) },
+      apiKeys: {
+        listAll: () => mockKeysList(),
+        toggle: (id: string, enabled: boolean) => mockToggle(id, enabled),
+        getAllowed: vi.fn(async () => ({ model_ids: [], provider_ids: [] })),
+        setAllowed: vi.fn(async () => ({})),
+        create: vi.fn(async () => ({})),
+        delete: vi.fn(async () => ({})),
+        rotate: vi.fn(async () => ({})),
       },
+      models: { listAll: () => mockModelsList() },
+      budgets: { list: () => mockBudgetsList(), listAll: () => mockBudgetsList() },
+      providers: { listAll: vi.fn(async () => ({ items: [] })) },
+    },
   };
 });
 

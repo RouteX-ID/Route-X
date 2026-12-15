@@ -46,25 +46,25 @@ vi.mock('./context/AuthContext', () => ({
 vi.mock('./api/client', async () => {
   const { ApiErrorMock } = await import('./test/mock-bersama');
   return {
-      ApiError: ApiErrorMock,
-      setCsrfToken: vi.fn(),
-      getCsrfToken: vi.fn(() => ''),
-      api: {
-        auth: {
-          setupHint: () => mockSetupHint(),
-          changePassword: (...args: unknown[]) => mockChangePassword(...args),
-        },
-        system: {
-          auditLogs: (params?: Record<string, string>) => mockAuditLogs(params),
-          diagnostics: () => mockDiagnostics(),
-          jobs: () => mockJobs(),
-          cacheStats: () => mockCacheStats(),
-          triggerJob: vi.fn(),
-        },
-        observability: {
-          health: () => mockHealth(),
-        },
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      auth: {
+        setupHint: () => mockSetupHint(),
+        changePassword: (...args: unknown[]) => mockChangePassword(...args),
       },
+      system: {
+        auditLogs: (params?: Record<string, string>) => mockAuditLogs(params),
+        diagnostics: () => mockDiagnostics(),
+        jobs: () => mockJobs(),
+        cacheStats: () => mockCacheStats(),
+        triggerJob: vi.fn(),
+      },
+      observability: {
+        health: () => mockHealth(),
+      },
+    },
   };
 });
 

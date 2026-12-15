@@ -51,86 +51,86 @@ const MOCK_DOMAIN: DomainConfig = {
 vi.mock('./api/client', async () => {
   const { ApiErrorMock } = await import('./test/mock-bersama');
   return {
-      // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
-      // binding yang hilang di factory mock melempar saat diakses kode bersama.
-      setCsrfToken: vi.fn(),
-      getCsrfToken: vi.fn(() => ''),
-      ApiError: ApiErrorMock,
-      api: {
-      cli: { detected: vi.fn(async () => ({ tools: [] })) },
-      observability: { breakdown: vi.fn(async () => ({ items: [] })) },
-        auth: {
-          setupHint: vi.fn(async () => ({ has_default_admin: false, default_email: null })),
-          changePassword: (...a: unknown[]) => mockChangePassword(...(a as [])),
-        },
-        webhooks: {
-          list: vi.fn(async () => ({ items: [] })),
-          create: (...a: unknown[]) => mockWebhookCreate(...(a as [])),
-          toggle: vi.fn(async () => ({})),
-          delete: vi.fn(async () => ({})),
-          test: vi.fn(async () => ({})),
-          getDeliveries: vi.fn(async () => ({ items: [] })),
-          getDelivery: vi.fn(async () => ({})),
-        },
-        system: {
-          settings: (...a: unknown[]) => mockSettingsList(...(a as [])),
-          updateSetting: (...a: unknown[]) => mockUpdateSetting(...(a as [])),
-          deleteSetting: vi.fn(async () => {}),
-          cacheStats: vi.fn(async () => ({
-            enabled: true,
-            ttl_seconds: 3600,
-            total_entries: 0,
-            hits: 0,
-            misses: 0,
-            hit_ratio: 0,
-          })),
-          domain: {
-            get: vi.fn(async () => MOCK_DOMAIN),
-            update: (...a: unknown[]) => mockDomainUpdate(...(a as [])),
-            delete: vi.fn(async () => ({ status: 'ok' })),
-          },
-          backup: {
-            status: vi.fn(async () => ({
-              database_name: 'routex_prod',
-              database_size: '1 MB',
-              database_bytes: 1,
-              total_tables: 1,
-              models_count: 0,
-              providers_count: 0,
-              routing_rules_count: 0,
-              api_keys_count: 0,
-              last_server_backup: null,
-            })),
-            download: vi.fn(async () => {}),
-            restore: vi.fn(async () => ({ status: 'ok' })),
-          },
-        },
-        apiKeys: {
-          listAll: vi.fn(async () => ({
-            items: [
-              {
-                id: 'key-1',
-                name: 'Kunci Uji',
-                masked_key: 'sk-****1234',
-                scopes: ['inference'],
-                allowed_models: [],
-                allowed_providers: [],
-                enabled: true,
-                created_at: '2026-01-01T00:00:00Z',
-                updated_at: '2026-01-01T00:00:00Z',
-              },
-            ],
-          })),
-          create: (...a: unknown[]) => mockApiKeyCreate(...(a as [])),
-          getAllowed: (...a: unknown[]) => mockGetAllowed(...(a as [])),
-          setAllowed: (...a: unknown[]) => mockSetAllowed(...(a as [])),
-          rotate: vi.fn(async () => ({})),
-          toggle: vi.fn(async () => ({})),
-          remove: vi.fn(async () => ({})),
-        },
-        models: { listAll: (...a: unknown[]) => mockModelsList(...(a as [])) },
-        budgets: { list: vi.fn(async () => ({ items: [] })), listAll: vi.fn(async () => ({ items: [] })), create: vi.fn(async () => ({})) },
+    // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
+    // binding yang hilang di factory mock melempar saat diakses kode bersama.
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    ApiError: ApiErrorMock,
+    api: {
+    cli: { detected: vi.fn(async () => ({ tools: [] })) },
+    observability: { breakdown: vi.fn(async () => ({ items: [] })) },
+      auth: {
+        setupHint: vi.fn(async () => ({ has_default_admin: false, default_email: null })),
+        changePassword: (...a: unknown[]) => mockChangePassword(...(a as [])),
       },
+      webhooks: {
+        list: vi.fn(async () => ({ items: [] })),
+        create: (...a: unknown[]) => mockWebhookCreate(...(a as [])),
+        toggle: vi.fn(async () => ({})),
+        delete: vi.fn(async () => ({})),
+        test: vi.fn(async () => ({})),
+        getDeliveries: vi.fn(async () => ({ items: [] })),
+        getDelivery: vi.fn(async () => ({})),
+      },
+      system: {
+        settings: (...a: unknown[]) => mockSettingsList(...(a as [])),
+        updateSetting: (...a: unknown[]) => mockUpdateSetting(...(a as [])),
+        deleteSetting: vi.fn(async () => {}),
+        cacheStats: vi.fn(async () => ({
+          enabled: true,
+          ttl_seconds: 3600,
+          total_entries: 0,
+          hits: 0,
+          misses: 0,
+          hit_ratio: 0,
+        })),
+        domain: {
+          get: vi.fn(async () => MOCK_DOMAIN),
+          update: (...a: unknown[]) => mockDomainUpdate(...(a as [])),
+          delete: vi.fn(async () => ({ status: 'ok' })),
+        },
+        backup: {
+          status: vi.fn(async () => ({
+            database_name: 'routex_prod',
+            database_size: '1 MB',
+            database_bytes: 1,
+            total_tables: 1,
+            models_count: 0,
+            providers_count: 0,
+            routing_rules_count: 0,
+            api_keys_count: 0,
+            last_server_backup: null,
+          })),
+          download: vi.fn(async () => {}),
+          restore: vi.fn(async () => ({ status: 'ok' })),
+        },
+      },
+      apiKeys: {
+        listAll: vi.fn(async () => ({
+          items: [
+            {
+              id: 'key-1',
+              name: 'Kunci Uji',
+              masked_key: 'sk-****1234',
+              scopes: ['inference'],
+              allowed_models: [],
+              allowed_providers: [],
+              enabled: true,
+              created_at: '2026-01-01T00:00:00Z',
+              updated_at: '2026-01-01T00:00:00Z',
+            },
+          ],
+        })),
+        create: (...a: unknown[]) => mockApiKeyCreate(...(a as [])),
+        getAllowed: (...a: unknown[]) => mockGetAllowed(...(a as [])),
+        setAllowed: (...a: unknown[]) => mockSetAllowed(...(a as [])),
+        rotate: vi.fn(async () => ({})),
+        toggle: vi.fn(async () => ({})),
+        remove: vi.fn(async () => ({})),
+      },
+      models: { listAll: (...a: unknown[]) => mockModelsList(...(a as [])) },
+      budgets: { list: vi.fn(async () => ({ items: [] })), listAll: vi.fn(async () => ({ items: [] })), create: vi.fn(async () => ({})) },
+    },
   };
 });
 
