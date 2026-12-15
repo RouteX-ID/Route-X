@@ -903,7 +903,8 @@ func TestB589MutasiTab(t *testing.T) {
 }
 
 // situsPemisahDiizinkanB588 adalah tabel sapuan mekanis atas
-// semua situs penulis yang memecah pada "\n" di manager.go:
+// semua situs penulis yang memecah pada "\n" di paket
+// cliconfig (semua berkas .go non-test, B-1904 R4):
 // tiap fungsi yang masih memakai strings.Split(..., "\n")
 // dicantumkan beserta alasannya (bukan penulis YAML). Fungsi
 // penulis YAML (perbaruiYAMLTopLevel, susunBlokModelHermes,
@@ -924,35 +925,34 @@ var situsPemisahDiizinkanB588 = map[string]string{
 }
 
 // TestFase27PRDSapuanMekanisSitusPemisah mengunci sapuan
-// mekanis B-588: tidak ada satu pun situs di manager.go yang
+// mekanis B-588: tidak ada satu pun situs di paket cliconfig
+// (semua berkas .go non-test, B-1904 R4) yang
 // memecah teks YAML pada "\n" saja — tiap strings.Split(,
 // "\n") yang tersisa berada di fungsi non-YAML yang
 // terdaftar di situsPemisahDiizinkanB588, dan tiap fungsi
 // penulis YAML memakai pemecah pemisah-garis YAML.
 func TestFase27PRDSapuanMekanisSitusPemisah(t *testing.T) {
-	// go test berjalan dengan cwd direktori paket.
-	mentah, err := os.ReadFile("manager.go")
-	if err != nil {
-		t.Fatalf("membaca manager.go: %v", err)
-	}
-	baris := strings.Split(string(mentah), "\n")
-	fungsiKini := ""
-	situs := map[string][]int{} // fungsi -> nomor baris pemecah "\n"
-	for i, l := range baris {
-		trim := strings.TrimSpace(l)
-		if strings.HasPrefix(trim, "func ") {
-			fungsiKini = namaFungsiDariBaris(trim)
-		}
-		if strings.Contains(l, "strings.Split(") && strings.Contains(l, `"\n"`) {
-			situs[fungsiKini] = append(situs[fungsiKini], i+1)
+	berkas := bacaSumberPaketNonTest(t)
+	baris := barisSumberPaketNonTest(berkas)
+	situs := map[string][]string{} // fungsi -> lokasi "berkas:baris" pemecah "\n"
+	for _, b := range berkas {
+		fungsiKini := ""
+		for i, l := range b.baris {
+			trim := strings.TrimSpace(l)
+			if strings.HasPrefix(trim, "func ") {
+				fungsiKini = namaFungsiDariBaris(trim)
+			}
+			if strings.Contains(l, "strings.Split(") && strings.Contains(l, `"\n"`) {
+				situs[fungsiKini] = append(situs[fungsiKini], b.nama+":"+itoa(i+1))
+			}
 		}
 	}
 	for fungsi, nomor := range situs {
 		alasan, ok := situsPemisahDiizinkanB588[fungsi]
 		if !ok {
-			t.Errorf("fungsi %s masih memecah pada \"\\n\" (baris %v) — situs penulis YAML wajib memakai pecahBarisYAML/pecahBarisBerpemisaahYAML", fungsi, nomor)
+			t.Errorf("fungsi %s masih memecah pada \"\\n\" (lokasi %v) — situs penulis YAML wajib memakai pecahBarisYAML/pecahBarisBerpemisaahYAML", fungsi, nomor)
 		} else {
-			t.Logf("diizinkan: %s (baris %v) — %s", fungsi, nomor, alasan)
+			t.Logf("diizinkan: %s (lokasi %v) — %s", fungsi, nomor, alasan)
 		}
 	}
 	if len(situs) == 0 {
@@ -968,6 +968,59 @@ func TestFase27PRDSapuanMekanisSitusPemisah(t *testing.T) {
 			t.Errorf("fungsi %s tidak memakai pecahBarisYAML", fungsi)
 		}
 	}
+}
+
+// berkasSumberPaket adalah satu berkas .go non-test paket
+// cliconfig beserta baris-barisnya, untuk penjaga sapuan
+// teks (B-588/B-611). Sejak B-1904 R4 penjaga memindai semua
+// berkas non-test paket, bukan hanya manager.go, agar
+// pemecahan manager.go ke berkas-berkas se-paket tidak
+// melemahkan sapuan.
+type berkasSumberPaket struct {
+	nama  string
+	baris []string
+}
+
+// bacaSumberPaketNonTest membaca semua berkas .go non-test di
+// direktori paket (cwd go test), terurut nama.
+func bacaSumberPaketNonTest(t *testing.T) []berkasSumberPaket {
+	t.Helper()
+	entri, err := os.ReadDir(".")
+	if err != nil {
+		t.Fatalf("membaca direktori paket: %v", err)
+	}
+	var hasil []berkasSumberPaket
+	adaManager := false
+	for _, e := range entri {
+		nama := e.Name()
+		if e.IsDir() || !strings.HasSuffix(nama, ".go") || strings.HasSuffix(nama, "_test.go") {
+			continue
+		}
+		mentah, err := os.ReadFile(nama)
+		if err != nil {
+			t.Fatalf("membaca %s: %v", nama, err)
+		}
+		if nama == "manager.go" {
+			adaManager = true
+		}
+		hasil = append(hasil, berkasSumberPaket{nama: nama, baris: strings.Split(string(mentah), "\n")})
+	}
+	if len(hasil) == 0 || !adaManager {
+		t.Fatalf("sapuan paket menemukan %d berkas non-test (manager.go ada=%v) — pemindai sapuan rusak", len(hasil), adaManager)
+	}
+	return hasil
+}
+
+// barisSumberPaketNonTest menggabungkan baris semua berkas
+// dengan penanda batas deklarasi fungsi antar berkas, agar
+// pencarian badan fungsi tidak bocor lintas berkas.
+func barisSumberPaketNonTest(berkas []berkasSumberPaket) []string {
+	var baris []string
+	for _, b := range berkas {
+		baris = append(baris, b.baris...)
+		baris = append(baris, "func batasBerkasSapuanPaket() {}")
+	}
+	return baris
 }
 
 // fungsiMemakaiPemecah melaporkan apakah badan fungsi bernama
