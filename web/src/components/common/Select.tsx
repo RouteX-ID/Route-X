@@ -5,31 +5,7 @@ import { ChevronDown, Check, Search, X } from 'lucide-react';
 import { cn } from '../../utils/cn';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 import { kamusId } from '../../lib/bahasa/kamus-id';
-
-declare global {
-  interface Window {
-    __routexBodyLockCount?: number;
-    __routexBodyLockPrevOverflow?: string;
-  }
-}
-
-// Kunci body bersama lintas Modal/Drawer/Sidebar (B-929/B-934) agar
-// lapisan bertumpuk tidak saling melepas kunci — sheet Select ikut
-// penghitung yang sama, bukan simpan/pulihkan overflow privat.
-function __acquireBodyLock(): void {
-  window.__routexBodyLockCount = (window.__routexBodyLockCount || 0) + 1;
-  if (window.__routexBodyLockCount === 1) {
-    window.__routexBodyLockPrevOverflow = document.body.style.overflow;
-  }
-  document.body.style.overflow = 'hidden';
-}
-
-function __releaseBodyLock(): void {
-  window.__routexBodyLockCount = Math.max(0, (window.__routexBodyLockCount || 1) - 1);
-  if (window.__routexBodyLockCount === 0) {
-    document.body.style.overflow = window.__routexBodyLockPrevOverflow ?? '';
-  }
-}
+import { __acquireBodyLock, __releaseBodyLock } from '../../lib/kunciBody';
 
 // B-1517 O-1: indeks opsi AKTIF (bukan disabled) adalah satu-satunya
 // indeks yang sah menjadi sorotan — pola ARIA listbox mewajibkan

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   KeyRound,
   RotateCw,
@@ -30,6 +30,7 @@ import type { APIKeyCardProps } from './types';
 import { localeAktif } from '../../lib/bahasa/inti';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 import type { KunciBahasa } from '../../lib/bahasa/kamus-id';
+import { useStatusSalin } from '../../lib/useStatusSalin';
 
 export const APIKeyCard: React.FC<APIKeyCardProps> = ({
   apiKey,
@@ -51,19 +52,14 @@ export const APIKeyCard: React.FC<APIKeyCardProps> = ({
   const budgetPct =
     budget && budget.limitUsd > 0 ? (budget.spentUsd / budget.limitUsd) * 100 : 0;
   const { toast } = useToast();
-  const [copied, setCopied] = useState(false);
+  const [copied, tandaiCopied] = useStatusSalin(false);
   // B-925: detak waktu kini agar lencana kedaluwarsa dinilai ulang
   // dalam sesi panjang (kartu tidak punya refetch sendiri).
   const [sekarang, setSekarang] = useState<number>(() => Date.now());
-  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
     const id = setInterval(() => setSekarang(Date.now()), 60_000);
     return () => {
       clearInterval(id);
-      // B-927: timer salin ikut dibersihkan saat kartu terlepas —
-      // tanpa ini timer 2000ms yatim menembak setCopied pada
-      // komponen yang sudah tidak terpasang.
-      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
     };
   }, []);
   const [isRevealed, setIsRevealed] = useState(false);
@@ -119,7 +115,7 @@ export const APIKeyCard: React.FC<APIKeyCardProps> = ({
     const textToCopy = apiKey.raw_key || apiKey.masked_key;
     try {
       await copyTextToClipboard(textToCopy);
-      setCopied(true);
+      tandaiCopied(true);
       if (punyaRaw) {
         toast.success(t('kunciApi.kunciDisalinPesan'), t('kunciApi.disalin'));
       } else {
@@ -128,8 +124,6 @@ export const APIKeyCard: React.FC<APIKeyCardProps> = ({
           t('kunciApi.menyalinBertopeng')
         );
       }
-      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
-      copyTimerRef.current = setTimeout(() => setCopied(false), 2000);
     } catch (err: unknown) {
       toast.error(t('kunciApi.gagalSalinKunci', { pesan: getErrorMessage(err) }));
     }

@@ -9,6 +9,7 @@ import { useToast } from '../../context/ToastContext';
 import { usePenjagaPerubahan } from '../../lib/usePenjagaPerubahan';
 import { useDaftarkanPemeriksaKotor } from '../../lib/useDaftarkanPemeriksaKotor';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
+import { pesanGalatMentah } from '../../utils/error';
 
 interface CreateEgressFormData {
   name: string;
@@ -81,7 +82,7 @@ export const CreateEgressDrawer: React.FC<CreateEgressDrawerProps> = ({
       onSuccess();
       onClose();
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : String(err);
+      const message = pesanGalatMentah(err);
       toast.error(t('egress.gagalMembuatPool', { pesan: message }));
     } finally {
       setIsSubmitting(false);

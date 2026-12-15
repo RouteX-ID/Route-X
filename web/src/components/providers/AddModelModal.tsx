@@ -7,6 +7,7 @@ import { Button } from '../common/Button';
 import { GalatField } from '../common/GalatField';
 import { Plus } from 'lucide-react';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
+import { pesanGalatMentah } from '../../utils/error';
 
 export interface AddModelModalProps {
   isOpen: boolean;
@@ -68,7 +69,7 @@ export const AddModelModal: React.FC<AddModelModalProps> = ({
       // Query untuk daftar model global sejak konsolidasi Client
       // (lihat catatan FE-22 di Providers.tsx handleSyncModels).
     } catch (err: unknown) {
-      const errMsg = err instanceof Error ? err.message : String(err);
+      const errMsg = pesanGalatMentah(err);
       toast.error(t('penyedia.gagalTambahModel', { pesan: errMsg }));
     } finally {
       setIsSavingModel(false);

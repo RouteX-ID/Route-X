@@ -4,29 +4,7 @@ import FocusTrap from 'focus-trap-react';
 import { X } from 'lucide-react';
 import { buatPenandaOverlay } from '../../lib/tumpukanOverlay';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
-
-declare global {
-  interface Window {
-    __routexBodyLockCount?: number;
-    __routexBodyLockPrevOverflow?: string;
-  }
-}
-
-// Kunci body bersama lintas Modal/Drawer agar lapisan bertumpuk tidak saling melepas kunci.
-function __acquireBodyLock(): void {
-  window.__routexBodyLockCount = (window.__routexBodyLockCount || 0) + 1;
-  if (window.__routexBodyLockCount === 1) {
-    window.__routexBodyLockPrevOverflow = document.body.style.overflow;
-  }
-  document.body.style.overflow = 'hidden';
-}
-
-function __releaseBodyLock(): void {
-  window.__routexBodyLockCount = Math.max(0, (window.__routexBodyLockCount || 1) - 1);
-  if (window.__routexBodyLockCount === 0) {
-    document.body.style.overflow = window.__routexBodyLockPrevOverflow ?? '';
-  }
-}
+import { __acquireBodyLock, __releaseBodyLock } from '../../lib/kunciBody';
 
 export interface ModalProps {
   isOpen: boolean;

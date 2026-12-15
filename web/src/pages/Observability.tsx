@@ -33,6 +33,7 @@ import { bucketSecondsFromSeries } from '../utils/series';
 import { localeAktif, t as terjemah, tJamak as terjemahJamak } from '../lib/bahasa/inti';
 import { useBahasa } from '../lib/bahasa/BahasaProvider';
 import type { KunciBahasa } from '../lib/bahasa/kamus-id';
+import { pesanGalatMentah } from '../utils/error';
 
 // W4-B09: animasi bagan Recharts berjalan lewat JavaScript, bukan
 // CSS — blok prefers-reduced-motion di index.css tidak
@@ -299,11 +300,11 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
       } catch (err: unknown) {
         if (loadReqRef.current !== reqId) return;
         setDiag(null);
-        setDiagnosticsError(err instanceof Error ? err.message : String(err));
+        setDiagnosticsError(pesanGalatMentah(err));
       }
     } catch (err: unknown) {
       if (loadReqRef.current === reqId) {
-        setLoadError(err instanceof Error ? err.message : String(err));
+        setLoadError(pesanGalatMentah(err));
       }
     } finally {
       if (loadReqRef.current === reqId) {
@@ -330,7 +331,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
       // dan tombol sekadar kembali ke label "Uji Latensi" tanpa jejak —
       // operator tidak bisa membedakan "belum diuji" dari "uji gagal".
       setLiveTestLatency(null);
-      setLiveTestError(err instanceof Error ? err.message : String(err));
+      setLiveTestError(pesanGalatMentah(err));
     } finally {
       testingLiveRef.current = false;
       setIsTestingLive(false);

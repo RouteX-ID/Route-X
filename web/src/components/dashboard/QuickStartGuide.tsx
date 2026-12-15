@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useState } from 'react';
 import {
   Sparkles,
   X,
@@ -20,6 +20,8 @@ import { Button } from '../common/Button';
 import { copyTextToClipboard } from '../../utils/clipboard';
 import { useToast } from '../../context/ToastContext';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
+import { pesanGalatMentah } from '../../utils/error';
+import { useStatusSalin } from '../../lib/useStatusSalin';
 
 export interface QuickStartGuideProps {
   onNavigate: (path: string) => void;
@@ -109,20 +111,10 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
   const kunciPlaceholder = t('dasbor.panduanKunciPlaceholder');
   const CODE_SNIPPETS = buatCuplikan(asal, kunciPlaceholder, t('dasbor.panduanVariabelShell'));
   const [activeCodeTab, setActiveCodeTab] = useState<CodeTab>('curl');
-  const [codeCopied, setCodeCopied] = useState(false);
-  const codeCopyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [codeCopied, tandaiCodeCopied] = useStatusSalin(false);
 
   const [selectedRecipe, setSelectedRecipe] = useState<'coding' | 'budget' | 'uptime' | null>(null);
-  const [recipeCopied, setRecipeCopied] = useState(false);
-  const recipeCopyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  // B-927: bersihkan kedua timer salin saat panduan terlepas.
-  useEffect(() => {
-    return () => {
-      if (codeCopyTimerRef.current) clearTimeout(codeCopyTimerRef.current);
-      if (recipeCopyTimerRef.current) clearTimeout(recipeCopyTimerRef.current);
-    };
-  }, []);
+  const [recipeCopied, tandaiRecipeCopied] = useStatusSalin(false);
 
   // B-1067: umpan-balik salin kini bert-toast (live region), sejajar
   // 7 situs salin lain (APIKeyCard, RequestInspectorModal,
@@ -133,13 +125,11 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
   const handleCopyCodeSnippet = async (text: string) => {
     try {
       await copyTextToClipboard(text);
-      setCodeCopied(true);
+      tandaiCodeCopied(true);
       toast.success(t('dasbor.panduanCuplikanKodeDisalin'), t('dasbor.panduanDisalinJudul'));
-      if (codeCopyTimerRef.current) clearTimeout(codeCopyTimerRef.current);
-      codeCopyTimerRef.current = setTimeout(() => setCodeCopied(false), 2000);
     } catch (err: unknown) {
       toast.error(
-        t('umum.gagalMenyalin', { pesan: err instanceof Error ? err.message : String(err) }),
+        t('umum.gagalMenyalin', { pesan: pesanGalatMentah(err) }),
       );
     }
   };
@@ -147,13 +137,11 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
   const handleCopyRecipeText = async (text: string) => {
     try {
       await copyTextToClipboard(text);
-      setRecipeCopied(true);
+      tandaiRecipeCopied(true);
       toast.success(t('dasbor.panduanCuplikanResepDisalin'), t('dasbor.panduanDisalinJudul'));
-      if (recipeCopyTimerRef.current) clearTimeout(recipeCopyTimerRef.current);
-      recipeCopyTimerRef.current = setTimeout(() => setRecipeCopied(false), 2000);
     } catch (err: unknown) {
       toast.error(
-        t('umum.gagalMenyalin', { pesan: err instanceof Error ? err.message : String(err) }),
+        t('umum.gagalMenyalin', { pesan: pesanGalatMentah(err) }),
       );
     }
   };

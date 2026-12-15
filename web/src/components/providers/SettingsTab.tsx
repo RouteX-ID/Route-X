@@ -9,6 +9,7 @@ import { Tooltip } from '../common/Tooltip';
 import { Globe, Trash2, Check, AlertTriangle } from 'lucide-react';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 import type { KunciBahasa } from '../../lib/bahasa/kamus-id';
+import { pesanGalatMentah } from '../../utils/error';
 
 export interface SettingsTabProps {
   selectedProvider: Provider | null;
@@ -182,7 +183,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
         'settings'
       );
     } catch (err: unknown) {
-      const errMsg = err instanceof Error ? err.message : String(err);
+      const errMsg = pesanGalatMentah(err);
       // B-1043: galat server menetap inline di form (role="alert"
       // lewat GalatField); toast dipertahankan sebagai pengumuman.
       setGalatSimpan(errMsg);
@@ -207,7 +208,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
       await loadData();
       handleOpenDrawer({ ...selectedProvider, system_as_user: berikut }, 'settings');
     } catch (err: unknown) {
-      const errMsg = err instanceof Error ? err.message : String(err);
+      const errMsg = pesanGalatMentah(err);
       toast.error(t('penyedia.gagalUbahMitigasi', { pesan: errMsg }));
     } finally {
       setMenyimpanSystemAsUser(false);

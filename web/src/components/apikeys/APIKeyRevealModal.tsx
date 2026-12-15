@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React from 'react';
 import { Copy, Check, AlertTriangle } from 'lucide-react';
 import { Modal } from '../common/Modal';
 import { Button } from '../common/Button';
@@ -7,6 +7,7 @@ import { useToast } from '../../context/ToastContext';
 import { copyTextToClipboard } from '../../utils/clipboard';
 import { getErrorMessage } from '../../utils/error';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
+import { useStatusSalin } from '../../lib/useStatusSalin';
 
 export interface APIKeyRevealModalProps {
   rawKey: string | null;
@@ -19,25 +20,15 @@ export const APIKeyRevealModal: React.FC<APIKeyRevealModalProps> = ({
 }) => {
   const { t } = useBahasa();
   const { toast } = useToast();
-  const [copied, setCopied] = useState(false);
-  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  // B-927: bersihkan timer salin saat modal terlepas.
-  useEffect(() => {
-    return () => {
-      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
-    };
-  }, []);
+  const [copied, tandaiCopied] = useStatusSalin(false);
 
   if (!rawKey) return null;
 
   const handleCopy = async () => {
     try {
       await copyTextToClipboard(rawKey);
-      setCopied(true);
+      tandaiCopied(true);
       toast.success(t('kunciApi.kunciDisalinSingkat'), t('kunciApi.disalin'));
-      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
-      copyTimerRef.current = setTimeout(() => setCopied(false), 2000);
     } catch (err: unknown) {
       toast.error(t('kunciApi.gagalSalinKunci', { pesan: getErrorMessage(err) }));
     }

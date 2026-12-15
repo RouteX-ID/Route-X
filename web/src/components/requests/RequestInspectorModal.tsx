@@ -22,6 +22,7 @@ import {
   getHttpStatusColor,
   getLatencyPillStyle,
 } from './utils';
+import { pesanGalatMentah } from '../../utils/error';
 
 export interface RequestInspectorModalProps {
   isOpen: boolean;
@@ -195,7 +196,7 @@ export const RequestInspectorModal: React.FC<RequestInspectorModalProps> = ({
         setIsCurlCopied(false);
       }, 2000);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = pesanGalatMentah(err);
       toast.error(t('permintaan.gagalSalinCurl', { pesan: msg }));
     }
   };

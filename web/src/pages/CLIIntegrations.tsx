@@ -23,7 +23,8 @@ import { CLIExportModal } from '../components/cli/CLIExportModal';
 import { useBahasa } from '../lib/bahasa/BahasaProvider';
 import type { KunciBahasa } from '../lib/bahasa/kamus-id';
 import type { NilaiInterpolasi } from '../lib/bahasa/inti';
-import { getErrorMessage } from '../utils/error';
+import { getErrorMessage, pesanGalatMentah } from '../utils/error';
+import { useStatusSalin } from '../lib/useStatusSalin';
 
 const CATEGORIES = [
   'all',
@@ -148,7 +149,7 @@ export const CLIIntegrations: React.FC = () => {
   // Peringatan verifikasi sesudah apply (Fase 2 R4): konfigurasi tersimpan
   // tetapi pindai ulang tidak cocok — tidak boleh tertutup pesan sukses.
   const [applyWarning, setApplyWarning] = useState<Record<string, { kunci: KunciBahasa; nilai?: NilaiInterpolasi }>>({});
-  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [copiedKey, tandaiCopiedKey] = useStatusSalin<string | null>(null);
   // B-928: timer sukses apply disimpan sebagai peta per toolId —
   // apply ulang tool yang sama membersihkan timer lamanya dulu
   // (clear per kunci, selaras pola clear-before-set B-921). Larik
@@ -156,16 +157,11 @@ export const CLIIntegrations: React.FC = () => {
   // menghapus pesan sukses apply kedua sebelum genap 4 detik.
   const applyTimersRef = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const applyingToolRef = useRef<string | null>(null);
-  // B-921: timer umpan-balik salin kunci tunggal (clear-before-set).
-  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     return () => {
       applyTimersRef.current.forEach((t) => clearTimeout(t));
       applyTimersRef.current.clear();
-      // B-927: timer salin tunggal ikut dibersihkan saat halaman
-      // terlepas (cleanup lama hanya membersihkan timer apply).
-      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
     };
   }, []);
 
@@ -475,7 +471,7 @@ export const CLIIntegrations: React.FC = () => {
         }
       }
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = pesanGalatMentah(err);
       toast.error(
         t('cli.gagalMenerapkanKonfigurasi', { pesan: msg || t('cli.galatTidakDiketahui') }),
         t('cli.gagalKonfigurasiJudul'),
@@ -627,12 +623,10 @@ export const CLIIntegrations: React.FC = () => {
     }
     try {
       await copyTextToClipboard(text);
-      setCopiedKey(key);
+      tandaiCopiedKey(key);
       toast.success(t('cli.teksBerhasilDisalin'), t('cli.disalinJudul'));
-      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
-      copyTimerRef.current = setTimeout(() => setCopiedKey(null), 2000);
     } catch (err: unknown) {
-      toast.error(t('umum.gagalMenyalin', { pesan: err instanceof Error ? err.message : String(err) }));
+      toast.error(t('umum.gagalMenyalin', { pesan: pesanGalatMentah(err) }));
     }
   };
 

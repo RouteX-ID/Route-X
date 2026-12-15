@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { getErrorMessage } from './error';
+import { getErrorMessage, pesanGalatMentah } from './error';
 import { ApiError } from '../api/client';
 
 describe('getErrorMessage utility', () => {
@@ -187,5 +187,21 @@ describe('getErrorMessage utility', () => {
       expect(() => getErrorMessage(circularEmpty)).not.toThrow();
       expect(getErrorMessage(circularEmpty)).toBe('Terjadi kesalahan sistem');
     });
+  });
+});
+
+
+describe('pesanGalatMentah (B-1904 R2)', () => {
+  it('pesan Error apa adanya, tanpa trim dan tanpa fallback', () => {
+    expect(pesanGalatMentah(new Error('  mentah  '))).toBe('  mentah  ');
+    expect(pesanGalatMentah(new Error(''))).toBe('');
+  });
+
+  it('nilai non-Error lewat String() persis idiom lama', () => {
+    expect(pesanGalatMentah('teks')).toBe('teks');
+    expect(pesanGalatMentah(42)).toBe('42');
+    expect(pesanGalatMentah(null)).toBe('null');
+    expect(pesanGalatMentah(undefined)).toBe('undefined');
+    expect(pesanGalatMentah({})).toBe('[object Object]');
   });
 });

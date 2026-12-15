@@ -28,6 +28,7 @@ import { ChevronDown, Cpu } from 'lucide-react';
 import { localeAktif } from '../lib/bahasa/inti';
 import { useBahasa } from '../lib/bahasa/BahasaProvider';
 import type { KunciBahasa } from '../lib/bahasa/kamus-id';
+import { pesanGalatMentah } from '../utils/error';
 
 // PR-I2: pesan banner disimpan sebagai kunci+nilai agar saklar
 // bahasa mengubah banner yang sudah tampil; pesan backend mentah
@@ -241,7 +242,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
 
         if (sumRes.status === 'rejected') {
           const err = sumRes.reason;
-          setLoadError(err instanceof Error ? err.message : String(err));
+          setLoadError(pesanGalatMentah(err));
           setLoadErrorIzin(err instanceof ApiError && err.status === 403);
         } else if (failedEndpoints.length === 5) {
           setLoadError(t('dasbor.semuaUpstreamMati'));
@@ -279,7 +280,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
       } catch (err: unknown) {
         if (!mountedRef.current || seq !== loadSeqRef.current) return;
         console.error('Failed to load dashboard data:', err);
-        const errMsg = err instanceof Error ? err.message : String(err);
+        const errMsg = pesanGalatMentah(err);
         setLoadError(errMsg);
         setLoadErrorIzin(false);
         if (showToast) {
@@ -347,7 +348,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
       }
     } catch (err: unknown) {
       if (!mountedRef.current || seq !== refreshSeqRef.current) return;
-      setLiveError(err instanceof Error ? err.message : String(err));
+      setLiveError(pesanGalatMentah(err));
     }
   }, [t]);
 

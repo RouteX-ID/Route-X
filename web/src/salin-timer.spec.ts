@@ -9,7 +9,12 @@ import { bacaSumber as baca } from './test/mock-bersama';
 // perilaku di Login/APIKeyRevealModal/CredentialsTab/useGatewayStatus.
 
 describe('salin-timer — clear-before-set di semua situs salin (B-921)', () => {
-  it('situs status-tunggal memakai ref timer dengan clearTimeout sebelum setTimeout', () => {
+  it('situs status-tunggal memakai hook useStatusSalin bersama (B-1904 R2)', () => {
+    // Definisi clear-before-set tinggal di lib/useStatusSalin;
+    // perilaku timernya dikunci lib/useStatusSalin.spec.ts.
+    const hook = baca('lib/useStatusSalin.ts');
+    expect(hook).toContain('clearTimeout');
+    expect(hook).toMatch(/copyTimerRef/);
     for (const rel of [
       'components/apikeys/APIKeyCard.tsx',
       'components/apikeys/APIKeyRevealModal.tsx',
@@ -17,8 +22,8 @@ describe('salin-timer — clear-before-set di semua situs salin (B-921)', () => 
       'pages/Login.tsx',
     ]) {
       const src = baca(rel);
-      expect(src, rel).toContain('clearTimeout');
-      expect(src, rel).toMatch(/TimerRef|timerRef|copyTimer/);
+      expect(src, rel).toContain('useStatusSalin');
+      expect(src, rel).not.toContain('copyTimerRef');
     }
   });
 
@@ -34,41 +39,44 @@ describe('salin-timer — clear-before-set di semua situs salin (B-921)', () => 
     ]) {
       const src = baca(rel);
       expect(src, rel).not.toContain('TimersRef.current.push');
-      expect(src, rel).toContain('clearTimeout');
+      // B-1904 R2: timer tunggalnya kini di hook bersama.
+      expect(src, rel).toContain('useStatusSalin');
+      expect(src, rel).not.toContain('copyTimerRef');
     }
     // CLIIntegrations: push tersisa hanya untuk umpan-balik apply
     // per-toolId (hapus per kunci, aman); situs salin kunci wajib
     // memakai timer tunggal clear-before-set.
     const cli = baca('pages/CLIIntegrations.tsx');
     expect(cli).not.toContain('push(setTimeout(() => setCopiedKey(null)');
-    expect(cli).toContain('clearTimeout');
+    expect(cli).toContain('useStatusSalin');
+    expect(cli).not.toContain('copyTimerRef');
   });
 });
 
 describe('cleanup unmount timer salin (B-927)', () => {
-  it('setiap situs status-tunggal membersihkan copyTimerRef pada cleanup unmount', () => {
+  it('hook bersama membersihkan copyTimerRef pada cleanup unmount (B-1904 R2)', () => {
+    const hook = baca('lib/useStatusSalin.ts');
+    expect(
+      /\(\) => \(\) => \{[^}]*clearTimeout\(copyTimerRef\.current\)/s.test(hook),
+    ).toBe(true);
     for (const rel of [
       'components/apikeys/APIKeyCard.tsx',
       'components/apikeys/APIKeyRevealModal.tsx',
       'components/egress/CloudProvisionDrawer.tsx',
       'pages/Login.tsx',
       'pages/CLIIntegrations.tsx',
+      'pages/Client.tsx',
     ]) {
       const src = baca(rel);
-      expect(
-        /return \(\) => \{[^}]*clearTimeout\(copyTimerRef\.current\)/s.test(src),
-        rel,
-      ).toBe(true);
+      expect(src, rel).toContain('useStatusSalin');
+      expect(src, rel).not.toContain('copyTimerRef');
     }
   });
 
-  it('QuickStartGuide membersihkan KEDUA timer salinnya pada cleanup unmount', () => {
+  it('QuickStartGuide memakai DUA instans hook (kode + resep), tanpa timer lokal', () => {
     const src = baca('components/dashboard/QuickStartGuide.tsx');
-    expect(
-      /return \(\) => \{[^}]*clearTimeout\(codeCopyTimerRef\.current\)[^}]*clearTimeout\(recipeCopyTimerRef\.current\)/s.test(
-        src,
-      ),
-    ).toBe(true);
+    expect(src.match(/useStatusSalin\(false\)/g)).toHaveLength(2);
+    expect(src).not.toContain('CopyTimerRef');
   });
 
   it('GlobalErrorBoundary (kelas) membersihkan timer salin di componentWillUnmount', () => {

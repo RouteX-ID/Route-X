@@ -35,6 +35,8 @@ import { matchPresetForProvider } from './providerMatching';
 import { extractAuthTokenFromInput, type PetunjukEkstraksi } from '../../utils/authExtractor';
 import type { KunciBahasa } from '../../lib/bahasa/kamus-id';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
+import { pesanGalatMentah } from '../../utils/error';
+import { useStatusSalin } from '../../lib/useStatusSalin';
 
 export interface CredentialsTabProps {
   selectedProvider: Provider;
@@ -144,7 +146,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
   // field-nya (GalatField pola B-812); toast dipertahankan (B-926).
   const [galatSecret, setGalatSecret] = useState(false);
   const [isSavingKey, setIsSavingKey] = useState(false);
-  const [copiedTokenId, setCopiedTokenId] = useState<string | null>(null);
+  const [copiedTokenId, tandaiCopiedTokenId] = useStatusSalin<string | null>(null);
   const [isUpdatingStrategy, setIsUpdatingStrategy] = useState(false);
   const [isRefreshingOAuth, setIsRefreshingOAuth] = useState<string | null>(null);
   // B-1045 (Putaran #19 K-04): pending PUT jalur egress per target
@@ -192,17 +194,6 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
   const [kuotaPerSesi, setKuotaPerSesi] = useState<
     Record<string, { memuat: boolean; data?: KuotaSesi; galat?: boolean }>
   >({});
-  // B-921: SATU timer umpan-balik salin (state copiedTokenId tunggal)
-  // dengan clear-before-set — larik timer per-klik membiarkan timer
-  // milik item A menghapus centang item B.
-  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
-    };
-  }, []);
-
   // B-1236 (perbaikan presisi): potret keadaan form tepat saat
   // dibuka — {api_key, authFallbackInput, inlineEgressPoolId}
   // (B-1244: pool egress inline ikut payload simpan, jadi wajib
@@ -252,11 +243,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     onKotorChange?.(formKotor);
   }, [formKotor, onKotorChange]);
 
-  const tandaiTersalinToken = (id: string) => {
-    setCopiedTokenId(id);
-    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
-    copyTimerRef.current = setTimeout(() => setCopiedTokenId(null), 2000);
-  };
+  const tandaiTersalinToken = tandaiCopiedTokenId;
 
   const matchedPreset = useMemo<KnownProviderPreset | null>(() => {
     return matchPresetForProvider(selectedProvider);
@@ -375,7 +362,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
       // dan memuat ulang — penyelesaian PUT usang tidak menimpa
       // keadaan pilihan terakhir.
       if (galatTerakhir) {
-        const errMsg = galatTerakhir instanceof Error ? galatTerakhir.message : String(galatTerakhir);
+        const errMsg = pesanGalatMentah(galatTerakhir);
         toast.error(t('penyedia.gagalUbahJalurKeluar', { pesan: errMsg }));
       } else {
         toast.success(t('penyedia.jalurKeluarDiperbaruiPesan'), t('penyedia.jalurKeluarDiperbarui'));
@@ -403,7 +390,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
         onUpdateProvider({ ...selectedProvider, credential_strategy: newStrategy });
       }
     } catch (err: unknown) {
-      const errMsg = err instanceof Error ? err.message : String(err);
+      const errMsg = pesanGalatMentah(err);
       toast.error(t('penyedia.gagalPerbaruiStrategi', { pesan: errMsg }));
     } finally {
       strategiBerjalanRef.current = false;
@@ -423,7 +410,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
       toast.success(t('penyedia.tokenDiperbaruiPesan'), t('penyedia.tokenDiperbarui'));
       await loadProviderDetails(selectedProvider.id);
     } catch (err: unknown) {
-      const errMsg = err instanceof Error ? err.message : String(err);
+      const errMsg = pesanGalatMentah(err);
       toast.error(t('penyedia.gagalSegarkanToken', { pesan: errMsg }));
     } finally {
       if (refreshBerjalanRef.current === sessionId) refreshBerjalanRef.current = null;
@@ -472,7 +459,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
       // FE-22: hitungan akun aktif pada ringkasan pool berubah.
       await onMutasiKredensial?.();
     } catch (err: unknown) {
-      const errMsg = err instanceof Error ? err.message : String(err);
+      const errMsg = pesanGalatMentah(err);
       toast.error(t('penyedia.gagalUbahStatusAkun', { pesan: errMsg }));
     } finally {
       setTogglingSessionId(null);
@@ -502,7 +489,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
       // FE-22: hitungan akun pada ringkasan pool berubah.
       await onMutasiKredensial?.();
     } catch (err: unknown) {
-      const errMsg = err instanceof Error ? err.message : String(err);
+      const errMsg = pesanGalatMentah(err);
       toast.error(t('penyedia.gagalHapusAkun', { pesan: errMsg }));
     } finally {
       deletingSessionIdRef.current = null;
@@ -558,7 +545,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
       // FE-22: kredensial/sesi baru mengubah hitungan ringkasan pool.
       await onMutasiKredensial?.();
     } catch (err: unknown) {
-      const errMsg = err instanceof Error ? err.message : String(err);
+      const errMsg = pesanGalatMentah(err);
       toast.error(t('penyedia.gagalTambahKredensial', { pesan: errMsg }));
     } finally {
       setIsSavingKey(false);
