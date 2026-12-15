@@ -98,13 +98,16 @@ describe('paritas kamus i18n (PR-I1)', () => {
           residu.push(`${berkas} [${jenis}] ${teks.trim()}`);
       };
       // Teks JSX tanpa batas panjang/kelas karakter sempit (angka,
-      // em-dash, &, kutip sah di teks tampil); potongan yang memuat
-      // karakter kode (; = ( ) [ ] ` atau baris baru) adalah sisa
-      // generik/ternary, bukan teks JSX.
+      // em-dash, &, kutip, kurung biasa sah di teks tampil, dan
+      // paragraf panjang terlipat multi-baris oleh formatter —
+      // whitespace dinormalkan dulu). Yang disaring hanya pecahan
+      // kode/ternary yang spesifik: ; = [ ] backtick, awalan
+      // ) : ?, atau pola ? ( — bukan kurung/baris baru menyeluruh
+      // (disposisi Neon PR #171 ronde 2).
       for (const m of isi.matchAll(/>([^<>{}]+)</g)) {
-        const teks = m[1].trim();
+        const teks = m[1].replace(/\s+/g, ' ').trim();
         if (teks.length < 3 || !/[A-Za-z]{3}/.test(teks)) continue;
-        if (/[;=()[\]`\n]/.test(teks)) continue;
+        if (/[;=[\]`]|^\s*[):?]|\?\s*\(/.test(teks)) continue;
         catat('jsx', teks);
       }
       for (const m of isi.matchAll(
