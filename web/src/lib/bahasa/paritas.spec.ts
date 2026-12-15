@@ -68,6 +68,58 @@ describe('paritas kamus i18n (PR-I1)', () => {
     expect(asing, 'kunci dipakai tapi tak ada di kamus').toEqual([]);
   });
 
+  // PR-I6: sensus residu nol. Teks tampil yang masih ditulis keras
+  // dalam Bahasa Indonesia di luar kamus akan bocor apa adanya saat
+  // bahasa Inggris aktif (kelas cacat "Memeriksa sesi…" di App.tsx
+  // yang tertangkap sensus ini). Penjaga memindai teks JSX, atribut
+  // placeholder/title/aria-label literal, dan toast literal di kode
+  // produksi; kata penanda kuat Indonesia di sana = residu.
+  // Nilai status internal ('Aktif'/'Nonaktif' di statusKunci) dan
+  // cabang locale formatWaktu bukan teks tampil mentah — labelnya
+  // diterjemahkan di titik render — jadi di luar cakupan pindai ini.
+  it('sensus residu: nol teks Indonesia keras di luar kamus (PR-I6)', () => {
+    const kataPenanda =
+      /\b(yang|dan|atau|tidak|untuk|dengan|dari|pada|akan|sudah|belum|harus|jika|saat|ketika|karena|tetapi|namun|juga|hanya|saja|lebih|semua|setiap|antara|melalui|memeriksa|memuat|gagal|berhasil|kesalahan|pengaturan|pengguna|penyedia|permintaan|masuk|keluar|tambah|hapus|simpan|batal|kembali|lanjut|kirim|daftar|keterangan|catatan|waktu|tanggal|jumlah|terbaru|kosong|tersedia|menunggu|selesai|perlu|wajib|contoh|ukuran|panjang|baru|lama|awal|akhir|pertama|lainnya|berikutnya|sebelumnya|sekarang|detik|menit|jam|hari|minggu|bulan|tahun|batas|anggaran|biaya|gratis|layanan|keamanan|akses|peran|anggota|berkas|unggah|unduh|salin|cari|temukan|saring|tampilkan|sembunyikan|buka|tutup|mulai|berhenti|coba|perbarui|aktifkan|nonaktifkan|izinkan|tolak|setujui|konfirmasi|peringatan|pemberitahuan|bantuan|tentang|kebijakan|privasi|syarat|ketentuan|setuju|sandi|kedaluwarsa|dicabut|terhubung|terputus|sesi)\b/i;
+    const src = join(process.cwd(), 'src');
+    const residu: string[] = [];
+    for (const berkas of berkasProduksi(src)) {
+      if (berkas.endsWith('kamus-id.ts') || berkas.endsWith('kamus-en.ts'))
+        continue;
+      const isi = readFileSync(berkas, 'utf8')
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .replace(/\/\/[^\n]*/g, '');
+      const catat = (jenis: string, teks: string) => {
+        if (kataPenanda.test(teks))
+          residu.push(`${berkas} [${jenis}] ${teks.trim()}`);
+      };
+      for (const m of isi.matchAll(
+        />\s*([A-Za-z][A-Za-z ,.!?…:/()-]{2,80}?)\s*</g,
+      ))
+        catat('jsx', m[1]);
+      for (const m of isi.matchAll(
+        /(?:placeholder|title|aria-label)="([^"]+)"/g,
+      ))
+        catat('atribut', m[1]);
+      for (const m of isi.matchAll(
+        /toast\.(?:success|error|info|warning)\(\s*'([^']+)'/g,
+      ))
+        catat('toast', m[1]);
+    }
+    expect(residu, 'residu teks Indonesia di luar kamus').toEqual([]);
+  });
+
+  it('sensus residu: nilai en nol kebocoran kata Indonesia (PR-I6)', () => {
+    const kataPenanda =
+      /\b(yang|dan|atau|tidak|untuk|dengan|dari|pada|akan|sudah|belum|harus|jika|saat|ketika|karena|tetapi|namun|juga|hanya|saja|lebih|semua|setiap|antara|melalui|gagal|berhasil|kesalahan|pengaturan|pengguna|penyedia|permintaan|masuk|keluar|tambah|hapus|simpan|batal|kembali|lanjut|kirim|daftar|keterangan|catatan|waktu|tanggal|jumlah|terbaru|kosong|tersedia|menunggu|selesai|perlu|wajib|contoh|ukuran|panjang|baru|lama|awal|akhir|pertama|lainnya|berikutnya|sebelumnya|sekarang|detik|menit|jam|hari|minggu|bulan|tahun|batas|anggaran|biaya|gratis|layanan|keamanan|akses|peran|anggota|berkas|unggah|unduh|salin|cari|temukan|saring|tampilkan|sembunyikan|buka|tutup|mulai|berhenti|coba|perbarui|aktifkan|nonaktifkan|izinkan|tolak|setujui|konfirmasi|peringatan|pemberitahuan|bantuan|tentang|kebijakan|privasi|syarat|ketentuan|setuju|sandi|kedaluwarsa|dicabut|terhubung|terputus)\b/i;
+    const bocor: string[] = [];
+    for (const [kunci, nilai] of Object.entries(kamusEn)) {
+      // Nama placeholder {nama}/{jumlah} bukan teks tampil.
+      const tampil = nilai.replace(/\{[^}]+\}/g, '');
+      if (kataPenanda.test(tampil)) bocor.push(`${kunci} = ${nilai}`);
+    }
+    expect(bocor, 'kebocoran Indonesia di kamus en').toEqual([]);
+  });
+
   it('bawaan Indonesia, interpolasi dan jamak bekerja dua bahasa', () => {
     expect(bahasaAktif()).toBe('id');
     expect(t('navigasi.dasbor')).toBe('Dasbor');
