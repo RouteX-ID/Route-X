@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo, useRef } from 'react';
+import React, { useState, useMemo } from 'react';
 import type { Provider, ProviderModel } from '../../types';
 import type { ModelTestResult } from './types';
 import { Button } from '../common/Button';
@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { PricingDrawer } from './PricingDrawer';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
+import { useStatusSalin } from '../../lib/useStatusSalin';
 
 export interface ModelsTabProps {
   models: ProviderModel[];
@@ -61,22 +62,7 @@ export const ModelsTab: React.FC<ModelsTabProps> = ({
   const [modelSearch, setModelSearch] = useState('');
   // Pemetaan yang drawer harganya sedang dibuka; null = drawer tertutup.
   const [pricingModel, setPricingModel] = useState<ProviderModel | null>(null);
-  const [copiedModelId, setCopiedModelId] = useState<string | null>(null);
-  // B-921: SATU timer umpan-balik salin (state copiedModelId tunggal)
-  // dengan clear-before-set — lihat CredentialsTab.
-  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
-    };
-  }, []);
-
-  const tandaiTersalinModel = (id: string) => {
-    setCopiedModelId(id);
-    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
-    copyTimerRef.current = setTimeout(() => setCopiedModelId(null), 2000);
-  };
+  const [copiedModelId, tandaiTersalinModel] = useStatusSalin<string | null>(null);
 
   // B-1901: lencana jendela konteks tebakan substring nama
   // (claude->200K dst.) dihapus — ditampilkan sebagai fakta

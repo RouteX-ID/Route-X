@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useId, useRef, useState } from 'react';
 import { Drawer } from '../common/Drawer';
 import { Button } from '../common/Button';
 import { GalatField } from '../common/GalatField';
@@ -21,7 +21,8 @@ import {
 } from 'lucide-react';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 import type { KunciBahasa } from '../../lib/bahasa/kamus-id';
-import { getErrorMessage } from '../../utils/error';
+import { getErrorMessage, pesanGalatMentah } from '../../utils/error';
+import { useStatusSalin } from '../../lib/useStatusSalin';
 
 interface CloudProvisionDrawerProps {
   isOpen: boolean;
@@ -80,8 +81,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
     name: string;
     alreadyExist?: boolean;
   } | null>(null);
-  const [isCopied, setIsCopied] = useState(false);
-  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [isCopied, tandaiIsCopied, aturIsCopied] = useStatusSalin(false);
 
   // B-1234 (Putaran Bersih UI/UX #27): daftarkan kekotoran drawer ke
   // penjaga navigasi global selama drawer terbuka. Kotor = field
@@ -108,19 +108,12 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
       denoPoolName !== '',
   );
 
-  // B-927: bersihkan timer salin saat drawer terlepas.
-  useEffect(() => {
-    return () => {
-      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
-    };
-  }, []);
-
   const resetForm = () => {
     setIsLoading(false);
     setProgressMsg(null);
     setGalat(null);
     setSuccessResult(null);
-    setIsCopied(false);
+    aturIsCopied(false);
   };
 
   const handleClose = () => {
@@ -137,10 +130,8 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
   const handleCopy = async (text: string) => {
     try {
       await copyTextToClipboard(text);
-      setIsCopied(true);
+      tandaiIsCopied(true);
       toast.success(t('egress.urlProksiDisalin'), t('egress.disalin'));
-      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
-      copyTimerRef.current = setTimeout(() => setIsCopied(false), 2000);
     } catch (err: unknown) {
       toast.error(
         t('egress.gagalMenyalin', { pesan: getErrorMessage(err) }),
@@ -190,7 +181,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
       );
       onSuccess();
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : String(err);
+      const message = pesanGalatMentah(err);
       setGalat(message ? { galat: err } : { kunci: 'egress.gagalCfGateway' });
     } finally {
       setIsLoading(false);
@@ -227,7 +218,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
       toast.success(t('egress.denoDisebarkan'), t('egress.denoTerhubung'));
       onSuccess();
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : String(err);
+      const message = pesanGalatMentah(err);
       setGalat(message ? { galat: err } : { kunci: 'egress.gagalDeno' });
     } finally {
       setIsLoading(false);

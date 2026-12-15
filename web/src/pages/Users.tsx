@@ -16,7 +16,7 @@ import { usePenjagaPerubahan } from '../lib/usePenjagaPerubahan';
 import { useDaftarkanPemeriksaKotor } from '../lib/useDaftarkanPemeriksaKotor';
 import { labelPeran, labelStatusPengguna } from '../lib/labelStatus';
 import { kunciGalatPassword } from '../utils/password';
-import { getErrorMessage } from '../utils/error';
+import { getErrorMessage, pesanGalatMentah } from '../utils/error';
 import {
   DataTableShell,
   kelasSelKepala,
@@ -252,7 +252,7 @@ export const UsersPage: React.FC = () => {
       );
       void loadAll();
     } catch (err) {
-      toast.error(t('pengguna.gagalMembuat', { pesan: err instanceof Error ? err.message : String(err) }));
+      toast.error(t('pengguna.gagalMembuat', { pesan: pesanGalatMentah(err) }));
     } finally {
       setMembuatPengguna(false);
     }
@@ -280,7 +280,7 @@ export const UsersPage: React.FC = () => {
       toast.success(t('pengguna.statusMenjadi', { email: u.email, status: labelStatusPengguna(status) }), t('pengguna.statusDiubahJudul'));
       void loadAll();
     } catch (err) {
-      toast.error(t('pengguna.gagalMengubahStatus', { pesan: err instanceof Error ? err.message : String(err) }));
+      toast.error(t('pengguna.gagalMengubahStatus', { pesan: pesanGalatMentah(err) }));
     } finally {
       mengubahStatusIdRef.current = null;
       setMengubahStatusId(null);
@@ -310,7 +310,7 @@ export const UsersPage: React.FC = () => {
       toast.success(t('pengguna.dihapusPesan', { email: u.email }), t('pengguna.dihapusJudul'));
       void loadAll();
     } catch (err) {
-      toast.error(t('pengguna.gagalMenghapus', { pesan: err instanceof Error ? err.message : String(err) }));
+      toast.error(t('pengguna.gagalMenghapus', { pesan: pesanGalatMentah(err) }));
     } finally {
       menghapusPenggunaIdRef.current = null;
       setMenghapusPenggunaId(null);
@@ -363,7 +363,7 @@ export const UsersPage: React.FC = () => {
       // manual), tidak seperti mutasi lain yang memanggil loadAll.
       await loadAll();
     } catch (err) {
-      toast.error(t('pengguna.gagalMenyetelUlang', { pesan: err instanceof Error ? err.message : String(err) }));
+      toast.error(t('pengguna.gagalMenyetelUlang', { pesan: pesanGalatMentah(err) }));
     } finally {
       meresetSandiRef.current = false;
       setMeresetSandi(false);
@@ -403,7 +403,7 @@ export const UsersPage: React.FC = () => {
       toast.success(t('pengguna.kunciDibukaPesan', { email: u.email }), t('pengguna.kunciDibukaJudul'));
       void loadAll();
     } catch (err) {
-      toast.error(t('pengguna.gagalMembukaKunci', { pesan: err instanceof Error ? err.message : String(err) }));
+      toast.error(t('pengguna.gagalMembukaKunci', { pesan: pesanGalatMentah(err) }));
     } finally {
       membukaKunciIdRef.current = null;
       setMembukaKunciId(null);
@@ -428,7 +428,7 @@ export const UsersPage: React.FC = () => {
       const res = await api.users.revokeSessions(u.id);
       toast.success(tJamak('pengguna.sesiDicabutSatu', 'pengguna.sesiDicabutLain', res.count), t('pengguna.sesiDicabutJudul'));
     } catch (err) {
-      toast.error(t('pengguna.gagalMencabutSesi', { pesan: err instanceof Error ? err.message : String(err) }));
+      toast.error(t('pengguna.gagalMencabutSesi', { pesan: pesanGalatMentah(err) }));
     } finally {
       mencabutSesiRef.current = false;
       setMencabutSesi(false);
@@ -1000,7 +1000,7 @@ export const UsersPage: React.FC = () => {
                       });
                       void loadAll();
                     }).catch((err) => {
-                      toast.error(t('pengguna.gagalMengubahPeran', { pesan: err instanceof Error ? err.message : String(err) }));
+                      toast.error(t('pengguna.gagalMengubahPeran', { pesan: pesanGalatMentah(err) }));
                     }).finally(() => {
                       setMenyimpanPeran(false);
                     });
@@ -1052,7 +1052,7 @@ export const UsersPage: React.FC = () => {
                       toast.success(t('pengguna.namaDiperbarui'), t('pengguna.namaDiperbaruiJudul'));
                       void loadAll();
                     }).catch((err) => {
-                      toast.error(t('pengguna.gagalMengubahNama', { pesan: err instanceof Error ? err.message : String(err) }));
+                      toast.error(t('pengguna.gagalMengubahNama', { pesan: pesanGalatMentah(err) }));
                     }).finally(() => {
                       setMenyimpanNama(false);
                     });

@@ -11,6 +11,7 @@ import { usePenjagaPerubahan } from '../../lib/usePenjagaPerubahan';
 import { useDaftarkanPemeriksaKotor } from '../../lib/useDaftarkanPemeriksaKotor';
 import type { EgressPool } from '../../types';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
+import { pesanGalatMentah } from '../../utils/error';
 
 interface EditEgressFormData {
   name: string;
@@ -113,7 +114,7 @@ export const EditEgressDrawer: React.FC<EditEgressDrawerProps> = ({
       onSuccess();
       onClose();
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : String(err);
+      const message = pesanGalatMentah(err);
       toast.error(t('egress.gagalMemperbaruiPool', { pesan: message }));
     } finally {
       setIsSubmitting(false);

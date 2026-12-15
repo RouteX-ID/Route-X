@@ -226,3 +226,15 @@ export function getErrorMessage(
 
   return fallback;
 }
+
+/**
+ * Pesan galat mentah (B-1904 R2): bentuk persis idiom yang dulu
+ * disalin di 58 situs — pesan Error apa adanya (tanpa trim, tanpa
+ * fallback, tanpa render ulang kunci kamus ApiError), nilai lain
+ * lewat String(). Beda dari getErrorMessage yang membersihkan dan
+ * memberi fallback; situs yang memakai idiom ini memang menampilkan
+ * pesan mentah di dalam kalimat pembungkusnya sendiri.
+ */
+export function pesanGalatMentah(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}

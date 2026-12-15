@@ -41,6 +41,7 @@ import { usePenjagaPerubahan } from '../../lib/usePenjagaPerubahan';
 import { useDaftarkanPemeriksaKotor } from '../../lib/useDaftarkanPemeriksaKotor';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 import { bahasaAktif } from '../../lib/bahasa/inti';
+import { pesanGalatMentah } from '../../utils/error';
 
 export interface CreateProviderModalProps {
   isOpen: boolean;
@@ -443,7 +444,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
         onClose();
         handleOpenDrawer(targetExistingProvider, 'credentials');
       } catch (err: unknown) {
-        const errMsg = err instanceof Error ? err.message : String(err);
+        const errMsg = pesanGalatMentah(err);
         toast.error(t('penyedia.gagalTambahKredensialPool', { pesan: errMsg }));
       } finally {
         setIsSaving(false);
@@ -497,7 +498,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
               const email = oauthRes.account_email || 'Antigravity';
               authNote = () => t('penyedia.akunGoogleTerhubung', { email });
             } catch (oauthErr: unknown) {
-              const errMsg = oauthErr instanceof Error ? oauthErr.message : String(oauthErr);
+              const errMsg = pesanGalatMentah(oauthErr);
               authWarning = () => t('penyedia.autentikasiOauthGagal', { pesan: errMsg });
             }
           } else {
@@ -510,7 +511,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
               });
               authNote = () => t('penyedia.kredensialTersimpan');
             } catch (keyErr: unknown) {
-              const errMsg = keyErr instanceof Error ? keyErr.message : String(keyErr);
+              const errMsg = pesanGalatMentah(keyErr);
               authWarning = () => t('penyedia.kredensialGagalSimpan', { pesan: errMsg });
             }
           }
@@ -535,7 +536,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                 );
             }
           } catch (err: unknown) {
-            const errMsg = err instanceof Error ? err.message : String(err);
+            const errMsg = pesanGalatMentah(err);
             syncWarning = () => t('penyedia.sinkronisasiModelGagal', { pesan: errMsg });
           }
         }
@@ -568,7 +569,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
 
         handleOpenDrawer(created, effectiveApiKey ? 'credentials' : 'models');
       } catch (err: unknown) {
-        const errMsg = err instanceof Error ? err.message : String(err);
+        const errMsg = pesanGalatMentah(err);
         toast.error(t('penyedia.gagalDaftarkanProvider', { pesan: errMsg }));
       } finally {
         setIsSaving(false);

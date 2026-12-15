@@ -104,14 +104,20 @@ describe('kunci gulir body — enumerasi kunci per permukaan (B-934)', () => {
   });
 
   it('kelas kunci: Select dan CommandPalette memakai penghitung bersama yang sama', () => {
+    const modul = baca('lib/kunciBody.ts');
+    expect(modul).toContain('__routexBodyLockCount');
     for (const rel of [
       'components/common/Select.tsx',
       'components/layout/CommandPalette.tsx',
     ]) {
       const src = baca(rel);
-      expect(src, rel).toContain('__routexBodyLockCount');
+      // B-1904 R2: definisi penghitung tinggal di lib/kunciBody;
+      // tiap permukaan wajib mengimpor pasangan acquire/release
+      // dari modul bersama itu (bukan salinan lokal).
+      expect(src, rel).toContain("from '../../lib/kunciBody'");
       expect(src, rel).toContain('__acquireBodyLock');
       expect(src, rel).toContain('__releaseBodyLock');
+      expect(src, rel).not.toContain('function __acquireBodyLock');
     }
   });
 });

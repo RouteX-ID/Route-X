@@ -1,4 +1,4 @@
-import React, { useRef, useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { copyTextToClipboard } from '../utils/clipboard';
@@ -20,6 +20,8 @@ import {
 } from 'lucide-react';
 import { APP_VERSION } from '../lib/version';
 import { useBahasa } from '../lib/bahasa/BahasaProvider';
+import { pesanGalatMentah } from '../utils/error';
+import { useStatusSalin } from '../lib/useStatusSalin';
 
 export const Login: React.FC = () => {
   const { login, sesiBerakhir } = useAuth();
@@ -36,8 +38,7 @@ export const Login: React.FC = () => {
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [setupHint, setSetupHint] = useState<SetupHintResponse | null>(null);
-  const [copiedEmail, setCopiedEmail] = useState(false);
-  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [copiedEmail, tandaiCopiedEmail] = useStatusSalin(false);
 
   useEffect(() => {
     let mounted = true;
@@ -53,8 +54,6 @@ export const Login: React.FC = () => {
       });
     return () => {
       mounted = false;
-      // B-927: timer salin email ikut dibersihkan saat halaman terlepas.
-      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
     };
   }, []);
 
@@ -67,14 +66,12 @@ export const Login: React.FC = () => {
     setEmail(adminEmail);
     try {
       await copyTextToClipboard(adminEmail);
-      setCopiedEmail(true);
+      tandaiCopiedEmail(true);
       toast.success(t('login.emailDisalin'), t('palet.disalin'));
-      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
-      copyTimerRef.current = setTimeout(() => setCopiedEmail(false), 2000);
     } catch (err: unknown) {
       toast.error(
         t('login.gagalMenyalin', {
-          pesan: err instanceof Error ? err.message : String(err),
+          pesan: pesanGalatMentah(err),
         }),
       );
     }

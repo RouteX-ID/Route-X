@@ -74,15 +74,21 @@ describe('kunci gulir body — Sidebar mobile ikut penghitung bersama (B-929)', 
   });
 
   it('kelas kunci: Drawer, Modal, dan Sidebar memakai penghitung bersama yang sama', () => {
+    const modul = baca('lib/kunciBody.ts');
+    expect(modul).toContain('__routexBodyLockCount');
     for (const rel of [
       'components/common/Drawer.tsx',
       'components/common/Modal.tsx',
       'components/layout/Sidebar.tsx',
     ]) {
       const src = baca(rel);
-      expect(src, rel).toContain('__routexBodyLockCount');
+      // B-1904 R2: definisi penghitung tinggal di lib/kunciBody;
+      // tiap permukaan wajib mengimpor pasangan acquire/release
+      // dari modul bersama itu (bukan salinan lokal).
+      expect(src, rel).toContain("from '../../lib/kunciBody'");
       expect(src, rel).toContain('__acquireBodyLock');
       expect(src, rel).toContain('__releaseBodyLock');
+      expect(src, rel).not.toContain('function __acquireBodyLock');
     }
   });
 });

@@ -25,7 +25,7 @@ import { Skeleton } from '../components/common/Skeleton';
 import { PeringatanDaftarTerpotong } from '../components/common/PeringatanDaftarTerpotong';
 import { useToast } from '../context/ToastContext';
 import { copyTextToClipboard } from '../utils/clipboard';
-import { getErrorMessage } from '../utils/error';
+import { getErrorMessage, pesanGalatMentah } from '../utils/error';
 import { parseJumlahUsd } from '../utils/money';
 import { formatTanggal } from '../lib/formatWaktu';
 import { keadaanMuat } from '../lib/keadaanMuat';
@@ -44,6 +44,7 @@ import {
   APIKeyScopeDrawer,
   type ScopeOption,
 } from '../components/apikeys';
+import { useStatusSalin } from '../lib/useStatusSalin';
 
 // B-1639: halaman Client — orientasi klien LUAR server (laptop/PC),
 // dipisah dari Integrasi CLI (murni Server Host) atas keputusan Arpay
@@ -199,8 +200,7 @@ export const Client: React.FC = () => {
   const [tempelRaw, setTempelRaw] = useState('');
   const [kunciTerpilih, setKunciTerpilih] = useState<KunciTerpilih | null>(null);
 
-  const [copiedKey, setCopiedKey] = useState<string | null>(null);
-  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [copiedKey, tandaiCopiedKey] = useStatusSalin<string | null>(null);
   // B-1865: timer gulir wizard (50ms) — dibatalkan saat unmount agar
   // tidak menyala sesudah lingkungan uji dirobohkan (unhandled error flaky).
   const scrollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -391,7 +391,6 @@ export const Client: React.FC = () => {
     void loadData();
     return () => {
       terpasangRef.current = false;
-      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
       if (scrollTimerRef.current) clearTimeout(scrollTimerRef.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -409,12 +408,10 @@ export const Client: React.FC = () => {
       // halaman sudah dilepas selama penyalinan, jangan jadwalkan
       // timer yang tidak akan pernah dibatalkan cleanup.
       if (!terpasangRef.current) return;
-      setCopiedKey(key);
+      tandaiCopiedKey(key);
       toast.success(t('client.teksBerhasilDisalin'), t('client.disalinJudul'));
-      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
-      copyTimerRef.current = setTimeout(() => setCopiedKey(null), 2000);
     } catch (err: unknown) {
-      toast.error(t('umum.gagalMenyalin', { pesan: err instanceof Error ? err.message : String(err) }));
+      toast.error(t('umum.gagalMenyalin', { pesan: pesanGalatMentah(err) }));
     }
   };
 
@@ -440,7 +437,7 @@ export const Client: React.FC = () => {
       await muatDaftarKunci();
     } catch (err: unknown) {
       toast.error(
-        t('client.gagalMembuatKunciPesan', { pesan: err instanceof Error ? err.message : String(err) }),
+        t('client.gagalMembuatKunciPesan', { pesan: pesanGalatMentah(err) }),
         t('client.gagalMembuatKunciJudul'),
       );
     } finally {
@@ -576,7 +573,7 @@ export const Client: React.FC = () => {
     } catch (err: unknown) {
       toast.error(
         t(sudahDicabut ? 'client.gagalMenghapusCatatanPesan' : 'client.gagalMencabutKunciPesan', {
-          pesan: err instanceof Error ? err.message : String(err),
+          pesan: pesanGalatMentah(err),
         }),
         sudahDicabut ? t('client.gagalMenghapusJudul') : t('client.gagalMencabutJudul'),
       );
@@ -684,7 +681,7 @@ export const Client: React.FC = () => {
       }, 50);
     } catch (err: unknown) {
       toast.error(
-        t('client.gagalMemutarKunciPesan', { pesan: err instanceof Error ? err.message : String(err) }),
+        t('client.gagalMemutarKunciPesan', { pesan: pesanGalatMentah(err) }),
         t('client.gagalMemutarKunciJudul'),
       );
     } finally {
@@ -721,7 +718,7 @@ export const Client: React.FC = () => {
       await muatDaftarKunci();
     } catch (err: unknown) {
       toast.error(
-        t('client.gagalMengubahStatusPesan', { pesan: err instanceof Error ? err.message : String(err) }),
+        t('client.gagalMengubahStatusPesan', { pesan: pesanGalatMentah(err) }),
         t('client.gagalMengubahStatusJudul'),
       );
     } finally {
@@ -1199,7 +1196,7 @@ export const Client: React.FC = () => {
       angka('tokenHarian', 'daily_token_limit', potretUbah.tokenHarian);
       angka('tokenBulanan', 'monthly_token_limit', potretUbah.tokenBulanan);
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : String(err), t('client.isianTidakSahJudul'));
+      toast.error(pesanGalatMentah(err), t('client.isianTidakSahJudul'));
       return;
     }
     const ipKini = formUbah.ip
@@ -1280,7 +1277,7 @@ export const Client: React.FC = () => {
       await muatDaftarKunci();
     } catch (err: unknown) {
       toast.error(
-        t('client.gagalMenyimpanPerubahanPesan', { pesan: err instanceof Error ? err.message : String(err) }),
+        t('client.gagalMenyimpanPerubahanPesan', { pesan: pesanGalatMentah(err) }),
         t('client.gagalMenyimpanJudul'),
       );
     } finally {

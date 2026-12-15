@@ -48,6 +48,7 @@ import { labelKesehatan } from '../lib/labelStatus';
 import { formatWaktu } from '../lib/formatWaktu';
 import { useBahasa } from '../lib/bahasa/BahasaProvider';
 import { bahasaAktif } from '../lib/bahasa/inti';
+import { pesanGalatMentah } from '../utils/error';
 
 export { matchPresetForProvider, matchExistingProvider };
 
@@ -316,7 +317,7 @@ export const Providers: React.FC = () => {
       setCredentials([]);
       setModels([]);
       setOauthSessions([]);
-      setProviderDetailsError(err instanceof Error ? err.message : String(err));
+      setProviderDetailsError(pesanGalatMentah(err));
       setProviderDetailsLoading(false);
       return;
     }
@@ -331,7 +332,7 @@ export const Providers: React.FC = () => {
     } catch (err) {
       if (providerDetailsReqRef.current !== reqId) return;
       setOauthSessions([]);
-      setOauthSessionsError(err instanceof Error ? err.message : String(err));
+      setOauthSessionsError(pesanGalatMentah(err));
     }
     if (providerDetailsReqRef.current === reqId) setProviderDetailsLoading(false);
   };
@@ -366,7 +367,7 @@ export const Providers: React.FC = () => {
       }
       await loadData();
     } catch (err: unknown) {
-      const errMsg = err instanceof Error ? err.message : String(err);
+      const errMsg = pesanGalatMentah(err);
       toast.error(t('penyedia.probeGalat', { pesan: errMsg }));
     } finally {
       setProbingId(null);
@@ -391,7 +392,7 @@ export const Providers: React.FC = () => {
       await loadData();
     } catch (err) {
       toast.error(
-        t('penyedia.gagalUbahStatusPenyedia', { pesan: err instanceof Error ? err.message : String(err) })
+        t('penyedia.gagalUbahStatusPenyedia', { pesan: pesanGalatMentah(err) })
       );
     } finally {
       setTogglingProviderId(null);
@@ -419,7 +420,7 @@ export const Providers: React.FC = () => {
       // saat halaman terpasang, jadi tidak ada query ['models'] yang
       // perlu (atau bisa) diinvalidasi dari sini.
     } catch (err: unknown) {
-      const errMsg = err instanceof Error ? err.message : String(err);
+      const errMsg = pesanGalatMentah(err);
       toast.error(t('penyedia.gagalTarikModel', { pesan: errMsg }));
     } finally {
       setSyncingId(null);
@@ -449,7 +450,7 @@ export const Providers: React.FC = () => {
       setSelectedProvider(null);
       await loadData();
     } catch (err) {
-      toast.error(t('penyedia.gagalHapusPenyedia', { pesan: err instanceof Error ? err.message : String(err) }));
+      toast.error(t('penyedia.gagalHapusPenyedia', { pesan: pesanGalatMentah(err) }));
     } finally {
       deletingProviderIdRef.current = null;
       setDeletingProviderId(null);
@@ -477,7 +478,7 @@ export const Providers: React.FC = () => {
       // eksplisit agar kartu pool tidak basi sampai staleTime lewat.
       await queryClient.invalidateQueries({ queryKey: ['providersPoolSummary'] });
     } catch (err) {
-      toast.error(t('penyedia.gagalUbahStatusKunci', { pesan: err instanceof Error ? err.message : String(err) }));
+      toast.error(t('penyedia.gagalUbahStatusKunci', { pesan: pesanGalatMentah(err) }));
     } finally {
       setTogglingKeyId(null);
     }
@@ -507,7 +508,7 @@ export const Providers: React.FC = () => {
       // sama seperti toggle di atas.
       await queryClient.invalidateQueries({ queryKey: ['providersPoolSummary'] });
     } catch (err) {
-      toast.error(t('penyedia.gagalHapusKunci', { pesan: err instanceof Error ? err.message : String(err) }));
+      toast.error(t('penyedia.gagalHapusKunci', { pesan: pesanGalatMentah(err) }));
     } finally {
       deletingCredentialIdRef.current = null;
       setDeletingCredentialId(null);
@@ -549,7 +550,7 @@ export const Providers: React.FC = () => {
         toast.error(t('penyedia.modelGagalUji', { nama: modelMapping.upstream_model_name, pesan: res.error || t('penyedia.galatInferensi') }));
       }
     } catch (err: unknown) {
-      const errMsg = err instanceof Error ? err.message : String(err);
+      const errMsg = pesanGalatMentah(err);
       setModelTestResults((prev) => ({
         ...prev,
         [modelMapping.id]: {
@@ -588,7 +589,7 @@ export const Providers: React.FC = () => {
       // Query untuk daftar model global (lihat catatan di
       // handleSyncModels).
     } catch (err) {
-      toast.error(t('penyedia.gagalHapusModel', { pesan: err instanceof Error ? err.message : String(err) }));
+      toast.error(t('penyedia.gagalHapusModel', { pesan: pesanGalatMentah(err) }));
     } finally {
       deletingModelIdRef.current = null;
       setDeletingModelId(null);
@@ -613,7 +614,7 @@ export const Providers: React.FC = () => {
       toast.success(t('penyedia.jalurProxyDiubahPesan', { nama: poolName }), t('penyedia.jalurProxyDiubah'));
       await loadData();
     } catch (err) {
-      toast.error(t('penyedia.gagalUbahJalurProxy', { pesan: err instanceof Error ? err.message : String(err) }));
+      toast.error(t('penyedia.gagalUbahJalurProxy', { pesan: pesanGalatMentah(err) }));
     } finally {
       setSelectingProxyPresetId(null);
     }
@@ -647,7 +648,7 @@ export const Providers: React.FC = () => {
       onSuccess?.();
       toast.success(successMessage, t('penyedia.disalin'));
     } catch (err) {
-      toast.error(t('umum.gagalMenyalin', { pesan: err instanceof Error ? err.message : String(err) }));
+      toast.error(t('umum.gagalMenyalin', { pesan: pesanGalatMentah(err) }));
     }
   };
 
