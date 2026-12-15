@@ -1839,8 +1839,13 @@ func (CacheStatsDTO) adalahDTO() {}
 
 // CacheFlushResponseDTO adalah respons setelah cache dibersihkan.
 type CacheFlushResponseDTO struct {
-	Deleted int64  `json:"deleted"`
-	Message string `json:"message"`
+	Deleted int64 `json:"deleted"`
+	// EngineAvailable membedakan engine yang tidak terpasang dari
+	// flush sukses atas cache kosong — keduanya Deleted 0, dan
+	// klien tidak boleh menebaknya dari teks Message (PR #170
+	// Blacksmith ronde 1 temuan 2).
+	EngineAvailable bool   `json:"engine_available"`
+	Message         string `json:"message"`
 }
 
 func (CacheFlushResponseDTO) adalahDTO() {}

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, act } from '@testing-library/react';
+import { aturBahasaAktif } from '../../lib/bahasa/inti';
 import { GlobalErrorBoundary } from './GlobalErrorBoundary';
 import { WidgetErrorBoundary } from './WidgetErrorBoundary';
 import { PageErrorBoundary } from './PageErrorBoundary';
@@ -27,6 +28,7 @@ describe('Frontend Error Boundary & Fallback Suite', () => {
   });
 
   afterEach(() => {
+    aturBahasaAktif('id');
     console.error = originalError;
     console.warn = originalWarn;
     vi.restoreAllMocks();
@@ -69,6 +71,21 @@ describe('Frontend Error Boundary & Fallback Suite', () => {
 
       expect(screen.getByText('Pembaruan Modul Sistem Terdeteksi')).toBeInTheDocument();
       expect(screen.getByText(/Versi frontend baru telah diterapkan/i)).toBeInTheDocument();
+    });
+
+    // Blacksmith ronde 2 PR #170 temuan 3: judul tab fallback ikut
+    // saklar bahasa dari tab lain, bukan membeku saat componentDidCatch.
+    it('judul tab fallback ikut berganti bahasa', () => {
+      aturBahasaAktif('id');
+      render(
+        <GlobalErrorBoundary>
+          <Bomb message="ledakan uji judul" />
+        </GlobalErrorBoundary>
+      );
+      expect(document.title).toBe('Terjadi Kesalahan — Route-X');
+      act(() => aturBahasaAktif('en'));
+      expect(document.title).toBe('Error — Route-X');
+      expect(screen.getByText('Failed to Load the Route-X Interface')).toBeInTheDocument();
     });
 
     it('dapat mencoba pemulihan state saat tombol Coba Pulihkan ditekan', () => {

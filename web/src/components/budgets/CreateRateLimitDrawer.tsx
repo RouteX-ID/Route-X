@@ -10,6 +10,8 @@ import type { CreateRateLimitDrawerProps, RateLimitFormData } from './types';
 import { useToast } from '../../context/ToastContext';
 import { usePenjagaPerubahan } from '../../lib/usePenjagaPerubahan';
 import { useDaftarkanPemeriksaKotor } from '../../lib/useDaftarkanPemeriksaKotor';
+import { useBahasa } from '../../lib/bahasa/BahasaProvider';
+import type { KunciBahasa } from '../../lib/bahasa/kamus-id';
 
 const INITIAL_LIMIT_STATE: RateLimitFormData = {
   scope: 'api_key',
@@ -28,6 +30,7 @@ export const CreateRateLimitDrawer: React.FC<CreateRateLimitDrawerProps> = ({
   apiKeysGagal = false,
 }) => {
   const { toast, confirmModal } = useToast();
+  const { t } = useBahasa();
   const [formData, setFormData] = useState<RateLimitFormData>(INITIAL_LIMIT_STATE);
   // B-1235 (Putaran Bersih UI/UX #27): potret awal form saat drawer
   // dibuka (INITIAL + initialValues induk) — pembanding keadaan
@@ -36,8 +39,11 @@ export const CreateRateLimitDrawer: React.FC<CreateRateLimitDrawerProps> = ({
   // B-948: galat validasi induk (deskriptor onSubmit) ditampilkan
   // inline — pesan lintas-field batas menempel ke grup RPM/TPM/RPS
   // (pola pasangan B-812), target lewat prop error Select / GalatField.
-  const [galatBatas, setGalatBatas] = useState<string | null>(null);
-  const [galatTarget, setGalatTarget] = useState<string | null>(null);
+  // Galat validasi disimpan sebagai kunci kamus dan diterjemahkan
+  // saat render agar ikut saklar bahasa (Blacksmith ronde 2 PR #170
+  // temuan 2).
+  const [galatBatas, setGalatBatas] = useState<KunciBahasa | null>(null);
+  const [galatTarget, setGalatTarget] = useState<KunciBahasa | null>(null);
   // B-1846 + FE-21: kolom angka tak sah yang sedang tampil — RPM/
   // TPM/RPS kini lewat InputBilangan yang memegang teks mentah lokal
   // (kolom boleh dikosongkan saat mengetik; dulu parseInt(...) || 0
@@ -103,8 +109,8 @@ export const CreateRateLimitDrawer: React.FC<CreateRateLimitDrawerProps> = ({
     // tidak lagi operator lihat.
     if (kolomTakSah.size > 0) {
       toast.error(
-        'Masih ada kolom angka yang tidak sah — perbaiki isian yang ditandai galat sebelum menyimpan.',
-        'Data Batas Laju Tidak Lengkap'
+        t('anggaran.kolomAngkaTakSah'),
+        t('anggaran.dataBatasTidakLengkap')
       );
       return;
     }
@@ -114,8 +120,8 @@ export const CreateRateLimitDrawer: React.FC<CreateRateLimitDrawerProps> = ({
     try {
       const galat = await onSubmit(formData);
       if (galat) {
-        if (galat.field === 'batas') setGalatBatas(galat.pesan);
-        else setGalatTarget(galat.pesan);
+        if (galat.field === 'batas') setGalatBatas(galat.kunci);
+        else setGalatTarget(galat.kunci);
       }
     } finally {
       setMengirim(false);
@@ -138,14 +144,14 @@ export const CreateRateLimitDrawer: React.FC<CreateRateLimitDrawerProps> = ({
     <Drawer
       isOpen={isOpen}
       onClose={handleClose}
-      title="Tambah Aturan Batas Laju Baru"
+      title={t('anggaran.drawerBatasJudul')}
       footer={
         <>
           <Button variant="ghost" type="button" onClick={handleClose} className="min-h-[44px] sm:min-h-[38px]">
-            Batal
+            {t('umum.batal')}
           </Button>
           <Button variant="primary" type="submit" form="create-rate-limit-form" disabled={simpanTerkunci || mengirim} isLoading={mengirim} className="min-h-[44px] sm:min-h-[38px]">
-            Simpan Batas Laju
+            {t('anggaran.simpanBatas')}
           </Button>
         </>
       }
@@ -160,14 +166,14 @@ export const CreateRateLimitDrawer: React.FC<CreateRateLimitDrawerProps> = ({
           Atribut required/min dipertahankan sebagai petunjuk. */}
       <form id="create-rate-limit-form" noValidate onSubmit={handleSubmit} className="space-y-4 text-xs">
         <BannerSumberGagal
-          sumberBasi={apiKeysGagal && apiKeys.length > 0 ? 'kunci API' : null}
-          sumberKosong={apiKeysGagal && apiKeys.length === 0 ? 'kunci API' : null}
+          sumberBasi={apiKeysGagal && apiKeys.length > 0 ? t('anggaran.sumberKunciApi') : null}
+          sumberKosong={apiKeysGagal && apiKeys.length === 0 ? t('anggaran.sumberKunciApi') : null}
         />
         {/* Presets 1-Klik Rate Limit */}
         <div className="p-3 sm:p-5 rounded-xl bg-accent/5 border border-accent/20 space-y-2">
           <span className="text-[11px] font-semibold text-accent-text flex items-center gap-1.5">
             <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Preset 1-Klik Kecepatan &amp; Pembatasan</span>
+            <span>{t('anggaran.presetBatasJudul')}</span>
           </span>
           <div className="grid grid-cols-2 gap-2">
             <button
@@ -182,7 +188,7 @@ export const CreateRateLimitDrawer: React.FC<CreateRateLimitDrawerProps> = ({
               className="min-h-[44px] px-2 py-2 rounded-lg bg-bg-surface-2 border border-border hover:border-emerald-500/50 hover:bg-emerald-500/10 text-center transition-all cursor-pointer group"
             >
               <span className="block text-xs font-bold text-text-primary group-hover:text-emerald-300">30 RPM</span>
-              <span className="block text-[11px] text-text-muted mt-0.5">Ringan</span>
+              <span className="block text-[11px] text-text-muted mt-0.5">{t('anggaran.presetRingan')}</span>
             </button>
             <button
               type="button"
@@ -196,7 +202,7 @@ export const CreateRateLimitDrawer: React.FC<CreateRateLimitDrawerProps> = ({
               className="min-h-[44px] px-2 py-2 rounded-lg bg-bg-surface-2 border border-border hover:border-sky-500/50 hover:bg-sky-500/10 text-center transition-all cursor-pointer group"
             >
               <span className="block text-xs font-bold text-text-primary group-hover:text-sky-300">60 RPM</span>
-              <span className="block text-[11px] text-text-muted mt-0.5">Standar</span>
+              <span className="block text-[11px] text-text-muted mt-0.5">{t('anggaran.presetStandar')}</span>
             </button>
             <button
               type="button"
@@ -210,7 +216,7 @@ export const CreateRateLimitDrawer: React.FC<CreateRateLimitDrawerProps> = ({
               className="min-h-[44px] px-2 py-2 rounded-lg bg-bg-surface-2 border border-border hover:border-status-info/50 hover:bg-status-info/10 text-center transition-all cursor-pointer group"
             >
               <span className="block text-xs font-bold text-text-primary group-hover:text-status-info">120 RPM</span>
-              <span className="block text-[11px] text-text-muted mt-0.5">Tinggi</span>
+              <span className="block text-[11px] text-text-muted mt-0.5">{t('anggaran.presetTinggi')}</span>
             </button>
             <button
               type="button"
@@ -224,7 +230,7 @@ export const CreateRateLimitDrawer: React.FC<CreateRateLimitDrawerProps> = ({
               className="min-h-[44px] px-2 py-2 rounded-lg bg-bg-surface-2 border border-border hover:border-amber-500/50 hover:bg-amber-500/10 text-center transition-all cursor-pointer group"
             >
               <span className="block text-xs font-bold text-text-primary group-hover:text-amber-300">10 RPS</span>
-              <span className="block text-[11px] text-text-muted mt-0.5">Pelindung Lonjakan</span>
+              <span className="block text-[11px] text-text-muted mt-0.5">{t('anggaran.pelindungLonjakan')}</span>
             </button>
           </div>
         </div>
@@ -232,14 +238,14 @@ export const CreateRateLimitDrawer: React.FC<CreateRateLimitDrawerProps> = ({
         {/* Scope Dropdown */}
         <div>
           <Select
-            label="Cakupan Pembatasan"
+            label={t('anggaran.cakupanPembatasanLabel')}
             required
             value={formData.scope}
             onChange={(val) => setFormData({ ...formData, scope: val, scope_id: '' })}
             options={[
-              { value: 'api_key', label: 'Per Kunci API (Disarankan)', description: 'Terapkan batas ke Kunci API tertentu' },
-              { value: 'ip', label: 'Per Alamat IP Klien', description: 'Terapkan batas ke alamat IPv4/IPv6 asal' },
-              { value: 'global', label: 'Gateway Global', description: 'Berlaku agregat untuk seluruh gateway' },
+              { value: 'api_key', label: t('anggaran.perKunciApiDisarankan'), description: t('anggaran.cakupanKunciBatasDeskripsi') },
+              { value: 'ip', label: t('anggaran.perAlamatIp'), description: t('anggaran.cakupanIpDeskripsi') },
+              { value: 'global', label: t('anggaran.gatewayGlobal'), description: t('anggaran.cakupanGlobalBatasDeskripsi') },
             ]}
           />
         </div>
@@ -250,13 +256,13 @@ export const CreateRateLimitDrawer: React.FC<CreateRateLimitDrawerProps> = ({
             {apiKeys.length > 0 ? (
               <Select
                 id="rate-limit-target-kunci-pilih"
-                label="Target Kunci API"
+                label={t('anggaran.targetKunciLabel')}
                 required
-                error={galatTarget ?? undefined}
+                error={galatTarget ? t(galatTarget) : undefined}
                 value={formData.scope_id}
                 onChange={(val) => setFormData({ ...formData, scope_id: val })}
                 options={[
-                  { value: '', label: '-- Pilih Kunci API --' },
+                  { value: '', label: t('anggaran.pilihKunciApi') },
                   ...apiKeys.map((k) => ({
                     value: k.id,
                     label: `${k.name} (${k.masked_key || k.id.slice(0, 8)})`,
@@ -266,13 +272,13 @@ export const CreateRateLimitDrawer: React.FC<CreateRateLimitDrawerProps> = ({
             ) : (
               <>
               <label htmlFor="rate-limit-target-kunci" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">
-                Target Kunci API *
+                {t('anggaran.targetKunciWajibLabel')}
               </label>
               <input
                 id="rate-limit-target-kunci"
                 type="text"
                 required
-                placeholder="Masukkan UUID Kunci API…"
+                placeholder={t('anggaran.uuidKunciPlaceholder')}
                 value={formData.scope_id}
                 onChange={(e) => setFormData({ ...formData, scope_id: e.target.value })}
                 aria-invalid={galatTarget ? true : undefined}
@@ -281,7 +287,7 @@ export const CreateRateLimitDrawer: React.FC<CreateRateLimitDrawerProps> = ({
               />
               {galatTarget && (
                 <GalatField id="rate-limit-target-galat" className="text-[11px] text-status-error mt-1">
-                  {galatTarget}
+                  {t(galatTarget)}
                 </GalatField>
               )}
               </>
@@ -293,13 +299,13 @@ export const CreateRateLimitDrawer: React.FC<CreateRateLimitDrawerProps> = ({
         {formData.scope === 'ip' && (
           <div>
             <label htmlFor="rate-limit-target-ip" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">
-              Alamat IP Target *
+              {t('anggaran.alamatIpTargetLabel')}
             </label>
             <input
               id="rate-limit-target-ip"
               type="text"
               required
-              placeholder="misal: 192.168.1.50 atau 2001:db8::1"
+              placeholder={t('anggaran.contohIpPlaceholder')}
               value={formData.scope_id}
               onChange={(e) => setFormData({ ...formData, scope_id: e.target.value })}
               aria-invalid={galatTarget ? true : undefined}
@@ -308,7 +314,7 @@ export const CreateRateLimitDrawer: React.FC<CreateRateLimitDrawerProps> = ({
             />
             {galatTarget && (
               <GalatField id="rate-limit-target-galat" className="text-[11px] text-status-error mt-1">
-                {galatTarget}
+                {t(galatTarget)}
               </GalatField>
             )}
           </div>
@@ -319,7 +325,7 @@ export const CreateRateLimitDrawer: React.FC<CreateRateLimitDrawerProps> = ({
           <div>
             <label htmlFor="rate-limit-rpm" className="text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5 flex items-center gap-1">
               <Gauge className="w-3.5 h-3.5 shrink-0 text-accent-text" aria-hidden="true" />
-              <span>Permintaan / Menit (RPM)</span>
+              <span>{t('anggaran.permintaanPerMenitLabel')}</span>
             </label>
             {/* B-1846: RPM lewat InputBilangan — type="text" +
                 inputMode="numeric" + validasi JS (pola B-1843/PR #75).
@@ -341,12 +347,12 @@ export const CreateRateLimitDrawer: React.FC<CreateRateLimitDrawerProps> = ({
                 menjadi 0 (parseInt || 0); kini kolom kosong adalah
                 galat, jadi petunjuk ini wajib tampil (pola
                 CreateAPIKeyDrawer "0 = Tanpa Batas"). */}
-            <span className="text-[11px] text-text-muted block mt-0.5">0 = Tanpa Batas</span>
+            <span className="text-[11px] text-text-muted block mt-0.5">{t('anggaran.nolTanpaBatas')}</span>
           </div>
           <div>
             <label htmlFor="rate-limit-tpm" className="text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5 flex items-center gap-1">
               <Activity className="w-3.5 h-3.5 shrink-0 text-sky-400" aria-hidden="true" />
-              <span>Token / Menit (TPM)</span>
+              <span>{t('anggaran.tokenPerMenitLabel')}</span>
             </label>
             {/* B-1846: TPM lewat InputBilangan (pola B-1843) — lihat
                 catatan RPM di atas; dulu parseInt(...) || 0. */}
@@ -361,12 +367,12 @@ export const CreateRateLimitDrawer: React.FC<CreateRateLimitDrawerProps> = ({
               ariaDescribedByTambahan={galatBatas ? 'rate-limit-batas-galat' : undefined}
               className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
             />
-            <span className="text-[11px] text-text-muted block mt-0.5">0 = Tanpa Batas</span>
+            <span className="text-[11px] text-text-muted block mt-0.5">{t('anggaran.nolTanpaBatas')}</span>
           </div>
           <div>
             <label htmlFor="rate-limit-rps" className="text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5 flex items-center gap-1">
               <Zap className="w-3.5 h-3.5 shrink-0 text-amber-400" aria-hidden="true" />
-              <span>Permintaan / Detik (Lonjakan RPS)</span>
+              <span>{t('anggaran.permintaanPerDetikLabel')}</span>
             </label>
             {/* B-1846: RPS lewat InputBilangan (pola B-1843) — lihat
                 catatan RPM di atas; dulu parseInt(...) || 0. */}
@@ -381,7 +387,7 @@ export const CreateRateLimitDrawer: React.FC<CreateRateLimitDrawerProps> = ({
               ariaDescribedByTambahan={galatBatas ? 'rate-limit-batas-galat' : undefined}
               className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
             />
-            <span className="text-[11px] text-text-muted block mt-0.5">0 = Tanpa Batas</span>
+            <span className="text-[11px] text-text-muted block mt-0.5">{t('anggaran.nolTanpaBatas')}</span>
           </div>
         </div>
         {/* B-948: galat batas adalah galat grup RPM+TPM+RPS — pesan
@@ -389,7 +395,7 @@ export const CreateRateLimitDrawer: React.FC<CreateRateLimitDrawerProps> = ({
             ketiga field merujuknya (pola pasangan B-812). */}
         {galatBatas && (
           <GalatField id="rate-limit-batas-galat" className="text-[11px] text-status-error">
-            {galatBatas}
+            {t(galatBatas)}
           </GalatField>
         )}
       </form>

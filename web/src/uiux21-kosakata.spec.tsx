@@ -102,9 +102,14 @@ describe('B-1095: "request" menjadi "Permintaan" di 7 situs', () => {
 
   it('Client + Users: pesan konfirmasi hapus + catatan peran memakai "permintaan"', () => {
     expect(baca('pages/Client.tsx')).not.toContain('Riwayat request milik kunci ini');
-    expect(baca('pages/Client.tsx')).toContain('Riwayat permintaan milik kunci ini');
+    // PR-I5: pesan kini kunci kamus; nilai id memuat frasa lama persis.
+    expect(baca('pages/Client.tsx')).toContain("t('client.cabutKunciPesan'");
+    expect(kamusId['client.cabutKunciPesan']).toContain('Riwayat permintaan milik kunci ini');
+    expect(baca('pages/Client.tsx')).toContain("t('client.hapusCatatanKunciPesan'");
+    expect(kamusId['client.hapusCatatanKunciPesan']).toContain('Riwayat permintaan milik kunci ini');
     expect(baca('pages/Users.tsx')).not.toContain('pada request berikutnya');
-    expect(baca('pages/Users.tsx')).toContain('pada permintaan berikutnya');
+    expect(baca('pages/Users.tsx')).toContain("t('pengguna.petunjukUbahPeran')");
+    expect(kamusId['pengguna.petunjukUbahPeran']).toContain('pada permintaan berikutnya');
   });
 });
 

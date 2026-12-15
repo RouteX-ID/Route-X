@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { kamusId } from './lib/bahasa/kamus-id';
 
 // B-931 + B-932: sapuan bahasa diperluas ke luar web/src. Laporan salin
 // GlobalErrorBoundary adalah satu-satunya dokumen utuh berbahasa
@@ -14,8 +15,11 @@ const bacaAkar = (rel: string) => readFileSync(join(process.cwd(), rel), 'utf8')
 describe('bahasa berkas akar web & dokumen salin (B-931, B-932)', () => {
   it('B-931: teks salin GlobalErrorBoundary berbahasa Indonesia', () => {
     const src = bacaSrc('components/common/GlobalErrorBoundary.tsx');
-    expect(src).toContain('Laporan Kerusakan Konsol Route-X');
-    expect(src).toContain('Stack trace tidak tersedia');
+    // PR-I5: teks salin kini kunci kamus; nilai id identik literal lama.
+    expect(src).toContain("t('umum.laporanKerusakan'");
+    expect(kamusId['umum.laporanKerusakan']).toContain('Laporan Kerusakan Konsol Route-X');
+    expect(src).toContain("t('umum.stackTidakTersedia')");
+    expect(kamusId['umum.stackTidakTersedia']).toBe('Stack trace tidak tersedia');
     expect(src).not.toContain('Crash Report');
     expect(src).not.toContain('Unknown error');
     expect(src).not.toContain('No stack trace available');

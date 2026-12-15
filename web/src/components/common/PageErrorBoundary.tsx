@@ -2,6 +2,7 @@ import { Component, ErrorInfo, ReactNode } from 'react';
 import { AlertTriangle, RefreshCw, Home, RotateCcw, ChevronDown, ChevronUp } from 'lucide-react';
 import { Button } from './Button';
 import { bolehReloadChunk } from '../../lib/penjagaReload';
+import { langgananBahasa, t } from '../../lib/bahasa/inti';
 
 interface Props {
   pageName: string;
@@ -29,6 +30,18 @@ export class PageErrorBoundary extends Component<Props, State> {
 
   static getDerivedStateFromError(error: Error): Partial<State> {
     return { hasError: true, error };
+  }
+
+  private lepasLanggananBahasa: (() => void) | null = null;
+
+  componentDidMount(): void {
+    // Kelas tidak bisa useBahasa — langganan singleton agar
+    // fallback ikut saklar bahasa seketika (pola WidgetErrorBoundary).
+    this.lepasLanggananBahasa = langgananBahasa(() => this.forceUpdate());
+  }
+
+  componentWillUnmount(): void {
+    this.lepasLanggananBahasa?.();
   }
 
   // Halaman pra-autentikasi (nama persis seperti yang dipakai App.tsx):
@@ -80,7 +93,7 @@ export class PageErrorBoundary extends Component<Props, State> {
     if (this.state.hasError) {
       const isChunk = this.isChunkLoadError(this.state.error);
       const isPreAuth = this.isPreAuthPage();
-      const errorMessage = this.state.error?.message || 'Terjadi kesalahan internal saat merender komponen ini.';
+      const errorMessage = this.state.error?.message || t('umum.galatRenderInternal');
       // B-1038: tangga heading mengikuti konteks akar. Pra-shell
       // (Masuk/Ganti Kata Sandi) fallback ini adalah SATU-SATUNYA
       // konten dokumen — berakar <main> (lihat akhir render) dengan
@@ -88,6 +101,16 @@ export class PageErrorBoundary extends Component<Props, State> {
       // jadi fallback tetap kartu dengan judul <h2>. <h3> yatim lama
       // melompat dari nol/<h1> langsung ke level 3 di kedua konteks.
       const Judul: 'h1' | 'h2' = isPreAuth ? 'h1' : 'h2';
+      // Blacksmith ronde 1 PR #170 temuan 6: pageName tetap stabil
+      // (penanda pra-auth, reload chunk, reset galat), hanya nilai
+      // tampilnya yang diterjemahkan — judul Inggris tidak lagi
+      // berbunyi "Failed to Load Masuk Page".
+      const halaman =
+        this.props.pageName === 'Masuk'
+          ? t('umum.masuk')
+          : this.props.pageName === 'Ganti Kata Sandi'
+            ? t('umum.aksiAuditGantiKataSandi')
+            : this.props.pageName;
 
       const kartu = (
         <div
@@ -100,7 +123,7 @@ export class PageErrorBoundary extends Component<Props, State> {
           </div>
 
           <Judul className="text-base sm:text-lg font-bold text-text-primary mb-1">
-            {isChunk ? 'Pembaruan Versi Terdeteksi' : `Gagal Memuat Halaman ${this.props.pageName}`}
+            {isChunk ? t('umum.pembaruanVersiTerdeteksi') : t('umum.gagalMemuatHalaman', { halaman })}
           </Judul>
 
           <p
@@ -109,9 +132,9 @@ export class PageErrorBoundary extends Component<Props, State> {
             }`}
           >
             {isChunk
-              ? 'Aset atau modul halaman telah diperbarui di server. Silakan muat ulang halaman untuk memuat versi terbaru.'
+              ? t('umum.asetDiperbarui')
               : isPreAuth
-                ? 'Halaman gagal dimuat. Coba muat ulang.'
+                ? t('umum.halamanGagalDimuatSingkat')
                 : errorMessage}
           </p>
 
@@ -127,12 +150,12 @@ export class PageErrorBoundary extends Component<Props, State> {
                 {this.state.showDetails ? (
                   <>
                     <ChevronUp className="w-3 h-3" aria-hidden="true" />
-                    <span>Sembunyikan Detail Kesalahan</span>
+                    <span>{t('umum.sembunyikanDetailKesalahan')}</span>
                   </>
                 ) : (
                   <>
                     <ChevronDown className="w-3 h-3" aria-hidden="true" />
-                    <span>Lihat Detail Kesalahan Teknis</span>
+                    <span>{t('umum.lihatDetailKesalahanTeknis')}</span>
                   </>
                 )}
               </button>
@@ -158,9 +181,9 @@ export class PageErrorBoundary extends Component<Props, State> {
               }}
               icon={<RotateCcw className="w-3.5 h-3.5" />}
               className="min-h-[44px] sm:min-h-[36px]"
-              aria-label={isChunk ? 'Muat ulang versi terbaru' : `Coba muat ulang halaman ${this.props.pageName}`}
+              aria-label={isChunk ? t('umum.muatUlangVersiTerbaruAria') : t('umum.cobaMuatUlangHalamanAria', { halaman })}
             >
-              {isChunk ? 'Muat Ulang Versi Terbaru' : 'Coba Lagi'}
+              {isChunk ? t('umum.muatUlangVersiTerbaru') : t('umum.cobaLagi')}
             </Button>
 
             {!isChunk && (
@@ -170,9 +193,9 @@ export class PageErrorBoundary extends Component<Props, State> {
                 onClick={() => window.location.reload()}
                 icon={<RefreshCw className="w-3.5 h-3.5" />}
                 className="min-h-[44px] sm:min-h-[36px]"
-                aria-label="Muat ulang browser"
+                aria-label={t('umum.muatUlangBrowserAria')}
               >
-                Muat Ulang Browser
+                {t('umum.muatUlangBrowser')}
               </Button>
             )}
 
@@ -185,9 +208,9 @@ export class PageErrorBoundary extends Component<Props, State> {
               }}
               icon={<Home className="w-3.5 h-3.5" />}
               className="min-h-[44px] sm:min-h-[36px]"
-              aria-label="Kembali ke Dasbor"
+              aria-label={t('umum.kembaliKeDasborAria')}
             >
-              Dasbor
+              {t('umum.dasbor')}
             </Button>
           </div>
         </div>

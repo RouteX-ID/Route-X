@@ -62,24 +62,25 @@ describe('B-1670: sapuan kosakata — string baru tampil, string lama hilang', (
 
   it('Webhooks: Rahasia + Langganan Peristiwa', () => {
     const src = baca('pages/Webhooks.tsx');
-    expect(src).toContain("'Rahasia *'");
-    expect(src).toContain('Rahasia (kosongkan bila tidak dirotasi)');
-    expect(src).toContain('Langganan Peristiwa');
-    expect(src).toContain('berlangganan semua peristiwa.');
-    expect(src).toContain('Rahasia wajib diisi: payload webhook selalu ditandatangani dengan rahasia ini.');
+    // PR-I5: teks kini kunci kamus; nilai id identik literal lama.
+    expect(src).toContain("t('webhook.labelRahasia')"); expect(kamusId['webhook.labelRahasia']).toBe('Rahasia *');
+    expect(src).toContain("t('webhook.labelRahasiaUbah')"); expect(kamusId['webhook.labelRahasiaUbah']).toBe('Rahasia (kosongkan bila tidak dirotasi)');
+    expect(src).toContain("t('webhook.langgananPeristiwa')"); expect(kamusId['webhook.langgananPeristiwa']).toBe('Langganan Peristiwa');
+    expect(src).toContain("t('webhook.kosongSemuaPeristiwa')"); expect(kamusId['webhook.kosongSemuaPeristiwa']).toContain('berlangganan semua peristiwa.');
+    expect(src).toContain("'webhook.rahasiaWajib'"); expect(kamusId['webhook.rahasiaWajib']).toBe('Rahasia wajib diisi: payload webhook selalu ditandatangani dengan rahasia ini.');
     expect(src).not.toContain("'Secret *'");
     expect(src).not.toContain('Langganan Event');
     expect(src).not.toContain('Secret wajib diisi');
     // Ronde 1 PR #40: empat string tetangga diselaraskan ke keluarga
     // "Rahasia" / "Peristiwa".
-    expect(src).toContain('Semua Peristiwa');
-    expect(src).toContain('Rahasia tanda tangan dibuat otomatis oleh server');
-    expect(src).toContain('Peristiwa permintaan (request.completed / request.failed / semua peristiwa)');
-    expect(src).toContain('peristiwa peringatan');
-    expect(src).toContain('Sembunyikan rahasia webhook');
-    expect(src).toContain('Tampilkan rahasia webhook');
+    expect(src).toContain("t('webhook.semuaPeristiwa')"); expect(kamusId['webhook.semuaPeristiwa']).toBe('Semua Peristiwa');
+    expect(src).toContain("t('webhook.rahasiaOtomatis')"); expect(kamusId['webhook.rahasiaOtomatis']).toContain('Rahasia tanda tangan dibuat otomatis oleh server');
+    expect(src).toContain("t('webhook.peringatanVolume')"); expect(kamusId['webhook.peringatanVolume']).toContain('Peristiwa permintaan (request.completed / request.failed / semua peristiwa)');
+    expect(kamusId['webhook.peringatanVolume']).toContain('peristiwa peringatan');
+    expect(src).toContain("t('webhook.sembunyikanRahasia')"); expect(kamusId['webhook.sembunyikanRahasia']).toBe('Sembunyikan rahasia webhook');
+    expect(src).toContain("t('webhook.tampilkanRahasia')"); expect(kamusId['webhook.tampilkanRahasia']).toBe('Tampilkan rahasia webhook');
     // Ronde 2 PR #40: pesan galat uji draf mode ubah ikut "rahasia".
-    expect(src).toContain('Uji kirim draf pada mode ubah memerlukan rahasia diisi di formulir.');
+    expect(src).toContain("'webhook.ujiDrafButuhRahasia'"); expect(kamusId['webhook.ujiDrafButuhRahasia']).toContain('Uji kirim draf pada mode ubah memerlukan rahasia diisi di formulir.');
     expect(src).not.toContain('memerlukan secret diisi');
     expect(src).not.toContain('Semua Event');
     expect(src).not.toContain('Secret tanda tangan dibuat otomatis');
@@ -92,7 +93,7 @@ describe('B-1670: sapuan kosakata — string baru tampil, string lama hilang', (
 
   it('CLIToolCard: 2. Perutean', () => {
     const src = baca('components/cli/CLIToolCard.tsx');
-    expect(src).toContain('2. Perutean');
+    expect(src).toContain("t('cli.modePeruteanTombol')"); expect(kamusId['cli.modePeruteanTombol']).toBe('2. Perutean');
     expect(src).not.toContain('2. Routing');
   });
 
@@ -159,41 +160,41 @@ describe('B-1670: sapuan kosakata — string baru tampil, string lama hilang', (
 
   it('RateLimit/Budget: Permintaan + Gateway Global', () => {
     const batas = baca('components/budgets/CreateRateLimitDrawer.tsx');
-    expect(batas).toContain('Permintaan / Menit (RPM)');
+    expect(batas).toContain("t('anggaran.permintaanPerMenitLabel')"); expect(kamusId['anggaran.permintaanPerMenitLabel']).toBe('Permintaan / Menit (RPM)');
     // B-1764 (6 Des 2026): "Burst" → "Lonjakan" — supersesi sadar
     // sebagian atas kunci PR #40: kata "Burst" tidak pernah masuk
     // daftar pertahankan b1670, dan "Lonjakan" menyelaraskan dengan
     // preset "Pelindung Lonjakan" di drawer yang sama.
-    expect(batas).toContain('Permintaan / Detik (Lonjakan RPS)');
+    expect(batas).toContain("t('anggaran.permintaanPerDetikLabel')"); expect(kamusId['anggaran.permintaanPerDetikLabel']).toBe('Permintaan / Detik (Lonjakan RPS)');
     expect(batas).not.toContain('Burst RPS');
-    expect(batas).toContain('Gateway Global');
+    expect(batas).toContain("t('anggaran.gatewayGlobal')"); expect(kamusId['anggaran.gatewayGlobal']).toBe('Gateway Global');
     expect(batas).not.toContain('Req / Menit');
     expect(batas).not.toContain('Req / Detik');
     expect(batas).not.toContain('Global Gateway');
-    expect(baca('components/budgets/CreateBudgetDrawer.tsx')).toContain('Gateway Global');
+    expect(baca('components/budgets/CreateBudgetDrawer.tsx')).toContain("t('anggaran.gatewayGlobal')");
     expect(baca('components/budgets/CreateBudgetDrawer.tsx')).not.toContain('Global Gateway');
     // Ronde 1 PR #40: kartu penampil selaras dengan formulir ("Req" hilang).
     const kartuBatas = baca('components/budgets/RateLimitCard.tsx');
-    expect(kartuBatas).toContain('Permintaan / Mnt');
+    expect(kartuBatas).toContain("t('anggaran.permintaanPerMenitSingkat')"); expect(kamusId['anggaran.permintaanPerMenitSingkat']).toBe('Permintaan / Mnt');
     expect(kartuBatas).not.toContain('Req / Mnt');
     const util = baca('components/budgets/utils.ts');
-    expect(util).toContain('Gateway Global');
+    expect(util).toContain("t('anggaran.gatewayGlobal')");
     expect(util).not.toContain('Global Gateway');
   });
 
   it('Client: badge inference tampil sebagai Inferensi (data scopes tidak diubah)', () => {
     const src = baca('pages/Client.tsx');
-    expect(src).toContain("s === 'inference' ? 'Inferensi'");
+    expect(src).toContain("s === 'inference' ? t('client.inferensi')"); expect(kamusId['client.inferensi']).toBe('Inferensi');
     // Nilai data mentah tetap 'inference' saat membuat kunci.
     expect(src).toContain("['inference', 'models:read']");
   });
 
   it('DomainTab: Jenis Record; Budgets: jendela geser Redis', () => {
     const domain = baca('components/settings/DomainTab.tsx');
-    expect(domain).toContain('Jenis Record');
+    expect(domain).toContain("t('pengaturan.jenisRecord')"); expect(kamusId['pengaturan.jenisRecord']).toBe('Jenis Record');
     expect(domain).not.toContain('Tipe Record');
     const anggaran = baca('pages/Budgets.tsx');
-    expect(anggaran).toContain('terdistribusi melalui jendela geser Redis');
+    expect(anggaran).toContain("t('anggaran.batasKosongDeskripsi')"); expect(kamusId['anggaran.batasKosongDeskripsi']).toContain('terdistribusi melalui jendela geser Redis');
     expect(anggaran).not.toContain('sliding-window');
   });
 

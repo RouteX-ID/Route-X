@@ -10,6 +10,8 @@ import type { BudgetFormData, CreateBudgetDrawerProps } from './types';
 import { useToast } from '../../context/ToastContext';
 import { usePenjagaPerubahan } from '../../lib/usePenjagaPerubahan';
 import { useDaftarkanPemeriksaKotor } from '../../lib/useDaftarkanPemeriksaKotor';
+import { useBahasa } from '../../lib/bahasa/BahasaProvider';
+import type { KunciBahasa } from '../../lib/bahasa/kamus-id';
 
 const INITIAL_FORM_STATE: BudgetFormData = {
   name: '',
@@ -32,6 +34,7 @@ export const CreateBudgetDrawer: React.FC<CreateBudgetDrawerProps> = ({
   modelsGagal = false,
 }) => {
   const { toast, confirmModal } = useToast();
+  const { t } = useBahasa();
   const [formData, setFormData] = useState<BudgetFormData>(INITIAL_FORM_STATE);
   // B-1053 (Putaran #19 K-12): potret awal form saat drawer dibuka
   // (INITIAL + initialValues induk) — pembanding keadaan kotor
@@ -43,10 +46,13 @@ export const CreateBudgetDrawer: React.FC<CreateBudgetDrawerProps> = ({
   // B-1042 (Putaran #19): nama anggaran — field wajib pertama form —
   // kini divalidasi di klien dan galatnya tampil inline terasosiasi
   // (pola GalatField B-812, sejajar galat batas/ambang/target B-948).
-  const [galatNama, setGalatNama] = useState<string | null>(null);
-  const [galatBatas, setGalatBatas] = useState<string | null>(null);
-  const [galatAmbang, setGalatAmbang] = useState<string | null>(null);
-  const [galatTarget, setGalatTarget] = useState<string | null>(null);
+  // Galat validasi disimpan sebagai kunci kamus dan diterjemahkan
+  // saat render agar ikut saklar bahasa (Blacksmith ronde 2 PR #170
+  // temuan 2).
+  const [galatNama, setGalatNama] = useState<KunciBahasa | null>(null);
+  const [galatBatas, setGalatBatas] = useState<KunciBahasa | null>(null);
+  const [galatAmbang, setGalatAmbang] = useState<KunciBahasa | null>(null);
+  const [galatTarget, setGalatTarget] = useState<KunciBahasa | null>(null);
   // FE-25 + FE-21: kolom angka tak sah yang sedang tampil — ambang
   // kini lewat InputBilangan yang memegang teks mentah lokal (kolom
   // boleh dikosongkan saat mengetik; dulu parseInt NaN langsung
@@ -101,8 +107,8 @@ export const CreateBudgetDrawer: React.FC<CreateBudgetDrawerProps> = ({
   // cabang kosong bila daftar memang belum pernah termuat.
   const sumberBasi: string[] = [];
   const sumberKosong: string[] = [];
-  if (apiKeysGagal) (apiKeys.length > 0 ? sumberBasi : sumberKosong).push('kunci API');
-  if (modelsGagal) (models.length > 0 ? sumberBasi : sumberKosong).push('model');
+  if (apiKeysGagal) (apiKeys.length > 0 ? sumberBasi : sumberKosong).push(t('anggaran.sumberKunciApi'));
+  if (modelsGagal) (models.length > 0 ? sumberBasi : sumberKosong).push(t('anggaran.sumberModel'));
 
   // Gerbang PER CAKUPAN: hanya cakupan yang targetnya berasal
   // dari sumber yang gagal yang terkunci; global tidak
@@ -126,14 +132,14 @@ export const CreateBudgetDrawer: React.FC<CreateBudgetDrawerProps> = ({
     setGalatAmbang(null);
     setGalatTarget(null);
     if (!formData.name.trim()) {
-      setGalatNama('Nama anggaran wajib diisi.');
+      setGalatNama('anggaran.namaWajib');
       return;
     }
     // FE-25: tahan submit selama kolom angka tak sah (pola FE-21).
     if (kolomTakSah.size > 0) {
       toast.error(
-        'Masih ada kolom angka yang tidak sah — perbaiki isian yang ditandai galat sebelum menyimpan.',
-        'Data Anggaran Tidak Lengkap'
+        t('anggaran.kolomAngkaTakSah'),
+        t('anggaran.dataTidakLengkap')
       );
       return;
     }
@@ -141,10 +147,10 @@ export const CreateBudgetDrawer: React.FC<CreateBudgetDrawerProps> = ({
     try {
       const galat = await onSubmit(formData);
       if (galat) {
-        if (galat.field === 'nama') setGalatNama(galat.pesan);
-        else if (galat.field === 'batas') setGalatBatas(galat.pesan);
-        else if (galat.field === 'ambang') setGalatAmbang(galat.pesan);
-        else setGalatTarget(galat.pesan);
+        if (galat.field === 'nama') setGalatNama(galat.kunci);
+        else if (galat.field === 'batas') setGalatBatas(galat.kunci);
+        else if (galat.field === 'ambang') setGalatAmbang(galat.kunci);
+        else setGalatTarget(galat.kunci);
       }
     } finally {
       setMengirim(false);
@@ -167,14 +173,14 @@ export const CreateBudgetDrawer: React.FC<CreateBudgetDrawerProps> = ({
     <Drawer
       isOpen={isOpen}
       onClose={handleClose}
-      title="Alokasi Anggaran Moneter Baru"
+      title={t('anggaran.drawerJudul')}
       footer={
         <>
           <Button variant="ghost" onClick={handleClose} className="min-h-[44px] sm:min-h-[38px]">
-            Batal
+            {t('umum.batal')}
           </Button>
           <Button variant="primary" type="submit" form="create-budget-form" disabled={simpanTerkunci || mengirim} isLoading={mengirim} className="min-h-[44px] sm:min-h-[38px]">
-            Simpan Anggaran
+            {t('anggaran.simpanAnggaran')}
           </Button>
         </>
       }
@@ -188,14 +194,14 @@ export const CreateBudgetDrawer: React.FC<CreateBudgetDrawerProps> = ({
         <div className="p-3 sm:p-5 rounded-xl bg-accent/5 border border-accent/20 space-y-2">
           <span className="text-[11px] font-semibold text-accent-text flex items-center gap-1.5">
             <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Preset 1-Klik Anggaran Moneter</span>
+            <span>{t('anggaran.presetJudul')}</span>
           </span>
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
               onClick={() =>
                 terapkanPreset({
-                  name: 'Batas $10/Bulan',
+                  name: t('anggaran.preset10Nama'),
                   max_spend_usd: '10.00',
                   alert_threshold: 80,
                   period: 'monthly',
@@ -203,14 +209,14 @@ export const CreateBudgetDrawer: React.FC<CreateBudgetDrawerProps> = ({
               }
               className="min-h-[44px] px-2 py-2 rounded-lg bg-bg-surface-2 border border-border hover:border-emerald-500/50 hover:bg-emerald-500/10 text-center transition-all cursor-pointer group"
             >
-              <span className="block text-xs font-bold text-text-primary group-hover:text-emerald-300">$10/bln</span>
-              <span className="block text-[11px] text-text-muted mt-0.5">Dev Hemat</span>
+              <span className="block text-xs font-bold text-text-primary group-hover:text-emerald-300">{t('anggaran.preset10Label')}</span>
+              <span className="block text-[11px] text-text-muted mt-0.5">{t('anggaran.devHemat')}</span>
             </button>
             <button
               type="button"
               onClick={() =>
                 terapkanPreset({
-                  name: 'Batas $50/Bulan',
+                  name: t('anggaran.preset50Nama'),
                   max_spend_usd: '50.00',
                   alert_threshold: 85,
                   period: 'monthly',
@@ -218,14 +224,14 @@ export const CreateBudgetDrawer: React.FC<CreateBudgetDrawerProps> = ({
               }
               className="min-h-[44px] px-2 py-2 rounded-lg bg-bg-surface-2 border border-border hover:border-sky-500/50 hover:bg-sky-500/10 text-center transition-all cursor-pointer group"
             >
-              <span className="block text-xs font-bold text-text-primary group-hover:text-sky-300">$50/bln</span>
-              <span className="block text-[11px] text-text-muted mt-0.5">Tim Standar</span>
+              <span className="block text-xs font-bold text-text-primary group-hover:text-sky-300">{t('anggaran.preset50Label')}</span>
+              <span className="block text-[11px] text-text-muted mt-0.5">{t('anggaran.timStandar')}</span>
             </button>
             <button
               type="button"
               onClick={() =>
                 terapkanPreset({
-                  name: 'Batas $100/Bulan',
+                  name: t('anggaran.preset100Nama'),
                   max_spend_usd: '100.00',
                   alert_threshold: 90,
                   period: 'monthly',
@@ -233,14 +239,14 @@ export const CreateBudgetDrawer: React.FC<CreateBudgetDrawerProps> = ({
               }
               className="min-h-[44px] px-2 py-2 rounded-lg bg-bg-surface-2 border border-border hover:border-status-info/50 hover:bg-status-info/10 text-center transition-all cursor-pointer group"
             >
-              <span className="block text-xs font-bold text-text-primary group-hover:text-status-info">$100/bln</span>
-              <span className="block text-[11px] text-text-muted mt-0.5">Power Dev</span>
+              <span className="block text-xs font-bold text-text-primary group-hover:text-status-info">{t('anggaran.preset100Label')}</span>
+              <span className="block text-[11px] text-text-muted mt-0.5">{t('anggaran.powerDev')}</span>
             </button>
             <button
               type="button"
               onClick={() =>
                 terapkanPreset({
-                  name: 'Batas Harian $5',
+                  name: t('anggaran.presetHarianNama'),
                   max_spend_usd: '5.00',
                   alert_threshold: 80,
                   period: 'daily',
@@ -248,8 +254,8 @@ export const CreateBudgetDrawer: React.FC<CreateBudgetDrawerProps> = ({
               }
               className="min-h-[44px] px-2 py-2 rounded-lg bg-bg-surface-2 border border-border hover:border-amber-500/50 hover:bg-amber-500/10 text-center transition-all cursor-pointer group"
             >
-              <span className="block text-xs font-bold text-text-primary group-hover:text-amber-300">$5/hari</span>
-              <span className="block text-[11px] text-text-muted mt-0.5">Uji Harian</span>
+              <span className="block text-xs font-bold text-text-primary group-hover:text-amber-300">{t('anggaran.presetHarianLabel')}</span>
+              <span className="block text-[11px] text-text-muted mt-0.5">{t('anggaran.ujiHarian')}</span>
             </button>
           </div>
         </div>
@@ -257,13 +263,13 @@ export const CreateBudgetDrawer: React.FC<CreateBudgetDrawerProps> = ({
         {/* Input Nama Anggaran */}
         <div>
           <label htmlFor="budget-nama" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">
-            Nama Anggaran *
+            {t('anggaran.namaAnggaranLabel')}
           </label>
           <input
             id="budget-nama"
             type="text"
             required
-            placeholder="Anggaran Bulanan Tim Internal"
+            placeholder={t('anggaran.namaAnggaranPlaceholder')}
             value={formData.name}
             onChange={(e) => {
               setFormData({ ...formData, name: e.target.value });
@@ -275,7 +281,7 @@ export const CreateBudgetDrawer: React.FC<CreateBudgetDrawerProps> = ({
           />
           {galatNama && (
             <GalatField id="budget-nama-galat" className="text-[11px] text-status-error mt-1">
-              {galatNama}
+              {t(galatNama)}
             </GalatField>
           )}
         </div>
@@ -283,23 +289,23 @@ export const CreateBudgetDrawer: React.FC<CreateBudgetDrawerProps> = ({
         {/* Cakupan & Periode */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <Select
-            label="Cakupan"
+            label={t('anggaran.cakupanLabel')}
             value={formData.scope}
             onChange={(val) => setFormData({ ...formData, scope: val, scope_id: '' })}
             options={[
-              { value: 'global', label: 'Gateway Global', description: 'Berlaku untuk total pemakaian seluruh gateway' },
-              { value: 'api_key', label: 'Per Kunci API', description: 'Membatasi pengeluaran kunci API tertentu' },
-              { value: 'model', label: 'Per Model', description: 'Membatasi pengeluaran kuota model tertentu' },
+              { value: 'global', label: t('anggaran.gatewayGlobal'), description: t('anggaran.cakupanGlobalDeskripsi') },
+              { value: 'api_key', label: t('anggaran.perKunciApi'), description: t('anggaran.cakupanKunciDeskripsi') },
+              { value: 'model', label: t('anggaran.perModel'), description: t('anggaran.cakupanModelDeskripsi') },
             ]}
           />
           <Select
-            label="Periode Setel Ulang"
+            label={t('anggaran.periodeSetelUlangLabel')}
             value={formData.period}
             onChange={(val) => setFormData({ ...formData, period: val })}
             options={[
-              { value: 'daily', label: 'Harian', description: 'Setel ulang pagu setiap 24 jam' },
-              { value: 'weekly', label: 'Mingguan', description: 'Setel ulang pagu setiap awal pekan' },
-              { value: 'monthly', label: 'Bulanan', description: 'Setel ulang pagu setiap tanggal 1 bulan' },
+              { value: 'daily', label: t('anggaran.periodeHarian'), description: t('anggaran.periodeHarianDeskripsi') },
+              { value: 'weekly', label: t('anggaran.periodeMingguan'), description: t('anggaran.periodeMingguanDeskripsi') },
+              { value: 'monthly', label: t('anggaran.periodeBulanan'), description: t('anggaran.periodeBulananDeskripsi') },
             ]}
           />
         </div>
@@ -310,13 +316,13 @@ export const CreateBudgetDrawer: React.FC<CreateBudgetDrawerProps> = ({
             {apiKeys.length > 0 ? (
               <Select
                 id="budget-target-kunci-pilih"
-                label="Target Kunci API"
+                label={t('anggaran.targetKunciLabel')}
                 required
-                error={galatTarget ?? undefined}
+                error={galatTarget ? t(galatTarget) : undefined}
                 value={formData.scope_id}
                 onChange={(val) => setFormData({ ...formData, scope_id: val })}
                 options={[
-                  { value: '', label: '-- Pilih Kunci API --' },
+                  { value: '', label: t('anggaran.pilihKunciApi') },
                   ...apiKeys.map((k) => ({
                     value: k.id,
                     label: `${k.name} (${k.masked_key || k.id.slice(0, 8)})`,
@@ -326,13 +332,13 @@ export const CreateBudgetDrawer: React.FC<CreateBudgetDrawerProps> = ({
             ) : (
               <>
               <label htmlFor="budget-target-kunci" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">
-                Target Kunci API *
+                {t('anggaran.targetKunciWajibLabel')}
               </label>
               <input
                 id="budget-target-kunci"
                 type="text"
                 required
-                placeholder="Masukkan UUID Kunci API…"
+                placeholder={t('anggaran.uuidKunciPlaceholder')}
                 value={formData.scope_id}
                 onChange={(e) => setFormData({ ...formData, scope_id: e.target.value })}
                 aria-invalid={galatTarget ? true : undefined}
@@ -341,7 +347,7 @@ export const CreateBudgetDrawer: React.FC<CreateBudgetDrawerProps> = ({
               />
               {galatTarget && (
                 <GalatField id="budget-target-galat" className="text-[11px] text-status-error mt-1">
-                  {galatTarget}
+                  {t(galatTarget)}
                 </GalatField>
               )}
               </>
@@ -355,13 +361,13 @@ export const CreateBudgetDrawer: React.FC<CreateBudgetDrawerProps> = ({
             {models.length > 0 ? (
               <Select
                 id="budget-target-model-pilih"
-                label="Target Model"
+                label={t('anggaran.targetModelLabel')}
                 required
-                error={galatTarget ?? undefined}
+                error={galatTarget ? t(galatTarget) : undefined}
                 value={formData.scope_id}
                 onChange={(val) => setFormData({ ...formData, scope_id: val })}
                 options={[
-                  { value: '', label: '-- Pilih Model --' },
+                  { value: '', label: t('anggaran.pilihModel') },
                   ...models.map((m) => ({
                     // Nilainya UUID model (m.id), BUKAN nama (m.model_id): jalur
                     // request mencocokkan anggaran cakupan model terhadap UUID,
@@ -374,13 +380,13 @@ export const CreateBudgetDrawer: React.FC<CreateBudgetDrawerProps> = ({
             ) : (
               <>
               <label htmlFor="budget-target-model" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">
-                Target Model *
+                {t('anggaran.targetModelWajibLabel')}
               </label>
               <input
                 id="budget-target-model"
                 type="text"
                 required
-                placeholder="Masukkan Slug Model (contoh: gpt-4o)…"
+                placeholder={t('anggaran.slugModelPlaceholder')}
                 value={formData.scope_id}
                 onChange={(e) => setFormData({ ...formData, scope_id: e.target.value })}
                 aria-invalid={galatTarget ? true : undefined}
@@ -389,7 +395,7 @@ export const CreateBudgetDrawer: React.FC<CreateBudgetDrawerProps> = ({
               />
               {galatTarget && (
                 <GalatField id="budget-target-galat" className="text-[11px] text-status-error mt-1">
-                  {galatTarget}
+                  {t(galatTarget)}
                 </GalatField>
               )}
               </>
@@ -402,7 +408,7 @@ export const CreateBudgetDrawer: React.FC<CreateBudgetDrawerProps> = ({
           <div>
             <label htmlFor="budget-batas-usd" className="text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5 flex items-center gap-1">
               <DollarSign className="w-3.5 h-3.5 shrink-0 text-accent-text" aria-hidden="true" />
-              <span>Batas Maksimal (USD) *</span>
+              <span>{t('anggaran.batasMaksimalLabel')}</span>
             </label>
             {/* B-1846: batas USD memakai type="text" +
                 inputMode="decimal" (pola B-1843/PR #75) — InputBilangan
@@ -424,14 +430,14 @@ export const CreateBudgetDrawer: React.FC<CreateBudgetDrawerProps> = ({
             />
             {galatBatas && (
               <GalatField id="budget-batas-galat" className="text-[11px] text-status-error mt-1">
-                {galatBatas}
+                {t(galatBatas)}
               </GalatField>
             )}
           </div>
           <div>
             <label htmlFor="budget-ambang" className="text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5 flex items-center gap-1">
               <ShieldAlert className="w-3.5 h-3.5 shrink-0 text-amber-400" aria-hidden="true" />
-              <span>Ambang Peringatan (%) *</span>
+              <span>{t('anggaran.ambangPeringatanLabel')}</span>
             </label>
             {/* FE-25: InputBilangan memegang teks mentah — kolom boleh
                 dikosongkan saat mengetik dan nilai hanya diteruskan
@@ -461,7 +467,7 @@ export const CreateBudgetDrawer: React.FC<CreateBudgetDrawerProps> = ({
             />
             {galatAmbang && (
               <GalatField id="budget-ambang-galat" className="text-[11px] text-status-error mt-1">
-                {galatAmbang}
+                {t(galatAmbang)}
               </GalatField>
             )}
           </div>
@@ -470,12 +476,12 @@ export const CreateBudgetDrawer: React.FC<CreateBudgetDrawerProps> = ({
         {/* Tindakan Pelanggaran */}
         <div>
           <Select
-            label="Tindakan Pelanggaran"
+            label={t('anggaran.tindakanPelanggaranLabel')}
             value={formData.action}
             onChange={(val) => setFormData({ ...formData, action: val })}
             options={[
-              { value: 'block', label: 'Blokir Permintaan (HTTP 429)', description: 'Tolak permintaan baru jika batas tercapai' },
-              { value: 'warn', label: 'Peringatan Saja (Catat Log)', description: 'Izinkan inferensi tapi tandai pelanggaran di log audit' },
+              { value: 'block', label: t('anggaran.blokirPermintaanLabel'), description: t('anggaran.blokirDeskripsi') },
+              { value: 'warn', label: t('anggaran.peringatanSajaLabel'), description: t('anggaran.peringatanDeskripsi') },
             ]}
           />
         </div>

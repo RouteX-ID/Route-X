@@ -2,6 +2,7 @@ import React from 'react';
 import { CheckCircle2, Terminal, Search, Filter } from 'lucide-react';
 import { Select } from '../common/Select';
 import { labelKategoriCli } from './types';
+import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 
 export interface CLIFilterToolbarProps {
   mainTab: 'installed' | 'all';
@@ -33,6 +34,7 @@ export const CLIFilterToolbar: React.FC<CLIFilterToolbarProps> = ({
   categories,
   statusCounts,
 }) => {
+  const { t } = useBahasa();
   return (
     <div className="flex flex-col sm:flex-row flex-wrap gap-3 items-center justify-between bg-bg-surface-1/40 p-3 sm:p-5 rounded-card border border-border/60">
       {/* R-03 (Polesan #3): flex-wrap pada wadah — pada desktop
@@ -68,7 +70,7 @@ export const CLIFilterToolbar: React.FC<CLIFilterToolbarProps> = ({
             }`}
           >
             <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-            CLI Terpasang
+            {t('cli.cliTerpasang')}
             {/* B-851: lencana pada tab aktif berteks putih — teks hitam di
                 atas aksen efektif #005AB3 hanya berkontras 3,11:1. Berlaku
                 juga untuk lencana tab "Katalog Lengkap" di bawah. */}
@@ -100,7 +102,7 @@ export const CLIFilterToolbar: React.FC<CLIFilterToolbarProps> = ({
             }`}
           >
             <Terminal className="w-3.5 h-3.5 shrink-0" />
-            Katalog Lengkap
+            {t('cli.katalogLengkap')}
             <span
               className={`px-1.5 py-0.5 rounded-full text-[11px] ${
                 mainTab === 'all'
@@ -117,9 +119,9 @@ export const CLIFilterToolbar: React.FC<CLIFilterToolbarProps> = ({
       {statusCounts && (
         <p className="text-[11px] text-text-muted w-full sm:w-auto text-center sm:text-left order-first sm:order-none">
           <span className="text-emerald-400 font-semibold">{statusCounts.terkonfigurasi}</span>{' '}
-          terarah ke Route-X ·{' '}
+          {t('cli.terarahKeRoutex')} ·{' '}
           <span className="text-amber-300 font-semibold">{statusCounts.belumDikonfigurasi}</span>{' '}
-          terpasang belum dikonfigurasi
+          {t('cli.terpasangBelumDikonfigurasi')}
         </p>
       )}
 
@@ -129,8 +131,8 @@ export const CLIFilterToolbar: React.FC<CLIFilterToolbarProps> = ({
           <Search className="w-4 h-4 absolute left-3 top-2.5 text-text-muted" />
           <input
             type="text"
-            aria-label="Cari alat CLI"
-            placeholder="Cari CLI…"
+            aria-label={t('cli.cariAlatCli')}
+            placeholder={t('cli.cariCliPlaceholder')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="input-ringkas min-h-[34px] w-full bg-bg-surface-2 border border-border rounded-md pl-9 pr-3 py-1.5 text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
@@ -154,7 +156,7 @@ export const CLIFilterToolbar: React.FC<CLIFilterToolbarProps> = ({
               value={selectedCategory}
               onChange={(val) => setSelectedCategory(val)}
               options={[
-                { value: 'all', label: 'Semua Kategori' },
+                { value: 'all', label: t('cli.semuaKategori') },
                 ...categories
                   .filter((c) => c !== 'all')
                   .map((cat) => ({
@@ -162,7 +164,7 @@ export const CLIFilterToolbar: React.FC<CLIFilterToolbarProps> = ({
                     label: labelKategoriCli(cat),
                   })),
               ]}
-              aria-label="Filter kategori alat CLI"
+              aria-label={t('cli.filterKategoriAlatCli')}
             />
           </div>
         </div>

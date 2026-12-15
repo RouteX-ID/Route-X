@@ -148,7 +148,9 @@ describe('B-1656: internal Select selaras Standar', () => {
 describe('B-1664 (sebagian): label Segarkan DomainTab tampil di semua lebar', () => {
   it('span Segarkan tidak lagi disembunyikan di ponsel', () => {
     const s = baca('components/settings/DomainTab.tsx');
-    expect(s).not.toContain('<span className="hidden sm:inline">Segarkan</span>');
-    expect(s).toContain('<span>Segarkan</span>');
+    expect(s).not.toContain('<span className="hidden sm:inline">');
+    // PR-I5: label kini kunci kamus; nilai id identik literal lama.
+    expect(s).toContain("<span>{t('umum.segarkan')}</span>");
+    expect(kamusId['umum.segarkan']).toBe('Segarkan');
   });
 });

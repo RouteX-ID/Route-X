@@ -7,6 +7,7 @@ import { Coins, RotateCcw, Power, Trash2, CalendarClock } from 'lucide-react';
 import { formatUSD, percentageOfDecimal, persenMentahMencapai } from '../../utils/money';
 import { labelAksiAnggaran } from '../../lib/labelStatus';
 import type { BudgetCardProps } from './types';
+import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 
 export const BudgetCard: React.FC<BudgetCardProps> = ({
   budget,
@@ -20,6 +21,7 @@ export const BudgetCard: React.FC<BudgetCardProps> = ({
   isDeleting = false,
   isResetting = false,
 }) => {
+  const { t } = useBahasa();
   const pct = percentageOfDecimal(budget.spent_usd || '0', budget.max_spend_usd || '0');
   const threshold = budget.alert_threshold ?? budget.alert_threshold_pct ?? 80;
   // PR-8 (Blacksmith P2): warna/lencana dinilai dari nilai MENTAH
@@ -52,17 +54,17 @@ export const BudgetCard: React.FC<BudgetCardProps> = ({
   const getResetLabel = (period: string) => {
     switch (period?.toLowerCase()) {
       case 'daily':
-        return 'Setel Ulang Harian';
+        return t('anggaran.setelUlangHarian');
       case 'weekly':
-        return 'Setel Ulang Mingguan';
+        return t('anggaran.setelUlangMingguan');
       // FE-24: period 'total' (PeriodTotal backend) tidak pernah
       // direset worker — label "Setel Ulang Bulanan" dari cabang
       // default adalah kebohongan label.
       case 'total':
-        return 'Tanpa Setel Ulang Otomatis';
+        return t('anggaran.tanpaSetelUlangOtomatis');
       case 'monthly':
       default:
-        return 'Setel Ulang Bulanan';
+        return t('anggaran.setelUlangBulanan');
     }
   };
 
@@ -73,15 +75,15 @@ export const BudgetCard: React.FC<BudgetCardProps> = ({
   const getPeriodLabel = (period: string) => {
     switch (period?.toLowerCase()) {
       case 'daily':
-        return 'Harian';
+        return t('anggaran.periodeHarian');
       case 'weekly':
-        return 'Mingguan';
+        return t('anggaran.periodeMingguan');
       // FE-24: 'total' = pagu seumur anggaran, bukan bulanan.
       case 'total':
-        return 'Total';
+        return t('anggaran.periodeTotal');
       case 'monthly':
       default:
-        return 'Bulanan';
+        return t('anggaran.periodeBulanan');
     }
   };
 
@@ -116,8 +118,8 @@ export const BudgetCard: React.FC<BudgetCardProps> = ({
             // lencana "Tanpa Setel Ulang Otomatis".
             title={
               budget.period?.toLowerCase() === 'total'
-                ? 'Tanpa siklus setel ulang otomatis'
-                : `Frekuensi siklus setel ulang: ${getPeriodLabel(budget.period)}`
+                ? t('anggaran.tanpaSiklusSetelUlang')
+                : t('anggaran.frekuensiSiklus', { periode: getPeriodLabel(budget.period) })
             }
           >
             <CalendarClock className="w-3 h-3 text-accent-text" aria-hidden="true" />
@@ -131,7 +133,7 @@ export const BudgetCard: React.FC<BudgetCardProps> = ({
         {/* Progress Bar Kuota Visual dengan Gradien Dinamis */}
         <div className="mt-4">
           <div className="flex justify-between text-xs mb-1.5">
-            <span className="text-text-muted">Terpakai</span>
+            <span className="text-text-muted">{t('anggaran.terpakai')}</span>
             <span className="font-mono text-text-primary font-semibold">
               {formatUSD(budget.spent_usd, 4)} / {formatUSD(budget.max_spend_usd, 2)}
             </span>
@@ -140,7 +142,7 @@ export const BudgetCard: React.FC<BudgetCardProps> = ({
               tersedia sebagai teks di atas batang ini. */}
           <div
             role="progressbar"
-            aria-label={`Pemakaian anggaran ${budget.name}`}
+            aria-label={t('anggaran.pemakaianAria', { nama: budget.name })}
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={Math.round(Math.min(pct, 100))}
@@ -155,12 +157,12 @@ export const BudgetCard: React.FC<BudgetCardProps> = ({
 
         <div className="mt-3 flex items-center justify-between text-xs text-text-muted font-mono pt-2 border-t border-border/40">
           <div className="flex items-center gap-1.5">
-            <span>Ambang:</span>
+            <span>{t('anggaran.ambangLabel')}</span>
             <span className="text-text-primary font-medium">{threshold}%</span>
           </div>
           <span className="text-border">•</span>
           <div className="flex items-center gap-1.5">
-            <span>Aksi:</span>
+            <span>{t('anggaran.aksiLabel')}</span>
             <span className="text-text-primary font-semibold uppercase">{labelAksiAnggaran(budget.action || budget.action_on_exceed || 'block')}</span>
           </div>
         </div>
@@ -176,11 +178,11 @@ export const BudgetCard: React.FC<BudgetCardProps> = ({
               ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20 hover:bg-emerald-500/20'
               : 'bg-bg-surface-2 text-text-muted border-border hover:text-white'
           }`}
-          title={budget.enabled ? 'Klik untuk menonaktifkan anggaran' : 'Klik untuk mengaktifkan anggaran'}
-          aria-label={budget.enabled ? 'Nonaktifkan anggaran' : 'Aktifkan anggaran'}
+          title={budget.enabled ? t('anggaran.klikNonaktifkan') : t('anggaran.klikAktifkan')}
+          aria-label={budget.enabled ? t('anggaran.nonaktifkanAria') : t('anggaran.aktifkanAria')}
         >
           <Power className="w-3 h-3" aria-hidden="true" />
-          <span>{budget.enabled ? 'Aktif' : 'Nonaktif'}</span>
+          <span>{budget.enabled ? t('umum.statusAktif') : t('umum.statusNonaktif')}</span>
         </button>
         <div className="flex items-center gap-2">
           <Button
@@ -192,16 +194,16 @@ export const BudgetCard: React.FC<BudgetCardProps> = ({
             icon={<RotateCcw className="w-3 h-3 text-text-muted" aria-hidden="true" />}
             className="text-xs text-text-secondary hover:text-white"
           >
-            Setel Ulang Periode
+            {t('anggaran.setelUlangPeriode')}
           </Button>
-          <Tooltip content="Hapus Anggaran" position="top">
+          <Tooltip content={t('anggaran.hapusAnggaran')} position="top">
             <button
               type="button"
               onClick={() => void onDelete(budget.id)}
               disabled={aksiTerkunci || isDeleting}
               aria-busy={isDeleting}
               className="min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] flex items-center justify-center rounded-md text-text-muted hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-              aria-label="Hapus anggaran"
+              aria-label={t('anggaran.hapusAnggaranAria')}
             >
               <Trash2 className="w-4 h-4" aria-hidden="true" />
             </button>

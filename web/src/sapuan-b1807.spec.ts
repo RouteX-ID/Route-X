@@ -95,7 +95,9 @@ describe('Sapuan B-1807–B-1820', () => {
 
   it('B-1820: label DomainTab memakai "URL Dasar Endpoint:"', () => {
     // Ronde 1 Neon PR #70: selaras label SettingsTab:253.
-    expect(domainTab).toContain('URL Dasar Endpoint:');
+    // PR-I5: label kini kunci kamus; nilai id identik literal lama.
+    expect(domainTab).toContain("t('pengaturan.urlDasarEndpoint')");
+    expect(kamusId['pengaturan.urlDasarEndpoint']).toBe('URL Dasar Endpoint:');
     expect(domainTab).not.toContain('Base URL Endpoint:');
     expect(domainTab).not.toContain('Endpoint URL Dasar:');
   });

@@ -1,5 +1,6 @@
 import type { APIKey, Model } from '../../types';
 import type { ScopeDisplayInfo } from './types';
+import { t } from '../../lib/bahasa/inti';
 
 /**
  * Memformat dan menentukan representasi visual dari cakupan (scope) budget atau rate limit.
@@ -11,7 +12,7 @@ export function getScopeDisplay(
   models: Model[] = []
 ): ScopeDisplayInfo {
   if (!scopeId || scope === 'global' || scopeId === 'global') {
-    return { label: 'Gateway Global', isRaw: false };
+    return { label: t('anggaran.gatewayGlobal'), isRaw: false };
   }
   if (scope === 'api_key') {
     const key = apiKeys.find((k) => k.id === scopeId);
@@ -24,7 +25,7 @@ export function getScopeDisplay(
     return { label: m ? (m.display_name || m.model_id) : scopeId, isRaw: false };
   }
   if (scope === 'ip') {
-    return { label: `IP: ${scopeId}`, isRaw: false };
+    return { label: t('anggaran.labelIp', { alamat: scopeId }), isRaw: false };
   }
   return { label: scopeId, isRaw: true };
 }
@@ -41,13 +42,13 @@ export function getScopeDisplay(
 export function getScopeTypeLabel(scope: string): string {
   switch (scope.toLowerCase()) {
     case 'api_key':
-      return 'Per Kunci API';
+      return t('anggaran.perKunciApi');
     case 'ip':
-      return 'Per Alamat IP Klien';
+      return t('anggaran.perAlamatIp');
     case 'model':
-      return 'Per Model';
+      return t('anggaran.perModel');
     case 'global':
-      return 'Gateway Global';
+      return t('anggaran.gatewayGlobal');
     default:
       return scope;
   }

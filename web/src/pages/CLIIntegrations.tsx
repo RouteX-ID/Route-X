@@ -20,6 +20,10 @@ import { statusKonfigurasiTool, verifikasiHasilApply } from '../components/cli/s
 import { useDaftarkanPemeriksaKotor } from '../lib/useDaftarkanPemeriksaKotor';
 import { CLIToolCard } from '../components/cli/CLIToolCard';
 import { CLIExportModal } from '../components/cli/CLIExportModal';
+import { useBahasa } from '../lib/bahasa/BahasaProvider';
+import type { KunciBahasa } from '../lib/bahasa/kamus-id';
+import type { NilaiInterpolasi } from '../lib/bahasa/inti';
+import { getErrorMessage } from '../utils/error';
 
 const CATEGORIES = [
   'all',
@@ -34,20 +38,24 @@ const CATEGORIES = [
 
 export const CLIIntegrations: React.FC = () => {
   const { toast } = useToast();
+  const { t, tJamak, bahasa } = useBahasa();
   const [data, setData] = useState<CLIDetectedResponse | null>(null);
   const [models, setModels] = useState<Model[]>([]);
   const [rules, setRules] = useState<RoutingRule[]>([]);
   const [registeredKeys, setRegisteredKeys] = useState<APIKey[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  // Galat muat disimpan sebagai kunci (pesan frontend) atau galat
+  // aslinya (dirender getErrorMessage saat tampil: kunci frontend
+  // ikut saklar bahasa, pesan backend tetap apa adanya).
+  const [loadError, setLoadError] = useState<{ kunci: KunciBahasa } | { galat: unknown } | null>(null);
   // Sumber data pilihan (model/aturan/kunci) yang terpotong saat dimuat
   // (sisa V-FF-28): pilihan konfigurasi yang tidak terbaca utuh wajib
   // menampilkan peringatan, bukan tampil seolah lengkap.
-  const [sumberTerpotong, setSumberTerpotong] = useState<string[]>([]);
+  const [sumberTerpotong, setSumberTerpotong] = useState<KunciBahasa[]>([]);
   // Daftar pendamping yang GAGAL dimuat (B-225) — terpisah dari
   // penanda terpotong: gagal ≠ terpotong ≠ kosong betulan.
-  const [sumberGagal, setSumberGagal] = useState<string[]>([]);
+  const [sumberGagal, setSumberGagal] = useState<KunciBahasa[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [mainTab, setMainTab] = useState<'installed' | 'all'>('installed');
@@ -136,10 +144,10 @@ export const CLIIntegrations: React.FC = () => {
   // B-1047 (Putaran #19 K-06): ref sinkron kembaran applyingTool —
   // lapis 1 handleApply, sejajar guard B-1027 pada handleTestConnection
   // di berkas yang sama (state saja tak menahan klik sebelum render).
-  const [applySuccess, setApplySuccess] = useState<Record<string, string>>({});
+  const [applySuccess, setApplySuccess] = useState<Record<string, { kunci: KunciBahasa; nilai?: Record<string, string> }>>({});
   // Peringatan verifikasi sesudah apply (Fase 2 R4): konfigurasi tersimpan
   // tetapi pindai ulang tidak cocok — tidak boleh tertutup pesan sukses.
-  const [applyWarning, setApplyWarning] = useState<Record<string, string>>({});
+  const [applyWarning, setApplyWarning] = useState<Record<string, { kunci: KunciBahasa; nilai?: NilaiInterpolasi }>>({});
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   // B-928: timer sukses apply disimpan sebagai peta per toolId —
   // apply ulang tool yang sama membersihkan timer lamanya dulu
@@ -175,8 +183,13 @@ export const CLIIntegrations: React.FC = () => {
     return 'http://localhost:8080';
   }, []);
 
-  // Temukan aturan combo dinamis dari database
-  const dynamicComboOptions = useMemo(() => extractDynamicComboOptions(rules), [rules]);
+  // Temukan aturan combo dinamis dari database. bahasa: deskripsi
+  // fallback combo hasil terjemahan ikut saklar bahasa (Blacksmith
+  // ronde 1 PR #170 temuan 5).
+  const dynamicComboOptions = useMemo(
+    () => extractDynamicComboOptions(rules),
+    [rules, bahasa],
+  );
 
   // Modal skrip ekspor global
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
@@ -211,20 +224,20 @@ export const CLIIntegrations: React.FC = () => {
       setRules(rulesList);
       setRegisteredKeys(keysList);
 
-      const terpotong: string[] = [];
-      if (modelsRes.status === 'fulfilled' && modelsRes.value?.terpotong) terpotong.push('model');
-      if (rulesRes.status === 'fulfilled' && rulesRes.value?.terpotong) terpotong.push('aturan routing');
-      if (apiKeysRes.status === 'fulfilled' && apiKeysRes.value?.terpotong) terpotong.push('kunci API');
+      const terpotong: KunciBahasa[] = [];
+      if (modelsRes.status === 'fulfilled' && modelsRes.value?.terpotong) terpotong.push('cli.sumberModel');
+      if (rulesRes.status === 'fulfilled' && rulesRes.value?.terpotong) terpotong.push('cli.sumberAturanRouting');
+      if (apiKeysRes.status === 'fulfilled' && apiKeysRes.value?.terpotong) terpotong.push('cli.sumberKunciApi');
       setSumberTerpotong(terpotong);
 
       // Kegagalan memuat daftar pendamping harus TERLIHAT (B-225):
       // versi lama mengubahnya menjadi daftar kosong tanpa jejak,
       // sehingga pemilih target tampil kosong seolah memang tidak
       // ada model/aturan/kunci yang terdaftar.
-      const gagal: string[] = [];
-      if (modelsRes.status === 'rejected') gagal.push('model');
-      if (rulesRes.status === 'rejected') gagal.push('aturan routing');
-      if (apiKeysRes.status === 'rejected') gagal.push('kunci API');
+      const gagal: KunciBahasa[] = [];
+      if (modelsRes.status === 'rejected') gagal.push('cli.sumberModel');
+      if (rulesRes.status === 'rejected') gagal.push('cli.sumberAturanRouting');
+      if (apiKeysRes.status === 'rejected') gagal.push('cli.sumberKunciApi');
       setSumberGagal(gagal);
 
       if (cliRes.status === 'fulfilled' && cliRes.value) {
@@ -273,11 +286,15 @@ export const CLIIntegrations: React.FC = () => {
         });
         setLoadError(null);
       } else {
-        const err = cliRes.status === 'rejected' ? cliRes.reason : new Error('Gagal memuat status CLI.');
-        setLoadError(err instanceof Error ? err.message : String(err));
+        if (cliRes.status === 'rejected') {
+          const err = cliRes.reason;
+          setLoadError({ galat: err });
+        } else {
+          setLoadError({ kunci: 'cli.gagalMemuatStatusCli' });
+        }
       }
     } catch (err: unknown) {
-      setLoadError(err instanceof Error ? err.message : String(err));
+      setLoadError({ galat: err });
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -357,10 +374,10 @@ export const CLIIntegrations: React.FC = () => {
     // tombol Terapkan yang nonaktif di CLIToolCard — mode
     // model_only tidak boleh mengirim cli.configure dengan
     // target dari daftar model yang gagal dimuat.
-    if (config.mode === 'model_only' && sumberGagal.includes('model')) return;
+    if (config.mode === 'model_only' && sumberGagal.includes('cli.sumberModel')) return;
     // B-712 (Fase 36): simetri per mode — target routing/combo
     // berasal dari rules; rules gagal berarti target basi.
-    if ((config.mode === 'routing' || config.mode === 'combo') && sumberGagal.includes('aturan routing')) return;
+    if ((config.mode === 'routing' || config.mode === 'combo') && sumberGagal.includes('cli.sumberAturanRouting')) return;
 
     applyingToolRef.current = toolId;
     try {
@@ -388,7 +405,9 @@ export const CLIIntegrations: React.FC = () => {
           return next;
         });
         let terverifikasi = false;
-        let pesanVerifikasi = '';
+        let alasanVerifikasi: { kunci: KunciBahasa; nilai?: NilaiInterpolasi } = {
+          kunci: 'cli.pindaianUlangTidakTersedia',
+        };
         try {
           const segar = await api.cli.detected();
           setData(segar);
@@ -406,9 +425,9 @@ export const CLIIntegrations: React.FC = () => {
             config.target,
           );
           terverifikasi = ver.ok;
-          pesanVerifikasi = ver.pesan ?? '';
+          if (ver.alasan) alasanVerifikasi = ver.alasan;
         } catch {
-          pesanVerifikasi = 'pindaian ulang untuk verifikasi tidak tersedia';
+          alasanVerifikasi = { kunci: 'cli.pindaianUlangTidakTersedia' };
           // Pindai ulang gagal: tampilkan hasil respons configure apa
           // adanya, tetapi tetap tandai belum terverifikasi di bawah.
           setData((prev) => {
@@ -423,7 +442,7 @@ export const CLIIntegrations: React.FC = () => {
         if (terverifikasi) {
           setApplySuccess((prev) => ({
             ...prev,
-            [toolId]: 'Konfigurasi berhasil disimpan dan terverifikasi dari pindaian ulang.',
+            [toolId]: { kunci: 'cli.konfigurasiTersimpanTerverifikasi' },
           }));
           // B-928: clear per kunci sebelum memasang timer baru —
           // apply ulang < 4 dtk memulai hitung mundur pesan sukses
@@ -442,19 +461,25 @@ export const CLIIntegrations: React.FC = () => {
             }, 4000),
           );
         } else {
-          setApplyWarning((prev) => ({
-            ...prev,
-            [toolId]: `Konfigurasi tersimpan, tetapi belum terverifikasi: ${pesanVerifikasi}. Periksa keadaan tool sebelum mengandalkannya.`,
-          }));
+          // Peringatan menetap menyimpan ALASAN berkunci; kalimat
+          // pembungkusnya diterjemahkan kartu saat render agar dua
+          // lapisnya ikut saklar bahasa (temuan 5).
+          setApplyWarning((prev) => ({ ...prev, [toolId]: alasanVerifikasi }));
           toast.warn(
-            `Konfigurasi ${toolId} tersimpan tetapi verifikasi gagal: ${pesanVerifikasi}`,
-            'Verifikasi Konfigurasi',
+            t('cli.konfigurasiTersimpanVerifikasiGagal', {
+              tool: toolId,
+              pesan: t(alasanVerifikasi.kunci, alasanVerifikasi.nilai),
+            }),
+            t('cli.verifikasiKonfigurasiJudul'),
           );
         }
       }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
-      toast.error(`Gagal menerapkan konfigurasi: ${msg || 'Galat tidak diketahui'}`, 'Gagal Konfigurasi');
+      toast.error(
+        t('cli.gagalMenerapkanKonfigurasi', { pesan: msg || t('cli.galatTidakDiketahui') }),
+        t('cli.gagalKonfigurasiJudul'),
+      );
     } finally {
       if (applyingToolRef.current === toolId) applyingToolRef.current = null;
       setApplyingTool(null);
@@ -487,7 +512,7 @@ export const CLIIntegrations: React.FC = () => {
       // pesan harus menyatakan kegagalan muat itu, bukan keadaan
       // katalog yang definitif (saudara gerbang B-512 di
       // CLIToolCard untuk permukaan diagnostik yang sama).
-      const modelsGagal = sumberGagal.includes('model');
+      const modelsGagal = sumberGagal.includes('cli.sumberModel');
       setDiagStatus((prev) => ({
         ...prev,
         [toolId]: {
@@ -496,9 +521,9 @@ export const CLIIntegrations: React.FC = () => {
           // latensi yang terukur, jadi `latency` dibiarkan undefined
           // agar chip `ms` tidak mengarang angka (dulu `latency: 0`).
           ok: false,
-          message: modelsGagal
-            ? 'Uji koneksi dibatalkan: daftar model gagal dimuat, jadi keadaan katalog belum dapat dipastikan. Muat ulang halaman lalu coba lagi.'
-            : 'Uji koneksi dibatalkan: belum ada model terdaftar di katalog untuk diuji. Sinkronkan model dari provider terlebih dahulu.',
+          kunci: modelsGagal
+            ? 'cli.ujiDibatalkanModelGagal'
+            : 'cli.ujiDibatalkanBelumAdaModel',
         },
       }));
       return;
@@ -553,7 +578,6 @@ export const CLIIntegrations: React.FC = () => {
             testing: false,
             latency,
             ok: true,
-            message: `200 OK • Terhubung (${latency}ms)`,
           },
         }));
       } else {
@@ -584,12 +608,11 @@ export const CLIIntegrations: React.FC = () => {
           // Cabang HTTP non-ok di atas tetap memakai latensi round-trip
           // terukur yang nyata.
           ok: false,
-          message:
-            err instanceof Error && err.name === 'AbortError'
-              ? 'Uji koneksi melewati batas waktu 20 detik — gateway tidak menjawab.'
-              : err instanceof Error
-                ? err.message
-                : 'Koneksi gagal',
+          ...(err instanceof Error && err.name === 'AbortError'
+            ? { kunci: 'cli.ujiMelewatiBatasWaktu' as const }
+            : err instanceof Error
+              ? { message: err.message }
+              : { kunci: 'cli.koneksiGagal' as const }),
         },
       }));
     } finally {
@@ -599,17 +622,17 @@ export const CLIIntegrations: React.FC = () => {
 
   const handleCopy = async (text: string, key: string) => {
     if (!text) {
-      toast.error('Tidak ada teks untuk disalin.', 'Tidak Ada Teks');
+      toast.error(t('cli.tidakAdaTeksDisalin'), t('cli.tidakAdaTeksJudul'));
       return;
     }
     try {
       await copyTextToClipboard(text);
       setCopiedKey(key);
-      toast.success('Teks berhasil disalin.', 'Disalin');
+      toast.success(t('cli.teksBerhasilDisalin'), t('cli.disalinJudul'));
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
       copyTimerRef.current = setTimeout(() => setCopiedKey(null), 2000);
     } catch (err: unknown) {
-      toast.error('Gagal menyalin: ' + (err instanceof Error ? err.message : String(err)));
+      toast.error(t('umum.gagalMenyalin', { pesan: err instanceof Error ? err.message : String(err) }));
     }
   };
 
@@ -642,8 +665,8 @@ export const CLIIntegrations: React.FC = () => {
   if (loading && !data) {
     return (
       <div className="space-y-6">
-        <PageHeader description="Pindai perkakas CLI koding yang terpasang di server ini dan kelola konfigurasinya agar terhubung ke gateway." />
-        <div className="divide-y divide-border/60 animate-pulse" role="status" aria-label="Memindai perkakas AI CLI di sistem host…">
+        <PageHeader description={t('cli.deskripsiHalaman')} />
+        <div className="divide-y divide-border/60 animate-pulse" role="status" aria-label={t('cli.memindaiPerkakasAria')}>
           {[1, 2, 3, 4].map((i) => (
             <div key={i} className="flex items-center gap-3 py-5">
               <Skeleton className="w-10 h-10 rounded-inner shrink-0" />
@@ -667,7 +690,7 @@ export const CLIIntegrations: React.FC = () => {
   return (
     <div className="space-y-6">
       {sumberTerpotong.length > 0 && (
-        <PeringatanDaftarTerpotong sumber={sumberTerpotong.join(', ')} />
+        <PeringatanDaftarTerpotong sumber={sumberTerpotong.map((k) => t(k)).join(', ')} />
       )}
       {sumberGagal.length > 0 && (
         <div
@@ -677,8 +700,7 @@ export const CLIIntegrations: React.FC = () => {
         >
           <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" aria-hidden="true" />
           <span>
-            Sebagian data gagal dimuat: {sumberGagal.join(', ')}. Pemilih target untuk sumber tersebut tampil
-            kosong karena datanya tidak termuat — bukan karena datanya tidak ada.
+            {t('cli.sebagianDataGagal', { sumber: sumberGagal.map((k) => t(k)).join(', ') })}
           </span>
         </div>
       )}
@@ -698,17 +720,18 @@ export const CLIIntegrations: React.FC = () => {
         >
           <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" aria-hidden="true" />
           <span>
-            Pindai ulang gagal: {loadError}. Daftar di bawah adalah hasil pindai sebelumnya — bukan hasil pindai
-            terkini.
+            {t('cli.pindaiUlangGagal', {
+              pesan: 'kunci' in loadError ? t(loadError.kunci) : getErrorMessage(loadError.galat),
+            })}
           </span>
         </div>
       )}
       {loadError && data && <PenandaDataTerakhir />}
       {loadError && !data && (
-        <QueryError message={loadError} onRetry={() => void loadData()} />
+        <QueryError message={'kunci' in loadError ? t(loadError.kunci) : getErrorMessage(loadError.galat)} onRetry={() => void loadData()} />
       )}
       <PageHeader
-        description="Pindai perkakas CLI koding yang terpasang di server ini dan kelola konfigurasinya agar terhubung ke gateway."
+        description={t('cli.deskripsiHalaman')}
         actions={
           <Button
             variant="secondary"
@@ -718,7 +741,7 @@ export const CLIIntegrations: React.FC = () => {
             className="gap-1.5 h-8 text-xs"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
-            Pindai Ulang
+            {t('cli.pindaiUlang')}
           </Button>
         }
       />
@@ -771,9 +794,9 @@ export const CLIIntegrations: React.FC = () => {
       <span role="status" aria-live="polite" className="sr-only">
         {!data
           ? loadError
-            ? 'Perkakas CLI gagal dimuat.'
-            : 'Memuat perkakas CLI…'
-          : `${filteredTools.length} perkakas CLI ditampilkan.`}
+            ? t('cli.perkakasGagalDimuat')
+            : t('cli.memuatPerkakas')
+          : tJamak('cli.perkakasDitampilkanSatu', 'cli.perkakasDitampilkanLain', filteredTools.length)}
       </span>
 
       {/* Daftar Baris Perkakas CLI (W3-06: baris polos berpemisah
@@ -793,8 +816,8 @@ export const CLIIntegrations: React.FC = () => {
             models={models}
             rules={rules}
             dynamicComboOptions={dynamicComboOptions}
-            modelsGagal={sumberGagal.includes('model')}
-            rulesGagal={sumberGagal.includes('aturan routing')}
+            modelsGagal={sumberGagal.includes('cli.sumberModel')}
+            rulesGagal={sumberGagal.includes('cli.sumberAturanRouting')}
             userApiKey={userApiKey}
             publicBaseURL={publicBaseURL}
             isApplying={applyingTool === tool.id}
@@ -822,13 +845,13 @@ export const CLIIntegrations: React.FC = () => {
           icon={<Terminal className="w-5 h-5" />}
           title={
             mainTab === 'installed'
-              ? 'Belum ada perkakas CLI yang terdeteksi terpasang di host'
-              : 'Tidak ada perkakas CLI yang cocok dengan pencarian'
+              ? t('cli.belumAdaPerkakasTerpasang')
+              : t('cli.tidakAdaPerkakasCocok')
           }
           description={
             mainTab === 'installed'
-              ? 'Periksa tab "Katalog Lengkap" untuk melihat seluruh perkakas AI CLI yang didukung Route-X.'
-              : 'Coba ubah kata kunci pencarian atau ganti filter kategori.'
+              ? t('cli.periksaTabKatalog')
+              : t('cli.ubahKataKunciAtauKategori')
           }
           action={
             mainTab === 'installed' ? (
@@ -839,7 +862,7 @@ export const CLIIntegrations: React.FC = () => {
                 className="text-xs gap-1.5"
               >
                 <Terminal className="w-3.5 h-3.5" />
-                Buka Katalog Lengkap ({totalCount})
+                {t('cli.bukaKatalogLengkap', { jumlah: totalCount })}
               </Button>
             ) : undefined
           }

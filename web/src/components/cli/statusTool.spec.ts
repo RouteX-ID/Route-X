@@ -47,19 +47,20 @@ describe('verifikasiHasilApply', () => {
   it('gagal bila tool hilang dari pindai ulang', () => {
     const ver = verifikasiHasilApply(undefined, 'routing', 'coding-fast');
     expect(ver.ok).toBe(false);
-    expect(ver.pesan).toMatch(/tidak ditemukan/i);
+    expect(ver.alasan?.kunci).toBe('cli.verifikasiToolTidakDitemukan');
   });
 
   it('gagal bila konfigurasi tidak tercatat (updated_at kosong)', () => {
     const ver = verifikasiHasilApply(tool({}), 'routing', 'coding-fast');
     expect(ver.ok).toBe(false);
-    expect(ver.pesan).toMatch(/tidak tercatat/i);
+    expect(ver.alasan?.kunci).toBe('cli.verifikasiTidakTercatat');
   });
 
   it('gagal dan menyebut keadaan aktual bila target berbeda', () => {
     const hasil = tool({ updated_at: '2026-11-01T00:00:00Z', active_target: 'model-lain' });
     const ver = verifikasiHasilApply(hasil, 'routing', 'coding-fast');
     expect(ver.ok).toBe(false);
-    expect(ver.pesan).toContain('model-lain');
+    expect(ver.alasan?.kunci).toBe('cli.verifikasiBerbeda');
+    expect(ver.alasan?.nilai).toEqual({ mode: 'routing', target: 'model-lain' });
   });
 });

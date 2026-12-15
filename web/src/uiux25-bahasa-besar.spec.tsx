@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { kamusId } from './lib/bahasa/kamus-id';
 
 // Putaran Bersih UI/UX #25 — MR-3 (B-1210..B-1214, B-1216): Bahasa besar —
 // kata/istilah Inggris yang lolos dari sensus #24 di toast simpan cakupan
@@ -27,7 +28,7 @@ describe('B-1210: "Scope Hak Akses Kunci API" di toast simpan cakupan', () => {
   it('toast memakai "Cakupan Hak Akses Kunci API"', () => {
     const src = baca('pages/Client.tsx');
     expect(src).not.toContain('Scope Hak Akses Kunci API');
-    expect(src).toContain("toast.success('Cakupan Hak Akses Kunci API berhasil diperbarui.', 'Cakupan Kunci Diperbarui');");
+    expect(src).toContain("toast.success(t('client.cakupanDiperbaruiPesan'), t('client.cakupanDiperbaruiJudul'));"); expect(kamusId['client.cakupanDiperbaruiPesan']).toBe('Cakupan Hak Akses Kunci API berhasil diperbarui.'); expect(kamusId['client.cakupanDiperbaruiJudul']).toBe('Cakupan Kunci Diperbarui');
   });
 });
 
@@ -38,12 +39,20 @@ describe('B-1211: "target scope" di toast + pesan validasi anggaran', () => {
     // B-1613: panggilan kini membawa judul "Data Anggaran Tidak Lengkap"
     // (patokan teks sumber diperbarui mengikuti bentuk panggilan baru;
     // kekuatan asersi sama — teks panggilan persis).
-    expect(src).toContain("toast.error('Pilih atau masukkan target cakupan.', 'Data Batas Laju Tidak Lengkap');");
+    expect(src).toContain("toast.error(t('anggaran.pilihTargetCakupan'), t('anggaran.dataBatasTidakLengkap'));"); expect(kamusId['anggaran.pilihTargetCakupan']).toBe('Pilih atau masukkan target cakupan.'); expect(kamusId['anggaran.dataBatasTidakLengkap']).toBe('Data Batas Laju Tidak Lengkap');
   });
 
   it('pesan validasi memakai "target cakupan"', () => {
     const src = baca('pages/Budgets.tsx');
-    expect(src).toContain("pesan: 'Pilih atau masukkan target cakupan.'");
+    // Blacksmith ronde 3 PR #170 (P2): handler kini mengembalikan
+    // deskriptor berkunci { field, kunci } yang dirender dalam bahasa
+    // aktif, bukan pesan beku — kunci deskriptor lengkapnya (toast di
+    // baris atasnya memakai kunci yang sama, jadi asersi kunci saja
+    // tidak membuktikan jalur validasi).
+    expect(src).toContain(
+      "return { field: 'target' as const, kunci: 'anggaran.pilihTargetCakupan' as const };",
+    );
+    expect(kamusId['anggaran.pilihTargetCakupan']).toBe('Pilih atau masukkan target cakupan.');
   });
 });
 
@@ -78,7 +87,7 @@ describe('B-1214: lencana "PostgreSQL Native" di BackupTab', () => {
   it('lencana memakai "PostgreSQL Bawaan"', () => {
     const src = baca('components/settings/BackupTab.tsx');
     expect(src).not.toContain('PostgreSQL Native');
-    expect(src).toContain('PostgreSQL Bawaan');
+    expect(src).toContain("{t('pengaturan.postgresqlBawaan')}"); expect(kamusId['pengaturan.postgresqlBawaan']).toBe('PostgreSQL Bawaan');
   });
 });
 
@@ -86,11 +95,11 @@ describe('B-1216: judul "Pemulihan Basis Data (Restore SQL)" di BackupTab', () =
   it('judul kolom kanan memakai "Pemulihan Basis Data" tanpa parenthetical', () => {
     const src = baca('components/settings/BackupTab.tsx');
     expect(src).not.toContain('Pemulihan Database (Restore SQL)');
-    expect(src).toContain('<span>Pemulihan Basis Data</span>');
+    expect(src).toContain("<span>{t('pengaturan.pemulihanJudul')}</span>"); expect(kamusId['pengaturan.pemulihanJudul']).toBe('Pemulihan Basis Data');
   });
 
   it('"(SQL)" pada judul halaman dipertahankan (nama format)', () => {
     const src = baca('components/settings/BackupTab.tsx');
-    expect(src).toContain('Pencadangan & Pemulihan Basis Data (SQL)');
+    expect(src).toContain("{t('pengaturan.cadanganJudul')}"); expect(kamusId['pengaturan.cadanganJudul']).toBe('Pencadangan & Pemulihan Basis Data (SQL)');
   });
 });

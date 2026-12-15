@@ -194,7 +194,7 @@ describe('CreateBudgetDrawer — Select target wajib ber-required (B-904)', () =
 // B-948 (Putaran Bersih UI/UX #16): validasi induk Budgets.tsx wajib
 // tampil sebagai galat inline terasosiasi ke field-nya di dalam drawer
 // — sebelumnya hanya toast. Validasi tetap satu sumber di induk: induk
-// mengembalikan deskriptor {field, pesan} dari onSubmit (toast induk
+// mengembalikan deskriptor {field, kunci} dari onSubmit (toast induk
 // tetap terpicu persis seperti sebelumnya, dikunci Budgets.b848.spec),
 // drawer menampilkannya lewat GalatField / prop error Select pola
 // B-926. Pesan persis pesan toast induk.
@@ -206,7 +206,7 @@ describe('CreateBudgetDrawer — galat inline dari deskriptor induk (B-948)', ()
   it('field batas → galat terhubung ke budget-batas-usd', async () => {
     const onSubmit = vi.fn(async () => ({
       field: 'batas' as const,
-      pesan: 'Batas maksimal wajib angka lebih dari 0 USD.',
+      kunci: 'anggaran.batasWajibPositif' as const,
     }));
     render(
       <CreateBudgetDrawer
@@ -232,7 +232,7 @@ describe('CreateBudgetDrawer — galat inline dari deskriptor induk (B-948)', ()
   it('field ambang → galat terhubung ke budget-ambang', async () => {
     const onSubmit = vi.fn(async () => ({
       field: 'ambang' as const,
-      pesan: 'Ambang peringatan wajib 1-100 persen.',
+      kunci: 'anggaran.ambangWajib' as const,
     }));
     render(
       <CreateBudgetDrawer
@@ -259,7 +259,7 @@ describe('CreateBudgetDrawer — galat inline dari deskriptor induk (B-948)', ()
   it('field target → galat terhubung ke field target (input teks)', async () => {
     const onSubmit = vi.fn(async () => ({
       field: 'target' as const,
-      pesan: 'Pilih target Kunci API.',
+      kunci: 'anggaran.pilihTargetKunci' as const,
     }));
     render(
       <CreateBudgetDrawer

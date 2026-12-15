@@ -8,7 +8,7 @@ import { useToast } from '../context/ToastContext';
 import { useQueryClient } from '@tanstack/react-query';
 import { usePenjagaPerubahan } from '../lib/usePenjagaPerubahan';
 import { useDaftarkanPemeriksaKotor } from '../lib/useDaftarkanPemeriksaKotor';
-import { validasiDomain } from '../utils/domain';
+import { validasiDomainKunci } from '../utils/domain';
 import {
   DomainTab,
   CacheTab,
@@ -27,9 +27,11 @@ import {
   formatSettingValue,
   isReservedSetting,
   getErrorMessage,
+  nilaiPesanGalat,
   modeSSLFormDariDTO,
 } from '../components/settings';
 import { useBahasa } from '../lib/bahasa/BahasaProvider';
+import type { KunciBahasa } from '../lib/bahasa/kamus-id';
 
 export const Settings: React.FC = () => {
   const { toast, confirmModal } = useToast();
@@ -54,11 +56,10 @@ export const Settings: React.FC = () => {
     confirmModal,
     activeTab === 'cache' && cacheKotor,
     {
-      title: 'Buang Perubahan Belum Tersimpan?',
-      message:
-        'Performa & Cache memiliki perubahan TTL yang belum disimpan. Pindah tab sekarang akan membuang perubahan itu.',
-      confirmText: 'Buang Perubahan & Pindah',
-      cancelText: 'Tetap di Sini',
+      title: t('umum.penjagaJudul'),
+      message: t('pengaturan.pindahTabPesan'),
+      confirmText: t('umum.penjagaKonfirmasi'),
+      cancelText: t('umum.penjagaBatal'),
       danger: true,
     },
   );
@@ -72,7 +73,12 @@ export const Settings: React.FC = () => {
   const [settings, setSettings] = useState<RuntimeSettingItem[]>([]);
   const [editValues, setEditValues] = useState<Record<string, string>>({});
   const [isLoading, setIsLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  // Blacksmith ronde 3 PR #170 (P3): galat muat disimpan MENTAH
+  // ({ galat }) dan dirender getErrorMessage saat tampil — string
+  // beku saat gagal membuat banner tertinggal bahasa lama sesudah
+  // saklar bahasa (pindah tab tidak memuat ulang). Pola sama untuk
+  // domainError/backupError di bawah dan gagalMuat CacheTab.
+  const [loadError, setLoadError] = useState<{ galat: unknown } | null>(null);
   // Sisa W4-B04 (Tahap Redesain): waktu muat PENUH daftar
   // parameter terakhir yang BERHASIL — dicantumkan pada penanda
   // data terakhir di tab Lanjutan saat muat ulang gagal dan
@@ -92,11 +98,11 @@ export const Settings: React.FC = () => {
   // B-947: galat validasi CreateSettingModal terhubung ke field
   // pemiliknya di dalam modal (GalatField pola B-812) — validasi tetap
   // di handler induk ini; toast dipertahankan (pola B-926).
-  const [galatSetting, setGalatSetting] = useState<{ field: 'key' | 'value'; pesan: string } | null>(null);
+  const [galatSetting, setGalatSetting] = useState<{ field: 'key' | 'value'; kunci: KunciBahasa } | null>(null);
   // B-1052 (Putaran #19): galat validasi nilai kosong pada jalur EDIT
   // parameter runtime — tampil inline terasosiasi ke textarea baris
   // pemiliknya di AdvancedSettingsTab (pola GalatField B-812).
-  const [galatNilaiSetting, setGalatNilaiSetting] = useState<{ key: string; pesan: string } | null>(null);
+  const [galatNilaiSetting, setGalatNilaiSetting] = useState<{ key: string; kunci: KunciBahasa } | null>(null);
   const [isCreatingSetting, setIsCreatingSetting] = useState(false);
 
   // Domain & HTTPS state
@@ -123,7 +129,7 @@ export const Settings: React.FC = () => {
   // B-451: galat muat konfigurasi domain sebagai keadaan persisten
   // untuk tab — dulu hanya toast, sehingga domain terpasang tampak
   // "belum ada domain" sesudah toast hilang.
-  const [domainError, setDomainError] = useState<string | null>(null);
+  const [domainError, setDomainError] = useState<{ galat: unknown } | null>(null);
 
   // Backup & Disaster Recovery state
   const [backupStatus, setBackupStatus] = useState<BackupStatusResponse | null>(null);
@@ -131,7 +137,7 @@ export const Settings: React.FC = () => {
   // B-412: galat muat status backup — dulu kegagalannya hanya
   // console.error, jadi tab menampilkan status tak-terukur sebagai
   // klaim definitif.
-  const [backupError, setBackupError] = useState<string | null>(null);
+  const [backupError, setBackupError] = useState<{ galat: unknown } | null>(null);
   const [exportFormat, setExportFormat] = useState<'sql.gz' | 'sql'>('sql.gz');
   const [selectedBackupFile, setSelectedBackupFile] = useState<File | null>(null);
   const [isExporting, setIsExporting] = useState(false);
@@ -158,7 +164,7 @@ export const Settings: React.FC = () => {
       setLoadError(null);
       setSettingsDimuatPada(Date.now());
     } catch (err: unknown) {
-      setLoadError(getErrorMessage(err));
+      setLoadError({ galat: err });
     } finally {
       setIsLoading(false);
     }
@@ -181,8 +187,8 @@ export const Settings: React.FC = () => {
       setInputMode(modeSSLFormDariDTO(res.mode));
     } catch (err: unknown) {
       if (generasi !== generasiMuatDomainRef.current) return;
-      setDomainError(getErrorMessage(err));
-      toast.error('Gagal memuat status domain: ' + getErrorMessage(err));
+      setDomainError({ galat: err });
+      toast.error(t('pengaturan.gagalMuatDomain', { pesan: getErrorMessage(err) }));
     } finally {
       if (generasi === generasiMuatDomainRef.current) {
         setIsDomainLoading(false);
@@ -201,8 +207,8 @@ export const Settings: React.FC = () => {
       // tanpa keadaan galat, BackupTab menampilkan status null
       // sebagai "Belum ada / Sistem siap di-backup" yang definitif
       // padahal statusnya tidak pernah terukur.
-      console.error('Gagal memuat status backup:', err);
-      setBackupError(err instanceof Error ? err.message : String(err));
+      console.error(t('pengaturan.gagalMuatStatusBackupLog'), err);
+      setBackupError({ galat: err });
     } finally {
       setIsBackupLoading(false);
     }
@@ -213,7 +219,7 @@ export const Settings: React.FC = () => {
     try {
       await api.system.backup.download(exportFormat);
     } catch (err: unknown) {
-      toast.error('Gagal mengunduh cadangan: ' + getErrorMessage(err));
+      toast.error(t('pengaturan.gagalUnduhCadangan', { pesan: getErrorMessage(err) }));
     } finally {
       setIsExporting(false);
     }
@@ -231,18 +237,15 @@ export const Settings: React.FC = () => {
       // input, agar berkas lama tidak tampil sebagai terpilih tanpa
       // penanda dan berkas yang sama dapat dipilih ulang.
       if (!name.endsWith('.sql') && !name.endsWith('.sql.gz')) {
-        toast.error('Berkas cadangan harus berupa format .sql atau .sql.gz', 'Berkas Cadangan Tidak Valid');
-        setBackupFeedback({
-          type: 'error',
-          message: 'Berkas cadangan harus berupa format .sql atau .sql.gz',
-        });
+        toast.error(t('pengaturan.berkasCadanganFormat'), t('pengaturan.berkasCadanganTidakValid'));
+        setBackupFeedback({ type: 'error', kunci: 'pengaturan.berkasCadanganFormat' });
         setSelectedBackupFile(null);
         e.target.value = '';
         return;
       }
       if (file.size > 50 * 1024 * 1024) {
-        toast.error('Ukuran berkas melebihi batas 50 MB.', 'Berkas Cadangan Tidak Valid');
-        setBackupFeedback({ type: 'error', message: 'Ukuran berkas melebihi batas 50 MB.' });
+        toast.error(t('pengaturan.berkasTerlaluBesar'), t('pengaturan.berkasCadanganTidakValid'));
+        setBackupFeedback({ type: 'error', kunci: 'pengaturan.berkasTerlaluBesar' });
         setSelectedBackupFile(null);
         e.target.value = '';
         return;
@@ -259,12 +262,12 @@ export const Settings: React.FC = () => {
     setBackupFeedback(null);
     try {
       const hasil = await api.system.backup.restore(selectedBackupFile);
-      toast.success('Basis data berhasil dipulihkan!', 'Basis Data Dipulihkan');
+      toast.success(t('pengaturan.basisDataDipulihkanPesan'), t('pengaturan.basisDataDipulihkan'));
       if (hasil.peringatan) {
         // B-1444: restore berhasil TETAPI langkah pendampingnya gagal
         // (peringatan backend, B-475). Operator wajib tahu di samping
         // kabar suksesnya: toast peringatan + umpan balik menetap di tab.
-        toast.warn(hasil.peringatan, 'Pemulihan Berhasil Dengan Peringatan');
+        toast.warn(hasil.peringatan, t('pengaturan.pemulihanDenganPeringatan'));
         setBackupFeedback({ type: 'warning', message: hasil.peringatan });
       } else {
         setBackupFeedback(null);
@@ -283,11 +286,18 @@ export const Settings: React.FC = () => {
       void loadBackupStatus();
       void loadSettings();
     } catch (err: unknown) {
-      const msg = getErrorMessage(err);
-      toast.error('Gagal memulihkan basis data: ' + msg);
+      const msg = getErrorMessage(err, '');
+      toast.error(t('pengaturan.gagalPulihkan', { pesan: msg || t('umum.kesalahanSistem') }));
       // B-1023: galat restore menetap di slot backupFeedback (tab
-      // Backup), bukan hanya toast yang lenyap.
-      setBackupFeedback({ type: 'error', message: 'Gagal memulihkan basis data: ' + msg });
+      // Backup), bukan hanya toast yang lenyap. Disimpan berkunci
+      // (Blacksmith ronde 1 PR #170 temuan 4); pesan backend mentah
+      // tetap apa adanya sebagai nilai.
+      const pesan = nilaiPesanGalat(err);
+      setBackupFeedback({
+        type: 'error',
+        kunci: 'pengaturan.gagalPulihkan',
+        nilai: { pesan: pesan || { kunci: 'umum.kesalahanSistem' } },
+      });
     } finally {
       setIsRestoring(false);
     }
@@ -305,23 +315,44 @@ export const Settings: React.FC = () => {
     setBackupFeedback(null);
     try {
       const hasil = await api.system.backup.resetData(resetScope, 'RESET');
-      const label = resetScope === 'pabrik' ? 'Reset pabrik' : 'Reset data operasional';
+      const label = t(resetScope === 'pabrik' ? 'pengaturan.resetPabrikLabel' : 'pengaturan.resetOperasionalLabel');
       // Nama berkas cadangan ikut di toast (temuan tinjauan PR #23
       // putaran 10): banner menetap ada di atas tab sedangkan Zona
       // Bahaya di bawah — sesudah reset, toast adalah satu-satunya
       // penampil nama berkas yang langsung terlihat operator.
-      toast.success(`${label} selesai! Cadangan pra-reset: ${hasil.backup_file}`, 'Reset Data Selesai');
+      toast.success(t('pengaturan.resetSelesaiToast', { label, berkas: hasil.backup_file }), t('pengaturan.resetDataSelesai'));
       // Nama berkas cadangan pra-reset adalah informasi yang wajib
       // menetap di tab (bukan hanya toast): itulah satu-satunya jalan
       // kembali sesudah reset, jadi operator harus bisa menemukannya
       // lagi. Peringatan pendamping (B-475) menimpanya sebagai
       // 'warning' dengan berkas cadangan tetap disebut.
-      const pesanCadangan = `Cadangan pra-reset tersimpan di server sebagai ${hasil.backup_file}.`;
+      // Umpan balik menetap disimpan berkunci bersarang agar ikut
+      // saklar bahasa (Blacksmith ronde 1 PR #170 temuan 4);
+      // peringatan backend tetap mentah apa adanya.
+      const cadanganBerkunci = {
+        kunci: 'pengaturan.cadanganPraReset' as const,
+        nilai: { berkas: hasil.backup_file },
+      };
       if (hasil.peringatan) {
-        toast.warn(hasil.peringatan, 'Reset Selesai Dengan Peringatan');
-        setBackupFeedback({ type: 'warning', message: `${hasil.peringatan} ${pesanCadangan}` });
+        toast.warn(hasil.peringatan, t('pengaturan.resetDenganPeringatan'));
+        setBackupFeedback({
+          type: 'warning',
+          kunci: 'pengaturan.peringatanDanCadangan',
+          nilai: { peringatan: hasil.peringatan, cadangan: cadanganBerkunci },
+        });
       } else {
-        setBackupFeedback({ type: 'success', message: `${label} selesai. ${pesanCadangan}` });
+        setBackupFeedback({
+          type: 'success',
+          kunci: 'pengaturan.resetSelesaiPesan',
+          nilai: {
+            label: {
+              kunci: resetScope === 'pabrik'
+                ? 'pengaturan.resetPabrikLabel' as const
+                : 'pengaturan.resetOperasionalLabel' as const,
+            },
+            cadangan: cadanganBerkunci,
+          },
+        });
       }
       setIsResetModalOpen(false);
       // FE-11 (issue #49): sama seperti restore — reset menukar isi
@@ -330,9 +361,14 @@ export const Settings: React.FC = () => {
       void loadBackupStatus();
       void loadSettings();
     } catch (err: unknown) {
-      const msg = getErrorMessage(err);
-      toast.error('Gagal mereset data: ' + msg);
-      setBackupFeedback({ type: 'error', message: 'Gagal mereset data: ' + msg });
+      const msg = getErrorMessage(err, '');
+      toast.error(t('pengaturan.gagalReset', { pesan: msg || t('umum.kesalahanSistem') }));
+      const pesan = nilaiPesanGalat(err);
+      setBackupFeedback({
+        type: 'error',
+        kunci: 'pengaturan.gagalReset',
+        nilai: { pesan: pesan || { kunci: 'umum.kesalahanSistem' } },
+      });
       // Modal ditutup saat gagal: pesan galat menetap dirender di tab
       // di belakang scrim modal — membiarkan modal terbuka akan
       // menyembunyikannya tepat saat operator paling membutuhkannya
@@ -405,16 +441,16 @@ export const Settings: React.FC = () => {
     // terakhir, bukan keadaan terukur.
     if (loadError != null && settings.length > 0) return;
     if (isReservedSetting(key)) {
-      toast.error('Parameter ini dicadangkan untuk subsistem internal dan tidak dapat diubah dari sini.', 'Parameter Dicadangkan');
+      toast.error(t('pengaturan.parameterDicadangkanPesan'), t('pengaturan.parameterDicadangkan'));
       return;
     }
     // B-1052: nilai kosong ditolak di jalur edit dengan alasan yang
     // sama seperti jalur buat (V-FF-15) — dulu jalur edit mengirim
     // '' ke API secara diam-diam.
     if (!(editValues[key] ?? '').trim()) {
-      const pesan = 'Nilai parameter tidak boleh kosong — isi nilai yang akan disimpan, atau batalkan pengeditan.';
-      setGalatNilaiSetting({ key, pesan });
-      toast.error(pesan, 'Data Parameter Tidak Lengkap');
+      const pesan = t('pengaturan.nilaiKosongEdit');
+      setGalatNilaiSetting({ key, kunci: 'pengaturan.nilaiKosongEdit' });
+      toast.error(pesan, t('pengaturan.dataParameterTidakLengkap'));
       return;
     }
     setGalatNilaiSetting((prev) => (prev?.key === key ? null : prev));
@@ -422,7 +458,7 @@ export const Settings: React.FC = () => {
     try {
       const original = settings.find((s) => s.key === key);
       await api.system.updateSetting(key, editValues[key] || '', original?.description);
-      toast.success(`Parameter "${key}" berhasil diperbarui.`, 'Parameter Diperbarui');
+      toast.success(t('pengaturan.parameterDiperbaruiPesan', { kunci: key }), t('pengaturan.parameterDiperbarui'));
       // Segarkan HANYA baris yang disimpan (audit F7): loadSettings()
       // penuh membangun ulang seluruh editValues dari server dan
       // menghapus edit parameter LAIN yang belum disimpan operator.
@@ -438,7 +474,7 @@ export const Settings: React.FC = () => {
         // perlu menggagalkan operasi yang berhasil.
       }
     } catch (err: unknown) {
-      toast.error('Gagal menyimpan pengaturan: ' + getErrorMessage(err));
+      toast.error(t('pengaturan.gagalSimpanPengaturan', { pesan: getErrorMessage(err) }));
     } finally {
       setSavingKey(null);
     }
@@ -457,15 +493,15 @@ export const Settings: React.FC = () => {
     setDeletingSettingKey(key);
     try {
       const ok = await confirmModal({
-        title: 'Hapus Parameter Runtime?',
-        message: `Hapus parameter "${key}" dari basis data? Pengaturan akan kembali ke nilai bawaan sistem.`,
-        confirmText: 'Ya, Hapus',
+        title: t('pengaturan.hapusParameterJudul'),
+        message: t('pengaturan.hapusParameterPesan', { kunci: key }),
+        confirmText: t('pengaturan.yaHapus'),
         danger: true,
       });
       if (!ok) return;
 
       await api.system.deleteSetting(key);
-      toast.success(`Parameter "${key}" berhasil dihapus.`, 'Parameter Dihapus');
+      toast.success(t('pengaturan.parameterDihapusPesan', { kunci: key }), t('pengaturan.parameterDihapus'));
       // Bedah lokal seperti handleSave (audit F7): jangan muat ulang
       // seluruh daftar dan menghapus edit lain yang belum disimpan.
       setSettings((prev) => prev.filter((s) => s.key !== key));
@@ -475,7 +511,7 @@ export const Settings: React.FC = () => {
         return sisa;
       });
     } catch (err: unknown) {
-      toast.error('Gagal menghapus parameter: ' + getErrorMessage(err));
+      toast.error(t('pengaturan.gagalHapusParameter', { pesan: getErrorMessage(err) }));
     } finally {
       deletingSettingKeyRef.current = null;
       setDeletingSettingKey(null);
@@ -488,16 +524,16 @@ export const Settings: React.FC = () => {
     if (isCreatingSetting) return;
     const key = newSetting.key.trim();
     if (!key) {
-      setGalatSetting({ field: 'key', pesan: 'Kunci parameter tidak boleh kosong.' });
-      toast.error('Kunci parameter tidak boleh kosong.', 'Data Parameter Tidak Lengkap');
+      setGalatSetting({ field: 'key', kunci: 'pengaturan.kunciKosong' });
+      toast.error(t('pengaturan.kunciKosong'), t('pengaturan.dataParameterTidakLengkap'));
       return;
     }
     if (isReservedSetting(key)) {
       setGalatSetting({
         field: 'key',
-        pesan: 'Kunci awalan "cli:config:" dan "system:" dicadangkan untuk modul internal.',
+        kunci: 'pengaturan.kunciDicadangkan',
       });
-      toast.error('Kunci awalan "cli:config:" dan "system:" dicadangkan untuk modul internal.', 'Parameter Dicadangkan');
+      toast.error(t('pengaturan.kunciDicadangkan'), t('pengaturan.parameterDicadangkan'));
       return;
     }
     // Nilai kosong ditolak (audit3 V-FF-15): parameter baru bernilai kosong
@@ -505,9 +541,9 @@ export const Settings: React.FC = () => {
     if (!newSetting.value.trim()) {
       setGalatSetting({
         field: 'value',
-        pesan: 'Nilai parameter tidak boleh kosong — isi nilai yang akan disimpan, atau batalkan pembuatan.',
+        kunci: 'pengaturan.nilaiKosongBuat',
       });
-      toast.error('Nilai parameter tidak boleh kosong — isi nilai yang akan disimpan, atau batalkan pembuatan.', 'Data Parameter Tidak Lengkap');
+      toast.error(t('pengaturan.nilaiKosongBuat'), t('pengaturan.dataParameterTidakLengkap'));
       return;
     }
     setGalatSetting(null);
@@ -518,10 +554,10 @@ export const Settings: React.FC = () => {
     const sudahAda = settings.some((s) => s.key === key);
     if (sudahAda) {
       const ok = await confirmModal({
-        title: 'Parameter Sudah Ada?',
-        message: `Parameter "${key}" sudah ada — melanjutkan akan MENIMPA nilai lamanya dengan nilai baru ini. Lanjutkan?`,
-        confirmText: 'Ya, Timpa Nilainya',
-        cancelText: 'Batal',
+        title: t('pengaturan.parameterSudahAdaJudul'),
+        message: t('pengaturan.parameterSudahAdaPesan', { kunci: key }),
+        confirmText: t('pengaturan.yaTimpaNilai'),
+        cancelText: t('umum.batal'),
         danger: true,
       });
       if (!ok) return;
@@ -531,15 +567,15 @@ export const Settings: React.FC = () => {
       await api.system.updateSetting(key, newSetting.value, newSetting.description.trim() || undefined);
       toast.success(
         sudahAda
-          ? `Parameter "${key}" berhasil diperbarui (nilai lama tertimpa).`
-          : `Parameter "${key}" berhasil dibuat.`,
-        sudahAda ? 'Parameter Diperbarui' : 'Parameter Dibuat'
+          ? t('pengaturan.parameterDitimpaPesan', { kunci: key })
+          : t('pengaturan.parameterDibuatPesan', { kunci: key }),
+        sudahAda ? t('pengaturan.parameterDiperbarui') : t('pengaturan.parameterDibuat')
       );
       setIsCreateSettingOpen(false);
       setNewSetting({ key: '', value: '', description: '' });
       void loadSettings();
     } catch (err: unknown) {
-      toast.error('Gagal membuat parameter: ' + getErrorMessage(err));
+      toast.error(t('pengaturan.gagalBuatParameter', { pesan: getErrorMessage(err) }));
     } finally {
       setIsCreatingSetting(false);
     }
@@ -551,11 +587,13 @@ export const Settings: React.FC = () => {
     if (isDomainSaving) return;
     const domain = inputDomain.trim().toLowerCase();
     // Validasi per label (V-FF-19): regex lama menolak semua label ber-"--"
-    // termasuk punycode sah seperti xn--mnchen-3ya.de. validasiDomain
-    // memberi pesan spesifik per pelanggaran.
-    const galatDomain = validasiDomain(domain);
+    // termasuk punycode sah seperti xn--mnchen-3ya.de.
+    // validasiDomainKunci memberi kunci spesifik per pelanggaran
+    // agar umpan balik menetap ikut saklar bahasa (Blacksmith
+    // ronde 1 PR #170 temuan 4).
+    const galatDomain = validasiDomainKunci(domain);
     if (galatDomain) {
-      setDomainFeedback({ type: 'error', message: galatDomain });
+      setDomainFeedback({ type: 'error', ...galatDomain });
       return;
     }
 
@@ -567,15 +605,24 @@ export const Settings: React.FC = () => {
         mode: inputMode,
       });
       setDomainConfig(res);
+      // Blacksmith ronde 1 PR #170 temuan 2: pesan sukses backend
+      // selalu Indonesia — disimpan sebagai mentahBahasaId dan
+      // diputuskan saat render (Indonesia: apa adanya; Inggris:
+      // terjemahan kunci), termasuk sesudah saklar bahasa.
       setDomainFeedback({
         type: 'success',
-        message: res.message || 'Domain berhasil diverifikasi dan HTTPS otomatis telah diaktifkan!',
+        kunci: 'pengaturan.domainAktifPesan',
+        mentahBahasaId: res.message || undefined,
       });
     } catch (err: unknown) {
-      setDomainFeedback({
-        type: 'error',
-        message: getErrorMessage(err, 'Gagal mengonfigurasi domain. Periksa kembali DNS Record Anda.'),
-      });
+      const pesan = nilaiPesanGalat(err);
+      if (typeof pesan !== 'string') {
+        setDomainFeedback({ type: 'error', ...pesan });
+      } else if (pesan) {
+        setDomainFeedback({ type: 'error', message: pesan });
+      } else {
+        setDomainFeedback({ type: 'error', kunci: 'pengaturan.gagalKonfigurasiDomain' });
+      }
     } finally {
       setIsDomainSaving(false);
     }
@@ -598,10 +645,10 @@ export const Settings: React.FC = () => {
     setIsDomainDeleting(true);
     try {
       const confirmed = await confirmModal({
-        title: 'Lepas Domain Kustom',
-        message: 'Apakah Anda yakin ingin melepas domain dan mengembalikan akses ke IP publik bawaan?',
+        title: t('pengaturan.lepasDomainJudul'),
+        message: t('pengaturan.lepasDomainPesan'),
         danger: true,
-        confirmText: 'Ya, Lepas Domain',
+        confirmText: t('pengaturan.yaLepasDomain'),
       });
       if (!confirmed) {
         return;
@@ -610,15 +657,14 @@ export const Settings: React.FC = () => {
       setDomainFeedback(null);
       await api.system.domain.delete();
       setInputDomain('');
-      setDomainFeedback({
-        type: 'info',
-        message: 'Domain kustom berhasil dilepas. Sistem kembali menggunakan alamat IP server.',
-      });
+      setDomainFeedback({ type: 'info', kunci: 'pengaturan.domainDilepasPesan' });
       void loadDomainConfig();
     } catch (err: unknown) {
+      const pesan = nilaiPesanGalat(err);
       setDomainFeedback({
         type: 'error',
-        message: 'Gagal menghapus domain: ' + getErrorMessage(err),
+        kunci: 'pengaturan.gagalHapusDomain',
+        nilai: { pesan: pesan || { kunci: 'umum.kesalahanSistem' } },
       });
     } finally {
       deletingDomainRef.current = false;
@@ -633,7 +679,7 @@ export const Settings: React.FC = () => {
       <PageHeader description={t('pengaturan.deskripsi')} />
 
       {loadError && (
-        <QueryError message={loadError} onRetry={() => void loadSettings()} />
+        <QueryError message={getErrorMessage(loadError.galat)} onRetry={() => void loadSettings()} />
       )}
 
       {/* Subnav Pengaturan — grid 2 kolom berpill di ponsel (B-1664),
@@ -723,7 +769,7 @@ export const Settings: React.FC = () => {
           isDomainSaving={isDomainSaving}
           isDomainDeleting={isDomainDeleting}
           domainFeedback={domainFeedback}
-          domainError={domainError}
+          domainError={domainError ? getErrorMessage(domainError.galat) : null}
           serverIP={serverIP}
           setInputDomain={setInputDomain}
           setInputMode={setInputMode}
@@ -747,7 +793,7 @@ export const Settings: React.FC = () => {
         <BackupTab
           backupStatus={backupStatus}
           isBackupLoading={isBackupLoading}
-          backupError={backupError}
+          backupError={backupError ? getErrorMessage(backupError.galat) : null}
           exportFormat={exportFormat}
           selectedBackupFile={selectedBackupFile}
           isRestoring={isRestoring}
@@ -778,7 +824,12 @@ export const Settings: React.FC = () => {
           dimuatPada={settingsDimuatPada}
           savingKey={savingKey}
           deletingKey={deletingSettingKey}
-          galatNilaiSetting={galatNilaiSetting}
+          galatNilaiSetting={
+            galatNilaiSetting && {
+              key: galatNilaiSetting.key,
+              pesan: t(galatNilaiSetting.kunci),
+            }
+          }
           onRefresh={() => void loadSettings()}
           onOpenCreateModal={() => setIsCreateSettingOpen(true)}
           onEditChange={(key, val) => {
@@ -807,8 +858,8 @@ export const Settings: React.FC = () => {
         isOpen={isCreateSettingOpen}
         isCreating={isCreatingSetting}
         newSetting={newSetting}
-        galatKunci={galatSetting?.field === 'key' ? galatSetting.pesan : undefined}
-        galatNilai={galatSetting?.field === 'value' ? galatSetting.pesan : undefined}
+        galatKunci={galatSetting?.field === 'key' ? t(galatSetting.kunci) : undefined}
+        galatNilai={galatSetting?.field === 'value' ? t(galatSetting.kunci) : undefined}
         onClose={() => { setIsCreateSettingOpen(false); setGalatSetting(null); }}
         onChange={(field, value) => {
           setNewSetting((prev) => ({ ...prev, [field]: value }));

@@ -1,8 +1,10 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { UsersPage } from './Users';
 import { ToastProvider } from '../context/ToastContext';
 import type { User } from '../types';
+import { ApiError } from '../api/client';
+import { aturBahasaAktif } from '../lib/bahasa/inti';
 
 // B-450: drawer detail pengguna — kegagalan users.get wajib menjadi
 // keadaan galat + coba lagi di drawer, bukan "Memuat detail..."
@@ -28,10 +30,21 @@ vi.mock('../api/client', () => ({
   ApiError: class ApiError extends Error {
     status: number;
     code: string;
-    constructor(status: number, code: string, message: string) {
+    kunciPesan?: string;
+    nilaiPesan?: Record<string, string | number>;
+    constructor(
+      status: number,
+      code: string,
+      message: string,
+      _param?: string,
+      kunciPesan?: string,
+      nilaiPesan?: Record<string, string | number>,
+    ) {
       super(message);
       this.status = status;
       this.code = code;
+      this.kunciPesan = kunciPesan;
+      this.nilaiPesan = nilaiPesan;
     }
   },
   setCsrfToken: vi.fn(),
@@ -490,5 +503,81 @@ describe('UsersPage — buang perubahan drawer Tambah Pengguna mereset form (PR-
     expect(sandiBaru).toHaveValue('');
     expect(sandiBaru).toHaveAttribute('type', 'password');
     expect(screen.queryByText('Nama tampilan wajib diisi.')).toBeNull();
+  });
+});
+
+// Blacksmith ronde 4 PR #170: galat muat detail berkunci kamus
+// (galat frontend jaringan) disimpan mentah dan diterjemahkan
+// saat render — saklar bahasa saat drawer terbuka wajib mengubah
+// SELURUH peringatan tanpa permintaan kedua; pesan mentah
+// backend tetap apa adanya (hanya bingkainya yang berganti).
+describe('UsersPage — galat detail mengikuti saklar bahasa (Blacksmith ronde 4 PR #170)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    aturBahasaAktif('id');
+    mockList.mockResolvedValue({ items: [PENGGUNA] });
+  });
+
+  afterEach(() => act(() => aturBahasaAktif('id')));
+
+  it('galat jaringan berkunci ikut berganti bahasa tanpa permintaan kedua', async () => {
+    mockGet.mockRejectedValue(
+      new ApiError(
+        0,
+        'network_error',
+        'Tidak dapat menghubungi server Route-X. Periksa koneksi jaringan.',
+        undefined,
+        'umum.tidakDapatMenghubungiServer',
+      ),
+    );
+    render(
+      <ToastProvider>
+        <UsersPage />
+      </ToastProvider>
+    );
+
+    const kelola = await screen.findAllByRole('button', { name: 'Kelola' });
+    fireEvent.click(kelola[0]);
+    expect(
+      await screen.findByText(
+        'Detail pengguna belum dapat dimuat: Tidak dapat menghubungi server Route-X. Periksa koneksi jaringan.'
+      )
+    ).toBeInTheDocument();
+    expect(mockGet).toHaveBeenCalledTimes(1);
+
+    act(() => aturBahasaAktif('en'));
+    const peringatan = screen.getByText(
+      'User details could not be loaded yet: Cannot reach the Route-X server. Check your network connection.'
+    );
+    expect(peringatan).toBeInTheDocument();
+    // Toast sesaat boleh tetap berbahasa lama; peringatan menetap
+    // di drawer wajib bersih dari residu bahasa sebelumnya.
+    expect(peringatan.textContent).not.toContain('Tidak dapat menghubungi server');
+    expect(mockGet).toHaveBeenCalledTimes(1);
+  });
+
+  it('pesan mentah backend tetap apa adanya sesudah saklar bahasa', async () => {
+    mockGet.mockRejectedValue(new Error('server menolak detail'));
+    render(
+      <ToastProvider>
+        <UsersPage />
+      </ToastProvider>
+    );
+
+    const kelola = await screen.findAllByRole('button', { name: 'Kelola' });
+    fireEvent.click(kelola[0]);
+    expect(
+      await screen.findByText(
+        'Detail pengguna belum dapat dimuat: server menolak detail'
+      )
+    ).toBeInTheDocument();
+
+    act(() => aturBahasaAktif('en'));
+    expect(
+      screen.getByText(
+        'User details could not be loaded yet: server menolak detail'
+      )
+    ).toBeInTheDocument();
+    expect(mockGet).toHaveBeenCalledTimes(1);
   });
 });

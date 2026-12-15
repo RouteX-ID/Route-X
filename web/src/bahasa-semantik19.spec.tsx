@@ -83,7 +83,7 @@ describe('B-1056: fallback wilayah/jenis egress berbahasa antarmuka', () => {
 });
 
 describe('B-1057: label mode/strategi Inggris polos menjadi Bahasa Indonesia', () => {
-  const kasus: Array<{ berkas: string; hilang: string[]; tampil: string[] }> = [
+  const kasus: Array<{ berkas: string; hilang: string[]; tampil: string[]; kamus?: Array<[keyof typeof kamusId, string]> }> = [
     {
       berkas: 'components/routing/CreateRuleDrawer.tsx',
       hilang: ['>Model Only<', 'Failover &amp; Combo Cascade'],
@@ -107,7 +107,9 @@ describe('B-1057: label mode/strategi Inggris polos menjadi Bahasa Indonesia', (
     {
       berkas: 'components/cli/CLIToolCard.tsx',
       hilang: ["routing: 'Smart Routing'", "combo: 'Combo Cascade'", "'Smart Combo Cascade:'"],
-      tampil: ["model_only: 'Model Saja'", "routing: 'Perutean Cerdas'", "combo: 'Failover & Kaskade Combo'", "'Target Failover & Kaskade Combo Cerdas:'"],
+      // PR-I5: label kini kunci kamus; nilai id identik literal lama.
+      tampil: ["model_only: t('cli.modeModelSaja')", "routing: t('cli.modePeruteanCerdas')", "combo: t('cli.modeCombo')", "t('cli.targetCombo')"],
+      kamus: [['cli.modeModelSaja', 'Model Saja'], ['cli.modePeruteanCerdas', 'Perutean Cerdas'], ['cli.modeCombo', 'Failover & Kaskade Combo'], ['cli.targetCombo', 'Target Failover & Kaskade Combo Cerdas:']],
     },
     {
       berkas: 'components/providers/ModelsTab.tsx',
@@ -121,11 +123,12 @@ describe('B-1057: label mode/strategi Inggris polos menjadi Bahasa Indonesia', (
     },
   ];
 
-  for (const { berkas, hilang, tampil } of kasus) {
+  for (const { berkas, hilang, tampil, kamus } of kasus) {
     it(`${berkas}: label Inggris hilang, padanan Indonesia tampil`, () => {
       const src = baca(berkas);
       for (const s of hilang) expect(src, `${berkas} :: ${s}`).not.toContain(s);
       for (const s of tampil) expect(src, `${berkas} :: ${s}`).toContain(s);
+      for (const [kunci, literal] of kamus ?? []) expect(kamusId[kunci]).toBe(literal);
     });
   }
 });
@@ -150,7 +153,9 @@ describe('B-1059: tombol uji webhook berlabel "Uji"', () => {
   it('Webhooks tidak lagi merender tombol teks "Test"', () => {
     const src = baca('pages/Webhooks.tsx');
     expect(src).not.toMatch(/>\s*Test\s*<\/Button>/);
-    expect(src).toMatch(/>\s*Uji\s*<\/Button>/);
+    // PR-I5: label tombol kini kunci kamus; nilai id identik 'Uji'.
+    expect(src).toMatch(/>\s*\{t\('webhook\.uji'\)\}\s*<\/Button>/);
+    expect(kamusId['webhook.uji']).toBe('Uji');
   });
 });
 

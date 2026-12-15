@@ -9,6 +9,7 @@ import { EgressPoolCard } from './components/egress/EgressPoolCard';
 import { CLIEnvBanner, type CLIEnvBannerProps } from './components/cli/CLIEnvBanner';
 import { APIKeyCard } from './components/apikeys/APIKeyCard';
 import { ToastProvider } from './context/ToastContext';
+import { kamusId } from './lib/bahasa/kamus-id';
 import type {
   APIKey,
   EgressPool,
@@ -281,7 +282,7 @@ describe('penjaga sumber Batch B', () => {
     const cred = baca('components/providers/CredentialsTab.tsx');
     expect(cred).not.toContain('bg-emerald-500/10 text-emerald-400 border-emerald-500/30');
     const wh = baca('pages/Webhooks.tsx');
-    expect(wh).toContain("variant=\"success\">Aktif</Badge>");
+    expect(wh).toContain("<Badge variant=\"success\">{t('umum.statusAktif')}</Badge>"); expect(kamusId['umum.statusAktif']).toBe('Aktif');
   });
 
   it('P-16 (disesuaikan B-896/B-900): bingkai fokus tunggal — ring ganda gugur, tanpa alfa', () => {

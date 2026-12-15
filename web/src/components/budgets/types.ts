@@ -1,4 +1,5 @@
 import type { Budget, RateLimit, APIKey, Model } from '../../types';
+import type { KunciBahasa } from '../../lib/bahasa/kamus-id';
 
 export type BudgetTab = 'budgets' | 'limits';
 
@@ -71,15 +72,17 @@ export interface RateLimitCardProps {
 // B-948: deskriptor galat validasi induk — onSubmit mengembalikannya
 // (atau null bila lolos) agar drawer menampilkan pesan yang sama
 // sebagai galat inline terasosiasi ke field pemiliknya (pola B-812).
-// Toast induk tetap terpicu persis seperti sebelumnya.
+// Toast induk tetap terpicu persis seperti sebelumnya. Deskriptor
+// membawa KUNCI kamus, bukan teks terjemahan, agar galat inline
+// ikut saklar bahasa (Blacksmith ronde 2 PR #170 temuan 2).
 interface GalatBudgetForm {
   field: 'nama' | 'batas' | 'ambang' | 'target';
-  pesan: string;
+  kunci: KunciBahasa;
 }
 
 interface GalatRateLimitForm {
   field: 'batas' | 'target';
-  pesan: string;
+  kunci: KunciBahasa;
 }
 
 export interface CreateBudgetDrawerProps {

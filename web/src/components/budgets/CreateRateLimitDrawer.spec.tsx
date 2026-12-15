@@ -58,7 +58,7 @@ describe('CreateRateLimitDrawer — Select wajib ber-required (B-904)', () => {
 // B-948 (Putaran Bersih UI/UX #16): validasi induk Budgets.tsx wajib
 // tampil sebagai galat inline terasosiasi di dalam drawer — sebelumnya
 // hanya toast. Satu sumber validasi di induk: onSubmit mengembalikan
-// deskriptor {field, pesan} (toast induk tetap terpicu, dikunci
+// deskriptor {field, kunci} (toast induk tetap terpicu, dikunci
 // Budgets.b848.spec); pesan lintas-field "isi minimal satu batas"
 // menempel ke grup RPM/TPM/RPS mengikuti pola pasangan
 // CreateAPIKeyDrawer (B-812). Pesan persis pesan toast induk.
@@ -66,7 +66,7 @@ describe('CreateRateLimitDrawer — galat inline dari deskriptor induk (B-948)',
   it('field batas → galat grup terhubung ke RPM, TPM, dan RPS', async () => {
     const onSubmit = vi.fn(async () => ({
       field: 'batas' as const,
-      pesan: 'Isi minimal satu batas (RPM/TPM/RPS) lebih dari 0.',
+      kunci: 'anggaran.isiMinimalSatuBatas' as const,
     }));
     render(
       <CreateRateLimitDrawer
@@ -94,7 +94,7 @@ describe('CreateRateLimitDrawer — galat inline dari deskriptor induk (B-948)',
   it('field target → galat pada Select target (pola error Select B-926)', async () => {
     const onSubmit = vi.fn(async () => ({
       field: 'target' as const,
-      pesan: 'Pilih atau masukkan target cakupan.',
+      kunci: 'anggaran.pilihTargetCakupan' as const,
     }));
     render(
       <CreateRateLimitDrawer

@@ -72,21 +72,21 @@ describe('B-1118: keluarga "Reset" menjadi "Setel Ulang"', () => {
     expect(src).not.toContain('Reset Bulanan');
     expect(src).not.toContain('Reset Periode');
     expect(src).not.toContain('Frekuensi siklus reset:');
-    expect(src).toContain('Setel Ulang Harian');
-    expect(src).toContain('Setel Ulang Mingguan');
-    expect(src).toContain('Setel Ulang Bulanan');
-    expect(src).toContain('Setel Ulang Periode');
-    expect(src).toContain('Frekuensi siklus setel ulang:');
+    expect(src).toContain("t('anggaran.setelUlangHarian')"); expect(kamusId['anggaran.setelUlangHarian']).toBe('Setel Ulang Harian');
+    expect(src).toContain("t('anggaran.setelUlangMingguan')"); expect(kamusId['anggaran.setelUlangMingguan']).toBe('Setel Ulang Mingguan');
+    expect(src).toContain("t('anggaran.setelUlangBulanan')"); expect(kamusId['anggaran.setelUlangBulanan']).toBe('Setel Ulang Bulanan');
+    expect(src).toContain("{t('anggaran.setelUlangPeriode')}"); expect(kamusId['anggaran.setelUlangPeriode']).toBe('Setel Ulang Periode');
+    expect(src).toContain("t('anggaran.frekuensiSiklus'"); expect(kamusId['anggaran.frekuensiSiklus']).toBe('Frekuensi siklus setel ulang: {periode}');
   });
 
   it('CreateBudgetDrawer: label + deskripsi opsi memakai "Setel Ulang"', () => {
     const src = baca('components/budgets/CreateBudgetDrawer.tsx');
     expect(src).not.toContain('Periode Reset');
     expect(src).not.toContain('Reset pagu setiap');
-    expect(src).toContain('Periode Setel Ulang');
-    expect(src).toContain('Setel ulang pagu setiap 24 jam');
-    expect(src).toContain('Setel ulang pagu setiap awal pekan');
-    expect(src).toContain('Setel ulang pagu setiap tanggal 1 bulan');
+    expect(src).toContain("label={t('anggaran.periodeSetelUlangLabel')}"); expect(kamusId['anggaran.periodeSetelUlangLabel']).toBe('Periode Setel Ulang');
+    expect(src).toContain("description: t('anggaran.periodeHarianDeskripsi')"); expect(kamusId['anggaran.periodeHarianDeskripsi']).toBe('Setel ulang pagu setiap 24 jam');
+    expect(src).toContain("description: t('anggaran.periodeMingguanDeskripsi')"); expect(kamusId['anggaran.periodeMingguanDeskripsi']).toBe('Setel ulang pagu setiap awal pekan');
+    expect(src).toContain("description: t('anggaran.periodeBulananDeskripsi')"); expect(kamusId['anggaran.periodeBulananDeskripsi']).toBe('Setel ulang pagu setiap tanggal 1 bulan');
   });
 
   it('Budgets: dialog konfirmasi + toast memakai "Setel Ulang"', () => {
@@ -97,12 +97,12 @@ describe('B-1118: keluarga "Reset" menjadi "Setel Ulang"', () => {
     expect(src).not.toContain('berhasil direset ke nol');
     expect(src).not.toContain("'Anggaran Direset'");
     expect(src).not.toContain('Gagal reset anggaran');
-    expect(src).toContain("title: 'Setel Ulang Pemakaian Anggaran?'");
-    expect(src).toContain('Setel ulang pemakaian anggaran periode ini');
-    expect(src).toContain("confirmText: 'Ya, Setel Ulang'");
-    expect(src).toContain('berhasil disetel ulang ke nol');
-    expect(src).toContain("'Anggaran Disetel Ulang'");
-    expect(src).toContain('Gagal menyetel ulang anggaran');
+    expect(src).toContain("title: t('anggaran.setelUlangJudul')"); expect(kamusId['anggaran.setelUlangJudul']).toBe('Setel Ulang Pemakaian Anggaran?');
+    expect(src).toContain("message: t('anggaran.setelUlangPesan')"); expect(kamusId['anggaran.setelUlangPesan']).toContain('Setel ulang pemakaian anggaran periode ini');
+    expect(src).toContain("confirmText: t('anggaran.yaSetelUlang')"); expect(kamusId['anggaran.yaSetelUlang']).toBe('Ya, Setel Ulang');
+    expect(src).toContain("t('anggaran.disetelUlangPesan')"); expect(kamusId['anggaran.disetelUlangPesan']).toContain('berhasil disetel ulang ke nol');
+    expect(src).toContain("t('anggaran.disetelUlang')"); expect(kamusId['anggaran.disetelUlang']).toBe('Anggaran Disetel Ulang');
+    expect(src).toContain("t('anggaran.gagalSetelUlang'"); expect(kamusId['anggaran.gagalSetelUlang']).toContain('Gagal menyetel ulang anggaran');
   });
 
   it('RoutingRules: dialog breaker memakai "Setel Ulang Pemutus Sirkuit"', () => {
@@ -134,14 +134,19 @@ describe('B-1118: keluarga "Reset" menjadi "Setel Ulang"', () => {
     expect(src).not.toContain('Kata sandi direset');
     expect(src).not.toContain("toast.error('Gagal reset: '");
     expect(src).not.toContain('Reset Kata Sandi Paksa *');
-    expect(src).toContain("title: 'Setel Ulang Kata Sandi Paksa?'");
-    expect(src).toContain("confirmText: 'Ya, Setel Ulang'");
-    expect(src).toContain('Kata sandi disetel ulang');
-    expect(src).toContain("toast.error('Gagal menyetel ulang: '");
-    expect(src).toContain('Setel Ulang Kata Sandi Paksa *');
+    expect(src).toContain("title: t('pengguna.setelUlangPaksaJudul')"); expect(kamusId['pengguna.setelUlangPaksaJudul']).toBe('Setel Ulang Kata Sandi Paksa?');
+    expect(src).toContain("confirmText: t('pengguna.yaSetelUlang')"); expect(kamusId['pengguna.yaSetelUlang']).toBe('Ya, Setel Ulang');
+    expect(src).toContain("t('pengguna.sandiDisetelUlang')"); expect(kamusId['pengguna.sandiDisetelUlang']).toContain('Kata sandi disetel ulang');
+    expect(src).toContain("toast.error(t('pengguna.gagalMenyetelUlang'"); expect(kamusId['pengguna.gagalMenyetelUlang']).toContain('Gagal menyetel ulang: ');
+    expect(src).toContain("{t('pengguna.setelUlangPaksaLabel')}"); expect(kamusId['pengguna.setelUlangPaksaLabel']).toBe('Setel Ulang Kata Sandi Paksa *');
     // Keempat situs "Setel Ulang" di berkas ini (judul + konfirmasi +
-    // label + tombol kirim) — tombol kirim :988 tanpa teks lain.
-    expect(src.split('Setel Ulang').length - 1).toBe(4);
+    // label + tombol kirim) — kini empat kunci kamus, masing-masing
+    // tepat satu situs t('...') dan nilai id-nya memuat "Setel Ulang".
+    const kunciSetelUlang = ['pengguna.setelUlangPaksaJudul', 'pengguna.yaSetelUlang', 'pengguna.setelUlangPaksaLabel', 'pengguna.setelUlang'] as const;
+    for (const kunci of kunciSetelUlang) {
+      expect(kamusId[kunci]).toContain('Setel Ulang');
+    }
+    expect(kunciSetelUlang.reduce((n, kunci) => n + src.split(`t('${kunci}')`).length - 1, 0)).toBe(4);
   });
 
   it('RequestFilterBar: aria-label + tombol memakai "Setel Ulang"', () => {
@@ -222,7 +227,8 @@ describe('B-1120: "fallback" di prosa panduan menjadi "cadangan"', () => {
     expect(baca('components/providers/ProviderIcons.tsx')).not.toContain('URL redirect fallback');
     expect(kamusId['penyedia.presetHuggingFacePetunjuk']).toContain('URL redirect cadangan');
     expect(baca('pages/Budgets.tsx')).not.toContain('Kebijakan fallback default');
-    expect(baca('pages/Budgets.tsx')).toContain('Kebijakan cadangan bawaan');
+    expect(baca('pages/Budgets.tsx')).toContain("t('anggaran.hapusBatasPesanLabel'"); expect(kamusId['anggaran.hapusBatasPesanLabel']).toContain('Kebijakan cadangan bawaan');
+    expect(baca('pages/Budgets.tsx')).toContain("t('anggaran.hapusBatasPesan')"); expect(kamusId['anggaran.hapusBatasPesan']).toContain('Kebijakan cadangan bawaan');
     expect(baca('pages/RoutingRules.tsx')).not.toContain('Jalur fallback akan');
     expect(baca('pages/RoutingRules.tsx')).toContain('perutean.hapusAturanPesanNama'); expect(kamusId['perutean.hapusAturanPesanNama']).toContain('Jalur cadangan akan');
   });
@@ -293,9 +299,10 @@ describe('B-1130: "Mode Server Host" / "Mode Remote Client" / "Auto-Loader Shell
     expect(src).not.toContain('Mode Server Host:');
     expect(src).not.toContain('Mode Remote Client:');
     expect(src).not.toContain('Auto-Loader');
-    expect(src).toContain('Mode Host Server:');
-    expect(src).toContain('Pemuatan-Otomatis Shell Host');
-    expect(src).toContain('dilengkapi <strong>Pemuatan-Otomatis</strong>');
+    expect(src).toContain("<strong>{t('cli.modeHostServerLabel')}</strong>"); expect(kamusId['cli.modeHostServerLabel']).toBe('Mode Host Server:');
+    expect(src).toContain("{t('cli.pemuatanOtomatisShellHost')}"); expect(kamusId['cli.pemuatanOtomatisShellHost']).toBe('Pemuatan-Otomatis Shell Host');
+    expect(src).toContain("{t('cli.hostSudahDilengkapi')}"); expect(kamusId['cli.hostSudahDilengkapi']).toContain('dilengkapi ');
+    expect(src).toContain("<strong>{t('cli.pemuatanOtomatis')}</strong>"); expect(kamusId['cli.pemuatanOtomatis']).toBe('Pemuatan-Otomatis');
     // B-1639: "Mode Klien Remote:" PINDAH dari banner ke halaman
     // Client — banner tidak lagi memuat konteks remote sama sekali.
     // B-1640: frasa itu MATI bersama panel penjelasan yang dibuang
@@ -313,7 +320,7 @@ describe('B-1131: "Salin Snippet" menjadi "Salin Cuplikan"', () => {
     // halaman Client (di banner lama ia berada di cabang remote).
     const klien = baca('pages/Client.tsx');
     expect(klien).not.toContain('Salin Snippet');
-    expect(klien).toContain('Salin Cuplikan');
+    expect(klien).toContain("t('client.salinCuplikan')"); expect(kamusId['client.salinCuplikan']).toBe('Salin Cuplikan');
   });
 
   it('QuickStartGuide: tombol + toast memakai "Cuplikan"', () => {

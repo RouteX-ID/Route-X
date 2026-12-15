@@ -252,10 +252,14 @@ describe('B-1114: opsi blokir anggaran berbahasa Indonesia', () => {
     expect(src).not.toContain('Blokir Permintaan (429 Too Many Requests)');
     expect(src).not.toContain('Tolak request baru jika limit tercapai');
     // B-1718: label dipersingkat agar tidak terpotong elipsis di pemicu Select.
-    expect(src).toContain('Blokir Permintaan (HTTP 429)');
-    expect(src).toContain('Tolak permintaan baru jika batas tercapai');
+    // PR-I5: label/deskripsi kini kunci kamus; nilai id identik.
+    expect(src).toContain("t('anggaran.blokirPermintaanLabel')");
+    expect(kamusId['anggaran.blokirPermintaanLabel']).toBe('Blokir Permintaan (HTTP 429)');
+    expect(src).toContain("t('anggaran.blokirDeskripsi')");
+    expect(kamusId['anggaran.blokirDeskripsi']).toBe('Tolak permintaan baru jika batas tercapai');
     // Tetangga sudah Indonesia — tidak berubah.
-    expect(src).toContain('Peringatan Saja (Catat Log)');
+    expect(src).toContain("t('anggaran.peringatanSajaLabel')");
+    expect(kamusId['anggaran.peringatanSajaLabel']).toBe('Peringatan Saja (Catat Log)');
   });
 
   it('render: drawer menampilkan opsi blokir Indonesia (nilai bawaan block)', () => {
@@ -362,8 +366,12 @@ describe('B-1128: "hit / total" + "Rasio Hit Cache" di kartu cache', () => {
     const src = baca('components/settings/CacheTab.tsx');
     expect(src).not.toContain('Rasio Hit Cache');
     expect(src).not.toContain(' hit / ');
-    expect(src).toContain('Rasio Kena Cache');
-    expect(src).toContain(' kena / ');
+    // PR-I5: label + nilai kini kunci kamus; nilai id identik.
+    expect(src).toContain("t('pengaturan.rasioKenaCache')");
+    expect(kamusId['pengaturan.rasioKenaCache']).toBe('Rasio Kena Cache');
+    expect(src).toContain("'pengaturan.kenaTotalSatu'");
+    expect(kamusId['pengaturan.kenaTotalSatu']).toContain(' kena / ');
+    expect(kamusId['pengaturan.kenaTotalLain']).toContain(' kena / ');
   });
 });
 

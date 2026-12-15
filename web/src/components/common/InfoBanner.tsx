@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { AlertCircle, ChevronDown, Info, ShieldAlert } from 'lucide-react';
+import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 
 // InfoBanner — banner informasi ringkasan + detail terlipat (Fase 3 P5).
 //
@@ -40,6 +41,7 @@ export const InfoBanner: React.FC<InfoBannerProps> = ({
   className = '',
   liveRegion = false,
 }) => {
+  const { t } = useBahasa();
   const [terbuka, setTerbuka] = useState(false);
   const Ikon = IKON[variant];
   const adaDetail = React.Children.count(children) > 0;
@@ -65,7 +67,7 @@ export const InfoBanner: React.FC<InfoBannerProps> = ({
             aria-expanded={terbuka}
             className="shrink-0 self-start inline-flex items-center gap-1 text-[11px] font-semibold underline-offset-2 hover:underline cursor-pointer min-h-[44px] sm:min-h-[28px]"
           >
-            Detail
+            {t('umum.detail')}
             <ChevronDown
               className={`w-3.5 h-3.5 transition-transform ${terbuka ? 'rotate-180' : ''}`}
               aria-hidden="true"

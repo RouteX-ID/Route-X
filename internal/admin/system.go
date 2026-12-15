@@ -445,8 +445,9 @@ func (h *Handlers) getCacheStats(w http.ResponseWriter, r *http.Request) {
 func (h *Handlers) flushCache(w http.ResponseWriter, r *http.Request) {
 	if h.responseCache == nil {
 		_ = h.respond(w, r, http.StatusOK, CacheFlushResponseDTO{
-			Deleted: 0,
-			Message: "Response cache engine tidak terpasang",
+			Deleted:         0,
+			EngineAvailable: false,
+			Message:         "Response cache engine tidak terpasang",
 		})
 		return
 	}
@@ -462,8 +463,9 @@ func (h *Handlers) flushCache(w http.ResponseWriter, r *http.Request) {
 	// terpasang di atas memang no-op dan tetap tanpa audit.
 	h.writeAudit(r.Context(), r, "flush", "response_cache", "", map[string]any{"deleted": n})
 	_ = h.respond(w, r, http.StatusOK, CacheFlushResponseDTO{
-		Deleted: n,
-		Message: fmt.Sprintf("Berhasil menghapus %d entri response cache", n),
+		Deleted:         n,
+		EngineAvailable: true,
+		Message:         fmt.Sprintf("Berhasil menghapus %d entri response cache", n),
 	})
 }
 

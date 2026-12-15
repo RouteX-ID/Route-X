@@ -158,9 +158,9 @@ describe('S-01 — Permintaan menampilkan tanggal', () => {
 describe('S-02 — pola teks dialog konfirmasi', () => {
   it('dialog hapus anggaran menyebut nama + batas laju berjudul tanya bernama cakupan', () => {
     const isi = bacaSumber('pages/Budgets.tsx');
-    expect(isi).toContain('menghapus alokasi anggaran "${target.name}"');
-    expect(isi).toContain("title: 'Hapus Aturan Batas Laju?'");
-    expect(isi).toContain('menghapus aturan batas laju untuk ${labelTarget}');
+    expect(isi).toContain("t('anggaran.hapusPesanNama', { nama: target.name })"); expect(kamusId['anggaran.hapusPesanNama']).toContain('menghapus alokasi anggaran "{nama}"');
+    expect(isi).toContain("title: t('anggaran.hapusBatasJudul')"); expect(kamusId['anggaran.hapusBatasJudul']).toBe('Hapus Aturan Batas Laju?');
+    expect(isi).toContain("t('anggaran.hapusBatasPesanLabel', { label: labelTarget })"); expect(kamusId['anggaran.hapusBatasPesanLabel']).toContain('menghapus aturan batas laju untuk {label}');
   });
 
   it('dialog hapus aturan berjudul tanya dan menyebut nama aturan', () => {
@@ -170,10 +170,15 @@ describe('S-02 — pola teks dialog konfirmasi', () => {
   });
 
   it('label konfirmasi pengguna/webhook/penyedia berawalan Ya', () => {
+    // PR-I5: label konfirmasi kini kunci kamus; nilai id-nya tetap
+    // berawalan Ya (dikunci lewat kamusId, pola perutean di atas).
     expect(bacaSumber('pages/Users.tsx')).toContain(
-      "status === 'active' ? 'Ya, Aktifkan' : 'Ya, Nonaktifkan'",
+      "status === 'active' ? t('pengguna.yaAktifkan') : t('pengguna.yaNonaktifkan')",
     );
-    expect(bacaSumber('pages/Webhooks.tsx')).toContain("confirmText: 'Ya, Hapus'");
+    expect(kamusId['pengguna.yaAktifkan']).toBe('Ya, Aktifkan');
+    expect(kamusId['pengguna.yaNonaktifkan']).toBe('Ya, Nonaktifkan');
+    expect(bacaSumber('pages/Webhooks.tsx')).toContain("confirmText: t('webhook.yaHapus')");
+    expect(kamusId['webhook.yaHapus']).toBe('Ya, Hapus');
     expect(bacaSumber('pages/Providers.tsx')).toContain(
       "confirmText: t('penyedia.hapusPermanenKonfirmasi')",
     );
@@ -250,21 +255,21 @@ describe('S-03 — Nonaktifkan Kunci API memakai dialog', () => {
 describe('S-04 — toast sukses satu struktur berjudul', () => {
   it('judul Kelas A/B hadir di berkasnya; judul Inggris hilang', () => {
     const pasangan: Array<[string, string]> = [
-      ['pages/Users.tsx', "'Pengguna Dibuat'"],
-      ['pages/Users.tsx', "'Pengguna Dihapus'"],
-      ['pages/Users.tsx', "'Kata Sandi Disetel Ulang'"],
+      ['pages/Users.tsx', "t('pengguna.dibuatJudul')"],
+      ['pages/Users.tsx', "t('pengguna.dihapusJudul')"],
+      ['pages/Users.tsx', "t('pengguna.sandiDisetelUlangJudul')"],
       ['pages/Providers.tsx', "t('penyedia.penyediaDihapus')"],
       ['pages/Providers.tsx', "t('penyedia.disalin')"],
       ['pages/Providers.tsx', "t('penyedia.probeSelesai')"],
       ['components/providers/CredentialsTab.tsx', "t('penyedia.tokenDiperbarui')"],
       ['components/providers/AddModelModal.tsx', "t('penyedia.modelDitambahkan')"],
-      ['pages/Webhooks.tsx', "'Webhook Dibuat'"],
-      ['pages/Webhooks.tsx', "'Uji Webhook Terkirim'"],
+      ['pages/Webhooks.tsx', "t('webhook.dibuatJudul')"],
+      ['pages/Webhooks.tsx', "t('webhook.ujiTerkirimJudul')"],
       ['components/routing/CreateRuleDrawer.tsx', "t('perutean.aturanDibuatJudul')"],
       ['pages/RoutingRules.tsx', "t('perutean.aturanDihapusJudul')"],
-      ['pages/Budgets.tsx', "'Batas Laju Dibuat'"],
-      ['pages/Client.tsx', "'Cakupan Kunci Diperbarui'"],
-      ['pages/Settings.tsx', "'Basis Data Dipulihkan'"],
+      ['pages/Budgets.tsx', "t('anggaran.batasDibuat')"],
+      ['pages/Client.tsx', "t('client.cakupanDiperbaruiJudul')"],
+      ['pages/Settings.tsx', "t('pengaturan.basisDataDipulihkan')"],
       ['components/apikeys/APIKeyCard.tsx', "t('kunciApi.disalin')"],
       ['pages/Login.tsx', "t('palet.disalin')"],
     ];
@@ -272,7 +277,17 @@ describe('S-04 — toast sukses satu struktur berjudul', () => {
       expect(bacaSumber(berkas), `${berkas} memuat ${judul}`).toContain(judul);
     }
     expect(bacaSumber('pages/Client.tsx')).not.toContain("'API Key Dibuat'");
-    expect(bacaSumber('pages/Client.tsx')).toContain("'Kunci API Dibuat'");
+    expect(bacaSumber('pages/Client.tsx')).toContain("t('client.kunciApiDibuatJudul')");
+    // PR-I5: judul di atas bernilai id literal lama di kamus.
+    expect(kamusId['pengguna.dibuatJudul']).toBe('Pengguna Dibuat');
+    expect(kamusId['pengguna.dihapusJudul']).toBe('Pengguna Dihapus');
+    expect(kamusId['pengguna.sandiDisetelUlangJudul']).toBe('Kata Sandi Disetel Ulang');
+    expect(kamusId['webhook.dibuatJudul']).toBe('Webhook Dibuat');
+    expect(kamusId['webhook.ujiTerkirimJudul']).toBe('Uji Webhook Terkirim');
+    expect(kamusId['anggaran.batasDibuat']).toBe('Batas Laju Dibuat');
+    expect(kamusId['client.cakupanDiperbaruiJudul']).toBe('Cakupan Kunci Diperbarui');
+    expect(kamusId['pengaturan.basisDataDipulihkan']).toBe('Basis Data Dipulihkan');
+    expect(kamusId['client.kunciApiDibuatJudul']).toBe('Kunci API Dibuat');
   });
 });
 

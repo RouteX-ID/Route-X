@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BudgetCard } from './components/budgets/BudgetCard';
 import { RestoreConfirmModal } from './components/settings/RestoreConfirmModal';
+import { kamusId } from './lib/bahasa/kamus-id';
 
 // PR-8 paket audit (B-1901 + B-1907 + B-1908): uji pengunci
 // kejujuran angka + sensus kelas situs yang diperbaiki.
@@ -106,13 +107,13 @@ describe('PR-8 — sensus situs', () => {
     ['pages/RoutingRules.tsx', 'rulesTerkunci = rulesBasi || isRulesLoading'],
     ['pages/Users.tsx', 'mintaTutupBuat(tutupBuat)'],
     ['pages/Client.tsx', 'useDaftarkanPemeriksaKotor(kunciUbah !== null && formUbah !== null, ubahKotor)'],
-    ['pages/Webhooks.tsx', 'aria-label={`Riwayat pengiriman webhook ${wh.name}`}'],
+    ['pages/Webhooks.tsx', "aria-label={t('webhook.riwayatAria', { nama: wh.name })}"],
     ['pages/Webhooks.tsx', 'aria-pressed={wh.enabled}'],
-    ['pages/Webhooks.tsx', 'aria-label={`Webhook ${wh.name}`}'],
+    ['pages/Webhooks.tsx', "aria-label={t('webhook.namaAria', { nama: wh.name })}"],
     ['pages/Budgets.tsx', 'budgetsTerkunci = budgetsBasi || isLoading'],
     ['pages/Users.tsx', 'aksiTerkunci = sumberBasi || isLoading'],
     ['components/dashboard/QuickStartGuide.tsx', 'min-h-[44px] sm:min-h-[28px] whitespace-nowrap'],
-    ['components/cli/CLIToolCard.tsx', 'aria-label={`Uji sambungan ${tool.name}`}'],
+    ['components/cli/CLIToolCard.tsx', "aria-label={t('cli.ujiSambunganAria', { nama: tool.name })}"],
     ['index.css', 'input[type="checkbox"]:not(.sr-only):hover:not(:disabled)'],
     ['index.css', 'input[type="checkbox"]:not(.sr-only):focus-visible'],
     ['index.css', 'input[type="checkbox"]:not(.sr-only):checked {'],
@@ -139,5 +140,11 @@ describe('PR-8 — sensus situs', () => {
     ['components/providers/ModelsTab.tsx', 'opacity-70 font-mono'],
   ])('%s tidak lagi memuat %s', (rel, pola) => {
     expect(baca(rel)).not.toContain(pola);
+  });
+
+  it('PR-I5: aria-label di atas bernilai id literal lama di kamus', () => {
+    expect(kamusId['webhook.riwayatAria']).toBe('Riwayat pengiriman webhook {nama}');
+    expect(kamusId['webhook.namaAria']).toBe('Webhook {nama}');
+    expect(kamusId['cli.ujiSambunganAria']).toBe('Uji sambungan {nama}');
   });
 });

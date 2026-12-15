@@ -9,7 +9,14 @@ import { PageHeader } from '../components/common/PageHeader';
 import { Coins, Plus, Sparkles, Gauge, AlertCircle } from 'lucide-react';
 import { useToast } from '../context/ToastContext';
 import { parseJumlahUsd } from '../utils/money';
+import { useBahasa } from '../lib/bahasa/BahasaProvider';
+import type { KunciBahasa } from '../lib/bahasa/kamus-id';
 import { QueryError } from '../components/common/QueryError';
+// Blacksmith ronde 4 PR #170: pesan galat muat yang TAMPIL
+// diterjemahkan saat render lewat helper utils/error (sadar
+// kunci kamus); helper budgets di bawah hanya membaca .message
+// dan tetap dipakai toast mutasi.
+import { getErrorMessage as pesanGalatTampil } from '../utils/error';
 import { PenandaDataTerakhir } from '../components/common/PenandaDataTerakhir';
 import { PeringatanDaftarTerpotong } from '../components/common/PeringatanDaftarTerpotong';
 import {
@@ -30,6 +37,7 @@ export interface BudgetsProps {
 
 export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
   const { toast, confirmModal } = useToast();
+  const { t } = useBahasa();
   const queryClient = useQueryClient();
 
   // Halaman Kunci API membaca anggaran lewat React Query ['budgets']
@@ -49,8 +57,8 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
   // FE-23: galat muat DIPISAH per sumber (budgetsError/limitsError) —
   // sebelumnya satu loadError bersama membuat tab yang sehat ikut
   // menampilkan layar galat dan CTA-nya lumpuh saat sumber lain gagal.
-  const [budgetsError, setBudgetsError] = useState<string | null>(null);
-  const [limitsError, setLimitsError] = useState<string | null>(null);
+  const [budgetsError, setBudgetsError] = useState<{ galat: unknown } | null>(null);
+  const [limitsError, setLimitsError] = useState<{ galat: unknown } | null>(null);
   // B-691 (Fase 35): keadaan basi PER SUMBER untuk daftar
   // anggaran — galat halaman dulu berbagi dengan daftar limits,
   // jadi gerbang toggle anggaran tidak boleh membaca galat bersama
@@ -146,37 +154,36 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
       }
 
       const terpotong: string[] = [];
-      if (kRes.status === 'fulfilled' && kRes.value?.terpotong) terpotong.push('kunci API');
+      if (kRes.status === 'fulfilled' && kRes.value?.terpotong) terpotong.push('kunciApi');
       if (mRes.status === 'fulfilled' && mRes.value?.terpotong) terpotong.push('model');
       // B-1441: daftar anggaran & batas laju di halaman ini hanya membaca
       // halaman pertama; next_cursor pada jawabannya berarti butir ke-51+
       // tidak tampil. Dulu kursor itu gugur di tipe klien ({items} saja)
       // sehingga pemotongan kedua sumber ini tidak pernah ditandai.
       if (bRes.status === 'fulfilled' && bRes.value?.next_cursor) terpotong.push('anggaran');
-      if (lRes.status === 'fulfilled' && lRes.value?.next_cursor) terpotong.push('batas laju');
+      if (lRes.status === 'fulfilled' && lRes.value?.next_cursor) terpotong.push('batasLaju');
       setSumberTerpotong(terpotong);
 
       // B-554: kegagalan sumber sekunder dicatat per sumber pada
       // muatan ini juga (sebelumnya ditelan: daftar lama bertahan
       // tanpa penanda dan label cakupan dibaca sebagai terukur).
       const gagal: string[] = [];
-      if (kRes.status === 'rejected') gagal.push('kunci API');
+      if (kRes.status === 'rejected') gagal.push('kunciApi');
       if (mRes.status === 'rejected') gagal.push('model');
       setSumberGagal(gagal);
 
       // FE-23: galat dicatat per sumber — tab yang sehat tidak lagi
       // ikut lumpuh oleh kegagalan sumber lain.
-      setBudgetsError(bRes.status === 'rejected' ? getErrorMessage(bRes.reason) : null);
-      setLimitsError(lRes.status === 'rejected' ? getErrorMessage(lRes.reason) : null);
+      setBudgetsError(bRes.status === 'rejected' ? { galat: bRes.reason } : null);
+      setLimitsError(lRes.status === 'rejected' ? { galat: lRes.reason } : null);
       // B-691: daftar anggaran basi hanya bila SUMBER ANGGARAN
       // yang gagal sementara daftar lamanya tampil.
       setBudgetsBasi(bRes.status === 'rejected' && budgetsAdaRef.current);
       // B-713: hal yang sama untuk daftar limits.
       setLimitsBasi(lRes.status === 'rejected' && limitsAdaRef.current);
     } catch (err: unknown) {
-      const pesan = getErrorMessage(err);
-      setBudgetsError(pesan);
-      setLimitsError(pesan);
+      setBudgetsError({ galat: err });
+      setLimitsError({ galat: err });
     } finally {
       setIsLoading(false);
     }
@@ -200,20 +207,20 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
     setResettingBudgetId(id);
     try {
       const ok = await confirmModal({
-        title: 'Setel Ulang Pemakaian Anggaran?',
-        message: 'Setel ulang pemakaian anggaran periode ini kembali ke nol? Tindakan ini akan membuka kembali akses jika sebelumnya terblokir.',
-        confirmText: 'Ya, Setel Ulang',
-        cancelText: 'Batal',
+        title: t('anggaran.setelUlangJudul'),
+        message: t('anggaran.setelUlangPesan'),
+        confirmText: t('anggaran.yaSetelUlang'),
+        cancelText: t('umum.batal'),
         danger: true,
       });
       if (!ok) return;
 
       await api.budgets.reset(id);
-      toast.success('Pemakaian anggaran periode ini berhasil disetel ulang ke nol.', 'Anggaran Disetel Ulang');
+      toast.success(t('anggaran.disetelUlangPesan'), t('anggaran.disetelUlang'));
       segarkanCacheAnggaran();
       void loadData();
     } catch (err: unknown) {
-      toast.error('Gagal menyetel ulang anggaran: ' + getErrorMessage(err));
+      toast.error(t('anggaran.gagalSetelUlang', { pesan: getErrorMessage(err) }));
     } finally {
       resettingBudgetIdRef.current = null;
       setResettingBudgetId(null);
@@ -231,11 +238,11 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
     setTogglingBudgetId(b.id);
     try {
       await api.budgets.toggle(b.id, !b.enabled);
-      toast.success(`Anggaran "${b.name}" ${!b.enabled ? 'diaktifkan' : 'dinonaktifkan'}.`, 'Status Anggaran Diubah');
+      toast.success(t(!b.enabled ? 'anggaran.diaktifkanPesan' : 'anggaran.dinonaktifkanPesan', { nama: b.name }), t('anggaran.statusDiubah'));
       segarkanCacheAnggaran();
       void loadData();
     } catch (err: unknown) {
-      toast.error('Gagal mengubah status anggaran: ' + getErrorMessage(err));
+      toast.error(t('anggaran.gagalUbahStatus', { pesan: getErrorMessage(err) }));
     } finally {
       setTogglingBudgetId(null);
     }
@@ -254,22 +261,22 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
     try {
       const target = budgets.find((b) => b.id === id);
       const confirmed = await confirmModal({
-        title: 'Hapus Alokasi Anggaran?',
+        title: t('anggaran.hapusJudul'),
         message: target
-          ? `Apakah Anda yakin ingin menghapus alokasi anggaran "${target.name}"? Batas pengeluaran untuk target ini tidak akan berlaku lagi.`
-          : 'Apakah Anda yakin ingin menghapus alokasi anggaran ini? Batas pengeluaran untuk target ini tidak akan berlaku lagi.',
-        confirmText: 'Ya, Hapus Anggaran',
-        cancelText: 'Batal',
+          ? t('anggaran.hapusPesanNama', { nama: target.name })
+          : t('anggaran.hapusPesan'),
+        confirmText: t('anggaran.yaHapusAnggaran'),
+        cancelText: t('umum.batal'),
         danger: true,
       });
       if (!confirmed) return;
 
       await api.budgets.delete(id);
-      toast.success('Alokasi anggaran berhasil dihapus.', 'Anggaran Dihapus');
+      toast.success(t('anggaran.dihapusPesan'), t('anggaran.dihapus'));
       segarkanCacheAnggaran();
       void loadData();
     } catch (err: unknown) {
-      toast.error('Gagal menghapus anggaran: ' + getErrorMessage(err));
+      toast.error(t('anggaran.gagalHapus', { pesan: getErrorMessage(err) }));
     } finally {
       deletingBudgetIdRef.current = null;
       setDeletingBudgetId(null);
@@ -281,8 +288,8 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
     // lapis kedua di belakang validasi drawer — dulu tidak diperiksa
     // di lapis mana pun, jadi anggaran bernama kosong lolos ke API.
     if (!formData.name.trim()) {
-      toast.error('Nama anggaran wajib diisi.', 'Data Anggaran Tidak Lengkap');
-      return { field: 'nama' as const, pesan: 'Nama anggaran wajib diisi.' };
+      toast.error(t('anggaran.namaWajib'), t('anggaran.dataTidakLengkap'));
+      return { field: 'nama' as const, kunci: 'anggaran.namaWajib' as const };
     }
     // B-948: pesan validasi yang sama kini juga dikembalikan sebagai
     // deskriptor agar drawer menampilkannya inline terasosiasi ke
@@ -299,20 +306,21 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
     // Budgets '100.00'), kecuali koma dinormalisasi ke titik.
     const hasilBatas = parseJumlahUsd(formData.max_spend_usd);
     if (!hasilBatas.ok) {
-      const pesan = hasilBatas.kunci === 'umum.formatJumlahTidakValid'
-        ? hasilBatas.pesan
-        : 'Batas maksimal wajib angka lebih dari 0 USD.';
-      toast.error(pesan, 'Data Anggaran Tidak Lengkap');
-      return { field: 'batas' as const, pesan };
+      const kunci: KunciBahasa = hasilBatas.kunci === 'umum.formatJumlahTidakValid'
+        ? hasilBatas.kunci
+        : 'anggaran.batasWajibPositif';
+      toast.error(t(kunci), t('anggaran.dataTidakLengkap'));
+      return { field: 'batas' as const, kunci };
     }
     if (!Number.isInteger(formData.alert_threshold) || formData.alert_threshold < 1 || formData.alert_threshold > 100) {
-      toast.error('Ambang peringatan wajib 1-100 persen.', 'Data Anggaran Tidak Lengkap');
-      return { field: 'ambang' as const, pesan: 'Ambang peringatan wajib 1-100 persen.' };
+      toast.error(t('anggaran.ambangWajib'), t('anggaran.dataTidakLengkap'));
+      return { field: 'ambang' as const, kunci: 'anggaran.ambangWajib' as const };
     }
     if (formData.scope !== 'global' && !formData.scope_id.trim()) {
-      const pesan = `Pilih target ${formData.scope === 'api_key' ? 'Kunci API' : 'Model'}.`;
-      toast.error(pesan, 'Data Anggaran Tidak Lengkap');
-      return { field: 'target' as const, pesan };
+      const kunci: KunciBahasa =
+        formData.scope === 'api_key' ? 'anggaran.pilihTargetKunci' : 'anggaran.pilihTargetModel';
+      toast.error(t(kunci), t('anggaran.dataTidakLengkap'));
+      return { field: 'target' as const, kunci };
     }
     try {
       await api.budgets.create({
@@ -326,11 +334,11 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
       });
       setIsCreateBudgetOpen(false);
       setBudgetInitialValues(undefined);
-      toast.success('Alokasi anggaran baru berhasil disimpan.', 'Anggaran Dibuat');
+      toast.success(t('anggaran.dibuatPesan'), t('anggaran.dibuat'));
       segarkanCacheAnggaran();
       void loadData();
     } catch (err: unknown) {
-      toast.error('Gagal membuat anggaran: ' + getErrorMessage(err));
+      toast.error(t('anggaran.gagalBuat', { pesan: getErrorMessage(err) }));
     }
   };
 
@@ -341,17 +349,17 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
     const tpm = num(formData.tokens_per_minute);
     const rps = num(formData.requests_per_second);
     if (rpm < 0 || tpm < 0 || rps < 0) {
-      toast.error('RPM/TPM/RPS tidak boleh negatif.', 'Data Batas Laju Tidak Lengkap');
-      return { field: 'batas' as const, pesan: 'RPM/TPM/RPS tidak boleh negatif.' };
+      toast.error(t('anggaran.batasNegatif'), t('anggaran.dataBatasTidakLengkap'));
+      return { field: 'batas' as const, kunci: 'anggaran.batasNegatif' as const };
     }
     if (rpm === 0 && tpm === 0 && rps === 0) {
-      toast.error('Isi minimal satu batas (RPM/TPM/RPS) lebih dari 0.', 'Data Batas Laju Tidak Lengkap');
-      return { field: 'batas' as const, pesan: 'Isi minimal satu batas (RPM/TPM/RPS) lebih dari 0.' };
+      toast.error(t('anggaran.isiMinimalSatuBatas'), t('anggaran.dataBatasTidakLengkap'));
+      return { field: 'batas' as const, kunci: 'anggaran.isiMinimalSatuBatas' as const };
     }
     const finalScopeId = formData.scope === 'global' ? 'global' : formData.scope_id.trim();
     if (!finalScopeId) {
-      toast.error('Pilih atau masukkan target cakupan.', 'Data Batas Laju Tidak Lengkap');
-      return { field: 'target' as const, pesan: 'Pilih atau masukkan target cakupan.' };
+      toast.error(t('anggaran.pilihTargetCakupan'), t('anggaran.dataBatasTidakLengkap'));
+      return { field: 'target' as const, kunci: 'anggaran.pilihTargetCakupan' as const };
     }
     try {
       await api.rateLimits.create({
@@ -367,10 +375,10 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
       });
       setIsCreateLimitOpen(false);
       setLimitInitialValues(undefined);
-      toast.success('Aturan batas laju berhasil dibuat', 'Batas Laju Dibuat');
+      toast.success(t('anggaran.batasDibuatPesan'), t('anggaran.batasDibuat'));
       void loadData();
     } catch (err: unknown) {
-      toast.error('Gagal membuat batas laju: ' + getErrorMessage(err));
+      toast.error(t('anggaran.gagalBuatBatas', { pesan: getErrorMessage(err) }));
     }
   };
 
@@ -389,34 +397,46 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
         ? getScopeDisplay(target.scope, target.scope_id, apiKeys, models).label
         : null;
       const confirmed = await confirmModal({
-        title: 'Hapus Aturan Batas Laju?',
+        title: t('anggaran.hapusBatasJudul'),
         message: labelTarget
-          ? `Apakah Anda yakin ingin menghapus aturan batas laju untuk ${labelTarget}? Kebijakan cadangan bawaan akan berlaku.`
-          : 'Apakah Anda yakin ingin menghapus aturan pembatasan laju ini? Kebijakan cadangan bawaan akan berlaku.',
+          ? t('anggaran.hapusBatasPesanLabel', { label: labelTarget })
+          : t('anggaran.hapusBatasPesan'),
         danger: true,
-        confirmText: 'Ya, Hapus Aturan',
-        cancelText: 'Batal',
+        confirmText: t('anggaran.yaHapusAturan'),
+        cancelText: t('umum.batal'),
       });
       if (!confirmed) return;
 
       await api.rateLimits.delete(id);
-      toast.success('Aturan batas laju berhasil dihapus', 'Batas Laju Dihapus');
+      toast.success(t('anggaran.batasDihapusPesan'), t('anggaran.batasDihapus'));
       void loadData();
     } catch (err: unknown) {
-      toast.error('Gagal menghapus: ' + getErrorMessage(err));
+      toast.error(t('anggaran.gagalHapusBatas', { pesan: getErrorMessage(err) }));
     } finally {
       deletingLimitIdRef.current = null;
       setDeletingLimitId(null);
     }
   };
 
+  const labelSumber = (kode: string): string =>
+    t(
+      (
+        {
+          kunciApi: 'anggaran.sumberKunciApi',
+          model: 'anggaran.sumberModel',
+          anggaran: 'anggaran.sumberAnggaran',
+          batasLaju: 'anggaran.sumberBatasLaju',
+        } as Record<string, KunciBahasa>
+      )[kode] ?? 'anggaran.sumberModel',
+    );
+
   return (
     <div className="space-y-6">
       <PageHeader
         description={
           activeTab === 'budgets'
-            ? 'Batas Anggaran & Kendali Biaya — plafon pengeluaran per periode untuk seluruh gateway, per kunci API, atau per model.'
-            : 'Batas Laju Trafik — batas permintaan dan token per menit (RPM/TPM) untuk seluruh gateway atau per kunci API.'
+            ? t('anggaran.deskripsiAnggaran')
+            : t('anggaran.deskripsiBatas')
         }
         actions={
           // B-1665 (temuan UI agy pada PR #14): saat keadaan kosong
@@ -438,7 +458,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
                 icon={<Plus className="w-4 h-4" />}
                 className="w-full sm:w-auto justify-center"
               >
-                Alokasikan Anggaran
+                {t('anggaran.alokasikan')}
               </Button>
             ) : null
           ) : limits.length > 0 || (!isLoading && Boolean(limitsError)) ? (
@@ -452,7 +472,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
               icon={<Plus className="w-4 h-4" />}
               className="w-full sm:w-auto justify-center"
             >
-              Tambah Batas Laju
+              {t('anggaran.tambahBatas')}
             </Button>
           ) : null
         }
@@ -474,7 +494,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
           }`}
         >
           <Coins className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 text-accent-text" />
-          <span>Batas Anggaran (USD)</span>
+          <span>{t('anggaran.tabAnggaran')}</span>
         </button>
         <button
           type="button"
@@ -490,7 +510,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
           }`}
         >
           <Gauge className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 text-accent-text" />
-          <span>Batas Laju Trafik (RPM / TPM)</span>
+          <span>{t('anggaran.tabBatas')}</span>
         </button>
       </div>
 
@@ -499,7 +519,15 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
           // Ronde 1 Neon PR #71 (4): dedupe pesan identik — kedua
           // sumber bisa gagal dengan pesan yang sama (mis. 502 /
           // blok catch mengisi keduanya dengan string yang sama).
-          message={Array.from(new Set([budgetsError, limitsError].filter(Boolean))).join(' ')}
+          // Dedupe SESUDAH terjemahan: kegagalan identik dari dua
+          // sumber tetap tampil sekali dalam bahasa aktif.
+          message={Array.from(
+            new Set(
+              [budgetsError, limitsError].flatMap((e) =>
+                e ? [pesanGalatTampil(e.galat)] : [],
+              ),
+            ),
+          ).join(' ')}
           onRetry={() => void loadData()}
         />
       )}
@@ -515,7 +543,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
         (activeTab === 'limits' && limitsError != null && limits.length > 0)) && <PenandaDataTerakhir />}
 
       {sumberTerpotong.length > 0 && (
-        <PeringatanDaftarTerpotong sumber={sumberTerpotong.join(', ')} className="mb-4" />
+        <PeringatanDaftarTerpotong sumber={sumberTerpotong.map(labelSumber).join(', ')} className="mb-4" />
       )}
 
       {/* B-554: penanda kegagalan sumber referensi sekunder. */}
@@ -526,9 +554,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
         >
           <AlertCircle className="w-4 h-4 shrink-0 text-amber-400 mt-0.5" />
           <div className="flex-1">
-            Daftar referensi gagal dimuat: {sumberGagal.join(', ')}. Label cakupan dan pilihan
-            target pada formulir memakai data terakhir yang berhasil dimuat (atau kosong bila
-            belum pernah termuat), bukan keadaan terukur saat ini.
+            {t('anggaran.referensiGagal', { sumber: sumberGagal.map(labelSumber).join(', ') })}
           </div>
         </div>
       )}
@@ -565,18 +591,18 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
               <Coins className="w-8 h-8 mx-auto text-text-muted/40" aria-hidden="true" />
               {/* B-865: judul blok keadaan = h3, sejajar judul keadaan Egress. */}
               <h3 className="text-sm font-semibold text-text-primary">
-                Daftar anggaran belum dapat dimuat
+                {t('anggaran.daftarBelumDimuat')}
               </h3>
               <p className="text-xs text-text-muted max-w-sm mx-auto">
-                Daftar anggaran belum terukur karena muatan gagal. Gunakan tombol coba lagi di pesan galat di atas.
+                {t('anggaran.daftarBelumTerukur')}
               </p>
             </div>
           ) : budgets.length === 0 && !budgetsError ? (
             <EmptyState
               data-testid="budgets-empty-state"
               icon={<Coins className="w-5 h-5" />}
-              title="Belum Ada Anggaran yang Dialokasikan"
-              description="Tetapkan pagu pengeluaran inferensi USD (harian, mingguan, atau bulanan) untuk mencegah lonjakan biaya upstream tanpa terduga."
+              title={t('anggaran.kosongJudul')}
+              description={t('anggaran.kosongDeskripsi')}
               action={
                 <div className="flex flex-col sm:flex-row items-center justify-center gap-2">
                   <Button
@@ -588,14 +614,14 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
                     }}
                     icon={<Plus className="w-4 h-4" />}
                   >
-                    Alokasikan Anggaran
+                    {t('anggaran.alokasikan')}
                   </Button>
                   <Button
                     variant="secondary"
                     size="sm"
                     onClick={() => {
                       setBudgetInitialValues({
-                        name: 'Pagu Dev Santai',
+                        name: t('anggaran.templatDevNama'),
                         scope: 'global',
                         scope_id: '',
                         period: 'monthly',
@@ -607,7 +633,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
                     }}
                     icon={<Sparkles className="w-3.5 h-3.5 text-accent-text" />}
                   >
-                    Templat Dev $10/bln
+                    {t('anggaran.templatDev')}
                   </Button>
                 </div>
               }
@@ -661,18 +687,18 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
               <Gauge className="w-8 h-8 mx-auto text-text-muted/40" aria-hidden="true" />
               {/* B-865: judul blok keadaan = h3. */}
               <h3 className="text-sm font-semibold text-text-primary">
-                Daftar batas laju belum dapat dimuat
+                {t('anggaran.daftarBatasBelumDimuat')}
               </h3>
               <p className="text-xs text-text-muted max-w-sm mx-auto">
-                Daftar batas laju belum terukur karena muatan gagal. Gunakan tombol coba lagi di pesan galat di atas.
+                {t('anggaran.daftarBatasBelumTerukur')}
               </p>
             </div>
           ) : limits.length === 0 && !limitsError ? (
             <EmptyState
               data-testid="limits-empty-state"
               icon={<Gauge className="w-5 h-5" />}
-              title="Belum Ada Aturan Batas Laju"
-              description="Atur batas laju permintaan per menit (RPM) atau token per menit (TPM) terdistribusi melalui jendela geser Redis untuk melindungi stabilitas gateway."
+              title={t('anggaran.batasKosongJudul')}
+              description={t('anggaran.batasKosongDeskripsi')}
               action={
                 <Button
                   variant="primary"
@@ -683,7 +709,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
                   }}
                   icon={<Plus className="w-4 h-4" />}
                 >
-                  Tambah Batas Laju
+                  {t('anggaran.tambahBatas')}
                 </Button>
               }
             />
@@ -715,7 +741,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
         apiKeys={apiKeys}
         models={models}
         initialValues={budgetInitialValues}
-        apiKeysGagal={sumberGagal.includes('kunci API')}
+        apiKeysGagal={sumberGagal.includes('kunciApi')}
         modelsGagal={sumberGagal.includes('model')}
       />
 
@@ -728,7 +754,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
         onSubmit={handleCreateLimit}
         apiKeys={apiKeys}
         initialValues={limitInitialValues}
-        apiKeysGagal={sumberGagal.includes('kunci API')}
+        apiKeysGagal={sumberGagal.includes('kunciApi')}
       />
     </div>
   );

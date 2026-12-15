@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { kamusId } from './lib/bahasa/kamus-id';
 
 // Putaran Bersih UI/UX #20 — Lane 4 (B-1075..B-1081):
 // spec pengunci ditulis MERAH-DULU di atas basis 31899c16.
@@ -50,16 +51,16 @@ describe('B-1076: tooltip tiga tombol mode CLIToolCard berbahasa Indonesia', () 
     expect(src).not.toContain('title="Direct passthrough ke satu model tanpa failover"');
     expect(src).not.toContain('title="Routing failover dinamis ke aturan rute"');
     expect(src).not.toContain('title="Smart Tiered Cascade (Hemat/Cepat -> Flagship Fallback)"');
-    expect(src).toContain('title="Terusan langsung ke satu model tanpa failover"');
-    expect(src).toContain('title="Perutean failover dinamis ke aturan rute"');
-    expect(src).toContain('title="Failover & Kaskade Combo Cerdas (Hemat/Cepat → Cadangan Unggulan)"');
+    expect(src).toContain("title={t('cli.modeModelTitle')}"); expect(kamusId['cli.modeModelTitle']).toBe('Terusan langsung ke satu model tanpa failover');
+    expect(src).toContain("title={t('cli.modePeruteanTitle')}"); expect(kamusId['cli.modePeruteanTitle']).toBe('Perutean failover dinamis ke aturan rute');
+    expect(src).toContain("title={t('cli.modeComboTitle')}"); expect(kamusId['cli.modeComboTitle']).toBe('Failover & Kaskade Combo Cerdas (Hemat/Cepat → Cadangan Unggulan)');
   });
 
   it('label tombol mode yang terlihat ("1. Model"/"2. Perutean"/"3. Combo")', () => {
     const src = baca('components/cli/CLIToolCard.tsx');
-    expect(src).toContain('1. Model');
-    expect(src).toContain('2. Perutean');
-    expect(src).toContain('3. Combo');
+    expect(src).toContain("{t('cli.modeModelTombol')}"); expect(kamusId['cli.modeModelTombol']).toBe('1. Model');
+    expect(src).toContain("{t('cli.modePeruteanTombol')}"); expect(kamusId['cli.modePeruteanTombol']).toBe('2. Perutean');
+    expect(src).toContain("{t('cli.modeComboTombol')}"); expect(kamusId['cli.modeComboTombol']).toBe('3. Combo');
   });
 });
 
@@ -165,7 +166,7 @@ describe('B-1081: sisa kata Inggris satu-kata', () => {
   it('Webhooks: judul "Respons / Error" menjadi "Respons / Galat"', () => {
     const src = baca('pages/Webhooks.tsx');
     expect(src).not.toContain('Respons / Error');
-    expect(src).toContain('>Respons / Galat</h3>');
+    expect(src).toContain("{t('webhook.responsGalat')}</h3>"); expect(kamusId['webhook.responsGalat']).toBe('Respons / Galat');
   });
 });
 

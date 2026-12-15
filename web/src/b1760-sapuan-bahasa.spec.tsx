@@ -92,8 +92,12 @@ describe('Sapuan bahasa (sumber)', () => {
     // Temuan UI #3 Neon DELTA: aria-label kolom cari Kunci API
     // masih memakai "prefix" di halaman yang sama tempat "prefix"
     // baru diseragamkan ke "awalan".
+    // PR-I5: aria-label kini kunci kamus; nilai id identik literal lama.
     expect(baca('pages/Client.tsx')).toContain(
-      'aria-label="Cari kunci API berdasarkan nama atau awalan kunci"',
+      "aria-label={t('client.cariKunciApiAria')}",
+    );
+    expect(kamusId['client.cariKunciApiAria']).toBe(
+      'Cari kunci API berdasarkan nama atau awalan kunci',
     );
     expect(baca('pages/Client.tsx')).not.toContain('atau prefix kunci');
   });

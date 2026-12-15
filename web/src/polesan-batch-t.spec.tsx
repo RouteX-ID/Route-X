@@ -191,7 +191,7 @@ describe('T-03: emoji/glif bukan lagi ikonografi di permukaan batch ini', () => 
 describe('T-04: dialog di luar 8 sensus mengikuti pola S-02', () => {
   it('Putar Kunci: label "Ya, Putar Kunci" + isi menyebut nama kunci dari state', () => {
     const src = sumber('pages/Client.tsx');
-    expect(src).toContain("confirmText: 'Ya, Putar Kunci'");
+    expect(src).toContain("confirmText: t('client.yaPutarKunci')"); expect(kamusId['client.yaPutarKunci']).toBe('Ya, Putar Kunci');
     expect(src).not.toContain("confirmText: 'Putar Kunci'");
     expect(src).toContain('keys.find(');
   });
@@ -203,7 +203,7 @@ describe('T-04: dialog di luar 8 sensus mengikuti pola S-02', () => {
   });
   it('Parameter Sudah Ada: judul bertanda tanya', () => {
     const src = sumber('pages/Settings.tsx');
-    expect(src).toContain("title: 'Parameter Sudah Ada?'");
+    expect(src).toContain("title: t('pengaturan.parameterSudahAdaJudul')"); expect(kamusId['pengaturan.parameterSudahAdaJudul']).toBe('Parameter Sudah Ada?');
     expect(src).not.toContain("title: 'Parameter Sudah Ada',");
   });
 });
@@ -212,7 +212,7 @@ describe('T-04: dialog di luar 8 sensus mengikuti pola S-02', () => {
 describe('T-05: banner sukses Konfigurasi CLI berjudul', () => {
   it('CLIToolCard merender judul "Konfigurasi CLI Disimpan" pada banner sukses', () => {
     const src = sumber('components/cli/CLIToolCard.tsx');
-    expect(src).toContain('Konfigurasi CLI Disimpan');
+    expect(src).toContain("t('cli.konfigurasiCliDisimpan')"); expect(kamusId['cli.konfigurasiCliDisimpan']).toContain('Konfigurasi CLI Disimpan');
   });
 });
 

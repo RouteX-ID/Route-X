@@ -1,5 +1,7 @@
 import type { CLITool, Model, RoutingRule } from '../../types';
 import { parsePipeline } from '../../lib/rulePipeline';
+import { t } from '../../lib/bahasa/inti';
+import type { KunciBahasa } from '../../lib/bahasa/kamus-id';
 
 export interface ToolConfig {
   mode: 'model_only' | 'routing' | 'combo';
@@ -11,6 +13,11 @@ export interface DiagStatus {
   testing: boolean;
   latency?: number;
   ok?: boolean;
+  // Pesan diagnostik frontend disimpan sebagai kunci (sukses
+  // dirender dari latency) agar ikut saklar bahasa; message hanya
+  // untuk teks galat mentah hulu apa adanya (Blacksmith ronde 1
+  // PR #170 temuan 5).
+  kunci?: KunciBahasa;
   message?: string;
 }
 
@@ -36,7 +43,7 @@ export const extractDynamicComboOptions = (rules: RoutingRule[]): ComboOption[] 
       (r.virtual_alias && r.virtual_alias.trim()) ||
       (tagMatch ? tagMatch[1].trim() : r.name);
 
-    let description = 'Aturan Kaskade Combo Cerdas';
+    let description = t('cli.deskripsiComboKaskade');
     if (pipe && pipe.models && pipe.models.length > 0) {
       description = `Combo (${pipe.strategy}): ${pipe.models.join(' -> ')}`;
     } else {
@@ -86,7 +93,7 @@ export const getToolCompleteSnippet = (
   // goose menambahkan v1/chat/completions sendiri ke OPENAI_HOST).
   const tanpaV1 = tool.id === 'claude' || tool.id === 'goose';
   const gwURL = tanpaV1 ? publicBaseURL : `${publicBaseURL}/v1`;
-  const key = config?.apiKey || userApiKey || '<KUNCI_API_ROUTEX_ANDA>';
+  const key = config?.apiKey || userApiKey || t('cli.placeholderKunciApiRoutex');
   // Aider menuntut prefiks provider LiteLLM pada nama model (B-098).
   const targetTampil =
     tool.id === 'aider' && target && !target.startsWith('openai/')
@@ -128,16 +135,20 @@ export const getToolCompleteSnippet = (
 /** B-1666: peta label kategori CLI — satu sumber untuk toolbar filter
  * dan kartu alat. Nilai mentah `tool.category` dari API tidak berubah;
  * hanya label tampil yang dipetakan. */
-const LABEL_KATEGORI_CLI: Record<string, string> = {
-  'Coding Agent': 'Agen Koding',
-  'Developer Agent': 'Agen Pengembang',
-  'Terminal Assistant': 'Asisten Terminal',
-  'Local LLM': 'LLM Lokal',
-  'Git Automation': 'Otomasi Git',
-  'Workflow & Prompts': 'Alur Kerja & Prompt',
-  'DevOps & SRE': 'DevOps & SRE',
+const LABEL_KATEGORI_CLI: Record<string, KunciBahasa> = {
+  'Coding Agent': 'cli.kategoriAgenKoding',
+  'Developer Agent': 'cli.kategoriAgenPengembang',
+  'Terminal Assistant': 'cli.kategoriAsistenTerminal',
+  'Local LLM': 'cli.kategoriLlmLokal',
+  'Git Automation': 'cli.kategoriOtomasiGit',
+  'Workflow & Prompts': 'cli.kategoriAlurKerjaPrompt',
+  'DevOps & SRE': 'cli.kategoriDevopsSre',
 };
 
 export function labelKategoriCli(kategori: string): string {
-  return LABEL_KATEGORI_CLI[kategori] ?? kategori;
+  // PR-I5: label kategori ikut bahasa aktif; kategori tak dikenal
+  // tampil mentah apa adanya (kejujuran katalog).
+  return Object.prototype.hasOwnProperty.call(LABEL_KATEGORI_CLI, kategori)
+    ? t(LABEL_KATEGORI_CLI[kategori])
+    : kategori;
 }

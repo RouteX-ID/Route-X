@@ -148,6 +148,12 @@ func TestFase7B202AuditCacheFlushDanSettings(t *testing.T) {
 	if res.StatusCode != http.StatusOK {
 		t.Fatalf("flush cache: status %d (body %s)", res.StatusCode, body)
 	}
+	// PR #170 Blacksmith ronde 1 temuan 2: engine terpasang wajib
+	// dinyatakan eksplisit agar klien membedakannya dari flush
+	// kosong/engine absen tanpa menebak teks pesan.
+	if !strings.Contains(string(body), `"engine_available":true`) {
+		t.Errorf("flush cache engine terpasang: body %s, mau engine_available true", body)
+	}
 	if n := hitungAudit(t, env, "flush", "response_cache"); n != 1 {
 		t.Errorf("audit flush response_cache = %d baris, mau 1", n)
 	}
@@ -159,6 +165,32 @@ func TestFase7B202AuditCacheFlushDanSettings(t *testing.T) {
 	}
 	if n := hitungAudit(t, env, "update", "response_cache"); n != 1 {
 		t.Errorf("audit update response_cache = %d baris, mau 1", n)
+	}
+}
+
+// Test PR #170 Blacksmith ronde 1 temuan 2 (cache): flush tanpa
+// engine terpasang menjawab engine_available false + deleted 0 —
+// bentuk yang sama deleted-nya dengan flush sukses cache kosong,
+// jadi flag inilah satu-satunya pembeda bagi klien. Jalur no-op ini
+// tetap tanpa audit (B-202).
+func TestFlushCacheEngineTidakTerpasang(t *testing.T) {
+	env := setupTestEnv(t)
+	env.handlers.responseCache = nil
+	c := env.newClient(t)
+	c.login("superadmin@routex.internal", testPassword)
+
+	res, body := c.do(http.MethodPost, "/api/admin/system/cache/flush", nil, true)
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("flush cache tanpa engine: status %d (body %s)", res.StatusCode, body)
+	}
+	if !strings.Contains(string(body), `"engine_available":false`) {
+		t.Errorf("flush cache tanpa engine: body %s, mau engine_available false", body)
+	}
+	if !strings.Contains(string(body), `"deleted":0`) {
+		t.Errorf("flush cache tanpa engine: body %s, mau deleted 0", body)
+	}
+	if n := hitungAudit(t, env, "flush", "response_cache"); n != 0 {
+		t.Errorf("audit flush tanpa engine = %d baris, mau 0 (no-op)", n)
 	}
 }
 

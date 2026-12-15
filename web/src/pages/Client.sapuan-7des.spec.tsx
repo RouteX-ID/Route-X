@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { kamusId } from '../lib/bahasa/kamus-id';
+import { kamusEn } from '../lib/bahasa/kamus-en';
 
 // Sapuan backlog 7 Des 2026 — pengunci statis perbaikan halaman
 // Client (tidak ada spec halaman Client; pola sensus B-1649: baca
@@ -11,8 +13,9 @@ describe('Client — sapuan backlog 7 Des 2026', () => {
   it('B-1793: #wizard-klien memakai scroll-mt-20; #daftar-klien mempertahankannya', () => {
     expect(SUMBER).toContain('<div id="wizard-klien" className="space-y-6 scroll-mt-20">');
     expect(SUMBER).toContain(
-      '<section id="daftar-klien" aria-label="Daftar Klien" className="space-y-4 scroll-mt-20">'
+      '<section id="daftar-klien" aria-label={t(\'client.daftarKlienAria\')} className="space-y-4 scroll-mt-20">'
     );
+    expect(kamusId['client.daftarKlienAria']).toBe('Daftar Klien');
   });
 
   it('B-1794: header Paket Penyiapan membungkus; tombol satu baris tanpa susut', () => {
@@ -22,15 +25,29 @@ describe('Client — sapuan backlog 7 Des 2026', () => {
 
   it('B-1795: opsi Select kunci membawa "Terakhir dipakai" sebagai description', () => {
     expect(SUMBER).toContain('label: `${k.name} (${k.masked_key})`,');
-    expect(SUMBER).toContain('description: `Terakhir dipakai:');
+    expect(SUMBER).toContain("description: t('client.terakhirDipakai', {");
+    expect(kamusId['client.terakhirDipakai']).toContain('Terakhir dipakai:');
   });
 
-  it('B-1796: penanda tempat memakai bentuk panjang di seluruh Client.tsx', () => {
+  it('B-1796: satu penanda tempat untuk instruksi dan cuplikan, dua bahasa', () => {
     // Bentuk pendek ditulis terbelah agar spec ini sendiri tidak
     // mengandungnya saat disapu.
     const pendek = '<KUNCI_API_' + 'ROUTEX>';
     expect(SUMBER).not.toContain(pendek);
-    expect(SUMBER).toContain('<KUNCI_API_ROUTEX_ANDA>');
+    // Blacksmith ronde 1 PR #170 temuan 1: literal Indonesia tidak
+    // lagi tertanam di sumber — ekspor cepat, cuplikan per perkakas,
+    // dan instruksi nilai mentah semuanya membaca penanda bahasa
+    // aktif yang sama, jadi instruksi Inggris menyebut penanda
+    // Inggris yang benar-benar ada di cuplikan.
+    expect(SUMBER).not.toContain(kamusId['cli.placeholderKunciApiRoutex']);
+    expect(SUMBER).toContain("rawDipakai || t('cli.placeholderKunciApiRoutex')");
+    expect(SUMBER).toContain(
+      "t('client.nilaiMentahBelumDiisi', { penanda: t('cli.placeholderKunciApiRoutex') })",
+    );
+    expect(kamusId['client.nilaiMentahBelumDiisi']).toContain('{penanda}');
+    expect(kamusEn['client.nilaiMentahBelumDiisi']).toContain('{penanda}');
+    expect(kamusId['cli.placeholderKunciApiRoutex']).toBe('<KUNCI_API_ROUTEX_ANDA>');
+    expect(kamusEn['cli.placeholderKunciApiRoutex']).toBe('<YOUR_ROUTEX_API_KEY>');
   });
 
   it('B-1799: banner Kunci Khusus Perangkat selaras padding panel (p-3 sm:p-5)', () => {
@@ -55,7 +72,9 @@ describe('Client — sapuan backlog 7 Des 2026', () => {
 
   it("FE-24 (PR-F3): pemeta periodLabel mengenal 'total' → 'Total', bukan jatuh ke 'Bulanan'", () => {
     expect(SUMBER).toContain("b.period === 'total'");
-    expect(SUMBER).toContain("? 'Total'");
+    expect(SUMBER).toContain("? t('client.periodeTotal')");
+    expect(kamusId['client.periodeTotal']).toBe('Total');
+    expect(kamusId['client.periodeBulanan']).toBe('Bulanan');
   });
 });
 
