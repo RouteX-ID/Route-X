@@ -295,7 +295,7 @@ const Shell: React.FC = () => {
           className="text-sm text-text-secondary flex items-center gap-2"
         >
           <Loader2 className="w-4 h-4 animate-spin text-accent-text" aria-hidden="true" />
-          Memeriksa sesi…
+          {t('umum.memeriksaSesi')}
         </p>
       </main>
     );
