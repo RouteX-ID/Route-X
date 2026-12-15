@@ -1038,7 +1038,7 @@ func fungsiMemakaiPemecah(baris []string, fungsi, pemecah string) bool {
 			diDalam = nama == fungsi
 			continue
 		}
-		if diDalam && strings.Contains(l, pemecah) {
+		if diDalam && !strings.HasPrefix(trim, "//") && strings.Contains(l, pemecah+"(") {
 			return true
 		}
 	}
