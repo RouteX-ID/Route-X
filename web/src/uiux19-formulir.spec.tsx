@@ -28,9 +28,10 @@ import type { ComboPipeline } from './lib/rulePipeline';
 // API/mock; submit kosong tidak memanggil API + galat tampil terasosiasi.
 
 const mockToast = { success: vi.fn(), error: vi.fn(), warn: vi.fn(), info: vi.fn() };
-vi.mock('./context/ToastContext', () => ({
-  useToast: () => ({ toast: mockToast, confirmModal: vi.fn(async () => true) }),
-}));
+vi.mock('./context/ToastContext', async () => {
+  const { buatUseToastMock } = await import('./test/mock-bersama');
+  return { useToast: buatUseToastMock(() => ({ toast: mockToast })) };
+});
 
 const mockSetPrice = vi.fn();
 const mockPricingHistory = vi.fn(async () => ({ items: [] }));

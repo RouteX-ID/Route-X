@@ -1,8 +1,6 @@
 import { kamusId } from './lib/bahasa/kamus-id';
 import { describe, it, expect } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { ToastProvider } from './context/ToastContext';
 import { EditRuleDrawer } from './components/routing/EditRuleDrawer';
 import { RuleCard } from './components/routing/RuleCard';
@@ -19,6 +17,7 @@ import type {
   RateLimit,
   RoutingRule,
 } from './types';
+import { bacaSumber as baca } from './test/mock-bersama';
 
 // Putaran Bersih UI/UX #23 — MR-2 (B-1159, B-1160): Keluarga bahasa besar.
 // - B-1159 (K-02): kata kerja "Edit" di 6 situs (judul drawer edit
@@ -40,8 +39,6 @@ import type {
 // - Satuan RPM/TPM/RPS dipertahankan.
 // - Pengenal internal (EditRuleDrawerProps, onEdit, RateLimit, id
 //   "rate-limit-rpm", "Simpan Limit" di luar cakupan K-03) tidak diubah.
-
-const baca = (rel: string) => readFileSync(join(process.cwd(), 'src', rel), 'utf8');
 
 const modelUji: Model = {
   id: 'gpt-5',

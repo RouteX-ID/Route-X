@@ -4,14 +4,13 @@ import { CreateEgressDrawer } from './CreateEgressDrawer';
 import { api } from '../../api/client';
 import type { EgressPool } from '../../types';
 
-vi.mock('../../context/ToastContext', () => ({
-  useToast: () => ({
-    toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
-  }),
-}));
+vi.mock('../../context/ToastContext', async () => {
+  const { buatUseToastMock } = await import('../../test/mock-bersama');
+  return { useToast: buatUseToastMock() };
+});
 
-vi.mock('focus-trap-react', () => {
-  const Passthrough = ({ children }: { children: React.ReactNode }) => <>{children}</>;
+vi.mock('focus-trap-react', async () => {
+  const { Passthrough } = await import('../../test/mock-bersama');
   return { FocusTrap: Passthrough, default: Passthrough };
 });
 

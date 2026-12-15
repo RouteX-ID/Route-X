@@ -1,10 +1,9 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
-import { readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
 import { QuickStartGuide } from './components/dashboard/QuickStartGuide';
 import { CLIEnvBanner } from './components/cli/CLIEnvBanner';
 import { ToastProvider } from './context/ToastContext';
+import { bacaSumber as baca } from './test/mock-bersama';
 
 // Paket A temuan audit live agy (persetujuan Arpay 24 Nov 2026):
 // B-1657 (contoh kode Dasbor memakai origin aktif, bukan alamat
@@ -13,9 +12,6 @@ import { ToastProvider } from './context/ToastContext';
 // satu tombol primary Uji Langsung per halaman), B-1650
 // (permukaan toolbar Kunci API samar), B-1663 (label bernama
 // naik ke 11px). Spec ini mengunci perilaku lamanya hilang.
-
-const AKAR_SRC = resolve(process.cwd(), 'src');
-const baca = (rel: string) => readFileSync(join(AKAR_SRC, rel), 'utf8');
 
 describe('B-1657 — contoh kode memakai origin aktif', () => {
   it('cuplikan cURL ter-render memakai window.location.origin, tanpa alamat mati', () => {

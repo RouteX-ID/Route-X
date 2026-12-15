@@ -1,6 +1,4 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import {
   formatTanggal,
   formatTanggalSingkat,
@@ -8,6 +6,7 @@ import {
   formatWaktu,
   formatWaktuSingkat,
 } from './formatWaktu';
+import { bacaSumber as bacaSrc } from '../test/mock-bersama';
 
 // Polesan P-01 (Putaran Polesan UI/UX #1): format tanggal/waktu WAJIB
 // satu pola id-ID 24 jam di seluruh permukaan web — tanggal
@@ -53,8 +52,6 @@ describe('formatter waktu terpusat id-ID (P-01)', () => {
     expect(formatTanggal('')).toBe('');
   });
 });
-
-const bacaSrc = (rel: string) => readFileSync(join(process.cwd(), 'src', rel), 'utf8');
 
 describe('penjaga P-01: permukaan bermigrasi tidak lagi memakai locale bawaan', () => {
   // Pemformatan ANGKA (toLocaleString() pada bilangan) BUKAN sasaran

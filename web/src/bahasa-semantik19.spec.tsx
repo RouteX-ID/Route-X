@@ -1,21 +1,18 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { EgressPoolCard } from './components/egress/EgressPoolCard';
 import { LiveRequestsFeed } from './components/dashboard/LiveRequestsFeed';
 import { RuleProvidersDrawer } from './components/routing/RuleProvidersDrawer';
 import { ToastProvider } from './context/ToastContext';
 import type { EgressPool, Provider, RequestLog, RoutingRule } from './types';
 import { kamusId } from './lib/bahasa/kamus-id';
+import { bacaSumber as baca } from './test/mock-bersama';
 
 // Putaran Bersih UI/UX #19 — Lane 4 (B-1054..B-1062, B-1065):
 // spec pengunci ditulis MERAH-DULU di atas basis 21064052.
 // Pola sensus sumber mengikuti tombol-sakelar.spec.tsx /
 // bahasaStatus18.spec.ts (per blok tombol, bukan sekadar per berkas);
 // perilaku dibuktikan dengan render perpustakaan asli.
-
-const baca = (rel: string) => readFileSync(join(process.cwd(), 'src', rel), 'utf8');
 
 const blokTombol = (src: string, penanda: string): string[] => {
   const blok: string[] = [];

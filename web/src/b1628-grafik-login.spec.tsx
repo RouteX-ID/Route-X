@@ -1,9 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { render } from '@testing-library/react';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { TooltipKartuObs } from './pages/Observability';
 import { formatTanggalWaktu } from './lib/formatWaktu';
+import { bacaSumber as baca } from './test/mock-bersama';
 
 // Spec pengunci B-1628 (W13-01 + W13-02, Sensus Polesan #13):
 // W13-01 — grafik Deret Waktu Observabilitas diselaraskan ke mekanisme
@@ -14,8 +13,6 @@ import { formatTanggalWaktu } from './lib/formatWaktu';
 // sumber alfa yang tersisa adalah box-shadow :focus-visible checkbox/
 // radio di index.css (di luar jangkauan sapuan TSX B-900) — kini opak.
 // Di main murni spec ini MERAH oleh asersi.
-
-const baca = (rel: string) => readFileSync(join(process.cwd(), 'src', rel), 'utf-8');
 
 describe('B-1628 W13-01 — grafik Observabilitas menyamai mekanisme Dasbor', () => {
   const obs = baca('pages/Observability.tsx');

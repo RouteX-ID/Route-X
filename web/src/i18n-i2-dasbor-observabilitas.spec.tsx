@@ -10,9 +10,10 @@ import { aturBahasaAktif } from './lib/bahasa/inti';
 // Observabilitas (rencana i18n §4) — bukan duplikasi suite id.
 // Nilai id identik kata-per-kata dijaga suite lama yang tak diubah.
 
-vi.mock('focus-trap-react', () => ({
-  default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-}));
+vi.mock('focus-trap-react', async () => {
+  const { Passthrough } = await import('./test/mock-bersama');
+  return { default: Passthrough };
+});
 vi.mock('./utils/clipboard', () => ({ copyTextToClipboard: vi.fn() }));
 vi.mock('recharts', async () => {
   const original = await vi.importActual<Record<string, unknown>>('recharts');

@@ -1,4 +1,3 @@
-import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -8,9 +7,10 @@ import { aturBahasaAktif } from '../lib/bahasa/inti';
 import type { DomainConfig, BackupStatusResponse } from '../types';
 
 // Mock focus-trap-react untuk jsdom
-vi.mock('focus-trap-react', () => ({
-  default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-}));
+vi.mock('focus-trap-react', async () => {
+  const { Passthrough } = await import('../test/mock-bersama');
+  return { default: Passthrough };
+});
 
 const MOCK_DOMAIN_CONFIG: DomainConfig = {
   domain: 'ai.routex.io',
@@ -74,12 +74,10 @@ const mockToast = {
 
 const mockConfirmModal = vi.fn(async () => true);
 
-vi.mock('../context/ToastContext', () => ({
-  useToast: () => ({
-    toast: mockToast,
-    confirmModal: mockConfirmModal,
-  }),
-}));
+vi.mock('../context/ToastContext', async () => {
+  const { buatUseToastMock } = await import('../test/mock-bersama');
+  return { useToast: buatUseToastMock(() => ({ toast: mockToast, confirmModal: mockConfirmModal })) };
+});
 
 vi.mock('../api/client', () => ({
   // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —

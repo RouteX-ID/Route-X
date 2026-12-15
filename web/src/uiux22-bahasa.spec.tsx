@@ -1,7 +1,5 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { ToastProvider } from './context/ToastContext';
 import { EditRuleDrawer } from './components/routing/EditRuleDrawer';
 import { RequestFilterBar } from './components/requests/RequestFilterBar';
@@ -15,6 +13,7 @@ import {
 } from './components/routing/types';
 import type { APIKey, Model, ObservabilitySummary, RoutingRule, SystemOverview } from './types';
 import { kamusId } from './lib/bahasa/kamus-id';
+import { bacaSumber as baca } from './test/mock-bersama';
 
 // Putaran Bersih UI/UX #22 — MR-2 (B-1108, B-1109, B-1110, B-1111, B-1114,
 // B-1115, B-1116, B-1127, B-1128): Bahasa permukaan utama — sisa frasa
@@ -42,8 +41,6 @@ import { kamusId } from './lib/bahasa/kamus-id';
 // - Akhiran "via <provider>" pada generator deskripsi auto.
 // - Komentar kode B-346 di DashboardHero yang menyebut "in-flight"
 //   (bukan teks tampil) — asersi sumber memakai pola JSX, bukan kata.
-
-const baca = (rel: string) => readFileSync(join(process.cwd(), 'src', rel), 'utf8');
 
 describe('B-1108: generator deskripsi auto Model Saja berbahasa Indonesia', () => {
   it('helper bersama: generator baru + normalisasi teks lama saat baca', () => {

@@ -10,25 +10,19 @@ import type { RequestLog } from '../types';
 // pada filter/paginasi, bukan untuk kegagalan ini). Spec ini
 // mengunci penanda standar B-650 kini mengaitkannya.
 
-vi.mock('focus-trap-react', () => ({
-  default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-}));
+vi.mock('focus-trap-react', async () => {
+  const { Passthrough } = await import('../test/mock-bersama');
+  return { default: Passthrough };
+});
 
 vi.mock('../utils/clipboard', () => ({
   copyTextToClipboard: vi.fn(async () => true),
 }));
 
-vi.mock('../context/ToastContext', () => ({
-  useToast: () => ({
-    toast: {
-      success: vi.fn(),
-      error: vi.fn(),
-      warn: vi.fn(),
-      info: vi.fn(),
-    },
-    confirmModal: vi.fn(async () => true),
-  }),
-}));
+vi.mock('../context/ToastContext', async () => {
+  const { buatUseToastMock } = await import('../test/mock-bersama');
+  return { useToast: buatUseToastMock() };
+});
 
 const REQUEST_LAMA: RequestLog = {
   id: 'req-b668',

@@ -1,7 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { ToastProvider } from './context/ToastContext';
 import { APIKeyScopeDrawer } from './components/apikeys/APIKeyScopeDrawer';
 import { APIKeyCard } from './components/apikeys/APIKeyCard';
@@ -10,6 +8,7 @@ import { RequestCardMobile } from './components/requests/RequestCardMobile';
 import type { ScopeOption } from './components/apikeys/types';
 import type { APIKey, Budget, RequestLog } from './types';
 import { kamusId } from './lib/bahasa/kamus-id';
+import { bacaSumber as baca } from './test/mock-bersama';
 
 // Putaran Bersih UI/UX #23 — MR-3 (B-1139..B-1149, B-1158, B-1161..B-1163,
 // B-1165..B-1172, B-1189): Bahasa residu — sisa kata/frasa Inggris di
@@ -42,8 +41,6 @@ import { kamusId } from './lib/bahasa/kamus-id';
 //   tampil "salinan raw key" yang diterjemahkan.
 // - Label harga token "Input"/"Output" di PricingDrawer (B-1165).
 // - `components/cli/types.ts:39` hasil terkunci B-1088.
-
-const baca = (rel: string) => readFileSync(join(process.cwd(), 'src', rel), 'utf8');
 
 describe('B-1139: "request belum berharga" di kartu Observabilitas', () => {
   it('frasa Inggris hilang, "permintaan belum bertarif" tampil', () => {

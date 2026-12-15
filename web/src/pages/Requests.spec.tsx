@@ -1,4 +1,3 @@
-import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { Requests } from './Requests';
@@ -8,9 +7,10 @@ import { copyTextToClipboard } from '../utils/clipboard';
 import { ID_REGION_HASIL_PERMINTAAN } from '../components/requests/RequestFilterBar';
 
 // Mock focus-trap-react untuk jsdom
-vi.mock('focus-trap-react', () => ({
-  default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-}));
+vi.mock('focus-trap-react', async () => {
+  const { Passthrough } = await import('../test/mock-bersama');
+  return { default: Passthrough };
+});
 
 // Mock clipboard
 vi.mock('../utils/clipboard', () => ({
@@ -19,16 +19,10 @@ vi.mock('../utils/clipboard', () => ({
 
 const mockToastSuccess = vi.fn();
 const mockToastError = vi.fn();
-vi.mock('../context/ToastContext', () => ({
-  useToast: () => ({
-    toast: {
-      success: mockToastSuccess,
-      error: mockToastError,
-      warn: vi.fn(),
-      info: vi.fn(),
-    },
-  }),
-}));
+vi.mock('../context/ToastContext', async () => {
+  const { buatUseToastMock } = await import('../test/mock-bersama');
+  return { useToast: buatUseToastMock(() => ({ success: mockToastSuccess, error: mockToastError })) };
+});
 
 const MOCK_REQUEST_SUCCESS: RequestLog = {
   id: 'req-1',

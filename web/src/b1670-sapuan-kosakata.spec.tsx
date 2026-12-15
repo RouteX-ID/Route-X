@@ -16,9 +16,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { kamusId } from './lib/bahasa/kamus-id';
-
-const baca = (rel: string) =>
-  readFileSync(join(process.cwd(), 'src', rel), 'utf8');
+import { bacaSumber as baca } from './test/mock-bersama';
 
 describe('B-1670: sapuan kosakata — string baru tampil, string lama hilang', () => {
   it('CredentialsTab: Kunci API', () => {

@@ -10,17 +10,15 @@ import type { RoutingRule } from '../types';
 // Spec ini mengunci penanda standar B-650 kini mengaitkan
 // kartu-kartu aturan lama.
 
-vi.mock('focus-trap-react', () => ({
-  default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-}));
+vi.mock('focus-trap-react', async () => {
+  const { Passthrough } = await import('../test/mock-bersama');
+  return { default: Passthrough };
+});
 
-vi.mock('../context/ToastContext', () => ({
-  useToast: () => ({
-    toast: { success: vi.fn(), error: vi.fn(), warn: vi.fn(), info: vi.fn() },
-    showToast: vi.fn(),
-    confirmModal: vi.fn(async () => true),
-  }),
-}));
+vi.mock('../context/ToastContext', async () => {
+  const { buatUseToastMock } = await import('../test/mock-bersama');
+  return { useToast: buatUseToastMock() };
+});
 
 const RULE_LAMA: RoutingRule = {
   id: 'r-b668',

@@ -1,6 +1,5 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { bacaSumber as baca } from './test/mock-bersama';
 
 // Sapuan konstruksi timer salin (B-921) + gerbang visibilitas polling
 // (B-922): konstruksi yang benar dibuktikan dari sumber — timer
@@ -8,7 +7,6 @@ import { describe, expect, it } from 'vitest';
 // dan polling halaman digerbang document.visibilityState (pola
 // CircuitBreakersPanel). Perilaku ujung-ke-ujung dikunci spec
 // perilaku di Login/APIKeyRevealModal/CredentialsTab/useGatewayStatus.
-const baca = (rel: string) => readFileSync(join(process.cwd(), 'src', rel), 'utf8');
 
 describe('salin-timer — clear-before-set di semua situs salin (B-921)', () => {
   it('situs status-tunggal memakai ref timer dengan clearTimeout sebelum setTimeout', () => {

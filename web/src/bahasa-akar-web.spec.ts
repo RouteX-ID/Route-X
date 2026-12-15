@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { kamusId } from './lib/bahasa/kamus-id';
+import { bacaSumber as bacaSrc } from './test/mock-bersama';
 
 // B-931 + B-932: sapuan bahasa diperluas ke luar web/src. Laporan salin
 // GlobalErrorBoundary adalah satu-satunya dokumen utuh berbahasa
@@ -9,7 +10,6 @@ import { kamusId } from './lib/bahasa/kamus-id';
 // bertentangan dengan kalimat yang sama di manifest yang sudah
 // berbahasa Indonesia (lang "id").
 
-const bacaSrc = (rel: string) => readFileSync(join(process.cwd(), 'src', rel), 'utf8');
 const bacaAkar = (rel: string) => readFileSync(join(process.cwd(), rel), 'utf8');
 
 describe('bahasa berkas akar web & dokumen salin (B-931, B-932)', () => {

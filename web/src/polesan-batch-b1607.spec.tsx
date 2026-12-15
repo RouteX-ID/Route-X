@@ -1,4 +1,3 @@
-import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { CreateEgressDrawer } from './components/egress/CreateEgressDrawer';
@@ -27,15 +26,13 @@ const toastMock = vi.hoisted(() => ({
   warn: vi.fn(),
 }));
 
-vi.mock('./context/ToastContext', () => ({
-  useToast: () => ({
-    toast: toastMock,
-    confirmModal: vi.fn(async () => true),
-  }),
-}));
+vi.mock('./context/ToastContext', async () => {
+  const { buatUseToastMock } = await import('./test/mock-bersama');
+  return { useToast: buatUseToastMock(() => ({ toast: toastMock })) };
+});
 
-vi.mock('focus-trap-react', () => {
-  const Passthrough = ({ children }: { children: React.ReactNode }) => <>{children}</>;
+vi.mock('focus-trap-react', async () => {
+  const { Passthrough } = await import('./test/mock-bersama');
   return { FocusTrap: Passthrough, default: Passthrough };
 });
 

@@ -1,7 +1,5 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { ToastProvider } from './context/ToastContext';
 import { CreateRateLimitDrawer } from './components/budgets/CreateRateLimitDrawer';
 import { CreateBudgetDrawer } from './components/budgets/CreateBudgetDrawer';
@@ -9,6 +7,7 @@ import { RateLimitCard } from './components/budgets/RateLimitCard';
 import { APIKeyRevealModal } from './components/apikeys/APIKeyRevealModal';
 import type { APIKey, Model, RateLimit } from './types';
 import { kamusId } from './lib/bahasa/kamus-id';
+import { bacaSumber as baca } from './test/mock-bersama';
 
 // Putaran Bersih UI/UX #24 — MR-2 (B-1190, B-1192..B-1194):
 // Keluarga bahasa besar (Sensus #24 Lane 4, K-01..K-04).
@@ -39,8 +38,6 @@ import { kamusId } from './lib/bahasa/kamus-id';
 //   dipertahankan — yang dibuang hanya kata tampil-penggunanya.
 // - "Simpan Anggaran" (CreateBudgetDrawer) dipertahankan.
 // - Opsi drawer "Per Kunci API (Disarankan)" dipertahankan.
-
-const baca = (rel: string) => readFileSync(join(process.cwd(), 'src', rel), 'utf8');
 
 const modelUji: Model = {
   id: 'gpt-5',

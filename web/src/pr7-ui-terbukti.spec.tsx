@@ -1,12 +1,10 @@
-import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { Requests } from './pages/Requests';
 import { CreateRuleDrawer } from './components/routing/CreateRuleDrawer';
 import { LiveRequestsFeed } from './components/dashboard/LiveRequestsFeed';
 import type { RequestLog } from './types';
+import { bacaSumber as baca } from './test/mock-bersama';
 
 // PR-7 paket audit (B-1892/B-1893/B-1894): uji pengunci perilaku
 // Requests loading, max_attempts combo, dan sensus kelas
@@ -15,17 +13,15 @@ import type { RequestLog } from './types';
 // Header 768 h1=0px (cari 280px), CacheTab 768 judul 65px/72px,
 // nol luber dokumen di kedua lebar.
 
-vi.mock('focus-trap-react', () => ({
-  default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-}));
+vi.mock('focus-trap-react', async () => {
+  const { Passthrough } = await import('./test/mock-bersama');
+  return { default: Passthrough };
+});
 
-vi.mock('./context/ToastContext', () => ({
-  useToast: () => ({
-    toast: { success: vi.fn(), error: vi.fn(), warn: vi.fn(), info: vi.fn() },
-    showToast: vi.fn(),
-    confirmModal: vi.fn(async () => true),
-  }),
-}));
+vi.mock('./context/ToastContext', async () => {
+  const { buatUseToastMock } = await import('./test/mock-bersama');
+  return { useToast: buatUseToastMock() };
+});
 
 const mockListFn = vi.fn();
 vi.mock('./api/client', () => ({
@@ -167,7 +163,7 @@ describe('PR-7 LiveRequestsFeed — meta dua baris', () => {
 });
 
 describe('PR-7 sensus kelas Header/CacheTab/pil (B-1894)', () => {
-  const baca = (rel: string) => readFileSync(join(process.cwd(), 'src', rel), 'utf8');
+
 
   it('Header: cari w-32 di lebar sedang, 280px mulai lg', () => {
     const s = baca('components/layout/Header.tsx');

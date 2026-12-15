@@ -14,15 +14,13 @@ import type { EgressPool } from '../../types';
 // pengaruh itu. Spec ini mengunci ketiadaannya di ketiga permukaan:
 // di pohon lama ketiganya merah karena label/angka bobot masih tampil.
 
-vi.mock('../../context/ToastContext', () => ({
-  useToast: () => ({
-    toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
-    confirmModal: vi.fn(),
-  }),
-}));
+vi.mock('../../context/ToastContext', async () => {
+  const { buatUseToastMock } = await import('../../test/mock-bersama');
+  return { useToast: buatUseToastMock(() => ({ confirmModal: vi.fn() })) };
+});
 
-vi.mock('focus-trap-react', () => {
-  const Passthrough = ({ children }: { children: React.ReactNode }) => <>{children}</>;
+vi.mock('focus-trap-react', async () => {
+  const { Passthrough } = await import('../../test/mock-bersama');
   return { FocusTrap: Passthrough, default: Passthrough };
 });
 

@@ -1,7 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { ToastProvider } from './context/ToastContext';
 import { Login } from './pages/Login';
 import { ChangePassword } from './pages/ChangePassword';
@@ -19,6 +17,7 @@ import {
 } from './lib/labelStatus';
 import { formatIntervalPekerjaan } from './lib/formatWaktu';
 import type { AuditLogEntry, EgressPool, RateLimit, RoutingRule } from './types';
+import { bacaSumber } from './test/mock-bersama';
 
 // Spec pengunci Batch Polesan Q-B (Putaran Polesan UI/UX #2,
 // kandidat RENDAH Q-05..Q-11). Setiap asersi menarget perilaku BARU:
@@ -76,8 +75,6 @@ vi.mock('./api/client', () => {
     },
   };
 });
-
-const bacaSumber = (rel: string) => readFileSync(join(process.cwd(), 'src', rel), 'utf8');
 
 const kelas = (el: Element) => el.className.split(/\s+/);
 

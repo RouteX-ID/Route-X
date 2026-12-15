@@ -21,9 +21,10 @@ import type { Provider } from './types';
 
 const mockConfirm = vi.fn(async (_opsi: { title: string }) => false);
 const mockToast = { success: vi.fn(), error: vi.fn(), warn: vi.fn(), info: vi.fn() };
-vi.mock('./context/ToastContext', () => ({
-  useToast: () => ({ toast: mockToast, confirmModal: mockConfirm }),
-}));
+vi.mock('./context/ToastContext', async () => {
+  const { buatUseToastMock } = await import('./test/mock-bersama');
+  return { useToast: buatUseToastMock(() => ({ toast: mockToast, confirmModal: mockConfirm })) };
+});
 
 const mockLogin = vi.fn();
 vi.mock('./context/AuthContext', () => ({

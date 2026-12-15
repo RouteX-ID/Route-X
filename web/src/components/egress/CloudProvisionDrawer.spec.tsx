@@ -4,14 +4,13 @@ import { CloudProvisionDrawer } from './CloudProvisionDrawer';
 import { api } from '../../api/client';
 import type { EgressPool } from '../../types';
 
-vi.mock('../../context/ToastContext', () => ({
-  useToast: () => ({
-    toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
-  }),
-}));
+vi.mock('../../context/ToastContext', async () => {
+  const { buatUseToastMock } = await import('../../test/mock-bersama');
+  return { useToast: buatUseToastMock() };
+});
 
-vi.mock('focus-trap-react', () => {
-  const Passthrough = ({ children }: { children: React.ReactNode }) => <>{children}</>;
+vi.mock('focus-trap-react', async () => {
+  const { Passthrough } = await import('../../test/mock-bersama');
   return { FocusTrap: Passthrough, default: Passthrough };
 });
 
@@ -240,7 +239,6 @@ describe('CloudProvisionDrawer — judul URL hasil bukan label ke <code> (B-940)
     vi.mocked(api.egress.provisionCloudflare).mockClear();
   });
 });
-
 
 // B-1876: tab drawer Cloud pola tablist baku repo — role=tab +
 // aria-selected berganti + tabpanel terhubung id timbal-balik.

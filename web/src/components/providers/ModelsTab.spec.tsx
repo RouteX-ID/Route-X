@@ -1,4 +1,3 @@
-import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { ModelsTab } from './ModelsTab';
@@ -11,16 +10,15 @@ import type { Provider, ProviderModel } from '../../types';
 // tinggi viewport yang terlihat. Spec ini mengunci ejaan dvh pada
 // kedua rezim.
 
-vi.mock('focus-trap-react', () => ({
-  default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-}));
+vi.mock('focus-trap-react', async () => {
+  const { Passthrough } = await import('../../test/mock-bersama');
+  return { default: Passthrough };
+});
 
-vi.mock('../../context/ToastContext', () => ({
-  useToast: () => ({
-    toast: { success: vi.fn(), error: vi.fn(), warn: vi.fn(), info: vi.fn() },
-    confirmModal: vi.fn(),
-  }),
-}));
+vi.mock('../../context/ToastContext', async () => {
+  const { buatUseToastMock } = await import('../../test/mock-bersama');
+  return { useToast: buatUseToastMock(() => ({ confirmModal: vi.fn() })) };
+});
 
 vi.mock('../../api/client', () => ({
   // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —

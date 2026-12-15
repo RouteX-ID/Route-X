@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { kamusId } from './lib/bahasa/kamus-id';
+import { bacaSumber as baca } from './test/mock-bersama';
 
 // Putaran Bersih UI/UX #25 — MR-1 (Residu #24: B-1195, B-1196, B-1203, B-1209):
 // String bahasa permukaan yang lolos dari Perbaikan #24 karena spec
@@ -27,8 +28,6 @@ import { kamusId } from './lib/bahasa/kamus-id';
 //   (CloudProvisionDrawer.tsx:171,494).
 // - "masked_key" / "masked_hint" sebagai nama field kode.
 // - "navigator.clipboard" di kode.
-
-const baca = (rel: string) => readFileSync(join(process.cwd(), 'src', rel), 'utf8');
 
 // Sapuan seluruh web/src (berkas sumber non-spec): frasa lama tidak boleh
 // tersisa di berkas sumber mana pun. Berkas *.spec.* dikecualikan karena

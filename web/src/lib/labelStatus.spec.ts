@@ -1,6 +1,4 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import {
   labelKesehatan,
   labelStatusPengguna,
@@ -11,6 +9,7 @@ import {
   labelSumberDayaAudit,
 } from './labelStatus';
 import { kamusId } from './bahasa/kamus-id';
+import { bacaSumber as bacaSrc } from '../test/mock-bersama';
 
 // B-955..B-960 (Putaran Bersih UI/UX #16): helper lokalisasi status
 // bersama. Kontrak kejujuran: nilai enum yang TIDAK dikenal helper
@@ -97,7 +96,6 @@ describe('labelStatusBiaya (B-960)', () => {
 // Spec sensus: setiap permukaan yang dienumerasi B-955..B-960 WAJIB
 // memakai helper bersama — spec gagal bila ada permukaan tertinggal
 // yang masih merender nilai mentah / string Inggris keras.
-const bacaSrc = (rel: string) => readFileSync(join(process.cwd(), 'src', rel), 'utf8');
 
 describe('sensus permukaan pemakai helper labelStatus (B-955..B-960)', () => {
   it('B-955: ProviderHealthMatrix memakai labelKesehatan, bukan label mentah API', () => {

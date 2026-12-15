@@ -16,14 +16,12 @@
  * sebagai asersi sumber di bawah.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { Client } from './pages/Client';
 import { api } from './api/client';
 import type { APIKey, CLITool, KeyCreatedResponse, Model, Provider, User } from './types';
+import { bacaSumber as baca } from './test/mock-bersama';
 
-const baca = (rel: string) => readFileSync(resolve(process.cwd(), 'src', rel), 'utf8');
 const HARI = 86_400_000;
 const hariLalu = (n: number) => new Date(Date.now() - n * HARI).toISOString();
 
@@ -196,12 +194,10 @@ vi.mock('./api/client', () => ({
   },
 }));
 
-vi.mock('./context/ToastContext', () => ({
-  useToast: () => ({
-    toast: toastMock,
-    confirmModal: confirmModalMock,
-  }),
-}));
+vi.mock('./context/ToastContext', async () => {
+  const { buatUseToastMock } = await import('./test/mock-bersama');
+  return { useToast: buatUseToastMock(() => ({ toast: toastMock, confirmModal: confirmModalMock })) };
+});
 
 const kartuDariNama = async (nama: string) => {
   const judul = await screen.findByText(nama);

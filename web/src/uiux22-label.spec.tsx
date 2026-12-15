@@ -1,7 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { CLIToolCard } from './components/cli/CLIToolCard';
 import { CLIFilterToolbar } from './components/cli/CLIFilterToolbar';
 import { CircuitBreakersPanel } from './components/routing/CircuitBreakersPanel';
@@ -9,6 +7,7 @@ import type { ToolConfig } from './components/cli/types';
 import type { CircuitBreakerStatus, Model, Provider } from './types';
 import type { CLITool } from './types';
 import { kamusId } from './lib/bahasa/kamus-id';
+import { bacaSumber as baca } from './test/mock-bersama';
 
 // Putaran Bersih UI/UX #22 — MR-4 Label, kartu & penamaan
 // (B-1103, B-1104, B-1105, B-1106, B-1112, B-1113, B-1121, B-1122,
@@ -51,8 +50,6 @@ import { kamusId } from './lib/bahasa/kamus-id';
 // - B-1125: NILAI kategori tetap kunci Inggris (CATEGORIES tak
 //   berubah) — hanya label yang dipetakan ke Indonesia di
 //   CLIFilterToolbar, supaya pencocokan `tool.category` utuh.
-
-const baca = (rel: string) => readFileSync(join(process.cwd(), 'src', rel), 'utf8');
 
 describe('B-1103: nama bawaan kredensial "Primary API Key" menjadi "Kunci API Utama"', () => {
   // DIPERBARUI PR-I3 bagian 2 (i18n, keputusan Arpay nama bawaan

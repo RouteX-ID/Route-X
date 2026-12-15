@@ -14,8 +14,8 @@ import type { User } from '../types';
 const mockCreate = vi.fn(async () => ({}));
 const mockList = vi.fn(async () => ({ items: [] as User[] }));
 
-vi.mock('focus-trap-react', () => {
-  const Passthrough = ({ children }: { children: React.ReactNode }) => <>{children}</>;
+vi.mock('focus-trap-react', async () => {
+  const { Passthrough } = await import('../test/mock-bersama');
   return { FocusTrap: Passthrough, default: Passthrough };
 });
 

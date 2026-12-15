@@ -1,12 +1,12 @@
-import React from 'react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { APIKeyRevealModal } from './APIKeyRevealModal';
 import { ToastProvider } from '../../context/ToastContext';
 
-vi.mock('focus-trap-react', () => ({
-  default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-}));
+vi.mock('focus-trap-react', async () => {
+  const { Passthrough } = await import('../../test/mock-bersama');
+  return { default: Passthrough };
+});
 
 vi.mock('../../utils/clipboard', () => ({
   copyTextToClipboard: vi.fn(async () => {}),

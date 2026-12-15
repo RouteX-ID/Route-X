@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { kamusId } from './lib/bahasa/kamus-id';
+import { bacaSumber as baca } from './test/mock-bersama';
 
 // Putaran Bersih UI/UX #24 — MR-3 (B-1195, B-1197..B-1205): Bahasa
 // permukaan sisa — kata/istilah Inggris yang lolos dari sensus #23 di
@@ -30,8 +29,6 @@ import { kamusId } from './lib/bahasa/kamus-id';
 //   (nama jenis token Hugging Face) dipertahankan — yang diterjemahkan
 //   hanya "access token" di prosa generik.
 // - Nama perintah/opsi "pg_dump", "--clean", "--if-exists" dipertahankan.
-
-const baca = (rel: string) => readFileSync(join(process.cwd(), 'src', rel), 'utf8');
 
 describe('B-1195: "access token" generik menjadi "token akses"', () => {
   it('title + aria-label tombol segarkan sesi OAuth memakai "token akses"', () => {

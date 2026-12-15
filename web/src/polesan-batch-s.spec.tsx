@@ -13,6 +13,7 @@ import { Client } from './pages/Client';
 import { formatTanggal, formatTanggalWaktu, formatWaktu } from './lib/formatWaktu';
 import type { APIKey, Provider, RequestLog } from './types';
 import { kamusId } from './lib/bahasa/kamus-id';
+import { bacaSumber } from './test/mock-bersama';
 
 // Spec pengunci Batch Polesan S (Putaran Polesan UI/UX #4,
 // kandidat S-01..S-08). Setiap asersi menarget perilaku BARU:
@@ -55,8 +56,6 @@ vi.mock('./api/client', () => {
     },
   };
 });
-
-const bacaSumber = (rel: string) => readFileSync(join(process.cwd(), 'src', rel), 'utf8');
 
 function semuaSumberNonSpec(dir: string): string[] {
   const hasil: string[] = [];

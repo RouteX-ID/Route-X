@@ -1,10 +1,9 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { CircuitBreakersPanel } from '../components/routing/CircuitBreakersPanel';
 import type { CircuitBreakerStatus, Model, Provider, RoutingRule } from '../types';
 import { kamusId } from './bahasa/kamus-id';
+import { bacaSumber as baca } from '../test/mock-bersama';
 
 // Putaran Bersih UI/UX #27 — B-1237: kata Inggris "rule" pada tiga
 // kalimat tampil CircuitBreakersPanel diganti padanan Indonesia
@@ -17,8 +16,6 @@ import { kamusId } from './bahasa/kamus-id';
 // Spec pengunci ditulis MERAH-DULU: asersi positif kalimat baru +
 // asersi NEGATIF EKSPLISIT ketiadaan teks lama, di render komponen
 // asli dan (untuk frasa tampil persisnya) di sumber.
-
-const baca = (rel: string) => readFileSync(join(process.cwd(), 'src', rel), 'utf8');
 
 const PROVIDER: Provider = {
   id: 'prov-1',

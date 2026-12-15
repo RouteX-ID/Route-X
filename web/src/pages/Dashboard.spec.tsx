@@ -12,9 +12,10 @@ import type {
 } from '../types';
 
 // Mock focus-trap-react untuk jsdom
-vi.mock('focus-trap-react', () => ({
-  default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-}));
+vi.mock('focus-trap-react', async () => {
+  const { Passthrough } = await import('../test/mock-bersama');
+  return { default: Passthrough };
+});
 
 // Mock clipboard
 vi.mock('../utils/clipboard', () => ({
@@ -36,16 +37,10 @@ vi.mock('recharts', async () => {
 
 const mockToastSuccess = vi.fn();
 const mockToastError = vi.fn();
-vi.mock('../context/ToastContext', () => ({
-  useToast: () => ({
-    toast: {
-      success: mockToastSuccess,
-      error: mockToastError,
-      warn: vi.fn(),
-      info: vi.fn(),
-    },
-  }),
-}));
+vi.mock('../context/ToastContext', async () => {
+  const { buatUseToastMock } = await import('../test/mock-bersama');
+  return { useToast: buatUseToastMock(() => ({ success: mockToastSuccess, error: mockToastError })) };
+});
 
 const MOCK_SUMMARY: ObservabilitySummary = {
   window: '24h',

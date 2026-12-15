@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { kamusId } from './lib/bahasa/kamus-id';
+import { bacaSumber as baca } from './test/mock-bersama';
 
 // B-915: dua aturan CSS mati tidak boleh kembali ke bundle produksi.
 // Akar masalah: pemindai Tailwind menyertakan berkas spec/test sehingga
@@ -119,7 +120,7 @@ describe('sensus kelas authored index.css per-nama (B-933)', () => {
 });
 
 describe('jalur baca penuh elemen terpotong (B-918) & titik hiasan (B-919)', () => {
-  const baca = (rel: string) => readFileSync(join(AKAR_SRC, rel), 'utf-8');
+
 
   it('GlobalErrorBoundary: pesan galat ber-title penuh', () => {
     expect(baca('components/common/GlobalErrorBoundary.tsx')).toContain('title={errorMessage}');

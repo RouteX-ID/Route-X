@@ -1,7 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { createRef } from 'react';
 import { DomainTab } from './components/settings/DomainTab';
 import { CacheTab } from './components/settings/CacheTab';
@@ -9,6 +7,7 @@ import { BackupTab } from './components/settings/BackupTab';
 import { AdvancedSettingsTab } from './components/settings/AdvancedSettingsTab';
 import type { DomainTabProps } from './components/settings/types';
 import type { DomainConfig } from './types';
+import { bacaSumber as baca } from './test/mock-bersama';
 
 // Spec pengunci Batch Panel Pengaturan (B-1626, keputusan Arpay
 // 22 Nov 2026: "Ya, Pengaturan sekalian dibungkus"): seksi formulir
@@ -23,8 +22,6 @@ import type { DomainConfig } from './types';
 // divide-y antarbaris dan pemisah antar-blok di tengah panel
 // dipertahankan. Kerangka halaman + tab bar (Settings.tsx) TIDAK
 // ikut berpanel. Di main murni spec ini MERAH oleh asersi.
-
-const baca = (rel: string) => readFileSync(join(process.cwd(), 'src', rel), 'utf-8');
 
 function expectPanel(el: HTMLElement) {
   expect(el.classList.contains('bg-bg-surface-1/40')).toBe(true);
@@ -50,12 +47,10 @@ vi.mock('./api/client', async () => {
     },
   };
 });
-vi.mock('./context/ToastContext', () => ({
-  useToast: () => ({
-    toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warn: vi.fn() },
-    confirmModal: vi.fn(async () => true),
-  }),
-}));
+vi.mock('./context/ToastContext', async () => {
+  const { buatUseToastMock } = await import('./test/mock-bersama');
+  return { useToast: buatUseToastMock() };
+});
 
 // --- Fixture DomainTab (pola DomainTab.spec.tsx) ---
 const propsDomain = (sebagian: Partial<DomainTabProps>): DomainTabProps => ({

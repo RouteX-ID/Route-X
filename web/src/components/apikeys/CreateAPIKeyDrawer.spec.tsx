@@ -1,4 +1,3 @@
-import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { CreateAPIKeyDrawer } from './CreateAPIKeyDrawer';
@@ -7,16 +6,15 @@ import { CreateAPIKeyDrawer } from './CreateAPIKeyDrawer';
 // drawer pemakai lainnya (perilaku trap primitif dikunci Drawer.spec
 // dengan trap asli). Yang dikunci di sini adalah kabel aksesibilitas
 // formulirnya.
-vi.mock('focus-trap-react', () => ({
-  default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-}));
+vi.mock('focus-trap-react', async () => {
+  const { Passthrough } = await import('../../test/mock-bersama');
+  return { default: Passthrough };
+});
 
-vi.mock('../../context/ToastContext', () => ({
-  useToast: () => ({
-    toast: { success: vi.fn(), error: vi.fn(), warn: vi.fn(), info: vi.fn() },
-    confirmModal: vi.fn(),
-  }),
-}));
+vi.mock('../../context/ToastContext', async () => {
+  const { buatUseToastMock } = await import('../../test/mock-bersama');
+  return { useToast: buatUseToastMock(() => ({ confirmModal: vi.fn() })) };
+});
 
 // B-1846: RPM/TPM kini lewat InputBilangan (pola B-1843) — galat
 // pasangan 'key-batas-galat' (B-812) diganti galat per-field seketika

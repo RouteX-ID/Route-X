@@ -17,15 +17,15 @@ import { kamusId } from './lib/bahasa/kamus-id';
 // Setiap uji di sini GAGAL OLEH ASERSI pada pohon main lama dan hijau
 // sesudah perbaikan batch ini — bukan sekadar lulus build.
 
-vi.mock('focus-trap-react', () => ({
-  default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-}));
+vi.mock('focus-trap-react', async () => {
+  const { Passthrough } = await import('./test/mock-bersama');
+  return { default: Passthrough };
+});
 
-vi.mock('./context/ToastContext', () => ({
-  useToast: () => ({
-    toast: { success: vi.fn(), error: vi.fn(), warn: vi.fn(), info: vi.fn() },
-  }),
-}));
+vi.mock('./context/ToastContext', async () => {
+  const { buatUseToastMock } = await import('./test/mock-bersama');
+  return { useToast: buatUseToastMock() };
+});
 
 const mockMe = vi.fn();
 vi.mock('./api/client', () => ({

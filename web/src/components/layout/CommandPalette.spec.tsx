@@ -9,12 +9,10 @@ import { Drawer } from '../common/Drawer';
 // benar memanggil onSelectCLI (dulu App tidak pernah
 // meneruskannya, jadi keenam entri CLI mati di tempat).
 
-vi.mock('../../context/ToastContext', () => ({
-  useToast: () => ({
-    toast: { success: vi.fn(), error: vi.fn(), warn: vi.fn(), info: vi.fn() },
-    confirmModal: vi.fn(async () => true),
-  }),
-}));
+vi.mock('../../context/ToastContext', async () => {
+  const { buatUseToastMock } = await import('../../test/mock-bersama');
+  return { useToast: buatUseToastMock() };
+});
 
 vi.mock('../../lib/cliCount', () => ({
   muatJumlahToolCli: async () => 11,

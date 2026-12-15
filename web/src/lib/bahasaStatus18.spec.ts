@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import type { BackgroundJob } from '../types';
+import { bacaSumber as bacaSrc } from '../test/mock-bersama';
 
 // B-1013/B-1015/B-1029/B-1030 (Putaran Bersih UI/UX #18, Lane 4):
 // spec pengunci sensus sumber + kontrak tipe. Ditulis MERAH-DULU
@@ -23,8 +22,6 @@ import type { BackgroundJob } from '../types';
 //   benar-benar dikirim API ('delivered'), bukan 'success' yang
 //   tidak pernah dikirim (labelStatus.ts: API tidak pernah
 //   mengirim 'success' untuk pengiriman).
-
-const bacaSrc = (rel: string) => readFileSync(join(process.cwd(), 'src', rel), 'utf8');
 
 // B-1015: fixture bertipe — hanya sah bila 'idle' ada di tipe.
 export const PEKERJAAN_SIAGA: BackgroundJob = {

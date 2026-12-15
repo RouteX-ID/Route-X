@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { kamusId } from './lib/bahasa/kamus-id';
+import { bacaSumber as baca } from './test/mock-bersama';
 
 // B-1025 (Putaran Bersih UI/UX #18, Lane 3 K-07): `autocomplete` hilang
 // di 9 input rahasia non-login — tanpa autoComplete="off", peramban /
@@ -12,8 +11,6 @@ import { kamusId } from './lib/bahasa/kamus-id';
 // untuk tiap berkas, blok <input> yang memuat id situs wajib memuat
 // autoComplete="off". (Dua situs egress juga dibuktikan perilaku di
 // spec drawer uiux18.)
-
-const baca = (rel: string) => readFileSync(join(process.cwd(), 'src', rel), 'utf8');
 
 const blokInputDenganId = (sumber: string, id: string): string => {
   const idx = sumber.indexOf(`id="${id}"`);

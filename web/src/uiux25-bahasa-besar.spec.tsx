@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { kamusId } from './lib/bahasa/kamus-id';
+import { bacaSumber as baca } from './test/mock-bersama';
 
 // Putaran Bersih UI/UX #25 — MR-3 (B-1210..B-1214, B-1216): Bahasa besar —
 // kata/istilah Inggris yang lolos dari sensus #24 di toast simpan cakupan
@@ -21,8 +20,6 @@ import { kamusId } from './lib/bahasa/kamus-id';
 //   :255; "(SQL)" pada judul :53 dipertahankan (nama format).
 // - Kata "reset" sebagai pengenal kode/endpoint BOLEH tetap — asersi
 //   negatif di sini menarget string tampil persis, bukan grep buta.
-
-const baca = (rel: string) => readFileSync(join(process.cwd(), 'src', rel), 'utf8');
 
 describe('B-1210: "Scope Hak Akses Kunci API" di toast simpan cakupan', () => {
   it('toast memakai "Cakupan Hak Akses Kunci API"', () => {

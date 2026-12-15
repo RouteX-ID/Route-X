@@ -20,8 +20,8 @@ import type { api as ApiClient } from '../api/client';
 //   global: buka + kotor → adaPerubahanBelumTersimpan() true;
 //   tutup / bersih → false (asersi negatif eksplisit).
 
-vi.mock('focus-trap-react', () => {
-  const Passthrough = ({ children }: { children: React.ReactNode }) => <>{children}</>;
+vi.mock('focus-trap-react', async () => {
+  const { Passthrough } = await import('../test/mock-bersama');
   return { FocusTrap: Passthrough, default: Passthrough };
 });
 

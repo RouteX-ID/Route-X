@@ -9,11 +9,9 @@
  * 2026 sehingga tidak disentuh di sini).
  */
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { kamusId } from './lib/bahasa/kamus-id';
+import { bacaSumber as baca } from './test/mock-bersama';
 
-const baca = (rel: string) => readFileSync(resolve(process.cwd(), 'src', rel), 'utf8');
 const hitung = (s: string, pola: string) => s.split(pola).length - 1;
 
 describe('Sapuan bahasa (sumber)', () => {

@@ -17,12 +17,10 @@ const mockToast = vi.hoisted(() => ({
   warn: vi.fn(),
 }));
 const mockConfirmModal = vi.hoisted(() => vi.fn(async () => true));
-vi.mock('../../context/ToastContext', () => ({
-  useToast: () => ({
-    toast: mockToast,
-    confirmModal: mockConfirmModal,
-  }),
-}));
+vi.mock('../../context/ToastContext', async () => {
+  const { buatUseToastMock } = await import('../../test/mock-bersama');
+  return { useToast: buatUseToastMock(() => ({ toast: mockToast, confirmModal: mockConfirmModal })) };
+});
 
 // Ronde 2 Neon PR #71 (2): mock ter-hoist adalah singleton seberkas —
 // tanpa pembersihan antar-uji, riwayat panggilan uji sebelumnya
@@ -189,7 +187,6 @@ describe('CreateBudgetDrawer — Select target wajib ber-required (B-904)', () =
     expect(pemicu).toHaveAttribute('aria-required', 'true');
   });
 });
-
 
 // B-948 (Putaran Bersih UI/UX #16): validasi induk Budgets.tsx wajib
 // tampil sebagai galat inline terasosiasi ke field-nya di dalam drawer

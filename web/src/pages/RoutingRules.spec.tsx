@@ -111,9 +111,10 @@ vi.mock('../context/ToastContext', () => ({
 // jsdom tidak punya layout, jadi focus-trap-react melempar "must have at least
 // one tabbable node" saat drawer dibuka. Drawer hanya butuh children-nya terender
 // untuk test ini — perilaku fokus asli divalidasi manual, bukan di sini.
-vi.mock('focus-trap-react', () => ({
-  default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-}));
+vi.mock('focus-trap-react', async () => {
+  const { Passthrough } = await import('../test/mock-bersama');
+  return { default: Passthrough };
+});
 
 const api = (await import('../api/client')).api;
 
