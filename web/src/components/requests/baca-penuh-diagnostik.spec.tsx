@@ -12,15 +12,15 @@ import type { RequestLog } from '../../types';
 // title berisi nilai penuh; inspector menampilkan baris request_id
 // penuh mengikuti pola baris detail metriknya.
 
-vi.mock('focus-trap-react', () => ({
-  default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-}));
+vi.mock('focus-trap-react', async () => {
+  const { Passthrough } = await import('../../test/mock-bersama');
+  return { default: Passthrough };
+});
 
-vi.mock('../../context/ToastContext', () => ({
-  useToast: () => ({
-    toast: { success: vi.fn(), error: vi.fn(), warn: vi.fn(), info: vi.fn() },
-  }),
-}));
+vi.mock('../../context/ToastContext', async () => {
+  const { buatUseToastMock } = await import('../../test/mock-bersama');
+  return { useToast: buatUseToastMock() };
+});
 
 const ID_PENUH = '3f8a1c2e-9b4d-4e7a-a5c1-0123456789ab';
 const IP_PENUH = '2001:0db8:85a3:0000:0000:8a2e:0370:7334';

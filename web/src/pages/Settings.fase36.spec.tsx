@@ -1,4 +1,3 @@
-import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -15,9 +14,10 @@ import type { DomainConfig, BackupStatusResponse } from '../types';
 // parsial B-650) tetap menembak dari keadaan basi. Fase 36
 // menggerbang ketiganya di tombol DAN handler.
 
-vi.mock('focus-trap-react', () => ({
-  default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-}));
+vi.mock('focus-trap-react', async () => {
+  const { Passthrough } = await import('../test/mock-bersama');
+  return { default: Passthrough };
+});
 
 const MOCK_DOMAIN_CONFIG: DomainConfig = {
   domain: 'ai.routex.io',
@@ -62,12 +62,10 @@ const MOCK_CACHE_STATS = {
 
 const mockConfirmModal = vi.fn(async () => true);
 
-vi.mock('../context/ToastContext', () => ({
-  useToast: () => ({
-    toast: { success: vi.fn(), error: vi.fn(), warn: vi.fn(), info: vi.fn() },
-    confirmModal: mockConfirmModal,
-  }),
-}));
+vi.mock('../context/ToastContext', async () => {
+  const { buatUseToastMock } = await import('../test/mock-bersama');
+  return { useToast: buatUseToastMock(() => ({ confirmModal: mockConfirmModal })) };
+});
 
 vi.mock('../api/client', () => ({
   // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —

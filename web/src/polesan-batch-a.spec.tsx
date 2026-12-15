@@ -11,15 +11,15 @@ import type { RequestLog, TimeSeriesPoint } from './types';
 // P-01..P-05). Setiap asersi menegaskan perilaku LAMA hilang:
 // merah di pohon pra-polesan, hijau sesudahnya.
 
-vi.mock('focus-trap-react', () => ({
-  default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-}));
+vi.mock('focus-trap-react', async () => {
+  const { Passthrough } = await import('./test/mock-bersama');
+  return { default: Passthrough };
+});
 
-vi.mock('./context/ToastContext', () => ({
-  useToast: () => ({
-    toast: { success: vi.fn(), error: vi.fn(), warn: vi.fn(), info: vi.fn() },
-  }),
-}));
+vi.mock('./context/ToastContext', async () => {
+  const { buatUseToastMock } = await import('./test/mock-bersama');
+  return { useToast: buatUseToastMock() };
+});
 
 const PERMINTAAN_404: RequestLog = {
   id: 'req-1',

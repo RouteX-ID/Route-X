@@ -1,13 +1,12 @@
 import { kamusId } from './lib/bahasa/kamus-id';
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { ToastProvider } from './context/ToastContext';
 import { PageErrorBoundary } from './components/common/PageErrorBoundary';
 import { CreateRuleDrawer } from './components/routing/CreateRuleDrawer';
 import { CreateBudgetDrawer } from './components/budgets/CreateBudgetDrawer';
 import { CreateAPIKeyDrawer } from './components/apikeys/CreateAPIKeyDrawer';
+import { bacaSumber as baca } from './test/mock-bersama';
 
 // Putaran Bersih UI/UX #21 — MR-2 (B-1085, B-1091, B-1092, B-1094, B-1098, B-1100):
 // Bahasa permukaan — sisa frasa Inggris di empty-state, opsi Select
@@ -27,8 +26,6 @@ import { CreateAPIKeyDrawer } from './components/apikeys/CreateAPIKeyDrawer';
 // - Deskripsi opsi modal "Koneksi langsung dari server atau pool bawaan
 //   provider" (sudah Indonesia; hanya deskripsi CredentialsTab yang
 //   diperbaiki).
-
-const baca = (rel: string) => readFileSync(join(process.cwd(), 'src', rel), 'utf8');
 
 describe('B-1085: deskripsi empty-state RoutingRules berbahasa Indonesia', () => {
   it('"Passthrough"/"Cascade" hilang, "Terusan"/"Kaskade" tampil; "Failover multi-penyedia" tetap', () => {

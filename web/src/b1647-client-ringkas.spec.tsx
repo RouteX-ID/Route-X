@@ -13,13 +13,11 @@
  *    "Tanpa batas tambahan" tidak boleh kembali ke kartu.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { render, screen, within } from '@testing-library/react';
 import { Client } from './pages/Client';
 import type { APIKey, CLITool, Model, Provider, User } from './types';
+import { bacaSumber as baca } from './test/mock-bersama';
 
-const baca = (rel: string) => readFileSync(resolve(process.cwd(), 'src', rel), 'utf8');
 const HARI = 86_400_000;
 const hariLalu = (n: number) => new Date(Date.now() - n * HARI).toISOString();
 
@@ -163,12 +161,10 @@ vi.mock('./api/client', () => ({
   },
 }));
 
-vi.mock('./context/ToastContext', () => ({
-  useToast: () => ({
-    toast: { success: vi.fn(), error: vi.fn(), warn: vi.fn(), info: vi.fn() },
-    confirmModal: confirmModalMock,
-  }),
-}));
+vi.mock('./context/ToastContext', async () => {
+  const { buatUseToastMock } = await import('./test/mock-bersama');
+  return { useToast: buatUseToastMock(() => ({ confirmModal: confirmModalMock })) };
+});
 
 describe('B-1647: struktur ringkas terkunci (sumber)', () => {
   it('ringkasan dibangun dari pembatas nyata; label rincian lama hilang dari kartu', () => {

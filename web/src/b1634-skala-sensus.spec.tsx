@@ -18,11 +18,7 @@
  * perbaikan — arahnya berlawanan dengan keluhan (terlalu besar).
  */
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-
-const baca = (rel: string) =>
-  readFileSync(resolve(process.cwd(), 'src', rel), 'utf8');
+import { bacaSumber as baca } from './test/mock-bersama';
 
 describe('B-1634 skala mobile hasil sensus', () => {
   it('S-01: input Command Palette ringkas di ponsel, ukuran desktop utuh', () => {

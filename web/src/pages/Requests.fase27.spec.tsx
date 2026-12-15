@@ -1,4 +1,3 @@
-import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { Requests } from './Requests';
@@ -9,24 +8,19 @@ import type { RequestLog, RequestPayload } from '../types';
 // belum-terukur, bukan klaim kosong; bila HANYA payload gagal, klaim
 // kosong tetap tampil karena events kosong secara sah.
 
-vi.mock('focus-trap-react', () => ({
-  default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-}));
+vi.mock('focus-trap-react', async () => {
+  const { Passthrough } = await import('../test/mock-bersama');
+  return { default: Passthrough };
+});
 
 vi.mock('../utils/clipboard', () => ({
   copyTextToClipboard: vi.fn().mockResolvedValue(undefined),
 }));
 
-vi.mock('../context/ToastContext', () => ({
-  useToast: () => ({
-    toast: {
-      success: vi.fn(),
-      error: vi.fn(),
-      warn: vi.fn(),
-      info: vi.fn(),
-    },
-  }),
-}));
+vi.mock('../context/ToastContext', async () => {
+  const { buatUseToastMock } = await import('../test/mock-bersama');
+  return { useToast: buatUseToastMock() };
+});
 
 const MOCK_REQUEST: RequestLog = {
   id: 'req-1',

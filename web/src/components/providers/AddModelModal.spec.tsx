@@ -1,4 +1,3 @@
-import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { AddModelModal } from './AddModelModal';
@@ -7,9 +6,10 @@ import type { api as ApiClient } from '../../api/client';
 
 // Spec komponen pemakai Modal: focus-trap-react di-mock seperti spec
 // modal pemakai lainnya.
-vi.mock('focus-trap-react', () => ({
-  default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-}));
+vi.mock('focus-trap-react', async () => {
+  const { Passthrough } = await import('../../test/mock-bersama');
+  return { default: Passthrough };
+});
 
 const PROVIDER = {
   id: 'prov-uji',

@@ -1,13 +1,11 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import React from 'react';
 import { CreateRuleDrawer } from './components/routing/CreateRuleDrawer';
 import { EditRuleDrawer } from './components/routing/EditRuleDrawer';
 import { CircuitBreakersPanel } from './components/routing/CircuitBreakersPanel';
 import type { Model, Provider, RoutingRule } from './types';
 import { kamusId } from './lib/bahasa/kamus-id';
+import { bacaSumber as baca } from './test/mock-bersama';
 
 // Putaran Bersih UI/UX #26 — bahasa drawer aturan + panel sirkuit
 // (B-1227, B-1228). Spec pengunci ditulis MERAH-DULU di atas basis
@@ -17,20 +15,15 @@ import { kamusId } from './lib/bahasa/kamus-id';
 // akordion adalah glos terkunci-dipertahankan — asersi positif di bawah
 // menjaga agar perbaikan B-1227 tidak menyeretnya.
 
-const baca = (rel: string) => readFileSync(join(process.cwd(), 'src', rel), 'utf8');
-
-vi.mock('focus-trap-react', () => {
-  const Passthrough = ({ children }: { children: React.ReactNode }) => <>{children}</>;
+vi.mock('focus-trap-react', async () => {
+  const { Passthrough } = await import('./test/mock-bersama');
   return { FocusTrap: Passthrough, default: Passthrough };
 });
 
-vi.mock('./context/ToastContext', () => ({
-  useToast: () => ({
-    toast: { success: vi.fn(), error: vi.fn(), warn: vi.fn(), info: vi.fn() },
-    showToast: vi.fn(),
-    confirmModal: vi.fn(async () => true),
-  }),
-}));
+vi.mock('./context/ToastContext', async () => {
+  const { buatUseToastMock } = await import('./test/mock-bersama');
+  return { useToast: buatUseToastMock() };
+});
 
 vi.mock('./api/client', () => ({
   // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —

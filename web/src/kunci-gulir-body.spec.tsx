@@ -1,8 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, act } from '@testing-library/react';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { Sidebar } from './components/layout/Sidebar';
+import { bacaSumber as baca } from './test/mock-bersama';
 
 // B-929: kunci gulir body saat overlay terbuka. Drawer & Modal mengunci
 // lewat penghitung bersama di window (__routexBodyLockCount) agar
@@ -21,8 +20,6 @@ vi.mock('./context/AuthContext', () => ({
 vi.mock('./lib/cliCount', () => ({
   muatJumlahToolCli: () => Promise.resolve(null),
 }));
-
-const baca = (rel: string) => readFileSync(join(process.cwd(), 'src', rel), 'utf8');
 
 describe('kunci gulir body — Sidebar mobile ikut penghitung bersama (B-929)', () => {
   beforeEach(() => {

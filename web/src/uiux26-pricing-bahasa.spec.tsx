@@ -1,10 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import React from 'react';
 import { PricingDrawer } from './components/providers/PricingDrawer';
 import type { Price, Provider, ProviderModel, ReferencePrice } from './types';
+import { bacaSumber as baca } from './test/mock-bersama';
 
 // Putaran Bersih UI/UX #26 — MR-3 Bahasa PricingDrawer (B-1224, B-1229).
 // Spec pengunci ditulis MERAH-DULU di atas basis c4047bdf (main).
@@ -15,19 +13,15 @@ import type { Price, Provider, ProviderModel, ReferencePrice } from './types';
 // (pelajaran C-01..C-03) plus asersi positif kehadiran string baru,
 // di sumber DAN di render komponen asli.
 
-const baca = (rel: string) => readFileSync(join(process.cwd(), 'src', rel), 'utf8');
-
-vi.mock('focus-trap-react', () => {
-  const Passthrough = ({ children }: { children: React.ReactNode }) => <>{children}</>;
+vi.mock('focus-trap-react', async () => {
+  const { Passthrough } = await import('./test/mock-bersama');
   return { FocusTrap: Passthrough, default: Passthrough };
 });
 
-vi.mock('./context/ToastContext', () => ({
-  useToast: () => ({
-    toast: { success: vi.fn(), error: vi.fn(), warn: vi.fn(), info: vi.fn() },
-    confirmModal: vi.fn(async () => true),
-  }),
-}));
+vi.mock('./context/ToastContext', async () => {
+  const { buatUseToastMock } = await import('./test/mock-bersama');
+  return { useToast: buatUseToastMock() };
+});
 
 const mockHistory = vi.fn();
 const mockReference = vi.fn();

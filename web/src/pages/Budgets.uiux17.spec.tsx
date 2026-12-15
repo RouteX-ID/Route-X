@@ -13,25 +13,19 @@ import type { Budget } from '../types';
 // nonaktif dan klik ulang tidak mengirim aksi kedua; sesudah
 // selesai tombol aktif kembali.
 
-vi.mock('focus-trap-react', () => ({
-  default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-}));
+vi.mock('focus-trap-react', async () => {
+  const { Passthrough } = await import('../test/mock-bersama');
+  return { default: Passthrough };
+});
 
 const mockToastSuccess = vi.fn();
 const mockToastError = vi.fn();
 const mockConfirmModal = vi.fn();
 
-vi.mock('../context/ToastContext', () => ({
-  useToast: () => ({
-    toast: {
-      success: mockToastSuccess,
-      error: mockToastError,
-      warn: vi.fn(),
-      info: vi.fn(),
-    },
-    confirmModal: mockConfirmModal,
-  }),
-}));
+vi.mock('../context/ToastContext', async () => {
+  const { buatUseToastMock } = await import('../test/mock-bersama');
+  return { useToast: buatUseToastMock(() => ({ success: mockToastSuccess, error: mockToastError, confirmModal: mockConfirmModal })) };
+});
 
 const BUDGET: Budget = {
   id: 'b-1',

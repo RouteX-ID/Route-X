@@ -12,14 +12,13 @@ import type { EgressPool } from '../../types';
 // /40 lama hanya 1,56:1, di bawah ambang 3:1). Pola mock mengikuti
 // CreateEgressDrawer.spec.
 
-vi.mock('../../context/ToastContext', () => ({
-  useToast: () => ({
-    toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
-  }),
-}));
+vi.mock('../../context/ToastContext', async () => {
+  const { buatUseToastMock } = await import('../../test/mock-bersama');
+  return { useToast: buatUseToastMock() };
+});
 
-vi.mock('focus-trap-react', () => {
-  const Passthrough = ({ children }: { children: React.ReactNode }) => <>{children}</>;
+vi.mock('focus-trap-react', async () => {
+  const { Passthrough } = await import('../../test/mock-bersama');
   return { FocusTrap: Passthrough, default: Passthrough };
 });
 

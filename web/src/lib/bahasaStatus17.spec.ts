@@ -1,7 +1,5 @@
 import { kamusId } from './bahasa/kamus-id';
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import {
   labelKesehatan,
   labelStatusPekerjaan,
@@ -9,6 +7,7 @@ import {
   labelModel,
   labelPeran,
 } from './labelStatus';
+import { bacaSumber as bacaSrc } from '../test/mock-bersama';
 
 // B-988..B-996 (Putaran Bersih UI/UX #17, Lane 4): bahasa status &
 // residu. Spec pengunci — ditulis MERAH-DULU atas basis lama, lalu
@@ -125,7 +124,6 @@ describe('labelPeran (B-996: label peran + fallback kanonis)', () => {
 // Sensus permukaan: tiap permukaan B-988..B-996 WAJIB memakai helper /
 // label kanonis — spec gagal bila ada permukaan tertinggal yang masih
 // merender nilai mentah / string Inggris keras.
-const bacaSrc = (rel: string) => readFileSync(join(process.cwd(), 'src', rel), 'utf8');
 
 describe('sensus permukaan B-988..B-996', () => {
   it('B-988: SystemHealthSection memakai helper untuk kedua badge status', () => {

@@ -1,4 +1,3 @@
-import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
@@ -11,21 +10,15 @@ import type { EgressPool, EgressProbeResult } from '../types';
 // gagal dimuat", tanpa teks yang mengaitkan kartu sebagai data
 // terakhir. Spec ini mengunci penanda standar B-650.
 
-vi.mock('focus-trap-react', () => ({
-  default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-}));
+vi.mock('focus-trap-react', async () => {
+  const { Passthrough } = await import('../test/mock-bersama');
+  return { default: Passthrough };
+});
 
-vi.mock('../context/ToastContext', () => ({
-  useToast: () => ({
-    toast: {
-      success: vi.fn(),
-      error: vi.fn(),
-      warn: vi.fn(),
-      info: vi.fn(),
-    },
-    confirmModal: vi.fn(async () => true),
-  }),
-}));
+vi.mock('../context/ToastContext', async () => {
+  const { buatUseToastMock } = await import('../test/mock-bersama');
+  return { useToast: buatUseToastMock() };
+});
 
 const POOL_LAMA: EgressPool = {
   id: 'pool-b668',

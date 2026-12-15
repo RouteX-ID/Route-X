@@ -12,14 +12,13 @@ import { api } from '../../api/client';
 // dan HIJAU sesudah validasi per-field + GalatField ditambahkan.
 // B-1025: input URL proxy (memuat kredensial) wajib autoComplete="off".
 
-vi.mock('../../context/ToastContext', () => ({
-  useToast: () => ({
-    toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
-  }),
-}));
+vi.mock('../../context/ToastContext', async () => {
+  const { buatUseToastMock } = await import('../../test/mock-bersama');
+  return { useToast: buatUseToastMock() };
+});
 
-vi.mock('focus-trap-react', () => {
-  const Passthrough = ({ children }: { children: React.ReactNode }) => <>{children}</>;
+vi.mock('focus-trap-react', async () => {
+  const { Passthrough } = await import('../../test/mock-bersama');
   return { FocusTrap: Passthrough, default: Passthrough };
 });
 

@@ -1,7 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { RequestFilterBar } from './components/requests/RequestFilterBar';
 import { ComboBuilder } from './components/routing/ComboBuilder';
 import { RuleCard } from './components/routing/RuleCard';
@@ -10,6 +8,7 @@ import { ToastProvider } from './context/ToastContext';
 import type { ComboPipeline } from './lib/rulePipeline';
 import type { Model, Provider, RoutingRule } from './types';
 import { kamusId } from './lib/bahasa/kamus-id';
+import { bacaSumber as baca } from './test/mock-bersama';
 
 // Putaran Bersih UI/UX #21 — Kosakata (B-1093, B-1095, B-1096, B-1097,
 // B-1099, B-1102): spec pengunci ditulis MERAH-DULU di atas basis
@@ -25,8 +24,6 @@ import { kamusId } from './lib/bahasa/kamus-id';
 // (data mati, jatah B-1089 pekerja MR-1). Pengenal kode (liveTestLatency,
 // handleTestLive, value.attempts, max_attempts) dipertahankan — yang
 // diterjemahkan hanya kata tampil-pengguna.
-
-const baca = (rel: string) => readFileSync(join(process.cwd(), 'src', rel), 'utf8');
 
 describe('B-1093: kosakata "Live" pada fitur uji menjadi "Langsung"', () => {
   it('Observability: tombol + aria-label + toast memakai "Latensi", bukan "Live"', () => {

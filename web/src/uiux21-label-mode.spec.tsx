@@ -1,7 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { CLIToolCard } from './components/cli/CLIToolCard';
 import { extractDynamicComboOptions } from './components/cli/types';
 import type { ToolConfig } from './components/cli/types';
@@ -12,6 +10,7 @@ import { ToastProvider } from './context/ToastContext';
 import { kamusId } from './lib/bahasa/kamus-id';
 import type { CLITool, Model, RoutingRule } from './types';
 import type { api as ApiClient } from './api/client';
+import { bacaSumber as baca } from './test/mock-bersama';
 
 // Putaran Bersih UI/UX #21 — MR-1 Label mode & kartu
 // (B-1084, B-1086, B-1087, B-1088, B-1089, B-1101):
@@ -26,8 +25,6 @@ import type { api as ApiClient } from './api/client';
 // "Perutean Langsung" SystemTelemetrySection (label keadaan
 // tunnel, bukan pemilih mode), "Auto-Failover" (glos), dan
 // label tombol mode CLIToolCard ("1. Model"/"2. Routing"/"3. Combo").
-
-const baca = (rel: string) => readFileSync(join(process.cwd(), 'src', rel), 'utf8');
 
 const TOOL: CLITool = {
   id: 'claude-code',

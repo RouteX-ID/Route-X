@@ -32,17 +32,10 @@ vi.mock('../../api/client', async () => {
   };
 });
 
-vi.mock('../../context/ToastContext', () => ({
-  useToast: () => ({
-    toast: {
-      success: mockToastSuccess,
-      error: mockToastError,
-      info: mockToastInfo,
-      warn: mockToastWarn,
-    },
-    confirmModal: mockConfirmModal,
-  }),
-}));
+vi.mock('../../context/ToastContext', async () => {
+  const { buatUseToastMock } = await import('../../test/mock-bersama');
+  return { useToast: buatUseToastMock(() => ({ success: mockToastSuccess, error: mockToastError, info: mockToastInfo, warn: mockToastWarn, confirmModal: mockConfirmModal })) };
+});
 
 const STATS_NONAKTIF = {
   enabled: false,

@@ -101,11 +101,10 @@ vi.mock('../api/client', () => ({
   },
 }));
 
-vi.mock('../context/ToastContext', () => ({
-  useToast: () => ({
-    toast: { success: vi.fn(), error: vi.fn(), warn: vi.fn(), info: vi.fn() },
-  }),
-}));
+vi.mock('../context/ToastContext', async () => {
+  const { buatUseToastMock } = await import('../test/mock-bersama');
+  return { useToast: buatUseToastMock() };
+});
 
 describe('CLIIntegrations — penjaga pending uji koneksi CLI (B-1027, preseden B-985)', () => {
   beforeEach(() => {

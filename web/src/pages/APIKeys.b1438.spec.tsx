@@ -13,19 +13,18 @@ import type { APIKey } from '../types';
 // (2) bila id kunci tidak terbaca dari respons, toast TIDAK BOLEH
 // mengklaim anggaran berhasil — harus peringatan.
 
-vi.mock('focus-trap-react', () => ({
-  default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-}));
+vi.mock('focus-trap-react', async () => {
+  const { Passthrough } = await import('../test/mock-bersama');
+  return { default: Passthrough };
+});
 
 const mockToastSuccess = vi.fn();
 const mockToastWarn = vi.fn();
 const mockToastError = vi.fn();
-vi.mock('../context/ToastContext', () => ({
-  useToast: () => ({
-    toast: { success: mockToastSuccess, warn: mockToastWarn, error: mockToastError, info: vi.fn() },
-    confirmModal: vi.fn(async () => true),
-  }),
-}));
+vi.mock('../context/ToastContext', async () => {
+  const { buatUseToastMock } = await import('../test/mock-bersama');
+  return { useToast: buatUseToastMock(() => ({ success: mockToastSuccess, warn: mockToastWarn, error: mockToastError })) };
+});
 
 const KEY_BARU: APIKey = {
   id: 'key-baru-b1438',

@@ -18,16 +18,12 @@
  *    terhubung" karangan.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { Client } from './pages/Client';
 import { api } from './api/client';
 import type { APIKey, CLITool, Model } from './types';
 import { kamusId } from './lib/bahasa/kamus-id';
-
-const baca = (rel: string) =>
-  readFileSync(resolve(process.cwd(), 'src', rel), 'utf8');
+import { bacaSumber as baca } from './test/mock-bersama';
 
 const KUNCI_LAMA: APIKey = {
   id: 'k-lama',
@@ -121,12 +117,10 @@ vi.mock('./api/client', () => ({
 const toastSuccessMock = vi.fn();
 const toastErrorMock = vi.fn();
 const confirmModalMock = vi.fn(async () => true);
-vi.mock('./context/ToastContext', () => ({
-  useToast: () => ({
-    toast: { success: toastSuccessMock, error: toastErrorMock, warn: vi.fn(), info: vi.fn() },
-    confirmModal: confirmModalMock,
-  }),
-}));
+vi.mock('./context/ToastContext', async () => {
+  const { buatUseToastMock } = await import('./test/mock-bersama');
+  return { useToast: buatUseToastMock(() => ({ success: toastSuccessMock, error: toastErrorMock, confirmModal: confirmModalMock })) };
+});
 
 describe('B-1639: perilaku LAMA hilang dari Integrasi CLI', () => {
   it('CLIIntegrations.tsx: tidak ada envContext / konteks remote', () => {

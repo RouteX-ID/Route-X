@@ -11,11 +11,7 @@
  * Panel halaman TIDAK berubah (12px ponsel, putusan baris 3).
  */
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-
-const baca = (rel: string) =>
-  readFileSync(resolve(process.cwd(), 'src', rel), 'utf8');
+import { bacaSumber as baca } from './test/mock-bersama';
 
 describe('B-1636 padding dialog/drawer 16/24 simetris', () => {
   it('kepala Modal identik dengan kepala Drawer (16 ponsel / 24 desktop)', () => {

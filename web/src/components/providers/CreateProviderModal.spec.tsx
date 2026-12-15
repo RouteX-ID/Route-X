@@ -12,17 +12,16 @@ import type { Provider, EgressPool } from '../../types';
 // bekerja atas daftar kosong-palsu (validasi nama ganda dan
 // pencocokan pool belum terukur): banner tampil dan simpan mati.
 
-vi.mock('focus-trap-react', () => ({
-  default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-}));
+vi.mock('focus-trap-react', async () => {
+  const { Passthrough } = await import('../../test/mock-bersama');
+  return { default: Passthrough };
+});
 
 // Modal memanggil useToast sendiri (di luar prop toast).
-vi.mock('../../context/ToastContext', () => ({
-  useToast: () => ({
-    toast: { success: vi.fn(), error: vi.fn(), warn: vi.fn(), info: vi.fn() },
-    confirmModal: vi.fn(async () => true),
-  }),
-}));
+vi.mock('../../context/ToastContext', async () => {
+  const { buatUseToastMock } = await import('../../test/mock-bersama');
+  return { useToast: buatUseToastMock() };
+});
 
 const toastStub = {
   success: vi.fn(),

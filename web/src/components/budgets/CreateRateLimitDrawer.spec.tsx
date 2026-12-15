@@ -6,12 +6,10 @@ import type { APIKey } from '../../types';
 // B-1235: drawer kini memakai useToast (confirmModal penjaga
 // tutup) — spec ini merender tanpa ToastProvider, jadi konteks
 // toast di-mock seperti CreateBudgetDrawer.spec.
-vi.mock('../../context/ToastContext', () => ({
-  useToast: () => ({
-    toast: { success: vi.fn(), error: vi.fn(), warn: vi.fn(), info: vi.fn() },
-    confirmModal: vi.fn(async () => true),
-  }),
-}));
+vi.mock('../../context/ToastContext', async () => {
+  const { buatUseToastMock } = await import('../../test/mock-bersama');
+  return { useToast: buatUseToastMock() };
+});
 
 // B-904 (Putaran Bersih UI/UX #11): kedua Select wajib drawer ini
 // — Cakupan Pembatasan dan Target Kunci API — sebelumnya
@@ -53,7 +51,6 @@ describe('CreateRateLimitDrawer — Select wajib ber-required (B-904)', () => {
     );
   });
 });
-
 
 // B-948 (Putaran Bersih UI/UX #16): validasi induk Budgets.tsx wajib
 // tampil sebagai galat inline terasosiasi di dalam drawer — sebelumnya

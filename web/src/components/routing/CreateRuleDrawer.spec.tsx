@@ -1,4 +1,3 @@
-import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { CreateRuleDrawer } from './CreateRuleDrawer';
@@ -30,17 +29,15 @@ vi.mock('../../api/client', () => ({
   },
 }));
 
-vi.mock('../../context/ToastContext', () => ({
-  useToast: () => ({
-    toast: { success: vi.fn(), error: vi.fn(), warn: vi.fn(), info: vi.fn() },
-    showToast: vi.fn(),
-    confirmModal: vi.fn(async () => true),
-  }),
-}));
+vi.mock('../../context/ToastContext', async () => {
+  const { buatUseToastMock } = await import('../../test/mock-bersama');
+  return { useToast: buatUseToastMock() };
+});
 
-vi.mock('focus-trap-react', () => ({
-  default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-}));
+vi.mock('focus-trap-react', async () => {
+  const { Passthrough } = await import('../../test/mock-bersama');
+  return { default: Passthrough };
+});
 
 describe('CreateRuleDrawer — disclosure Pengaturan Lanjutan (B-858)', () => {
   it('pemicu membawa aria-expanded yang mengikuti state buka/tutup', () => {

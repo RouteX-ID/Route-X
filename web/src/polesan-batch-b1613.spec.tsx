@@ -9,7 +9,6 @@
 // Tiga situs dikeluarkan dari cakupan secara sadar (kelas kegagalan
 // operasional/server, bukan validasi): CacheTab tanganiGagalSimpan,
 // SystemHealthSection uji diagnostik, Providers hasil uji model.
-import type { ReactNode } from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -43,12 +42,13 @@ const toastMock = vi.hoisted(() => ({
 
 const mockGetUser = vi.hoisted(() => vi.fn());
 
-vi.mock('./context/ToastContext', () => ({
-  useToast: () => ({ toast: toastMock, confirmModal: vi.fn(async () => true) }),
-}));
+vi.mock('./context/ToastContext', async () => {
+  const { buatUseToastMock } = await import('./test/mock-bersama');
+  return { useToast: buatUseToastMock(() => ({ toast: toastMock })) };
+});
 
-vi.mock('focus-trap-react', () => {
-  const Passthrough = ({ children }: { children: ReactNode }) => <>{children}</>;
+vi.mock('focus-trap-react', async () => {
+  const { Passthrough } = await import('./test/mock-bersama');
   return { FocusTrap: Passthrough, default: Passthrough };
 });
 

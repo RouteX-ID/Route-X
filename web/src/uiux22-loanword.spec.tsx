@@ -1,7 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { BudgetCard } from './components/budgets/BudgetCard';
 import { CreateBudgetDrawer } from './components/budgets/CreateBudgetDrawer';
 import { RequestFilterBar } from './components/requests/RequestFilterBar';
@@ -10,6 +8,7 @@ import { CLIEnvBanner, type CLIEnvBannerProps } from './components/cli/CLIEnvBan
 import { ToastProvider } from './context/ToastContext';
 import type { Budget } from './types';
 import { kamusId } from './lib/bahasa/kamus-id';
+import { bacaSumber as baca } from './test/mock-bersama';
 
 // Putaran Bersih UI/UX #22 — Keluarga loanword (B-1117, B-1118, B-1119,
 // B-1120, B-1123, B-1124, B-1130, B-1131, B-1137): spec pengunci
@@ -32,8 +31,6 @@ import { kamusId } from './lib/bahasa/kamus-id';
 // avgThroughputRps, kunci 'throughput', 'laptop-snippet',
 // getToolCompleteSnippet), kutipan "Create API key" + "Client ID /
 // Secret", dan "Failover Otomatis" (glos yang dipertahankan).
-
-const baca = (rel: string) => readFileSync(join(process.cwd(), 'src', rel), 'utf8');
 
 describe('B-1117: keluarga "Auto-Refresh" menjadi "segarkan-otomatis"', () => {
   it('CredentialsTab: toast + lencana + label worker memakai padanan Indonesia', () => {

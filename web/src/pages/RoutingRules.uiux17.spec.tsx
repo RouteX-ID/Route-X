@@ -12,17 +12,15 @@ import type { RoutingRule } from '../types';
 // aktif kembali. Keadaan visual switch tidak berubah selama
 // pending (nilai enabled lama tetap tampil sampai muat ulang).
 
-vi.mock('focus-trap-react', () => ({
-  default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-}));
+vi.mock('focus-trap-react', async () => {
+  const { Passthrough } = await import('../test/mock-bersama');
+  return { default: Passthrough };
+});
 
-vi.mock('../context/ToastContext', () => ({
-  useToast: () => ({
-    toast: { success: vi.fn(), error: vi.fn(), warn: vi.fn(), info: vi.fn() },
-    showToast: vi.fn(),
-    confirmModal: vi.fn(async () => true),
-  }),
-}));
+vi.mock('../context/ToastContext', async () => {
+  const { buatUseToastMock } = await import('../test/mock-bersama');
+  return { useToast: buatUseToastMock() };
+});
 
 const RULE: RoutingRule = {
   id: 'r-uji',

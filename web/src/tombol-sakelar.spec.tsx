@@ -1,8 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { CLIFilterToolbar } from './components/cli/CLIFilterToolbar';
+import { bacaSumber as baca } from './test/mock-bersama';
 
 // B-930: konstruksi B-917 (keadaan pilihan tunggal hanya dari warna)
 // yang sama di 9 kelompok lain — 43 tombol runtime tanpa semantik
@@ -11,8 +10,6 @@ import { CLIFilterToolbar } from './components/cli/CLIFilterToolbar';
 // sumber di bawah memeriksa PER BLOK TOMBOL (dari <button terdekat
 // sebelum handler sampai akhir tag pembukanya), bukan sekadar per
 // berkas, agar satu tombol terlewat tetap tertangkap.
-
-const baca = (rel: string) => readFileSync(join(process.cwd(), 'src', rel), 'utf8');
 
 // Blok tag pembuka <button ...> yang memuat potongan handler khas.
 const blokTombol = (src: string, penanda: string): string[] => {

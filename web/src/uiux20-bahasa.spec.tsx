@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { kamusId } from './lib/bahasa/kamus-id';
+import { bacaSumber as baca } from './test/mock-bersama';
 
 // Putaran Bersih UI/UX #20 — Lane 4 (B-1075..B-1081):
 // spec pengunci ditulis MERAH-DULU di atas basis 31899c16.
@@ -13,8 +12,6 @@ import { kamusId } from './lib/bahasa/kamus-id';
 // "Upstream"/"Direct (Tanpa Proxy)" (glos), generator deskripsi aturan
 // Inggris-sebagai-data (MR-5/1), dan label tombol mode CLIToolCard
 // ("1. Model"/"2. Perutean"/"3. Combo" — hanya tooltip-nya yang diterjemahkan; label "2. Routing" menjadi "2. Perutean" pada sapuan B-1670).
-
-const baca = (rel: string) => readFileSync(join(process.cwd(), 'src', rel), 'utf8');
 
 describe('B-1075: kata status gateway "Live"/"Online" menjadi "Aktif"', () => {
   it('Header: "Gateway Online"/"Online" hilang, "Gateway Aktif"/"Aktif" tampil', () => {

@@ -48,9 +48,10 @@ vi.mock('../../api/client', () => ({
   },
 }));
 
-vi.mock('focus-trap-react', () => ({
-  default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-}));
+vi.mock('focus-trap-react', async () => {
+  const { Passthrough } = await import('../../test/mock-bersama');
+  return { default: Passthrough };
+});
 
 const ISI_SKRIP = '#!/usr/bin/env bash\nexport ROUTEX_GATEWAY="http://localhost:8080/v1"';
 const onCopyMock = vi.fn();

@@ -1,4 +1,3 @@
-import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -11,9 +10,10 @@ import type { DomainConfig, BackupStatusResponse, ResetDataResponse } from '../t
 // konfirmasi yang benar → umpan balik menetap menyebut berkas
 // cadangan pra-reset. Mock API meniru pola Settings.spec.tsx.
 
-vi.mock('focus-trap-react', () => ({
-  default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-}));
+vi.mock('focus-trap-react', async () => {
+  const { Passthrough } = await import('../test/mock-bersama');
+  return { default: Passthrough };
+});
 
 const MOCK_DOMAIN_CONFIG: DomainConfig = {
   domain: 'ai.routex.io',
@@ -43,12 +43,10 @@ const mockToast = {
   info: vi.fn(),
 };
 
-vi.mock('../context/ToastContext', () => ({
-  useToast: () => ({
-    toast: mockToast,
-    confirmModal: vi.fn(async () => true),
-  }),
-}));
+vi.mock('../context/ToastContext', async () => {
+  const { buatUseToastMock } = await import('../test/mock-bersama');
+  return { useToast: buatUseToastMock(() => ({ toast: mockToast })) };
+});
 
 vi.mock('../api/client', () => ({
   ApiError: class ApiError extends Error {

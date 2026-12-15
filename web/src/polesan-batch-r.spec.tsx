@@ -1,8 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { ToastProvider } from './context/ToastContext';
 import { TrafficChart } from './components/dashboard/TrafficChart';
 import { PerformanceMetricsRibbon } from './components/dashboard/PerformanceMetricsRibbon';
@@ -15,6 +13,7 @@ import { Client } from './pages/Client';
 import { AuditLogs } from './pages/AuditLogs';
 import type { APIKey } from './types';
 import { kamusId } from './lib/bahasa/kamus-id';
+import { bacaSumber } from './test/mock-bersama';
 
 // Spec pengunci Batch Polesan R (Putaran Polesan UI/UX #3,
 // kandidat R-01..R-08). Setiap asersi menarget perilaku BARU:
@@ -73,7 +72,6 @@ vi.mock('./api/client', () => {
   };
 });
 
-const bacaSumber = (rel: string) => readFileSync(join(process.cwd(), 'src', rel), 'utf8');
 const kelas = (el: Element) => el.className.split(/\s+/);
 
 const buatKunci = (i: number): APIKey => ({

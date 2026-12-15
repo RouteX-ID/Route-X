@@ -13,9 +13,10 @@ import type { AuditLogEntry, RequestLog, Provider } from './types';
 // KESELURUHAN daftar hasil — tabel desktop + daftar ponsel + baris
 // muat-lebih — BUKAN box per entri/per permintaan.
 
-vi.mock('focus-trap-react', () => ({
-  default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-}));
+vi.mock('focus-trap-react', async () => {
+  const { Passthrough } = await import('./test/mock-bersama');
+  return { default: Passthrough };
+});
 
 vi.mock('./utils/clipboard', () => ({
   copyTextToClipboard: vi.fn().mockResolvedValue(undefined),

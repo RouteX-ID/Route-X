@@ -7,6 +7,7 @@ import { GlobalErrorBoundary } from './components/common/GlobalErrorBoundary';
 import { BudgetCard } from './components/budgets/BudgetCard';
 import { RateLimitCard } from './components/budgets/RateLimitCard';
 import type { Budget, RateLimit } from './types';
+import { bacaSumber as baca } from './test/mock-bersama';
 
 // Putaran Bersih UI/UX #18 — MR-1 (struktur dokumen).
 // Spec pengunci merah-dulu: ditulis SEBELUM perbaikan, dibuktikan
@@ -129,7 +130,7 @@ describe('UIUX18 — tidak ada min-h-screen di src, akar memakai min-h-dvh (B-10
   });
 
   it('B-1012: kelima situs akar memakai min-h-dvh', () => {
-    const baca = (rel: string) => readFileSync(join(AKAR_SRC, rel), 'utf-8');
+
     // App.tsx memuat dua situs: layar sesi + akar shell.
     expect(baca('App.tsx').match(/min-h-dvh/g)?.length).toBeGreaterThanOrEqual(2);
     expect(baca('pages/Login.tsx')).toContain('min-h-dvh');

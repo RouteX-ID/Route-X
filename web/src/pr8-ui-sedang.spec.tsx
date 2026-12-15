@@ -1,14 +1,12 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { BudgetCard } from './components/budgets/BudgetCard';
 import { RestoreConfirmModal } from './components/settings/RestoreConfirmModal';
 import { kamusId } from './lib/bahasa/kamus-id';
+import { bacaSumber as baca } from './test/mock-bersama';
 
 // PR-8 paket audit (B-1901 + B-1907 + B-1908): uji pengunci
 // kejujuran angka + sensus kelas situs yang diperbaiki.
-const baca = (rel: string) => readFileSync(join(process.cwd(), 'src', rel), 'utf8');
 
 describe('PR-8 — kejujuran angka', () => {
   it('BudgetCard: ambang 50% + pakai 60% = peringatan, bukan hijau', () => {

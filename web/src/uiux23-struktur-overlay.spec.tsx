@@ -76,12 +76,10 @@ const mockToast = {
 };
 const mockConfirmModal = vi.fn();
 
-vi.mock('./context/ToastContext', () => ({
-  useToast: () => ({
-    toast: mockToast,
-    confirmModal: mockConfirmModal,
-  }),
-}));
+vi.mock('./context/ToastContext', async () => {
+  const { buatUseToastMock } = await import('./test/mock-bersama');
+  return { useToast: buatUseToastMock(() => ({ toast: mockToast, confirmModal: mockConfirmModal })) };
+});
 
 vi.mock('./api/client', () => ({
   // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —

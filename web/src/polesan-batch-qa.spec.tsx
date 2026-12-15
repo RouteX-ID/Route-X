@@ -1,19 +1,15 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { BudgetCard } from './components/budgets/BudgetCard';
 import { RateLimitCard } from './components/budgets/RateLimitCard';
 import { PerformanceMetricsRibbon } from './components/dashboard/PerformanceMetricsRibbon';
 import type { Budget, ObservabilitySummary, RateLimit } from './types';
+import { bacaSumber as baca } from './test/mock-bersama';
 
 // Uji pengunci Batch Polesan Q-A (Q-01..Q-04, Putaran Polesan UI/UX #2).
 // Setiap asersi menegaskan perilaku LAMA hilang: merah di pohon
 // 2ee7efbf (pra-terap), hijau sesudah terap. Render untuk komponen
 // ber-props; penjaga sumber untuk permukaan drawer/halaman berat.
-
-const baca = (rel: string) =>
-  readFileSync(join(process.cwd(), 'src', rel), 'utf8');
 
 const tokenKelas = (el: Element) =>
   (el.getAttribute('class') ?? '').split(/\s+/);

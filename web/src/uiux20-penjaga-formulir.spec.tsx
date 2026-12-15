@@ -49,9 +49,10 @@ import type {
 
 const mockToast = { success: vi.fn(), error: vi.fn(), warn: vi.fn(), info: vi.fn() };
 const mockConfirm = vi.fn(async () => true);
-vi.mock('./context/ToastContext', () => ({
-  useToast: () => ({ toast: mockToast, confirmModal: mockConfirm }),
-}));
+vi.mock('./context/ToastContext', async () => {
+  const { buatUseToastMock } = await import('./test/mock-bersama');
+  return { useToast: buatUseToastMock(() => ({ toast: mockToast, confirmModal: mockConfirm })) };
+});
 
 const mockUsersList = vi.fn();
 const mockUsersGet = vi.fn(async () => ({ roles: ['User'], permissions: [] }));

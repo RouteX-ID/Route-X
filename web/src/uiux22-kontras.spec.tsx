@@ -1,11 +1,10 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render } from '@testing-library/react';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { CreateProviderModal } from './components/providers/CreateProviderModal';
 import { KNOWN_PROVIDERS } from './components/providers/ProviderIcons';
 import { ToastProvider } from './context/ToastContext';
 import type { api as ApiClient } from './api/client';
+import { bacaSumber as baca } from './test/mock-bersama';
 
 // Putaran Bersih UI/UX #22 — MR-1 Kontras & merek (B-1107, Lane 1 K-01):
 // spec pengunci ditulis MERAH-DULU di atas basis 2ad13750.
@@ -21,8 +20,6 @@ import type { api as ApiClient } from './api/client';
 // warna), rumus luminansi relatif WCAG 2.x yang sama seperti
 // kontras-token.spec.ts, sapuan sumber seperti uiux21-label-mode,
 // dan render nyata tanpa mock (ToastProvider asli, seperti B-1089/B-1101).
-
-const baca = (rel: string) => readFileSync(join(process.cwd(), 'src', rel), 'utf8');
 
 const rgb = (hex: string): [number, number, number] => {
   const h = hex.replace('#', '');

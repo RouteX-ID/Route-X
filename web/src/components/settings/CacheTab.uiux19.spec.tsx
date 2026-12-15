@@ -30,12 +30,10 @@ vi.mock('../../api/client', async () => {
   };
 });
 
-vi.mock('../../context/ToastContext', () => ({
-  useToast: () => ({
-    toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warn: vi.fn() },
-    confirmModal: vi.fn(async () => true),
-  }),
-}));
+vi.mock('../../context/ToastContext', async () => {
+  const { buatUseToastMock } = await import('../../test/mock-bersama');
+  return { useToast: buatUseToastMock() };
+});
 
 const STATS_AKTIF = { enabled: true, ttl_seconds: 3600, hits: 12, misses: 8, total_entries: 5 };
 const STATS_NONAKTIF = { enabled: false, ttl_seconds: 3600, hits: 12, misses: 8, total_entries: 5 };

@@ -1,10 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { LiveRequestsFeed } from './components/dashboard/LiveRequestsFeed';
 import { ProviderHealthMatrix } from './components/dashboard/ProviderHealthMatrix';
 import type { Provider, RequestLog } from './types';
+import { bacaSumber as baca } from './test/mock-bersama';
 
 // Spec pengunci Batch Panel Samar (B-1623, instruksi Arpay 22 Nov 2026):
 // sembilan seksi yang sebelumnya polos dibungkus panel tembus pandang
@@ -14,8 +13,6 @@ import type { Provider, RequestLog } from './types';
 // (divide-y antarbaris dipertahankan). P-01/P-02 diasertikan lewat
 // render komponen; P-03..P-09 lewat pindai sumber karena wadahnya
 // berada di halaman penuh. Di main murni spec ini MERAH oleh asersi.
-
-const baca = (rel: string) => readFileSync(join(process.cwd(), 'src', rel), 'utf-8');
 
 function expectPanel(el: HTMLElement) {
   expect(el.classList.contains('bg-bg-surface-1/40')).toBe(true);

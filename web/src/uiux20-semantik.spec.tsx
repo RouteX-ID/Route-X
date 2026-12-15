@@ -1,13 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { AuditLogs } from './pages/AuditLogs';
 import { RuleCard } from './components/routing/RuleCard';
 import { getRuleMode } from './components/routing/types';
 import { ToastProvider } from './context/ToastContext';
 import type { AuditLogEntry, Model, Provider, RoutingRule } from './types';
 import { kamusId } from './lib/bahasa/kamus-id';
+import { bacaSumber as baca } from './test/mock-bersama';
 
 // Putaran Bersih UI/UX #20 — Semantik residu (B-1073, B-1083):
 // spec pengunci ditulis MERAH-DULU di atas basis 31899c16.
@@ -16,8 +15,6 @@ import { kamusId } from './lib/bahasa/kamus-id';
 // memakai labelPeran (B-1055). B-1083: badge mode RuleCard memakai
 // label Inggris dari getRuleMode ('MODEL ONLY' / 'COMBO PIPELINE' /
 // 'ROUTING'), sementara pemilih mode drawer sudah Indonesia (B-1057).
-
-const baca = (rel: string) => readFileSync(join(process.cwd(), 'src', rel), 'utf8');
 
 const buatModel = (id: string, model_id: string, display_name: string): Model => ({
   id,
@@ -76,7 +73,6 @@ describe('B-1073: drawer detail AuditLogs memakai labelPeran', () => {
   });
 
 });
-
 
 // Mock api client KHUSUS untuk describe render AuditLogs di bawah:
 // entri ber-actor_role 'User' — peran yang label mentah dan label

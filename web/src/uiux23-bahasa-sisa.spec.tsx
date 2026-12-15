@@ -1,14 +1,13 @@
 import { kamusId } from './lib/bahasa/kamus-id';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { ToastProvider } from './context/ToastContext';
 import { APIKeyCard } from './components/apikeys/APIKeyCard';
 import { QuickStartGuide } from './components/dashboard/QuickStartGuide';
 import { SystemTelemetrySection } from './components/dashboard/SystemTelemetrySection';
 import { RequestInspectorModal } from './components/requests/RequestInspectorModal';
 import type { APIKey, RequestLog, SystemOverview } from './types';
+import { bacaSumber as baca } from './test/mock-bersama';
 
 // Putaran Bersih UI/UX #23 — MR-4 (B-1164, B-1173..B-1187): Bahasa
 // permukaan sisa — kata/istilah Inggris yang lolos dari sensus #22 di
@@ -39,8 +38,6 @@ import type { APIKey, RequestLog, SystemOverview } from './types';
 //   "diterapkan" untuk versi frontend (bukan "disebarkan").
 // - "Deno Deploy" sebagai nama produk dan "Header" sebagai istilah HTTP
 //   dipertahankan (penjaga di akhir berkas).
-
-const baca = (rel: string) => readFileSync(join(process.cwd(), 'src', rel), 'utf8');
 
 describe('B-1164: nama komponen layout diterjemahkan', () => {
   it('judul batas galat + aria-label + tooltip Sidebar/Header berbahasa Indonesia', () => {

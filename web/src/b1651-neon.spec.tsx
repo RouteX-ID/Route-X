@@ -104,12 +104,10 @@ vi.mock('./api/client', () => ({
   },
 }));
 
-vi.mock('./context/ToastContext', () => ({
-  useToast: () => ({
-    toast: { success: vi.fn(), error: toastErrorMock, warn: vi.fn(), info: vi.fn() },
-    confirmModal: confirmModalMock,
-  }),
-}));
+vi.mock('./context/ToastContext', async () => {
+  const { buatUseToastMock } = await import('./test/mock-bersama');
+  return { useToast: buatUseToastMock(() => ({ error: toastErrorMock, confirmModal: confirmModalMock })) };
+});
 
 const bukaModalUbah = async () => {
   render(<Client />);

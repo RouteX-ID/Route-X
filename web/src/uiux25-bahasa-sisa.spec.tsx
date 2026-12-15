@@ -1,9 +1,6 @@
 import { kamusId } from './lib/bahasa/kamus-id';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import React from 'react';
 import { CreateEgressDrawer } from './components/egress/CreateEgressDrawer';
 import { EditEgressDrawer } from './components/egress/EditEgressDrawer';
 import { CredentialsTab } from './components/providers/CredentialsTab';
@@ -25,6 +22,7 @@ import type {
   ReferencePrice,
   RequestLog,
 } from './types';
+import { bacaSumber as baca } from './test/mock-bersama';
 
 // Putaran Bersih UI/UX #25 — MR-4 Bahasa sisa (B-1215, B-1217..B-1221).
 // Spec pengunci ditulis MERAH-DULU di atas basis bf5f7892 (main).
@@ -42,20 +40,16 @@ import type {
 // justru menciptakan dua sumber kebenaran yang bisa menyimpang diam-diam.
 // Subtitel baru: `Pemetaan ke ${nama}. Harga dalam USD per 1M token.`
 
-const baca = (rel: string) => readFileSync(join(process.cwd(), 'src', rel), 'utf8');
-
-vi.mock('focus-trap-react', () => {
-  const Passthrough = ({ children }: { children: React.ReactNode }) => <>{children}</>;
+vi.mock('focus-trap-react', async () => {
+  const { Passthrough } = await import('./test/mock-bersama');
   return { FocusTrap: Passthrough, default: Passthrough };
 });
 
 const mockToastSuccess = vi.fn();
-vi.mock('./context/ToastContext', () => ({
-  useToast: () => ({
-    toast: { success: mockToastSuccess, error: vi.fn(), warn: vi.fn(), info: vi.fn() },
-    confirmModal: vi.fn(async () => true),
-  }),
-}));
+vi.mock('./context/ToastContext', async () => {
+  const { buatUseToastMock } = await import('./test/mock-bersama');
+  return { useToast: buatUseToastMock(() => ({ success: mockToastSuccess })) };
+});
 
 const mockHistory = vi.fn();
 const mockReference = vi.fn();

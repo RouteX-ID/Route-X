@@ -1,11 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { Drawer } from './components/common/Drawer';
 import { Modal } from './components/common/Modal';
 import { Select } from './components/common/Select';
 import { CommandPalette } from './components/layout/CommandPalette';
+import { bacaSumber as baca } from './test/mock-bersama';
 
 // B-934: komposisi kunci gulir body. Select sheet mobile dan
 // CommandPalette dulu menulis body.style.overflow secara PRIVAT
@@ -17,12 +16,10 @@ import { CommandPalette } from './components/layout/CommandPalette';
 // (adaptasi spec gores Lane 2 Putaran #16) mengunci penyatuan kedua
 // permukaan itu ke penghitung bersama. Saudara: kunci-gulir-body.spec.tsx.
 
-vi.mock('./context/ToastContext', () => ({
-  useToast: () => ({
-    toast: { success: vi.fn(), error: vi.fn(), warn: vi.fn(), info: vi.fn() },
-    confirmModal: vi.fn(async () => true),
-  }),
-}));
+vi.mock('./context/ToastContext', async () => {
+  const { buatUseToastMock } = await import('./test/mock-bersama');
+  return { useToast: buatUseToastMock() };
+});
 
 vi.mock('./lib/cliCount', () => ({
   muatJumlahToolCli: async () => 11,
@@ -33,8 +30,6 @@ const OPSI = [
   { value: 'b', label: 'Opsi B' },
   { value: 'c', label: 'Opsi C' },
 ];
-
-const baca = (rel: string) => readFileSync(join(process.cwd(), 'src', rel), 'utf8');
 
 function aturLebar(lebar: number) {
   Object.defineProperty(window, 'innerWidth', { value: lebar, configurable: true, writable: true });
