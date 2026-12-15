@@ -367,12 +367,9 @@ func TestB611SapuanMekanisDimensi(t *testing.T) {
 	if len(pemisahB611) != 5 {
 		t.Errorf("pemisah B-611 = %d, mau 5 (CR/NEL/LS/PS + kontrol LF)", len(pemisahB611))
 	}
-	// go test berjalan dengan cwd direktori paket.
-	mentah, err := os.ReadFile("manager.go")
-	if err != nil {
-		t.Fatalf("membaca manager.go: %v", err)
-	}
-	baris := strings.Split(string(mentah), "\n")
+	// Semua berkas .go non-test paket (B-1904 R4), bukan
+	// hanya manager.go.
+	baris := barisSumberPaketNonTest(bacaSumberPaketNonTest(t))
 	for _, fungsi := range []string{"perbaruiYAMLTopLevel", "susunBlokModelHermes"} {
 		if !fungsiMemakaiPemecah(baris, fungsi, "panjangSegmenNilaiYAML") {
 			t.Errorf("fungsi penulis %s tidak memakai panjangSegmenNilaiYAML — segmen tidak dibagi kedua penulis", fungsi)
