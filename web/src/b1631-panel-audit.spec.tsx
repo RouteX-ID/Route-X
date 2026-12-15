@@ -116,31 +116,31 @@ const mockProvidersListAll = vi.fn(async () => ({
 vi.mock('./api/client', async () => {
   const { ApiErrorMock } = await import('./test/mock-bersama');
   return {
-  // B-1541: stub setia ekspor runtime api/client.
-  ApiError: ApiErrorMock,
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    system: {
-      auditLogs: () => mockAuditLogs(),
+    // B-1541: stub setia ekspor runtime api/client.
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      system: {
+        auditLogs: () => mockAuditLogs(),
+      },
+      requests: {
+        list: () => mockRequestsList(),
+        get: vi.fn(),
+        events: vi.fn(async () => ({ items: [] })),
+        payload: vi.fn(async () => ({})),
+      },
+      providers: {
+        list: vi.fn(async () => ({
+          items: [{ id: 'openai-main', name: 'OpenAI Production' }],
+        })),
+        listAll: () => mockProvidersListAll(),
+        listOAuthSessions: vi.fn(async () => ({ items: [] })),
+        models: vi.fn(async () => ({ items: [] })),
+      },
+      egress: { list: vi.fn(async () => ({ items: [] })) },
+      credentials: { list: vi.fn(async () => ({ items: [] })) },
     },
-    requests: {
-      list: () => mockRequestsList(),
-      get: vi.fn(),
-      events: vi.fn(async () => ({ items: [] })),
-      payload: vi.fn(async () => ({})),
-    },
-    providers: {
-      list: vi.fn(async () => ({
-        items: [{ id: 'openai-main', name: 'OpenAI Production' }],
-      })),
-      listAll: () => mockProvidersListAll(),
-      listOAuthSessions: vi.fn(async () => ({ items: [] })),
-      models: vi.fn(async () => ({ items: [] })),
-    },
-    egress: { list: vi.fn(async () => ({ items: [] })) },
-    credentials: { list: vi.fn(async () => ({ items: [] })) },
-  },
   };
 });
 

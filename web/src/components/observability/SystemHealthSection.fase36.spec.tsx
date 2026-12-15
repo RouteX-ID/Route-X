@@ -19,22 +19,22 @@ const triggerMock = vi.fn();
 vi.mock('../../api/client', async () => {
   const { ApiErrorMock } = await import('../../test/mock-bersama');
   return {
-  // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
-  // binding yang hilang di factory mock melempar saat diakses kode bersama.
-  ApiError: ApiErrorMock,
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    system: {
-      diagnostics: () => diagMock(),
-      jobs: () => jobsMock(),
-      cacheStats: () => cacheMock(),
-      triggerJob: (name: string) => triggerMock(name),
+    // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
+    // binding yang hilang di factory mock melempar saat diakses kode bersama.
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      system: {
+        diagnostics: () => diagMock(),
+        jobs: () => jobsMock(),
+        cacheStats: () => cacheMock(),
+        triggerJob: (name: string) => triggerMock(name),
+      },
+      observability: {
+        health: () => healthMock(),
+      },
     },
-    observability: {
-      health: () => healthMock(),
-    },
-  },
   };
 });
 

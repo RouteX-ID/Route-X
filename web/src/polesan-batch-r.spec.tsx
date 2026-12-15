@@ -31,37 +31,36 @@ const mockBudgetsList = vi.fn();
 
 vi.mock('./api/client', async () => {
   const { ApiErrorMock } = await import('./test/mock-bersama');
-
   return {
-    ApiError: ApiErrorMock,
-    setCsrfToken: vi.fn(),
-    getCsrfToken: vi.fn(() => ''),
-    api: {
-    cli: { detected: vi.fn(async () => ({ tools: [] })) },
-      system: {
-        auditLogs: (params?: Record<string, string>) => mockAuditLogs(params),
-        diagnostics: () => mockDiagnostics(),
-        jobs: () => mockJobs(),
-        cacheStats: () => mockCacheStats(),
-        triggerJob: vi.fn(),
+      ApiError: ApiErrorMock,
+      setCsrfToken: vi.fn(),
+      getCsrfToken: vi.fn(() => ''),
+      api: {
+      cli: { detected: vi.fn(async () => ({ tools: [] })) },
+        system: {
+          auditLogs: (params?: Record<string, string>) => mockAuditLogs(params),
+          diagnostics: () => mockDiagnostics(),
+          jobs: () => mockJobs(),
+          cacheStats: () => mockCacheStats(),
+          triggerJob: vi.fn(),
+        },
+        observability: {
+          health: () => mockHealth(),
+          breakdown: vi.fn(async () => ({ items: [] })),
+        },
+        apiKeys: {
+          listAll: () => mockKeysList(),
+          getAllowed: vi.fn(async () => ({ model_ids: [], provider_ids: [] })),
+          setAllowed: vi.fn(async () => ({})),
+        },
+        models: {
+          listAll: () => mockModelsList(),
+        },
+        budgets: {
+          list: () => mockBudgetsList(),
+          listAll: () => mockBudgetsList(),
+        },
       },
-      observability: {
-        health: () => mockHealth(),
-        breakdown: vi.fn(async () => ({ items: [] })),
-      },
-      apiKeys: {
-        listAll: () => mockKeysList(),
-        getAllowed: vi.fn(async () => ({ model_ids: [], provider_ids: [] })),
-        setAllowed: vi.fn(async () => ({})),
-      },
-      models: {
-        listAll: () => mockModelsList(),
-      },
-      budgets: {
-        list: () => mockBudgetsList(),
-        listAll: () => mockBudgetsList(),
-      },
-    },
   };
 });
 

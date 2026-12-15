@@ -12,19 +12,19 @@ const overviewMock = vi.fn();
 vi.mock('../api/client', async () => {
   const { ApiErrorMock } = await import('../test/mock-bersama');
   return {
-  // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
-  // binding yang hilang di factory mock melempar saat diakses kode bersama.
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  // Tiruan ApiError klien asli (client.ts): Error berstatus HTTP —
-  // hook membedakan penolakan 403 dari kegagalan jaringan lewat
-  // instanceof + status ini (B-1540; pola yang sama dengan B-1532).
-  ApiError: ApiErrorMock,
-  api: {
-    system: {
-      overview: () => overviewMock(),
+    // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
+    // binding yang hilang di factory mock melempar saat diakses kode bersama.
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    // Tiruan ApiError klien asli (client.ts): Error berstatus HTTP —
+    // hook membedakan penolakan 403 dari kegagalan jaringan lewat
+    // instanceof + status ini (B-1540; pola yang sama dengan B-1532).
+    ApiError: ApiErrorMock,
+    api: {
+      system: {
+        overview: () => overviewMock(),
+      },
     },
-  },
   };
 });
 

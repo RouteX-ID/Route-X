@@ -32,16 +32,16 @@ const mockReference = vi.fn();
 vi.mock('./api/client', async () => {
   const { ApiErrorMock } = await import('./test/mock-bersama');
   return {
-  ApiError: ApiErrorMock,
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    models: {
-      pricingHistory: (...args: unknown[]) => mockHistory(...args),
-      pricingReference: (...args: unknown[]) => mockReference(...args),
-      setPrice: vi.fn(),
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      models: {
+        pricingHistory: (...args: unknown[]) => mockHistory(...args),
+        pricingReference: (...args: unknown[]) => mockReference(...args),
+        setPrice: vi.fn(),
+      },
     },
-  },
   };
 });
 

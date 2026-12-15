@@ -45,22 +45,22 @@ const mockGetDelivery = vi.fn();
 vi.mock('../api/client', async () => {
   const { ApiErrorMock } = await import('../test/mock-bersama');
   return {
-  // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec).
-  ApiError: ApiErrorMock,
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    webhooks: {
-      list: () => mockList(),
-      getDeliveries: (id: string, params?: { limit?: number; cursor?: string }) =>
-        mockDeliveries(id, params),
-      test: vi.fn(async () => ({ status: 'ok', duration_ms: 1 })),
-      create: async () => ({}),
-      toggle: async () => ({}),
-      delete: async () => ({}),
-      getDelivery: (id: string) => mockGetDelivery(id),
+    // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec).
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      webhooks: {
+        list: () => mockList(),
+        getDeliveries: (id: string, params?: { limit?: number; cursor?: string }) =>
+          mockDeliveries(id, params),
+        test: vi.fn(async () => ({ status: 'ok', duration_ms: 1 })),
+        create: async () => ({}),
+        toggle: async () => ({}),
+        delete: async () => ({}),
+        getDelivery: (id: string) => mockGetDelivery(id),
+      },
     },
-  },
   };
 });
 

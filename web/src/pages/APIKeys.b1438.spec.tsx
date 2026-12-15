@@ -47,26 +47,26 @@ const mockBudgetsList = vi.fn(async () => ({ items: [] as unknown[] }));
 vi.mock('../api/client', async () => {
   const { ApiErrorMock } = await import('../test/mock-bersama');
   return {
-  // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
-  // binding yang hilang di factory mock melempar saat diakses kode bersama.
-  ApiError: ApiErrorMock,
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    cli: { detected: vi.fn(async () => ({ tools: [] })) },
-    observability: { breakdown: vi.fn(async () => ({ items: [] })) },
-    apiKeys: {
-      listAll: () => mockKeysList(),
-      create: (data: unknown) => mockCreate(data),
-      getAllowed: vi.fn(async () => ({ model_ids: [], provider_ids: [] })),
-      setAllowed: vi.fn(async () => ({})),
-      toggle: vi.fn(async () => ({})),
-      rotate: vi.fn(async () => ({})),
-      remove: vi.fn(async () => ({})),
+    // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
+    // binding yang hilang di factory mock melempar saat diakses kode bersama.
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      cli: { detected: vi.fn(async () => ({ tools: [] })) },
+      observability: { breakdown: vi.fn(async () => ({ items: [] })) },
+      apiKeys: {
+        listAll: () => mockKeysList(),
+        create: (data: unknown) => mockCreate(data),
+        getAllowed: vi.fn(async () => ({ model_ids: [], provider_ids: [] })),
+        setAllowed: vi.fn(async () => ({})),
+        toggle: vi.fn(async () => ({})),
+        rotate: vi.fn(async () => ({})),
+        remove: vi.fn(async () => ({})),
+      },
+      models: { listAll: () => mockModelsList() },
+      budgets: { list: () => mockBudgetsList(), listAll: () => mockBudgetsList(), create: (data: Record<string, unknown>) => mockBudgetsCreate(data) },
     },
-    models: { listAll: () => mockModelsList() },
-    budgets: { list: () => mockBudgetsList(), listAll: () => mockBudgetsList(), create: (data: Record<string, unknown>) => mockBudgetsCreate(data) },
-  },
   };
 });
 

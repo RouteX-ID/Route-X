@@ -49,22 +49,22 @@ const mockProvidersFn = vi.fn();
 vi.mock('../api/client', async () => {
   const { ApiErrorMock } = await import('../test/mock-bersama');
   return {
-  // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
-  // binding yang hilang di factory mock melempar saat diakses kode bersama.
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  ApiError: ApiErrorMock,
-  api: {
-    requests: {
-      list: (params: Record<string, string | number>) => mockListFn(params),
-      get: vi.fn(),
-      events: vi.fn(async () => ({ events: [] })),
-      payload: vi.fn(async () => ({})),
+    // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
+    // binding yang hilang di factory mock melempar saat diakses kode bersama.
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    ApiError: ApiErrorMock,
+    api: {
+      requests: {
+        list: (params: Record<string, string | number>) => mockListFn(params),
+        get: vi.fn(),
+        events: vi.fn(async () => ({ events: [] })),
+        payload: vi.fn(async () => ({})),
+      },
+      providers: {
+        list: (params?: Record<string, unknown>) => mockProvidersFn(params),
+      },
     },
-    providers: {
-      list: (params?: Record<string, unknown>) => mockProvidersFn(params),
-    },
-  },
   };
 });
 

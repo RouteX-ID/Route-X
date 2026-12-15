@@ -82,34 +82,34 @@ vi.mock('../context/ToastContext', async () => {
 vi.mock('../api/client', async () => {
   const { ApiErrorMock } = await import('../test/mock-bersama');
   return {
-  // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
-  // binding yang hilang di factory mock melempar saat diakses kode bersama.
-  ApiError: ApiErrorMock,
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    system: {
-      settings: vi.fn(async () => ({ items: MOCK_SETTINGS })),
-      updateSetting: vi.fn(async () => {}),
-      deleteSetting: vi.fn(async () => {}),
-      cacheStats: vi.fn(async () => MOCK_CACHE_STATS),
-      domain: {
-        get: vi.fn(async () => MOCK_DOMAIN_CONFIG),
-        update: vi.fn(async (payload) => ({
-          ...MOCK_DOMAIN_CONFIG,
-          domain: payload.domain,
-          mode: payload.mode,
-          message: 'Domain berhasil diverifikasi dan HTTPS otomatis telah diaktifkan!',
-        })),
-        delete: vi.fn(async () => ({ status: 'ok' })),
-      },
-      backup: {
-        status: vi.fn(async () => MOCK_BACKUP_STATUS),
-        download: vi.fn(async () => {}),
-        restore: vi.fn(async () => ({ status: 'ok' })),
+    // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
+    // binding yang hilang di factory mock melempar saat diakses kode bersama.
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      system: {
+        settings: vi.fn(async () => ({ items: MOCK_SETTINGS })),
+        updateSetting: vi.fn(async () => {}),
+        deleteSetting: vi.fn(async () => {}),
+        cacheStats: vi.fn(async () => MOCK_CACHE_STATS),
+        domain: {
+          get: vi.fn(async () => MOCK_DOMAIN_CONFIG),
+          update: vi.fn(async (payload) => ({
+            ...MOCK_DOMAIN_CONFIG,
+            domain: payload.domain,
+            mode: payload.mode,
+            message: 'Domain berhasil diverifikasi dan HTTPS otomatis telah diaktifkan!',
+          })),
+          delete: vi.fn(async () => ({ status: 'ok' })),
+        },
+        backup: {
+          status: vi.fn(async () => MOCK_BACKUP_STATUS),
+          download: vi.fn(async () => {}),
+          restore: vi.fn(async () => ({ status: 'ok' })),
+        },
       },
     },
-  },
   };
 });
 

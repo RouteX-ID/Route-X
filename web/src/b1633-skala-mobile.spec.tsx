@@ -46,14 +46,14 @@ const mockAuditLogs = vi.fn(async () => ({
 vi.mock('./api/client', async () => {
   const { ApiErrorMock } = await import('./test/mock-bersama');
   return {
-  ApiError: ApiErrorMock,
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    system: {
-      auditLogs: () => mockAuditLogs(),
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      system: {
+        auditLogs: () => mockAuditLogs(),
+      },
     },
-  },
   };
 });
 

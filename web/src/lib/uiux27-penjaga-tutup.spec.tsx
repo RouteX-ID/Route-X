@@ -71,35 +71,35 @@ const mockGetAllowed = vi.fn(async () => ({ model_ids: ['model-1'], provider_ids
 vi.mock('../api/client', async () => {
   const { ApiErrorMock } = await import('../test/mock-bersama');
   return {
-  // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
-  // binding yang hilang di factory mock melempar saat diakses kode bersama.
-  ApiError: ApiErrorMock,
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    cli: { detected: vi.fn(async () => ({ tools: [] })) },
-    observability: { breakdown: vi.fn(async () => ({ items: [] })) },
-    apiKeys: {
-      listAll: vi.fn(async () => ({ items: [KEY] })),
-      getAllowed: (...a: unknown[]) => mockGetAllowed(...(a as [])),
-      setAllowed: vi.fn(async () => ({})),
-      toggle: vi.fn(async () => ({})),
-      rotate: vi.fn(async () => ({ raw_key: 'sk-baru' })),
-      remove: vi.fn(async () => ({})),
-      create: vi.fn(async () => ({ id: 'key-baru', raw_key: 'sk-baru' })),
+    // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
+    // binding yang hilang di factory mock melempar saat diakses kode bersama.
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      cli: { detected: vi.fn(async () => ({ tools: [] })) },
+      observability: { breakdown: vi.fn(async () => ({ items: [] })) },
+      apiKeys: {
+        listAll: vi.fn(async () => ({ items: [KEY] })),
+        getAllowed: (...a: unknown[]) => mockGetAllowed(...(a as [])),
+        setAllowed: vi.fn(async () => ({})),
+        toggle: vi.fn(async () => ({})),
+        rotate: vi.fn(async () => ({ raw_key: 'sk-baru' })),
+        remove: vi.fn(async () => ({})),
+        create: vi.fn(async () => ({ id: 'key-baru', raw_key: 'sk-baru' })),
+      },
+      models: {
+        listAll: vi.fn(async () => ({ items: [MODEL] })),
+      },
+      budgets: {
+        list: vi.fn(async () => ({ items: [] })),
+        listAll: vi.fn(async () => ({ items: [] })),
+        create: vi.fn(async () => ({})),
+      },
+      routing: {
+        setProviders: vi.fn(async () => ({})),
+      },
     },
-    models: {
-      listAll: vi.fn(async () => ({ items: [MODEL] })),
-    },
-    budgets: {
-      list: vi.fn(async () => ({ items: [] })),
-      listAll: vi.fn(async () => ({ items: [] })),
-      create: vi.fn(async () => ({})),
-    },
-    routing: {
-      setProviders: vi.fn(async () => ({})),
-    },
-  },
   };
 });
 

@@ -64,28 +64,28 @@ const mockHapusOAuth = vi.fn();
 vi.mock('../api/client', async () => {
   const { ApiErrorMock } = await import('../test/mock-bersama');
   return {
-  // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec).
-  ApiError: ApiErrorMock,
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    providers: {
-      listAll: () => mockListAll(),
-      listOAuthSessions: (id: string) => mockOAuthList(id),
-      models: async () => ({ items: [] }),
-      toggleOAuthSession: (pid: string, sid: string, enabled: boolean) =>
-        mockToggleOAuth(pid, sid, enabled),
-      deleteOAuthSession: (pid: string, sid: string) => mockHapusOAuth(pid, sid),
+    // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec).
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      providers: {
+        listAll: () => mockListAll(),
+        listOAuthSessions: (id: string) => mockOAuthList(id),
+        models: async () => ({ items: [] }),
+        toggleOAuthSession: (pid: string, sid: string, enabled: boolean) =>
+          mockToggleOAuth(pid, sid, enabled),
+        deleteOAuthSession: (pid: string, sid: string) => mockHapusOAuth(pid, sid),
+      },
+      egress: {
+        list: async () => ({ items: [] }),
+      },
+      credentials: {
+        list: (id: string) => mockCredentialsList(id),
+        toggle: (pid: string, cid: string, enabled: boolean) => mockToggle(pid, cid, enabled),
+        delete: (pid: string, cid: string) => mockHapusKredensial(pid, cid),
+      },
     },
-    egress: {
-      list: async () => ({ items: [] }),
-    },
-    credentials: {
-      list: (id: string) => mockCredentialsList(id),
-      toggle: (pid: string, cid: string, enabled: boolean) => mockToggle(pid, cid, enabled),
-      delete: (pid: string, cid: string) => mockHapusKredensial(pid, cid),
-    },
-  },
   };
 });
 

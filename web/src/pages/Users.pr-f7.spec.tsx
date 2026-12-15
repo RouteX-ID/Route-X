@@ -55,23 +55,23 @@ const mockForceReset = vi.fn(async (_id: string, _sandi: string) => ({}));
 vi.mock('../api/client', async () => {
   const { ApiErrorMock } = await import('../test/mock-bersama');
   return {
-  // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec).
-  ApiError: ApiErrorMock,
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    users: {
-      list: () => mockListAll(),
-      listAll: () => mockListAll(),
-      get: (id: string) => mockGet(id),
-      create: async () => ({}),
-      update: async () => ({}),
-      delete: async () => ({}),
-      forceResetPassword: (id: string, sandi: string) => mockForceReset(id, sandi),
-      revokeSessions: async () => ({ status: 'revoked', count: 0 }),
-      unlock: async () => ({}),
+    // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec).
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      users: {
+        list: () => mockListAll(),
+        listAll: () => mockListAll(),
+        get: (id: string) => mockGet(id),
+        create: async () => ({}),
+        update: async () => ({}),
+        delete: async () => ({}),
+        forceResetPassword: (id: string, sandi: string) => mockForceReset(id, sandi),
+        revokeSessions: async () => ({ status: 'revoked', count: 0 }),
+        unlock: async () => ({}),
+      },
     },
-  },
   };
 });
 

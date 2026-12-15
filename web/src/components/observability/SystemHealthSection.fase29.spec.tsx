@@ -17,27 +17,27 @@ const healthMock = vi.fn();
 vi.mock('../../api/client', async () => {
   const { ApiErrorMock } = await import('../../test/mock-bersama');
   return {
-  // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
-  // binding yang hilang di factory mock melempar saat diakses kode bersama.
-  ApiError: ApiErrorMock,
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    system: {
-      diagnostics: () => diagMock(),
-      jobs: () => jobsMock(),
-      cacheStats: () => cacheMock(),
-      triggerJob: vi.fn(),
+    // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
+    // binding yang hilang di factory mock melempar saat diakses kode bersama.
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      system: {
+        diagnostics: () => diagMock(),
+        jobs: () => jobsMock(),
+        cacheStats: () => cacheMock(),
+        triggerJob: vi.fn(),
+      },
+      observability: {
+        health: () => healthMock(),
+      },
+      // FE-15 (issue #49): Uji Langsung kini juga memanggil
+      // api.breakers.list — stub setia B-1541.
+      breakers: {
+        list: () => Promise.resolve({ items: [] }),
+      },
     },
-    observability: {
-      health: () => healthMock(),
-    },
-    // FE-15 (issue #49): Uji Langsung kini juga memanggil
-    // api.breakers.list — stub setia B-1541.
-    breakers: {
-      list: () => Promise.resolve({ items: [] }),
-    },
-  },
   };
 });
 

@@ -73,31 +73,31 @@ const mockCreateLimit = vi.fn(async (_data: unknown) => ({ id: 'rl-baru' }));
 vi.mock('../api/client', async () => {
   const { ApiErrorMock } = await import('../test/mock-bersama');
   return {
-  // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
-  // binding yang hilang di factory mock melempar saat diakses kode bersama.
-  ApiError: ApiErrorMock,
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    budgets: {
-      list: () => mockListBudgets(),
-      create: (data: unknown) => mockCreateBudget(data),
-      reset: vi.fn(async () => ({ success: true })),
-      toggle: (id: string, enabled: boolean) => mockToggleBudget(id, enabled),
-      delete: vi.fn(async () => ({})),
+    // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
+    // binding yang hilang di factory mock melempar saat diakses kode bersama.
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      budgets: {
+        list: () => mockListBudgets(),
+        create: (data: unknown) => mockCreateBudget(data),
+        reset: vi.fn(async () => ({ success: true })),
+        toggle: (id: string, enabled: boolean) => mockToggleBudget(id, enabled),
+        delete: vi.fn(async () => ({})),
+      },
+      rateLimits: {
+        list: () => mockListLimits(),
+        create: (data: unknown) => mockCreateLimit(data),
+        delete: vi.fn(async () => ({})),
+      },
+      apiKeys: {
+        listAll: () => mockListKeys(),
+      },
+      models: {
+        listAll: () => mockListModels(),
+      },
     },
-    rateLimits: {
-      list: () => mockListLimits(),
-      create: (data: unknown) => mockCreateLimit(data),
-      delete: vi.fn(async () => ({})),
-    },
-    apiKeys: {
-      listAll: () => mockListKeys(),
-    },
-    models: {
-      listAll: () => mockListModels(),
-    },
-  },
   };
 });
 

@@ -34,31 +34,31 @@ const mockRotate = vi.fn();
 vi.mock('../api/client', async () => {
   const { ApiErrorMock } = await import('../test/mock-bersama');
   return {
-  // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
-  // binding yang hilang di factory mock melempar saat diakses kode bersama.
-  ApiError: ApiErrorMock,
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    cli: { detected: vi.fn(async () => ({ tools: [] })) },
-    observability: { breakdown: vi.fn(async () => ({ items: [] })) },
-    apiKeys: {
-      listAll: () => mockKeysList(),
-      getAllowed: vi.fn(async () => ({ model_ids: [], provider_ids: [] })),
-      setAllowed: vi.fn(async () => ({})),
-      toggle: vi.fn(async () => ({})),
-      rotate: (...a: unknown[]) => mockRotate(...a),
-      remove: vi.fn(async () => ({})),
-      create: vi.fn(async () => ({})),
+    // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
+    // binding yang hilang di factory mock melempar saat diakses kode bersama.
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      cli: { detected: vi.fn(async () => ({ tools: [] })) },
+      observability: { breakdown: vi.fn(async () => ({ items: [] })) },
+      apiKeys: {
+        listAll: () => mockKeysList(),
+        getAllowed: vi.fn(async () => ({ model_ids: [], provider_ids: [] })),
+        setAllowed: vi.fn(async () => ({})),
+        toggle: vi.fn(async () => ({})),
+        rotate: (...a: unknown[]) => mockRotate(...a),
+        remove: vi.fn(async () => ({})),
+        create: vi.fn(async () => ({})),
+      },
+      models: {
+        listAll: () => mockModelsList(),
+      },
+      budgets: {
+        list: () => mockBudgetsList(),
+        listAll: () => mockBudgetsList(),
+      },
     },
-    models: {
-      listAll: () => mockModelsList(),
-    },
-    budgets: {
-      list: () => mockBudgetsList(),
-      listAll: () => mockBudgetsList(),
-    },
-  },
   };
 });
 

@@ -62,35 +62,35 @@ const PERINGATAN = 'siraman response cache sesudah restore gagal: redis tidak te
 vi.mock('../api/client', async () => {
   const { ApiErrorMock } = await import('../test/mock-bersama');
   return {
-  // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
-  // binding yang hilang di factory mock melempar saat diakses kode bersama.
-  ApiError: ApiErrorMock,
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    system: {
-      settings: vi.fn(async () => ({ items: MOCK_SETTINGS })),
-      updateSetting: vi.fn(async () => {}),
-      deleteSetting: vi.fn(async () => {}),
-      cacheStats: vi.fn(async () => ({ enabled: true, ttl_seconds: 3600, total_entries: 5, hits: 3, misses: 1 })),
-      domain: {
-        get: vi.fn(async () => MOCK_DOMAIN_CONFIG),
-        update: vi.fn(async () => ({ ...MOCK_DOMAIN_CONFIG, message: 'ok' })),
-        delete: vi.fn(async () => ({ status: 'ok' })),
-      },
-      backup: {
-        status: vi.fn(async () => MOCK_BACKUP_STATUS),
-        download: vi.fn(async () => {}),
-        // Bentuk persis BackupRestoreResponse backend dengan peringatan.
-        restore: vi.fn(async () => ({
-          status: 'restored',
-          safety_database: 'routex_safety_pb38',
-          schema_version: 28,
-          peringatan: PERINGATAN,
-        })),
+    // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
+    // binding yang hilang di factory mock melempar saat diakses kode bersama.
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      system: {
+        settings: vi.fn(async () => ({ items: MOCK_SETTINGS })),
+        updateSetting: vi.fn(async () => {}),
+        deleteSetting: vi.fn(async () => {}),
+        cacheStats: vi.fn(async () => ({ enabled: true, ttl_seconds: 3600, total_entries: 5, hits: 3, misses: 1 })),
+        domain: {
+          get: vi.fn(async () => MOCK_DOMAIN_CONFIG),
+          update: vi.fn(async () => ({ ...MOCK_DOMAIN_CONFIG, message: 'ok' })),
+          delete: vi.fn(async () => ({ status: 'ok' })),
+        },
+        backup: {
+          status: vi.fn(async () => MOCK_BACKUP_STATUS),
+          download: vi.fn(async () => {}),
+          // Bentuk persis BackupRestoreResponse backend dengan peringatan.
+          restore: vi.fn(async () => ({
+            status: 'restored',
+            safety_database: 'routex_safety_pb38',
+            schema_version: 28,
+            peringatan: PERINGATAN,
+          })),
+        },
       },
     },
-  },
   };
 });
 

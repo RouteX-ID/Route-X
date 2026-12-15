@@ -70,22 +70,22 @@ const mockTestDraft = vi.fn(async (_data: unknown) => ({ status: 'ok', status_co
 vi.mock('../api/client', async () => {
   const { ApiErrorMock } = await import('../test/mock-bersama');
   return {
-  ApiError: ApiErrorMock,
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    webhooks: {
-      list: () => mockList(),
-      getDeliveries: async () => ({ items: [] }),
-      test: async () => ({ status: 'ok', duration_ms: 10 }),
-      create: (data: unknown) => mockCreate(data),
-      update: (id: string, data: unknown) => mockUpdate(id, data),
-      testDraft: (data: unknown) => mockTestDraft(data),
-      toggle: async () => ({}),
-      delete: async () => ({}),
-      getDelivery: async () => ({}),
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      webhooks: {
+        list: () => mockList(),
+        getDeliveries: async () => ({ items: [] }),
+        test: async () => ({ status: 'ok', duration_ms: 10 }),
+        create: (data: unknown) => mockCreate(data),
+        update: (id: string, data: unknown) => mockUpdate(id, data),
+        testDraft: (data: unknown) => mockTestDraft(data),
+        toggle: async () => ({}),
+        delete: async () => ({}),
+        getDelivery: async () => ({}),
+      },
     },
-  },
   };
 });
 

@@ -38,12 +38,11 @@ vi.mock('../context/AuthContext', () => ({
 
 vi.mock('../api/client', async () => {
   const { ApiErrorMock } = await import('../test/mock-bersama');
-
   return {
-    setCsrfToken: vi.fn(),
-    getCsrfToken: vi.fn(() => ''),
-    api: { auth: { changePassword: vi.fn() } },
-    ApiError: ApiErrorMock,
+      setCsrfToken: vi.fn(),
+      getCsrfToken: vi.fn(() => ''),
+      api: { auth: { changePassword: vi.fn() } },
+      ApiError: ApiErrorMock,
   };
 });
 

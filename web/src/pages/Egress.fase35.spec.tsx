@@ -49,22 +49,22 @@ const mockDeleteFn = vi.fn(async (_id: string) => ({}));
 vi.mock('../api/client', async () => {
   const { ApiErrorMock } = await import('../test/mock-bersama');
   return {
-  // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
-  // binding yang hilang di factory mock melempar saat diakses kode bersama.
-  ApiError: ApiErrorMock,
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    egress: {
-      list: () => mockListFn(),
-      create: vi.fn(),
-      update: vi.fn(),
-      delete: (id: string) => mockDeleteFn(id),
-      test: (id: string) => mockTestFn(id),
-      provisionCloudflare: vi.fn(),
-      provisionDeno: vi.fn(),
+    // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
+    // binding yang hilang di factory mock melempar saat diakses kode bersama.
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      egress: {
+        list: () => mockListFn(),
+        create: vi.fn(),
+        update: vi.fn(),
+        delete: (id: string) => mockDeleteFn(id),
+        test: (id: string) => mockTestFn(id),
+        provisionCloudflare: vi.fn(),
+        provisionDeno: vi.fn(),
+      },
     },
-  },
   };
 });
 

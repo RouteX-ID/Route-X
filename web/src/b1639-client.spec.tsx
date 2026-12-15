@@ -68,41 +68,41 @@ const MODEL_UJI: Model = {
 vi.mock('./api/client', async () => {
   const { ApiErrorMock } = await import('./test/mock-bersama');
   return {
-  ApiError: ApiErrorMock,
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    budgets: { listAll: vi.fn(async () => ({ items: [] })), list: vi.fn(async () => ({ items: [] })) },
-    cli: {
-      detected: vi.fn(async () => ({ tools: [TOOL_UJI] })),
-      exportScript: vi.fn(async () => ({ content: '# skrip uji' })),
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      budgets: { listAll: vi.fn(async () => ({ items: [] })), list: vi.fn(async () => ({ items: [] })) },
+      cli: {
+        detected: vi.fn(async () => ({ tools: [TOOL_UJI] })),
+        exportScript: vi.fn(async () => ({ content: '# skrip uji' })),
+      },
+      models: {
+        listAll: vi.fn(async () => ({ items: [MODEL_UJI] })),
+      },
+      apiKeys: {
+        listAll: vi.fn(async () => ({ items: [KUNCI_LAMA] })),
+        create: vi.fn(async (data: { name: string; scopes: string[] }) => ({
+          key: { ...KUNCI_LAMA, id: 'k-baru', name: data.name, scopes: data.scopes },
+          masked: 'sk_test_••••9999',
+          raw_key: 'sk_test_RAWBARU123',
+        })),
+        // B-1640: loadData v2 juga memanggil sumber-sumber ini.
+        update: vi.fn(async () => KUNCI_LAMA),
+        remove: vi.fn(async () => ({ status: 'ok' })),
+        getAllowed: vi.fn(async () => ({ model_ids: [], provider_ids: [] })),
+        setAllowed: vi.fn(async () => KUNCI_LAMA),
+      },
+      users: {
+        listAll: vi.fn(async () => ({ items: [] })),
+      },
+      providers: {
+        listAll: vi.fn(async () => ({ items: [] })),
+      },
+      observability: {
+        breakdown: vi.fn(async () => ({ items: [] })),
+      },
     },
-    models: {
-      listAll: vi.fn(async () => ({ items: [MODEL_UJI] })),
-    },
-    apiKeys: {
-      listAll: vi.fn(async () => ({ items: [KUNCI_LAMA] })),
-      create: vi.fn(async (data: { name: string; scopes: string[] }) => ({
-        key: { ...KUNCI_LAMA, id: 'k-baru', name: data.name, scopes: data.scopes },
-        masked: 'sk_test_••••9999',
-        raw_key: 'sk_test_RAWBARU123',
-      })),
-      // B-1640: loadData v2 juga memanggil sumber-sumber ini.
-      update: vi.fn(async () => KUNCI_LAMA),
-      remove: vi.fn(async () => ({ status: 'ok' })),
-      getAllowed: vi.fn(async () => ({ model_ids: [], provider_ids: [] })),
-      setAllowed: vi.fn(async () => KUNCI_LAMA),
-    },
-    users: {
-      listAll: vi.fn(async () => ({ items: [] })),
-    },
-    providers: {
-      listAll: vi.fn(async () => ({ items: [] })),
-    },
-    observability: {
-      breakdown: vi.fn(async () => ({ items: [] })),
-    },
-  },
   };
 });
 

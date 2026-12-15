@@ -53,20 +53,20 @@ const mockProvidersFn = vi.fn(async (_params?: Record<string, unknown>) => ({ it
 vi.mock('../api/client', async () => {
   const { ApiErrorMock } = await import('../test/mock-bersama');
   return {
-  ApiError: ApiErrorMock,
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    requests: {
-      list: (params: Record<string, string | number>) => mockListFn(params),
-      get: vi.fn(),
-      events: vi.fn(async () => ({ items: [] })),
-      payload: vi.fn(async () => null),
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      requests: {
+        list: (params: Record<string, string | number>) => mockListFn(params),
+        get: vi.fn(),
+        events: vi.fn(async () => ({ items: [] })),
+        payload: vi.fn(async () => null),
+      },
+      providers: {
+        list: (params?: Record<string, unknown>) => mockProvidersFn(params),
+      },
     },
-    providers: {
-      list: (params?: Record<string, unknown>) => mockProvidersFn(params),
-    },
-  },
   };
 });
 

@@ -33,21 +33,21 @@ vi.mock('./context/ToastContext', () => ({
 vi.mock('./api/client', async () => {
   const { ApiErrorMock } = await import('./test/mock-bersama');
   return {
-  // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
-  // binding yang hilang di factory mock melempar saat diakses kode bersama.
-  ApiError: ApiErrorMock,
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    egress: {
-      create: vi.fn(async () => ({})),
-      update: vi.fn(async () => ({})),
+    // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
+    // binding yang hilang di factory mock melempar saat diakses kode bersama.
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      egress: {
+        create: vi.fn(async () => ({})),
+        update: vi.fn(async () => ({})),
+      },
+      routing: {
+        create: vi.fn(async () => ({})),
+        update: vi.fn(async () => ({})),
+      },
     },
-    routing: {
-      create: vi.fn(async () => ({})),
-      update: vi.fn(async () => ({})),
-    },
-  },
   };
 });
 

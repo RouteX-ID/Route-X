@@ -11,16 +11,16 @@ import { api } from '../../api/client';
 vi.mock('../../api/client', async () => {
   const { ApiErrorMock } = await import('../../test/mock-bersama');
   return {
-  // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
-  // binding yang hilang di factory mock melempar saat diakses kode bersama.
-  ApiError: ApiErrorMock,
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    routing: {
-      create: vi.fn(async () => ({ id: 'rule-uji' })),
+    // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
+    // binding yang hilang di factory mock melempar saat diakses kode bersama.
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      routing: {
+        create: vi.fn(async () => ({ id: 'rule-uji' })),
+      },
     },
-  },
   };
 });
 

@@ -86,32 +86,32 @@ const mockConfigure = vi.fn(async (_payload: unknown) => ({
 vi.mock('../api/client', async () => {
   const { ApiErrorMock } = await import('../test/mock-bersama');
   return {
-  // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
-  // binding yang hilang di factory mock melempar saat diakses kode bersama.
-  ApiError: ApiErrorMock,
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    cli: {
-      detected: () => mockDetected(),
-      configure: (payload: unknown) => mockConfigure(payload),
-      exportScript: vi.fn(async () => ({
-        content: '#!/usr/bin/env bash\nexport ROUTEX_GATEWAY="http://localhost:8080/v1"',
-      })),
+    // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
+    // binding yang hilang di factory mock melempar saat diakses kode bersama.
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      cli: {
+        detected: () => mockDetected(),
+        configure: (payload: unknown) => mockConfigure(payload),
+        exportScript: vi.fn(async () => ({
+          content: '#!/usr/bin/env bash\nexport ROUTEX_GATEWAY="http://localhost:8080/v1"',
+        })),
+      },
+      models: {
+        list: () => mockModelsListAll(),
+        listAll: () => mockModelsListAll(),
+      },
+      routing: {
+        list: () => mockRulesListAll(),
+        listAll: () => mockRulesListAll(),
+      },
+      apiKeys: {
+        list: vi.fn(async () => ({ items: [] })),
+        listAll: vi.fn(async () => ({ items: [] })),
+      },
     },
-    models: {
-      list: () => mockModelsListAll(),
-      listAll: () => mockModelsListAll(),
-    },
-    routing: {
-      list: () => mockRulesListAll(),
-      listAll: () => mockRulesListAll(),
-    },
-    apiKeys: {
-      list: vi.fn(async () => ({ items: [] })),
-      listAll: vi.fn(async () => ({ items: [] })),
-    },
-  },
   };
 });
 

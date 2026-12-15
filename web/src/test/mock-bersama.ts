@@ -64,10 +64,8 @@ export function bacaSumber(rel: string): string {
 
 // Kelas ApiError mock bersama (B-1904 R1b): superset setia tanda
 // tangan kelas asli api/client — status, code, message, param?,
-// kunciPesan?, nilaiPesan?, name='ApiError'. Menggantikan definisi
-// kelas lokal di 151 berkas spec; varian dominan lama tidak punya
-// name/param, jadi ini penyelarasan ke kelas asli, bukan sekadar
-// pemindahan. Modul ini tetap tidak mengimpor api/client.
+// kunciPesan?, nilaiPesan?, name='ApiError'. Modul ini tidak
+// mengimpor api/client (runtime).
 export class ApiErrorMock extends Error {
   status: number;
   code: string;

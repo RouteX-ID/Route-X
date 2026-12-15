@@ -277,23 +277,23 @@ const healthMock = vi.fn();
 vi.mock('./api/client', async () => {
   const { ApiErrorMock } = await import('./test/mock-bersama');
   return {
-  ApiError: ApiErrorMock,
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    observability: {
-      series: (...a: unknown[]) => seriesMock(...a),
-      breakdown: (...a: unknown[]) => breakdownMock(...a),
-      summary: (...a: unknown[]) => summaryMock(...a),
-      health: () => healthMock(),
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      observability: {
+        series: (...a: unknown[]) => seriesMock(...a),
+        breakdown: (...a: unknown[]) => breakdownMock(...a),
+        summary: (...a: unknown[]) => summaryMock(...a),
+        health: () => healthMock(),
+      },
+      system: {
+        cacheStats: () => cacheMock(),
+        diagnostics: () => diagMock(),
+        jobs: () => jobsMock(),
+        triggerJob: vi.fn(),
+      },
     },
-    system: {
-      cacheStats: () => cacheMock(),
-      diagnostics: () => diagMock(),
-      jobs: () => jobsMock(),
-      triggerJob: vi.fn(),
-    },
-  },
   };
 });
 

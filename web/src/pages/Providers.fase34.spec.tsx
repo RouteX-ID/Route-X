@@ -82,28 +82,28 @@ const mockSetEgressPool = vi.fn(async (_pid: string, _cid: string, _pool: string
 vi.mock('../api/client', async () => {
   const { ApiErrorMock } = await import('../test/mock-bersama');
   return {
-  // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
-  // binding yang hilang di factory mock melempar saat diakses kode bersama.
-  ApiError: ApiErrorMock,
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    providers: {
-      listAll: () => mockListAll(),
-      listOAuthSessions: async () => ({ items: [] }),
-      models: async () => ({ items: [] }),
-      toggle: async () => ({}),
-      update: (id: string, data: unknown) => mockUpdateProvider(id, data),
+    // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
+    // binding yang hilang di factory mock melempar saat diakses kode bersama.
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      providers: {
+        listAll: () => mockListAll(),
+        listOAuthSessions: async () => ({ items: [] }),
+        models: async () => ({ items: [] }),
+        toggle: async () => ({}),
+        update: (id: string, data: unknown) => mockUpdateProvider(id, data),
+      },
+      egress: {
+        list: () => mockEgressList(),
+      },
+      credentials: {
+        list: (id: string) => mockCredentialsList(id),
+        setEgressPool: (pid: string, cid: string, pool: string | null) =>
+          mockSetEgressPool(pid, cid, pool),
+      },
     },
-    egress: {
-      list: () => mockEgressList(),
-    },
-    credentials: {
-      list: (id: string) => mockCredentialsList(id),
-      setEgressPool: (pid: string, cid: string, pool: string | null) =>
-        mockSetEgressPool(pid, cid, pool),
-    },
-  },
   };
 });
 

@@ -17,17 +17,17 @@ vi.mock('focus-trap-react', async () => {
 vi.mock('../../api/client', async () => {
   const { ApiErrorMock } = await import('../../test/mock-bersama');
   return {
-  // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
-  // binding yang hilang di factory mock melempar saat diakses kode bersama.
-  ApiError: ApiErrorMock,
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    egress: {
-      provisionCloudflare: vi.fn(),
-      provisionDeno: vi.fn(),
+    // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
+    // binding yang hilang di factory mock melempar saat diakses kode bersama.
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      egress: {
+        provisionCloudflare: vi.fn(),
+        provisionDeno: vi.fn(),
+      },
     },
-  },
   };
 });
 

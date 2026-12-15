@@ -2,6 +2,7 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiErrorMock, bacaSumber, buatUseToastMock, Passthrough } from './mock-bersama';
+import type { ApiError } from '../api/client';
 
 describe('mock-bersama (B-1904 R1a/R1b)', () => {
   it('bawaan: empat metode + showToast vi.fn, confirmModal true', async () => {
@@ -74,5 +75,8 @@ describe('mock-bersama (B-1904 R1a/R1b)', () => {
     const polos = new ApiErrorMock(500, 'galat', 'Rusak');
     expect(polos.param).toBeUndefined();
     expect(polos.kunciPesan).toBeUndefined();
+    // Paritas tipe: setiap argumen sah untuk kelas asli wajib sah untuk mock.
+    const paritas = (...a: ConstructorParameters<typeof ApiError>) => new ApiErrorMock(...a);
+    expect(paritas(400, 'x', 'y')).toBeInstanceOf(ApiErrorMock);
   });
 });

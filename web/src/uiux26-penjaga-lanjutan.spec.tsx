@@ -125,38 +125,38 @@ const domainGetMock = vi.fn(async (..._a: unknown[]) => MOCK_DOMAIN_CONFIG);
 vi.mock('./api/client', async () => {
   const { ApiErrorMock } = await import('./test/mock-bersama');
   return {
-  // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
-  // binding yang hilang di factory mock melempar saat diakses kode bersama.
-  ApiError: ApiErrorMock,
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    observability: {
-      series: (...a: unknown[]) => seriesMock(...a),
-      breakdown: (...a: unknown[]) => breakdownMock(...a),
-      summary: (...a: unknown[]) => summaryMock(...a),
-      health: () => healthMock(),
-    },
-    system: {
-      settings: (...a: unknown[]) => settingsMock(...a),
-      updateSetting: vi.fn(async () => {}),
-      deleteSetting: vi.fn(async () => {}),
-      cacheStats: (...a: unknown[]) => cacheStatsMock(...a),
-      diagnostics: (...a: unknown[]) => diagMock(...a),
-      jobs: (...a: unknown[]) => jobsMock(...a),
-      triggerJob: vi.fn(async () => ({})),
-      domain: {
-        get: (...a: unknown[]) => domainGetMock(...a),
-        update: vi.fn(async () => ({})),
-        delete: vi.fn(async () => ({ status: 'ok' })),
+    // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
+    // binding yang hilang di factory mock melempar saat diakses kode bersama.
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      observability: {
+        series: (...a: unknown[]) => seriesMock(...a),
+        breakdown: (...a: unknown[]) => breakdownMock(...a),
+        summary: (...a: unknown[]) => summaryMock(...a),
+        health: () => healthMock(),
       },
-      backup: {
-        status: vi.fn(async () => MOCK_BACKUP_STATUS),
-        download: vi.fn(async () => {}),
-        restore: vi.fn(async () => ({ status: 'ok' })),
+      system: {
+        settings: (...a: unknown[]) => settingsMock(...a),
+        updateSetting: vi.fn(async () => {}),
+        deleteSetting: vi.fn(async () => {}),
+        cacheStats: (...a: unknown[]) => cacheStatsMock(...a),
+        diagnostics: (...a: unknown[]) => diagMock(...a),
+        jobs: (...a: unknown[]) => jobsMock(...a),
+        triggerJob: vi.fn(async () => ({})),
+        domain: {
+          get: (...a: unknown[]) => domainGetMock(...a),
+          update: vi.fn(async () => ({})),
+          delete: vi.fn(async () => ({ status: 'ok' })),
+        },
+        backup: {
+          status: vi.fn(async () => MOCK_BACKUP_STATUS),
+          download: vi.fn(async () => {}),
+          restore: vi.fn(async () => ({ status: 'ok' })),
+        },
       },
     },
-  },
   };
 });
 

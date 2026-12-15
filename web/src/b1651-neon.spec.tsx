@@ -72,30 +72,30 @@ const KUNCI_UJI: APIKey = {
 vi.mock('./api/client', async () => {
   const { ApiErrorMock } = await import('./test/mock-bersama');
   return {
-  ApiError: ApiErrorMock,
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    budgets: { listAll: vi.fn(async () => ({ items: [] })), list: vi.fn(async () => ({ items: [] })) },
-    cli: {
-      detected: vi.fn(async () => ({ tools: [TOOL_UJI] })),
-      exportScript: vi.fn(async () => ({ content: '# skrip uji' })),
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      budgets: { listAll: vi.fn(async () => ({ items: [] })), list: vi.fn(async () => ({ items: [] })) },
+      cli: {
+        detected: vi.fn(async () => ({ tools: [TOOL_UJI] })),
+        exportScript: vi.fn(async () => ({ content: '# skrip uji' })),
+      },
+      models: { listAll: vi.fn(async () => ({ items: [MODEL_UJI] })) },
+      users: { listAll: vi.fn(async () => ({ items: [PEMILIK] })) },
+      providers: { listAll: vi.fn(async () => ({ items: [PENYEDIA_UJI] })) },
+      observability: { breakdown: vi.fn(async () => ({ items: [] })) },
+      apiKeys: {
+        listAll: vi.fn(async () => ({ items: [KUNCI_UJI] })),
+        create: vi.fn(async () => ({ key: KUNCI_UJI, masked: 'x', raw_key: 'sk_test_RAW' })),
+        update: updateMock,
+        remove: vi.fn(async () => ({ status: 'ok' })),
+        getAllowed: vi.fn(async () => ({ model_ids: [], provider_ids: [] })),
+        setAllowed: vi.fn(async () => KUNCI_UJI),
+        toggle: vi.fn(async () => KUNCI_UJI),
+        rotate: vi.fn(async () => ({ key: KUNCI_UJI, masked: 'x', raw_key: 'sk_test_RAW2' })),
+      },
     },
-    models: { listAll: vi.fn(async () => ({ items: [MODEL_UJI] })) },
-    users: { listAll: vi.fn(async () => ({ items: [PEMILIK] })) },
-    providers: { listAll: vi.fn(async () => ({ items: [PENYEDIA_UJI] })) },
-    observability: { breakdown: vi.fn(async () => ({ items: [] })) },
-    apiKeys: {
-      listAll: vi.fn(async () => ({ items: [KUNCI_UJI] })),
-      create: vi.fn(async () => ({ key: KUNCI_UJI, masked: 'x', raw_key: 'sk_test_RAW' })),
-      update: updateMock,
-      remove: vi.fn(async () => ({ status: 'ok' })),
-      getAllowed: vi.fn(async () => ({ model_ids: [], provider_ids: [] })),
-      setAllowed: vi.fn(async () => KUNCI_UJI),
-      toggle: vi.fn(async () => KUNCI_UJI),
-      rotate: vi.fn(async () => ({ key: KUNCI_UJI, masked: 'x', raw_key: 'sk_test_RAW2' })),
-    },
-  },
   };
 });
 

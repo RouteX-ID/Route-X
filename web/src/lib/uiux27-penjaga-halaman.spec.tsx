@@ -98,49 +98,49 @@ const MOCK_CLI_DATA = {
 vi.mock('../api/client', async () => {
   const { ApiErrorMock } = await import('../test/mock-bersama');
   return {
-  // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
-  // binding yang hilang di factory mock melempar saat diakses kode bersama.
-  ApiError: ApiErrorMock,
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    observability: {
-      series: vi.fn(async () => ({ points: [{ timestamp: '2026-11-06T00:00:00Z', requests: 10, errors: 0, tokens: 100, cost_usd: 0.1 }] })),
-      breakdown: vi.fn(async () => ({ items: [] })),
-      summary: vi.fn(async () => ({ total_requests: 10, error_requests: 0, error_rate: 0, total_tokens: 100, total_cost_usd: 0.1 })),
-      health: vi.fn(async () => ({ providers: [] })),
-    },
-    system: {
-      settings: vi.fn(async () => ({ items: MOCK_SETTINGS })),
-      updateSetting: vi.fn(async () => {}),
-      deleteSetting: vi.fn(async () => {}),
-      createSetting: vi.fn(async () => {}),
-      cacheStats: vi.fn(async () => MOCK_CACHE_STATS),
-      diagnostics: vi.fn(async () => diagOk),
-      jobs: vi.fn(async () => ({ items: [] })),
-      triggerJob: vi.fn(async () => ({})),
-      domain: {
-        get: vi.fn(async () => MOCK_DOMAIN_CONFIG),
-        update: vi.fn(async () => ({})),
-        delete: vi.fn(async () => ({ status: 'ok' })),
+    // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
+    // binding yang hilang di factory mock melempar saat diakses kode bersama.
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      observability: {
+        series: vi.fn(async () => ({ points: [{ timestamp: '2026-11-06T00:00:00Z', requests: 10, errors: 0, tokens: 100, cost_usd: 0.1 }] })),
+        breakdown: vi.fn(async () => ({ items: [] })),
+        summary: vi.fn(async () => ({ total_requests: 10, error_requests: 0, error_rate: 0, total_tokens: 100, total_cost_usd: 0.1 })),
+        health: vi.fn(async () => ({ providers: [] })),
       },
-      backup: {
-        status: vi.fn(async () => MOCK_BACKUP_STATUS),
-        download: vi.fn(async () => {}),
-        restore: vi.fn(async () => ({ status: 'ok' })),
+      system: {
+        settings: vi.fn(async () => ({ items: MOCK_SETTINGS })),
+        updateSetting: vi.fn(async () => {}),
+        deleteSetting: vi.fn(async () => {}),
+        createSetting: vi.fn(async () => {}),
+        cacheStats: vi.fn(async () => MOCK_CACHE_STATS),
+        diagnostics: vi.fn(async () => diagOk),
+        jobs: vi.fn(async () => ({ items: [] })),
+        triggerJob: vi.fn(async () => ({})),
+        domain: {
+          get: vi.fn(async () => MOCK_DOMAIN_CONFIG),
+          update: vi.fn(async () => ({})),
+          delete: vi.fn(async () => ({ status: 'ok' })),
+        },
+        backup: {
+          status: vi.fn(async () => MOCK_BACKUP_STATUS),
+          download: vi.fn(async () => {}),
+          restore: vi.fn(async () => ({ status: 'ok' })),
+        },
+      },
+      budgets: { list: vi.fn(async () => ({ items: [] })), create: vi.fn(async () => ({})), reset: vi.fn(), toggle: vi.fn(), delete: vi.fn() },
+      rateLimits: { list: vi.fn(async () => ({ items: [] })), create: vi.fn(async () => null), delete: vi.fn() },
+      apiKeys: { listAll: vi.fn(async () => ({ items: [] })), list: vi.fn(async () => ({ items: [] })) },
+      models: { listAll: vi.fn(async () => ({ items: MOCK_MODELS })), list: vi.fn(async () => ({ items: MOCK_MODELS })) },
+      routing: { listAll: vi.fn(async () => ({ items: [] })), list: vi.fn(async () => ({ items: [] })) },
+      cli: {
+        detected: vi.fn(async () => MOCK_CLI_DATA),
+        configure: vi.fn(async () => ({ success: true })),
+        exportScript: vi.fn(async () => ({ content: '# skrip' })),
       },
     },
-    budgets: { list: vi.fn(async () => ({ items: [] })), create: vi.fn(async () => ({})), reset: vi.fn(), toggle: vi.fn(), delete: vi.fn() },
-    rateLimits: { list: vi.fn(async () => ({ items: [] })), create: vi.fn(async () => null), delete: vi.fn() },
-    apiKeys: { listAll: vi.fn(async () => ({ items: [] })), list: vi.fn(async () => ({ items: [] })) },
-    models: { listAll: vi.fn(async () => ({ items: MOCK_MODELS })), list: vi.fn(async () => ({ items: MOCK_MODELS })) },
-    routing: { listAll: vi.fn(async () => ({ items: [] })), list: vi.fn(async () => ({ items: [] })) },
-    cli: {
-      detected: vi.fn(async () => MOCK_CLI_DATA),
-      configure: vi.fn(async () => ({ success: true })),
-      exportScript: vi.fn(async () => ({ content: '# skrip' })),
-    },
-  },
   };
 });
 

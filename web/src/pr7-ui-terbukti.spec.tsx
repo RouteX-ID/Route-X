@@ -27,19 +27,19 @@ const mockListFn = vi.fn();
 vi.mock('./api/client', async () => {
   const { ApiErrorMock } = await import('./test/mock-bersama');
   return {
-  ApiError: ApiErrorMock,
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    requests: {
-      list: (params: Record<string, string | number>) => mockListFn(params),
-      get: vi.fn(),
-      events: vi.fn(async () => ({ events: [] })),
-      payload: vi.fn(async () => null),
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      requests: {
+        list: (params: Record<string, string | number>) => mockListFn(params),
+        get: vi.fn(),
+        events: vi.fn(async () => ({ events: [] })),
+        payload: vi.fn(async () => null),
+      },
+      providers: { list: vi.fn(async () => ({ items: [] })) },
+      routing: { create: vi.fn(async () => ({ id: 'rule-uji' })) },
     },
-    providers: { list: vi.fn(async () => ({ items: [] })) },
-    routing: { create: vi.fn(async () => ({ id: 'rule-uji' })) },
-  },
   };
 });
 

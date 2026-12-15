@@ -36,24 +36,24 @@ const mockEgressList = vi.fn(async () => ({
 vi.mock('../api/client', async () => {
   const { ApiErrorMock } = await import('../test/mock-bersama');
   return {
-  // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
-  // binding yang hilang di factory mock melempar saat diakses kode bersama.
-  ApiError: ApiErrorMock,
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    providers: {
-      listAll: () => mockListAll(),
-      listOAuthSessions: vi.fn(async () => ({ items: [] })),
-      toggle: vi.fn(async () => ({})),
+    // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
+    // binding yang hilang di factory mock melempar saat diakses kode bersama.
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      providers: {
+        listAll: () => mockListAll(),
+        listOAuthSessions: vi.fn(async () => ({ items: [] })),
+        toggle: vi.fn(async () => ({})),
+      },
+      egress: {
+        list: () => mockEgressList(),
+      },
+      credentials: {
+        list: vi.fn(async () => ({ items: [] })),
+      },
     },
-    egress: {
-      list: () => mockEgressList(),
-    },
-    credentials: {
-      list: vi.fn(async () => ({ items: [] })),
-    },
-  },
   };
 });
 

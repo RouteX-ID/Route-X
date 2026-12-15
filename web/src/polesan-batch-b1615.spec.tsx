@@ -42,21 +42,21 @@ const healthMock = vi.fn();
 vi.mock('./api/client', async () => {
   const { ApiErrorMock } = await import('./test/mock-bersama');
   return {
-  // Stub setia ekspor runtime api/client (pola SystemHealthSection.spec).
-  ApiError: ApiErrorMock,
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    system: {
-      diagnostics: () => diagMock(),
-      jobs: () => jobsMock(),
-      cacheStats: () => cacheMock(),
-      triggerJob: vi.fn(),
+    // Stub setia ekspor runtime api/client (pola SystemHealthSection.spec).
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      system: {
+        diagnostics: () => diagMock(),
+        jobs: () => jobsMock(),
+        cacheStats: () => cacheMock(),
+        triggerJob: vi.fn(),
+      },
+      observability: {
+        health: () => healthMock(),
+      },
     },
-    observability: {
-      health: () => healthMock(),
-    },
-  },
   };
 });
 

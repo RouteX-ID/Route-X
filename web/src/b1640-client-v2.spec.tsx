@@ -112,59 +112,59 @@ const confirmModalMock = vi.fn(async () => true);
 vi.mock('./api/client', async () => {
   const { ApiErrorMock } = await import('./test/mock-bersama');
   return {
-  ApiError: ApiErrorMock,
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    cli: {
-      detected: vi.fn(async () => ({ tools: [TOOL_UJI] })),
-      exportScript: vi.fn(async () => ({ content: '# skrip uji' })),
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      cli: {
+        detected: vi.fn(async () => ({ tools: [TOOL_UJI] })),
+        exportScript: vi.fn(async () => ({ content: '# skrip uji' })),
+      },
+      models: {
+        listAll: vi.fn(async () => ({ items: [MODEL_UJI] })),
+      },
+      users: {
+        listAll: vi.fn(async () => ({ items: [PEMILIK] })),
+      },
+      providers: {
+        listAll: vi.fn(async () => ({ items: [PENYEDIA_UJI] })),
+      },
+      budgets: {
+        listAll: vi.fn(async () => ({ items: [] })),
+        list: vi.fn(async () => ({ items: [] })),
+      },
+      observability: {
+        breakdown: vi.fn(async () => ({
+          items: [
+            {
+              id: 'k-1',
+              name: 'Laptop Pemilik',
+              requests: 7,
+              tokens: 1234,
+              cost_usd: '0.01',
+              percentage: 100,
+            },
+          ],
+        })),
+      },
+      apiKeys: {
+        listAll: vi.fn(async () => ({ items: [KUNCI_PEMILIK, KUNCI_LEPAS] })),
+        create: vi.fn(async (data: { name: string; scopes: string[] }) => ({
+          key: { ...KUNCI_PEMILIK, id: 'k-baru', name: data.name, scopes: data.scopes },
+          masked: 'sk_test_••••9999',
+          raw_key: 'sk_test_RAWBARU123',
+        })),
+        update: vi.fn(async () => KUNCI_PEMILIK),
+        remove: vi.fn(async () => ({ status: 'ok' })),
+        // B-1744: getAllowed mengembalikan UUID model (kolom
+        // api_key_allowed_models.model_id bertipe UUID) — fixture
+        // memakai id model 'm-1', BUKAN slug 'model-uji'. Fixture lama
+        // yang mengembalikan slug menyamakan dua identitas itu dan
+        // menutupi bug perbandingan UUID-vs-slug di modal Ubah.
+        getAllowed: vi.fn(async () => ({ model_ids: ['m-1'], provider_ids: [] })),
+        setAllowed: vi.fn(async () => KUNCI_PEMILIK),
+      },
     },
-    models: {
-      listAll: vi.fn(async () => ({ items: [MODEL_UJI] })),
-    },
-    users: {
-      listAll: vi.fn(async () => ({ items: [PEMILIK] })),
-    },
-    providers: {
-      listAll: vi.fn(async () => ({ items: [PENYEDIA_UJI] })),
-    },
-    budgets: {
-      listAll: vi.fn(async () => ({ items: [] })),
-      list: vi.fn(async () => ({ items: [] })),
-    },
-    observability: {
-      breakdown: vi.fn(async () => ({
-        items: [
-          {
-            id: 'k-1',
-            name: 'Laptop Pemilik',
-            requests: 7,
-            tokens: 1234,
-            cost_usd: '0.01',
-            percentage: 100,
-          },
-        ],
-      })),
-    },
-    apiKeys: {
-      listAll: vi.fn(async () => ({ items: [KUNCI_PEMILIK, KUNCI_LEPAS] })),
-      create: vi.fn(async (data: { name: string; scopes: string[] }) => ({
-        key: { ...KUNCI_PEMILIK, id: 'k-baru', name: data.name, scopes: data.scopes },
-        masked: 'sk_test_••••9999',
-        raw_key: 'sk_test_RAWBARU123',
-      })),
-      update: vi.fn(async () => KUNCI_PEMILIK),
-      remove: vi.fn(async () => ({ status: 'ok' })),
-      // B-1744: getAllowed mengembalikan UUID model (kolom
-      // api_key_allowed_models.model_id bertipe UUID) — fixture
-      // memakai id model 'm-1', BUKAN slug 'model-uji'. Fixture lama
-      // yang mengembalikan slug menyamakan dua identitas itu dan
-      // menutupi bug perbandingan UUID-vs-slug di modal Ubah.
-      getAllowed: vi.fn(async () => ({ model_ids: ['m-1'], provider_ids: [] })),
-      setAllowed: vi.fn(async () => KUNCI_PEMILIK),
-    },
-  },
   };
 });
 

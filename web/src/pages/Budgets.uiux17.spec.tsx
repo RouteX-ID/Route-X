@@ -50,33 +50,33 @@ const mockToggleBudget = vi.fn(async (_id: string, _enabled: boolean) => ({}));
 vi.mock('../api/client', async () => {
   const { ApiErrorMock } = await import('../test/mock-bersama');
   return {
-  // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
-  // binding yang hilang di factory mock melempar saat diakses kode bersama.
-  ApiError: ApiErrorMock,
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    budgets: {
-      list: () => mockListBudgets(),
-      create: vi.fn(async () => ({})),
-      reset: vi.fn(async () => ({})),
-      toggle: (id: string, enabled: boolean) => mockToggleBudget(id, enabled),
-      delete: vi.fn(async () => ({})),
+    // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
+    // binding yang hilang di factory mock melempar saat diakses kode bersama.
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      budgets: {
+        list: () => mockListBudgets(),
+        create: vi.fn(async () => ({})),
+        reset: vi.fn(async () => ({})),
+        toggle: (id: string, enabled: boolean) => mockToggleBudget(id, enabled),
+        delete: vi.fn(async () => ({})),
+      },
+      rateLimits: {
+        list: vi.fn(async () => ({ items: [] })),
+        create: vi.fn(async () => ({})),
+        delete: vi.fn(async () => ({})),
+      },
+      apiKeys: {
+        list: vi.fn(async () => ({ items: [] })),
+        listAll: vi.fn(async () => ({ items: [] })),
+      },
+      models: {
+        list: vi.fn(async () => ({ items: [] })),
+        listAll: vi.fn(async () => ({ items: [] })),
+      },
     },
-    rateLimits: {
-      list: vi.fn(async () => ({ items: [] })),
-      create: vi.fn(async () => ({})),
-      delete: vi.fn(async () => ({})),
-    },
-    apiKeys: {
-      list: vi.fn(async () => ({ items: [] })),
-      listAll: vi.fn(async () => ({ items: [] })),
-    },
-    models: {
-      list: vi.fn(async () => ({ items: [] })),
-      listAll: vi.fn(async () => ({ items: [] })),
-    },
-  },
   };
 });
 

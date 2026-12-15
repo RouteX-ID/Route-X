@@ -50,43 +50,42 @@ const provisionCfMock = vi.fn();
 
 vi.mock('./api/client', async () => {
   const { ApiErrorMock } = await import('./test/mock-bersama');
-
   return {
-    // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
-    // binding yang hilang di factory mock melempar saat diakses kode bersama.
-    setCsrfToken: vi.fn(),
-    getCsrfToken: vi.fn(() => ''),
-    ApiError: ApiErrorMock,
-    api: {
-      observability: {
-        series: (...a: unknown[]) => seriesMock(...a),
-        breakdown: (...a: unknown[]) => breakdownMock(...a),
-        summary: (...a: unknown[]) => summaryMock(...a),
-        health: () => healthMock(),
+      // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
+      // binding yang hilang di factory mock melempar saat diakses kode bersama.
+      setCsrfToken: vi.fn(),
+      getCsrfToken: vi.fn(() => ''),
+      ApiError: ApiErrorMock,
+      api: {
+        observability: {
+          series: (...a: unknown[]) => seriesMock(...a),
+          breakdown: (...a: unknown[]) => breakdownMock(...a),
+          summary: (...a: unknown[]) => summaryMock(...a),
+          health: () => healthMock(),
+        },
+        system: {
+          cacheStats: () => cacheMock(),
+          diagnostics: () => diagMock(),
+          jobs: () => jobsMock(),
+          triggerJob: vi.fn(),
+        },
+        auth: { setupHint: () => setupHintMock() },
+        users: {
+          list: () => usersListMock(),
+          listAll: () => usersListMock(),
+          get: (id: string) => usersGetMock(id),
+          create: async () => ({}),
+          update: async () => ({}),
+          delete: async () => ({}),
+          forceResetPassword: async () => ({}),
+          revokeSessions: async () => ({ status: 'revoked', count: 0 }),
+          unlock: async () => ({}),
+        },
+        egress: {
+          provisionCloudflare: (...a: unknown[]) => provisionCfMock(...a),
+          provisionDeno: vi.fn(),
+        },
       },
-      system: {
-        cacheStats: () => cacheMock(),
-        diagnostics: () => diagMock(),
-        jobs: () => jobsMock(),
-        triggerJob: vi.fn(),
-      },
-      auth: { setupHint: () => setupHintMock() },
-      users: {
-        list: () => usersListMock(),
-        listAll: () => usersListMock(),
-        get: (id: string) => usersGetMock(id),
-        create: async () => ({}),
-        update: async () => ({}),
-        delete: async () => ({}),
-        forceResetPassword: async () => ({}),
-        revokeSessions: async () => ({ status: 'revoked', count: 0 }),
-        unlock: async () => ({}),
-      },
-      egress: {
-        provisionCloudflare: (...a: unknown[]) => provisionCfMock(...a),
-        provisionDeno: vi.fn(),
-      },
-    },
   };
 });
 

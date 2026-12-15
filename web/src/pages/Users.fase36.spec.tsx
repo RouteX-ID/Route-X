@@ -33,24 +33,24 @@ const mockRevoke = vi.fn(async (_id: string) => ({ status: 'revoked', count: 0 }
 vi.mock('../api/client', async () => {
   const { ApiErrorMock } = await import('../test/mock-bersama');
   return {
-  // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
-  // binding yang hilang di factory mock melempar saat diakses kode bersama.
-  ApiError: ApiErrorMock,
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    users: {
-      list: () => mockList(),
-      listAll: () => mockList(),
-      get: async () => ({ roles: [], permissions: [] }),
-      create: async () => ({}),
-      update: async () => ({}),
-      delete: (id: string) => mockDelete(id),
-      forceResetPassword: async () => ({}),
-      revokeSessions: (id: string) => mockRevoke(id),
-      unlock: (id: string) => mockUnlock(id),
+    // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
+    // binding yang hilang di factory mock melempar saat diakses kode bersama.
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      users: {
+        list: () => mockList(),
+        listAll: () => mockList(),
+        get: async () => ({ roles: [], permissions: [] }),
+        create: async () => ({}),
+        update: async () => ({}),
+        delete: (id: string) => mockDelete(id),
+        forceResetPassword: async () => ({}),
+        revokeSessions: (id: string) => mockRevoke(id),
+        unlock: (id: string) => mockUnlock(id),
+      },
     },
-  },
   };
 });
 

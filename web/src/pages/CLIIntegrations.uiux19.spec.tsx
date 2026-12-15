@@ -72,30 +72,30 @@ const mockConfigure = vi.fn();
 vi.mock('../api/client', async () => {
   const { ApiErrorMock } = await import('../test/mock-bersama');
   return {
-  // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
-  // binding yang hilang di factory mock melempar saat diakses kode bersama.
-  ApiError: ApiErrorMock,
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    cli: {
-      detected: vi.fn(async () => MOCK_CLI_DATA),
-      configure: (...a: unknown[]) => mockConfigure(...a),
-      exportScript: vi.fn(async () => ({ content: '#!/usr/bin/env bash' })),
+    // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
+    // binding yang hilang di factory mock melempar saat diakses kode bersama.
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      cli: {
+        detected: vi.fn(async () => MOCK_CLI_DATA),
+        configure: (...a: unknown[]) => mockConfigure(...a),
+        exportScript: vi.fn(async () => ({ content: '#!/usr/bin/env bash' })),
+      },
+      models: {
+        list: vi.fn(async () => ({ items: MOCK_MODELS })),
+        listAll: vi.fn(async () => ({ items: MOCK_MODELS })),
+      },
+      routing: {
+        list: vi.fn(async () => ({ items: [] })),
+        listAll: vi.fn(async () => ({ items: [] })),
+      },
+      apiKeys: {
+        list: vi.fn(async () => ({ items: MOCK_KEYS })),
+        listAll: vi.fn(async () => ({ items: MOCK_KEYS })),
+      },
     },
-    models: {
-      list: vi.fn(async () => ({ items: MOCK_MODELS })),
-      listAll: vi.fn(async () => ({ items: MOCK_MODELS })),
-    },
-    routing: {
-      list: vi.fn(async () => ({ items: [] })),
-      listAll: vi.fn(async () => ({ items: [] })),
-    },
-    apiKeys: {
-      list: vi.fn(async () => ({ items: MOCK_KEYS })),
-      listAll: vi.fn(async () => ({ items: MOCK_KEYS })),
-    },
-  },
   };
 });
 

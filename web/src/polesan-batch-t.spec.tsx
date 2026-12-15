@@ -28,24 +28,21 @@ vi.mock('./context/ToastContext', async () => {
 });
 
 const mockMe = vi.fn();
-vi.mock('./api/client', () => ({
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    auth: {
-      me: () => mockMe(),
-      login: vi.fn(),
-      logout: vi.fn(async () => ({})),
+vi.mock('./api/client', async () => {
+  const { ApiErrorMock } = await import('./test/mock-bersama');
+  return {
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      auth: {
+        me: () => mockMe(),
+        login: vi.fn(),
+        logout: vi.fn(async () => ({})),
+      },
     },
-  },
-  setCsrfToken: vi.fn(),
-  ApiError: class ApiError extends Error {
-    status?: number;
-    constructor(msg: string, status?: number) {
-      super(msg);
-      this.status = status;
-    }
-  },
-}));
+    setCsrfToken: vi.fn(),
+    ApiError: ApiErrorMock,
+  };
+});
 
 const diSini = path.dirname(fileURLToPath(import.meta.url));
 const sumber = (rel: string) => readFileSync(path.join(diSini, rel), 'utf8');

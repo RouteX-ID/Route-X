@@ -27,15 +27,15 @@ vi.mock('focus-trap-react', async () => {
 vi.mock('../../api/client', async () => {
   const { ApiErrorMock } = await import('../../test/mock-bersama');
   return {
-  ApiError: ApiErrorMock,
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    egress: {
-      create: vi.fn(),
-      update: vi.fn(),
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      egress: {
+        create: vi.fn(),
+        update: vi.fn(),
+      },
     },
-  },
   };
 });
 

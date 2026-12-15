@@ -37,22 +37,22 @@ const mockOAuthSessions = vi.fn(async (_id: string) => ({ items: [] as unknown[]
 vi.mock('../api/client', async () => {
   const { ApiErrorMock } = await import('../test/mock-bersama');
   return {
-  ApiError: ApiErrorMock,
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    providers: {
-      listAll: () => mockListAll(),
-      listOAuthSessions: (id: string) => mockOAuthSessions(id),
-      models: (id: string) => mockModelsList(id),
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      providers: {
+        listAll: () => mockListAll(),
+        listOAuthSessions: (id: string) => mockOAuthSessions(id),
+        models: (id: string) => mockModelsList(id),
+      },
+      egress: {
+        list: async () => ({ items: [] }),
+      },
+      credentials: {
+        list: (id: string) => mockCredentialsList(id),
+      },
     },
-    egress: {
-      list: async () => ({ items: [] }),
-    },
-    credentials: {
-      list: (id: string) => mockCredentialsList(id),
-    },
-  },
   };
 });
 

@@ -19,18 +19,17 @@ vi.mock('../context/AuthContext', () => ({
 
 vi.mock('../api/client', async () => {
   const { ApiErrorMock } = await import('../test/mock-bersama');
-
   return {
-    // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
-    // binding yang hilang di factory mock melempar saat diakses kode bersama.
-    setCsrfToken: vi.fn(),
-    getCsrfToken: vi.fn(() => ''),
-    api: {
-      auth: {
-        changePassword: (...args: unknown[]) => mockChangePassword(...args),
+      // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
+      // binding yang hilang di factory mock melempar saat diakses kode bersama.
+      setCsrfToken: vi.fn(),
+      getCsrfToken: vi.fn(() => ''),
+      api: {
+        auth: {
+          changePassword: (...args: unknown[]) => mockChangePassword(...args),
+        },
       },
-    },
-    ApiError: ApiErrorMock,
+      ApiError: ApiErrorMock,
   };
 });
 

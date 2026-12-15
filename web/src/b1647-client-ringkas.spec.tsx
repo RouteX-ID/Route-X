@@ -108,51 +108,51 @@ const confirmModalMock = vi.fn(async () => true);
 vi.mock('./api/client', async () => {
   const { ApiErrorMock } = await import('./test/mock-bersama');
   return {
-  ApiError: ApiErrorMock,
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    budgets: { listAll: vi.fn(async () => ({ items: [] })), list: vi.fn(async () => ({ items: [] })) },
-    cli: {
-      detected: vi.fn(async () => ({ tools: [TOOL_UJI] })),
-      exportScript: vi.fn(async () => ({ content: '# skrip uji' })),
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      budgets: { listAll: vi.fn(async () => ({ items: [] })), list: vi.fn(async () => ({ items: [] })) },
+      cli: {
+        detected: vi.fn(async () => ({ tools: [TOOL_UJI] })),
+        exportScript: vi.fn(async () => ({ content: '# skrip uji' })),
+      },
+      models: { listAll: vi.fn(async () => ({ items: [MODEL_UJI] })) },
+      users: { listAll: vi.fn(async () => ({ items: [PEMILIK] })) },
+      providers: { listAll: vi.fn(async () => ({ items: [PENYEDIA_UJI] })) },
+      observability: {
+        breakdown: vi.fn(async () => ({
+          items: [
+            {
+              id: 'k-terbatas',
+              name: 'Laptop Terbatas',
+              requests: 12,
+              total_tokens: 3400,
+              cost_usd: '0.02',
+              percentage: 100,
+            },
+          ],
+        })),
+      },
+      apiKeys: {
+        listAll: vi.fn(async () => ({ items: [KUNCI_BAWAAN, KUNCI_TERBATAS] })),
+        create: vi.fn(async () => ({
+          key: KUNCI_BAWAAN,
+          masked: 'sk_test_••••9999',
+          raw_key: 'sk_test_RAWBARU123',
+        })),
+        update: vi.fn(async () => KUNCI_BAWAAN),
+        remove: vi.fn(async () => ({ status: 'ok' })),
+        getAllowed: vi.fn(async () => ({ model_ids: [], provider_ids: [] })),
+        setAllowed: vi.fn(async () => KUNCI_BAWAAN),
+        toggle: vi.fn(async () => ({})),
+        rotate: vi.fn(async () => ({
+          key: { id: 'k-bawaan', name: 'Laptop Bawaan' },
+          masked: 'sk_test_••••b999',
+          raw_key: 'sk_test_RAWPUTAR789',
+        })),
+      },
     },
-    models: { listAll: vi.fn(async () => ({ items: [MODEL_UJI] })) },
-    users: { listAll: vi.fn(async () => ({ items: [PEMILIK] })) },
-    providers: { listAll: vi.fn(async () => ({ items: [PENYEDIA_UJI] })) },
-    observability: {
-      breakdown: vi.fn(async () => ({
-        items: [
-          {
-            id: 'k-terbatas',
-            name: 'Laptop Terbatas',
-            requests: 12,
-            total_tokens: 3400,
-            cost_usd: '0.02',
-            percentage: 100,
-          },
-        ],
-      })),
-    },
-    apiKeys: {
-      listAll: vi.fn(async () => ({ items: [KUNCI_BAWAAN, KUNCI_TERBATAS] })),
-      create: vi.fn(async () => ({
-        key: KUNCI_BAWAAN,
-        masked: 'sk_test_••••9999',
-        raw_key: 'sk_test_RAWBARU123',
-      })),
-      update: vi.fn(async () => KUNCI_BAWAAN),
-      remove: vi.fn(async () => ({ status: 'ok' })),
-      getAllowed: vi.fn(async () => ({ model_ids: [], provider_ids: [] })),
-      setAllowed: vi.fn(async () => KUNCI_BAWAAN),
-      toggle: vi.fn(async () => ({})),
-      rotate: vi.fn(async () => ({
-        key: { id: 'k-bawaan', name: 'Laptop Bawaan' },
-        masked: 'sk_test_••••b999',
-        raw_key: 'sk_test_RAWPUTAR789',
-      })),
-    },
-  },
   };
 });
 

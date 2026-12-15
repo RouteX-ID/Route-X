@@ -51,41 +51,41 @@ vi.mock('../context/ToastContext', async () => {
 vi.mock('../api/client', async () => {
   const { ApiErrorMock } = await import('../test/mock-bersama');
   return {
-  ApiError: ApiErrorMock,
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    system: {
-      settings: vi.fn(async () => ({ items: [] })),
-      updateSetting: vi.fn(async () => {}),
-      deleteSetting: vi.fn(async () => {}),
-      cacheStats: vi.fn(async () => ({
-        enabled: true,
-        ttl_seconds: 3600,
-        total_entries: 0,
-        hits: 0,
-        misses: 0,
-        hit_ratio: 0,
-      })),
-      domain: {
-        get: vi.fn(async () => MOCK_DOMAIN_CONFIG),
-        update: vi.fn(async () => MOCK_DOMAIN_CONFIG),
-        delete: vi.fn(async () => ({ status: 'ok' })),
-      },
-      backup: {
-        status: vi.fn(async () => MOCK_BACKUP_STATUS),
-        download: vi.fn(async () => {}),
-        restore: vi.fn(async () => ({ status: 'ok' })),
-        resetData: vi.fn(async () => ({
-          status: 'success',
-          scope: 'operasional',
-          backup_file: 'routex_reset_operasional_20261125_120000.sql.gz',
-          backup_size_bytes: 2048,
-          counts: { requests: 10 },
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      system: {
+        settings: vi.fn(async () => ({ items: [] })),
+        updateSetting: vi.fn(async () => {}),
+        deleteSetting: vi.fn(async () => {}),
+        cacheStats: vi.fn(async () => ({
+          enabled: true,
+          ttl_seconds: 3600,
+          total_entries: 0,
+          hits: 0,
+          misses: 0,
+          hit_ratio: 0,
         })),
+        domain: {
+          get: vi.fn(async () => MOCK_DOMAIN_CONFIG),
+          update: vi.fn(async () => MOCK_DOMAIN_CONFIG),
+          delete: vi.fn(async () => ({ status: 'ok' })),
+        },
+        backup: {
+          status: vi.fn(async () => MOCK_BACKUP_STATUS),
+          download: vi.fn(async () => {}),
+          restore: vi.fn(async () => ({ status: 'ok' })),
+          resetData: vi.fn(async () => ({
+            status: 'success',
+            scope: 'operasional',
+            backup_file: 'routex_reset_operasional_20261125_120000.sql.gz',
+            backup_size_bytes: 2048,
+            counts: { requests: 10 },
+          })),
+        },
       },
     },
-  },
   };
 });
 

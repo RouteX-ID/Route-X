@@ -169,70 +169,70 @@ const domainGetMock = vi.fn();
 vi.mock('./api/client', async () => {
   const { ApiErrorMock } = await import('./test/mock-bersama');
   return {
-  // B-1541: stub setia ekspor runtime api/client.
-  ApiError: ApiErrorMock,
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    cli: {
-      detected: vi.fn(async () => MOCK_CLI_DATA),
-      configure: vi.fn(async (payload: { mode: string; target: string }) => ({
-        success: true,
-        tool: { ...MOCK_CLI_DATA.tools[0], active_mode: payload.mode, active_target: payload.target },
-      })),
-      exportScript: vi.fn(async () => ({
-        content: '#!/usr/bin/env bash\nexport ROUTEX_GATEWAY="http://localhost:8080/v1"',
-      })),
-    },
-    models: {
-      list: vi.fn(async () => ({ items: MOCK_MODELS })),
-      listAll: vi.fn(async () => ({ items: MOCK_MODELS })),
-    },
-    routing: {
-      list: vi.fn(async () => ({ items: MOCK_RULES })),
-      listAll: vi.fn(async () => ({ items: MOCK_RULES })),
-    },
-    apiKeys: {
-      list: vi.fn(async () => ({ items: MOCK_KEYS })),
-      listAll: vi.fn(async () => ({ items: MOCK_KEYS })),
-    },
-    system: {
-      settings: vi.fn(async () => ({ items: [] })),
-      updateSetting: vi.fn(async () => {}),
-      deleteSetting: vi.fn(async () => {}),
-      cacheStats: () => cacheMock(),
-      overview: vi.fn(async () => ({ pid: 1 })),
-      diagnostics: () => diagMock(),
-      jobs: () => jobsMock(),
-      triggerJob: vi.fn(),
-      domain: {
-        get: () => domainGetMock(),
-        update: vi.fn(async () => ({ ...MOCK_DOMAIN_INSTALLER, message: 'ok' })),
-        delete: vi.fn(async () => ({ status: 'ok' })),
+    // B-1541: stub setia ekspor runtime api/client.
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      cli: {
+        detected: vi.fn(async () => MOCK_CLI_DATA),
+        configure: vi.fn(async (payload: { mode: string; target: string }) => ({
+          success: true,
+          tool: { ...MOCK_CLI_DATA.tools[0], active_mode: payload.mode, active_target: payload.target },
+        })),
+        exportScript: vi.fn(async () => ({
+          content: '#!/usr/bin/env bash\nexport ROUTEX_GATEWAY="http://localhost:8080/v1"',
+        })),
       },
-      backup: {
-        status: vi.fn(async () => MOCK_BACKUP_STATUS),
-        download: vi.fn(async () => {}),
-        restore: vi.fn(async () => ({ status: 'restored' })),
+      models: {
+        list: vi.fn(async () => ({ items: MOCK_MODELS })),
+        listAll: vi.fn(async () => ({ items: MOCK_MODELS })),
       },
+      routing: {
+        list: vi.fn(async () => ({ items: MOCK_RULES })),
+        listAll: vi.fn(async () => ({ items: MOCK_RULES })),
+      },
+      apiKeys: {
+        list: vi.fn(async () => ({ items: MOCK_KEYS })),
+        listAll: vi.fn(async () => ({ items: MOCK_KEYS })),
+      },
+      system: {
+        settings: vi.fn(async () => ({ items: [] })),
+        updateSetting: vi.fn(async () => {}),
+        deleteSetting: vi.fn(async () => {}),
+        cacheStats: () => cacheMock(),
+        overview: vi.fn(async () => ({ pid: 1 })),
+        diagnostics: () => diagMock(),
+        jobs: () => jobsMock(),
+        triggerJob: vi.fn(),
+        domain: {
+          get: () => domainGetMock(),
+          update: vi.fn(async () => ({ ...MOCK_DOMAIN_INSTALLER, message: 'ok' })),
+          delete: vi.fn(async () => ({ status: 'ok' })),
+        },
+        backup: {
+          status: vi.fn(async () => MOCK_BACKUP_STATUS),
+          download: vi.fn(async () => {}),
+          restore: vi.fn(async () => ({ status: 'restored' })),
+        },
+      },
+      observability: {
+        health: () => healthMock(),
+      },
+      // FE-15 (issue #49): SystemHealthSection kini juga memanggil
+      // breakers.list — tanpa stub ini panggilan itu melempar dan
+      // seluruh uji langsung tercatat gagal.
+      breakers: {
+        list: vi.fn(async () => ({ items: [] })),
+      },
+      providers: {
+        listAll: vi.fn(async () => ({ items: [PROV_KIND_PANJANG] })),
+        listOAuthSessions: vi.fn(async () => ({ items: [] })),
+        models: vi.fn(async () => ({ items: [] })),
+      },
+      egress: { list: vi.fn(async () => ({ items: [] })) },
+      credentials: { list: vi.fn(async () => ({ items: [] })) },
     },
-    observability: {
-      health: () => healthMock(),
-    },
-    // FE-15 (issue #49): SystemHealthSection kini juga memanggil
-    // breakers.list — tanpa stub ini panggilan itu melempar dan
-    // seluruh uji langsung tercatat gagal.
-    breakers: {
-      list: vi.fn(async () => ({ items: [] })),
-    },
-    providers: {
-      listAll: vi.fn(async () => ({ items: [PROV_KIND_PANJANG] })),
-      listOAuthSessions: vi.fn(async () => ({ items: [] })),
-      models: vi.fn(async () => ({ items: [] })),
-    },
-    egress: { list: vi.fn(async () => ({ items: [] })) },
-    credentials: { list: vi.fn(async () => ({ items: [] })) },
-  },
   };
 });
 

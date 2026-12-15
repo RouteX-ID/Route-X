@@ -34,22 +34,22 @@ const mockTest = vi.fn(async (_id: string) => ({ status: 'success', duration_ms:
 vi.mock('../api/client', async () => {
   const { ApiErrorMock } = await import('../test/mock-bersama');
   return {
-  // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
-  // binding yang hilang di factory mock melempar saat diakses kode bersama.
-  ApiError: ApiErrorMock,
-  setCsrfToken: vi.fn(),
-  getCsrfToken: vi.fn(() => ''),
-  api: {
-    webhooks: {
-      list: () => mockList(),
-      getDeliveries: (id: string) => mockDeliveries(id),
-      test: (id: string) => mockTest(id),
-      create: async () => ({}),
-      toggle: (id: string, enabled: boolean) => mockToggle(id, enabled),
-      delete: async () => ({}),
-      getDelivery: async () => ({}),
+    // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
+    // binding yang hilang di factory mock melempar saat diakses kode bersama.
+    ApiError: ApiErrorMock,
+    setCsrfToken: vi.fn(),
+    getCsrfToken: vi.fn(() => ''),
+    api: {
+      webhooks: {
+        list: () => mockList(),
+        getDeliveries: (id: string) => mockDeliveries(id),
+        test: (id: string) => mockTest(id),
+        create: async () => ({}),
+        toggle: (id: string, enabled: boolean) => mockToggle(id, enabled),
+        delete: async () => ({}),
+        getDelivery: async () => ({}),
+      },
     },
-  },
   };
 });
 
