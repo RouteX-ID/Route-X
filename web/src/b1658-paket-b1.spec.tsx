@@ -133,7 +133,7 @@ describe('B-1656: internal Select selaras Standar', () => {
   const s = () => baca('components/common/Select.tsx');
 
   it('kedua input pencarian membawa input-ringkas', () => {
-    const cocok = s().match(/input-ringkas w-full bg-transparent/g) ?? [];
+    const cocok = s().match(/input-ringkas min-h-\[44px\] sm:min-h-\[34px\] w-full bg-transparent/g) ?? [];
     expect(cocok.length).toBe(2);
   });
 

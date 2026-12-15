@@ -144,7 +144,7 @@ export const RequestFilterBar: React.FC<RequestFilterBarProps> = ({
             onChange={(e) => onSearchChange(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && onSearchSubmit?.()}
             aria-label={t('permintaan.cariAria')}
-            className="input-ringkas w-full min-h-[34px] sm:min-h-[36px] pl-9 pr-8 py-2 bg-bg-surface-2 border border-border rounded-nav text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent transition-colors"
+            className="input-ringkas w-full min-h-[44px] sm:min-h-[36px] pl-9 pr-8 py-2 bg-bg-surface-2 border border-border rounded-nav text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent transition-colors"
           />
           {search && (
             <button

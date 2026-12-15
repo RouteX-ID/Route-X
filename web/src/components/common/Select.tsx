@@ -501,7 +501,7 @@ export const Select: React.FC<SelectProps> = ({
                   setHighlightedIndex(sorotanPertamaAktif(saringOpsi(queryBaru)));
                 }}
                 placeholder={t('umum.ketikUntukMemfilter')}
-                className="input-ringkas w-full bg-transparent text-xs text-text-primary placeholder:text-text-muted focus:outline-none font-sans"
+                className="input-ringkas min-h-[44px] sm:min-h-[34px] w-full bg-transparent text-xs text-text-primary placeholder:text-text-muted focus:outline-none font-sans"
               />
               {searchQuery && (
                 <button
@@ -673,7 +673,7 @@ export const Select: React.FC<SelectProps> = ({
                       setHighlightedIndex(sorotanPertamaAktif(saringOpsi(queryBaru)));
                     }}
                     placeholder={t('umum.ketikUntukMemfilter')}
-                    className="input-ringkas w-full bg-transparent text-xs text-text-primary placeholder:text-text-muted focus:outline-none font-sans"
+                    className="input-ringkas min-h-[44px] sm:min-h-[34px] w-full bg-transparent text-xs text-text-primary placeholder:text-text-muted focus:outline-none font-sans"
                   />
                   {searchQuery && (
                     <button
