@@ -48,17 +48,15 @@ const MOCK_DOMAIN: DomainConfig = {
   dns_matched: true,
 };
 
-vi.mock('./api/client', () => {
-  class MockApiError extends Error {
-    status = 400;
-    code = 'uji';
-  }
+vi.mock('./api/client', async () => {
+  const { ApiErrorMock } = await import('./test/mock-bersama');
+
   return {
     // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
     // binding yang hilang di factory mock melempar saat diakses kode bersama.
     setCsrfToken: vi.fn(),
     getCsrfToken: vi.fn(() => ''),
-    ApiError: MockApiError,
+    ApiError: ApiErrorMock,
     api: {
     cli: { detected: vi.fn(async () => ({ tools: [] })) },
     observability: { breakdown: vi.fn(async () => ({ items: [] })) },

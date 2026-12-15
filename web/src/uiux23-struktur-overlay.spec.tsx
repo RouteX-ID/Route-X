@@ -81,7 +81,9 @@ vi.mock('./context/ToastContext', async () => {
   return { useToast: buatUseToastMock(() => ({ toast: mockToast, confirmModal: mockConfirmModal })) };
 });
 
-vi.mock('./api/client', () => ({
+vi.mock('./api/client', async () => {
+  const { ApiErrorMock } = await import('./test/mock-bersama');
+  return {
   // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
   // binding yang hilang di factory mock melempar saat diakses kode bersama.
   setCsrfToken: vi.fn(),
@@ -90,15 +92,7 @@ vi.mock('./api/client', () => ({
   // membedakan 403 izin dari kegagalan jaringan lewat kelas ini
   // (B-1540); tanpa ekspor ini mock melempar saat hook menilai
   // galat overview (pola stub yang sama dengan Dashboard.spec).
-  ApiError: class ApiError extends Error {
-    status: number;
-    code: string;
-    constructor(status: number, code: string, message: string) {
-      super(message);
-      this.status = status;
-      this.code = code;
-    }
-  },
+  ApiError: ApiErrorMock,
   api: {
     system: {
       settings: vi.fn(async () => ({ items: [] })),
@@ -120,7 +114,8 @@ vi.mock('./api/client', () => ({
       },
     },
   },
-}));
+  };
+});
 
 // Stub matchMedia: gerbang rezim sidebar adalah md (768px) —
 // '(max-width: 767px)' = ponsel, selain itu = desktop.

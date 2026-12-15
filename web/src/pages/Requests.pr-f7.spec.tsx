@@ -50,16 +50,10 @@ const mockListFn = vi.fn(async (_params: Record<string, string | number>) => ({
 }));
 const mockProvidersFn = vi.fn(async (_params?: Record<string, unknown>) => ({ items: [] }));
 
-vi.mock('../api/client', () => ({
-  ApiError: class ApiError extends Error {
-    status: number;
-    code: string;
-    constructor(status: number, code: string, message: string) {
-      super(message);
-      this.status = status;
-      this.code = code;
-    }
-  },
+vi.mock('../api/client', async () => {
+  const { ApiErrorMock } = await import('../test/mock-bersama');
+  return {
+  ApiError: ApiErrorMock,
   setCsrfToken: vi.fn(),
   getCsrfToken: vi.fn(() => ''),
   api: {
@@ -73,7 +67,8 @@ vi.mock('../api/client', () => ({
       list: (params?: Record<string, unknown>) => mockProvidersFn(params),
     },
   },
-}));
+  };
+});
 
 describe('FE-34 — tombol X pencarian memuat tanpa kata kunci lama', () => {
   beforeEach(() => {

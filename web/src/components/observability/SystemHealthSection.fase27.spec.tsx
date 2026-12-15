@@ -15,18 +15,12 @@ const jobsMock = vi.fn();
 const cacheMock = vi.fn();
 const healthMock = vi.fn();
 
-vi.mock('../../api/client', () => ({
+vi.mock('../../api/client', async () => {
+  const { ApiErrorMock } = await import('../../test/mock-bersama');
+  return {
   // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
   // binding yang hilang di factory mock melempar saat diakses kode bersama.
-  ApiError: class ApiError extends Error {
-    status: number;
-    code: string;
-    constructor(status: number, code: string, message: string) {
-      super(message);
-      this.status = status;
-      this.code = code;
-    }
-  },
+  ApiError: ApiErrorMock,
   setCsrfToken: vi.fn(),
   getCsrfToken: vi.fn(() => ''),
   api: {
@@ -40,7 +34,8 @@ vi.mock('../../api/client', () => ({
       health: () => healthMock(),
     },
   },
-}));
+  };
+});
 
 const diagOk = {
   version: 'v-test',

@@ -67,16 +67,10 @@ const mockCreate = vi.fn(async (_data: unknown) => ({}));
 const mockUpdate = vi.fn(async (_id: string, _data: unknown) => ({}));
 const mockTestDraft = vi.fn(async (_data: unknown) => ({ status: 'ok', status_code: 200, duration_ms: 42 }));
 
-vi.mock('../api/client', () => ({
-  ApiError: class ApiError extends Error {
-    status: number;
-    code: string;
-    constructor(status: number, code: string, message: string) {
-      super(message);
-      this.status = status;
-      this.code = code;
-    }
-  },
+vi.mock('../api/client', async () => {
+  const { ApiErrorMock } = await import('../test/mock-bersama');
+  return {
+  ApiError: ApiErrorMock,
   setCsrfToken: vi.fn(),
   getCsrfToken: vi.fn(() => ''),
   api: {
@@ -92,7 +86,8 @@ vi.mock('../api/client', () => ({
       getDelivery: async () => ({}),
     },
   },
-}));
+  };
+});
 
 const renderHalaman = () =>
   render(

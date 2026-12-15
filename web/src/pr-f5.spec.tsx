@@ -274,16 +274,10 @@ const diagMock = vi.fn();
 const jobsMock = vi.fn();
 const healthMock = vi.fn();
 
-vi.mock('./api/client', () => ({
-  ApiError: class ApiError extends Error {
-    status: number;
-    code: string;
-    constructor(status: number, code: string, message: string) {
-      super(message);
-      this.status = status;
-      this.code = code;
-    }
-  },
+vi.mock('./api/client', async () => {
+  const { ApiErrorMock } = await import('./test/mock-bersama');
+  return {
+  ApiError: ApiErrorMock,
   setCsrfToken: vi.fn(),
   getCsrfToken: vi.fn(() => ''),
   api: {
@@ -300,7 +294,8 @@ vi.mock('./api/client', () => ({
       triggerJob: vi.fn(),
     },
   },
-}));
+  };
+});
 
 const titik = (requests: number) => ({
   timestamp: '2026-12-08T00:00:00Z',

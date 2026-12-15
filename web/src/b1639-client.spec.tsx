@@ -65,16 +65,10 @@ const MODEL_UJI: Model = {
   updated_at: '2026-11-01T00:00:00Z',
 };
 
-vi.mock('./api/client', () => ({
-  ApiError: class ApiError extends Error {
-    status: number;
-    code: string;
-    constructor(status: number, code: string, message: string) {
-      super(message);
-      this.status = status;
-      this.code = code;
-    }
-  },
+vi.mock('./api/client', async () => {
+  const { ApiErrorMock } = await import('./test/mock-bersama');
+  return {
+  ApiError: ApiErrorMock,
   setCsrfToken: vi.fn(),
   getCsrfToken: vi.fn(() => ''),
   api: {
@@ -109,7 +103,8 @@ vi.mock('./api/client', () => ({
       breakdown: vi.fn(async () => ({ items: [] })),
     },
   },
-}));
+  };
+});
 
 // Spy bersama (putaran review PR #21 keempat): factory mock
 // merujuk vi.fn tingkat modul agar tes dapat membuktikan argumen

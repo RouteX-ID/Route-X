@@ -42,18 +42,12 @@ const mockListBudgets = vi.fn();
 const mockListRateLimits = vi.fn();
 const mockToggleBudget = vi.fn();
 
-vi.mock('../api/client', () => ({
+vi.mock('../api/client', async () => {
+  const { ApiErrorMock } = await import('../test/mock-bersama');
+  return {
   // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
   // binding yang hilang di factory mock melempar saat diakses kode bersama.
-  ApiError: class ApiError extends Error {
-    status: number;
-    code: string;
-    constructor(status: number, code: string, message: string) {
-      super(message);
-      this.status = status;
-      this.code = code;
-    }
-  },
+  ApiError: ApiErrorMock,
   setCsrfToken: vi.fn(),
   getCsrfToken: vi.fn(() => ''),
   api: {
@@ -78,7 +72,8 @@ vi.mock('../api/client', () => ({
       listAll: vi.fn(async () => ({ items: [] })),
     },
   },
-}));
+  };
+});
 
 const renderHalaman = () =>
   render(

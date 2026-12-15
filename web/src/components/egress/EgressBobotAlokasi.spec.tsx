@@ -24,16 +24,10 @@ vi.mock('focus-trap-react', async () => {
   return { FocusTrap: Passthrough, default: Passthrough };
 });
 
-vi.mock('../../api/client', () => ({
-  ApiError: class ApiError extends Error {
-    status: number;
-    code: string;
-    constructor(status: number, code: string, message: string) {
-      super(message);
-      this.status = status;
-      this.code = code;
-    }
-  },
+vi.mock('../../api/client', async () => {
+  const { ApiErrorMock } = await import('../../test/mock-bersama');
+  return {
+  ApiError: ApiErrorMock,
   setCsrfToken: vi.fn(),
   getCsrfToken: vi.fn(() => ''),
   api: {
@@ -42,7 +36,8 @@ vi.mock('../../api/client', () => ({
       update: vi.fn(),
     },
   },
-}));
+  };
+});
 
 const POOL: EgressPool = {
   id: 'pool-1',

@@ -103,25 +103,16 @@ const mockEventsFn = vi.fn();
 const mockPayloadFn = vi.fn();
 const mockProvidersFn = vi.fn();
 
-vi.mock('../api/client', () => ({
+vi.mock('../api/client', async () => {
+  const { ApiErrorMock } = await import('../test/mock-bersama');
+  return {
   // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
   // binding yang hilang di factory mock melempar saat diakses kode bersama.
   setCsrfToken: vi.fn(),
   getCsrfToken: vi.fn(() => ''),
   // Kelas ApiError tiruan dengan bentuk yang sama seperti aslinya
   // (status + code) agar pembedaan 404 vs error nyata bisa diuji (B-078).
-  ApiError: class ApiError extends Error {
-    status: number;
-    code: string;
-    param?: string;
-    constructor(status: number, code: string, message: string, param?: string) {
-      super(message);
-      this.name = 'ApiError';
-      this.status = status;
-      this.code = code;
-      this.param = param;
-    }
-  },
+  ApiError: ApiErrorMock,
   api: {
     requests: {
       list: (params: Record<string, string | number>) => mockListFn(params),
@@ -133,7 +124,8 @@ vi.mock('../api/client', () => ({
       list: (params?: Record<string, unknown>) => mockProvidersFn(params),
     },
   },
-}));
+  };
+});
 
 // "Semua Waktu" dikirim sebagai from epoch agar labelnya jujur
 // (audit3 V-FJ-03).

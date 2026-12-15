@@ -92,16 +92,10 @@ vi.mock('./lib/useGatewayStatus', () => ({
   useGatewayStatus: () => 'online',
 }));
 
-vi.mock('./api/client', () => ({
-  ApiError: class ApiError extends Error {
-    status: number;
-    code: string;
-    constructor(status: number, code: string, message: string) {
-      super(message);
-      this.status = status;
-      this.code = code;
-    }
-  },
+vi.mock('./api/client', async () => {
+  const { ApiErrorMock } = await import('./test/mock-bersama');
+  return {
+  ApiError: ApiErrorMock,
   setCsrfToken: vi.fn(),
   getCsrfToken: vi.fn(() => ''),
   api: {
@@ -125,7 +119,8 @@ vi.mock('./api/client', () => ({
       rotate: vi.fn(async () => ({ key: KUNCI_AKTIF, masked: 'sk_test_••••0000', raw_key: 'sk_test_RAWPUTAR456' })),
     },
   },
-}));
+  };
+});
 
 vi.mock('./context/ToastContext', () => ({
   useToast: () => ({ toast: toastMock, confirmModal: confirmModalMock }),

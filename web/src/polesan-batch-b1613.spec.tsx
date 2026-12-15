@@ -132,17 +132,11 @@ const MOCK_CLI_DATA: CLIDetectedResponse = {
   ],
 };
 
-vi.mock('./api/client', () => ({
+vi.mock('./api/client', async () => {
+  const { ApiErrorMock } = await import('./test/mock-bersama');
+  return {
   // B-1541: stub setia ekspor runtime api/client.
-  ApiError: class ApiError extends Error {
-    status: number;
-    code: string;
-    constructor(status: number, code: string, message: string) {
-      super(message);
-      this.status = status;
-      this.code = code;
-    }
-  },
+  ApiError: ApiErrorMock,
   setCsrfToken: vi.fn(),
   getCsrfToken: vi.fn(() => ''),
   api: {
@@ -225,7 +219,8 @@ vi.mock('./api/client', () => ({
       listAll: vi.fn(async () => ({ items: [] })),
     },
   },
-}));
+  };
+});
 
 // Stub drawer buat kunci API: handler halaman (lapis kedua) hanya tercapai
 // lewat onSubmit drawer; stub memanggilnya dengan muatan terkontrol supaya

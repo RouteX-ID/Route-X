@@ -31,18 +31,12 @@ const mockDeliveries = vi.fn(async (_id: string) => ({ items: [] as WebhookDeliv
 const mockToggle = vi.fn(async (_id: string, _enabled: boolean) => ({}));
 const mockTest = vi.fn(async (_id: string) => ({ status: 'success', duration_ms: 12 }));
 
-vi.mock('../api/client', () => ({
+vi.mock('../api/client', async () => {
+  const { ApiErrorMock } = await import('../test/mock-bersama');
+  return {
   // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
   // binding yang hilang di factory mock melempar saat diakses kode bersama.
-  ApiError: class ApiError extends Error {
-    status: number;
-    code: string;
-    constructor(status: number, code: string, message: string) {
-      super(message);
-      this.status = status;
-      this.code = code;
-    }
-  },
+  ApiError: ApiErrorMock,
   setCsrfToken: vi.fn(),
   getCsrfToken: vi.fn(() => ''),
   api: {
@@ -56,7 +50,8 @@ vi.mock('../api/client', () => ({
       getDelivery: async () => ({}),
     },
   },
-}));
+  };
+});
 
 function renderHalaman() {
   return render(

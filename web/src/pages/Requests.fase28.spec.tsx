@@ -52,23 +52,14 @@ const mockEventsFn = vi.fn();
 const mockPayloadFn = vi.fn();
 const mockProvidersFn = vi.fn();
 
-vi.mock('../api/client', () => ({
+vi.mock('../api/client', async () => {
+  const { ApiErrorMock } = await import('../test/mock-bersama');
+  return {
   // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
   // binding yang hilang di factory mock melempar saat diakses kode bersama.
   setCsrfToken: vi.fn(),
   getCsrfToken: vi.fn(() => ''),
-  ApiError: class ApiError extends Error {
-    status: number;
-    code: string;
-    param?: string;
-    constructor(status: number, code: string, message: string, param?: string) {
-      super(message);
-      this.name = 'ApiError';
-      this.status = status;
-      this.code = code;
-      this.param = param;
-    }
-  },
+  ApiError: ApiErrorMock,
   api: {
     requests: {
       list: (params: Record<string, string | number>) => mockListFn(params),
@@ -80,7 +71,8 @@ vi.mock('../api/client', () => ({
       list: (params?: Record<string, unknown>) => mockProvidersFn(params),
     },
   },
-}));
+  };
+});
 
 describe('Requests — status muat inspector saat fetch ditahan (B-612)', () => {
   beforeEach(() => {

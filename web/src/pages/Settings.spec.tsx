@@ -79,31 +79,12 @@ vi.mock('../context/ToastContext', async () => {
   return { useToast: buatUseToastMock(() => ({ toast: mockToast, confirmModal: mockConfirmModal })) };
 });
 
-vi.mock('../api/client', () => ({
+vi.mock('../api/client', async () => {
+  const { ApiErrorMock } = await import('../test/mock-bersama');
+  return {
   // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
   // binding yang hilang di factory mock melempar saat diakses kode bersama.
-  ApiError: class ApiError extends Error {
-    status: number;
-    code: string;
-    param?: string;
-    kunciPesan?: string;
-    nilaiPesan?: Record<string, string | number>;
-    constructor(
-      status: number,
-      code: string,
-      message: string,
-      param?: string,
-      kunciPesan?: string,
-      nilaiPesan?: Record<string, string | number>,
-    ) {
-      super(message);
-      this.status = status;
-      this.code = code;
-      this.param = param;
-      this.kunciPesan = kunciPesan;
-      this.nilaiPesan = nilaiPesan;
-    }
-  },
+  ApiError: ApiErrorMock,
   setCsrfToken: vi.fn(),
   getCsrfToken: vi.fn(() => ''),
   api: {
@@ -129,7 +110,8 @@ vi.mock('../api/client', () => ({
       },
     },
   },
-}));
+  };
+});
 
 describe('Settings — Pengujian Halaman Modular & Terisolasi', () => {
   afterEach(() => {

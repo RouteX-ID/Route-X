@@ -187,7 +187,9 @@ const mockApiKeysFn = vi.fn(async () => ({ items: [] as unknown[] }));
 const mockOverviewFn = vi.fn(async () => MOCK_OVERVIEW);
 const mockRequestsFn = vi.fn(async (_opts?: unknown) => ({ items: MOCK_REQUESTS }));
 
-vi.mock('../api/client', () => ({
+vi.mock('../api/client', async () => {
+  const { ApiErrorMock } = await import('../test/mock-bersama');
+  return {
   // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
   // binding yang hilang di factory mock melempar saat diakses kode bersama.
   setCsrfToken: vi.fn(),
@@ -195,15 +197,7 @@ vi.mock('../api/client', () => ({
   // Tiruan ApiError klien asli (client.ts): Error berstatus HTTP —
   // Dashboard membedakan penolakan 403 dari kegagalan jaringan
   // lewat instanceof + status ini (B-1532).
-  ApiError: class ApiError extends Error {
-    status: number;
-    code: string;
-    constructor(status: number, code: string, message: string) {
-      super(message);
-      this.status = status;
-      this.code = code;
-    }
-  },
+  ApiError: ApiErrorMock,
   api: {
     observability: {
       summary: (window: string) => mockSummaryFn(window),
@@ -224,7 +218,8 @@ vi.mock('../api/client', () => ({
       list: (opts: unknown) => mockRequestsFn(opts),
     },
   },
-}));
+  };
+});
 
 describe('Dashboard Page — Modularity & Integration Spec', () => {
   const mockNavigate = vi.fn();

@@ -24,18 +24,11 @@ const mockToggle = vi.fn();
 const mockModelsList = vi.fn();
 const mockBudgetsList = vi.fn();
 
-vi.mock('./api/client', () => {
-  class MockApiError extends Error {
-    status: number;
-    code: string;
-    constructor(status: number, code: string, message: string) {
-      super(message);
-      this.status = status;
-      this.code = code;
-    }
-  }
+vi.mock('./api/client', async () => {
+  const { ApiErrorMock } = await import('./test/mock-bersama');
+
   return {
-    ApiError: MockApiError,
+    ApiError: ApiErrorMock,
     setCsrfToken: vi.fn(),
     getCsrfToken: vi.fn(() => ''),
     api: {

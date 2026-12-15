@@ -17,18 +17,8 @@ vi.mock('../context/AuthContext', () => ({
   }),
 }));
 
-vi.mock('../api/client', () => {
-  class MockApiError extends Error {
-    constructor(
-      public status: number,
-      public code: string,
-      message: string,
-      public param?: string
-    ) {
-      super(message);
-      this.name = 'ApiError';
-    }
-  }
+vi.mock('../api/client', async () => {
+  const { ApiErrorMock } = await import('../test/mock-bersama');
 
   return {
     // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
@@ -40,7 +30,7 @@ vi.mock('../api/client', () => {
         changePassword: (...args: unknown[]) => mockChangePassword(...args),
       },
     },
-    ApiError: MockApiError,
+    ApiError: ApiErrorMock,
   };
 });
 
