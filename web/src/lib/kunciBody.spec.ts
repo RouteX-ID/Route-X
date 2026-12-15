@@ -38,4 +38,15 @@ describe('kunciBody — penghitung bersama (B-1904 R2)', () => {
     expect(window.__routexBodyLockCount).toBe(0);
     expect(document.body.style.overflow).toBe('');
   });
+
+  it('lepas berlebih tidak menimpa overflow yang diubah pihak lain', () => {
+    document.body.style.overflow = 'auto';
+    __acquireBodyLock();
+    __releaseBodyLock();
+    expect(document.body.style.overflow).toBe('auto');
+    document.body.style.overflow = 'scroll';
+    __releaseBodyLock();
+    expect(document.body.style.overflow).toBe('scroll');
+    expect(window.__routexBodyLockCount).toBe(0);
+  });
 });

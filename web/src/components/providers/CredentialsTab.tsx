@@ -146,7 +146,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
   // field-nya (GalatField pola B-812); toast dipertahankan (B-926).
   const [galatSecret, setGalatSecret] = useState(false);
   const [isSavingKey, setIsSavingKey] = useState(false);
-  const [copiedTokenId, tandaiCopiedTokenId] = useStatusSalin<string | null>(null);
+  const [copiedTokenId, tandaiTersalinToken] = useStatusSalin<string | null>(null);
   const [isUpdatingStrategy, setIsUpdatingStrategy] = useState(false);
   const [isRefreshingOAuth, setIsRefreshingOAuth] = useState<string | null>(null);
   // B-1045 (Putaran #19 K-04): pending PUT jalur egress per target
@@ -243,7 +243,6 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     onKotorChange?.(formKotor);
   }, [formKotor, onKotorChange]);
 
-  const tandaiTersalinToken = tandaiCopiedTokenId;
 
   const matchedPreset = useMemo<KnownProviderPreset | null>(() => {
     return matchPresetForProvider(selectedProvider);

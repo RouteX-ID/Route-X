@@ -62,8 +62,7 @@ export const ModelsTab: React.FC<ModelsTabProps> = ({
   const [modelSearch, setModelSearch] = useState('');
   // Pemetaan yang drawer harganya sedang dibuka; null = drawer tertutup.
   const [pricingModel, setPricingModel] = useState<ProviderModel | null>(null);
-  const [copiedModelId, tandaiCopiedModelId] = useStatusSalin<string | null>(null);
-  const tandaiTersalinModel = tandaiCopiedModelId;
+  const [copiedModelId, tandaiTersalinModel] = useStatusSalin<string | null>(null);
 
   // B-1901: lencana jendela konteks tebakan substring nama
   // (claude->200K dst.) dihapus — ditampilkan sebagai fakta

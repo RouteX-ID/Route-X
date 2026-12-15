@@ -48,4 +48,12 @@ describe('useStatusSalin (B-1904 R2)', () => {
     unmount();
     expect(vi.getTimerCount()).toBe(0);
   });
+
+  it('tandai sesudah unmount tidak menjadwalkan timer', () => {
+    const { result, unmount } = renderHook(() => useStatusSalin(false));
+    const tandai = result.current[1];
+    unmount();
+    tandai(true);
+    expect(vi.getTimerCount()).toBe(0);
+  });
 });

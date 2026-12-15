@@ -22,7 +22,7 @@ describe('salin-timer — clear-before-set di semua situs salin (B-921)', () => 
       'pages/Login.tsx',
     ]) {
       const src = baca(rel);
-      expect(src, rel).toContain('useStatusSalin');
+      expect(src, rel).toMatch(/\buseStatusSalin(?:<[^>]+>)?\s*\(/);
       expect(src, rel).not.toContain('copyTimerRef');
     }
   });
@@ -40,7 +40,7 @@ describe('salin-timer — clear-before-set di semua situs salin (B-921)', () => 
       const src = baca(rel);
       expect(src, rel).not.toContain('TimersRef.current.push');
       // B-1904 R2: timer tunggalnya kini di hook bersama.
-      expect(src, rel).toContain('useStatusSalin');
+      expect(src, rel).toMatch(/\buseStatusSalin(?:<[^>]+>)?\s*\(/);
       expect(src, rel).not.toContain('copyTimerRef');
     }
     // CLIIntegrations: push tersisa hanya untuk umpan-balik apply
@@ -48,17 +48,13 @@ describe('salin-timer — clear-before-set di semua situs salin (B-921)', () => 
     // memakai timer tunggal clear-before-set.
     const cli = baca('pages/CLIIntegrations.tsx');
     expect(cli).not.toContain('push(setTimeout(() => setCopiedKey(null)');
-    expect(cli).toContain('useStatusSalin');
+    expect(cli).toMatch(/\buseStatusSalin(?:<[^>]+>)?\s*\(/);
     expect(cli).not.toContain('copyTimerRef');
   });
 });
 
 describe('cleanup unmount timer salin (B-927)', () => {
-  it('hook bersama membersihkan copyTimerRef pada cleanup unmount (B-1904 R2)', () => {
-    const hook = baca('lib/useStatusSalin.ts');
-    expect(
-      /\(\) => \(\) => \{[^}]*clearTimeout\(copyTimerRef\.current\)/s.test(hook),
-    ).toBe(true);
+  it('situs salin memakai hook bersama tanpa timer lokal (B-1904 R2)', () => {
     for (const rel of [
       'components/apikeys/APIKeyCard.tsx',
       'components/apikeys/APIKeyRevealModal.tsx',
@@ -68,7 +64,7 @@ describe('cleanup unmount timer salin (B-927)', () => {
       'pages/Client.tsx',
     ]) {
       const src = baca(rel);
-      expect(src, rel).toContain('useStatusSalin');
+      expect(src, rel).toMatch(/\buseStatusSalin(?:<[^>]+>)?\s*\(/);
       expect(src, rel).not.toContain('copyTimerRef');
     }
   });

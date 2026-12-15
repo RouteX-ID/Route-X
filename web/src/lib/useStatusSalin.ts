@@ -13,16 +13,19 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 export function useStatusSalin<T>(nilaiReset: T) {
   const [nilai, setNilai] = useState<T>(nilaiReset);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const terpasangRef = useRef(false);
 
-  useEffect(
-    () => () => {
-      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
-    },
-    [],
-  );
+  useEffect(() => {
+    terpasangRef.current = true;
+    return () => {
+      terpasangRef.current = false;
+      if (copyTimerRef.current !== null) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   const tandai = useCallback(
     (baru: T) => {
+      if (!terpasangRef.current) return;
       setNilai(baru);
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
       copyTimerRef.current = setTimeout(() => setNilai(nilaiReset), 2000);
