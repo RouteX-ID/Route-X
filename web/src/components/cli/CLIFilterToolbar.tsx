@@ -128,7 +128,7 @@ export const CLIFilterToolbar: React.FC<CLIFilterToolbarProps> = ({
       {/* Search & Category Filter */}
       <div className="flex items-center gap-3 w-full sm:w-auto">
         <div className="relative w-full sm:w-64">
-          <Search className="w-4 h-4 absolute left-3 top-2.5 text-text-muted" />
+          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
           <input
             type="text"
             aria-label={t('cli.cariAlatCli')}
