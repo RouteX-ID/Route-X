@@ -12,13 +12,13 @@ function berkasSumber(dir: string): string[] {
   return readdirSync(dir).flatMap((nama) => {
     const p = join(dir, nama);
     if (statSync(p).isDirectory()) return berkasSumber(p);
-    return /\.(ts|tsx|css)$/.test(nama) && !nama.includes('.spec.') ? [p] : [];
+    return /\.(js|jsx|ts|tsx|css)$/.test(nama) && !nama.includes('.spec.') ? [p] : [];
   });
 }
 
 describe('B-1904 R3 token label', () => {
   it('nol utilitas arbitrer label di produksi', () => {
-    const pelanggar = berkasSumber(join(process.cwd(), 'src')).filter((f) =>
+    const pelanggar = [...berkasSumber(join(process.cwd(), 'src')), join(process.cwd(), 'index.html')].filter((f) =>
       readFileSync(f, 'utf8').includes(ARBITRER),
     );
     expect(pelanggar).toEqual([]);
@@ -26,11 +26,11 @@ describe('B-1904 R3 token label', () => {
 
   it('token label terdefinisi 11px persis di config', () => {
     const config = readFileSync(join(process.cwd(), 'tailwind.config.js'), 'utf8');
-    expect(config).toContain("label: '11px'");
+    expect(config).toMatch(/fontSize:\s*\{\s*label:\s*'11px',?\s*\}/);
   });
 
   it('cn memperlakukan text-label sebagai ukuran, bukan warna', () => {
-    expect(cn('text-rose-400', 'text-label')).toContain('text-rose-400');
+    expect(cn('text-rose-400', 'text-label')).toBe('text-rose-400 text-label');
     expect(cn('text-label', 'text-xs')).toBe('text-xs');
     expect(cn('text-xs', 'text-label')).toBe('text-label');
   });
