@@ -202,19 +202,20 @@ func TestEkstrakEndpointKlienSadarMetodeB314(t *testing.T) {
 }
 
 func TestCheckOrphans(t *testing.T) {
-	// Seluruh berkas produksi lapis api (B-1904 R6): literal panggilan
-	// kini hidup di berkas grup, bukan hanya client.ts.
+	// Seluruh berkas produksi lapis api (B-1904 R6), diekstrak PER
+	// BERKAS lalu digabung: segmen panggilan tidak boleh melintasi
+	// batas berkas (opsi/literal berkas lain terbaca sebagai miliknya).
 	berkas, _ := filepath.Glob(filepath.Join("..", "..", "web", "src", "api", "*.ts"))
-	var content []byte
+	clientEndpoints := make(map[string]bool)
 	for _, nama := range berkas {
 		if strings.HasSuffix(nama, ".spec.ts") {
 			continue
 		}
 		b, _ := os.ReadFile(nama)
-		content = append(append(content, b...), '\n')
+		for op := range ekstrakEndpointKlien(string(b)) {
+			clientEndpoints[op] = true
+		}
 	}
-
-	clientEndpoints := ekstrakEndpointKlien(string(content))
 
 	h := NewHandlers(Config{})
 	serverRouter := chi.NewRouter()
