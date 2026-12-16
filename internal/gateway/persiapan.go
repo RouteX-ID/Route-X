@@ -401,12 +401,3 @@ func (h *Handlers) kebijakan(
 	}
 	return true, pelepas
 }
-
-// teksURLGambar menyumbang rujukan satu bagian gambar ke teks yang diperiksa
-// penyaring konten. URL jauh ikut utuh: ia teks yang dipilih peminta dan
-// dibaca upstream. Data URI hanya ikut kepala deklarasinya — skema dan jenis
-// media sampai koma pertama — karena sisanya adalah muatan biner base64 yang
-// dinyatakan TIDAK ikut oleh teksPermintaan/teksJawaban: menyertakannya
-// menjalankan setiap pola atas megabyte base64 pada tiap permintaan
-// multimodal, dan urutan huruf acak di dalam data gambar yang sah bisa
-// kebetulan membentuk pola lalu memblokir permintaan yang bersih (P58 K-1:

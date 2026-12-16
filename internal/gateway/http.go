@@ -345,6 +345,15 @@ func ruteKatalogScope(r *http.Request) bool {
 	return r.URL.Path == "/v1/models" || strings.HasPrefix(r.URL.Path, "/v1/models/")
 }
 
+// teksURLGambar menyumbang rujukan satu bagian gambar ke teks yang diperiksa
+// penyaring konten. URL jauh ikut utuh: ia teks yang dipilih peminta dan
+// dibaca upstream. Data URI hanya ikut kepala deklarasinya — skema dan jenis
+// media sampai koma pertama — karena sisanya adalah muatan biner base64 yang
+// dinyatakan TIDAK ikut oleh teksPermintaan/teksJawaban: menyertakannya
+// menjalankan setiap pola atas megabyte base64 pada tiap permintaan
+// multimodal, dan urutan huruf acak di dalam data gambar yang sah bisa
+// kebetulan membentuk pola lalu memblokir permintaan yang bersih (P58 K-1:
+// sebelum ini URL data URI disumbang utuh, bertentangan dengan janji itu).
 func teksURLGambar(u string) string {
 	if strings.HasPrefix(u, "data:") {
 		if i := strings.IndexByte(u, ','); i >= 0 {
