@@ -287,7 +287,7 @@ func TestB799PenolakanAnthropicMembawaJedaDanHeader(t *testing.T) {
 }
 
 // TestB799TeruskanPersiapanMempertahankanRetryAfter mengunci jalur
-// persiapan (anthropic.go teruskanSebagaiErrorAnthropic): header
+// persiapan (anthropic_respons.go teruskanSebagaiErrorAnthropic): header
 // Retry-After yang sudah dipasang penulis OpenAI pada penangkap selama
 // persiapan diteruskan apa adanya ke envelope Anthropic — perilaku yang
 // sudah benar sebelum B-799 dan tidak boleh rusak oleh perubahan ini.
