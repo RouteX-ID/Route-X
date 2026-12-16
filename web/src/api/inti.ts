@@ -42,7 +42,7 @@ export function setCsrfToken(token: string) {
 }
 
 // Ambil CSRF token dari cookie double-submit atau cache memori sesi halaman.
-// Diekspor untuk grup system di client.ts (unduh cadangan memakai token
+// Diekspor untuk grup system di sistem.ts (unduh cadangan memakai token
 // yang sama); konsumen luar tetap lewat fasad client.ts.
 export function getCsrfToken(): string {
   const hostMatch = document.cookie.match(/(?:^|;\s*)__Host-routex_csrf=([^;]+)/);
