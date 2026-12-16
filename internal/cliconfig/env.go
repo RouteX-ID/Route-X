@@ -513,18 +513,15 @@ func perbaruiBarisEnv(existing, nama, nilai string) string {
 		// bergantung parser dotenv. Baris yang cocok diganti
 		// bentuk kanoniknya.
 		if namaVariabelEnv(l) == nama {
-			if tertulis {
-				baris[i].teks = ""
-				dibuang[i] = true
-				continue
-			}
-			baris[i].teks = nama + "=" + nilai
-			tertulis = true
 			// B-604: bila baris terkelola lama membuka nilai
 			// terkutip multiline, baris-baris lanjutannya adalah
 			// isi nilai lama — buang sampai baris penutupnya,
 			// supaya tidak tertinggal sebagai baris yatim
-			// (`baz"`) yang merusak urai .env.
+			// (`baz"`) yang merusak urai .env. B-1912: jalan
+			// pada TIAP kecocokan, termasuk duplikat sesudah
+			// penetapan pertama tertulis — dulu hanya di cabang
+			// pertama sehingga ekor duplikat multiline
+			// tertinggal.
 			for _, r := range bentang {
 				if r.buka == i {
 					for j := i + 1; j <= r.tutup; j++ {
@@ -533,6 +530,13 @@ func perbaruiBarisEnv(existing, nama, nilai string) string {
 					break
 				}
 			}
+			if tertulis {
+				baris[i].teks = ""
+				dibuang[i] = true
+				continue
+			}
+			baris[i].teks = nama + "=" + nilai
+			tertulis = true
 		}
 	}
 	hasil := make([]barisEnv, 0, len(baris)+1)

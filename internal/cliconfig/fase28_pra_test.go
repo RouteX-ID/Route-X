@@ -165,6 +165,18 @@ func TestB604PerbaruiBarisEnvSadarKutip(t *testing.T) {
 			t.Errorf("verifikasiEnvHermes menolak hasil bersih: %v", err)
 		}
 	})
+	// B-1912: penetapan satu baris mendahului duplikat multiline —
+	// ekor nilai duplikat wajib ikut dibuang, bukan hanya baris
+	// pembukanya.
+	t.Run("duplikat-multiline-sesudah-sebaris", func(t *testing.T) {
+		hasil := perbaruiBarisEnv("OPENAI_API_KEY=lama\nOPENAI_API_KEY=\"bar\nbaz\"\nLAIN=x\n", kunciTerkelolaB604, "baru")
+		if hasil != "OPENAI_API_KEY=baru\nLAIN=x\n" {
+			t.Errorf("ekor duplikat multiline tertinggal:\n%q", hasil)
+		}
+		if err := verifikasiEnvHermes(hasil, kunciTerkelolaB604, "baru"); err != nil {
+			t.Errorf("verifikasiEnvHermes menolak hasil bersih: %v", err)
+		}
+	})
 }
 
 // TestB604VerifikasiEnvHermesMenolakKunciTertelan mengunci sisi
