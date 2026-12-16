@@ -72,7 +72,7 @@ describe('Sapuan B-1807–B-1820', () => {
   });
 
   it('B-1816: tombol pemilih kunci CLI 44px di ponsel, 28px di desktop', () => {
-    expect(cliToolbar).toContain('min-h-[44px] sm:min-h-[28px] rounded text-[11px] font-mono');
+    expect(cliToolbar).toContain('min-h-[44px] sm:min-h-[28px] rounded text-label font-mono');
   });
 
   it('B-1817: tombol uji latensi Observability bernama "Uji Latensi", tegas berbeda dari "Uji Langsung Gateway"', () => {

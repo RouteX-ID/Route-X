@@ -144,7 +144,7 @@ export class PageErrorBoundary extends Component<Props, State> {
               <button
                 type="button"
                 onClick={() => this.setState((prev) => ({ showDetails: !prev.showDetails }))}
-                className="inline-flex items-center gap-1 text-[11px] text-text-muted hover:text-white transition-colors cursor-pointer mx-auto block"
+                className="inline-flex items-center gap-1 text-label text-text-muted hover:text-white transition-colors cursor-pointer mx-auto block"
                 aria-expanded={this.state.showDetails}
               >
                 {this.state.showDetails ? (
@@ -160,7 +160,7 @@ export class PageErrorBoundary extends Component<Props, State> {
                 )}
               </button>
               {this.state.showDetails && (
-                <pre className="mt-2 text-[11px] text-text-muted font-mono max-h-36 overflow-y-auto p-2.5 bg-black/40 rounded-lg border border-white/[0.06] whitespace-pre-wrap">
+                <pre className="mt-2 text-label text-text-muted font-mono max-h-36 overflow-y-auto p-2.5 bg-black/40 rounded-lg border border-white/[0.06] whitespace-pre-wrap">
                   {this.state.error.stack}
                 </pre>
               )}

@@ -672,14 +672,14 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
         {/* 1-KLIK PRESET CARDS SELECTOR */}
         <div className="rounded-xl border border-border/80 bg-bg-surface-2/40 p-3 sm:p-5 space-y-2.5">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold text-text-secondary flex items-center gap-1.5 uppercase tracking-wide">
+            <span className="text-label font-semibold text-text-secondary flex items-center gap-1.5 uppercase tracking-wide">
               <Sparkles className="w-3.5 h-3.5 text-accent-text" aria-hidden="true" />
               {t('penyedia.pilihPresetResmi')}
             </span>
             <button
               type="button"
               onClick={() => setShowPresetPicker(!showPresetPicker)}
-              className="text-[11px] text-accent-text hover:underline cursor-pointer flex items-center gap-1 min-h-[44px] sm:min-h-[28px] px-1 -my-1"
+              className="text-label text-accent-text hover:underline cursor-pointer flex items-center gap-1 min-h-[44px] sm:min-h-[28px] px-1 -my-1"
               aria-label={showPresetPicker ? t('penyedia.sembunyikanPreset') : t('penyedia.lihatSemuaPreset')}
               aria-expanded={showPresetPicker}
             >
@@ -716,7 +716,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                   aria-label={t('penyedia.pilihPresetAria', { nama: preset.displayName })}
                 >
                   <ProviderBrandIcon providerIdOrKind={preset.kind} name={preset.name} className="w-4 h-4 shrink-0" />
-                  <span className="text-[11px] font-medium leading-tight line-clamp-2 break-words w-full">{preset.displayName}</span>
+                  <span className="text-label font-medium leading-tight line-clamp-2 break-words w-full">{preset.displayName}</span>
                 </button>
               );
             })}
@@ -738,7 +738,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                   aria-label={t('penyedia.pilihPresetAria', { nama: preset.displayName })}
                 >
                   <ProviderBrandIcon providerIdOrKind={preset.kind} name={preset.name} className="w-3.5 h-3.5 shrink-0" />
-                  <span className="text-[11px] font-medium line-clamp-2 break-words min-w-0">{preset.displayName}</span>
+                  <span className="text-label font-medium line-clamp-2 break-words min-w-0">{preset.displayName}</span>
                 </button>
               ))}
               <button
@@ -753,7 +753,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                 aria-label={t('penyedia.pilihKustomManualAria')}
               >
                 <Server className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span className="text-[11px] font-medium line-clamp-2 break-words min-w-0">{t('penyedia.kustomManual')}</span>
+                <span className="text-label font-medium line-clamp-2 break-words min-w-0">{t('penyedia.kustomManual')}</span>
               </button>
             </div>
           )}
@@ -781,7 +781,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
               <div>
                 {/* B-865: judul blok ringkasan di dalam Modal (judul dialog h2) = h3. */}
                 <h3 className="font-bold text-text-primary text-sm">{currentPreset.displayName}</h3>
-                <span className="text-[11px] text-text-secondary font-mono">
+                <span className="text-label text-text-secondary font-mono">
                   {t('penyedia.dialek', { jenis: currentPreset.kind, tag: t(currentPreset.tagKey) })}
                 </span>
               </div>
@@ -789,8 +789,8 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
 
             {currentPreset.highlightModels && currentPreset.highlightModels.length > 0 && (
               <div className="hidden sm:block text-right">
-                <span className="text-[11px] text-text-muted block font-mono uppercase">{t('penyedia.modelUnggulan')}</span>
-                <span className="text-[11px] font-mono text-text-primary font-semibold">
+                <span className="text-label text-text-muted block font-mono uppercase">{t('penyedia.modelUnggulan')}</span>
+                <span className="text-label font-mono text-text-primary font-semibold">
                   {currentPreset.highlightModels.slice(0, 2).join(', ')}
                 </span>
               </div>
@@ -811,14 +811,14 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
               <button
                 type="button"
                 onClick={switchToCreateNew}
-                className="text-[11px] text-accent-text hover:underline font-medium shrink-0 cursor-pointer min-h-[44px] sm:min-h-[36px] flex items-center"
+                className="text-label text-accent-text hover:underline font-medium shrink-0 cursor-pointer min-h-[44px] sm:min-h-[36px] flex items-center"
                 title={t('penyedia.buatPenyediaTerpisahTitle')}
                 aria-label={t('penyedia.buatPenyediaTerpisahAria')}
               >
                 {t('penyedia.buatPenyediaBaruTerpisah')}
               </button>
             </div>
-            <p className="text-[11px] text-text-secondary leading-relaxed">
+            <p className="text-label text-text-secondary leading-relaxed">
               {t('penyedia.gabungPoolAwal')}{' '}
               <strong className="text-text-primary">{targetExistingProvider.display_name || targetExistingProvider.name}</strong>{' '}
               {t('penyedia.gabungPoolStrategi')}{' '}
@@ -856,7 +856,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
               <>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5" htmlFor="provider-unique-id">{t('penyedia.idUnikLabel')}</label>
+                    <label className="block text-label font-medium uppercase tracking-wider text-text-muted mb-1.5" htmlFor="provider-unique-id">{t('penyedia.idUnikLabel')}</label>
                     <input
                       id="provider-unique-id"
                       type="text"
@@ -869,19 +869,19 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                       className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
                     />
                     {galatProvider?.field === 'name' && (
-                      <GalatField id="provider-unique-id-galat" className="text-[11px] text-status-error mt-1">
+                      <GalatField id="provider-unique-id-galat" className="text-label text-status-error mt-1">
                         {t(galatProvider.kunci, galatProvider.nilai)}
                       </GalatField>
                     )}
                     {slugNamaProvider(newProv.name) !== '' && slugNamaProvider(newProv.name) !== newProv.name.trim() && (
-                      <p className="text-[11px] text-text-muted mt-1">
+                      <p className="text-label text-text-muted mt-1">
                         {t('penyedia.namaTeknisTersimpan')}{' '}
                         <span className="font-mono text-text-secondary">{slugNamaProvider(newProv.name)}</span>
                       </p>
                     )}
                   </div>
                   <div>
-                    <label className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5" htmlFor="provider-display-name">{t('penyedia.namaTampilanWajibLabel')}</label>
+                    <label className="block text-label font-medium uppercase tracking-wider text-text-muted mb-1.5" htmlFor="provider-display-name">{t('penyedia.namaTampilanWajibLabel')}</label>
                     <input
                       id="provider-display-name"
                       type="text"
@@ -894,7 +894,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                       className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary focus:outline-none focus:border-accent"
                     />
                     {galatProvider?.field === 'display_name' && (
-                      <GalatField id="provider-display-name-galat" className="text-[11px] text-status-error mt-1">
+                      <GalatField id="provider-display-name-galat" className="text-label text-status-error mt-1">
                         {t(galatProvider.kunci, galatProvider.nilai)}
                       </GalatField>
                     )}
@@ -917,7 +917,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                     />
                   </div>
                   <div className="sm:col-span-2">
-                    <label className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1" htmlFor="provider-base-url">{t('penyedia.urlDasarLabel')}</label>
+                    <label className="block text-label font-medium uppercase tracking-wider text-text-muted mb-1" htmlFor="provider-base-url">{t('penyedia.urlDasarLabel')}</label>
                     <input
                       id="provider-base-url"
                       type="text"
@@ -929,7 +929,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                       className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
                     />
                     {galatProvider?.field === 'base_url' && (
-                      <GalatField id="provider-base-url-galat" className="text-[11px] text-status-error mt-1">
+                      <GalatField id="provider-base-url-galat" className="text-label text-status-error mt-1">
                         {t(galatProvider.kunci, galatProvider.nilai)}
                       </GalatField>
                     )}
@@ -938,7 +938,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
               </>
             ) : (
               <div>
-                <label className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5" htmlFor="provider-preset-label">{t('penyedia.namaLabelRouteX')}</label>
+                <label className="block text-label font-medium uppercase tracking-wider text-text-muted mb-1.5" htmlFor="provider-preset-label">{t('penyedia.namaLabelRouteX')}</label>
                 <input
                   id="provider-preset-label"
                   type="text"
@@ -951,7 +951,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                   className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary text-xs focus:outline-none focus:border-accent"
                 />
                 {galatProvider?.field === 'display_name' && (
-                  <GalatField id="provider-preset-label-galat" className="text-[11px] text-status-error mt-1">
+                  <GalatField id="provider-preset-label-galat" className="text-label text-status-error mt-1">
                     {t(galatProvider.kunci, galatProvider.nilai)}
                   </GalatField>
                 )}
@@ -1005,7 +1005,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                     simpan modal ini mengganti label kosong dengan nama
                     bawaan, jadi '*' dan required dibuang dan bawaannya
                     dinyatakan di teks bantu. */}
-                <label className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5" htmlFor="provider-account-label">
+                <label className="block text-label font-medium uppercase tracking-wider text-text-muted mb-1.5" htmlFor="provider-account-label">
                   {t('penyedia.namaAkunLabel')}
                 </label>
                 <input
@@ -1018,18 +1018,18 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                   onChange={(e) => setAccountLabelEdit(e.target.value)}
                   className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface border border-border rounded-nav text-text-primary text-xs focus:outline-none focus:border-accent"
                 />
-                <p className="text-[11px] text-text-muted mt-1">
+                <p className="text-label text-text-muted mt-1">
                   {t('penyedia.petunjukLabelAkun')}
                 </p>
               </div>
 
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <label htmlFor="quick-api-key" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted">
+                  <label htmlFor="quick-api-key" className="block text-label font-medium uppercase tracking-wider text-text-muted">
                     {t('penyedia.kunciRahasiaApi')}
                   </label>
                   {currentPreset?.apiKeyHelpKey && (
-                    <span className="text-[11px] text-accent-text font-mono flex items-center gap-1">
+                    <span className="text-label text-accent-text font-mono flex items-center gap-1">
                       <ExternalLink className="w-2.5 h-2.5" aria-hidden="true" />
                       {t(currentPreset.apiKeyHelpKey)}
                     </span>
@@ -1067,11 +1067,11 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                   </button>
                 </div>
                 {galatToken && (
-                  <GalatField id="quick-api-key-galat" className="text-[11px] text-status-error">
+                  <GalatField id="quick-api-key-galat" className="text-label text-status-error">
                     {t('penyedia.tokenWajib')}
                   </GalatField>
                 )}
-                <p className="text-[11px] text-text-muted flex items-center gap-1.5">
+                <p className="text-label text-text-muted flex items-center gap-1.5">
                   <Lock className="w-3.5 h-3.5 text-accent-text flex-shrink-0" aria-hidden="true" />
                   {t('penyedia.enkripsiAmplop')}
                 </p>
@@ -1084,7 +1084,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                     <Server className="w-4 h-4 text-accent-text" aria-hidden="true" />
                     <span>{t('penyedia.socketLokalJudul')}</span>
                   </div>
-                  <p className="text-[11px] text-text-muted">
+                  <p className="text-label text-text-muted">
                     {currentPreset?.authInstructionsKey
                       ? t(currentPreset.authInstructionsKey)
                       : t('penyedia.petunjukSocketLokal')}
@@ -1134,7 +1134,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                 <Shield className="w-4 h-4 text-accent-text shrink-0 mt-0.5" aria-hidden="true" />
                 <div>
                   <span className="font-semibold text-text-primary block">{t('penyedia.oauthMultiAkun')}</span>
-                  <span className="text-[11px] text-text-muted">
+                  <span className="text-label text-text-muted">
                     {t('penyedia.oauthMultiAkunDeskripsi')}
                   </span>
                 </div>
@@ -1142,12 +1142,12 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
 
               <div className="space-y-3">
                 <div className="flex items-start gap-2.5 text-xs text-text-secondary">
-                  <span className="w-5 h-5 rounded-full bg-accent/20 text-accent-text font-bold flex items-center justify-center flex-shrink-0 text-[11px]">
+                  <span className="w-5 h-5 rounded-full bg-accent/20 text-accent-text font-bold flex items-center justify-center flex-shrink-0 text-label">
                     1
                   </span>
                   <div>
                     <p className="font-semibold text-text-primary">{t('penyedia.bukaOtorisasiGoogle')}</p>
-                    <p className="text-[11px] text-text-muted mt-0.5">
+                    <p className="text-label text-text-muted mt-0.5">
                       {currentPreset?.authInstructionsKey
                         ? t(currentPreset.authInstructionsKey)
                         : t('penyedia.petunjukOtorisasiGoogle')}
@@ -1169,11 +1169,11 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                 </div>
 
                 <div className="flex items-start gap-2.5 text-xs text-text-secondary pt-2 border-t border-border/50">
-                  <span className="w-5 h-5 rounded-full bg-accent/20 text-accent-text font-bold flex items-center justify-center flex-shrink-0 text-[11px]">
+                  <span className="w-5 h-5 rounded-full bg-accent/20 text-accent-text font-bold flex items-center justify-center flex-shrink-0 text-label">
                     2
                   </span>
                   <div className="flex-1 space-y-1.5">
-                    <label className="block text-[11px] font-medium uppercase tracking-wider text-text-muted" htmlFor="oauth-fallback-input">
+                    <label className="block text-label font-medium uppercase tracking-wider text-text-muted" htmlFor="oauth-fallback-input">
                       {t('penyedia.salinUrlRedirectLabel')}
                     </label>
                     <textarea
@@ -1187,12 +1187,12 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                       className="w-full px-3 py-2 bg-bg-surface border border-border rounded-lg text-text-primary font-mono text-xs focus:border-accent focus:outline-none"
                     />
                     {galatToken && (
-                      <GalatField id="oauth-fallback-input-galat" className="text-[11px] text-status-error">
+                      <GalatField id="oauth-fallback-input-galat" className="text-label text-status-error">
                         {t('penyedia.tokenWajib')}
                       </GalatField>
                     )}
                     {authExtractedToken && (
-                      <div className="p-2 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-[11px] font-mono text-emerald-400 flex items-center gap-1.5">
+                      <div className="p-2 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-label font-mono text-emerald-400 flex items-center gap-1.5">
                         <Check className="w-3.5 h-3.5 flex-shrink-0" aria-hidden="true" />
                         <span>
                           {t('penyedia.kodeOtorisasiTerdeteksi', { petunjuk: authExtractionHint ? ('kunci' in authExtractionHint ? t(authExtractionHint.kunci, authExtractionHint.nilai) : authExtractionHint.mentah) : '' })}{' '}
@@ -1215,7 +1215,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
               sebelumnya label tanpa htmlFor dan Select tanpa id, satu-
               satunya Select formulir tanpa asosiasi label. */}
           <div className="pt-2.5 border-t border-border/50">
-            <label htmlFor="provider-egress" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5 flex items-center gap-1.5">
+            <label htmlFor="provider-egress" className="block text-label font-medium uppercase tracking-wider text-text-muted mb-1.5 flex items-center gap-1.5">
               <Globe className="w-3.5 h-3.5 text-accent-text" aria-hidden="true" />
               {t('penyedia.jalurKeluarOpsional')}
             </label>
@@ -1264,7 +1264,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
               <div className="mt-3 p-3 sm:p-5 rounded-xl border border-border/80 bg-bg-surface-2/40 space-y-3">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5" htmlFor="adv-provider-name">{t('penyedia.idUnikLabel')}</label>
+                    <label className="block text-label font-medium uppercase tracking-wider text-text-muted mb-1.5" htmlFor="adv-provider-name">{t('penyedia.idUnikLabel')}</label>
                     <input
                       id="adv-provider-name"
                       type="text"
@@ -1277,19 +1277,19 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                       className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
                     />
                     {galatProvider?.field === 'name' && (
-                      <GalatField id="adv-provider-name-galat" className="text-[11px] text-status-error mt-1">
+                      <GalatField id="adv-provider-name-galat" className="text-label text-status-error mt-1">
                         {t(galatProvider.kunci, galatProvider.nilai)}
                       </GalatField>
                     )}
                     {slugNamaProvider(newProv.name) !== '' && slugNamaProvider(newProv.name) !== newProv.name.trim() && (
-                      <p className="text-[11px] text-text-muted mt-1">
+                      <p className="text-label text-text-muted mt-1">
                         {t('penyedia.namaTeknisTersimpan')}{' '}
                         <span className="font-mono text-text-secondary">{slugNamaProvider(newProv.name)}</span>
                       </p>
                     )}
                   </div>
                   <div>
-                    <label className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5" htmlFor="adv-provider-baseurl">{t('penyedia.urlDasarLabel')}</label>
+                    <label className="block text-label font-medium uppercase tracking-wider text-text-muted mb-1.5" htmlFor="adv-provider-baseurl">{t('penyedia.urlDasarLabel')}</label>
                     <input
                       id="adv-provider-baseurl"
                       type="text"
@@ -1301,7 +1301,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
                       className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
                     />
                     {galatProvider?.field === 'base_url' && (
-                      <GalatField id="adv-provider-baseurl-galat" className="text-[11px] text-status-error mt-1">
+                      <GalatField id="adv-provider-baseurl-galat" className="text-label text-status-error mt-1">
                         {t(galatProvider.kunci, galatProvider.nilai)}
                       </GalatField>
                     )}

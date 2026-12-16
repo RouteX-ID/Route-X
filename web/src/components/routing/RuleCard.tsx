@@ -118,7 +118,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
     const s = strategy.toLowerCase();
     if (s === 'priority') {
       return (
-        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-semibold bg-bg-surface-1 text-text-secondary border border-border">
+        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-label font-semibold bg-bg-surface-1 text-text-secondary border border-border">
           <ArrowDownNarrowWide className="w-3 h-3 text-accent-text" aria-hidden="true" />
           {/* B-1084: strategi priority memakai LABEL_STRATEGI
               (lib/rulePipeline.ts) — satu-satunya sumber label
@@ -129,7 +129,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
     }
     if (s === 'weighted') {
       return (
-        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-semibold bg-bg-surface-1 text-text-secondary border border-border">
+        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-label font-semibold bg-bg-surface-1 text-text-secondary border border-border">
           <Scale className="w-3 h-3 text-accent-text" aria-hidden="true" />
           <span>{t(LABEL_STRATEGI.weighted.label)}</span>
         </span>
@@ -137,7 +137,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
     }
     if (s.includes('latency')) {
       return (
-        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-semibold bg-bg-surface-1 text-text-secondary border border-border">
+        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-label font-semibold bg-bg-surface-1 text-text-secondary border border-border">
           <Zap className="w-3 h-3 text-accent-text" aria-hidden="true" />
           <span>{t(LABEL_STRATEGI.lowest_latency.label)}</span>
         </span>
@@ -145,7 +145,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
     }
     if (s.includes('cost')) {
       return (
-        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-semibold bg-bg-surface-1 text-text-secondary border border-border">
+        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-label font-semibold bg-bg-surface-1 text-text-secondary border border-border">
           <Coins className="w-3 h-3 text-accent-text" aria-hidden="true" />
           <span>{t(LABEL_STRATEGI.lowest_cost.label)}</span>
         </span>
@@ -153,7 +153,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
     }
     if (s === 'round_robin' || s === 'round-robin') {
       return (
-        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-semibold bg-bg-surface-1 text-text-secondary border border-border">
+        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-label font-semibold bg-bg-surface-1 text-text-secondary border border-border">
           <RefreshCw className="w-3 h-3 text-accent-text" aria-hidden="true" />
           <span>{t(LABEL_STRATEGI.round_robin.label)}</span>
         </span>
@@ -164,7 +164,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
     // Strategi di luar peta label kini tampil dengan nama
     // mentahnya, apa adanya.
     return (
-      <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-semibold bg-bg-surface-1 text-text-secondary border border-border">
+      <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-label font-semibold bg-bg-surface-1 text-text-secondary border border-border">
         <Shuffle className="w-3 h-3 text-accent-text" aria-hidden="true" />
         <span>{strategy}</span>
       </span>
@@ -191,7 +191,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
               <h3 className="text-sm font-bold text-text-primary truncate">{rule.name}</h3>
               <div className="flex items-center gap-2 mt-1">
                 <Badge variant="neutral">{ruleMode.label}</Badge>
-                <span className="text-[11px] text-text-muted font-mono">{t('perutean.prioritasNilai', { prioritas: rule.priority })}</span>
+                <span className="text-label text-text-muted font-mono">{t('perutean.prioritasNilai', { prioritas: rule.priority })}</span>
               </div>
             </div>
           </div>
@@ -216,7 +216,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
             di kartu ini diturunkan dari daftar yang refetch-nya
             gagal; tampilkan sebagai data terakhir, bukan mutlak. */}
         {(modelsBasi || providersBasi) && (
-          <p role="status" className="mt-3 text-[11px] text-amber-300 flex items-start gap-1.5">
+          <p role="status" className="mt-3 text-label text-amber-300 flex items-start gap-1.5">
             <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-px" aria-hidden="true" />
             <span>
               {t(
@@ -233,7 +233,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
         {/* 1. Mode Model Saja: Visual Passthrough Streamlined */}
         {ruleMode.mode === 'model_only' && (
           <div className="mt-3 p-3 rounded-lg bg-bg-surface-2/60 border border-border space-y-2.5">
-            <div className="flex items-center justify-between text-[11px] text-text-muted font-mono">
+            <div className="flex items-center justify-between text-label text-text-muted font-mono">
               <span className="flex items-center gap-1 text-accent-text font-semibold">
                 <Zap className="w-3 h-3" aria-hidden="true" /> {t('perutean.terusanLangsung')}
               </span>
@@ -248,7 +248,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
             </div>
             <div className="flex items-center justify-between gap-2 p-2.5 rounded bg-bg-surface-1/40 border border-border/50 text-xs">
               <div className="min-w-0 flex-1">
-                <span className="text-[11px] text-text-muted block font-sans">{t('perutean.targetModel')}</span>
+                <span className="text-label text-text-muted block font-sans">{t('perutean.targetModel')}</span>
                 <span className="font-mono font-bold text-text-primary truncate block">
                   {modelDisplayName}
                 </span>
@@ -257,7 +257,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
                 <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
               </div>
               <div className="min-w-0 flex-1 text-right">
-                <span className="text-[11px] text-text-muted block font-sans">{t('perutean.penyediaUpstream')}</span>
+                <span className="text-label text-text-muted block font-sans">{t('perutean.penyediaUpstream')}</span>
                 <span
                   className="font-medium text-accent-text truncate block"
                   title={namaPenyedia.length > 0 ? namaPenyedia.join(', ') : undefined}
@@ -287,10 +287,10 @@ export const RuleCard: React.FC<RuleCardProps> = ({
           <div className="p-3 rounded-lg bg-bg-surface-1 border border-border/70 space-y-2.5 mt-3">
             {ruleMode.alias && (
               <div className="flex items-center justify-between pb-1.5 border-b border-border/40">
-                <span className="text-[11px] text-text-muted flex items-center gap-1 font-sans">
+                <span className="text-label text-text-muted flex items-center gap-1 font-sans">
                   <Terminal className="w-3 h-3 text-text-secondary" aria-hidden="true" /> {t('perutean.endpointVirtual')}
                 </span>
-                <code className="text-[11px] font-mono font-semibold text-text-primary bg-bg-surface-2 px-1.5 py-0.5 rounded border border-border/60">
+                <code className="text-label font-mono font-semibold text-text-primary bg-bg-surface-2 px-1.5 py-0.5 rounded border border-border/60">
                   {ruleMode.alias}
                 </code>
               </div>
@@ -298,10 +298,10 @@ export const RuleCard: React.FC<RuleCardProps> = ({
 
             {/* Fallback chain tag pills */}
             <div className="space-y-1">
-              <span className="text-[11px] text-text-muted uppercase tracking-wider block font-medium">
+              <span className="text-label text-text-muted uppercase tracking-wider block font-medium">
                 {t('perutean.rantaiCadangan')}
               </span>
-              <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
+              <div className="flex items-center gap-1.5 flex-wrap text-label">
                 {(() => {
                   const modelUtama = models.find((m) => m.id === rule.match_model_id);
                   const pipeline =
@@ -309,7 +309,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
 
                   if (!pipeline) {
                     return (
-                      <span className="text-[11px] text-text-muted italic">{t('perutean.resepTidakTerbaca')}</span>
+                      <span className="text-label text-text-muted italic">{t('perutean.resepTidakTerbaca')}</span>
                     );
                   }
                   return pipeline.models.map((modelId, i) => {
@@ -317,7 +317,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
                     return (
                       <React.Fragment key={`${modelId}-${i}`}>
                         {i > 0 && <ArrowRight className="w-3 h-3 text-text-muted/60 shrink-0" aria-hidden="true" />}
-                        <span className="px-2 py-0.5 rounded border border-border/70 bg-bg-surface-2 font-mono text-[11px] text-text-primary font-medium hover:border-accent/40 transition-colors shadow-sm">
+                        <span className="px-2 py-0.5 rounded border border-border/70 bg-bg-surface-2 font-mono text-label text-text-primary font-medium hover:border-accent/40 transition-colors shadow-sm">
                           {`T${i + 1}: ${mObj?.display_name || modelId}`}
                         </span>
                       </React.Fragment>
@@ -327,7 +327,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
               </div>
             </div>
 
-            <div className="flex items-center justify-between pt-1 text-[11px] text-text-muted font-sans border-t border-border/30">
+            <div className="flex items-center justify-between pt-1 text-label text-text-muted font-sans border-t border-border/30">
               <div className="flex items-center gap-2">
                 <span className="flex items-center gap-1 text-emerald-400">
                   <Zap className="w-2.5 h-2.5" aria-hidden="true" /> {t('perutean.lewatKonteks')}
@@ -377,7 +377,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
                     return (
                       <span
                         key={rp.provider_id}
-                        className="px-2 py-0.5 rounded text-[11px] font-medium bg-bg-surface-1 text-text-secondary border border-border"
+                        className="px-2 py-0.5 rounded text-label font-medium bg-bg-surface-1 text-text-secondary border border-border"
                       >
                         {pName}
                         {rp.weight ? ` (w:${rp.weight})` : ''}
@@ -385,7 +385,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
                     );
                   })
                 ) : (
-                  <span className="text-[11px] text-text-muted italic">{t('perutean.semuaPenyediaBawaan')}</span>
+                  <span className="text-label text-text-muted italic">{t('perutean.semuaPenyediaBawaan')}</span>
                 )}
               </div>
             </div>

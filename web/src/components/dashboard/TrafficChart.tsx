@@ -109,11 +109,11 @@ const CustomDarkTooltip: React.FC<CustomDarkTooltipProps> = ({ active, payload, 
 
     return (
       <div className="bg-bg-surface-1/95 backdrop-blur-md border border-border rounded-md px-3 py-2 shadow-lg text-xs font-mono space-y-1">
-        <p className="text-[11px] text-text-muted">{formatLabelTooltip(String(label ?? ''))}</p>
+        <p className="text-label text-text-muted">{formatLabelTooltip(String(label ?? ''))}</p>
         <div className="flex items-center gap-2">
           <span className="w-1.5 h-1.5 rounded-full bg-accent-hover" aria-hidden="true" />
           <span className="text-text-primary font-semibold tabular-nums">{val}</span>
-          <span className="text-text-secondary text-[11px] capitalize">{metricName}</span>
+          <span className="text-text-secondary text-label capitalize">{metricName}</span>
         </div>
       </div>
     );
@@ -217,7 +217,7 @@ export const TrafficChart: React.FC<TrafficChartProps> = ({
         <div
           role="group"
           aria-label={t('dasbor.pilihMetrikAria')}
-          className="flex flex-col items-start gap-2 @[510px]:flex-row @[510px]:items-center max-w-full bg-bg-surface-2/50 p-0.5 rounded-md border border-border/60 text-[11px] font-mono"
+          className="flex flex-col items-start gap-2 @[510px]:flex-row @[510px]:items-center max-w-full bg-bg-surface-2/50 p-0.5 rounded-md border border-border/60 text-label font-mono"
         >
           {/* Metric switcher */}
           <div className="flex items-center gap-2">

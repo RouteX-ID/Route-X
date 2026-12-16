@@ -171,7 +171,7 @@ export const Header: React.FC<HeaderProps> = ({
               />
               <span className="text-text-secondary group-hover:text-white text-xs truncate">{t('umum.cariCepatPlaceholder')}</span>
               <kbd
-                className="ml-auto hidden lg:inline-block text-[11px] font-mono px-1.5 py-0.5 rounded-full bg-bg-surface-2 text-text-secondary border border-border group-hover:text-white transition-colors"
+                className="ml-auto hidden lg:inline-block text-label font-mono px-1.5 py-0.5 rounded-full bg-bg-surface-2 text-text-secondary border border-border group-hover:text-white transition-colors"
                 aria-hidden="true"
               >
                 ⌘K

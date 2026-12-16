@@ -253,7 +253,7 @@ describe('penjaga sumber Batch B', () => {
 
   it('P-10: satu gaya label formulir', () => {
     expect(baca('components/settings/DomainTab.tsx')).toContain(
-      'text-[11px] font-medium uppercase tracking-wider text-text-muted'
+      'text-label font-medium uppercase tracking-wider text-text-muted'
     );
     expect(baca('components/common/Select.tsx')).toContain('tracking-wider text-text-muted');
     expect(baca('components/settings/CreateSettingModal.tsx')).toContain(

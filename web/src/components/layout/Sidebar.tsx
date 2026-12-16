@@ -277,7 +277,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           {navGroups.map((group, gIdx) => (
             <div key={gIdx} className="space-y-0.5">
               {!efektifCiut && (
-                <div className="px-2.5 pb-1 text-[11px] font-medium tracking-wider text-text-muted uppercase">
+                <div className="px-2.5 pb-1 text-label font-medium tracking-wider text-text-muted uppercase">
                   {group.title}
                 </div>
               )}
@@ -314,7 +314,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       <div className="flex-1 flex items-center justify-between min-w-0">
                         <span className="truncate">{item.name}</span>
                         {item.badge && (
-                          <span className="text-[11px] font-mono px-1.5 py-0.5 rounded-full bg-accent/15 text-accent-text border border-accent/30">
+                          <span className="text-label font-mono px-1.5 py-0.5 rounded-full bg-accent/15 text-accent-text border border-accent/30">
                             {item.badge}
                           </span>
                         )}
@@ -347,7 +347,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               {/* User details */}
               <div className="flex items-center gap-2 min-w-0">
                 <div
-                  className="w-6 h-6 rounded-full bg-bg-surface-2 text-text-primary flex items-center justify-center font-semibold text-[11px] shrink-0 border border-border"
+                  className="w-6 h-6 rounded-full bg-bg-surface-2 text-text-primary flex items-center justify-center font-semibold text-label shrink-0 border border-border"
                   aria-hidden="true"
                 >
                   {user.display_name.charAt(0).toUpperCase()}
@@ -356,7 +356,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   <span className="text-xs font-medium text-text-primary truncate">
                     {user.display_name}
                   </span>
-                  <span className="text-[11px] text-text-muted truncate font-mono">
+                  <span className="text-label text-text-muted truncate font-mono">
                     {labelPeran(principal?.roles[0])}
                   </span>
                 </div>
@@ -369,7 +369,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     Penolakan 403 untuk non-admin (B-102) tampil netral
                     "Akses Ditolak", bukan "Tidak Tersedia" (B-1540). */}
                 <div
-                  className={`flex items-center gap-1 text-[11px] font-mono mr-1 ${
+                  className={`flex items-center gap-1 text-label font-mono mr-1 ${
                     statusGateway === 'online'
                       ? 'text-emerald-400'
                       : statusGateway === 'offline'

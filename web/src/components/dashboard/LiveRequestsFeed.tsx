@@ -41,7 +41,7 @@ export const LiveRequestsFeed: React.FC<LiveRequestsFeedProps> = ({
               {t('dasbor.judulUmpan')}
             </h3>
           </div>
-          <span className="text-[11px] font-mono text-text-muted">
+          <span className="text-label font-mono text-text-muted">
             {t('dasbor.segarkanOtomatis')}
           </span>
         </div>
@@ -119,7 +119,7 @@ export const LiveRequestsFeed: React.FC<LiveRequestsFeedProps> = ({
                       meta durasi/token/waktu di kolom 2 baris 2 —
                       meta sejajar awal nama model oleh struktur
                       grid, tanpa offset piksel hard-coded. */}
-                  <span className={`font-mono font-medium text-[11px] tabular-nums shrink-0 px-1.5 py-0.5 rounded border ${statusBadgeClass}`}>
+                  <span className={`font-mono font-medium text-label tabular-nums shrink-0 px-1.5 py-0.5 rounded border ${statusBadgeClass}`}>
                     {req.status_code}
                   </span>
                   <span className="flex items-center gap-2 min-w-0">
@@ -147,7 +147,7 @@ export const LiveRequestsFeed: React.FC<LiveRequestsFeedProps> = ({
                     </span>
                     {req.is_stream && (
                       <span className="inline-flex shrink-0">
-                        <span className="text-[11px] font-mono px-1.5 py-0.5 rounded text-accent-text bg-bg-surface-3 border border-border/50 shrink-0">
+                        <span className="text-label font-mono px-1.5 py-0.5 rounded text-accent-text bg-bg-surface-3 border border-border/50 shrink-0">
                           SSE
                         </span>
                       </span>
@@ -162,7 +162,7 @@ export const LiveRequestsFeed: React.FC<LiveRequestsFeedProps> = ({
                       panel hanya ±232px dan meta nowrap meluber
                       +25px keluar tombol; segmen membungkus ke
                       baris berikutnya, bukan menembus batas. */}
-                  <span className="col-start-2 flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0 font-mono text-[11px] text-text-secondary">
+                  <span className="col-start-2 flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0 font-mono text-label text-text-secondary">
                     <span className="tabular-nums whitespace-nowrap">{req.duration_ms}ms</span>
                     <span className="text-text-muted select-none" aria-hidden="true">·</span>
                     {/* W2-12: format sama dengan tabel Requests
@@ -179,7 +179,7 @@ export const LiveRequestsFeed: React.FC<LiveRequestsFeedProps> = ({
                       {req.total_tokens != null ? t('dasbor.tokenSingkat', { jumlah: formatAngka(req.total_tokens) }) : '—'}
                       {req.usage_source === 'lantai' && (
                         <span
-                          className="ml-1.5 font-mono text-[11px] text-text-muted"
+                          className="ml-1.5 font-mono text-label text-text-muted"
                           title={t('dasbor.lantaiTitle')}
                         >
                           {t('dasbor.lantai')}
@@ -187,7 +187,7 @@ export const LiveRequestsFeed: React.FC<LiveRequestsFeedProps> = ({
                       )}
                     </span>
                     <span className="text-text-muted select-none" aria-hidden="true">·</span>
-                    <span className="text-text-muted text-[11px] whitespace-nowrap">
+                    <span className="text-text-muted text-label whitespace-nowrap">
                       {formatTimeAgo(req.created_at)}
                     </span>
                   </span>

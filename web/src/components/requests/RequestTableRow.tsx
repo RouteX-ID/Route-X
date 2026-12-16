@@ -74,8 +74,8 @@ export const RequestTableRow: React.FC<RequestTableRowProps> = ({
             {request.request_id}
           </span>
         </div>
-        <div className="text-[11px] text-text-muted font-mono mt-1 flex items-center gap-1.5">
-          <span className="px-1.5 py-0.5 rounded bg-bg-surface-3/60 text-text-secondary border border-border/50 text-[11px]">
+        <div className="text-label text-text-muted font-mono mt-1 flex items-center gap-1.5">
+          <span className="px-1.5 py-0.5 rounded bg-bg-surface-3/60 text-text-secondary border border-border/50 text-label">
             {request.is_stream ? 'Stream (SSE)' : 'Unary HTTP'}
           </span>
         </div>
@@ -89,7 +89,7 @@ export const RequestTableRow: React.FC<RequestTableRowProps> = ({
         {/* B-1063: title nilai penuh pada nama provider terpotong
             (pola B-890/B-963); nilai PENUH juga tampil di inspektor. */}
         <div
-          className="text-[11px] text-text-muted font-mono mt-0.5 truncate max-w-[160px]"
+          className="text-label text-text-muted font-mono mt-0.5 truncate max-w-[160px]"
           title={request.provider_name || request.provider_id || undefined}
         >
           {request.provider_name || request.provider_id || '-'}
@@ -105,14 +105,14 @@ export const RequestTableRow: React.FC<RequestTableRowProps> = ({
               null (tidak tercatat) tampil polos tanpa penanda. */}
           {request.usage_source === 'lantai' && (
             <span
-              className="ml-1.5 font-mono text-[11px] text-text-muted"
+              className="ml-1.5 font-mono text-label text-text-muted"
               title={t('permintaan.tokenLantaiJudul')}
             >
               {t('permintaan.lantai')}
             </span>
           )}
         </div>
-        <div className="text-[11px] text-text-primary font-mono mt-0.5">
+        <div className="text-label text-text-primary font-mono mt-0.5">
           {request.unpriced ? (
             <span className="text-amber-400" title={t('permintaan.belumAdaHargaJudul')}>
               {labelStatusBiaya('UNPRICED')}
@@ -129,21 +129,21 @@ export const RequestTableRow: React.FC<RequestTableRowProps> = ({
           <span className="font-mono text-text-primary font-semibold">{formatDurasiMs(request.duration_ms)}</span>
           {/* Latency Pill (<100ms hijau, <300ms biru, >500ms kuning) */}
           <span
-            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-chip text-[11px] font-mono font-bold border ${latencyStyle.bg} ${latencyStyle.text} ${latencyStyle.border}`}
+            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-chip text-label font-mono font-bold border ${latencyStyle.bg} ${latencyStyle.text} ${latencyStyle.border}`}
             title={t('permintaan.latensiJudul', { durasi: formatDurasiMs(request.duration_ms), label: latencyStyle.label })}
           >
             <span className={`w-1.5 h-1.5 rounded-full ${latencyStyle.dot}`} aria-hidden="true" />
             <span>{latencyStyle.label}</span>
           </span>
         </div>
-        <div className="text-[11px] text-text-muted font-mono mt-0.5">
+        <div className="text-label text-text-muted font-mono mt-0.5">
           {request.ttft_ms != null ? `TTFT: ${formatDurasiMs(request.ttft_ms)}` : '-'}
         </div>
       </td>
 
       {/* Kolom 5: Waktu & Klien */}
       <td className={kelasSelIsi}>
-        <div className="text-text-primary font-mono text-[11px]">
+        <div className="text-text-primary font-mono text-label">
           {/* P-01: formatter terpusat id-ID 24 jam (dulu toLocaleTimeString
               locale bawaan — tampil "4:07:24 PM" pada peramban en-US). */}
           {/* S-01: baris bukan-hari-ini memakai formatTanggalWaktu —
@@ -152,7 +152,7 @@ export const RequestTableRow: React.FC<RequestTableRowProps> = ({
           {hariIni ? formatWaktu(request.created_at) : formatTanggalWaktu(request.created_at)}
         </div>
         {/* B-963: nilai penuh pada title elemen terpotong (pola B-890). */}
-        <div className="text-[11px] text-text-muted font-mono mt-0.5 truncate max-w-[120px]" title={request.client_ip || undefined}>
+        <div className="text-label text-text-muted font-mono mt-0.5 truncate max-w-[120px]" title={request.client_ip || undefined}>
           {request.client_ip || '-'}
         </div>
       </td>

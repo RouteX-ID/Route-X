@@ -532,7 +532,7 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
 <BannerSumberGagal sumberBasi={sumberBasi} sumberKosong={sumberKosong} sumberGagal={sumberGagal} />
                 {/* Mode Selector */}
         <div>
-          <span className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">
+          <span className="block text-label font-medium uppercase tracking-wider text-text-muted mb-1.5">
             {t('perutean.pilihMode')}
           </span>
           <div className="grid grid-cols-2 gap-2 p-1 bg-bg-surface-2/40 border border-border rounded-xl">
@@ -551,7 +551,7 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
                   editMode === 'model_only' ? 'text-sky-400' : 'text-text-muted'
                 }`}
               />
-              <span className="text-[11px] sm:text-xs">{t('perutean.modeModelSaja')}</span>
+              <span className="text-label sm:text-xs">{t('perutean.modeModelSaja')}</span>
             </button>
             <button
               type="button"
@@ -568,7 +568,7 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
                   editMode === 'combo_routing' ? 'text-accent-text' : 'text-text-muted'
                 }`}
               />
-              <span className="text-[11px] sm:text-xs">{t('perutean.modeCombo')}</span>
+              <span className="text-label sm:text-xs">{t('perutean.modeCombo')}</span>
             </button>
           </div>
         </div>
@@ -576,7 +576,7 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
         <form id="edit-routing-rule-form" noValidate onSubmit={handleEditSave} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label htmlFor="edit-rule-nama" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1">
+              <label htmlFor="edit-rule-nama" className="block text-label font-medium uppercase tracking-wider text-text-muted mb-1">
                 {t('perutean.namaAturan')}
               </label>
               <input
@@ -589,7 +589,7 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
               />
             </div>
             <div>
-              <label htmlFor="edit-rule-deskripsi" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1">
+              <label htmlFor="edit-rule-deskripsi" className="block text-label font-medium uppercase tracking-wider text-text-muted mb-1">
                 {t('perutean.deskripsiOpsional')}
               </label>
               <input
@@ -667,7 +667,7 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
                 ]}
               />
               {!providerDiubah && (rule?.providers?.length ?? 0) > 1 && (
-                <p className="text-[11px] text-text-muted leading-relaxed">
+                <p className="text-label text-text-muted leading-relaxed">
                   {t('perutean.terikatBanyakPenyedia', { jumlah: rule?.providers?.length ?? 0 })}
                 </p>
               )}
@@ -722,7 +722,7 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
                     field percobaan yang satu diam-diam dibuang. */}
                 {editMode !== 'combo_routing' && (
                 <div>
-                  <label htmlFor="edit-rule-max-attempts" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1">
+                  <label htmlFor="edit-rule-max-attempts" className="block text-label font-medium uppercase tracking-wider text-text-muted mb-1">
                     {t('perutean.maksimalPercobaan')}
                   </label>
                   <InputBilangan
@@ -738,7 +738,7 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
                 </div>
                 )}
                 <div>
-                  <label htmlFor="edit-rule-backoff" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1">
+                  <label htmlFor="edit-rule-backoff" className="block text-label font-medium uppercase tracking-wider text-text-muted mb-1">
                     {t('perutean.jedaBackoffMs')}
                   </label>
                   <InputBilangan
@@ -752,7 +752,7 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
                   />
                 </div>
                 <div>
-                  <label htmlFor="edit-rule-priority" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1">
+                  <label htmlFor="edit-rule-priority" className="block text-label font-medium uppercase tracking-wider text-text-muted mb-1">
                     {t('perutean.prioritasEvaluasi')}
                   </label>
                   <InputBilangan
@@ -766,7 +766,7 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
                   />
                 </div>
                 <div>
-                  <label htmlFor="edit-rule-threshold" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1">
+                  <label htmlFor="edit-rule-threshold" className="block text-label font-medium uppercase tracking-wider text-text-muted mb-1">
                     {t('perutean.ambangPemutusSirkuit')}
                   </label>
                   <InputBilangan

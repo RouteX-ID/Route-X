@@ -728,7 +728,7 @@ export const Webhooks: React.FC = () => {
                     {!wh.enabled && <Badge variant="warn">{t('umum.statusNonaktif')}</Badge>}
                     <Badge variant="neutral">{t(LABEL_JENIS_WEBHOOK[wh.kind ?? 'generic'])}</Badge>
                   </h3>
-                  <p className="text-[11px] text-text-muted font-mono mt-1 break-all">
+                  <p className="text-label text-text-muted font-mono mt-1 break-all">
                     {(wh.kind ?? 'generic') === 'telegram'
                       ? (((wh.config ?? {}) as WebhookConfigTelegram).chat_id
                         ? t('webhook.telegramChat', { chatId: String(((wh.config ?? {}) as WebhookConfigTelegram).chat_id) })
@@ -762,19 +762,19 @@ export const Webhooks: React.FC = () => {
                     {(wh.events.includes('*') ? ['*'] : wh.events).map((ev) => (
                       <span
                         key={ev}
-                        className="px-1.5 py-0.5 rounded-md bg-bg-surface-1 border border-border/50 font-mono text-[11px] text-text-secondary"
+                        className="px-1.5 py-0.5 rounded-md bg-bg-surface-1 border border-border/50 font-mono text-label text-text-secondary"
                       >
                         {ev}
                       </span>
                     ))}
                   </span>
                 ) : (
-                  <span className="text-[11px] text-text-muted">{t('webhook.semuaPeristiwa')}</span>
+                  <span className="text-label text-text-muted">{t('webhook.semuaPeristiwa')}</span>
                 )}
               </div>
 
               <div className="mt-3 flex flex-wrap justify-between items-center gap-2">
-                <div className="text-[11px] text-text-muted flex items-center gap-2">
+                <div className="text-label text-text-muted flex items-center gap-2">
                   {wh.last_delivery_at ? (
                     <Tooltip content={t('webhook.waktuTooltip', { waktu: formatTanggalWaktu(wh.last_delivery_at) })} position="top">
                       <span className="cursor-default">
@@ -830,7 +830,7 @@ export const Webhooks: React.FC = () => {
       >
         <form id="create-webhook-form" noValidate onSubmit={handleCreate} className="space-y-4 text-xs">
           <div>
-            <span className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">{t('webhook.jenisTujuan')}</span>
+            <span className="block text-label font-medium uppercase tracking-wider text-text-muted mb-1.5">{t('webhook.jenisTujuan')}</span>
             <div
               className="grid grid-cols-2 gap-2"
               role="radiogroup"
@@ -880,7 +880,7 @@ export const Webhooks: React.FC = () => {
                       <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
                       {t(labelKunci)}
                     </span>
-                    <span className="block mt-1 text-[11px] leading-snug text-text-muted">{t(deskripsiKunci)}</span>
+                    <span className="block mt-1 text-label leading-snug text-text-muted">{t(deskripsiKunci)}</span>
                   </button>
                 );
               })}
@@ -890,7 +890,7 @@ export const Webhooks: React.FC = () => {
             )}
           </div>
           <div>
-            <label htmlFor="wh-name" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">{t('webhook.labelNama')}</label>
+            <label htmlFor="wh-name" className="block text-label font-medium uppercase tracking-wider text-text-muted mb-1.5">{t('webhook.labelNama')}</label>
             <input
               id="wh-name"
               type="text"
@@ -906,7 +906,7 @@ export const Webhooks: React.FC = () => {
               placeholder={t(CONTOH_NAMA_WEBHOOK[newWebhook.kind])}
             />
             {galatWebhook?.field === 'name' && (
-              <GalatField id="wh-name-galat" className="text-[11px] text-status-error mt-1.5">
+              <GalatField id="wh-name-galat" className="text-label text-status-error mt-1.5">
                 {t(galatWebhook.pesanKunci)}
               </GalatField>
             )}
@@ -915,13 +915,13 @@ export const Webhooks: React.FC = () => {
             <>
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label htmlFor="wh-bot-token" className="text-[11px] font-medium uppercase tracking-wider text-text-muted">{t('webhook.labelTokenBot')}{editingWebhook ? '' : ' *'}</label>
+                  <label htmlFor="wh-bot-token" className="text-label font-medium uppercase tracking-wider text-text-muted">{t('webhook.labelTokenBot')}{editingWebhook ? '' : ' *'}</label>
                   <button
                     type="button"
                     onClick={() => setShowBotToken(!showBotToken)}
                     aria-pressed={showBotToken}
                     aria-label={showBotToken ? t('webhook.sembunyikanTokenBot') : t('webhook.tampilkanTokenBot')}
-                    className="text-[11px] text-text-muted hover:text-white flex items-center gap-1 min-h-[44px] sm:min-h-[28px] px-1 -my-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
+                    className="text-label text-text-muted hover:text-white flex items-center gap-1 min-h-[44px] sm:min-h-[28px] px-1 -my-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
                   >
                     {showBotToken ? (
                       <><EyeOff className="w-3 h-3" aria-hidden="true" /><span>{t('webhook.sembunyikan')}</span></>
@@ -946,13 +946,13 @@ export const Webhooks: React.FC = () => {
                   placeholder={editingWebhook ? t('webhook.tokenPlaceholderPertahankan') : '123456789:AA…'}
                 />
                 {galatWebhook?.field === 'botToken' && (
-                  <GalatField id="wh-bot-token-galat" className="text-[11px] text-status-error mt-1.5">
+                  <GalatField id="wh-bot-token-galat" className="text-label text-status-error mt-1.5">
                     {t(galatWebhook.pesanKunci)}
                   </GalatField>
                 )}
               </div>
               <div>
-                <label htmlFor="wh-chat-id" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">{t('webhook.labelChatId')}</label>
+                <label htmlFor="wh-chat-id" className="block text-label font-medium uppercase tracking-wider text-text-muted mb-1.5">{t('webhook.labelChatId')}</label>
                 <input
                   id="wh-chat-id"
                   type="text"
@@ -969,12 +969,12 @@ export const Webhooks: React.FC = () => {
                   placeholder={t('webhook.chatIdPlaceholder')}
                 />
                 {galatWebhook?.field === 'chatId' && (
-                  <GalatField id="wh-chat-id-galat" className="text-[11px] text-status-error mt-1.5">
+                  <GalatField id="wh-chat-id-galat" className="text-label text-status-error mt-1.5">
                     {t(galatWebhook.pesanKunci)}
                   </GalatField>
                 )}
               </div>
-              <div className="p-3 sm:p-5 rounded-card border border-border bg-bg-surface-1/40 text-[11px] text-text-secondary space-y-1">
+              <div className="p-3 sm:p-5 rounded-card border border-border bg-bg-surface-1/40 text-label text-text-secondary space-y-1">
                 <p className="font-medium text-text-primary">{t('webhook.caraTokenJudul')}</p>
                 <p>{t('webhook.caraToken1')}</p>
                 <p>{t('webhook.caraToken2')}</p>
@@ -983,7 +983,7 @@ export const Webhooks: React.FC = () => {
             </>
           ) : (
             <div>
-              <label htmlFor="wh-url" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">
+              <label htmlFor="wh-url" className="block text-label font-medium uppercase tracking-wider text-text-muted mb-1.5">
                 {newWebhook.kind === 'discord' ? t('webhook.labelUrlDiscord') : newWebhook.kind === 'slack' ? t('webhook.labelUrlSlack') : t('webhook.labelUrlEndpoint')}{urlBolehKosong ? '' : ' *'}
               </label>
               <input
@@ -1001,14 +1001,14 @@ export const Webhooks: React.FC = () => {
                 placeholder={urlBolehKosong ? t('webhook.urlPlaceholderPertahankan') : newWebhook.kind === 'discord' ? 'https://discord.com/api/webhooks/…' : newWebhook.kind === 'slack' ? 'https://hooks.slack.com/services/…' : 'https://...'}
               />
               {galatWebhook?.field === 'url' && (
-                <GalatField id="wh-url-galat" className="text-[11px] text-status-error mt-1.5">
+                <GalatField id="wh-url-galat" className="text-label text-status-error mt-1.5">
                   {t(galatWebhook.pesanKunci)}
                 </GalatField>
               )}
               {newWebhook.kind === 'discord' && (
                 <div className="mt-3 space-y-3">
                   <div>
-                    <label htmlFor="wh-sender" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">{t('webhook.labelNamaPengirim')}</label>
+                    <label htmlFor="wh-sender" className="block text-label font-medium uppercase tracking-wider text-text-muted mb-1.5">{t('webhook.labelNamaPengirim')}</label>
                     <input
                       id="wh-sender"
                       type="text"
@@ -1025,17 +1025,17 @@ export const Webhooks: React.FC = () => {
                       placeholder="Route-X"
                     />
                     {galatWebhook?.field === 'senderName' && (
-                      <GalatField id="wh-sender-galat" className="text-[11px] text-status-error mt-1.5">{t(galatWebhook.pesanKunci)}</GalatField>
+                      <GalatField id="wh-sender-galat" className="text-label text-status-error mt-1.5">{t(galatWebhook.pesanKunci)}</GalatField>
                     )}
                   </div>
-                  <div className="p-3 sm:p-5 rounded-card border border-border bg-bg-surface-1/40 text-[11px] text-text-secondary">
+                  <div className="p-3 sm:p-5 rounded-card border border-border bg-bg-surface-1/40 text-label text-text-secondary">
                     <p className="font-medium text-text-primary">{t('webhook.caraUrlJudul')}</p>
                     <p className="mt-1">{t('webhook.caraUrlDiscord')}</p>
                   </div>
                 </div>
               )}
               {newWebhook.kind === 'slack' && (
-                <div className="mt-3 p-3 sm:p-5 rounded-card border border-border bg-bg-surface-1/40 text-[11px] text-text-secondary">
+                <div className="mt-3 p-3 sm:p-5 rounded-card border border-border bg-bg-surface-1/40 text-label text-text-secondary">
                   <p className="font-medium text-text-primary">{t('webhook.caraUrlJudul')}</p>
                   <p className="mt-1">{t('webhook.caraUrlSlack')}</p>
                 </div>
@@ -1045,13 +1045,13 @@ export const Webhooks: React.FC = () => {
           {newWebhook.kind === 'generic' ? (
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <label htmlFor="wh-secret" className="text-[11px] font-medium uppercase tracking-wider text-text-muted">{editingWebhook ? t('webhook.labelRahasiaUbah') : t('webhook.labelRahasia')}</label>
+              <label htmlFor="wh-secret" className="text-label font-medium uppercase tracking-wider text-text-muted">{editingWebhook ? t('webhook.labelRahasiaUbah') : t('webhook.labelRahasia')}</label>
               <button
                 type="button"
                 onClick={() => setShowSecret(!showSecret)}
                 aria-pressed={showSecret}
                 aria-label={showSecret ? t('webhook.sembunyikanRahasia') : t('webhook.tampilkanRahasia')}
-                className="text-[11px] text-text-muted hover:text-white flex items-center gap-1 min-h-[44px] sm:min-h-[28px] px-1 -my-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
+                className="text-label text-text-muted hover:text-white flex items-center gap-1 min-h-[44px] sm:min-h-[28px] px-1 -my-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
               >
                 {showSecret ? (
                   <>
@@ -1087,20 +1087,20 @@ export const Webhooks: React.FC = () => {
               placeholder={t('webhook.placeholderRahasia')}
             />
             {galatWebhook?.field === 'secret' && (
-              <GalatField id="wh-secret-galat" className="text-[11px] text-status-error mt-1.5">
+              <GalatField id="wh-secret-galat" className="text-label text-status-error mt-1.5">
                 {t(galatWebhook.pesanKunci)}
               </GalatField>
             )}
           </div>
           ) : (
-            <p className="text-[11px] text-text-muted p-3 sm:p-5 rounded-card border border-border bg-bg-surface-1/40">
+            <p className="text-label text-text-muted p-3 sm:p-5 rounded-card border border-border bg-bg-surface-1/40">
               {t('webhook.rahasiaOtomatis')}
             </p>
           )}
           <div>
             {/* Judul grup centang, bukan <label> satu kontrol (B-831):
                 span berkelas identik, preseden MR-4. */}
-            <span className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">{t('webhook.langgananPeristiwa')}</span>
+            <span className="block text-label font-medium uppercase tracking-wider text-text-muted mb-1.5">{t('webhook.langgananPeristiwa')}</span>
             <div className="space-y-2 mt-2">
               {availableEvents.map(ev => (
                 <div key={ev}>
@@ -1125,7 +1125,7 @@ export const Webhooks: React.FC = () => {
               newWebhook.events.includes('*') ||
               newWebhook.events.includes('request.completed') ||
               newWebhook.events.includes('request.failed')) && (
-              <p role="note" className="text-[11px] text-amber-300 border border-amber-500/30 bg-amber-500/10 rounded-card p-3 sm:p-5">
+              <p role="note" className="text-label text-amber-300 border border-amber-500/30 bg-amber-500/10 rounded-card p-3 sm:p-5">
                 {t('webhook.peringatanVolume')}
               </p>
             )}
@@ -1141,7 +1141,7 @@ export const Webhooks: React.FC = () => {
             >
               {t('webhook.ujiKirim')}
             </Button>
-            <span className="text-[11px] text-text-muted">{t('webhook.ujiKirimPetunjuk')}</span>
+            <span className="text-label text-text-muted">{t('webhook.ujiKirimPetunjuk')}</span>
           </div>
         </form>
       </Drawer>
@@ -1214,7 +1214,7 @@ export const Webhooks: React.FC = () => {
                           {d.event}
                         </button>
                       </div>
-                      <div className="text-[11px] text-text-muted mt-1">
+                      <div className="text-label text-text-muted mt-1">
                         {t('webhook.metaPengiriman', { waktu: formatTanggalWaktu(d.created_at), jumlah: d.attempt_count, kode: d.response_status_code || '-' })}
                       </div>
                     </div>
@@ -1259,18 +1259,18 @@ export const Webhooks: React.FC = () => {
             <>
               <div className="grid grid-cols-2 gap-4">
                 <div className="bg-bg-surface-2 p-3 rounded-nav border border-border">
-                  <span className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1">{t('webhook.labelStatus')}</span>
+                  <span className="block text-label font-medium uppercase tracking-wider text-text-muted mb-1">{t('webhook.labelStatus')}</span>
                   <Badge variant={deliveryDetails.status === 'delivered' ? 'success' : deliveryDetails.status === 'failed' || deliveryDetails.status === 'abandoned' ? 'error' : 'warn'}>{labelStatusPengiriman(deliveryDetails.status)}</Badge>
                 </div>
                 <div className="bg-bg-surface-2 p-3 rounded-nav border border-border">
-                  <span className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1">{t('webhook.labelKodeRespons')}</span>
+                  <span className="block text-label font-medium uppercase tracking-wider text-text-muted mb-1">{t('webhook.labelKodeRespons')}</span>
                   <span className="text-text-primary font-mono">{deliveryDetails.response_status_code || '-'}</span>
                 </div>
               </div>
               
               <div>
                 <h3 className="font-semibold text-text-primary mb-2">{t('webhook.payloadPermintaan')}</h3>
-                <pre className="bg-bg-surface-2 border border-border p-3 rounded-nav overflow-x-auto text-[11px] text-status-info font-mono whitespace-pre-wrap break-all">
+                <pre className="bg-bg-surface-2 border border-border p-3 rounded-nav overflow-x-auto text-label text-status-info font-mono whitespace-pre-wrap break-all">
                   {deliveryDetails.payload ? JSON.stringify(deliveryDetails.payload, null, 2) : t('webhook.tidakAdaPayload')}
                 </pre>
               </div>
@@ -1280,7 +1280,7 @@ export const Webhooks: React.FC = () => {
                 {/* B-1014: warna mengikuti keadaan hasil — emerald saat
                     pengiriman berhasil (delivered), merah saat gagal,
                     netral saat masih berjalan; bukan merah statis. */}
-                <pre className={`bg-bg-surface-2 border border-border p-3 rounded-nav overflow-x-auto text-[11px] font-mono whitespace-pre-wrap break-all ${deliveryDetails.status === 'delivered' ? 'text-emerald-300' : deliveryDetails.status === 'failed' || deliveryDetails.status === 'abandoned' ? 'text-red-300' : 'text-status-info'}`}>
+                <pre className={`bg-bg-surface-2 border border-border p-3 rounded-nav overflow-x-auto text-label font-mono whitespace-pre-wrap break-all ${deliveryDetails.status === 'delivered' ? 'text-emerald-300' : deliveryDetails.status === 'failed' || deliveryDetails.status === 'abandoned' ? 'text-red-300' : 'text-status-info'}`}>
                   {teksIsiDetailPengiriman(deliveryDetails, t)}
                 </pre>
               </div>

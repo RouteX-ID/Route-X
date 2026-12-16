@@ -38,7 +38,7 @@ describe('B-1683: tombol mata + Batal tunggal di CredentialsTab', () => {
   it('tepat satu tombol Batal pada formulir inline (duplikat header tiada)', () => {
     expect(hitung(kredensial, ">{t('penyedia.batal')}</button>")).toBe(1);
     expect(kredensial).not.toContain(
-      'className="text-[11px] text-text-muted hover:text-white">Batal</button>',
+      'className="text-label text-text-muted hover:text-white">Batal</button>',
     );
     // Batal yang dipertahankan adalah tombol kaki formulir.
     expect(kredensial).toContain(
@@ -55,7 +55,7 @@ describe('B-1684: lantai tinggi tombol strategi rotasi + sub-tab autentikasi', (
     expect(
       hitung(
         kredensial,
-        'min-h-[44px] sm:min-h-[28px] rounded-md whitespace-nowrap text-[11px] font-semibold',
+        'min-h-[44px] sm:min-h-[28px] rounded-md whitespace-nowrap text-label font-semibold',
       ),
     ).toBe(2);
   });

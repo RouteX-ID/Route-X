@@ -246,7 +246,7 @@ export const CreateAPIKeyDrawer: React.FC<CreateAPIKeyDrawerProps> = ({
       >
         {/* Nama Kunci */}
         <div className="space-y-1.5">
-          <label htmlFor="api-key-name-drawer" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted">
+          <label htmlFor="api-key-name-drawer" className="block text-label font-medium uppercase tracking-wider text-text-muted">
             {t('kunciApi.namaKunciKlien')}
           </label>
           <input
@@ -263,11 +263,11 @@ export const CreateAPIKeyDrawer: React.FC<CreateAPIKeyDrawerProps> = ({
             className="w-full px-3.5 py-2.5 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent font-sans"
           />
           {galatNama && (
-            <GalatField id="api-key-name-galat" className="text-[11px] text-red-400">
+            <GalatField id="api-key-name-galat" className="text-label text-red-400">
               {t('kunciApi.namaKunciWajib')}
             </GalatField>
           )}
-          <p className="text-[11px] text-text-muted">
+          <p className="text-label text-text-muted">
             {t('kunciApi.petunjukNamaKunci')}
           </p>
         </div>
@@ -278,7 +278,7 @@ export const CreateAPIKeyDrawer: React.FC<CreateAPIKeyDrawerProps> = ({
             CreateRuleDrawer); <label> tanpa htmlFor menyesatkan
             semantik label formulir. */}
         <div className="space-y-2">
-          <span className="text-[11px] font-medium uppercase tracking-wider text-text-muted flex items-center gap-1.5">
+          <span className="text-label font-medium uppercase tracking-wider text-text-muted flex items-center gap-1.5">
             <Clock className="w-3.5 h-3.5 shrink-0 text-accent-text" aria-hidden="true" />
             {t('kunciApi.masaBerlaku')}
           </span>
@@ -296,7 +296,7 @@ export const CreateAPIKeyDrawer: React.FC<CreateAPIKeyDrawerProps> = ({
                 type="button"
                 aria-pressed={expirationPreset === preset.id}
                 onClick={() => setExpirationPreset(preset.id as ExpirationPreset)}
-                className={`py-2 px-1 min-h-[44px] sm:min-h-[38px] text-[11px] font-medium rounded-nav transition-all cursor-pointer border text-center ${
+                className={`py-2 px-1 min-h-[44px] sm:min-h-[38px] text-label font-medium rounded-nav transition-all cursor-pointer border text-center ${
                   expirationPreset === preset.id
                     ? 'bg-accent/15 border-accent text-accent-text font-semibold shadow-sm'
                     : 'bg-bg-surface-2 border-border text-text-secondary hover:text-white hover:bg-bg-surface-3'
@@ -337,7 +337,7 @@ export const CreateAPIKeyDrawer: React.FC<CreateAPIKeyDrawerProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label htmlFor="key-rpm" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1">
+              <label htmlFor="key-rpm" className="block text-label font-medium uppercase tracking-wider text-text-muted mb-1">
                 {t('kunciApi.batasPermintaanRpm')}
               </label>
               {/* B-1846: RPM lewat InputBilangan (pola B-1843) —
@@ -352,11 +352,11 @@ export const CreateAPIKeyDrawer: React.FC<CreateAPIKeyDrawerProps> = ({
                 onValidityChange={catatValiditas('rpm')}
                 className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface border border-border rounded-nav text-text-primary font-mono"
               />
-              <span className="text-[11px] text-text-muted block mt-0.5">{t('kunciApi.tanpaBatas')}</span>
+              <span className="text-label text-text-muted block mt-0.5">{t('kunciApi.tanpaBatas')}</span>
             </div>
 
             <div>
-              <label htmlFor="key-tpm" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1">
+              <label htmlFor="key-tpm" className="block text-label font-medium uppercase tracking-wider text-text-muted mb-1">
                 {t('kunciApi.batasTokenTpm')}
               </label>
               {/* B-1846: TPM lewat InputBilangan (pola B-1843) —
@@ -369,14 +369,14 @@ export const CreateAPIKeyDrawer: React.FC<CreateAPIKeyDrawerProps> = ({
                 onValidityChange={catatValiditas('tpm')}
                 className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface border border-border rounded-nav text-text-primary font-mono"
               />
-              <span className="text-[11px] text-text-muted block mt-0.5">{t('kunciApi.tanpaBatas')}</span>
+              <span className="text-label text-text-muted block mt-0.5">{t('kunciApi.tanpaBatas')}</span>
             </div>
           </div>
         </div>
 
         {/* Anggaran Bulanan USD */}
         <div className="space-y-1.5">
-          <label htmlFor="monthly-budget-usd" className="text-[11px] font-medium uppercase tracking-wider text-text-muted flex items-center gap-1.5">
+          <label htmlFor="monthly-budget-usd" className="text-label font-medium uppercase tracking-wider text-text-muted flex items-center gap-1.5">
             <DollarSign className="w-3.5 h-3.5 shrink-0 text-accent-text" aria-hidden="true" />
             {t('kunciApi.batasAnggaranBulanan')}
           </label>
@@ -396,11 +396,11 @@ export const CreateAPIKeyDrawer: React.FC<CreateAPIKeyDrawerProps> = ({
             />
           </div>
           {galatAnggaran && (
-            <GalatField id="key-anggaran-galat" className="text-[11px] text-red-400">
+            <GalatField id="key-anggaran-galat" className="text-label text-red-400">
               {t(galatAnggaran)}
             </GalatField>
           )}
-          <p className="text-[11px] text-text-muted">
+          <p className="text-label text-text-muted">
             {t('kunciApi.petunjukAnggaran')}
           </p>
         </div>
@@ -411,7 +411,7 @@ export const CreateAPIKeyDrawer: React.FC<CreateAPIKeyDrawerProps> = ({
             <Shield className="w-3.5 h-3.5" aria-hidden="true" />
             {t('kunciApi.standarKeamanan')}
           </div>
-          <p className="text-[11px] leading-relaxed">
+          <p className="text-label leading-relaxed">
             {t('kunciApi.keamananAwal')} <code className="text-text-primary font-mono">sk_test_...</code> {t('kunciApi.keamananAkhir')}
           </p>
         </div>

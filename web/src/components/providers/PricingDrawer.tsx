@@ -247,7 +247,7 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
                 <BarisHarga label={t('penyedia.labelOutput')} nilai={efektif.output_per_1m_usd} />
                 <BarisHarga label={t('penyedia.labelInputCache')} nilai={efektif.cached_input_per_1m_usd} />
                 <BarisHarga label={t('penyedia.labelReasoning')} nilai={efektif.reasoning_per_1m_usd} />
-                <p className="text-[11px] text-text-muted mt-1.5">
+                <p className="text-label text-text-muted mt-1.5">
                   {t('penyedia.berlakuSejak', { tanggal: formatTanggal(efektif.effective_from), sumber: efektif.source || t('penyedia.sumberManual') })}
                 </p>
               </div>
@@ -267,7 +267,7 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
                 <BarisHarga label={t('penyedia.labelInput')} nilai={acuan.input_per_1m_usd} />
                 <BarisHarga label={t('penyedia.labelOutput')} nilai={acuan.output_per_1m_usd} />
                 <BarisHarga label={t('penyedia.labelInputCache')} nilai={acuan.cached_input_per_1m_usd} />
-                <p className="text-[11px] text-text-muted mt-1.5">
+                <p className="text-label text-text-muted mt-1.5">
                   {t('penyedia.sumberAcuan', { sumber: acuan.source || '—', tanggal: acuan.fetched_on || '—' })}
                 </p>
                 <div className="mt-2">
@@ -294,7 +294,7 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
                 GalatField B-812), bukan gelembung native. */}
             <form noValidate onSubmit={simpan} className="mt-2 space-y-2.5">
               <div>
-                <label htmlFor="harga-input" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1">
+                <label htmlFor="harga-input" className="block text-label font-medium uppercase tracking-wider text-text-muted mb-1">
                   {t('penyedia.labelHargaInput')}
                 </label>
                 <input
@@ -311,7 +311,7 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
                 />
               </div>
               <div>
-                <label htmlFor="harga-output" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1">
+                <label htmlFor="harga-output" className="block text-label font-medium uppercase tracking-wider text-text-muted mb-1">
                   {t('penyedia.labelHargaOutput')}
                 </label>
                 <input
@@ -328,7 +328,7 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
                 />
               </div>
               <div>
-                <label htmlFor="harga-cached" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1">
+                <label htmlFor="harga-cached" className="block text-label font-medium uppercase tracking-wider text-text-muted mb-1">
                   {t('penyedia.labelHargaCache')}
                 </label>
                 <input
@@ -354,7 +354,7 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
               <Button type="submit" variant="primary" size="sm" isLoading={menyimpan}>
                 {t('penyedia.pasangHarga')}
               </Button>
-              <p className="text-[11px] text-text-muted">
+              <p className="text-label text-text-muted">
                 {t('penyedia.hargaBaruCatatan')}
               </p>
             </form>
@@ -371,7 +371,7 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
                       {t('penyedia.riwayatHargaBaris', { input: formatUSD(p.input_per_1m_usd, 6), output: formatUSD(p.output_per_1m_usd, 6) })}
                       {p.cached_input_per_1m_usd ? t('penyedia.riwayatHargaCache', { harga: formatUSD(p.cached_input_per_1m_usd, 6) }) : ''}
                     </p>
-                    <p className="text-[11px] text-text-muted mt-0.5">
+                    <p className="text-label text-text-muted mt-0.5">
                       {t('penyedia.riwayatSumber', {
                         dari: formatTanggal(p.effective_from),
                         sampai: p.effective_to ? formatTanggal(p.effective_to) : t('penyedia.masihTerbuka'),

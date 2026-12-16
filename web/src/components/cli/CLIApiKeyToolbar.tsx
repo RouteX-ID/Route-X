@@ -54,10 +54,10 @@ export const CLIApiKeyToolbar: React.FC<CLIApiKeyToolbarProps> = ({
                 {userApiKey ? t('cli.kunciTerpasang') : t('cli.belumDiisi')}
               </Badge>
             </h3>
-            <p className="text-[11px] text-text-muted">
+            <p className="text-label text-text-muted">
               {t('cli.kunciDipakaiUji')}
             </p>
-            <p className="text-[11px] text-text-muted">
+            <p className="text-label text-text-muted">
               {t('cli.kunciHanyaSesiTab')}
             </p>
           </div>
@@ -101,7 +101,7 @@ export const CLIApiKeyToolbar: React.FC<CLIApiKeyToolbarProps> = ({
 
       {/* Pilihan Cepat Kunci Terdaftar di Database */}
       {registeredKeys.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-border text-[11px]">
+        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-border text-label">
           <span className="text-text-muted flex items-center gap-1 font-medium">
             <Key className="w-3 h-3 text-accent-text" /> {t('cli.kunciTerdaftarDiSistem')}
           </span>
@@ -167,7 +167,7 @@ export const CLIApiKeyToolbar: React.FC<CLIApiKeyToolbarProps> = ({
                     );
                   }
                 }}
-                className={`group px-2.5 py-0.5 min-h-[44px] sm:min-h-[28px] rounded text-[11px] font-mono border transition-colors flex items-center gap-1 ${
+                className={`group px-2.5 py-0.5 min-h-[44px] sm:min-h-[28px] rounded text-label font-mono border transition-colors flex items-center gap-1 ${
                   labelStatus
                     ? 'bg-bg-surface-2/50 text-text-muted border-border/60 hover:text-text-secondary'
                     : 'bg-bg-surface-2 hover:bg-bg-surface-3 text-text-secondary hover:text-white border-border'

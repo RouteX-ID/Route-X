@@ -75,7 +75,7 @@ export const CLIFilterToolbar: React.FC<CLIFilterToolbarProps> = ({
                 atas aksen efektif #005AB3 hanya berkontras 3,11:1. Berlaku
                 juga untuk lencana tab "Katalog Lengkap" di bawah. */}
             <span
-              className={`px-1.5 py-0.5 rounded-full text-[11px] ${
+              className={`px-1.5 py-0.5 rounded-full text-label ${
                 mainTab === 'installed'
                   ? 'bg-black/20 text-white font-bold'
                   : 'bg-bg-surface-3 text-text-secondary'
@@ -104,7 +104,7 @@ export const CLIFilterToolbar: React.FC<CLIFilterToolbarProps> = ({
             <Terminal className="w-3.5 h-3.5 shrink-0" />
             {t('cli.katalogLengkap')}
             <span
-              className={`px-1.5 py-0.5 rounded-full text-[11px] ${
+              className={`px-1.5 py-0.5 rounded-full text-label ${
                 mainTab === 'all'
                   ? 'bg-black/20 text-white font-bold'
                   : 'bg-bg-surface-3 text-text-secondary'
@@ -117,7 +117,7 @@ export const CLIFilterToolbar: React.FC<CLIFilterToolbarProps> = ({
       </div>
 
       {statusCounts && (
-        <p className="text-[11px] text-text-muted w-full sm:w-auto text-center sm:text-left order-first sm:order-none">
+        <p className="text-label text-text-muted w-full sm:w-auto text-center sm:text-left order-first sm:order-none">
           <span className="text-emerald-400 font-semibold">{statusCounts.terkonfigurasi}</span>{' '}
           {t('cli.terarahKeRoutex')} ·{' '}
           <span className="text-amber-300 font-semibold">{statusCounts.belumDikonfigurasi}</span>{' '}

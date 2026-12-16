@@ -148,7 +148,7 @@ export const ProviderHealthMatrix: React.FC<ProviderHealthMatrixProps> = ({
                       satuan & merek ("openai · 135 ms" menjadi
                       "Openai · 135 Ms"); kind adalah pengenal mono
                       yang tampil apa adanya. */}
-                  <p className="text-[11px] text-text-secondary font-mono truncate mt-0.5">
+                  <p className="text-label text-text-secondary font-mono truncate mt-0.5">
                     {p.kind}
                     {/* B-1841: gerbang Ronde 1 Neon PR #72 dicabut —
                         backend kini menulis LatencyMS: nil saat probe
@@ -158,7 +158,7 @@ export const ProviderHealthMatrix: React.FC<ProviderHealthMatrixProps> = ({
                     {p.last_latency_ms != null ? ` · ${p.last_latency_ms} ms` : ''}
                   </p>
                 </div>
-                <span className="hidden md:inline text-[11px] font-mono text-text-muted truncate">
+                <span className="hidden md:inline text-label font-mono text-text-muted truncate">
                   {protocolLabel} · P{p.priority} · W{p.weight} ·{' '}
                   {p.timeout_ms ? t('dasbor.timeoutDetik', { detik: formatDesimal(p.timeout_ms / 1000, p.timeout_ms % 1000 === 0 ? 0 : 1) }) : t('dasbor.timeoutBawaan')}
                 </span>

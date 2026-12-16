@@ -57,7 +57,7 @@ export const BackupTab: React.FC<BackupTabProps> = ({
               <h2 className="text-sm font-semibold text-text-primary">
                 {t('pengaturan.cadanganJudul')}
               </h2>
-              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-accent-text bg-accent/10 px-2 py-0.5 rounded-full border border-accent/20 whitespace-nowrap">
+              <span className="inline-flex items-center gap-1 text-label font-semibold text-accent-text bg-accent/10 px-2 py-0.5 rounded-full border border-accent/20 whitespace-nowrap">
                 {t('pengaturan.postgresqlBawaan')}
               </span>
             </div>
@@ -129,7 +129,7 @@ export const BackupTab: React.FC<BackupTabProps> = ({
       {/* Ringkasan Status Database */}
       <div className="mt-5 grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div className="py-1">
-          <span className="text-text-muted block text-[11px] font-medium">{t('pengaturan.basisDataLabel')}</span>
+          <span className="text-text-muted block text-label font-medium">{t('pengaturan.basisDataLabel')}</span>
           <span className="font-mono text-text-primary text-sm font-semibold truncate block">
             {keadaanStatus === 'ada'
               ? backupStatus?.database_name
@@ -141,7 +141,7 @@ export const BackupTab: React.FC<BackupTabProps> = ({
               menampilkan string pg_size_pretty bawaan server; kini
               netral redup (sejajar sub-baris tetangga) dan diformat
               id-ID dari byte mentah DTO (database_bytes). */}
-          <span className="text-[11px] text-text-muted font-mono mt-0.5 block">
+          <span className="text-label text-text-muted font-mono mt-0.5 block">
             {t('pengaturan.ukuranLabel', {
               ukuran:
                 backupStatus?.database_bytes != null
@@ -151,25 +151,25 @@ export const BackupTab: React.FC<BackupTabProps> = ({
           </span>
         </div>
         <div className="py-1">
-          <span className="text-text-muted block text-[11px] font-medium">{t('pengaturan.totalTabelSistem')}</span>
+          <span className="text-text-muted block text-label font-medium">{t('pengaturan.totalTabelSistem')}</span>
           <span className="font-mono text-text-primary text-sm font-semibold block">
             {backupStatus ? tJamak('pengaturan.tabelSatu', 'pengaturan.tabelLain', backupStatus.total_tables) : '-'}
           </span>
-          <span className="text-[11px] text-text-muted font-mono mt-0.5 block">
+          <span className="text-label text-text-muted font-mono mt-0.5 block">
             {t('pengaturan.ddlDmlTerindeks')}
           </span>
         </div>
         <div className="py-1">
-          <span className="text-text-muted block text-[11px] font-medium">{t('pengaturan.entitasTerkonfigurasi')}</span>
+          <span className="text-text-muted block text-label font-medium">{t('pengaturan.entitasTerkonfigurasi')}</span>
           <span className="font-mono text-text-primary text-xs font-semibold block mt-0.5">
             {backupStatus ? t('pengaturan.entitasJumlah', { model: tJamak('pengaturan.modelJumlahSatu', 'pengaturan.modelJumlahLain', backupStatus.models_count), penyedia: tJamak('pengaturan.penyediaJumlahSatu', 'pengaturan.penyediaJumlahLain', backupStatus.providers_count) }) : '-'}
           </span>
-          <span className="text-[11px] text-text-muted font-mono mt-0.5 block">
+          <span className="text-label text-text-muted font-mono mt-0.5 block">
             {backupStatus ? t('pengaturan.entitasJumlah', { model: tJamak('pengaturan.aturanJumlahSatu', 'pengaturan.aturanJumlahLain', backupStatus.routing_rules_count), penyedia: tJamak('pengaturan.kunciJumlahSatu', 'pengaturan.kunciJumlahLain', backupStatus.api_keys_count) }) : '-'}
           </span>
         </div>
         <div className="py-1">
-          <span className="text-text-muted block text-[11px] font-medium">{t('pengaturan.cadanganServerTerakhir')}</span>
+          <span className="text-text-muted block text-label font-medium">{t('pengaturan.cadanganServerTerakhir')}</span>
           {/* B-412: sel ini dulu mengklaim 'Belum ada' hijau +
               'Sistem siap dicadangkan' bahkan saat status GAGAL
               dimuat — status tak-terukur kini netral, dan hijau
@@ -193,7 +193,7 @@ export const BackupTab: React.FC<BackupTabProps> = ({
           {/* B-1673: tanpa truncate — "Sistem siap dicadangkan"
               terpotong menjadi "Sistem siap dicadan..." di kolom
               desktop yang sempit; teks status kini membungkus. */}
-          <span className="text-[11px] text-text-muted font-mono mt-0.5 block">
+          <span className="text-label text-text-muted font-mono mt-0.5 block">
             {backupStatus?.last_server_backup
               ? new Date(backupStatus.last_server_backup.created_at).toLocaleString(localeAktif())
               : backupStatus
@@ -222,7 +222,7 @@ export const BackupTab: React.FC<BackupTabProps> = ({
               {/* B-939: judul grup format, BUKAN <label> — grup tombol
                   aria-pressed bukan satu kontrol labelable, jadi <span>
                   berkelas identik (pola B-831). */}
-              <span className="block text-[11px] font-medium text-text-muted mb-2">{t('pengaturan.pilihFormatBerkas')}</span>
+              <span className="block text-label font-medium text-text-muted mb-2">{t('pengaturan.pilihFormatBerkas')}</span>
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
@@ -236,9 +236,9 @@ export const BackupTab: React.FC<BackupTabProps> = ({
                 >
                   <div className="flex items-center justify-between">
                     <span className="font-mono text-xs font-bold text-accent-text">.sql.gz</span>
-                    <span className="text-[11px] bg-accent/20 text-accent-text font-semibold px-1.5 py-0.5 rounded">{t('pengaturan.rekomendasi')}</span>
+                    <span className="text-label bg-accent/20 text-accent-text font-semibold px-1.5 py-0.5 rounded">{t('pengaturan.rekomendasi')}</span>
                   </div>
-                  <span className="text-[11px] text-text-secondary block mt-1">{t('pengaturan.kompresiGzip')}</span>
+                  <span className="text-label text-text-secondary block mt-1">{t('pengaturan.kompresiGzip')}</span>
                 </button>
                 <button
                   type="button"
@@ -252,9 +252,9 @@ export const BackupTab: React.FC<BackupTabProps> = ({
                 >
                   <div className="flex items-center justify-between">
                     <span className="font-mono text-xs font-bold text-text-primary">.sql</span>
-                    <span className="text-[11px] bg-bg-surface-2 text-text-muted font-medium px-1.5 py-0.5 rounded">{t('pengaturan.polos')}</span>
+                    <span className="text-label bg-bg-surface-2 text-text-muted font-medium px-1.5 py-0.5 rounded">{t('pengaturan.polos')}</span>
                   </div>
-                  <span className="text-[11px] text-text-secondary block mt-1">{t('pengaturan.teksSqlMentah')}</span>
+                  <span className="text-label text-text-secondary block mt-1">{t('pengaturan.teksSqlMentah')}</span>
                 </button>
               </div>
             </div>
@@ -325,7 +325,7 @@ export const BackupTab: React.FC<BackupTabProps> = ({
                       <span className="font-mono font-semibold block truncate max-w-[220px]" title={selectedBackupFile.name}>
                         {selectedBackupFile.name}
                       </span>
-                      <span className="text-[11px] text-text-muted font-mono">
+                      <span className="text-label text-text-muted font-mono">
                         {formatByte(selectedBackupFile.size)}
                       </span>
                     </div>
@@ -334,7 +334,7 @@ export const BackupTab: React.FC<BackupTabProps> = ({
                   <div className="text-center">
                     <Upload className="w-6 h-6 text-text-muted mx-auto mb-1.5" />
                     <span className="text-xs text-text-primary font-medium block">{t('pengaturan.pilihBerkasCadangan')}</span>
-                    <span className="text-[11px] text-text-muted block mt-0.5">
+                    <span className="text-label text-text-muted block mt-0.5">
                       {t('pengaturan.klikPilihBerkas')}
                     </span>
                   </div>
@@ -343,7 +343,7 @@ export const BackupTab: React.FC<BackupTabProps> = ({
             </div>
 
             {/* Peringatan Bahaya */}
-            <div className="text-[11px] text-amber-300 flex items-start gap-2">
+            <div className="text-label text-amber-300 flex items-start gap-2">
               <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
               <span>
                 <strong>{t('pengaturan.perhatianLabel')}</strong>{t('pengaturan.perhatianPemulihan')}
@@ -384,7 +384,7 @@ export const BackupTab: React.FC<BackupTabProps> = ({
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="min-w-0">
                 <span className="text-xs font-semibold text-text-primary block">{t('pengaturan.resetOperasionalJudul')}</span>
-                <span className="text-[11px] text-text-muted block mt-0.5 leading-relaxed">
+                <span className="text-label text-text-muted block mt-0.5 leading-relaxed">
                   {t('pengaturan.resetOperasionalDeskripsi')}
                 </span>
               </div>
@@ -401,7 +401,7 @@ export const BackupTab: React.FC<BackupTabProps> = ({
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mt-4 pt-4 border-t border-red-500/20">
               <div className="min-w-0">
                 <span className="text-xs font-semibold text-text-primary block">{t('pengaturan.resetPabrikJudul')}</span>
-                <span className="text-[11px] text-text-muted block mt-0.5 leading-relaxed">
+                <span className="text-label text-text-muted block mt-0.5 leading-relaxed">
                   {t('pengaturan.resetPabrikDeskripsi')}
                 </span>
               </div>

@@ -100,7 +100,7 @@ export const AddModelModal: React.FC<AddModelModalProps> = ({
     >
       <form id="add-model-manual-form" noValidate onSubmit={handleAddModelManual} className="space-y-4 text-xs">
         <div>
-          <label htmlFor="add-model-id" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">{t('penyedia.idModelLabel')}</label>
+          <label htmlFor="add-model-id" className="block text-label font-medium uppercase tracking-wider text-text-muted mb-1.5">{t('penyedia.idModelLabel')}</label>
           <input
             id="add-model-id"
             type="text"
@@ -114,11 +114,11 @@ export const AddModelModal: React.FC<AddModelModalProps> = ({
             className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
           />
           {galatNamaModel && (
-            <GalatField id="add-model-id-galat" className="text-[11px] text-status-error mt-1">
+            <GalatField id="add-model-id-galat" className="text-label text-status-error mt-1">
               {t('penyedia.namaModelWajib')}
             </GalatField>
           )}
-          <p id="add-model-id-hint" className="text-[11px] text-text-muted mt-1">{t('penyedia.petunjukModel')}</p>
+          <p id="add-model-id-hint" className="text-label text-text-muted mt-1">{t('penyedia.petunjukModel')}</p>
         </div>
       </form>
     </Modal>

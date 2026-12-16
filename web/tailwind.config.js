@@ -136,6 +136,13 @@ export default {
         'radial-ambient': 'radial-gradient(ellipse 50% 30% at 50% 100%, rgba(255, 255, 255, 0.03), transparent 70%)',
         'radial-card': 'radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.02), transparent 80%)',
       },
+      // B-1904 R3: token label 11px — menggantikan utilitas arbitrer
+      // ukuran label (629 pemakaian) dengan nama token tunggal. Nilai
+      // string berarti hanya font-size, persis deklarasi utilitas
+      // arbitrer lama (tanpa line-height), jadi nol perubahan visual.
+      fontSize: {
+        label: '11px',
+      },
       fontFamily: {
         sans: ['"Noto Sans"', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
         mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'],

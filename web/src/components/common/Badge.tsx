@@ -67,7 +67,7 @@ export const Badge: React.FC<BadgeProps> = ({
   const config = VARIANT_STYLES[resolvedVariantKey] || VARIANT_STYLES.neutral;
 
   const sizes = {
-    sm: 'text-[11px] px-2 py-0.5 min-h-[20px]',
+    sm: 'text-label px-2 py-0.5 min-h-[20px]',
     md: 'text-xs px-2.5 py-0.5 min-h-[24px]',
   };
 

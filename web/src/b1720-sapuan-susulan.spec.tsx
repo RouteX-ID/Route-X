@@ -46,7 +46,7 @@ describe('B-1721: ikon label tidak menyusut; label tanpa tabrakan block/flex', (
     // TANPA flex di berkas yang sama adalah sah dan dipertahankan.
     // Label kelima (budget-batas-usd :366, ikon DollarSign) terlewat
     // sensus — diperbaiki sebagai bagian keluarga B-1721 yang sama.
-    const tabrakan = 'block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5 flex';
+    const tabrakan = 'block text-label font-medium uppercase tracking-wider text-text-muted mb-1.5 flex';
     expect(rl).not.toContain(tabrakan);
     expect(b).not.toContain(tabrakan);
   });
@@ -55,12 +55,12 @@ describe('B-1721: ikon label tidak menyusut; label tanpa tabrakan block/flex', (
     expect(k).toContain('Clock className="w-3.5 h-3.5 shrink-0');
     expect(k).toContain('DollarSign className="w-3.5 h-3.5 shrink-0');
     expect(k).not.toContain(
-      'block text-[11px] font-medium uppercase tracking-wider text-text-muted flex',
+      'block text-label font-medium uppercase tracking-wider text-text-muted flex',
     );
     const c = baca('components/providers/CredentialsTab.tsx');
     expect(c).toContain('Globe className="w-3 h-3 shrink-0');
     expect(c).not.toContain(
-      'block text-[11px] font-medium text-text-secondary mb-1 flex',
+      'block text-label font-medium text-text-secondary mb-1 flex',
     );
   });
 });
@@ -235,7 +235,7 @@ describe('B-1720: tab-bar Anggaran satu baris di 390px', () => {
   const src = baca('pages/Budgets.tsx');
   it('wadah tanpa wrap + dapat digulir di lebar sangat sempit; kedua tab 11px ponsel + px-2 + nowrap + ikon shrink-0', () => {
     expect(src).toContain('flex flex-nowrap overflow-x-auto border-b border-border/80 gap-2'); // B-1901
-    expect(hitung(src, 'text-[11px] sm:text-xs')).toBe(2);
+    expect(hitung(src, 'text-label sm:text-xs')).toBe(2);
     expect(hitung(src, 'px-2 sm:px-4')).toBe(2);
     expect(hitung(src, 'whitespace-nowrap')).toBe(2);
     expect(src).toContain('w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 text-accent-text');

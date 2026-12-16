@@ -26,7 +26,7 @@ export interface GalatFieldProps {
 export const GalatField: React.FC<GalatFieldProps> = ({
   id,
   children,
-  className = 'text-[11px] text-status-error',
+  className = 'text-label text-status-error',
 }) => (
   <p id={id} role="alert" className={className}>
     {children}

@@ -147,8 +147,8 @@ describe('B-1650 + B-1663 — permukaan samar & label 11px', () => {
 
   it('lencana domain 11px juga di ponsel', () => {
     const domain = baca('components/settings/DomainTab.tsx');
-    expect(domain).not.toContain('text-[10px] sm:text-[11px]');
-    expect(domain).toContain('text-[11px] font-semibold text-emerald-400');
+    expect(domain).not.toContain('text-[10px] sm:text-label');
+    expect(domain).toContain('text-label font-semibold text-emerald-400');
   });
 
   it('seluruh sub-label & label laci Log Audit 11px', () => {

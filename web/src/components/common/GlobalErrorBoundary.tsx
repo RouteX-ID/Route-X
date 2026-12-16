@@ -163,7 +163,7 @@ export class GlobalErrorBoundary extends Component<GlobalErrorBoundaryProps, Glo
                 "Salin Detail" untuk laporan), bukan permukaan publik
                 pra-login seperti pada PageErrorBoundary A12. */}
             <div className="w-full bg-bg-base border border-border rounded-xl p-4 mb-6 text-left">
-              <div className="flex items-center justify-between text-[11px] text-text-muted font-mono mb-1.5">
+              <div className="flex items-center justify-between text-label text-text-muted font-mono mb-1.5">
                 <span>{t('umum.pesanKesalahan')}</span>
                 <button
                   type="button"
@@ -196,7 +196,7 @@ export class GlobalErrorBoundary extends Component<GlobalErrorBoundaryProps, Glo
                 <button
                   type="button"
                   onClick={() => this.setState((prev) => ({ showDetails: !prev.showDetails }))}
-                  className="inline-flex items-center gap-1 text-[11px] text-text-muted hover:text-white transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1 text-label text-text-muted hover:text-white transition-colors cursor-pointer"
                   aria-expanded={this.state.showDetails}
                 >
                   {this.state.showDetails ? (
@@ -213,7 +213,7 @@ export class GlobalErrorBoundary extends Component<GlobalErrorBoundaryProps, Glo
                 </button>
 
                 {this.state.showDetails && (
-                  <pre className="mt-2 text-[11px] text-text-muted font-mono max-h-48 overflow-y-auto overflow-x-auto p-2.5 bg-black/40 rounded-lg whitespace-pre-wrap">
+                  <pre className="mt-2 text-label text-text-muted font-mono max-h-48 overflow-y-auto overflow-x-auto p-2.5 bg-black/40 rounded-lg whitespace-pre-wrap">
                     {this.state.error?.stack || t('umum.stackTidakTersediaTitik')}
                   </pre>
                 )}

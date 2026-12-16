@@ -487,7 +487,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
           aria-controls="panel-budgets"
           aria-selected={activeTab === 'budgets'}
           onClick={() => setActiveTab('budgets')}
-          className={`px-2 sm:px-4 py-2.5 min-h-[44px] text-[11px] sm:text-xs font-semibold rounded-t-lg transition-colors flex items-center gap-1 sm:gap-2 whitespace-nowrap cursor-pointer ${
+          className={`px-2 sm:px-4 py-2.5 min-h-[44px] text-label sm:text-xs font-semibold rounded-t-lg transition-colors flex items-center gap-1 sm:gap-2 whitespace-nowrap cursor-pointer ${
             activeTab === 'budgets'
               ? 'border-b-2 border-accent text-text-primary bg-bg-surface-2'
               : 'text-text-muted hover:text-white hover:bg-bg-surface-2/40'
@@ -503,7 +503,7 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
           aria-controls="panel-limits"
           aria-selected={activeTab === 'limits'}
           onClick={() => setActiveTab('limits')}
-          className={`px-2 sm:px-4 py-2.5 min-h-[44px] text-[11px] sm:text-xs font-semibold rounded-t-lg transition-colors flex items-center gap-1 sm:gap-2 whitespace-nowrap cursor-pointer ${
+          className={`px-2 sm:px-4 py-2.5 min-h-[44px] text-label sm:text-xs font-semibold rounded-t-lg transition-colors flex items-center gap-1 sm:gap-2 whitespace-nowrap cursor-pointer ${
             activeTab === 'limits'
               ? 'border-b-2 border-accent text-text-primary bg-bg-surface-2'
               : 'text-text-muted hover:text-white hover:bg-bg-surface-2/40'

@@ -68,7 +68,7 @@ export const Tooltip: React.FC<TooltipProps> = ({
         <div
           role="tooltip"
           className={cn(
-            'absolute z-50 px-2.5 py-1 text-[11px] font-medium text-text-primary bg-bg-surface-1 border border-border rounded-inner shadow-surface-elevated whitespace-nowrap pointer-events-none animate-zoom-in flex items-center gap-1.5 select-none',
+            'absolute z-50 px-2.5 py-1 text-label font-medium text-text-primary bg-bg-surface-1 border border-border rounded-inner shadow-surface-elevated whitespace-nowrap pointer-events-none animate-zoom-in flex items-center gap-1.5 select-none',
             positionClasses[position],
             hideOnMobile && 'max-sm:hidden'
           )}

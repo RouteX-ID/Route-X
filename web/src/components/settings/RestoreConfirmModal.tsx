@@ -77,7 +77,7 @@ export const RestoreConfirmModal: React.FC<RestoreConfirmModalProps> = ({
           </div>
         </div>
 
-        <p className="text-text-muted text-[11px]">
+        <p className="text-text-muted text-label">
           {t('pengaturan.setelahPemulihan')}
         </p>
       </div>

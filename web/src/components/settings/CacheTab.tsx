@@ -306,7 +306,7 @@ export const CacheTab: React.FC<CacheTabProps> = ({ onKotorChange }) => {
                 {!terukur ? (memuat ? t('pengaturan.lencanaMemuat') : t('pengaturan.lencanaBelumTerukur')) : cache?.enabled ? t('pengaturan.lencanaAktif') : t('pengaturan.lencanaNonaktif')}
               </Badge>
             </div>
-            <p className="text-[11px] text-text-muted mt-0.5">
+            <p className="text-label text-text-muted mt-0.5">
               {t('pengaturan.cacheDeskripsi')}
             </p>
           </div>
@@ -386,8 +386,8 @@ export const CacheTab: React.FC<CacheTabProps> = ({ onKotorChange }) => {
       <div className="divide-y divide-border/60 mt-4">
         <div className="py-3 flex items-center justify-between gap-4">
           <div>
-            <span className="text-[11px] text-text-muted block">{t('pengaturan.rasioKenaCache')}</span>
-            <span className="text-[11px] text-text-secondary block mt-0.5 font-mono">
+            <span className="text-label text-text-muted block">{t('pengaturan.rasioKenaCache')}</span>
+            <span className="text-label text-text-secondary block mt-0.5 font-mono">
               {terukur ? tJamak('pengaturan.kenaTotalSatu', 'pengaturan.kenaTotalLain', cache?.hits || 0, { total: totalReq }) : t('pengaturan.belumTerukur')}
             </span>
           </div>
@@ -400,8 +400,8 @@ export const CacheTab: React.FC<CacheTabProps> = ({ onKotorChange }) => {
 
         <div className="py-3 flex items-center justify-between gap-4">
           <div>
-            <span className="text-[11px] text-text-muted block">{t('pengaturan.kenaCacheHemat')}</span>
-            <span className="text-[11px] text-emerald-400/80 block mt-0.5">
+            <span className="text-label text-text-muted block">{t('pengaturan.kenaCacheHemat')}</span>
+            <span className="text-label text-emerald-400/80 block mt-0.5">
               {t('pengaturan.dilayaniLokal')}
             </span>
           </div>
@@ -412,8 +412,8 @@ export const CacheTab: React.FC<CacheTabProps> = ({ onKotorChange }) => {
 
         <div className="py-3 flex items-center justify-between gap-4">
           <div>
-            <span className="text-[11px] text-text-muted block">{t('pengaturan.totalEntriRedis')}</span>
-            <span className="text-[11px] text-text-secondary block mt-0.5">
+            <span className="text-label text-text-muted block">{t('pengaturan.totalEntriRedis')}</span>
+            <span className="text-label text-text-secondary block mt-0.5">
               {t('pengaturan.promptAktifTersimpan')}
             </span>
           </div>
@@ -427,7 +427,7 @@ export const CacheTab: React.FC<CacheTabProps> = ({ onKotorChange }) => {
             lebar penuh panel — sebelumnya terjepit 84px di 390px. */}
         <div className="py-3 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2 sm:gap-4">
           <div className="flex-1">
-            <span className="text-[11px] font-medium uppercase tracking-wider text-text-muted block">{t('pengaturan.durasiSimpanTtl')}</span>
+            <span className="text-label font-medium uppercase tracking-wider text-text-muted block">{t('pengaturan.durasiSimpanTtl')}</span>
             {/* Neon ronde 1 PR #75 (temuan 2 + UI 1–2): baris kontrol
                 items-start + "menit" setinggi input, agar "menit" dan
                 tombol Simpan TTL tidak bergeser ke bawah saat galat
@@ -478,11 +478,11 @@ export const CacheTab: React.FC<CacheTabProps> = ({ onKotorChange }) => {
             </div>
           </div>
           {ttlGalat ? (
-            <GalatField id="cache-ttl-galat" className="text-[11px] text-red-400 mt-1 block">
+            <GalatField id="cache-ttl-galat" className="text-label text-red-400 mt-1 block">
               {t(ttlGalat)}
             </GalatField>
           ) : (
-            <span className="text-[11px] text-text-muted mt-1 block">
+            <span className="text-label text-text-muted mt-1 block">
               {(() => {
                 // B-1782: petunjuk dihitung dari menit sah terakhir;
                 // selama kolom tak sah, tampilkan rentang sah saja —

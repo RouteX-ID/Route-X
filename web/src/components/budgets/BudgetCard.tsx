@@ -101,7 +101,7 @@ export const BudgetCard: React.FC<BudgetCardProps> = ({
           </div>
           <div className="min-w-0 flex-1">
             <h3 className="text-sm font-bold text-text-primary leading-tight truncate">{budget.name}</h3>
-            <div className="flex items-center gap-1.5 text-[11px] text-text-muted font-mono mt-0.5">
+            <div className="flex items-center gap-1.5 text-label text-text-muted font-mono mt-0.5">
               {/* Polesan Q-03: cakupan adalah nilai pasif, bukan
                   tautan — warna teks sekunder, bukan aksen. */}
               <span className="text-text-secondary font-semibold truncate">{scopeDisplay.label}</span>
@@ -112,7 +112,7 @@ export const BudgetCard: React.FC<BudgetCardProps> = ({
         </div>
         <div className="flex items-center gap-1.5 mt-3">
           <span
-            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-mono font-medium bg-bg-surface-3/80 text-text-secondary border border-border/60 whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-label font-mono font-medium bg-bg-surface-3/80 text-text-secondary border border-border/60 whitespace-nowrap shrink-0"
             // Ronde 1 Neon PR #71 (5): untuk 'total' tidak ada siklus —
             // "Frekuensi siklus setel ulang: Total" bertentangan dengan
             // lencana "Tanpa Setel Ulang Otomatis".

@@ -56,11 +56,11 @@ export const EgressPoolCard: React.FC<EgressPoolCardProps> = ({
           >
             {pool.name || t('egress.tanpaNama')}
           </h3>
-          <span className="text-[11px] text-text-muted font-mono uppercase">
+          <span className="text-label text-text-muted font-mono uppercase">
             {(pool.kind || t('egress.proksiJenis'))} • {pool.region || 'Global'}
           </span>
           {pool.description ? (
-            <p className="text-[11px] text-text-secondary truncate" title={pool.description}>
+            <p className="text-label text-text-secondary truncate" title={pool.description}>
               {pool.description}
             </p>
           ) : null}
@@ -77,7 +77,7 @@ export const EgressPoolCard: React.FC<EgressPoolCardProps> = ({
           tidak lagi terdorong keluar kanvas oleh blok nama
           basis-56 (tepi kanan status 432 pada viewport 390).
           Di sm ke atas flex-1 utuh: geometri Q-06 tidak berubah. */}
-      <div className="flex items-center gap-4 text-[11px] font-mono flex-1 min-w-0 max-sm:flex-none max-sm:w-full">
+      <div className="flex items-center gap-4 text-label font-mono flex-1 min-w-0 max-sm:flex-none max-sm:w-full">
         {pool.last_health_status === 'healthy' ? (
           <span className="inline-flex items-center gap-1.5 font-medium text-emerald-400 select-none shrink-0">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />

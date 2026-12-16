@@ -42,7 +42,7 @@ export const CreateSettingModal: React.FC<CreateSettingModalProps> = ({
     >
       <form id="create-setting-form" noValidate onSubmit={onSubmit} className="space-y-4 text-xs">
         <div>
-          <label htmlFor="setting-key" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">
+          <label htmlFor="setting-key" className="block text-label font-medium uppercase tracking-wider text-text-muted mb-1.5">
             {t('pengaturan.kunciParameterLabel')}
           </label>
           <input
@@ -57,17 +57,17 @@ export const CreateSettingModal: React.FC<CreateSettingModalProps> = ({
             className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
           />
           {galatKunci && (
-            <GalatField id="setting-key-galat" className="text-[11px] text-status-error mt-1">
+            <GalatField id="setting-key-galat" className="text-label text-status-error mt-1">
               {galatKunci}
             </GalatField>
           )}
-          <span id="setting-key-hint" className="text-[11px] text-text-muted mt-1 block">
+          <span id="setting-key-hint" className="text-label text-text-muted mt-1 block">
             {t('pengaturan.petunjukKunciParameter')}
           </span>
         </div>
 
         <div>
-          <label htmlFor="setting-description" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">
+          <label htmlFor="setting-description" className="block text-label font-medium uppercase tracking-wider text-text-muted mb-1.5">
             {t('pengaturan.deskripsiSingkatLabel')}
           </label>
           <input
@@ -81,7 +81,7 @@ export const CreateSettingModal: React.FC<CreateSettingModalProps> = ({
         </div>
 
         <div>
-          <label htmlFor="setting-value" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">
+          <label htmlFor="setting-value" className="block text-label font-medium uppercase tracking-wider text-text-muted mb-1.5">
             {t('pengaturan.nilaiParameterLabel')}
           </label>
           <textarea
@@ -96,7 +96,7 @@ export const CreateSettingModal: React.FC<CreateSettingModalProps> = ({
             className="w-full px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
           />
           {galatNilai && (
-            <GalatField id="setting-value-galat" className="text-[11px] text-status-error mt-1">
+            <GalatField id="setting-value-galat" className="text-label text-status-error mt-1">
               {galatNilai}
             </GalatField>
           )}

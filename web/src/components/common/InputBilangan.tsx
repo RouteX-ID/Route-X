@@ -175,7 +175,7 @@ export const InputBilangan: React.FC<InputBilanganProps> = ({
         }
       />
       {galat && (
-        <GalatField id={`${idEfektif}-galat`} className="text-[11px] text-red-400 mt-1">
+        <GalatField id={`${idEfektif}-galat`} className="text-label text-red-400 mt-1">
           {t(galat.kunci, galat.nilai)}
         </GalatField>
       )}

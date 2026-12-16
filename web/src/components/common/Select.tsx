@@ -368,7 +368,7 @@ export const Select: React.FC<SelectProps> = ({
   return (
     <div className={cn('relative text-left', widthClass, className)} ref={containerRef} onKeyDown={handleKeyDown}>
       {label && (
-        <label htmlFor={selectId} className={cn('block font-medium uppercase tracking-wider text-text-muted mb-1', 'text-[11px]')}>
+        <label htmlFor={selectId} className={cn('block font-medium uppercase tracking-wider text-text-muted mb-1', 'text-label')}>
           {label} {required && <span className="text-status-error">*</span>}
         </label>
       )}
@@ -395,7 +395,7 @@ export const Select: React.FC<SelectProps> = ({
         className={cn(
           'w-full flex items-center justify-between gap-2 bg-bg-surface-1/90 border transition-all duration-150 text-left focus:outline-none focus:ring-2 focus:ring-accent',
           variant === 'compact'
-            ? 'px-2.5 py-1 text-[11px] rounded-nav min-h-[32px]'
+            ? 'px-2.5 py-1 text-label rounded-nav min-h-[32px]'
             : 'px-3 py-2 text-xs rounded-nav min-h-[44px] sm:min-h-[38px]',
           triggerClassName,
           error
@@ -427,9 +427,9 @@ export const Select: React.FC<SelectProps> = ({
         />
       </button>
 
-      {error && <span id={`${selectId}-error`} role="alert" className="text-[11px] text-status-error mt-1 block">{error}</span>}
+      {error && <span id={`${selectId}-error`} role="alert" className="text-label text-status-error mt-1 block">{error}</span>}
       {!error && nilaiYatim && (
-        <span id={`${selectId}-peringatan-yatim`} className="text-[11px] text-amber-300/90 mt-1 block">
+        <span id={`${selectId}-peringatan-yatim`} className="text-label text-amber-300/90 mt-1 block">
           {t('umum.nilaiYatimPeringatan')}
         </span>
       )}
@@ -510,7 +510,7 @@ export const Select: React.FC<SelectProps> = ({
                 className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-xs bg-amber-500/10 text-amber-300 border border-amber-500/25"
               >
                 <span className="truncate font-mono" title={value}>{value}</span>
-                <span className="text-[11px] shrink-0">{t('umum.nilaiYatimDesktop')}</span>
+                <span className="text-label shrink-0">{t('umum.nilaiYatimDesktop')}</span>
               </div>
             )}
             {filteredOptions.length === 0 ? (
@@ -557,7 +557,7 @@ export const Select: React.FC<SelectProps> = ({
                         {opt.description && (
                           // B-890: visual tetap truncate, tetapi teks
                           // penuh dapat dibaca lewat title.
-                          <div className="text-[11px] text-text-muted font-mono truncate mt-0.5" title={opt.description}>
+                          <div className="text-label text-text-muted font-mono truncate mt-0.5" title={opt.description}>
                             {opt.description}
                           </div>
                         )}
@@ -682,7 +682,7 @@ export const Select: React.FC<SelectProps> = ({
                     className="flex items-center justify-between gap-3 px-3 py-3 rounded-xl text-xs bg-amber-500/10 text-amber-300 border border-amber-500/25 min-h-[44px]"
                   >
                     <span className="truncate font-mono" title={value}>{value}</span>
-                    <span className="text-[11px] shrink-0">{t('umum.nilaiYatimMobile')}</span>
+                    <span className="text-label shrink-0">{t('umum.nilaiYatimMobile')}</span>
                   </div>
                 )}
                 {filteredOptions.length === 0 ? (
@@ -726,7 +726,7 @@ export const Select: React.FC<SelectProps> = ({
                               {opt.label}
                             </div>
                             {opt.description && (
-                              <div className="text-[11px] text-text-muted font-mono whitespace-normal break-words mt-0.5">
+                              <div className="text-label text-text-muted font-mono whitespace-normal break-words mt-0.5">
                                 {opt.description}
                               </div>
                             )}

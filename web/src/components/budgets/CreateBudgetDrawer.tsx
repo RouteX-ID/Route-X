@@ -192,7 +192,7 @@ export const CreateBudgetDrawer: React.FC<CreateBudgetDrawerProps> = ({
         />
         {/* Quick Presets Khusus Developer / Tim */}
         <div className="p-3 sm:p-5 rounded-xl bg-accent/5 border border-accent/20 space-y-2">
-          <span className="text-[11px] font-semibold text-accent-text flex items-center gap-1.5">
+          <span className="text-label font-semibold text-accent-text flex items-center gap-1.5">
             <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
             <span>{t('anggaran.presetJudul')}</span>
           </span>
@@ -210,7 +210,7 @@ export const CreateBudgetDrawer: React.FC<CreateBudgetDrawerProps> = ({
               className="min-h-[44px] px-2 py-2 rounded-lg bg-bg-surface-2 border border-border hover:border-emerald-500/50 hover:bg-emerald-500/10 text-center transition-all cursor-pointer group"
             >
               <span className="block text-xs font-bold text-text-primary group-hover:text-emerald-300">{t('anggaran.preset10Label')}</span>
-              <span className="block text-[11px] text-text-muted mt-0.5">{t('anggaran.devHemat')}</span>
+              <span className="block text-label text-text-muted mt-0.5">{t('anggaran.devHemat')}</span>
             </button>
             <button
               type="button"
@@ -225,7 +225,7 @@ export const CreateBudgetDrawer: React.FC<CreateBudgetDrawerProps> = ({
               className="min-h-[44px] px-2 py-2 rounded-lg bg-bg-surface-2 border border-border hover:border-sky-500/50 hover:bg-sky-500/10 text-center transition-all cursor-pointer group"
             >
               <span className="block text-xs font-bold text-text-primary group-hover:text-sky-300">{t('anggaran.preset50Label')}</span>
-              <span className="block text-[11px] text-text-muted mt-0.5">{t('anggaran.timStandar')}</span>
+              <span className="block text-label text-text-muted mt-0.5">{t('anggaran.timStandar')}</span>
             </button>
             <button
               type="button"
@@ -240,7 +240,7 @@ export const CreateBudgetDrawer: React.FC<CreateBudgetDrawerProps> = ({
               className="min-h-[44px] px-2 py-2 rounded-lg bg-bg-surface-2 border border-border hover:border-status-info/50 hover:bg-status-info/10 text-center transition-all cursor-pointer group"
             >
               <span className="block text-xs font-bold text-text-primary group-hover:text-status-info">{t('anggaran.preset100Label')}</span>
-              <span className="block text-[11px] text-text-muted mt-0.5">{t('anggaran.powerDev')}</span>
+              <span className="block text-label text-text-muted mt-0.5">{t('anggaran.powerDev')}</span>
             </button>
             <button
               type="button"
@@ -255,14 +255,14 @@ export const CreateBudgetDrawer: React.FC<CreateBudgetDrawerProps> = ({
               className="min-h-[44px] px-2 py-2 rounded-lg bg-bg-surface-2 border border-border hover:border-amber-500/50 hover:bg-amber-500/10 text-center transition-all cursor-pointer group"
             >
               <span className="block text-xs font-bold text-text-primary group-hover:text-amber-300">{t('anggaran.presetHarianLabel')}</span>
-              <span className="block text-[11px] text-text-muted mt-0.5">{t('anggaran.ujiHarian')}</span>
+              <span className="block text-label text-text-muted mt-0.5">{t('anggaran.ujiHarian')}</span>
             </button>
           </div>
         </div>
 
         {/* Input Nama Anggaran */}
         <div>
-          <label htmlFor="budget-nama" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">
+          <label htmlFor="budget-nama" className="block text-label font-medium uppercase tracking-wider text-text-muted mb-1.5">
             {t('anggaran.namaAnggaranLabel')}
           </label>
           <input
@@ -280,7 +280,7 @@ export const CreateBudgetDrawer: React.FC<CreateBudgetDrawerProps> = ({
             className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent transition-colors"
           />
           {galatNama && (
-            <GalatField id="budget-nama-galat" className="text-[11px] text-status-error mt-1">
+            <GalatField id="budget-nama-galat" className="text-label text-status-error mt-1">
               {t(galatNama)}
             </GalatField>
           )}
@@ -331,7 +331,7 @@ export const CreateBudgetDrawer: React.FC<CreateBudgetDrawerProps> = ({
               />
             ) : (
               <>
-              <label htmlFor="budget-target-kunci" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">
+              <label htmlFor="budget-target-kunci" className="block text-label font-medium uppercase tracking-wider text-text-muted mb-1.5">
                 {t('anggaran.targetKunciWajibLabel')}
               </label>
               <input
@@ -346,7 +346,7 @@ export const CreateBudgetDrawer: React.FC<CreateBudgetDrawerProps> = ({
                 className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
               />
               {galatTarget && (
-                <GalatField id="budget-target-galat" className="text-[11px] text-status-error mt-1">
+                <GalatField id="budget-target-galat" className="text-label text-status-error mt-1">
                   {t(galatTarget)}
                 </GalatField>
               )}
@@ -379,7 +379,7 @@ export const CreateBudgetDrawer: React.FC<CreateBudgetDrawerProps> = ({
               />
             ) : (
               <>
-              <label htmlFor="budget-target-model" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">
+              <label htmlFor="budget-target-model" className="block text-label font-medium uppercase tracking-wider text-text-muted mb-1.5">
                 {t('anggaran.targetModelWajibLabel')}
               </label>
               <input
@@ -394,7 +394,7 @@ export const CreateBudgetDrawer: React.FC<CreateBudgetDrawerProps> = ({
                 className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
               />
               {galatTarget && (
-                <GalatField id="budget-target-galat" className="text-[11px] text-status-error mt-1">
+                <GalatField id="budget-target-galat" className="text-label text-status-error mt-1">
                   {t(galatTarget)}
                 </GalatField>
               )}
@@ -406,7 +406,7 @@ export const CreateBudgetDrawer: React.FC<CreateBudgetDrawerProps> = ({
         {/* Batas Maksimal & Ambang Peringatan */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label htmlFor="budget-batas-usd" className="text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5 flex items-center gap-1">
+            <label htmlFor="budget-batas-usd" className="text-label font-medium uppercase tracking-wider text-text-muted mb-1.5 flex items-center gap-1">
               <DollarSign className="w-3.5 h-3.5 shrink-0 text-accent-text" aria-hidden="true" />
               <span>{t('anggaran.batasMaksimalLabel')}</span>
             </label>
@@ -429,13 +429,13 @@ export const CreateBudgetDrawer: React.FC<CreateBudgetDrawerProps> = ({
               className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
             />
             {galatBatas && (
-              <GalatField id="budget-batas-galat" className="text-[11px] text-status-error mt-1">
+              <GalatField id="budget-batas-galat" className="text-label text-status-error mt-1">
                 {t(galatBatas)}
               </GalatField>
             )}
           </div>
           <div>
-            <label htmlFor="budget-ambang" className="text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5 flex items-center gap-1">
+            <label htmlFor="budget-ambang" className="text-label font-medium uppercase tracking-wider text-text-muted mb-1.5 flex items-center gap-1">
               <ShieldAlert className="w-3.5 h-3.5 shrink-0 text-amber-400" aria-hidden="true" />
               <span>{t('anggaran.ambangPeringatanLabel')}</span>
             </label>
@@ -466,7 +466,7 @@ export const CreateBudgetDrawer: React.FC<CreateBudgetDrawerProps> = ({
               className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
             />
             {galatAmbang && (
-              <GalatField id="budget-ambang-galat" className="text-[11px] text-status-error mt-1">
+              <GalatField id="budget-ambang-galat" className="text-label text-status-error mt-1">
                 {t(galatAmbang)}
               </GalatField>
             )}

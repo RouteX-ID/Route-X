@@ -79,14 +79,14 @@ const BarisBucket: React.FC<{ bucket: KuotaBucket; sekarang: number }> = ({ buck
     // sekunder 8,78:1, redup 5,82:1, primer 14,58:1 di atas bg-drawer
     // (dikunci kontras-token.spec.ts B-1064).
     <div className="space-y-1">
-      <div className="flex items-baseline justify-between gap-2 text-[11px]">
+      <div className="flex items-baseline justify-between gap-2 text-label">
         <span className="text-text-secondary truncate flex items-center gap-1.5 min-w-0">
           <span className="truncate">{label}</span>
           {bucket.window && (
-            <span className="text-[11px] text-text-muted font-mono shrink-0">{bucket.window}</span>
+            <span className="text-label text-text-muted font-mono shrink-0">{bucket.window}</span>
           )}
           {bucket.disabled && (
-            <span className="px-1.5 py-0.5 rounded text-[11px] font-bold uppercase bg-bg-surface-2 text-text-muted border border-border shrink-0">
+            <span className="px-1.5 py-0.5 rounded text-label font-bold uppercase bg-bg-surface-2 text-text-muted border border-border shrink-0">
               {t('umum.statusNonaktif')}
             </span>
           )}
@@ -112,7 +112,7 @@ const BarisBucket: React.FC<{ bucket: KuotaBucket; sekarang: number }> = ({ buck
           />
         </div>
       )}
-      <p className="text-[11px] text-text-muted">{formatResetKuota(bucket.reset_time, sekarang)}</p>
+      <p className="text-label text-text-muted">{formatResetKuota(bucket.reset_time, sekarang)}</p>
     </div>
   );
 };
@@ -121,9 +121,9 @@ const BarisBucket: React.FC<{ bucket: KuotaBucket; sekarang: number }> = ({ buck
 const GrupKuota: React.FC<{ grup: KuotaGrup; sekarang: number }> = ({ grup, sekarang }) => (
   <div className="space-y-2">
     {grup.display_name ? (
-      <p className="text-[11px] font-semibold text-text-primary">{grup.display_name}</p>
+      <p className="text-label font-semibold text-text-primary">{grup.display_name}</p>
     ) : (
-      <p className="text-[11px] font-semibold text-text-muted">{t('penyedia.grupTanpaNama')}</p>
+      <p className="text-label font-semibold text-text-muted">{t('penyedia.grupTanpaNama')}</p>
     )}
     <div className="space-y-2.5">
       {grup.buckets.map((bucket) => (
@@ -146,7 +146,7 @@ const PesanStatusKuota: React.FC<{ status: StatusKuotaSesi; pesan?: string }> = 
       ? 'bg-amber-500/10 text-amber-400 border-amber-500/30'
       : 'bg-red-500/10 text-red-400 border-red-500/30';
   return (
-    <div className={`p-2 rounded-lg border text-[11px] leading-relaxed ${kelasKotak}`} role="alert">
+    <div className={`p-2 rounded-lg border text-label leading-relaxed ${kelasKotak}`} role="alert">
       {pesan || t('penyedia.kuotaTidakDapatDiambil')}
     </div>
   );
@@ -166,7 +166,7 @@ export const KuotaSesiPanel: React.FC<KuotaSesiPanelProps> = ({ data }) => {
   }, []);
 
   const kaki = (
-    <p className="text-[11px] text-text-muted pt-1">
+    <p className="text-label text-text-muted pt-1">
       {t('penyedia.diambilPada', { waktu: formatDiambilPada(data.diambil_pada) })}
       {data.dari_cache ? t('penyedia.dariCache') : ''}
     </p>
@@ -175,7 +175,7 @@ export const KuotaSesiPanel: React.FC<KuotaSesiPanelProps> = ({ data }) => {
   if (data.status === 'tidak_ada_data') {
     return (
       <div className="space-y-1.5">
-        <p className="text-[11px] text-text-muted leading-relaxed">
+        <p className="text-label text-text-muted leading-relaxed">
           {data.pesan || t('penyedia.upstreamBelumAdaKuota')}
         </p>
         {kaki}
@@ -198,7 +198,7 @@ export const KuotaSesiPanel: React.FC<KuotaSesiPanelProps> = ({ data }) => {
         <GrupKuota key={`${grup.display_name}-${idxGrup}`} grup={grup} sekarang={sekarang} />
       ))}
       {data.groups.length === 0 && (
-        <p className="text-[11px] text-text-muted">{t('penyedia.tidakAdaGrupKuota')}</p>
+        <p className="text-label text-text-muted">{t('penyedia.tidakAdaGrupKuota')}</p>
       )}
       {kaki}
     </div>

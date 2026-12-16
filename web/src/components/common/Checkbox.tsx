@@ -54,7 +54,7 @@ export const Checkbox: React.FC<CheckboxProps> = ({
       {(label || description) && (
         <div className="flex flex-col min-w-0">
           {label && <span className="text-xs text-text-primary font-medium">{label}</span>}
-          {description && <span className="text-[11px] text-text-muted mt-0.5 leading-relaxed">{description}</span>}
+          {description && <span className="text-label text-text-muted mt-0.5 leading-relaxed">{description}</span>}
         </div>
       )}
     </label>

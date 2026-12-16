@@ -133,7 +133,7 @@ export const APIKeyCard: React.FC<APIKeyCardProps> = ({
   const getExpirationBadge = () => {
     if (!apiKey.expires_at) {
       return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-border/40 text-text-muted border border-border">
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-label font-medium bg-border/40 text-text-muted border border-border">
           <Calendar className="w-3 h-3 text-text-muted" aria-hidden="true" />
           {t('kunciApi.tanpaKedaluwarsa')}
         </span>
@@ -150,7 +150,7 @@ export const APIKeyCard: React.FC<APIKeyCardProps> = ({
       // berkata "Kedaluwarsa" (statusKlien) — lencana waktu membawa
       // tanggalnya agar tidak tampil dua pil identik berdampingan.
       return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/20">
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-label font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/20">
           <ShieldAlert className="w-3 h-3 text-rose-400" aria-hidden="true" />
           {t('kunciApi.kedaluwarsaSejak', { tanggal: formatTanggal(expiryDate) })}
         </span>
@@ -159,7 +159,7 @@ export const APIKeyCard: React.FC<APIKeyCardProps> = ({
 
     if (diffDays <= 7) {
       return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-500/10 text-amber-400 border border-amber-500/20">
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-label font-medium bg-amber-500/10 text-amber-400 border border-amber-500/20">
           <Calendar className="w-3 h-3 text-amber-400" aria-hidden="true" />
           {tJamak('kunciApi.sisaHariSatu', 'kunciApi.sisaHariLain', diffDays)}
         </span>
@@ -167,7 +167,7 @@ export const APIKeyCard: React.FC<APIKeyCardProps> = ({
     }
 
     return (
-      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-label font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
         <Calendar className="w-3 h-3 text-emerald-400" aria-hidden="true" />
         {t('kunciApi.hinggaTanggal', { tanggal: formatTanggal(expiryDate) })}
       </span>
@@ -216,7 +216,7 @@ export const APIKeyCard: React.FC<APIKeyCardProps> = ({
         <div className="py-1 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0 flex-1">
             {labelLingkungan && (
-              <span className="px-1.5 py-0.5 rounded text-[11px] font-mono font-bold bg-accent/15 text-accent-text border border-accent/25 shrink-0">
+              <span className="px-1.5 py-0.5 rounded text-label font-mono font-bold bg-accent/15 text-accent-text border border-accent/25 shrink-0">
                 {labelLingkungan}
               </span>
             )}
@@ -343,7 +343,7 @@ export const APIKeyCard: React.FC<APIKeyCardProps> = ({
                 <ShieldAlert className="w-3.5 h-3.5 text-text-muted" aria-hidden="true" />
                 {t('kunciApi.ipDiizinkan')}
               </span>
-              <span className="font-mono text-[11px] text-text-secondary text-right">
+              <span className="font-mono text-label text-text-secondary text-right">
                 {(apiKey.ip_allowlist || []).join(', ')}
               </span>
             </div>
@@ -370,7 +370,7 @@ export const APIKeyCard: React.FC<APIKeyCardProps> = ({
         </div>
 
         {dorman && (
-          <p className="text-[11px] text-amber-300/90 flex items-center gap-1.5">
+          <p className="text-label text-amber-300/90 flex items-center gap-1.5">
             <span className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" aria-hidden="true" />
             {t('kunciApi.dormanTinjau', { catatan: dorman })}
           </p>
@@ -397,7 +397,7 @@ export const APIKeyCard: React.FC<APIKeyCardProps> = ({
                 role="progressbar"
                 aria-label={t('kunciApi.pemakaianAnggaranBelumTerukurAria', { nama: apiKey.name })}
               />
-              <p className="text-[11px] leading-relaxed text-amber-300">
+              <p className="text-label leading-relaxed text-amber-300">
                 {t('kunciApi.dataAnggaranBasi')}
               </p>
             </div>

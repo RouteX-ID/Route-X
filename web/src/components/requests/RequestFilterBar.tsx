@@ -172,7 +172,7 @@ export const RequestFilterBar: React.FC<RequestFilterBarProps> = ({
         <Filter className="w-3.5 h-3.5 text-accent-text" aria-hidden="true" />
         <span>{t('permintaan.filterLanjutan')}</span>
         {jumlahFilterLanjutan > 0 && (
-          <span className="px-1.5 py-0.5 rounded-full bg-accent/15 text-accent-text text-[11px] font-mono">
+          <span className="px-1.5 py-0.5 rounded-full bg-accent/15 text-accent-text text-label font-mono">
             {jumlahFilterLanjutan}
           </span>
         )}
@@ -186,7 +186,7 @@ export const RequestFilterBar: React.FC<RequestFilterBarProps> = ({
       <div
         className={`${lanjutanTerbuka ? 'flex' : 'hidden'} sm:flex flex-wrap items-center gap-2 pt-1 border-t border-border/40 text-xs`}
       >
-        <div className="flex items-center gap-1.5 text-text-muted font-medium text-[11px] mr-1">
+        <div className="flex items-center gap-1.5 text-text-muted font-medium text-label mr-1">
           <Filter className="w-3.5 h-3.5 text-accent-text" aria-hidden="true" />
           <span>{t('permintaan.filterLanjutanTitik')}</span>
         </div>
@@ -220,7 +220,7 @@ export const RequestFilterBar: React.FC<RequestFilterBarProps> = ({
               />
             </div>
             {providersError && (
-              <span id={idGalatProvider} role="alert" className="text-[11px] text-red-400">
+              <span id={idGalatProvider} role="alert" className="text-label text-red-400">
                 {t('permintaan.daftarPenyediaGagal')}
               </span>
             )}
@@ -266,7 +266,7 @@ export const RequestFilterBar: React.FC<RequestFilterBarProps> = ({
             type="button"
             onClick={onResetFilters}
             aria-label={t('permintaan.setelUlangAria')}
-            className="min-h-[44px] sm:min-h-[32px] px-2.5 py-1 text-[11px] text-text-muted hover:text-rose-400 hover:bg-rose-500/10 rounded-inner transition-colors ml-auto inline-flex items-center gap-1 cursor-pointer"
+            className="min-h-[44px] sm:min-h-[32px] px-2.5 py-1 text-label text-text-muted hover:text-rose-400 hover:bg-rose-500/10 rounded-inner transition-colors ml-auto inline-flex items-center gap-1 cursor-pointer"
           >
             <X className="w-3 h-3" aria-hidden="true" />
             <span>{t('permintaan.setelUlangFilter')}</span>

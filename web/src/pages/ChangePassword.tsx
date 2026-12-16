@@ -23,7 +23,7 @@ const KELAS_INPUT =
 // Q-01 susulan (wilayah pra-otentikasi): token label KPI terkunci
 // P-10, sama seperti label drawer/modal Batch Q-A.
 const KELAS_LABEL =
-  'block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5';
+  'block text-label font-medium uppercase tracking-wider text-text-muted mb-1.5';
 const KELAS_TOMBOL_MATA =
   'absolute right-1 top-1/2 -translate-y-1/2 text-text-muted hover:text-white p-2.5 min-w-[44px] min-h-[44px] flex items-center justify-center transition-colors cursor-pointer rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-accent';
 
@@ -204,7 +204,7 @@ export const ChangePassword: React.FC = () => {
                 <span className="text-xl font-bold text-text-primary tracking-tight leading-tight">
                   Route-X
                 </span>
-                <span className="text-[11px] font-mono font-medium px-2 py-0.5 rounded-full bg-accent/10 text-accent-text border border-accent/30">
+                <span className="text-label font-mono font-medium px-2 py-0.5 rounded-full bg-accent/10 text-accent-text border border-accent/30">
                   Gateway
                 </span>
               </div>
