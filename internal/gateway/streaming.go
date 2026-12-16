@@ -194,8 +194,9 @@ func (h *Handlers) chatMengalir(w http.ResponseWriter, r *http.Request, pr *pers
 		// Raw (tidak diteruskan ke klien) tetap keluaran yang dihasilkan
 		// upstream. Delta penalaran ikut dihitung — pada permukaan ini ia
 		// diteruskan ke klien dan ditagih upstream sebagai token keluaran,
-		// beda dengan permukaan Anthropic yang memang tidak mengalirkannya
-		// sama sekali (lihat catatan reasoning di anthropic.go). Potongan
+		// sama seperti permukaan Anthropic yang sejak B-324 merendernya
+		// sebagai blok thinking (lihat anthropicChatMengalir di
+		// anthropic_streaming.go). Potongan
 		// penolakan dan transkrip audio (B-213) adalah teks keluaran yang
 		// sama nyatanya, jadi ikut dihitung.
 		byteKonten += int64(len(ev.Delta) + len(ev.ReasoningDelta) + len(ev.RefusalDelta) + len(ev.AudioTranscriptDelta))
