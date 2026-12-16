@@ -449,13 +449,27 @@ func checkJSONKeys(t *testing.T, dtoName string, m map[string]any, forbiddenFiel
 }
 
 // TestClientRouteMatching memverifikasi bahwa daftar path API yang dipanggil di frontend
-// (web/src/api/client.ts) sesuai dan terdaftar di server Route-X.
+// (lapis web/src/api/*.ts, B-1904 R6: fasad client.ts + inti/request/grup)
+// sesuai dan terdaftar di server Route-X.
 func TestClientRouteMatching(t *testing.T) {
-	clientTSPath := filepath.Join("..", "..", "web", "src", "api", "client.ts")
-	content, err := os.ReadFile(clientTSPath)
-	if err != nil {
-		t.Skipf("File frontend client.ts tidak ditemukan di %s, lewati", clientTSPath)
+	// Baca seluruh berkas produksi lapis api (bukan *.spec.ts): literal
+	// endpoint kini hidup di berkas grup, bukan hanya client.ts.
+	berkas, err := filepath.Glob(filepath.Join("..", "..", "web", "src", "api", "*.ts"))
+	if err != nil || len(berkas) == 0 {
+		t.Skipf("Berkas frontend web/src/api/*.ts tidak ditemukan, lewati")
 		return
+	}
+	var content []byte
+	for _, nama := range berkas {
+		if strings.HasSuffix(nama, ".spec.ts") {
+			continue
+		}
+		b, err := os.ReadFile(nama)
+		if err != nil {
+			t.Skipf("File frontend %s tidak ditemukan, lewati", nama)
+			return
+		}
+		content = append(append(content, b...), '\n')
 	}
 
 	// Tangkap seluruh string endpoint "/api/admin/..."
@@ -497,11 +511,11 @@ func TestClientRouteMatching(t *testing.T) {
 
 	for _, bad := range forbiddenPathCalls {
 		if clientEndpoints[bad] {
-			t.Errorf("PELANGGARAN KONTRAK RUTE: Path terlarang %q masih ditemukan di client.ts; harus diselaraskan dengan rute server resmi", bad)
+			t.Errorf("PELANGGARAN KONTRAK RUTE: Path terlarang %q masih ditemukan di lapis api; harus diselaraskan dengan rute server resmi", bad)
 		}
 	}
 
-	// Verifikasi bahwa seluruh endpoint yang dipanggil client.ts terdaftar di chi Router server
+	// Verifikasi bahwa seluruh endpoint yang dipanggil lapis api terdaftar di chi Router server
 	h := admin.NewHandlers(admin.Config{})
 	serverRouter := chi.NewRouter()
 	serverRouter.Mount("/api/admin", h.Routes())
@@ -519,7 +533,7 @@ func TestClientRouteMatching(t *testing.T) {
 	for clientRoute := range clientEndpoints {
 		normClient := strings.TrimSuffix(clientRoute, "/")
 		if !registeredRoutes[normClient] {
-			t.Errorf("PELANGGARAN RUTE CLIENT: Endpoint %q yang dipanggil client.ts tidak terdaftar di server router!", clientRoute)
+			t.Errorf("PELANGGARAN RUTE CLIENT: Endpoint %q yang dipanggil lapis api tidak terdaftar di server router!", clientRoute)
 		}
 	}
 }

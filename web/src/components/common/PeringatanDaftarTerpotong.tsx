@@ -3,7 +3,7 @@ import { InfoBanner } from './InfoBanner';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 
 // PeringatanDaftarTerpotong — penanda visual daftar yang tidak terbaca
-// utuh (sisa audit3 V-FF-28). `fetchAllPages` di api/client berhenti di
+// utuh (sisa audit3 V-FF-28). `fetchAllPages` di api/request berhenti di
 // batas aman (25 halaman / 5.000 item) dan menandai hasilnya `terpotong`;
 // permukaan daftar yang memakai hasil itu wajib menampilkan penanda ini
 // agar operator tidak mengira daftar yang tampil sudah lengkap.

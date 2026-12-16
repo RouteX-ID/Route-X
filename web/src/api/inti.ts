@@ -80,7 +80,7 @@ export function getCsrfToken(): string {
 export const TIMEOUT_BAWAAN_MS = 30_000;
 export const METODE_MUTASI = ['POST', 'PUT', 'DELETE', 'PATCH'];
 
-// Diekspor untuk request dan requestInternal di client.ts.
+// Diekspor untuk request dan requestInternal di request.ts.
 export interface OpsiRequest extends RequestInit {
   /** Tenggat per request dalam milidetik; bawaan 30 detik. */
   timeoutMs?: number;
