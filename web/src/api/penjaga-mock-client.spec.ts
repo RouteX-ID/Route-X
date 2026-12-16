@@ -32,7 +32,10 @@ function semuaSpec(dir: string): string[] {
   return hasil;
 }
 
-// Ekspor runtime client.ts: `export class/function/const/let/var NAMA`.
+// Ekspor runtime client.ts: `export class/function/const/let/var NAMA`
+// plus re-ekspor bernama `export { A, B as C } from './x'` (fasad R6:
+// ApiError/setCsrfToken kini re-ekspor dari inti.ts — tanpa mengikuti
+// re-ekspor, penjaga diam-diam berhenti mewajibkannya di factory mock).
 // Interface/type tidak ikut — keduanya terhapus saat runtime sehingga
 // tidak bisa melempar sebagai binding mock yang hilang.
 function eksporRuntimeClient(): string[] {
@@ -40,6 +43,14 @@ function eksporRuntimeClient(): string[] {
   const nama = new Set<string>();
   for (const m of isi.matchAll(/^export\s+(?:class|function|const|let|var)\s+([A-Za-z_$][\w$]*)/gm)) {
     nama.add(m[1]);
+  }
+  for (const m of isi.matchAll(/^export\s*\{([^}]*)\}\s*from\s*['"][^'"]+['"]/gm)) {
+    for (const bagian of m[1].split(',')) {
+      const b = bagian.trim();
+      if (!b || b.startsWith('type ')) continue;
+      const alias = /\bas\s+([A-Za-z_$][\w$]*)$/.exec(b);
+      nama.add(alias ? alias[1] : b);
+    }
   }
   return [...nama].sort();
 }
@@ -210,8 +221,23 @@ describe('penjaga mock api/client (B-1541)', () => {
     const wajib = eksporRuntimeClient();
     expect(wajib).toContain('api');
     expect(wajib).toContain('ApiError');
+    // setCsrfToken hanya ada sebagai re-ekspor fasad dari inti.ts (R6):
+    // terbaca di sini membuktikan penjaga mengikuti re-ekspor.
+    expect(wajib).toContain('setCsrfToken');
     expect(wajib).not.toContain('OpsiRequest');
     expect(wajib).not.toContain('HasilSemuaHalaman');
+  });
+
+  it('penjaga tetap menggigit: factory tanpa ekspor re-ekspor ditandai kurang', () => {
+    const wajib = eksporRuntimeClient();
+    const temuan = sensusFactory(
+      "vi.mock('../api/client', () => ({ api: {} }));",
+      wajib,
+    );
+    expect(temuan).toHaveLength(1);
+    expect(temuan[0].lengkap).toBe(false);
+    expect(temuan[0].kurang).toContain('ApiError');
+    expect(temuan[0].kurang).toContain('setCsrfToken');
   });
 
   it('setiap factory mock api/client menyediakan semua ekspor runtime client.ts', () => {
