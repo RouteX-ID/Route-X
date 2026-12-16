@@ -100,8 +100,12 @@ export const api = {
   rateLimits: grupRateLimits,
   budgets: grupBudgets,
   breakers: grupBreakers,
+
+  // Access Control
   apiKeys: grupApiKeys,
   users: grupUsers,
+
+  // Automation
   webhooks: grupWebhooks,
 
   // System
