@@ -16,7 +16,7 @@ func pecahHeaderModelHermes(l string) (sisa string, ok bool) {
 	}
 	idx := strings.Index(teks, ":")
 	// B-402: nama kunci dinormalkan dengan normalkanKunciYAML
-	// seperti semua pencocok kunci YAML lain di berkas ini —
+	// seperti semua pencocok kunci YAML lain di paket ini —
 	// header berkutip ("model": / 'model':) adalah kunci yang
 	// sama bagi parser YAML, tetapi perbandingan mentah dulu
 	// melewatkannya, jadi blok model: BARU ditambahkan di bawah
