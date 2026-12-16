@@ -122,13 +122,13 @@ func hapusKomentarTS(src string) string {
 }
 
 // ekstrakEndpointKlien membaca operasi (METODE + path) yang benar-benar
-// dipanggil web/src/api/client.ts (B-314). Versi lama gerbang ini
+// dipanggil lapis web/src/api/*.ts (B-314, B-1904 R6). Versi lama gerbang ini
 // hanya mengumpulkan PATH: operasi yang metodenya yatim tetapi
 // path-nya disebut klien untuk metode lain lolos tanpa terlihat.
 //
 // Metode diambil dari opsi `method:` pada panggilan request() /
 // fetchBertenggat() yang memuat literal URL itu; tanpa opsi, request
-// klien ini bawaan GET (lihat request() di client.ts). Segmen yang
+// klien ini bawaan GET (lihat request() di api/request.ts). Segmen yang
 // diperiksa untuk satu panggilan dibatasi sampai panggilan berikutnya
 // agar opsi milik panggilan lain tidak terbaca sebagai miliknya.
 // Literal URL yang hanya muncul di komentar/dokumentasi tidak dihitung
@@ -202,8 +202,17 @@ func TestEkstrakEndpointKlienSadarMetodeB314(t *testing.T) {
 }
 
 func TestCheckOrphans(t *testing.T) {
-	clientTSPath := filepath.Join("..", "..", "web", "src", "api", "client.ts")
-	content, _ := os.ReadFile(clientTSPath)
+	// Seluruh berkas produksi lapis api (B-1904 R6): literal panggilan
+	// kini hidup di berkas grup, bukan hanya client.ts.
+	berkas, _ := filepath.Glob(filepath.Join("..", "..", "web", "src", "api", "*.ts"))
+	var content []byte
+	for _, nama := range berkas {
+		if strings.HasSuffix(nama, ".spec.ts") {
+			continue
+		}
+		b, _ := os.ReadFile(nama)
+		content = append(append(content, b...), '\n')
+	}
 
 	clientEndpoints := ekstrakEndpointKlien(string(content))
 
