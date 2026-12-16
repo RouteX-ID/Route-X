@@ -1,7 +1,7 @@
 // Permukaan API /v1: endpoint berdialek OpenAI yang dilihat aplikasi klien.
 //
 // Janji fase ini satu kalimat: aplikasi yang sudah memakai klien OpenAI cukup menukar base
-// URL dan API key. Itu yang menentukan setiap pilihan di file ini — bentuk body, bentuk
+// URL dan API key. Itu yang menentukan setiap pilihan di paket ini — bentuk body, bentuk
 // error, bentuk peristiwa SSE, dan penanda penutup — semuanya mengikuti apa yang klien
 // resmi mereka harapkan, bukan apa yang paling rapi bagi kami.
 //
