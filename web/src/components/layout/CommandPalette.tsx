@@ -511,7 +511,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                 });
                 return order.map((category) => (
                   <div key={category} role="group" aria-label={category}>
-                    <p className="px-3 pt-2.5 pb-1 text-[11px] font-medium uppercase tracking-wider text-text-muted">
+                    <p className="px-3 pt-2.5 pb-1 text-label font-medium uppercase tracking-wider text-text-muted">
                       {category}
                     </p>
                     {byCategory.get(category)!.map(({ item, idx }) => {
@@ -549,13 +549,13 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                             {item.title}
                           </span>
                           {item.badge && (
-                            <span className="text-[11px] px-1.5 py-0.5 bg-bg-surface-2 text-text-secondary border border-border rounded-full font-mono">
+                            <span className="text-label px-1.5 py-0.5 bg-bg-surface-2 text-text-secondary border border-border rounded-full font-mono">
                               {item.badge}
                             </span>
                           )}
                         </div>
                         {item.subtitle && (
-                          <p className="text-[11px] text-text-muted truncate mt-0.5">
+                          <p className="text-label text-text-muted truncate mt-0.5">
                             {item.subtitle}
                           </p>
                         )}
@@ -563,7 +563,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                     </div>
 
                     <div className="flex items-center gap-2 shrink-0 ml-3">
-                      <span className="text-[11px] text-text-muted uppercase font-mono px-2 py-0.5 rounded-md bg-bg-surface-2/80 border border-border/50 hidden sm:inline-block">
+                      <span className="text-label text-text-muted uppercase font-mono px-2 py-0.5 rounded-md bg-bg-surface-2/80 border border-border/50 hidden sm:inline-block">
                         {item.category}
                       </span>
                       {isSelected ? (
@@ -585,22 +585,22 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           {/* B-1673: flex-wrap + gap — blok petunjuk kiri dan label
               kanan dulu bertabrakan persis (celah 0px) di ponsel
               hingga terbaca menyatu ("JalankanPalet Perintah"). */}
-          <div className="px-4 py-3 border-t border-border flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] text-text-muted font-mono">
+          <div className="px-4 py-3 border-t border-border flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-label text-text-muted font-mono">
             <div className="flex items-center gap-3">
               <span className="flex items-center gap-1">
-                <kbd className="px-1 py-0.5 bg-bg-surface-1 border border-border/80 rounded text-[11px]" aria-hidden="true">↑</kbd>
-                <kbd className="px-1 py-0.5 bg-bg-surface-1 border border-border/80 rounded text-[11px]" aria-hidden="true">↓</kbd>
+                <kbd className="px-1 py-0.5 bg-bg-surface-1 border border-border/80 rounded text-label" aria-hidden="true">↑</kbd>
+                <kbd className="px-1 py-0.5 bg-bg-surface-1 border border-border/80 rounded text-label" aria-hidden="true">↓</kbd>
                 <span>{t('palet.pilih')}</span>
               </span>
               <span className="text-border" aria-hidden="true">•</span>
               <span className="flex items-center gap-1">
-                <kbd className="px-1.5 py-0.5 bg-bg-surface-1 border border-border/80 rounded text-[11px]" aria-hidden="true">↵</kbd>
+                <kbd className="px-1.5 py-0.5 bg-bg-surface-1 border border-border/80 rounded text-label" aria-hidden="true">↵</kbd>
                 <span>{t('palet.jalankan')}</span>
               </span>
               {/* B-1522: petunjuk "ESC Tutup" DIBUANG bersama hilangnya
                   fitur Escape; petunjuk panah/Enter tetap. */}
             </div>
-            <span className="font-mono text-text-secondary font-medium text-[11px] tracking-wide">
+            <span className="font-mono text-text-secondary font-medium text-label tracking-wide">
               Palet Perintah Route-X
             </span>
           </div>

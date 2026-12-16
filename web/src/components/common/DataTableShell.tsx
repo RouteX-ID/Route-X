@@ -40,6 +40,6 @@ export const DataTableShell: React.FC<DataTableShellProps> = ({
 // Requests/Models); kelasSelKepala menambahkan perlakuan visual kepala
 // tabel (huruf kapital redup) ala halaman Pengguna.
 export const kelasSelKepala =
-  'px-2.5 py-3 sm:px-4 text-[11px] font-semibold text-text-muted uppercase tracking-wide';
+  'px-2.5 py-3 sm:px-4 text-label font-semibold text-text-muted uppercase tracking-wide';
 export const kelasSelKepalaKanan = `${kelasSelKepala} text-right`;
 export const kelasSelIsi = 'px-2.5 py-3 sm:px-4';

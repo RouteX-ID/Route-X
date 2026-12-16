@@ -209,12 +209,12 @@ export const APIKeyScopeDrawer: React.FC<APIKeyScopeDrawerProps> = ({
                         {opt.family && (
                           // B-855: text-secondary (6,53:1 di surface-3);
                           // text-muted hanya 4,33:1 untuk teks 10px.
-                          <span className="px-1.5 py-0.5 rounded text-[11px] font-mono bg-bg-surface-3 text-text-secondary border border-border">
+                          <span className="px-1.5 py-0.5 rounded text-label font-mono bg-bg-surface-3 text-text-secondary border border-border">
                             {opt.family}
                           </span>
                         )}
                       </div>
-                      <span className="text-[11px] text-text-muted font-mono block truncate">
+                      <span className="text-label text-text-muted font-mono block truncate">
                         {t('kunciApi.penyediaBaris', { penyedia: opt.providerDisplayName, slug: opt.modelSlug })}
                       </span>
                     </div>

@@ -21,7 +21,7 @@ describe('B-1667: lantai padat 28px pada kontrol bernama', () => {
     // B-1673: tombol salin ikon di kotak perintah CLIToolCard
     // DIHAPUS (satu kontrol salin per kartu) — asersi lantainya
     // dicabut dari sini; penguncinya kini di b1673-paket-demo.spec.
-    expect(s).toContain('gap-1 min-h-[28px] text-[11px] text-text-muted');
+    expect(s).toContain('gap-1 min-h-[28px] text-label text-text-muted');
     expect(s.match(/min-h-\[28px\] rounded font-medium/g)).toHaveLength(3);
     // B-1833 (8 Des 2026, disposisi Neon ronde 1 PR #77): input kunci
     // per-tool naik dari lantai 28px ke 44px ponsel / 38px desktop
@@ -29,7 +29,7 @@ describe('B-1667: lantai padat 28px pada kontrol bernama', () => {
     // 44px tidak meluap keluar kotak input.
     expect(s).toContain('py-1 min-h-[44px] sm:min-h-[38px] text-xs text-text-primary');
     // Blok pratinjau Alur Kaskade adalah teks penjelasan UI → 11px.
-    expect(s).toContain('border-border text-[11px] font-mono space-y-1');
+    expect(s).toContain('border-border text-label font-mono space-y-1');
   });
 
   it('CacheTab: input TTL berlantai 44px ponsel / 38px desktop (B-1686 menggantikan lantai 28px)', () => {

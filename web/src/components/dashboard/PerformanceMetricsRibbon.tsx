@@ -61,7 +61,7 @@ export const PerformanceMetricsRibbon: React.FC<PerformanceMetricsRibbonProps> =
   const selKelas =
     'min-w-0 bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5';
   const labelKelas =
-    'text-[11px] font-medium uppercase tracking-wider text-text-muted truncate block';
+    'text-label font-medium uppercase tracking-wider text-text-muted truncate block';
   // V-01 (Polesan #7): nilai KPI menyusut jujur — sel min-w-0 +
   // nilai truncate ber-title nilai penuh. Nilai ekstrem (biaya
   // agregat ≥8 digit dolar, lebar 193px) sebelumnya meluber dari
@@ -74,7 +74,7 @@ export const PerformanceMetricsRibbon: React.FC<PerformanceMetricsRibbonProps> =
   // truncate satu baris memotongnya di ponsel ("8 permintaan belum
   // berha…"); >=480px perilaku lama dipertahankan.
   const subKelas =
-    'mt-2 text-[11px] text-text-muted font-mono tabular-nums min-[480px]:truncate';
+    'mt-2 text-label text-text-muted font-mono tabular-nums min-[480px]:truncate';
 
   // R-06 (Polesan #3): keadaan memuat memakai bahasa yang sama
   // dengan Observabilitas/Permintaan — kerangka pulse + teks

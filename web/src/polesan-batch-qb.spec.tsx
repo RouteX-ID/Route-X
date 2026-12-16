@@ -116,7 +116,7 @@ describe('Q-05 — fokus bingkai tunggal + label KPI pra-otentikasi', () => {
     for (const htmlFor of ['login-email', 'login-password']) {
       const label = document.querySelector(`label[for="${htmlFor}"]`);
       expect(label).not.toBeNull();
-      expect(kelas(label!)).toContain('text-[11px]');
+      expect(kelas(label!)).toContain('text-label');
       expect(kelas(label!)).toContain('uppercase');
       expect(kelas(label!)).toContain('tracking-wider');
       expect(kelas(label!)).toContain('text-text-muted');
@@ -135,7 +135,7 @@ describe('Q-05 — fokus bingkai tunggal + label KPI pra-otentikasi', () => {
     for (const htmlFor of ['current-password', 'new-password', 'confirm-password']) {
       const label = document.querySelector(`label[for="${htmlFor}"]`);
       expect(label).not.toBeNull();
-      expect(kelas(label!)).toContain('text-[11px]');
+      expect(kelas(label!)).toContain('text-label');
       expect(kelas(label!)).toContain('uppercase');
       expect(kelas(label!)).toContain('text-text-muted');
       expect(kelas(label!)).not.toContain('tracking-wide');

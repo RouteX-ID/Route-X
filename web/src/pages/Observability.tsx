@@ -107,7 +107,7 @@ export const TooltipKartuObs: React.FC<TooltipKartuObsProps> = ({
       typeof label === 'string' || typeof label === 'number' ? String(label) : '';
     return (
       <div className="bg-bg-surface-1/95 backdrop-blur-md border border-border rounded-md px-3 py-2 shadow-lg text-xs font-mono space-y-1">
-        <p className="text-[11px] text-text-muted">
+        <p className="text-label text-text-muted">
           {teksLabel ? formatTanggalWaktu(teksLabel) : ''}
         </p>
         <div className="flex items-center gap-2">
@@ -117,7 +117,7 @@ export const TooltipKartuObs: React.FC<TooltipKartuObsProps> = ({
             aria-hidden="true"
           />
           <span className="text-text-primary font-semibold tabular-nums">{nilai}</span>
-          <span className="text-text-secondary text-[11px] capitalize">{namaMetrik}</span>
+          <span className="text-text-secondary text-label capitalize">{namaMetrik}</span>
         </div>
       </div>
     );
@@ -550,7 +550,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
       {/* 4 KPI Analitik Utama — Fase 4: strip polos berpemisah garis, tanpa kartu/tile ikon */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="min-w-0 bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">
-          <span className="text-[11px] font-medium uppercase tracking-wider text-text-muted block">
+          <span className="text-label font-medium uppercase tracking-wider text-text-muted block">
             {t('observabilitas.kpiLajuJumlah', { rentang: labelRentangWaktu(windowTime) })}
           </span>
           {kpiTerukur ? (
@@ -558,7 +558,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
               <div className="mt-1.5 text-2xl sm:text-[28px] leading-none font-semibold text-text-primary tabular-nums tracking-tight">
                 {formatAngka(summaryAktif?.total_requests ?? totalRequestsFromSeries)}
               </div>
-              <div className="mt-2 text-[11px] text-text-muted font-mono tabular-nums">
+              <div className="mt-2 text-label text-text-muted font-mono tabular-nums">
                 {t('observabilitas.rataRataPermintaan', { nilai: formatDesimal(avgThroughputRps, 2) })}
               </div>
             </>
@@ -567,7 +567,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
               <div className="mt-1.5 text-2xl sm:text-[28px] leading-none font-semibold text-text-muted tabular-nums tracking-tight">
                 —
               </div>
-              <div className="mt-2 text-[11px] text-text-muted font-mono tabular-nums">
+              <div className="mt-2 text-label text-text-muted font-mono tabular-nums">
                 {t('observabilitas.belumAdaDataTerukur')}
               </div>
             </>
@@ -575,7 +575,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
         </div>
 
         <div className="min-w-0 bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">
-          <span className="text-[11px] font-medium uppercase tracking-wider text-text-muted block">
+          <span className="text-label font-medium uppercase tracking-wider text-text-muted block">
             {t('observabilitas.tingkatKesalahan')}
           </span>
           {/* B-617: sel error-rate digerbang `total_requests > 0` —
@@ -587,13 +587,13 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
                 <span className={`text-2xl sm:text-[28px] leading-none font-semibold tabular-nums tracking-tight ${errorRate > 5 ? 'text-rose-400' : 'text-emerald-400'}`}>
                   {formatPersen(errorRate, 2)}
                 </span>
-                <span className={`text-[11px] px-1.5 py-0.5 rounded border ${
+                <span className={`text-label px-1.5 py-0.5 rounded border ${
                   errorRate > 5 ? 'bg-rose-500/10 text-rose-400 border-rose-500/30' : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
                 }`}>
                   {errorRate > 5 ? t('umum.statusTerdegradasi') : t('observabilitas.nominal')}
                 </span>
               </div>
-              <div className="mt-2 text-[11px] text-text-muted font-mono tabular-nums">
+              <div className="mt-2 text-label text-text-muted font-mono tabular-nums">
                 {t('observabilitas.gagalJumlah', { jumlah: summaryAktif?.error_requests ?? seriesAktif.reduce((acc, p) => acc + (p.errors || 0), 0) })}
               </div>
             </>
@@ -602,7 +602,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
               <div className="mt-1.5 text-2xl sm:text-[28px] leading-none font-semibold text-text-muted tabular-nums tracking-tight">
                 —
               </div>
-              <div className="mt-2 text-[11px] text-text-muted font-mono tabular-nums">
+              <div className="mt-2 text-label text-text-muted font-mono tabular-nums">
                 {kpiTerukur ? t('observabilitas.belumAdaPermintaanTerukur') : t('observabilitas.belumAdaDataTerukur')}
               </div>
             </>
@@ -610,7 +610,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
         </div>
 
         <div className="min-w-0 bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">
-          <span className="text-[11px] font-medium uppercase tracking-wider text-text-muted block">
+          <span className="text-label font-medium uppercase tracking-wider text-text-muted block">
             {t('observabilitas.konsumsiTokenBiaya')}
           </span>
           {kpiTerukur ? (
@@ -618,7 +618,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
               <div className="mt-1.5 text-2xl sm:text-[28px] leading-none font-semibold text-text-primary tabular-nums tracking-tight">
                 {formatToken(summaryAktif?.total_tokens ?? totalTokensFromSeries)}
               </div>
-              <div className="mt-2 text-[11px] text-text-muted font-mono tabular-nums">
+              <div className="mt-2 text-label text-text-muted font-mono tabular-nums">
                 {t('observabilitas.estimasiBiayaNilai', { biaya: formatUSD(summaryAktif?.total_cost_usd || totalCostFromSeries) })}
                 {(summaryAktif?.unpriced_requests ?? 0) > 0 && (
                   <span className="text-amber-400">
@@ -632,7 +632,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
               <div className="mt-1.5 text-2xl sm:text-[28px] leading-none font-semibold text-text-muted tabular-nums tracking-tight">
                 —
               </div>
-              <div className="mt-2 text-[11px] text-text-muted font-mono tabular-nums">
+              <div className="mt-2 text-label text-text-muted font-mono tabular-nums">
                 {t('observabilitas.belumAdaDataTerukur')}
               </div>
             </>
@@ -640,7 +640,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
         </div>
 
         <div className="min-w-0 bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">
-          <span className="text-[11px] font-medium uppercase tracking-wider text-text-muted block">
+          <span className="text-label font-medium uppercase tracking-wider text-text-muted block">
             {t('observabilitas.rasioKenaCache')}
           </span>
           <div className="mt-1.5 flex items-center gap-2">
@@ -668,7 +668,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
             {/* Lencana "< 2ms" lama adalah konstanta statis tanpa data latensi
                 cache apa pun di baliknya — dihapus (audit3 V-FJ-05). */}
           </div>
-          <div className="mt-2 text-[11px] text-text-muted font-mono tabular-nums">
+          <div className="mt-2 text-label text-text-muted font-mono tabular-nums">
             {cacheStats === null
               ? t('observabilitas.statistikCacheTidakTersedia')
               : t('observabilitas.kenaEntri', { kena: cacheStats.hits ?? 0, entri: cacheStats.total_entries ?? 0 })}
@@ -698,7 +698,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
                 aria-pressed={metric === m.key}
                 aria-label={t('observabilitas.metrikAria', { label: t(m.labelKunci) })}
                 onClick={() => setMetric(m.key)}
-                className={`min-h-[44px] sm:min-h-[30px] min-w-[44px] sm:min-w-0 py-1 text-[11px] sm:text-xs transition-colors whitespace-nowrap text-center cursor-pointer border-b-2 ${
+                className={`min-h-[44px] sm:min-h-[30px] min-w-[44px] sm:min-w-0 py-1 text-label sm:text-xs transition-colors whitespace-nowrap text-center cursor-pointer border-b-2 ${
                   metric === m.key
                     ? 'border-accent text-text-primary font-semibold'
                     : 'border-transparent text-text-muted hover:text-text-primary'
@@ -897,7 +897,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
                     {diag?.db_pool ? `${diag.db_pool.total_conns ?? 0} / ${diag.db_pool.max_conns ?? 0}` : '—'}
                   </span>
                 </div>
-                <div className="text-[11px] text-text-muted font-mono flex justify-between">
+                <div className="text-label text-text-muted font-mono flex justify-between">
                   {diag?.db_pool ? (
                     <>
                       <span>{t('observabilitas.nganggur', { jumlah: diag.db_pool.idle_conns ?? 0 })}</span>

@@ -476,12 +476,12 @@ export const SystemHealthSection: React.FC<SystemHealthSectionProps> = ({ onNavi
             {liveTestGagal ? (
               // B-637: stempel jam lama TIDAK disajikan sebagai keadaan
               // kini sesudah uji ulang gagal — diganti penanda gagal.
-              <span className="text-[11px] text-amber-300 font-mono hidden sm:inline">
+              <span className="text-label text-amber-300 font-mono hidden sm:inline">
                 {t('observabilitas.ujiTerakhirGagal')}
               </span>
             ) : (
               lastLiveTestAt && (
-                <span className="text-[11px] text-text-muted font-mono hidden sm:inline">
+                <span className="text-label text-text-muted font-mono hidden sm:inline">
                   {t('observabilitas.ujiTerakhir', { waktu: formatWaktu(new Date(lastLiveTestAt)), durasi: liveTestDurationMs ?? 0 })}
                 </span>
               )
@@ -560,11 +560,11 @@ export const SystemHealthSection: React.FC<SystemHealthSectionProps> = ({ onNavi
                   <div>
                     <div className="flex items-center gap-2">
                       <span className="text-xs font-semibold text-text-primary">{t(check.nameKunci)}</span>
-                      <span className="text-[11px] px-1.5 py-0.5 rounded bg-bg-surface-2 text-text-muted border border-border/50 font-mono">
+                      <span className="text-label px-1.5 py-0.5 rounded bg-bg-surface-2 text-text-muted border border-border/50 font-mono">
                         {t(check.categoryKunci)}
                       </span>
                     </div>
-                    <p className="text-[11px] text-text-secondary mt-0.5">
+                    <p className="text-label text-text-secondary mt-0.5">
                       {check.detailsJamak
                         ? tJamak(check.detailsJamak.satu, check.detailsJamak.lain, check.detailsJamak.jumlah)
                         : t(check.detailsKunci, check.detailsNilai)}
@@ -574,7 +574,7 @@ export const SystemHealthSection: React.FC<SystemHealthSectionProps> = ({ onNavi
 
                 <div className="flex items-center gap-2 sm:self-center ml-11 sm:ml-0">
                   {check.latencyMs !== undefined && (
-                    <span className="font-mono text-[11px] px-2 py-0.5 rounded-chip bg-bg-surface-2 text-text-muted border border-border/60">
+                    <span className="font-mono text-label px-2 py-0.5 rounded-chip bg-bg-surface-2 text-text-muted border border-border/60">
                       ~{check.latencyMs} ms
                     </span>
                   )}
@@ -605,7 +605,7 @@ export const SystemHealthSection: React.FC<SystemHealthSectionProps> = ({ onNavi
           onClick={() => {
             navigasi('/system/settings');
           }}
-          className="flex items-center text-left gap-1.5 text-[11px] text-text-secondary hover:text-white bg-bg-surface-2/60 hover:bg-bg-surface-2 border border-border/60 rounded-lg px-3 py-2 min-h-[44px] sm:min-h-[36px] transition-colors cursor-pointer"
+          className="flex items-center text-left gap-1.5 text-label text-text-secondary hover:text-white bg-bg-surface-2/60 hover:bg-bg-surface-2 border border-border/60 rounded-lg px-3 py-2 min-h-[44px] sm:min-h-[36px] transition-colors cursor-pointer"
         >
           {t('observabilitas.tautanCache')}
           <ArrowUpRight className="w-3 h-3 shrink-0" aria-hidden="true" />
@@ -615,7 +615,7 @@ export const SystemHealthSection: React.FC<SystemHealthSectionProps> = ({ onNavi
           onClick={() => {
             navigasi('/gateway/routing');
           }}
-          className="flex items-center text-left gap-1.5 text-[11px] text-text-secondary hover:text-white bg-bg-surface-2/60 hover:bg-bg-surface-2 border border-border/60 rounded-lg px-3 py-2 min-h-[44px] sm:min-h-[36px] transition-colors cursor-pointer"
+          className="flex items-center text-left gap-1.5 text-label text-text-secondary hover:text-white bg-bg-surface-2/60 hover:bg-bg-surface-2 border border-border/60 rounded-lg px-3 py-2 min-h-[44px] sm:min-h-[36px] transition-colors cursor-pointer"
         >
           {t('observabilitas.tautanBreaker')}
           <ArrowUpRight className="w-3 h-3 shrink-0" aria-hidden="true" />
@@ -682,9 +682,9 @@ export const SystemHealthSection: React.FC<SystemHealthSectionProps> = ({ onNavi
                           diterjemahkan ("setiap 12 jam"). */}
                       <h4 className="text-sm font-bold text-text-primary">{labelNamaPekerjaan(j.name)}</h4>
                       {labelNamaPekerjaan(j.name) !== j.name && (
-                        <span className="block text-[11px] text-text-muted font-mono truncate" title={j.name}>{j.name}</span>
+                        <span className="block text-label text-text-muted font-mono truncate" title={j.name}>{j.name}</span>
                       )}
-                      <span className="text-[11px] text-text-muted">{t('observabilitas.intervalLabel', { interval: formatIntervalPekerjaan(j.interval) })}</span>
+                      <span className="text-label text-text-muted">{t('observabilitas.intervalLabel', { interval: formatIntervalPekerjaan(j.interval) })}</span>
                     </div>
                     {/* B-594: status kosong (belum pernah berjalan) adalah
                         keadaan NETRAL, bukan gagal — varian `neutral`, bukan

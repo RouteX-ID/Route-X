@@ -153,7 +153,7 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
               <h3 className="text-base font-semibold text-text-primary tracking-tight truncate">
                 {tool.name}
               </h3>
-              <span className="text-[11px] font-mono text-text-muted block truncate">
+              <span className="text-label font-mono text-text-muted block truncate">
                 {labelKategoriCli(tool.category)}
               </span>
             </div>
@@ -224,7 +224,7 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
           <button
             type="button"
             onClick={() => setIsConfigOpen(!isConfigOpen)}
-            className="inline-flex items-center gap-1 min-h-[28px] text-[11px] text-text-muted hover:text-white transition-colors cursor-pointer ml-2 shrink-0"
+            className="inline-flex items-center gap-1 min-h-[28px] text-label text-text-muted hover:text-white transition-colors cursor-pointer ml-2 shrink-0"
             aria-label={isConfigOpen ? t('cli.ciutkanKonfigurasiTarget') : t('cli.bukaKonfigurasiTarget')}
             aria-expanded={isConfigOpen}
           >
@@ -249,7 +249,7 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
                     type="button"
                     aria-pressed={config.mode === 'model_only'}
                     onClick={() => onModeChange(tool.id, 'model_only')}
-                    className={`text-[11px] py-1 px-1.5 min-h-[28px] rounded font-medium transition-all cursor-pointer ${
+                    className={`text-label py-1 px-1.5 min-h-[28px] rounded font-medium transition-all cursor-pointer ${
                       config.mode === 'model_only'
                         ? 'bg-bg-surface-3 text-white font-semibold'
                         : 'text-text-muted hover:text-white'
@@ -263,7 +263,7 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
                     type="button"
                     aria-pressed={config.mode === 'routing'}
                     onClick={() => onModeChange(tool.id, 'routing')}
-                    className={`text-[11px] py-1 px-1.5 min-h-[28px] rounded font-medium transition-all cursor-pointer ${
+                    className={`text-label py-1 px-1.5 min-h-[28px] rounded font-medium transition-all cursor-pointer ${
                       config.mode === 'routing'
                         ? 'bg-bg-surface-3 text-white font-semibold'
                         : 'text-text-muted hover:text-white'
@@ -277,7 +277,7 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
                     type="button"
                     aria-pressed={config.mode === 'combo'}
                     onClick={() => onModeChange(tool.id, 'combo')}
-                    className={`text-[11px] py-1 px-1.5 min-h-[28px] rounded font-medium transition-all cursor-pointer ${
+                    className={`text-label py-1 px-1.5 min-h-[28px] rounded font-medium transition-all cursor-pointer ${
                       config.mode === 'combo'
                         ? 'bg-bg-surface-3 text-white font-semibold'
                         : 'text-text-muted hover:text-white'
@@ -309,7 +309,7 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
                       }))}
                     />
                   ) : (
-                    <div className="p-2.5 rounded bg-amber-500/10 border border-amber-500/20 text-[11px] text-amber-400">
+                    <div className="p-2.5 rounded bg-amber-500/10 border border-amber-500/20 text-label text-amber-400">
                       {modelsGagal
                         ? t('cli.daftarModelGagalKatalog')
                         : t('cli.belumAdaModelKatalog')}
@@ -328,7 +328,7 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
                       }))}
                     />
                   ) : (
-                    <div className="p-2.5 rounded bg-amber-500/10 border border-amber-500/20 text-[11px] text-amber-400">
+                    <div className="p-2.5 rounded bg-amber-500/10 border border-amber-500/20 text-label text-amber-400">
                       {rulesGagal
                         ? t('cli.daftarAturanGagal')
                         : t('cli.belumAdaAturanPerutean')}
@@ -344,7 +344,7 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
                         onChange={(val) => onTargetChange(tool.id, val)}
                         options={dynamicComboOptions}
                       />
-                      <div className="p-2 rounded bg-bg-surface-2 border border-border text-[11px] font-mono space-y-1">
+                      <div className="p-2 rounded bg-bg-surface-2 border border-border text-label font-mono space-y-1">
                         <div className="text-text-muted flex items-center justify-between">
                           <span>{t('cli.alurKaskade')}</span>
                           <span className="text-text-primary font-medium">Auto-Failover</span>
@@ -361,7 +361,7 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
                       </div>
                     </div>
                   ) : (
-                    <div className="p-2.5 rounded bg-amber-500/10 border border-amber-500/20 text-[11px] text-amber-400">
+                    <div className="p-2.5 rounded bg-amber-500/10 border border-amber-500/20 text-label text-amber-400">
                       {rulesGagal
                         ? t('cli.daftarAturanComboGagal')
                         : t('cli.belumAdaAturanCombo')}
@@ -372,16 +372,16 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
               {/* Kunci API Khusus Tool (Opsional) */}
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label htmlFor={`cli-apikey-${tool.id}`} className="text-[11px] font-medium text-text-muted flex items-center gap-1">
+                  <label htmlFor={`cli-apikey-${tool.id}`} className="text-label font-medium text-text-muted flex items-center gap-1">
                     <Key className="w-3 h-3 text-accent-text" />
                     {t('cli.kunciApiKhusus')}
                   </label>
                   {config.apiKey ? (
-                    <span className="text-[11px] text-accent-text font-mono font-medium">{t('cli.kustom')}</span>
+                    <span className="text-label text-accent-text font-mono font-medium">{t('cli.kustom')}</span>
                   ) : userApiKey ? (
-                    <span className="text-[11px] text-emerald-400 font-mono">{t('cli.memakaiGlobal')}</span>
+                    <span className="text-label text-emerald-400 font-mono">{t('cli.memakaiGlobal')}</span>
                   ) : (
-                    <span className="text-[11px] text-text-muted font-mono">{t('cli.opsional')}</span>
+                    <span className="text-label text-text-muted font-mono">{t('cli.opsional')}</span>
                   )}
                 </div>
                 <div className="relative">
@@ -428,7 +428,7 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
             role="status" + aria-live="polite" (pola DashboardHero/
             BackupTab) agar terumumkan ke teknologi bantu. */}
         {successMsg && (
-          <div role="status" aria-live="polite" className="p-2 rounded bg-accent/10 border border-accent/30 text-[11px] font-mono text-accent-text flex items-center gap-1.5">
+          <div role="status" aria-live="polite" className="p-2 rounded bg-accent/10 border border-accent/30 text-label font-mono text-accent-text flex items-center gap-1.5">
             <Check className="w-3.5 h-3.5 flex-shrink-0" />
             {/* T-05: pola judul + isi S-04 — banner sukses konfigurasi
                 kini berjudul tetap, isi pesan dari pemanggil tidak
@@ -441,7 +441,7 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
         )}
 
         {warningMsg && (
-          <div role="status" aria-live="polite" className="p-2 rounded bg-amber-500/10 border border-amber-500/30 text-[11px] font-mono text-amber-300 flex items-center gap-1.5">
+          <div role="status" aria-live="polite" className="p-2 rounded bg-amber-500/10 border border-amber-500/30 text-label font-mono text-amber-300 flex items-center gap-1.5">
             <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0" />
             <span>
               {t('cli.konfigurasiBelumTerverifikasi', {
@@ -456,7 +456,7 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
           <div
             role="status"
             aria-live="polite"
-            className={`p-2 rounded text-[11px] font-mono flex items-center justify-between gap-1.5 border ${
+            className={`p-2 rounded text-label font-mono flex items-center justify-between gap-1.5 border ${
               diag.testing
                 ? 'bg-bg-surface-2 border-border text-text-muted'
                 : diag.ok
@@ -486,7 +486,7 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
               // red-500/10 (di bawah AA 4,5:1); penuh 5,48:1,
               // sama dengan warna pesan di kotak ini. Dikunci di
               // kontras-token.spec.ts.
-              <span className="text-[11px] font-bold">{diag.latency}ms</span>
+              <span className="text-label font-bold">{diag.latency}ms</span>
             )}
           </div>
         )}
@@ -532,7 +532,7 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
             ) : (
               <>
                 <Activity className="w-3.5 h-3.5 text-accent-text" aria-hidden="true" />
-                <span className="text-[11px]">{t('cli.uji')}</span>
+                <span className="text-label">{t('cli.uji')}</span>
               </>
             )}
           </button>

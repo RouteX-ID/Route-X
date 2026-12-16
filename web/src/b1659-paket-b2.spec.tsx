@@ -16,7 +16,7 @@ describe('B-1659: lantai sentuh', () => {
   it('tab kode + tombol salin berlantai 28px; tutup Panduan 44px ponsel / 28px desktop (B-1678)', () => {
     const s = baca('components/dashboard/QuickStartGuide.tsx');
     expect(s).toContain('min-h-[28px] inline-flex items-center whitespace-nowrap shrink-0 text-xs font-mono');
-    expect(s).toContain('min-h-[28px] rounded text-[11px]');
+    expect(s).toContain('min-h-[28px] rounded text-label');
     expect(s).toContain('min-w-[44px] min-h-[44px] sm:min-w-[28px] sm:min-h-[28px] inline-flex items-center justify-center');
   });
 
@@ -43,7 +43,7 @@ describe('B-1659: lantai sentuh', () => {
       'px-2.5 py-0.5 min-h-[44px] sm:min-h-[28px] rounded',
     );
     const b = baca('pages/Budgets.tsx');
-    expect(b.match(/min-h-\[44px\] text-\[11px\] sm:text-xs font-semibold rounded-t-lg/g)?.length).toBe(2);
+    expect(b.match(/min-h-\[44px\] text-label sm:text-xs font-semibold rounded-t-lg/g)?.length).toBe(2);
   });
 });
 

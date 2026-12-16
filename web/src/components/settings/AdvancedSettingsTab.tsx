@@ -63,7 +63,7 @@ export const AdvancedSettingsTab: React.FC<AdvancedSettingsTabProps> = ({
               <h2 className="text-sm sm:text-base font-bold text-text-primary tracking-tight">
                 {t('pengaturan.parameterRuntime')}
               </h2>
-              <span className="inline-flex items-center text-[11px] font-semibold text-accent-text bg-accent/10 px-2 py-0.5 rounded-full border border-accent/20 whitespace-nowrap">
+              <span className="inline-flex items-center text-label font-semibold text-accent-text bg-accent/10 px-2 py-0.5 rounded-full border border-accent/20 whitespace-nowrap">
                 {t('pengaturan.catatanOperator')}
               </span>
             </div>
@@ -196,7 +196,7 @@ export const AdvancedSettingsTab: React.FC<AdvancedSettingsTabProps> = ({
                       {/* B-889: deskripsi kustom membungkus penuh (tanpa
                           truncate), disamakan dengan deskripsi daftar
                           terkelola di bawah. */}
-                      <span className="text-[11px] text-text-muted block">
+                      <span className="text-label text-text-muted block">
                         {s.description || t('pengaturan.parameterRuntimeKustom')}
                       </span>
                     </div>
@@ -222,7 +222,7 @@ export const AdvancedSettingsTab: React.FC<AdvancedSettingsTabProps> = ({
                   {galatNilaiSetting?.key === s.key && (
                     <GalatField
                       id={`setting-nilai-${s.key.replace(/[^a-zA-Z0-9_-]/g, '-')}-galat`}
-                      className="text-[11px] text-status-error mt-1"
+                      className="text-label text-status-error mt-1"
                     >
                       {galatNilaiSetting.pesan}
                     </GalatField>
@@ -295,11 +295,11 @@ export const AdvancedSettingsTab: React.FC<AdvancedSettingsTabProps> = ({
                         {isCLI ? t('pengaturan.integrasiCli') : t('pengaturan.sistem')}
                       </Badge>
                     </div>
-                    <p className="text-[11px] text-text-muted mb-2">
+                    <p className="text-label text-text-muted mb-2">
                       {s.description || t('pengaturan.konfigurasiSubsistemInternal')}
                     </p>
 
-                    <pre className="p-2.5 rounded-lg bg-bg-base/80 text-[11px] font-mono text-emerald-400/90 overflow-x-auto max-h-32 leading-relaxed whitespace-pre-wrap break-all">
+                    <pre className="p-2.5 rounded-lg bg-bg-base/80 text-label font-mono text-emerald-400/90 overflow-x-auto max-h-32 leading-relaxed whitespace-pre-wrap break-all">
                       {editValues[s.key] || t('pengaturan.kosongNilai')}
                     </pre>
                   </div>

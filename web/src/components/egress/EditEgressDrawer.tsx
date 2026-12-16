@@ -151,7 +151,7 @@ export const EditEgressDrawer: React.FC<EditEgressDrawerProps> = ({
     >
       <form id="edit-egress-form" noValidate onSubmit={handleSubmit} className="space-y-4 text-xs">
         <div>
-          <label htmlFor="edit-egress-name" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">{t('egress.namaPool')}</label>
+          <label htmlFor="edit-egress-name" className="block text-label font-medium uppercase tracking-wider text-text-muted mb-1.5">{t('egress.namaPool')}</label>
           <input
             id="edit-egress-name"
             type="text"
@@ -166,13 +166,13 @@ export const EditEgressDrawer: React.FC<EditEgressDrawerProps> = ({
             className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary focus:outline-none focus:border-accent"
           />
           {galatNama && (
-            <GalatField id="edit-egress-name-galat" className="text-[11px] text-status-error mt-1.5">
+            <GalatField id="edit-egress-name-galat" className="text-label text-status-error mt-1.5">
               {t('egress.namaPoolWajib')}
             </GalatField>
           )}
         </div>
         <div>
-          <label htmlFor="edit-egress-description" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">{t('egress.deskripsiLabel')}</label>
+          <label htmlFor="edit-egress-description" className="block text-label font-medium uppercase tracking-wider text-text-muted mb-1.5">{t('egress.deskripsiLabel')}</label>
           <input
             id="edit-egress-description"
             type="text"
@@ -195,14 +195,14 @@ export const EditEgressDrawer: React.FC<EditEgressDrawerProps> = ({
         />
         <div>
           <div className="flex items-center justify-between mb-1.5">
-            <label htmlFor="edit-egress-proxy-url" className="text-[11px] font-medium uppercase tracking-wider text-text-muted">
+            <label htmlFor="edit-egress-proxy-url" className="text-label font-medium uppercase tracking-wider text-text-muted">
               {t('egress.gantiProxyUrl')}
             </label>
             <button
               type="button"
               onClick={() => setShowProxyUrl(!showProxyUrl)}
               aria-pressed={showProxyUrl}
-              className="text-[11px] text-text-muted hover:text-white flex items-center gap-1 min-h-[44px] sm:min-h-[28px] px-1 -my-2 sm:-my-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
+              className="text-label text-text-muted hover:text-white flex items-center gap-1 min-h-[44px] sm:min-h-[28px] px-1 -my-2 sm:-my-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
             >
               {showProxyUrl ? (
                 <>
@@ -228,7 +228,7 @@ export const EditEgressDrawer: React.FC<EditEgressDrawerProps> = ({
           />
         </div>
         <div>
-          <label htmlFor="edit-egress-region" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">{t('egress.wilayahRegion')}</label>
+          <label htmlFor="edit-egress-region" className="block text-label font-medium uppercase tracking-wider text-text-muted mb-1.5">{t('egress.wilayahRegion')}</label>
           <input
             id="edit-egress-region"
             type="text"

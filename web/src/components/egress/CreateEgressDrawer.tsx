@@ -128,7 +128,7 @@ export const CreateEgressDrawer: React.FC<CreateEgressDrawerProps> = ({
     >
       <form id="create-egress-form" noValidate onSubmit={handleSubmit} className="space-y-4 text-xs">
         <div>
-          <label htmlFor="create-egress-name" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">{t('egress.namaPool')}</label>
+          <label htmlFor="create-egress-name" className="block text-label font-medium uppercase tracking-wider text-text-muted mb-1.5">{t('egress.namaPool')}</label>
           <input
             id="create-egress-name"
             type="text"
@@ -144,13 +144,13 @@ export const CreateEgressDrawer: React.FC<CreateEgressDrawerProps> = ({
             className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary focus:outline-none focus:border-accent"
           />
           {galatNama && (
-            <GalatField id="create-egress-name-galat" className="text-[11px] text-status-error mt-1.5">
+            <GalatField id="create-egress-name-galat" className="text-label text-status-error mt-1.5">
               {t('egress.namaPoolWajib')}
             </GalatField>
           )}
         </div>
         <div>
-          <label htmlFor="create-egress-description" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">{t('egress.deskripsiLabel')}</label>
+          <label htmlFor="create-egress-description" className="block text-label font-medium uppercase tracking-wider text-text-muted mb-1.5">{t('egress.deskripsiLabel')}</label>
           <input
             id="create-egress-description"
             type="text"
@@ -173,12 +173,12 @@ export const CreateEgressDrawer: React.FC<CreateEgressDrawerProps> = ({
         />
         <div>
           <div className="flex items-center justify-between mb-1.5">
-            <label htmlFor="create-egress-proxy-url" className="text-[11px] font-medium uppercase tracking-wider text-text-muted">{t('egress.proxyUrlLengkap')}</label>
+            <label htmlFor="create-egress-proxy-url" className="text-label font-medium uppercase tracking-wider text-text-muted">{t('egress.proxyUrlLengkap')}</label>
             <button
               type="button"
               onClick={() => setShowProxyUrl(!showProxyUrl)}
               aria-pressed={showProxyUrl}
-              className="text-[11px] text-text-muted hover:text-white flex items-center gap-1 min-h-[44px] sm:min-h-[28px] px-1 -my-2 sm:-my-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
+              className="text-label text-text-muted hover:text-white flex items-center gap-1 min-h-[44px] sm:min-h-[28px] px-1 -my-2 sm:-my-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
             >
               {showProxyUrl ? (
                 <>
@@ -209,13 +209,13 @@ export const CreateEgressDrawer: React.FC<CreateEgressDrawerProps> = ({
             className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
           />
           {galatProxyUrl && (
-            <GalatField id="create-egress-proxy-url-galat" className="text-[11px] text-status-error mt-1.5">
+            <GalatField id="create-egress-proxy-url-galat" className="text-label text-status-error mt-1.5">
               {t('egress.proxyUrlWajib')}
             </GalatField>
           )}
         </div>
         <div>
-          <label htmlFor="create-egress-region" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">{t('egress.wilayahRegion')}</label>
+          <label htmlFor="create-egress-region" className="block text-label font-medium uppercase tracking-wider text-text-muted mb-1.5">{t('egress.wilayahRegion')}</label>
           <input
             id="create-egress-region"
             type="text"

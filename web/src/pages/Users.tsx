@@ -598,18 +598,18 @@ export const UsersPage: React.FC = () => {
                               terpotong (pola B-890/B-963); email PENUH
                               juga tampil di drawer Kelola Pengguna. */}
                           <p className="font-semibold text-text-primary truncate" title={u.display_name || undefined}>{u.display_name}</p>
-                          <p className="text-[11px] text-text-muted font-mono truncate" title={u.email}>{u.email}</p>
+                          <p className="text-label text-text-muted font-mono truncate" title={u.email}>{u.email}</p>
                         </div>
                       </div>
                     </td>
                     {/* Role */}
                     <td className={`${kelasSelIsi} hidden sm:table-cell`}>
                       {adalahAdmin(u) ? (
-                        <Badge variant="lime" className="text-[11px] font-mono px-2 py-0.5 flex items-center gap-1 w-fit">
+                        <Badge variant="lime" className="text-label font-mono px-2 py-0.5 flex items-center gap-1 w-fit">
                           <Shield className="w-3 h-3" /> {t('pengguna.admin')}
                         </Badge>
                       ) : (
-                        <Badge variant="neutral" className="text-[11px] font-mono px-2 py-0.5 flex items-center gap-1 w-fit">
+                        <Badge variant="neutral" className="text-label font-mono px-2 py-0.5 flex items-center gap-1 w-fit">
                           <Shield className="w-3 h-3" /> {labelPeran('User')}
                         </Badge>
                       )}
@@ -621,11 +621,11 @@ export const UsersPage: React.FC = () => {
                     {/* Keterangan */}
                     <td className={`${kelasSelIsi} hidden md:table-cell`}>
                       {u.must_change_password ? (
-                        <span className="text-[11px] text-amber-300">{t('pengguna.wajibGantiSandi')}</span>
+                        <span className="text-label text-amber-300">{t('pengguna.wajibGantiSandi')}</span>
                       ) : sedangTerkunci(u) && u.status !== 'locked' ? (
-                        <span className="text-[11px] text-amber-300">{t('pengguna.terkunciSementara')}</span>
+                        <span className="text-label text-amber-300">{t('pengguna.terkunciSementara')}</span>
                       ) : (
-                        <span className="text-[11px] text-text-muted">—</span>
+                        <span className="text-label text-text-muted">—</span>
                       )}
                     </td>
                     {/* Aksi */}
@@ -713,25 +713,25 @@ export const UsersPage: React.FC = () => {
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold text-text-primary text-sm truncate" title={u.display_name || undefined}>{u.display_name}</p>
-                  <p className="text-[11px] text-text-muted font-mono break-all">{u.email}</p>
+                  <p className="text-label text-text-muted font-mono break-all">{u.email}</p>
                 </div>
                 <Badge variant={statusVariant(u.status)}>{labelStatusPengguna(u.status)}</Badge>
               </div>
               <div className="flex items-center gap-2 flex-wrap">
                 {adalahAdmin(u) ? (
-                  <Badge variant="lime" className="text-[11px] font-mono px-2 py-0.5 flex items-center gap-1 w-fit">
+                  <Badge variant="lime" className="text-label font-mono px-2 py-0.5 flex items-center gap-1 w-fit">
                     <Shield className="w-3 h-3" /> {t('pengguna.admin')}
                   </Badge>
                 ) : (
-                  <Badge variant="neutral" className="text-[11px] font-mono px-2 py-0.5 flex items-center gap-1 w-fit">
+                  <Badge variant="neutral" className="text-label font-mono px-2 py-0.5 flex items-center gap-1 w-fit">
                     <Shield className="w-3 h-3" /> {labelPeran('User')}
                   </Badge>
                 )}
                 {u.must_change_password && (
-                  <span className="text-[11px] text-amber-300">{t('pengguna.wajibGantiSandi')}</span>
+                  <span className="text-label text-amber-300">{t('pengguna.wajibGantiSandi')}</span>
                 )}
                 {sedangTerkunci(u) && u.status !== 'locked' && (
-                  <span className="text-[11px] text-amber-300">{t('pengguna.terkunciSementara')}</span>
+                  <span className="text-label text-amber-300">{t('pengguna.terkunciSementara')}</span>
                 )}
               </div>
               <div className="flex items-center gap-2">
@@ -816,7 +816,7 @@ export const UsersPage: React.FC = () => {
       >
         <form id="create-user-form" noValidate onSubmit={handleCreate} className="space-y-4 text-xs">
           <div>
-            <label htmlFor="new-user-email" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">{t('pengguna.labelEmail')}</label>
+            <label htmlFor="new-user-email" className="block text-label font-medium uppercase tracking-wider text-text-muted mb-1.5">{t('pengguna.labelEmail')}</label>
             <input
               id="new-user-email"
               type="email"
@@ -832,13 +832,13 @@ export const UsersPage: React.FC = () => {
               className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary focus:outline-none focus:border-accent"
             />
             {galatEmailBaru && (
-              <GalatField id="new-user-email-galat" className="text-[11px] text-status-error mt-1.5">
+              <GalatField id="new-user-email-galat" className="text-label text-status-error mt-1.5">
                 {teksGalat(galatEmailBaru)}
               </GalatField>
             )}
           </div>
           <div>
-            <label htmlFor="new-user-name" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">{t('pengguna.labelNamaTampilan')}</label>
+            <label htmlFor="new-user-name" className="block text-label font-medium uppercase tracking-wider text-text-muted mb-1.5">{t('pengguna.labelNamaTampilan')}</label>
             <input
               id="new-user-name"
               type="text"
@@ -854,13 +854,13 @@ export const UsersPage: React.FC = () => {
               className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary focus:outline-none focus:border-accent"
             />
             {galatNamaBaru && (
-              <GalatField id="new-user-name-galat" className="text-[11px] text-status-error mt-1.5">
+              <GalatField id="new-user-name-galat" className="text-label text-status-error mt-1.5">
                 {teksGalat(galatNamaBaru)}
               </GalatField>
             )}
           </div>
           <div>
-            <label htmlFor="new-user-password" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">{t('pengguna.labelKataSandiAwal')}</label>
+            <label htmlFor="new-user-password" className="block text-label font-medium uppercase tracking-wider text-text-muted mb-1.5">{t('pengguna.labelKataSandiAwal')}</label>
             <div className="relative">
               <input
                 id="new-user-password"
@@ -893,11 +893,11 @@ export const UsersPage: React.FC = () => {
               </button>
             </div>
             {galatSandiBaru && (
-              <GalatField id="new-user-password-galat" className="text-[11px] text-status-error mt-1.5">
+              <GalatField id="new-user-password-galat" className="text-label text-status-error mt-1.5">
                 {teksGalat(galatSandiBaru)}
               </GalatField>
             )}
-            <p className="text-[11px] text-text-muted mt-1.5">
+            <p className="text-label text-text-muted mt-1.5">
               {t('pengguna.petunjukSandiAwal')}
             </p>
           </div>
@@ -912,7 +912,7 @@ export const UsersPage: React.FC = () => {
                 { value: 'admin', label: t('pengguna.opsiAdmin') },
               ]}
             />
-            <p className="text-[11px] text-text-muted mt-1.5">
+            <p className="text-label text-text-muted mt-1.5">
               {t('pengguna.petunjukPeran')}
             </p>
           </div>
@@ -953,7 +953,7 @@ export const UsersPage: React.FC = () => {
                 tidak ada jalur membaca email utuh (pola permukaan
                 detail B-963; kartu mobile sudah break-all). */}
             <div>
-              <span className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1">{t('pengguna.labelEmailPolos')}</span>
+              <span className="block text-label font-medium uppercase tracking-wider text-text-muted mb-1">{t('pengguna.labelEmailPolos')}</span>
               <p className="font-mono text-xs text-text-primary break-all">
                 {users.find((x) => x.id === detailUserId)?.email ?? '—'}
               </p>
@@ -972,7 +972,7 @@ export const UsersPage: React.FC = () => {
             </div>
 
             <div>
-              <span className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-2">{t('pengguna.ubahPeran')}</span>
+              <span className="block text-label font-medium uppercase tracking-wider text-text-muted mb-2">{t('pengguna.ubahPeran')}</span>
               <div className="flex gap-2">
                 <Select
                   aria-label={t('pengguna.peranAria')}
@@ -1009,11 +1009,11 @@ export const UsersPage: React.FC = () => {
                   {t('pengguna.simpanPeran')}
                 </Button>
               </div>
-              <p className="mt-1.5 text-[11px] text-text-muted">{t('pengguna.petunjukUbahPeran')}</p>
+              <p className="mt-1.5 text-label text-text-muted">{t('pengguna.petunjukUbahPeran')}</p>
             </div>
 
             <div className="pt-3 border-t border-border">
-              <div className="flex items-center gap-1.5 text-text-muted text-[11px] font-medium uppercase tracking-wider mb-2">
+              <div className="flex items-center gap-1.5 text-text-muted text-label font-medium uppercase tracking-wider mb-2">
                 <Pencil className="w-3.5 h-3.5 text-accent-text" />
                 <span>{t('pengguna.ubahNamaTampilan')}</span>
               </div>
@@ -1062,14 +1062,14 @@ export const UsersPage: React.FC = () => {
                 </Button>
               </div>
               {galatKelolaNama && (
-                <GalatField id="kelola-nama-galat" className="text-[11px] text-status-error mt-1.5">
+                <GalatField id="kelola-nama-galat" className="text-label text-status-error mt-1.5">
                   {teksGalat(galatKelolaNama)}
                 </GalatField>
               )}
             </div>
 
             <div className="pt-3 border-t border-border">
-              <span className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-2">{t('pengguna.setelUlangPaksaLabel')}</span>
+              <span className="block text-label font-medium uppercase tracking-wider text-text-muted mb-2">{t('pengguna.setelUlangPaksaLabel')}</span>
               <div className="flex gap-2">
                 <div className="relative flex-1">
                   <input
@@ -1113,11 +1113,11 @@ export const UsersPage: React.FC = () => {
                 </Button>
               </div>
               {galatKelolaSandi && (
-                <GalatField id="kelola-sandi-galat" className="text-[11px] text-status-error mt-1.5">
+                <GalatField id="kelola-sandi-galat" className="text-label text-status-error mt-1.5">
                   {teksGalat(galatKelolaSandi)}
                 </GalatField>
               )}
-              <p className="mt-1.5 text-[11px] text-text-muted">{t('pengguna.petunjukSetelUlang')}</p>
+              <p className="mt-1.5 text-label text-text-muted">{t('pengguna.petunjukSetelUlang')}</p>
             </div>
 
             <div className="pt-3 border-t border-border flex items-center justify-between">

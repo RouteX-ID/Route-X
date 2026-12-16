@@ -257,7 +257,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
             {/* B-940: judul keluaran, BUKAN <label> — <code> di bawah
                 bukan elemen labelable, jadi htmlFor semu; <span>
                 berkelas identik (pola B-831). */}
-            <span className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">
+            <span className="block text-label font-medium uppercase tracking-wider text-text-muted mb-1.5">
               {t('egress.urlEndpointProksi')}
             </span>
             <div className="flex items-center gap-2">
@@ -334,7 +334,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
             >
               <Cloud className="w-4 h-4 text-amber-400" />
               <span>Cloudflare AI Gateway</span>
-              <span className="hidden sm:inline-block text-[11px] font-normal px-1.5 py-0.5 bg-emerald-500/20 text-emerald-300 rounded">
+              <span className="hidden sm:inline-block text-label font-normal px-1.5 py-0.5 bg-emerald-500/20 text-emerald-300 rounded">
                 {t('egress.rekomendasi')}
               </span>
             </button>
@@ -349,7 +349,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
               }`}
             >
               <span>Deno Deploy Relay</span>
-              <span className="hidden sm:inline-block text-[11px] font-normal px-1.5 py-0.5 bg-accent/20 text-status-info rounded">
+              <span className="hidden sm:inline-block text-label font-normal px-1.5 py-0.5 bg-accent/20 text-status-info rounded">
                 Streaming V8
               </span>
             </button>
@@ -379,13 +379,13 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
                   <Cloud className="w-4 h-4" />
                   <span>{t('egress.keunggulanCf')}</span>
                 </div>
-                <p className="text-[11px] leading-relaxed text-amber-200/80">
+                <p className="text-label leading-relaxed text-amber-200/80">
                   {t('egress.keunggulanCfIsi')}
                 </p>
               </div>
 
               <div>
-                <label htmlFor="cf-account-id" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">
+                <label htmlFor="cf-account-id" className="block text-label font-medium uppercase tracking-wider text-text-muted mb-1.5">
                   Cloudflare Account ID *
                 </label>
                 <input
@@ -399,21 +399,21 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
                   onChange={(e) => setCfAccountId(e.target.value)}
                   className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
                 />
-                <span className="text-[11px] text-text-muted mt-1 block">
+                <span className="text-label text-text-muted mt-1 block">
                   {t('egress.cfAccountIdPetunjuk')}
                 </span>
               </div>
 
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label htmlFor="cf-api-token" className="text-[11px] font-medium uppercase tracking-wider text-text-muted">
+                  <label htmlFor="cf-api-token" className="text-label font-medium uppercase tracking-wider text-text-muted">
                     Cloudflare API Token *
                   </label>
                   <a
                     href="https://dash.cloudflare.com/profile/api-tokens"
                     target="_blank"
                     rel="noreferrer"
-                    className="text-[11px] text-accent-text hover:underline flex items-center gap-1 min-h-[44px] sm:min-h-[28px] px-1 sm:-my-1"
+                    className="text-label text-accent-text hover:underline flex items-center gap-1 min-h-[44px] sm:min-h-[28px] px-1 sm:-my-1"
                   >
                     <span>{t('egress.buatTokenCf')}</span>
                     <ExternalLink className="w-3 h-3" />
@@ -446,7 +446,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label htmlFor="cf-gateway-id" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">
+                  <label htmlFor="cf-gateway-id" className="block text-label font-medium uppercase tracking-wider text-text-muted mb-1.5">
                     Gateway ID (Cloudflare)
                   </label>
                   <input
@@ -459,7 +459,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
                   />
                 </div>
                 <div>
-                  <label htmlFor="cf-pool-name" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">
+                  <label htmlFor="cf-pool-name" className="block text-label font-medium uppercase tracking-wider text-text-muted mb-1.5">
                     {t('egress.namaPoolRoutexOpsional')}
                   </label>
                   <input
@@ -480,7 +480,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
                   checked={cfEnableCache}
                   onChange={(e) => setCfEnableCache(e.target.checked)}
                 />
-                <span className="text-[11px] text-text-muted block pl-6">
+                <span className="text-label text-text-muted block pl-6">
                   {t('egress.edgeCachePetunjuk')}
                 </span>
 
@@ -516,21 +516,21 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
                 <div className="font-semibold flex items-center gap-1.5 text-status-info">
                   <span>{t('egress.keunggulanDeno')}</span>
                 </div>
-                <p className="text-[11px] leading-relaxed text-status-info/80">
+                <p className="text-label leading-relaxed text-status-info/80">
                   {t('egress.keunggulanDenoIsi')}
                 </p>
               </div>
 
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label htmlFor="deno-token" className="text-[11px] font-medium uppercase tracking-wider text-text-muted">
+                  <label htmlFor="deno-token" className="text-label font-medium uppercase tracking-wider text-text-muted">
                     Deno Deploy Access Token *
                   </label>
                   <a
                     href="https://dash.deno.com/account#access-tokens"
                     target="_blank"
                     rel="noreferrer"
-                    className="text-[11px] text-accent-text hover:underline flex items-center gap-1 min-h-[44px] sm:min-h-[28px] px-1 sm:-my-1"
+                    className="text-label text-accent-text hover:underline flex items-center gap-1 min-h-[44px] sm:min-h-[28px] px-1 sm:-my-1"
                   >
                     <span>{t('egress.dapatkanTokenDeno')}</span>
                     <ExternalLink className="w-3 h-3" />
@@ -563,7 +563,7 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label htmlFor="deno-project-name" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">
+                  <label htmlFor="deno-project-name" className="block text-label font-medium uppercase tracking-wider text-text-muted mb-1.5">
                     {t('egress.namaProyekDeno')}
                   </label>
                   <input
@@ -574,12 +574,12 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
                     onChange={(e) => setDenoProjectName(e.target.value)}
                     className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
                   />
-                  <span className="text-[11px] text-text-muted mt-1 block">
+                  <span className="text-label text-text-muted mt-1 block">
                     {t('egress.domainAkhir', { nama: denoProjectName || 'project' })}
                   </span>
                 </div>
                 <div>
-                  <label htmlFor="deno-pool-name" className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5">
+                  <label htmlFor="deno-pool-name" className="block text-label font-medium uppercase tracking-wider text-text-muted mb-1.5">
                     {t('egress.namaPoolRoutexOpsional')}
                   </label>
                   <input

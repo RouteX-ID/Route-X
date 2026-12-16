@@ -58,7 +58,7 @@ describe('sapuan B-1739 — tombol preset masa berlaku menyentuh lantai formulir
   it('preset CreateAPIKeyDrawer min-h 44px ponsel / 38px desktop', () => {
     const sumber = bacaWeb('components/apikeys/CreateAPIKeyDrawer.tsx');
     expect(sumber).toContain(
-      'py-2 px-1 min-h-[44px] sm:min-h-[38px] text-[11px] font-medium rounded-nav',
+      'py-2 px-1 min-h-[44px] sm:min-h-[38px] text-label font-medium rounded-nav',
     );
   });
 });

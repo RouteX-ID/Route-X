@@ -62,7 +62,7 @@ describe('Q-01 — label formulir drawer seragam gaya KPI', () => {
     ]],
     ['components/apikeys/CreateAPIKeyDrawer.tsx', [
       'block text-xs font-semibold text-text-primary',
-      'block text-[11px] text-text-muted mb-1',
+      'block text-label text-text-muted mb-1',
     ]],
     ['pages/Users.tsx', [
       'block text-xs font-medium text-text-secondary',
@@ -82,7 +82,7 @@ describe('Q-01 — label formulir drawer seragam gaya KPI', () => {
       'block text-xs font-semibold text-text-secondary uppercase mb-1',
     ]],
     ['components/routing/RuleProvidersDrawer.tsx', [
-      'text-[11px] text-text-secondary">Bobot',
+      'text-label text-text-secondary">Bobot',
     ]],
     ['components/budgets/CreateBudgetDrawer.tsx', [
       'block text-xs font-medium text-text-secondary mb-1.5',
@@ -153,7 +153,7 @@ describe('Q-03 — nilai non-interaktif tidak lagi berwarna aksen', () => {
       ['components/requests/RequestInspectorModal.tsx', 'font-mono font-bold text-accent-text'],
       ['components/requests/RequestInspectorModal.tsx', 'font-mono text-accent-text font-bold'],
       ['components/apikeys/APIKeyCard.tsx', 'text-accent-text font-medium">Semua Model'],
-      ['components/requests/RequestTableRow.tsx', 'text-[11px] text-accent-text font-mono'],
+      ['components/requests/RequestTableRow.tsx', 'text-label text-accent-text font-mono'],
       ['components/requests/RequestCardMobile.tsx', 'text-accent-text font-semibold'],
       ['components/cli/CLIToolCard.tsx', 'text-accent-text font-medium">Auto-Failover'],
     ];

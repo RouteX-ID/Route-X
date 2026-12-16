@@ -67,7 +67,7 @@ export const RequestCardMobile: React.FC<RequestCardMobileProps> = ({
             {labelModel(request.requested_model || request.model_id)}
           </span>
         </div>
-        <span className="text-[11px] text-text-muted font-mono whitespace-nowrap">
+        <span className="text-label text-text-muted font-mono whitespace-nowrap">
           {/* Tanggal + jam (audit3 V-FF-35): dulu hanya jam, sehingga
               permintaan kemarin dan hari ini tak bisa dibedakan. */}
           {/* S-01: kini lewat formatter TERPUSAT (formatTanggal +
@@ -78,7 +78,7 @@ export const RequestCardMobile: React.FC<RequestCardMobileProps> = ({
       </div>
 
       {/* Baris 2: Provider, Latency Pill, dan Token */}
-      <div className="flex items-center justify-between text-[11px] font-mono text-text-secondary gap-2">
+      <div className="flex items-center justify-between text-label font-mono text-text-secondary gap-2">
         <span className="text-text-muted truncate max-w-[140px] flex items-center gap-1">
           {/* B-1063: title nilai penuh pada nama provider terpotong;
               nilai PENUH juga tampil di inspektor (baris Provider). */}
@@ -86,7 +86,7 @@ export const RequestCardMobile: React.FC<RequestCardMobileProps> = ({
             {request.provider_name || request.provider_id || '-'}
           </span>
           {request.is_stream && (
-            <span className="text-[11px] px-1 py-0.5 rounded bg-bg-surface-3 text-accent-text border border-border/50">
+            <span className="text-label px-1 py-0.5 rounded bg-bg-surface-3 text-accent-text border border-border/50">
               SSE
             </span>
           )}
@@ -94,7 +94,7 @@ export const RequestCardMobile: React.FC<RequestCardMobileProps> = ({
         <div className="flex items-center gap-2 shrink-0">
           {/* Latency Pill */}
           <span
-            className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-chip text-[11px] font-mono font-bold border ${latencyStyle.bg} ${latencyStyle.text} ${latencyStyle.border}`}
+            className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-chip text-label font-mono font-bold border ${latencyStyle.bg} ${latencyStyle.text} ${latencyStyle.border}`}
           >
             <span className={`w-1 h-1 rounded-full ${latencyStyle.dot}`} aria-hidden="true" />
             <span>{formatDurasiMs(request.duration_ms)}</span>
@@ -107,7 +107,7 @@ export const RequestCardMobile: React.FC<RequestCardMobileProps> = ({
             {request.total_tokens != null ? `${formatAngka(request.total_tokens)} tok` : '-'}
             {request.usage_source === 'lantai' && (
               <span
-                className="ml-1.5 font-mono text-[11px] font-normal text-text-muted"
+                className="ml-1.5 font-mono text-label font-normal text-text-muted"
                 title={t('permintaan.tokenLantaiJudul')}
               >
                 {t('permintaan.lantai')}
@@ -119,7 +119,7 @@ export const RequestCardMobile: React.FC<RequestCardMobileProps> = ({
 
       {/* Baris 3: Biaya, TTFT, & Klien — kolom yang dulu hanya ada di tabel
           desktop (V-FF-35), padahal kartu ini satu-satunya tampilan mobile. */}
-      <div className="flex items-center justify-between text-[11px] font-mono text-text-secondary gap-2">
+      <div className="flex items-center justify-between text-label font-mono text-text-secondary gap-2">
         <span className="text-text-primary font-semibold">
           {request.unpriced ? (
             <span className="text-amber-400" title={t('permintaan.belumAdaHargaJudul')}>
@@ -137,7 +137,7 @@ export const RequestCardMobile: React.FC<RequestCardMobileProps> = ({
       </div>
 
       {/* Baris 4: ID Request & Tombol Aksi */}
-      <div className="flex items-center justify-between text-[11px] text-text-muted font-mono pt-1.5 border-t border-border/60">
+      <div className="flex items-center justify-between text-label text-text-muted font-mono pt-1.5 border-t border-border/60">
         {/* B-963: nilai penuh pada title elemen terpotong (pola B-890). */}
         <span className="truncate max-w-[200px]" title={request.request_id}>ID: {request.request_id}</span>
         <span className="text-accent-text flex items-center gap-0.5 font-medium min-h-[32px] items-center">

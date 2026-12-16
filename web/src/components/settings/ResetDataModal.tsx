@@ -97,7 +97,7 @@ export const ResetDataModal: React.FC<ResetDataModalProps> = ({
         </div>
 
         <div>
-          <label htmlFor="reset-konfirmasi" className="block text-[11px] font-medium text-text-muted mb-1">
+          <label htmlFor="reset-konfirmasi" className="block text-label font-medium text-text-muted mb-1">
             {t('pengaturan.ketikUntukKonfirmasiAwal')}<span className="font-mono font-bold text-text-primary">RESET</span>{t('pengaturan.ketikUntukKonfirmasiAkhir')}
           </label>
           <input

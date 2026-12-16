@@ -241,7 +241,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
             className="p-3 md:rounded-lg hover:bg-bg-surface-2/50 cursor-pointer transition-colors space-y-1.5 group"
           >
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-bg-surface-2 text-text-secondary border border-border-hover/60 font-medium">
+              <span className="text-label font-mono px-1.5 py-0.5 rounded bg-bg-surface-2 text-text-secondary border border-border-hover/60 font-medium">
                 {t('dasbor.panduanLangkah', { nomor: 1 })}
               </span>
               <Server className="w-3.5 h-3.5 text-text-muted group-hover:text-text-secondary transition-colors" aria-hidden="true" />
@@ -249,7 +249,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
             <h4 className="text-xs font-medium text-text-primary group-hover:text-white transition-colors">
               {t('dasbor.panduanLangkah1Judul')}
             </h4>
-            <p className="text-[11px] text-text-secondary leading-relaxed">
+            <p className="text-label text-text-secondary leading-relaxed">
               {t('dasbor.panduanLangkah1Isi')}
             </p>
           </div>
@@ -270,7 +270,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
             className="p-3 md:rounded-lg hover:bg-bg-surface-2/50 cursor-pointer transition-colors space-y-1.5 group"
           >
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-bg-surface-2 text-text-secondary border border-border-hover/60 font-medium">
+              <span className="text-label font-mono px-1.5 py-0.5 rounded bg-bg-surface-2 text-text-secondary border border-border-hover/60 font-medium">
                 {t('dasbor.panduanLangkah', { nomor: 2 })}
               </span>
               <KeyRound className="w-3.5 h-3.5 text-text-muted group-hover:text-text-secondary transition-colors" aria-hidden="true" />
@@ -278,7 +278,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
             <h4 className="text-xs font-medium text-text-primary group-hover:text-white transition-colors">
               {t('dasbor.panduanLangkah2Judul')}
             </h4>
-            <p className="text-[11px] text-text-secondary leading-relaxed">
+            <p className="text-label text-text-secondary leading-relaxed">
               {t('dasbor.panduanLangkah2Isi')}
             </p>
           </div>
@@ -297,7 +297,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
             className="p-3 md:rounded-lg hover:bg-bg-surface-2/50 cursor-pointer transition-colors space-y-1.5 group"
           >
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-bg-surface-2 text-text-secondary border border-border-hover/60 font-medium">
+              <span className="text-label font-mono px-1.5 py-0.5 rounded bg-bg-surface-2 text-text-secondary border border-border-hover/60 font-medium">
                 {t('dasbor.panduanLangkah', { nomor: 3 })}
               </span>
               <Terminal className="w-3.5 h-3.5 text-text-muted group-hover:text-text-secondary transition-colors" aria-hidden="true" />
@@ -305,7 +305,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
             <h4 className="text-xs font-medium text-text-primary group-hover:text-white transition-colors">
               {t('dasbor.panduanLangkah3Judul')}
             </h4>
-            <p className="text-[11px] text-text-secondary leading-relaxed">
+            <p className="text-label text-text-secondary leading-relaxed">
               {t('dasbor.panduanLangkah3Isi')}
             </p>
           </div>
@@ -351,12 +351,12 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
           </div>
 
           <div role="tabpanel" id="quickstart-tabpanel" aria-labelledby={`quickstart-tab-${activeCodeTab}`} className="relative rounded-md bg-bg-base border border-border overflow-hidden font-mono text-xs">
-            <div className="flex items-center justify-between px-3 py-1.5 border-b border-border bg-bg-surface-1/60 text-[11px] text-text-secondary">
+            <div className="flex items-center justify-between px-3 py-1.5 border-b border-border bg-bg-surface-1/60 text-label text-text-secondary">
               <span>{t('dasbor.panduanIntegrasiLabel', { label: CODE_SNIPPETS[activeCodeTab].label })}</span>
               <button
                 type="button"
                 onClick={() => handleCopyCodeSnippet(CODE_SNIPPETS[activeCodeTab].code)}
-                className="inline-flex items-center gap-1.5 px-2 py-0.5 min-h-[28px] rounded text-[11px] text-text-secondary hover:text-white hover:bg-bg-surface-2 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-2 py-0.5 min-h-[28px] rounded text-label text-text-secondary hover:text-white hover:bg-bg-surface-2 transition-colors cursor-pointer"
               >
                 {codeCopied ? (
                   <>
@@ -371,7 +371,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
                 )}
               </button>
             </div>
-            <pre className="p-3 overflow-x-auto text-text-secondary leading-relaxed text-[11px] scrollbar-thin">
+            <pre className="p-3 overflow-x-auto text-text-secondary leading-relaxed text-label scrollbar-thin">
               {CODE_SNIPPETS[activeCodeTab].code}
             </pre>
           </div>
@@ -397,11 +397,11 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
                   <Wrench className="w-3.5 h-3.5 text-text-muted" aria-hidden="true" />
                   {t('dasbor.panduanAsistenKode')}
                 </span>
-                <span className="text-[11px] px-1.5 py-0.5 rounded bg-bg-surface-2 text-text-secondary border border-border-hover/60 font-mono">
+                <span className="text-label px-1.5 py-0.5 rounded bg-bg-surface-2 text-text-secondary border border-border-hover/60 font-mono">
                   Claude / Codex
                 </span>
               </div>
-              <p className="text-[11px] text-text-secondary leading-relaxed">
+              <p className="text-label text-text-secondary leading-relaxed">
                 {t('dasbor.panduanAsistenKodeIsi')}
               </p>
             </button>
@@ -416,11 +416,11 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
                   <Coins className="w-3.5 h-3.5 text-text-muted" aria-hidden="true" />
                   {t('dasbor.panduanHematBiaya')}
                 </span>
-                <span className="text-[11px] px-1.5 py-0.5 rounded bg-bg-surface-2 text-text-secondary border border-border-hover/60 font-mono">
+                <span className="text-label px-1.5 py-0.5 rounded bg-bg-surface-2 text-text-secondary border border-border-hover/60 font-mono">
                   DeepSeek / Groq
                 </span>
               </div>
-              <p className="text-[11px] text-text-secondary leading-relaxed">
+              <p className="text-label text-text-secondary leading-relaxed">
                 {t('dasbor.panduanHematBiayaIsi')}
               </p>
             </button>
@@ -435,11 +435,11 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
                   <ShieldCheck className="w-3.5 h-3.5 text-text-muted" aria-hidden="true" />
                   {t('dasbor.panduanAntiGangguan')}
                 </span>
-                <span className="text-[11px] px-1.5 py-0.5 rounded bg-bg-surface-2 text-text-secondary border border-border-hover/60 font-mono">
+                <span className="text-label px-1.5 py-0.5 rounded bg-bg-surface-2 text-text-secondary border border-border-hover/60 font-mono">
                   {t('dasbor.panduanFailoverOtomatis')}
                 </span>
               </div>
-              <p className="text-[11px] text-text-secondary leading-relaxed">
+              <p className="text-label text-text-secondary leading-relaxed">
                 {t('dasbor.panduanAntiGangguanIsi')}
               </p>
             </button>
@@ -491,13 +491,13 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
 
               <div className="space-y-2">
                 <h3 className="font-medium text-text-primary">{t('dasbor.panduanParameterSambungan')}</h3>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 font-mono text-[11px]">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 font-mono text-label">
                   <div className="p-2.5 rounded-md bg-bg-surface-1 border border-border">
-                    <span className="text-text-muted block text-[11px]">{t('dasbor.panduanEndpointOpenAi')}</span>
+                    <span className="text-text-muted block text-label">{t('dasbor.panduanEndpointOpenAi')}</span>
                     <span className="text-text-primary">{asal}/v1</span>
                   </div>
                   <div className="p-2.5 rounded-md bg-bg-surface-1 border border-border">
-                    <span className="text-text-muted block text-[11px]">{t('dasbor.panduanEndpointAnthropic')}</span>
+                    <span className="text-text-muted block text-label">{t('dasbor.panduanEndpointAnthropic')}</span>
                     <span className="text-text-primary">{asal}</span>
                   </div>
                 </div>
@@ -513,7 +513,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
                         `export OPENAI_BASE_URL="${asal}/v1"\nexport ANTHROPIC_BASE_URL="${asal}"\nexport OPENAI_API_KEY="${kunciPlaceholder}"\nexport ANTHROPIC_API_KEY="${kunciPlaceholder}"`
                       )
                     }
-                    className="inline-flex items-center gap-1 min-h-[28px] px-2 py-0.5 rounded hover:bg-bg-surface-2 text-[11px] text-text-secondary hover:text-white font-mono cursor-pointer"
+                    className="inline-flex items-center gap-1 min-h-[28px] px-2 py-0.5 rounded hover:bg-bg-surface-2 text-label text-text-secondary hover:text-white font-mono cursor-pointer"
                   >
                     {recipeCopied ? (
                       <Check className="w-3 h-3 text-emerald-400" aria-hidden="true" />
@@ -523,7 +523,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
                     <span>{recipeCopied ? t('dasbor.panduanTersalin') : t('dasbor.panduanSalinCuplikan')}</span>
                   </button>
                 </div>
-                <pre className="p-3 rounded-md bg-bg-surface-1 border border-border font-mono text-[11px] text-text-secondary overflow-x-auto leading-relaxed">
+                <pre className="p-3 rounded-md bg-bg-surface-1 border border-border font-mono text-label text-text-secondary overflow-x-auto leading-relaxed">
 {`export OPENAI_BASE_URL="${asal}/v1"
 export ANTHROPIC_BASE_URL="${asal}"
 export OPENAI_API_KEY="${kunciPlaceholder}"

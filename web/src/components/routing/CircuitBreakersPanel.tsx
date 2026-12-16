@@ -218,22 +218,22 @@ export const CircuitBreakersPanel: React.FC<CircuitBreakersPanelProps> = ({
                   {t('perutean.pemutusSirkuit')}
                 </h3>
                 {klaimTerganggu ? (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-500/15 text-rose-400 border border-rose-500/30">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-label font-semibold bg-rose-500/15 text-rose-400 border border-rose-500/30">
                     <span className="w-2 h-2 rounded-full bg-rose-400 animate-ping" aria-hidden="true" />
                     {tJamak('perutean.sirkuitTergangguSatu', 'perutean.sirkuitTergangguLain', totalAbnormalBreakers)}
                   </span>
                 ) : klaimSehat ? (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-label font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
                     <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" aria-hidden="true" />
                     {t('perutean.semuaNormal')}
                   </span>
                 ) : klaimBelumTerukur ? (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-bg-surface-2 text-text-muted border border-border">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-label font-semibold bg-bg-surface-2 text-text-muted border border-border">
                     <span className="w-2 h-2 rounded-full bg-text-muted" aria-hidden="true" />
                     {tJamak('perutean.sirkuitBelumTerukurSatu', 'perutean.sirkuitBelumTerukurLain', totalUnknownBreakers)}
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-bg-surface-2 text-text-muted border border-border">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-label font-semibold bg-bg-surface-2 text-text-muted border border-border">
                     <span className="w-2 h-2 rounded-full bg-text-muted" aria-hidden="true" />
                     {isBreakersLoading ? t('perutean.memuatStatusSirkuit') : t('perutean.statusSirkuitTidakTersedia')}
                   </span>
@@ -303,7 +303,7 @@ export const CircuitBreakersPanel: React.FC<CircuitBreakersPanelProps> = ({
             {/* 3 Telemetry Chips */}
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 w-full md:w-auto flex-shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-border/40">
               <div className="px-3 py-2 text-center">
-                <span className="text-[11px] text-text-muted block font-sans">{t('perutean.penyediaDipantau')}</span>
+                <span className="text-label text-text-muted block font-sans">{t('perutean.penyediaDipantau')}</span>
                 <span className="text-xs font-bold font-mono text-text-primary">
                   {t('perutean.terhubungNilai', {
                     jumlah: teksHitungKeadaan(
@@ -314,13 +314,13 @@ export const CircuitBreakersPanel: React.FC<CircuitBreakersPanelProps> = ({
                 </span>
               </div>
               <div className="px-3 py-2 text-center">
-                <span className="text-[11px] text-text-muted block font-sans">{t('perutean.sirkuitTerputus')}</span>
+                <span className="text-label text-text-muted block font-sans">{t('perutean.sirkuitTerputus')}</span>
                 <span className="text-xs font-bold font-mono text-emerald-400">
                   {t('perutean.nolAman')}
                 </span>
               </div>
               <div className="col-span-2 sm:col-span-1 px-3 py-2 text-center">
-                <span className="text-[11px] text-text-muted block font-sans">{t('perutean.ambangIsolasi')}</span>
+                <span className="text-label text-text-muted block font-sans">{t('perutean.ambangIsolasi')}</span>
                 {/* Polesan Q-03: nilai pasif — teks utama, bukan aksen. */}
                 <span className="text-xs font-bold font-mono text-text-primary">
                   {ruleGlobalTeratas && !rulesGagal
@@ -397,7 +397,7 @@ export const CircuitBreakersPanel: React.FC<CircuitBreakersPanelProps> = ({
                   <div>
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <span className="text-[11px] text-text-muted font-sans uppercase tracking-wider block font-semibold">
+                        <span className="text-label text-text-muted font-sans uppercase tracking-wider block font-semibold">
                           {t('perutean.penyediaUpstream')}
                         </span>
                         <h4 className="text-xs font-bold text-text-primary truncate">
@@ -411,12 +411,12 @@ export const CircuitBreakersPanel: React.FC<CircuitBreakersPanelProps> = ({
                             dari sumber breakers sendiri: bukan data
                             basi, tanpa penanda. */}
                         {providersGagal && provObj && (
-                          <p role="status" className="text-[11px] text-amber-300 flex items-start gap-1.5 mt-0.5">
+                          <p role="status" className="text-label text-amber-300 flex items-start gap-1.5 mt-0.5">
                             <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-px" aria-hidden="true" />
                             <span>{t('perutean.namaPenyediaBasi')}</span>
                           </p>
                         )}
-                        <span className="text-[11px] font-mono text-sky-300 block truncate font-medium">
+                        <span className="text-label font-mono text-sky-300 block truncate font-medium">
                           {b.model || t('perutean.semuaModelPenyedia')}
                         </span>
                       </div>
@@ -432,7 +432,7 @@ export const CircuitBreakersPanel: React.FC<CircuitBreakersPanelProps> = ({
                     {/* B-1658: rincian teknis tanpa kotak berbingkai lagi —
                         satu tingkat kartu saja; pemisah cukup garis atas. */}
                     <div className="mt-3 pt-3 border-t border-border/40 text-xs space-y-1.5 font-mono">
-                      <div className="flex justify-between items-center text-text-muted text-[11px]">
+                      <div className="flex justify-between items-center text-text-muted text-label">
                         <span className="flex items-center gap-1">
                           <AlertTriangle className="w-3 h-3 text-rose-400" aria-hidden="true" />
                           {t('perutean.kegagalanKonsekutif')}
@@ -442,7 +442,7 @@ export const CircuitBreakersPanel: React.FC<CircuitBreakersPanelProps> = ({
                         </span>
                       </div>
                       {b.next_probe_at && (
-                        <div className="flex justify-between items-center text-text-muted text-[11px]">
+                        <div className="flex justify-between items-center text-text-muted text-label">
                           <span className="flex items-center gap-1">
                             <Radio className="w-3 h-3 text-amber-400" aria-hidden="true" />
                             {t('perutean.jadwalUjiProbe')}
@@ -462,7 +462,7 @@ export const CircuitBreakersPanel: React.FC<CircuitBreakersPanelProps> = ({
                           </span>
                         </div>
                       )}
-                      <div className="flex justify-between items-center text-text-muted text-[11px]">
+                      <div className="flex justify-between items-center text-text-muted text-label">
                         <span className="flex items-center gap-1">
                           <ShieldCheck className="w-3 h-3 text-sky-400" aria-hidden="true" />
                           {t('perutean.konfigurasiEfektif')}
@@ -480,7 +480,7 @@ export const CircuitBreakersPanel: React.FC<CircuitBreakersPanelProps> = ({
                         </span>
                       </div>
                       {konf && !konfMeragukan && (
-                        <div className="text-[11px] text-text-muted text-right">
+                        <div className="text-label text-text-muted text-right">
                           {t('perutean.dariAturan', { nama: konf.rule.name })}
                           {konf.jumlahRuleLain > 0 &&
                             tJamak(

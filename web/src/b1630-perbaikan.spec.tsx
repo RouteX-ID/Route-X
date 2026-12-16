@@ -424,10 +424,10 @@ describe('B-1630 butir 4 — title teks-utuh untuk elipsis', () => {
       }),
     );
     // Teks kind tampil dua kali (kartu provider + kepala drawer);
-    // yang diuji adalah span kepala drawer (kelas text-[11px]).
+    // yang diuji adalah span kepala drawer (kelas text-label).
     const kandidat = await screen.findAllByText('openai-compatible-custom');
     const span = kandidat.find((el) =>
-      (el.getAttribute('class') ?? '').includes('text-[11px]'),
+      (el.getAttribute('class') ?? '').includes('text-label'),
     );
     expect(span).toBeDefined();
     expect(span).toHaveAttribute('title', 'openai-compatible-custom');

@@ -288,7 +288,7 @@ export const RequestInspectorModal: React.FC<RequestInspectorModalProps> = ({
             <span className="text-xs font-medium text-text-muted">{t('permintaan.totalDurasi')}</span>
             <div className="mt-1 flex items-center gap-1.5">
               <span className="font-mono font-bold text-text-primary">{formatDurasiMs(request.duration_ms)}</span>
-              <span className={`text-[11px] font-mono px-1.5 py-0.5 rounded-chip border ${latencyStyle.bg} ${latencyStyle.text} ${latencyStyle.border}`}>
+              <span className={`text-label font-mono px-1.5 py-0.5 rounded-chip border ${latencyStyle.bg} ${latencyStyle.text} ${latencyStyle.border}`}>
                 {latencyStyle.label}
               </span>
             </div>
@@ -303,12 +303,12 @@ export const RequestInspectorModal: React.FC<RequestInspectorModalProps> = ({
                 TANPA baris sumber (jangan mengarang label upstream
                 untuk baris warisan). */}
             {request.usage_source === 'lantai' && (
-              <div className="mt-0.5 text-[11px] font-mono text-text-muted">
+              <div className="mt-0.5 text-label font-mono text-text-muted">
                 {t('permintaan.sumberLantai')}
               </div>
             )}
             {request.usage_source === 'upstream' && (
-              <div className="mt-0.5 text-[11px] font-mono text-text-muted">
+              <div className="mt-0.5 text-label font-mono text-text-muted">
                 {t('permintaan.sumberUpstream')}
               </div>
             )}
@@ -406,7 +406,7 @@ export const RequestInspectorModal: React.FC<RequestInspectorModalProps> = ({
               />
             )}
           </div>
-          <div className="flex flex-wrap items-center gap-3 text-[11px] text-text-muted pt-0.5">
+          <div className="flex flex-wrap items-center gap-3 text-label text-text-muted pt-0.5">
             {events.length > 0 ? (
               events.map((ev, idx) => (
                 <span key={idx} className="flex items-center gap-1 font-mono">
@@ -554,7 +554,7 @@ export const RequestInspectorModal: React.FC<RequestInspectorModalProps> = ({
                   <div>
                     <span className="text-text-muted font-semibold block mb-1.5">{t('permintaan.headerPermintaan')}</span>
                     {reqHeadersAda ? (
-                      <pre className="p-4 bg-bg-surface-1 rounded-inner border border-border/80 font-mono text-[11px] overflow-x-auto max-h-48 whitespace-pre-wrap text-text-primary">
+                      <pre className="p-4 bg-bg-surface-1 rounded-inner border border-border/80 font-mono text-label overflow-x-auto max-h-48 whitespace-pre-wrap text-text-primary">
                         {reqHeadersFormatted}
                       </pre>
                     ) : (
@@ -566,7 +566,7 @@ export const RequestInspectorModal: React.FC<RequestInspectorModalProps> = ({
                   <div>
                     <span className="text-text-muted font-semibold block mb-1.5">{t('permintaan.headerRespons')}</span>
                     {resHeadersAda ? (
-                      <pre className="p-4 bg-bg-surface-1 rounded-inner border border-border/80 font-mono text-[11px] overflow-x-auto max-h-48 whitespace-pre-wrap text-text-primary">
+                      <pre className="p-4 bg-bg-surface-1 rounded-inner border border-border/80 font-mono text-label overflow-x-auto max-h-48 whitespace-pre-wrap text-text-primary">
                         {resHeadersFormatted}
                       </pre>
                     ) : (
@@ -594,7 +594,7 @@ export const RequestInspectorModal: React.FC<RequestInspectorModalProps> = ({
                   {isCurlCopied ? t('permintaan.curlTersalin') : t('permintaan.salinCurl')}
                 </Button>
               </div>
-              <pre className="p-4 bg-bg-surface-1 rounded-inner border border-border/80 font-mono text-[11px] overflow-x-auto max-h-56 whitespace-pre-wrap text-emerald-300">
+              <pre className="p-4 bg-bg-surface-1 rounded-inner border border-border/80 font-mono text-label overflow-x-auto max-h-56 whitespace-pre-wrap text-emerald-300">
                 {generateCurlCommand(request, payload)}
               </pre>
             </div>
@@ -613,19 +613,19 @@ export const RequestInspectorModal: React.FC<RequestInspectorModalProps> = ({
             ) : payload ? (
               <div className="space-y-3 text-xs">
                 {payload.truncated && (
-                  <div className="text-[11px] text-amber-500">
+                  <div className="text-label text-amber-500">
                     {t('permintaan.payloadTerpotong', { ukuran: payload.size_bytes ?? 0 })}
                   </div>
                 )}
                 <div>
                   <span className="text-text-muted block mb-1 font-medium">{t('permintaan.bodyPermintaan')}</span>
-                  <pre className="p-4 bg-bg-surface-1 rounded-inner border border-border/80 font-mono text-[11px] overflow-x-auto max-h-48 whitespace-pre-wrap text-text-primary">
+                  <pre className="p-4 bg-bg-surface-1 rounded-inner border border-border/80 font-mono text-label overflow-x-auto max-h-48 whitespace-pre-wrap text-text-primary">
                     {highlightJson(requestFormatted)}
                   </pre>
                 </div>
                 <div>
                   <span className="text-text-muted block mb-1 font-medium">{t('permintaan.bodyRespons')}</span>
-                  <pre className="p-4 bg-bg-surface-1 rounded-inner border border-border/80 font-mono text-[11px] overflow-x-auto max-h-48 whitespace-pre-wrap text-text-primary">
+                  <pre className="p-4 bg-bg-surface-1 rounded-inner border border-border/80 font-mono text-label overflow-x-auto max-h-48 whitespace-pre-wrap text-text-primary">
                     {highlightJson(responseFormatted)}
                   </pre>
                 </div>

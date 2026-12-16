@@ -126,7 +126,7 @@ export const ProviderCard: React.FC<ProviderCardProps> = ({
               {p.display_name || p.name}
             </h3>
             {isCustom && (
-              <span className="px-1.5 py-0.5 text-[11px] font-mono rounded bg-bg-surface-2 text-text-secondary border border-border flex-shrink-0">
+              <span className="px-1.5 py-0.5 text-label font-mono rounded bg-bg-surface-2 text-text-secondary border border-border flex-shrink-0">
                 {t('penyedia.kustom')}
               </span>
             )}
@@ -246,12 +246,12 @@ export const ProviderCard: React.FC<ProviderCardProps> = ({
                 type="button"
                 onClick={() => onQuickAddAccount(p)}
                 aria-label={t('penyedia.tambahKunciAria', { nama: p.display_name || p.name })}
-                className="text-[11px] text-accent-text hover:underline shrink-0 font-medium cursor-pointer min-h-[44px] sm:min-h-[32px] flex items-center"
+                className="text-label text-accent-text hover:underline shrink-0 font-medium cursor-pointer min-h-[44px] sm:min-h-[32px] flex items-center"
               >
                 {t('penyedia.tambahKunci')}
               </button>
             ) : (
-              <span className="text-[11px] text-text-muted font-mono flex items-center gap-1 shrink-0">
+              <span className="text-label text-text-muted font-mono flex items-center gap-1 shrink-0">
                 <Shield className="w-3 h-3 text-emerald-400/80" aria-hidden="true" />
                 AES-GCM
               </span>

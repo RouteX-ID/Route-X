@@ -53,10 +53,10 @@ export const InfoBanner: React.FC<InfoBannerProps> = ({
       <div className="flex gap-2.5">
         <Ikon className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
         <div className="flex-1 min-w-0">
-          <p className="text-[11px] leading-relaxed font-medium">{summary}</p>
+          <p className="text-label leading-relaxed font-medium">{summary}</p>
           {adaDetail && (
             <div className={terbuka ? 'mt-1.5' : 'hidden'}>
-              <div className="text-[11px] leading-relaxed opacity-90">{children}</div>
+              <div className="text-label leading-relaxed opacity-90">{children}</div>
             </div>
           )}
         </div>
@@ -65,7 +65,7 @@ export const InfoBanner: React.FC<InfoBannerProps> = ({
             type="button"
             onClick={() => setTerbuka((v) => !v)}
             aria-expanded={terbuka}
-            className="shrink-0 self-start inline-flex items-center gap-1 text-[11px] font-semibold underline-offset-2 hover:underline cursor-pointer min-h-[44px] sm:min-h-[28px]"
+            className="shrink-0 self-start inline-flex items-center gap-1 text-label font-semibold underline-offset-2 hover:underline cursor-pointer min-h-[44px] sm:min-h-[28px]"
           >
             {t('umum.detail')}
             <ChevronDown

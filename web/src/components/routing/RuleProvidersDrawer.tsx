@@ -239,7 +239,7 @@ export const RuleProvidersDrawer: React.FC<RuleProvidersDrawerProps> = ({
       >
 <BannerSumberGagal sumberBasi={sumberBasi} sumberKosong={sumberKosong} sumberGagal={sumberGagal} />
         {galatProvider && (
-          <GalatField id="rule-providers-galat" className="text-[11px] text-status-error">
+          <GalatField id="rule-providers-galat" className="text-label text-status-error">
             {t(galatProvider.kunci, galatProvider.nilai)}
           </GalatField>
         )}
@@ -271,19 +271,19 @@ export const RuleProvidersDrawer: React.FC<RuleProvidersDrawerProps> = ({
                   <div className="flex items-center gap-2 font-semibold text-text-primary cursor-pointer min-w-0">
                     <Checkbox id={`rule-provider-${p.id}`} checked={isChecked} onChange={() => toggleProvider(p.id)} aria-label={t('perutean.pilihPenyediaAria', { nama: p.display_name || p.name })} className="px-2 -mx-2" aria-invalid={galatProviderIds.includes(p.id) ? true : undefined} aria-describedby={galatProviderIds.includes(p.id) ? 'rule-providers-galat' : undefined} />
                     <label htmlFor={`rule-provider-${p.id}`} className="truncate cursor-pointer min-w-0" title={p.display_name || p.name}>{p.display_name || p.name}</label>
-                    <span className="text-[11px] text-text-muted font-mono shrink-0 whitespace-nowrap">({p.kind})</span>
+                    <span className="text-label text-text-muted font-mono shrink-0 whitespace-nowrap">({p.kind})</span>
                   </div>
                   {targetM ? (
                     <div className="mt-1.5 pl-8 min-w-0">
                       {matchedUpstream ? (
                         <span
-                          className="inline-block align-top px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 truncate max-w-full"
+                          className="inline-block align-top px-2 py-0.5 rounded-full text-label font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 truncate max-w-full"
                           title={matchedUpstream.upstream_model_name}
                         >
                           ✓ {matchedUpstream.upstream_model_name}
                         </span>
                       ) : (
-                        <span className="inline-block align-top px-2 py-0.5 rounded-full text-[11px] font-medium bg-bg-surface-2 text-text-muted border border-border/60">
+                        <span className="inline-block align-top px-2 py-0.5 rounded-full text-label font-medium bg-bg-surface-2 text-text-muted border border-border/60">
                           {t('perutean.modelTidakTersedia')}
                         </span>
                       )}
@@ -295,7 +295,7 @@ export const RuleProvidersDrawer: React.FC<RuleProvidersDrawerProps> = ({
                     {/* B-831: label kini terasosiasi sungguhan — InputBilangan
                         menerima id unik per provider dan label merujuknya
                         lewat htmlFor (sebelumnya label tanpa target). */}
-                    <label htmlFor={`bobot-provider-${p.id}`} className="text-[11px] font-medium uppercase tracking-wider text-text-muted">{t('perutean.bobot')}</label>
+                    <label htmlFor={`bobot-provider-${p.id}`} className="text-label font-medium uppercase tracking-wider text-text-muted">{t('perutean.bobot')}</label>
                     <div className="w-24">
                       <InputBilangan
                         id={`bobot-provider-${p.id}`}

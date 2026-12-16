@@ -1458,7 +1458,7 @@ export const Client: React.FC = () => {
                     </span>
                   }
                 />
-                <p className="text-[11px] text-text-muted">
+                <p className="text-label text-text-muted">
                   {t('client.kunciBaruKhususPerangkat')}
                   <code>inference</code>
                   {t('client.kunciBaruKhususPerangkat2')}
@@ -1466,7 +1466,7 @@ export const Client: React.FC = () => {
               </div>
             ) : (
               <div className="space-y-3">
-                <p className="text-[11px] text-text-muted">
+                <p className="text-label text-text-muted">
                   {t('client.memakaiKunciLamaEksplisit')}
                 </p>
                 <div className="block space-y-1">
@@ -1558,7 +1558,7 @@ export const Client: React.FC = () => {
                   {t('client.jalankanPerintahTerminal')}
                 </p>
                 <div className="flex items-start gap-2 bg-bg-surface-2 border border-border p-2 rounded-lg">
-                  <pre className="text-[11px] font-mono text-accent-text flex-1 overflow-x-auto whitespace-pre leading-relaxed select-all m-0">
+                  <pre className="text-label font-mono text-accent-text flex-1 overflow-x-auto whitespace-pre leading-relaxed select-all m-0">
                     {perintahSatuBaris}
                   </pre>
                   <Button
@@ -1590,7 +1590,7 @@ export const Client: React.FC = () => {
                     didukung Codex; tools.go:126-129, manager.go:3360).
                     Istilah "provider" diganti "penyedia" mengikuti
                     kosakata proyek. */}
-                <p className="text-[11px] leading-relaxed text-amber-300/90">
+                <p className="text-label leading-relaxed text-amber-300/90">
                   {t('client.peringatanCodex')}
                   <code className="font-mono">OPENAI_API_BASE</code>
                   {t('client.peringatanCodex2')}
@@ -1656,7 +1656,7 @@ export const Client: React.FC = () => {
                         </div>
                         {snippet ? (
                           <>
-                            <code className="block text-[11px] font-mono text-accent-text whitespace-nowrap overflow-x-auto select-all">
+                            <code className="block text-label font-mono text-accent-text whitespace-nowrap overflow-x-auto select-all">
                               {snippet.split('\n')[0]}
                             </code>
                             {/* Ronde 2 PR #55 temuan #2: perkakas tanpa
@@ -1670,7 +1670,7 @@ export const Client: React.FC = () => {
                                 padahal kunci itu terkirim ke endpoint
                                 bawaan perkakas. */}
                             {Object.keys(tool.env_vars || {}).length === 0 && tool.env_var_api_key && (
-                              <p className="text-[11px] leading-relaxed text-amber-300/90">
+                              <p className="text-label leading-relaxed text-amber-300/90">
                                 {t('client.perkakasBerkasKonfigurasi')}
                                 {publicBaseURL}/v1
                                 {t('client.perkakasBerkasKonfigurasi2')}
@@ -1678,7 +1678,7 @@ export const Client: React.FC = () => {
                             )}
                           </>
                         ) : (
-                          <p className="text-[11px] text-text-muted">
+                          <p className="text-label text-text-muted">
                             {t('client.perkakasTanpaVariabelLingkungan')}
                             {publicBaseURL}/v1
                             {t('client.perkakasTanpaVariabelLingkungan2')}
@@ -1944,7 +1944,7 @@ export const Client: React.FC = () => {
                   </label>
                 ))}
               </div>
-              <p className="text-[11px] text-text-muted">
+              <p className="text-label text-text-muted">
                 {t('client.kosongkanIsianHapusBatas')}
               </p>
             </fieldset>
@@ -1998,7 +1998,7 @@ export const Client: React.FC = () => {
                   className="w-24 bg-bg-surface-2 border border-border rounded-md px-3 py-2 min-h-[44px] sm:min-h-[38px] text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none font-mono"
                 />
               </div>
-              <p id={idPetunjukKedaluwarsa} className="text-[11px] text-text-muted">
+              <p id={idPetunjukKedaluwarsa} className="text-label text-text-muted">
                 {t('client.petunjukKedaluwarsa')}
               </p>
             </fieldset>

@@ -60,7 +60,7 @@ export const SystemTelemetrySection: React.FC<SystemTelemetrySectionProps> = ({ 
       : 0;
 
   const judulKelas = 'text-xs font-semibold text-text-primary block';
-  const subKelas = 'text-[11px] text-text-muted font-mono';
+  const subKelas = 'text-label text-text-muted font-mono';
   const nilaiKelas = 'text-lg font-bold text-text-primary font-mono tracking-tight';
 
   return (
@@ -85,7 +85,7 @@ export const SystemTelemetrySection: React.FC<SystemTelemetrySectionProps> = ({ 
                 <span className={subKelas}>{t('dasbor.rssProses')}</span>
               </div>
             </div>
-            <Badge variant="neutral" className="text-[11px] font-mono">
+            <Badge variant="neutral" className="text-label font-mono">
               {overview?.go_version || '-'}
             </Badge>
           </div>
@@ -98,7 +98,7 @@ export const SystemTelemetrySection: React.FC<SystemTelemetrySectionProps> = ({ 
 
           {/* Progress bar host RAM — netral, hangat hanya ≥ ambang */}
           <div className="mt-3">
-            <div className="flex items-center justify-between text-[11px] text-text-secondary mb-1.5 font-mono">
+            <div className="flex items-center justify-between text-label text-text-secondary mb-1.5 font-mono">
               <span>{overview ? t('dasbor.hostRam', { persen: formatPersen(hostRAMPct) }) : t('dasbor.hostRamKosong')}</span>
               <span className="text-text-muted">
                 {overview
@@ -147,7 +147,7 @@ export const SystemTelemetrySection: React.FC<SystemTelemetrySectionProps> = ({ 
                 <span className={subKelas}>{t('dasbor.totalTrafikJaringan')}</span>
               </div>
             </div>
-            <div className="px-2 py-0.5 rounded-full bg-bg-surface-2 border border-border text-[11px] font-mono text-text-secondary font-medium">
+            <div className="px-2 py-0.5 rounded-full bg-bg-surface-2 border border-border text-label font-mono text-text-secondary font-medium">
               {overview ? `${formatDesimal(overview.net_rate_mb_s ?? 0)} MB/s` : '—'}
             </div>
           </div>
@@ -156,7 +156,7 @@ export const SystemTelemetrySection: React.FC<SystemTelemetrySectionProps> = ({ 
             <div className={nilaiKelas}>
               {overview ? formatBytes(overview.net_total_bytes) : '-'}
             </div>
-            <span className="text-[11px] text-text-muted font-mono block mt-0.5">
+            <span className="text-label text-text-muted font-mono block mt-0.5">
               {t('dasbor.sejakMulai')}
             </span>
           </div>
@@ -216,7 +216,7 @@ export const SystemTelemetrySection: React.FC<SystemTelemetrySectionProps> = ({ 
                 <span className={subKelas}>{t('dasbor.proxy')}</span>
               </div>
             </div>
-            <div className="px-2 py-0.5 rounded-full bg-bg-surface-2 border border-border text-[11px] font-mono text-text-secondary font-medium">
+            <div className="px-2 py-0.5 rounded-full bg-bg-surface-2 border border-border text-label font-mono text-text-secondary font-medium">
               {overview ? overview.egress_active_mode || '—' : '—'}
             </div>
           </div>
@@ -225,7 +225,7 @@ export const SystemTelemetrySection: React.FC<SystemTelemetrySectionProps> = ({ 
             <div className={nilaiKelas}>
               {overview ? overview.egress_total_routes : '—'}
             </div>
-            <span className="text-[11px] text-text-muted font-mono block mt-0.5">
+            <span className="text-label text-text-muted font-mono block mt-0.5">
               {t('dasbor.jalurKeluar')}
             </span>
           </div>
@@ -243,11 +243,11 @@ export const SystemTelemetrySection: React.FC<SystemTelemetrySectionProps> = ({ 
               {!overview ? (
                 <span className="font-mono text-text-secondary">—</span>
               ) : overview.egress_active_mode === 'PROXIES on' ? (
-                <span className="text-emerald-400 font-mono text-[11px] flex items-center gap-1 font-medium">
+                <span className="text-emerald-400 font-mono text-label flex items-center gap-1 font-medium">
                   <CheckCircle2 className="w-3 h-3" /> {t('dasbor.beroperasi')}
                 </span>
               ) : overview.egress_active_mode === 'DIRECT' ? (
-                <span className="text-text-muted font-mono text-[11px] flex items-center gap-1">
+                <span className="text-text-muted font-mono text-label flex items-center gap-1">
                   {t('dasbor.peruteanLangsung')}
                 </span>
               ) : (
@@ -269,7 +269,7 @@ export const SystemTelemetrySection: React.FC<SystemTelemetrySectionProps> = ({ 
                 </span>
               </div>
             </div>
-            <Badge variant="neutral" className="text-[11px] font-mono">
+            <Badge variant="neutral" className="text-label font-mono">
               {overview?.container_cpu_cap != null
                 ? tJamak('dasbor.intiSatu', 'dasbor.intiLain', overview.container_cpu_cap, { jumlah: formatDesimal(overview.container_cpu_cap) })
                 : '—'}
@@ -284,7 +284,7 @@ export const SystemTelemetrySection: React.FC<SystemTelemetrySectionProps> = ({ 
 
           {/* Progress bar Proxy CPU — netral, hangat hanya ≥ ambang */}
           <div className="mt-3">
-            <div className="flex items-center justify-between text-[11px] text-text-secondary mb-1.5 font-mono">
+            <div className="flex items-center justify-between text-label text-text-secondary mb-1.5 font-mono">
               <span>{t('dasbor.proxyCpu')}</span>
               <span className="text-text-primary font-medium">
                 {overview ? formatPersen(overview.proxy_cpu_pct ?? 0) : '—'}

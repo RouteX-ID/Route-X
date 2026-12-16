@@ -752,7 +752,7 @@ export const Providers: React.FC = () => {
                   <ProviderBrandIcon providerIdOrKind={preset.kind} name={preset.name} className="w-5 h-5" />
                 </div>
                 <span className="font-semibold text-xs text-text-primary truncate">{preset.displayName}</span>
-                <span className="text-[11px] text-text-muted truncate font-mono">{t(preset.tagKey)}</span>
+                <span className="text-label text-text-muted truncate font-mono">{t(preset.tagKey)}</span>
               </button>
             ))}
           </div>
@@ -942,7 +942,7 @@ export const Providers: React.FC = () => {
                   {selectedProvider?.display_name || selectedProvider?.name}
                 </span>
                 {isManualProvider && (
-                  <span className="px-1.5 py-0.5 text-[11px] font-mono rounded bg-bg-surface-1 text-text-secondary border border-border flex-shrink-0">
+                  <span className="px-1.5 py-0.5 text-label font-mono rounded bg-bg-surface-1 text-text-secondary border border-border flex-shrink-0">
                     {t('penyedia.penyediaKustom')}
                   </span>
                 )}
@@ -953,7 +953,7 @@ export const Providers: React.FC = () => {
                 isManualProvider &&
                 (selectedProvider?.kind === 'custom' || selectedProvider?.kind === 'manual')
               ) && (
-                <span className="text-[11px] font-mono text-text-muted block truncate font-normal" title={selectedProvider?.kind}>
+                <span className="text-label font-mono text-text-muted block truncate font-normal" title={selectedProvider?.kind}>
                   {selectedProvider?.kind}
                 </span>
               )}
@@ -992,14 +992,14 @@ export const Providers: React.FC = () => {
                         : { kelas: 'bg-bg-surface-2 text-text-muted border-border', titik: 'bg-text-muted', teks: labelKesehatan('unknown').toUpperCase() };
                 return (
                   <span
-                    className={`px-2 py-0.5 rounded-full text-[11px] font-bold border flex items-center gap-1.5 flex-shrink-0 ${s.kelas}`}
+                    className={`px-2 py-0.5 rounded-full text-label font-bold border flex items-center gap-1.5 flex-shrink-0 ${s.kelas}`}
                   >
                     <span className={`w-1.5 h-1.5 rounded-full ${s.titik}`} />
                     <span>{s.teks}</span>
                   </span>
                 );
               })()}
-              <span className="text-[11px] text-text-muted font-mono">
+              <span className="text-label text-text-muted font-mono">
                 {`${teksJumlahModel} ${t(teksJumlahModel === '1' ? 'penyedia.modelSatu' : 'penyedia.tabModel')} • ${teksJumlahKredensial} ${t(teksJumlahKredensial === '1' ? 'penyedia.kunciSatu' : 'penyedia.tabKunci')}`}
               </span>
             </div>
@@ -1039,7 +1039,7 @@ export const Providers: React.FC = () => {
                 aria-selected={drawerTab === 'models'}
                 aria-controls="provider-tabpanel-models"
                 onClick={() => pindahTabBerpenjaga('models')}
-                className={`flex items-center justify-center gap-1 sm:gap-1.5 py-1.5 sm:py-2 px-1 min-h-[44px] sm:min-h-[38px] rounded-lg text-[11px] sm:text-xs font-semibold transition-all cursor-pointer ${
+                className={`flex items-center justify-center gap-1 sm:gap-1.5 py-1.5 sm:py-2 px-1 min-h-[44px] sm:min-h-[38px] rounded-lg text-label sm:text-xs font-semibold transition-all cursor-pointer ${
                   drawerTab === 'models'
                     ? 'bg-bg-surface-3 text-white'
                     : 'text-text-secondary hover:text-white hover:bg-bg-surface/50'
@@ -1051,7 +1051,7 @@ export const Providers: React.FC = () => {
                   <span className="sm:hidden inline">{t('penyedia.tabModel')}</span>
                 </span>
                 <span
-                  className={`px-1.5 py-0.5 rounded-full text-[11px] font-mono flex-shrink-0 ${
+                  className={`px-1.5 py-0.5 rounded-full text-label font-mono flex-shrink-0 ${
                     'bg-bg-surface-1 text-text-secondary border border-border'
                   }`}
                 >
@@ -1066,7 +1066,7 @@ export const Providers: React.FC = () => {
                 aria-selected={drawerTab === 'credentials'}
                 aria-controls="provider-tabpanel-credentials"
                 onClick={() => pindahTabBerpenjaga('credentials')}
-                className={`flex items-center justify-center gap-1 sm:gap-1.5 py-1.5 sm:py-2 px-1 min-h-[44px] sm:min-h-[38px] rounded-lg text-[11px] sm:text-xs font-semibold transition-all cursor-pointer ${
+                className={`flex items-center justify-center gap-1 sm:gap-1.5 py-1.5 sm:py-2 px-1 min-h-[44px] sm:min-h-[38px] rounded-lg text-label sm:text-xs font-semibold transition-all cursor-pointer ${
                   drawerTab === 'credentials'
                     ? 'bg-bg-surface-3 text-white'
                     : 'text-text-secondary hover:text-white hover:bg-bg-surface/50'
@@ -1078,7 +1078,7 @@ export const Providers: React.FC = () => {
                   <span className="sm:hidden inline">{t('penyedia.tabKunci')}</span>
                 </span>
                 <span
-                  className={`px-1.5 py-0.5 rounded-full text-[11px] font-mono flex-shrink-0 ${
+                  className={`px-1.5 py-0.5 rounded-full text-label font-mono flex-shrink-0 ${
                     'bg-bg-surface-1 text-text-secondary border border-border'
                   }`}
                 >
@@ -1093,7 +1093,7 @@ export const Providers: React.FC = () => {
                 aria-selected={drawerTab === 'settings'}
                 aria-controls="provider-tabpanel-settings"
                 onClick={() => pindahTabBerpenjaga('settings')}
-                className={`flex items-center justify-center gap-1 sm:gap-1.5 py-1.5 sm:py-2 px-1 min-h-[44px] sm:min-h-[38px] rounded-lg text-[11px] sm:text-xs font-semibold transition-all cursor-pointer ${
+                className={`flex items-center justify-center gap-1 sm:gap-1.5 py-1.5 sm:py-2 px-1 min-h-[44px] sm:min-h-[38px] rounded-lg text-label sm:text-xs font-semibold transition-all cursor-pointer ${
                   drawerTab === 'settings'
                     ? 'bg-bg-surface-3 text-white'
                     : 'text-text-secondary hover:text-white hover:bg-bg-surface/50'

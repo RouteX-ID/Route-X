@@ -44,7 +44,7 @@ export const EgressProbeFeedback: React.FC<EgressProbeFeedbackProps> = ({
             {isHealthy ? t('egress.ujiBerhasil') : t('egress.ujiGagal')}
           </span>
           {result.latency_ms !== undefined && (
-            <span className="font-mono text-[11px] bg-bg-surface-2 px-2 py-0.5 rounded border border-border text-emerald-400">
+            <span className="font-mono text-label bg-bg-surface-2 px-2 py-0.5 rounded border border-border text-emerald-400">
               {result.latency_ms} ms
             </span>
           )}
@@ -61,7 +61,7 @@ export const EgressProbeFeedback: React.FC<EgressProbeFeedbackProps> = ({
               : t('egress.koneksiBerhasil')}
         </p>
         {result.exit_ip && (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-[11px] text-text-secondary font-mono">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-label text-text-secondary font-mono">
             <span>
               Exit IP: <strong className="text-text-primary">{result.exit_ip}</strong>
             </span>

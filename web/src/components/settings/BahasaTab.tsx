@@ -25,7 +25,7 @@ export const BahasaTab: React.FC = () => {
       <div className="mt-4 max-w-xs">
         <label
           htmlFor="pengaturan-bahasa"
-          className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5"
+          className="block text-label font-medium uppercase tracking-wider text-text-muted mb-1.5"
         >
           {t('pengaturan.bahasaLabel')}
         </label>

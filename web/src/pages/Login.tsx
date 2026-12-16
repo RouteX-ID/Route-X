@@ -135,7 +135,7 @@ export const Login: React.FC = () => {
                 <h1 className="text-xl font-bold text-text-primary tracking-tight leading-tight">
                   Route-X
                 </h1>
-                <span className="text-[11px] font-mono font-medium px-2 py-0.5 rounded-full bg-accent/10 text-accent-text border border-accent/30">
+                <span className="text-label font-mono font-medium px-2 py-0.5 rounded-full bg-accent/10 text-accent-text border border-accent/30">
                   Gateway
                 </span>
               </div>
@@ -153,19 +153,19 @@ export const Login: React.FC = () => {
                   <Sparkles className="w-3.5 h-3.5 text-accent-text" aria-hidden="true" />
                   <span>{t('login.instalasiBaru')}</span>
                 </div>
-                <span className="text-[11px] uppercase font-mono font-semibold px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-300 border border-amber-500/30">
+                <span className="text-label uppercase font-mono font-semibold px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-300 border border-amber-500/30">
                   {t('login.setupAwal')}
                 </span>
               </div>
 
-              <p className="text-[11px] text-text-secondary leading-relaxed">
-                {t('login.setupPenjelasanAwal')}<code className="px-1 py-0.5 rounded bg-bg-base/90 text-accent-text font-mono text-[11px]">.env</code>{t('login.setupPenjelasanTengah')}<code className="px-1 py-0.5 rounded bg-bg-base/90 text-accent-text font-mono text-[11px]">routex-rotate</code>{t('login.setupPenjelasanAkhir')}
+              <p className="text-label text-text-secondary leading-relaxed">
+                {t('login.setupPenjelasanAwal')}<code className="px-1 py-0.5 rounded bg-bg-base/90 text-accent-text font-mono text-label">.env</code>{t('login.setupPenjelasanTengah')}<code className="px-1 py-0.5 rounded bg-bg-base/90 text-accent-text font-mono text-label">routex-rotate</code>{t('login.setupPenjelasanAkhir')}
               </p>
 
               {/* 1-Klik Salin & Isi Email Admin */}
               <div className="flex items-center justify-between p-2 rounded-lg bg-bg-base/90 border border-border text-xs font-mono">
                 <div className="flex items-center gap-2 min-w-0">
-                  <span className="text-text-muted text-[11px]">Email:</span>
+                  <span className="text-text-muted text-label">Email:</span>
                   <button
                     type="button"
                     onClick={() => setupHint.default_email && handleCopyEmail(setupHint.default_email)}
@@ -179,7 +179,7 @@ export const Login: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => handleCopyEmail(setupHint.default_email!)}
-                    className="inline-flex items-center gap-1 px-2 py-1 min-h-[28px] rounded bg-bg-surface-2 hover:bg-bg-surface-3 border border-border text-[11px] text-accent-text hover:text-white transition-all active:scale-95 cursor-pointer shrink-0 ml-2"
+                    className="inline-flex items-center gap-1 px-2 py-1 min-h-[28px] rounded bg-bg-surface-2 hover:bg-bg-surface-3 border border-border text-label text-accent-text hover:text-white transition-all active:scale-95 cursor-pointer shrink-0 ml-2"
                     aria-label={t('login.salinIsiAria')}
                   >
                     {copiedEmail ? (
@@ -197,7 +197,7 @@ export const Login: React.FC = () => {
                 )}
               </div>
 
-              <div className="flex items-start gap-1.5 text-[11px] text-text-muted leading-tight pt-0.5">
+              <div className="flex items-start gap-1.5 text-label text-text-muted leading-tight pt-0.5">
                 <Info className="w-3 h-3 shrink-0 mt-0.5 text-accent-text" aria-hidden="true" />
                 <span>{t('login.sandiTidakDisajikan')}</span>
               </div>
@@ -243,7 +243,7 @@ export const Login: React.FC = () => {
             <div>
               <label
                 htmlFor="login-email"
-                className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5"
+                className="block text-label font-medium uppercase tracking-wider text-text-muted mb-1.5"
               >
                 {t('login.alamatEmail')}
               </label>
@@ -282,7 +282,7 @@ export const Login: React.FC = () => {
             <div>
               <label
                 htmlFor="login-password"
-                className="block text-[11px] font-medium uppercase tracking-wider text-text-muted mb-1.5"
+                className="block text-label font-medium uppercase tracking-wider text-text-muted mb-1.5"
               >
                 {t('login.kataSandi')}
               </label>
@@ -355,12 +355,12 @@ export const Login: React.FC = () => {
 
           {/* Footer: keterangan jujur berbahasa Indonesia (A05) dan versi
               polos tanpa titik berdenyut yang menyiratkan status live (A08). */}
-          <div className="mt-8 pt-5 border-t border-white/[0.06] flex items-center justify-between text-[11px] text-text-secondary">
+          <div className="mt-8 pt-5 border-t border-white/[0.06] flex items-center justify-between text-label text-text-secondary">
             <div className="flex items-center gap-1.5">
               <ShieldCheck className="w-3.5 h-3.5 text-accent-text" aria-hidden="true" />
               <span>{t('login.sandiTerhash')}</span>
             </div>
-            <span className="font-mono text-[11px] text-text-muted">{APP_VERSION}</span>
+            <span className="font-mono text-label text-text-muted">{APP_VERSION}</span>
           </div>
         </div>
       </div>

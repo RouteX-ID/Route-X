@@ -149,7 +149,7 @@ export const ModelsTab: React.FC<ModelsTabProps> = ({
                     aria-hidden="true"
                   />
                   <span className="font-mono text-xs sm:text-sm font-bold text-text-primary truncate min-w-0 flex-1" title={model.upstream_model_name}>{model.upstream_model_name}</span>
-                  <span className="hidden md:inline px-1.5 py-0.5 text-[11px] rounded bg-bg-surface-1 text-text-secondary border border-border font-mono flex-shrink-0">{brand}</span>
+                  <span className="hidden md:inline px-1.5 py-0.5 text-label rounded bg-bg-surface-1 text-text-secondary border border-border font-mono flex-shrink-0">{brand}</span>
                   <button
                     type="button"
                     onClick={() => void copyWithFeedback(model.upstream_model_name, t('penyedia.modelIdDisalin', { nama: model.upstream_model_name }), () => tandaiTersalinModel(model.id))}
@@ -190,12 +190,12 @@ export const ModelsTab: React.FC<ModelsTabProps> = ({
                   // B-968: hasil uji tiba asinkron — wadahnya live
                   // region sopan (role="status" + aria-live="polite",
                   // pola DashboardHero/BackupTab) agar terumumkan.
-                  <div role="status" aria-live="polite" className={`px-2 py-1.5 rounded-lg border text-[11px] flex items-center justify-between gap-2 animate-fade-in ${testResult.ok ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300' : 'bg-red-500/10 border-red-500/30 text-red-300'}`}>
+                  <div role="status" aria-live="polite" className={`px-2 py-1.5 rounded-lg border text-label flex items-center justify-between gap-2 animate-fade-in ${testResult.ok ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300' : 'bg-red-500/10 border-red-500/30 text-red-300'}`}>
                     <span className="flex items-center gap-1.5 min-w-0 font-bold truncate">
                       {testResult.ok ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 flex-shrink-0" aria-hidden="true" /> : <AlertTriangle className="w-3.5 h-3.5 text-red-400 flex-shrink-0" aria-hidden="true" />}
                       <span className="truncate">{testResult.ok ? t('penyedia.ujiOk') : t('penyedia.ujiGagalLabel')}{testResult.latency_ms > 0 && ` · ${testResult.latency_ms} ms`}</span>
                     </span>
-                    <span className="font-mono flex-shrink-0 text-[11px]">{testResult.timestamp}</span>
+                    <span className="font-mono flex-shrink-0 text-label">{testResult.timestamp}</span>
                   </div>
                 )}
               </div>

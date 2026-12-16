@@ -237,7 +237,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
         <form noValidate onSubmit={handleSaveConfig} className="space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label htmlFor="provider-settings-display-name" className="block text-[11px] uppercase tracking-[0.09em] text-text-muted font-semibold mb-1.5">{t('penyedia.namaTampilan')}</label>
+              <label htmlFor="provider-settings-display-name" className="block text-label uppercase tracking-[0.09em] text-text-muted font-semibold mb-1.5">{t('penyedia.namaTampilan')}</label>
               <input
                 id="provider-settings-display-name"
                 type="text"
@@ -251,13 +251,13 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                 className="w-full px-2.5 py-1.5 min-h-[44px] sm:min-h-[38px] text-xs bg-bg-surface border border-border rounded-lg text-text-primary outline-none focus:border-accent"
               />
               {galatNamaTampilan && (
-                <GalatField id="provider-settings-display-name-galat" className="text-[11px] text-status-error mt-1">
+                <GalatField id="provider-settings-display-name-galat" className="text-label text-status-error mt-1">
                   {t(galatNamaTampilan)}
                 </GalatField>
               )}
             </div>
             <div>
-              <label htmlFor="provider-settings-base-url" className="block text-[11px] uppercase tracking-[0.09em] text-text-muted font-semibold mb-1.5">{t('penyedia.urlDasarEndpoint')}</label>
+              <label htmlFor="provider-settings-base-url" className="block text-label uppercase tracking-[0.09em] text-text-muted font-semibold mb-1.5">{t('penyedia.urlDasarEndpoint')}</label>
               <input
                 id="provider-settings-base-url"
                 type="text"
@@ -271,13 +271,13 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                 className="w-full px-2.5 py-1.5 min-h-[44px] sm:min-h-[38px] text-xs bg-bg-surface border border-border rounded-lg text-text-primary font-mono outline-none focus:border-accent"
               />
               {galatBaseUrl && (
-                <GalatField id="provider-settings-base-url-galat" className="text-[11px] text-status-error mt-1">
+                <GalatField id="provider-settings-base-url-galat" className="text-label text-status-error mt-1">
                   {t(galatBaseUrl.kunci, { url: galatBaseUrl.url ?? '' })}
                 </GalatField>
               )}
             </div>
             <div>
-              <label htmlFor="provider-settings-priority" className="block text-[11px] uppercase tracking-[0.09em] text-text-muted font-semibold mb-1.5">{t('penyedia.prioritasPerutean')}</label>
+              <label htmlFor="provider-settings-priority" className="block text-label uppercase tracking-[0.09em] text-text-muted font-semibold mb-1.5">{t('penyedia.prioritasPerutean')}</label>
               <InputBilangan
                 key={`prioritas-${selectedProvider?.id}`}
                 id="provider-settings-priority"
@@ -291,7 +291,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
               />
             </div>
             <div>
-              <label htmlFor="provider-settings-weight" className="block text-[11px] uppercase tracking-[0.09em] text-text-muted font-semibold mb-1.5">{t('penyedia.bobotPenyeimbang')}</label>
+              <label htmlFor="provider-settings-weight" className="block text-label uppercase tracking-[0.09em] text-text-muted font-semibold mb-1.5">{t('penyedia.bobotPenyeimbang')}</label>
               <InputBilangan
                 key={`bobot-${selectedProvider?.id}`}
                 id="provider-settings-weight"
@@ -305,7 +305,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
             </div>
           </div>
           {galatSimpan && (
-            <GalatField id="provider-settings-simpan-galat" className="text-[11px] text-status-error">
+            <GalatField id="provider-settings-simpan-galat" className="text-label text-status-error">
               {t('penyedia.gagalSimpanKonfigurasi', { pesan: galatSimpan })}
             </GalatField>
           )}
@@ -319,11 +319,11 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
 
       {selectedProvider?.kind === 'google' && (
         <div>
-          <span className="block text-[11px] uppercase tracking-[0.09em] text-text-muted font-semibold mb-2">{t('penyedia.mitigasiAntigravity')}</span>
+          <span className="block text-label uppercase tracking-[0.09em] text-text-muted font-semibold mb-2">{t('penyedia.mitigasiAntigravity')}</span>
           <div className="px-2.5 py-2 rounded-lg border border-border bg-bg-surface-2/40 flex items-start justify-between gap-3">
             <div className="min-w-0">
               <span className="font-bold text-text-primary">{t('penyedia.systemPromptSebagaiUser')}</span>
-              <p className="text-[11px] text-text-muted mt-0.5">
+              <p className="text-label text-text-muted mt-0.5">
                 {t('penyedia.mitigasiDeskripsi')}
               </p>
             </div>
@@ -338,7 +338,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
       )}
 
       <div>
-        <span className="block text-[11px] uppercase tracking-[0.09em] text-text-muted font-semibold mb-2">{t('penyedia.jalurEgressKeluar')}</span>
+        <span className="block text-label uppercase tracking-[0.09em] text-text-muted font-semibold mb-2">{t('penyedia.jalurEgressKeluar')}</span>
         {/* B-1074: redaman ubin terkunci TIDAK lagi opacity-60 pada
             akar ubin — grup opacity itu ikut meredupkan lencana
             "Aktif" (putih atas aksen) ke 3,35:1. Redaman kini hanya
@@ -385,7 +385,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
               <span className="font-bold text-text-primary leading-tight">{t('penyedia.langsungDirect')}</span>
             </span>
             {!selectedProvider?.egress_pool_id && (
-              <span className="px-1.5 py-0.5 text-[11px] rounded bg-accent text-white font-bold flex-shrink-0">{t('penyedia.aktif')}</span>
+              <span className="px-1.5 py-0.5 text-label rounded bg-accent text-white font-bold flex-shrink-0">{t('penyedia.aktif')}</span>
             )}
           </div>
           {egressPools.map((pool) => {
@@ -426,7 +426,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                   <span className="font-bold text-text-primary truncate">{pool.name}</span>
                 </span>
                 {isSelected && (
-                  <span className="px-1.5 py-0.5 text-[11px] rounded bg-accent text-white font-bold flex-shrink-0">{t('penyedia.aktif')}</span>
+                  <span className="px-1.5 py-0.5 text-label rounded bg-accent text-white font-bold flex-shrink-0">{t('penyedia.aktif')}</span>
                 )}
               </div>
             );
@@ -436,7 +436,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
 
       <div className="pt-3 border-t border-border">
         <div className="p-3 rounded-lg border border-red-500/30 bg-red-500/10 flex items-center justify-between gap-2">
-          <span className="text-[11px] text-red-400 font-bold flex items-center gap-1.5 min-w-0">
+          <span className="text-label text-red-400 font-bold flex items-center gap-1.5 min-w-0">
             <AlertTriangle className="w-3.5 h-3.5 text-red-400 flex-shrink-0" />
             <span className="truncate">{t('penyedia.hapusPermanenCatatan')}</span>
           </span>

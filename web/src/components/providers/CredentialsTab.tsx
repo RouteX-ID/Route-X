@@ -601,7 +601,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
             <Layers className="w-4 h-4 text-accent-text flex-shrink-0" />
             <div>
               <span className="text-xs font-bold text-text-primary block">{t('penyedia.strategiRotasi')}</span>
-              <span className="text-[11px] text-text-muted">
+              <span className="text-label text-text-muted">
                 {t('penyedia.strategiRotasiDeskripsi')}
               </span>
             </div>
@@ -612,7 +612,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
               aria-pressed={currentStrategy === 'round_robin'}
               disabled={isUpdatingStrategy}
               onClick={() => handleStrategyChange('round_robin')}
-              className={`px-2 py-1 min-h-[44px] sm:min-h-[28px] rounded-md whitespace-nowrap text-[11px] font-semibold transition-colors flex items-center gap-1.5 ${
+              className={`px-2 py-1 min-h-[44px] sm:min-h-[28px] rounded-md whitespace-nowrap text-label font-semibold transition-colors flex items-center gap-1.5 ${
                 currentStrategy === 'round_robin'
                   ? 'bg-accent text-white shadow-sm'
                   : 'text-text-muted hover:text-white'
@@ -626,7 +626,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
               aria-pressed={currentStrategy === 'priority'}
               disabled={isUpdatingStrategy}
               onClick={() => handleStrategyChange('priority')}
-              className={`px-2 py-1 min-h-[44px] sm:min-h-[28px] rounded-md whitespace-nowrap text-[11px] font-semibold transition-colors flex items-center gap-1.5 ${
+              className={`px-2 py-1 min-h-[44px] sm:min-h-[28px] rounded-md whitespace-nowrap text-label font-semibold transition-colors flex items-center gap-1.5 ${
                 currentStrategy === 'priority'
                   ? 'bg-accent text-white shadow-sm'
                   : 'text-text-muted hover:text-white'
@@ -637,7 +637,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
             </button>
           </div>
         </div>
-        <p className="text-[11px] text-text-secondary leading-relaxed pl-6">
+        <p className="text-label text-text-secondary leading-relaxed pl-6">
           {currentStrategy === 'round_robin'
             ? t('penyedia.strategiRoundRobinDeskripsi')
             : t('penyedia.strategiPriorityDeskripsi')}
@@ -697,7 +697,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
               <Shield className="w-4 h-4 text-accent-text shrink-0 mt-0.5" />
               <div>
                 <span className="font-semibold text-text-primary block">{t('penyedia.mesinPertukaranToken')}</span>
-                <span className="text-[11px] text-text-muted">
+                <span className="text-label text-text-muted">
                   {t('penyedia.mesinPertukaranDeskripsi')}
                 </span>
               </div>
@@ -722,7 +722,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                     opsional-oleh-perilaku (handler mengganti kosong
                     dengan nama bawaan), jadi '*' dan required dibuang
                     dan bawaannya dinyatakan di teks bantu. */}
-                <label htmlFor="cred-label" className="block text-[11px] font-medium text-text-secondary mb-1">{t('penyedia.labelKredensial')}</label>
+                <label htmlFor="cred-label" className="block text-label font-medium text-text-secondary mb-1">{t('penyedia.labelKredensial')}</label>
                 <input
                   id="cred-label"
                   type="text"
@@ -733,7 +733,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                   // desktop 38px, bukan sm:min-h-0 (terukur 30px).
                   className="w-full px-2.5 py-1.5 min-h-[44px] sm:min-h-[38px] bg-bg-surface border border-border rounded-lg text-text-primary font-mono text-xs placeholder:text-text-muted outline-none focus:border-accent"
                 />
-                <p className="text-[11px] text-text-muted mt-1">
+                <p className="text-label text-text-muted mt-1">
                   {t('penyedia.bolehKosongBawaan')}
                 </p>
               </div>
@@ -742,9 +742,9 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
             {inlineAuthTab === 'apikey' && !isAntigravity ? (
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label htmlFor="cred-secret" className="text-[11px] font-medium text-text-secondary">{t('penyedia.kunciRahasiaApi')}</label>
+                  <label htmlFor="cred-secret" className="text-label font-medium text-text-secondary">{t('penyedia.kunciRahasiaApi')}</label>
                   {matchedPreset?.apiKeyHelpKey && (
-                    <span className="text-[11px] text-accent-text font-mono">{t(matchedPreset.apiKeyHelpKey)}</span>
+                    <span className="text-label text-accent-text font-mono">{t(matchedPreset.apiKeyHelpKey)}</span>
                   )}
                 </div>
                 <div className="relative">
@@ -782,7 +782,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                   </button>
                 </div>
                 {galatSecret && (
-                  <GalatField id="cred-secret-galat" className="text-[11px] text-status-error mt-1">
+                  <GalatField id="cred-secret-galat" className="text-label text-status-error mt-1">
                     {t('penyedia.secretWajib')}
                   </GalatField>
                 )}
@@ -791,18 +791,18 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
               <div className="space-y-2 pt-0.5">
                 {matchedPreset?.authLoginUrl && (
                   <div className="flex items-center justify-between p-2 rounded-lg bg-bg-surface/80 border border-border/60">
-                    <span className="text-[11px] text-text-secondary truncate">{matchedPreset.authLoginLabelKey ? t(matchedPreset.authLoginLabelKey) : t('penyedia.bukaHalamanMasuk')}</span>
+                    <span className="text-label text-text-secondary truncate">{matchedPreset.authLoginLabelKey ? t(matchedPreset.authLoginLabelKey) : t('penyedia.bukaHalamanMasuk')}</span>
                     <a
                       href={matchedPreset.authLoginUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="px-2.5 py-1 min-h-[44px] sm:min-h-[28px] rounded bg-accent text-white font-semibold text-[11px] flex items-center gap-1 hover:opacity-90 flex-shrink-0"
+                      className="px-2.5 py-1 min-h-[44px] sm:min-h-[28px] rounded bg-accent text-white font-semibold text-label flex items-center gap-1 hover:opacity-90 flex-shrink-0"
                     >
                       {t('penyedia.bukaPortal')} <ExternalLink className="w-3 h-3" />
                     </a>
                   </div>
                 )}
-                <p className="text-[11px] text-text-muted">
+                <p className="text-label text-text-muted">
                   {matchedPreset?.authInstructionsKey ? t(matchedPreset.authInstructionsKey) : t('penyedia.petunjukRedirectBawaan')}
                 </p>
                 <div>
@@ -817,12 +817,12 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                     className="w-full px-2.5 py-1.5 bg-bg-surface border border-border rounded-lg text-text-primary font-mono text-xs placeholder:text-text-muted outline-none focus:border-accent"
                   />
                   {galatSecret && (
-                    <GalatField id="cred-secret-galat" className="text-[11px] text-status-error mt-1">
+                    <GalatField id="cred-secret-galat" className="text-label text-status-error mt-1">
                       {t('penyedia.secretWajib')}
                     </GalatField>
                   )}
                   {authExtractedToken && (
-                    <div className="mt-1.5 p-1.5 rounded bg-emerald-500/10 border border-emerald-500/30 text-[11px] font-mono text-emerald-400 flex items-center gap-1.5">
+                    <div className="mt-1.5 p-1.5 rounded bg-emerald-500/10 border border-emerald-500/30 text-label font-mono text-emerald-400 flex items-center gap-1.5">
                       <Check className="w-3.5 h-3.5 flex-shrink-0" />
                       <span className="truncate">
                         {t('penyedia.kodeTerdeteksi', { petunjuk: authExtractionHint ? ('kunci' in authExtractionHint ? t(authExtractionHint.kunci, authExtractionHint.nilai) : authExtractionHint.mentah) : '' })}{' '}
@@ -838,7 +838,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
 
             {/* Opsi Jalur Keluar (Egress Proxy) */}
             <div>
-              <label htmlFor="cred-egress" className="text-[11px] font-medium text-text-secondary mb-1 flex items-center gap-1">
+              <label htmlFor="cred-egress" className="text-label font-medium text-text-secondary mb-1 flex items-center gap-1">
                 <Globe className="w-3 h-3 shrink-0 text-accent-text" />
                 {t('penyedia.jalurKeluarEgressOpsional')}
               </label>
@@ -860,7 +860,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
             </div>
 
             <div className="flex items-center justify-between pt-1">
-              <span className="text-[11px] text-text-muted flex items-center gap-1">
+              <span className="text-label text-text-muted flex items-center gap-1">
                 <Lock className="w-3 h-3 text-accent-text flex-shrink-0" /> {t('penyedia.enkripsiAes')}
               </span>
               <div className="flex gap-2">
@@ -883,7 +883,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
               <Users className="w-3.5 h-3.5 text-accent-text" />
               {t('penyedia.poolAkunGoogle', { total: oauthSessions.length, aktif: oauthSessions.filter((s) => s.enabled).length })}
             </span>
-            <span className="text-[11px] text-emerald-400 flex items-center gap-1 font-mono">
+            <span className="text-label text-emerald-400 flex items-center gap-1 font-mono">
               <Clock className="w-3 h-3" /> {t('penyedia.workerSegarkanOtomatis')}
             </span>
           </div>
@@ -930,12 +930,12 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                             {session.account_email || t('penyedia.akunGoogle')}
                           </span>
                           {session.account_name && (
-                            <span className="text-[11px] text-text-muted truncate hidden sm:inline" title={session.account_name}>
+                            <span className="text-label text-text-muted truncate hidden sm:inline" title={session.account_name}>
                               ({session.account_name})
                             </span>
                           )}
                           {currentStrategy === 'priority' && (
-                            <span className={`px-1.5 py-0.5 rounded text-[11px] font-bold uppercase ${
+                            <span className={`px-1.5 py-0.5 rounded text-label font-bold uppercase ${
                               credentials.some((c) => c.id === session.credential_id && c.is_primary) ? 'bg-accent/20 text-accent-text border border-accent/40' : 'bg-bg-surface text-text-muted border border-border'
                             }`}>
                               {/* B-1255: "Utama" dari penanda seleksi server
@@ -960,17 +960,17 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                           </Badge>
 
                           {expiry && (
-                            <span className={`px-1.5 py-0.5 rounded text-[11px] font-mono border ${expiry.color}`}>
+                            <span className={`px-1.5 py-0.5 rounded text-label font-mono border ${expiry.color}`}>
                               {expiry.text}
                             </span>
                           )}
 
                           {session.last_refresh_error ? (
-                            <span className="px-1.5 py-0.5 rounded text-[11px] bg-red-500/10 text-red-400 border border-red-500/30 truncate max-w-[200px]" title={session.last_refresh_error}>
+                            <span className="px-1.5 py-0.5 rounded text-label bg-red-500/10 text-red-400 border border-red-500/30 truncate max-w-[200px]" title={session.last_refresh_error}>
                               {t('penyedia.gagalRefresh', { pesan: session.last_refresh_error })}
                             </span>
                           ) : (
-                            <span className="text-[11px] text-text-muted hidden md:inline">
+                            <span className="text-label text-text-muted hidden md:inline">
                               {t('penyedia.segarkanOtomatisAktif')}
                             </span>
                           )}
@@ -993,7 +993,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                         }`}
                       >
                         <Power className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span className="text-[11px] font-medium hidden sm:inline">
+                        <span className="text-label font-medium hidden sm:inline">
                           {session.enabled ? t('penyedia.siaga') : t('penyedia.aktifkan')}
                         </span>
                       </button>
@@ -1025,7 +1025,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                         ) : (
                           <Gauge className="w-3.5 h-3.5" aria-hidden="true" />
                         )}
-                        <span className="text-[11px] font-medium hidden sm:inline">
+                        <span className="text-label font-medium hidden sm:inline">
                           {kuota?.data ? t('penyedia.segarkan') : t('penyedia.kuota')}
                         </span>
                       </button>
@@ -1045,7 +1045,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
 
                   {/* Selector Jalur Keluar (Egress Proxy) */}
                   <div className="mt-2.5 pt-2 border-t border-border/40 flex flex-col sm:flex-row sm:items-center justify-between text-xs gap-1.5 sm:gap-2">
-                    <span className="text-text-muted text-[11px] flex items-center gap-1 shrink-0">
+                    <span className="text-text-muted text-label flex items-center gap-1 shrink-0">
                       <Globe className="w-3 h-3 text-accent-text" aria-hidden="true" />
                       {t('penyedia.jalurKeluarProksiLabel')}
                     </span>
@@ -1076,7 +1076,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                   {kuota && (
                     <div className="mt-2.5 pt-2.5 border-t border-border/40">
                       {kuota.galat ? (
-                        <div className="p-2 rounded-lg border text-[11px] leading-relaxed bg-red-500/10 text-red-400 border-red-500/30" role="alert">
+                        <div className="p-2 rounded-lg border text-label leading-relaxed bg-red-500/10 text-red-400 border-red-500/30" role="alert">
                           {t('penyedia.gagalMuatKuotaCoba')}
                         </div>
                       ) : kuota.data ? (
@@ -1090,7 +1090,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                           <KuotaSesiPanel data={kuota.data} />
                         </div>
                       ) : (
-                        <p role="status" aria-live="polite" className="text-[11px] text-text-muted">{t('penyedia.memuatKuota')}</p>
+                        <p role="status" aria-live="polite" className="text-label text-text-muted">{t('penyedia.memuatKuota')}</p>
                       )}
                     </div>
                   )}
@@ -1133,7 +1133,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                       membawa title dengan label penuhnya. */}
                   <span className="font-bold text-text-primary text-xs truncate" title={cred.label}>{cred.label}</span>
                   {currentStrategy === 'priority' && (
-                    <span className={`px-1.5 py-0.5 rounded text-[11px] font-bold uppercase shrink-0 ${
+                    <span className={`px-1.5 py-0.5 rounded text-label font-bold uppercase shrink-0 ${
                       cred.is_primary ? 'bg-accent/20 text-accent-text border border-accent/40' : 'bg-bg-surface text-text-muted border border-border'
                     }`}>
                       {/* B-1255: "Utama" dari penanda seleksi server
@@ -1145,7 +1145,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                         : t('penyedia.cadanganNomor', { nomor: peringkatCadangan.get(cred.id) ?? '' })}
                     </span>
                   )}
-                  <span className="text-[11px] text-text-muted font-mono truncate hidden sm:inline">{cred.masked_hint || 'sk-****'}</span>
+                  <span className="text-label text-text-muted font-mono truncate hidden sm:inline">{cred.masked_hint || 'sk-****'}</span>
                   <button
                     type="button"
                     onClick={() => void copyWithFeedback(cred.masked_hint || '', t('penyedia.kunciBertopengDisalin'), () => tandaiTersalinToken(cred.id))}
@@ -1162,14 +1162,14 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                     disabled={togglingKeyId === cred.id}
                     title={cred.enabled ? t('penyedia.alihkanSiaga') : t('penyedia.aktifkan')}
                     aria-label={cred.enabled ? t('penyedia.nonaktifkanKunciSiagaAria') : t('penyedia.aktifkanKunciApiAria')}
-                    className={`p-1.5 rounded-md transition-colors cursor-pointer flex items-center gap-1 text-[11px] min-h-[44px] sm:min-h-[36px] min-w-[44px] sm:min-w-0 justify-center disabled:opacity-50 disabled:cursor-not-allowed ${
+                    className={`p-1.5 rounded-md transition-colors cursor-pointer flex items-center gap-1 text-label min-h-[44px] sm:min-h-[36px] min-w-[44px] sm:min-w-0 justify-center disabled:opacity-50 disabled:cursor-not-allowed ${
                       cred.enabled
                         ? 'text-amber-400 hover:bg-amber-500/10'
                         : 'text-emerald-400 hover:bg-emerald-500/10'
                     }`}
                   >
                     <Power className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span className="text-[11px] hidden sm:inline">{cred.enabled ? t('penyedia.siaga') : t('penyedia.aktif')}</span>
+                    <span className="text-label hidden sm:inline">{cred.enabled ? t('penyedia.siaga') : t('penyedia.aktif')}</span>
                   </button>
                   <button
                     type="button"
@@ -1183,7 +1183,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                 </div>
               </div>
               <div className="pt-1.5 border-t border-border/40 flex flex-col sm:flex-row sm:items-center justify-between text-xs gap-1.5 sm:gap-2">
-                <span className="text-text-muted text-[11px] flex items-center gap-1 shrink-0">
+                <span className="text-text-muted text-label flex items-center gap-1 shrink-0">
                   <Globe className="w-3 h-3 text-accent-text" aria-hidden="true" />
                   {t('penyedia.jalurKeluarProksiLabel')}
                 </span>
