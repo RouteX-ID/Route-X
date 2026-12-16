@@ -47,7 +47,7 @@ export function setCsrfToken(token: string) {
 export function getCsrfToken(): string {
   const hostMatch = document.cookie.match(/(?:^|;\s*)__Host-routex_csrf=([^;]+)/);
   if (hostMatch) return decodeURIComponent(hostMatch[1]);
-  
+
   const match = document.cookie.match(/(?:^|;\s*)routex_csrf=([^;]+)/);
   if (match) return decodeURIComponent(match[1]);
   return cachedCsrfToken;
@@ -80,7 +80,7 @@ export function getCsrfToken(): string {
 export const TIMEOUT_BAWAAN_MS = 30_000;
 export const METODE_MUTASI = ['POST', 'PUT', 'DELETE', 'PATCH'];
 
-// Diekspor untuk request.ts (lapis dedupe/request di atas inti).
+// Diekspor untuk request dan requestInternal di client.ts.
 export interface OpsiRequest extends RequestInit {
   /** Tenggat per request dalam milidetik; bawaan 30 detik. */
   timeoutMs?: number;
