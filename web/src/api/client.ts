@@ -106,9 +106,6 @@ export const api = {
   models: grupModels,
   egress: grupEgress,
 
-
-
-
   // Gateway Policies
   routing: {
     list: (params?: { limit?: number; cursor?: string }) => {

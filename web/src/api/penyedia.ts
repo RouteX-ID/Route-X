@@ -1,4 +1,4 @@
-// Route-X API Client — grup penyedia/kredensial/model/egress (B-1904 R6, pindah utuh dari
+// Route-X API Client — grup penyedia/kredensial/model/egress (B-1904 R6 tahap 3, pindah utuh dari
 // client.ts; dedent 2 spasi seragam). Dirakit fasad client.ts;
 // konsumen luar tetap mengimpor dari './client'.
 import type {
