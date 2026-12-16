@@ -13,6 +13,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/NexGen-X/Route-X/internal/apikey"
+	"github.com/NexGen-X/Route-X/internal/database/repo/upstream"
 	"github.com/NexGen-X/Route-X/internal/httpx"
 	"github.com/NexGen-X/Route-X/internal/providers"
 )
@@ -861,6 +862,34 @@ func terjemahkanToolChoiceAnthropic(raw json.RawMessage) (json.RawMessage, *bool
 	}
 }
 
+// mengandungDokumenPDF melaporkan apakah permintaan kanonik ini memuat
+// satu pun bagian dokumen biner (PDF base64).
+func mengandungDokumenPDF(req *providers.ChatRequest) bool {
+	if req == nil {
+		return false
+	}
+	for i := range req.Messages {
+		for _, p := range req.Messages[i].Parts {
+			if p.Type == providers.PartTypeDocument && p.Document != nil {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// kandidatAnthropicSaja menyaring kandidat ke provider berkind Anthropic
+// saja, mempertahankan urutan routing aslinya.
+func kandidatAnthropicSaja(cands []*upstream.RouteCandidate) []*upstream.RouteCandidate {
+	out := make([]*upstream.RouteCandidate, 0, len(cands))
+	for _, c := range cands {
+		if c.Kind == providers.KindAnthropic {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
 // AnthropicMessages melayani POST /v1/messages untuk Anthropic Messages API (Claude Code, dll).
 func (h *Handlers) AnthropicMessages(w http.ResponseWriter, r *http.Request) {
 	h.pasangMemoBatas(r)
@@ -971,24 +1000,4 @@ func (h *Handlers) AnthropicCountTokens(w http.ResponseWriter, r *http.Request) 
 	_ = httpx.JSON(w, http.StatusOK, map[string]any{
 		"input_tokens": EstimateTokens(req).InputTokens,
 	})
-}
-
-// inputToolAnthropic menyiapkan field input block tool_use dari Arguments
-// kanonik. Anthropic menuntut objek JSON, sedangkan Arguments upstream bisa
-// kosong, hanya spasi, terpotong di batas token, atau bukan objek sama
-// sekali. Bentuk yang tidak sah diganti objek kosong (B-1896): respons
-// upstream sudah dihasilkan dan pemakaiannya sudah dicatat sebelum titik
-// ini, jadi membiarkan json.RawMessage rusak mencapai encoder mengubah
-// jawaban yang sudah tertagih menjadi 500 tanpa isi. Objek yang sah
-// diteruskan apa adanya agar angka dan urutan kuncinya tidak berubah.
-func inputToolAnthropic(argumen string) (json.RawMessage, bool) {
-	rapi := strings.TrimSpace(argumen)
-	if rapi == "" {
-		return json.RawMessage("{}"), true
-	}
-	var objek map[string]json.RawMessage
-	if err := json.Unmarshal([]byte(rapi), &objek); err != nil || objek == nil {
-		return json.RawMessage("{}"), false
-	}
-	return json.RawMessage(rapi), true
 }

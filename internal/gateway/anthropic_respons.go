@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/NexGen-X/Route-X/internal/database/repo/upstream"
 	"github.com/NexGen-X/Route-X/internal/providers"
 )
 
@@ -96,6 +95,26 @@ func blokDokumenDariPart(part providers.ContentPart) (anthropicResponseContentBl
 		Type:   "document",
 		Source: &anthropicImage{Type: "base64", MediaType: part.Document.MediaType, Data: part.Document.Data},
 	}, true
+}
+
+// inputToolAnthropic menyiapkan field input block tool_use dari Arguments
+// kanonik. Anthropic menuntut objek JSON, sedangkan Arguments upstream bisa
+// kosong, hanya spasi, terpotong di batas token, atau bukan objek sama
+// sekali. Bentuk yang tidak sah diganti objek kosong (B-1896): respons
+// upstream sudah dihasilkan dan pemakaiannya sudah dicatat sebelum titik
+// ini, jadi membiarkan json.RawMessage rusak mencapai encoder mengubah
+// jawaban yang sudah tertagih menjadi 500 tanpa isi. Objek yang sah
+// diteruskan apa adanya agar angka dan urutan kuncinya tidak berubah.
+func inputToolAnthropic(argumen string) (json.RawMessage, bool) {
+	rapi := strings.TrimSpace(argumen)
+	if rapi == "" {
+		return json.RawMessage("{}"), true
+	}
+	var objek map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(rapi), &objek); err != nil || objek == nil {
+		return json.RawMessage("{}"), false
+	}
+	return json.RawMessage(rapi), true
 }
 
 type anthropicResponse struct {
@@ -258,32 +277,4 @@ func teruskanSebagaiErrorAnthropic(w http.ResponseWriter, j *jejak, p *penangkap
 		j.pasangKodeKesalahan(kode)
 	}
 	writeAnthropicError(w, status, tipeErrorAnthropic(status, kode), pesan)
-}
-
-// mengandungDokumenPDF melaporkan apakah permintaan kanonik ini memuat
-// satu pun bagian dokumen biner (PDF base64).
-func mengandungDokumenPDF(req *providers.ChatRequest) bool {
-	if req == nil {
-		return false
-	}
-	for i := range req.Messages {
-		for _, p := range req.Messages[i].Parts {
-			if p.Type == providers.PartTypeDocument && p.Document != nil {
-				return true
-			}
-		}
-	}
-	return false
-}
-
-// kandidatAnthropicSaja menyaring kandidat ke provider berkind Anthropic
-// saja, mempertahankan urutan routing aslinya.
-func kandidatAnthropicSaja(cands []*upstream.RouteCandidate) []*upstream.RouteCandidate {
-	out := make([]*upstream.RouteCandidate, 0, len(cands))
-	for _, c := range cands {
-		if c.Kind == providers.KindAnthropic {
-			out = append(out, c)
-		}
-	}
-	return out
 }

@@ -66,7 +66,7 @@ const (
 	// dilayani upstream Anthropic. Ia TIDAK diratakan menjadi teks: PDF yang
 	// dibuang atau diubah diam-diam membuat model menjawab tanpa lampirannya.
 	// Gateway menyaring kandidat untuk permintaan yang memuat bagian ini —
-	// lihat gateway/anthropic_respons.go (Batch C2).
+	// lihat gateway/anthropic.go (Batch C2).
 	PartTypeDocument = "document"
 )
 
