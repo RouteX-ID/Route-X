@@ -524,6 +524,19 @@ func nilaiAtau[T any](p *T, bawaan T) T {
 	return *p
 }
 
+// nullableKeOpt memetakan fieldNullable handler ke Opt repo
+// (B-645/B-646): tak disebut → Opt kosong (biarkan); disebut
+// null → Clear; disebut nilai → Set.
+func nullableKeOpt[T any](f fieldNullable[T]) policy.Opt[T] {
+	if !f.Disebut {
+		return policy.Opt[T]{}
+	}
+	if f.Nilai == nil {
+		return policy.Clear[T]()
+	}
+	return policy.Set(*f.Nilai)
+}
+
 // nullableKeOptKeys memetakan fieldNullable handler ke keys.Opt
 // (B-646): tak disebut → Opt kosong (biarkan); disebut null →
 // Clear; disebut nilai → Set.
