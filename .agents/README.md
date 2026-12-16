@@ -6,6 +6,23 @@
 
 ## Isi folder
 
+### Alur kerja Muse Code (`skills/`)
+
+[Muse Code dari Meta](https://dev.meta.ai/docs/muse-code/configuration#agents-md) membaca `AGENTS.md` di ruang kerja tepercaya. Agen utama mengikuti [routex-ketat](skills/routex-ketat/SKILL.md) tanpa perlu awalan pada setiap permintaan. Ini panduan agen, bukan pengunci Git atau pengganti CI.
+
+Setelah meninjau dan memercayai proyek, mulai sesi baru dengan `muse` dari akar repositori agar [definisi subagen proyek](https://dev.meta.ai/docs/muse-code/agents) ikut terbaca. Dari terminal, `muse skills list --source project --enabled-only` harus menampilkan `routex-ketat`. Jika muncul `project-skills-untrusted`, periksa keputusan kepercayaan untuk ruang kerja ini. Jangan matikan isolasi atau persetujuan.
+
+Contoh perintah di sesi interaktif, pilih sesuai tujuan:
+
+```text
+/routex-ketat Tinjau PR ini tanpa mengubah berkas. Beri lokasi dan solusi untuk setiap temuan.
+/routex-ketat Selidiki filter tanggal yang hilang saat pindah halaman. Beri rencana saja.
+/routex-ketat Perbaiki filter tanggal yang hilang saat pindah halaman, tambahkan uji regresi dan berhenti di diff lokal.
+/routex-ketat Perbaiki kegagalan CI pada PR ini. Jika pemeriksaan lokal lulus, commit dan push ke cabang PR yang sama. Jangan merge.
+```
+
+[routex-reviewer](agents/routex-reviewer.md) adalah peninjau kedua untuk materi yang diberikan koordinator. Ia tidak diberi alat. Pemeriksaan ini tidak menggantikan eksekusi QA. Jika subagen tidak tersedia, koordinator melaporkan keterbatasan tersebut.
+
 ### `prompts/` — 7 master prompt spesialis
 
 | Berkas | Peran |

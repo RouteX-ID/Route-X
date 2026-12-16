@@ -2,6 +2,11 @@
 
 AI Gateway (Go 1.27 + React/Vite). Repo: github.com/RouteX-ID/Route-X (publik), branch utama `main`.
 
+## Khusus Muse Code dari Meta
+Baca tiga aturan wajib di bawah. Sebagai agen utama, ikuti [alur kerja `routex-ketat`](.agents/skills/routex-ketat/SKILL.md) meski pengguna tidak mengetik `/routex-ketat`. Bedakan permintaan tinjauan dari implementasi. Tetapkan batas perubahan sebelum mengedit, lalu tangani pekerjaan sampai batas izin pengguna. Jika izin atau bukti wajib belum ada, hentikan langkah yang bergantung padanya dan laporkan kekurangannya. Aturan PR bukan izin otomatis untuk mengirim atau menggabungkan perubahan.
+
+Subagen hanya menjalankan bagian yang ditugaskan. Koordinator wajib menyertakan instruksi dan konteks yang diperlukan bagi subagen tanpa akses berkas, termasuk [peninjau kedua](.agents/agents/routex-reviewer.md).
+
 ## Struktur
 - `cmd/ai-gateway/` — binary utama gateway; `cmd/routex-rotate/` — rotasi kredensial; `cmd/routex-apikey/` — perkakas CLI pengelolaan kunci API
 - `internal/` — admin, apikey, auth, billing, cache, config, database (+migrations, repo, seed), gateway, models, providers, router, worker, dsb.
