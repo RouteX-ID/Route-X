@@ -141,19 +141,6 @@ func (h *Handlers) createRateLimit(w http.ResponseWriter, r *http.Request) {
 	_ = h.respond(w, r, http.StatusCreated, toRateLimitDTO(l))
 }
 
-// nullableKeOpt memetakan fieldNullable handler ke Opt repo
-// (B-645/B-646): tak disebut → Opt kosong (biarkan); disebut
-// null → Clear; disebut nilai → Set.
-func nullableKeOpt[T any](f fieldNullable[T]) policy.Opt[T] {
-	if !f.Disebut {
-		return policy.Opt[T]{}
-	}
-	if f.Nilai == nil {
-		return policy.Clear[T]()
-	}
-	return policy.Set(*f.Nilai)
-}
-
 func (h *Handlers) updateRateLimit(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	id := chi.URLParam(r, "id")
