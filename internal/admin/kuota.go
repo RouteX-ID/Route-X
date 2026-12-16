@@ -306,7 +306,7 @@ func (h *Handlers) fetchKuotaSesi(ctx context.Context, w http.ResponseWriter, r 
 
 // selesaikanProjectKuota menyelesaikan project Code Assist untuk
 // panggilan kuota, meniru resolusi malas projectCodeAssistSync
-// (upstreams.go): project tersimpan dipakai apa adanya; kosong
+// (discovery.go): project tersimpan dipakai apa adanya; kosong
 // diselesaikan SEKALI lewat loadCodeAssist memakai token + egress
 // yang sama, disimpan pada sesi, dan cache respons dikosongkan
 // (B-438). Kegagalan resolusi menghasilkan "" — panggilan kuota
