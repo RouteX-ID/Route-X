@@ -116,7 +116,7 @@ func (h *Handlers) anthropicChatMengalir(w http.ResponseWriter, r *http.Request,
 		status, _, kode, msg := httpUntuk(perr)
 		// Type diturunkan dari status+kode lewat pemeta Anthropic dan
 		// kode mesin ikut tertulis — lihat catatan B-169/Putaran #44
-		// di jalur non-streaming (anthropicChatSekali, anthropic.go).
+		// di jalur non-streaming (anthropicChatSekali, anthropic_chat.go).
 		// B-799: jeda galat akhir ikut dipasang seperti pasangan
 		// non-streamingnya — titik ini masih pra-aliran (PrepareSSE
 		// belum dipanggil), jadi header masih bisa ditulis.
