@@ -1127,7 +1127,7 @@ func (h *Handlers) responsesSekali(w http.ResponseWriter, r *http.Request, pr *p
 	// dinilai ulang dengan kebijakan saat HIT.
 	var cacheKey string
 	// generasiCache: cap generasi saat kunci dihitung (B-473) — lihat
-	// catatan yang sama di chatSekali (http.go).
+	// catatan yang sama di chatSekali (chat_sekali.go).
 	var generasiCache int64
 	if h.respCache != nil && h.respCache.IsEnabled() && layakCacheRespons(pr.req) {
 		cacheKey = h.respCache.ComputeScopedKey(pr.req, cakupanCache(pr, permukaanResponses))
@@ -1136,10 +1136,10 @@ func (h *Handlers) responsesSekali(w http.ResponseWriter, r *http.Request, pr *p
 		if err == nil && hit && entry != nil && len(entry.Raw) > 0 && entry.Teks != "" {
 			pemakaian := pemakaianCacheHIT(pr.req, entry)
 			// Penanda sumber TIDAK dipasang untuk HIT — lihat
-			// catatan yang sama di jalur HIT chat (http.go).
+			// catatan yang sama di jalur HIT chat (chat_sekali.go).
 			j.pasangPemakaian(pemakaian, "")
 			// BE-05 (issue #49): penanda HIT di awal cabang — lihat
-			// catatan yang sama di jalur HIT chat (http.go).
+			// catatan yang sama di jalur HIT chat (chat_sekali.go).
 			j.tandaiCacheHit()
 			menang := kandidatCacheHIT(pr, entry)
 			if menang != nil {
@@ -1147,7 +1147,7 @@ func (h *Handlers) responsesSekali(w http.ResponseWriter, r *http.Request, pr *p
 			}
 			h.guard.CatatToken(r.Context(), pr.principal, pr.targets, int64(pemakaian.TotalTokens))
 			// B-327: kolom TPM provider dicatat juga pada HIT —
-			// lihat catatan di jalur HIT chat (http.go).
+			// lihat catatan di jalur HIT chat (chat_sekali.go).
 			h.guard.CatatTokenKolomProvider(r.Context(), menang, int64(pemakaian.TotalTokens))
 			if rj := h.guard.SaringJawaban(r.Context(), entry.Teks,
 				pr.model.ID, entry.ProviderID); rj != nil {
