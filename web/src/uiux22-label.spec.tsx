@@ -58,7 +58,7 @@ describe('B-1103: nama bawaan kredensial "Primary API Key" menjadi "Kunci API Ut
   // dan titik pakai memakai kunci kamus. Penjaga tidak
   // dilonggarkan: nilai id + kunci + titik pakai dikunci di sini.
   it('sumber: fallback memakai kunci kamus, nilai id/en tepat di kamus', () => {
-    const src = baca('components/providers/CreateProviderModal.tsx');
+    const src = baca('components/providers/CreateProviderModal.tsx') + baca('lib/useSubmitProviderBaru.ts');
     expect(src).not.toContain('Primary API Key');
     expect(src).not.toContain("'Kunci API Utama'");
     expect(src).toContain(

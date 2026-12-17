@@ -319,7 +319,7 @@ describe('B-1165: kosakata formulir (6 situs)', () => {
   });
 
   it('CreateProviderModal: "isian form" → "isian formulir"', () => {
-    const src = baca('components/providers/CreateProviderModal.tsx');
+    const src = baca('components/providers/CreateProviderModal.tsx') + baca('lib/useSubmitProviderBaru.ts');
     expect(src).not.toContain('isian form saat ini');
     expect(src).toContain("t('penyedia.gantiPresetPesan')");
   });
