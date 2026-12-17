@@ -199,7 +199,14 @@ func (h *Handlers) chatMengalir(w http.ResponseWriter, r *http.Request, pr *pers
 		// anthropic_streaming.go). Potongan
 		// penolakan dan transkrip audio (B-213) adalah teks keluaran yang
 		// sama nyatanya, jadi ikut dihitung.
-		byteKonten += int64(len(ev.Delta) + len(ev.ReasoningDelta) + len(ev.RefusalDelta) + len(ev.AudioTranscriptDelta))
+		// ByteKontenTambahan adalah byte pilihan tambahan (choices[1:])
+		// pada potongan yang sama saat n>1 (audit Astra GW01): delta
+		// utama hanya mewakili pilihan pertama, padahal Raw yang
+		// diteruskan ke klien memuat semuanya dan upstream menagih
+		// semuanya. Tanpa suku ini lantai taksiran meremehkan keluaran
+		// setiap kali usage akhir tidak dilaporkan.
+		byteKonten += int64(len(ev.Delta)+len(ev.ReasoningDelta)+len(ev.RefusalDelta)+len(ev.AudioTranscriptDelta)) +
+			ev.ByteKontenTambahan
 		for _, tc := range ev.ToolCalls {
 			byteKonten += int64(len(tc.Function.Arguments))
 		}

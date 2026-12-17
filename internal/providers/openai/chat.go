@@ -841,10 +841,15 @@ func parseChunkBerjeda(data []byte, retryAfter time.Duration) (*providers.Stream
 		out.Usage = &usage
 	}
 	if len(wire.Choices) > 0 {
-		// Hanya choice pertama yang diurai: StreamEvent tidak punya tempat untuk lebih
-		// dari satu. Chunk aslinya tetap utuh di Raw, jadi klien yang meminta n>1 tetap
-		// menerima seluruh choice — yang tidak tersedia hanyalah bentuk teruraiannya untuk
-		// content filter dan pencatatan gateway.
+		// Hanya choice pertama yang diurai sebagai delta utama:
+		// StreamEvent tidak punya tempat untuk lebih dari satu. Chunk
+		// aslinya tetap utuh di Raw, jadi klien yang meminta n>1 tetap
+		// menerima seluruh choice. Bentuk teruraian choice tambahan
+		// memang tidak tersedia untuk content filter, tetapi byte
+		// kontennya tetap dihitung di bawah untuk pencatatan gateway
+		// (audit Astra GW01): tanpa itu lantai taksiran keluaran hanya
+		// melihat choice pertama dan meremehkan keluaran n>1 yang
+		// usage akhirnya tidak dilaporkan upstream.
 		c := wire.Choices[0]
 		out.Delta = c.Delta.Content
 		out.ReasoningDelta = firstNonEmpty(c.Delta.ReasoningContent, jsonString(c.Delta.Reasoning))
@@ -859,6 +864,23 @@ func parseChunkBerjeda(data []byte, retryAfter time.Duration) (*providers.Stream
 		out.FinishReason = c.FinishReason
 		for i, tc := range c.Delta.ToolCalls {
 			out.ToolCalls = append(out.ToolCalls, tc.toCanonical(i))
+		}
+		// Byte konten choice tambahan (GW01), dengan jenis konten yang
+		// sama persis dengan yang dihitung gateway dari delta utama:
+		// teks, penalaran, penolakan, transkrip audio, dan fragmen
+		// argumen tool. Signature penalaran tidak ikut — delta utama
+		// pun tidak menghitungnya. Raw tidak disentuh dan tidak ada
+		// yang dikirim ulang; ini murni hitungan untuk akuntansi.
+		for _, c := range wire.Choices[1:] {
+			out.ByteKontenTambahan += int64(len(c.Delta.Content) +
+				len(firstNonEmpty(c.Delta.ReasoningContent, jsonString(c.Delta.Reasoning))) +
+				len(c.Delta.Refusal))
+			if c.Delta.Audio != nil {
+				out.ByteKontenTambahan += int64(len(c.Delta.Audio.Transcript))
+			}
+			for _, tc := range c.Delta.ToolCalls {
+				out.ByteKontenTambahan += int64(len(tc.Function.Arguments))
+			}
 		}
 	}
 	return out, nil

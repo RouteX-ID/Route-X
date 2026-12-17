@@ -177,7 +177,9 @@ func (h *Handlers) anthropicChatSekali(w http.ResponseWriter, r *http.Request, p
 	}
 
 	var contentBlocks []anthropicResponseContentBlock
-	stopReason := "end_turn"
+	// GW03/B-1963: kosong berarti upstream tidak menyebut alasan
+	// akhir; ia dilaporkan stop_reason null, bukan end_turn karangan.
+	var stopReason string
 	var stopSequence *string
 
 	if len(out.Value.Choices) > 0 {
@@ -281,6 +283,11 @@ func (h *Handlers) anthropicChatSekali(w http.ResponseWriter, r *http.Request, p
 			stopReason = "pause_turn"
 		case providers.FinishContentFilter:
 			stopReason = "refusal"
+		case "":
+			// GW03/B-1963: upstream tidak menyebut alasan akhir.
+			// stopReason tetap kosong dan keluar sebagai null di
+			// bawah; asalnya dicatat di jejak.
+			j.pasangFinishHilang()
 		default:
 			stopReason = "end_turn"
 			// Finish reason di luar kosakata kanonik (B-248):
@@ -290,6 +297,10 @@ func (h *Handlers) anthropicChatSekali(w http.ResponseWriter, r *http.Request, p
 			// bisa melihat sebab berhenti yang sebenarnya.
 			j.pasangFinishAsing(choice.FinishReason)
 		}
+	}
+	var stopReasonPtr *string
+	if stopReason != "" {
+		stopReasonPtr = &stopReason
 	}
 
 	if len(contentBlocks) == 0 {
@@ -305,7 +316,7 @@ func (h *Handlers) anthropicChatSekali(w http.ResponseWriter, r *http.Request, p
 		Role:         "assistant",
 		Model:        pr.model.ModelID,
 		Content:      contentBlocks,
-		StopReason:   &stopReason,
+		StopReason:   stopReasonPtr,
 		StopSequence: stopSequence,
 		// Angka yang dilaporkan ke klien adalah angka yang SAMA dengan yang
 		// dicatat dan ditagih (pemakaian sesudah lantai), dalam bentuk spec

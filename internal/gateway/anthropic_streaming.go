@@ -155,7 +155,11 @@ func (h *Handlers) anthropicChatMengalir(w http.ResponseWriter, r *http.Request,
 		usage      providers.Usage
 		msgID      = randomMsgID()
 		modelName  = pr.model.ModelID
-		stopReason = "end_turn"
+		// GW03/B-1963: kosong berarti upstream belum/tidak menyebut
+		// alasan akhir. Ia TIDAK dimulai sebagai end_turn — berakhirnya
+		// aliran bukan bukti akhir normal; bila sampai penutup tetap
+		// kosong, message_delta melaporkan stop_reason null.
+		stopReason string
 
 		// Mesin blok konten Anthropic. Anthropic menyusun pesan sebagai urutan
 		// content_block_start -> content_block_delta* -> content_block_stop, dan
@@ -873,6 +877,16 @@ func (h *Handlers) anthropicChatMengalir(w http.ResponseWriter, r *http.Request,
 	if stopSeq != "" {
 		stopSeqNilai = stopSeq
 	}
+	// GW03/B-1963: alasan akhir yang tidak pernah disebut upstream
+	// dilaporkan null — bentuk dialek Anthropic untuk stop_reason
+	// yang belum diketahui — bukan end_turn karangan, dan asalnya
+	// dicatat di jejak.
+	var stopReasonNilai any
+	if stopReason != "" {
+		stopReasonNilai = stopReason
+	} else {
+		j.pasangFinishHilang()
+	}
 	usageDelta := map[string]any{
 		"input_tokens":                usageKlien.InputTokens,
 		"output_tokens":               outputTokens,
@@ -888,7 +902,7 @@ func (h *Handlers) anthropicChatMengalir(w http.ResponseWriter, r *http.Request,
 	msgDeltaPayload, _ := json.Marshal(map[string]any{
 		"type": "message_delta",
 		"delta": map[string]any{
-			"stop_reason":   stopReason,
+			"stop_reason":   stopReasonNilai,
 			"stop_sequence": stopSeqNilai,
 		},
 		"usage": usageDelta,
