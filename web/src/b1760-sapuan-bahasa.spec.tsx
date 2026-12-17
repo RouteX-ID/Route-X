@@ -95,13 +95,13 @@ describe('Sapuan bahasa (sumber)', () => {
     // masih memakai "prefix" di halaman yang sama tempat "prefix"
     // baru diseragamkan ke "awalan".
     // PR-I5: aria-label kini kunci kamus; nilai id identik literal lama.
-    expect(baca('pages/Client.tsx')).toContain(
+    expect(baca('components/client/DaftarKunciKlien.tsx')).toContain(
       "aria-label={t('client.cariKunciApiAria')}",
     );
     expect(kamusId['client.cariKunciApiAria']).toBe(
       'Cari kunci API berdasarkan nama atau awalan kunci',
     );
-    expect(baca('pages/Client.tsx')).not.toContain('atau prefix kunci');
+    expect(baca('pages/Client.tsx') + baca('components/client/DaftarKunciKlien.tsx')).not.toContain('atau prefix kunci');
   });
 
   it('Ronde 3 PR #57: lantai tombol modal Penyedia (temuan UI #2 Neon DELTA)', () => {

@@ -1,6 +1,5 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
-  Laptop,
   KeyRound,
   Copy,
   Check,
@@ -9,20 +8,13 @@ import {
   FileCode,
   Plus,
   RefreshCw,
-  Search,
-  AlertCircle,
 } from 'lucide-react';
 import { api } from '../api/client';
 import { Button } from '../components/common/Button';
 import { Checkbox } from '../components/common/Checkbox';
-import { Modal } from '../components/common/Modal';
 import { Select } from '../components/common/Select';
 import { PageHeader } from '../components/common/PageHeader';
 import { QueryError } from '../components/common/QueryError';
-import { Card } from '../components/common/Card';
-import { EmptyState } from '../components/common/EmptyState';
-import { Skeleton } from '../components/common/Skeleton';
-import { PeringatanDaftarTerpotong } from '../components/common/PeringatanDaftarTerpotong';
 import { useToast } from '../context/ToastContext';
 import { copyTextToClipboard } from '../utils/clipboard';
 import { getErrorMessage, pesanGalatMentah } from '../utils/error';
@@ -38,13 +30,19 @@ import type { APIKey, BreakdownItem, Budget, CLITool, Model } from '../types';
 import { getToolCompleteSnippet } from '../components/cli/types';
 import { CLIExportModal } from '../components/cli/CLIExportModal';
 import {
-  APIKeyCard,
   CreateAPIKeyDrawer,
   APIKeyRevealModal,
   APIKeyScopeDrawer,
   type ScopeOption,
+  type APIKeyCardProps,
 } from '../components/apikeys';
 import { useStatusSalin } from '../lib/useStatusSalin';
+import {
+  ModalUbahKlien,
+  formUbahDariKunci,
+  type FormUbah,
+} from '../components/client/ModalUbahKlien';
+import { DaftarKunciKlien } from '../components/client/DaftarKunciKlien';
 
 // B-1639: halaman Client — orientasi klien LUAR server (laptop/PC),
 // dipisah dari Integrasi CLI (murni Server Host) atas keputusan Arpay
@@ -79,50 +77,9 @@ interface KunciTerpilih {
 // Peringatan kedaluwarsa dini hidup sebagai lencana "Sisa N hari"
 // di APIKeyCard (helper prosa lamanya dihapus ronde 1).
 
-// Keadaan formulir ubah: semua angka sebagai string ('' = kosong).
-interface FormUbah {
-  nama: string;
-  rps: string;
-  rpm: string;
-  tpm: string;
-  reqHarian: string;
-  reqBulanan: string;
-  tokenHarian: string;
-  tokenBulanan: string;
-  ip: string;
-  kedaluwarsa: string;
-}
-
-const formUbahDariKunci = (k: APIKey): FormUbah => ({
-  nama: k.name,
-  rps: k.rate_limit_rps ? String(k.rate_limit_rps) : '',
-  rpm: k.rate_limit_rpm ? String(k.rate_limit_rpm) : '',
-  tpm: k.rate_limit_tpm ? String(k.rate_limit_tpm) : '',
-  reqHarian: k.daily_request_limit ? String(k.daily_request_limit) : '',
-  reqBulanan: k.monthly_request_limit ? String(k.monthly_request_limit) : '',
-  tokenHarian: k.daily_token_limit ? String(k.daily_token_limit) : '',
-  tokenBulanan: k.monthly_token_limit ? String(k.monthly_token_limit) : '',
-  ip: (k.ip_allowlist || []).join('\n'),
-  // B-1652: expires_at dari backend adalah RFC3339 UTC, sedangkan dua
-  // input kedaluwarsa bekerja dalam zona waktu LOKAL perangkat (sesuai
-  // teks petunjuknya) — semai dengan mengonversi ke tanggal + jam
-  // lokal, BUKAN memotong string UTC (selisihnya sejauh offset zona).
-  kedaluwarsa: semaiKedaluwarsaLokal(k.expires_at),
-});
-
-// Konversi RFC3339 (UTC) -> "TTTT-BB-HHTJJ:MM" waktu lokal perangkat
-// untuk menyemai form Ubah; string kosong bila tak ada kedaluwarsa.
-const semaiKedaluwarsaLokal = (iso?: string | null): string => {
-  if (!iso) return '';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
-};
-
 export const Client: React.FC = () => {
   const { toast, confirmModal } = useToast();
-  const { t, tJamak, bahasa } = useBahasa();
+  const { t, bahasa } = useBahasa();
   // B-1654(c): id stabil untuk asosiasi label wizard + petunjuk
   // kedaluwarsa (aria-describedby kedua input).
   const idPilihKunciLama = useId();
@@ -480,10 +437,7 @@ export const Client: React.FC = () => {
   // entitas Budget scope 'api_key' (pola halaman Kunci API lama,
   // B-558: hanya anggaran aktif & valid yang dipetakan).
   const budgetByKeyId = useMemo(() => {
-    const map = new Map<
-      string,
-      { spentUsd: number; limitUsd: number; periodLabel: string; thresholdPct: number }
-    >();
+    const map = new Map<string, NonNullable<APIKeyCardProps['budget']>>();
     for (const b of budgets) {
       if (b.scope !== 'api_key' || !b.scope_id || !b.enabled || map.has(b.scope_id)) continue;
       const limitUsd = parseFloat(b.max_spend_usd || b.limit_usd || '');
@@ -1694,317 +1648,48 @@ export const Client: React.FC = () => {
         </div>
       )}
 
-      {/* Daftar kunci — Konsolidasi Client (6 Des 2026): SATU daftar
-          datar APIKeyCard (pengelompokan pemilik dihapus, Opsi A),
-          menyerap infrastruktur daftar halaman Kunci API lama:
-          pencarian, muat bertahap 25, hitungan + pengumum live,
-          penanda terpotong, spanduk gagal anggaran, EmptyState, dan
-          Skeleton. Panel samar membungkus satu seksi hasil
-          keseluruhan (aturan panel daftar baris Arpay). */}
-      <section id="daftar-klien" aria-label={t('client.daftarKlienAria')} className="space-y-4 scroll-mt-20">
-        <h2 className="text-sm font-semibold text-text-primary flex items-center gap-2">
-          <Laptop className="w-4 h-4 text-accent-text" aria-hidden="true" />
-          {t('client.klienTerdaftar')}
-        </h2>
+      <DaftarKunciKlien
+        keys={keys}
+        searchQuery={searchQuery}
+        setSearchQuery={setSearchQuery}
+        setJumlahTampil={setJumlahTampil}
+        loadError={loadError}
+        kunciTampil={kunciTampil}
+        filteredKeys={filteredKeys}
+        keysTerpotong={keysTerpotong}
+        modelsTerpotong={modelsTerpotong}
+        budgetsTerpotong={budgetsTerpotong}
+        budgetsGagal={budgetsGagal}
+        loading={loading}
+        setIsCreateOpen={setIsCreateOpen}
+        handleOpenAllowed={handleOpenAllowed}
+        handlePutar={handlePutar}
+        handleSakelar={handleSakelar}
+        handleCabut={handleCabut}
+        bukaUbah={bukaUbah}
+        bukaPaketSetup={bukaPaketSetup}
+        budgetByKeyId={budgetByKeyId}
+        pemakaian={pemakaian}
+        pemakaianTermuat={pemakaianTermuat}
+        togglingKeyId={togglingKeyId}
+        rotatingKeyId={rotatingKeyId}
+        deletingKeyId={deletingKeyId}
+      />
 
-        {keys.length > 0 && (
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-bg-surface-1/40 p-3 sm:p-5 rounded-card border border-border/60">
-            <div className="relative w-full sm:w-80">
-              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" aria-hidden="true" />
-              <input
-                type="text"
-                aria-label={t('client.cariKunciApiAria')}
-                placeholder={t('client.cariKunciApiPlaceholder')}
-                value={searchQuery}
-                onChange={(e) => {
-                  setSearchQuery(e.target.value);
-                  setJumlahTampil(25);
-                }}
-                className="input-ringkas min-h-[44px] sm:min-h-[34px] w-full bg-bg-surface-2 border border-border rounded-nav pl-9 pr-3 py-2 text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
-              />
-            </div>
-            <div className="text-xs text-text-muted">
-              {/* B-555: saat muat gagal hitungan tidak boleh tetap
-                  definitif dari data basi — penanda netral '—'. */}
-              {t('client.menampilkan')}
-              <span className="text-text-primary font-medium">{loadError ? '—' : kunciTampil.length}</span>
-              {t('client.dari')}
-              <span className="text-text-primary font-medium">{loadError ? '—' : keys.length}</span>
-              {tJamak('client.kunciSuffixSatu', 'client.kunciSuffix', loadError ? 0 : keys.length)}
-            </div>
-          </div>
-        )}
-
-        {/* Penanda daftar terpotong (FE-38): kunci adalah daftar
-            yang dirender; model adalah sumber pilihan drawer
-            cakupan; anggaran adalah sumber meter pada kartu. */}
-        {keysTerpotong && <PeringatanDaftarTerpotong sumber={t('client.sumberKunciApi')} className="mb-4" />}
-        {modelsTerpotong && <PeringatanDaftarTerpotong sumber={t('client.sumberTerpotongModel')} className="mb-4" />}
-        {budgetsTerpotong && <PeringatanDaftarTerpotong sumber={t('client.sumberTerpotongAnggaran')} className="mb-4" />}
-
-        {/* B-558/B-572: penanda gagal-muat anggaran yang persisten —
-            meter pada kartu tidak menampilkan angka terakhir, bukan
-            keadaan terukur saat ini. */}
-        {budgetsGagal && (
-          <div
-            role="alert"
-            className="mb-4 p-4 rounded-lg text-xs flex items-start gap-2.5 border bg-amber-500/10 text-amber-300 border-amber-500/30"
-          >
-            <AlertCircle className="w-4 h-4 shrink-0 text-amber-400 mt-0.5" aria-hidden="true" />
-            <div className="flex-1">
-              {t('client.anggaranGagalDimuat')}
-            </div>
-          </div>
-        )}
-
-        {/* B-1002: pengumum live sopan jumlah hasil (pola B-970). */}
-        <span role="status" aria-live="polite" className="sr-only">
-          {loading
-            ? t('client.memuatDaftarKunciApi')
-            : loadError
-              ? t('client.daftarKunciApiGagalDimuat')
-              : tJamak('client.kunciApiDitampilkanSatu', 'client.kunciApiDitampilkanLain', kunciTampil.length)}
-        </span>
-
-        {loadError ? null : loading && keys.length === 0 ? (
-          <div className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">
-            <div className="divide-y divide-border/60 animate-pulse" role="status" aria-label={t('client.memuatDaftarKunciApiAria')}>
-              {[...Array(3)].map((_, i) => (
-                <div key={i} className="py-4 space-y-3">
-                  <div className="flex items-center gap-3">
-                    <Skeleton className="w-5 h-5 shrink-0" />
-                    <div className="space-y-2 flex-1">
-                      <Skeleton className="h-4 w-28" />
-                      <Skeleton className="h-3 w-36" />
-                    </div>
-                    <Skeleton className="h-5 w-14 shrink-0" />
-                  </div>
-                  <Skeleton className="h-3 w-2/3" />
-                  <div className="flex justify-between">
-                    <Skeleton className="h-8 w-24" />
-                    <Skeleton className="h-8 w-20" />
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        ) : keys.length === 0 && !loadError ? (
-          <EmptyState
-            icon={<KeyRound className="w-6 h-6" aria-hidden="true" />}
-            title={t('client.belumAdaKunciApiKlien')}
-            description={t('client.belumAdaKunciApiDeskripsi')}
-            action={
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={() => setIsCreateOpen(true)}
-                icon={<Plus className="w-4 h-4" aria-hidden="true" />}
-                className="min-h-[44px] px-5 font-semibold mx-auto"
-              >
-                {t('client.buatKunciApiPertama')}
-              </Button>
-            }
-          />
-        ) : filteredKeys.length === 0 ? (
-          <Card bodyClassName="p-3 sm:p-5 text-center text-xs text-text-muted">
-            {t('client.tidakAdaKunciCocok', { kueri: searchQuery })}
-          </Card>
-        ) : (
-          <>
-            <div className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">
-              <div className="divide-y divide-border/60">
-                {kunciTampil.map((k) => (
-                  <APIKeyCard
-                    key={k.id}
-                    apiKey={k}
-                    onOpenAllowed={handleOpenAllowed}
-                    onRotate={(id) => {
-                      const target = keys.find((x) => x.id === id);
-                      if (target) void handlePutar(target);
-                    }}
-                    onToggleEnabled={handleSakelar}
-                    onDelete={handleCabut}
-                    onUbah={bukaUbah}
-                    onPaketPenyiapan={bukaPaketSetup}
-                    budget={budgetByKeyId.get(k.id)}
-                    budgetGagal={budgetsGagal}
-                    pemakaian={pemakaian.get(k.id) ?? null}
-                    pemakaianTermuat={pemakaianTermuat}
-                    isToggling={togglingKeyId === k.id}
-                    isRotating={rotatingKeyId === k.id}
-                    isDeleting={deletingKeyId === k.id}
-                  />
-                ))}
-              </div>
-            </div>
-            {/* R-08: tombol muat bertahap (25 per muat). */}
-            {kunciTampil.length < filteredKeys.length && (
-              <div className="pt-4 flex justify-center">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => setJumlahTampil((n) => n + 25)}
-                >
-                  {t('client.muatLebihBanyak')}
-                </Button>
-              </div>
-            )}
-          </>
-        )}
-      </section>
-
-      {/* Modal ubah klien (B-1640): PUT tri-state hanya field berubah.
-          Cakupan TIDAK di sini — diatur lewat APIKeyScopeDrawer. */}
-      <Modal
-        isOpen={kunciUbah !== null && formUbah !== null}
-        onClose={() => void mintaTutupUbah(tutupUbah)}
-        title={kunciUbah ? t('client.ubahKlienJudul', { nama: kunciUbah.name }) : t('client.ubahKlien')}
-        maxWidth="lg"
-        footer={
-          // Rata kanan (B-1644): aksi utama paling kanan, sekunder di
-          // kirinya — konvensi dialog Material/Apple; dibungkus di
-          // halaman ini agar komponen Modal bersama tidak berubah.
-          <div className="flex w-full flex-wrap items-center justify-end gap-3">
-            <Button variant="ghost" onClick={() => void mintaTutupUbah(tutupUbah)} disabled={menyimpanUbah}>
-              {t('umum.batal')}
-            </Button>
-            <Button
-              variant="primary"
-              onClick={() => void handleSimpanUbah()}
-              disabled={menyimpanUbah}
-            >
-              {menyimpanUbah ? t('client.menyimpan') : t('client.simpanPerubahan')}
-            </Button>
-          </div>
-        }
-      >
-        {kunciUbah && formUbah && (
-          <div className="space-y-4">
-            <label className="block space-y-1">
-              <span className="text-xs text-text-muted">{t('client.namaKlien')}</span>
-              <input
-                type="text"
-                value={formUbah.nama}
-                onChange={(e) => ubahField('nama', e.target.value)}
-                autoComplete="off"
-                className="w-full bg-bg-surface-2 border border-border rounded-md px-3 py-2 min-h-[44px] sm:min-h-[38px] text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
-              />
-            </label>
-
-            <p className="text-xs text-text-secondary">
-              {t('client.cakupanAksesTetap')}
-              <strong>
-                {(kunciUbah.scopes || []).map((s) => (s === 'inference' ? t('client.inferensi') : s)).join(', ') || '—'}
-              </strong>
-              {t('client.cakupanTidakDapatDiubah')}
-              <strong>{t('client.cakupanYangDiizinkan')}</strong>
-              {t('client.cakupanTidakDapatDiubah2')}
-            </p>
-
-            {/* Konsolidasi Client (6 Des 2026): fieldset Cakupan
-                Model + Cakupan Penyedia DIHAPUS dari modal ini —
-                APIKeyScopeDrawer adalah pemilih cakupan kanonik
-                tunggal; duplikasi logika scope tidak dipertahankan
-                dua kali. */}
-
-            <fieldset className="space-y-2">
-              <legend className="text-xs font-semibold text-text-muted uppercase tracking-wider">
-                {t('client.batasLajuKuota')}
-              </legend>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                {(
-                  [
-                    ['rps', t('client.batasRps')],
-                    ['rpm', t('client.batasRpm')],
-                    ['tpm', t('client.batasTpm')],
-                    ['reqHarian', t('client.permintaanPerHari')],
-                    ['reqBulanan', t('client.permintaanPerBulan')],
-                    ['tokenHarian', t('client.tokenPerHari')],
-                    ['tokenBulanan', t('client.tokenPerBulan')],
-                  ] as [keyof FormUbah, string][]
-                ).map(([field, label]) => (
-                  <label key={field} className="block space-y-1">
-                    <span className="text-xs text-text-muted">{label}</span>
-                    {/* B-1846: tujuh batas ubah memakai type="text" +
-                        inputMode="numeric" (pola B-1843/PR #75) —
-                        InputBilangan tidak cocok karena kosong adalah
-                        nilai sah ("hapus batas"). Dulu input angka
-                        native: peramban membersihkan ketikan
-                        "e"/"1.5"/"12e3" menjadi '' sehingga validasi
-                        submit melihat kolom kosong, bukan ketikan
-                        operator. */}
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      value={formUbah[field]}
-                      onChange={(e) => ubahField(field, e.target.value)}
-                      placeholder={t('client.tanpaBatas')}
-                      className="w-full bg-bg-surface-2 border border-border rounded-md px-3 py-2 min-h-[44px] sm:min-h-[38px] text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
-                    />
-                  </label>
-                ))}
-              </div>
-              <p className="text-label text-text-muted">
-                {t('client.kosongkanIsianHapusBatas')}
-              </p>
-            </fieldset>
-
-            <label className="block space-y-1">
-              <span className="text-xs text-text-muted">
-                {t('client.daftarIpDiizinkan')}
-              </span>
-              <textarea
-                value={formUbah.ip}
-                onChange={(e) => ubahField('ip', e.target.value)}
-                rows={3}
-                autoComplete="off"
-                className="w-full bg-bg-surface-2 border border-border rounded-md px-3 py-2 min-h-[44px] text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none font-mono"
-              />
-            </label>
-
-            {/* B-1649: dua input aplikasi (tanggal + jam) menggantikan
-                pemilih datetime native bawaan browser. B-1654(c):
-                dikelompokkan fieldset + legend seperti seksi Scope dan
-                Batas Laju; petunjuk terhubung aria-describedby. */}
-            <fieldset className="space-y-2 min-w-0">
-              <legend className="text-xs font-semibold text-text-muted uppercase tracking-wider">
-                {t('client.kedaluwarsa')}
-              </legend>
-              {/* B-1792 (ronde 2 PR #61): fieldset tanpa min-w-0
-                  memaksa lebar min-content — input Jam meluber 17px
-                  di ponsel. Grid minmax(0,1fr) menjaga kedua input
-                  di dalam lebar bersih dialog. */}
-              <div className="grid grid-cols-[minmax(0,1fr)_6rem] gap-2">
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  autoComplete="off"
-                  aria-label={t('client.tanggalKedaluwarsaAria')}
-                  aria-describedby={idPetunjukKedaluwarsa}
-                  placeholder={t('client.formatTanggalPlaceholder')}
-                  value={tglKedaluwarsa ?? ''}
-                  onChange={(e) => setTglKedaluwarsa(e.target.value)}
-                  className="flex-1 min-w-0 bg-bg-surface-2 border border-border rounded-md px-3 py-2 min-h-[44px] sm:min-h-[38px] text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none font-mono"
-                />
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  autoComplete="off"
-                  aria-label={t('client.jamKedaluwarsaAria')}
-                  aria-describedby={idPetunjukKedaluwarsa}
-                  placeholder={t('client.formatJamPlaceholder')}
-                  value={jamKedaluwarsa ?? ''}
-                  onChange={(e) => setJamKedaluwarsa(e.target.value)}
-                  className="w-24 bg-bg-surface-2 border border-border rounded-md px-3 py-2 min-h-[44px] sm:min-h-[38px] text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none font-mono"
-                />
-              </div>
-              <p id={idPetunjukKedaluwarsa} className="text-label text-text-muted">
-                {t('client.petunjukKedaluwarsa')}
-              </p>
-            </fieldset>
-          </div>
-        )}
-      </Modal>
+      <ModalUbahKlien
+        kunciUbah={kunciUbah}
+        formUbah={formUbah}
+        menyimpanUbah={menyimpanUbah}
+        mintaTutupUbah={mintaTutupUbah}
+        tutupUbah={tutupUbah}
+        handleSimpanUbah={handleSimpanUbah}
+        ubahField={ubahField}
+        tglKedaluwarsa={tglKedaluwarsa}
+        jamKedaluwarsa={jamKedaluwarsa}
+        setTglKedaluwarsa={setTglKedaluwarsa}
+        setJamKedaluwarsa={setJamKedaluwarsa}
+        idPetunjukKedaluwarsa={idPetunjukKedaluwarsa}
+      />
 
       {/* Konsolidasi Client: drawer pembuatan kunci kanonik +
           modal kunci mentah + drawer cakupan (dari halaman Kunci
