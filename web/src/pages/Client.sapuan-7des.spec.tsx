@@ -18,10 +18,15 @@ const ANAK_DAFTAR = readFileSync(
   resolve(process.cwd(), 'src/components/client/DaftarKunciKlien.tsx'),
   'utf-8',
 );
+// B-1904 R7 Client tahap 3: wizard pindah ke SeksiHubungkanPerangkat.
+const ANAK_WIZARD = readFileSync(
+  resolve(process.cwd(), 'src/components/client/SeksiHubungkanPerangkat.tsx'),
+  'utf-8',
+);
 
 describe('Client — sapuan backlog 7 Des 2026', () => {
   it('B-1793: #wizard-klien memakai scroll-mt-20; #daftar-klien mempertahankannya', () => {
-    expect(SUMBER).toContain('<div id="wizard-klien" className="space-y-6 scroll-mt-20">');
+    expect(ANAK_WIZARD).toContain('<div id="wizard-klien" className="space-y-6 scroll-mt-20">');
     expect(ANAK_DAFTAR).toContain(
       '<section id="daftar-klien" aria-label={t(\'client.daftarKlienAria\')} className="space-y-4 scroll-mt-20">'
     );
@@ -29,13 +34,13 @@ describe('Client — sapuan backlog 7 Des 2026', () => {
   });
 
   it('B-1794: header Paket Penyiapan membungkus; tombol satu baris tanpa susut', () => {
-    expect(SUMBER).toContain('flex flex-wrap items-center justify-between gap-2');
-    expect(SUMBER).toContain('whitespace-nowrap shrink-0 text-text-muted hover:text-white');
+    expect(ANAK_WIZARD).toContain('flex flex-wrap items-center justify-between gap-2');
+    expect(ANAK_WIZARD).toContain('whitespace-nowrap shrink-0 text-text-muted hover:text-white');
   });
 
   it('B-1795: opsi Select kunci membawa "Terakhir dipakai" sebagai description', () => {
-    expect(SUMBER).toContain('label: `${k.name} (${k.masked_key})`,');
-    expect(SUMBER).toContain("description: t('client.terakhirDipakai', {");
+    expect(ANAK_WIZARD).toContain('label: `${k.name} (${k.masked_key})`,');
+    expect(ANAK_WIZARD).toContain("description: t('client.terakhirDipakai', {");
     expect(kamusId['client.terakhirDipakai']).toContain('Terakhir dipakai:');
   });
 
@@ -43,15 +48,15 @@ describe('Client — sapuan backlog 7 Des 2026', () => {
     // Bentuk pendek ditulis terbelah agar spec ini sendiri tidak
     // mengandungnya saat disapu.
     const pendek = '<KUNCI_API_' + 'ROUTEX>';
-    expect(SUMBER).not.toContain(pendek);
+    expect(SUMBER + ANAK_WIZARD).not.toContain(pendek);
     // Blacksmith ronde 1 PR #170 temuan 1: literal Indonesia tidak
     // lagi tertanam di sumber — ekspor cepat, cuplikan per perkakas,
     // dan instruksi nilai mentah semuanya membaca penanda bahasa
     // aktif yang sama, jadi instruksi Inggris menyebut penanda
     // Inggris yang benar-benar ada di cuplikan.
-    expect(SUMBER).not.toContain(kamusId['cli.placeholderKunciApiRoutex']);
+    expect(SUMBER + ANAK_WIZARD).not.toContain(kamusId['cli.placeholderKunciApiRoutex']);
     expect(SUMBER).toContain("rawDipakai || t('cli.placeholderKunciApiRoutex')");
-    expect(SUMBER).toContain(
+    expect(ANAK_WIZARD).toContain(
       "t('client.nilaiMentahBelumDiisi', { penanda: t('cli.placeholderKunciApiRoutex') })",
     );
     expect(kamusId['client.nilaiMentahBelumDiisi']).toContain('{penanda}');
@@ -61,7 +66,7 @@ describe('Client — sapuan backlog 7 Des 2026', () => {
   });
 
   it('B-1799: banner Kunci Khusus Perangkat selaras padding panel (p-3 sm:p-5)', () => {
-    expect(SUMBER).toContain(
+    expect(ANAK_WIZARD).toContain(
       'bg-amber-500/10 rounded-xl p-3 sm:p-5 flex items-start gap-2'
     );
   });
@@ -71,7 +76,7 @@ describe('Client — sapuan backlog 7 Des 2026', () => {
   });
 
   it('Neon R1 #63 (3): tombol Lihat Skrip Penuh tanpa kelas mati h-7', () => {
-    expect(SUMBER).not.toContain('text-xs h-7 gap-1 whitespace-nowrap shrink-0');
+    expect(SUMBER + ANAK_WIZARD).not.toContain('text-xs h-7 gap-1 whitespace-nowrap shrink-0');
   });
 
   it('Neon R1 #63 (6): banner sumberGagal selaras p-3 sm:p-5', () => {
@@ -93,6 +98,7 @@ describe('Client — migrasi input angka ubah (B-1846)', () => {
     expect(ANAK).toContain('inputMode="numeric"');
     expect(SUMBER).not.toContain('type="number"');
     expect(ANAK).not.toContain('type="number"');
+    expect(ANAK_WIZARD).not.toContain('type="number"');
   });
 
   it('B-1846: validator angka() menolak pecahan dan notasi ilmiah (pola B-1843)', () => {
@@ -106,5 +112,6 @@ describe('Client — migrasi input angka ubah (B-1846)', () => {
     // ilmiah tetap dikunci validator angka() di atas.
     expect(SUMBER).not.toContain('min={');
     expect(ANAK).not.toContain('min={');
+    expect(ANAK_WIZARD).not.toContain('min={');
   });
 });
