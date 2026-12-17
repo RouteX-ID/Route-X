@@ -56,9 +56,17 @@ describe('CommandPalette — entri CLI sesuai registri hidup (B-489)', () => {
       expect(screen.getByText(`Konfigurasi: ${nama}`)).toBeInTheDocument();
     }
     fireEvent.click(screen.getByText('Konfigurasi: Codex CLI'));
-    expect(onNavigate).toHaveBeenCalledWith('/cli-integrations');
-    expect(onSelectCLI).toHaveBeenCalledWith('codex');
+    // UI02 (audit Astra): tujuan CLI adalah bagian dari niat
+    // navigasi — onSelectCLI TIDAK berjalan sebelum penjaga
+    // perubahan di App menyetujui perpindahan; ia diserahkan
+    // sebagai callback yang App jalankan sesudah persetujuan.
+    expect(onNavigate).toHaveBeenCalledWith('/cli-integrations', expect.any(Function));
+    expect(onSelectCLI).not.toHaveBeenCalled();
     expect(onClose).toHaveBeenCalled();
+    const sesudahDisetujui = onNavigate.mock.calls[0][1] as () => void;
+    sesudahDisetujui();
+    expect(onSelectCLI).toHaveBeenCalledTimes(1);
+    expect(onSelectCLI).toHaveBeenCalledWith('codex');
   });
 
   it('B-1748 (render): entri Client tampil dan memilihnya menavigasi ke /client', () => {
@@ -204,5 +212,105 @@ describe('CommandPalette — tombol tutup X (B-1673)', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Tutup palet perintah' }));
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
+// UI01 (audit Astra): listener window lama menangani Enter/panah
+// tanpa membedakan asal event — Enter pada tombol "Tutup palet
+// perintah" (fokus sesudah Tab dari input) malah menjalankan
+// perintah pertama dan meninggalkan halaman. Penanganan keyboard
+// kini hanya pada input combobox; tombol menangani Enter/Space
+// secara native (aktivasi klik peramban).
+describe('CommandPalette — Enter/panah hanya dari input combobox (UI01)', () => {
+  it('UI01: Enter pada tombol Tutup tidak menjalankan perintah pertama', () => {
+    const onNavigate = vi.fn();
+    const onClose = vi.fn();
+    render(
+      <CommandPalette isOpen={true} onClose={onClose} onNavigate={onNavigate} onSelectCLI={vi.fn()} />
+    );
+    const tutup = screen.getByRole('button', { name: 'Tutup palet perintah' });
+    tutup.focus();
+    expect(document.activeElement).toBe(tutup);
+    // keyDown Enter pada tombol tidak boleh dicegat palet
+    // (fireEvent mengembalikan false bila preventDefault dipanggil)
+    // dan tidak boleh menavigasi; aktivasi native tombol adalah
+    // klik yang memanggil onClose.
+    expect(fireEvent.keyDown(tutup, { key: 'Enter' })).toBe(true);
+    expect(onNavigate).not.toHaveBeenCalled();
+    fireEvent.click(tutup);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onNavigate).not.toHaveBeenCalled();
+  });
+
+  it('UI01: Space pada tombol Tutup tidak menjalankan perintah pertama', () => {
+    const onNavigate = vi.fn();
+    render(
+      <CommandPalette isOpen={true} onClose={vi.fn()} onNavigate={onNavigate} onSelectCLI={vi.fn()} />
+    );
+    const tutup = screen.getByRole('button', { name: 'Tutup palet perintah' });
+    tutup.focus();
+    expect(fireEvent.keyDown(tutup, { key: ' ' })).toBe(true);
+    expect(onNavigate).not.toHaveBeenCalled();
+  });
+
+  it('UI01: ArrowDown pada tombol Tutup tidak memindah sorotan combobox', () => {
+    render(
+      <CommandPalette isOpen={true} onClose={vi.fn()} onNavigate={vi.fn()} onSelectCLI={vi.fn()} />
+    );
+    const combobox = screen.getByRole('combobox');
+    expect(combobox.getAttribute('aria-activedescendant')).toBe('command-palette-opt-0');
+    const tutup = screen.getByRole('button', { name: 'Tutup palet perintah' });
+    tutup.focus();
+    fireEvent.keyDown(tutup, { key: 'ArrowDown' });
+    expect(combobox.getAttribute('aria-activedescendant')).toBe('command-palette-opt-0');
+  });
+
+  it('UI01: Enter pada opsi terfokus tidak menjalankan opsi tersorot lain', () => {
+    const onNavigate = vi.fn();
+    render(
+      <CommandPalette isOpen={true} onClose={vi.fn()} onNavigate={onNavigate} onSelectCLI={vi.fn()} />
+    );
+    // Sorotan awal = opsi 0 (Dasbor); fokus papan ketik pada opsi
+    // Permintaan lalu Enter harus mengaktifkan opsi ITU secara
+    // native (klik), bukan perintah tersorot.
+    const opsiPermintaan = document.getElementById('command-palette-opt-1')!;
+    opsiPermintaan.focus();
+    expect(fireEvent.keyDown(opsiPermintaan, { key: 'Enter' })).toBe(true);
+    expect(onNavigate).not.toHaveBeenCalled();
+    fireEvent.click(opsiPermintaan);
+    expect(onNavigate).toHaveBeenCalledTimes(1);
+    expect(onNavigate).toHaveBeenCalledWith('/requests');
+  });
+
+  it('UI01: Enter pada input memilih hasil aktif tepat sekali', () => {
+    const onNavigate = vi.fn();
+    const onClose = vi.fn();
+    render(
+      <CommandPalette isOpen={true} onClose={onClose} onNavigate={onNavigate} onSelectCLI={vi.fn()} />
+    );
+    fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Enter' });
+    expect(onNavigate).toHaveBeenCalledTimes(1);
+    expect(onNavigate).toHaveBeenCalledWith('/');
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('UI01: Enter saat komposisi IME pada input tidak memilih hasil', () => {
+    const onNavigate = vi.fn();
+    render(
+      <CommandPalette isOpen={true} onClose={vi.fn()} onNavigate={onNavigate} onSelectCLI={vi.fn()} />
+    );
+    fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Enter', isComposing: true });
+    expect(onNavigate).not.toHaveBeenCalled();
+  });
+
+  it('UI01: event Enter yang sudah ditangani (defaultPrevented) diabaikan', () => {
+    const onNavigate = vi.fn();
+    render(
+      <CommandPalette isOpen={true} onClose={vi.fn()} onNavigate={onNavigate} onSelectCLI={vi.fn()} />
+    );
+    const event = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    event.preventDefault();
+    fireEvent(screen.getByRole('combobox'), event);
+    expect(onNavigate).not.toHaveBeenCalled();
   });
 });
