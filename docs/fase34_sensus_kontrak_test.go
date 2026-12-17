@@ -233,6 +233,25 @@ func propertiSkema(t *testing.T, nama string, n *yaml.Node) map[string]bool {
 		if nv, ok := sm["nullable"]; ok {
 			nullable = nv.Value == "true"
 		}
+		// Bentuk OpenAPI 3.1 (audit API02): null dinyatakan
+		// type: [.., 'null'] atau anyOf ber-type null, bukan
+		// nullable gaya 3.0. Klasifikasi semantiknya sama.
+		if tv, ok := sm["type"]; ok && tv.Kind == yaml.SequenceNode {
+			for _, el := range tv.Content {
+				if el.Value == "null" {
+					nullable = true
+				}
+			}
+		}
+		if av, ok := sm["anyOf"]; ok && av.Kind == yaml.SequenceNode {
+			for _, el := range av.Content {
+				if em := nodePeta(el); em != nil {
+					if tv, ok := em["type"]; ok && tv.Value == "null" {
+						nullable = true
+					}
+				}
+			}
+		}
 		hasil[namaProp] = nullable
 	}
 	_ = nama
@@ -306,15 +325,24 @@ var klasifikasiNullablePOST = map[string]map[string]bool{
 	},
 	"ForceResetPasswordRequest": {"temp_password": false},
 	// POST automation/webhooks. enabled/max_retries/timeout_ms:
-	// penunjuk *bool/*int, nil → bawaan pembuatan.
+	// penunjuk *bool/*int, nil → bawaan pembuatan (dinyatakan
+	// type [.., 'null'] sejak audit API02).
 	"CreateWebhookRequest": {
 		"name": false, "url": false, "events": false,
 		"secret": false, "enabled": true, "max_retries": true,
 		"timeout_ms": true,
 		// Preset tujuan (migrasi 0032): kind string polos (kosong =
-		// generic), config RawMessage (absen = {}), bot_token string
-		// polos — ketiganya nilai biasa, bukan penunjuk nullable.
-		"kind": false, "config": false, "bot_token": false,
+		// generic), bot_token string polos. config RawMessage:
+		// absen/null sama-sama config kosong yang sah
+		// (configKosong), jadi null bermakna nyata.
+		"kind": false, "config": true, "bot_token": false,
+	},
+	// POST automation/webhooks/test-draft (audit API01): hanya
+	// field tujuan; timeout_ms penunjuk nil → bawaan, config
+	// null = kosong, sisanya string polos.
+	"TestWebhookDraftRequest": {
+		"kind": false, "config": true, "bot_token": false,
+		"url": false, "secret": false, "timeout_ms": true,
 	},
 	// POST cli/configure: semua nilai polos.
 	"CLIConfigureRequestDTO": {
@@ -695,8 +723,13 @@ var klasifikasiEnum = map[string]map[string][]string{
 		// webhooks_events_known migrasi 0008).
 		"events[]": {"*", "request.completed", "request.failed", "provider.unhealthy", "provider.recovered", "circuit.opened", "circuit.closed", "budget.threshold", "budget.exceeded", "ratelimit.exceeded", "content.blocked", "api_key.created", "api_key.revoked", "ban.created"},
 		// webhooks.ValidKind (WAJIB sama dengan CHECK
-		// webhooks_kind_valid migrasi 0032).
-		"kind": {"generic", "discord", "telegram", "slack"},
+		// webhooks_kind_valid migrasi 0032) + "" yang dipetakan
+		// handler ke generic (audit API01).
+		"kind": {"", "generic", "discord", "telegram", "slack"},
+	},
+	"TestWebhookDraftRequest": {
+		// Sumber penegak yang sama dengan CreateWebhookRequest.kind.
+		"kind": {"", "generic", "discord", "telegram", "slack"},
 	},
 	"WebhookDTO": {
 		// Sumber penegak yang sama dengan CreateWebhookRequest.kind:
