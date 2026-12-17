@@ -19,7 +19,7 @@ import (
 type WebhookClaimer interface {
 	ClaimDue(ctx context.Context, workerID string, limit int) ([]*webhooks.Delivery, error)
 	RecoverStuck(ctx context.Context, stuckDuration time.Duration) (int64, error)
-	RenewLeases(ctx context.Context, deliveryIDs []int64, workerID string) error
+	RenewLeases(ctx context.Context, deliveries []*webhooks.Delivery) error
 }
 
 // WebhookDispatcher mendefinisikan pengiriman satu delivery webhook.
@@ -103,11 +103,7 @@ func (w *WebhookWorker) Run(ctx context.Context) error {
 	// locked_at seluruh batch di awal, jadi tanpa pembaruan berkala item ekor
 	// yang masih antre di memori bisa melewati ambang stuck (5 menit) dan
 	// dipulihkan — lalu dikirim ganda — oleh instance lain.
-	ids := make([]int64, len(deliveries))
-	for i, d := range deliveries {
-		ids[i] = d.ID
-	}
-	stopJaga := w.jagaSewa(ctx, ids)
+	stopJaga := w.jagaSewa(ctx, deliveries)
 	defer stopJaga()
 
 	// Dispatch PARALEL terbatas (audit3 V-WH-07): versi lama mengirim serial,
@@ -147,7 +143,7 @@ func (w *WebhookWorker) Run(ctx context.Context) error {
 
 // jagaSewa memperbarui locked_at batch setiap leaseRenewInterval sampai
 // fungsi berhenti yang dikembalikan dipanggil (batch selesai).
-func (w *WebhookWorker) jagaSewa(ctx context.Context, ids []int64) func() {
+func (w *WebhookWorker) jagaSewa(ctx context.Context, deliveries []*webhooks.Delivery) func() {
 	ctx, cancel := context.WithCancel(ctx)
 	done := make(chan struct{})
 	go func() {
@@ -162,7 +158,7 @@ func (w *WebhookWorker) jagaSewa(ctx context.Context, ids []int64) func() {
 			case <-t.C:
 				func() {
 					defer safego.Pulihkan(w.logger, "webhook-jaga-sewa-tick")
-					if err := w.repo.RenewLeases(ctx, ids, w.workerID); err != nil {
+					if err := w.repo.RenewLeases(ctx, deliveries); err != nil {
 						w.logger.WarnContext(ctx, "gagal memperbarui sewa batch webhook", "error", err)
 					}
 				}()

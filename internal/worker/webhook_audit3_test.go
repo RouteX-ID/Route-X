@@ -26,11 +26,14 @@ func (k *klaimPalsu) RecoverStuck(_ context.Context, _ time.Duration) (int64, er
 	return 0, nil
 }
 
-func (k *klaimPalsu) RenewLeases(_ context.Context, ids []int64, _ string) error {
+func (k *klaimPalsu) RenewLeases(_ context.Context, deliveries []*webhooks.Delivery) error {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	k.renewCall++
-	k.renewIDs = append([]int64(nil), ids...)
+	k.renewIDs = k.renewIDs[:0]
+	for _, d := range deliveries {
+		k.renewIDs = append(k.renewIDs, d.ID)
+	}
 	return nil
 }
 

@@ -21,6 +21,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/NexGen-X/Route-X/internal/database/repo"
 	"github.com/NexGen-X/Route-X/internal/security"
 )
 
@@ -31,6 +32,12 @@ const (
 	MaxWebhookBackoff = 1 * time.Hour
 	// DefaultDeliveryTimeout adalah batas waktu pengiriman jika webhook tidak menyetelnya.
 	DefaultDeliveryTimeout = 10 * time.Second
+	// MaxWebhookReadFailures membatasi kegagalan berurutan membaca induk
+	// webhook sebelum delivery ditinggalkan permanen (WH01/B-1924).
+	// Hitungannya terpisah dari upaya HTTP; dengan backoff terbatas
+	// (maksimum 1 jam) batas ini memberi jendela pemulihan berjam-jam
+	// untuk gangguan sesaat, tetapi kegagalan baca permanen tetap berhenti.
+	MaxWebhookReadFailures = 20
 )
 
 // Dispatcher bertugas mengirim satu webhook delivery melalui HTTP, menandatangani payload
@@ -134,19 +141,35 @@ func (d *Dispatcher) Dispatch(ctx context.Context, delivery *Delivery) error {
 
 	wh, err := d.repo.Get(ctx, delivery.WebhookID)
 	if err != nil {
-		d.logger.WarnContext(ctx, "webhook tidak ditemukan untuk antrean delivery",
-			"delivery_id", delivery.ID, "webhook_id", delivery.WebhookID, "error", err)
-		// Bila webhook induk sudah dihapus, delivery ini tidak bisa dikirim lagi:
-		// tinggalkan permanen, jangan jadwalkan ulang (audit3 V-WH-01).
-		return d.repo.RecordAbandoned(ctx, delivery.ID, delivery.WebhookID, delivery.AttemptCount+1,
-			"webhook induk tidak ditemukan")
+		if errors.Is(err, repo.ErrNotFound) {
+			d.logger.WarnContext(ctx, "webhook tidak ditemukan untuk antrean delivery",
+				"delivery_id", delivery.ID, "webhook_id", delivery.WebhookID, "error", err)
+			// Bila webhook induk sudah dihapus, delivery ini tidak bisa dikirim lagi:
+			// tinggalkan permanen, jangan jadwalkan ulang (audit3 V-WH-01).
+			return d.repo.RecordAbandoned(ctx, delivery.ID, delivery.WebhookID, delivery.ClaimToken(),
+				delivery.AttemptCount+1, "webhook induk tidak ditemukan")
+		}
+		// Galat operasional sesaat (WH01/B-1924) BUKAN bukti induk hilang:
+		// lepaskan klaim secara bersyarat dan jadwalkan ulang dengan jeda
+		// backoff terbatas, tanpa menaikkan hitungan upaya HTTP. Galat
+		// baca tetap dilaporkan ke pemanggil sesudah pelepasan tercatat.
+		d.logger.WarnContext(ctx, "gagal membaca webhook induk untuk antrean delivery, dijadwalkan ulang",
+			"delivery_id", delivery.ID, "webhook_id", delivery.WebhookID,
+			"read_failure_count", delivery.ReadFailureCount+1, "error", err)
+		nextAt := time.Now().Add(d.backoff(delivery.ReadFailureCount + 1))
+		if _, rerr := d.repo.ReleaseAfterReadFailure(ctx, delivery.ID, delivery.ClaimToken(),
+			MaxWebhookReadFailures, nextAt,
+			"gagal membaca webhook induk: "+SanitizeErrorMessage(err.Error())); rerr != nil {
+			return errors.Join(err, rerr)
+		}
+		return err
 	}
 
 	// Jika endpoint dinonaktifkan manual oleh operator, batalkan pengiriman.
 	if !wh.Enabled {
 		d.logger.InfoContext(ctx, "webhook dinonaktifkan oleh operator, pengiriman ditinggalkan",
 			"delivery_id", delivery.ID, "webhook_id", wh.ID)
-		return d.repo.RecordAbandoned(ctx, delivery.ID, wh.ID, delivery.AttemptCount+1,
+		return d.repo.RecordAbandoned(ctx, delivery.ID, wh.ID, delivery.ClaimToken(), delivery.AttemptCount+1,
 			"webhook dinonaktifkan operator")
 	}
 
@@ -156,7 +179,7 @@ func (d *Dispatcher) Dispatch(ctx context.Context, delivery *Delivery) error {
 	if err != nil {
 		d.logger.ErrorContext(ctx, "gagal mendekripsi secret webhook",
 			"delivery_id", delivery.ID, "webhook_id", wh.ID, "error", err)
-		return d.repo.RecordAbandoned(ctx, delivery.ID, wh.ID, delivery.AttemptCount+1,
+		return d.repo.RecordAbandoned(ctx, delivery.ID, wh.ID, delivery.ClaimToken(), delivery.AttemptCount+1,
 			"gagal mendekripsi secret webhook")
 	}
 
@@ -173,7 +196,7 @@ func (d *Dispatcher) Dispatch(ctx context.Context, delivery *Delivery) error {
 		sanitizedErr := SanitizeErrorMessage(err.Error())
 		d.logger.WarnContext(ctx, "URL webhook melanggar kebijakan SSRF",
 			"delivery_id", delivery.ID, "webhook_id", wh.ID, "error", sanitizedErr)
-		return d.repo.RecordAbandoned(ctx, delivery.ID, wh.ID, delivery.AttemptCount+1,
+		return d.repo.RecordAbandoned(ctx, delivery.ID, wh.ID, delivery.ClaimToken(), delivery.AttemptCount+1,
 			"SSRF: "+sanitizedErr)
 	}
 
@@ -189,13 +212,13 @@ func (d *Dispatcher) Dispatch(ctx context.Context, delivery *Delivery) error {
 		sanitizedErr := SanitizeErrorMessage(err.Error())
 		d.logger.ErrorContext(ctx, "gagal merender payload webhook untuk tujuannya",
 			"delivery_id", delivery.ID, "webhook_id", wh.ID, "error", sanitizedErr)
-		return d.repo.RecordAbandoned(ctx, delivery.ID, wh.ID, delivery.AttemptCount+1,
+		return d.repo.RecordAbandoned(ctx, delivery.ID, wh.ID, delivery.ClaimToken(), delivery.AttemptCount+1,
 			"render tujuan gagal: "+sanitizedErr)
 	}
 	req, err := http.NewRequestWithContext(reqCtx, http.MethodPost, urlTujuan, bytes.NewReader(bodyPayload))
 	if err != nil {
 		sanitizedErr := SanitizeErrorMessage(err.Error())
-		return d.repo.RecordFailure(ctx, delivery.ID, wh.ID, delivery.AttemptCount+1, wh.MaxRetries,
+		return d.repo.RecordFailure(ctx, delivery.ID, wh.ID, delivery.ClaimToken(), delivery.AttemptCount+1, wh.MaxRetries,
 			time.Now().Add(d.backoff(delivery.AttemptCount+1)), nil, sanitizedErr)
 	}
 
@@ -221,7 +244,7 @@ func (d *Dispatcher) Dispatch(ctx context.Context, delivery *Delivery) error {
 		nextAt := now.Add(d.backoff(newAttempt))
 		d.logger.WarnContext(ctx, "pengiriman webhook gagal menghubungi endpoint",
 			"delivery_id", delivery.ID, "webhook_id", wh.ID, "attempt", newAttempt, "error", sanitizedErr)
-		return d.repo.RecordFailure(ctx, delivery.ID, wh.ID, newAttempt, wh.MaxRetries, nextAt, nil, sanitizedErr)
+		return d.repo.RecordFailure(ctx, delivery.ID, wh.ID, delivery.ClaimToken(), newAttempt, wh.MaxRetries, nextAt, nil, sanitizedErr)
 	}
 	defer func() {
 		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1024))
@@ -231,7 +254,7 @@ func (d *Dispatcher) Dispatch(ctx context.Context, delivery *Delivery) error {
 	// 6. Evaluasi kode status respons HTTP.
 	// 2xx dianggap sukses; di luar 2xx dianggap gagal dan dijadwalkan ulang bila retry masih ada.
 	if resp.StatusCode >= 200 && resp.StatusCode < 300 {
-		return d.repo.RecordSuccess(ctx, delivery.ID, wh.ID, resp.StatusCode, delivery.AttemptCount+1)
+		return d.repo.RecordSuccess(ctx, delivery.ID, wh.ID, delivery.ClaimToken(), resp.StatusCode, delivery.AttemptCount+1)
 	}
 
 	newAttempt := delivery.AttemptCount + 1
@@ -239,7 +262,7 @@ func (d *Dispatcher) Dispatch(ctx context.Context, delivery *Delivery) error {
 	errMsg := fmt.Sprintf("HTTP %d", resp.StatusCode)
 	d.logger.WarnContext(ctx, "endpoint webhook mengembalikan status non-2xx",
 		"delivery_id", delivery.ID, "webhook_id", wh.ID, "status_code", resp.StatusCode, "attempt", newAttempt)
-	return d.repo.RecordFailure(ctx, delivery.ID, wh.ID, newAttempt, wh.MaxRetries, nextAt, &resp.StatusCode, errMsg)
+	return d.repo.RecordFailure(ctx, delivery.ID, wh.ID, delivery.ClaimToken(), newAttempt, wh.MaxRetries, nextAt, &resp.StatusCode, errMsg)
 }
 
 func (d *Dispatcher) backoff(attempt int) time.Duration {
