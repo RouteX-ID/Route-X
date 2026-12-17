@@ -67,7 +67,7 @@ const SITUS: Array<[string, string, string, [keyof typeof kamusId, string]?]> = 
   ['components/providers/PricingDrawer.tsx', 'kosongkan untuk mengikuti input', "t('penyedia.contohHargaCache')"],
   ['components/providers/AddModelModal.tsx', 'claude-3-7-sonnet, gpt-4o, atau deepseek/deepseek-chat', "t('penyedia.contohModelPlaceholder')"],
   ['components/providers/CreateProviderModal.tsx', 'mis. Akun Tim Kantor, Key Cadangan, Akun Tier-2', "t('penyedia.placeholderAkunKantor')"],
-  ['components/providers/CredentialsTab.tsx', 'mis. Kunci API Utama atau Token Cadangan', "t('penyedia.placeholderKunciUtama')"],
+  ['components/providers/FormTambahKredensial.tsx', 'mis. Kunci API Utama atau Token Cadangan', "t('penyedia.placeholderKunciUtama')"],
   ['components/requests/RequestFilterBar.tsx', 'Cari ID permintaan, model, atau provider…', "t('permintaan.cariPlaceholder')"],
   ['pages/Client.tsx', 'Cari berdasarkan nama atau prefix kunci…', "t('client.cariKunciApiPlaceholder')", ['client.cariKunciApiPlaceholder', 'Cari kunci API…']],
   ['components/cli/CLIFilterToolbar.tsx', 'Cari (misal: claude, opencode)…', "t('cli.cariCliPlaceholder')", ['cli.cariCliPlaceholder', 'Cari CLI…']],

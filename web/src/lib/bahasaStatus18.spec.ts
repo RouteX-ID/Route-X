@@ -35,6 +35,7 @@ describe('B-1013: tidak ada lagi "(Default)" Inggris di opsi egress', () => {
     for (const rel of [
       'components/providers/CreateProviderModal.tsx',
       'components/providers/CredentialsTab.tsx',
+      'components/providers/FormTambahKredensial.tsx',
     ]) {
       const src = bacaSrc(rel);
       expect(src, rel).not.toContain('(Default)');
@@ -45,7 +46,7 @@ describe('B-1013: tidak ada lagi "(Default)" Inggris di opsi egress', () => {
   it('deskripsi opsi egress value kosong tidak lagi memuat kata default', () => {
     const modal = bacaSrc('components/providers/CreateProviderModal.tsx');
     expect(modal).not.toContain('default pool provider');
-    const kred = bacaSrc('components/providers/CredentialsTab.tsx');
+    const kred = bacaSrc('components/providers/CredentialsTab.tsx') + bacaSrc('components/providers/FormTambahKredensial.tsx');
     expect(kred).not.toContain('konfigurasi default provider');
   });
 

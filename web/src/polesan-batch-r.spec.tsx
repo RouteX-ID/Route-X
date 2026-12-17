@@ -354,7 +354,7 @@ describe('R-07 — sisa istilah Inggris tombol/label', () => {
     expect(kartu).not.toContain('Tambah Key');
     const tab = bacaSumber('components/providers/CredentialsTab.tsx');
     expect(tab).toContain("t('penyedia.tambahKunciTombol')");
-    expect(tab).not.toContain("'Tambah Key'");
+    expect(tab + bacaSumber('components/providers/FormTambahKredensial.tsx')).not.toContain("'Tambah Key'");
   });
 });
 

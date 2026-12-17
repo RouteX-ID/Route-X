@@ -215,13 +215,14 @@ describe('B-1677 putaran 3: sisa tepat di sebelah baris yang diubah (tinjauan Ne
     expect(perutean).toContain("t('perutean.sumberPenyediaGalat'"); expect(kamusId['perutean.sumberPenyediaGalat']).toContain('penyedia ({pesan})');
     expect(perutean).not.toContain('push(`provider (${providersError})`)');
     const penyedia = baca('pages/Providers.tsx');
+    const drawer = baca('components/providers/DrawerProvider.tsx');
     expect(penyedia).toContain("t('penyedia.kosongDeskripsi')");
-    expect(penyedia).toContain("aria-label={t('penyedia.tabKonfigurasiAria')}");
-    expect(penyedia).toContain("aria-label={t('penyedia.periksaKesehatanAria')}");
+    expect(drawer).toContain("aria-label={t('penyedia.tabKonfigurasiAria')}");
+    expect(drawer).toContain("aria-label={t('penyedia.periksaKesehatanAria')}");
     expect(kamusId['penyedia.kosongDeskripsi']).toContain('Hubungkan penyedia AI pertama Anda');
     expect(kamusId['penyedia.tabKonfigurasiAria']).toBe('Tab Konfigurasi Penyedia');
     expect(kamusId['penyedia.periksaKesehatanAria']).toBe('Periksa status kesehatan penyedia');
-    expect(penyedia).toContain('w-11 h-11 sm:w-9 sm:h-9');
+    expect(drawer).toContain('w-11 h-11 sm:w-9 sm:h-9');
   });
 });
 
@@ -283,7 +284,7 @@ describe('B-1677 putaran 7: petunjuk ikatan aturan, cabang kartu pemutus, deskri
   });
 
   it('deskripsi opsi bawaan #cred-egress konsisten "penyedia"', () => {
-    expect(baca('components/providers/CredentialsTab.tsx')).toContain("t('penyedia.ikutiPenyediaDeskripsiKred')");
+    expect(baca('components/providers/FormTambahKredensial.tsx')).toContain("t('penyedia.ikutiPenyediaDeskripsiKred')");
     expect(kamusId['penyedia.ikutiPenyediaDeskripsiKred']).toBe('Mengikuti konfigurasi bawaan penyedia atau koneksi langsung');
   });
 });

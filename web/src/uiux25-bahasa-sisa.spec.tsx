@@ -183,7 +183,8 @@ const apiStub = {
 
 describe('B-1217: banner dan toast OAuth berbahasa Indonesia', () => {
   it('sumber: judul banner dan toast lama hilang, yang baru tampil', () => {
-    const src = baca('components/providers/CredentialsTab.tsx');
+    // B-1904 R7 tahap 1: banner di anak, toast di induk — gabungan.
+    const src = baca('components/providers/CredentialsTab.tsx') + baca('components/providers/FormTambahKredensial.tsx');
     expect(src).not.toContain('OAuth Token Exchange Engine');
     expect(src).not.toContain('OAuth engine!');
     expect(src).toContain("t('penyedia.mesinPertukaranToken')");

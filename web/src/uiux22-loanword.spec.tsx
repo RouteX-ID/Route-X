@@ -35,10 +35,11 @@ import { bacaSumber as baca } from './test/mock-bersama';
 describe('B-1117: keluarga "Auto-Refresh" menjadi "segarkan-otomatis"', () => {
   it('CredentialsTab: toast + lencana + label worker memakai padanan Indonesia', () => {
     const src = baca('components/providers/CredentialsTab.tsx');
-    expect(src).not.toContain('Auto-refresh aktif');
-    expect(src).not.toContain('Menunggu Auto-Refresh');
-    expect(src).not.toContain('Segera direfresh');
-    expect(src).not.toContain('Worker Auto-Refresh');
+    const gabungan = src + baca('components/providers/FormTambahKredensial.tsx');
+    expect(gabungan).not.toContain('Auto-refresh aktif');
+    expect(gabungan).not.toContain('Menunggu Auto-Refresh');
+    expect(gabungan).not.toContain('Segera direfresh');
+    expect(gabungan).not.toContain('Worker Auto-Refresh');
     expect(src).toContain("t('penyedia.segarkanOtomatisAktif')");
     expect(src).toContain("t('penyedia.kedaluwarsaMenunggu')");
     expect(src).toContain("t('penyedia.kedaluwarsaDalamMenit'");
@@ -182,7 +183,8 @@ describe('B-1119: keluarga "Login" di instruksi auth menjadi "Masuk"', () => {
   });
 
   it('CredentialsTab: tab + label bawaan + teks bantuan memakai "Masuk"', () => {
-    const src = baca('components/providers/CredentialsTab.tsx');
+    // B-1904 R7 tahap 1: tab/bantuan di anak, label cadangan di induk — gabungan.
+    const src = baca('components/providers/CredentialsTab.tsx') + baca('components/providers/FormTambahKredensial.tsx');
     expect(src).not.toContain('Auth Login / Salin Redirect URL');
     expect(src).not.toContain('Kredensial Login Auth');
     expect(src).not.toContain('Buka login Google di bawah');
@@ -255,7 +257,7 @@ describe('B-1123: keluarga "Throughput" menjadi "Laju Permintaan" / "Laju I/O"',
 
   it('situs tambahan: teks bantu Round Robin CredentialsTab memakai "laju permintaan"', () => {
     const src = baca('components/providers/CredentialsTab.tsx');
-    expect(src).not.toContain('throughput bersamaan');
+    expect(src + baca('components/providers/FormTambahKredensial.tsx')).not.toContain('throughput bersamaan');
     expect(src).toContain("t('penyedia.strategiRoundRobinDeskripsi')");
   });
 

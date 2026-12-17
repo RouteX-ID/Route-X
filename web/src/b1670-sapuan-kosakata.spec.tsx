@@ -20,7 +20,7 @@ import { bacaSumber as baca } from './test/mock-bersama';
 
 describe('B-1670: sapuan kosakata — string baru tampil, string lama hilang', () => {
   it('CredentialsTab: Kunci API', () => {
-    const src = baca('components/providers/CredentialsTab.tsx');
+    const src = baca('components/providers/CredentialsTab.tsx') + baca('components/providers/FormTambahKredensial.tsx');
     expect(src).toContain("t('penyedia.tambahKunciApiPertama')");
     expect(src).toContain("tJamak('penyedia.kunciApiRegulerSatu', 'penyedia.kunciApiRegulerLain'");
     expect(src).toContain("t('penyedia.masukkanKunciManual')");

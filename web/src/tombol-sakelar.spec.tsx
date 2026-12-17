@@ -43,7 +43,7 @@ const kelompok: Array<{ berkas: string; penanda: string[]; atribut?: string }> =
   // B-952 → B-1878 (supersesi sadar): sub-tab autentikasi inline
   // CredentialsTab kini tab sejati; penanda memakai handler onClick
   // penuh agar tidak mengenai pemanggilan setter yang sama.
-  { berkas: 'components/providers/CredentialsTab.tsx', penanda: ["onClick={() => setInlineAuthTab('apikey')}", "onClick={() => setInlineAuthTab('authlogin')}"], atribut: 'aria-selected={' },
+  { berkas: 'components/providers/FormTambahKredensial.tsx', penanda: ["onClick={() => setInlineAuthTab('apikey')}", "onClick={() => setInlineAuthTab('authlogin')}"], atribut: 'aria-selected={' },
   // B-965 (Putaran #16): kelompok breakdown Observability.
   { berkas: 'pages/Observability.tsx', penanda: ['onClick={() => setBreakdownBy(b)}'] },
   // B-966 (Putaran #16): tombol sakelar Live Polling Requests.
