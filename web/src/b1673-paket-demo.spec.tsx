@@ -171,10 +171,12 @@ describe('B-1673: format & bahasa (di luar keluarga keputusan B-1670)', () => {
   });
 
   it('Webhooks: "Percobaan:" menggantikan "Att:"', () => {
-    const s = baca('pages/Webhooks.tsx');
+    // B-1904 R7 tahap 3: drawer pengiriman pindah ke
+    // components/webhooks/DrawerPengiriman.tsx — path saja.
+    const s = baca('components/webhooks/DrawerPengiriman.tsx');
     expect(s).toContain("t('webhook.metaPengiriman', { waktu: formatTanggalWaktu(d.created_at), jumlah: d.attempt_count");
     expect(kamusId['webhook.metaPengiriman']).toContain('Percobaan: {jumlah}');
-    expect(s).not.toContain('Att: {d.attempt_count}');
+    expect(s + baca('pages/Webhooks.tsx')).not.toContain('Att: {d.attempt_count}');
   });
 
   it('RequestInspectorModal: "Pemutus sirkuit" konsisten + label jejak berbahasa Indonesia', () => {
@@ -238,7 +240,7 @@ describe('B-1673: standar terukur (fon >= 11px, sentuh >= 28px, palet)', () => {
     // ke kedua drawer anak; gabungan halaman+anak, assertion sama.
     expect(baca('pages/Users.tsx') + baca('components/users/DrawerBuatPengguna.tsx') + baca('components/users/DrawerDetailPengguna.tsx')).toContain('min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7 inline-flex items-center justify-center');
     expect(baca('pages/Users.tsx') + baca('components/users/DrawerBuatPengguna.tsx') + baca('components/users/DrawerDetailPengguna.tsx')).not.toContain('min-w-[28px] min-h-[28px] inline-flex items-center justify-center');
-    expect(baca('pages/Webhooks.tsx')).toContain('min-h-[28px] py-1');
+    expect(baca('components/webhooks/DrawerPengiriman.tsx')).toContain('min-h-[28px] py-1');
     // B-1866 (9 Des 2026): kedua tombol mata CloudProvisionDrawer
     // naik ke pola keluarga B-1833 (44px ponsel / 28px desktop),
     // sama seperti Users.tsx (B-1864); baris ini mengunci pola

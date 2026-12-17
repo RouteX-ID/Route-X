@@ -59,7 +59,7 @@ describe('B-1721: ikon label tidak menyusut; label tanpa tabrakan block/flex', (
     );
     const c = baca('components/providers/FormTambahKredensial.tsx');
     expect(c).toContain('Globe className="w-3 h-3 shrink-0');
-    expect(c + baca('components/providers/CredentialsTab.tsx')).not.toContain(
+    expect(c + baca('components/providers/CredentialsTab.tsx') + baca('components/providers/KartuSesiOAuth.tsx')).not.toContain(
       'block text-label font-medium text-text-secondary mb-1 flex',
     );
   });
@@ -204,7 +204,7 @@ describe('B-1730: label jalur egress memakai Proksi', () => {
   const src = baca('components/providers/FormTambahKredensial.tsx');
   it("label 'Jalur Keluar / Proksi Egress (Opsional)'; frasa Proxy punah dari label", () => {
     expect(src).toContain("t('penyedia.jalurKeluarEgressOpsional')");
-    expect(src + baca('components/providers/CredentialsTab.tsx')).not.toContain('Jalur Keluar / Proxy Egress');
+    expect(src + baca('components/providers/CredentialsTab.tsx') + baca('components/providers/KartuSesiOAuth.tsx')).not.toContain('Jalur Keluar / Proxy Egress');
   });
 });
 
@@ -268,7 +268,7 @@ describe('B-1727 (ronde 1 Neon): CTA keadaan kosong menginisialisasi form sepert
   const src = baca('components/providers/CredentialsTab.tsx');
   it('satu helper bukaFormTambahInline dipakai tombol header + CTA kosong; pemanggil langsung punah', () => {
     expect(hitung(src, 'onClick={bukaFormTambahInline}')).toBe(2);
-    expect(src + baca('components/providers/FormTambahKredensial.tsx')).not.toContain('onClick={() => setIsAddingKeyInline(true)}');
+    expect(src + baca('components/providers/FormTambahKredensial.tsx') + baca('components/providers/KartuSesiOAuth.tsx')).not.toContain('onClick={() => setIsAddingKeyInline(true)}');
   });
   it('api_key fallback diselaraskan tiap perubahan (termasuk saat textarea dikosongkan)', () => {
     expect(src).toContain('setNewKeyForm((prev) => ({ ...prev, api_key: res.token }));');
@@ -379,7 +379,7 @@ describe('B-1727 (ronde 1 Neon): CTA keadaan kosong menginisialisasi form sepert
 
 describe('B-1727 (ronde 1 Neon, UI #4/#5): lantai + padding form inline CredentialsTab', () => {
   // B-1904 R7 tahap 1: panel strategi di induk, panel form di anak — gabungan.
-  const src = baca('components/providers/CredentialsTab.tsx') + baca('components/providers/FormTambahKredensial.tsx');
+  const src = baca('components/providers/CredentialsTab.tsx') + baca('components/providers/FormTambahKredensial.tsx') + baca('components/providers/KartuSesiOAuth.tsx');
   it('input #cred-label & #cred-secret sm:min-h-[38px]; sm:min-h-0 punah dari keduanya', () => {
     expect(hitung(src, 'sm:min-h-[38px]')).toBeGreaterThanOrEqual(3);
     expect(src).not.toContain('py-1.5 min-h-[44px] sm:min-h-0');

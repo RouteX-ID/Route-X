@@ -17,7 +17,8 @@ const baca = (rel: string) => readFileSync(resolve(__dirname, rel), 'utf8');
 // penjaga membaca induk + anak agar hitungan & negatif tetap utuh.
 const kredensial =
   baca('components/providers/CredentialsTab.tsx') +
-  baca('components/providers/FormTambahKredensial.tsx');
+  baca('components/providers/FormTambahKredensial.tsx') +
+  baca('components/providers/KartuSesiOAuth.tsx');
 
 const hitung = (teks: string, jarum: string) => teks.split(jarum).length - 1;
 

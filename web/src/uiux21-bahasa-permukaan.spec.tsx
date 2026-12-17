@@ -53,8 +53,8 @@ describe('B-1092: opsi egress "Direct" telanjang menjadi "Langsung"', () => {
     expect(modal).not.toContain('Ikuti Provider / Direct (Bawaan)');
     // Modal: 1 placeholder + 1 label opsi.
     expect(modal.split("t('penyedia.ikutiPenyediaLangsung')").length - 1).toBe(2);
-    // B-1904 R7 tahap 1: 2 situs di anak + 4 di induk — hitungan gabungan tetap 6.
-    const kred = baca('components/providers/CredentialsTab.tsx') + baca('components/providers/FormTambahKredensial.tsx');
+    // B-1904 R7 tahap 1+2: 2 situs per berkas (induk + 2 anak) — hitungan gabungan tetap 6.
+    const kred = baca('components/providers/CredentialsTab.tsx') + baca('components/providers/FormTambahKredensial.tsx') + baca('components/providers/KartuSesiOAuth.tsx');
     expect(kred).not.toContain('Ikuti Provider / Direct (Bawaan)');
     // CredentialsTab: 3 placeholder + 3 label opsi.
     expect(kred.split("t('penyedia.ikutiPenyediaLangsung')").length - 1).toBe(6);
@@ -62,7 +62,7 @@ describe('B-1092: opsi egress "Direct" telanjang menjadi "Langsung"', () => {
 
   it('deskripsi opsi CredentialsTab "direct outbound" menjadi "koneksi langsung"', () => {
     const kred = baca('components/providers/FormTambahKredensial.tsx');
-    expect(kred + baca('components/providers/CredentialsTab.tsx')).not.toContain('direct outbound');
+    expect(kred + baca('components/providers/CredentialsTab.tsx') + baca('components/providers/KartuSesiOAuth.tsx')).not.toContain('direct outbound');
     expect(kred).toContain(
       "t('penyedia.ikutiPenyediaDeskripsiKred')",
     );
@@ -153,7 +153,7 @@ describe('B-1098: deskripsi empty-state Webhooks — "real-time" menjadi "waktu-
 describe('B-1100: placeholder contoh nama berbahasa Inggris menjadi Indonesia', () => {
   it('ketiga placeholder Inggris hilang, padanan Indonesia tampil', () => {
     const kred = baca('components/providers/FormTambahKredensial.tsx');
-    expect(kred + baca('components/providers/CredentialsTab.tsx')).not.toContain('Primary API Key');
+    expect(kred + baca('components/providers/CredentialsTab.tsx') + baca('components/providers/KartuSesiOAuth.tsx')).not.toContain('Primary API Key');
     expect(kred).toContain("t('penyedia.placeholderKunciUtama')");
     const anggaran = baca('components/budgets/CreateBudgetDrawer.tsx');
     expect(anggaran).not.toContain('Budget Bulanan Tim Internal');

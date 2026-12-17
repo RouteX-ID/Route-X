@@ -48,6 +48,11 @@ describe('salin-timer — clear-before-set di semua situs salin (B-921)', () => 
     const anak = baca('components/providers/FormTambahKredensial.tsx');
     expect(anak).not.toContain('TimersRef.current.push');
     expect(anak).not.toContain('copyTimerRef');
+    // B-1904 R7 tahap 2: pool OAuth di anak KartuSesiOAuth — negatif
+    // timer yang sama menjangkau anak itu.
+    const anakOAuth = baca('components/providers/KartuSesiOAuth.tsx');
+    expect(anakOAuth).not.toContain('TimersRef.current.push');
+    expect(anakOAuth).not.toContain('copyTimerRef');
     // CLIIntegrations: push tersisa hanya untuk umpan-balik apply
     // per-toolId (hapus per kunci, aman); situs salin kunci wajib
     // memakai timer tunggal clear-before-set.

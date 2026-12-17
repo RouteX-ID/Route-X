@@ -359,7 +359,8 @@ describe('kontras efektif — redaman opacity utuh pada konten terbaca (B-1064)'
     expect(kuota).not.toContain('opacity-60');
     const kred = tanpaKomentar(
       readFileSync(join(process.cwd(), 'src/components/providers/CredentialsTab.tsx'), 'utf8') +
-        readFileSync(join(process.cwd(), 'src/components/providers/FormTambahKredensial.tsx'), 'utf8'),
+        readFileSync(join(process.cwd(), 'src/components/providers/FormTambahKredensial.tsx'), 'utf8') +
+        readFileSync(join(process.cwd(), 'src/components/providers/KartuSesiOAuth.tsx'), 'utf8'),
     );
     // Hanya dua baris nonaktif yang dikunci di sini; opacity keadaan
     // kontrol (hover:/disabled:) pada tombol BUKAN redaman konten dan

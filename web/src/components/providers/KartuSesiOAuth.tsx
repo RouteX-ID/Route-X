@@ -1,0 +1,291 @@
+import React from 'react';
+import type { Credential, EgressPool, OAuthSession, KuotaSesi } from '../../types';
+import { KuotaSesiPanel } from './KuotaSesiPanel';
+import { Badge } from '../common/Badge';
+import { Select } from '../common/Select';
+import {
+  Power,
+  RefreshCw,
+  Trash2,
+  Globe,
+  Users,
+  Clock,
+  Gauge,
+} from 'lucide-react';
+import { useBahasa } from '../../lib/bahasa/BahasaProvider';
+
+// B-1904 R7 CredentialsTab tahap 2: pool sesi OAuth (termasuk panel
+// kuota per sesi) diekstrak dari CredentialsTab.tsx — isi JSX pindah
+// utuh, handler, state, dan formatExpiry tetap milik induk,
+// diteruskan sebagai props eksplisit dengan nama yang sama seperti
+// closure asalnya.
+export interface KartuSesiOAuthProps {
+  oauthSessions: OAuthSession[];
+  credentials: Credential[];
+  currentStrategy: 'round_robin' | 'priority';
+  peringkatCadangan: Map<string, number>;
+  formatExpiry: (expiresAtStr?: string) => { text: string; color: string } | null;
+  isRefreshingOAuth: string | null;
+  kuotaPerSesi: Record<string, { memuat: boolean; data?: KuotaSesi; galat?: boolean }>;
+  togglingSessionId: string | null;
+  deletingSessionId: string | null;
+  poolsTerkunci: boolean;
+  egressPendingId: string | null;
+  egressPools: EgressPool[];
+  handleToggleOAuthSession: (session: OAuthSession) => Promise<void>;
+  handleRefreshOAuthSession: (sessionId: string) => Promise<void>;
+  handleMuatKuota: (sessionId: string, refresh: boolean) => Promise<void>;
+  handleDeleteOAuthSession: (session: OAuthSession) => Promise<void>;
+  handleUpdateAccountEgress: (credId: string, poolId: string | null) => Promise<void>;
+}
+
+export const KartuSesiOAuth: React.FC<KartuSesiOAuthProps> = ({
+  oauthSessions,
+  credentials,
+  currentStrategy,
+  peringkatCadangan,
+  formatExpiry,
+  isRefreshingOAuth,
+  kuotaPerSesi,
+  togglingSessionId,
+  deletingSessionId,
+  poolsTerkunci,
+  egressPendingId,
+  egressPools,
+  handleToggleOAuthSession,
+  handleRefreshOAuthSession,
+  handleMuatKuota,
+  handleDeleteOAuthSession,
+  handleUpdateAccountEgress,
+}) => {
+  const { t } = useBahasa();
+  return (
+    <>
+      {/* POOL 1: OAuth Sessions (Google Antigravity & Multi-Account OAuth) */}
+      {oauthSessions.length > 0 && (
+        <div className="space-y-2">
+          <div className="flex items-center justify-between text-xs px-0.5">
+            <span className="font-semibold text-text-primary flex items-center gap-1.5">
+              <Users className="w-3.5 h-3.5 text-accent-text" />
+              {t('penyedia.poolAkunGoogle', { total: oauthSessions.length, aktif: oauthSessions.filter((s) => s.enabled).length })}
+            </span>
+            <span className="text-label text-emerald-400 flex items-center gap-1 font-mono">
+              <Clock className="w-3 h-3" /> {t('penyedia.workerSegarkanOtomatis')}
+            </span>
+          </div>
+
+          <div className="space-y-2">
+            {oauthSessions.map((session, index: number) => {
+              const expiry = formatExpiry(session.expires_at);
+              const isRefreshing = isRefreshingOAuth === session.id;
+              const kuota = kuotaPerSesi[session.id];
+
+              return (
+                // B-1064: baris nonaktif TIDAK lagi diredam opacity-70
+                // utuh (teks redup efektif gugur ke ±3,5:1 di atas latar
+                // drawer). Keadaan nonaktif dikodekan lencana/teks
+                // status; teks token PENUH lulus AA di atas latar
+                // efektif baris: redup ≥5,64:1, sekunder ≥8,50:1
+                // (dikunci kontras-token.spec.ts B-1064). Berlaku juga
+                // untuk baris kredensial langsung nonaktif di bawah.
+                // Disposisi Neon ronde 1 PR #81 (temuan 6): padding
+                // kartu sesi OAuth diselaraskan ke p-3 sm:p-5 seperti
+                // kartu kredensial langsung (B-1850) — keduanya kartu
+                // panel yang sama.
+                <div
+                  key={session.id}
+                  className={`p-3 sm:p-5 rounded-xl border transition-all ${
+                    session.enabled
+                      ? 'border-border bg-bg-surface-2/70 shadow-sm'
+                      : 'border-border/60 bg-bg-surface-2/20'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2.5">
+                    <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                      {/* B-1437: backend tidak pernah menerbitkan avatar_url —
+                          avatar selalu inisial huruf dari email akun. */}
+                      <div className="w-8 h-8 rounded-full bg-accent/20 border border-accent/40 flex items-center justify-center font-bold text-accent-text text-xs shrink-0">
+                        {(session.account_email || 'G')[0].toUpperCase()}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5">
+                          {/* B-998: email sesi terpotong tanpa jalur baca
+                              penuh — nilai penuhnya tidak tampil di mana
+                              pun, jadi span ini membawa title. */}
+                          <span className="font-bold text-text-primary text-xs truncate" title={session.account_email || undefined}>
+                            {session.account_email || t('penyedia.akunGoogle')}
+                          </span>
+                          {session.account_name && (
+                            <span className="text-label text-text-muted truncate hidden sm:inline" title={session.account_name}>
+                              ({session.account_name})
+                            </span>
+                          )}
+                          {currentStrategy === 'priority' && (
+                            <span className={`px-1.5 py-0.5 rounded text-label font-bold uppercase ${
+                              credentials.some((c) => c.id === session.credential_id && c.is_primary) ? 'bg-accent/20 text-accent-text border border-accent/40' : 'bg-bg-surface text-text-muted border border-border'
+                            }`}>
+                              {/* B-1255: "Utama" dari penanda seleksi server
+                                  (is_primary pada kredensial sesi ini),
+                                  bukan indeks daftar yang terbaru-dulu.
+                                  B-1293: nomor cadangan dari peringkat
+                                  failover kredensial sesi ini; cadangan
+                                  terakhir adalah hitungan posisional lama,
+                                  hanya untuk sesi yang kredensialnya
+                                  tidak ada pada daftar termuat. */}
+                              {credentials.some((c) => c.id === session.credential_id && c.is_primary)
+                                ? t('penyedia.utama')
+                                : t('penyedia.cadanganNomor', { nomor: peringkatCadangan.get(session.credential_id) ?? oauthSessions.slice(0, index + 1).filter((s) => !credentials.some((c) => c.id === s.credential_id && c.is_primary)).length })}
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1.5 flex-wrap mt-1">
+                          {/* Polesan P-14: lencana status memakai Badge
+                              bersama (dulu buatan tangan di berkas ini). */}
+                          <Badge variant={session.enabled ? 'success' : 'neutral'} dot>
+                            {session.enabled ? t('penyedia.aktif') : t('penyedia.siaga')}
+                          </Badge>
+
+                          {expiry && (
+                            <span className={`px-1.5 py-0.5 rounded text-label font-mono border ${expiry.color}`}>
+                              {expiry.text}
+                            </span>
+                          )}
+
+                          {session.last_refresh_error ? (
+                            <span className="px-1.5 py-0.5 rounded text-label bg-red-500/10 text-red-400 border border-red-500/30 truncate max-w-[200px]" title={session.last_refresh_error}>
+                              {t('penyedia.gagalRefresh', { pesan: session.last_refresh_error })}
+                            </span>
+                          ) : (
+                            <span className="text-label text-text-muted hidden md:inline">
+                              {t('penyedia.segarkanOtomatisAktif')}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Actions: Siaga Toggle, Refresh Now, Delete */}
+                    <div className="flex items-center gap-2 shrink-0 pt-0.5">
+                      <button
+                        type="button"
+                        onClick={() => handleToggleOAuthSession(session)}
+                        disabled={togglingSessionId === session.id}
+                        title={session.enabled ? t('penyedia.alihkanSiagaTitle') : t('penyedia.aktifkanAkun')}
+                        aria-label={session.enabled ? t('penyedia.nonaktifkanOauthSiagaAria') : t('penyedia.aktifkanOauthAria')}
+                        className={`p-1.5 rounded-lg border text-xs transition-colors cursor-pointer flex items-center gap-1 disabled:opacity-50 disabled:cursor-not-allowed ${
+                          session.enabled
+                            ? 'bg-bg-surface border-border text-amber-400 hover:bg-amber-500/10 hover:border-amber-500/30'
+                            : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/20'
+                        }`}
+                      >
+                        <Power className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span className="text-label font-medium hidden sm:inline">
+                          {session.enabled ? t('penyedia.siaga') : t('penyedia.aktifkan')}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleRefreshOAuthSession(session.id)}
+                        disabled={isRefreshing}
+                        title={t('penyedia.segarkanTokenTitle')}
+                        aria-label={t('penyedia.segarkanTokenTitle')}
+                        className="p-1.5 rounded-lg border border-border bg-bg-surface text-text-muted hover:text-white hover:bg-bg-surface-2 transition-colors cursor-pointer disabled:opacity-50"
+                      >
+                        <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin text-accent-text' : ''}`} aria-hidden="true" />
+                      </button>
+
+                      {/* Kuota: klik pertama memuat (cache backend), sesudah
+                          data tampil tombol yang sama menjadi Segarkan
+                          (refresh=true) — satu tombol, bukan dua. */}
+                      <button
+                        type="button"
+                        onClick={() => void handleMuatKuota(session.id, Boolean(kuota?.data))}
+                        disabled={kuota?.memuat}
+                        title={kuota?.data ? t('penyedia.segarkanKuotaUpstream') : t('penyedia.lihatKuotaAkun')}
+                        aria-label={kuota?.data ? t('penyedia.segarkanKuotaAkunAria', { email: session.account_email }) : t('penyedia.lihatKuotaAkunAria', { email: session.account_email })}
+                        className="p-1.5 rounded-lg border border-border bg-bg-surface text-text-muted hover:text-white hover:bg-bg-surface-2 transition-colors cursor-pointer disabled:opacity-50 flex items-center gap-1"
+                      >
+                        {kuota?.memuat ? (
+                          <RefreshCw className="w-3.5 h-3.5 animate-spin text-accent-text" aria-hidden="true" />
+                        ) : (
+                          <Gauge className="w-3.5 h-3.5" aria-hidden="true" />
+                        )}
+                        <span className="text-label font-medium hidden sm:inline">
+                          {kuota?.data ? t('penyedia.segarkan') : t('penyedia.kuota')}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteOAuthSession(session)}
+                        disabled={deletingSessionId === session.id}
+                        title={t('penyedia.hapusAkunPoolTitle')}
+                        aria-label={t('penyedia.hapusOauthPoolAria')}
+                        className="p-1.5 rounded-lg border border-border bg-bg-surface text-text-muted hover:text-red-400 hover:bg-red-500/10 hover:border-red-500/30 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Selector Jalur Keluar (Egress Proxy) */}
+                  <div className="mt-2.5 pt-2 border-t border-border/40 flex flex-col sm:flex-row sm:items-center justify-between text-xs gap-1.5 sm:gap-2">
+                    <span className="text-text-muted text-label flex items-center gap-1 shrink-0">
+                      <Globe className="w-3 h-3 text-accent-text" aria-hidden="true" />
+                      {t('penyedia.jalurKeluarProksiLabel')}
+                    </span>
+                    <div className="w-full sm:w-56 shrink-0" aria-busy={egressPendingId === session.credential_id}>
+                      <Select
+                        disabled={poolsTerkunci}
+                        variant="compact"
+                        className="[&>button]:min-h-[44px] [&>button]:sm:min-h-[32px]"
+                        aria-label={t('penyedia.jalurKeluarUntukAkunAria', { email: session.account_email || t('penyedia.akunGoogle') })}
+                        value={session.egress_pool_id || ''}
+                        onChange={(val) => handleUpdateAccountEgress(session.credential_id, val || null)}
+                        placeholder={t('penyedia.ikutiPenyediaLangsung')}
+                        options={[
+                          { value: '', label: t('penyedia.ikutiPenyediaLangsung') },
+                          ...egressPools.map((ep) => ({
+                            value: ep.id,
+                            label: `${ep.name} (${ep.kind.toUpperCase()})`,
+                            description: t('penyedia.protokolRegion', { protokol: ep.kind, region: ep.region || t('penyedia.regionBawaan') }),
+                          })),
+                        ]}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Panel Kuota: seksi di dalam kartu sesi yang sama
+                      (tanpa kartu bertumpuk baru), hanya tampil sesudah
+                      tombol Kuota diklik untuk sesi ini. */}
+                  {kuota && (
+                    <div className="mt-2.5 pt-2.5 border-t border-border/40">
+                      {kuota.galat ? (
+                        <div className="p-2 rounded-lg border text-label leading-relaxed bg-red-500/10 text-red-400 border-red-500/30" role="alert">
+                          {t('penyedia.gagalMuatKuotaCoba')}
+                        </div>
+                      ) : kuota.data ? (
+                        // B-1007: hasil kuota sukses tiba asinkron
+                        // sesudah klik — bungkus panel dalam live
+                        // region sopan (role="status" +
+                        // aria-live="polite", pola B-968) agar
+                        // terumumkan. Cabang galat di atas SUDAH
+                        // role="alert" dan tidak disentuh.
+                        <div role="status" aria-live="polite">
+                          <KuotaSesiPanel data={kuota.data} />
+                        </div>
+                      ) : (
+                        <p role="status" aria-live="polite" className="text-label text-text-muted">{t('penyedia.memuatKuota')}</p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </>
+  );
+};

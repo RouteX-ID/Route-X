@@ -276,7 +276,7 @@ describe('penjaga sumber Batch B', () => {
 
   it('P-14: CredentialsTab memakai Badge bersama; Webhooks berlencana Aktif', () => {
     const cred = baca('components/providers/CredentialsTab.tsx');
-    expect(cred + baca('components/providers/FormTambahKredensial.tsx')).not.toContain('bg-emerald-500/10 text-emerald-400 border-emerald-500/30');
+    expect(cred + baca('components/providers/FormTambahKredensial.tsx') + baca('components/providers/KartuSesiOAuth.tsx')).not.toContain('bg-emerald-500/10 text-emerald-400 border-emerald-500/30');
     const wh = baca('pages/Webhooks.tsx');
     expect(wh).toContain("<Badge variant=\"success\">{t('umum.statusAktif')}</Badge>"); expect(kamusId['umum.statusAktif']).toBe('Aktif');
   });

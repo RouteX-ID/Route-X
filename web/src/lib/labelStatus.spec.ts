@@ -114,7 +114,9 @@ describe('sensus permukaan pemakai helper labelStatus (B-955..B-960)', () => {
   });
 
   it('B-957: Webhooks memakai labelStatusPengiriman; tanpa Disabled/N-A keras', () => {
-    const src = bacaSrc('pages/Webhooks.tsx');
+    // B-1904 R7 tahap 3: badge pengiriman pindah ke DrawerPengiriman;
+    // penjaga membaca halaman + anak, assertion sama.
+    const src = bacaSrc('pages/Webhooks.tsx') + bacaSrc('components/webhooks/DrawerPengiriman.tsx');
     expect(src).toContain("from '../lib/labelStatus'");
     expect(src).toContain('labelStatusPengiriman(d.status)');
     expect(src).toContain('labelStatusPengiriman(deliveryDetails.status)');
@@ -198,7 +200,7 @@ describe('sensus kanonisasi label lain (B-953, B-954, B-961, B-962)', () => {
     // Label metrik dipersingkat "Latensi" (instruksi Arpay 22 Nov
     // 2026) — nama tooltip kini 'Latensi (ms)', nilai tetap p95.
     expect(grafik).toContain("t('dasbor.latensiMs')");
-    const kred = bacaSrc('components/providers/CredentialsTab.tsx') + bacaSrc('components/providers/FormTambahKredensial.tsx');
+    const kred = bacaSrc('components/providers/CredentialsTab.tsx') + bacaSrc('components/providers/FormTambahKredensial.tsx') + bacaSrc('components/providers/KartuSesiOAuth.tsx');
     expect(kred).not.toContain("'Antigravity Session Token'");
     expect(kred).not.toContain("'Auth Login Credential'");
     expect(kred).not.toContain("'Primary API Key'");

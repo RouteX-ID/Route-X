@@ -36,6 +36,7 @@ describe('B-1013: tidak ada lagi "(Default)" Inggris di opsi egress', () => {
       'components/providers/CreateProviderModal.tsx',
       'components/providers/CredentialsTab.tsx',
       'components/providers/FormTambahKredensial.tsx',
+      'components/providers/KartuSesiOAuth.tsx',
     ]) {
       const src = bacaSrc(rel);
       expect(src, rel).not.toContain('(Default)');
@@ -46,7 +47,7 @@ describe('B-1013: tidak ada lagi "(Default)" Inggris di opsi egress', () => {
   it('deskripsi opsi egress value kosong tidak lagi memuat kata default', () => {
     const modal = bacaSrc('components/providers/CreateProviderModal.tsx');
     expect(modal).not.toContain('default pool provider');
-    const kred = bacaSrc('components/providers/CredentialsTab.tsx') + bacaSrc('components/providers/FormTambahKredensial.tsx');
+    const kred = bacaSrc('components/providers/CredentialsTab.tsx') + bacaSrc('components/providers/FormTambahKredensial.tsx') + bacaSrc('components/providers/KartuSesiOAuth.tsx');
     expect(kred).not.toContain('konfigurasi default provider');
   });
 
@@ -78,9 +79,10 @@ describe('B-1029: fallback protokol memakai kata Protokol', () => {
 
 describe('B-1030: varian Badge pengiriman dibandingkan dengan delivered', () => {
   it("Webhooks tidak lagi membandingkan status pengiriman dengan 'success'", () => {
-    const src = bacaSrc('pages/Webhooks.tsx');
-    expect(src).not.toContain("status === 'success'");
-    expect(src).toContain("d.status === 'delivered'");
-    expect(src).toContain("deliveryDetails.status === 'delivered'");
+    // B-1904 R7 tahap 3: badge pengiriman pindah ke DrawerPengiriman.
+    const anak = bacaSrc('components/webhooks/DrawerPengiriman.tsx');
+    expect(bacaSrc('pages/Webhooks.tsx') + anak).not.toContain("status === 'success'");
+    expect(anak).toContain("d.status === 'delivered'");
+    expect(anak).toContain("deliveryDetails.status === 'delivered'");
   });
 });
