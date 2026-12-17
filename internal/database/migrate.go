@@ -235,7 +235,41 @@ func Migrate(ctx context.Context, db *DB, logger *slog.Logger) (applied int, err
 	if err != nil {
 		return 0, fmt.Errorf("%w: mengambil koneksi untuk migrasi: %s", ErrUnavailable, db.scrub(err))
 	}
-	defer conn.Release()
+
+	// DB02 (audit e175746): batas waktu yang dimatikan di bawah ini
+	// WAJIB dipulihkan ke nilai AKTUAL koneksi ini sebelum ia kembali
+	// ke pool — versi lama mengembalikan koneksi dengan kedua batas
+	// 0, sehingga peminjam berikutnya kehilangan kebijakan timeout
+	// aplikasi. Nilai aktual dibaca (bukan konstanta bawaan) supaya
+	// nilai khusus operator ikut pulih persis. Bila pemulihan atau
+	// pelepasan kunci migrasi gagal, koneksi dihancurkan (Hijack),
+	// tidak dikembalikan ke pool dalam keadaan tidak bersih.
+	var batasAsal [2]string
+	batasTerbaca := false
+	var unlock func() error
+	defer func() {
+		bersih := true
+		if unlock != nil && unlock() != nil {
+			bersih = false
+		}
+		if bersih && batasTerbaca && !pulihkanBatasWaktu(ctx, conn, batasAsal) {
+			bersih = false
+		}
+		if !bersih {
+			hijackCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), unlockTimeout)
+			defer cancel()
+			_ = conn.Hijack().Close(hijackCtx)
+			return
+		}
+		conn.Release()
+	}()
+
+	if err := conn.QueryRow(ctx,
+		"select current_setting('statement_timeout'), current_setting('lock_timeout')").
+		Scan(&batasAsal[0], &batasAsal[1]); err != nil {
+		return 0, fmt.Errorf("membaca batas waktu koneksi migrasi: %w", err)
+	}
+	batasTerbaca = true
 
 	// Pool memasang statement_timeout/lock_timeout untuk jalur aplikasi
 	// (audit3 V-LN-09), tetapi migrasi adalah pekerjaan boot yang sah
@@ -263,11 +297,12 @@ func Migrate(ctx context.Context, db *DB, logger *slog.Logger) (applied int, err
 		return 0, fmt.Errorf("Route-X butuh PostgreSQL 15+ (terdeteksi %d); naikkan server sebelum migrasi", serverVersion)
 	}
 
-	unlock, err := lockMigrations(ctx, conn, logger)
+	unlock, err = lockMigrations(ctx, conn, logger)
 	if err != nil {
 		return 0, err
 	}
-	defer unlock()
+	// Pelepasan kunci dijalankan defer pembersihan di atas, sebelum
+	// pemulihan batas waktu dan pengembalian koneksi.
 
 	if err := ensureLedger(ctx, conn); err != nil {
 		return 0, err
@@ -454,11 +489,29 @@ func verifyCoreSchema(ctx context.Context, conn *pgxpool.Conn) error {
 	return nil
 }
 
+// pulihkanBatasWaktu mengembalikan statement_timeout/lock_timeout
+// koneksi migrasi ke nilai aktual sebelum dimatikan (DB02). Mengembalikan
+// false bila pemulihan gagal — pemanggil menghancurkan koneksinya.
+func pulihkanBatasWaktu(ctx context.Context, conn *pgxpool.Conn, batasAsal [2]string) bool {
+	pulihCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), unlockTimeout)
+	defer cancel()
+	for i, setelan := range []string{"statement_timeout", "lock_timeout"} {
+		if _, err := conn.Exec(pulihCtx,
+			"select set_config($1, $2, false)", setelan, batasAsal[i]); err != nil {
+			return false
+		}
+	}
+	return true
+}
+
 // lockMigrations mengambil advisory lock dan mengembalikan fungsi pelepasnya.
 //
 // Kunci dilepas eksplisit lewat pg_advisory_unlock dan tidak menggantungkan diri pada
 // koneksi yang tertutup, karena koneksi di sini akan kembali ke pool dan dipakai lagi.
-func lockMigrations(ctx context.Context, conn *pgxpool.Conn, logger *slog.Logger) (func(), error) {
+// Fungsi pelepas mengembalikan galatnya supaya pemanggil bisa menghancurkan
+// koneksi yang kuncinya gagal lepas (DB02), bukan mengembalikannya ke pool
+// dengan kunci sesi bocor.
+func lockMigrations(ctx context.Context, conn *pgxpool.Conn, logger *slog.Logger) (func() error, error) {
 	lockCtx, cancel := context.WithTimeout(ctx, lockWaitTimeout)
 	defer cancel()
 
@@ -466,19 +519,27 @@ func lockMigrations(ctx context.Context, conn *pgxpool.Conn, logger *slog.Logger
 		return nil, fmt.Errorf("mengambil advisory lock migrasi (kunci %d): %w", advisoryLockKey, err)
 	}
 
-	return func() {
+	return func() error {
 		// Context terpisah: kunci harus tetap dilepas walaupun ctx pemanggil sudah
 		// dibatalkan karena migrasinya gagal atau kena timeout.
 		unlockCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), unlockTimeout)
 		defer cancel()
-		if _, err := conn.Exec(unlockCtx, "select pg_advisory_unlock($1)", advisoryLockKey); err != nil {
+		var released bool
+		err := conn.QueryRow(unlockCtx, "select pg_advisory_unlock($1)", advisoryLockKey).Scan(&released)
+		if err == nil && !released {
+			err = errors.New("pg_advisory_unlock mengembalikan false")
+		}
+		if err != nil {
 			// Bukan alasan menggagalkan startup: kunci ikut lepas sendiri begitu
-			// koneksinya benar-benar ditutup. Tapi operator harus tahu.
+			// koneksinya benar-benar ditutup. Tapi operator harus tahu, dan
+			// pemanggil menghancurkan koneksinya.
 			logger.Error("gagal melepas advisory lock migrasi",
 				slog.Int64("key", advisoryLockKey),
 				slog.String("error", err.Error()),
 			)
+			return err
 		}
+		return nil
 	}, nil
 }
 

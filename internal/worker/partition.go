@@ -37,35 +37,75 @@ func NewPartitionMaintainerJob(pool *pgxpool.Pool, logger *slog.Logger) *Partiti
 
 func (p *PartitionMaintainerJob) Name() string { return "partition_maintainer" }
 
-// Run membuat partisi untuk 1 dan 2 bulan ke depan, lalu memverifikasi partisi default.
+// TenggatPutaran membatasi satu putaran secara eksplisit (DB01 audit
+// e175746): tanpa batas ini tenggat bawaan supervisor adalah dua
+// interval (24 jam), jauh lebih lama daripada pekerjaan DDL partisi
+// yang sah. 30 menit memberi ruang pembangunan partisi di tabel besar
+// sambil tetap memastikan putaran macet tidak menahan kunci seharian.
+func (p *PartitionMaintainerJob) TenggatPutaran() time.Duration { return 30 * time.Minute }
+
 // tungguKunciMigrasi mencoba mengambil kunci advisory migrasi berulang kali
-// selama paling lama ±10 detik sebelum menyerah (ok=false).
-func (p *PartitionMaintainerJob) tungguKunciMigrasi(ctx context.Context) (func(), bool, error) {
+// pada koneksi pinjaman yang sama selama paling lama ±10 detik sebelum
+// menyerah (ok=false).
+func (p *PartitionMaintainerJob) tungguKunciMigrasi(ctx context.Context, conn *pgxpool.Conn) (bool, error) {
 	for percobaan := 0; ; percobaan++ {
-		unlock, ok, err := TryAdvisoryLock(ctx, p.pool, database.MigrationAdvisoryLockKey)
+		ok, err := tryAdvisoryLockPadaKoneksi(ctx, conn, database.MigrationAdvisoryLockKey)
 		if err != nil || ok {
-			return unlock, ok, err
+			return ok, err
 		}
 		if percobaan >= 50 {
-			return nil, false, nil
+			return false, nil
 		}
 		select {
 		case <-ctx.Done():
-			return nil, false, ctx.Err()
+			return false, ctx.Err()
 		case <-time.After(200 * time.Millisecond):
 		}
 	}
 }
 
+// Run membuat partisi untuk 1 dan 2 bulan ke depan, lalu memverifikasi partisi default.
+//
+// DB01 (audit e175746): SELURUH putaran — kunci partisi, kunci migrasi,
+// dan semua query partisi — memakai SATU koneksi pinjaman. Versi lama
+// meminjam koneksi terpisah per kunci lalu query lewat pool, sehingga
+// pool maksimum 2 kehabisan koneksi untuk query-nya sendiri dan putaran
+// menggantung sampai tenggat. Kunci dilepas terbalik (migrasi dulu,
+// partisi terakhir); bila pelepasan mana pun gagal, koneksi dihancurkan
+// (Hijack) alih-alih dikembalikan ke pool dengan kunci sesi bocor.
 func (p *PartitionMaintainerJob) Run(ctx context.Context) error {
-	unlock, ok, err := TryAdvisoryLock(ctx, p.pool, LockPartition)
+	if p.pool == nil {
+		return ErrJobSkipped
+	}
+	conn, err := p.pool.Acquire(ctx)
+	if err != nil {
+		return repo.Err("mengambil koneksi untuk pemeliharaan partisi", err)
+	}
+	terkunciPartisi := false
+	terkunciMigrasi := false
+	defer func() {
+		bersih := true
+		if terkunciMigrasi && !unlockAdvisoryLockPadaKoneksi(conn, database.MigrationAdvisoryLockKey) {
+			bersih = false
+		}
+		if terkunciPartisi && !unlockAdvisoryLockPadaKoneksi(conn, LockPartition) {
+			bersih = false
+		}
+		if !bersih {
+			hancurkanKoneksi(conn)
+			return
+		}
+		conn.Release()
+	}()
+
+	ok, err := tryAdvisoryLockPadaKoneksi(ctx, conn, LockPartition)
 	if err != nil {
 		return repo.Err("advisory lock partition", err)
 	}
 	if !ok {
 		return ErrJobSkipped
 	}
-	defer unlock()
+	terkunciPartisi = true
 
 	// Koordinasi dengan migrasi (audit3 V-DT-19): pembuatan partisi adalah DDL
 	// yang juga dilakukan migrasi (0006/0007 memanggil fungsi yang sama). Kunci
@@ -78,14 +118,14 @@ func (p *PartitionMaintainerJob) Run(ctx context.Context) error {
 	// dan menyerah berarti menunda pembuatan partisi satu interval penuh (12
 	// jam) hanya karena boot yang tumpang tindih sesaat. Lewat batas tunggu,
 	// putaran dilewati seperti biasa — migrasi tidak pernah diganggu.
-	unlockMigrasi, ok, err := p.tungguKunciMigrasi(ctx)
+	ok, err = p.tungguKunciMigrasi(ctx, conn)
 	if err != nil {
 		return repo.Err("advisory lock migrasi untuk partisi", err)
 	}
 	if !ok {
 		return ErrJobSkipped
 	}
-	defer unlockMigrasi()
+	terkunciMigrasi = true
 
 	tables := []string{"requests", "request_events", "request_payloads", "usage_hourly"}
 	now := time.Now().UTC()
@@ -104,7 +144,7 @@ func (p *PartitionMaintainerJob) Run(ctx context.Context) error {
 	for _, targetDate := range partitionMonths {
 		for _, table := range tables {
 			var createdPart string
-			err := p.pool.QueryRow(ctx, "select create_monthly_partition($1, $2::date)", table, targetDate).Scan(&createdPart)
+			err := conn.QueryRow(ctx, "select create_monthly_partition($1, $2::date)", table, targetDate).Scan(&createdPart)
 			if err != nil {
 				errs = append(errs, repo.Err(fmt.Sprintf("membuat partisi %s untuk %s", table, targetDate.Format("2006-01")), err))
 				continue
@@ -117,7 +157,7 @@ func (p *PartitionMaintainerJob) Run(ctx context.Context) error {
 	for _, table := range tables {
 		defaultTable := table + "_default"
 		var count int64
-		err := p.pool.QueryRow(ctx, fmt.Sprintf("select count(*) from %s", defaultTable)).Scan(&count)
+		err := conn.QueryRow(ctx, fmt.Sprintf("select count(*) from %s", defaultTable)).Scan(&count)
 		if err != nil {
 			p.logger.WarnContext(ctx, "gagal memeriksa jumlah baris partisi default", "tabel", defaultTable, "error", err)
 			continue
