@@ -39,7 +39,8 @@ const kelompok: Array<{ berkas: string; penanda: string[]; atribut?: string }> =
   { berkas: 'components/routing/CreateRuleDrawer.tsx', penanda: ["setMode('model_only')", "setMode('combo_routing')"] },
   { berkas: 'components/routing/EditRuleDrawer.tsx', penanda: ["setEditMode('model_only')", "setEditMode('combo_routing')"] },
   { berkas: 'components/settings/BackupTab.tsx', penanda: ["setExportFormat('sql.gz')", "setExportFormat('sql')"] },
-  { berkas: 'components/providers/CreateProviderModal.tsx', penanda: ['pilihPreset(preset)', 'pilihPreset(null)'] },
+  // B-1904 R7 tahap 2: tombol preset pindah ke PemilihPresetProvider.tsx.
+  { berkas: 'components/providers/PemilihPresetProvider.tsx', penanda: ['pilihPreset(preset)', 'pilihPreset(null)'] },
   // B-952 → B-1878 (supersesi sadar): sub-tab autentikasi inline
   // CredentialsTab kini tab sejati; penanda memakai handler onClick
   // penuh agar tidak mengenai pemanggilan setter yang sama.

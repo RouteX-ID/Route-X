@@ -33,7 +33,7 @@ import { bacaSumber as baca } from './test/mock-bersama';
 describe('B-1195: "access token" generik menjadi "token akses"', () => {
   it('title + aria-label tombol segarkan sesi OAuth memakai "token akses"', () => {
     const src = baca('components/providers/KartuSesiOAuth.tsx');
-    expect(src + baca('components/providers/CredentialsTab.tsx') + baca('components/providers/FormTambahKredensial.tsx')).not.toContain('Segarkan access token OAuth sekarang');
+    expect(src + baca('components/providers/CredentialsTab.tsx') + baca('components/providers/FormTambahKredensial.tsx') + baca('components/providers/PoolKredensialStandar.tsx')).not.toContain('Segarkan access token OAuth sekarang');
     expect(src).toContain("title={t('penyedia.segarkanTokenTitle')}");
     expect(src).toContain("aria-label={t('penyedia.segarkanTokenTitle')}");
   });
@@ -94,7 +94,9 @@ describe('B-1202: sub-label "Proxies"', () => {
 
 describe('B-1203: toast "Masked key disalin"', () => {
   it('umpan-balik salin kunci memakai "Kunci bertopeng disalin"', () => {
-    const src = baca('components/providers/CredentialsTab.tsx');
+    // B-1904 R7 tahap 3: situs salin kunci bertopeng di anak
+    // PoolKredensialStandar — penjaga membaca induk + anak.
+    const src = baca('components/providers/CredentialsTab.tsx') + baca('components/providers/PoolKredensialStandar.tsx');
     expect(src + baca('components/providers/FormTambahKredensial.tsx') + baca('components/providers/KartuSesiOAuth.tsx')).not.toContain("'Masked key disalin'");
     expect(src).toContain("t('penyedia.kunciBertopengDisalin')");
   });
@@ -103,14 +105,17 @@ describe('B-1203: toast "Masked key disalin"', () => {
 describe('B-1204: parenthetical "(Load Balanced)"', () => {
   it('toast strategi memakai "Round Robin (Beban Seimbang)"', () => {
     const src = baca('components/providers/CredentialsTab.tsx');
-    expect(src + baca('components/providers/FormTambahKredensial.tsx') + baca('components/providers/KartuSesiOAuth.tsx')).not.toContain('Round Robin (Load Balanced)');
+    expect(src + baca('components/providers/FormTambahKredensial.tsx') + baca('components/providers/KartuSesiOAuth.tsx') + baca('components/providers/PoolKredensialStandar.tsx')).not.toContain('Round Robin (Load Balanced)');
     expect(src).toContain("t('penyedia.roundRobinBebanSeimbang')");
     // String terglos batas #7 dipertahankan utuh.
     expect(src).toContain("t('penyedia.priorityFailoverUtamaCadangan')");
   });
 
   it('prosa modal memakai "Round Robin (Beban Seimbang 50:50)"', () => {
-    const src = baca('components/providers/CreateProviderModal.tsx');
+    // B-1904 R7 tahap 2: pemilih preset + banner pindah ke
+    // PemilihPresetProvider.tsx — penjaga membaca induk + anak,
+    // assertion sama (negatif tetap menjangkau keduanya).
+    const src = baca('components/providers/CreateProviderModal.tsx') + baca('components/providers/PemilihPresetProvider.tsx');
     expect(src).not.toContain('Round Robin (Load Balanced 50:50)');
     expect(src).toContain("t('penyedia.roundRobinSeimbang')");
     // String terglos batas #7 dipertahankan utuh.
@@ -121,7 +126,7 @@ describe('B-1204: parenthetical "(Load Balanced)"', () => {
 describe('B-1205: "Gagal merefresh token"', () => {
   it('toast galat segarkan token memakai "Gagal menyegarkan token"', () => {
     const src = baca('components/providers/CredentialsTab.tsx');
-    expect(src + baca('components/providers/FormTambahKredensial.tsx') + baca('components/providers/KartuSesiOAuth.tsx')).not.toContain('Gagal merefresh token: ');
+    expect(src + baca('components/providers/FormTambahKredensial.tsx') + baca('components/providers/KartuSesiOAuth.tsx') + baca('components/providers/PoolKredensialStandar.tsx')).not.toContain('Gagal merefresh token: ');
     expect(src).toContain("toast.error(t('penyedia.gagalSegarkanToken', { pesan: errMsg }));");
   });
 });

@@ -45,7 +45,9 @@ const rasioKontras = (depan: string, belakang: string): number => {
 // bila baris ikon banner masih membawa `text-white`, glifnya putih;
 // bila tidak, glif mewarisi inline `color: '#000'` pada ubinnya.
 const warnaGlifBanner = (): string => {
-  const src = baca('components/providers/CreateProviderModal.tsx');
+  // B-1904 R7 tahap 2: banner preset pindah ke PemilihPresetProvider.tsx
+  // — penjaga membaca induk + anak, assertion sama.
+  const src = baca('components/providers/CreateProviderModal.tsx') + baca('components/providers/PemilihPresetProvider.tsx');
   const barisIkon = src.split('\n').filter((b) => b.includes('ProviderBrandIcon') && b.includes('currentPreset.id'));
   expect(barisIkon).toHaveLength(1);
   return barisIkon[0].includes('text-white') ? '#FFFFFF' : '#000000';
@@ -195,11 +197,15 @@ describe('B-1107 — glif vs ubin: warna glif dibaca dari sumber', () => {
 
 describe('B-1107 — sumber: text-white lepas, color #000 tetap', () => {
   it('tidak ada ProviderBrandIcon ber-text-white tersisa di CreateProviderModal', () => {
-    // MERAH di basis: baris :661 masih `className="w-5 h-5 text-white"`.
-    // Lima situs ProviderBrandIcon lain (:600, :622, Providers,
-    // ProviderCard, ProviderHealthMatrix) memang mewarisi warna teks
+    // MERAH di basis: ubin banner preset masih `className="w-5 h-5 text-white"`
+    // (kini di PemilihPresetProvider.tsx, baris `providerIdOrKind={currentPreset.id}`).
+    // Lima situs ProviderBrandIcon lain (dua chip preset di PemilihPresetProvider.tsx,
+    // Providers, ProviderCard, ProviderHealthMatrix) memang mewarisi warna teks
     // dan tidak pernah memakai text-white — sapuan ini menguncinya.
-    const src = baca('components/providers/CreateProviderModal.tsx');
+    // B-1904 R7 tahap 2: pemilih preset + banner pindah ke
+    // PemilihPresetProvider.tsx — penjaga membaca induk + anak,
+    // assertion sama (negatif tetap menjangkau keduanya).
+    const src = baca('components/providers/CreateProviderModal.tsx') + baca('components/providers/PemilihPresetProvider.tsx');
     const pelanggar = src
       .split('\n')
       .filter((b) => b.includes('ProviderBrandIcon') && b.includes('text-white'));
@@ -207,7 +213,10 @@ describe('B-1107 — sumber: text-white lepas, color #000 tetap', () => {
   });
 
   it("inline color: '#000' pada ubin banner tetap ada (itu niat awal yang jadi perbaikan)", () => {
-    const src = baca('components/providers/CreateProviderModal.tsx');
+    // B-1904 R7 tahap 2: pemilih preset + banner pindah ke
+    // PemilihPresetProvider.tsx — penjaga membaca induk + anak,
+    // assertion sama (negatif tetap menjangkau keduanya).
+    const src = baca('components/providers/CreateProviderModal.tsx') + baca('components/providers/PemilihPresetProvider.tsx');
     expect(src).toContain("color: '#000'");
     expect(src).toContain('backgroundColor: currentPreset.color');
   });

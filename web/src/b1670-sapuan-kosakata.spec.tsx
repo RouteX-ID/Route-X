@@ -20,8 +20,8 @@ import { bacaSumber as baca } from './test/mock-bersama';
 
 describe('B-1670: sapuan kosakata — string baru tampil, string lama hilang', () => {
   it('CredentialsTab: Kunci API', () => {
-    // B-1904 R7 CredentialsTab tahap 1+2: form inline di FormTambahKredensial, pool OAuth di KartuSesiOAuth — penjaga membaca induk + 2 anak, assertion sama.
-    const src = baca('components/providers/CredentialsTab.tsx') + baca('components/providers/FormTambahKredensial.tsx') + baca('components/providers/KartuSesiOAuth.tsx');
+    // B-1904 R7 CredentialsTab tahap 1+2+3: form inline di FormTambahKredensial, pool OAuth di KartuSesiOAuth, pool standar di PoolKredensialStandar — penjaga membaca induk + 3 anak, assertion sama.
+    const src = baca('components/providers/CredentialsTab.tsx') + baca('components/providers/FormTambahKredensial.tsx') + baca('components/providers/KartuSesiOAuth.tsx') + baca('components/providers/PoolKredensialStandar.tsx');
     expect(src).toContain("t('penyedia.tambahKunciApiPertama')");
     expect(src).toContain("tJamak('penyedia.kunciApiRegulerSatu', 'penyedia.kunciApiRegulerLain'");
     expect(src).toContain("t('penyedia.masukkanKunciManual')");

@@ -207,7 +207,7 @@ describe('B-1102: instruksi auth ProviderIcons memakai "buat" + "segarkan-otomat
     // Bantuan "OAuth Token Exchange Engine" menulis frasa yang sama
     // dengan instruksi preset :123 — satu konsep, satu kata.
     const src = baca('components/providers/FormTambahKredensial.tsx');
-    expect(src + baca('components/providers/CredentialsTab.tsx') + baca('components/providers/KartuSesiOAuth.tsx')).not.toContain('mengaktifkan auto-refresh tanpa input');
+    expect(src + baca('components/providers/CredentialsTab.tsx') + baca('components/providers/KartuSesiOAuth.tsx') + baca('components/providers/PoolKredensialStandar.tsx')).not.toContain('mengaktifkan auto-refresh tanpa input');
     expect(src).toContain("t('penyedia.mesinPertukaranDeskripsi')");
   });
 

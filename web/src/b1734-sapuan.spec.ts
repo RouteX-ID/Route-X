@@ -150,7 +150,7 @@ describe('ronde 3 — sisa CredentialsTab: RefreshCw + lantai tombol form inline
 describe('ronde 2 — ikon tombol CredentialsTab tidak menyusut', () => {
   it('keenam ikon membawa shrink-0', () => {
     // B-1904 R7 tahap 1: ikon header/strategi di induk, ikon form di anak — gabungan.
-    const sumber = bacaWeb('components/providers/CredentialsTab.tsx') + bacaWeb('components/providers/FormTambahKredensial.tsx') + bacaWeb('components/providers/KartuSesiOAuth.tsx');
+    const sumber = bacaWeb('components/providers/CredentialsTab.tsx') + bacaWeb('components/providers/FormTambahKredensial.tsx') + bacaWeb('components/providers/KartuSesiOAuth.tsx') + bacaWeb('components/providers/PoolKredensialStandar.tsx');
     for (const ikon of [
       '<Plus className="w-3.5 h-3.5 shrink-0" />',
       '<RotateCcw className="w-3 h-3 shrink-0" />',

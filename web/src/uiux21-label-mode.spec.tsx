@@ -274,7 +274,10 @@ describe('B-1089: tag preset "OAuth Fallback Multi-Account" menjadi "OAuth Cadan
 
 describe('B-1101: "Highlight Model:" menjadi "Model Unggulan:"', () => {
   it('sumber: label Inggris hilang, label Indonesia tampil', () => {
-    const src = baca('components/providers/CreateProviderModal.tsx');
+    // B-1904 R7 tahap 2: pemilih preset + banner pindah ke
+    // PemilihPresetProvider.tsx — penjaga membaca induk + anak,
+    // assertion sama (negatif tetap menjangkau keduanya).
+    const src = baca('components/providers/CreateProviderModal.tsx') + baca('components/providers/PemilihPresetProvider.tsx');
     expect(src).not.toContain('Highlight Model:');
     expect(src).toContain("t('penyedia.modelUnggulan')");
   });

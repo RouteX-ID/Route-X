@@ -32,22 +32,29 @@ export const PEKERJAAN_SIAGA: BackgroundJob = {
 
 describe('B-1013: tidak ada lagi "(Default)" Inggris di opsi egress', () => {
   it('CreateProviderModal dan CredentialsTab bersih dari "(Default)"', () => {
+    // B-1904 R7 tahap 3: Select egress kredensial standar pindah ke
+    // PoolKredensialStandar — positif ikutiPenyediaLangsung mengunci
+    // keempat berkas ber-Select egress; negatif (Default) tetap
+    // menjangkau induk juga.
     for (const rel of [
       'components/providers/CreateProviderModal.tsx',
       'components/providers/CredentialsTab.tsx',
       'components/providers/FormTambahKredensial.tsx',
       'components/providers/KartuSesiOAuth.tsx',
+      'components/providers/PoolKredensialStandar.tsx',
     ]) {
       const src = bacaSrc(rel);
       expect(src, rel).not.toContain('(Default)');
-      expect(src, rel).toContain("t('penyedia.ikutiPenyediaLangsung')");
+      if (rel !== 'components/providers/CredentialsTab.tsx') {
+        expect(src, rel).toContain("t('penyedia.ikutiPenyediaLangsung')");
+      }
     }
   });
 
   it('deskripsi opsi egress value kosong tidak lagi memuat kata default', () => {
     const modal = bacaSrc('components/providers/CreateProviderModal.tsx');
     expect(modal).not.toContain('default pool provider');
-    const kred = bacaSrc('components/providers/CredentialsTab.tsx') + bacaSrc('components/providers/FormTambahKredensial.tsx') + bacaSrc('components/providers/KartuSesiOAuth.tsx');
+    const kred = bacaSrc('components/providers/CredentialsTab.tsx') + bacaSrc('components/providers/FormTambahKredensial.tsx') + bacaSrc('components/providers/KartuSesiOAuth.tsx') + bacaSrc('components/providers/PoolKredensialStandar.tsx');
     expect(kred).not.toContain('konfigurasi default provider');
   });
 

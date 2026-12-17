@@ -251,6 +251,9 @@ describe('B-1673: standar terukur (fon >= 11px, sentuh >= 28px, palet)', () => {
     expect(baca('components/egress/CloudProvisionDrawer.tsx')).not.toContain(
       'min-w-[28px] min-h-[28px] inline-flex items-center justify-center',
     );
-    expect(baca('components/providers/CreateProviderModal.tsx')).toContain('min-h-[44px] sm:min-h-[28px] px-1 -my-1');
+    // B-1904 R7 tahap 2: pemilih preset + banner pindah ke
+    // PemilihPresetProvider.tsx — penjaga membaca induk + anak,
+    // assertion sama (negatif tetap menjangkau keduanya).
+    expect(baca('components/providers/CreateProviderModal.tsx') + baca('components/providers/PemilihPresetProvider.tsx')).toContain('min-h-[44px] sm:min-h-[28px] px-1 -my-1');
   });
 });
