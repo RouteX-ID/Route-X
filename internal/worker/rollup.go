@@ -59,27 +59,99 @@ func NewRollupWorker(pool *pgxpool.Pool, repo RollupRepo, logger *slog.Logger) *
 func (w *RollupWorker) Name() string { return "usage_rollup_scheduler" }
 
 // jamTakLengkapTertua mengembalikan awal jam tertua pada [sejak, sampai)
-// yang jumlah request mentahnya tidak sama dengan SUM(request_count)
-// usage_hourly — definisi kelengkapan yang sama dengan penjaga drop
-// partisi di RetentionWorker. Nil berarti semua jam pada rentang lengkap.
+// yang agregat usage_hourly-nya tidak sama dengan agregasi ulang requests
+// mentah — per dimensi (api key/provider/model), termasuk nama cuplikan,
+// cacah hasil, token, biaya, latensi/TTFT, histogram, dan unpriced.
+//
+// Versi lama hanya membandingkan jumlah permintaan (ST02/B-1965): koreksi
+// historis biaya/token atau pemindahan dimensi yang menjaga jumlah tetap
+// tidak pernah memicu perhitungan ulang, dan laporan menyimpang dari
+// sumber selamanya. Jam yang baris mentahnya sudah dibuang retensi tidak
+// dinilai (tidak ada di CTE mentah), jadi ringkasannya tidak dituntut
+// nol. Nil berarti semua jam pada rentang cocok persis.
 func (w *RollupWorker) jamTakLengkapTertua(ctx context.Context, sejak, sampai time.Time) (*time.Time, error) {
 	var bucket *time.Time
 	err := w.pool.QueryRow(ctx, `
-		select per_jam.b
-		from (
-			select date_trunc('hour', created_at, 'UTC') as b, count(*) as c
+		with mentah as (
+			select date_trunc('hour', created_at, 'UTC') as b,
+				api_key_id, max(api_key_name) as api_key_name,
+				provider_id, max(provider_name) as provider_name,
+				model_id, max(model_name) as model_name,
+				count(*) as request_count,
+				count(*) filter (where status_code < 400 and error_type is null) as success_count,
+				count(*) filter (where status_code >= 400 or error_type is not null) as error_count,
+				count(*) filter (where error_type = 'timeout') as timeout_count,
+				coalesce(sum(retry_count), 0) as retry_count,
+				coalesce(sum(failover_count), 0) as failover_count,
+				coalesce(sum(input_tokens), 0) as input_tokens,
+				coalesce(sum(output_tokens), 0) as output_tokens,
+				coalesce(sum(cached_input_tokens), 0) as cached_input_tokens,
+				coalesce(sum(reasoning_tokens), 0) as reasoning_tokens,
+				coalesce(sum(total_tokens), 0) as total_tokens,
+				coalesce(sum(cost_usd), 0) as cost_usd,
+				coalesce(sum(latency_ms), 0) as latency_sum_ms,
+				count(latency_ms) as latency_count,
+				max(latency_ms) as latency_max_ms,
+				percentile_disc(0.50) within group (order by latency_ms) as latency_p50_ms,
+				percentile_disc(0.90) within group (order by latency_ms) as latency_p90_ms,
+				percentile_disc(0.95) within group (order by latency_ms) as latency_p95_ms,
+				percentile_disc(0.99) within group (order by latency_ms) as latency_p99_ms,
+				usage_histogram_of(latency_ms) as latency_hist,
+				coalesce(sum(ttft_ms), 0) as ttft_sum_ms,
+				count(ttft_ms) as ttft_count,
+				max(ttft_ms) as ttft_max_ms,
+				percentile_disc(0.50) within group (order by ttft_ms) as ttft_p50_ms,
+				percentile_disc(0.90) within group (order by ttft_ms) as ttft_p90_ms,
+				percentile_disc(0.95) within group (order by ttft_ms) as ttft_p95_ms,
+				percentile_disc(0.99) within group (order by ttft_ms) as ttft_p99_ms,
+				usage_histogram_of(ttft_ms) as ttft_hist,
+				count(*) filter (where unpriced) as unpriced_count
 			from requests
 			where created_at >= $1 and created_at < $2
-			group by 1
-		) per_jam
-		left join (
-			select bucket as b, sum(request_count) as s
-			from usage_hourly
-			where bucket >= $1 and bucket < $2
-			group by 1
-		) agg on agg.b = per_jam.b
-		where coalesce(agg.s, 0) <> per_jam.c
-		order by per_jam.b asc
+			group by 1, api_key_id, provider_id, model_id
+		)
+		select coalesce(m.b, a.bucket)
+		from mentah m
+		full join usage_hourly a
+		  on a.bucket = m.b
+		 and a.api_key_id is not distinct from m.api_key_id
+		 and a.provider_id is not distinct from m.provider_id
+		 and a.model_id is not distinct from m.model_id
+		where (m.b is not null or a.bucket in (select b from mentah))
+		  and (m.b is null or a.bucket is null
+			or a.api_key_name is distinct from m.api_key_name
+			or a.provider_name is distinct from m.provider_name
+			or a.model_name is distinct from m.model_name
+			or a.request_count <> m.request_count
+			or a.success_count <> m.success_count
+			or a.error_count <> m.error_count
+			or a.timeout_count <> m.timeout_count
+			or a.retry_count <> m.retry_count
+			or a.failover_count <> m.failover_count
+			or a.input_tokens <> m.input_tokens
+			or a.output_tokens <> m.output_tokens
+			or a.cached_input_tokens <> m.cached_input_tokens
+			or a.reasoning_tokens <> m.reasoning_tokens
+			or a.total_tokens <> m.total_tokens
+			or a.cost_usd <> m.cost_usd
+			or a.latency_sum_ms <> m.latency_sum_ms
+			or a.latency_count <> m.latency_count
+			or a.latency_max_ms is distinct from m.latency_max_ms
+			or a.latency_p50_ms is distinct from m.latency_p50_ms
+			or a.latency_p90_ms is distinct from m.latency_p90_ms
+			or a.latency_p95_ms is distinct from m.latency_p95_ms
+			or a.latency_p99_ms is distinct from m.latency_p99_ms
+			or a.latency_hist <> m.latency_hist
+			or a.ttft_sum_ms <> m.ttft_sum_ms
+			or a.ttft_count <> m.ttft_count
+			or a.ttft_max_ms is distinct from m.ttft_max_ms
+			or a.ttft_p50_ms is distinct from m.ttft_p50_ms
+			or a.ttft_p90_ms is distinct from m.ttft_p90_ms
+			or a.ttft_p95_ms is distinct from m.ttft_p95_ms
+			or a.ttft_p99_ms is distinct from m.ttft_p99_ms
+			or a.ttft_hist <> m.ttft_hist
+			or a.unpriced_count <> m.unpriced_count)
+		order by 1 asc
 		limit 1`, sejak, sampai).Scan(&bucket)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -115,32 +187,85 @@ func (w *RollupWorker) lantaiData(ctx context.Context) (*time.Time, error) {
 }
 
 // hariTakLengkap mengembalikan awal hari-hari lampau (sebelum awalHariIni) pada
-// [sejak, awalHariIni) yang total usage_daily-nya tidak sama dengan total
-// usage_hourly — tertua dulu, maksimal batas hari.
-//
-// Kelengkapan HARIAN tidak pernah diperiksa di mana pun sebelum ini
-// (audit3 V-DT-04): RollupRange menulis ulang hari-hari yang jamnya ia sentuh,
-// tetapi hari yang jamnya sudah lengkap dari pemulihan masa lalu (atau yang
-// baris hariannya lahir dari versi lama) tidak pernah dibandingkan ulang —
-// statistik rentang panjang menyimpang dari statistik per jam secara permanen
-// dan diam-diam.
+// [sejak, awalHariIni) yang agregat usage_daily-nya tidak sama dengan
+// gabungan usage_hourly hari itu — per dimensi, termasuk nama, cacah,
+// token, biaya, latensi/TTFT, histogram gabungan, persentil turunannya,
+// dan unpriced (ST02/B-1965; versi lama hanya membandingkan jumlah
+// permintaan). Tertua dulu, maksimal batas hari.
 func (w *RollupWorker) hariTakLengkap(ctx context.Context, sejak, awalHariIni time.Time, batas int) ([]time.Time, error) {
 	rows, err := w.pool.Query(ctx, `
 		with per_jam as (
-			select date_trunc('day', bucket, 'UTC') as harinya, sum(request_count) as n
+			select date_trunc('day', bucket, 'UTC') as harinya,
+				api_key_id, max(api_key_name) as api_key_name,
+				provider_id, max(provider_name) as provider_name,
+				model_id, max(model_name) as model_name,
+				coalesce(sum(request_count), 0) as request_count,
+				coalesce(sum(success_count), 0) as success_count,
+				coalesce(sum(error_count), 0) as error_count,
+				coalesce(sum(timeout_count), 0) as timeout_count,
+				coalesce(sum(retry_count), 0) as retry_count,
+				coalesce(sum(failover_count), 0) as failover_count,
+				coalesce(sum(input_tokens), 0) as input_tokens,
+				coalesce(sum(output_tokens), 0) as output_tokens,
+				coalesce(sum(cached_input_tokens), 0) as cached_input_tokens,
+				coalesce(sum(reasoning_tokens), 0) as reasoning_tokens,
+				coalesce(sum(total_tokens), 0) as total_tokens,
+				coalesce(sum(cost_usd), 0) as cost_usd,
+				coalesce(sum(latency_sum_ms), 0) as latency_sum_ms,
+				coalesce(sum(latency_count), 0) as latency_count,
+				max(latency_max_ms) as latency_max_ms,
+				usage_histogram_sum(latency_hist) as latency_hist,
+				coalesce(sum(ttft_sum_ms), 0) as ttft_sum_ms,
+				coalesce(sum(ttft_count), 0) as ttft_count,
+				max(ttft_max_ms) as ttft_max_ms,
+				usage_histogram_sum(ttft_hist) as ttft_hist,
+				coalesce(sum(unpriced_count), 0) as unpriced_count
 			from usage_hourly
 			where bucket >= $1 and bucket < $2
-			group by 1
-		), per_hari as (
-			select bucket as harinya, sum(request_count) as n
-			from usage_daily
-			where bucket >= $1 and bucket < $2
-			group by 1
+			group by 1, api_key_id, provider_id, model_id
 		)
-		select coalesce(per_jam.harinya, per_hari.harinya)
-		from per_jam
-		full join per_hari on per_hari.harinya = per_jam.harinya
-		where coalesce(per_jam.n, 0) <> coalesce(per_hari.n, 0)
+		select distinct coalesce(j.harinya, h.bucket)
+		from per_jam j
+		full join usage_daily h
+		  on h.bucket = j.harinya
+		 and h.api_key_id is not distinct from j.api_key_id
+		 and h.provider_id is not distinct from j.provider_id
+		 and h.model_id is not distinct from j.model_id
+		where coalesce(j.harinya, h.bucket) >= date_trunc('day', $1::timestamptz, 'UTC')
+		  and coalesce(j.harinya, h.bucket) < $2
+		  and (j.harinya is null or h.bucket is null
+			or h.api_key_name is distinct from j.api_key_name
+			or h.provider_name is distinct from j.provider_name
+			or h.model_name is distinct from j.model_name
+			or h.request_count <> j.request_count
+			or h.success_count <> j.success_count
+			or h.error_count <> j.error_count
+			or h.timeout_count <> j.timeout_count
+			or h.retry_count <> j.retry_count
+			or h.failover_count <> j.failover_count
+			or h.input_tokens <> j.input_tokens
+			or h.output_tokens <> j.output_tokens
+			or h.cached_input_tokens <> j.cached_input_tokens
+			or h.reasoning_tokens <> j.reasoning_tokens
+			or h.total_tokens <> j.total_tokens
+			or h.cost_usd <> j.cost_usd
+			or h.latency_sum_ms <> j.latency_sum_ms
+			or h.latency_count <> j.latency_count
+			or h.latency_max_ms is distinct from j.latency_max_ms
+			or h.latency_p50_ms is distinct from usage_histogram_percentile(j.latency_hist, 0.50)::int
+			or h.latency_p90_ms is distinct from usage_histogram_percentile(j.latency_hist, 0.90)::int
+			or h.latency_p95_ms is distinct from usage_histogram_percentile(j.latency_hist, 0.95)::int
+			or h.latency_p99_ms is distinct from usage_histogram_percentile(j.latency_hist, 0.99)::int
+			or h.latency_hist <> j.latency_hist
+			or h.ttft_sum_ms <> j.ttft_sum_ms
+			or h.ttft_count <> j.ttft_count
+			or h.ttft_max_ms is distinct from j.ttft_max_ms
+			or h.ttft_p50_ms is distinct from usage_histogram_percentile(j.ttft_hist, 0.50)::int
+			or h.ttft_p90_ms is distinct from usage_histogram_percentile(j.ttft_hist, 0.90)::int
+			or h.ttft_p95_ms is distinct from usage_histogram_percentile(j.ttft_hist, 0.95)::int
+			or h.ttft_p99_ms is distinct from usage_histogram_percentile(j.ttft_hist, 0.99)::int
+			or h.ttft_hist <> j.ttft_hist
+			or h.unpriced_count <> j.unpriced_count)
 		order by 1 asc
 		limit $3`, sejak, awalHariIni, batas)
 	if err != nil {

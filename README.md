@@ -103,6 +103,7 @@ The application tier is a **single static Go binary** (dashboard embedded via `/
 - **Atomic budget reservation**: before a request runs, its estimated cost is held against every applicable budget (global, API key, provider, model) and settled against the real cost afterwards — a burst of parallel requests cannot spend past the cap.
 - **Budget periods follow your calendar**: daily (rolling 24 h), weekly (Monday 00:00), and monthly (the 1st, 00:00) windows are computed in the operator timezone set by `BUDGET_TIMEZONE` (default UTC).
 - **Provider-accurate pricing**: costs use the price effective at request time (8-decimal USD precision, no floats in the money path). Anthropic cache-creation tokens are priced from the reported breakdown — **1-hour cache writes at 2×** the input price, **5-minute writes and unattributed remainder at 1.25×**; without a breakdown the previous flat 1.25× behavior applies.
+- **Per-component rounding**: each cost component (input, cached input, cache creation, output, reasoning) is rounded on its own to the nearest 10^-8 USD, half up, and the stored total is the sum of those rounded components — so the breakdown always adds up exactly to the total. Rounding the exact total once could differ by at most two 10^-8 USD units per request (e.g. $0.005/MTok with 1 input + 3 output tokens stores 3 units, not 2).
 
 </td>
 <td width="50%" valign="top">
