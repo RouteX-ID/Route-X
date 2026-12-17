@@ -43,7 +43,10 @@ describe('B-1013: tidak ada lagi "(Default)" Inggris di opsi egress', () => {
       'components/providers/KartuSesiOAuth.tsx',
       'components/providers/PoolKredensialStandar.tsx',
     ]) {
-      const src = bacaSrc(rel);
+      // B-1904 R7 tahap 3: blok egress modal pindah ke
+      // FieldRegistrasiProvider.tsx — situs modal membaca
+      // induk + anak, assertion sama.
+      const src = bacaSrc(rel) + (rel === 'components/providers/CreateProviderModal.tsx' ? bacaSrc('components/providers/FieldRegistrasiProvider.tsx') : '');
       expect(src, rel).not.toContain('(Default)');
       if (rel !== 'components/providers/CredentialsTab.tsx') {
         expect(src, rel).toContain("t('penyedia.ikutiPenyediaLangsung')");
@@ -52,14 +55,22 @@ describe('B-1013: tidak ada lagi "(Default)" Inggris di opsi egress', () => {
   });
 
   it('deskripsi opsi egress value kosong tidak lagi memuat kata default', () => {
-    const modal = bacaSrc('components/providers/CreateProviderModal.tsx');
+    // B-1904 R7 tahap 3: field registrasi + egress + pengaturan
+    // lanjutan pindah ke FieldRegistrasiProvider.tsx — penjaga
+    // membaca induk + anak, assertion sama (negatif + hitungan
+    // gabungan tetap menjangkau keduanya).
+    const modal = bacaSrc('components/providers/CreateProviderModal.tsx') + bacaSrc('components/providers/FieldRegistrasiProvider.tsx');
     expect(modal).not.toContain('default pool provider');
     const kred = bacaSrc('components/providers/CredentialsTab.tsx') + bacaSrc('components/providers/FormTambahKredensial.tsx') + bacaSrc('components/providers/KartuSesiOAuth.tsx') + bacaSrc('components/providers/PoolKredensialStandar.tsx');
     expect(kred).not.toContain('konfigurasi default provider');
   });
 
   it('placeholder modal sama dengan label opsinya (konsisten, tanpa selisih Outbound)', () => {
-    const modal = bacaSrc('components/providers/CreateProviderModal.tsx');
+    // B-1904 R7 tahap 3: field registrasi + egress + pengaturan
+    // lanjutan pindah ke FieldRegistrasiProvider.tsx — penjaga
+    // membaca induk + anak, assertion sama (negatif + hitungan
+    // gabungan tetap menjangkau keduanya).
+    const modal = bacaSrc('components/providers/CreateProviderModal.tsx') + bacaSrc('components/providers/FieldRegistrasiProvider.tsx');
     expect(modal).toContain("placeholder={t('penyedia.ikutiPenyediaLangsung')}");
     expect(modal).toContain("label: t('penyedia.ikutiPenyediaLangsung')");
   });

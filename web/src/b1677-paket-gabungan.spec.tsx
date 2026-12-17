@@ -241,7 +241,11 @@ describe('B-1677 putaran 5: kerangka tabel, galat pemulihan, dan modal tambah pe
   });
 
   it('modal tambah penyedia tidak menyisakan "Provider"/"database" di permukaan terlihat', () => {
-    const modal = baca('components/providers/CreateProviderModal.tsx');
+    // B-1904 R7 tahap 3: field registrasi + egress + pengaturan
+    // lanjutan pindah ke FieldRegistrasiProvider.tsx — penjaga
+    // membaca induk + anak, assertion sama (negatif + hitungan
+    // gabungan tetap menjangkau keduanya).
+    const modal = baca('components/providers/CreateProviderModal.tsx') + baca('components/providers/FieldRegistrasiProvider.tsx');
     expect(modal).toContain("t('penyedia.daftarkanPenyediaTombol')");
     expect(modal).toContain("t('penyedia.simpanPenyediaTitle')");
     expect(modal).toContain("t('penyedia.ikutiPenyediaLangsung')");

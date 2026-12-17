@@ -132,7 +132,11 @@ describe('B-1057: label mode/strategi Inggris polos menjadi Bahasa Indonesia', (
 
 describe('B-1058: bawaan terprogram modal buat provider berbahasa Indonesia', () => {
   it('CreateProviderModal bersih dari bawaan Inggris jalur manual', () => {
-    const src = baca('components/providers/CreateProviderModal.tsx');
+    // B-1904 R7 tahap 3: field registrasi + egress + pengaturan
+    // lanjutan pindah ke FieldRegistrasiProvider.tsx — penjaga
+    // membaca induk + anak, assertion sama (negatif + hitungan
+    // gabungan tetap menjangkau keduanya).
+    const src = baca('components/providers/CreateProviderModal.tsx') + baca('components/providers/FieldRegistrasiProvider.tsx');
     expect(src).not.toContain("'Primary Key'");
     expect(src).not.toContain("'Custom Provider'");
     expect(src).not.toContain("'Custom Engine'");

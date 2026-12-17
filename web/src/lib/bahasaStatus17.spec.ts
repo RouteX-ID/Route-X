@@ -202,7 +202,11 @@ describe('sensus permukaan B-988..B-996', () => {
   });
 
   it("B-995: keempat deskripsi opsi egress memakai fallback 'Bawaan'", () => {
-    const modal = bacaSrc('components/providers/CreateProviderModal.tsx');
+    // B-1904 R7 tahap 3: field registrasi + egress + pengaturan
+    // lanjutan pindah ke FieldRegistrasiProvider.tsx — penjaga
+    // membaca induk + anak, assertion sama (negatif + hitungan
+    // gabungan tetap menjangkau keduanya).
+    const modal = bacaSrc('components/providers/CreateProviderModal.tsx') + bacaSrc('components/providers/FieldRegistrasiProvider.tsx');
     expect(modal).toContain("region: ep.region || t('penyedia.regionBawaan')");
     expect(modal).not.toContain("Region: ${ep.region || 'Default'}");
     // B-1904 R7 tahap 1+2+3: 1 situs egress per anak (3 anak) — hitungan gabungan tetap 3.

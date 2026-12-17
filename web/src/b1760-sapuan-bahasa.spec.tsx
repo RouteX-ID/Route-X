@@ -40,7 +40,11 @@ describe('Sapuan bahasa (sumber)', () => {
   });
 
   it('B-1766 + B-1767 teks: modal Penyedia memakai "URL Dasar" dan "Proksi Egress"', () => {
-    const s = baca('components/providers/CreateProviderModal.tsx');
+    // B-1904 R7 tahap 3: field registrasi + egress + pengaturan
+    // lanjutan pindah ke FieldRegistrasiProvider.tsx — penjaga
+    // membaca induk + anak, assertion sama (negatif + hitungan
+    // gabungan tetap menjangkau keduanya).
+    const s = baca('components/providers/CreateProviderModal.tsx') + baca('components/providers/FieldRegistrasiProvider.tsx');
     expect(hitung(s, ">{t('penyedia.urlDasarLabel')}</label>")).toBe(2);
     expect(s).not.toContain('>Base URL *</label>');
     expect(s).toContain("t('penyedia.pengaturanLanjutan')");
@@ -104,7 +108,9 @@ describe('Sapuan bahasa (sumber)', () => {
     // B-1904 R7 tahap 2: pemilih preset + banner pindah ke
     // PemilihPresetProvider.tsx — penjaga membaca induk + anak,
     // assertion sama (negatif tetap menjangkau keduanya).
-    const s = baca('components/providers/CreateProviderModal.tsx') + baca('components/providers/PemilihPresetProvider.tsx');
+    // Tahap 3 menambah FieldRegistrasiProvider.tsx ke gabungan
+    // (disclosure Pengaturan Lanjutan kini di anak itu).
+    const s = baca('components/providers/CreateProviderModal.tsx') + baca('components/providers/PemilihPresetProvider.tsx') + baca('components/providers/FieldRegistrasiProvider.tsx');
     // Tombol disclosure Pengaturan Lanjutan 44/38px — perubahan yang
     // sama sudah ada di PR #56 (B-1767-lantai); diterapkan identik di
     // sini agar PR #57 konvergen sendiri, rebase sesudah #56 merge
