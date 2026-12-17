@@ -79,7 +79,10 @@ describe('B-1649 — sensus mekanis: nol elemen render bawaan browser di sumber 
     // ModalUbahKlien — penjaga diarahkan ke anak, negatif dicek
     // di halaman + anak.
     const anak = readFileSync(join(AKAR_SRC, 'components/client/ModalUbahKlien.tsx'), 'utf8');
-    expect(src).toContain("from '../components/common/Select'");
+    // B-1904 R7 Client tahap 3: Select wizard pindah ke
+    // SeksiHubungkanPerangkat (path relatif anak).
+    const anakWizard = readFileSync(join(AKAR_SRC, 'components/client/SeksiHubungkanPerangkat.tsx'), 'utf8');
+    expect(anakWizard).toContain("from '../common/Select'");
     expect(anak).toContain("aria-label={t('client.tanggalKedaluwarsaAria')}"); expect(kamusId['client.tanggalKedaluwarsaAria']).toBe('Tanggal kedaluwarsa');
     expect(anak).toContain("aria-label={t('client.jamKedaluwarsaAria')}"); expect(kamusId['client.jamKedaluwarsaAria']).toBe('Jam kedaluwarsa');
     expect(src).not.toContain('type="datetime-local"');
@@ -99,7 +102,8 @@ describe('B-1649 — sensus mekanis: nol elemen render bawaan browser di sumber 
   });
 
   it('B-1654: wizard Client berlabel htmlFor + blok kedaluwarsa ber-fieldset', () => {
-    const src = readFileSync(join(AKAR_SRC, 'pages/Client.tsx'), 'utf8');
+    // B-1904 R7 Client tahap 3: wizard pindah ke SeksiHubungkanPerangkat.
+    const src = readFileSync(join(AKAR_SRC, 'components/client/SeksiHubungkanPerangkat.tsx'), 'utf8');
     expect(src).toContain('htmlFor={idPilihKunciLama}');
     expect(src).toContain("placeholder={t('client.pilihKunciDapatDipakaiKlien')}"); expect(kamusId['client.pilihKunciDapatDipakaiKlien']).toBe('Pilih kunci yang dapat dipakai klien');
     // B-1904 R7 Client tahap 1: blok kedaluwarsa di ModalUbahKlien.

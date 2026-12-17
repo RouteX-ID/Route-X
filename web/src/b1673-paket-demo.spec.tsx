@@ -115,8 +115,10 @@ describe('B-1673: logika tampilan jujur', () => {
     expect(s).toContain("sudahDicabut ? t('client.gagalMenghapusJudul') : t('client.gagalMencabutJudul')");
     expect(kamusId['client.gagalMenghapusJudul']).toBe('Gagal Menghapus');
     expect(kamusId['client.gagalMencabutJudul']).toBe('Gagal Mencabut');
-    expect(s).not.toContain('Laptop Arpay');
-    expect(s).toContain("t('client.labelPerangkatPlaceholder')"); expect(kamusId['client.labelPerangkatPlaceholder']).toContain('Laptop Pribadi');
+    // B-1904 R7 Client tahap 3: wizard pindah ke SeksiHubungkanPerangkat.
+    const anak = baca('components/client/SeksiHubungkanPerangkat.tsx');
+    expect(s + anak).not.toContain('Laptop Arpay');
+    expect(anak).toContain("t('client.labelPerangkatPlaceholder')"); expect(kamusId['client.labelPerangkatPlaceholder']).toContain('Laptop Pribadi');
   });
 
   it('AdvancedSettingsTab: rujukan Setelan Terkelola kondisional pada keberadaan seksinya', () => {
