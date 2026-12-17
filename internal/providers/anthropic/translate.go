@@ -606,7 +606,10 @@ func (p *Provider) toolInput(tc *providers.ToolCall) (json.RawMessage, error) {
 		return json.RawMessage(`{}`), nil
 	}
 	var probe map[string]json.RawMessage
-	if err := json.Unmarshal([]byte(args), &probe); err != nil {
+	// GW02/B-1962: "null" ter-unmarshal ke map nil TANPA galat, jadi
+	// probe nil sesudah decoding adalah penanda bentuk non-objek itu —
+	// tanpa pemeriksaan ini "null" lolos sebagai input tool_use.
+	if err := json.Unmarshal([]byte(args), &probe); err != nil || probe == nil {
 		return nil, providers.Newf(providers.ErrKindInvalidRequest, p.name,
 			"argumen tool %q bukan objek JSON yang sah", tc.Function.Name)
 	}

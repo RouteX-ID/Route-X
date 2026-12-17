@@ -468,6 +468,17 @@ type StreamEvent struct {
 	AudioTranscriptDelta string
 	// ToolCalls adalah potongan pemanggilan tool; Index menandai tool mana.
 	ToolCalls []ToolCall
+	// ByteKontenTambahan adalah jumlah byte konten keluaran pada
+	// peristiwa ini yang TIDAK terwakili field delta di atas — pilihan
+	// tambahan (choices[1:]) pada satu potongan berdialek OpenAI saat
+	// n>1 (audit Astra GW01). StreamEvent hanya punya satu delta utama,
+	// jadi teks/penalaran/penolakan/transkrip audio/fragmen argumen
+	// tool pilihan lain tidak bisa ikut dirender tanpa mencampur
+	// pilihan; yang dibawa di sini hanya hitungan bytenya, khusus
+	// untuk akuntansi lantai taksiran keluaran gateway. Klien chat
+	// tetap menerima seluruh pilihan lewat Raw apa adanya. Nol pada
+	// peristiwa satu pilihan dan pada adapter dialek lain.
+	ByteKontenTambahan int64
 	// Parts adalah potongan keluaran NON-TEKS peristiwa ini dalam urutan
 	// aslinya — gambar/audio hasil generasi model, beserta potongan teks
 	// yang menyertainya (B-211). Kosong pada peristiwa teks murni: teks

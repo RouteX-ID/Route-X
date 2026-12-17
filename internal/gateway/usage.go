@@ -267,6 +267,12 @@ type jejak struct {
 	// hilang hanya karena kosakata klien tertutup.
 	finishAsing string
 
+	// finishHilang menandai upstream yang tidak menyebut finish reason
+	// sama sekali (GW03/B-1963): permukaan Anthropic melaporkannya
+	// sebagai stop_reason null, dan selesai() mencatatnya sebagai
+	// peristiwa timeline finish_reason_unknown yang sama.
+	finishHilang bool
+
 	pemakaian providers.Usage
 	// sumberUsage adalah penanda sumber usage (usage.SumberUsage*,
 	// Fase 45 P1-a) yang dipasang bersama pemakaian oleh
@@ -878,11 +884,20 @@ func (j *jejak) pasangKodeKesalahan(kode string) {
 
 // pasangFinishAsing mencatat finish reason di luar kosakata kanonik
 // yang dilipat menjadi end_turn di permukaan Anthropic (B-248). Nilai
-// kosong — upstream tidak menyebut sebab — bukan keasingan dan tidak
-// dicatat.
+// kosong bukan keasingan — itu finishHilang (GW03/B-1963), dicatat
+// lewat pasangFinishHilang.
 func (j *jejak) pasangFinishAsing(fr string) {
 	if j != nil && fr != "" {
 		j.finishAsing = fr
+	}
+}
+
+// pasangFinishHilang mencatat upstream yang tidak menyebut finish
+// reason sama sekali (GW03/B-1963), supaya stop_reason null yang
+// dilaporkan ke klien Anthropic punya asal yang terlihat operator.
+func (j *jejak) pasangFinishHilang() {
+	if j != nil {
+		j.finishHilang = true
 	}
 }
 
@@ -899,6 +914,12 @@ func (j *jejak) catatan(kode, pesan string) []usage.Note {
 		notes = append(notes, usage.Note{
 			Kind:    traffic.EventFinishReasonUnknown,
 			Message: "upstream berhenti dengan finish reason di luar kosakata kanonik: " + j.finishAsing + "; permukaan Anthropic melaporkannya sebagai end_turn",
+		})
+	}
+	if j.finishHilang {
+		notes = append(notes, usage.Note{
+			Kind:    traffic.EventFinishReasonUnknown,
+			Message: "upstream tidak menyebut finish reason; permukaan Anthropic melaporkannya sebagai stop_reason null",
 		})
 	}
 	if kind, ok := peristiwaKebijakan[kode]; ok {
