@@ -300,7 +300,7 @@ describe('R-05 — elipsis satu karakter "…" di semua teks dinamis', () => {
       ["Cache')…"],
     ],
     [
-      'pages/Client.tsx',
+      'components/client/DaftarKunciKlien.tsx',
       ['Cari kunci API...'],
       ["t('client.cariKunciApiPlaceholder')"],
       [['client.cariKunciApiPlaceholder', 'Cari kunci API…']],

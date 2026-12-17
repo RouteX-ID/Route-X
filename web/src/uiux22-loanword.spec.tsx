@@ -323,8 +323,10 @@ describe('B-1131: "Salin Snippet" menjadi "Salin Cuplikan"', () => {
     // B-1639: rujukan "Salin Cuplikan" konteks remote kini hidup di
     // halaman Client (di banner lama ia berada di cabang remote).
     const klien = baca('pages/Client.tsx');
-    expect(klien).not.toContain('Salin Snippet');
-    expect(klien).toContain("t('client.salinCuplikan')"); expect(kamusId['client.salinCuplikan']).toBe('Salin Cuplikan');
+    // B-1904 R7 Client tahap 3: wizard pindah ke SeksiHubungkanPerangkat.
+    const anak = baca('components/client/SeksiHubungkanPerangkat.tsx');
+    expect(klien + anak).not.toContain('Salin Snippet');
+    expect(anak).toContain("t('client.salinCuplikan')"); expect(kamusId['client.salinCuplikan']).toBe('Salin Cuplikan');
   });
 
   it('QuickStartGuide: tombol + toast memakai "Cuplikan"', () => {
@@ -338,7 +340,7 @@ describe('B-1131: "Salin Snippet" menjadi "Salin Cuplikan"', () => {
   it('penjaga: pengenal kode snippet dipertahankan (bukan teks tampil)', () => {
     // B-1639: pengenal 'laptop-snippet' pindah bersama perintah
     // satu-barisnya ke halaman Client.
-    expect(baca('pages/Client.tsx')).toContain("'laptop-snippet'");
+    expect(baca('components/client/SeksiHubungkanPerangkat.tsx')).toContain("'laptop-snippet'");
     expect(baca('components/dashboard/QuickStartGuide.tsx')).toContain('handleCopyCodeSnippet');
   });
 });

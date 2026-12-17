@@ -68,9 +68,11 @@ describe('B-1666: padanan Bahasa Indonesia', () => {
     expect(qsg).toContain("t('dasbor.panduanAsistenKode')");
     expect(qsg).not.toContain('Auto Failover');
     const cl = baca('pages/Client.tsx');
-    expect(cl).toContain("t('client.paketPenyiapanUntuk'");
+    // B-1904 R7 Client tahap 3: wizard pindah ke SeksiHubungkanPerangkat.
+    const anak = baca('components/client/SeksiHubungkanPerangkat.tsx');
+    expect(anak).toContain("t('client.paketPenyiapanUntuk'");
     expect(kamusId['client.paketPenyiapanUntuk']).toContain('Paket Penyiapan');
-    expect(cl).not.toContain('Paket Setup');
+    expect(cl + anak).not.toContain('Paket Setup');
     expect(baca('components/cli/CLIToolCard.tsx')).toContain(
       "|| t('cli.kunciApiPlaceholder')",
     );
@@ -111,7 +113,7 @@ describe('B-1669: CTA kosong Dasbor + aria-label Salin', () => {
       "t('dasbor.panduanResepUptimeJudul')",
     );
     const cl = baca('pages/Client.tsx');
-    expect(cl).not.toContain('paket setup');
+    expect(cl + baca('components/client/SeksiHubungkanPerangkat.tsx')).not.toContain('paket setup');
     expect(cl).toContain('paket penyiapan');
   });
 });

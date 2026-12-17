@@ -1,33 +1,13 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
-import {
-  Laptop,
-  KeyRound,
-  Copy,
-  Check,
-  ExternalLink,
-  ShieldAlert,
-  FileCode,
-  Plus,
-  RefreshCw,
-  Search,
-  AlertCircle,
-} from 'lucide-react';
+import { Plus, RefreshCw } from 'lucide-react';
 import { api } from '../api/client';
 import { Button } from '../components/common/Button';
-import { Checkbox } from '../components/common/Checkbox';
-import { Modal } from '../components/common/Modal';
-import { Select } from '../components/common/Select';
 import { PageHeader } from '../components/common/PageHeader';
 import { QueryError } from '../components/common/QueryError';
-import { Card } from '../components/common/Card';
-import { EmptyState } from '../components/common/EmptyState';
-import { Skeleton } from '../components/common/Skeleton';
-import { PeringatanDaftarTerpotong } from '../components/common/PeringatanDaftarTerpotong';
 import { useToast } from '../context/ToastContext';
 import { copyTextToClipboard } from '../utils/clipboard';
 import { getErrorMessage, pesanGalatMentah } from '../utils/error';
 import { parseJumlahUsd } from '../utils/money';
-import { formatTanggal } from '../lib/formatWaktu';
 import { keadaanMuat } from '../lib/keadaanMuat';
 import { usePenjagaPerubahan } from '../lib/usePenjagaPerubahan';
 import { useDaftarkanPemeriksaKotor } from '../lib/useDaftarkanPemeriksaKotor';
@@ -35,16 +15,25 @@ import { statusKlien } from '../lib/statusKunci';
 import { useBahasa } from '../lib/bahasa/BahasaProvider';
 import type { KunciBahasa } from '../lib/bahasa/kamus-id';
 import type { APIKey, BreakdownItem, Budget, CLITool, Model } from '../types';
-import { getToolCompleteSnippet } from '../components/cli/types';
 import { CLIExportModal } from '../components/cli/CLIExportModal';
 import {
-  APIKeyCard,
   CreateAPIKeyDrawer,
   APIKeyRevealModal,
   APIKeyScopeDrawer,
   type ScopeOption,
+  type APIKeyCardProps,
 } from '../components/apikeys';
 import { useStatusSalin } from '../lib/useStatusSalin';
+import {
+  ModalUbahKlien,
+  formUbahDariKunci,
+  type FormUbah,
+} from '../components/client/ModalUbahKlien';
+import { DaftarKunciKlien } from '../components/client/DaftarKunciKlien';
+import {
+  SeksiHubungkanPerangkat,
+  type KunciTerpilih,
+} from '../components/client/SeksiHubungkanPerangkat';
 
 // B-1639: halaman Client — orientasi klien LUAR server (laptop/PC),
 // dipisah dari Integrasi CLI (murni Server Host) atas keputusan Arpay
@@ -67,62 +56,15 @@ import { useStatusSalin } from '../lib/useStatusSalin';
 // halaman dipatok 44px di semua lebar (mengalahkan sm:min-h-[38px]
 // bawaan Button khusus halaman ini); teks peringatan wizard dipecah
 // konsekuensi + tindakan.
-interface KunciTerpilih {
-  id: string;
-  name: string;
-  raw: string;
-}
-
 // Konsolidasi Client (6 Des 2026): status kunci 4 keadaan,
 // ringkasan batas, dan catatan dorman kini hidup di lib/statusKunci
 // — satu sumber kebenaran yang dipakai halaman ini dan APIKeyCard.
 // Peringatan kedaluwarsa dini hidup sebagai lencana "Sisa N hari"
 // di APIKeyCard (helper prosa lamanya dihapus ronde 1).
 
-// Keadaan formulir ubah: semua angka sebagai string ('' = kosong).
-interface FormUbah {
-  nama: string;
-  rps: string;
-  rpm: string;
-  tpm: string;
-  reqHarian: string;
-  reqBulanan: string;
-  tokenHarian: string;
-  tokenBulanan: string;
-  ip: string;
-  kedaluwarsa: string;
-}
-
-const formUbahDariKunci = (k: APIKey): FormUbah => ({
-  nama: k.name,
-  rps: k.rate_limit_rps ? String(k.rate_limit_rps) : '',
-  rpm: k.rate_limit_rpm ? String(k.rate_limit_rpm) : '',
-  tpm: k.rate_limit_tpm ? String(k.rate_limit_tpm) : '',
-  reqHarian: k.daily_request_limit ? String(k.daily_request_limit) : '',
-  reqBulanan: k.monthly_request_limit ? String(k.monthly_request_limit) : '',
-  tokenHarian: k.daily_token_limit ? String(k.daily_token_limit) : '',
-  tokenBulanan: k.monthly_token_limit ? String(k.monthly_token_limit) : '',
-  ip: (k.ip_allowlist || []).join('\n'),
-  // B-1652: expires_at dari backend adalah RFC3339 UTC, sedangkan dua
-  // input kedaluwarsa bekerja dalam zona waktu LOKAL perangkat (sesuai
-  // teks petunjuknya) — semai dengan mengonversi ke tanggal + jam
-  // lokal, BUKAN memotong string UTC (selisihnya sejauh offset zona).
-  kedaluwarsa: semaiKedaluwarsaLokal(k.expires_at),
-});
-
-// Konversi RFC3339 (UTC) -> "TTTT-BB-HHTJJ:MM" waktu lokal perangkat
-// untuk menyemai form Ubah; string kosong bila tak ada kedaluwarsa.
-const semaiKedaluwarsaLokal = (iso?: string | null): string => {
-  if (!iso) return '';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
-};
-
 export const Client: React.FC = () => {
   const { toast, confirmModal } = useToast();
-  const { t, tJamak, bahasa } = useBahasa();
+  const { t, bahasa } = useBahasa();
   // B-1654(c): id stabil untuk asosiasi label wizard + petunjuk
   // kedaluwarsa (aria-describedby kedua input).
   const idPilihKunciLama = useId();
@@ -199,6 +141,11 @@ export const Client: React.FC = () => {
   const [idKunciLama, setIdKunciLama] = useState('');
   const [tempelRaw, setTempelRaw] = useState('');
   const [kunciTerpilih, setKunciTerpilih] = useState<KunciTerpilih | null>(null);
+  const ubahTempelRaw = (nilai: string) => {
+    const v = nilai.trim();
+    setTempelRaw(v);
+    setKunciTerpilih((prev) => (prev ? { ...prev, raw: v } : prev));
+  };
 
   const [copiedKey, tandaiCopiedKey] = useStatusSalin<string | null>(null);
   // B-1865: timer gulir wizard (50ms) — dibatalkan saat unmount agar
@@ -480,10 +427,7 @@ export const Client: React.FC = () => {
   // entitas Budget scope 'api_key' (pola halaman Kunci API lama,
   // B-558: hanya anggaran aktif & valid yang dipetakan).
   const budgetByKeyId = useMemo(() => {
-    const map = new Map<
-      string,
-      { spentUsd: number; limitUsd: number; periodLabel: string; thresholdPct: number }
-    >();
+    const map = new Map<string, NonNullable<APIKeyCardProps['budget']>>();
     for (const b of budgets) {
       if (b.scope !== 'api_key' || !b.scope_id || !b.enabled || map.has(b.scope_id)) continue;
       const limitUsd = parseFloat(b.max_spend_usd || b.limit_usd || '');
@@ -1349,662 +1293,77 @@ export const Client: React.FC = () => {
         </div>
       )}
 
-      {/* Lipatan wizard "Hubungkan Perangkat Baru" (B-1640): alur
-          B-1639 utuh — kunci khusus perangkat + peringatan + paket
-          setup — kini hanya tampil saat dibuka. */}
       {wizardTerbuka && (
-        <div id="wizard-klien" className="space-y-6 scroll-mt-20">
-          {/* Seksi kunci khusus perangkat + peringatan */}
-          <section className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5 space-y-4">
-            <h2 className="text-sm font-semibold text-text-primary flex items-center gap-2">
-              <KeyRound className="w-4 h-4 text-accent-text" aria-hidden="true" />
-              {t('client.kunciKhususPerangkat')}
-            </h2>
-
-            <div
-              role="alert"
-              className="text-xs text-amber-300 border border-amber-500/30 bg-amber-500/10 rounded-xl p-3 sm:p-5 flex items-start gap-2"
-            >
-              <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-              <span className="space-y-1">
-                <span className="block">
-                  {t('client.peringatanKunciTersalin')}
-                  <strong>{t('client.tersalinKeMesinLain')}</strong>
-                  {t('client.peringatanKunciTersalin2')}
-                </span>
-                <span className="block">
-                  {t('client.bilaKunciBocor')}
-                  {/* B-1673: target sentuh kelas permukaan data
-                      >= 28px (DS-10 A) — dulu tautan sebaris 16px.
-                      Konsolidasi Client: tujuannya kini daftar di
-                      halaman ini sendiri (menu Kunci API dilebur). */}
-                  <button
-                    type="button"
-                    className="underline font-semibold text-amber-200 hover:text-amber-100 inline-flex items-center min-h-[28px] px-1 -my-1 align-middle"
-                    onClick={() => {
-                      document
-                        .getElementById('daftar-klien')
-                        ?.scrollIntoView({ behavior: 'smooth' });
-                    }}
-                  >
-                    {t('client.daftarKlienDiBawah')}
-                  </button>
-                  .
-                </span>
-              </span>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                aria-pressed={modeKunci === 'baru'}
-                onClick={() => setModeKunci('baru')}
-                className={`text-xs px-3 min-h-[44px] sm:min-h-[36px] rounded-lg font-medium border transition-all ${
-                  modeKunci === 'baru'
-                    ? 'bg-accent text-white font-bold border-accent'
-                    : 'bg-bg-surface-2 text-text-muted border-border hover:text-white'
-                }`}
-              >
-                {t('client.buatKunciBaruDisarankan')}
-              </button>
-              <button
-                type="button"
-                aria-pressed={modeKunci === 'lama'}
-                onClick={() => setModeKunci('lama')}
-                className={`text-xs px-3 min-h-[44px] sm:min-h-[36px] rounded-lg font-medium border transition-all ${
-                  modeKunci === 'lama'
-                    ? 'bg-accent text-white font-bold border-accent'
-                    : 'bg-bg-surface-2 text-text-muted border-border hover:text-white'
-                }`}
-              >
-                {t('client.pakaiKunciSudahAda')}
-              </button>
-            </div>
-
-            {modeKunci === 'baru' ? (
-              <div className="space-y-3">
-                <div className="flex flex-col sm:flex-row gap-2 sm:items-end">
-                  <label className="flex-1 space-y-1">
-                    <span className="text-xs text-text-muted">{t('client.labelPerangkat')}</span>
-                    <input
-                      type="text"
-                      value={namaPerangkat}
-                      onChange={(e) => setNamaPerangkat(e.target.value)}
-                      placeholder={t('client.labelPerangkatPlaceholder')}
-                      autoComplete="off"
-                      className="w-full bg-bg-surface-2 border border-border rounded-md px-3 py-2 min-h-[44px] sm:min-h-[38px] text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
-                    />
-                  </label>
-                  <Button
-                    variant="primary"
-                    onClick={() => void handleBuatKunci()}
-                    disabled={membuatKunci || !namaPerangkat.trim()}
-                    className="gap-1.5"
-                  >
-                    <KeyRound className="w-3.5 h-3.5" />
-                    {membuatKunci ? t('client.membuat') : t('client.buatKunciPerangkat')}
-                  </Button>
-                </div>
-                <Checkbox
-                  checked={tambahModelsRead}
-                  onChange={(e) => setTambahModelsRead(e.target.checked)}
-                  label={
-                    <span className="text-xs text-text-secondary">
-                      {t('client.tambahCakupanModelsRead')}
-                      <code>models:read</code>
-                      {t('client.tambahCakupanModelsRead2')}
-                      <code>inference</code>
-                      {t('client.tambahCakupanModelsRead3')}
-                    </span>
-                  }
-                />
-                <p className="text-label text-text-muted">
-                  {t('client.kunciBaruKhususPerangkat')}
-                  <code>inference</code>
-                  {t('client.kunciBaruKhususPerangkat2')}
-                </p>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                <p className="text-label text-text-muted">
-                  {t('client.memakaiKunciLamaEksplisit')}
-                </p>
-                <div className="block space-y-1">
-                  <label htmlFor={idPilihKunciLama} className="block text-xs text-text-muted">
-                    {t('client.kunciDapatDipakaiKlien')}
-                  </label>
-                  {/* B-1649: Select kustom proyek menggantikan elemen
-                      select native (render bawaan browser dilarang).
-                      B-1654(a,c): label terasosiasi htmlFor + placeholder
-                      deskriptif agar judul bottom sheet ponsel bermakna. */}
-                  <Select
-                    id={idPilihKunciLama}
-                    value={idKunciLama}
-                    onChange={pilihKunciLama}
-                    placeholder={t('client.pilihKunciDapatDipakaiKlien')}
-                    aria-label={t('client.kunciDapatDipakaiKlien')}
-                    options={[
-                      { value: '', label: t('client.pilihKunciAktif') },
-                      ...kunciAktif.map((k) => ({
-                        value: k.id,
-                        label: `${k.name} (${k.masked_key})`,
-                        description: t('client.terakhirDipakai', {
-                          waktu: k.last_used_at ? formatTanggal(k.last_used_at) : t('client.belumPernah'),
-                        }),
-                      })),
-                    ]}
-                  />
-                </div>
-                {kunciTerpilih && modeKunci === 'lama' && (
-                  <label className="block space-y-1">
-                    <span className="text-xs text-text-muted">
-                      {t('client.nilaiMentahKunciLabel', { nama: kunciTerpilih.name })}
-                    </span>
-                    <input
-                      type="password"
-                      value={tempelRaw}
-                      autoComplete="off"
-                      onChange={(e) => {
-                        const v = e.target.value.trim();
-                        setTempelRaw(v);
-                        setKunciTerpilih((prev) => (prev ? { ...prev, raw: v } : prev));
-                      }}
-                      placeholder="sk_..."
-                      className="w-full bg-bg-surface-2 border border-border rounded-md px-3 py-2 min-h-[44px] sm:min-h-[38px] text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none font-mono"
-                    />
-                  </label>
-                )}
-                {/* Konsolidasi Client: tombol "Kelola & cabut kunci
-                    di Kunci API" dihapus — kelola & cabut kini ada di
-                    kartu daftar pada halaman ini sendiri. */}
-              </div>
-            )}
-
-            {kunciTerpilih && (
-              <p role="status" className="text-xs text-text-secondary">
-                {t('client.kunciTerpilihPaket')}
-                <strong>{kunciTerpilih.name}</strong>
-                {kunciTerpilih.raw
-                  ? t('client.nilaiMentahSiapDisalin')
-                  : t('client.nilaiMentahBelumDiisi', { penanda: t('cli.placeholderKunciApiRoutex') })}
-              </p>
-            )}
-          </section>
-
-          {/* Seksi paket penyiapan — hanya sesudah kunci dipilih/dibuat */}
-          {kunciTerpilih && (
-            <section className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-sm font-semibold text-text-primary flex items-center gap-2 min-w-0">
-                  <FileCode className="w-4 h-4 shrink-0 text-accent-text" aria-hidden="true" />
-                  {t('client.paketPenyiapanUntuk', { nama: kunciTerpilih.name })}
-                </h2>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setIsExportModalOpen(true)}
-                  className="text-xs gap-1 whitespace-nowrap shrink-0 text-text-muted hover:text-white"
-                >
-                  <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-                  {t('client.lihatSkripPenuh')}
-                </Button>
-              </div>
-
-              <div className="space-y-2">
-                <h3 className="text-xs font-semibold text-text-muted uppercase tracking-wider">
-                  {t('client.eksporCepatTerminalLaptop')}
-                </h3>
-                <p className="text-xs text-text-secondary">
-                  {t('client.jalankanPerintahTerminal')}
-                </p>
-                <div className="flex items-start gap-2 bg-bg-surface-2 border border-border p-2 rounded-lg">
-                  <pre className="text-label font-mono text-accent-text flex-1 overflow-x-auto whitespace-pre leading-relaxed select-all m-0">
-                    {perintahSatuBaris}
-                  </pre>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="h-7 px-2 text-xs gap-1 text-text-muted hover:text-white"
-                    onClick={() => void handleCopy(perintahSatuBaris, 'laptop-snippet')}
-                  >
-                    {copiedKey === 'laptop-snippet' ? (
-                      <Check className="w-3.5 h-3.5 text-accent-text" />
-                    ) : (
-                      <Copy className="w-3.5 h-3.5" />
-                    )}
-                    {copiedKey === 'laptop-snippet' ? t('client.tersalin') : t('client.salin')}
-                  </Button>
-                </div>
-                {/* P1 Codex (temuan peninjau PR #55, 6 Des 2026):
-                    Codex TIDAK membaca variabel OPENAI_API_BASE —
-                    endpoint-nya diatur lewat config.toml (openai_base_url
-                    atau [model_providers.<id>] base_url + env_key).
-                    Tanpa konfigurasi itu, kunci yang diekspor di atas
-                    terkirim ke endpoint bawaan OpenAI. Peringatan ini
-                    tampil di samping perintahnya, bukan di dokumentasi
-                    terpisah, supaya tidak terlewat saat menyalin.
-                    Ronde 2: mendefinisikan [model_providers.routex]
-                    saja TIDAK mengaktifkannya — kunci akar
-                    model_provider = "routex" wajib disetel, beserta
-                    wire_api = "responses" (satu-satunya wire API yang
-                    didukung Codex; tools.go:126-129, manager.go:3360).
-                    Istilah "provider" diganti "penyedia" mengikuti
-                    kosakata proyek. */}
-                <p className="text-label leading-relaxed text-amber-300/90">
-                  {t('client.peringatanCodex')}
-                  <code className="font-mono">OPENAI_API_BASE</code>
-                  {t('client.peringatanCodex2')}
-                  <code className="font-mono">~/.codex/config.toml</code>
-                  {t('client.peringatanCodex3')}
-                  <code className="font-mono">model_provider = &quot;routex&quot;</code>
-                  {t('client.peringatanCodex4')}
-                  <code className="font-mono">[model_providers.routex]</code>
-                  {t('client.peringatanCodex5')}
-                  <code className="font-mono">base_url</code>
-                  {t('client.peringatanCodex6')}
-                  {publicBaseURL}/v1
-                  {t('client.peringatanCodex7')}
-                  <code className="font-mono">env_key = &quot;OPENAI_API_KEY&quot;</code>
-                  {t('client.peringatanCodex8')}
-                  <code className="font-mono">wire_api = &quot;responses&quot;</code>
-                  {t('client.peringatanCodex9')}
-                </p>
-              </div>
-
-              <div className="space-y-2">
-                <h3 className="text-xs font-semibold text-text-muted uppercase tracking-wider">
-                  {t('client.cuplikanPerPerkakas')}
-                </h3>
-                {toolsLoading && <p className="text-xs text-text-muted">{t('client.memuatKatalogPerkakas')}</p>}
-                {!toolsLoading && tools.length === 0 && (
-                  <p className="text-xs text-text-muted">
-                    {t('client.katalogPerkakasTidakTermuat')}
-                  </p>
-                )}
-                <div className="divide-y divide-border/60">
-                  {tools.map((tool) => {
-                    const snippet = getToolCompleteSnippet(
-                      tool,
-                      {
-                        mode: 'model_only',
-                        target: models[0]?.model_id || tool.active_target || '',
-                        apiKey: rawDipakai,
-                      },
-                      models,
-                      rawDipakai,
-                      publicBaseURL,
-                    );
-                    return (
-                      <div key={tool.id} className="py-3 space-y-1.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <h4 className="text-xs font-semibold text-text-primary">{tool.name}</h4>
-                          {snippet && (
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="h-7 px-2 text-xs gap-1 text-text-muted hover:text-white"
-                              onClick={() => void handleCopy(snippet, `snippet-${tool.id}`)}
-                            >
-                              {copiedKey === `snippet-${tool.id}` ? (
-                                <Check className="w-3.5 h-3.5 text-accent-text" />
-                              ) : (
-                                <Copy className="w-3.5 h-3.5" />
-                              )}
-                              {copiedKey === `snippet-${tool.id}` ? t('client.tersalin') : t('client.salinCuplikan')}
-                            </Button>
-                          )}
-                        </div>
-                        {snippet ? (
-                          <>
-                            <code className="block text-label font-mono text-accent-text whitespace-nowrap overflow-x-auto select-all">
-                              {snippet.split('\n')[0]}
-                            </code>
-                            {/* Ronde 2 PR #55 temuan #2: perkakas tanpa
-                                permukaan env (env_vars kosong) tetapi
-                                dengan var kunci sendiri — codex,
-                                grok-build — hanya mengekspor kuncinya;
-                                endpoint-nya hidup di berkas konfigurasi
-                                perkakas. Tanpa catatan ini, pengguna
-                                menyalin satu baris kunci dan mengira
-                                perkakas sudah terarah ke gateway,
-                                padahal kunci itu terkirim ke endpoint
-                                bawaan perkakas. */}
-                            {Object.keys(tool.env_vars || {}).length === 0 && tool.env_var_api_key && (
-                              <p className="text-label leading-relaxed text-amber-300/90">
-                                {t('client.perkakasBerkasKonfigurasi')}
-                                {publicBaseURL}/v1
-                                {t('client.perkakasBerkasKonfigurasi2')}
-                              </p>
-                            )}
-                          </>
-                        ) : (
-                          <p className="text-label text-text-muted">
-                            {t('client.perkakasTanpaVariabelLingkungan')}
-                            {publicBaseURL}/v1
-                            {t('client.perkakasTanpaVariabelLingkungan2')}
-                          </p>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            </section>
-          )}
-        </div>
+        <SeksiHubungkanPerangkat
+          modeKunci={modeKunci}
+          setModeKunci={setModeKunci}
+          namaPerangkat={namaPerangkat}
+          setNamaPerangkat={setNamaPerangkat}
+          membuatKunci={membuatKunci}
+          handleBuatKunci={handleBuatKunci}
+          tambahModelsRead={tambahModelsRead}
+          setTambahModelsRead={setTambahModelsRead}
+          idPilihKunciLama={idPilihKunciLama}
+          idKunciLama={idKunciLama}
+          pilihKunciLama={pilihKunciLama}
+          kunciAktif={kunciAktif}
+          kunciTerpilih={kunciTerpilih}
+          tempelRaw={tempelRaw}
+          ubahTempelRaw={ubahTempelRaw}
+          setIsExportModalOpen={setIsExportModalOpen}
+          perintahSatuBaris={perintahSatuBaris}
+          handleCopy={handleCopy}
+          copiedKey={copiedKey}
+          publicBaseURL={publicBaseURL}
+          toolsLoading={toolsLoading}
+          tools={tools}
+          models={models}
+          rawDipakai={rawDipakai}
+        />
       )}
 
-      {/* Daftar kunci — Konsolidasi Client (6 Des 2026): SATU daftar
-          datar APIKeyCard (pengelompokan pemilik dihapus, Opsi A),
-          menyerap infrastruktur daftar halaman Kunci API lama:
-          pencarian, muat bertahap 25, hitungan + pengumum live,
-          penanda terpotong, spanduk gagal anggaran, EmptyState, dan
-          Skeleton. Panel samar membungkus satu seksi hasil
-          keseluruhan (aturan panel daftar baris Arpay). */}
-      <section id="daftar-klien" aria-label={t('client.daftarKlienAria')} className="space-y-4 scroll-mt-20">
-        <h2 className="text-sm font-semibold text-text-primary flex items-center gap-2">
-          <Laptop className="w-4 h-4 text-accent-text" aria-hidden="true" />
-          {t('client.klienTerdaftar')}
-        </h2>
+      <DaftarKunciKlien
+        keys={keys}
+        searchQuery={searchQuery}
+        setSearchQuery={setSearchQuery}
+        setJumlahTampil={setJumlahTampil}
+        loadError={loadError}
+        kunciTampil={kunciTampil}
+        filteredKeys={filteredKeys}
+        keysTerpotong={keysTerpotong}
+        modelsTerpotong={modelsTerpotong}
+        budgetsTerpotong={budgetsTerpotong}
+        budgetsGagal={budgetsGagal}
+        loading={loading}
+        setIsCreateOpen={setIsCreateOpen}
+        handleOpenAllowed={handleOpenAllowed}
+        handlePutar={handlePutar}
+        handleSakelar={handleSakelar}
+        handleCabut={handleCabut}
+        bukaUbah={bukaUbah}
+        bukaPaketSetup={bukaPaketSetup}
+        budgetByKeyId={budgetByKeyId}
+        pemakaian={pemakaian}
+        pemakaianTermuat={pemakaianTermuat}
+        togglingKeyId={togglingKeyId}
+        rotatingKeyId={rotatingKeyId}
+        deletingKeyId={deletingKeyId}
+      />
 
-        {keys.length > 0 && (
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-bg-surface-1/40 p-3 sm:p-5 rounded-card border border-border/60">
-            <div className="relative w-full sm:w-80">
-              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" aria-hidden="true" />
-              <input
-                type="text"
-                aria-label={t('client.cariKunciApiAria')}
-                placeholder={t('client.cariKunciApiPlaceholder')}
-                value={searchQuery}
-                onChange={(e) => {
-                  setSearchQuery(e.target.value);
-                  setJumlahTampil(25);
-                }}
-                className="input-ringkas min-h-[44px] sm:min-h-[34px] w-full bg-bg-surface-2 border border-border rounded-nav pl-9 pr-3 py-2 text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
-              />
-            </div>
-            <div className="text-xs text-text-muted">
-              {/* B-555: saat muat gagal hitungan tidak boleh tetap
-                  definitif dari data basi — penanda netral '—'. */}
-              {t('client.menampilkan')}
-              <span className="text-text-primary font-medium">{loadError ? '—' : kunciTampil.length}</span>
-              {t('client.dari')}
-              <span className="text-text-primary font-medium">{loadError ? '—' : keys.length}</span>
-              {tJamak('client.kunciSuffixSatu', 'client.kunciSuffix', loadError ? 0 : keys.length)}
-            </div>
-          </div>
-        )}
-
-        {/* Penanda daftar terpotong (FE-38): kunci adalah daftar
-            yang dirender; model adalah sumber pilihan drawer
-            cakupan; anggaran adalah sumber meter pada kartu. */}
-        {keysTerpotong && <PeringatanDaftarTerpotong sumber={t('client.sumberKunciApi')} className="mb-4" />}
-        {modelsTerpotong && <PeringatanDaftarTerpotong sumber={t('client.sumberTerpotongModel')} className="mb-4" />}
-        {budgetsTerpotong && <PeringatanDaftarTerpotong sumber={t('client.sumberTerpotongAnggaran')} className="mb-4" />}
-
-        {/* B-558/B-572: penanda gagal-muat anggaran yang persisten —
-            meter pada kartu tidak menampilkan angka terakhir, bukan
-            keadaan terukur saat ini. */}
-        {budgetsGagal && (
-          <div
-            role="alert"
-            className="mb-4 p-4 rounded-lg text-xs flex items-start gap-2.5 border bg-amber-500/10 text-amber-300 border-amber-500/30"
-          >
-            <AlertCircle className="w-4 h-4 shrink-0 text-amber-400 mt-0.5" aria-hidden="true" />
-            <div className="flex-1">
-              {t('client.anggaranGagalDimuat')}
-            </div>
-          </div>
-        )}
-
-        {/* B-1002: pengumum live sopan jumlah hasil (pola B-970). */}
-        <span role="status" aria-live="polite" className="sr-only">
-          {loading
-            ? t('client.memuatDaftarKunciApi')
-            : loadError
-              ? t('client.daftarKunciApiGagalDimuat')
-              : tJamak('client.kunciApiDitampilkanSatu', 'client.kunciApiDitampilkanLain', kunciTampil.length)}
-        </span>
-
-        {loadError ? null : loading && keys.length === 0 ? (
-          <div className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">
-            <div className="divide-y divide-border/60 animate-pulse" role="status" aria-label={t('client.memuatDaftarKunciApiAria')}>
-              {[...Array(3)].map((_, i) => (
-                <div key={i} className="py-4 space-y-3">
-                  <div className="flex items-center gap-3">
-                    <Skeleton className="w-5 h-5 shrink-0" />
-                    <div className="space-y-2 flex-1">
-                      <Skeleton className="h-4 w-28" />
-                      <Skeleton className="h-3 w-36" />
-                    </div>
-                    <Skeleton className="h-5 w-14 shrink-0" />
-                  </div>
-                  <Skeleton className="h-3 w-2/3" />
-                  <div className="flex justify-between">
-                    <Skeleton className="h-8 w-24" />
-                    <Skeleton className="h-8 w-20" />
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        ) : keys.length === 0 && !loadError ? (
-          <EmptyState
-            icon={<KeyRound className="w-6 h-6" aria-hidden="true" />}
-            title={t('client.belumAdaKunciApiKlien')}
-            description={t('client.belumAdaKunciApiDeskripsi')}
-            action={
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={() => setIsCreateOpen(true)}
-                icon={<Plus className="w-4 h-4" aria-hidden="true" />}
-                className="min-h-[44px] px-5 font-semibold mx-auto"
-              >
-                {t('client.buatKunciApiPertama')}
-              </Button>
-            }
-          />
-        ) : filteredKeys.length === 0 ? (
-          <Card bodyClassName="p-3 sm:p-5 text-center text-xs text-text-muted">
-            {t('client.tidakAdaKunciCocok', { kueri: searchQuery })}
-          </Card>
-        ) : (
-          <>
-            <div className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">
-              <div className="divide-y divide-border/60">
-                {kunciTampil.map((k) => (
-                  <APIKeyCard
-                    key={k.id}
-                    apiKey={k}
-                    onOpenAllowed={handleOpenAllowed}
-                    onRotate={(id) => {
-                      const target = keys.find((x) => x.id === id);
-                      if (target) void handlePutar(target);
-                    }}
-                    onToggleEnabled={handleSakelar}
-                    onDelete={handleCabut}
-                    onUbah={bukaUbah}
-                    onPaketPenyiapan={bukaPaketSetup}
-                    budget={budgetByKeyId.get(k.id)}
-                    budgetGagal={budgetsGagal}
-                    pemakaian={pemakaian.get(k.id) ?? null}
-                    pemakaianTermuat={pemakaianTermuat}
-                    isToggling={togglingKeyId === k.id}
-                    isRotating={rotatingKeyId === k.id}
-                    isDeleting={deletingKeyId === k.id}
-                  />
-                ))}
-              </div>
-            </div>
-            {/* R-08: tombol muat bertahap (25 per muat). */}
-            {kunciTampil.length < filteredKeys.length && (
-              <div className="pt-4 flex justify-center">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => setJumlahTampil((n) => n + 25)}
-                >
-                  {t('client.muatLebihBanyak')}
-                </Button>
-              </div>
-            )}
-          </>
-        )}
-      </section>
-
-      {/* Modal ubah klien (B-1640): PUT tri-state hanya field berubah.
-          Cakupan TIDAK di sini — diatur lewat APIKeyScopeDrawer. */}
-      <Modal
-        isOpen={kunciUbah !== null && formUbah !== null}
-        onClose={() => void mintaTutupUbah(tutupUbah)}
-        title={kunciUbah ? t('client.ubahKlienJudul', { nama: kunciUbah.name }) : t('client.ubahKlien')}
-        maxWidth="lg"
-        footer={
-          // Rata kanan (B-1644): aksi utama paling kanan, sekunder di
-          // kirinya — konvensi dialog Material/Apple; dibungkus di
-          // halaman ini agar komponen Modal bersama tidak berubah.
-          <div className="flex w-full flex-wrap items-center justify-end gap-3">
-            <Button variant="ghost" onClick={() => void mintaTutupUbah(tutupUbah)} disabled={menyimpanUbah}>
-              {t('umum.batal')}
-            </Button>
-            <Button
-              variant="primary"
-              onClick={() => void handleSimpanUbah()}
-              disabled={menyimpanUbah}
-            >
-              {menyimpanUbah ? t('client.menyimpan') : t('client.simpanPerubahan')}
-            </Button>
-          </div>
-        }
-      >
-        {kunciUbah && formUbah && (
-          <div className="space-y-4">
-            <label className="block space-y-1">
-              <span className="text-xs text-text-muted">{t('client.namaKlien')}</span>
-              <input
-                type="text"
-                value={formUbah.nama}
-                onChange={(e) => ubahField('nama', e.target.value)}
-                autoComplete="off"
-                className="w-full bg-bg-surface-2 border border-border rounded-md px-3 py-2 min-h-[44px] sm:min-h-[38px] text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
-              />
-            </label>
-
-            <p className="text-xs text-text-secondary">
-              {t('client.cakupanAksesTetap')}
-              <strong>
-                {(kunciUbah.scopes || []).map((s) => (s === 'inference' ? t('client.inferensi') : s)).join(', ') || '—'}
-              </strong>
-              {t('client.cakupanTidakDapatDiubah')}
-              <strong>{t('client.cakupanYangDiizinkan')}</strong>
-              {t('client.cakupanTidakDapatDiubah2')}
-            </p>
-
-            {/* Konsolidasi Client (6 Des 2026): fieldset Cakupan
-                Model + Cakupan Penyedia DIHAPUS dari modal ini —
-                APIKeyScopeDrawer adalah pemilih cakupan kanonik
-                tunggal; duplikasi logika scope tidak dipertahankan
-                dua kali. */}
-
-            <fieldset className="space-y-2">
-              <legend className="text-xs font-semibold text-text-muted uppercase tracking-wider">
-                {t('client.batasLajuKuota')}
-              </legend>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                {(
-                  [
-                    ['rps', t('client.batasRps')],
-                    ['rpm', t('client.batasRpm')],
-                    ['tpm', t('client.batasTpm')],
-                    ['reqHarian', t('client.permintaanPerHari')],
-                    ['reqBulanan', t('client.permintaanPerBulan')],
-                    ['tokenHarian', t('client.tokenPerHari')],
-                    ['tokenBulanan', t('client.tokenPerBulan')],
-                  ] as [keyof FormUbah, string][]
-                ).map(([field, label]) => (
-                  <label key={field} className="block space-y-1">
-                    <span className="text-xs text-text-muted">{label}</span>
-                    {/* B-1846: tujuh batas ubah memakai type="text" +
-                        inputMode="numeric" (pola B-1843/PR #75) —
-                        InputBilangan tidak cocok karena kosong adalah
-                        nilai sah ("hapus batas"). Dulu input angka
-                        native: peramban membersihkan ketikan
-                        "e"/"1.5"/"12e3" menjadi '' sehingga validasi
-                        submit melihat kolom kosong, bukan ketikan
-                        operator. */}
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      value={formUbah[field]}
-                      onChange={(e) => ubahField(field, e.target.value)}
-                      placeholder={t('client.tanpaBatas')}
-                      className="w-full bg-bg-surface-2 border border-border rounded-md px-3 py-2 min-h-[44px] sm:min-h-[38px] text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
-                    />
-                  </label>
-                ))}
-              </div>
-              <p className="text-label text-text-muted">
-                {t('client.kosongkanIsianHapusBatas')}
-              </p>
-            </fieldset>
-
-            <label className="block space-y-1">
-              <span className="text-xs text-text-muted">
-                {t('client.daftarIpDiizinkan')}
-              </span>
-              <textarea
-                value={formUbah.ip}
-                onChange={(e) => ubahField('ip', e.target.value)}
-                rows={3}
-                autoComplete="off"
-                className="w-full bg-bg-surface-2 border border-border rounded-md px-3 py-2 min-h-[44px] text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none font-mono"
-              />
-            </label>
-
-            {/* B-1649: dua input aplikasi (tanggal + jam) menggantikan
-                pemilih datetime native bawaan browser. B-1654(c):
-                dikelompokkan fieldset + legend seperti seksi Scope dan
-                Batas Laju; petunjuk terhubung aria-describedby. */}
-            <fieldset className="space-y-2 min-w-0">
-              <legend className="text-xs font-semibold text-text-muted uppercase tracking-wider">
-                {t('client.kedaluwarsa')}
-              </legend>
-              {/* B-1792 (ronde 2 PR #61): fieldset tanpa min-w-0
-                  memaksa lebar min-content — input Jam meluber 17px
-                  di ponsel. Grid minmax(0,1fr) menjaga kedua input
-                  di dalam lebar bersih dialog. */}
-              <div className="grid grid-cols-[minmax(0,1fr)_6rem] gap-2">
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  autoComplete="off"
-                  aria-label={t('client.tanggalKedaluwarsaAria')}
-                  aria-describedby={idPetunjukKedaluwarsa}
-                  placeholder={t('client.formatTanggalPlaceholder')}
-                  value={tglKedaluwarsa ?? ''}
-                  onChange={(e) => setTglKedaluwarsa(e.target.value)}
-                  className="flex-1 min-w-0 bg-bg-surface-2 border border-border rounded-md px-3 py-2 min-h-[44px] sm:min-h-[38px] text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none font-mono"
-                />
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  autoComplete="off"
-                  aria-label={t('client.jamKedaluwarsaAria')}
-                  aria-describedby={idPetunjukKedaluwarsa}
-                  placeholder={t('client.formatJamPlaceholder')}
-                  value={jamKedaluwarsa ?? ''}
-                  onChange={(e) => setJamKedaluwarsa(e.target.value)}
-                  className="w-24 bg-bg-surface-2 border border-border rounded-md px-3 py-2 min-h-[44px] sm:min-h-[38px] text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none font-mono"
-                />
-              </div>
-              <p id={idPetunjukKedaluwarsa} className="text-label text-text-muted">
-                {t('client.petunjukKedaluwarsa')}
-              </p>
-            </fieldset>
-          </div>
-        )}
-      </Modal>
+      <ModalUbahKlien
+        kunciUbah={kunciUbah}
+        formUbah={formUbah}
+        menyimpanUbah={menyimpanUbah}
+        mintaTutupUbah={mintaTutupUbah}
+        tutupUbah={tutupUbah}
+        handleSimpanUbah={handleSimpanUbah}
+        ubahField={ubahField}
+        tglKedaluwarsa={tglKedaluwarsa}
+        jamKedaluwarsa={jamKedaluwarsa}
+        setTglKedaluwarsa={setTglKedaluwarsa}
+        setJamKedaluwarsa={setJamKedaluwarsa}
+        idPetunjukKedaluwarsa={idPetunjukKedaluwarsa}
+      />
 
       {/* Konsolidasi Client: drawer pembuatan kunci kanonik +
           modal kunci mentah + drawer cakupan (dari halaman Kunci
