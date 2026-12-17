@@ -229,6 +229,7 @@ describe('Webhooks — preset tujuan', () => {
     expect(payload.kind).toBe('telegram');
     expect(payload.bot_token).toBe(TOKEN_BOT);
     expect(payload.config).toEqual({ chat_id: '@kanalpublik' });
+    expect(payload).not.toHaveProperty('events');
     expect(mockCreate).not.toHaveBeenCalled();
   });
 
@@ -393,6 +394,29 @@ describe('Webhooks — preset tujuan', () => {
       chat_id: '-100999888777',
       message_thread_id: 42,
       disable_notification: true,
+    });
+  });
+
+  it('uji draf mode ubah telegram: field API-only lestari, events tidak ikut terkirim', async () => {
+    const whThread: Webhook = {
+      ...WH_TELEGRAM,
+      id: 'wh-tg2',
+      config: { chat_id: '-1001234567890', message_thread_id: 42, disable_notification: true },
+    };
+    mockList.mockResolvedValue({ items: [whThread] });
+    renderHalaman();
+    expect(await screen.findByText('Peringatan Telegram')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Ubah/ }));
+    expect(await screen.findByText('Ubah Webhook')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/Token Bot/), { target: { value: TOKEN_BOT } });
+    fireEvent.change(screen.getByLabelText(/Chat ID/), { target: { value: '-100999888777' } });
+    fireEvent.click(screen.getByRole('button', { name: /Uji Kirim/ }));
+
+    await waitFor(() => expect(mockTestDraft).toHaveBeenCalledTimes(1));
+    expect(mockTestDraft).toHaveBeenCalledWith({
+      kind: 'telegram',
+      bot_token: TOKEN_BOT,
+      config: { chat_id: '-100999888777', message_thread_id: 42, disable_notification: true },
     });
   });
 
