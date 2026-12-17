@@ -1974,6 +1974,7 @@ export const kamusId = {
   'cli.komentarKunciSkrip': '# Kunci API Route-X untuk autentikasi CLI',
   'cli.koneksiGagal': 'Koneksi gagal',
   'cli.konektivitasCli': 'Konektivitas CLI',
+  'cli.konflikPindaiUlang': 'Konflik pindai ulang: host kini memakai {nilai}, tetapi draf Anda dipertahankan. Terapkan akan mengirim draf, bukan nilai host.',
   'cli.konfigurasiBelumTerverifikasi': 'Konfigurasi tersimpan, tetapi belum terverifikasi: {pesan}. Periksa keadaan tool sebelum mengandalkannya.',
   'cli.konfigurasiCliDisimpan': 'Konfigurasi CLI Disimpan.',
   'cli.konfigurasiTersimpanTerverifikasi': 'Konfigurasi berhasil disimpan dan terverifikasi dari pindaian ulang.',

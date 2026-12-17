@@ -41,6 +41,9 @@ export interface CLIToolCardProps {
   userApiKey: string;
   publicBaseURL: string;
   isApplying: boolean;
+  // CL01 (B-1930): pasangan host terbaru yang bertabrakan dengan
+  // draf operator pada pindai ulang; draf dipertahankan.
+  konflikPindai?: { mode: ToolConfig['mode']; target: string };
   // Pesan apply disimpan pemanggil sebagai kunci+nilai agar ikut
   // saklar bahasa (pola PR-I2/I4).
   successMsg: { kunci: KunciBahasa; nilai?: Record<string, string> } | undefined;
@@ -66,6 +69,7 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
   userApiKey,
   publicBaseURL,
   isApplying,
+  konflikPindai,
   successMsg,
   warningMsg,
   diag,
@@ -232,6 +236,20 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
             {isConfigOpen ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
           </button>
         </div>
+        )}
+
+        {/* CL01: konflik pindai ulang dekat ringkasan — bedakan
+            nilai host terbaru dari draf yang akan dikirim Terapkan,
+            tanpa mengganti pilihan operator diam-diam. */}
+        {!tidakDidukung && konflikPindai && (
+          <p
+            role="status"
+            className="text-xs text-amber-300 border border-amber-500/30 bg-amber-500/10 rounded-inner p-2.5 leading-relaxed"
+          >
+            {t('cli.konflikPindaiUlang', {
+              nilai: `${modeLabels[konflikPindai.mode]} (${konflikPindai.target})`,
+            })}
+          </p>
         )}
 
         {/* Collapsible Accordion: Konfigurasi Target & Mode */}
