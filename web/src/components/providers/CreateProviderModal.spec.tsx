@@ -673,3 +673,116 @@ describe('CreateProviderModal — sapuan B-1917/B-1918/B-1919', () => {
     expect(screen.getByLabelText(/Tarik model upstream otomatis/)).toBeChecked();
   });
 });
+
+// B-1920: targetProviderOverride (Tambah Kunci dari kartu penyedia)
+// hanya sah untuk preset awal. Berpindah preset harus mencocokkan
+// ulang penyedia terdaftar preset baru — override lama tidak boleh
+// mengalahkan pencocokan itu dan menyimpan kunci ke penyedia salah.
+describe('CreateProviderModal — override target hanya untuk preset awal (B-1920)', () => {
+  const provOpenAI = {
+    id: 'prov-openai',
+    name: 'openai-main',
+    display_name: 'OpenAI',
+    kind: 'openai',
+    base_url: 'https://api.openai.com/v1',
+    enabled: true,
+    created_at: '2026-01-01T00:00:00Z',
+    updated_at: '2026-01-01T00:00:00Z',
+  } as unknown as Provider;
+  const provGemini = {
+    id: 'prov-gemini',
+    name: 'google-gemini',
+    display_name: 'Google Gemini',
+    kind: 'google',
+    base_url: 'https://generativelanguage.googleapis.com',
+    enabled: true,
+    created_at: '2026-01-01T00:00:00Z',
+    updated_at: '2026-01-01T00:00:00Z',
+  } as unknown as Provider;
+  const provOpenAICadangan = {
+    ...provOpenAI,
+    id: 'prov-openai-2',
+    name: 'openai-cadangan',
+    display_name: 'OpenAI Cadangan',
+  } as unknown as Provider;
+
+  function apiUji() {
+    return {
+      providers: { syncModels: vi.fn(async () => ({ count: 1 })) },
+      credentials: { create: vi.fn(async () => ({})) },
+    };
+  }
+
+  it('berpindah OpenAI → Gemini: credentials.create hanya ID Gemini', async () => {
+    const api = apiUji();
+    renderModal({
+      selectedPreset: KNOWN_PROVIDERS[0],
+      providers: [provOpenAI, provGemini],
+      targetProviderOverride: provOpenAI,
+      api: api as unknown as typeof ApiClient,
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Pilih preset Google Gemini' }));
+    expect(
+      await screen.findByRole('button', { name: 'Pilih preset Google Gemini', pressed: true }),
+    ).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/Kunci Rahasia API/), {
+      target: { value: 'sk-kunci-gemini-b1920' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Tambahkan ke Pool/ }));
+    await waitFor(() => expect(api.credentials.create).toHaveBeenCalledTimes(1));
+    expect(api.credentials.create).toHaveBeenCalledWith(
+      'prov-gemini',
+      expect.objectContaining({ api_key: 'sk-kunci-gemini-b1920' }),
+    );
+    expect(api.credentials.create).not.toHaveBeenCalledWith(
+      'prov-openai',
+      expect.anything(),
+    );
+  });
+
+  it('tidak berpindah preset: credentials.create tetap ID override', async () => {
+    const api = apiUji();
+    renderModal({
+      selectedPreset: KNOWN_PROVIDERS[0],
+      providers: [provOpenAI, provOpenAICadangan, provGemini],
+      targetProviderOverride: provOpenAICadangan,
+      api: api as unknown as typeof ApiClient,
+    });
+    fireEvent.change(screen.getByLabelText(/Kunci Rahasia API/), {
+      target: { value: 'sk-kunci-openai-b1920' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Tambahkan ke Pool/ }));
+    await waitFor(() => expect(api.credentials.create).toHaveBeenCalledTimes(1));
+    expect(api.credentials.create).toHaveBeenCalledWith(
+      'prov-openai-2',
+      expect.objectContaining({ api_key: 'sk-kunci-openai-b1920' }),
+    );
+  });
+
+  it('kembali ke preset awal: override berlaku lagi', async () => {
+    const api = apiUji();
+    renderModal({
+      selectedPreset: KNOWN_PROVIDERS[0],
+      providers: [provOpenAI, provOpenAICadangan, provGemini],
+      targetProviderOverride: provOpenAICadangan,
+      api: api as unknown as typeof ApiClient,
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Pilih preset Google Gemini' }));
+    expect(
+      await screen.findByRole('button', { name: 'Pilih preset Google Gemini', pressed: true }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Pilih preset OpenAI' }));
+    expect(
+      await screen.findByRole('button', { name: 'Pilih preset OpenAI', pressed: true }),
+    ).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/Kunci Rahasia API/), {
+      target: { value: 'sk-kunci-openai-b1920' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Tambahkan ke Pool/ }));
+    await waitFor(() => expect(api.credentials.create).toHaveBeenCalledTimes(1));
+    expect(api.credentials.create).toHaveBeenCalledWith(
+      'prov-openai-2',
+      expect.objectContaining({ api_key: 'sk-kunci-openai-b1920' }),
+    );
+  });
+});

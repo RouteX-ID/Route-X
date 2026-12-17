@@ -123,7 +123,12 @@ export function useSubmitProviderBaru({
   const setupPreset = (preset: KnownProviderPreset | null) => {
     setCurrentPreset(preset);
     if (preset) {
-      const matched = targetProviderOverride || matchExistingProvider(preset, providers);
+      // B-1920: override target (Tambah Kunci dari kartu penyedia)
+      // hanya sah untuk preset awal. Berpindah preset wajib
+      // mencocokkan ulang penyedia terdaftar preset baru — override
+      // lama yang tetap menang menyimpan kunci ke penyedia salah.
+      const overrideSah = preset.id === initialPreset?.id ? targetProviderOverride : null;
+      const matched = overrideSah ?? matchExistingProvider(preset, providers);
       if (matched) {
         setTargetExistingProvider(matched);
         setModalMode('add_to_pool');
