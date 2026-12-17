@@ -190,7 +190,8 @@ describe('T-03: emoji/glif bukan lagi ikonografi di permukaan batch ini', () => 
 // --------------------------------------------------------------------- T-04
 describe('T-04: dialog di luar 8 sensus mengikuti pola S-02', () => {
   it('Putar Kunci: label "Ya, Putar Kunci" + isi menyebut nama kunci dari state', () => {
-    const src = sumber('pages/Client.tsx');
+    // B-1904 R7 Client tahap 4: aksi putar pindah ke hook kelola.
+    const src = sumber('pages/Client.tsx') + sumber('lib/useKelolaKunciKlien.ts');
     expect(src).toContain("confirmText: t('client.yaPutarKunci')"); expect(kamusId['client.yaPutarKunci']).toBe('Ya, Putar Kunci');
     expect(src).not.toContain("confirmText: 'Putar Kunci'");
     expect(src).toContain('keys.find(');

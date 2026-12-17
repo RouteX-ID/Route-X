@@ -23,6 +23,11 @@ const ANAK_WIZARD = readFileSync(
   resolve(process.cwd(), 'src/components/client/SeksiHubungkanPerangkat.tsx'),
   'utf-8',
 );
+// B-1904 R7 Client tahap 4: muat data + aksi + cakupan pindah ke hook.
+const HOOK = readFileSync(
+  resolve(process.cwd(), 'src/lib/useKelolaKunciKlien.ts'),
+  'utf-8',
+);
 
 describe('Client — sapuan backlog 7 Des 2026', () => {
   it('B-1793: #wizard-klien memakai scroll-mt-20; #daftar-klien mempertahankannya', () => {
@@ -48,14 +53,14 @@ describe('Client — sapuan backlog 7 Des 2026', () => {
     // Bentuk pendek ditulis terbelah agar spec ini sendiri tidak
     // mengandungnya saat disapu.
     const pendek = '<KUNCI_API_' + 'ROUTEX>';
-    expect(SUMBER + ANAK_WIZARD).not.toContain(pendek);
+    expect(SUMBER + HOOK + ANAK_WIZARD).not.toContain(pendek);
     // Blacksmith ronde 1 PR #170 temuan 1: literal Indonesia tidak
     // lagi tertanam di sumber — ekspor cepat, cuplikan per perkakas,
     // dan instruksi nilai mentah semuanya membaca penanda bahasa
     // aktif yang sama, jadi instruksi Inggris menyebut penanda
     // Inggris yang benar-benar ada di cuplikan.
-    expect(SUMBER + ANAK_WIZARD).not.toContain(kamusId['cli.placeholderKunciApiRoutex']);
-    expect(SUMBER).toContain("rawDipakai || t('cli.placeholderKunciApiRoutex')");
+    expect(SUMBER + HOOK + ANAK_WIZARD).not.toContain(kamusId['cli.placeholderKunciApiRoutex']);
+    expect(HOOK).toContain("rawDipakai || t('cli.placeholderKunciApiRoutex')");
     expect(ANAK_WIZARD).toContain(
       "t('client.nilaiMentahBelumDiisi', { penanda: t('cli.placeholderKunciApiRoutex') })",
     );
@@ -76,7 +81,7 @@ describe('Client — sapuan backlog 7 Des 2026', () => {
   });
 
   it('Neon R1 #63 (3): tombol Lihat Skrip Penuh tanpa kelas mati h-7', () => {
-    expect(SUMBER + ANAK_WIZARD).not.toContain('text-xs h-7 gap-1 whitespace-nowrap shrink-0');
+    expect(SUMBER + HOOK + ANAK_WIZARD).not.toContain('text-xs h-7 gap-1 whitespace-nowrap shrink-0');
   });
 
   it('Neon R1 #63 (6): banner sumberGagal selaras p-3 sm:p-5', () => {
@@ -86,8 +91,8 @@ describe('Client — sapuan backlog 7 Des 2026', () => {
   });
 
   it("FE-24 (PR-F3): pemeta periodLabel mengenal 'total' → 'Total', bukan jatuh ke 'Bulanan'", () => {
-    expect(SUMBER).toContain("b.period === 'total'");
-    expect(SUMBER).toContain("? t('client.periodeTotal')");
+    expect(HOOK).toContain("b.period === 'total'");
+    expect(HOOK).toContain("? t('client.periodeTotal')");
     expect(kamusId['client.periodeTotal']).toBe('Total');
     expect(kamusId['client.periodeBulanan']).toBe('Bulanan');
   });

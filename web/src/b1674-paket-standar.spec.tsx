@@ -235,7 +235,9 @@ describe('B-1674: lantai target sentuh kontrol utama & padat', () => {
   });
 
   it('Client: aksi kartu + mode wizard berlantai 44px di ponsel; input label perangkat 44px', () => {
-    const s = baca('pages/Client.tsx');
+    // B-1904 R7 Client tahap 4: penjaga membaca halaman + hook kelola
+    // (negatif kelas lama menjangkau keduanya, hitungan sama).
+    const s = baca('pages/Client.tsx') + baca('lib/useKelolaKunciKlien.ts');
     const wizard = baca('components/client/SeksiHubungkanPerangkat.tsx');
     // Konsolidasi Client: aksi kartu pindah ke APIKeyCard — enam
     // tombol aksinya (Cakupan, Paket Penyiapan, Ubah,

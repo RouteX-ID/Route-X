@@ -48,7 +48,8 @@ describe('Sapuan B-1865+B-1866', () => {
   });
 
   it('B-1865: kedua timer gulir wizard memakai scrollTimerRef yang dibatalkan saat unmount', () => {
-    const s = baca('src/pages/Client.tsx');
+    // B-1904 R7 Client tahap 4: timer gulir wizard pindah ke hook kelola.
+    const s = baca('src/lib/useKelolaKunciKlien.ts');
     expect(s).toContain('const scrollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);');
     const pakai = (s.match(/scrollTimerRef\.current = setTimeout\(\(\) => \{\s*\n\s*document\.getElementById\('wizard-klien'\)\?\.scrollIntoView/g) || []).length;
     expect(pakai).toBe(2);

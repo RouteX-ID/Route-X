@@ -23,7 +23,8 @@ import { bacaSumber as baca } from './test/mock-bersama';
 
 describe('B-1210: "Scope Hak Akses Kunci API" di toast simpan cakupan', () => {
   it('toast memakai "Cakupan Hak Akses Kunci API"', () => {
-    const src = baca('pages/Client.tsx');
+    // B-1904 R7 Client tahap 4: simpan cakupan pindah ke hook kelola.
+    const src = baca('pages/Client.tsx') + baca('lib/useKelolaKunciKlien.ts');
     expect(src).not.toContain('Scope Hak Akses Kunci API');
     expect(src).toContain("toast.success(t('client.cakupanDiperbaruiPesan'), t('client.cakupanDiperbaruiJudul'));"); expect(kamusId['client.cakupanDiperbaruiPesan']).toBe('Cakupan Hak Akses Kunci API berhasil diperbarui.'); expect(kamusId['client.cakupanDiperbaruiJudul']).toBe('Cakupan Kunci Diperbarui');
   });

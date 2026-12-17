@@ -185,7 +185,8 @@ describe('B-1670: sapuan kosakata — string baru tampil, string lama hilang', (
   });
 
   it('Client: badge inference tampil sebagai Inferensi (data scopes tidak diubah)', () => {
-    const src = baca('pages/Client.tsx');
+    // B-1904 R7 Client tahap 4: pembuatan kunci wizard pindah ke hook.
+    const src = baca('pages/Client.tsx') + baca('lib/useKelolaKunciKlien.ts');
     // B-1904 R7 Client tahap 1: badge cakupan modal ubah pindah ke
     // ModalUbahKlien — penjaga diarahkan ke anak.
     const anak = baca('components/client/ModalUbahKlien.tsx');

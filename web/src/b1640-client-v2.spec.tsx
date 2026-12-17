@@ -175,7 +175,8 @@ vi.mock('./context/ToastContext', async () => {
 
 describe('B-1640: panel penjelasan lama hilang (sumber)', () => {
   it('Client.tsx: tidak ada panel "Untuk Perangkat di Luar Server"', () => {
-    const src = baca('pages/Client.tsx');
+    // B-1904 R7 Client tahap 4: muat data pindah ke hook kelola.
+    const src = baca('pages/Client.tsx') + baca('lib/useKelolaKunciKlien.ts');
     expect(src + baca('components/client/SeksiHubungkanPerangkat.tsx')).not.toContain('Untuk Perangkat di Luar Server');
     expect(src + baca('components/client/SeksiHubungkanPerangkat.tsx')).not.toContain('Mode Klien Remote');
     // Wizard menjadi lipatan dengan tombol pengendali.

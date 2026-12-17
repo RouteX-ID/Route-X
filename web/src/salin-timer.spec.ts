@@ -77,7 +77,8 @@ describe('cleanup unmount timer salin (B-927)', () => {
       'components/egress/CloudProvisionDrawer.tsx',
       'pages/Login.tsx',
       'pages/CLIIntegrations.tsx',
-      'pages/Client.tsx',
+      // B-1904 R7 Client tahap 4: situs salin Client pindah ke hook kelola.
+      'lib/useKelolaKunciKlien.ts',
     ]) {
       const src = baca(rel);
       expect(src, rel).toMatch(/\buseStatusSalin(?:<[^>]+>)?\s*\(/);
