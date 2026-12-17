@@ -19,9 +19,11 @@ package health
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
@@ -115,20 +117,58 @@ type Handler struct {
 	cacheSampai time.Time
 }
 
-// New membuat handler. checkers hanya dipakai oleh Ready, tidak oleh Live.
-//
-// Parameter version dan commit dipertahankan demi kompatibilitas pemanggil,
-// tetapi TIDAK lagi disajikan di respons (audit3 V-LN-06) — versi berjalan
-// tersedia untuk operator lewat log startup dan endpoint admin.
-func New(version, commit string, logger *slog.Logger, checkers ...Checker) *Handler {
+// ErrNamaPemeriksaTidakSah menandai galat konfigurasi perakitan
+// pemeriksa kesiapan: nama kosong atau duplikat (audit OP04).
+// Hasil /readyz ditulis ke map berkunci nama, jadi nama duplikat
+// membuat rincian ditimpa entri yang terakhir selesai sementara
+// status total dihitung terpisah — respons bisa "down" dengan
+// rincian tampak "ok". Itu ditolak saat perakitan, sebelum
+// menerima trafik, bukan ditambal di respons.
+var ErrNamaPemeriksaTidakSah = errors.New("nama pemeriksa kesiapan tidak sah")
+
+// NewDenganValidasi membuat handler dan mengembalikan galat
+// konfigurasi bila ada pemeriksa bernama kosong (termasuk hanya
+// spasi) atau nama yang dipakai lebih dari satu pemeriksa.
+// Jalur produksi (buildRouter) memakai varian ini supaya galat
+// perakitan menghentikan start dengan pesan yang jelas.
+func NewDenganValidasi(version, commit string, logger *slog.Logger, checkers ...Checker) (*Handler, error) {
 	_, _ = version, commit
+	terlihat := make(map[string]struct{}, len(checkers))
+	for _, c := range checkers {
+		nama := c.Name()
+		if strings.TrimSpace(nama) == "" {
+			return nil, fmt.Errorf("%w: nama kosong", ErrNamaPemeriksaTidakSah)
+		}
+		if _, ada := terlihat[nama]; ada {
+			return nil, fmt.Errorf("%w: nama %q dipakai lebih dari satu pemeriksa", ErrNamaPemeriksaTidakSah, nama)
+		}
+		terlihat[nama] = struct{}{}
+	}
 	if logger == nil {
 		logger = slog.Default()
 	}
 	return &Handler{
 		checkers: checkers,
 		logger:   logger,
+	}, nil
+}
+
+// New membuat handler. checkers hanya dipakai oleh Ready, tidak oleh Live.
+//
+// Parameter version dan commit dipertahankan demi kompatibilitas pemanggil,
+// tetapi TIDAK lagi disajikan di respons (audit3 V-LN-06) — versi berjalan
+// tersedia untuk operator lewat log startup dan endpoint admin.
+//
+// Nama pemeriksa kosong/duplikat adalah galat konfigurasi
+// perakitan (OP04) dan membuat New panic dengan
+// ErrNamaPemeriksaTidakSah; pemanggil yang bisa mengembalikan
+// galat memakai NewDenganValidasi.
+func New(version, commit string, logger *slog.Logger, checkers ...Checker) *Handler {
+	h, err := NewDenganValidasi(version, commit, logger, checkers...)
+	if err != nil {
+		panic(err)
 	}
+	return h
 }
 
 // liveResponse adalah bentuk respons /healthz. Sengaja hanya status:

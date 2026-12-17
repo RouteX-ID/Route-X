@@ -266,7 +266,13 @@ func buildRouter(
 	)
 
 	// --- Probe kesehatan ---
-	h := health.New(version, commit, logger, checkers...)
+	// Nama pemeriksa kosong/duplikat ditolak di sini sebagai galat
+	// konfigurasi perakitan (audit OP04), sebelum router menerima
+	// trafik — bukan dibiarkan menimpa rincian /readyz.
+	h, err := health.NewDenganValidasi(version, commit, logger, checkers...)
+	if err != nil {
+		return nil, fmt.Errorf("merakit pemeriksa kesiapan: %w", err)
+	}
 	for path, handler := range map[string]http.HandlerFunc{"/healthz": h.Live, "/readyz": h.Ready} {
 		r.Get(path, handler)
 		// HEAD ikut didaftarkan: banyak load balancer memakai HEAD untuk probe, dan

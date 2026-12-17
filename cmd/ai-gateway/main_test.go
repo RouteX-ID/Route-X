@@ -94,6 +94,21 @@ func TestReadyzReflectsDependencyFailure(t *testing.T) {
 	}
 }
 
+// Audit OP04: nama pemeriksa duplikat adalah galat konfigurasi
+// perakitan — buildRouter menolak sebelum menerima trafik,
+// bukan membiarkan rincian /readyz ditimpa entri terakhir.
+func TestBuildRouterMenolakNamaPemeriksaDuplikatOP04(t *testing.T) {
+	_, err := buildRouter(testConfig(config.EnvDevelopment), testLogger(),
+		observability.NewMetrics(), nil, nil, nil,
+		okChecker("postgres"), okChecker("postgres"))
+	if err == nil {
+		t.Fatal("buildRouter menerima nama pemeriksa duplikat (OP04)")
+	}
+	if !errors.Is(err, health.ErrNamaPemeriksaTidakSah) {
+		t.Fatalf("galat = %v, mau membungkus health.ErrNamaPemeriksaTidakSah", err)
+	}
+}
+
 func TestMetricsEndpointServed(t *testing.T) {
 	r := newTestRouter(t, testConfig(config.EnvDevelopment))
 

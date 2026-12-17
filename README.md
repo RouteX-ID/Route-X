@@ -13,7 +13,7 @@
 <a href="https://go.dev"><img src="https://img.shields.io/badge/Go-1.27.5+-00ADD8?style=for-the-badge&logo=go" alt="Go 1.27.5+"></a>
 <a href="https://react.dev"><img src="https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react" alt="React 19"></a>
 <a href="https://postgresql.org"><img src="https://img.shields.io/badge/PostgreSQL-16-336791?style=for-the-badge&logo=postgresql" alt="PostgreSQL 16"></a>
-<a href="https://redis.io"><img src="https://img.shields.io/badge/Redis-7-DC382D?style=for-the-badge&logo=redis" alt="Redis 7"></a>
+<a href="https://redis.io"><img src="https://img.shields.io/badge/Redis-7%2B-DC382D?style=for-the-badge&logo=redis" alt="Redis 7 or newer"></a>
 <a href="https://github.com/RouteX-ID/Route-X/actions/workflows/ci.yml"><img src="https://github.com/RouteX-ID/Route-X/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
 <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow?style=for-the-badge" alt="License: MIT"></a>
 </p>
@@ -66,7 +66,7 @@ Calling heterogeneous AI provider APIs directly means dialect fragmentation (Ope
 </tr>
 </table>
 
-The application tier is a **single static Go binary** (dashboard embedded via `//go:embed` — no Node.js runtime or separate static host). **PostgreSQL 16** and **Redis 7** are required as separate state services.
+The application tier is a **single static Go binary** (dashboard embedded via `//go:embed` — no Node.js runtime or separate static host). **PostgreSQL 16** and **Redis 7 or newer** are required as separate state services (Redis 7 is the supported minimum; Docker Compose and CI pin Redis 8.2, while native packages follow your distribution).
 
 ---
 
@@ -228,7 +228,7 @@ curl http://localhost:8080/v1/messages \
 
 ### Option A: Automated native installer (recommended for Linux servers)
 
-Installs Route-X, PostgreSQL, Redis, and Caddy (reverse proxy with automatic TLS) under systemd. PostgreSQL and Redis are installed from your distribution's own package repositories, so their exact versions follow the distro (Ubuntu 24.04, for example, provides PostgreSQL 16 and Redis 7 — the versions Route-X is developed and tested against). The installer downloads the official release binary for your architecture (`amd64`/`arm64`, selected via `uname -m`) and verifies its published `.sha256` checksum before installing; compiling from source is only a fallback. An existing Caddyfile is backed up before anything is overwritten.
+Installs Route-X, PostgreSQL, Redis, and Caddy (reverse proxy with automatic TLS) under systemd. PostgreSQL and Redis are installed from your distribution's own package repositories, so their exact versions follow the distro (Ubuntu 24.04, for example, provides PostgreSQL 16 and Redis 7 — Redis 7 is the supported minimum and the native package is not pinned by the installer, whereas Docker Compose and CI pin Redis 8.2). The installer downloads the official release binary for your architecture (`amd64`/`arm64`, selected via `uname -m`) and verifies its published `.sha256` checksum before installing; compiling from source is only a fallback. An existing Caddyfile is backed up before anything is overwritten, and a manually maintained Caddyfile keeps its own sites — only the marked Route-X block inside it is replaced. A custom gateway port is honored end to end: set `PORT` when invoking the installer (or keep an existing `PORT` in `/etc/routex/routex.env`) and the Caddy upstream, the local health probe, and `routex.env` all use that one validated value. If the HTTPS edge cannot be verified at the end (Caddy restart failed and/or the HTTPS probe failed), the installer still prints its full summary plus a machine-readable `ROUTEX_EDGE_STATUS=...` line, but exits with code `3` instead of `0`; pass `ROUTEX_ALLOW_EDGE_UNVERIFIED=1` only when certificate issuance is deliberately deferred.
 
 ```bash
 curl -fsSL https://github.com/RouteX-ID/Route-X/raw/main/install-native.sh | sudo bash
@@ -247,7 +247,7 @@ This builds the new binary in isolation, applies migrations before the swap, swa
 
 ### Option B: Docker stack
 
-Deploys the complete containerized stack (gateway, PostgreSQL, Redis, Caddy):
+Deploys the complete containerized stack (gateway, PostgreSQL, Redis 8.2 as pinned in `docker-compose.yml` — the same Redis version CI pins, above the Redis 7 minimum — and Caddy):
 
 ```bash
 git clone https://github.com/RouteX-ID/Route-X.git
@@ -266,11 +266,11 @@ tar -xzvf routex-v1.8.0-linux-amd64.tar.gz
 ./ai-gateway
 ```
 
-You need PostgreSQL 16 and Redis 7 reachable, plus the required environment variables below.
+You need PostgreSQL 16 and Redis 7 or newer reachable (Docker Compose and CI pin Redis 8.2), plus the required environment variables below.
 
 ### Option D: Build from source
 
-Requirements: **Go 1.27.5+**, **Node.js 24+**, **PostgreSQL 16**, **Redis 7**.
+Requirements: **Go 1.27.5+**, **Node.js 24+**, **PostgreSQL 16**, **Redis 7 or newer** (Docker Compose and CI pin Redis 8.2).
 
 ```bash
 git clone https://github.com/RouteX-ID/Route-X.git
@@ -351,7 +351,7 @@ flowchart LR
 
     subgraph State["State services"]
         DB[("PostgreSQL 16")]
-        RD[("Redis 7<br/>rate limit · breaker state · response cache")]
+        RD[("Redis 7+<br/>rate limit · breaker state · response cache")]
     end
 
     subgraph Upstreams["Upstream providers"]
@@ -486,7 +486,7 @@ Stated precisely: the allocation-free micro-benchmarks (rule matching, tie-break
 
 ## Development & Testing
 
-Prerequisites: **Go 1.27.5**, **Node.js 24**, **PostgreSQL 16**, **Redis 7**.
+Prerequisites: **Go 1.27.5**, **Node.js 24**, **PostgreSQL 16**, **Redis 7 or newer** (Docker Compose and CI pin Redis 8.2; a native package follows your distribution).
 
 ```bash
 make build        # web bundle + gateway binary + operations CLI into ./bin

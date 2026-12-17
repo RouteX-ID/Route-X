@@ -10,7 +10,7 @@ Thanks for your interest in improving Route-X. The project is maintained by a sm
 
 ## Development setup
 
-Prerequisites: **Go 1.27.5**, **Node.js 24**, **PostgreSQL 16**, **Redis 7**.
+Prerequisites: **Go 1.27.5**, **Node.js 24**, **PostgreSQL 16**, **Redis 7 or newer**. Redis 7 is the supported minimum (a native package follows your distribution, e.g. Ubuntu 24.04 provides Redis 7); Docker Compose and CI pin Redis 8.2, so reproduce CI-only issues against Redis 8.2.
 
 ```bash
 git clone https://github.com/RouteX-ID/Route-X.git
