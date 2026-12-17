@@ -75,7 +75,11 @@ describe('Q-01 — label formulir drawer seragam gaya KPI', () => {
       'block text-xs font-medium text-text-secondary',
       'text-text-secondary text-xs font-medium mb-2',
     ]],
-    ['pages/Webhooks.tsx', [
+    // B-1904 R7 tahap 3: label detail pengiriman pindah dari
+    // pages/Webhooks.tsx ke DrawerPengiriman; halaman sudah tidak
+    // memuat label formulir sama sekali (form ada di baris
+    // DrawerFormWebhook tahap 2 di bawah).
+    ['components/webhooks/DrawerPengiriman.tsx', [
       'block text-xs font-medium text-text-secondary',
       '"text-xs font-medium text-text-secondary"',
     ]],

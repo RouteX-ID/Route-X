@@ -72,6 +72,8 @@ describe('penjaga P-01: permukaan bermigrasi tidak lagi memakai locale bawaan', 
     ['components/observability/SystemHealthSection.tsx', ['toLocaleTimeString()']],
     ['pages/Providers.tsx', ['toLocaleTimeString()']],
     ['pages/Webhooks.tsx', ['toLocaleString()']],
+    // B-1904 R7 tahap 3: meta pengiriman pindah ke DrawerPengiriman.
+    ['components/webhooks/DrawerPengiriman.tsx', ['toLocaleString()']],
   ];
 
   for (const [rel, polaTerlarang] of sasaran) {

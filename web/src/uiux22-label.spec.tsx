@@ -76,7 +76,7 @@ describe('B-1103: nama bawaan kredensial "Primary API Key" menjadi "Kunci API Ut
     // B-1904 R7 CredentialsTab tahap 1: placeholder pindah ke
     // FormTambahKredensial — penjaga membaca induk + anak, hitungan
     // gabungan tetap 3 rujukan namaBawaanKunciUtama + 1 placeholder.
-    const kred = baca('components/providers/CredentialsTab.tsx') + baca('components/providers/FormTambahKredensial.tsx');
+    const kred = baca('components/providers/CredentialsTab.tsx') + baca('components/providers/FormTambahKredensial.tsx') + baca('components/providers/KartuSesiOAuth.tsx');
     // 3 bawaan (:116 useState awal, :307 resetInlineForm, :502
     // cadangan handleCreateKey) + 1 placeholder (:702) = 4 situs —
     // keempatnya TIDAK disentuh. DIPERBARUI B-1236 (Putaran #27):

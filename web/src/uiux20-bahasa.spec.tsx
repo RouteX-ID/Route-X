@@ -164,8 +164,9 @@ describe('B-1081: sisa kata Inggris satu-kata', () => {
   });
 
   it('Webhooks: judul "Respons / Error" menjadi "Respons / Galat"', () => {
-    const src = baca('pages/Webhooks.tsx');
-    expect(src).not.toContain('Respons / Error');
+    // B-1904 R7 tahap 3: modal detail pindah ke DrawerPengiriman.
+    const src = baca('components/webhooks/DrawerPengiriman.tsx');
+    expect(src + baca('pages/Webhooks.tsx')).not.toContain('Respons / Error');
     expect(src).toContain("{t('webhook.responsGalat')}</h3>"); expect(kamusId['webhook.responsGalat']).toBe('Respons / Galat');
   });
 });

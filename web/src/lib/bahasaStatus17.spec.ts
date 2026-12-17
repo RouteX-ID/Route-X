@@ -184,15 +184,15 @@ describe('sensus permukaan B-988..B-996', () => {
   });
 
   it("B-994: bidang Respons/Error webhook memakai 'Berhasil', bukan 'Success'", () => {
-    // B-1904 R7 tahap 1: helper pindah ke lib/webhookForm.ts —
-    // penjaga membaca halaman + helper, assertion sama.
-    const src = bacaSrc('pages/Webhooks.tsx') + bacaSrc('lib/webhookForm.ts');
+    // B-1904 R7 tahap 1+3: helper di lib/webhookForm.ts, modal detail di DrawerPengiriman.
+    const src = bacaSrc('pages/Webhooks.tsx') + bacaSrc('lib/webhookForm.ts') + bacaSrc('components/webhooks/DrawerPengiriman.tsx');
     // FE-31 (PR-F7): fallback datar `error_message || 'Berhasil'`
     // diganti helper teksIsiDetailPengiriman — 'Berhasil' kini hanya
     // untuk status delivered, status lain mengikuti statusnya.
     // Maksud B-994 dipertahankan penuh: teks sukses bidang ini
     // 'Berhasil', tidak pernah 'Success'.
     expect(src).toContain('teksIsiDetailPengiriman');
+    expect(bacaSrc('components/webhooks/DrawerPengiriman.tsx')).toContain('teksIsiDetailPengiriman(deliveryDetails, t)');
     expect(src).toContain("case 'delivered':");
     // PR-I5: teks sukses kini kunci kamus; nilai id identik.
     expect(src).toContain("return t('webhook.pengirimanBerhasil');");
@@ -205,7 +205,8 @@ describe('sensus permukaan B-988..B-996', () => {
     const modal = bacaSrc('components/providers/CreateProviderModal.tsx');
     expect(modal).toContain("region: ep.region || t('penyedia.regionBawaan')");
     expect(modal).not.toContain("Region: ${ep.region || 'Default'}");
-    const kred = bacaSrc('components/providers/CredentialsTab.tsx') + bacaSrc('components/providers/FormTambahKredensial.tsx');
+    // B-1904 R7 tahap 1+2: 1 situs egress per berkas (induk + 2 anak) — hitungan gabungan tetap 3.
+    const kred = bacaSrc('components/providers/CredentialsTab.tsx') + bacaSrc('components/providers/FormTambahKredensial.tsx') + bacaSrc('components/providers/KartuSesiOAuth.tsx');
     expect(kred.match(/region: ep\.region \|\| t\('penyedia\.regionBawaan'\)/g)?.length).toBe(3);
     expect(kred).not.toContain("Region: ${ep.region || 'Default'}");
   });

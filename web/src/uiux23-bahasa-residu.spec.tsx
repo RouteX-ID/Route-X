@@ -346,7 +346,7 @@ describe('B-1165: kosakata formulir (6 situs)', () => {
 
   it('CredentialsTab: "Input API Key Manual" → "Masukkan Kunci API Manual"', () => {
     const src = baca('components/providers/FormTambahKredensial.tsx');
-    expect(src + baca('components/providers/CredentialsTab.tsx')).not.toContain('Input API Key Manual');
+    expect(src + baca('components/providers/CredentialsTab.tsx') + baca('components/providers/KartuSesiOAuth.tsx')).not.toContain('Input API Key Manual');
     expect(src).toContain("t('penyedia.masukkanKunciManual')");
   });
 
