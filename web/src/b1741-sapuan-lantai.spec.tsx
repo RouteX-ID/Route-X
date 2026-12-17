@@ -58,7 +58,11 @@ describe('Sapuan lantai sentuh & ikon (sumber)', () => {
   });
 
   it('B-1767 (lantai): disclosure Pengaturan Lanjutan modal Penyedia 44/38px', () => {
-    const s = baca('components/providers/CreateProviderModal.tsx');
+    // B-1904 R7 tahap 3: field registrasi + egress + pengaturan
+    // lanjutan pindah ke FieldRegistrasiProvider.tsx — penjaga
+    // membaca induk + anak, assertion sama (negatif + hitungan
+    // gabungan tetap menjangkau keduanya).
+    const s = baca('components/providers/CreateProviderModal.tsx') + baca('components/providers/FieldRegistrasiProvider.tsx');
     expect(s).toContain('py-1 cursor-pointer min-h-[44px] sm:min-h-[38px]');
   });
 
@@ -101,7 +105,11 @@ describe('Sapuan lantai sentuh & ikon (sumber)', () => {
       'min-h-[44px] sm:min-h-[38px]"',
     );
     // CreateProviderModal: ikon disclosure tidak menyusut.
-    expect(baca('components/providers/CreateProviderModal.tsx')).toContain(
+    // B-1904 R7 tahap 3: field registrasi + egress + pengaturan
+    // lanjutan pindah ke FieldRegistrasiProvider.tsx — penjaga
+    // membaca induk + anak, assertion sama (negatif + hitungan
+    // gabungan tetap menjangkau keduanya).
+    expect(baca('components/providers/CreateProviderModal.tsx') + baca('components/providers/FieldRegistrasiProvider.tsx')).toContain(
       'ChevronUp className="w-3.5 h-3.5 shrink-0 text-accent-text"',
     );
     // InfoBanner: tombol Detail tidak melar setinggi isi detail.

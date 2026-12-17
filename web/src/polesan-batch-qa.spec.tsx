@@ -54,6 +54,15 @@ describe('Q-01 — label formulir drawer seragam gaya KPI', () => {
       'block font-bold text-text-primary text-xs',
       'block font-semibold text-text-primary',
     ]],
+    // B-1904 R7 tahap 3: label field registrasi/egress/lanjutan
+    // pindah ke FieldRegistrasiProvider.tsx — penjaga negatif
+    // yang sama menjangkau anak, dan situs induk di loop bawah
+    // membaca induk + anak (token KPI kini hidup di anak).
+    ['components/providers/FieldRegistrasiProvider.tsx', [
+      'block text-xs font-medium text-text-secondary mb-1.5',
+      'block font-bold text-text-primary text-xs',
+      'block font-semibold text-text-primary',
+    ]],
     ['components/providers/AddModelModal.tsx', [
       'block text-xs font-medium text-text-secondary mb-1.5',
     ]],
@@ -114,7 +123,7 @@ describe('Q-01 — label formulir drawer seragam gaya KPI', () => {
 
   for (const [berkas, gayaLama] of berkasDanGayaLama) {
     it(`${berkas}: gaya label lama hilang, token KPI hadir`, () => {
-      const isi = baca(berkas);
+      const isi = baca(berkas) + (berkas === 'components/providers/CreateProviderModal.tsx' ? baca('components/providers/FieldRegistrasiProvider.tsx') : '');
       for (const lama of gayaLama) {
         expect(isi, `${berkas} masih memuat gaya lama: ${lama}`).not.toContain(lama);
       }

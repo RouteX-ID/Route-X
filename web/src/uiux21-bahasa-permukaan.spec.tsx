@@ -49,7 +49,11 @@ describe('B-1091: deskripsi empty-state Providers — "custom" menjadi "kustom"'
 
 describe('B-1092: opsi egress "Direct" telanjang menjadi "Langsung"', () => {
   it('placeholder + label "Ikuti Provider / Direct (Bawaan)" menjadi "Ikuti Penyedia / Langsung (Bawaan)" di kedua berkas', () => {
-    const modal = baca('components/providers/CreateProviderModal.tsx');
+    // B-1904 R7 tahap 3: field registrasi + egress + pengaturan
+    // lanjutan pindah ke FieldRegistrasiProvider.tsx — penjaga
+    // membaca induk + anak, assertion sama (negatif + hitungan
+    // gabungan tetap menjangkau keduanya).
+    const modal = baca('components/providers/CreateProviderModal.tsx') + baca('components/providers/FieldRegistrasiProvider.tsx');
     expect(modal).not.toContain('Ikuti Provider / Direct (Bawaan)');
     // Modal: 1 placeholder + 1 label opsi.
     expect(modal.split("t('penyedia.ikutiPenyediaLangsung')").length - 1).toBe(2);
@@ -69,7 +73,11 @@ describe('B-1092: opsi egress "Direct" telanjang menjadi "Langsung"', () => {
   });
 
   it('batas: deskripsi opsi modal yang sudah Indonesia TIDAK berubah', () => {
-    const modal = baca('components/providers/CreateProviderModal.tsx');
+    // B-1904 R7 tahap 3: field registrasi + egress + pengaturan
+    // lanjutan pindah ke FieldRegistrasiProvider.tsx — penjaga
+    // membaca induk + anak, assertion sama (negatif + hitungan
+    // gabungan tetap menjangkau keduanya).
+    const modal = baca('components/providers/CreateProviderModal.tsx') + baca('components/providers/FieldRegistrasiProvider.tsx');
     expect(modal).toContain("t('penyedia.ikutiPenyediaDeskripsiModal')");
   });
 });

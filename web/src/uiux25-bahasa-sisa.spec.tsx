@@ -34,7 +34,7 @@ import { bacaSumber as baca } from './test/mock-bersama';
 // PricingDrawer DIHAPUS, bukan diganti label terjemahan. Tidak ada
 // pemetaan kind→label kanonis yang bisa dipakai ulang di web/src:
 // label 'OpenAI' / 'Kompatibel OpenAI' / 'Mesin Kustom' hanya hidup
-// sebagai opsi inline di CreateProviderModal.tsx:793-797, dan
+// sebagai opsi inline di FieldRegistrasiProvider.tsx (Select jenis), dan
 // mengekstrak pemetaan bersama akan menyentuh berkas di luar cakupan
 // MR ini; menduplikasi pemetaan itu secara lokal di PricingDrawer
 // justru menciptakan dua sumber kebenaran yang bisa menyimpang diam-diam.

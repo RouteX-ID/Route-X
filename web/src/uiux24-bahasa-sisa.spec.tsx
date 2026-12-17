@@ -68,7 +68,11 @@ describe('B-1199: "utilitas native pg_dump" di prosa cadangan', () => {
 
 describe('B-1200: label Select "Kind"', () => {
   it('label pemilih jenis provider memakai "Jenis"', () => {
-    const src = baca('components/providers/CreateProviderModal.tsx');
+    // B-1904 R7 tahap 3: field registrasi + egress + pengaturan
+    // lanjutan pindah ke FieldRegistrasiProvider.tsx — penjaga
+    // membaca induk + anak, assertion sama (negatif + hitungan
+    // gabungan tetap menjangkau keduanya).
+    const src = baca('components/providers/CreateProviderModal.tsx') + baca('components/providers/FieldRegistrasiProvider.tsx');
     expect(src).not.toContain('label="Kind"');
     expect(src).toContain("label={t('penyedia.jenisLabel')}");
   });
