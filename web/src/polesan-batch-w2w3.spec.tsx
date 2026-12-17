@@ -74,7 +74,8 @@ const SITUS: Array<[string, string, string, [keyof typeof kamusId, string]?]> = 
   ['pages/AuditLogs.tsx', 'Aksi persis, mis. provider.create', "t('audit.contohAksi')", ['audit.contohAksi', 'provider.create']],
   ['pages/AuditLogs.tsx', 'Jenis sumber daya, mis. provider', "t('audit.contohSumberDaya')", ['audit.contohSumberDaya', 'provider']],
   ['pages/AuditLogs.tsx', 'ID pengguna aktor (UUID)', "t('audit.placeholderUuid')", ['audit.placeholderUuid', 'UUID pengguna']],
-  ['pages/Webhooks.tsx', 'X-RouteX-Signature', "t('webhook.placeholderRahasia')", ['webhook.placeholderRahasia', 'whsec_GANTI_RAHASIA_ANDA']],
+  // B-1904 R7 tahap 2: field rahasia drawer form pindah berkas.
+  ['components/webhooks/DrawerFormWebhook.tsx', 'X-RouteX-Signature', "t('webhook.placeholderRahasia')", ['webhook.placeholderRahasia', 'whsec_GANTI_RAHASIA_ANDA']],
 ];
 
 describe('W-02 — placeholder dipersingkat di 10 situs (11 string)', () => {

@@ -232,15 +232,23 @@ describe('R-05 — elipsis satu karakter "…" di semua teks dinamis', () => {
     ['lib/bahasa/kamus-id.ts', ['Memuat data telemetri...'], ['Memuat data telemetri…']],
     ['lib/bahasa/kamus-id.ts', ['Muat Lebih Banyak...'], ['Muat Lebih Banyak…']],
     ['pages/AuditLogs.tsx', [], ["t('audit.muatLebihBanyak')"], [['audit.muatLebihBanyak', 'Muat Lebih Banyak…']]],
+    // B-1904 R7 tahap 2: tombol simpan drawer form pindah ke
+    // DrawerFormWebhook.tsx; entri dipecah per berkas, daftar lama
+    // penuh di keduanya, assertion sama.
     [
       'pages/Webhooks.tsx',
       ['Menyimpan...', 'Memuat riwayat pengiriman...', 'Memuat detail...'],
-      ["t('webhook.menyimpan')", "t('webhook.memuatRiwayat')", "t('webhook.muatLebihBanyak')"],
+      ["t('webhook.memuatRiwayat')", "t('webhook.muatLebihBanyak')"],
       [
-        ['webhook.menyimpan', 'Menyimpan…'],
         ['webhook.memuatRiwayat', 'Memuat riwayat pengiriman…'],
         ['webhook.muatLebihBanyak', 'Muat Lebih Banyak…'],
       ],
+    ],
+    [
+      'components/webhooks/DrawerFormWebhook.tsx',
+      ['Menyimpan...', 'Memuat riwayat pengiriman...', 'Memuat detail...'],
+      ["t('webhook.menyimpan')"],
+      [['webhook.menyimpan', 'Menyimpan…']],
     ],
     ['lib/bahasa/kamus-id.ts', ['Cari cepat...'], ['Cari cepat…']],
     [
