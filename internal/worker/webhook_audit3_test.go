@@ -9,17 +9,26 @@ import (
 	"github.com/NexGen-X/Route-X/internal/webhooks"
 )
 
-// klaimPalsu adalah WebhookClaimer tiruan: batch tetap, tanpa database.
+// klaimPalsu adalah WebhookClaimer tiruan tanpa database yang meniru
+// ClaimDue asli: menghormati limit dan baris terklaim keluar dari antrean
+// (sejak WH03/B-1926 worker mengklaim per gelombang seukuran slot).
 type klaimPalsu struct {
 	batch []*webhooks.Delivery
 
-	mu        sync.Mutex
-	renewIDs  []int64
-	renewCall int
+	mu         sync.Mutex
+	renewIDs   []int64
+	renewSemua [][]int64
+	renewCall  int
+	sudahKlaim int
 }
 
-func (k *klaimPalsu) ClaimDue(_ context.Context, _ string, _ int) ([]*webhooks.Delivery, error) {
-	return k.batch, nil
+func (k *klaimPalsu) ClaimDue(_ context.Context, _ string, limit int) ([]*webhooks.Delivery, error) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	n := min(limit, len(k.batch)-k.sudahKlaim)
+	out := append([]*webhooks.Delivery(nil), k.batch[k.sudahKlaim:k.sudahKlaim+n]...)
+	k.sudahKlaim += n
+	return out, nil
 }
 
 func (k *klaimPalsu) RecoverStuck(_ context.Context, _ time.Duration) (int64, error) {
@@ -34,6 +43,7 @@ func (k *klaimPalsu) RenewLeases(_ context.Context, deliveries []*webhooks.Deliv
 	for _, d := range deliveries {
 		k.renewIDs = append(k.renewIDs, d.ID)
 	}
+	k.renewSemua = append(k.renewSemua, append([]int64(nil), k.renewIDs...))
 	return nil
 }
 
@@ -110,13 +120,18 @@ func TestWebhookWorkerDispatchParalel(t *testing.T) {
 }
 
 // TestWebhookWorkerMenjagaSewaBatch membuktikan V-WH-12 tertutup: selama
-// batch berjalan, sewa (locked_at) batch diperbarui berkala oleh worker
-// pemiliknya sehingga item ekor tidak dianggap tersangkut instance lain.
+// gelombang berjalan, sewa (locked_at) item yang sedang dikirim diperbarui
+// berkala oleh worker pemiliknya sehingga tidak dianggap tersangkut
+// instance lain. Sejak WH03/B-1926 klaim per gelombang seukuran slot,
+// jadi item ekor belum terklaim dan tidak punya sewa yang perlu dijaga;
+// yang dibuktikan di sini setiap item terklaim sewanya diperbarui selama
+// giliran kirimnya, dengan identitas klaim utuh (WH02/B-1925: RenewLeases
+// menerima delivery, bukan ID+workerID).
 func TestWebhookWorkerMenjagaSewaBatch(t *testing.T) {
 	klaim := &klaimPalsu{batch: batchUji(3)}
 	kirim := &kirimPalsu{tidur: 150 * time.Millisecond}
 	w := pekerjaUji(klaim, kirim)
-	w.concurrency = 1 // paksa antre di memori: kondisi ekor batch
+	w.concurrency = 1 // satu slot: gelombang berisi satu delivery
 	w.leaseRenewInterval = 25 * time.Millisecond
 
 	if err := w.Run(context.Background()); err != nil {
@@ -126,9 +141,16 @@ func TestWebhookWorkerMenjagaSewaBatch(t *testing.T) {
 	klaim.mu.Lock()
 	defer klaim.mu.Unlock()
 	if klaim.renewCall == 0 {
-		t.Fatal("RenewLeases tidak pernah dipanggil selama batch berjalan")
+		t.Fatal("RenewLeases tidak pernah dipanggil selama gelombang berjalan")
 	}
-	if len(klaim.renewIDs) != 3 {
-		t.Fatalf("RenewLeases memperbarui %d ID, mau seluruh batch (3)", len(klaim.renewIDs))
+	diperbarui := map[int64]bool{}
+	for _, ids := range klaim.renewSemua {
+		if len(ids) != 1 {
+			t.Fatalf("RenewLeases memperbarui %d ID dalam satu gelombang konkurensi 1, mau 1", len(ids))
+		}
+		diperbarui[ids[0]] = true
+	}
+	if len(diperbarui) != 3 {
+		t.Fatalf("sewa diperbarui untuk %d delivery, mau seluruh 3 delivery pada gilirannya", len(diperbarui))
 	}
 }
