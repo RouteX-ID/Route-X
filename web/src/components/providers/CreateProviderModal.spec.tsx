@@ -18,9 +18,12 @@ vi.mock('focus-trap-react', async () => {
 });
 
 // Modal memanggil useToast sendiri (di luar prop toast).
+// confirmModal dapat dikendalikan per uji (B-1917: setuju vs tolak
+// ganti preset); bawaan setuju seperti mock bersama sebelumnya.
+const mockConfirm = vi.fn(async () => true);
 vi.mock('../../context/ToastContext', async () => {
   const { buatUseToastMock } = await import('../../test/mock-bersama');
-  return { useToast: buatUseToastMock() };
+  return { useToast: buatUseToastMock(() => ({ confirmModal: mockConfirm })) };
 });
 
 const toastStub = {
@@ -515,5 +518,158 @@ describe('CreateProviderModal — sinkron parsial sesudah simpan (Blacksmith PR 
     expect(toast.warn.mock.calls[0][0]).not.toContain('gagal disimpan');
     expect(toast.success).not.toHaveBeenCalled();
     expect(toast.error).not.toHaveBeenCalled();
+  });
+});
+
+// B-1917/B-1918/B-1919 (sapuan backlog): kredensial tidak terbawa
+// ganti preset, tutup dicegah selama simpan berjalan, dan centang
+// sinkronisasi kembali ke bawaan tiap modal baru dibuka.
+describe('CreateProviderModal — sapuan B-1917/B-1918/B-1919', () => {
+  afterEach(() => {
+    mockConfirm.mockReset();
+    mockConfirm.mockResolvedValue(true);
+  });
+
+  it('B-1917 setuju ganti preset → kunci, fallback, token terekstrak, hint, mata, dan galat token kosong', async () => {
+    const existing = {
+      id: 'prov-openai',
+      name: 'openai',
+      display_name: 'OpenAI',
+      kind: 'openai',
+      base_url: 'https://api.openai.com/v1',
+      enabled: true,
+      created_at: '2026-01-01T00:00:00Z',
+      updated_at: '2026-01-01T00:00:00Z',
+    } as unknown as Provider;
+    renderModal({ selectedPreset: KNOWN_PROVIDERS[0], providers: [existing] });
+    // Galat token dulu: simpan pool tanpa token.
+    fireEvent.click(screen.getByRole('button', { name: /Tambahkan ke Pool/ }));
+    expect(await screen.findByText(/Token, URL redirect, atau API Key wajib diisi/)).toBeInTheDocument();
+    // Isi seluruh state kredensial + tampilkan kunci.
+    const kunci = screen.getByLabelText(/Kunci Rahasia API/);
+    fireEvent.change(kunci, { target: { value: 'sk-rahasia-preset-lama' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Tampilkan kunci API' }));
+    expect(kunci).toHaveAttribute('type', 'text');
+    fireEvent.click(screen.getByRole('tab', { name: /Google OAuth/ }));
+    fireEvent.change(screen.getByLabelText(/Salin URL Redirect/), {
+      target: { value: 'code=TOKENRAHASIA123456' },
+    });
+    expect(screen.getByText(/Kode Otorisasi Terdeteksi \(code=TOKENRAH\.\.\.\):/)).toBeInTheDocument();
+    // Setuju ganti preset (confirmModal bawaan true).
+    fireEvent.click(screen.getByRole('button', { name: 'Pilih preset Google Gemini' }));
+    await waitFor(() => expect(mockConfirm).toHaveBeenCalled());
+    // Preset benar-benar berganti, bukan hanya konfirmasi terpanggil.
+    expect(
+      await screen.findByRole('button', { name: 'Pilih preset Google Gemini', pressed: true }),
+    ).toBeInTheDocument();
+    // Tab API key: kunci kosong, mata tertutup, galat hilang.
+    fireEvent.click(screen.getByRole('tab', { name: /Kunci API & Token/ }));
+    const kunciBaru = screen.getByLabelText(/Kunci Rahasia API/);
+    await waitFor(() => expect(kunciBaru).toHaveValue(''));
+    expect(kunciBaru).toHaveAttribute('type', 'password');
+    expect(screen.getByRole('button', { name: 'Tampilkan kunci API' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.queryByText(/Token, URL redirect, atau API Key wajib diisi/)).toBeNull();
+    // Tab OAuth: fallback + token terekstrak + hint kosong.
+    fireEvent.click(screen.getByRole('tab', { name: /Google OAuth/ }));
+    expect(screen.getByLabelText(/Salin URL Redirect/)).toHaveValue('');
+    expect(screen.queryByText(/Kode Otorisasi Terdeteksi/)).toBeNull();
+    expect(screen.queryByText(/TOKENRAHASIA/)).toBeNull();
+  });
+
+  it('B-1917 tolak ganti preset → kredensial dipertahankan utuh', async () => {
+    mockConfirm.mockResolvedValueOnce(false);
+    renderModal();
+    // Tanpa preset panel pemilih mulai terbuka, jadi kartu kustom
+    // manual terlihat dan pressed-nya dapat diperiksa sesudah tolak.
+    const kunci = screen.getByLabelText(/Kunci Rahasia API/);
+    fireEvent.change(kunci, { target: { value: 'sk-tetap-di-sini' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Tampilkan kunci API' }));
+    // Isi juga tab OAuth: nilai fallback + petunjuk ekstraksi.
+    fireEvent.click(screen.getByRole('tab', { name: /Google OAuth/ }));
+    fireEvent.change(screen.getByLabelText(/Salin URL Redirect/), {
+      target: { value: 'code=TOKENRAHASIA123456' },
+    });
+    expect(screen.getByText(/Kode Otorisasi Terdeteksi \(code=TOKENRAH\.\.\.\):/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Pilih preset Google Gemini' }));
+    await waitFor(() => expect(mockConfirm).toHaveBeenCalled());
+    // Preset tidak berganti: kustom manual tetap yang terpilih.
+    expect(
+      screen.getByRole('button', { name: 'Pilih Penyedia Kustom Manual', pressed: true }),
+    ).toBeInTheDocument();
+    // Tab OAuth: nilai + petunjuk ekstraksi tetap ada.
+    expect(screen.getByLabelText(/Salin URL Redirect/)).toHaveValue('code=TOKENRAHASIA123456');
+    expect(screen.getByText(/Kode Otorisasi Terdeteksi \(code=TOKENRAH\.\.\.\):/)).toBeInTheDocument();
+    // Tab API key: kunci + mata tetap seperti sebelum penolakan.
+    fireEvent.click(screen.getByRole('tab', { name: /Kunci API & Token/ }));
+    expect(screen.getByLabelText(/Kunci Rahasia API/)).toHaveValue('sk-tetap-di-sini');
+    expect(screen.getByLabelText(/Kunci Rahasia API/)).toHaveAttribute('type', 'text');
+    expect(screen.getByRole('button', { name: 'Sembunyikan kunci API' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('B-1918 simpan berjalan (promise tertahan) → Batal nonaktif dan Batal/X/latar tidak menutup', async () => {
+    const onClose = vi.fn();
+    let selesaikan!: (v: { id: string; name: string; display_name: string }) => void;
+    const janjiBuat = new Promise<{ id: string; name: string; display_name: string }>((resolve) => {
+      selesaikan = resolve;
+    });
+    const api = {
+      providers: {
+        create: vi.fn(() => janjiBuat),
+        syncModels: vi.fn(async () => ({ count: 0 })),
+      },
+      credentials: { create: vi.fn(async () => ({})) },
+    };
+    renderModal({
+      selectedPreset: KNOWN_PROVIDERS[0],
+      providers: [],
+      onClose,
+      api: api as unknown as typeof ApiClient,
+    });
+    fireEvent.change(screen.getByLabelText(/Kunci Rahasia API/), {
+      target: { value: 'sk-uji-1918' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Daftarkan Penyedia/ }));
+    const batal = screen.getByRole('button', { name: 'Batal' });
+    await waitFor(() => expect(batal).toBeDisabled());
+    fireEvent.click(batal);
+    fireEvent.click(screen.getByRole('button', { name: 'Tutup modal' }));
+    fireEvent.click(screen.getByRole('dialog'));
+    expect(onClose).not.toHaveBeenCalled();
+    // Penjaga perubahan kotor tidak boleh terpanggil sama sekali:
+    // tutup dicegah di depan, bukan ditunda lewat konfirmasi.
+    expect(mockConfirm).not.toHaveBeenCalled();
+    // Simpan selesai → penutupan normal dari jalur simpan tetap jalan.
+    await act(async () => {
+      selesaikan({ id: 'prov-baru', name: 'openai', display_name: 'OpenAI' });
+    });
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  });
+
+  it('B-1919 modal dibuka lagi → centang sinkronisasi kembali true', async () => {
+    const props = {
+      onClose: vi.fn(),
+      selectedPreset: null,
+      providers: [],
+      egressPools: [],
+      loadData: vi.fn(async () => undefined),
+      handleOpenDrawer: vi.fn(),
+      toast: toastStub,
+      api: {} as unknown as typeof ApiClient,
+    };
+    const { rerender } = render(<CreateProviderModal isOpen={true} {...props} />);
+    fireEvent.change(screen.getByLabelText(/Kunci Rahasia API/), {
+      target: { value: 'sk-uji-1919' },
+    });
+    const centang = screen.getByLabelText(/Tarik model upstream otomatis/);
+    expect(centang).toBeChecked();
+    fireEvent.click(centang);
+    expect(centang).not.toBeChecked();
+    // Tutup lalu buka lagi: sesi baru tidak mewarisi pilihan mati.
+    rerender(<CreateProviderModal isOpen={false} {...props} />);
+    rerender(<CreateProviderModal isOpen={true} {...props} />);
+    fireEvent.change(screen.getByLabelText(/Kunci Rahasia API/), {
+      target: { value: 'sk-uji-1919-lagi' },
+    });
+    expect(screen.getByLabelText(/Tarik model upstream otomatis/)).toBeChecked();
   });
 });

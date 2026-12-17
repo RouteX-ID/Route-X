@@ -105,6 +105,7 @@ export const Providers: React.FC = () => {
     deletingModelId,
     loadData,
     loadProviderDetails,
+    pilihProvider,
     handleToggleProvider,
     handleSyncModels,
     handleDeleteProvider,
@@ -195,7 +196,7 @@ export const Providers: React.FC = () => {
 
   // Buka Drawer Konfigurasi untuk Provider Tertentu
   const handleOpenDrawer = (prov: Provider, tab: 'models' | 'credentials' | 'settings' = 'models') => {
-    setSelectedProvider(prov);
+    pilihProvider(prov);
     setDrawerTab(tab);
     setIsDrawerOpen(true);
     loadProviderDetails(prov.id);
