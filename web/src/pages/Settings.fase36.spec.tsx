@@ -354,4 +354,67 @@ describe('Settings — sensus gerbang aksi tulis per tab atas keadaan basi (B-71
     fireEvent.click(simpan);
     await waitFor(() => expect(api.system.domain.update).toHaveBeenCalledTimes(1));
   });
+
+  it('UI14 zip kedua: DELETE selesai tetapi GET sinkronisasi tertunda → simpan tetap terkunci sampai GET selesai', async () => {
+    render(<QueryClientProvider client={new QueryClient()}><Settings /></QueryClientProvider>);
+    const lepas = await screen.findByRole('button', { name: /Lepas Domain/i });
+    let selesaikanGet!: (v: DomainConfig) => void;
+    vi.mocked(api.system.domain.get).mockImplementationOnce(
+      () => new Promise<DomainConfig>((r) => { selesaikanGet = r; }),
+    );
+    fireEvent.click(lepas);
+    await waitFor(() => expect(api.system.domain.delete).toHaveBeenCalledTimes(1));
+    // GET lanjutan masih tertunda: kunci mutasi belum lepas.
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /Perbarui & Verifikasi Domain/i })).toBeDisabled(),
+    );
+    const simpan = screen.getByRole('button', { name: /Perbarui & Verifikasi Domain/i });
+    fireEvent.change(screen.getByLabelText(/Nama Domain/i), {
+      target: { value: 'baru.routex.io' },
+    });
+    fireEvent.submit(simpan.closest('form')!);
+    expect(api.system.domain.update).not.toHaveBeenCalled();
+
+    await act(async () => {
+      selesaikanGet({ ...MOCK_DOMAIN_CONFIG, domain: '', status: 'unconfigured' });
+    });
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: /Lepas Domain/i })).toBeNull(),
+    );
+    const simpanBaru = screen.getByRole('button', { name: /Verifikasi & Aktifkan HTTPS/i });
+    await waitFor(() => expect(simpanBaru).not.toBeDisabled());
+  });
+
+  it('UI14 zip kedua: segarkan domain tertunda (memuat) → simpan terkunci di tombol dan handler', async () => {
+    render(<QueryClientProvider client={new QueryClient()}><Settings /></QueryClientProvider>);
+    const simpan = await screen.findByRole('button', { name: /Perbarui & Verifikasi Domain/i });
+    await waitFor(() => expect(simpan).not.toBeDisabled());
+    let selesaikanGet!: (v: DomainConfig) => void;
+    vi.mocked(api.system.domain.get).mockImplementationOnce(
+      () => new Promise<DomainConfig>((r) => { selesaikanGet = r; }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Segarkan/ }));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /Perbarui & Verifikasi Domain/i })).toBeDisabled(),
+    );
+    fireEvent.submit(screen.getByRole('button', { name: /Perbarui & Verifikasi Domain/i }).closest('form')!);
+    expect(api.system.domain.update).not.toHaveBeenCalled();
+    await act(async () => { selesaikanGet({ ...MOCK_DOMAIN_CONFIG }); });
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /Perbarui & Verifikasi Domain/i })).not.toBeDisabled(),
+    );
+  });
+
+  it('UI14 zip kedua: data domain basi (segarkan gagal) → simpan terkunci seperti lepas', async () => {
+    render(<QueryClientProvider client={new QueryClient()}><Settings /></QueryClientProvider>);
+    const simpan = await screen.findByRole('button', { name: /Perbarui & Verifikasi Domain/i });
+    await waitFor(() => expect(simpan).not.toBeDisabled());
+    vi.mocked(api.system.domain.get).mockRejectedValue(new Error('domain 502'));
+    fireEvent.click(screen.getByRole('button', { name: /Segarkan/ }));
+    expect(await screen.findByText(/Segarkan terakhir gagal: domain 502/)).toBeInTheDocument();
+    const simpanBasi = screen.getByRole('button', { name: /Perbarui & Verifikasi Domain/i });
+    expect(simpanBasi).toBeDisabled();
+    fireEvent.submit(simpanBasi.closest('form')!);
+    expect(api.system.domain.update).not.toHaveBeenCalled();
+  });
 });

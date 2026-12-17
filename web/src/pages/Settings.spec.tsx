@@ -634,6 +634,43 @@ describe('Settings — konsumsi tujuan tab Domain (UI05)', () => {
     await waitFor(() => expect(tabDomain.getAttribute('aria-selected')).toBe('true'));
     expect(tabBahasa.getAttribute('aria-selected')).toBe('false');
   });
+
+  it('UI05 zip kedua: draf CacheTab kotor → niat Domain lewat penjaga tab (batal tetap Cache, setuju pindah)', async () => {
+    const { mintaTabPengaturan } = await import('../lib/tujuanTabPengaturan');
+    render(<QueryClientProvider client={new QueryClient()}><Settings /></QueryClientProvider>);
+    const tabCache = await screen.findByRole('tab', { name: /Performa & Cache/ });
+    fireEvent.click(tabCache);
+    // Tunggu statistik termuat dulu (tombol Nonaktifkan aktif) —
+    // mengubah TTL sebelum muat selesai akan direset muat().
+    const nonaktifkan = await screen.findByRole('button', { name: /Nonaktifkan Cache/ });
+    await waitFor(() => expect(nonaktifkan).not.toBeDisabled());
+    const ttl = await screen.findByLabelText(/Durasi simpan cache dalam menit/);
+    await waitFor(() => expect((ttl as HTMLInputElement).value).toBe('60'));
+    fireEvent.change(ttl, { target: { value: '61' } });
+
+    mockConfirmModal.mockResolvedValueOnce(false);
+    act(() => mintaTabPengaturan('domain'));
+    await waitFor(() => expect(mockConfirmModal).toHaveBeenCalledTimes(1));
+    expect(tabCache.getAttribute('aria-selected')).toBe('true');
+
+    mockConfirmModal.mockResolvedValueOnce(true);
+    act(() => mintaTabPengaturan('domain'));
+    const tabDomain = screen.getByRole('tab', { name: /Domain & HTTPS/ });
+    await waitFor(() => expect(tabDomain.getAttribute('aria-selected')).toBe('true'));
+    expect(mockConfirmModal).toHaveBeenCalledTimes(2);
+  });
+
+  it('UI05 zip kedua: sudah di Domain → niat Domain no-op tanpa konfirmasi, draf utuh', async () => {
+    const { mintaTabPengaturan } = await import('../lib/tujuanTabPengaturan');
+    render(<QueryClientProvider client={new QueryClient()}><Settings /></QueryClientProvider>);
+    const input = (await screen.findByLabelText(/Nama Domain/i)) as HTMLInputElement;
+    await waitFor(() => expect(input.value).toBe('ai.routex.io'));
+    fireEvent.change(input, { target: { value: 'draf.routex.io' } });
+    act(() => mintaTabPengaturan('domain'));
+    expect(mockConfirmModal).not.toHaveBeenCalled();
+    expect(input.value).toBe('draf.routex.io');
+    expect(screen.getByRole('tab', { name: /Domain & HTTPS/ }).getAttribute('aria-selected')).toBe('true');
+  });
 });
 
 // UI06 (audit Astra): tab Pengaturan semua tabIndex 0, panah tidak

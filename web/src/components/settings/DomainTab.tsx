@@ -270,7 +270,10 @@ export const DomainTab: React.FC<DomainTabProps> = ({
             size="sm"
             // UI14: simpan terkunci selama lepas berjalan (handler
             // Settings menolaknya juga, termasuk submit Enter).
-            disabled={isDomainDeleting}
+            // UI14 zip kedua: cerminkan penjaga lepas — simpan
+            // juga terkunci selama konfigurasi memuat / data basi
+            // (segarkan terakhir gagal atas konfigurasi lama).
+            disabled={isDomainDeleting || isDomainLoading || (domainError != null && domainConfig != null)}
             isLoading={isDomainSaving}
             icon={<Lock className="w-3.5 h-3.5" />}
             className="w-full sm:w-auto justify-center"

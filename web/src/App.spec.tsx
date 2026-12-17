@@ -287,6 +287,22 @@ describe('App — penanda menu aktif untuk alias rute (UI04)', () => {
     }
   });
 
+  it('UI04: alias /upstreams/routing menandai Perutean aktif', async () => {
+    window.location.hash = '#/upstreams/routing';
+    try {
+      render(<App />);
+      const tombol = await screen.findAllByRole('button', { name: 'Perutean & Failover' });
+      expect(tombol.length).toBeGreaterThanOrEqual(1);
+      for (const t of tombol) {
+        expect(t).toHaveAttribute('aria-current', 'page');
+      }
+      expect(window.location.hash).toBe('#/upstreams/routing');
+    } finally {
+      window.location.hash = '#/';
+      fireEvent(window, new Event('hashchange'));
+    }
+  });
+
   it('UI04: alias Pengaturan menandai Pengaturan aktif; rute asing tidak menandai apa pun', async () => {
     window.location.hash = '#/settings';
     try {
@@ -302,6 +318,34 @@ describe('App — penanda menu aktif untuk alias rute (UI04)', () => {
         expect(document.querySelectorAll('[aria-current="page"]')).toHaveLength(0);
       });
     } finally {
+      window.location.hash = '#/';
+      fireEvent(window, new Event('hashchange'));
+    }
+  });
+});
+
+// UI02 celah alias (zip kedua): CLI sudah terbuka via alias
+// #/integrations, memilih alat dari palet menavigasi ke path
+// kanonis — tujuan tidak boleh dikonsumsi instans lama lalu
+// hilang saat halaman ter-remount (key=currentPath).
+describe('App — tujuan CLI dari alias (UI02 zip kedua)', () => {
+  it('UI02: dari #/integrations memilih Goose → pencarian goose bertahan sesudah navigasi kanonis', async () => {
+    sessionStorage.removeItem('routex_cli_tujuan');
+    window.location.hash = '#/integrations';
+    try {
+      render(<App />);
+      const cari = (await screen.findByPlaceholderText(/Cari CLI…/)) as HTMLInputElement;
+      expect(cari.value).toBe('');
+      tekanCtrlK();
+      expect(await screen.findByRole('dialog', { name: 'Palet Perintah Cepat' })).toBeInTheDocument();
+      fireEvent.click(screen.getByText('Konfigurasi: Goose'));
+      await waitFor(() => expect(window.location.hash).toBe('#/cli-integrations'));
+      await waitFor(() => {
+        const input = screen.getByPlaceholderText(/Cari CLI…/) as HTMLInputElement;
+        expect(input.value).toBe('goose');
+      });
+    } finally {
+      sessionStorage.removeItem('routex_cli_tujuan');
       window.location.hash = '#/';
       fireEvent(window, new Event('hashchange'));
     }

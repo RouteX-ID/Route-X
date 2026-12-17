@@ -4,6 +4,7 @@ import { ToastProvider, useToast } from './context/ToastContext';
 import { usePenjagaPerubahan } from './lib/usePenjagaPerubahan';
 import { adaPerubahanBelumTersimpan } from './lib/penjagaNavigasi';
 import { mintaTabPengaturan } from './lib/tujuanTabPengaturan';
+import { mintaTujuanCLI, ambilTujuanCLITertunda } from './lib/tujuanCLI';
 import { Sidebar } from './components/layout/Sidebar';
 import { Header } from './components/layout/Header';
 import { MobileNav } from './components/layout/MobileNav';
@@ -112,6 +113,7 @@ const ALIAS_MENU: Record<string, string> = {
   '/providers': '/upstreams/providers',
   '/egress': '/upstreams/egress',
   '/routing': '/gateway/routing',
+  '/upstreams/routing': '/gateway/routing',
   '/gateway/breakers': '/gateway/routing',
   '/breakers': '/gateway/routing',
   '/integrations': '/cli-integrations',
@@ -129,6 +131,22 @@ function pathMenuKanonis(currentPath: string): string {
   const [pathname, searchStr] = currentPath.split('?');
   const kanonis = ALIAS_MENU[pathname] ?? pathname;
   return searchStr ? `${kanonis}?${searchStr}` : kanonis;
+}
+
+// UI02 zip kedua: kunci halaman CLI disamakan untuk alias
+// (/integrations) dan kueri — memilih alat dari palet saat CLI
+// sudah terbuka via alias/kueri menavigasi ke path kanonis dan
+// dulu me-remount halaman (key=currentPath), membuang pilihan
+// yang baru dikonsumsi instans lama. Dengan kunci kanonis,
+// instans yang sama menerima event tujuan tanpa remount (kartu
+// UI02: "bila CLI sudah terpasang, kirim satu event tanpa
+// remount"); rute lain mempertahankan kunci currentPath persis.
+function kunciHalaman(currentPath: string): string {
+  const [pathname] = currentPath.split('?');
+  if (pathname === '/cli-integrations' || pathname === '/integrations') {
+    return '/cli-integrations';
+  }
+  return currentPath;
 }
 
 // Konsolidasi Client (B-1787): redirect rute TIDAK boleh dipanggil
@@ -224,6 +242,17 @@ const Shell: React.FC = () => {
     return () => window.removeEventListener('hashchange', handleHash);
   }, []);
 
+  // UI02 zip kedua: niat CLI tertunda yang belum dikonsumsi
+  // (halaman CLI belum terpasang, mis. chunk malas masih dimuat)
+  // dibuang begitu rute aktif bukan CLI lagi — kunjungan CLI
+  // berikutnya tidak boleh mewarisi pilihan basi itu.
+  useEffect(() => {
+    const [pathname] = currentPath.split('?');
+    if (pathname !== '/cli-integrations' && pathname !== '/integrations') {
+      ambilTujuanCLITertunda();
+    }
+  }, [currentPath]);
+
   // B-867: judul dokumen mengikuti rute dari sumber kanonis yang
   // sama dengan <h1> Header (judulUntukPath) — sebelumnya 15 rute
   // berbagi satu judul statis index.html sehingga tab peramban,
@@ -288,15 +317,15 @@ const Shell: React.FC = () => {
   // konfirmasi yang sedang berjalan) membuang callback itu tanpa
   // efek samping; tidak ada keadaan tersimpan yang perlu
   // dibersihkan dan tab semula dipertahankan.
-  // tetapJagaBilaPathSama membedakan kedua efek itu pada navigasi
-  // path-sama: pemilihan tool CLI jinak (B-1231, penjaga dilewati),
-  // sedangkan pindah subtab Domain bisa membuang draf tab asal
-  // sehingga tetap wajib lewat penjaga walau rute sudah aktif.
+  // UI05 zip kedua: pindah subtab Domain pada halaman Pengaturan
+  // yang sama tidak lagi lewat navigate ini — niatnya dikonsumsi
+  // penjaga tab Settings (no-op bila sudah Domain, konfirmasi
+  // hanya draf CacheTab); navigate di sini hanya untuk
+  // kedatangan dari halaman lain / pemilihan tool CLI jinak.
   const navigate = (
     path: string,
     ganti = false,
     sesudahDisetujui?: () => void,
-    tetapJagaBilaPathSama = false,
   ) => {
     const jalankanNavigasi = () => {
       // B-1222: hash sah diperbarui SEBELUM hash peramban ditulis,
@@ -324,13 +353,10 @@ const Shell: React.FC = () => {
     // mengklik tautan halaman aktif dengan draf kotor. Bagian jinak
     // callback (hash sah, path, tutup drawer mobile) tetap
     // dijalankan agar klik itu tetap menutup drawer mobile.
-    // Pengecualian UI05: navigasi path-sama yang efeknya bisa
-    // membuang draf (pindah subtab Domain, ditandai
-    // tetapJagaBilaPathSama) tetap lewat penjaga — batal
-    // mempertahankan tab semula. Efek jinak UI02 (memilih tool
-    // CLI pada rute CLI yang sudah aktif) tetap melewati penjaga
-    // sesuai B-1231 dan langsung dijalankan.
-    if (path === currentPath && !tetapJagaBilaPathSama) {
+    // Efek jinak UI02 (memilih tool CLI pada rute CLI yang sudah
+    // aktif) melewati penjaga sesuai B-1231 dan langsung
+    // dijalankan.
+    if (path === currentPath) {
       jalankanNavigasi();
       return;
     }
@@ -579,7 +605,7 @@ const Shell: React.FC = () => {
             (px/pt) dan bawah dinyatakan eksplisit: 6rem + safe-area
             di bawah md, 1.5rem pada md ke atas (nav bawah hilang). */}
         <main id="main" tabIndex={-1} className="flex-1 p-4 sm:px-6 sm:pt-6 pb-[calc(6rem+env(safe-area-inset-bottom,0px))] md:pb-6 max-w-7xl w-full mx-auto overflow-x-hidden focus:outline-none">
-          <PageErrorBoundary key={currentPath} pageName={title}>
+          <PageErrorBoundary key={kunciHalaman(currentPath)} pageName={title}>
             <React.Suspense
               fallback={
                 <div className="flex flex-col items-center justify-center py-24 text-text-muted">
@@ -591,7 +617,7 @@ const Shell: React.FC = () => {
               {/* Transisi masuk halaman (Fase 3 P6): kunci path membuat
                   pembungkus terpasang ulang di tiap navigasi sehingga
                   animasi page-in berjalan sekali per pergantian rute. */}
-              <div key={currentPath} className="page-transition">
+              <div key={kunciHalaman(currentPath)} className="page-transition">
                 {content}
               </div>
             </React.Suspense>
@@ -616,22 +642,18 @@ const Shell: React.FC = () => {
           onSelectCLI={(toolId) => {
             // B-489: palet dulu memanggil onSelectCLI yang tidak
             // pernah diteruskan App — memilih tool di palet hanya
-            // menavigasi tanpa menyorot apa pun. Kini id tool
-            // diserahkan lewat sessionStorage dan dikonsumsi
-            // CLIIntegrations saat termuat (menyaring ke tool itu).
+            // menavigasi tanpa menyorot apa pun.
             // UI02: pemanggilan ini sendiri kini hanya terjadi
             // sesudah navigasi disetujui (lihat callback di
             // CommandPalette), jadi pembatalan tidak menyisakan
             // tujuan tersimpan.
-            try {
-              sessionStorage.setItem('routex_cli_tujuan', toolId);
-            } catch {
-              // sessionStorage tidak tersedia: navigasi tetap sah.
-            }
-            // B-513: beri tahu halaman CLI bila ia SUDAH terpasang
-            // (navigasi ke path yang sama tidak me-mount ulang,
-            // jadi konsumsi-saat-mount saja tidak akan berjalan).
-            window.dispatchEvent(new Event('routex:cli-tujuan'));
+            // UI02 zip kedua: toolId dibawa niat memori tepat
+            // sekali (lib/tujuanCLI) + muatan event, bukan hanya
+            // sessionStorage yang bisa dikonsumsi instans lama
+            // sebelum remount alias / hilang saat storage melempar.
+            // B-513 tetap: halaman CLI yang SUDAH terpasang
+            // mengonsumsi lewat event tanpa mount ulang.
+            mintaTujuanCLI(toolId);
           }}
           onAturDomain={() => {
             // UI05 (audit e175746): identitas subtab Domain hanya
@@ -639,7 +661,22 @@ const Shell: React.FC = () => {
             // batal pada dialog draf kotor mempertahankan tab
             // semula, setuju/bersih membuka tab Domain walau
             // rute Pengaturan sudah aktif.
-            navigate('/system/settings', false, () => mintaTabPengaturan('domain'), true);
+            // UI05 zip kedua: bila Pengaturan SUDAH terbuka
+            // (kanonis maupun alias /settings), niat dikirim
+            // langsung dan dikonsumsi lewat penjaga tab Settings
+            // (pindahTabBerpenjaga: no-op bila sudah di Domain,
+            // konfirmasi hanya untuk draf CacheTab). Penjaga
+            // navigasi global di sini memicu dialog buang-
+            // perubahan tak perlu saat sudah di Domain dengan
+            // draf kotor, dan navigasi alias→kanonis me-remount
+            // Settings. Kedatangan dari halaman lain tetap lewat
+            // navigate + penjaga rute seperti sebelumnya.
+            const [pathname] = currentPath.split('?');
+            if (pathname === '/system/settings' || pathname === '/settings') {
+              mintaTabPengaturan('domain');
+              return;
+            }
+            navigate('/system/settings', false, () => mintaTabPengaturan('domain'));
           }}
         />
       </WidgetErrorBoundary>

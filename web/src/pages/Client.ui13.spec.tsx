@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { Client } from './Client';
 import { api } from '../api/client';
 import type { APIKey } from '../types';
@@ -113,6 +113,41 @@ describe('Client — UI13 daftar tertinggal sesudah pembuatan berhasil', () => {
       expect(screen.queryByText(/belum sinkron/i)).not.toBeInTheDocument();
     });
     expect(screen.getAllByText('Laptop Uji UI13').length).toBeGreaterThan(0);
+    expect(api.apiKeys.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('UI13 zip kedua: dua Coba Lagi berurutan terbalik — gagal lama tidak memasang lagi banner atas daftar segar', async () => {
+    render(<Client />);
+    expect((await screen.findAllByText('Kunci Lama Uji')).length).toBeGreaterThan(0);
+    vi.mocked(api.apiKeys.listAll).mockRejectedValueOnce(new Error('daftar 502'));
+    fireEvent.click(screen.getByRole('button', { name: /Hubungkan Perangkat Baru/i }));
+    fireEvent.change(await screen.findByPlaceholderText(/Laptop Pribadi/i), {
+      target: { value: 'Laptop Urutan UI13' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Buat Kunci Perangkat/i }));
+    expect(await screen.findByText(/belum sinkron/i)).toBeInTheDocument();
+
+    // Coba Lagi pertama ditahan lalu akan gagal; kedua berhasil
+    // lebih dulu membawa daftar segar.
+    let gagalkanPertama!: (e: Error) => void;
+    vi.mocked(api.apiKeys.listAll).mockImplementationOnce(
+      () => new Promise((_r, rej) => { gagalkanPertama = rej; }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Coba Lagi/i }));
+    vi.mocked(api.apiKeys.listAll).mockResolvedValueOnce({
+      items: [KUNCI_LAMA, { ...KUNCI_LAMA, id: 'k-baru', name: 'Laptop Urutan UI13' }],
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Coba Lagi/i }));
+    await waitFor(() => {
+      expect(screen.queryByText(/belum sinkron/i)).not.toBeInTheDocument();
+    });
+    expect(screen.getAllByText('Laptop Urutan UI13').length).toBeGreaterThan(0);
+
+    // Kegagalan bacaan lama yang pulang belakangan tidak boleh
+    // memasang lagi banner atas daftar yang sudah segar.
+    await act(async () => { gagalkanPertama(new Error('daftar lama 502')); });
+    expect(screen.queryByText(/belum sinkron/i)).not.toBeInTheDocument();
+    expect(screen.getAllByText('Laptop Urutan UI13').length).toBeGreaterThan(0);
     expect(api.apiKeys.create).toHaveBeenCalledTimes(1);
   });
 });
