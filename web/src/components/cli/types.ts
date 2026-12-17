@@ -1,6 +1,6 @@
 import type { CLITool, Model, RoutingRule } from '../../types';
 import { parsePipeline } from '../../lib/rulePipeline';
-import { t } from '../../lib/bahasa/inti';
+import { t, type NilaiInterpolasi } from '../../lib/bahasa/inti';
 import type { KunciBahasa } from '../../lib/bahasa/kamus-id';
 
 export interface ToolConfig {
@@ -18,7 +18,13 @@ export interface DiagStatus {
   // untuk teks galat mentah hulu apa adanya (Blacksmith ronde 1
   // PR #170 temuan 5).
   kunci?: KunciBahasa;
+  // Nilai interpolasi untuk kunci di atas (mis. status HTTP pada
+  // cli.ujiResponsTidakSah, B-1932).
+  nilai?: NilaiInterpolasi;
   message?: string;
+  // Status HTTP sebenarnya dari respons uji yang sah (B-1932) —
+  // label sukses tidak lagi mengarang "200 OK".
+  status?: number;
 }
 
 export interface ComboOption {

@@ -127,7 +127,7 @@ describe('CLIIntegrations — penjaga pending uji koneksi CLI (B-1027, preseden 
       expect(fetchFn).toHaveBeenCalledTimes(1);
       await act(async () => {
         resolve(
-          new Response(JSON.stringify({ id: 'x' }), {
+          new Response(JSON.stringify({ id: 'msg_1', type: 'message', role: 'assistant', content: [{ type: 'text', text: 'pong' }] }), {
             status: 200,
             headers: { 'Content-Type': 'application/json' },
           }),

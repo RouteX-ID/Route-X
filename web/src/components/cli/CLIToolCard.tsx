@@ -88,9 +88,16 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
   const pesanDiag = !diag
     ? undefined
     : diag.ok
-      ? t('cli.terhubungLatensi', { latensi: diag.latency ?? 0 })
+      ? t('cli.terhubungLatensi', {
+          // B-1932: status sebenarnya; "OK" hanya untuk 200.
+          status:
+            diag.status === undefined || diag.status === 200
+              ? '200 OK'
+              : String(diag.status),
+          latensi: diag.latency ?? 0,
+        })
       : diag.kunci
-        ? t(diag.kunci)
+        ? t(diag.kunci, diag.nilai)
         : diag.message;
   const [showKey, setShowKey] = useState(false);
   const [isConfigOpen, setIsConfigOpen] = useState(false);
