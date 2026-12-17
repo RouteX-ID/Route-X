@@ -70,7 +70,10 @@ export const DomainTab: React.FC<DomainTabProps> = ({
           // PR-8 ronde 5: Segarkan terkunci selama Lepas Domain
           // tertunda — GET pra-hapus tidak boleh mulai di tengah
           // DELETE lalu diterapkan sesudahnya.
-          disabled={isDomainDeleting}
+          // UI14: Segarkan terkunci selama mutasi domain mana pun
+          // (simpan/lepas) berjalan — GET pra-mutasi tidak boleh
+          // mulai di tengahnya lalu menimpa keadaan sesudahnya.
+          disabled={isDomainDeleting || isDomainSaving}
           isLoading={isDomainLoading}
           icon={<RefreshCw className="w-4 h-4" />}
           title={t('pengaturan.segarkanKonfigurasiDomain')}
@@ -94,7 +97,7 @@ export const DomainTab: React.FC<DomainTabProps> = ({
           <AlertCircle className="w-4 h-4 shrink-0 text-red-400 mt-0.5" />
           <div className="flex-1">
             {t('pengaturan.domainBelumDimuat', { pesan: domainError ?? '' })}{' '}
-            <button type="button" onClick={onRefresh} disabled={isDomainDeleting} className="underline cursor-pointer inline-flex items-center min-h-[44px] sm:min-h-[28px] px-1 disabled:opacity-50 disabled:cursor-not-allowed">
+            <button type="button" onClick={onRefresh} disabled={isDomainDeleting || isDomainSaving} className="underline cursor-pointer inline-flex items-center min-h-[44px] sm:min-h-[28px] px-1 disabled:opacity-50 disabled:cursor-not-allowed">
               {t('umum.cobaLagi')}
             </button>
           </div>
@@ -117,7 +120,7 @@ export const DomainTab: React.FC<DomainTabProps> = ({
           <AlertCircle className="w-4 h-4 shrink-0 text-amber-400 mt-0.5" />
           <div className="flex-1">
             {t('pengaturan.segarkanTerakhirGagal', { pesan: domainError ?? '' })}{' '}
-            <button type="button" onClick={onRefresh} disabled={isDomainDeleting} className="underline cursor-pointer inline-flex items-center min-h-[44px] sm:min-h-[28px] px-1 disabled:opacity-50 disabled:cursor-not-allowed">
+            <button type="button" onClick={onRefresh} disabled={isDomainDeleting || isDomainSaving} className="underline cursor-pointer inline-flex items-center min-h-[44px] sm:min-h-[28px] px-1 disabled:opacity-50 disabled:cursor-not-allowed">
               {t('umum.cobaLagi')}
             </button>
           </div>
@@ -265,6 +268,9 @@ export const DomainTab: React.FC<DomainTabProps> = ({
             type="submit"
             variant="primary"
             size="sm"
+            // UI14: simpan terkunci selama lepas berjalan (handler
+            // Settings menolaknya juga, termasuk submit Enter).
+            disabled={isDomainDeleting}
             isLoading={isDomainSaving}
             icon={<Lock className="w-3.5 h-3.5" />}
             className="w-full sm:w-auto justify-center"
@@ -278,7 +284,8 @@ export const DomainTab: React.FC<DomainTabProps> = ({
                 type="button"
                 variant="secondary"
                 size="sm"
-                disabled={isDomainLoading || (domainError != null && domainConfig != null)}
+                // UI14: lepas terkunci selama simpan berjalan.
+                disabled={isDomainLoading || isDomainSaving || (domainError != null && domainConfig != null)}
                 onClick={onDeleteDomain}
                 isLoading={isDomainDeleting}
                 icon={<Trash2 className="w-3.5 h-3.5 text-red-400" />}

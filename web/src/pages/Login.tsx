@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { copyTextToClipboard } from '../utils/clipboard';
@@ -23,6 +23,13 @@ import { useBahasa } from '../lib/bahasa/BahasaProvider';
 import { pesanGalatMentah } from '../utils/error';
 import { useStatusSalin } from '../lib/useStatusSalin';
 
+// UI08 (audit Astra): galat validasi disimpan sebagai KUNCI kamus,
+// diterjemahkan saat render — string beku saat submit membuat
+// pesan tertinggal bahasa lama sesudah saklar bahasa. Galat
+// server mentah tetap string terpisah di `error`.
+type KunciGalatEmail = 'login.emailWajib' | 'login.emailTidakValid';
+type KunciGalatSandi = 'login.sandiWajib';
+
 export const Login: React.FC = () => {
   const { login, sesiBerakhir } = useAuth();
   const { toast } = useToast();
@@ -34,11 +41,35 @@ export const Login: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   // Galat validasi klien per-field (audit W4 A07); `error` di atas khusus
   // galat dari server agar pengguna tahu field mana yang harus diperbaiki.
-  const [emailError, setEmailError] = useState<string | null>(null);
-  const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [emailError, setEmailError] = useState<KunciGalatEmail | null>(null);
+  const [passwordError, setPasswordError] = useState<KunciGalatSandi | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [setupHint, setSetupHint] = useState<SetupHintResponse | null>(null);
   const [copiedEmail, tandaiCopiedEmail] = useStatusSalin(false);
+
+  // UI09: ref kedua input + penanda percobaan submit gagal —
+  // fokus dipindah ke field salah pertama dari efek SESUDAH galat
+  // dirender (aria-describedby sudah terpasang), dikaitkan ke
+  // percobaan submit, bukan setiap render (mengetik/ganti bahasa
+  // tidak mencuri fokus).
+  const emailRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
+  const targetFokusGalatRef = useRef<'email' | 'sandi'>('email');
+  const [percobaanGagal, setPercobaanGagal] = useState(0);
+  useEffect(() => {
+    if (percobaanGagal === 0) return;
+    (targetFokusGalatRef.current === 'email' ? emailRef : passwordRef).current?.focus();
+  }, [percobaanGagal]);
+
+  // UI07: satu jalur pembaruan email untuk ketik manual dan kedua
+  // tombol bantuan — pengisian programatik dulu melewati
+  // pembersihan galat onChange sehingga nilai benar tetap
+  // ber-aria-invalid. Hanya galat email yang dibersihkan; galat
+  // sandi yang masih benar tetap tampil.
+  const ubahEmail = (nilai: string) => {
+    setEmail(nilai);
+    if (emailError) setEmailError(null);
+  };
 
   useEffect(() => {
     let mounted = true;
@@ -63,7 +94,7 @@ export const Login: React.FC = () => {
   // salin berhasil; kegagalan dilaporkan jujur lewat toast galat.
   // Pengisian field email tetap langsung (itulah arti "Salin & Isi").
   const handleCopyEmail = async (adminEmail: string) => {
-    setEmail(adminEmail);
+    ubahEmail(adminEmail);
     try {
       await copyTextToClipboard(adminEmail);
       tandaiCopiedEmail(true);
@@ -88,16 +119,18 @@ export const Login: React.FC = () => {
     // berjalan bila keduanya lolos, dan kotak galat global tetap khusus
     // untuk galat server.
     const trimmedEmail = email.trim();
-    let emailErr: string | null = null;
+    let emailErr: KunciGalatEmail | null = null;
     if (!trimmedEmail) {
-      emailErr = t('login.emailWajib');
+      emailErr = 'login.emailWajib';
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
-      emailErr = t('login.emailTidakValid');
+      emailErr = 'login.emailTidakValid';
     }
-    const passwordErr = password ? null : t('login.sandiWajib');
+    const passwordErr: KunciGalatSandi | null = password ? null : 'login.sandiWajib';
     setEmailError(emailErr);
     setPasswordError(passwordErr);
     if (emailErr || passwordErr) {
+      targetFokusGalatRef.current = emailErr ? 'email' : 'sandi';
+      setPercobaanGagal((n) => n + 1);
       return;
     }
 
@@ -163,13 +196,13 @@ export const Login: React.FC = () => {
               </p>
 
               {/* 1-Klik Salin & Isi Email Admin */}
-              <div className="flex items-center justify-between p-2 rounded-lg bg-bg-base/90 border border-border text-xs font-mono">
+              <div className="flex flex-wrap items-center justify-between gap-2 p-2 rounded-lg bg-bg-base/90 border border-border text-xs font-mono">
                 <div className="flex items-center gap-2 min-w-0">
                   <span className="text-text-muted text-label">Email:</span>
                   <button
                     type="button"
                     onClick={() => setupHint.default_email && handleCopyEmail(setupHint.default_email)}
-                    className="text-text-primary hover:text-accent-text truncate transition-colors cursor-pointer select-all font-mono"
+                    className="text-text-primary hover:text-accent-text break-all text-left transition-colors cursor-pointer select-all font-mono min-h-[44px] min-w-[44px] px-2 py-2 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                     aria-label={t('login.isiEmailAdmin')}
                   >
                     {setupHint.default_email ?? '-'}
@@ -179,7 +212,7 @@ export const Login: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => handleCopyEmail(setupHint.default_email!)}
-                    className="inline-flex items-center gap-1 px-2 py-1 min-h-[28px] rounded bg-bg-surface-2 hover:bg-bg-surface-3 border border-border text-label text-accent-text hover:text-white transition-all active:scale-95 cursor-pointer shrink-0 ml-2"
+                    className="inline-flex items-center justify-center gap-1 px-3 py-2 min-h-[44px] min-w-[44px] rounded bg-bg-surface-2 hover:bg-bg-surface-3 border border-border text-label text-accent-text hover:text-white transition-all active:scale-95 cursor-pointer shrink-0 ml-2"
                     aria-label={t('login.salinIsiAria')}
                   >
                     {copiedEmail ? (
@@ -248,16 +281,14 @@ export const Login: React.FC = () => {
                 {t('login.alamatEmail')}
               </label>
               <input
+                ref={emailRef}
                 id="login-email"
                 name="email"
                 type="email"
                 autoComplete="email"
                 autoFocus
                 value={email}
-                onChange={(e) => {
-                  setEmail(e.target.value);
-                  if (emailError) setEmailError(null);
-                }}
+                onChange={(e) => ubahEmail(e.target.value)}
                 required
                 aria-invalid={emailError ? true : undefined}
                 aria-describedby={
@@ -274,7 +305,7 @@ export const Login: React.FC = () => {
               />
               {emailError && (
                 <p id="login-email-error" className="mt-1.5 text-xs text-status-error">
-                  {emailError}
+                  {t(emailError)}
                 </p>
               )}
             </div>
@@ -288,6 +319,7 @@ export const Login: React.FC = () => {
               </label>
               <div className="relative">
                 <input
+                  ref={passwordRef}
                   id="login-password"
                   name="password"
                   type={showPassword ? 'text' : 'password'}
@@ -327,7 +359,7 @@ export const Login: React.FC = () => {
               </div>
               {passwordError && (
                 <p id="login-password-error" className="mt-1.5 text-xs text-status-error">
-                  {passwordError}
+                  {t(passwordError)}
                 </p>
               )}
             </div>

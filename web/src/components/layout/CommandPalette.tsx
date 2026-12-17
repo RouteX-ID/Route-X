@@ -42,6 +42,12 @@ export interface CommandPaletteProps {
   // tanpa efek samping apa pun.
   onNavigate: (path: string, sesudahDisetujui?: () => void) => void;
   onSelectCLI?: (toolId: string) => void;
+  // UI05 (audit e175746): perintah domain membawa identitas
+  // subtab Domain lewat aksi ini — App menjalankannya hanya
+  // sesudah penjaga navigasi menyetujui, jadi draf kotor yang
+  // dibatalkan mempertahankan tab semula. Tanpa prop ini
+  // (render mandiri) perintah jatuh ke navigasi rute polos.
+  onAturDomain?: () => void;
 }
 
 interface PaletteItem {
@@ -59,6 +65,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   onClose,
   onNavigate,
   onSelectCLI,
+  onAturDomain,
 }) => {
   const { toast } = useToast();
   const { t, tJamak } = useBahasa();
@@ -314,7 +321,14 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       category: t('palet.kategoriAksi'),
       icon: Globe,
       action: () => {
-        onNavigate('/system/settings');
+        // UI05: identitas subtab Domain dibawa onAturDomain;
+        // navigasi polos lama tidak mengubah tab aktif bila
+        // Pengaturan sudah terbuka di tab lain.
+        if (onAturDomain) {
+          onAturDomain();
+        } else {
+          onNavigate('/system/settings');
+        }
         onClose();
       },
     },

@@ -67,3 +67,76 @@ describe('useDaftarkanPemeriksaKotor (B-1234)', () => {
     expect(adaPerubahanBelumTersimpan()).toBe(false);
   });
 });
+
+// UI03 (audit e175746): draf kotor juga harus terlindungi saat
+// KELUAR DOKUMEN (muat ulang/tutup tab), bukan hanya navigasi
+// internal — listener beforeunload terpasang HANYA selama ada
+// permukaan aktif yang kotor, dan dilepas begitu bersih/tutup/
+// unmount. Tanpa penyimpanan persisten apa pun.
+describe('useDaftarkanPemeriksaKotor — beforeunload UI03', () => {
+  const tembakBeforeUnload = (): Event => {
+    const peristiwa = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(peristiwa);
+    return peristiwa;
+  };
+
+  it('bersih → tidak dicegat; kotor → dicegat; bersih lagi → lepas', () => {
+    const { rerender, unmount } = renderHook(
+      ({ aktif, kotor }: { aktif: boolean; kotor: boolean }) =>
+        useDaftarkanPemeriksaKotor(aktif, kotor),
+      { initialProps: { aktif: true, kotor: false } },
+    );
+    expect(tembakBeforeUnload().defaultPrevented).toBe(false);
+    rerender({ aktif: true, kotor: true });
+    const peristiwaKotor = tembakBeforeUnload();
+    expect(peristiwaKotor.defaultPrevented).toBe(true);
+    expect((peristiwaKotor as BeforeUnloadEvent).returnValue).toBe('');
+    rerender({ aktif: true, kotor: false });
+    expect(tembakBeforeUnload().defaultPrevented).toBe(false);
+    unmount();
+  });
+
+  it('tidak aktif walau kotor → tidak dicegat; aktif kotor lalu tutup → lepas', () => {
+    const { rerender, unmount } = renderHook(
+      ({ aktif, kotor }: { aktif: boolean; kotor: boolean }) =>
+        useDaftarkanPemeriksaKotor(aktif, kotor),
+      { initialProps: { aktif: false, kotor: true } },
+    );
+    expect(tembakBeforeUnload().defaultPrevented).toBe(false);
+    rerender({ aktif: true, kotor: true });
+    expect(tembakBeforeUnload().defaultPrevented).toBe(true);
+    rerender({ aktif: false, kotor: true });
+    expect(tembakBeforeUnload().defaultPrevented).toBe(false);
+    unmount();
+  });
+
+  it('unmount saat kotor → tidak lagi dicegat', () => {
+    const { unmount } = renderHook(
+      ({ aktif, kotor }: { aktif: boolean; kotor: boolean }) =>
+        useDaftarkanPemeriksaKotor(aktif, kotor),
+      { initialProps: { aktif: true, kotor: true } },
+    );
+    expect(tembakBeforeUnload().defaultPrevented).toBe(true);
+    unmount();
+    expect(tembakBeforeUnload().defaultPrevented).toBe(false);
+  });
+
+  it('dua permukaan kotor: satu bersih, yang lain tetap mencegat', () => {
+    const pertama = renderHook(
+      ({ aktif, kotor }: { aktif: boolean; kotor: boolean }) =>
+        useDaftarkanPemeriksaKotor(aktif, kotor),
+      { initialProps: { aktif: true, kotor: true } },
+    );
+    const kedua = renderHook(
+      ({ aktif, kotor }: { aktif: boolean; kotor: boolean }) =>
+        useDaftarkanPemeriksaKotor(aktif, kotor),
+      { initialProps: { aktif: true, kotor: true } },
+    );
+    expect(tembakBeforeUnload().defaultPrevented).toBe(true);
+    pertama.rerender({ aktif: true, kotor: false });
+    expect(tembakBeforeUnload().defaultPrevented).toBe(true);
+    kedua.unmount();
+    expect(tembakBeforeUnload().defaultPrevented).toBe(false);
+    pertama.unmount();
+  });
+});

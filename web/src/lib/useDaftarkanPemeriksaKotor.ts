@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { daftarkanPemeriksaKotor } from './penjagaNavigasi';
+import { daftarkanPemeriksaKotor, pasangPenjagaKeluarDokumen } from './penjagaNavigasi';
 
 // B-1234 (Putaran Bersih UI/UX #27): hook bersama untuk
 // mendaftarkan keadaan kotor permukaan MANA PUN (halaman, drawer,
@@ -29,4 +29,15 @@ export function useDaftarkanPemeriksaKotor(aktif: boolean, kotor: boolean): void
     if (!aktif) return;
     return daftarkanPemeriksaKotor(() => kotorRef.current);
   }, [aktif]);
+
+  // UI03 (audit e175746): selama permukaan ini aktif DAN kotor,
+  // ikut memasang penjaga keluar-dokumen (beforeunload) registri;
+  // bersih/tidak aktif/unmount melepasnya lewat cleanup. Nilai
+  // kotor dibaca sebagai dependensi efek di sini (bukan ref)
+  // karena pemasangan listener harus mengikuti perubahan
+  // kekotoran itu sendiri, bukan menunggu navigasi diminta.
+  useEffect(() => {
+    if (!aktif || !kotor) return;
+    return pasangPenjagaKeluarDokumen();
+  }, [aktif, kotor]);
 }

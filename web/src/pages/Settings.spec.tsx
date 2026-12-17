@@ -478,9 +478,13 @@ describe('Settings — tablist subnav (B-917/B-1878)', () => {
     const domain = await screen.findByRole('tab', { name: /Domain & HTTPS/ });
     expect(screen.getByRole('tablist')).toHaveAttribute('aria-orientation', 'vertical');
     expect(domain).toHaveAttribute('aria-controls', 'settings-tabpanel-domain');
-    const panel = screen.getByRole('tabpanel');
-    expect(panel).toHaveAttribute('id', 'settings-tabpanel-domain');
+    // UI06: kerangka lima panel selalu ada (hidden kecuali aktif),
+    // jadi panel dicari per id aria-controls, bukan satu-satunya
+    // tabpanel di DOM.
+    const panel = document.getElementById('settings-tabpanel-domain');
+    expect(panel).toHaveAttribute('role', 'tabpanel');
     expect(panel).toHaveAttribute('aria-labelledby', 'settings-tab-domain');
+    expect(panel?.hidden).toBe(false);
     for (const [nama, kunci] of [
       [/Performa & Cache/, 'cache'],
       [/Cadangan & Pemulihan/, 'backup'],
@@ -489,9 +493,10 @@ describe('Settings — tablist subnav (B-917/B-1878)', () => {
       const tab = screen.getByRole('tab', { name: nama });
       fireEvent.click(tab);
       expect(tab).toHaveAttribute('aria-controls', `settings-tabpanel-${kunci}`);
-      const p = screen.getByRole('tabpanel');
-      expect(p).toHaveAttribute('id', `settings-tabpanel-${kunci}`);
+      const p = document.getElementById(`settings-tabpanel-${kunci}`);
+      expect(p).toHaveAttribute('role', 'tabpanel');
       expect(p).toHaveAttribute('aria-labelledby', `settings-tab-${kunci}`);
+      expect(p?.hidden).toBe(false);
     }
   });
 });
@@ -610,5 +615,76 @@ describe('Settings — reset inputMode sesudah domain dilepas (FE-32, PR-F6)', (
     expect(
       (screen.getByLabelText(/Metode Penyedia SSL/) as HTMLButtonElement).textContent,
     ).not.toContain('Cloudflare Proxy');
+  });
+});
+
+// UI05 (audit e175746): identitas subtab Domain dari palet
+// perintah dikonsumsi Settings yang SUDAH terpasang (event) —
+// dari tab Bahasa, permintaan domain memindah tab aktif ke
+// Domain walau rute induk tidak berubah.
+describe('Settings — konsumsi tujuan tab Domain (UI05)', () => {
+  it('dari tab Bahasa, mintaTabPengaturan(domain) memindah ke tab Domain', async () => {
+    const { mintaTabPengaturan } = await import('../lib/tujuanTabPengaturan');
+    render(<QueryClientProvider client={new QueryClient()}><Settings /></QueryClientProvider>);
+    const tabBahasa = await screen.findByRole('tab', { name: /Bahasa/ });
+    fireEvent.click(tabBahasa);
+    await waitFor(() => expect(tabBahasa.getAttribute('aria-selected')).toBe('true'));
+    act(() => mintaTabPengaturan('domain'));
+    const tabDomain = screen.getByRole('tab', { name: /Domain & HTTPS/ });
+    await waitFor(() => expect(tabDomain.getAttribute('aria-selected')).toBe('true'));
+    expect(tabBahasa.getAttribute('aria-selected')).toBe('false');
+  });
+});
+
+// UI06 (audit Astra): tab Pengaturan semua tabIndex 0, panah tidak
+// memindahkan fokus, dan aria-controls empat tab menunjuk panel
+// yang tidak ada di DOM. Pola komposit: satu tabIndex 0, panah/
+// Home/End memindahkan FOKUS saja (aktivasi tetap klik/Enter/Space
+// lewat penjaga), kerangka lima panel selalu ada dengan hidden.
+describe('Settings — pola fokus komposit tab (UI06)', () => {
+  it('UI06: satu tabIndex 0, panah/Home/End memindahkan fokus tanpa mengaktifkan, lima panel ada', async () => {
+    render(<QueryClientProvider client={new QueryClient()}><Settings /></QueryClientProvider>);
+    const domain = await screen.findByRole('tab', { name: /Domain & HTTPS/ });
+    const tabs = screen.getAllByRole('tab');
+    expect(tabs).toHaveLength(5);
+    expect(tabs.filter((t) => t.tabIndex === 0)).toHaveLength(1);
+    expect(domain.tabIndex).toBe(0);
+    for (const tab of tabs) {
+      const panel = document.getElementById(tab.getAttribute('aria-controls') ?? '');
+      expect(panel).not.toBeNull();
+      expect(panel).toHaveAttribute('role', 'tabpanel');
+    }
+    const panelTerlihat = tabs
+      .map((t) => document.getElementById(t.getAttribute('aria-controls') ?? ''))
+      .filter((p) => p && !p.hidden);
+    expect(panelTerlihat).toHaveLength(1);
+    expect(panelTerlihat[0]?.id).toBe('settings-tabpanel-domain');
+
+    domain.focus();
+    fireEvent.keyDown(domain, { key: 'ArrowDown' });
+    const cache = screen.getByRole('tab', { name: /Performa & Cache/ });
+    expect(document.activeElement).toBe(cache);
+    expect(cache.tabIndex).toBe(0);
+    expect(domain.tabIndex).toBe(-1);
+    // Fokus berpindah, aktivasi tidak: panel aktif tetap Domain.
+    expect(domain).toHaveAttribute('aria-selected', 'true');
+    expect(cache).toHaveAttribute('aria-selected', 'false');
+
+    fireEvent.keyDown(cache, { key: 'End' });
+    const bahasa = screen.getByRole('tab', { name: /Bahasa/ });
+    expect(document.activeElement).toBe(bahasa);
+    fireEvent.keyDown(bahasa, { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(domain);
+    fireEvent.keyDown(domain, { key: 'ArrowUp' });
+    expect(document.activeElement).toBe(bahasa);
+    fireEvent.keyDown(bahasa, { key: 'Home' });
+    expect(document.activeElement).toBe(domain);
+
+    // Aktivasi lewat klik (jalur Enter/Space native tombol) tetap
+    // memindah tab terpilih dan panel terlihat.
+    fireEvent.click(cache);
+    expect(cache).toHaveAttribute('aria-selected', 'true');
+    expect(document.getElementById('settings-tabpanel-cache')?.hidden).toBe(false);
+    expect(document.getElementById('settings-tabpanel-domain')?.hidden).toBe(true);
   });
 });

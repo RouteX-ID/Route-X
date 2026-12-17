@@ -264,3 +264,69 @@ describe('App — tujuan CLI palet menunggu persetujuan penjaga (UI02)', () => {
     }
   });
 });
+
+// UI04 (audit Astra): alias #/providers merender Penyedia dengan
+// judul yang sama, tetapi penanda aktif menu mencocokkan path
+// mentah sehingga aria-current hilang di Sidebar dan MobileNav.
+// Path kanonis khusus penanda menu diturunkan di App; hash dan
+// kueri pengguna tidak diubah.
+describe('App — penanda menu aktif untuk alias rute (UI04)', () => {
+  it('UI04: alias Penyedia (dengan kueri) menandai Penyedia aktif di kedua menu', async () => {
+    window.location.hash = '#/providers?tab=uji';
+    try {
+      render(<App />);
+      const tombolPenyedia = await screen.findAllByRole('button', { name: 'Penyedia' });
+      expect(tombolPenyedia.length).toBeGreaterThanOrEqual(2);
+      for (const tombol of tombolPenyedia) {
+        expect(tombol).toHaveAttribute('aria-current', 'page');
+      }
+      expect(window.location.hash).toBe('#/providers?tab=uji');
+    } finally {
+      window.location.hash = '#/';
+      fireEvent(window, new Event('hashchange'));
+    }
+  });
+
+  it('UI04: alias Pengaturan menandai Pengaturan aktif; rute asing tidak menandai apa pun', async () => {
+    window.location.hash = '#/settings';
+    try {
+      render(<App />);
+      const tombolPengaturan = await screen.findAllByRole('button', { name: 'Pengaturan' });
+      expect(tombolPengaturan.length).toBeGreaterThanOrEqual(1);
+      for (const tombol of tombolPengaturan) {
+        expect(tombol).toHaveAttribute('aria-current', 'page');
+      }
+      window.location.hash = '#/tidak-ada-ui04';
+      fireEvent(window, new Event('hashchange'));
+      await waitFor(() => {
+        expect(document.querySelectorAll('[aria-current="page"]')).toHaveLength(0);
+      });
+    } finally {
+      window.location.hash = '#/';
+      fireEvent(window, new Event('hashchange'));
+    }
+  });
+});
+
+// UI11 (audit Astra): alamat tidak dikenal diam-diam menampilkan
+// Dasbor dengan judul Dasbor — bookmark usang tampak valid.
+describe('App — halaman tidak ditemukan (UI11)', () => {
+  it('UI11: rute asing (dengan kueri) menampilkan tidak-ditemukan, bukan Dasbor; tombol Dasbor memulihkan', async () => {
+    window.location.hash = '#/tidak-ada?x=1';
+    try {
+      render(<App />);
+      expect(await screen.findByText('Halaman tidak ditemukan')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Buka Drawer Uji' })).toBeNull();
+      await waitFor(() => expect(document.title).toBe('Halaman tidak ditemukan — Route-X'));
+      // Hash tidak diubah saat render.
+      expect(window.location.hash).toBe('#/tidak-ada?x=1');
+      const tombolDasbor = screen.getAllByRole('button', { name: 'Dasbor' });
+      fireEvent.click(tombolDasbor[tombolDasbor.length - 1]);
+      await waitFor(() => expect(window.location.hash).toBe('#/'));
+      expect(await screen.findByRole('button', { name: 'Buka Drawer Uji' })).toBeInTheDocument();
+    } finally {
+      window.location.hash = '#/';
+      fireEvent(window, new Event('hashchange'));
+    }
+  });
+});

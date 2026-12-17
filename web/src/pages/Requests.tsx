@@ -29,7 +29,15 @@ const AWAL_SEMUA_WAKTU = '1970-01-01T00:00:00Z';
 export const Requests: React.FC = () => {
   const { t, tJamak } = useBahasa();
   const [requests, setRequests] = useState<RequestLog[]>([]);
-  const [nextCursor, setNextCursor] = useState<string | undefined>();
+  // UI12 (audit Astra): kursor terikat identitas kueri yang
+  // menerbitkannya. Kursor daftar lama tidak boleh dipakai sesudah
+  // filter berubah — dulu klik Muat Lebih selagi halaman pertama
+  // filter baru belum tiba mengirim kursor lama bersama filter baru
+  // dan membuang halaman pertama itu (penjaga urutan naik), sehingga
+  // daftar dapat mencampur dua filter.
+  const [nextCursor, setNextCursor] = useState<
+    { nilai: string; identitas: string } | undefined
+  >();
   const [activeTab, setActiveTab] = useState<RequestTabFilter>('all');
   // FE-13 (issue #49): backend memberi status_code prioritas mutlak
   // atas status_class, jadi tab dan filter kode wajib diselaraskan
@@ -60,6 +68,13 @@ export const Requests: React.FC = () => {
   const [providerFilter, setProviderFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [timeRangeFilter, setTimeRangeFilter] = useState('');
+  // UI12: identitas kueri semasa — gabungan seluruh filter yang
+  // menentukan isi daftar. Kursor hanya sah untuk identitas yang
+  // sama persis; mengetik kata kunci baru pun langsung
+  // membatalkannya, sebelum debounce sempat menembak.
+  const identitasKueri = (kataKunci: string) =>
+    JSON.stringify([activeTab, kataKunci, providerFilter, statusFilter, timeRangeFilter]);
+  const identitasSemasa = identitasKueri(search);
   // Opsi dropdown provider adalah provider NYATA milik operator dari API —
   // bukan daftar slug vendor karangan yang tidak pernah cocok dengan
   // provider_id mana pun (audit3 V-FJ-03).
@@ -159,11 +174,21 @@ export const Requests: React.FC = () => {
     };
   }, [search]);
 
-  const loadRequests = async (cursor?: string, silent = false, kataKunci?: string) => {
+  const loadRequests = async (
+    cursor?: { nilai: string; identitas: string },
+    silent = false,
+    kataKunci?: string,
+  ) => {
     // PR #140: lewati refresh senyap selagi muatan non-senyap
     // berjalan (lihat muatSegarReqRef) — jangan naikkan
     // listReqRef di bawah muatan yang sedang ditunggu operator.
     if (silent && (muatSegarReqRef.current !== null || muatLebihReqRef.current !== null)) return;
+    // UI12: muat-lebih ditolak di handler (bukan hanya tombol
+    // disembunyikan) bila kursornya milik kueri lain atau halaman
+    // pertama kueri semasa masih berjalan — kursor lama tidak
+    // pernah terkirim bersama filter baru dan halaman pertama itu
+    // tidak dibuang oleh kenaikan penjaga urutan di bawah.
+    if (cursor && (muatSegarReqRef.current !== null || cursor.identitas !== identitasSemasa)) return;
     // Muatan segar eksplisit membatalkan debounce yang masih menunggu —
     // kata kuncinya sudah (atau sedang) dimuat oleh panggilan ini.
     if (!cursor && !silent && debounceRef.current) {
@@ -178,11 +203,15 @@ export const Requests: React.FC = () => {
       } else {
         muatSegarReqRef.current = reqId;
         setIsLoading(true);
+        // UI12: muatan segar membatalkan kursor sebelumnya sejak
+        // dimulai — selama halaman pertama berjalan maupun bila ia
+        // gagal, tidak ada kursor lama yang dapat diklik.
+        setNextCursor(undefined);
       }
     }
     try {
       const params: Record<string, string | number> = { limit: 25 };
-      if (cursor) params.cursor = cursor;
+      if (cursor) params.cursor = cursor.nilai;
       if (activeTab === 'errors') params.status_class = 'error';
       // BE-17: 'success', bukan '2xx' — kelas 2xx meloloskan stream 200
       // yang terputus (error_type terisi) ke tab Sukses; 'success' di
@@ -222,10 +251,19 @@ export const Requests: React.FC = () => {
         });
       } else if (cursor) {
         setRequests((prev) => [...prev, ...(res.items || [])]);
-        setNextCursor(res.next_cursor);
+        // UI12: kursor berikutnya mewarisi identitas kueri yang sama.
+        setNextCursor(
+          res.next_cursor ? { nilai: res.next_cursor, identitas: cursor.identitas } : undefined,
+        );
       } else {
         setRequests(res.items || []);
-        setNextCursor(res.next_cursor);
+        // UI12: identitas dicatat dari kata kunci EFEKTIF muatan ini
+        // (override submit eksplisit bisa mendahului state search).
+        setNextCursor(
+          res.next_cursor
+            ? { nilai: res.next_cursor, identitas: identitasKueri(kataKunciEfektif) }
+            : undefined,
+        );
       }
       setLoadError(null);
     } catch (err: unknown) {
@@ -512,12 +550,16 @@ export const Requests: React.FC = () => {
         {/* B-1631: baris muat-lebih adalah bagian hasil — ia ikut
             di dalam box samar section hasil (dipindah dari luar
             section), sejajar pola Log Audit. */}
-        {nextCursor && (
+        {/* UI12: tombol hanya untuk kursor milik kueri semasa dan
+            tidak selama halaman pertama berjalan (handler di atas
+            menolaknya juga — ini lapis tampilannya). */}
+        {nextCursor && nextCursor.identitas === identitasSemasa && !isLoading && (
           <div className="p-4 border-t border-border flex justify-center">
             <Button
               variant="secondary"
               size="sm"
               onClick={() => void loadRequests(nextCursor)}
+              disabled={isLoading}
               isLoading={isLoadingMore}
             >
               {t('permintaan.muatLebihBanyak')}

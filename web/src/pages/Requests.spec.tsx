@@ -519,6 +519,72 @@ describe('Requests Page — Modular Architecture & Integration Spec', () => {
     });
   });
 
+  it('UI12: kursor halaman lama tidak dapat dipakai saat filter berubah dan halaman pertama belum tiba', async () => {
+    mockListFn.mockResolvedValueOnce({
+      items: [MOCK_REQUEST_SUCCESS],
+      next_cursor: 'kursor-a',
+    });
+    render(<Requests />);
+    expect(await screen.findByText('Muat Lebih Banyak…')).toBeInTheDocument();
+
+    // Halaman pertama penyedia B ditahan: selama ia belum tiba,
+    // kursor milik filter A tidak boleh terkirim bersama filter B
+    // (klik Muat Lebih dulu menaikkan penjaga urutan sehingga
+    // halaman pertama B dibuang dan baris dua filter tercampur).
+    let selesaikanB!: (v: { items: RequestLog[]; next_cursor?: string }) => void;
+    mockListFn.mockImplementationOnce(
+      () => new Promise((r) => { selesaikanB = r; }),
+    );
+    fireEvent.click(await screen.findByLabelText('Filter berdasarkan penyedia upstream'));
+    fireEvent.click(await screen.findByRole('option', { name: 'Anthropic Secondary' }));
+    await waitFor(() => {
+      expect(mockListFn).toHaveBeenCalledWith(
+        expect.objectContaining({ provider_id: 'anthropic-backup' }),
+      );
+    });
+    const muatLebihLama = screen.queryByText('Muat Lebih Banyak…');
+    if (muatLebihLama) fireEvent.click(muatLebihLama);
+    expect(mockListFn).toHaveBeenCalledTimes(2);
+    for (const call of mockListFn.mock.calls) {
+      expect(call[0]).not.toMatchObject({ provider_id: 'anthropic-backup', cursor: 'kursor-a' });
+    }
+
+    // Halaman pertama B tiba membawa kursornya sendiri — kursor
+    // itulah yang sah dipakai untuk filter B.
+    await act(async () => {
+      selesaikanB({ items: [MOCK_REQUEST_ERROR], next_cursor: 'kursor-b' });
+    });
+    expect((await screen.findAllByText('req-uuid-2')).length).toBeGreaterThan(0);
+    mockListFn.mockResolvedValueOnce({ items: [], next_cursor: undefined });
+    fireEvent.click(screen.getByText('Muat Lebih Banyak…'));
+    await waitFor(() => {
+      expect(mockListFn).toHaveBeenCalledWith(
+        expect.objectContaining({ provider_id: 'anthropic-backup', cursor: 'kursor-b' }),
+      );
+    });
+  });
+
+  it('UI12: halaman pertama filter baru gagal → kursor lama tetap tidak dapat dipakai', async () => {
+    mockListFn.mockResolvedValueOnce({
+      items: [MOCK_REQUEST_SUCCESS],
+      next_cursor: 'kursor-a',
+    });
+    render(<Requests />);
+    expect(await screen.findByText('Muat Lebih Banyak…')).toBeInTheDocument();
+
+    mockListFn.mockRejectedValueOnce(new Error('halaman pertama B 502'));
+    fireEvent.click(await screen.findByLabelText('Filter berdasarkan penyedia upstream'));
+    fireEvent.click(await screen.findByRole('option', { name: 'Anthropic Secondary' }));
+    expect(await screen.findByText('halaman pertama B 502')).toBeInTheDocument();
+
+    const muatLebihLama = screen.queryByText('Muat Lebih Banyak…');
+    if (muatLebihLama) fireEvent.click(muatLebihLama);
+    expect(mockListFn).toHaveBeenCalledTimes(2);
+    for (const call of mockListFn.mock.calls) {
+      expect(call[0]).not.toHaveProperty('cursor');
+    }
+  });
+
   it('dropdown provider berisi provider operator nyata dan mengirim provider_id (audit3 V-FJ-03)', async () => {
     render(<Requests />);
 

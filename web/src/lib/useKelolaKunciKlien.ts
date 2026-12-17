@@ -33,6 +33,12 @@ export function useKelolaKunciKlien() {
   // ({ galat }), diterjemahkan saat render (pola Settings) agar
   // mengikuti saklar bahasa; cek null untuk retry/simpan tetap.
   const [loadError, setLoadError] = useState<{ galat: unknown } | null>(null);
+  // UI13 (audit Astra): mutasi berhasil tetapi pengambilan ulang
+  // daftar sesudahnya gagal — daftar yang tampil belum sinkron dan
+  // wajib ditandai menetap (dengan coba-lagi khusus pembacaan),
+  // bukan tertinggal diam sampai operator mengulangi mutasi yang
+  // sebenarnya sudah selesai. Dihapus begitu pembacaan berhasil.
+  const [daftarBelumSinkron, setDaftarBelumSinkron] = useState<{ galat: unknown } | null>(null);
   const [sumberGagal, setSumberGagal] = useState<KunciBahasa[]>([]);
   // Konsolidasi Client (6 Des 2026): penanda terpotong per sumber
   // (FE-38) + keadaan model khusus untuk drawer cakupan.
@@ -118,12 +124,22 @@ export function useKelolaKunciKlien() {
   }, []);
 
   const muatDaftarKunci = async () => {
-    const segar = await api.apiKeys.listAll().catch(() => null);
-    if (segar) {
+    // UI13: kegagalan membaca ulang sesudah mutasi tidak lagi
+    // ditelan menjadi null senyap — penanda belum-sinkron dipasang
+    // (konfirmasi sukses mutasi pemanggil tetap apa adanya) dan
+    // hanya pembacaan yang berhasil yang menghapusnya. Nilai balik
+    // null dipertahankan untuk pemanggil yang memerlukannya
+    // (mis. sisipan lokal sesudah putar kunci).
+    try {
+      const segar = await api.apiKeys.listAll();
       setKeys(segar.items || []);
       setKeysTerpotong(!!segar.terpotong);
+      setDaftarBelumSinkron(null);
+      return segar;
+    } catch (err: unknown) {
+      setDaftarBelumSinkron({ galat: err });
+      return null;
     }
-    return segar;
   };
 
   // Neon #4b: pemulihan per sumber menghapus labelnya dari
@@ -192,6 +208,9 @@ export function useKelolaKunciKlien() {
         setKeys(res?.items || []);
         setKeysTerpotong(!!res?.terpotong);
         setLoadError(null);
+        // UI13: pembacaan daftar yang berhasil lewat Segarkan
+        // penuh juga menyinkronkan daftar.
+        setDaftarBelumSinkron(null);
       })
       .catch((err: unknown) => {
         if (loadReqRef.current !== req) return;
@@ -885,6 +904,7 @@ export function useKelolaKunciKlien() {
     pemakaian,
     loading,
     loadError,
+    daftarBelumSinkron,
     sumberGagal,
     keysTerpotong,
     modelsTerpotong,
