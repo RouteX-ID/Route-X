@@ -75,7 +75,7 @@ describe('Sapuan bahasa (sumber)', () => {
     expect(pengaturan).not.toContain('Base URL harus diawali');
     expect(pengaturan).toContain("{t('penyedia.urlDasarEndpoint')}</label>");
     expect(kamusId['penyedia.urlDasarEndpoint']).toBe('URL Dasar Endpoint');
-    expect(baca('components/providers/CreateProviderModal.tsx')).toContain(
+    expect(baca('components/providers/CreateProviderModal.tsx') + baca('lib/useSubmitProviderBaru.ts')).toContain(
       "t('penyedia.gantiPresetPesan')",
     );
     expect(kamusId['penyedia.gantiPresetPesan']).toContain(

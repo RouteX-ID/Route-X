@@ -48,7 +48,7 @@ describe('B-1117: keluarga "Auto-Refresh" menjadi "segarkan-otomatis"', () => {
   });
 
   it('CreateProviderModal: toast + langkah progres memakai padanan Indonesia', () => {
-    const src = baca('components/providers/CreateProviderModal.tsx');
+    const src = baca('components/providers/CreateProviderModal.tsx') + baca('lib/useSubmitProviderBaru.ts');
     expect(src).not.toContain('Auto-refresh aktif');
     expect(src).not.toContain('mengaktifkan auto-refresh worker');
     expect(src).toContain("t('penyedia.akunGoogleDitambahkan'");

@@ -1,0 +1,595 @@
+import React, { useEffect, useRef, useState } from 'react';
+import type { Provider } from '../types';
+import type { api as apiClient } from '../api/client';
+import type { KnownProviderPreset } from '../components/providers/ProviderIcons';
+import { matchExistingProvider, slugNamaProvider, galatProviderBaru, pesanHasilSinkron, type GalatProviderBaru } from '../components/providers/providerMatching';
+import { extractAuthTokenFromInput, type PetunjukEkstraksi } from '../utils/authExtractor';
+import type { KunciBahasa } from './bahasa/kamus-id';
+import { useToast } from '../context/ToastContext';
+import { useBahasa } from './bahasa/BahasaProvider';
+import { bahasaAktif } from './bahasa/inti';
+import { pesanGalatMentah } from '../utils/error';
+import type { FormProviderBaru } from '../components/providers/FieldRegistrasiProvider';
+
+// State formulir + handler submit provider baru (B-1904 R7
+// CreateProviderModal tahap 4): setupPreset, pilihPreset, dan
+// handleSubmit dipindah utuh dari CreateProviderModal.tsx bersama
+// seluruh state formulir yang mereka tutup (termasuk effect
+// buka-modal, uji socket, dan alih mode banner), nol perubahan
+// perilaku. Yang TETAP di induk: isAddToPoolMode (mode pool satu
+// sumber kebenaran induk, diturunkan dari modalMode +
+// targetExistingProvider yang dikembalikan hook ini), definisi
+// formKotor, dan penjaga tutup — potretFormRef dikembalikan apa
+// adanya agar potret tetap dibandingkan terhadap state yang sama.
+
+export interface OpsiSubmitProviderBaru {
+  isOpen: boolean;
+  onClose: () => void;
+  initialPreset: KnownProviderPreset | null;
+  providers: Provider[];
+  isProvidersError: boolean;
+  isPoolsError: boolean;
+  loadData: () => Promise<void>;
+  handleOpenDrawer: (prov: Provider, tab?: 'models' | 'credentials' | 'settings') => void;
+  toast: {
+    success: (msg: string, title?: string) => void;
+    error: (msg: string, title?: string) => void;
+    warn: (msg: string) => void;
+    info?: (msg: string) => void;
+  };
+  api: typeof apiClient;
+  t: ReturnType<typeof useBahasa>['t'];
+  tJamak: ReturnType<typeof useBahasa>['tJamak'];
+  confirmModal: ReturnType<typeof useToast>['confirmModal'];
+  targetProviderOverride?: Provider | null;
+}
+
+export function useSubmitProviderBaru({
+  isOpen,
+  onClose,
+  initialPreset,
+  providers,
+  isProvidersError,
+  isPoolsError,
+  loadData,
+  handleOpenDrawer,
+  toast,
+  api,
+  targetProviderOverride,
+  t,
+  tJamak,
+  confirmModal,
+}: OpsiSubmitProviderBaru) {
+  const [currentPreset, setCurrentPreset] = useState<KnownProviderPreset | null>(initialPreset);
+  const [showPresetPicker, setShowPresetPicker] = useState<boolean>(false);
+
+  const [modalMode, setModalMode] = useState<'add_to_pool' | 'create_new'>('create_new');
+  const [targetExistingProvider, setTargetExistingProvider] = useState<Provider | null>(null);
+  // PR-I3 (temuan Blacksmith #2): label bawaan yang belum disentuh
+  // disimpan sebagai deskriptor kunci (null-state edit), bukan
+  // string jadi — ganti bahasa saat form terbuka mengubah label
+  // bawaan yang tampil & tersimpan, edit manual dipertahankan.
+  type LabelBawaan = { kunci: KunciBahasa } | { kosong: true };
+  const [accountLabelEdit, setAccountLabelEdit] = useState<string | null>(null);
+  const [labelBawaan, setLabelBawaan] = useState<LabelBawaan>({ kosong: true });
+  const labelBawaanTeks = 'kunci' in labelBawaan ? t(labelBawaan.kunci) : '';
+  const accountLabel = accountLabelEdit ?? labelBawaanTeks;
+  const pasangLabelBawaan = (bawaan: LabelBawaan) => {
+    setLabelBawaan(bawaan);
+    setAccountLabelEdit(null);
+  };
+
+  const [authTab, setAuthTab] = useState<'apikey' | 'oauth'>('apikey');
+  const [quickApiKey, setQuickApiKey] = useState('');
+  const [showApiKey, setShowApiKey] = useState(false);
+  const [authFallbackInput, setAuthFallbackInput] = useState('');
+  const [authExtractedToken, setAuthExtractedToken] = useState('');
+  const [authExtractionHint, setAuthExtractionHint] = useState<PetunjukEkstraksi | null>(null);
+  const [socketPingStatus, setSocketPingStatus] = useState<{ testing: boolean; latency?: number; ok?: boolean } | null>(null);
+  // B-1051: ref sinkron penjaga lapis 1 handleTestSocket.
+  const socketTestingRef = useRef(false);
+  const [selectedEgressPoolId, setSelectedEgressPoolId] = useState('');
+  const [syncAfterSave, setSyncAfterSave] = useState(true);
+  const [showAdvanced, setShowAdvanced] = useState(false);
+  // B-945: galat validasi per-field tampil inline terasosiasi ke
+  // field-nya (GalatField pola B-812/B-926) — pesan dari
+  // galatProviderBaru (satu sumber dengan validasiProviderBaru);
+  // toast dipertahankan sebagai pengumuman tambahan.
+  const [galatProvider, setGalatProvider] = useState<GalatProviderBaru | null>(null);
+  const [galatToken, setGalatToken] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [savingStep, setSavingStep] = useState('');
+
+  const [newProv, setNewProv] = useState<FormProviderBaru>({
+    name: '',
+    display_name: '',
+    kind: 'openai',
+    base_url: 'https://api.openai.com/v1',
+    priority: 100,
+    weight: 100,
+    timeout_ms: 30000,
+    egress_pool_id: undefined,
+  });
+
+  // Potret isian form tepat sesudah preset terakhir diterapkan (V-FF-09):
+  // klik preset dulu menimpa SELURUH isian form tanpa konfirmasi, termasuk
+  // nama/base URL/API key yang sudah diketik operator. Kini penyimpangan
+  // dari potret ini berarti ada isian manual yang akan hilang.
+  // B-1235: potret menyertakan kind untuk penjaga tutup di
+  // CreateProviderModal. Saat ganti preset, hanya name,
+  // display_name, dan base_url yang dibandingkan dari potret.
+  const potretFormRef = useRef<{ name: string; display_name: string; base_url: string; kind: string } | null>(null);
+
+  const setupPreset = (preset: KnownProviderPreset | null) => {
+    setCurrentPreset(preset);
+    if (preset) {
+      const matched = targetProviderOverride || matchExistingProvider(preset, providers);
+      if (matched) {
+        setTargetExistingProvider(matched);
+        setModalMode('add_to_pool');
+        const isOauth = preset.authLoginType === 'oauth_fallback';
+        setAuthTab(isOauth ? 'oauth' : 'apikey');
+        pasangLabelBawaan(
+          isOauth || preset.accountLabelPlaceholderKey
+            ? { kosong: true }
+            : { kunci: 'penyedia.akunTambahan' },
+        );
+        potretFormRef.current = {
+          name: newProv.name,
+          display_name: newProv.display_name,
+          base_url: newProv.base_url,
+          kind: newProv.kind,
+        };
+      } else {
+        setTargetExistingProvider(null);
+        setModalMode('create_new');
+        setAuthTab(preset.authLoginType === 'oauth_fallback' ? 'oauth' : 'apikey');
+        pasangLabelBawaan({ kunci: 'penyedia.akunUtama' });
+        const provBaru = {
+          name: preset.name,
+          display_name: preset.displayName,
+          kind: preset.kind,
+          base_url: preset.baseUrl,
+          priority: preset.defaultPriority,
+          weight: preset.defaultWeight,
+          timeout_ms: 30000,
+          egress_pool_id: undefined,
+        };
+        setNewProv(provBaru);
+        potretFormRef.current = {
+          name: provBaru.name,
+          display_name: provBaru.display_name,
+          base_url: provBaru.base_url,
+          kind: provBaru.kind,
+        };
+      }
+    } else {
+      setTargetExistingProvider(null);
+      setModalMode('create_new');
+      setAuthTab('apikey');
+      pasangLabelBawaan({ kunci: 'penyedia.kunciUtama' });
+      const provBaru = {
+        name: 'custom-provider',
+        display_name: t('penyedia.penyediaKustom'),
+        kind: 'openai_compatible' as Provider['kind'],
+        base_url: 'https://api.openai-proxy.local/v1',
+        priority: 100,
+        weight: 100,
+        timeout_ms: 30000,
+        egress_pool_id: undefined,
+      };
+      setNewProv(provBaru);
+      potretFormRef.current = {
+        name: provBaru.name,
+        display_name: provBaru.display_name,
+        base_url: provBaru.base_url,
+        kind: provBaru.kind,
+      };
+    }
+  };
+
+  // Klik preset dari pemilih: konfirmasi dulu bila ada isian manual yang
+  // akan tertimpa (V-FF-09). Pembukaan modal (setupPreset dari effect)
+  // tidak melewati penjaga ini karena form memang masih segar.
+  const pilihPreset = async (preset: KnownProviderPreset | null) => {
+    const potret = potretFormRef.current;
+    const isianBerubah =
+      quickApiKey.trim() !== '' ||
+      authFallbackInput.trim() !== '' ||
+      (potret !== null &&
+        (potret.name !== newProv.name ||
+          potret.display_name !== newProv.display_name ||
+          potret.base_url !== newProv.base_url));
+    if (isianBerubah) {
+      const ok = await confirmModal({
+        title: t('penyedia.gantiPresetJudul'),
+        message: t('penyedia.gantiPresetPesan'),
+        confirmText: t('penyedia.yaGantiPreset'),
+        cancelText: t('penyedia.batal'),
+      });
+      if (!ok) return;
+    }
+    setupPreset(preset);
+  };
+
+  // Inisialisasi HANYA saat modal berubah tertutup -> terbuka (audit F7):
+  // versi lama menyertakan `providers` pada dependensi effect, sehingga
+  // setiap refetch daftar provider (fokus jendela, invalidasi mutasi)
+  // menjalankan ulang setup dan mengosongkan API key yang sedang diketik
+  // operator di tengah pengisian form.
+  const prevOpenRef = useRef(false);
+  useEffect(() => {
+    const baruBuka = isOpen && !prevOpenRef.current;
+    prevOpenRef.current = isOpen;
+    if (baruBuka) {
+      setQuickApiKey('');
+      setAuthFallbackInput('');
+      setAuthExtractedToken('');
+      setAuthExtractionHint(null);
+      setShowApiKey(false);
+      setSelectedEgressPoolId('');
+      setSocketPingStatus(null);
+      setIsSaving(false);
+      setSavingStep('');
+      setGalatProvider(null);
+      setGalatToken(false);
+      setShowPresetPicker(!initialPreset);
+      setupPreset(initialPreset);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, initialPreset, targetProviderOverride]);
+
+  const handleFallbackInputChange = (val: string) => {
+    setAuthFallbackInput(val);
+    const res = extractAuthTokenFromInput(val);
+    setAuthExtractedToken(res.token);
+    setAuthExtractionHint(res.petunjuk ?? null);
+  };
+
+  const handleTestSocket = async () => {
+    // B-1051 (Putaran #19 K-10): lapis 1 di belakang tombol uji
+    // socket yang ber-isLoading (ref sinkron — klik kedua sebelum
+    // render ulang pun tertahan).
+    if (socketTestingRef.current) return;
+    socketTestingRef.current = true;
+    setSocketPingStatus({ testing: true });
+    const start = performance.now();
+    // Uji per endpoint dengan controller + tenggat SENDIRI (audit3 V-FF-22):
+    // versi lama memakai satu controller 4 detik untuk rantai tiga fetch —
+    // endpoint pertama yang lambat menghabiskan seluruh anggaran sehingga
+    // fallback tak pernah sempat dicoba; dan fallback hanya berjalan saat
+    // fetch MENOLAK, padahal jawaban HTTP 404 (endpoint tidak ada) justru
+    // alasan utama mencoba endpoint berikutnya.
+    const targetUrl = (newProv.base_url || '').replace(/\/+$/, '');
+    const kandidat = ['/models', '/api/tags', '/v1/models'];
+    let berhasil = false;
+    for (const suffix of kandidat) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 4000);
+      try {
+        const res = await fetch(`${targetUrl}${suffix}`, { method: 'GET', signal: controller.signal });
+        if (res.ok) {
+          berhasil = true;
+          break;
+        }
+        // Status gagal (mis. 404): lanjut ke kandidat berikutnya.
+      } catch {
+        // Jaringan/abort pada kandidat ini: lanjut ke kandidat berikutnya.
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+    const latency = Math.round(performance.now() - start);
+    socketTestingRef.current = false;
+    setSocketPingStatus({ testing: false, latency, ok: berhasil });
+  };
+
+  const switchToCreateNew = () => {
+    setModalMode('create_new');
+    if (currentPreset) {
+      const existingCount = (providers || []).filter(
+        (p) => p.kind === currentPreset.kind || p.name === currentPreset.name || p.name.startsWith(currentPreset.name + '-')
+      ).length;
+      const uniqueName = existingCount > 0 ? `${currentPreset.name}-${existingCount + 1}` : currentPreset.name;
+      setNewProv({
+        name: uniqueName,
+        display_name: currentPreset.displayName,
+        kind: currentPreset.kind,
+        base_url: currentPreset.baseUrl,
+        priority: currentPreset.defaultPriority,
+        weight: currentPreset.defaultWeight,
+        timeout_ms: 30000,
+        egress_pool_id: undefined,
+      });
+      // B-1235: beralih mode lewat tombol banner adalah penetapan
+      // ulang yang disengaja operator, bukan edit draf — label
+      // kembali ke bawaan belum-tersentuh hasil alih mode ini.
+      pasangLabelBawaan({ kunci: 'penyedia.akunUtama' });
+      potretFormRef.current = {
+        name: uniqueName,
+        display_name: currentPreset.displayName,
+        base_url: currentPreset.baseUrl,
+        kind: currentPreset.kind,
+      };
+    }
+  };
+
+  const switchAddToPool = () => {
+    if (targetExistingProvider) {
+      setModalMode('add_to_pool');
+      const isOauth = currentPreset?.authLoginType === 'oauth_fallback';
+      setAuthTab(isOauth ? 'oauth' : 'apikey');
+      // B-1235: sama seperti switchToCreateNew — alih mode yang
+      // disengaja menetapkan ulang label bawaan belum-tersentuh.
+      pasangLabelBawaan(
+        isOauth || currentPreset?.accountLabelPlaceholderKey
+          ? { kosong: true }
+          : { kunci: 'penyedia.akunTambahan' },
+      );
+    }
+  };
+
+  const effectiveApiKey = authTab === 'apikey'
+    ? quickApiKey.trim()
+    : (authExtractedToken.trim() || authFallbackInput.trim());
+
+  // B-488: simpan terblokir selama sumber referensi gagal dimuat.
+  const sumberGagalBagian: string[] = [];
+  if (isProvidersError) sumberGagalBagian.push(t('penyedia.daftarPenyedia'));
+  if (isPoolsError) sumberGagalBagian.push(t('penyedia.daftarPoolEgress'));
+  const sumberGagalModal = sumberGagalBagian.length > 0 ? sumberGagalBagian.join(t('penyedia.danGabung')) : null;
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    // B-1044 (Putaran #19): penjaga lapis 1 — POST provider/kredensial
+    // tidak idempoten; submit kedua saat simpan pertama berjalan ditolak.
+    if (isSaving) return;
+    if (sumberGagalModal) {
+      toast.error(
+        t('penyedia.belumDapatSimpan', { daftar: sumberGagalModal }),
+        t('penyedia.daftarGagalDimuatJudul')
+      );
+      return;
+    }
+    setIsSaving(true);
+
+    if (modalMode === 'add_to_pool' && targetExistingProvider) {
+      try {
+        if (!effectiveApiKey) {
+          setGalatToken(true);
+          toast.error(t('penyedia.tokenWajib'), t('penyedia.dataPenyediaTidakLengkap'));
+          setIsSaving(false);
+          return;
+        }
+        setGalatToken(false);
+
+        // FE-03 (issue #49, temuan Neon ronde 2 PR #53): penentu jalur
+        // saat submit HANYA tab yang sedang aktif. authLoginType
+        // 'oauth_fallback' hanya mengatur tab bawaan saat inisialisasi
+        // preset — operator yang berpindah ke tab API Key & Token dan
+        // mengisi kunci harus berakhir di credentials.create, bukan
+        // dipaksa menukar token OAuth.
+        const isOauth = authTab === 'oauth';
+
+        if (isOauth) {
+          setSavingStep(t('penyedia.menukarTokenOauthPool'));
+          const oauthRes = await api.providers.oauthExchange(targetExistingProvider.id, {
+            code: effectiveApiKey,
+            egress_pool_id: selectedEgressPoolId || undefined,
+          });
+          toast.success(t('penyedia.akunGoogleDitambahkan', { email: oauthRes.account_email || 'Antigravity' }), t('penyedia.akunDitambahkan'));
+        } else {
+          setSavingStep(t('penyedia.menyimpanEnkripsiKredensial'));
+          const finalLabel = accountLabel.trim() || t('penyedia.kredensialBawaanNomor', { nomor: Date.now().toString().slice(-4) });
+          await api.credentials.create(targetExistingProvider.id, {
+            label: finalLabel,
+            api_key: effectiveApiKey,
+            egress_pool_id: selectedEgressPoolId || undefined,
+          });
+          toast.success(t('penyedia.kredensialDitambahkanPool', { label: finalLabel, nama: targetExistingProvider.display_name || targetExistingProvider.name }), t('penyedia.kredensialDitambahkan'));
+        }
+
+        if (syncAfterSave) {
+          setSavingStep(t('penyedia.menyinkronkanModel'));
+          try {
+            const syncRes = await api.providers.syncModels(targetExistingProvider.id);
+            // Kegagalan parsial (HTTP 200, sebagian model gagal
+            // disimpan / model basi) tidak boleh tenggelam di
+            // notifikasi sukses akun (temuan Blacksmith ronde 2
+            // PR #167): akun tetap sukses, hasil sinkron
+            // diperingatkan terpisah.
+            if ((syncRes.failed_count ?? 0) > 0 || (syncRes.stale_models?.length ?? 0) > 0) {
+              toast.warn(
+                pesanHasilSinkron(
+                  syncRes,
+                  targetExistingProvider.display_name || targetExistingProvider.name,
+                  bahasaAktif(),
+                ),
+              );
+            }
+          } catch {
+            // Non-blocking sync error
+          }
+        }
+
+        await loadData();
+        onClose();
+        handleOpenDrawer(targetExistingProvider, 'credentials');
+      } catch (err: unknown) {
+        const errMsg = pesanGalatMentah(err);
+        toast.error(t('penyedia.gagalTambahKredensialPool', { pesan: errMsg }));
+      } finally {
+        setIsSaving(false);
+        setSavingStep('');
+      }
+    } else {
+      // Validasi form provider baru (V-FF-09): nama & base_url wajib sah
+      // dan slug hasil normalisasi tidak boleh menabrak provider lain.
+      // Versi lama mengirim apa adanya dan menormalisasi nama secara
+      // diam-diam di tengah jalan.
+      const galatForm = galatProviderBaru(newProv, providers);
+      if (galatForm) {
+        setGalatProvider(galatForm);
+        toast.error(galatForm.pesan, t('penyedia.dataPenyediaTidakLengkap'));
+        setIsSaving(false);
+        return;
+      }
+      setGalatProvider(null);
+      setIsSaving(true);
+      setSavingStep(t('penyedia.mendaftarkanProvider'));
+
+      try {
+        const created = await api.providers.create({
+          ...newProv,
+          name: slugNamaProvider(newProv.name),
+          display_name: newProv.display_name.trim(),
+          base_url: newProv.base_url.trim(),
+          egress_pool_id: selectedEgressPoolId || undefined,
+        });
+
+        // Catatan/peringatan disimpan sebagai thunk, BUKAN string
+        // jadi (temuan Blacksmith ronde 3 PR #167): bahasa bisa
+        // berganti selama await berikutnya (termasuk loadData),
+        // jadi terjemahan baru dijalankan saat toast ditampilkan
+        // agar bungkus dan isi toast sebahasa (bahasaAktif saat
+        // tampil).
+        let authNote: (() => string) | null = null;
+        let authWarning: (() => string) | null = null;
+        if (effectiveApiKey) {
+          if (authTab === 'oauth') {
+            setSavingStep(t('penyedia.menukarTokenOauthWorker'));
+            try {
+              const oauthRes = await api.providers.oauthExchange(created.id, {
+                code: effectiveApiKey,
+                // FE-04 (issue #49): teruskan pool egress pilihan
+                // operator — tanpa ini penukaran token berjalan dari
+                // IP server, menembus kebijakan egress (mode
+                // add_to_pool sudah meneruskannya).
+                egress_pool_id: selectedEgressPoolId || undefined,
+              });
+              const email = oauthRes.account_email || 'Antigravity';
+              authNote = () => t('penyedia.akunGoogleTerhubung', { email });
+            } catch (oauthErr: unknown) {
+              const errMsg = pesanGalatMentah(oauthErr);
+              authWarning = () => t('penyedia.autentikasiOauthGagal', { pesan: errMsg });
+            }
+          } else {
+            setSavingStep(t('penyedia.menyimpanEnkripsiKredensialBesar'));
+            try {
+              const finalLabel = accountLabel.trim() || t('penyedia.namaBawaanKunciUtama');
+              await api.credentials.create(created.id, {
+                label: finalLabel,
+                api_key: effectiveApiKey,
+              });
+              authNote = () => t('penyedia.kredensialTersimpan');
+            } catch (keyErr: unknown) {
+              const errMsg = pesanGalatMentah(keyErr);
+              authWarning = () => t('penyedia.kredensialGagalSimpan', { pesan: errMsg });
+            }
+          }
+        }
+
+        let pulledCount = 0;
+        let syncWarning: (() => string) | null = null;
+        if (syncAfterSave && (effectiveApiKey || currentPreset?.authLoginType === 'local_socket')) {
+          setSavingStep(t('penyedia.discoveryModel'));
+          try {
+            const syncRes = await api.providers.syncModels(created.id);
+            pulledCount = syncRes.count;
+            // Sama seperti jalur pool: kegagalan parsial HTTP 200
+            // wajib tampil sebagai peringatan, bukan sukses polos
+            // (temuan Blacksmith ronde 2 PR #167).
+            if ((syncRes.failed_count ?? 0) > 0 || (syncRes.stale_models?.length ?? 0) > 0) {
+              syncWarning = () =>
+                pesanHasilSinkron(
+                  syncRes,
+                  created.display_name || created.name,
+                  bahasaAktif(),
+                );
+            }
+          } catch (err: unknown) {
+            const errMsg = pesanGalatMentah(err);
+            syncWarning = () => t('penyedia.sinkronisasiModelGagal', { pesan: errMsg });
+          }
+        }
+
+        await loadData();
+        onClose();
+
+        const providerLabel = created.display_name || created.name;
+        // Thunk diterjemahkan di sini — sesudah await loadData()
+        // di atas — dengan bahasaAktif saat toast tampil.
+        const authNoteTeks = authNote?.() ?? '';
+        if (authWarning || syncWarning) {
+          const warnings = [authWarning?.(), syncWarning?.()].filter(Boolean).join('; ');
+          toast.warn(t('penyedia.providerDibuatNamun', { nama: providerLabel, peringatan: warnings }));
+        } else if (pulledCount > 0) {
+          toast.success(
+            authNoteTeks
+              ? tJamak('penyedia.providerTerdaftarCatatanModelSatu', 'penyedia.providerTerdaftarCatatanModelLain', pulledCount, { nama: providerLabel, catatan: authNoteTeks })
+              : tJamak('penyedia.providerTerdaftarModelSatu', 'penyedia.providerTerdaftarModelLain', pulledCount, { nama: providerLabel }),
+            t('penyedia.penyediaDibuat')
+          );
+        } else {
+          toast.success(
+            authNoteTeks
+              ? t('penyedia.providerTerdaftarCatatan', { nama: providerLabel, catatan: authNoteTeks })
+              : t('penyedia.providerTerdaftar', { nama: providerLabel }),
+            t('penyedia.penyediaDibuat')
+          );
+        }
+
+        handleOpenDrawer(created, effectiveApiKey ? 'credentials' : 'models');
+      } catch (err: unknown) {
+        const errMsg = pesanGalatMentah(err);
+        toast.error(t('penyedia.gagalDaftarkanProvider', { pesan: errMsg }));
+      } finally {
+        setIsSaving(false);
+        setSavingStep('');
+      }
+    }
+  };
+
+  return {
+    currentPreset,
+    showPresetPicker,
+    setShowPresetPicker,
+    modalMode,
+    targetExistingProvider,
+    accountLabel,
+    accountLabelEdit,
+    labelBawaanTeks,
+    setAccountLabelEdit,
+    authTab,
+    setAuthTab,
+    quickApiKey,
+    setQuickApiKey,
+    showApiKey,
+    setShowApiKey,
+    authFallbackInput,
+    authExtractedToken,
+    authExtractionHint,
+    socketPingStatus,
+    selectedEgressPoolId,
+    setSelectedEgressPoolId,
+    syncAfterSave,
+    setSyncAfterSave,
+    showAdvanced,
+    setShowAdvanced,
+    galatProvider,
+    galatToken,
+    isSaving,
+    savingStep,
+    newProv,
+    setNewProv,
+    potretFormRef,
+    pilihPreset,
+    handleFallbackInputChange,
+    handleTestSocket,
+    switchToCreateNew,
+    switchAddToPool,
+    effectiveApiKey,
+    sumberGagalModal,
+    handleSubmit,
+  };
+}

@@ -215,7 +215,7 @@ describe('R-04 — judul toast validasi formulir spesifik per formulir', () => {
   });
 
   it('CreateProviderModal & Webhooks memakai judul pola yang sama (penjaga sumber)', () => {
-    expect(bacaSumber('components/providers/CreateProviderModal.tsx')).toContain(
+    expect(bacaSumber('components/providers/CreateProviderModal.tsx') + bacaSumber('lib/useSubmitProviderBaru.ts')).toContain(
       "t('penyedia.dataPenyediaTidakLengkap')",
     );
     // PR-I5: judul toast webhook kini kunci kamus (pola penyedia di atas).
