@@ -98,7 +98,8 @@ describe('B-1673: logika tampilan jujur', () => {
   });
 
   it('Client: kartu Dicabut tanpa aksi kunci hidup, aksi terminal bernama Hapus Permanen', () => {
-    const s = baca('pages/Client.tsx');
+    // B-1904 R7 Client tahap 4: aksi cabut pindah ke hook kelola.
+    const s = baca('pages/Client.tsx') + baca('lib/useKelolaKunciKlien.ts');
     // Konsolidasi Client: persembunyian aksi hidup pada kartu
     // Dicabut kini milik APIKeyCard (gerbang `dicabut` dari
     // statusKlien); label tombol terminal di kartu berbunyi

@@ -41,7 +41,8 @@ describe('B-1195: "access token" generik menjadi "token akses"', () => {
 
 describe('B-1197: "Gagal menyimpan allowed scope"', () => {
   it('toast galat simpan cakupan memakai "cakupan yang diizinkan"', () => {
-    const src = baca('pages/Client.tsx');
+    // B-1904 R7 Client tahap 4: simpan cakupan pindah ke hook kelola.
+    const src = baca('pages/Client.tsx') + baca('lib/useKelolaKunciKlien.ts');
     expect(src).not.toContain('Gagal menyimpan allowed scope: ');
     expect(src).toContain("toast.error(t('client.gagalMenyimpanCakupanPesan', { pesan: getErrorMessage(err) }));"); expect(kamusId['client.gagalMenyimpanCakupanPesan']).toBe('Gagal menyimpan cakupan yang diizinkan: {pesan}');
   });

@@ -98,11 +98,13 @@ describe('B-1095: "request" menjadi "Permintaan" di 7 situs', () => {
   });
 
   it('Client + Users: pesan konfirmasi hapus + catatan peran memakai "permintaan"', () => {
-    expect(baca('pages/Client.tsx')).not.toContain('Riwayat request milik kunci ini');
+    // B-1904 R7 Client tahap 4: pesan cabut pindah ke hook kelola.
+    const klien = baca('pages/Client.tsx') + baca('lib/useKelolaKunciKlien.ts');
+    expect(klien).not.toContain('Riwayat request milik kunci ini');
     // PR-I5: pesan kini kunci kamus; nilai id memuat frasa lama persis.
-    expect(baca('pages/Client.tsx')).toContain("t('client.cabutKunciPesan'");
+    expect(klien).toContain("t('client.cabutKunciPesan'");
     expect(kamusId['client.cabutKunciPesan']).toContain('Riwayat permintaan milik kunci ini');
-    expect(baca('pages/Client.tsx')).toContain("t('client.hapusCatatanKunciPesan'");
+    expect(klien).toContain("t('client.hapusCatatanKunciPesan'");
     expect(kamusId['client.hapusCatatanKunciPesan']).toContain('Riwayat permintaan milik kunci ini');
     // B-1904 R7 Users tahap 2-3: penjaga negatif atas halaman+anak;
     // petunjuk ubah peran kini di drawer detail anak.

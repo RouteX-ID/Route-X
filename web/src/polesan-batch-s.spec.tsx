@@ -260,7 +260,8 @@ describe('S-04 — toast sukses satu struktur berjudul', () => {
       ['components/routing/CreateRuleDrawer.tsx', "t('perutean.aturanDibuatJudul')"],
       ['pages/RoutingRules.tsx', "t('perutean.aturanDihapusJudul')"],
       ['pages/Budgets.tsx', "t('anggaran.batasDibuat')"],
-      ['pages/Client.tsx', "t('client.cakupanDiperbaruiJudul')"],
+      // B-1904 R7 Client tahap 4: simpan cakupan pindah ke hook kelola.
+      ['lib/useKelolaKunciKlien.ts', "t('client.cakupanDiperbaruiJudul')"],
       ['pages/Settings.tsx', "t('pengaturan.basisDataDipulihkan')"],
       ['components/apikeys/APIKeyCard.tsx', "t('kunciApi.disalin')"],
       ['pages/Login.tsx', "t('palet.disalin')"],

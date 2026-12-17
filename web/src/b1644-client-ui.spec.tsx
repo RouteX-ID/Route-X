@@ -175,7 +175,8 @@ const kartuDariNama = async (nama: string) => {
 
 describe('B-1644 (sumber): ukuran, pemisahan destruktif, siklus hidup', () => {
   it('Client.tsx memuat perbaikan paket', () => {
-    const src = baca('pages/Client.tsx');
+    // B-1904 R7 Client tahap 4: aksi putar/sakelar pindah ke hook kelola.
+    const src = baca('pages/Client.tsx') + baca('lib/useKelolaKunciKlien.ts');
     // Konsolidasi Client (6 Des 2026): kartu Client + sakelar
     // Toggle digantikan APIKeyCard (tombol Aktifkan/Nonaktif);
     // helper status pindah ke lib/statusKunci; tombol Hubungkan
