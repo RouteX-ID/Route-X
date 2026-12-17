@@ -103,7 +103,7 @@ describe('PR-8 — sensus situs', () => {
     ['pages/Client.tsx', 'mintaTutupUbah'],
     ['pages/Egress.tsx', 'aksiTerkunci = sumberBasi || isLoading'],
     ['pages/RoutingRules.tsx', 'rulesTerkunci = rulesBasi || isRulesLoading'],
-    ['pages/Users.tsx', 'mintaTutupBuat(tutupBuat)'],
+    ['components/users/DrawerBuatPengguna.tsx', 'mintaTutupBuat(tutupBuat)'],
     ['pages/Client.tsx', 'useDaftarkanPemeriksaKotor(kunciUbah !== null && formUbah !== null, ubahKotor)'],
     ['pages/Webhooks.tsx', "aria-label={t('webhook.riwayatAria', { nama: wh.name })}"],
     ['pages/Webhooks.tsx', 'aria-pressed={wh.enabled}'],

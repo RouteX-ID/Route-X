@@ -104,8 +104,10 @@ describe('B-1095: "request" menjadi "Permintaan" di 7 situs', () => {
     expect(kamusId['client.cabutKunciPesan']).toContain('Riwayat permintaan milik kunci ini');
     expect(baca('pages/Client.tsx')).toContain("t('client.hapusCatatanKunciPesan'");
     expect(kamusId['client.hapusCatatanKunciPesan']).toContain('Riwayat permintaan milik kunci ini');
-    expect(baca('pages/Users.tsx')).not.toContain('pada request berikutnya');
-    expect(baca('pages/Users.tsx')).toContain("t('pengguna.petunjukUbahPeran')");
+    // B-1904 R7 Users tahap 2-3: penjaga negatif atas halaman+anak;
+    // petunjuk ubah peran kini di drawer detail anak.
+    expect(baca('pages/Users.tsx') + baca('components/users/DrawerBuatPengguna.tsx') + baca('components/users/DrawerDetailPengguna.tsx')).not.toContain('pada request berikutnya');
+    expect(baca('components/users/DrawerDetailPengguna.tsx')).toContain("t('pengguna.petunjukUbahPeran')");
     expect(kamusId['pengguna.petunjukUbahPeran']).toContain('pada permintaan berikutnya');
   });
 });

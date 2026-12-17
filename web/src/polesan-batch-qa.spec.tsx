@@ -64,7 +64,14 @@ describe('Q-01 — label formulir drawer seragam gaya KPI', () => {
       'block text-xs font-semibold text-text-primary',
       'block text-label text-text-muted mb-1',
     ]],
-    ['pages/Users.tsx', [
+    // B-1904 R7 Users tahap 2-3: label drawer Buat+Kelola pindah
+    // ke anak (halaman tak lagi memuat label KPI); penjaga negatif
+    // + token KPI yang sama atas kedua berkas anak.
+    ['components/users/DrawerBuatPengguna.tsx', [
+      'block text-xs font-medium text-text-secondary',
+      'text-text-secondary text-xs font-medium mb-2',
+    ]],
+    ['components/users/DrawerDetailPengguna.tsx', [
       'block text-xs font-medium text-text-secondary',
       'text-text-secondary text-xs font-medium mb-2',
     ]],
@@ -110,6 +117,13 @@ describe('Q-01 — label formulir drawer seragam gaya KPI', () => {
       expect(isi).toContain('uppercase tracking-wider text-text-muted');
     });
   }
+
+  it('pages/Users.tsx: gaya label lama tetap hilang (label pindah ke anak)', () => {
+    const isi = baca('pages/Users.tsx');
+    for (const lama of ['block text-xs font-medium text-text-secondary', 'text-text-secondary text-xs font-medium mb-2']) {
+      expect(isi, `pages/Users.tsx memuat gaya lama: ${lama}`).not.toContain(lama);
+    }
+  });
 });
 
 describe('Q-02 — kepala kartu Anggaran lega', () => {
