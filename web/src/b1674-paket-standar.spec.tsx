@@ -253,16 +253,22 @@ describe('B-1674: lantai target sentuh kontrol utama & padat', () => {
     expect(mode).toBe(2);
     expect(s).not.toContain('gap-1.5 min-h-[36px]"');
     expect(s).not.toContain('px-3 min-h-[36px] rounded-lg');
-    expect(s).toContain('px-3 py-2 min-h-[44px] text-sm');
+    // B-1904 R7 Client tahap 1: modal Ubah pindah ke
+    // ModalUbahKlien — hitungan gabungan halaman + anak tetap,
+    // negatif dicek di keduanya.
+    const anak = baca('components/client/ModalUbahKlien.tsx');
+    const gabungan = s + anak;
+    expect(gabungan).toContain('px-3 py-2 min-h-[44px] text-sm');
     // Putaran 2: SELURUH input formulir Client (wizard dua mode +
     // modal Ubah Klien) berlantai 44px — 7 titik berpola sama.
-    const input = s.split('rounded-md px-3 py-2 min-h-[44px] text-sm').length - 1;
+    const input = gabungan.split('rounded-md px-3 py-2 min-h-[44px] text-sm').length - 1;
     expect(input).toBe(1);
     // Putaran 5: 6 input satu baris Client memakai sm:min-h-[38px]
     // agar sejajar tombol/Select 38px di desktop; textarea tetap 44px.
-    const inputSm = s.split('rounded-md px-3 py-2 min-h-[44px] sm:min-h-[38px] text-sm').length - 1;
+    const inputSm = gabungan.split('rounded-md px-3 py-2 min-h-[44px] sm:min-h-[38px] text-sm').length - 1;
     expect(inputSm).toBe(6);
     expect(s).not.toContain('rounded-md px-3 py-2 text-sm');
+    expect(anak).not.toContain('rounded-md px-3 py-2 text-sm');
   });
 
   it('tautan logo Sidebar setinggi + selebar sentuh 44px; header menyusut saat ciut', () => {

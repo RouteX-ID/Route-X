@@ -71,7 +71,7 @@ const SITUS: Array<[string, string, string, [keyof typeof kamusId, string]?]> = 
   // negatif induk dikunci uji tambahan di bawah tabel ini.
   ['components/providers/TabAutentikasiProvider.tsx', 'mis. Akun Tim Kantor, Key Cadangan, Akun Tier-2', "t('penyedia.placeholderAkunKantor')"],
   ['components/requests/RequestFilterBar.tsx', 'Cari ID permintaan, model, atau provider…', "t('permintaan.cariPlaceholder')"],
-  ['pages/Client.tsx', 'Cari berdasarkan nama atau prefix kunci…', "t('client.cariKunciApiPlaceholder')", ['client.cariKunciApiPlaceholder', 'Cari kunci API…']],
+  ['components/client/DaftarKunciKlien.tsx', 'Cari berdasarkan nama atau prefix kunci…', "t('client.cariKunciApiPlaceholder')", ['client.cariKunciApiPlaceholder', 'Cari kunci API…']],
   ['components/cli/CLIFilterToolbar.tsx', 'Cari (misal: claude, opencode)…', "t('cli.cariCliPlaceholder')", ['cli.cariCliPlaceholder', 'Cari CLI…']],
   ['pages/AuditLogs.tsx', 'Aksi persis, mis. provider.create', "t('audit.contohAksi')", ['audit.contohAksi', 'provider.create']],
   ['pages/AuditLogs.tsx', 'Jenis sumber daya, mis. provider', "t('audit.contohSumberDaya')", ['audit.contohSumberDaya', 'provider']],

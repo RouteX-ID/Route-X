@@ -8,11 +8,21 @@ import { kamusEn } from '../lib/bahasa/kamus-en';
 // Client (tidak ada spec halaman Client; pola sensus B-1649: baca
 // sumber produksi dan kunci ejaannya, bukan render halaman penuh).
 const SUMBER = readFileSync(resolve(process.cwd(), 'src/pages/Client.tsx'), 'utf-8');
+// B-1904 R7 Client tahap 1: modal Ubah pindah ke ModalUbahKlien.
+const ANAK = readFileSync(
+  resolve(process.cwd(), 'src/components/client/ModalUbahKlien.tsx'),
+  'utf-8',
+);
+// B-1904 R7 Client tahap 2: daftar kunci pindah ke DaftarKunciKlien.
+const ANAK_DAFTAR = readFileSync(
+  resolve(process.cwd(), 'src/components/client/DaftarKunciKlien.tsx'),
+  'utf-8',
+);
 
 describe('Client — sapuan backlog 7 Des 2026', () => {
   it('B-1793: #wizard-klien memakai scroll-mt-20; #daftar-klien mempertahankannya', () => {
     expect(SUMBER).toContain('<div id="wizard-klien" className="space-y-6 scroll-mt-20">');
-    expect(SUMBER).toContain(
+    expect(ANAK_DAFTAR).toContain(
       '<section id="daftar-klien" aria-label={t(\'client.daftarKlienAria\')} className="space-y-4 scroll-mt-20">'
     );
     expect(kamusId['client.daftarKlienAria']).toBe('Daftar Klien');
@@ -80,8 +90,9 @@ describe('Client — sapuan backlog 7 Des 2026', () => {
 
 describe('Client — migrasi input angka ubah (B-1846)', () => {
   it('B-1846: tujuh batas ubah memakai type="text" + inputMode="numeric", bukan type="number"', () => {
-    expect(SUMBER).toContain('inputMode="numeric"');
+    expect(ANAK).toContain('inputMode="numeric"');
     expect(SUMBER).not.toContain('type="number"');
+    expect(ANAK).not.toContain('type="number"');
   });
 
   it('B-1846: validator angka() menolak pecahan dan notasi ilmiah (pola B-1843)', () => {
@@ -94,5 +105,6 @@ describe('Client — migrasi input angka ubah (B-1846)', () => {
     // min={1} di berkas ini sudah dicabut; penolakan pecahan/notasi
     // ilmiah tetap dikunci validator angka() di atas.
     expect(SUMBER).not.toContain('min={');
+    expect(ANAK).not.toContain('min={');
   });
 });

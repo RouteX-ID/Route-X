@@ -50,7 +50,7 @@ describe('B-1660: padding ganda Card hilang (padding hanya di badan)', () => {
     ['components/users/TabelPengguna.tsx', 'bodyClassName="p-3 sm:p-5 space-y-3"'],
     ['pages/Budgets.tsx', 'bodyClassName="p-3 sm:p-5 space-y-4"'],
     ['pages/Egress.tsx', 'bodyClassName="p-3 sm:p-5 text-center"'], // B-1901: ritme panel standar
-    ['pages/Client.tsx', 'bodyClassName="p-3 sm:p-5 text-center text-xs text-text-muted"'], // B-1901
+    ['components/client/DaftarKunciKlien.tsx', 'bodyClassName="p-3 sm:p-5 text-center text-xs text-text-muted"'], // B-1901
   ];
 
   it.each(berkasBadan)('%s memakai bodyClassName baku', (rel, pola) => {
