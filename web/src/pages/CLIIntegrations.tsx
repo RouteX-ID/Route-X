@@ -26,6 +26,27 @@ import type { NilaiInterpolasi } from '../lib/bahasa/inti';
 import { getErrorMessage, pesanGalatMentah } from '../utils/error';
 import { useStatusSalin } from '../lib/useStatusSalin';
 
+// B-1932 (audit Astra CL03): bentuk jawaban inferensi minimum per
+// dialek. res.ok saja bukan bukti layanan inferensi siap — halaman
+// perantara HTML 200, 204 kosong, JSON rusak, dan JSON galat
+// berstatus 2xx semuanya lolos pemeriksaan lama. Objek galat
+// (field error) tidak pernah sah walau statusnya 2xx.
+function jawabanInferensiSah(dialekAnthropic: boolean, nilai: unknown): boolean {
+  if (typeof nilai !== 'object' || nilai === null || Array.isArray(nilai)) return false;
+  const obj = nilai as Record<string, unknown>;
+  if ('error' in obj && obj.error != null) return false;
+  if (dialekAnthropic) {
+    return obj.type === 'message' && Array.isArray(obj.content);
+  }
+  if (!Array.isArray(obj.choices) || obj.choices.length === 0) return false;
+  const pilihan: unknown = obj.choices[0];
+  if (typeof pilihan !== 'object' || pilihan === null) return false;
+  const p = pilihan as Record<string, unknown>;
+  return (
+    (typeof p.message === 'object' && p.message !== null) || typeof p.text === 'string'
+  );
+}
+
 const CATEGORIES = [
   'all',
   'Coding Agent',
@@ -196,12 +217,23 @@ export const CLIIntegrations: React.FC = () => {
   // pilihan konteks lingkungan. Alur laptop/PC (klien luar) pindah ke
   // halaman Client dengan kunci khusus perangkatnya sendiri.
 
+  // B-1933 (audit Astra CL04): basis alamat gateway berasal dari
+  // gateway_url yang dilaporkan API (hierarki tepercaya backend:
+  // domain kustom → PUBLIC_URL → turunan request), BUKAN origin
+  // dashboard — keduanya berbeda bila dashboard dibuka lewat alamat
+  // lain dari tujuan CLI. gateway_url kanonik backend berujung /v1;
+  // basis di sini tanpa /v1 karena banner/cuplikan menambahkan /v1
+  // sendiri (Claude/Goose tanpa). Fallback origin hanya bila API
+  // belum/tidak melaporkan alamat yang dapat dipakai.
   const publicBaseURL = useMemo(() => {
+    const dariApi = (data?.gateway_url || '').trim().replace(/\/+$/, '');
+    const basis = dariApi.endsWith('/v1') ? dariApi.slice(0, -3).replace(/\/+$/, '') : dariApi;
+    if (/^https?:\/\/\S+$/.test(basis)) return basis;
     if (typeof window !== 'undefined') {
       return window.location.origin;
     }
     return 'http://localhost:8080';
-  }, []);
+  }, [data?.gateway_url]);
 
   // Temukan aturan combo dinamis dari database. bahasa: deskripsi
   // fallback combo hasil terjemahan ikut saklar bahasa (Blacksmith
@@ -646,20 +678,64 @@ export const CLIIntegrations: React.FC = () => {
         });
       }
 
-      const latency = Math.round(performance.now() - start);
-      if (res.ok) {
+      // B-1932 (audit Astra CL03): badan dibaca PENUH di dalam
+      // tenggat yang sama (sinyal abort fetch ikut membatalkan
+      // pembacaan badan) sebelum vonis apa pun — header 200 dengan
+      // badan terhenti/HTML/kosong bukan bukti inferensi siap.
+      // Latensi diukur sesudah badan selesai, bukan sesudah header.
+      let teksBadan: string;
+      try {
+        teksBadan = await res.text();
+      } catch (err: unknown) {
+        // Abort tenggat diteruskan ke cabang catch luar (pesan
+        // batas waktu); kegagalan baca lain adalah respons tidak
+        // sah — badan mentah tidak dipantulkan ke operator.
+        if (err instanceof Error && err.name === 'AbortError') throw err;
         setDiagStatus((prev) => ({
           ...prev,
           [toolId]: {
             testing: false,
-            latency,
-            ok: true,
+            latency: Math.round(performance.now() - start),
+            ok: false,
+            kunci: 'cli.ujiResponsTidakSah',
+            nilai: { status: res.status },
           },
+        }));
+        return;
+      }
+      const latency = Math.round(performance.now() - start);
+      if (res.ok) {
+        const jenisKonten = (res.headers.get('content-type') || '').toLowerCase();
+        let terurai: unknown = null;
+        try {
+          terurai = JSON.parse(teksBadan);
+        } catch {
+          terurai = null;
+        }
+        const sah =
+          (jenisKonten.includes('application/json') || jenisKonten.includes('+json')) &&
+          jawabanInferensiSah(toolId === 'claude', terurai);
+        setDiagStatus((prev) => ({
+          ...prev,
+          [toolId]: sah
+            ? {
+                testing: false,
+                latency,
+                ok: true,
+                status: res.status,
+              }
+            : {
+                testing: false,
+                latency,
+                ok: false,
+                kunci: 'cli.ujiResponsTidakSah' as const,
+                nilai: { status: res.status },
+              },
         }));
       } else {
         let errDetail = `HTTP ${res.status}`;
         try {
-          const errJson = await res.json();
+          const errJson = JSON.parse(teksBadan);
           if (errJson?.error?.message) errDetail = errJson.error.message;
           else if (errJson?.message) errDetail = errJson.message;
         } catch {}
