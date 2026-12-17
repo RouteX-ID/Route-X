@@ -53,7 +53,7 @@ describe('B-1636 batch deviasi sensus simetri', () => {
   });
 
   it('DS-03: strip ringkasan Provider ber-padding vertikal desktop 20px', () => {
-    const p = baca('pages/Providers.tsx');
+    const p = baca('components/providers/ShowcasePreset.tsx');
     expect(p).toContain('px-3 py-3 sm:px-5 sm:py-5');
     expect(p).not.toContain('px-3 py-3 sm:px-5 sm:py-4');
   });

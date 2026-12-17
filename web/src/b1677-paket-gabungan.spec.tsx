@@ -104,8 +104,8 @@ describe('B-1677/B-1670: sapuan kosakata terkunci', () => {
   });
 
   it('label Provider yang bernama menjadi Penyedia', () => {
-    expect(baca('pages/Providers.tsx')).toContain("t('penyedia.totalPenyedia')");
-    expect(baca('pages/Providers.tsx')).toContain("t('penyedia.katalogPreset')");
+    expect(baca('components/providers/ShowcasePreset.tsx')).toContain("t('penyedia.totalPenyedia')");
+    expect(baca('components/providers/ShowcasePreset.tsx')).toContain("t('penyedia.katalogPreset')");
     // PR-I3 (temuan Blacksmith #8): asersi nilai id dipulihkan —
     // titik pakai kunci saja tidak menjamin bunyi Indonesia lama.
     expect(kamusId['penyedia.totalPenyedia']).toBe('Total Penyedia');

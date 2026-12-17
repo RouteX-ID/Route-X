@@ -102,7 +102,7 @@ describe('Panel Samar B-1623 — render komponen Dasbor', () => {
 describe('Panel Samar B-1623 — pindai sumber halaman', () => {
   const dasbor = baca('pages/Dashboard.tsx');
   const obs = baca('pages/Observability.tsx');
-  const prov = baca('pages/Providers.tsx');
+  const prov = baca('components/providers/ShowcasePreset.tsx');
 
   it('P-03: pembungkus lipatan Runtime Telemetri berpanel; hover kepala kontras di atas panel', () => {
     expect(dasbor).toContain(

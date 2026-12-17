@@ -5,15 +5,10 @@ import type { Provider, Credential, EgressPool, ProviderModel, OAuthSession } fr
 import { Button } from '../components/common/Button';
 import { Drawer } from '../components/common/Drawer';
 import { Tooltip } from '../components/common/Tooltip';
-import { PageHeader } from '../components/common/PageHeader';
 import {
   Server,
   Plus,
-  ChevronDown,
-  ChevronUp,
   Sliders,
-  Sparkles,
-  Shield,
   KeyRound,
   Bot,
 } from 'lucide-react';
@@ -33,6 +28,7 @@ import { SettingsTab } from '../components/providers/SettingsTab';
 import { CreateProviderModal } from '../components/providers/CreateProviderModal';
 import { AddModelModal } from '../components/providers/AddModelModal';
 import { ProviderCard } from '../components/providers/ProviderCard';
+import { ShowcasePreset } from '../components/providers/ShowcasePreset';
 import type { ModelTestResult } from '../components/providers/types';
 import { useToast } from '../context/ToastContext';
 import { QueryError } from '../components/common/QueryError';
@@ -695,117 +691,18 @@ export const Providers: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* ------------------------------------------------------------------- */}
-      {/* 1. HEADER HALAMAN & KATALOG PRESET SHOWCASE                         */}
-      {/* ------------------------------------------------------------------- */}
-      <PageHeader
-        description={t('penyedia.deskripsiHalaman')}
-        actions={
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={handleOpenCustomCreate}
-            icon={<Plus className="w-4 h-4" />}
-          >
-            {t('penyedia.tambahPenyediaManual')}
-          </Button>
-        }
+      <ShowcasePreset
+        isCatalogExpanded={isCatalogExpanded}
+        onToggleCatalog={() => setIsCatalogExpanded(!isCatalogExpanded)}
+        onSelectPreset={handleSelectPreset}
+        onOpenCustomCreate={handleOpenCustomCreate}
+        stripProviderTerukur={stripProviderTerukur}
+        totalProvider={providers.length}
+        healthyCount={healthyCount}
+        jumlahProviderAktif={jumlahProviderAktif}
+        stripPoolTerukur={stripPoolTerukur}
+        jumlahPoolEgress={egressPools.length}
       />
-
-      {/* Preset Showcase Accordion */}
-      <div className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="w-7 h-7 rounded-lg bg-bg-surface-2 border border-border flex items-center justify-center text-text-secondary">
-              <Sparkles className="w-3.5 h-3.5" />
-            </div>
-            <div>
-              <h3 className="text-xs font-semibold text-text-primary">
-                {t('penyedia.katalogPreset')}
-              </h3>
-            </div>
-          </div>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setIsCatalogExpanded(!isCatalogExpanded)}
-            aria-expanded={isCatalogExpanded}
-            icon={isCatalogExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-          >
-            {isCatalogExpanded ? t('umum.tutup') : t('penyedia.lihatSemua')}
-          </Button>
-        </div>
-
-        {isCatalogExpanded && (
-          <div className="divide-y divide-border/60 mt-2">
-            {KNOWN_PROVIDERS.map((preset) => (
-              <button
-                key={preset.id}
-                type="button"
-                onClick={() => handleSelectPreset(preset)}
-                className="w-full py-2.5 hover:bg-bg-surface-1/60 transition-colors flex items-center text-left gap-3 group cursor-pointer"
-              >
-                <div
-                  className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
-                  style={{ backgroundColor: preset.bgColor, border: `1px solid ${preset.borderColor}` }}
-                >
-                  <ProviderBrandIcon providerIdOrKind={preset.kind} name={preset.name} className="w-5 h-5" />
-                </div>
-                <span className="font-semibold text-xs text-text-primary truncate">{preset.displayName}</span>
-                <span className="text-label text-text-muted truncate font-mono">{t(preset.tagKey)}</span>
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* ------------------------------------------------------------------- */}
-      {/* 2. STATS SUMMARY BAR — Fase 4: strip ringkasan polos, bukan kartu */}
-      {/* B-345: angka strip hanya dari data yang benar-benar tiba.
-          Selama query berjalan — atau gagal — daftar di atas masih
-          hasil `?? []`, jadi menghitungnya menampilkan "0" karangan
-          persis pola yang ditutup B-284 di Observability. Cabang
-          belum-terukur menampilkan "—" sampai query-nya ber-data. */}
-      <div className="flex flex-wrap items-center gap-x-8 gap-y-3 bg-bg-surface-1/40 border border-border/60 rounded-xl px-3 py-3 sm:px-5 sm:py-5">
-        <span className="flex items-baseline gap-2">
-          <span className="text-xs font-medium text-text-muted">{t('penyedia.totalPenyedia')}</span>
-          <span className="text-base font-bold text-text-primary">{stripProviderTerukur ? providers.length : '—'}</span>
-        </span>
-        <span className="flex items-baseline gap-2">
-          <span className="text-xs font-medium text-text-muted">{t('penyedia.statusSehatLabel')}</span>
-          {/* B-384: warna hanya untuk nilai yang BENAR-BENAR terukur;
-              placeholder "—" selama belum ada data memakai warna
-              senyap seperti angka strip lain. Polesan P-06: warna kini
-              semantik keadaan — semua sehat emerald, sebagian amber,
-              nol sehat rose, daftar kosong terukur netral. */}
-          <span
-            className={`text-base font-bold ${
-              !stripProviderTerukur
-                ? 'text-text-muted'
-                : jumlahProviderAktif === 0
-                  ? 'text-text-primary'
-                  : healthyCount === jumlahProviderAktif
-                    ? 'text-emerald-400'
-                    : healthyCount === 0
-                      ? 'text-rose-400'
-                      : 'text-amber-400'
-            }`}
-          >
-            {stripProviderTerukur ? `${healthyCount} / ${jumlahProviderAktif}` : '—'}
-          </span>
-        </span>
-        <span className="flex items-baseline gap-2">
-          <span className="text-xs font-medium text-text-muted">{t('penyedia.poolEgress')}</span>
-          <span className="text-base font-bold text-text-primary">{stripPoolTerukur ? egressPools.length : '—'}</span>
-        </span>
-        <span className="flex items-baseline gap-2">
-          <span className="text-xs font-medium text-text-muted">{t('penyedia.enkripsiKunci')}</span>
-          <span className="text-xs font-bold text-accent-text flex items-center gap-1">
-            <Shield className="w-3.5 h-3.5" />
-            <span>AES-256-GCM</span>
-          </span>
-        </span>
-      </div>
 
       {/* ------------------------------------------------------------------- */}
       {/* 3. DAFTAR KARTU PROVIDER (RINGKAS & BERSIH)                         */}
