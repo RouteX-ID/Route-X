@@ -69,7 +69,7 @@ describe('B-1077: kata "Custom" menjadi "Kustom" di tiga permukaan provider manu
   });
 
   it('Providers: chip drawer "Custom Provider" menjadi "Penyedia Kustom"', () => {
-    const src = baca('pages/Providers.tsx');
+    const src = baca('pages/Providers.tsx') + baca('components/providers/DrawerProvider.tsx');
     expect(src).not.toContain('Custom Provider');
     expect(src).toContain("{t('penyedia.penyediaKustom')}");
   });

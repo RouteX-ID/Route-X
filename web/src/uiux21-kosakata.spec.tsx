@@ -204,8 +204,8 @@ describe('B-1102: instruksi auth ProviderIcons memakai "buat" + "segarkan-otomat
   it('situs tambahan (terlewat sensus): teks bantuan OAuth CredentialsTab memakai "segarkan-otomatis"', () => {
     // Bantuan "OAuth Token Exchange Engine" menulis frasa yang sama
     // dengan instruksi preset :123 — satu konsep, satu kata.
-    const src = baca('components/providers/CredentialsTab.tsx');
-    expect(src).not.toContain('mengaktifkan auto-refresh tanpa input');
+    const src = baca('components/providers/FormTambahKredensial.tsx');
+    expect(src + baca('components/providers/CredentialsTab.tsx')).not.toContain('mengaktifkan auto-refresh tanpa input');
     expect(src).toContain("t('penyedia.mesinPertukaranDeskripsi')");
   });
 

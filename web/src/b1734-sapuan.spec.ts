@@ -132,7 +132,7 @@ describe('ronde 2 — paritas EditRuleDrawer terhadap CreateRuleDrawer', () => {
 
 describe('ronde 3 — sisa CredentialsTab: RefreshCw + lantai tombol form inline', () => {
   it('RefreshCw membawa shrink-0; Batal + Simpan berlantai eksplisit', () => {
-    const sumber = bacaWeb('components/providers/CredentialsTab.tsx');
+    const sumber = bacaWeb('components/providers/FormTambahKredensial.tsx');
     expect(sumber).toContain(
       '<RefreshCw className="w-3.5 h-3.5 shrink-0 animate-spin" />',
     );
@@ -149,7 +149,8 @@ describe('ronde 3 — sisa CredentialsTab: RefreshCw + lantai tombol form inline
 
 describe('ronde 2 — ikon tombol CredentialsTab tidak menyusut', () => {
   it('keenam ikon membawa shrink-0', () => {
-    const sumber = bacaWeb('components/providers/CredentialsTab.tsx');
+    // B-1904 R7 tahap 1: ikon header/strategi di induk, ikon form di anak — gabungan.
+    const sumber = bacaWeb('components/providers/CredentialsTab.tsx') + bacaWeb('components/providers/FormTambahKredensial.tsx');
     for (const ikon of [
       '<Plus className="w-3.5 h-3.5 shrink-0" />',
       '<RotateCcw className="w-3 h-3 shrink-0" />',

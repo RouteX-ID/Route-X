@@ -13,7 +13,11 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const baca = (rel: string) => readFileSync(resolve(__dirname, rel), 'utf8');
-const kredensial = baca('components/providers/CredentialsTab.tsx');
+// B-1904 R7 CredentialsTab tahap 1: form inline di FormTambahKredensial —
+// penjaga membaca induk + anak agar hitungan & negatif tetap utuh.
+const kredensial =
+  baca('components/providers/CredentialsTab.tsx') +
+  baca('components/providers/FormTambahKredensial.tsx');
 
 const hitung = (teks: string, jarum: string) => teks.split(jarum).length - 1;
 

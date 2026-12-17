@@ -33,7 +33,7 @@ import { bacaSumber as baca } from './test/mock-bersama';
 describe('B-1195: "access token" generik menjadi "token akses"', () => {
   it('title + aria-label tombol segarkan sesi OAuth memakai "token akses"', () => {
     const src = baca('components/providers/CredentialsTab.tsx');
-    expect(src).not.toContain('Segarkan access token OAuth sekarang');
+    expect(src + baca('components/providers/FormTambahKredensial.tsx')).not.toContain('Segarkan access token OAuth sekarang');
     expect(src).toContain("title={t('penyedia.segarkanTokenTitle')}");
     expect(src).toContain("aria-label={t('penyedia.segarkanTokenTitle')}");
   });
@@ -95,7 +95,7 @@ describe('B-1202: sub-label "Proxies"', () => {
 describe('B-1203: toast "Masked key disalin"', () => {
   it('umpan-balik salin kunci memakai "Kunci bertopeng disalin"', () => {
     const src = baca('components/providers/CredentialsTab.tsx');
-    expect(src).not.toContain("'Masked key disalin'");
+    expect(src + baca('components/providers/FormTambahKredensial.tsx')).not.toContain("'Masked key disalin'");
     expect(src).toContain("t('penyedia.kunciBertopengDisalin')");
   });
 });
@@ -103,7 +103,7 @@ describe('B-1203: toast "Masked key disalin"', () => {
 describe('B-1204: parenthetical "(Load Balanced)"', () => {
   it('toast strategi memakai "Round Robin (Beban Seimbang)"', () => {
     const src = baca('components/providers/CredentialsTab.tsx');
-    expect(src).not.toContain('Round Robin (Load Balanced)');
+    expect(src + baca('components/providers/FormTambahKredensial.tsx')).not.toContain('Round Robin (Load Balanced)');
     expect(src).toContain("t('penyedia.roundRobinBebanSeimbang')");
     // String terglos batas #7 dipertahankan utuh.
     expect(src).toContain("t('penyedia.priorityFailoverUtamaCadangan')");
@@ -121,7 +121,7 @@ describe('B-1204: parenthetical "(Load Balanced)"', () => {
 describe('B-1205: "Gagal merefresh token"', () => {
   it('toast galat segarkan token memakai "Gagal menyegarkan token"', () => {
     const src = baca('components/providers/CredentialsTab.tsx');
-    expect(src).not.toContain('Gagal merefresh token: ');
+    expect(src + baca('components/providers/FormTambahKredensial.tsx')).not.toContain('Gagal merefresh token: ');
     expect(src).toContain("toast.error(t('penyedia.gagalSegarkanToken', { pesan: errMsg }));");
   });
 });

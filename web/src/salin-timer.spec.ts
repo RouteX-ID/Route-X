@@ -43,6 +43,11 @@ describe('salin-timer — clear-before-set di semua situs salin (B-921)', () => 
       expect(src, rel).toMatch(/\buseStatusSalin(?:<[^>]+>)?\s*\(/);
       expect(src, rel).not.toContain('copyTimerRef');
     }
+    // B-1904 R7 tahap 1: form inline di anak — negatif timer tetap
+    // menjangkau anak (positif useStatusSalin tetap milik induk).
+    const anak = baca('components/providers/FormTambahKredensial.tsx');
+    expect(anak).not.toContain('TimersRef.current.push');
+    expect(anak).not.toContain('copyTimerRef');
     // CLIIntegrations: push tersisa hanya untuk umpan-balik apply
     // per-toolId (hapus per kunci, aman); situs salin kunci wajib
     // memakai timer tunggal clear-before-set.

@@ -159,6 +159,7 @@ describe('T-03: emoji/glif bukan lagi ikonografi di permukaan batch ini', () => 
     ['components/egress/CloudProvisionDrawer.tsx', 'Provisioning Egress'],
     ['components/egress/EgressProbeFeedback.tsx', 'Panel Probe Egress'],
     ['components/providers/CredentialsTab.tsx', 'Strategi Kredensial'],
+    ['components/providers/FormTambahKredensial.tsx', 'Form Tambah Kredensial'],
   ];
   const polaEmoji =
     /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}]/u;
@@ -193,7 +194,8 @@ describe('T-04: dialog di luar 8 sensus mengikuti pola S-02', () => {
     expect(src).toContain('keys.find(');
   });
   it('Hapus Kredensial + Hapus Model: label "Ya, Hapus"', () => {
-    const src = sumber('pages/Providers.tsx');
+    // B-1904 R7 tahap 3: handler hapus kunci/model pindah ke hook.
+    const src = sumber('pages/Providers.tsx') + sumber('lib/useDataProviders.ts');
     expect(src).not.toContain("confirmText: 'Hapus Kredensial'");
     expect(src).not.toContain("confirmText: 'Hapus Model'");
     expect(src.match(/confirmText: t\('penyedia\.yaHapus'\)/g)?.length).toBeGreaterThanOrEqual(2);

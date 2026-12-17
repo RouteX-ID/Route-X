@@ -170,7 +170,8 @@ describe('S-02 — pola teks dialog konfirmasi', () => {
     expect(kamusId['pengguna.yaNonaktifkan']).toBe('Ya, Nonaktifkan');
     expect(bacaSumber('pages/Webhooks.tsx')).toContain("confirmText: t('webhook.yaHapus')");
     expect(kamusId['webhook.yaHapus']).toBe('Ya, Hapus');
-    expect(bacaSumber('pages/Providers.tsx')).toContain(
+    // B-1904 R7 tahap 3: handler hapus pindah ke hook useDataProviders.
+    expect(bacaSumber('lib/useDataProviders.ts')).toContain(
       "confirmText: t('penyedia.hapusPermanenKonfirmasi')",
     );
   });
@@ -249,7 +250,7 @@ describe('S-04 — toast sukses satu struktur berjudul', () => {
       ['pages/Users.tsx', "t('pengguna.dibuatJudul')"],
       ['pages/Users.tsx', "t('pengguna.dihapusJudul')"],
       ['pages/Users.tsx', "t('pengguna.sandiDisetelUlangJudul')"],
-      ['pages/Providers.tsx', "t('penyedia.penyediaDihapus')"],
+      ['lib/useDataProviders.ts', "t('penyedia.penyediaDihapus')"], // B-1904 R7 tahap 3
       ['pages/Providers.tsx', "t('penyedia.disalin')"],
       ['pages/Providers.tsx', "t('penyedia.probeSelesai')"],
       ['components/providers/CredentialsTab.tsx', "t('penyedia.tokenDiperbarui')"],

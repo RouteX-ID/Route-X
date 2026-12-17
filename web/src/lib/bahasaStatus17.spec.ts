@@ -205,7 +205,7 @@ describe('sensus permukaan B-988..B-996', () => {
     const modal = bacaSrc('components/providers/CreateProviderModal.tsx');
     expect(modal).toContain("region: ep.region || t('penyedia.regionBawaan')");
     expect(modal).not.toContain("Region: ${ep.region || 'Default'}");
-    const kred = bacaSrc('components/providers/CredentialsTab.tsx');
+    const kred = bacaSrc('components/providers/CredentialsTab.tsx') + bacaSrc('components/providers/FormTambahKredensial.tsx');
     expect(kred.match(/region: ep\.region \|\| t\('penyedia\.regionBawaan'\)/g)?.length).toBe(3);
     expect(kred).not.toContain("Region: ${ep.region || 'Default'}");
   });

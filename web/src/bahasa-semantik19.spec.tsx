@@ -168,7 +168,7 @@ describe('B-1060: 16 tombol mata membawa aria-pressed yang mengikuti keadaan', (
     { berkas: 'components/egress/CreateEgressDrawer.tsx', penanda: ['setShowProxyUrl(!showProxyUrl)'] },
     { berkas: 'components/egress/EditEgressDrawer.tsx', penanda: ['setShowProxyUrl(!showProxyUrl)'] },
     { berkas: 'components/providers/CreateProviderModal.tsx', penanda: ['setShowApiKey(!showApiKey)'] },
-    { berkas: 'components/providers/CredentialsTab.tsx', penanda: ['setShowNewKeySecret(!showNewKeySecret)'] },
+    { berkas: 'components/providers/FormTambahKredensial.tsx', penanda: ['setShowNewKeySecret(!showNewKeySecret)'] },
     {
       berkas: 'pages/ChangePassword.tsx',
       penanda: [

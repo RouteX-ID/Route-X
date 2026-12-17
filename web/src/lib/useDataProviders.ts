@@ -1,0 +1,409 @@
+import { useEffect, useRef, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { api } from '../api/client';
+import type { Provider, Credential, EgressPool, ProviderModel, OAuthSession } from '../types';
+import { pesanHasilSinkron } from '../components/providers/providerMatching';
+import { useToast } from '../context/ToastContext';
+import { useBahasa } from './bahasa/BahasaProvider';
+import { bahasaAktif } from './bahasa/inti';
+import { pesanGalatMentah } from '../utils/error';
+
+// B-1904 R7 Providers tahap 3: data + handler toggle/sync/hapus
+// halaman Providers dipindah utuh dari Providers.tsx ke hook ini.
+// Kunci query, invalidasi, penjaga klik-ganda, dan urutan toast
+// TIDAK berubah — hanya kepemilikan state-nya yang berpindah.
+// Dua efek samping milik halaman diteruskan sebagai callback:
+// reset hasil uji model saat rincian dimuat ulang, dan tutup
+// drawer sesudah provider terhapus.
+export function useDataProviders(opsi: {
+  onRincianDireset: () => void;
+  onProviderDihapus: () => void;
+}) {
+  const { toast, confirmModal } = useToast();
+  const { t } = useBahasa();
+
+  const queryClient = useQueryClient();
+
+
+  // Data Utama (TanStack Query). Penanda `terpotong` dari listAll ikut
+  // dipertahankan (sisa V-FF-28): daftar yang tidak terbaca utuh wajib
+  // menampilkan peringatan, bukan tampil seolah lengkap.
+  const { data: provsData, isLoading: isProvidersLoading, isError: isProvidersError, error: providersError, refetch: refetchProviders } = useQuery({
+    queryKey: ['providers'],
+    queryFn: async () => {
+      const res = await api.providers.listAll();
+      const items = Array.isArray(res) ? res : (res as { items?: Provider[] }).items || [];
+      return { items, terpotong: !Array.isArray(res) && !!(res as { terpotong?: boolean }).terpotong };
+    },
+  });
+  const providers: Provider[] = provsData?.items ?? [];
+  const providersTerpotong = !!provsData?.terpotong;
+
+  const { data: poolsData, isError: isPoolsError } = useQuery({
+    queryKey: ['egressPools'],
+    queryFn: async () => {
+      const res = await api.egress.list();
+      return res.items || [];
+    },
+  });
+  const egressPools: EgressPool[] = poolsData ?? [];
+
+  // Ringkasan Pool Terpadu (Kredensial & Sesi OAuth untuk setiap Provider).
+  // Kegagalan memuat salah satu sumber TIDAK lagi ditelan menjadi daftar
+  // kosong (audit3 B-075): entri ditandai `gagalMuat` dan ProviderCard
+  // menampilkan penanda gagal-muat, bukan "Belum ada kredensial".
+  const { data: poolsSummary = {}, isLoading: ringkasanMemuat } = useQuery({
+    queryKey: ['providersPoolSummary', providers.map((p) => p.id).join(',')],
+    enabled: providers.length > 0,
+    queryFn: async () => {
+      const summaryMap: Record<
+        string,
+        { credentials: Credential[]; oauthSessions: OAuthSession[]; gagalMuat?: boolean }
+      > = {};
+
+      await Promise.all(
+        providers.map(async (p) => {
+          let gagalMuat = false;
+          const [credsRes, oauthRes] = await Promise.all([
+            api.credentials.list(p.id).catch(() => {
+              gagalMuat = true;
+              return { items: [] as Credential[] };
+            }),
+            api.providers.listOAuthSessions(p.id).catch(() => {
+              gagalMuat = true;
+              return { items: [] as OAuthSession[] };
+            }),
+          ]);
+          summaryMap[p.id] = {
+            credentials: credsRes.items || [],
+            oauthSessions: oauthRes.items || [],
+            ...(gagalMuat ? { gagalMuat: true } : {}),
+          };
+        })
+      );
+
+      return summaryMap;
+    },
+    staleTime: 10_000,
+  });
+
+  const [selectedProvider, setSelectedProvider] = useState<Provider | null>(null);
+  // Penjaga race: abaikan respons basi bila user sudah pindah ke provider lain.
+  const providerDetailsReqRef = useRef(0);
+
+  // Data Child untuk Selected Provider
+  const [credentials, setCredentials] = useState<Credential[]>([]);
+  const [models, setModels] = useState<ProviderModel[]>([]);
+  const [oauthSessions, setOauthSessions] = useState<OAuthSession[]>([]);
+  const [providerDetailsError, setProviderDetailsError] = useState<string | null>(null);
+  // B-446/B-448: rincian hanya sah untuk provider yang selesai
+  // dimuat; selama berganti provider keadaannya belum terukur.
+  const [providerDetailsLoading, setProviderDetailsLoading] = useState(false);
+  const [detailsProviderId, setDetailsProviderId] = useState<string | null>(null);
+  // Error sesi OAuth TERPISAH dari daftarnya: kegagalan memuat tidak boleh
+  // lagi ditelan menjadi daftar kosong (audit3 V-FJ-15).
+  const [oauthSessionsError, setOauthSessionsError] = useState<string | null>(null);
+
+  // Status Aksi toggle/sync/hapus (probe/uji model/preset proxy tetap di halaman)
+  const [togglingProviderId, setTogglingProviderId] = useState<string | null>(null);
+  const [syncingId, setSyncingId] = useState<string | null>(null);
+  // B-984: kredensial yang sedang ditoggle (PUT berjalan) —
+  // diteruskan ke CredentialsTab sebagai togglingKeyId.
+  const [togglingKeyId, setTogglingKeyId] = useState<string | null>(null);
+  // B-1072 (Putaran #20 K-02): provider / kredensial / model
+  // yang sedang dihapus — pola B-1050: ref sinkron menahan klik
+  // kedua bahkan sebelum render ulang; state-nya menonaktifkan
+  // tombol Hapus di tab pemiliknya (diteruskan sebagai prop).
+  const [deletingProviderId, setDeletingProviderId] = useState<string | null>(null);
+  const deletingProviderIdRef = useRef<string | null>(null);
+  const [deletingCredentialId, setDeletingCredentialId] = useState<string | null>(null);
+  const deletingCredentialIdRef = useRef<string | null>(null);
+  const [deletingModelId, setDeletingModelId] = useState<string | null>(null);
+  const deletingModelIdRef = useRef<string | null>(null);
+
+  // ---------------------------------------------------------------------------
+  // Load Data Utama
+  // ---------------------------------------------------------------------------
+  const loadData = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['providers'] }),
+      queryClient.invalidateQueries({ queryKey: ['providersPoolSummary'] }),
+      queryClient.invalidateQueries({ queryKey: ['egressPools'] }),
+    ]);
+  };
+
+  // Sinkronisasi selectedProvider ketika data query diperbarui.
+  // Hanya ganti objek bila isinya benar-benar berubah (audit F7): versi
+  // lama mengganti identitas objek pada SETIAP refetch, dan effect di
+  // SettingsTab yang bergantung pada identitas itu menginisialisasi
+  // ulang form — menghapus edit operator yang belum disimpan.
+  useEffect(() => {
+    if (selectedProvider) {
+      const found = providers.find((p: Provider) => p.id === selectedProvider.id);
+      if (found && JSON.stringify(found) !== JSON.stringify(selectedProvider)) {
+        setSelectedProvider(found);
+      }
+    }
+  }, [providers]);
+
+  // ---------------------------------------------------------------------------
+  // Load Detail Child untuk Provider Terpilih (Credentials, Models, OAuth)
+  // ---------------------------------------------------------------------------
+  const loadProviderDetails = async (providerId: string) => {
+    const reqId = ++providerDetailsReqRef.current;
+    setProviderDetailsError(null);
+    setOauthSessionsError(null);
+    // B-446: bersihkan rincian provider SEBELUMNYA segera — selama
+    // muatan provider baru berjalan, baris lama tidak boleh tampil
+    // atau dapat diaksi di drawer provider lain (pola Webhooks
+    // V-FF-21: bersihkan lebih dulu, baru muat).
+    setCredentials([]);
+    setModels([]);
+    setOauthSessions([]);
+    opsi.onRincianDireset();
+    setDetailsProviderId(null);
+    setProviderDetailsLoading(true);
+    try {
+      const [credsRes, modsRes] = await Promise.all([
+        api.credentials.list(providerId),
+        api.providers.models(providerId),
+      ]);
+      if (providerDetailsReqRef.current !== reqId) return;
+      setCredentials(credsRes.items || []);
+      setModels(modsRes.items || []);
+      setDetailsProviderId(providerId);
+    } catch (err) {
+      if (providerDetailsReqRef.current !== reqId) return;
+      setCredentials([]);
+      setModels([]);
+      setOauthSessions([]);
+      setProviderDetailsError(pesanGalatMentah(err));
+      setProviderDetailsLoading(false);
+      return;
+    }
+    // Sesi OAuth dimuat terpisah dari kredensial & model: kegagalannya
+    // dilaporkan lewat oauthSessionsError, BUKAN ditelan menjadi daftar
+    // kosong — "belum ada sesi" dan "gagal memuat sesi" adalah dua keadaan
+    // berbeda dan harus terlihat berbeda (audit3 V-FJ-15).
+    try {
+      const oauthRes = await api.providers.listOAuthSessions(providerId);
+      if (providerDetailsReqRef.current !== reqId) return;
+      setOauthSessions(oauthRes.items || []);
+    } catch (err) {
+      if (providerDetailsReqRef.current !== reqId) return;
+      setOauthSessions([]);
+      setOauthSessionsError(pesanGalatMentah(err));
+    }
+    if (providerDetailsReqRef.current === reqId) setProviderDetailsLoading(false);
+  };
+
+  // Toggle enable/disable provider (B-086): memakai rute toggle resmi
+  // dengan `enabled` eksplisit (kontrak B-088 — klien wajib mengirim
+  // nilai tujuan, bukan mengandalkan body kosong).
+  const handleToggleProvider = async (prov: Provider) => {
+    // B-1026 (pola B-984): pertahanan lapis kedua di belakang
+    // Toggle kartu yang nonaktif — tidak ada PUT toggle kedua
+    // atas provider yang sama selama PUT pertamanya berjalan.
+    if (togglingProviderId === prov.id) return;
+    setTogglingProviderId(prov.id);
+    try {
+      await api.providers.toggle(prov.id, !prov.enabled);
+      toast.success(
+        t(!prov.enabled ? 'penyedia.penyediaDiaktifkan' : 'penyedia.penyediaDinonaktifkan', { nama: prov.display_name || prov.name }),
+        t('penyedia.statusPenyediaDiubah')
+      );
+      await loadData();
+    } catch (err) {
+      toast.error(
+        t('penyedia.gagalUbahStatusPenyedia', { pesan: pesanGalatMentah(err) })
+      );
+    } finally {
+      setTogglingProviderId(null);
+    }
+  };
+
+  const handleSyncModels = async (prov: Provider) => {
+    // B-986: pertahanan lapis kedua di belakang tombol sinkronisasi
+    // yang nonaktif — tidak ada sinkronisasi kedua atas provider
+    // yang sama selama sinkronisasi pertamanya berjalan.
+    if (syncingId === prov.id) return;
+    setSyncingId(prov.id);
+    try {
+      const res = await api.providers.syncModels(prov.id);
+      // Bahasa dibaca SESUDAH await: bahasa bisa diganti dari tab
+      // lain selagi sinkron berjalan — judul t() dan isi pesan
+      // wajib satu bahasa (temuan Blacksmith ronde 2 PR #167).
+      const msg = pesanHasilSinkron(res, prov.display_name || prov.name, bahasaAktif());
+      toast.success(msg, t('penyedia.modelDisinkronkan'));
+      await loadProviderDetails(prov.id);
+      // Catatan FE-22 (PR-F1, ronde 1 Neon): daftar model global TIDAK
+      // lagi dikonsumsi lewat TanStack Query — halaman APIKeys lama
+      // dilebur ke Client pada konsolidasi 6 Des 2026 dan seluruh
+      // konsumen kini memanggil api.models.listAll() ke state lokal
+      // saat halaman terpasang, jadi tidak ada query ['models'] yang
+      // perlu (atau bisa) diinvalidasi dari sini.
+    } catch (err: unknown) {
+      const errMsg = pesanGalatMentah(err);
+      toast.error(t('penyedia.gagalTarikModel', { pesan: errMsg }));
+    } finally {
+      setSyncingId(null);
+    }
+  };
+
+  const handleDeleteProvider = async (prov: Provider) => {
+    // B-1072 (Putaran #20 K-02): lapis 1 dipasang SEBELUM
+    // konfirmasi, pola B-1050 — hapus kedua selagi konfirmasi/
+    // DELETE pertama berjalan tidak membuka konfirmasi tandingan
+    // dan tidak menerbitkan DELETE kedua.
+    if (deletingProviderIdRef.current !== null) return;
+    deletingProviderIdRef.current = prov.id;
+    setDeletingProviderId(prov.id);
+    try {
+      const confirmed = await confirmModal({
+        title: t('penyedia.hapusPenyediaJudul', { nama: prov.display_name || prov.name }),
+        message: t('penyedia.hapusPenyediaPesan'),
+        confirmText: t('penyedia.hapusPermanenKonfirmasi'),
+        danger: true,
+      });
+      if (!confirmed) return;
+
+      await api.providers.delete(prov.id);
+      toast.success(t('penyedia.penyediaDihapusPesan', { nama: prov.display_name || prov.name }), t('penyedia.penyediaDihapus'));
+      opsi.onProviderDihapus();
+      setSelectedProvider(null);
+      await loadData();
+    } catch (err) {
+      toast.error(t('penyedia.gagalHapusPenyedia', { pesan: pesanGalatMentah(err) }));
+    } finally {
+      deletingProviderIdRef.current = null;
+      setDeletingProviderId(null);
+    }
+  };
+
+  // ---------------------------------------------------------------------------
+  // Handlers: Kunci API
+  // ---------------------------------------------------------------------------
+
+  const handleToggleKey = async (cred: Credential) => {
+    if (!selectedProvider) return;
+    // B-984: pertahanan lapis kedua di belakang tombol kartu yang
+    // nonaktif — tidak ada PUT toggle kedua atas kredensial yang
+    // sama selama PUT pertamanya berjalan.
+    if (togglingKeyId === cred.id) return;
+    setTogglingKeyId(cred.id);
+    try {
+      await api.credentials.toggle(selectedProvider.id, cred.id, !cred.enabled);
+      toast.success(t(!cred.enabled ? 'penyedia.kunciDiaktifkan' : 'penyedia.kunciDinonaktifkan', { label: cred.label }), t('penyedia.statusKredensialDiubah'));
+      await loadProviderDetails(selectedProvider.id);
+      // FE-22 (issue #49): toggle kredensial mengubah hitungan
+      // ringkasan pool — loadProviderDetails hanya menyegarkan state
+      // lokal drawer, jadi ['providersPoolSummary'] wajib diinvalidasi
+      // eksplisit agar kartu pool tidak basi sampai staleTime lewat.
+      await queryClient.invalidateQueries({ queryKey: ['providersPoolSummary'] });
+    } catch (err) {
+      toast.error(t('penyedia.gagalUbahStatusKunci', { pesan: pesanGalatMentah(err) }));
+    } finally {
+      setTogglingKeyId(null);
+    }
+  };
+
+  const handleDeleteKey = async (cred: Credential) => {
+    if (!selectedProvider) return;
+    // B-1072 (Putaran #20 K-02): lapis 1 dipasang SEBELUM
+    // konfirmasi, pola B-1050 — lihat handleDeleteProvider.
+    if (deletingCredentialIdRef.current !== null) return;
+    deletingCredentialIdRef.current = cred.id;
+    setDeletingCredentialId(cred.id);
+    try {
+      const confirmed = await confirmModal({
+        title: t('penyedia.hapusKunciJudul', { label: cred.label }),
+        message: t('penyedia.hapusKunciPesan'),
+        confirmText: t('penyedia.yaHapus'),
+        danger: true,
+      });
+      if (!confirmed) return;
+
+      await api.credentials.delete(selectedProvider.id, cred.id);
+      toast.success(t('penyedia.kunciDihapusPesan', { label: cred.label }), t('penyedia.kredensialDihapus'));
+      await loadProviderDetails(selectedProvider.id);
+      // FE-22 (issue #49): hapus kredensial mengubah hitungan
+      // ringkasan pool — invalidasi ['providersPoolSummary'] eksplisit,
+      // sama seperti toggle di atas.
+      await queryClient.invalidateQueries({ queryKey: ['providersPoolSummary'] });
+    } catch (err) {
+      toast.error(t('penyedia.gagalHapusKunci', { pesan: pesanGalatMentah(err) }));
+    } finally {
+      deletingCredentialIdRef.current = null;
+      setDeletingCredentialId(null);
+    }
+  };
+
+  const handleDeleteModel = async (modelMapping: ProviderModel) => {
+    if (!selectedProvider) return;
+    // B-1072 (Putaran #20 K-02): lapis 1 dipasang SEBELUM
+    // konfirmasi, pola B-1050 — lihat handleDeleteProvider.
+    if (deletingModelIdRef.current !== null) return;
+    deletingModelIdRef.current = modelMapping.id;
+    setDeletingModelId(modelMapping.id);
+    try {
+      const confirmed = await confirmModal({
+        title: t('penyedia.hapusModelJudul', { nama: modelMapping.upstream_model_name }),
+        message: t('penyedia.hapusModelPesan', { nama: selectedProvider.display_name || selectedProvider.name }),
+        confirmText: t('penyedia.yaHapus'),
+        danger: true,
+      });
+      if (!confirmed) return;
+
+      await api.providers.deleteModel(selectedProvider.id, modelMapping.id);
+      toast.success(t('penyedia.modelDicopotPesan', { nama: modelMapping.upstream_model_name }), t('penyedia.modelDicopot'));
+      await loadProviderDetails(selectedProvider.id);
+      // Tanpa invalidasi ['models']: tidak ada konsumen TanStack
+      // Query untuk daftar model global (lihat catatan di
+      // handleSyncModels).
+    } catch (err) {
+      toast.error(t('penyedia.gagalHapusModel', { pesan: pesanGalatMentah(err) }));
+    } finally {
+      deletingModelIdRef.current = null;
+      setDeletingModelId(null);
+    }
+  };
+
+  return {
+    queryClient,
+    provsData,
+    isProvidersLoading,
+    isProvidersError,
+    providersError,
+    refetchProviders,
+    providers,
+    providersTerpotong,
+    poolsData,
+    isPoolsError,
+    egressPools,
+    poolsSummary,
+    ringkasanMemuat,
+    selectedProvider,
+    setSelectedProvider,
+    credentials,
+    models,
+    oauthSessions,
+    providerDetailsError,
+    providerDetailsLoading,
+    detailsProviderId,
+    oauthSessionsError,
+    togglingProviderId,
+    syncingId,
+    togglingKeyId,
+    deletingProviderId,
+    deletingCredentialId,
+    deletingModelId,
+    loadData,
+    loadProviderDetails,
+    handleToggleProvider,
+    handleSyncModels,
+    handleDeleteProvider,
+    handleToggleKey,
+    handleDeleteKey,
+    handleDeleteModel,
+  };
+}

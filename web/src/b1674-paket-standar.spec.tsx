@@ -191,7 +191,7 @@ describe('B-1674: padding blok luar-grid pada permukaan bernama', () => {
 
 describe('B-1674: lantai target sentuh kontrol utama & padat', () => {
   it('tab drawer Provider berlantai 44px di ponsel (3 tab)', () => {
-    const s = baca('pages/Providers.tsx');
+    const s = baca('components/providers/DrawerProvider.tsx');
     const hitung = s.split('min-h-[44px] sm:min-h-[38px] rounded-lg').length - 1;
     expect(hitung).toBe(3);
   });

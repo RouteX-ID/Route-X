@@ -239,7 +239,7 @@ describe('penjaga sumber Batch B', () => {
   });
 
   it('P-09: subteks kind drawer disembunyikan saat menduplikasi badge', () => {
-    const src = baca('pages/Providers.tsx');
+    const src = baca('components/providers/DrawerProvider.tsx');
     expect(src).toContain("selectedProvider?.kind === 'custom'");
   });
 
@@ -276,7 +276,7 @@ describe('penjaga sumber Batch B', () => {
 
   it('P-14: CredentialsTab memakai Badge bersama; Webhooks berlencana Aktif', () => {
     const cred = baca('components/providers/CredentialsTab.tsx');
-    expect(cred).not.toContain('bg-emerald-500/10 text-emerald-400 border-emerald-500/30');
+    expect(cred + baca('components/providers/FormTambahKredensial.tsx')).not.toContain('bg-emerald-500/10 text-emerald-400 border-emerald-500/30');
     const wh = baca('pages/Webhooks.tsx');
     expect(wh).toContain("<Badge variant=\"success\">{t('umum.statusAktif')}</Badge>"); expect(kamusId['umum.statusAktif']).toBe('Aktif');
   });
