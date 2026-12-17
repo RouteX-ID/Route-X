@@ -18,13 +18,28 @@
    Nama cache membawa sidik build: token __ROUTEX_VERSI_SW__ diganti
    skrip scripts/cap-versi-sw.mjs pada tahap postbuild dengan hash isi
    dist/. Setiap deploy dengan aset berbeda menghasilkan nama cache
-   baru, dan activate menghapus seluruh cache generasi lama — entri
-   /assets/ lintas generasi tidak lagi menumpuk tanpa batas di cache
-   yang sama (audit V-FF-44). */
-const CACHE = 'routex-static-__ROUTEX_VERSI_SW__';
+   baru, dan activate menghapus cache generasi lama MILIK Route-X saja
+   (prefiks kepemilikan routex-static-) — entri /assets/ lintas
+   generasi tidak lagi menumpuk tanpa batas di cache yang sama (audit
+   V-FF-44), dan cache aplikasi lain pada origin yang sama tidak ikut
+   terhapus (audit Astra PWA01).
+
+   Precache install memuat shell dokumen PLUS aset bootstrap build
+   (entry JS, impor statisnya, CSS, dan font yang dirujuk CSS): daftar
+   itu ditanam cap-versi-sw.mjs dari dist/index.html menggantikan
+   penanda di bawah. Tanpa itu muat ulang luring pertama berhenti di
+   kerangka "Memuat" karena aset awal diunduh sebelum SW mengendalikan
+   halaman (audit Astra PWA02). addAll bersifat atomik: satu aset
+   bootstrap gagal diunduh, install gagal dan versi lama tetap
+   melayani — versi baru hanya terbit setelah semua aset penting ada.
+   Chunk malas (impor dinamis per halaman) sengaja tidak di-precache;
+   ia masuk cache lewat fetch cache-first saat pertama dibuka daring. */
+const PREFIKS_CACHE = 'routex-static-';
+const CACHE = PREFIKS_CACHE + '__ROUTEX_VERSI_SW__';
 const ASSETS_RE = /^\/assets\//;
 const ICONS_RE = /^\/icons\//;
-const SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png'];
+const ASET_BOOTSTRAP = /*__ROUTEX_ASET_BOOTSTRAP__*/[];
+const SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png', ...ASET_BOOTSTRAP];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -39,7 +54,11 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) =>
+        Promise.all(
+          keys.filter((k) => k.startsWith(PREFIKS_CACHE) && k !== CACHE).map((k) => caches.delete(k))
+        )
+      )
       .then(() => self.clients.claim())
   );
 });
