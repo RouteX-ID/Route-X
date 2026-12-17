@@ -202,7 +202,7 @@ describe('CLIToolCard — live region umpan-balik apply & diagnostik (B-969)', (
     );
     const cocok = screen
       .getAllByRole('status')
-      .find((el) => el.textContent?.includes('200 OK • Terhubung (42ms)'));
+      .find((el) => el.textContent?.includes('200 OK • Terhubung') && el.textContent?.includes('42 ms'));
     expect(cocok).toBeDefined();
     expect(cocok).toHaveAttribute('aria-live', 'polite');
   });

@@ -305,7 +305,8 @@ describe('B-1130: "Mode Server Host" / "Mode Remote Client" / "Auto-Loader Shell
     expect(src).not.toContain('Auto-Loader');
     expect(src).toContain("<strong>{t('cli.modeHostServerLabel')}</strong>"); expect(kamusId['cli.modeHostServerLabel']).toBe('Mode Host Server:');
     expect(src).toContain("{t('cli.pemuatanOtomatisShellHost')}"); expect(kamusId['cli.pemuatanOtomatisShellHost']).toBe('Pemuatan-Otomatis Shell Host');
-    expect(src).toContain("{t('cli.hostSudahDilengkapi')}"); expect(kamusId['cli.hostSudahDilengkapi']).toContain('dilengkapi ');
+    // CL05 (B-1952): klaim "sudah dilengkapi" diganti bahasa bersyarat.
+    expect(src).toContain("{t('cli.pemuatanBersyarat')}"); expect(kamusId['cli.pemuatanBersyarat']).toContain('belum diperiksa');
     expect(src).toContain("<strong>{t('cli.pemuatanOtomatis')}</strong>"); expect(kamusId['cli.pemuatanOtomatis']).toBe('Pemuatan-Otomatis');
     // B-1639: "Mode Klien Remote:" PINDAH dari banner ke halaman
     // Client — banner tidak lagi memuat konteks remote sama sekali.

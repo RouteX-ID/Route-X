@@ -88,13 +88,14 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
   const pesanDiag = !diag
     ? undefined
     : diag.ok
-      ? t('cli.terhubungLatensi', {
+      ? t('cli.terhubungStatus', {
           // B-1932: status sebenarnya; "OK" hanya untuk 200.
+          // CL06 (B-1953): tanpa angka latensi di kalimat — satu
+          // label durasi di sisi kanan kotak diagnostik.
           status:
             diag.status === undefined || diag.status === 200
               ? '200 OK'
               : String(diag.status),
-          latensi: diag.latency ?? 0,
         })
       : diag.kunci
         ? t(diag.kunci, diag.nilai)
@@ -511,7 +512,7 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
               // red-500/10 (di bawah AA 4,5:1); penuh 5,48:1,
               // sama dengan warna pesan di kotak ini. Dikunci di
               // kontras-token.spec.ts.
-              <span className="text-label font-bold">{diag.latency}ms</span>
+              <span className="text-label font-bold whitespace-nowrap shrink-0">{diag.latency} ms</span>
             )}
           </div>
         )}
