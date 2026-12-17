@@ -210,7 +210,7 @@ describe('Egress Page — Unit & Modular Decomposition Tests', () => {
 
     // Drawer muncul
     expect(screen.getByRole('dialog')).toBeInTheDocument();
-    expect(screen.getByText('Tambah Pool Proxy Egress')).toBeInTheDocument();
+    expect(screen.getByText('Tambah Pool Proksi Egress')).toBeInTheDocument();
 
     // Isi formulir
     const nameInput = screen.getByPlaceholderText('residential-sg-1 atau my-proxy');
@@ -236,7 +236,7 @@ describe('Egress Page — Unit & Modular Decomposition Tests', () => {
     });
 
     expect(mockToastSuccess).toHaveBeenCalledWith(
-      'Pool proxy egress baru berhasil ditambahkan.',
+      'Pool proksi egress baru berhasil ditambahkan.',
       'Egress Dibuat'
     );
   });
@@ -263,7 +263,7 @@ describe('Egress Page — Unit & Modular Decomposition Tests', () => {
     fireEvent.click(editButtons[0]);
 
     // Drawer edit terbuka
-    expect(screen.getByText('Ubah Pool Proxy Egress')).toBeInTheDocument();
+    expect(screen.getByText('Ubah Pool Proksi Egress')).toBeInTheDocument();
 
     // Ganti wilayah (field bobot alokasi sudah dicabut dari UI —
     // Putaran #53: nilainya tidak dibaca logika pemilihan mana pun)
@@ -285,7 +285,7 @@ describe('Egress Page — Unit & Modular Decomposition Tests', () => {
     });
 
     expect(mockToastSuccess).toHaveBeenCalledWith(
-      'Pool proxy egress berhasil diperbarui.',
+      'Pool proksi egress berhasil diperbarui.',
       'Perubahan Disimpan'
     );
   });

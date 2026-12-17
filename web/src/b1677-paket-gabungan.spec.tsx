@@ -150,9 +150,9 @@ describe('B-1677 putaran 2: sisa kosakata satu keluarga diselaraskan (tinjauan N
     expect(baca('components/cli/CLIEnvBanner.tsx')).toContain("t('cli.stabilitasTeks')"); expect(kamusId['cli.stabilitasTeks']).toContain('menjaga berkas');
     expect(baca('components/settings/RestoreConfirmModal.tsx')).toContain("t('pengaturan.targetBasisDataLabel')"); expect(kamusId['pengaturan.targetBasisDataLabel']).toBe('Target Basis Data:');
     expect(baca('pages/Egress.tsx')).toContain('egress.hapusPoolJudul'); expect(kamusId['egress.hapusPoolJudul']).toContain('Hapus Pool Egress?');
-    expect(baca('components/egress/CreateEgressDrawer.tsx')).toContain('egress.tambahPoolJudul'); expect(kamusId['egress.tambahPoolJudul']).toContain('Tambah Pool Proxy Egress');
+    expect(baca('components/egress/CreateEgressDrawer.tsx')).toContain('egress.tambahPoolJudul'); expect(kamusId['egress.tambahPoolJudul']).toContain('Tambah Pool Proksi Egress');
     expect(baca('components/egress/CreateEgressDrawer.tsx')).toContain('egress.simpanPool'); expect(kamusId['egress.simpanPool']).toContain('Simpan Pool Egress');
-    expect(baca('components/egress/EditEgressDrawer.tsx')).toContain('egress.ubahPoolJudul'); expect(kamusId['egress.ubahPoolJudul']).toContain('Ubah Pool Proxy Egress');
+    expect(baca('components/egress/EditEgressDrawer.tsx')).toContain('egress.ubahPoolJudul'); expect(kamusId['egress.ubahPoolJudul']).toContain('Ubah Pool Proksi Egress');
     expect(baca('components/apikeys/APIKeyScopeDrawer.tsx')).toContain("t('kunciApi.cakupanJudul')");
     expect(kamusId['kunciApi.cakupanJudul']).toBe('Cakupan Model & Penyedia yang Diizinkan');
     expect(baca('components/routing/RuleCard.tsx')).toContain('perutean.penyediaTerpilih'); expect(kamusId['perutean.penyediaTerpilih']).toContain('Penyedia Terpilih');

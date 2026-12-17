@@ -5,13 +5,14 @@
 // (B-149)/(B-154) dari deskripsi katalog CLI sisi Go.
 //
 // Yang SENGAJA dipertahankan (butir C penugasan) dan TIDAK diuji
-// hilang di sini: "Kirim event waktu-nyata" (Webhooks.tsx:632),
-// "Direct (Tanpa Proxy)" (SettingsTab.tsx:341), "Unary HTTP",
-// "Goroutines", "A Record", "Power Dev", label "Client", singkatan
-// RPM/TPM/RPS/USD, dan nama protokol/field teknis Proxy
-// ("HTTP Proxy", "HTTPS Proxy", "SOCKS5 Proxy", "Proxy URL",
-// "Protokol Proxy"). Judul drawer "Tambah/Ubah Pool Proxy Egress"
-// juga dipertahankan sebagai nama fitur (terkunci b1677).
+// hilang di sini: "Direct (Tanpa Proxy)" (SettingsTab.tsx:341),
+// "Unary HTTP", "Goroutines", "A Record", "Power Dev", label
+// "Client", dan singkatan RPM/TPM/RPS/USD.
+// Supersesi sapuan B-1762/B-1763: "Kirim event waktu-nyata" menjadi
+// "Kirim peristiwa waktu-nyata", dan istilah drawer egress "Proxy"
+// menjadi "Proksi" ("HTTP/HTTPS/SOCKS5 Proksi", "URL Proksi",
+// "Protokol Proksi", judul "Tambah/Ubah Pool Proksi Egress" terkunci
+// b1677; "Pool"/"SOCKS5" tetap).
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -272,5 +273,9 @@ describe('B-1842/B-1845/B-1854: sapuan backlog 9 Des 2026 — label baru tampil,
     const src = baca('components/providers/AddModelModal.tsx');
     expect(src).toContain("t('penyedia.petunjukModel')");
     expect(src).not.toContain('Sesuai dokumentasi provider.');
+    // B-1854: nilai kamus ikut dikunci — kunci yang sama dengan nilai
+    // lama "provider" tidak boleh lolos hanya karena literal di
+    // komponen sudah hilang (sapuan grup D, verifikasi main 5404e398).
+    expect(kamusId['penyedia.petunjukModel']).toBe('Sesuai dokumentasi penyedia.');
   });
 });

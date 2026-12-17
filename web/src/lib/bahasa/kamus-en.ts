@@ -1676,6 +1676,7 @@ export const kamusEn: Record<KunciBahasa, string> = {
   'egress.deskripsiLabel': 'Description',
   'egress.deskripsiPlaceholder': 'Free-form notes for this pool (optional)',
   'egress.protokolProxy': 'Proxy Protocol',
+  'egress.labelProtokol': '{protokol} Proxy',
   'egress.socks5Deskripsi': 'Raw tcp/udp socket protocol with stealth transport',
   'egress.httpDeskripsi': 'Standard http proxy forwarder',
   'egress.httpsDeskripsi': 'TLS-encrypted http proxy',

@@ -176,10 +176,10 @@ describe('B-1159: keluarga "Edit" menjadi "Ubah" (6 situs)', () => {
   it('EditEgressDrawer: judul "Edit Egress Proxy Pool" hilang, "Ubah …" tampil', () => {
     const src = baca('components/egress/EditEgressDrawer.tsx');
     expect(src).not.toContain('Edit Egress Proxy Pool');
-    expect(src).toContain('egress.ubahPoolJudul'); expect(kamusId['egress.ubahPoolJudul']).toContain('Ubah Pool Proxy Egress');
+    expect(src).toContain('egress.ubahPoolJudul'); expect(kamusId['egress.ubahPoolJudul']).toContain('Ubah Pool Proksi Egress');
   });
 
-  it('render: EditEgressDrawer menampilkan judul "Ubah Pool Proxy Egress"', () => {
+  it('render: EditEgressDrawer menampilkan judul "Ubah Pool Proksi Egress"', () => {
     render(
       <ToastProvider>
         <EditEgressDrawer
@@ -190,7 +190,7 @@ describe('B-1159: keluarga "Edit" menjadi "Ubah" (6 situs)', () => {
         />
       </ToastProvider>,
     );
-    expect(screen.getByText('Ubah Pool Proxy Egress')).toBeInTheDocument();
+    expect(screen.getByText('Ubah Pool Proksi Egress')).toBeInTheDocument();
     expect(screen.queryByText('Edit Egress Proxy Pool')).not.toBeInTheDocument();
   });
 

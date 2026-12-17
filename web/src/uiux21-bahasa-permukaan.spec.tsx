@@ -147,13 +147,13 @@ describe('B-1094: parenthetical Inggris pada judul dihapus', () => {
 });
 
 describe('B-1098: deskripsi empty-state Webhooks — "real-time" menjadi "waktu-nyata"', () => {
-  it('"event real-time" hilang, "event waktu-nyata" tampil; "event" dipertahankan', () => {
+  it('"event real-time" hilang, "peristiwa waktu-nyata" tampil (B-1763)', () => {
     const src = baca('pages/Webhooks.tsx');
     expect(src).not.toContain('event real-time');
     // PR-I5: deskripsi kini kunci kamus; nilai id identik literal lama.
     expect(src).toContain("description={t('webhook.belumAdaDeskripsi')}");
     expect(kamusId['webhook.belumAdaDeskripsi']).toBe(
-      'Kirim event waktu-nyata (failover penyedia, pelanggaran kuota, perubahan kredensial) ke tujuan preset Discord, Telegram, atau Slack — atau ke endpoint HTTP/HTTPS kustom — secara otomatis.',
+      'Kirim peristiwa waktu-nyata (failover penyedia, pelanggaran kuota, perubahan kredensial) ke tujuan preset Discord, Telegram, atau Slack — atau ke endpoint HTTP/HTTPS kustom — secara otomatis.',
     );
   });
 });
