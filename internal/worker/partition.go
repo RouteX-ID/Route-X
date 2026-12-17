@@ -153,13 +153,20 @@ func (p *PartitionMaintainerJob) Run(ctx context.Context) error {
 		}
 	}
 
-	// 2. Periksa partisi DEFAULT: tidak boleh ada baris di sana
+	// 2. Periksa partisi DEFAULT: tidak boleh ada baris di sana.
+	// Kegagalan MENGHITUNG adalah kegagalan pemeriksaan, bukan temuan
+	// (DB03 audit e175746): galatnya masuk errs bernama tabel supaya
+	// status putaran jujur tercatat gagal — versi lama hanya menulis
+	// peringatan lalu continue, sehingga putaran yang sebagian gagal
+	// terlihat sukses di supervisor. Tabel berikutnya tetap dihitung,
+	// dan jumlah positif di bawah tetap sekadar peringatan.
 	for _, table := range tables {
 		defaultTable := table + "_default"
 		var count int64
 		err := conn.QueryRow(ctx, fmt.Sprintf("select count(*) from %s", defaultTable)).Scan(&count)
 		if err != nil {
 			p.logger.WarnContext(ctx, "gagal memeriksa jumlah baris partisi default", "tabel", defaultTable, "error", err)
+			errs = append(errs, repo.Err(fmt.Sprintf("memeriksa jumlah baris partisi default %s", defaultTable), err))
 			continue
 		}
 		if count > 0 {
