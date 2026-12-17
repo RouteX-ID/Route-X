@@ -107,8 +107,8 @@ describe('sensus permukaan pemakai helper labelStatus (B-955..B-960)', () => {
   });
 
   it('B-956: Users memakai labelStatusPengguna di kedua badge status', () => {
-    const src = bacaSrc('pages/Users.tsx');
-    expect(src).toContain("from '../lib/labelStatus'");
+    const src = bacaSrc('components/users/TabelPengguna.tsx');
+    expect(src).toContain("from '../../lib/labelStatus'");
     expect(src.match(/labelStatusPengguna\(u\.status\)/g)?.length).toBe(2);
     expect(src).not.toContain('>{u.status}</Badge>');
   });
