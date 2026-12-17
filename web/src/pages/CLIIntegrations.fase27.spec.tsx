@@ -191,7 +191,7 @@ describe('CLIIntegrations — chip latensi uji koneksi gagal (B-592)', () => {
       await renderHalaman();
       klikUji();
       expect(await screen.findByText(/200 OK • Terhubung/)).toBeInTheDocument();
-      expect(screen.getByText(/^\d+ms$/)).toBeInTheDocument();
+      expect(screen.getByText(/^\d+ ms$/)).toBeInTheDocument();
     } finally {
       vi.unstubAllGlobals();
     }

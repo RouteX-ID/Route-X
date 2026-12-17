@@ -578,7 +578,7 @@ describe('CLIIntegrations — validitas protokol uji + alamat gateway API (B-193
       try {
         await renderDanKlikUji();
         expect(await screen.findByText(polaPesan)).toBeInTheDocument();
-        expect(screen.queryByText(/Terhubung \(/)).not.toBeInTheDocument();
+        expect(screen.queryByText(/• Terhubung/)).not.toBeInTheDocument();
         // Badan mentah tidak dipantulkan ke operator.
         expect(screen.queryByText(/halaman perantara|rahasia-hulu/)).not.toBeInTheDocument();
       } finally {
@@ -607,7 +607,7 @@ describe('CLIIntegrations — validitas protokol uji + alamat gateway API (B-193
       expect(
         await screen.findByText(/respons HTTP 200 bukan jawaban inferensi yang sah/i),
       ).toBeInTheDocument();
-      expect(screen.queryByText(/Terhubung \(/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/• Terhubung/)).not.toBeInTheDocument();
     } finally {
       vi.unstubAllGlobals();
     }
@@ -631,7 +631,9 @@ describe('CLIIntegrations — validitas protokol uji + alamat gateway API (B-193
     );
     try {
       await renderDanKlikUji();
-      expect(await screen.findByText(/201 • Terhubung \(\d+ms\)/)).toBeInTheDocument();
+      // CL06 (B-1953): latensi hanya label kanan, bukan di kalimat.
+      expect(await screen.findByText(/201 • Terhubung$/)).toBeInTheDocument();
+      expect(screen.getByText(/^\d+ ms$/)).toBeInTheDocument();
     } finally {
       vi.unstubAllGlobals();
     }
@@ -663,7 +665,8 @@ describe('CLIIntegrations — validitas protokol uji + alamat gateway API (B-193
       fireEvent.click(
         screen.getByRole('button', { name: 'Uji sambungan OpenCode Interpreter' }),
       );
-      expect(await screen.findByText(/200 OK • Terhubung \(\d+ms\)/)).toBeInTheDocument();
+      expect(await screen.findByText(/200 OK • Terhubung$/)).toBeInTheDocument();
+      expect(screen.getByText(/^\d+ ms$/)).toBeInTheDocument();
     } finally {
       vi.unstubAllGlobals();
     }

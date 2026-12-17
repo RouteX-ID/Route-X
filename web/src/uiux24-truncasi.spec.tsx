@@ -166,8 +166,8 @@ describe('CLIToolCard — title pesan diagnostik (B-1207)', () => {
 
   it('B-1207: span pesan diagnostik sukses membawa title == pesan penuh', () => {
     renderKartuDiag({ testing: false, ok: true, latency: 42 });
-    const span = screen.getByText('200 OK • Terhubung (42ms)');
-    expect(span.getAttribute('title')).toBe('200 OK • Terhubung (42ms)');
+    const span = screen.getByText('200 OK • Terhubung');
+    expect(span.getAttribute('title')).toBe('200 OK • Terhubung');
   });
 
   it('B-1207: saat testing, span tidak membawa title pesan lama', () => {

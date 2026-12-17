@@ -94,14 +94,17 @@ export const CLIEnvBanner: React.FC<CLIEnvBannerProps> = ({
           </div>
 
           <div className="space-y-2">
+            {/* CL05 (B-1952): status hook belum diperiksa DTO
+                pindai dan tingkat sistem best-effort — bahasa
+                bersyarat + aktivasi manual, bukan klaim terpasang. */}
             <p className="text-xs text-text-secondary">
-              {t('cli.hostSudahDilengkapi')}
+              {t('cli.pemuatanBersyarat')}
               <strong>{t('cli.pemuatanOtomatis')}</strong>
-              {t('cli.hostSudahDilengkapi2')}
+              {t('cli.pemuatanBersyarat2')}
               <code>~/.bashrc</code>
-              {t('cli.hostSudahDilengkapi3')}
+              {t('cli.pemuatanBersyarat3')}
               <code>/etc/profile.d/routex.sh</code>
-              {t('cli.hostSudahDilengkapi4')}
+              {t('cli.pemuatanBersyarat4')}
             </p>
             <div className="flex items-center gap-2 bg-bg-surface-2/50 border border-border/60 p-3 rounded-lg">
               {/* P-05: path utuh SATU baris — tidak lagi patah di
