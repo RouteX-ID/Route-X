@@ -68,7 +68,7 @@ func TestMigrasiTertanamBerkesinambungan(t *testing.T) {
 	if err := checkMigrationContinuity(migs); err != nil {
 		t.Errorf("set tertanam tidak berkesinambungan: %v", err)
 	}
-	if got := migs[len(migs)-1].version; got != 34 {
-		t.Errorf("migrasi terakhir = %d, mau 34 (perbarui angka ini saat menambah migrasi)", got)
+	if got := migs[len(migs)-1].version; got != 35 {
+		t.Errorf("migrasi terakhir = %d, mau 35 (perbarui angka ini saat menambah migrasi)", got)
 	}
 }

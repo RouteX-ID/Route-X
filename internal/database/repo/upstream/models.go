@@ -551,6 +551,9 @@ type ProviderModel struct {
 	MaxContextWindow  *int
 	SupportsStreaming bool
 	SupportsTools     bool
+	// Tri-state RT01: nil belum diketahui, false eksplisit tidak mendukung.
+	SupportsVision    *bool
+	SupportsReasoning *bool
 
 	CreatedAt time.Time
 	UpdatedAt time.Time
@@ -560,7 +563,7 @@ type ProviderModel struct {
 const providerModelColumns = `
 	id::text, model_id::text, provider_id::text, upstream_model_name,
 	enabled, priority, weight, max_context_window,
-	supports_streaming, supports_tools, created_at, updated_at`
+	supports_streaming, supports_tools, supports_vision, supports_reasoning, created_at, updated_at`
 
 // scanProviderModel membaca satu baris sesuai providerModelColumns.
 func scanProviderModel(row pgxRow) (*ProviderModel, error) {
@@ -568,7 +571,7 @@ func scanProviderModel(row pgxRow) (*ProviderModel, error) {
 	err := row.Scan(
 		&pm.ID, &pm.ModelID, &pm.ProviderID, &pm.UpstreamModelName,
 		&pm.Enabled, &pm.Priority, &pm.Weight, &pm.MaxContextWindow,
-		&pm.SupportsStreaming, &pm.SupportsTools, &pm.CreatedAt, &pm.UpdatedAt,
+		&pm.SupportsStreaming, &pm.SupportsTools, &pm.SupportsVision, &pm.SupportsReasoning, &pm.CreatedAt, &pm.UpdatedAt,
 	)
 	if err != nil {
 		return nil, err
@@ -592,6 +595,9 @@ type AttachProviderParams struct {
 	MaxContextWindow  *int
 	SupportsStreaming *bool
 	SupportsTools     *bool
+	// Nil = belum diketahui (bukan false): pemetaan lama tidak disaring.
+	SupportsVision    *bool
+	SupportsReasoning *bool
 }
 
 // AttachProvider mendaftarkan satu provider sebagai penyedia sebuah model.
@@ -610,16 +616,18 @@ func (r *ModelRepo) AttachProvider(ctx context.Context, p AttachProviderParams) 
 	row := r.q.QueryRow(ctx, `
 		insert into provider_models (
 			model_id, provider_id, upstream_model_name, enabled, priority, weight,
-			max_context_window, supports_streaming, supports_tools
+			max_context_window, supports_streaming, supports_tools,
+			supports_vision, supports_reasoning
 		) values (
 			$1, $2,
 			coalesce(nullif(btrim($3), ''), (select model_id from models where id = $1)),
-			$4, $5, $6, $7, $8, $9
+			$4, $5, $6, $7, $8, $9, $10, $11
 		)
 		returning `+providerModelColumns,
 		p.ModelID, p.ProviderID, p.UpstreamModelName, boolOr(p.Enabled, true),
 		p.Priority, p.Weight, p.MaxContextWindow,
 		boolOr(p.SupportsStreaming, true), boolOr(p.SupportsTools, true),
+		p.SupportsVision, p.SupportsReasoning,
 	)
 
 	pm, err := scanProviderModel(row)
