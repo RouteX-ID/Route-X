@@ -35,7 +35,10 @@ jobs:
       - name: Build biner gateway dengan web/dist tertanam
         run: |
           docker run --rm -v "$GITHUB_WORKSPACE:/work" -w /work golang:1.27.5 bash -e /work/.github/ci/e2e-bin.sh
-          chmod +x e2e-bin/ai-gateway
+          # Tanpa chmod di runner: biner dibuat root di kontainer
+          # golang dan sudah +x dari go build; chmod oleh pengguna
+          # runner atas berkas milik root gagal (QA01, akar gagal
+          # langkah ini di e2e mingguan + e2e-singkat).
 
       - name: Playwright melawan instance goresan
         run: |

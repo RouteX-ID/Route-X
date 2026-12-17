@@ -39,8 +39,9 @@ export E2E_PASSWORD="$(acak)"
 # bawah semua python3. Pasang bila absen — kontainer berjalan sebagai
 # root (bawaan image), jadi apt-get langsung bisa.
 if ! command -v python3 >/dev/null 2>&1; then
-  apt-get update -qq
-  apt-get install -y --no-install-recommends python3
+  export DEBIAN_FRONTEND=noninteractive
+  apt-get update -qq > /tmp/apt-e2e.log 2>&1
+  apt-get install -y --no-install-recommends python3 >> /tmp/apt-e2e.log 2>&1 || { cat /tmp/apt-e2e.log; exit 1; }
 fi
 chmod +x e2e-bin/ai-gateway
 ./e2e-bin/ai-gateway > gateway.log 2>&1 &
@@ -56,4 +57,10 @@ echo "e2e: gateway goresan sehat di :18080"
 python3 scripts/ci/e2e-seed.py
 cd web
 npm ci --no-audit --no-fund
-npx playwright test --workers=1
+# QA01 (audit Astra B-1950): E2E_PLAYWRIGHT_ARGS membatasi lari ke
+# jalur singkat CI perubahan biasa (mis. satu proyek Chromium + satu
+# berkas spek interaksi). Tanpa env ini (jadwal mingguan/manual)
+# suite Playwright penuh yang berjalan, persis seperti sebelumnya.
+# Pemecahan kata disengaja: nilai env adalah daftar argumen CLI.
+# shellcheck disable=SC2086
+npx playwright test --workers=1 ${E2E_PLAYWRIGHT_ARGS:-}

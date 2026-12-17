@@ -18,8 +18,29 @@ export default defineConfig({
     env: { TZ: 'UTC' },
     setupFiles: ['./src/test/setup.ts'],
     include: ['src/**/*.{test,spec}.{ts,tsx}'],
+    // QA02 (audit Astra B-1951): penyebut cakupan adalah SELURUH src
+    // (halaman, komponen, klien API ikut), bukan hanya lib + utils —
+    // angka agregat lama bukan cakupan dashboard. Pengecualian hanya
+    // spek/tes, fixture + setup (src/test), tipe murni, dan kamus
+    // bahasa (tabel data terjemahan, dipisahkan dari cabang kritis
+    // formulir/transport). all: true memasukkan berkas yang tidak
+    // pernah dimuat tes ke penyebut. Belum ada ambang (threshold):
+    // bandingkan dulu cakupan cabang jalur gagal dari laporan
+    // json-summary sebelum menetapkan gerbang angka.
     coverage: {
-      include: ['src/lib/**', 'src/utils/**'],
+      provider: 'v8',
+      all: true,
+      include: ['src/**/*.{ts,tsx}'],
+      exclude: [
+        'src/**/*.spec.{ts,tsx}',
+        'src/**/*.test.{ts,tsx}',
+        'src/test/**',
+        'src/types/**',
+        'src/**/*.d.ts',
+        'src/lib/bahasa/kamus-*.ts',
+      ],
+      reporter: ['text-summary', 'json-summary'],
+      reportsDirectory: './coverage',
     },
     testTimeout: 15000,
   },

@@ -1,5 +1,9 @@
 # CI Route-X: tiga job paralel go/web/docker yang setara pipeline
 # Buildkite lama — gerbang merge Route-X (repo pindah ke org
+# QA01 (audit Astra B-1950): job deteksi + e2e-singkat di bawah
+# menjalankan interaksi peramban Chromium (kasus UI01/UI02/CL01/CL02)
+# pada PR/push yang menyentuh shell, komponen bersama, atau API web;
+# suite Playwright penuh tetap mingguan di e2e.yml.
 # RouteX-ID 11 Des 2026). Pola job terbukti dari uji CI penuh
 # Namespace 9 Des 2026 (hijau penuh 10m35s di shape 4x16).
 # Skrip job tinggal di .github/ci/ (dulu .buildkite/, dibersihkan
@@ -96,8 +100,18 @@ jobs:
           export GIT_CONFIG_COUNT=1
           export GIT_CONFIG_KEY_0=safe.directory
           export GIT_CONFIG_VALUE_0="$GITHUB_WORKSPACE"
+          # QA01: kegagalan diterbitkan sebagai anotasi ekor log
+          # terbaca API (pola e2e-singkat); exit code langkah tetap
+          # exit code go.sh sendiri, tanpa pipa penelan status.
+          set +e
           sudo --preserve-env=TEST_DATABASE_URL,TEST_REDIS_URL,TZ,GOFLAGS,GIT_CONFIG_COUNT,GIT_CONFIG_KEY_0,GIT_CONFIG_VALUE_0 \
-            env "PATH=$PATH" bash -e .github/ci/go.sh
+            env "PATH=$PATH" bash -e .github/ci/go.sh > go-job.log 2>&1
+          ec=$?
+          cat go-job.log
+          if [ $ec -ne 0 ]; then
+            echo "::error title=job go gagal (exit $ec)::$(tail -c 6000 go-job.log | sed 's/%/%25/g' | tr '\n\r' '  ')"
+          fi
+          exit $ec
 
   web:
     name: web — vitest + tsc + knip + build di Blacksmith 4x16
@@ -134,12 +148,25 @@ jobs:
       - name: Audit dependensi (npm audit)
         run: npm audit --audit-level=high
 
-      - name: Suite web penuh (TZ=UTC)
+      - name: Suite web penuh + cakupan seluruh src (TZ=UTC, QA02)
         env:
           TZ: UTC
         # Tanpa pipa: exit code langkah adalah exit code vitest itu
         # sendiri. Log lengkap dibaca dari keluaran job sesudahnya.
-        run: time npx vitest run
+        # QA02 (B-1951): --coverage memakai penyebut seluruh src di
+        # vitest.config.ts (bukan hanya lib+utils); ringkasan teks di
+        # log job, json-summary diunggah sebagai artefak di bawah.
+        # Belum ada ambang angka — laporan dulu, gerbang menyusul
+        # sesudah cakupan cabang jalur gagal dibandingkan.
+        run: time npx vitest run --coverage
+
+      - name: Unggah ringkasan cakupan (coverage-summary)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-summary
+          path: web/coverage/coverage-summary.json
+          if-no-files-found: ignore
 
       - name: Typecheck mandiri (tsc -b, tanpa tsbuildinfo basi)
         run: |
@@ -177,3 +204,111 @@ jobs:
 
       - name: Compose smoke (B-1518)
         run: bash -e .github/ci/compose-smoke.sh
+
+  # QA01 (audit Astra B-1950): deteksi perubahan yang relevan dengan
+  # interaksi peramban — shell (App), komponen bersama, API web,
+  # halaman Integrasi CLI, penjaga navigasi, dan perkakas e2e itu
+  # sendiri. Pemicu manual (workflow_dispatch) dan push tanpa
+  # basis (before kosong/nol) selalu relevan: operator yang meminta
+  # lari manual mendapat bukti peramban juga.
+  deteksi:
+    name: deteksi — perubahan shell/komponen/API web (QA01)
+    runs-on: ${{ vars.CI_RUNNER || 'namespace-profile-routex' }}
+    timeout-minutes: 10
+    outputs:
+      relevan: ${{ steps.saring.outputs.relevan }}
+    steps:
+      - name: Checkout (riwayat penuh untuk diff basis)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Saring berkas berubah terhadap basis
+        id: saring
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -eu
+          pola='^(web/src/App\.tsx|web/src/components/|web/src/api/|web/src/pages/CLIIntegrations\.tsx|web/src/lib/usePenjagaPerubahan|web/src/lib/penjagaNavigasi|web/e2e/|web/playwright\.config\.ts|\.github/workflows/ci\.yml|\.github/ci/e2e)'
+          if [ -z "${BASE_SHA:-}" ] || [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ]; then
+            echo "basis kosong (manual/push pertama): relevan=true"
+            echo "relevan=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git diff --name-only "$BASE_SHA" HEAD > /tmp/berubah.txt
+          echo "== berkas berubah vs $BASE_SHA =="
+          cat /tmp/berubah.txt
+          if grep -Eq "$pola" /tmp/berubah.txt; then
+            echo "relevan=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "relevan=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  # QA01: jalur singkat Playwright Chromium melawan instance goresan
+  # dari pohon yang sama (rantai build persis e2e.yml mingguan),
+  # dibatasi kasus interaksi UI01/UI02/CL01/CL02 di
+  # web/e2e/qa01-interaksi.spec.ts. Suite penuh (5 proyek) tetap
+  # mingguan — job ini menutup celah waktu regresi fokus/event asli
+  # pada perubahan shell/komponen/API, bukan menggantikannya.
+  e2e-singkat:
+    name: e2e-singkat — Chromium UI01/UI02/CL01/CL02 (QA01)
+    needs: deteksi
+    if: needs.deteksi.outputs.relevan == 'true'
+    runs-on: ${{ vars.CI_RUNNER || 'namespace-profile-routex' }}
+    timeout-minutes: 30
+    env:
+      POSTGRES_DB: routex_e2e
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Build web untuk instance goresan
+        run: |
+          docker run --rm -v "$GITHUB_WORKSPACE:/work" -w /work/web -e npm_config_cache=/tmp/.npm node:24 bash -ec 'npm ci && npm run build'
+          test -s web/dist/index.html
+
+      # Kegagalan langkah kontainer di bawah juga diterbitkan sebagai
+      # anotasi ::error berisi ekor log: log job mentah tidak selalu
+      # terbaca dari API (redirect bertanda tangan), anotasi terbaca
+      # lewat check-runs annotations — vonis gagal tidak buta.
+      - name: Build biner gateway dengan web/dist tertanam
+        run: |
+          set +e
+          docker run --rm -v "$GITHUB_WORKSPACE:/work" -w /work golang:1.27.5 bash -e /work/.github/ci/e2e-bin.sh > e2e-bin.log 2>&1
+          ec=$?
+          cat e2e-bin.log
+          if [ $ec -ne 0 ]; then
+            echo "::error title=e2e-bin gagal (exit $ec)::$(tail -c 1500 e2e-bin.log | sed 's/%/%25/g' | tr '\n\r' '  ')"
+            exit $ec
+          fi
+          # Tanpa chmod di runner: biner dibuat root di kontainer
+          # golang dan sudah +x dari go build; chmod oleh pengguna
+          # runner atas berkas milik root gagal (QA01, akar gagal
+          # langkah ini di e2e mingguan + e2e-singkat).
+
+      - name: Playwright Chromium jalur singkat melawan instance goresan
+        run: |
+          set +e
+          docker compose -f .github/ci/ci-compose.yml -p routex-ci-e2e-singkat up -d --wait postgres redis
+          docker compose -f .github/ci/ci-compose.yml -p routex-ci-e2e-singkat run --rm -e E2E_PLAYWRIGHT_ARGS='--project=chromium --retries=0 e2e/qa01-interaksi.spec.ts' e2e bash -e /work/.github/ci/e2e.sh > e2e-singkat.log 2>&1
+          ec=$?
+          cat e2e-singkat.log
+          if [ $ec -ne 0 ]; then
+            echo "::error title=e2e-singkat gagal (exit $ec)::$(tail -c 6000 e2e-singkat.log | sed 's/%/%25/g' | tr '\n\r' '  ')"
+          fi
+          docker compose -f .github/ci/ci-compose.yml -p routex-ci-e2e-singkat down -v || true
+          exit $ec
+
+      - name: Unggah artefak kegagalan e2e-singkat
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-singkat-artifacts
+          path: |
+            web/test-results/**
+            e2e-bin.log
+            e2e-singkat.log
+            gateway.log
+            echo-sisa.log
+            echo-konten.log
+          if-no-files-found: ignore
