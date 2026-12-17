@@ -5636,9 +5636,9 @@ paths:
         Mengirim ping uji dari konfigurasi formulir yang BELUM tersimpan
         (preset tujuan): operator membuktikan token/chat_id/URL benar
         sebelum webhook dibuat. Tidak ada baris basis data yang ditulis;
-        badan permintaan sama dengan Buat Webhook (name/events tidak
-        dipakai). Audit hanya mencatat kind dan hasil — URL dan token
-        tidak pernah dicatat.
+        badan permintaan hanya field tujuan Buat Webhook (name/events
+        tidak dipakai). Audit hanya mencatat kind dan hasil — URL dan
+        token tidak pernah dicatat.
       operationId: testWebhookDraft
       security:
         - SessionCookie: []
@@ -5648,7 +5648,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/CreateWebhookRequest"
+              $ref: "#/components/schemas/TestWebhookDraftRequest"
       responses:
         '200':
           description: Permintaan berhasil diproses
@@ -8529,37 +8529,75 @@ components:
           description: "Peran pengguna (B-102). Bila tidak disebut, hasilnya pengguna biasa (user) TANPA akses admin; admin hanya lahir dari nilai admin yang eksplisit."
     CreateWebhookRequest:
       type: object
+      required: [name, events]
       properties:
         name:
           type: string
+          pattern: '\S'
+          description: "Nama webhook; wajib berisi karakter bukan spasi"
         kind:
           type: string
-          enum: [generic, discord, telegram, slack]
-          description: "Jenis tujuan; kosong = generic. Untuk telegram, url diabaikan (disusun dari bot_token) dan secret dibangkitkan server bila kosong; untuk discord/slack url wajib URL webhook platformnya dan secret juga dibangkitkan server bila kosong"
+          enum: ['', generic, discord, telegram, slack]
+          description: "Jenis tujuan; absen/kosong = generic. Untuk telegram, url diabaikan (disusun dari bot_token) dan secret dibangkitkan server bila kosong; untuk discord/slack url wajib URL webhook platformnya dan secret juga dibangkitkan server bila kosong"
         config:
-          type: object
-          description: "Konfigurasi non-rahasia khas tujuan (lihat WebhookDTO.config); telegram mewajibkan chat_id"
+          type: [object, 'null']
+          description: "Konfigurasi non-rahasia khas tujuan (lihat WebhookDTO.config); telegram mewajibkan chat_id, generic/slack harus kosong"
         bot_token:
           type: string
-          description: "Khusus kind telegram: token bot dari @BotFather; backend menyusun URL Bot API darinya"
+          description: "Khusus kind telegram: token bot dari @BotFather; backend menyusun URL Bot API darinya. Untuk kind lain harus absen/kosong"
         url:
           type: string
+          description: "URL tujuan; wajib untuk kind selain telegram"
         events:
           type: array
+          minItems: 1
           items:
             type: string
             enum: ['*', request.completed, request.failed, provider.unhealthy, provider.recovered, circuit.opened, circuit.closed, budget.threshold, budget.exceeded, ratelimit.exceeded, content.blocked, api_key.created, api_key.revoked, ban.created]
         secret:
           type: string
+          description: "Secret penanda tangan HMAC; wajib untuk kind generic (absen/kosong), dibangkitkan server untuk preset bila kosong"
         enabled:
-          type: boolean
-          nullable: true
+          type: [boolean, 'null']
+          description: "Absen/null = true (bawaan pembuatan)"
         max_retries:
-          type: integer
-          nullable: true
+          type: [integer, 'null']
+          minimum: 0
+          maximum: 20
+          description: "Absen/null = 3 (bawaan pembuatan); 0 = sekali kirim saja"
         timeout_ms:
-          type: integer
-          nullable: true
+          type: [integer, 'null']
+          minimum: 1000
+          maximum: 120000
+          description: "Absen/null = 10000 (bawaan pembuatan)"
+      allOf:
+        - if:
+            required: [kind]
+            properties:
+              kind: {const: telegram}
+          then:
+            required: [bot_token, config]
+            properties:
+              bot_token: {pattern: '^\d{5,}:[A-Za-z0-9_-]{30,}$'}
+              config:
+                type: object
+                required: [chat_id]
+                properties:
+                  chat_id: {type: string, pattern: '^(-\d{1,20}|\d{1,20}|@[A-Za-z0-9_]{5,})$'}
+          else:
+            required: [url]
+            properties:
+              url: {pattern: '\S'}
+              bot_token: {const: ''}
+        - if:
+            not:
+              required: [kind]
+              properties:
+                kind: {enum: [discord, telegram, slack]}
+          then:
+            required: [secret]
+            properties:
+              secret: {pattern: '\S'}
     CredentialMetaDTO:
       type: object
       properties:
@@ -10131,6 +10169,59 @@ components:
       properties:
         model:
           type: string
+    TestWebhookDraftRequest:
+      type: object
+      description: "Badan uji ping draf webhook: hanya field tujuan yang dipakai; name/events/enabled/max_retries tidak dipakai handler uji-draf"
+      properties:
+        kind:
+          type: string
+          enum: ['', generic, discord, telegram, slack]
+          description: "Jenis tujuan; absen/kosong = generic"
+        config:
+          type: [object, 'null']
+          description: "Konfigurasi non-rahasia khas tujuan; telegram mewajibkan chat_id, generic/slack harus kosong"
+        bot_token:
+          type: string
+          description: "Khusus kind telegram: token bot dari @BotFather. Untuk kind lain harus absen/kosong"
+        url:
+          type: string
+          description: "URL tujuan; wajib untuk kind selain telegram"
+        secret:
+          type: string
+          description: "Wajib untuk kind generic (absen/kosong) agar penerima bisa memverifikasi tanda tangan uji"
+        timeout_ms:
+          type: [integer, 'null']
+          minimum: 1000
+          maximum: 120000
+          description: "Absen/null = bawaan pengiriman"
+      allOf:
+        - if:
+            required: [kind]
+            properties:
+              kind: {const: telegram}
+          then:
+            required: [bot_token, config]
+            properties:
+              bot_token: {pattern: '^\d{5,}:[A-Za-z0-9_-]{30,}$'}
+              config:
+                type: object
+                required: [chat_id]
+                properties:
+                  chat_id: {type: string, pattern: '^(-\d{1,20}|\d{1,20}|@[A-Za-z0-9_]{5,})$'}
+          else:
+            required: [url]
+            properties:
+              url: {pattern: '\S'}
+              bot_token: {const: ''}
+        - if:
+            not:
+              required: [kind]
+              properties:
+                kind: {enum: [discord, telegram, slack]}
+          then:
+            required: [secret]
+            properties:
+              secret: {pattern: '\S'}
     ToggleAPIKeyRequest:
       type: object
       required:
