@@ -72,6 +72,10 @@ describe('Q-01 — label formulir drawer seragam gaya KPI', () => {
       'block text-xs font-medium text-text-secondary',
       '"text-xs font-medium text-text-secondary"',
     ]],
+    ['components/webhooks/DrawerFormWebhook.tsx', [
+      'block text-xs font-medium text-text-secondary',
+      '"text-xs font-medium text-text-secondary"',
+    ]],
     ['components/routing/CreateRuleDrawer.tsx', [
       'block text-xs font-medium text-text-secondary mb-1',
     ]],

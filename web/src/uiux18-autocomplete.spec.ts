@@ -28,7 +28,8 @@ const SITUS: { berkas: string; id: string; keterangan: string }[] = [
   { berkas: 'components/egress/EditEgressDrawer.tsx', id: 'edit-egress-proxy-url', keterangan: 'URL proxy edit' },
   { berkas: 'components/providers/CreateProviderModal.tsx', id: 'quick-api-key', keterangan: 'kunci API cepat provider' },
   { berkas: 'components/providers/CredentialsTab.tsx', id: 'cred-secret', keterangan: 'secret kredensial' },
-  { berkas: 'pages/Webhooks.tsx', id: 'wh-secret', keterangan: 'secret webhook' },
+  // B-1904 R7 tahap 2: input rahasia drawer form pindah berkas.
+  { berkas: 'components/webhooks/DrawerFormWebhook.tsx', id: 'wh-secret', keterangan: 'secret webhook' },
 ];
 
 describe('B-1025 — autocomplete="off" pada input rahasia non-login', () => {

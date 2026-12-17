@@ -182,7 +182,8 @@ describe('B-1060: 16 tombol mata membawa aria-pressed yang mengikuti keadaan', (
       berkas: 'pages/Users.tsx',
       penanda: ['setShowNewUserPassword(!showNewUserPassword)', 'setShowResetPassword(!showResetPassword)'],
     },
-    { berkas: 'pages/Webhooks.tsx', penanda: ['setShowSecret(!showSecret)'] },
+    // B-1904 R7 tahap 2: tombol mata drawer form pindah berkas.
+    { berkas: 'components/webhooks/DrawerFormWebhook.tsx', penanda: ['setShowSecret(!showSecret)'] },
   ];
 
   for (const { berkas, penanda } of situs) {

@@ -59,9 +59,10 @@ describe('B-1670: sapuan kosakata — string baru tampil, string lama hilang', (
   });
 
   it('Webhooks: Rahasia + Langganan Peristiwa', () => {
-    // B-1904 R7 tahap 1: helper form pindah ke lib/webhookForm.ts —
-    // penjaga membaca halaman + helper, assertion sama.
-    const src = baca('pages/Webhooks.tsx') + baca('lib/webhookForm.ts');
+    // B-1904 R7 tahap 1+2: helper form pindah ke lib/webhookForm.ts,
+    // JSX drawer ke components/webhooks/DrawerFormWebhook.tsx —
+    // penjaga membaca ketiganya, assertion sama.
+    const src = baca('pages/Webhooks.tsx') + baca('lib/webhookForm.ts') + baca('components/webhooks/DrawerFormWebhook.tsx');
     // PR-I5: teks kini kunci kamus; nilai id identik literal lama.
     expect(src).toContain("t('webhook.labelRahasia')"); expect(kamusId['webhook.labelRahasia']).toBe('Rahasia *');
     expect(src).toContain("t('webhook.labelRahasiaUbah')"); expect(kamusId['webhook.labelRahasiaUbah']).toBe('Rahasia (kosongkan bila tidak dirotasi)');
