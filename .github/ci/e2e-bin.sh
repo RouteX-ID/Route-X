@@ -9,5 +9,14 @@
 # jujurnya di sini.
 set -e
 test -s web/dist/index.html
+# QA01 (B-1950): kontainer berjalan sebagai root di atas checkout
+# milik pengguna runner — penanda VCS `go build` membaca git dan
+# ditolak dubious ownership (exit 128), persis alasan GOFLAGS yang
+# sama di job go ci.yml dan service go ci-compose.yml. Tanpa baris
+# ini langkah build biner e2e.yml mingguan gagal (run RouteX
+# 49245031264) dan e2e-singkat ikut gagal di langkah yang sama.
+# Penanda VCS tidak dipakai artefak goresan ini.
+export GOFLAGS="-buildvcs=false"
+mkdir -p e2e-bin
 go build -trimpath -o e2e-bin/ai-gateway ./cmd/ai-gateway
 ./e2e-bin/ai-gateway -version || true
