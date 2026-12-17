@@ -2,6 +2,7 @@ import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { App } from './App';
+import { daftarkanPemeriksaKotor } from './lib/penjagaNavigasi';
 
 // B-837: spec pengunci TINGKAT APP untuk kebijakan penjaga Command
 // Palette (B-809, divonis B-832 dan diterima-terdokumentasi): Ctrl/⌘+K
@@ -190,5 +191,76 @@ describe('App — judul dokumen per rute (B-867)', () => {
     window.location.hash = '#/';
     fireEvent(window, new Event('hashchange'));
     await waitFor(() => expect(document.title).toBe('Dasbor — Route-X'));
+  });
+});
+
+// UI02 (audit Astra): memilih "Konfigurasi: Goose" di palet dulu
+// langsung menulis tujuan CLI ke sessionStorage SEBELUM penjaga
+// perubahan menyetujui navigasi — membatalkan dialog ("Tetap di
+// Sini") menyisakan tujuan itu, dan kunjungan CLI biasa berikutnya
+// tersaring ke goose. Tujuan kini bagian dari niat navigasi: efek
+// pemilihan hanya berjalan dalam callback sesudah persetujuan.
+describe('App — tujuan CLI palet menunggu persetujuan penjaga (UI02)', () => {
+  it('UI02: batal tidak menyisakan tujuan; setuju menjalankannya sekali; rute CLI aktif tetap memilih', async () => {
+    sessionStorage.removeItem('routex_cli_tujuan');
+    window.location.hash = '#/';
+    let jumlahEfekTujuan = 0;
+    const hitungEfek = () => {
+      jumlahEfekTujuan += 1;
+    };
+    window.addEventListener('routex:cli-tujuan', hitungEfek);
+    // Draf kotor sintetis (registri yang sama dengan yang dipakai
+    // Settings) agar penjaga navigasi benar-benar bertanya.
+    const lepasPemeriksa = daftarkanPemeriksaKotor(() => true);
+    try {
+      render(<App />);
+      await screen.findByRole('button', { name: 'Buka Drawer Uji' });
+
+      // --- Batal: tujuan tidak boleh tersimpan sebelum/sesudahnya.
+      tekanCtrlK();
+      expect(await screen.findByRole('dialog', { name: 'Palet Perintah Cepat' })).toBeInTheDocument();
+      fireEvent.click(screen.getByText('Konfigurasi: Goose'));
+      const tombolBatal = await screen.findByRole('button', { name: 'Tetap di Sini' });
+      // Selagi dialog konfirmasi tampil pun tujuan belum boleh ada.
+      expect(sessionStorage.getItem('routex_cli_tujuan')).toBeNull();
+      expect(jumlahEfekTujuan).toBe(0);
+      fireEvent.click(tombolBatal);
+      await waitFor(() =>
+        expect(screen.queryByRole('button', { name: 'Tetap di Sini' })).toBeNull(),
+      );
+      expect(window.location.hash).toBe('#/');
+      expect(sessionStorage.getItem('routex_cli_tujuan')).toBeNull();
+      expect(jumlahEfekTujuan).toBe(0);
+
+      // --- Setuju: efek pemilihan berjalan tepat sekali dan
+      // tujuan dikonsumsi halaman CLI (tidak tersisa).
+      tekanCtrlK();
+      expect(await screen.findByRole('dialog', { name: 'Palet Perintah Cepat' })).toBeInTheDocument();
+      fireEvent.click(screen.getByText('Konfigurasi: Goose'));
+      fireEvent.click(await screen.findByRole('button', { name: 'Buang Perubahan & Pindah' }));
+      await waitFor(() => expect(window.location.hash).toBe('#/cli-integrations'));
+      expect(jumlahEfekTujuan).toBe(1);
+      await waitFor(() =>
+        expect(sessionStorage.getItem('routex_cli_tujuan')).toBeNull(),
+      );
+
+      // --- Rute CLI sudah aktif: memilih alat lain dari palet
+      // adalah navigasi ke path yang sama (penjaga dilewati,
+      // B-1231) dan efeknya tetap berjalan tepat sekali.
+      tekanCtrlK();
+      expect(await screen.findByRole('dialog', { name: 'Palet Perintah Cepat' })).toBeInTheDocument();
+      fireEvent.click(screen.getByText('Konfigurasi: Aider'));
+      await waitFor(() => expect(jumlahEfekTujuan).toBe(2));
+      expect(screen.queryByRole('button', { name: 'Tetap di Sini' })).toBeNull();
+      await waitFor(() =>
+        expect(sessionStorage.getItem('routex_cli_tujuan')).toBeNull(),
+      );
+    } finally {
+      lepasPemeriksa();
+      window.removeEventListener('routex:cli-tujuan', hitungEfek);
+      sessionStorage.removeItem('routex_cli_tujuan');
+      window.location.hash = '#/';
+      fireEvent(window, new Event('hashchange'));
+    }
   });
 });

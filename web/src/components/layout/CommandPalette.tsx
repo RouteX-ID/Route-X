@@ -35,7 +35,12 @@ import { pesanGalatMentah } from '../../utils/error';
 export interface CommandPaletteProps {
   isOpen: boolean;
   onClose: () => void;
-  onNavigate: (path: string) => void;
+  // UI02 (audit Astra): parameter kedua adalah efek yang menjadi
+  // bagian dari niat navigasi — App menjalankannya hanya sesudah
+  // penjaga perubahan menyetujui perpindahan (atau langsung bila
+  // rute tujuan sudah aktif). Pembatalan membuang callback ini
+  // tanpa efek samping apa pun.
+  onNavigate: (path: string, sesudahDisetujui?: () => void) => void;
   onSelectCLI?: (toolId: string) => void;
 }
 
@@ -342,8 +347,13 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       icon: Code2,
       badge: t('palet.badgeAgenCli'),
       action: () => {
-        onNavigate('/cli-integrations');
-        onSelectCLI?.(toolId);
+        // UI02 (audit Astra): onSelectCLI dulu dipanggil seketika
+        // sesudah onNavigate, jadi tujuan tool tersimpan walau
+        // operator membatalkan dialog penjaga perubahan — kunjungan
+        // CLI biasa berikutnya ikut tersaring. Kini pemilihan tool
+        // adalah callback niat navigasi: hanya berjalan sesudah
+        // persetujuan, dan batal/diganti membuangnya bersih.
+        onNavigate('/cli-integrations', () => onSelectCLI?.(toolId));
         onClose();
       },
     })),
@@ -368,33 +378,35 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     }
   }, [selectedIndex]);
 
-  // Navigasi keyboard
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (!isOpen) return;
+  // Navigasi keyboard — UI01 (audit Astra): HANYA pada input
+  // combobox. Listener window lama menangani Enter/panah tanpa
+  // membedakan asal event, sehingga Enter pada tombol "Tutup palet
+  // perintah" (fokus sesudah Tab) menjalankan perintah pertama dan
+  // meninggalkan halaman. Tombol tutup dan tombol opsi kini
+  // menangani Enter/Space secara native (aktivasi klik peramban).
+  // Event yang sudah ditangani (defaultPrevented) dan Enter saat
+  // komposisi IME (memilih kandidat) diabaikan.
+  // B-1522 (keputusan Arpay 18 Nov 2026): TIDAK ada cabang Escape —
+  // fitur Escape dihilangkan dari seluruh aplikasi (satu-satunya
+  // pengecualian: Select menutup dropdown/sheet-nya sendiri,
+  // B-1775); palet menutup lewat klik latar, tombol tutup, atau
+  // sakelar Ctrl/⌘+K di App.
+  const tanganiKeyDownInput = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.defaultPrevented || e.nativeEvent.isComposing) return;
 
-      if (e.key === 'ArrowDown') {
-        e.preventDefault();
-        setSelectedIndex((prev) => (prev + 1) % Math.max(1, filteredItems.length));
-      } else if (e.key === 'ArrowUp') {
-        e.preventDefault();
-        setSelectedIndex((prev) => (prev - 1 + filteredItems.length) % Math.max(1, filteredItems.length));
-      } else if (e.key === 'Enter') {
-        e.preventDefault();
-        if (filteredItems[selectedIndex]) {
-          filteredItems[selectedIndex].action();
-        }
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setSelectedIndex((prev) => (prev + 1) % Math.max(1, filteredItems.length));
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setSelectedIndex((prev) => (prev - 1 + filteredItems.length) % Math.max(1, filteredItems.length));
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (filteredItems[selectedIndex]) {
+        filteredItems[selectedIndex].action();
       }
-      // B-1522 (keputusan Arpay 18 Nov 2026): TIDAK ada cabang Escape —
-      // fitur Escape dihilangkan dari seluruh aplikasi (satu-satunya pengecualian: Select menutup
-      // dropdown/sheet-nya sendiri, B-1775); palet menutup
-      // lewat klik latar atau sakelar Ctrl/⌘+K di App. Navigasi panah
-      // dan Enter di atas tidak berubah.
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, selectedIndex, filteredItems]);
+    }
+  };
 
   if (!isOpen) return null;
 
@@ -455,6 +467,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                 setQuery(e.target.value);
                 setSelectedIndex(0);
               }}
+              onKeyDown={tanganiKeyDownInput}
               className="input-ringkas flex-1 min-w-0 min-h-[44px] sm:min-h-[32px] py-1 bg-transparent border-none text-xs sm:text-sm text-text-primary placeholder:text-text-muted focus:outline-none font-sans"
             />
             {/* B-1522: chip petunjuk "ESC" di sini DIBUANG bersama

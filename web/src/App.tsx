@@ -244,7 +244,14 @@ const Shell: React.FC = () => {
   // Ronde 2 PR #61 (Codex P2): ganti=true memakai replaceState —
   // pengalihan rute lama tidak boleh menambah entri riwayat, kalau
   // tidak tombol Back terjebak bolak-balik ke hash lama.
-  const navigate = (path: string, ganti = false) => {
+  // UI02 (audit Astra): sesudahDisetujui adalah efek yang menjadi
+  // bagian dari niat navigasi (mis. tujuan tool CLI dari palet) —
+  // ia hanya berjalan di dalam jalankanNavigasi, yaitu sesudah
+  // penjaga perubahan menyetujui perpindahan atau langsung bila
+  // path tujuan sudah aktif. Pembatalan (atau dedup konfirmasi
+  // yang sedang berjalan) membuang callback itu tanpa efek
+  // samping; tidak ada keadaan tersimpan yang perlu dibersihkan.
+  const navigate = (path: string, ganti = false, sesudahDisetujui?: () => void) => {
     const jalankanNavigasi = () => {
       // B-1222: hash sah diperbarui SEBELUM hash peramban ditulis,
       // agar hashchange yang dipicu penulisan ini jatuh ke cabang
@@ -260,6 +267,9 @@ const Shell: React.FC = () => {
       // mobile (audit3 V-FF-33): versi lama membiarkan drawer tetap terbuka
       // menutupi halaman tujuan di ponsel.
       setIsMobileOpen(false);
+      // UI02: efek niat navigasi berjalan tepat sekali, sesudah
+      // perpindahan benar-benar dijalankan.
+      sesudahDisetujui?.();
     };
     // B-1231 (Putaran #27): navigasi ke path yang SEDANG AKTIF
     // bukanlah perpindahan halaman — tidak ada draf yang terbuang,
@@ -530,13 +540,21 @@ const Shell: React.FC = () => {
         <CommandPalette
           isOpen={isCommandPaletteOpen}
           onClose={() => setIsCommandPaletteOpen(false)}
-          onNavigate={navigate}
+          // UI02: callback niat navigasi palet diteruskan sebagai
+          // parameter ketiga navigate (parameter kedua adalah
+          // ganti/replaceState) agar efeknya menunggu persetujuan
+          // penjaga perubahan.
+          onNavigate={(path, sesudahDisetujui) => navigate(path, false, sesudahDisetujui)}
           onSelectCLI={(toolId) => {
             // B-489: palet dulu memanggil onSelectCLI yang tidak
             // pernah diteruskan App — memilih tool di palet hanya
             // menavigasi tanpa menyorot apa pun. Kini id tool
             // diserahkan lewat sessionStorage dan dikonsumsi
             // CLIIntegrations saat termuat (menyaring ke tool itu).
+            // UI02: pemanggilan ini sendiri kini hanya terjadi
+            // sesudah navigasi disetujui (lihat callback di
+            // CommandPalette), jadi pembatalan tidak menyisakan
+            // tujuan tersimpan.
             try {
               sessionStorage.setItem('routex_cli_tujuan', toolId);
             } catch {
