@@ -106,7 +106,10 @@ describe('B-1674: padding blok luar-grid pada permukaan bernama', () => {
   });
 
   it('CreateProviderModal: blok bernama p-3 sm:p-5; tab auth berlantai 44px di ponsel', () => {
-    const s = baca('components/providers/CreateProviderModal.tsx');
+    // B-1904 R7 tahap 1: tab autentikasi pindah ke
+    // TabAutentikasiProvider.tsx — penjaga membaca induk + anak,
+    // assertion sama (negatif tetap menjangkau keduanya).
+    const s = baca('components/providers/CreateProviderModal.tsx') + baca('components/providers/TabAutentikasiProvider.tsx');
     // Ronde 3 PR #57 (temuan UI #1 Neon DELTA): kotak info aksen +
     // kotak lanjutan + kartu ringkas preset mengikuti baris 3
     // standar (panel/kartu samar p-3 sm:p-5) — kunci lama B-1674

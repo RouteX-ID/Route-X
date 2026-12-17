@@ -86,13 +86,14 @@ describe('W11-03: placeholder Deskripsi Singkat Tambah Parameter dipersingkat', 
 
 describe('W11-04: placeholder sandi Kelola Pengguna dipersingkat, label/pesan utuh', () => {
   it('Users memakai placeholder "Sandi baru"; placeholder lama hilang di seluruh sumber', () => {
-    const src = baca('pages/Users.tsx');
+    // B-1904 R7 Users tahap 3: placeholder pindah ke drawer anak.
+    const src = baca('pages/Users.tsx') + baca('components/users/DrawerDetailPengguna.tsx');
     expect(src).toContain("placeholder={t('pengguna.sandiBaruPlaceholder')}"); expect(kamusId['pengguna.sandiBaruPlaceholder']).toBe('Sandi baru');
     expect(semuaSumber()).not.toContain('placeholder="Kata sandi sementara"');
   });
 
   it('aria-label dan pesan galat "Kata sandi sementara" TIDAK berubah', () => {
-    const src = baca('pages/Users.tsx');
+    const src = baca('pages/Users.tsx') + baca('components/users/DrawerDetailPengguna.tsx');
     expect(src).toContain("aria-label={t('pengguna.kataSandiSementara')}"); expect(kamusId['pengguna.kataSandiSementara']).toBe('Kata sandi sementara');
     expect(src).toContain("t('pengguna.sandiSementaraWajib')"); expect(kamusId['pengguna.sandiSementaraWajib']).toBe('Kata sandi sementara wajib diisi.');
   });

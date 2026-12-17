@@ -85,7 +85,10 @@ describe('B-1077: kata "Custom" menjadi "Kustom" di tiga permukaan provider manu
 
 describe('B-1078: judul kotak info OAuth berbahasa Indonesia', () => {
   it('"OAuth Multi-Account Auto-Refresh" menjadi "OAuth Multi-Akun & Segarkan Otomatis"', () => {
-    const src = baca('components/providers/CreateProviderModal.tsx');
+    // B-1904 R7 tahap 1: tab autentikasi pindah ke
+    // TabAutentikasiProvider.tsx — penjaga membaca induk + anak,
+    // assertion sama (negatif tetap menjangkau keduanya).
+    const src = baca('components/providers/CreateProviderModal.tsx') + baca('components/providers/TabAutentikasiProvider.tsx');
     expect(src).not.toContain('OAuth Multi-Account Auto-Refresh');
     expect(src).toContain("t('penyedia.oauthMultiAkun')");
   });

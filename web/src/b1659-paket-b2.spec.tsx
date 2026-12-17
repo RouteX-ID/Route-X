@@ -54,6 +54,8 @@ describe('B-1663: label bernama tak lagi 10px', () => {
       'components/dashboard/LiveRequestsFeed.tsx',
       'pages/Users.tsx',
       'components/users/TabelPengguna.tsx',
+      'components/users/DrawerBuatPengguna.tsx',
+      'components/users/DrawerDetailPengguna.tsx',
       'pages/Providers.tsx',
       'components/providers/DrawerProvider.tsx',
       'components/providers/ProviderCard.tsx',

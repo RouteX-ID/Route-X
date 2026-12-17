@@ -14,7 +14,10 @@ const hitung = (teks: string, pola: string) => teks.split(pola).length - 1;
 const POLA_LANTAI = 'min-h-[44px] sm:min-h-[38px]';
 
 describe('B-1708-A4: input formulir Tambah Pengguna + Kelola Pengguna (Users.tsx) berlantai formulir', () => {
-  const src = baca('pages/Users.tsx');
+  // B-1904 R7 Users tahap 2-3: 3 input Tambah Pengguna + 2 input
+  // Kelola pindah ke kedua drawer anak; gabungan halaman+anak,
+  // hitungan sama.
+  const src = baca('pages/Users.tsx') + baca('components/users/DrawerBuatPengguna.tsx') + baca('components/users/DrawerDetailPengguna.tsx');
   it('tepat 5 input formulir memakai pola lantai (3 Tambah Pengguna + 2 Kelola Pengguna, ronde 1 Neon)', () => {
     expect(hitung(src, POLA_LANTAI)).toBe(5);
   });

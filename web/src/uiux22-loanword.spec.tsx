@@ -126,7 +126,9 @@ describe('B-1118: keluarga "Reset" menjadi "Setel Ulang"', () => {
   });
 
   it('Users: dialog + label + tombol + toast reset kata sandi memakai "Setel Ulang"', () => {
-    const src = baca('pages/Users.tsx');
+    // B-1904 R7 Users tahap 3: label + tombol Setel Ulang pindah
+    // ke drawer detail anak; dialog/toast tetap di halaman.
+    const src = baca('pages/Users.tsx') + baca('components/users/DrawerDetailPengguna.tsx');
     expect(src).not.toContain("title: 'Reset Kata Sandi Paksa?'");
     expect(src).not.toContain("confirmText: 'Ya, Reset'");
     expect(src).not.toContain('Kata sandi direset');
@@ -198,7 +200,10 @@ describe('B-1119: keluarga "Login" di instruksi auth menjadi "Masuk"', () => {
   });
 
   it('CreateProviderModal: aria-label + label cadangan tombol OAuth memakai "Masuk"', () => {
-    const src = baca('components/providers/CreateProviderModal.tsx');
+    // B-1904 R7 tahap 1: tab autentikasi pindah ke
+    // TabAutentikasiProvider.tsx — penjaga membaca induk + anak,
+    // assertion sama (negatif tetap menjangkau keduanya).
+    const src = baca('components/providers/CreateProviderModal.tsx') + baca('components/providers/TabAutentikasiProvider.tsx');
     expect(src).not.toContain('aria-label="Login dengan Akun Google Otorisasi"');
     expect(src).not.toContain("'Login dengan Akun Google'");
     expect(src).toContain("aria-label={t('penyedia.masukGoogleAria')}");

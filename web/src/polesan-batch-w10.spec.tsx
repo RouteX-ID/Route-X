@@ -50,7 +50,10 @@ const semuaSumber = () =>
 
 describe('W10-01: fallback Secret API Key CreateProviderModal dipersingkat', () => {
   it('fallback persis "sk-... atau Bearer"; bentuk lama yang lebih panjang hilang', () => {
-    const src = baca('components/providers/CreateProviderModal.tsx');
+    // B-1904 R7 tahap 1: tab autentikasi pindah ke
+    // TabAutentikasiProvider.tsx — penjaga membaca induk + anak,
+    // assertion sama (negatif tetap menjangkau keduanya).
+    const src = baca('components/providers/CreateProviderModal.tsx') + baca('components/providers/TabAutentikasiProvider.tsx');
     // PR-I3 ronde Blacksmith #1: placeholder preset kini kunci
     // kamus; fallback tanpa preset tetap kunci yang sama.
     expect(src).toContain(

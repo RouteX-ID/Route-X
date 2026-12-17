@@ -167,8 +167,9 @@ describe('B-1060: 16 tombol mata membawa aria-pressed yang mengikuti keadaan', (
     },
     { berkas: 'components/egress/CreateEgressDrawer.tsx', penanda: ['setShowProxyUrl(!showProxyUrl)'] },
     { berkas: 'components/egress/EditEgressDrawer.tsx', penanda: ['setShowProxyUrl(!showProxyUrl)'] },
-    { berkas: 'components/providers/CreateProviderModal.tsx', penanda: ['setShowApiKey(!showApiKey)'] },
     { berkas: 'components/providers/FormTambahKredensial.tsx', penanda: ['setShowNewKeySecret(!showNewKeySecret)'] },
+    // B-1904 R7 tahap 1: tombol mata pindah ke TabAutentikasiProvider.tsx.
+    { berkas: 'components/providers/TabAutentikasiProvider.tsx', penanda: ['setShowApiKey(!showApiKey)'] },
     {
       berkas: 'pages/ChangePassword.tsx',
       penanda: [
@@ -178,12 +179,12 @@ describe('B-1060: 16 tombol mata membawa aria-pressed yang mengikuti keadaan', (
       ],
     },
     { berkas: 'pages/Login.tsx', penanda: ['setShowPassword(!showPassword)'] },
-    {
-      berkas: 'pages/Users.tsx',
-      penanda: ['setShowNewUserPassword(!showNewUserPassword)', 'setShowResetPassword(!showResetPassword)'],
-    },
     // B-1904 R7 tahap 2: tombol mata drawer form pindah berkas.
     { berkas: 'components/webhooks/DrawerFormWebhook.tsx', penanda: ['setShowSecret(!showSecret)'] },
+    // B-1904 R7 Users tahap 2-3: tombol mata Buat+Kelola pindah
+    // ke anak; kedua situs tetap terkunci, masing-masing di berkasnya.
+    { berkas: 'components/users/DrawerBuatPengguna.tsx', penanda: ['setShowNewUserPassword(!showNewUserPassword)'] },
+    { berkas: 'components/users/DrawerDetailPengguna.tsx', penanda: ['setShowResetPassword(!showResetPassword)'] },
   ];
 
   for (const { berkas, penanda } of situs) {

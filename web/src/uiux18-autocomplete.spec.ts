@@ -26,8 +26,9 @@ const SITUS: { berkas: string; id: string; keterangan: string }[] = [
   { berkas: 'components/egress/CloudProvisionDrawer.tsx', id: 'deno-token', keterangan: 'token Deno' },
   { berkas: 'components/egress/CreateEgressDrawer.tsx', id: 'create-egress-proxy-url', keterangan: 'URL proxy buat' },
   { berkas: 'components/egress/EditEgressDrawer.tsx', id: 'edit-egress-proxy-url', keterangan: 'URL proxy edit' },
-  { berkas: 'components/providers/CreateProviderModal.tsx', id: 'quick-api-key', keterangan: 'kunci API cepat provider' },
   { berkas: 'components/providers/FormTambahKredensial.tsx', id: 'cred-secret', keterangan: 'secret kredensial' },
+  // B-1904 R7 tahap 1: input kunci cepat pindah ke TabAutentikasiProvider.tsx.
+  { berkas: 'components/providers/TabAutentikasiProvider.tsx', id: 'quick-api-key', keterangan: 'kunci API cepat provider' },
   // B-1904 R7 tahap 2: input rahasia drawer form pindah berkas.
   { berkas: 'components/webhooks/DrawerFormWebhook.tsx', id: 'wh-secret', keterangan: 'secret webhook' },
 ];

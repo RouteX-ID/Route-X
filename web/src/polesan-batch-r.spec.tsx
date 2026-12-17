@@ -265,7 +265,8 @@ describe('R-05 — elipsis satu karakter "…" di semua teks dinamis', () => {
         ['pengaturan.mulaiPemulihan', 'Mulai Pemulihan Basis Data…'],
       ],
     ],
-    ['pages/Users.tsx', ['Memuat detail...'], ["t('pengguna.memuatDetail')"], [['pengguna.memuatDetail', 'Memuat detail…']]],
+    // B-1904 R7 Users tahap 3: teks muat detail pindah ke anak.
+    ['components/users/DrawerDetailPengguna.tsx', ['Memuat detail...'], ["t('pengguna.memuatDetail')"], [['pengguna.memuatDetail', 'Memuat detail…']]],
     ['pages/ChangePassword.tsx', ['Mengalihkan...'], ["t('kataSandi.berhasilDiperbarui')"], [['kataSandi.berhasilDiperbarui', 'Mengalihkan…']]],
     ['components/cli/CLIExportModal.tsx', ['Memuat skrip...'], ["t('cli.memuatSkrip')"], [['cli.memuatSkrip', 'Memuat skrip…']]],
     [

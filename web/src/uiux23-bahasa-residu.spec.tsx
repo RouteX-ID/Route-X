@@ -52,9 +52,10 @@ describe('B-1139: "request belum berharga" di kartu Observabilitas', () => {
 
 describe('B-1140: bentuk nomina "login" di konteks sesi Users.tsx', () => {
   it('kedelapan situs memakai "masuk", bukan "login"', () => {
-    // B-1904 R7 tahap 1: situs terkunciSementara pindah ke
-    // TabelPengguna; gabungan kedua berkas, assertion sama.
-    const src = baca('pages/Users.tsx') + baca('components/users/TabelPengguna.tsx');
+    // B-1904 R7 tahap 1-3: situs terkunciSementara pindah ke
+    // TabelPengguna, drawer Buat+Kelola ke anak masing-masing;
+    // gabungan halaman+ketiga anak, assertion sama.
+    const src = baca('pages/Users.tsx') + baca('components/users/TabelPengguna.tsx') + baca('components/users/DrawerBuatPengguna.tsx') + baca('components/users/DrawerDetailPengguna.tsx');
     expect(src).not.toContain('saat login pertama');
     expect(src).toContain("t('pengguna.adminBaruDibuat')"); expect(kamusId['pengguna.adminBaruDibuat']).toContain('saat masuk pertama');
     expect(src).toContain("t('pengguna.biasaBaruDibuat')"); expect(kamusId['pengguna.biasaBaruDibuat']).toContain('saat masuk pertama');
