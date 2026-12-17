@@ -99,7 +99,6 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   }, [isOpen]);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
-  const focusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     if (isOpen) {
@@ -108,28 +107,20 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       __acquireBodyLock();
       setQuery('');
       setSelectedIndex(0);
-      if (focusTimerRef.current) clearTimeout(focusTimerRef.current);
-      focusTimerRef.current = setTimeout(() => {
-        focusTimerRef.current = null;
-        inputRef.current?.focus();
-      }, 50);
       return () => {
         __releaseBodyLock();
       };
-    } else if (focusTimerRef.current) {
-      clearTimeout(focusTimerRef.current);
-      focusTimerRef.current = null;
     }
   }, [isOpen]);
 
-  useEffect(() => {
-    return () => {
-      if (focusTimerRef.current) {
-        clearTimeout(focusTimerRef.current);
-        focusTimerRef.current = null;
-      }
-    };
-  }, []);
+  // UI01 balapan fokus: TIDAK ada timer fokus privat di sini.
+  // Timer 50ms lama ke input berjalan DI SAMPING fokus awal
+  // FocusTrap (satu tick), jadi pengguna yang Tab ke tombol Tutup
+  // sebelum timer meletus kehilangan fokus kembali ke input dan
+  // Enter berikutnya menjalankan perintah tersorot pertama
+  // (Dasbor) alih-alih menutup — terbukti e2e qa01 di lingkungan
+  // lambat. Fokus awal kini tunggal lewat initialFocus FocusTrap
+  // di bawah (pola Drawer fokusAwalPadaTutup).
 
   // Daftar aksi dan navigasi terdaftar
   const items: PaletteItem[] = [
@@ -434,6 +425,10 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         // menonaktifkan dirinya sendiri pada tekanan Escape pertama
         // dan mengendurkan kurungan fokus selagi palet masih terbuka.
         escapeDeactivates: false,
+        // UI01: fokus awal eksplisit ke input combobox — satu-
+        // satunya sumber fokus awal (tanpa timer privat yang bisa
+        // merebut fokus sesudah pengguna Tab ke tombol Tutup).
+        initialFocus: () => inputRef.current ?? undefined,
         fallbackFocus: () => inputRef.current || document.body,
       }}
     >
