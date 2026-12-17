@@ -457,8 +457,11 @@ func TestIntegrationWebhooksSiklusHidupDanPengiriman(t *testing.T) {
 	if targetDelivery.Status != StatusDelivering {
 		t.Errorf("status delivery saat di-claim = %s, mau delivering", targetDelivery.Status)
 	}
-	if targetDelivery.LockedBy == nil || *targetDelivery.LockedBy != "worker-test-1" {
-		t.Errorf("locked_by delivery = %v, mau worker-test-1", targetDelivery.LockedBy)
+	// WH02/B-1925: locked_by adalah identitas unik per klaim
+	// "<workerID>:<uuid>", bukan hanya identitas proses.
+	if targetDelivery.LockedBy == nil || !strings.HasPrefix(*targetDelivery.LockedBy, "worker-test-1:") ||
+		len(*targetDelivery.LockedBy) <= len("worker-test-1:") {
+		t.Errorf("locked_by delivery = %v, mau worker-test-1:<token klaim unik>", targetDelivery.LockedBy)
 	}
 
 	// Siapkan Dispatcher dengan SSRF policy yang mengizinkan loopback

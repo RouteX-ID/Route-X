@@ -54,12 +54,15 @@ type Webhook struct {
 
 // Delivery merepresentasikan satu rekaman antrean dan riwayat pengiriman webhook.
 type Delivery struct {
-	ID                 int64
-	WebhookID          string
-	Event              string
-	Payload            json.RawMessage
-	Status             string
-	AttemptCount       int
+	ID           int64
+	WebhookID    string
+	Event        string
+	Payload      json.RawMessage
+	Status       string
+	AttemptCount int
+	// ReadFailureCount adalah hitungan kegagalan berurutan membaca induk
+	// webhook (WH01/B-1924), terpisah dari AttemptCount upaya HTTP.
+	ReadFailureCount   int
 	NextAttemptAt      time.Time
 	LockedAt           *time.Time
 	LockedBy           *string
@@ -67,6 +70,23 @@ type Delivery struct {
 	ErrorMessage       *string
 	CreatedAt          time.Time
 	DeliveredAt        *time.Time
+}
+
+// ErrStaleClaim dikembalikan finalisasi/perpanjangan yang identitas
+// klaimnya sudah tidak memegang baris (WH02/B-1925): sewa klaim lama
+// dipulihkan dan baris diklaim ulang, jadi hasil terlambatnya tidak boleh
+// menimpa klaim baru maupun penghitung induk.
+var ErrStaleClaim = errors.New("klaim pengiriman webhook sudah kedaluwarsa")
+
+// ClaimToken adalah identitas unik klaim yang memegang delivery ini
+// (locked_by hasil ClaimDue: "<workerID>:<uuid per baris>"). Kosong bila
+// delivery tidak sedang diklaim; finalisasi dengan token kosong selalu
+// ditolak sebagai klaim basi (fail-closed).
+func (d *Delivery) ClaimToken() string {
+	if d == nil || d.LockedBy == nil {
+		return ""
+	}
+	return *d.LockedBy
 }
 
 // Kolom untuk scan tabel webhooks.
@@ -96,12 +116,12 @@ func scanWebhook(s interface{ Scan(...any) error }) (*Webhook, error) {
 
 // Kolom untuk scan tabel webhook_deliveries.
 const deliveryColumns = `id, webhook_id::text, event, payload, status, attempt_count,
-	next_attempt_at, locked_at, locked_by, response_status_code, error_message,
-	created_at, delivered_at`
+	read_failure_count, next_attempt_at, locked_at, locked_by, response_status_code,
+	error_message, created_at, delivered_at`
 
 const deliveryPrefixedColumns = `d.id, d.webhook_id::text, d.event, d.payload, d.status, d.attempt_count,
-	d.next_attempt_at, d.locked_at, d.locked_by, d.response_status_code, d.error_message,
-	d.created_at, d.delivered_at`
+	d.read_failure_count, d.next_attempt_at, d.locked_at, d.locked_by,
+	d.response_status_code, d.error_message, d.created_at, d.delivered_at`
 
 // scanDelivery membaca baris tunggal webhook_deliveries ke struct Delivery.
 
@@ -109,8 +129,8 @@ func scanDelivery(s interface{ Scan(...any) error }) (*Delivery, error) {
 	var d Delivery
 	err := s.Scan(
 		&d.ID, &d.WebhookID, &d.Event, &d.Payload, &d.Status, &d.AttemptCount,
-		&d.NextAttemptAt, &d.LockedAt, &d.LockedBy, &d.ResponseStatusCode, &d.ErrorMessage,
-		&d.CreatedAt, &d.DeliveredAt,
+		&d.ReadFailureCount, &d.NextAttemptAt, &d.LockedAt, &d.LockedBy,
+		&d.ResponseStatusCode, &d.ErrorMessage, &d.CreatedAt, &d.DeliveredAt,
 	)
 	if err != nil {
 		return nil, err
@@ -650,6 +670,10 @@ func (r *Repo) ClaimDue(ctx context.Context, workerID string, limit int) ([]*Del
 
 	// Query pengambilan sesuai spesifikasi migrasi 0008:
 	// CTE for update skip locked diurutkan berdasarkan next_attempt_at.
+	// locked_by diisi identitas unik PER KLAIM ("<workerID>:<uuid>"),
+	// bukan hanya identitas proses (WH02/B-1925): proses yang sama yang
+	// mengklaim ulang baris sesudah pemulihan sewa mendapat token baru,
+	// sehingga hasil terlambat klaim lamanya bisa dibedakan dan ditolak.
 	rows, err := r.q.Query(ctx, `
 		with claimed as (
 			select id
@@ -662,7 +686,7 @@ func (r *Repo) ClaimDue(ctx context.Context, workerID string, limit int) ([]*Del
 		update webhook_deliveries d
 		set status = 'delivering',
 		    locked_at = now(),
-		    locked_by = $2
+		    locked_by = $2 || ':' || gen_random_uuid()::text
 		from claimed
 		where d.id = claimed.id
 		returning `+deliveryPrefixedColumns,
@@ -726,7 +750,11 @@ func (r *Repo) RecoverStuck(ctx context.Context, stuckDuration time.Duration) (i
 // menghitung percobaan penentunya sendiri, sehingga pengiriman yang berhasil
 // pada percobaan pertama tercatat 0 dan yang berhasil sesudah retry kurang
 // satu dari kenyataan.
-func (r *Repo) RecordSuccess(ctx context.Context, deliveryID int64, webhookID string, statusCode int, attemptCount int) error {
+// claim adalah identitas unik klaim pemegang baris (Delivery.ClaimToken);
+// finalisasi hanya berlaku bila baris masih 'delivering' milik klaim itu,
+// dan nol baris terdampak membatalkan seluruh transaksi termasuk induk
+// (WH02/B-1925).
+func (r *Repo) RecordSuccess(ctx context.Context, deliveryID int64, webhookID string, claim string, statusCode int, attemptCount int) error {
 	const op = "mencatat keberhasilan pengiriman webhook"
 
 	return r.dalamTransaksi(ctx, func(q repo.Querier) error {
@@ -745,7 +773,10 @@ func (r *Repo) RecordSuccess(ctx context.Context, deliveryID int64, webhookID st
 
 		// 2. Perbarui riwayat delivery. Sesuai constraint webhook_deliveries_delivered_consistent,
 		// delivered_at wajib diisi bila status='delivered'. locked_at wajib null bila status != 'delivering'.
-		if _, err := q.Exec(ctx, `
+		// Predikat status+locked_by memastikan hanya klaim pemegang baris
+		// yang bisa menutupnya; klaim basi mengenai nol baris dan seluruh
+		// transaksi (termasuk reset penghitung induk di atas) dibatalkan.
+		tag, err := q.Exec(ctx, `
 			update webhook_deliveries
 			set status = 'delivered',
 			    locked_at = null,
@@ -753,11 +784,16 @@ func (r *Repo) RecordSuccess(ctx context.Context, deliveryID int64, webhookID st
 			    delivered_at = now(),
 			    response_status_code = $2,
 			    attempt_count = $3,
+			    read_failure_count = 0,
 			    error_message = null
-			where id = $1`,
-			deliveryID, statusCode, attemptCount,
-		); err != nil {
+			where id = $1 and status = 'delivering' and locked_by = $4`,
+			deliveryID, statusCode, attemptCount, claim,
+		)
+		if err != nil {
 			return repo.Err(op, err)
+		}
+		if tag.RowsAffected() != 1 {
+			return ErrStaleClaim
 		}
 
 		return nil
@@ -771,6 +807,7 @@ func (r *Repo) RecordFailure(
 	ctx context.Context,
 	deliveryID int64,
 	webhookID string,
+	claim string,
 	attemptCount int,
 	maxRetries int,
 	nextAttempt time.Time,
@@ -807,19 +844,27 @@ func (r *Repo) RecordFailure(
 		}
 
 		// 2. Perbarui tabel deliveries: sewa dilepas (locked_at = null).
-		if _, err := q.Exec(ctx, `
+		// Predikat status+locked_by sama seperti RecordSuccess (WH02):
+		// klaim basi mengenai nol baris, transaksi termasuk kenaikan
+		// penghitung induk dibatalkan.
+		tag, err := q.Exec(ctx, `
 			update webhook_deliveries
 			set status = $2,
 			    locked_at = null,
 			    locked_by = null,
 			    attempt_count = $3,
+			    read_failure_count = 0,
 			    next_attempt_at = $4,
 			    response_status_code = $5,
 			    error_message = nullif($6, '')
-			where id = $1`,
-			deliveryID, status, attemptCount, nextAttempt, statusCode, sanitizedErrMsg,
-		); err != nil {
+			where id = $1 and status = 'delivering' and locked_by = $7`,
+			deliveryID, status, attemptCount, nextAttempt, statusCode, sanitizedErrMsg, claim,
+		)
+		if err != nil {
 			return repo.Err(op, err)
+		}
+		if tag.RowsAffected() != 1 {
+			return ErrStaleClaim
 		}
 
 		return nil
@@ -838,6 +883,7 @@ func (r *Repo) RecordAbandoned(
 	ctx context.Context,
 	deliveryID int64,
 	webhookID string,
+	claim string,
 	attemptCount int,
 	sanitizedErrMsg string,
 ) error {
@@ -859,41 +905,106 @@ func (r *Repo) RecordAbandoned(
 			return repo.Err(op, err)
 		}
 
-		if _, err := q.Exec(ctx, `
+		// Predikat status+locked_by sama seperti RecordSuccess (WH02):
+		// klaim basi mengenai nol baris, transaksi termasuk kenaikan
+		// penghitung induk dibatalkan.
+		tag, err := q.Exec(ctx, `
 			update webhook_deliveries
 			set status = $2,
 			    locked_at = null,
 			    locked_by = null,
 			    attempt_count = $3,
 			    error_message = nullif($4, '')
-			where id = $1`,
-			deliveryID, StatusAbandoned, attemptCount, sanitizedErrMsg,
-		); err != nil {
+			where id = $1 and status = 'delivering' and locked_by = $5`,
+			deliveryID, StatusAbandoned, attemptCount, sanitizedErrMsg, claim,
+		)
+		if err != nil {
 			return repo.Err(op, err)
+		}
+		if tag.RowsAffected() != 1 {
+			return ErrStaleClaim
 		}
 
 		return nil
 	})
 }
 
+// ReleaseAfterReadFailure melepaskan klaim sesudah dispatcher gagal
+// membaca induk webhook dengan galat operasional (bukan ErrNotFound) dan
+// menjadwalkan ulang pengiriman (WH01/B-1924).
+//
+// attempt_count TIDAK diubah — gagal membaca bukan upaya HTTP — sedangkan
+// read_failure_count naik satu sebagai hitungan terpisah. Bila hitungan
+// baru mencapai maxReadFailures, baris ditinggalkan permanen supaya
+// kegagalan baca yang ternyata permanen tidak mengulang tanpa batas;
+// selain itu baris kembali 'pending' pada nextAttempt. Penghitung induk
+// tidak disentuh: belum ada pengiriman yang terjadi. Pelepasan bersyarat
+// pada identitas klaim (WH02); klaim basi mengembalikan ErrStaleClaim dan
+// tidak mengubah baris. Mengembalikan hitungan gagal baca yang baru.
+func (r *Repo) ReleaseAfterReadFailure(
+	ctx context.Context,
+	deliveryID int64,
+	claim string,
+	maxReadFailures int,
+	nextAttempt time.Time,
+	sanitizedErrMsg string,
+) (int, error) {
+	const op = "menjadwalkan ulang pengiriman webhook sesudah gagal membaca induk"
+	if maxReadFailures <= 0 {
+		maxReadFailures = 1
+	}
+	var count int
+	err := r.q.QueryRow(ctx, `
+		update webhook_deliveries
+		set status = case when read_failure_count + 1 >= $3 then 'abandoned' else 'pending' end,
+		    locked_at = null,
+		    locked_by = null,
+		    read_failure_count = read_failure_count + 1,
+		    next_attempt_at = $4,
+		    error_message = nullif($5, '')
+		where id = $1 and status = 'delivering' and locked_by = $2
+		returning read_failure_count`,
+		deliveryID, claim, maxReadFailures, nextAttempt, sanitizedErrMsg,
+	).Scan(&count)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return 0, ErrStaleClaim
+		}
+		return 0, repo.Err(op, err)
+	}
+	return count, nil
+}
+
 // RenewLeases memperbarui stempel sewa (locked_at) baris 'delivering' milik
-// satu worker.
+// klaim-klaim yang diberikan.
 //
 // ClaimDue mencap sewa seluruh batch di awal, sedangkan dispatch berjalan
 // sesudahnya — tanpa pembaruan ini, item ekor batch yang masih antre di
 // memori bisa melewati ambang stuck dan dipulihkan (lalu dikirim ganda) oleh
 // instance lain (audit3 V-WH-12). Worker memanggil ini berkala selama batch
-// berjalan, dan locked_by memastikan worker hanya memperbarui sewanya sendiri.
-func (r *Repo) RenewLeases(ctx context.Context, deliveryIDs []int64, workerID string) error {
+// berjalan. Predikatnya pasangan (id, identitas klaim) per baris
+// (WH02/B-1925), bukan identitas proses: perpanjangan dari klaim lama yang
+// sewanya sudah dipulihkan tidak memperbarui sewa klaim baru, termasuk bila
+// proses yang sama yang mengklaim ulang.
+func (r *Repo) RenewLeases(ctx context.Context, deliveries []*Delivery) error {
 	const op = "memperbarui sewa pengiriman webhook"
-	if len(deliveryIDs) == 0 {
+	ids := make([]int64, 0, len(deliveries))
+	claims := make([]string, 0, len(deliveries))
+	for _, d := range deliveries {
+		if token := d.ClaimToken(); token != "" {
+			ids = append(ids, d.ID)
+			claims = append(claims, token)
+		}
+	}
+	if len(ids) == 0 {
 		return nil
 	}
 	_, err := r.q.Exec(ctx, `
 		update webhook_deliveries
 		set locked_at = now()
-		where id = any($1) and status = 'delivering' and locked_by = $2`,
-		deliveryIDs, workerID,
+		where status = 'delivering'
+		  and (id, locked_by) in (select * from unnest($1::bigint[], $2::text[]))`,
+		ids, claims,
 	)
 	if err != nil {
 		return repo.Err(op, err)

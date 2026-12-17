@@ -79,7 +79,7 @@ func TestB1335RecordFailureHarusAtomik(t *testing.T) {
 	r, d := satuDeliveryB1335(t, "b1335-atomik-gagal")
 	ctx := context.Background()
 
-	err := r.RecordFailure(ctx, d.ID, "bukan-uuid-sama-sekali", 1, 3, time.Now().Add(time.Minute), nil, "gagal uji")
+	err := r.RecordFailure(ctx, d.ID, "bukan-uuid-sama-sekali", d.ClaimToken(), 1, 3, time.Now().Add(time.Minute), nil, "gagal uji")
 	if err == nil {
 		t.Fatalf("RecordFailure dengan webhookID bukan UUID harus gagal di langkah induk")
 	}
@@ -98,7 +98,7 @@ func TestB1335RecordAbandonedHarusAtomik(t *testing.T) {
 	r, d := satuDeliveryB1335(t, "b1335-atomik-tinggal")
 	ctx := context.Background()
 
-	err := r.RecordAbandoned(ctx, d.ID, "bukan-uuid-sama-sekali", 1, "ditinggalkan uji")
+	err := r.RecordAbandoned(ctx, d.ID, "bukan-uuid-sama-sekali", d.ClaimToken(), 1, "ditinggalkan uji")
 	if err == nil {
 		t.Fatalf("RecordAbandoned dengan webhookID bukan UUID harus gagal di langkah induk")
 	}
