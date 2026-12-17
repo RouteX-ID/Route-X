@@ -786,3 +786,233 @@ describe('CreateProviderModal — override target hanya untuk preset awal (B-192
     );
   });
 });
+
+// B-1921: Tambah Kunci penyedia kustom (openai_compatible, base
+// URL tak dikenal preset mana pun) membuka modal dengan
+// initialPreset null + targetProviderOverride penyedia itu.
+// Cabang preset-null setupPreset dulu mengabaikan override dan
+// membuka formulir pendaftaran baru — kunci tersimpan sebagai
+// penyedia baru, bukan ke pool penyedia kustom yang dimaksud.
+describe('CreateProviderModal — override target penyedia kustom (B-1921)', () => {
+  afterEach(() => {
+    mockConfirm.mockReset();
+    mockConfirm.mockResolvedValue(true);
+  });
+
+  const provKustom = {
+    id: 'prov-kustom',
+    name: 'kustom-uji',
+    display_name: 'Kustom Uji',
+    kind: 'openai_compatible',
+    base_url: 'https://api.tidak-dikenal.example/v1',
+    enabled: true,
+    created_at: '2026-01-01T00:00:00Z',
+    updated_at: '2026-01-01T00:00:00Z',
+  } as unknown as Provider;
+
+  function apiUji() {
+    return {
+      providers: {
+        create: vi.fn(async () => ({ id: 'prov-baru', name: 'custom-provider', display_name: 'Penyedia Kustom' })),
+        syncModels: vi.fn(async () => ({ count: 0 })),
+      },
+      credentials: { create: vi.fn(async () => ({})) },
+    };
+  }
+
+  it('preset null + override kustom: mode add_to_pool, credentials.create ID kustom, providers.create tidak terpanggil', async () => {
+    const api = apiUji();
+    renderModal({
+      selectedPreset: null,
+      providers: [provKustom],
+      targetProviderOverride: provKustom,
+      api: api as unknown as typeof ApiClient,
+    });
+    // Mode pool sejak buka: tombol simpan Tambahkan ke Pool,
+    // bukan Daftarkan Penyedia.
+    expect(screen.getByRole('button', { name: /Tambahkan ke Pool/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Daftarkan Penyedia/ })).toBeNull();
+    fireEvent.change(screen.getByLabelText(/Kunci Rahasia API/), {
+      target: { value: 'sk-kunci-kustom-b1921' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Tambahkan ke Pool/ }));
+    await waitFor(() => expect(api.credentials.create).toHaveBeenCalledTimes(1));
+    expect(api.credentials.create).toHaveBeenCalledWith(
+      'prov-kustom',
+      expect.objectContaining({ api_key: 'sk-kunci-kustom-b1921' }),
+    );
+    expect(api.providers.create).not.toHaveBeenCalled();
+  });
+
+  it('preset null tanpa override: tetap create_new, providers.create terpanggil', async () => {
+    const api = apiUji();
+    renderModal({
+      selectedPreset: null,
+      providers: [provKustom],
+      api: api as unknown as typeof ApiClient,
+    });
+    expect(screen.getByRole('button', { name: /Daftarkan Penyedia/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Tambahkan ke Pool/ })).toBeNull();
+    fireEvent.change(screen.getByLabelText(/Kunci Rahasia API/), {
+      target: { value: 'sk-kunci-baru-b1921' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Daftarkan Penyedia/ }));
+    await waitFor(() => expect(api.providers.create).toHaveBeenCalledTimes(1));
+    expect(api.credentials.create).toHaveBeenCalledWith(
+      'prov-baru',
+      expect.objectContaining({ api_key: 'sk-kunci-baru-b1921' }),
+    );
+    expect(api.credentials.create).not.toHaveBeenCalledWith(
+      'prov-kustom',
+      expect.anything(),
+    );
+  });
+
+  it('override preset awal non-null lalu pindah ke Kustom Manual: tetap create_new (prinsip B-1920)', async () => {
+    const provOpenAI = {
+      id: 'prov-openai',
+      name: 'openai-main',
+      display_name: 'OpenAI',
+      kind: 'openai',
+      base_url: 'https://api.openai.com/v1',
+      enabled: true,
+      created_at: '2026-01-01T00:00:00Z',
+      updated_at: '2026-01-01T00:00:00Z',
+    } as unknown as Provider;
+    const api = apiUji();
+    renderModal({
+      selectedPreset: KNOWN_PROVIDERS[0],
+      providers: [provOpenAI],
+      targetProviderOverride: provOpenAI,
+      api: api as unknown as typeof ApiClient,
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Lihat semua preset' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pilih Penyedia Kustom Manual' }));
+    expect(
+      await screen.findByRole('button', { name: 'Pilih Penyedia Kustom Manual', pressed: true }),
+    ).toBeInTheDocument();
+    // Kustom Manual dari preset awal OpenAI adalah pendaftaran
+    // baru — override OpenAI tidak boleh mengunci mode pool.
+    expect(screen.getByRole('button', { name: /Daftarkan Penyedia/ })).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/Kunci Rahasia API/), {
+      target: { value: 'sk-kunci-manual-b1921' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Daftarkan Penyedia/ }));
+    await waitFor(() => expect(api.providers.create).toHaveBeenCalledTimes(1));
+    expect(api.credentials.create).not.toHaveBeenCalledWith(
+      'prov-openai',
+      expect.anything(),
+    );
+  });
+
+  it('potret cabang override diisi dari form saat ini: buka lagi lalu ganti preset tanpa konfirmasi palsu', async () => {
+    const api = apiUji();
+    const props = {
+      onClose: vi.fn(),
+      selectedPreset: null,
+      providers: [provKustom],
+      egressPools: [],
+      loadData: vi.fn(async () => undefined),
+      handleOpenDrawer: vi.fn(),
+      toast: toastStub,
+      api: api as unknown as typeof ApiClient,
+    };
+    const { rerender } = render(<CreateProviderModal isOpen={true} {...props} />);
+    // Sesi pertama: draf create_new menyimpang dari potret awal,
+    // lalu modal ditutup (draf dibuang).
+    fireEvent.change(screen.getByLabelText(/ID Unik/), {
+      target: { value: 'draf-lama-b1921' },
+    });
+    rerender(<CreateProviderModal isOpen={false} {...props} />);
+    // Sesi kedua: Tambah Kunci penyedia kustom (override, preset
+    // null). Tanpa isian apa pun, ganti preset tidak boleh
+    // meminta konfirmasi atas draf sesi sebelumnya.
+    rerender(
+      <CreateProviderModal isOpen={true} {...props} targetProviderOverride={provKustom} />,
+    );
+    expect(screen.getByRole('button', { name: /Tambahkan ke Pool/ })).toBeInTheDocument();
+    mockConfirm.mockClear();
+    fireEvent.click(screen.getByRole('button', { name: 'Pilih preset Google Gemini' }));
+    expect(
+      await screen.findByRole('button', { name: 'Pilih preset Google Gemini', pressed: true }),
+    ).toBeInTheDocument();
+    expect(mockConfirm).not.toHaveBeenCalled();
+  });
+
+  // B-1921 ronde review: pergi ke preset lain lalu kembali ke
+  // Kustom Manual menghidupkan override preset-null awal lagi.
+  it('preset null + override → Gemini (Daftarkan) → Kustom Manual (Tambahkan ke Pool lagi)', async () => {
+    const api = apiUji();
+    renderModal({
+      selectedPreset: null,
+      providers: [provKustom],
+      targetProviderOverride: provKustom,
+      api: api as unknown as typeof ApiClient,
+    });
+    expect(screen.getByRole('button', { name: /Tambahkan ke Pool/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Pilih preset Google Gemini' }));
+    expect(
+      await screen.findByRole('button', { name: 'Pilih preset Google Gemini', pressed: true }),
+    ).toBeInTheDocument();
+    // Gemini tak cocok penyedia mana pun: pendaftaran baru,
+    // override kustom tidak mengunci mode pool.
+    expect(screen.getByRole('button', { name: /Daftarkan Penyedia/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Tambahkan ke Pool/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Pilih Penyedia Kustom Manual' }));
+    expect(
+      await screen.findByRole('button', { name: 'Pilih Penyedia Kustom Manual', pressed: true }),
+    ).toBeInTheDocument();
+    // Kembali ke preset null awal: override hidup lagi.
+    expect(screen.getByRole('button', { name: /Tambahkan ke Pool/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Daftarkan Penyedia/ })).toBeNull();
+    fireEvent.change(screen.getByLabelText(/Kunci Rahasia API/), {
+      target: { value: 'sk-kunci-kustom-b1921' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Tambahkan ke Pool/ }));
+    await waitFor(() => expect(api.credentials.create).toHaveBeenCalledTimes(1));
+    expect(api.credentials.create).toHaveBeenCalledWith(
+      'prov-kustom',
+      expect.objectContaining({ api_key: 'sk-kunci-kustom-b1921' }),
+    );
+    expect(api.providers.create).not.toHaveBeenCalled();
+  });
+
+  // B-1921 ronde review (regresi switchToCreateNew preset null):
+  // draf sesi lama tidak boleh muncul lagi saat operator memilih
+  // membuat entitas terpisah dari mode pool penyedia kustom.
+  it('draf lama → tutup → buka override kustom → buat entitas terpisah: form kustom segar', () => {
+    const api = apiUji();
+    const props = {
+      onClose: vi.fn(),
+      selectedPreset: null,
+      providers: [provKustom],
+      egressPools: [],
+      loadData: vi.fn(async () => undefined),
+      handleOpenDrawer: vi.fn(),
+      toast: toastStub,
+      api: api as unknown as typeof ApiClient,
+    };
+    const { rerender } = render(<CreateProviderModal isOpen={true} {...props} />);
+    fireEvent.change(screen.getByLabelText(/ID Unik/), {
+      target: { value: 'draf-lama-b1921' },
+    });
+    rerender(<CreateProviderModal isOpen={false} {...props} />);
+    rerender(
+      <CreateProviderModal isOpen={true} {...props} targetProviderOverride={provKustom} />,
+    );
+    expect(screen.getByRole('button', { name: /Tambahkan ke Pool/ })).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Buat entitas penyedia baru terpisah' }),
+    );
+    expect(screen.getByRole('button', { name: /Daftarkan Penyedia/ })).toBeInTheDocument();
+    expect((screen.getByLabelText(/ID Unik/) as HTMLInputElement).value).toBe(
+      'custom-provider',
+    );
+    expect((screen.getByLabelText(/URL Dasar/) as HTMLInputElement).value).toBe(
+      'https://api.openai-proxy.local/v1',
+    );
+    expect((screen.getByLabelText(/Nama Akun/) as HTMLInputElement).value).toBe(
+      'Kunci Utama',
+    );
+  });
+});
