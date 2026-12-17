@@ -14,6 +14,13 @@
 #    Rilis TANPA berkas .sha256 membatalkan pemasangan sebagai
 #    bawaan (B-798) — pemasangan tanpa verifikasi integritas hanya
 #    berjalan lewat penanda eksplisit ROUTEX_ALLOW_UNVERIFIED=1.
+# Port gateway kustom diikuti Caddy, probe, dan routex.env dari
+# satu nilai PORT tervalidasi (OP01). Edge HTTPS yang belum
+# terverifikasi (restart Caddy gagal dan/atau probe HTTPS gagal)
+# membuat installer keluar dengan kode 3 sesudah ringkasan —
+# penundaan sertifikat hanya ditoleransi lewat penanda eksplisit
+# ROUTEX_ALLOW_EDGE_UNVERIFIED=1, dengan status terbaca mesin
+# ROUTEX_EDGE_STATUS=... tercetak pada semua jalur akhir (OP02).
 # ==============================================================================
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
@@ -169,6 +176,48 @@ if [ -n "$CADDY_TLS_LINE" ]; then
     echo "   gagal (gejala khas di Cloudflare: error 525)."
 fi
 
+# === PORT GATEWAY (OP01) MULAI ===
+# Satu nilai port untuk upstream Caddy, probe /healthz, dan
+# routex.env. Versi lama mematri reverse_proxy ke 8080 sementara
+# probe memakai PORT: konfigurasi lama dengan PORT=18099 sehat
+# pada pemeriksaan lokal tetapi jalur publik menunjuk layanan
+# yang salah (OP01). Urutan sumber sama dengan §8 (S-2): PORT
+# eksplisit pemanggil menang, lalu PORT terakhir di routex.env
+# yang sudah ada, lalu bawaan 8080. Nilai divalidasi SEKARANG —
+# sebelum konfigurasi layanan mana pun dibentuk/diubah — dengan rentang yang
+# sama dengan gateway (internal/config: PORT 1..65535); nilai
+# rusak ditolak terang, bukan jatuh senyap ke 8080.
+if [ -z "${PORT:-}" ] && [ -r "${ROUTEX_ENV_FILE:-/etc/routex/routex.env}" ]; then
+    PORT="$(grep -E '^PORT=' "${ROUTEX_ENV_FILE:-/etc/routex/routex.env}" | tail -n 1 | cut -d'=' -f2- | tr -d ' "'"'"'' || true)"
+fi
+PORT="${PORT:-8080}"
+case "$PORT" in
+    ''|*[!0-9]*)
+        echo "❌ Error: PORT '${PORT}' bukan angka port yang sah (1-65535). Perbaiki PORT pemanggil atau routex.env, lalu jalankan ulang. Belum ada konfigurasi layanan yang diubah." >&2
+        exit 1
+        ;;
+esac
+# Normalisasi nol di depan (018099 -> 18099) SEBELUM pemeriksaan
+# panjang/rentang: gateway membaca angka yang sama, Caddy tidak
+# menerima bentuk ber-nol-depan.
+while [ "${#PORT}" -gt 1 ]; do
+    case "$PORT" in
+        0*) PORT="${PORT#0}" ;;
+        *) break ;;
+    esac
+done
+if [ "${#PORT}" -gt 5 ]; then
+    echo "❌ Error: PORT '${PORT}' di luar rentang 1-65535. Perbaiki PORT pemanggil atau routex.env, lalu jalankan ulang. Belum ada konfigurasi layanan yang diubah." >&2
+    exit 1
+fi
+PORT=$((10#$PORT))
+if [ "$PORT" -lt 1 ] || [ "$PORT" -gt 65535 ]; then
+    echo "❌ Error: PORT '${PORT}' di luar rentang 1-65535. Perbaiki PORT pemanggil atau routex.env, lalu jalankan ulang. Belum ada konfigurasi layanan yang diubah." >&2
+    exit 1
+fi
+echo "🔌 Port gateway: ${PORT} (upstream Caddy, probe, dan routex.env memakai nilai yang sama)."
+# === PORT GATEWAY (OP01) SELESAI ===
+
 # 4. Memperbarui paket sistem dan utilitas dasar
 echo ""
 echo "📦 [1/6] Memperbarui sistem dan memasang paket inti..."
@@ -250,25 +299,58 @@ if ! command -v caddy &>/dev/null; then
     apt-get install -y caddy
 fi
 
-mkdir -p /etc/caddy
+# === CADDY (OP01+OP02) MULAI ===
 # Route-X mengharuskan HTTPS pada host publik (PUBLIC_URL produksi wajib https
 # dan CSRF membandingkan origin), jadi Caddy melayani ${ROUTEX_HOST} langsung
 # dengan TLS: Let's Encrypt untuk domain, CA internal untuk IP.
-if [ -f /etc/caddy/Caddyfile ] && grep -q "127.0.0.1:8080" /etc/caddy/Caddyfile 2>/dev/null; then
-    # Caddyfile yang ada bisa memuat penyesuaian operator: JANGAN timpa
-    # senyap (audit3 V-DP-04). Cadangkan dulu dengan cap waktu.
-    SALINAN_CADDY="/etc/caddy/Caddyfile.bak-$(date +%Y%m%d%H%M%S)"
-    cp /etc/caddy/Caddyfile "$SALINAN_CADDY"
-    echo "   ⚠️ Caddyfile lama dicadangkan ke $SALINAN_CADDY sebelum ditulis ulang."
+# Upstream memakai ${PORT} yang sama dengan probe dan routex.env
+# (OP01) — bukan lagi 8080 terpatri. ROUTEX_CADDYFILE hanya
+# penimpa untuk uji segmen; jalur produksi tetap /etc/caddy/Caddyfile.
+CADDYFILE="${ROUTEX_CADDYFILE:-/etc/caddy/Caddyfile}"
+mkdir -p "$(dirname "$CADDYFILE")"
+
+# Deteksi kepemilikan berkas (OP01): deteksi lama hanya mencari
+# "127.0.0.1:8080", jadi (a) Caddyfile terkelola ber-port kustom
+# tidak dikenali pada lari berikutnya dan blok host yang sama
+# ditempel ganda, dan (b) blok tempel lama di berkas manual
+# membuat SELURUH berkas manual ditulis ulang. Kini:
+# - penuh terkelola: penanda baris pertama berkas ini, atau bentuk
+#   lama installer (auto_https + penanda blok + >=2 upstream
+#   loopback) -> ditulis ulang utuh;
+# - blok terkelola di berkas manual: di antara penanda MULAI/
+#   SELESAI, atau blok tempel lama (penanda blok tanpa penanda
+#   MULAI, menempel di akhir berkas oleh konstruksi versi lama)
+#   -> hanya blok itu yang diganti, isi manual dipertahankan;
+# - manual tanpa Route-X -> blok terkelola ditempel.
+CADDY_PENUH_TERKELOLA=0
+CADDY_BLOK_TERKELOLA=0
+if [ -f "$CADDYFILE" ]; then
+    if grep -q '^# Route-X terkelola installer (Caddyfile penuh)' "$CADDYFILE" 2>/dev/null; then
+        CADDY_PENUH_TERKELOLA=1
+    elif grep -q 'auto_https disable_redirects' "$CADDYFILE" 2>/dev/null && \
+         grep -q '^# Route-X Gateway — host publik:' "$CADDYFILE" 2>/dev/null && \
+         [ "$(grep -cE 'reverse_proxy 127\.0\.0\.1:[0-9]+' "$CADDYFILE" 2>/dev/null || true)" -ge 2 ]; then
+        CADDY_PENUH_TERKELOLA=1
+    elif grep -q '^# === Route-X terkelola installer MULAI ===' "$CADDYFILE" 2>/dev/null || \
+         grep -q '^# Route-X Gateway — host publik:' "$CADDYFILE" 2>/dev/null; then
+        CADDY_BLOK_TERKELOLA=1
+    fi
+    # Caddyfile yang ada bisa memuat penyesuaian operator: JANGAN
+    # ubah senyap (audit3 V-DP-04). Cadangkan dulu dengan cap waktu
+    # pada setiap lari yang menyentuhnya, termasuk tempel blok.
+    SALINAN_CADDY="${CADDYFILE}.bak-$(date +%Y%m%d%H%M%S)"
+    cp "$CADDYFILE" "$SALINAN_CADDY"
+    echo "   ⚠️ Caddyfile lama dicadangkan ke $SALINAN_CADDY sebelum diubah."
 fi
-if [ ! -f /etc/caddy/Caddyfile ] || grep -q "127.0.0.1:8080" /etc/caddy/Caddyfile 2>/dev/null; then
-    # Belum ada Caddyfile, atau berisi blok Route-X versi lama: tulis ulang.
+
+tulis_caddy_penuh() {
     # Penyelarasan KOSMETIK ke templat compose (deploy/caddy/Caddyfile),
     # rider B-079: keepalive 90s, dial_timeout 5s, encode minimum_length 512,
     # dan HSTS ber-token preload pada blok HTTPS. Ini BUKAN perbaikan
     # buffering — uji A/B B-079 membuktikan penerusan SSE identik pada kedua
     # bentuk, jadi flush_interval sengaja TIDAK ditambahkan di sini.
-    cat << EOF > /etc/caddy/Caddyfile
+    cat << EOF > "$CADDYFILE"
+# Route-X terkelola installer (Caddyfile penuh) — ditulis ulang installer setiap lari; penyesuaian manual dicadangkan ke Caddyfile.bak-* lalu ditimpa.
 {
     auto_https disable_redirects
 }
@@ -279,7 +361,7 @@ http://${ROUTEX_HOST}, :80 {
     }
 
     handle {
-        reverse_proxy 127.0.0.1:8080 {
+        reverse_proxy 127.0.0.1:${PORT} {
             header_up X-Real-Ip {remote_host}
             transport http {
                 dial_timeout 5s
@@ -302,7 +384,7 @@ ${CADDY_TLS_LINE}
     }
 
     handle {
-        reverse_proxy 127.0.0.1:8080 {
+        reverse_proxy 127.0.0.1:${PORT} {
             header_up X-Real-Ip {remote_host}
             transport http {
                 dial_timeout 5s
@@ -313,10 +395,12 @@ ${CADDY_TLS_LINE}
     }
 }
 EOF
-else
-    # Caddyfile operator lain yang belum memproksi Route-X: tambahkan blok ini.
-    cat << EOF >> /etc/caddy/Caddyfile
+}
 
+tambah_blok_caddy() {
+    cat << EOF >> "$CADDYFILE"
+
+# === Route-X terkelola installer MULAI ===
 # Route-X Gateway — host publik: ${ROUTEX_HOST}
 ${ROUTEX_HOST} {
 ${CADDY_TLS_LINE}
@@ -328,7 +412,7 @@ ${CADDY_TLS_LINE}
         Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
     }
 
-    reverse_proxy 127.0.0.1:8080 {
+    reverse_proxy 127.0.0.1:${PORT} {
         header_up X-Real-Ip {remote_host}
 
         transport http {
@@ -338,10 +422,54 @@ ${CADDY_TLS_LINE}
         }
     }
 }
+# === Route-X terkelola installer SELESAI ===
 EOF
+}
+
+if [ ! -f "$CADDYFILE" ] || [ "$CADDY_PENUH_TERKELOLA" -eq 1 ]; then
+    tulis_caddy_penuh
+elif [ "$CADDY_BLOK_TERKELOLA" -eq 1 ]; then
+    # Buang blok terkelola lama saja; isi manual di luar blok
+    # dipertahankan byte-per-baris. Blok tempel lama (tanpa
+    # penanda MULAI) dibuang dari penanda bloknya sampai akhir
+    # berkas — di situlah versi lama menempelkannya; salinan
+    # cadangan di atas menjaga isi apa pun yang ikut terbuang.
+    CADDY_TMP="$(mktemp "$(dirname "$CADDYFILE")/.Caddyfile.routex.XXXXXX")"
+    awk '
+        /^# === Route-X terkelola installer MULAI ===/ { lewat = 1; next }
+        /^# === Route-X terkelola installer SELESAI ===/ { lewat = 0; next }
+        lewat == 1 { next }
+        /^# Route-X Gateway — host publik:/ { lewat = 2; next }
+        lewat == 2 { next }
+        { print }
+    ' "$CADDYFILE" > "$CADDY_TMP"
+    if grep -q '[^[:space:]]' "$CADDY_TMP"; then
+        chmod 644 "$CADDY_TMP"
+        mv -f "$CADDY_TMP" "$CADDYFILE"
+        tambah_blok_caddy
+    else
+        # Tidak ada isi manual tersisa: berkas ini murni milik
+        # Route-X, tulis bentuk penuh (termasuk blok http).
+        rm -f "$CADDY_TMP"
+        tulis_caddy_penuh
+    fi
+else
+    # Caddyfile operator lain yang belum memproksi Route-X: tambahkan blok ini.
+    tambah_blok_caddy
 fi
 systemctl enable caddy
-systemctl restart caddy || true
+# OP02: hasil restart dicatat terpisah, TIDAK ditelan `|| true`.
+# Instalasi diteruskan agar gateway tetap terpasang dan ringkasan
+# akhir lengkap, tetapi vonis akhir (probe edge + kode keluar 3)
+# memperhitungkan kegagalan ini: Caddy lama yang masih berjalan
+# tidak membuktikan konfigurasi baru sudah live.
+CADDY_RESTART_OK=0
+if systemctl restart caddy; then
+    CADDY_RESTART_OK=1
+else
+    echo "   ⚠️ Restart Caddy GAGAL — dicatat; edge HTTPS akan dinyatakan belum terverifikasi pada vonis akhir (kode keluar 3 kecuali ROUTEX_ALLOW_EDGE_UNVERIFIED=1)."
+fi
+# === CADDY (OP01+OP02) SELESAI ===
 
 # 8. Memasang Biner Route-X Core dari rilis resmi.
 # RELEASE_TAG didefinisikan di bagian atas berkas ini (satu-satunya
@@ -358,9 +486,11 @@ CADANGAN_LARI=0
 # menghapus cadangan, dan tahap tukar+sehat+rollback terserialisasi.
 CADANGAN_BINER="$INSTALL_DIR/.ai-gateway.bak.$$"
 # S-2 (PR #126): probe /healthz §8 (standalone + rollback) wajib
-# menunjuk port layanan yang sebenarnya. routex.env baru di-source
-# §9, jadi di sini PORT diekstrak aman dari berkas itu bila
-# pemanggil belum menyetelnya (pola scripts/ops/update-live.sh);
+# menunjuk port layanan yang sebenarnya. Pada installer penuh
+# PORT sudah dinormalisasi+divalidasi segmen OP01 di atas, jadi
+# blok ini hanya bekerja pada segmen §8 standalone (B-877) yang
+# diekstrak tanpa segmen itu: PORT diekstrak aman dari routex.env
+# bila pemanggil belum menyetelnya (pola scripts/ops/update-live.sh);
 # PORT eksplisit pemanggil tetap menang. Penugasan TERAKHIR yang
 # menang, sama seperti source di §9 (P2 Blacksmith PR #126).
 if [ -z "${PORT:-}" ] && [ -r "${ROUTEX_ENV_FILE:-/etc/routex/routex.env}" ]; then
@@ -834,7 +964,7 @@ if [ ! -f /etc/routex/routex.env ]; then
 
     cat << EOF > /etc/routex/routex.env
 APP_ENV=production
-PORT=8080
+PORT=${PORT}
 PUBLIC_URL=https://${ROUTEX_HOST}
 DATABASE_URL=postgres://${DB_USER}:${DB_PASS}@127.0.0.1:5432/${DB_NAME}?sslmode=prefer
 REDIS_URL=redis://127.0.0.1:6379/0
@@ -891,6 +1021,25 @@ else
         fi
     fi
 fi
+
+# === SINKRON PORT (OP01) MULAI ===
+# routex.env adalah yang dibaca systemd (EnvironmentFile), jadi
+# PORT di sana wajib sama dengan nilai tunggal OP01 yang sudah
+# dipakai upstream Caddy dan probe: PORT eksplisit pemanggil yang
+# berbeda dari env lama berarti operator memindahkan port, dan
+# env diperbarui mengikutinya — bukan dibiarkan berbeda senyap.
+# ROUTEX_ENV_FILE hanya penimpa untuk uji segmen.
+ENV_SINKRON_PORT="${ROUTEX_ENV_FILE:-/etc/routex/routex.env}"
+if grep -q '^PORT=' "$ENV_SINKRON_PORT"; then
+    if ! grep -qx "PORT=${PORT}" "$ENV_SINKRON_PORT"; then
+        sed -i -E "s|^PORT=.*|PORT=${PORT}|" "$ENV_SINKRON_PORT"
+        echo "   PORT di routex.env diselaraskan ke ${PORT} (sama dengan upstream Caddy)."
+    fi
+else
+    echo "PORT=${PORT}" >> "$ENV_SINKRON_PORT"
+    echo "   PORT=${PORT} ditambahkan ke routex.env (sama dengan upstream Caddy)."
+fi
+# === SINKRON PORT (OP01) SELESAI ===
 
 # Pengguna sistem khusus untuk service (audit3 V-DP-22): unit systemd
 # menjalankan gateway sebagai 'routex', bukan root.
@@ -978,28 +1127,49 @@ fi
 
 # B-723 (Fase 36): klaim sukses wajib memverifikasi EDGE Caddy/HTTPS,
 # bukan hanya gateway langsung — instalasi bisa sehat di
-# 127.0.0.1:8080 sementara jalur publik (satu-satunya yang dipakai
+# 127.0.0.1:${PORT} sementara jalur publik (satu-satunya yang dipakai
 # pengguna) mati. Probe melewati Caddy lokal dengan --resolve
 # (nama belum tentu terarah ke mesin ini dari DNS publik; yang diuji
 # rantai Caddy→gateway + TLS lokalnya). -k karena sertifikat bisa
 # internal atau belum terbit untuk nama baru. Bila edge belum
 # terverifikasi, klaim DITURUNKAN secara jujur di ringkasan akhir —
 # bukan dilaporkan sebagai berhasil penuh.
+# OP02: hasil restart Caddy (§7, CADDY_RESTART_OK) dan hasil probe
+# dicatat TERPISAH, dan edge hanya terverifikasi bila keduanya
+# sukses — restart gagal dengan probe sukses bisa berarti Caddy
+# lama masih melayani konfigurasi lama. Vonis status keluarnya
+# ada di akhir berkas: kode 3 pada mode wajib HTTPS (bawaan),
+# atau 0 hanya lewat penanda toleran eksplisit
+# ROUTEX_ALLOW_EDGE_UNVERIFIED=1 (mis. sertifikat memang ditunda).
 EDGE_SEHAT=0
+EDGE_PROBE_OK=0
+CADDY_RESTART_OK="${CADDY_RESTART_OK:-0}"
 if systemctl is-active --quiet caddy; then
     echo "   Memeriksa edge HTTPS lewat Caddy (https://${ROUTEX_HOST}/healthz via 127.0.0.1)..."
     for _try in $(seq 1 10); do
         if curl -fsSk --connect-timeout 2 --max-time 5 --resolve "${ROUTEX_HOST}:443:127.0.0.1" "https://${ROUTEX_HOST}/healthz" >/dev/null 2>&1; then
-            EDGE_SEHAT=1
+            EDGE_PROBE_OK=1
             break
         fi
         sleep 2
     done
 fi
-if [ "$EDGE_SEHAT" -eq 1 ]; then
-    echo "   Edge HTTPS sehat (Caddy meneruskan /healthz)."
+if [ "$CADDY_RESTART_OK" -eq 1 ] && [ "$EDGE_PROBE_OK" -eq 1 ]; then
+    EDGE_SEHAT=1
+    EDGE_STATUS="terverifikasi"
+elif [ "$CADDY_RESTART_OK" -ne 1 ]; then
+    EDGE_STATUS="gagal-restart"
 else
-    echo "   ⚠️ Edge HTTPS BELUM terverifikasi: Caddy tidak aktif atau probe lewat"
+    EDGE_STATUS="belum-siap"
+fi
+if [ "$EDGE_SEHAT" -eq 1 ]; then
+    echo "   Edge HTTPS sehat (restart Caddy sukses dan probe /healthz lewat Caddy menjawab)."
+elif [ "$EDGE_STATUS" = "gagal-restart" ]; then
+    echo "   ⚠️ Edge HTTPS BELUM terverifikasi: restart Caddy GAGAL (probe HTTPS: $([ "$EDGE_PROBE_OK" -eq 1 ] && echo menjawab || echo gagal))."
+    echo "      Gateway sendiri sehat; periksa 'systemctl status caddy' dan"
+    echo "      'journalctl -u caddy' — klaim di bawah diturunkan sesuai keadaan ini."
+else
+    echo "   ⚠️ Edge HTTPS BELUM terverifikasi: restart Caddy sukses tetapi probe lewat"
     echo "      https://${ROUTEX_HOST}/healthz gagal. Gateway sendiri sehat; periksa"
     echo "      'systemctl status caddy' dan 'journalctl -u caddy' — klaim di bawah"
     echo "      diturunkan sesuai keadaan ini."
@@ -1015,7 +1185,7 @@ fi
 echo "=================================================================="
 echo " 📊 Status Layanan Native:"
 echo "   - Route-X Core : $(systemctl is-active routex || true)"
-echo "   - Caddy Edge   : $(systemctl is-active caddy || true) — probe HTTPS: $([ "$EDGE_SEHAT" -eq 1 ] && echo terverifikasi || echo BELUM terverifikasi)"
+echo "   - Caddy Edge   : $(systemctl is-active caddy || true) — restart: $([ "$CADDY_RESTART_OK" -eq 1 ] && echo sukses || echo GAGAL), probe HTTPS: $([ "$EDGE_PROBE_OK" -eq 1 ] && echo terverifikasi || echo BELUM terverifikasi)"
 echo "   - PostgreSQL   : $(systemctl is-active postgresql || true)"
 echo "   - Redis Server : $(systemctl is-active redis-server || true)"
 echo "------------------------------------------------------------------"
@@ -1048,3 +1218,28 @@ echo "   Produksi mewajibkan HTTPS (PUBLIC_URL=https://${ROUTEX_HOST})."
     echo "   Sertifikat Let's Encrypt diterbitkan otomatis oleh Caddy untuk domain ini."
 echo "   Konfigurasi: /etc/routex/routex.env  |  Caddy: /etc/caddy/Caddyfile"
 echo "=================================================================="
+# OP02: status terbaca mesin pada SEMUA jalur akhir, lalu vonis
+# status keluar. Mode wajib HTTPS adalah bawaan: edge belum
+# terverifikasi = kode keluar 3 (khusus, beda dari kegagalan
+# umum 1) sesudah ringkasan lengkap di atas, agar otomasi yang
+# hanya membaca exit code tidak melanjutkan deployment yang
+# belum siap di jalur publik. Penundaan sertifikat yang memang
+# disengaja dinyatakan operator lewat penanda eksplisit
+# ROUTEX_ALLOW_EDGE_UNVERIFIED=1 — barulah kode keluar 0, dan
+# penerusan itu pun tercetak terang menyebut penandanya.
+echo "ROUTEX_EDGE_STATUS=${EDGE_STATUS}"
+echo "ROUTEX_EDGE_RESTART=$([ "$CADDY_RESTART_OK" -eq 1 ] && echo ok || echo gagal)"
+echo "ROUTEX_EDGE_PROBE=$([ "$EDGE_PROBE_OK" -eq 1 ] && echo ok || echo gagal)"
+if [ "$EDGE_SEHAT" -ne 1 ]; then
+    if [ "${ROUTEX_ALLOW_EDGE_UNVERIFIED:-0}" = "1" ]; then
+        echo "⚠️ MODE TOLERAN EKSPILIT: edge HTTPS belum terverifikasi (status: ${EDGE_STATUS}),"
+        echo "   tetapi installer keluar dengan kode 0 karena penanda"
+        echo "   ROUTEX_ALLOW_EDGE_UNVERIFIED=1 diberikan operator. Jalur publik"
+        echo "   BELUM terbukti siap — verifikasi manual sebelum dinyatakan live."
+    else
+        echo "❌ Edge HTTPS belum terverifikasi (status: ${EDGE_STATUS}) — installer keluar dengan kode 3; deployment BELUM siap di jalur publik." >&2
+        echo "   Perbaiki Caddy lalu jalankan ulang installer ini. Bila penundaan sertifikat" >&2
+        echo "   memang disengaja, jalankan ulang dengan ROUTEX_ALLOW_EDGE_UNVERIFIED=1." >&2
+        exit 3
+    fi
+fi
