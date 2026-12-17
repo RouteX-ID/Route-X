@@ -182,7 +182,7 @@ describe('CLIIntegrations — chip latensi uji koneksi gagal (B-592)', () => {
   it('kontrol: fetch SUKSES → chip latensi terukur tampil', async () => {
     vi.stubGlobal('fetch', vi.fn(
       async () =>
-        new Response(JSON.stringify({ id: 'x' }), {
+        new Response(JSON.stringify({ id: 'msg_1', type: 'message', role: 'assistant', content: [{ type: 'text', text: 'pong' }] }), {
           status: 200,
           headers: { 'Content-Type': 'application/json' },
         }),
@@ -191,7 +191,7 @@ describe('CLIIntegrations — chip latensi uji koneksi gagal (B-592)', () => {
       await renderHalaman();
       klikUji();
       expect(await screen.findByText(/200 OK • Terhubung/)).toBeInTheDocument();
-      expect(screen.getByText(/^\d+ms$/)).toBeInTheDocument();
+      expect(screen.getByText(/^\d+ ms$/)).toBeInTheDocument();
     } finally {
       vi.unstubAllGlobals();
     }

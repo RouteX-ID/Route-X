@@ -26,6 +26,27 @@ import type { NilaiInterpolasi } from '../lib/bahasa/inti';
 import { getErrorMessage, pesanGalatMentah } from '../utils/error';
 import { useStatusSalin } from '../lib/useStatusSalin';
 
+// B-1932 (audit Astra CL03): bentuk jawaban inferensi minimum per
+// dialek. res.ok saja bukan bukti layanan inferensi siap — halaman
+// perantara HTML 200, 204 kosong, JSON rusak, dan JSON galat
+// berstatus 2xx semuanya lolos pemeriksaan lama. Objek galat
+// (field error) tidak pernah sah walau statusnya 2xx.
+function jawabanInferensiSah(dialekAnthropic: boolean, nilai: unknown): boolean {
+  if (typeof nilai !== 'object' || nilai === null || Array.isArray(nilai)) return false;
+  const obj = nilai as Record<string, unknown>;
+  if ('error' in obj && obj.error != null) return false;
+  if (dialekAnthropic) {
+    return obj.type === 'message' && Array.isArray(obj.content);
+  }
+  if (!Array.isArray(obj.choices) || obj.choices.length === 0) return false;
+  const pilihan: unknown = obj.choices[0];
+  if (typeof pilihan !== 'object' || pilihan === null) return false;
+  const p = pilihan as Record<string, unknown>;
+  return (
+    (typeof p.message === 'object' && p.message !== null) || typeof p.text === 'string'
+  );
+}
+
 const CATEGORIES = [
   'all',
   'Coding Agent',
@@ -130,6 +151,27 @@ export const CLIIntegrations: React.FC = () => {
   const [targetPerMode, setTargetPerMode] = useState<
     Record<string, Partial<Record<ToolConfig['mode'], string>>>
   >({});
+  // CL01 (B-1930): konflik pindai ulang per tool — pasangan
+  // mode/target host terbaru yang bertabrakan dengan draf operator.
+  // Draf dipertahankan; konflik tampil di kartu sebelum Terapkan.
+  const [konflikPindai, setKonflikPindai] = useState<
+    Record<string, { mode: ToolConfig['mode']; target: string }>
+  >({});
+  // CL01: cermin ref formulir/potret/ingatan agar rekonsiliasi
+  // loadData membaca keadaan TERKINI saat respons pindai tiba —
+  // termasuk edit yang dibuat selagi pindai tertunda — bukan
+  // closure saat tombol Pindai Ulang ditekan.
+  const toolConfigsRef = useRef<Record<string, ToolConfig>>({});
+  const toolConfigsAwalRef = useRef<Record<string, ToolConfig>>({});
+  const targetPerModeRef = useRef<
+    Record<string, Partial<Record<ToolConfig['mode'], string>>>
+  >({});
+  useEffect(() => { toolConfigsRef.current = toolConfigs; }, [toolConfigs]);
+  useEffect(() => { toolConfigsAwalRef.current = toolConfigsAwal; }, [toolConfigsAwal]);
+  useEffect(() => { targetPerModeRef.current = targetPerMode; }, [targetPerMode]);
+  // CL01: nomor urut pindai — hasil pindai lama yang selesai
+  // belakangan tidak boleh menimpa hasil pindai yang lebih baru.
+  const urutanPindaiRef = useRef(0);
 
   // B-1233: kotor per tool = field mode/target/apiKey form berbeda
   // dari potret awalnya. Terdaftar selama halaman terpasang lewat
@@ -141,8 +183,11 @@ export const CLIIntegrations: React.FC = () => {
     return kini.mode !== awal.mode || kini.target !== awal.target || kini.apiKey !== awal.apiKey;
   });
   useDaftarkanPemeriksaKotor(true, adaToolKotor);
-  const [applyingTool, setApplyingTool] = useState<string | null>(null);
-  // B-1047 (Putaran #19 K-06): ref sinkron kembaran applyingTool —
+  // CL02 (B-1931): himpunan ID tool yang sedang menerapkan —
+  // slot tunggal lama membuat klik kartu B membebaskan penjaga
+  // kartu A yang masih berjalan (klik A-B-A = dua POST untuk A).
+  const [applyingTools, setApplyingTools] = useState<ReadonlySet<string>>(new Set());
+  // B-1047 (Putaran #19 K-06): ref sinkron kembaran applyingTools —
   // lapis 1 handleApply, sejajar guard B-1027 pada handleTestConnection
   // di berkas yang sama (state saja tak menahan klik sebelum render).
   const [applySuccess, setApplySuccess] = useState<Record<string, { kunci: KunciBahasa; nilai?: Record<string, string> }>>({});
@@ -156,7 +201,7 @@ export const CLIIntegrations: React.FC = () => {
   // push lama menumpuk timer kunci-sama: timer apply pertama dapat
   // menghapus pesan sukses apply kedua sebelum genap 4 detik.
   const applyTimersRef = useRef(new Map<string, ReturnType<typeof setTimeout>>());
-  const applyingToolRef = useRef<string | null>(null);
+  const applyingToolsRef = useRef(new Set<string>());
 
   useEffect(() => {
     return () => {
@@ -172,12 +217,23 @@ export const CLIIntegrations: React.FC = () => {
   // pilihan konteks lingkungan. Alur laptop/PC (klien luar) pindah ke
   // halaman Client dengan kunci khusus perangkatnya sendiri.
 
+  // B-1933 (audit Astra CL04): basis alamat gateway berasal dari
+  // gateway_url yang dilaporkan API (hierarki tepercaya backend:
+  // domain kustom → PUBLIC_URL → turunan request), BUKAN origin
+  // dashboard — keduanya berbeda bila dashboard dibuka lewat alamat
+  // lain dari tujuan CLI. gateway_url kanonik backend berujung /v1;
+  // basis di sini tanpa /v1 karena banner/cuplikan menambahkan /v1
+  // sendiri (Claude/Goose tanpa). Fallback origin hanya bila API
+  // belum/tidak melaporkan alamat yang dapat dipakai.
   const publicBaseURL = useMemo(() => {
+    const dariApi = (data?.gateway_url || '').trim().replace(/\/+$/, '');
+    const basis = dariApi.endsWith('/v1') ? dariApi.slice(0, -3).replace(/\/+$/, '') : dariApi;
+    if (/^https?:\/\/\S+$/.test(basis)) return basis;
     if (typeof window !== 'undefined') {
       return window.location.origin;
     }
     return 'http://localhost:8080';
-  }, []);
+  }, [data?.gateway_url]);
 
   // Temukan aturan combo dinamis dari database. bahasa: deskripsi
   // fallback combo hasil terjemahan ikut saklar bahasa (Blacksmith
@@ -191,6 +247,7 @@ export const CLIIntegrations: React.FC = () => {
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
 
   const loadData = async () => {
+    const urutanPindai = ++urutanPindaiRef.current;
     try {
       setRefreshing(true);
       const [cliRes, modelsRes, rulesRes, apiKeysRes] = await Promise.allSettled([
@@ -199,6 +256,7 @@ export const CLIIntegrations: React.FC = () => {
         api.routing.listAll(),
         api.apiKeys.listAll(),
       ]);
+      if (urutanPindai !== urutanPindaiRef.current) return;
 
       // B-545: keadaan kesegaran sumber PENDAMPING diperbarui dari
       // hasil sumber itu sendiri, INDEPENDEN dari nasib sumber
@@ -255,31 +313,56 @@ export const CLIIntegrations: React.FC = () => {
             apiKey: '',
           };
         });
-        // Gabung, jangan bangun ulang (audit F7): "Pindai Ulang" versi
-        // lama mengganti seluruh toolConfigs dari data server sehingga
-        // pilihan mode/target/API key per-tool yang BELUM diterapkan
-        // operator hilang. Konfigurasi yang sudah ada dipertahankan;
-        // initialConfigs hanya menjadi bawaan untuk tool baru.
-        setToolConfigs((prev) => {
-          const merged: Record<string, ToolConfig> = {};
-          cliRes.value.tools.forEach((t: CLITool) => {
-            merged[t.id] = prev[t.id] ?? initialConfigs[t.id];
-          });
-          return merged;
+        // CL01 (B-1930): rekonsiliasi per tool, bukan prioritas
+        // mutlak state lama (audit F7 lama mempertahankan draf
+        // tetapi ikut membekukan formulir BERSIH pada nilai host
+        // lama). Pasangan mode/target dibandingkan dengan potret
+        // sebelum pindai: pasangan bersih mengadopsi nilai host
+        // terbaru beserta potretnya; pasangan draf dipertahankan,
+        // potret mengikuti host (draf tetap kotor terhadap host),
+        // dan tabrakan host-vs-draf dicatat sebagai konflik yang
+        // tampil di kartu. apiKey tidak pernah datang dari host:
+        // draf dan potretnya selalu dipertahankan apa adanya.
+        const prevConfigs = toolConfigsRef.current;
+        const prevAwal = toolConfigsAwalRef.current;
+        const merged: Record<string, ToolConfig> = {};
+        const mergedAwal: Record<string, ToolConfig> = {};
+        const konflikBaru: Record<string, { mode: ToolConfig['mode']; target: string }> = {};
+        const ingatanBaru = { ...targetPerModeRef.current };
+        cliRes.value.tools.forEach((t: CLITool) => {
+          const server = initialConfigs[t.id];
+          const prev = prevConfigs[t.id];
+          const awal = prevAwal[t.id];
+          if (!prev || !awal) {
+            merged[t.id] = server;
+            mergedAwal[t.id] = server;
+            delete ingatanBaru[t.id];
+            return;
+          }
+          const pasanganBersih = prev.mode === awal.mode && prev.target === awal.target;
+          const hostBerubah = server.mode !== awal.mode || server.target !== awal.target;
+          if (pasanganBersih) {
+            merged[t.id] = { ...server, apiKey: prev.apiKey };
+            mergedAwal[t.id] = { ...server, apiKey: awal.apiKey };
+            // Ingatan target per mode lama basi begitu host
+            // mengganti pasangan bersih — jangan hidupkan lagi
+            // target lama saat operator berganti mode pulang-pergi.
+            if (hostBerubah) delete ingatanBaru[t.id];
+          } else {
+            merged[t.id] = prev;
+            mergedAwal[t.id] = { ...server, apiKey: awal.apiKey };
+            if (hostBerubah && (server.mode !== prev.mode || server.target !== prev.target)) {
+              konflikBaru[t.id] = { mode: server.mode, target: server.target };
+            }
+          }
         });
-        // B-1233: potret awal mengikuti pola gabung yang sama —
-        // potret tool yang sudah ada PERTAHANKAN (menimpanya dengan
-        // keadaan server pada Pindai Ulang akan menghapus status
-        // kotor edit yang belum diterapkan, dan menimpanya dengan
-        // toolConfigs berjalan akan menandai edit itu bersih);
-        // tool baru berpotret initialConfigs-nya.
-        setToolConfigsAwal((prev) => {
-          const merged: Record<string, ToolConfig> = {};
-          cliRes.value.tools.forEach((t: CLITool) => {
-            merged[t.id] = prev[t.id] ?? initialConfigs[t.id];
-          });
-          return merged;
-        });
+        toolConfigsRef.current = merged;
+        toolConfigsAwalRef.current = mergedAwal;
+        targetPerModeRef.current = ingatanBaru;
+        setToolConfigs(merged);
+        setToolConfigsAwal(mergedAwal);
+        setKonflikPindai(konflikBaru);
+        setTargetPerMode(ingatanBaru);
         setLoadError(null);
       } else {
         if (cliRes.status === 'rejected') {
@@ -290,10 +373,14 @@ export const CLIIntegrations: React.FC = () => {
         }
       }
     } catch (err: unknown) {
-      setLoadError({ galat: err });
+      if (urutanPindai === urutanPindaiRef.current) {
+        setLoadError({ galat: err });
+      }
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (urutanPindai === urutanPindaiRef.current) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
   };
 
@@ -335,6 +422,14 @@ export const CLIIntegrations: React.FC = () => {
         target: newTarget,
       },
     }));
+    const konflik = konflikPindai[toolId];
+    if (konflik && konflik.mode === mode && konflik.target === newTarget) {
+      setKonflikPindai((prev) => {
+        const next = { ...prev };
+        delete next[toolId];
+        return next;
+      });
+    }
   };
 
   const handleTargetChange = (toolId: string, target: string) => {
@@ -345,6 +440,14 @@ export const CLIIntegrations: React.FC = () => {
         target,
       },
     }));
+    const konflik = konflikPindai[toolId];
+    if (konflik && konflik.target === target && konflik.mode === toolConfigs[toolId]?.mode) {
+      setKonflikPindai((prev) => {
+        const next = { ...prev };
+        delete next[toolId];
+        return next;
+      });
+    }
   };
 
   const handleApiKeyChange = (toolId: string, apiKey: string) => {
@@ -365,7 +468,7 @@ export const CLIIntegrations: React.FC = () => {
     // atas tool yang sama selama apply pertamanya berjalan (pola
     // B-1027 pada handleTestConnection; ref sinkron agar klik
     // sebelum render ulang pun tertahan).
-    if (applyingToolRef.current === toolId) return;
+    if (applyingToolsRef.current.has(toolId)) return;
     // B-692 (Fase 35): pertahanan lapis kedua di belakang
     // tombol Terapkan yang nonaktif di CLIToolCard — mode
     // model_only tidak boleh mengirim cli.configure dengan
@@ -375,9 +478,10 @@ export const CLIIntegrations: React.FC = () => {
     // berasal dari rules; rules gagal berarti target basi.
     if ((config.mode === 'routing' || config.mode === 'combo') && sumberGagal.includes('cli.sumberAturanRouting')) return;
 
-    applyingToolRef.current = toolId;
+    // CL02: klaim ID sendiri sesudah validasi, sebelum await.
+    applyingToolsRef.current.add(toolId);
+    setApplyingTools(new Set(applyingToolsRef.current));
     try {
-      setApplyingTool(toolId);
       const effectiveKey = config.apiKey || userApiKey || undefined;
       const res = await api.cli.configure({
         tool_id: toolId,
@@ -390,7 +494,13 @@ export const CLIIntegrations: React.FC = () => {
         // B-1233: konfigurasi yang baru diterapkan menjadi potret
         // bersih tool ini — penjaga navigasi tidak lagi menahan
         // perpindahan atas edit yang sudah diterapkan ini.
-        setToolConfigsAwal((prev) => ({ ...prev, [toolId]: { ...toolConfigs[toolId] } }));
+        setToolConfigsAwal((prev) => ({ ...prev, [toolId]: { ...config } }));
+        setKonflikPindai((prev) => {
+          if (!prev[toolId]) return prev;
+          const next = { ...prev };
+          delete next[toolId];
+          return next;
+        });
         // Verifikasi sesudah apply (Fase 2 R4): pindai ulang daftar tool
         // dan cocokkan keadaan tool ini dengan yang baru diterapkan.
         // Pesan sukses penuh hanya bila pindai ulang membuktikannya;
@@ -477,8 +587,10 @@ export const CLIIntegrations: React.FC = () => {
         t('cli.gagalKonfigurasiJudul'),
       );
     } finally {
-      if (applyingToolRef.current === toolId) applyingToolRef.current = null;
-      setApplyingTool(null);
+      // CL02: lepas hanya ID sendiri — penyelesaian kartu B tidak
+      // membebaskan kartu A yang masih berjalan, termasuk saat gagal.
+      applyingToolsRef.current.delete(toolId);
+      setApplyingTools(new Set(applyingToolsRef.current));
     }
   };
 
@@ -566,20 +678,64 @@ export const CLIIntegrations: React.FC = () => {
         });
       }
 
-      const latency = Math.round(performance.now() - start);
-      if (res.ok) {
+      // B-1932 (audit Astra CL03): badan dibaca PENUH di dalam
+      // tenggat yang sama (sinyal abort fetch ikut membatalkan
+      // pembacaan badan) sebelum vonis apa pun — header 200 dengan
+      // badan terhenti/HTML/kosong bukan bukti inferensi siap.
+      // Latensi diukur sesudah badan selesai, bukan sesudah header.
+      let teksBadan: string;
+      try {
+        teksBadan = await res.text();
+      } catch (err: unknown) {
+        // Abort tenggat diteruskan ke cabang catch luar (pesan
+        // batas waktu); kegagalan baca lain adalah respons tidak
+        // sah — badan mentah tidak dipantulkan ke operator.
+        if (err instanceof Error && err.name === 'AbortError') throw err;
         setDiagStatus((prev) => ({
           ...prev,
           [toolId]: {
             testing: false,
-            latency,
-            ok: true,
+            latency: Math.round(performance.now() - start),
+            ok: false,
+            kunci: 'cli.ujiResponsTidakSah',
+            nilai: { status: res.status },
           },
+        }));
+        return;
+      }
+      const latency = Math.round(performance.now() - start);
+      if (res.ok) {
+        const jenisKonten = (res.headers.get('content-type') || '').toLowerCase();
+        let terurai: unknown = null;
+        try {
+          terurai = JSON.parse(teksBadan);
+        } catch {
+          terurai = null;
+        }
+        const sah =
+          (jenisKonten.includes('application/json') || jenisKonten.includes('+json')) &&
+          jawabanInferensiSah(toolId === 'claude', terurai);
+        setDiagStatus((prev) => ({
+          ...prev,
+          [toolId]: sah
+            ? {
+                testing: false,
+                latency,
+                ok: true,
+                status: res.status,
+              }
+            : {
+                testing: false,
+                latency,
+                ok: false,
+                kunci: 'cli.ujiResponsTidakSah' as const,
+                nilai: { status: res.status },
+              },
         }));
       } else {
         let errDetail = `HTTP ${res.status}`;
         try {
-          const errJson = await res.json();
+          const errJson = JSON.parse(teksBadan);
           if (errJson?.error?.message) errDetail = errJson.error.message;
           else if (errJson?.message) errDetail = errJson.message;
         } catch {}
@@ -814,7 +970,8 @@ export const CLIIntegrations: React.FC = () => {
             rulesGagal={sumberGagal.includes('cli.sumberAturanRouting')}
             userApiKey={userApiKey}
             publicBaseURL={publicBaseURL}
-            isApplying={applyingTool === tool.id}
+            isApplying={applyingTools.has(tool.id)}
+            konflikPindai={konflikPindai[tool.id]}
             successMsg={applySuccess[tool.id]}
             warningMsg={applyWarning[tool.id]}
             diag={diagStatus[tool.id]}

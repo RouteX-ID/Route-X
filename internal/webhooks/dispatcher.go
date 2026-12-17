@@ -40,6 +40,24 @@ const (
 	MaxWebhookReadFailures = 20
 )
 
+// ErrGagalMencatatHasil menandai kegagalan MENYIMPAN hasil pengiriman
+// (RecordSuccess/RecordFailure/RecordAbandoned/ReleaseAfterReadFailure
+// mengembalikan galat), berbeda dari kegagalan HTTP itu sendiri: HTTP
+// gagal yang berhasil dicatat untuk retry membuat Dispatch mengembalikan
+// nil. Pemanggil (worker webhook, WH04/B-1927) memakai penanda ini untuk
+// menghitung gagal menyimpan terpisah dari hasil pengiriman dan
+// meneruskannya ke supervisor, bukan menelannya sebagai putaran ok.
+var ErrGagalMencatatHasil = errors.New("gagal mencatat hasil pengiriman webhook")
+
+// bungkusCatat membungkus galat pencatatan hasil dengan
+// ErrGagalMencatatHasil; nil tetap nil.
+func bungkusCatat(err error) error {
+	if err == nil {
+		return nil
+	}
+	return fmt.Errorf("%w: %w", ErrGagalMencatatHasil, err)
+}
+
 // Dispatcher bertugas mengirim satu webhook delivery melalui HTTP, menandatangani payload
 // dengan HMAC-SHA256, dan mencatat hasilnya kembali ke repositori.
 type Dispatcher struct {
@@ -146,13 +164,15 @@ func (d *Dispatcher) Dispatch(ctx context.Context, delivery *Delivery) error {
 				"delivery_id", delivery.ID, "webhook_id", delivery.WebhookID, "error", err)
 			// Bila webhook induk sudah dihapus, delivery ini tidak bisa dikirim lagi:
 			// tinggalkan permanen, jangan jadwalkan ulang (audit3 V-WH-01).
-			return d.repo.RecordAbandoned(ctx, delivery.ID, delivery.WebhookID, delivery.ClaimToken(),
-				delivery.AttemptCount+1, "webhook induk tidak ditemukan")
+			return bungkusCatat(d.repo.RecordAbandoned(ctx, delivery.ID, delivery.WebhookID, delivery.ClaimToken(),
+				delivery.AttemptCount+1, "webhook induk tidak ditemukan"))
 		}
 		// Galat operasional sesaat (WH01/B-1924) BUKAN bukti induk hilang:
 		// lepaskan klaim secara bersyarat dan jadwalkan ulang dengan jeda
 		// backoff terbatas, tanpa menaikkan hitungan upaya HTTP. Galat
-		// baca tetap dilaporkan ke pemanggil sesudah pelepasan tercatat.
+		// baca tetap dilaporkan ke pemanggil sesudah pelepasan tercatat;
+		// kegagalan mencatat pelepasan itu sendiri ditandai
+		// ErrGagalMencatatHasil (WH04/B-1927).
 		d.logger.WarnContext(ctx, "gagal membaca webhook induk untuk antrean delivery, dijadwalkan ulang",
 			"delivery_id", delivery.ID, "webhook_id", delivery.WebhookID,
 			"read_failure_count", delivery.ReadFailureCount+1, "error", err)
@@ -160,7 +180,7 @@ func (d *Dispatcher) Dispatch(ctx context.Context, delivery *Delivery) error {
 		if _, rerr := d.repo.ReleaseAfterReadFailure(ctx, delivery.ID, delivery.ClaimToken(),
 			MaxWebhookReadFailures, nextAt,
 			"gagal membaca webhook induk: "+SanitizeErrorMessage(err.Error())); rerr != nil {
-			return errors.Join(err, rerr)
+			return errors.Join(err, bungkusCatat(rerr))
 		}
 		return err
 	}
@@ -169,8 +189,8 @@ func (d *Dispatcher) Dispatch(ctx context.Context, delivery *Delivery) error {
 	if !wh.Enabled {
 		d.logger.InfoContext(ctx, "webhook dinonaktifkan oleh operator, pengiriman ditinggalkan",
 			"delivery_id", delivery.ID, "webhook_id", wh.ID)
-		return d.repo.RecordAbandoned(ctx, delivery.ID, wh.ID, delivery.ClaimToken(), delivery.AttemptCount+1,
-			"webhook dinonaktifkan operator")
+		return bungkusCatat(d.repo.RecordAbandoned(ctx, delivery.ID, wh.ID, delivery.ClaimToken(), delivery.AttemptCount+1,
+			"webhook dinonaktifkan operator"))
 	}
 
 	// 1. Dekripsi secret webhook memakai AAD terikat ke ID webhook.
@@ -179,8 +199,8 @@ func (d *Dispatcher) Dispatch(ctx context.Context, delivery *Delivery) error {
 	if err != nil {
 		d.logger.ErrorContext(ctx, "gagal mendekripsi secret webhook",
 			"delivery_id", delivery.ID, "webhook_id", wh.ID, "error", err)
-		return d.repo.RecordAbandoned(ctx, delivery.ID, wh.ID, delivery.ClaimToken(), delivery.AttemptCount+1,
-			"gagal mendekripsi secret webhook")
+		return bungkusCatat(d.repo.RecordAbandoned(ctx, delivery.ID, wh.ID, delivery.ClaimToken(), delivery.AttemptCount+1,
+			"gagal mendekripsi secret webhook"))
 	}
 
 	// 2. Siapkan HTTP Request dengan batas waktu timeout_ms.
@@ -196,8 +216,8 @@ func (d *Dispatcher) Dispatch(ctx context.Context, delivery *Delivery) error {
 		sanitizedErr := SanitizeErrorMessage(err.Error())
 		d.logger.WarnContext(ctx, "URL webhook melanggar kebijakan SSRF",
 			"delivery_id", delivery.ID, "webhook_id", wh.ID, "error", sanitizedErr)
-		return d.repo.RecordAbandoned(ctx, delivery.ID, wh.ID, delivery.ClaimToken(), delivery.AttemptCount+1,
-			"SSRF: "+sanitizedErr)
+		return bungkusCatat(d.repo.RecordAbandoned(ctx, delivery.ID, wh.ID, delivery.ClaimToken(), delivery.AttemptCount+1,
+			"SSRF: "+sanitizedErr))
 	}
 
 	// 3. Susun body FINAL yang benar-benar dikirim lewat RenderTujuan
@@ -212,14 +232,14 @@ func (d *Dispatcher) Dispatch(ctx context.Context, delivery *Delivery) error {
 		sanitizedErr := SanitizeErrorMessage(err.Error())
 		d.logger.ErrorContext(ctx, "gagal merender payload webhook untuk tujuannya",
 			"delivery_id", delivery.ID, "webhook_id", wh.ID, "error", sanitizedErr)
-		return d.repo.RecordAbandoned(ctx, delivery.ID, wh.ID, delivery.ClaimToken(), delivery.AttemptCount+1,
-			"render tujuan gagal: "+sanitizedErr)
+		return bungkusCatat(d.repo.RecordAbandoned(ctx, delivery.ID, wh.ID, delivery.ClaimToken(), delivery.AttemptCount+1,
+			"render tujuan gagal: "+sanitizedErr))
 	}
 	req, err := http.NewRequestWithContext(reqCtx, http.MethodPost, urlTujuan, bytes.NewReader(bodyPayload))
 	if err != nil {
 		sanitizedErr := SanitizeErrorMessage(err.Error())
-		return d.repo.RecordFailure(ctx, delivery.ID, wh.ID, delivery.ClaimToken(), delivery.AttemptCount+1, wh.MaxRetries,
-			time.Now().Add(d.backoff(delivery.AttemptCount+1)), nil, sanitizedErr)
+		return bungkusCatat(d.repo.RecordFailure(ctx, delivery.ID, wh.ID, delivery.ClaimToken(), delivery.AttemptCount+1, wh.MaxRetries,
+			time.Now().Add(d.backoff(delivery.AttemptCount+1)), nil, sanitizedErr))
 	}
 
 	// 4. Tanda tangan mengikat timestamp + ID delivery + body final
@@ -244,7 +264,7 @@ func (d *Dispatcher) Dispatch(ctx context.Context, delivery *Delivery) error {
 		nextAt := now.Add(d.backoff(newAttempt))
 		d.logger.WarnContext(ctx, "pengiriman webhook gagal menghubungi endpoint",
 			"delivery_id", delivery.ID, "webhook_id", wh.ID, "attempt", newAttempt, "error", sanitizedErr)
-		return d.repo.RecordFailure(ctx, delivery.ID, wh.ID, delivery.ClaimToken(), newAttempt, wh.MaxRetries, nextAt, nil, sanitizedErr)
+		return bungkusCatat(d.repo.RecordFailure(ctx, delivery.ID, wh.ID, delivery.ClaimToken(), newAttempt, wh.MaxRetries, nextAt, nil, sanitizedErr))
 	}
 	defer func() {
 		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1024))
@@ -254,7 +274,7 @@ func (d *Dispatcher) Dispatch(ctx context.Context, delivery *Delivery) error {
 	// 6. Evaluasi kode status respons HTTP.
 	// 2xx dianggap sukses; di luar 2xx dianggap gagal dan dijadwalkan ulang bila retry masih ada.
 	if resp.StatusCode >= 200 && resp.StatusCode < 300 {
-		return d.repo.RecordSuccess(ctx, delivery.ID, wh.ID, delivery.ClaimToken(), resp.StatusCode, delivery.AttemptCount+1)
+		return bungkusCatat(d.repo.RecordSuccess(ctx, delivery.ID, wh.ID, delivery.ClaimToken(), resp.StatusCode, delivery.AttemptCount+1))
 	}
 
 	newAttempt := delivery.AttemptCount + 1
@@ -262,7 +282,7 @@ func (d *Dispatcher) Dispatch(ctx context.Context, delivery *Delivery) error {
 	errMsg := fmt.Sprintf("HTTP %d", resp.StatusCode)
 	d.logger.WarnContext(ctx, "endpoint webhook mengembalikan status non-2xx",
 		"delivery_id", delivery.ID, "webhook_id", wh.ID, "status_code", resp.StatusCode, "attempt", newAttempt)
-	return d.repo.RecordFailure(ctx, delivery.ID, wh.ID, delivery.ClaimToken(), newAttempt, wh.MaxRetries, nextAt, &resp.StatusCode, errMsg)
+	return bungkusCatat(d.repo.RecordFailure(ctx, delivery.ID, wh.ID, delivery.ClaimToken(), newAttempt, wh.MaxRetries, nextAt, &resp.StatusCode, errMsg))
 }
 
 func (d *Dispatcher) backoff(attempt int) time.Duration {

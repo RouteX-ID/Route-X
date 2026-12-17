@@ -41,6 +41,9 @@ export interface CLIToolCardProps {
   userApiKey: string;
   publicBaseURL: string;
   isApplying: boolean;
+  // CL01 (B-1930): pasangan host terbaru yang bertabrakan dengan
+  // draf operator pada pindai ulang; draf dipertahankan.
+  konflikPindai?: { mode: ToolConfig['mode']; target: string };
   // Pesan apply disimpan pemanggil sebagai kunci+nilai agar ikut
   // saklar bahasa (pola PR-I2/I4).
   successMsg: { kunci: KunciBahasa; nilai?: Record<string, string> } | undefined;
@@ -66,6 +69,7 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
   userApiKey,
   publicBaseURL,
   isApplying,
+  konflikPindai,
   successMsg,
   warningMsg,
   diag,
@@ -84,9 +88,17 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
   const pesanDiag = !diag
     ? undefined
     : diag.ok
-      ? t('cli.terhubungLatensi', { latensi: diag.latency ?? 0 })
+      ? t('cli.terhubungStatus', {
+          // B-1932: status sebenarnya; "OK" hanya untuk 200.
+          // CL06 (B-1953): tanpa angka latensi di kalimat — satu
+          // label durasi di sisi kanan kotak diagnostik.
+          status:
+            diag.status === undefined || diag.status === 200
+              ? '200 OK'
+              : String(diag.status),
+        })
       : diag.kunci
-        ? t(diag.kunci)
+        ? t(diag.kunci, diag.nilai)
         : diag.message;
   const [showKey, setShowKey] = useState(false);
   const [isConfigOpen, setIsConfigOpen] = useState(false);
@@ -232,6 +244,20 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
             {isConfigOpen ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
           </button>
         </div>
+        )}
+
+        {/* CL01: konflik pindai ulang dekat ringkasan — bedakan
+            nilai host terbaru dari draf yang akan dikirim Terapkan,
+            tanpa mengganti pilihan operator diam-diam. */}
+        {!tidakDidukung && konflikPindai && (
+          <p
+            role="status"
+            className="text-xs text-amber-300 border border-amber-500/30 bg-amber-500/10 rounded-inner p-2.5 leading-relaxed"
+          >
+            {t('cli.konflikPindaiUlang', {
+              nilai: `${modeLabels[konflikPindai.mode]} (${konflikPindai.target})`,
+            })}
+          </p>
         )}
 
         {/* Collapsible Accordion: Konfigurasi Target & Mode */}
@@ -486,7 +512,7 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
               // red-500/10 (di bawah AA 4,5:1); penuh 5,48:1,
               // sama dengan warna pesan di kotak ini. Dikunci di
               // kontras-token.spec.ts.
-              <span className="text-label font-bold">{diag.latency}ms</span>
+              <span className="text-label font-bold whitespace-nowrap shrink-0">{diag.latency} ms</span>
             )}
           </div>
         )}

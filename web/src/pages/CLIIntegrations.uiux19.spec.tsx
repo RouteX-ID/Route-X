@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { CLIIntegrations } from './CLIIntegrations';
+import { api } from '../api/client';
 import type { CLIDetectedResponse, Model, APIKey } from '../types';
 
 // Putaran Bersih UI/UX #19 — B-1047 (Lane 3 K-06): tombol Terapkan
@@ -141,5 +142,78 @@ describe('CLIIntegrations — penjaga pending Terapkan (B-1047, pola B-1027)', (
     await waitFor(() => {
       expect(tombol).not.toBeDisabled();
     });
+  });
+});
+
+// CL02 (B-1931, audit Astra): penjaga Terapkan per alat — klik lintas
+// kartu A-B-A tidak boleh menerbitkan penerapan kedua untuk A.
+describe('CLIIntegrations — penjaga Terapkan lintas kartu (CL02/B-1931)', () => {
+  const duaTool = {
+    ...MOCK_CLI_DATA,
+    total_detected: 2,
+    total_available: 2,
+    tools: [
+      { ...MOCK_CLI_DATA.tools[0], id: 'goose', name: 'Goose' },
+      { ...MOCK_CLI_DATA.tools[0], id: 'aider', name: 'Aider' },
+    ],
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('A, B, A tertunda → dua POST; B selesai dulu, A tetap nonaktif sampai A selesai', async () => {
+    vi.mocked(api.cli.detected).mockResolvedValue(duaTool);
+    const selesai: Array<(v: { success: boolean; tool: unknown }) => void> = [];
+    mockConfigure.mockImplementation(
+      () => new Promise((r) => { selesai.push(r); }),
+    );
+    render(<CLIIntegrations />);
+    expect(await screen.findByText('Goose')).toBeInTheDocument();
+    expect(screen.getByText('Aider')).toBeInTheDocument();
+
+    const tombol = screen.getAllByRole('button', { name: /Terapkan ke CLI/ });
+    expect(tombol).toHaveLength(2);
+    fireEvent.click(tombol[0]); // goose
+    fireEvent.click(tombol[1]); // aider
+    fireEvent.click(tombol[0]); // goose lagi — wajib tertahan
+    expect(mockConfigure).toHaveBeenCalledTimes(2);
+    expect(mockConfigure.mock.calls.map((c) => (c[0] as { tool_id: string }).tool_id)).toEqual(['goose', 'aider']);
+    expect(tombol[0]).toBeDisabled();
+    expect(tombol[1]).toBeDisabled();
+
+    // B (aider) selesai dahulu: hanya B yang bebas kembali.
+    await act(async () => { selesai[1]({ success: true, tool: duaTool.tools[1] }); });
+    await waitFor(() => expect(tombol[1]).not.toBeDisabled());
+    expect(tombol[0]).toBeDisabled();
+    fireEvent.click(tombol[0]);
+    expect(mockConfigure).toHaveBeenCalledTimes(2);
+
+    await act(async () => { selesai[0]({ success: true, tool: duaTool.tools[0] }); });
+    await waitFor(() => expect(tombol[0]).not.toBeDisabled());
+  });
+
+  it('A gagal → A bisa dicoba lagi satu kali, B tetap bebas', async () => {
+    vi.mocked(api.cli.detected).mockResolvedValue(duaTool);
+    const selesai: Array<(v: { success: boolean; tool: unknown }) => void> = [];
+    mockConfigure.mockImplementation(
+      () => new Promise((r) => { selesai.push(r); }),
+    );
+    mockConfigure.mockRejectedValueOnce(new Error('host menolak'));
+    render(<CLIIntegrations />);
+    expect(await screen.findByText('Goose')).toBeInTheDocument();
+    const tombol = screen.getAllByRole('button', { name: /Terapkan ke CLI/ });
+
+    fireEvent.click(tombol[0]);
+    await waitFor(() => expect(tombol[0]).not.toBeDisabled());
+    fireEvent.click(tombol[0]); // coba lagi: satu operasi baru
+    fireEvent.click(tombol[0]); // tertahan
+    fireEvent.click(tombol[1]); // B bebas
+    expect(mockConfigure).toHaveBeenCalledTimes(3);
+    expect(mockConfigure.mock.calls.map((c) => (c[0] as { tool_id: string }).tool_id)).toEqual(['goose', 'goose', 'aider']);
+
+    await act(async () => { selesai.forEach((r, i) => r({ success: true, tool: duaTool.tools[i] })); });
+    await waitFor(() => expect(tombol[0]).not.toBeDisabled());
+    await waitFor(() => expect(tombol[1]).not.toBeDisabled());
   });
 });

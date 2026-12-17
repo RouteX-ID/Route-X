@@ -275,13 +275,14 @@ describe('i18n PR-I5: saklar bahasa saat terpasang (Blacksmith ronde 1)', () => 
       />,
     );
     expect(screen.getByText(/belum terverifikasi: hasil pindai ulang berbeda/)).toBeInTheDocument();
-    expect(screen.getByText('200 OK • Terhubung (42ms)')).toBeInTheDocument();
+    expect(screen.getByText('200 OK • Terhubung')).toBeInTheDocument();
+    expect(screen.getByText('42 ms')).toBeInTheDocument();
 
     act(() => aturBahasaAktif('en'));
     expect(
       screen.getByText(/not yet verified: rescan result differs/),
     ).toBeInTheDocument();
-    expect(screen.getByText('200 OK • Connected (42ms)')).toBeInTheDocument();
+    expect(screen.getByText('200 OK • Connected')).toBeInTheDocument();
   });
 
   it('judul galat halaman pra-auth diterjemahkan utuh', () => {

@@ -316,7 +316,7 @@ describe('CLIIntegrations — uji koneksi tanpa model karangan (B-227)', () => {
   it('target nyata dari katalog → uji tetap menembak model katalog (bukan literal karangan)', async () => {
     const fetchSpy = vi.fn(
       async () =>
-        new Response(JSON.stringify({ id: 'x' }), {
+        new Response(JSON.stringify({ id: 'msg_1', type: 'message', role: 'assistant', content: [{ type: 'text', text: 'pong' }] }), {
           status: 200,
           headers: { 'Content-Type': 'application/json' },
         }),
@@ -457,5 +457,265 @@ describe('CLIIntegrations — pengumum live hasil pencarian tool CLI (B-1004)', 
     const pengumum = await screen.findByText('Perkakas CLI gagal dimuat.');
     expect(pengumum).toHaveAttribute('role', 'status');
     expect(pengumum).toHaveAttribute('aria-live', 'polite');
+  });
+});
+
+// CL01 (B-1930, audit Astra): Pindai Ulang pada formulir BERSIH wajib
+// mengadopsi konfigurasi host terbaru; draf yang bertabrakan dengan
+// perubahan host dipertahankan dan konfliknya terlihat.
+describe('CLIIntegrations — rekonsiliasi pindai ulang (CL01/B-1930)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  const dataTarget = (target: string) => ({
+    ...MOCK_CLI_DATA,
+    total_detected: 1,
+    tools: [{ ...MOCK_CLI_DATA.tools[0], active_mode: 'model_only' as const, active_target: target }],
+  });
+
+  it('formulir bersih model-a + pindai ulang model-b → tampilan dan payload Terapkan model-b', async () => {
+    vi.mocked(api.cli.detected).mockResolvedValueOnce(dataTarget('model-a'));
+    render(<CLIIntegrations />);
+    expect(await screen.findByText(/\(model-a\)/)).toBeInTheDocument();
+
+    vi.mocked(api.cli.detected).mockResolvedValueOnce(dataTarget('model-b'));
+    fireEvent.click(screen.getAllByRole('button', { name: /Pindai Ulang/i })[0]);
+
+    expect(await screen.findByText(/\(model-b\)/)).toBeInTheDocument();
+    expect(screen.queryByText(/\(model-a\)/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Terapkan ke CLI/i }));
+    await waitFor(() => {
+      expect(vi.mocked(api.cli.configure)).toHaveBeenCalledWith(
+        expect.objectContaining({ tool_id: 'claude', mode: 'model_only', target: 'model-b' }),
+      );
+    });
+  });
+
+  it('draf mode routing + pindai ulang model-b → draf dipertahankan, konflik terlihat, payload tetap draf', async () => {
+    vi.mocked(api.cli.detected).mockResolvedValueOnce(dataTarget('model-a'));
+    render(<CLIIntegrations />);
+    expect(await screen.findByText(/\(model-a\)/)).toBeInTheDocument();
+
+    // Draf operator: ganti mode ke routing (target aturan bawaan).
+    fireEvent.click(screen.getByRole('button', { name: /Buka konfigurasi target/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Perutean|Routing/i }));
+    expect(await screen.findByText(/\(smart-failover\)/)).toBeInTheDocument();
+
+    vi.mocked(api.cli.detected).mockResolvedValueOnce(dataTarget('model-b'));
+    fireEvent.click(screen.getAllByRole('button', { name: /Pindai Ulang/i })[0]);
+
+    // Konflik menyebut nilai host baru; draf tidak ditimpa diam-diam.
+    expect(await screen.findByText(/Konflik pindai ulang.*model-b/)).toBeInTheDocument();
+    expect(screen.getByText(/\(smart-failover\)/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Terapkan ke CLI/i }));
+    await waitFor(() => {
+      expect(vi.mocked(api.cli.configure)).toHaveBeenCalledWith(
+        expect.objectContaining({ tool_id: 'claude', mode: 'routing', target: 'smart-failover' }),
+      );
+    });
+  });
+});
+
+// Audit Astra CL03 (B-1932): res.ok saja bukan bukti inferensi —
+// HTML 200, 204 kosong, JSON rusak, dan JSON galat berstatus 2xx
+// tidak boleh dilabeli Terhubung; hanya bentuk jawaban sah sesuai
+// dialek yang boleh, dengan status HTTP sebenarnya.
+// Audit Astra CL04 (B-1933): alamat gateway yang ditampilkan dan
+// disalin berasal dari gateway_url API (dinormalisasi), bukan
+// origin dashboard; fallback origin hanya bila gateway_url kosong.
+describe('CLIIntegrations — validitas protokol uji + alamat gateway API (B-1932/B-1933)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  async function renderDanKlikUji() {
+    render(<CLIIntegrations />);
+    await waitFor(() => {
+      expect(screen.getByText('Claude Code')).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByTitle(/Uji sambungan inferensi nyata/i));
+  }
+
+  const kasusTidakSah: Array<[string, () => Response, RegExp]> = [
+    [
+      'HTML 200 dari halaman perantara',
+      () =>
+        new Response('<html><body>halaman perantara</body></html>', {
+          status: 200,
+          headers: { 'Content-Type': 'text/html' },
+        }),
+      /respons HTTP 200 bukan jawaban inferensi yang sah/i,
+    ],
+    [
+      '204 kosong',
+      () => new Response(null, { status: 204 }),
+      /respons HTTP 204 bukan jawaban inferensi yang sah/i,
+    ],
+    [
+      'JSON rusak berstatus 200',
+      () =>
+        new Response('{rusak', {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      /respons HTTP 200 bukan jawaban inferensi yang sah/i,
+    ],
+    [
+      'JSON galat berstatus 200',
+      () =>
+        new Response(JSON.stringify({ error: { message: 'rahasia-hulu' } }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      /respons HTTP 200 bukan jawaban inferensi yang sah/i,
+    ],
+  ];
+
+  for (const [nama, buatRespons, polaPesan] of kasusTidakSah) {
+    it(`CL03: ${nama} tidak dinyatakan Terhubung`, async () => {
+      vi.stubGlobal('fetch', vi.fn(async () => buatRespons()));
+      try {
+        await renderDanKlikUji();
+        expect(await screen.findByText(polaPesan)).toBeInTheDocument();
+        expect(screen.queryByText(/• Terhubung/)).not.toBeInTheDocument();
+        // Badan mentah tidak dipantulkan ke operator.
+        expect(screen.queryByText(/halaman perantara|rahasia-hulu/)).not.toBeInTheDocument();
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+  }
+
+  it('CL03: badan terhenti sesudah header tidak dinyatakan Terhubung', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(
+            new ReadableStream({
+              pull(controller) {
+                controller.error(new Error('aliran putus'));
+              },
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          ),
+      ),
+    );
+    try {
+      await renderDanKlikUji();
+      expect(
+        await screen.findByText(/respons HTTP 200 bukan jawaban inferensi yang sah/i),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/• Terhubung/)).not.toBeInTheDocument();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('CL03: jawaban Anthropic sah menampilkan status sebenarnya (201)', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({
+              id: 'msg_1',
+              type: 'message',
+              role: 'assistant',
+              content: [{ type: 'text', text: 'pong' }],
+            }),
+            { status: 201, headers: { 'Content-Type': 'application/json' } },
+          ),
+      ),
+    );
+    try {
+      await renderDanKlikUji();
+      // CL06 (B-1953): latensi hanya label kanan, bukan di kalimat.
+      expect(await screen.findByText(/201 • Terhubung$/)).toBeInTheDocument();
+      expect(screen.getByText(/^\d+ ms$/)).toBeInTheDocument();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('CL03: jawaban OpenAI sah (choices) dinyatakan Terhubung', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({
+              id: 'chatcmpl_1',
+              choices: [{ message: { role: 'assistant', content: 'pong' } }],
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          ),
+      ),
+    );
+    try {
+      render(<CLIIntegrations />);
+      await waitFor(() => {
+        expect(screen.getByText('Claude Code')).toBeInTheDocument();
+      });
+      fireEvent.click(screen.getByRole('button', { name: /Katalog Lengkap/i }));
+      await waitFor(() => {
+        expect(screen.getByText('OpenCode Interpreter')).toBeInTheDocument();
+      });
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Uji sambungan OpenCode Interpreter' }),
+      );
+      expect(await screen.findByText(/200 OK • Terhubung$/)).toBeInTheDocument();
+      expect(screen.getByText(/^\d+ ms$/)).toBeInTheDocument();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('CL04: gateway_url ber-/v1 dari API menang atas origin dashboard (banner + cuplikan)', async () => {
+    vi.mocked(api.cli.detected).mockResolvedValueOnce({
+      ...MOCK_CLI_DATA,
+      gateway_url: 'https://gateway.example.test/v1',
+    });
+    render(<CLIIntegrations />);
+    await waitFor(() => {
+      expect(screen.getByText('Claude Code')).toBeInTheDocument();
+    });
+    // Banner: alamat gateway persis dari API, bukan origin browser.
+    expect(screen.getByText('https://gateway.example.test/v1')).toBeInTheDocument();
+    expect(
+      screen.queryByText(`${window.location.origin}/v1`),
+    ).not.toBeInTheDocument();
+    // Cuplikan salin Claude (tanpa /v1) dari basis yang sama.
+    expect(
+      screen.getByText("export ANTHROPIC_BASE_URL='https://gateway.example.test'"),
+    ).toBeInTheDocument();
+  });
+
+  it('CL04: gateway_url tanpa /v1 dan bergaris miring akhir dinormalisasi', async () => {
+    vi.mocked(api.cli.detected).mockResolvedValueOnce({
+      ...MOCK_CLI_DATA,
+      gateway_url: 'https://gateway.example.test/',
+    });
+    render(<CLIIntegrations />);
+    await waitFor(() => {
+      expect(screen.getByText('Claude Code')).toBeInTheDocument();
+    });
+    expect(screen.getByText('https://gateway.example.test/v1')).toBeInTheDocument();
+    expect(
+      screen.getByText("export ANTHROPIC_BASE_URL='https://gateway.example.test'"),
+    ).toBeInTheDocument();
+  });
+
+  it('CL04: gateway_url kosong jatuh ke origin dashboard', async () => {
+    vi.mocked(api.cli.detected).mockResolvedValueOnce({
+      ...MOCK_CLI_DATA,
+      gateway_url: '',
+    });
+    render(<CLIIntegrations />);
+    await waitFor(() => {
+      expect(screen.getByText('Claude Code')).toBeInTheDocument();
+    });
+    expect(screen.getByText(`${window.location.origin}/v1`)).toBeInTheDocument();
   });
 });
