@@ -2,6 +2,7 @@ package worker
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -42,11 +43,19 @@ type WebhookWorker struct {
 	batchSize     int
 	stuckInterval time.Duration
 	lastRecovery  time.Time
-	// concurrency membatasi pengiriman serentak dalam satu batch.
+	// concurrency membatasi pengiriman serentak dalam satu putaran.
 	concurrency int
-	// leaseRenewInterval adalah jeda pembaruan sewa batch yang sedang berjalan.
+	// leaseRenewInterval adalah jeda pembaruan sewa item yang sedang terbang.
 	leaseRenewInterval time.Duration
-	logger             *slog.Logger
+	// maksTimeoutKirim adalah timeout kirim terbesar yang diizinkan untuk
+	// satu webhook (timeout_ms maksimum 120000, lihat validasi admin).
+	// Dipakai memutuskan apakah gelombang baru masih muat sebelum tenggat
+	// putaran supervisor (WH03/B-1926).
+	maksTimeoutKirim time.Duration
+	// cadanganCatat adalah sisa waktu minimum yang disisakan sesudah
+	// timeout kirim untuk mencatat hasil ke basis data sebelum tenggat.
+	cadanganCatat time.Duration
+	logger        *slog.Logger
 }
 
 // NewWebhookWorker membuat instance baru WebhookWorker.
@@ -71,13 +80,35 @@ func NewWebhookWorker(
 		stuckInterval:      2 * time.Minute,
 		concurrency:        5,
 		leaseRenewInterval: 30 * time.Second,
+		maksTimeoutKirim:   120 * time.Second,
+		cadanganCatat:      15 * time.Second,
 		logger:             logger,
 	}
 }
 
 func (w *WebhookWorker) Name() string { return "webhook_delivery_worker" }
 
-// Run mengambil batch antrean dan memproses pengiriman satu per satu.
+// Run memproses antrean webhook dalam gelombang seukuran slot paralel.
+//
+// WH03/B-1926: versi lama mengklaim seluruh batch (25) di awal lalu
+// mengantrekannya di memori di belakang semafor konkurensi (5). Beban yang
+// diizinkan konfigurasi — 25 tujuan × respons 90 detik dengan timeout 120
+// detik — butuh lima gelombang × 90 = 450 detik, melewati tenggat putaran
+// supervisor 300 detik (interval 1 detik, lantai 5 menit). Saat tenggat
+// membatalkan putaran, item yang sudah terklaim tetapi belum mulai tetap
+// terkunci 'delivering' sampai pemulihan sewa, menunda ekor antrean.
+// Sekarang klaim hanya secukupnya untuk slot yang tersedia: gelombang
+// pengisi baru diklaim setiap slot bebas DAN sisa tenggat masih memuat
+// satu timeout kirim maksimum plus cadangan waktu
+// mencatat hasil. Item yang belum muat tetap 'pending' untuk putaran
+// berikutnya (tick supervisor 1 detik), bukan terkunci. Tenggat supervisor
+// sendiri tidak dibuang/diperpanjang.
+//
+// WH04/B-1927: galat Dispatch adalah galat infrastruktur/pencatatan —
+// HTTP gagal yang berhasil dicatat untuk retry kembali sebagai nil dari
+// Dispatcher. Galat per item dikumpulkan per indeks dan dikembalikan
+// sebagai errors.Join sesudah semua gelombang selesai, supaya supervisor
+// mencatat putaran failed (metrik outcome=error), bukan ok senyap.
 func (w *WebhookWorker) Run(ctx context.Context) error {
 	now := time.Now()
 
@@ -87,63 +118,153 @@ func (w *WebhookWorker) Run(ctx context.Context) error {
 		w.lastRecovery = now
 	}
 
-	// 2. Ambil batch delivery yang due dengan FOR UPDATE SKIP LOCKED
-	deliveries, err := w.repo.ClaimDue(ctx, w.workerID, w.batchSize)
-	if err != nil {
-		return repo.Err("mengambil antrean webhook due", err)
+	if err := ctx.Err(); err != nil {
+		return err
 	}
 
-	if len(deliveries) == 0 {
-		return nil
-	}
+	slot := max(w.concurrency, 1)
+	var errs []error
+	diproses := 0
+	gagalCatat := 0
 
-	w.logger.DebugContext(ctx, "memproses batch webhook delivery", "jumlah", len(deliveries), "worker_id", w.workerID)
-
-	// Jaga sewa batch selama batch berjalan (audit3 V-WH-12): ClaimDue mencap
-	// locked_at seluruh batch di awal, jadi tanpa pembaruan berkala item ekor
-	// yang masih antre di memori bisa melewati ambang stuck (5 menit) dan
-	// dipulihkan — lalu dikirim ganda — oleh instance lain.
-	stopJaga := w.jagaSewa(ctx, deliveries)
+	// Sewa item yang sedang terbang dijaga berkala (audit3 V-WH-12):
+	// tanpa pembaruan, item yang sedang dikirim bisa melewati ambang
+	// stuck (5 menit) dan dipulihkan — lalu dikirim ganda — oleh
+	// instance lain. Item yang belum diklaim tidak punya sewa.
+	// Delivery utuh diteruskan ke RenewLeases (WH02/B-1925): pembaruan
+	// sewa bersyarat identitas klaim unik per delivery, bukan ID+worker.
+	var muTerbang sync.Mutex
+	terbangKlaim := map[int64]*webhooks.Delivery{}
+	stopJaga := w.jagaSewa(ctx, func() []*webhooks.Delivery {
+		muTerbang.Lock()
+		defer muTerbang.Unlock()
+		deliveries := make([]*webhooks.Delivery, 0, len(terbangKlaim))
+		for _, d := range terbangKlaim {
+			deliveries = append(deliveries, d)
+		}
+		return deliveries
+	})
 	defer stopJaga()
 
-	// Dispatch PARALEL terbatas (audit3 V-WH-07): versi lama mengirim serial,
-	// sehingga satu endpoint lambat menahan seluruh batch di belakangnya
-	// (pada verifikasi live, delivery sehat tertahan tepat 20 detik menunggu
-	// endpoint yang tidur 20 detik).
-	sem := make(chan struct{}, w.concurrency)
-	var wg sync.WaitGroup
-	for _, d := range deliveries {
-		select {
-		case <-ctx.Done():
-			wg.Wait()
-			return ctx.Err()
-		case sem <- struct{}{}:
+	// Hasil per item masuk lewat kanal terbatas seukuran slot (WH04):
+	// galat infrastruktur/pencatatan dikumpulkan, bukan ditelan log.
+	selesai := make(chan error, slot)
+	terbang := 0
+	kumpulkan := func(err error) {
+		diproses++
+		if err == nil {
+			return
 		}
-		wg.Add(1)
-		go func(d *webhooks.Delivery) {
-			defer safego.Pulihkan(w.logger, "webhook-dispatch")
-			defer wg.Done()
-			defer func() { <-sem }()
-
-			if err := w.dispatcher.Dispatch(ctx, d); err != nil {
-				// Dispatch TIDAK pernah gagal diam-diam: setiap kegagalan sudah
-				// ditulis ke webhook_deliveries (status + next_attempt_at) oleh
-				// Dispatcher.RecordFailure sebelum error ini kembali. Yang tersisa
-				// di sini hanyalah visibilitas log + metrik worker generik.
-				w.logger.WarnContext(ctx, "gagal mengirim webhook delivery",
-					"delivery_id", d.ID, "webhook_id", d.WebhookID, "event", d.Event,
-					"attempt", d.AttemptCount+1, "error", err)
-			}
-		}(d)
+		errs = append(errs, err)
+		if errors.Is(err, webhooks.ErrGagalMencatatHasil) {
+			gagalCatat++
+		}
 	}
-	wg.Wait()
 
+	// Klaim secukupnya untuk slot yang tersedia (WH03): awalnya seukuran
+	// slot, lalu satu klaim pengisi setiap slot bebas — endpoint lambat
+	// tidak menahan delivery sehat di gelombang berikutnya (V-WH-07),
+	// dan tidak pernah ada item terklaim yang belum mulai.
+klaim:
+	for diproses+terbang < w.batchSize {
+		if terbang == slot {
+			kumpulkan(<-selesai)
+			terbang--
+			continue
+		}
+		// Hentikan pengambilan menjelang tenggat: klaim baru yang tidak
+		// muat (timeout maksimum + cadangan pencatatan) tidak diambil
+		// sama sekali. Ini bukan kegagalan putaran — sisa antrean
+		// diambil putaran berikutnya dengan tenggat segar.
+		if !w.muatSebelumTenggat(ctx) {
+			w.logger.DebugContext(ctx, "berhenti mengklaim webhook: sisa tenggat putaran tidak memuat timeout kirim maksimum plus cadangan pencatatan",
+				"diproses", diproses, "terbang", terbang, "worker_id", w.workerID)
+			break
+		}
+		if ctx.Err() != nil {
+			break
+		}
+
+		limit := min(slot-terbang, w.batchSize-diproses-terbang)
+		deliveries, err := w.repo.ClaimDue(ctx, w.workerID, limit)
+		if err != nil {
+			errs = append(errs, repo.Err("mengambil antrean webhook due", err))
+			break
+		}
+		if len(deliveries) == 0 {
+			break
+		}
+
+		for _, d := range deliveries {
+			terbang++
+			muTerbang.Lock()
+			terbangKlaim[d.ID] = d
+			muTerbang.Unlock()
+			go func(d *webhooks.Delivery) {
+				defer safego.Pulihkan(w.logger, "webhook-dispatch")
+				err := w.dispatcher.Dispatch(ctx, d)
+				if err != nil {
+					w.logger.WarnContext(ctx, "gagal memproses webhook delivery",
+						"delivery_id", d.ID, "webhook_id", d.WebhookID, "event", d.Event,
+						"attempt", d.AttemptCount+1, "error", err)
+				}
+				muTerbang.Lock()
+				delete(terbangKlaim, d.ID)
+				muTerbang.Unlock()
+				selesai <- err
+			}(d)
+		}
+
+		// Klaim kurang dari limit berarti antrean due habis; jangan
+		// memutar ClaimDue kosong sampai batchSize tercapai.
+		if len(deliveries) < limit {
+			break klaim
+		}
+	}
+	// Tunggu item yang sudah mulai sampai selesai tercatat; item yang
+	// belum diklaim tetap pending untuk putaran berikutnya.
+	for terbang > 0 {
+		kumpulkan(<-selesai)
+		terbang--
+	}
+
+	if len(errs) > 0 {
+		// Hitung hasil pengiriman dan gagal menyimpan terpisah (WH04):
+		// jumlah_diproses adalah item yang dicoba, jumlah_gagal_mencatat
+		// subset yang hasilnya tidak tersimpan. Supervisor menilai
+		// putaran ini failed dari galat yang dikembalikan.
+		w.logger.WarnContext(ctx, "putaran webhook selesai dengan galat",
+			"jumlah_diproses", diproses,
+			"jumlah_gagal_mencatat", gagalCatat,
+			"jumlah_galat", len(errs),
+			"worker_id", w.workerID)
+		return fmt.Errorf("putaran webhook: %d diproses, %d gagal mencatat hasil: %w",
+			diproses, gagalCatat, errors.Join(errs...))
+	}
 	return nil
 }
 
-// jagaSewa memperbarui locked_at batch setiap leaseRenewInterval sampai
-// fungsi berhenti yang dikembalikan dipanggil (batch selesai).
-func (w *WebhookWorker) jagaSewa(ctx context.Context, deliveries []*webhooks.Delivery) func() {
+// muatSebelumTenggat melaporkan apakah satu gelombang baru masih muat
+// sebelum tenggat context putaran: sisa waktu harus melebihi timeout kirim
+// maksimum yang diizinkan ditambah cadangan pencatatan hasil, supaya item
+// gelombang itu selesai DAN tercatat sebelum supervisor membatalkan
+// putaran (WH03/B-1926). Tanpa tenggat context tidak ada batas yang
+// perlu dijaga; pembatalan eksternal tetap aman karena klaim hanya
+// seukuran slot yang langsung mulai.
+func (w *WebhookWorker) muatSebelumTenggat(ctx context.Context) bool {
+	tenggat, ok := ctx.Deadline()
+	if !ok {
+		return true
+	}
+	return time.Until(tenggat) > w.maksTimeoutKirim+w.cadanganCatat
+}
+
+// jagaSewa memperbarui locked_at item yang sedang terbang setiap
+// leaseRenewInterval sampai fungsi berhenti yang dikembalikan dipanggil
+// (putaran selesai). Delivery diambil ulang dari penyedia pada setiap
+// tick karena klaim pengisi slot berubah selama putaran berjalan, dan
+// identitas klaim tiap delivery (WH02/B-1925) ikut terbawa utuh.
+func (w *WebhookWorker) jagaSewa(ctx context.Context, penyedia func() []*webhooks.Delivery) func() {
 	ctx, cancel := context.WithCancel(ctx)
 	done := make(chan struct{})
 	go func() {
@@ -158,8 +279,12 @@ func (w *WebhookWorker) jagaSewa(ctx context.Context, deliveries []*webhooks.Del
 			case <-t.C:
 				func() {
 					defer safego.Pulihkan(w.logger, "webhook-jaga-sewa-tick")
+					deliveries := penyedia()
+					if len(deliveries) == 0 {
+						return
+					}
 					if err := w.repo.RenewLeases(ctx, deliveries); err != nil {
-						w.logger.WarnContext(ctx, "gagal memperbarui sewa batch webhook", "error", err)
+						w.logger.WarnContext(ctx, "gagal memperbarui sewa webhook terbang", "error", err)
 					}
 				}()
 			}
