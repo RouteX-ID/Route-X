@@ -37,6 +37,7 @@ export const Webhooks: React.FC = () => {
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [idSedangDisimpan, setIdSedangDisimpan] = useState<string | null>(null);
   // B-984/B-985: webhook yang sedang ditoggle / diuji — tombol
   // toggle dan tombol Uji kartu itu nonaktif selama aksinya
   // berjalan, mengikuti pola penjaga per-item (togglingProviderId).
@@ -76,6 +77,8 @@ export const Webhooks: React.FC = () => {
   // buat, terisi dari webhook untuk ubah — perbandingan potret JSON,
   // pola drawer lain di repo).
   const potretAwalFormRef = useRef<string>(JSON.stringify(bentukAwalFormWebhook));
+  // B-1914: respons simpan hanya boleh mereset sesi formulir yang memulainya.
+  const versiForm = useRef(0);
   useDaftarkanPemeriksaKotor(
     isCreateOpen,
     JSON.stringify(newWebhook) !== potretAwalFormRef.current,
@@ -143,6 +146,7 @@ export const Webhooks: React.FC = () => {
   const aksiTerkunci = loading || deletingWebhookId !== null || (error != null && webhooks.length > 0);
 
   const openCreate = () => {
+    versiForm.current += 1;
     setEditingWebhook(null);
     setNewWebhook(bentukAwalFormWebhook);
     potretAwalFormRef.current = JSON.stringify(bentukAwalFormWebhook);
@@ -153,7 +157,8 @@ export const Webhooks: React.FC = () => {
   };
 
   const openEdit = (wh: Webhook) => {
-    if (aksiTerkunci) return;
+    if (aksiTerkunci || idSedangDisimpan === wh.id) return;
+    versiForm.current += 1;
     const kind = wh.kind ?? 'generic';
     const cfg = (wh.config ?? {}) as Record<string, unknown>;
     const terisi: FormWebhook = {
@@ -194,24 +199,29 @@ export const Webhooks: React.FC = () => {
       return;
     }
     setGalatWebhook(null);
+    const versiSimpan = versiForm.current;
     setCreating(true);
     try {
       const payload = susunPayloadForm(newWebhook, modeUbah, !modeUbah, editingWebhook);
       if (modeUbah && editingWebhook) {
+        setIdSedangDisimpan(editingWebhook.id);
         await api.webhooks.update(editingWebhook.id, { name: newWebhook.name.trim(), ...payload });
         toast.success(t('webhook.perubahanDisimpan'), t('webhook.diubahJudul'));
       } else {
         await api.webhooks.create({ name: newWebhook.name.trim(), enabled: newWebhook.enabled, ...payload });
         toast.success(t('webhook.baruDidaftarkan'), t('webhook.dibuatJudul'));
       }
-      setIsCreateOpen(false);
-      setEditingWebhook(null);
-      setNewWebhook(bentukAwalFormWebhook);
+      if (versiForm.current === versiSimpan) {
+        setIsCreateOpen(false);
+        setEditingWebhook(null);
+        setNewWebhook(bentukAwalFormWebhook);
+      }
       void loadWebhooks();
     } catch (err: unknown) {
       toast.error(getErrorMessage(err, modeUbah ? t('webhook.gagalMenyimpanPerubahan') : t('webhook.gagalMendaftarkan')));
     } finally {
       setCreating(false);
+      setIdSedangDisimpan(null);
     }
   };
 
@@ -585,7 +595,7 @@ export const Webhooks: React.FC = () => {
                   >
                     {t('webhook.riwayat')}
                   </Button>
-                  <Button variant="secondary" size="sm" onClick={() => openEdit(wh)} disabled={aksiTerkunci} icon={<Pencil className="w-3.5 h-3.5" />}>
+                  <Button variant="secondary" size="sm" onClick={() => openEdit(wh)} disabled={aksiTerkunci || idSedangDisimpan === wh.id} icon={<Pencil className="w-3.5 h-3.5" />}>
                     {t('webhook.ubah')}
                   </Button>
                   <Button variant="secondary" size="sm" onClick={() => handleTest(wh)} isLoading={testingId === wh.id} icon={<Play className="w-3.5 h-3.5" />}>

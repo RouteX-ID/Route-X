@@ -154,6 +154,12 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
   const mintaTutup = usePenjagaPerubahan(confirmModal, formKotor);
   useDaftarkanPemeriksaKotor(isOpen, formKotor);
   const handleClose = () => {
+    // B-1918: selama simpan berjalan, tutup (Batal/X/latar —
+    // semuanya lewat jalur ini) dicegah: simpan lama yang selesai
+    // belakangan memanggil onClose + handleOpenDrawer, dan bila
+    // operator sudah membuka modal baru, penutupan itu menutup
+    // modal baru tersebut.
+    if (isSaving) return;
     void mintaTutup(onClose);
   };
 
@@ -171,7 +177,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
       maxWidth="xl"
       footer={
         <>
-          <Button variant="ghost" onClick={handleClose} className="min-h-[44px] sm:min-h-[38px]">
+          <Button variant="ghost" onClick={handleClose} disabled={isSaving} className="min-h-[44px] sm:min-h-[38px]">
             {t('penyedia.batal')}
           </Button>
           <Button

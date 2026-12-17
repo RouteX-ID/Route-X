@@ -282,6 +282,10 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
 
   const resetInlineForm = () => {
     setGalatSecret(false);
+    // B-1915: visibilitas kunci ikut direset — tanpa ini, sesudah
+    // Tampilkan lalu Batal, pembukaan berikutnya mengetik kunci
+    // sebagai teks terbuka.
+    setShowNewKeySecret(false);
     setIsAddingKeyInline(false);
     setInlineAuthTab(isAntigravity ? 'authlogin' : 'apikey');
     setAuthFallbackInput('');

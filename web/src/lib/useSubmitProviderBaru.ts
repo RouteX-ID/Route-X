@@ -209,6 +209,19 @@ export function useSubmitProviderBaru({
       });
       if (!ok) return;
     }
+    // B-1917: kredensial TIDAK boleh terbawa ke preset lain —
+    // kunci/token yang diketik untuk preset sebelumnya bisa
+    // tersimpan ke provider preset baru bila operator langsung
+    // menyimpan. Sesudah konfirmasi disetujui (atau memang tidak
+    // ada isian yang perlu dikonfirmasi), kosongkan seluruh
+    // state kredensial + galat token sebelum preset diterapkan.
+    // Penolakan konfirmasi di atas mempertahankan semuanya.
+    setQuickApiKey('');
+    setAuthFallbackInput('');
+    setAuthExtractedToken('');
+    setAuthExtractionHint(null);
+    setShowApiKey(false);
+    setGalatToken(false);
     setupPreset(preset);
   };
 
@@ -227,6 +240,12 @@ export function useSubmitProviderBaru({
       setAuthExtractedToken('');
       setAuthExtractionHint(null);
       setShowApiKey(false);
+      // B-1919: centang sinkronisasi kembali ke bawaan true tiap
+      // modal baru dibuka — tanpa reset ini, pilihan mati dari
+      // sesi modal sebelumnya membuat form baru langsung dianggap
+      // berubah (formKotor membandingkan syncAfterSave !== true)
+      // dan sinkronisasi diam-diam tidak berjalan.
+      setSyncAfterSave(true);
       setSelectedEgressPoolId('');
       setSocketPingStatus(null);
       setIsSaving(false);

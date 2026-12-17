@@ -794,35 +794,35 @@ describe('CredentialsTab — padding kartu sesi OAuth selaras kartu kunci langsu
   });
 });
 
+const renderKosong = () => {
+  render(
+    <CredentialsTab
+      selectedProvider={PROVIDER}
+      credentials={[]}
+      oauthSessions={[]}
+      handleToggleKey={vi.fn()}
+      handleDeleteKey={vi.fn()}
+      loadProviderDetails={vi.fn(async () => {})}
+      toast={{ success: vi.fn(), error: vi.fn(), info: vi.fn() }}
+      confirmModal={vi.fn(async () => true)}
+      api={apiStub}
+      copyWithFeedback={vi.fn()}
+      egressPools={[]}
+    />,
+  );
+};
+
+const renderFormTambah = () => {
+  renderKosong();
+  fireEvent.click(screen.getByRole('button', { name: /Tambah Kunci API Pertama/ }));
+};
+
 // B-1862: tombol mata "Tampilkan kunci API" formulir inline Tambah
 // Kunci disamakan ke pola keluarga B-1833 — 44px di ponsel, kembali
 // h-7 w-7 di desktop (sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7).
 // jsdom tidak menghitung gaya Tailwind, jadi bukti berupa kelas yang
 // dirender (preseden B-1704, B-819, B-1833).
 describe('CredentialsTab — lantai tombol keadaan kosong (B-1853) & tombol mata kunci 44px di ponsel (B-1862)', () => {
-  const renderKosong = () => {
-    render(
-      <CredentialsTab
-        selectedProvider={PROVIDER}
-        credentials={[]}
-        oauthSessions={[]}
-        handleToggleKey={vi.fn()}
-        handleDeleteKey={vi.fn()}
-        loadProviderDetails={vi.fn(async () => {})}
-        toast={{ success: vi.fn(), error: vi.fn(), info: vi.fn() }}
-        confirmModal={vi.fn(async () => true)}
-        api={apiStub}
-        copyWithFeedback={vi.fn()}
-        egressPools={[]}
-      />,
-    );
-  };
-
-  const renderFormTambah = () => {
-    renderKosong();
-    fireEvent.click(screen.getByRole('button', { name: /Tambah Kunci API Pertama/ }));
-  };
-
   // B-1853: tombol keadaan kosong berlantai primer formulir — override
   // sm:min-h-[38px] harus menang atas bawaan size="sm" Button
   // (sm:min-h-[30px]) sesudah penggabungan kelas cn().
@@ -872,5 +872,27 @@ describe('CredentialsTab — lantai tombol keadaan kosong (B-1853) & tombol mata
     expect(kelas).not.toContain('pr-9');
     expect(kelas).toContain('min-h-[44px]');
     expect(kelas).toContain('sm:min-h-[38px]');
+  });
+});
+
+// B-1915: visibilitas kunci tidak direset saat formulir kredensial
+// ditutup — sesudah "Tampilkan", Batal, lalu buka lagi, kunci
+// berikutnya diketik sebagai teks terbuka. resetInlineForm wajib
+// mengembalikan showNewKeySecret ke false sehingga #cred-secret
+// kembali type=password pada pembukaan berikutnya.
+describe('CredentialsTab — visibilitas kunci direset saat formulir ditutup (B-1915)', () => {
+  it('#cred-secret kembali type=password sesudah Tampilkan → Batal → buka lagi', () => {
+    renderFormTambah();
+    const ambilKunci = () => screen.getByLabelText<HTMLInputElement>(/Kunci Rahasia API/);
+    expect(ambilKunci().type).toBe('password');
+    fireEvent.click(screen.getByRole('button', { name: 'Tampilkan kunci API' }));
+    expect(ambilKunci().type).toBe('text');
+    expect(screen.getByRole('button', { name: 'Sembunyikan kunci API' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: /^Batal$/ }));
+    expect(screen.queryByLabelText(/Kunci Rahasia API/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Tambah Kunci API Pertama/ }));
+    expect(ambilKunci().type).toBe('password');
+    const tombolMata = screen.getByRole('button', { name: 'Tampilkan kunci API' });
+    expect(tombolMata).toHaveAttribute('aria-pressed', 'false');
   });
 });

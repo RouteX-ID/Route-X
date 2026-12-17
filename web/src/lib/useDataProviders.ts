@@ -90,6 +90,19 @@ export function useDataProviders(opsi: {
   const [selectedProvider, setSelectedProvider] = useState<Provider | null>(null);
   // Penjaga race: abaikan respons basi bila user sudah pindah ke provider lain.
   const providerDetailsReqRef = useRef(0);
+  // B-1916: ID provider yang panelnya sedang aktif — ditandai
+  // pilihProvider (dipanggil handleOpenDrawer halaman),
+  // dikosongkan saat provider aktif dihapus. Muat ulang rincian
+  // untuk ID lain (mis. sinkronisasi provider lama yang baru
+  // selesai sesudah pengguna membuka provider lain) diabaikan
+  // loadProviderDetails sebelum nomor permintaan dinaikkan, jadi
+  // panel provider aktif tidak tertimpa dan muatannya yang
+  // sedang berjalan tidak ikut terbatalkan.
+  const providerAktifIdRef = useRef<string | null>(null);
+  const pilihProvider = (prov: Provider) => {
+    providerAktifIdRef.current = prov.id;
+    setSelectedProvider(prov);
+  };
 
   // Data Child untuk Selected Provider
   const [credentials, setCredentials] = useState<Credential[]>([]);
@@ -150,6 +163,10 @@ export function useDataProviders(opsi: {
   // Load Detail Child untuk Provider Terpilih (Credentials, Models, OAuth)
   // ---------------------------------------------------------------------------
   const loadProviderDetails = async (providerId: string) => {
+    // B-1916: abaikan muat ulang provider yang bukan panel aktif
+    // SEBELUM menaikkan nomor permintaan — menaikkannya akan
+    // membatalkan muatan provider aktif yang sedang berjalan.
+    if (providerAktifIdRef.current !== providerId) return;
     const reqId = ++providerDetailsReqRef.current;
     setProviderDetailsError(null);
     setOauthSessionsError(null);
@@ -270,6 +287,8 @@ export function useDataProviders(opsi: {
       await api.providers.delete(prov.id);
       toast.success(t('penyedia.penyediaDihapusPesan', { nama: prov.display_name || prov.name }), t('penyedia.penyediaDihapus'));
       opsi.onProviderDihapus();
+      // B-1916: panel aktif terhapus; muat ulang tertunda untuknya diabaikan.
+      providerAktifIdRef.current = null;
       setSelectedProvider(null);
       await loadData();
     } catch (err) {
@@ -399,6 +418,7 @@ export function useDataProviders(opsi: {
     deletingModelId,
     loadData,
     loadProviderDetails,
+    pilihProvider,
     handleToggleProvider,
     handleSyncModels,
     handleDeleteProvider,
