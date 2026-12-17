@@ -92,16 +92,20 @@ func ParseUSD(s string) (USD, error) {
 
 	// Bagian bulat dan desimal disambung lalu dipadatkan menjadi satu bilangan bulat
 	// bersatuan 10^-8, sehingga tidak ada pembagian floating point sama sekali.
+	// Tanda negatif digabung ke digit SEBELUM ParseInt (ST05/B-1968):
+	// magnitudo minimum int64 (2^63) tidak muat sebagai int64 positif,
+	// jadi membaca magnitudo lalu menegasikannya menolak
+	// "-92233720368.54775808" padahal Decimal() menghasilkannya.
 	digits := whole + frac + strings.Repeat("0", USDScale-len(frac))
+	if neg {
+		digits = "-" + digits
+	}
 	units, err := strconv.ParseInt(digits, 10, 64)
 	if err != nil {
 		if errors.Is(err, strconv.ErrRange) {
 			return 0, fmt.Errorf("%w: %q di luar rentang yang bisa disimpan", ErrInvalidAmount, s)
 		}
 		return 0, fmt.Errorf("%w: %q bukan angka desimal", ErrInvalidAmount, s)
-	}
-	if neg {
-		units = -units
 	}
 	return USD(units), nil
 }

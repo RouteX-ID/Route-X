@@ -56,8 +56,11 @@ import (
 // Mengembalikan jumlah baris agregat yang ditulis atau diperbarui. Nol berarti tidak ada
 // satu pun request pada jam itu, yang merupakan keadaan sah — bukan kegagalan.
 //
-// Perhatian: fungsi ini hanya MENIMPA. Menghitung ulang jam yang baris mentahnya sudah
-// dibuang retensi tidak menolkan baris agregatnya, ia membiarkan nilai lama apa adanya.
+// Perhatian: selama baris mentah jam itu masih ada, bucket diganti utuh —
+// dimensi yang sudah tidak ada di sumber dihapus (koreksi historis yang
+// memindahkan dimensi, ST02/B-1965, tidak meninggalkan baris basi).
+// Menghitung ulang jam yang baris mentahnya sudah dibuang retensi tidak
+// menolkan baris agregatnya, ia membiarkan nilai lama apa adanya.
 // Itu disengaja: retensi membuang detail, bukan ringkasan.
 func (r *Repo) RollupHourly(ctx context.Context, at time.Time) (int64, error) {
 	const op = "menghitung rollup pemakaian per jam"
@@ -158,6 +161,59 @@ func awalHari(t time.Time) time.Time {
 // karena itu TIDAK boleh dijumlahkan atau dirata-ratakan antar baris — untuk rentang
 // gabungan, histogram di kolom terakhirlah yang dipakai.
 const rollupHourlySQL = `
+with agg as (
+	select
+		api_key_id, max(api_key_name) as api_key_name,
+		provider_id, max(provider_name) as provider_name,
+		model_id, max(model_name) as model_name,
+		count(*) as request_count,
+		count(*) filter (where status_code < 400 and error_type is null) as success_count,
+		count(*) filter (where status_code >= 400 or error_type is not null) as error_count,
+		count(*) filter (where error_type = 'timeout') as timeout_count,
+		coalesce(sum(retry_count), 0) as retry_count,
+		coalesce(sum(failover_count), 0) as failover_count,
+		coalesce(sum(input_tokens), 0) as input_tokens,
+		coalesce(sum(output_tokens), 0) as output_tokens,
+		coalesce(sum(cached_input_tokens), 0) as cached_input_tokens,
+		coalesce(sum(reasoning_tokens), 0) as reasoning_tokens,
+		coalesce(sum(total_tokens), 0) as total_tokens,
+		coalesce(sum(cost_usd), 0) as cost_usd,
+		coalesce(sum(latency_ms), 0) as latency_sum_ms,
+		count(latency_ms) as latency_count,
+		max(latency_ms) as latency_max_ms,
+		percentile_disc(0.50) within group (order by latency_ms) as latency_p50_ms,
+		percentile_disc(0.90) within group (order by latency_ms) as latency_p90_ms,
+		percentile_disc(0.95) within group (order by latency_ms) as latency_p95_ms,
+		percentile_disc(0.99) within group (order by latency_ms) as latency_p99_ms,
+		usage_histogram_of(latency_ms) as latency_hist,
+		coalesce(sum(ttft_ms), 0) as ttft_sum_ms,
+		count(ttft_ms) as ttft_count,
+		max(ttft_ms) as ttft_max_ms,
+		percentile_disc(0.50) within group (order by ttft_ms) as ttft_p50_ms,
+		percentile_disc(0.90) within group (order by ttft_ms) as ttft_p90_ms,
+		percentile_disc(0.95) within group (order by ttft_ms) as ttft_p95_ms,
+		percentile_disc(0.99) within group (order by ttft_ms) as ttft_p99_ms,
+		usage_histogram_of(ttft_ms) as ttft_hist,
+		count(*) filter (where unpriced) as unpriced_count
+	from requests
+	where created_at >= $1 and created_at < $2
+	group by api_key_id, provider_id, model_id
+), hapus as (
+	-- Dimensi yang sudah tidak ada di sumber (mis. request dipindah
+	-- provider saat koreksi historis, ST02) wajib hilang, bukan
+	-- tertinggal sebagai baris basi yang menggandakan total. Hanya
+	-- berjalan bila sumber bucket ini masih ada: baris mentah yang
+	-- dibuang retensi tidak menolkan ringkasannya.
+	delete from usage_hourly u
+	where u.bucket = $1
+	  and exists (select 1 from agg)
+	  and not exists (
+		select 1 from agg a
+		where a.api_key_id is not distinct from u.api_key_id
+		  and a.provider_id is not distinct from u.provider_id
+		  and a.model_id is not distinct from u.model_id)
+	returning 1
+)
 insert into usage_hourly (
 	bucket, api_key_id, api_key_name, provider_id, provider_name, model_id, model_name,
 	request_count, success_count, error_count, timeout_count, retry_count, failover_count,
@@ -171,39 +227,16 @@ insert into usage_hourly (
 )
 select
 	$1::timestamptz,
-	api_key_id, max(api_key_name), provider_id, max(provider_name), model_id, max(model_name),
-	count(*),
-	count(*) filter (where status_code < 400 and error_type is null),
-	count(*) filter (where status_code >= 400 or error_type is not null),
-	count(*) filter (where error_type = 'timeout'),
-	coalesce(sum(retry_count), 0),
-	coalesce(sum(failover_count), 0),
-	coalesce(sum(input_tokens), 0),
-	coalesce(sum(output_tokens), 0),
-	coalesce(sum(cached_input_tokens), 0),
-	coalesce(sum(reasoning_tokens), 0),
-	coalesce(sum(total_tokens), 0),
-	coalesce(sum(cost_usd), 0),
-	coalesce(sum(latency_ms), 0),
-	count(latency_ms),
-	max(latency_ms),
-	percentile_disc(0.50) within group (order by latency_ms),
-	percentile_disc(0.90) within group (order by latency_ms),
-	percentile_disc(0.95) within group (order by latency_ms),
-	percentile_disc(0.99) within group (order by latency_ms),
-	usage_histogram_of(latency_ms),
-	coalesce(sum(ttft_ms), 0),
-	count(ttft_ms),
-	max(ttft_ms),
-	percentile_disc(0.50) within group (order by ttft_ms),
-	percentile_disc(0.90) within group (order by ttft_ms),
-	percentile_disc(0.95) within group (order by ttft_ms),
-	percentile_disc(0.99) within group (order by ttft_ms),
-	usage_histogram_of(ttft_ms),
-	count(*) filter (where unpriced)
-from requests
-where created_at >= $1 and created_at < $2
-group by api_key_id, provider_id, model_id
+	api_key_id, api_key_name, provider_id, provider_name, model_id, model_name,
+	request_count, success_count, error_count, timeout_count, retry_count, failover_count,
+	input_tokens, output_tokens, cached_input_tokens, reasoning_tokens, total_tokens,
+	cost_usd,
+	latency_sum_ms, latency_count, latency_max_ms,
+	latency_p50_ms, latency_p90_ms, latency_p95_ms, latency_p99_ms, latency_hist,
+	ttft_sum_ms, ttft_count, ttft_max_ms,
+	ttft_p50_ms, ttft_p90_ms, ttft_p95_ms, ttft_p99_ms, ttft_hist,
+	unpriced_count
+from agg
 on conflict (bucket, api_key_id, provider_id, model_id) do update set
 	api_key_name   = excluded.api_key_name,
 	provider_name  = excluded.provider_name,
@@ -287,6 +320,18 @@ with gabungan as (
 	from usage_hourly
 	where bucket >= $1 and bucket < $2
 	group by api_key_id, provider_id, model_id
+), hapus as (
+	-- Sama seperti per jam (ST02): dimensi harian yang sudah tidak ada
+	-- di usage_hourly hari itu dihapus, selama jam sumbernya masih ada.
+	delete from usage_daily u
+	where u.bucket = $1
+	  and exists (select 1 from gabungan)
+	  and not exists (
+		select 1 from gabungan g
+		where g.api_key_id is not distinct from u.api_key_id
+		  and g.provider_id is not distinct from u.provider_id
+		  and g.model_id is not distinct from u.model_id)
+	returning 1
 )
 insert into usage_daily (
 	bucket, api_key_id, api_key_name, provider_id, provider_name, model_id, model_name,

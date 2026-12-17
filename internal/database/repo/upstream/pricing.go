@@ -511,11 +511,19 @@ func (u TokenUsage) TotalTerjaga() (int64, error) {
 
 // CostBreakdown adalah biaya satu request beserta rinciannya.
 //
-// Total adalah jumlah dari kelima rincian setelah masing-masing dibulatkan, sehingga
-// rincian yang ditampilkan di dashboard benar-benar berjumlah sama dengan totalnya.
-// Membulatkan hanya sekali di akhir memang lebih tepat secara matematis, tetapi
-// menghasilkan tabel yang tidak bisa dijumlahkan pengguna dengan tangan, dan selisihnya
-// paling besar dua satuan 10^-8 dolar.
+// ATURAN PEMBULATAN (ST04/B-1967, kebijakan akuntansi yang dipertahankan):
+// setiap komponen (input, cached input, cache creation, output, reasoning)
+// dihitung eksak sebagai token x harga-per-sejuta / 1.000.000, lalu
+// dibulatkan SENDIRI ke satuan 10^-8 USD terdekat, setengah ke atas.
+// Total adalah jumlah komponen yang sudah dibulatkan itu — BUKAN hasil
+// eksak yang dibulatkan sekali di akhir. Contoh audit: harga 0.005
+// USD/MTok, 1 token masuk + 3 keluar menghasilkan komponen eksak 0,5 dan
+// 1,5 satuan, dibulatkan menjadi 1 dan 2, total tersimpan 3 satuan;
+// pembulatan total eksak sekali akan memberi 2. Selisih terhadap metode
+// itu paling besar dua satuan 10^-8 dolar per request, dan diterima
+// supaya rincian yang ditampilkan/diekspor selalu menjumlah tepat ke
+// total tersimpan (requests.cost_usd). Histori tidak dihitung ulang bila
+// aturan ini suatu saat berubah tanpa keputusan produk.
 type CostBreakdown struct {
 	Input         USD
 	CachedInput   USD

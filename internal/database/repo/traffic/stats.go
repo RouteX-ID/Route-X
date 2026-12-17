@@ -2,6 +2,7 @@ package traffic
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -40,6 +41,10 @@ import (
 // Rollup diisi RollupHourly/RollupDaily. Sampai worker Fase 10 menjadwalkannya, kedua
 // tabel ringkasan bisa kosong — dan rentang panjang yang dijawab dari tabel kosong
 // mengembalikan nol, bukan error. Itulah alasan Stats.Source ada di hasil.
+
+// ErrBiayaDiLuarRentang berarti total biaya agregat melewati rentang USD
+// int64 (satuan 10^-8); lihat catatan ST01 pada scanTotals.
+var ErrBiayaDiLuarRentang = errors.New("total biaya di luar rentang USD yang bisa disimpan")
 
 // Source memilih tabel yang dibaca.
 type Source string
@@ -228,7 +233,7 @@ const agregatMentah = `
 	coalesce(sum(cached_input_tokens), 0),
 	coalesce(sum(reasoning_tokens), 0),
 	coalesce(sum(total_tokens), 0),
-	(coalesce(sum(cost_usd), 0) * 100000000)::bigint,
+	coalesce(sum(cost_usd), 0)::text,
 	count(latency_ms),
 	coalesce(sum(latency_ms), 0)::bigint,
 	max(latency_ms),
@@ -265,7 +270,7 @@ const agregatRollup = `
 	coalesce(sum(cached_input_tokens), 0),
 	coalesce(sum(reasoning_tokens), 0),
 	coalesce(sum(total_tokens), 0),
-	(coalesce(sum(cost_usd), 0) * 100000000)::bigint,
+	coalesce(sum(cost_usd), 0)::text,
 	coalesce(sum(latency_count), 0),
 	coalesce(sum(latency_sum_ms), 0),
 	max(latency_max_ms),
@@ -289,11 +294,18 @@ const agregatRollup = `
 // sehingga hanya ada satu tempat yang tahu urutan 27 kolom agregat itu.
 func scanTotals(s interface{ Scan(...any) error }, depan ...any) (Totals, error) {
 	var t Totals
-	var biaya int64
+	// Biaya dibaca sebagai teks numeric eksak, bukan cast ::bigint di SQL
+	// (ST01/B-1964): kolom sumber numeric(16,8)/numeric(20,8) sah memuat
+	// total yang melewati int64 satuan 10^-8, dan cast di SQL meledak
+	// sebagai galat 22003 generik. ParseUSD memeriksa rentangnya di sini
+	// sehingga kelebihannya menjadi ErrBiayaDiLuarRentang yang khusus —
+	// tidak dipangkas diam-diam, dan ringkasan/seri/rincian konsisten
+	// karena ketiganya melewati fungsi ini.
+	var biayaTeks string
 	dest := append(depan,
 		&t.Requests, &t.Success, &t.Errors, &t.Timeouts, &t.Retries, &t.Failovers,
 		&t.InputTokens, &t.OutputTokens, &t.CachedInputTokens, &t.ReasoningTokens, &t.TotalTokens,
-		&biaya,
+		&biayaTeks,
 		&t.Latency.Count, &t.Latency.SumMS, &t.Latency.MaxMS,
 		&t.Latency.P50, &t.Latency.P90, &t.Latency.P95, &t.Latency.P99,
 		&t.TTFT.Count, &t.TTFT.SumMS, &t.TTFT.MaxMS,
@@ -303,8 +315,22 @@ func scanTotals(s interface{ Scan(...any) error }, depan ...any) (Totals, error)
 	if err := s.Scan(dest...); err != nil {
 		return Totals{}, err
 	}
-	t.CostUSD = upstream.USD(biaya)
+	biaya, err := upstream.ParseUSD(biayaTeks)
+	if err != nil {
+		return Totals{}, fmt.Errorf("%w: %s USD", ErrBiayaDiLuarRentang, biayaTeks)
+	}
+	t.CostUSD = biaya
 	return t, nil
+}
+
+// bungkusGalatAgregat menerjemahkan galat agregat: ErrBiayaDiLuarRentang
+// diteruskan apa adanya (repo.Err akan menelannya menjadi kegagalan
+// database generik), sisanya lewat penerjemah repo seperti biasa.
+func bungkusGalatAgregat(op string, err error) error {
+	if errors.Is(err, ErrBiayaDiLuarRentang) {
+		return fmt.Errorf("%s: %w", op, err)
+	}
+	return repo.Err(op, err)
 }
 
 // rencana adalah bentuk query yang sudah diselesaikan: tabel, kolom waktu, ekspresi
@@ -386,7 +412,12 @@ func rencanakan(op string, q Query) (rencana, error) {
 	gran := q.Granularity
 	if gran == GranularityAuto {
 		gran = GranularityDay
-		if to.Sub(from) <= autoGranularityLimit {
+		// Sumber harian tidak menyimpan jam (ST03/B-1966): jendela
+		// pendek yang dibulatkan ke satu hari tidak boleh memilih jam
+		// otomatis lalu ditolak validasi di bawah — pemanggil yang
+		// membiarkan granularitas otomatis tidak meminta jam.
+		// Granularitas jam EKSPLISIT pada sumber harian tetap ditolak.
+		if src != SourceDaily && to.Sub(from) <= autoGranularityLimit {
 			gran = GranularityHour
 		}
 	}
@@ -466,7 +497,7 @@ func (r *Repo) Summary(ctx context.Context, q Query) (Stats, error) {
 
 	t, err := scanTotals(r.q.QueryRow(ctx, `select `+p.agg+` from `+p.tabel+p.where(), p.args...))
 	if err != nil {
-		return Stats{}, repo.Err(op, err)
+		return Stats{}, bungkusGalatAgregat(op, err)
 	}
 	return Stats{Totals: t, From: p.from, To: p.to, Source: p.source}, nil
 }
@@ -497,7 +528,7 @@ func (r *Repo) Series(ctx context.Context, q Query) ([]Point, error) {
 		var pt Point
 		t, err := scanTotals(rows, &pt.Bucket)
 		if err != nil {
-			return nil, repo.Err(op, err)
+			return nil, bungkusGalatAgregat(op, err)
 		}
 		pt.Totals = t
 		out = append(out, pt)
@@ -557,7 +588,7 @@ func (r *Repo) Breakdown(ctx context.Context, q Query, dim Dimension, limit int)
 		var s Slice
 		t, err := scanTotals(rows, &s.ID, &s.Name)
 		if err != nil {
-			return nil, repo.Err(op, err)
+			return nil, bungkusGalatAgregat(op, err)
 		}
 		s.Totals = t
 		out = append(out, s)
