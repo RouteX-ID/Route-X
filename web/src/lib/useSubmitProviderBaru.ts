@@ -118,7 +118,39 @@ export function useSubmitProviderBaru({
   // B-1235: potret menyertakan kind untuk penjaga tutup di
   // CreateProviderModal. Saat ganti preset, hanya name,
   // display_name, dan base_url yang dibandingkan dari potret.
-  const potretFormRef = useRef<{ name: string; display_name: string; base_url: string; kind: string } | null>(null);
+  type PotretForm = { name: string; display_name: string; base_url: string; kind: string };
+  const potretFormRef = useRef<PotretForm | null>(null);
+
+  // B-1921 ronde review (kosmetik): satu pembentuk potret untuk
+  // semua penetapan potretFormRef — literal yang sama dulu
+  // tersalin di lima tempat.
+  const potretDari = (prov: PotretForm): PotretForm => ({
+    name: prov.name,
+    display_name: prov.display_name,
+    base_url: prov.base_url,
+    kind: prov.kind,
+  });
+
+  // B-1921 ronde review: form pendaftaran kustom manual segar.
+  // Dipakai cabang preset-null setupPreset DAN switchToCreateNew
+  // saat preset aktif null (Tambah Kunci penyedia kustom lalu
+  // "Buat entitas penyedia baru terpisah") — tanpa ini cabang
+  // kedua membuka form basi sisa sesi modal sebelumnya.
+  const terapkanFormKustom = () => {
+    pasangLabelBawaan({ kunci: 'penyedia.kunciUtama' });
+    const provBaru = {
+      name: 'custom-provider',
+      display_name: t('penyedia.penyediaKustom'),
+      kind: 'openai_compatible' as Provider['kind'],
+      base_url: 'https://api.openai-proxy.local/v1',
+      priority: 100,
+      weight: 100,
+      timeout_ms: 30000,
+      egress_pool_id: undefined,
+    };
+    setNewProv(provBaru);
+    potretFormRef.current = potretDari(provBaru);
+  };
 
   const setupPreset = (preset: KnownProviderPreset | null) => {
     setCurrentPreset(preset);
@@ -139,12 +171,7 @@ export function useSubmitProviderBaru({
             ? { kosong: true }
             : { kunci: 'penyedia.akunTambahan' },
         );
-        potretFormRef.current = {
-          name: newProv.name,
-          display_name: newProv.display_name,
-          base_url: newProv.base_url,
-          kind: newProv.kind,
-        };
+        potretFormRef.current = potretDari(newProv);
       } else {
         setTargetExistingProvider(null);
         setModalMode('create_new');
@@ -161,35 +188,36 @@ export function useSubmitProviderBaru({
           egress_pool_id: undefined,
         };
         setNewProv(provBaru);
-        potretFormRef.current = {
-          name: provBaru.name,
-          display_name: provBaru.display_name,
-          base_url: provBaru.base_url,
-          kind: provBaru.kind,
-        };
+        potretFormRef.current = potretDari(provBaru);
       }
     } else {
+      // B-1921: Tambah Kunci penyedia kustom (openai_compatible,
+      // base URL tak dikenal preset mana pun) membuka modal
+      // dengan preset null + override penyedia itu — override
+      // wajib menang di sini, kalau tidak formulir pendaftaran
+      // baru terbuka dan kunci tersimpan sebagai penyedia baru.
+      // Penjaga !initialPreset menjaga prinsip B-1920: override
+      // hanya sah untuk preset awal, jadi berpindah ke Kustom
+      // Manual dari preset awal non-null tetap create_new;
+      // kembali ke preset null awal menghidupkan override lagi.
+      if (targetProviderOverride && !initialPreset) {
+        setTargetExistingProvider(targetProviderOverride);
+        setModalMode('add_to_pool');
+        setAuthTab('apikey');
+        pasangLabelBawaan({ kunci: 'penyedia.akunTambahan' });
+        // Potret diisi dari form saat ini, sama seperti cabang
+        // matched preset di atas: form tidak ditimpa di mode
+        // pool, jadi potret basi sesi sebelumnya akan membuat
+        // pilihPreset berikutnya meminta konfirmasi palsu atas
+        // draf yang sudah dibuang (formKotor sendiri mengabaikan
+        // potret selama add_to_pool).
+        potretFormRef.current = potretDari(newProv);
+        return;
+      }
       setTargetExistingProvider(null);
       setModalMode('create_new');
       setAuthTab('apikey');
-      pasangLabelBawaan({ kunci: 'penyedia.kunciUtama' });
-      const provBaru = {
-        name: 'custom-provider',
-        display_name: t('penyedia.penyediaKustom'),
-        kind: 'openai_compatible' as Provider['kind'],
-        base_url: 'https://api.openai-proxy.local/v1',
-        priority: 100,
-        weight: 100,
-        timeout_ms: 30000,
-        egress_pool_id: undefined,
-      };
-      setNewProv(provBaru);
-      potretFormRef.current = {
-        name: provBaru.name,
-        display_name: provBaru.display_name,
-        base_url: provBaru.base_url,
-        kind: provBaru.kind,
-      };
+      terapkanFormKustom();
     }
   };
 
@@ -329,12 +357,17 @@ export function useSubmitProviderBaru({
       // ulang yang disengaja operator, bukan edit draf — label
       // kembali ke bawaan belum-tersentuh hasil alih mode ini.
       pasangLabelBawaan({ kunci: 'penyedia.akunUtama' });
-      potretFormRef.current = {
+      potretFormRef.current = potretDari({
         name: uniqueName,
         display_name: currentPreset.displayName,
         base_url: currentPreset.baseUrl,
         kind: currentPreset.kind,
-      };
+      });
+    } else {
+      // B-1921 ronde review: preset aktif null (mode pool
+      // penyedia kustom) — form pendaftaran wajib segar, bukan
+      // sisa draf sesi modal sebelumnya.
+      terapkanFormKustom();
     }
   };
 
