@@ -66,37 +66,68 @@ func TryAdvisoryLock(ctx context.Context, pool *pgxpool.Pool, lockKey int64) (fu
 		return nil, false, repo.Err("mengambil koneksi untuk advisory lock", err)
 	}
 
-	var acquired bool
-	err = conn.QueryRow(ctx, "select pg_try_advisory_lock($1)", lockKey).Scan(&acquired)
+	acquired, err := tryAdvisoryLockPadaKoneksi(ctx, conn, lockKey)
 	if err != nil {
 		conn.Release()
-		return nil, false, repo.Err("mengeksekusi pg_try_advisory_lock", err)
+		return nil, false, err
 	}
-
 	if !acquired {
 		conn.Release()
 		return nil, false, nil
 	}
 
 	unlock := func() {
-		uCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		var released bool
-		err := conn.QueryRow(uCtx, "select pg_advisory_unlock($1)", lockKey).Scan(&released)
-		if err != nil || !released {
+		if !unlockAdvisoryLockPadaKoneksi(conn, lockKey) {
 			// Gagal melepas kunci (audit F5): koneksi TIDAK boleh kembali
 			// ke pool — advisory lock tingkat sesi akan bocor ke peminjam
 			// berikutnya dan semua job berkunci ini mati diam-diam.
 			// Hancurkan koneksinya; PostgreSQL melepas lock sesi saat
 			// koneksi putus.
-			hijacked := conn.Hijack()
-			_ = hijacked.Close(uCtx)
+			hancurkanKoneksi(conn)
 			return
 		}
 		conn.Release()
 	}
 
 	return unlock, true, nil
+}
+
+// tryAdvisoryLockPadaKoneksi mencoba advisory lock tingkat sesi pada
+// koneksi yang SUDAH dipinjam pemanggil (DB01 audit e175746): pekerjaan
+// yang butuh dua kunci sekaligus plus query-nya sendiri (pemeliharaan
+// partisi) wajib memakai satu koneksi yang sama, bukan meminjam koneksi
+// baru per kunci sampai pool kecil kehabisan koneksi untuk query-nya.
+func tryAdvisoryLockPadaKoneksi(ctx context.Context, conn *pgxpool.Conn, lockKey int64) (bool, error) {
+	var acquired bool
+	if err := conn.QueryRow(ctx, "select pg_try_advisory_lock($1)", lockKey).Scan(&acquired); err != nil {
+		return false, repo.Err("mengeksekusi pg_try_advisory_lock", err)
+	}
+	return acquired, nil
+}
+
+// unlockAdvisoryLockPadaKoneksi melepas satu advisory lock sesi pada
+// koneksi pinjaman. Mengembalikan false bila pelepasan gagal atau kunci
+// ternyata tidak terpegang — pemanggil wajib menghancurkan koneksinya
+// (hancurkanKoneksi), bukan mengembalikannya ke pool.
+func unlockAdvisoryLockPadaKoneksi(conn *pgxpool.Conn, lockKey int64) bool {
+	uCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	var released bool
+	if err := conn.QueryRow(uCtx, "select pg_advisory_unlock($1)", lockKey).Scan(&released); err != nil {
+		return false
+	}
+	return released
+}
+
+// hancurkanKoneksi membuang koneksi pinjaman dari pool (Hijack + Close)
+// supaya keadaan sesi yang tidak bersih — kunci advisory yang gagal
+// lepas — tidak bocor ke peminjam berikutnya. PostgreSQL melepas lock
+// sesi begitu koneksi putus.
+func hancurkanKoneksi(conn *pgxpool.Conn) {
+	uCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	hijacked := conn.Hijack()
+	_ = hijacked.Close(uCtx)
 }
 
 // Job merepresentasikan satu unit tugas berkala yang dijalankan oleh Supervisor.
