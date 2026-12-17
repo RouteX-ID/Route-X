@@ -314,3 +314,28 @@ describe('CommandPalette — Enter/panah hanya dari input combobox (UI01)', () =
     expect(onNavigate).not.toHaveBeenCalled();
   });
 });
+
+// UI05 (audit e175746): perintah "Atur Domain Kustom & HTTPS"
+// membawa identitas subtab Domain lewat onAturDomain (aksi yang
+// App jalankan sesudah persetujuan penjaga), bukan navigasi polos
+// ke rute Pengaturan yang sudah aktif.
+describe('CommandPalette — perintah domain membawa identitas subtab (UI05)', () => {
+  it('memilih Atur Domain memanggil onAturDomain, bukan onNavigate polos', () => {
+    const onNavigate = vi.fn();
+    const onAturDomain = vi.fn();
+    const onClose = vi.fn();
+    render(
+      <CommandPalette
+        isOpen={true}
+        onClose={onClose}
+        onNavigate={onNavigate}
+        onSelectCLI={vi.fn()}
+        onAturDomain={onAturDomain}
+      />
+    );
+    fireEvent.click(screen.getByText('Atur Domain Kustom & HTTPS'));
+    expect(onAturDomain).toHaveBeenCalledTimes(1);
+    expect(onNavigate).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});

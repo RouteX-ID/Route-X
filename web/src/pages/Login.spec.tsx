@@ -4,6 +4,7 @@ import { Login } from './Login';
 import { ToastProvider } from '../context/ToastContext';
 import { api, ApiError } from '../api/client';
 import { APP_VERSION } from '../lib/version';
+import { aturBahasaAktif } from '../lib/bahasa/inti';
 
 const mockLogin = vi.fn();
 
@@ -236,5 +237,77 @@ describe('Login — timer salin email clear-before-set (B-921)', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+// UI07–UI10 (audit Astra): Salin & Isi membiarkan galat email
+// kosong; pesan validasi beku bahasa saat submit; fokus tetap di
+// tombol sesudah validasi gagal; target sentuh petunjuk email
+// di bawah 44px.
+describe('Login — audit UI07/UI08/UI09/UI10', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    act(() => aturBahasaAktif('id'));
+    (api.auth.setupHint as ReturnType<typeof vi.fn>).mockResolvedValue({
+      has_default_admin: true,
+      default_email: 'admin@routex.local',
+    });
+  });
+
+  it('UI07+UI09+UI10: submit kosong memfokuskan email; Salin & Isi membersihkan galat email saja; target 44px', async () => {
+    render(<ToastProvider><Login /></ToastProvider>);
+    const salin = await screen.findByRole('button', { name: /salin dan isi email otomatis/i });
+    const emailBtn = screen.getByRole('button', { name: /isi alamat email admin/i });
+    // UI10: kotak klik kedua aksi petunjuk minimal 44px.
+    expect(salin.className).toContain('min-h-[44px]');
+    expect(salin.className).toContain('min-w-[44px]');
+    expect(emailBtn.className).toContain('min-h-[44px]');
+    expect(emailBtn.className).toContain('min-w-[44px]');
+
+    fireEvent.click(screen.getByRole('button', { name: /masuk ke konsol/i }));
+    const emailInput = screen.getByLabelText(/Alamat Email/);
+    // UI09: fokus ke field salah pertama sesudah galat dirender.
+    expect(document.activeElement).toBe(emailInput);
+    expect(screen.getByText('Alamat email wajib diisi.')).toBeInTheDocument();
+    expect(screen.getByText('Kata sandi wajib diisi.')).toBeInTheDocument();
+
+    // UI07: isi programatik membersihkan galat email, sandi tetap.
+    fireEvent.click(salin);
+    expect((emailInput as HTMLInputElement).value).toBe('admin@routex.local');
+    expect(screen.queryByText('Alamat email wajib diisi.')).not.toBeInTheDocument();
+    expect(emailInput).not.toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByText('Kata sandi wajib diisi.')).toBeInTheDocument();
+  });
+
+  it('UI07: tombol alamat email juga membersihkan galat email', async () => {
+    render(<ToastProvider><Login /></ToastProvider>);
+    const emailBtn = await screen.findByRole('button', { name: /isi alamat email admin/i });
+    fireEvent.click(screen.getByRole('button', { name: /masuk ke konsol/i }));
+    expect(screen.getByText('Alamat email wajib diisi.')).toBeInTheDocument();
+    fireEvent.click(emailBtn);
+    expect(screen.queryByText('Alamat email wajib diisi.')).not.toBeInTheDocument();
+    expect(screen.getByText('Kata sandi wajib diisi.')).toBeInTheDocument();
+  });
+
+  it('UI09: hanya sandi salah → fokus sandi', async () => {
+    render(<ToastProvider><Login /></ToastProvider>);
+    await screen.findByRole('button', { name: /salin dan isi email otomatis/i });
+    fireEvent.change(screen.getByLabelText(/Alamat Email/), { target: { value: 'operator@routex.io' } });
+    fireEvent.click(screen.getByRole('button', { name: /masuk ke konsol/i }));
+    expect(document.activeElement).toBe(screen.getByPlaceholderText('••••••••••••'));
+  });
+
+  it('UI08: pesan validasi mengikuti pergantian bahasa tanpa mengetik ulang', async () => {
+    render(<ToastProvider><Login /></ToastProvider>);
+    await screen.findByRole('button', { name: /salin dan isi email otomatis/i });
+    fireEvent.click(screen.getByRole('button', { name: /masuk ke konsol/i }));
+    expect(screen.getByText('Alamat email wajib diisi.')).toBeInTheDocument();
+    act(() => aturBahasaAktif('en'));
+    expect(screen.getByText('Email address is required.')).toBeInTheDocument();
+    expect(screen.getByText('Password is required.')).toBeInTheDocument();
+    expect(screen.queryByText('Alamat email wajib diisi.')).not.toBeInTheDocument();
+    act(() => aturBahasaAktif('id'));
+    expect(screen.getByText('Alamat email wajib diisi.')).toBeInTheDocument();
+    expect(mockLogin).not.toHaveBeenCalled();
   });
 });

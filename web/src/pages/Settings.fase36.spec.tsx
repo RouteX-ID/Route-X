@@ -278,4 +278,80 @@ describe('Settings — sensus gerbang aksi tulis per tab atas keadaan basi (B-71
     );
     expect(api.system.domain.delete).toHaveBeenCalledTimes(1);
   });
+
+  it('UI14: DELETE domain tertunda → simpan (klik + submit Enter) terkunci, hanya satu mutasi berjalan', async () => {
+    render(<QueryClientProvider client={new QueryClient()}><Settings /></QueryClientProvider>);
+    const lepas = await screen.findByRole('button', { name: /Lepas Domain/i });
+
+    let selesaikanDelete!: (v: { status: string }) => void;
+    vi.mocked(api.system.domain.delete).mockImplementationOnce(
+      () => new Promise<{ status: string }>((r) => { selesaikanDelete = r; }),
+    );
+    fireEvent.click(lepas);
+    await waitFor(() => expect(api.system.domain.delete).toHaveBeenCalledTimes(1));
+
+    // Selama DELETE belum selesai, simpan domain valid tidak boleh
+    // ikut berjalan — baik lewat tombol maupun submit formulir.
+    const simpan = screen.getByRole('button', { name: /Perbarui & Verifikasi Domain/i });
+    expect(simpan).toBeDisabled();
+    fireEvent.click(simpan);
+    const formulir = simpan.closest('form');
+    expect(formulir).not.toBeNull();
+    fireEvent.submit(formulir!);
+    expect(api.system.domain.update).not.toHaveBeenCalled();
+
+    // Sesudah DELETE selesai + sinkron ulang, simpan pulih.
+    vi.mocked(api.system.domain.get).mockResolvedValue({
+      ...MOCK_DOMAIN_CONFIG, domain: '', status: 'unconfigured',
+    });
+    await act(async () => { selesaikanDelete({ status: 'ok' }); });
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: /Lepas Domain/i })).toBeNull(),
+    );
+    fireEvent.change(screen.getByLabelText(/Nama Domain/i), {
+      target: { value: 'baru.routex.io' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Verifikasi & Aktifkan HTTPS/i }));
+    await waitFor(() => expect(api.system.domain.update).toHaveBeenCalledTimes(1));
+  });
+
+  it('UI14: simpan domain tertunda → Lepas Domain terkunci; sesudah selesai lepas pulih', async () => {
+    render(<QueryClientProvider client={new QueryClient()}><Settings /></QueryClientProvider>);
+    const simpan = await screen.findByRole('button', { name: /Perbarui & Verifikasi Domain/i });
+
+    let selesaikanSimpan!: (v: DomainConfig) => void;
+    vi.mocked(api.system.domain.update).mockImplementationOnce(
+      () => new Promise<DomainConfig>((r) => { selesaikanSimpan = r; }),
+    );
+    fireEvent.click(simpan);
+    await waitFor(() => expect(api.system.domain.update).toHaveBeenCalledTimes(1));
+
+    const lepas = screen.getByRole('button', { name: /Lepas Domain/i });
+    expect(lepas).toBeDisabled();
+    fireEvent.click(lepas);
+    expect(mockConfirmModal).not.toHaveBeenCalled();
+    expect(api.system.domain.delete).not.toHaveBeenCalled();
+
+    await act(async () => { selesaikanSimpan({ ...MOCK_DOMAIN_CONFIG }); });
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /Lepas Domain/i })).not.toBeDisabled(),
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Lepas Domain/i }));
+    await waitFor(() => expect(api.system.domain.delete).toHaveBeenCalledTimes(1));
+  });
+
+  it('UI14: konfirmasi lepas dibatalkan → kunci mutasi lepas, simpan dapat berjalan', async () => {
+    render(<QueryClientProvider client={new QueryClient()}><Settings /></QueryClientProvider>);
+    const lepas = await screen.findByRole('button', { name: /Lepas Domain/i });
+
+    mockConfirmModal.mockResolvedValueOnce(false);
+    fireEvent.click(lepas);
+    await waitFor(() => expect(mockConfirmModal).toHaveBeenCalledTimes(1));
+    expect(api.system.domain.delete).not.toHaveBeenCalled();
+
+    const simpan = screen.getByRole('button', { name: /Perbarui & Verifikasi Domain/i });
+    await waitFor(() => expect(simpan).not.toBeDisabled());
+    fireEvent.click(simpan);
+    await waitFor(() => expect(api.system.domain.update).toHaveBeenCalledTimes(1));
+  });
 });

@@ -71,6 +71,7 @@ export const Client: React.FC = () => {
     pemakaian,
     loading,
     loadError,
+    daftarBelumSinkron,
     sumberGagal,
     keysTerpotong,
     modelsTerpotong,
@@ -489,6 +490,29 @@ export const Client: React.FC = () => {
 
       {loadError && (
         <QueryError message={getErrorMessage(loadError.galat)} onRetry={() => void loadData()} />
+      )}
+      {/* UI13: penanda belum-sinkron menetap sampai pembacaan
+          daftar berhasil; tombolnya hanya membaca ulang, tidak
+          pernah mengulang mutasi yang sudah tersimpan. */}
+      {daftarBelumSinkron && (
+        <div
+          role="alert"
+          className="text-xs text-amber-300 border border-amber-500/30 bg-amber-500/10 rounded-xl p-3 sm:p-5 flex flex-wrap items-center gap-2"
+        >
+          <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" aria-hidden="true" />
+          <span className="flex-1 min-w-0">
+            {t('client.daftarBelumSinkronPesan', {
+              pesan: getErrorMessage(daftarBelumSinkron.galat),
+            })}
+          </span>
+          <button
+            type="button"
+            onClick={() => void muatDaftarKunci()}
+            className="underline cursor-pointer inline-flex items-center min-h-[44px] sm:min-h-[28px] px-1 shrink-0"
+          >
+            {t('umum.cobaLagi')}
+          </button>
+        </div>
       )}
       {sumberGagal.filter((x) => x !== 'client.sumberAnggaran').length > 0 && !loadError && (
         <div

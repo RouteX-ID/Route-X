@@ -3,6 +3,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { ToastProvider, useToast } from './context/ToastContext';
 import { usePenjagaPerubahan } from './lib/usePenjagaPerubahan';
 import { adaPerubahanBelumTersimpan } from './lib/penjagaNavigasi';
+import { mintaTabPengaturan } from './lib/tujuanTabPengaturan';
 import { Sidebar } from './components/layout/Sidebar';
 import { Header } from './components/layout/Header';
 import { MobileNav } from './components/layout/MobileNav';
@@ -90,9 +91,44 @@ function judulUntukPath(pathname: string): string {
     case '/diagnostics':
       return terjemah('navigasi.observabilitas');
     case '/':
-    default:
       return terjemah('navigasi.dasbor');
+    default:
+      // UI11: rute asing bukan Dasbor — judulnya sendiri agar tab
+      // peramban/riwayat tidak menyamar sebagai halaman sah.
+      return terjemah('navigasi.tidakDitemukanJudul');
   }
+}
+
+// UI04 (audit Astra): alias rute merender halaman yang sama dengan
+// judul kanonis, tetapi Sidebar/MobileNav mencocokkan path mentah
+// sehingga penanda aktif (visual + aria-current) hilang pada
+// bookmark lama. Path kanonis KHUSUS penanda menu diturunkan di
+// sini — satu tabel untuk kedua menu; hash, kueri, dan kunci
+// halaman pengguna tidak diubah. Rute redirect eksplisit (models,
+// rate-limits, api-keys) tidak dipetakan: penandanya mengikuti
+// tujuan redirect-nya. Rute asing dibiarkan apa adanya (tanpa
+// penanda), bukan dipaksa ke Dasbor.
+const ALIAS_MENU: Record<string, string> = {
+  '/providers': '/upstreams/providers',
+  '/egress': '/upstreams/egress',
+  '/routing': '/gateway/routing',
+  '/gateway/breakers': '/gateway/routing',
+  '/breakers': '/gateway/routing',
+  '/integrations': '/cli-integrations',
+  '/budgets': '/gateway/budgets',
+  '/users': '/access/users',
+  '/webhooks': '/system/webhooks',
+  '/settings': '/system/settings',
+  '/audit-logs': '/system/audit-logs',
+  '/system/jobs': '/observability',
+  '/system/diagnostics': '/observability',
+  '/diagnostics': '/observability',
+};
+
+function pathMenuKanonis(currentPath: string): string {
+  const [pathname, searchStr] = currentPath.split('?');
+  const kanonis = ALIAS_MENU[pathname] ?? pathname;
+  return searchStr ? `${kanonis}?${searchStr}` : kanonis;
 }
 
 // Konsolidasi Client (B-1787): redirect rute TIDAK boleh dipanggil
@@ -244,14 +280,24 @@ const Shell: React.FC = () => {
   // Ronde 2 PR #61 (Codex P2): ganti=true memakai replaceState —
   // pengalihan rute lama tidak boleh menambah entri riwayat, kalau
   // tidak tombol Back terjebak bolak-balik ke hash lama.
-  // UI02 (audit Astra): sesudahDisetujui adalah efek yang menjadi
-  // bagian dari niat navigasi (mis. tujuan tool CLI dari palet) —
-  // ia hanya berjalan di dalam jalankanNavigasi, yaitu sesudah
-  // penjaga perubahan menyetujui perpindahan atau langsung bila
-  // path tujuan sudah aktif. Pembatalan (atau dedup konfirmasi
-  // yang sedang berjalan) membuang callback itu tanpa efek
-  // samping; tidak ada keadaan tersimpan yang perlu dibersihkan.
-  const navigate = (path: string, ganti = false, sesudahDisetujui?: () => void) => {
+  // UI02 + UI05 (audit Astra/e175746): sesudahDisetujui adalah efek
+  // yang menjadi bagian dari niat navigasi (tujuan tool CLI dari
+  // palet; identitas subtab Domain) — ia hanya berjalan di dalam
+  // jalankanNavigasi, yaitu sesudah penjaga perubahan menyetujui
+  // perpindahan (atau keadaan bersih). Pembatalan (atau dedup
+  // konfirmasi yang sedang berjalan) membuang callback itu tanpa
+  // efek samping; tidak ada keadaan tersimpan yang perlu
+  // dibersihkan dan tab semula dipertahankan.
+  // tetapJagaBilaPathSama membedakan kedua efek itu pada navigasi
+  // path-sama: pemilihan tool CLI jinak (B-1231, penjaga dilewati),
+  // sedangkan pindah subtab Domain bisa membuang draf tab asal
+  // sehingga tetap wajib lewat penjaga walau rute sudah aktif.
+  const navigate = (
+    path: string,
+    ganti = false,
+    sesudahDisetujui?: () => void,
+    tetapJagaBilaPathSama = false,
+  ) => {
     const jalankanNavigasi = () => {
       // B-1222: hash sah diperbarui SEBELUM hash peramban ditulis,
       // agar hashchange yang dipicu penulisan ini jatuh ke cabang
@@ -267,8 +313,8 @@ const Shell: React.FC = () => {
       // mobile (audit3 V-FF-33): versi lama membiarkan drawer tetap terbuka
       // menutupi halaman tujuan di ponsel.
       setIsMobileOpen(false);
-      // UI02: efek niat navigasi berjalan tepat sekali, sesudah
-      // perpindahan benar-benar dijalankan.
+      // UI02/UI05: efek niat navigasi berjalan tepat sekali,
+      // sesudah perpindahan benar-benar dijalankan.
       sesudahDisetujui?.();
     };
     // B-1231 (Putaran #27): navigasi ke path yang SEDANG AKTIF
@@ -278,7 +324,13 @@ const Shell: React.FC = () => {
     // mengklik tautan halaman aktif dengan draf kotor. Bagian jinak
     // callback (hash sah, path, tutup drawer mobile) tetap
     // dijalankan agar klik itu tetap menutup drawer mobile.
-    if (path === currentPath) {
+    // Pengecualian UI05: navigasi path-sama yang efeknya bisa
+    // membuang draf (pindah subtab Domain, ditandai
+    // tetapJagaBilaPathSama) tetap lewat penjaga — batal
+    // mempertahankan tab semula. Efek jinak UI02 (memilih tool
+    // CLI pada rute CLI yang sudah aktif) tetap melewati penjaga
+    // sesuai B-1231 dan langsung dijalankan.
+    if (path === currentPath && !tetapJagaBilaPathSama) {
       jalankanNavigasi();
       return;
     }
@@ -453,9 +505,25 @@ const Shell: React.FC = () => {
           content: <Observability onNavigate={navigate} />,
         };
       default:
+        // UI11 (audit Astra): alamat tidak dikenal dulu diam-diam
+        // menampilkan Dasbor. Kini halaman tidak-ditemukan yang
+        // jujur dengan jalan pulang; hash tidak diubah saat render
+        // (tombol Kembali peramban tetap berfungsi) dan rute mentah
+        // tidak ditampilkan.
         return {
           title: judulUntukPath(pathname),
-          content: <Dashboard onNavigate={navigate} />,
+          content: (
+            <div className="rounded-xl bg-bg-surface-1/40 border border-border/60 p-3 sm:p-5 flex flex-col items-start gap-3">
+              <p className="text-sm text-text-secondary">{t('navigasi.tidakDitemukanPesan')}</p>
+              <button
+                type="button"
+                onClick={() => navigate('/')}
+                className="min-h-[44px] px-4 py-2 rounded-lg bg-accent hover:bg-accent-hover text-white text-sm font-semibold cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              >
+                {t('navigasi.dasbor')}
+              </button>
+            </div>
+          ),
         };
     }
   };
@@ -484,7 +552,7 @@ const Shell: React.FC = () => {
       {redirectKe ? <EfekRedirect tujuan={redirectKe} jalankan={(p) => navigate(p, true)} /> : null}
       <WidgetErrorBoundary title={t('umum.batasNavigasi')} className="m-2 rounded-xl">
         <Sidebar
-          currentPath={currentPath}
+          currentPath={pathMenuKanonis(currentPath)}
           onNavigate={navigate}
           isMobileOpen={isMobileOpen}
           setIsMobileOpen={setIsMobileOpen}
@@ -531,7 +599,7 @@ const Shell: React.FC = () => {
         </main>
       </div>
       <MobileNav
-        currentPath={currentPath}
+        currentPath={pathMenuKanonis(currentPath)}
         onNavigate={navigate}
         onOpenMore={() => setIsMobileOpen(true)}
         mobileMenuOpen={isMobileOpen}
@@ -564,6 +632,14 @@ const Shell: React.FC = () => {
             // (navigasi ke path yang sama tidak me-mount ulang,
             // jadi konsumsi-saat-mount saja tidak akan berjalan).
             window.dispatchEvent(new Event('routex:cli-tujuan'));
+          }}
+          onAturDomain={() => {
+            // UI05 (audit e175746): identitas subtab Domain hanya
+            // dikirim dari aksi sesudah persetujuan penjaga —
+            // batal pada dialog draf kotor mempertahankan tab
+            // semula, setuju/bersih membuka tab Domain walau
+            // rute Pengaturan sudah aktif.
+            navigate('/system/settings', false, () => mintaTabPengaturan('domain'), true);
           }}
         />
       </WidgetErrorBoundary>

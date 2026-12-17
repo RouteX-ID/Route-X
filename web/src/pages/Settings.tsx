@@ -8,6 +8,10 @@ import { useToast } from '../context/ToastContext';
 import { useQueryClient } from '@tanstack/react-query';
 import { usePenjagaPerubahan } from '../lib/usePenjagaPerubahan';
 import { useDaftarkanPemeriksaKotor } from '../lib/useDaftarkanPemeriksaKotor';
+import {
+  EVENT_TAB_PENGATURAN,
+  ambilTabPengaturanTertunda,
+} from '../lib/tujuanTabPengaturan';
 import { validasiDomainKunci } from '../utils/domain';
 import {
   DomainTab,
@@ -38,7 +42,52 @@ export const Settings: React.FC = () => {
   const { t } = useBahasa();
 
   // Tab Navigasi: 'domain' | 'backup' | 'advanced'
-  const [activeTab, setActiveTab] = useState<SettingsTab>('domain');
+  // UI05 (audit e175746): identitas subtab tujuan dari palet
+  // perintah (mis. Domain) dikonsumsi tepat sekali — saat halaman
+  // baru terpasang lewat nilai tertunda di inisialisasi ini, dan
+  // saat halaman sudah terpasang lewat event di bawah. Identitas
+  // hanya dikirim App sesudah persetujuan penjaga navigasi, jadi
+  // konsumsi di sini langsung memindah tab tanpa dialog kedua.
+  const [activeTab, setActiveTab] = useState<SettingsTab>(
+    () => ambilTabPengaturanTertunda() ?? 'domain',
+  );
+  useEffect(() => {
+    const konsumsiTujuanTab = () => {
+      const tujuan = ambilTabPengaturanTertunda();
+      if (tujuan) { setActiveTab(tujuan); setTabFokus(tujuan); }
+    };
+    window.addEventListener(EVENT_TAB_PENGATURAN, konsumsiTujuanTab);
+    return () => window.removeEventListener(EVENT_TAB_PENGATURAN, konsumsiTujuanTab);
+  }, []);
+  // UI06 (audit Astra): pola fokus komposit tablist — indeks fokus
+  // terpisah dari activeTab. Satu tab ber-tabIndex 0 (titik masuk
+  // Tab), sisanya -1; ArrowUp/Down (dan Left/Right untuk grid
+  // ponsel), Home, End memindahkan FOKUS saja. Aktivasi tetap
+  // klik/Enter/Space native tombol lewat pindahTabBerpenjaga,
+  // sehingga draf kotor tetap meminta konfirmasi sebelum pindah.
+  const [tabFokus, setTabFokus] = useState<SettingsTab>(() => activeTab);
+  const tabRefs = useRef<Partial<Record<SettingsTab, HTMLButtonElement | null>>>({});
+  const URUTAN_TAB: SettingsTab[] = ['domain', 'cache', 'backup', 'advanced', 'bahasa'];
+  const tanganiTombolTab = (tab: SettingsTab) => (e: React.KeyboardEvent) => {
+    const i = URUTAN_TAB.indexOf(tab);
+    let tujuan: SettingsTab | null = null;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowRight') tujuan = URUTAN_TAB[(i + 1) % URUTAN_TAB.length];
+    else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') tujuan = URUTAN_TAB[(i - 1 + URUTAN_TAB.length) % URUTAN_TAB.length];
+    else if (e.key === 'Home') tujuan = URUTAN_TAB[0];
+    else if (e.key === 'End') tujuan = URUTAN_TAB[URUTAN_TAB.length - 1];
+    if (tujuan) {
+      e.preventDefault();
+      setTabFokus(tujuan);
+      tabRefs.current[tujuan]?.focus();
+    }
+  };
+  const propsTab = (tab: SettingsTab) => ({
+    ref: (el: HTMLButtonElement | null) => { tabRefs.current[tab] = el; },
+    tabIndex: tabFokus === tab ? 0 : -1,
+    onFocus: () => setTabFokus(tab),
+    onKeyDown: tanganiTombolTab(tab),
+  });
+
   // B-1188 (Putaran #23): kekotoran draf TTL CacheTab — dilaporkan
   // CacheTab lewat onKotorChange; dipakai penjaga pindah tab di bawah.
   const [cacheKotor, setCacheKotor] = useState(false);
@@ -66,7 +115,7 @@ export const Settings: React.FC = () => {
   const pindahTabBerpenjaga = (tab: SettingsTab) => {
     // Klik tab yang sudah aktif adalah no-op — tanpa konfirmasi.
     if (tab === activeTab) return;
-    void mintaPindahTab(() => setActiveTab(tab));
+    void mintaPindahTab(() => { setActiveTab(tab); setTabFokus(tab); });
   };
 
   // Pengaturan Runtime state
@@ -118,7 +167,12 @@ export const Settings: React.FC = () => {
   // PR-8 ronde 4 (sensus PR8-R4-1): ref sinkron menahan klik
   // Lepas Domain kedua selagi konfirmasi/DELETE pertama
   // berjalan, pola B-1050 seperti hapus parameter di atas.
-  const deletingDomainRef = useRef(false);
+  // UI14 (audit Astra): ref yang sama kini SATU status mutasi
+  // domain — simpan dan lepas saling mengunci di handler (ref,
+  // bukan state yang bisa basi dalam closure) dan di kedua
+  // tombol, sehingga hanya satu mutasi berjalan pada satu waktu
+  // dan tampilan akhir tidak ditentukan urutan respons.
+  const mutasiDomainRef = useRef<'simpan' | 'lepas' | null>(null);
   // PR-8 ronde 5 (Blacksmith P2): generasi muat konfigurasi
   // domain — hanya muatan TERBARU yang boleh diterapkan.
   // GET Segarkan yang mulai sebelum DELETE dan selesai
@@ -584,7 +638,10 @@ export const Settings: React.FC = () => {
   const handleSaveDomain = async (e: React.FormEvent) => {
     e.preventDefault();
     // B-1044 (Putaran #19): penjaga lapis 1 di kepala handler.
-    if (isDomainSaving) return;
+    // UI14: penjaganya status mutasi bersama — simpan ditolak
+    // selagi lepas (konfirmasi/DELETE) berjalan, termasuk submit
+    // Enter yang melewati tombol nonaktif.
+    if (mutasiDomainRef.current !== null) return;
     const domain = inputDomain.trim().toLowerCase();
     // Validasi per label (V-FF-19): regex lama menolak semua label ber-"--"
     // termasuk punycode sah seperti xn--mnchen-3ya.de.
@@ -597,6 +654,14 @@ export const Settings: React.FC = () => {
       return;
     }
 
+    // UI14: klaim status mutasi sebelum await pertama; GET
+    // konfigurasi yang mulai sebelum simpan dibatalkan
+    // generasinya agar respons lamanya tidak menimpa keadaan
+    // sesudah simpan (Segarkan terkunci selama mutasi, jadi tidak
+    // ada GET yang lebih baru untuk ikut dibatalkan).
+    mutasiDomainRef.current = 'simpan';
+    generasiMuatDomainRef.current += 1;
+    setIsDomainLoading(false);
     setIsDomainSaving(true);
     setDomainFeedback(null);
     try {
@@ -605,6 +670,9 @@ export const Settings: React.FC = () => {
         mode: inputMode,
       });
       setDomainConfig(res);
+      // UI14: respons simpan adalah keadaan server terkini —
+      // galat muat lama tidak lagi menggambarkan konfigurasi ini.
+      setDomainError(null);
       // Blacksmith ronde 1 PR #170 temuan 2: pesan sukses backend
       // selalu Indonesia — disimpan sebagai mentahBahasaId dan
       // diputuskan saat render (Indonesia: apa adanya; Inggris:
@@ -624,6 +692,8 @@ export const Settings: React.FC = () => {
         setDomainFeedback({ type: 'error', kunci: 'pengaturan.gagalKonfigurasiDomain' });
       }
     } finally {
+      // UI14: kunci mutasi selalu lepas, sukses maupun gagal.
+      mutasiDomainRef.current = null;
       setIsDomainSaving(false);
     }
   };
@@ -640,8 +710,12 @@ export const Settings: React.FC = () => {
     // sementara refresh tertunda, jadi klik kedua menerbitkan
     // DELETE kedua atas domain yang sudah terlepas.
     if (isDomainLoading) return;
-    if (deletingDomainRef.current) return;
-    deletingDomainRef.current = true;
+    // UI14: lepas ditolak selagi simpan berjalan (status mutasi
+    // bersama yang sama dengan handleSaveDomain); klaim dipasang
+    // sebelum dialog konfirmasi agar simpan juga terkunci selama
+    // konfirmasi menunggu, dan finally melepasnya saat dibatalkan.
+    if (mutasiDomainRef.current !== null) return;
+    mutasiDomainRef.current = 'lepas';
     setIsDomainDeleting(true);
     try {
       const confirmed = await confirmModal({
@@ -667,7 +741,7 @@ export const Settings: React.FC = () => {
         nilai: { pesan: pesan || { kunci: 'umum.kesalahanSistem' } },
       });
     } finally {
-      deletingDomainRef.current = false;
+      mutasiDomainRef.current = null;
       setIsDomainDeleting(false);
     }
   };
@@ -687,13 +761,13 @@ export const Settings: React.FC = () => {
       <div className="lg:flex lg:gap-10 lg:items-start">
       {/* B-1879: tablist vertikal di lg: (kolom kiri), grid 2 kolom
           di bawahnya — aria-orientation statis "vertical" mengikuti
-          bentuk utama desktop; tanpa roving tabindex ini hanya
-          pengumuman teknologi bantu. */}
+          bentuk utama desktop; roving tabindex UI06 di propsTab. */}
       <div role="tablist" aria-orientation="vertical" aria-label={t('pengaturan.subnavigasi')} className="grid grid-cols-2 lg:flex lg:flex-col border-b lg:border-b-0 border-border/80 gap-2 pb-3 lg:pb-0 mb-6 lg:mb-0 lg:w-52 lg:shrink-0">
         <button
           type="button"
           role="tab" id="settings-tab-domain" aria-controls="settings-tabpanel-domain" aria-selected={activeTab === 'domain'}
           onClick={() => pindahTabBerpenjaga('domain')}
+          {...propsTab('domain')}
           className={`min-h-[44px] lg:min-h-0 px-4 py-2.5 lg:px-3 lg:py-2 text-xs font-semibold rounded-lg lg:w-full transition-colors flex items-center gap-2 cursor-pointer text-left ${
             activeTab === 'domain'
               ? 'text-text-primary bg-bg-surface-2 ring-1 ring-inset ring-accent/40'
@@ -707,6 +781,7 @@ export const Settings: React.FC = () => {
           type="button"
           role="tab" id="settings-tab-cache" aria-controls="settings-tabpanel-cache" aria-selected={activeTab === 'cache'}
           onClick={() => pindahTabBerpenjaga('cache')}
+          {...propsTab('cache')}
           className={`min-h-[44px] lg:min-h-0 px-4 py-2.5 lg:px-3 lg:py-2 text-xs font-semibold rounded-lg lg:w-full transition-colors flex items-center gap-2 cursor-pointer text-left ${
             activeTab === 'cache'
               ? 'text-text-primary bg-bg-surface-2 ring-1 ring-inset ring-accent/40'
@@ -720,6 +795,7 @@ export const Settings: React.FC = () => {
           type="button"
           role="tab" id="settings-tab-backup" aria-controls="settings-tabpanel-backup" aria-selected={activeTab === 'backup'}
           onClick={() => pindahTabBerpenjaga('backup')}
+          {...propsTab('backup')}
           className={`min-h-[44px] lg:min-h-0 px-4 py-2.5 lg:px-3 lg:py-2 text-xs font-semibold rounded-lg lg:w-full transition-colors flex items-center gap-2 cursor-pointer text-left ${
             activeTab === 'backup'
               ? 'text-text-primary bg-bg-surface-2 ring-1 ring-inset ring-accent/40'
@@ -733,6 +809,7 @@ export const Settings: React.FC = () => {
           type="button"
           role="tab" id="settings-tab-advanced" aria-controls="settings-tabpanel-advanced" aria-selected={activeTab === 'advanced'}
           onClick={() => pindahTabBerpenjaga('advanced')}
+          {...propsTab('advanced')}
           className={`min-h-[44px] lg:min-h-0 px-4 py-2.5 lg:px-3 lg:py-2 text-xs font-semibold rounded-lg lg:w-full transition-colors flex items-center gap-2 cursor-pointer text-left ${
             activeTab === 'advanced'
               ? 'text-text-primary bg-bg-surface-2 ring-1 ring-inset ring-accent/40'
@@ -746,6 +823,7 @@ export const Settings: React.FC = () => {
           type="button"
           role="tab" id="settings-tab-bahasa" aria-controls="settings-tabpanel-bahasa" aria-selected={activeTab === 'bahasa'}
           onClick={() => pindahTabBerpenjaga('bahasa')}
+          {...propsTab('bahasa')}
           className={`col-span-2 min-h-[44px] lg:min-h-0 px-4 py-2.5 lg:px-3 lg:py-2 text-xs font-semibold rounded-lg lg:w-full transition-colors flex items-center gap-2 cursor-pointer text-left ${
             activeTab === 'bahasa'
               ? 'text-text-primary bg-bg-surface-2 ring-1 ring-inset ring-accent/40'
@@ -759,8 +837,8 @@ export const Settings: React.FC = () => {
 
       <div className="flex-1 min-w-0">
       {/* 1. Pengaturan Domain & HTTPS Otomatis */}
-      {activeTab === 'domain' && (
-        <div role="tabpanel" id="settings-tabpanel-domain" aria-labelledby="settings-tab-domain">
+      <div role="tabpanel" id="settings-tabpanel-domain" aria-labelledby="settings-tab-domain" hidden={activeTab !== 'domain'}>
+        {activeTab === 'domain' && (<>
         <DomainTab
           domainConfig={domainConfig}
           inputDomain={inputDomain}
@@ -773,23 +851,23 @@ export const Settings: React.FC = () => {
           serverIP={serverIP}
           setInputDomain={setInputDomain}
           setInputMode={setInputMode}
-          onRefresh={() => { if (!deletingDomainRef.current) void loadDomainConfig(); }}
+          onRefresh={() => { if (mutasiDomainRef.current === null) void loadDomainConfig(); }}
           onSaveDomain={handleSaveDomain}
           onDeleteDomain={() => void handleDeleteDomain()}
         />
-        </div>
-      )}
+        </>)}
+      </div>
 
       {/* 2. Performa & Cache Respons (Fase 2 R3 — dipindah dari Diagnostics) */}
-      {activeTab === 'cache' && (
-        <div role="tabpanel" id="settings-tabpanel-cache" aria-labelledby="settings-tab-cache">
+      <div role="tabpanel" id="settings-tabpanel-cache" aria-labelledby="settings-tab-cache" hidden={activeTab !== 'cache'}>
+        {activeTab === 'cache' && (<>
           <CacheTab onKotorChange={setCacheKotor} />
-        </div>
-      )}
+        </>)}
+      </div>
 
       {/* 3. Pencadangan & Pemulihan Basis Data (SQL Backup & Disaster Recovery) */}
-      {activeTab === 'backup' && (
-        <div role="tabpanel" id="settings-tabpanel-backup" aria-labelledby="settings-tab-backup">
+      <div role="tabpanel" id="settings-tabpanel-backup" aria-labelledby="settings-tab-backup" hidden={activeTab !== 'backup'}>
+        {activeTab === 'backup' && (<>
         <BackupTab
           backupStatus={backupStatus}
           isBackupLoading={isBackupLoading}
@@ -810,12 +888,12 @@ export const Settings: React.FC = () => {
             setIsResetModalOpen(true);
           }}
         />
-        </div>
-      )}
+        </>)}
+      </div>
 
       {/* 3. Runtime Parameters Section (Pengaturan Lanjutan) */}
-      {activeTab === 'advanced' && (
-        <div role="tabpanel" id="settings-tabpanel-advanced" aria-labelledby="settings-tab-advanced">
+      <div role="tabpanel" id="settings-tabpanel-advanced" aria-labelledby="settings-tab-advanced" hidden={activeTab !== 'advanced'}>
+        {activeTab === 'advanced' && (<>
         <AdvancedSettingsTab
           settings={settings}
           editValues={editValues}
@@ -840,15 +918,15 @@ export const Settings: React.FC = () => {
           onDeleteSetting={(key) => void handleDeleteSetting(key)}
           onNavigateTab={pindahTabBerpenjaga}
         />
-        </div>
-      )}
+        </>)}
+      </div>
 
       {/* 4. Bahasa Antarmuka (PR-I1) */}
-      {activeTab === 'bahasa' && (
-        <div role="tabpanel" id="settings-tabpanel-bahasa" aria-labelledby="settings-tab-bahasa">
+      <div role="tabpanel" id="settings-tabpanel-bahasa" aria-labelledby="settings-tab-bahasa" hidden={activeTab !== 'bahasa'}>
+        {activeTab === 'bahasa' && (<>
           <BahasaTab />
-        </div>
-      )}
+        </>)}
+      </div>
 
       </div>
       </div>

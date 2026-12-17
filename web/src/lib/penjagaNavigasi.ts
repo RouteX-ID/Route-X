@@ -33,3 +33,43 @@ export function adaPerubahanBelumTersimpan(): boolean {
   }
   return false;
 }
+
+// UI03 (audit e175746): penjaga navigasi internal di atas tidak
+// melindungi draf saat KELUAR DOKUMEN — muat ulang/tutup tab
+// membuang draf senyap. Listener beforeunload tunggal dipasang
+// HANYA selama sekurang-kurangnya satu permukaan aktif melaporkan
+// kotor (penghitung rujukan di bawah, digerakkan hook
+// useDaftarkanPemeriksaKotor mengikuti nilai kotornya), dan
+// dilepas begitu permukaan terakhir bersih/tutup/unmount —
+// keadaan bersih tidak pernah memicu dialog keluar peramban dan
+// tidak menghalangi bfcache. Handler memeriksa ulang registri
+// saat peristiwa tiba, jadi laporan kotor yang sudah basi tidak
+// dapat menahan keluar. TIDAK ada draf/materi sensitif yang
+// disimpan ke penyimpanan persisten demi perlindungan ini.
+// Keterbatasan: peramban seluler dapat tidak menembakkan
+// beforeunload (mis. tab dibuang sistem/bfcache) — perlindungan
+// ini sebaik yang peramban sediakan, bukan jaminan mutlak.
+let jumlahPermukaanKotor = 0;
+
+const tanganiBeforeUnload = (peristiwa: BeforeUnloadEvent): void => {
+  if (!adaPerubahanBelumTersimpan()) return;
+  peristiwa.preventDefault();
+  // Chrome lama mensyaratkan returnValue terisi untuk dialog.
+  peristiwa.returnValue = '';
+};
+
+export function pasangPenjagaKeluarDokumen(): () => void {
+  jumlahPermukaanKotor += 1;
+  if (jumlahPermukaanKotor === 1) {
+    window.addEventListener('beforeunload', tanganiBeforeUnload);
+  }
+  let dilepas = false;
+  return () => {
+    if (dilepas) return;
+    dilepas = true;
+    jumlahPermukaanKotor -= 1;
+    if (jumlahPermukaanKotor === 0) {
+      window.removeEventListener('beforeunload', tanganiBeforeUnload);
+    }
+  };
+}
