@@ -1974,6 +1974,7 @@ export const kamusEn: Record<KunciBahasa, string> = {
   'cli.komentarKunciSkrip': '# Route-X API key for CLI authentication',
   'cli.koneksiGagal': 'Connection failed',
   'cli.konektivitasCli': 'CLI Connectivity',
+  'cli.konflikPindaiUlang': 'Rescan conflict: the host now uses {nilai}, but your draft is preserved. Apply will send the draft, not the host value.',
   'cli.konfigurasiBelumTerverifikasi': 'Configuration saved, but not yet verified: {pesan}. Check the tool state before relying on it.',
   'cli.konfigurasiCliDisimpan': 'CLI Configuration Saved.',
   'cli.konfigurasiTersimpanTerverifikasi': 'Configuration saved successfully and verified from the rescan.',

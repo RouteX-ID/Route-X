@@ -459,3 +459,60 @@ describe('CLIIntegrations — pengumum live hasil pencarian tool CLI (B-1004)', 
     expect(pengumum).toHaveAttribute('aria-live', 'polite');
   });
 });
+
+// CL01 (B-1930, audit Astra): Pindai Ulang pada formulir BERSIH wajib
+// mengadopsi konfigurasi host terbaru; draf yang bertabrakan dengan
+// perubahan host dipertahankan dan konfliknya terlihat.
+describe('CLIIntegrations — rekonsiliasi pindai ulang (CL01/B-1930)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  const dataTarget = (target: string) => ({
+    ...MOCK_CLI_DATA,
+    total_detected: 1,
+    tools: [{ ...MOCK_CLI_DATA.tools[0], active_mode: 'model_only' as const, active_target: target }],
+  });
+
+  it('formulir bersih model-a + pindai ulang model-b → tampilan dan payload Terapkan model-b', async () => {
+    vi.mocked(api.cli.detected).mockResolvedValueOnce(dataTarget('model-a'));
+    render(<CLIIntegrations />);
+    expect(await screen.findByText(/\(model-a\)/)).toBeInTheDocument();
+
+    vi.mocked(api.cli.detected).mockResolvedValueOnce(dataTarget('model-b'));
+    fireEvent.click(screen.getAllByRole('button', { name: /Pindai Ulang/i })[0]);
+
+    expect(await screen.findByText(/\(model-b\)/)).toBeInTheDocument();
+    expect(screen.queryByText(/\(model-a\)/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Terapkan ke CLI/i }));
+    await waitFor(() => {
+      expect(vi.mocked(api.cli.configure)).toHaveBeenCalledWith(
+        expect.objectContaining({ tool_id: 'claude', mode: 'model_only', target: 'model-b' }),
+      );
+    });
+  });
+
+  it('draf mode routing + pindai ulang model-b → draf dipertahankan, konflik terlihat, payload tetap draf', async () => {
+    vi.mocked(api.cli.detected).mockResolvedValueOnce(dataTarget('model-a'));
+    render(<CLIIntegrations />);
+    expect(await screen.findByText(/\(model-a\)/)).toBeInTheDocument();
+
+    // Draf operator: ganti mode ke routing (target aturan bawaan).
+    fireEvent.click(screen.getByRole('button', { name: /Buka konfigurasi target/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Perutean|Routing/i }));
+    expect(await screen.findByText(/\(smart-failover\)/)).toBeInTheDocument();
+
+    vi.mocked(api.cli.detected).mockResolvedValueOnce(dataTarget('model-b'));
+    fireEvent.click(screen.getAllByRole('button', { name: /Pindai Ulang/i })[0]);
+
+    // Konflik menyebut nilai host baru; draf tidak ditimpa diam-diam.
+    expect(await screen.findByText(/Konflik pindai ulang.*model-b/)).toBeInTheDocument();
+    expect(screen.getByText(/\(smart-failover\)/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Terapkan ke CLI/i }));
+    await waitFor(() => {
+      expect(vi.mocked(api.cli.configure)).toHaveBeenCalledWith(
+        expect.objectContaining({ tool_id: 'claude', mode: 'routing', target: 'smart-failover' }),
+      );
+    });
+  });
+});

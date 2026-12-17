@@ -144,27 +144,36 @@ func TestRantaiLengkapMenjagaStreamingSSE(t *testing.T) {
 		t.Error("HSTS hilang dari respons stream di mode produksi")
 	}
 
-	events := make(chan string, jumlahEvent+2)
-	bacaErr := make(chan error, 1)
+	// Event dan galat baca WAJIB satu kanal terurut: handler menutup stream
+	// tepat sesudah [DONE] tanpa handshake, jadi event penutup dan EOF bisa
+	// sama-sama siap sebelum terima berikutnya berjalan. Dua kanal terpisah
+	// membuat select memilih acak di antara keduanya dan tes gagal palsu
+	// "stream berakhir sebelum event ke-4: EOF" walau [DONE] sudah sampai.
+	type hasilBaca struct {
+		event string
+		err   error
+	}
+	hasil := make(chan hasilBaca, jumlahEvent+2)
 	go func() {
 		br := bufio.NewReader(resp.Body)
 		for {
 			event, err := readSSEEvent(br)
 			if err != nil {
-				bacaErr <- err
+				hasil <- hasilBaca{err: err}
 				return
 			}
-			events <- event
+			hasil <- hasilBaca{event: event}
 		}
 	}()
 
 	terima := func(t *testing.T, urutan int) string {
 		t.Helper()
 		select {
-		case event := <-events:
-			return event
-		case err := <-bacaErr:
-			t.Fatalf("stream berakhir sebelum event ke-%d: %v", urutan, err)
+		case h := <-hasil:
+			if h.err != nil {
+				t.Fatalf("stream berakhir sebelum event ke-%d: %v", urutan, h.err)
+			}
+			return h.event
 		case <-time.After(3 * time.Second):
 			t.Fatalf("event ke-%d tidak sampai dalam 3s: respons tidak dialirkan bertahap", urutan)
 		}
@@ -185,9 +194,12 @@ func TestRantaiLengkapMenjagaStreamingSSE(t *testing.T) {
 	}
 
 	select {
-	case err := <-bacaErr:
-		if !errors.Is(err, io.EOF) {
-			t.Fatalf("stream berakhir dengan error: %v", err)
+	case h := <-hasil:
+		if h.err == nil {
+			t.Fatalf("event tak terduga sesudah penutup: %q", h.event)
+		}
+		if !errors.Is(h.err, io.EOF) {
+			t.Fatalf("stream berakhir dengan error: %v", h.err)
 		}
 	case <-time.After(3 * time.Second):
 		t.Fatal("stream tidak ditutup setelah event penutup")
