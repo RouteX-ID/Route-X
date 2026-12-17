@@ -154,6 +154,17 @@ describe('Panel Samar B-1623 — pindai sumber halaman', () => {
     expect(prov).toContain('divide-y divide-border/60 mt-2');
   });
 
+  it('B-1856: tabel desktop Pengguna dibungkus panel samar standar', () => {
+    // B-1904 R7 Users tahap 1: tabel pindah ke TabelPengguna —
+    // pembungkus panel samar (keputusan Arpay 9 Des 2026, membalik
+    // penyimpangan sadar W3-24) dikunci di anak, bukan lagi halaman.
+    const tabel = baca('components/users/TabelPengguna.tsx');
+    expect(tabel).toContain(
+      '<div className="hidden sm:block bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">',
+    );
+    expect(tabel).not.toContain('<div className="hidden sm:block">');
+  });
+
   it('B-1625: panel grafik TrafficChart mengisi tinggi baris grid penuh (h-full)', () => {
     const grafik = baca('components/dashboard/TrafficChart.tsx');
     expect(grafik).toContain('lg:col-span-2 h-full bg-bg-surface-1/40');

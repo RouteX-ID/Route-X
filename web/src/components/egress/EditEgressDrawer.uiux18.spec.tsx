@@ -75,7 +75,7 @@ describe('EditEgressDrawer — validasi Nama Pool wajib (B-1019)', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('B-1025: input Proxy URL edit membawa autoComplete="off"', () => {
+  it('B-1025: input URL proksi edit membawa autoComplete="off"', () => {
     render(<EditEgressDrawer pool={POOL} isOpen onClose={vi.fn()} onSuccess={vi.fn()} />);
     const proxy = document.getElementById('edit-egress-proxy-url') as HTMLInputElement;
     expect(proxy.getAttribute('autocomplete')).toBe('off');

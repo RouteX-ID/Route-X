@@ -69,7 +69,7 @@ describe('CreateEgressDrawer — validasi field wajib (B-1019)', () => {
     expect(galatProxy?.textContent).toContain('wajib diisi');
   });
 
-  it('hanya nama terisi: galat tinggal di Proxy URL, API tetap tidak terpanggil', () => {
+  it('hanya nama terisi: galat tinggal di URL proksi, API tetap tidak terpanggil', () => {
     renderDrawer();
     const nama = document.getElementById('create-egress-name') as HTMLInputElement;
     fireEvent.change(nama, { target: { value: 'pool-baru' } });
@@ -97,7 +97,7 @@ describe('CreateEgressDrawer — validasi field wajib (B-1019)', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('B-1025: input Proxy URL membawa autoComplete="off"', () => {
+  it('B-1025: input URL proksi membawa autoComplete="off"', () => {
     renderDrawer();
     const proxy = document.getElementById('create-egress-proxy-url') as HTMLInputElement;
     expect(proxy.getAttribute('autocomplete')).toBe('off');

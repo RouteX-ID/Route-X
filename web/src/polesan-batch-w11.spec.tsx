@@ -23,7 +23,7 @@ import { kamusId } from './lib/bahasa/kamus-id';
 // putaran ini); juga terpotong @834/@1440 (420 vs 378px). String
 // final 'catatan:jadwal-pemeliharaan' — satu contoh format namespace
 // tetap terbaca; contoh kedua (info:kontak-darurat) dibuang.
-// W11-02: placeholder Ganti Proxy URL pada drawer Ubah Egress
+// W11-02: placeholder Ganti URL Proksi pada drawer Ubah Egress
 // (EditEgressDrawer) — 540 vs 296px @390; juga terpotong @834/@1440
 // (378 vs 295px). Veld ini hanya ada di drawer Ubah (drawer Buat
 // memakai veld URL awal dengan placeholder lain) — tidak ada kembar.
@@ -64,7 +64,7 @@ describe('W11-01: placeholder Kunci Parameter dipersingkat', () => {
   });
 });
 
-describe('W11-02: placeholder Ganti Proxy URL drawer Ubah Egress dipersingkat', () => {
+describe('W11-02: placeholder Ganti URL Proksi drawer Ubah Egress dipersingkat', () => {
   it('EditEgressDrawer memakai "Kosongkan bila tidak diubah"; string lama hilang di seluruh sumber', () => {
     const src = baca('components/egress/EditEgressDrawer.tsx');
     expect(src).toContain('egress.kosongkanBilaTidakDiubah'); expect(kamusId['egress.kosongkanBilaTidakDiubah']).toContain('Kosongkan bila tidak diubah');

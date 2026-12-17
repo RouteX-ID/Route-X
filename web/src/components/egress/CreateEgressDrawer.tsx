@@ -166,9 +166,9 @@ export const CreateEgressDrawer: React.FC<CreateEgressDrawerProps> = ({
           value={formData.kind}
           onChange={(val) => setFormData({ ...formData, kind: val })}
           options={[
-            { value: 'socks5', label: 'SOCKS5 Proxy', description: t('egress.socks5Deskripsi') },
-            { value: 'http', label: 'HTTP Proxy', description: t('egress.httpDeskripsi') },
-            { value: 'https', label: 'HTTPS Proxy', description: t('egress.httpsDeskripsi') },
+            { value: 'socks5', label: t('egress.labelProtokol', { protokol: 'SOCKS5' }), description: t('egress.socks5Deskripsi') },
+            { value: 'http', label: t('egress.labelProtokol', { protokol: 'HTTP' }), description: t('egress.httpDeskripsi') },
+            { value: 'https', label: t('egress.labelProtokol', { protokol: 'HTTPS' }), description: t('egress.httpsDeskripsi') },
           ]}
         />
         <div>

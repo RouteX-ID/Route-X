@@ -46,7 +46,7 @@ describe('B-1708-A4: input formulir Tambah Pengguna + Kelola Pengguna (Users.tsx
   });
 });
 
-describe('B-1708-A5: input formulir Tambah Pool Proxy Egress berlantai formulir', () => {
+describe('B-1708-A5: input formulir Tambah Pool Proksi Egress berlantai formulir', () => {
   const src = baca('components/egress/CreateEgressDrawer.tsx');
   it('tepat 4 input (nama, deskripsi, proxy URL, wilayah) memakai pola lantai', () => {
     expect(hitung(src, POLA_LANTAI)).toBe(4);

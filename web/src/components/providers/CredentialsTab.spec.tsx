@@ -761,7 +761,7 @@ describe('CredentialsTab — callback mutasi kredensial (FE-22, PR-F1)', () => {
 // p-3 di semua lebar sementara kartu kredensial langsung (B-1850)
 // memakai p-3 sm:p-5 — keduanya kartu panel yang sama, padding
 // diselaraskan.
-describe('CredentialsTab — padding kartu sesi OAuth selaras kartu kunci langsung', () => {
+describe('CredentialsTab — padding kartu sesi OAuth selaras kartu kunci langsung (B-1850)', () => {
   it('kartu sesi OAuth dan kartu kredensial langsung sama-sama p-3 sm:p-5', () => {
     render(
       <CredentialsTab
@@ -799,8 +799,8 @@ describe('CredentialsTab — padding kartu sesi OAuth selaras kartu kunci langsu
 // h-7 w-7 di desktop (sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7).
 // jsdom tidak menghitung gaya Tailwind, jadi bukti berupa kelas yang
 // dirender (preseden B-1704, B-819, B-1833).
-describe('CredentialsTab — tombol mata kunci 44px di ponsel (B-1862)', () => {
-  const renderFormTambah = () => {
+describe('CredentialsTab — lantai tombol keadaan kosong (B-1853) & tombol mata kunci 44px di ponsel (B-1862)', () => {
+  const renderKosong = () => {
     render(
       <CredentialsTab
         selectedProvider={PROVIDER}
@@ -816,8 +816,24 @@ describe('CredentialsTab — tombol mata kunci 44px di ponsel (B-1862)', () => {
         egressPools={[]}
       />,
     );
+  };
+
+  const renderFormTambah = () => {
+    renderKosong();
     fireEvent.click(screen.getByRole('button', { name: /Tambah Kunci API Pertama/ }));
   };
+
+  // B-1853: tombol keadaan kosong berlantai primer formulir — override
+  // sm:min-h-[38px] harus menang atas bawaan size="sm" Button
+  // (sm:min-h-[30px]) sesudah penggabungan kelas cn().
+  it('tombol "Tambah Kunci API Pertama" berlantai 44px ponsel / 38px desktop, bukan 30px', () => {
+    renderKosong();
+    const tombol = screen.getByRole('button', { name: /Tambah Kunci API Pertama/ });
+    const kelas = tombol.className.split(/\s+/);
+    expect(kelas).toContain('min-h-[44px]');
+    expect(kelas).toContain('sm:min-h-[38px]');
+    expect(kelas).not.toContain('sm:min-h-[30px]');
+  });
 
   it('tombol "Tampilkan kunci API" punya lantai 44px di ponsel, 28px di desktop', () => {
     renderFormTambah();

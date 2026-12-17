@@ -68,7 +68,7 @@ describe('EditEgressDrawer — region NULL tidak tertimpa "auto" (FE-33, PR-F6)'
     const perbarui = vi.mocked(api.egress.update);
     render(<EditEgressDrawer pool={POOL} isOpen onClose={vi.fn()} onSuccess={vi.fn()} />);
 
-    const region = screen.getByLabelText(/Wilayah \(Region\)/) as HTMLInputElement;
+    const region = screen.getByLabelText(/^Wilayah$/) as HTMLInputElement;
     expect(region.value).toBe('');
     expect(region).toHaveAttribute('placeholder', 'auto');
 
@@ -93,8 +93,8 @@ describe('EditEgressDrawer — region NULL tidak tertimpa "auto" (FE-33, PR-F6)'
     for (const label of [
       /Nama Pool/,
       /Deskripsi/,
-      /Ganti Proxy URL/,
-      /Wilayah \(Region\)/,
+      /Ganti URL Proksi/,
+      /^Wilayah$/,
     ]) {
       const input = screen.getByLabelText(label) as HTMLInputElement;
       expect(input.classList.contains('min-h-[44px]')).toBe(true);

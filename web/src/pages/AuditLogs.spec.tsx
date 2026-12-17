@@ -239,3 +239,29 @@ describe('AuditLogs — tombol detail kartu ponsel 44px (B-1863)', () => {
     expect(kelasDesktop).not.toContain('-my-3');
   });
 });
+
+// B-1859: empat tombol pemilih jendela waktu adalah kontrol filter
+// utama — lantai sentuh ponsel 44px, desktop tetap padat 28px
+// (min-h-[44px] sm:min-h-[28px]). Kelas ini sudah ada di main Hartina
+// 5404e398 saat sapuan grup E diverifikasi; penjaga ini menguncinya
+// agar tidak regresi ke min-h-[28px] polos. jsdom tidak menghitung
+// gaya Tailwind, jadi bukti berupa kelas yang dirender (preseden
+// B-1863 di atas).
+describe('AuditLogs — tombol jendela waktu 44px ponsel / 28px desktop (B-1859)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockAuditLogs.mockResolvedValue({ items: [ENTRI], next_cursor: undefined });
+  });
+
+  it('keempat tombol jendela memakai min-h-[44px] sm:min-h-[28px]', async () => {
+    renderHalaman();
+    expect((await screen.findAllByText('provider.create')).length).toBeGreaterThan(0);
+    for (const label of ['24 Jam', '7 Hari', '30 Hari', 'Semua Waktu']) {
+      const tombol = screen.getByRole('button', { name: label });
+      const kelas = tombol.className.split(/\s+/);
+      expect(kelas).toContain('min-h-[44px]');
+      expect(kelas).toContain('sm:min-h-[28px]');
+      expect(kelas).not.toContain('min-h-[28px]');
+    }
+  });
+});

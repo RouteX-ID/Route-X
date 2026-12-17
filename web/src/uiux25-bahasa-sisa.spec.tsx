@@ -1,6 +1,8 @@
 import { kamusId } from './lib/bahasa/kamus-id';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { kamusEn } from './lib/bahasa/kamus-en';
+import { aturBahasaAktif } from './lib/bahasa/inti';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { CreateEgressDrawer } from './components/egress/CreateEgressDrawer';
 import { EditEgressDrawer } from './components/egress/EditEgressDrawer';
 import { CredentialsTab } from './components/providers/CredentialsTab';
@@ -34,7 +36,7 @@ import { bacaSumber as baca } from './test/mock-bersama';
 // PricingDrawer DIHAPUS, bukan diganti label terjemahan. Tidak ada
 // pemetaan kind→label kanonis yang bisa dipakai ulang di web/src:
 // label 'OpenAI' / 'Kompatibel OpenAI' / 'Mesin Kustom' hanya hidup
-// sebagai opsi inline di FieldRegistrasiProvider.tsx (Select jenis), dan
+// sebagai opsi inline di FieldRegistrasiProvider.tsx:211-215, dan
 // mengekstrak pemetaan bersama akan menyentuh berkas di luar cakupan
 // MR ini; menduplikasi pemetaan itu secara lokal di PricingDrawer
 // justru menciptakan dua sumber kebenaran yang bisa menyimpang diam-diam.
@@ -78,6 +80,13 @@ vi.mock('./api/client', async () => {
   };
 });
 
+afterEach(() => {
+  // Uji label protokol bahasa Inggris (B-1762) tidak boleh bocor ke
+  // uji lain: bahasa aktif singleton dikembalikan ke Indonesia.
+  act(() => aturBahasaAktif('id'));
+  localStorage.removeItem('routex_bahasa');
+});
+
 beforeEach(() => {
   vi.clearAllMocks();
   mockHistory.mockResolvedValue({ items: [] });
@@ -94,9 +103,17 @@ describe('B-1215: deskripsi opsi protokol egress berbahasa Indonesia', () => {
     expect(src).not.toContain('http proxy forwarder');
     expect(src).toContain('egress.socks5Deskripsi'); expect(kamusId['egress.socks5Deskripsi']).toContain('Protokol soket mentah tcp/udp dengan transpor siluman');
     expect(src).toContain('egress.httpDeskripsi'); expect(kamusId['egress.httpDeskripsi']).toContain('Penerus proksi http standar');
-    // Label opsi adalah nama protokol — dipertahankan.
-    expect(src).toContain("'SOCKS5 Proxy'");
-    expect(src).toContain("'HTTP Proxy'");
+    // Label opsi (B-1762): nama protokol dipertahankan, kata
+    // "Proxy"/"Proksi" mengikuti bahasa aktif lewat kunci kamus —
+    // bukan literal; hasil render id/en dikunci uji render di bawah.
+    expect(src).toContain("t('egress.labelProtokol', { protokol: 'SOCKS5' })");
+    expect(src).toContain("t('egress.labelProtokol', { protokol: 'HTTP' })");
+    expect(src).toContain("t('egress.labelProtokol', { protokol: 'HTTPS' })");
+    expect(src).not.toContain("'SOCKS5 Proksi'");
+    expect(src).not.toContain("'HTTP Proksi'");
+    expect(src).not.toContain("'HTTPS Proksi'");
+    expect(kamusId['egress.labelProtokol']).toBe('{protokol} Proksi');
+    expect(kamusEn['egress.labelProtokol']).toBe('{protokol} Proxy');
   });
 
   it('EditEgressDrawer: tidak ada lagi deskripsi Inggris; deskripsi baru tampil', () => {
@@ -106,15 +123,25 @@ describe('B-1215: deskripsi opsi protokol egress berbahasa Indonesia', () => {
     expect(src).not.toContain('http proxy forwarder');
     expect(src).toContain('egress.socks5Deskripsi'); expect(kamusId['egress.socks5Deskripsi']).toContain('Protokol soket mentah tcp/udp dengan transpor siluman');
     expect(src).toContain('egress.httpDeskripsi'); expect(kamusId['egress.httpDeskripsi']).toContain('Penerus proksi http standar');
-    expect(src).toContain("'SOCKS5 Proxy'");
-    expect(src).toContain("'HTTP Proxy'");
+    // Label opsi mengikuti bahasa aktif (B-1762) — sama seperti
+    // drawer buat; hasil render id/en dikunci uji render di bawah.
+    expect(src).toContain("t('egress.labelProtokol', { protokol: 'SOCKS5' })");
+    expect(src).toContain("t('egress.labelProtokol', { protokol: 'HTTP' })");
+    expect(src).toContain("t('egress.labelProtokol', { protokol: 'HTTPS' })");
+    expect(src).not.toContain("'SOCKS5 Proksi'");
+    expect(src).not.toContain("'HTTP Proksi'");
+    expect(src).not.toContain("'HTTPS Proksi'");
   });
 
   it('CreateEgressDrawer merender deskripsi baru saat pemilih protokol dibuka', () => {
     render(<CreateEgressDrawer isOpen onClose={vi.fn()} onSuccess={vi.fn()} />);
-    // Nama aksesibel pemicu Select adalah labelnya ("Protokol Proxy"),
+    // Nama aksesibel pemicu Select adalah labelnya ("Protokol Proksi"),
     // bukan nilai terpilih — label terasosiasi via htmlFor.
-    fireEvent.click(screen.getByRole('button', { name: 'Protokol Proxy' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Protokol Proksi' }));
+    // Ketiga label opsi berbahasa Indonesia (B-1762).
+    expect(screen.getByRole('option', { name: /SOCKS5 Proksi/ })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /HTTP Proksi/ })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /HTTPS Proksi/ })).toBeInTheDocument();
     expect(
       screen.getByText('Protokol soket mentah tcp/udp dengan transpor siluman'),
     ).toBeInTheDocument();
@@ -136,11 +163,45 @@ describe('B-1215: deskripsi opsi protokol egress berbahasa Indonesia', () => {
       created_at: '2026-01-01T00:00:00Z',
     } as unknown as EgressPool;
     render(<EditEgressDrawer pool={pool} isOpen onClose={vi.fn()} onSuccess={vi.fn()} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Protokol Proxy' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Protokol Proksi' }));
+    // Ketiga label opsi berbahasa Indonesia (B-1762).
+    expect(screen.getByRole('option', { name: /SOCKS5 Proksi/ })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /HTTP Proksi/ })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /HTTPS Proksi/ })).toBeInTheDocument();
     expect(
       screen.getByText('Protokol soket mentah tcp/udp dengan transpor siluman'),
     ).toBeInTheDocument();
     expect(screen.getByText('Penerus proksi http standar')).toBeInTheDocument();
+  });
+
+  it('CreateEgressDrawer bahasa Inggris: ketiga label opsi "Proxy", bukan "Proksi" (B-1762)', () => {
+    act(() => aturBahasaAktif('en'));
+    render(<CreateEgressDrawer isOpen onClose={vi.fn()} onSuccess={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Proxy Protocol' }));
+    expect(screen.getByRole('option', { name: /SOCKS5 Proxy/ })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /HTTP Proxy/ })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /HTTPS Proxy/ })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /Proksi/ })).not.toBeInTheDocument();
+  });
+
+  it('EditEgressDrawer bahasa Inggris: ketiga label opsi "Proxy", bukan "Proksi" (B-1762)', () => {
+    const pool = {
+      id: 'pool-1',
+      name: 'Pool Uji',
+      description: '',
+      kind: 'socks5',
+      enabled: true,
+      weight: 100,
+      region: 'auto',
+      created_at: '2026-01-01T00:00:00Z',
+    } as unknown as EgressPool;
+    act(() => aturBahasaAktif('en'));
+    render(<EditEgressDrawer pool={pool} isOpen onClose={vi.fn()} onSuccess={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Proxy Protocol' }));
+    expect(screen.getByRole('option', { name: /SOCKS5 Proxy/ })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /HTTP Proxy/ })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /HTTPS Proxy/ })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /Proksi/ })).not.toBeInTheDocument();
   });
 });
 

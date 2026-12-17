@@ -10,6 +10,9 @@ import { describe, expect, it } from 'vitest';
 // EditRuleDrawer solid, metadata build diagnostics kosong, tombol
 // preset masa berlaku di bawah lantai sentuh formulir, dan tombol
 // header "Tambah Kunci" yang tingginya tidak deterministik.
+// Sapuan lanjutan B-1850 + B-1853 (padding kartu kredensial —
+// penjaga rendernya di CredentialsTab.spec.tsx — dan lantai primer
+// formulir 38px desktop tombol kredensial).
 // Sensus teks sumber: kelas/penanda persis yang menjadi perbaikan
 // dikunci supaya tidak mundur diam-diam.
 //
@@ -70,6 +73,15 @@ describe('sapuan B-1740 — tombol header "Tambah Kunci" deterministik', () => {
     expect(sumber).toContain(
       'px-2.5 py-1.5 min-h-[44px] sm:min-h-[38px] whitespace-nowrap shrink-0 rounded-lg bg-accent',
     );
+  });
+});
+
+describe('sapuan B-1853 — tombol keadaan kosong "Tambah Kunci API Pertama" berlantai primer', () => {
+  // Tombol keadaan kosong juga berlantai primer formulir 44px ponsel /
+  // 38px desktop (bukan bawaan size="sm" Button 30px desktop).
+  it('CredentialsTab keadaan kosong: min-h 44px ponsel / 38px desktop', () => {
+    const sumber = bacaWeb('components/providers/CredentialsTab.tsx');
+    expect(sumber).toContain('className="min-h-[44px] sm:min-h-[38px]"');
   });
 });
 
