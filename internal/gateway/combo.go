@@ -328,13 +328,7 @@ func (h *Handlers) cobaTierFallbackSekali(ctx context.Context, tier ComboTier, p
 	h.logger.InfoContext(ctx, "menjalankan fallback combo routing tier", "tier", tier.Tier, "tier_model", tModel.ModelID)
 	out := Execute(h.guard.DenganMemoBatas(ctxTier), h.exec, tPlan,
 		func(c context.Context, cand *upstream.RouteCandidate) (*providers.ChatResponse, error) {
-			if perr := h.guard.PeriksaBatasProvider(c, cand.ProviderID, cand.ProviderName); perr != nil {
-				return nil, perr
-			}
-			if perr := h.guard.PeriksaKolomProvider(c, cand); perr != nil {
-				return nil, perr
-			}
-			p, err := h.adapter(c, cand)
+			p, err := h.siapkanAdapterKandidat(c, cand)
 			if err != nil {
 				return nil, err
 			}
@@ -458,13 +452,7 @@ func (h *Handlers) cobaTierFallbackEmbeddings(ctx context.Context, tier ComboTie
 	h.logger.InfoContext(ctx, "menjalankan fallback combo embeddings tier", "tier", tier.Tier, "tier_model", tModel.ModelID)
 	out := Execute(h.guard.DenganMemoBatas(ctx), h.exec, tPlan,
 		func(ctx context.Context, c *upstream.RouteCandidate) (*providers.EmbeddingsResponse, error) {
-			if perr := h.guard.PeriksaBatasProvider(ctx, c.ProviderID, c.ProviderName); perr != nil {
-				return nil, perr
-			}
-			if perr := h.guard.PeriksaKolomProvider(ctx, c); perr != nil {
-				return nil, perr
-			}
-			prov, err := h.adapter(ctx, c)
+			prov, err := h.siapkanAdapterKandidat(ctx, c)
 			if err != nil {
 				return nil, err
 			}
@@ -506,13 +494,7 @@ func (h *Handlers) cobaTierFallbackMengalir(ctx context.Context, tier ComboTier,
 	h.logger.InfoContext(ctx, "menjalankan fallback streaming combo routing tier", "tier", tier.Tier, "tier_model", tModel.ModelID)
 	out := ExecuteStream(h.guard.DenganMemoBatas(ctxTier), h.exec, tPlan,
 		func(c context.Context, cand *upstream.RouteCandidate) (providers.Stream, error) {
-			if perr := h.guard.PeriksaBatasProvider(c, cand.ProviderID, cand.ProviderName); perr != nil {
-				return nil, perr
-			}
-			if perr := h.guard.PeriksaKolomProvider(c, cand); perr != nil {
-				return nil, perr
-			}
-			p, err := h.adapter(c, cand)
+			p, err := h.siapkanAdapterKandidat(c, cand)
 			if err != nil {
 				return nil, err
 			}

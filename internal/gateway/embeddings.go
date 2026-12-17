@@ -143,13 +143,7 @@ func (h *Handlers) Embeddings(w http.ResponseWriter, r *http.Request) {
 	jaga.lolos()
 	out := Execute(h.guard.DenganMemoBatas(r.Context()), h.exec, plan,
 		func(ctx context.Context, c *upstream.RouteCandidate) (*providers.EmbeddingsResponse, error) {
-			if perr := h.guard.PeriksaBatasProvider(ctx, c.ProviderID, c.ProviderName); perr != nil {
-				return nil, perr
-			}
-			if perr := h.guard.PeriksaKolomProvider(ctx, c); perr != nil {
-				return nil, perr
-			}
-			prov, err := h.adapter(ctx, c)
+			prov, err := h.siapkanAdapterKandidat(ctx, c)
 			if err != nil {
 				return nil, err
 			}
