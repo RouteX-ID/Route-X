@@ -89,13 +89,7 @@ func (h *Handlers) chatSekali(w http.ResponseWriter, r *http.Request, pr *persia
 
 	out := Execute(h.guard.DenganMemoBatas(r.Context()), h.exec, pr.plan,
 		func(ctx context.Context, c *upstream.RouteCandidate) (*providers.ChatResponse, error) {
-			if perr := h.guard.PeriksaBatasProvider(ctx, c.ProviderID, c.ProviderName); perr != nil {
-				return nil, perr
-			}
-			if perr := h.guard.PeriksaKolomProvider(ctx, c); perr != nil {
-				return nil, perr
-			}
-			p, err := h.adapter(ctx, c)
+			p, err := h.siapkanAdapterKandidat(ctx, c)
 			if err != nil {
 				return nil, err
 			}
@@ -212,6 +206,26 @@ func (h *Handlers) chatSekali(w http.ResponseWriter, r *http.Request, pr *persia
 	h.logger.ErrorContext(r.Context(), "adapter mengembalikan respons tanpa body mentah",
 		"provider", namaProvider(out.Candidate), "model", pr.model.ModelID)
 	httpx.InternalError(w, r)
+}
+
+// siapkanAdapterKandidat adalah tahap persiapan satu kandidat sebelum
+// upstream dihubungi, dengan urutan tetap untuk semua permukaan
+// protokol (AR01/B-1949): batas laju kebijakan provider, kolom batas
+// provider, lalu pembuatan adapter. Urutan ini menentukan kuota mana
+// yang terbakar saat kandidat ditolak di tengah jalan, jadi ia hidup
+// di satu tempat — bukan disalin di Chat, Messages, Responses,
+// streaming, tier combo, dan embeddings. Yang tetap terpisah di tiap
+// permukaan: pemanggilan ChatCompletion/ChatCompletionStream/
+// Embeddings, pembentukan respons, serta context dan model khusus
+// tier; fungsi ini hanya menyerahkan adapter yang siap dipakai.
+func (h *Handlers) siapkanAdapterKandidat(ctx context.Context, c *upstream.RouteCandidate) (providers.Provider, error) {
+	if perr := h.guard.PeriksaBatasProvider(ctx, c.ProviderID, c.ProviderName); perr != nil {
+		return nil, perr
+	}
+	if perr := h.guard.PeriksaKolomProvider(ctx, c); perr != nil {
+		return nil, perr
+	}
+	return h.adapter(ctx, c)
 }
 
 // adapter membuat provider untuk satu kandidat, dengan kegagalannya sudah terklasifikasi.

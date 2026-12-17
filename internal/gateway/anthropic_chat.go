@@ -67,13 +67,7 @@ func (h *Handlers) anthropicChatSekali(w http.ResponseWriter, r *http.Request, p
 
 	out := Execute(h.guard.DenganMemoBatas(r.Context()), h.exec, pr.plan,
 		func(ctx context.Context, c *upstream.RouteCandidate) (*providers.ChatResponse, error) {
-			if perr := h.guard.PeriksaBatasProvider(ctx, c.ProviderID, c.ProviderName); perr != nil {
-				return nil, perr
-			}
-			if perr := h.guard.PeriksaKolomProvider(ctx, c); perr != nil {
-				return nil, perr
-			}
-			p, err := h.adapter(ctx, c)
+			p, err := h.siapkanAdapterKandidat(ctx, c)
 			if err != nil {
 				return nil, err
 			}
