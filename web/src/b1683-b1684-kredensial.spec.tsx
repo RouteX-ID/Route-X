@@ -18,7 +18,8 @@ const baca = (rel: string) => readFileSync(resolve(__dirname, rel), 'utf8');
 const kredensial =
   baca('components/providers/CredentialsTab.tsx') +
   baca('components/providers/FormTambahKredensial.tsx') +
-  baca('components/providers/KartuSesiOAuth.tsx');
+  baca('components/providers/KartuSesiOAuth.tsx') +
+  baca('components/providers/PoolKredensialStandar.tsx');
 
 const hitung = (teks: string, jarum: string) => teks.split(jarum).length - 1;
 

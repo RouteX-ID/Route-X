@@ -75,7 +75,10 @@ describe('B-1077: kata "Custom" menjadi "Kustom" di tiga permukaan provider manu
   });
 
   it('CreateProviderModal: ubin "Custom Manual" + aria-label menjadi "Pilih Penyedia Kustom Manual"', () => {
-    const src = baca('components/providers/CreateProviderModal.tsx');
+    // B-1904 R7 tahap 2: pemilih preset + banner pindah ke
+    // PemilihPresetProvider.tsx — penjaga membaca induk + anak,
+    // assertion sama (negatif tetap menjangkau keduanya).
+    const src = baca('components/providers/CreateProviderModal.tsx') + baca('components/providers/PemilihPresetProvider.tsx');
     expect(src).not.toContain('Custom Manual');
     expect(src).not.toContain('Pilih Custom Manual Provider');
     expect(src).toContain("aria-label={t('penyedia.pilihKustomManualAria')}");

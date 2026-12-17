@@ -200,7 +200,7 @@ describe('sensus kanonisasi label lain (B-953, B-954, B-961, B-962)', () => {
     // Label metrik dipersingkat "Latensi" (instruksi Arpay 22 Nov
     // 2026) — nama tooltip kini 'Latensi (ms)', nilai tetap p95.
     expect(grafik).toContain("t('dasbor.latensiMs')");
-    const kred = bacaSrc('components/providers/CredentialsTab.tsx') + bacaSrc('components/providers/FormTambahKredensial.tsx') + bacaSrc('components/providers/KartuSesiOAuth.tsx');
+    const kred = bacaSrc('components/providers/CredentialsTab.tsx') + bacaSrc('components/providers/FormTambahKredensial.tsx') + bacaSrc('components/providers/KartuSesiOAuth.tsx') + bacaSrc('components/providers/PoolKredensialStandar.tsx');
     expect(kred).not.toContain("'Antigravity Session Token'");
     expect(kred).not.toContain("'Auth Login Credential'");
     expect(kred).not.toContain("'Primary API Key'");

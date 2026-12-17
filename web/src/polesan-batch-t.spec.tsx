@@ -161,6 +161,7 @@ describe('T-03: emoji/glif bukan lagi ikonografi di permukaan batch ini', () => 
     ['components/providers/CredentialsTab.tsx', 'Strategi Kredensial'],
     ['components/providers/FormTambahKredensial.tsx', 'Form Tambah Kredensial'],
     ['components/providers/KartuSesiOAuth.tsx', 'Kartu Sesi OAuth'],
+    ['components/providers/PoolKredensialStandar.tsx', 'Pool Kredensial Standar'],
   ];
   const polaEmoji =
     /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}]/u;

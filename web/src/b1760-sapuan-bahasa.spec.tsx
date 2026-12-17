@@ -101,7 +101,10 @@ describe('Sapuan bahasa (sumber)', () => {
   });
 
   it('Ronde 3 PR #57: lantai tombol modal Penyedia (temuan UI #2 Neon DELTA)', () => {
-    const s = baca('components/providers/CreateProviderModal.tsx');
+    // B-1904 R7 tahap 2: pemilih preset + banner pindah ke
+    // PemilihPresetProvider.tsx — penjaga membaca induk + anak,
+    // assertion sama (negatif tetap menjangkau keduanya).
+    const s = baca('components/providers/CreateProviderModal.tsx') + baca('components/providers/PemilihPresetProvider.tsx');
     // Tombol disclosure Pengaturan Lanjutan 44/38px — perubahan yang
     // sama sudah ada di PR #56 (B-1767-lantai); diterapkan identik di
     // sini agar PR #57 konvergen sendiri, rebase sesudah #56 merge

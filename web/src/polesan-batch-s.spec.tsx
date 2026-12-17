@@ -316,7 +316,10 @@ describe('S-05 — title teks penuh pada nama terpotong', () => {
     expect(bacaSumber('components/providers/ModelsTab.tsx')).toContain(
       'title={model.upstream_model_name}',
     );
-    const modal = bacaSumber('components/providers/CreateProviderModal.tsx');
+    // B-1904 R7 tahap 2: pemilih preset + banner pindah ke
+    // PemilihPresetProvider.tsx — penjaga membaca induk + anak,
+    // assertion sama (negatif tetap menjangkau keduanya).
+    const modal = bacaSumber('components/providers/CreateProviderModal.tsx') + bacaSumber('components/providers/PemilihPresetProvider.tsx');
     expect(modal).toContain("title={t('penyedia.penyediaSudahTerdaftar'");
     expect(modal).toContain("title={t('penyedia.penyediaSudahAda'");
   });
