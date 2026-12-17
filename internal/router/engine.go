@@ -53,6 +53,11 @@ type Engine struct {
 	// menunggu jedaGagalMuat alih-alih mengulang query pada SETIAP
 	// Route (pola V-LN-11, B-1295).
 	gagalMuat time.Time
+	// generasi naik setiap Invalidate (RT02): pemuatan yang membaca
+	// potret sebelum invalidasi tidak boleh menerbitkan hasilnya
+	// sesudahnya — tanpa penanda ini hasil lama mengisi kembali cache
+	// dan memasang TTL baru, mengalahkan invalidasi operator.
+	generasi uint64
 	// muat menyatukan pemuatan ulang yang bersamaan menjadi satu query, sehingga cache
 	// yang kedaluwarsa di bawah beban tidak menghasilkan satu query per permintaan.
 	muat sync.Mutex
@@ -210,36 +215,65 @@ func (e *Engine) aturan(ctx context.Context) ([]*Rule, error) {
 		return cache, nil
 	}
 
-	qctx, batal := context.WithTimeout(context.WithoutCancel(ctx), tenggatMuatAturan)
-	defer batal()
-	rows, err := e.source.ActiveRules(qctx)
-	if err != nil {
-		e.mu.Lock()
-		e.gagalMuat = e.sekarang()
-		e.mu.Unlock()
-		return cache, err
-	}
+	// RT02: catat generasi sebelum membaca sumber; hasil (sukses
+	// maupun gagal) hanya diterbitkan bila generasi tidak berubah
+	// selama pemuatan. Bila Invalidate menyela, potret yang terbaca
+	// bisa mendahului mutasi admin — buang dan muat ulang, terbatas
+	// maksPercobaanMuat kali supaya invalidasi beruntun tidak
+	// mengunci pemuatan selamanya. Sesudah batas, hasil terakhir
+	// dikembalikan TANPA diterbitkan ke cache: permintaan berikutnya
+	// memuat ulang dan melihat keadaan terbaru.
+	const maksPercobaanMuat = 3
+	for percobaan := 0; ; percobaan++ {
+		e.mu.RLock()
+		gen := e.generasi
+		e.mu.RUnlock()
 
-	baru := make([]*Rule, 0, len(rows))
-	for _, row := range rows {
-		r, err := RuleFromRow(row)
+		qctx, batal := context.WithTimeout(context.WithoutCancel(ctx), tenggatMuatAturan)
+		rows, err := e.source.ActiveRules(qctx)
+		batal()
 		if err != nil {
-			// Satu baris aturan yang cacat tidak boleh mematikan routing seluruhnya.
-			// Dicatat sebagai ERROR, bukan diam: baris seperti ini hanya bisa muncul kalau
-			// check constraint dan kode ini tidak lagi sepakat, dan itu perlu diperbaiki
-			// manusia — tetapi memperbaikinya tidak boleh menuntut gateway berhenti dulu.
-			e.logger.ErrorContext(ctx, "aturan routing dilewati karena tidak bisa dibaca",
-				"aturan", row.Name, "error", err)
+			e.mu.Lock()
+			if e.generasi == gen {
+				e.gagalMuat = e.sekarang()
+				e.mu.Unlock()
+				return cache, err
+			}
+			e.mu.Unlock()
+			if percobaan+1 >= maksPercobaanMuat {
+				return cache, err
+			}
 			continue
 		}
-		baru = append(baru, r)
-	}
 
-	e.mu.Lock()
-	e.cache, e.segarDi = baru, e.sekarang().Add(e.ttl)
-	e.gagalMuat = time.Time{}
-	e.mu.Unlock()
-	return baru, nil
+		baru := make([]*Rule, 0, len(rows))
+		for _, row := range rows {
+			r, err := RuleFromRow(row)
+			if err != nil {
+				// Satu baris aturan yang cacat tidak boleh mematikan routing seluruhnya.
+				// Dicatat sebagai ERROR, bukan diam: baris seperti ini hanya bisa muncul kalau
+				// check constraint dan kode ini tidak lagi sepakat, dan itu perlu diperbaiki
+				// manusia — tetapi memperbaikinya tidak boleh menuntut gateway berhenti dulu.
+				e.logger.ErrorContext(ctx, "aturan routing dilewati karena tidak bisa dibaca",
+					"aturan", row.Name, "error", err)
+				continue
+			}
+			baru = append(baru, r)
+		}
+
+		e.mu.Lock()
+		if e.generasi != gen {
+			e.mu.Unlock()
+			if percobaan+1 >= maksPercobaanMuat {
+				return baru, nil
+			}
+			continue
+		}
+		e.cache, e.segarDi = baru, e.sekarang().Add(e.ttl)
+		e.gagalMuat = time.Time{}
+		e.mu.Unlock()
+		return baru, nil
+	}
 }
 
 // Invalidate memaksa aturan dimuat ulang pada pemanggilan berikutnya.
@@ -256,6 +290,10 @@ func (e *Engine) Invalidate() {
 	e.mu.Lock()
 	e.segarDi = time.Time{}
 	e.gagalMuat = time.Time{}
+	// RT02: pemuatan yang sedang berjalan membaca potret sebelum
+	// invalidasi ini; menaikkan generasi melarangnya menerbitkan
+	// hasil lama ke cache sesudah invalidasi.
+	e.generasi++
 	e.mu.Unlock()
 }
 
@@ -277,4 +315,44 @@ func (e *Engine) FindRuleTargetModelID(ctx context.Context, requested string) st
 		}
 	}
 	return ""
+}
+
+// AliasAturan adalah satu nama publik aturan routing (nama aturan atau
+// virtual_alias) beserta model targetnya — nama yang sama persis dengan
+// yang diterima FindRuleTargetModelID pada jalur chat.
+type AliasAturan struct {
+	Nama          string
+	TargetModelID string
+}
+
+// DaftarAliasAturan mendaftar seluruh nama aturan aktif yang bisa
+// dipanggil klien sebagai model (RT03 audit e175746): aturan aktif
+// dengan MatchModelID terisi, memakai nama aturan dan aliasnya.
+// Urutan mengikuti urutan aturan aktif dan nama pertama yang menang —
+// cermin persis resolusi FindRuleTargetModelID, supaya katalog tidak
+// menjanjikan target berbeda dari yang akan dilayani chat. Aturan
+// nonaktif tidak pernah ada di sini karena sumbernya ActiveRules.
+func (e *Engine) DaftarAliasAturan(ctx context.Context) []AliasAturan {
+	if e == nil {
+		return nil
+	}
+	rules, err := e.aturan(ctx)
+	if err != nil || len(rules) == 0 {
+		return nil
+	}
+	terlihat := map[string]bool{}
+	var keluar []AliasAturan
+	for _, r := range rules {
+		if r.MatchModelID == "" {
+			continue
+		}
+		for _, nama := range []string{r.Name, r.Alias()} {
+			if nama == "" || terlihat[nama] {
+				continue
+			}
+			terlihat[nama] = true
+			keluar = append(keluar, AliasAturan{Nama: nama, TargetModelID: r.MatchModelID})
+		}
+	}
+	return keluar
 }

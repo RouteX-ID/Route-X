@@ -480,6 +480,16 @@ func (h *Handlers) tolakTanpaKandidat(
 	case butuhTools(rreq) && tidakAdaYangMendukung(sebelumDisaring, func(c *upstream.RouteCandidate) bool { return c.SupportsTools }):
 		httpx.WriteError(w, r, http.StatusBadRequest, httpx.ErrTypeInvalidRequest, "tools_not_supported",
 			"tidak ada provider untuk model "+nama+" yang mendukung pemanggilan tool")
+	case butuhKemampuan(rreq, upstream.CapVision) && tidakAdaYangMendukung(sebelumDisaring, func(c *upstream.RouteCandidate) bool {
+		return c.SupportsVision == nil || *c.SupportsVision
+	}):
+		httpx.WriteError(w, r, http.StatusBadRequest, httpx.ErrTypeInvalidRequest, "vision_not_supported",
+			"tidak ada pemetaan provider untuk model "+nama+" yang mendukung gambar")
+	case butuhKemampuan(rreq, upstream.CapReasoning) && tidakAdaYangMendukung(sebelumDisaring, func(c *upstream.RouteCandidate) bool {
+		return c.SupportsReasoning == nil || *c.SupportsReasoning
+	}):
+		httpx.WriteError(w, r, http.StatusBadRequest, httpx.ErrTypeInvalidRequest, "reasoning_not_supported",
+			"tidak ada pemetaan provider untuk model "+nama+" yang mendukung penalaran")
 	case semuaKandidatKekecilanUntukPermintaan(sebelumDisaring, rreq.Tokens):
 		// Jendela konteks hanya boleh diklaim bila BUKTINYA ada: setiap
 		// kandidat menyatakan jendela yang lebih kecil daripada kebutuhan
@@ -539,6 +549,16 @@ func tidakAdaYangMendukung(cands []*upstream.RouteCandidate, syarat func(*upstre
 		}
 	}
 	return true
+}
+
+// butuhKemampuan melaporkan apakah permintaan menuntut kemampuan cap.
+func butuhKemampuan(rreq router.Request, cap string) bool {
+	for _, c := range rreq.Capabilities {
+		if c == cap {
+			return true
+		}
+	}
+	return false
 }
 
 // butuhTools melaporkan apakah permintaan ini menuntut dukungan tool.

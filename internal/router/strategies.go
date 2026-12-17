@@ -151,6 +151,8 @@ func (s *Selector) saringKandidat(req Request, rule *Rule, cands []*upstream.Rou
 	}
 
 	butuhTools := slices.Contains(req.Capabilities, upstream.CapTools)
+	butuhVision := slices.Contains(req.Capabilities, upstream.CapVision)
+	butuhReasoning := slices.Contains(req.Capabilities, upstream.CapReasoning)
 
 	out := make([]*upstream.RouteCandidate, 0, len(cands))
 	for _, c := range cands {
@@ -158,6 +160,8 @@ func (s *Selector) saringKandidat(req Request, rule *Rule, cands []*upstream.Rou
 		case izin != nil && !izin[c.ProviderID]:
 		case req.Streaming && !c.SupportsStreaming:
 		case butuhTools && !c.SupportsTools:
+		case butuhVision && c.SupportsVision != nil && !*c.SupportsVision:
+		case butuhReasoning && c.SupportsReasoning != nil && !*c.SupportsReasoning:
 		case !muatKonteks(c, req.Tokens):
 		default:
 			out = append(out, c)

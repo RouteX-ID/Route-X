@@ -231,14 +231,14 @@ func TestBE22cSaringTier2MenyaringKandidatTanpaTools(t *testing.T) {
 	cands := []*upstream.RouteCandidate{tanpaTools, denganTools}
 	p := &apikey.Principal{}
 
-	out, ok := h.saringKandidatTier2(context.Background(), cands, p, false, true, 0, nil)
+	out, ok := h.saringKandidatTier2(context.Background(), cands, p, false, true, false, false, 0, nil)
 	if !ok {
 		t.Fatal("saringKandidatTier2 gagal")
 	}
 	if len(out) != 1 || out[0] != denganTools {
 		t.Errorf("perluTools=true menyisakan %d kandidat, mau tepat kandidat pendukung tool (BE-22c)", len(out))
 	}
-	out, ok = h.saringKandidatTier2(context.Background(), cands, p, false, false, 0, nil)
+	out, ok = h.saringKandidatTier2(context.Background(), cands, p, false, false, false, false, 0, nil)
 	if !ok || len(out) != 2 {
 		t.Errorf("perluTools=false menyisakan %d kandidat, mau 2", len(out))
 	}

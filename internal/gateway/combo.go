@@ -207,8 +207,11 @@ func (h *Handlers) siapkanTierFallback(ctx context.Context, tierModelName string
 		}
 	}
 
+	kapsTier := RequiredCapabilities(pr.req)
 	saring, ok := h.saringKandidatTier2(ctx, cands, p, stream,
-		slices.Contains(RequiredCapabilities(pr.req), upstream.CapTools), estimasiTier, &pelepasProvider)
+		slices.Contains(kapsTier, upstream.CapTools),
+		slices.Contains(kapsTier, upstream.CapVision),
+		slices.Contains(kapsTier, upstream.CapReasoning), estimasiTier, &pelepasProvider)
 	if !ok || len(saring) == 0 {
 		lepasSemua()
 		batalkanTier()
@@ -246,7 +249,7 @@ func (h *Handlers) siapkanTierFallback(ctx context.Context, tierModelName string
 // estimasi/tampungPelepas sama seperti kandidat(): provider unik
 // yang lolos menahan estimasi cakupan providernya (B-1888);
 // estimasi 0 (embeddings) adalah penyaringan lama tanpa tahanan.
-func (h *Handlers) saringKandidatTier2(ctx context.Context, cands []*upstream.RouteCandidate, p *apikey.Principal, stream, perluTools bool, estimasi upstream.USD, tampungPelepas *[]func()) ([]*upstream.RouteCandidate, bool) {
+func (h *Handlers) saringKandidatTier2(ctx context.Context, cands []*upstream.RouteCandidate, p *apikey.Principal, stream, perluTools, perluVision, perluReasoning bool, estimasi upstream.USD, tampungPelepas *[]func()) ([]*upstream.RouteCandidate, bool) {
 	periksaKey := h.restrict != nil && p.ID() != ""
 	diingat := make(map[string]bool, len(cands))
 	out := make([]*upstream.RouteCandidate, 0, len(cands))
@@ -255,6 +258,13 @@ func (h *Handlers) saringKandidatTier2(ctx context.Context, cands []*upstream.Ro
 			continue
 		}
 		if perluTools && !c.SupportsTools {
+			continue
+		}
+		// RT01: hanya false eksplisit yang disaring; nil belum diketahui.
+		if perluVision && c.SupportsVision != nil && !*c.SupportsVision {
+			continue
+		}
+		if perluReasoning && c.SupportsReasoning != nil && !*c.SupportsReasoning {
 			continue
 		}
 		boleh, ada := diingat[c.ProviderID]
@@ -437,7 +447,7 @@ func (h *Handlers) cobaTierFallbackEmbeddings(ctx context.Context, tier ComboTie
 		}
 	}
 	// Embeddings tidak pernah menuntut kemampuan tool: perluTools false.
-	saring, ok := h.saringKandidatTier2(ctx, cands, p, false, false, 0, nil)
+	saring, ok := h.saringKandidatTier2(ctx, cands, p, false, false, false, false, 0, nil)
 	if !ok || len(saring) == 0 {
 		batalkanTier()
 		h.logger.WarnContext(ctx, "tidak ada kandidat fallback embeddings yang lolos penyaringan provider", "target_model", tier.Model)

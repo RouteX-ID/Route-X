@@ -121,6 +121,10 @@ func (h *Handlers) Models(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	entri, ok = h.tambahAliasAturan(w, r, entri)
+	if !ok {
+		return
+	}
 
 	// Kanonik dan alias diurutkan bersama menurut id: kursor after_id menunjuk
 	// id entri, jadi urutan gabungan yang stabil adalah syarat paginasi yang
@@ -163,6 +167,17 @@ func (h *Handlers) ModelDetail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	model, err := h.models.Resolve(r.Context(), diminta)
+	viaAturan := false
+	if errors.Is(err, repo.ErrNotFound) && h.engine != nil {
+		// RT03: nama aturan / virtual_alias yang bisa dipanggil chat
+		// juga sah di detail katalog — resolusi yang sama persis
+		// dengan selesaikanModel, lalu saringan keterlihatan yang
+		// sama menentukan tampil atau 404.
+		if targetModelID := h.engine.FindRuleTargetModelID(r.Context(), diminta); targetModelID != "" {
+			model, err = h.models.Resolve(r.Context(), targetModelID)
+			viaAturan = err == nil
+		}
+	}
 	if errors.Is(err, repo.ErrNotFound) {
 		tidakDitemukan()
 		return
@@ -183,6 +198,9 @@ func (h *Handlers) ModelDetail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	for _, e := range entri {
+		if viaAturan && e.ID == model.ModelID {
+			e.ID = diminta
+		}
 		if e.ID == diminta {
 			if err := httpx.JSON(w, http.StatusOK, e); err != nil {
 				h.logger.DebugContext(r.Context(), "penulisan detail model gagal", "error", err)
@@ -191,6 +209,57 @@ func (h *Handlers) ModelDetail(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	tidakDitemukan()
+}
+
+// tambahAliasAturan menggabungkan nama aturan routing aktif (nama
+// aturan + virtual_alias) ke entri katalog (RT03 audit e175746).
+// Alias aturan bersifat publik: ia bisa dipanggil chat lewat
+// FindRuleTargetModelID, jadi janji katalog di atas — alias yang bisa
+// dipakai harus bisa ditemukan — berlaku juga untuknya.
+//
+// Saringannya tidak memperluas cakupan: alias hanya tampil bila model
+// targetnya SUDAH tampil sebagai entri kanonik untuk pemanggil ini
+// (aktif, boleh dilihat key, bisa dilayani). Target yang dimatikan,
+// yatim, atau terlarang bagi key membuat aliasnya ikut tidak tampil.
+// Nama yang bertabrakan dengan entri yang sudah ada (kanonik atau
+// alias model) tidak diduplikasi: resolusi chat memang mendahulukan
+// nama model, jadi entri yang ada sudah mewakili nama itu.
+// Deduplikasi terjadi di sini, sebelum pengurutan dan paginasi.
+func (h *Handlers) tambahAliasAturan(w http.ResponseWriter, r *http.Request, entri []modelEntry) ([]modelEntry, bool) {
+	if h.engine == nil {
+		return entri, true
+	}
+	kanonik := make(map[string]modelEntry, len(entri))
+	ada := make(map[string]bool, len(entri))
+	for _, e := range entri {
+		ada[e.ID] = true
+		kanonik[e.ID] = e
+	}
+	for _, a := range h.engine.DaftarAliasAturan(r.Context()) {
+		if ada[a.Nama] {
+			continue
+		}
+		target, err := h.models.Resolve(r.Context(), a.TargetModelID)
+		if errors.Is(err, repo.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			h.logger.ErrorContext(r.Context(), "resolusi target alias aturan gagal saat mendaftar", "alias", a.Nama, "error", err)
+			httpx.InternalError(w, r)
+			return nil, false
+		}
+		if !target.Enabled {
+			continue
+		}
+		e, terlihat := kanonik[target.ModelID]
+		if !terlihat {
+			continue
+		}
+		e.ID = a.Nama
+		entri = append(entri, e)
+		ada[a.Nama] = true
+	}
+	return entri, true
 }
 
 // entriModelTerlihat menyusun entri katalog (kanonik + alias) untuk model yang

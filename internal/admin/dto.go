@@ -497,15 +497,18 @@ func (ModelAliasDTO) adalahDTO() {}
 
 // ModelMappingDTO adalah pemetaan keterhubungan antara model kanonik dan target model provider upstream.
 type ModelMappingDTO struct {
-	ID                string    `json:"id"`
-	ModelID           string    `json:"model_id"`
-	ProviderID        string    `json:"provider_id"`
-	UpstreamModelName string    `json:"upstream_model_name"`
-	Priority          *int      `json:"priority"`
-	Weight            *int      `json:"weight"`
-	MaxContextWindow  *int      `json:"max_context_window,omitempty"`
-	SupportsStreaming bool      `json:"supports_streaming"`
-	SupportsTools     bool      `json:"supports_tools"`
+	ID                string `json:"id"`
+	ModelID           string `json:"model_id"`
+	ProviderID        string `json:"provider_id"`
+	UpstreamModelName string `json:"upstream_model_name"`
+	Priority          *int   `json:"priority"`
+	Weight            *int   `json:"weight"`
+	MaxContextWindow  *int   `json:"max_context_window,omitempty"`
+	SupportsStreaming bool   `json:"supports_streaming"`
+	SupportsTools     bool   `json:"supports_tools"`
+	// Null = belum diketahui (RT01), false = eksplisit tidak mendukung.
+	SupportsVision    *bool     `json:"supports_vision"`
+	SupportsReasoning *bool     `json:"supports_reasoning"`
 	Enabled           bool      `json:"enabled"`
 	CreatedAt         time.Time `json:"created_at"`
 	UpdatedAt         time.Time `json:"updated_at"`
@@ -1410,6 +1413,8 @@ func toModelMappingDTO(pm *upstream.ProviderModel) ModelMappingDTO {
 		MaxContextWindow:  pm.MaxContextWindow,
 		SupportsStreaming: pm.SupportsStreaming,
 		SupportsTools:     pm.SupportsTools,
+		SupportsVision:    pm.SupportsVision,
+		SupportsReasoning: pm.SupportsReasoning,
 		Enabled:           pm.Enabled,
 		CreatedAt:         pm.CreatedAt,
 		UpdatedAt:         pm.UpdatedAt,

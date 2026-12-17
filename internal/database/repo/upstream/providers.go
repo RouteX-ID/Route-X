@@ -526,6 +526,11 @@ type RouteCandidate struct {
 	MaxContextWindow  *int
 	SupportsStreaming bool
 	SupportsTools     bool
+	// SupportsVision/Reasoning tri-state per pemetaan (RT01): nil =
+	// belum diketahui (data lama) dan TIDAK disaring; false eksplisit =
+	// pemetaan menyatakan tidak mendukung dan disaring bila dituntut.
+	SupportsVision    *bool
+	SupportsReasoning *bool
 
 	Priority int
 	Weight   int
@@ -581,7 +586,7 @@ type RouteQuery struct {
 // routeCandidateColumns dipisah supaya bentuk barisnya bisa dibaca sekali pandang.
 const routeCandidateColumns = `
 	pm.id::text, pm.upstream_model_name, pm.max_context_window,
-	pm.supports_streaming, pm.supports_tools,
+	pm.supports_streaming, pm.supports_tools, pm.supports_vision, pm.supports_reasoning,
 	coalesce(pm.priority, p.priority) as effective_priority,
 	coalesce(pm.weight, p.weight)     as effective_weight,
 	p.id::text, p.name, p.kind, p.base_url, p.timeout_ms, p.max_retries,
@@ -692,7 +697,7 @@ func (r *ProviderRepo) RouteCandidates(ctx context.Context, q RouteQuery) ([]*Ro
 		var c RouteCandidate
 		err := rows.Scan(
 			&c.ProviderModelID, &c.UpstreamModelName, &c.MaxContextWindow,
-			&c.SupportsStreaming, &c.SupportsTools,
+			&c.SupportsStreaming, &c.SupportsTools, &c.SupportsVision, &c.SupportsReasoning,
 			&c.Priority, &c.Weight,
 			&c.ProviderID, &c.ProviderName, &c.Kind, &c.BaseURL, &c.TimeoutMS, &c.MaxRetries,
 			&c.RateLimitRPM, &c.RateLimitTPM, &c.MaxConcurrent, &c.EgressPoolID,

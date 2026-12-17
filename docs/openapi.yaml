@@ -9253,6 +9253,14 @@ components:
           type: boolean
         supports_tools:
           type: boolean
+        supports_vision:
+          type: boolean
+          nullable: true
+          description: "null = belum diketahui; false = pemetaan eksplisit tidak mendukung gambar"
+        supports_reasoning:
+          type: boolean
+          nullable: true
+          description: "null = belum diketahui; false = pemetaan eksplisit tidak mendukung penalaran"
         enabled:
           type: boolean
         created_at:
@@ -9261,7 +9269,7 @@ components:
         updated_at:
           type: string
           format: date-time
-      required: [id, model_id, provider_id, upstream_model_name, supports_streaming, supports_tools, enabled, created_at, updated_at]
+      required: [id, model_id, provider_id, upstream_model_name, supports_streaming, supports_tools, supports_vision, supports_reasoning, enabled, created_at, updated_at]
     ModelMappingListEnvelope:
       type: object
       properties:
