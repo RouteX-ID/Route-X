@@ -215,7 +215,7 @@ describe('UI/UX #21 — pengunci B-1090 (reset/toggle confirm-gated berpending)'
     const d = tangguh<unknown>();
     mockUsersUpdate.mockImplementation(() => d.promise);
     bungkus(<UsersPage />);
-    // Dua tombol "Nonaktifkan" (baris desktop + kartu ponsel, Users.tsx:547,643).
+    // Dua tombol "Nonaktifkan" (baris desktop + kartu ponsel, components/users/TabelPengguna.tsx:171,270).
     const tombol = (await screen.findAllByRole('button', { name: /^Nonaktifkan$/ }))[0];
     act(() => {
       fireEvent.click(tombol);

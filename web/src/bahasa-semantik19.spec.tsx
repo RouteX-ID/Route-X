@@ -43,7 +43,7 @@ describe('B-1054: badge status kunci API lewat helper labelStatus', () => {
 
 describe('B-1055: lencana peran lewat labelPeran', () => {
   it('Users tidak lagi merender teks mentah "User" pada lencana peran', () => {
-    const src = baca('pages/Users.tsx');
+    const src = baca('components/users/TabelPengguna.tsx');
     expect(src).not.toContain('<Shield className="w-3 h-3" /> User');
     expect(src).toContain('labelPeran(');
   });

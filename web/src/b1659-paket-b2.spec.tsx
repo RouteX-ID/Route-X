@@ -53,6 +53,7 @@ describe('B-1663: label bernama tak lagi 10px', () => {
       'components/dashboard/QuickStartGuide.tsx',
       'components/dashboard/LiveRequestsFeed.tsx',
       'pages/Users.tsx',
+      'components/users/TabelPengguna.tsx',
       'pages/Providers.tsx',
       'components/providers/ProviderCard.tsx',
       'components/cli/CLIFilterToolbar.tsx',
