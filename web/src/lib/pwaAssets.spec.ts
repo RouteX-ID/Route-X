@@ -182,13 +182,41 @@ describe('service worker hasil cap postbuild (PWA01+PWA02)', () => {
     expect(stderr).toContain('Dashboard');
   });
 
-  it('PWA02: placeholder pra-React berpetunjuk kondisional tanpa menyatakan luring', () => {
+  it('PWA02: placeholder pra-React dwibahasa berpetunjuk kondisional tanpa menyatakan luring', () => {
     const html = readFileSync(join(process.cwd(), 'index.html'), 'utf8');
     expect(html).toContain('Memuat Konsol Route-X');
     // Petunjuk pemulihan terbaca sebelum React/bootstrap jalan, tetapi
     // dirumuskan kondisional: jaringan lambat tidak boleh dinyatakan
     // luring hanya karena placeholder masih tampil.
     expect(html).toContain('Bila tampilan ini tidak berubah, periksa koneksi internet Anda lalu muat ulang halaman.');
+    // Sisa PWA02 (batch sesudah zip kedua): sebelum React mount belum ada
+    // mekanisme bahasa, jadi pengguna EN ikut melihat placeholder
+    // Indonesia. Baris EN statis tepat di bawah padanan ID-nya — judul
+    // muat, petunjuk pemulihan, dan noscript — tanpa skrip inline
+    // (CSP produksi script-src 'self') dan tanpa aset baru.
+    const judulEn = 'Loading the Route-X Console…';
+    const petunjukEn = 'If this screen does not change, check your internet connection and reload the page.';
+    const noscriptEn = 'JavaScript must be enabled to use the Route-X Console.';
+    expect(html).toContain(judulEn);
+    expect(html).toContain(petunjukEn);
+    expect(html).toContain(noscriptEn);
+    // Urutan dwibahasa: tiap baris EN di bawah padanan ID-nya.
+    expect(html.indexOf('Memuat Konsol Route-X')).toBeLessThan(html.indexOf(judulEn));
+    expect(html.indexOf(judulEn)).toBeLessThan(
+      html.indexOf('Bila tampilan ini tidak berubah, periksa koneksi internet Anda lalu muat ulang halaman.'),
+    );
+    expect(
+      html.indexOf('Bila tampilan ini tidak berubah, periksa koneksi internet Anda lalu muat ulang halaman.'),
+    ).toBeLessThan(html.indexOf(petunjukEn));
+    expect(html.indexOf('JavaScript perlu diaktifkan untuk memakai Konsol Route-X.')).toBeLessThan(
+      html.indexOf(noscriptEn),
+    );
+    // Petunjuk EN tetap kondisional ("If …"), tidak menyatakan luring
+    // sebagai fakta.
+    expect(html).not.toContain('You are offline');
+    // Tanpa skrip inline: satu-satunya <script> adalah modul bootstrap
+    // eksternal bawaan Vite.
+    expect(html).not.toMatch(/<script(?![^>]*\bsrc=)/);
   });
 
   it('PWA01: activate hanya menghapus cache lama milik Route-X, cache asing utuh', async () => {
