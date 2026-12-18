@@ -14,6 +14,14 @@ import { usePenjagaPerubahan } from '../../lib/usePenjagaPerubahan';
 import { useDaftarkanPemeriksaKotor } from '../../lib/useDaftarkanPemeriksaKotor';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 import { useSubmitProviderBaru } from '../../lib/useSubmitProviderBaru';
+import {
+  NavLangkahTambahProvider,
+  SeksiLangkahTambahProvider,
+  VerifikasiTambahProvider,
+  RingkasanTambahProvider,
+  idJudulLangkah,
+  type IndeksLangkah,
+} from './LangkahTambahProvider';
 
 export interface CreateProviderModalProps {
   isOpen: boolean;
@@ -163,6 +171,25 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
     void mintaTutup(onClose);
   };
 
+  // D06: penanda langkah aktif alur lima langkah. Hanya penanda +
+  // fokus; seluruh seksi tetap terlihat dan Simpan tetap tersedia
+  // (bukan wizard pengunci), jadi draf/penjaga kotor tidak berubah.
+  const [langkahAktif, setLangkahAktif] = React.useState<IndeksLangkah>(0);
+  React.useEffect(() => {
+    if (isOpen) setLangkahAktif(0);
+  }, [isOpen]);
+  // Galat validasi tampil dekat isian di langkah Sambungkan;
+  // penanda aktif ikut kembali ke sana agar galat tidak terlewat.
+  React.useEffect(() => {
+    if (galatProvider || galatToken) setLangkahAktif(1);
+  }, [galatProvider, galatToken]);
+  const keLangkah = (indeks: IndeksLangkah) => {
+    setLangkahAktif(indeks);
+    const judul = document.getElementById(idJudulLangkah(indeks));
+    judul?.scrollIntoView?.({ block: 'start' });
+    judul?.focus({ preventScroll: true });
+  };
+
   const modalTitle = isAddToPoolMode
     ? t('penyedia.hubungkanAkunPool', { nama: targetExistingProvider.display_name || targetExistingProvider.name })
     : currentPreset
@@ -213,6 +240,9 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
             </button>
           </div>
         )}
+        <NavLangkahTambahProvider langkahAktif={langkahAktif} keLangkah={keLangkah} />
+
+        <SeksiLangkahTambahProvider indeks={0} langkahAktif={langkahAktif}>
         <PemilihPresetProvider
           currentPreset={currentPreset}
           showPresetPicker={showPresetPicker}
@@ -223,7 +253,9 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
           switchToCreateNew={switchToCreateNew}
           switchAddToPool={switchAddToPool}
         />
+        </SeksiLangkahTambahProvider>
 
+        <SeksiLangkahTambahProvider indeks={1} langkahAktif={langkahAktif}>
         <FieldRegistrasiProvider
           bagian="registrasi"
           isAddToPoolMode={isAddToPoolMode}
@@ -260,17 +292,6 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
           />
         </TabAutentikasiProvider>
 
-        {(effectiveApiKey || currentPreset?.authLoginType === 'local_socket') && (
-          <div className="pt-1">
-            <Checkbox
-              id="syncModelsToggle"
-              checked={syncAfterSave}
-              onChange={(e) => setSyncAfterSave(e.target.checked)}
-              label={t('penyedia.tarikModelOtomatis')}
-            />
-          </div>
-        )}
-
         <FieldRegistrasiProvider
           bagian="lanjutan"
           isAddToPoolMode={isAddToPoolMode}
@@ -281,6 +302,62 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
           showAdvanced={showAdvanced}
           setShowAdvanced={setShowAdvanced}
         />
+        </SeksiLangkahTambahProvider>
+
+        <SeksiLangkahTambahProvider indeks={2} langkahAktif={langkahAktif}>
+          {(effectiveApiKey || currentPreset?.authLoginType === 'local_socket') ? (
+            <Checkbox
+              id="syncModelsToggle"
+              checked={syncAfterSave}
+              onChange={(e) => setSyncAfterSave(e.target.checked)}
+              label={t('penyedia.tarikModelOtomatis')}
+            />
+          ) : (
+            <p className="text-xs text-text-muted">{t('penyedia.langkahModelTanpaKredensial')}</p>
+          )}
+        </SeksiLangkahTambahProvider>
+
+        <SeksiLangkahTambahProvider indeks={3} langkahAktif={langkahAktif}>
+          <VerifikasiTambahProvider
+            socketPingStatus={socketPingStatus}
+            adaGalat={galatProvider != null || galatToken}
+            keLangkah={keLangkah}
+          />
+        </SeksiLangkahTambahProvider>
+
+        <SeksiLangkahTambahProvider indeks={4} langkahAktif={langkahAktif}>
+          <RingkasanTambahProvider
+            isAddToPoolMode={isAddToPoolMode}
+            targetExistingProvider={targetExistingProvider}
+            currentPreset={currentPreset}
+            newProv={newProv}
+            authTab={authTab}
+            kredensialTerisi={effectiveApiKey !== ''}
+            egressPools={egressPools}
+            selectedEgressPoolId={selectedEgressPoolId}
+            syncAfterSave={syncAfterSave}
+            socketPingStatus={socketPingStatus}
+          />
+        </SeksiLangkahTambahProvider>
+
+        <div className="flex items-center justify-between gap-3">
+          <Button
+            variant="ghost"
+            onClick={() => keLangkah(Math.max(0, langkahAktif - 1) as IndeksLangkah)}
+            disabled={langkahAktif === 0}
+            className="min-h-[44px] sm:min-h-[38px]"
+          >
+            {t('penyedia.langkahKembali')}
+          </Button>
+          <Button
+            variant="ghost"
+            onClick={() => keLangkah(Math.min(4, langkahAktif + 1) as IndeksLangkah)}
+            disabled={langkahAktif === 4}
+            className="min-h-[44px] sm:min-h-[38px]"
+          >
+            {t('penyedia.langkahLanjut')}
+          </Button>
+        </div>
 
         {isSaving && savingStep && (
           <div className="p-3 rounded-lg bg-accent/10 border border-accent/20 text-accent-text text-xs flex items-center gap-2 animate-pulse" role="status">
