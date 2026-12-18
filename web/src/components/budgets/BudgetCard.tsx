@@ -4,7 +4,7 @@ import { Badge } from '../common/Badge';
 import { Button } from '../common/Button';
 import { Tooltip } from '../common/Tooltip';
 import { Coins, RotateCcw, Power, Trash2, CalendarClock } from 'lucide-react';
-import { formatUSD, percentageOfDecimal, persenMentahMencapai } from '../../utils/money';
+import { formatUSD, percentageOfDecimal, persenMentahMencapai, selisihAnggaranUsd } from '../../utils/money';
 import { labelAksiAnggaran } from '../../lib/labelStatus';
 import type { BudgetCardProps } from './types';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
@@ -34,6 +34,9 @@ export const BudgetCard: React.FC<BudgetCardProps> = ({
     budget.max_spend_usd || '0',
     threshold,
   );
+  // D12: sisa/kelebihan sebagai teks (bukan hanya persen berwarna),
+  // selisih desimal eksak; batas 0/tidak sah = null, baris disembunyikan.
+  const selisih = selisihAnggaranUsd(budget.spent_usd || '0', budget.max_spend_usd || '0');
 
   /**
    * Isian batang kuota POLOS (W2-05): sampel Calm Console memakai
@@ -153,6 +156,17 @@ export const BudgetCard: React.FC<BudgetCardProps> = ({
               style={{ width: `${Math.min(pct, 100)}%` }}
             />
           </div>
+          {selisih && (
+            <div
+              className={`mt-1.5 text-xs font-mono tabular-nums ${
+                selisih.jenis === 'melebihi' ? 'text-status-error' : 'text-text-muted'
+              }`}
+            >
+              {t(selisih.jenis === 'melebihi' ? 'anggaran.melebihiBatas' : 'anggaran.sisa', {
+                nilai: formatUSD(selisih.nilai, 6),
+              })}
+            </div>
+          )}
         </div>
 
         <div className="mt-3 flex items-center justify-between text-xs text-text-muted font-mono pt-2 border-t border-border/40">

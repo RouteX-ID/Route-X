@@ -2512,6 +2512,8 @@ export const kamusId = {
   'anggaran.tanpaSiklusSetelUlang': 'Tanpa siklus setel ulang otomatis',
   'anggaran.frekuensiSiklus': 'Frekuensi siklus setel ulang: {periode}',
   'anggaran.terpakai': 'Terpakai',
+  'anggaran.sisa': 'Sisa {nilai}',
+  'anggaran.melebihiBatas': 'Melebihi batas {nilai}',
   'anggaran.pemakaianAria': 'Pemakaian anggaran {nama}',
   'anggaran.ambangLabel': 'Ambang:',
   'anggaran.aksiLabel': 'Aksi:',
