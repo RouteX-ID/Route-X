@@ -15,8 +15,20 @@
 // impor statis transitif entry dan berkas yang dirujuk url() CSS
 // (font). Tanpa daftar itu precache install hanya berisi dokumen
 // shell, dan muat ulang luring pertama berhenti di kerangka "Memuat"
-// karena aset awal terunduh sebelum SW mengendalikan halaman. Chunk
-// impor dinamis (halaman malas) sengaja tidak masuk daftar.
+// karena aset awal terunduh sebelum SW mengendalikan halaman.
+//
+// Daftar itu juga memuat chunk rute awal (Dashboard, halaman pertama
+// sesudah masuk) beserta penutup impor statisnya dan subchunk malas di
+// dalam chunk itu sendiri (grafik): Dashboard adalah React.lazy,
+// jadi tanpa ini kerangka layout termuat luring tetapi area halaman
+// berhenti di fallback Suspense karena chunk-nya terunduh sebelum SW
+// mengendalikan halaman pada kunjungan pertama. Chunk halaman malas
+// LAIN sengaja tetap tidak masuk daftar (bukan kebijakan offline
+// penuh); ia masuk cache lewat fetch cache-first saat pertama dibuka
+// daring. Chunk rute awal dikenali dari nama berkas hasil build
+// (assets/Dashboard-<hash>.js); bila tidak tepat satu, skrip gagal
+// keras supaya perubahan penamaan chunk tidak diam-diam membuka lagi
+// celah kerangka luring.
 //
 // Gagal keras (exit 1) bila sw.js, tokennya, penanda bootstrap, atau
 // aset yang dirujuk index.html tidak ditemukan: lebih baik build
@@ -78,6 +90,20 @@ for (const cocok of indexHtml.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)) {
   }
   antrean.push(relatif);
 }
+// Chunk rute awal: tepat satu assets/Dashboard-<hash>.js di dist.
+// Antrean yang sama menutup impor statis transitifnya; impor dinamis
+// hanya diikuti dari chunk ini sendiri (subchunk grafik di dalamnya),
+// tidak dari dep statisnya — entry yang diimpor Dashboard memuat
+// impor dinamis SEMUA halaman, mengikutinya berarti mem-precache
+// seluruh aplikasi.
+const chunkRuteAwal = semuaAset.filter((nama) => /^assets\/Dashboard-[^/]+\.js$/.test(nama));
+if (chunkRuteAwal.length !== 1) {
+  console.error(
+    `[cap-versi-sw] chunk rute awal Dashboard tidak tepat satu di dist/assets (ditemukan ${chunkRuteAwal.length}) — periksa penamaan chunk Dashboard`,
+  );
+  process.exit(1);
+}
+antrean.push(chunkRuteAwal[0]);
 while (antrean.length > 0) {
   const relatif = antrean.pop();
   if (bootstrap.has(relatif)) continue;
@@ -90,6 +116,13 @@ while (antrean.length > 0) {
     // pola ini karena ada tanda kurung di antara import dan string.
     for (const cocok of isi.matchAll(/\b(?:from|import)\s*["'](\.[^"']+)["']/g)) {
       rujukan.push(cocok[1]);
+    }
+    if (relatif === chunkRuteAwal[0]) {
+      // Subchunk malas di dalam rute awal (grafik Dashboard) ikut
+      // precache; hasil build Vite menulisnya import(`./x.js`).
+      for (const cocok of isi.matchAll(/\bimport\s*\(\s*["'`](\.[^"'`]+)["'`]\s*\)/g)) {
+        rujukan.push(cocok[1]);
+      }
     }
   } else if (relatif.endsWith('.css')) {
     for (const cocok of isi.matchAll(/url\(\s*["']?([^"')]+)["']?\s*\)/g)) {

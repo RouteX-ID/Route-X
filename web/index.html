@@ -18,7 +18,10 @@
     <!-- Penanda statis pra-JS (audit W4 A14): logo terkunci yang sama
          dengan favicon + teks memuat berwarna token. Seluruh isi #root
          tergantikan otomatis saat React mount; bila JS lambat/gagal,
-         pengunjung tetap melihat penanda, bukan bidang kosong. -->
+         pengunjung tetap melihat penanda, bukan bidang kosong. Baris
+         petunjuk di bawahnya (PWA02) terbaca tanpa skrip apa pun dan
+         dirumuskan kondisional — jaringan lambat tidak dinyatakan
+         luring hanya karena placeholder masih tampil. -->
     <div id="root">
       <div
         role="status"
@@ -26,6 +29,7 @@
       >
         <svg width="40" height="40" viewBox="0 0 48 48" aria-hidden="true"><rect x="2" y="2" width="44" height="44" rx="11" fill="#0070E0"/><path d="M12 31 H21 L26 17 H36" stroke="white" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="12" cy="31" r="3.4" fill="white"/><circle cx="36" cy="17" r="3.4" fill="white"/></svg>
         <p style="margin:0;font-size:14px;">Memuat Konsol Route-X…</p>
+        <p style="margin:0;padding:0 16px;max-width:420px;text-align:center;font-size:13px;color:#9A9A9A;">Bila tampilan ini tidak berubah, periksa koneksi internet Anda lalu muat ulang halaman.</p>
       </div>
     </div>
     <noscript>
