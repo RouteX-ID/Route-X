@@ -2160,6 +2160,7 @@ export const kamusEn: Record<KunciBahasa, string> = {
   'cli.terapkanTitle': 'Save preferences and sync directly to the host configuration file',
   'cli.terarahKeRoutex': 'pointed at Route-X',
   'cli.terarahKeRoutexBadge': 'Pointed at Route-X',
+  'cli.terhubung': 'Connected',
   'cli.terhubungStatus': '{status} • Connected',
   'cli.terpasangBelumDikonfigurasi': 'installed but not yet configured',
   'cli.terpasangBelumDikonfigurasiBadge': 'Installed · Not Yet Configured',

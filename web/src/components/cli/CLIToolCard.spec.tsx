@@ -190,7 +190,7 @@ describe('CLIToolCard — live region umpan-balik apply & diagnostik (B-969)', (
         publicBaseURL=""
         isApplying={false}
         successMsg={undefined}
-        diag={{ testing: false, ok: true, latency: 42 }}
+        diag={{ testing: false, ok: true, status: 200, latency: 42 }}
         copiedKey={null}
         onModeChange={vi.fn()}
         onTargetChange={vi.fn()}
@@ -205,6 +205,15 @@ describe('CLIToolCard — live region umpan-balik apply & diagnostik (B-969)', (
       .find((el) => el.textContent?.includes('200 OK • Terhubung') && el.textContent?.includes('42 ms'));
     expect(cocok).toBeDefined();
     expect(cocok).toHaveAttribute('aria-live', 'polite');
+  });
+
+  // Batch sesudah zip kedua butir 2: diag ok tanpa status tidak
+  // boleh mengarang "200 OK" — label "Terhubung" polos saja.
+  it('diag ok tanpa status menampilkan Terhubung polos, bukan 200 OK karangan', () => {
+    renderDengan({ diag: { testing: false, ok: true, latency: 42 } });
+    expect(screen.getByText('Terhubung')).toBeInTheDocument();
+    expect(screen.queryByText(/200 OK/)).not.toBeInTheDocument();
+    expect(screen.getByText('42 ms')).toBeInTheDocument();
   });
 });
 

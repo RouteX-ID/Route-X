@@ -2160,6 +2160,7 @@ export const kamusId = {
   'cli.terapkanTitle': 'Simpan preferensi dan sinkronkan langsung ke berkas konfigurasi host',
   'cli.terarahKeRoutex': 'terarah ke Route-X',
   'cli.terarahKeRoutexBadge': 'Terarah ke Route-X',
+  'cli.terhubung': 'Terhubung',
   'cli.terhubungStatus': '{status} • Terhubung',
   'cli.terpasangBelumDikonfigurasi': 'terpasang belum dikonfigurasi',
   'cli.terpasangBelumDikonfigurasiBadge': 'Terpasang · Belum Dikonfigurasi',

@@ -264,7 +264,7 @@ describe('i18n PR-I5: saklar bahasa saat terpasang (Blacksmith ronde 1)', () => 
           kunci: 'cli.verifikasiBerbeda',
           nilai: { mode: 'routing', target: 'model-lain' },
         }}
-        diag={{ testing: false, ok: true, latency: 42 }}
+        diag={{ testing: false, ok: true, status: 200, latency: 42 }}
         copiedKey={null}
         onModeChange={vi.fn()}
         onTargetChange={vi.fn()}
