@@ -248,7 +248,8 @@ jobs:
   # dari pohon yang sama (rantai build persis e2e.yml mingguan),
   # dibatasi kasus interaksi UI01/UI02/CL01/CL02 di
   # web/e2e/qa01-interaksi.spec.ts plus lebar persis 390/320px dan
-  # kesalahan konsol di web/e2e/lebar-konsol.spec.ts (celah QA
+  # kesalahan konsol di web/e2e/lebar-konsol.spec.ts plus bukti PWA
+  # luring profil bersih di web/e2e/pwa-luring.spec.ts (celah QA
   # sesudah zip kedua: 390 Chromium/320 semua mesin dan pendengar
   # console/pageerror belum teramati suite mana pun). Suite penuh
   # (5 proyek) tetap mingguan — job ini menutup celah waktu regresi
@@ -294,7 +295,7 @@ jobs:
         run: |
           set +e
           docker compose -f .github/ci/ci-compose.yml -p routex-ci-e2e-singkat up -d --wait postgres redis
-          docker compose -f .github/ci/ci-compose.yml -p routex-ci-e2e-singkat run --rm -e E2E_PLAYWRIGHT_ARGS='--project=chromium --retries=0 e2e/qa01-interaksi.spec.ts e2e/lebar-konsol.spec.ts' e2e bash -e /work/.github/ci/e2e.sh > e2e-singkat.log 2>&1
+          docker compose -f .github/ci/ci-compose.yml -p routex-ci-e2e-singkat run --rm -e E2E_PLAYWRIGHT_ARGS='--project=chromium --retries=0 e2e/qa01-interaksi.spec.ts e2e/lebar-konsol.spec.ts e2e/pwa-luring.spec.ts' e2e bash -e /work/.github/ci/e2e.sh > e2e-singkat.log 2>&1
           ec=$?
           cat e2e-singkat.log
           if [ $ec -ne 0 ]; then
