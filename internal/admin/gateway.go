@@ -24,6 +24,11 @@ func (h *Handlers) gatewayRoutes(r chi.Router) {
 		rr.With(auth.RequirePermission(seed.PermRoutingWrite)).Delete("/{id}", h.deleteRoutingRule)
 		rr.With(auth.RequirePermission(seed.PermRoutingWrite)).Post("/{id}/toggle", h.toggleRoutingRule)
 		rr.With(auth.RequirePermission(seed.PermRoutingWrite)).Post("/{id}/providers", h.setRuleProviders)
+		// Simulasi keputusan awal (D13): baca-saja, tanpa inferensi
+		// dan tanpa mutasi, jadi izinnya izin baca routing yang sama
+		// dengan daftar/detail aturan. Segmen statis "simulate"
+		// menang atas {id} di chi untuk metode yang sama.
+		rr.With(auth.RequirePermission(seed.PermRoutingRead)).Post("/simulate", h.simulateRouting)
 	})
 
 	// 2. Rate Limits

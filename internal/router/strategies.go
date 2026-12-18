@@ -141,29 +141,13 @@ func (s *Selector) Order(req Request, rule *Rule, cands []*upstream.RouteCandida
 // terlalu kecil membuat permintaan GAGAL, bukan melambat, jadi menaruh kandidat seperti itu
 // di belakang barisan failover cuma menunda kegagalan sambil membakar kuota.
 func (s *Selector) saringKandidat(req Request, rule *Rule, cands []*upstream.RouteCandidate) []*upstream.RouteCandidate {
-	// Aturan yang menyebut kandidat membatasi pilihan HANYA pada yang disebutnya.
-	var izin map[string]bool
-	if rule != nil && len(rule.Providers) > 0 {
-		izin = make(map[string]bool, len(rule.Providers))
-		for _, rp := range rule.Providers {
-			izin[rp.ProviderID] = true
-		}
-	}
-
-	butuhTools := slices.Contains(req.Capabilities, upstream.CapTools)
-	butuhVision := slices.Contains(req.Capabilities, upstream.CapVision)
-	butuhReasoning := slices.Contains(req.Capabilities, upstream.CapReasoning)
-
+	// Saringannya sendiri hidup di alasanGugurKandidat (simulasi.go)
+	// dalam bentuk beralasan, supaya simulasi D13 menjelaskan sebab
+	// gugur dari saringan yang PERSIS sama, bukan salinannya.
+	izin := izinAturan(rule)
 	out := make([]*upstream.RouteCandidate, 0, len(cands))
 	for _, c := range cands {
-		switch {
-		case izin != nil && !izin[c.ProviderID]:
-		case req.Streaming && !c.SupportsStreaming:
-		case butuhTools && !c.SupportsTools:
-		case butuhVision && c.SupportsVision != nil && !*c.SupportsVision:
-		case butuhReasoning && c.SupportsReasoning != nil && !*c.SupportsReasoning:
-		case !muatKonteks(c, req.Tokens):
-		default:
+		if alasanGugurKandidat(req, izin, c) == "" {
 			out = append(out, c)
 		}
 	}
@@ -367,35 +351,29 @@ func DeterministicTieBreaker(salt uint64, pmID, pID string) uint64 {
 // jitter berbasis kombinasi hash ProviderModelID, ProviderID, dan salt rotasi. Ini mencegah
 // bias alfabetis permanen di mana provider dengan nama berabjad awal selalu diprioritaskan.
 func (s *Selector) urutBobot(rule *Rule, cands []*upstream.RouteCandidate) {
-	// Bobot khusus aturan menimpa bobot provider; itu memang guna kolomnya.
-	timpa := map[string]int{}
-	if rule != nil {
-		for _, rp := range rule.Providers {
-			if rp.Weight != nil {
-				timpa[rp.ProviderID] = *rp.Weight
-			}
-		}
-	}
-
 	salt := s.jitter.Add(1)
 	if s.acak != nil {
 		salt ^= math.Float64bits(s.acak())
 	}
+	s.urutBobotDenganSalt(rule, cands, salt)
+}
 
+// urutBobotDenganSalt adalah undian weighted dengan salt pemutus seri
+// dari pemanggil. Dipisah supaya simulasi D13 bisa mengundi satu
+// sampel tanpa menaikkan salt jitter live (lihat Simulate).
+func (s *Selector) urutBobotDenganSalt(rule *Rule, cands []*upstream.RouteCandidate, salt uint64) {
 	kunci := make(map[string]float64, len(cands))
 	tieBreak := make(map[string]uint64, len(cands))
 	for _, c := range cands {
-		w := c.Weight
-		if v, ok := timpa[c.ProviderID]; ok {
-			w = v
-		}
-		// Bobot tidak positif seharusnya sudah ditolak constraint di migrasi 0008. Kalau
-		// tetap lolos, ia dijadikan 1, bukan 0: bobot nol membuat kandidat tak pernah
-		// terpilih DAN tak pernah muncul di urutan failover, yaitu provider yang hilang
-		// diam-diam. Konfigurasi yang keliru lebih baik berperilaku seperti bobot terkecil.
-		if w <= 0 {
-			w = 1
-		}
+		// Bobot khusus aturan menimpa bobot provider; itu memang guna
+		// kolomnya. Bobot tidak positif seharusnya sudah ditolak
+		// constraint di migrasi 0008; kalau tetap lolos ia dijadikan 1,
+		// bukan 0 — bobot nol membuat kandidat tak pernah terpilih DAN
+		// tak pernah muncul di urutan failover, yaitu provider yang
+		// hilang diam-diam. Konfigurasi yang keliru lebih baik
+		// berperilaku seperti bobot terkecil. Keduanya di bobotEfektif
+		// supaya simulasi melaporkan bobot yang sama dengan yang diundi.
+		w := bobotEfektif(rule, c)
 		u := s.acak()
 		// u == 0 membuat -ln(u) tak terhingga; digeser ke nilai terkecil yang masih
 		// bermakna supaya kandidat itu sekadar kalah, bukan menghasilkan NaN.

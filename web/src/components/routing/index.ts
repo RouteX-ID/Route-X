@@ -5,3 +5,4 @@ export * from './CircuitBreakersPanel';
 export * from './CreateRuleDrawer';
 export * from './EditRuleDrawer';
 export * from './RuleProvidersDrawer';
+export * from './PanelSimulasiRouting';

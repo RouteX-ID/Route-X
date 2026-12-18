@@ -3,6 +3,8 @@
 // konsumen luar tetap mengimpor dari './client'.
 import type {
   RoutingRule,
+  SimulasiRoutingHasil,
+  SimulasiRoutingMasukan,
   RateLimit,
   Budget,
   CircuitBreakerStatus,
@@ -51,6 +53,14 @@ export const grupRouting = {
     request<RoutingRule>(`/api/admin/gateway/routing-rules/${encodeURIComponent(id)}/providers`, {
       // Backend hanya mendaftarkan POST untuk rute ini (B-223): PUT
       // membuat tombol "Simpan Providers" selalu gagal 405.
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  // Simulasi keputusan awal (D13): baca-saja di server (tanpa
+  // inferensi, tanpa mutasi); mesin routing tidak digandakan di UI,
+  // panel hanya menampilkan penjelasan server apa adanya.
+  simulate: (data: SimulasiRoutingMasukan) =>
+    request<SimulasiRoutingHasil>('/api/admin/gateway/routing-rules/simulate', {
       method: 'POST',
       body: JSON.stringify(data),
     }),
