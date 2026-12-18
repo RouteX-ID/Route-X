@@ -21,7 +21,11 @@
          pengunjung tetap melihat penanda, bukan bidang kosong. Baris
          petunjuk di bawahnya (PWA02) terbaca tanpa skrip apa pun dan
          dirumuskan kondisional — jaringan lambat tidak dinyatakan
-         luring hanya karena placeholder masih tampil. -->
+         luring hanya karena placeholder masih tampil. Teks dwibahasa
+         statis (baris EN di bawah ID): sebelum React mount belum ada
+         mekanisme bahasa, dan skrip inline penukar teks dilarang CSP
+         produksi (script-src 'self'), jadi kedua bahasa tampil apa
+         adanya tanpa aset/skrip tambahan. -->
     <div id="root">
       <div
         role="status"
@@ -29,12 +33,15 @@
       >
         <svg width="40" height="40" viewBox="0 0 48 48" aria-hidden="true"><rect x="2" y="2" width="44" height="44" rx="11" fill="#0070E0"/><path d="M12 31 H21 L26 17 H36" stroke="white" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="12" cy="31" r="3.4" fill="white"/><circle cx="36" cy="17" r="3.4" fill="white"/></svg>
         <p style="margin:0;font-size:14px;">Memuat Konsol Route-X…</p>
+        <p lang="en" style="margin:0;font-size:14px;">Loading the Route-X Console…</p>
         <p style="margin:0;padding:0 16px;max-width:420px;text-align:center;font-size:13px;color:#9A9A9A;">Bila tampilan ini tidak berubah, periksa koneksi internet Anda lalu muat ulang halaman.</p>
+        <p lang="en" style="margin:0;padding:0 16px;max-width:420px;text-align:center;font-size:13px;color:#9A9A9A;">If this screen does not change, check your internet connection and reload the page.</p>
       </div>
     </div>
     <noscript>
       <p style="margin:0;padding:16px;background:#181818;color:#ECECEC;font-family:'Noto Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;font-size:14px;text-align:center;">
-        JavaScript perlu diaktifkan untuk memakai Konsol Route-X.
+        JavaScript perlu diaktifkan untuk memakai Konsol Route-X.<br />
+        <span lang="en">JavaScript must be enabled to use the Route-X Console.</span>
       </p>
     </noscript>
     <script type="module" src="/src/main.tsx"></script>
