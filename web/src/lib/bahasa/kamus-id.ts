@@ -2086,6 +2086,7 @@ export const kamusId = {
   'cli.uji': 'Uji',
   'cli.ujiDibatalkanBelumAdaModel': 'Uji koneksi dibatalkan: belum ada model terdaftar di katalog untuk diuji. Sinkronkan model dari provider terlebih dahulu.',
   'cli.ujiDibatalkanModelGagal': 'Uji koneksi dibatalkan: daftar model gagal dimuat, jadi keadaan katalog belum dapat dipastikan. Muat ulang halaman lalu coba lagi.',
+  'cli.ujiGagalHttp': 'Uji koneksi gagal: HTTP {status}.',
   'cli.ujiMelewatiBatasWaktu': 'Uji koneksi melewati batas waktu 20 detik — gateway tidak menjawab.',
   'cli.ujiResponsTidakSah': 'Uji koneksi gagal: respons HTTP {status} bukan jawaban inferensi yang sah.',
   'cli.ujiSambunganAria': 'Uji sambungan {nama}',
