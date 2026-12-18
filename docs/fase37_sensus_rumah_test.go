@@ -830,7 +830,13 @@ func nilaiBarisRumah(nama, baris string) []string {
 		if keluargaCIRumah(toks) && !rumahKini {
 			langgar = append(langgar, "klaim CI rumah lama")
 		}
-		if keluargaUnduhRumah(toks) {
+		// Sejak repo rumah kini publik (13 Des 2026) dan rilis
+		// v1.9.0 terbit dari rumah itu (18 Des 2026): klaim unduh
+		// anonim yang terikat eksplisit pada slug rumah kini
+		// dalam paragraf yang sama adalah klaim aktif yang sah,
+		// sejajar pengecualian CI + status publik di atas/bawah;
+		// klaim unduh anonim generik tanpa slug tetap tertangkap.
+		if keluargaUnduhRumah(toks) && !rumahKini {
 			langgar = append(langgar, "klaim unduh anonim")
 		}
 		// Sejak 13 Des 2026 repo rumah kini publik (B-1903):
@@ -1061,6 +1067,8 @@ func TestFase39ModelSensusRumah(t *testing.T) {
 		// B-1903: klaim status publik terikat slug rumah kini lolos.
 		{"README.md", "The project now lives in a public GitHub repository (github.com/RouteX-ID/Route-X)."},
 		{"docs/deploy-render.md", "Repositori github.com/RouteX-ID/Route-X kini publik."},
+		// Rilis v1.9.0: klaim unduh anonim terikat slug rumah kini lolos.
+		{"README.md", "Release binaries at github.com/RouteX-ID/Route-X download anonymously."},
 		// Kontrol jujur dari pohon kini.
 		{"README.md", "The project is hosted on GitHub; see the repository link above."},
 		{"docs/QUICKSTART.md", "Route-X dulu di GitHub (historis); kini di GitLab."},
