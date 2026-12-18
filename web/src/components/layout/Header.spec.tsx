@@ -1,6 +1,7 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { Header } from './Header';
+import { aturBahasaAktif } from '../../lib/bahasa/inti';
 
 const mockUseAuth = vi.fn();
 vi.mock('../../context/AuthContext', () => ({
@@ -83,6 +84,66 @@ describe('Header Component — Glassmorphic SOTA 2026', () => {
     render(<Header title="Dashboard" onOpenMobileMenu={vi.fn()} />);
     expect(await screen.findByText('Gateway Tidak Tersedia')).toBeInTheDocument();
     expect(screen.queryByText('Akses Ditolak')).not.toBeInTheDocument();
+  });
+
+  // D02 (studi zip kedua): aria-label wadah status tidak boleh menimpa
+  // nilai status — nama aksesibel wajib memuat nilai aktifnya, empat
+  // keadaan, kedua bahasa. Store status tingkat modul (useGatewayStatus)
+  // mengunci sedangMemuat pada promise menggantung keadaan memeriksa,
+  // jadi tiap kasus memuat modul segar.
+  describe('D02: nama aksesibel status memuat nilai status', () => {
+    afterEach(() => aturBahasaAktif('id'));
+
+    const kasus = [
+      {
+        nama: 'memeriksa',
+        atur: () => overviewMock.mockReturnValue(new Promise(() => {})),
+        id: 'Status Telemetri Gateway: Memeriksa Gateway…',
+        en: 'Gateway Telemetry Status: Checking Gateway…',
+        tunggu: null,
+      },
+      {
+        nama: 'online',
+        atur: () => overviewMock.mockResolvedValue({ pid: 1 }),
+        id: 'Status Telemetri Gateway: Gateway Aktif',
+        en: 'Gateway Telemetry Status: Gateway Online',
+        tunggu: { id: 'Gateway Aktif', en: 'Gateway Online' },
+      },
+      {
+        nama: 'terbatas (403)',
+        atur: (KelasGalat: typeof ApiError) =>
+          overviewMock.mockRejectedValue(
+            new KelasGalat(403, 'insufficient_permissions', 'Ditolak.')
+          ),
+        id: 'Status Telemetri Gateway: Akses Ditolak',
+        en: 'Gateway Telemetry Status: Access Denied',
+        tunggu: { id: 'Akses Ditolak', en: 'Access Denied' },
+      },
+      {
+        nama: 'offline',
+        atur: () => overviewMock.mockRejectedValue(new Error('api tidak terjangkau')),
+        id: 'Status Telemetri Gateway: Gateway Tidak Tersedia',
+        en: 'Gateway Telemetry Status: Gateway Unavailable',
+        tunggu: { id: 'Gateway Tidak Tersedia', en: 'Gateway Unavailable' },
+      },
+    ] as const;
+
+    for (const k of kasus) {
+      for (const bahasa of ['id', 'en'] as const) {
+        it(`${k.nama} (${bahasa})`, async () => {
+          vi.resetModules();
+          const { Header: HeaderSegar } = await import('./Header');
+          const { ApiError: ApiErrorSegar } = await import('../../api/client');
+          const { aturBahasaAktif: aturSegar } = await import('../../lib/bahasa/inti');
+          aturSegar(bahasa);
+          k.atur(ApiErrorSegar);
+          render(<HeaderSegar title="Dashboard" onOpenMobileMenu={vi.fn()} />);
+          if (k.tunggu) await screen.findByText(k.tunggu[bahasa]);
+          expect(screen.getByRole('status', { name: k[bahasa] })).toBeInTheDocument();
+          aturSegar('id');
+        });
+      }
+    }
   });
 
   it('membuka mobile menu saat hamburger ditekan', () => {

@@ -26,6 +26,18 @@ export const Header: React.FC<HeaderProps> = ({
   const { principal } = useAuth();
   const statusGateway = useGatewayStatus();
   const { t } = useBahasa();
+  // D02: teks status panjang yang sama dipakai tampilan ≥sm dan nama
+  // aksesibel wadah status — aria-label lama ("Status Telemetri
+  // Gateway" saja) menimpa isi teksnya bagi teknologi bantu sehingga
+  // nilai status tidak ikut terumumkan.
+  const teksStatus =
+    statusGateway === 'online'
+      ? t('umum.gatewayAktif')
+      : statusGateway === 'offline'
+        ? t('umum.gatewayTidakTersedia')
+        : statusGateway === 'terbatas'
+          ? t('umum.aksesDitolak')
+          : t('umum.memeriksaGateway');
 
   return (
     <header className="sticky top-0 z-30 h-14 border-b border-border bg-bg-base px-4 sm:px-6 flex items-center justify-between gap-2 sm:gap-3 transition-colors">
@@ -88,7 +100,7 @@ export const Header: React.FC<HeaderProps> = ({
             membaca status (B-1540). */}
         <div
           role="status"
-          aria-label={t('umum.statusTelemetri')}
+          aria-label={`${t('umum.statusTelemetri')}: ${teksStatus}`}
           className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-bg-surface-1 border border-border text-xs font-mono"
         >
           <span
@@ -110,13 +122,7 @@ export const Header: React.FC<HeaderProps> = ({
                   : 'text-text-muted'
             }`}
           >
-            {statusGateway === 'online'
-              ? t('umum.gatewayAktif')
-              : statusGateway === 'offline'
-                ? t('umum.gatewayTidakTersedia')
-                : statusGateway === 'terbatas'
-                  ? t('umum.aksesDitolak')
-                  : t('umum.memeriksaGateway')}
+            {teksStatus}
           </span>
           <span
             className={`sm:hidden font-medium ${
