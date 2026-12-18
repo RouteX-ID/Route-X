@@ -146,3 +146,26 @@ describe('CLIFilterToolbar — ikon tab tidak menyusut (B-1704 ronde 1)', () => 
     },
   );
 });
+
+// Lebar-konsol 320px (CI e2e-singkat): grup tab membungkus, bukan
+// gulir mendatar — total kedua tab ~313px membuat tab "Katalog
+// Lengkap" terpotong kanan viewport (right 346) di 320px walau
+// grupnya bisa digulir. flex-wrap membuat tab kedua turun baris
+// utuh di 320px; di 390px total ~326px < wadah 330px (B-1712)
+// sehingga tetap satu baris, desktop tidak berubah. jsdom tidak
+// menghitung tata letak Tailwind, jadi bukti berupa kelas wadah
+// yang dirender (preseden B-1704 di atas); bukti lebar utuh dari
+// CI e2e-singkat.
+describe('CLIFilterToolbar — grup tab membungkus di 320px (lebar-konsol)', () => {
+  it('wadah grup tab flex-wrap tanpa gulir mendatar', () => {
+    renderToolbar('installed');
+    const grup = screen.getByRole('button', { name: /CLI Terpasang/ })
+      .parentElement;
+    expect(grup).not.toBeNull();
+    const kelas = (grup?.className ?? '').split(/\s+/);
+    expect(kelas).toContain('flex-wrap');
+    expect(kelas).not.toContain('overflow-x-auto');
+    // Kedua tab tetap satu grup yang sama.
+    expect(grup?.contains(screen.getByRole('button', { name: /Katalog Lengkap/ }))).toBe(true);
+  });
+});

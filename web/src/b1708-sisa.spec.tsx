@@ -65,8 +65,16 @@ describe('B-1712: label tab utama CLI tidak membungkus dua baris', () => {
   it('kedua tab utama (CLI Terpasang, Katalog Lengkap) ber-whitespace-nowrap', () => {
     expect(hitung(src, 'gap-1.5 whitespace-nowrap transition-all')).toBe(2);
   });
-  it('grup tab dapat digulir horizontal di lebar sangat sempit (Codex P2, 320px)', () => {
-    expect(src).toContain('overflow-x-auto min-w-0');
+  it('grup tab membungkus di lebar sangat sempit, bukan digulir (lebar-konsol 320px)', () => {
+    // Pembaruan sadar penjaga: pola lama gulir mendatar (Codex P2)
+    // membuat tab "Katalog Lengkap" terpotong kanan viewport di
+    // 320px (right 346 dari total grup ~313px, CI e2e-singkat) —
+    // gulir tidak membuat tombol utuh terlihat. Kini grup
+    // flex-wrap: di 320px tab kedua turun baris utuh, sedangkan
+    // di 390px total ~326px < wadah 330px sehingga tetap satu
+    // baris persis seperti B-1712, dan desktop tidak berubah.
+    expect(src).toContain('flex flex-wrap gap-2 p-1 bg-bg-surface-2 rounded-inner border border-border min-w-0');
+    expect(src).not.toContain('overflow-x-auto min-w-0');
   });
   it('kedua tab memakai px-2 ponsel agar muat 330px di 390px (ronde 1 Neon, terpotong 12px)', () => {
     expect(hitung(src, 'px-2 sm:px-3 py-1.5 min-h-[44px]')).toBe(2);
