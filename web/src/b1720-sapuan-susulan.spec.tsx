@@ -233,13 +233,22 @@ describe('B-1732: aria-label hapus penyedia', () => {
 
 describe('B-1720: tab-bar Anggaran satu baris di 390px', () => {
   const src = baca('pages/Budgets.tsx');
-  it('wadah tanpa wrap + dapat digulir di lebar sangat sempit; kedua tab 11px ponsel + px-2 + nowrap + ikon shrink-0', () => {
-    expect(src).toContain('flex flex-nowrap overflow-x-auto border-b border-border/80 gap-2'); // B-1901
+  it('wadah membungkus di 320px (satu baris tetap di 390px/desktop); kedua tab 11px ponsel + px-2 + nowrap + ikon shrink-0', () => {
+    // Pembaruan sadar penjaga (lebar-konsol 320px, CI e2e-singkat):
+    // pola lama tanpa-bungkus + gulir mendatar membuat tab kedua
+    // terpotong kanan viewport di 320px (right 361 dari total
+    // ~345px) — gulir tidak membuat tombol utuh terlihat. Kini
+    // wadah flex-wrap: di 320px tab kedua turun baris utuh
+    // (lebar alaminya ~206px + tepi konten 16px jauh di dalam
+    // 320px), sedangkan di 390px total 348px < 358px konten
+    // sehingga tetap satu baris persis seperti B-1720, dan
+    // desktop tidak berubah.
+    expect(src).toContain('flex flex-wrap border-b border-border/80 gap-2');
+    expect(src).not.toContain('flex flex-nowrap overflow-x-auto border-b border-border/80 gap-2');
     expect(hitung(src, 'text-label sm:text-xs')).toBe(2);
     expect(hitung(src, 'px-2 sm:px-4')).toBe(2);
     expect(hitung(src, 'whitespace-nowrap')).toBe(2);
     expect(src).toContain('w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 text-accent-text');
-    expect(src).not.toContain('flex flex-wrap border-b border-border/80');
   });
   it('pengukuran Noto Sans SemiBold: total kedua tab 348px < 358px lebar konten (390px − p-4 main)', () => {
     // Label utuh tanpa elipsis: "Batas Anggaran (USD)" 129,1px +

@@ -479,7 +479,15 @@ export const Budgets: React.FC<BudgetsProps> = ({ initialTab = 'budgets' }) => {
       />
 
       {/* Tab Switcher Pills */}
-      <div className="flex flex-nowrap overflow-x-auto border-b border-border/80 gap-2" role="tablist">
+      {/* Lebar-konsol 320px: wadah membungkus (flex-wrap), bukan
+          gulir mendatar — total kedua tab ~345px sehingga tab
+          "Batas Laju Trafik (RPM / TPM)" terpotong di kanan
+          viewport (right 361) walau wadahnya bisa digulir. Di
+          390px total itu muat satu baris (348px < 358px konten,
+          B-1720) dan di desktop juga, jadi bungkus hanya terjadi
+          di lebar yang memang tidak muat; lantai 44px per tab
+          tidak berubah. */}
+      <div className="flex flex-wrap border-b border-border/80 gap-2" role="tablist">
         <button
           type="button"
           role="tab"

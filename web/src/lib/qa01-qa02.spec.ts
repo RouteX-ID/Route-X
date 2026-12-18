@@ -38,9 +38,16 @@ describe('QA01: jalur e2e singkat di CI perubahan biasa', () => {
     }
   });
 
-  it('e2e-singkat hanya menjalankan kasus QA01 di Chromium', () => {
+  it('e2e-singkat hanya menjalankan kasus QA01 + lebar-konsol di Chromium', () => {
+    // Perluasan sadar (celah QA sesudah zip kedua): lebar persis
+    // 390px di Chromium dan 320px di mesin mana pun, plus
+    // pendengar console/pageerror, belum teramati suite mana pun —
+    // proyek mobile yang ada Pixel 7 412px dan iPhone 14 390px
+    // WebKit mingguan. lebar-konsol.spec.ts menutup celah itu di
+    // jalur singkat yang sama; tetap Chromium saja, retries 0,
+    // dan suite penuh mingguan tidak berubah.
     expect(ci).toContain(
-      "E2E_PLAYWRIGHT_ARGS='--project=chromium --retries=0 e2e/qa01-interaksi.spec.ts'",
+      "E2E_PLAYWRIGHT_ARGS='--project=chromium --retries=0 e2e/qa01-interaksi.spec.ts e2e/lebar-konsol.spec.ts'",
     );
     // e2e.sh meneruskan argumen itu; tanpa env (mingguan) suite penuh.
     expect(e2eSh).toContain('E2E_PLAYWRIGHT_ARGS');

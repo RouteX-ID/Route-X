@@ -44,7 +44,15 @@ export const CLIFilterToolbar: React.FC<CLIFilterToolbarProps> = ({
           sudah dipakai di tempat lain. */}
       {/* Tab Utama: Terpasang vs Semua */}
       <div className="flex items-center gap-2 w-full sm:w-auto min-w-0">
-        <div className="flex gap-2 p-1 bg-bg-surface-2 rounded-inner border border-border overflow-x-auto min-w-0">
+        {/* Lebar-konsol 320px: grup tab membungkus (flex-wrap),
+            bukan gulir mendatar — total kedua tab ~313px sehingga
+            tab "Katalog Lengkap" terpotong di kanan viewport
+            (right 346) walau grupnya bisa digulir. Di 390px total
+            itu muat satu baris (~326px < wadah 330px, B-1712) dan
+            di desktop juga, jadi bungkus hanya terjadi di lebar
+            yang memang tidak muat; lantai 44px per tab tidak
+            berubah. */}
+        <div className="flex flex-wrap gap-2 p-1 bg-bg-surface-2 rounded-inner border border-border min-w-0">
           <button
             type="button"
             aria-pressed={mainTab === 'installed'}
