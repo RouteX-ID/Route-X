@@ -267,6 +267,16 @@ export const RequestInspectorModal: React.FC<RequestInspectorModalProps> = ({
       <div className="space-y-6">
         {error && <QueryError message={error} onRetry={onRetry} />}
 
+        {/* D10: apa yang gagal dibaca pertama — blok pesan kesalahan
+            yang sama persis (tanpa teks/kelas baru) mendahului grid
+            metrik, bukan sesudah ID/waktu/model/waterfall. */}
+        {request.error_message && (
+          <div className="p-4 rounded-inner bg-status-error/10 border border-status-error/20 text-status-error text-xs">
+            <div className="font-semibold mb-1">{t('permintaan.pesanKesalahan')}</div>
+            <div className="font-mono">{request.error_message}</div>
+          </div>
+        )}
+
         {/* Quick Metrics Grid */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div className="py-1">
@@ -428,14 +438,6 @@ export const RequestInspectorModal: React.FC<RequestInspectorModalProps> = ({
             )}
           </div>
         </div>
-
-        {/* Error Message if any */}
-        {request.error_message && (
-          <div className="p-4 rounded-inner bg-status-error/10 border border-status-error/20 text-status-error text-xs">
-            <div className="font-semibold mb-1">{t('permintaan.pesanKesalahan')}</div>
-            <div className="font-mono">{request.error_message}</div>
-          </div>
-        )}
 
         {/* Linimasa Peristiwa (Failover & Percobaan) */}
         <div>
