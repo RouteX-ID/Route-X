@@ -6,6 +6,7 @@ import type {
   Provider,
   SystemOverview,
   RequestLog,
+  Model,
 } from '../types';
 import { useToast } from '../context/ToastContext';
 import {
@@ -24,6 +25,11 @@ import {
   simpanPrefQuickStart,
   type PrefQuickStart,
 } from '../components/dashboard/quickstartPrefs';
+import {
+  barisBuktiRespons,
+  setupSelesaiPanduan,
+  type StatusPanduan,
+} from '../components/dashboard/quickstartStatus';
 import { ChevronDown, Cpu } from 'lucide-react';
 import { localeAktif } from '../lib/bahasa/inti';
 import { useBahasa } from '../lib/bahasa/BahasaProvider';
@@ -150,8 +156,18 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
   // selama operator belum mengatur manual, keadaan ciut mengikuti status
   // setup — panduan terentang hanya selama setup belum selesai.
   const [qsPref, setQsPref] = useState<PrefQuickStart>(() => bacaPrefQuickStart());
-  // Jumlah API key untuk menilai status setup; null = belum diketahui.
-  const [jumlahKunci, setJumlahKunci] = useState<number | null>(null);
+  // Jumlah kunci Client AKTIF untuk menilai akses Client panduan;
+  // null = belum diketahui/sumber gagal (belum terukur, bukan nol).
+  const [jumlahKunciAktif, setJumlahKunciAktif] = useState<number | null>(null);
+  // D05: katalog model untuk langkah model panduan; null = belum
+  // termuat, modelGagal membedakan gagal dari katalog kosong.
+  const [daftarModel, setDaftarModel] = useState<Model[] | null>(null);
+  const [modelGagal, setModelGagal] = useState(false);
+  // D05: bukti respons pertama berhasil (definisi di
+  // quickstartStatus) — terpisah dari setup selesai. null = sumber
+  // bukti gagal/belum termuat; sekali terbukti tidak dicabut oleh
+  // kegagalan poll berikutnya dalam sesi ini.
+  const [buktiResponsPertama, setBuktiResponsPertama] = useState<boolean | null>(null);
   // Penanda muat awal selesai agar status setup tidak dinilai dari data kosong.
   const [muatAwalSelesai, setMuatAwalSelesai] = useState<boolean>(false);
   // System Telemetry collapsible — tersembunyi secara default agar Dashboard lebih ringkas
@@ -352,9 +368,11 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
     }
   }, [t]);
 
-  // Status setup dinilai sekali dari data awal: provider aktif + API key.
-  // Kegagalan membaca kunci dianggap "belum ada kunci" — panduan tetap
-  // terentang, arah aman bagi operator yang memang belum selesai setup.
+  // D05: keadaan panduan dinilai dari data nyata per langkah.
+  // Kegagalan membaca satu sumber menghasilkan "belum terukur"
+  // (null) untuk langkah itu — bukan "belum" definitif dan bukan
+  // selesai (larangan studi: jangan menandai langkah selesai
+  // ketika sumber gagal).
   useEffect(() => {
     let aktif = true;
     api.apiKeys
@@ -362,34 +380,108 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
       .then((res) => {
         if (!aktif) return;
         const items = Array.isArray(res) ? res : res.items;
-        setJumlahKunci(items?.length ?? 0);
+        // Akses Client hanya terbukti oleh kunci yang benar-benar
+        // dapat dipakai: aktif, tidak dicabut, belum kedaluwarsa.
+        const sekarang = Date.now();
+        setJumlahKunciAktif(
+          (items ?? []).filter(
+            (k) =>
+              k.enabled &&
+              !k.revoked_at &&
+              (!k.expires_at || Date.parse(k.expires_at) > sekarang),
+          ).length,
+        );
       })
       .catch(() => {
-        if (aktif) setJumlahKunci(0);
+        if (aktif) setJumlahKunciAktif(null);
+      });
+    api.models
+      .listAll()
+      .then((res) => {
+        if (!aktif) return;
+        const items = Array.isArray(res) ? res : res.items;
+        setDaftarModel(items ?? []);
+        setModelGagal(false);
+      })
+      .catch(() => {
+        if (aktif) setModelGagal(true);
+      });
+    // Bukti respons pertama: baris sukses inferensi klien tercatat
+    // dalam retensi log (from=epoch meniadakan jendela bawaan 24
+    // jam endpoint; batas 200 baris sukses terbaru menyaring baris
+    // diagnostik uji-model admin lewat barisBuktiRespons).
+    api.requests
+      .list({ status_class: 'success', limit: 200, from: '1970-01-01T00:00:00Z' })
+      .then((res) => {
+        if (!aktif) return;
+        const items = Array.isArray(res) ? res : res.items;
+        setBuktiResponsPertama((items ?? []).some(barisBuktiRespons));
+      })
+      .catch(() => {
+        if (aktif) setBuktiResponsPertama((sebelum) => sebelum ?? null);
       });
     return () => {
       aktif = false;
     };
   }, []);
 
-  const setupSelesai: boolean | null =
-    muatAwalSelesai && jumlahKunci !== null
-      ? providers.some((p) => p.enabled) && jumlahKunci > 0
-      : null;
-  // Ciut efektif: pilihan manual operator selalu menang; tanpa pilihan
-  // manual, ikuti status setup (selesai = ciut, belum = terentang).
-  // Di viewport kecil panduan mulai dalam keadaan terciut (Fase 3 P5):
-  // panduan terentang mendominasi layar pertama mobile. Keadaan awal ini
-  // hanya berlaku selama operator belum pernah mengatur manual —
-  // preferensi tersimpan selalu menang, dan lebar dinilai sekali saat
-  // halaman dimuat agar mengubah ukuran jendela tidak melipat tiba-tiba.
+  // Bukti oportunistik: respons klien berhasil yang muncul di umpan
+  // terbaru (poll 5 detik) membuktikan langkah uji tanpa menunggu
+  // muat ulang halaman — mis. sesudah pengguna menjalankan uji
+  // eksplisitnya dari alat tersambung. Hanya positif yang diambil;
+  // ketiadaan di umpan bukan bukti negatif.
+  useEffect(() => {
+    if (recentRequests.some(barisBuktiRespons)) {
+      setBuktiResponsPertama(true);
+    }
+  }, [recentRequests]);
+
+  const penyediaAktif: boolean | null = providersPernahDimuat
+    ? providers.some((p) => p.enabled)
+    : null;
+  // Model siap: model aktif terpetakan (pemetaan aktif menurut DTO)
+  // ke penyedia yang aktif. Katalog gagal = belum terukur; model
+  // terpetakan tetapi daftar penyedia belum termuat juga belum
+  // terukur, bukan belum siap.
+  const idPenyediaAktif = new Set(providers.filter((p) => p.enabled).map((p) => p.id));
+  const modelSiapObjek =
+    daftarModel?.find(
+      (m) => m.enabled && (m.providers ?? []).some((pm) => idPenyediaAktif.has(pm.provider_id)),
+    ) ?? null;
+  const modelSiap: boolean | null = modelGagal
+    ? null
+    : daftarModel === null
+      ? null
+      : modelSiapObjek !== null
+        ? true
+        : daftarModel.some((m) => m.enabled && (m.providers ?? []).length > 0) &&
+            !providersPernahDimuat
+          ? null
+          : false;
+  const statusPanduan: StatusPanduan = {
+    penyediaAktif,
+    modelSiap,
+    aksesClient: jumlahKunciAktif === null ? null : jumlahKunciAktif > 0,
+    buktiResponsPertama,
+  };
+  const setupSelesai = setupSelesaiPanduan(statusPanduan);
+  // Ciut efektif: pilihan manual operator selalu menang; tanpa
+  // pilihan manual, panduan menciut hanya bila setup selesai DAN
+  // bukti respons pertama tercatat (D05) — setup selesai saja
+  // tidak lagi menciutkan panduan sebelum inferensi pertama
+  // terbukti. Di viewport kecil panduan mulai terciut (Fase 3 P5)
+  // selama operator belum mengatur manual; lebar dinilai sekali
+  // saat halaman dimuat agar mengubah ukuran jendela tidak
+  // melipat tiba-tiba.
   const [layarKecilAwal] = useState<boolean>(
     () =>
       typeof window !== 'undefined' &&
       typeof window.matchMedia === 'function' &&
       window.matchMedia('(max-width: 639px)').matches,
   );
-  const qsCollapsed = qsPref.collapsed ?? (layarKecilAwal || (setupSelesai ?? false));
+  const qsCollapsed =
+    qsPref.collapsed ??
+    (layarKecilAwal || (setupSelesai === true && buktiResponsPertama === true));
 
   const ubahQsPref = (pref: PrefQuickStart) => {
     setQsPref(pref);
@@ -510,12 +602,14 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
 
       {/* 2. ONBOARDING & QUICK-START GUIDE — dirender sesudah status setup
           diketahui agar tidak berkedip terentang lalu menciut. */}
-      {!qsPref.dismissed && setupSelesai !== null && (
+      {!qsPref.dismissed && muatAwalSelesai && (
         <QuickStartGuide
           onNavigate={onNavigate}
           onDismiss={handleDismissQuickStart}
           collapsed={qsCollapsed}
           onToggleCollapse={handleToggleQuickStart}
+          status={statusPanduan}
+          modelUji={modelSiapObjek?.model_id ?? null}
         />
       )}
 

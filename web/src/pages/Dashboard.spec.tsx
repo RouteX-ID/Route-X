@@ -149,6 +149,8 @@ const MOCK_REQUESTS: RequestLog[] = [
   {
     id: 'req-1',
     request_id: 'req-uuid-1',
+    api_key_id: 'key-1',
+    endpoint: '/v1/chat/completions',
     status_code: 200,
     requested_model: 'gpt-4o',
     model_id: 'gpt-4o',
@@ -186,6 +188,27 @@ const mockProvidersFn = vi.fn(async () => ({ items: MOCK_PROVIDERS }));
 const mockApiKeysFn = vi.fn(async () => ({ items: [] as unknown[] }));
 const mockOverviewFn = vi.fn(async () => MOCK_OVERVIEW);
 const mockRequestsFn = vi.fn(async (_opts?: unknown) => ({ items: MOCK_REQUESTS }));
+const MOCK_MODELS = [
+  {
+    id: 'model-1',
+    model_id: 'gpt-4o',
+    display_name: 'GPT-4o',
+    capabilities: [],
+    enabled: true,
+    routing_priority: 1,
+    created_at: '2026-01-01T00:00:00Z',
+    updated_at: '2026-01-01T00:00:00Z',
+    providers: [
+      {
+        provider_id: 'prov-openai',
+        provider_name: 'openai-main',
+        display_name: 'OpenAI Production',
+        upstream_model_name: 'gpt-4o',
+      },
+    ],
+  },
+];
+const mockModelsFn = vi.fn(async () => ({ items: MOCK_MODELS }));
 
 vi.mock('../api/client', async () => {
   const { ApiErrorMock } = await import('../test/mock-bersama');
@@ -217,6 +240,10 @@ vi.mock('../api/client', async () => {
       requests: {
         list: (opts: unknown) => mockRequestsFn(opts),
       },
+      models: {
+        list: () => mockModelsFn(),
+        listAll: () => mockModelsFn(),
+      },
     },
   };
 });
@@ -233,6 +260,7 @@ describe('Dashboard Page — Modularity & Integration Spec', () => {
     mockApiKeysFn.mockImplementation(async () => ({ items: [] }));
     mockOverviewFn.mockImplementation(async () => MOCK_OVERVIEW);
     mockRequestsFn.mockImplementation(async () => ({ items: MOCK_REQUESTS }));
+    mockModelsFn.mockImplementation(async () => ({ items: MOCK_MODELS }));
   });
 
   it('merender seluruh segmen halaman Dashboard secara lengkap', async () => {
@@ -394,8 +422,8 @@ describe('Dashboard Page — Modularity & Integration Spec', () => {
     expect(localStorage.getItem('routex-quickstart-dismissed')).toBeNull();
   });
 
-  it('menciutkan panduan secara bawaan bila setup sudah selesai (provider aktif + API key ada)', async () => {
-    mockApiKeysFn.mockImplementation(async () => ({ items: [{ id: 'key-1' }] }));
+  it('menciutkan panduan secara bawaan bila setup selesai DAN bukti respons pertama tercatat (D05)', async () => {
+    mockApiKeysFn.mockImplementation(async () => ({ items: [{ id: 'key-1', enabled: true }] }));
 
     render(<Dashboard onNavigate={mockNavigate} />);
 
@@ -412,6 +440,54 @@ describe('Dashboard Page — Modularity & Integration Spec', () => {
       collapsed?: boolean | null;
     };
     expect(pref.collapsed).toBe(false);
+  });
+
+  it('D05: setup selesai tanpa bukti respons pertama: panduan tetap terentang, langkah uji disorot', async () => {
+    mockApiKeysFn.mockImplementation(async () => ({ items: [{ id: 'key-1', enabled: true }] }));
+    // Hanya baris diagnostik uji-model admin yang sukses — itu
+    // BUKAN bukti inferensi klien.
+    const diagnostik = {
+      ...MOCK_REQUESTS[0],
+      id: 'req-diag',
+      api_key_id: undefined,
+      endpoint: '/api/admin/upstreams/providers/{id}/test-model',
+    };
+    mockRequestsFn.mockImplementation(async (opts?: unknown) => {
+      const o = (opts ?? {}) as { status_class?: string };
+      return o.status_class === 'success'
+        ? { items: [diagnostik] }
+        : { items: [diagnostik, MOCK_REQUESTS[1]] };
+    });
+
+    render(<Dashboard onNavigate={mockNavigate} />);
+
+    expect(await screen.findByText('Setup selesai')).toBeInTheDocument();
+    expect(screen.getByText('Respons pertama belum tercatat')).toBeInTheDocument();
+    // Tidak menciut: isi langkah tampil, satu sorotan di langkah uji.
+    expect(screen.getByText('Sambungkan Alat lalu Uji')).toBeInTheDocument();
+    const sorotan = document.querySelectorAll('[aria-current="step"]');
+    expect(sorotan).toHaveLength(1);
+    expect(sorotan[0].textContent).toContain('Sambungkan Alat lalu Uji');
+    // Kueri bukti memakai definisi status_class=success tanpa
+    // jendela 24 jam bawaan.
+    expect(mockRequestsFn).toHaveBeenCalledWith(
+      expect.objectContaining({ status_class: 'success', from: '1970-01-01T00:00:00Z' }),
+    );
+  });
+
+  it('D05: sumber bukti gagal: belum terukur dan panduan tidak menciut', async () => {
+    mockApiKeysFn.mockImplementation(async () => ({ items: [{ id: 'key-1', enabled: true }] }));
+    mockRequestsFn.mockImplementation(async (opts?: unknown) => {
+      const o = (opts ?? {}) as { status_class?: string };
+      if (o.status_class === 'success') throw new Error('log tidak terbaca');
+      return { items: [MOCK_REQUESTS[1]] };
+    });
+
+    render(<Dashboard onNavigate={mockNavigate} />);
+
+    expect(await screen.findByText('Respons pertama belum terukur')).toBeInTheDocument();
+    expect(screen.queryByText('Respons pertama belum tercatat')).not.toBeInTheDocument();
+    expect(screen.getByText('Sambungkan Alat lalu Uji')).toBeInTheDocument();
   });
 
   it('menampilkan lagi panduan yang ditutup lewat tombol Panduan di hero', async () => {

@@ -77,8 +77,11 @@ describe('B-1667: QSG tanpa lipat dua baris + ubin selaras divide', () => {
     expect(s).toContain('whitespace-nowrap shrink-0 text-xs font-mono');
     expect(s).toContain('gap-3 mb-3');
     expect(s).not.toContain('gap-2.5 mb-2.5');
-    expect(s.match(/md:rounded-lg/g)).toHaveLength(3);
-    expect(s.match(/sm:rounded-lg/g)).toHaveLength(3);
+    // D05: ubin langkah kini 4 langkah dari SATU literal terpetakan
+    // (sm:rounded-lg sejajar breakpoint grid sm:2 kolom; divide
+    // hanya max-sm) + 3 ubin resep = 4; md:rounded-lg lama hilang.
+    expect(s.match(/md:rounded-lg/g)).toBeNull();
+    expect(s.match(/sm:rounded-lg/g)).toHaveLength(4);
   });
 });
 
