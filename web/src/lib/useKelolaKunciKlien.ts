@@ -61,6 +61,13 @@ export function useKelolaKunciKlien() {
   // Neon #4c: token urutan loadData — respons lambat dari panggilan
   // lama dibuang bila Segarkan diklik ulang sebelum selesai.
   const loadReqRef = useRef(0);
+  // UI13 zip kedua: token urutan BERSAMA bacaan daftar kunci —
+  // muatDaftarKunci dan cabang kunci loadData berbagi token ini,
+  // hanya bacaan TERAKHIR yang boleh menerapkan keys/terpotong/
+  // penanda belum-sinkron. Bacaan lama yang pulang belakangan
+  // (gagal maupun sukses) tidak menimpa daftar segar dan tidak
+  // memasang lagi banner palsu.
+  const daftarKunciReqRef = useRef(0);
 
   // Konsolidasi Client: pencarian + muat bertahap daftar (pola
   // halaman Kunci API lama — 25 kartu per muat, R-08).
@@ -130,13 +137,26 @@ export function useKelolaKunciKlien() {
     // hanya pembacaan yang berhasil yang menghapusnya. Nilai balik
     // null dipertahankan untuk pemanggil yang memerlukannya
     // (mis. sisipan lokal sesudah putar kunci).
+    // UI13 zip kedua: token urutan bersama — hasil bacaan yang
+    // bukan lagi bacaan terakhir dibuang (state tidak disentuh);
+    // nilai baliknya tetap diteruskan agar pemanggil putar kunci
+    // tidak menyisipkan duplikat atas daftar yang lebih segar.
+    const req = ++daftarKunciReqRef.current;
     try {
       const segar = await api.apiKeys.listAll();
+      if (daftarKunciReqRef.current !== req) return segar;
       setKeys(segar.items || []);
       setKeysTerpotong(!!segar.terpotong);
       setDaftarBelumSinkron(null);
+      // Pemulihan daftar juga membersihkan galat sumber kunci
+      // lama (loadError/sumberGagal) agar QueryError basi tidak
+      // tertinggal di atas daftar yang sudah segar; sumber gagal
+      // lain tidak ikut terhapus.
+      setLoadError(null);
+      hapusGagal('client.sumberKunciApi');
       return segar;
     } catch (err: unknown) {
+      if (daftarKunciReqRef.current !== req) return null;
       setDaftarBelumSinkron({ galat: err });
       return null;
     }
@@ -202,9 +222,15 @@ export function useKelolaKunciKlien() {
       }
     };
 
+    // UI13 zip kedua: cabang kunci loadData mengambil token
+    // urutan daftar yang sama dengan muatDaftarKunci — bacaan
+    // pasca-mutasi yang lebih baru membatalkan penerapan hasil
+    // cabang ini, dan sebaliknya.
+    const reqKunci = ++daftarKunciReqRef.current;
     const kunciP = mulai(() => api.apiKeys.listAll())
       .then((res) => {
         if (loadReqRef.current !== req) return;
+        if (daftarKunciReqRef.current !== reqKunci) return;
         setKeys(res?.items || []);
         setKeysTerpotong(!!res?.terpotong);
         setLoadError(null);
@@ -214,6 +240,7 @@ export function useKelolaKunciKlien() {
       })
       .catch((err: unknown) => {
         if (loadReqRef.current !== req) return;
+        if (daftarKunciReqRef.current !== reqKunci) return;
         catatGagal('client.sumberKunciApi');
         // Pesan galat nyata tampil di QueryError (paritas halaman
         // Kunci API lama, B-555) — bukan teks generik yang menelan

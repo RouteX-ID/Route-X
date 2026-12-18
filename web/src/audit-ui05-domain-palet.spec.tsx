@@ -111,25 +111,38 @@ describe('App — perintah domain palet sesudah persetujuan penjaga (UI05)', () 
     expect(screen.queryByText('Buang Perubahan Belum Tersimpan?')).toBeNull();
   });
 
-  it('draf kotor + batal → tab semula dipertahankan; setuju → pindah ke Domain', async () => {
+  // Zip kedua UI05: konsumsi niat di halaman Pengaturan yang sama
+  // lewat penjaga tab Settings (pindahTabBerpenjaga — no-op bila
+  // sudah Domain, konfirmasi hanya untuk draf CacheTab), BUKAN
+  // penjaga navigasi global App. Draf induk (domain/parameter)
+  // tidak terbuang oleh pindah tab, jadi dialog global di sini
+  // adalah dialog tak perlu; penjaga CacheTab asli dikunci di
+  // pages/Settings.spec.tsx.
+  it('draf kotor di Pengaturan → pindah ke Domain tanpa dialog global', async () => {
     render(<App />);
     await screen.findByText('Tab aktif uji: bahasa');
     fireEvent.click(screen.getByRole('button', { name: 'Buat Kotor Uji' }));
 
     await bukaPaletDanPilihDomain();
-    const batal = await screen.findByRole('button', { name: 'Tetap di Sini' });
-    fireEvent.click(batal);
-    await waitFor(() =>
-      expect(screen.queryByText('Buang Perubahan Belum Tersimpan?')).toBeNull(),
-    );
-    expect(screen.getByText('Tab aktif uji: bahasa')).toBeInTheDocument();
+    await screen.findByText('Tab aktif uji: domain');
+    expect(screen.queryByText('Buang Perubahan Belum Tersimpan?')).toBeNull();
+  });
+
+  it('sudah di Domain + draf kotor → klik ulang perintah Domain tanpa dialog, tab tetap Domain', async () => {
+    render(<App />);
+    await screen.findByText('Tab aktif uji: bahasa');
+    await bukaPaletDanPilihDomain();
+    await screen.findByText('Tab aktif uji: domain');
+    fireEvent.click(screen.getByRole('button', { name: 'Buat Kotor Uji' }));
 
     await bukaPaletDanPilihDomain();
-    const setuju = await screen.findByRole('button', {
-      name: 'Buang Perubahan & Pindah',
-    });
-    fireEvent.click(setuju);
-    await screen.findByText('Tab aktif uji: domain');
+    // Beri kesempatan dialog (bila muncul) untuk tampil.
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Palet Perintah Cepat' })).toBeNull(),
+    );
+    expect(screen.queryByText('Buang Perubahan Belum Tersimpan?')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Tetap di Sini' })).toBeNull();
+    expect(screen.getByText('Tab aktif uji: domain')).toBeInTheDocument();
   });
 
   it('dari halaman lain → Pengaturan terbuka pada tab Domain', async () => {

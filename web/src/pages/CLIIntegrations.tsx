@@ -25,6 +25,7 @@ import type { KunciBahasa } from '../lib/bahasa/kamus-id';
 import type { NilaiInterpolasi } from '../lib/bahasa/inti';
 import { getErrorMessage, pesanGalatMentah } from '../utils/error';
 import { useStatusSalin } from '../lib/useStatusSalin';
+import { EVENT_CLI_TUJUAN, ambilTujuanCLITertunda } from '../lib/tujuanCLI';
 
 // B-1932 (audit Astra CL03): bentuk jawaban inferensi minimum per
 // dialek. res.ok saja bukan bukti layanan inferensi siap — halaman
@@ -95,12 +96,18 @@ export const CLIIntegrations: React.FC = () => {
   // storage) dan saat jendela kembali fokus.
   useEffect(() => {
     const konsumsiTujuan = () => {
-      let tujuan: string | null = null;
-      try {
-        tujuan = sessionStorage.getItem('routex_cli_tujuan');
-        if (tujuan) sessionStorage.removeItem('routex_cli_tujuan');
-      } catch {
-        tujuan = null;
+      // UI02 zip kedua: niat memori tepat-sekali dari App adalah
+      // sumber utama (muatan event/toolId); sessionStorage lama
+      // tetap dibaca sebagai cadangan agar tujuan yang ditulis
+      // jalur lama tetap terkonsumsi sekali.
+      let tujuan: string | null = ambilTujuanCLITertunda();
+      if (!tujuan) {
+        try {
+          tujuan = sessionStorage.getItem('routex_cli_tujuan');
+          if (tujuan) sessionStorage.removeItem('routex_cli_tujuan');
+        } catch {
+          tujuan = null;
+        }
       }
       if (tujuan) {
         setMainTab('all');
@@ -109,10 +116,10 @@ export const CLIIntegrations: React.FC = () => {
       }
     };
     konsumsiTujuan();
-    window.addEventListener('routex:cli-tujuan', konsumsiTujuan);
+    window.addEventListener(EVENT_CLI_TUJUAN, konsumsiTujuan);
     window.addEventListener('focus', konsumsiTujuan);
     return () => {
-      window.removeEventListener('routex:cli-tujuan', konsumsiTujuan);
+      window.removeEventListener(EVENT_CLI_TUJUAN, konsumsiTujuan);
       window.removeEventListener('focus', konsumsiTujuan);
     };
   }, []);

@@ -46,19 +46,14 @@ export const Settings: React.FC = () => {
   // perintah (mis. Domain) dikonsumsi tepat sekali — saat halaman
   // baru terpasang lewat nilai tertunda di inisialisasi ini, dan
   // saat halaman sudah terpasang lewat event di bawah. Identitas
-  // hanya dikirim App sesudah persetujuan penjaga navigasi, jadi
-  // konsumsi di sini langsung memindah tab tanpa dialog kedua.
+  // hanya dikirim App sesudah persetujuan penjaga navigasi (dari
+  // halaman lain) atau langsung saat Pengaturan sudah terbuka —
+  // konsumsi saat sudah terpasang lewat pindahTabBerpenjaga di
+  // bawah (UI05 zip kedua), inisialisasi ini hanya untuk
+  // kedatangan yang penjaganya sudah disetujui App.
   const [activeTab, setActiveTab] = useState<SettingsTab>(
     () => ambilTabPengaturanTertunda() ?? 'domain',
   );
-  useEffect(() => {
-    const konsumsiTujuanTab = () => {
-      const tujuan = ambilTabPengaturanTertunda();
-      if (tujuan) { setActiveTab(tujuan); setTabFokus(tujuan); }
-    };
-    window.addEventListener(EVENT_TAB_PENGATURAN, konsumsiTujuanTab);
-    return () => window.removeEventListener(EVENT_TAB_PENGATURAN, konsumsiTujuanTab);
-  }, []);
   // UI06 (audit Astra): pola fokus komposit tablist — indeks fokus
   // terpisah dari activeTab. Satu tab ber-tabIndex 0 (titik masuk
   // Tab), sisanya -1; ArrowUp/Down (dan Left/Right untuk grid
@@ -117,6 +112,24 @@ export const Settings: React.FC = () => {
     if (tab === activeTab) return;
     void mintaPindahTab(() => { setActiveTab(tab); setTabFokus(tab); });
   };
+
+  // UI05 zip kedua: niat tab dari palet pada halaman yang SUDAH
+  // terpasang dikonsumsi lewat pindahTabBerpenjaga yang sama
+  // dengan klik tab — sudah di Domain berarti no-op (tanpa
+  // dialog buang-perubahan tak perlu, draf utuh), draf CacheTab
+  // kotor tetap meminta satu konfirmasi, batal mempertahankan
+  // tab semula. Ref menjaga handler event selalu memakai
+  // activeTab/cacheKotor terbaru tanpa mendaftar ulang listener.
+  const pindahTabRef = useRef(pindahTabBerpenjaga);
+  pindahTabRef.current = pindahTabBerpenjaga;
+  useEffect(() => {
+    const konsumsiTujuanTab = () => {
+      const tujuan = ambilTabPengaturanTertunda();
+      if (tujuan) pindahTabRef.current(tujuan);
+    };
+    window.addEventListener(EVENT_TAB_PENGATURAN, konsumsiTujuanTab);
+    return () => window.removeEventListener(EVENT_TAB_PENGATURAN, konsumsiTujuanTab);
+  }, []);
 
   // Pengaturan Runtime state
   const [settings, setSettings] = useState<RuntimeSettingItem[]>([]);
@@ -642,6 +655,12 @@ export const Settings: React.FC = () => {
     // selagi lepas (konfirmasi/DELETE) berjalan, termasuk submit
     // Enter yang melewati tombol nonaktif.
     if (mutasiDomainRef.current !== null) return;
+    // UI14 zip kedua: cerminkan penjaga lepas — simpan atas
+    // konfigurasi yang sedang dimuat / basi (segarkan terakhir
+    // gagal atas data lama) ditolak di handler, termasuk submit
+    // Enter yang melewati tombol nonaktif.
+    if (isDomainLoading) return;
+    if (domainError != null && domainConfig != null) return;
     const domain = inputDomain.trim().toLowerCase();
     // Validasi per label (V-FF-19): regex lama menolak semua label ber-"--"
     // termasuk punycode sah seperti xn--mnchen-3ya.de.
@@ -732,7 +751,12 @@ export const Settings: React.FC = () => {
       await api.system.domain.delete();
       setInputDomain('');
       setDomainFeedback({ type: 'info', kunci: 'pengaturan.domainDilepasPesan' });
-      void loadDomainConfig();
+      // UI14 zip kedua: kunci mutasi dipertahankan hingga GET
+      // sinkronisasi pasca-DELETE selesai (loadDomainConfig
+      // menelan galatnya sendiri) — finally di bawah baru
+      // melepas kunci sesudahnya, jadi simpan tidak bisa
+      // menyela selagi sinkronisasi berjalan.
+      await loadDomainConfig();
     } catch (err: unknown) {
       const pesan = nilaiPesanGalat(err);
       setDomainFeedback({

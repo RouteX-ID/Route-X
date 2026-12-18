@@ -45,7 +45,7 @@ export const Login: React.FC = () => {
   const [passwordError, setPasswordError] = useState<KunciGalatSandi | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [setupHint, setSetupHint] = useState<SetupHintResponse | null>(null);
-  const [copiedEmail, tandaiCopiedEmail] = useStatusSalin(false);
+  const [copiedEmail, tandaiCopiedEmail, aturCopiedEmail] = useStatusSalin(false);
 
   // UI09: ref kedua input + penanda percobaan submit gagal —
   // fokus dipindah ke field salah pertama dari efek SESUDAH galat
@@ -100,6 +100,10 @@ export const Login: React.FC = () => {
       tandaiCopiedEmail(true);
       toast.success(t('login.emailDisalin'), t('palet.disalin'));
     } catch (err: unknown) {
+      // UI07 zip kedua: salin gagal sesudah salin sukses <2 detik
+      // tidak boleh menyisakan label "Tersalin" basi dari timer
+      // penandaan sebelumnya — reset status salin saat itu juga.
+      aturCopiedEmail(false);
       toast.error(
         t('login.gagalMenyalin', {
           pesan: pesanGalatMentah(err),

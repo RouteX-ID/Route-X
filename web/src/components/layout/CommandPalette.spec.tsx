@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, act } from '@testing-library/react';
 import { CommandPalette } from './CommandPalette';
 import { Drawer } from '../common/Drawer';
 
@@ -312,6 +312,69 @@ describe('CommandPalette — Enter/panah hanya dari input combobox (UI01)', () =
     event.preventDefault();
     fireEvent(screen.getByRole('combobox'), event);
     expect(onNavigate).not.toHaveBeenCalled();
+  });
+});
+
+// UI01 balapan fokus (e2e qa01 di lingkungan lambat): palet dulu
+// memasang timer fokus 50ms ke input DI SAMPING fokus awal
+// FocusTrap. Pengguna yang Tab ke tombol Tutup sebelum timer itu
+// meletus kehilangan fokus kembali ke input, sehingga Enter
+// berikutnya mendarat di input dan menjalankan perintah tersorot
+// pertama (Dasbor) alih-alih menutup. Fokus awal wajib tunggal
+// (FocusTrap) — sesudah input terfokus dan pengguna berpindah,
+// tidak ada timer tertunda yang boleh merebut fokus.
+describe('CommandPalette — balapan fokus awal vs Tab ke Tutup (UI01)', () => {
+  function bukaLaluPindahKeTutup() {
+    const onNavigate = vi.fn();
+    const onClose = vi.fn();
+    render(
+      <CommandPalette isOpen={true} onClose={onClose} onNavigate={onNavigate} onSelectCLI={vi.fn()} />
+    );
+    const combobox = screen.getByRole('combobox');
+    // Fokus awal FocusTrap (delayInitialFocus satu tick).
+    act(() => {
+      vi.advanceTimersByTime(0);
+    });
+    expect(document.activeElement).toBe(combobox);
+    // Tab dari input mendarat di tombol Tutup.
+    const tutup = screen.getByRole('button', { name: 'Tutup palet perintah' });
+    tutup.focus();
+    expect(document.activeElement).toBe(tutup);
+    // Waktu berjalan melewati jendela timer fokus lama (50ms):
+    // fokus TIDAK boleh direbut kembali ke input.
+    act(() => {
+      vi.advanceTimersByTime(100);
+    });
+    expect(document.activeElement).toBe(tutup);
+    return { tutup, onNavigate, onClose };
+  }
+
+  it('UI01: Enter pada Tutup sesudah jendela timer hanya menutup, tidak menavigasi', () => {
+    vi.useFakeTimers();
+    try {
+      const { tutup, onNavigate, onClose } = bukaLaluPindahKeTutup();
+      expect(fireEvent.keyDown(tutup, { key: 'Enter' })).toBe(true);
+      expect(onNavigate).not.toHaveBeenCalled();
+      fireEvent.click(tutup);
+      expect(onClose).toHaveBeenCalledTimes(1);
+      expect(onNavigate).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('UI01: Space pada Tutup sesudah jendela timer hanya menutup, tidak menavigasi', () => {
+    vi.useFakeTimers();
+    try {
+      const { tutup, onNavigate, onClose } = bukaLaluPindahKeTutup();
+      expect(fireEvent.keyDown(tutup, { key: ' ' })).toBe(true);
+      expect(onNavigate).not.toHaveBeenCalled();
+      fireEvent.click(tutup);
+      expect(onClose).toHaveBeenCalledTimes(1);
+      expect(onNavigate).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

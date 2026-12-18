@@ -289,6 +289,34 @@ describe('Login — audit UI07/UI08/UI09/UI10', () => {
     expect(screen.getByText('Kata sandi wajib diisi.')).toBeInTheDocument();
   });
 
+  it('UI07 zip kedua: salin sukses lalu gagal <2 detik → label Tersalin basi direset', async () => {
+    const tulisClipboard = vi.fn()
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error('clipboard ditolak'));
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: tulisClipboard },
+      configurable: true,
+    });
+    render(<ToastProvider><Login /></ToastProvider>);
+    const salin = await screen.findByRole('button', { name: /salin dan isi email otomatis/i });
+    fireEvent.click(salin);
+    expect(await screen.findByText('Tersalin')).toBeInTheDocument();
+    const execAsli = document.execCommand;
+    document.execCommand = vi.fn(() => false);
+    try {
+      fireEvent.click(salin);
+      // Toast galat membuktikan percobaan kedua selesai; label
+      // harus sudah direset SAAT ITU juga, bukan menunggu timer
+      // 2 detik dari salin sukses pertama.
+      await waitFor(() => expect(screen.getByText(/Gagal menyalin/)).toBeInTheDocument(), { timeout: 1000 });
+      expect(screen.queryByText('Tersalin')).not.toBeInTheDocument();
+      expect(screen.getByText('Salin & Isi')).toBeInTheDocument();
+      expect((screen.getByLabelText(/Alamat Email/) as HTMLInputElement).value).toBe('admin@routex.local');
+    } finally {
+      document.execCommand = execAsli;
+    }
+  });
+
   it('UI09: hanya sandi salah → fokus sandi', async () => {
     render(<ToastProvider><Login /></ToastProvider>);
     await screen.findByRole('button', { name: /salin dan isi email otomatis/i });
