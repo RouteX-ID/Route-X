@@ -75,7 +75,7 @@ REPO_URL="${REPO_URL:-https://github.com/RouteX-ID/Route-X.git}"
 # installer ini — perbarui di sini saat menerbitkan rilis baru
 # (masuk checklist rilis). Didefinisikan di atas karena tahap clone
 # di bawah mengunci src ke tag ini (B-724).
-RELEASE_TAG="v1.8.0"
+RELEASE_TAG="v1.9.0"
 INSTALL_DIR="/opt/routex"
 SRC_DIR=""
 
