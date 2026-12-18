@@ -246,3 +246,25 @@ describe('Observability — label bucket tanpa entitas (B-1602)', () => {
     ).toBeInTheDocument();
   });
 });
+
+// D11 (studi zip kedua): ringkasan grafik tidak hanya untuk teknologi
+// bantu dan nilainya bersatuan — string labelGrafikObs yang sama tampil
+// sebagai teks terlihat di bawah wadah grafik, nilai terakhir/puncak
+// diformat formatNilaiTooltipObs (latensi "ms", bukan angka mentah).
+describe('Observability — ringkasan grafik terlihat bersatuan (D11)', () => {
+  it('metrik Latensi: teks terlihat memuat metrik, rentang, dan satuan ms', async () => {
+    seriesMock.mockResolvedValue({
+      points: [
+        { timestamp: '2026-11-06T00:00:00Z', requests: 10, errors: 0, tokens: 100, cost_usd: 0.1, p95_latency_ms: 120 },
+        { timestamp: '2026-11-06T01:00:00Z', requests: 12, errors: 0, tokens: 120, cost_usd: 0.1, p95_latency_ms: 80 },
+      ],
+    });
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Metrik Latensi' }));
+
+    const ringkasan =
+      'Grafik Latensi rentang 24 Jam: nilai terakhir 80,0 ms, puncak 120,0 ms';
+    expect(await screen.findByText(ringkasan)).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: ringkasan })).toBeInTheDocument();
+  });
+});

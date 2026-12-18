@@ -432,12 +432,29 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
     .filter((v) => v != null)
     .map((v) => Number(v))
     .filter((n) => Number.isFinite(n));
+  // D11: nilai terakhir/puncak bersatuan per metrik lewat formatter
+  // tooltip yang sudah ada (latensi ms, biaya $, error_rate %,
+  // throughput permintaan/dtk) — bukan formatAngka mentah tanpa satuan.
   const labelGrafikObs = t('umum.labelGrafik', {
     metrik: labelMetrikGrafik(metric),
     rentang: labelRentangWaktu(windowTime),
-    terakhir: nilaiGrafik.length > 0 ? formatAngka(nilaiGrafik[nilaiGrafik.length - 1]) : '—',
-    puncak: nilaiGrafik.length > 0 ? formatAngka(Math.max(...nilaiGrafik)) : '—',
+    terakhir:
+      nilaiGrafik.length > 0
+        ? formatNilaiTooltipObs(metric, nilaiGrafik[nilaiGrafik.length - 1])[0]
+        : '—',
+    puncak:
+      nilaiGrafik.length > 0
+        ? formatNilaiTooltipObs(metric, Math.max(...nilaiGrafik))[0]
+        : '—',
   });
+  // D11: ringkasan yang sama tampil sebagai teks terlihat hanya saat
+  // grafiknya sendiri tampil (bukan saat memuat/gagal/kosong/belum
+  // terukur — keadaan itu sudah berpenanda sendiri).
+  const grafikObsTampil =
+    seriesAktif.length > 0 &&
+    keadaanMuat({ memuat: isLoading, gagal: seriGagal, jumlah: seriesAktif.length }) !==
+      'gagal' &&
+    !((metric === 'latency' || metric === 'error_rate') && !adaPermintaanTerukur);
 
   useEffect(() => {
     void loadData();
@@ -782,6 +799,11 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
             </div>
           )}
         </div>
+        {grafikObsTampil && (
+          <p className="mt-2 text-label text-text-muted font-mono tabular-nums">
+            {labelGrafikObs}
+          </p>
+        )}
       </section>
 
       {/* Breakdown Komposisi & Runtime Server */}
