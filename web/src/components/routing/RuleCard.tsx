@@ -318,7 +318,10 @@ export const RuleCard: React.FC<RuleCardProps> = ({
                       <React.Fragment key={`${modelId}-${i}`}>
                         {i > 0 && <ArrowRight className="w-3 h-3 text-text-muted/60 shrink-0" aria-hidden="true" />}
                         <span className="px-2 py-0.5 rounded border border-border/70 bg-bg-surface-2 font-mono text-label text-text-primary font-medium hover:border-accent/40 transition-colors shadow-sm">
-                          {`T${i + 1}: ${mObj?.display_name || modelId}`}
+                          {/* D09: label peran teks dari kamus yang sudah
+                              ada, bukan jargon T1:/T2: — urutan panah saja
+                              tidak menyatakan peran langkah. */}
+                          {`${i === 0 ? t('penyedia.utama') : t('penyedia.cadanganNomor', { nomor: i })}: ${mObj?.display_name || modelId}`}
                         </span>
                       </React.Fragment>
                     );

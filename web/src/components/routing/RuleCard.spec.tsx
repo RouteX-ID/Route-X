@@ -1,4 +1,5 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { aturBahasaAktif } from '../../lib/bahasa/inti';
 import { render, screen } from '@testing-library/react';
 import { RuleCard } from './RuleCard';
 import type { Provider, RoutingRule } from '../../types';
@@ -216,5 +217,49 @@ describe('RuleCard renderStrategyVisual (B-1517 O-5)', () => {
     renderKartu('sticky_sessions');
     expect(screen.queryByText('Round Robin')).not.toBeInTheDocument();
     expect(screen.getByText('sticky_sessions')).toBeInTheDocument();
+  });
+});
+
+// D09 (studi zip kedua): langkah rantai cadangan berlabel peran teks
+// (Utama/Cadangan #n dari kamus yang sudah ada), bukan jargon T1:/T2: —
+// urutan saja tidak menyatakan peran langkah.
+describe('RuleCard rantai cadangan berlabel peran (D09)', () => {
+  afterEach(() => aturBahasaAktif('id'));
+
+  const renderRantai = () =>
+    render(
+      <RuleCard
+        rule={{
+          ...buatRule('priority'),
+          pipeline: {
+            strategy: 'priority',
+            attempts: 3,
+            models: ['gpt-5', 'gemini-2-5-pro', 'claude-sonnet'],
+          },
+        }}
+        models={[]}
+        providers={[]}
+        onEdit={vi.fn()}
+        onConfigureProviders={vi.fn()}
+        onToggle={vi.fn()}
+        onDelete={vi.fn()}
+      />,
+    );
+
+  it('id: Utama/Cadangan #1/Cadangan #2, tanpa T1:', () => {
+    renderRantai();
+    expect(screen.getByText('Utama: gpt-5')).toBeInTheDocument();
+    expect(screen.getByText('Cadangan #1: gemini-2-5-pro')).toBeInTheDocument();
+    expect(screen.getByText('Cadangan #2: claude-sonnet')).toBeInTheDocument();
+    expect(screen.queryByText(/^T\d+:/)).not.toBeInTheDocument();
+  });
+
+  it('en: Primary/Backup #1/Backup #2, tanpa T1:', () => {
+    aturBahasaAktif('en');
+    renderRantai();
+    expect(screen.getByText('Primary: gpt-5')).toBeInTheDocument();
+    expect(screen.getByText('Backup #1: gemini-2-5-pro')).toBeInTheDocument();
+    expect(screen.getByText('Backup #2: claude-sonnet')).toBeInTheDocument();
+    expect(screen.queryByText(/^T\d+:/)).not.toBeInTheDocument();
   });
 });
