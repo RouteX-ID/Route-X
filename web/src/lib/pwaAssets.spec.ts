@@ -55,8 +55,13 @@ describe('aset PWA di web/public', () => {
 describe('service worker hasil cap postbuild (PWA01+PWA02)', () => {
   // Bangun fixture dist: index.html merujuk entry JS + CSS + modulepreload
   // vendor; entry mengimpor vendor secara statis dan memuat chunk malas
-  // secara dinamis; CSS merujuk font. Chunk malas BUKAN bootstrap.
-  function capFixture(): string {
+  // halaman lain + chunk Dashboard (rute awal) secara dinamis; Dashboard
+  // mengimpor dep statis dan subchunk grafik secara dinamis (backtick,
+  // seperti hasil build Vite asli); CSS merujuk font. Chunk malas halaman
+  // lain BUKAN bootstrap, tetapi chunk rute awal beserta penutup impornya
+  // wajib ikut precache (PWA02 zip kedua: tanpa itu muat luring pertama
+  // berhenti di kerangka Suspense halaman awal).
+  function capFixture(tanpaDashboard = false): string {
     const akar = mkdtempSync(join(tmpdir(), 'routex-pwa-'));
     try {
       mkdirSync(join(akar, 'scripts'));
@@ -71,10 +76,19 @@ describe('service worker hasil cap postbuild (PWA01+PWA02)', () => {
       );
       writeFileSync(
         join(akar, 'dist', 'assets', 'index-aaa.js'),
-        'import{x}from"./vendor-bbb.js";const m=["assets/malas-ddd.js"];import("./malas-ddd.js");console.log(x,m);',
+        'import{x}from"./vendor-bbb.js";const m=["assets/malas-ddd.js","assets/Dashboard-ggg.js"];' +
+          'import("./malas-ddd.js");import(`./Dashboard-ggg.js`);console.log(x,m);',
       );
       writeFileSync(join(akar, 'dist', 'assets', 'vendor-bbb.js'), 'export const x=1;');
       writeFileSync(join(akar, 'dist', 'assets', 'malas-ddd.js'), 'export const y=2;');
+      if (!tanpaDashboard) {
+        writeFileSync(
+          join(akar, 'dist', 'assets', 'Dashboard-ggg.js'),
+          'import{d}from"./dep-dasbor-hhh.js";import(`./grafik-iii.js`);console.log(d);',
+        );
+        writeFileSync(join(akar, 'dist', 'assets', 'dep-dasbor-hhh.js'), 'export const d=3;');
+        writeFileSync(join(akar, 'dist', 'assets', 'grafik-iii.js'), 'export const g=4;');
+      }
       writeFileSync(
         join(akar, 'dist', 'assets', 'index-ccc.css'),
         '@font-face{src:url(/assets/font-eee.woff2) format("woff2"),url(/assets/font-fff.woff) format("woff")}',
@@ -131,7 +145,7 @@ describe('service worker hasil cap postbuild (PWA01+PWA02)', () => {
     return { precache, terhapus };
   }
 
-  it('PWA02: install mem-precache aset bootstrap build (entry, impor, CSS, font), bukan chunk malas', async () => {
+  it('PWA02: install mem-precache aset bootstrap + chunk rute awal, bukan chunk malas halaman lain', async () => {
     const { precache } = await jalankanSw(capFixture());
     expect(precache).toEqual(
       expect.arrayContaining([
@@ -142,11 +156,39 @@ describe('service worker hasil cap postbuild (PWA01+PWA02)', () => {
         '/assets/vendor-bbb.js',
         '/assets/index-ccc.css',
         '/assets/font-eee.woff2',
+        // Rute awal: chunk Dashboard, dep statisnya, dan subchunk malas
+        // di dalamnya (grafik) — ketiganya dibutuhkan halaman pertama.
+        '/assets/Dashboard-ggg.js',
+        '/assets/dep-dasbor-hhh.js',
+        '/assets/grafik-iii.js',
       ]),
     );
     expect(precache).not.toContain('/assets/malas-ddd.js');
     // Font .woff cadangan peramban lama tidak di-precache.
     expect(precache).not.toContain('/assets/font-fff.woff');
+  });
+
+  it('PWA02: cap gagal keras bila chunk rute awal Dashboard tidak ada di dist', () => {
+    // Tanpa chunk rute awal yang dapat dikenali, build berhenti daripada
+    // mengirim precache yang diam-diam berhenti di kerangka saat luring.
+    let galat: unknown = null;
+    try {
+      capFixture(true);
+    } catch (e) {
+      galat = e;
+    }
+    expect(galat).not.toBeNull();
+    const stderr = String((galat as { stderr?: unknown })?.stderr ?? '');
+    expect(stderr).toContain('Dashboard');
+  });
+
+  it('PWA02: placeholder pra-React berpetunjuk kondisional tanpa menyatakan luring', () => {
+    const html = readFileSync(join(process.cwd(), 'index.html'), 'utf8');
+    expect(html).toContain('Memuat Konsol Route-X');
+    // Petunjuk pemulihan terbaca sebelum React/bootstrap jalan, tetapi
+    // dirumuskan kondisional: jaringan lambat tidak boleh dinyatakan
+    // luring hanya karena placeholder masih tampil.
+    expect(html).toContain('Bila tampilan ini tidak berubah, periksa koneksi internet Anda lalu muat ulang halaman.');
   });
 
   it('PWA01: activate hanya menghapus cache lama milik Route-X, cache asing utuh', async () => {

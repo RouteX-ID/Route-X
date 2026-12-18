@@ -25,15 +25,16 @@
    terhapus (audit Astra PWA01).
 
    Precache install memuat shell dokumen PLUS aset bootstrap build
-   (entry JS, impor statisnya, CSS, dan font yang dirujuk CSS): daftar
-   itu ditanam cap-versi-sw.mjs dari dist/index.html menggantikan
-   penanda di bawah. Tanpa itu muat ulang luring pertama berhenti di
-   kerangka "Memuat" karena aset awal diunduh sebelum SW mengendalikan
-   halaman (audit Astra PWA02). addAll bersifat atomik: satu aset
-   bootstrap gagal diunduh, install gagal dan versi lama tetap
-   melayani — versi baru hanya terbit setelah semua aset penting ada.
-   Chunk malas (impor dinamis per halaman) sengaja tidak di-precache;
-   ia masuk cache lewat fetch cache-first saat pertama dibuka daring. */
+   (entry JS, impor statisnya, CSS, dan font yang dirujuk CSS) PLUS
+   chunk rute awal Dashboard beserta penutup impornya: daftar itu
+   ditanam cap-versi-sw.mjs dari dist/index.html menggantikan penanda
+   di bawah. Tanpa itu muat ulang luring pertama berhenti di kerangka
+   "Memuat" karena aset awal diunduh sebelum SW mengendalikan halaman
+   (audit Astra PWA02). addAll bersifat atomik: satu aset bootstrap
+   gagal diunduh, install gagal dan versi lama tetap melayani — versi
+   baru hanya terbit setelah semua aset penting ada. Chunk malas
+   halaman LAIN sengaja tidak di-precache; ia masuk cache lewat fetch
+   cache-first saat pertama dibuka daring. */
 const PREFIKS_CACHE = 'routex-static-';
 const CACHE = PREFIKS_CACHE + '__ROUTEX_VERSI_SW__';
 const ASSETS_RE = /^\/assets\//;
