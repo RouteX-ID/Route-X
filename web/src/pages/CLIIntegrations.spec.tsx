@@ -515,6 +515,36 @@ describe('CLIIntegrations — rekonsiliasi pindai ulang (CL01/B-1930)', () => {
       );
     });
   });
+
+  // CL01 celah ingatan targetPerMode (sensus zip kedua): entri
+  // ingatan mode asal yang berasal dari potret bersih lama tidak
+  // boleh menghidupkan target host lama saat operator kembali ke
+  // mode itu sesudah konflik — yang tampil/payload adalah nilai
+  // host terbaru, dan konflik bersih karena pilihan = host.
+  it('draf routing + konflik model-b + kembali ke mode Model → target host model-b, bukan ingatan model-a', async () => {
+    vi.mocked(api.cli.detected).mockResolvedValueOnce(dataTarget('model-a'));
+    render(<CLIIntegrations />);
+    expect(await screen.findByText(/\(model-a\)/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Buka konfigurasi target/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Perutean|Routing/i }));
+    expect(await screen.findByText(/\(smart-failover\)/)).toBeInTheDocument();
+
+    vi.mocked(api.cli.detected).mockResolvedValueOnce(dataTarget('model-b'));
+    fireEvent.click(screen.getAllByRole('button', { name: /Pindai Ulang/i })[0]);
+    expect(await screen.findByText(/Konflik pindai ulang.*model-b/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /1\. Model/ }));
+    expect(await screen.findByText(/\(model-b\)/)).toBeInTheDocument();
+    expect(screen.queryByText(/\(model-a\)/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Konflik pindai ulang/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Terapkan ke CLI/i }));
+    await waitFor(() => {
+      expect(vi.mocked(api.cli.configure)).toHaveBeenCalledWith(
+        expect.objectContaining({ tool_id: 'claude', mode: 'model_only', target: 'model-b' }),
+      );
+    });
+  });
 });
 
 // Audit Astra CL03 (B-1932): res.ok saja bukan bukti inferensi —
@@ -607,6 +637,50 @@ describe('CLIIntegrations — validitas protokol uji + alamat gateway API (B-193
       expect(
         await screen.findByText(/respons HTTP 200 bukan jawaban inferensi yang sah/i),
       ).toBeInTheDocument();
+      expect(screen.queryByText(/• Terhubung/)).not.toBeInTheDocument();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  // CL03 celah cabang HTTP gagal (sensus zip kedua): pesan mentah
+  // badan tidak boleh tampil dan kode status aktual wajib tampil.
+  it('CL03: HTTP 401 ber-error.message tidak menampilkan pesan mentah, kode 401 tampil', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(JSON.stringify({ error: { message: 'detail-hulu-apa-pun' } }), {
+            status: 401,
+            headers: { 'Content-Type': 'application/json' },
+          }),
+      ),
+    );
+    try {
+      await renderDanKlikUji();
+      expect(await screen.findByText(/Uji koneksi gagal: HTTP 401/)).toBeInTheDocument();
+      expect(screen.queryByText(/detail-hulu-apa-pun/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/• Terhubung/)).not.toBeInTheDocument();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('CL03: HTTP 502 tanpa badan JSON tidak menampilkan isi mentah, kode 502 tampil', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response('halaman perantara mentah', {
+            status: 502,
+            headers: { 'Content-Type': 'text/html' },
+          }),
+      ),
+    );
+    try {
+      await renderDanKlikUji();
+      expect(await screen.findByText(/Uji koneksi gagal: HTTP 502/)).toBeInTheDocument();
+      expect(screen.queryByText(/halaman perantara mentah/)).not.toBeInTheDocument();
       expect(screen.queryByText(/• Terhubung/)).not.toBeInTheDocument();
     } finally {
       vi.unstubAllGlobals();

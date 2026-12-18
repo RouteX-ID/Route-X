@@ -358,8 +358,27 @@ export const CLIIntegrations: React.FC = () => {
           } else {
             merged[t.id] = prev;
             mergedAwal[t.id] = { ...server, apiKey: awal.apiKey };
-            if (hostBerubah && (server.mode !== prev.mode || server.target !== prev.target)) {
-              konflikBaru[t.id] = { mode: server.mode, target: server.target };
+            if (hostBerubah) {
+              // CL01 (sensus zip kedua): selaraskan ingatan
+              // targetPerMode pada cabang draf. Entri ingatan
+              // untuk mode host yang sama persis dengan potret
+              // lama adalah sisa keadaan bersih, bukan pilihan
+              // draf operator — ganti dengan target host terbaru
+              // agar perjalanan mode pulang-pergi sesudah konflik
+              // tidak menghidupkan target host lama. Entri yang
+              // menyimpang dari potret adalah draf operator dan
+              // dipertahankan apa adanya.
+              const ingatanTool = ingatanBaru[t.id];
+              if (
+                ingatanTool &&
+                server.mode === awal.mode &&
+                ingatanTool[server.mode] === awal.target
+              ) {
+                ingatanBaru[t.id] = { ...ingatanTool, [server.mode]: server.target };
+              }
+              if (server.mode !== prev.mode || server.target !== prev.target) {
+                konflikBaru[t.id] = { mode: server.mode, target: server.target };
+              }
             }
           }
         });
@@ -740,19 +759,19 @@ export const CLIIntegrations: React.FC = () => {
               },
         }));
       } else {
-        let errDetail = `HTTP ${res.status}`;
-        try {
-          const errJson = JSON.parse(teksBadan);
-          if (errJson?.error?.message) errDetail = errJson.error.message;
-          else if (errJson?.message) errDetail = errJson.message;
-        } catch {}
+        // CL03 (sensus zip kedua): HTTP gagal tidak menampilkan
+        // pesan mentah badan respons — simpan status aktual dan
+        // tampilkan lewat kunci kamus, sama seperti cabang
+        // respons tidak sah di atas.
         setDiagStatus((prev) => ({
           ...prev,
           [toolId]: {
             testing: false,
             latency,
             ok: false,
-            message: errDetail,
+            status: res.status,
+            kunci: 'cli.ujiGagalHttp' as const,
+            nilai: { status: res.status },
           },
         }));
       }

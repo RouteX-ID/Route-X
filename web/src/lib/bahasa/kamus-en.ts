@@ -2086,6 +2086,7 @@ export const kamusEn: Record<KunciBahasa, string> = {
   'cli.uji': 'Test',
   'cli.ujiDibatalkanBelumAdaModel': 'Connection test cancelled: no models are registered in the catalogue to test yet. Sync models from the provider first.',
   'cli.ujiDibatalkanModelGagal': 'Connection test cancelled: the model list failed to load, so the catalogue state cannot yet be confirmed. Reload the page and try again.',
+  'cli.ujiGagalHttp': 'Connection test failed: HTTP {status}.',
   'cli.ujiMelewatiBatasWaktu': 'Connection test exceeded the 20-second limit — the gateway did not respond.',
   'cli.ujiResponsTidakSah': 'Connection test failed: the HTTP {status} response is not a valid inference reply.',
   'cli.ujiSambunganAria': 'Test connection {nama}',
