@@ -600,6 +600,18 @@ describe('CLIIntegrations — validitas protokol uji + alamat gateway API (B-193
         }),
       /respons HTTP 200 bukan jawaban inferensi yang sah/i,
     ],
+    [
+      // Sisa CL03 (batch sesudah zip kedua): gateway tidak pernah
+      // mengeluarkan content kosong — blok teks kosong disisipkan —
+      // jadi array kosong hanya dari perantara/upstream asing.
+      'Anthropic content array kosong berstatus 200',
+      () =>
+        new Response(JSON.stringify({ type: 'message', content: [] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      /respons HTTP 200 bukan jawaban inferensi yang sah/i,
+    ],
   ];
 
   for (const [nama, buatRespons, polaPesan] of kasusTidakSah) {
@@ -741,6 +753,124 @@ describe('CLIIntegrations — validitas protokol uji + alamat gateway API (B-193
       );
       expect(await screen.findByText(/200 OK • Terhubung$/)).toBeInTheDocument();
       expect(screen.getByText(/^\d+ ms$/)).toBeInTheDocument();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  // Sisa CL03: message objek kosong bukan jawaban inferensi dari
+  // jalur mana pun; anti-pengetatan-berlebih: teks kosong Anthropic,
+  // content kosong OpenAI, dan content null + tool_calls tetap sah
+  // (gateway/model reasoning memang bisa mengeluarkannya).
+  async function renderDanKlikUjiOpenAI() {
+    render(<CLIIntegrations />);
+    await waitFor(() => {
+      expect(screen.getByText('Claude Code')).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Katalog Lengkap/i }));
+    await waitFor(() => {
+      expect(screen.getByText('OpenCode Interpreter')).toBeInTheDocument();
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Uji sambungan OpenCode Interpreter' }),
+    );
+  }
+
+  it('CL03 sisa: OpenAI choices message objek kosong tidak dinyatakan Terhubung', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(JSON.stringify({ choices: [{ message: {} }] }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          }),
+      ),
+    );
+    try {
+      await renderDanKlikUjiOpenAI();
+      expect(
+        await screen.findByText(/respons HTTP 200 bukan jawaban inferensi yang sah/i),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/• Terhubung/)).not.toBeInTheDocument();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('CL03 sisa anti-pengetatan: Anthropic blok teks kosong tetap Terhubung', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({
+              type: 'message',
+              content: [{ type: 'text', text: '' }],
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          ),
+      ),
+    );
+    try {
+      await renderDanKlikUji();
+      expect(await screen.findByText(/200 OK • Terhubung$/)).toBeInTheDocument();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('CL03 sisa anti-pengetatan: OpenAI content kosong tetap Terhubung', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({
+              choices: [{ message: { role: 'assistant', content: '' } }],
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          ),
+      ),
+    );
+    try {
+      await renderDanKlikUjiOpenAI();
+      expect(await screen.findByText(/200 OK • Terhubung$/)).toBeInTheDocument();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('CL03 sisa anti-pengetatan: OpenAI content null + tool_calls tetap Terhubung', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({
+              choices: [
+                {
+                  message: {
+                    role: 'assistant',
+                    content: null,
+                    tool_calls: [
+                      {
+                        id: 'call_1',
+                        type: 'function',
+                        function: { name: 'ping', arguments: '{}' },
+                      },
+                    ],
+                  },
+                },
+              ],
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          ),
+      ),
+    );
+    try {
+      await renderDanKlikUjiOpenAI();
+      expect(await screen.findByText(/200 OK • Terhubung$/)).toBeInTheDocument();
     } finally {
       vi.unstubAllGlobals();
     }

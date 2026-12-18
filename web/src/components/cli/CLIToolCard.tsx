@@ -88,15 +88,16 @@ export const CLIToolCard: React.FC<CLIToolCardProps> = ({
   const pesanDiag = !diag
     ? undefined
     : diag.ok
-      ? t('cli.terhubungStatus', {
-          // B-1932: status sebenarnya; "OK" hanya untuk 200.
-          // CL06 (B-1953): tanpa angka latensi di kalimat — satu
-          // label durasi di sisi kanan kotak diagnostik.
-          status:
-            diag.status === undefined || diag.status === 200
-              ? '200 OK'
-              : String(diag.status),
-        })
+      ? diag.status === undefined
+        ? // Tanpa status tidak ada angka yang boleh ditampilkan —
+          // label polos, bukan "200 OK" karangan.
+          t('cli.terhubung')
+        : t('cli.terhubungStatus', {
+            // B-1932: status sebenarnya; "OK" hanya untuk 200.
+            // CL06 (B-1953): tanpa angka latensi di kalimat — satu
+            // label durasi di sisi kanan kotak diagnostik.
+            status: diag.status === 200 ? '200 OK' : String(diag.status),
+          })
       : diag.kunci
         ? t(diag.kunci, diag.nilai)
         : diag.message;

@@ -37,15 +37,41 @@ function jawabanInferensiSah(dialekAnthropic: boolean, nilai: unknown): boolean 
   const obj = nilai as Record<string, unknown>;
   if ('error' in obj && obj.error != null) return false;
   if (dialekAnthropic) {
-    return obj.type === 'message' && Array.isArray(obj.content);
+    // Sisa CL03: content wajib non-kosong dan elemen pertama objek
+    // ber-type string — gateway menyisipkan blok teks kosong bila
+    // tidak ada blok, jadi array kosong bukan jawaban gateway ini.
+    // Teks kosong tetap sah (tanpa tuntutan teks non-kosong).
+    if (obj.type !== 'message' || !Array.isArray(obj.content) || obj.content.length === 0) {
+      return false;
+    }
+    const pertama: unknown = obj.content[0];
+    return (
+      typeof pertama === 'object' &&
+      pertama !== null &&
+      typeof (pertama as Record<string, unknown>).type === 'string'
+    );
   }
   if (!Array.isArray(obj.choices) || obj.choices.length === 0) return false;
   const pilihan: unknown = obj.choices[0];
   if (typeof pilihan !== 'object' || pilihan === null) return false;
   const p = pilihan as Record<string, unknown>;
-  return (
-    (typeof p.message === 'object' && p.message !== null) || typeof p.text === 'string'
-  );
+  if (typeof p.text === 'string') return true;
+  // Sisa CL03: message objek kosong bukan jawaban dari jalur mana
+  // pun — wajib memuat minimal satu kunci yang dikenal. content
+  // kosong/null + tool_calls dan reasoning-saja tetap sah.
+  if (typeof p.message !== 'object' || p.message === null || Array.isArray(p.message)) {
+    return false;
+  }
+  const pesan = p.message as Record<string, unknown>;
+  return [
+    'role',
+    'content',
+    'tool_calls',
+    'refusal',
+    'reasoning_content',
+    'function_call',
+    'audio',
+  ].some((kunci) => kunci in pesan);
 }
 
 const CATEGORIES = [
