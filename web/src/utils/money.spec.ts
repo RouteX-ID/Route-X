@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { formatUSD, percentageOfDecimal, parseJumlahUsd, persenMentahMencapai } from './money';
+import { formatUSD, percentageOfDecimal, parseJumlahUsd, persenMentahMencapai, selisihAnggaranUsd } from './money';
 
 describe('money utility', () => {
   describe('formatUSD', () => {
@@ -179,6 +179,27 @@ describe('money utility', () => {
     it('menolak nol dan negatif sebagai anggaran', () => {
       expect(parseJumlahUsd('0').ok).toBe(false);
       expect(parseJumlahUsd('0.0').ok).toBe(false);
+    });
+  });
+
+  // D12: selisih sisa/kelebihan desimal eksak (BigInt), bukan Number.
+  describe('selisihAnggaranUsd', () => {
+    it('sisa eksak tanpa galat biner', () => {
+      expect(selisihAnggaranUsd('0.1', '0.3')).toEqual({ jenis: 'sisa', nilai: '0.2' });
+      expect(selisihAnggaranUsd('99.9999', '100')).toEqual({ jenis: 'sisa', nilai: '0.0001' });
+      expect(selisihAnggaranUsd('0', '100.00')).toEqual({ jenis: 'sisa', nilai: '100' });
+    });
+
+    it('tepat batas = sisa 0; di atas batas = melebihi', () => {
+      expect(selisihAnggaranUsd('100.00', '100.00')).toEqual({ jenis: 'sisa', nilai: '0' });
+      expect(selisihAnggaranUsd('112.50', '100')).toEqual({ jenis: 'melebihi', nilai: '12.5' });
+    });
+
+    it('batas 0/tidak sah/terpakai negatif = null', () => {
+      expect(selisihAnggaranUsd('0', '0')).toBeNull();
+      expect(selisihAnggaranUsd('10', 'abc')).toBeNull();
+      expect(selisihAnggaranUsd('-5', '100')).toBeNull();
+      expect(selisihAnggaranUsd('abc', '100')).toBeNull();
     });
   });
 });

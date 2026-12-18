@@ -118,7 +118,7 @@ function parseDesimalNonNegatif(
 function skalaDesimal(
   spent: string,
   limit: string,
-): { numerator: bigint; denominator: bigint } | null {
+): { numerator: bigint; denominator: bigint; skala: number } | null {
   const a = parseDesimalNonNegatif(spent || '0');
   const b = parseDesimalNonNegatif(limit || '0');
   if (a === null || b === null) return null;
@@ -126,7 +126,7 @@ function skalaDesimal(
   const faktor = 10n ** BigInt(skala);
   const toScaled = (p: { whole: string; fraction: string }): bigint =>
     BigInt(p.whole) * faktor + BigInt(p.fraction.padEnd(skala, '0'));
-  return { numerator: toScaled(a), denominator: toScaled(b) };
+  return { numerator: toScaled(a), denominator: toScaled(b), skala };
 }
 
 export function percentageOfDecimal(spent: string, limit: string): number {
@@ -170,4 +170,30 @@ export function persenMentahMencapai(
   // diskalakan ke per-mille agar cross-multiply tetap eksak.
   const ambangMili = BigInt(Math.round(ambangPersen * 1000));
   return diskala.numerator * 100n * 1000n >= diskala.denominator * ambangMili;
+}
+
+/**
+ * Selisih anggaran eksak (D12): sisa bila terpakai <= batas, kelebihan
+ * bila di atasnya, dihitung BigInt di atas skalaDesimal yang sama —
+ * bukan aritmetika Number untuk uang (0.3 - 0.1 tidak boleh menjadi
+ * 0.19999999999999998). Nilai dikembalikan sebagai string desimal
+ * persis untuk diformat formatUSD pemanggil. Batas 0/tidak sah atau
+ * terpakai tidak sah/negatif = null: pemanggil menyembunyikan baris
+ * sisa, bukan menampilkannya sebagai "tanpa batas = sisa penuh".
+ */
+export function selisihAnggaranUsd(
+  spent: string,
+  limit: string,
+): { jenis: 'sisa' | 'melebihi'; nilai: string } | null {
+  const diskala = skalaDesimal(spent, limit);
+  if (diskala === null || diskala.denominator === 0n) return null;
+  const selisih = diskala.denominator - diskala.numerator;
+  const mutlak = selisih < 0n ? -selisih : selisih;
+  const digit = mutlak.toString().padStart(diskala.skala + 1, '0');
+  const bulat = digit.slice(0, digit.length - diskala.skala);
+  const pecahan = digit.slice(digit.length - diskala.skala).replace(/0+$/, '');
+  return {
+    jenis: selisih < 0n ? 'melebihi' : 'sisa',
+    nilai: pecahan ? `${bulat}.${pecahan}` : bulat,
+  };
 }

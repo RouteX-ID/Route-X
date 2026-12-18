@@ -2512,6 +2512,8 @@ export const kamusEn: Record<KunciBahasa, string> = {
   'anggaran.tanpaSiklusSetelUlang': 'No automatic reset cycle',
   'anggaran.frekuensiSiklus': 'Reset cycle frequency: {periode}',
   'anggaran.terpakai': 'Used',
+  'anggaran.sisa': 'Remaining {nilai}',
+  'anggaran.melebihiBatas': 'Over limit by {nilai}',
   'anggaran.pemakaianAria': 'Budget usage {nama}',
   'anggaran.ambangLabel': 'Threshold:',
   'anggaran.aksiLabel': 'Action:',

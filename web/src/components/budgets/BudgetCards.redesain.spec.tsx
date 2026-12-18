@@ -1,4 +1,5 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, afterEach } from 'vitest';
+import { aturBahasaAktif } from '../../lib/bahasa/inti';
 import { render, screen } from '@testing-library/react';
 import { RateLimitCard } from './RateLimitCard';
 import { BudgetCard } from './BudgetCard';
@@ -146,5 +147,69 @@ describe('BudgetCard — periode total jujur (FE-24)', () => {
     );
     expect(screen.getByText('Bulanan')).toBeInTheDocument();
     expect(screen.getByText('Setel Ulang Bulanan')).toBeInTheDocument();
+  });
+});
+
+// D12 (studi zip kedua): sisa/kelebihan dinyatakan sebagai teks di
+// bawah batang, bukan hanya persen berwarna; batas 0/tidak sah tidak
+// ditampilkan sebagai "tanpa batas = sisa penuh".
+describe('BudgetCard — sisa/kelebihan teks (D12)', () => {
+  afterEach(() => aturBahasaAktif('id'));
+
+  const renderBudget = (overrides: Partial<Budget>) =>
+    render(
+      <BudgetCard
+        budget={buatBudget(overrides)}
+        scopeDisplay={scopeDisplay}
+        onToggle={noop}
+        onReset={noop}
+        onDelete={noop}
+      />,
+    );
+
+  it('nol terpakai: Sisa penuh sebesar batas', () => {
+    renderBudget({ spent_usd: '0', max_spend_usd: '100.00' });
+    expect(screen.getByText('Sisa $100')).toBeInTheDocument();
+  });
+
+  it('hampir habis: sisa desimal eksak kecil tetap terbaca', () => {
+    renderBudget({ spent_usd: '99.9999', max_spend_usd: '100.00' });
+    expect(screen.getByText('Sisa $0.0001')).toBeInTheDocument();
+  });
+
+  it('tepat batas: Sisa $0, bukan melebihi', () => {
+    renderBudget({ spent_usd: '100.00', max_spend_usd: '100.00' });
+    expect(screen.getByText('Sisa $0')).toBeInTheDocument();
+    expect(screen.queryByText(/Melebihi batas/)).not.toBeInTheDocument();
+  });
+
+  it('melampaui: Melebihi batas sebesar kelebihannya', () => {
+    renderBudget({ spent_usd: '112.50', max_spend_usd: '100.00' });
+    expect(screen.getByText('Melebihi batas $12.5')).toBeInTheDocument();
+    expect(screen.queryByText(/^Sisa /)).not.toBeInTheDocument();
+  });
+
+  it('batas 0: baris sisa disembunyikan', () => {
+    renderBudget({ spent_usd: '0', max_spend_usd: '0' });
+    expect(screen.queryByText(/^Sisa /)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Melebihi batas/)).not.toBeInTheDocument();
+  });
+
+  it('batas tidak sah: baris sisa disembunyikan', () => {
+    renderBudget({ spent_usd: '10', max_spend_usd: 'abc' });
+    expect(screen.queryByText(/^Sisa /)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Melebihi batas/)).not.toBeInTheDocument();
+  });
+
+  it('en: Remaining / Over limit by', () => {
+    aturBahasaAktif('en');
+    renderBudget({ spent_usd: '25.00', max_spend_usd: '100.00' });
+    expect(screen.getByText('Remaining $75')).toBeInTheDocument();
+  });
+
+  it('en melampaui: Over limit by', () => {
+    aturBahasaAktif('en');
+    renderBudget({ spent_usd: '112.50', max_spend_usd: '100.00' });
+    expect(screen.getByText('Over limit by $12.5')).toBeInTheDocument();
   });
 });
