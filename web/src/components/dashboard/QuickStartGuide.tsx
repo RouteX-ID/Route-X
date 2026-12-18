@@ -14,6 +14,8 @@ import {
   Wrench,
   Coins,
   ShieldCheck,
+  Cpu,
+  CheckCircle2,
 } from 'lucide-react';
 import { Modal } from '../common/Modal';
 import { Button } from '../common/Button';
@@ -22,6 +24,12 @@ import { useToast } from '../../context/ToastContext';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 import { pesanGalatMentah } from '../../utils/error';
 import { useStatusSalin } from '../../lib/useStatusSalin';
+import {
+  langkahBerikutnya,
+  setupSelesaiPanduan,
+  type LangkahPanduan,
+  type StatusPanduan,
+} from './quickstartStatus';
 
 export interface QuickStartGuideProps {
   onNavigate: (path: string) => void;
@@ -31,6 +39,13 @@ export interface QuickStartGuideProps {
   // lewat quickstartPrefs — komponen ini murni menampilkan.
   collapsed: boolean;
   onToggleCollapse: () => void;
+  // D05: keadaan langkah dari data nyata Dashboard. Absen berarti
+  // belum terukur (render langsung tanpa sumber) — tidak pernah
+  // ditampilkan sebagai selesai maupun belum definitif.
+  status?: StatusPanduan;
+  // Model siap nyata dari katalog untuk cuplikan uji; null/absen
+  // memakai placeholder, bukan nama model karangan.
+  modelUji?: string | null;
 }
 
 type CodeTab = 'curl' | 'python' | 'typescript' | 'shell';
@@ -44,6 +59,7 @@ const buatCuplikan = (
   asal: string,
   kunciPlaceholder: string,
   labelShell: string,
+  model: string,
 ): Record<CodeTab, { label: string; language: string; code: string }> => ({
   curl: {
     label: 'cURL',
@@ -52,7 +68,7 @@ const buatCuplikan = (
   -H "Authorization: Bearer ${kunciPlaceholder}" \\
   -H "Content-Type: application/json" \\
   -d '{
-    "model": "gpt-4o",
+    "model": "${model}",
     "messages": [{"role": "user", "content": "Hello Route-X AI Gateway!"}]
   }'`,
   },
@@ -67,7 +83,7 @@ client = OpenAI(
 )
 
 response = client.chat.completions.create(
-    model="gpt-4o",
+    model="${model}",
     messages=[{"role": "user", "content": "Hello Route-X AI Gateway!"}]
 )
 print(response.choices[0].message.content)`,
@@ -83,7 +99,7 @@ const client = new OpenAI({
 });
 
 const response = await client.chat.completions.create({
-  model: 'gpt-4o',
+  model: '${model}',
   messages: [{ role: 'user', content: 'Hello Route-X AI Gateway!' }],
 });
 console.log(response.choices[0].message.content);`,
@@ -103,13 +119,15 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
   onDismiss,
   collapsed,
   onToggleCollapse,
+  status,
+  modelUji,
 }) => {
   const { toast } = useToast();
   const { t } = useBahasa();
   // B-1657: origin aktif tempat dasbor disajikan.
   const asal = window.location.origin;
   const kunciPlaceholder = t('dasbor.panduanKunciPlaceholder');
-  const CODE_SNIPPETS = buatCuplikan(asal, kunciPlaceholder, t('dasbor.panduanVariabelShell'));
+  const CODE_SNIPPETS = buatCuplikan(asal, kunciPlaceholder, t('dasbor.panduanVariabelShell'), modelUji || t('dasbor.panduanModelPlaceholder'));
   const [activeCodeTab, setActiveCodeTab] = useState<CodeTab>('curl');
   const [codeCopied, tandaiCodeCopied] = useStatusSalin(false);
 
@@ -152,6 +170,85 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
 
   const toggleCollapse = () => {
     onToggleCollapse();
+  };
+
+  // D05: setup dan bukti respons pertama dinyatakan terpisah;
+  // tepat satu langkah berikutnya disorot (aria-current="step").
+  const statusEfektif: StatusPanduan = status ?? {
+    penyediaAktif: null,
+    modelSiap: null,
+    aksesClient: null,
+    buktiResponsPertama: null,
+  };
+  const setupSelesai = setupSelesaiPanduan(statusEfektif);
+  const berikutnya = langkahBerikutnya(statusEfektif);
+  const labelSetup =
+    setupSelesai === true
+      ? t('dasbor.panduanSetupSelesai')
+      : setupSelesai === false
+        ? t('dasbor.panduanSetupBelum')
+        : t('dasbor.panduanSetupBelumTerukur');
+  const labelBukti =
+    statusEfektif.buktiResponsPertama === true
+      ? t('dasbor.panduanBuktiTercatat')
+      : statusEfektif.buktiResponsPertama === false
+        ? t('dasbor.panduanBuktiBelum')
+        : t('dasbor.panduanBuktiBelumTerukur');
+  const langkah: {
+    id: LangkahPanduan;
+    nomor: number;
+    judul: string;
+    isi: string;
+    tujuan: string;
+    nilai: boolean | null;
+    Ikon: typeof Server;
+  }[] = [
+    {
+      id: 'penyedia',
+      nomor: 1,
+      judul: t('dasbor.panduanLangkah1Judul'),
+      isi: t('dasbor.panduanLangkah1Isi'),
+      tujuan: '/upstreams/providers',
+      nilai: statusEfektif.penyediaAktif,
+      Ikon: Server,
+    },
+    {
+      id: 'model',
+      nomor: 2,
+      judul: t('dasbor.panduanLangkahModelJudul'),
+      isi: t('dasbor.panduanLangkahModelIsi'),
+      tujuan: '/upstreams/models',
+      nilai: statusEfektif.modelSiap,
+      Ikon: Cpu,
+    },
+    {
+      id: 'client',
+      nomor: 3,
+      judul: t('dasbor.panduanLangkah2Judul'),
+      isi: t('dasbor.panduanLangkah2Isi'),
+      tujuan: '/client',
+      nilai: statusEfektif.aksesClient,
+      Ikon: KeyRound,
+    },
+    {
+      id: 'uji',
+      nomor: 4,
+      judul: t('dasbor.panduanLangkahUjiJudul'),
+      isi: t('dasbor.panduanLangkahUjiIsi'),
+      tujuan: '/cli-integrations',
+      nilai: statusEfektif.buktiResponsPertama,
+      Ikon: Terminal,
+    },
+  ];
+  const labelStatusLangkah = (item: (typeof langkah)[number]): string => {
+    if (item.id === berikutnya) {
+      return item.nilai === null
+        ? `${t('dasbor.panduanStatusBerikutnya')} — ${t('dasbor.panduanStatusBelumTerukur')}`
+        : t('dasbor.panduanStatusBerikutnya');
+    }
+    if (item.nilai === true) return t('dasbor.panduanStatusSelesai');
+    if (item.nilai === null) return t('dasbor.panduanStatusBelumTerukur');
+    return t('dasbor.panduanStatusMenunggu');
   };
 
   // Tampilan ciut (Collapsed Compact Bar)
@@ -225,94 +322,102 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
           </div>
         </div>
 
-        {/* 3 Step Cards — Lean Zinc Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 max-md:gap-0 max-md:divide-y max-md:divide-border/40 mt-4">
-          {/* Step 1 */}
-          <div
-            role="button"
-            tabIndex={0}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                onNavigate('/upstreams/providers');
-              }
-            }}
-            onClick={() => onNavigate('/upstreams/providers')}
-            className="p-3 md:rounded-lg hover:bg-bg-surface-2/50 cursor-pointer transition-colors space-y-1.5 group"
+        {/* D05: setup selesai dan bukti respons pertama adalah
+            dua keadaan terpisah — keduanya dinyatakan apa adanya,
+            termasuk belum terukur saat sumbernya gagal. */}
+        <div className="flex flex-wrap items-center gap-2 mt-3" role="status">
+          <span
+            className={`inline-flex items-center gap-1.5 text-label px-2 py-1 rounded-md border ${
+              setupSelesai === true
+                ? 'text-emerald-400 border-emerald-500/30 bg-emerald-500/10'
+                : 'text-text-secondary border-border bg-bg-surface-2/50'
+            }`}
           >
-            <div className="flex items-center justify-between">
-              <span className="text-label font-mono px-1.5 py-0.5 rounded bg-bg-surface-2 text-text-secondary border border-border-hover/60 font-medium">
-                {t('dasbor.panduanLangkah', { nomor: 1 })}
-              </span>
-              <Server className="w-3.5 h-3.5 text-text-muted group-hover:text-text-secondary transition-colors" aria-hidden="true" />
-            </div>
-            <h4 className="text-xs font-medium text-text-primary group-hover:text-white transition-colors">
-              {t('dasbor.panduanLangkah1Judul')}
-            </h4>
-            <p className="text-label text-text-secondary leading-relaxed">
-              {t('dasbor.panduanLangkah1Isi')}
-            </p>
-          </div>
+            {setupSelesai === true && <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />}
+            {labelSetup}
+          </span>
+          <span
+            className={`inline-flex items-center gap-1.5 text-label px-2 py-1 rounded-md border ${
+              statusEfektif.buktiResponsPertama === true
+                ? 'text-emerald-400 border-emerald-500/30 bg-emerald-500/10'
+                : 'text-text-secondary border-border bg-bg-surface-2/50'
+            }`}
+          >
+            {statusEfektif.buktiResponsPertama === true && (
+              <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+            )}
+            {labelBukti}
+          </span>
+          {berikutnya !== null && (
+            <span className="text-label text-text-muted">
+              {t('dasbor.panduanLangkahBerikutnya')}:{' '}
+              {t('dasbor.panduanLangkah', {
+                nomor: langkah.find((item) => item.id === berikutnya)?.nomor ?? 0,
+              })}
+            </span>
+          )}
+        </div>
 
-          {/* Step 2 — B-1658: ubin langkah & resep di dalam panel
-              Panduan kini TANPA bingkai/latar sendiri (satu tingkat
-              kartu); affordance klik cukup dari tint hover. */}
-          <div
-            role="button"
-            tabIndex={0}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                onNavigate('/client');
-              }
-            }}
-            onClick={() => onNavigate('/client')}
-            className="p-3 md:rounded-lg hover:bg-bg-surface-2/50 cursor-pointer transition-colors space-y-1.5 group"
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-label font-mono px-1.5 py-0.5 rounded bg-bg-surface-2 text-text-secondary border border-border-hover/60 font-medium">
-                {t('dasbor.panduanLangkah', { nomor: 2 })}
-              </span>
-              <KeyRound className="w-3.5 h-3.5 text-text-muted group-hover:text-text-secondary transition-colors" aria-hidden="true" />
-            </div>
-            <h4 className="text-xs font-medium text-text-primary group-hover:text-white transition-colors">
-              {t('dasbor.panduanLangkah2Judul')}
-            </h4>
-            <p className="text-label text-text-secondary leading-relaxed">
-              {t('dasbor.panduanLangkah2Isi')}
-            </p>
-          </div>
-
-          {/* Step 3 */}
-          <div
-            role="button"
-            tabIndex={0}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                onNavigate('/cli-integrations');
-              }
-            }}
-            onClick={() => onNavigate('/cli-integrations')}
-            className="p-3 md:rounded-lg hover:bg-bg-surface-2/50 cursor-pointer transition-colors space-y-1.5 group"
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-label font-mono px-1.5 py-0.5 rounded bg-bg-surface-2 text-text-secondary border border-border-hover/60 font-medium">
-                {t('dasbor.panduanLangkah', { nomor: 3 })}
-              </span>
-              <Terminal className="w-3.5 h-3.5 text-text-muted group-hover:text-text-secondary transition-colors" aria-hidden="true" />
-            </div>
-            <h4 className="text-xs font-medium text-text-primary group-hover:text-white transition-colors">
-              {t('dasbor.panduanLangkah3Judul')}
-            </h4>
-            <p className="text-label text-text-secondary leading-relaxed">
-              {t('dasbor.panduanLangkah3Isi')}
-            </p>
-          </div>
+        {/* 4 Step Cards — Lean Zinc Cards; tepat satu langkah
+            berikutnya disorot (tint + chip aksen + aria-current).
+            B-1658: ubin tanpa bingkai/latar sendiri di keadaan
+            biasa; affordance klik dari tint hover. */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 max-sm:gap-0 max-sm:divide-y max-sm:divide-border/40 mt-4">
+          {langkah.map((item) => {
+            const disorot = item.id === berikutnya;
+            return (
+              <div
+                key={item.id}
+                role="button"
+                tabIndex={0}
+                aria-current={disorot ? 'step' : undefined}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onNavigate(item.tujuan);
+                  }
+                }}
+                onClick={() => onNavigate(item.tujuan)}
+                className={`p-3 sm:rounded-lg hover:bg-bg-surface-2/50 cursor-pointer transition-colors space-y-1.5 group ${
+                  disorot ? 'bg-bg-surface-2/60' : ''
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-label font-mono px-1.5 py-0.5 rounded bg-bg-surface-2 text-text-secondary border border-border-hover/60 font-medium">
+                    {t('dasbor.panduanLangkah', { nomor: item.nomor })}
+                  </span>
+                  <item.Ikon className="w-3.5 h-3.5 text-text-muted group-hover:text-text-secondary transition-colors" aria-hidden="true" />
+                </div>
+                <h4 className="text-xs font-medium text-text-primary group-hover:text-white transition-colors">
+                  {item.judul}
+                </h4>
+                <p className="text-label text-text-secondary leading-relaxed">{item.isi}</p>
+                <span
+                  className={`inline-flex items-center gap-1 text-label px-1.5 py-0.5 rounded border ${
+                    disorot
+                      ? 'text-accent-text border-accent/40 bg-accent/10 font-medium'
+                      : item.nilai === true
+                        ? 'text-emerald-400 border-emerald-500/30'
+                        : 'text-text-muted border-border'
+                  }`}
+                >
+                  {item.nilai === true && !disorot && (
+                    <Check className="w-3 h-3" aria-hidden="true" />
+                  )}
+                  {labelStatusLangkah(item)}
+                </span>
+              </div>
+            );
+          })}
         </div>
 
         {/* Tab Kode Instan */}
         <div className="mt-4 pt-4 border-t border-border/80">
+          {/* D05: syarat + biaya uji dinyatakan di muka; uji
+              hanya berjalan atas pilihan eksplisit pengguna. */}
+          <p className="text-label text-text-secondary leading-relaxed mb-3">
+            {t('dasbor.panduanUjiSyaratBiaya')}
+          </p>
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
             <div className="flex items-center gap-2">
               <Code2 className="w-3.5 h-3.5 text-text-secondary" aria-hidden="true" />

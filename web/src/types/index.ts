@@ -464,6 +464,11 @@ export interface RequestLog {
   requested_model?: string;
   api_key_id?: string;
   api_key_name?: string;
+  // D05: endpoint sudah dikirim TrafficRowDTO backend
+  // (internal/admin/dto.go) tetapi belum dideklarasikan di sini —
+  // deklarasi aditif agar bukti respons pertama dapat membedakan
+  // inferensi klien /v1/* dari diagnostik uji-model admin.
+  endpoint?: string;
   status_code: number;
   duration_ms: number;
   ttft_ms?: number;

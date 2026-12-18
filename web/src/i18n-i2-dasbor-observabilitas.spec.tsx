@@ -70,7 +70,7 @@ const overview = {
 const requests = {
   items: [
     {
-      id: 'r1', request_id: 'r1', status_code: 200, requested_model: 'gpt-4o', model_id: 'gpt-4o',
+      id: 'r1', request_id: 'r1', api_key_id: 'k1', endpoint: '/v1/chat/completions', status_code: 200, requested_model: 'gpt-4o', model_id: 'gpt-4o',
       provider_name: 'openai-main', duration_ms: 180, total_tokens: 350, prompt_tokens: 150,
       completion_tokens: 200, cost_usd: '0.0007', client_ip: '127.0.0.1', is_stream: false,
       created_at: new Date(Date.now() - 10000).toISOString(),
@@ -92,7 +92,7 @@ vi.mock('./api/client', async () => {
         health: vi.fn(async () => ({ providers: [] })),
       },
       providers: { list: vi.fn(async () => providers), listAll: vi.fn(async () => providers) },
-      apiKeys: { list: vi.fn(async () => ({ items: [] })), listAll: vi.fn(async () => ({ items: [{}] })) },
+      apiKeys: { list: vi.fn(async () => ({ items: [] })), listAll: vi.fn(async () => ({ items: [{ id: 'k1', enabled: true }] })) },
       system: {
         overview: vi.fn(async () => overview),
         cacheStats: vi.fn(async () => ({ enabled: true, total_entries: 5, hits: 3, misses: 1 })),
@@ -110,6 +110,17 @@ vi.mock('./api/client', async () => {
         triggerJob: vi.fn(),
       },
       requests: { list: vi.fn(async () => requests) },
+      models: {
+        list: vi.fn(async () => ({ items: [] })),
+        listAll: vi.fn(async () => ({
+          items: [{
+            id: 'm1', model_id: 'gpt-4o', display_name: 'GPT-4o', capabilities: [],
+            enabled: true, routing_priority: 1,
+            created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z',
+            providers: [{ provider_id: 'p1', provider_name: 'openai-main', display_name: 'OpenAI Production', upstream_model_name: 'gpt-4o' }],
+          }],
+        })),
+      },
       breakers: { list: vi.fn(async () => ({ items: [] })) },
     },
   };
