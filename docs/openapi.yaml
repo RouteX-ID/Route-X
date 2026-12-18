@@ -10,7 +10,7 @@ info:
     Catatan cakupan: dokumen ini menguraikan SELURUH operasi yang terdaftar pada route tree
     aplikasi — permukaan /v1 (9 operasi, termasuk alias /v1/v1/messages dan count_tokens),
     /api/auth (5 operasi), kesehatan & telemetri (6 operasi), /api/internal (1 operasi), dan
-    /api/admin (142 operasi) — total 163 operasi. Skema permintaan/respons admin diturunkan
+    /api/admin (143 operasi) — total 164 operasi. Skema permintaan/respons admin diturunkan
     dari DTO handler aktual di internal/admin. Seluruh operasi /api/admin mensyaratkan sesi
     login konsol; mutasi (POST/PUT/DELETE) juga mensyaratkan header CSRF double-submit.
     Route-X memakai model dua tingkat tanpa RBAC (B-102): hanya akun is_admin yang
@@ -962,7 +962,7 @@ paths:
           description: Batas laju pemeriksaan global terlampaui (ember jendela-tetap bersama untuk seluruh peer pada proses ini)
 
   # ============================================================================
-  # 4. Administrative REST API (/api/admin/*) — seluruh 142 operasi terdaftar
+  # 4. Administrative REST API (/api/admin/*) — seluruh 143 operasi terdaftar
   # ============================================================================
   # --------------------------------------------------------------------------
   # Admin: Observability
@@ -3855,7 +3855,7 @@ paths:
         '500':
           $ref: "#/components/responses/500InternalError"
         '503':
-          description: Mesin routing simulasi tidak terpasang pada instalasi ini
+          $ref: "#/components/responses/503DependencyUnavailable"
   /api/admin/gateway/rate-limits:
     get:
       tags:
@@ -11384,7 +11384,7 @@ components:
           schema:
             $ref: '#/components/schemas/ErrorEnvelope'
     503DependencyUnavailable:
-      description: Dependensi internal operasi ini tidak tersedia pada instalasi ini (code oauth_unavailable / factory_unavailable / cli_manager_unavailable / dispatcher_unavailable / breaker_unavailable / supervisor_unavailable / cache_unavailable)
+      description: Dependensi internal operasi ini tidak tersedia pada instalasi ini (code oauth_unavailable / factory_unavailable / cli_manager_unavailable / dispatcher_unavailable / breaker_unavailable / supervisor_unavailable / cache_unavailable / simulasi_tidak_tersedia)
       content:
         application/json:
           schema:
