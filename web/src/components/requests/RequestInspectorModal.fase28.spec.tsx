@@ -83,3 +83,34 @@ describe('RequestInspectorModal — status muat inspector (B-612)', () => {
     expect(screen.queryByText('Memuat…')).not.toBeInTheDocument();
   });
 });
+
+// D10 (studi zip kedua): inspektor mendahulukan apa yang gagal — blok
+// pesan kesalahan tampil sebelum grid metrik (Status HTTP), bukan
+// sesudah ID/waktu/model/waterfall.
+describe('RequestInspectorModal — pesan kesalahan pertama (D10)', () => {
+  it('urutan DOM: pesan kesalahan mendahului "Status HTTP"', () => {
+    render(
+      <RequestInspectorModal
+        isOpen
+        onClose={() => {}}
+        request={{ ...MOCK_REQUEST, status_code: 502, error_message: 'upstream menolak: kuota habis' }}
+        events={[]}
+        payload={null}
+        eventsGagal={false}
+        memuat={false}
+        error={null}
+      />,
+    );
+    const pesan = screen.getByText('upstream menolak: kuota habis');
+    const statusHttp = screen.getByText('Status HTTP');
+    expect(
+      pesan.compareDocumentPosition(statusHttp) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('tanpa error_message: blok pesan kesalahan tidak dirender', () => {
+    renderModal({});
+    expect(screen.queryByText('Pesan Kesalahan:')).not.toBeInTheDocument();
+    expect(screen.getByText('Status HTTP')).toBeInTheDocument();
+  });
+});
