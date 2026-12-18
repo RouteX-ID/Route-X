@@ -221,8 +221,9 @@ describe('RoutingRules — deteksi mode (perbaikan K2)', () => {
     expect(screen.getByText('raute-x', { selector: 'code' })).toBeInTheDocument();
     // Rantai model di kartu membaca pipeline (jsonb) lalu jatuh ke tag: kedua
     // model harus tampil, bukan hanya match_model_id.
-    expect(screen.getByText('T1: GPT-5')).toBeInTheDocument();
-    expect(screen.getByText('T2: Gemini 2.5 Flash')).toBeInTheDocument();
+    // D09: label peran teks menggantikan jargon T1:/T2:.
+    expect(screen.getByText('Utama: GPT-5')).toBeInTheDocument();
+    expect(screen.getByText('Cadangan #1: Gemini 2.5 Flash')).toBeInTheDocument();
   });
 });
 
