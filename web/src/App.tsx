@@ -426,7 +426,7 @@ const Shell: React.FC = () => {
       case '/requests':
         return {
           title: judulUntukPath(pathname),
-          content: <Requests />,
+          content: <Requests initialTab={searchParams.get('tab') === 'errors' ? 'errors' : 'all'} />,
         };
       case '/upstreams/providers':
       case '/providers':

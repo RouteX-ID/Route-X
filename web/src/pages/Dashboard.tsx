@@ -521,7 +521,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
 
       {/* 3. INFERENCE PERFORMANCE METRICS RIBBON (4 CARDS) */}
       <WidgetErrorBoundary title={t('dasbor.widgetKinerja')} onRetry={() => void loadData(true)}>
-        <PerformanceMetricsRibbon summary={summary} isLoading={isLoading} loadError={loadError} loadErrorIzin={loadErrorIzin} />
+        <PerformanceMetricsRibbon summary={summary} isLoading={isLoading} loadError={loadError} loadErrorIzin={loadErrorIzin} onNavigate={onNavigate} />
       </WidgetErrorBoundary>
 
       {/* 4. TRAFFIC CHART & RECENT REQUESTS FEED */}

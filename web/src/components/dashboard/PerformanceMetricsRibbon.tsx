@@ -14,6 +14,10 @@ export interface PerformanceMetricsRibbonProps {
   // memang tidak berizin atas endpoint data, B-102) — keterangannya
   // wajib menyebut izin, bukan menyuruh memeriksa koneksi.
   loadErrorIzin?: boolean;
+  // D04: sub-teks galat tertaut ke daftar permintaan galat terfilter
+  // (/requests?tab=errors) — opsional agar pemakai tanpa navigasi
+  // tetap menampilkan teks polos, bukan tombol mati.
+  onNavigate?: (path: string) => void;
 }
 
 // Fase 4 (Calm Console): empat kartu metrik menjadi strip KPI polos —
@@ -31,6 +35,7 @@ export const PerformanceMetricsRibbon: React.FC<PerformanceMetricsRibbonProps> =
   isLoading = false,
   loadError = null,
   loadErrorIzin = false,
+  onNavigate,
 }) => {
   const { t, tJamak } = useBahasa();
   const belumAda = summary == null;
@@ -143,9 +148,20 @@ export const PerformanceMetricsRibbon: React.FC<PerformanceMetricsRibbonProps> =
         <div className={subKelas}>
           <span>{t('dasbor.berhasilJumlah', { jumlah: formatAngka(summary?.success_requests ?? 0) })}</span>
           <span aria-hidden="true"> · </span>
-          <span className={adaPermintaan ? (isHealthyError ? 'text-emerald-400' : 'text-rose-400') : 'text-text-muted'}>
-            {adaPermintaan ? t('dasbor.galatPersen', { persen: formatPersen(errorRate) }) : t('dasbor.galatKosong')}
-          </span>
+          {adaPermintaan && onNavigate ? (
+            <button
+              type="button"
+              onClick={() => onNavigate('/requests?tab=errors')}
+              aria-label={t('dasbor.lihatDaftarGalat', { persen: formatPersen(errorRate) })}
+              className={`inline-flex items-center min-h-[44px] sm:min-h-[28px] rounded cursor-pointer hover:underline focus:outline-none focus-visible:ring-1 focus-visible:ring-accent ${isHealthyError ? 'text-emerald-400' : 'text-rose-400'}`}
+            >
+              {t('dasbor.galatPersen', { persen: formatPersen(errorRate) })}
+            </button>
+          ) : (
+            <span className={adaPermintaan ? (isHealthyError ? 'text-emerald-400' : 'text-rose-400') : 'text-text-muted'}>
+              {adaPermintaan ? t('dasbor.galatPersen', { persen: formatPersen(errorRate) }) : t('dasbor.galatKosong')}
+            </span>
+          )}
         </div>
       </div>
 
