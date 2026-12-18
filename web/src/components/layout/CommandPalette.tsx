@@ -54,6 +54,12 @@ interface PaletteItem {
   id: string;
   title: string;
   subtitle?: string;
+  // D14: sinonim statis dua bahasa, tak terlihat, ikut dicocokkan
+  // filter — kueri bahasa lawan (budget/provider/api key/errors di
+  // mode id, anggaran/penyedia/kunci/galat di mode en) menemukan
+  // perintah yang sama. Tanpa persistensi; mencari tidak menjalankan
+  // efek sebelum perintah dipilih.
+  sinonim?: string;
   category: string;
   icon: React.ComponentType<{ className?: string }>;
   action: () => void;
@@ -127,6 +133,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     // Navigasi
     {
       id: 'nav-dashboard',
+      sinonim: 'dashboard dasbor beranda home ringkasan summary',
       title: t('navigasi.dasbor'),
       subtitle: t('palet.subDasbor'),
       category: t('palet.kategoriNavigasi'),
@@ -138,6 +145,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     },
     {
       id: 'nav-requests',
+      sinonim: 'requests permintaan galat errors error riwayat history',
       title: t('navigasi.permintaan'),
       subtitle: t('palet.subPermintaan'),
       category: t('palet.kategoriNavigasi'),
@@ -149,6 +157,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     },
     {
       id: 'nav-cli',
+      sinonim: 'cli integrasi integrations terminal perkakas tools',
       title: t('navigasi.integrasiCli'),
       subtitle: t('palet.subCli'),
       category: t('palet.kategoriNavigasi'),
@@ -161,6 +170,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     },
     {
       id: 'nav-routing',
+      sinonim: 'routing perutean failover combo alias prioritas priority',
       title: t('navigasi.perutean'),
       subtitle: t('palet.subPerutean'),
       category: t('palet.kategoriNavigasi'),
@@ -172,6 +182,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     },
     {
       id: 'nav-providers',
+      sinonim: 'providers penyedia provider model upstream koneksi connection',
       title: t('navigasi.penyedia'),
       subtitle: t('palet.subPenyedia'),
       category: t('palet.kategoriNavigasi'),
@@ -187,6 +198,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       // (rute /client sebelumnya tidak terdaftar di palet perintah —
       // halaman hanya bisa dicapai lewat bilah sisi).
       id: 'nav-client',
+      sinonim: 'client klien kunci api key apikey perangkat device hubungkan connect',
       title: t('navigasi.client'),
       subtitle: t('palet.subClient'),
       category: t('palet.kategoriNavigasi'),
@@ -198,6 +210,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     },
     {
       id: 'nav-observability',
+      sinonim: 'observability observabilitas telemetri telemetry metrik metrics grafik chart latensi latency',
       title: t('navigasi.observabilitas'),
       subtitle: t('palet.subObservabilitas'),
       category: t('palet.kategoriNavigasi'),
@@ -209,6 +222,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     },
     {
       id: 'nav-budgets',
+      sinonim: 'budgets budget anggaran batas laju rate limit limits biaya cost plafon',
       title: t('navigasi.anggaran'),
       subtitle: t('palet.subAnggaran'),
       category: t('palet.kategoriNavigasi'),
@@ -220,6 +234,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     },
     {
       id: 'nav-settings',
+      sinonim: 'settings pengaturan konfigurasi configuration domain ssl',
       title: t('navigasi.pengaturan'),
       subtitle: t('palet.subPengaturan'),
       category: t('palet.kategoriNavigasi'),
@@ -231,6 +246,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     },
     {
       id: 'nav-audit-logs',
+      sinonim: 'audit log jejak trail administratif administrative',
       title: t('navigasi.logAudit'),
       subtitle: t('palet.subLogAudit'),
       category: t('palet.kategoriNavigasi'),
@@ -242,6 +258,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     },
     {
       id: 'nav-diagnostics',
+      sinonim: 'diagnostics diagnostik kesehatan health sistem system uji test',
       title: t('palet.kesehatanSistem'),
       subtitle: t('palet.subKesehatan'),
       category: t('palet.kategoriNavigasi'),
@@ -254,6 +271,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
     {
       id: 'nav-egress',
+      sinonim: 'egress pool proksi proxy keluar outbound',
       title: t('navigasi.poolEgress'),
       subtitle: t('palet.subPoolEgress'),
       category: t('palet.kategoriNavigasi'),
@@ -265,6 +283,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     },
     {
       id: 'nav-users',
+      sinonim: 'users pengguna user akun account admin administrator sesi session',
       title: t('navigasi.pengguna'),
       subtitle: t('palet.subPengguna'),
       category: t('palet.kategoriNavigasi'),
@@ -276,6 +295,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     },
     {
       id: 'nav-webhooks',
+      sinonim: 'webhooks webhook notifikasi notification peristiwa event',
       title: t('navigasi.webhook'),
       subtitle: t('palet.subWebhook'),
       category: t('palet.kategoriNavigasi'),
@@ -289,6 +309,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     // Aksi Cepat
     {
       id: 'act-copy-url',
+      sinonim: 'copy salin base url endpoint v1',
       title: t('palet.salinBaseUrl'),
       subtitle: t('palet.subSalinBaseUrl'),
       category: t('palet.kategoriAksi'),
@@ -307,6 +328,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     },
     {
       id: 'act-domain-https',
+      sinonim: 'domain https ssl cloudflare lets encrypt sertifikat certificate',
       title: t('palet.aturDomain'),
       subtitle: t('palet.subAturDomain'),
       category: t('palet.kategoriAksi'),
@@ -346,6 +368,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       ['codex', 'Codex CLI', t('palet.cliCodex')],
     ].map(([toolId, nama, deskripsi]) => ({
       id: `cli-${toolId}`,
+      sinonim: 'cli terminal agen agent konfigurasi configuration setup',
       title: t('palet.konfigurasi', { nama }),
       subtitle: deskripsi,
       category: t('palet.kategoriCli'),
@@ -371,7 +394,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     return (
       it.title.toLowerCase().includes(q) ||
       (it.subtitle && it.subtitle.toLowerCase().includes(q)) ||
-      it.category.toLowerCase().includes(q)
+      it.category.toLowerCase().includes(q) ||
+      (it.sinonim && it.sinonim.toLowerCase().includes(q))
     );
   });
 

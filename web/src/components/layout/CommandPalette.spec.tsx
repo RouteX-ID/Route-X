@@ -1,4 +1,5 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { aturBahasaAktif } from '../../lib/bahasa/inti';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { CommandPalette } from './CommandPalette';
 import { Drawer } from '../common/Drawer';
@@ -400,5 +401,53 @@ describe('CommandPalette — perintah domain membawa identitas subtab (UI05)', (
     expect(onAturDomain).toHaveBeenCalledTimes(1);
     expect(onNavigate).not.toHaveBeenCalled();
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
+// D14-sinonim (studi zip kedua): sinonim statis dua bahasa per perintah
+// ikut dicocokkan filter — kueri bahasa lawan menemukan perintah yang
+// sama dalam mode id dan en, tanpa persistensi dan tanpa efek sebelum
+// perintah dipilih.
+describe('CommandPalette — sinonim dua bahasa (D14)', () => {
+  afterEach(() => aturBahasaAktif('id'));
+
+  const cari = (kueri: string) => {
+    const onNavigate = vi.fn();
+    render(
+      <CommandPalette isOpen={true} onClose={vi.fn()} onNavigate={onNavigate} onSelectCLI={vi.fn()} />
+    );
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: kueri } });
+    return onNavigate;
+  };
+
+  it.each([
+    ['budget', 'Anggaran & Batas Laju'],
+    ['provider', 'Penyedia'],
+    ['model', 'Penyedia'],
+    ['api key', 'Client'],
+    ['requests', 'Permintaan'],
+    ['errors', 'Permintaan'],
+    ['settings', 'Pengaturan'],
+    ['dashboard', 'Dasbor'],
+  ])('mode id: kueri en "%s" menemukan "%s"', (kueri, judul) => {
+    const onNavigate = cari(kueri);
+    expect(screen.getByText(judul)).toBeInTheDocument();
+    // Mencari tidak menjalankan efek apa pun sebelum perintah dipilih.
+    expect(onNavigate).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['anggaran', 'Budgets & Rate Limits'],
+    ['penyedia', 'Providers'],
+    ['kunci', 'Client'],
+    ['permintaan', 'Requests'],
+    ['galat', 'Requests'],
+    ['pengaturan', 'Settings'],
+    ['dasbor', 'Dashboard'],
+  ])('mode en: kueri id "%s" menemukan "%s"', (kueri, judul) => {
+    aturBahasaAktif('en');
+    const onNavigate = cari(kueri);
+    expect(screen.getByText(judul)).toBeInTheDocument();
+    expect(onNavigate).not.toHaveBeenCalled();
   });
 });
