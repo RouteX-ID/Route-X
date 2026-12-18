@@ -299,6 +299,53 @@ export interface RoutingRule {
   virtual_alias?: string | null;
 }
 
+// Simulasi keputusan routing (D13): cermin kontrak POST
+// /api/admin/gateway/routing-rules/simulate. hipotesis selalu true —
+// ini keputusan awal hipotetis atas keadaan saat dihitung, bukan
+// jalur yang pernah atau akan pasti terjadi. catatan/alasan adalah
+// kode stabil server; teksnya milik kamus tampilan.
+export interface SimulasiRoutingMasukan {
+  model_id: string;
+  capabilities: string[];
+  streaming: boolean;
+  input_tokens: number;
+  output_tokens: number;
+}
+
+interface SimulasiKandidat {
+  urutan: number;
+  provider_id: string;
+  provider_name: string;
+  upstream_model_name: string;
+  prioritas: number;
+  bobot_efektif: number;
+  peluang_persen?: number;
+  maks_konteks: number | null;
+  supports_vision: boolean | null;
+  supports_reasoning: boolean | null;
+  latensi_ms: number | null;
+  biaya_usd: string | null;
+}
+
+interface SimulasiGugur {
+  provider_id: string;
+  provider_name: string;
+  upstream_model_name: string;
+  alasan: string;
+}
+
+export interface SimulasiRoutingHasil {
+  hipotesis: boolean;
+  dihitung_at: string;
+  model: { id: string; model_id: string; aktif: boolean };
+  aturan: { id: string; name: string; strategy: string; combo: boolean } | null;
+  strategi: string;
+  masukan: SimulasiRoutingMasukan & { capabilities: string[] };
+  kandidat: SimulasiKandidat[];
+  gugur: SimulasiGugur[];
+  catatan: string[];
+}
+
 export interface RateLimit {
   id: string;
   scope: string;

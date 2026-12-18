@@ -44,8 +44,10 @@ func TestB1508SemuaOperasiMendeklarasikan405(t *testing.T) {
 	// 162 sejak B-1676: POST /api/admin/system/reset-data.
 	// 163 sejak fitur Preset Tujuan Webhook: POST
 	// /api/admin/automation/webhooks/test-draft.
-	if jumlah != 163 {
-		t.Errorf("jumlah operasi terurai = %d, mau 163 — cakupan B-1508 perlu ditinjau", jumlah)
+	// 164 sejak D13: POST
+	// /api/admin/gateway/routing-rules/simulate.
+	if jumlah != 164 {
+		t.Errorf("jumlah operasi terurai = %d, mau 164 — cakupan B-1508 perlu ditinjau", jumlah)
 	}
 	komp, ada := doc.Components.Responses["405MethodNotAllowed"]
 	if !ada {
@@ -92,8 +94,10 @@ func TestB1509AdminBerbodyMendeklarasikan413(t *testing.T) {
 	}
 	// 54 sejak fitur Preset Tujuan Webhook: POST
 	// /api/admin/automation/webhooks/test-draft membawa requestBody.
-	if jumlah != 54 {
-		t.Errorf("jumlah operasi admin ber-requestBody = %d, mau 54 — himpunan B-1509 perlu ditinjau", jumlah)
+	// 55 sejak D13: POST routing-rules/simulate membawa
+	// requestBody SimulasiRoutingRequest.
+	if jumlah != 55 {
+		t.Errorf("jumlah operasi admin ber-requestBody = %d, mau 55 — himpunan B-1509 perlu ditinjau", jumlah)
 	}
 	komp, ada := doc.Components.Responses["413PayloadTooLargeAdmin"]
 	if !ada {

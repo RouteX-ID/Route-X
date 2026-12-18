@@ -444,6 +444,16 @@ var klasifikasiNullablePOST = map[string]map[string]bool{
 	// POST system/reset-data (B-1676): kedua field wajib dan
 	// divalidasi handler; null ditolak decoder ketat/validasi.
 	"ResetDataRequest": {"scope": false, "confirmation": false},
+	// POST gateway/routing-rules/simulate (D13): semua nilai
+	// polos di simulasiRoutingReq — null melebur absen
+	// (model_id null → "" → 400, capabilities null → tanpa
+	// tuntutan, streaming/token null → false/0), tanpa
+	// semantik penunjuk/Clear.
+	"SimulasiRoutingRequest": {
+		"model_id": false, "capabilities": false,
+		"streaming": false, "input_tokens": false,
+		"output_tokens": false,
+	},
 }
 
 func TestFase34SensusNullableMetodeTulis(t *testing.T) {
@@ -738,6 +748,30 @@ var klasifikasiEnum = map[string]map[string][]string{
 	},
 	"UpdateWebhookRequest": {
 		"events[]": {"*", "request.completed", "request.failed", "provider.unhealthy", "provider.recovered", "circuit.opened", "circuit.closed", "budget.threshold", "budget.exceeded", "ratelimit.exceeded", "content.blocked", "api_key.created", "api_key.revoked", "ban.created"},
+	},
+	// --- D13: simulasi keputusan routing ---
+	"SimulasiRoutingRequest": {
+		// Penegak: penolakan eksplisit handler simulateRouting
+		// terhadap kapabilitasSimulasi (upstream.CapVision/
+		// CapTools/CapReasoning) — di luar himpunan ini 400
+		// invalid_parameter; text selalu ikut, embeddings
+		// permukaan lain.
+		"capabilities[]": {"vision", "tools", "reasoning"},
+	},
+	"SimulasiRoutingDTO": {
+		// strategi: konstanta router.Strategy* — Engine.Simulate
+		// hanya mengembalikan strategi aturan yang Valid() atau
+		// bawaan priority, jadi himpunannya tertutup enam nilai
+		// yang sama dengan routing_rules_strategy_valid.
+		"strategi": {"priority", "round_robin", "weighted", "lowest_latency", "lowest_cost", "capability"},
+		// gugur[].alasan: konstanta router.AlasanGugur* —
+		// saringan Selector.Simulate hanya menerbitkan enam
+		// sebab ini.
+		"gugur[].alasan": {"tidak_diizinkan_aturan", "streaming_tidak_didukung", "tools_tidak_didukung", "vision_tidak_didukung", "reasoning_tidak_didukung", "konteks_tidak_muat"},
+		// catatan[]: konstanta catatan* di
+		// internal/admin/simulasi_routing.go — handler hanya
+		// mengisi DTO dari konstanta itu.
+		"catatan[]": {"tanpa_kunci_dan_kebijakan", "kandidat_bersama_saja", "tanpa_breaker_dan_failover", "combo_tidak_disimulasikan", "weighted_satu_sampel", "round_robin_intipan_berikutnya", "biaya_basis_satuan", "model_nonaktif"},
 	},
 }
 

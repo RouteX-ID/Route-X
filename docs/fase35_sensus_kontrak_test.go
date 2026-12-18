@@ -428,6 +428,11 @@ var petaSkemaResponsKeStruct = map[string]string{
 	// dipancarkan dari struct identity generik.
 	"PrincipalUser":    "User",
 	"PrincipalSession": "Session",
+	// D13: skema SimulasiRoutingDTO dipancarkan struct tak
+	// terekspor simulasiRoutingDTO (internal/admin/
+	// simulasi_routing.go) — korespondensi nyata, bukan
+	// pengecualian; field JSON-nya dibandingkan persis.
+	"SimulasiRoutingDTO": "simulasiRoutingDTO",
 }
 
 // pengecualianResponsTanpaDTO: skema respons bernama yang

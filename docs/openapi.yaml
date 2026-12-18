@@ -10,7 +10,7 @@ info:
     Catatan cakupan: dokumen ini menguraikan SELURUH operasi yang terdaftar pada route tree
     aplikasi — permukaan /v1 (9 operasi, termasuk alias /v1/v1/messages dan count_tokens),
     /api/auth (5 operasi), kesehatan & telemetri (6 operasi), /api/internal (1 operasi), dan
-    /api/admin (142 operasi) — total 163 operasi. Skema permintaan/respons admin diturunkan
+    /api/admin (143 operasi) — total 164 operasi. Skema permintaan/respons admin diturunkan
     dari DTO handler aktual di internal/admin. Seluruh operasi /api/admin mensyaratkan sesi
     login konsol; mutasi (POST/PUT/DELETE) juga mensyaratkan header CSRF double-submit.
     Route-X memakai model dua tingkat tanpa RBAC (B-102): hanya akun is_admin yang
@@ -962,7 +962,7 @@ paths:
           description: Batas laju pemeriksaan global terlampaui (ember jendela-tetap bersama untuk seluruh peer pada proses ini)
 
   # ============================================================================
-  # 4. Administrative REST API (/api/admin/*) — seluruh 142 operasi terdaftar
+  # 4. Administrative REST API (/api/admin/*) — seluruh 143 operasi terdaftar
   # ============================================================================
   # --------------------------------------------------------------------------
   # Admin: Observability
@@ -3806,6 +3806,56 @@ paths:
           $ref: "#/components/responses/413PayloadTooLargeAdmin"
         '500':
           $ref: "#/components/responses/500InternalError"
+  /api/admin/gateway/routing-rules/simulate:
+    post:
+      tags:
+        - Admin Gateway
+      summary: "Simulasi Keputusan Awal Perutean (Hipotesis)"
+      description: |
+        Izin internal yang disyaratkan: `routing:read`.
+
+        Menjelaskan keputusan AWAL mesin routing untuk masukan
+        hipotetis terbatas (model, kapabilitas vision/tools/reasoning,
+        streaming, perkiraan token) tanpa menjalankan inferensi,
+        tanpa mutasi, dan tanpa menggeser keadaan routing live
+        (round robin diintip, weighted satu sampel). Hasil selalu
+        berlabel `hipotesis: true` dan membawa kode `catatan` batas
+        kejujurannya: pembatasan kunci API/kebijakan/anggaran,
+        provider BYOK, resep combo multi-model, pemutus arus/egress/
+        kuota, dan failover respons nyata tidak disimulasikan.
+      operationId: simulateRouting
+      security:
+        - SessionCookie: []
+          CSRFToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SimulasiRoutingRequest"
+      responses:
+        '200':
+          description: Penjelasan keputusan awal hipotetis
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SimulasiRoutingDTO"
+        '400':
+          $ref: "#/components/responses/400BadRequest"
+        '401':
+          $ref: "#/components/responses/401Unauthorized"
+        '403':
+          $ref: "#/components/responses/403Forbidden"
+        '404':
+          $ref: "#/components/responses/404NotFound"
+        '405':
+          $ref: "#/components/responses/405MethodNotAllowed"
+        '413':
+          $ref: "#/components/responses/413PayloadTooLargeAdmin"
+        '500':
+          $ref: "#/components/responses/500InternalError"
+        '503':
+          $ref: "#/components/responses/503DependencyUnavailable"
   /api/admin/gateway/rate-limits:
     get:
       tags:
@@ -10014,6 +10064,141 @@ components:
           type: object
           additionalProperties:
             type: integer
+    SimulasiRoutingRequest:
+      type: object
+      required: [model_id]
+      properties:
+        model_id:
+          type: string
+          description: "Nama kanonik, alias, atau UUID model (maksimal 200 karakter)"
+        capabilities:
+          type: array
+          items:
+            type: string
+            enum: [vision, tools, reasoning]
+          description: "Kapabilitas yang dituntut selain text yang selalu ikut"
+        streaming:
+          type: boolean
+        input_tokens:
+          type: integer
+          minimum: 0
+          maximum: 4000000
+        output_tokens:
+          type: integer
+          minimum: 0
+          maximum: 4000000
+    SimulasiRoutingDTO:
+      type: object
+      required: [hipotesis, dihitung_at, model, aturan, strategi, masukan, kandidat, gugur, catatan]
+      properties:
+        hipotesis:
+          type: boolean
+          description: "Selalu true — keputusan awal hipotetis, bukan jalur aktual"
+        dihitung_at:
+          type: string
+          format: date-time
+        model:
+          type: object
+          required: [id, model_id, aktif]
+          properties:
+            id:
+              type: string
+            model_id:
+              type: string
+            aktif:
+              type: boolean
+        aturan:
+          nullable: true
+          type: object
+          required: [id, name, strategy, combo]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+            strategy:
+              type: string
+            combo:
+              type: boolean
+              description: "True berarti resep combo tidak disimulasikan dan kandidat/gugur kosong"
+        strategi:
+          type: string
+          enum: [priority, round_robin, weighted, lowest_latency, lowest_cost, capability]
+        masukan:
+          type: object
+          required: [capabilities, streaming, input_tokens, output_tokens]
+          properties:
+            capabilities:
+              type: array
+              items:
+                type: string
+            streaming:
+              type: boolean
+            input_tokens:
+              type: integer
+            output_tokens:
+              type: integer
+        kandidat:
+          type: array
+          items:
+            type: object
+            required: [urutan, provider_id, provider_name, upstream_model_name, prioritas, bobot_efektif]
+            properties:
+              urutan:
+                type: integer
+                description: "Posisi percobaan awal 1-based menurut mesin"
+              provider_id:
+                type: string
+              provider_name:
+                type: string
+              upstream_model_name:
+                type: string
+              prioritas:
+                type: integer
+              bobot_efektif:
+                type: integer
+              peluang_persen:
+                type: number
+                description: "Hanya strategi weighted: peluang posisi pertama"
+              maks_konteks:
+                type: integer
+                nullable: true
+              supports_vision:
+                type: boolean
+                nullable: true
+                description: "Null berarti tidak diketahui dan tidak disaring"
+              supports_reasoning:
+                type: boolean
+                nullable: true
+              latensi_ms:
+                type: integer
+                format: int64
+                nullable: true
+                description: "Null berarti belum terukur"
+              biaya_usd:
+                type: string
+                nullable: true
+                description: "Null berarti harga belum diisi; token nol berarti basis per 1 juta masuk + 1 juta keluar"
+        gugur:
+          type: array
+          items:
+            type: object
+            required: [provider_id, provider_name, upstream_model_name, alasan]
+            properties:
+              provider_id:
+                type: string
+              provider_name:
+                type: string
+              upstream_model_name:
+                type: string
+              alasan:
+                type: string
+                enum: [tidak_diizinkan_aturan, streaming_tidak_didukung, tools_tidak_didukung, vision_tidak_didukung, reasoning_tidak_didukung, konteks_tidak_muat]
+        catatan:
+          type: array
+          items:
+            type: string
+            enum: [tanpa_kunci_dan_kebijakan, kandidat_bersama_saja, tanpa_breaker_dan_failover, combo_tidak_disimulasikan, weighted_satu_sampel, round_robin_intipan_berikutnya, biaya_basis_satuan, model_nonaktif]
     SettingDTO:
       type: object
       properties:
@@ -11199,7 +11384,7 @@ components:
           schema:
             $ref: '#/components/schemas/ErrorEnvelope'
     503DependencyUnavailable:
-      description: Dependensi internal operasi ini tidak tersedia pada instalasi ini (code oauth_unavailable / factory_unavailable / cli_manager_unavailable / dispatcher_unavailable / breaker_unavailable / supervisor_unavailable / cache_unavailable)
+      description: Dependensi internal operasi ini tidak tersedia pada instalasi ini (code oauth_unavailable / factory_unavailable / cli_manager_unavailable / dispatcher_unavailable / breaker_unavailable / supervisor_unavailable / cache_unavailable / simulasi_tidak_tersedia)
       content:
         application/json:
           schema:

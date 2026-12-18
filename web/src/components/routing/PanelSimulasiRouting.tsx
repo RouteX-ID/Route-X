@@ -1,0 +1,316 @@
+import React, { useRef, useState } from 'react';
+import { FlaskConical } from 'lucide-react';
+import { api } from '../../api/client';
+import type { Model, SimulasiRoutingHasil } from '../../types';
+import { Button } from '../common/Button';
+import { Badge } from '../common/Badge';
+import { Checkbox } from '../common/Checkbox';
+import { InputBilangan } from '../common/InputBilangan';
+import { Select } from '../common/Select';
+import { useBahasa } from '../../lib/bahasa/BahasaProvider';
+import type { KunciBahasa } from '../../lib/bahasa/kamus-id';
+import { getErrorMessage } from '../../utils/error';
+
+// Panel simulasi keputusan routing (D13). Seluruh keputusan dihitung
+// server oleh mesin routing yang sama dengan jalur permintaan; panel
+// ini hanya mengumpulkan masukan terbatas dan menampilkan penjelasan
+// server apa adanya — tidak ada logika pemilihan di UI. Hasil selalu
+// berlabel hipotesis keputusan awal, terpisah tegas dari jalur yang
+// pernah terjadi (riwayat permintaan) dan yang akan terjadi
+// (failover bergantung respons nyata).
+
+const KUNCI_STRATEGI: Record<string, KunciBahasa> = {
+  priority: 'perutean.strategiPrioritas',
+  round_robin: 'perutean.strategiRoundRobin',
+  weighted: 'perutean.strategiBerbobot',
+  lowest_latency: 'perutean.strategiLatensiTerendah',
+  lowest_cost: 'perutean.strategiBiayaTerendah',
+  capability: 'perutean.strategiKemampuan',
+};
+
+const KUNCI_CATATAN: Record<string, KunciBahasa> = {
+  tanpa_kunci_dan_kebijakan: 'perutean.simulasiCatatanTanpaKunci',
+  kandidat_bersama_saja: 'perutean.simulasiCatatanBersama',
+  tanpa_breaker_dan_failover: 'perutean.simulasiCatatanExecutor',
+  combo_tidak_disimulasikan: 'perutean.simulasiCatatanCombo',
+  weighted_satu_sampel: 'perutean.simulasiCatatanWeighted',
+  round_robin_intipan_berikutnya: 'perutean.simulasiCatatanRoundRobin',
+  biaya_basis_satuan: 'perutean.simulasiCatatanBiayaSatuan',
+  model_nonaktif: 'perutean.simulasiCatatanModelNonaktif',
+};
+
+const KUNCI_ALASAN: Record<string, KunciBahasa> = {
+  tidak_diizinkan_aturan: 'perutean.simulasiAlasanTidakDiizinkan',
+  streaming_tidak_didukung: 'perutean.simulasiAlasanStreaming',
+  tools_tidak_didukung: 'perutean.simulasiAlasanTools',
+  vision_tidak_didukung: 'perutean.simulasiAlasanVision',
+  reasoning_tidak_didukung: 'perutean.simulasiAlasanReasoning',
+  konteks_tidak_muat: 'perutean.simulasiAlasanKonteks',
+};
+
+export interface PanelSimulasiRoutingProps {
+  models: Model[];
+}
+
+export const PanelSimulasiRouting: React.FC<PanelSimulasiRoutingProps> = ({ models }) => {
+  const { t } = useBahasa();
+  const [modelId, setModelId] = useState('');
+  const [streaming, setStreaming] = useState(false);
+  const [vision, setVision] = useState(false);
+  const [tools, setTools] = useState(false);
+  const [reasoning, setReasoning] = useState(false);
+  const [tokenMasuk, setTokenMasuk] = useState(0);
+  const [tokenKeluar, setTokenKeluar] = useState(0);
+  const [hasil, setHasil] = useState<SimulasiRoutingHasil | null>(null);
+  const [galat, setGalat] = useState<string | null>(null);
+  const [berjalan, setBerjalan] = useState(false);
+  // Penjaga balapan: hanya jawaban lari terakhir yang boleh tampil;
+  // masukan yang berubah membatalkan hasil lama supaya penjelasan
+  // tidak pernah menempel pada masukan yang bukan miliknya.
+  const lariRef = useRef(0);
+
+  const ubahMasukan = (ubah: () => void) => {
+    ubah();
+    lariRef.current += 1;
+    setHasil(null);
+    setGalat(null);
+  };
+
+  const jalankan = async () => {
+    if (!modelId || berjalan) return;
+    const lari = ++lariRef.current;
+    setBerjalan(true);
+    setGalat(null);
+    const capabilities: string[] = [];
+    if (vision) capabilities.push('vision');
+    if (tools) capabilities.push('tools');
+    if (reasoning) capabilities.push('reasoning');
+    try {
+      const res = await api.routing.simulate({
+        model_id: modelId,
+        capabilities,
+        streaming,
+        input_tokens: tokenMasuk,
+        output_tokens: tokenKeluar,
+      });
+      if (lariRef.current !== lari) return;
+      setHasil(res);
+    } catch (err: unknown) {
+      if (lariRef.current !== lari) return;
+      setHasil(null);
+      setGalat(getErrorMessage(err));
+    } finally {
+      if (lariRef.current === lari) setBerjalan(false);
+    }
+  };
+
+  const labelStrategi = (strategi: string) => {
+    const kunci = KUNCI_STRATEGI[strategi];
+    return kunci ? t(kunci) : strategi;
+  };
+
+  return (
+    <section className="rounded-card bg-bg-surface-1/40 border border-border/60 p-3 sm:p-5 shadow-sm space-y-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-sm font-semibold text-text-primary flex items-center gap-2">
+            <FlaskConical className="w-4 h-4 shrink-0" aria-hidden="true" />
+            {t('perutean.simulasiJudul')}
+          </h2>
+          <p className="text-xs text-text-muted mt-1">{t('perutean.simulasiDeskripsi')}</p>
+        </div>
+        <Badge variant="amber">{t('perutean.simulasiLabelHipotesis')}</Badge>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Select
+          label={t('perutean.simulasiModel')}
+          value={modelId}
+          onChange={(v) => ubahMasukan(() => setModelId(v))}
+          placeholder={t('perutean.pilihModelPlaceholder')}
+          searchable
+          options={models.map((m) => ({
+            value: m.model_id,
+            label: m.model_id,
+            description: m.display_name,
+          }))}
+        />
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <span className="block text-xs font-medium text-text-primary mb-1">
+              {t('perutean.simulasiTokenMasuk')}
+            </span>
+            <InputBilangan
+              value={tokenMasuk}
+              min={0}
+              max={4000000}
+              ariaLabel={t('perutean.simulasiTokenMasuk')}
+              onChange={(v) => ubahMasukan(() => setTokenMasuk(v))}
+            />
+          </div>
+          <div>
+            <span className="block text-xs font-medium text-text-primary mb-1">
+              {t('perutean.simulasiTokenKeluar')}
+            </span>
+            <InputBilangan
+              value={tokenKeluar}
+              min={0}
+              max={4000000}
+              ariaLabel={t('perutean.simulasiTokenKeluar')}
+              onChange={(v) => ubahMasukan(() => setTokenKeluar(v))}
+            />
+          </div>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+        <Checkbox
+          label={t('perutean.simulasiStreaming')}
+          checked={streaming}
+          onChange={(e) => ubahMasukan(() => setStreaming(e.target.checked))}
+        />
+        <Checkbox
+          label={t('perutean.simulasiVision')}
+          checked={vision}
+          onChange={(e) => ubahMasukan(() => setVision(e.target.checked))}
+        />
+        <Checkbox
+          label={t('perutean.simulasiTools')}
+          checked={tools}
+          onChange={(e) => ubahMasukan(() => setTools(e.target.checked))}
+        />
+        <Checkbox
+          label={t('perutean.simulasiReasoning')}
+          checked={reasoning}
+          onChange={(e) => ubahMasukan(() => setReasoning(e.target.checked))}
+        />
+        <Button
+          variant="primary"
+          size="sm"
+          className="w-full sm:w-auto justify-center sm:ml-auto"
+          disabled={!modelId}
+          isLoading={berjalan}
+          onClick={() => void jalankan()}
+        >
+          {t('perutean.simulasiJalankan')}
+        </Button>
+      </div>
+      {!modelId && <p className="text-xs text-text-muted">{t('perutean.simulasiPilihModelDulu')}</p>}
+
+      {galat && (
+        <div role="alert" className="text-xs text-rose-300 border border-rose-500/30 bg-rose-500/10 rounded-lg p-3">
+          {t('perutean.simulasiGagal', { pesan: galat })}
+        </div>
+      )}
+
+      {hasil && (
+        <div className="space-y-4 border-t border-border/60 pt-4">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+            <span className="text-text-primary font-medium">
+              {hasil.aturan
+                ? t('perutean.simulasiAturanCocok', { nama: hasil.aturan.name })
+                : t('perutean.simulasiTanpaAturan')}
+            </span>
+            <span className="text-text-muted">
+              {t('perutean.strategi')}: {labelStrategi(hasil.strategi)}
+            </span>
+            <Badge variant="amber">{t('perutean.simulasiLabelHipotesis')}</Badge>
+          </div>
+
+          {!hasil.aturan?.combo && (
+            <div>
+              <h3 className="text-label uppercase tracking-wide text-text-muted mb-2">
+                {t('perutean.simulasiUrutanAwal')}
+              </h3>
+              {hasil.kandidat.length === 0 ? (
+                <p className="text-xs text-text-muted">{t('perutean.simulasiTanpaKandidat')}</p>
+              ) : (
+                <ol className="divide-y divide-border/60 border-y border-border/60">
+                  {hasil.kandidat.map((k) => (
+                    <li key={`${k.provider_id}:${k.upstream_model_name}`} className="py-2.5 flex gap-3">
+                      <span className="font-mono tabular-nums text-sm text-text-muted w-6 shrink-0 text-right">
+                        {k.urutan}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="text-sm text-text-primary font-medium break-words">
+                          {k.provider_name}
+                          <span className="font-mono text-xs text-text-muted ml-2">{k.upstream_model_name}</span>
+                        </div>
+                        <div className="text-xs text-text-muted flex flex-wrap gap-x-3 gap-y-0.5 mt-0.5">
+                          <span>{t('perutean.prioritasNilai', { prioritas: k.prioritas })}</span>
+                          {hasil.strategi === 'weighted' && (
+                            <span>
+                              {t('perutean.simulasiBobot', { bobot: k.bobot_efektif })}
+                              {k.peluang_persen != null &&
+                                ` · ${t('perutean.simulasiPeluang', { persen: k.peluang_persen })}`}
+                            </span>
+                          )}
+                          {hasil.strategi === 'lowest_latency' && (
+                            <span>
+                              {k.latensi_ms != null
+                                ? t('perutean.simulasiLatensi', { ms: k.latensi_ms })
+                                : t('perutean.simulasiLatensiBelum')}
+                            </span>
+                          )}
+                          {hasil.strategi === 'lowest_cost' && (
+                            <span>
+                              {k.biaya_usd != null
+                                ? t('perutean.simulasiBiaya', { biaya: k.biaya_usd })
+                                : t('perutean.simulasiBiayaBelum')}
+                            </span>
+                          )}
+                          {hasil.strategi === 'capability' && (
+                            <span>
+                              {k.maks_konteks != null
+                                ? t('perutean.simulasiKonteks', { jumlah: k.maks_konteks })
+                                : t('perutean.simulasiKonteksTakDiketahui')}
+                            </span>
+                          )}
+                          {hasil.masukan.capabilities.includes('vision') && k.supports_vision === null && (
+                            <span>{t('perutean.simulasiVisionTakDiketahui')}</span>
+                          )}
+                          {hasil.masukan.capabilities.includes('reasoning') && k.supports_reasoning === null && (
+                            <span>{t('perutean.simulasiReasoningTakDiketahui')}</span>
+                          )}
+                        </div>
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </div>
+          )}
+
+          {hasil.gugur.length > 0 && (
+            <div>
+              <h3 className="text-label uppercase tracking-wide text-text-muted mb-2">
+                {t('perutean.simulasiGugurJudul')}
+              </h3>
+              <ul className="divide-y divide-border/60 border-y border-border/60">
+                {hasil.gugur.map((g) => (
+                  <li key={`${g.provider_id}:${g.upstream_model_name}`} className="py-2.5 flex flex-wrap gap-x-3 gap-y-0.5">
+                    <span className="text-sm text-text-muted">
+                      {g.provider_name}
+                      <span className="font-mono text-xs ml-2">{g.upstream_model_name}</span>
+                    </span>
+                    <span className="text-xs text-text-muted">
+                      {KUNCI_ALASAN[g.alasan] ? t(KUNCI_ALASAN[g.alasan]) : g.alasan}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <ul className="space-y-1">
+            {hasil.catatan.map((kode) => (
+              <li key={kode} className="text-xs text-text-muted">
+                {KUNCI_CATATAN[kode] ? t(KUNCI_CATATAN[kode]) : kode}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
+  );
+};

@@ -11,6 +11,7 @@ import { keadaanMuat } from '../lib/keadaanMuat';
 import { PeringatanDaftarTerpotong } from '../components/common/PeringatanDaftarTerpotong';
 import {
   CircuitBreakersPanel,
+  PanelSimulasiRouting,
   RuleCard,
   CreateRuleDrawer,
   EditRuleDrawer,
@@ -406,6 +407,10 @@ export const RoutingRules: React.FC = () => {
           ))}
         </div>
       )}
+
+      {/* Simulasi keputusan awal (D13): hipotesis berlabel jelas,
+          terpisah dari jalur aktual di panel breaker/riwayat. */}
+      <PanelSimulasiRouting models={models} />
 
       {/* Integrated Circuit Breakers Panel */}
       <CircuitBreakersPanel

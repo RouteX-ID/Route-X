@@ -86,8 +86,11 @@ func TestB1474Keluarga500AdminTerdeklarasi(t *testing.T) {
 	}
 	// 142 sejak fitur Preset Tujuan Webhook: POST
 	// /api/admin/automation/webhooks/test-draft.
-	if jumlah != 142 {
-		t.Errorf("jumlah operasi admin terurai = %d, mau 142 — tabel pengecualian B-1474 perlu ditinjau", jumlah)
+	// 143 sejak D13: POST
+	// /api/admin/gateway/routing-rules/simulate (500 terdeklarasi,
+	// bukan pengecualian — mapRepoError/gagalInternal handler-nya).
+	if jumlah != 143 {
+		t.Errorf("jumlah operasi admin terurai = %d, mau 143 — tabel pengecualian B-1474 perlu ditinjau", jumlah)
 	}
 }
 
@@ -116,9 +119,11 @@ func TestB1475Keluarga400QueryTerdeklarasi(t *testing.T) {
 }
 
 // B-1476 (K41-03, perincian B-1473): helper bersama tidakTersedia
-// menerbitkan 503 berkode khusus dependensi pada 11 operasi ini;
+// menerbitkan 503 berkode khusus dependensi pada 12 operasi ini;
 // deklarasinya menunjuk komponen bersama 503DependencyUnavailable
-// yang daftar kodenya tertutup dan memuat ketujuh kode keluarga.
+// yang daftar kodenya tertutup dan memuat kedelapan kode keluarga.
+// Operasi ke-12 sejak D13: POST routing-rules/simulate
+// (simulasi_tidak_tersedia).
 func TestB1476Keluarga503TidakTersediaTerdeklarasi(t *testing.T) {
 	doc := muatDokumen35(t)
 	kasus := map[string][]string{
@@ -133,6 +138,7 @@ func TestB1476Keluarga503TidakTersediaTerdeklarasi(t *testing.T) {
 		"/api/admin/gateway/circuit-breakers/reset":          {"post"},
 		"/api/admin/system/jobs/{name}/run":                  {"post"},
 		"/api/admin/system/cache/settings":                   {"post"},
+		"/api/admin/gateway/routing-rules/simulate":          {"post"},
 	}
 	for path, metode := range kasus {
 		for _, m := range metode {
@@ -146,7 +152,7 @@ func TestB1476Keluarga503TidakTersediaTerdeklarasi(t *testing.T) {
 		t.Fatal("komponen 503DependencyUnavailable tidak ada")
 	}
 	desk := nodePeta(&komp)["description"].Value
-	for _, kode := range []string{"oauth_unavailable", "factory_unavailable", "cli_manager_unavailable", "dispatcher_unavailable", "breaker_unavailable", "supervisor_unavailable", "cache_unavailable"} {
+	for _, kode := range []string{"oauth_unavailable", "factory_unavailable", "cli_manager_unavailable", "dispatcher_unavailable", "breaker_unavailable", "supervisor_unavailable", "cache_unavailable", "simulasi_tidak_tersedia"} {
 		if !strings.Contains(desk, kode) {
 			t.Errorf("deskripsi 503DependencyUnavailable tidak menyebut code %q (B-1476)", kode)
 		}
