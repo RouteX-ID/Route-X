@@ -9,7 +9,7 @@
 <p>OpenAI- and Anthropic-compatible ingestion, multi-provider routing with failover, hard budget guardrails, and a full operations dashboard — shipped as a single Go binary.</p>
 
 <p>
-<a href="https://github.com/RouteX-ID/Route-X/releases"><img src="https://img.shields.io/badge/Release-v1.8.0-10B981?style=for-the-badge&logo=github" alt="Release v1.8.0"></a>
+<a href="https://github.com/RouteX-ID/Route-X/releases"><img src="https://img.shields.io/badge/Release-v1.9.0-10B981?style=for-the-badge&logo=github" alt="Release v1.9.0"></a>
 <a href="https://go.dev"><img src="https://img.shields.io/badge/Go-1.27.5+-00ADD8?style=for-the-badge&logo=go" alt="Go 1.27.5+"></a>
 <a href="https://react.dev"><img src="https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react" alt="React 19"></a>
 <a href="https://postgresql.org"><img src="https://img.shields.io/badge/PostgreSQL-16-336791?style=for-the-badge&logo=postgresql" alt="PostgreSQL 16"></a>
@@ -31,7 +31,7 @@
 
 </div>
 
-> **Release status.** The latest release is **v1.8.0**, the last release of the project's historical GitLab era — a feature release gathering everything since v1.7.4: per-account provider quota visibility on the dashboard (quota numbers always shown exactly as the upstream returns them, never with an invented total), **streaming `/v1/responses`** — the native OpenAI Responses API surface now answers `stream: true` with gateway-synthesised SSE events and accepts custom/freeform tools in both directions — the Fase 45 reliability package (a usage-source marker on every request row, fail-open per-provider quota pre-filtering, Google schema tightening after `$ref` dereferencing, structured quota-reset locking, and one re-execution after a successful OAuth refresh), an embeddings honesty fix (`stream: true` is now rejected with 400 instead of being silently ignored), `Retry-After` parity on the Anthropic surface, an installer that now **aborts** when a release publishes no `.sha256` file (override only via the explicit `ROUTEX_ALLOW_UNVERIFIED=1` marker), and a full Calm Console alignment of the dashboard. One new migration (**0027**, the usage-source marker — nullable, no backfill, so older rows honestly stay unmarked). The upgrade path from v1.7.4 is straight: run the installer again and the migration applies automatically on boot. OpenAI Codex CLI is fully supported: its temporary unsupported label was lifted once the live Codex end-to-end gate passed on a non-Google provider (16 November 2026) — all 11 registered tools are now detected and configurable. The project now lives in a **public** GitHub repository ([github.com/RouteX-ID/Route-X](https://github.com/RouteX-ID/Route-X)) — see the access note under Installation for the current state. Note that `main` has moved well past v1.8.0 (database migrations now run to **0035**, versus 0027 in the release): this paragraph describes v1.8.0, while the rest of this README reflects the code on `main` in this repository. See [`CHANGELOG.md`](CHANGELOG.md) for the full release notes.
+> **Release status.** The latest release is **v1.9.0**, the first release published from this public GitHub repository, succeeding v1.8.0 — the last release of the project's historical GitLab era, whose tag and assets were not carried over. Since v1.8.0 the dashboard gained a full English interface alongside the Indonesian default (switchable in Settings, en-GB 24-hour formats; backend error messages remain Indonesian for now), routing rules gained hypothesis simulation, the PWA shell and phone-width layout (390/320 px) were hardened, and a full audit-fix sweep landed. Database migrations now run to **0035** (versus 0027 in v1.8.0) and apply automatically on boot. Release binaries for linux/amd64 and linux/arm64 are published with `.sha256` checksums; the native installer pins this tag and verifies the checksum before installing. See [`CHANGELOG.md`](CHANGELOG.md) for the full release notes.
 
 > **Scope — read before deploying.** Route-X is an open-source project built for **personal use and small, trusted teams**. Its identity model is deliberately simple — there is no role-based access control and no multi-tenant isolation between dashboard users — but administrator rights are **not** automatic: a dashboard account is a full administrator only when it was explicitly created or promoted with the `admin` role, and accounts created without a role have no admin access at all. Do not expose a Route-X instance to untrusted users, and protect internet-facing instances like any other admin panel that stores paid upstream API credentials.
 
@@ -110,7 +110,7 @@ The application tier is a **single static Go binary** (dashboard embedded via `/
 
 ### Control plane and integrations
 
-- **Embedded dashboard** ("Calm Console" design language: Claude-inspired dark theme, flat KPI strips instead of stacked cards, full Bahasa Indonesia UI, responsive + PWA for mobile — no separate native app).
+- **Embedded dashboard** ("Calm Console" design language: Claude-inspired dark theme, flat KPI strips instead of stacked cards, Indonesian UI by default with a full English option, responsive + PWA for mobile — no separate native app).
 - **Webhooks with verifiable signatures**: deliveries are signed with HMAC-SHA256 over `"<timestamp>.<deliveryID>.<final body>"` and sent in the **`X-RouteX-Signature`** header (`sha256=<hex>`). A webhook secret is required (empty secrets are rejected), failed deliveries retry with backoff and terminate in an `abandoned` state instead of retrying forever, and cross-host redirects are refused.
 - **Egress pools & optional relays**: per-credential HTTP/SOCKS5 proxy pools with periodic health probing; unhealthy pools are skipped while a healthy alternative exists (fail-open if none is healthy). Deno Deploy and Cloudflare relays are **optional** intermediaries for egress — relays created by Route-X provisioning carry a random per-installation token generated on your own server; the repository contains code only, never your settings or secrets.
 - **Developer CLI synchronization**: one-click provisioning for all 11 registered terminal tools (Claude Code, OpenCode, OpenAI Codex CLI, Grok Build, Qwen Code, Crush, Hermes Agent, Cline, Aider, Goose, and GitHub Copilot CLI) — every registered tool is treated equally and configured the same way. Codex speaks the streaming Responses API the gateway serves; its temporary unsupported label was lifted once the live Codex end-to-end validation gate passed on a non-Google provider (16 November 2026).
@@ -224,7 +224,7 @@ curl http://localhost:8080/v1/messages \
 
 ## Installation
 
-> **Access, honestly stated:** Route-X is developed and hosted in a **public** GitHub repository ([github.com/RouteX-ID/Route-X](https://github.com/RouteX-ID/Route-X)): cloning and fetching the installer script work anonymously. No release has been published at this home yet: v1.8.0, the last release of the historical GitLab era, predates the move and its tag and assets were not carried over, so Options A and C fail until a GitHub release is published. Use Option B or D meanwhile.
+> **Access, honestly stated:** Route-X is developed and hosted in a **public** GitHub repository ([github.com/RouteX-ID/Route-X](https://github.com/RouteX-ID/Route-X)): cloning, fetching the installer script, and downloading release binaries all work anonymously.
 
 ### Option A: Automated native installer (recommended for Linux servers)
 
@@ -259,10 +259,10 @@ bash deploy.sh
 
 ```bash
 # 1. Download the official release (adjust the architecture if needed)
-curl -fsSLO https://github.com/RouteX-ID/Route-X/releases/download/v1.8.0/routex-v1.8.0-linux-amd64.tar.gz
+curl -fsSLO https://github.com/RouteX-ID/Route-X/releases/download/v1.9.0/routex-v1.9.0-linux-amd64.tar.gz
 
 # 2. Extract and run (migrations apply automatically on boot)
-tar -xzvf routex-v1.8.0-linux-amd64.tar.gz
+tar -xzvf routex-v1.9.0-linux-amd64.tar.gz
 ./ai-gateway
 ```
 

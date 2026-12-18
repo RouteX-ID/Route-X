@@ -1,0 +1,101 @@
+# Workflow rilis Route-X: menerbitkan aset biner resmi GitHub Releases
+# yang diunduh installer native + README Opsi C —
+# routex-<tag>-linux-{amd64,arm64}.tar.gz (berisi ai-gateway) beserta
+# berkas .sha256 masing-masing (installer membatalkan pemasangan tanpa
+# checksum terbit). Dipicu saat Release diterbitkan (catatan rilis
+# ditulis manusia lewat API/UI, workflow hanya membangun + mengunggah
+# aset); workflow_dispatch dengan masukan tag untuk mengunggah ulang
+# aset rilis yang sudah ada tanpa tag baru.
+name: Release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag rilis yang asetnya dibangun + diunggah (mis. v1.9.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.event.release.tag_name || inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  assets:
+    name: assets — biner linux amd64/arm64 + sha256
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - name: Checkout tag rilis
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
+
+      - name: Siapkan Node.js 24
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Bangun dashboard web (di-embed ke biner)
+        working-directory: web
+        run: |
+          npm ci
+          npm run build
+
+      - name: Siapkan Go (versi dari go.mod)
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Bangun aset biner + checksum
+        run: |
+          set -euo pipefail
+          case "$TAG" in
+            v[0-9]*.[0-9]*.[0-9]*) ;;
+            *) echo "Tag rilis tidak valid: $TAG" >&2; exit 1 ;;
+          esac
+          # Tag wajib sama dengan sumber versi repo: package.json dan
+          # RELEASE_TAG installer — rilis yang cap versinya menyimpang
+          # dari kode yang dirilis adalah rilis yang tidak jujur.
+          PKG_VERSION="$(node -p "require('./web/package.json').version")"
+          if [ "v${PKG_VERSION}" != "$TAG" ]; then
+            echo "Versi web/package.json v${PKG_VERSION} != tag $TAG" >&2; exit 1
+          fi
+          if ! grep -qx "RELEASE_TAG=\"$TAG\"" install-native.sh; then
+            echo "RELEASE_TAG installer != tag $TAG" >&2; exit 1
+          fi
+          COMMIT="$(git rev-parse HEAD)"
+          BUILT_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          mkdir -p dist-assets
+          for arch in amd64 arm64; do
+            mkdir -p "dist-assets/stage-${arch}"
+            CGO_ENABLED=0 GOOS=linux GOARCH="$arch" go build -trimpath \
+              -ldflags="-s -w -X main.version=${TAG} -X main.commit=${COMMIT} -X main.builtAt=${BUILT_AT}" \
+              -o "dist-assets/stage-${arch}/ai-gateway" ./cmd/ai-gateway
+            tar -czf "dist-assets/routex-${TAG}-linux-${arch}.tar.gz" \
+              -C "dist-assets/stage-${arch}" ai-gateway
+            (cd dist-assets && sha256sum "routex-${TAG}-linux-${arch}.tar.gz" \
+              > "routex-${TAG}-linux-${arch}.tar.gz.sha256")
+          done
+          # Biner amd64 wajib mengaku versi tag-nya sendiri.
+          ./dist-assets/stage-amd64/ai-gateway -version | grep -F "$TAG"
+          ls -l dist-assets
+
+      - name: Unggah aset ke Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "$TAG" \
+            dist-assets/routex-*.tar.gz \
+            dist-assets/routex-*.tar.gz.sha256 \
+            --clobber --repo "$GITHUB_REPOSITORY"
