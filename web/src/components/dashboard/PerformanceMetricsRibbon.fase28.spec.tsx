@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { PerformanceMetricsRibbon } from './PerformanceMetricsRibbon';
 import type { ObservabilitySummary } from '../../types';
 
@@ -70,5 +70,35 @@ describe('PerformanceMetricsRibbon — gerbang nol-trafik (B-617)', () => {
     // persis tampil (hitungan permintaan di antaranya) + "0 berhasil".
     expect(screen.getAllByText('0').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('0 berhasil')).toBeInTheDocument();
+  });
+});
+
+// D04 (studi zip kedua): sub-teks galat KPI tertaut ke daftar galat
+// terfilter (≤2 interaksi) — tombol hanya bila ada permintaan terukur
+// dan onNavigate tersedia; nol-trafik tetap teks netral.
+describe('PerformanceMetricsRibbon — tautan daftar galat (D04)', () => {
+  it('ada trafik + onNavigate: klik sub galat menuju /requests?tab=errors', () => {
+    const onNavigate = vi.fn();
+    render(<PerformanceMetricsRibbon summary={RINGKASAN_ADA} onNavigate={onNavigate} />);
+    const tombol = screen.getByRole('button', {
+      name: 'Lihat daftar permintaan galat (1,6% galat)',
+    });
+    expect(tombol.className).toContain('min-h-[44px]');
+    expect(tombol.className).toContain('sm:min-h-[28px]');
+    fireEvent.click(tombol);
+    expect(onNavigate).toHaveBeenCalledTimes(1);
+    expect(onNavigate).toHaveBeenCalledWith('/requests?tab=errors');
+  });
+
+  it('nol-trafik: sub galat BUKAN tombol', () => {
+    render(<PerformanceMetricsRibbon summary={RINGKASAN_NOL} onNavigate={vi.fn()} />);
+    expect(screen.getByText('galat —')).toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('tanpa onNavigate: sub galat tetap teks, bukan tombol mati', () => {
+    render(<PerformanceMetricsRibbon summary={RINGKASAN_ADA} />);
+    expect(screen.getByText('1,6% galat')).toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 });

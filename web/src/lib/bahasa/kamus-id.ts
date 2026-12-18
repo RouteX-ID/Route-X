@@ -276,6 +276,7 @@ export const kamusId = {
   'dasbor.estimasiBiaya': 'Estimasi Biaya',
   'dasbor.berhasilJumlah': '{jumlah} berhasil',
   'dasbor.galatPersen': '{persen} galat',
+  'dasbor.lihatDaftarGalat': 'Lihat daftar permintaan galat ({persen} galat)',
   'dasbor.galatKosong': 'galat —',
   'dasbor.masukKeluar': 'Masuk: {masuk} · Keluar: {keluar}',
   'dasbor.belumBertarifSatu': '{jumlah} permintaan belum bertarif',

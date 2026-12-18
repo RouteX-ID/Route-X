@@ -276,6 +276,7 @@ export const kamusEn: Record<KunciBahasa, string> = {
   'dasbor.estimasiBiaya': 'Estimated Cost',
   'dasbor.berhasilJumlah': '{jumlah} succeeded',
   'dasbor.galatPersen': '{persen} errors',
+  'dasbor.lihatDaftarGalat': 'View error requests ({persen} errors)',
   'dasbor.galatKosong': 'errors —',
   'dasbor.masukKeluar': 'In: {masuk} · Out: {keluar}',
   'dasbor.belumBertarifSatu': '{jumlah} request not yet priced',

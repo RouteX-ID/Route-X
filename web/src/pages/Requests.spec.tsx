@@ -744,3 +744,28 @@ describe('Requests Page — Modular Architecture & Integration Spec', () => {
     });
   });
 });
+
+// D04 (studi zip kedua): tujuan tab dari URL (?tab=errors dari KPI
+// Dasbor) — pola initialTab Anggaran.
+describe('Requests — initialTab dari URL (D04)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockListFn.mockResolvedValue({ items: [MOCK_REQUEST_ERROR], next_cursor: undefined });
+    mockEventsFn.mockResolvedValue({ events: MOCK_EVENTS });
+    mockPayloadFn.mockResolvedValue(MOCK_PAYLOAD);
+    mockProvidersFn.mockResolvedValue({ items: [] });
+  });
+
+  it('initialTab errors mengirim status_class=error sejak muatan pertama', async () => {
+    render(<Requests initialTab="errors" />);
+    await waitFor(() => {
+      expect(mockListFn).toHaveBeenCalledWith(
+        expect.objectContaining({ status_class: 'error' }),
+      );
+    });
+    expect(screen.getByRole('button', { name: 'Filter Galat' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+});

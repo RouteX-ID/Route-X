@@ -26,7 +26,13 @@ import {
 // (audit3 V-FJ-03). Epoch cukup lama untuk mencakup seluruh riwayat.
 const AWAL_SEMUA_WAKTU = '1970-01-01T00:00:00Z';
 
-export const Requests: React.FC = () => {
+export interface RequestsProps {
+  // D04: tujuan tab dari URL (?tab=errors dari KPI Dasbor), pola
+  // initialTab Anggaran (App.tsx).
+  initialTab?: RequestTabFilter;
+}
+
+export const Requests: React.FC<RequestsProps> = ({ initialTab = 'all' }) => {
   const { t, tJamak } = useBahasa();
   const [requests, setRequests] = useState<RequestLog[]>([]);
   // UI12 (audit Astra): kursor terikat identitas kueri yang
@@ -38,7 +44,13 @@ export const Requests: React.FC = () => {
   const [nextCursor, setNextCursor] = useState<
     { nilai: string; identitas: string } | undefined
   >();
-  const [activeTab, setActiveTab] = useState<RequestTabFilter>('all');
+  const [activeTab, setActiveTab] = useState<RequestTabFilter>(initialTab);
+  // D04: sinkron bila tujuan URL berubah selagi halaman terpasang
+  // (pola Anggaran) — hanya saat initialTab berubah, klik tab
+  // pengguna sesudahnya tidak ditimpa render ulang biasa.
+  useEffect(() => {
+    setActiveTab(initialTab);
+  }, [initialTab]);
   // FE-13 (issue #49): backend memberi status_code prioritas mutlak
   // atas status_class, jadi tab dan filter kode wajib diselaraskan
   // di sini — tanpa ini tab Sukses bisa menampilkan baris 500.
