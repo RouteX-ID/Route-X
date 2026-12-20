@@ -69,7 +69,10 @@ describe('penjaga P-01: permukaan bermigrasi tidak lagi memakai locale bawaan', 
       'pages/Observability.tsx',
       ['toLocaleString([]', 'toLocaleDateString([]', 'toLocaleTimeString([]'],
     ],
-    ['components/observability/SystemHealthSection.tsx', ['toLocaleTimeString()']],
+    // Refaktor UI/UX Des 2026: SystemHealthSection dipecah ke panel
+    // Kesehatan Sistem — kedua panel bercap waktu dijaga.
+    ['components/health/PanelPemeriksaan.tsx', ['toLocaleTimeString()']],
+    ['components/health/PanelPekerjaLatar.tsx', ['toLocaleTimeString()']],
     ['pages/Providers.tsx', ['toLocaleTimeString()']],
     ['pages/Webhooks.tsx', ['toLocaleString()']],
     // B-1904 R7 tahap 3: meta pengiriman pindah ke DrawerPengiriman.

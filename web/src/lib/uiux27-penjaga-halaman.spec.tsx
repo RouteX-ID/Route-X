@@ -204,7 +204,8 @@ async function buatNewSettingKotor() {
 }
 
 async function bukaCli() {
-  window.location.hash = '#/cli-integrations';
+  // Refaktor UI/UX Des 2026: rute kanonis halaman ini di grup Akses.
+  window.location.hash = '#/access/cli';
   // FE-11 (issue #49): akar produksi (main.tsx) selalu memasang
   // QueryClientProvider; Settings kini memakai useQueryClient.
   render(
@@ -285,11 +286,11 @@ describe('B-1233 — edit konfigurasi tool CLI belum diterapkan terdaftar di pen
 
     await dialogBuang();
     expect(screen.queryByText('Dasbor Uji')).toBeNull();
-    expect(window.location.hash).toBe('#/cli-integrations');
+    expect(window.location.hash).toBe('#/access/cli');
 
     fireEvent.click(screen.getByRole('button', { name: 'Tetap di Sini' }));
     await dialogBuangHilang();
-    expect(window.location.hash).toBe('#/cli-integrations');
+    expect(window.location.hash).toBe('#/access/cli');
     expect(screen.queryByText('Dasbor Uji')).toBeNull();
   });
 
@@ -351,7 +352,7 @@ describe('B-1233 — edit konfigurasi tool CLI belum diterapkan terdaftar di pen
 
     await dialogBuang();
     expect(screen.queryByText('Dasbor Uji')).toBeNull();
-    expect(window.location.hash).toBe('#/cli-integrations');
+    expect(window.location.hash).toBe('#/access/cli');
   });
 });
 

@@ -5,6 +5,7 @@ import { useDaftarkanPemeriksaKotor } from '../../lib/useDaftarkanPemeriksaKotor
 import { Modal } from '../common/Modal';
 import { Button } from '../common/Button';
 import { GalatField } from '../common/GalatField';
+import { Select } from '../common/Select';
 import { Plus } from 'lucide-react';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 import { pesanGalatMentah } from '../../utils/error';
@@ -20,6 +21,12 @@ export interface AddModelModalProps {
     info?: (msg: string) => void;
   };
   api: typeof apiClient;
+  // Refaktor UI/UX Des 2026: pintu masuk kedua dari katalog Model &
+  // Harga, yang tidak berada dalam konteks satu penyedia. Bila daftar
+  // ini diberikan dan selectedProvider null, modal menampilkan pemilih
+  // penyedia (Select) di atas ID model; laci Penyedia tetap memakai
+  // selectedProvider seperti sebelumnya.
+  pilihanPenyedia?: Provider[];
 }
 
 export const AddModelModal: React.FC<AddModelModalProps> = ({
@@ -29,9 +36,15 @@ export const AddModelModal: React.FC<AddModelModalProps> = ({
   loadProviderDetails,
   toast,
   api,
+  pilihanPenyedia,
 }) => {
   const { t } = useBahasa();
   const [newModelName, setNewModelName] = useState('');
+  const [idPenyediaPilihan, setIdPenyediaPilihan] = useState('');
+  const [galatPenyedia, setGalatPenyedia] = useState(false);
+  const modePilihPenyedia = !selectedProvider && pilihanPenyedia !== undefined;
+  const penyediaTujuan =
+    selectedProvider ?? pilihanPenyedia?.find((p) => p.id === idPenyediaPilihan) ?? null;
   // B-949: galat nama model wajib tampil inline terasosiasi ke
   // field-nya (GalatField pola B-812); toast dipertahankan (B-926).
   // Keadaan boolean (bukan string terjemahan) agar pesan yang
@@ -49,7 +62,15 @@ export const AddModelModal: React.FC<AddModelModalProps> = ({
     e.preventDefault();
     // B-1044 (Putaran #19): penjaga lapis 1 di kepala handler.
     if (isSavingModel) return;
-    if (!selectedProvider) return;
+    // Refaktor UI/UX Des 2026: mode pemilih penyedia (katalog) —
+    // penyedia wajib dipilih; galatnya inline seperti nama model.
+    if (modePilihPenyedia && !penyediaTujuan) {
+      setGalatPenyedia(true);
+      toast.error(t('model.penyediaWajib'), t('penyedia.dataModelTidakLengkap'));
+      return;
+    }
+    if (!penyediaTujuan) return;
+    setGalatPenyedia(false);
     const trimmed = newModelName.trim();
     if (!trimmed) {
       setGalatNamaModel(true);
@@ -60,11 +81,12 @@ export const AddModelModal: React.FC<AddModelModalProps> = ({
 
     setIsSavingModel(true);
     try {
-      await api.providers.addModel(selectedProvider.id, trimmed);
+      await api.providers.addModel(penyediaTujuan.id, trimmed);
       toast.success(t('penyedia.modelDidaftarkan', { nama: trimmed }), t('penyedia.modelDitambahkan'));
       setNewModelName('');
+      setIdPenyediaPilihan('');
       onClose();
-      await loadProviderDetails(selectedProvider.id);
+      await loadProviderDetails(penyediaTujuan.id);
       // Tanpa invalidasi ['models']: tidak ada konsumen TanStack
       // Query untuk daftar model global sejak konsolidasi Client
       // (lihat catatan FE-22 di Providers.tsx handleSyncModels).
@@ -80,7 +102,11 @@ export const AddModelModal: React.FC<AddModelModalProps> = ({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title={t('penyedia.tambahModelManualJudul', { nama: selectedProvider?.display_name || selectedProvider?.name || '' })}
+      title={
+        modePilihPenyedia
+          ? t('model.tambahModel')
+          : t('penyedia.tambahModelManualJudul', { nama: selectedProvider?.display_name || selectedProvider?.name || '' })
+      }
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>
@@ -99,6 +125,24 @@ export const AddModelModal: React.FC<AddModelModalProps> = ({
       }
     >
       <form id="add-model-manual-form" noValidate onSubmit={handleAddModelManual} className="space-y-4 text-xs">
+        {modePilihPenyedia && (
+          <Select
+            label={t('model.pilihPenyedia')}
+            required
+            value={idPenyediaPilihan}
+            onChange={(v) => {
+              setIdPenyediaPilihan(v);
+              setGalatPenyedia(false);
+            }}
+            placeholder={t('model.pilihPenyediaPlaceholder')}
+            options={(pilihanPenyedia ?? []).map((p) => ({
+              value: p.id,
+              label: p.display_name || p.name,
+              description: p.kind,
+            }))}
+            error={galatPenyedia ? t('model.penyediaWajib') : undefined}
+          />
+        )}
         <div>
           <label htmlFor="add-model-id" className="block text-label font-medium uppercase tracking-wider text-text-muted mb-1.5">{t('penyedia.idModelLabel')}</label>
           <input

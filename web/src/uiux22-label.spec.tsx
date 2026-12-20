@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { CLIToolCard } from './components/cli/CLIToolCard';
 import { CLIFilterToolbar } from './components/cli/CLIFilterToolbar';
-import { CircuitBreakersPanel } from './components/routing/CircuitBreakersPanel';
+import { CircuitBreakersPanel } from './components/health/CircuitBreakersPanel';
 import type { ToolConfig } from './components/cli/types';
 import type { CircuitBreakerStatus, Model, Provider } from './types';
 import type { CLITool } from './types';
@@ -109,22 +109,26 @@ describe('B-1104: "Pembaruan live gagal" menjadi "Pembaruan langsung gagal"', ()
 });
 
 describe('B-1105: nama halaman "Dashboard" menjadi "Dasbor" app-wide', () => {
+  // Refaktor UI/UX Des 2026: judul, bilah sisi, navigasi ponsel, dan
+  // palet kini diturunkan dari SATU peta navigasi (lib/navigasi) — label
+  // Dasbor dikunci di peta itu dan keempat permukaan memakainya.
   it('sumber: judulUntukPath (kanonis <h1> + document.title) memakai "Dasbor"', () => {
     const src = baca('App.tsx');
     expect(src).not.toContain("return 'Dashboard';");
-    expect(src).toContain("return terjemah('navigasi.dasbor');");
+    expect(src).toContain('return terjemah(kunciJudulUntukPath(pathname));');
+    expect(baca('lib/navigasi.ts')).toContain("{ id: 'dasbor', path: RUTE.dasbor, label: 'navigasi.dasbor'");
+    expect(kamusId['navigasi.dasbor']).toBe('Dasbor');
   });
 
   it('sumber: nav desktop + nav ponsel + palet memakai "Dasbor"', () => {
-    expect(baca('components/layout/Sidebar.tsx')).toContain(
-      "{ name: t('navigasi.dasbor'), path: '/', icon: LayoutDashboard },",
-    );
+    const peta = baca('lib/navigasi.ts');
+    expect(peta).not.toContain("'Dashboard'");
+    expect(peta).toContain("export const ITEM_BAWAH_PONSEL: IdRute[] = ['dasbor',");
+    expect(baca('components/layout/Sidebar.tsx')).toContain('const nama = t(item.label);');
     expect(baca('components/layout/Sidebar.tsx')).not.toContain("{ name: 'Dashboard'");
-    expect(baca('components/layout/MobileNav.tsx')).toContain(
-      "{ name: 'navigasi.dasbor', path: '/', icon: LayoutDashboard },",
-    );
+    expect(baca('components/layout/MobileNav.tsx')).toContain('{t(item.label)}');
     expect(baca('components/layout/MobileNav.tsx')).not.toContain("{ name: 'Dashboard'");
-    expect(baca('components/layout/CommandPalette.tsx')).toContain("title: t('navigasi.dasbor'),");
+    expect(baca('components/layout/CommandPalette.tsx')).toContain('title: t(nav.label),');
     expect(baca('components/layout/CommandPalette.tsx')).not.toContain("title: 'Dashboard',");
   });
 
@@ -197,7 +201,7 @@ describe('B-1113: tooltip "icon custom provider" menjadi Indonesia', () => {
 
 describe('B-1121: parenthetical "(Open)"/"(Half-Open)" dihapus dari lencana breaker', () => {
   it('sumber: lencana "Terisolasi"/"Uji Coba"/"Normal" tanpa parenthetical', () => {
-    const src = baca('components/routing/CircuitBreakersPanel.tsx');
+    const src = baca('components/health/CircuitBreakersPanel.tsx');
     expect(src).not.toContain('(Open)');
     expect(src).not.toContain('(Half-Open)');
     expect(src).toContain("{isTrip ? t('perutean.terisolasi') : isHalf ? t('perutean.ujiCoba') : t('perutean.normal')}"); expect(kamusId['perutean.terisolasi']).toContain('Terisolasi'); expect(kamusId['perutean.ujiCoba']).toContain('Uji Coba'); expect(kamusId['perutean.normal']).toContain('Normal');
@@ -312,9 +316,13 @@ describe('B-1126: judul halaman "Webhooks" menjadi "Webhook"', () => {
   it('sumber: judulUntukPath + nav memakai "Webhook"', () => {
     const app = baca('App.tsx');
     expect(app).not.toContain("return 'Webhooks';");
-    expect(app).toContain("return terjemah('navigasi.webhook');");
+    // Refaktor UI/UX Des 2026: judul & menu dari peta navigasi tunggal.
+    expect(app).toContain('return terjemah(kunciJudulUntukPath(pathname));');
+    const peta = baca('lib/navigasi.ts');
+    expect(peta).toContain("{ id: 'webhook', path: RUTE.webhook, label: 'navigasi.webhook', ikon: Webhook,");
+    expect(peta).toContain("webhook: '/system/webhooks',");
+    expect(kamusId['navigasi.webhook']).toBe('Webhook');
     const sidebar = baca('components/layout/Sidebar.tsx');
-    expect(sidebar).toContain("{ name: t('navigasi.webhook'), path: '/system/webhooks', icon: Webhook },");
     expect(sidebar).not.toContain("{ name: 'Webhooks'");
   });
 });

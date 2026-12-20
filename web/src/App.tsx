@@ -3,8 +3,9 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { ToastProvider, useToast } from './context/ToastContext';
 import { usePenjagaPerubahan } from './lib/usePenjagaPerubahan';
 import { adaPerubahanBelumTersimpan } from './lib/penjagaNavigasi';
-import { mintaTabPengaturan } from './lib/tujuanTabPengaturan';
+import { mintaTabPengaturan, tabPengaturanDariKueri } from './lib/tujuanTabPengaturan';
 import { mintaTujuanCLI, ambilTujuanCLITertunda } from './lib/tujuanCLI';
+import { RUTE, tujuanRedirek, kunciJudulUntukPath, kunciGrupUntukPath } from './lib/navigasi';
 import { Sidebar } from './components/layout/Sidebar';
 import { Header } from './components/layout/Header';
 import { MobileNav } from './components/layout/MobileNav';
@@ -34,118 +35,33 @@ const CLIIntegrations = React.lazy(() => import('./pages/CLIIntegrations').then(
 const Client = React.lazy(() => import('./pages/Client').then((m) => ({ default: m.Client })));
 // Halaman identitas: daftar akun admin dan status sesi.
 const UsersPage = React.lazy(() => import('./pages/Users').then((m) => ({ default: m.UsersPage })));
+// Refaktor UI/UX Des 2026: dua halaman baru hasil pemisahan IA —
+// katalog Model & Harga (dulu terkubur di laci Penyedia) dan Kesehatan
+// Sistem (dulu menumpang di Observabilitas + Perutean + Dasbor).
+const Models = React.lazy(() => import('./pages/Models').then((m) => ({ default: m.Models })));
+const SystemHealth = React.lazy(() => import('./pages/SystemHealth').then((m) => ({ default: m.SystemHealth })));
 
 // B-867: judul kanonis per rute — SATU sumber untuk <h1> Header
 // (lewat getPageInfo di Shell) dan untuk document.title, agar tab
 // peramban/riwayat/pengumuman pembaca layar membedakan halaman.
-// Nama-nama ini adalah nama Sidebar (W4-B01); alias rute berbagi
-// nama kanonis yang sama dengan rute utamanya.
+// Refaktor UI/UX Des 2026: tabel judul kini diturunkan dari peta
+// navigasi (lib/navigasi) — nama judul = nama menu, rute lama berbagi
+// judul tujuannya, rute asing berjudul "Halaman tidak ditemukan"
+// (UI11) — bukan lagi switch salinan keempat daftar rute.
 function judulUntukPath(pathname: string): string {
-  switch (pathname) {
-    case '/observability':
-      return terjemah('navigasi.observabilitas');
-    case '/requests':
-      return terjemah('navigasi.permintaan');
-    case '/upstreams/providers':
-    case '/providers':
-    case '/upstreams/models':
-    case '/models':
-      return terjemah('navigasi.penyedia');
-    case '/upstreams/egress':
-    case '/egress':
-      return terjemah('navigasi.poolEgress');
-    case '/upstreams/routing':
-    case '/gateway/routing':
-    case '/routing':
-    case '/gateway/breakers':
-    case '/breakers':
-      return terjemah('navigasi.perutean');
-    case '/cli-integrations':
-    case '/integrations':
-      return terjemah('navigasi.integrasiCli');
-    case '/client':
-    case '/access/api-keys':
-    case '/api-keys':
-      // Konsolidasi Client (6 Des 2026): rute lama adalah redirect ke
-      // /client (lihat getPageInfo) — alias berbagi judul kanonis yang
-      // sama dengan rute utamanya, sesuai konvensi B-867 di atas.
-      return terjemah('navigasi.client');
-    case '/gateway/rate-limits':
-    case '/rate-limits':
-    case '/gateway/budgets':
-    case '/budgets':
-      return terjemah('navigasi.anggaran');
-    case '/access/users':
-    case '/users':
-      return terjemah('navigasi.pengguna');
-    case '/webhooks':
-    case '/system/webhooks':
-      return terjemah('navigasi.webhook');
-    case '/system/settings':
-    case '/settings':
-      return terjemah('navigasi.pengaturan');
-    case '/system/audit-logs':
-    case '/audit-logs':
-      return terjemah('navigasi.logAudit');
-    case '/system/jobs':
-    case '/system/diagnostics':
-    case '/diagnostics':
-      return terjemah('navigasi.observabilitas');
-    case '/':
-      return terjemah('navigasi.dasbor');
-    default:
-      // UI11: rute asing bukan Dasbor — judulnya sendiri agar tab
-      // peramban/riwayat tidak menyamar sebagai halaman sah.
-      return terjemah('navigasi.tidakDitemukanJudul');
-  }
+  return terjemah(kunciJudulUntukPath(pathname));
 }
 
-// UI04 (audit Astra): alias rute merender halaman yang sama dengan
-// judul kanonis, tetapi Sidebar/MobileNav mencocokkan path mentah
-// sehingga penanda aktif (visual + aria-current) hilang pada
-// bookmark lama. Path kanonis KHUSUS penanda menu diturunkan di
-// sini — satu tabel untuk kedua menu; hash, kueri, dan kunci
-// halaman pengguna tidak diubah. Rute redirect eksplisit (models,
-// rate-limits, api-keys) tidak dipetakan: penandanya mengikuti
-// tujuan redirect-nya. Rute asing dibiarkan apa adanya (tanpa
-// penanda), bukan dipaksa ke Dasbor.
-const ALIAS_MENU: Record<string, string> = {
-  '/providers': '/upstreams/providers',
-  '/egress': '/upstreams/egress',
-  '/routing': '/gateway/routing',
-  '/upstreams/routing': '/gateway/routing',
-  '/gateway/breakers': '/gateway/routing',
-  '/breakers': '/gateway/routing',
-  '/integrations': '/cli-integrations',
-  '/budgets': '/gateway/budgets',
-  '/users': '/access/users',
-  '/webhooks': '/system/webhooks',
-  '/settings': '/system/settings',
-  '/audit-logs': '/system/audit-logs',
-  '/system/jobs': '/observability',
-  '/system/diagnostics': '/observability',
-  '/diagnostics': '/observability',
-};
-
-function pathMenuKanonis(currentPath: string): string {
-  const [pathname, searchStr] = currentPath.split('?');
-  const kanonis = ALIAS_MENU[pathname] ?? pathname;
-  return searchStr ? `${kanonis}?${searchStr}` : kanonis;
-}
-
-// UI02 zip kedua: kunci halaman CLI disamakan untuk alias
-// (/integrations) dan kueri — memilih alat dari palet saat CLI
-// sudah terbuka via alias/kueri menavigasi ke path kanonis dan
-// dulu me-remount halaman (key=currentPath), membuang pilihan
-// yang baru dikonsumsi instans lama. Dengan kunci kanonis,
-// instans yang sama menerima event tujuan tanpa remount (kartu
-// UI02: "bila CLI sudah terpasang, kirim satu event tanpa
-// remount"); rute lain mempertahankan kunci currentPath persis.
+// UI02 zip kedua: kunci halaman CLI disamakan untuk kueri — memilih
+// alat dari palet saat CLI sudah terbuka menavigasi ke path kanonis
+// dan dulu me-remount halaman (key=currentPath), membuang pilihan yang
+// baru dikonsumsi instans lama. Dengan kunci tanpa kueri, instans yang
+// sama menerima event tujuan tanpa remount; rute lain mempertahankan
+// kunci currentPath persis. (Refaktor UI/UX Des 2026: alias lama kini
+// dialihkan, jadi hanya path kanonis yang perlu dikenali.)
 function kunciHalaman(currentPath: string): string {
   const [pathname] = currentPath.split('?');
-  if (pathname === '/cli-integrations' || pathname === '/integrations') {
-    return '/cli-integrations';
-  }
+  if (pathname === RUTE.cli) return RUTE.cli;
   return currentPath;
 }
 
@@ -248,7 +164,7 @@ const Shell: React.FC = () => {
   // berikutnya tidak boleh mewarisi pilihan basi itu.
   useEffect(() => {
     const [pathname] = currentPath.split('?');
-    if (pathname !== '/cli-integrations' && pathname !== '/integrations') {
+    if (pathname !== RUTE.cli) {
       ambilTujuanCLITertunda();
     }
   }, [currentPath]);
@@ -412,124 +328,59 @@ const Shell: React.FC = () => {
     const [pathname, searchStr] = currentPath.split('?');
     const searchParams = new URLSearchParams(searchStr || '');
 
+    // Refaktor UI/UX Des 2026: SEMUA alamat lama (/observability,
+    // /upstreams/*, /client, /cli-integrations, /gateway/budgets,
+    // /access/users, alias pendek, dst.) DIALIHKAN ke alamat kanonis
+    // lewat replaceState — bukan dirender di bawah alamat lama — agar
+    // bilah alamat, penanda menu aktif, dan judul selalu satu untuk
+    // satu halaman. Peta pengalihannya di lib/navigasi (REDIREK_LAMA).
+    // Dijalankan EfekRedirect dari useEffect (B-1787).
+    const redirek = tujuanRedirek(currentPath);
+    if (redirek) {
+      return { title: judulUntukPath(pathname), content: null, redirectKe: redirek };
+    }
+
+    const title = judulUntukPath(pathname);
     switch (pathname) {
-      case '/':
+      case RUTE.dasbor:
+        return { title, content: <Dashboard onNavigate={navigate} /> };
+      case RUTE.permintaan:
         return {
-          title: judulUntukPath(pathname),
-          content: <Dashboard onNavigate={navigate} />,
-        };
-      case '/observability':
-        return {
-          title: judulUntukPath(pathname),
-          content: <Observability onNavigate={navigate} />,
-        };
-      case '/requests':
-        return {
-          title: judulUntukPath(pathname),
+          title,
           content: <Requests initialTab={searchParams.get('tab') === 'errors' ? 'errors' : 'all'} />,
         };
-      case '/upstreams/providers':
-      case '/providers':
+      case RUTE.analitik:
+        return { title, content: <Observability onNavigate={navigate} /> };
+      case RUTE.penyedia:
+        return { title, content: <Providers /> };
+      case RUTE.model:
+        return { title, content: <Models onNavigate={navigate} /> };
+      case RUTE.perutean:
+        return { title, content: <RoutingRules /> };
+      case RUTE.egress:
+        return { title, content: <Egress /> };
+      case RUTE.kunciApi:
+        return { title, content: <Client /> };
+      case RUTE.cli:
+        return { title, content: <CLIIntegrations /> };
+      case RUTE.anggaran:
         return {
-          title: judulUntukPath(pathname),
-          content: <Providers />,
-        };
-      case '/upstreams/models':
-      case '/models':
-        // Redirect ke Penyedia — ditandai saja di sini; dijalankan
-        // EfekRedirect dari useEffect (B-1787).
-        return {
-          title: judulUntukPath(pathname),
-          content: null,
-          redirectKe: '/upstreams/providers',
-        };
-      case '/upstreams/egress':
-      case '/egress':
-        return {
-          title: judulUntukPath(pathname),
-          content: <Egress />,
-        };
-      case '/upstreams/routing':
-      case '/gateway/routing':
-      case '/routing':
-        return {
-          title: judulUntukPath(pathname),
-          content: <RoutingRules />,
-        };
-      case '/cli-integrations':
-      case '/integrations':
-        return {
-          title: judulUntukPath(pathname),
-          content: <CLIIntegrations />,
-        };
-      case '/client':
-        return {
-          title: judulUntukPath(pathname),
-          content: <Client />,
-        };
-      case '/gateway/rate-limits':
-      case '/rate-limits':
-        return {
-          title: judulUntukPath(pathname),
-          content: null,
-          redirectKe: '/gateway/budgets?tab=limits',
-        };
-      case '/gateway/budgets':
-      case '/budgets':
-        return {
-          title: judulUntukPath(pathname),
+          title,
           content: <Budgets initialTab={searchParams.get('tab') === 'limits' ? 'limits' : 'budgets'} />,
         };
-      case '/gateway/breakers':
-      case '/breakers':
-        return {
-          title: judulUntukPath(pathname),
-          content: <RoutingRules />,
-        };
-      case '/access/api-keys':
-      case '/api-keys':
-        // Konsolidasi Client (6 Des 2026): halaman Kunci API dilebur
-        // ke /client — rute lama REDIRECT (bukan alias polos) agar
-        // sorotan menu aktif selalu sinkron (B-1788).
-        return {
-          title: judulUntukPath(pathname),
-          content: null,
-          redirectKe: '/client',
-        };
-      case '/access/users':
-      case '/users':
-        return {
-          title: judulUntukPath(pathname),
-          content: <UsersPage />,
-        };
-      case '/webhooks':
-      case '/system/webhooks':
-        return {
-          title: judulUntukPath(pathname),
-          content: <Webhooks />,
-        };
-      case '/system/settings':
-      case '/settings':
-        return {
-          title: judulUntukPath(pathname),
-          content: <Settings />,
-        };
-      case '/system/audit-logs':
-      case '/audit-logs':
-        return {
-          title: judulUntukPath(pathname),
-          content: <AuditLogs />,
-        };
-      case '/system/jobs':
-      case '/system/diagnostics':
-      case '/diagnostics':
-        // Halaman Diagnostics dipensiunkan (Fase 2 R6): isinya pindah ke
-        // section Kesehatan Sistem di Observability. Hash lama tetap
-        // diterima agar bookmark tidak mati.
-        return {
-          title: judulUntukPath(pathname),
-          content: <Observability onNavigate={navigate} />,
-        };
+      case RUTE.kesehatan:
+        return { title, content: <SystemHealth onNavigate={navigate} /> };
+      case RUTE.webhook:
+        return { title, content: <Webhooks /> };
+      case RUTE.logAudit:
+        return { title, content: <AuditLogs /> };
+      case RUTE.pengguna:
+        return { title, content: <UsersPage /> };
+      case RUTE.pengaturan: {
+        // Refaktor UI/UX Des 2026: ?tab= memilih tab awal Pengaturan.
+        const initialTab = tabPengaturanDariKueri(searchParams.get('tab'));
+        return { title, content: <Settings initialTab={initialTab} /> };
+      }
       default:
         // UI11 (audit Astra): alamat tidak dikenal dulu diam-diam
         // menampilkan Dasbor. Kini halaman tidak-ditemukan yang
@@ -537,7 +388,7 @@ const Shell: React.FC = () => {
         // (tombol Kembali peramban tetap berfungsi) dan rute mentah
         // tidak ditampilkan.
         return {
-          title: judulUntukPath(pathname),
+          title,
           content: (
             <div className="rounded-xl bg-bg-surface-1/40 border border-border/60 p-3 sm:p-5 flex flex-col items-start gap-3">
               <p className="text-sm text-text-secondary">{t('navigasi.tidakDitemukanPesan')}</p>
@@ -578,7 +429,7 @@ const Shell: React.FC = () => {
       {redirectKe ? <EfekRedirect tujuan={redirectKe} jalankan={(p) => navigate(p, true)} /> : null}
       <WidgetErrorBoundary title={t('umum.batasNavigasi')} className="m-2 rounded-xl">
         <Sidebar
-          currentPath={pathMenuKanonis(currentPath)}
+          currentPath={currentPath}
           onNavigate={navigate}
           isMobileOpen={isMobileOpen}
           setIsMobileOpen={setIsMobileOpen}
@@ -588,6 +439,10 @@ const Shell: React.FC = () => {
         <WidgetErrorBoundary title={t('umum.batasPanelTajuk')} className="m-2 rounded-xl">
           <Header
             title={title}
+            grup={(() => {
+              const kunciGrup = kunciGrupUntukPath(currentPath.split('?')[0]);
+              return kunciGrup ? t(kunciGrup) : undefined;
+            })()}
             mobileMenuOpen={isMobileOpen}
             onOpenMobileMenu={() => setIsMobileOpen(true)}
             onOpenCommandPalette={bukaPaletPerintah}
@@ -625,7 +480,7 @@ const Shell: React.FC = () => {
         </main>
       </div>
       <MobileNav
-        currentPath={pathMenuKanonis(currentPath)}
+        currentPath={currentPath}
         onNavigate={navigate}
         onOpenMore={() => setIsMobileOpen(true)}
         mobileMenuOpen={isMobileOpen}
@@ -661,8 +516,7 @@ const Shell: React.FC = () => {
             // batal pada dialog draf kotor mempertahankan tab
             // semula, setuju/bersih membuka tab Domain walau
             // rute Pengaturan sudah aktif.
-            // UI05 zip kedua: bila Pengaturan SUDAH terbuka
-            // (kanonis maupun alias /settings), niat dikirim
+            // UI05 zip kedua: bila Pengaturan SUDAH terbuka, niat dikirim
             // langsung dan dikonsumsi lewat penjaga tab Settings
             // (pindahTabBerpenjaga: no-op bila sudah di Domain,
             // konfirmasi hanya untuk draf CacheTab). Penjaga
@@ -672,11 +526,11 @@ const Shell: React.FC = () => {
             // Settings. Kedatangan dari halaman lain tetap lewat
             // navigate + penjaga rute seperti sebelumnya.
             const [pathname] = currentPath.split('?');
-            if (pathname === '/system/settings' || pathname === '/settings') {
+            if (pathname === RUTE.pengaturan) {
               mintaTabPengaturan('domain');
               return;
             }
-            navigate('/system/settings', false, () => mintaTabPengaturan('domain'));
+            navigate(RUTE.pengaturan, false, () => mintaTabPengaturan('domain'));
           }}
         />
       </WidgetErrorBoundary>

@@ -217,7 +217,7 @@ describe('sensus permukaan B-988..B-996', () => {
 
   it('B-996: Header & Sidebar memakai labelPeran dengan satu fallback kanonis', () => {
     const header = bacaSrc('components/layout/Header.tsx');
-    expect(header).toContain('labelPeran(principal.roles[0])');
+    expect(header).not.toContain('labelPeran('); // Refaktor UI/UX Des 2026: pil peran dibuang dari Header, peran di Sidebar saja
     expect(header).not.toContain("|| 'Admin'");
     const sidebar = bacaSrc('components/layout/Sidebar.tsx');
     expect(sidebar.match(/labelPeran\(principal\?\.roles\[0\]\)/g)?.length).toBe(2);

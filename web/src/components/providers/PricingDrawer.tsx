@@ -71,6 +71,11 @@ export interface PricingDrawerProps {
   mapping: ProviderModel | null;
   provider: Provider | null;
   onClose: () => void;
+  // Refaktor UI/UX Des 2026: drawer ini kini punya DUA pintu masuk —
+  // tab Model di laci Penyedia (konteks satu penyedia) dan katalog
+  // Model & Harga (semua penyedia). Katalog memakai callback ini untuk
+  // menyegarkan sel harga baris yang baru dipasang harganya.
+  onHargaBerubah?: (idPemetaan: string) => void;
 }
 
 // PricingDrawer menampilkan, untuk SATU pemetaan provider–model:
@@ -80,9 +85,10 @@ export interface PricingDrawerProps {
 //   4. riwayat harga.
 // Ketiganya sengaja TIDAK dicampur: harga acuan hanyalah tawaran awal dari
 // katalog dan tidak pernah menagih; yang menagih adalah harga efektif.
-// Endpoint reference bersifat per-pemetaan — backend tidak menyediakan
-// daftar katalog acuan global, jadi tidak ada tabel katalog di sini.
-export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider, onClose }) => {
+// Endpoint reference di sini bersifat per-pemetaan; katalog acuan global
+// (B-090) kini tampil di halaman Model & Harga (DrawerKatalogAcuan),
+// bukan di drawer satu pemetaan ini.
+export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider, onClose, onHargaBerubah }) => {
   const { t } = useBahasa();
   const { toast } = useToast();
   const [riwayat, setRiwayat] = useState<Price[]>([]);
@@ -201,6 +207,7 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
       setInput('');
       setOutput('');
       setCached('');
+      onHargaBerubah?.(mapping.id);
       await muat();
     } catch (err) {
       const pesanGalat = getErrorMessage(err, '');

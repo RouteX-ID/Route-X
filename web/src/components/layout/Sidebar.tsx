@@ -1,33 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
-import {
-  LayoutDashboard,
-  Activity,
-  Terminal,
-  Server,
-  Network,
-  GitFork,
-  Coins,
-  Sliders,
-  ChevronLeft,
-  ChevronRight,
-  LogOut,
-  X,
-  Code2,
-  Laptop,
-  Users,
-  Webhook,
-  ScrollText,
-} from 'lucide-react';
+import { ChevronLeft, ChevronRight, LogOut, X } from 'lucide-react';
 import FocusTrap from 'focus-trap-react';
 import { useAuth } from '../../context/AuthContext';
 import { Tooltip } from '../common/Tooltip';
 import { RouteXLogo } from '../common/RouteXLogo';
 import { muatJumlahToolCli } from '../../lib/cliCount';
-import { useGatewayStatus } from '../../lib/useGatewayStatus';
 import { labelPeran } from '../../lib/labelStatus';
 import { buatPenandaOverlay } from '../../lib/tumpukanOverlay';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 import { __acquireBodyLock, __releaseBodyLock } from '../../lib/kunciBody';
+import { GRUP_NAVIGASI, RUTE, pathAktif } from '../../lib/navigasi';
 
 export interface SidebarProps {
   currentPath: string;
@@ -59,18 +41,6 @@ function useLayarKecil(): boolean {
   return kecil;
 }
 
-interface NavItem {
-  name: string;
-  path: string;
-  icon: React.ComponentType<{ className?: string }>;
-  badge?: string;
-}
-
-interface NavGroup {
-  title: string;
-  items: NavItem[];
-}
-
 export const Sidebar: React.FC<SidebarProps> = ({
   currentPath,
   onNavigate,
@@ -97,7 +67,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
   }, []);
   const { user, principal, logout } = useAuth();
   const { t } = useBahasa();
-  const statusGateway = useGatewayStatus();
   // B-1155/B-1156: keadaan drawer mobile — dipakai untuk `inert` saat
   // tertutup dan peran dialog saat terbuka (lihat <aside> di bawah).
   const layarKecil = useLayarKecil();
@@ -152,44 +121,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
     };
   }, [isMobileOpen, setIsMobileOpen]);
 
-  const navGroups: NavGroup[] = [
-    {
-      title: t('navigasi.grupRingkasan'),
-      items: [
-        { name: t('navigasi.dasbor'), path: '/', icon: LayoutDashboard },
-        { name: t('navigasi.permintaan'), path: '/requests', icon: Terminal },
-        { name: t('navigasi.observabilitas'), path: '/observability', icon: Activity },
-      ],
-    },
-    {
-      title: t('navigasi.grupPenyedia'),
-      items: [
-        { name: t('navigasi.penyedia'), path: '/upstreams/providers', icon: Server },
-        { name: t('navigasi.perutean'), path: '/gateway/routing', icon: GitFork },
-        { name: t('navigasi.integrasiCli'), path: '/cli-integrations', icon: Code2, badge: jumlahToolCli !== null ? String(jumlahToolCli) : undefined },
-        { name: t('navigasi.poolEgress'), path: '/upstreams/egress', icon: Network },
-      ],
-    },
-    {
-      title: t('navigasi.grupAkses'),
-      items: [
-        // Konsolidasi Client (6 Des 2026): Client adalah satu-satunya
-        // pintu kunci API + perangkat — menu Kunci API dilebur ke sini
-        // dan Client pindah ke grup ini sebagai entri pertama.
-        { name: t('navigasi.client'), path: '/client', icon: Laptop },
-        { name: t('navigasi.pengguna'), path: '/access/users', icon: Users },
-        { name: t('navigasi.anggaran'), path: '/gateway/budgets', icon: Coins },
-      ],
-    },
-    {
-      title: t('navigasi.grupSistem'),
-      items: [
-        { name: t('navigasi.webhook'), path: '/system/webhooks', icon: Webhook },
-        { name: t('navigasi.logAudit'), path: '/system/audit-logs', icon: ScrollText },
-        { name: t('navigasi.pengaturan'), path: '/system/settings', icon: Sliders },
-      ],
-    },
-  ];
+  // Refaktor UI/UX Des 2026: grup & item diturunkan dari peta navigasi
+  // tunggal (lib/navigasi) — Pantau / Gateway / Akses / Sistem — bukan
+  // salinan lokal yang menyimpang dari palet dan navigasi bawah.
+  const aktif = pathAktif(currentPath);
 
   return (
     <>
@@ -205,7 +140,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           itu tata letak konten, bukan pergantian kerangka. */}
       {isMobileOpen && (
         <div
-          className="fixed inset-0 bg-black/70 backdrop-blur-sm z-[45] md:hidden"
+          className="fixed inset-0 bg-black/70 z-[45] md:hidden"
           onClick={() => setIsMobileOpen(false)}
           aria-hidden="true"
         />
@@ -274,21 +209,27 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
         {/* Navigation List */}
         <nav aria-label={t('navigasi.utama')} className="flex-1 overflow-y-auto px-2 py-3 space-y-4 scrollbar-thin">
-          {navGroups.map((group, gIdx) => (
-            <div key={gIdx} className="space-y-0.5">
+          {GRUP_NAVIGASI.map((group) => (
+            <div key={group.id} className="space-y-0.5">
               {!efektifCiut && (
                 <div className="px-2.5 pb-1 text-label font-medium tracking-wider text-text-muted uppercase">
-                  {group.title}
+                  {t(group.label)}
                 </div>
               )}
               {efektifCiut && <div className="h-px bg-border my-1.5 mx-1" aria-hidden="true" />}
-              {group.items.map((item) => {
-                const Icon = item.icon;
+              {group.item.map((item) => {
+                const Icon = item.ikon;
+                const nama = t(item.label);
                 // FE-40 (issue #49): currentPath dapat membawa query
-                // (mis. /gateway/budgets?tab=limits) — bandingkan hanya
+                // (mis. /access/budgets?tab=limits) — bandingkan hanya
                 // bagian path-nya agar penanda menu aktif tidak gagal
                 // pada rute ber-query.
-                const isActive = currentPath.split('?')[0] === item.path;
+                const isActive = aktif === item.path;
+                // Refaktor UI/UX Des 2026: jumlah alat CLI adalah
+                // informasi, bukan status/aksi — angka netral tanpa
+                // pil beraksen (Calm Console: warna hanya untuk status
+                // dan aksi).
+                const badge = item.path === RUTE.cli && jumlahToolCli !== null ? String(jumlahToolCli) : undefined;
                 const buttonContent = (
                   <button
                     type="button"
@@ -296,7 +237,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       onNavigate(item.path);
                       setIsMobileOpen(false);
                     }}
-                    aria-label={item.name}
+                    aria-label={nama}
                     aria-current={isActive ? 'page' : undefined}
                     className={`w-full min-h-[44px] lg:min-h-[34px] flex items-center gap-2.5 px-2.5 py-1.5 text-xs lg:text-[13.5px] transition-colors rounded-[8px] group cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent ${
                       isActive
@@ -307,15 +248,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     <Icon
                       aria-hidden="true"
                       className={`w-4 h-4 flex-shrink-0 transition-colors ${
-                        isActive ? 'text-accent-text' : 'text-text-muted group-hover:text-white'
+                        isActive ? 'text-text-primary' : 'text-text-muted group-hover:text-white'
                       }`}
                     />
                     {!efektifCiut && (
                       <div className="flex-1 flex items-center justify-between min-w-0">
-                        <span className="truncate">{item.name}</span>
-                        {item.badge && (
-                          <span className="text-label font-mono px-1.5 py-0.5 rounded-full bg-accent/15 text-accent-text border border-accent/30">
-                            {item.badge}
+                        <span className="truncate">{nama}</span>
+                        {badge && (
+                          <span className="text-label font-mono tabular-nums text-text-muted">
+                            {badge}
                           </span>
                         )}
                       </div>
@@ -324,7 +265,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 );
 
                 return efektifCiut ? (
-                  <Tooltip key={item.path} content={item.name} position="right" className="w-full">
+                  <Tooltip key={item.path} content={nama} position="right" className="w-full">
                     {buttonContent}
                   </Tooltip>
                 ) : (
@@ -343,7 +284,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
             menghormati safe-area dengan lantai 0.5rem, pola max() B-824. */}
         <div className="p-2 border-t border-border bg-bg-sidebar flex flex-col gap-1.5 max-md:[padding-bottom:max(0.5rem,env(safe-area-inset-bottom,0px))]">
           {!efektifCiut && user ? (
-            <div className="flex items-center justify-between px-2 py-1.5 rounded-md bg-bg-surface-1/60 border border-border text-xs">
+            // Refaktor UI/UX Des 2026: baris akun datar (gaya Linear) —
+            // kartu ber-bingkai di dalam bilah sisi adalah tumpukan
+            // panel yang dilarang Calm Console.
+            <div className="flex items-center justify-between px-2 py-1.5 rounded-md text-xs">
               {/* User details */}
               <div className="flex items-center gap-2 min-w-0">
                 <div
@@ -362,59 +306,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 </div>
               </div>
 
-              {/* Status indicator & Logout */}
+              {/* Keluar */}
               <div className="flex items-center gap-1.5 shrink-0">
-                {/* Indikator status diturunkan dari endpoint overview
-                    nyata (B-224) — bukan label "Aktif" hardcoded.
-                    Penolakan 403 untuk non-admin (B-102) tampil netral
-                    "Akses Ditolak", bukan "Tidak Tersedia" (B-1540). */}
-                <div
-                  className={`flex items-center gap-1 text-label font-mono mr-1 ${
-                    statusGateway === 'online'
-                      ? 'text-emerald-400'
-                      : statusGateway === 'offline'
-                        ? 'text-rose-400'
-                        : 'text-text-muted'
-                  }`}
-                  title={
-                    statusGateway === 'online'
-                      ? t('umum.gatewayAktif')
-                      : statusGateway === 'offline'
-                        ? t('umum.gatewayTidakTersedia')
-                        : statusGateway === 'terbatas'
-                          ? t('umum.aksesDitolak')
-                          : t('umum.statusGatewayTakDiketahui')
-                  }
-                >
-                  <span
-                    className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                      statusGateway === 'online'
-                        ? 'bg-status-success'
-                        : statusGateway === 'offline'
-                          ? 'bg-status-error'
-                          : 'bg-text-muted'
-                    }`}
-                    aria-hidden="true"
-                  />
-                  <span className="hidden xl:inline">
-                    {statusGateway === 'online'
-                      ? t('umum.aktif')
-                      : statusGateway === 'offline'
-                        ? t('umum.terputus')
-                        : statusGateway === 'terbatas'
-                          ? t('umum.terbatas')
-                          : '…'}
-                  </span>
-                  <span className="sr-only">
-                    {statusGateway === 'online'
-                      ? t('umum.gatewayAktif')
-                      : statusGateway === 'offline'
-                        ? t('umum.gatewayTidakTersedia')
-                        : statusGateway === 'terbatas'
-                          ? t('umum.aksesDitolak')
-                          : t('umum.statusGatewayTakDiketahui')}
-                  </span>
-                </div>
+                {/* Refaktor UI/UX Des 2026: indikator status gateway
+                    (B-224/B-1540) DIBUANG dari baris akun — Header adalah
+                    satu-satunya tempat status gateway di kerangka; dulu
+                    keduanya menampilkan fakta yang sama berdampingan. */}
                 <Tooltip content={t('navigasi.keluar')} position="top">
                   <button
                     type="button"

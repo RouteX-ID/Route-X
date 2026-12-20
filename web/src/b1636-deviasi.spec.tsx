@@ -98,7 +98,8 @@ describe('B-1636 batch deviasi sensus simetri', () => {
 
   it('DS-10 opsi A: tab Pengaturan berlantai 44px di ponsel', () => {
     const s = baca('pages/Settings.tsx');
-    expect(s.match(/min-h-\[44px\] lg:min-h-0/g)?.length).toBeGreaterThanOrEqual(4);
+    expect(s).toContain('{TAB_PENGATURAN.map(');
+    expect(s.match(/min-h-\[44px\] lg:min-h-0/g)?.length).toBe(1);
   });
 
   it('DS-11: judul seksi matriks kesehatan provider 14px', () => {

@@ -1,0 +1,142 @@
+import { useMemo } from 'react';
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { api } from '../../api/client';
+import type { Model, Price, Provider, ProviderModel } from '../../types';
+import { pesanGalatMentah } from '../../utils/error';
+import {
+  buatAntrean,
+  keadaanHargaDariRiwayat,
+  susunBaris,
+  type BarisKatalog,
+  type KeadaanHarga,
+} from './katalogModel';
+
+// Refaktor UI/UX Des 2026: sumber data katalog Model & Harga.
+// Empat sumber, masing-masing dengan keadaannya sendiri (pola B-449
+// RoutingRules — kegagalan satu sumber tidak boleh dibaca sebagai
+// daftar kosong sumber lain):
+//   1. ['providers']               — kunci & bentuk data SAMA dengan
+//      useDataProviders (Penyedia), jadi cache dipakai bersama.
+//   2. ['katalogModel','pemetaan'] — pemetaan per penyedia; kegagalan
+//      dicatat PER penyedia, baris penyedia lain tetap tampil.
+//   3. ['katalogModel','kanonik']  — nama & sakelar model kanonis.
+//   4. ['hargaPemetaan', id]       — riwayat harga per pemetaan, lewat
+//      antrean berbatas 4 agar katalog besar tidak membanjiri server.
+// staleTime 0 pada sumber katalog: sinkronisasi/tambah model/pasang
+// harga di laci Penyedia tidak menginvalidasi kunci ini, jadi tiap
+// kunjungan halaman memuat ulang (data lama tetap tampil selama itu).
+const antreanHarga = buatAntrean(4);
+
+const KUNCI_KANONIK = ['katalogModel', 'kanonik'] as const;
+
+function useModelKanonik() {
+  return useQuery({
+    queryKey: KUNCI_KANONIK,
+    queryFn: async () => {
+      const res = await api.models.listAll();
+      return { items: (res.items ?? []) as Model[], terpotong: !!res.terpotong };
+    },
+    staleTime: 0,
+  });
+}
+
+export function useKatalogModel() {
+  const queryClient = useQueryClient();
+
+  const qPenyedia = useQuery({
+    queryKey: ['providers'],
+    queryFn: async () => {
+      const res = await api.providers.listAll();
+      const items = Array.isArray(res) ? res : (res as { items?: Provider[] }).items || [];
+      return { items, terpotong: !Array.isArray(res) && !!(res as { terpotong?: boolean }).terpotong };
+    },
+    staleTime: 0,
+  });
+  const penyedia: Provider[] = useMemo(() => qPenyedia.data?.items ?? [], [qPenyedia.data]);
+  const idPenyedia = penyedia.map((p) => p.id).join(',');
+
+  const qPemetaan = useQuery({
+    queryKey: ['katalogModel', 'pemetaan', idPenyedia],
+    enabled: penyedia.length > 0,
+    queryFn: async () => {
+      const perPenyedia: Record<string, ProviderModel[]> = {};
+      const gagal: Record<string, string> = {};
+      await Promise.all(
+        penyedia.map(async (p) => {
+          try {
+            const res = await api.providers.models(p.id);
+            perPenyedia[p.id] = res.items ?? [];
+          } catch (err) {
+            gagal[p.id] = pesanGalatMentah(err);
+          }
+        }),
+      );
+      return { perPenyedia, gagal };
+    },
+    staleTime: 0,
+  });
+
+  const qKanonik = useModelKanonik();
+
+  const baris: BarisKatalog[] = useMemo(
+    () => susunBaris(penyedia, qPemetaan.data?.perPenyedia ?? {}, qKanonik.data?.items ?? []),
+    [penyedia, qPemetaan.data, qKanonik.data],
+  );
+
+  const qHarga = useQueries({
+    queries: baris.map((b) => ({
+      queryKey: ['hargaPemetaan', b.pemetaan.id],
+      queryFn: () =>
+        antreanHarga(async () => {
+          const res = await api.models.pricingHistory(b.pemetaan.id);
+          return (res.items ?? []) as Price[];
+        }),
+      staleTime: 0,
+    })),
+  });
+
+  // Peta keadaan harga disusun ulang tiap render (O(n), murah):
+  // hasil useQueries berganti identitas tiap render sehingga memo
+  // tidak menghemat apa pun. Data yang ada menang atas galat muat
+  // ulang (pola keadaanMuat: data lama adalah data nyata).
+  const hargaPerId = new Map<string, KeadaanHarga>();
+  baris.forEach((b, i) => {
+    const q = qHarga[i];
+    if (!q) return;
+    if (q.data !== undefined) hargaPerId.set(b.pemetaan.id, keadaanHargaDariRiwayat(q.data));
+    else if (q.isError) hargaPerId.set(b.pemetaan.id, { jenis: 'gagal', pesan: pesanGalatMentah(q.error) });
+    else hargaPerId.set(b.pemetaan.id, { jenis: 'memuat' });
+  });
+
+  const hargaUntuk = (idPemetaan: string): KeadaanHarga => hargaPerId.get(idPemetaan) ?? { jenis: 'memuat' };
+
+  const segarkanHarga = (idPemetaan: string) =>
+    queryClient.invalidateQueries({ queryKey: ['hargaPemetaan', idPemetaan] });
+
+  const segarkanSemua = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['providers'] }),
+      queryClient.invalidateQueries({ queryKey: ['katalogModel'] }),
+      queryClient.invalidateQueries({ queryKey: ['hargaPemetaan'] }),
+    ]);
+  };
+
+  return {
+    penyedia,
+    penyediaTerpotong: !!qPenyedia.data?.terpotong,
+    penyediaMemuat: qPenyedia.isLoading,
+    penyediaGagal: qPenyedia.isError ? pesanGalatMentah(qPenyedia.error) : null,
+    muatUlangPenyedia: () => void qPenyedia.refetch(),
+    pemetaanMemuat: penyedia.length > 0 && qPemetaan.isLoading,
+    pemetaanGagalTotal: qPemetaan.isError ? pesanGalatMentah(qPemetaan.error) : null,
+    pemetaanGagalPer: qPemetaan.data?.gagal ?? {},
+    muatUlangPemetaan: () => void qPemetaan.refetch(),
+    kanonikMemuat: qKanonik.isLoading,
+    kanonikGagal: qKanonik.isError && !qKanonik.data,
+    kanonikTerpotong: !!qKanonik.data?.terpotong,
+    baris,
+    hargaUntuk,
+    segarkanHarga,
+    segarkanSemua,
+  };
+}

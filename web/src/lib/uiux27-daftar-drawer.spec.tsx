@@ -210,7 +210,7 @@ function dialogBuangHilang() {
 }
 
 async function bukaBudgetsDenganDrawerKotor() {
-  window.location.hash = '#/gateway/budgets';
+  window.location.hash = '#/access/budgets';
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <App />
@@ -239,7 +239,7 @@ describe('B-1234 — probe App: CreateBudgetDrawer kotor tertahan penahan hashch
 
     fireEvent.click(screen.getByRole('button', { name: 'Tetap di Sini' }));
     await dialogBuangHilang();
-    await waitFor(() => expect(window.location.hash).toBe('#/gateway/budgets'));
+    await waitFor(() => expect(window.location.hash).toBe('#/access/budgets'));
     expect(screen.queryByText('Dasbor Uji')).toBeNull();
     expect(screen.getByLabelText(/Nama Anggaran/)).toBeInTheDocument();
   });

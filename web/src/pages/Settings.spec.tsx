@@ -470,6 +470,16 @@ describe('Settings — tablist subnav (B-917/B-1878)', () => {
     expect(domain).toHaveAttribute('aria-selected', 'false');
   });
 
+  // Refaktor UI/UX Des 2026: tab awal dapat dibawa alamat
+  // (#/system/settings?tab=cache → initialTab) — tautan pemeriksaan cache
+  // di Kesehatan Sistem dulu mendarat di tab Domain.
+  it('initialTab="cache" membuka tab Performa & Cache sejak muat', async () => {
+    render(<QueryClientProvider client={new QueryClient()}><Settings initialTab="cache" /></QueryClientProvider>);
+    const cache = await screen.findByRole('tab', { name: /Performa & Cache/ });
+    expect(cache).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: /Domain & HTTPS/ })).toHaveAttribute('aria-selected', 'false');
+  });
+
   // B-1879: pasangan aria-controls tab ↔ role=tabpanel +
   // aria-labelledby terkunci eksplisit; tablist vertikal di lg:
   // ber-aria-orientation="vertical".

@@ -55,8 +55,9 @@ describe('paritas kamus i18n (PR-I1)', () => {
         terpakai.add(m[1]);
       }
       // Kunci sebagai nilai data (mis. ITEMS MobileNav name: 'navigasi.*')
+      // Refaktor UI/UX Des 2026: ruang nama `model` (halaman Model & Harga).
       for (const m of isi.matchAll(
-        /'((?:navigasi|umum|palet|login|pengaturan|dasbor|observabilitas|penyedia|kunciApi|permintaan|perutean|egress|client|cli|pengguna|webhook|audit|kataSandi|anggaran|galatKlien)\.[\w]+)'/g,
+        /'((?:navigasi|umum|palet|login|pengaturan|dasbor|observabilitas|penyedia|kunciApi|permintaan|perutean|egress|client|cli|pengguna|webhook|audit|kataSandi|anggaran|galatKlien|model)\.[\w]+)'/g,
       )) {
         terpakai.add(m[1]);
       }
