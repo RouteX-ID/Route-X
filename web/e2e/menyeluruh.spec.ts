@@ -9,25 +9,39 @@ import { test, expect } from '@playwright/test';
 // Test ini hanya memastikan halaman TERBUKA dan memuat judul + penanda
 // statis; alur tulis diuji terpisah di aksi-tulis.spec.ts.
 
+// Refaktor UI/UX Des 2026: satu entri per menu pada peta navigasi
+// baru (Pantau / Gateway / Akses / Sistem, lib/navigasi.ts), lalu
+// alamat lama yang kini DIALIHKAN ke rute kanonis — judul dan hash
+// akhir keduanya dikunci (urlAkhir).
 const HALAMAN: Array<{ hash: string; judul: string; penanda: string; urlAkhir?: string }> = [
   { hash: '#/', judul: 'Dasbor', penanda: 'Dasbor' },
   { hash: '#/requests', judul: 'Permintaan', penanda: 'Telusuri riwayat permintaan' },
-  { hash: '#/observability', judul: 'Observabilitas', penanda: 'Pantau telemetri gateway' },
-  { hash: '#/upstreams/providers', judul: 'Penyedia', penanda: 'Kelola penyedia AI upstream' },
-  { hash: '#/upstreams/models', judul: 'Penyedia', penanda: 'Kelola penyedia AI upstream' },
-  { hash: '#/access/users', judul: 'Pengguna', penanda: 'Tambah Pengguna' },
-  { hash: '#/upstreams/egress', judul: 'Pool Egress', penanda: 'Kelola pool proxy keluar' },
-  { hash: '#/gateway/routing', judul: 'Perutean & Failover', penanda: 'Atur aturan pemilihan penyedia per model' },
-  { hash: '#/cli-integrations', judul: 'Integrasi CLI', penanda: 'Pindai perkakas CLI koding' },
-  { hash: '#/client', judul: 'Client', penanda: 'Kelola kunci API untuk perangkat & aplikasi yang terhubung ke gateway, beserta cakupan model, batas, dan paket penyiapannya.' },
-  { hash: '#/gateway/rate-limits', judul: 'Anggaran & Batas Laju', penanda: 'Batas Laju Trafik' },
-  { hash: '#/gateway/budgets', judul: 'Anggaran & Batas Laju', penanda: 'Batas Anggaran & Kendali Biaya' },
-  { hash: '#/gateway/breakers', judul: 'Perutean & Failover', penanda: 'Perutean & Failover' },
-  { hash: '#/access/api-keys', judul: 'Client', penanda: 'Kelola kunci API untuk perangkat & aplikasi yang terhubung ke gateway, beserta cakupan model, batas, dan paket penyiapannya.', urlAkhir: '#/client' },
-  { hash: '#/system/settings', judul: 'Pengaturan', penanda: 'Pengaturan gateway: domain dan HTTPS' },
-  { hash: '#/system/diagnostics', judul: 'Observabilitas', penanda: 'Kesehatan Sistem' },
-  { hash: '#/webhooks', judul: 'Webhook', penanda: 'Kelola endpoint webhook' },
+  { hash: '#/analytics', judul: 'Analitik', penanda: 'Pantau telemetri gateway' },
+  { hash: '#/gateway/providers', judul: 'Penyedia', penanda: 'Kelola penyedia AI upstream' },
+  { hash: '#/gateway/models', judul: 'Model & Harga', penanda: 'Semua model dari setiap penyedia' },
+  { hash: '#/gateway/routing', judul: 'Perutean', penanda: 'Atur aturan pemilihan penyedia per model' },
+  { hash: '#/gateway/egress', judul: 'Pool Egress', penanda: 'Kelola pool proxy keluar' },
+  { hash: '#/access/keys', judul: 'Kunci API', penanda: 'Kelola kunci API untuk perangkat & aplikasi yang terhubung ke gateway, beserta cakupan model, batas, dan paket penyiapannya.' },
+  { hash: '#/access/cli', judul: 'Integrasi CLI', penanda: 'Pindai perkakas CLI koding' },
+  { hash: '#/access/budgets', judul: 'Anggaran & Batas Laju', penanda: 'Batas Anggaran & Kendali Biaya' },
+  { hash: '#/access/budgets?tab=limits', judul: 'Anggaran & Batas Laju', penanda: 'Batas Laju Trafik' },
+  { hash: '#/system/health', judul: 'Kesehatan Sistem', penanda: 'Kesehatan gateway dalam satu halaman' },
+  { hash: '#/system/webhooks', judul: 'Webhook', penanda: 'Kelola endpoint webhook' },
   { hash: '#/system/audit-logs', judul: 'Log Audit', penanda: 'Jejak aksi administratif' },
+  { hash: '#/system/users', judul: 'Pengguna', penanda: 'Tambah Pengguna' },
+  { hash: '#/system/settings', judul: 'Pengaturan', penanda: 'Pengaturan gateway: domain dan HTTPS' },
+  // Alamat lama → rute kanonis (bookmark lama tetap hidup).
+  { hash: '#/observability', judul: 'Analitik', penanda: 'Pantau telemetri gateway', urlAkhir: '#/analytics' },
+  { hash: '#/upstreams/providers', judul: 'Penyedia', penanda: 'Kelola penyedia AI upstream', urlAkhir: '#/gateway/providers' },
+  { hash: '#/upstreams/models', judul: 'Model & Harga', penanda: 'Semua model dari setiap penyedia', urlAkhir: '#/gateway/models' },
+  { hash: '#/client', judul: 'Kunci API', penanda: 'Kelola kunci API untuk perangkat & aplikasi yang terhubung ke gateway, beserta cakupan model, batas, dan paket penyiapannya.', urlAkhir: '#/access/keys' },
+  { hash: '#/access/api-keys', judul: 'Kunci API', penanda: 'Kelola kunci API untuk perangkat & aplikasi yang terhubung ke gateway, beserta cakupan model, batas, dan paket penyiapannya.', urlAkhir: '#/access/keys' },
+  { hash: '#/cli-integrations', judul: 'Integrasi CLI', penanda: 'Pindai perkakas CLI koding', urlAkhir: '#/access/cli' },
+  { hash: '#/gateway/rate-limits', judul: 'Anggaran & Batas Laju', penanda: 'Batas Laju Trafik', urlAkhir: '#/access/budgets\\?tab=limits' },
+  { hash: '#/gateway/breakers', judul: 'Kesehatan Sistem', penanda: 'Pemutus Sirkuit', urlAkhir: '#/system/health' },
+  { hash: '#/system/diagnostics', judul: 'Kesehatan Sistem', penanda: 'Kesehatan gateway dalam satu halaman', urlAkhir: '#/system/health' },
+  { hash: '#/access/users', judul: 'Pengguna', penanda: 'Tambah Pengguna', urlAkhir: '#/system/users' },
+  { hash: '#/webhooks', judul: 'Webhook', penanda: 'Kelola endpoint webhook', urlAkhir: '#/system/webhooks' },
 ];
 
 test.describe('semua halaman viewer', () => {
@@ -60,10 +74,13 @@ test.describe('semua halaman viewer', () => {
     });
   }
 
-  test('rute tak dikenal jatuh ke dashboard, bukan blank', async ({ page }) => {
+  // Rute asing merender halaman "tidak ditemukan" berjudul jujur
+  // (navigasi.tidakDitemukanJudul) beserta jalan kembali ke Dasbor —
+  // bukan layar kosong, dan bukan Dasbor yang menyamar di alamat asing.
+  test('rute tak dikenal menampilkan halaman tidak ditemukan, bukan blank', async ({ page }) => {
     await page.goto('/#/rute-tidak-ada-xyz');
     await expect(
-      page.getByRole('heading', { name: 'Dasbor', level: 1 }),
+      page.getByRole('heading', { name: 'Halaman tidak ditemukan', level: 1 }),
     ).toBeVisible({ timeout: 20000 });
   });
 });

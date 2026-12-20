@@ -37,9 +37,10 @@ test.describe('tulis admin via UI', () => {
       page.getByRole('heading', { name: 'Dasbor', level: 1 }),
     ).toBeVisible({ timeout: 20000 });
     const nama = 'e2e-tulis-' + Date.now();
-    await page.goto('/#/client');
+    // Refaktor UI/UX Des 2026: menu "Client" kini "Kunci API" di grup Akses.
+    await page.goto('/#/access/keys');
     await expect(
-      page.getByRole('heading', { name: 'Client', level: 1 }),
+      page.getByRole('heading', { name: 'Kunci API', level: 1 }),
     ).toBeVisible({ timeout: 20000 });
     await page.getByRole('button', { name: 'Buat Kunci API' }).first().click();
     await page.locator('#api-key-name-drawer').fill(nama);
@@ -90,15 +91,17 @@ test.describe('tulis admin via UI', () => {
       }
     }
     const nama = 'e2e-budget-' + Date.now();
-    await page.goto('/#/gateway/budgets');
+    await page.goto('/#/access/budgets');
     await expect(
       page.getByRole('heading', { name: 'Anggaran & Batas Laju', level: 1 }),
     ).toBeVisible({ timeout: 20000 });
+    // Refaktor UI/UX Des 2026: CTA primer tab Anggaran = "Buat Anggaran".
     await page.getByRole('button', { name: 'Alokasikan Anggaran' }).first().click();
     // Placeholder hidup di CreateBudgetDrawer.tsx: "Anggaran …" (B-1528).
     await page.getByPlaceholder('Anggaran Bulanan Tim Internal').fill(nama);
-    // Batas maksimal USD: input number setelah label Batas Maksimal.
-    await page.locator('input[type="number"]').first().fill('25');
+    // Batas maksimal USD: InputBilangan (type="text" inputMode numerik,
+    // B-1843 — bukan type="number") ber-id budget-batas-usd.
+    await page.locator('#budget-batas-usd').fill('25');
     await page.getByRole('button', { name: 'Simpan Anggaran' }).click();
     await expect(page.getByText(nama).first()).toBeVisible({ timeout: 20000 });
 
@@ -128,7 +131,8 @@ test.describe('tulis admin via UI', () => {
     const emailUser = `e2e-user-ui-${cap}@routex.local`;
     let userId = '';
     try {
-      await page.goto('/#/access/users');
+      // Refaktor UI/UX Des 2026: Pengguna pindah ke grup Sistem.
+      await page.goto('/#/system/users');
       await expect(
         page.getByRole('heading', { name: 'Pengguna', level: 1 }),
       ).toBeVisible({ timeout: 20000 });
@@ -140,8 +144,10 @@ test.describe('tulis admin via UI', () => {
       // Halaman Pengguna merender dua salinan (tabel >=sm dan kartu <sm,
       // Fase 3 P5): yang harus terlihat adalah salinan yang tampil di
       // viewport proyek ini, bukan sekadar salinan pertama di DOM.
+      // Refaktor UI/UX Des 2026: tabel padat menaruh email di <span>
+      // sel sendiri (kartu ponsel tetap <p>).
       await expect(
-        page.locator('p:visible', { hasText: emailUser }),
+        page.locator('p:visible, span:visible', { hasText: emailUser }).first(),
       ).toBeVisible({ timeout: 20000 });
       const daftarUser = await page.request.get('/api/admin/access/users');
       const badanUser = await daftarUser.json();

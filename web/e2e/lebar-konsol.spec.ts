@@ -19,19 +19,22 @@ import { test, expect, type ConsoleMessage } from '@playwright/test';
 // (termasuk semua pageerror) menggagalkan test dengan isi
 // galatnya disebut di pesan gagal.
 
+// Refaktor UI/UX Des 2026: rute kanonis peta navigasi baru
+// (lib/navigasi.ts) + dua alamat lama yang kini dialihkan.
 const HALAMAN: Array<{ hash: string; judul: string }> = [
   { hash: '#/', judul: 'Dasbor' },
   { hash: '#/requests', judul: 'Permintaan' },
-  { hash: '#/observability', judul: 'Observabilitas' },
-  { hash: '#/upstreams/providers', judul: 'Penyedia' },
-  { hash: '#/upstreams/models', judul: 'Penyedia' },
-  { hash: '#/access/users', judul: 'Pengguna' },
-  { hash: '#/gateway/budgets', judul: 'Anggaran & Batas Laju' },
-  { hash: '#/access/api-keys', judul: 'Client' },
-  { hash: '#/cli-integrations', judul: 'Integrasi CLI' },
-  { hash: '#/client', judul: 'Client' },
+  { hash: '#/analytics', judul: 'Analitik' },
+  { hash: '#/gateway/providers', judul: 'Penyedia' },
+  { hash: '#/gateway/models', judul: 'Model & Harga' },
+  { hash: '#/system/users', judul: 'Pengguna' },
+  { hash: '#/access/budgets', judul: 'Anggaran & Batas Laju' },
+  { hash: '#/access/keys', judul: 'Kunci API' },
+  { hash: '#/access/cli', judul: 'Integrasi CLI' },
+  { hash: '#/client', judul: 'Kunci API' },
   { hash: '#/system/settings', judul: 'Pengaturan' },
-  { hash: '#/system/diagnostics', judul: 'Observabilitas' },
+  { hash: '#/system/health', judul: 'Kesehatan Sistem' },
+  { hash: '#/system/diagnostics', judul: 'Kesehatan Sistem' },
 ];
 
 interface GalatKonsol {
