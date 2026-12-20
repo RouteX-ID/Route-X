@@ -1,0 +1,40 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+language: "en-US"
+tone_instructions: "Write review comments in simple Indonesian when possible. Be direct and concrete: state the problem, its impact, and a concrete fix for every finding, including minor ones."
+reviews:
+  profile: "assertive"
+  high_level_summary: true
+  review_status: true
+  disable_cache: true
+  auto_review:
+    enabled: true
+    drafts: false
+  path_filters:
+    - "!**/*.lock"
+    - "!web/dist/**"
+    - "!**/node_modules/**"
+  path_instructions:
+    - path: "**/*.go"
+      instructions: |
+        Route-X is a single-user, self-hosted AI gateway (Go modular monolith,
+        PostgreSQL, Redis). Review for correctness and security in that context,
+        not multi-tenant enterprise assumptions. Flag: unvalidated input at API
+        boundaries, missing auth checks, secret leakage in logs/errors, SQL
+        injection, race conditions, goroutine leaks, unclosed resources, and
+        error paths that silently swallow failures. Every finding needs a
+        concrete fix suggestion, including minor ones.
+    - path: "web/src/**/*.{ts,tsx}"
+      instructions: |
+        React/TypeScript dashboard ("Calm Console" design: dark, minimal,
+        color only for status/action). Flag: type-safety holes, unhandled
+        loading/error/empty states, accessibility issues (labels, focus,
+        contrast, 44px touch targets), native browser-rendered controls
+        (select/datetime/number steppers are banned; custom components only),
+        and user-visible jargon such as "p95" (label is just "Latensi").
+    - path: ".github/workflows/**"
+      instructions: |
+        CI changes are high risk. Flag anything that weakens gates: skipped
+        jobs, continue-on-error, broadened permissions, unpinned actions,
+        or secrets exposed to pull requests from forks.
+chat:
+  auto_reply: true
