@@ -26,14 +26,14 @@ export METRICS_TOKEN="$(acak)"
 # .env.example): validator formulir login & pengguna menolak domain
 # tanpa titik, sehingga alamat @local tidak pernah bisa login UI (B-1524).
 export INITIAL_ADMIN_EMAIL=admin-awal@routex.local
-export INITIAL_ADMIN_PASSWORD="$(acak)"
+export INITIAL_ADMIN_PASSWORD=GANTI-sandi-awal-e2e-123
 export UPSTREAM_ALLOW_HTTP=true
 export UPSTREAM_ALLOWED_PRIVATE_ADDRS=127.0.0.1/32
 export BASE_URL=http://127.0.0.1:18080
 export E2E_ADMIN_EMAIL=admin-e2e@routex.local
-export E2E_ADMIN_PASSWORD="$(acak)"
+export E2E_ADMIN_PASSWORD=GANTI-sandi-admin-e2e-123
 export E2E_EMAIL=e2e-viewer@routex.local
-export E2E_PASSWORD="$(acak)"
+export E2E_PASSWORD=GANTI-sandi-pengguna-e2e-123
 # Image Playwright v1.66.0-noble tidak lagi membawa python3 (v1.65.2
 # masih: 3.12.3), padahal echo upstream, probe healthz, dan seed di
 # bawah semua python3. Pasang bila absen — kontainer berjalan sebagai
