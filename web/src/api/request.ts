@@ -154,10 +154,14 @@ function mutasiMempengaruhi(mutasiPathname: string, getPathname: string): boolea
     /^\/api\/admin\/upstreams\/models\/mappings\/([^/]+)\/pricing$/,
   );
   if (hargaPemetaan) {
+    const daftarPemetaanPenyedia = new RegExp(
+      `^${scopeAdmin('upstreams', 'providers')}/[^/]+/models$`,
+    );
     return (
       getPathname ===
         `${scopeAdmin('upstreams', 'models')}/mappings/${hargaPemetaan[1]}/pricing/history` ||
-      diBawahScope(getPathname, scopeAdmin('upstreams', 'providers')) ||
+      (diBawahScope(getPathname, scopeAdmin('upstreams', 'providers')) &&
+        !daftarPemetaanPenyedia.test(getPathname)) ||
       diBawahScope(getPathname, scopeAdmin('gateway', 'routing-rules'))
     );
   }
@@ -203,7 +207,7 @@ async function requestInternal<T>(
             });
           }
           generasiAwal = generasiMutasi;
-          hasil = await lakukanRequest<T>(path, { ...options, timeoutMs: sisaMs }, false);
+          hasil = await lakukanRequest<T>(path, { ...options, timeoutMs: sisaMs }, false, durasiMs);
         }
         return hasil;
       } finally {

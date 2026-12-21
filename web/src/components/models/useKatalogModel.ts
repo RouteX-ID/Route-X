@@ -117,8 +117,12 @@ export function useKatalogModel() {
 
   const hargaUntuk = (idPemetaan: string): KeadaanHarga => hargaPerId.get(idPemetaan) ?? { jenis: 'memuat' };
 
-  const segarkanHarga = (idPemetaan: string) =>
-    queryClient.invalidateQueries({ queryKey: ['hargaPemetaan', idPemetaan] });
+  const segarkanHarga = async (idPemetaan: string) => {
+    // Batalkan bacaan awal yang mungkin pra-simpan agar tidak dipakai
+    // ulang, lalu paksa bacaan pascasimpan.
+    await queryClient.cancelQueries({ queryKey: ['hargaPemetaan', idPemetaan] });
+    await queryClient.invalidateQueries({ queryKey: ['hargaPemetaan', idPemetaan] });
+  };
 
   const segarkanSemua = async () => {
     await Promise.all([

@@ -212,7 +212,9 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
       setCached('');
       onHargaBerubah?.(mapping.id);
       // Kedua pintu masuk drawer menyegarkan katalog Model & Harga.
-      void queryClient?.invalidateQueries({ queryKey: ['hargaPemetaan', mapping.id] });
+      void queryClient
+        ?.cancelQueries({ queryKey: ['hargaPemetaan', mapping.id] })
+        .then(() => queryClient.invalidateQueries({ queryKey: ['hargaPemetaan', mapping.id] }));
       await muat();
     } catch (err) {
       const pesanGalat = getErrorMessage(err, '');
