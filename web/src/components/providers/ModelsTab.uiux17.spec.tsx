@@ -78,7 +78,7 @@ describe('UIUX17 — tooltip tambah model manual disembunyikan di layar kecil (B
         models={[MODEL]}
         selectedProvider={PROVIDER}
         syncingIds={new Set()}
-        testingModelId={null}
+        testingModelIds={new Set()}
         modelTestResults={{}}
         handleSyncModels={vi.fn()}
         handleTestModel={vi.fn()}
@@ -102,7 +102,7 @@ describe('ModelsTab — penjaga pending tombol Tarik Model Upstream keadaan-koso
         models={[]}
         selectedProvider={PROVIDER}
         syncingIds={new Set(['prov-1'])}
-        testingModelId={null}
+        testingModelIds={new Set()}
         modelTestResults={{}}
         handleSyncModels={vi.fn()}
         handleTestModel={vi.fn()}
@@ -125,7 +125,7 @@ describe('ModelsTab — penjaga pending tombol Tarik Model Upstream keadaan-koso
         models={[]}
         selectedProvider={PROVIDER}
         syncingIds={new Set()}
-        testingModelId={null}
+        testingModelIds={new Set()}
         modelTestResults={{}}
         handleSyncModels={mockSync}
         handleTestModel={vi.fn()}
@@ -146,7 +146,7 @@ describe('ModelsTab — penjaga pending tombol Tarik Model Upstream keadaan-koso
         models={[]}
         selectedProvider={PROVIDER}
         syncingIds={new Set(['prov-1'])}
-        testingModelId={null}
+        testingModelIds={new Set()}
         modelTestResults={{}}
         handleSyncModels={mockSync}
         handleTestModel={vi.fn()}

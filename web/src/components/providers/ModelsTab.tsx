@@ -27,7 +27,7 @@ export interface ModelsTabProps {
   models: ProviderModel[];
   selectedProvider: Provider;
   syncingIds: ReadonlySet<string>;
-  testingModelId: string | null;
+  testingModelIds: ReadonlySet<string>;
   modelTestResults: Record<string, ModelTestResult>;
   handleSyncModels: (provider: Provider) => void | Promise<void>;
   handleTestModel: (model: ProviderModel) => void | Promise<void>;
@@ -35,7 +35,7 @@ export interface ModelsTabProps {
   // B-1072 (Putaran #20 K-02): model yang sedang dihapus
   // (konfirmasi/DELETE berjalan) — diteruskan induk (Providers)
   // yang memiliki handler-nya; tombol Hapus model itu nonaktif
-  // selama pending, mengikuti pola testingModelId.
+  // selama pending.
   deletingModelId?: string | null;
   onOpenAddModelModal: () => void;
   copyWithFeedback: (text: string, message: string, onCopied?: () => void) => Promise<void> | void;
@@ -53,7 +53,7 @@ export const ModelsTab: React.FC<ModelsTabProps> = ({
   models,
   selectedProvider,
   syncingIds,
-  testingModelId,
+  testingModelIds,
   modelTestResults,
   handleSyncModels,
   handleTestModel,
@@ -148,7 +148,7 @@ export const ModelsTab: React.FC<ModelsTabProps> = ({
         <div className="space-y-2.5 min-h-0 max-h-[45dvh] sm:max-h-[40dvh] overflow-y-auto overscroll-contain pr-0.5 scrollbar-thin">
           {filteredModels.map((model) => {
             const brand = getModelBrand(model.upstream_model_name, selectedProvider.kind);
-            const isTesting = testingModelId === model.id;
+            const isTesting = testingModelIds.has(model.id);
             const testResult = modelTestResults[model.id];
 
             return (

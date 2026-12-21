@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Providers } from './Providers';
 import { Egress } from './Egress';
 import { useSubmitProviderBaru } from '../lib/useSubmitProviderBaru';
-import type { Provider, EgressPool } from '../types';
+import type { Provider, EgressPool, ProviderModel } from '../types';
 
 // CodeRabbit PR #282 (review 6441069164) — 4 temuan minor:
 // 1. Pending toggle/sync/kunci di useDataProviders dilacak per ID:
@@ -19,6 +19,10 @@ import type { Provider, EgressPool } from '../types';
 //    banner sehat.
 // 4. Finally probe hanya membersihkan indikator run-nya sendiri
 //    (token per operasi).
+// Review 6443068612 (minor lanjutan): pola yang sama di uji model
+// Providers (testingModelId ID-tunggal) + sapuan tahap 3 — probe
+// provider, toggle sesi OAuth, refresh OAuth, pending egress per
+// target, dan toggle aturan perutean kini pending per ID juga.
 
 vi.mock('focus-trap-react', async () => {
   const { Passthrough } = await import('../test/mock-bersama');
@@ -72,6 +76,9 @@ const mockToggle = vi.fn();
 const mockEgressList = vi.fn();
 const mockEgressTest = vi.fn();
 const mockEgressDelete = vi.fn();
+const mockProbe = vi.fn();
+const mockTestModel = vi.fn();
+const mockModels = vi.fn();
 
 vi.mock('../api/client', async () => {
   const { ApiErrorMock } = await import('../test/mock-bersama');
@@ -83,7 +90,9 @@ vi.mock('../api/client', async () => {
       providers: {
         listAll: () => mockListAll(),
         listOAuthSessions: async () => ({ items: [] }),
-        models: async () => ({ items: [] }),
+        models: (id: string) => mockModels(id),
+        probe: (id: string) => mockProbe(id),
+        testModel: (id: string, nama: string) => mockTestModel(id, nama),
         toggle: (id: string, enabled: boolean) => mockToggle(id, enabled),
         syncModels: async () => ({ count: 0 }),
       },
@@ -310,5 +319,105 @@ describe('PR #282 temuan 3+4 — probe Egress per ID + invalidasi mutasi', () =>
     // Indikator uji tetap dibersihkan finally run itu sendiri.
     const [ujiASesudah] = screen.getAllByRole('button', { name: /Uji Ping/ });
     expect(ujiASesudah).not.toBeDisabled();
+  });
+});
+
+describe('PR #282 review 6443068612 — uji model + probe provider pending per ID', () => {
+  const buatModel = (id: string, nama: string): ProviderModel => ({
+    id,
+    model_id: `model-${id}`,
+    provider_id: 'prov-a',
+    upstream_model_name: nama,
+    enabled: true,
+    created_at: '2026-01-01T00:00:00Z',
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockListAll.mockResolvedValue({ items: [PROV_A, PROV_B] });
+    mockEgressList.mockResolvedValue({ items: [] });
+    mockModels.mockResolvedValue({
+      items: [buatModel('pm-a', 'model-alpha'), buatModel('pm-b', 'model-beta')],
+    });
+  });
+
+  it('uji model A lalu B: tombol A tetap nonaktif, klik A tanpa inferensi kedua, selesai A tidak membuka B', async () => {
+    const tunda = tundaPerId<{ status: string; latency_ms: number }>();
+    mockTestModel.mockImplementation((_id: string, nama: string) =>
+      tunda.impl(nama),
+    );
+    render(bungkus(<Providers />));
+
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Kelola model dan akun penyedia Provider Alpha',
+      }),
+    );
+    const ujiA = await screen.findByRole('button', {
+      name: 'Uji inferensi model model-alpha',
+    });
+    const ujiB = screen.getByRole('button', {
+      name: 'Uji inferensi model model-beta',
+    });
+
+    fireEvent.click(ujiA);
+    expect(mockTestModel).toHaveBeenCalledTimes(1);
+    expect(ujiA).toBeDisabled();
+
+    // Uji model kedua tidak menggusur indikator model pertama.
+    fireEvent.click(ujiB);
+    expect(mockTestModel).toHaveBeenCalledTimes(2);
+    expect(ujiA).toBeDisabled();
+    expect(ujiB).toBeDisabled();
+
+    fireEvent.click(ujiA);
+    expect(mockTestModel).toHaveBeenCalledTimes(2);
+
+    await act(async () => {
+      tunda.selesaikan('model-alpha', { status: 'healthy', latency_ms: 10 });
+    });
+    expect(ujiA).not.toBeDisabled();
+    expect(ujiB).toBeDisabled();
+
+    await act(async () => {
+      tunda.selesaikan('model-beta', { status: 'healthy', latency_ms: 12 });
+    });
+    expect(ujiB).not.toBeDisabled();
+  });
+
+  it('probe provider A lalu B: tombol A tetap nonaktif, klik A tanpa probe kedua, selesai A tidak membuka B', async () => {
+    const tunda = tundaPerId<{ status: string; latency_ms: number }>();
+    mockProbe.mockImplementation((id: string) => tunda.impl(id));
+    render(bungkus(<Providers />));
+
+    const probeA = await screen.findByRole('button', {
+      name: 'Uji latensi koneksi Provider Alpha',
+    });
+    const probeB = screen.getByRole('button', {
+      name: 'Uji latensi koneksi Provider Beta',
+    });
+
+    fireEvent.click(probeA);
+    expect(mockProbe).toHaveBeenCalledTimes(1);
+    expect(probeA).toBeDisabled();
+
+    fireEvent.click(probeB);
+    expect(mockProbe).toHaveBeenCalledTimes(2);
+    expect(probeA).toBeDisabled();
+    expect(probeB).toBeDisabled();
+
+    fireEvent.click(probeA);
+    expect(mockProbe).toHaveBeenCalledTimes(2);
+
+    await act(async () => {
+      tunda.selesaikan('prov-a', { status: 'healthy', latency_ms: 10 });
+    });
+    expect(probeA).not.toBeDisabled();
+    expect(probeB).toBeDisabled();
+
+    await act(async () => {
+      tunda.selesaikan('prov-b', { status: 'healthy', latency_ms: 12 });
+    });
+    expect(probeB).not.toBeDisabled();
   });
 });

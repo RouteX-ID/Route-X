@@ -25,12 +25,12 @@ export interface KartuSesiOAuthProps {
   currentStrategy: 'round_robin' | 'priority';
   peringkatCadangan: Map<string, number>;
   formatExpiry: (expiresAtStr?: string) => { text: string; color: string } | null;
-  isRefreshingOAuth: string | null;
+  refreshingOAuthIds: ReadonlySet<string>;
   kuotaPerSesi: Record<string, { memuat: boolean; data?: KuotaSesi; galat?: boolean }>;
-  togglingSessionId: string | null;
+  togglingSessionIds: ReadonlySet<string>;
   deletingSessionId: string | null;
   poolsTerkunci: boolean;
-  egressPendingId: string | null;
+  egressPendingIds: ReadonlySet<string>;
   egressPools: EgressPool[];
   handleToggleOAuthSession: (session: OAuthSession) => Promise<void>;
   handleRefreshOAuthSession: (sessionId: string) => Promise<void>;
@@ -45,12 +45,12 @@ export const KartuSesiOAuth: React.FC<KartuSesiOAuthProps> = ({
   currentStrategy,
   peringkatCadangan,
   formatExpiry,
-  isRefreshingOAuth,
+  refreshingOAuthIds,
   kuotaPerSesi,
-  togglingSessionId,
+  togglingSessionIds,
   deletingSessionId,
   poolsTerkunci,
-  egressPendingId,
+  egressPendingIds,
   egressPools,
   handleToggleOAuthSession,
   handleRefreshOAuthSession,
@@ -77,7 +77,7 @@ export const KartuSesiOAuth: React.FC<KartuSesiOAuthProps> = ({
           <div className="space-y-2">
             {oauthSessions.map((session, index: number) => {
               const expiry = formatExpiry(session.expires_at);
-              const isRefreshing = isRefreshingOAuth === session.id;
+              const isRefreshing = refreshingOAuthIds.has(session.id);
               const kuota = kuotaPerSesi[session.id];
 
               return (
@@ -169,7 +169,7 @@ export const KartuSesiOAuth: React.FC<KartuSesiOAuthProps> = ({
                       <button
                         type="button"
                         onClick={() => handleToggleOAuthSession(session)}
-                        disabled={togglingSessionId === session.id}
+                        disabled={togglingSessionIds.has(session.id)}
                         title={session.enabled ? t('penyedia.alihkanSiagaTitle') : t('penyedia.aktifkanAkun')}
                         aria-label={session.enabled ? t('penyedia.nonaktifkanOauthSiagaAria') : t('penyedia.aktifkanOauthAria')}
                         className={`p-1.5 rounded-lg border text-xs transition-colors cursor-pointer flex items-center gap-1 disabled:opacity-50 disabled:cursor-not-allowed ${
@@ -235,7 +235,7 @@ export const KartuSesiOAuth: React.FC<KartuSesiOAuthProps> = ({
                       <Globe className="w-3 h-3 text-accent-text" aria-hidden="true" />
                       {t('penyedia.jalurKeluarProksiLabel')}
                     </span>
-                    <div className="w-full sm:w-56 shrink-0" aria-busy={egressPendingId === session.credential_id}>
+                    <div className="w-full sm:w-56 shrink-0" aria-busy={egressPendingIds.has(session.credential_id)}>
                       <Select
                         disabled={poolsTerkunci}
                         variant="compact"

@@ -24,7 +24,7 @@ export interface DrawerProviderProps {
   isDrawerOpen: boolean;
   selectedProvider: Provider | null;
   tutupDrawerBerpenjaga: () => void;
-  probingId: string | null;
+  probingIds: ReadonlySet<string>;
   handleProbe: (prov: Provider) => Promise<void>;
   isManualProvider: boolean;
   teksJumlahModel: string;
@@ -37,7 +37,7 @@ export interface DrawerProviderProps {
   pindahTabBerpenjaga: (tab: 'models' | 'credentials' | 'settings') => void;
   models: ProviderModel[];
   syncingIds: ReadonlySet<string>;
-  testingModelId: string | null;
+  testingModelIds: ReadonlySet<string>;
   modelTestResults: Record<string, ModelTestResult>;
   handleSyncModels: (prov: Provider) => Promise<void>;
   handleTestModel: (modelMapping: ProviderModel) => Promise<void>;
@@ -80,7 +80,7 @@ export const DrawerProvider: React.FC<DrawerProviderProps> = ({
   isDrawerOpen,
   selectedProvider,
   tutupDrawerBerpenjaga,
-  probingId,
+  probingIds,
   handleProbe,
   isManualProvider,
   teksJumlahModel,
@@ -93,7 +93,7 @@ export const DrawerProvider: React.FC<DrawerProviderProps> = ({
   pindahTabBerpenjaga,
   models,
   syncingIds,
-  testingModelId,
+  testingModelIds,
   modelTestResults,
   handleSyncModels,
   handleTestModel,
@@ -156,7 +156,7 @@ export const DrawerProvider: React.FC<DrawerProviderProps> = ({
               <button
                 type="button"
                 onClick={() => selectedProvider && handleProbe(selectedProvider)}
-                disabled={probingId === selectedProvider?.id}
+                disabled={selectedProvider != null && probingIds.has(selectedProvider.id)}
                 aria-label={t('penyedia.periksaKesehatanAria')}
                 className={`w-11 h-11 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center flex-shrink-0 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-wait shadow-sm focus:outline-none focus-visible:ring-1 focus-visible:ring-accent ${
                   isManualProvider
@@ -356,7 +356,7 @@ export const DrawerProvider: React.FC<DrawerProviderProps> = ({
                   models={models}
                   selectedProvider={selectedProvider}
                   syncingIds={syncingIds}
-                  testingModelId={testingModelId}
+                  testingModelIds={testingModelIds}
                   modelTestResults={modelTestResults}
                   handleSyncModels={handleSyncModels}
                   handleTestModel={handleTestModel}

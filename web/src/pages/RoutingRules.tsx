@@ -9,6 +9,7 @@ import { useToast } from '../context/ToastContext';
 import { QueryError } from '../components/common/QueryError';
 import { PenandaDataTerakhir } from '../components/common/PenandaDataTerakhir';
 import { keadaanMuat } from '../lib/keadaanMuat';
+import { usePendingPerId } from '../lib/usePendingPerId';
 import { PeringatanDaftarTerpotong } from '../components/common/PeringatanDaftarTerpotong';
 import {
   PanelSimulasiRouting,
@@ -44,10 +45,10 @@ export const RoutingRules: React.FC = () => {
   const [selectedRuleForProviders, setSelectedRuleForProviders] = useState<RoutingRule | null>(null);
 
   const [rulesError, setRulesError] = useState<{ galat: unknown } | null>(null);
-  // B-984: aturan yang sedang ditoggle (PUT berjalan) — switch
-  // kartu itu nonaktif selama pending, mengikuti pola
-  // togglingProviderId di Providers.
-  const [togglingRuleId, setTogglingRuleId] = useState<string | null>(null);
+  // B-984 + CodeRabbit PR #282: aturan yang sedang ditoggle
+  // (PUT berjalan) dilacak per ID — switch kartu itu nonaktif
+  // selama pending, toggle aturan lain tidak mengaktifkannya lagi.
+  const togglingRule = usePendingPerId();
   // B-1072 (Putaran #20 K-02): aturan yang sedang dihapus — pola
   // B-1050: ref sinkron menahan klik kedua bahkan sebelum render
   // ulang; state-nya menonaktifkan tombol Hapus kartu.
@@ -152,8 +153,7 @@ export const RoutingRules: React.FC = () => {
     // B-984: pertahanan lapis kedua di belakang switch kartu yang
     // nonaktif — tidak ada PUT toggle kedua atas aturan yang sama
     // selama PUT pertamanya berjalan.
-    if (togglingRuleId === r.id) return;
-    setTogglingRuleId(r.id);
+    if (!togglingRule.mulai(r.id)) return;
     try {
       await api.routing.toggle(r.id, !r.enabled);
       toast.success(t(!r.enabled ? 'perutean.aturanDiaktifkan' : 'perutean.aturanDinonaktifkan'), t('perutean.statusAturanDiubah'));
@@ -161,9 +161,8 @@ export const RoutingRules: React.FC = () => {
     } catch (err: unknown) {
       toast.error(t('perutean.gagalUbahStatusAturan', { pesan: getErrorMessage(err) }));
     } finally {
-      // Audit tahap 3: hanya bersihkan bila masih milik aturan ini —
-      // toggle aturan lain yang mulai belakangan tidak ikut terbuka.
-      setTogglingRuleId((prev) => (prev === r.id ? null : prev));
+      // Hanya lepas indikator milik aturan ini.
+      togglingRule.selesai(r.id);
     }
   };
 
@@ -397,7 +396,7 @@ export const RoutingRules: React.FC = () => {
               modelsBasi={modelsBasi}
               providersBasi={providersBasi}
               rulesBasi={rulesTerkunci}
-              isToggling={togglingRuleId === r.id}
+              isToggling={togglingRule.ids.has(r.id)}
               isDeleting={deletingRuleId === r.id}
               onEdit={handleOpenEdit}
               onConfigureProviders={handleOpenProviders}

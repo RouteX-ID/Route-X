@@ -70,7 +70,7 @@ describe('ModelsTab — wadah gulir memakai dvh di kedua rezim (B-850)', () => {
         models={[MODEL]}
         selectedProvider={PROVIDER}
         syncingIds={new Set()}
-        testingModelId={null}
+        testingModelIds={new Set()}
         modelTestResults={{}}
         handleSyncModels={vi.fn()}
         handleTestModel={vi.fn()}
@@ -98,7 +98,7 @@ describe('ModelsTab — live region hasil uji model (B-968)', () => {
     models: [MODEL],
     selectedProvider: PROVIDER,
     syncingIds: new Set<string>(),
-    testingModelId: null,
+    testingModelIds: new Set<string>(),
     handleSyncModels: vi.fn(),
     handleTestModel: vi.fn(),
     handleDeleteModel: vi.fn(),
@@ -160,7 +160,7 @@ describe('ModelsTab — pengumum live hasil pencarian model (B-1003)', () => {
     models: [MODEL],
     selectedProvider: PROVIDER,
     syncingIds: new Set<string>(),
-    testingModelId: null,
+    testingModelIds: new Set<string>(),
     modelTestResults: {},
     handleSyncModels: vi.fn(),
     handleTestModel: vi.fn(),
@@ -195,7 +195,7 @@ describe('ModelsTab — input cari memenuhi lantai 34px (B-1790)', () => {
         models={[MODEL]}
         selectedProvider={PROVIDER}
         syncingIds={new Set()}
-        testingModelId={null}
+        testingModelIds={new Set()}
         modelTestResults={{}}
         handleSyncModels={vi.fn()}
         handleTestModel={vi.fn()}
@@ -213,7 +213,7 @@ describe('ModelsTab — input cari memenuhi lantai 34px (B-1790)', () => {
         models={[MODEL]}
         selectedProvider={PROVIDER}
         syncingIds={new Set()}
-        testingModelId={null}
+        testingModelIds={new Set()}
         modelTestResults={{}}
         handleSyncModels={vi.fn()}
         handleTestModel={vi.fn()}

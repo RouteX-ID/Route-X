@@ -30,7 +30,7 @@ export interface PoolKredensialStandarProps {
   handleToggleKey: (cred: Credential) => void | Promise<void>;
   handleDeleteKey: (cred: Credential) => void | Promise<void>;
   poolsTerkunci: boolean;
-  egressPendingId: string | null;
+  egressPendingIds: ReadonlySet<string>;
   egressPools: EgressPool[];
   handleUpdateAccountEgress: (credId: string, poolId: string | null) => Promise<void>;
 }
@@ -48,7 +48,7 @@ export const PoolKredensialStandar: React.FC<PoolKredensialStandarProps> = ({
   handleToggleKey,
   handleDeleteKey,
   poolsTerkunci,
-  egressPendingId,
+  egressPendingIds,
   egressPools,
   handleUpdateAccountEgress,
 }) => {
@@ -141,7 +141,7 @@ export const PoolKredensialStandar: React.FC<PoolKredensialStandarProps> = ({
                   <Globe className="w-3 h-3 text-accent-text" aria-hidden="true" />
                   {t('penyedia.jalurKeluarProksiLabel')}
                 </span>
-                <div className="w-full sm:w-56 shrink-0" aria-busy={egressPendingId === cred.id}>
+                <div className="w-full sm:w-56 shrink-0" aria-busy={egressPendingIds.has(cred.id)}>
                   <Select
                     disabled={poolsTerkunci}
                     variant="compact"

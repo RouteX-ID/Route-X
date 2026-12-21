@@ -33,6 +33,7 @@ import { keadaanMuat, teksHitungKeadaan } from '../lib/keadaanMuat';
 import { usePenjagaPerubahan } from '../lib/usePenjagaPerubahan';
 import { useDaftarkanPemeriksaKotor } from '../lib/useDaftarkanPemeriksaKotor';
 import { useDataProviders } from '../lib/useDataProviders';
+import { usePendingPerId } from '../lib/usePendingPerId';
 import { labelKesehatan } from '../lib/labelStatus';
 import { formatWaktu } from '../lib/formatWaktu';
 import { useBahasa } from '../lib/bahasa/BahasaProvider';
@@ -45,8 +46,11 @@ export const Providers: React.FC = () => {
   const { t } = useBahasa();
 
   // Status Aksi & Pengujian yang tetap di halaman (toggle/sync/hapus di hook)
-  const [probingId, setProbingId] = useState<string | null>(null);
-  const [testingModelId, setTestingModelId] = useState<string | null>(null);
+  // CodeRabbit PR #282 (review 6443068612): probe & uji model
+  // pending PER ID — satu ID bersama membuat tombol A aktif lagi
+  // sesudah operasi B dimulai dan klik A mengirim request kedua.
+  const probing = usePendingPerId();
+  const testingModel = usePendingPerId();
   // B-987: preset jalur egress yang sedang dipilih (PUT berjalan)
   // — id pool, atau 'direct' untuk Direct (Tanpa Proxy);
   // diteruskan ke SettingsTab sebagai selectingProxyPresetId.
@@ -212,8 +216,7 @@ export const Providers: React.FC = () => {
     // Drawer tidak memiliki lapis pertama itu, jadi guard ini
     // penahan klik gandanya; tidak ada probe kedua atas provider
     // yang sama selama probe pertamanya berjalan.
-    if (probingId === prov.id) return;
-    setProbingId(prov.id);
+    if (!probing.mulai(prov.id)) return;
     const provName = prov.display_name || prov.name;
     try {
       const res = await api.providers.probe(prov.id);
@@ -228,8 +231,8 @@ export const Providers: React.FC = () => {
       const errMsg = pesanGalatMentah(err);
       toast.error(t('penyedia.probeGalat', { pesan: errMsg }));
     } finally {
-      // Audit tahap 3: hanya bersihkan indikator milik probe ini.
-      setProbingId((prev) => (prev === prov.id ? null : prev));
+      // Hanya lepas indikator milik probe ini.
+      probing.selesai(prov.id);
     }
   };
 
@@ -242,12 +245,11 @@ export const Providers: React.FC = () => {
     // upstream nyata berbayar — pertahanan lapis kedua di belakang
     // tombol uji yang nonaktif, agar aktivasi ganda tidak memicu
     // inferensi (dan biaya) kedua atas model yang sama.
-    if (testingModelId === modelMapping.id) return;
+    if (!testingModel.mulai(modelMapping.id)) return;
     // Audit tahap 3: tangkap penyedia pemilik uji — hasil yang
     // tiba sesudah operator pindah penyedia diabaikan, bukan
     // ditulis ke panel penyedia lain.
     const provId = selectedProvider.id;
-    setTestingModelId(modelMapping.id);
     try {
       const res = await api.providers.testModel(
         provId,
@@ -286,8 +288,8 @@ export const Providers: React.FC = () => {
       }));
       toast.error(t('penyedia.gagalUjiModel', { pesan: errMsg }));
     } finally {
-      // Audit tahap 3: hanya bersihkan indikator milik uji ini.
-      setTestingModelId((prev) => (prev === modelMapping.id ? null : prev));
+      // Hanya lepas indikator milik uji ini.
+      testingModel.selesai(modelMapping.id);
     }
   };
   // ---------------------------------------------------------------------------
@@ -507,7 +509,7 @@ export const Providers: React.FC = () => {
                 onQuickAddAccount={handleQuickAddAccount}
                 onCopyBaseUrl={(url) => void copyWithFeedback(url, t('penyedia.urlDasarDisalin'))}
                 onToggle={handleToggleProvider}
-                isProbing={probingId === p.id}
+                isProbing={probing.ids.has(p.id)}
                 isToggling={togglingProviderIds.has(p.id)}
               />
             );
@@ -530,7 +532,7 @@ export const Providers: React.FC = () => {
         isDrawerOpen={isDrawerOpen}
         selectedProvider={selectedProvider}
         tutupDrawerBerpenjaga={tutupDrawerBerpenjaga}
-        probingId={probingId}
+        probingIds={probing.ids}
         handleProbe={handleProbe}
         isManualProvider={isManualProvider}
         teksJumlahModel={teksJumlahModel}
@@ -543,7 +545,7 @@ export const Providers: React.FC = () => {
         pindahTabBerpenjaga={pindahTabBerpenjaga}
         models={models}
         syncingIds={syncingIds}
-        testingModelId={testingModelId}
+        testingModelIds={testingModel.ids}
         modelTestResults={modelTestResults}
         handleSyncModels={handleSyncModels}
         handleTestModel={handleTestModel}

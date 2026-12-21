@@ -21,6 +21,7 @@ import type { KunciBahasa } from '../../lib/bahasa/kamus-id';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 import { pesanGalatMentah } from '../../utils/error';
 import { useStatusSalin } from '../../lib/useStatusSalin';
+import { usePendingPerId } from '../../lib/usePendingPerId';
 
 export interface CredentialsTabProps {
   selectedProvider: Provider;
@@ -132,12 +133,13 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
   const [isSavingKey, setIsSavingKey] = useState(false);
   const [copiedTokenId, tandaiTersalinToken] = useStatusSalin<string | null>(null);
   const [isUpdatingStrategy, setIsUpdatingStrategy] = useState(false);
-  const [isRefreshingOAuth, setIsRefreshingOAuth] = useState<string | null>(null);
-  // B-1045 (Putaran #19 K-04): pending PUT jalur egress per target
-  // (kredensial/sesi) — sebelumnya handler ini tanpa state pending
-  // sama sekali. Nilai state ini id target yang rantainya berjalan;
-  // penjaga balapannya ref di bawah.
-  const [egressPendingId, setEgressPendingId] = useState<string | null>(null);
+  // CodeRabbit PR #282: refresh OAuth pending per ID sesi.
+  const refreshingOAuth = usePendingPerId();
+  // B-1045 (Putaran #19 K-04) + CodeRabbit PR #282: pending PUT
+  // jalur egress per target (kredensial/sesi), dilacak per ID —
+  // aria-busy target A tidak hilang saat rantai target B mulai.
+  // Penjaga balapan rantainya ref di bawah.
+  const egressPending = usePendingPerId();
   // B-1045: rantai serial per target — PUT yang sedang berjalan per
   // credId + pilihan TERAKHIR yang diminta operator untuk target
   // itu. Penggantian cepat tidak menerbitkan PUT balapan: pilihan
@@ -146,16 +148,17 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
   // respons yang kebetulan tiba belakangan).
   const egressBerjalanRef = useRef<Set<string>>(new Set());
   const egressPilihanTerakhirRef = useRef<Map<string, string | null>>(new Map());
-  // B-1051 (K-10): ref sinkron penjaga lapis 1 untuk strategi &
-  // refresh OAuth — state pending saja tidak menahan klik kedua
-  // yang tiba sebelum render ulang menonaktifkan tombolnya.
+  // B-1051 (K-10): ref sinkron penjaga lapis 1 untuk strategi —
+  // state pending saja tidak menahan klik kedua yang tiba sebelum
+  // render ulang menonaktifkan tombolnya.
   const strategiBerjalanRef = useRef(false);
-  const refreshBerjalanRef = useRef<string | null>(null);
+  // (refresh OAuth kini dijaga ref Set di dalam refreshingOAuth.)
   const kuotaBerjalanRef = useRef<Set<string>>(new Set());
-  // B-984: sesi OAuth yang sedang dialihkan (PUT berjalan) —
-  // tombol Siaga/Aktifkan sesi itu nonaktif selama pending,
-  // mengikuti pola togglingProviderIds di Providers.
-  const [togglingSessionId, setTogglingSessionId] = useState<string | null>(null);
+  // B-984 + CodeRabbit PR #282: sesi OAuth yang sedang dialihkan
+  // (PUT berjalan) dilacak per ID — tombol Siaga/Aktifkan sesi itu
+  // nonaktif selama pending, toggle sesi lain tidak
+  // mengaktifkannya lagi.
+  const togglingSession = usePendingPerId();
   // B-1072 (Putaran #20 K-02): sesi OAuth yang sedang dihapus —
   // pola B-1050: ref sinkron menahan klik kedua bahkan sebelum
   // render ulang; state-nya menonaktifkan tombol Hapus sesi.
@@ -330,7 +333,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     egressPilihanTerakhirRef.current.set(credId, poolId);
     if (egressBerjalanRef.current.has(credId)) return;
     egressBerjalanRef.current.add(credId);
-    setEgressPendingId(credId);
+    egressPending.mulai(credId);
     let galatTerakhir: unknown = null;
     try {
       let target = poolId;
@@ -358,7 +361,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     } finally {
       egressBerjalanRef.current.delete(credId);
       egressPilihanTerakhirRef.current.delete(credId);
-      setEgressPendingId((prev) => (prev === credId ? null : prev));
+      egressPending.selesai(credId);
     }
   };
 
@@ -387,11 +390,10 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
 
   const handleRefreshOAuthSession = async (sessionId: string) => {
     if (!selectedProvider) return;
-    // B-1051 (K-10): lapis 1 per sesi di belakang tombol segarkan
-    // yang nonaktif selama refresh (pola B-1027, ref sinkron).
-    if (refreshBerjalanRef.current === sessionId) return;
-    refreshBerjalanRef.current = sessionId;
-    setIsRefreshingOAuth(sessionId);
+    // B-1051 (K-10) + CodeRabbit PR #282: lapis 1 per sesi di
+    // belakang tombol segarkan yang nonaktif selama refresh
+    // (pola B-1027, ref Set sinkron per ID).
+    if (!refreshingOAuth.mulai(sessionId)) return;
     try {
       await api.providers.refreshOAuth(selectedProvider.id, sessionId);
       toast.success(t('penyedia.tokenDiperbaruiPesan'), t('penyedia.tokenDiperbarui'));
@@ -400,8 +402,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
       const errMsg = pesanGalatMentah(err);
       toast.error(t('penyedia.gagalSegarkanToken', { pesan: errMsg }));
     } finally {
-      if (refreshBerjalanRef.current === sessionId) refreshBerjalanRef.current = null;
-      setIsRefreshingOAuth(null);
+      refreshingOAuth.selesai(sessionId);
     }
   };
 
@@ -437,8 +438,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     // B-984: pertahanan lapis kedua di belakang tombol sesi yang
     // nonaktif — tidak ada PUT toggle kedua atas sesi yang sama
     // selama PUT pertamanya berjalan.
-    if (togglingSessionId === session.id) return;
-    setTogglingSessionId(session.id);
+    if (!togglingSession.mulai(session.id)) return;
     try {
       await api.providers.toggleOAuthSession(selectedProvider.id, session.id, !session.enabled);
       toast.success(!session.enabled ? t('penyedia.akunDiaktifkan', { email: session.account_email }) : t('penyedia.akunDialihkanSiaga', { email: session.account_email }), t('penyedia.statusAkunDiubah'));
@@ -449,7 +449,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
       const errMsg = pesanGalatMentah(err);
       toast.error(t('penyedia.gagalUbahStatusAkun', { pesan: errMsg }));
     } finally {
-      setTogglingSessionId(null);
+      togglingSession.selesai(session.id);
     }
   };
 
@@ -667,12 +667,12 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
         currentStrategy={currentStrategy}
         peringkatCadangan={peringkatCadangan}
         formatExpiry={formatExpiry}
-        isRefreshingOAuth={isRefreshingOAuth}
+        refreshingOAuthIds={refreshingOAuth.ids}
         kuotaPerSesi={kuotaPerSesi}
-        togglingSessionId={togglingSessionId}
+        togglingSessionIds={togglingSession.ids}
         deletingSessionId={deletingSessionId}
         poolsTerkunci={poolsTerkunci}
-        egressPendingId={egressPendingId}
+        egressPendingIds={egressPending.ids}
         egressPools={egressPools}
         handleToggleOAuthSession={handleToggleOAuthSession}
         handleRefreshOAuthSession={handleRefreshOAuthSession}
@@ -694,7 +694,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
         handleToggleKey={handleToggleKey}
         handleDeleteKey={handleDeleteKey}
         poolsTerkunci={poolsTerkunci}
-        egressPendingId={egressPendingId}
+        egressPendingIds={egressPending.ids}
         egressPools={egressPools}
         handleUpdateAccountEgress={handleUpdateAccountEgress}
       />
