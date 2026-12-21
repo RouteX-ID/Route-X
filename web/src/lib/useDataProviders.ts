@@ -261,12 +261,14 @@ export function useDataProviders(opsi: {
       // wajib satu bahasa (temuan Blacksmith ronde 2 PR #167).
       const msg = pesanHasilSinkron(res, prov.display_name || prov.name, bahasaAktif());
       toast.success(msg, t('penyedia.modelDisinkronkan'));
-      await loadProviderDetails(prov.id);
       // CodeRabbit PR #282: jumlah model per kartu membaca query
       // kanonis katalog — sinkronisasi mengubah pemetaan aktif,
       // jadi cache itu wajib diinvalidasi, staleTime 0 saja tidak
-      // memicu muat ulang sesudah mutasi.
+      // memicu muat ulang sesudah mutasi. Sapuan review
+      // 6446646794: invalidasi segera sesudah mutasi, sebelum
+      // muat ulang rincian.
       await queryClient.invalidateQueries({ queryKey: ['katalogModel', 'kanonik'] });
+      await loadProviderDetails(prov.id);
       // Catatan FE-22 (PR-F1, ronde 1 Neon): daftar model global TIDAK
       // lagi dikonsumsi lewat TanStack Query — halaman APIKeys lama
       // dilebur ke Client pada konsolidasi 6 Des 2026 dan seluruh
@@ -335,12 +337,13 @@ export function useDataProviders(opsi: {
       await api.credentials.toggle(provId, cred.id, !cred.enabled);
       opsi.onKonfigurasiProviderBerubah(provId);
       toast.success(t(!cred.enabled ? 'penyedia.kunciDiaktifkan' : 'penyedia.kunciDinonaktifkan', { label: cred.label }), t('penyedia.statusKredensialDiubah'));
-      await loadProviderDetails(provId);
       // FE-22 (issue #49): toggle kredensial mengubah hitungan
       // ringkasan pool — loadProviderDetails hanya menyegarkan state
       // lokal drawer, jadi ['providersPoolSummary'] wajib diinvalidasi
       // eksplisit agar kartu pool tidak basi sampai staleTime lewat.
+      // Sapuan review 6446646794: sebelum muat ulang rincian.
       await queryClient.invalidateQueries({ queryKey: ['providersPoolSummary'] });
+      await loadProviderDetails(provId);
     } catch (err) {
       toast.error(t('penyedia.gagalUbahStatusKunci', { pesan: pesanGalatMentah(err) }));
     } finally {
@@ -368,11 +371,12 @@ export function useDataProviders(opsi: {
       await api.credentials.delete(provId, cred.id);
       opsi.onKonfigurasiProviderBerubah(provId);
       toast.success(t('penyedia.kunciDihapusPesan', { label: cred.label }), t('penyedia.kredensialDihapus'));
-      await loadProviderDetails(provId);
       // FE-22 (issue #49): hapus kredensial mengubah hitungan
       // ringkasan pool — invalidasi ['providersPoolSummary'] eksplisit,
-      // sama seperti toggle di atas.
+      // sama seperti toggle di atas, sebelum muat ulang rincian
+      // (sapuan review 6446646794).
       await queryClient.invalidateQueries({ queryKey: ['providersPoolSummary'] });
+      await loadProviderDetails(provId);
     } catch (err) {
       toast.error(t('penyedia.gagalHapusKunci', { pesan: pesanGalatMentah(err) }));
     } finally {
@@ -401,10 +405,11 @@ export function useDataProviders(opsi: {
       await api.providers.deleteModel(provId, modelMapping.id);
       opsi.onModelDihapus(provId, modelMapping.id);
       toast.success(t('penyedia.modelDicopotPesan', { nama: modelMapping.upstream_model_name }), t('penyedia.modelDicopot'));
-      await loadProviderDetails(provId);
       // CodeRabbit PR #282: hapus pemetaan mengubah jumlah model
-      // kartu — invalidasi query kanonis katalog seperti sinkron.
+      // kartu — invalidasi query kanonis katalog seperti sinkron,
+      // sebelum muat ulang rincian (sapuan review 6446646794).
       await queryClient.invalidateQueries({ queryKey: ['katalogModel', 'kanonik'] });
+      await loadProviderDetails(provId);
     } catch (err) {
       toast.error(t('penyedia.gagalHapusModel', { pesan: pesanGalatMentah(err) }));
     } finally {

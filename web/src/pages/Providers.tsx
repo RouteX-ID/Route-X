@@ -110,6 +110,12 @@ export const Providers: React.FC = () => {
   const [kuotaPerSesi, setKuotaPerSesi] = useState<
     Record<string, { memuat: boolean; data?: KuotaSesi; galat?: boolean }>
   >({});
+  // Review 6446646794: generasi kuota per sesi ikut milik
+  // halaman (pemilik kuotaPerSesi di atas), diteruskan ke semua
+  // instance CredentialsTab — invalidasi dari instance tab baru
+  // wajib membuang muat kuota yang dimulai instance lama sebelum
+  // unmount; ref lokal per instance tidak pernah melihatnya.
+  const generasiKuotaRef = useRef<Map<string, number>>(new Map());
   // Audit tahap 3: copyTimersRef lama tidak pernah diisi timer
   // apa pun (deadcode) — dihapus beserta efek cleanup-nya.
 
@@ -221,6 +227,35 @@ export const Providers: React.FC = () => {
     // setter); dependensi hanya sumber sidiknya.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [providers, selectedProvider]);
+  // Sapuan review 6446646794: mutasi sidik yang diketahui tab
+  // pemrakarsanya (simpan SettingsTab, toggle system_as_user,
+  // ubah strategi kredensial) dicatat + diinvalidasi SEGERA
+  // sesudah API berhasil — pola preset egress di bawah. Tanpa
+  // ini invalidasi hanya terjadi saat efek sidik mengamati
+  // daftar/objek terpilih sesudah muat ulang: muat ulang yang
+  // gagal menunda invalidasi tanpa batas, dan yang terlambat
+  // ikut membuang uji konfigurasi baru yang dimulai sesudah
+  // mutasi tetapi sebelum muat ulang tiba. Sidik baru dicatat
+  // lebih dulu agar efek sidik tidak menaikkan generasi kedua
+  // kali; objek terpilih digabung hanya pada field sidiknya.
+  const catatPerubahanKonfigurasi = (providerBaru: Provider) => {
+    const sidikBaru = sidikKonfigurasi(providerBaru);
+    if (sidikKonfigurasiRef.current.get(providerBaru.id) === sidikBaru) return;
+    sidikKonfigurasiRef.current.set(providerBaru.id, sidikBaru);
+    setSelectedProvider((prev) =>
+      prev?.id === providerBaru.id
+        ? {
+            ...prev,
+            base_url: providerBaru.base_url,
+            egress_pool_id: providerBaru.egress_pool_id,
+            credential_strategy: providerBaru.credential_strategy,
+            system_as_user: providerBaru.system_as_user,
+            kind: providerBaru.kind,
+          }
+        : prev,
+    );
+    invalidasiHasilUjiProvider(providerBaru.id);
+  };
   // B-1234 (Putaran #27): keadaan kotor drawer secara keseluruhan
   // (tab mana pun yang sedang aktif) — satu-satunya rumusan yang
   // dipakai kedua penjaga lokal dan registrasi global di bawah.
@@ -709,6 +744,7 @@ export const Providers: React.FC = () => {
         }
         kuotaPerSesi={kuotaPerSesi}
         setKuotaPerSesi={setKuotaPerSesi}
+        generasiKuotaRef={generasiKuotaRef}
         handleSyncModels={handleSyncModels}
         handleTestModel={handleTestModel}
         handleDeleteModel={handleDeleteModel}
@@ -742,6 +778,7 @@ export const Providers: React.FC = () => {
         handleOpenDrawer={handleOpenDrawer}
         setSettingsKotor={setSettingsKotor}
         onKonfigurasiProviderBerubah={invalidasiHasilUjiProvider}
+        onSidikKonfigurasiBerubah={catatPerubahanKonfigurasi}
       />
 
       {/* ------------------------------------------------------------------- */}

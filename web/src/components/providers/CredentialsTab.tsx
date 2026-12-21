@@ -36,11 +36,21 @@ export interface CredentialsTabProps {
   // ['providersPoolSummary'] yang dibaca ProviderCard. Induk
   // (Providers.tsx, pemilik queryClient) meneruskan callback ini;
   // opsional agar uji unit tab ini tanpa QueryClientProvider tetap
-  // sah. Dipanggil sesudah loadProviderDetails pada handler terkait.
+  // sah. Review 6446646794: dipanggil SEGERA sesudah mutasi API
+  // berhasil, SEBELUM loadProviderDetails — invalidasi yang
+  // menunggu muat ulang selesai ikut membuang uji konfigurasi
+  // baru yang dimulai sesudah muat ulang itu tiba.
   // Review 6445528173: ID provider pemrakarsa ikut diteruskan —
   // penyelesaian mutasi A sesudah operator membuka B wajib
   // menginvalidasi hasil uji A, bukan seleksi saat tiba.
   onMutasiKredensial?: (providerId: string) => void | Promise<void>;
+  // Sapuan review 6446646794: ubah strategi kredensial mengubah
+  // sidik konfigurasi halaman — dilaporkan sebagai objek
+  // provider baru segera sesudah API berhasil agar halaman
+  // mencatat sidik + menginvalidasi sekali, bukan menunggu
+  // muat ulang daftar yang bisa gagal/terlambat (efek sidik
+  // sesudahnya tidak menaikkan generasi kedua kali).
+  onSidikKonfigurasiBerubah?: (providerBaru: Provider) => void;
   toast: {
     success: (msg: string, title?: string) => void;
     error: (msg: string, title?: string) => void;
@@ -94,6 +104,13 @@ export interface CredentialsTabProps {
   setKuotaPerSesi?: React.Dispatch<
     React.SetStateAction<Record<string, { memuat: boolean; data?: KuotaSesi; galat?: boolean }>>
   >;
+  // Review 6446646794: generasi kuota per sesi milik pemilik
+  // kuotaPerSesi (halaman), bukan ref lokal instance tab ini —
+  // muat kuota yang dimulai instance lama (sebelum unmount)
+  // wajib dibuang oleh invalidasi dari instance baru, dan itu
+  // hanya terjadi bila keduanya membaca generasi yang sama.
+  // Opsional: fallback ref lokal untuk uji unit tanpa induk.
+  generasiKuotaRef?: React.RefObject<Map<string, number>>;
 }
 
 export const CredentialsTab: React.FC<CredentialsTabProps> = ({
@@ -105,6 +122,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
   handleDeleteKey,
   loadProviderDetails,
   onMutasiKredensial,
+  onSidikKonfigurasiBerubah,
   toast,
   confirmModal,
   api,
@@ -123,6 +141,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
   onKotorChange,
   kuotaPerSesi: kuotaPerSesiProp,
   setKuotaPerSesi: setKuotaPerSesiProp,
+  generasiKuotaRef: generasiKuotaRefProp,
 }) => {
   const { t } = useBahasa();
   const [isAddingKeyInline, setIsAddingKeyInline] = useState(false);
@@ -212,7 +231,8 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
   // berjalan tidak menghidupkan panel lama sesudahnya. Toggle
   // sesi TIDAK menginvalidasi: kuota adalah data akun berlabel
   // waktu ambil (diambil_pada di panel), bukan klaim sesi aktif.
-  const generasiKuotaRef = useRef<Map<string, number>>(new Map());
+  const generasiKuotaRefLokal = useRef<Map<string, number>>(new Map());
+  const generasiKuotaRef = generasiKuotaRefProp ?? generasiKuotaRefLokal;
   const invalidasiKuotaSesi = (sessionId: string) => {
     generasiKuotaRef.current.set(
       sessionId,
@@ -430,6 +450,13 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     setIsUpdatingStrategy(true);
     try {
       await api.providers.setCredentialStrategy(selectedProvider.id, newStrategy);
+      // Sapuan review 6446646794: sidik strategi baru dicatat +
+      // hasil uji strategi lama diinvalidasi seketika (lihat
+      // onSidikKonfigurasiBerubah), sebelum muat ulang apa pun.
+      onSidikKonfigurasiBerubah?.({
+        ...selectedProvider,
+        credential_strategy: newStrategy,
+      });
       toast.success(t('penyedia.strategiDiubahPesan', { strategi: newStrategy === 'round_robin' ? t('penyedia.roundRobinBebanSeimbang') : t('penyedia.priorityFailoverUtamaCadangan') }), t('penyedia.strategiDiubah'));
       if (onUpdateProvider) {
         onUpdateProvider({ ...selectedProvider, credential_strategy: newStrategy });
@@ -514,11 +541,12 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     try {
       await api.providers.toggleOAuthSession(provId, session.id, !session.enabled);
       toast.success(!session.enabled ? t('penyedia.akunDiaktifkan', { email: session.account_email }) : t('penyedia.akunDialihkanSiaga', { email: session.account_email }), t('penyedia.statusAkunDiubah'));
-      await loadProviderDetails(provId);
       // FE-22: hitungan akun aktif pada ringkasan pool berubah.
       // Review 6445528173: pool aktif berubah → hasil uji lama
       // provider ini diinvalidasi lewat callback yang sama.
+      // Review 6446646794: invalidasi SEBELUM muat ulang rincian.
       await onMutasiKredensial?.(provId);
+      await loadProviderDetails(provId);
     } catch (err: unknown) {
       const errMsg = pesanGalatMentah(err);
       toast.error(t('penyedia.gagalUbahStatusAkun', { pesan: errMsg }));
@@ -548,9 +576,10 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
       await api.providers.deleteOAuthSession(provId, session.id);
       invalidasiKuotaSesi(session.id);
       toast.success(t('penyedia.akunDihapusPesan', { email: session.account_email }), t('penyedia.akunDihapus'));
-      await loadProviderDetails(provId);
       // FE-22: hitungan akun pada ringkasan pool berubah.
+      // Review 6446646794: invalidasi SEBELUM muat ulang rincian.
       await onMutasiKredensial?.(provId);
+      await loadProviderDetails(provId);
     } catch (err: unknown) {
       const errMsg = pesanGalatMentah(err);
       toast.error(t('penyedia.gagalHapusAkun', { pesan: errMsg }));
@@ -605,9 +634,10 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
         toast.success(t('penyedia.kredensialDitambahkanEnkripsi'), t('penyedia.kredensialDitambahkan'));
       }
       resetInlineForm();
-      await loadProviderDetails(provId);
       // FE-22: kredensial/sesi baru mengubah hitungan ringkasan pool.
+      // Review 6446646794: invalidasi SEBELUM muat ulang rincian.
       await onMutasiKredensial?.(provId);
+      await loadProviderDetails(provId);
     } catch (err: unknown) {
       const errMsg = pesanGalatMentah(err);
       toast.error(t('penyedia.gagalTambahKredensial', { pesan: errMsg }));

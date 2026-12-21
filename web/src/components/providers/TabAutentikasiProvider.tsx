@@ -39,7 +39,11 @@ export interface TabAutentikasiProviderProps {
   setShowApiKey: React.Dispatch<React.SetStateAction<boolean>>;
   galatToken: boolean;
   handleTestSocket: () => Promise<void>;
-  socketPingStatus: { testing: boolean; latency?: number; ok?: boolean } | null;
+  // Review 6446646794: hasil dan pending uji socket terpisah —
+  // tombol nonaktif dari pending, bukan dari objek hasil yang
+  // terhapus saat base_url berubah selagi uji berjalan.
+  socketPingStatus: { latency: number; ok: boolean } | null;
+  socketTesting: boolean;
   authFallbackInput: string;
   handleFallbackInputChange: (val: string) => void;
   authExtractedToken: string;
@@ -61,6 +65,7 @@ export const TabAutentikasiProvider: React.FC<TabAutentikasiProviderProps> = ({
   galatToken,
   handleTestSocket,
   socketPingStatus,
+  socketTesting,
   authFallbackInput,
   handleFallbackInputChange,
   authExtractedToken,
@@ -205,14 +210,14 @@ export const TabAutentikasiProvider: React.FC<TabAutentikasiProviderProps> = ({
                   variant="secondary"
                   size="sm"
                   onClick={handleTestSocket}
-                  isLoading={socketPingStatus?.testing}
+                  isLoading={socketTesting}
                   icon={<Activity className="w-3.5 h-3.5 text-accent-text" aria-hidden="true" />}
                   className="min-h-[44px] sm:min-h-[38px] text-xs"
                   aria-label={t('penyedia.ujiSocketAria')}
                 >
                   {t('penyedia.ujiResponsSocket', { url: baseUrl })}
                 </Button>
-                {socketPingStatus && !socketPingStatus.testing && (
+                {socketPingStatus && (
                   // B-1001: hasil uji socket tiba asinkron dan
                   // handleTestSocket tidak memakai toast — wadah
                   // hasil adalah live region sopan (role="status"
@@ -227,7 +232,7 @@ export const TabAutentikasiProvider: React.FC<TabAutentikasiProviderProps> = ({
                   >
                     {socketPingStatus.ok ? <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" /> : <XCircle className="w-3.5 h-3.5" aria-hidden="true" />}
                     {socketPingStatus.ok
-                      ? t('penyedia.tersambungMs', { latensi: socketPingStatus.latency ?? 0 })
+                      ? t('penyedia.tersambungMs', { latensi: socketPingStatus.latency })
                       : t('penyedia.gagalTersambungSocket')}
                   </span>
                 )}

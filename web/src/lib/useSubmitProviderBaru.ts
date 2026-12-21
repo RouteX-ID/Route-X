@@ -101,7 +101,16 @@ export function useSubmitProviderBaru({
   const [authFallbackInput, setAuthFallbackInput] = useState('');
   const [authExtractedToken, setAuthExtractedToken] = useState('');
   const [authExtractionHint, setAuthExtractionHint] = useState<PetunjukEkstraksi | null>(null);
-  const [socketPingStatus, setSocketPingStatus] = useState<{ testing: boolean; latency?: number; ok?: boolean } | null>(null);
+  // Review 6446646794: hasil uji socket dan pending-nya state
+  // TERPISAH. Dulu keduanya satu objek: base_url berubah selagi
+  // uji berjalan menghapus status (termasuk bendera testing)
+  // padahal ref penjaga masih true — tombol tampak aktif tetapi
+  // kliknya diabaikan diam-diam sampai permintaan lama selesai.
+  // Kini perubahan URL hanya menghapus HASIL; pending tetap
+  // menonaktifkan tombol sampai permintaan lama selesai, dan
+  // generasi di bawah tetap membuang hasil URL lama.
+  const [socketPingStatus, setSocketPingStatus] = useState<{ latency: number; ok: boolean } | null>(null);
+  const [socketTesting, setSocketTesting] = useState(false);
   // B-1051: ref sinkron penjaga lapis 1 handleTestSocket.
   const socketTestingRef = useRef(false);
   // Sapuan review 6445528173: hasil uji socket hanya sah untuk
@@ -319,6 +328,11 @@ export function useSubmitProviderBaru({
       // dan sinkronisasi diam-diam tidak berjalan.
       setSyncAfterSave(true);
       setSelectedEgressPoolId('');
+      // Sapuan review 6446646794: buka ulang modal selagi uji
+      // socket sesi sebelumnya masih berjalan — hasil lama
+      // dibuang generasi, tetapi pending TIDAK direset di sini:
+      // tombol tetap nonaktif selaras ref penjaga sampai
+      // permintaan lama selesai.
       generasiSocketRef.current += 1;
       setSocketPingStatus(null);
       setIsSaving(false);
@@ -344,8 +358,9 @@ export function useSubmitProviderBaru({
     // render ulang pun tertahan).
     if (socketTestingRef.current) return;
     socketTestingRef.current = true;
+    setSocketTesting(true);
     const generasiSocket = generasiSocketRef.current;
-    setSocketPingStatus({ testing: true });
+    setSocketPingStatus(null);
     const start = performance.now();
     // Uji per endpoint dengan controller + tenggat SENDIRI (audit3 V-FF-22):
     // versi lama memakai satu controller 4 detik untuk rantai tiga fetch —
@@ -374,10 +389,12 @@ export function useSubmitProviderBaru({
     }
     const latency = Math.round(performance.now() - start);
     socketTestingRef.current = false;
-    // Base_url berubah selagi uji berjalan: status ini milik
-    // URL lama — jangan tampilkan di samping URL baru.
+    setSocketTesting(false);
+    // Base_url berubah selagi uji berjalan: hasil ini milik
+    // URL lama — jangan tampilkan di samping URL baru. Pending
+    // di atas tetap dilepas: tombol aktif lagi untuk URL baru.
     if (generasiSocketRef.current !== generasiSocket) return;
-    setSocketPingStatus({ testing: false, latency, ok: berhasil });
+    setSocketPingStatus({ latency, ok: berhasil });
   };
 
   const switchToCreateNew = () => {
@@ -677,6 +694,7 @@ export function useSubmitProviderBaru({
     authExtractedToken,
     authExtractionHint,
     socketPingStatus,
+    socketTesting,
     selectedEgressPoolId,
     setSelectedEgressPoolId,
     syncAfterSave,

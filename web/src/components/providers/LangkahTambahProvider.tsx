@@ -102,7 +102,8 @@ export const SeksiLangkahTambahProvider: React.FC<PropsSeksi> = ({
 };
 
 interface PropsVerifikasi {
-  socketPingStatus: { testing: boolean; latency?: number; ok?: boolean } | null;
+  socketPingStatus: { latency: number; ok: boolean } | null;
+  socketTesting: boolean;
   adaGalat: boolean;
   keLangkah: (indeks: IndeksLangkah) => void;
 }
@@ -112,20 +113,21 @@ interface PropsVerifikasi {
 // seksi ini hanya mencerminkan status teruji/belum teruji.
 export const VerifikasiTambahProvider: React.FC<PropsVerifikasi> = ({
   socketPingStatus,
+  socketTesting,
   adaGalat,
   keLangkah,
 }) => {
   const { t } = useBahasa();
   return (
     <div className="space-y-2">
-      {socketPingStatus?.testing ? (
+      {socketTesting ? (
         <p className="text-xs text-text-secondary">
           {t('penyedia.langkahVerifikasiSedangMenguji')}
         </p>
       ) : socketPingStatus && socketPingStatus.ok ? (
         <p className="text-xs text-emerald-400 flex items-center gap-1.5">
           <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-          {t('penyedia.ringkasanTerujiSocket', { latensi: socketPingStatus.latency ?? 0 })}
+          {t('penyedia.ringkasanTerujiSocket', { latensi: socketPingStatus.latency })}
         </p>
       ) : socketPingStatus ? (
         <p className="text-xs text-red-400 flex items-center gap-1.5">
@@ -162,7 +164,7 @@ interface PropsRingkasan {
   egressPools: EgressPool[];
   selectedEgressPoolId: string;
   syncAfterSave: boolean;
-  socketPingStatus: { testing: boolean; latency?: number; ok?: boolean } | null;
+  socketPingStatus: { latency: number; ok: boolean } | null;
 }
 
 export const RingkasanTambahProvider: React.FC<PropsRingkasan> = ({
@@ -224,8 +226,8 @@ export const RingkasanTambahProvider: React.FC<PropsRingkasan> = ({
     {
       label: t('penyedia.ringkasanStatusUji'),
       nilai:
-        socketPingStatus && !socketPingStatus.testing && socketPingStatus.ok
-          ? t('penyedia.ringkasanTerujiSocket', { latensi: socketPingStatus.latency ?? 0 })
+        socketPingStatus?.ok
+          ? t('penyedia.ringkasanTerujiSocket', { latensi: socketPingStatus.latency })
           : t('penyedia.ringkasanBelumTeruji'),
     },
   ];

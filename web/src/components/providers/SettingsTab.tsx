@@ -47,6 +47,12 @@ export interface SettingsTabProps {
   // ini memakai laporan ini untuk penjaga tutupnya, karena tab
   // tidak memiliki kendali tutup sendiri.
   onKotorChange?: (kotor: boolean) => void;
+  // Sapuan review 6446646794: simpan konfigurasi / toggle
+  // system_as_user mengubah sidik konfigurasi halaman —
+  // dilaporkan sebagai objek provider baru segera sesudah API
+  // berhasil, sebelum loadData, agar invalidasi hasil uji tidak
+  // menunggu (atau ikut membuang uji sesudah) muat ulang.
+  onSidikKonfigurasiBerubah?: (providerBaru: Provider) => void;
 }
 
 export const SettingsTab: React.FC<SettingsTabProps> = ({
@@ -63,6 +69,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
   toast,
   api,
   onKotorChange,
+  onSidikKonfigurasiBerubah,
 }) => {
   const { t } = useBahasa();
   const [configForm, setConfigForm] = useState({
@@ -176,6 +183,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
     setIsSavingConfig(true);
     try {
       await api.providers.update(selectedProvider.id, configForm);
+      onSidikKonfigurasiBerubah?.({ ...selectedProvider, ...configForm });
       toast.success(t('penyedia.konfigurasiDiperbaruiPesan'), t('penyedia.konfigurasiDiperbarui'));
       await loadData();
       handleOpenDrawer(
@@ -199,6 +207,10 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
     setMenyimpanSystemAsUser(true);
     try {
       await api.providers.update(selectedProvider.id, { system_as_user: berikut });
+      onSidikKonfigurasiBerubah?.({
+        ...selectedProvider,
+        system_as_user: berikut,
+      });
       toast.success(
         berikut
           ? t('penyedia.mitigasiDiaktifkan')

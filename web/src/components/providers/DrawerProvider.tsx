@@ -45,6 +45,9 @@ export interface DrawerProviderProps {
   setKuotaPerSesi: React.Dispatch<
     React.SetStateAction<Record<string, { memuat: boolean; data?: KuotaSesi; galat?: boolean }>>
   >;
+  // Review 6446646794: generasi kuota milik halaman, diteruskan
+  // ke CredentialsTab agar semua instance tab berbagi generasi.
+  generasiKuotaRef: React.RefObject<Map<string, number>>;
   handleSyncModels: (prov: Provider) => Promise<void>;
   handleTestModel: (modelMapping: ProviderModel) => Promise<void>;
   handleDeleteModel: (modelMapping: ProviderModel) => Promise<void>;
@@ -76,6 +79,10 @@ export interface DrawerProviderProps {
   // Review 6445528173: mutasi pool kredensial menginvalidasi
   // hasil uji model provider pemrakarsa di halaman.
   onKonfigurasiProviderBerubah: (providerId: string) => void;
+  // Sapuan review 6446646794: mutasi sidik konfigurasi dari tab
+  // (SettingsTab/strategi) dicatat halaman segera sesudah API
+  // berhasil, sebelum muat ulang.
+  onSidikKonfigurasiBerubah: (providerBaru: Provider) => void;
 }
 
 // B-1904 R7 Providers tahap 2: cangkang drawer konfigurasi + header +
@@ -106,6 +113,7 @@ export const DrawerProvider: React.FC<DrawerProviderProps> = ({
   modelTestResults,
   kuotaPerSesi,
   setKuotaPerSesi,
+  generasiKuotaRef,
   handleSyncModels,
   handleTestModel,
   handleDeleteModel,
@@ -135,6 +143,7 @@ export const DrawerProvider: React.FC<DrawerProviderProps> = ({
   handleOpenDrawer,
   setSettingsKotor,
   onKonfigurasiProviderBerubah,
+  onSidikKonfigurasiBerubah,
 }) => {
   const { t } = useBahasa();
 
@@ -431,6 +440,8 @@ export const DrawerProvider: React.FC<DrawerProviderProps> = ({
                   copyWithFeedback={copyWithFeedback}
                   kuotaPerSesi={kuotaPerSesi}
                   setKuotaPerSesi={setKuotaPerSesi}
+                  generasiKuotaRef={generasiKuotaRef}
+                  onSidikKonfigurasiBerubah={onSidikKonfigurasiBerubah}
                   onUpdateProvider={(updated: Provider) => {
                     // Sapuan review 6444390123: penyelesaian ubah
                     // strategi provider A yang tiba sesudah
@@ -463,6 +474,7 @@ export const DrawerProvider: React.FC<DrawerProviderProps> = ({
                   toast={toast}
                   api={api}
                   onKotorChange={setSettingsKotor}
+                  onSidikKonfigurasiBerubah={onSidikKonfigurasiBerubah}
                 />
               </div>
             )}

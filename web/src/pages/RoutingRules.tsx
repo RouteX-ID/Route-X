@@ -81,6 +81,23 @@ export const RoutingRules: React.FC = () => {
   // PR-I4: nama sumber sebagai kunci kamus, diterjemahkan saat tampil.
   const [sumberTerpotong, setSumberTerpotong] = useState<KunciBahasa[]>([]);
 
+  // Review 6446646794: reset simulasi segera sesudah mutasi
+  // aturan berhasil, SEBELUM loadRules — hasil/lari dari
+  // konfigurasi lama tidak boleh tampil atau mendarat selama
+  // muat ulang berjalan, dan muat ulang yang GAGAL tidak boleh
+  // membiarkan hasil konfigurasi lama tampil sebagai terbaru.
+  // Reset sesudah muat ulang berhasil di loadRules dipertahankan
+  // (muat ulang lain pun mengubah konfigurasi yang teramati).
+  // Masukan simulasi dipertahankan.
+  const resetSimulasi = () =>
+    setKeadaanSimulasi((prev) => ({
+      ...prev,
+      hasil: null,
+      galat: null,
+      berjalan: false,
+      lari: prev.lari + 1,
+    }));
+
   // Audit tahap 3: penjaga balapan muat — hanya panggilan
   // terakhir yang boleh menulis state / mematikan loading;
   // panggilan lama yang selesai belakangan tidak menimpa data baru.
@@ -107,14 +124,11 @@ export const RoutingRules: React.FC = () => {
         // berjalan, naikkan seq lari agar lari yang sedang
         // berjalan tidak mendaratkan hasil lama sesudahnya.
         // Masukan simulasi dipertahankan. Muat ulang yang GAGAL
-        // tidak mereset: daftar lama berlabel data terakhir.
-        setKeadaanSimulasi((prev) => ({
-          ...prev,
-          hasil: null,
-          galat: null,
-          berjalan: false,
-          lari: prev.lari + 1,
-        }));
+        // tidak mereset di sini: daftar lama berlabel data
+        // terakhir — tetapi mutasi yang mendahului muat ulang
+        // itu sudah mereset lewat resetSimulasi di handler-nya
+        // (review 6446646794).
+        resetSimulasi();
       } else {
         const err = resRules.reason;
         setRulesError({ galat: err });
@@ -183,6 +197,7 @@ export const RoutingRules: React.FC = () => {
     if (!togglingRule.mulai(r.id)) return;
     try {
       await api.routing.toggle(r.id, !r.enabled);
+      resetSimulasi();
       toast.success(t(!r.enabled ? 'perutean.aturanDiaktifkan' : 'perutean.aturanDinonaktifkan'), t('perutean.statusAturanDiubah'));
       void loadRules();
     } catch (err: unknown) {
@@ -218,6 +233,7 @@ export const RoutingRules: React.FC = () => {
       if (!confirmed) return;
 
       await api.routing.delete(id);
+      resetSimulasi();
       toast.success(t('perutean.aturanDihapusPesan'), t('perutean.aturanDihapusJudul'));
       void loadRules();
     } catch (err: unknown) {
@@ -226,6 +242,14 @@ export const RoutingRules: React.FC = () => {
       deletingRuleIdRef.current = null;
       setDeletingRuleId(null);
     }
+  };
+
+  // Review 6446646794: onSuccess drawer buat/edit/provider —
+  // drawer memanggilnya segera sesudah mutasi API berhasil,
+  // jadi reset simulasi di sini mendahului loadRules.
+  const tanganiMutasiAturan = () => {
+    resetSimulasi();
+    void loadRules();
   };
 
   const handleOpenEdit = (r: RoutingRule) => {
@@ -467,7 +491,7 @@ export const RoutingRules: React.FC = () => {
         onClose={() => setIsCreateOpen(false)}
         models={models}
         providers={providers}
-        onSuccess={loadRules}
+        onSuccess={tanganiMutasiAturan}
         sumberGagal={sumberGagal}
         sumberBasi={sumberBasi}
         sumberKosong={sumberKosong}
@@ -483,7 +507,7 @@ export const RoutingRules: React.FC = () => {
         rule={editingRule}
         models={models}
         providers={providers}
-        onSuccess={loadRules}
+        onSuccess={tanganiMutasiAturan}
         sumberGagal={sumberGagalDrawer}
         sumberBasi={sumberBasi}
         sumberKosong={sumberKosong}
@@ -499,7 +523,7 @@ export const RoutingRules: React.FC = () => {
         rule={selectedRuleForProviders}
         models={models}
         providers={providers}
-        onSuccess={loadRules}
+        onSuccess={tanganiMutasiAturan}
         sumberGagal={sumberGagalDrawer}
         sumberBasi={sumberBasi}
         sumberKosong={sumberKosong}

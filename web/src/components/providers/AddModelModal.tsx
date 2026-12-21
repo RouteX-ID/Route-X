@@ -107,8 +107,10 @@ export const AddModelModal: React.FC<AddModelModalProps> = ({
         setIdPenyediaPilihan('');
         onClose();
       }
-      await loadProviderDetails(penyediaTujuan.id);
+      // Sapuan review 6446646794: invalidasi katalog segera
+      // sesudah mutasi, sebelum muat ulang rincian.
       await queryClient?.invalidateQueries({ queryKey: ['katalogModel', 'kanonik'] });
+      await loadProviderDetails(penyediaTujuan.id);
     } catch (err: unknown) {
       const errMsg = pesanGalatMentah(err);
       toast.error(t('penyedia.gagalTambahModel', { pesan: errMsg }));
