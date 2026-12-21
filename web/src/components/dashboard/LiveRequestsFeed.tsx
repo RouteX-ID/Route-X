@@ -206,7 +206,7 @@ export const LiveRequestsFeed: React.FC<LiveRequestsFeedProps> = ({
         <button
           type="button"
           onClick={() => onNavigate(RUTE.permintaan)}
-          className="w-full py-1.5 min-h-[44px] sm:min-h-[32px] text-center text-xs text-text-secondary hover:text-text-primary hover:underline font-medium rounded-md transition-colors cursor-pointer flex items-center justify-center gap-1.5 focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+          className="w-full py-1.5 min-h-[44px] sm:pointer-fine:min-h-[32px] text-center text-xs text-text-secondary hover:text-text-primary hover:underline font-medium rounded-md transition-colors cursor-pointer flex items-center justify-center gap-1.5 focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
         >
           <span>{t('dasbor.inspeksiJejak')}</span>
           <ExternalLink className="w-3 h-3 text-text-muted" aria-hidden="true" />

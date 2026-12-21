@@ -34,16 +34,16 @@ describe('B-1668: kontrol utama ponsel', () => {
 
   it('aksi lebar penuh: footer LiveRequestsFeed + banner SHS + akordeon telemetri', () => {
     expect(baca('components/dashboard/LiveRequestsFeed.tsx')).toContain(
-      'min-h-[44px] sm:min-h-[32px] text-center',
+      'min-h-[44px] sm:pointer-fine:min-h-[32px] text-center',
     );
     // Refaktor UI/UX Des 2026: dua tombol tautan selebar baris di bawah
     // daftar periksa diganti SATU tautan di baris cache, dan akordeon
     // telemetri Dasbor diganti tautan Kesehatan Sistem di baris status —
     // lantai sentuh 44px ponsel tetap dikunci pada keduanya.
     const pemeriksaan = baca('components/health/PanelPemeriksaan.tsx');
-    expect(pemeriksaan.match(/min-h-\[44px\] sm:min-h-\[26px\]/g)).toHaveLength(1);
+    expect(pemeriksaan.match(/min-h-\[44px\] sm:pointer-fine:min-h-\[26px\]/g)).toHaveLength(1);
     expect(baca('components/dashboard/DashboardHero.tsx')).toContain(
-      'min-h-[44px] sm:min-h-[28px]',
+      'min-h-[44px] sm:pointer-fine:min-h-[28px]',
     );
   });
 });

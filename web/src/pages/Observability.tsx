@@ -426,7 +426,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
                   aria-pressed={windowTime === w}
                   aria-label={t('umum.rentangWaktuAria', { rentang: labelRentangWaktu(w) })}
                   onClick={() => setWindowTime(w)}
-                  className={kelasSegmen(windowTime === w, 'min-h-[44px] sm:min-h-[30px]')}
+                  className={kelasSegmen(windowTime === w, 'min-h-[44px] sm:pointer-fine:min-h-[30px]')}
                 >
                   {labelRentangWaktu(w)}
                 </button>
@@ -634,7 +634,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
                 aria-pressed={metric === m.key}
                 aria-label={t('observabilitas.metrikAria', { label: t(m.labelKunci) })}
                 onClick={() => setMetric(m.key)}
-                className={kelasSegmen(metric === m.key, 'min-h-[44px] sm:min-h-[30px] min-w-[44px] sm:min-w-0')}
+                className={kelasSegmen(metric === m.key, 'min-h-[44px] sm:pointer-fine:min-h-[30px] min-w-[44px] sm:min-w-0')}
               >
                 {t(m.labelKunci)}
               </button>
@@ -736,7 +736,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
                 type="button"
                 aria-pressed={breakdownBy === b}
                 onClick={() => setBreakdownBy(b)}
-                className={kelasSegmen(breakdownBy === b, 'min-h-[44px] sm:min-h-[30px] min-w-[44px] sm:min-w-0')}
+                className={kelasSegmen(breakdownBy === b, 'min-h-[44px] sm:pointer-fine:min-h-[30px] min-w-[44px] sm:min-w-0')}
               >
                 {t(LABEL_BREAKDOWN[b])}
               </button>
@@ -804,7 +804,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
         <button
           type="button"
           onClick={() => onNavigate(RUTE.kesehatan)}
-          className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-[28px] text-xs text-text-secondary hover:text-text-primary hover:underline cursor-pointer rounded focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+          className="inline-flex items-center gap-1 min-h-[44px] sm:pointer-fine:min-h-[28px] text-xs text-text-secondary hover:text-text-primary hover:underline cursor-pointer rounded focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
         >
           {t('observabilitas.tautanKesehatan')}
           <ArrowUpRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />

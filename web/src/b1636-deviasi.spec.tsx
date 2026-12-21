@@ -77,7 +77,7 @@ describe('B-1636 batch deviasi sensus simetri', () => {
     // tab panel (44px ponsel / 30px desktop) — string 28px lama
     // untuk grup tab ini tidak boleh kembali, tetapi lantai ≥28px
     // (maksud DS-10) tetap terpenuhi oleh 30px desktop / 44px ponsel.
-    expect(baca('components/dashboard/TrafficChart.tsx')).toContain('min-h-[44px] sm:min-h-[30px]');
+    expect(baca('components/dashboard/TrafficChart.tsx')).toContain('min-h-[44px] sm:pointer-fine:min-h-[30px]');
     expect(baca('components/dashboard/TrafficChart.tsx')).not.toContain('min-h-[28px]');
   });
 

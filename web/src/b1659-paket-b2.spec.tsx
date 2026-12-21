@@ -17,7 +17,7 @@ describe('B-1659: lantai sentuh', () => {
     const s = baca('components/dashboard/QuickStartGuide.tsx');
     expect(s).toContain('min-h-[28px] inline-flex items-center whitespace-nowrap shrink-0 text-xs font-mono');
     expect(s).toContain('min-h-[28px] rounded text-label');
-    expect(s).toContain('min-w-[44px] min-h-[44px] sm:min-w-[28px] sm:min-h-[28px] inline-flex items-center justify-center');
+    expect(s).toContain('min-w-[44px] min-h-[44px] sm:pointer-fine:min-w-[28px] sm:pointer-fine:min-h-[28px] inline-flex items-center justify-center');
   });
 
   it('tab metrik grafik berlantai 28px', () => {
@@ -29,7 +29,7 @@ describe('B-1659: lantai sentuh', () => {
     // bersama kelasSegmen(); lantai 44/30px tetap diserahkan TrafficChart
     // sebagai literal per pemanggil.
     expect(baca('components/dashboard/TrafficChart.tsx')).toContain(
-      "kelasSegmen(metricType === m, 'min-h-[44px] sm:min-h-[30px]')",
+      "kelasSegmen(metricType === m, 'min-h-[44px] sm:pointer-fine:min-h-[30px]')",
     );
     expect(baca('components/common/kelasSegmen.ts')).toContain('inline-flex items-center');
   });

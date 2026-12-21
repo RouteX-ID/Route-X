@@ -151,7 +151,7 @@ export const PerformanceMetricsRibbon: React.FC<PerformanceMetricsRibbonProps> =
               type="button"
               onClick={() => onNavigate('/requests?tab=errors')}
               aria-label={t('dasbor.lihatDaftarGalat', { persen: formatPersen(errorRate) })}
-              className={`inline-flex items-center min-h-[44px] sm:min-h-[28px] rounded cursor-pointer hover:underline focus:outline-none focus-visible:ring-1 focus-visible:ring-accent ${isHealthyError ? 'text-emerald-400' : 'text-rose-400'}`}
+              className={`inline-flex items-center min-h-[44px] sm:pointer-fine:min-h-[28px] rounded cursor-pointer hover:underline focus:outline-none focus-visible:ring-1 focus-visible:ring-accent ${isHealthyError ? 'text-emerald-400' : 'text-rose-400'}`}
             >
               {t('dasbor.galatPersen', { persen: formatPersen(errorRate) })}
             </button>

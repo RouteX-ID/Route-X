@@ -112,7 +112,7 @@ describe('PR-8 — sensus situs', () => {
     ['pages/Webhooks.tsx', "aria-label={t('webhook.namaAria', { nama: wh.name })}"],
     ['pages/Budgets.tsx', 'budgetsTerkunci = budgetsBasi || isLoading'],
     ['pages/Users.tsx', 'aksiTerkunci = sumberBasi || isLoading'],
-    ['components/dashboard/QuickStartGuide.tsx', 'min-h-[44px] sm:min-h-[28px] whitespace-nowrap'],
+    ['components/dashboard/QuickStartGuide.tsx', 'min-h-[44px] sm:pointer-fine:min-h-[28px] whitespace-nowrap'],
     ['components/cli/CLIToolCard.tsx', "aria-label={t('cli.ujiSambunganAria', { nama: tool.name })}"],
     ['index.css', 'input[type="checkbox"]:not(.sr-only):hover:not(:disabled)'],
     ['index.css', 'input[type="checkbox"]:not(.sr-only):focus-visible'],

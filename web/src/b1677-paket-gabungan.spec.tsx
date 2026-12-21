@@ -194,11 +194,11 @@ describe('B-1677 putaran 2: sisa kosakata satu keluarga diselaraskan (tinjauan N
     // ikon-saja yang tersisa di sana adalah "Jalankan" per baris pekerja
     // (ikon saja di ponsel) — lantai lebar 44px ponsel dikunci di situ.
     expect(baca('components/health/PanelPekerjaLatar.tsx')).toContain("'shrink-0 min-w-[44px] px-2.5 sm:w-[6.5rem]'");
-    expect(baca('pages/Observability.tsx')).toContain('min-h-[44px] sm:min-h-[30px] min-w-[44px] sm:min-w-0');
+    expect(baca('pages/Observability.tsx')).toContain('min-h-[44px] sm:pointer-fine:min-h-[30px] min-w-[44px] sm:min-w-0');
     // B-1757 (6 Des 2026): tab rincian diselaraskan ke lantai tab
     // permukaan padat desktop 30px, sama dengan tab metrik — string
-    // lama sm:min-h-[28px] untuk grup tab ini tidak boleh kembali.
-    expect(baca('pages/Observability.tsx')).not.toContain('min-h-[44px] sm:min-h-[28px] min-w-[44px] sm:min-w-0');
+    // lama sm:pointer-fine:min-h-[28px] untuk grup tab ini tidak boleh kembali.
+    expect(baca('pages/Observability.tsx')).not.toContain('min-h-[44px] sm:pointer-fine:min-h-[28px] min-w-[44px] sm:min-w-0');
   });
 });
 

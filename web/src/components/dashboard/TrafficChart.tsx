@@ -233,7 +233,7 @@ export const TrafficChart: React.FC<TrafficChartProps> = ({
                 type="button"
                 onClick={() => setMetricType(m)}
                 aria-pressed={metricType === m}
-                className={kelasSegmen(metricType === m, 'min-h-[44px] sm:min-h-[30px]')}
+                className={kelasSegmen(metricType === m, 'min-h-[44px] sm:pointer-fine:min-h-[30px]')}
               >
                 {m === 'requests' ? t('umum.permintaan') : m === 'tokens' ? t('umum.token') : t('umum.latensi')}
               </button>
@@ -252,7 +252,7 @@ export const TrafficChart: React.FC<TrafficChartProps> = ({
                 onClick={() => setTimeWindow(w)}
                 aria-pressed={timeWindow === w}
                 aria-label={t('umum.rentangWaktuAria', { rentang: labelRentangWaktu(w) })}
-                className={kelasSegmen(timeWindow === w, 'min-h-[44px] sm:min-h-[30px]')}
+                className={kelasSegmen(timeWindow === w, 'min-h-[44px] sm:pointer-fine:min-h-[30px]')}
               >
                 {labelRentangWaktu(w)}
               </button>

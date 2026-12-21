@@ -240,7 +240,7 @@ describe('Q-07 — nama & interval pekerja Observabilitas manusiawi', () => {
         ]}
         memuat={false}
         gagal={false}
-        sedangDipicu={null}
+        sedangDipicu={new Set()}
         onJalankan={vi.fn()}
       />,
     );

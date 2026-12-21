@@ -139,7 +139,7 @@ export const RequestFilterBar: React.FC<RequestFilterBarProps> = ({
               aria-controls={ID_REGION_HASIL_PERMINTAAN}
               aria-label={t('permintaan.filterAria', { label: t(tab.label) })}
               onClick={() => onTabChange(tab.id)}
-              className={`${kelasSegmen(isActive, 'min-h-[44px] sm:min-h-[30px]')} flex-1 sm:flex-none`}
+              className={`${kelasSegmen(isActive, 'min-h-[44px] sm:pointer-fine:min-h-[30px]')} flex-1 sm:flex-none`}
             >
               {t(tab.label)}
             </button>
@@ -157,7 +157,7 @@ export const RequestFilterBar: React.FC<RequestFilterBarProps> = ({
           onChange={(e) => onSearchChange(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && onSearchSubmit?.()}
           aria-label={t('permintaan.cariAria')}
-          className="input-ringkas w-full min-h-[44px] sm:min-h-[36px] pl-9 pr-8 py-2 bg-bg-surface-2 border border-border rounded-nav text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent transition-colors"
+          className="input-ringkas w-full min-h-[44px] sm:pointer-fine:min-h-[36px] pl-9 pr-8 py-2 bg-bg-surface-2 border border-border rounded-nav text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent transition-colors"
         />
         {search && (
           <button
@@ -211,7 +211,7 @@ export const RequestFilterBar: React.FC<RequestFilterBarProps> = ({
             <div className="flex-1 min-w-0">
               <Select
                 variant="compact"
-                triggerClassName="min-h-[44px] sm:min-h-[36px]"
+                triggerClassName="min-h-[44px] sm:pointer-fine:min-h-[36px]"
                 value={providerFilter}
                 onChange={onProviderFilterChange}
                 options={[
@@ -242,7 +242,7 @@ export const RequestFilterBar: React.FC<RequestFilterBarProps> = ({
           <div className="sm:w-40">
             <Select
               variant="compact"
-              triggerClassName="min-h-[44px] sm:min-h-[36px]"
+              triggerClassName="min-h-[44px] sm:pointer-fine:min-h-[36px]"
               value={statusFilter}
               onChange={onStatusFilterChange}
               options={STATUS_OPTIONS.map((o) => ({ value: o.value, label: o.label === '200 OK' ? o.label : t(o.label) }))}
@@ -257,7 +257,7 @@ export const RequestFilterBar: React.FC<RequestFilterBarProps> = ({
           <div className="sm:w-40">
             <Select
               variant="compact"
-              triggerClassName="min-h-[44px] sm:min-h-[36px]"
+              triggerClassName="min-h-[44px] sm:pointer-fine:min-h-[36px]"
               value={timeRangeFilter}
               onChange={onTimeRangeFilterChange}
               options={TIME_RANGES.map((o) => ({ value: o.value, label: t(o.label) }))}
@@ -274,7 +274,7 @@ export const RequestFilterBar: React.FC<RequestFilterBarProps> = ({
             type="button"
             onClick={onResetFilters}
             aria-label={t('permintaan.setelUlangAria')}
-            className="min-h-[44px] sm:min-h-[36px] px-2.5 py-1 text-xs text-text-muted hover:text-text-primary hover:bg-bg-surface-2 rounded-inner transition-colors inline-flex items-center gap-1 cursor-pointer self-start sm:self-auto"
+            className="min-h-[44px] sm:pointer-fine:min-h-[36px] px-2.5 py-1 text-xs text-text-muted hover:text-text-primary hover:bg-bg-surface-2 rounded-inner transition-colors inline-flex items-center gap-1 cursor-pointer self-start sm:self-auto"
           >
             <X className="w-3 h-3" aria-hidden="true" />
             <span>{t('permintaan.setelUlangFilter')}</span>

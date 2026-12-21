@@ -140,7 +140,7 @@ export const ProviderHealthMatrix: React.FC<ProviderHealthMatrixProps> = ({
             const protocolLabel = getProtocolBadge(p.kind);
 
             return (
-              <li key={p.id} className="py-2 sm:py-1.5 min-h-[44px] sm:min-h-[34px] flex items-center gap-3 min-w-0">
+              <li key={p.id} className="py-2 sm:py-1.5 min-h-[44px] sm:pointer-fine:min-h-[34px] flex items-center gap-3 min-w-0">
                 <span className="w-5 h-5 flex items-center justify-center text-text-secondary shrink-0" aria-hidden="true">
                   <ProviderBrandIcon
                     providerIdOrKind={p.kind}

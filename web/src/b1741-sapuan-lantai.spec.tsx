@@ -68,7 +68,7 @@ describe('Sapuan lantai sentuh & ikon (sumber)', () => {
 
   it('B-1768: tab segmented TrafficChart 44px ponsel / 30px desktop', () => {
     const s = baca('components/dashboard/TrafficChart.tsx');
-    expect(hitung(s, 'min-h-[44px] sm:min-h-[30px]')).toBe(2);
+    expect(hitung(s, 'min-h-[44px] sm:pointer-fine:min-h-[30px]')).toBe(2);
     expect(s).not.toContain('min-h-[28px]');
   });
 
@@ -81,8 +81,8 @@ describe('Sapuan lantai sentuh & ikon (sumber)', () => {
     // pencarian & segmen dalam SATU baris perkakas, jadi lantai
     // desktopnya 36px agar tepi semua kendali baris itu sejajar.
     const r = baca('components/requests/RequestFilterBar.tsx');
-    expect(r.split('triggerClassName="min-h-[44px] sm:min-h-[36px]"').length - 1).toBe(3);
-    expect(r).not.toContain('triggerClassName="min-h-[44px] sm:min-h-[32px]"');
+    expect(r.split('triggerClassName="min-h-[44px] sm:pointer-fine:min-h-[36px]"').length - 1).toBe(3);
+    expect(r).not.toContain('triggerClassName="min-h-[44px] sm:pointer-fine:min-h-[32px]"');
     const s = baca('components/common/Select.tsx');
     expect(s).toContain('triggerClassName?: string');
     expect(s).toContain("rounded-nav min-h-[32px]");

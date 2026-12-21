@@ -157,7 +157,7 @@ describe('R-02 — lencana status pekerja Observabilitas tidak terpotong pada ta
         ]}
         memuat={false}
         gagal={false}
-        sedangDipicu={null}
+        sedangDipicu={new Set()}
         onJalankan={vi.fn()}
       />,
     );

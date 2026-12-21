@@ -123,7 +123,7 @@ describe('B-1612 — tiga nama pekerja sisa Q-07 terpetakan', () => {
         },
     ];
     render(
-      <PanelPekerjaLatar jobs={jobs} memuat={false} gagal={false} sedangDipicu={null} onJalankan={vi.fn()} />,
+      <PanelPekerjaLatar jobs={jobs} memuat={false} gagal={false} sedangDipicu={new Set()} onJalankan={vi.fn()} />,
     );
     expect(
       await screen.findByRole('button', { name: /^Pemeriksa Kesehatan Penyedia/ }),

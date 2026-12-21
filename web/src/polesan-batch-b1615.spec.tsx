@@ -106,7 +106,7 @@ function renderPemeriksaan() {
 
 function renderPekerja(jobs: BackgroundJob[], memuat = false) {
   return render(
-    <PanelPekerjaLatar jobs={jobs} memuat={memuat} gagal={false} sedangDipicu={null} onJalankan={vi.fn()} />,
+    <PanelPekerjaLatar jobs={jobs} memuat={memuat} gagal={false} sedangDipicu={new Set()} onJalankan={vi.fn()} />,
   );
 }
 

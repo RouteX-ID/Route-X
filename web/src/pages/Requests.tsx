@@ -416,7 +416,7 @@ export const Requests: React.FC<RequestsProps> = ({ initialTab = 'all' }) => {
   // nyala tetap terbaca dari sakelarnya (B-966).
   const kendaliHalaman = (
     <>
-      <label className="inline-flex items-center gap-2 min-h-[44px] sm:min-h-[36px] text-xs text-text-secondary cursor-pointer select-none">
+      <label className="inline-flex items-center gap-2 min-h-[44px] sm:pointer-fine:min-h-[36px] text-xs text-text-secondary cursor-pointer select-none">
         <Toggle
           checked={isLiveFeed}
           onToggle={() => setIsLiveFeed((v) => !v)}
@@ -431,7 +431,7 @@ export const Requests: React.FC<RequestsProps> = ({ initialTab = 'all' }) => {
       <Button
         variant="secondary"
         size="sm"
-        className="sm:min-h-[36px] min-w-[44px] sm:min-w-0"
+        className="sm:pointer-fine:min-h-[36px] min-w-[44px] sm:min-w-0"
         onClick={() => void loadRequests()}
         isLoading={isLoading}
         aria-label={t('umum.segarkan')}
