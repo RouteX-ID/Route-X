@@ -238,7 +238,8 @@ describe('App — tujuan CLI palet menunggu persetujuan penjaga (UI02)', () => {
       expect(await screen.findByRole('dialog', { name: 'Palet Perintah Cepat' })).toBeInTheDocument();
       fireEvent.click(screen.getByText('Konfigurasi: Goose'));
       fireEvent.click(await screen.findByRole('button', { name: 'Buang Perubahan & Pindah' }));
-      await waitFor(() => expect(window.location.hash).toBe('#/cli-integrations'));
+      // Refaktor UI/UX Des 2026: rute kanonis Integrasi CLI kini /access/cli.
+      await waitFor(() => expect(window.location.hash).toBe('#/access/cli'));
       expect(jumlahEfekTujuan).toBe(1);
       await waitFor(() =>
         expect(sessionStorage.getItem('routex_cli_tujuan')).toBeNull(),
@@ -268,8 +269,9 @@ describe('App — tujuan CLI palet menunggu persetujuan penjaga (UI02)', () => {
 // UI04 (audit Astra): alias #/providers merender Penyedia dengan
 // judul yang sama, tetapi penanda aktif menu mencocokkan path
 // mentah sehingga aria-current hilang di Sidebar dan MobileNav.
-// Path kanonis khusus penanda menu diturunkan di App; hash dan
-// kueri pengguna tidak diubah.
+// Refaktor UI/UX Des 2026: alamat lama kini DIALIHKAN (replaceState)
+// ke alamat kanonis dari lib/navigasi — kueri asal dipertahankan —
+// jadi penanda aktif, judul, dan bilah alamat selalu satu.
 describe('App — penanda menu aktif untuk alias rute (UI04)', () => {
   it('UI04: alias Penyedia (dengan kueri) menandai Penyedia aktif di kedua menu', async () => {
     window.location.hash = '#/providers?tab=uji';
@@ -280,7 +282,7 @@ describe('App — penanda menu aktif untuk alias rute (UI04)', () => {
       for (const tombol of tombolPenyedia) {
         expect(tombol).toHaveAttribute('aria-current', 'page');
       }
-      expect(window.location.hash).toBe('#/providers?tab=uji');
+      await waitFor(() => expect(window.location.hash).toBe('#/gateway/providers?tab=uji'));
     } finally {
       window.location.hash = '#/';
       fireEvent(window, new Event('hashchange'));
@@ -291,12 +293,12 @@ describe('App — penanda menu aktif untuk alias rute (UI04)', () => {
     window.location.hash = '#/upstreams/routing';
     try {
       render(<App />);
-      const tombol = await screen.findAllByRole('button', { name: 'Perutean & Failover' });
+      const tombol = await screen.findAllByRole('button', { name: 'Perutean' });
       expect(tombol.length).toBeGreaterThanOrEqual(1);
       for (const t of tombol) {
         expect(t).toHaveAttribute('aria-current', 'page');
       }
-      expect(window.location.hash).toBe('#/upstreams/routing');
+      await waitFor(() => expect(window.location.hash).toBe('#/gateway/routing'));
     } finally {
       window.location.hash = '#/';
       fireEvent(window, new Event('hashchange'));
@@ -339,7 +341,7 @@ describe('App — tujuan CLI dari alias (UI02 zip kedua)', () => {
       tekanCtrlK();
       expect(await screen.findByRole('dialog', { name: 'Palet Perintah Cepat' })).toBeInTheDocument();
       fireEvent.click(screen.getByText('Konfigurasi: Goose'));
-      await waitFor(() => expect(window.location.hash).toBe('#/cli-integrations'));
+      await waitFor(() => expect(window.location.hash).toBe('#/access/cli'));
       await waitFor(() => {
         const input = screen.getByPlaceholderText(/Cari CLI…/) as HTMLInputElement;
         expect(input.value).toBe('goose');
@@ -368,6 +370,32 @@ describe('App — halaman tidak ditemukan (UI11)', () => {
       fireEvent.click(tombolDasbor[tombolDasbor.length - 1]);
       await waitFor(() => expect(window.location.hash).toBe('#/'));
       expect(await screen.findByRole('button', { name: 'Buka Drawer Uji' })).toBeInTheDocument();
+    } finally {
+      window.location.hash = '#/';
+      fireEvent(window, new Event('hashchange'));
+    }
+  });
+});
+
+// Refaktor UI/UX Des 2026: SEMUA alamat lama dialihkan (replaceState,
+// tanpa entri riwayat) ke alamat kanonis peta navigasi; judul halaman
+// mengikuti tujuan. Bookmark lama tetap hidup.
+describe('App — pengalihan alamat lama (Refaktor UI/UX Des 2026)', () => {
+  it.each([
+    ['#/client', '#/access/keys', 'Kunci API'],
+    ['#/observability', '#/analytics', 'Analitik'],
+    ['#/gateway/rate-limits', '#/access/budgets?tab=limits', 'Anggaran & Batas Laju'],
+    ['#/gateway/breakers', '#/system/health', 'Kesehatan Sistem'],
+    ['#/upstreams/models', '#/gateway/models', 'Model & Harga'],
+    ['#/access/users', '#/system/users', 'Pengguna'],
+  ])('%s → %s', async (lama, kanonis, judul) => {
+    const panjangRiwayat = window.history.length;
+    window.location.hash = lama;
+    try {
+      render(<App />);
+      await waitFor(() => expect(window.location.hash).toBe(kanonis));
+      await waitFor(() => expect(document.title).toBe(`${judul} — Route-X`));
+      expect(window.history.length).toBe(panjangRiwayat + 1);
     } finally {
       window.location.hash = '#/';
       fireEvent(window, new Event('hashchange'));

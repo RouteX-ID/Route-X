@@ -43,10 +43,11 @@ describe('B-1505 ProviderCard × latensi 0 terukur (B-1841: 0 kini berarti teruk
         {...handlers}
       />,
     );
-    expect(screen.getAllByText('250ms').length).toBeGreaterThanOrEqual(1);
+    // Audit UI/UX Des 2026: satuan berspasi ("250 ms") seperti seluruh UI.
+    expect(screen.getAllByText('250 ms').length).toBeGreaterThanOrEqual(1);
   });
 
-  it('latensi 0 terukur tampil sebagai "0ms" (B-1841: 0 bukan lagi penanda belum terukur)', () => {
+  it('latensi 0 terukur tampil sebagai "0 ms" (B-1841: 0 bukan lagi penanda belum terukur)', () => {
     render(
       <ProviderCard
         provider={buatProvider({ last_health_status: 'healthy', last_latency_ms: 0 })}
@@ -54,7 +55,7 @@ describe('B-1505 ProviderCard × latensi 0 terukur (B-1841: 0 kini berarti teruk
         {...handlers}
       />,
     );
-    expect(screen.getByText('0ms')).toBeInTheDocument();
+    expect(screen.getByText('0 ms')).toBeInTheDocument();
   });
 
   it('tanpa latensi (null) → tidak ada angka ms', () => {

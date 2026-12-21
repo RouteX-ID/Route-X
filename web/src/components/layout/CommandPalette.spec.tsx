@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { aturBahasaAktif } from '../../lib/bahasa/inti';
+import { aturBahasaAktif, t } from '../../lib/bahasa/inti';
+import { SEMUA_ITEM } from '../../lib/navigasi';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { CommandPalette } from './CommandPalette';
 import { Drawer } from '../common/Drawer';
@@ -61,7 +62,8 @@ describe('CommandPalette — entri CLI sesuai registri hidup (B-489)', () => {
     // navigasi — onSelectCLI TIDAK berjalan sebelum penjaga
     // perubahan di App menyetujui perpindahan; ia diserahkan
     // sebagai callback yang App jalankan sesudah persetujuan.
-    expect(onNavigate).toHaveBeenCalledWith('/cli-integrations', expect.any(Function));
+    // Refaktor UI/UX Des 2026: rute kanonis Integrasi CLI kini /access/cli.
+    expect(onNavigate).toHaveBeenCalledWith('/access/cli', expect.any(Function));
     expect(onSelectCLI).not.toHaveBeenCalled();
     expect(onClose).toHaveBeenCalled();
     const sesudahDisetujui = onNavigate.mock.calls[0][1] as () => void;
@@ -70,7 +72,9 @@ describe('CommandPalette — entri CLI sesuai registri hidup (B-489)', () => {
     expect(onSelectCLI).toHaveBeenCalledWith('codex');
   });
 
-  it('B-1748 (render): entri Client tampil dan memilihnya menavigasi ke /client', () => {
+  // Refaktor UI/UX Des 2026: halaman Client bernama "Kunci API" di
+  // grup Akses, rute kanonis /access/keys.
+  it('B-1748 (render): entri Kunci API tampil dan memilihnya menavigasi ke /access/keys', () => {
     const onNavigate = vi.fn();
     const onClose = vi.fn();
     render(
@@ -86,7 +90,7 @@ describe('CommandPalette — entri CLI sesuai registri hidup (B-489)', () => {
       // memuat frasa "kunci API" karena entri nav-apikeys dilebur.
       screen.getByText('Kunci API, perangkat terhubung, & paket penyiapan'),
     );
-    expect(onNavigate).toHaveBeenCalledWith('/client');
+    expect(onNavigate).toHaveBeenCalledWith('/access/keys');
     expect(onClose).toHaveBeenCalled();
   });
 });
@@ -423,8 +427,10 @@ describe('CommandPalette — sinonim dua bahasa (D14)', () => {
   it.each([
     ['budget', 'Anggaran & Batas Laju'],
     ['provider', 'Penyedia'],
-    ['model', 'Penyedia'],
-    ['api key', 'Client'],
+    // Refaktor UI/UX Des 2026: "model" kini menemukan halaman
+    // Model & Harga sendiri; Client bernama "Kunci API".
+    ['model', 'Model & Harga'],
+    ['api key', 'Kunci API'],
     ['requests', 'Permintaan'],
     ['errors', 'Permintaan'],
     ['settings', 'Pengaturan'],
@@ -439,7 +445,7 @@ describe('CommandPalette — sinonim dua bahasa (D14)', () => {
   it.each([
     ['anggaran', 'Budgets & Rate Limits'],
     ['penyedia', 'Providers'],
-    ['kunci', 'Client'],
+    ['kunci', 'API Keys'],
     ['permintaan', 'Requests'],
     ['galat', 'Requests'],
     ['pengaturan', 'Settings'],
@@ -449,5 +455,32 @@ describe('CommandPalette — sinonim dua bahasa (D14)', () => {
     const onNavigate = cari(kueri);
     expect(screen.getByText(judul)).toBeInTheDocument();
     expect(onNavigate).not.toHaveBeenCalled();
+  });
+});
+
+// Refaktor UI/UX Des 2026: entri navigasi palet diturunkan dari peta
+// navigasi tunggal (lib/navigasi) dan dikelompokkan per grup bilah sisi;
+// entri ganda "Kesehatan Sistem" (dulu membuka Observabilitas) hilang.
+describe('CommandPalette — peta navigasi tunggal (Refaktor UI/UX Des 2026)', () => {
+  it('kelompok hasil = grup bilah sisi, lalu Aksi Cepat dan Perkakas CLI', () => {
+    render(
+      <CommandPalette isOpen={true} onClose={vi.fn()} onNavigate={vi.fn()} onSelectCLI={vi.fn()} />,
+    );
+    const grup = screen.getAllByRole('group').map((g) => g.getAttribute('aria-label'));
+    expect(grup).toEqual(['Pantau', 'Gateway', 'Akses', 'Sistem', 'Aksi Cepat', 'Perkakas CLI']);
+  });
+
+  it('setiap item peta navigasi tampil tepat sekali dan menavigasi ke path kanonisnya', () => {
+    const onNavigate = vi.fn();
+    render(
+      <CommandPalette isOpen={true} onClose={vi.fn()} onNavigate={onNavigate} onSelectCLI={vi.fn()} />,
+    );
+    for (const item of SEMUA_ITEM) {
+      const judul = t(item.label);
+      const opsi = screen.getAllByRole('option').filter((o) => o.textContent?.startsWith(judul));
+      expect(opsi, judul).toHaveLength(1);
+    }
+    fireEvent.click(screen.getByText('Kesehatan Sistem'));
+    expect(onNavigate).toHaveBeenCalledWith('/system/health');
   });
 });

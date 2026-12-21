@@ -1,7 +1,7 @@
 import React from 'react';
-import { LayoutDashboard, Terminal, Server, Laptop, LayoutGrid } from 'lucide-react';
+import { LayoutGrid } from 'lucide-react';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
-import type { KunciBahasa } from '../../lib/bahasa/kamus-id';
+import { ITEM_BAWAH_PONSEL, itemNavigasi, pathAktif } from '../../lib/navigasi';
 
 export interface MobileNavProps {
   currentPath: string;
@@ -14,20 +14,11 @@ export interface MobileNavProps {
   mobileMenuOpen?: boolean;
 }
 
-interface MobileNavItem {
-  name: KunciBahasa;
-  path: string;
-  icon: React.ComponentType<{ className?: string }>;
-}
-
 // Navigasi bawah ala aplikasi mobile Muse: 4 tujuan utama + tombol "Lainnya"
 // yang membuka drawer berisi seluruh grup navigasi sidebar.
-const ITEMS: MobileNavItem[] = [
-  { name: 'navigasi.dasbor', path: '/', icon: LayoutDashboard },
-  { name: 'navigasi.permintaan', path: '/requests', icon: Terminal },
-  { name: 'navigasi.penyedia', path: '/upstreams/providers', icon: Server },
-  { name: 'navigasi.client', path: '/client', icon: Laptop },
-];
+// Refaktor UI/UX Des 2026: tujuan diambil dari peta navigasi tunggal
+// (lib/navigasi) agar label, ikon, dan path sama persis dengan bilah sisi.
+const ITEMS = ITEM_BAWAH_PONSEL.map(itemNavigasi);
 
 export const MobileNav: React.FC<MobileNavProps> = ({ currentPath, onNavigate, onOpenMore, mobileMenuOpen = false }) => {
   const { t } = useBahasa();
@@ -38,23 +29,23 @@ export const MobileNav: React.FC<MobileNavProps> = ({ currentPath, onNavigate, o
     >
       <div className="grid grid-cols-5">
         {ITEMS.map((item) => {
-          const Icon = item.icon;
+          const Icon = item.ikon;
           // FE-40 (issue #49): potong query sebelum membandingkan —
           // sama seperti Sidebar, agar penanda aktif tidak gagal pada
           // rute ber-query.
-          const isActive = currentPath.split('?')[0] === item.path;
+          const isActive = pathAktif(currentPath) === item.path;
           return (
             <button
               key={item.path}
               type="button"
               onClick={() => onNavigate(item.path)}
-              aria-label={t(item.name)}
+              aria-label={t(item.label)}
               aria-current={isActive ? 'page' : undefined}
               className="flex flex-col items-center justify-center gap-1 min-h-[64px] h-16 py-1.5 cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
             >
               <span
                 className={`inline-flex items-center justify-center transition-colors ${
-                  isActive ? 'text-accent-text' : 'text-text-muted'
+                  isActive ? 'text-text-primary' : 'text-text-muted'
                 }`}
               >
                 <Icon className="w-5 h-5" aria-hidden="true" />
@@ -62,7 +53,7 @@ export const MobileNav: React.FC<MobileNavProps> = ({ currentPath, onNavigate, o
               <span
                 className={`text-label leading-none ${isActive ? 'text-white font-medium' : 'text-text-muted'}`}
               >
-                {t(item.name)}
+                {t(item.label)}
               </span>
             </button>
           );

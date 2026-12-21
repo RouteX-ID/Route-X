@@ -138,12 +138,12 @@ describe('Ronde 2 PR #61: redirect rute lama mengganti entri riwayat', () => {
     const gantiSpy = vi.spyOn(window.history, 'replaceState');
     render(<App />);
     await waitFor(() =>
-      expect(screen.getByRole('heading', { name: 'Client', level: 1 })).toBeInTheDocument(),
+      expect(screen.getByRole('heading', { name: 'Kunci API', level: 1 })).toBeInTheDocument(),
     );
-    expect(window.location.hash).toBe('#/client');
+    expect(window.location.hash).toBe('#/access/keys');
     // EfekRedirect memakai navigate ganti-entri (replaceState),
     // bukan penulisan hash yang menambah entri.
-    expect(gantiSpy).toHaveBeenCalledWith(null, '', '#/client');
+    expect(gantiSpy).toHaveBeenCalledWith(null, '', '#/access/keys');
     gantiSpy.mockRestore();
   });
 
@@ -151,9 +151,9 @@ describe('Ronde 2 PR #61: redirect rute lama mengganti entri riwayat', () => {
     window.history.replaceState(null, '', '#/api-keys');
     render(<App />);
     await waitFor(() =>
-      expect(screen.getByRole('heading', { name: 'Client', level: 1 })).toBeInTheDocument(),
+      expect(screen.getByRole('heading', { name: 'Kunci API', level: 1 })).toBeInTheDocument(),
     );
-    expect(window.location.hash).toBe('#/client');
+    expect(window.location.hash).toBe('#/access/keys');
   });
 });
 

@@ -59,8 +59,8 @@ export const grupProviders = {
       `/api/admin/upstreams/providers/${encodeURIComponent(id)}/sync-models`,
       { method: 'POST' }
     ),
-  models: (id: string) =>
-    request<{ items: ProviderModel[] }>(`/api/admin/upstreams/providers/${encodeURIComponent(id)}/models`),
+  models: (id: string, signal?: AbortSignal) =>
+    request<{ items: ProviderModel[] }>(`/api/admin/upstreams/providers/${encodeURIComponent(id)}/models`, { signal }),
   addModel: (id: string, name: string) =>
     request<ProviderModel>(`/api/admin/upstreams/providers/${encodeURIComponent(id)}/models`, {
       method: 'POST',
@@ -177,8 +177,8 @@ export const grupModels = {
       method: 'POST',
       body: JSON.stringify(data),
     }),
-  pricingHistory: (mappingId: string) =>
-    request<{ items: Price[] }>(`/api/admin/upstreams/models/mappings/${encodeURIComponent(mappingId)}/pricing/history`),
+  pricingHistory: (mappingId: string, signal?: AbortSignal) =>
+    request<{ items: Price[] }>(`/api/admin/upstreams/models/mappings/${encodeURIComponent(mappingId)}/pricing/history`, { signal }),
   pricingReference: (mappingId: string) =>
     request<ReferencePrice>(`/api/admin/upstreams/models/mappings/${encodeURIComponent(mappingId)}/pricing/reference`),
   // Katalog acuan global (B-090): seluruh harga acuan bawaan yang dikenal

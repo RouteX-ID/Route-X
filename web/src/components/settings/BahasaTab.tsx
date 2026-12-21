@@ -14,7 +14,7 @@ export const BahasaTab: React.FC = () => {
   return (
     <div className="rounded-xl bg-bg-surface-1/40 border border-border/60 p-3 sm:p-5">
       <div className="flex items-center gap-2">
-        <Languages className="w-4 h-4 shrink-0 text-accent-text" aria-hidden="true" />
+        <Languages className="w-4 h-4 shrink-0 text-text-muted" aria-hidden="true" />
         <h2 className="text-sm font-semibold text-text-primary">
           {t('pengaturan.bahasaJudul')}
         </h2>

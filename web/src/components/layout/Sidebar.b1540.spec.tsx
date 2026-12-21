@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, act } from '@testing-library/react';
 import { Sidebar } from './Sidebar';
+import { Header } from './Header';
 
 // B-1540: indikator status gateway di footer Sidebar diturunkan dari
 // useGatewayStatus (overview nyata). Untuk non-admin overview selalu
@@ -8,6 +9,13 @@ import { Sidebar } from './Sidebar';
 // menampilkan keadaan izin ("Akses Ditolak"), BUKAN "Gateway Tidak
 // Tersedia". Kegagalan jaringan/5xx tetap "Gateway Tidak Tersedia"
 // dan jawaban 200 tetap "Gateway Aktif".
+//
+// Refaktor UI/UX Des 2026: indikator status dibuang dari footer Sidebar
+// — Header adalah SATU-SATUNYA tempat status gateway di kerangka (dulu
+// keduanya menampilkan fakta yang sama berdampingan). Keempat kasus
+// B-1540 di bawah kini dikunci pada kerangka Sidebar + Header yang
+// dirender bersama: status tampil tepat sekali (di Header), dengan
+// pembedaan 403/offline/5xx/200 yang sama.
 
 const mockLogout = vi.fn();
 const mockUseAuth = vi.fn();
@@ -42,8 +50,20 @@ import { ApiError } from '../../api/client';
 
 function renderSidebar() {
   return render(
-    <Sidebar currentPath="/" onNavigate={vi.fn()} isMobileOpen={false} setIsMobileOpen={vi.fn()} />
+    <>
+      <Sidebar currentPath="/" onNavigate={vi.fn()} isMobileOpen={false} setIsMobileOpen={vi.fn()} />
+      <Header title="Dasbor" onOpenMobileMenu={vi.fn()} />
+    </>,
   );
+}
+
+// Teks status tampil tepat sekali dan berada di dalam Header (bukan di
+// bilah sisi).
+function statusDiHeaderSaja(teks: string) {
+  const semua = screen.getAllByText(teks);
+  expect(semua).toHaveLength(1);
+  expect(semua[0].closest('header')).not.toBeNull();
+  expect(screen.getByLabelText('Bilah Sisi Navigasi').textContent).not.toContain(teks);
 }
 
 describe('B-1540 Sidebar — status gateway membedakan 403 izin dari offline', () => {
@@ -63,7 +83,8 @@ describe('B-1540 Sidebar — status gateway membedakan 403 izin dari offline', (
     );
     renderSidebar();
     expect(await screen.findByText('Akses Ditolak')).toBeInTheDocument();
-    expect(screen.getByText('Terbatas')).toBeInTheDocument();
+    statusDiHeaderSaja('Akses Ditolak');
+    statusDiHeaderSaja('Terbatas');
     expect(screen.queryByText('Gateway Tidak Tersedia')).not.toBeInTheDocument();
     expect(screen.queryByText('Gateway Aktif')).not.toBeInTheDocument();
   });
@@ -72,6 +93,7 @@ describe('B-1540 Sidebar — status gateway membedakan 403 izin dari offline', (
     overviewMock.mockRejectedValue(new Error('api tidak terjangkau'));
     renderSidebar();
     expect(await screen.findByText('Gateway Tidak Tersedia')).toBeInTheDocument();
+    statusDiHeaderSaja('Gateway Tidak Tersedia');
     expect(screen.queryByText('Akses Ditolak')).not.toBeInTheDocument();
   });
 
@@ -79,6 +101,7 @@ describe('B-1540 Sidebar — status gateway membedakan 403 izin dari offline', (
     overviewMock.mockRejectedValue(new ApiError(503, 'service_unavailable', 'Layanan tidak tersedia.'));
     renderSidebar();
     expect(await screen.findByText('Gateway Tidak Tersedia')).toBeInTheDocument();
+    statusDiHeaderSaja('Gateway Tidak Tersedia');
     expect(screen.queryByText('Akses Ditolak')).not.toBeInTheDocument();
   });
 
@@ -87,6 +110,7 @@ describe('B-1540 Sidebar — status gateway membedakan 403 izin dari offline', (
     renderSidebar();
     await act(async () => {});
     expect(await screen.findByText('Gateway Aktif')).toBeInTheDocument();
+    statusDiHeaderSaja('Gateway Aktif');
     expect(screen.queryByText('Akses Ditolak')).not.toBeInTheDocument();
   });
 });

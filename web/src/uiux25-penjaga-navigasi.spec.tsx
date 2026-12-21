@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { App } from './App';
-import { SystemHealthSection } from './components/observability/SystemHealthSection';
+import { SystemHealth } from './pages/SystemHealth';
 import { ToastProvider } from './context/ToastContext';
 import { daftarkanPemeriksaKotor } from './lib/penjagaNavigasi';
 
@@ -140,6 +140,9 @@ vi.mock('./api/client', async () => {
         diagnostics: (...a: unknown[]) => diagMock(...a),
         jobs: (...a: unknown[]) => jobsMock(...a),
         triggerJob: vi.fn(async () => ({})),
+        // Refaktor UI/UX Des 2026: tautan cache kini di halaman
+        // Kesehatan Sistem — stub sumber halaman itu.
+        overview: vi.fn(async () => null),
         domain: {
           get: vi.fn(async () => MOCK_DOMAIN_CONFIG),
           update: vi.fn(async () => ({})),
@@ -151,6 +154,10 @@ vi.mock('./api/client', async () => {
           restore: vi.fn(async () => ({ status: 'ok' })),
         },
       },
+      breakers: { list: vi.fn(async () => ({ items: [] })), reset: vi.fn() },
+      providers: { listAll: vi.fn(async () => ({ items: [] })) },
+      routing: { listAll: vi.fn(async () => ({ items: [] })) },
+      models: { listAll: vi.fn(async () => ({ items: [] })) },
     },
   };
 });
@@ -253,38 +260,41 @@ describe('B-1208 — penjaga navigasi global: edit parameter runtime (catatan se
   });
 });
 
+// Refaktor UI/UX Des 2026: isi SystemHealthSection pindah ke halaman
+// Kesehatan Sistem (/system/health). Tautan cache kini menempel di
+// baris cache panel Pemeriksaan dan membuka tab Cache langsung
+// (/system/settings?tab=cache); tautan pemutus sirkuit dibuang karena
+// panelnya kini di halaman yang sama. Penjaga navigasinya tetap sama.
 describe('B-1208/L-06 — tombol SystemHealthSection melewati penjaga (d)', () => {
-  it('(d1) komponen: kedua tombol memanggil onNavigate (App.navigate) dan TIDAK menulis hash langsung', async () => {
+  it('(d1) komponen: tautan cache memanggil onNavigate (App.navigate) dan TIDAK menulis hash langsung', async () => {
     const onNavigate = vi.fn();
     render(
       <ToastProvider>
-        <SystemHealthSection onNavigate={onNavigate} />
+        <SystemHealth onNavigate={onNavigate} />
       </ToastProvider>,
     );
-    await screen.findByText(/Kontrol cache respons ada di Pengaturan/);
+    const tombol = await screen.findByRole('button', { name: /Atur cache/ });
 
-    fireEvent.click(screen.getByRole('button', { name: /Kontrol cache respons ada di Pengaturan/ }));
-    expect(onNavigate).toHaveBeenCalledWith('/system/settings');
+    fireEvent.click(tombol);
+    expect(onNavigate).toHaveBeenCalledWith('/system/settings?tab=cache');
     expect(window.location.hash).toBe('#/');
 
-    fireEvent.click(
-      screen.getByRole('button', { name: /Status & konfigurasi pemutus sirkuit lengkap ada di Perutean & Failover/ }),
-    );
-    expect(onNavigate).toHaveBeenCalledWith('/gateway/routing');
-    expect(window.location.hash).toBe('#/');
+    // Tautan silang ke Perutean tidak ada lagi (pemutus di halaman ini).
+    expect(
+      screen.queryByRole('button', { name: /pemutus sirkuit lengkap ada di Perutean & Failover/ }),
+    ).toBeNull();
+    expect(onNavigate).toHaveBeenCalledTimes(1);
   });
 
   it('(d2) App, keadaan bersih: tombol SystemHealthSection menavigasi ke Pengaturan tanpa confirm', async () => {
-    window.location.hash = '#/observability';
+    window.location.hash = '#/system/health';
     render(<QueryClientProvider client={new QueryClient()}><App /></QueryClientProvider>);
-    const tombol = await screen.findByRole('button', {
-      name: /Kontrol cache respons ada di Pengaturan/,
-    });
+    const tombol = await screen.findByRole('button', { name: /Atur cache/ });
 
     fireEvent.click(tombol);
 
     expect(await screen.findByText(DESKRIPSI_PENGATURAN)).toBeInTheDocument();
-    expect(window.location.hash).toBe('#/system/settings');
+    expect(window.location.hash).toBe('#/system/settings?tab=cache');
     expect(screen.queryByRole('dialog', { name: 'Buang Perubahan Belum Tersimpan?' })).toBeNull();
   });
 
@@ -298,27 +308,25 @@ describe('B-1208/L-06 — tombol SystemHealthSection melewati penjaga (d)', () =
     // pemeriksa Settings sendiri dibuktikan (a)/(b).
     const lepas = daftarkanPemeriksaKotor(() => true);
     try {
-      window.location.hash = '#/observability';
+      window.location.hash = '#/system/health';
       render(<QueryClientProvider client={new QueryClient()}><App /></QueryClientProvider>);
-      const tombol = await screen.findByRole('button', {
-        name: /Kontrol cache respons ada di Pengaturan/,
-      });
+      const tombol = await screen.findByRole('button', { name: /Atur cache/ });
 
       fireEvent.click(tombol);
       await dialogBuang();
-      expect(window.location.hash).toBe('#/observability');
+      expect(window.location.hash).toBe('#/system/health');
 
       fireEvent.click(screen.getByRole('button', { name: 'Tetap di Sini' }));
       await waitFor(() =>
         expect(screen.queryByRole('dialog', { name: 'Buang Perubahan Belum Tersimpan?' })).toBeNull(),
       );
-      expect(window.location.hash).toBe('#/observability');
+      expect(window.location.hash).toBe('#/system/health');
 
       fireEvent.click(tombol);
       await dialogBuang();
       fireEvent.click(screen.getByRole('button', { name: 'Buang Perubahan & Pindah' }));
       expect(await screen.findByText(DESKRIPSI_PENGATURAN)).toBeInTheDocument();
-      expect(window.location.hash).toBe('#/system/settings');
+      expect(window.location.hash).toBe('#/system/settings?tab=cache');
     } finally {
       lepas();
     }

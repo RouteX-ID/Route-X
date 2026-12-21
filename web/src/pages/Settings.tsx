@@ -37,7 +37,32 @@ import {
 import { useBahasa } from '../lib/bahasa/BahasaProvider';
 import type { KunciBahasa } from '../lib/bahasa/kamus-id';
 
-export const Settings: React.FC = () => {
+// Refaktor UI/UX Des 2026: tab awal dapat dibawa alamat
+// (#/system/settings?tab=cache, diurai App lewat tabPengaturanDariKueri)
+// — tautan antarhalaman (mis. pemeriksaan cache di Kesehatan Sistem)
+// kini mendarat di tab yang benar dan alamatnya dapat dibagikan,
+// sejajar ?tab=limits dan ?tab=errors.
+export interface SettingsProps {
+  initialTab?: SettingsTab;
+}
+
+// Refaktor UI/UX Des 2026: subnav Pengaturan dari satu daftar — lima
+// tombol salinan (kelas identik) digantikan peta. Ikon dan tab aktif
+// netral: Calm Console memakai warna hanya untuk status dan aksi,
+// sejajar bilah sisi (ikon aktif text-text-primary, bukan aksen).
+const TAB_PENGATURAN: ReadonlyArray<{
+  id: SettingsTab;
+  Ikon: React.ComponentType<{ className?: string }>;
+  label: KunciBahasa;
+}> = [
+  { id: 'domain', Ikon: Globe, label: 'pengaturan.tabDomain' },
+  { id: 'cache', Ikon: Zap, label: 'pengaturan.tabCache' },
+  { id: 'backup', Ikon: Database, label: 'pengaturan.tabBackup' },
+  { id: 'advanced', Ikon: Sliders, label: 'pengaturan.tabLanjutan' },
+  { id: 'bahasa', Ikon: Languages, label: 'pengaturan.tabBahasa' },
+];
+
+export const Settings: React.FC<SettingsProps> = ({ initialTab }) => {
   const { toast, confirmModal } = useToast();
   const { t } = useBahasa();
 
@@ -52,7 +77,7 @@ export const Settings: React.FC = () => {
   // bawah (UI05 zip kedua), inisialisasi ini hanya untuk
   // kedatangan yang penjaganya sudah disetujui App.
   const [activeTab, setActiveTab] = useState<SettingsTab>(
-    () => ambilTabPengaturanTertunda() ?? 'domain',
+    () => ambilTabPengaturanTertunda() ?? initialTab ?? 'domain',
   );
   // UI06 (audit Astra): pola fokus komposit tablist — indeks fokus
   // terpisah dari activeTab. Satu tab ber-tabIndex 0 (titik masuk
@@ -62,7 +87,7 @@ export const Settings: React.FC = () => {
   // sehingga draf kotor tetap meminta konfirmasi sebelum pindah.
   const [tabFokus, setTabFokus] = useState<SettingsTab>(() => activeTab);
   const tabRefs = useRef<Partial<Record<SettingsTab, HTMLButtonElement | null>>>({});
-  const URUTAN_TAB: SettingsTab[] = ['domain', 'cache', 'backup', 'advanced', 'bahasa'];
+  const URUTAN_TAB: SettingsTab[] = TAB_PENGATURAN.map((tab) => tab.id);
   const tanganiTombolTab = (tab: SettingsTab) => (e: React.KeyboardEvent) => {
     const i = URUTAN_TAB.indexOf(tab);
     let tujuan: SettingsTab | null = null;
@@ -787,76 +812,23 @@ export const Settings: React.FC = () => {
           di bawahnya — aria-orientation statis "vertical" mengikuti
           bentuk utama desktop; roving tabindex UI06 di propsTab. */}
       <div role="tablist" aria-orientation="vertical" aria-label={t('pengaturan.subnavigasi')} className="grid grid-cols-2 lg:flex lg:flex-col border-b lg:border-b-0 border-border/80 gap-2 pb-3 lg:pb-0 mb-6 lg:mb-0 lg:w-52 lg:shrink-0">
-        <button
-          type="button"
-          role="tab" id="settings-tab-domain" aria-controls="settings-tabpanel-domain" aria-selected={activeTab === 'domain'}
-          onClick={() => pindahTabBerpenjaga('domain')}
-          {...propsTab('domain')}
-          className={`min-h-[44px] lg:min-h-0 px-4 py-2.5 lg:px-3 lg:py-2 text-xs font-semibold rounded-lg lg:w-full transition-colors flex items-center gap-2 cursor-pointer text-left ${
-            activeTab === 'domain'
-              ? 'text-text-primary bg-bg-surface-2 ring-1 ring-inset ring-accent/40'
-              : 'text-text-muted hover:text-text-primary hover:bg-bg-surface-2/40'
-          }`}
-        >
-          <Globe className="w-4 h-4 shrink-0 text-accent-text" />
-          <span>{t('pengaturan.tabDomain')}</span>
-        </button>
-        <button
-          type="button"
-          role="tab" id="settings-tab-cache" aria-controls="settings-tabpanel-cache" aria-selected={activeTab === 'cache'}
-          onClick={() => pindahTabBerpenjaga('cache')}
-          {...propsTab('cache')}
-          className={`min-h-[44px] lg:min-h-0 px-4 py-2.5 lg:px-3 lg:py-2 text-xs font-semibold rounded-lg lg:w-full transition-colors flex items-center gap-2 cursor-pointer text-left ${
-            activeTab === 'cache'
-              ? 'text-text-primary bg-bg-surface-2 ring-1 ring-inset ring-accent/40'
-              : 'text-text-muted hover:text-text-primary hover:bg-bg-surface-2/40'
-          }`}
-        >
-          <Zap className="w-4 h-4 shrink-0 text-accent-text" />
-          <span>{t('pengaturan.tabCache')}</span>
-        </button>
-        <button
-          type="button"
-          role="tab" id="settings-tab-backup" aria-controls="settings-tabpanel-backup" aria-selected={activeTab === 'backup'}
-          onClick={() => pindahTabBerpenjaga('backup')}
-          {...propsTab('backup')}
-          className={`min-h-[44px] lg:min-h-0 px-4 py-2.5 lg:px-3 lg:py-2 text-xs font-semibold rounded-lg lg:w-full transition-colors flex items-center gap-2 cursor-pointer text-left ${
-            activeTab === 'backup'
-              ? 'text-text-primary bg-bg-surface-2 ring-1 ring-inset ring-accent/40'
-              : 'text-text-muted hover:text-text-primary hover:bg-bg-surface-2/40'
-          }`}
-        >
-          <Database className="w-4 h-4 shrink-0 text-accent-text" />
-          <span>{t('pengaturan.tabBackup')}</span>
-        </button>
-        <button
-          type="button"
-          role="tab" id="settings-tab-advanced" aria-controls="settings-tabpanel-advanced" aria-selected={activeTab === 'advanced'}
-          onClick={() => pindahTabBerpenjaga('advanced')}
-          {...propsTab('advanced')}
-          className={`min-h-[44px] lg:min-h-0 px-4 py-2.5 lg:px-3 lg:py-2 text-xs font-semibold rounded-lg lg:w-full transition-colors flex items-center gap-2 cursor-pointer text-left ${
-            activeTab === 'advanced'
-              ? 'text-text-primary bg-bg-surface-2 ring-1 ring-inset ring-accent/40'
-              : 'text-text-muted hover:text-text-primary hover:bg-bg-surface-2/40'
-          }`}
-        >
-          <Sliders className="w-4 h-4 shrink-0 text-accent-text" />
-          <span>{t('pengaturan.tabLanjutan')}</span>
-        </button>
-        <button
-          type="button"
-          role="tab" id="settings-tab-bahasa" aria-controls="settings-tabpanel-bahasa" aria-selected={activeTab === 'bahasa'}
-          onClick={() => pindahTabBerpenjaga('bahasa')}
-          {...propsTab('bahasa')}
-          className={`col-span-2 min-h-[44px] lg:min-h-0 px-4 py-2.5 lg:px-3 lg:py-2 text-xs font-semibold rounded-lg lg:w-full transition-colors flex items-center gap-2 cursor-pointer text-left ${
-            activeTab === 'bahasa'
-              ? 'text-text-primary bg-bg-surface-2 ring-1 ring-inset ring-accent/40'
-              : 'text-text-muted hover:text-text-primary hover:bg-bg-surface-2/40'
-          }`}
-        >
-          <Languages className="w-4 h-4 shrink-0 text-accent-text" />
-          <span>{t('pengaturan.tabBahasa')}</span>
-        </button>
+        {TAB_PENGATURAN.map(({ id, Ikon, label }) => (
+          <button
+            key={id}
+            type="button"
+            role="tab" id={`settings-tab-${id}`} aria-controls={`settings-tabpanel-${id}`} aria-selected={activeTab === id}
+            onClick={() => pindahTabBerpenjaga(id)}
+            {...propsTab(id)}
+            className={`${id === 'bahasa' ? 'col-span-2 ' : ''}min-h-[44px] lg:min-h-0 px-4 py-2.5 lg:px-3 lg:py-2 text-xs font-semibold rounded-lg lg:w-full transition-colors flex items-center gap-2 cursor-pointer text-left ${
+              activeTab === id
+                ? 'text-text-primary bg-bg-surface-2'
+                : 'text-text-muted hover:text-text-primary hover:bg-bg-surface-2/40'
+            }`}
+          >
+            <Ikon className={`w-4 h-4 shrink-0 ${activeTab === id ? 'text-text-primary' : 'text-text-muted'}`} />
+            <span>{t(label)}</span>
+          </button>
+        ))}
       </div>
 
       <div className="flex-1 min-w-0">

@@ -4,19 +4,22 @@ import { test, expect } from '@playwright/test';
 // overflow horizontal, halaman kunci tetap bisa dibuka di layar kecil.
 // Sesi pengguna kedua dari auth.setup.ts, sama seperti menyeluruh.spec.ts.
 
+// Refaktor UI/UX Des 2026: rute kanonis peta navigasi baru
+// (lib/navigasi.ts) + dua alamat lama yang kini dialihkan.
 const HALAMAN_MOBILE: Array<{ hash: string; judul: string }> = [
   { hash: '#/', judul: 'Dasbor' },
   { hash: '#/requests', judul: 'Permintaan' },
-  { hash: '#/observability', judul: 'Observabilitas' },
-  { hash: '#/upstreams/providers', judul: 'Penyedia' },
-  { hash: '#/upstreams/models', judul: 'Penyedia' },
-  { hash: '#/access/users', judul: 'Pengguna' },
-  { hash: '#/gateway/budgets', judul: 'Anggaran & Batas Laju' },
-  { hash: '#/access/api-keys', judul: 'Client' },
-  { hash: '#/cli-integrations', judul: 'Integrasi CLI' },
-  { hash: '#/client', judul: 'Client' },
+  { hash: '#/analytics', judul: 'Analitik' },
+  { hash: '#/gateway/providers', judul: 'Penyedia' },
+  { hash: '#/gateway/models', judul: 'Model & Harga' },
+  { hash: '#/system/users', judul: 'Pengguna' },
+  { hash: '#/access/budgets', judul: 'Anggaran & Batas Laju' },
+  { hash: '#/access/keys', judul: 'Kunci API' },
+  { hash: '#/access/cli', judul: 'Integrasi CLI' },
+  { hash: '#/client', judul: 'Kunci API' },
   { hash: '#/system/settings', judul: 'Pengaturan' },
-  { hash: '#/system/diagnostics', judul: 'Observabilitas' },
+  { hash: '#/system/health', judul: 'Kesehatan Sistem' },
+  { hash: '#/system/diagnostics', judul: 'Kesehatan Sistem' },
 ];
 
 test.describe('mobile: drawer + tanpa overflow', () => {
@@ -70,9 +73,11 @@ test.describe('mobile: drawer + tanpa overflow', () => {
     const nav = page.getByRole('navigation', { name: 'Navigasi Bawah Mobile' });
     test.skip(!(await nav.count()), 'viewport desktop: tidak ada bottom nav');
     await expect(nav).toBeVisible({ timeout: 10000 });
-    // Lima tujuan: Dasbor, Permintaan, Penyedia, Client, Lainnya
-    // (label hidup MobileNav.tsx — 'Dasbor', bukan 'Dashboard', B-1528).
-    for (const label of ['Dasbor', 'Permintaan', 'Penyedia', 'Client']) {
+    // Lima tujuan: Dasbor, Permintaan, Penyedia, Kunci API, Lainnya
+    // (label hidup MobileNav.tsx — 'Dasbor', bukan 'Dashboard', B-1528;
+    // Refaktor UI/UX Des 2026: label dari peta navigasi, "Client" →
+    // "Kunci API").
+    for (const label of ['Dasbor', 'Permintaan', 'Penyedia', 'Kunci API']) {
       await expect(nav.getByRole('button', { name: label, exact: true })).toBeVisible();
     }
     // Navigasi lewat bottom nav benar-benar berpindah halaman.

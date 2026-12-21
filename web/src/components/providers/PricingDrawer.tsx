@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { QueryClientContext } from '@tanstack/react-query';
 import { DollarSign } from 'lucide-react';
 import type { Price, Provider, ProviderModel, ReferencePrice } from '../../types';
 import { api } from '../../api/client';
@@ -71,6 +72,11 @@ export interface PricingDrawerProps {
   mapping: ProviderModel | null;
   provider: Provider | null;
   onClose: () => void;
+  // Refaktor UI/UX Des 2026: drawer ini kini punya DUA pintu masuk —
+  // tab Model di laci Penyedia (konteks satu penyedia) dan katalog
+  // Model & Harga (semua penyedia). Katalog memakai callback ini untuk
+  // menyegarkan sel harga baris yang baru dipasang harganya.
+  onHargaBerubah?: (idPemetaan: string) => void;
 }
 
 // PricingDrawer menampilkan, untuk SATU pemetaan provider–model:
@@ -80,10 +86,13 @@ export interface PricingDrawerProps {
 //   4. riwayat harga.
 // Ketiganya sengaja TIDAK dicampur: harga acuan hanyalah tawaran awal dari
 // katalog dan tidak pernah menagih; yang menagih adalah harga efektif.
-// Endpoint reference bersifat per-pemetaan — backend tidak menyediakan
-// daftar katalog acuan global, jadi tidak ada tabel katalog di sini.
-export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider, onClose }) => {
+// Endpoint reference di sini bersifat per-pemetaan; katalog acuan global
+// (B-090) kini tampil di halaman Model & Harga (DrawerKatalogAcuan),
+// bukan di drawer satu pemetaan ini.
+export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider, onClose, onHargaBerubah }) => {
   const { t } = useBahasa();
+  // Opsional: uji unit tanpa QueryClientProvider tetap sah.
+  const queryClient = useContext(QueryClientContext);
   const { toast } = useToast();
   const [riwayat, setRiwayat] = useState<Price[]>([]);
   const [acuan, setAcuan] = useState<ReferencePrice | null>(null);
@@ -110,6 +119,8 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
   // dibuka, dan tombol "pakai acuan" lalu mengisi formulir harga
   // MILIK pemetaan lain ke pemetaan ini.
   const muatReqRef = useRef(0);
+  const mappingIdRef = useRef<string | undefined>(undefined);
+  mappingIdRef.current = mappingId;
 
   const muat = useCallback(async () => {
     if (!mappingId) return;
@@ -121,7 +132,7 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
         api.models.pricingHistory(mappingId),
         api.models.pricingReference(mappingId),
       ]);
-      if (muatReqRef.current !== reqId) return;
+      if (muatReqRef.current !== reqId || mappingIdRef.current !== mappingId) return;
       setRiwayat(hist.items ?? []);
       setAcuan(ref);
     } catch (err) {
@@ -198,13 +209,23 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
         ...(cached.trim() ? { cached_input_per_1m_usd: normalisasiDesimal(cached) } : {}),
       });
       toast.success(t('penyedia.hargaDiperbaruiPesan', { nama: mapping.upstream_model_name }), t('penyedia.hargaDiperbarui'));
-      setInput('');
-      setOutput('');
-      setCached('');
-      await muat();
+      const masihSama = mappingIdRef.current === mapping.id;
+      if (masihSama) {
+        setInput('');
+        setOutput('');
+        setCached('');
+      }
+      onHargaBerubah?.(mapping.id);
+      // Kedua pintu masuk drawer menyegarkan katalog Model & Harga.
+      void queryClient
+        ?.cancelQueries({ queryKey: ['hargaPemetaan', mapping.id] })
+        .then(() => queryClient.invalidateQueries({ queryKey: ['hargaPemetaan', mapping.id] }));
+      if (masihSama) await muat();
     } catch (err) {
-      const pesanGalat = getErrorMessage(err, '');
-      setGalatForm(pesanGalat ? { teks: pesanGalat } : { kunci: 'penyedia.gagalPasangHarga' });
+      if (mappingIdRef.current === mapping.id) {
+        const pesanGalat = getErrorMessage(err, '');
+        setGalatForm(pesanGalat ? { teks: pesanGalat } : { kunci: 'penyedia.gagalPasangHarga' });
+      }
     } finally {
       setMenyimpan(false);
     }
