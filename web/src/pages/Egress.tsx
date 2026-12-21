@@ -41,16 +41,23 @@ export const Egress: React.FC = () => {
   const deletingPoolIdRef = useRef<string | null>(null);
   const [probeFeedback, setProbeFeedback] = useState<EgressProbeFeedbackData | null>(null);
 
+  // Audit tahap 3: penjaga balapan muat — hanya panggilan
+  // terakhir yang menulis state / mematikan loading, jadi
+  // aksiTerkunci tidak terbuka di tengah refresh yang lebih baru.
+  const loadSeqRef = useRef(0);
   const loadPools = async () => {
+    const seq = ++loadSeqRef.current;
     setIsLoading(true);
     try {
       const res = await api.egress.list();
+      if (loadSeqRef.current !== seq) return;
       setPools(res.items || []);
       setLoadError(null);
     } catch (err: unknown) {
+      if (loadSeqRef.current !== seq) return;
       setLoadError({ galat: err });
     } finally {
-      setIsLoading(false);
+      if (loadSeqRef.current === seq) setIsLoading(false);
     }
   };
 
@@ -109,7 +116,8 @@ export const Egress: React.FC = () => {
       toast.success(t('egress.poolDihapusPesan', { nama: name }), t('egress.egressDihapusJudul'));
       // FE-12: hasil ping milik pool yang baru dihapus tidak boleh
       // tertinggal tampil.
-      if (probeFeedback?.poolId === id) setProbeFeedback(null);
+      // Audit tahap 3: baca state terbaru, bukan closure basi.
+      setProbeFeedback((prev) => (prev?.poolId === id ? null : prev));
       segarkanKueriEgress(true);
       void loadPools();
     } catch (err: unknown) {
@@ -121,15 +129,22 @@ export const Egress: React.FC = () => {
     }
   };
 
+  // Audit tahap 3: seq per lari probe — hasil/toast lari lama
+  // tidak menimpa atau menghapus feedback lari yang lebih baru,
+  // dan finally-nya tidak membuka indikator pool lain.
+  const probeSeqRef = useRef(0);
   const handleTestProbe = async (id: string) => {
     // B-1027 (preseden B-985): pertahanan lapis kedua di belakang
     // tombol Uji Ping yang nonaktif — tidak ada uji kedua atas
     // pool yang sama selama uji pertamanya berjalan.
     if (testingId === id) return;
+    const seq = ++probeSeqRef.current;
+    const namaPool = pools.find((pool) => pool.id === id)?.name;
     setTestingId(id);
     setProbeFeedback(null);
     try {
       const res = await api.egress.test(id);
+      if (probeSeqRef.current !== seq) return;
 
       const isHealthy =
         (res.status === 'healthy' || res.success === true) &&
@@ -137,7 +152,7 @@ export const Egress: React.FC = () => {
 
       if (isHealthy) {
         // Tampilkan panel telemetri kaya di halaman (Exit IP, Edge PoP, Region, Latensi)
-        setProbeFeedback({ poolId: id, result: res });
+        setProbeFeedback({ poolId: id, poolName: namaPool, result: res });
       } else {
         // Redam banner error in-page; pusatkan notifikasi kegagalan secara tunggal ke Toast
         setProbeFeedback(null);
@@ -147,14 +162,14 @@ export const Egress: React.FC = () => {
       }
       void loadPools();
     } catch (err: unknown) {
+      if (probeSeqRef.current !== seq) return;
       setProbeFeedback(null);
       const message = getErrorMessage(err);
       toast.error(t('egress.ujiKoneksiGagal', { pesan: message }), t('egress.ujiEgressGagal'), { dedupeKey: `probe-${id}` });
     } finally {
-      setTestingId(null);
+      setTestingId((prev) => (prev === id ? null : prev));
     }
   };
-
   return (
     <div className="space-y-6">
       {/* Header Halaman */}
@@ -171,7 +186,7 @@ export const Egress: React.FC = () => {
               size="md"
               onClick={() => void loadPools()}
               isLoading={isLoading}
-              aria-label={t('egress.muatUlangAria')} className="min-w-[44px] sm:min-w-0"
+              aria-label={t('egress.muatUlangAria')} className="min-w-[44px] sm:pointer-fine:min-w-0"
               title={t('egress.muatUlangAria')}
             >
               <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
@@ -221,6 +236,7 @@ export const Egress: React.FC = () => {
 
       {/* Daftar Baris Egress Pool (W3-04) */}
       {isLoading && pools.length === 0 ? (
+        <div role="status" aria-busy="true" aria-label={t('egress.memuatDaftar')}>
         <div className="space-y-3 animate-pulse" aria-hidden="true">
           {[1, 2, 3].map((i) => (
             <div key={i} className="bg-bg-surface-1/40 border border-border/60 rounded-xl flex items-center gap-3 p-3 sm:p-5">
@@ -233,6 +249,7 @@ export const Egress: React.FC = () => {
               <div className="h-8 bg-bg-surface-2 rounded w-40" />
             </div>
           ))}
+        </div>
         </div>
       ) : keadaanMuat({ memuat: isLoading, gagal: loadError != null, jumlah: pools.length }) === 'gagal' ? (
         // B-407: muatan gagal — daftar kosong berarti belum
@@ -262,7 +279,7 @@ export const Egress: React.FC = () => {
           }
         />
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-3" aria-busy={isLoading}>
           {pools.map((p) => (
             <EgressPoolCard
               key={p.id}
@@ -299,7 +316,10 @@ export const Egress: React.FC = () => {
         onSuccess={() => {
           // FE-12: URL pool bisa berubah saat edit — hasil ping
           // lama untuk pool ini tidak lagi menggambarkan dirinya.
-          if (editingPool && probeFeedback?.poolId === editingPool.id) setProbeFeedback(null);
+          if (editingPool) {
+            const idDiubah = editingPool.id;
+            setProbeFeedback((prev) => (prev?.poolId === idDiubah ? null : prev));
+          }
           segarkanKueriEgress();
           void loadPools();
         }}

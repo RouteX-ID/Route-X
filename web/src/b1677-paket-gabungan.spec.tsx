@@ -184,7 +184,7 @@ describe('B-1677 putaran 2: sisa kosakata satu keluarga diselaraskan (tinjauan N
   });
 
   it('tombol ikon-saja dan tab pendek berlebar sentuh 44px di ponsel', () => {
-    expect(baca('pages/Egress.tsx')).toContain("aria-label={t('egress.muatUlangAria')} className=\"min-w-[44px] sm:min-w-0\""); expect(kamusId['egress.muatUlangAria']).toContain('Muat ulang daftar pool egress');
+    expect(baca('pages/Egress.tsx')).toContain("aria-label={t('egress.muatUlangAria')} className=\"min-w-[44px] sm:pointer-fine:min-w-0\""); expect(kamusId['egress.muatUlangAria']).toContain('Muat ulang daftar pool egress');
     // Neon R1 PR #63 (temuan 4): min-w desktop tombol Segarkan
     // diselaraskan 30px → 38px mengikuti min-h desktop 38px (B-1800);
     // lantai sentuh ponsel 44px tidak berubah.

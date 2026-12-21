@@ -1,3 +1,4 @@
+// Audit tahap 3: aria-label switch kini memuat nama aturan — query nama memakai regex.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
 import { RoutingRules } from './RoutingRules';
@@ -111,7 +112,7 @@ describe('RoutingRules — sensus gerbang aksi kartu atas rules basi (B-714)', (
     expect(await screen.findByText('aturan-w23')).toBeInTheDocument();
 
     mockListAll.mockRejectedValue(new Error('daftar aturan 502'));
-    fireEvent.click(screen.getByRole('switch', { name: 'Nonaktifkan aturan' }));
+    fireEvent.click(screen.getByRole('switch', { name: /Nonaktifkan aturan/ }));
     expect(await screen.findByText(/data terakhir yang berhasil dimuat/)).toBeInTheDocument();
     expect(mockToggle).toHaveBeenCalledTimes(1);
 
@@ -133,7 +134,7 @@ describe('RoutingRules — sensus gerbang aksi kartu atas rules basi (B-714)', (
     );
     // Toggle sukses memicu loadRules (refresh) — selama refresh itu
     // baris lama tidak boleh dibuka untuk diedit.
-    fireEvent.click(screen.getByRole('switch', { name: 'Nonaktifkan aturan' }));
+    fireEvent.click(screen.getByRole('switch', { name: /Nonaktifkan aturan/ }));
     await waitFor(() => expect(mockToggle).toHaveBeenCalledTimes(1));
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Ubah aturan aturan-w23' })).toBeDisabled(),

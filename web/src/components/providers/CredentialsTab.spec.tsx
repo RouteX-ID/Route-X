@@ -841,10 +841,11 @@ describe('CredentialsTab — lantai tombol keadaan kosong (B-1853) & tombol mata
     const kelas = tombol.className.split(/\s+/);
     expect(kelas).toContain('min-h-[44px]');
     expect(kelas).toContain('min-w-[44px]');
-    expect(kelas).toContain('sm:min-h-0');
-    expect(kelas).toContain('sm:min-w-0');
-    expect(kelas).toContain('sm:h-7');
-    expect(kelas).toContain('sm:w-7');
+    // Audit tahap 3: penyusutan desktop hanya pointer-fine.
+    expect(kelas).toContain('sm:pointer-fine:min-h-0');
+    expect(kelas).toContain('sm:pointer-fine:min-w-0');
+    expect(kelas).toContain('sm:pointer-fine:h-7');
+    expect(kelas).toContain('sm:pointer-fine:w-7');
     // Tidak ada lagi ukuran 28px tanpa prefiks (keadaan lama B-1683).
     expect(kelas).not.toContain('min-h-[28px]');
     expect(kelas).not.toContain('min-w-[28px]');
@@ -868,10 +869,10 @@ describe('CredentialsTab — lantai tombol keadaan kosong (B-1853) & tombol mata
     // (48px) menjaga teks mulai di luar jangkauan hitbox. Desktop:
     // tombol 28px + right-1 = 32px ≤ pr-9 (36px).
     expect(kelas).toContain('pr-12');
-    expect(kelas).toContain('sm:pr-9');
+    expect(kelas).toContain('sm:pointer-fine:pr-9');
     expect(kelas).not.toContain('pr-9');
     expect(kelas).toContain('min-h-[44px]');
-    expect(kelas).toContain('sm:min-h-[38px]');
+    expect(kelas).toContain('sm:pointer-fine:min-h-[38px]');
   });
 });
 

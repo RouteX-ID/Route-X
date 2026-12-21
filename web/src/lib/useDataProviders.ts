@@ -28,7 +28,7 @@ export function useDataProviders(opsi: {
   // Data Utama (TanStack Query). Penanda `terpotong` dari listAll ikut
   // dipertahankan (sisa V-FF-28): daftar yang tidak terbaca utuh wajib
   // menampilkan peringatan, bukan tampil seolah lengkap.
-  const { data: provsData, isLoading: isProvidersLoading, isError: isProvidersError, error: providersError, refetch: refetchProviders } = useQuery({
+  const { data: provsData, isLoading: isProvidersLoading, isFetching: providersFetching, isError: isProvidersError, error: providersError, refetch: refetchProviders } = useQuery({
     queryKey: ['providers'],
     queryFn: async () => {
       const res = await api.providers.listAll();
@@ -39,7 +39,7 @@ export function useDataProviders(opsi: {
   const providers: Provider[] = provsData?.items ?? [];
   const providersTerpotong = !!provsData?.terpotong;
 
-  const { data: poolsData, isError: isPoolsError } = useQuery({
+  const { data: poolsData, isError: isPoolsError, isFetching: poolsFetching } = useQuery({
     queryKey: ['egressPools'],
     queryFn: async () => {
       const res = await api.egress.list();
@@ -235,7 +235,7 @@ export function useDataProviders(opsi: {
         t('penyedia.gagalUbahStatusPenyedia', { pesan: pesanGalatMentah(err) })
       );
     } finally {
-      setTogglingProviderId(null);
+      setTogglingProviderId((prev) => (prev === prov.id ? null : prev));
     }
   };
 
@@ -263,7 +263,7 @@ export function useDataProviders(opsi: {
       const errMsg = pesanGalatMentah(err);
       toast.error(t('penyedia.gagalTarikModel', { pesan: errMsg }));
     } finally {
-      setSyncingId(null);
+      setSyncingId((prev) => (prev === prov.id ? null : prev));
     }
   };
 
@@ -322,7 +322,7 @@ export function useDataProviders(opsi: {
     } catch (err) {
       toast.error(t('penyedia.gagalUbahStatusKunci', { pesan: pesanGalatMentah(err) }));
     } finally {
-      setTogglingKeyId(null);
+      setTogglingKeyId((prev) => (prev === cred.id ? null : prev));
     }
   };
 
@@ -391,6 +391,8 @@ export function useDataProviders(opsi: {
     queryClient,
     provsData,
     isProvidersLoading,
+    providersFetching,
+    poolsFetching,
     isProvidersError,
     providersError,
     refetchProviders,

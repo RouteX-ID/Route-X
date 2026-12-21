@@ -1,3 +1,4 @@
+// Audit tahap 3: aria-label switch kini memuat nama aturan — query nama memakai regex.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { RoutingRules } from './RoutingRules';
@@ -93,11 +94,11 @@ describe('RoutingRules — gerbang toggle atas sumber utama basi (B-691)', () =>
     expect(await screen.findByText('aturan-w22')).toBeInTheDocument();
 
     mockListAll.mockRejectedValue(new Error('daftar aturan 502'));
-    fireEvent.click(screen.getByRole('switch', { name: 'Nonaktifkan aturan' }));
+    fireEvent.click(screen.getByRole('switch', { name: /Nonaktifkan aturan/ }));
     expect(await screen.findByText(/data terakhir yang berhasil dimuat/)).toBeInTheDocument();
     expect(mockToggle).toHaveBeenCalledTimes(1);
 
-    const saklar = screen.getByRole('switch', { name: 'Nonaktifkan aturan' });
+    const saklar = screen.getByRole('switch', { name: /Nonaktifkan aturan/ });
     expect(saklar).toBeDisabled();
     fireEvent.click(saklar);
     expect(mockToggle).toHaveBeenCalledTimes(1);
@@ -107,7 +108,7 @@ describe('RoutingRules — gerbang toggle atas sumber utama basi (B-691)', () =>
     render(<RoutingRules />);
     expect(await screen.findByText('aturan-w22')).toBeInTheDocument();
 
-    const saklar = screen.getByRole('switch', { name: 'Nonaktifkan aturan' });
+    const saklar = screen.getByRole('switch', { name: /Nonaktifkan aturan/ });
     expect(saklar).not.toBeDisabled();
     fireEvent.click(saklar);
     expect(mockToggle).toHaveBeenCalledWith('r-w22', false);

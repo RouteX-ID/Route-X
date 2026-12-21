@@ -203,7 +203,7 @@ describe('ProviderCard — saklar enable/disable provider (B-086)', () => {
     );
     const saklar = screen.getByRole('switch', { name: 'Nonaktifkan penyedia OpenAI Production' });
     expect(saklar.className).toContain("before:-inset-y-2");
-    expect(saklar.className).toContain('sm:before:hidden');
+    expect(saklar.className).toContain('sm:pointer-fine:before:hidden');
     expect(saklar.parentElement?.tagName).toBe('DIV');
   });
 });
@@ -256,14 +256,14 @@ const SUMBER_PROVIDER_CARD = readFileSync(resolve(process.cwd(), 'src/components
 // bersama Toggle (berlaku untuk SEMUA sakelar) — token dikunci di sana.
 const SUMBER_TOGGLE = readFileSync(resolve(process.cwd(), 'src/components/common/Toggle.tsx'), 'utf-8');
 
-describe('ProviderCard — token sm:before:hidden sakelar utuh di sumber (disposisi Neon ronde 2 PR #81)', () => {
-  it('sakelar memakai cn() dengan token statis sm:before:hidden, bukan interpolasi menempel ${', () => {
+describe('ProviderCard — token sm:pointer-fine:before:hidden sakelar utuh di sumber (disposisi Neon ronde 2 PR #81)', () => {
+  it('sakelar memakai cn() dengan token statis sm:pointer-fine:before:hidden, bukan interpolasi menempel ${', () => {
     expect(SUMBER_TOGGLE).toContain(
-      "before:content-[''] before:absolute before:-inset-y-2 before:inset-x-0 sm:before:hidden"
+      "before:content-[''] before:absolute before:-inset-y-2 before:inset-x-0 sm:pointer-fine:before:hidden"
     );
     // Bentuk menempel ditulis terbelah agar spec ini sendiri tidak
     // mengandungnya saat disapu.
-    const menempel = 'sm:before:hidden' + '${';
+    const menempel = 'sm:pointer-fine:before:hidden' + '${';
     expect(SUMBER_PROVIDER_CARD).not.toContain(menempel);
     expect(SUMBER_TOGGLE).not.toContain(menempel);
   });
@@ -279,7 +279,7 @@ describe('ProviderCard — token sm:before:hidden sakelar utuh di sumber (dispos
       />
     );
     const saklar = screen.getByRole('switch', { name: 'Nonaktifkan penyedia OpenAI Production' });
-    expect(saklar.className).toContain('sm:before:hidden');
+    expect(saklar.className).toContain('sm:pointer-fine:before:hidden');
     expect(saklar.className).toContain('cursor-wait');
   });
 });

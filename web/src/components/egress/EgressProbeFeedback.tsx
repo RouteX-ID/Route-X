@@ -5,6 +5,9 @@ import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 
 export interface EgressProbeFeedbackData {
   poolId: string;
+  // Audit tahap 3: banner menyebut pool pemilik hasil agar
+  // tidak salah atribusi saat beberapa pool diuji berurutan.
+  poolName?: string;
   result: EgressProbeResult;
 }
 
@@ -26,7 +29,9 @@ export const EgressProbeFeedback: React.FC<EgressProbeFeedbackProps> = ({
   return (
     <div
       role={isHealthy ? 'status' : 'alert'}
-      aria-live="polite"
+      // Audit tahap 3: role=alert sudah assertive — aria-live
+      // polite yang bertentangan dicabut dari cabang gagal.
+      aria-live={isHealthy ? 'polite' : undefined}
       className={`p-4 rounded-xl text-xs border flex items-start gap-3 transition-all ${
         isHealthy
           ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30'
@@ -41,10 +46,20 @@ export const EgressProbeFeedback: React.FC<EgressProbeFeedbackProps> = ({
       <div className="flex-1 space-y-1">
         <div className="flex items-center justify-between">
           <span className="font-bold uppercase tracking-wider">
-            {isHealthy ? t('egress.ujiBerhasil') : t('egress.ujiGagal')}
+            {feedback.poolName
+              ? t(isHealthy ? 'egress.ujiBerhasilPool' : 'egress.ujiGagalPool', { nama: feedback.poolName })
+              : isHealthy
+                ? t('egress.ujiBerhasil')
+                : t('egress.ujiGagal')}
           </span>
           {result.latency_ms !== undefined && (
-            <span className="font-mono text-label bg-bg-surface-2 px-2 py-0.5 rounded border border-border text-emerald-400">
+            <span
+              className={`font-mono text-label bg-bg-surface-2 px-2 py-0.5 rounded border border-border ${
+                // Audit tahap 3: latensi cabang gagal bukan
+                // keberhasilan — jangan emerald.
+                isHealthy ? 'text-emerald-400' : 'text-red-300'
+              }`}
+            >
               {result.latency_ms} ms
             </span>
           )}

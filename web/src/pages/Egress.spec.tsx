@@ -1,6 +1,7 @@
+// Audit tahap 3: judul banner probe kini menyebut nama pool — query teks memakai regex.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { Egress } from './Egress';
 import type { EgressPool, EgressProbeResult } from '../types';
 
@@ -325,7 +326,7 @@ describe('Egress Page — Unit & Modular Decomposition Tests', () => {
     // Banner feedback live probe muncul
     await waitFor(() => {
       expect(screen.getByRole('status')).toBeInTheDocument();
-      expect(screen.getByText('Uji Koneksi Berhasil')).toBeInTheDocument();
+      expect(screen.getByText(/Uji Koneksi Berhasil/)).toBeInTheDocument();
       expect(screen.getByText('32 ms')).toBeInTheDocument();
       expect(screen.getByText('103.21.244.2')).toBeInTheDocument();
       expect(screen.getByText('Singapore')).toBeInTheDocument();
@@ -365,7 +366,7 @@ describe('Egress Page — Unit & Modular Decomposition Tests', () => {
     });
 
     // Pastikan banner alert duplikat TIDAK ditampilkan
-    expect(screen.queryByText('Uji Koneksi Gagal')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Uji Koneksi Gagal/)).not.toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
@@ -404,7 +405,7 @@ describe('Egress Page — Unit & Modular Decomposition Tests', () => {
     // Pastikan toast sukses TIDAK PERNAH dipanggil
     expect(mockToastSuccess).not.toHaveBeenCalled();
     // Pastikan tidak ada banner error duplikat
-    expect(screen.queryByText('Uji Koneksi Gagal')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Uji Koneksi Gagal/)).not.toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
@@ -467,7 +468,7 @@ describe('Egress Page — Unit & Modular Decomposition Tests', () => {
 
     fireEvent.click(screen.getAllByRole('button', { name: /Uji Ping/i })[0]);
     await waitFor(() => {
-      expect(screen.getByText('Uji Koneksi Berhasil')).toBeInTheDocument();
+      expect(screen.getByText(/Uji Koneksi Berhasil/)).toBeInTheDocument();
     });
 
     fireEvent.click(screen.getAllByRole('button', { name: /Hapus/i })[0]);
@@ -480,7 +481,79 @@ describe('Egress Page — Unit & Modular Decomposition Tests', () => {
       expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['egressPools'] });
     });
     // Banner hasil ping pool yang baru dihapus tidak boleh tertinggal.
-    expect(screen.queryByText('Uji Koneksi Berhasil')).toBeNull();
+    expect(screen.queryByText(/Uji Koneksi Berhasil/)).toBeNull();
     invalidateSpy.mockRestore();
+  });
+});
+
+// Audit tahap 3 temuan 3+4: loadPools ber-seq dan probe ber-seq
+// per lari — hasil lama tidak menimpa/menghapus yang lebih baru,
+// finally tidak membuka indikator pool lain, banner menyebut pool.
+describe('Egress — audit tahap 3: seq muat + probe', () => {
+  const renderEgress = () =>
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <Egress />
+      </QueryClientProvider>,
+    );
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockListFn.mockResolvedValue({ items: MOCK_POOLS });
+    mockConfirmModal.mockResolvedValue(true);
+  });
+
+  it('muat lama yang selesai belakangan tidak menimpa daftar terbaru', async () => {
+    renderEgress();
+    await screen.findByText('Singapore SOCKS5');
+
+    // Refresh manual tertunda (muat lama)...
+    let selesaikanLama!: (v: { items: EgressPool[] }) => void;
+    mockListFn.mockImplementationOnce(
+      () => new Promise((res) => { selesaikanLama = res; }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Muat ulang daftar pool egress' }));
+
+    // ...lalu probe sukses memicu muat yang lebih baru dan selesai
+    // lebih dulu dengan daftar tanpa pool Singapore.
+    mockTestFn.mockResolvedValueOnce({ status: 'healthy', latency_ms: 12, message: 'ok' });
+    mockListFn.mockResolvedValueOnce({ items: [MOCK_POOLS[1]] });
+    fireEvent.click(screen.getAllByRole('button', { name: /Uji Ping/i })[0]);
+    await waitFor(() => expect(screen.queryByText('Singapore SOCKS5')).toBeNull());
+    expect(screen.getByText('US HTTP Gateway')).toBeInTheDocument();
+
+    // Muat lama selesai belakangan — daftar terbaru tidak tertimpa
+    // dan indikator muat tidak dibuka oleh panggilan lama.
+    await act(async () => { selesaikanLama({ items: MOCK_POOLS }); });
+    expect(screen.queryByText('Singapore SOCKS5')).toBeNull();
+    expect(screen.getByText('US HTTP Gateway')).toBeInTheDocument();
+  });
+
+  it('probe lama tidak menulis feedback / membuka indikator probe pool lain', async () => {
+    renderEgress();
+    await screen.findByText('Singapore SOCKS5');
+
+    const penunda = new Map<string, (v: EgressProbeResult) => void>();
+    mockTestFn.mockImplementation(
+      (id: string) => new Promise((res) => { penunda.set(id, res); }),
+    );
+    const tombolUji = () => screen.getAllByRole('button', { name: /Uji Ping/i });
+    fireEvent.click(tombolUji()[0]); // pool Singapore
+    fireEvent.click(tombolUji()[1]); // pool US — lari lebih baru
+    expect(tombolUji()[1]).toHaveAttribute('aria-busy', 'true');
+
+    // Probe lama (Singapore) selesai belakangan: feedback-nya
+    // diabaikan dan indikator pool US tetap berjalan.
+    await act(async () => {
+      penunda.get('pool-sg-1')!({ status: 'healthy', latency_ms: 9, message: 'ok' } as EgressProbeResult);
+    });
+    expect(screen.queryByText(/Uji Koneksi Berhasil/)).toBeNull();
+    expect(tombolUji()[1]).toHaveAttribute('aria-busy', 'true');
+
+    // Probe terbaru selesai: banner tampil menyebut nama pool-nya.
+    await act(async () => {
+      penunda.get('pool-us-2')!({ status: 'healthy', latency_ms: 20, message: 'ok' } as EgressProbeResult);
+    });
+    await screen.findByText(/Uji Koneksi Berhasil — US HTTP Gateway/);
   });
 });

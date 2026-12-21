@@ -27,10 +27,12 @@ describe('B-1683: tombol mata + Batal tunggal di CredentialsTab', () => {
   it('tombol mata memakai kotak sentuh 44px ponsel / 28px desktop (B-1862)', () => {
     // B-1862 (9 Des 2026): lantai 28px B-1683 untuk tombol ini
     // digantikan pola keluarga B-1833 — 44px di ponsel, kembali
-    // h-7 w-7 di desktop (sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7).
+    // h-7 w-7 di desktop. Audit tahap 3: penyusutan desktop hanya
+    // untuk pointer-fine (sm:pointer-fine:...) agar tablet sentuh
+    // ≥sm tetap 44px.
     // Rata tengah vertikal (top-1/2 -translate-y-1/2) dipertahankan.
     expect(kredensial).toContain(
-      'min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7 rounded-md text-text-muted hover:text-white',
+      'min-h-[44px] min-w-[44px] sm:pointer-fine:min-h-0 sm:pointer-fine:min-w-0 sm:pointer-fine:h-7 sm:pointer-fine:w-7 rounded-md text-text-muted hover:text-white',
     );
     expect(kredensial).toContain('top-1/2 -translate-y-1/2');
     // Kelas lama tanpa lantai (14x14px) sudah tiada.
@@ -79,7 +81,8 @@ describe('B-1684: lantai tinggi tombol strategi rotasi + sub-tab autentikasi', (
     expect(
       hitung(
         kredensial,
-        'min-h-[44px] sm:min-h-[30px] font-medium transition-colors flex items-center gap-1',
+        // Audit tahap 3: lantai desktop sub-tab hanya pointer-fine.
+        'min-h-[44px] sm:pointer-fine:min-h-[30px] font-medium transition-colors flex items-center gap-1',
       ),
     ).toBe(2);
     expect(kredensial).not.toContain(

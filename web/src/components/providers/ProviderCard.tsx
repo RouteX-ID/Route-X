@@ -34,6 +34,14 @@ export interface ProviderCardProps {
   // (teks polos di baris hitungan). null/undefined = belum terukur
   // (daftar model memuat/gagal/terpotong) → "—", bukan 0 karangan.
   jumlahModel?: number | null;
+  // Audit tahap 3: daftar pool egress sudah terukur (tiba &
+  // tidak galat). Belum terukur → label jalur "—", bukan klaim
+  // 'Langsung (tanpa proksi)'; egress_pool_id terisi tetapi pool
+  // tak ditemukan (terhapus/terpotong) juga "—".
+  egressTerukur?: boolean;
+  // Audit tahap 3: jumlah model sedang disegarkan (refetch) —
+  // aria-busy tanpa opacity (kontras PR #281).
+  jumlahModelMenyegarkan?: boolean;
   isCustom: boolean;
   onOpenDrawer: (provider: Provider, tab?: 'models' | 'credentials' | 'settings') => void;
   onProbe: (provider: Provider) => Promise<void> | void;
@@ -61,6 +69,8 @@ export const ProviderCard: React.FC<ProviderCardProps> = ({
   egressPool,
   poolSummary,
   jumlahModel,
+  egressTerukur = false,
+  jumlahModelMenyegarkan = false,
   isCustom,
   onOpenDrawer,
   onProbe,
@@ -117,7 +127,7 @@ export const ProviderCard: React.FC<ProviderCardProps> = ({
               ? t('penyedia.ikonKustomTitle')
               : t('penyedia.ikonTitle')
           }
-          className="relative w-11 h-11 sm:w-10 sm:h-10 rounded-lg flex items-center justify-center flex-shrink-0 transition-colors cursor-pointer bg-bg-surface-2/70 border border-border text-text-primary hover:border-border-hover"
+          className="relative w-11 h-11 sm:pointer-fine:w-10 sm:pointer-fine:h-10 rounded-lg flex items-center justify-center flex-shrink-0 transition-colors cursor-pointer bg-bg-surface-2/70 border border-border text-text-primary hover:border-border-hover"
         >
           <ProviderBrandIcon
             providerIdOrKind={p.kind}
@@ -191,7 +201,7 @@ export const ProviderCard: React.FC<ProviderCardProps> = ({
 
           {/* Baris 3: hitungan polos — model · kredensial · jalur egress. */}
           <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-text-secondary">
-            <span title={t('model.jumlahModelPenyediaTitle')}>
+            <span title={t('model.jumlahModelPenyediaTitle')} aria-busy={jumlahModelMenyegarkan || undefined}>
               {jumlahModel == null
                 ? t('model.jumlahModelPenyediaBelum')
                 : tJamak('model.jumlahModelPenyediaSatu', 'model.jumlahModelPenyediaLain', jumlahModel)}
@@ -237,7 +247,11 @@ export const ProviderCard: React.FC<ProviderCardProps> = ({
             )}
             <span className="text-text-muted" aria-hidden="true">·</span>
             <span className="text-text-muted">
-              {egressPool ? egressPool.name : t('penyedia.langsungTanpaProksi')}
+              {egressPool
+                ? egressPool.name
+                : p.egress_pool_id || !egressTerukur
+                  ? '—'
+                  : t('penyedia.langsungTanpaProksi')}
             </span>
           </div>
         </div>

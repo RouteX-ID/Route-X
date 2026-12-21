@@ -134,6 +134,29 @@ describe('PanelSimulasiRouting (D13)', () => {
     expect(screen.queryByText('Provider A')).toBeNull();
   });
 
+  it('audit tahap 3: ubah masukan saat lari berjalan melepas tombol (tidak macet)', async () => {
+    let selesaikan!: (v: SimulasiRoutingHasil) => void;
+    simulateMock.mockImplementationOnce(
+      () => new Promise<SimulasiRoutingHasil>((res) => { selesaikan = res; }),
+    );
+    render(<PanelSimulasiRouting models={[MODEL]} />);
+    const trigger = screen.getByText('-- Pilih Model --').closest('button');
+    fireEvent.click(trigger!);
+    fireEvent.click(await screen.findByRole('option', { name: /gpt-5/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Jalankan Simulasi' }));
+    // Lari berjalan: tombol terkunci indikator.
+    expect(screen.getByRole('button', { name: 'Jalankan Simulasi' })).toBeDisabled();
+    // Masukan berubah membatalkan lari — tombol wajib bebas lagi
+    // walau janji lari lama belum selesai.
+    fireEvent.click(screen.getByLabelText(/Streaming/));
+    expect(screen.getByRole('button', { name: 'Jalankan Simulasi' })).not.toBeDisabled();
+    // Jawaban lari lama yang tiba belakangan tidak tampil dan
+    // tidak mengunci ulang tombol.
+    await act(async () => { selesaikan(HASIL); });
+    expect(screen.queryByText('Provider A')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Jalankan Simulasi' })).not.toBeDisabled();
+  });
+
   it('galat server ditampilkan, bukan hasil karangan', async () => {
     simulateMock.mockRejectedValueOnce(new Error('mesin tidak terpasang'));
     render(<PanelSimulasiRouting models={[MODEL]} />);

@@ -56,9 +56,20 @@ const KUNCI_ALASAN: Record<string, KunciBahasa> = {
 
 export interface PanelSimulasiRoutingProps {
   models: Model[];
+  // Audit tahap 3: keadaan sumber model diteruskan halaman —
+  // gagal/memuat/terpotong tidak boleh tampil seolah operator
+  // sekadar belum memilih model.
+  modelGalat?: string | null;
+  modelMemuat?: boolean;
+  modelTerpotong?: boolean;
 }
 
-export const PanelSimulasiRouting: React.FC<PanelSimulasiRoutingProps> = ({ models }) => {
+export const PanelSimulasiRouting: React.FC<PanelSimulasiRoutingProps> = ({
+  models,
+  modelGalat = null,
+  modelMemuat = false,
+  modelTerpotong = false,
+}) => {
   const { t } = useBahasa();
   const [modelId, setModelId] = useState('');
   const [streaming, setStreaming] = useState(false);
@@ -80,6 +91,11 @@ export const PanelSimulasiRouting: React.FC<PanelSimulasiRoutingProps> = ({ mode
     lariRef.current += 1;
     setHasil(null);
     setGalat(null);
+    // Audit tahap 3: lari yang dibatalkan perubahan masukan wajib
+    // melepas indikator berjalan — finally lari lama hanya
+    // mereset bila seq-nya masih cocok, jadi tanpa reset di sini
+    // tombol terkunci permanen sampai laci ditutup-dibuka.
+    setBerjalan(false);
   };
 
   const jalankan = async () => {
@@ -123,6 +139,22 @@ export const PanelSimulasiRouting: React.FC<PanelSimulasiRoutingProps> = ({ mode
   return (
     <div className="space-y-4" data-testid="panel-simulasi-routing">
       <Badge variant="amber">{t('perutean.simulasiLabelHipotesis')}</Badge>
+
+      {modelGalat ? (
+        <div role="alert" className="text-xs text-amber-300 border border-amber-500/30 bg-amber-500/10 rounded-lg p-3">
+          {t('perutean.simulasiModelGagal', { pesan: modelGalat })}
+        </div>
+      ) : modelMemuat ? (
+        <p role="status" aria-busy="true" className="text-xs text-text-muted">
+          {t('perutean.simulasiModelMemuat')}
+        </p>
+      ) : modelTerpotong ? (
+        <div role="alert" className="text-xs text-amber-300 border border-amber-500/30 bg-amber-500/10 rounded-lg p-3">
+          {t('perutean.simulasiModelTerpotong')}
+        </div>
+      ) : models.length === 0 ? (
+        <p className="text-xs text-text-muted">{t('perutean.simulasiModelKosong')}</p>
+      ) : null}
 
       <div className="grid gap-3 sm:grid-cols-2">
         <Select
@@ -208,7 +240,10 @@ export const PanelSimulasiRouting: React.FC<PanelSimulasiRoutingProps> = ({ mode
       )}
 
       {hasil && (
-        <div className="space-y-4 border-t border-border/60 pt-4">
+        // Audit tahap 3: hasil lama selama lari ulang ditandai
+        // menyegarkan lewat aria-busy saja — tanpa opacity-60
+        // (kontras, pelajaran PR #281).
+        <div className="space-y-4 border-t border-border/60 pt-4" aria-busy={berjalan}>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
             <span className="text-text-primary font-medium">
               {hasil.aturan

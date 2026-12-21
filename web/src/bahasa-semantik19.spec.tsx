@@ -57,7 +57,8 @@ describe('B-1055: lencana peran lewat labelPeran', () => {
 });
 
 describe('B-1056: fallback wilayah/jenis egress berbahasa antarmuka', () => {
-  it('pool tanpa kind/region tampil PROKSI • Global, bukan PROXY • global', () => {
+  it('pool tanpa kind/region tampil PROKSI • —, bukan PROXY • global', () => {
+    // Audit tahap 3: region kosong belum terukur ('—'), bukan karangan 'Global'.
     const pool = {
       id: 'p1',
       name: 'Pool Uji',
@@ -69,12 +70,12 @@ describe('B-1056: fallback wilayah/jenis egress berbahasa antarmuka', () => {
     render(
       <EgressPoolCard pool={pool} isTesting={false} onTestProbe={vi.fn()} onEdit={vi.fn()} onDelete={vi.fn()} />,
     );
-    expect(screen.getByText(/PROKSI • Global/)).toBeInTheDocument();
+    expect(screen.getByText(/PROKSI • —/)).toBeInTheDocument();
   });
 
-  it('sumber EgressPoolCard memakai fallback Global/PROKSI', () => {
+  it('sumber EgressPoolCard memakai fallback —/PROKSI', () => {
     const src = baca('components/egress/EgressPoolCard.tsx');
-    expect(src).toContain("pool.region || 'Global'");
+    expect(src).toContain("pool.region || '—'");
     expect(src).toContain("pool.kind || t('egress.proksiJenis')"); expect(kamusId['egress.proksiJenis']).toContain('PROKSI');
   });
 });

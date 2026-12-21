@@ -129,7 +129,8 @@ describe('Susulan tinjauan UI PR #15: titik bernama tambahan', () => {
 
   it('aksi kartu Penyedia 44px di ponsel + tautan Dokumentasi API 28px', () => {
     const p = baca('components/providers/ProviderCard.tsx');
-    expect(p.match(/min-h-\[44px\] sm:min-h-\[36px\]/g)?.length).toBe(2);
+    // Audit tahap 3: lantai desktop hanya pointer-fine (kelas refactor).
+    expect(p.match(/min-h-\[44px\] sm:pointer-fine:min-h-\[36px\]/g)?.length).toBe(2);
     expect(baca('components/layout/Header.tsx')).toContain('min-h-[28px] rounded-md bg-bg-surface-1');
   });
 });

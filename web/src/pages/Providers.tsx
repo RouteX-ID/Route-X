@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo, useRef } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import { api } from '../api/client';
 import type { Provider, ProviderModel } from '../types';
 import { Button } from '../components/common/Button';
@@ -52,16 +52,8 @@ export const Providers: React.FC = () => {
   // diteruskan ke SettingsTab sebagai selectingProxyPresetId.
   const [selectingProxyPresetId, setSelectingProxyPresetId] = useState<string | null>(null);
   const [modelTestResults, setModelTestResults] = useState<Record<string, ModelTestResult>>({});
-  // Timer indikator salin; disimpan agar bisa dibatalkan saat unmount.
-  const copyTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
-
-  // Batalkan timer salin yang tersisa saat unmount.
-  useEffect(() => {
-    return () => {
-      copyTimersRef.current.forEach((t) => clearTimeout(t));
-      copyTimersRef.current = [];
-    };
-  }, []);
+  // Audit tahap 3: copyTimersRef lama tidak pernah diisi timer
+  // apa pun (deadcode) — dihapus beserta efek cleanup-nya.
 
   // Drawer Konfigurasi & Tab Aktif
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
@@ -80,6 +72,8 @@ export const Providers: React.FC = () => {
     queryClient,
     provsData,
     isProvidersLoading,
+    providersFetching,
+    poolsFetching,
     isProvidersError,
     providersError,
     refetchProviders,
@@ -118,6 +112,10 @@ export const Providers: React.FC = () => {
     onRincianDireset: () => setModelTestResults({}),
     onProviderDihapus: () => setIsDrawerOpen(false),
   });
+  // Audit tahap 3: id penyedia terpilih terkini untuk penjaga
+  // hasil uji model asinkron (closure handler bisa basi).
+  const selectedProviderIdRef = useRef<string | null>(null);
+  selectedProviderIdRef.current = selectedProvider?.id ?? null;
   // B-1234 (Putaran #27): keadaan kotor drawer secara keseluruhan
   // (tab mana pun yang sedang aktif) — satu-satunya rumusan yang
   // dipakai kedua penjaga lokal dan registrasi global di bawah.
@@ -230,7 +228,8 @@ export const Providers: React.FC = () => {
       const errMsg = pesanGalatMentah(err);
       toast.error(t('penyedia.probeGalat', { pesan: errMsg }));
     } finally {
-      setProbingId(null);
+      // Audit tahap 3: hanya bersihkan indikator milik probe ini.
+      setProbingId((prev) => (prev === prov.id ? null : prev));
     }
   };
 
@@ -244,12 +243,17 @@ export const Providers: React.FC = () => {
     // tombol uji yang nonaktif, agar aktivasi ganda tidak memicu
     // inferensi (dan biaya) kedua atas model yang sama.
     if (testingModelId === modelMapping.id) return;
+    // Audit tahap 3: tangkap penyedia pemilik uji — hasil yang
+    // tiba sesudah operator pindah penyedia diabaikan, bukan
+    // ditulis ke panel penyedia lain.
+    const provId = selectedProvider.id;
     setTestingModelId(modelMapping.id);
     try {
       const res = await api.providers.testModel(
-        selectedProvider.id,
+        provId,
         modelMapping.upstream_model_name
       );
+      if (selectedProviderIdRef.current !== provId) return;
       const isOk = res.status === 'healthy' || res.status === 'ok' || res.status === 'success';
 
       setModelTestResults((prev) => ({
@@ -269,6 +273,7 @@ export const Providers: React.FC = () => {
         toast.error(t('penyedia.modelGagalUji', { nama: modelMapping.upstream_model_name, pesan: res.error || t('penyedia.galatInferensi') }));
       }
     } catch (err: unknown) {
+      if (selectedProviderIdRef.current !== provId) return;
       const errMsg = pesanGalatMentah(err);
       setModelTestResults((prev) => ({
         ...prev,
@@ -281,10 +286,10 @@ export const Providers: React.FC = () => {
       }));
       toast.error(t('penyedia.gagalUjiModel', { pesan: errMsg }));
     } finally {
-      setTestingModelId(null);
+      // Audit tahap 3: hanya bersihkan indikator milik uji ini.
+      setTestingModelId((prev) => (prev === modelMapping.id ? null : prev));
     }
   };
-
   // ---------------------------------------------------------------------------
   // Handlers: Katalog Proxy & Konfigurasi Teknis
   // ---------------------------------------------------------------------------
@@ -305,7 +310,7 @@ export const Providers: React.FC = () => {
     } catch (err) {
       toast.error(t('penyedia.gagalUbahJalurProxy', { pesan: pesanGalatMentah(err) }));
     } finally {
-      setSelectingProxyPresetId(null);
+      setSelectingProxyPresetId((prev) => (prev === (poolId ?? 'direct') ? null : prev));
     }
   };
 
@@ -430,6 +435,8 @@ export const Providers: React.FC = () => {
         jumlahProviderAktif={jumlahProviderAktif}
         stripPoolTerukur={stripPoolTerukur}
         jumlahPoolEgress={egressPools.length}
+        providerTerpotong={providersTerpotong}
+        menyegarkan={providersFetching || poolsFetching}
       />
 
       {/* ------------------------------------------------------------------- */}
@@ -471,7 +478,7 @@ export const Providers: React.FC = () => {
         // (per provider), jadi wadah daftarnya tumpukan berjarak,
         // bukan deret berpemisah garis. Refaktor UI/UX Des 2026:
         // jarak antarkartu space-y-3 seperti daftar Perutean/Egress.
-        <div className="space-y-3">
+        <div className="space-y-3" aria-busy={providersFetching || poolsFetching || qKanonik.isFetching}>
           {providers.map((p) => {
             const isCustom = isCustomProvider(p);
             const egress = egressPools.find((ep) => ep.id === p.egress_pool_id);
@@ -492,6 +499,8 @@ export const Providers: React.FC = () => {
                 egressPool={egress}
                 poolSummary={pool}
                 jumlahModel={jumlahModelPerPenyedia ? (jumlahModelPerPenyedia[p.id] ?? 0) : null}
+                egressTerukur={stripPoolTerukur}
+                jumlahModelMenyegarkan={qKanonik.isFetching}
                 isCustom={isCustom}
                 onOpenDrawer={handleOpenDrawer}
                 onProbe={handleProbe}

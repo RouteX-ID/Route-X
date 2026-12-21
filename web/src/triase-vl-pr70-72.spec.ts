@@ -27,10 +27,10 @@ describe('Sapuan triase VL PR #70–72', () => {
     const s = baca('src/components/providers/ProviderCard.tsx');
     // Sakelar: visual tetap h-[28px] (Toggle); area sentuh diperluas
     // ::before 8px atas/bawah di ponsel (28px → 44px), mati di
-    // desktop (sm:before:hidden). Audit UI/UX Des 2026: token pindah
+    // desktop (sm:pointer-fine:before:hidden). Audit UI/UX Des 2026: token pindah
     // ke komponen bersama Toggle agar berlaku untuk semua sakelar.
     expect(baca('src/components/common/Toggle.tsx')).toContain(
-      "before:content-[''] before:absolute before:-inset-y-2 before:inset-x-0 sm:before:hidden",
+      "before:content-[''] before:absolute before:-inset-y-2 before:inset-x-0 sm:pointer-fine:before:hidden",
     );
     // Tombol salin URL dasar: 44px di ponsel, 32px di desktop.
     // Sudah di main lewat PR #81 — di sini dikunci.

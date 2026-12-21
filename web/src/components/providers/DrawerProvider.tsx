@@ -365,6 +365,7 @@ export const DrawerProvider: React.FC<DrawerProviderProps> = ({
                   onOpenAddModelModal={() => setIsAddModelModalOpen(true)}
                   copyWithFeedback={copyWithFeedback}
                   gagalMuat={keadaanRincian === 'gagal' || keadaanRincian === 'memuat'}
+                  memuat={keadaanRincian === 'memuat'}
                 />
               </div>
             )}

@@ -9,6 +9,12 @@ export interface RingkasanPenyediaProps {
   jumlahProviderAktif: number;
   stripPoolTerukur: boolean;
   jumlahPoolEgress: number;
+  // Audit tahap 3: daftar penyedia terpotong — total/rasio
+  // ditampilkan sebagai batas bawah (≥N), bukan angka pasti palsu.
+  providerTerpotong?: boolean;
+  // Audit tahap 3: strip sedang disegarkan (refetch) — aria-busy
+  // tanpa opacity (kontras PR #281).
+  menyegarkan?: boolean;
 }
 
 const labelKelas = 'text-label font-medium uppercase tracking-wider text-text-muted truncate block';
@@ -32,9 +38,12 @@ export const RingkasanPenyedia: React.FC<RingkasanPenyediaProps> = ({
   jumlahProviderAktif,
   stripPoolTerukur,
   jumlahPoolEgress,
+  providerTerpotong = false,
+  menyegarkan = false,
 }) => {
   const { t } = useBahasa();
-  const warnaSehat = !stripProviderTerukur
+  // Terpotong: rasio belum pasti — warna netral, bukan vonis sehat.
+  const warnaSehat = !stripProviderTerukur || providerTerpotong
     ? 'text-text-muted'
     : jumlahProviderAktif === 0
       ? 'text-text-primary'
@@ -45,17 +54,21 @@ export const RingkasanPenyedia: React.FC<RingkasanPenyediaProps> = ({
           : 'text-amber-400';
 
   return (
-    <KpiStrip data-testid="ringkasan-penyedia">
+    <KpiStrip data-testid="ringkasan-penyedia" aria-busy={menyegarkan || undefined}>
       <KpiCell>
         <span className={labelKelas}>{t('penyedia.totalPenyedia')}</span>
         <div className={`${nilaiKelas} ${stripProviderTerukur ? 'text-text-primary' : 'text-text-muted'}`}>
-          {stripProviderTerukur ? totalProvider : '—'}
+          {stripProviderTerukur ? (providerTerpotong ? `≥${totalProvider}` : totalProvider) : '—'}
         </div>
       </KpiCell>
       <KpiCell>
         <span className={labelKelas}>{t('penyedia.statusSehatLabel')}</span>
         <div className={`${nilaiKelas} ${warnaSehat}`}>
-          {stripProviderTerukur ? `${healthyCount} / ${jumlahProviderAktif}` : '—'}
+          {stripProviderTerukur
+            ? providerTerpotong
+              ? `≥${healthyCount} / ≥${jumlahProviderAktif}`
+              : `${healthyCount} / ${jumlahProviderAktif}`
+            : '—'}
         </div>
       </KpiCell>
       <KpiCell>

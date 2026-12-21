@@ -44,6 +44,9 @@ export interface ModelsTabProps {
   // sudah menampilkan QueryError-nya di drawer; tab hanya wajib
   // berhenti mengklaim kosong.
   gagalMuat?: boolean;
+  // Audit tahap 3: rincian penyedia sedang dimuat — spinner +
+  // aria-busy, tombol Tarik/Tambah nonaktif selama memuat.
+  memuat?: boolean;
 }
 
 export const ModelsTab: React.FC<ModelsTabProps> = ({
@@ -59,6 +62,7 @@ export const ModelsTab: React.FC<ModelsTabProps> = ({
   onOpenAddModelModal,
   copyWithFeedback,
   gagalMuat = false,
+  memuat = false,
 }) => {
   const { t, tJamak } = useBahasa();
   const [modelSearch, setModelSearch] = useState('');
@@ -72,7 +76,10 @@ export const ModelsTab: React.FC<ModelsTabProps> = ({
   const getModelBrand = (modelName: string, providerKind: string) => {
     const lower = modelName.toLowerCase();
     if (lower.includes('claude')) return 'Anthropic';
-    if (lower.includes('gpt-4') || lower.includes('o1') || lower.includes('o3')) return 'OpenAI';
+    // Audit tahap 3: o1/o3 hanya sebagai segmen nama utuh
+    // (o1-mini, vendor/o3) — substring bebas menebak merek dari
+    // nama seperti 'photo1x' dan menampilkannya sebagai fakta.
+    if (lower.includes('gpt-') || /(^|[-_/])o[13]([-_.]|$)/.test(lower)) return 'OpenAI';
     if (lower.includes('deepseek')) return 'DeepSeek';
     if (lower.includes('gemini')) return 'Google';
     if (lower.includes('llama')) return 'Meta';
@@ -88,7 +95,7 @@ export const ModelsTab: React.FC<ModelsTabProps> = ({
   }, [models, modelSearch]);
 
   return (
-    <div className="space-y-2.5 sm:space-y-3">
+    <div className="space-y-2.5 sm:space-y-3" aria-busy={memuat || undefined}>
       <div className="flex items-center gap-2">
         <div className="relative flex-1 min-w-0">
           <Search className="w-3.5 h-3.5 text-text-muted absolute left-2.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
@@ -105,7 +112,7 @@ export const ModelsTab: React.FC<ModelsTabProps> = ({
           <button
             type="button"
             onClick={() => handleSyncModels(selectedProvider)}
-            disabled={syncingId === selectedProvider.id}
+            disabled={syncingId === selectedProvider.id || memuat}
             aria-label={t('penyedia.tarikModelAria')}
             className="p-1.5 sm:p-2 min-w-[44px] min-h-[44px] sm:pointer-fine:min-w-[28px] sm:pointer-fine:min-h-[28px] rounded-lg bg-bg-surface-2 text-text-primary border border-border hover:bg-border/60 hover:text-white transition-colors cursor-pointer disabled:opacity-50 flex-shrink-0 inline-flex items-center justify-center focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
           >
@@ -120,8 +127,9 @@ export const ModelsTab: React.FC<ModelsTabProps> = ({
           <button
             type="button"
             onClick={onOpenAddModelModal}
+            disabled={memuat}
             aria-label={t('penyedia.tambahModelManual')}
-            className="p-1.5 sm:p-2 min-w-[44px] min-h-[44px] sm:pointer-fine:min-w-[28px] sm:pointer-fine:min-h-[28px] rounded-lg bg-accent text-white hover:bg-accent-hover transition-colors cursor-pointer flex-shrink-0 inline-flex items-center justify-center focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+            className="p-1.5 sm:p-2 min-w-[44px] min-h-[44px] sm:pointer-fine:min-w-[28px] sm:pointer-fine:min-h-[28px] rounded-lg bg-accent text-white hover:bg-accent-hover transition-colors cursor-pointer disabled:opacity-50 flex-shrink-0 inline-flex items-center justify-center focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
           >
             <Plus className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -200,7 +208,7 @@ export const ModelsTab: React.FC<ModelsTabProps> = ({
                   <div role="status" aria-live="polite" className={`px-2 py-1.5 rounded-lg border text-label flex items-center justify-between gap-2 animate-fade-in ${testResult.ok ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300' : 'bg-red-500/10 border-red-500/30 text-red-300'}`}>
                     <span className="flex items-center gap-1.5 min-w-0 font-bold truncate">
                       {testResult.ok ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 flex-shrink-0" aria-hidden="true" /> : <AlertTriangle className="w-3.5 h-3.5 text-red-400 flex-shrink-0" aria-hidden="true" />}
-                      <span className="truncate">{testResult.ok ? t('penyedia.ujiOk') : t('penyedia.ujiGagalLabel')}{testResult.latency_ms > 0 && ` · ${testResult.latency_ms} ms`}</span>
+                      <span className="truncate">{testResult.ok ? t('penyedia.ujiOk') : t('penyedia.ujiGagalLabel')}{(testResult.ok || testResult.latency_ms > 0) && ` · ${testResult.latency_ms} ms`}</span>
                     </span>
                     <span className="font-mono flex-shrink-0 text-label">{testResult.timestamp}</span>
                   </div>
@@ -212,8 +220,15 @@ export const ModelsTab: React.FC<ModelsTabProps> = ({
       ) : (
         <div className="p-3 sm:p-5 rounded-xl border border-dashed border-border text-center space-y-2">
           <Bot className="w-8 h-8 text-text-muted mx-auto" aria-hidden="true" />
-          <p className="text-xs text-text-secondary">{gagalMuat ? t('penyedia.modelBelumDimuat') : modelSearch ? t('penyedia.modelTidakCocok') : t('penyedia.belumAdaModel')}</p>
-          {!gagalMuat && (
+          {memuat ? (
+            <p role="status" aria-busy="true" className="text-xs text-text-secondary inline-flex items-center gap-2">
+              <RefreshCw className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+              {t('penyedia.memuatModel')}
+            </p>
+          ) : (
+            <p className="text-xs text-text-secondary">{gagalMuat ? t('penyedia.modelBelumDimuat') : modelSearch ? t('penyedia.modelTidakCocok') : t('penyedia.belumAdaModel')}</p>
+          )}
+          {!gagalMuat && !memuat && (
             <div className="pt-2 flex justify-center gap-2">
               <Button variant="secondary" size="sm" onClick={() => handleSyncModels(selectedProvider)} disabled={syncingId === selectedProvider.id} icon={<DownloadCloud className="w-3.5 h-3.5" aria-hidden="true" />}>{t('penyedia.tarikModelUpstream')}</Button>
               <Button variant="primary" size="sm" onClick={onOpenAddModelModal} icon={<Plus className="w-3.5 h-3.5" aria-hidden="true" />}>{t('penyedia.tambahManual')}</Button>

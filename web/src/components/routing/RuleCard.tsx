@@ -205,7 +205,11 @@ export const RuleCard: React.FC<RuleCardProps> = ({
               disabled={rulesBasi || isToggling}
               onToggle={() => void onToggle(rule)}
               title={rule.enabled ? t('perutean.nonaktifkanAturan') : t('perutean.aktifkanAturan')}
-              ariaLabel={rule.enabled ? t('perutean.nonaktifkanAturan') : t('perutean.aktifkanAturan')}
+              ariaLabel={
+                rule.enabled
+                  ? t('perutean.nonaktifkanAturanAria', { nama: rule.name })
+                  : t('perutean.aktifkanAturanAria', { nama: rule.name })
+              }
             />
           </div>
         </div>
@@ -391,14 +395,16 @@ export const RuleCard: React.FC<RuleCardProps> = ({
                 {rule.providers && rule.providers.length > 0 ? (
                   rule.providers.map((rp) => {
                     const p = providers.find((prov) => prov.id === rp.provider_id);
-                    const pName = p ? p.display_name || p.name : rp.provider_id.slice(0, 8);
+                    // Audit tahap 3: penyedia tak ditemukan memakai
+                    // label generik kamus, bukan potongan ID mentah.
+                    const pName = p ? p.display_name || p.name : t('perutean.penyediaTerpilih');
                     return (
                       <span
                         key={rp.provider_id}
                         className="px-2 py-0.5 rounded text-label font-medium bg-bg-surface-1 text-text-secondary border border-border"
                       >
                         {pName}
-                        {rp.weight ? ` (w:${rp.weight})` : ''}
+                        {rp.weight != null ? ` (w:${rp.weight})` : ''}
                       </span>
                     );
                   })

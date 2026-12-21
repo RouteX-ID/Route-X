@@ -132,7 +132,9 @@ describe('sensus permukaan pemakai helper labelStatus (B-955..B-960)', () => {
     expect(src).toContain('labelStatusEgress(');
     expect(src).not.toContain("{pool.enabled ? 'active' : 'disabled'}");
     expect(src).not.toContain('[ENCRYPTED AT REST]');
-    expect(src).toContain("t('egress.terenkripsi')"); expect(kamusId['egress.terenkripsi']).toBe('[Terenkripsi]');
+    // Audit tahap 3: masked_hint kosong tampil '—' (belum terukur),
+    // bukan klaim '[Terenkripsi]' karangan; kuncinya dihapus.
+    expect(src).toContain("pool.masked_hint || '—'");
   });
 
   it('B-959: badge kesehatan drawer Providers seluruhnya dari labelKesehatan', () => {

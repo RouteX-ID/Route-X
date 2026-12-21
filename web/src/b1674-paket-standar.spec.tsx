@@ -217,9 +217,10 @@ describe('B-1674: lantai target sentuh kontrol utama & padat', () => {
 
   it('RuleCard: tiga tombol kaki kartu berlantai 44px di ponsel', () => {
     const s = baca('components/routing/RuleCard.tsx');
-    const hitung = s.split('min-h-[44px] sm:min-h-[34px]').length - 1;
+    // Audit tahap 3: lantai desktop hanya pointer-fine (kelas refactor).
+    const hitung = s.split('min-h-[44px] sm:pointer-fine:min-h-[34px]').length - 1;
     expect(hitung).toBe(3);
-    expect(s).not.toContain('min-h-[38px] sm:min-h-[34px]');
+    expect(s).not.toContain('min-h-[38px] sm:pointer-fine:min-h-[34px]');
   });
 
   it('tombol tutup Toast berlantai padat 28px', () => {

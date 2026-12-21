@@ -59,7 +59,9 @@ export const EgressPoolCard: React.FC<EgressPoolCardProps> = ({
             {pool.name || t('egress.tanpaNama')}
           </h3>
           <span className="text-label text-text-muted font-mono uppercase">
-            {(pool.kind || t('egress.proksiJenis'))} • {pool.region || 'Global'}
+            {/* Audit tahap 3: region kosong belum terukur — bukan
+                karangan 'Global'. */}
+            {(pool.kind || t('egress.proksiJenis'))} • {pool.region || '—'}
           </span>
           {pool.description ? (
             // Audit UI/UX Des 2026: deskripsi boleh 2 baris — dulu
@@ -114,7 +116,9 @@ export const EgressPoolCard: React.FC<EgressPoolCardProps> = ({
         {/* Refaktor UI/UX Des 2026: URL proksi bertopeng adalah data,
             bukan aksi — teks redup, bukan aksen tautan. */}
         <span className="text-text-muted truncate flex-1 min-w-0" title={pool.masked_hint || undefined}>
-          {pool.masked_hint || t('egress.terenkripsi')}
+          {/* Audit tahap 3: masked_hint kosong belum terukur —
+              bukan klaim 'terenkripsi' karangan. */}
+          {pool.masked_hint || '—'}
         </span>
       </div>
 

@@ -47,9 +47,12 @@ afterEach(() => aturBahasaAktif('id'));
 describe('i18n PR-I3 bagian 1: permukaan penyedia berbahasa Inggris', () => {
   it('ProviderCard: label, aria, dan ringkasan kredensial Inggris (jamak satu)', () => {
     aturBahasaAktif('en');
+    // Audit tahap 3: egressTerukur eksplisit — label Direct hanya
+    // sah bila daftar pool sudah terukur.
     render(
       <ProviderCard
         provider={provider}
+        egressTerukur
         poolSummary={{
           credentials: [
             { id: 'c1', label: 'kunci-1', enabled: true },

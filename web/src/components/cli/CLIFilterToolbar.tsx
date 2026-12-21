@@ -143,7 +143,7 @@ export const CLIFilterToolbar: React.FC<CLIFilterToolbarProps> = ({
             placeholder={t('cli.cariCliPlaceholder')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="input-ringkas min-h-[44px] sm:min-h-[34px] w-full bg-bg-surface-2 border border-border rounded-md pl-9 pr-3 py-1.5 text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
+            className="input-ringkas min-h-[44px] sm:pointer-fine:min-h-[34px] w-full bg-bg-surface-2 border border-border rounded-md pl-9 pr-3 py-1.5 text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
           />
         </div>
 
@@ -160,7 +160,7 @@ export const CLIFilterToolbar: React.FC<CLIFilterToolbarProps> = ({
               // ketidaksejajaran 2px yang sudah diselesaikan B-1848
               // (PR #81). triggerClassName menimpa min-h-[32px]
               // varian compact hanya untuk pemicu ini (bukan global).
-              triggerClassName="min-h-[44px] sm:min-h-[34px]"
+              triggerClassName="min-h-[44px] sm:pointer-fine:min-h-[34px]"
               value={selectedCategory}
               onChange={(val) => setSelectedCategory(val)}
               options={[

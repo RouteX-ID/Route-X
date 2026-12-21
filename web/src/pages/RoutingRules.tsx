@@ -69,7 +69,12 @@ export const RoutingRules: React.FC = () => {
   // PR-I4: nama sumber sebagai kunci kamus, diterjemahkan saat tampil.
   const [sumberTerpotong, setSumberTerpotong] = useState<KunciBahasa[]>([]);
 
+  // Audit tahap 3: penjaga balapan muat — hanya panggilan
+  // terakhir yang boleh menulis state / mematikan loading;
+  // panggilan lama yang selesai belakangan tidak menimpa data baru.
+  const loadSeqRef = useRef(0);
   const loadRules = async () => {
+    const seq = ++loadSeqRef.current;
     setIsRulesLoading(true);
     try {
       const [resRules, resModels, resProv] = await Promise.allSettled([
@@ -77,6 +82,7 @@ export const RoutingRules: React.FC = () => {
         api.models.listAll(),
         api.providers.listAll(),
       ]);
+      if (loadSeqRef.current !== seq) return;
 
       if (resRules.status === 'fulfilled') {
         setRules(resRules.value?.items || []);
@@ -104,16 +110,31 @@ export const RoutingRules: React.FC = () => {
       }
 
       // Penanda terpotong per sumber (sisa V-FF-28): daftar yang tidak
-      // terbaca utuh tidak boleh tampil seolah lengkap.
-      const terpotong: KunciBahasa[] = [];
-      if (resRules.status === 'fulfilled' && resRules.value?.terpotong) terpotong.push('perutean.sumberAturanRouting');
-      if (resModels.status === 'fulfilled' && resModels.value?.terpotong) terpotong.push('perutean.sumberModel');
-      if (resProv.status === 'fulfilled' && !Array.isArray(resProv.value) && resProv.value?.terpotong) terpotong.push('perutean.sumberProvider');
-      setSumberTerpotong(terpotong);
+      // terbaca utuh tidak boleh tampil seolah lengkap. Audit tahap 3:
+      // sumber yang refetch-nya DITOLAK mempertahankan flag lama —
+      // data lamanya masih tampil, jadi peringatan kelengkapannya
+      // tidak boleh hilang hanya karena muat ulang gagal.
+      setSumberTerpotong((prev) => {
+        const terpotong: KunciBahasa[] = [];
+        const nilai = (
+          hasil: PromiseSettledResult<{ terpotong?: boolean } | unknown[]>,
+          kunci: KunciBahasa,
+        ) => {
+          if (hasil.status === 'fulfilled') {
+            if (!Array.isArray(hasil.value) && hasil.value?.terpotong) terpotong.push(kunci);
+          } else if (prev.includes(kunci)) {
+            terpotong.push(kunci);
+          }
+        };
+        nilai(resRules, 'perutean.sumberAturanRouting');
+        nilai(resModels, 'perutean.sumberModel');
+        nilai(resProv, 'perutean.sumberProvider');
+        return terpotong;
+      });
     } catch (err: unknown) {
-      setRulesError({ galat: err });
+      if (loadSeqRef.current === seq) setRulesError({ galat: err });
     } finally {
-      setIsRulesLoading(false);
+      if (loadSeqRef.current === seq) setIsRulesLoading(false);
     }
   };
 
@@ -140,7 +161,9 @@ export const RoutingRules: React.FC = () => {
     } catch (err: unknown) {
       toast.error(t('perutean.gagalUbahStatusAturan', { pesan: getErrorMessage(err) }));
     } finally {
-      setTogglingRuleId(null);
+      // Audit tahap 3: hanya bersihkan bila masih milik aturan ini —
+      // toggle aturan lain yang mulai belakangan tidak ikut terbuka.
+      setTogglingRuleId((prev) => (prev === r.id ? null : prev));
     }
   };
 
@@ -255,7 +278,7 @@ export const RoutingRules: React.FC = () => {
                 biasa, dilewatkan App ke penjaga navigasi (B-1222). */}
             <a
               href={`#${RUTE.kesehatan}`}
-              className="inline-flex items-center gap-0.5 text-text-muted hover:text-text-primary underline-offset-2 hover:underline whitespace-nowrap"
+              className="inline-flex items-center gap-0.5 text-text-muted hover:text-text-primary underline-offset-2 hover:underline whitespace-nowrap min-h-[44px] sm:pointer-fine:min-h-[28px]"
             >
               {t('perutean.pemutusDiKesehatan')}
               <ArrowUpRight className="w-3 h-3" aria-hidden="true" />
@@ -321,6 +344,7 @@ export const RoutingRules: React.FC = () => {
       )}
 
       {isRulesLoading && rules.length === 0 ? (
+        <div role="status" aria-busy="true" aria-label={t('perutean.memuatDaftar')}>
         <div className="space-y-3 animate-pulse" aria-hidden="true">
           {[...Array(3)].map((_, idx) => (
             <div key={idx} className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5 space-y-3">
@@ -334,6 +358,7 @@ export const RoutingRules: React.FC = () => {
               <Skeleton className="h-12" />
             </div>
           ))}
+        </div>
         </div>
       ) : keadaanMuat({ memuat: isRulesLoading, gagal: rulesError != null, jumlah: rules.length }) === 'gagal' ? (
         // B-409: muatan aturan gagal — daftar kosong berarti belum
@@ -362,7 +387,7 @@ export const RoutingRules: React.FC = () => {
           }
         />
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-3" aria-busy={isRulesLoading}>
           {rules.map((r) => (
             <RuleCard
               key={r.id}
@@ -400,7 +425,12 @@ export const RoutingRules: React.FC = () => {
         }
         subtitle={t('perutean.simulasiDeskripsi')}
       >
-        <PanelSimulasiRouting models={models} />
+        <PanelSimulasiRouting
+          models={models}
+          modelGalat={modelsError ? getErrorMessage(modelsError.galat) : null}
+          modelMemuat={isRulesLoading && models.length === 0 && !modelsError}
+          modelTerpotong={sumberTerpotong.includes('perutean.sumberModel')}
+        />
       </Drawer>
 
       {/* Drawer Buat Routing Rule */}

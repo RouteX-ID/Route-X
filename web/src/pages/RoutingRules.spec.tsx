@@ -545,3 +545,83 @@ describe('RoutingRules — CTA tunggal saat kosong (B-1673)', () => {
     ).toBeInTheDocument();
   });
 });
+
+// Audit tahap 3 temuan 2+4: loadRules ber-seq (panggilan lama
+// tidak menimpa data baru / mematikan loading panggilan baru) dan
+// finally toggle hanya membersihkan indikator miliknya sendiri.
+describe('RoutingRules — audit tahap 3: seq muat + pending toggle', () => {
+  const buatAturan = (id: string, name: string): RoutingRule => ({
+    id,
+    name,
+    description: '',
+    priority: 10,
+    match_model_id: MODEL_GPT5.id,
+    match_capabilities: [],
+    strategy: 'priority',
+    max_attempts: 2,
+    backoff_ms: 100,
+    failure_threshold: 5,
+    open_duration_ms: 30000,
+    half_open_probes: 2,
+    enabled: true,
+    created_at: '',
+    updated_at: '',
+    providers: [],
+  });
+
+  it('muat lama yang selesai belakangan tidak menimpa hasil muat terbaru', async () => {
+    vi.clearAllMocks();
+    // Sumber model gagal pada muatan awal → banner sumber gagal
+    // membawa tombol Coba Lagi sebagai pemicu muat ulang.
+    vi.mocked(api.routing.listAll).mockResolvedValue({ items: [buatAturan('r-lama', 'Aturan Lama')] });
+    vi.mocked(api.models.listAll).mockRejectedValueOnce(new Error('model putus'));
+    vi.mocked(api.providers.listAll).mockResolvedValue({ items: [PROVIDER_A] });
+    render(<RoutingRules />);
+    await screen.findByText('Aturan Lama');
+    const cobaLagi = await screen.findByRole('button', { name: 'Coba Lagi' });
+
+    // Muat #2 tertunda, lalu muat #3 (banner masih tampil selama
+    // galat lama belum terganti) selesai lebih dulu dengan data baru.
+    let selesaikanLama!: (v: { items: RoutingRule[] }) => void;
+    vi.mocked(api.routing.listAll).mockImplementationOnce(
+      () => new Promise((res) => { selesaikanLama = res; }),
+    );
+    vi.mocked(api.models.listAll).mockResolvedValue({ items: [MODEL_GPT5] });
+    fireEvent.click(cobaLagi);
+    vi.mocked(api.routing.listAll).mockResolvedValueOnce({ items: [buatAturan('r-baru', 'Aturan Baru')] });
+    fireEvent.click(cobaLagi);
+    await screen.findByText('Aturan Baru');
+
+    // Muat #2 selesai belakangan dengan data lama — wajib diabaikan.
+    selesaikanLama({ items: [buatAturan('r-lama', 'Aturan Lama')] });
+    await waitFor(() => expect(screen.getByText('Aturan Baru')).toBeInTheDocument());
+    expect(screen.queryByText('Aturan Lama')).toBeNull();
+  });
+
+  it('finally toggle aturan A tidak membuka indikator toggle aturan B', async () => {
+    vi.clearAllMocks();
+    vi.mocked(api.models.listAll).mockResolvedValue({ items: [MODEL_GPT5] });
+    vi.mocked(api.providers.listAll).mockResolvedValue({ items: [PROVIDER_A] });
+    await renderHalaman([buatAturan('r-a', 'Aturan A'), buatAturan('r-b', 'Aturan B')]);
+
+    const penunda = new Map<string, () => void>();
+    vi.mocked(api.routing.toggle).mockImplementation(
+      (id: string) => new Promise((res) => { penunda.set(id, () => res({} as RoutingRule)); }),
+    );
+    fireEvent.click(screen.getByRole('switch', { name: /Nonaktifkan aturan Aturan A/ }));
+    fireEvent.click(screen.getByRole('switch', { name: /Nonaktifkan aturan Aturan B/ }));
+    expect(screen.getByRole('switch', { name: /Nonaktifkan aturan Aturan B/ })).toBeDisabled();
+
+    // Toggle A selesai + muat ulangnya tuntas; B masih berjalan,
+    // switch B wajib tetap nonaktif.
+    penunda.get('r-a')!();
+    await waitFor(() =>
+      expect(screen.getByRole('switch', { name: /Nonaktifkan aturan Aturan A/ })).not.toBeDisabled(),
+    );
+    expect(screen.getByRole('switch', { name: /Nonaktifkan aturan Aturan B/ })).toBeDisabled();
+    penunda.get('r-b')!();
+    await waitFor(() =>
+      expect(screen.getByRole('switch', { name: /Nonaktifkan aturan Aturan B/ })).not.toBeDisabled(),
+    );
+  });
+});

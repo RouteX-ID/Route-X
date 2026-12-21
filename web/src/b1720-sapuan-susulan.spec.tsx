@@ -391,13 +391,15 @@ describe('B-1727 (ronde 1 Neon): CTA keadaan kosong menginisialisasi form sepert
 describe('B-1727 (ronde 1 Neon, UI #4/#5): lantai + padding form inline CredentialsTab', () => {
   // B-1904 R7 tahap 1: panel strategi di induk, panel form di anak — gabungan.
   const src = baca('components/providers/CredentialsTab.tsx') + baca('components/providers/FormTambahKredensial.tsx') + baca('components/providers/KartuSesiOAuth.tsx') + baca('components/providers/PoolKredensialStandar.tsx');
-  it('input #cred-label & #cred-secret sm:min-h-[38px]; sm:min-h-0 punah dari keduanya', () => {
-    expect(hitung(src, 'sm:min-h-[38px]')).toBeGreaterThanOrEqual(3);
+  it('input #cred-label & #cred-secret sm:pointer-fine:min-h-[38px]; sm:min-h-0 punah dari keduanya', () => {
+    // Audit tahap 3: penyusutan desktop hanya pointer-fine —
+    // tablet sentuh ≥sm mempertahankan lantai 44px.
+    expect(hitung(src, 'sm:pointer-fine:min-h-[38px]')).toBeGreaterThanOrEqual(3);
     expect(src).not.toContain('py-1.5 min-h-[44px] sm:min-h-0');
     expect(src).not.toContain('pr-9 min-h-[44px] sm:min-h-0');
   });
-  it('kedua sub-tab autentikasi sm:min-h-[30px]; 28px lama punah dari sub-tab', () => {
-    expect(hitung(src, 'min-h-[44px] sm:min-h-[30px] font-medium')).toBe(2);
+  it('kedua sub-tab autentikasi sm:pointer-fine:min-h-[30px]; 28px lama punah dari sub-tab', () => {
+    expect(hitung(src, 'min-h-[44px] sm:pointer-fine:min-h-[30px] font-medium')).toBe(2);
     expect(src).not.toContain('min-h-[44px] sm:min-h-[28px] font-medium');
   });
   it('panel strategi + panel form inline p-3 sm:p-5', () => {

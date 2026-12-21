@@ -1,3 +1,4 @@
+// Audit tahap 3: aria-label switch kini memuat nama aturan — query nama memakai regex.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { RoutingRules } from './RoutingRules';
@@ -109,7 +110,7 @@ describe('RoutingRules — banner + nama basi per sumber sekunder (B-674)', () =
     // Toggle memicu loadRules ulang; kali ini model gagal,
     // rules + provider tetap sukses — daftar model lama bertahan.
     mockModelsListAll.mockRejectedValue(new Error('daftar model 502'));
-    fireEvent.click(screen.getByRole('switch', { name: 'Nonaktifkan aturan' }));
+    fireEvent.click(screen.getByRole('switch', { name: /Nonaktifkan aturan/ }));
 
     expect(await screen.findByText(/memakai data terakhir yang berhasil dimuat/)).toBeInTheDocument();
     expect(screen.queryByText(/daftar terkait belum terukur/)).not.toBeInTheDocument();

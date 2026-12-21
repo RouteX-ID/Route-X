@@ -1,3 +1,4 @@
+// Audit tahap 3: aria-label switch kini memuat nama aturan — query nama memakai regex.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
 import { RoutingRules } from './RoutingRules';
@@ -93,7 +94,7 @@ describe('RoutingRules — penjaga pending toggle aturan (B-984)', () => {
     mockToggle.mockImplementation(() => promise);
     render(<RoutingRules />);
 
-    const tombol = await screen.findByRole('switch', { name: 'Nonaktifkan aturan' });
+    const tombol = await screen.findByRole('switch', { name: /Nonaktifkan aturan/ });
     fireEvent.click(tombol);
     expect(mockToggle).toHaveBeenCalledTimes(1);
     expect(mockToggle).toHaveBeenCalledWith('r-uji', false);
@@ -108,7 +109,7 @@ describe('RoutingRules — penjaga pending toggle aturan (B-984)', () => {
     // mengangkat isRulesLoading) — raih switch segar, bukan
     // referensi lama yang sudah terlepas dari DOM.
     await waitFor(() => {
-      expect(screen.getByRole('switch', { name: 'Nonaktifkan aturan' })).not.toBeDisabled();
+      expect(screen.getByRole('switch', { name: /Nonaktifkan aturan/ })).not.toBeDisabled();
     });
   });
 });
