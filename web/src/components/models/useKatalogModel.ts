@@ -3,6 +3,7 @@ import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../api/client';
 import type { Model, Price, Provider, ProviderModel } from '../../types';
 import { pesanGalatMentah } from '../../utils/error';
+import { muatDaftarProvider } from '../../lib/daftarProvider';
 import {
   buatAntrean,
   keadaanHargaDariRiwayat,
@@ -46,11 +47,11 @@ export function useKatalogModel() {
 
   const qPenyedia = useQuery({
     queryKey: ['providers'],
-    queryFn: async () => {
-      const res = await api.providers.listAll();
-      const items = Array.isArray(res) ? res : (res as { items?: Provider[] }).items || [];
-      return { items, terpotong: !Array.isArray(res) && !!(res as { terpotong?: boolean }).terpotong };
-    },
+    // Bentuk data sama persis dengan useDataProviders, termasuk
+    // stempel versi permintaan (review 6448865019) — cache
+    // bersama tidak boleh berganti bentuk tergantung halaman
+    // yang memicu fetch-nya.
+    queryFn: muatDaftarProvider,
     staleTime: 0,
   });
   const penyedia: Provider[] = useMemo(() => qPenyedia.data?.items ?? [], [qPenyedia.data]);

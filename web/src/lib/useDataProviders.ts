@@ -8,6 +8,7 @@ import { useBahasa } from './bahasa/BahasaProvider';
 import { bahasaAktif } from './bahasa/inti';
 import { pesanGalatMentah } from '../utils/error';
 import { usePendingPerId } from './usePendingPerId';
+import { muatDaftarProvider } from './daftarProvider';
 
 // B-1904 R7 Providers tahap 3: data + handler toggle/sync/hapus
 // halaman Providers dipindah utuh dari Providers.tsx ke hook ini.
@@ -42,14 +43,15 @@ export function useDataProviders(opsi: {
   // menampilkan peringatan, bukan tampil seolah lengkap.
   const { data: provsData, isLoading: isProvidersLoading, isFetching: providersFetching, isError: isProvidersError, error: providersError, refetch: refetchProviders } = useQuery({
     queryKey: ['providers'],
-    queryFn: async () => {
-      const res = await api.providers.listAll();
-      const items = Array.isArray(res) ? res : (res as { items?: Provider[] }).items || [];
-      return { items, terpotong: !Array.isArray(res) && !!(res as { terpotong?: boolean }).terpotong };
-    },
+    // Review 6448865019: muatDaftarProvider menstempel versi
+    // permintaan (urutan mulai fetch) ke data daftar — halaman
+    // membedakan respons pra-mutasi dari bacaan pasca-mutasi
+    // dengannya, bukan dari nilai konfigurasinya.
+    queryFn: muatDaftarProvider,
   });
   const providers: Provider[] = provsData?.items ?? [];
   const providersTerpotong = !!provsData?.terpotong;
+  const providersVersiPermintaan = provsData?.versiPermintaan ?? 0;
 
   const { data: poolsData, isError: isPoolsError, isFetching: poolsFetching } = useQuery({
     queryKey: ['egressPools'],
@@ -463,6 +465,7 @@ export function useDataProviders(opsi: {
     refetchProviders,
     providers,
     providersTerpotong,
+    providersVersiPermintaan,
     poolsData,
     isPoolsError,
     egressPools,

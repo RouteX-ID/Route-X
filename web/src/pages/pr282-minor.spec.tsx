@@ -51,6 +51,11 @@ import type { api as ApiClient } from '../api/client';
 // rincian paralel; callback simpan ID + field termutasi saja
 // (snapshot lama tidak menimpa field bersamaan); sapuan galat
 // mutasi yang mungkin mengubah server-side.
+// Review 6448865019: penolakan daftar basi berdasarkan URUTAN
+// PERMINTAAN, bukan himpunan nilai lama — respons pra-mutasi
+// ditolak, tetapi bacaan pasca-mutasi yang kembali ke nilai
+// lama (konsol lain / mutasi kembali respons hilang) diterima:
+// overlay bersih, generasi naik, hasil uji lama hilang.
 
 vi.mock('focus-trap-react', async () => {
   const { Passthrough } = await import('../test/mock-bersama');
@@ -1980,11 +1985,30 @@ describe('PR #282 review 6447791558 — galat refresh, daftar basi, paralel, sna
     expect(screen.queryByText(/Uji ok · 10 ms/)).toBeNull();
   });
 
-  it('daftar basi sesudah preset egress: pindah provider tidak membuang uji konfigurasi baru', async () => {
+  it('daftar cache pra-mutasi sesudah preset egress: pindah provider tidak membuang uji konfigurasi baru', async () => {
     mockEgressList.mockResolvedValue({ items: [POOL_A] });
-    // Daftar provider selalu basi (egress lama) — muat ulang
-    // sesudah preset belum membawa pool baru.
-    mockListAll.mockResolvedValue({ items: [PROV_A, PROV_B] });
+    // Review 6448865019: yang sah ditolak adalah daftar yang
+    // permintaannya DIMULAI sebelum mutasi preset dicatat —
+    // di sini cache daftar pra-mutasi (egress lama) yang masih
+    // tampil selagi bacaan konfirmasi pasca-mutasi belum tiba.
+    // Bacaan yang dimulai sesudah mutasi adalah keadaan server
+    // kini (lihat describe review 6448865019 di bawah).
+    let selesaikanKonfirmasi!: (v: { items: Provider[] }) => void;
+    let panggilanDaftar = 0;
+    mockListAll.mockImplementation(() => {
+      panggilanDaftar += 1;
+      if (panggilanDaftar === 1) {
+        return Promise.resolve({ items: [PROV_A, PROV_B] });
+      }
+      if (panggilanDaftar === 2) {
+        return new Promise<{ items: Provider[] }>((res) => {
+          selesaikanKonfirmasi = res;
+        });
+      }
+      return Promise.resolve({
+        items: [{ ...PROV_A, egress_pool_id: 'pool-a' }, PROV_B],
+      });
+    });
     let selesaikanUji!: (v: { status: string; latency_ms: number }) => void;
     mockTestModel.mockImplementation(
       () =>
@@ -1997,6 +2021,8 @@ describe('PR #282 review 6447791558 — galat refresh, daftar basi, paralel, sna
     fireEvent.click(
       await screen.findByRole('tab', { name: /Pengaturan & Proksi/ }),
     );
+    // Preset dipilih; bacaan konfirmasi pasca-mutasi (panggilan
+    // daftar ke-2) digantung, cache daftar masih pra-mutasi.
     await act(async () => {
       fireEvent.click(
         await screen.findByRole('button', { name: /Pool Alpha/ }),
@@ -2005,9 +2031,14 @@ describe('PR #282 review 6447791558 — galat refresh, daftar basi, paralel, sna
     expect(mockUpdateProvider).toHaveBeenCalledWith('prov-a', {
       egress_pool_id: 'pool-a',
     });
+    expect(panggilanDaftar).toBe(2);
+    expect(
+      screen.getByRole('button', { name: /Pool Alpha/ }),
+    ).toHaveAttribute('aria-pressed', 'true');
 
     // Uji konfigurasi baru (pool Alpha) dimulai, lalu operator
-    // pindah ke provider B selagi daftar A masih basi.
+    // pindah ke provider B dan kembali ke A lewat kartu daftar
+    // pra-mutasi (egress lama) selagi konfirmasi belum tiba.
     fireEvent.click(await screen.findByRole('tab', { name: /Model Upstream/ }));
     fireEvent.click(
       await screen.findByRole('button', {
@@ -2016,15 +2047,31 @@ describe('PR #282 review 6447791558 — galat refresh, daftar basi, paralel, sna
     );
     expect(mockTestModel).toHaveBeenCalledWith('prov-a', 'model-alpha');
     await bukaDrawer('Provider Beta');
+    await bukaDrawer('Provider Alpha');
     await act(async () => {
       selesaikanUji({ status: 'healthy', latency_ms: 10 });
     });
-    // Hasil + toast uji konfigurasi baru tidak dibuang entri basi.
+    // Hasil + toast uji konfigurasi baru tidak dibuang daftar
+    // pra-mutasi, dan objek terpilih tetap pool baru.
     expect(useToast().toast.success).toHaveBeenCalledWith(
       expect.stringContaining('model-alpha'),
       expect.anything(),
     );
-    await bukaDrawer('Provider Alpha');
+    expect(await screen.findByText(/Uji ok · 10 ms/)).toBeInTheDocument();
+    fireEvent.click(
+      await screen.findByRole('tab', { name: /Pengaturan & Proksi/ }),
+    );
+    expect(
+      await screen.findByRole('button', { name: /Pool Alpha/ }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    // Bacaan konfirmasi pasca-mutasi tiba berisi pool baru:
+    // overlay gugur sebagai konfirmasi, hasil uji tetap sah.
+    await act(async () => {
+      selesaikanKonfirmasi({
+        items: [{ ...PROV_A, egress_pool_id: 'pool-a' }, PROV_B],
+      });
+    });
+    fireEvent.click(await screen.findByRole('tab', { name: /Model Upstream/ }));
     expect(await screen.findByText(/Uji ok · 10 ms/)).toBeInTheDocument();
   });
 
@@ -2155,12 +2202,36 @@ describe('PR #282 review 6447791558 — galat refresh, daftar basi, paralel, sna
 
   it('simpan URL bersamaan preset egress: snapshot lama tidak menimpa pool baru', async () => {
     mockEgressList.mockResolvedValue({ items: [POOL_A] });
+    // Daftar membaca keadaan server apa adanya (review
+    // 6448865019: bacaan pasca-mutasi adalah kenyataan kini) —
+    // pool baru terbaca sesudah preset terapan, URL baru
+    // sesudah simpan selesai; yang diuji di sini gabungan field
+    // parsialnya, bukan daftar basi tanpa batas.
+    let egressServer: string | undefined;
+    let urlServer = PROV_A.base_url;
+    mockListAll.mockImplementation(() =>
+      Promise.resolve({
+        items: [
+          { ...PROV_A, egress_pool_id: egressServer, base_url: urlServer },
+          PROV_B,
+        ],
+      }),
+    );
     let selesaikanSimpan!: (v: Record<string, never>) => void;
     mockUpdateProvider.mockImplementation(
-      (_id: string, data: { egress_pool_id?: string }) => {
-        if (data.egress_pool_id !== undefined) return Promise.resolve({});
+      (
+        _id: string,
+        data: { egress_pool_id?: string; base_url?: string },
+      ) => {
+        if (data.egress_pool_id !== undefined) {
+          egressServer = data.egress_pool_id || undefined;
+          return Promise.resolve({});
+        }
         return new Promise<Record<string, never>>((res) => {
-          selesaikanSimpan = res;
+          selesaikanSimpan = (v) => {
+            urlServer = data.base_url ?? urlServer;
+            res(v);
+          };
         });
       },
     );
@@ -2252,5 +2323,204 @@ describe('PR #282 review 6447791558 — galat refresh, daftar basi, paralel, sna
     });
     expect(onMutasi).toHaveBeenCalledWith('prov-a');
     expect(loadProviderDetails).toHaveBeenCalledWith('prov-a');
+  });
+});
+
+describe('PR #282 review 6448865019 — versi permintaan daftar vs overlay lokal', () => {
+  const buatModel = (id: string, nama: string): ProviderModel => ({
+    id,
+    model_id: `model-${id}`,
+    provider_id: 'prov-a',
+    upstream_model_name: nama,
+    enabled: true,
+    created_at: '2026-01-01T00:00:00Z',
+  });
+
+  const bukaDrawer = async (nama: string) => {
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: `Kelola model dan akun penyedia ${nama}`,
+      }),
+    );
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockListAll.mockResolvedValue({ items: [PROV_A, PROV_B] });
+    mockEgressList.mockResolvedValue({ items: [POOL_A] });
+    mockModels.mockResolvedValue({
+      items: [buatModel('pm-a', 'model-alpha')],
+    });
+    mockTestModel.mockResolvedValue({ status: 'healthy', latency_ms: 10 });
+    mockUpdateProvider.mockResolvedValue({});
+    mockCredentialsList.mockResolvedValue({ items: [] });
+    mockListOAuthSessions.mockResolvedValue({ items: [] });
+  });
+
+  it('bacaan segar kembali ke egress lama diterima: overlay bersih, hasil uji konfigurasi tak aktif hilang', async () => {
+    // Bacaan konfirmasi sesudah preset GAGAL, jadi overlay pool
+    // baru belum terkonfirmasi saat konsol lain mengembalikan
+    // preset ke Direct. Bacaan berikutnya dimulai sesudah
+    // mutasi lokal dicatat: isinya (egress lama) adalah
+    // kenyataan kini, bukan daftar basi — overlay wajib gugur
+    // dan generasi naik membuang hasil uji pool yang tak aktif.
+    let panggilanDaftar = 0;
+    mockListAll.mockImplementation(() => {
+      panggilanDaftar += 1;
+      if (panggilanDaftar === 2) {
+        return Promise.reject(new Error('konfirmasi putus'));
+      }
+      return Promise.resolve({ items: [PROV_A, PROV_B] });
+    });
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <Providers />
+      </QueryClientProvider>,
+    );
+    await bukaDrawer('Provider Alpha');
+    fireEvent.click(
+      await screen.findByRole('tab', { name: /Pengaturan & Proksi/ }),
+    );
+    await act(async () => {
+      fireEvent.click(
+        await screen.findByRole('button', { name: /Pool Alpha/ }),
+      );
+    });
+    expect(
+      screen.getByRole('button', { name: /Pool Alpha/ }),
+    ).toHaveAttribute('aria-pressed', 'true');
+
+    // Hasil uji konfigurasi pool baru tampil.
+    fireEvent.click(await screen.findByRole('tab', { name: /Model Upstream/ }));
+    await act(async () => {
+      fireEvent.click(
+        await screen.findByRole('button', {
+          name: 'Uji inferensi model model-alpha',
+        }),
+      );
+    });
+    expect(await screen.findByText(/Uji ok · 10 ms/)).toBeInTheDocument();
+
+    // Konsol lain mengembalikan preset; bacaan segar pasca-
+    // mutasi berisi egress lama (muatan identik cache lama).
+    await act(async () => {
+      await queryClient.invalidateQueries({ queryKey: ['providers'] });
+    });
+    expect(panggilanDaftar).toBeGreaterThan(2);
+    // Hasil uji konfigurasi yang sudah tidak aktif hilang.
+    await screen.findByRole('button', {
+      name: 'Uji inferensi model model-alpha',
+    });
+    expect(screen.queryByText(/Uji ok · 10 ms/)).toBeNull();
+    // Overlay bersih: ubin kembali Direct, bukan pool lama.
+    fireEvent.click(
+      await screen.findByRole('tab', { name: /Pengaturan & Proksi/ }),
+    );
+    expect(
+      await screen.findByRole('button', { name: /Pool Alpha/ }),
+    ).toHaveAttribute('aria-pressed', 'false');
+    expect(
+      screen.getByRole('button', { name: /Direct \(Tanpa Proxy\)/ }),
+    ).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('mutasi kembali ke egress lama respons hilang: reload berisi nilai lama membersihkan overlay + menaikkan generasi', async () => {
+    // Preset ke pool baru berhasil tetapi bacaan konfirmasinya
+    // gagal (overlay belum terkonfirmasi). Operator mengembalikan
+    // ke Direct: PUT terapan di server tetapi responsnya hilang
+    // (handler masuk jalur galat + reload). Reload pasca-mutasi
+    // berisi egress lama wajib membersihkan overlay pool dan
+    // menaikkan generasi — uji yang dimulai sesudah galat itu
+    // tetapi sebelum reload tiba mengasumsikan pool yang sudah
+    // tidak aktif, penyelesaiannya dibuang.
+    let panggilanDaftar = 0;
+    let selesaikanReload!: (v: { items: Provider[] }) => void;
+    mockListAll.mockImplementation(() => {
+      panggilanDaftar += 1;
+      if (panggilanDaftar === 2) {
+        return Promise.reject(new Error('konfirmasi putus'));
+      }
+      if (panggilanDaftar === 3) {
+        return new Promise<{ items: Provider[] }>((res) => {
+          selesaikanReload = res;
+        });
+      }
+      return Promise.resolve({ items: [PROV_A, PROV_B] });
+    });
+    mockUpdateProvider.mockImplementation(
+      (_id: string, data: { egress_pool_id?: string }) => {
+        if (data.egress_pool_id === '') {
+          return Promise.reject(new Error('respons hilang'));
+        }
+        return Promise.resolve({});
+      },
+    );
+    let selesaikanUji!: (v: { status: string; latency_ms: number }) => void;
+    mockTestModel.mockImplementation(
+      () =>
+        new Promise<{ status: string; latency_ms: number }>((res) => {
+          selesaikanUji = res;
+        }),
+    );
+    render(bungkus(<Providers />));
+    await bukaDrawer('Provider Alpha');
+    fireEvent.click(
+      await screen.findByRole('tab', { name: /Pengaturan & Proksi/ }),
+    );
+    await act(async () => {
+      fireEvent.click(
+        await screen.findByRole('button', { name: /Pool Alpha/ }),
+      );
+    });
+    expect(
+      screen.getByRole('button', { name: /Pool Alpha/ }),
+    ).toHaveAttribute('aria-pressed', 'true');
+
+    // Kembali ke Direct: respons hilang, reload digantung.
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('button', { name: /Direct \(Tanpa Proxy\)/ }),
+      );
+    });
+    expect(mockUpdateProvider).toHaveBeenCalledWith('prov-a', {
+      egress_pool_id: '',
+    });
+    expect(panggilanDaftar).toBe(3);
+
+    // Uji dimulai selagi reload belum tiba (overlay pool masih
+    // tampil), lalu reload berisi egress lama tiba.
+    fireEvent.click(await screen.findByRole('tab', { name: /Model Upstream/ }));
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Uji inferensi model model-alpha',
+      }),
+    );
+    expect(mockTestModel).toHaveBeenCalledWith('prov-a', 'model-alpha');
+    await act(async () => {
+      selesaikanReload({ items: [PROV_A, PROV_B] });
+    });
+    await act(async () => {
+      selesaikanUji({ status: 'healthy', latency_ms: 10 });
+    });
+    // Penyelesaian uji konfigurasi tak aktif dibuang: tanpa
+    // hasil tampil dan tanpa toast sukses model itu.
+    expect(screen.queryByText(/Uji ok · 10 ms/)).toBeNull();
+    expect(useToast().toast.success).not.toHaveBeenCalledWith(
+      expect.stringContaining('model-alpha'),
+      expect.anything(),
+    );
+    // Overlay bersih: ubin kembali Direct.
+    fireEvent.click(
+      await screen.findByRole('tab', { name: /Pengaturan & Proksi/ }),
+    );
+    expect(
+      await screen.findByRole('button', { name: /Pool Alpha/ }),
+    ).toHaveAttribute('aria-pressed', 'false');
+    expect(
+      screen.getByRole('button', { name: /Direct \(Tanpa Proxy\)/ }),
+    ).toHaveAttribute('aria-pressed', 'true');
   });
 });

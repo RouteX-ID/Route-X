@@ -38,6 +38,7 @@ import { labelKesehatan } from '../lib/labelStatus';
 import { formatWaktu } from '../lib/formatWaktu';
 import { useBahasa } from '../lib/bahasa/BahasaProvider';
 import { pesanGalatMentah } from '../utils/error';
+import { versiPermintaanDaftarProviderKini } from '../lib/daftarProvider';
 
 export { matchPresetForProvider, matchExistingProvider };
 
@@ -143,6 +144,7 @@ export const Providers: React.FC = () => {
     refetchProviders,
     providers,
     providersTerpotong,
+    providersVersiPermintaan,
     poolsData,
     isPoolsError,
     egressPools,
@@ -194,27 +196,32 @@ export const Providers: React.FC = () => {
   // Review 6445528173: sidik konfigurasi yang menentukan hasil
   // uji/probe per provider — URL upstream, jalur egress, strategi
   // kredensial, mitigasi system_as_user, dan kind. Perubahan
-  // sidik yang teramati (dari daftar hasil muat ulang ATAU objek
-  // terpilih hasil gabungan sesudah simpan SettingsTab/strategi)
-  // menginvalidasi hasil uji provider itu. Nama tampilan,
-  // prioritas, bobot, dan aktif/nonaktif TIDAK ikut: ketiganya
-  // tidak mengubah endpoint/kredensial yang diuji, jadi riwayat
-  // sah dipertahankan. Pengamatan pertama per provider hanya
-  // mencatat sidik (belum ada hasil yang bisa basi).
-  // Review 6447791558: sidik yang sudah DIGANTIKAN mutasi yang
-  // diketahui tab ini diingat per provider — entri daftar basi
-  // (muat ulang belum tiba) yang meregresi ke sidik tergantikan
-  // itu BUKAN perubahan baru: menginvalidasinya menaikkan
-  // generasi kedua kali dan membuang uji konfigurasi baru yang
-  // sedang berjalan (preset egress mencatat sidik baru, lalu
-  // pindah provider selagi daftar basi membuat efek membaca
-  // entri lama provider pertama sebagai perubahan). Regresi
-  // hanya diabaikan dari sumber pengamatan (daftar/terpilih);
-  // mutasi yang diketahui (preset/simpan/strategi) selalu
-  // dicatat paksa, termasuk kembali ke sidik lama. Konfirmasi
-  // daftar segar yang sama dengan sidik tercatat mengakhiri era
-  // basi: himpunan tergantikan dikosongkan, jadi pengembalian
-  // eksternal berikutnya terbaca sebagai perubahan nyata.
+  // sidik yang teramati menginvalidasi hasil uji provider itu.
+  // Nama tampilan, prioritas, bobot, dan aktif/nonaktif TIDAK
+  // ikut: ketiganya tidak mengubah endpoint/kredensial yang
+  // diuji, jadi riwayat sah dipertahankan. Pengamatan pertama
+  // per provider hanya mencatat sidik (belum ada hasil yang bisa
+  // basi).
+  // Review 6448865019 (menggantikan himpunan sidik tergantikan
+  // review 6447791558): entri daftar yang meregresi ke nilai lama
+  // tidak bisa dibedakan dari nilainya saja — respons daftar
+  // basi pra-mutasi dan bacaan segar konfigurasi yang benar-
+  // benar kembali ke nilai lama (konsol lain mengembalikan
+  // preset; mutasi kembali ke nilai lama yang responsnya
+  // hilang) tampak identik. Pembedanya URUTAN PERMINTAAN:
+  // tiap bacaan daftar membawa versi permintaan (daftarProvider)
+  // dan tiap field overlay lokal mencatat versi permintaan
+  // terakhir yang sudah dimulai saat mutasinya dicatat. Bacaan
+  // dengan versi <= catatan field adalah pra-mutasi untuk field
+  // itu — ditolak, overlay dipertahankan, generasi tidak naik.
+  // Bacaan dengan versi > catatan adalah pasca-mutasi — nilai
+  // server diterima apa adanya: sama berarti konfirmasi, beda
+  // (termasuk kembali ke nilai lama) berarti perubahan nyata
+  // yang membersihkan overlay field itu dan menaikkan generasi.
+  // Versi dicatat PER FIELD: mutasi bersamaan atas field lain
+  // yang dicatat selagi bacaan berjalan tidak tertimpa bacaan
+  // itu, dan gabungan ke objek terpilih tetap parsial per field
+  // (bukan snapshot), jadi perubahan bersamaan tidak hilang.
   interface KomponenSidik {
     base_url: string;
     egress_pool_id: string;
@@ -237,92 +244,155 @@ export const Providers: React.FC = () => {
       k.system_as_user ? '1' : '0',
       k.kind,
     ].join('|');
+  // Terapkan satu field termutasi ke komponen sidik (field di
+  // luar sidik — nama/prioritas/bobot — tidak mengubahnya).
+  const terapkanFieldKeKomponen = (
+    komponen: KomponenSidik,
+    kunci: keyof FieldProviderTermutasi,
+    nilai: FieldProviderTermutasi[keyof FieldProviderTermutasi],
+  ) => {
+    if (kunci === 'base_url') komponen.base_url = (nilai as string | undefined) ?? komponen.base_url;
+    else if (kunci === 'egress_pool_id') komponen.egress_pool_id = (nilai as string | undefined) ?? '';
+    else if (kunci === 'credential_strategy') {
+      komponen.credential_strategy = (nilai as string | undefined) ?? '';
+    } else if (kunci === 'system_as_user') {
+      komponen.system_as_user = (nilai as boolean | undefined) ?? false;
+    } else if (kunci === 'kind') komponen.kind = (nilai as string | undefined) ?? komponen.kind;
+  };
   const sidikKonfigurasiRef = useRef<Map<string, string>>(new Map());
   const komponenTercatatRef = useRef<Map<string, KomponenSidik>>(new Map());
-  const sidikTergantikanRef = useRef<Map<string, Set<string>>>(new Map());
-  // Field hasil mutasi lokal yang belum dikonfirmasi daftar
-  // segar: entri daftar basi (refetch yang dimulai sebelum
-  // mutasi) tidak boleh meregresi objek terpilih hasil
-  // gabungan — efek di bawah memperbaikinya dari catatan ini
-  // sampai daftar mengonfirmasi nilai yang sama (atau mencatat
-  // perubahan eksternal nyata yang menggantikannya).
-  const fieldLokalRef = useRef<Map<string, FieldProviderTermutasi>>(new Map());
-  // Catat sidik teramati/termutasi; true hanya bila ini perubahan
-  // nyata dari sidik tercatat sebelumnya (pengamatan pertama dan
-  // regresi basi ke sidik tergantikan bukan perubahan).
-  const catatSidik = (
-    providerId: string,
-    komponen: KomponenSidik,
-    sumber: 'daftar' | 'terpilih' | 'mutasi',
-  ): boolean => {
+  // Overlay lokal: field hasil mutasi tab ini yang belum dibaca
+  // ulang bacaan pasca-mutasi, beserta versi permintaan saat
+  // mutasinya dicatat (kedaluwarsa konfirmasinya — lihat di
+  // atas). Entri daftar pra-mutasi tidak boleh meregresi objek
+  // terpilih hasil gabungan; efek di bawah memperbaikinya dari
+  // catatan ini sampai bacaan pasca-mutasi mengonfirmasi atau
+  // menggantikannya.
+  interface EntriFieldLokal {
+    nilai: FieldProviderTermutasi[keyof FieldProviderTermutasi];
+    versiMutasi: number;
+  }
+  const fieldLokalRef = useRef<
+    Map<string, Partial<Record<keyof FieldProviderTermutasi, EntriFieldLokal>>>
+  >(new Map());
+  // Versi daftar tertinggi yang sudah diproses efek sidik:
+  // respons yang tiba tidak berurutan (versi lebih rendah dari
+  // yang sudah diproses) adalah bacaan yang lebih lama dari
+  // keadaan tercatat dan tidak diproses ulang sebagai perubahan.
+  const versiDaftarTerprosesRef = useRef(0);
+  // Catat komponen sebagai sidik tercatat; true hanya bila ini
+  // perubahan nyata dari sidik tercatat sebelumnya (pengamatan
+  // pertama bukan perubahan).
+  const catatSidik = (providerId: string, komponen: KomponenSidik): boolean => {
     const sidik = sidikDariKomponen(komponen);
     const lama = sidikKonfigurasiRef.current.get(providerId);
-    if (lama === sidik) {
-      komponenTercatatRef.current.set(providerId, komponen);
-      if (sumber === 'daftar') sidikTergantikanRef.current.delete(providerId);
-      return false;
-    }
-    if (
-      sumber !== 'mutasi' &&
-      sidikTergantikanRef.current.get(providerId)?.has(sidik)
-    ) {
-      return false;
-    }
-    if (lama !== undefined) {
-      const tergantikan =
-        sidikTergantikanRef.current.get(providerId) ?? new Set<string>();
-      tergantikan.add(lama);
-      tergantikan.delete(sidik);
-      sidikTergantikanRef.current.set(providerId, tergantikan);
-    }
     sidikKonfigurasiRef.current.set(providerId, sidik);
     komponenTercatatRef.current.set(providerId, komponen);
-    return lama !== undefined;
+    return lama !== undefined && lama !== sidik;
   };
   useEffect(() => {
-    for (const p of providers) {
-      if (catatSidik(p.id, komponenSidik(p), 'daftar')) {
-        // Perubahan eksternal nyata menggantikan catatan lokal.
-        fieldLokalRef.current.delete(p.id);
-        invalidasiHasilUjiProvider(p.id);
-      } else {
+    // Field overlay yang diterima bacaan ini per provider —
+    // digabung parsial ke objek terpilih di bawah (daftar bisa
+    // berisi muatan identik dengan cache sebelumnya sehingga
+    // sinkronisasi objek terpilih di hook tidak berjalan lagi,
+    // padahal overlay-nya baru saja gugur oleh bacaan segar ini).
+    const fieldDiterima = new Map<string, FieldProviderTermutasi>();
+    if (providersVersiPermintaan >= versiDaftarTerprosesRef.current) {
+      versiDaftarTerprosesRef.current = providersVersiPermintaan;
+      for (const p of providers) {
+        const komponen = komponenSidik(p);
         const lokal = fieldLokalRef.current.get(p.id);
-        if (
-          lokal &&
-          (Object.keys(lokal) as Array<keyof FieldProviderTermutasi>).every(
-            (kunci) => (lokal[kunci] ?? '') === (p[kunci] ?? ''),
-          )
-        ) {
-          fieldLokalRef.current.delete(p.id);
+        let overlayBerbedaDiterima = false;
+        if (lokal) {
+          for (const kunci of Object.keys(lokal) as Array<
+            keyof FieldProviderTermutasi
+          >) {
+            const entri = lokal[kunci];
+            if (!entri) continue;
+            if (providersVersiPermintaan <= entri.versiMutasi) {
+              // Bacaan pra-mutasi untuk field ini: nilai daftar
+              // ditolak, komponen tercatat mempertahankan nilai
+              // mutasi lokal dan overlay-nya tetap hidup.
+              terapkanFieldKeKomponen(komponen, kunci, entri.nilai);
+              continue;
+            }
+            // Bacaan pasca-mutasi: nilai server adalah kenyataan
+            // kini — konfirmasi bila sama, perubahan nyata bila
+            // beda (termasuk kembali ke nilai lama). Overlay
+            // field ini kedaluwarsa oleh bacaan ini.
+            if ((entri.nilai ?? '') !== (p[kunci] ?? '')) {
+              overlayBerbedaDiterima = true;
+            }
+            fieldDiterima.set(p.id, {
+              ...fieldDiterima.get(p.id),
+              [kunci]: p[kunci],
+            });
+            delete lokal[kunci];
+          }
+          if (Object.keys(lokal).length === 0) {
+            fieldLokalRef.current.delete(p.id);
+          }
+        }
+        // Overlay yang diterima berbeda adalah perubahan nyata
+        // walau sidik belum pernah tercatat (mutasi dicatat
+        // sebelum pengamatan pertama): uji yang dimulai sesudah
+        // mutasi mengasumsikan nilai lokal, bukan nilai server
+        // yang baru terbaca ini.
+        if (catatSidik(p.id, komponen) || overlayBerbedaDiterima) {
+          invalidasiHasilUjiProvider(p.id);
         }
       }
     }
-    // Objek terpilih bisa lebih baru dari daftar (gabungan
-    // sesudah simpan selagi muat ulang belum tiba/gagal).
+    // Objek terpilih hanya sumber pencatatan AWAL (provider yang
+    // belum teramati daftar, mis. baru dibuat): sesudah sidik
+    // tercatat, objek terpilih bisa berupa entri daftar basi
+    // hasil klik kartu atau gabungan overlay — keduanya sudah
+    // terwakili catatan mutasi/daftar berversi di atas dan tidak
+    // boleh meregresi sidik tercatat.
     if (
       selectedProvider &&
-      catatSidik(selectedProvider.id, komponenSidik(selectedProvider), 'terpilih')
+      !sidikKonfigurasiRef.current.has(selectedProvider.id)
     ) {
-      invalidasiHasilUjiProvider(selectedProvider.id);
+      catatSidik(selectedProvider.id, komponenSidik(selectedProvider));
     }
-    // Perbaiki regresi objek terpilih dari daftar basi.
+    // Perbaiki objek terpilih secara parsial: field yang baru
+    // diterima bacaan segar mengambil nilai server, field
+    // overlay yang masih hidup mempertahankan nilai lokalnya —
+    // field lain objek terpilih tidak disentuh (perubahan
+    // bersamaan tidak tertimpa snapshot mana pun).
     if (selectedProvider) {
+      const gabungan: FieldProviderTermutasi = {
+        ...fieldDiterima.get(selectedProvider.id),
+      };
       const lokal = fieldLokalRef.current.get(selectedProvider.id);
-      if (
-        lokal &&
-        (Object.keys(lokal) as Array<keyof FieldProviderTermutasi>).some(
-          (kunci) => (lokal[kunci] ?? '') !== (selectedProvider[kunci] ?? ''),
-        )
-      ) {
+      if (lokal) {
+        for (const kunci of Object.keys(lokal) as Array<
+          keyof FieldProviderTermutasi
+        >) {
+          const entri = lokal[kunci];
+          if (entri) {
+            (gabungan as Record<string, unknown>)[kunci] = entri.nilai;
+          }
+        }
+      }
+      const perluGabung = (
+        Object.keys(gabungan) as Array<keyof FieldProviderTermutasi>
+      ).some(
+        (kunci) => (gabungan[kunci] ?? '') !== (selectedProvider[kunci] ?? ''),
+      );
+      if (perluGabung) {
         setSelectedProvider((prev) =>
-          prev?.id === selectedProvider.id ? { ...prev, ...lokal } : prev,
+          prev?.id === selectedProvider.id ? { ...prev, ...gabungan } : prev,
         );
       }
     }
     // invalidasiHasilUjiProvider stabil secara perilaku (ref +
-    // setter); dependensi hanya sumber sidiknya.
+    // setter); dependensi hanya sumber sidiknya. Versi
+    // permintaan ikut: bacaan segar bermuatan identik dengan
+    // cache (identitas items dipertahankan structural sharing)
+    // tetap wajib diproses sebagai bacaan pasca-mutasi.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [providers, selectedProvider]);
+  }, [providers, providersVersiPermintaan, selectedProvider]);
   // Sapuan review 6446646794: mutasi sidik yang diketahui tab
   // pemrakarsanya (simpan SettingsTab, toggle system_as_user,
   // ubah strategi kredensial, preset egress) dicatat +
@@ -338,14 +408,22 @@ export const Providers: React.FC = () => {
   // pemrakarsa yang bisa menimpa field lain yang berubah
   // bersamaan) dan komponen sidik gabungan dihitung dari
   // komponen tercatat terakhir, bukan dari snapshot itu.
+  // Review 6448865019: tiap field overlay dicap versi permintaan
+  // daftar terakhir yang sudah dimulai saat pencatatan ini —
+  // bacaan yang dimulai sesudahnya adalah pasca-mutasi dan
+  // berhak mengonfirmasi/menggugurkan overlay field itu.
   const catatPerubahanKonfigurasi = (
     providerId: string,
     field: FieldProviderTermutasi,
   ) => {
-    fieldLokalRef.current.set(providerId, {
-      ...fieldLokalRef.current.get(providerId),
-      ...field,
-    });
+    const versiMutasi = versiPermintaanDaftarProviderKini();
+    const lokal = { ...fieldLokalRef.current.get(providerId) };
+    for (const kunci of Object.keys(field) as Array<
+      keyof FieldProviderTermutasi
+    >) {
+      lokal[kunci] = { nilai: field[kunci], versiMutasi };
+    }
+    fieldLokalRef.current.set(providerId, lokal);
     setSelectedProvider((prev) =>
       prev?.id === providerId ? { ...prev, ...field } : prev,
     );
@@ -359,16 +437,12 @@ export const Providers: React.FC = () => {
       return;
     }
     const komponenBaru: KomponenSidik = { ...tercatat };
-    if ('base_url' in field) komponenBaru.base_url = field.base_url ?? tercatat.base_url;
-    if ('egress_pool_id' in field) komponenBaru.egress_pool_id = field.egress_pool_id ?? '';
-    if ('credential_strategy' in field) {
-      komponenBaru.credential_strategy = field.credential_strategy ?? '';
+    for (const kunci of Object.keys(field) as Array<
+      keyof FieldProviderTermutasi
+    >) {
+      terapkanFieldKeKomponen(komponenBaru, kunci, field[kunci]);
     }
-    if ('system_as_user' in field) {
-      komponenBaru.system_as_user = field.system_as_user ?? false;
-    }
-    if ('kind' in field) komponenBaru.kind = field.kind ?? tercatat.kind;
-    if (catatSidik(providerId, komponenBaru, 'mutasi')) {
+    if (catatSidik(providerId, komponenBaru)) {
       invalidasiHasilUjiProvider(providerId);
     }
   };
