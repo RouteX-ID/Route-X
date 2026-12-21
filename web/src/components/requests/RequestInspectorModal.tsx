@@ -18,7 +18,7 @@ import type { RequestLog, RequestEvent, RequestPayload } from '../../types';
 import {
   formatRawPayload,
   generateCurlCommand,
-  getStatusClassLabel,
+  getRequestStatusLabel,
   getRequestDotVariant,
   getHttpStatusColor,
 } from './utils';
@@ -361,10 +361,13 @@ export const RequestInspectorDrawer: React.FC<RequestInspectorDrawerProps> = ({
             <div className="mt-1 flex items-center gap-1.5">
               {/* P-03: badge di bawah memuat angkanya; titik hanya
                   membawa kata kelas (PERINGATAN/OK/GALAT) — angka tidak
-                  tampil dua kali dalam sel Status HTTP. */}
+                  tampil dua kali dalam sel Status HTTP. Kata kelas dari
+                  logika status permintaan yang sama dengan titiknya
+                  (tinjauan CodeRabbit PR #281): stream 200 ber-error_type
+                  berlabel GALAT, badge tetap 200. */}
               <StatusDot
                 status={getRequestDotVariant(request)}
-                label={getStatusClassLabel(request.status_code)}
+                label={getRequestStatusLabel(request)}
               />
               <span className={`text-xs font-mono font-bold px-1.5 py-0.5 rounded border ${statusColor.bg} ${statusColor.text} ${statusColor.border}`}>
                 {request.status_code}

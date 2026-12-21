@@ -760,6 +760,83 @@ describe('Dashboard Page — Modularity & Integration Spec', () => {
     expect(screen.getByText('1.250')).toBeInTheDocument();
   });
 
+  it('cap KPI tidak dibatalkan refreshOverview yang menyela loadData; penanda basi memakai cap sumber tertua (tinjauan CodeRabbit PR #281)', async () => {
+    vi.useFakeTimers();
+    try {
+      const awal = new Date('2026-01-01T00:00:00Z').getTime();
+      const tKlik = awal + 600_000;
+      // Poll cepat 5 detik menyela loadData yang ditahan: cap
+      // summary hasil loadData itu tercatat pada tCap, bukan waktu
+      // muat awal.
+      const tCap = tKlik + 5_000;
+      const formatCap = (ts: number) =>
+        new Date(ts).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'medium' });
+      const tunda = <T,>() => {
+        let selesaikan!: (v: T) => void;
+        const janji = new Promise<T>((r) => {
+          selesaikan = r;
+        });
+        return { janji, selesaikan };
+      };
+
+      vi.setSystemTime(awal);
+      render(<Dashboard onNavigate={mockNavigate} />);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(screen.getByText('1.250')).toBeInTheDocument();
+
+      // loadData berikutnya ditahan di kelima sumbernya.
+      const dSummary = tunda<ObservabilitySummary>();
+      const dSeries = tunda<{ points: TimeSeriesPoint[] }>();
+      const dProviders = tunda<{ items: Provider[] }>();
+      const dOverview = tunda<SystemOverview>();
+      const dRequests = tunda<{ items: RequestLog[] }>();
+      mockSummaryFn.mockImplementationOnce(() => dSummary.janji);
+      mockSeriesFn.mockImplementationOnce(() => dSeries.janji);
+      mockProvidersFn.mockImplementationOnce(() => dProviders.janji);
+      mockOverviewFn.mockImplementationOnce(() => dOverview.janji);
+      mockRequestsFn.mockImplementationOnce(() => dRequests.janji);
+
+      vi.setSystemTime(tKlik);
+      fireEvent.click(screen.getByRole('button', { name: /segarkan/i }));
+
+      // refreshOverview (poll 5 detik) mulai DAN selesai selagi
+      // loadData di atas masih berjalan — seq bersama berpindah.
+      mockOverviewFn.mockImplementation(async () => MOCK_OVERVIEW);
+      mockRequestsFn.mockImplementation(async () => ({ items: MOCK_REQUESTS }));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5000);
+      });
+
+      // loadData selesai sesudahnya: summary/series tersimpan
+      // (loadSeqRef pemiliknya) walau bersamaTerkini false.
+      await act(async () => {
+        dSummary.selesaikan({ ...MOCK_SUMMARY, total_requests: 2500 });
+        dSeries.selesaikan({ points: MOCK_SERIES });
+        dProviders.selesaikan({ items: MOCK_PROVIDERS });
+        dOverview.selesaikan(MOCK_OVERVIEW);
+        dRequests.selesaikan({ items: MOCK_REQUESTS });
+      });
+      expect(screen.getByText('2.500')).toBeInTheDocument();
+
+      // Poll lambat berikutnya: summary gagal, sumber lain berhasil.
+      // Penanda basi wajib menyebut cap summary (tCap) — bukan waktu
+      // muat awal (cap lama yang dibatalkan selaan di atas) dan
+      // bukan waktu poll terakhir (sumber gagal tidak tampak segar).
+      mockSummaryFn.mockRejectedValue(new Error('ringkasan putus'));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(30000);
+      });
+      const penanda = screen.getByText(/data terakhir yang berhasil dimuat pada/);
+      expect(penanda.textContent).toContain(formatCap(tCap));
+      expect(penanda.textContent).not.toContain(formatCap(awal));
+      expect(screen.getByText('2.500')).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('B-322: polling 30 detik tidak mengembalikan hero ke "Memuat Status…"', async () => {
     vi.useFakeTimers();
     try {

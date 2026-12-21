@@ -11,7 +11,9 @@ export interface PerformanceMetricsRibbonProps {
   summary: ObservabilitySummary | null;
   isLoading?: boolean;
   // Butir 10: refetch latar — data lama tetap tampil, ditandai
-  // sibuk ringan (aria-busy + redup), bukan skeleton pengganti.
+  // sibuk ringan (aria-busy saja; redaman opacity dihapus tinjauan
+  // CodeRabbit PR #281 karena menjatuhkan kontras teks redup ke
+  // ±2,93:1), bukan skeleton pengganti.
   menyegarkan?: boolean;
   loadError?: string | null;
   // B-1532: loadError lahir dari penolakan izin 403 (non-admin
@@ -142,7 +144,7 @@ export const PerformanceMetricsRibbon: React.FC<PerformanceMetricsRibbonProps> =
   }
 
   return (
-    <KpiStrip aria-busy={menyegarkan} className={menyegarkan ? 'opacity-60 transition-opacity' : undefined}>
+    <KpiStrip aria-busy={menyegarkan}>
       {/* Metrik 1: Total Requests */}
       <KpiCell>
         <span className={labelKelas}>{t('dasbor.totalPermintaan')}</span>

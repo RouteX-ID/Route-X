@@ -70,7 +70,10 @@ export const ProviderHealthMatrix: React.FC<ProviderHealthMatrixProps> = ({
 }) => {
   const { t } = useBahasa();
   return (
-    <div aria-busy={menyegarkan && providers.length > 0} className={`bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5 ${menyegarkan && providers.length > 0 ? 'opacity-60 transition-opacity' : ''}`}>
+    // Tinjauan CodeRabbit PR #281: tanpa redaman opacity-60 saat
+    // menyegarkan (kontras text-text-muted jatuh ke ±2,93:1); keadaan
+    // sibuk = aria-busy + spinner tombol Segarkan hero (pola B-1064).
+    <div aria-busy={menyegarkan && providers.length > 0} className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">
       <div className="flex items-center justify-between gap-3 mb-1">
         {/* Refaktor UI/UX Des 2026: judul membungkus di bawah 480px
             (dulu "Status Kesehatan Penyedia…" terpotong di 320px). */}

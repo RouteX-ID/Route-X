@@ -141,8 +141,13 @@ export const RequestTableRow: React.FC<RequestTableRowProps> = ({
 
       {/* Affordance detail — B-1673: selalu terlihat; kini teks redup
           yang menyala saat hover baris, bukan tautan aksen di setiap
-          baris (aksen dicadangkan untuk aksi utama halaman). */}
-      <td className={`${kelasSelIsiPadat} text-right whitespace-nowrap`}>
+          baris (aksen dicadangkan untuk aksi utama halaman).
+          Tinjauan CodeRabbit PR #281: sel aksi saja yang padding
+          vertikalnya dipangkas di pointer halus (py-1.5 6px+6px +
+          tombol min 28px = baris ≥40px, melewati sasaran padat 34px;
+          py-0.5 → 32px). Pointer kasar/ponsel tetap py-1.5 + tombol
+          44px. */}
+      <td className={`${kelasSelIsiPadat} sm:pointer-fine:py-0.5 text-right whitespace-nowrap`}>
         <button
           type="button"
           onClick={(e) => {

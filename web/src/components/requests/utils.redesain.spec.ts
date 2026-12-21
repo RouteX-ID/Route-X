@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import * as utils from './utils';
-import { getHttpStatusTextClass, getRequestDotVariant, ringkasIdPermintaan } from './utils';
+import { getHttpStatusTextClass, getRequestDotVariant, getRequestStatusLabel, ringkasIdPermintaan } from './utils';
 
 // Spec pengunci W2-16 (Tahap Redesain): pil latensi hanya memakai
 // shade yang TERPETA ke palet pastel Calm Console — blue/yellow
@@ -29,6 +29,17 @@ describe('warna baris Permintaan — hanya status nyata (W2-16 → Refaktor Des 
     expect(getRequestDotVariant({ status_code: 200 })).toBe('healthy');
     expect(getRequestDotVariant({ status_code: 404 })).toBe('degraded');
     expect(getRequestDotVariant({ status_code: 503, error_type: 'upstream' })).toBe('unhealthy');
+  });
+
+  it('kata kelas inspektur sejalan titiknya: stream 200 ber-error_type = GALAT, bukan OK (tinjauan CodeRabbit PR #281)', () => {
+    // Dulu label diturunkan dari kode HTTP saja: titik unhealthy
+    // berlabel "OK" di samping badge 200. Kini satu logika status
+    // permintaan untuk titik DAN kata kelas; badge angka tetap 200.
+    expect(getRequestStatusLabel({ status_code: 200, error_type: 'stream_interrupted' })).toBe('GALAT');
+    expect(getRequestStatusLabel({ status_code: 200 })).toBe('OK');
+    expect(getRequestStatusLabel({ status_code: 404 })).toBe('PERINGATAN');
+    expect(getRequestStatusLabel({ status_code: 503, error_type: 'upstream' })).toBe('GALAT');
+    expect(getRequestStatusLabel({ status_code: 304 })).toBe('');
   });
 
   it('ID panjang diringkas di tengah (awal + akhir terlihat); ID pendek utuh', () => {

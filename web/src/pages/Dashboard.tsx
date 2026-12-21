@@ -152,11 +152,26 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
   // yang menentukan label status gateway di hero.
   const [overviewGagal, setOverviewGagal] = useState(false);
   const [overviewGagalIzin, setOverviewGagalIzin] = useState(false);
-  // W2-11: cap waktu keberhasilan terakhir (loadData/refreshOverview)
-  // agar penanda data terakhir standar bisa menyebut SEBERAPA basi
-  // angka yang tampil saat poll gagal — banner kustom lama tidak
-  // membawa jam penerimaan terakhir sama sekali.
-  const [dataTerakhirPada, setDataTerakhirPada] = useState<number | null>(null);
+  // W2-11: cap waktu keberhasilan terakhir agar penanda data
+  // terakhir standar bisa menyebut SEBERAPA basi angka yang tampil
+  // saat poll gagal — banner kustom lama tidak membawa jam
+  // penerimaan terakhir sama sekali.
+  // Tinjauan CodeRabbit PR #281: cap dipisah PER SUMBER. Cap tunggal
+  // lama digerbangi seq bersama overview/log, sehingga refreshOverview
+  // yang mulai selagi loadData berjalan membatalkan cap KPI/grafik
+  // walau summary/series hasil loadData itu tersimpan — penanda basi
+  // lalu menunjukkan waktu muat awal. Kini cap summary/series/
+  // providers mengikuti loadSeqRef (pemilik penulisannya), cap
+  // overview/log mengikuti seq bersama, dan penanda basi memakai cap
+  // TERTUA di antara sumber yang sedang tampil (dataTerakhirPada
+  // turunan di bawah) agar sumber gagal tidak tampak segar.
+  const [capSumber, setCapSumber] = useState<{
+    summary: number | null;
+    series: number | null;
+    providers: number | null;
+    overview: number | null;
+    log: number | null;
+  }>({ summary: null, series: null, providers: null, overview: null, log: null });
   // Penanda daftar provider terpotong (sisa V-FF-28): hasil listAll
   // bertanda `terpotong` tidak boleh tampil seolah matriks kesehatan
   // provider sudah lengkap.
@@ -205,22 +220,11 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
   const refreshSeqRef = useRef<number>(0);
   // Butir 3: SATU seq bersama untuk field yang ditulis loadData
   // DAN refreshOverview (overview/recentRequests/logGagal/
-  // overviewGagal/dataTerakhirPada) — hasil tua dari poller mana
+  // overviewGagal + cap overview/log) — hasil tua dari poller mana
   // pun tidak menimpa hasil segar poller lain. Field khusus
-  // loadData tetap digerbangi loadSeqRef sendiri.
+  // loadData (termasuk cap summary/series/providers) tetap
+  // digerbangi loadSeqRef sendiri.
   const seqBersamaRef = useRef<number>(0);
-  // Cermin "data sumber ini sedang tampil" untuk gerbang cap waktu
-  // butir 4 (closure loadData tidak melihat state terbaru).
-  const dataTampilRef = useRef({ summary: false, series: false, providers: false, overview: false, log: false });
-  useEffect(() => {
-    dataTampilRef.current = {
-      summary: summary !== null && summaryWindow === timeWindow,
-      series: series.length > 0 && seriesWindow === timeWindow && seriesMetric === metricType,
-      providers: providers.length > 0,
-      overview: overview !== null,
-      log: recentRequests.length > 0,
-    };
-  }, [summary, summaryWindow, series, seriesWindow, seriesMetric, providers, overview, recentRequests, timeWindow, metricType]);
   const toastRef = useRef(toast);
   toastRef.current = toast;
 
@@ -272,20 +276,24 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
         const overOk = overRes.status === 'fulfilled' && overRes.value != null;
         const reqOk = reqRes.status === 'fulfilled' && reqRes.value != null;
 
-        // Butir 4: cap waktu hanya maju bila sumber yang angkanya
-        // tampil (summary/series) berhasil DAN tidak ada sumber
-        // gagal yang datanya sedang tampil — keberhasilan sumber
-        // lain tidak membuat angka basi tampak segar.
-        const tampil = dataTampilRef.current;
-        const adaGagalTampil =
-          (!sumOk && tampil.summary) ||
-          (!serOk && tampil.series) ||
-          (!provOk && tampil.providers) ||
-          (!overOk && tampil.overview) ||
-          (!reqOk && tampil.log);
-        if (bersamaTerkini && (sumOk || serOk) && !adaGagalTampil) {
-          setDataTerakhirPada(Date.now());
-        }
+        // Butir 4 + tinjauan CodeRabbit PR #281: cap PER SUMBER —
+        // cap satu sumber hanya maju bila sumber ITU berhasil dan
+        // hasilnya benar-benar ditulis di bawah. Cap summary/series/
+        // providers tidak lagi dibatalkan refreshOverview yang mulai
+        // di tengah loadData ini (bersamaTerkini false): penulisannya
+        // digerbangi loadSeqRef yang sudah lolos di atas. Cap
+        // overview/log hanya maju bila bersamaTerkini, sejajar
+        // penulisan fieldnya. Keberhasilan sumber lain tidak membuat
+        // angka basi tampak segar karena penanda basi memakai cap
+        // tertua sumber yang tampil.
+        const sekarang = Date.now();
+        setCapSumber((prev) => ({
+          summary: sumOk ? sekarang : prev.summary,
+          series: serOk ? sekarang : prev.series,
+          providers: provOk ? sekarang : prev.providers,
+          overview: bersamaTerkini && overOk ? sekarang : prev.overview,
+          log: bersamaTerkini && reqOk ? sekarang : prev.log,
+        }));
 
         const failedEndpoints: KunciBahasa[] = [];
 
@@ -418,12 +426,20 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
       // field bersama — hasil poll ini tidak menimpanya.
       if (seqBersama !== seqBersamaRef.current) return;
 
-      // Butir 4: poll cepat TIDAK memperbarui cap dataTerakhirPada —
-      // cap itu melabeli angka summary/series yang tampil, dan
-      // keberhasilan overview/log tidak menyegarkannya.
+      // Butir 4 + tinjauan CodeRabbit PR #281: poll cepat hanya
+      // memperbarui cap overview/log MILIKNYA — cap summary/series/
+      // providers tidak disentuh, jadi keberhasilan overview/log
+      // tidak menyegarkan angka KPI/grafik yang basi (penanda basi
+      // memakai cap tertua sumber yang tampil).
       // Butir 17: fulfilled null = gagal, bukan data segar.
       const overOk = overRes.status === 'fulfilled' && overRes.value != null;
       const reqOk = reqRes.status === 'fulfilled' && reqRes.value != null;
+      const sekarang = Date.now();
+      setCapSumber((prev) => ({
+        ...prev,
+        overview: overOk ? sekarang : prev.overview,
+        log: reqOk ? sekarang : prev.log,
+      }));
       if (overOk && overRes.status === 'fulfilled') {
         setOverview(overRes.value);
         setOverviewGagal(false);
@@ -695,6 +711,24 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
     providers.length > 0 ||
     overview !== null ||
     recentRequests.length > 0;
+
+  // Tinjauan CodeRabbit PR #281: cap penanda basi = cap TERTUA di
+  // antara sumber yang sedang tampil, supaya sumber yang gagal
+  // disegarkan tidak tampak segar oleh keberhasilan sumber lain.
+  // Bila ada sumber tampil yang cap-nya belum tercatat, waktu tidak
+  // diklaim sama sekali (penanda tanpa jam) daripada menebak.
+  const capSumberTampil: Array<number | null> = [
+    ...(summaryAktif !== null ? [capSumber.summary] : []),
+    ...(seriesAktif.length > 0 ? [capSumber.series] : []),
+    ...(providers.length > 0 ? [capSumber.providers] : []),
+    ...(overview !== null ? [capSumber.overview] : []),
+    ...(recentRequests.length > 0 ? [capSumber.log] : []),
+  ];
+  const dataTerakhirPada =
+    capSumberTampil.length > 0 &&
+    capSumberTampil.every((cap): cap is number => cap !== null)
+      ? Math.min(...capSumberTampil)
+      : null;
 
   // Panduan Cepat: dirender sesudah status setup diketahui agar tidak
   // berkedip terentang lalu menciut; posisinya diputuskan di atas.

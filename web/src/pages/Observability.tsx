@@ -280,14 +280,20 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
       }
       if (cOk && cRes.status === 'fulfilled') setCacheStats(cRes.value);
       // Butir 4: cap waktu hanya maju bila sumber yang angkanya
-      // tampil (summary/series) berhasil dan tidak ada sumber gagal
-      // yang datanya sedang tampil.
+      // tampil berhasil dan tidak ada sumber gagal yang datanya
+      // sedang tampil.
+      // Tinjauan CodeRabbit PR #281: keberhasilan breakdown ikut
+      // menginisialisasi cap — muat pertama yang HANYA rincian-nya
+      // berhasil dulu meninggalkan dataTerakhirPada null, sehingga
+      // refresh gagal berikutnya menyembunyikan umur rincian yang
+      // tampil. Pemeriksaan adaGagalTampil dipertahankan: data lama
+      // dari sumber gagal tidak pernah diberi cap baru.
       const adaGagalTampil =
         (!sumOk && summary !== null && summaryWindow === jendelaDiminta) ||
         (!sOk && series.length > 0 && seriesWindow === jendelaDiminta) ||
         (!bOk && breakdowns.length > 0 && breakdownsWindow === jendelaDiminta && breakdownsDimensi === dimensiDiminta) ||
         (!cOk && cacheStats !== null);
-      if ((sumOk || sOk) && !adaGagalTampil) {
+      if ((sumOk || sOk || bOk) && !adaGagalTampil) {
         setDataTerakhirPada(Date.now());
       }
 
@@ -514,7 +520,12 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
       {/* 4 KPI Analitik Utama — strip Calm Console: SATU panel samar
           berpemisah garis rambut (KpiStrip), identik dengan strip Dasbor;
           bukan empat kartu bertumpuk. */}
-      <KpiStrip aria-busy={isLoading && kpiTerukur} className={isLoading && kpiTerukur ? 'opacity-60 transition-opacity' : undefined}>
+      {/* Tinjauan CodeRabbit PR #281: tanpa redaman opacity-60 saat
+          menyegarkan (kontras text-text-muted jatuh ke ±2,93:1);
+          keadaan sibuk = aria-busy + spinner tombol Segarkan kepala
+          halaman (pola B-1064). Berlaku sama untuk seksi deret dan
+          komposisi di bawah. */}
+      <KpiStrip aria-busy={isLoading && kpiTerukur}>
         <KpiCell>
           <span className="text-label font-medium uppercase tracking-wider text-text-muted block">
             {t('observabilitas.kpiLajuJumlah', { rentang: labelRentangWaktu(windowTime) })}
@@ -650,7 +661,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
       </KpiStrip>
 
       {/* Metric Selector & Main Time Series Chart */}
-      <section aria-label={t('observabilitas.deretJudul')} aria-busy={isLoading && seriesAktif.length > 0} className={`bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5 ${isLoading && seriesAktif.length > 0 ? 'opacity-60 transition-opacity' : ''}`}>
+      <section aria-label={t('observabilitas.deretJudul')} aria-busy={isLoading && seriesAktif.length > 0} className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           {/* B-865: judul seksi halaman = h2 (sebelumnya h3 melompat dari h1). */}
           <h2 className="text-sm font-medium text-text-primary tracking-tight">{t('observabilitas.deretJudul')}</h2>
@@ -767,7 +778,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
           Aktif & Pool Koneksi" di sebelahnya pindah ke Kesehatan Sistem
           (panel Runtime), jadi seksi ini selebar halaman dan barisnya
           dua kolom di desktop agar tidak menjadi batang sepanjang layar. */}
-      <section aria-label={t('observabilitas.komposisiJudul')} aria-busy={isLoading && breakdownsAktif.length > 0} className={`bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5 ${isLoading && breakdownsAktif.length > 0 ? 'opacity-60 transition-opacity' : ''}`}>
+      <section aria-label={t('observabilitas.komposisiJudul')} aria-busy={isLoading && breakdownsAktif.length > 0} className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           {/* B-865: judul seksi halaman = h2. */}
           <h2 className="text-sm font-medium text-text-primary tracking-tight">{t('observabilitas.komposisiJudul')}</h2>

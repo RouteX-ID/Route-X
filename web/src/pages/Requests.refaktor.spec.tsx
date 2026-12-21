@@ -95,6 +95,14 @@ describe('Refaktor Des 2026 — tabel Permintaan padat', () => {
       expect(td.className).toContain('py-1.5');
       expect(td.className).not.toContain('py-3');
     }
+    // Tinjauan CodeRabbit PR #281: HANYA sel aksi (terakhir) yang
+    // padding vertikalnya dipangkas di pointer halus desktop
+    // (py-1.5 6px+6px + tombol min 28px = baris ≥40px > sasaran
+    // padat 34px); sel lain dan pointer kasar tetap py-1.5.
+    expect(sel[sel.length - 1].className).toContain('sm:pointer-fine:py-0.5');
+    for (const td of sel.slice(0, -1)) {
+      expect(td.className).not.toContain('pointer-fine:py-0.5');
+    }
     const kepalaLatensi = screen.getByRole('columnheader', { name: 'Latensi' });
     expect(kepalaLatensi.className).toContain('text-right');
     // Sel latensi: teks polos redup, angka tabular, satuan berspasi.

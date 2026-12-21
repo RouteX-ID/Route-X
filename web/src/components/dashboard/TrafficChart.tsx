@@ -197,7 +197,10 @@ export const TrafficChart: React.FC<TrafficChartProps> = ({
     puncak: nilaiPuncak != null ? formatAngka(nilaiPuncak) : '—',
   });
   return (
-    <div aria-busy={menyegarkan && series.length > 0} className={`@container lg:col-span-2 h-full bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5 flex flex-col ${menyegarkan && series.length > 0 ? 'opacity-60 transition-opacity' : ''}`}>
+    // Tinjauan CodeRabbit PR #281: tanpa redaman opacity-60 saat
+    // menyegarkan (kontras text-text-muted jatuh ke ±2,93:1); keadaan
+    // sibuk = aria-busy + spinner tombol Segarkan hero (pola B-1064).
+    <div aria-busy={menyegarkan && series.length > 0} className="@container lg:col-span-2 h-full bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5 flex flex-col">
       {/* R-01 (Polesan #3): titik tumpuk judul↔kontrol diperluas ke
           lebar menengah — pada 640–1024px (tablet 834px terukur)
           baris sejajar membuat grup segmen terdorong keluar kartu

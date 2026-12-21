@@ -106,11 +106,24 @@ const extractPromptText = (body: unknown): string => {
 // (Pengganti getStatusBadgeLabel lama yang memuat angka + kelas —
 // terhapus di batch ini karena pemakai tunggalnya beralih ke sini
 // dan gerbang deadcode CI menolak ekspor yatim.)
-export const getStatusClassLabel = (code: number): string => {
-  if (code >= 200 && code < 300) return 'OK';
-  if (code >= 400 && code < 500) return t('permintaan.kelasPeringatan');
-  if (code >= 500) return t('permintaan.kelasGalat');
-  return '';
+// Tinjauan CodeRabbit PR #281: kata kelas diturunkan dari varian titik
+// yang SAMA (getRequestDotVariant), bukan dari kode HTTP saja —
+// stream 200 ber-error_type bertitik unhealthy tetapi dulu berlabel
+// "OK" di samping badge 200. Badge angka tetap menampilkan kode HTTP
+// apa adanya; yang berubah hanya kata kelasnya (kini "GALAT").
+export const getRequestStatusLabel = (
+  req: Pick<RequestLog, 'status_code' | 'error_type'>,
+): string => {
+  switch (getRequestDotVariant(req)) {
+    case 'healthy':
+      return 'OK';
+    case 'degraded':
+      return t('permintaan.kelasPeringatan');
+    case 'unhealthy':
+      return t('permintaan.kelasGalat');
+    default:
+      return '';
+  }
 };
 
 export const generateCurlCommand = (

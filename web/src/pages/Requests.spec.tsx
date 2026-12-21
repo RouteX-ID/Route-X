@@ -676,6 +676,65 @@ describe('Requests Page — Modular Architecture & Integration Spec', () => {
     }
   });
 
+  it('refresh eksplisit gagal + adopsi kursor senyap: Muat Lebih Banyak tidak menduplikasi halaman kedua (tinjauan CodeRabbit PR #281)', async () => {
+    vi.useFakeTimers();
+    try {
+      // Dua halaman termuat: [req-1] lalu [req-2], kursor terdalam
+      // menunjuk halaman ketiga.
+      mockListFn.mockResolvedValueOnce({
+        items: [MOCK_REQUEST_SUCCESS],
+        next_cursor: 'cursor-page-2',
+      });
+      render(<Requests />);
+      await act(async () => {});
+      mockListFn.mockResolvedValueOnce({
+        items: [MOCK_REQUEST_ERROR],
+        next_cursor: 'cursor-page-3',
+      });
+      fireEvent.click(screen.getByText('Muat Lebih Banyak…'));
+      await act(async () => {});
+      expect(screen.getAllByTestId('request-row-req-uuid-2')).toHaveLength(1);
+
+      // Refresh eksplisit GAGAL: nextCursor terhapus tetapi daftar
+      // multi-halaman dipertahankan.
+      mockListFn.mockRejectedValueOnce(new Error('segarkan gagal 502'));
+      fireEvent.click(screen.getByRole('button', { name: 'Segarkan' }));
+      await act(async () => {});
+      expect(screen.queryByText('Muat Lebih Banyak…')).not.toBeInTheDocument();
+      expect(screen.getAllByTestId('request-row-req-uuid-2')).toHaveLength(1);
+
+      // Refresh senyap live mengadopsi kembali kursor halaman
+      // PERTAMA di atas daftar multi-halaman (butir 9).
+      mockListFn.mockResolvedValue({
+        items: [MOCK_REQUEST_SUCCESS],
+        next_cursor: 'cursor-page-2',
+      });
+      fireEvent.click(screen.getByRole('switch', { name: 'Segarkan otomatis' }));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(4000);
+      });
+      expect(screen.getByText('Muat Lebih Banyak…')).toBeInTheDocument();
+
+      // Muat Lebih Banyak mengambil halaman kedua yang SUDAH tampil
+      // — deduplikasi id||request_id membuat tiap permintaan tetap
+      // tampil sekali, dan kursor maju ke halaman ketiga.
+      mockListFn.mockResolvedValueOnce({
+        items: [MOCK_REQUEST_ERROR],
+        next_cursor: 'cursor-page-3',
+      });
+      fireEvent.click(screen.getByText('Muat Lebih Banyak…'));
+      await act(async () => {});
+      expect(mockListFn).toHaveBeenLastCalledWith(
+        expect.objectContaining({ cursor: 'cursor-page-2' }),
+      );
+      expect(screen.getAllByTestId('request-row-req-uuid-1')).toHaveLength(1);
+      expect(screen.getAllByTestId('request-row-req-uuid-2')).toHaveLength(1);
+      expect(screen.getByText('Muat Lebih Banyak…')).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('dapat membuka inspector modal melalui kartu mobile dan mendukung keyboard navigation', async () => {
     render(<Requests />);
 

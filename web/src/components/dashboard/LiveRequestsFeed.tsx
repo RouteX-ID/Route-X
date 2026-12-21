@@ -35,7 +35,12 @@ export const LiveRequestsFeed: React.FC<LiveRequestsFeedProps> = ({
   const { t } = useBahasa();
   const keadaan = keadaanMuat({ memuat, gagal, jumlah: recentRequests.length });
   return (
-    <div aria-busy={menyegarkan && recentRequests.length > 0} className={`flex flex-col justify-between h-full bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5 ${menyegarkan && recentRequests.length > 0 ? 'opacity-60 transition-opacity' : ''}`}>
+    // Tinjauan CodeRabbit PR #281: redaman opacity-60 saat menyegarkan
+    // DIHAPUS — kompositnya menjatuhkan kontras text-text-muted dari
+    // ±5,84:1 ke ±2,93:1 (di bawah AA). Keadaan sibuk cukup aria-busy
+    // di sini + spinner tombol Segarkan hero; isi panel tetap token
+    // penuh (pola B-1064).
+    <div aria-busy={menyegarkan && recentRequests.length > 0} className="flex flex-col justify-between h-full bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">
       <div>
         {/* Header — clean minimal dot + title */}
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 mb-3">

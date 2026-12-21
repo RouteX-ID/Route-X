@@ -292,7 +292,27 @@ export const Requests: React.FC<RequestsProps> = ({ initialTab = 'all' }) => {
         }
       } else if (cursor) {
         kursorHabisRef.current = !res.next_cursor;
-        setRequests((prev) => [...prev, ...(res.items || [])]);
+        // Tinjauan CodeRabbit PR #281: halaman yang ditambahkan
+        // dideduplikasi terhadap daftar yang sudah tampil (dan di
+        // dalam halaman itu sendiri). Refresh eksplisit yang gagal
+        // sesudah beberapa halaman termuat menghapus nextCursor
+        // tetapi mempertahankan requests; refresh senyap kemudian
+        // mengadopsi kembali kursor halaman pertama (butir 9), dan
+        // Muat Lebih Banyak mengambil halaman kedua yang SUDAH
+        // tampil. Deduplikasi id||request_id menjaga invarian
+        // "setiap permintaan tampil sekali" untuk jalur kursor mana
+        // pun, konsisten dengan penjaga kursorHabisRef di atas.
+        setRequests((prev) => {
+          const kunci = (x: RequestLog) => x.id || x.request_id;
+          const sudahTampil = new Set(prev.map(kunci));
+          const tambahan = (res.items || []).filter((x) => {
+            const k = kunci(x);
+            if (sudahTampil.has(k)) return false;
+            sudahTampil.add(k);
+            return true;
+          });
+          return [...prev, ...tambahan];
+        });
         // UI12: kursor berikutnya mewarisi identitas kueri yang sama.
         setNextCursor(
           res.next_cursor ? { nilai: res.next_cursor, identitas: cursor.identitas } : undefined,

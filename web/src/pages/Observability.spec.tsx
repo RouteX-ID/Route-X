@@ -186,6 +186,31 @@ describe('Observability — label basi menempel pada data tampil apa pun (B-347)
   });
 });
 
+describe('Observability — cap waktu dari keberhasilan rincian saja (tinjauan CodeRabbit PR #281)', () => {
+  it('muat pertama hanya breakdown berhasil → refresh gagal berikutnya tetap menyebut umur rincian', async () => {
+    // Dulu cap hanya maju dari summary/series: muat pertama yang
+    // hanya rincian-nya berhasil meninggalkan dataTerakhirPada null,
+    // dan refresh gagal berikutnya menyembunyikan umur rincian basi.
+    seriesMock.mockReset().mockRejectedValue(new Error('deret tidak terjangkau'));
+    summaryMock.mockReset().mockRejectedValue(new Error('ringkasan tidak terjangkau'));
+    cacheMock.mockReset().mockRejectedValue(new Error('cache tidak terjangkau'));
+    breakdownMock.mockReset().mockResolvedValue({
+      items: [{ id: 'prov-9', name: 'penyedia-rincian-saja', requests: 5, tokens: 50, cost_usd: '0.01', percentage: 100 }],
+    });
+    renderPage();
+    expect(await screen.findByText('penyedia-rincian-saja')).toBeInTheDocument();
+
+    // Muat ulang: breakdown ikut gagal — rincian lama dipertahankan
+    // dan wajib dilabeli data terakhir bercap waktu penerimaannya.
+    breakdownMock.mockReset().mockRejectedValue(new Error('rincian tidak terjangkau'));
+    fireEvent.click(screen.getByRole('button', { name: /segarkan data observabilitas/i }));
+
+    expect(await screen.findByText(/Seluruh layanan observabilitas gagal/)).toBeInTheDocument();
+    expect(await screen.findByText(/data terakhir yang diterima/)).toBeInTheDocument();
+    expect(screen.getByText('penyedia-rincian-saja')).toBeInTheDocument();
+  });
+});
+
 describe('Observability — strip KPI saat semua sumber gagal (B-284)', () => {
   it('banner kegagalan total tampil TANPA "0.00%" dan badge "Nominal" karangan', async () => {
     seriesMock.mockRejectedValue(new Error('deret tidak terjangkau'));
