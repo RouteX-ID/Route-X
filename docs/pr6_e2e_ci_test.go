@@ -41,7 +41,7 @@ func TestPR6E2ECIB1889B1890B1900(t *testing.T) {
 	if !strings.Contains(e2e, "playwright:v"+m[1]+"-noble") {
 		t.Errorf("komentar image Playwright e2e.sh tidak selaras %s", m[1])
 	}
-	// Image Playwright v1.66.0-noble tidak lagi membawa python3,
+	// Image Playwright v1.66.1-noble tidak lagi membawa python3,
 	// padahal e2e.sh memakainya untuk echo upstream/probe/seed:
 	// skrip wajib memasangnya bila absen sebelum layanan dimulai.
 	if !strings.Contains(e2e, "apt-get install -y --no-install-recommends python3") {

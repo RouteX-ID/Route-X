@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Terjemahan 1:1 blok script job `e2e` di .gitlab-ci.yml (B-1458) untuk
 # Buildkite (produksi, cutover 19 Nov 2026). Dijalankan step `e2e` pada .github/workflows/e2e.yml di
-# dalam kontainer mcr.microsoft.com/playwright:v1.66.0-noble (service `e2e`
+# dalam kontainer mcr.microsoft.com/playwright:v1.66.1-noble (service `e2e`
 # di .github/ci/ci-compose.yml) dengan postgres/redis menyala di jaringan
 # compose; artefak e2e-bin sudah diunduh step ke checkout dan binernya
 # terlihat di /work/e2e-bin lewat mount checkout.
@@ -37,7 +37,7 @@ export E2E_ADMIN_EMAIL=admin-e2e@routex.local
 export E2E_ADMIN_PASSWORD="$(printf 'Aa1!%s' "$(acak)")"
 export E2E_EMAIL=e2e-viewer@routex.local
 export E2E_PASSWORD="$(printf 'Aa1!%s' "$(acak)")"
-# Image Playwright v1.66.0-noble tidak lagi membawa python3 (v1.65.2
+# Image Playwright v1.66.1-noble tidak lagi membawa python3 (v1.65.2
 # masih: 3.12.3), padahal echo upstream, probe healthz, dan seed di
 # bawah semua python3. Pasang bila absen — kontainer berjalan sebagai
 # root (bawaan image), jadi apt-get langsung bisa.
