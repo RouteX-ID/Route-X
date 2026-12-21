@@ -20,7 +20,7 @@ import { AddModelModal } from '../components/providers/AddModelModal';
 import { ProviderCard } from '../components/providers/ProviderCard';
 import { RingkasanPenyedia } from '../components/providers/RingkasanPenyedia';
 import { useModelKanonik } from '../components/models/useKatalogModel';
-import type { ModelTestResult } from '../components/providers/types';
+import type { FieldProviderTermutasi, ModelTestResult } from '../components/providers/types';
 import { useToast } from '../context/ToastContext';
 import { PageHeader } from '../components/common/PageHeader';
 import { QueryError } from '../components/common/QueryError';
@@ -201,26 +201,122 @@ export const Providers: React.FC = () => {
   // tidak mengubah endpoint/kredensial yang diuji, jadi riwayat
   // sah dipertahankan. Pengamatan pertama per provider hanya
   // mencatat sidik (belum ada hasil yang bisa basi).
-  const sidikKonfigurasiRef = useRef<Map<string, string>>(new Map());
-  const sidikKonfigurasi = (p: Provider) =>
+  // Review 6447791558: sidik yang sudah DIGANTIKAN mutasi yang
+  // diketahui tab ini diingat per provider — entri daftar basi
+  // (muat ulang belum tiba) yang meregresi ke sidik tergantikan
+  // itu BUKAN perubahan baru: menginvalidasinya menaikkan
+  // generasi kedua kali dan membuang uji konfigurasi baru yang
+  // sedang berjalan (preset egress mencatat sidik baru, lalu
+  // pindah provider selagi daftar basi membuat efek membaca
+  // entri lama provider pertama sebagai perubahan). Regresi
+  // hanya diabaikan dari sumber pengamatan (daftar/terpilih);
+  // mutasi yang diketahui (preset/simpan/strategi) selalu
+  // dicatat paksa, termasuk kembali ke sidik lama. Konfirmasi
+  // daftar segar yang sama dengan sidik tercatat mengakhiri era
+  // basi: himpunan tergantikan dikosongkan, jadi pengembalian
+  // eksternal berikutnya terbaca sebagai perubahan nyata.
+  interface KomponenSidik {
+    base_url: string;
+    egress_pool_id: string;
+    credential_strategy: string;
+    system_as_user: boolean;
+    kind: string;
+  }
+  const komponenSidik = (p: Provider): KomponenSidik => ({
+    base_url: p.base_url,
+    egress_pool_id: p.egress_pool_id ?? '',
+    credential_strategy: p.credential_strategy ?? '',
+    system_as_user: p.system_as_user ?? false,
+    kind: p.kind,
+  });
+  const sidikDariKomponen = (k: KomponenSidik) =>
     [
-      p.base_url,
-      p.egress_pool_id ?? '',
-      p.credential_strategy ?? '',
-      p.system_as_user ? '1' : '0',
-      p.kind,
+      k.base_url,
+      k.egress_pool_id,
+      k.credential_strategy,
+      k.system_as_user ? '1' : '0',
+      k.kind,
     ].join('|');
+  const sidikKonfigurasiRef = useRef<Map<string, string>>(new Map());
+  const komponenTercatatRef = useRef<Map<string, KomponenSidik>>(new Map());
+  const sidikTergantikanRef = useRef<Map<string, Set<string>>>(new Map());
+  // Field hasil mutasi lokal yang belum dikonfirmasi daftar
+  // segar: entri daftar basi (refetch yang dimulai sebelum
+  // mutasi) tidak boleh meregresi objek terpilih hasil
+  // gabungan — efek di bawah memperbaikinya dari catatan ini
+  // sampai daftar mengonfirmasi nilai yang sama (atau mencatat
+  // perubahan eksternal nyata yang menggantikannya).
+  const fieldLokalRef = useRef<Map<string, FieldProviderTermutasi>>(new Map());
+  // Catat sidik teramati/termutasi; true hanya bila ini perubahan
+  // nyata dari sidik tercatat sebelumnya (pengamatan pertama dan
+  // regresi basi ke sidik tergantikan bukan perubahan).
+  const catatSidik = (
+    providerId: string,
+    komponen: KomponenSidik,
+    sumber: 'daftar' | 'terpilih' | 'mutasi',
+  ): boolean => {
+    const sidik = sidikDariKomponen(komponen);
+    const lama = sidikKonfigurasiRef.current.get(providerId);
+    if (lama === sidik) {
+      komponenTercatatRef.current.set(providerId, komponen);
+      if (sumber === 'daftar') sidikTergantikanRef.current.delete(providerId);
+      return false;
+    }
+    if (
+      sumber !== 'mutasi' &&
+      sidikTergantikanRef.current.get(providerId)?.has(sidik)
+    ) {
+      return false;
+    }
+    if (lama !== undefined) {
+      const tergantikan =
+        sidikTergantikanRef.current.get(providerId) ?? new Set<string>();
+      tergantikan.add(lama);
+      tergantikan.delete(sidik);
+      sidikTergantikanRef.current.set(providerId, tergantikan);
+    }
+    sidikKonfigurasiRef.current.set(providerId, sidik);
+    komponenTercatatRef.current.set(providerId, komponen);
+    return lama !== undefined;
+  };
   useEffect(() => {
-    const terlihat = new Map(providers.map((p) => [p.id, p]));
+    for (const p of providers) {
+      if (catatSidik(p.id, komponenSidik(p), 'daftar')) {
+        // Perubahan eksternal nyata menggantikan catatan lokal.
+        fieldLokalRef.current.delete(p.id);
+        invalidasiHasilUjiProvider(p.id);
+      } else {
+        const lokal = fieldLokalRef.current.get(p.id);
+        if (
+          lokal &&
+          (Object.keys(lokal) as Array<keyof FieldProviderTermutasi>).every(
+            (kunci) => (lokal[kunci] ?? '') === (p[kunci] ?? ''),
+          )
+        ) {
+          fieldLokalRef.current.delete(p.id);
+        }
+      }
+    }
     // Objek terpilih bisa lebih baru dari daftar (gabungan
     // sesudah simpan selagi muat ulang belum tiba/gagal).
-    if (selectedProvider) terlihat.set(selectedProvider.id, selectedProvider);
-    for (const p of terlihat.values()) {
-      const sidik = sidikKonfigurasi(p);
-      const lama = sidikKonfigurasiRef.current.get(p.id);
-      sidikKonfigurasiRef.current.set(p.id, sidik);
-      if (lama !== undefined && lama !== sidik) {
-        invalidasiHasilUjiProvider(p.id);
+    if (
+      selectedProvider &&
+      catatSidik(selectedProvider.id, komponenSidik(selectedProvider), 'terpilih')
+    ) {
+      invalidasiHasilUjiProvider(selectedProvider.id);
+    }
+    // Perbaiki regresi objek terpilih dari daftar basi.
+    if (selectedProvider) {
+      const lokal = fieldLokalRef.current.get(selectedProvider.id);
+      if (
+        lokal &&
+        (Object.keys(lokal) as Array<keyof FieldProviderTermutasi>).some(
+          (kunci) => (lokal[kunci] ?? '') !== (selectedProvider[kunci] ?? ''),
+        )
+      ) {
+        setSelectedProvider((prev) =>
+          prev?.id === selectedProvider.id ? { ...prev, ...lokal } : prev,
+        );
       }
     }
     // invalidasiHasilUjiProvider stabil secara perilaku (ref +
@@ -229,32 +325,52 @@ export const Providers: React.FC = () => {
   }, [providers, selectedProvider]);
   // Sapuan review 6446646794: mutasi sidik yang diketahui tab
   // pemrakarsanya (simpan SettingsTab, toggle system_as_user,
-  // ubah strategi kredensial) dicatat + diinvalidasi SEGERA
-  // sesudah API berhasil — pola preset egress di bawah. Tanpa
-  // ini invalidasi hanya terjadi saat efek sidik mengamati
-  // daftar/objek terpilih sesudah muat ulang: muat ulang yang
-  // gagal menunda invalidasi tanpa batas, dan yang terlambat
-  // ikut membuang uji konfigurasi baru yang dimulai sesudah
-  // mutasi tetapi sebelum muat ulang tiba. Sidik baru dicatat
-  // lebih dulu agar efek sidik tidak menaikkan generasi kedua
-  // kali; objek terpilih digabung hanya pada field sidiknya.
-  const catatPerubahanKonfigurasi = (providerBaru: Provider) => {
-    const sidikBaru = sidikKonfigurasi(providerBaru);
-    if (sidikKonfigurasiRef.current.get(providerBaru.id) === sidikBaru) return;
-    sidikKonfigurasiRef.current.set(providerBaru.id, sidikBaru);
+  // ubah strategi kredensial, preset egress) dicatat +
+  // diinvalidasi SEGERA sesudah API berhasil. Tanpa ini
+  // invalidasi hanya terjadi saat efek sidik mengamati daftar/
+  // objek terpilih sesudah muat ulang: muat ulang yang gagal
+  // menunda invalidasi tanpa batas, dan yang terlambat ikut
+  // membuang uji konfigurasi baru yang dimulai sesudah mutasi
+  // tetapi sebelum muat ulang tiba. Sidik baru dicatat lebih
+  // dulu agar efek sidik tidak menaikkan generasi kedua kali.
+  // Review 6447791558: kontraknya ID + hanya field termutasi —
+  // field digabung ke objek terpilih TERBARU (bukan snapshot
+  // pemrakarsa yang bisa menimpa field lain yang berubah
+  // bersamaan) dan komponen sidik gabungan dihitung dari
+  // komponen tercatat terakhir, bukan dari snapshot itu.
+  const catatPerubahanKonfigurasi = (
+    providerId: string,
+    field: FieldProviderTermutasi,
+  ) => {
+    fieldLokalRef.current.set(providerId, {
+      ...fieldLokalRef.current.get(providerId),
+      ...field,
+    });
     setSelectedProvider((prev) =>
-      prev?.id === providerBaru.id
-        ? {
-            ...prev,
-            base_url: providerBaru.base_url,
-            egress_pool_id: providerBaru.egress_pool_id,
-            credential_strategy: providerBaru.credential_strategy,
-            system_as_user: providerBaru.system_as_user,
-            kind: providerBaru.kind,
-          }
-        : prev,
+      prev?.id === providerId ? { ...prev, ...field } : prev,
     );
-    invalidasiHasilUjiProvider(providerBaru.id);
+    const tercatat = komponenTercatatRef.current.get(providerId);
+    if (!tercatat) {
+      // Belum ada sidik tercatat untuk digabung (provider belum
+      // teramati daftar/terpilih): sidik gabungan tidak bisa
+      // dihitung jujur — invalidasi aman, efek sidik mencatat
+      // keadaan sebenarnya dari pengamatan berikutnya.
+      invalidasiHasilUjiProvider(providerId);
+      return;
+    }
+    const komponenBaru: KomponenSidik = { ...tercatat };
+    if ('base_url' in field) komponenBaru.base_url = field.base_url ?? tercatat.base_url;
+    if ('egress_pool_id' in field) komponenBaru.egress_pool_id = field.egress_pool_id ?? '';
+    if ('credential_strategy' in field) {
+      komponenBaru.credential_strategy = field.credential_strategy ?? '';
+    }
+    if ('system_as_user' in field) {
+      komponenBaru.system_as_user = field.system_as_user ?? false;
+    }
+    if ('kind' in field) komponenBaru.kind = field.kind ?? tercatat.kind;
+    if (catatSidik(providerId, komponenBaru, 'mutasi')) {
+      invalidasiHasilUjiProvider(providerId);
+    }
   };
   // B-1234 (Putaran #27): keadaan kotor drawer secara keseluruhan
   // (tab mana pun yang sedang aktif) — satu-satunya rumusan yang
@@ -464,41 +580,32 @@ export const Providers: React.FC = () => {
     // per provider pemrakarsa — PUT provider A tidak mengunci
     // pemilihan preset provider B.
     const provId = selectedProvider.id;
-    const egressLama = selectedProvider.egress_pool_id ?? '';
     if (selectingProxyPresetPerProvider[provId] != null) return;
     setSelectingProxyPresetPerProvider((prev) => ({ ...prev, [provId]: poolId ?? 'direct' }));
     try {
       await api.providers.update(provId, {
         egress_pool_id: poolId === null ? "" : poolId,
       });
-      // Sapuan review 6445528173: jalur egress berubah → hasil
-      // uji lewat jalur lama diinvalidasi seketika (tidak
-      // menunggu muat ulang daftar yang bisa gagal). Sidik
-      // dicatat ke nilai baru agar efek sidik tidak menaikkan
-      // generasi kedua kali dan membuang uji yang dimulai
-      // sesudah perubahan ini tetapi sebelum daftar tiba.
-      if (egressLama !== (poolId ?? '')) {
-        sidikKonfigurasiRef.current.set(
-          provId,
-          sidikKonfigurasi({
-            ...selectedProvider,
-            egress_pool_id: poolId ?? undefined,
-          }),
-        );
-        // Objek terpilih ikut diperbarui agar efek sidik tidak
-        // membaca egress lama darinya dan menaikkan generasi
-        // kedua kali sesudah muat ulang daftar tiba.
-        setSelectedProvider((prev) =>
-          prev?.id === provId
-            ? { ...prev, egress_pool_id: poolId ?? undefined }
-            : prev,
-        );
-        invalidasiHasilUjiProvider(provId);
-      }
+      // Sapuan review 6445528173 + 6447791558: jalur egress
+      // berubah → hasil uji lewat jalur lama diinvalidasi
+      // seketika lewat kontrak ID + field termutasi; sidik
+      // gabungan dicatat dari komponen tercatat agar efek sidik
+      // (termasuk entri daftar basi) tidak menaikkan generasi
+      // kedua kali dan membuang uji sesudah perubahan ini.
+      catatPerubahanKonfigurasi(provId, {
+        egress_pool_id: poolId ?? undefined,
+      });
       toast.success(t('penyedia.jalurProxyDiubahPesan', { nama: poolName }), t('penyedia.jalurProxyDiubah'));
       await loadData();
     } catch (err) {
       toast.error(t('penyedia.gagalUbahJalurProxy', { pesan: pesanGalatMentah(err) }));
+      // Sapuan review 6447791558: PUT yang gagal bisa saja sudah
+      // terapan di server (respons hilang) — hasil uji jalur
+      // lama tidak boleh tampil sebagai keadaan kini; invalidasi
+      // aman + muat ulang membaca egress sebenarnya (efek sidik
+      // mencatatnya bila memang berubah).
+      invalidasiHasilUjiProvider(provId);
+      await loadData();
     } finally {
       setSelectingProxyPresetPerProvider((prev) => {
         if (prev[provId] !== (poolId ?? 'direct')) return prev;
@@ -775,7 +882,6 @@ export const Providers: React.FC = () => {
         handleSelectProxyPreset={handleSelectProxyPreset}
         handleDeleteProvider={handleDeleteProvider}
         deletingProviderId={deletingProviderId}
-        handleOpenDrawer={handleOpenDrawer}
         setSettingsKotor={setSettingsKotor}
         onKonfigurasiProviderBerubah={invalidasiHasilUjiProvider}
         onSidikKonfigurasiBerubah={catatPerubahanKonfigurasi}

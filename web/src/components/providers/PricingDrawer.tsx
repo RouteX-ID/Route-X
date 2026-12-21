@@ -226,6 +226,14 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
         const pesanGalat = getErrorMessage(err, '');
         setGalatForm(pesanGalat ? { teks: pesanGalat } : { kunci: 'penyedia.gagalPasangHarga' });
       }
+      // Sapuan review 6447791558: pasang harga yang gagal bisa
+      // terapan di server — katalog + riwayat harga dimuat
+      // ulang membaca harga sebenarnya.
+      onHargaBerubah?.(mapping.id);
+      void queryClient?.invalidateQueries({
+        queryKey: ['hargaPemetaan', mapping.id],
+      });
+      if (mappingIdRef.current === mapping.id) await muat();
     } finally {
       setMenyimpan(false);
     }

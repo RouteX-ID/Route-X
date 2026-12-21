@@ -22,6 +22,7 @@ import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 import { pesanGalatMentah } from '../../utils/error';
 import { useStatusSalin } from '../../lib/useStatusSalin';
 import { usePendingPerId } from '../../lib/usePendingPerId';
+import type { FieldProviderTermutasi } from './types';
 
 export interface CredentialsTabProps {
   selectedProvider: Provider;
@@ -37,20 +38,29 @@ export interface CredentialsTabProps {
   // (Providers.tsx, pemilik queryClient) meneruskan callback ini;
   // opsional agar uji unit tab ini tanpa QueryClientProvider tetap
   // sah. Review 6446646794: dipanggil SEGERA sesudah mutasi API
-  // berhasil, SEBELUM loadProviderDetails — invalidasi yang
-  // menunggu muat ulang selesai ikut membuang uji konfigurasi
-  // baru yang dimulai sesudah muat ulang itu tiba.
+  // berhasil — invalidasi yang menunggu muat ulang selesai ikut
+  // membuang uji konfigurasi baru yang dimulai sesudah muat
+  // ulang itu tiba. Review 6447791558: generasi hasil uji
+  // diinvalidasi sinkron saat callback dipanggil, lalu refetch
+  // invalidasi dan loadProviderDetails berjalan PARALEL
+  // (Promise.all) — reload rincian tidak menunggu refetch
+  // ringkasan selesai. Galat mutasi yang mungkin mengubah
+  // server-side memakai jalur invalidasi + reload yang sama.
   // Review 6445528173: ID provider pemrakarsa ikut diteruskan —
   // penyelesaian mutasi A sesudah operator membuka B wajib
   // menginvalidasi hasil uji A, bukan seleksi saat tiba.
   onMutasiKredensial?: (providerId: string) => void | Promise<void>;
   // Sapuan review 6446646794: ubah strategi kredensial mengubah
-  // sidik konfigurasi halaman — dilaporkan sebagai objek
-  // provider baru segera sesudah API berhasil agar halaman
-  // mencatat sidik + menginvalidasi sekali, bukan menunggu
-  // muat ulang daftar yang bisa gagal/terlambat (efek sidik
-  // sesudahnya tidak menaikkan generasi kedua kali).
-  onSidikKonfigurasiBerubah?: (providerBaru: Provider) => void;
+  // sidik konfigurasi halaman — dilaporkan segera sesudah API
+  // berhasil agar halaman mencatat sidik + menginvalidasi
+  // sekali, bukan menunggu muat ulang daftar yang bisa gagal/
+  // terlambat (efek sidik sesudahnya tidak menaikkan generasi
+  // kedua kali). Review 6447791558: kontraknya ID + hanya field
+  // termutasi, digabung halaman ke state terbaru.
+  onSidikKonfigurasiBerubah?: (
+    providerId: string,
+    field: FieldProviderTermutasi,
+  ) => void;
   toast: {
     success: (msg: string, title?: string) => void;
     error: (msg: string, title?: string) => void;
@@ -64,7 +74,10 @@ export interface CredentialsTabProps {
   }) => Promise<boolean>;
   api: typeof apiClient;
   copyWithFeedback: (text: string, message: string, onCopied?: () => void) => Promise<void> | void;
-  onUpdateProvider?: (updated: Provider) => void;
+  // Review 6447791558: ID + hanya field termutasi (bukan
+  // snapshot objek lama) — penerima menggabung ke state
+  // terbaru lalu memuat ulang daftar.
+  onUpdateProvider?: (providerId: string, field: FieldProviderTermutasi) => void;
   // B-414: muatan rincian provider GAGAL — daftar kosong berarti
   // belum terukur, bukan "belum ada kredensial". Pemanggil sudah
   // menampilkan QueryError-nya di drawer; tab hanya wajib berhenti
@@ -245,6 +258,16 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
       return berikut;
     });
   };
+  // Review 6447791558: invalidasi global dimulai segera
+  // (generasi hasil uji naik sinkron di dalam callback) dan
+  // reload rincian berjalan paralel dengannya — bukan sesudah
+  // refetch invalidasi selesai.
+  const invalidasiDanMuatUlang = async (provId: string) => {
+    await Promise.all([
+      onMutasiKredensial?.(provId),
+      loadProviderDetails(provId),
+    ]);
+  };
   // B-1236 (perbaikan presisi): potret keadaan form tepat saat
   // dibuka — {api_key, authFallbackInput, inlineEgressPoolId}
   // (B-1244: pool egress inline ikut payload simpan, jadi wajib
@@ -419,20 +442,22 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
       // Hanya penyelesaian rantai terakhir yang mengumumkan hasil
       // dan memuat ulang — penyelesaian PUT usang tidak menimpa
       // keadaan pilihan terakhir.
+      // Jalur kredensial berubah — atau, pada galat, mungkin
+      // berubah: PUT rantai sebelumnya bisa sudah sukses dan
+      // PUT gagal bisa terapan tanpa respons (sapuan review
+      // 6447791558). Hasil uji jalur lama + panel kuota sesi
+      // pemilik kredensial ini basi pada kedua keadaan.
+      const sesiPemilik = oauthSessions.find(
+        (s) => s.credential_id === credId,
+      );
+      if (sesiPemilik) invalidasiKuotaSesi(sesiPemilik.id);
       if (galatTerakhir) {
         const errMsg = pesanGalatMentah(galatTerakhir);
         toast.error(t('penyedia.gagalUbahJalurKeluar', { pesan: errMsg }));
       } else {
-        // Jalur kredensial berubah: hasil uji lewat jalur lama
-        // + panel kuota sesi pemilik kredensial ini basi.
-        await onMutasiKredensial?.(provId);
-        const sesiPemilik = oauthSessions.find(
-          (s) => s.credential_id === credId,
-        );
-        if (sesiPemilik) invalidasiKuotaSesi(sesiPemilik.id);
         toast.success(t('penyedia.jalurKeluarDiperbaruiPesan'), t('penyedia.jalurKeluarDiperbarui'));
-        await loadProviderDetails(provId);
       }
+      await invalidasiDanMuatUlang(provId);
     } finally {
       egressBerjalanRef.current.delete(credId);
       egressPilihanTerakhirRef.current.delete(credId);
@@ -448,22 +473,26 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     if (strategiBerjalanRef.current) return;
     strategiBerjalanRef.current = true;
     setIsUpdatingStrategy(true);
+    const provId = selectedProvider.id;
     try {
-      await api.providers.setCredentialStrategy(selectedProvider.id, newStrategy);
+      await api.providers.setCredentialStrategy(provId, newStrategy);
       // Sapuan review 6446646794: sidik strategi baru dicatat +
       // hasil uji strategi lama diinvalidasi seketika (lihat
       // onSidikKonfigurasiBerubah), sebelum muat ulang apa pun.
-      onSidikKonfigurasiBerubah?.({
-        ...selectedProvider,
+      onSidikKonfigurasiBerubah?.(provId, {
         credential_strategy: newStrategy,
       });
       toast.success(t('penyedia.strategiDiubahPesan', { strategi: newStrategy === 'round_robin' ? t('penyedia.roundRobinBebanSeimbang') : t('penyedia.priorityFailoverUtamaCadangan') }), t('penyedia.strategiDiubah'));
-      if (onUpdateProvider) {
-        onUpdateProvider({ ...selectedProvider, credential_strategy: newStrategy });
-      }
+      onUpdateProvider?.(provId, { credential_strategy: newStrategy });
     } catch (err: unknown) {
       const errMsg = pesanGalatMentah(err);
       toast.error(t('penyedia.gagalPerbaruiStrategi', { pesan: errMsg }));
+      // Sapuan review 6447791558: PUT gagal bisa terapan di
+      // server — invalidasi hasil uji strategi lama + muat
+      // ulang daftar membaca strategi sebenarnya (efek sidik
+      // mencatatnya bila memang berubah).
+      await onMutasiKredensial?.(provId);
+      onUpdateProvider?.(provId, {});
     } finally {
       strategiBerjalanRef.current = false;
       setIsUpdatingStrategy(false);
@@ -481,12 +510,19 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
       await api.providers.refreshOAuth(provId, sessionId);
       // Token baru: hasil uji + panel kuota token lama basi.
       invalidasiKuotaSesi(sessionId);
-      await onMutasiKredensial?.(provId);
       toast.success(t('penyedia.tokenDiperbaruiPesan'), t('penyedia.tokenDiperbarui'));
-      await loadProviderDetails(provId);
+      await invalidasiDanMuatUlang(provId);
     } catch (err: unknown) {
       const errMsg = pesanGalatMentah(err);
       toast.error(t('penyedia.gagalSegarkanToken', { pesan: errMsg }));
+      // Review 6447791558: refresh yang gagal bisa menonaktifkan
+      // sesi di server-side — riwayat uji sukses lama dan panel
+      // kuota tidak boleh tampil sebagai keadaan kini. Galatnya
+      // tidak bisa dibedakan dari yang tidak mengubah apa pun,
+      // jadi invalidasi aman + reload rincian membaca status
+      // sesi sebenarnya.
+      invalidasiKuotaSesi(sessionId);
+      await invalidasiDanMuatUlang(provId);
     } finally {
       refreshingOAuth.selesai(sessionId);
     }
@@ -544,12 +580,13 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
       // FE-22: hitungan akun aktif pada ringkasan pool berubah.
       // Review 6445528173: pool aktif berubah → hasil uji lama
       // provider ini diinvalidasi lewat callback yang sama.
-      // Review 6446646794: invalidasi SEBELUM muat ulang rincian.
-      await onMutasiKredensial?.(provId);
-      await loadProviderDetails(provId);
+      await invalidasiDanMuatUlang(provId);
     } catch (err: unknown) {
       const errMsg = pesanGalatMentah(err);
       toast.error(t('penyedia.gagalUbahStatusAkun', { pesan: errMsg }));
+      // Sapuan review 6447791558: toggle gagal bisa terapan di
+      // server — invalidasi aman + reload status sebenarnya.
+      await invalidasiDanMuatUlang(provId);
     } finally {
       togglingSession.selesai(session.id);
     }
@@ -577,12 +614,14 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
       invalidasiKuotaSesi(session.id);
       toast.success(t('penyedia.akunDihapusPesan', { email: session.account_email }), t('penyedia.akunDihapus'));
       // FE-22: hitungan akun pada ringkasan pool berubah.
-      // Review 6446646794: invalidasi SEBELUM muat ulang rincian.
-      await onMutasiKredensial?.(provId);
-      await loadProviderDetails(provId);
+      await invalidasiDanMuatUlang(provId);
     } catch (err: unknown) {
       const errMsg = pesanGalatMentah(err);
       toast.error(t('penyedia.gagalHapusAkun', { pesan: errMsg }));
+      // Sapuan review 6447791558: DELETE gagal bisa terapan di
+      // server — panel kuota + hasil uji sesi itu basi.
+      invalidasiKuotaSesi(session.id);
+      await invalidasiDanMuatUlang(provId);
     } finally {
       deletingSessionIdRef.current = null;
       setDeletingSessionId(null);
@@ -635,12 +674,15 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
       }
       resetInlineForm();
       // FE-22: kredensial/sesi baru mengubah hitungan ringkasan pool.
-      // Review 6446646794: invalidasi SEBELUM muat ulang rincian.
-      await onMutasiKredensial?.(provId);
-      await loadProviderDetails(provId);
+      await invalidasiDanMuatUlang(provId);
     } catch (err: unknown) {
       const errMsg = pesanGalatMentah(err);
       toast.error(t('penyedia.gagalTambahKredensial', { pesan: errMsg }));
+      // Sapuan review 6447791558: buat kredensial/sesi yang
+      // gagal bisa terapan di server — pool mungkin berubah,
+      // jadi hasil uji lama diinvalidasi + rincian dimuat ulang
+      // (form tetap terbuka untuk percobaan operator).
+      await invalidasiDanMuatUlang(provId);
     } finally {
       setIsSavingKey(false);
     }

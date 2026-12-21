@@ -1,3 +1,25 @@
+import type { Provider } from '../../types';
+
+// Review 6447791558: kontrak callback simpan provider hanya
+// membawa ID + field yang benar-benar dimutasi pemrakarsa —
+// BUKAN snapshot objek terpilih. Snapshot lama menimpa field
+// lain yang berubah bersamaan (mis. pool egress preset vs URL
+// simpan konfigurasi); penerima menggabungkan field ini ke
+// state terbaru dan menghitung sidik dari hasil gabungan.
+export type FieldProviderTermutasi = Partial<
+  Pick<
+    Provider,
+    | 'display_name'
+    | 'base_url'
+    | 'priority'
+    | 'weight'
+    | 'egress_pool_id'
+    | 'credential_strategy'
+    | 'system_as_user'
+    | 'kind'
+  >
+>;
+
 export interface ModelTestResult {
   ok: boolean;
   latency_ms: number;

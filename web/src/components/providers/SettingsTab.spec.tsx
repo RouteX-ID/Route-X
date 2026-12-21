@@ -60,7 +60,6 @@ const propsDasar = (): SettingsTabProps => ({
   handleSelectProxyPreset: mockSelect,
   handleDeleteProvider: vi.fn(async () => {}),
   loadData: vi.fn(async () => {}),
-  handleOpenDrawer: vi.fn(),
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
   api: {
     providers: { update: vi.fn(async () => ({})) },

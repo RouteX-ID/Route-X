@@ -515,7 +515,9 @@ export function useSubmitProviderBaru({
           setSavingStep(t('penyedia.menyinkronkanModel'));
           try {
             const syncRes = await api.providers.syncModels(targetExistingProvider.id);
-            await invalidasiKatalogKanonis();
+            // Review 6447791558: invalidasi dimulai segera,
+            // tidak menahan loadData sesudahnya.
+            void invalidasiKatalogKanonis();
             // Kegagalan parsial (HTTP 200, sebagian model gagal
             // disimpan / model basi) tidak boleh tenggelam di
             // notifikasi sukses akun (temuan Blacksmith ronde 2
@@ -531,7 +533,9 @@ export function useSubmitProviderBaru({
               );
             }
           } catch {
-            // Non-blocking sync error
+            // Sinkron gagal bisa terapan sebagian (sapuan review
+            // 6447791558): katalog tetap diinvalidasi.
+            void invalidasiKatalogKanonis();
           }
         }
 
@@ -541,6 +545,12 @@ export function useSubmitProviderBaru({
       } catch (err: unknown) {
         const errMsg = pesanGalatMentah(err);
         toast.error(t('penyedia.gagalTambahKredensialPool', { pesan: errMsg }));
+        // Sapuan review 6447791558: tambah kredensial/sesi yang
+        // gagal bisa terapan di server — pool provider lama
+        // mungkin berubah: hasil uji diinvalidasi + daftar
+        // dimuat ulang.
+        onMutasiKonfigurasiProvider?.(targetExistingProvider.id);
+        await loadData();
       } finally {
         setIsSaving(false);
         setSavingStep('');
@@ -618,7 +628,7 @@ export function useSubmitProviderBaru({
           setSavingStep(t('penyedia.discoveryModel'));
           try {
             const syncRes = await api.providers.syncModels(created.id);
-            await invalidasiKatalogKanonis();
+            void invalidasiKatalogKanonis();
             pulledCount = syncRes.count;
             // Sama seperti jalur pool: kegagalan parsial HTTP 200
             // wajib tampil sebagai peringatan, bukan sukses polos
@@ -634,6 +644,9 @@ export function useSubmitProviderBaru({
           } catch (err: unknown) {
             const errMsg = pesanGalatMentah(err);
             syncWarning = () => t('penyedia.sinkronisasiModelGagal', { pesan: errMsg });
+            // Sinkron gagal bisa terapan sebagian: katalog
+            // tetap diinvalidasi (sapuan review 6447791558).
+            void invalidasiKatalogKanonis();
           }
         }
 
@@ -667,6 +680,10 @@ export function useSubmitProviderBaru({
       } catch (err: unknown) {
         const errMsg = pesanGalatMentah(err);
         toast.error(t('penyedia.gagalDaftarkanProvider', { pesan: errMsg }));
+        // Sapuan review 6447791558: buat provider yang gagal
+        // bisa terapan di server — daftar dimuat ulang agar
+        // provider yang sebenarnya terdaftar tidak tersembunyi.
+        await loadData();
       } finally {
         setIsSaving(false);
         setSavingStep('');

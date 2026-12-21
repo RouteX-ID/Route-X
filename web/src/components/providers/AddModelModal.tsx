@@ -107,13 +107,22 @@ export const AddModelModal: React.FC<AddModelModalProps> = ({
         setIdPenyediaPilihan('');
         onClose();
       }
-      // Sapuan review 6446646794: invalidasi katalog segera
-      // sesudah mutasi, sebelum muat ulang rincian.
-      await queryClient?.invalidateQueries({ queryKey: ['katalogModel', 'kanonik'] });
-      await loadProviderDetails(penyediaTujuan.id);
+      // Review 6447791558: invalidasi katalog dimulai segera
+      // sesudah mutasi, reload rincian paralel dengannya —
+      // tidak menunggu refetch katalog selesai.
+      await Promise.all([
+        queryClient?.invalidateQueries({ queryKey: ['katalogModel', 'kanonik'] }),
+        loadProviderDetails(penyediaTujuan.id),
+      ]);
     } catch (err: unknown) {
       const errMsg = pesanGalatMentah(err);
       toast.error(t('penyedia.gagalTambahModel', { pesan: errMsg }));
+      // Sapuan review 6447791558: tambah model yang gagal bisa
+      // terapan di server — katalog + rincian dimuat ulang.
+      await Promise.all([
+        queryClient?.invalidateQueries({ queryKey: ['katalogModel', 'kanonik'] }),
+        loadProviderDetails(penyediaTujuan.id),
+      ]);
     } finally {
       setIsSavingModel(false);
     }

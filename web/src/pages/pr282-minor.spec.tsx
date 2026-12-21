@@ -45,6 +45,12 @@ import type { api as ApiClient } from '../api/client';
 // generasi kuota milik pemilik kuotaPerSesi, pending uji socket
 // terpisah dari hasil; sapuan: sidik SettingsTab/strategi
 // dicatat seketika, invalidasi query sebelum muat ulang rincian.
+// Review 6447791558: refresh token gagal menginvalidasi riwayat
+// uji + reload rincian; entri daftar basi tidak menginvalidasi
+// palsu uji konfigurasi baru; invalidasi global dan reload
+// rincian paralel; callback simpan ID + field termutasi saja
+// (snapshot lama tidak menimpa field bersamaan); sapuan galat
+// mutasi yang mungkin mengubah server-side.
 
 vi.mock('focus-trap-react', async () => {
   const { Passthrough } = await import('../test/mock-bersama');
@@ -111,6 +117,9 @@ const mockRoutingToggle = vi.fn(async (_id: string, _enabled: boolean) => ({}));
 const mockRoutingCreate = vi.fn(async (_payload: unknown) => ({}));
 const mockRoutingDelete = vi.fn(async (_id: string) => ({}));
 const mockCredentialsList = vi.fn(async (_id: string) => ({ items: [] as Credential[] }));
+const mockListOAuthSessions = vi.fn(async (_id: string) => ({ items: [] as OAuthSession[] }));
+const mockRefreshOAuth = vi.fn(async (_provId: string, _sessionId: string) => ({}));
+const mockDeleteModel = vi.fn(async (_provId: string, _modelId: string) => ({}));
 const mockCredentialToggle = vi.fn(async (_provId: string, _credId: string, _enabled: boolean) => ({}));
 
 vi.mock('../api/client', async () => {
@@ -122,7 +131,11 @@ vi.mock('../api/client', async () => {
     api: {
       providers: {
         listAll: () => mockListAll(),
-        listOAuthSessions: async () => ({ items: [] }),
+        listOAuthSessions: (id: string) => mockListOAuthSessions(id),
+        refreshOAuth: (provId: string, sessionId: string) =>
+          mockRefreshOAuth(provId, sessionId),
+        deleteModel: (provId: string, modelId: string) =>
+          mockDeleteModel(provId, modelId),
         models: (id: string) => mockModels(id),
         probe: (id: string) => mockProbe(id),
         testModel: (id: string, nama: string) => mockTestModel(id, nama),
@@ -1882,9 +1895,362 @@ describe('PR #282 review 6446646794 — invalidasi sebelum muat ulang + generasi
         ],
       });
     });
-    // Simpan selesai kembali ke tab Pengaturan (perilaku lama);
-    // hasil uji konfigurasi baru tetap ada di tab Model.
+    // Hasil uji konfigurasi baru tetap ada di tab Model sesudah
+    // muat ulang mendarat.
     fireEvent.click(await screen.findByRole('tab', { name: /Model Upstream/ }));
     expect(await screen.findByText(/Uji ok · 10 ms/)).toBeInTheDocument();
+  });
+});
+
+describe('PR #282 review 6447791558 — galat refresh, daftar basi, paralel, snapshot', () => {
+  const buatModel = (id: string, nama: string): ProviderModel => ({
+    id,
+    model_id: `model-${id}`,
+    provider_id: 'prov-a',
+    upstream_model_name: nama,
+    enabled: true,
+    created_at: '2026-01-01T00:00:00Z',
+  });
+  const sesiOAuth = {
+    id: 'sesi-1',
+    provider_id: 'prov-a',
+    credential_id: 'cred-1',
+    account_email: 'akun@example.com',
+    client_id: 'client-uji',
+    redirect_uri: 'https://example.com/callback',
+    scopes: [],
+    enabled: true,
+    created_at: '2026-01-01T00:00:00Z',
+    updated_at: '2026-01-01T00:00:00Z',
+  } as unknown as OAuthSession;
+
+  const bukaDrawer = async (nama: string) => {
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: `Kelola model dan akun penyedia ${nama}`,
+      }),
+    );
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockListAll.mockResolvedValue({ items: [PROV_A, PROV_B] });
+    mockEgressList.mockResolvedValue({ items: [] });
+    mockModels.mockResolvedValue({
+      items: [buatModel('pm-a', 'model-alpha')],
+    });
+    mockTestModel.mockResolvedValue({ status: 'healthy', latency_ms: 10 });
+    mockUpdateProvider.mockResolvedValue({});
+    mockCredentialsList.mockResolvedValue({ items: [] });
+    mockListOAuthSessions.mockResolvedValue({ items: [] });
+    mockRefreshOAuth.mockResolvedValue({});
+    mockDeleteModel.mockResolvedValue({});
+  });
+
+  it('refresh token GAGAL: riwayat uji sukses lama hilang + rincian dimuat ulang', async () => {
+    mockListOAuthSessions.mockResolvedValue({ items: [sesiOAuth] });
+    mockRefreshOAuth.mockRejectedValue(new Error('sesi dinonaktifkan server'));
+    render(bungkus(<Providers />));
+    await bukaDrawer('Provider Alpha');
+    const tombolUji = await screen.findByRole('button', {
+      name: 'Uji inferensi model model-alpha',
+    });
+    await act(async () => {
+      fireEvent.click(tombolUji);
+    });
+    expect(await screen.findByText(/Uji ok · 10 ms/)).toBeInTheDocument();
+    const muatModelSebelum = mockModels.mock.calls.length;
+
+    fireEvent.click(await screen.findByRole('tab', { name: /Kunci API/ }));
+    await act(async () => {
+      fireEvent.click(
+        await screen.findByRole('button', {
+          name: 'Segarkan token akses OAuth sekarang',
+        }),
+      );
+    });
+    expect(mockRefreshOAuth).toHaveBeenCalledWith('prov-a', 'sesi-1');
+    // Rincian dimuat ulang membaca status sesi sebenarnya.
+    expect(mockModels.mock.calls.length).toBeGreaterThan(muatModelSebelum);
+
+    fireEvent.click(await screen.findByRole('tab', { name: /Model Upstream/ }));
+    await screen.findByRole('button', {
+      name: 'Uji inferensi model model-alpha',
+    });
+    expect(screen.queryByText(/Uji ok · 10 ms/)).toBeNull();
+  });
+
+  it('daftar basi sesudah preset egress: pindah provider tidak membuang uji konfigurasi baru', async () => {
+    mockEgressList.mockResolvedValue({ items: [POOL_A] });
+    // Daftar provider selalu basi (egress lama) — muat ulang
+    // sesudah preset belum membawa pool baru.
+    mockListAll.mockResolvedValue({ items: [PROV_A, PROV_B] });
+    let selesaikanUji!: (v: { status: string; latency_ms: number }) => void;
+    mockTestModel.mockImplementation(
+      () =>
+        new Promise<{ status: string; latency_ms: number }>((res) => {
+          selesaikanUji = res;
+        }),
+    );
+    render(bungkus(<Providers />));
+    await bukaDrawer('Provider Alpha');
+    fireEvent.click(
+      await screen.findByRole('tab', { name: /Pengaturan & Proksi/ }),
+    );
+    await act(async () => {
+      fireEvent.click(
+        await screen.findByRole('button', { name: /Pool Alpha/ }),
+      );
+    });
+    expect(mockUpdateProvider).toHaveBeenCalledWith('prov-a', {
+      egress_pool_id: 'pool-a',
+    });
+
+    // Uji konfigurasi baru (pool Alpha) dimulai, lalu operator
+    // pindah ke provider B selagi daftar A masih basi.
+    fireEvent.click(await screen.findByRole('tab', { name: /Model Upstream/ }));
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Uji inferensi model model-alpha',
+      }),
+    );
+    expect(mockTestModel).toHaveBeenCalledWith('prov-a', 'model-alpha');
+    await bukaDrawer('Provider Beta');
+    await act(async () => {
+      selesaikanUji({ status: 'healthy', latency_ms: 10 });
+    });
+    // Hasil + toast uji konfigurasi baru tidak dibuang entri basi.
+    expect(useToast().toast.success).toHaveBeenCalledWith(
+      expect.stringContaining('model-alpha'),
+      expect.anything(),
+    );
+    await bukaDrawer('Provider Alpha');
+    expect(await screen.findByText(/Uji ok · 10 ms/)).toBeInTheDocument();
+  });
+
+  it('invalidasi global dan reload rincian paralel: reload tidak menunggu refetch invalidasi', async () => {
+    // CredentialsTab: onMutasiKredensial menggantung (refetch
+    // ringkasan belum selesai) — loadProviderDetails tetap jalan.
+    let selesaikanMutasi!: () => void;
+    const loadProviderDetails = vi.fn(async () => {});
+    const apiStub = {
+      credentials: { setEgressPool: vi.fn(async () => ({})) },
+      providers: {
+        setCredentialStrategy: vi.fn(async () => ({})),
+        refreshOAuth: vi.fn(async () => ({})),
+        oauthSessionQuota: vi.fn(async () => ({})),
+        toggleOAuthSession: vi.fn(async () => ({})),
+        deleteOAuthSession: vi.fn(async () => ({})),
+      },
+    } as unknown as typeof ApiClient;
+    const { unmount } = render(
+      <CredentialsTab
+        selectedProvider={PROV_A}
+        credentials={[]}
+        oauthSessions={[sesiOAuth]}
+        handleToggleKey={vi.fn()}
+        handleDeleteKey={vi.fn()}
+        loadProviderDetails={loadProviderDetails}
+        onMutasiKredensial={vi.fn(
+          () =>
+            new Promise<void>((res) => {
+              selesaikanMutasi = res;
+            }),
+        )}
+        toast={{ success: vi.fn(), error: vi.fn(), info: vi.fn() }}
+        confirmModal={vi.fn(async () => true)}
+        api={apiStub}
+        copyWithFeedback={vi.fn()}
+      />,
+    );
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Nonaktifkan akun OAuth ke mode siaga',
+      }),
+    );
+    await act(async () => {});
+    expect(loadProviderDetails).toHaveBeenCalledWith('prov-a');
+    await act(async () => {
+      selesaikanMutasi();
+    });
+    unmount();
+
+    // AddModelModal: invalidasi katalog menggantung — reload
+    // rincian tetap jalan.
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    let selesaikanInvalidasi!: () => void;
+    vi.spyOn(queryClient, 'invalidateQueries').mockImplementation(
+      () =>
+        new Promise<void>((res) => {
+          selesaikanInvalidasi = res;
+        }) as never,
+    );
+    const loadModal = vi.fn(async () => {});
+    render(
+      <QueryClientProvider client={queryClient}>
+        <AddModelModal
+          isOpen
+          onClose={vi.fn()}
+          selectedProvider={PROV_A}
+          loadProviderDetails={loadModal}
+          toast={{ success: vi.fn(), error: vi.fn(), info: vi.fn() }}
+          api={
+            { providers: { addModel: vi.fn(async () => ({})) } } as unknown as typeof ApiClient
+          }
+        />
+      </QueryClientProvider>,
+    );
+    fireEvent.change(screen.getByLabelText(/ID Model/), {
+      target: { value: 'model-baru' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Model/ }));
+    await act(async () => {});
+    expect(loadModal).toHaveBeenCalledWith('prov-a');
+    await act(async () => {
+      selesaikanInvalidasi();
+    });
+  });
+
+  it('hapus model: reload rincian paralel dengan invalidasi katalog yang menggantung', async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <Providers />
+      </QueryClientProvider>,
+    );
+    await bukaDrawer('Provider Alpha');
+    await screen.findByRole('button', {
+      name: 'Uji inferensi model model-alpha',
+    });
+    const muatSebelum = mockModels.mock.calls.length;
+    // Invalidasi katalog menggantung sesudah DELETE berhasil.
+    let selesaikanInvalidasi!: () => void;
+    const invalidasiAsli = queryClient.invalidateQueries.bind(queryClient);
+    vi.spyOn(queryClient, 'invalidateQueries').mockImplementation(((
+      opsi: { queryKey?: unknown[] },
+    ) => {
+      if (opsi?.queryKey?.[0] === 'katalogModel') {
+        return new Promise<void>((res) => {
+          selesaikanInvalidasi = res;
+        });
+      }
+      return invalidasiAsli(opsi as never);
+    }) as never);
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Hapus model model-alpha' }),
+      );
+    });
+    expect(mockDeleteModel).toHaveBeenCalledWith('prov-a', 'pm-a');
+    // Rincian sudah dimuat ulang walau refetch katalog belum selesai.
+    expect(mockModels.mock.calls.length).toBeGreaterThan(muatSebelum);
+    await act(async () => {
+      selesaikanInvalidasi();
+    });
+  });
+
+  it('simpan URL bersamaan preset egress: snapshot lama tidak menimpa pool baru', async () => {
+    mockEgressList.mockResolvedValue({ items: [POOL_A] });
+    let selesaikanSimpan!: (v: Record<string, never>) => void;
+    mockUpdateProvider.mockImplementation(
+      (_id: string, data: { egress_pool_id?: string }) => {
+        if (data.egress_pool_id !== undefined) return Promise.resolve({});
+        return new Promise<Record<string, never>>((res) => {
+          selesaikanSimpan = res;
+        });
+      },
+    );
+    render(bungkus(<Providers />));
+    await bukaDrawer('Provider Alpha');
+    fireEvent.click(
+      await screen.findByRole('tab', { name: /Pengaturan & Proksi/ }),
+    );
+    fireEvent.change(await screen.findByLabelText('URL Dasar Endpoint'), {
+      target: { value: 'https://api-baru.example.com/v2' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan Konfigurasi' }));
+    await act(async () => {});
+    // Preset egress selesai selagi simpan URL berjalan.
+    await act(async () => {
+      fireEvent.click(
+        await screen.findByRole('button', { name: /Pool Alpha/ }),
+      );
+    });
+    expect(
+      screen.getByRole('button', { name: /Pool Alpha/ }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    // Simpan URL selesai belakangan: pool tidak tertimpa
+    // snapshot sebelum preset, URL baru tetap terpasang.
+    await act(async () => {
+      selesaikanSimpan({});
+    });
+    expect(
+      screen.getByRole('button', { name: /Pool Alpha/ }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByLabelText('URL Dasar Endpoint')).toHaveValue(
+      'https://api-baru.example.com/v2',
+    );
+  });
+
+  it('sapuan: ubah jalur egress kredensial GAGAL tetap menginvalidasi + reload', async () => {
+    const onMutasi = vi.fn(async () => {});
+    const loadProviderDetails = vi.fn(async () => {});
+    const kredensial: Credential = {
+      id: 'cred-1',
+      provider_id: 'prov-a',
+      label: 'Kunci Utama',
+      masked_hint: 'sk-…1234',
+      enabled: true,
+      is_primary: true,
+      weight: 1,
+      created_at: '2026-01-01T00:00:00Z',
+      updated_at: '2026-01-01T00:00:00Z',
+    };
+    const apiStub = {
+      credentials: {
+        setEgressPool: vi.fn(async () => {
+          throw new Error('respons hilang');
+        }),
+      },
+      providers: {
+        setCredentialStrategy: vi.fn(async () => ({})),
+        refreshOAuth: vi.fn(async () => ({})),
+        oauthSessionQuota: vi.fn(async () => ({})),
+        toggleOAuthSession: vi.fn(async () => ({})),
+        deleteOAuthSession: vi.fn(async () => ({})),
+      },
+    } as unknown as typeof ApiClient;
+    render(
+      <CredentialsTab
+        selectedProvider={PROV_A}
+        credentials={[kredensial]}
+        oauthSessions={[]}
+        egressPools={[POOL_A]}
+        handleToggleKey={vi.fn()}
+        handleDeleteKey={vi.fn()}
+        loadProviderDetails={loadProviderDetails}
+        onMutasiKredensial={onMutasi}
+        toast={{ success: vi.fn(), error: vi.fn(), info: vi.fn() }}
+        confirmModal={vi.fn(async () => true)}
+        api={apiStub}
+        copyWithFeedback={vi.fn()}
+      />,
+    );
+    // Pemilih jalur egress kredensial: buka Select kustom lalu
+    // pilih Pool Alpha.
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: /Jalur Keluar \(Proksi\) untuk kredensial Kunci Utama/,
+      }),
+    );
+    await act(async () => {
+      fireEvent.click(await screen.findByRole('option', { name: /Pool Alpha/ }));
+    });
+    expect(onMutasi).toHaveBeenCalledWith('prov-a');
+    expect(loadProviderDetails).toHaveBeenCalledWith('prov-a');
   });
 });

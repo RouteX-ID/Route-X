@@ -157,6 +157,20 @@ export function useDataProviders(opsi: {
     ]);
   };
 
+  // Review 6447791558: invalidasi query global dimulai segera
+  // dan reload rincian berjalan PARALEL dengannya (Promise.all)
+  // — reload tidak menunggu refetch invalidasi selesai.
+  // Generasi hasil uji tetap dinaikkan pemanggil sebelum ini.
+  const invalidasiDanMuatUlang = async (
+    queryKey: string[],
+    providerId: string,
+  ) => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey }),
+      loadProviderDetails(providerId),
+    ]);
+  };
+
   // Sinkronisasi selectedProvider ketika data query diperbarui.
   // Hanya ganti objek bila isinya benar-benar berubah (audit F7): versi
   // lama mengganti identitas objek pada SETIAP refetch, dan effect di
@@ -244,6 +258,9 @@ export function useDataProviders(opsi: {
       toast.error(
         t('penyedia.gagalUbahStatusPenyedia', { pesan: pesanGalatMentah(err) })
       );
+      // Sapuan review 6447791558: toggle gagal bisa terapan di
+      // server — muat ulang membaca status aktif sebenarnya.
+      await loadData();
     } finally {
       togglingProvider.selesai(prov.id);
     }
@@ -264,11 +281,9 @@ export function useDataProviders(opsi: {
       // CodeRabbit PR #282: jumlah model per kartu membaca query
       // kanonis katalog — sinkronisasi mengubah pemetaan aktif,
       // jadi cache itu wajib diinvalidasi, staleTime 0 saja tidak
-      // memicu muat ulang sesudah mutasi. Sapuan review
-      // 6446646794: invalidasi segera sesudah mutasi, sebelum
-      // muat ulang rincian.
-      await queryClient.invalidateQueries({ queryKey: ['katalogModel', 'kanonik'] });
-      await loadProviderDetails(prov.id);
+      // memicu muat ulang sesudah mutasi. Review 6447791558:
+      // invalidasi dimulai segera, reload rincian paralel.
+      await invalidasiDanMuatUlang(['katalogModel', 'kanonik'], prov.id);
       // Catatan FE-22 (PR-F1, ronde 1 Neon): daftar model global TIDAK
       // lagi dikonsumsi lewat TanStack Query — halaman APIKeys lama
       // dilebur ke Client pada konsolidasi 6 Des 2026 dan seluruh
@@ -278,6 +293,10 @@ export function useDataProviders(opsi: {
     } catch (err: unknown) {
       const errMsg = pesanGalatMentah(err);
       toast.error(t('penyedia.gagalTarikModel', { pesan: errMsg }));
+      // Sapuan review 6447791558: sinkron gagal bisa terapan
+      // sebagian di server — katalog + rincian dimuat ulang
+      // membaca pemetaan sebenarnya.
+      await invalidasiDanMuatUlang(['katalogModel', 'kanonik'], prov.id);
     } finally {
       syncing.selesai(prov.id);
     }
@@ -316,6 +335,12 @@ export function useDataProviders(opsi: {
       await loadData();
     } catch (err) {
       toast.error(t('penyedia.gagalHapusPenyedia', { pesan: pesanGalatMentah(err) }));
+      // Sapuan review 6447791558: DELETE gagal bisa terapan di
+      // server — hasil uji provider itu diinvalidasi dan daftar
+      // + rincian dimuat ulang membaca keadaan sebenarnya.
+      // Drawer tidak ditutup: penghapusan belum terkonfirmasi.
+      opsi.onKonfigurasiProviderBerubah(prov.id);
+      await Promise.all([loadData(), loadProviderDetails(prov.id)]);
     } finally {
       deletingProviderIdRef.current = null;
       setDeletingProviderId(null);
@@ -341,11 +366,14 @@ export function useDataProviders(opsi: {
       // ringkasan pool — loadProviderDetails hanya menyegarkan state
       // lokal drawer, jadi ['providersPoolSummary'] wajib diinvalidasi
       // eksplisit agar kartu pool tidak basi sampai staleTime lewat.
-      // Sapuan review 6446646794: sebelum muat ulang rincian.
-      await queryClient.invalidateQueries({ queryKey: ['providersPoolSummary'] });
-      await loadProviderDetails(provId);
+      await invalidasiDanMuatUlang(['providersPoolSummary'], provId);
     } catch (err) {
       toast.error(t('penyedia.gagalUbahStatusKunci', { pesan: pesanGalatMentah(err) }));
+      // Sapuan review 6447791558: toggle gagal bisa terapan di
+      // server — generasi hasil uji + ringkasan + rincian
+      // disegarkan membaca pool sebenarnya.
+      opsi.onKonfigurasiProviderBerubah(provId);
+      await invalidasiDanMuatUlang(['providersPoolSummary'], provId);
     } finally {
       togglingKey.selesai(cred.id);
     }
@@ -373,12 +401,14 @@ export function useDataProviders(opsi: {
       toast.success(t('penyedia.kunciDihapusPesan', { label: cred.label }), t('penyedia.kredensialDihapus'));
       // FE-22 (issue #49): hapus kredensial mengubah hitungan
       // ringkasan pool — invalidasi ['providersPoolSummary'] eksplisit,
-      // sama seperti toggle di atas, sebelum muat ulang rincian
-      // (sapuan review 6446646794).
-      await queryClient.invalidateQueries({ queryKey: ['providersPoolSummary'] });
-      await loadProviderDetails(provId);
+      // sama seperti toggle di atas.
+      await invalidasiDanMuatUlang(['providersPoolSummary'], provId);
     } catch (err) {
       toast.error(t('penyedia.gagalHapusKunci', { pesan: pesanGalatMentah(err) }));
+      // Sapuan review 6447791558: DELETE gagal bisa terapan di
+      // server — invalidasi aman + reload pool sebenarnya.
+      opsi.onKonfigurasiProviderBerubah(provId);
+      await invalidasiDanMuatUlang(['providersPoolSummary'], provId);
     } finally {
       deletingCredentialIdRef.current = null;
       setDeletingCredentialId(null);
@@ -407,11 +437,15 @@ export function useDataProviders(opsi: {
       toast.success(t('penyedia.modelDicopotPesan', { nama: modelMapping.upstream_model_name }), t('penyedia.modelDicopot'));
       // CodeRabbit PR #282: hapus pemetaan mengubah jumlah model
       // kartu — invalidasi query kanonis katalog seperti sinkron,
-      // sebelum muat ulang rincian (sapuan review 6446646794).
-      await queryClient.invalidateQueries({ queryKey: ['katalogModel', 'kanonik'] });
-      await loadProviderDetails(provId);
+      // reload rincian paralel dengannya (review 6447791558).
+      await invalidasiDanMuatUlang(['katalogModel', 'kanonik'], provId);
     } catch (err) {
       toast.error(t('penyedia.gagalHapusModel', { pesan: pesanGalatMentah(err) }));
+      // Sapuan review 6447791558: DELETE gagal bisa terapan di
+      // server — hasil uji model itu + katalog + rincian
+      // disegarkan membaca pemetaan sebenarnya.
+      opsi.onModelDihapus(provId, modelMapping.id);
+      await invalidasiDanMuatUlang(['katalogModel', 'kanonik'], provId);
     } finally {
       deletingModelIdRef.current = null;
       setDeletingModelId(null);

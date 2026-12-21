@@ -10,6 +10,7 @@ import { Globe, Trash2, Check, AlertTriangle } from 'lucide-react';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 import type { KunciBahasa } from '../../lib/bahasa/kamus-id';
 import { pesanGalatMentah } from '../../utils/error';
+import type { FieldProviderTermutasi } from './types';
 
 export interface SettingsTabProps {
   selectedProvider: Provider | null;
@@ -35,7 +36,6 @@ export interface SettingsTabProps {
   // selama pending, mengikuti pola selectingProxyPresetId.
   deletingProviderId?: string | null;
   loadData: () => Promise<void>;
-  handleOpenDrawer: (prov: Provider, tab?: 'models' | 'credentials' | 'settings') => void;
   toast: {
     success: (msg: string, title?: string) => void;
     error: (msg: string, title?: string) => void;
@@ -49,10 +49,20 @@ export interface SettingsTabProps {
   onKotorChange?: (kotor: boolean) => void;
   // Sapuan review 6446646794: simpan konfigurasi / toggle
   // system_as_user mengubah sidik konfigurasi halaman —
-  // dilaporkan sebagai objek provider baru segera sesudah API
-  // berhasil, sebelum loadData, agar invalidasi hasil uji tidak
-  // menunggu (atau ikut membuang uji sesudah) muat ulang.
-  onSidikKonfigurasiBerubah?: (providerBaru: Provider) => void;
+  // dilaporkan segera sesudah API berhasil, sebelum loadData,
+  // agar invalidasi hasil uji tidak menunggu (atau ikut
+  // membuang uji sesudah) muat ulang. Review 6447791558:
+  // kontraknya ID + hanya field termutasi; snapshot objek
+  // terpilih lama tidak dibawa agar tidak menimpa field lain
+  // (mis. pool egress) yang berubah bersamaan.
+  onSidikKonfigurasiBerubah?: (
+    providerId: string,
+    field: FieldProviderTermutasi,
+  ) => void;
+  // Sapuan review 6447791558: galat simpan yang mungkin sudah
+  // mengubah server-side — induk menginvalidasi hasil uji +
+  // memuat ulang konfigurasi sebenarnya.
+  onGalatMutasiKonfigurasi?: (providerId: string) => void;
 }
 
 export const SettingsTab: React.FC<SettingsTabProps> = ({
@@ -65,11 +75,11 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
   handleDeleteProvider,
   deletingProviderId = null,
   loadData,
-  handleOpenDrawer,
   toast,
   api,
   onKotorChange,
   onSidikKonfigurasiBerubah,
+  onGalatMutasiKonfigurasi,
 }) => {
   const { t } = useBahasa();
   const [configForm, setConfigForm] = useState({
@@ -181,16 +191,18 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
     }
 
     setIsSavingConfig(true);
+    const provId = selectedProvider.id;
     try {
-      await api.providers.update(selectedProvider.id, configForm);
-      onSidikKonfigurasiBerubah?.({ ...selectedProvider, ...configForm });
+      await api.providers.update(provId, configForm);
+      // Hanya field form ini yang termutasi — digabung induk ke
+      // state terbaru; membuka ulang drawer dari snapshot lama
+      // (perilaku lama) menimpa field bersamaan dan memuat ulang
+      // rincian tanpa perlu.
+      onSidikKonfigurasiBerubah?.(provId, { ...configForm });
       toast.success(t('penyedia.konfigurasiDiperbaruiPesan'), t('penyedia.konfigurasiDiperbarui'));
       await loadData();
-      handleOpenDrawer(
-        { ...selectedProvider, ...configForm },
-        'settings'
-      );
     } catch (err: unknown) {
+      onGalatMutasiKonfigurasi?.(provId);
       const errMsg = pesanGalatMentah(err);
       // B-1043: galat server menetap inline di form (role="alert"
       // lewat GalatField); toast dipertahankan sebagai pengumuman.
@@ -204,13 +216,11 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
   const handleToggleSystemAsUser = async () => {
     if (!selectedProvider || menyimpanSystemAsUser) return;
     const berikut = !(selectedProvider.system_as_user ?? false);
+    const provId = selectedProvider.id;
     setMenyimpanSystemAsUser(true);
     try {
-      await api.providers.update(selectedProvider.id, { system_as_user: berikut });
-      onSidikKonfigurasiBerubah?.({
-        ...selectedProvider,
-        system_as_user: berikut,
-      });
+      await api.providers.update(provId, { system_as_user: berikut });
+      onSidikKonfigurasiBerubah?.(provId, { system_as_user: berikut });
       toast.success(
         berikut
           ? t('penyedia.mitigasiDiaktifkan')
@@ -218,8 +228,8 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
         t('penyedia.mitigasiDiubah')
       );
       await loadData();
-      handleOpenDrawer({ ...selectedProvider, system_as_user: berikut }, 'settings');
     } catch (err: unknown) {
+      onGalatMutasiKonfigurasi?.(provId);
       const errMsg = pesanGalatMentah(err);
       toast.error(t('penyedia.gagalUbahMitigasi', { pesan: errMsg }));
     } finally {

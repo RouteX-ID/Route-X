@@ -15,7 +15,7 @@ import { ProviderBrandIcon } from './ProviderIcons';
 import { ModelsTab } from './ModelsTab';
 import { CredentialsTab, type CredentialsTabProps } from './CredentialsTab';
 import { SettingsTab } from './SettingsTab';
-import type { ModelTestResult } from './types';
+import type { FieldProviderTermutasi, ModelTestResult } from './types';
 import type { KeadaanMuat } from '../../lib/keadaanMuat';
 import { labelKesehatan } from '../../lib/labelStatus';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
@@ -74,15 +74,20 @@ export interface DrawerProviderProps {
   handleSelectProxyPreset: (poolId: string | null, poolName: string) => Promise<void>;
   handleDeleteProvider: (prov: Provider) => Promise<void>;
   deletingProviderId: string | null;
-  handleOpenDrawer: (prov: Provider, tab?: 'models' | 'credentials' | 'settings') => void;
   setSettingsKotor: React.Dispatch<React.SetStateAction<boolean>>;
   // Review 6445528173: mutasi pool kredensial menginvalidasi
   // hasil uji model provider pemrakarsa di halaman.
   onKonfigurasiProviderBerubah: (providerId: string) => void;
   // Sapuan review 6446646794: mutasi sidik konfigurasi dari tab
   // (SettingsTab/strategi) dicatat halaman segera sesudah API
-  // berhasil, sebelum muat ulang.
-  onSidikKonfigurasiBerubah: (providerBaru: Provider) => void;
+  // berhasil, sebelum muat ulang. Review 6447791558: kontraknya
+  // ID + hanya field termutasi, digabung halaman ke state
+  // terbaru — snapshot objek lama tidak pernah menimpa field
+  // lain yang berubah bersamaan.
+  onSidikKonfigurasiBerubah: (
+    providerId: string,
+    field: FieldProviderTermutasi,
+  ) => void;
 }
 
 // B-1904 R7 Providers tahap 2: cangkang drawer konfigurasi + header +
@@ -140,7 +145,6 @@ export const DrawerProvider: React.FC<DrawerProviderProps> = ({
   handleSelectProxyPreset,
   handleDeleteProvider,
   deletingProviderId,
-  handleOpenDrawer,
   setSettingsKotor,
   onKonfigurasiProviderBerubah,
   onSidikKonfigurasiBerubah,
@@ -442,14 +446,16 @@ export const DrawerProvider: React.FC<DrawerProviderProps> = ({
                   setKuotaPerSesi={setKuotaPerSesi}
                   generasiKuotaRef={generasiKuotaRef}
                   onSidikKonfigurasiBerubah={onSidikKonfigurasiBerubah}
-                  onUpdateProvider={(updated: Provider) => {
-                    // Sapuan review 6444390123: penyelesaian ubah
-                    // strategi provider A yang tiba sesudah
-                    // operator membuka B tidak boleh menimpa
-                    // seleksi B dengan objek A — hanya perbarui
-                    // seleksi bila provider itu masih terpilih.
+                  onUpdateProvider={(providerId, field) => {
+                    // Sapuan review 6444390123 + 6447791558:
+                    // penyelesaian ubah strategi provider A yang
+                    // tiba sesudah operator membuka B tidak boleh
+                    // menimpa seleksi B, dan field termutasi
+                    // digabung ke objek terpilih terbaru — bukan
+                    // snapshot A yang menimpa field lain yang
+                    // berubah bersamaan.
                     setSelectedProvider((prev) =>
-                      prev?.id === updated.id ? updated : prev,
+                      prev?.id === providerId ? { ...prev, ...field } : prev,
                     );
                     loadData();
                   }}
@@ -470,11 +476,18 @@ export const DrawerProvider: React.FC<DrawerProviderProps> = ({
                   handleDeleteProvider={handleDeleteProvider}
                   deletingProviderId={deletingProviderId}
                   loadData={loadData}
-                  handleOpenDrawer={handleOpenDrawer}
                   toast={toast}
                   api={api}
                   onKotorChange={setSettingsKotor}
                   onSidikKonfigurasiBerubah={onSidikKonfigurasiBerubah}
+                  onGalatMutasiKonfigurasi={(providerId) => {
+                    // Sapuan review 6447791558: simpan yang gagal
+                    // bisa saja terapan di server — invalidasi
+                    // hasil uji provider itu + muat ulang membaca
+                    // konfigurasi sebenarnya.
+                    onKonfigurasiProviderBerubah(providerId);
+                    void loadData();
+                  }}
                 />
               </div>
             )}
