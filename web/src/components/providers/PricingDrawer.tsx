@@ -119,6 +119,8 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
   // dibuka, dan tombol "pakai acuan" lalu mengisi formulir harga
   // MILIK pemetaan lain ke pemetaan ini.
   const muatReqRef = useRef(0);
+  const mappingIdRef = useRef<string | undefined>(undefined);
+  mappingIdRef.current = mappingId;
 
   const muat = useCallback(async () => {
     if (!mappingId) return;
@@ -130,7 +132,7 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
         api.models.pricingHistory(mappingId),
         api.models.pricingReference(mappingId),
       ]);
-      if (muatReqRef.current !== reqId) return;
+      if (muatReqRef.current !== reqId || mappingIdRef.current !== mappingId) return;
       setRiwayat(hist.items ?? []);
       setAcuan(ref);
     } catch (err) {
@@ -207,18 +209,23 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
         ...(cached.trim() ? { cached_input_per_1m_usd: normalisasiDesimal(cached) } : {}),
       });
       toast.success(t('penyedia.hargaDiperbaruiPesan', { nama: mapping.upstream_model_name }), t('penyedia.hargaDiperbarui'));
-      setInput('');
-      setOutput('');
-      setCached('');
+      const masihSama = mappingIdRef.current === mapping.id;
+      if (masihSama) {
+        setInput('');
+        setOutput('');
+        setCached('');
+      }
       onHargaBerubah?.(mapping.id);
       // Kedua pintu masuk drawer menyegarkan katalog Model & Harga.
       void queryClient
         ?.cancelQueries({ queryKey: ['hargaPemetaan', mapping.id] })
         .then(() => queryClient.invalidateQueries({ queryKey: ['hargaPemetaan', mapping.id] }));
-      await muat();
+      if (masihSama) await muat();
     } catch (err) {
-      const pesanGalat = getErrorMessage(err, '');
-      setGalatForm(pesanGalat ? { teks: pesanGalat } : { kunci: 'penyedia.gagalPasangHarga' });
+      if (mappingIdRef.current === mapping.id) {
+        const pesanGalat = getErrorMessage(err, '');
+        setGalatForm(pesanGalat ? { teks: pesanGalat } : { kunci: 'penyedia.gagalPasangHarga' });
+      }
     } finally {
       setMenyimpan(false);
     }

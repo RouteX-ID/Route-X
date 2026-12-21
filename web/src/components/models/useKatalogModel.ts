@@ -108,7 +108,11 @@ export function useKatalogModel() {
       // mutasi — tampilkan gagal, bukan harga lama sebagai efektif.
       hargaPerId.set(
         b.pemetaan.id,
-        q.isError ? { jenis: 'gagal', pesan: pesanGalatMentah(q.error) } : keadaan,
+        q.isError
+          ? { jenis: 'gagal', pesan: pesanGalatMentah(q.error) }
+          : q.isRefetching
+            ? { jenis: 'memuat' }
+            : keadaan,
       );
     }
     else if (q.isError) hargaPerId.set(b.pemetaan.id, { jenis: 'gagal', pesan: pesanGalatMentah(q.error) });
