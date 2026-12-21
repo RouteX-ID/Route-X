@@ -66,6 +66,7 @@ export const SystemHealth: React.FC<SystemHealthProps> = ({ onNavigate }) => {
   // menimpa daftar yang lebih baru.
   const jobsSettlePadaRef = useRef(0);
   const jobsGagalRef = useRef(false);
+  const diagGagalRef = useRef(false);
   const tandaiJobsGagal = (gagal: boolean) => {
     jobsGagalRef.current = gagal;
     setJobsGagal(gagal);
@@ -159,15 +160,48 @@ export const SystemHealth: React.FC<SystemHealthProps> = ({ onNavigate }) => {
           });
         },
       );
+      const pDiag = api.system.diagnostics();
+      // Diagnostik diterbitkan begitu settle, tidak menunggu overview.
+      pDiag.then(
+        (v) => {
+          if (seq !== seqInti.current) return;
+          diagGagalRef.current = false;
+          setDiag(v);
+          setGalatInti((g) => {
+            if (!g || typeof g === 'string') return g;
+            const sumber = g.sumber.filter((k) => k !== 'observabilitas.sumberDiagnostik');
+            return sumber.length > 0 ? { ...g, sumber } : null;
+          });
+        },
+        (err: unknown) => {
+          if (seq !== seqInti.current) return;
+          diagGagalRef.current = true;
+          setDiag(null);
+          setGalatInti((g) => {
+            const pesan = getErrorMessage(err);
+            if (!g || typeof g === 'string') {
+              return {
+                sumber: ['observabilitas.sumberDiagnostik'],
+                pesanPerSumber: { 'observabilitas.sumberDiagnostik': pesan },
+              };
+            }
+            return {
+              sumber: g.sumber.includes('observabilitas.sumberDiagnostik')
+                ? g.sumber
+                : [...g.sumber, 'observabilitas.sumberDiagnostik'],
+              pesanPerSumber: { ...g.pesanPerSumber, 'observabilitas.sumberDiagnostik': pesan },
+            };
+          });
+        },
+      );
       const [rDiag, rJobs, rOverview] = await Promise.allSettled([
-        api.system.diagnostics(),
+        pDiag,
         pJobs,
         api.system.overview(),
       ]);
       if (seq !== seqInti.current) return;
       // Diagnostik/ringkasan yang gagal dikosongkan ("—" di panel
       // Runtime, B-615) — bukan angka lama yang tampak terukur.
-      setDiag(rDiag.status === 'fulfilled' ? rDiag.value : null);
       setOverview(rOverview.status === 'fulfilled' ? rOverview.value : null);
       // Keadaan jobs sudah diterbitkan callback pJobs saat settle;
       // menerbitkannya lagi di sini akan menimpa hasil uji yang
@@ -177,7 +211,7 @@ export const SystemHealth: React.FC<SystemHealthProps> = ({ onNavigate }) => {
       // DINAMAI — kegagalan jobs saja tidak boleh mengosongkan daftar
       // tanpa penanda.
       const pesanPerSumber: Partial<Record<KunciBahasa, string>> = {};
-      if (rDiag.status === 'rejected')
+      if (rDiag.status === 'rejected' && diagGagalRef.current)
         pesanPerSumber['observabilitas.sumberDiagnostik'] = getErrorMessage(rDiag.reason);
       if (rJobs.status === 'rejected' && jobsGagalRef.current)
         pesanPerSumber['observabilitas.sumberDaftarWorker'] = getErrorMessage(rJobs.reason);

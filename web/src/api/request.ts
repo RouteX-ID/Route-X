@@ -175,12 +175,21 @@ async function requestInternal<T>(
     // tetap berlaku: bacaan yang dimulai sebelum mutasi terdampak
     // dibaca ulang sekali sesudahnya.
     if (method === 'GET' && !options.body && options.signal) {
-      const generasiAwal = generasiMutasi;
+      const durasiMs = options.timeoutMs ?? TIMEOUT_BAWAAN_MS;
+      const tenggatAkhir = Date.now() + durasiMs;
+      let generasiAwal = generasiMutasi;
       jumlahGetTerbang += 1;
       try {
-        const hasil = await lakukanRequest<T>(path, options, false);
-        if (adaMutasiTerdampakSejak(generasiAwal, pathnameDari(path))) {
-          return await lakukanRequest<T>(path, options, false);
+        let hasil = await lakukanRequest<T>(path, options, false);
+        while (adaMutasiTerdampakSejak(generasiAwal, pathnameDari(path))) {
+          const sisaMs = tenggatAkhir - Date.now();
+          if (sisaMs <= 0) {
+            throw galatFrontend(0, 'request_timeout', 'umum.permintaanMelewatiBatasWaktu', {
+              detik: Math.round(durasiMs / 1000),
+            });
+          }
+          generasiAwal = generasiMutasi;
+          hasil = await lakukanRequest<T>(path, { ...options, timeoutMs: sisaMs }, false);
         }
         return hasil;
       } finally {

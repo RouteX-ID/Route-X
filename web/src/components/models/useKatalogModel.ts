@@ -104,13 +104,11 @@ export function useKatalogModel() {
     if (!q) return;
     if (q.data !== undefined) {
       const keadaan = keadaanHargaDariRiwayat(q.data);
-      // Refetch gagal sesudah mutasi: riwayat lama kosong bukan bukti
-      // "tanpa harga" — tampilkan gagal, bukan kosong.
+      // Refetch gagal: harga lama belum terverifikasi sesudah
+      // mutasi — tampilkan gagal, bukan harga lama sebagai efektif.
       hargaPerId.set(
         b.pemetaan.id,
-        q.isError && keadaan.jenis === 'kosong'
-          ? { jenis: 'gagal', pesan: pesanGalatMentah(q.error) }
-          : keadaan,
+        q.isError ? { jenis: 'gagal', pesan: pesanGalatMentah(q.error) } : keadaan,
       );
     }
     else if (q.isError) hargaPerId.set(b.pemetaan.id, { jenis: 'gagal', pesan: pesanGalatMentah(q.error) });
