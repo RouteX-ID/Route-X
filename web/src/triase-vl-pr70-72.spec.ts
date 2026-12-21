@@ -15,12 +15,12 @@ describe('Sapuan triase VL PR #70–72', () => {
     const s = baca('src/components/cli/CLIFilterToolbar.tsx');
     // KOREKSI Agen A (komentar 7551946569, disposisi Neon ronde 1):
     // desktop 34px sejajar bilah pencarian (B-1848), bukan 32px.
-    expect(s).toContain('triggerClassName="min-h-[44px] sm:min-h-[34px]"');
-    expect(s).not.toContain('triggerClassName="min-h-[44px] sm:min-h-[32px]"');
+    expect(s).toContain('triggerClassName="min-h-[44px] sm:pointer-fine:min-h-[34px]"');
+    expect(s).not.toContain('triggerClassName="min-h-[44px] sm:pointer-fine:min-h-[32px]"');
     expect(s).not.toContain('triggerClassName="min-h-[34px]"');
     // Kolom cari CLI: amendemen B-1759 (15 Des 2026) menaikkan input
     // teks pencarian ke 44px ponsel, desktop tetap 34px.
-    expect(s).toContain('className="input-ringkas min-h-[44px] sm:min-h-[34px] w-full');
+    expect(s).toContain('className="input-ringkas min-h-[44px] sm:pointer-fine:min-h-[34px] w-full');
   });
 
   it('B-1835+B-1855: area sentuh sakelar + tombol salin URL dasar kartu penyedia 44px di ponsel', () => {
@@ -34,7 +34,7 @@ describe('Sapuan triase VL PR #70–72', () => {
     );
     // Tombol salin URL dasar: 44px di ponsel, 32px di desktop.
     // Sudah di main lewat PR #81 — di sini dikunci.
-    expect(s).toContain('min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px]');
+    expect(s).toContain('min-h-[44px] min-w-[44px] sm:pointer-fine:min-h-[32px] sm:pointer-fine:min-w-[32px]');
     // Desktop tidak berubah: sakelar tetap tanpa min-h, tombol salin
     // tetap sm: 32px.
     expect(s).toContain("aria-label={t('penyedia.salinUrlDasarAria', { nama: p.display_name || p.name })}");

@@ -182,7 +182,7 @@ export const ProviderCard: React.FC<ProviderCardProps> = ({
                 type="button"
                 onClick={() => void onCopyBaseUrl(p.base_url)}
                 aria-label={t('penyedia.salinUrlDasarAria', { nama: p.display_name || p.name })}
-                className="p-1.5 rounded-nav text-text-muted hover:text-white hover:bg-bg-surface-2 transition-colors flex-shrink-0 cursor-pointer min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] flex items-center justify-center focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+                className="p-1.5 rounded-nav text-text-muted hover:text-white hover:bg-bg-surface-2 transition-colors flex-shrink-0 cursor-pointer min-h-[44px] min-w-[44px] sm:pointer-fine:min-h-[32px] sm:pointer-fine:min-w-[32px] flex items-center justify-center focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
               >
                 <Copy className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
@@ -218,7 +218,7 @@ export const ProviderCard: React.FC<ProviderCardProps> = ({
                   type="button"
                   onClick={() => onQuickAddAccount(p)}
                   aria-label={t('penyedia.tambahKunciAria', { nama: p.display_name || p.name })}
-                  className="text-label text-accent-text hover:underline shrink-0 font-medium cursor-pointer min-h-[44px] sm:min-h-[32px] flex items-center"
+                  className="text-label text-accent-text hover:underline shrink-0 font-medium cursor-pointer min-h-[44px] sm:pointer-fine:min-h-[32px] flex items-center"
                 >
                   {t('penyedia.tambahKunci')}
                 </button>
@@ -269,7 +269,7 @@ export const ProviderCard: React.FC<ProviderCardProps> = ({
           onClick={() => void onProbe(p)}
           isLoading={isProbing}
           icon={<FlaskConical className="w-3.5 h-3.5" aria-hidden="true" />}
-          className="min-h-[44px] sm:min-h-[36px] text-xs"
+          className="min-h-[44px] sm:pointer-fine:min-h-[36px] text-xs"
           aria-label={t('penyedia.ujiLatensiAria', { nama: p.display_name || p.name })}
         >
           {t('penyedia.ujiLatensi')}
@@ -279,7 +279,7 @@ export const ProviderCard: React.FC<ProviderCardProps> = ({
           size="sm"
           onClick={() => onOpenDrawer(p, 'models')}
           icon={<ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />}
-          className="min-h-[44px] sm:min-h-[36px] text-xs"
+          className="min-h-[44px] sm:pointer-fine:min-h-[36px] text-xs"
           aria-label={t('penyedia.kelolaAkunAria', { nama: p.display_name || p.name })}
         >
           {t('penyedia.kelola')}

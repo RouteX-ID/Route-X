@@ -220,7 +220,7 @@ describe('ProviderCard — tombol Tambah Kunci selaras 44px ponsel (disposisi Ne
     );
     const tombol = screen.getByRole('button', { name: 'Tambah kunci API untuk OpenAI Production' });
     expect(tombol.className).toContain('min-h-[44px]');
-    expect(tombol.className).toContain('sm:min-h-[32px]');
+    expect(tombol.className).toContain('sm:pointer-fine:min-h-[32px]');
   });
 });
 
@@ -238,8 +238,8 @@ describe('ProviderCard — tombol salin URL dasar 44px di ponsel (B-1835+B-1855,
     const kelas = tombol.className.split(/\s+/);
     expect(kelas).toContain('min-h-[44px]');
     expect(kelas).toContain('min-w-[44px]');
-    expect(kelas).toContain('sm:min-h-[32px]');
-    expect(kelas).toContain('sm:min-w-[32px]');
+    expect(kelas).toContain('sm:pointer-fine:min-h-[32px]');
+    expect(kelas).toContain('sm:pointer-fine:min-w-[32px]');
     // Ukuran visual tidak berubah: ikon tetap w-3.5 h-3.5, padding p-1.5.
     expect(kelas).toContain('p-1.5');
     expect(tombol.querySelector('svg')?.getAttribute('class') ?? '').toContain('w-3.5 h-3.5');

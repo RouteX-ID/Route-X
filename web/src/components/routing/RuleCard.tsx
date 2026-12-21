@@ -421,7 +421,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
           disabled={rulesBasi}
           onClick={() => onEdit(rule)}
           icon={<Edit2 className="w-3.5 h-3.5" aria-hidden="true" />}
-          className="text-xs min-h-[44px] sm:min-h-[34px] whitespace-nowrap"
+          className="text-xs min-h-[44px] sm:pointer-fine:min-h-[34px] whitespace-nowrap"
           aria-label={t('perutean.ubahAturanAria', { nama: rule.name })}
         >
           {t('perutean.ubahAturan')}
@@ -452,7 +452,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
               disabled={rulesBasi}
               onClick={() => onConfigureProviders(rule)}
               icon={<Server className="w-3.5 h-3.5" aria-hidden="true" />}
-              className="text-xs min-h-[44px] sm:min-h-[34px]"
+              className="text-xs min-h-[44px] sm:pointer-fine:min-h-[34px]"
               title={t('perutean.kelolaPenyediaJudul')}
               aria-label={t('perutean.kelolaPenyediaAria', { nama: rule.name })}
             >
@@ -466,7 +466,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
             isLoading={isDeleting}
             onClick={() => void onDelete(rule.id)}
             icon={<Trash2 className="w-3.5 h-3.5" aria-hidden="true" />}
-            className="text-xs min-h-[44px] sm:min-h-[34px]"
+            className="text-xs min-h-[44px] sm:pointer-fine:min-h-[34px]"
             title={t('perutean.hapusAturan')}
             aria-label={t('perutean.hapusAturanAria', { nama: rule.name })}
           >

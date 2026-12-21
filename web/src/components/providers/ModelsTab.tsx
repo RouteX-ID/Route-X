@@ -98,7 +98,7 @@ export const ModelsTab: React.FC<ModelsTabProps> = ({
             placeholder={t('penyedia.cariModelPlaceholder')}
             value={modelSearch}
             onChange={(e) => setModelSearch(e.target.value)}
-            className="input-ringkas w-full min-h-[44px] sm:min-h-[34px] pl-8 pr-2 py-1.5 text-xs bg-bg-surface-2 border border-border rounded-lg text-text-primary font-mono placeholder:text-text-muted outline-none focus:border-accent"
+            className="input-ringkas w-full min-h-[44px] sm:pointer-fine:min-h-[34px] pl-8 pr-2 py-1.5 text-xs bg-bg-surface-2 border border-border rounded-lg text-text-primary font-mono placeholder:text-text-muted outline-none focus:border-accent"
           />
         </div>
         <Tooltip content={t('penyedia.tarikModelTooltip')} position="top">
@@ -107,7 +107,7 @@ export const ModelsTab: React.FC<ModelsTabProps> = ({
             onClick={() => handleSyncModels(selectedProvider)}
             disabled={syncingId === selectedProvider.id}
             aria-label={t('penyedia.tarikModelAria')}
-            className="p-1.5 sm:p-2 min-w-[44px] min-h-[44px] sm:min-w-[28px] sm:min-h-[28px] rounded-lg bg-bg-surface-2 text-text-primary border border-border hover:bg-border/60 hover:text-white transition-colors cursor-pointer disabled:opacity-50 flex-shrink-0 inline-flex items-center justify-center focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+            className="p-1.5 sm:p-2 min-w-[44px] min-h-[44px] sm:pointer-fine:min-w-[28px] sm:pointer-fine:min-h-[28px] rounded-lg bg-bg-surface-2 text-text-primary border border-border hover:bg-border/60 hover:text-white transition-colors cursor-pointer disabled:opacity-50 flex-shrink-0 inline-flex items-center justify-center focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
           >
             {syncingId === selectedProvider.id ? <RefreshCw className="w-4 h-4 animate-spin" aria-hidden="true" /> : <DownloadCloud className="w-4 h-4" aria-hidden="true" />}
           </button>
@@ -121,7 +121,7 @@ export const ModelsTab: React.FC<ModelsTabProps> = ({
             type="button"
             onClick={onOpenAddModelModal}
             aria-label={t('penyedia.tambahModelManual')}
-            className="p-1.5 sm:p-2 min-w-[44px] min-h-[44px] sm:min-w-[28px] sm:min-h-[28px] rounded-lg bg-accent text-white hover:bg-accent-hover transition-colors cursor-pointer flex-shrink-0 inline-flex items-center justify-center focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+            className="p-1.5 sm:p-2 min-w-[44px] min-h-[44px] sm:pointer-fine:min-w-[28px] sm:pointer-fine:min-h-[28px] rounded-lg bg-accent text-white hover:bg-accent-hover transition-colors cursor-pointer flex-shrink-0 inline-flex items-center justify-center focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
           >
             <Plus className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -161,7 +161,7 @@ export const ModelsTab: React.FC<ModelsTabProps> = ({
                     type="button"
                     onClick={() => void copyWithFeedback(model.upstream_model_name, t('penyedia.modelIdDisalin', { nama: model.upstream_model_name }), () => tandaiTersalinModel(model.id))}
                     aria-label={t('penyedia.salinIdModelAria', { nama: model.upstream_model_name })}
-                    className="p-1.5 rounded-md text-text-muted hover:text-white hover:bg-bg-surface transition-colors cursor-pointer flex-shrink-0 min-w-[44px] min-h-[44px] sm:min-w-[28px] sm:min-h-[28px] inline-flex items-center justify-center"
+                    className="p-1.5 rounded-md text-text-muted hover:text-white hover:bg-bg-surface transition-colors cursor-pointer flex-shrink-0 min-w-[44px] min-h-[44px] sm:pointer-fine:min-w-[28px] sm:pointer-fine:min-h-[28px] inline-flex items-center justify-center"
                   >
                     {copiedModelId === model.id ? <Check className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" /> : <Copy className="w-3.5 h-3.5" aria-hidden="true" />}
                   </button>
@@ -170,7 +170,7 @@ export const ModelsTab: React.FC<ModelsTabProps> = ({
                     onClick={() => handleTestModel(model)}
                     disabled={isTesting}
                     aria-label={t('penyedia.ujiInferensiAria', { nama: model.upstream_model_name })}
-                    className="p-1.5 rounded-md text-text-muted hover:text-white hover:bg-bg-surface transition-colors cursor-pointer disabled:opacity-50 flex-shrink-0 min-w-[44px] min-h-[44px] sm:min-w-[28px] sm:min-h-[28px] inline-flex items-center justify-center"
+                    className="p-1.5 rounded-md text-text-muted hover:text-white hover:bg-bg-surface transition-colors cursor-pointer disabled:opacity-50 flex-shrink-0 min-w-[44px] min-h-[44px] sm:pointer-fine:min-w-[28px] sm:pointer-fine:min-h-[28px] inline-flex items-center justify-center"
                   >
                     {isTesting ? <RefreshCw className="w-3.5 h-3.5 animate-spin text-accent-text" aria-hidden="true" /> : <FlaskConical className="w-3.5 h-3.5 text-accent-text" aria-hidden="true" />}
                   </button>
@@ -178,7 +178,7 @@ export const ModelsTab: React.FC<ModelsTabProps> = ({
                     type="button"
                     onClick={() => setPricingModel(model)}
                     aria-label={t('penyedia.aturHargaAria', { nama: model.upstream_model_name })}
-                    className="p-1.5 rounded-md text-text-muted hover:text-white hover:bg-bg-surface transition-colors cursor-pointer flex-shrink-0 min-w-[44px] min-h-[44px] sm:min-w-[28px] sm:min-h-[28px] inline-flex items-center justify-center"
+                    className="p-1.5 rounded-md text-text-muted hover:text-white hover:bg-bg-surface transition-colors cursor-pointer flex-shrink-0 min-w-[44px] min-h-[44px] sm:pointer-fine:min-w-[28px] sm:pointer-fine:min-h-[28px] inline-flex items-center justify-center"
                   >
                     <DollarSign className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
@@ -187,7 +187,7 @@ export const ModelsTab: React.FC<ModelsTabProps> = ({
                     onClick={() => handleDeleteModel(model)}
                     disabled={deletingModelId === model.id}
                     aria-label={t('penyedia.hapusModelAria', { nama: model.upstream_model_name })}
-                    className="p-1.5 rounded-md text-text-muted hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer flex-shrink-0 min-w-[44px] min-h-[44px] sm:min-w-[28px] sm:min-h-[28px] inline-flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="p-1.5 rounded-md text-text-muted hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer flex-shrink-0 min-w-[44px] min-h-[44px] sm:pointer-fine:min-w-[28px] sm:pointer-fine:min-h-[28px] inline-flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
@@ -230,7 +230,7 @@ export const ModelsTab: React.FC<ModelsTabProps> = ({
           sama dengan tombol kembali/maju peramban (B-1222). */}
       <a
         href={`#${RUTE.model}`}
-        className="inline-flex items-center gap-1 text-label text-text-secondary hover:text-text-primary transition-colors min-h-[44px] sm:min-h-[28px] focus:outline-none focus-visible:ring-1 focus-visible:ring-accent rounded"
+        className="inline-flex items-center gap-1 text-label text-text-secondary hover:text-text-primary transition-colors min-h-[44px] sm:pointer-fine:min-h-[28px] focus:outline-none focus-visible:ring-1 focus-visible:ring-accent rounded"
       >
         {t('model.lihatSemuaDiKatalog')}
         <ArrowUpRight className="w-3 h-3" aria-hidden="true" />

@@ -15,7 +15,7 @@ import { getErrorMessage } from '../../utils/error';
 // permukaan sama dengan pemicu Select; label memakai gaya label formulir
 // yang sama (uppercase text-label), bukan kalimat text-primary.
 const kelasInputSimulasi =
-  'w-full px-3 py-2 text-xs tabular-nums bg-bg-surface-1/90 border border-border rounded-nav text-text-primary min-h-[44px] sm:min-h-[38px] hover:border-border-hover focus:outline-none focus:border-accent';
+  'w-full px-3 py-2 text-xs tabular-nums bg-bg-surface-1/90 border border-border rounded-nav text-text-primary min-h-[44px] sm:pointer-fine:min-h-[38px] hover:border-border-hover focus:outline-none focus:border-accent';
 
 // Panel simulasi keputusan routing (D13). Seluruh keputusan dihitung
 // server oleh mesin routing yang sama dengan jalur permintaan; panel
