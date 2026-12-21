@@ -55,7 +55,7 @@ export function useUjiLangsung(opsi: {
     menguji.current = true;
     setSedangMenguji(true);
     const mulai = performance.now();
-    const mulaiPada = Date.now();
+    const mulaiPada = performance.now();
     try {
       // B-226: semua masukan diambil SEGAR di dalam uji. Hanya
       // diagnostics yang tidak ditangkap ke null — reject-nya adalah

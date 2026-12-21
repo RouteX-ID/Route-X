@@ -64,6 +64,11 @@ export const SystemHealth: React.FC<SystemHealthProps> = ({ onNavigate }) => {
   // hasil uji yang dimulai sebelum/dengan waktu sama tidak boleh
   // menimpa daftar yang lebih baru.
   const jobsSettlePadaRef = useRef(0);
+  const jobsGagalRef = useRef(false);
+  const tandaiJobsGagal = (gagal: boolean) => {
+    jobsGagalRef.current = gagal;
+    setJobsGagal(gagal);
+  };
 
   // ---- Pemutus sirkuit + konteks gema konfigurasinya ----
   const [breakers, setBreakers] = useState<CircuitBreakerStatus[]>([]);
@@ -97,7 +102,7 @@ export const SystemHealth: React.FC<SystemHealthProps> = ({ onNavigate }) => {
       if (mulaiPada <= jobsSettlePadaRef.current) return;
       setJobs(segar);
       setJobsTerukur(true);
-      setJobsGagal(false);
+      tandaiJobsGagal(false);
       setGalatInti((g) => {
         if (!g || typeof g === 'string') return g;
         const sumber = g.sumber.filter((k) => k !== 'observabilitas.sumberDaftarWorker');
@@ -116,18 +121,23 @@ export const SystemHealth: React.FC<SystemHealthProps> = ({ onNavigate }) => {
       pJobs.then(
         (v) => {
           if (seq !== seqInti.current) return;
-          jobsSettlePadaRef.current = Date.now();
+          jobsSettlePadaRef.current = performance.now();
           if (v) {
             setJobs(v.items || []);
             setJobsTerukur(true);
           }
-          setJobsGagal(false);
+          tandaiJobsGagal(false);
+          setGalatInti((g) => {
+            if (!g || typeof g === 'string') return g;
+            const sumber = g.sumber.filter((k) => k !== 'observabilitas.sumberDaftarWorker');
+            return sumber.length > 0 ? { ...g, sumber } : null;
+          });
         },
         () => {
           if (seq !== seqInti.current) return;
-          jobsSettlePadaRef.current = Date.now();
-          gagalJobsPadaRef.current = Date.now();
-          setJobsGagal(true);
+          jobsSettlePadaRef.current = performance.now();
+          gagalJobsPadaRef.current = performance.now();
+          tandaiJobsGagal(true);
         },
       );
       const [rDiag, rJobs, rOverview] = await Promise.allSettled([
@@ -140,15 +150,9 @@ export const SystemHealth: React.FC<SystemHealthProps> = ({ onNavigate }) => {
       // Runtime, B-615) — bukan angka lama yang tampak terukur.
       setDiag(rDiag.status === 'fulfilled' ? rDiag.value : null);
       setOverview(rOverview.status === 'fulfilled' ? rOverview.value : null);
-      if (rJobs.status === 'fulfilled' && rJobs.value) {
-        setJobs(rJobs.value.items || []);
-        setJobsTerukur(true);
-      }
-      // Daftar pekerja lama yang dipertahankan sesudah muat ulang gagal
-      // tampil berpenanda data terakhir (B-668), bukan dikosongkan.
-      setJobsGagal(rJobs.status === 'rejected');
-      jobsSettlePadaRef.current = Date.now();
-      if (rJobs.status === 'rejected') gagalJobsPadaRef.current = Date.now();
+      // Keadaan jobs sudah diterbitkan callback pJobs saat settle;
+      // menerbitkannya lagi di sini akan menimpa hasil uji yang
+      // lebih baru yang tiba selagi overview berjalan.
 
       // B-413: kegagalan SALAH SATU sumber pun terlihat dan sumbernya
       // DINAMAI — kegagalan jobs saja tidak boleh mengosongkan daftar
@@ -156,7 +160,7 @@ export const SystemHealth: React.FC<SystemHealthProps> = ({ onNavigate }) => {
       const pesanPerSumber: Partial<Record<KunciBahasa, string>> = {};
       if (rDiag.status === 'rejected')
         pesanPerSumber['observabilitas.sumberDiagnostik'] = getErrorMessage(rDiag.reason);
-      if (rJobs.status === 'rejected')
+      if (rJobs.status === 'rejected' && jobsGagalRef.current)
         pesanPerSumber['observabilitas.sumberDaftarWorker'] = getErrorMessage(rJobs.reason);
       if (rOverview.status === 'rejected')
         pesanPerSumber['observabilitas.sumberRingkasanRuntime'] = getErrorMessage(rOverview.reason);

@@ -26,6 +26,7 @@ import {
 // harga di laci Penyedia tidak menginvalidasi kunci ini, jadi tiap
 // kunjungan halaman memuat ulang (data lama tetap tampil selama itu).
 const antreanHarga = buatAntrean(4);
+const antreanPemetaan = buatAntrean(4);
 
 const KUNCI_KANONIK = ['katalogModel', 'kanonik'] as const;
 
@@ -53,42 +54,40 @@ export function useKatalogModel() {
     staleTime: 0,
   });
   const penyedia: Provider[] = useMemo(() => qPenyedia.data?.items ?? [], [qPenyedia.data]);
-  const idPenyedia = penyedia.map((p) => p.id).join(',');
 
-  const qPemetaan = useQuery({
-    queryKey: ['katalogModel', 'pemetaan', idPenyedia],
-    enabled: penyedia.length > 0,
-    queryFn: async () => {
-      const perPenyedia: Record<string, ProviderModel[]> = {};
-      const gagal: Record<string, string> = {};
-      await Promise.all(
-        penyedia.map(async (p) => {
-          try {
-            const res = await api.providers.models(p.id);
-            perPenyedia[p.id] = res.items ?? [];
-          } catch (err) {
-            gagal[p.id] = pesanGalatMentah(err);
-          }
-        }),
-      );
-      return { perPenyedia, gagal };
-    },
-    staleTime: 0,
+  // Pemetaan per penyedia sebagai query terpisah berbatas antrean:
+  // hasil penyedia yang selesai tampil progresif, penyedia lambat
+  // tidak menahan baris penyedia lain.
+  const qPemetaanList = useQueries({
+    queries: penyedia.map((p) => ({
+      queryKey: ['katalogModel', 'pemetaan', p.id],
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        antreanPemetaan(async () => {
+          const res = await api.providers.models(p.id, signal);
+          return (res.items ?? []) as ProviderModel[];
+        }, signal),
+      staleTime: 0,
+    })),
   });
+  const perPenyedia: Record<string, ProviderModel[]> = {};
+  const gagalPer: Record<string, string> = {};
+  penyedia.forEach((p, i) => {
+    const q = qPemetaanList[i];
+    if (q?.data !== undefined) perPenyedia[p.id] = q.data;
+    else if (q?.isError) gagalPer[p.id] = pesanGalatMentah(q.error);
+  });
+  const pemetaanMemuat = penyedia.length > 0 && qPemetaanList.some((q) => q.isLoading);
 
   const qKanonik = useModelKanonik();
 
-  const baris: BarisKatalog[] = useMemo(
-    () => susunBaris(penyedia, qPemetaan.data?.perPenyedia ?? {}, qKanonik.data?.items ?? []),
-    [penyedia, qPemetaan.data, qKanonik.data],
-  );
+  const baris: BarisKatalog[] = susunBaris(penyedia, perPenyedia, qKanonik.data?.items ?? []);
 
   const qHarga = useQueries({
     queries: baris.map((b) => ({
       queryKey: ['hargaPemetaan', b.pemetaan.id],
       queryFn: ({ signal }) =>
         antreanHarga(async () => {
-          const res = await api.models.pricingHistory(b.pemetaan.id);
+          const res = await api.models.pricingHistory(b.pemetaan.id, signal);
           return (res.items ?? []) as Price[];
         }, signal),
       staleTime: 0,
@@ -137,10 +136,11 @@ export function useKatalogModel() {
     penyediaMemuat: qPenyedia.isLoading,
     penyediaGagal: qPenyedia.isError ? pesanGalatMentah(qPenyedia.error) : null,
     muatUlangPenyedia: () => void qPenyedia.refetch(),
-    pemetaanMemuat: penyedia.length > 0 && qPemetaan.isLoading,
-    pemetaanGagalTotal: qPemetaan.isError ? pesanGalatMentah(qPemetaan.error) : null,
-    pemetaanGagalPer: qPemetaan.data?.gagal ?? {},
-    muatUlangPemetaan: () => void qPemetaan.refetch(),
+    pemetaanMemuat,
+    pemetaanGagalTotal: null,
+    pemetaanGagalPer: gagalPer,
+    muatUlangPemetaan: () =>
+      void queryClient.invalidateQueries({ queryKey: ['katalogModel', 'pemetaan'] }),
     kanonikMemuat: qKanonik.isLoading,
     kanonikGagal: qKanonik.isError && !qKanonik.data,
     kanonikTerpotong: !!qKanonik.data?.terpotong,
