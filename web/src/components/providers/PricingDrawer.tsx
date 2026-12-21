@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { QueryClientContext } from '@tanstack/react-query';
 import { DollarSign } from 'lucide-react';
 import type { Price, Provider, ProviderModel, ReferencePrice } from '../../types';
 import { api } from '../../api/client';
@@ -90,6 +91,8 @@ export interface PricingDrawerProps {
 // bukan di drawer satu pemetaan ini.
 export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider, onClose, onHargaBerubah }) => {
   const { t } = useBahasa();
+  // Opsional: uji unit tanpa QueryClientProvider tetap sah.
+  const queryClient = useContext(QueryClientContext);
   const { toast } = useToast();
   const [riwayat, setRiwayat] = useState<Price[]>([]);
   const [acuan, setAcuan] = useState<ReferencePrice | null>(null);
@@ -208,6 +211,8 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
       setOutput('');
       setCached('');
       onHargaBerubah?.(mapping.id);
+      // Kedua pintu masuk drawer menyegarkan katalog Model & Harga.
+      void queryClient?.invalidateQueries({ queryKey: ['hargaPemetaan', mapping.id] });
       await muat();
     } catch (err) {
       const pesanGalat = getErrorMessage(err, '');

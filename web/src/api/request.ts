@@ -147,6 +147,20 @@ function mutasiMempengaruhi(mutasiPathname: string, getPathname: string): boolea
   if (/^\/api\/admin\/upstreams\/providers\/[^/]+\/test-model$/.test(mutasiPathname)) {
     return getPathname === scopeAdmin('requests');
   }
+  // Pasang harga satu pemetaan hanya mengubah riwayat pemetaan itu
+  // (plus tampilan harga di penyedia/aturan) — bacaan riwayat
+  // pemetaan lain tidak boleh dibuang.
+  const hargaPemetaan = mutasiPathname.match(
+    /^\/api\/admin\/upstreams\/models\/mappings\/([^/]+)\/pricing$/,
+  );
+  if (hargaPemetaan) {
+    return (
+      getPathname ===
+        `${scopeAdmin('upstreams', 'models')}/mappings/${hargaPemetaan[1]}/pricing/history` ||
+      diBawahScope(getPathname, scopeAdmin('upstreams', 'providers')) ||
+      diBawahScope(getPathname, scopeAdmin('gateway', 'routing-rules'))
+    );
+  }
   const scope = scopeDari(mutasiPathname);
   if (diBawahScope(getPathname, scope)) return true;
   return (BUMP_LINTAS_KOLEKSI[scope] ?? []).some((lain) => diBawahScope(getPathname, lain));
