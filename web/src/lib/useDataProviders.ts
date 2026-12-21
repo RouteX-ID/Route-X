@@ -13,12 +13,14 @@ import { usePendingPerId } from './usePendingPerId';
 // halaman Providers dipindah utuh dari Providers.tsx ke hook ini.
 // Kunci query, invalidasi, penjaga klik-ganda, dan urutan toast
 // TIDAK berubah — hanya kepemilikan state-nya yang berpindah.
-// Dua efek samping milik halaman diteruskan sebagai callback:
-// reset hasil uji model saat rincian dimuat ulang, dan tutup
-// drawer sesudah provider terhapus.
+// Efek samping milik halaman diteruskan sebagai callback:
+// pemberitahuan provider terhapus (id + apakah provider itu
+// masih panel aktif) — halaman yang memutuskan menutup drawer.
+// Hasil uji model TIDAK direset saat rincian dimuat ulang
+// (CodeRabbit PR #282 review 6444390123): hasil itu milik
+// provider pemrakarsa dan harus pulih saat operator kembali.
 export function useDataProviders(opsi: {
-  onRincianDireset: () => void;
-  onProviderDihapus: () => void;
+  onProviderDihapus: (providerId: string, masihAktif: boolean) => void;
 }) {
   const { toast, confirmModal } = useToast();
   const { t } = useBahasa();
@@ -178,7 +180,6 @@ export function useDataProviders(opsi: {
     setCredentials([]);
     setModels([]);
     setOauthSessions([]);
-    opsi.onRincianDireset();
     setDetailsProviderId(null);
     setProviderDetailsLoading(true);
     try {
@@ -290,10 +291,17 @@ export function useDataProviders(opsi: {
 
       await api.providers.delete(prov.id);
       toast.success(t('penyedia.penyediaDihapusPesan', { nama: prov.display_name || prov.name }), t('penyedia.penyediaDihapus'));
-      opsi.onProviderDihapus();
-      // B-1916: panel aktif terhapus; muat ulang tertunda untuknya diabaikan.
-      providerAktifIdRef.current = null;
-      setSelectedProvider(null);
+      // Sapuan review 6444390123: penyelesaian hapus disampaikan
+      // ke pemrakarsanya — bila operator sudah membuka provider
+      // lain selagi DELETE berjalan, seleksi + laci provider itu
+      // tidak boleh ikut tertutup/terkosongkan oleh hapus ini.
+      const masihAktif = providerAktifIdRef.current === prov.id;
+      opsi.onProviderDihapus(prov.id, masihAktif);
+      if (masihAktif) {
+        // B-1916: panel aktif terhapus; muat ulang tertunda untuknya diabaikan.
+        providerAktifIdRef.current = null;
+        setSelectedProvider(null);
+      }
       await loadData();
     } catch (err) {
       toast.error(t('penyedia.gagalHapusPenyedia', { pesan: pesanGalatMentah(err) }));

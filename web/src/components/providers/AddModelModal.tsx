@@ -1,4 +1,4 @@
-import React, { useContext, useState } from 'react';
+import React, { useContext, useEffect, useRef, useState } from 'react';
 import { QueryClientContext } from '@tanstack/react-query';
 import type { Provider } from '../../types';
 import type { api as apiClient } from '../../api/client';
@@ -56,6 +56,19 @@ export const AddModelModal: React.FC<AddModelModalProps> = ({
   // sedang tampil ikut saklar bahasa (pola PR-I2).
   const [galatNamaModel, setGalatNamaModel] = useState(false);
   const [isSavingModel, setIsSavingModel] = useState(false);
+  // Sapuan CodeRabbit PR #282 (review 6444390123): sesi pembukaan
+  // modal — komponen ini tetap terpasang di halaman selagi modal
+  // tertutup, jadi simpan yang selesai sesudah operator menutup
+  // modal lalu membukanya lagi (mis. untuk provider lain) tidak
+  // boleh menghapus draf sesi baru atau menutup modalnya.
+  // Penyelesaian hanya membersihkan + menutup sesi yang sama;
+  // toast + invalidasi tetap disampaikan ke pemrakarsa.
+  const sesiModalRef = useRef(0);
+  const modalTerbukaRef = useRef(false);
+  useEffect(() => {
+    if (isOpen && !modalTerbukaRef.current) sesiModalRef.current += 1;
+    modalTerbukaRef.current = isOpen;
+  }, [isOpen]);
 
   // B-1234 (Putaran Bersih UI/UX #27): daftarkan kekotoran modal ke
   // penjaga navigasi global selama modal terbuka. Satu-satunya field
@@ -85,12 +98,15 @@ export const AddModelModal: React.FC<AddModelModalProps> = ({
     setGalatNamaModel(false);
 
     setIsSavingModel(true);
+    const sesiSimpan = sesiModalRef.current;
     try {
       await api.providers.addModel(penyediaTujuan.id, trimmed);
       toast.success(t('penyedia.modelDidaftarkan', { nama: trimmed }), t('penyedia.modelDitambahkan'));
-      setNewModelName('');
-      setIdPenyediaPilihan('');
-      onClose();
+      if (modalTerbukaRef.current && sesiModalRef.current === sesiSimpan) {
+        setNewModelName('');
+        setIdPenyediaPilihan('');
+        onClose();
+      }
       await loadProviderDetails(penyediaTujuan.id);
       await queryClient?.invalidateQueries({ queryKey: ['katalogModel', 'kanonik'] });
     } catch (err: unknown) {

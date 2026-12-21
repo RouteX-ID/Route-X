@@ -13,6 +13,8 @@ import { usePendingPerId } from '../lib/usePendingPerId';
 import { PeringatanDaftarTerpotong } from '../components/common/PeringatanDaftarTerpotong';
 import {
   PanelSimulasiRouting,
+  keadaanAwalSimulasiRouting,
+  type KeadaanSimulasiRouting,
   RuleCard,
   CreateRuleDrawer,
   EditRuleDrawer,
@@ -36,6 +38,15 @@ export const RoutingRules: React.FC = () => {
   // panel sebaris di bawah daftar aturan ke laci yang dibuka aksi
   // sekunder kepala halaman — badan halaman kini HANYA daftar aturan.
   const [isSimulasiOpen, setIsSimulasiOpen] = useState(false);
+  // CodeRabbit PR #282 (review 6444390123): keadaan simulasi
+  // (masukan + hasil) milik halaman ini, bukan panel di dalam
+  // laci — Drawer mengembalikan null saat tertutup sehingga
+  // state lokal panel hilang setiap tutup laci, padahal panel
+  // sebaris sebelumnya awet. Tutup-buka laci kini memulihkan
+  // masukan + hasil, dan lari yang selesai selagi laci tertutup
+  // tetap mendarat di sini.
+  const [keadaanSimulasi, setKeadaanSimulasi] =
+    useState<KeadaanSimulasiRouting>(keadaanAwalSimulasiRouting);
 
   // Drawer Modals
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -426,6 +437,8 @@ export const RoutingRules: React.FC = () => {
       >
         <PanelSimulasiRouting
           models={models}
+          keadaan={keadaanSimulasi}
+          onKeadaanChange={setKeadaanSimulasi}
           modelGalat={modelsError ? getErrorMessage(modelsError.galat) : null}
           modelMemuat={isRulesLoading && models.length === 0 && !modelsError}
           modelTerpotong={sumberTerpotong.includes('perutean.sumberModel')}

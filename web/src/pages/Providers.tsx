@@ -1,6 +1,6 @@
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useState, useMemo } from 'react';
 import { api } from '../api/client';
-import type { Provider, ProviderModel } from '../types';
+import type { Provider, ProviderModel, KuotaSesi } from '../types';
 import { Button } from '../components/common/Button';
 import {
   Server,
@@ -54,8 +54,26 @@ export const Providers: React.FC = () => {
   // B-987: preset jalur egress yang sedang dipilih (PUT berjalan)
   // — id pool, atau 'direct' untuk Direct (Tanpa Proxy);
   // diteruskan ke SettingsTab sebagai selectingProxyPresetId.
-  const [selectingProxyPresetId, setSelectingProxyPresetId] = useState<string | null>(null);
-  const [modelTestResults, setModelTestResults] = useState<Record<string, ModelTestResult>>({});
+  // Sapuan CodeRabbit PR #282 (review 6444390123): dilacak PER
+  // provider — PUT preset provider A yang berjalan tidak boleh
+  // mengunci ubin preset provider B sesudah operator berpindah.
+  const [selectingProxyPresetPerProvider, setSelectingProxyPresetPerProvider] =
+    useState<Record<string, string>>({});
+  // CodeRabbit PR #282 (review 6444390123): hasil uji model milik
+  // provider+model pemrakarsa, BUKAN milik seleksi saat hasil
+  // tiba — bersarang per provider supaya uji A yang selesai
+  // sesudah operator membuka B tetap tersimpan untuk A (toast
+  // tetap disampaikan) dan tampil lagi saat kembali ke A.
+  const [modelTestResults, setModelTestResults] =
+    useState<Record<string, Record<string, ModelTestResult>>>({});
+  // Sapuan pola sama: kuota sesi OAuth hasil muat-atas-permintaan
+  // di CredentialsTab dulu hidup di state tab itu — pindah tab/
+  // provider atau tutup laci meng-unmount tab dan hasil (termasuk
+  // yang baru selesai sesudahnya) hilang. Kini di halaman, per
+  // sesi, diteruskan ke tab sebagai props.
+  const [kuotaPerSesi, setKuotaPerSesi] = useState<
+    Record<string, { memuat: boolean; data?: KuotaSesi; galat?: boolean }>
+  >({});
   // Audit tahap 3: copyTimersRef lama tidak pernah diisi timer
   // apa pun (deadcode) — dihapus beserta efek cleanup-nya.
 
@@ -113,13 +131,21 @@ export const Providers: React.FC = () => {
     handleDeleteKey,
     handleDeleteModel,
   } = useDataProviders({
-    onRincianDireset: () => setModelTestResults({}),
-    onProviderDihapus: () => setIsDrawerOpen(false),
+    // Sapuan pola sama: penyelesaian hapus provider disampaikan
+    // ke pemrakarsanya — hasil uji provider terhapus dibuang,
+    // tetapi laci hanya ditutup bila provider itu MASIH yang
+    // terbuka; hapus A yang selesai sesudah operator membuka B
+    // tidak boleh menutup laci B.
+    onProviderDihapus: (providerId, masihAktif) => {
+      setModelTestResults((prev) => {
+        if (!(providerId in prev)) return prev;
+        const berikut = { ...prev };
+        delete berikut[providerId];
+        return berikut;
+      });
+      if (masihAktif) setIsDrawerOpen(false);
+    },
   });
-  // Audit tahap 3: id penyedia terpilih terkini untuk penjaga
-  // hasil uji model asinkron (closure handler bisa basi).
-  const selectedProviderIdRef = useRef<string | null>(null);
-  selectedProviderIdRef.current = selectedProvider?.id ?? null;
   // B-1234 (Putaran #27): keadaan kotor drawer secara keseluruhan
   // (tab mana pun yang sedang aktif) — satu-satunya rumusan yang
   // dipakai kedua penjaga lokal dan registrasi global di bawah.
@@ -246,28 +272,32 @@ export const Providers: React.FC = () => {
     // tombol uji yang nonaktif, agar aktivasi ganda tidak memicu
     // inferensi (dan biaya) kedua atas model yang sama.
     if (!testingModel.mulai(modelMapping.id)) return;
-    // Audit tahap 3: tangkap penyedia pemilik uji — hasil yang
-    // tiba sesudah operator pindah penyedia diabaikan, bukan
-    // ditulis ke panel penyedia lain.
+    // CodeRabbit PR #282 (review 6444390123): tangkap penyedia
+    // pemilik uji — penyelesaian disampaikan ke provider+model
+    // pemrakarsa ini, TANPA mensyaratkan provider itu masih
+    // terpilih. Hasil disimpan bersarang per provider (panel
+    // provider lain tidak pernah menampilkannya) dan toast tetap
+    // disampaikan walau operator sudah membuka provider lain.
     const provId = selectedProvider.id;
+    const simpanHasil = (hasil: ModelTestResult) =>
+      setModelTestResults((prev) => ({
+        ...prev,
+        [provId]: { ...prev[provId], [modelMapping.id]: hasil },
+      }));
     try {
       const res = await api.providers.testModel(
         provId,
         modelMapping.upstream_model_name
       );
-      if (selectedProviderIdRef.current !== provId) return;
       const isOk = res.status === 'healthy' || res.status === 'ok' || res.status === 'success';
 
-      setModelTestResults((prev) => ({
-        ...prev,
-        [modelMapping.id]: {
-          ok: isOk,
-          latency_ms: res.latency_ms,
-          timestamp: formatWaktu(new Date()),
-          error: res.error,
-          message: res.message,
-        },
-      }));
+      simpanHasil({
+        ok: isOk,
+        latency_ms: res.latency_ms,
+        timestamp: formatWaktu(new Date()),
+        error: res.error,
+        message: res.message,
+      });
 
       if (isOk) {
         toast.success(t('penyedia.modelAktifUji', { nama: modelMapping.upstream_model_name, latensi: res.latency_ms }), t('penyedia.ujiModelSelesai'));
@@ -275,17 +305,13 @@ export const Providers: React.FC = () => {
         toast.error(t('penyedia.modelGagalUji', { nama: modelMapping.upstream_model_name, pesan: res.error || t('penyedia.galatInferensi') }));
       }
     } catch (err: unknown) {
-      if (selectedProviderIdRef.current !== provId) return;
       const errMsg = pesanGalatMentah(err);
-      setModelTestResults((prev) => ({
-        ...prev,
-        [modelMapping.id]: {
-          ok: false,
-          latency_ms: 0,
-          timestamp: formatWaktu(new Date()),
-          error: errMsg,
-        },
-      }));
+      simpanHasil({
+        ok: false,
+        latency_ms: 0,
+        timestamp: formatWaktu(new Date()),
+        error: errMsg,
+      });
       toast.error(t('penyedia.gagalUjiModel', { pesan: errMsg }));
     } finally {
       // Hanya lepas indikator milik uji ini.
@@ -300,11 +326,14 @@ export const Providers: React.FC = () => {
     // B-987: pertahanan lapis kedua di belakang ubin preset yang
     // ber-aria-disabled — tidak ada PUT update kedua selama PUT
     // pemilihan preset pertamanya berjalan (jalur klik maupun
-    // keyboard Enter/Spasi).
-    if (selectingProxyPresetId != null) return;
-    setSelectingProxyPresetId(poolId ?? 'direct');
+    // keyboard Enter/Spasi). Sapuan review 6444390123: penjaga
+    // per provider pemrakarsa — PUT provider A tidak mengunci
+    // pemilihan preset provider B.
+    const provId = selectedProvider.id;
+    if (selectingProxyPresetPerProvider[provId] != null) return;
+    setSelectingProxyPresetPerProvider((prev) => ({ ...prev, [provId]: poolId ?? 'direct' }));
     try {
-      await api.providers.update(selectedProvider.id, {
+      await api.providers.update(provId, {
         egress_pool_id: poolId === null ? "" : poolId,
       });
       toast.success(t('penyedia.jalurProxyDiubahPesan', { nama: poolName }), t('penyedia.jalurProxyDiubah'));
@@ -312,7 +341,12 @@ export const Providers: React.FC = () => {
     } catch (err) {
       toast.error(t('penyedia.gagalUbahJalurProxy', { pesan: pesanGalatMentah(err) }));
     } finally {
-      setSelectingProxyPresetId((prev) => (prev === (poolId ?? 'direct') ? null : prev));
+      setSelectingProxyPresetPerProvider((prev) => {
+        if (prev[provId] !== (poolId ?? 'direct')) return prev;
+        const berikut = { ...prev };
+        delete berikut[provId];
+        return berikut;
+      });
     }
   };
 
@@ -546,7 +580,11 @@ export const Providers: React.FC = () => {
         models={models}
         syncingIds={syncingIds}
         testingModelIds={testingModel.ids}
-        modelTestResults={modelTestResults}
+        modelTestResults={
+          selectedProvider ? (modelTestResults[selectedProvider.id] ?? {}) : {}
+        }
+        kuotaPerSesi={kuotaPerSesi}
+        setKuotaPerSesi={setKuotaPerSesi}
         handleSyncModels={handleSyncModels}
         handleTestModel={handleTestModel}
         handleDeleteModel={handleDeleteModel}
@@ -569,7 +607,11 @@ export const Providers: React.FC = () => {
         api={api}
         setSelectedProvider={setSelectedProvider}
         loadData={loadData}
-        selectingProxyPresetId={selectingProxyPresetId}
+        selectingProxyPresetId={
+          selectedProvider
+            ? (selectingProxyPresetPerProvider[selectedProvider.id] ?? null)
+            : null
+        }
         handleSelectProxyPreset={handleSelectProxyPreset}
         handleDeleteProvider={handleDeleteProvider}
         deletingProviderId={deletingProviderId}

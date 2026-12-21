@@ -80,6 +80,17 @@ export interface CredentialsTabProps {
   // memiliki kendali tutup/pindah sendiri dan pindah tab
   // meng-unmount-nya.
   onKotorChange?: (kotor: boolean) => void;
+  // Sapuan CodeRabbit PR #282 (review 6444390123): kuota per sesi
+  // milik halaman Providers, diteruskan sebagai props — hasil
+  // muat kuota (termasuk yang selesai sesudah tab ini unmount
+  // karena pindah tab/provider atau laci ditutup) disampaikan
+  // ke sesi pemrakarsa dan pulih saat operator kembali, bukan
+  // hilang bersama state lokal tab. Opsional agar uji unit tab
+  // ini tanpa induk halaman tetap sah (fallback state lokal).
+  kuotaPerSesi?: Record<string, { memuat: boolean; data?: KuotaSesi; galat?: boolean }>;
+  setKuotaPerSesi?: React.Dispatch<
+    React.SetStateAction<Record<string, { memuat: boolean; data?: KuotaSesi; galat?: boolean }>>
+  >;
 }
 
 export const CredentialsTab: React.FC<CredentialsTabProps> = ({
@@ -107,6 +118,8 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
   deletingKeyId = null,
   // B-1236: pelapor keadaan kotor form kunci inline ke induk.
   onKotorChange,
+  kuotaPerSesi: kuotaPerSesiProp,
+  setKuotaPerSesi: setKuotaPerSesiProp,
 }) => {
   const { t } = useBahasa();
   const [isAddingKeyInline, setIsAddingKeyInline] = useState(false);
@@ -178,9 +191,16 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
   // Kuota per sesi OAuth: diambil SESUAI PERMINTAAN per sesi (klik tombol
   // Kuota), tidak pernah otomatis untuk semua sesi saat tab dibuka —
   // sesuai desain backend dan agar upstream tidak dibebani.
-  const [kuotaPerSesi, setKuotaPerSesi] = useState<
+  // Sapuan review 6444390123: state-nya milik halaman (props di
+  // atas) agar awet lintas unmount tab ini; state lokal di sini
+  // hanya fallback uji unit tanpa induk halaman. Setter halaman
+  // tetap sah dipanggil dari closure tab yang sudah unmount —
+  // penyelesaian muat kuota mendarat di sesi pemrakarsanya.
+  const [kuotaPerSesiLokal, setKuotaPerSesiLokal] = useState<
     Record<string, { memuat: boolean; data?: KuotaSesi; galat?: boolean }>
   >({});
+  const kuotaPerSesi = kuotaPerSesiProp ?? kuotaPerSesiLokal;
+  const setKuotaPerSesi = setKuotaPerSesiProp ?? setKuotaPerSesiLokal;
   // B-1236 (perbaikan presisi): potret keadaan form tepat saat
   // dibuka — {api_key, authFallbackInput, inlineEgressPoolId}
   // (B-1244: pool egress inline ikut payload simpan, jadi wajib
@@ -411,7 +431,12 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     // B-1051 (keluarga K-10, temuan enumerasi kode): tombol Kuota/
     // Segarkan kuota hanya berpenjaga lapis 2 (disabled saat
     // memuat) — lapis 1 per sesi ditambahkan dengan pola yang sama.
+    // Sapuan review 6444390123: ref ini lokal tab dan reset saat
+    // tab unmount — bendera `memuat` pada state kuota milik
+    // halaman ikut dijaga agar muat kedua tidak terbit sesudah
+    // operator kembali selagi muat pertama masih berjalan.
     if (kuotaBerjalanRef.current.has(sessionId)) return;
+    if (kuotaPerSesi[sessionId]?.memuat) return;
     kuotaBerjalanRef.current.add(sessionId);
     setKuotaPerSesi((prev) => ({
       ...prev,

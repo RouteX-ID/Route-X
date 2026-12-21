@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React from 'react';
 import { api } from '../../api/client';
 import type { Model, SimulasiRoutingHasil } from '../../types';
 import { Button } from '../common/Button';
@@ -54,8 +54,53 @@ const KUNCI_ALASAN: Record<string, KunciBahasa> = {
   konteks_tidak_muat: 'perutean.simulasiAlasanKonteks',
 };
 
+// CodeRabbit PR #282 (review 6444390123): seluruh keadaan
+// simulasi (masukan + hasil + galat + berjalan + seq lari) milik
+// halaman RoutingRules, diteruskan sebagai props. Panel ini
+// hidup di dalam Drawer yang mengembalikan null saat tertutup —
+// state lokal panel hilang setiap laci ditutup, padahal sebelum
+// refaktor tahap 3 panel ini sebaris di halaman dan keadaannya
+// awet. Dengan state di halaman, tutup-buka laci memulihkan
+// masukan + hasil, dan lari yang selesai selagi laci tertutup
+// tetap mendarat (setter halaman sah dari closure panel yang
+// sudah unmount; seq `lari` ikut terangkat agar penjaga balapan
+// tidak reset oleh remount).
+export interface KeadaanSimulasiRouting {
+  modelId: string;
+  streaming: boolean;
+  vision: boolean;
+  tools: boolean;
+  reasoning: boolean;
+  tokenMasuk: number;
+  tokenKeluar: number;
+  hasil: SimulasiRoutingHasil | null;
+  galat: string | null;
+  berjalan: boolean;
+  // Penjaga balapan: hanya jawaban lari terakhir yang boleh
+  // tampil; masukan yang berubah membatalkan hasil lama supaya
+  // penjelasan tidak pernah menempel pada masukan yang bukan
+  // miliknya.
+  lari: number;
+}
+
+export const keadaanAwalSimulasiRouting: KeadaanSimulasiRouting = {
+  modelId: '',
+  streaming: false,
+  vision: false,
+  tools: false,
+  reasoning: false,
+  tokenMasuk: 0,
+  tokenKeluar: 0,
+  hasil: null,
+  galat: null,
+  berjalan: false,
+  lari: 0,
+};
+
 export interface PanelSimulasiRoutingProps {
   models: Model[];
+  keadaan: KeadaanSimulasiRouting;
+  onKeadaanChange: React.Dispatch<React.SetStateAction<KeadaanSimulasiRouting>>;
   // Audit tahap 3: keadaan sumber model diteruskan halaman —
   // gagal/memuat/terpotong tidak boleh tampil seolah operator
   // sekadar belum memilih model.
@@ -66,43 +111,45 @@ export interface PanelSimulasiRoutingProps {
 
 export const PanelSimulasiRouting: React.FC<PanelSimulasiRoutingProps> = ({
   models,
+  keadaan,
+  onKeadaanChange,
   modelGalat = null,
   modelMemuat = false,
   modelTerpotong = false,
 }) => {
   const { t } = useBahasa();
-  const [modelId, setModelId] = useState('');
-  const [streaming, setStreaming] = useState(false);
-  const [vision, setVision] = useState(false);
-  const [tools, setTools] = useState(false);
-  const [reasoning, setReasoning] = useState(false);
-  const [tokenMasuk, setTokenMasuk] = useState(0);
-  const [tokenKeluar, setTokenKeluar] = useState(0);
-  const [hasil, setHasil] = useState<SimulasiRoutingHasil | null>(null);
-  const [galat, setGalat] = useState<string | null>(null);
-  const [berjalan, setBerjalan] = useState(false);
-  // Penjaga balapan: hanya jawaban lari terakhir yang boleh tampil;
-  // masukan yang berubah membatalkan hasil lama supaya penjelasan
-  // tidak pernah menempel pada masukan yang bukan miliknya.
-  const lariRef = useRef(0);
+  const {
+    modelId,
+    streaming,
+    vision,
+    tools,
+    reasoning,
+    tokenMasuk,
+    tokenKeluar,
+    hasil,
+    galat,
+    berjalan,
+  } = keadaan;
 
-  const ubahMasukan = (ubah: () => void) => {
-    ubah();
-    lariRef.current += 1;
-    setHasil(null);
-    setGalat(null);
-    // Audit tahap 3: lari yang dibatalkan perubahan masukan wajib
-    // melepas indikator berjalan — finally lari lama hanya
-    // mereset bila seq-nya masih cocok, jadi tanpa reset di sini
-    // tombol terkunci permanen sampai laci ditutup-dibuka.
-    setBerjalan(false);
+  const ubahMasukan = (ubah: Partial<KeadaanSimulasiRouting>) => {
+    onKeadaanChange((prev) => ({
+      ...prev,
+      ...ubah,
+      lari: prev.lari + 1,
+      hasil: null,
+      galat: null,
+      // Audit tahap 3: lari yang dibatalkan perubahan masukan
+      // wajib melepas indikator berjalan — penyelesaian lari lama
+      // hanya mereset bila seq-nya masih cocok, jadi tanpa reset
+      // di sini tombol terkunci permanen.
+      berjalan: false,
+    }));
   };
 
   const jalankan = async () => {
     if (!modelId || berjalan) return;
-    const lari = ++lariRef.current;
-    setBerjalan(true);
-    setGalat(null);
+    const lari = keadaan.lari + 1;
+    onKeadaanChange((prev) => ({ ...prev, lari, berjalan: true, galat: null }));
     const capabilities: string[] = [];
     if (vision) capabilities.push('vision');
     if (tools) capabilities.push('tools');
@@ -115,14 +162,19 @@ export const PanelSimulasiRouting: React.FC<PanelSimulasiRoutingProps> = ({
         input_tokens: tokenMasuk,
         output_tokens: tokenKeluar,
       });
-      if (lariRef.current !== lari) return;
-      setHasil(res);
+      // Hanya lari terakhir yang menulis hasil — dinilai terhadap
+      // state halaman terkini, bukan closure panel ini, supaya
+      // perubahan masukan (atau remount laci) sesudah lari dimulai
+      // tetap membatalkannya dengan benar.
+      onKeadaanChange((prev) =>
+        prev.lari !== lari ? prev : { ...prev, hasil: res, berjalan: false },
+      );
     } catch (err: unknown) {
-      if (lariRef.current !== lari) return;
-      setHasil(null);
-      setGalat(getErrorMessage(err));
-    } finally {
-      if (lariRef.current === lari) setBerjalan(false);
+      onKeadaanChange((prev) =>
+        prev.lari !== lari
+          ? prev
+          : { ...prev, hasil: null, galat: getErrorMessage(err), berjalan: false },
+      );
     }
   };
 
@@ -160,7 +212,7 @@ export const PanelSimulasiRouting: React.FC<PanelSimulasiRoutingProps> = ({
         <Select
           label={t('perutean.simulasiModel')}
           value={modelId}
-          onChange={(v) => ubahMasukan(() => setModelId(v))}
+          onChange={(v) => ubahMasukan({ modelId: v })}
           placeholder={t('perutean.pilihModelPlaceholder')}
           searchable
           options={models.map((m) => ({
@@ -179,7 +231,7 @@ export const PanelSimulasiRouting: React.FC<PanelSimulasiRoutingProps> = ({
               min={0}
               max={4000000}
               ariaLabel={t('perutean.simulasiTokenMasuk')}
-              onChange={(v) => ubahMasukan(() => setTokenMasuk(v))}
+              onChange={(v) => ubahMasukan({ tokenMasuk: v })}
               className={kelasInputSimulasi}
             />
           </div>
@@ -192,7 +244,7 @@ export const PanelSimulasiRouting: React.FC<PanelSimulasiRoutingProps> = ({
               min={0}
               max={4000000}
               ariaLabel={t('perutean.simulasiTokenKeluar')}
-              onChange={(v) => ubahMasukan(() => setTokenKeluar(v))}
+              onChange={(v) => ubahMasukan({ tokenKeluar: v })}
               className={kelasInputSimulasi}
             />
           </div>
@@ -203,22 +255,22 @@ export const PanelSimulasiRouting: React.FC<PanelSimulasiRoutingProps> = ({
         <Checkbox
           label={t('perutean.simulasiStreaming')}
           checked={streaming}
-          onChange={(e) => ubahMasukan(() => setStreaming(e.target.checked))}
+          onChange={(e) => ubahMasukan({ streaming: e.target.checked })}
         />
         <Checkbox
           label={t('perutean.simulasiVision')}
           checked={vision}
-          onChange={(e) => ubahMasukan(() => setVision(e.target.checked))}
+          onChange={(e) => ubahMasukan({ vision: e.target.checked })}
         />
         <Checkbox
           label={t('perutean.simulasiTools')}
           checked={tools}
-          onChange={(e) => ubahMasukan(() => setTools(e.target.checked))}
+          onChange={(e) => ubahMasukan({ tools: e.target.checked })}
         />
         <Checkbox
           label={t('perutean.simulasiReasoning')}
           checked={reasoning}
-          onChange={(e) => ubahMasukan(() => setReasoning(e.target.checked))}
+          onChange={(e) => ubahMasukan({ reasoning: e.target.checked })}
         />
         <Button
           variant="primary"

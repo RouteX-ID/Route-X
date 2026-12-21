@@ -1,7 +1,7 @@
 import React from 'react';
 import type { QueryClient } from '@tanstack/react-query';
 import type { api as apiClient } from '../../api/client';
-import type { Provider, Credential, EgressPool, ProviderModel, OAuthSession } from '../../types';
+import type { Provider, Credential, EgressPool, ProviderModel, OAuthSession, KuotaSesi } from '../../types';
 import { Button } from '../common/Button';
 import { Drawer } from '../common/Drawer';
 import { Tooltip } from '../common/Tooltip';
@@ -39,6 +39,12 @@ export interface DrawerProviderProps {
   syncingIds: ReadonlySet<string>;
   testingModelIds: ReadonlySet<string>;
   modelTestResults: Record<string, ModelTestResult>;
+  // Sapuan review 6444390123: kuota sesi milik halaman (awet
+  // lintas tutup laci/pindah tab), diteruskan ke CredentialsTab.
+  kuotaPerSesi: Record<string, { memuat: boolean; data?: KuotaSesi; galat?: boolean }>;
+  setKuotaPerSesi: React.Dispatch<
+    React.SetStateAction<Record<string, { memuat: boolean; data?: KuotaSesi; galat?: boolean }>>
+  >;
   handleSyncModels: (prov: Provider) => Promise<void>;
   handleTestModel: (modelMapping: ProviderModel) => Promise<void>;
   handleDeleteModel: (modelMapping: ProviderModel) => Promise<void>;
@@ -95,6 +101,8 @@ export const DrawerProvider: React.FC<DrawerProviderProps> = ({
   syncingIds,
   testingModelIds,
   modelTestResults,
+  kuotaPerSesi,
+  setKuotaPerSesi,
   handleSyncModels,
   handleTestModel,
   handleDeleteModel,
@@ -413,8 +421,17 @@ export const DrawerProvider: React.FC<DrawerProviderProps> = ({
                   confirmModal={confirmModal}
                   api={api}
                   copyWithFeedback={copyWithFeedback}
+                  kuotaPerSesi={kuotaPerSesi}
+                  setKuotaPerSesi={setKuotaPerSesi}
                   onUpdateProvider={(updated: Provider) => {
-                    setSelectedProvider(updated);
+                    // Sapuan review 6444390123: penyelesaian ubah
+                    // strategi provider A yang tiba sesudah
+                    // operator membuka B tidak boleh menimpa
+                    // seleksi B dengan objek A — hanya perbarui
+                    // seleksi bila provider itu masih terpilih.
+                    setSelectedProvider((prev) =>
+                      prev?.id === updated.id ? updated : prev,
+                    );
                     loadData();
                   }}
                 />
