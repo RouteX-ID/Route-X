@@ -8,6 +8,7 @@ import { formatAngka } from '../../lib/formatToken';
 import { keadaanMuat } from '../../lib/keadaanMuat';
 import { labelModel } from '../../lib/labelStatus';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
+import { RUTE } from '../../lib/navigasi';
 
 export interface LiveRequestsFeedProps {
   recentRequests: RequestLog[];
@@ -16,6 +17,8 @@ export interface LiveRequestsFeedProps {
   // berarti "belum ada permintaan" — tampilkan keadaan memuat,
   // bukan klaim definitif.
   memuat?: boolean;
+  // Butir 10: refetch latar berpenanda sibuk ringan.
+  menyegarkan?: boolean;
   // B-395: muatan sumber log ini GAGAL — daftar kosong berarti
   // "belum terukur", bukan "belum ada permintaan". Digerbang
   // bersama lewat keadaanMuat (patokan bersama Fase 18).
@@ -26,17 +29,25 @@ export const LiveRequestsFeed: React.FC<LiveRequestsFeedProps> = ({
   recentRequests,
   onNavigate,
   memuat = false,
+  menyegarkan = false,
   gagal = false,
 }) => {
   const { t } = useBahasa();
   const keadaan = keadaanMuat({ memuat, gagal, jumlah: recentRequests.length });
   return (
-    <div className="flex flex-col justify-between h-full bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">
+    // Tinjauan CodeRabbit PR #281: redaman opacity-60 saat menyegarkan
+    // DIHAPUS — kompositnya menjatuhkan kontras text-text-muted dari
+    // ±5,84:1 ke ±2,93:1 (di bawah AA). Keadaan sibuk cukup aria-busy
+    // di sini + spinner tombol Segarkan hero; isi panel tetap token
+    // penuh (pola B-1064).
+    <div aria-busy={menyegarkan && recentRequests.length > 0} className="flex flex-col justify-between h-full bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">
       <div>
         {/* Header — clean minimal dot + title */}
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 mb-3">
           <div className="flex items-center gap-2">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" aria-hidden="true" />
+            {/* Butir 14: titik "live" mengikuti keadaan nyata —
+                gagal rose, memuat awal muted, live emerald. */}
+            <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${gagal ? 'bg-rose-500' : keadaan === 'memuat' ? 'bg-text-muted animate-pulse' : 'bg-emerald-500'}`} aria-hidden="true" />
             <h3 className="text-sm font-medium text-text-primary tracking-tight">
               {t('dasbor.judulUmpan')}
             </h3>
@@ -76,7 +87,7 @@ export const LiveRequestsFeed: React.FC<LiveRequestsFeedProps> = ({
               <Button
                 variant="secondary"
                 size="sm"
-                onClick={() => onNavigate('/cli-integrations')}
+                onClick={() => onNavigate(RUTE.cli)}
                 className="mt-2 text-xs"
               >
                 {t('dasbor.bukaPanduanIntegrasi')}
@@ -106,8 +117,14 @@ export const LiveRequestsFeed: React.FC<LiveRequestsFeedProps> = ({
                 <button
                   key={req.id || req.request_id}
                   type="button"
-                  onClick={() => onNavigate('/requests')}
-                  aria-label={t('dasbor.bukaPermintaanAria', { model: labelModel(req.requested_model || req.model_id) })}
+                  onClick={() => onNavigate(RUTE.permintaan)}
+                  aria-label={t('dasbor.bukaPermintaanRingkasanAria', {
+                    model: labelModel(req.requested_model || req.model_id),
+                    status: req.status_code,
+                    durasi: `${req.duration_ms} ms`,
+                    token: req.total_tokens != null ? formatAngka(req.total_tokens) : '—',
+                    waktu: formatTimeAgo(req.created_at),
+                  })}
                   title={t('dasbor.bukaHalamanPermintaan')}
                   className="w-full min-h-[44px] py-2 px-1 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1 text-left text-xs hover:bg-bg-surface-2/30 transition-colors cursor-pointer group focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
                 >
@@ -147,7 +164,9 @@ export const LiveRequestsFeed: React.FC<LiveRequestsFeedProps> = ({
                     </span>
                     {req.is_stream && (
                       <span className="inline-flex shrink-0">
-                        <span className="text-label font-mono px-1.5 py-0.5 rounded text-accent-text bg-bg-surface-3 border border-border/50 shrink-0">
+                        {/* Refaktor UI/UX Des 2026: chip SSE informasional
+                            netral (aksen hanya untuk aksi). */}
+                        <span className="text-label font-mono px-1.5 py-0.5 rounded text-text-secondary bg-bg-surface-3 border border-border/50 shrink-0">
                           SSE
                         </span>
                       </span>
@@ -163,7 +182,7 @@ export const LiveRequestsFeed: React.FC<LiveRequestsFeedProps> = ({
                       +25px keluar tombol; segmen membungkus ke
                       baris berikutnya, bukan menembus batas. */}
                   <span className="col-start-2 flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0 font-mono text-label text-text-secondary">
-                    <span className="tabular-nums whitespace-nowrap">{req.duration_ms}ms</span>
+                    <span className="tabular-nums whitespace-nowrap">{req.duration_ms} ms</span>
                     <span className="text-text-muted select-none" aria-hidden="true">·</span>
                     {/* W2-12: format sama dengan tabel Requests
                         (formatAngka id-ID — Polesan Q-04 memusatkan
@@ -202,8 +221,8 @@ export const LiveRequestsFeed: React.FC<LiveRequestsFeedProps> = ({
       <div className="mt-3 pt-2">
         <button
           type="button"
-          onClick={() => onNavigate('/requests')}
-          className="w-full py-1.5 min-h-[44px] sm:min-h-[32px] text-center text-xs text-accent-text hover:text-white font-medium rounded-md transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+          onClick={() => onNavigate(RUTE.permintaan)}
+          className="w-full py-1.5 min-h-[44px] sm:pointer-fine:min-h-[32px] text-center text-xs text-text-secondary hover:text-text-primary hover:underline font-medium rounded-md transition-colors cursor-pointer flex items-center justify-center gap-1.5 focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
         >
           <span>{t('dasbor.inspeksiJejak')}</span>
           <ExternalLink className="w-3 h-3 text-text-muted" aria-hidden="true" />

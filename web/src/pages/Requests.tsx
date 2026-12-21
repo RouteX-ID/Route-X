@@ -2,11 +2,13 @@ import React, { useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '../api/client';
 import type { RequestLog, RequestEvent, RequestPayload } from '../types';
 import { getErrorMessage } from '../utils/error';
-import { DataTableShell, kelasSelIsi } from '../components/common/DataTableShell';
+import { DataTableShell } from '../components/common/DataTableShell';
 import { Button } from '../components/common/Button';
+import { Toggle } from '../components/common/Toggle';
 import { PageHeader } from '../components/common/PageHeader';
 import { QueryError } from '../components/common/QueryError';
 import { PenandaDataTerakhir } from '../components/common/PenandaDataTerakhir';
+import { PeringatanDaftarTerpotong } from '../components/common/PeringatanDaftarTerpotong';
 import { keadaanMuat } from '../lib/keadaanMuat';
 import { RefreshCw, Activity } from 'lucide-react';
 import { useBahasa } from '../lib/bahasa/BahasaProvider';
@@ -17,7 +19,8 @@ import {
   RequestTableSkeleton,
   RequestTableRow,
   RequestCardMobile,
-  RequestInspectorModal,
+  RequestInspectorDrawer,
+  KepalaTabelPermintaan,
   type RequestTabFilter,
 } from '../components/requests';
 
@@ -95,6 +98,9 @@ export const Requests: React.FC<RequestsProps> = ({ initialTab = 'all' }) => {
   // ditelan sehingga "tidak ada provider" dan "gagal dimuat" tidak
   // dapat dibedakan operator.
   const [providersError, setProvidersError] = useState<{ galat: unknown } | null>(null);
+  // Butir 8: daftar provider filter terpotong (listAll mencapai
+  // batas pengaman) ditandai, bukan tampil seolah lengkap.
+  const [providersTerpotong, setProvidersTerpotong] = useState(false);
   const [selectedReq, setSelectedReq] = useState<RequestLog | null>(null);
   const [reqEvents, setReqEvents] = useState<RequestEvent[]>([]);
   const [reqPayload, setReqPayload] = useState<RequestPayload | null>(null);
@@ -139,6 +145,18 @@ export const Requests: React.FC<RequestsProps> = ({ initialTab = 'all' }) => {
 
   // Penjaga race inspector: abaikan respons basi bila user sudah klik request lain.
   const inspectorReqRef = useRef(0);
+  // Butir 15: penjaga unmount loadRequests/handleInspect.
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+  // Butir 9: kursor benar-benar habis (respons non-senyap tanpa
+  // next_cursor) dibedakan dari kursor hilang karena muatan segar
+  // gagal — hanya yang terakhir boleh diadopsi refresh senyap.
+  const kursorHabisRef = useRef(false);
   // Penjaga race daftar: abaikan respons basi bila user sudah ganti tab/cari.
   const listReqRef = useRef(0);
   // PR #140 (Blacksmith): reqId muatan non-senyap yang sedang
@@ -214,6 +232,7 @@ export const Requests: React.FC<RequestsProps> = ({ initialTab = 'all' }) => {
         setIsLoadingMore(true);
       } else {
         muatSegarReqRef.current = reqId;
+        kursorHabisRef.current = false;
         setIsLoading(true);
         // UI12: muatan segar membatalkan kursor sebelumnya sejak
         // dimulai — selama halaman pertama berjalan maupun bila ia
@@ -247,7 +266,7 @@ export const Requests: React.FC<RequestsProps> = ({ initialTab = 'all' }) => {
       }
 
       const res = await api.requests.list(params);
-      if (listReqRef.current !== reqId) return;
+      if (!mountedRef.current || listReqRef.current !== reqId) return;
       if (silent) {
         // Mode Live (audit3 V-FJ-14): GABUNGKAN halaman pertama yang segar
         // ke daftar yang sudah tampil, jangan menggantinya — versi lama
@@ -261,13 +280,45 @@ export const Requests: React.FC<RequestsProps> = ({ initialTab = 'all' }) => {
           const freshKeys = new Set(fresh.map(kunci));
           return [...fresh, ...prev.filter((x) => !freshKeys.has(kunci(x)))];
         });
+        // Butir 9: kursor yang hilang (muatan segar gagal) diadopsi
+        // dari respons senyap beridentitas kueri sama agar tombol
+        // Muat Lebih Banyak bisa muncul lagi; kursor yang memang
+        // habis tidak dihidupkan kembali (halaman duplikat).
+        if (res.next_cursor && !kursorHabisRef.current) {
+          const kursorSenyap = res.next_cursor;
+          setNextCursor(
+            (prev) => prev ?? { nilai: kursorSenyap, identitas: identitasKueri(kataKunciEfektif) },
+          );
+        }
       } else if (cursor) {
-        setRequests((prev) => [...prev, ...(res.items || [])]);
+        kursorHabisRef.current = !res.next_cursor;
+        // Tinjauan CodeRabbit PR #281: halaman yang ditambahkan
+        // dideduplikasi terhadap daftar yang sudah tampil (dan di
+        // dalam halaman itu sendiri). Refresh eksplisit yang gagal
+        // sesudah beberapa halaman termuat menghapus nextCursor
+        // tetapi mempertahankan requests; refresh senyap kemudian
+        // mengadopsi kembali kursor halaman pertama (butir 9), dan
+        // Muat Lebih Banyak mengambil halaman kedua yang SUDAH
+        // tampil. Deduplikasi id||request_id menjaga invarian
+        // "setiap permintaan tampil sekali" untuk jalur kursor mana
+        // pun, konsisten dengan penjaga kursorHabisRef di atas.
+        setRequests((prev) => {
+          const kunci = (x: RequestLog) => x.id || x.request_id;
+          const sudahTampil = new Set(prev.map(kunci));
+          const tambahan = (res.items || []).filter((x) => {
+            const k = kunci(x);
+            if (sudahTampil.has(k)) return false;
+            sudahTampil.add(k);
+            return true;
+          });
+          return [...prev, ...tambahan];
+        });
         // UI12: kursor berikutnya mewarisi identitas kueri yang sama.
         setNextCursor(
           res.next_cursor ? { nilai: res.next_cursor, identitas: cursor.identitas } : undefined,
         );
       } else {
+        kursorHabisRef.current = !res.next_cursor;
         setRequests(res.items || []);
         // UI12: identitas dicatat dari kata kunci EFEKTIF muatan ini
         // (override submit eksplisit bisa mendahului state search).
@@ -279,7 +330,7 @@ export const Requests: React.FC<RequestsProps> = ({ initialTab = 'all' }) => {
       }
       setLoadError(null);
     } catch (err: unknown) {
-      if (listReqRef.current !== reqId) return;
+      if (!mountedRef.current || listReqRef.current !== reqId) return;
       setLoadError({ galat: err });
     } finally {
       // PR #140: pemilik muat-lebih selalu mereset penandanya,
@@ -288,10 +339,10 @@ export const Requests: React.FC<RequestsProps> = ({ initialTab = 'all' }) => {
       // isLoading hanya dimatikan muatan non-senyap terkini.
       if (muatLebihReqRef.current === reqId) {
         muatLebihReqRef.current = null;
-        setIsLoadingMore(false);
+        if (mountedRef.current) setIsLoadingMore(false);
       }
       if (muatSegarReqRef.current === reqId) muatSegarReqRef.current = null;
-      if (listReqRef.current === reqId && !silent) setIsLoading(false);
+      if (mountedRef.current && listReqRef.current === reqId && !silent) setIsLoading(false);
     }
   };
 
@@ -299,10 +350,15 @@ export const Requests: React.FC<RequestsProps> = ({ initialTab = 'all' }) => {
   useEffect(() => {
     let aktif = true;
     api.providers
-      .list({ limit: 100 })
+      // Butir 8: listAll mengikuti next_cursor — limit 100 lama
+      // membuang provider ke-101+ dari filter tanpa tanda.
+      .listAll()
       .then((res) => {
         if (aktif) {
-          setProviders((res.items || []).map((p) => ({ id: p.id, name: p.name })));
+          if (res == null) throw new Error('respons provider kosong');
+          const items = Array.isArray(res) ? res : res.items;
+          setProviders((items || []).map((p) => ({ id: p.id, name: p.name })));
+          setProvidersTerpotong(!Array.isArray(res) && !!res.terpotong);
           setProvidersError(null);
         }
       })
@@ -353,7 +409,7 @@ export const Requests: React.FC<RequestsProps> = ({ initialTab = 'all' }) => {
         api.requests.events(targetId, req.created_at),
         api.requests.payload(targetId, req.created_at),
       ]);
-      if (inspectorReqRef.current !== reqId) return;
+      if (!mountedRef.current || inspectorReqRef.current !== reqId) return;
       const gagal: Array<{ sumber: string; galat: unknown }> = [];
       if (eventsRes.status === 'fulfilled') {
         setReqEvents(eventsRes.value.events || []);
@@ -384,7 +440,7 @@ export const Requests: React.FC<RequestsProps> = ({ initialTab = 'all' }) => {
         setInspectorError({ rincian: gagal });
       }
     } catch (err: unknown) {
-      if (inspectorReqRef.current !== reqId) return;
+      if (!mountedRef.current || inspectorReqRef.current !== reqId) return;
       setReqEvents([]);
       setReqPayload(null);
       setPayloadTidakTersimpan(false);
@@ -394,7 +450,7 @@ export const Requests: React.FC<RequestsProps> = ({ initialTab = 'all' }) => {
       // B-612: hanya permintaan TERKINI yang boleh mematikan penanda
       // muat — respons basi yang pulang belakangan (early return di
       // atas) tidak boleh mematikan "Memuat…" milik klik yang lebih baru.
-      if (inspectorReqRef.current === reqId) setInspectorMemuat(false);
+      if (mountedRef.current && inspectorReqRef.current === reqId) setInspectorMemuat(false);
     }
   };
 
@@ -406,42 +462,44 @@ export const Requests: React.FC<RequestsProps> = ({ initialTab = 'all' }) => {
     setTimeRangeFilter('');
   };
 
+  // Refaktor UI/UX Des 2026: kendali halaman pindah ke ujung kanan
+  // baris perkakas. Segarkan otomatis kini Toggle sungguhan (role=
+  // "switch", aria-checked) berlabel TETAP yang terlihat — dulu tombol
+  // aria-pressed berbentuk pil status ("Pemantauan Berkala Nonaktif")
+  // yang dibaca operator sebagai indikator, bukan sakelar. Keadaan
+  // nyala tetap terbaca dari sakelarnya (B-966).
+  const kendaliHalaman = (
+    <>
+      <label className="inline-flex items-center gap-2 min-h-[44px] sm:pointer-fine:min-h-[36px] text-xs text-text-secondary cursor-pointer select-none">
+        <Toggle
+          checked={isLiveFeed}
+          onToggle={() => setIsLiveFeed((v) => !v)}
+          ariaLabel={t('permintaan.segarkanOtomatis')}
+          title={t('permintaan.segarkanOtomatisJudul')}
+        />
+        <span aria-hidden="true">{t('permintaan.segarkanOtomatis')}</span>
+      </label>
+      {/* Di bawah sm tombol tampil ikon saja (nama tetap "Segarkan"
+          lewat aria-label/title) agar sakelar berlabel + tombol muat
+          sebaris di 320px tanpa meluap. */}
+      <Button
+        variant="secondary"
+        size="sm"
+        className="sm:pointer-fine:min-h-[36px] min-w-[44px] sm:min-w-0"
+        onClick={() => void loadRequests()}
+        isLoading={isLoading}
+        aria-label={t('umum.segarkan')}
+        title={t('umum.segarkan')}
+        icon={<RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />}
+      >
+        <span className="hidden sm:inline">{t('umum.segarkan')}</span>
+      </Button>
+    </>
+  );
+
   return (
-    <div className="space-y-6">
-      {/* Header & Filter Bar */}
-      <PageHeader
-        description={t('permintaan.deskripsi')}
-        actions={
-          <>
-            <button
-              type="button"
-              aria-pressed={isLiveFeed}
-              onClick={() => setIsLiveFeed(!isLiveFeed)}
-              className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-inner text-xs font-semibold border transition-all cursor-pointer min-h-[44px] sm:min-h-[36px] ${
-                isLiveFeed
-                  ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
-                  : 'bg-bg-surface-2 text-text-secondary border-border hover:text-white'
-              }`}
-            >
-              <span
-                className={`w-2 h-2 rounded-full shrink-0 transition-opacity ${
-                  isLiveFeed ? 'bg-emerald-400 ring-2 ring-emerald-400/20' : 'bg-text-muted/60'
-                }`}
-              />
-              <span>{isLiveFeed ? t('permintaan.pemantauanAktif') : t('permintaan.pemantauanNonaktif')}</span>
-            </button>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => void loadRequests()}
-              isLoading={isLoading}
-              icon={<RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />}
-            >
-              {t('umum.segarkan')}
-            </Button>
-          </>
-        }
-      />
+    <div className="space-y-4">
+      <PageHeader description={t('permintaan.deskripsi')} />
 
       {loadError && (
         <QueryError message={getErrorMessage(loadError.galat)} onRetry={() => void loadRequests()} />
@@ -452,43 +510,44 @@ export const Requests: React.FC<RequestsProps> = ({ initialTab = 'all' }) => {
           bawahnya adalah data terakhir saat muat ulang gagal. */}
       {loadError != null && requests.length > 0 && <PenandaDataTerakhir />}
 
-      {/* W2-06: daftar permintaan adalah baris polos berpemisah
-          garis di atas latar halaman (sampel Calm Console), bukan
-          satu panel Card berbayang — bungkus kini div polos. */}
-      <div>
-        {/* Filter Chips & Search Bar */}
-        <RequestFilterBar
-          activeTab={activeTab}
-          onTabChange={ubahTab}
-          search={search}
-          onSearchChange={setSearch}
-          onSearchSubmit={(kw) => void loadRequests(undefined, false, kw)}
-          providerFilter={providerFilter}
-          onProviderFilterChange={setProviderFilter}
-          providers={providers}
-          providersError={providersError ? getErrorMessage(providersError.galat) : null}
-          statusFilter={statusFilter}
-          onStatusFilterChange={ubahStatusFilter}
-          timeRangeFilter={timeRangeFilter}
-          onTimeRangeFilterChange={setTimeRangeFilter}
-          onResetFilters={handleResetFilters}
-        />
+      {providersTerpotong && <PeringatanDaftarTerpotong sumber={t('dasbor.sumberProvider')} />}
+
+      {/* B-1631 (arahan Arpay): SATU box samar mencakup keseluruhan
+          hasil — daftar ponsel + tabel desktop + baris muat-lebih —
+          bukan box per permintaan. Refaktor UI/UX Des 2026: baris
+          perkakas (filter + kendali halaman) ikut menjadi kepala panel
+          yang sama, dipisah garis tipis; dulu ia mengambang di atas
+          panel dalam tiga lapis terpisah. */}
+      <div className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">
+        <div className="pb-3 mb-1 border-b border-border/60">
+          <RequestFilterBar
+            activeTab={activeTab}
+            onTabChange={ubahTab}
+            search={search}
+            onSearchChange={setSearch}
+            onSearchSubmit={(kw) => void loadRequests(undefined, false, kw)}
+            providerFilter={providerFilter}
+            onProviderFilterChange={setProviderFilter}
+            providers={providers}
+            providersError={providersError ? getErrorMessage(providersError.galat) : null}
+            statusFilter={statusFilter}
+            onStatusFilterChange={ubahStatusFilter}
+            timeRangeFilter={timeRangeFilter}
+            onTimeRangeFilterChange={setTimeRangeFilter}
+            onResetFilters={handleResetFilters}
+            aksiKanan={kendaliHalaman}
+          />
+        </div>
 
         {/* B-876: region hasil ber-id — dirujuk aria-controls
             kelompok filter RequestFilterBar (tombol sakelar
-            aria-pressed). Halaman inilah pemilik panelnya.
-            B-1631 (arahan Arpay, menggantikan keadaan polos W2-06
-            untuk region ini): section hasil adalah SATU box samar
-            yang mencakup keseluruhan hasil — daftar ponsel + tabel
-            desktop + baris muat-lebih — bukan box per permintaan. */}
-        <section id={ID_REGION_HASIL_PERMINTAAN} aria-label={t('permintaan.hasilFilterAria')} className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">
+            aria-pressed). Halaman inilah pemilik panelnya. */}
+        <section id={ID_REGION_HASIL_PERMINTAAN} aria-label={t('permintaan.hasilFilterAria')}>
         {/* B-970: pengumum live sopan JUMLAH hasil filter — section
             hasil sendiri bukan live region (mengumumkan seluruh isi
             tabel akan sangat bising, apalagi saat polling), jadi
             yang diumumkan hanya perubahan hitungannya lewat
-            role="status" + aria-live="polite" sr-only, pola
-            permukaan sehat aplikasi (DashboardHero/BackupTab).
-            Perilaku filter tidak berubah. */}
+            role="status" + aria-live="polite" sr-only. */}
         <span role="status" aria-live="polite" className="sr-only">
           {isLoading
             ? t('permintaan.memuatHasil')
@@ -524,8 +583,9 @@ export const Requests: React.FC<RequestsProps> = ({ initialTab = 'all' }) => {
           </div>
         ) : (
           <>
-            {/* Mobile Card List (sm:hidden) */}
-            <div className="sm:hidden divide-y divide-border/60">
+            {/* Mobile Card List (sm:hidden) — baris berpemisah di dalam
+                panel ini, tanpa kotak per kartu. */}
+            <div className="sm:hidden -mx-3 divide-y divide-border/60">
               {requests.map((r) => (
                 <RequestCardMobile
                   key={r.id || r.request_id}
@@ -535,19 +595,11 @@ export const Requests: React.FC<RequestsProps> = ({ initialTab = 'all' }) => {
               ))}
             </div>
 
-            {/* Desktop Table (hidden sm:block) */}
-            <DataTableShell className="hidden sm:block">
-                <thead>
-                  <tr className="border-b border-border text-text-muted font-medium text-xs bg-bg-surface-2/40">
-                    <th className={`${kelasSelIsi} font-semibold`}>{t('permintaan.kolomStatusId')}</th>
-                    <th className={`${kelasSelIsi} font-semibold`}>{t('permintaan.kolomModelPenyedia')}</th>
-                    <th className={`${kelasSelIsi} font-semibold`}>{t('permintaan.kolomTokenBiaya')}</th>
-                    <th className={`${kelasSelIsi} font-semibold`}>{t('permintaan.kolomDurasiTtft')}</th>
-                    <th className={`${kelasSelIsi} font-semibold`}>{t('permintaan.kolomWaktuKlien')}</th>
-                    <th className={`${kelasSelIsi} text-right`}>{t('permintaan.kolomAksi')}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border/60">
+            {/* Desktop Table (hidden sm:block) — baris padat ±29px
+                (Refaktor UI/UX Des 2026; dulu 63–64px). */}
+            <DataTableShell className="hidden sm:block" testId="tabel-permintaan">
+                <KepalaTabelPermintaan />
+                <tbody className="divide-y divide-border/50">
                   {requests.map((r) => (
                     <RequestTableRow
                       key={r.id || r.request_id}
@@ -560,16 +612,15 @@ export const Requests: React.FC<RequestsProps> = ({ initialTab = 'all' }) => {
           </>
         )}
         {/* B-1631: baris muat-lebih adalah bagian hasil — ia ikut
-            di dalam box samar section hasil (dipindah dari luar
-            section), sejajar pola Log Audit. */}
+            di dalam box samar section hasil, sejajar pola Log Audit. */}
         {/* UI12: tombol hanya untuk kursor milik kueri semasa dan
             tidak selama halaman pertama berjalan (handler di atas
             menolaknya juga — ini lapis tampilannya). */}
         {nextCursor && nextCursor.identitas === identitasSemasa && !isLoading && (
-          <div className="p-4 border-t border-border flex justify-center">
+          <div className="pt-3 border-t border-border/60 flex justify-center">
             <Button
               variant="secondary"
-              size="sm"
+              size="md"
               onClick={() => void loadRequests(nextCursor)}
               disabled={isLoading}
               isLoading={isLoadingMore}
@@ -581,8 +632,9 @@ export const Requests: React.FC<RequestsProps> = ({ initialTab = 'all' }) => {
         </section>
       </div>
 
-      {/* Inspector Modal */}
-      <RequestInspectorModal
+      {/* Inspektor — Refaktor UI/UX Des 2026: drawer samping lebar
+          (detail tinggal di drawer), dibuka dari baris/kartu. */}
+      <RequestInspectorDrawer
         isOpen={isInspectorOpen}
         onClose={() => setIsInspectorOpen(false)}
         request={selectedReq}

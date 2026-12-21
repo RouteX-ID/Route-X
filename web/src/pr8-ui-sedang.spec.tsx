@@ -86,7 +86,9 @@ describe('PR-8 — kejujuran angka', () => {
 describe('PR-8 — sensus situs', () => {
   it.each([
     ['index.css', 'input[type="checkbox"]:not(.sr-only)'],
-    ['components/observability/SystemHealthSection.tsx', 'col-span-full p-3 sm:p-5'],
+    // Refaktor UI/UX Des 2026: keadaan kosong/gagal daftar pekerja kini
+    // baris teks di dalam SATU panel Pekerja Latar (bukan kotak kedua).
+    ['components/health/PanelPekerjaLatar.tsx', 'mt-3 py-6 text-center text-xs text-text-muted'],
     ['components/common/QueryError.tsx', 'className="p-4 rounded-xl'],
     ['pages/Egress.tsx', 'isLoading && pools.length === 0'],
     ['pages/RoutingRules.tsx', 'isRulesLoading && rules.length === 0'],
@@ -110,7 +112,7 @@ describe('PR-8 — sensus situs', () => {
     ['pages/Webhooks.tsx', "aria-label={t('webhook.namaAria', { nama: wh.name })}"],
     ['pages/Budgets.tsx', 'budgetsTerkunci = budgetsBasi || isLoading'],
     ['pages/Users.tsx', 'aksiTerkunci = sumberBasi || isLoading'],
-    ['components/dashboard/QuickStartGuide.tsx', 'min-h-[44px] sm:min-h-[28px] whitespace-nowrap'],
+    ['components/dashboard/QuickStartGuide.tsx', 'min-h-[44px] sm:pointer-fine:min-h-[28px] whitespace-nowrap'],
     ['components/cli/CLIToolCard.tsx', "aria-label={t('cli.ujiSambunganAria', { nama: tool.name })}"],
     ['index.css', 'input[type="checkbox"]:not(.sr-only):hover:not(:disabled)'],
     ['index.css', 'input[type="checkbox"]:not(.sr-only):focus-visible'],
@@ -118,6 +120,9 @@ describe('PR-8 — sensus situs', () => {
     ['index.css', 'input[type="checkbox"]:not(.sr-only):checked::before'],
     ['index.css', 'input[type="checkbox"]:not(.sr-only):disabled'],
     ['components/budgets/BudgetCard.tsx', 'persenMentahMencapai'],
+    // Refaktor UI/UX Des 2026: entri navigasi palet dibangkitkan dari
+    // peta navigasi tunggal (id `nav-${nav.id}`) — Egress, Pengguna dan
+    // Webhook tetap hadir lewat entrinya di lib/navigasi.ts.
     ['components/layout/CommandPalette.tsx', 'id: `nav-${nav.id}`'],
     ['lib/navigasi.ts', "{ id: 'egress',"],
     ['lib/navigasi.ts', "{ id: 'pengguna',"],

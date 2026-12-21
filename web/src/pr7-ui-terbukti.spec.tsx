@@ -37,7 +37,7 @@ vi.mock('./api/client', async () => {
         events: vi.fn(async () => ({ events: [] })),
         payload: vi.fn(async () => null),
       },
-      providers: { list: vi.fn(async () => ({ items: [] })) },
+      providers: { list: vi.fn(async () => ({ items: [] })), listAll: vi.fn(async () => ({ items: [] })) },
       routing: { create: vi.fn(async () => ({ id: 'rule-uji' })) },
     },
   };
@@ -114,7 +114,8 @@ describe('PR-7 Requests — refresh senyap vs muat-lebih (Blacksmith PR #140)', 
       // Aktifkan live dan lewati satu siklus refresh senyap
       // selagi halaman kedua masih dimuat: tidak boleh menembak
       // (dulu ia menaikkan penjaga race dan membuang halaman ini).
-      fireEvent.click(screen.getByRole('button', { name: /Pemantauan Berkala Nonaktif/ }));
+      // Refaktor UI/UX Des 2026: sakelar kini Toggle role="switch".
+      fireEvent.click(screen.getByRole('switch', { name: 'Segarkan otomatis' }));
       await act(async () => { await vi.advanceTimersByTimeAsync(4000); });
       expect(mockListFn).toHaveBeenCalledTimes(2);
 
@@ -153,7 +154,8 @@ describe('PR-7 LiveRequestsFeed — meta dua baris', () => {
   it('token tampil tanpa pembatasan lg dan nama model utuh di title', () => {
     render(<LiveRequestsFeed recentRequests={[REQ]} onNavigate={vi.fn()} />);
     expect(screen.getByText(/350 tok/)).toBeInTheDocument();
-    expect(screen.getByText(/180ms/)).toBeInTheDocument();
+    // Audit UI/UX Des 2026: satuan berspasi ("180 ms").
+    expect(screen.getByText(/180 ms/)).toBeInTheDocument();
   });
 });
 

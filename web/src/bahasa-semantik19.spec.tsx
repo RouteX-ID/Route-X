@@ -114,7 +114,9 @@ describe('B-1057: label mode/strategi Inggris polos menjadi Bahasa Indonesia', (
       tampil: ["return t('penyedia.merekLokal')"], // B-1901 badge konteks dihapus
     },
     {
-      berkas: 'components/dashboard/SystemTelemetrySection.tsx',
+      // Refaktor UI/UX Des 2026: SystemTelemetrySection dilebur ke panel
+      // Runtime Kesehatan Sistem.
+      berkas: 'components/health/PanelRuntime.tsx',
       hilang: ['Direct Routing'],
       tampil: ["t('dasbor.peruteanLangsung')"],
     },
@@ -235,7 +237,7 @@ describe('B-1062: label LiveRequestsFeed jujur — klik menavigasi, bukan mengin
 
   it('aria-label dan title baris menyatakan navigasi ke halaman Permintaan', () => {
     render(<LiveRequestsFeed recentRequests={[buatRequest({})]} onNavigate={vi.fn()} />);
-    const baris = screen.getByRole('button', { name: /Buka permintaan gpt-5 di halaman Permintaan/ });
+    const baris = screen.getByRole('button', { name: /Buka permintaan gpt-5, status \d+, durasi .*di halaman Permintaan/ });
     expect(baris).toHaveAttribute('title', 'Buka halaman Permintaan');
     expect(screen.queryByRole('button', { name: /Inspeksi permintaan/ })).toBeNull();
   });
@@ -243,7 +245,7 @@ describe('B-1062: label LiveRequestsFeed jujur — klik menavigasi, bukan mengin
   it('klik baris tetap menavigasi ke /requests', () => {
     const onNavigate = vi.fn();
     render(<LiveRequestsFeed recentRequests={[buatRequest({})]} onNavigate={onNavigate} />);
-    fireEvent.click(screen.getByRole('button', { name: /Buka permintaan gpt-5 di halaman Permintaan/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Buka permintaan gpt-5, status \d+, durasi .*di halaman Permintaan/ }));
     expect(onNavigate).toHaveBeenCalledWith('/requests');
   });
 });

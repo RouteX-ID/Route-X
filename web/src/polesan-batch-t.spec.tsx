@@ -95,9 +95,11 @@ describe('T-01/T-02: permukaan Permintaan memakai formatter pusat', () => {
         </tbody>
       </table>,
     );
-    expect(container.textContent).toContain('1.999.999.999 tok');
+    // Refaktor UI/UX Des 2026: kolom Token & TTFT berkepala sendiri —
+    // sel memuat angka tanpa akhiran " tok"/awalan "TTFT:".
+    expect(container.textContent).toContain('1.999.999.999');
     expect(container.textContent).toContain('2 jam 0 mnt 34 dtk');
-    expect(container.textContent).toContain('TTFT: 2 mnt 5 dtk');
+    expect(container.textContent).toContain('2 mnt 5 dtk');
     expect(container.textContent).not.toContain('7234000');
   });
 
@@ -106,7 +108,9 @@ describe('T-01/T-02: permukaan Permintaan memakai formatter pusat', () => {
       <RequestCardMobile request={PERMINTAAN_EKSTREM} onInspect={() => {}} />,
     );
     expect(container.textContent).toContain('2 jam 0 mnt 34 dtk');
-    expect(container.textContent).toContain('TTFT 2 mnt 5 dtk');
+    // Refaktor UI/UX Des 2026: kartu tenang tidak memuat TTFT (pindah
+    // ke drawer detail); token tetap terformat grup id-ID.
+    expect(container.textContent).toContain('1.999.999.999 tok');
     expect(container.textContent).not.toContain('7234000');
   });
 

@@ -227,6 +227,8 @@ describe('P-21 — densitas kartu kunci API', () => {
 
 describe('penjaga sumber Batch B', () => {
   it('P-06: warna rasio Status Sehat mengikuti keadaan di ShowcasePreset.tsx', () => {
+    // Tahap 2 Pantau: Penyedia (Gateway) belum migrasi — strip masih
+    // di ShowcasePreset; semantik warna rasio sama.
     const src = baca('components/providers/ShowcasePreset.tsx');
     // Peralihan disengaja (PR #53 ronde 4, FE-14 arahan Neon): penyebut rasio kini
     // jumlah provider AKTIF (jumlahProviderAktif), bukan providers.length — provider
@@ -266,9 +268,15 @@ describe('penjaga sumber Batch B', () => {
     const obs = baca('pages/Observability.tsx');
     expect(obs).not.toContain('font-mono font-bold text-accent-text');
     expect(obs).not.toContain('font-mono text-accent-text');
-    expect(baca('components/observability/SystemHealthSection.tsx')).not.toContain(
-      'font-mono text-accent-text'
-    );
+    // Refaktor UI/UX Des 2026: isi SystemHealthSection pindah ke
+    // halaman Kesehatan Sistem (components/health) — penjaga ikut pindah.
+    for (const rel of [
+      'components/health/PanelPemeriksaan.tsx',
+      'components/health/PanelPekerjaLatar.tsx',
+      'components/health/PanelRuntime.tsx',
+    ]) {
+      expect(baca(rel), rel).not.toContain('font-mono text-accent-text');
+    }
     expect(baca('components/settings/CacheTab.tsx')).not.toContain(
       'font-mono text-accent-text'
     );
@@ -320,6 +328,8 @@ describe('penjaga sumber Batch B', () => {
   // individual disembunyikan. Penjaga tetap: dirender per chip,
   // bukan join(', ').
   it('P-18: events webhook dirender per chip', () => {
+    // Tahap 2 Pantau: Webhook (Sistem) belum migrasi — asersi perilaku saat ini;
+    // bentuk final refaktor menyusul pada tahapnya.
     const wh = baca('pages/Webhooks.tsx');
     expect(wh).toContain("(wh.events.includes('*') ? ['*'] : wh.events).map(");
     expect(wh).not.toContain("wh.events.join(', ')");

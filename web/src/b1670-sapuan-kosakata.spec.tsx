@@ -138,7 +138,12 @@ describe('B-1670: sapuan kosakata — string baru tampil, string lama hilang', (
       expect(src).toContain('Pemutus Sirkuit');
       expect(src).not.toContain('Circuit Breaker');
     }
-    const aturan = baca('pages/RoutingRules.tsx');
+    // Refaktor UI/UX Des 2026: dialog reset pemutus sirkuit kini juga
+    // di Kesehatan Sistem — kosakata dikunci di lokasi barunya.
+    // Tahap 2 Pantau: salinan di Perutean (Gateway, belum migrasi)
+    // masih ada; penghapusannya menyusul tahap Gateway.
+    expect(baca('pages/RoutingRules.tsx')).toContain('perutean.setelUlangSirkuitJudul');
+    const aturan = baca('pages/SystemHealth.tsx');
     expect(aturan).toContain('perutean.setelUlangSirkuitJudul'); expect(kamusId['perutean.setelUlangSirkuitJudul']).toContain('Setel Ulang Pemutus Sirkuit');
     expect(aturan).not.toContain('Setel Ulang Circuit Breaker');
     // Ronde 1 PR #40: isi dialog + toast diselaraskan ke keluarga
@@ -242,10 +247,14 @@ describe('B-1670: sapuan kosakata — string baru tampil, string lama hilang', (
 
 describe('B-1842/B-1845/B-1854: sapuan backlog 9 Des 2026 — label baru tampil, label lama hilang', () => {
   it('SystemTelemetrySection: Waktu Aktif & Komputasi, RSS Proses, Sejak mulai', () => {
-    const src = baca('components/dashboard/SystemTelemetrySection.tsx');
-    expect(src).toContain("t('dasbor.waktuAktifKomputasi')");
+    // Refaktor UI/UX Des 2026: SystemTelemetrySection dilebur ke panel
+    // Runtime Kesehatan Sistem — butir "Waktu Aktif" + "RSS Proses"
+    // dipertahankan; blok "Sejak mulai" kini nilai total jaringan
+    // berlabel "Total Trafik Jaringan".
+    const src = baca('components/health/PanelRuntime.tsx');
+    expect(src).toContain("t('kesehatan.waktuAktif')");
     expect(src).toContain("t('dasbor.rssProses')");
-    expect(src).toContain("t('dasbor.sejakMulai')");
+    expect(src).toContain("t('dasbor.totalTrafikJaringan')");
     expect(src).not.toContain('Uptime &amp; Komputasi');
     expect(src).not.toContain('RSS Process');
     expect(src).not.toContain('Sejak boot');

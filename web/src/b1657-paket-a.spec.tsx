@@ -105,11 +105,16 @@ describe('B-1661 — satu tombol Pindai Ulang', () => {
 });
 
 describe('B-1662 — Kesehatan Sistem bersih dari teks Inggris/sejarah internal', () => {
-  const sumber = () => baca('components/observability/SystemHealthSection.tsx');
+  // Refaktor UI/UX Des 2026: SystemHealthSection dipecah ke halaman
+  // Kesehatan Sistem — penjaga membaca halaman + panel-panelnya.
+  const sumber = () =>
+    baca('pages/SystemHealth.tsx') +
+    baca('components/health/PanelPemeriksaan.tsx') +
+    baca('components/health/PanelPekerjaLatar.tsx');
 
   it('judul supervisor berbahasa Indonesia penuh', () => {
     expect(sumber()).not.toContain('Background Workers');
-    expect(sumber()).toContain("t('observabilitas.supervisorJudul')");
+    expect(sumber()).toContain("t('kesehatan.pekerjaJudul')");
   });
 
   it('subjudul tanpa sejarah internal halaman lama', () => {
@@ -119,12 +124,13 @@ describe('B-1662 — Kesehatan Sistem bersih dari teks Inggris/sejarah internal'
     // di komentar kode internal bukan teks antarmuka.
     expect(sumber()).not.toContain('Checklist uji langsung');
     expect(sumber()).not.toContain('Checklist di bawah');
-    expect(sumber()).toContain("t('observabilitas.kesehatanDeskripsi')");
+    expect(sumber()).toContain("t('kesehatan.pemeriksaanDeskripsi')");
   });
 
   it('tombol uji latensi halaman Observabilitas bukan primary', () => {
-    const obs = baca('pages/Observability.tsx');
-    const idx = obs.indexOf('handleTestLive()');
+    // Refaktor UI/UX Des 2026: tombol pindah ke kepala Kesehatan Sistem.
+    const obs = baca('pages/SystemHealth.tsx');
+    const idx = obs.indexOf('handleUjiLatensi()');
     if (idx < 0) throw new Error('tombol uji latensi tidak ditemukan');
     const konteks = obs.slice(Math.max(0, idx - 400), idx);
     expect(konteks).toContain('variant="secondary"');
@@ -134,15 +140,20 @@ describe('B-1662 — Kesehatan Sistem bersih dari teks Inggris/sejarah internal'
 
 describe('B-1650 + B-1663 — permukaan samar & label 11px', () => {
   it('toolbar Kunci API memakai panel samar', () => {
+    // Tahap 2 Pantau: Kunci API (Akses) belum migrasi — asersi perilaku saat ini;
+    // bentuk final refaktor menyusul pada tahapnya.
     expect(baca('components/client/DaftarKunciKlien.tsx')).toContain(
       'bg-bg-surface-1/40 p-3 sm:p-5 rounded-card border border-border/60',
     );
   });
 
   it('chip kategori checklist 11px', () => {
-    expect(baca('components/observability/SystemHealthSection.tsx')).not.toContain(
-      'text-[10px] px-1.5 py-0.5 rounded bg-bg-surface-2',
-    );
+    // Refaktor UI/UX Des 2026: kategori kini teks senyap 11px
+    // (text-label) tanpa chip berbingkai, di panel Pemeriksaan.
+    const s = baca('components/health/PanelPemeriksaan.tsx');
+    expect(s).not.toContain('text-[10px] px-1.5 py-0.5 rounded bg-bg-surface-2');
+    // Kategori disembunyikan di ponsel (nama pemeriksaan butuh lebar).
+    expect(s).toContain('<span className="hidden sm:inline text-label text-text-muted truncate">{t(check.categoryKunci)}</span>');
   });
 
   it('lencana domain 11px juga di ponsel', () => {

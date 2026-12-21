@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, within } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { Observability } from './Observability';
 import { ToastProvider } from '../context/ToastContext';
 
@@ -82,32 +82,18 @@ function renderPage() {
   );
 }
 
-function seksiPool() {
-  return screen.getByLabelText('Server Aktif & Pool Koneksi');
-}
-
 describe('Observability — gerbang db_pool / rasio cache / nol-trafik (B-615, B-616, B-617)', () => {
-  it('B-615: diagnostics tanpa db_pool → kartu pool "—" + "tidak tersedia", BUKAN "0 / 0"', async () => {
-    diagMock.mockResolvedValue({ version: 'v-test', num_goroutine: 42 });
+  // Refaktor UI/UX Des 2026: kartu pool pindah ke panel Runtime
+  // Kesehatan Sistem — asersi B-615 ("—"/"tidak tersedia", bukan
+  // "0 / 0") kini di components/health/PanelRuntime.spec. Di sini
+  // dikunci bahwa Analitik tidak lagi memuat kartu maupun sumbernya.
+  it('B-615 (pindah): Analitik tidak lagi merender kartu pool maupun memanggil diagnostik', async () => {
     renderPage();
 
-    const pool = seksiPool();
-    expect(await within(pool).findByText('—')).toBeInTheDocument();
-    expect(await screen.findByText('Blok db_pool tidak tersedia dari endpoint diagnostik')).toBeInTheDocument();
+    expect(await screen.findByText('75,0%')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Server Aktif & Pool Koneksi')).toBeNull();
     expect(screen.queryByText('0 / 0')).not.toBeInTheDocument();
-    expect(screen.queryByText('Nganggur: 0')).not.toBeInTheDocument();
-    expect(screen.queryByText('Terpakai: 0')).not.toBeInTheDocument();
-  });
-
-  it('B-615 kontrol: db_pool ada → "0 / 10" tampil, tanpa pesan tidak-tersedia', async () => {
-    renderPage();
-
-    expect(await within(seksiPool()).findByText('0 / 10')).toBeInTheDocument();
-    expect(screen.queryByText('Blok db_pool tidak tersedia dari endpoint diagnostik')).not.toBeInTheDocument();
-    // Kontrol positif label pool (susulan review otomatis PR #14):
-    // label Indonesia benar-benar ter-render saat db_pool tersedia.
-    expect(await within(seksiPool()).findByText('Nganggur: 0')).toBeInTheDocument();
-    expect(await within(seksiPool()).findByText('Terpakai: 2')).toBeInTheDocument();
+    expect(diagMock).not.toHaveBeenCalled();
   });
 
   it('B-616: cache hits 0 + misses 0 → rasio "—", BUKAN "0.0%" (hitungan "0 kena" tetap tampil)', async () => {

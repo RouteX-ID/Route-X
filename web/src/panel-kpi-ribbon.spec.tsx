@@ -3,12 +3,13 @@ import { render, screen } from '@testing-library/react';
 import { PerformanceMetricsRibbon } from './components/dashboard/PerformanceMetricsRibbon';
 import type { ObservabilitySummary } from './types';
 
-// Spec pengunci panel KPI Dasbor (instruksi Arpay 22 Nov 2026):
-// keempat sel ribbon KPI dibungkus panel samar yang sama dengan
-// panel grafik TrafficChart — pasangan kelas `bg-bg-surface-1/40`
-// + `border-border/60` (perlakuan B-1614 yang disetujui Arpay),
-// radius + padding mengikuti panel grafik. Isi/angka/subteks dan
-// tata letak strip (2x2 ponsel, 4 sejajar desktop) tidak berubah.
+// Spec pengunci panel KPI Dasbor. Riwayat: instruksi Arpay 22 Nov 2026
+// membungkus TIAP sel ribbon dengan panel samar sendiri. Audit UI/UX
+// Des 2026 (standar Calm Console "strip KPI tanpa kartu bertumpuk; satu
+// panel samar per seksi") menggantinya: SATU panel samar
+// (`bg-bg-surface-1/40` + `border-border/60` + `rounded-xl`) membungkus
+// keempat sel, sel berpemisah garis rambut tanpa panel sendiri. Isi/
+// angka/subteks dan tata letak (2x2 ponsel, 4 sejajar desktop) tetap.
 
 const RINGKASAN_ADA: ObservabilitySummary = {
   window: '24h',
@@ -29,18 +30,28 @@ const RINGKASAN_ADA: ObservabilitySummary = {
 const LABEL_KPI = ['Total Permintaan', 'Total Token', 'Estimasi Biaya', 'Latensi'] as const;
 
 function expectPanelSamar() {
-  for (const label of LABEL_KPI) {
+  const sel = LABEL_KPI.map((label) => {
     const span = screen.getByText(label, { selector: 'span' });
-    const sel = span.parentElement;
-    if (!sel) throw new Error(`sel KPI ${label} tidak ditemukan`);
-    expect(sel.classList.contains('bg-bg-surface-1/40')).toBe(true);
-    expect(sel.classList.contains('border-border/60')).toBe(true);
-    expect(sel.classList.contains('rounded-xl')).toBe(true);
+    const el = span.parentElement;
+    if (!el) throw new Error(`sel KPI ${label} tidak ditemukan`);
+    return el;
+  });
+  const strip = sel[0].parentElement;
+  if (!strip) throw new Error('strip KPI tidak ditemukan');
+  // Satu panel per seksi: keempat sel bersaudara di bawah strip yang sama.
+  for (const el of sel) expect(el.parentElement).toBe(strip);
+  expect(strip.classList.contains('bg-bg-surface-1/40')).toBe(true);
+  expect(strip.classList.contains('border-border/60')).toBe(true);
+  expect(strip.classList.contains('rounded-xl')).toBe(true);
+  // Tanpa kartu bertumpuk: sel tidak membawa panel/radius sendiri.
+  for (const el of sel) {
+    expect(el.classList.contains('bg-bg-surface-1/40')).toBe(false);
+    expect(el.classList.contains('rounded-xl')).toBe(false);
   }
 }
 
-describe('ribbon KPI Dasbor: keempat sel berpanel samar seperti panel grafik', () => {
-  it('keadaan ada data: 4 sel memakai bg-bg-surface-1/40 + border-border/60', () => {
+describe('ribbon KPI Dasbor: satu panel samar membungkus keempat sel (strip, bukan kartu bertumpuk)', () => {
+  it('keadaan ada data: strip memakai bg-bg-surface-1/40 + border-border/60, sel tanpa panel', () => {
     render(<PerformanceMetricsRibbon summary={RINGKASAN_ADA} />);
     expectPanelSamar();
     // Isi tidak berubah: nilai + subteks tetap terbaca.
@@ -48,7 +59,7 @@ describe('ribbon KPI Dasbor: keempat sel berpanel samar seperti panel grafik', (
     expect(screen.getByText(/Rata-rata: 180 ms/)).toBeInTheDocument();
   });
 
-  it('keadaan kosong (summary null): 4 sel tetap berpanel yang sama', () => {
+  it('keadaan kosong (summary null): strip panel yang sama', () => {
     render(<PerformanceMetricsRibbon summary={null} />);
     expectPanelSamar();
   });

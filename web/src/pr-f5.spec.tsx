@@ -1,12 +1,15 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { SystemTelemetrySection } from './components/dashboard/SystemTelemetrySection';
+// Refaktor UI/UX Des 2026: SystemTelemetrySection dilebur ke panel
+// Runtime Kesehatan Sistem (diag null = hanya sumber overview).
+import { PanelRuntime } from './components/health/PanelRuntime';
 import { PerformanceMetricsRibbon } from './components/dashboard/PerformanceMetricsRibbon';
 import { ProviderHealthMatrix } from './components/dashboard/ProviderHealthMatrix';
 import { TrafficChart } from './components/dashboard/TrafficChart';
 import { RequestTableRow } from './components/requests/RequestTableRow';
 import { RequestCardMobile } from './components/requests/RequestCardMobile';
+import { RequestInspectorModal } from './components/requests/RequestInspectorModal';
 import { Observability } from './pages/Observability';
 import { ToastProvider } from './context/ToastContext';
 import type { ObservabilitySummary, Provider, RequestLog, SystemOverview, TimeSeriesPoint } from './types';
@@ -47,14 +50,14 @@ const OVERVIEW_DASAR: SystemOverview = {
 
 describe('PR-F5 FE-29 — Status Tunnel mengikuti mode aktif, bukan hitungan rute', () => {
   it('mode DIRECT walau 3 rute terdaftar → "Perutean Langsung", BUKAN "Beroperasi"', () => {
-    render(<SystemTelemetrySection overview={OVERVIEW_DASAR} />);
+    render(<PanelRuntime diag={null} overview={OVERVIEW_DASAR} />);
     expect(screen.getByText('Perutean Langsung')).toBeInTheDocument();
     expect(screen.queryByText('Beroperasi')).not.toBeInTheDocument();
   });
 
   it('mode PROXIES on walau 0 rute terdaftar → "Beroperasi"', () => {
     render(
-      <SystemTelemetrySection
+      <PanelRuntime diag={null}
         overview={{ ...OVERVIEW_DASAR, egress_total_routes: 0, egress_http_count: 0, egress_active_mode: 'PROXIES on' }}
       />,
     );
@@ -64,13 +67,13 @@ describe('PR-F5 FE-29 — Status Tunnel mengikuti mode aktif, bukan hitungan rut
 
   it('mode kosong/tak dikenal (ronde 1 Neon PR #72, temuan 4) → "—", BUKAN "Beroperasi"', () => {
     const { rerender } = render(
-      <SystemTelemetrySection overview={{ ...OVERVIEW_DASAR, egress_active_mode: '' }} />,
+      <PanelRuntime diag={null} overview={{ ...OVERVIEW_DASAR, egress_active_mode: '' }} />,
     );
     expect(screen.queryByText('Beroperasi')).not.toBeInTheDocument();
     expect(screen.queryByText('Perutean Langsung')).not.toBeInTheDocument();
 
     rerender(
-      <SystemTelemetrySection overview={{ ...OVERVIEW_DASAR, egress_active_mode: 'langsung' }} />,
+      <PanelRuntime diag={null} overview={{ ...OVERVIEW_DASAR, egress_active_mode: 'langsung' }} />,
     );
     expect(screen.queryByText('Beroperasi')).not.toBeInTheDocument();
     expect(screen.queryByText('Perutean Langsung')).not.toBeInTheDocument();
@@ -137,7 +140,11 @@ const PERMINTAAN_DASAR: RequestLog = {
 };
 
 describe('PR-F5 FE-39 — TTFT 0 ms sah tampil, TTFT tak tercatat tampil penanda kosong', () => {
-  it('RequestTableRow: ttft_ms 0 → "TTFT: 0 ms"; tanpa ttft_ms → "-"', () => {
+  // Refaktor UI/UX Des 2026: TTFT di tabel padat punya KOLOM sendiri
+  // (kepala "TTFT", sel tanpa awalan); kartu ponsel tenang tidak lagi
+  // memuatnya — permukaan TTFT ponsel kini drawer detail. Maksud FE-39
+  // tetap: 0 ms sah tampil, tak tercatat tampil penanda kosong.
+  it('RequestTableRow: ttft_ms 0 → sel TTFT "0 ms"; tanpa ttft_ms → "—"', () => {
     const { rerender } = render(
       <table>
         <tbody>
@@ -145,7 +152,7 @@ describe('PR-F5 FE-39 — TTFT 0 ms sah tampil, TTFT tak tercatat tampil penanda
         </tbody>
       </table>,
     );
-    expect(screen.getByText('TTFT: 0 ms')).toBeInTheDocument();
+    expect(screen.getByText('0 ms')).toBeInTheDocument();
 
     rerender(
       <table>
@@ -154,17 +161,27 @@ describe('PR-F5 FE-39 — TTFT 0 ms sah tampil, TTFT tak tercatat tampil penanda
         </tbody>
       </table>,
     );
-    expect(screen.queryByText(/TTFT:/)).not.toBeInTheDocument();
+    expect(screen.queryByText('0 ms')).not.toBeInTheDocument();
+    expect(screen.getByText('—')).toBeInTheDocument();
   });
 
-  it('RequestCardMobile: ttft_ms 0 → "TTFT 0 ms"; tanpa ttft_ms → "TTFT -"', () => {
+  it('drawer detail: ttft_ms 0 → "0 ms"; tanpa ttft_ms → "—" (kartu ponsel tanpa TTFT)', () => {
     const { rerender } = render(
-      <RequestCardMobile request={{ ...PERMINTAAN_DASAR, ttft_ms: 0 }} onInspect={vi.fn()} />,
+      <ToastProvider>
+        <RequestInspectorModal isOpen onClose={vi.fn()} request={{ ...PERMINTAAN_DASAR, ttft_ms: 0 }} events={[]} payload={null} />
+      </ToastProvider>,
     );
-    expect(screen.getByText('TTFT 0 ms')).toBeInTheDocument();
+    const dtTtft = screen.getByText('TTFT', { selector: 'dt' });
+    expect(dtTtft.nextElementSibling?.textContent).toBe('0 ms');
 
-    rerender(<RequestCardMobile request={PERMINTAAN_DASAR} onInspect={vi.fn()} />);
-    expect(screen.getByText('TTFT -')).toBeInTheDocument();
+    rerender(
+      <ToastProvider>
+        <RequestInspectorModal isOpen onClose={vi.fn()} request={PERMINTAAN_DASAR} events={[]} payload={null} />
+      </ToastProvider>,
+    );
+    expect(screen.getByText('TTFT', { selector: 'dt' }).nextElementSibling?.textContent).toBe('—');
+    render(<RequestCardMobile request={{ ...PERMINTAAN_DASAR, ttft_ms: 0 }} onInspect={vi.fn()} />);
+    expect(screen.queryByText(/TTFT/, { selector: '[data-testid^="request-card-mobile"] *' })).toBeNull();
   });
 
   it('ProviderHealthMatrix: last_latency_ms 0 terukur → "· 0 ms"; null → tanpa akhiran (B-1841)', () => {

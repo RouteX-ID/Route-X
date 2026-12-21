@@ -143,7 +143,15 @@ describe('B-1639: perilaku LAMA hilang dari Integrasi CLI', () => {
 });
 
 describe('B-1639: perilaku BARU — menu, rute, halaman Client', () => {
-  it('Sidebar: Kunci API di grup Akses urutan pertama (Refaktor UI/UX Des 2026)', () => {
+  it('Sidebar: Client (kini "Kunci API") di grup Akses urutan pertama (Konsolidasi Client)', () => {
+    // Konsolidasi Client (6 Des 2026, keputusan Opsi A): Client
+    // pindah dari grup Penyedia AI & Perutean ke Akses & Anggaran
+    // sebagai entri pertama; menu Kunci API dilebur (tidak ada
+    // lagi entri rute api-keys di bilah sisi).
+    // Refaktor UI/UX Des 2026: grup & item kini diturunkan dari peta
+    // navigasi tunggal lib/navigasi.ts; halaman Client bernama
+    // "Kunci API" (label navigasi.kunciApi) di rute /access/keys dan
+    // tetap entri pertama grup Akses; Pengguna pindah ke grup Sistem.
     const src = baca('lib/navigasi.ts');
     const grup = src.indexOf("label: 'navigasi.grupAkses'");
     const klien = src.indexOf("id: 'kunciApi', path: RUTE.kunciApi", grup);
@@ -154,9 +162,11 @@ describe('B-1639: perilaku BARU — menu, rute, halaman Client', () => {
     expect(cli).toBeGreaterThan(klien);
     expect(src.indexOf("id: 'pengguna'")).toBeGreaterThan(grupSistem);
     expect(src).toContain("kunciApi: '/access/keys'");
+    expect(src).not.toContain("'/access/api-keys': '");
+    expect(baca('components/layout/Sidebar.tsx')).toContain('GRUP_NAVIGASI.map((group) => (');
   });
 
-  it('App: rute /access/keys merender Client; /client lama dialihkan', () => {
+  it('App: rute /access/keys merender Client; /client lama dialihkan ke sana', () => {
     const src = baca('App.tsx');
     expect(src).toContain('case RUTE.kunciApi:');
     expect(src).toContain('<Client />');
@@ -183,6 +193,8 @@ describe('B-1639: perilaku BARU — menu, rute, halaman Client', () => {
     expect(anak).toContain("t('client.eksporCepatTerminalLaptop')"); expect(kamusId['client.eksporCepatTerminalLaptop']).toBe('Ekspor Cepat Terminal Laptop');
     expect(anak).toContain("'laptop-snippet'");
     expect(src).toContain('konteks="klien"');
+    // Tahap 2 Pantau: Kunci API (Akses) belum migrasi — asersi perilaku saat ini;
+    // bentuk final refaktor menyusul pada tahapnya.
     expect(anak).toContain("t('client.salinCuplikan')"); expect(kamusId['client.salinCuplikan']).toBe('Salin Cuplikan');
     expect(anak).toContain('getToolCompleteSnippet');
     // Pagar keamanan & kejujuran.

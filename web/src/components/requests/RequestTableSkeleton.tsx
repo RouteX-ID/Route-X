@@ -1,31 +1,34 @@
 import React from 'react';
-import { useBahasa } from '../../lib/bahasa/BahasaProvider';
+import { KepalaTabelPermintaan } from './KepalaTabelPermintaan';
+import { kelasSelIsiPadat } from '../common/DataTableShell';
 
 export interface RequestTableSkeletonProps {
   mobileCount?: number;
   desktopCount?: number;
 }
 
+// Refaktor UI/UX Des 2026: kerangka memakai kepala tabel yang SAMA
+// dengan tabel asli (KepalaTabelPermintaan) dan tinggi baris padat,
+// sehingga tata letak tidak melompat saat data tiba. Kerangka ponsel
+// berupa baris berpemisah di dalam panel hasil — tidak lagi kotak
+// berbingkai per kartu (panel di dalam panel).
 export const RequestTableSkeleton: React.FC<RequestTableSkeletonProps> = ({
   mobileCount = 5,
-  desktopCount = 6,
+  desktopCount = 8,
 }) => {
-  const { t } = useBahasa();
+  // Pengumuman "memuat" dimiliki live region halaman (B-970); kerangka
+  // sendiri hanya visual.
   return (
-    <div className="p-4 sm:p-0">
+    <div aria-hidden="true">
       {/* Mobile skeleton */}
-      <div className="sm:hidden space-y-3">
+      <div className="sm:hidden divide-y divide-border/60">
         {Array.from({ length: mobileCount }).map((_, i) => (
-          <div
-            key={i}
-            className="p-3 bg-bg-surface-2/40 border border-border/40 rounded-lg animate-pulse space-y-2"
-          >
+          <div key={i} className="p-3 animate-pulse space-y-2">
             <div className="flex justify-between items-center">
-              <div className="h-5 bg-bg-surface-2 rounded w-28" />
-              <div className="h-4 bg-bg-surface-2 rounded w-16" />
+              <div className="h-4 bg-bg-surface-2 rounded w-28" />
+              <div className="h-3 bg-bg-surface-2 rounded w-16" />
             </div>
-            <div className="h-4 bg-bg-surface-2 rounded w-40" />
-            <div className="h-3 bg-bg-surface-2 rounded w-24" />
+            <div className="h-3 bg-bg-surface-2 rounded w-40" />
           </div>
         ))}
       </div>
@@ -33,37 +36,21 @@ export const RequestTableSkeleton: React.FC<RequestTableSkeletonProps> = ({
       {/* Desktop table skeleton */}
       <div className="hidden sm:block overflow-x-auto">
         <table className="w-full text-left text-xs">
-          <thead>
-            <tr className="border-b border-border text-text-muted font-medium text-xs bg-bg-surface-2/40">
-              <th className="py-3 px-4 font-semibold">{t('permintaan.kolomStatusId')}</th>
-              <th className="py-3 px-4 font-semibold">{t('permintaan.kolomModelPenyedia')}</th>
-              <th className="py-3 px-4 font-semibold">{t('permintaan.kolomTokenBiaya')}</th>
-              <th className="py-3 px-4 font-semibold">{t('permintaan.kolomDurasiTtft')}</th>
-              <th className="py-3 px-4 font-semibold">{t('permintaan.kolomWaktuKlien')}</th>
-              <th className="py-3 px-4 text-right">{t('permintaan.kolomAksi')}</th>
-            </tr>
-          </thead>
+          <KepalaTabelPermintaan />
           <tbody className="divide-y divide-border/60">
             {Array.from({ length: desktopCount }).map((_, i) => (
               <tr key={i} className="animate-pulse">
-                <td className="py-3 px-4">
-                  <div className="h-4 bg-bg-surface-2 rounded w-28" />
-                </td>
-                <td className="py-3 px-4">
-                  <div className="h-4 bg-bg-surface-2 rounded w-36" />
-                </td>
-                <td className="py-3 px-4">
-                  <div className="h-4 bg-bg-surface-2 rounded w-20" />
-                </td>
-                <td className="py-3 px-4">
-                  <div className="h-4 bg-bg-surface-2 rounded w-16" />
-                </td>
-                <td className="py-3 px-4">
-                  <div className="h-4 bg-bg-surface-2 rounded w-24" />
-                </td>
-                <td className="py-3 px-4 text-right">
-                  <div className="h-4 bg-bg-surface-2 rounded w-12 ml-auto" />
-                </td>
+                <td className={kelasSelIsiPadat}><div className="h-3.5 bg-bg-surface-2 rounded w-10" /></td>
+                <td className={kelasSelIsiPadat}><div className="h-3.5 bg-bg-surface-2 rounded w-14" /></td>
+                <td className={kelasSelIsiPadat}><div className="h-3.5 bg-bg-surface-2 rounded w-28" /></td>
+                <td className={kelasSelIsiPadat}><div className="h-3.5 bg-bg-surface-2 rounded w-24" /></td>
+                <td className={kelasSelIsiPadat}><div className="h-3.5 bg-bg-surface-2 rounded w-10 ml-auto" /></td>
+                <td className={kelasSelIsiPadat}><div className="h-3.5 bg-bg-surface-2 rounded w-16 ml-auto" /></td>
+                <td className={kelasSelIsiPadat}><div className="h-3.5 bg-bg-surface-2 rounded w-12 ml-auto" /></td>
+                <td className={`${kelasSelIsiPadat} hidden lg:table-cell`}><div className="h-3.5 bg-bg-surface-2 rounded w-12 ml-auto" /></td>
+                <td className={`${kelasSelIsiPadat} hidden xl:table-cell`}><div className="h-3.5 bg-bg-surface-2 rounded w-16" /></td>
+                <td className={`${kelasSelIsiPadat} hidden lg:table-cell`}><div className="h-3.5 bg-bg-surface-2 rounded w-20" /></td>
+                <td className={kelasSelIsiPadat}><div className="h-3.5 bg-bg-surface-2 rounded w-10 ml-auto" /></td>
               </tr>
             ))}
           </tbody>

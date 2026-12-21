@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
-import { SystemHealthSection } from './SystemHealthSection';
-import { ToastProvider } from '../../context/ToastContext';
+import { SystemHealth } from './SystemHealth';
+import { ToastProvider } from '../context/ToastContext';
 
 // FASE 31 — B-668 (permukaan grid jobs SystemHealthSection):
 // probe W5 Putaran #18 — muat ulang jobs gagal sesudah sukses
@@ -9,14 +9,18 @@ import { ToastProvider } from '../../context/ToastContext';
 // job lama tetap definitif (badge OK, "4321 ms"), tetapi kalimat
 // "data terakhir" ABSEN. Spec ini mengunci penanda standar B-650
 // kini mengaitkan grid itu.
+// Refaktor UI/UX Des 2026: SystemHealthSection dipecah ke halaman
+// Kesehatan Sistem — spec ini kini merender pages/SystemHealth dengan
+// stub API lengkap halaman itu (overview, pemutus, penyedia, aturan,
+// model); asersi perilakunya tidak berubah.
 
 const diagMock = vi.fn();
 const jobsMock = vi.fn();
 const cacheMock = vi.fn();
 const healthMock = vi.fn();
 
-vi.mock('../../api/client', async () => {
-  const { ApiErrorMock } = await import('../../test/mock-bersama');
+vi.mock('../api/client', async () => {
+  const { ApiErrorMock } = await import('../test/mock-bersama');
   return {
     // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
     // binding yang hilang di factory mock melempar saat diakses kode bersama.
@@ -28,11 +32,19 @@ vi.mock('../../api/client', async () => {
         diagnostics: () => diagMock(),
         jobs: () => jobsMock(),
         cacheStats: () => cacheMock(),
+        overview: () => Promise.resolve(null),
         triggerJob: vi.fn(),
       },
       observability: {
         health: () => healthMock(),
       },
+      breakers: {
+        list: () => Promise.resolve({ items: [] }),
+        reset: vi.fn(),
+      },
+      providers: { listAll: () => Promise.resolve({ items: [] }) },
+      routing: { listAll: () => Promise.resolve({ items: [] }) },
+      models: { listAll: () => Promise.resolve({ items: [] }) },
     },
   };
 });
@@ -63,7 +75,7 @@ beforeEach(() => {
 function renderSection() {
   return render(
     <ToastProvider>
-      <SystemHealthSection />
+      <SystemHealth onNavigate={vi.fn()} />
     </ToastProvider>,
   );
 }

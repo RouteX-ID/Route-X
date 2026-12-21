@@ -178,7 +178,7 @@ describe('Q-03 — nilai non-interaktif tidak lagi berwarna aksen', () => {
     const kasus: Array<[string, string]> = [
       // "Bawaan Server" — nilai Ambang Isolasi (ikon sky-400 di berkas
       // yang sama adalah ikon sah dan TIDAK dijaga).
-      ['components/routing/CircuitBreakersPanel.tsx', 'text-xs font-bold font-mono text-sky-400'],
+      ['components/health/CircuitBreakersPanel.tsx', 'text-xs font-bold font-mono text-sky-400'],
       ['components/settings/DomainTab.tsx', 'font-mono text-accent-text font-semibold'],
       ['components/settings/BackupTab.tsx', 'text-[10px] text-accent-text font-mono'],
       ['components/requests/RequestInspectorModal.tsx', 'font-mono font-bold text-accent-text'],
@@ -234,7 +234,9 @@ describe('Q-04 — format en-US lolos → formatter terpusat', () => {
       ['components/requests/RequestTableRow.tsx', 'toLocaleString()'],
       ['pages/Observability.tsx', 'toLocaleString()'],
       ['pages/Observability.tsx', '(item.percentage ?? 0).toFixed(1)'],
-      ['components/dashboard/SystemTelemetrySection.tsx', 'toFixed(1)'],
+      // Refaktor UI/UX Des 2026: SystemTelemetrySection dilebur ke
+      // panel Runtime Kesehatan Sistem — penjaga ikut pindah.
+      ['components/health/PanelRuntime.tsx', 'toFixed(1)'],
       ['components/dashboard/utils.ts', '${m}m lalu'],
       ['components/dashboard/utils.ts', '${h}j lalu'],
       ['components/dashboard/utils.ts', '${m}m ${s}s'],

@@ -4,66 +4,50 @@ import { t } from '../../lib/bahasa/inti';
 
 export type RequestTabFilter = 'all' | 'success' | 'errors';
 
-export interface LatencyPillStyle {
-  bg: string;
-  text: string;
-  border: string;
-  dot: string;
-  label: string;
-}
-
-export const getHttpStatusDotVariant = (code: number): StatusDotVariant => {
+// Varian titik dari kode HTTP saja — dipakai getRequestDotVariant.
+const getHttpStatusDotVariant = (code: number): StatusDotVariant => {
   if (code >= 200 && code < 300) return 'healthy';
   if (code >= 400 && code < 500) return 'degraded';
   if (code >= 500) return 'unhealthy';
   return 'neutral';
 };
 
-/**
- * Mendapatkan styling latency pill (W2-16: hanya shade yang TERPETA
- * ke palet pastel Calm Console di tailwind.config — blue/yellow
- * bawaan Tailwind tidak dipetakan dan lebih jenuh dari token):
- * - <100ms: emerald terpeta (sehat)
- * - <300ms: sky terpeta (= teks aksen #5BACE6)
- * - <=500ms: amber terpeta (perhatian)
- * - >500ms: rose terpeta (masalah)
- */
-export const getLatencyPillStyle = (ms: number): LatencyPillStyle => {
-  if (ms < 100) {
-    return {
-      bg: 'bg-emerald-500/10',
-      text: 'text-emerald-400',
-      border: 'border-emerald-500/30',
-      dot: 'bg-emerald-400',
-      label: '<100ms',
-    };
-  }
-  if (ms < 300) {
-    return {
-      bg: 'bg-sky-500/10',
-      text: 'text-sky-400',
-      border: 'border-sky-500/30',
-      dot: 'bg-sky-400',
-      label: '<300ms',
-    };
-  }
-  if (ms <= 500) {
-    return {
-      bg: 'bg-amber-500/10',
-      text: 'text-amber-400',
-      border: 'border-amber-500/30',
-      dot: 'bg-amber-400',
-      label: '<500ms',
-    };
-  }
-  return {
-    bg: 'bg-rose-500/10',
-    text: 'text-rose-400',
-    border: 'border-rose-500/30',
-    dot: 'bg-rose-400',
-    label: '>500ms',
-  };
+// Refaktor UI/UX Des 2026: titik status BARIS permintaan. Kode HTTP
+// saja tidak jujur untuk stream yang terputus — backend menjawab 200
+// lalu mencatat error_type, dan tab Galat (status_class=error, BE-17)
+// memang menghitungnya sebagai galat. Dulu baris seperti itu tampil
+// hijau di daftar padahal muncul di tab Galat. Kini error_type di
+// bawah 400 memberi titik galat; kode 4xx/5xx tetap dari kodenya.
+export const getRequestDotVariant = (req: Pick<RequestLog, 'status_code' | 'error_type'>): StatusDotVariant => {
+  if (req.error_type && req.status_code < 400) return 'unhealthy';
+  return getHttpStatusDotVariant(req.status_code);
 };
+
+// Refaktor UI/UX Des 2026: pil latensi berwarna (getLatencyPillStyle:
+// <100ms hijau … >500ms merah) DIHAPUS. Ambang 500ms itu karangan —
+// hampir setiap inferensi LLM melewatinya, sehingga hampir setiap baris
+// membawa chip merah ">500ms" dan merah kehilangan maknanya sebagai
+// status. Latensi kini teks polos redup ("812 ms", formatDurasiMs);
+// warna hanya untuk status nyata (kode galat, error_type).
+//
+// Warna teks kode status di baris padat: 2xx/3xx netral (titik status
+// di sampingnya sudah membawa "sehat"), 4xx amber, 5xx rose — angka
+// berwarna hanya bila memang ada masalah yang perlu dilihat.
+export const getHttpStatusTextClass = (code: number): string => {
+  if (code >= 500) return 'text-rose-400';
+  if (code >= 400) return 'text-amber-400';
+  return 'text-text-secondary';
+};
+
+// Refaktor UI/UX Des 2026: ID permintaan di baris padat diringkas di
+// TENGAH (8 karakter awal … 4 akhir), bukan dipotong CSS di ujung.
+// ID bisa berasal dari klien (X-Request-Id, sampai 128 karakter) dan
+// ID klien sering berbagi awalan ("app-sesi-001", "app-sesi-002") —
+// potongan ujung menyembunyikan bagian pembedanya. Nilai PENUH tetap
+// di title, di aria-label baris, dan di drawer detail. ID pendek
+// (≤ 16 karakter) tampil utuh.
+export const ringkasIdPermintaan = (id: string): string =>
+  id.length <= 16 ? id : `${id.slice(0, 8)}…${id.slice(-4)}`;
 
 /**
  * Styling status HTTP berkode warna
@@ -122,11 +106,24 @@ const extractPromptText = (body: unknown): string => {
 // (Pengganti getStatusBadgeLabel lama yang memuat angka + kelas —
 // terhapus di batch ini karena pemakai tunggalnya beralih ke sini
 // dan gerbang deadcode CI menolak ekspor yatim.)
-export const getStatusClassLabel = (code: number): string => {
-  if (code >= 200 && code < 300) return 'OK';
-  if (code >= 400 && code < 500) return t('permintaan.kelasPeringatan');
-  if (code >= 500) return t('permintaan.kelasGalat');
-  return '';
+// Tinjauan CodeRabbit PR #281: kata kelas diturunkan dari varian titik
+// yang SAMA (getRequestDotVariant), bukan dari kode HTTP saja —
+// stream 200 ber-error_type bertitik unhealthy tetapi dulu berlabel
+// "OK" di samping badge 200. Badge angka tetap menampilkan kode HTTP
+// apa adanya; yang berubah hanya kata kelasnya (kini "GALAT").
+export const getRequestStatusLabel = (
+  req: Pick<RequestLog, 'status_code' | 'error_type'>,
+): string => {
+  switch (getRequestDotVariant(req)) {
+    case 'healthy':
+      return 'OK';
+    case 'degraded':
+      return t('permintaan.kelasPeringatan');
+    case 'unhealthy':
+      return t('permintaan.kelasGalat');
+    default:
+      return '';
+  }
 };
 
 export const generateCurlCommand = (
@@ -140,12 +137,14 @@ export const generateCurlCommand = (
       ? `${window.location.protocol}//${window.location.host}`
       : 'http://localhost:8080');
   const gwURL = `${host}/v1/chat/completions`;
-  const promptText = extractPromptText(payload?.request_body) || 'Hello Route-X';
+  // Butir 5: prompt yang tidak tercatat adalah placeholder
+  // eksplisit, bukan prompt karangan yang tampak nyata.
+  const promptText = extractPromptText(payload?.request_body) || t('permintaan.promptPlaceholder');
   // FE-09 (issue #49): model_id adalah UUID internal tabel models;
   // nama yang dikenali gateway adalah requested_model (dipakai semua
   // komponen Requests lain). Urutan lama membuat setiap cuplikan
   // cURL rusak (404 model_not_found).
-  const model = req.requested_model || req.model_id || 'gpt-4o';
+  const model = req.requested_model || req.model_id || t('permintaan.modelPlaceholder');
   // FE-09 (lanjutan): badan JSON dibungkus kutip tunggal shell —
   // kutip tunggal di dalam prompt wajib lolos sebagai '\'' supaya
   // perintahnya tetap sah saat ditempel ke terminal.

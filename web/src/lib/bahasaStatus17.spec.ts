@@ -127,7 +127,11 @@ describe('labelPeran (B-996: label peran + fallback kanonis)', () => {
 
 describe('sensus permukaan B-988..B-996', () => {
   it('B-988: SystemHealthSection memakai helper untuk kedua badge status', () => {
-    const src = bacaSrc('components/observability/SystemHealthSection.tsx');
+    // Refaktor UI/UX Des 2026: kedua badge kini di panel Pemeriksaan dan
+    // panel Pekerja Latar halaman Kesehatan Sistem.
+    const src =
+      bacaSrc('components/health/PanelPemeriksaan.tsx') +
+      bacaSrc('components/health/PanelPekerjaLatar.tsx');
     expect(src).toContain("from '../../lib/labelStatus'");
     expect(src).toContain('labelKesehatan(check.status)');
     expect(src).toContain('labelStatusPekerjaan(j.last_status)');
@@ -168,8 +172,10 @@ describe('sensus permukaan B-988..B-996', () => {
 
   it('B-992: sakelar Pemantauan Berkala memakai satu label kanonis Indonesia di kedua keadaan', () => {
     const src = bacaSrc('pages/Requests.tsx');
-    expect(src).toContain('permintaan.pemantauanAktif'); expect(kamusId['permintaan.pemantauanAktif']).toContain('Pemantauan Berkala Aktif');
-    expect(src).toContain('permintaan.pemantauanNonaktif'); expect(kamusId['permintaan.pemantauanNonaktif']).toContain('Pemantauan Berkala Nonaktif');
+    // Refaktor UI/UX Des 2026: satu label kanonis kini harfiah SATU —
+    // Toggle berlabel tetap; keadaan dibawa aria-checked, bukan teks.
+    expect(src).toContain("ariaLabel={t('permintaan.segarkanOtomatis')}"); expect(kamusId['permintaan.segarkanOtomatis']).toBe('Segarkan otomatis');
+    expect(src).toContain('checked={isLiveFeed}');
     expect(src).not.toContain('Live Stream');
   });
 
@@ -217,7 +223,9 @@ describe('sensus permukaan B-988..B-996', () => {
 
   it('B-996: Header & Sidebar memakai labelPeran dengan satu fallback kanonis', () => {
     const header = bacaSrc('components/layout/Header.tsx');
-    expect(header).not.toContain('labelPeran('); // Refaktor UI/UX Des 2026: pil peran dibuang dari Header, peran di Sidebar saja
+    // Refaktor UI/UX Des 2026: pil peran dibuang dari Header (duplikat
+    // baris akun bilah sisi) — Header tidak lagi merender peran sama sekali.
+    expect(header).not.toContain('labelPeran(');
     expect(header).not.toContain("|| 'Admin'");
     const sidebar = bacaSrc('components/layout/Sidebar.tsx');
     expect(sidebar.match(/labelPeran\(principal\?\.roles\[0\]\)/g)?.length).toBe(2);

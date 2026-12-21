@@ -122,6 +122,7 @@ vi.mock('../api/client', async () => {
       },
       providers: {
         list: (params?: Record<string, unknown>) => mockProvidersFn(params),
+        listAll: () => mockProvidersFn(),
       },
     },
   };
@@ -199,13 +200,19 @@ describe('Requests Page — Modular Architecture & Integration Spec', () => {
     );
   });
 
-  it('B-887: header kolom token berbunyi "Token & Biaya", bukan "Token & Cost"', async () => {
+  it('B-887: header kolom token & biaya berbahasa Indonesia, bukan "Cost"', async () => {
+    // Refaktor UI/UX Des 2026: kolom gabungan "Token & Biaya" dipecah
+    // menjadi kolom "Token" dan "Biaya" (satu nilai per kolom, rata
+    // kanan); kolom latensi berlabel persis "Latensi". Maksud B-887
+    // (tanpa "Cost" Inggris) tetap dikunci.
     render(<Requests />);
     await waitFor(() => {
       expect(screen.getAllByText('req-uuid-1').length).toBeGreaterThan(0);
     });
-    expect(screen.getByRole('columnheader', { name: 'Token & Biaya' })).toBeInTheDocument();
-    expect(screen.queryByRole('columnheader', { name: 'Token & Cost' })).not.toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Token' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Biaya' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Latensi' })).toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: /Cost/ })).not.toBeInTheDocument();
   });
 
   it('menampilkan empty state ketika daftar request kosong', async () => {
@@ -444,25 +451,27 @@ describe('Requests Page — Modular Architecture & Integration Spec', () => {
       expect(mockListFn).toHaveBeenCalled();
     });
 
-    const liveBtn = screen.getByRole('button', { name: /Pemantauan Berkala Nonaktif/i });
+    // Refaktor UI/UX Des 2026: sakelar kini Toggle sungguhan
+    // (role="switch") berlabel TETAP yang terlihat — bukan tombol pil
+    // yang labelnya berganti "Aktif"/"Nonaktif".
+    const liveBtn = screen.getByRole('switch', { name: 'Segarkan otomatis' });
     expect(liveBtn).toBeInTheDocument();
+    expect(screen.getByText('Segarkan otomatis')).toBeVisible();
 
-    // B-966: keadaan sakelar wajib terumumkan lewat aria-pressed.
-    expect(liveBtn).toHaveAttribute('aria-pressed', 'false');
+    // B-966: keadaan sakelar wajib terumumkan (kini aria-checked).
+    expect(liveBtn).toHaveAttribute('aria-checked', 'false');
 
     // Toggle On
     fireEvent.click(liveBtn);
-    expect(screen.getByText('Pemantauan Berkala Aktif')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Pemantauan Berkala Aktif/i })).toHaveAttribute(
-      'aria-pressed',
+    expect(screen.getByRole('switch', { name: 'Segarkan otomatis' })).toHaveAttribute(
+      'aria-checked',
       'true',
     );
 
-    // Toggle Off
-    fireEvent.click(screen.getByText('Pemantauan Berkala Aktif'));
-    expect(screen.getByText('Pemantauan Berkala Nonaktif')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Pemantauan Berkala Nonaktif/i })).toHaveAttribute(
-      'aria-pressed',
+    // Toggle Off — klik label teks terlihat juga menyalakan/mematikan.
+    fireEvent.click(screen.getByText('Segarkan otomatis'));
+    expect(screen.getByRole('switch', { name: 'Segarkan otomatis' })).toHaveAttribute(
+      'aria-checked',
       'false',
     );
   });
@@ -649,7 +658,7 @@ describe('Requests Page — Modular Architecture & Integration Spec', () => {
         items: [BARU, MOCK_REQUEST_SUCCESS],
         next_cursor: 'cursor-page-2',
       });
-      fireEvent.click(screen.getByRole('button', { name: /Pemantauan Berkala Nonaktif/i }));
+      fireEvent.click(screen.getByRole('switch', { name: 'Segarkan otomatis' }));
       // Interval polling Live menembak loadRequests asinkron: majukan
       // timer di dalam act(async) agar seluruh rantai (interval → fetch
       // tiruan → setRequests penggabungan + setLoadError) selesai di
@@ -667,6 +676,65 @@ describe('Requests Page — Modular Architecture & Integration Spec', () => {
     }
   });
 
+  it('refresh eksplisit gagal + adopsi kursor senyap: Muat Lebih Banyak tidak menduplikasi halaman kedua (tinjauan CodeRabbit PR #281)', async () => {
+    vi.useFakeTimers();
+    try {
+      // Dua halaman termuat: [req-1] lalu [req-2], kursor terdalam
+      // menunjuk halaman ketiga.
+      mockListFn.mockResolvedValueOnce({
+        items: [MOCK_REQUEST_SUCCESS],
+        next_cursor: 'cursor-page-2',
+      });
+      render(<Requests />);
+      await act(async () => {});
+      mockListFn.mockResolvedValueOnce({
+        items: [MOCK_REQUEST_ERROR],
+        next_cursor: 'cursor-page-3',
+      });
+      fireEvent.click(screen.getByText('Muat Lebih Banyak…'));
+      await act(async () => {});
+      expect(screen.getAllByTestId('request-row-req-uuid-2')).toHaveLength(1);
+
+      // Refresh eksplisit GAGAL: nextCursor terhapus tetapi daftar
+      // multi-halaman dipertahankan.
+      mockListFn.mockRejectedValueOnce(new Error('segarkan gagal 502'));
+      fireEvent.click(screen.getByRole('button', { name: 'Segarkan' }));
+      await act(async () => {});
+      expect(screen.queryByText('Muat Lebih Banyak…')).not.toBeInTheDocument();
+      expect(screen.getAllByTestId('request-row-req-uuid-2')).toHaveLength(1);
+
+      // Refresh senyap live mengadopsi kembali kursor halaman
+      // PERTAMA di atas daftar multi-halaman (butir 9).
+      mockListFn.mockResolvedValue({
+        items: [MOCK_REQUEST_SUCCESS],
+        next_cursor: 'cursor-page-2',
+      });
+      fireEvent.click(screen.getByRole('switch', { name: 'Segarkan otomatis' }));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(4000);
+      });
+      expect(screen.getByText('Muat Lebih Banyak…')).toBeInTheDocument();
+
+      // Muat Lebih Banyak mengambil halaman kedua yang SUDAH tampil
+      // — deduplikasi id||request_id membuat tiap permintaan tetap
+      // tampil sekali, dan kursor maju ke halaman ketiga.
+      mockListFn.mockResolvedValueOnce({
+        items: [MOCK_REQUEST_ERROR],
+        next_cursor: 'cursor-page-3',
+      });
+      fireEvent.click(screen.getByText('Muat Lebih Banyak…'));
+      await act(async () => {});
+      expect(mockListFn).toHaveBeenLastCalledWith(
+        expect.objectContaining({ cursor: 'cursor-page-2' }),
+      );
+      expect(screen.getAllByTestId('request-row-req-uuid-1')).toHaveLength(1);
+      expect(screen.getAllByTestId('request-row-req-uuid-2')).toHaveLength(1);
+      expect(screen.getByText('Muat Lebih Banyak…')).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('dapat membuka inspector modal melalui kartu mobile dan mendukung keyboard navigation', async () => {
     render(<Requests />);
 
@@ -675,7 +743,12 @@ describe('Requests Page — Modular Architecture & Integration Spec', () => {
     });
 
     const mobileCard = await screen.findByTestId('request-card-mobile-req-uuid-2');
-    fireEvent.keyDown(mobileCard, { key: 'Enter', code: 'Enter' });
+    // Audit tahap 2 butir 13: kartu adalah <button> asli — Enter/
+    // Space adalah aktivasi bawaan peramban (jsdom tidak
+    // mensintesis klik dari keyDown), jadi yang dikunci di sini
+    // elemen tombolnya + klik membuka inspector.
+    expect(mobileCard.tagName).toBe('BUTTON');
+    fireEvent.click(mobileCard);
 
     await waitFor(() => {
       expect(screen.getByText('Detail Permintaan & Linimasa Peristiwa')).toBeInTheDocument();

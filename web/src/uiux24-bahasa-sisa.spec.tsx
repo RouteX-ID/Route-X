@@ -90,10 +90,15 @@ describe('B-1201: lencana format "Plain"', () => {
 
 describe('B-1202: sub-label "Proxies"', () => {
   it('sub-label telemetri memakai loanword tunggal "Proxy" (bukan "Proksi")', () => {
-    const src = baca('components/dashboard/SystemTelemetrySection.tsx');
-    expect(src).not.toContain('>Proxies<');
-    expect(src).toContain(">{t('dasbor.proxy')}<");
-    expect(src).not.toContain('>Proksi<');
+    // Refaktor UI/UX Des 2026: SystemTelemetrySection dilebur ke panel
+    // Runtime Kesehatan Sistem; sub-label "Proxy" blok egress tidak
+    // dipakai lagi — loanword tunggal itu kini dikunci pada butir
+    // "Proxy CPU" yang tersisa.
+    const src = baca('components/health/PanelRuntime.tsx');
+    expect(src).not.toContain('Proxies');
+    expect(src).toContain("label: t('dasbor.proxyCpu')");
+    expect(kamusId['dasbor.proxyCpu']).toBe('Proxy CPU');
+    expect(src).not.toContain('Proksi');
   });
 });
 

@@ -64,9 +64,14 @@ describe('B-1667: label & permukaan', () => {
   });
 
   it('Dasbor: kepala panel Runtime Telemetri Gateway px-3 di ponsel', () => {
-    expect(baca('pages/Dashboard.tsx')).toContain(
+    // Refaktor UI/UX Des 2026: lipatan Runtime Telemetri dibuang dari
+    // Dasbor; runtime kini panel Kesehatan Sistem ber-padding baku
+    // 12px ponsel / 20px desktop (sejajar px-3 sm:px-5 kepala lama).
+    expect(baca('pages/Dashboard.tsx')).not.toContain(
       'justify-between px-3 sm:px-5 py-3 hover:bg-bg-surface-2/40',
     );
+    expect(baca('components/health/PanelRuntime.tsx')).toContain('className={kelasPanelKesehatan}');
+    expect(baca('components/health/kelas.ts')).toContain('p-3 sm:p-5');
   });
 });
 
@@ -98,6 +103,8 @@ describe('B-1667: elipsis Log Audit + tab Pengaturan + Anggaran', () => {
   });
 
   it('tab Anggaran gap-2 semua lebar (B-1901 jarak antar-target 8px)', () => {
+    // Tahap 2 Pantau: Anggaran (Akses) belum migrasi — asersi perilaku saat ini;
+    // bentuk final refaktor menyusul pada tahapnya.
     expect(baca('pages/Budgets.tsx')).toContain(
       'border-b border-border/80 gap-2" role="tablist"',
     );

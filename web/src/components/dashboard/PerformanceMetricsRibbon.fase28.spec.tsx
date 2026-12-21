@@ -84,7 +84,7 @@ describe('PerformanceMetricsRibbon — tautan daftar galat (D04)', () => {
       name: 'Lihat daftar permintaan galat (1,6% galat)',
     });
     expect(tombol.className).toContain('min-h-[44px]');
-    expect(tombol.className).toContain('sm:min-h-[28px]');
+    expect(tombol.className).toContain('sm:pointer-fine:min-h-[28px]');
     fireEvent.click(tombol);
     expect(onNavigate).toHaveBeenCalledTimes(1);
     expect(onNavigate).toHaveBeenCalledWith('/requests?tab=errors');

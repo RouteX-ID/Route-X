@@ -4,11 +4,17 @@ import { formatUSD } from '../../utils/money';
 import { formatToken, formatAngka, formatPersen } from '../../lib/formatToken';
 import { formatDurasiMs } from '../../lib/formatWaktu';
 import { Skeleton } from '../common/Skeleton';
+import { KpiStrip, KpiCell } from '../common/KpiStrip';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 
 export interface PerformanceMetricsRibbonProps {
   summary: ObservabilitySummary | null;
   isLoading?: boolean;
+  // Butir 10: refetch latar — data lama tetap tampil, ditandai
+  // sibuk ringan (aria-busy saja; redaman opacity dihapus tinjauan
+  // CodeRabbit PR #281 karena menjatuhkan kontras teks redup ke
+  // ±2,93:1), bukan skeleton pengganti.
+  menyegarkan?: boolean;
   loadError?: string | null;
   // B-1532: loadError lahir dari penolakan izin 403 (non-admin
   // memang tidak berizin atas endpoint data, B-102) — keterangannya
@@ -33,6 +39,7 @@ export interface PerformanceMetricsRibbonProps {
 export const PerformanceMetricsRibbon: React.FC<PerformanceMetricsRibbonProps> = ({
   summary,
   isLoading = false,
+  menyegarkan = false,
   loadError = null,
   loadErrorIzin = false,
   onNavigate,
@@ -57,14 +64,11 @@ export const PerformanceMetricsRibbon: React.FC<PerformanceMetricsRibbonProps> =
   // membuat 48 token tampil "0.0k").
   const formattedTokens = formatToken(totalTokens);
 
-  // Panel KPI (instruksi Arpay 22 Nov 2026): keempat sel dibungkus
-  // panel samar yang sama dengan panel grafik TrafficChart —
-  // `bg-bg-surface-1/40` + `border-border/60` (perlakuan B-1614),
-  // radius + padding mengikuti panel grafik; tata letak strip dan
-  // isi tidak berubah. Skema lama (garis pemisah kiri di desktop)
-  // gugur karena tiap sel kini berbatas panelnya sendiri.
-  const selKelas =
-    'min-w-0 bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5';
+  // Strip KPI Calm Console (audit UI/UX Des 2026): SATU panel samar
+  // untuk seluruh seksi KPI (KpiStrip), sel berpemisah garis rambut —
+  // menggantikan empat panel per sel (instruksi 22 Nov 2026) yang
+  // terbaca sebagai kartu bertumpuk. Isi, label, nilai, dan subteks
+  // tidak berubah; strip identik dengan strip Observabilitas.
   const labelKelas =
     'text-label font-medium uppercase tracking-wider text-text-muted truncate block';
   // V-01 (Polesan #7): nilai KPI menyusut jujur — sel min-w-0 +
@@ -87,62 +91,62 @@ export const PerformanceMetricsRibbon: React.FC<PerformanceMetricsRibbonProps> =
   // dan kosong di bawah tidak berubah.
   if (belumAda && isLoading && !loadError) {
     return (
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-5 animate-pulse">
-        <div className={selKelas}>
+      <KpiStrip className="animate-pulse">
+        <KpiCell>
           <span className={labelKelas}>{t('dasbor.totalPermintaan')}</span>
           <Skeleton className="mt-2 h-7 w-20" />
           <div className={subKelas}>{keteranganKeadaan}</div>
-        </div>
-        <div className={selKelas}>
+        </KpiCell>
+        <KpiCell>
           <span className={labelKelas}>{t('umum.totalToken')}</span>
           <Skeleton className="mt-2 h-7 w-16" />
           <Skeleton className="mt-2 h-3 w-24" />
-        </div>
-        <div className={selKelas}>
+        </KpiCell>
+        <KpiCell>
           <span className={labelKelas}>{t('dasbor.estimasiBiaya')}</span>
           <Skeleton className="mt-2 h-7 w-16" />
           <Skeleton className="mt-2 h-3 w-20" />
-        </div>
-        <div className={selKelas}>
+        </KpiCell>
+        <KpiCell>
           <span className={labelKelas}>{t('umum.latensi')}</span>
           <Skeleton className="mt-2 h-7 w-16" />
           <Skeleton className="mt-2 h-3 w-24" />
-        </div>
-      </div>
+        </KpiCell>
+      </KpiStrip>
     );
   }
 
   if (belumAda) {
     return (
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-5">
-        <div className={selKelas}>
+      <KpiStrip>
+        <KpiCell>
           <span className={labelKelas}>{t('dasbor.totalPermintaan')}</span>
           <div className={nilaiKelas}>—</div>
           <div className={subKelas}>{keteranganKeadaan}</div>
-        </div>
-        <div className={selKelas}>
+        </KpiCell>
+        <KpiCell>
           <span className={labelKelas}>{t('umum.totalToken')}</span>
           <div className={nilaiKelas}>—</div>
           <div className={subKelas}>—</div>
-        </div>
-        <div className={selKelas}>
+        </KpiCell>
+        <KpiCell>
           <span className={labelKelas}>{t('dasbor.estimasiBiaya')}</span>
           <div className={nilaiKelas}>—</div>
           <div className={subKelas}>—</div>
-        </div>
-        <div className={selKelas}>
+        </KpiCell>
+        <KpiCell>
           <span className={labelKelas}>{t('umum.latensi')}</span>
           <div className={nilaiKelas}>—</div>
           <div className={subKelas}>—</div>
-        </div>
-      </div>
+        </KpiCell>
+      </KpiStrip>
     );
   }
 
   return (
-    <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-5">
+    <KpiStrip aria-busy={menyegarkan}>
       {/* Metrik 1: Total Requests */}
-      <div className={selKelas}>
+      <KpiCell>
         <span className={labelKelas}>{t('dasbor.totalPermintaan')}</span>
         <div className={nilaiKelas} title={formatAngka(summary?.total_requests ?? 0)}>{formatAngka(summary?.total_requests ?? 0)}</div>
         <div className={subKelas}>
@@ -153,7 +157,7 @@ export const PerformanceMetricsRibbon: React.FC<PerformanceMetricsRibbonProps> =
               type="button"
               onClick={() => onNavigate('/requests?tab=errors')}
               aria-label={t('dasbor.lihatDaftarGalat', { persen: formatPersen(errorRate) })}
-              className={`inline-flex items-center min-h-[44px] sm:min-h-[28px] rounded cursor-pointer hover:underline focus:outline-none focus-visible:ring-1 focus-visible:ring-accent ${isHealthyError ? 'text-emerald-400' : 'text-rose-400'}`}
+              className={`inline-flex items-center min-h-[44px] sm:pointer-fine:min-h-[28px] rounded cursor-pointer hover:underline focus:outline-none focus-visible:ring-1 focus-visible:ring-accent ${isHealthyError ? 'text-emerald-400' : 'text-rose-400'}`}
             >
               {t('dasbor.galatPersen', { persen: formatPersen(errorRate) })}
             </button>
@@ -163,10 +167,10 @@ export const PerformanceMetricsRibbon: React.FC<PerformanceMetricsRibbonProps> =
             </span>
           )}
         </div>
-      </div>
+      </KpiCell>
 
       {/* Metrik 2: Total Tokens */}
-      <div className={selKelas}>
+      <KpiCell>
         <span className={labelKelas}>{t('umum.totalToken')}</span>
         <div className={nilaiKelas} title={formattedTokens}>{formattedTokens}</div>
         <div className={subKelas}>
@@ -175,30 +179,29 @@ export const PerformanceMetricsRibbon: React.FC<PerformanceMetricsRibbonProps> =
             keluar: formatToken(summary?.completion_tokens ?? 0),
           })}
         </div>
-      </div>
+      </KpiCell>
 
       {/* Metrik 3: Estimated Cost */}
-      <div className={selKelas}>
+      <KpiCell>
         <span className={labelKelas}>{t('dasbor.estimasiBiaya')}</span>
-        {/* W2-13: presisi total periode disamakan 4 digit seperti
-            Observability (sebelumnya 8 — angka yang sama terbaca
-            berbeda antarlayar). */}
-        <div className={nilaiKelas} title={formatUSD(summary?.total_cost_usd, 4)}>{formatUSD(summary?.total_cost_usd, 4)}</div>
+        {/* Butir 14: 6 digit seperti baris permintaan — 4 digit
+            membuat total $0,00004 tampil $0 (seolah gratis). */}
+        <div className={nilaiKelas} title={formatUSD(summary?.total_cost_usd, 6)}>{formatUSD(summary?.total_cost_usd, 6)}</div>
         <div className={subKelas}>
           {(summary?.unpriced_requests ?? 0) > 0
             ? tJamak('dasbor.belumBertarifSatu', 'dasbor.belumBertarifLain', summary?.unpriced_requests ?? 0)
             : t('dasbor.kumulatifJendela')}
         </div>
-      </div>
+      </KpiCell>
 
       {/* Metrik 4: P95 Latency */}
-      <div className={selKelas}>
+      <KpiCell>
         <span className={labelKelas}>{t('umum.latensi')}</span>
         <div className={nilaiKelas} title={summary?.p95_latency_ms != null ? formatDurasiMs(summary.p95_latency_ms) : '—'}>{summary?.p95_latency_ms != null ? formatDurasiMs(summary.p95_latency_ms) : '—'}</div>
         <div className={subKelas}>
           {t('dasbor.rataRata', { nilai: summary?.avg_latency_ms != null ? formatDurasiMs(summary.avg_latency_ms) : '—' })}
         </div>
-      </div>
-    </div>
+      </KpiCell>
+    </KpiStrip>
   );
 };

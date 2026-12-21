@@ -51,3 +51,34 @@ describe('ProviderHealthMatrix (B-375 gerbang muat)', () => {
     expect(screen.queryByText('unknown')).toBeNull();
   });
 });
+
+// Refaktor UI/UX Des 2026: singkatan samar "P50 · W50" diganti label
+// terbaca dari kamus, dan latensi TETAP disembunyikan untuk penyedia
+// yang probe terakhirnya gagal (kejujuran: waktu-sampai-gagal bukan
+// latensi layanan).
+describe('ProviderHealthMatrix — label meta terbaca + kejujuran latensi', () => {
+  const dasar: Provider = {
+    id: 'p-9', name: 'gemini-lab', display_name: 'Gemini Lab', kind: 'openai',
+    base_url: 'https://example.com/v1', enabled: true, priority: 50, weight: 50,
+    timeout_ms: 15000, max_retries: 1, consecutive_failures: 0,
+    created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z',
+  };
+
+  it('meta berbunyi "Prioritas 50 · Bobot 50 · Batas waktu 15 dtk", bukan "P50 · W50"', () => {
+    const { container } = render(
+      <ProviderHealthMatrix providers={[{ ...dasar, last_health_status: 'healthy', last_latency_ms: 25 }]} onNavigate={vi.fn()} providersTerukur />,
+    );
+    expect(container.textContent).toContain('Prioritas 50 · Bobot 50 · Batas waktu 15 dtk');
+    expect(container.textContent).not.toContain('P50');
+    expect(container.textContent).not.toContain('W50');
+    expect(screen.getByText(/· 25 ms/)).toBeInTheDocument();
+  });
+
+  it('penyedia terganggu (probe gagal) tidak menampilkan latensi walau last_latency_ms terisi', () => {
+    render(
+      <ProviderHealthMatrix providers={[{ ...dasar, last_health_status: 'unhealthy', last_latency_ms: 0 }]} onNavigate={vi.fn()} providersTerukur />,
+    );
+    expect(screen.getByText('Terganggu')).toBeInTheDocument();
+    expect(screen.queryByText(/· 0 ms/)).toBeNull();
+  });
+});

@@ -12,7 +12,6 @@ import { useToast } from '../context/ToastContext';
 import {
   DashboardHero,
   QuickStartGuide,
-  SystemTelemetrySection,
   PerformanceMetricsRibbon,
   LiveRequestsFeed,
   ProviderHealthMatrix,
@@ -30,7 +29,6 @@ import {
   setupSelesaiPanduan,
   type StatusPanduan,
 } from '../components/dashboard/quickstartStatus';
-import { ChevronDown, Cpu } from 'lucide-react';
 import { localeAktif } from '../lib/bahasa/inti';
 import { useBahasa } from '../lib/bahasa/BahasaProvider';
 import type { KunciBahasa } from '../lib/bahasa/kamus-id';
@@ -108,7 +106,15 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
   const { toast } = useToast();
   const { t } = useBahasa();
   const [summary, setSummary] = useState<ObservabilitySummary | null>(null);
+  // Audit mandiri tahap 2 butir 2: summary/series terikat jendela
+  // (dan series juga metrik) tempat mereka dimuat — pola
+  // summaryWindow FE-36 Observabilitas. Sesudah ganti rentang,
+  // angka/grafik lama tidak tampil berlabel rentang baru; pembaca
+  // di bawah memakai summaryAktif/seriesAktif.
+  const [summaryWindow, setSummaryWindow] = useState<string | null>(null);
   const [series, setSeries] = useState<TimeSeriesPoint[]>([]);
+  const [seriesWindow, setSeriesWindow] = useState<string | null>(null);
+  const [seriesMetric, setSeriesMetric] = useState<string | null>(null);
   const [providers, setProviders] = useState<Provider[]>([]);
   // B-346: penanda daftar provider PERNAH tiba — hero menggerbangi
   // klaim "x/y upstream sehat" padanya, karena keadaan awal [] juga
@@ -142,11 +148,30 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
   // definitif. Ditulis loadData dan (untuk log) refreshOverview.
   const [grafikGagal, setGrafikGagal] = useState(false);
   const [logGagal, setLogGagal] = useState(false);
-  // W2-11: cap waktu keberhasilan terakhir (loadData/refreshOverview)
-  // agar penanda data terakhir standar bisa menyebut SEBERAPA basi
-  // angka yang tampil saat poll gagal — banner kustom lama tidak
-  // membawa jam penerimaan terakhir sama sekali.
-  const [dataTerakhirPada, setDataTerakhirPada] = useState<number | null>(null);
+  // Butir 11: kegagalan overview SENDIRI (bukan loadError summary)
+  // yang menentukan label status gateway di hero.
+  const [overviewGagal, setOverviewGagal] = useState(false);
+  const [overviewGagalIzin, setOverviewGagalIzin] = useState(false);
+  // W2-11: cap waktu keberhasilan terakhir agar penanda data
+  // terakhir standar bisa menyebut SEBERAPA basi angka yang tampil
+  // saat poll gagal — banner kustom lama tidak membawa jam
+  // penerimaan terakhir sama sekali.
+  // Tinjauan CodeRabbit PR #281: cap dipisah PER SUMBER. Cap tunggal
+  // lama digerbangi seq bersama overview/log, sehingga refreshOverview
+  // yang mulai selagi loadData berjalan membatalkan cap KPI/grafik
+  // walau summary/series hasil loadData itu tersimpan — penanda basi
+  // lalu menunjukkan waktu muat awal. Kini cap summary/series/
+  // providers mengikuti loadSeqRef (pemilik penulisannya), cap
+  // overview/log mengikuti seq bersama, dan penanda basi memakai cap
+  // TERTUA di antara sumber yang sedang tampil (dataTerakhirPada
+  // turunan di bawah) agar sumber gagal tidak tampak segar.
+  const [capSumber, setCapSumber] = useState<{
+    summary: number | null;
+    series: number | null;
+    providers: number | null;
+    overview: number | null;
+    log: number | null;
+  }>({ summary: null, series: null, providers: null, overview: null, log: null });
   // Penanda daftar provider terpotong (sisa V-FF-28): hasil listAll
   // bertanda `terpotong` tidak boleh tampil seolah matriks kesehatan
   // provider sudah lengkap.
@@ -163,6 +188,11 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
   // termuat, modelGagal membedakan gagal dari katalog kosong.
   const [daftarModel, setDaftarModel] = useState<Model[] | null>(null);
   const [modelGagal, setModelGagal] = useState(false);
+  // Butir 8: daftar kunci/model listAll yang terpotong tidak boleh
+  // membuktikan langkah panduan "belum" — langkah yang belum
+  // terbukti menjadi null (belum terukur) bila sumbernya terpotong.
+  const [kunciTerpotong, setKunciTerpotong] = useState(false);
+  const [modelTerpotong, setModelTerpotong] = useState(false);
   // D05: bukti respons pertama berhasil (definisi di
   // quickstartStatus) — terpisah dari setup selesai. null = sumber
   // bukti gagal/belum termuat; sekali terbukti tidak dicabut oleh
@@ -170,13 +200,31 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
   const [buktiResponsPertama, setBuktiResponsPertama] = useState<boolean | null>(null);
   // Penanda muat awal selesai agar status setup tidak dinilai dari data kosong.
   const [muatAwalSelesai, setMuatAwalSelesai] = useState<boolean>(false);
-  // System Telemetry collapsible — tersembunyi secara default agar Dashboard lebih ringkas
-  const [telemetryExpanded, setTelemetryExpanded] = useState<boolean>(false);
+  // Refaktor UI/UX Des 2026: jumlah sumber khusus panduan (kunci,
+  // katalog model, bukti respons) yang sudah selesai — berhasil MAUPUN
+  // gagal. Penempatan panduan baru diputuskan sesudah ketiganya tiba,
+  // agar panduan tidak melompat dari atas ke bawah sekejap sesudah
+  // tampil pada instalasi yang setup-nya sudah tuntas.
+  const [sumberPanduanSelesai, setSumberPanduanSelesai] = useState<number>(0);
+  // Posisi Panduan Cepat: 'atas' selama onboarding belum tuntas (tugas
+  // terpenting pengguna baru), 'bawah' sesudah setup selesai DAN bukti
+  // respons pertama tercatat (tinggal bahan rujukan). Dibekukan sekali
+  // per kunjungan; null = belum diputuskan (panduan belum dirender).
+  const [posisiPanduan, setPosisiPanduan] = useState<'atas' | 'bawah' | null>(null);
+  // Runtime telemetri (SystemTelemetrySection terlipat) pindah ke
+  // halaman Kesehatan Sistem — Dasbor tidak lagi memuat seksi itu.
 
   // Penanda unmount & sequence ID untuk mencegah memory leak dan stale state race conditions (P2-6)
   const mountedRef = useRef<boolean>(true);
   const loadSeqRef = useRef<number>(0);
   const refreshSeqRef = useRef<number>(0);
+  // Butir 3: SATU seq bersama untuk field yang ditulis loadData
+  // DAN refreshOverview (overview/recentRequests/logGagal/
+  // overviewGagal + cap overview/log) — hasil tua dari poller mana
+  // pun tidak menimpa hasil segar poller lain. Field khusus
+  // loadData (termasuk cap summary/series/providers) tetap
+  // digerbangi loadSeqRef sendiri.
+  const seqBersamaRef = useRef<number>(0);
   const toastRef = useRef(toast);
   toastRef.current = toast;
 
@@ -190,6 +238,9 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
   const loadData = useCallback(
     async (showToast = false, latar = false) => {
       const seq = ++loadSeqRef.current;
+      const seqBersama = ++seqBersamaRef.current;
+      const jendelaDiminta = timeWindow;
+      const metrikDiminta = metricType;
       // B-322: polling berkala adalah penyegaran LATAR — memakai
       // isRefreshing, bukan isLoading. Versi lama menyetel isLoading
       // lagi tiap 30 detik sehingga hero berkedip ke "Memuat Status…"
@@ -210,59 +261,102 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
         if (!mountedRef.current || seq !== loadSeqRef.current) {
           return;
         }
+        // Butir 3: field bersama hanya ditulis pemilik seq bersama
+        // terkini — refreshOverview yang lebih baru sudah (atau akan)
+        // menulis overview/log yang lebih segar dari hasil ini.
+        const bersamaTerkini = seqBersama === seqBersamaRef.current;
 
-        // W2-11: keberhasilan SUMBER APA PUN memperbarui cap waktu
-        // data terakhir yang tampil.
-        if ([sumRes, serRes, provRes, overRes, reqRes].some((r) => r.status === 'fulfilled')) {
-          setDataTerakhirPada(Date.now());
-        }
+        // Butir 17: respons fulfilled bernilai null BUKAN keberhasilan
+        // — kontrak API mengembalikan objek; null diperlakukan gagal
+        // (sama seperti Observabilitas), bukan mempertahankan data
+        // lama seolah segar.
+        const sumOk = sumRes.status === 'fulfilled' && sumRes.value != null;
+        const serOk = serRes.status === 'fulfilled' && serRes.value != null;
+        const provOk = provRes.status === 'fulfilled' && provRes.value != null;
+        const overOk = overRes.status === 'fulfilled' && overRes.value != null;
+        const reqOk = reqRes.status === 'fulfilled' && reqRes.value != null;
+
+        // Butir 4 + tinjauan CodeRabbit PR #281: cap PER SUMBER —
+        // cap satu sumber hanya maju bila sumber ITU berhasil dan
+        // hasilnya benar-benar ditulis di bawah. Cap summary/series/
+        // providers tidak lagi dibatalkan refreshOverview yang mulai
+        // di tengah loadData ini (bersamaTerkini false): penulisannya
+        // digerbangi loadSeqRef yang sudah lolos di atas. Cap
+        // overview/log hanya maju bila bersamaTerkini, sejajar
+        // penulisan fieldnya. Keberhasilan sumber lain tidak membuat
+        // angka basi tampak segar karena penanda basi memakai cap
+        // tertua sumber yang tampil.
+        const sekarang = Date.now();
+        setCapSumber((prev) => ({
+          summary: sumOk ? sekarang : prev.summary,
+          series: serOk ? sekarang : prev.series,
+          providers: provOk ? sekarang : prev.providers,
+          overview: bersamaTerkini && overOk ? sekarang : prev.overview,
+          log: bersamaTerkini && reqOk ? sekarang : prev.log,
+        }));
 
         const failedEndpoints: KunciBahasa[] = [];
 
-        if (sumRes.status === 'fulfilled' && sumRes.value) {
+        if (sumOk && sumRes.status === 'fulfilled') {
           setSummary(sumRes.value);
-        } else if (sumRes.status === 'rejected') {
+          setSummaryWindow(jendelaDiminta);
+        } else {
           failedEndpoints.push('dasbor.sumberRingkasan');
         }
 
-        if (serRes.status === 'fulfilled' && serRes.value) {
+        if (serOk && serRes.status === 'fulfilled') {
           setSeries(serRes.value.points || []);
+          setSeriesWindow(jendelaDiminta);
+          setSeriesMetric(metrikDiminta);
           setGrafikGagal(false);
-        } else if (serRes.status === 'rejected') {
+        } else {
           failedEndpoints.push('dasbor.sumberGrafik');
           setGrafikGagal(true);
         }
 
-        if (provRes.status === 'fulfilled' && provRes.value) {
+        if (provOk && provRes.status === 'fulfilled') {
           const pItems = Array.isArray(provRes.value) ? provRes.value : provRes.value.items;
           setProviders(pItems || []);
           setProvidersPernahDimuat(true);
           setProvidersTerpotong(!Array.isArray(provRes.value) && !!provRes.value.terpotong);
-        } else if (provRes.status === 'rejected') {
+        } else {
           failedEndpoints.push('dasbor.sumberPenyedia');
         }
 
-        if (overRes.status === 'fulfilled' && overRes.value) {
-          setOverview(overRes.value);
-        } else if (overRes.status === 'rejected') {
-          failedEndpoints.push('dasbor.sumberStatusGateway');
+        if (bersamaTerkini) {
+          if (overOk && overRes.status === 'fulfilled') {
+            setOverview(overRes.value);
+            setOverviewGagal(false);
+            setOverviewGagalIzin(false);
+          } else {
+            setOverviewGagal(true);
+            setOverviewGagalIzin(
+              overRes.status === 'rejected' &&
+                overRes.reason instanceof ApiError &&
+                overRes.reason.status === 403,
+            );
+          }
+          if (reqOk && reqRes.status === 'fulfilled') {
+            setRecentRequests(reqRes.value.items || []);
+            setLogGagal(false);
+          } else {
+            setLogGagal(true);
+          }
         }
+        if (!overOk) failedEndpoints.push('dasbor.sumberStatusGateway');
+        if (!reqOk) failedEndpoints.push('dasbor.sumberLog');
 
-        if (reqRes.status === 'fulfilled' && reqRes.value) {
-          setRecentRequests(reqRes.value.items || []);
-          setLogGagal(false);
-        } else if (reqRes.status === 'rejected') {
-          failedEndpoints.push('dasbor.sumberLog');
-          setLogGagal(true);
-        }
-
-        if (sumRes.status === 'rejected') {
-          const err = sumRes.reason;
-          setLoadError(pesanGalatMentah(err));
-          setLoadErrorIzin(err instanceof ApiError && err.status === 403);
-        } else if (failedEndpoints.length === 5) {
-          setLoadError(t('dasbor.semuaUpstreamMati'));
-          setLoadErrorIzin(false);
+        if (!sumOk) {
+          if (sumRes.status === 'rejected') {
+            const err = sumRes.reason;
+            setLoadError(pesanGalatMentah(err));
+            setLoadErrorIzin(err instanceof ApiError && err.status === 403);
+          } else {
+            // Summary fulfilled-null (butir 17): tidak ada pesan
+            // backend; strip KPI tetap wajib berlabel gagal.
+            setLoadError(t('dasbor.semuaUpstreamMati'));
+            setLoadErrorIzin(false);
+          }
         } else {
           setLoadError(null);
           setLoadErrorIzin(false);
@@ -273,10 +367,14 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
           // bila SETIAP penolakan adalah 403 izin (keadaan
           // non-admin B-102 atas seluruh endpoint data), banner
           // menyebut izin; "tidak merespons" hanya untuk
-          // kegagalan jaringan/5xx sungguhan.
-          const semuaIzin = [sumRes, serRes, provRes, overRes, reqRes]
-            .filter((r): r is PromiseRejectedResult => r.status === 'rejected')
-            .every((r) => r.reason instanceof ApiError && r.reason.status === 403);
+          // kegagalan jaringan/5xx sungguhan. Respons null
+          // (butir 17) bukan penolakan izin.
+          const penolakan = [sumRes, serRes, provRes, overRes, reqRes].filter(
+            (r): r is PromiseRejectedResult => r.status === 'rejected',
+          );
+          const semuaIzin =
+            penolakan.length === failedEndpoints.length &&
+            penolakan.every((r) => r.reason instanceof ApiError && r.reason.status === 403);
           setPollError({
             kunci: semuaIzin ? 'dasbor.gagalIzinSebagian' : 'dasbor.upstreamTidakMerespons',
             sumber: failedEndpoints,
@@ -316,6 +414,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
   // Polling data overview cepat setiap 5 detik dengan isolasi kegagalan
   const refreshOverview = useCallback(async () => {
     const seq = ++refreshSeqRef.current;
+    const seqBersama = ++seqBersamaRef.current;
     try {
       const [overRes, reqRes] = await Promise.allSettled([
         api.system.overview(),
@@ -323,19 +422,40 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
       ]);
 
       if (!mountedRef.current || seq !== refreshSeqRef.current) return;
+      // Butir 3: loadData yang dimulai sesudah poll ini memiliki
+      // field bersama — hasil poll ini tidak menimpanya.
+      if (seqBersama !== seqBersamaRef.current) return;
 
-      // W2-11: poll cepat yang berhasil ikut memperbarui cap waktu.
-      if (overRes.status === 'fulfilled' || reqRes.status === 'fulfilled') {
-        setDataTerakhirPada(Date.now());
-      }
-
-      if (overRes.status === 'fulfilled' && overRes.value) {
+      // Butir 4 + tinjauan CodeRabbit PR #281: poll cepat hanya
+      // memperbarui cap overview/log MILIKNYA — cap summary/series/
+      // providers tidak disentuh, jadi keberhasilan overview/log
+      // tidak menyegarkan angka KPI/grafik yang basi (penanda basi
+      // memakai cap tertua sumber yang tampil).
+      // Butir 17: fulfilled null = gagal, bukan data segar.
+      const overOk = overRes.status === 'fulfilled' && overRes.value != null;
+      const reqOk = reqRes.status === 'fulfilled' && reqRes.value != null;
+      const sekarang = Date.now();
+      setCapSumber((prev) => ({
+        ...prev,
+        overview: overOk ? sekarang : prev.overview,
+        log: reqOk ? sekarang : prev.log,
+      }));
+      if (overOk && overRes.status === 'fulfilled') {
         setOverview(overRes.value);
+        setOverviewGagal(false);
+        setOverviewGagalIzin(false);
+      } else {
+        setOverviewGagal(true);
+        setOverviewGagalIzin(
+          overRes.status === 'rejected' &&
+            overRes.reason instanceof ApiError &&
+            overRes.reason.status === 403,
+        );
       }
-      if (reqRes.status === 'fulfilled' && reqRes.value) {
+      if (reqOk && reqRes.status === 'fulfilled') {
         setRecentRequests(reqRes.value.items || []);
         setLogGagal(false);
-      } else if (reqRes.status === 'rejected') {
+      } else {
         setLogGagal(true);
       }
 
@@ -346,14 +466,17 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
       // yang ditolak DINAMAI, dan error hanya bersih bila kedua
       // sumber berhasil.
       const gagalLive: KunciBahasa[] = [];
-      if (overRes.status === 'rejected') gagalLive.push('dasbor.sumberRingkasanGateway');
-      if (reqRes.status === 'rejected') gagalLive.push('dasbor.sumberPermintaanTerbaru');
+      if (!overOk) gagalLive.push('dasbor.sumberRingkasanGateway');
+      if (!reqOk) gagalLive.push('dasbor.sumberPermintaanTerbaru');
       if (gagalLive.length > 0) {
         // B-1537: banner live pun membedakan sebab — penolakan
         // 403 izin (non-admin B-102) bukan kegagalan respons.
-        const semuaIzin = [overRes, reqRes]
-          .filter((r): r is PromiseRejectedResult => r.status === 'rejected')
-          .every((r) => r.reason instanceof ApiError && r.reason.status === 403);
+        const penolakan = [overRes, reqRes].filter(
+          (r): r is PromiseRejectedResult => r.status === 'rejected',
+        );
+        const semuaIzin =
+          penolakan.length === gagalLive.length &&
+          penolakan.every((r) => r.reason instanceof ApiError && r.reason.status === 403);
         setLiveError({
           kunci: semuaIzin ? 'dasbor.gagalIzinLive' : 'dasbor.tidakMerespons',
           sumber: gagalLive,
@@ -375,11 +498,16 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
   // ketika sumber gagal).
   useEffect(() => {
     let aktif = true;
+    const tandaiSelesai = () => {
+      if (aktif) setSumberPanduanSelesai((n) => n + 1);
+    };
     api.apiKeys
       .listAll()
       .then((res) => {
         if (!aktif) return;
+        if (res == null) throw new Error('respons kunci kosong');
         const items = Array.isArray(res) ? res : res.items;
+        setKunciTerpotong(!Array.isArray(res) && !!res.terpotong);
         // Akses Client hanya terbukti oleh kunci yang benar-benar
         // dapat dipakai: aktif, tidak dicabut, belum kedaluwarsa.
         const sekarang = Date.now();
@@ -394,18 +522,22 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
       })
       .catch(() => {
         if (aktif) setJumlahKunciAktif(null);
-      });
+      })
+      .finally(tandaiSelesai);
     api.models
       .listAll()
       .then((res) => {
         if (!aktif) return;
+        if (res == null) throw new Error('respons model kosong');
         const items = Array.isArray(res) ? res : res.items;
+        setModelTerpotong(!Array.isArray(res) && !!res.terpotong);
         setDaftarModel(items ?? []);
         setModelGagal(false);
       })
       .catch(() => {
         if (aktif) setModelGagal(true);
-      });
+      })
+      .finally(tandaiSelesai);
     // Bukti respons pertama: baris sukses inferensi klien tercatat
     // dalam retensi log (from=epoch meniadakan jendela bawaan 24
     // jam endpoint; batas 200 baris sukses terbaru menyaring baris
@@ -414,12 +546,19 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
       .list({ status_class: 'success', limit: 200, from: '1970-01-01T00:00:00Z' })
       .then((res) => {
         if (!aktif) return;
+        if (res == null) throw new Error('respons bukti kosong');
         const items = Array.isArray(res) ? res : res.items;
-        setBuktiResponsPertama((items ?? []).some(barisBuktiRespons));
+        // Butir 16: bukti yang sudah dibuktikan umpan langsung
+        // tidak dicabut cabang sukses fetch bukti awal yang
+        // kebetulan belum memuat barisnya.
+        setBuktiResponsPertama((sebelum) =>
+          sebelum === true ? true : (items ?? []).some(barisBuktiRespons),
+        );
       })
       .catch(() => {
         if (aktif) setBuktiResponsPertama((sebelum) => sebelum ?? null);
-      });
+      })
+      .finally(tandaiSelesai);
     return () => {
       aktif = false;
     };
@@ -436,9 +575,15 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
     }
   }, [recentRequests]);
 
-  const penyediaAktif: boolean | null = providersPernahDimuat
-    ? providers.some((p) => p.enabled)
-    : null;
+  // Butir 8: daftar provider terpotong yang belum memuat penyedia
+  // aktif belum membuktikan langkah penyedia "belum" → null.
+  const penyediaAktif: boolean | null = !providersPernahDimuat
+    ? null
+    : providers.some((p) => p.enabled)
+      ? true
+      : providersTerpotong
+        ? null
+        : false;
   // Model siap: model aktif terpetakan (pemetaan aktif menurut DTO)
   // ke penyedia yang aktif. Katalog gagal = belum terukur; model
   // terpetakan tetapi daftar penyedia belum termuat juga belum
@@ -454,14 +599,27 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
       ? null
       : modelSiapObjek !== null
         ? true
-        : daftarModel.some((m) => m.enabled && (m.providers ?? []).length > 0) &&
-            !providersPernahDimuat
+        : // Butir 8: katalog/daftar provider terpotong — model siap
+          // bisa bersembunyi di bagian yang terpotong, jadi "belum
+          // siap" belum terbukti → null.
+          modelTerpotong ||
+            (daftarModel.some((m) => m.enabled && (m.providers ?? []).length > 0) &&
+              (!providersPernahDimuat || providersTerpotong))
           ? null
           : false;
   const statusPanduan: StatusPanduan = {
     penyediaAktif,
     modelSiap,
-    aksesClient: jumlahKunciAktif === null ? null : jumlahKunciAktif > 0,
+    // Butir 8: nol kunci aktif dari daftar terpotong belum
+    // membuktikan akses Client belum ada → null.
+    aksesClient:
+      jumlahKunciAktif === null
+        ? null
+        : jumlahKunciAktif > 0
+          ? true
+          : kunciTerpotong
+            ? null
+            : false,
     buktiResponsPertama,
   };
   const setupSelesai = setupSelesaiPanduan(statusPanduan);
@@ -482,6 +640,22 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
   const qsCollapsed =
     qsPref.collapsed ??
     (layarKecilAwal || (setupSelesai === true && buktiResponsPertama === true));
+
+  const panduanSiap = muatAwalSelesai && sumberPanduanSelesai >= 3;
+  useEffect(() => {
+    if (posisiPanduan !== null || !panduanSiap) return;
+    setPosisiPanduan(setupSelesai === true && buktiResponsPertama === true ? 'bawah' : 'atas');
+  }, [posisiPanduan, panduanSiap, setupSelesai, buktiResponsPertama]);
+  // Sumber panduan yang menggantung tidak boleh menahan panduan selamanya:
+  // 3 dtk sesudah muat awal, onboarding yang belum TERBUKTI tuntas
+  // diperlakukan belum tuntas (panduan di atas) — bukan disembunyikan.
+  useEffect(() => {
+    if (posisiPanduan !== null || !muatAwalSelesai) return;
+    const id = setTimeout(() => {
+      setPosisiPanduan((p) => p ?? 'atas');
+    }, 3000);
+    return () => clearTimeout(id);
+  }, [posisiPanduan, muatAwalSelesai]);
 
   const ubahQsPref = (pref: PrefQuickStart) => {
     setQsPref(pref);
@@ -516,6 +690,9 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
 
   const handleShowQuickStart = () => {
     ubahQsPref({ ...qsPref, dismissed: false, collapsed: false });
+    // Dibuka eksplisit dari baris status di puncak halaman: panduan
+    // tampil tepat di bawahnya, bukan di dasar halaman di luar layar.
+    setPosisiPanduan('atas');
   };
 
   // FE-14 (issue #49): upstream sehat hanya dihitung dari
@@ -523,12 +700,48 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
   // menaikkan hitungan "x/y upstream sehat".
   const healthyProvidersCount = providers.filter((p) => p.enabled && p.last_health_status === 'healthy').length;
 
+  // Butir 2: pembaca hanya memakai data jendela/metrik semasa.
+  const summaryAktif = summary !== null && summaryWindow === timeWindow ? summary : null;
+  const seriesAktif =
+    seriesWindow === timeWindow && seriesMetric === metricType ? series : [];
+
   const adaDataTampil =
-    summary !== null ||
-    series.length > 0 ||
+    summaryAktif !== null ||
+    seriesAktif.length > 0 ||
     providers.length > 0 ||
     overview !== null ||
     recentRequests.length > 0;
+
+  // Tinjauan CodeRabbit PR #281: cap penanda basi = cap TERTUA di
+  // antara sumber yang sedang tampil, supaya sumber yang gagal
+  // disegarkan tidak tampak segar oleh keberhasilan sumber lain.
+  // Bila ada sumber tampil yang cap-nya belum tercatat, waktu tidak
+  // diklaim sama sekali (penanda tanpa jam) daripada menebak.
+  const capSumberTampil: Array<number | null> = [
+    ...(summaryAktif !== null ? [capSumber.summary] : []),
+    ...(seriesAktif.length > 0 ? [capSumber.series] : []),
+    ...(providers.length > 0 ? [capSumber.providers] : []),
+    ...(overview !== null ? [capSumber.overview] : []),
+    ...(recentRequests.length > 0 ? [capSumber.log] : []),
+  ];
+  const dataTerakhirPada =
+    capSumberTampil.length > 0 &&
+    capSumberTampil.every((cap): cap is number => cap !== null)
+      ? Math.min(...capSumberTampil)
+      : null;
+
+  // Panduan Cepat: dirender sesudah status setup diketahui agar tidak
+  // berkedip terentang lalu menciut; posisinya diputuskan di atas.
+  const panduan = !qsPref.dismissed ? (
+    <QuickStartGuide
+      onNavigate={onNavigate}
+      onDismiss={handleDismissQuickStart}
+      collapsed={qsCollapsed}
+      onToggleCollapse={handleToggleQuickStart}
+      status={statusPanduan}
+      modelUji={modelSiapObjek?.model_id ?? null}
+    />
+  ) : null;
 
   return (
     // W4-B09: tanpa animate-fade-in sendiri — transisi halaman App
@@ -585,13 +798,18 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
 
       {providersTerpotong && <PeringatanDaftarTerpotong sumber={t('dasbor.sumberProvider')} />}
 
-      {/* 1. HERO OPERATIONAL STATUS & ACTION BAR */}
+      {/* Refaktor UI/UX Des 2026 — urutan halaman: baris status →
+          strip KPI → grafik + umpan langsung → matriks penyedia.
+          Panduan Cepat menempati puncak hanya selama onboarding belum
+          tuntas; sesudahnya turun ke dasar sebagai rujukan. Runtime
+          telemetri pindah ke Kesehatan Sistem. */}
       <DashboardHero
-        loadError={loadError}
-        loadErrorIzin={loadErrorIzin}
+        overviewGagal={overviewGagal}
+        overviewGagalIzin={overviewGagalIzin}
         healthyProvidersCount={healthyProvidersCount}
         totalProvidersCount={providers.filter((p) => p.enabled).length}
         providersTerukur={providersPernahDimuat}
+        providersTerpotong={providersTerpotong}
         overview={overview}
         isLoading={isLoading}
         isRefreshing={isRefreshing}
@@ -600,36 +818,24 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
         onShowGuide={qsPref.dismissed ? handleShowQuickStart : undefined}
       />
 
-      {/* 2. ONBOARDING & QUICK-START GUIDE — dirender sesudah status setup
-          diketahui agar tidak berkedip terentang lalu menciut. */}
-      {!qsPref.dismissed && muatAwalSelesai && (
-        <QuickStartGuide
-          onNavigate={onNavigate}
-          onDismiss={handleDismissQuickStart}
-          collapsed={qsCollapsed}
-          onToggleCollapse={handleToggleQuickStart}
-          status={statusPanduan}
-          modelUji={modelSiapObjek?.model_id ?? null}
-        />
-      )}
+      {posisiPanduan === 'atas' && panduan}
 
-      {/* 3. INFERENCE PERFORMANCE METRICS RIBBON (4 CARDS) */}
       <WidgetErrorBoundary title={t('dasbor.widgetKinerja')} onRetry={() => void loadData(true)}>
-        <PerformanceMetricsRibbon summary={summary} isLoading={isLoading} loadError={loadError} loadErrorIzin={loadErrorIzin} onNavigate={onNavigate} />
+        <PerformanceMetricsRibbon summary={summaryAktif} isLoading={isLoading} menyegarkan={isRefreshing || isLoading} loadError={loadError} loadErrorIzin={loadErrorIzin} onNavigate={onNavigate} />
       </WidgetErrorBoundary>
 
-      {/* 4. TRAFFIC CHART & RECENT REQUESTS FEED */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
         <div className="lg:col-span-2">
           <WidgetErrorBoundary title={t('dasbor.widgetGrafik')} onRetry={() => void loadData(true)}>
             <React.Suspense fallback={<TrafficChartSkeleton />}>
               <TrafficChart
-                series={series}
+                series={seriesAktif}
                 metricType={metricType}
                 setMetricType={setMetricType}
                 timeWindow={timeWindow}
                 setTimeWindow={setTimeWindow}
                 memuat={isLoading}
+                menyegarkan={isRefreshing || isLoading}
                 gagal={grafikGagal}
               />
             </React.Suspense>
@@ -637,51 +843,22 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
         </div>
         <div>
           <WidgetErrorBoundary title={t('dasbor.widgetUmpan')} onRetry={() => void refreshOverview()}>
-            <LiveRequestsFeed recentRequests={recentRequests} onNavigate={onNavigate} memuat={isLoading} gagal={logGagal} />
+            <LiveRequestsFeed recentRequests={recentRequests} onNavigate={onNavigate} memuat={isLoading} menyegarkan={isRefreshing || isLoading} gagal={logGagal} />
           </WidgetErrorBoundary>
         </div>
       </div>
 
-      {/* 5. UPSTREAM PROVIDER HEALTH & STATUS MATRIX */}
       <WidgetErrorBoundary title={t('dasbor.widgetMatriks')} onRetry={() => void loadData(true)}>
         <ProviderHealthMatrix
           providers={providers}
           onNavigate={onNavigate}
           providersTerukur={providersPernahDimuat}
           memuat={isLoading}
+          menyegarkan={isRefreshing || isLoading}
         />
       </WidgetErrorBoundary>
 
-      {/* 6. SYSTEM TELEMETRY — collapsible, tersembunyi secara default */}
-      <WidgetErrorBoundary title={t('dasbor.widgetRuntime')}>
-        <div className="bg-bg-surface-1/40 border border-border/60 rounded-xl">
-          <button
-            type="button"
-            onClick={() => setTelemetryExpanded((v) => !v)}
-            className="w-full flex items-center justify-between px-3 sm:px-5 py-3 hover:bg-bg-surface-2/40 transition-colors text-left cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent min-h-[44px] sm:min-h-[40px]"
-            aria-expanded={telemetryExpanded}
-            aria-label={t('dasbor.runtimeAria')}
-          >
-            <div className="flex items-center gap-2">
-              <Cpu className="w-4 h-4 text-text-secondary" aria-hidden="true" />
-              <span className="text-xs font-medium text-text-secondary">
-                {t('dasbor.widgetRuntime')}
-              </span>
-            </div>
-            <ChevronDown
-              className={`w-4 h-4 text-text-muted transition-transform duration-150 ${
-                telemetryExpanded ? 'rotate-180' : ''
-              }`}
-              aria-hidden="true"
-            />
-          </button>
-          {telemetryExpanded && (
-            <div className="p-3 sm:p-5 border-t border-border/60">
-              <SystemTelemetrySection overview={overview} />
-            </div>
-          )}
-        </div>
-      </WidgetErrorBoundary>
+      {posisiPanduan === 'bawah' && panduan}
     </div>
   );
 };

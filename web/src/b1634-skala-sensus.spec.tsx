@@ -29,7 +29,7 @@ describe('B-1634 skala mobile hasil sensus', () => {
 
   it('S-02: kotak pencarian Permintaan min-h 44px di ponsel (amendemen B-1759)', () => {
     const src = baca('components/requests/RequestFilterBar.tsx');
-    expect(src).toContain('input-ringkas w-full min-h-[44px] sm:min-h-[36px]');
+    expect(src).toContain('input-ringkas w-full min-h-[44px] sm:pointer-fine:min-h-[36px]');
   });
 
   it('S-03: cangkang Modal ber-padding simetris Drawer (diperbarui B-1636)', () => {

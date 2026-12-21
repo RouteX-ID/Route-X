@@ -34,12 +34,17 @@ export const Button: React.FC<ButtonProps> = ({
       'text-text-secondary hover:text-white hover:bg-bg-surface-2 border border-transparent',
   };
 
-  // Target sentuh mobile minimal 44px (audit3 V-FF-38); ukuran desktop
-  // (sm:) dipertahankan seperti sebelumnya.
+  // Target sentuh minimal 44px untuk pointer kasar di lebar berapa
+  // pun (audit mandiri tahap 2 butir 7): pengecilan desktop hanya
+  // berlaku pointer halus (sm:pointer-fine:), bukan sekadar lebar
+  // >=sm — tablet sentuh lebar tetap mendapat lantai 44px. Override
+  // pemanggil berbentuk sm:pointer-fine:min-h-[...] menang atas
+  // bawaan ini lewat cn()/tailwind-merge (varian+grup sama, kelas
+  // terakhir yang dipertahankan).
   const sizes = {
-    sm: 'text-xs px-3 py-1.5 min-h-[44px] sm:min-h-[30px]',
-    md: 'text-xs sm:text-sm px-3.5 py-1.5 min-h-[44px] sm:min-h-[38px]',
-    lg: 'text-sm px-4 py-2 min-h-[44px] sm:min-h-[38px]',
+    sm: 'text-xs px-3 py-1.5 min-h-[44px] sm:pointer-fine:min-h-[30px]',
+    md: 'text-xs sm:text-sm px-3.5 py-1.5 min-h-[44px] sm:pointer-fine:min-h-[38px]',
+    lg: 'text-sm px-4 py-2 min-h-[44px] sm:pointer-fine:min-h-[38px]',
   };
 
   return (

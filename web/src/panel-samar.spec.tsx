@@ -102,46 +102,54 @@ describe('Panel Samar B-1623 — render komponen Dasbor', () => {
 describe('Panel Samar B-1623 — pindai sumber halaman', () => {
   const dasbor = baca('pages/Dashboard.tsx');
   const obs = baca('pages/Observability.tsx');
+  // Refaktor UI/UX Des 2026: ShowcasePreset dihapus — strip ringkasan
+  // Penyedia kini RingkasanPenyedia (KpiStrip), band katalog preset
+  // dibuang (pilih preset hanya di wisaya Tambah Penyedia).
   const prov = baca('components/providers/ShowcasePreset.tsx');
 
   it('P-03: pembungkus lipatan Runtime Telemetri berpanel; hover kepala kontras di atas panel', () => {
-    expect(dasbor).toContain(
-      '<div className="bg-bg-surface-1/40 border border-border/60 rounded-xl">',
-    );
+    // Refaktor UI/UX Des 2026: lipatan Runtime Telemetri dibuang dari
+    // Dasbor — runtime kini SATU panel samar (tanpa lipatan, tanpa
+    // panel di dalamnya) di halaman Kesehatan Sistem.
     expect(dasbor).not.toContain('<div className="border-y border-border/60">');
-    // Hover lama hover:bg-bg-surface-1/40 tak terlihat di atas panel
-    // berwarna sama — tombol kepala memakai varian surface lebih kuat.
-    expect(dasbor).toContain('px-3 sm:px-5 py-3 hover:bg-bg-surface-2/40');
     expect(dasbor).not.toContain('px-1 py-3 hover:bg-bg-surface-1/40');
-    // Isi terbentang mempertahankan pemisah kepala↔isi di dalam panel.
-    expect(dasbor).toContain('p-3 sm:p-5 border-t border-border/60');
+    expect(dasbor).not.toContain('<SystemTelemetrySection');
+    const runtime = baca('components/health/PanelRuntime.tsx');
+    expect(runtime).toContain('<section aria-labelledby={idJudul} className={kelasPanelKesehatan}>');
+    expect(baca('components/health/kelas.ts')).toContain(
+      "'rounded-xl bg-bg-surface-1/40 border border-border/60 p-3 sm:p-5'",
+    );
   });
 
-  it('P-04: strip KPI Observabilitas — 4 sel menyalin kelas final ribbon Dasbor', () => {
-    const sel =
-      'min-w-0 bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5';
-    expect(obs.split(sel).length - 1).toBe(4);
-    expect(obs).toContain('grid grid-cols-2 lg:grid-cols-4 gap-4');
+  it('P-04: strip KPI Observabilitas — 4 sel memakai komponen strip yang sama dengan ribbon Dasbor', () => {
+    // Audit UI/UX Des 2026: per-sel panel diganti SATU panel strip
+    // (KpiStrip) berpemisah garis rambut — komponen bersama dengan
+    // ribbon Dasbor sehingga keduanya identik.
+    expect(obs.split('<KpiCell>').length - 1).toBe(4);
+    expect(obs.split('<KpiStrip').length - 1).toBe(1); // butir 10: ber-aria-busy refetch
+    expect(baca('components/dashboard/PerformanceMetricsRibbon.tsx')).toContain('<KpiStrip');
+    const strip = baca('components/common/KpiStrip.tsx');
+    expect(strip).toContain('grid grid-cols-2 lg:grid-cols-4 bg-bg-surface-1/40 border border-border/60 rounded-xl');
+    expect(obs).not.toContain('min-w-0 bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5');
     expect(obs).not.toContain('lg:border-l lg:border-border/60 lg:pl-6');
   });
 
   it('P-05/P-06/P-07: ketiga section Observabilitas berpanel; kepala melepas border-b', () => {
     expect(obs).toContain(
-      '<section aria-label={t(\'observabilitas.deretJudul\')} className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">',
+      '<section aria-label={t(\'observabilitas.deretJudul\')} aria-busy={isLoading && seriesAktif.length > 0}',
     );
+    // Refaktor UI/UX Des 2026: kartu Server Aktif & Pool Koneksi pindah
+    // ke Kesehatan Sistem; seksi komposisi kini selebar halaman (tanpa
+    // lg:col-span-2) dengan panel samar yang sama.
     expect(obs).toContain(
-      'className="lg:col-span-2 bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5"',
+      '<section aria-label={t(\'observabilitas.komposisiJudul\')} aria-busy={isLoading && breakdownsAktif.length > 0}',
     );
-    expect(obs).toContain(
-      '<section aria-label={t(\'observabilitas.serverPoolJudul\')} className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">',
-    );
+    expect(obs).not.toContain('observabilitas.serverPoolJudul');
     expect(obs).not.toContain('sm:justify-between border-b border-border pb-2');
     expect(obs).not.toContain('<div className="border-b border-border pb-2">');
   });
 
   it('P-08/P-09: strip ringkasan + band katalog Penyedia berpanel; garis dobel hilang', () => {
-    // B-1636 DS-03: padding vertikal desktop strip naik 16 → 20px
-    // mengikuti Standar Tata Letak baris 3 (panel 12/20/20).
     expect(prov).toContain(
       'bg-bg-surface-1/40 border border-border/60 rounded-xl px-3 py-3 sm:px-5 sm:py-5',
     );

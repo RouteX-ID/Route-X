@@ -63,7 +63,11 @@ describe('W2-01 usage_source — tabel desktop', () => {
   it("lantai → penanda 'lantai' tampil di samping angka token berformat grup", () => {
     renderTabel(buatRequest({ usage_source: 'lantai' }));
     expect(screen.getByText('lantai')).toBeInTheDocument();
-    expect(screen.getByText(/86\.400 tok/)).toBeInTheDocument();
+    // Refaktor UI/UX Des 2026: kolom Token berkepala sendiri, jadi sel
+    // tabel padat memuat angka tanpa akhiran " tok"; penanda lantai
+    // tetap sebaris di sel yang sama.
+    const penanda = screen.getByText('lantai');
+    expect(penanda.closest('td')?.textContent).toBe('86.400lantai');
   });
 
   it('upstream → polos tanpa penanda', () => {
@@ -156,7 +160,7 @@ describe('W2-01 usage_source — inspektor', () => {
 });
 
 describe('W2-02 tab Headers inspektor — header asli, bukan karangan', () => {
-  function renderInspektor(payload: RequestPayload | null) {
+  function renderInspektor(payload: RequestPayload | null, payloadTidakTersimpan = false) {
     return render(
       <RequestInspectorModal
         isOpen
@@ -164,6 +168,7 @@ describe('W2-02 tab Headers inspektor — header asli, bukan karangan', () => {
         request={buatRequest({})}
         events={[]}
         payload={payload}
+        payloadTidakTersimpan={payloadTidakTersimpan}
         error={null}
       />,
     );
@@ -185,7 +190,8 @@ describe('W2-02 tab Headers inspektor — header asli, bukan karangan', () => {
   });
 
   it('header tidak tersimpan → keadaan netral "Header tidak disimpan", bukan karangan', () => {
-    renderInspektor(null);
+    // Butir 6: klaim definitif hanya untuk 404 sah.
+    renderInspektor(null, true);
     fireEvent.click(screen.getByRole('tab', { name: /Header HTTP/ }));
 
     expect(screen.getByText(/Header tidak disimpan/)).toBeInTheDocument();

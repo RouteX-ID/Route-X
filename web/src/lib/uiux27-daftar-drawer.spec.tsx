@@ -210,6 +210,7 @@ function dialogBuangHilang() {
 }
 
 async function bukaBudgetsDenganDrawerKotor() {
+  // Refaktor UI/UX Des 2026: rute kanonis halaman ini di grup Akses.
   window.location.hash = '#/access/budgets';
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>

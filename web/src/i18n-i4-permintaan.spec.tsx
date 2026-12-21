@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react';
 import { RequestFilterBar } from './components/requests/RequestFilterBar';
 import { RequestTableSkeleton } from './components/requests/RequestTableSkeleton';
 import { RuleCard } from './components/routing/RuleCard';
-import { CircuitBreakersPanel } from './components/routing/CircuitBreakersPanel';
+import { CircuitBreakersPanel } from './components/health/CircuitBreakersPanel';
 import { EgressPoolCard } from './components/egress/EgressPoolCard';
 import { EgressProbeFeedback } from './components/egress/EgressProbeFeedback';
 import { Select } from './components/common/Select';
@@ -66,12 +66,16 @@ describe('i18n PR-I4: permintaan berbahasa Inggris', () => {
   });
 
   it('RequestTableSkeleton: kepala kolom Inggris', () => {
+    // Refaktor UI/UX Des 2026: satu kolom per nilai (kolom gabungan
+    // "Status & Request ID"/"Model & Provider"/"Time & Client" dipecah);
+    // kepala kerangka = KepalaTabelPermintaan tabel asli.
     aturBahasaAktif('en');
     render(<RequestTableSkeleton />);
-    expect(screen.getByText('Status & Request ID')).toBeInTheDocument();
-    expect(screen.getByText('Model & Provider')).toBeInTheDocument();
-    expect(screen.getByText('Time & Client')).toBeInTheDocument();
+    expect(screen.getByText('Status')).toBeInTheDocument();
+    expect(screen.getByText('Provider')).toBeInTheDocument();
+    expect(screen.getByText('Client')).toBeInTheDocument();
     expect(screen.getByText('Actions')).toBeInTheDocument();
+    expect(screen.getByText('Latency')).toBeInTheDocument();
   });
 
   it('jamak ditampilkan: satu vs banyak', () => {

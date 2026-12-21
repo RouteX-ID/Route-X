@@ -48,8 +48,18 @@ const kelompok: Array<{ berkas: string; penanda: string[]; atribut?: string }> =
   // B-965 (Putaran #16): kelompok breakdown Observability.
   { berkas: 'pages/Observability.tsx', penanda: ['onClick={() => setBreakdownBy(b)}'] },
   // B-966 (Putaran #16): tombol sakelar Live Polling Requests.
-  { berkas: 'pages/Requests.tsx', penanda: ['onClick={() => setIsLiveFeed(!isLiveFeed)}'] },
+  // Refaktor UI/UX Des 2026: sakelar itu kini Toggle baku (role=
+  // "switch" + aria-checked, dikunci uji di bawah); kelompok tombol
+  // pilihan Permintaan yang tersisa adalah segmen filter status.
+  { berkas: 'components/requests/RequestFilterBar.tsx', penanda: ['onClick={() => onTabChange(tab.id)}'] },
 ];
+
+it('B-966 → Refaktor UI/UX Des 2026: segarkan otomatis Permintaan adalah Toggle (aria-checked)', () => {
+  const src = baca('pages/Requests.tsx');
+  expect(src).toContain('<Toggle');
+  expect(src).toContain('checked={isLiveFeed}');
+  expect(src).not.toContain('onClick={() => setIsLiveFeed(!isLiveFeed)}');
+});
 
 describe('tombol sakelar 9 kelompok — aria-pressed per tombol (B-930; diperluas B-952/B-965/B-966)', () => {
   for (const { berkas, penanda, atribut } of kelompok) {

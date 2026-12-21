@@ -10,6 +10,10 @@ reviews:
     enabled: true
     drafts: false
   path_filters:
+    # Spec dijaga suite CI; mengecualikannya menjaga PR refactoring besar
+    # di bawah batas 100 berkas review (PR #281: 103 berkas, 78 spec).
+    - "!web/src/**/*.spec.ts"
+    - "!web/src/**/*.spec.tsx"
     - "!**/*.lock"
     - "!web/dist/**"
     - "!**/node_modules/**"

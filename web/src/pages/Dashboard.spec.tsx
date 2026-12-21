@@ -286,9 +286,11 @@ describe('Dashboard Page — Modularity & Integration Spec', () => {
     expect(screen.getByText('Panduan Cepat Memulai Route-X')).toBeInTheDocument();
     expect(screen.getByText('Tambah Penyedia Upstream')).toBeInTheDocument();
 
-    // 3. System Telemetry Section — collapsed by default, only toggle button visible
-    expect(screen.getByText('Runtime Telemetri Gateway')).toBeInTheDocument();
-    // Sub-items hidden when collapsed (default state)
+    // 3. Refaktor UI/UX Des 2026: runtime telemetri (dulu seksi terlipat
+    // di dasar Dasbor) pindah ke Kesehatan Sistem — Dasbor tidak lagi
+    // memuatnya; baris status menautkan ke halaman itu.
+    expect(screen.queryByText('Runtime Telemetri Gateway')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Kesehatan Sistem/ })).toBeInTheDocument();
 
     // 4. Performance Metrics Ribbon
     await waitFor(() => {
@@ -400,7 +402,33 @@ describe('Dashboard Page — Modularity & Integration Spec', () => {
     });
     fireEvent.click(actionBtn);
 
-    expect(mockNavigate).toHaveBeenCalledWith('/cli-integrations');
+    // Refaktor UI/UX Des 2026: rute kanonis Integrasi CLI kini
+    // /access/cli (alamat lama /cli-integrations hanya dialihkan App).
+    expect(mockNavigate).toHaveBeenCalledWith('/access/cli');
+  });
+
+  it('Refaktor UI/UX Des 2026: urutan halaman — baris status → panduan (onboarding belum tuntas) → KPI → grafik/umpan → matriks', async () => {
+    render(<Dashboard onNavigate={mockNavigate} />);
+
+    const panduan = await screen.findByText('Panduan Cepat Memulai Route-X');
+    const kpi = screen.getByText('Total Permintaan');
+    const matriks = screen.getByText('Status Kesehatan Penyedia Upstream');
+    const status = screen.getByText('Kontrol Gateway Route-X');
+    const sebelum = (a: Node, b: Node) =>
+      Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(sebelum(status, panduan)).toBe(true);
+    expect(sebelum(panduan, kpi)).toBe(true);
+    expect(sebelum(kpi, matriks)).toBe(true);
+  });
+
+  it('Refaktor UI/UX Des 2026: onboarding tuntas (setup + respons pertama) → panduan turun ke dasar halaman', async () => {
+    mockApiKeysFn.mockImplementation(async () => ({ items: [{ id: 'key-1', enabled: true }] }));
+
+    render(<Dashboard onNavigate={mockNavigate} />);
+
+    const panduan = await screen.findByText('Panduan Cepat Memulai Route-X');
+    const matriks = screen.getByText('Status Kesehatan Penyedia Upstream');
+    expect(Boolean(matriks.compareDocumentPosition(panduan) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
   });
 
   it('dapat menutup panduan onboarding cepat secara permanen', async () => {
@@ -513,9 +541,14 @@ describe('Dashboard Page — Modularity & Integration Spec', () => {
 
     render(<Dashboard onNavigate={mockNavigate} />);
 
+    // Audit tahap 2 butir 11: summary gagal saja tidak membuat hero
+    // merah — overview segar sukses, jadi status tetap Beroperasi
+    // dan kegagalannya dinamai banner polling.
     await waitFor(() => {
-      expect(screen.getByText(/Gateway Tidak Tersedia/i)).toBeInTheDocument();
+      expect(screen.getByText(/Ringkasan Telemetri sedang tidak merespons/)).toBeInTheDocument();
     });
+    expect(screen.getByText('Beroperasi')).toBeInTheDocument();
+    expect(screen.queryByText(/Gateway Tidak Tersedia/i)).not.toBeInTheDocument();
   });
 
   it('strip KPI saat ringkasan gagal dimuat: tanda hubung + keterangan gagal, BUKAN nol sehat (B-228)', async () => {
@@ -523,8 +556,9 @@ describe('Dashboard Page — Modularity & Integration Spec', () => {
 
     render(<Dashboard onNavigate={mockNavigate} />);
 
+    // Butir 11: hero mengikuti overview (sukses) — bukan loadError.
     await waitFor(() => {
-      expect(screen.getByText(/Gateway Tidak Tersedia/i)).toBeInTheDocument();
+      expect(screen.getByText('Beroperasi')).toBeInTheDocument();
     });
 
     // Versi lama merender "0 permintaan · 0.0% galat" hijau dari summary
@@ -724,6 +758,83 @@ describe('Dashboard Page — Modularity & Integration Spec', () => {
     expect(screen.getByText(/Pembaruan langsung gagal:/)).toBeInTheDocument();
     // Angka lama tetap tampil di bawah penandanya.
     expect(screen.getByText('1.250')).toBeInTheDocument();
+  });
+
+  it('cap KPI tidak dibatalkan refreshOverview yang menyela loadData; penanda basi memakai cap sumber tertua (tinjauan CodeRabbit PR #281)', async () => {
+    vi.useFakeTimers();
+    try {
+      const awal = new Date('2026-01-01T00:00:00Z').getTime();
+      const tKlik = awal + 600_000;
+      // Poll cepat 5 detik menyela loadData yang ditahan: cap
+      // summary hasil loadData itu tercatat pada tCap, bukan waktu
+      // muat awal.
+      const tCap = tKlik + 5_000;
+      const formatCap = (ts: number) =>
+        new Date(ts).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'medium' });
+      const tunda = <T,>() => {
+        let selesaikan!: (v: T) => void;
+        const janji = new Promise<T>((r) => {
+          selesaikan = r;
+        });
+        return { janji, selesaikan };
+      };
+
+      vi.setSystemTime(awal);
+      render(<Dashboard onNavigate={mockNavigate} />);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(screen.getByText('1.250')).toBeInTheDocument();
+
+      // loadData berikutnya ditahan di kelima sumbernya.
+      const dSummary = tunda<ObservabilitySummary>();
+      const dSeries = tunda<{ points: TimeSeriesPoint[] }>();
+      const dProviders = tunda<{ items: Provider[] }>();
+      const dOverview = tunda<SystemOverview>();
+      const dRequests = tunda<{ items: RequestLog[] }>();
+      mockSummaryFn.mockImplementationOnce(() => dSummary.janji);
+      mockSeriesFn.mockImplementationOnce(() => dSeries.janji);
+      mockProvidersFn.mockImplementationOnce(() => dProviders.janji);
+      mockOverviewFn.mockImplementationOnce(() => dOverview.janji);
+      mockRequestsFn.mockImplementationOnce(() => dRequests.janji);
+
+      vi.setSystemTime(tKlik);
+      fireEvent.click(screen.getByRole('button', { name: /segarkan/i }));
+
+      // refreshOverview (poll 5 detik) mulai DAN selesai selagi
+      // loadData di atas masih berjalan — seq bersama berpindah.
+      mockOverviewFn.mockImplementation(async () => MOCK_OVERVIEW);
+      mockRequestsFn.mockImplementation(async () => ({ items: MOCK_REQUESTS }));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5000);
+      });
+
+      // loadData selesai sesudahnya: summary/series tersimpan
+      // (loadSeqRef pemiliknya) walau bersamaTerkini false.
+      await act(async () => {
+        dSummary.selesaikan({ ...MOCK_SUMMARY, total_requests: 2500 });
+        dSeries.selesaikan({ points: MOCK_SERIES });
+        dProviders.selesaikan({ items: MOCK_PROVIDERS });
+        dOverview.selesaikan(MOCK_OVERVIEW);
+        dRequests.selesaikan({ items: MOCK_REQUESTS });
+      });
+      expect(screen.getByText('2.500')).toBeInTheDocument();
+
+      // Poll lambat berikutnya: summary gagal, sumber lain berhasil.
+      // Penanda basi wajib menyebut cap summary (tCap) — bukan waktu
+      // muat awal (cap lama yang dibatalkan selaan di atas) dan
+      // bukan waktu poll terakhir (sumber gagal tidak tampak segar).
+      mockSummaryFn.mockRejectedValue(new Error('ringkasan putus'));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(30000);
+      });
+      const penanda = screen.getByText(/data terakhir yang berhasil dimuat pada/);
+      expect(penanda.textContent).toContain(formatCap(tCap));
+      expect(penanda.textContent).not.toContain(formatCap(awal));
+      expect(screen.getByText('2.500')).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('B-322: polling 30 detik tidak mengembalikan hero ke "Memuat Status…"', async () => {

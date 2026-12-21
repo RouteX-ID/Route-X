@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { Dashboard } from './pages/Dashboard';
 import { Observability } from './pages/Observability';
+import { SystemHealth } from './pages/SystemHealth';
 import { ToastProvider } from './context/ToastContext';
 import { aturBahasaAktif } from './lib/bahasa/inti';
 
@@ -122,6 +123,9 @@ vi.mock('./api/client', async () => {
         })),
       },
       breakers: { list: vi.fn(async () => ({ items: [] })) },
+      // Refaktor UI/UX Des 2026: halaman Kesehatan Sistem memuat aturan
+      // perutean untuk gema konfigurasi panel pemutus sirkuit.
+      routing: { listAll: vi.fn(async () => ({ items: [] })) },
     },
   };
 });
@@ -142,7 +146,9 @@ describe('i18n PR-I2: render en Dasbor + Observabilitas', () => {
     expect(screen.getByText('Total Requests')).toBeInTheDocument();
     expect(screen.getByText('Total Tokens')).toBeInTheDocument();
     expect(screen.getByText('Estimated Cost')).toBeInTheDocument();
-    expect(screen.getByText('Latency')).toBeInTheDocument();
+    // Label KPI (span) dibedakan dari tombol metrik grafik "Latency"
+    // yang dimuat malas (pola Dashboard.spec).
+    expect(screen.getByText('Latency', { selector: 'span' })).toBeInTheDocument();
     expect(screen.getByText(/1 request not yet priced/)).toBeInTheDocument();
     expect(await screen.findByText('Traffic Volume & Dynamics')).toBeInTheDocument();
     expect(screen.getByText('Live Requests Feed')).toBeInTheDocument();
@@ -159,22 +165,37 @@ describe('i18n PR-I2: render en Dasbor + Observabilitas', () => {
         <Observability />
       </ToastProvider>,
     );
-    expect(await screen.findByText('System Health')).toBeInTheDocument();
-    expect(screen.getByText(/Monitor gateway telemetry/)).toBeInTheDocument();
+    // Refaktor UI/UX Des 2026: kesehatan sistem, server/pool, dan Uji
+    // Latensi pindah ke halaman Kesehatan Sistem (diuji di bawah);
+    // Analitik tinggal KPI, deret, dan komposisi.
+    expect(await screen.findByText('Traffic Composition')).toBeInTheDocument();
+    expect(screen.getByText(/Gateway traffic analytics/)).toBeInTheDocument();
     expect(screen.getAllByText('Error Rate').length).toBeGreaterThan(0);
     expect(screen.getByText('Token & Cost Consumption')).toBeInTheDocument();
     expect(screen.getByText('Cache Hit Ratio')).toBeInTheDocument();
     expect(screen.getByText('Telemetry Time Series & Analytics')).toBeInTheDocument();
-    expect(screen.getByText('Traffic Composition')).toBeInTheDocument();
-    expect(screen.getByText('Active Server & Connection Pool')).toBeInTheDocument();
-    expect(screen.getByText('Gateway Version')).toBeInTheDocument();
-    expect(screen.getByText('Live Test Gateway')).toBeInTheDocument();
-    expect(screen.getByText('Gateway Core & HTTP Proxy')).toBeInTheDocument();
-    expect(screen.getAllByText('NOT TESTED').length).toBeGreaterThan(0);
-    expect(screen.getByText('Session Cleanup')).toBeInTheDocument();
-    expect(screen.getByText(/Interval: every 12 hours/)).toBeInTheDocument();
+    expect(screen.queryByText('Active Server & Connection Pool')).not.toBeInTheDocument();
+    expect(screen.queryByText('Live Test Gateway')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Refresh observability data' })).toBeInTheDocument();
     expect(screen.queryByText('Kesehatan Sistem')).not.toBeInTheDocument();
     expect(screen.queryByText('Tingkat Kesalahan')).not.toBeInTheDocument();
+  });
+
+  it('Kesehatan Sistem en: pemeriksaan, pekerja latar, runtime tampil Inggris', async () => {
+    render(
+      <ToastProvider>
+        <SystemHealth onNavigate={vi.fn()} />
+      </ToastProvider>,
+    );
+    expect(await screen.findByText('Session Cleanup')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Checks' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Background Workers' })).toBeInTheDocument();
+    expect(screen.getByText('Live Test Gateway')).toBeInTheDocument();
+    expect(screen.getByText('Gateway Core & HTTP Proxy')).toBeInTheDocument();
+    expect(screen.getAllByText('NOT TESTED').length).toBeGreaterThan(0);
+    expect(screen.getByText('every 12 hours')).toBeInTheDocument();
+    expect(await screen.findByText('Gateway Version')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Test gateway latency' })).toBeInTheDocument();
+    expect(screen.queryByText('Pekerja Latar')).not.toBeInTheDocument();
   });
 });

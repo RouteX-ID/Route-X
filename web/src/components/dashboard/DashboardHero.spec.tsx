@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import { DashboardHero } from './DashboardHero';
 import type { SystemOverview } from '../../types';
 
@@ -9,7 +9,7 @@ import type { SystemOverview } from '../../types';
 // sah sesudah data benar-benar dimuat.
 
 const propsDasar = {
-  loadError: null,
+  overviewGagal: false,
   healthyProvidersCount: 0,
   totalProvidersCount: 0,
   providersTerukur: false,
@@ -45,8 +45,8 @@ describe('DashboardHero — kejujuran status selama muatan pertama (B-285)', () 
     expect(screen.getByText('4')).toBeInTheDocument();
   });
 
-  it('loadError → "Gateway Tidak Tersedia" (mengalahkan cabang muat)', () => {
-    render(<DashboardHero {...propsDasar} isLoading={false} loadError="jaringan putus" />);
+  it('overviewGagal → "Gateway Tidak Tersedia" (mengalahkan cabang muat)', () => {
+    render(<DashboardHero {...propsDasar} isLoading={false} overviewGagal={true} />);
 
     expect(screen.getByText('Gateway Tidak Tersedia')).toBeInTheDocument();
     expect(screen.queryByText('Beroperasi')).not.toBeInTheDocument();
@@ -58,10 +58,10 @@ describe('DashboardHero — kejujuran status selama muatan pertama (B-285)', () 
 // koneksi; menyebut gateway "Tidak Tersedia" menyesatkan diagnosis
 // karena gateway-nya hidup, akunnya saja yang tidak berizin. Pola
 // yang sama dengan strip KPI: penanda loadErrorIzin memilih teks.
-describe('DashboardHero — kejujuran sebab loadError izin (B-1537)', () => {
-  it('loadError + loadErrorIzin → "Akses Ditolak", BUKAN "Gateway Tidak Tersedia"', () => {
+describe('DashboardHero — kejujuran sebab overviewGagal izin (B-1537, audit tahap 2 butir 11)', () => {
+  it('overviewGagal + overviewGagalIzin → "Akses Ditolak", BUKAN "Gateway Tidak Tersedia"', () => {
     render(
-      <DashboardHero {...propsDasar} isLoading={false} loadError="Forbidden" loadErrorIzin={true} />,
+      <DashboardHero {...propsDasar} isLoading={false} overviewGagal={true} overviewGagalIzin={true} />,
     );
 
     expect(screen.getByText('Akses Ditolak')).toBeInTheDocument();
@@ -69,9 +69,9 @@ describe('DashboardHero — kejujuran sebab loadError izin (B-1537)', () => {
     expect(screen.queryByText('Beroperasi')).not.toBeInTheDocument();
   });
 
-  it('loadError jaringan (loadErrorIzin false) → tetap "Gateway Tidak Tersedia"', () => {
+  it('overviewGagal jaringan (overviewGagalIzin false) → tetap "Gateway Tidak Tersedia"', () => {
     render(
-      <DashboardHero {...propsDasar} isLoading={false} loadError="jaringan putus" loadErrorIzin={false} />,
+      <DashboardHero {...propsDasar} isLoading={false} overviewGagal={true} overviewGagalIzin={false} />,
     );
 
     expect(screen.getByText('Gateway Tidak Tersedia')).toBeInTheDocument();
@@ -94,9 +94,9 @@ describe('DashboardHero — warna status mengikuti sebab (Putaran UI/UX B-1540)'
   const titikStatus = (wadah: HTMLElement) =>
     wadah.querySelector('span[aria-hidden="true"]') as HTMLElement;
 
-  it('loadError izin → netral muted (text/bg-text-muted), BUKAN rose', () => {
+  it('overviewGagal izin → netral muted (text/bg-text-muted), BUKAN rose', () => {
     render(
-      <DashboardHero {...propsDasar} isLoading={false} loadError="Forbidden" loadErrorIzin={true} />,
+      <DashboardHero {...propsDasar} isLoading={false} overviewGagal={true} overviewGagalIzin={true} />,
     );
 
     const wadah = wadahStatus('Akses Ditolak');
@@ -106,9 +106,9 @@ describe('DashboardHero — warna status mengikuti sebab (Putaran UI/UX B-1540)'
     expect(titikStatus(wadah).className).not.toContain('bg-rose-500');
   });
 
-  it('loadError jaringan → rose DIPERTAHANKAN (pengunci perilaku sah)', () => {
+  it('overviewGagal jaringan → rose DIPERTAHANKAN (pengunci perilaku sah)', () => {
     render(
-      <DashboardHero {...propsDasar} isLoading={false} loadError="jaringan putus" loadErrorIzin={false} />,
+      <DashboardHero {...propsDasar} isLoading={false} overviewGagal={true} overviewGagalIzin={false} />,
     );
 
     const wadah = wadahStatus('Gateway Tidak Tersedia');
@@ -178,7 +178,7 @@ describe('DashboardHero — kejujuran muatan parsial (B-346)', () => {
     expect(screen.getByText('7')).toBeInTheDocument();
   });
 
-  it('overview tidak tiba (bukan loadError, bukan loading) → "Status Tidak Diketahui", in-flight "—"', () => {
+  it('overview tidak tiba (bukan overviewGagal, bukan loading) → "Status Tidak Diketahui", in-flight "—"', () => {
     render(
       <DashboardHero
         {...propsDasar}
@@ -194,5 +194,80 @@ describe('DashboardHero — kejujuran muatan parsial (B-346)', () => {
     expect(screen.queryByText('Beroperasi')).not.toBeInTheDocument();
     expect(screen.getByText('1/2')).toBeInTheDocument();
     expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(1);
+  });
+});
+
+// Refaktor UI/UX Des 2026: hero menjadi baris status tenang — URL
+// dasar klien bertombol salin (klaim "Tersalin" menunggu hasil
+// clipboard, pola B-1067/B-1082), tautan ke Kesehatan Sistem, dan
+// tepat SATU aksi primer; aksi lain senyap (ghost).
+describe('DashboardHero — baris status (Refaktor UI/UX Des 2026)', () => {
+  it('URL dasar origin + /v1 tampil dan tombol salin menyalinnya', async () => {
+    const tulis = vi.fn(async (_teks: string) => {});
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: tulis }, configurable: true });
+    render(<DashboardHero {...propsDasar} isLoading={false} />);
+
+    const url = `${window.location.origin}/v1`;
+    expect(screen.getByText(url)).toBeInTheDocument();
+    act(() => {
+      screen.getByRole('button', { name: 'Salin URL dasar gateway' }).click();
+    });
+    await screen.findByText('Tersalin');
+    expect(tulis).toHaveBeenCalledWith(url);
+  });
+
+  it('tautan Kesehatan Sistem menavigasi ke /system/health', () => {
+    const onNavigate = vi.fn();
+    render(<DashboardHero {...propsDasar} isLoading={false} onNavigate={onNavigate} />);
+    act(() => {
+      screen.getByRole('button', { name: /Kesehatan Sistem/ }).click();
+    });
+    expect(onNavigate).toHaveBeenCalledWith('/system/health');
+  });
+
+  it('tepat satu tombol primer (Riwayat Permintaan); Segarkan & Panduan senyap; tanpa tombol Integrasi CLI', () => {
+    const { container } = render(
+      <DashboardHero {...propsDasar} isLoading={false} onShowGuide={vi.fn()} />,
+    );
+    const primer = Array.from(container.querySelectorAll('button')).filter((b) =>
+      b.className.split(/\s+/).includes('bg-accent'),
+    );
+    expect(primer).toHaveLength(1);
+    expect(primer[0]).toHaveTextContent('Riwayat Permintaan');
+    expect(screen.getByRole('button', { name: 'Segarkan metrik dashboard' }).className).not.toContain('bg-accent');
+    expect(screen.getByRole('button', { name: 'Buka Panduan Cepat' }).className).not.toContain('bg-accent');
+    expect(screen.queryByRole('button', { name: 'Buka Integrasi CLI' })).toBeNull();
+  });
+});
+
+// Audit mandiri tahap 2 butir 11/8: overview basi yang gagal
+// berulang tidak hijau; hitungan upstream terpotong berpenanda +.
+describe('DashboardHero — audit tahap 2 butir 11/8', () => {
+  it('overview ada tetapi overviewGagal → "Gateway Tidak Tersedia", bukan hijau dari potret basi', () => {
+    render(
+      <DashboardHero
+        {...propsDasar}
+        isLoading={false}
+        overviewGagal={true}
+        overview={{ in_flight_requests: 3 } as SystemOverview}
+      />,
+    );
+    expect(screen.getByText('Gateway Tidak Tersedia')).toBeInTheDocument();
+    expect(screen.queryByText('Beroperasi')).not.toBeInTheDocument();
+  });
+
+  it('providersTerpotong → hitungan "2/3+"', () => {
+    render(
+      <DashboardHero
+        {...propsDasar}
+        isLoading={false}
+        providersTerukur={true}
+        providersTerpotong={true}
+        healthyProvidersCount={2}
+        totalProvidersCount={3}
+        overview={{ in_flight_requests: 0 } as SystemOverview}
+      />,
+    );
+    expect(screen.getByText('2/3+')).toBeInTheDocument();
   });
 });

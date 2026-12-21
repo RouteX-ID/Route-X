@@ -123,9 +123,10 @@ describe('P-02: kendali tersegmentasi Dasbor dua baris di bawah lebar kartu 510p
         setTimeWindow={() => {}}
       />,
     );
-    const grup = screen.getByRole('group', {
-      name: 'Pilih jenis metrik dan rentang waktu grafik',
-    });
+    // Audit tahap 2 butir 13: dua grup berlabel masing-masing.
+    const grupMetrik = screen.getByRole('group', { name: 'Pilih jenis metrik grafik' });
+    expect(screen.getByRole('group', { name: 'Pilih rentang waktu grafik' })).toBeInTheDocument();
+    const grup = grupMetrik.parentElement!;
     // Wadah menumpuk vertikal di bawah lebar kartu 510px, sebaris lagi di atasnya.
     expect(grup.className).toContain('flex-col');
     expect(grup.className).toContain('@[510px]:flex-row');

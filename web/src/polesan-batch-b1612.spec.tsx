@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { ToastProvider } from './context/ToastContext';
-import { SystemHealthSection } from './components/observability/SystemHealthSection';
+import { PanelPekerjaLatar } from './components/health/PanelPekerjaLatar';
+import type { BackgroundJob } from './types';
 import { labelNamaPekerjaan } from './lib/labelStatus';
 
 // Spec pengunci Batch B-1612 (sisa Q-07): tiga nama pekerja backend
@@ -94,9 +94,12 @@ describe('B-1612 — tiga nama pekerja sisa Q-07 terpetakan', () => {
     }
   });
 
+  // Refaktor UI/UX Des 2026: kartu pekerja (judul h4) menjadi BARIS
+  // padat PanelPekerjaLatar di halaman Kesehatan Sistem — label
+  // Indonesia kini teks utama tombol baris (bukan heading per kartu),
+  // nama mentah tetap subteks mono.
   it('kartu pekerja: judul Indonesia untuk ketiga nama, nama mentah hanya subteks', async () => {
-    mockJobs.mockResolvedValue({
-      items: [
+    const jobs: BackgroundJob[] = [
         {
           name: 'provider_health_checker',
           interval: 'every 5m',
@@ -118,29 +121,26 @@ describe('B-1612 — tiga nama pekerja sisa Q-07 terpetakan', () => {
           last_run_at: '2026-11-21T01:00:00Z',
           last_duration_ms: 45,
         },
-      ],
-    });
+    ];
     render(
-      <ToastProvider>
-        <SystemHealthSection />
-      </ToastProvider>,
+      <PanelPekerjaLatar jobs={jobs} memuat={false} gagal={false} sedangDipicu={new Set()} onJalankan={vi.fn()} />,
     );
     expect(
-      await screen.findByRole('heading', { name: 'Pemeriksa Kesehatan Penyedia' }),
+      await screen.findByRole('button', { name: /^Pemeriksa Kesehatan Penyedia/ }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('heading', { name: 'Penjadwal Rekap Penggunaan' }),
+      screen.getByRole('button', { name: /^Penjadwal Rekap Penggunaan/ }),
     ).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Pembersih Retensi' })).toBeInTheDocument();
-    // Nama mentah TIDAK lagi menjadi judul (heading) kartu mana pun.
+    expect(screen.getByRole('button', { name: /^Pembersih Retensi/ })).toBeInTheDocument();
+    // Nama mentah TIDAK lagi menjadi label utama baris mana pun.
     expect(
-      screen.queryByRole('heading', { name: 'provider_health_checker' }),
+      screen.queryByRole('button', { name: /^provider_health_checker/ }),
     ).not.toBeInTheDocument();
     expect(
-      screen.queryByRole('heading', { name: 'usage_rollup_scheduler' }),
+      screen.queryByRole('button', { name: /^usage_rollup_scheduler/ }),
     ).not.toBeInTheDocument();
     expect(
-      screen.queryByRole('heading', { name: 'retention_cleaner' }),
+      screen.queryByRole('button', { name: /^retention_cleaner/ }),
     ).not.toBeInTheDocument();
     // Nama mentah tetap tampil sebagai subteks (aturan tampil Q-07).
     expect(screen.getByText('provider_health_checker')).toBeInTheDocument();

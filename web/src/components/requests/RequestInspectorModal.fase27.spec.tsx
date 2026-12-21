@@ -64,7 +64,8 @@ describe('RequestInspectorModal — klaim kosong timeline saat events gagal (B-5
       eventsGagal: true,
       error: 'Sebagian data inspector gagal dimuat — events: boom',
     });
-    expect(screen.getByText(PENANDA_GAGAL)).toBeInTheDocument();
+    // Butir 14: penanda yang sama kini juga legenda waterfall.
+    expect(screen.getAllByText(PENANDA_GAGAL).length).toBeGreaterThanOrEqual(1);
     expect(screen.queryByText(KLAIM_KOSONG)).not.toBeInTheDocument();
   });
 
