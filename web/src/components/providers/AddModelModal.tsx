@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useContext, useState } from 'react';
+import { QueryClientContext } from '@tanstack/react-query';
 import type { Provider } from '../../types';
 import type { api as apiClient } from '../../api/client';
 import { useDaftarkanPemeriksaKotor } from '../../lib/useDaftarkanPemeriksaKotor';
@@ -39,6 +40,10 @@ export const AddModelModal: React.FC<AddModelModalProps> = ({
   pilihanPenyedia,
 }) => {
   const { t } = useBahasa();
+  // CodeRabbit PR #282: tambah model mengubah jumlah model kartu
+  // penyedia (query kanonis katalog) — invalidasi sesudah sukses.
+  // Konteks opsional agar spec unit tanpa provider tetap sah.
+  const queryClient = useContext(QueryClientContext);
   const [newModelName, setNewModelName] = useState('');
   const [idPenyediaPilihan, setIdPenyediaPilihan] = useState('');
   const [galatPenyedia, setGalatPenyedia] = useState(false);
@@ -87,9 +92,7 @@ export const AddModelModal: React.FC<AddModelModalProps> = ({
       setIdPenyediaPilihan('');
       onClose();
       await loadProviderDetails(penyediaTujuan.id);
-      // Tanpa invalidasi ['models']: tidak ada konsumen TanStack
-      // Query untuk daftar model global sejak konsolidasi Client
-      // (lihat catatan FE-22 di Providers.tsx handleSyncModels).
+      await queryClient?.invalidateQueries({ queryKey: ['katalogModel', 'kanonik'] });
     } catch (err: unknown) {
       const errMsg = pesanGalatMentah(err);
       toast.error(t('penyedia.gagalTambahModel', { pesan: errMsg }));

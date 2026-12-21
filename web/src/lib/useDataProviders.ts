@@ -253,6 +253,11 @@ export function useDataProviders(opsi: {
       const msg = pesanHasilSinkron(res, prov.display_name || prov.name, bahasaAktif());
       toast.success(msg, t('penyedia.modelDisinkronkan'));
       await loadProviderDetails(prov.id);
+      // CodeRabbit PR #282: jumlah model per kartu membaca query
+      // kanonis katalog — sinkronisasi mengubah pemetaan aktif,
+      // jadi cache itu wajib diinvalidasi, staleTime 0 saja tidak
+      // memicu muat ulang sesudah mutasi.
+      await queryClient.invalidateQueries({ queryKey: ['katalogModel', 'kanonik'] });
       // Catatan FE-22 (PR-F1, ronde 1 Neon): daftar model global TIDAK
       // lagi dikonsumsi lewat TanStack Query — halaman APIKeys lama
       // dilebur ke Client pada konsolidasi 6 Des 2026 dan seluruh
@@ -376,9 +381,9 @@ export function useDataProviders(opsi: {
       await api.providers.deleteModel(selectedProvider.id, modelMapping.id);
       toast.success(t('penyedia.modelDicopotPesan', { nama: modelMapping.upstream_model_name }), t('penyedia.modelDicopot'));
       await loadProviderDetails(selectedProvider.id);
-      // Tanpa invalidasi ['models']: tidak ada konsumen TanStack
-      // Query untuk daftar model global (lihat catatan di
-      // handleSyncModels).
+      // CodeRabbit PR #282: hapus pemetaan mengubah jumlah model
+      // kartu — invalidasi query kanonis katalog seperti sinkron.
+      await queryClient.invalidateQueries({ queryKey: ['katalogModel', 'kanonik'] });
     } catch (err) {
       toast.error(t('penyedia.gagalHapusModel', { pesan: pesanGalatMentah(err) }));
     } finally {

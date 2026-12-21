@@ -43,9 +43,9 @@ export const EgressProbeFeedback: React.FC<EgressProbeFeedbackProps> = ({
       ) : (
         <AlertCircle className="w-5 h-5 shrink-0 text-red-400 mt-0.5" />
       )}
-      <div className="flex-1 space-y-1">
-        <div className="flex items-center justify-between">
-          <span className="font-bold uppercase tracking-wider">
+      <div className="flex-1 min-w-0 space-y-1">
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+          <span className="font-bold uppercase tracking-wider [overflow-wrap:anywhere]">
             {feedback.poolName
               ? t(isHealthy ? 'egress.ujiBerhasilPool' : 'egress.ujiGagalPool', { nama: feedback.poolName })
               : isHealthy

@@ -144,7 +144,13 @@ export const Egress: React.FC = () => {
     setProbeFeedback(null);
     try {
       const res = await api.egress.test(id);
-      if (probeSeqRef.current !== seq) return;
+      // CodeRabbit PR #282: endpoint probe menyimpan kesehatan
+      // pool sebelum merespons — respons usang pun wajib
+      // menyegarkan daftar; seq hanya menjaga banner/toast.
+      if (probeSeqRef.current !== seq) {
+        void loadPools();
+        return;
+      }
 
       const isHealthy =
         (res.status === 'healthy' || res.success === true) &&
@@ -162,7 +168,10 @@ export const Egress: React.FC = () => {
       }
       void loadPools();
     } catch (err: unknown) {
-      if (probeSeqRef.current !== seq) return;
+      if (probeSeqRef.current !== seq) {
+        void loadPools();
+        return;
+      }
       setProbeFeedback(null);
       const message = getErrorMessage(err);
       toast.error(t('egress.ujiKoneksiGagal', { pesan: message }), t('egress.ujiEgressGagal'), { dedupeKey: `probe-${id}` });
