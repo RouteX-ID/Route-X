@@ -88,7 +88,7 @@ describe('cleanup unmount timer salin (B-927)', () => {
 
   it('QuickStartGuide memakai DUA instans hook (kode + resep), tanpa timer lokal', () => {
     const src = baca('components/dashboard/QuickStartGuide.tsx');
-    expect(src.match(/useStatusSalin\(false\)/g)).toHaveLength(2);
+    expect(src.match(/useStatusSalin</g)).toHaveLength(2); // butir 12: terikat tab/resep
     expect(src).not.toContain('CopyTimerRef');
   });
 

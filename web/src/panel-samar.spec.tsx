@@ -126,8 +126,8 @@ describe('Panel Samar B-1623 — pindai sumber halaman', () => {
     // (KpiStrip) berpemisah garis rambut — komponen bersama dengan
     // ribbon Dasbor sehingga keduanya identik.
     expect(obs.split('<KpiCell>').length - 1).toBe(4);
-    expect(obs.split('<KpiStrip>').length - 1).toBe(1);
-    expect(baca('components/dashboard/PerformanceMetricsRibbon.tsx')).toContain('<KpiStrip>');
+    expect(obs.split('<KpiStrip').length - 1).toBe(1); // butir 10: ber-aria-busy refetch
+    expect(baca('components/dashboard/PerformanceMetricsRibbon.tsx')).toContain('<KpiStrip');
     const strip = baca('components/common/KpiStrip.tsx');
     expect(strip).toContain('grid grid-cols-2 lg:grid-cols-4 bg-bg-surface-1/40 border border-border/60 rounded-xl');
     expect(obs).not.toContain('min-w-0 bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5');
@@ -136,13 +136,13 @@ describe('Panel Samar B-1623 — pindai sumber halaman', () => {
 
   it('P-05/P-06/P-07: ketiga section Observabilitas berpanel; kepala melepas border-b', () => {
     expect(obs).toContain(
-      '<section aria-label={t(\'observabilitas.deretJudul\')} className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">',
+      '<section aria-label={t(\'observabilitas.deretJudul\')} aria-busy={isLoading && seriesAktif.length > 0}',
     );
     // Refaktor UI/UX Des 2026: kartu Server Aktif & Pool Koneksi pindah
     // ke Kesehatan Sistem; seksi komposisi kini selebar halaman (tanpa
     // lg:col-span-2) dengan panel samar yang sama.
     expect(obs).toContain(
-      '<section aria-label={t(\'observabilitas.komposisiJudul\')} className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">',
+      '<section aria-label={t(\'observabilitas.komposisiJudul\')} aria-busy={isLoading && breakdownsAktif.length > 0}',
     );
     expect(obs).not.toContain('observabilitas.serverPoolJudul');
     expect(obs).not.toContain('sm:justify-between border-b border-border pb-2');

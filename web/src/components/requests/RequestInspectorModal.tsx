@@ -211,9 +211,20 @@ export const RequestInspectorDrawer: React.FC<RequestInspectorDrawerProps> = ({
   const [isCurlCopied, setIsCurlCopied] = useState(false);
   const [activeInspectorTab, setActiveInspectorTab] = useState<TabInspector>('payload');
   const curlTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
+  // Butir 12/15: indikator tersalin direset saat request berganti;
+  // hasil janji salin diabaikan bila request sudah berganti atau
+  // komponen unmount (tanpa setState/toast sesudahnya).
+  const requestIdRef = useRef<string | null>(null);
+  const terpasangRef = useRef(true);
+  const idRequestSemasa = request ? request.id || request.request_id : null;
   useEffect(() => {
+    requestIdRef.current = idRequestSemasa;
+    setIsCurlCopied(false);
+  }, [idRequestSemasa]);
+  useEffect(() => {
+    terpasangRef.current = true;
     return () => {
+      terpasangRef.current = false;
       if (curlTimerRef.current) {
         clearTimeout(curlTimerRef.current);
         curlTimerRef.current = null;
@@ -223,10 +234,16 @@ export const RequestInspectorDrawer: React.FC<RequestInspectorDrawerProps> = ({
 
   if (!request) return null;
 
+  // Butir 5: cURL hanya disusun/disalin dari payload nyata yang
+  // sudah tiba — selama memuat atau payload absen, salin nonaktif.
+  const curlTersedia = !memuat && payload != null;
   const handleCopyAsCurl = async () => {
+    if (!curlTersedia) return;
+    const idDisalin = idRequestSemasa;
     const curlCmd = generateCurlCommand(request, payload);
     try {
       await copyTextToClipboard(curlCmd);
+      if (!terpasangRef.current || requestIdRef.current !== idDisalin) return;
       setIsCurlCopied(true);
       toast.success(t('permintaan.curlDisalinToast'), t('permintaan.disalin'));
       if (curlTimerRef.current) clearTimeout(curlTimerRef.current);
@@ -235,6 +252,7 @@ export const RequestInspectorDrawer: React.FC<RequestInspectorDrawerProps> = ({
         setIsCurlCopied(false);
       }, 2000);
     } catch (err: unknown) {
+      if (!terpasangRef.current || requestIdRef.current !== idDisalin) return;
       const msg = pesanGalatMentah(err);
       toast.error(t('permintaan.gagalSalinCurl', { pesan: msg }));
     }
@@ -304,6 +322,7 @@ export const RequestInspectorDrawer: React.FC<RequestInspectorDrawerProps> = ({
           <Button
             size="sm"
             variant="secondary"
+            disabled={!curlTersedia}
             onClick={handleCopyAsCurl}
             title={isCurlCopied ? t('permintaan.tersalinSeru') : t('permintaan.salinCurlJudul')}
             aria-label={isCurlCopied ? t('permintaan.tersalin') : t('permintaan.salinCurlAria')}
@@ -467,8 +486,12 @@ export const RequestInspectorDrawer: React.FC<RequestInspectorDrawerProps> = ({
             <h3 className="font-semibold text-text-secondary">{t('permintaan.jejakLatensi')}</h3>
             <span className="font-mono text-text-primary font-bold tabular-nums">{formatDurasiMs(request.duration_ms)}</span>
           </div>
-          <div className="w-full h-2.5 bg-bg-base rounded-full overflow-hidden flex border border-border/50">
-            {events.length > 0 ? (
+          <div className="w-full h-2.5 bg-bg-base rounded-full overflow-hidden flex border border-border/50" aria-busy={memuat}>
+            {memuat || (eventsGagal && events.length === 0) ? (
+              // Butir 14: events memuat/gagal — batang penuh seolah
+              // rincian lengkap adalah klaim palsu; trek kosong.
+              <div style={{ width: '0%' }} className={WATERFALL_COLOR} />
+            ) : events.length > 0 ? (
               events.map((ev, idx) => {
                 // Lebar persis sebanding durasi total, tanpa jepit minimum
                 // yang menggelembungkan segmen kecil; minWidth 2px hanya
@@ -493,7 +516,11 @@ export const RequestInspectorDrawer: React.FC<RequestInspectorDrawerProps> = ({
             )}
           </div>
           <div className="flex flex-wrap items-center gap-3 text-label text-text-muted pt-0.5">
-            {events.length > 0 ? (
+            {memuat ? (
+              <span>{t('permintaan.memuat')}</span>
+            ) : eventsGagal && events.length === 0 ? (
+              <span>{t('permintaan.riwayatEventGagal')}</span>
+            ) : events.length > 0 ? (
               events.map((ev, idx) => (
                 <span key={idx} className="flex items-center gap-1 font-mono">
                   <span className={`w-2 h-2 rounded-full ${WATERFALL_COLOR}`} aria-hidden="true" />
@@ -546,7 +573,7 @@ export const RequestInspectorDrawer: React.FC<RequestInspectorDrawerProps> = ({
         {/* Payload JSON / Header HTTP / cURL — tab penuh B-895. */}
         <section className="pt-4 border-t border-border/60">
           <div className={`${kelasTrekSegmen} w-fit mb-3 overflow-x-auto scrollbar-none`} role="tablist" aria-label={t('permintaan.tabKontenAria')}>
-            {TAB.map((tab) => (
+            {TAB.map((tab, idx) => (
               <button
                 key={tab.id}
                 type="button"
@@ -554,8 +581,23 @@ export const RequestInspectorDrawer: React.FC<RequestInspectorDrawerProps> = ({
                 id={`inspector-tab-${tab.id}`}
                 aria-controls={`inspector-panel-${tab.id}`}
                 aria-selected={activeInspectorTab === tab.id}
+                tabIndex={activeInspectorTab === tab.id ? 0 : -1}
                 onClick={() => setActiveInspectorTab(tab.id)}
-                className={`${kelasSegmen(activeInspectorTab === tab.id, 'min-h-[44px] sm:min-h-[30px]')} gap-1.5`}
+                onKeyDown={(e) => {
+                  // Butir 13 pola APG: roving tabindex + panah/Home/End.
+                  const tujuan =
+                    e.key === 'ArrowRight' ? TAB[(idx + 1) % TAB.length]
+                    : e.key === 'ArrowLeft' ? TAB[(idx - 1 + TAB.length) % TAB.length]
+                    : e.key === 'Home' ? TAB[0]
+                    : e.key === 'End' ? TAB[TAB.length - 1]
+                    : null;
+                  if (tujuan) {
+                    e.preventDefault();
+                    setActiveInspectorTab(tujuan.id);
+                    document.getElementById(`inspector-tab-${tujuan.id}`)?.focus();
+                  }
+                }}
+                className={`${kelasSegmen(activeInspectorTab === tab.id, 'min-h-[44px] sm:pointer-fine:min-h-[30px]')} gap-1.5`}
               >
                 {tab.ikon}
                 <span>{tab.label}</span>
@@ -573,7 +615,10 @@ export const RequestInspectorDrawer: React.FC<RequestInspectorDrawerProps> = ({
               ) : !reqHeadersAda && !resHeadersAda ? (
                 <div className="flex items-start gap-2.5 text-xs text-text-secondary">
                   <Info className="w-4 h-4 text-text-muted shrink-0 mt-px" aria-hidden="true" />
-                  <p>{t('permintaan.headerTidakDisimpan')}</p>
+                  {/* Butir 6: klaim definitif "tidak disimpan" hanya
+                      untuk 404 sah / payload tiba tanpa header;
+                      payload gagal dimuat = belum terukur. */}
+                  <p>{payloadTidakTersimpan || payload != null ? t('permintaan.headerTidakDisimpan') : t('permintaan.headerBelumTerukur')}</p>
                 </div>
               ) : (
                 <>
@@ -607,9 +652,29 @@ export const RequestInspectorDrawer: React.FC<RequestInspectorDrawerProps> = ({
           {activeInspectorTab === 'curl' && (
             <div role="tabpanel" id="inspector-panel-curl" aria-labelledby="inspector-tab-curl" className="space-y-2 text-xs">
               <span className="text-text-muted font-semibold block">{t('permintaan.perintahCurl')}</span>
-              <pre className="p-3 bg-bg-base rounded-inner border border-border/60 font-mono text-label overflow-x-auto max-h-56 whitespace-pre-wrap text-text-primary">
-                {generateCurlCommand(request, payload)}
-              </pre>
+              {memuat ? (
+                <p className="text-xs text-text-muted">{t('permintaan.memuat')}</p>
+              ) : payload == null ? (
+                // Butir 5: sejajar gerbang Payload/Header — tanpa
+                // payload tidak ada cURL karangan yang ditampilkan.
+                <div className="flex items-start gap-2.5 text-xs text-text-secondary">
+                  <Info className="w-4 h-4 text-text-muted shrink-0 mt-px" aria-hidden="true" />
+                  <p>{t('permintaan.curlBelumTersedia')}</p>
+                </div>
+              ) : (
+                <>
+                  {payload.truncated && (
+                    <div className="text-label text-amber-500">
+                      {payload.size_bytes != null
+                        ? t('permintaan.payloadTerpotong', { ukuran: payload.size_bytes })
+                        : t('permintaan.payloadTerpotongTanpaUkuran')}
+                    </div>
+                  )}
+                  <pre className="p-3 bg-bg-base rounded-inner border border-border/60 font-mono text-label overflow-x-auto max-h-56 whitespace-pre-wrap text-text-primary">
+                    {generateCurlCommand(request, payload)}
+                  </pre>
+                </>
+              )}
             </div>
           )}
 
@@ -625,7 +690,9 @@ export const RequestInspectorDrawer: React.FC<RequestInspectorDrawerProps> = ({
               <div className="space-y-3 text-xs">
                 {payload.truncated && (
                   <div className="text-label text-amber-500">
-                    {t('permintaan.payloadTerpotong', { ukuran: payload.size_bytes ?? 0 })}
+                    {payload.size_bytes != null
+                      ? t('permintaan.payloadTerpotong', { ukuran: payload.size_bytes })
+                      : t('permintaan.payloadTerpotongTanpaUkuran')}
                   </div>
                 )}
                 <div>

@@ -33,8 +33,8 @@ describe('LiveRequestsFeed (audit3 B-006 nested-interactive)', () => {
       />
     );
 
-    const barisA = screen.getByRole('button', { name: /Buka permintaan gpt-5 di halaman Permintaan/ });
-    const barisB = screen.getByRole('button', { name: /Buka permintaan claude-x di halaman Permintaan/ });
+    const barisA = screen.getByRole('button', { name: /Buka permintaan gpt-5, status 200, durasi 120 ms, token 15, .*di halaman Permintaan/ });
+    const barisB = screen.getByRole('button', { name: /Buka permintaan claude-x, status 500, .*di halaman Permintaan/ });
     expect(barisA.tagName).toBe('BUTTON');
     expect(barisB.tagName).toBe('BUTTON');
 
@@ -54,7 +54,7 @@ describe('LiveRequestsFeed (audit3 B-006 nested-interactive)', () => {
         onNavigate={onNavigate}
       />
     );
-    fireEvent.click(screen.getByRole('button', { name: /Buka permintaan gpt-5 di halaman Permintaan/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Buka permintaan gpt-5, status 200, durasi 120 ms, token 15, .*di halaman Permintaan/ }));
     expect(onNavigate).toHaveBeenCalledWith('/requests');
   });
 

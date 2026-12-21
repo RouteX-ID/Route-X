@@ -10,6 +10,9 @@ import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 export interface PerformanceMetricsRibbonProps {
   summary: ObservabilitySummary | null;
   isLoading?: boolean;
+  // Butir 10: refetch latar — data lama tetap tampil, ditandai
+  // sibuk ringan (aria-busy + redup), bukan skeleton pengganti.
+  menyegarkan?: boolean;
   loadError?: string | null;
   // B-1532: loadError lahir dari penolakan izin 403 (non-admin
   // memang tidak berizin atas endpoint data, B-102) — keterangannya
@@ -34,6 +37,7 @@ export interface PerformanceMetricsRibbonProps {
 export const PerformanceMetricsRibbon: React.FC<PerformanceMetricsRibbonProps> = ({
   summary,
   isLoading = false,
+  menyegarkan = false,
   loadError = null,
   loadErrorIzin = false,
   onNavigate,
@@ -138,7 +142,7 @@ export const PerformanceMetricsRibbon: React.FC<PerformanceMetricsRibbonProps> =
   }
 
   return (
-    <KpiStrip>
+    <KpiStrip aria-busy={menyegarkan} className={menyegarkan ? 'opacity-60 transition-opacity' : undefined}>
       {/* Metrik 1: Total Requests */}
       <KpiCell>
         <span className={labelKelas}>{t('dasbor.totalPermintaan')}</span>
@@ -178,10 +182,9 @@ export const PerformanceMetricsRibbon: React.FC<PerformanceMetricsRibbonProps> =
       {/* Metrik 3: Estimated Cost */}
       <KpiCell>
         <span className={labelKelas}>{t('dasbor.estimasiBiaya')}</span>
-        {/* W2-13: presisi total periode disamakan 4 digit seperti
-            Observability (sebelumnya 8 — angka yang sama terbaca
-            berbeda antarlayar). */}
-        <div className={nilaiKelas} title={formatUSD(summary?.total_cost_usd, 4)}>{formatUSD(summary?.total_cost_usd, 4)}</div>
+        {/* Butir 14: 6 digit seperti baris permintaan — 4 digit
+            membuat total $0,00004 tampil $0 (seolah gratis). */}
+        <div className={nilaiKelas} title={formatUSD(summary?.total_cost_usd, 6)}>{formatUSD(summary?.total_cost_usd, 6)}</div>
         <div className={subKelas}>
           {(summary?.unpriced_requests ?? 0) > 0
             ? tJamak('dasbor.belumBertarifSatu', 'dasbor.belumBertarifLain', summary?.unpriced_requests ?? 0)

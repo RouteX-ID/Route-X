@@ -122,6 +122,7 @@ vi.mock('../api/client', async () => {
       },
       providers: {
         list: (params?: Record<string, unknown>) => mockProvidersFn(params),
+        listAll: () => mockProvidersFn(),
       },
     },
   };
@@ -683,7 +684,12 @@ describe('Requests Page — Modular Architecture & Integration Spec', () => {
     });
 
     const mobileCard = await screen.findByTestId('request-card-mobile-req-uuid-2');
-    fireEvent.keyDown(mobileCard, { key: 'Enter', code: 'Enter' });
+    // Audit tahap 2 butir 13: kartu adalah <button> asli — Enter/
+    // Space adalah aktivasi bawaan peramban (jsdom tidak
+    // mensintesis klik dari keyDown), jadi yang dikunci di sini
+    // elemen tombolnya + klik membuka inspector.
+    expect(mobileCard.tagName).toBe('BUTTON');
+    fireEvent.click(mobileCard);
 
     await waitFor(() => {
       expect(screen.getByText('Detail Permintaan & Linimasa Peristiwa')).toBeInTheDocument();

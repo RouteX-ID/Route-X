@@ -22,6 +22,8 @@ export interface ProviderHealthMatrixProps {
   // membedakan "sedang dimuat" dari "gagal dimuat".
   providersTerukur?: boolean;
   memuat?: boolean;
+  // Butir 10: refetch latar berpenanda sibuk ringan.
+  menyegarkan?: boolean;
 }
 
 const getProtocolBadge = (kind: string): string => {
@@ -64,10 +66,11 @@ export const ProviderHealthMatrix: React.FC<ProviderHealthMatrixProps> = ({
   onNavigate,
   providersTerukur = false,
   memuat = false,
+  menyegarkan = false,
 }) => {
   const { t } = useBahasa();
   return (
-    <div className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">
+    <div aria-busy={menyegarkan && providers.length > 0} className={`bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5 ${menyegarkan && providers.length > 0 ? 'opacity-60 transition-opacity' : ''}`}>
       <div className="flex items-center justify-between gap-3 mb-1">
         {/* Refaktor UI/UX Des 2026: judul membungkus di bawah 480px
             (dulu "Status Kesehatan Penyedia…" terpotong di 320px). */}

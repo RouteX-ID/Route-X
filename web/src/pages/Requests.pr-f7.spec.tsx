@@ -65,6 +65,7 @@ vi.mock('../api/client', async () => {
       },
       providers: {
         list: (params?: Record<string, unknown>) => mockProvidersFn(params),
+        listAll: () => mockProvidersFn(),
       },
     },
   };

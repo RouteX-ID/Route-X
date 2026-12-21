@@ -78,7 +78,7 @@ function formatNilaiTooltipObs(metrik: string, value: unknown): [string, string]
   if (value === null || value === undefined) return ['—', labelMetrikGrafik(metrik)];
   const num = Number(value);
   if (!Number.isFinite(num)) return [String(value ?? ''), labelMetrikGrafik(metrik)];
-  if (metrik === 'cost') return [formatUSD(num, 4), terjemah('observabilitas.biayaUsd')];
+  if (metrik === 'cost') return [formatUSD(num, 6), terjemah('observabilitas.biayaUsd')]; // butir 14: 4 digit membuat $0,00004 tampil $0
   if (metrik === 'latency') return [`${formatDesimal(num, 1)} ms`, terjemah('umum.latensi')];
   if (metrik === 'tokens') return [`${formatAngka(num)}`, terjemah('umum.totalToken')];
   // B-1673: desimal id-ID (koma) lewat formatDesimal/formatPersen —
@@ -174,7 +174,12 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
   // (summary + series) sesudah pindah rentang tetap memakai deret lama
   // sebagai fallback lalu membaginya dengan windowSeconds baru.
   const [seriesWindow, setSeriesWindow] = useState<string | null>(null);
+  const [seriesMetric, setSeriesMetric] = useState<string | null>(null);
   const [breakdownsWindow, setBreakdownsWindow] = useState<string | null>(null);
+  // Audit mandiri tahap 2 butir 1: rincian terikat PASANGAN
+  // (jendela, dimensi) — ganti dimensi tidak menampilkan rincian
+  // dimensi lama berlabel dimensi baru.
+  const [breakdownsDimensi, setBreakdownsDimensi] = useState<string | null>(null);
   const [breakdownBy, setBreakdownBy] = useState<'provider' | 'model' | 'api_key'>('provider');
   const [summary, setSummary] = useState<ObservabilitySummary | null>(null);
   // FE-36 (PR-F5): summary wajib terikat jendelanya — tanpa ikatan ini,
@@ -226,13 +231,23 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
   // terbaru dan menimpa tampilannya — grafik tidak lagi cocok dengan
   // kontrol yang sedang dipilih operator.
   const loadReqRef = React.useRef(0);
+  // Butir 15: penjaga unmount — hasil fetch tidak menulis state
+  // sesudah halaman ditinggalkan.
+  const mountedRef = React.useRef(true);
+  React.useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const loadData = async () => {
     const reqId = ++loadReqRef.current;
     const jendelaDiminta = windowTime;
+    const dimensiDiminta = breakdownBy;
+    const metricQuery = (metric === 'throughput' || metric === 'error_rate') ? 'requests' : metric;
     setIsLoading(true);
     try {
-      const metricQuery = (metric === 'throughput' || metric === 'error_rate') ? 'requests' : metric;
       const [sRes, bRes, sumRes, cRes] = await Promise.allSettled([
         api.observability.series(metricQuery, windowTime),
         api.observability.breakdown(breakdownBy, windowTime),
@@ -240,23 +255,39 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
         api.system.cacheStats(),
       ]);
 
-      if (loadReqRef.current !== reqId) return;
-      if (sRes.status === 'fulfilled') {
-        setSeries(sRes.value?.points || []);
+      if (!mountedRef.current || loadReqRef.current !== reqId) return;
+      // Butir 17 (konsisten Dasbor): fulfilled bernilai null adalah
+      // kegagalan kontrak, bukan data kosong yang sah.
+      const sOk = sRes.status === 'fulfilled' && sRes.value != null;
+      const bOk = bRes.status === 'fulfilled' && bRes.value != null;
+      const sumOk = sumRes.status === 'fulfilled' && sumRes.value != null;
+      const cOk = cRes.status === 'fulfilled' && cRes.value != null;
+      if (sOk && sRes.status === 'fulfilled') {
+        setSeries(sRes.value.points || []);
         setSeriesWindow(jendelaDiminta);
+        setSeriesMetric(metricQuery);
       }
-      setSeriGagal(sRes.status === 'rejected');
-      if (bRes.status === 'fulfilled') {
-        setBreakdowns(bRes.value?.items || []);
+      setSeriGagal(!sOk);
+      if (bOk && bRes.status === 'fulfilled') {
+        setBreakdowns(bRes.value.items || []);
         setBreakdownsWindow(jendelaDiminta);
+        setBreakdownsDimensi(dimensiDiminta);
       }
-      setRincianGagal(bRes.status === 'rejected');
-      if (sumRes.status === 'fulfilled') {
+      setRincianGagal(!bOk);
+      if (sumOk && sumRes.status === 'fulfilled') {
         setSummary(sumRes.value);
         setSummaryWindow(jendelaDiminta);
       }
-      if (cRes.status === 'fulfilled') setCacheStats(cRes.value);
-      if ([sRes, bRes, sumRes, cRes].some((res) => res.status === 'fulfilled')) {
+      if (cOk && cRes.status === 'fulfilled') setCacheStats(cRes.value);
+      // Butir 4: cap waktu hanya maju bila sumber yang angkanya
+      // tampil (summary/series) berhasil dan tidak ada sumber gagal
+      // yang datanya sedang tampil.
+      const adaGagalTampil =
+        (!sumOk && summary !== null && summaryWindow === jendelaDiminta) ||
+        (!sOk && series.length > 0 && seriesWindow === jendelaDiminta) ||
+        (!bOk && breakdowns.length > 0 && breakdownsWindow === jendelaDiminta && breakdownsDimensi === dimensiDiminta) ||
+        (!cOk && cacheStats !== null);
+      if ((sumOk || sOk) && !adaGagalTampil) {
         setDataTerakhirPada(Date.now());
       }
 
@@ -265,10 +296,10 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
       // statistik cache tidak pernah terlihat) dan kegagalan sebagian
       // pun lolos diam-diam seolah muatan sukses penuh.
       const gagal: KunciBahasa[] = [];
-      if (sRes.status === 'rejected') gagal.push('observabilitas.sumberDeret');
-      if (bRes.status === 'rejected') gagal.push('observabilitas.sumberRincian');
-      if (sumRes.status === 'rejected') gagal.push('observabilitas.sumberRingkasan');
-      if (cRes.status === 'rejected') {
+      if (!sOk) gagal.push('observabilitas.sumberDeret');
+      if (!bOk) gagal.push('observabilitas.sumberRincian');
+      if (!sumOk) gagal.push('observabilitas.sumberRingkasan');
+      if (!cOk) {
         gagal.push('observabilitas.sumberStatistikCache');
         setCacheStats(null);
       }
@@ -280,20 +311,22 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
         setPartialError(gagal.length > 0 ? gagal : null);
       }
     } catch (err: unknown) {
-      if (loadReqRef.current === reqId) {
+      if (mountedRef.current && loadReqRef.current === reqId) {
         setLoadError(pesanGalatMentah(err));
       }
     } finally {
-      if (loadReqRef.current === reqId) {
+      if (mountedRef.current && loadReqRef.current === reqId) {
         setIsLoading(false);
       }
     }
   };
 
-  const seriesAktif = seriesWindow === windowTime ? series : [];
-  const breakdownsAktif = breakdownsWindow === windowTime ? breakdowns : [];
+  const metricQueryAktif = (metric === 'throughput' || metric === 'error_rate') ? 'requests' : metric;
+  const seriesAktif = seriesWindow === windowTime && seriesMetric === metricQueryAktif ? series : [];
+  const breakdownsAktif =
+    breakdownsWindow === windowTime && breakdownsDimensi === breakdownBy ? breakdowns : [];
   const totalRequestsFromSeries = seriesAktif.reduce((acc, p) => acc + (p.requests || 0), 0);
-  const totalCostFromSeries = seriesAktif.reduce((acc, p) => acc + (Number(p.cost_usd) || 0), 0).toFixed(4);
+  const totalCostFromSeries = seriesAktif.reduce((acc, p) => acc + (Number(p.cost_usd) || 0), 0).toFixed(6);
   const totalTokensFromSeries = seriesAktif.reduce((acc, p) => acc + (p.tokens || 0), 0);
   // FE-36 (PR-F5): summary hanya berlaku bagi jendela tempat ia
   // dimuat. Sesudah berganti rentang, summary lama diperlakukan tidak
@@ -353,7 +386,9 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
       ...p,
       cost_usd: Number(p.cost_usd ?? 0),
       throughput: Number((reqs / bucketSec).toFixed(3)),
-      error_rate: reqs > 0 ? Number(((errs / reqs) * 100).toFixed(2)) : 0,
+      // Butir 14: bucket tanpa permintaan error_rate-nya null
+      // (tampil — / celah grafik), bukan 0 seolah terukur.
+      error_rate: reqs > 0 ? Number(((errs / reqs) * 100).toFixed(2)) : null,
     };
   });
 
@@ -479,7 +514,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
       {/* 4 KPI Analitik Utama — strip Calm Console: SATU panel samar
           berpemisah garis rambut (KpiStrip), identik dengan strip Dasbor;
           bukan empat kartu bertumpuk. */}
-      <KpiStrip>
+      <KpiStrip aria-busy={isLoading && kpiTerukur} className={isLoading && kpiTerukur ? 'opacity-60 transition-opacity' : undefined}>
         <KpiCell>
           <span className="text-label font-medium uppercase tracking-wider text-text-muted block">
             {t('observabilitas.kpiLajuJumlah', { rentang: labelRentangWaktu(windowTime) })}
@@ -550,10 +585,17 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
                 {formatToken(summaryAktif?.total_tokens ?? totalTokensFromSeries)}
               </div>
               <div className="mt-2 text-label text-text-muted font-mono tabular-nums">
-                {t('observabilitas.estimasiBiayaNilai', { biaya: formatUSD(summaryAktif?.total_cost_usd || totalCostFromSeries) })}
-                {(summaryAktif?.unpriced_requests ?? 0) > 0 && (
+                {/* Butir 14: summary berbiaya '0' adalah fakta —
+                    jangan jatuh ke angka deret (??, bukan ||);
+                    6 digit agar biaya kecil tidak tampil $0. */}
+                {t('observabilitas.estimasiBiayaNilai', { biaya: formatUSD(summaryAktif?.total_cost_usd ?? totalCostFromSeries, 6) })}
+                {summaryAktif === null ? (
                   <span className="text-amber-400">
-                    {' '}{tJamak('observabilitas.belumBertarifRinciSatu', 'observabilitas.belumBertarifRinciLain', summaryAktif?.unpriced_requests ?? 0)}
+                    {' '}{t('observabilitas.belumBertarifTidakDiketahui')}
+                  </span>
+                ) : (summaryAktif.unpriced_requests ?? 0) > 0 && (
+                  <span className="text-amber-400">
+                    {' '}{tJamak('observabilitas.belumBertarifRinciSatu', 'observabilitas.belumBertarifRinciLain', summaryAktif.unpriced_requests ?? 0)}
                   </span>
                 )}
               </div>
@@ -608,7 +650,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
       </KpiStrip>
 
       {/* Metric Selector & Main Time Series Chart */}
-      <section aria-label={t('observabilitas.deretJudul')} className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">
+      <section aria-label={t('observabilitas.deretJudul')} aria-busy={isLoading && seriesAktif.length > 0} className={`bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5 ${isLoading && seriesAktif.length > 0 ? 'opacity-60 transition-opacity' : ''}`}>
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           {/* B-865: judul seksi halaman = h2 (sebelumnya h3 melompat dari h1). */}
           <h2 className="text-sm font-medium text-text-primary tracking-tight">{t('observabilitas.deretJudul')}</h2>
@@ -725,7 +767,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
           Aktif & Pool Koneksi" di sebelahnya pindah ke Kesehatan Sistem
           (panel Runtime), jadi seksi ini selebar halaman dan barisnya
           dua kolom di desktop agar tidak menjadi batang sepanjang layar. */}
-      <section aria-label={t('observabilitas.komposisiJudul')} className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">
+      <section aria-label={t('observabilitas.komposisiJudul')} aria-busy={isLoading && breakdownsAktif.length > 0} className={`bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5 ${isLoading && breakdownsAktif.length > 0 ? 'opacity-60 transition-opacity' : ''}`}>
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           {/* B-865: judul seksi halaman = h2. */}
           <h2 className="text-sm font-medium text-text-primary tracking-tight">{t('observabilitas.komposisiJudul')}</h2>
@@ -786,7 +828,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
                 >
                   <div
                     className="h-full bg-accent transition-all duration-500 rounded-full"
-                    style={{ width: `${Math.min(100, Math.max(2, item.percentage ?? 0))}%` }}
+                    style={{ width: `${(item.percentage ?? 0) > 0 ? Math.min(100, Math.max(2, item.percentage ?? 0)) : 0}%` }}
                   />
                 </div>
               </div>

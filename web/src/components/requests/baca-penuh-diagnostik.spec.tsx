@@ -68,7 +68,7 @@ describe('baca penuh nilai diagnostik (B-963)', () => {
     expect(screen.queryByText(IP_PENUH)).toBeNull();
     expect(screen.queryByText(`ID: ${ID_PENUH}`)).toBeNull();
     // ID penuh tetap terumumkan lewat nama aksesibel kartu.
-    expect(screen.getByRole('button', { name: `Buka detail permintaan ${ID_PENUH}` })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: new RegExp(`Buka detail permintaan ${ID_PENUH}, model`) })).toBeInTheDocument(); // butir 13 ringkasan
   });
 
   it('RequestInspectorModal: request_id & IP klien tampil PENUH sebagai baris detail', () => {

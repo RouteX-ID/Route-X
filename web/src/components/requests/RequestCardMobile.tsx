@@ -27,30 +27,31 @@ export const RequestCardMobile: React.FC<RequestCardMobileProps> = ({
   request,
   onInspect,
 }) => {
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      onInspect(request);
-    }
-  };
-
   const { t } = useBahasa();
   const namaModel = labelModel(request.requested_model || request.model_id);
   const namaPenyedia = request.provider_name || request.provider_id || '-';
 
+  // Butir 13: kartu adalah <button> asli berlabel ringkasan nilai
+  // (bukan div role=button berlabel id saja); isi di dalamnya span
+  // (div di dalam tombol tidak sah).
   return (
-    <div
-      role="button"
-      tabIndex={0}
-      onKeyDown={handleKeyDown}
+    <button
+      type="button"
       onClick={() => onInspect(request)}
-      aria-label={t('permintaan.bukaDetailAria', { id: request.request_id })}
-      className="p-3 hover:bg-bg-surface-2/60 active:bg-bg-surface-2 cursor-pointer transition-colors space-y-1 focus:outline-none focus-visible:bg-bg-surface-2 focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accent min-h-[44px]"
+      aria-label={t('permintaan.bukaDetailRingkasanAria', {
+        id: request.request_id,
+        model: namaModel,
+        status: request.status_code,
+        durasi: formatDurasiMs(request.duration_ms),
+        token: request.total_tokens != null ? formatAngka(request.total_tokens) : '—',
+        waktu: `${formatTanggal(request.created_at)}, ${formatWaktu(request.created_at)}`,
+      })}
+      className="block w-full text-left p-3 hover:bg-bg-surface-2/60 active:bg-bg-surface-2 cursor-pointer transition-colors space-y-1 focus:outline-none focus-visible:bg-bg-surface-2 focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accent min-h-[44px]"
       data-testid={`request-card-mobile-${request.request_id}`}
     >
       {/* Baris 1: status (P-03: kode SATU kali) + model, waktu di kanan. */}
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
+      <span className="flex items-center justify-between gap-2">
+        <span className="flex items-center gap-2 min-w-0">
           <StatusDot status={getRequestDotVariant(request)} label="" />
           <span className={`font-mono text-xs font-medium tabular-nums ${getHttpStatusTextClass(request.status_code)}`}>
             {request.status_code}
@@ -63,15 +64,15 @@ export const RequestCardMobile: React.FC<RequestCardMobileProps> = ({
           {request.is_stream && (
             <span className="shrink-0 font-mono text-label text-text-muted">SSE</span>
           )}
-        </div>
+        </span>
         {/* Tanggal + jam (audit3 V-FF-35, S-01: formatter TERPUSAT). */}
         <span className="text-label text-text-muted tabular-nums whitespace-nowrap">
           {formatTanggal(request.created_at)}, {formatWaktu(request.created_at)}
         </span>
-      </div>
+      </span>
 
       {/* Baris 2: penyedia lalu angka-angka redup; chevron = affordance. */}
-      <div className="flex items-center justify-between gap-2 text-label text-text-muted">
+      <span className="flex items-center justify-between gap-2 text-label text-text-muted">
         {/* flex-wrap: di 320px angka-angka turun ke baris berikut alih-
             alih memeras nama penyedia menjadi elipsis kosong. */}
         <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0">
@@ -100,7 +101,7 @@ export const RequestCardMobile: React.FC<RequestCardMobileProps> = ({
           </span>
         </span>
         <ChevronRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-      </div>
-    </div>
+      </span>
+    </button>
   );
 };

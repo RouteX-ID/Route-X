@@ -160,7 +160,7 @@ describe('W2-01 usage_source — inspektor', () => {
 });
 
 describe('W2-02 tab Headers inspektor — header asli, bukan karangan', () => {
-  function renderInspektor(payload: RequestPayload | null) {
+  function renderInspektor(payload: RequestPayload | null, payloadTidakTersimpan = false) {
     return render(
       <RequestInspectorModal
         isOpen
@@ -168,6 +168,7 @@ describe('W2-02 tab Headers inspektor — header asli, bukan karangan', () => {
         request={buatRequest({})}
         events={[]}
         payload={payload}
+        payloadTidakTersimpan={payloadTidakTersimpan}
         error={null}
       />,
     );
@@ -189,7 +190,8 @@ describe('W2-02 tab Headers inspektor — header asli, bukan karangan', () => {
   });
 
   it('header tidak tersimpan → keadaan netral "Header tidak disimpan", bukan karangan', () => {
-    renderInspektor(null);
+    // Butir 6: klaim definitif hanya untuk 404 sah.
+    renderInspektor(null, true);
     fireEvent.click(screen.getByRole('tab', { name: /Header HTTP/ }));
 
     expect(screen.getByText(/Header tidak disimpan/)).toBeInTheDocument();

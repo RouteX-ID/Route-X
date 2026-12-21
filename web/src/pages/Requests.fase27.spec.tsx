@@ -69,6 +69,7 @@ vi.mock('../api/client', async () => {
       },
       providers: {
         list: (params?: Record<string, unknown>) => mockProvidersFn(params),
+        listAll: () => mockProvidersFn(),
       },
     },
   };
@@ -101,9 +102,10 @@ describe('Requests — penanda gagal events di timeline inspector (B-593)', () =
     mockEventsFn.mockRejectedValue(new Error('boom'));
     await bukaInspector();
 
+    // Butir 14: penanda yang sama juga legenda waterfall.
     expect(
-      await screen.findByText('Riwayat event belum dapat dimuat.'),
-    ).toBeInTheDocument();
+      (await screen.findAllByText('Riwayat event belum dapat dimuat.')).length,
+    ).toBeGreaterThanOrEqual(1);
     expect(screen.queryByText('Tidak ada rekaman event sekunder.')).not.toBeInTheDocument();
   });
 

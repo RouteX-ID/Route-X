@@ -8,6 +8,7 @@ import { Toggle } from '../components/common/Toggle';
 import { PageHeader } from '../components/common/PageHeader';
 import { QueryError } from '../components/common/QueryError';
 import { PenandaDataTerakhir } from '../components/common/PenandaDataTerakhir';
+import { PeringatanDaftarTerpotong } from '../components/common/PeringatanDaftarTerpotong';
 import { keadaanMuat } from '../lib/keadaanMuat';
 import { RefreshCw, Activity } from 'lucide-react';
 import { useBahasa } from '../lib/bahasa/BahasaProvider';
@@ -97,6 +98,9 @@ export const Requests: React.FC<RequestsProps> = ({ initialTab = 'all' }) => {
   // ditelan sehingga "tidak ada provider" dan "gagal dimuat" tidak
   // dapat dibedakan operator.
   const [providersError, setProvidersError] = useState<{ galat: unknown } | null>(null);
+  // Butir 8: daftar provider filter terpotong (listAll mencapai
+  // batas pengaman) ditandai, bukan tampil seolah lengkap.
+  const [providersTerpotong, setProvidersTerpotong] = useState(false);
   const [selectedReq, setSelectedReq] = useState<RequestLog | null>(null);
   const [reqEvents, setReqEvents] = useState<RequestEvent[]>([]);
   const [reqPayload, setReqPayload] = useState<RequestPayload | null>(null);
@@ -141,6 +145,18 @@ export const Requests: React.FC<RequestsProps> = ({ initialTab = 'all' }) => {
 
   // Penjaga race inspector: abaikan respons basi bila user sudah klik request lain.
   const inspectorReqRef = useRef(0);
+  // Butir 15: penjaga unmount loadRequests/handleInspect.
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+  // Butir 9: kursor benar-benar habis (respons non-senyap tanpa
+  // next_cursor) dibedakan dari kursor hilang karena muatan segar
+  // gagal — hanya yang terakhir boleh diadopsi refresh senyap.
+  const kursorHabisRef = useRef(false);
   // Penjaga race daftar: abaikan respons basi bila user sudah ganti tab/cari.
   const listReqRef = useRef(0);
   // PR #140 (Blacksmith): reqId muatan non-senyap yang sedang
@@ -216,6 +232,7 @@ export const Requests: React.FC<RequestsProps> = ({ initialTab = 'all' }) => {
         setIsLoadingMore(true);
       } else {
         muatSegarReqRef.current = reqId;
+        kursorHabisRef.current = false;
         setIsLoading(true);
         // UI12: muatan segar membatalkan kursor sebelumnya sejak
         // dimulai — selama halaman pertama berjalan maupun bila ia
@@ -249,7 +266,7 @@ export const Requests: React.FC<RequestsProps> = ({ initialTab = 'all' }) => {
       }
 
       const res = await api.requests.list(params);
-      if (listReqRef.current !== reqId) return;
+      if (!mountedRef.current || listReqRef.current !== reqId) return;
       if (silent) {
         // Mode Live (audit3 V-FJ-14): GABUNGKAN halaman pertama yang segar
         // ke daftar yang sudah tampil, jangan menggantinya — versi lama
@@ -263,13 +280,25 @@ export const Requests: React.FC<RequestsProps> = ({ initialTab = 'all' }) => {
           const freshKeys = new Set(fresh.map(kunci));
           return [...fresh, ...prev.filter((x) => !freshKeys.has(kunci(x)))];
         });
+        // Butir 9: kursor yang hilang (muatan segar gagal) diadopsi
+        // dari respons senyap beridentitas kueri sama agar tombol
+        // Muat Lebih Banyak bisa muncul lagi; kursor yang memang
+        // habis tidak dihidupkan kembali (halaman duplikat).
+        if (res.next_cursor && !kursorHabisRef.current) {
+          const kursorSenyap = res.next_cursor;
+          setNextCursor(
+            (prev) => prev ?? { nilai: kursorSenyap, identitas: identitasKueri(kataKunciEfektif) },
+          );
+        }
       } else if (cursor) {
+        kursorHabisRef.current = !res.next_cursor;
         setRequests((prev) => [...prev, ...(res.items || [])]);
         // UI12: kursor berikutnya mewarisi identitas kueri yang sama.
         setNextCursor(
           res.next_cursor ? { nilai: res.next_cursor, identitas: cursor.identitas } : undefined,
         );
       } else {
+        kursorHabisRef.current = !res.next_cursor;
         setRequests(res.items || []);
         // UI12: identitas dicatat dari kata kunci EFEKTIF muatan ini
         // (override submit eksplisit bisa mendahului state search).
@@ -281,7 +310,7 @@ export const Requests: React.FC<RequestsProps> = ({ initialTab = 'all' }) => {
       }
       setLoadError(null);
     } catch (err: unknown) {
-      if (listReqRef.current !== reqId) return;
+      if (!mountedRef.current || listReqRef.current !== reqId) return;
       setLoadError({ galat: err });
     } finally {
       // PR #140: pemilik muat-lebih selalu mereset penandanya,
@@ -290,10 +319,10 @@ export const Requests: React.FC<RequestsProps> = ({ initialTab = 'all' }) => {
       // isLoading hanya dimatikan muatan non-senyap terkini.
       if (muatLebihReqRef.current === reqId) {
         muatLebihReqRef.current = null;
-        setIsLoadingMore(false);
+        if (mountedRef.current) setIsLoadingMore(false);
       }
       if (muatSegarReqRef.current === reqId) muatSegarReqRef.current = null;
-      if (listReqRef.current === reqId && !silent) setIsLoading(false);
+      if (mountedRef.current && listReqRef.current === reqId && !silent) setIsLoading(false);
     }
   };
 
@@ -301,10 +330,15 @@ export const Requests: React.FC<RequestsProps> = ({ initialTab = 'all' }) => {
   useEffect(() => {
     let aktif = true;
     api.providers
-      .list({ limit: 100 })
+      // Butir 8: listAll mengikuti next_cursor — limit 100 lama
+      // membuang provider ke-101+ dari filter tanpa tanda.
+      .listAll()
       .then((res) => {
         if (aktif) {
-          setProviders((res.items || []).map((p) => ({ id: p.id, name: p.name })));
+          if (res == null) throw new Error('respons provider kosong');
+          const items = Array.isArray(res) ? res : res.items;
+          setProviders((items || []).map((p) => ({ id: p.id, name: p.name })));
+          setProvidersTerpotong(!Array.isArray(res) && !!res.terpotong);
           setProvidersError(null);
         }
       })
@@ -355,7 +389,7 @@ export const Requests: React.FC<RequestsProps> = ({ initialTab = 'all' }) => {
         api.requests.events(targetId, req.created_at),
         api.requests.payload(targetId, req.created_at),
       ]);
-      if (inspectorReqRef.current !== reqId) return;
+      if (!mountedRef.current || inspectorReqRef.current !== reqId) return;
       const gagal: Array<{ sumber: string; galat: unknown }> = [];
       if (eventsRes.status === 'fulfilled') {
         setReqEvents(eventsRes.value.events || []);
@@ -386,7 +420,7 @@ export const Requests: React.FC<RequestsProps> = ({ initialTab = 'all' }) => {
         setInspectorError({ rincian: gagal });
       }
     } catch (err: unknown) {
-      if (inspectorReqRef.current !== reqId) return;
+      if (!mountedRef.current || inspectorReqRef.current !== reqId) return;
       setReqEvents([]);
       setReqPayload(null);
       setPayloadTidakTersimpan(false);
@@ -396,7 +430,7 @@ export const Requests: React.FC<RequestsProps> = ({ initialTab = 'all' }) => {
       // B-612: hanya permintaan TERKINI yang boleh mematikan penanda
       // muat — respons basi yang pulang belakangan (early return di
       // atas) tidak boleh mematikan "Memuat…" milik klik yang lebih baru.
-      if (inspectorReqRef.current === reqId) setInspectorMemuat(false);
+      if (mountedRef.current && inspectorReqRef.current === reqId) setInspectorMemuat(false);
     }
   };
 
@@ -455,6 +489,8 @@ export const Requests: React.FC<RequestsProps> = ({ initialTab = 'all' }) => {
           QueryError di atas tidak menyatakan daftar permintaan di
           bawahnya adalah data terakhir saat muat ulang gagal. */}
       {loadError != null && requests.length > 0 && <PenandaDataTerakhir />}
+
+      {providersTerpotong && <PeringatanDaftarTerpotong sumber={t('dasbor.sumberProvider')} />}
 
       {/* B-1631 (arahan Arpay): SATU box samar mencakup keseluruhan
           hasil — daftar ponsel + tabel desktop + baris muat-lebih —

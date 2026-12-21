@@ -37,7 +37,7 @@ vi.mock('./api/client', async () => {
         events: vi.fn(async () => ({ events: [] })),
         payload: vi.fn(async () => null),
       },
-      providers: { list: vi.fn(async () => ({ items: [] })) },
+      providers: { list: vi.fn(async () => ({ items: [] })), listAll: vi.fn(async () => ({ items: [] })) },
       routing: { create: vi.fn(async () => ({ id: 'rule-uji' })) },
     },
   };

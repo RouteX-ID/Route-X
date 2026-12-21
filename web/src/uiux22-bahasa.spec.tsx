@@ -340,7 +340,7 @@ describe('B-1127: "uptime" + "in-flight" di strip DashboardHero', () => {
   it('render: strip menampilkan jumlah berjalan + waktu aktif', () => {
     render(
       <DashboardHero
-        loadError={null}
+        overviewGagal={false}
         healthyProvidersCount={2}
         totalProvidersCount={3}
         providersTerukur={true}

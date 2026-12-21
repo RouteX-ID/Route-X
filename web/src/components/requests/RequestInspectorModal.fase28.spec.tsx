@@ -60,9 +60,9 @@ describe('RequestInspectorModal — status muat inspector (B-612)', () => {
   it('memuat=true → timeline + tab payload menampilkan "Memuat…", klaim kosong TIDAK tampil', () => {
     renderModal({ memuat: true });
 
-    // Dua permukaan: timeline (selalu terlihat) + tab Payload (aktif).
+    // Tiga permukaan: legenda waterfall + timeline + tab Payload (butir 14).
     const memuat = screen.getAllByText('Memuat…');
-    expect(memuat.length).toBe(2);
+    expect(memuat.length).toBe(3);
     expect(screen.queryByText(KLAIM_KOSONG_TIMELINE)).not.toBeInTheDocument();
     expect(screen.queryByText(KLAIM_KOSONG_PAYLOAD)).not.toBeInTheDocument();
     expect(screen.queryByText(PENANDA_GAGAL)).not.toBeInTheDocument();
@@ -71,7 +71,7 @@ describe('RequestInspectorModal — status muat inspector (B-612)', () => {
   it('memuat=true mengalahkan penanda gagal — fetch belum selesai, jadi gagal belum boleh diklaim', () => {
     renderModal({ memuat: true, eventsGagal: true });
 
-    expect(screen.getAllByText('Memuat…').length).toBe(2);
+    expect(screen.getAllByText('Memuat…').length).toBe(3);
     expect(screen.queryByText(PENANDA_GAGAL)).not.toBeInTheDocument();
   });
 

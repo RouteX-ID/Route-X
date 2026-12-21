@@ -124,12 +124,14 @@ export const generateCurlCommand = (
       ? `${window.location.protocol}//${window.location.host}`
       : 'http://localhost:8080');
   const gwURL = `${host}/v1/chat/completions`;
-  const promptText = extractPromptText(payload?.request_body) || 'Hello Route-X';
+  // Butir 5: prompt yang tidak tercatat adalah placeholder
+  // eksplisit, bukan prompt karangan yang tampak nyata.
+  const promptText = extractPromptText(payload?.request_body) || t('permintaan.promptPlaceholder');
   // FE-09 (issue #49): model_id adalah UUID internal tabel models;
   // nama yang dikenali gateway adalah requested_model (dipakai semua
   // komponen Requests lain). Urutan lama membuat setiap cuplikan
   // cURL rusak (404 model_not_found).
-  const model = req.requested_model || req.model_id || 'gpt-4o';
+  const model = req.requested_model || req.model_id || t('permintaan.modelPlaceholder');
   // FE-09 (lanjutan): badan JSON dibungkus kutip tunggal shell —
   // kutip tunggal di dalam prompt wajib lolos sebagai '\'' supaya
   // perintahnya tetap sah saat ditempel ke terminal.

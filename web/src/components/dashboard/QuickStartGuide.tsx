@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Sparkles,
   X,
@@ -129,10 +129,22 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
   const kunciPlaceholder = t('dasbor.panduanKunciPlaceholder');
   const CODE_SNIPPETS = buatCuplikan(asal, kunciPlaceholder, t('dasbor.panduanVariabelShell'), modelUji || t('dasbor.panduanModelPlaceholder'));
   const [activeCodeTab, setActiveCodeTab] = useState<CodeTab>('curl');
-  const [codeCopied, tandaiCodeCopied] = useStatusSalin(false);
+  // Butir 12: indikator tersalin terikat tab/item yang disalin —
+  // pindah tab/resep tidak mewarisi centang tab lain.
+  const [codeCopiedTab, tandaiCodeCopied] = useStatusSalin<CodeTab | null>(null);
+  const codeCopied = codeCopiedTab === activeCodeTab;
 
   const [selectedRecipe, setSelectedRecipe] = useState<'coding' | 'budget' | 'uptime' | null>(null);
-  const [recipeCopied, tandaiRecipeCopied] = useStatusSalin(false);
+  const [recipeCopiedId, tandaiRecipeCopied] = useStatusSalin<string | null>(null);
+  const recipeCopied = recipeCopiedId !== null && recipeCopiedId === selectedRecipe;
+  // Butir 15: janji salin tidak setState/toast sesudah unmount.
+  const terpasangRef = useRef(true);
+  useEffect(() => {
+    terpasangRef.current = true;
+    return () => {
+      terpasangRef.current = false;
+    };
+  }, []);
 
   // B-1067: umpan-balik salin kini bert-toast (live region), sejajar
   // 7 situs salin lain (APIKeyCard, RequestInspectorModal,
@@ -140,24 +152,28 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
   // Klaim "Tersalin!" WAJIB menunggu hasil clipboard: state tersalin
   // hanya disetel SESUDAH promise salin berhasil; kegagalan dilaporkan
   // jujur lewat toast galat, tanpa klaim tersalin (Lane 5 temuan L).
-  const handleCopyCodeSnippet = async (text: string) => {
+  const handleCopyCodeSnippet = async (text: string, tab: CodeTab) => {
     try {
       await copyTextToClipboard(text);
-      tandaiCodeCopied(true);
+      if (!terpasangRef.current) return;
+      tandaiCodeCopied(tab);
       toast.success(t('dasbor.panduanCuplikanKodeDisalin'), t('dasbor.panduanDisalinJudul'));
     } catch (err: unknown) {
+      if (!terpasangRef.current) return;
       toast.error(
         t('umum.gagalMenyalin', { pesan: pesanGalatMentah(err) }),
       );
     }
   };
 
-  const handleCopyRecipeText = async (text: string) => {
+  const handleCopyRecipeText = async (text: string, resep: string) => {
     try {
       await copyTextToClipboard(text);
-      tandaiRecipeCopied(true);
+      if (!terpasangRef.current) return;
+      tandaiRecipeCopied(resep);
       toast.success(t('dasbor.panduanCuplikanResepDisalin'), t('dasbor.panduanDisalinJudul'));
     } catch (err: unknown) {
+      if (!terpasangRef.current) return;
       toast.error(
         t('umum.gagalMenyalin', { pesan: pesanGalatMentah(err) }),
       );
@@ -254,7 +270,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
   // Tampilan ciut (Collapsed Compact Bar)
   if (collapsed) {
     return (
-      <div className="min-h-[48px] sm:min-h-0 sm:h-10 px-3 sm:px-5 bg-bg-surface-1/40 border border-border/80 rounded-card flex items-center justify-between gap-2 sm:gap-4 text-xs transition-colors shadow-sm">
+      <div className="min-h-[48px] sm:pointer-fine:min-h-0 sm:pointer-fine:h-10 px-3 sm:px-5 bg-bg-surface-1/40 border border-border/80 rounded-card flex items-center justify-between gap-2 sm:gap-4 text-xs transition-colors shadow-sm">
         {/* Refaktor UI/UX Des 2026: di 320px judul dulu terpotong jadi
             "Pandua…" — kini judul boleh dua baris dan tombol buka
             menyusut ke ikon (nama aksesibelnya tetap aria-label). */}
@@ -365,21 +381,17 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
             berikutnya disorot (tint + chip aksen + aria-current).
             B-1658: ubin tanpa bingkai/latar sendiri di keadaan
             biasa; affordance klik dari tint hover. */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 max-sm:gap-0 max-sm:divide-y max-sm:divide-border/40 mt-4">
+        {/* Butir 13: langkah adalah daftar berurutan; aksi navigasi
+            tombol asli pada judul langkah, aria-current pada li —
+            bukan div role=button berisi h4+paragraf. Klik kartu
+            tetap peningkatan pointer. */}
+        <ol className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 max-sm:gap-0 max-sm:divide-y max-sm:divide-border/40 mt-4">
           {langkah.map((item) => {
             const disorot = item.id === berikutnya;
             return (
-              <div
+              <li
                 key={item.id}
-                role="button"
-                tabIndex={0}
                 aria-current={disorot ? 'step' : undefined}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    onNavigate(item.tujuan);
-                  }
-                }}
                 onClick={() => onNavigate(item.tujuan)}
                 className={`p-3 sm:rounded-lg hover:bg-bg-surface-2/50 cursor-pointer transition-colors space-y-1.5 group ${
                   disorot ? 'bg-bg-surface-2/60' : ''
@@ -392,7 +404,16 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
                   <item.Ikon className="w-3.5 h-3.5 text-text-muted group-hover:text-text-secondary transition-colors" aria-hidden="true" />
                 </div>
                 <h4 className="text-xs font-medium text-text-primary group-hover:text-white transition-colors">
-                  {item.judul}
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onNavigate(item.tujuan);
+                    }}
+                    className="text-left min-h-[44px] sm:pointer-fine:min-h-[28px] inline-flex items-center cursor-pointer rounded focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+                  >
+                    {item.judul}
+                  </button>
                 </h4>
                 <p className="text-label text-text-secondary leading-relaxed">{item.isi}</p>
                 <span
@@ -409,10 +430,10 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
                   )}
                   {labelStatusLangkah(item)}
                 </span>
-              </div>
+              </li>
             );
           })}
-        </div>
+        </ol>
 
         {/* Tab Kode Instan */}
         <div className="mt-4 pt-4 border-t border-border/80">
@@ -435,13 +456,29 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
                 (scrollbar disembunyikan). */}
             <div className="relative">
               <div role="tablist" aria-label={t('dasbor.panduanContohKodeAria')} className="flex items-center gap-2 overflow-x-auto p-0.5 rounded-md bg-bg-surface-2/50 border border-border/60 scrollbar-none">
-                {(Object.keys(CODE_SNIPPETS) as CodeTab[]).map((tab) => (
+                {(Object.keys(CODE_SNIPPETS) as CodeTab[]).map((tab, idx, semua) => (
                   <button
                     key={tab}
                     type="button"
                     role="tab" id={`quickstart-tab-${tab}`} aria-controls="quickstart-tabpanel" aria-selected={activeCodeTab === tab}
+                    tabIndex={activeCodeTab === tab ? 0 : -1}
                     onClick={() => setActiveCodeTab(tab)}
-                    className={`px-2 py-0.5 min-h-[28px] inline-flex items-center whitespace-nowrap shrink-0 text-xs font-mono rounded transition-colors cursor-pointer ${
+                    onKeyDown={(e) => {
+                      // Butir 13 pola APG: panah/Home/End memindah
+                      // fokus sekaligus mengaktifkan tab tujuan.
+                      const tujuan =
+                        e.key === 'ArrowRight' ? semua[(idx + 1) % semua.length]
+                        : e.key === 'ArrowLeft' ? semua[(idx - 1 + semua.length) % semua.length]
+                        : e.key === 'Home' ? semua[0]
+                        : e.key === 'End' ? semua[semua.length - 1]
+                        : null;
+                      if (tujuan) {
+                        e.preventDefault();
+                        setActiveCodeTab(tujuan);
+                        document.getElementById(`quickstart-tab-${tujuan}`)?.focus();
+                      }
+                    }}
+                    className={`px-2 py-0.5 min-h-[44px] sm:pointer-fine:min-h-[28px] inline-flex items-center whitespace-nowrap shrink-0 text-xs font-mono rounded transition-colors cursor-pointer ${
                       activeCodeTab === tab
                         ? 'bg-bg-surface-2 text-accent-text font-medium border border-accent/30'
                         : 'text-text-secondary hover:text-white border border-transparent'
@@ -463,8 +500,8 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
               <span>{t('dasbor.panduanIntegrasiLabel', { label: CODE_SNIPPETS[activeCodeTab].label })}</span>
               <button
                 type="button"
-                onClick={() => handleCopyCodeSnippet(CODE_SNIPPETS[activeCodeTab].code)}
-                className="inline-flex items-center gap-1.5 px-2 py-0.5 min-h-[28px] rounded text-label text-text-secondary hover:text-white hover:bg-bg-surface-2 transition-colors cursor-pointer"
+                onClick={() => handleCopyCodeSnippet(CODE_SNIPPETS[activeCodeTab].code, activeCodeTab)}
+                className="inline-flex items-center gap-1.5 px-2 py-0.5 min-h-[44px] sm:pointer-fine:min-h-[28px] rounded text-label text-text-secondary hover:text-white hover:bg-bg-surface-2 transition-colors cursor-pointer"
               >
                 {codeCopied ? (
                   <>
@@ -618,10 +655,11 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
                     type="button"
                     onClick={() =>
                       handleCopyRecipeText(
-                        `export OPENAI_BASE_URL="${asal}/v1"\nexport ANTHROPIC_BASE_URL="${asal}"\nexport OPENAI_API_KEY="${kunciPlaceholder}"\nexport ANTHROPIC_API_KEY="${kunciPlaceholder}"`
+                        `export OPENAI_BASE_URL="${asal}/v1"\nexport ANTHROPIC_BASE_URL="${asal}"\nexport OPENAI_API_KEY="${kunciPlaceholder}"\nexport ANTHROPIC_API_KEY="${kunciPlaceholder}"`,
+                        'coding',
                       )
                     }
-                    className="inline-flex items-center gap-1 min-h-[28px] px-2 py-0.5 rounded hover:bg-bg-surface-2 text-label text-text-secondary hover:text-white font-mono cursor-pointer"
+                    className="inline-flex items-center gap-1 min-h-[44px] sm:pointer-fine:min-h-[28px] px-2 py-0.5 rounded hover:bg-bg-surface-2 text-label text-text-secondary hover:text-white font-mono cursor-pointer"
                   >
                     {recipeCopied ? (
                       <Check className="w-3 h-3 text-emerald-400" aria-hidden="true" />

@@ -541,9 +541,14 @@ describe('Dashboard Page — Modularity & Integration Spec', () => {
 
     render(<Dashboard onNavigate={mockNavigate} />);
 
+    // Audit tahap 2 butir 11: summary gagal saja tidak membuat hero
+    // merah — overview segar sukses, jadi status tetap Beroperasi
+    // dan kegagalannya dinamai banner polling.
     await waitFor(() => {
-      expect(screen.getByText(/Gateway Tidak Tersedia/i)).toBeInTheDocument();
+      expect(screen.getByText(/Ringkasan Telemetri sedang tidak merespons/)).toBeInTheDocument();
     });
+    expect(screen.getByText('Beroperasi')).toBeInTheDocument();
+    expect(screen.queryByText(/Gateway Tidak Tersedia/i)).not.toBeInTheDocument();
   });
 
   it('strip KPI saat ringkasan gagal dimuat: tanda hubung + keterangan gagal, BUKAN nol sehat (B-228)', async () => {
@@ -551,8 +556,9 @@ describe('Dashboard Page — Modularity & Integration Spec', () => {
 
     render(<Dashboard onNavigate={mockNavigate} />);
 
+    // Butir 11: hero mengikuti overview (sukses) — bukan loadError.
     await waitFor(() => {
-      expect(screen.getByText(/Gateway Tidak Tersedia/i)).toBeInTheDocument();
+      expect(screen.getByText('Beroperasi')).toBeInTheDocument();
     });
 
     // Versi lama merender "0 permintaan · 0.0% galat" hijau dari summary

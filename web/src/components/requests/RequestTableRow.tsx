@@ -32,13 +32,6 @@ export const RequestTableRow: React.FC<RequestTableRowProps> = ({
   request,
   onInspect,
 }) => {
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLTableRowElement>) => {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      onInspect(request);
-    }
-  };
-
   const { t } = useBahasa();
   // S-01: baris BUKAN hari ini wajib membawa tanggal — tanpa itu
   // permintaan lama tak bisa dibedakan dari permintaan hari ini
@@ -54,12 +47,11 @@ export const RequestTableRow: React.FC<RequestTableRowProps> = ({
   const namaPenyedia = request.provider_name || request.provider_id || '-';
 
   return (
+    // Butir 13: baris tetap baris (tanpa role/tabIndex/aria-label
+    // pada tr — pola pembersihan TabelKatalogModel tahap 1); aksi
+    // detail tombol asli di sel aksi, klik baris peningkatan pointer.
     <tr
-      role="button"
-      tabIndex={0}
-      onKeyDown={handleKeyDown}
       onClick={() => onInspect(request)}
-      aria-label={t('permintaan.lihatDetailAria', { id: request.request_id, status: request.status_code })}
       className={`${kelasBarisPadat} group`}
       data-testid={`request-row-${request.request_id}`}
     >
@@ -151,10 +143,18 @@ export const RequestTableRow: React.FC<RequestTableRowProps> = ({
           yang menyala saat hover baris, bukan tautan aksen di setiap
           baris (aksen dicadangkan untuk aksi utama halaman). */}
       <td className={`${kelasSelIsiPadat} text-right whitespace-nowrap`}>
-        <span className="inline-flex items-center gap-0.5 text-text-muted group-hover:text-text-primary transition-colors">
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onInspect(request);
+          }}
+          aria-label={t('permintaan.lihatDetailAria', { id: request.request_id, status: request.status_code })}
+          className="inline-flex items-center gap-0.5 min-h-[44px] sm:pointer-fine:min-h-[28px] px-1 text-text-muted group-hover:text-text-primary transition-colors cursor-pointer rounded focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+        >
           {t('permintaan.detail')}
           <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
-        </span>
+        </button>
       </td>
     </tr>
   );

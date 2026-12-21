@@ -292,13 +292,13 @@ describe('B-1162: "request" di aria-label kartu permintaan ponsel', () => {
   it('"Buka detail request" hilang; "Buka detail permintaan" tampil', () => {
     const src = baca('components/requests/RequestCardMobile.tsx');
     expect(src).not.toContain('Buka detail request');
-    expect(src).toContain('permintaan.bukaDetailAria'); expect(kamusId['permintaan.bukaDetailAria']).toContain('Buka detail permintaan');
+    expect(src).toContain('permintaan.bukaDetailRingkasanAria'); expect(kamusId['permintaan.bukaDetailRingkasanAria']).toContain('Buka detail permintaan');
   });
 
-  it('render: kartu bernama "Buka detail permintaan req-uji-1"', () => {
+  it('render: kartu bernama ringkasan "Buka detail permintaan req-uji-1, …" (butir 13)', () => {
     render(<RequestCardMobile request={MOCK_REQUEST} onInspect={vi.fn()} />);
     expect(
-      screen.getByRole('button', { name: 'Buka detail permintaan req-uji-1' }),
+      screen.getByRole('button', { name: /Buka detail permintaan req-uji-1, model/ }),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: /Buka detail request/ }),

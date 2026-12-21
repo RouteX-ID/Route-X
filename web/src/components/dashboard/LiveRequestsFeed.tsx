@@ -17,6 +17,8 @@ export interface LiveRequestsFeedProps {
   // berarti "belum ada permintaan" — tampilkan keadaan memuat,
   // bukan klaim definitif.
   memuat?: boolean;
+  // Butir 10: refetch latar berpenanda sibuk ringan.
+  menyegarkan?: boolean;
   // B-395: muatan sumber log ini GAGAL — daftar kosong berarti
   // "belum terukur", bukan "belum ada permintaan". Digerbang
   // bersama lewat keadaanMuat (patokan bersama Fase 18).
@@ -27,17 +29,20 @@ export const LiveRequestsFeed: React.FC<LiveRequestsFeedProps> = ({
   recentRequests,
   onNavigate,
   memuat = false,
+  menyegarkan = false,
   gagal = false,
 }) => {
   const { t } = useBahasa();
   const keadaan = keadaanMuat({ memuat, gagal, jumlah: recentRequests.length });
   return (
-    <div className="flex flex-col justify-between h-full bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">
+    <div aria-busy={menyegarkan && recentRequests.length > 0} className={`flex flex-col justify-between h-full bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5 ${menyegarkan && recentRequests.length > 0 ? 'opacity-60 transition-opacity' : ''}`}>
       <div>
         {/* Header — clean minimal dot + title */}
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 mb-3">
           <div className="flex items-center gap-2">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" aria-hidden="true" />
+            {/* Butir 14: titik "live" mengikuti keadaan nyata —
+                gagal rose, memuat awal muted, live emerald. */}
+            <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${gagal ? 'bg-rose-500' : keadaan === 'memuat' ? 'bg-text-muted animate-pulse' : 'bg-emerald-500'}`} aria-hidden="true" />
             <h3 className="text-sm font-medium text-text-primary tracking-tight">
               {t('dasbor.judulUmpan')}
             </h3>
@@ -108,7 +113,13 @@ export const LiveRequestsFeed: React.FC<LiveRequestsFeedProps> = ({
                   key={req.id || req.request_id}
                   type="button"
                   onClick={() => onNavigate(RUTE.permintaan)}
-                  aria-label={t('dasbor.bukaPermintaanAria', { model: labelModel(req.requested_model || req.model_id) })}
+                  aria-label={t('dasbor.bukaPermintaanRingkasanAria', {
+                    model: labelModel(req.requested_model || req.model_id),
+                    status: req.status_code,
+                    durasi: `${req.duration_ms} ms`,
+                    token: req.total_tokens != null ? formatAngka(req.total_tokens) : '—',
+                    waktu: formatTimeAgo(req.created_at),
+                  })}
                   title={t('dasbor.bukaHalamanPermintaan')}
                   className="w-full min-h-[44px] py-2 px-1 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1 text-left text-xs hover:bg-bg-surface-2/30 transition-colors cursor-pointer group focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
                 >

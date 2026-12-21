@@ -69,6 +69,7 @@ vi.mock('../api/client', async () => {
       },
       providers: {
         list: (params?: Record<string, unknown>) => mockProvidersFn(params),
+        listAll: () => mockProvidersFn(),
       },
     },
   };
@@ -105,7 +106,7 @@ describe('Requests — status muat inspector saat fetch ditahan (B-612)', () => 
     });
 
     // Jendela dalam-penerbangan: belum satu pun data terukur.
-    expect(screen.getAllByText('Memuat…').length).toBe(2);
+    expect(screen.getAllByText('Memuat…').length).toBe(3); // + legenda waterfall (butir 14)
     expect(screen.queryByText('Tidak ada rekaman event sekunder.')).not.toBeInTheDocument();
     expect(screen.queryByText('Payload tidak tersedia untuk permintaan ini.')).not.toBeInTheDocument();
 

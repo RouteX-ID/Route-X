@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ArrowUpRight, Check, Copy, RefreshCw, Sparkles } from 'lucide-react';
 import { Button } from '../common/Button';
 import type { SystemOverview } from '../../types';
@@ -19,15 +19,23 @@ import { RUTE } from '../../lib/navigasi';
 // Kesehatan Sistem, dan SATU aksi primer — aksi lain senyap (ghost).
 
 export interface DashboardHeroProps {
-  loadError: string | null;
-  // B-1537: penanda sebab loadError adalah penolakan izin 403
-  // (non-admin B-102) — label menyebut akses, bukan ketersediaan.
-  loadErrorIzin?: boolean;
+  // Audit mandiri tahap 2 butir 11: label status gateway diturunkan
+  // dari keberhasilan/kegagalan overview ITU SENDIRI, bukan galat
+  // summary — summary gagal tidak membuat hero merah bila overview
+  // segar sukses, dan overview gagal berulang tidak hijau dari
+  // potret basi.
+  overviewGagal?: boolean;
+  // Penolakan izin 403 atas overview (non-admin B-102) — label
+  // menyebut akses, bukan ketersediaan (semangat B-1537).
+  overviewGagalIzin?: boolean;
   healthyProvidersCount: number;
   totalProvidersCount: number;
   // B-346: apakah daftar provider PERNAH benar-benar tiba — tanpa ini
   // "0/0 karena belum/gagal dimuat" tak terbedakan dari "0/0 terukur".
   providersTerukur: boolean;
+  // Butir 8: hitungan x/y dari daftar provider parsial (listAll
+  // terpotong) ditandai "+" — bukan hitungan lengkap.
+  providersTerpotong?: boolean;
   overview: SystemOverview | null;
   isLoading: boolean;
   isRefreshing: boolean;
@@ -39,11 +47,12 @@ export interface DashboardHeroProps {
 }
 
 export const DashboardHero: React.FC<DashboardHeroProps> = ({
-  loadError,
-  loadErrorIzin = false,
+  overviewGagal = false,
+  overviewGagalIzin = false,
   healthyProvidersCount,
   totalProvidersCount,
   providersTerukur,
+  providersTerpotong = false,
   overview,
   isLoading,
   isRefreshing,
@@ -56,29 +65,44 @@ export const DashboardHero: React.FC<DashboardHeroProps> = ({
   // (B-1657: sama dengan contoh kode Panduan Cepat; bukan localhost
   // tertulis mati).
   const urlDasar = `${window.location.origin}/v1`;
-  const [tersalin, tandaiTersalin] = useStatusSalin(false);
+  const [tersalin, tandaiTersalin, aturTersalin] = useStatusSalin(false);
   const [galatSalin, setGalatSalin] = useState<string | null>(null);
 
   // B-1067/B-1082: klaim "Tersalin" WAJIB menunggu hasil clipboard;
   // kegagalan dilaporkan jujur, tanpa klaim tersalin.
+  // Butir 12/15: hanya klik salin TERAKHIR yang boleh menulis
+  // keadaan (dua klik berurutan tidak menampilkan galat+tersalin
+  // bersamaan), dan tidak ada setState sesudah unmount.
+  const salinSeqRef = useRef(0);
+  const terpasangRef = useRef(true);
+  useEffect(() => {
+    terpasangRef.current = true;
+    return () => {
+      terpasangRef.current = false;
+    };
+  }, []);
   const salinUrl = async () => {
+    const seq = ++salinSeqRef.current;
     try {
       await copyTextToClipboard(urlDasar);
+      if (!terpasangRef.current || seq !== salinSeqRef.current) return;
       setGalatSalin(null);
       tandaiTersalin(true);
     } catch (err: unknown) {
+      if (!terpasangRef.current || seq !== salinSeqRef.current) return;
+      aturTersalin(false);
       setGalatSalin(pesanGalatMentah(err));
     }
   };
 
   // B-346: klaim "Beroperasi" digerbangi keberadaan overview — sumber
   // status gateway itu sendiri.
-  const statusTidakDiketahui = !loadError && !isLoading && overview === null;
-  const labelStatus = loadError
-    ? loadErrorIzin
+  const statusTidakDiketahui = !overviewGagal && !isLoading && overview === null;
+  const labelStatus = overviewGagal
+    ? overviewGagalIzin
       ? t('umum.aksesDitolak')
       : t('umum.gatewayTidakTersedia')
-    : isLoading
+    : isLoading && overview === null
       ? t('dasbor.memuatStatus')
       : statusTidakDiketahui
         ? t('dasbor.statusTidakDiketahui')
@@ -93,29 +117,29 @@ export const DashboardHero: React.FC<DashboardHeroProps> = ({
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 min-w-0">
         {/* B-285: selama muatan pertama, status TIDAK boleh mengklaim
             "Beroperasi" emerald. Putaran Bersih UI/UX (sasaran B-1540):
-            WARNA mengikuti sebab yang sama dengan label — loadError
+            WARNA mengikuti sebab yang sama dengan label — overviewGagal
             izin (403) NETRAL muted, rose hanya untuk ketidaktersediaan
             sungguhan. */}
         <div
           role="status"
           aria-live="polite"
           className={`inline-flex items-center gap-2 text-xs font-medium shrink-0 ${
-            loadError
-              ? loadErrorIzin
+            overviewGagal
+              ? overviewGagalIzin
                 ? 'text-text-muted'
                 : 'text-rose-400'
-              : isLoading || statusTidakDiketahui
+              : (isLoading && overview === null) || statusTidakDiketahui
                 ? 'text-text-muted'
                 : 'text-emerald-400'
           }`}
         >
           <span
             className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-              loadError
-                ? loadErrorIzin
+              overviewGagal
+                ? overviewGagalIzin
                   ? 'bg-text-muted'
                   : 'bg-rose-500'
-                : isLoading || statusTidakDiketahui
+                : (isLoading && overview === null) || statusTidakDiketahui
                   ? 'bg-text-muted'
                   : 'bg-emerald-500'
             }`}
@@ -136,7 +160,7 @@ export const DashboardHero: React.FC<DashboardHeroProps> = ({
             type="button"
             onClick={() => void salinUrl()}
             aria-label={t('dasbor.salinUrlDasarAria')}
-            className="inline-flex items-center justify-center shrink-0 w-11 h-11 sm:w-7 sm:h-7 rounded text-text-muted hover:text-text-primary hover:bg-bg-surface-2 transition-colors cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+            className="inline-flex items-center justify-center shrink-0 w-11 h-11 sm:pointer-fine:w-7 sm:pointer-fine:h-7 rounded text-text-muted hover:text-text-primary hover:bg-bg-surface-2 transition-colors cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
           >
             {tersalin ? (
               <Check className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
@@ -154,7 +178,7 @@ export const DashboardHero: React.FC<DashboardHeroProps> = ({
           <span>
             {/* B-285/B-346: hitungan upstream belum terukur → "—",
                 bukan "0/0" karangan. */}
-            <span className="text-text-primary font-medium">{providersTerukur ? `${healthyProvidersCount}/${totalProvidersCount}` : '—'}</span>{t('dasbor.upstreamSehatAkhir')}
+            <span className="text-text-primary font-medium">{providersTerukur ? `${healthyProvidersCount}/${totalProvidersCount}${providersTerpotong ? '+' : ''}` : '—'}</span>{t('dasbor.upstreamSehatAkhir')}
           </span>
           <span className="text-text-muted" aria-hidden="true">·</span>
           <span>

@@ -157,7 +157,7 @@ export const RequestFilterBar: React.FC<RequestFilterBarProps> = ({
           onChange={(e) => onSearchChange(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && onSearchSubmit?.()}
           aria-label={t('permintaan.cariAria')}
-          className="input-ringkas w-full min-h-[44px] sm:pointer-fine:min-h-[36px] pl-9 pr-8 py-2 bg-bg-surface-2 border border-border rounded-nav text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent transition-colors"
+          className="input-ringkas w-full min-h-[44px] sm:pointer-fine:min-h-[36px] pl-9 pr-12 sm:pointer-fine:pr-8 py-2 bg-bg-surface-2 border border-border rounded-nav text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent transition-colors"
         />
         {search && (
           <button
@@ -167,7 +167,7 @@ export const RequestFilterBar: React.FC<RequestFilterBarProps> = ({
               onSearchSubmit?.('');
             }}
             aria-label={t('permintaan.hapusKataKunciAria')}
-            className="absolute right-1 top-1/2 -translate-y-1/2 min-w-[28px] min-h-[28px] inline-flex items-center justify-center text-text-muted hover:text-white rounded-md transition-colors"
+            className="absolute right-1 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] sm:pointer-fine:min-w-[28px] sm:pointer-fine:min-h-[28px] inline-flex items-center justify-center text-text-muted hover:text-white rounded-md transition-colors"
           >
             <X className="w-3.5 h-3.5" aria-hidden="true" />
           </button>

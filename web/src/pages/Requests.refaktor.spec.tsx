@@ -75,7 +75,7 @@ vi.mock('../api/client', async () => {
         events: vi.fn(async () => ({ events: [] })),
         payload: vi.fn(async () => ({ request_body: null, response_body: null })),
       },
-      providers: { list: vi.fn(async () => ({ items: [] })) },
+      providers: { list: vi.fn(async () => ({ items: [] })), listAll: vi.fn(async () => ({ items: [] })) },
     },
   };
 });

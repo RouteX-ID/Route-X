@@ -9,7 +9,7 @@ import type { SystemOverview } from '../../types';
 // sah sesudah data benar-benar dimuat.
 
 const propsDasar = {
-  loadError: null,
+  overviewGagal: false,
   healthyProvidersCount: 0,
   totalProvidersCount: 0,
   providersTerukur: false,
@@ -45,8 +45,8 @@ describe('DashboardHero — kejujuran status selama muatan pertama (B-285)', () 
     expect(screen.getByText('4')).toBeInTheDocument();
   });
 
-  it('loadError → "Gateway Tidak Tersedia" (mengalahkan cabang muat)', () => {
-    render(<DashboardHero {...propsDasar} isLoading={false} loadError="jaringan putus" />);
+  it('overviewGagal → "Gateway Tidak Tersedia" (mengalahkan cabang muat)', () => {
+    render(<DashboardHero {...propsDasar} isLoading={false} overviewGagal={true} />);
 
     expect(screen.getByText('Gateway Tidak Tersedia')).toBeInTheDocument();
     expect(screen.queryByText('Beroperasi')).not.toBeInTheDocument();
@@ -58,10 +58,10 @@ describe('DashboardHero — kejujuran status selama muatan pertama (B-285)', () 
 // koneksi; menyebut gateway "Tidak Tersedia" menyesatkan diagnosis
 // karena gateway-nya hidup, akunnya saja yang tidak berizin. Pola
 // yang sama dengan strip KPI: penanda loadErrorIzin memilih teks.
-describe('DashboardHero — kejujuran sebab loadError izin (B-1537)', () => {
-  it('loadError + loadErrorIzin → "Akses Ditolak", BUKAN "Gateway Tidak Tersedia"', () => {
+describe('DashboardHero — kejujuran sebab overviewGagal izin (B-1537, audit tahap 2 butir 11)', () => {
+  it('overviewGagal + overviewGagalIzin → "Akses Ditolak", BUKAN "Gateway Tidak Tersedia"', () => {
     render(
-      <DashboardHero {...propsDasar} isLoading={false} loadError="Forbidden" loadErrorIzin={true} />,
+      <DashboardHero {...propsDasar} isLoading={false} overviewGagal={true} overviewGagalIzin={true} />,
     );
 
     expect(screen.getByText('Akses Ditolak')).toBeInTheDocument();
@@ -69,9 +69,9 @@ describe('DashboardHero — kejujuran sebab loadError izin (B-1537)', () => {
     expect(screen.queryByText('Beroperasi')).not.toBeInTheDocument();
   });
 
-  it('loadError jaringan (loadErrorIzin false) → tetap "Gateway Tidak Tersedia"', () => {
+  it('overviewGagal jaringan (overviewGagalIzin false) → tetap "Gateway Tidak Tersedia"', () => {
     render(
-      <DashboardHero {...propsDasar} isLoading={false} loadError="jaringan putus" loadErrorIzin={false} />,
+      <DashboardHero {...propsDasar} isLoading={false} overviewGagal={true} overviewGagalIzin={false} />,
     );
 
     expect(screen.getByText('Gateway Tidak Tersedia')).toBeInTheDocument();
@@ -94,9 +94,9 @@ describe('DashboardHero — warna status mengikuti sebab (Putaran UI/UX B-1540)'
   const titikStatus = (wadah: HTMLElement) =>
     wadah.querySelector('span[aria-hidden="true"]') as HTMLElement;
 
-  it('loadError izin → netral muted (text/bg-text-muted), BUKAN rose', () => {
+  it('overviewGagal izin → netral muted (text/bg-text-muted), BUKAN rose', () => {
     render(
-      <DashboardHero {...propsDasar} isLoading={false} loadError="Forbidden" loadErrorIzin={true} />,
+      <DashboardHero {...propsDasar} isLoading={false} overviewGagal={true} overviewGagalIzin={true} />,
     );
 
     const wadah = wadahStatus('Akses Ditolak');
@@ -106,9 +106,9 @@ describe('DashboardHero — warna status mengikuti sebab (Putaran UI/UX B-1540)'
     expect(titikStatus(wadah).className).not.toContain('bg-rose-500');
   });
 
-  it('loadError jaringan → rose DIPERTAHANKAN (pengunci perilaku sah)', () => {
+  it('overviewGagal jaringan → rose DIPERTAHANKAN (pengunci perilaku sah)', () => {
     render(
-      <DashboardHero {...propsDasar} isLoading={false} loadError="jaringan putus" loadErrorIzin={false} />,
+      <DashboardHero {...propsDasar} isLoading={false} overviewGagal={true} overviewGagalIzin={false} />,
     );
 
     const wadah = wadahStatus('Gateway Tidak Tersedia');
@@ -178,7 +178,7 @@ describe('DashboardHero — kejujuran muatan parsial (B-346)', () => {
     expect(screen.getByText('7')).toBeInTheDocument();
   });
 
-  it('overview tidak tiba (bukan loadError, bukan loading) → "Status Tidak Diketahui", in-flight "—"', () => {
+  it('overview tidak tiba (bukan overviewGagal, bukan loading) → "Status Tidak Diketahui", in-flight "—"', () => {
     render(
       <DashboardHero
         {...propsDasar}
@@ -237,5 +237,37 @@ describe('DashboardHero — baris status (Refaktor UI/UX Des 2026)', () => {
     expect(screen.getByRole('button', { name: 'Segarkan metrik dashboard' }).className).not.toContain('bg-accent');
     expect(screen.getByRole('button', { name: 'Buka Panduan Cepat' }).className).not.toContain('bg-accent');
     expect(screen.queryByRole('button', { name: 'Buka Integrasi CLI' })).toBeNull();
+  });
+});
+
+// Audit mandiri tahap 2 butir 11/8: overview basi yang gagal
+// berulang tidak hijau; hitungan upstream terpotong berpenanda +.
+describe('DashboardHero — audit tahap 2 butir 11/8', () => {
+  it('overview ada tetapi overviewGagal → "Gateway Tidak Tersedia", bukan hijau dari potret basi', () => {
+    render(
+      <DashboardHero
+        {...propsDasar}
+        isLoading={false}
+        overviewGagal={true}
+        overview={{ in_flight_requests: 3 } as SystemOverview}
+      />,
+    );
+    expect(screen.getByText('Gateway Tidak Tersedia')).toBeInTheDocument();
+    expect(screen.queryByText('Beroperasi')).not.toBeInTheDocument();
+  });
+
+  it('providersTerpotong → hitungan "2/3+"', () => {
+    render(
+      <DashboardHero
+        {...propsDasar}
+        isLoading={false}
+        providersTerukur={true}
+        providersTerpotong={true}
+        healthyProvidersCount={2}
+        totalProvidersCount={3}
+        overview={{ in_flight_requests: 0 } as SystemOverview}
+      />,
+    );
+    expect(screen.getByText('2/3+')).toBeInTheDocument();
   });
 });

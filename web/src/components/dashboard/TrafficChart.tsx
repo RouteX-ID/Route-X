@@ -32,6 +32,9 @@ export interface TrafficChartProps {
   // berarti "belum ada sampel" — tampilkan keadaan memuat, bukan
   // klaim definitif.
   memuat?: boolean;
+  // Butir 10: refetch latar — grafik lama tetap tampil berpenanda
+  // sibuk ringan, bukan diganti keadaan memuat.
+  menyegarkan?: boolean;
   // B-395: muatan sumber seri ini GAGAL — seri kosong berarti
   // "belum terukur", bukan "belum ada sampel". Digerbang bersama
   // lewat keadaanMuat (patokan bersama Fase 18).
@@ -163,6 +166,7 @@ export const TrafficChart: React.FC<TrafficChartProps> = ({
   timeWindow,
   setTimeWindow,
   memuat = false,
+  menyegarkan = false,
   gagal = false,
 }) => {
   const { t } = useBahasa();
@@ -193,7 +197,7 @@ export const TrafficChart: React.FC<TrafficChartProps> = ({
     puncak: nilaiPuncak != null ? formatAngka(nilaiPuncak) : '—',
   });
   return (
-    <div className="@container lg:col-span-2 h-full bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5 flex flex-col">
+    <div aria-busy={menyegarkan && series.length > 0} className={`@container lg:col-span-2 h-full bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5 flex flex-col ${menyegarkan && series.length > 0 ? 'opacity-60 transition-opacity' : ''}`}>
       {/* R-01 (Polesan #3): titik tumpuk judul↔kontrol diperluas ke
           lebar menengah — pada 640–1024px (tablet 834px terukur)
           baris sejajar membuat grup segmen terdorong keluar kartu
@@ -220,13 +224,13 @@ export const TrafficChart: React.FC<TrafficChartProps> = ({
             menyusutkan kartu) — keduanya kini CONTAINER QUERY atas
             lebar kartu aktual: grup sebaris pada lebar kartu >=510px,
             baris header sebaris pada lebar kartu >=745px. */}
+        {/* Butir 13: DUA grup berlabel masing-masing — satu grup
+            "pilih metrik" lama ikut membungkus pemilih rentang. */}
         <div
-          role="group"
-          aria-label={t('dasbor.pilihMetrikAria')}
           className="flex flex-col items-start gap-1 @[510px]:flex-row @[510px]:items-center max-w-full bg-bg-surface-2/50 p-0.5 rounded-md border border-border/60 text-xs"
         >
           {/* Metric switcher */}
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1" role="group" aria-label={t('dasbor.grupMetrikAria')}>
             {(['requests', 'tokens', 'latency'] as const).map((m) => (
               <button
                 key={m}
@@ -244,7 +248,7 @@ export const TrafficChart: React.FC<TrafficChartProps> = ({
             className="hidden @[510px]:block w-px self-stretch my-1 mx-1 bg-border-hover/60"
           />
           {/* Window switcher */}
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1" role="group" aria-label={t('dasbor.grupRentangAria')}>
             {(['1h', '6h', '24h', '7d'] as const).map((w) => (
               <button
                 key={w}

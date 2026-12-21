@@ -119,10 +119,10 @@ describe('R-01 — kontrol grafik Dasbor menumpuk di bawah judul pada lebar mene
         setTimeWindow={vi.fn()}
       />,
     );
-    const grup = screen.getByRole('group', {
-      name: 'Pilih jenis metrik dan rentang waktu grafik',
-    });
-    const wadah = grup.parentElement!;
+    // Audit tahap 2 butir 13: grup metrik/rentang terpisah;
+    // wadah judul+kontrol adalah kakek grup metrik.
+    const grup = screen.getByRole('group', { name: 'Pilih jenis metrik grafik' });
+    const wadah = grup.parentElement!.parentElement!;
     expect(kelas(wadah)).toContain('@[745px]:flex-row');
     expect(kelas(wadah)).not.toContain('sm:flex-row');
     expect(kelas(wadah)).not.toContain('lg:flex-row');
