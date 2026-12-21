@@ -55,6 +55,7 @@ export const SystemHealth: React.FC<SystemHealthProps> = ({ onNavigate }) => {
   const [jobsGagal, setJobsGagal] = useState(false);
   const [jobsTerukur, setJobsTerukur] = useState(false);
   const [memuatInti, setMemuatInti] = useState(true);
+  const [memuatJobs, setMemuatJobs] = useState(true);
   const [galatInti, setGalatInti] = useState<GalatInti | null>(null);
   const seqInti = useRef(0);
   // Waktu kegagalan jobs terakhir dari muatInti: hasil uji yang
@@ -88,8 +89,8 @@ export const SystemHealth: React.FC<SystemHealthProps> = ({ onNavigate }) => {
   const resettingBreakerKeyRef = useRef<string | null>(null);
 
   // ---- Picu pekerja latar ----
-  const [sedangDipicu, setSedangDipicu] = useState<string | null>(null);
-  const sedangDipicuRef = useRef<string | null>(null);
+  const [sedangDipicu, setSedangDipicu] = useState<ReadonlySet<string>>(new Set());
+  const sedangDipicuRef = useRef<Set<string>>(new Set());
 
   // ---- Uji Latensi (dipindah dari kepala Observabilitas) ----
   const [mengujiLatensi, setMengujiLatensi] = useState(false);
@@ -114,6 +115,7 @@ export const SystemHealth: React.FC<SystemHealthProps> = ({ onNavigate }) => {
   const muatInti = useCallback(async () => {
     const seq = ++seqInti.current;
     setMemuatInti(true);
+    setMemuatJobs(true);
     try {
       const pJobs = api.system.jobs();
       // Gerbang aksi pekerja tidak menunggu overview: keadaan jobs
@@ -121,6 +123,7 @@ export const SystemHealth: React.FC<SystemHealthProps> = ({ onNavigate }) => {
       pJobs.then(
         (v) => {
           if (seq !== seqInti.current) return;
+          setMemuatJobs(false);
           jobsSettlePadaRef.current = performance.now();
           if (v) {
             setJobs(v.items || []);
@@ -133,11 +136,27 @@ export const SystemHealth: React.FC<SystemHealthProps> = ({ onNavigate }) => {
             return sumber.length > 0 ? { ...g, sumber } : null;
           });
         },
-        () => {
+        (err: unknown) => {
           if (seq !== seqInti.current) return;
+          setMemuatJobs(false);
           jobsSettlePadaRef.current = performance.now();
           gagalJobsPadaRef.current = performance.now();
           tandaiJobsGagal(true);
+          setGalatInti((g) => {
+            const pesan = getErrorMessage(err);
+            if (!g || typeof g === 'string') {
+              return {
+                sumber: ['observabilitas.sumberDaftarWorker'],
+                pesanPerSumber: { 'observabilitas.sumberDaftarWorker': pesan },
+              };
+            }
+            return {
+              sumber: g.sumber.includes('observabilitas.sumberDaftarWorker')
+                ? g.sumber
+                : [...g.sumber, 'observabilitas.sumberDaftarWorker'],
+              pesanPerSumber: { ...g.pesanPerSumber, 'observabilitas.sumberDaftarWorker': pesan },
+            };
+          });
         },
       );
       const [rDiag, rJobs, rOverview] = await Promise.allSettled([
@@ -177,16 +196,20 @@ export const SystemHealth: React.FC<SystemHealthProps> = ({ onNavigate }) => {
     }
   }, []);
 
+  const seqSirkuit = useRef(0);
   const muatSirkuit = useCallback(async () => {
+    const seq = ++seqSirkuit.current;
     setMemuatBreakers(true);
     try {
       const res = await api.breakers.list();
+      if (seq !== seqSirkuit.current) return;
       setBreakers(res.items || []);
       setGalatBreakers(null);
     } catch (err: unknown) {
+      if (seq !== seqSirkuit.current) return;
       setGalatBreakers({ galat: err });
     } finally {
-      setMemuatBreakers(false);
+      if (seq === seqSirkuit.current) setMemuatBreakers(false);
     }
   }, []);
 
@@ -251,9 +274,9 @@ export const SystemHealth: React.FC<SystemHealthProps> = ({ onNavigate }) => {
     // B-719 (Fase 36): picu atas daftar basi ditolak di lapis kedua.
     if (jobsGagal && jobs.length > 0) return;
     // B-1051: lapis 1 per pekerja.
-    if (sedangDipicuRef.current === nama) return;
-    sedangDipicuRef.current = nama;
-    setSedangDipicu(nama);
+    if (sedangDipicuRef.current.has(nama)) return;
+    sedangDipicuRef.current.add(nama);
+    setSedangDipicu(new Set(sedangDipicuRef.current));
     try {
       const res = await api.system.triggerJob(nama);
       toast.success(res.message || t('observabilitas.pekerjaanDipicu'), t('observabilitas.workerDijalankan'));
@@ -261,8 +284,8 @@ export const SystemHealth: React.FC<SystemHealthProps> = ({ onNavigate }) => {
     } catch (err: unknown) {
       toast.error(t('observabilitas.gagalPicuWorker', { pesan: getErrorMessage(err) }));
     } finally {
-      if (sedangDipicuRef.current === nama) sedangDipicuRef.current = null;
-      setSedangDipicu(null);
+      sedangDipicuRef.current.delete(nama);
+      setSedangDipicu(new Set(sedangDipicuRef.current));
     }
   };
 
@@ -371,7 +394,7 @@ export const SystemHealth: React.FC<SystemHealthProps> = ({ onNavigate }) => {
         breakersMemuat={memuatBreakers}
         jobs={jobs}
         jobsTerukur={jobsTerukur && !jobsGagal}
-        jobsMemuat={memuatInti}
+        jobsMemuat={memuatJobs}
       />
 
       <PanelPemeriksaan
@@ -406,7 +429,7 @@ export const SystemHealth: React.FC<SystemHealthProps> = ({ onNavigate }) => {
 
       <PanelPekerjaLatar
         jobs={jobs}
-        memuat={memuatInti}
+        memuat={memuatJobs}
         gagal={jobsGagal}
         sedangDipicu={sedangDipicu}
         onJalankan={(nama) => void handlePicuPekerja(nama)}

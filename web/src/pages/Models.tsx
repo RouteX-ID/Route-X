@@ -81,7 +81,10 @@ export const Models: React.FC<ModelsProps> = ({ onNavigate }) => {
   // berkedip dari ID upstream ke nama kanonis sesaat sesudah tampil.
   // (Ketiganya isLoading = muat PERTAMA tanpa data; muat ulang tidak
   // mengembalikan kerangka.)
-  const memuatAwal = katalog.penyediaMemuat || katalog.pemetaanMemuat || katalog.kanonikMemuat;
+  const memuatAwal =
+    katalog.penyediaMemuat ||
+    katalog.kanonikMemuat ||
+    (katalog.pemetaanMemuat && katalog.baris.length === 0);
   const tanpaPenyedia = !katalog.penyediaMemuat && !katalog.penyediaGagal && penyedia.length === 0;
   const katalogKosong =
     !memuatAwal &&

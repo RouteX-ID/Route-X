@@ -74,7 +74,7 @@ export function useKatalogModel() {
   penyedia.forEach((p, i) => {
     const q = qPemetaanList[i];
     if (q?.data !== undefined) perPenyedia[p.id] = q.data;
-    else if (q?.isError) gagalPer[p.id] = pesanGalatMentah(q.error);
+    if (q?.isError) gagalPer[p.id] = pesanGalatMentah(q.error);
   });
   const pemetaanMemuat = penyedia.length > 0 && qPemetaanList.some((q) => q.isLoading);
 

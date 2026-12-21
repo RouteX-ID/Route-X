@@ -171,6 +171,23 @@ async function requestInternal<T>(
   const method = (options.method || 'GET').toUpperCase();
   const bisaDedup = method === 'GET' && !options.body && !options.signal;
   if (!bisaDedup) {
+    // GET ber-signal melewati dedup, tetapi perlindungan pascamutasi
+    // tetap berlaku: bacaan yang dimulai sebelum mutasi terdampak
+    // dibaca ulang sekali sesudahnya.
+    if (method === 'GET' && !options.body && options.signal) {
+      const generasiAwal = generasiMutasi;
+      jumlahGetTerbang += 1;
+      try {
+        const hasil = await lakukanRequest<T>(path, options, false);
+        if (adaMutasiTerdampakSejak(generasiAwal, pathnameDari(path))) {
+          return await lakukanRequest<T>(path, options, false);
+        }
+        return hasil;
+      } finally {
+        jumlahGetTerbang -= 1;
+        if (jumlahGetTerbang === 0) riwayatMutasi = [];
+      }
+    }
     const hasil = await lakukanRequest<T>(path, options, false);
     if (METODE_MUTASI.includes(method)) {
       generasiMutasi += 1;

@@ -40,7 +40,7 @@ export interface PanelPekerjaLatarProps {
   memuat: boolean;
   // B-413: sumber JOBS gagal pada muatan terakhir.
   gagal: boolean;
-  sedangDipicu: string | null;
+  sedangDipicu: ReadonlySet<string>;
   onJalankan: (nama: string) => void;
 }
 
@@ -69,7 +69,7 @@ export const PanelPekerjaLatar: React.FC<PanelPekerjaLatarProps> = ({
       variant="secondary"
       size="sm"
       disabled={basi}
-      isLoading={sedangDipicu === j.name}
+      isLoading={sedangDipicu.has(j.name)}
       onClick={() => onJalankan(j.name)}
       aria-label={t('kesehatan.jalankanPekerjaAria', { nama: labelNamaPekerjaan(j.name) })}
       title={basi ? t('kesehatan.pekerjaBasiJudul') : undefined}

@@ -20,7 +20,7 @@ function renderPanel(jobs: Array<Omit<Partial<BackgroundJob>, 'last_run_at'> & {
       jobs={jobs as unknown as BackgroundJob[]}
       memuat={false}
       gagal={false}
-      sedangDipicu={null}
+      sedangDipicu={new Set()}
       onJalankan={() => {}}
     />,
   );
