@@ -149,7 +149,7 @@ export const PanelPekerjaLatar: React.FC<PanelPekerjaLatarProps> = ({
                     type="button"
                     aria-haspopup="dialog"
                     onClick={() => setTerpilih(j.name)}
-                    className={`min-w-0 flex-1 text-left px-1.5 py-2 sm:py-1 min-h-[44px] sm:min-h-[34px] rounded cursor-pointer hover:bg-bg-surface-2/40 transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-accent ${kolomDesktop}`}
+                    className={`min-w-0 flex-1 text-left px-1.5 py-2 sm:py-1 min-h-[44px] sm:pointer-fine:min-h-[34px] rounded cursor-pointer hover:bg-bg-surface-2/40 transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-accent ${kolomDesktop}`}
                   >
                     <span className="flex items-baseline gap-2 min-w-0">
                       {/* Ponsel: nama membungkus (dulu terpotong di 320px). */}

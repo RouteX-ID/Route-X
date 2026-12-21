@@ -41,7 +41,7 @@ export const Toggle: React.FC<ToggleProps> = ({
       // Audit UI/UX Des 2026: area sentuh 44px di ponsel untuk SEMUA
       // sakelar (dulu hanya kartu Penyedia yang memasangnya sendiri) —
       // pseudo-elemen memanjang 8px atas-bawah, visual tetap 28px.
-      "before:content-[''] before:absolute before:-inset-y-2 before:inset-x-0 sm:before:hidden",
+      "before:content-[''] before:absolute before:-inset-y-2 before:inset-x-0 sm:pointer-fine:before:hidden",
       // B-914: keadaan tak-tercentang beralas surface-3 — cincinnya
       // accent-text (5,18:1), bukan aksen-penuh (2,68:1).
       checked ? 'focus-visible:ring-accent' : 'focus-visible:ring-accent-text',

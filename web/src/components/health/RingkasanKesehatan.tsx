@@ -69,6 +69,7 @@ export const RingkasanKesehatan: React.FC<RingkasanKesehatanProps> = ({
   const sudahDiuji = ringkasan !== 'belumDiuji' && ringkasan !== 'ujiGagal';
   const lulus = checks.filter((c) => c.status === 'healthy').length;
   const terbuka = breakers.filter((b) => b.state === 'open').length;
+  const adaUnknown = breakers.some((b) => b.state === 'unknown');
   const ujiCoba = breakers.filter((b) => b.state === 'half_open').length;
   const jobGagal = jobs.filter((j) => j.last_status === 'failed').length;
   const jobBelumJalan = jobs.filter((j) => !j.last_run_at).length;
@@ -106,13 +107,13 @@ export const RingkasanKesehatan: React.FC<RingkasanKesehatanProps> = ({
         <span className={labelKelas}>{t('kesehatan.kpiSirkuitTerbuka')}</span>
         <div
           className={`${nilaiKelas} ${
-            !breakersTerukur ? 'text-text-muted' : terbuka > 0 ? 'text-rose-400' : 'text-text-primary'
+            !breakersTerukur || adaUnknown ? 'text-text-muted' : terbuka > 0 ? 'text-rose-400' : 'text-text-primary'
           }`}
         >
-          {breakersTerukur ? terbuka : '—'}
+          {breakersTerukur && !adaUnknown ? terbuka : '—'}
         </div>
         <div className={subKelas}>
-          {!breakersTerukur
+          {!breakersTerukur || adaUnknown
             ? breakersMemuat
               ? t('kesehatan.memuat')
               : t('kesehatan.tidakTersedia')

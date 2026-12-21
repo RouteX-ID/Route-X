@@ -165,7 +165,7 @@ export const PanelPemeriksaan: React.FC<PanelPemeriksaanProps> = ({
                   <button
                     type="button"
                     onClick={() => onNavigate(`${RUTE.pengaturan}?tab=cache`)}
-                    className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-[26px] px-1.5 rounded text-label text-text-secondary hover:text-text-primary hover:underline cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+                    className="inline-flex items-center gap-1 min-h-[44px] sm:pointer-fine:min-h-[26px] px-1.5 rounded text-label text-text-secondary hover:text-text-primary hover:underline cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
                   >
                     {t('kesehatan.aturCache')}
                     <ArrowUpRight className="w-3 h-3 shrink-0" aria-hidden="true" />

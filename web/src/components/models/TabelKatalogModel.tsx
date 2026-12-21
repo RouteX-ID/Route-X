@@ -29,6 +29,7 @@ const LABEL_STATUS: Record<StatusBaris, KunciBahasa> = {
   pemetaanNonaktif: 'model.statusPemetaanNonaktif',
   modelNonaktif: 'model.statusModelNonaktif',
   penyediaNonaktif: 'model.statusPenyediaNonaktif',
+  tidakDiketahui: 'model.statusTidakDiketahui',
 };
 
 // Kepala & sel padat: 8px vertikal + teks 16px ≈ 32px per baris di
@@ -131,23 +132,23 @@ export const TabelKatalogModel: React.FC<TabelKatalogModelProps> = ({ baris, har
               return (
                 <tr
                   key={b.pemetaan.id}
-                  role="button"
-                  tabIndex={0}
-                  aria-label={ariaBaris(b)}
                   onClick={() => onPilih(b)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      onPilih(b);
-                    }
-                  }}
                   data-testid={`baris-model-${b.pemetaan.id}`}
-                  className="hover:bg-bg-surface-2/40 cursor-pointer transition-colors focus:outline-none focus-visible:bg-bg-surface-2 focus-visible:ring-1 focus-visible:ring-accent"
+                  className="hover:bg-bg-surface-2/40 cursor-pointer transition-colors"
                 >
                   <td className={`${kelasSel} max-w-[220px]`}>
-                    <span className="block truncate font-medium text-text-primary" title={namaModel(b)}>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onPilih(b);
+                      }}
+                      aria-label={ariaBaris(b)}
+                      className="block max-w-full truncate text-left font-medium text-text-primary cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent rounded"
+                      title={namaModel(b)}
+                    >
                       {namaModel(b)}
-                    </span>
+                    </button>
                   </td>
                   <td className={`${kelasSel} max-w-[160px]`}>
                     <span className="block truncate text-text-secondary" title={namaPenyedia(b.penyedia)}>
@@ -190,7 +191,6 @@ export const TabelKatalogModel: React.FC<TabelKatalogModelProps> = ({ baris, har
               <button
                 type="button"
                 onClick={() => onPilih(b)}
-                aria-label={ariaBaris(b)}
                 className="w-full text-left rounded-xl bg-bg-surface-1/40 border border-border/60 p-3 min-h-[44px] hover:bg-bg-surface-2/40 transition-colors cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
               >
                 <span className="flex items-start justify-between gap-3">

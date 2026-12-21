@@ -3066,6 +3066,7 @@ export const kamusEn: Record<KunciBahasa, string> = {
   'model.statusPemetaanNonaktif': 'Mapping disabled',
   'model.statusModelNonaktif': 'Model disabled',
   'model.statusPenyediaNonaktif': 'Provider disabled',
+  'model.statusTidakDiketahui': 'Unknown',
   'model.cacheIkutInput': 'follows input',
   'model.hargaMemuatAria': 'Loading price',
   'model.hargaGagal': 'failed to load',

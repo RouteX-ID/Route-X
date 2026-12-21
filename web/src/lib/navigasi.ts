@@ -164,8 +164,10 @@ const REDIREK_LAMA: Record<string, string> = {
 // Tujuan pengalihan untuk path lengkap (dengan kueri), atau null bila
 // path sudah kanonis/tidak dikenal.
 export function tujuanRedirek(pathLengkap: string): string | null {
-  const [pathname, kueri] = pathLengkap.split('?');
-  const tujuan = REDIREK_LAMA[pathname];
+  const pisah = pathLengkap.indexOf('?');
+  const pathname = pisah === -1 ? pathLengkap : pathLengkap.slice(0, pisah);
+  const kueri = pisah === -1 ? '' : pathLengkap.slice(pisah + 1);
+  const tujuan = Object.prototype.hasOwnProperty.call(REDIREK_LAMA, pathname) ? REDIREK_LAMA[pathname] : undefined;
   if (!tujuan) return null;
   if (tujuan.includes('?') || !kueri) return tujuan;
   return `${tujuan}?${kueri}`;
@@ -174,7 +176,7 @@ export function tujuanRedirek(pathLengkap: string): string | null {
 // Kunci judul kanonis untuk path (tanpa kueri). Rute lama berbagi judul
 // tujuannya; rute asing → "Halaman tidak ditemukan".
 export function kunciJudulUntukPath(pathname: string): KunciBahasa {
-  const tujuan = REDIREK_LAMA[pathname];
+  const tujuan = Object.prototype.hasOwnProperty.call(REDIREK_LAMA, pathname) ? REDIREK_LAMA[pathname] : undefined;
   const kanonis = tujuan ? tujuan.split('?')[0] : pathname;
   const item = SEMUA_ITEM.find((i) => i.path === kanonis);
   return item ? item.label : 'navigasi.tidakDitemukanJudul';
@@ -183,7 +185,7 @@ export function kunciJudulUntukPath(pathname: string): KunciBahasa {
 // Kunci label grup untuk path (tanpa kueri) — remah Header menampilkan
 // "Grup / Halaman" agar operator tahu letaknya di peta. Rute asing → null.
 export function kunciGrupUntukPath(pathname: string): KunciBahasa | null {
-  const tujuan = REDIREK_LAMA[pathname];
+  const tujuan = Object.prototype.hasOwnProperty.call(REDIREK_LAMA, pathname) ? REDIREK_LAMA[pathname] : undefined;
   const kanonis = tujuan ? tujuan.split('?')[0] : pathname;
   const grup = GRUP_NAVIGASI.find((g) => g.item.some((i) => i.path === kanonis));
   return grup ? grup.label : null;

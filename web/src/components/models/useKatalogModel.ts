@@ -103,7 +103,17 @@ export function useKatalogModel() {
   baris.forEach((b, i) => {
     const q = qHarga[i];
     if (!q) return;
-    if (q.data !== undefined) hargaPerId.set(b.pemetaan.id, keadaanHargaDariRiwayat(q.data));
+    if (q.data !== undefined) {
+      const keadaan = keadaanHargaDariRiwayat(q.data);
+      // Refetch gagal sesudah mutasi: riwayat lama kosong bukan bukti
+      // "tanpa harga" — tampilkan gagal, bukan kosong.
+      hargaPerId.set(
+        b.pemetaan.id,
+        q.isError && keadaan.jenis === 'kosong'
+          ? { jenis: 'gagal', pesan: pesanGalatMentah(q.error) }
+          : keadaan,
+      );
+    }
     else if (q.isError) hargaPerId.set(b.pemetaan.id, { jenis: 'gagal', pesan: pesanGalatMentah(q.error) });
     else hargaPerId.set(b.pemetaan.id, { jenis: 'memuat' });
   });

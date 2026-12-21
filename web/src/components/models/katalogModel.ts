@@ -39,7 +39,7 @@ export function buatAntrean(maks: number) {
   };
 }
 
-export type StatusBaris = 'aktif' | 'pemetaanNonaktif' | 'modelNonaktif' | 'penyediaNonaktif';
+export type StatusBaris = 'aktif' | 'pemetaanNonaktif' | 'modelNonaktif' | 'penyediaNonaktif' | 'tidakDiketahui';
 
 export interface BarisKatalog {
   pemetaan: ProviderModel;
@@ -69,7 +69,8 @@ export function namaModel(b: BarisKatalog): string {
 export function statusBaris(b: BarisKatalog): StatusBaris {
   if (!b.penyedia.enabled) return 'penyediaNonaktif';
   if (!b.pemetaan.enabled) return 'pemetaanNonaktif';
-  if (b.kanonik && !b.kanonik.enabled) return 'modelNonaktif';
+  if (!b.kanonik) return 'tidakDiketahui';
+  if (!b.kanonik.enabled) return 'modelNonaktif';
   return 'aktif';
 }
 

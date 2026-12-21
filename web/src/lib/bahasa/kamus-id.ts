@@ -3066,6 +3066,7 @@ export const kamusId = {
   'model.statusPemetaanNonaktif': 'Pemetaan nonaktif',
   'model.statusModelNonaktif': 'Model nonaktif',
   'model.statusPenyediaNonaktif': 'Penyedia nonaktif',
+  'model.statusTidakDiketahui': 'Belum Diketahui',
   'model.cacheIkutInput': 'ikuti input',
   'model.hargaMemuatAria': 'Memuat harga',
   'model.hargaGagal': 'gagal dimuat',

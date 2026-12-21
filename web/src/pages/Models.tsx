@@ -217,14 +217,14 @@ export const Models: React.FC<ModelsProps> = ({ onNavigate }) => {
                 onChange={(e) => setKata(e.target.value)}
                 placeholder={t('model.cariPlaceholder')}
                 aria-label={t('model.cariAria')}
-                className="input-ringkas w-full min-h-[44px] sm:min-h-[32px] pl-8 pr-8 py-1.5 bg-bg-surface-2 border border-border rounded-nav text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent transition-colors"
+                className="input-ringkas w-full min-h-[44px] sm:pointer-fine:min-h-[32px] pl-8 pr-8 py-1.5 bg-bg-surface-2 border border-border rounded-nav text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent transition-colors"
               />
               {kata && (
                 <button
                   type="button"
                   onClick={() => setKata('')}
                   aria-label={t('model.hapusKataKunciAria')}
-                  className="absolute right-1 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] sm:min-w-[28px] sm:min-h-[28px] inline-flex items-center justify-center text-text-muted hover:text-white rounded-md transition-colors cursor-pointer"
+                  className="absolute right-1 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] sm:pointer-fine:min-w-[28px] sm:pointer-fine:min-h-[28px] inline-flex items-center justify-center text-text-muted hover:text-white rounded-md transition-colors cursor-pointer"
                 >
                   <X className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
@@ -233,7 +233,7 @@ export const Models: React.FC<ModelsProps> = ({ onNavigate }) => {
             <div className="w-full sm:w-56">
               <Select
                 variant="compact"
-                triggerClassName="min-h-[44px] sm:min-h-[32px]"
+                triggerClassName="min-h-[44px] sm:pointer-fine:min-h-[32px]"
                 value={penyediaIdEfektif}
                 onChange={setPenyediaId}
                 options={[
@@ -248,7 +248,7 @@ export const Models: React.FC<ModelsProps> = ({ onNavigate }) => {
                 type="button"
                 aria-pressed={!hanyaTanpaHarga}
                 onClick={() => setHanyaTanpaHarga(false)}
-                className={kelasSegmen(!hanyaTanpaHarga, 'min-h-[44px] sm:min-h-[30px]')}
+                className={kelasSegmen(!hanyaTanpaHarga, 'min-h-[44px] sm:pointer-fine:min-h-[30px]')}
               >
                 {t('model.semua')}
               </button>
@@ -256,7 +256,7 @@ export const Models: React.FC<ModelsProps> = ({ onNavigate }) => {
                 type="button"
                 aria-pressed={hanyaTanpaHarga}
                 onClick={() => setHanyaTanpaHarga(true)}
-                className={kelasSegmen(hanyaTanpaHarga, 'min-h-[44px] sm:min-h-[30px]')}
+                className={kelasSegmen(hanyaTanpaHarga, 'min-h-[44px] sm:pointer-fine:min-h-[30px]')}
               >
                 {t('model.tanpaHarga')}
                 {tanpaHargaTerukur && (

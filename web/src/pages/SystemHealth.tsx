@@ -14,6 +14,7 @@ import { useToast } from '../context/ToastContext';
 import { Button } from '../components/common/Button';
 import { PageHeader } from '../components/common/PageHeader';
 import { QueryError } from '../components/common/QueryError';
+import { PeringatanDaftarTerpotong } from '../components/common/PeringatanDaftarTerpotong';
 import { RingkasanKesehatan } from '../components/health/RingkasanKesehatan';
 import { PanelPemeriksaan } from '../components/health/PanelPemeriksaan';
 import { CircuitBreakersPanel } from '../components/health/CircuitBreakersPanel';
@@ -69,6 +70,7 @@ export const SystemHealth: React.FC<SystemHealthProps> = ({ onNavigate }) => {
   const [providersGagal, setProvidersGagal] = useState(false);
   const [rulesGagal, setRulesGagal] = useState(false);
   const [modelsGagal, setModelsGagal] = useState(false);
+  const [sumberTerpotong, setSumberTerpotong] = useState<KunciBahasa[]>([]);
   // B-1090: ref sinkron = lapis 1; state menonaktifkan tombol baris.
   const [resettingBreakerKey, setResettingBreakerKey] = useState<string | null>(null);
   const resettingBreakerKeyRef = useRef<string | null>(null);
@@ -83,7 +85,18 @@ export const SystemHealth: React.FC<SystemHealthProps> = ({ onNavigate }) => {
   const [latensiMs, setLatensiMs] = useState<number | null>(null);
   const [latensiGalat, setLatensiGalat] = useState<string | null>(null);
 
-  const uji = useUjiLangsung({ onJobsSegar: setJobs });
+  const uji = useUjiLangsung({
+    onJobsSegar: (segar) => {
+      setJobs(segar);
+      setJobsTerukur(true);
+      setJobsGagal(false);
+      setGalatInti((g) => {
+        if (!g || typeof g === 'string') return g;
+        const sumber = g.sumber.filter((k) => k !== 'observabilitas.sumberDaftarWorker');
+        return sumber.length > 0 ? { ...g, sumber } : null;
+      });
+    },
+  });
 
   const muatInti = useCallback(async () => {
     const seq = ++seqInti.current;
@@ -160,6 +173,12 @@ export const SystemHealth: React.FC<SystemHealthProps> = ({ onNavigate }) => {
     setRulesGagal(rRules.status === 'rejected');
     if (rModels.status === 'fulfilled') setModels(rModels.value?.items || []);
     setModelsGagal(rModels.status === 'rejected');
+    const terpotong: KunciBahasa[] = [];
+    if (rProv.status === 'fulfilled' && !Array.isArray(rProv.value) && rProv.value?.terpotong)
+      terpotong.push('perutean.sumberProvider');
+    if (rRules.status === 'fulfilled' && rRules.value?.terpotong) terpotong.push('perutean.sumberAturanRouting');
+    if (rModels.status === 'fulfilled' && rModels.value?.terpotong) terpotong.push('perutean.sumberModel');
+    setSumberTerpotong(terpotong);
   }, []);
 
   const muatSemua = useCallback(() => {
@@ -330,6 +349,10 @@ export const SystemHealth: React.FC<SystemHealthProps> = ({ onNavigate }) => {
         onJalankan={() => void uji.jalankan()}
         onNavigate={onNavigate}
       />
+
+      {sumberTerpotong.length > 0 && (
+        <PeringatanDaftarTerpotong sumber={sumberTerpotong.map((k) => t(k)).join(', ')} />
+      )}
 
       <CircuitBreakersPanel
         breakers={breakers}
