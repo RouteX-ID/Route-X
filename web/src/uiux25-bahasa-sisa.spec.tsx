@@ -9,7 +9,7 @@ import { CredentialsTab } from './components/providers/CredentialsTab';
 import { RequestInspectorModal } from './components/requests/RequestInspectorModal';
 import { RateLimitCard } from './components/budgets/RateLimitCard';
 import { CreateRateLimitDrawer } from './components/budgets/CreateRateLimitDrawer';
-import { CircuitBreakersPanel } from './components/routing/CircuitBreakersPanel';
+import { CircuitBreakersPanel } from './components/health/CircuitBreakersPanel';
 import { PricingDrawer } from './components/providers/PricingDrawer';
 import type { api as ApiClient } from './api/client';
 import type {
@@ -454,7 +454,7 @@ const MODEL_CB: Model = {
 
 describe('B-1220: judul, aria-label, dan keadaan sehat pemutus sirkuit', () => {
   it('sumber: parenthetical Inggris dan "(Closed)" hilang; yang baru tampil', () => {
-    const src = baca('components/routing/CircuitBreakersPanel.tsx');
+    const src = baca('components/health/CircuitBreakersPanel.tsx');
     expect(src).not.toContain('(Circuit Breakers)');
     expect(src).not.toContain('aria-label="Segarkan status circuit breakers"');
     expect(src).not.toContain('Seluruh Sirkuit Provider Normal (Closed)');

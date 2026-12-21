@@ -16,8 +16,10 @@ import {
   FlaskConical,
   AlertTriangle,
   DollarSign,
+  ArrowUpRight,
 } from 'lucide-react';
 import { PricingDrawer } from './PricingDrawer';
+import { RUTE } from '../../lib/navigasi';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 import { useStatusSalin } from '../../lib/useStatusSalin';
 
@@ -144,10 +146,15 @@ export const ModelsTab: React.FC<ModelsTabProps> = ({
             return (
               <div key={model.id} className="px-3 py-2 sm:p-3 rounded-xl border border-border bg-bg-surface-2/40 hover:border-border/80 transition-all space-y-1.5">
                 <div className="flex items-center gap-2 min-w-0">
+                  {/* Refaktor UI/UX Des 2026: titik hijau dulu tampil
+                      untuk SEMUA pemetaan, termasuk yang nonaktif —
+                      klaim status yang tidak jujur. Kini hijau hanya
+                      untuk pemetaan aktif; nonaktif netral + teks sr. */}
                   <span
-                    className="w-1.5 h-1.5 rounded-full bg-emerald-400 flex-shrink-0"
+                    className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${model.enabled ? 'bg-emerald-400' : 'bg-text-muted'}`}
                     aria-hidden="true"
                   />
+                  {!model.enabled && <span className="sr-only">{t('model.statusPemetaanNonaktif')}</span>}
                   <span className="font-mono text-xs sm:text-sm font-bold text-text-primary truncate min-w-0 flex-1" title={model.upstream_model_name}>{model.upstream_model_name}</span>
                   <span className="hidden md:inline px-1.5 py-0.5 text-label rounded bg-bg-surface-1 text-text-secondary border border-border font-mono flex-shrink-0">{brand}</span>
                   <button
@@ -214,6 +221,20 @@ export const ModelsTab: React.FC<ModelsTabProps> = ({
           )}
         </div>
       )}
+      {/* Refaktor UI/UX Des 2026: tab ini tetap tampilan KONTEKS satu
+          penyedia (tarik/uji/hapus/atur harga per pemetaan); katalog
+          lintas penyedia hidup di halaman Model & Harga. Keduanya
+          membuka PricingDrawer yang sama (satu komponen, dua pintu).
+          Laci ini tidak menerima onNavigate, jadi tautannya tautan
+          hash biasa — App mengarahkannya lewat penjaga navigasi yang
+          sama dengan tombol kembali/maju peramban (B-1222). */}
+      <a
+        href={`#${RUTE.model}`}
+        className="inline-flex items-center gap-1 text-label text-text-secondary hover:text-text-primary transition-colors min-h-[44px] sm:min-h-[28px] focus:outline-none focus-visible:ring-1 focus-visible:ring-accent rounded"
+      >
+        {t('model.lihatSemuaDiKatalog')}
+        <ArrowUpRight className="w-3 h-3" aria-hidden="true" />
+      </a>
       <PricingDrawer mapping={pricingModel} provider={selectedProvider} onClose={() => setPricingModel(null)} />
     </div>
   );

@@ -10,7 +10,6 @@ import {
   Edit2,
   Server,
   Trash2,
-  CheckCircle2,
   ArrowRight,
   Terminal,
   ShieldCheck,
@@ -119,7 +118,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
     if (s === 'priority') {
       return (
         <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-label font-semibold bg-bg-surface-1 text-text-secondary border border-border">
-          <ArrowDownNarrowWide className="w-3 h-3 text-accent-text" aria-hidden="true" />
+          <ArrowDownNarrowWide className="w-3 h-3 text-text-muted" aria-hidden="true" />
           {/* B-1084: strategi priority memakai LABEL_STRATEGI
               (lib/rulePipeline.ts) — satu-satunya sumber label
               strategi, sama seperti weighted/latency/cost di bawah. */}
@@ -130,7 +129,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
     if (s === 'weighted') {
       return (
         <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-label font-semibold bg-bg-surface-1 text-text-secondary border border-border">
-          <Scale className="w-3 h-3 text-accent-text" aria-hidden="true" />
+          <Scale className="w-3 h-3 text-text-muted" aria-hidden="true" />
           <span>{t(LABEL_STRATEGI.weighted.label)}</span>
         </span>
       );
@@ -138,7 +137,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
     if (s.includes('latency')) {
       return (
         <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-label font-semibold bg-bg-surface-1 text-text-secondary border border-border">
-          <Zap className="w-3 h-3 text-accent-text" aria-hidden="true" />
+          <Zap className="w-3 h-3 text-text-muted" aria-hidden="true" />
           <span>{t(LABEL_STRATEGI.lowest_latency.label)}</span>
         </span>
       );
@@ -146,7 +145,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
     if (s.includes('cost')) {
       return (
         <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-label font-semibold bg-bg-surface-1 text-text-secondary border border-border">
-          <Coins className="w-3 h-3 text-accent-text" aria-hidden="true" />
+          <Coins className="w-3 h-3 text-text-muted" aria-hidden="true" />
           <span>{t(LABEL_STRATEGI.lowest_cost.label)}</span>
         </span>
       );
@@ -154,7 +153,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
     if (s === 'round_robin' || s === 'round-robin') {
       return (
         <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-label font-semibold bg-bg-surface-1 text-text-secondary border border-border">
-          <RefreshCw className="w-3 h-3 text-accent-text" aria-hidden="true" />
+          <RefreshCw className="w-3 h-3 text-text-muted" aria-hidden="true" />
           <span>{t(LABEL_STRATEGI.round_robin.label)}</span>
         </span>
       );
@@ -165,19 +164,24 @@ export const RuleCard: React.FC<RuleCardProps> = ({
     // mentahnya, apa adanya.
     return (
       <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-label font-semibold bg-bg-surface-1 text-text-secondary border border-border">
-        <Shuffle className="w-3 h-3 text-accent-text" aria-hidden="true" />
+        <Shuffle className="w-3 h-3 text-text-muted" aria-hidden="true" />
         <span>{strategy}</span>
       </span>
     );
   };
 
+  // Audit UI/UX Des 2026: satu panel samar per kartu entitas (Calm
+  // Console) — dulu kartu aturan tergeletak polos di latar halaman
+  // berpemisah garis, beda dengan kartu Penyedia/Webhook.
   return (
-    <div className="py-4 sm:py-5">
+    <div className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">
       <div>
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-center gap-3 min-w-0">
+            {/* Refaktor UI/UX Des 2026: ikon mode netral — warna hanya
+                untuk status & aksi, bukan penanda jenis aturan. */}
             <div
-              className="w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 bg-bg-surface-2 border border-border text-accent-text"
+              className="w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 bg-bg-surface-2 border border-border text-text-secondary"
             >
               {ruleMode.mode === 'model_only' ? (
                 <Zap className="w-5 h-5" aria-hidden="true" />
@@ -188,10 +192,10 @@ export const RuleCard: React.FC<RuleCardProps> = ({
               )}
             </div>
             <div className="min-w-0">
-              <h3 className="text-sm font-bold text-text-primary truncate">{rule.name}</h3>
-              <div className="flex items-center gap-2 mt-1">
+              <h3 className="text-sm font-semibold text-text-primary truncate">{rule.name}</h3>
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1">
                 <Badge variant="neutral">{ruleMode.label}</Badge>
-                <span className="text-label text-text-muted font-mono">{t('perutean.prioritasNilai', { prioritas: rule.priority })}</span>
+                <span className="text-label text-text-muted font-mono whitespace-nowrap">{t('perutean.prioritasNilai', { prioritas: rule.priority })}</span>
               </div>
             </div>
           </div>
@@ -206,8 +210,10 @@ export const RuleCard: React.FC<RuleCardProps> = ({
           </div>
         </div>
 
+        {/* Refaktor UI/UX Des 2026: deskripsi kustom teks polos —
+            dulu kotak berbingkai di dalam panel kartu (panel bersarang). */}
         {cleanCustomDesc && !isAutoDesc && (
-          <p className="mt-3 text-xs text-text-secondary leading-relaxed bg-bg-surface-2/50 p-2 rounded border border-border/40">
+          <p className="mt-3 text-xs text-text-secondary leading-relaxed">
             {cleanCustomDesc}
           </p>
         )}
@@ -230,36 +236,26 @@ export const RuleCard: React.FC<RuleCardProps> = ({
           </p>
         )}
 
-        {/* 1. Mode Model Saja: Visual Passthrough Streamlined */}
+        {/* 1. Mode Model Saja. Refaktor UI/UX Des 2026: kisi label-di-
+            atas-nilai yang sama dengan mode Perutean Cerdas — dulu dua
+            kotak bersarang (kotak terusan berisi kotak model→penyedia)
+            di dalam panel kartu. */}
         {ruleMode.mode === 'model_only' && (
-          <div className="mt-3 p-3 rounded-lg bg-bg-surface-2/60 border border-border space-y-2.5">
-            <div className="flex items-center justify-between text-label text-text-muted font-mono">
-              <span className="flex items-center gap-1 text-accent-text font-semibold">
-                <Zap className="w-3 h-3" aria-hidden="true" /> {t('perutean.terusanLangsung')}
-              </span>
-              <span className="text-emerald-400 flex items-center gap-1 font-sans">
-                {/* FE-26 (issue #49): jumlah percobaan WAJIB dari
-                    rule.max_attempts — literal "1" lama berbohong
-                    untuk setiap aturan yang dikonfigurasi selain 1
-                    (dan simpan drawer memang menghormati isian
-                    operator, V-FF-10). */}
-                <CheckCircle2 className="w-3 h-3" aria-hidden="true" /> {tJamak('perutean.percobaanKapitalSatu', 'perutean.percobaanKapitalLain', rule.max_attempts)}
-              </span>
-            </div>
-            <div className="flex items-center justify-between gap-2 p-2.5 rounded bg-bg-surface-1/40 border border-border/50 text-xs">
-              <div className="min-w-0 flex-1">
-                <span className="text-label text-text-muted block font-sans">{t('perutean.targetModel')}</span>
-                <span className="font-mono font-bold text-text-primary truncate block">
+          <div className="mt-3 space-y-2 text-xs">
+            <p className="flex items-center gap-1.5 text-label text-text-muted">
+              <Zap className="w-3 h-3" aria-hidden="true" /> {t('perutean.terusanLangsung')}
+            </p>
+            <dl className="grid grid-cols-2 sm:grid-cols-4 gap-x-6 gap-y-3">
+              <div className="min-w-0">
+                <dt className="text-label text-text-muted">{t('perutean.targetModel')}</dt>
+                <dd className="mt-1 font-mono text-text-primary truncate" title={modelDisplayName}>
                   {modelDisplayName}
-                </span>
+                </dd>
               </div>
-              <div className="p-1 rounded bg-accent/10 text-accent-text flex-shrink-0">
-                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-              </div>
-              <div className="min-w-0 flex-1 text-right">
-                <span className="text-label text-text-muted block font-sans">{t('perutean.penyediaUpstream')}</span>
-                <span
-                  className="font-medium text-accent-text truncate block"
+              <div className="min-w-0">
+                <dt className="text-label text-text-muted">{t('perutean.penyediaUpstream')}</dt>
+                <dd
+                  className="mt-1 text-text-primary truncate"
                   title={namaPenyedia.length > 0 ? namaPenyedia.join(', ') : undefined}
                 >
                   {/* FE-26: tampilkan SELURUH ikatan penyedia —
@@ -276,17 +272,30 @@ export const RuleCard: React.FC<RuleCardProps> = ({
                   ) : (
                     t('perutean.semuaPenyediaBawaan')
                   )}
-                </span>
+                </dd>
               </div>
-            </div>
+              <div className="min-w-0">
+                <dt className="text-label text-text-muted">{t('perutean.maksimalPercobaan')}</dt>
+                {/* FE-26 (issue #49): jumlah percobaan WAJIB dari
+                    rule.max_attempts — literal "1" lama berbohong
+                    untuk setiap aturan yang dikonfigurasi selain 1
+                    (dan simpan drawer memang menghormati isian
+                    operator, V-FF-10). */}
+                <dd className="mt-1 font-mono text-text-primary">
+                  {tJamak('perutean.percobaanKapitalSatu', 'perutean.percobaanKapitalLain', rule.max_attempts)}
+                </dd>
+              </div>
+            </dl>
           </div>
         )}
 
         {/* 2. Mode Failover & Kaskade Combo: Interactive Cascade Flow & Fallback Chain Pills */}
+        {/* Refaktor UI/UX Des 2026: tanpa kotak bersarang — bagian
+            Combo kini baris-baris polos di dalam panel kartu. */}
         {ruleMode.mode === 'combo_routing' && (
-          <div className="p-3 rounded-lg bg-bg-surface-1 border border-border/70 space-y-2.5 mt-3">
+          <div className="space-y-2.5 mt-3">
             {ruleMode.alias && (
-              <div className="flex items-center justify-between pb-1.5 border-b border-border/40">
+              <div className="flex items-center justify-between gap-3">
                 <span className="text-label text-text-muted flex items-center gap-1 font-sans">
                   <Terminal className="w-3 h-3 text-text-secondary" aria-hidden="true" /> {t('perutean.endpointVirtual')}
                 </span>
@@ -317,7 +326,7 @@ export const RuleCard: React.FC<RuleCardProps> = ({
                     return (
                       <React.Fragment key={`${modelId}-${i}`}>
                         {i > 0 && <ArrowRight className="w-3 h-3 text-text-muted/60 shrink-0" aria-hidden="true" />}
-                        <span className="px-2 py-0.5 rounded border border-border/70 bg-bg-surface-2 font-mono text-label text-text-primary font-medium hover:border-accent/40 transition-colors shadow-sm">
+                        <span className="px-2 py-0.5 rounded border border-border/70 bg-bg-surface-2 font-mono text-label text-text-primary font-medium">
                           {/* D09: label peran teks dari kamus yang sudah
                               ada, bukan jargon T1:/T2: — urutan panah saja
                               tidak menyatakan peran langkah. */}
@@ -330,13 +339,13 @@ export const RuleCard: React.FC<RuleCardProps> = ({
               </div>
             </div>
 
-            <div className="flex items-center justify-between pt-1 text-label text-text-muted font-sans border-t border-border/30">
+            <div className="flex items-center justify-between text-label text-text-muted font-sans">
               <div className="flex items-center gap-2">
-                <span className="flex items-center gap-1 text-emerald-400">
+                <span className="flex items-center gap-1">
                   <Zap className="w-2.5 h-2.5" aria-hidden="true" /> {t('perutean.lewatKonteks')}
                 </span>
-                <span>•</span>
-                <span className="flex items-center gap-1 text-accent-text">
+                <span aria-hidden="true">•</span>
+                <span className="flex items-center gap-1">
                   <ShieldCheck className="w-2.5 h-2.5" aria-hidden="true" /> 429/5xx Failover
                 </span>
               </div>
@@ -349,27 +358,33 @@ export const RuleCard: React.FC<RuleCardProps> = ({
 
         {/* 3. Mode Perutean Cerdas (Multi-Provider Failover) Detail Table */}
         {ruleMode.mode === 'routing' && (
-          <div className="mt-3 space-y-1.5 text-xs">
-            <div className="flex justify-between py-1">
-              <span className="text-text-muted">{t('perutean.targetModel')}</span>
-              <span className="font-mono text-text-primary truncate max-w-[180px]">
-                {modelDisplayName}
-              </span>
-            </div>
-            <div className="flex items-center justify-between py-1">
-              <span className="text-text-muted">{t('perutean.strategiPerutean')}</span>
-              {renderStrategyVisual(rule.strategy)}
-            </div>
-            <div className="flex justify-between py-1">
-              <span className="text-text-muted">{t('perutean.maksimalPercobaan')}</span>
-              <span className="font-mono text-text-primary">{tJamak('perutean.percobaanSatu', 'perutean.percobaanLain', rule.max_attempts)}</span>
-            </div>
-            <div className="flex justify-between py-1">
-              <span className="text-text-muted">{t('perutean.jedaBackoff')}</span>
-              <span className="font-mono text-text-primary">{rule.backoff_ms} ms</span>
-            </div>
-            <div className="pt-1.5">
-              <div className="text-xs font-semibold text-text-muted mb-1 flex items-center justify-between">
+          <div className="mt-3 space-y-3 text-xs">
+            {/* Audit UI/UX Des 2026: rincian sebagai kisi label-di-atas-
+                nilai (2 kolom ponsel, 4 kolom sm+) — dulu baris label-kiri/
+                nilai-kanan merentang ±1160px di desktop sehingga mata
+                harus menyeberang seluruh kartu untuk membaca satu nilai. */}
+            <dl className="grid grid-cols-2 sm:grid-cols-4 gap-x-6 gap-y-3">
+              <div className="min-w-0">
+                <dt className="text-label text-text-muted">{t('perutean.targetModel')}</dt>
+                <dd className="mt-1 font-mono text-text-primary truncate" title={modelDisplayName}>
+                  {modelDisplayName}
+                </dd>
+              </div>
+              <div className="min-w-0">
+                <dt className="text-label text-text-muted">{t('perutean.strategiPerutean')}</dt>
+                <dd className="mt-1">{renderStrategyVisual(rule.strategy)}</dd>
+              </div>
+              <div className="min-w-0">
+                <dt className="text-label text-text-muted">{t('perutean.maksimalPercobaan')}</dt>
+                <dd className="mt-1 font-mono text-text-primary">{tJamak('perutean.percobaanSatu', 'perutean.percobaanLain', rule.max_attempts)}</dd>
+              </div>
+              <div className="min-w-0">
+                <dt className="text-label text-text-muted">{t('perutean.jedaBackoff')}</dt>
+                <dd className="mt-1 font-mono text-text-primary">{rule.backoff_ms} ms</dd>
+              </div>
+            </dl>
+            <div>
+              <div className="text-label text-text-muted mb-1 flex items-center justify-between">
                 <span>{t('perutean.penyediaTerpilihJumlah', { jumlah: rule.providers?.length || 0 })}</span>
               </div>
               <div className="flex flex-wrap gap-1">
@@ -396,15 +411,17 @@ export const RuleCard: React.FC<RuleCardProps> = ({
         )}
       </div>
 
-      {/* Footer Kartu Aksi: Tombol Primer Edit & Opsi Sekunder Ergonomis */}
-      <div className="mt-4 flex items-center justify-between gap-2">
+      {/* Footer Kartu Aksi. Audit UI/UX Des 2026: "Ubah Aturan" sekunder —
+          satu aksi primer per halaman ("Tambah Aturan"); label tidak
+          membungkus di ponsel 320px. */}
+      <div className="mt-4 pt-3 border-t border-border/60 flex flex-wrap items-center justify-between gap-2">
         <Button
-          variant="primary"
+          variant="secondary"
           size="sm"
           disabled={rulesBasi}
           onClick={() => onEdit(rule)}
           icon={<Edit2 className="w-3.5 h-3.5" aria-hidden="true" />}
-          className="text-xs min-h-[44px] sm:min-h-[34px] font-semibold"
+          className="text-xs min-h-[44px] sm:min-h-[34px] whitespace-nowrap"
           aria-label={t('perutean.ubahAturanAria', { nama: rule.name })}
         >
           {t('perutean.ubahAturan')}

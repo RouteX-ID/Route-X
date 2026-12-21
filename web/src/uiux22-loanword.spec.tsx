@@ -104,11 +104,10 @@ describe('B-1118: keluarga "Reset" menjadi "Setel Ulang"', () => {
   });
 
   it('RoutingRules: dialog breaker memakai "Setel Ulang Pemutus Sirkuit"', () => {
-    // Refaktor UI/UX Des 2026: dialog reset breaker kini juga di
-    // Kesehatan Sistem — kosakata dikunci di lokasi barunya.
-    // Tahap 2 Pantau: salinan di Perutean (Gateway, belum migrasi)
-    // masih ada; penghapusannya menyusul tahap Gateway.
-    expect(baca('pages/RoutingRules.tsx')).toContain('perutean.setelUlangSirkuitJudul');
+    // Refaktor UI/UX Des 2026: dialog reset breaker pindah bersama
+    // panelnya dari Perutean ke Kesehatan Sistem — kosakata dikunci di
+    // lokasi barunya; Perutean tidak lagi memuat dialog itu sama sekali.
+    expect(baca('pages/RoutingRules.tsx')).not.toContain('perutean.setelUlangSirkuitJudul');
     const src = baca('pages/SystemHealth.tsx');
     expect(src).not.toContain("title: 'Reset Circuit Breaker'");
     expect(src).not.toContain('Reset circuit breaker');
@@ -167,10 +166,9 @@ describe('B-1118: keluarga "Reset" menjadi "Setel Ulang"', () => {
   it('penjaga: pengenal kode reset dipertahankan (bukan teks tampil)', () => {
     expect(baca('pages/Budgets.tsx')).toContain('handleResetBudget');
     expect(baca('pages/Budgets.tsx')).toContain('api.budgets.reset(id)');
-    // Refaktor UI/UX Des 2026: handleResetBreaker kini juga di
-    // Kesehatan Sistem; salinan Perutean menyusul dihapus tahap Gateway.
+    // Refaktor UI/UX Des 2026: handleResetBreaker pindah ke Kesehatan Sistem.
     expect(baca('pages/SystemHealth.tsx')).toContain('handleResetBreaker');
-    expect(baca('pages/RoutingRules.tsx')).toContain('handleResetBreaker');
+    expect(baca('pages/RoutingRules.tsx')).not.toContain('handleResetBreaker');
     expect(baca('components/budgets/BudgetCard.tsx')).toContain('onReset');
   });
 });

@@ -1,16 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { api } from '../api/client';
-import type { RoutingRule, CircuitBreakerStatus, Model, Provider } from '../types';
+import type { RoutingRule, Model, Provider } from '../types';
 import { Button } from '../components/common/Button';
 import { PageHeader } from '../components/common/PageHeader';
-import { Plus, Layers } from 'lucide-react';
+import { Drawer } from '../components/common/Drawer';
+import { Plus, Layers, FlaskConical, ArrowUpRight } from 'lucide-react';
 import { useToast } from '../context/ToastContext';
 import { QueryError } from '../components/common/QueryError';
 import { PenandaDataTerakhir } from '../components/common/PenandaDataTerakhir';
 import { keadaanMuat } from '../lib/keadaanMuat';
 import { PeringatanDaftarTerpotong } from '../components/common/PeringatanDaftarTerpotong';
 import {
-  CircuitBreakersPanel,
   PanelSimulasiRouting,
   RuleCard,
   CreateRuleDrawer,
@@ -22,16 +22,19 @@ import { Skeleton } from '../components/common/Skeleton';
 import { useBahasa } from '../lib/bahasa/BahasaProvider';
 import type { KunciBahasa } from '../lib/bahasa/kamus-id';
 import { getErrorMessage } from '../utils/error';
+import { RUTE } from '../lib/navigasi';
 
 export const RoutingRules: React.FC = () => {
   const { toast, confirmModal } = useToast();
   const { t } = useBahasa();
   const [rules, setRules] = useState<RoutingRule[]>([]);
-  const [breakers, setBreakers] = useState<CircuitBreakerStatus[]>([]);
   const [models, setModels] = useState<Model[]>([]);
   const [providers, setProviders] = useState<Provider[]>([]);
   const [isRulesLoading, setIsRulesLoading] = useState(true);
-  const [isBreakersLoading, setIsBreakersLoading] = useState(false);
+  // Refaktor UI/UX Des 2026: simulasi keputusan perutean dipindah dari
+  // panel sebaris di bawah daftar aturan ke laci yang dibuka aksi
+  // sekunder kepala halaman — badan halaman kini HANYA daftar aturan.
+  const [isSimulasiOpen, setIsSimulasiOpen] = useState(false);
 
   // Drawer Modals
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -41,7 +44,6 @@ export const RoutingRules: React.FC = () => {
   const [selectedRuleForProviders, setSelectedRuleForProviders] = useState<RoutingRule | null>(null);
 
   const [rulesError, setRulesError] = useState<{ galat: unknown } | null>(null);
-  const [breakersError, setBreakersError] = useState<{ galat: unknown } | null>(null);
   // B-984: aturan yang sedang ditoggle (PUT berjalan) — switch
   // kartu itu nonaktif selama pending, mengikuti pola
   // togglingProviderId di Providers.
@@ -51,12 +53,12 @@ export const RoutingRules: React.FC = () => {
   // ulang; state-nya menonaktifkan tombol Hapus kartu.
   const [deletingRuleId, setDeletingRuleId] = useState<string | null>(null);
   const deletingRuleIdRef = useRef<string | null>(null);
-  // B-1090 (Putaran #21 K-01): breaker yang sedang direset —
-  // pola B-1050/B-1072: ref sinkron = lapis 1, state menonaktifkan
-  // tombol "Pulihkan Sirkuit" kartu breaker itu. Kunci per pasangan
-  // provider+model karena satu provider bisa punya beberapa breaker.
-  const [resettingBreakerKey, setResettingBreakerKey] = useState<string | null>(null);
-  const resettingBreakerKeyRef = useRef<string | null>(null);
+  // Refaktor UI/UX Des 2026: panel pemutus sirkuit (beserta reset
+  // berkonfirmasi B-229 dan penjaga klik-ganda B-1090) PINDAH ke
+  // halaman Kesehatan Sistem — breaker adalah keadaan operasional
+  // gateway, bukan konfigurasi aturan. Halaman ini tidak lagi memuat
+  // daftar breaker sama sekali.
+
   // B-449: kegagalan sumber sekunder (model/provider) dicatat
   // sebagai keadaan tersendiri — dulu ditelan sehingga daftar
   // kosongnya terbaca sebagai "0 Terhubung"/pilihan kosong.
@@ -115,62 +117,9 @@ export const RoutingRules: React.FC = () => {
     }
   };
 
-  const loadBreakers = async () => {
-    setIsBreakersLoading(true);
-    try {
-      const res = await api.breakers.list();
-      setBreakers(res.items || []);
-      setBreakersError(null);
-    } catch (err: unknown) {
-      setBreakersError({ galat: err });
-    } finally {
-      setIsBreakersLoading(false);
-    }
-  };
-
   useEffect(() => {
     void loadRules();
-    void loadBreakers();
   }, []);
-
-  const handleResetBreaker = async (providerId: string, model: string) => {
-    // B-229: reset breaker berdampak operasional nyata — breaker yang
-    // sedang open dipaksa closed dan trafik langsung mengalir lagi ke
-    // provider yang baru saja berulang kali gagal. Versi lama
-    // menjalankannya dari satu klik tanpa konfirmasi, tidak seperti
-    // aksi berdampak lain di produk (hapus aturan di halaman ini,
-    // reset anggaran di Budgets) yang memakai confirmModal danger.
-    // B-1090 (Putaran #21 K-01): lapis 1 dipasang SEBELUM
-    // konfirmasi, pola B-1050 — reset kedua selagi konfirmasi/
-    // reset pertama berjalan tidak membuka konfirmasi tandingan
-    // dan tidak menerbitkan reset kedua.
-    if (resettingBreakerKeyRef.current !== null) return;
-    const kunci = `${providerId}:${model}`;
-    resettingBreakerKeyRef.current = kunci;
-    setResettingBreakerKey(kunci);
-    try {
-      const confirmed = await confirmModal({
-        title: t('perutean.setelUlangSirkuitJudul'),
-        message: model
-          ? t('perutean.setelUlangSirkuitPesanModel', { model })
-          : t('perutean.setelUlangSirkuitPesan'),
-        danger: true,
-        confirmText: t('perutean.yaSetelUlangSirkuit'),
-      });
-      if (!confirmed) return;
-
-      await api.breakers.reset(providerId, model);
-      toast.success(t('perutean.sirkuitDisetelUlang'), t('perutean.sirkuitDisetelUlangJudul'));
-      void loadBreakers();
-    } catch (err: unknown) {
-      toast.error(
-        t('perutean.gagalSetelUlangSirkuit', { pesan: getErrorMessage(err) }),
-      );
-    } finally {
-      resettingBreakerKeyRef.current = null;
-      setResettingBreakerKey(null);
-    }
-  };
 
   const handleToggle = async (r: RoutingRule) => {
     // B-691: pertahanan lapis kedua di belakang switch yang
@@ -254,7 +203,7 @@ export const RoutingRules: React.FC = () => {
   };
 
   // B-449: nama + alasan sumber sekunder yang gagal, untuk banner
-  // halaman, panel breaker, dan penanda di dalam drawer aturan.
+  // halaman dan penanda di dalam drawer aturan.
   const sumberGagalBagian: string[] = [];
   if (modelsError) sumberGagalBagian.push(t('perutean.sumberModelGalat', { pesan: getErrorMessage(modelsError.galat) }));
   if (providersError) sumberGagalBagian.push(t('perutean.sumberPenyediaGalat', { pesan: getErrorMessage(providersError.galat) }));
@@ -297,24 +246,50 @@ export const RoutingRules: React.FC = () => {
   return (
     <div className="space-y-6">
       <PageHeader
-        description={t('perutean.deskripsi')}
-        actions={
-          // B-1672/B-1673 (pola B-1665): CTA header disembunyikan
-          // pada keadaan kosong yang sudah termuat — EmptyState
-          // membawa "Tambah Aturan Pertama" sendiri; dua CTA
-          // setara tidak tampil bersamaan. Tetap tampil saat ada
-          // data atau muat gagal (anti-kedip).
-          rules.length > 0 || (!isRulesLoading && rulesError != null) ? (
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={() => setIsCreateOpen(true)}
-              icon={<Plus className="w-4 h-4" />}
-              className="w-full sm:w-auto justify-center"
+        description={
+          <>
+            {t('perutean.deskripsi')}{' '}
+            {/* Refaktor UI/UX Des 2026: tautan senyap bagi operator
+                yang mencari panel pemutus sirkuit di tempat lamanya.
+                Halaman ini tidak menerima onNavigate — tautan hash
+                biasa, dilewatkan App ke penjaga navigasi (B-1222). */}
+            <a
+              href={`#${RUTE.kesehatan}`}
+              className="inline-flex items-center gap-0.5 text-text-muted hover:text-text-primary underline-offset-2 hover:underline whitespace-nowrap"
             >
-              {t('perutean.tambahAturan')}
+              {t('perutean.pemutusDiKesehatan')}
+              <ArrowUpRight className="w-3 h-3" aria-hidden="true" />
+            </a>
+          </>
+        }
+        actions={
+          <>
+            <Button
+              variant="secondary"
+              size="md"
+              onClick={() => setIsSimulasiOpen(true)}
+              icon={<FlaskConical className="w-3.5 h-3.5" aria-hidden="true" />}
+              className="whitespace-nowrap"
+            >
+              {t('perutean.simulasiBuka')}
             </Button>
-          ) : undefined
+            {/* B-1672/B-1673 (pola B-1665): CTA header disembunyikan
+                pada keadaan kosong yang sudah termuat — EmptyState
+                membawa "Tambah Aturan Pertama" sendiri; dua CTA
+                setara tidak tampil bersamaan. Tetap tampil saat ada
+                data atau muat gagal (anti-kedip). */}
+            {rules.length > 0 || (!isRulesLoading && rulesError != null) ? (
+              <Button
+                variant="primary"
+                size="md"
+                onClick={() => setIsCreateOpen(true)}
+                icon={<Plus className="w-4 h-4" />}
+                className="whitespace-nowrap justify-center"
+              >
+                {t('perutean.tambahAturan')}
+              </Button>
+            ) : null}
+          </>
         }
       />
 
@@ -346,9 +321,9 @@ export const RoutingRules: React.FC = () => {
       )}
 
       {isRulesLoading && rules.length === 0 ? (
-        <div className="divide-y divide-border/60 animate-pulse" aria-hidden="true">
+        <div className="space-y-3 animate-pulse" aria-hidden="true">
           {[...Array(3)].map((_, idx) => (
-            <div key={idx} className="py-5 space-y-3">
+            <div key={idx} className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5 space-y-3">
               <div className="flex items-center gap-3">
                 <Skeleton className="w-9 h-9 rounded-full" />
                 <div className="space-y-1.5 flex-1">
@@ -387,7 +362,7 @@ export const RoutingRules: React.FC = () => {
           }
         />
       ) : (
-        <div className="divide-y divide-border/60 border-y border-border/60">
+        <div className="space-y-3">
           {rules.map((r) => (
             <RuleCard
               key={r.id}
@@ -409,24 +384,24 @@ export const RoutingRules: React.FC = () => {
       )}
 
       {/* Simulasi keputusan awal (D13): hipotesis berlabel jelas,
-          terpisah dari jalur aktual di panel breaker/riwayat. */}
-      <PanelSimulasiRouting models={models} />
-
-      {/* Integrated Circuit Breakers Panel */}
-      <CircuitBreakersPanel
-        breakers={breakers}
-        providers={providers}
-        rules={rules}
-        models={models}
-        isBreakersLoading={isBreakersLoading}
-        breakersError={breakersError ? getErrorMessage(breakersError.galat) : null}
-        loadBreakers={loadBreakers}
-        handleResetBreaker={handleResetBreaker}
-        resettingBreakerKey={resettingBreakerKey}
-        providersGagal={providersError != null}
-        rulesGagal={rulesError != null}
-        modelsGagal={modelsError != null}
-      />
+          terpisah dari jalur aktual (riwayat permintaan). Refaktor
+          UI/UX Des 2026: kini di laci — alat bantu sesekali, bukan
+          bagian badan halaman; label hipotesis tetap di puncak isi
+          laci (milik PanelSimulasiRouting). */}
+      <Drawer
+        isOpen={isSimulasiOpen}
+        onClose={() => setIsSimulasiOpen(false)}
+        lebar="lebar"
+        title={
+          <span className="inline-flex items-center gap-2">
+            <FlaskConical className="w-4 h-4 text-text-muted" aria-hidden="true" />
+            {t('perutean.simulasiJudul')}
+          </span>
+        }
+        subtitle={t('perutean.simulasiDeskripsi')}
+      >
+        <PanelSimulasiRouting models={models} />
+      </Drawer>
 
       {/* Drawer Buat Routing Rule */}
       <CreateRuleDrawer

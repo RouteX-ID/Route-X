@@ -105,7 +105,8 @@ describe('Panel Samar B-1623 — pindai sumber halaman', () => {
   // Refaktor UI/UX Des 2026: ShowcasePreset dihapus — strip ringkasan
   // Penyedia kini RingkasanPenyedia (KpiStrip), band katalog preset
   // dibuang (pilih preset hanya di wisaya Tambah Penyedia).
-  const prov = baca('components/providers/ShowcasePreset.tsx');
+  const prov = baca('components/providers/RingkasanPenyedia.tsx');
+  const halamanProv = baca('pages/Providers.tsx');
 
   it('P-03: pembungkus lipatan Runtime Telemetri berpanel; hover kepala kontras di atas panel', () => {
     // Refaktor UI/UX Des 2026: lipatan Runtime Telemetri dibuang dari
@@ -150,16 +151,22 @@ describe('Panel Samar B-1623 — pindai sumber halaman', () => {
   });
 
   it('P-08/P-09: strip ringkasan + band katalog Penyedia berpanel; garis dobel hilang', () => {
-    expect(prov).toContain(
-      'bg-bg-surface-1/40 border border-border/60 rounded-xl px-3 py-3 sm:px-5 sm:py-5',
+    // B-1636 DS-03: padding vertikal desktop strip naik 16 → 20px
+    // mengikuti Standar Tata Letak baris 3 (panel 12/20/20).
+    // Refaktor UI/UX Des 2026: strip = SATU panel KpiStrip bersama
+    // (panel samar + sel 12/20px); band katalog preset tidak ada lagi
+    // di halaman — tanpa panel kedua, tanpa garis dobel.
+    expect(prov).toContain('<KpiStrip');
+    expect(prov.split('<KpiCell>').length - 1).toBe(4);
+    expect(baca('components/common/KpiStrip.tsx')).toContain(
+      'grid grid-cols-2 lg:grid-cols-4 bg-bg-surface-1/40 border border-border/60 rounded-xl',
     );
     expect(prov).not.toContain('border-b border-border/60 pb-4');
-    expect(prov).toContain(
-      '<div className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">',
-    );
+    expect(halamanProv).toContain('<RingkasanPenyedia');
+    expect(halamanProv).not.toContain('ShowcasePreset');
     expect(prov).not.toContain('<div className="border-y border-border/60 py-4">');
-    expect(prov).not.toContain('divide-y divide-border/60 mt-2 border-b border-border/60');
-    expect(prov).toContain('divide-y divide-border/60 mt-2');
+    expect(halamanProv).not.toContain('divide-y divide-border/60 mt-2 border-b border-border/60');
+    expect(halamanProv).not.toContain('isCatalogExpanded');
   });
 
   it('B-1856: tabel desktop Pengguna dibungkus panel samar standar', () => {

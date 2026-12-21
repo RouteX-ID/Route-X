@@ -489,7 +489,14 @@ describe('RoutingRules — aturan legacy routing (FE-06, issue #49)', () => {
   });
 });
 
-describe('RoutingRules — reset breaker wajib konfirmasi (B-229)', () => {
+// B-229 (reset breaker wajib konfirmasi) dulu dikunci di halaman ini.
+// Refaktor UI/UX Des 2026: panel pemutus sirkuit — beserta reset
+// berkonfirmasinya — PINDAH ke Kesehatan Sistem (paket kerja WP1
+// mengunci B-229 di sana). Di sini kini dikunci kebalikannya: halaman
+// Perutean tidak lagi memuat breaker, tidak merender panelnya, dan
+// tidak punya jalur reset; yang tersisa hanya tautan senyap ke
+// Kesehatan Sistem.
+describe('RoutingRules — pemutus sirkuit TIDAK lagi di halaman ini (B-229 → Kesehatan Sistem)', () => {
   const BREAKER_OPEN = {
     provider_id: 'prov-a',
     model: 'gpt-5',
@@ -498,35 +505,29 @@ describe('RoutingRules — reset breaker wajib konfirmasi (B-229)', () => {
   };
 
   const renderDenganBreakerOpen = async () => {
+    vi.mocked(api.breakers.list).mockClear();
     vi.mocked(api.breakers.list).mockResolvedValue({ items: [BREAKER_OPEN] });
     vi.mocked(api.breakers.reset).mockClear();
     confirmStore.hasil = true;
     confirmStore.panggilan = null;
-    render(<RoutingRules />);
-    return screen.findByRole('button', { name: /Pulihkan sirkuit untuk penyedia/i });
+    await renderHalaman([]);
   };
 
-  it('konfirmasi ditolak → api.breakers.reset TIDAK dipanggil', async () => {
-    const tombol = await renderDenganBreakerOpen();
-    confirmStore.hasil = false;
+  it('breaker open di server → panel & tombol Pulihkan tidak dirender, api.breakers tidak dipanggil', async () => {
+    await renderDenganBreakerOpen();
 
-    fireEvent.click(tombol);
-
-    await waitFor(() => expect(confirmStore.panggilan).not.toBeNull());
-    expect(confirmStore.panggilan).toMatchObject({ danger: true });
+    expect(screen.queryByRole('button', { name: /Pulihkan sirkuit untuk penyedia/i })).toBeNull();
+    expect(screen.queryByText('Pemutus Sirkuit')).toBeNull();
+    expect(vi.mocked(api.breakers.list)).not.toHaveBeenCalled();
     expect(vi.mocked(api.breakers.reset)).not.toHaveBeenCalled();
   });
 
-  it('konfirmasi diterima → reset dipanggil dengan provider + model breaker', async () => {
-    const tombol = await renderDenganBreakerOpen();
-    confirmStore.hasil = true;
+  it('tautan senyap menunjuk Kesehatan Sistem (#/system/health), tanpa konfirmasi reset apa pun', async () => {
+    await renderDenganBreakerOpen();
 
-    fireEvent.click(tombol);
-
-    await waitFor(() =>
-      expect(vi.mocked(api.breakers.reset)).toHaveBeenCalledWith('prov-a', 'gpt-5'),
-    );
-    expect(confirmStore.panggilan).toMatchObject({ danger: true });
+    const tautan = screen.getByRole('link', { name: /Pemutus sirkuit ada di Kesehatan Sistem/ });
+    expect(tautan).toHaveAttribute('href', '#/system/health');
+    expect(confirmStore.panggilan).toBeNull();
   });
 });
 

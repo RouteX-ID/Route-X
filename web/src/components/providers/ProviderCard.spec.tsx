@@ -62,7 +62,11 @@ describe('ProviderCard (audit3 B-075 & B-007)', () => {
   // kelas itu mengalahkan pewarisan text-white tombol dan ikon tampil
   // hitam di atas biru (terbukti dari render untuk tiga titik saudara;
   // titik kartu ini dikunci dari pola kode yang identik).
-  it('B-819: ikon panah tombol Kelola & Akun mewarisi text-white tombol primer (tanpa text-black)', () => {
+  // Refaktor UI/UX Des 2026: "Kelola & Akun" primer per kartu menjadi
+  // "Kelola" SEKUNDER — satu aksi primer per halaman ("Tambah
+  // Penyedia"). Maksud B-819 tetap: ikon mewarisi warna teks tombol
+  // (tanpa text-black / warna paksa).
+  it('B-819 + Refaktor: tombol Kelola sekunder, ikon panah mewarisi warna teks tombol (tanpa text-black)', () => {
     render(
       <ProviderCard
         provider={buatProvider({})}
@@ -72,10 +76,39 @@ describe('ProviderCard (audit3 B-075 & B-007)', () => {
       />
     );
     const tombol = screen.getByRole('button', { name: /Kelola model dan akun penyedia/ });
-    expect(tombol.className).toContain('text-white');
+    expect(tombol).toHaveTextContent('Kelola');
+    expect(tombol).not.toHaveTextContent('Kelola & Akun');
+    expect(tombol.className).toContain('bg-bg-surface-1');
+    expect(tombol.className).not.toContain('bg-accent');
     const svg = tombol.querySelector('svg');
     expect(svg).not.toBeNull();
     expect(svg!.getAttribute('class') ?? '').not.toContain('text-black');
+  });
+
+  // Refaktor UI/UX Des 2026: hitungan model teks polos — jujur saat
+  // belum terukur ("— model"), angka nyata saat terukur.
+  it('hitungan model: "—" saat belum terukur, angka saat terukur', () => {
+    const { rerender } = render(
+      <ProviderCard
+        provider={buatProvider({})}
+        poolSummary={{ credentials: [], oauthSessions: [] }}
+        jumlahModel={null}
+        isCustom={false}
+        {...handlers}
+      />
+    );
+    expect(screen.getByText('— model')).toBeInTheDocument();
+    rerender(
+      <ProviderCard
+        provider={buatProvider({})}
+        poolSummary={{ credentials: [], oauthSessions: [] }}
+        jumlahModel={7}
+        isCustom={false}
+        {...handlers}
+      />
+    );
+    expect(screen.getByText('7 model')).toBeInTheDocument();
+    expect(screen.queryByText('— model')).toBeNull();
   });
 
   it('nama penyedia memakai <h3>, bukan <h4> (heading-order)', () => {
@@ -219,16 +252,20 @@ describe('ProviderCard — tombol salin URL dasar 44px di ponsel (B-1835+B-1855,
 // dan gagal membangkitkan `.sm\:before\:hidden`. Kunci di sumbernya
 // (pola sensus B-1649): token harus utuh, tidak menempel `${`.
 const SUMBER_PROVIDER_CARD = readFileSync(resolve(process.cwd(), 'src/components/providers/ProviderCard.tsx'), 'utf-8');
+// Audit UI/UX Des 2026: perluasan area sentuh dipindah ke komponen
+// bersama Toggle (berlaku untuk SEMUA sakelar) — token dikunci di sana.
+const SUMBER_TOGGLE = readFileSync(resolve(process.cwd(), 'src/components/common/Toggle.tsx'), 'utf-8');
 
 describe('ProviderCard — token sm:before:hidden sakelar utuh di sumber (disposisi Neon ronde 2 PR #81)', () => {
   it('sakelar memakai cn() dengan token statis sm:before:hidden, bukan interpolasi menempel ${', () => {
-    expect(SUMBER_PROVIDER_CARD).toContain(
+    expect(SUMBER_TOGGLE).toContain(
       "before:content-[''] before:absolute before:-inset-y-2 before:inset-x-0 sm:before:hidden"
     );
     // Bentuk menempel ditulis terbelah agar spec ini sendiri tidak
     // mengandungnya saat disapu.
     const menempel = 'sm:before:hidden' + '${';
     expect(SUMBER_PROVIDER_CARD).not.toContain(menempel);
+    expect(SUMBER_TOGGLE).not.toContain(menempel);
   });
 
   it('sakelar tetap membawa cursor-wait saat isToggling', () => {

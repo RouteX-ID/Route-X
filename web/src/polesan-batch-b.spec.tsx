@@ -226,10 +226,10 @@ describe('P-21 — densitas kartu kunci API', () => {
 });
 
 describe('penjaga sumber Batch B', () => {
-  it('P-06: warna rasio Status Sehat mengikuti keadaan di ShowcasePreset.tsx', () => {
-    // Tahap 2 Pantau: Penyedia (Gateway) belum migrasi — strip masih
-    // di ShowcasePreset; semantik warna rasio sama.
-    const src = baca('components/providers/ShowcasePreset.tsx');
+  it('P-06: warna rasio Status Sehat mengikuti keadaan di RingkasanPenyedia.tsx', () => {
+    // Refaktor UI/UX Des 2026: strip pindah dari ShowcasePreset (dihapus)
+    // ke RingkasanPenyedia (KpiStrip); semantik warna rasio tidak berubah.
+    const src = baca('components/providers/RingkasanPenyedia.tsx');
     // Peralihan disengaja (PR #53 ronde 4, FE-14 arahan Neon): penyebut rasio kini
     // jumlah provider AKTIF (jumlahProviderAktif), bukan providers.length — provider
     // nonaktif yang sehat tidak lagi mengencerkan rasio. Asersi lama yang mengunci

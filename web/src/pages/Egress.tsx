@@ -161,12 +161,14 @@ export const Egress: React.FC = () => {
       <PageHeader
         description={t('egress.deskripsi')}
         actions={
-          <div className="flex items-center gap-2">
+          // Audit UI/UX Des 2026: flex-wrap + label nowrap — di 320px
+          // label tombol dulu membungkus jadi 3 baris di dalam tombol.
+          <div className="flex flex-wrap items-center gap-2">
             {/* B-852: tombol ikon-saja wajib bernama aksesibel (aria-label
                 + title), ikonnya dekoratif bagi teknologi bantu. */}
             <Button
               variant="secondary"
-              size="sm"
+              size="md"
               onClick={() => void loadPools()}
               isLoading={isLoading}
               aria-label={t('egress.muatUlangAria')} className="min-w-[44px] sm:min-w-0"
@@ -174,12 +176,15 @@ export const Egress: React.FC = () => {
             >
               <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
             </Button>
+            {/* Refaktor UI/UX Des 2026: aksi sekunder polos — bingkai
+                dan ikon beraksen dulu membuatnya bersaing dengan satu-
+                satunya aksi primer ("Tambah Pool"). */}
             <Button
               variant="secondary"
-              size="sm"
+              size="md"
               onClick={() => setIsProvisionOpen(true)}
-              icon={<Zap className="w-3.5 h-3.5 text-accent-text" />}
-              className="border-accent/40 hover:border-accent"
+              icon={<Zap className="w-3.5 h-3.5" />}
+              className="whitespace-nowrap"
             >
               {t('egress.sebarkanOtomatis')}
             </Button>
@@ -191,9 +196,10 @@ export const Egress: React.FC = () => {
             {(pools.length > 0 || (!isLoading && loadError != null)) && (
               <Button
                 variant="primary"
-                size="sm"
+                size="md"
                 onClick={() => setIsCreateOpen(true)}
                 icon={<Plus className="w-4 h-4" />}
+                className="whitespace-nowrap"
               >
                 {t('egress.tambahPool')}
               </Button>
@@ -215,9 +221,9 @@ export const Egress: React.FC = () => {
 
       {/* Daftar Baris Egress Pool (W3-04) */}
       {isLoading && pools.length === 0 ? (
-        <div className="divide-y divide-border/60 animate-pulse" aria-hidden="true">
+        <div className="space-y-3 animate-pulse" aria-hidden="true">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="flex items-center gap-3 py-3">
+            <div key={i} className="bg-bg-surface-1/40 border border-border/60 rounded-xl flex items-center gap-3 p-3 sm:p-5">
               <div className="w-9 h-9 rounded-md bg-bg-surface-2 shrink-0" />
               <div className="space-y-1.5 flex-1">
                 <div className="h-4 bg-bg-surface-2 rounded w-1/3" />
@@ -256,7 +262,7 @@ export const Egress: React.FC = () => {
           }
         />
       ) : (
-        <div className="divide-y divide-border/60 border-y border-border/60">
+        <div className="space-y-3">
           {pools.map((p) => (
             <EgressPoolCard
               key={p.id}

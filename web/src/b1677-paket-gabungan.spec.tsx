@@ -110,12 +110,12 @@ describe('B-1677/B-1670: sapuan kosakata terkunci', () => {
     // Refaktor UI/UX Des 2026: ShowcasePreset dihapus — label strip
     // pindah ke RingkasanPenyedia; label tombol kepala "Tambah Penyedia"
     // menggantikan judul band katalog preset yang ikut dihapus.
-    expect(baca('components/providers/ShowcasePreset.tsx')).toContain("t('penyedia.katalogPreset')");
-    
+    expect(baca('components/providers/RingkasanPenyedia.tsx')).toContain("t('penyedia.totalPenyedia')");
+    expect(baca('pages/Providers.tsx')).toContain("t('penyedia.tambahPenyedia')");
     // PR-I3 (temuan Blacksmith #8): asersi nilai id dipulihkan —
     // titik pakai kunci saja tidak menjamin bunyi Indonesia lama.
     expect(kamusId['penyedia.totalPenyedia']).toBe('Total Penyedia');
-    expect(kamusId['penyedia.katalogPreset']).toBe('Katalog Preset Penyedia');
+    expect(kamusId['penyedia.tambahPenyedia']).toBe('Tambah Penyedia');
     expect(baca('components/requests/RequestFilterBar.tsx')).toContain('permintaan.semuaPenyedia'); expect(kamusId['permintaan.semuaPenyedia']).toContain('Semua Penyedia');
     expect(baca('components/routing/RuleCard.tsx')).toContain('perutean.semuaPenyediaBawaan'); expect(kamusId['perutean.semuaPenyediaBawaan']).toContain('Semua Penyedia (Bawaan)');
     expect(baca('pages/Observability.tsx')).toContain("'observabilitas.tanpaPenyedia'");

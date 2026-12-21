@@ -56,3 +56,24 @@ describe('EgressPoolCard — gerbang latensi (B-651)', () => {
     expect(screen.getByText('Terhubung (0 ms)')).toBeInTheDocument();
   });
 });
+
+// Refaktor UI/UX Des 2026: sakelar konfigurasi (enabled) lencana NETRAL —
+// dulu hijau "Aktif" bersanding merah "Tidak Terhubung" (terbaca
+// bertentangan). Warna hanya milik kesehatan koneksi.
+describe('EgressPoolCard — sakelar konfigurasi netral, warna hanya untuk kesehatan', () => {
+  it('enabled + unhealthy: "Aktif" tanpa warna sukses, "Tidak Terhubung" tetap rose', () => {
+    renderKartu({ ...POOL, enabled: true, last_health_status: 'unhealthy' });
+    const flag = screen.getByText('Aktif');
+    expect(flag.className).not.toContain('text-emerald-400');
+    expect(flag.className).toContain('text-text-secondary');
+    const sehat = screen.getByText('Tidak Terhubung').parentElement as HTMLElement;
+    expect(sehat.className).toContain('text-rose-400');
+  });
+
+  it('disabled: "Nonaktif" memakai lencana netral yang sama', () => {
+    renderKartu({ ...POOL, enabled: false });
+    const flag = screen.getByText('Nonaktif');
+    expect(flag.className).toContain('text-text-secondary');
+    expect(flag.className).not.toContain('text-emerald-400');
+  });
+});

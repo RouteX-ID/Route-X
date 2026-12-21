@@ -18,9 +18,11 @@ import { DrawerProvider } from '../components/providers/DrawerProvider';
 import { CreateProviderModal } from '../components/providers/CreateProviderModal';
 import { AddModelModal } from '../components/providers/AddModelModal';
 import { ProviderCard } from '../components/providers/ProviderCard';
-import { ShowcasePreset } from '../components/providers/ShowcasePreset';
+import { RingkasanPenyedia } from '../components/providers/RingkasanPenyedia';
+import { useModelKanonik } from '../components/models/useKatalogModel';
 import type { ModelTestResult } from '../components/providers/types';
 import { useToast } from '../context/ToastContext';
+import { PageHeader } from '../components/common/PageHeader';
 import { QueryError } from '../components/common/QueryError';
 import { PenandaDataTerakhir } from '../components/common/PenandaDataTerakhir';
 import { PeringatanDaftarTerpotong } from '../components/common/PeringatanDaftarTerpotong';
@@ -168,8 +170,9 @@ export const Providers: React.FC = () => {
     void mintaPindahTab(() => setDrawerTab(tab));
   };
 
-  // Modals & Accordion
-  const [isCatalogExpanded, setIsCatalogExpanded] = useState(false);
+  // Modals. Refaktor UI/UX Des 2026: akordeon katalog preset di
+  // halaman dihapus — pilih preset hanya di wisaya Tambah Penyedia
+  // (CreateProviderModal), satu pintu tambah penyedia.
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [isAddModelModalOpen, setIsAddModelModalOpen] = useState(false);
 
@@ -309,12 +312,6 @@ export const Providers: React.FC = () => {
   // ---------------------------------------------------------------------------
   // Handlers: Form Tambah Provider Baru / Preset
   // ---------------------------------------------------------------------------
-  const handleSelectPreset = (preset: KnownProviderPreset) => {
-    setSelectedPreset(preset);
-    setCreateModalTargetOverride(null);
-    setIsCreateModalOpen(true);
-  };
-
   const handleOpenCustomCreate = () => {
     setSelectedPreset(null);
     setCreateModalTargetOverride(null);
@@ -360,6 +357,25 @@ export const Providers: React.FC = () => {
   const stripProviderTerukur = !!provsData && !isProvidersError;
   const stripPoolTerukur = !!poolsData && !isPoolsError;
 
+  // Refaktor UI/UX Des 2026: jumlah model per kartu penyedia sebagai
+  // teks polos. Sumbernya daftar model kanonis (satu kueri berhalaman,
+  // dipakai bersama halaman Model & Harga) yang memuat ringkasan
+  // pemetaan AKTIF per penyedia — bukan N permintaan per penyedia.
+  // Jumlah hanya dinyatakan bila daftar itu terbaca utuh; memuat,
+  // gagal, atau terpotong → null (kartu menampilkan "—").
+  const qKanonik = useModelKanonik();
+  const jumlahModelPerPenyedia = useMemo(() => {
+    const data = qKanonik.data;
+    if (!data || qKanonik.isError || data.terpotong) return null;
+    const hitung: Record<string, number> = {};
+    for (const m of data.items) {
+      for (const s of m.providers ?? []) {
+        hitung[s.provider_id] = (hitung[s.provider_id] ?? 0) + 1;
+      }
+    }
+    return hitung;
+  }, [qKanonik.data, qKanonik.isError]);
+
   // B-448: hitungan tab & header drawer lewat keadaanMuat bersama —
   // selama rincian belum terukur untuk provider terpilih (memuat
   // atau gagal), tampilkan '—', bukan angka provider lain atau '0'.
@@ -379,13 +395,35 @@ export const Providers: React.FC = () => {
   const teksJumlahModel = teksHitungKeadaan(keadaanRincian, models.length);
   const teksJumlahKredensial = teksHitungKeadaan(keadaanRincian, credentials.length);
 
+  // B-1665 (pola CTA tunggal): pada daftar kosong yang sudah termuat,
+  // EmptyState membawa CTA tambahnya sendiri — header tidak ikut
+  // menampilkan aksi primer yang sama. Tetap tampil saat memuat/galat
+  // (anti-kedip) dan saat ada data.
+  const daftarKosongTermuat = !isProvidersLoading && !isProvidersError && !!provsData && providers.length === 0;
+
   return (
     <div className="space-y-6">
-      <ShowcasePreset
-        isCatalogExpanded={isCatalogExpanded}
-        onToggleCatalog={() => setIsCatalogExpanded(!isCatalogExpanded)}
-        onSelectPreset={handleSelectPreset}
-        onOpenCustomCreate={handleOpenCustomCreate}
+      {/* Refaktor UI/UX Des 2026: kepala halaman milik halaman ini lagi
+          (dulu menumpang di komponen katalog preset). SATU aksi primer —
+          "Tambah Penyedia" — membuka wisaya yang memuat langkah pilih
+          preset; katalog preset kedua di halaman sudah dihapus. */}
+      <PageHeader
+        description={t('penyedia.deskripsiHalaman')}
+        actions={
+          daftarKosongTermuat ? undefined : (
+            <Button
+              variant="primary"
+              size="md"
+              onClick={handleOpenCustomCreate}
+              icon={<Plus className="w-4 h-4" />}
+            >
+              {t('penyedia.tambahPenyedia')}
+            </Button>
+          )
+        }
+      />
+
+      <RingkasanPenyedia
         stripProviderTerukur={stripProviderTerukur}
         totalProvider={providers.length}
         healthyCount={healthyCount}
@@ -395,7 +433,7 @@ export const Providers: React.FC = () => {
       />
 
       {/* ------------------------------------------------------------------- */}
-      {/* 3. DAFTAR KARTU PROVIDER (RINGKAS & BERSIH)                         */}
+      {/* DAFTAR KARTU PROVIDER — satu panel per penyedia                     */}
       {/* ------------------------------------------------------------------- */}
       {providersTerpotong && <PeringatanDaftarTerpotong sumber={t('penyedia.sumberTerpotong')} />}
 
@@ -431,8 +469,9 @@ export const Providers: React.FC = () => {
       ) : providers.length > 0 ? (
         // B-1631: setiap kartu provider adalah box samar sendiri
         // (per provider), jadi wadah daftarnya tumpukan berjarak,
-        // bukan deret berpemisah garis.
-        <div className="space-y-4">
+        // bukan deret berpemisah garis. Refaktor UI/UX Des 2026:
+        // jarak antarkartu space-y-3 seperti daftar Perutean/Egress.
+        <div className="space-y-3">
           {providers.map((p) => {
             const isCustom = isCustomProvider(p);
             const egress = egressPools.find((ep) => ep.id === p.egress_pool_id);
@@ -452,6 +491,7 @@ export const Providers: React.FC = () => {
                 provider={p}
                 egressPool={egress}
                 poolSummary={pool}
+                jumlahModel={jumlahModelPerPenyedia ? (jumlahModelPerPenyedia[p.id] ?? 0) : null}
                 isCustom={isCustom}
                 onOpenDrawer={handleOpenDrawer}
                 onProbe={handleProbe}

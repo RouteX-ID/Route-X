@@ -30,7 +30,7 @@ const antreanPemetaan = buatAntrean(4);
 
 const KUNCI_KANONIK = ['katalogModel', 'kanonik'] as const;
 
-function useModelKanonik() {
+export function useModelKanonik() {
   return useQuery({
     queryKey: KUNCI_KANONIK,
     queryFn: async () => {

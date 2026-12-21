@@ -191,7 +191,9 @@ describe('B-1674: padding blok luar-grid pada permukaan bernama', () => {
 
   it('EgressPoolCard: strip ringkasan py-3', () => {
     const s = baca('components/egress/EgressPoolCard.tsx');
-    expect(s).toContain('gap-y-2 py-3');
+    // Audit UI/UX Des 2026: baris menjadi panel entitas — padding
+    // panel standar 12px ponsel / 20px desktop menggantikan py-3.
+    expect(s).toContain('gap-y-2 p-3 sm:p-5');
     expect(s).not.toContain('gap-y-2 py-3.5');
   });
 });

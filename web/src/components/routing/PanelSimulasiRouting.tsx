@@ -1,5 +1,4 @@
 import React, { useRef, useState } from 'react';
-import { FlaskConical } from 'lucide-react';
 import { api } from '../../api/client';
 import type { Model, SimulasiRoutingHasil } from '../../types';
 import { Button } from '../common/Button';
@@ -10,6 +9,13 @@ import { Select } from '../common/Select';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 import type { KunciBahasa } from '../../lib/bahasa/kamus-id';
 import { getErrorMessage } from '../../utils/error';
+
+// Audit UI/UX Des 2026: isian token simulasi sebaris dengan pemilih
+// model — tinggi (44px ponsel / 38px desktop), ukuran teks, dan
+// permukaan sama dengan pemicu Select; label memakai gaya label formulir
+// yang sama (uppercase text-label), bukan kalimat text-primary.
+const kelasInputSimulasi =
+  'w-full px-3 py-2 text-xs tabular-nums bg-bg-surface-1/90 border border-border rounded-nav text-text-primary min-h-[44px] sm:min-h-[38px] hover:border-border-hover focus:outline-none focus:border-accent';
 
 // Panel simulasi keputusan routing (D13). Seluruh keputusan dihitung
 // server oleh mesin routing yang sama dengan jalur permintaan; panel
@@ -109,18 +115,14 @@ export const PanelSimulasiRouting: React.FC<PanelSimulasiRoutingProps> = ({ mode
     return kunci ? t(kunci) : strategi;
   };
 
+  // Refaktor UI/UX Des 2026: isi laci "Simulasi Perutean" di halaman
+  // Perutean — bukan lagi panel sebaris. Cangkang panel, judul, dan
+  // deskripsi kini milik Drawer (judul h2 Drawer); di sini tinggal
+  // label hipotesis (tetap paling atas, sejak sebelum hasil ada) dan
+  // formulir + hasilnya, tanpa panel di dalam laci.
   return (
-    <section className="rounded-card bg-bg-surface-1/40 border border-border/60 p-3 sm:p-5 shadow-sm space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="text-sm font-semibold text-text-primary flex items-center gap-2">
-            <FlaskConical className="w-4 h-4 shrink-0" aria-hidden="true" />
-            {t('perutean.simulasiJudul')}
-          </h2>
-          <p className="text-xs text-text-muted mt-1">{t('perutean.simulasiDeskripsi')}</p>
-        </div>
-        <Badge variant="amber">{t('perutean.simulasiLabelHipotesis')}</Badge>
-      </div>
+    <div className="space-y-4" data-testid="panel-simulasi-routing">
+      <Badge variant="amber">{t('perutean.simulasiLabelHipotesis')}</Badge>
 
       <div className="grid gap-3 sm:grid-cols-2">
         <Select
@@ -137,7 +139,7 @@ export const PanelSimulasiRouting: React.FC<PanelSimulasiRoutingProps> = ({ mode
         />
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <span className="block text-xs font-medium text-text-primary mb-1">
+            <span className="block text-label font-medium uppercase tracking-wider text-text-muted mb-1">
               {t('perutean.simulasiTokenMasuk')}
             </span>
             <InputBilangan
@@ -146,10 +148,11 @@ export const PanelSimulasiRouting: React.FC<PanelSimulasiRoutingProps> = ({ mode
               max={4000000}
               ariaLabel={t('perutean.simulasiTokenMasuk')}
               onChange={(v) => ubahMasukan(() => setTokenMasuk(v))}
+              className={kelasInputSimulasi}
             />
           </div>
           <div>
-            <span className="block text-xs font-medium text-text-primary mb-1">
+            <span className="block text-label font-medium uppercase tracking-wider text-text-muted mb-1">
               {t('perutean.simulasiTokenKeluar')}
             </span>
             <InputBilangan
@@ -158,6 +161,7 @@ export const PanelSimulasiRouting: React.FC<PanelSimulasiRoutingProps> = ({ mode
               max={4000000}
               ariaLabel={t('perutean.simulasiTokenKeluar')}
               onChange={(v) => ubahMasukan(() => setTokenKeluar(v))}
+              className={kelasInputSimulasi}
             />
           </div>
         </div>
@@ -311,6 +315,6 @@ export const PanelSimulasiRouting: React.FC<PanelSimulasiRoutingProps> = ({ mode
           </ul>
         </div>
       )}
-    </section>
+    </div>
   );
 };

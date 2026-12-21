@@ -138,11 +138,9 @@ describe('B-1670: sapuan kosakata — string baru tampil, string lama hilang', (
       expect(src).toContain('Pemutus Sirkuit');
       expect(src).not.toContain('Circuit Breaker');
     }
-    // Refaktor UI/UX Des 2026: dialog reset pemutus sirkuit kini juga
-    // di Kesehatan Sistem — kosakata dikunci di lokasi barunya.
-    // Tahap 2 Pantau: salinan di Perutean (Gateway, belum migrasi)
-    // masih ada; penghapusannya menyusul tahap Gateway.
-    expect(baca('pages/RoutingRules.tsx')).toContain('perutean.setelUlangSirkuitJudul');
+    // Refaktor UI/UX Des 2026: dialog reset pemutus sirkuit pindah dari
+    // Perutean ke Kesehatan Sistem — kosakata dikunci di lokasi barunya.
+    expect(baca('pages/RoutingRules.tsx')).not.toContain('perutean.setelUlangSirkuitJudul');
     const aturan = baca('pages/SystemHealth.tsx');
     expect(aturan).toContain('perutean.setelUlangSirkuitJudul'); expect(kamusId['perutean.setelUlangSirkuitJudul']).toContain('Setel Ulang Pemutus Sirkuit');
     expect(aturan).not.toContain('Setel Ulang Circuit Breaker');

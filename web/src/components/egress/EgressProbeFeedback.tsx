@@ -67,7 +67,7 @@ export const EgressProbeFeedback: React.FC<EgressProbeFeedbackProps> = ({
             </span>
             {result.country && (
               <span>
-                {t('egress.wilayahNilai')} <strong className="text-accent-text">{result.country}</strong>
+                {t('egress.wilayahNilai')} <strong className="text-text-primary">{result.country}</strong>
               </span>
             )}
             {result.datacenter && (
