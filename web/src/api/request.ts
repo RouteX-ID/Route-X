@@ -215,15 +215,33 @@ async function requestInternal<T>(
         if (jumlahGetTerbang === 0) riwayatMutasi = [];
       }
     }
-    const hasil = await lakukanRequest<T>(path, options, false);
-    if (METODE_MUTASI.includes(method)) {
+    // Review 6449798751: mutasi yang GAGAL ikut dicatat sebagai
+    // mutasi terdampak — PUT/DELETE bisa sudah terapan di
+    // server dan hanya responsnya yang hilang, jadi
+    // generasiMutasi yang tidak naik membuat GET dedup
+    // pra-mutasi yang masih terbang dipakai ulang bacaan
+    // pasca-galat (daftar provider berstempel versi baru di
+    // atas data pra-mutasi). Mencatatnya memaksa fetch segar
+    // untuk pemanggil berikutnya dan bacaan ulang untuk
+    // pemanggil GET lama; mutasi yang memang ditolak server
+    // hanya berbiaya satu bacaan ulang itu.
+    const catatMutasi = () => {
+      if (!METODE_MUTASI.includes(method)) return;
       generasiMutasi += 1;
       // Tanpa GET terbang tidak ada bacaan lama yang perlu dilindungi;
       // riwayat hanya hidup selama ada bacaan yang tumpang tindih.
       if (jumlahGetTerbang > 0) {
         riwayatMutasi.push({ generasi: generasiMutasi, pathname: pathnameDari(path) });
       }
+    };
+    let hasil: T;
+    try {
+      hasil = await lakukanRequest<T>(path, options, false);
+    } catch (err) {
+      catatMutasi();
+      throw err;
     }
+    catatMutasi();
     return hasil;
   }
   const timeoutMs = options.timeoutMs ?? TIMEOUT_BAWAAN_MS;

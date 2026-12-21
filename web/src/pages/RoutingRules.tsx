@@ -98,10 +98,17 @@ export const RoutingRules: React.FC = () => {
       lari: prev.lari + 1,
     }));
 
-  // Audit tahap 3: penjaga balapan muat — hanya panggilan
-  // terakhir yang boleh menulis state / mematikan loading;
-  // panggilan lama yang selesai belakangan tidak menimpa data baru.
+  // Audit tahap 3: penjaga balapan muat — panggilan lama yang
+  // selesai belakangan tidak menimpa data yang lebih baru, dan
+  // hanya panggilan terakhir yang mematikan loading.
+  // Sapuan review 6449798751 (pola Egress): data tampil tiap
+  // sumber berversi — bacaan sukses yang lebih baru dari data
+  // tampil sumber itu diterapkan walau bukan permintaan
+  // terakhir (refresh kedua yang mulai lalu gagal tidak
+  // membuang bacaan sukses pertama), dan kegagalan permintaan
+  // terakhir tetap berpenanda data terakhir per sumber.
   const loadSeqRef = useRef(0);
+  const versiDataTampilRef = useRef({ rules: 0, models: 0, providers: 0 });
   const loadRules = async () => {
     const seq = ++loadSeqRef.current;
     setIsRulesLoading(true);
@@ -111,11 +118,17 @@ export const RoutingRules: React.FC = () => {
         api.models.listAll(),
         api.providers.listAll(),
       ]);
-      if (loadSeqRef.current !== seq) return;
+      const terakhir = loadSeqRef.current === seq;
+      const versi = versiDataTampilRef.current;
+      // Sumber yang bacaan suksesnya benar-benar diterapkan
+      // panggilan ini — penanda terpotong di bawah mengikutinya.
+      const diterapkan = { rules: false, models: false, providers: false };
 
-      if (resRules.status === 'fulfilled') {
+      if (resRules.status === 'fulfilled' && seq > versi.rules) {
+        versi.rules = seq;
+        diterapkan.rules = true;
         setRules(resRules.value?.items || []);
-        setRulesError(null);
+        if (terakhir) setRulesError(null);
         // CodeRabbit PR #282 (review 6445528173): aturan berhasil
         // dimuat ulang (sesudah toggle/simpan/hapus, atau muat
         // ulang lain) — hasil simulasi lama dihitung dari
@@ -129,24 +142,28 @@ export const RoutingRules: React.FC = () => {
         // itu sudah mereset lewat resetSimulasi di handler-nya
         // (review 6446646794).
         resetSimulasi();
-      } else {
+      } else if (resRules.status === 'rejected' && terakhir) {
         const err = resRules.reason;
         setRulesError({ galat: err });
       }
 
-      if (resModels.status === 'fulfilled') {
+      if (resModels.status === 'fulfilled' && seq > versi.models) {
+        versi.models = seq;
+        diterapkan.models = true;
         setModels(resModels.value?.items || []);
-        setModelsError(null);
-      } else {
+        if (terakhir) setModelsError(null);
+      } else if (resModels.status === 'rejected' && terakhir) {
         const err = resModels.reason;
         setModelsError({ galat: err });
       }
 
-      if (resProv.status === 'fulfilled') {
+      if (resProv.status === 'fulfilled' && seq > versi.providers) {
+        versi.providers = seq;
+        diterapkan.providers = true;
         const pItems = Array.isArray(resProv.value) ? resProv.value : resProv.value?.items;
         setProviders(pItems || []);
-        setProvidersError(null);
-      } else {
+        if (terakhir) setProvidersError(null);
+      } else if (resProv.status === 'rejected' && terakhir) {
         const err = resProv.reason;
         setProvidersError({ galat: err });
       }
@@ -155,22 +172,27 @@ export const RoutingRules: React.FC = () => {
       // terbaca utuh tidak boleh tampil seolah lengkap. Audit tahap 3:
       // sumber yang refetch-nya DITOLAK mempertahankan flag lama —
       // data lamanya masih tampil, jadi peringatan kelengkapannya
-      // tidak boleh hilang hanya karena muat ulang gagal.
+      // tidak boleh hilang hanya karena muat ulang gagal. Sapuan
+      // review 6449798751: flag hanya mengikuti bacaan yang
+      // benar-benar diterapkan; bacaan sukses yang lebih lama
+      // dari data tampil (dibuang versi) mempertahankan flag
+      // data tampilnya.
       setSumberTerpotong((prev) => {
         const terpotong: KunciBahasa[] = [];
         const nilai = (
           hasil: PromiseSettledResult<{ terpotong?: boolean } | unknown[]>,
           kunci: KunciBahasa,
+          sumberDiterapkan: boolean,
         ) => {
-          if (hasil.status === 'fulfilled') {
+          if (hasil.status === 'fulfilled' && sumberDiterapkan) {
             if (!Array.isArray(hasil.value) && hasil.value?.terpotong) terpotong.push(kunci);
           } else if (prev.includes(kunci)) {
             terpotong.push(kunci);
           }
         };
-        nilai(resRules, 'perutean.sumberAturanRouting');
-        nilai(resModels, 'perutean.sumberModel');
-        nilai(resProv, 'perutean.sumberProvider');
+        nilai(resRules, 'perutean.sumberAturanRouting', diterapkan.rules);
+        nilai(resModels, 'perutean.sumberModel', diterapkan.models);
+        nilai(resProv, 'perutean.sumberProvider', diterapkan.providers);
         return terpotong;
       });
     } catch (err: unknown) {

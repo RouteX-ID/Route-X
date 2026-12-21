@@ -31,6 +31,13 @@ export async function muatDaftarProvider(): Promise<{
   // Stempel diambil SEBELUM permintaan pertama listAll (yang
   // bisa berhalaman): bacaan yang dimulai pra-mutasi tetap
   // pra-mutasi walau halaman terakhirnya tiba sesudah mutasi.
+  // Review 6449798751: stempel ini jujur hanya bila listAll
+  // tidak mengembalikan GET dedup yang terbang sejak
+  // pra-mutasi — lapis dedup (api/request) kini mencatat
+  // mutasi yang gagal pun (PUT terapan, respons hilang)
+  // sebagai mutasi terdampak, jadi bacaan sesudah galat mutasi
+  // selalu fetch segar yang benar-benar dimulai sesudah
+  // stempel ini, bukan promise pra-mutasi berstempel baru.
   const versiPermintaan = ++versiPermintaanTerakhir;
   const res = await api.providers.listAll();
   const items = Array.isArray(res)

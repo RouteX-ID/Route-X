@@ -176,6 +176,47 @@ describe('dedup GET (V-FF-32)', () => {
     expect(panggilanGet).toBe(3);
   });
 
+  it('review 6449798751: PUT terapan tetapi respons hilang — GET dedup pra-mutasi tidak dipakai ulang bacaan pasca-galat', async () => {
+    // GET daftar terbang sejak pra-mutasi. PUT egress terapan
+    // di server tetapi responsnya hilang (fetch menolak):
+    // generasiMutasi dulu tidak naik, jadi muat ulang daftar
+    // sesudah galat itu memakai ulang promise GET pra-mutasi
+    // dan daftarProvider menstempel data lama sebagai bacaan
+    // baru. Mutasi gagal kini ikut dicatat terdampak.
+    let selesaikanGetLama: (r: Response) => void = () => {};
+    let panggilanGet = 0;
+    fetchMock.mockImplementation((_url: string, init: RequestInit) => {
+      if ((init.method || 'GET') === 'PUT') {
+        return Promise.reject(new TypeError('respons hilang'));
+      }
+      panggilanGet += 1;
+      if (panggilanGet === 1) {
+        return new Promise<Response>((resolve) => { selesaikanGetLama = resolve; });
+      }
+      return Promise.resolve(
+        responsJson(200, { items: [{ id: 'prov-a', egress_pool_id: 'pool-baru' }] }),
+      );
+    });
+
+    const getLama = api.providers.list();
+    await expect(
+      api.providers.update('prov-a', { egress_pool_id: 'pool-baru' }),
+    ).rejects.toMatchObject({ code: 'network_error' });
+    // Bacaan pasca-galat WAJIB fetch segar, bukan dedup lama.
+    const segar = await api.providers.list();
+    expect(segar.items[0].egress_pool_id).toBe('pool-baru');
+    expect(panggilanGet).toBe(2);
+
+    // GET lama akhirnya selesai membawa egress lama:
+    // pemanggilnya menerima bacaan segar, bukan pra-mutasi.
+    selesaikanGetLama(
+      responsJson(200, { items: [{ id: 'prov-a', egress_pool_id: '' }] }),
+    );
+    const hasilLama = await getLama;
+    expect(hasilLama.items[0].egress_pool_id).toBe('pool-baru');
+    expect(panggilanGet).toBe(3);
+  });
+
   it('PR-8 ronde 6: Uji webhook lain selama refresh daftar tidak me-restart bacaan', async () => {
     let selesaikanGet: (r: Response) => void = () => {};
     let panggilanGet = 0;

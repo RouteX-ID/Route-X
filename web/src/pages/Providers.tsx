@@ -1,6 +1,13 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { api } from '../api/client';
-import type { Provider, ProviderModel, KuotaSesi } from '../types';
+import type {
+  Provider,
+  ProviderModel,
+  KuotaSesi,
+  Credential,
+  OAuthSession,
+  EgressPool,
+} from '../types';
 import { Button } from '../components/common/Button';
 import {
   Server,
@@ -81,11 +88,53 @@ export const Providers: React.FC = () => {
   const generasiKonfigurasiRef = useRef<Map<string, number>>(new Map());
   const generasiKini = (kunci: string) =>
     generasiKonfigurasiRef.current.get(kunci) ?? 0;
+  // Review 6449798751: sidik konfigurasi provider (di bawah)
+  // tidak memuat keadaan pool kredensial — konsol lain dapat
+  // menonaktifkan/menghapus kredensial atau sesi OAuth tanpa
+  // mengubah field sidik mana pun, dan hasil uji sukses lama
+  // lalu tampil di samping pool baru sesudah reload rincian.
+  // Mutasi konsol sendiri sudah menginvalidasi seketika; yang
+  // eksternal hanya tertangkap PERBANDINGAN: tiap uji menangkap
+  // sidik keadaan yang diuji (pool kredensial+sesi, pemetaan
+  // model, isi pool egress relevan) saat dimulai, dan reload
+  // rincian/daftar egress membandingkannya dengan keadaan
+  // terbaca — beda berarti hasil itu milik keadaan lama dan
+  // diinvalidasi. Sapuan pola sama: pemetaan model yang
+  // diganti nama/dinonaktifkan/dihapus konsol lain dan isi
+  // pool egress (URL/jenis/aktif) yang berubah di belakang
+  // egress_pool_id yang sama ikut tertangkap perbandingan ini.
+  interface SidikTeruji {
+    // Null = rincian belum terukur utuh saat uji dimulai;
+    // reload rincian pertama sesudahnya tidak dapat membuktikan
+    // keadaan teruji, jadi hasil diinvalidasi aman di sana.
+    pool: string | null;
+    model: string;
+    // Null = daftar egress belum terukur saat uji dimulai
+    // (query terpisah dari rincian); pengamatan egress pertama
+    // menjadi garis dasarnya, bukan invalidasi.
+    jalur: string | null;
+    idPoolRelevan: string[];
+  }
+  const sidikTerujiRef = useRef<Map<string, SidikTeruji>>(new Map());
+  // Keadaan terbaca terakhir per provider/model dari reload
+  // rincian/egress — penyelesaian uji yang tiba sesudah reload
+  // membaca keadaan berbeda dibuang, bukan disimpan di samping
+  // keadaan baru itu.
+  const poolTeramatiRef = useRef<Map<string, string>>(new Map());
+  const modelTeramatiRef = useRef<Map<string, Map<string, string>>>(
+    new Map(),
+  );
+  const jalurTeramatiRef = useRef<Map<string, string>>(new Map());
   const invalidasiHasilUjiProvider = (providerId: string) => {
     generasiKonfigurasiRef.current.set(
       providerId,
       generasiKini(providerId) + 1,
     );
+    for (const kunci of [...sidikTerujiRef.current.keys()]) {
+      if (kunci.startsWith(`${providerId}:`)) {
+        sidikTerujiRef.current.delete(kunci);
+      }
+    }
     setModelTestResults((prev) => {
       if (!(providerId in prev)) return prev;
       const berikut = { ...prev };
@@ -96,6 +145,7 @@ export const Providers: React.FC = () => {
   const invalidasiHasilUjiModel = (providerId: string, modelId: string) => {
     const kunci = `${providerId}:${modelId}`;
     generasiKonfigurasiRef.current.set(kunci, generasiKini(kunci) + 1);
+    sidikTerujiRef.current.delete(kunci);
     setModelTestResults((prev) => {
       if (!(modelId in (prev[providerId] ?? {}))) return prev;
       const perModel = { ...prev[providerId] };
@@ -193,6 +243,61 @@ export const Providers: React.FC = () => {
     onKonfigurasiProviderBerubah: invalidasiHasilUjiProvider,
     onModelDihapus: invalidasiHasilUjiModel,
   });
+  // Sidik keadaan teruji (review 6449798751, lihat
+  // sidikTerujiRef): hanya field yang menentukan kredensial/
+  // jalur mana yang benar-benar dipakai uji. Label/nama dan
+  // field turunan (is_primary, auth_failures, kesehatan pool)
+  // sengaja di luar — mengganti label atau kegagalan auth yang
+  // dicatat uji itu sendiri tidak mengubah endpoint teruji.
+  const sidikPoolKredensial = (
+    kredensial: Credential[],
+    sesi: OAuthSession[],
+  ) =>
+    [
+      ...kredensial
+        .map((k) =>
+          [
+            'k',
+            k.id,
+            k.enabled ? '1' : '0',
+            k.egress_pool_id ?? '',
+            k.priority ?? '',
+            k.weight,
+            k.expires_at ?? '',
+            k.masked_hint,
+          ].join(':'),
+        )
+        .sort(),
+      ...sesi
+        .map((s) =>
+          [
+            'o',
+            s.id,
+            s.credential_id,
+            s.enabled ? '1' : '0',
+            s.egress_pool_id ?? '',
+            s.expires_at ?? '',
+          ].join(':'),
+        )
+        .sort(),
+    ].join('|');
+  const sidikPemetaanModel = (m: ProviderModel) =>
+    [m.id, m.upstream_model_name, m.enabled ? '1' : '0'].join(':');
+  const sidikJalurEgress = (pools: EgressPool[], idRelevan: string[]) =>
+    idRelevan
+      .map((id) => {
+        const pool = pools.find((p) => p.id === id);
+        if (!pool) return `${id}:hilang`;
+        return [
+          id,
+          pool.kind,
+          pool.enabled ? '1' : '0',
+          pool.weight,
+          pool.masked_hint ?? '',
+          pool.region ?? '',
+        ].join(':');
+      })
+      .join('|');
   // Review 6445528173: sidik konfigurasi yang menentukan hasil
   // uji/probe per provider — URL upstream, jalur egress, strategi
   // kredensial, mitigasi system_as_user, dan kind. Perubahan
@@ -259,6 +364,18 @@ export const Providers: React.FC = () => {
       komponen.system_as_user = (nilai as boolean | undefined) ?? false;
     } else if (kunci === 'kind') komponen.kind = (nilai as string | undefined) ?? komponen.kind;
   };
+  // Review 6449798751: field pembentuk sidik — hanya perbedaan
+  // overlay pada field ini yang berarti endpoint teruji
+  // berubah. display_name/priority/weight yang diterima berbeda
+  // dari bacaan pasca-mutasi tidak menginvalidasi hasil uji.
+  const FIELD_PEMBENTUK_SIDIK: ReadonlySet<keyof FieldProviderTermutasi> =
+    new Set([
+      'base_url',
+      'egress_pool_id',
+      'credential_strategy',
+      'system_as_user',
+      'kind',
+    ]);
   const sidikKonfigurasiRef = useRef<Map<string, string>>(new Map());
   const komponenTercatatRef = useRef<Map<string, KomponenSidik>>(new Map());
   // Overlay lokal: field hasil mutasi tab ini yang belum dibaca
@@ -320,7 +437,10 @@ export const Providers: React.FC = () => {
             // kini — konfirmasi bila sama, perubahan nyata bila
             // beda (termasuk kembali ke nilai lama). Overlay
             // field ini kedaluwarsa oleh bacaan ini.
-            if ((entri.nilai ?? '') !== (p[kunci] ?? '')) {
+            if (
+              FIELD_PEMBENTUK_SIDIK.has(kunci) &&
+              (entri.nilai ?? '') !== (p[kunci] ?? '')
+            ) {
               overlayBerbedaDiterima = true;
             }
             fieldDiterima.set(p.id, {
@@ -432,8 +552,17 @@ export const Providers: React.FC = () => {
       // Belum ada sidik tercatat untuk digabung (provider belum
       // teramati daftar/terpilih): sidik gabungan tidak bisa
       // dihitung jujur — invalidasi aman, efek sidik mencatat
-      // keadaan sebenarnya dari pengamatan berikutnya.
-      invalidasiHasilUjiProvider(providerId);
+      // keadaan sebenarnya dari pengamatan berikutnya. Sapuan
+      // review 6449798751: mutasi yang hanya menyentuh field
+      // non-sidik (nama/prioritas/bobot) tetap tidak
+      // menginvalidasi, tercatat atau belum.
+      if (
+        (Object.keys(field) as Array<keyof FieldProviderTermutasi>).some(
+          (kunci) => FIELD_PEMBENTUK_SIDIK.has(kunci),
+        )
+      ) {
+        invalidasiHasilUjiProvider(providerId);
+      }
       return;
     }
     const komponenBaru: KomponenSidik = { ...tercatat };
@@ -446,6 +575,85 @@ export const Providers: React.FC = () => {
       invalidasiHasilUjiProvider(providerId);
     }
   };
+  // Review 6449798751: perbandingan keadaan teruji vs terbaca
+  // saat reload rincian selesai utuh (kredensial+model+sesi
+  // OAuth; galat salah satu sumber berarti pool belum terukur
+  // dan hasil dipertahankan berpenanda galat rincian itu).
+  // Keadaan sama → hasil sah bertahan melewati reload; beda
+  // (kredensial/sesi dinonaktifkan-dihapus-diganti konsol lain,
+  // pemetaan model berubah/hilang) → hasil keadaan lama
+  // diinvalidasi. Mutasi konsol sendiri sudah menginvalidasi
+  // + menghapus sidik terujinya, jadi perbandingan ini tidak
+  // menaikkan generasi kedua kali atas uji konfigurasi baru.
+  useEffect(() => {
+    if (
+      !detailsProviderId ||
+      providerDetailsLoading ||
+      providerDetailsError ||
+      oauthSessionsError
+    ) {
+      return;
+    }
+    const provId = detailsProviderId;
+    const poolKini = sidikPoolKredensial(credentials, oauthSessions);
+    poolTeramatiRef.current.set(provId, poolKini);
+    modelTeramatiRef.current.set(
+      provId,
+      new Map(models.map((m) => [m.id, sidikPemetaanModel(m)])),
+    );
+    const hasil = modelTestResults[provId];
+    if (!hasil) return;
+    for (const modelId of Object.keys(hasil)) {
+      const snap = sidikTerujiRef.current.get(`${provId}:${modelId}`);
+      const modelKini = models.find((m) => m.id === modelId);
+      if (
+        !snap ||
+        snap.pool === null ||
+        snap.pool !== poolKini ||
+        !modelKini ||
+        snap.model !== sidikPemetaanModel(modelKini)
+      ) {
+        invalidasiHasilUjiModel(provId, modelId);
+      }
+    }
+    // invalidasiHasilUjiModel + fungsi sidik stabil secara
+    // perilaku; dependensi hanya sumber keadaan terbacanya.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    credentials,
+    oauthSessions,
+    models,
+    detailsProviderId,
+    providerDetailsLoading,
+    providerDetailsError,
+    oauthSessionsError,
+    modelTestResults,
+  ]);
+  // Sapuan review 6449798751: isi pool egress relevan terbaca
+  // dari query daftar egress — URL/jenis/aktif pool yang
+  // berubah konsol lain di belakang egress_pool_id yang sama
+  // menginvalidasi hasil uji jalur lama. Daftar yang gagal
+  // dimuat ulang tidak membuktikan apa pun (hasil dipertahankan
+  // berpenanda egress basi di daftar/drawer).
+  useEffect(() => {
+    if (poolsData == null || isPoolsError) return;
+    for (const [kunci, snap] of sidikTerujiRef.current) {
+      const kini = sidikJalurEgress(egressPools, snap.idPoolRelevan);
+      jalurTeramatiRef.current.set(kunci, kini);
+      if (snap.jalur === null) {
+        snap.jalur = kini;
+        continue;
+      }
+      if (kini === snap.jalur) continue;
+      const pisah = kunci.indexOf(':');
+      const provId = kunci.slice(0, pisah);
+      const modelId = kunci.slice(pisah + 1);
+      if (modelTestResults[provId]?.[modelId]) {
+        invalidasiHasilUjiModel(provId, modelId);
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [egressPools, poolsData, isPoolsError, modelTestResults]);
   // B-1234 (Putaran #27): keadaan kotor drawer secara keseluruhan
   // (tab mana pun yang sedang aktif) — satu-satunya rumusan yang
   // dipakai kedua penjaga lokal dan registrasi global di bawah.
@@ -598,9 +806,73 @@ export const Providers: React.FC = () => {
     // generasi, jadi pengiriman ke pemrakarsa tetap berlaku.
     const generasiUji = generasiKini(provId);
     const generasiModel = generasiKini(`${provId}:${modelMapping.id}`);
-    const generasiMasihSama = () =>
-      generasiKini(provId) === generasiUji &&
-      generasiKini(`${provId}:${modelMapping.id}`) === generasiModel;
+    // Review 6449798751: tangkap sidik keadaan yang diuji ini
+    // (pool kredensial+sesi, pemetaan, isi pool egress relevan)
+    // untuk dibandingkan reload rincian/egress berikutnya —
+    // perubahan eksternal yang tidak menyentuh field sidik
+    // provider hanya tertangkap perbandingan itu.
+    const rincianTerukur =
+      detailsProviderId === provId &&
+      !providerDetailsLoading &&
+      !providerDetailsError &&
+      !oauthSessionsError;
+    const idPoolRelevan = [
+      ...new Set(
+        [
+          selectedProvider.egress_pool_id,
+          ...credentials.map((k) => k.egress_pool_id),
+          ...oauthSessions.map((s) => s.egress_pool_id),
+        ].filter((id): id is string => !!id),
+      ),
+    ].sort();
+    const sidikTeruji: SidikTeruji = {
+      pool: rincianTerukur
+        ? sidikPoolKredensial(credentials, oauthSessions)
+        : null,
+      model: sidikPemetaanModel(modelMapping),
+      jalur:
+        poolsData != null && !isPoolsError
+          ? sidikJalurEgress(egressPools, idPoolRelevan)
+          : null,
+      idPoolRelevan,
+    };
+    sidikTerujiRef.current.set(`${provId}:${modelMapping.id}`, sidikTeruji);
+    const generasiMasihSama = () => {
+      if (
+        generasiKini(provId) !== generasiUji ||
+        generasiKini(`${provId}:${modelMapping.id}`) !== generasiModel
+      ) {
+        return false;
+      }
+      // Reload yang selesai selagi uji berjalan dan membaca
+      // keadaan berbeda: penyelesaian ini milik keadaan lama —
+      // dibuang, tidak disimpan di samping keadaan baru.
+      const poolTeramati = poolTeramatiRef.current.get(provId);
+      if (
+        poolTeramati !== undefined &&
+        sidikTeruji.pool !== poolTeramati
+      ) {
+        return false;
+      }
+      const modelTeramati = modelTeramatiRef.current.get(provId);
+      if (
+        modelTeramati !== undefined &&
+        modelTeramati.get(modelMapping.id) !== sidikTeruji.model
+      ) {
+        return false;
+      }
+      const jalurTeramati = jalurTeramatiRef.current.get(
+        `${provId}:${modelMapping.id}`,
+      );
+      if (
+        jalurTeramati !== undefined &&
+        sidikTeruji.jalur !== null &&
+        jalurTeramati !== sidikTeruji.jalur
+      ) {
+        return false;
+      }
+      return true;
+    };
     const simpanHasil = (hasil: ModelTestResult) =>
       setModelTestResults((prev) => ({
         ...prev,

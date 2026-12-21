@@ -55,18 +55,29 @@ export const Egress: React.FC = () => {
   const deletingPoolIdRef = useRef<string | null>(null);
   const [probeFeedback, setProbeFeedback] = useState<EgressProbeFeedbackData | null>(null);
 
-  // Audit tahap 3: penjaga balapan muat — hanya panggilan
-  // terakhir yang menulis state / mematikan loading, jadi
+  // Audit tahap 3: penjaga balapan muat — panggilan lama yang
+  // selesai belakangan tidak menimpa data yang lebih baru, dan
+  // hanya panggilan terakhir yang mematikan loading, jadi
   // aksiTerkunci tidak terbuka di tengah refresh yang lebih baru.
+  // Review 6449798751: eksklusivitas "hanya permintaan
+  // terakhir" membuang bacaan pasca-probe yang sukses bila
+  // refresh kedua mulai lalu gagal — kartu yang tampil lebih
+  // lama dari bacaan sukses yang sudah di tangan. Kini data
+  // tampil berversi: bacaan sukses yang lebih baru dari data
+  // tampil diterapkan walau bukan permintaan terakhir, dan
+  // kegagalan refresh terakhir tetap berpenanda data terakhir
+  // (galat hanya dibersihkan keberhasilan permintaan terakhir).
   const loadSeqRef = useRef(0);
+  const versiDataTampilRef = useRef(0);
   const loadPools = async () => {
     const seq = ++loadSeqRef.current;
     setIsLoading(true);
     try {
       const res = await api.egress.list();
-      if (loadSeqRef.current !== seq) return;
+      if (seq <= versiDataTampilRef.current) return;
+      versiDataTampilRef.current = seq;
       setPools(res.items || []);
-      setLoadError(null);
+      if (loadSeqRef.current === seq) setLoadError(null);
     } catch (err: unknown) {
       if (loadSeqRef.current !== seq) return;
       setLoadError({ galat: err });
