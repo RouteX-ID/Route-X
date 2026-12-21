@@ -9,7 +9,7 @@ import { CredentialsTab } from '../components/providers/CredentialsTab';
 import { AddModelModal } from '../components/providers/AddModelModal';
 import { useToast } from '../context/ToastContext';
 import { useSubmitProviderBaru } from '../lib/useSubmitProviderBaru';
-import type { Provider, EgressPool, ProviderModel, Model, SimulasiRoutingHasil, OAuthSession, KuotaSesi } from '../types';
+import type { Provider, EgressPool, ProviderModel, Model, SimulasiRoutingHasil, OAuthSession, KuotaSesi, RoutingRule, Credential } from '../types';
 import type { api as ApiClient } from '../api/client';
 
 // CodeRabbit PR #282 (review 6441069164) — 4 temuan minor:
@@ -34,6 +34,12 @@ import type { api as ApiClient } from '../api/client';
 // Providers (testingModelId ID-tunggal) + sapuan tahap 3 — probe
 // provider, toggle sesi OAuth, refresh OAuth, pending egress per
 // target, dan toggle aturan perutean kini pending per ID juga.
+// Review 6445528173: riwayat uji model per provider diinvalidasi
+// generasi konfigurasi (URL upstream berubah → hasil lama hilang,
+// penyelesaian sesudah perubahan dibuang) + loadRules sukses
+// mereset keadaan simulasi; sapuan pola sama: preset egress,
+// toggle kredensial, probe provider, kuota sesi sesudah refresh,
+// dan status uji socket wizard sesudah base_url berubah.
 
 vi.mock('focus-trap-react', async () => {
   const { Passthrough } = await import('../test/mock-bersama');
@@ -96,6 +102,9 @@ const mockSetCredentialStrategy = vi.fn();
 const mockRoutingListAll = vi.fn();
 const mockModelsListAll = vi.fn();
 const mockSimulate = vi.fn();
+const mockRoutingToggle = vi.fn(async (_id: string, _enabled: boolean) => ({}));
+const mockCredentialsList = vi.fn(async (_id: string) => ({ items: [] as Credential[] }));
+const mockCredentialToggle = vi.fn(async (_provId: string, _credId: string, _enabled: boolean) => ({}));
 
 vi.mock('../api/client', async () => {
   const { ApiErrorMock } = await import('../test/mock-bersama');
@@ -120,6 +129,7 @@ vi.mock('../api/client', async () => {
       routing: {
         listAll: () => mockRoutingListAll(),
         simulate: (data: unknown) => mockSimulate(data),
+        toggle: (id: string, enabled: boolean) => mockRoutingToggle(id, enabled),
       },
       models: {
         listAll: () => mockModelsListAll(),
@@ -134,7 +144,9 @@ vi.mock('../api/client', async () => {
         provisionDeno: vi.fn(),
       },
       credentials: {
-        list: async () => ({ items: [] }),
+        list: (id: string) => mockCredentialsList(id),
+        toggle: (provId: string, credId: string, enabled: boolean) =>
+          mockCredentialToggle(provId, credId, enabled),
       },
     },
   };
@@ -807,5 +819,530 @@ describe('PR #282 review 6444390123 — penyelesaian ke pemrakarsa + sapuan', ()
     expect(toast.success).toHaveBeenCalled();
     expect(propsModal.onClose).not.toHaveBeenCalled();
     expect(screen.getByLabelText(/ID Model/)).toHaveValue('draf-untuk-b');
+  });
+});
+
+describe('PR #282 review 6445528173 — generasi konfigurasi + reset simulasi + sapuan', () => {
+  const buatModel = (id: string, nama: string): ProviderModel => ({
+    id,
+    model_id: `model-${id}`,
+    provider_id: 'prov-a',
+    upstream_model_name: nama,
+    enabled: true,
+    created_at: '2026-01-01T00:00:00Z',
+  });
+
+  const bukaDrawerAlpha = async () => {
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Kelola model dan akun penyedia Provider Alpha',
+      }),
+    );
+    return screen.findByRole('button', {
+      name: 'Uji inferensi model model-alpha',
+    });
+  };
+
+  const ujiModelSukses = async () => {
+    const uji = await bukaDrawerAlpha();
+    await act(async () => {
+      fireEvent.click(uji);
+    });
+    expect(await screen.findByText(/Uji ok · 10 ms/)).toBeInTheDocument();
+  };
+
+  const ubahUrlDasar = async (urlBaru: string) => {
+    fireEvent.click(
+      await screen.findByRole('tab', { name: /Pengaturan & Proksi/ }),
+    );
+    fireEvent.change(await screen.findByLabelText('URL Dasar Endpoint'), {
+      target: { value: urlBaru },
+    });
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Simpan Konfigurasi' }),
+      );
+    });
+  };
+
+  const kembaliKeTabModel = async () => {
+    fireEvent.click(
+      await screen.findByRole('tab', { name: /Model Upstream/ }),
+    );
+    await screen.findByRole('button', {
+      name: 'Uji inferensi model model-alpha',
+    });
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockListAll.mockResolvedValue({ items: [PROV_A, PROV_B] });
+    mockEgressList.mockResolvedValue({ items: [] });
+    mockModels.mockResolvedValue({
+      items: [buatModel('pm-a', 'model-alpha'), buatModel('pm-b', 'model-beta')],
+    });
+    mockTestModel.mockResolvedValue({ status: 'healthy', latency_ms: 10 });
+    mockUpdateProvider.mockResolvedValue({});
+    mockCredentialsList.mockResolvedValue({ items: [] });
+    mockCredentialToggle.mockResolvedValue({});
+    mockRoutingToggle.mockResolvedValue({});
+  });
+
+  it('URL upstream berubah: hasil uji sukses lama tidak tampil di samping endpoint baru', async () => {
+    render(bungkus(<Providers />));
+    await ujiModelSukses();
+
+    const provBaru = { ...PROV_A, base_url: 'https://api-baru.example.com/v2' };
+    mockListAll.mockResolvedValue({ items: [provBaru, PROV_B] });
+    await ubahUrlDasar('https://api-baru.example.com/v2');
+    expect(mockUpdateProvider).toHaveBeenCalledWith(
+      'prov-a',
+      expect.objectContaining({ base_url: 'https://api-baru.example.com/v2' }),
+    );
+
+    await kembaliKeTabModel();
+    expect(screen.queryByText(/Uji ok · 10 ms/)).toBeNull();
+  });
+
+  it('uji selesai sesudah URL berubah: hasil konfigurasi lama dibuang tanpa toast', async () => {
+    let selesaikanUji!: (v: { status: string; latency_ms: number }) => void;
+    mockTestModel.mockImplementation(
+      () =>
+        new Promise<{ status: string; latency_ms: number }>((res) => {
+          selesaikanUji = res;
+        }),
+    );
+    render(bungkus(<Providers />));
+    const uji = await bukaDrawerAlpha();
+    fireEvent.click(uji);
+    expect(mockTestModel).toHaveBeenCalledWith('prov-a', 'model-alpha');
+
+    const provBaru = { ...PROV_A, base_url: 'https://api-baru.example.com/v2' };
+    mockListAll.mockResolvedValue({ items: [provBaru, PROV_B] });
+    await ubahUrlDasar('https://api-baru.example.com/v2');
+
+    await act(async () => {
+      selesaikanUji({ status: 'healthy', latency_ms: 10 });
+    });
+    const panggilanSukses = (
+      useToast().toast.success as ReturnType<typeof vi.fn>
+    ).mock.calls;
+    expect(
+      panggilanSukses.some(([pesan]) =>
+        String(pesan).includes('model-alpha'),
+      ),
+    ).toBe(false);
+
+    await kembaliKeTabModel();
+    expect(screen.queryByText(/Uji ok · 10 ms/)).toBeNull();
+  });
+
+  it('sapuan: preset egress berubah menginvalidasi hasil uji jalur lama', async () => {
+    mockEgressList.mockResolvedValue({ items: [POOL_A] });
+    render(bungkus(<Providers />));
+    await ujiModelSukses();
+
+    fireEvent.click(
+      await screen.findByRole('tab', { name: /Pengaturan & Proksi/ }),
+    );
+    await act(async () => {
+      fireEvent.click(
+        await screen.findByRole('button', { name: /Pool Alpha/ }),
+      );
+    });
+    expect(mockUpdateProvider).toHaveBeenCalledWith('prov-a', {
+      egress_pool_id: 'pool-a',
+    });
+
+    await kembaliKeTabModel();
+    expect(screen.queryByText(/Uji ok · 10 ms/)).toBeNull();
+  });
+
+  it('sapuan: toggle kredensial menginvalidasi hasil uji pool lama', async () => {
+    const kredensial: Credential = {
+      id: 'cred-1',
+      provider_id: 'prov-a',
+      label: 'Kunci Utama',
+      masked_hint: 'sk-…1234',
+      enabled: true,
+      is_primary: true,
+      weight: 1,
+      created_at: '2026-01-01T00:00:00Z',
+      updated_at: '2026-01-01T00:00:00Z',
+    };
+    mockCredentialsList.mockResolvedValue({ items: [kredensial] });
+    render(bungkus(<Providers />));
+    await ujiModelSukses();
+
+    fireEvent.click(await screen.findByRole('tab', { name: /Kunci API/ }));
+    await act(async () => {
+      fireEvent.click(
+        await screen.findByRole('button', {
+          name: 'Nonaktifkan kunci API ke mode siaga',
+        }),
+      );
+    });
+    expect(mockCredentialToggle).toHaveBeenCalledWith('prov-a', 'cred-1', false);
+
+    await kembaliKeTabModel();
+    expect(screen.queryByText(/Uji ok · 10 ms/)).toBeNull();
+  });
+
+  it('sapuan: probe selesai sesudah URL berubah tidak diumumkan sehat', async () => {
+    let selesaikanProbe!: (v: { status: string; latency_ms: number }) => void;
+    mockProbe.mockImplementation(
+      () =>
+        new Promise<{ status: string; latency_ms: number }>((res) => {
+          selesaikanProbe = res;
+        }),
+    );
+    render(bungkus(<Providers />));
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Uji latensi koneksi Provider Alpha',
+      }),
+    );
+    expect(mockProbe).toHaveBeenCalledWith('prov-a');
+
+    await bukaDrawerAlpha();
+    const provBaru = { ...PROV_A, base_url: 'https://api-baru.example.com/v2' };
+    mockListAll.mockResolvedValue({ items: [provBaru, PROV_B] });
+    await ubahUrlDasar('https://api-baru.example.com/v2');
+
+    await act(async () => {
+      selesaikanProbe({ status: 'healthy', latency_ms: 10 });
+    });
+    const panggilanSukses = (
+      useToast().toast.success as ReturnType<typeof vi.fn>
+    ).mock.calls;
+    expect(
+      panggilanSukses.some(([pesan]) => String(pesan).includes('Probe')),
+    ).toBe(false);
+  });
+
+  it('loadRules sukses sesudah toggle: hasil simulasi lama hilang, masukan bertahan, lari berjalan dibuang', async () => {
+    const modelKatalog: Model = {
+      id: 'm-1',
+      model_id: 'gpt-5',
+      display_name: 'GPT-5',
+      capabilities: [],
+      enabled: true,
+      routing_priority: 0,
+      created_at: '',
+      updated_at: '',
+    };
+    const buatAturan = (enabled: boolean): RoutingRule => ({
+      id: 'r-1',
+      name: 'Utama',
+      description: '',
+      priority: 50,
+      match_model_id: 'm-1',
+      match_capabilities: [],
+      strategy: 'priority',
+      max_attempts: 1,
+      backoff_ms: 200,
+      failure_threshold: 5,
+      open_duration_ms: 30000,
+      half_open_probes: 2,
+      enabled,
+      created_at: '',
+      updated_at: '',
+    });
+    const hasilSimulasi: SimulasiRoutingHasil = {
+      hipotesis: true,
+      dihitung_at: '2026-12-18T00:00:00Z',
+      model: { id: 'm-1', model_id: 'gpt-5', aktif: true },
+      aturan: { id: 'r-1', name: 'Utama', strategy: 'priority', combo: false },
+      strategi: 'priority',
+      masukan: {
+        model_id: 'gpt-5',
+        capabilities: [],
+        streaming: false,
+        input_tokens: 0,
+        output_tokens: 0,
+      },
+      kandidat: [
+        {
+          urutan: 1,
+          provider_id: 'p-a',
+          provider_name: 'Provider A',
+          upstream_model_name: 'gpt-5-a',
+          prioritas: 1,
+          bobot_efektif: 1,
+          maks_konteks: null,
+          supports_vision: null,
+          supports_reasoning: null,
+          latensi_ms: null,
+          biaya_usd: null,
+        },
+      ],
+      gugur: [],
+      catatan: [],
+    };
+    let aturanAktif = true;
+    mockRoutingListAll.mockImplementation(async () => ({
+      items: [buatAturan(aturanAktif)],
+    }));
+    mockModelsListAll.mockResolvedValue({ items: [modelKatalog] });
+    mockListAll.mockResolvedValue({ items: [PROV_A] });
+    mockSimulate.mockResolvedValue(hasilSimulasi);
+    render(bungkus(<RoutingRules />));
+    expect(await screen.findByText('Utama')).toBeInTheDocument();
+
+    const bukaSimulasi = async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Simulasi Perutean' }));
+      return screen.findByRole('dialog');
+    };
+    let laci = await bukaSimulasi();
+    const pemicu = within(laci).getByText('-- Pilih Model --').closest('button');
+    fireEvent.click(pemicu!);
+    fireEvent.click(await screen.findByRole('option', { name: /gpt-5/ }));
+    await act(async () => {
+      fireEvent.click(
+        within(laci).getByRole('button', { name: 'Jalankan Simulasi' }),
+      );
+    });
+    expect(within(laci).getByText('Provider A')).toBeInTheDocument();
+
+    // Tutup laci, toggle aturan: loadRules sukses mereset hasil.
+    fireEvent.click(within(laci).getByRole('button', { name: 'Tutup panel' }));
+    aturanAktif = false;
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('switch', { name: 'Nonaktifkan aturan Utama' }),
+      );
+    });
+    expect(mockRoutingToggle).toHaveBeenCalledWith('r-1', false);
+
+    laci = await bukaSimulasi();
+    expect(within(laci).queryByText('Provider A')).toBeNull();
+    // Masukan bertahan: model terpilih tetap gpt-5.
+    expect(within(laci).getByText(/gpt-5/)).toBeInTheDocument();
+
+    // Lari kedua berjalan, lalu toggle lagi: penyelesaian lari
+    // lama sesudah reset tidak mendaratkan hasil.
+    let selesaikanSimulasi!: (v: SimulasiRoutingHasil) => void;
+    mockSimulate.mockImplementation(
+      () =>
+        new Promise<SimulasiRoutingHasil>((res) => {
+          selesaikanSimulasi = res;
+        }),
+    );
+    fireEvent.click(
+      within(laci).getByRole('button', { name: 'Jalankan Simulasi' }),
+    );
+    fireEvent.click(within(laci).getByRole('button', { name: 'Tutup panel' }));
+    aturanAktif = true;
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('switch', { name: 'Aktifkan aturan Utama' }),
+      );
+    });
+    await act(async () => {
+      selesaikanSimulasi(hasilSimulasi);
+    });
+    laci = await bukaSimulasi();
+    expect(within(laci).queryByText('Provider A')).toBeNull();
+    expect(
+      within(laci).getByRole('button', { name: 'Jalankan Simulasi' }),
+    ).not.toBeDisabled();
+  });
+
+  it('sapuan: refresh token mengosongkan panel kuota + membuang muat kuota berjalan', async () => {
+    const sesi = {
+      id: 'sesi-1',
+      provider_id: 'prov-a',
+      credential_id: 'cred-1',
+      account_email: 'akun@example.com',
+      client_id: 'client-uji',
+      redirect_uri: 'https://example.com/callback',
+      scopes: [],
+      enabled: true,
+      created_at: '2026-01-01T00:00:00Z',
+      updated_at: '2026-01-01T00:00:00Z',
+    } as unknown as OAuthSession;
+    const penyelesaiKuota: Array<(v: KuotaSesi) => void> = [];
+    const onMutasi = vi.fn();
+    const apiStub = {
+      credentials: { setEgressPool: vi.fn(async () => ({})) },
+      providers: {
+        setCredentialStrategy: vi.fn(async () => ({})),
+        refreshOAuth: vi.fn(async () => ({})),
+        oauthSessionQuota: vi.fn(
+          () =>
+            new Promise<KuotaSesi>((res) => {
+              penyelesaiKuota.push(res);
+            }),
+        ),
+        toggleOAuthSession: vi.fn(async () => ({})),
+        deleteOAuthSession: vi.fn(async () => ({})),
+      },
+    } as unknown as typeof ApiClient;
+    const dataKuota = {
+      session_id: 'sesi-1',
+      account_email: 'akun@example.com',
+      status: 'ok',
+      diambil_pada: new Date().toISOString(),
+      dari_cache: false,
+      groups: [],
+    } as KuotaSesi;
+
+    function HarnessKuota() {
+      const [kuotaPerSesi, setKuotaPerSesi] = useState<
+        Record<string, { memuat: boolean; data?: KuotaSesi; galat?: boolean }>
+      >({});
+      return (
+        <CredentialsTab
+          selectedProvider={PROV_A}
+          credentials={[]}
+          oauthSessions={[sesi]}
+          handleToggleKey={vi.fn()}
+          handleDeleteKey={vi.fn()}
+          loadProviderDetails={vi.fn(async () => {})}
+          onMutasiKredensial={onMutasi}
+          toast={{ success: vi.fn(), error: vi.fn(), info: vi.fn() }}
+          confirmModal={vi.fn(async () => true)}
+          api={apiStub}
+          copyWithFeedback={vi.fn()}
+          kuotaPerSesi={kuotaPerSesi}
+          setKuotaPerSesi={setKuotaPerSesi}
+        />
+      );
+    }
+    render(<HarnessKuota />);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Lihat kuota akun akun@example.com' }),
+    );
+    await act(async () => {
+      penyelesaiKuota[0](dataKuota);
+    });
+    expect(
+      await screen.findByText('Tidak ada grup kuota pada respons ini.'),
+    ).toBeInTheDocument();
+
+    // Refresh token: panel kuota token lama hilang + halaman
+    // diberi tahu provider pemrakarsa mutasi pool.
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: 'Segarkan token akses OAuth sekarang',
+        }),
+      );
+    });
+    expect(
+      screen.queryByText('Tidak ada grup kuota pada respons ini.'),
+    ).toBeNull();
+    expect(onMutasi).toHaveBeenCalledWith('prov-a');
+
+    // Muat kuota berjalan lalu refresh lagi: penyelesaian muat
+    // lama tidak menghidupkan panel.
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Lihat kuota akun akun@example.com' }),
+    );
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: 'Segarkan token akses OAuth sekarang',
+        }),
+      );
+    });
+    await act(async () => {
+      penyelesaiKuota[1](dataKuota);
+    });
+    expect(
+      screen.queryByText('Tidak ada grup kuota pada respons ini.'),
+    ).toBeNull();
+  });
+
+  it('sapuan: base_url wizard berubah mengosongkan status uji socket + membuang penyelesaian lama', async () => {
+    const penyelesaiFetch: Array<(v: { ok: boolean }) => void> = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        () =>
+          new Promise<{ ok: boolean }>((res) => {
+            penyelesaiFetch.push(res);
+          }),
+      ),
+    );
+    try {
+      const apiStub = {
+        providers: {
+          create: vi.fn(async () => PROV_A),
+          syncModels: vi.fn(async () => ({ count: 0 })),
+          oauthExchange: vi.fn(),
+        },
+        credentials: { create: vi.fn(async () => ({})) },
+      };
+      const { result } = renderHook(
+        () =>
+          useSubmitProviderBaru({
+            isOpen: false,
+            onClose: vi.fn(),
+            initialPreset: null,
+            providers: [],
+            isProvidersError: false,
+            isPoolsError: false,
+            loadData: vi.fn(async () => {}),
+            handleOpenDrawer: vi.fn(),
+            toast: { success: vi.fn(), error: vi.fn(), warn: vi.fn() },
+            api: apiStub as never,
+            t: ((kunci: string) => kunci) as never,
+            tJamak: ((_satu: string, lain: string) => lain) as never,
+            confirmModal: vi.fn(async () => true) as never,
+          }),
+        {
+          wrapper: ({ children }) => (
+            <QueryClientProvider
+              client={
+                new QueryClient({
+                  defaultOptions: { queries: { retry: false } },
+                })
+              }
+            >
+              {children}
+            </QueryClientProvider>
+          ),
+        },
+      );
+
+      // Uji berjalan, base_url diganti, penyelesaian lama dibuang.
+      let janjiUji!: Promise<void>;
+      act(() => {
+        janjiUji = result.current.handleTestSocket();
+      });
+      expect(result.current.socketPingStatus?.testing).toBe(true);
+      act(() => {
+        result.current.setNewProv({
+          ...result.current.newProv,
+          base_url: 'https://lain.example.com/v1',
+        });
+      });
+      expect(result.current.socketPingStatus).toBeNull();
+      await act(async () => {
+        penyelesaiFetch[0]({ ok: true });
+        await janjiUji;
+      });
+      expect(result.current.socketPingStatus).toBeNull();
+
+      // Uji URL baru sukses, lalu edit URL lagi: status hilang.
+      act(() => {
+        janjiUji = result.current.handleTestSocket();
+      });
+      await act(async () => {
+        penyelesaiFetch[1]({ ok: true });
+        await janjiUji;
+      });
+      expect(result.current.socketPingStatus?.ok).toBe(true);
+      act(() => {
+        result.current.setNewProv({
+          ...result.current.newProv,
+          base_url: 'https://ketiga.example.com/v1',
+        });
+      });
+      expect(result.current.socketPingStatus).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

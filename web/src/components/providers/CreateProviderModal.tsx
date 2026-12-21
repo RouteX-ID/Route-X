@@ -49,6 +49,10 @@ export interface CreateProviderModalProps {
   };
   api: typeof apiClient;
   targetProviderOverride?: Provider | null;
+  // Review 6445528173: diteruskan ke useSubmitProviderBaru —
+  // tambah kredensial ke provider lama menginvalidasi hasil
+  // uji model halaman untuk provider itu.
+  onMutasiKonfigurasiProvider?: (providerId: string) => void;
 }
 
 export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
@@ -64,6 +68,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
   handleOpenDrawer,
   api,
   targetProviderOverride,
+  onMutasiKonfigurasiProvider,
 }) => {
   const { t, tJamak } = useBahasa();
   const { confirmModal } = useToast();
@@ -124,6 +129,7 @@ export const CreateProviderModal: React.FC<CreateProviderModalProps> = ({
     toast,
     api,
     targetProviderOverride,
+    onMutasiKonfigurasiProvider,
     t,
     tJamak,
     confirmModal,

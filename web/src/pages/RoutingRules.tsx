@@ -99,6 +99,22 @@ export const RoutingRules: React.FC = () => {
       if (resRules.status === 'fulfilled') {
         setRules(resRules.value?.items || []);
         setRulesError(null);
+        // CodeRabbit PR #282 (review 6445528173): aturan berhasil
+        // dimuat ulang (sesudah toggle/simpan/hapus, atau muat
+        // ulang lain) — hasil simulasi lama dihitung dari
+        // konfigurasi sebelumnya dan tidak boleh tampil sebagai
+        // konfigurasi terbaru. Kosongkan hasil + galat, reset
+        // berjalan, naikkan seq lari agar lari yang sedang
+        // berjalan tidak mendaratkan hasil lama sesudahnya.
+        // Masukan simulasi dipertahankan. Muat ulang yang GAGAL
+        // tidak mereset: daftar lama berlabel data terakhir.
+        setKeadaanSimulasi((prev) => ({
+          ...prev,
+          hasil: null,
+          galat: null,
+          berjalan: false,
+          lari: prev.lari + 1,
+        }));
       } else {
         const err = resRules.reason;
         setRulesError({ galat: err });

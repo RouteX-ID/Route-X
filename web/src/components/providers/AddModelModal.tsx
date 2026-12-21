@@ -173,7 +173,12 @@ export const AddModelModal: React.FC<AddModelModalProps> = ({
             required
             placeholder={t('penyedia.contohModelPlaceholder')}
             value={newModelName}
-            onChange={(e) => setNewModelName(e.target.value)}
+            onChange={(e) => {
+              // Sapuan feedback review 6445528173: galat nama
+              // kosong tidak menempel sesudah operator mengisi.
+              if (galatNamaModel) setGalatNamaModel(false);
+              setNewModelName(e.target.value);
+            }}
             className="w-full px-3 py-2 min-h-[44px] sm:min-h-[38px] bg-bg-surface-2 border border-border rounded-nav text-text-primary font-mono focus:outline-none focus:border-accent"
           />
           {galatNamaModel && (

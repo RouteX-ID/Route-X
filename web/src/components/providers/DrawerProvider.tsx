@@ -73,6 +73,9 @@ export interface DrawerProviderProps {
   deletingProviderId: string | null;
   handleOpenDrawer: (prov: Provider, tab?: 'models' | 'credentials' | 'settings') => void;
   setSettingsKotor: React.Dispatch<React.SetStateAction<boolean>>;
+  // Review 6445528173: mutasi pool kredensial menginvalidasi
+  // hasil uji model provider pemrakarsa di halaman.
+  onKonfigurasiProviderBerubah: (providerId: string) => void;
 }
 
 // B-1904 R7 Providers tahap 2: cangkang drawer konfigurasi + header +
@@ -131,6 +134,7 @@ export const DrawerProvider: React.FC<DrawerProviderProps> = ({
   deletingProviderId,
   handleOpenDrawer,
   setSettingsKotor,
+  onKonfigurasiProviderBerubah,
 }) => {
   const { t } = useBahasa();
 
@@ -410,9 +414,13 @@ export const DrawerProvider: React.FC<DrawerProviderProps> = ({
                   }
                   handleToggleKey={handleToggleKey}
                   handleDeleteKey={handleDeleteKey}
-                  onMutasiKredensial={() =>
-                    queryClient.invalidateQueries({ queryKey: ['providersPoolSummary'] })
-                  }
+                  onMutasiKredensial={(providerId) => {
+                    // ID pemrakarsa diteruskan tab: penyelesaian
+                    // mutasi A sesudah B dibuka menginvalidasi
+                    // hasil uji A, bukan B.
+                    onKonfigurasiProviderBerubah(providerId);
+                    return queryClient.invalidateQueries({ queryKey: ['providersPoolSummary'] });
+                  }}
                   onKotorChange={setKredensialKotor}
                   togglingKeyIds={togglingKeyIds}
                   deletingKeyId={deletingCredentialId}

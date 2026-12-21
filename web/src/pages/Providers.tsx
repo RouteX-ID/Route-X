@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { api } from '../api/client';
 import type { Provider, ProviderModel, KuotaSesi } from '../types';
 import { Button } from '../components/common/Button';
@@ -66,6 +66,42 @@ export const Providers: React.FC = () => {
   // tetap disampaikan) dan tampil lagi saat kembali ke A.
   const [modelTestResults, setModelTestResults] =
     useState<Record<string, Record<string, ModelTestResult>>>({});
+  // CodeRabbit PR #282 (review 6445528173): riwayat uji yang awet
+  // lintas pindah provider TIDAK boleh awet melewati perubahan
+  // konfigurasi yang diuji — hasil sukses endpoint lama tampil di
+  // samping model yang endpoint barunya belum diuji adalah klaim
+  // basi. Generasi konfigurasi per provider (dan per model untuk
+  // hapus pemetaan) dinaikkan tiap mutasi terkait: hasil lama
+  // dibuang, dan penyelesaian uji/probe yang tiba sesudah
+  // perubahan (generasi tangkapan ≠ generasi kini) tidak disimpan
+  // dan tidak diumumkan sebagai keadaan konfigurasi baru.
+  // Pengiriman lintas pindah provider (review 6444390123) tetap:
+  // pindah provider bukan mutasi konfigurasi.
+  const generasiKonfigurasiRef = useRef<Map<string, number>>(new Map());
+  const generasiKini = (kunci: string) =>
+    generasiKonfigurasiRef.current.get(kunci) ?? 0;
+  const invalidasiHasilUjiProvider = (providerId: string) => {
+    generasiKonfigurasiRef.current.set(
+      providerId,
+      generasiKini(providerId) + 1,
+    );
+    setModelTestResults((prev) => {
+      if (!(providerId in prev)) return prev;
+      const berikut = { ...prev };
+      delete berikut[providerId];
+      return berikut;
+    });
+  };
+  const invalidasiHasilUjiModel = (providerId: string, modelId: string) => {
+    const kunci = `${providerId}:${modelId}`;
+    generasiKonfigurasiRef.current.set(kunci, generasiKini(kunci) + 1);
+    setModelTestResults((prev) => {
+      if (!(modelId in (prev[providerId] ?? {}))) return prev;
+      const perModel = { ...prev[providerId] };
+      delete perModel[modelId];
+      return { ...prev, [providerId]: perModel };
+    });
+  };
   // Sapuan pola sama: kuota sesi OAuth hasil muat-atas-permintaan
   // di CredentialsTab dulu hidup di state tab itu — pindah tab/
   // provider atau tutup laci meng-unmount tab dan hasil (termasuk
@@ -137,15 +173,54 @@ export const Providers: React.FC = () => {
     // terbuka; hapus A yang selesai sesudah operator membuka B
     // tidak boleh menutup laci B.
     onProviderDihapus: (providerId, masihAktif) => {
-      setModelTestResults((prev) => {
-        if (!(providerId in prev)) return prev;
-        const berikut = { ...prev };
-        delete berikut[providerId];
-        return berikut;
-      });
+      // Generasi ikut naik: uji/probe provider terhapus yang baru
+      // selesai sesudahnya tidak mengumumkan hasil yatim.
+      invalidasiHasilUjiProvider(providerId);
       if (masihAktif) setIsDrawerOpen(false);
     },
+    // Sapuan review 6445528173: mutasi pool kredensial di hook
+    // (toggle/hapus kunci) mengubah kredensial yang dipakai uji
+    // berikutnya — hasil lama provider itu diinvalidasi; hapus
+    // pemetaan hanya menginvalidasi hasil model itu sendiri.
+    onKonfigurasiProviderBerubah: invalidasiHasilUjiProvider,
+    onModelDihapus: invalidasiHasilUjiModel,
   });
+  // Review 6445528173: sidik konfigurasi yang menentukan hasil
+  // uji/probe per provider — URL upstream, jalur egress, strategi
+  // kredensial, mitigasi system_as_user, dan kind. Perubahan
+  // sidik yang teramati (dari daftar hasil muat ulang ATAU objek
+  // terpilih hasil gabungan sesudah simpan SettingsTab/strategi)
+  // menginvalidasi hasil uji provider itu. Nama tampilan,
+  // prioritas, bobot, dan aktif/nonaktif TIDAK ikut: ketiganya
+  // tidak mengubah endpoint/kredensial yang diuji, jadi riwayat
+  // sah dipertahankan. Pengamatan pertama per provider hanya
+  // mencatat sidik (belum ada hasil yang bisa basi).
+  const sidikKonfigurasiRef = useRef<Map<string, string>>(new Map());
+  const sidikKonfigurasi = (p: Provider) =>
+    [
+      p.base_url,
+      p.egress_pool_id ?? '',
+      p.credential_strategy ?? '',
+      p.system_as_user ? '1' : '0',
+      p.kind,
+    ].join('|');
+  useEffect(() => {
+    const terlihat = new Map(providers.map((p) => [p.id, p]));
+    // Objek terpilih bisa lebih baru dari daftar (gabungan
+    // sesudah simpan selagi muat ulang belum tiba/gagal).
+    if (selectedProvider) terlihat.set(selectedProvider.id, selectedProvider);
+    for (const p of terlihat.values()) {
+      const sidik = sidikKonfigurasi(p);
+      const lama = sidikKonfigurasiRef.current.get(p.id);
+      sidikKonfigurasiRef.current.set(p.id, sidik);
+      if (lama !== undefined && lama !== sidik) {
+        invalidasiHasilUjiProvider(p.id);
+      }
+    }
+    // invalidasiHasilUjiProvider stabil secara perilaku (ref +
+    // setter); dependensi hanya sumber sidiknya.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [providers, selectedProvider]);
   // B-1234 (Putaran #27): keadaan kotor drawer secara keseluruhan
   // (tab mana pun yang sedang aktif) — satu-satunya rumusan yang
   // dipakai kedua penjaga lokal dan registrasi global di bawah.
@@ -244,8 +319,17 @@ export const Providers: React.FC = () => {
     // yang sama selama probe pertamanya berjalan.
     if (!probing.mulai(prov.id)) return;
     const provName = prov.display_name || prov.name;
+    // Sapuan review 6445528173: probe menguji konfigurasi saat
+    // dimulai — penyelesaian sesudah konfigurasi berubah tidak
+    // diumumkan sebagai kesehatan konfigurasi baru (daftar tetap
+    // disegarkan agar sidik + status server terbaru terbaca).
+    const generasiProbe = generasiKini(prov.id);
     try {
       const res = await api.providers.probe(prov.id);
+      if (generasiKini(prov.id) !== generasiProbe) {
+        await loadData();
+        return;
+      }
       if (res.status === 'healthy') {
         toast.success(t('penyedia.probeSehat', { nama: provName, latensi: res.latency_ms }), t('penyedia.probeSelesai'));
       } else {
@@ -254,8 +338,10 @@ export const Providers: React.FC = () => {
       }
       await loadData();
     } catch (err: unknown) {
-      const errMsg = pesanGalatMentah(err);
-      toast.error(t('penyedia.probeGalat', { pesan: errMsg }));
+      if (generasiKini(prov.id) === generasiProbe) {
+        const errMsg = pesanGalatMentah(err);
+        toast.error(t('penyedia.probeGalat', { pesan: errMsg }));
+      }
     } finally {
       // Hanya lepas indikator milik probe ini.
       probing.selesai(prov.id);
@@ -279,6 +365,17 @@ export const Providers: React.FC = () => {
     // provider lain tidak pernah menampilkannya) dan toast tetap
     // disampaikan walau operator sudah membuka provider lain.
     const provId = selectedProvider.id;
+    // Review 6445528173: tangkap generasi konfigurasi provider +
+    // model saat uji dimulai. Konfigurasi berubah selagi uji
+    // berjalan (URL/egress/kredensial/hapus pemetaan) →
+    // penyelesaian ini milik konfigurasi lama: tidak disimpan,
+    // tidak diumumkan. Pindah provider saja tidak menaikkan
+    // generasi, jadi pengiriman ke pemrakarsa tetap berlaku.
+    const generasiUji = generasiKini(provId);
+    const generasiModel = generasiKini(`${provId}:${modelMapping.id}`);
+    const generasiMasihSama = () =>
+      generasiKini(provId) === generasiUji &&
+      generasiKini(`${provId}:${modelMapping.id}`) === generasiModel;
     const simpanHasil = (hasil: ModelTestResult) =>
       setModelTestResults((prev) => ({
         ...prev,
@@ -289,6 +386,7 @@ export const Providers: React.FC = () => {
         provId,
         modelMapping.upstream_model_name
       );
+      if (!generasiMasihSama()) return;
       const isOk = res.status === 'healthy' || res.status === 'ok' || res.status === 'success';
 
       simpanHasil({
@@ -305,6 +403,7 @@ export const Providers: React.FC = () => {
         toast.error(t('penyedia.modelGagalUji', { nama: modelMapping.upstream_model_name, pesan: res.error || t('penyedia.galatInferensi') }));
       }
     } catch (err: unknown) {
+      if (!generasiMasihSama()) return;
       const errMsg = pesanGalatMentah(err);
       simpanHasil({
         ok: false,
@@ -330,12 +429,37 @@ export const Providers: React.FC = () => {
     // per provider pemrakarsa — PUT provider A tidak mengunci
     // pemilihan preset provider B.
     const provId = selectedProvider.id;
+    const egressLama = selectedProvider.egress_pool_id ?? '';
     if (selectingProxyPresetPerProvider[provId] != null) return;
     setSelectingProxyPresetPerProvider((prev) => ({ ...prev, [provId]: poolId ?? 'direct' }));
     try {
       await api.providers.update(provId, {
         egress_pool_id: poolId === null ? "" : poolId,
       });
+      // Sapuan review 6445528173: jalur egress berubah → hasil
+      // uji lewat jalur lama diinvalidasi seketika (tidak
+      // menunggu muat ulang daftar yang bisa gagal). Sidik
+      // dicatat ke nilai baru agar efek sidik tidak menaikkan
+      // generasi kedua kali dan membuang uji yang dimulai
+      // sesudah perubahan ini tetapi sebelum daftar tiba.
+      if (egressLama !== (poolId ?? '')) {
+        sidikKonfigurasiRef.current.set(
+          provId,
+          sidikKonfigurasi({
+            ...selectedProvider,
+            egress_pool_id: poolId ?? undefined,
+          }),
+        );
+        // Objek terpilih ikut diperbarui agar efek sidik tidak
+        // membaca egress lama darinya dan menaikkan generasi
+        // kedua kali sesudah muat ulang daftar tiba.
+        setSelectedProvider((prev) =>
+          prev?.id === provId
+            ? { ...prev, egress_pool_id: poolId ?? undefined }
+            : prev,
+        );
+        invalidasiHasilUjiProvider(provId);
+      }
       toast.success(t('penyedia.jalurProxyDiubahPesan', { nama: poolName }), t('penyedia.jalurProxyDiubah'));
       await loadData();
     } catch (err) {
@@ -617,6 +741,7 @@ export const Providers: React.FC = () => {
         deletingProviderId={deletingProviderId}
         handleOpenDrawer={handleOpenDrawer}
         setSettingsKotor={setSettingsKotor}
+        onKonfigurasiProviderBerubah={invalidasiHasilUjiProvider}
       />
 
       {/* ------------------------------------------------------------------- */}
@@ -637,6 +762,7 @@ export const Providers: React.FC = () => {
         toast={toast}
         api={api}
         targetProviderOverride={createModalTargetOverride}
+        onMutasiKonfigurasiProvider={invalidasiHasilUjiProvider}
       />
 
       {/* ------------------------------------------------------------------- */}

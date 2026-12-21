@@ -43,6 +43,11 @@ export interface OpsiSubmitProviderBaru {
   tJamak: ReturnType<typeof useBahasa>['tJamak'];
   confirmModal: ReturnType<typeof useToast>['confirmModal'];
   targetProviderOverride?: Provider | null;
+  // Review 6445528173: menambah kredensial/sesi ke provider
+  // LAMA mengubah pool yang diuji hasil uji model halaman —
+  // halaman menginvalidasi generasi provider itu. Provider
+  // baru tidak punya riwayat, tidak dilaporkan.
+  onMutasiKonfigurasiProvider?: (providerId: string) => void;
 }
 
 export function useSubmitProviderBaru({
@@ -57,6 +62,7 @@ export function useSubmitProviderBaru({
   toast,
   api,
   targetProviderOverride,
+  onMutasiKonfigurasiProvider,
   t,
   tJamak,
   confirmModal,
@@ -98,6 +104,12 @@ export function useSubmitProviderBaru({
   const [socketPingStatus, setSocketPingStatus] = useState<{ testing: boolean; latency?: number; ok?: boolean } | null>(null);
   // B-1051: ref sinkron penjaga lapis 1 handleTestSocket.
   const socketTestingRef = useRef(false);
+  // Sapuan review 6445528173: hasil uji socket hanya sah untuk
+  // base_url yang diuji — generasi naik tiap base_url berubah
+  // (efek di bawah), status lama dibersihkan, dan penyelesaian
+  // uji yang tiba sesudah perubahan tidak menampilkan status
+  // URL lama di samping URL baru.
+  const generasiSocketRef = useRef(0);
   const [selectedEgressPoolId, setSelectedEgressPoolId] = useState('');
   const [syncAfterSave, setSyncAfterSave] = useState(true);
   const [showAdvanced, setShowAdvanced] = useState(false);
@@ -140,6 +152,23 @@ export function useSubmitProviderBaru({
     base_url: prov.base_url,
     kind: prov.kind,
   });
+
+  // Sapuan review 6445528173 (lihat generasiSocketRef): edit
+  // base_url manual maupun ganti preset/mode yang mengubahnya
+  // menginvalidasi status uji socket. Pengamatan pertama hanya
+  // mencatat; URL yang sama tidak menginvalidasi.
+  const baseUrlTeramatiRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (baseUrlTeramatiRef.current === null) {
+      baseUrlTeramatiRef.current = newProv.base_url;
+      return;
+    }
+    if (baseUrlTeramatiRef.current !== newProv.base_url) {
+      baseUrlTeramatiRef.current = newProv.base_url;
+      generasiSocketRef.current += 1;
+      setSocketPingStatus(null);
+    }
+  }, [newProv.base_url]);
 
   // B-1921 ronde review: form pendaftaran kustom manual segar.
   // Dipakai cabang preset-null setupPreset DAN switchToCreateNew
@@ -290,6 +319,7 @@ export function useSubmitProviderBaru({
       // dan sinkronisasi diam-diam tidak berjalan.
       setSyncAfterSave(true);
       setSelectedEgressPoolId('');
+      generasiSocketRef.current += 1;
       setSocketPingStatus(null);
       setIsSaving(false);
       setSavingStep('');
@@ -314,6 +344,7 @@ export function useSubmitProviderBaru({
     // render ulang pun tertahan).
     if (socketTestingRef.current) return;
     socketTestingRef.current = true;
+    const generasiSocket = generasiSocketRef.current;
     setSocketPingStatus({ testing: true });
     const start = performance.now();
     // Uji per endpoint dengan controller + tenggat SENDIRI (audit3 V-FF-22):
@@ -343,6 +374,9 @@ export function useSubmitProviderBaru({
     }
     const latency = Math.round(performance.now() - start);
     socketTestingRef.current = false;
+    // Base_url berubah selagi uji berjalan: status ini milik
+    // URL lama — jangan tampilkan di samping URL baru.
+    if (generasiSocketRef.current !== generasiSocket) return;
     setSocketPingStatus({ testing: false, latency, ok: berhasil });
   };
 
@@ -455,6 +489,10 @@ export function useSubmitProviderBaru({
           });
           toast.success(t('penyedia.kredensialDitambahkanPool', { label: finalLabel, nama: targetExistingProvider.display_name || targetExistingProvider.name }), t('penyedia.kredensialDitambahkan'));
         }
+
+        // Pool kredensial provider lama berubah (lihat opsi
+        // onMutasiKonfigurasiProvider).
+        onMutasiKonfigurasiProvider?.(targetExistingProvider.id);
 
         if (syncAfterSave) {
           setSavingStep(t('penyedia.menyinkronkanModel'));

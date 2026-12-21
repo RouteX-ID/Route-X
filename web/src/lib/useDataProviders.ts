@@ -21,6 +21,15 @@ import { usePendingPerId } from './usePendingPerId';
 // provider pemrakarsa dan harus pulih saat operator kembali.
 export function useDataProviders(opsi: {
   onProviderDihapus: (providerId: string, masihAktif: boolean) => void;
+  // Review 6445528173: mutasi pool kredensial (toggle/hapus
+  // kunci) mengubah konfigurasi yang diuji hasil uji model
+  // halaman — halaman menginvalidasi generasi provider itu.
+  // Hapus pemetaan hanya menginvalidasi hasil model tersebut.
+  // Sinkron model + tambah model + harga TIDAK dilaporkan:
+  // pemetaan yang bertahan beridentitas sama dan endpoint/
+  // kredensial tidak berubah, riwayatnya sah dipertahankan.
+  onKonfigurasiProviderBerubah: (providerId: string) => void;
+  onModelDihapus: (providerId: string, modelId: string) => void;
 }) {
   const { toast, confirmModal } = useToast();
   const { t } = useBahasa();
@@ -321,10 +330,12 @@ export function useDataProviders(opsi: {
     // nonaktif — tidak ada PUT toggle kedua atas kredensial yang
     // sama selama PUT pertamanya berjalan.
     if (!togglingKey.mulai(cred.id)) return;
+    const provId = selectedProvider.id;
     try {
-      await api.credentials.toggle(selectedProvider.id, cred.id, !cred.enabled);
+      await api.credentials.toggle(provId, cred.id, !cred.enabled);
+      opsi.onKonfigurasiProviderBerubah(provId);
       toast.success(t(!cred.enabled ? 'penyedia.kunciDiaktifkan' : 'penyedia.kunciDinonaktifkan', { label: cred.label }), t('penyedia.statusKredensialDiubah'));
-      await loadProviderDetails(selectedProvider.id);
+      await loadProviderDetails(provId);
       // FE-22 (issue #49): toggle kredensial mengubah hitungan
       // ringkasan pool — loadProviderDetails hanya menyegarkan state
       // lokal drawer, jadi ['providersPoolSummary'] wajib diinvalidasi
@@ -344,6 +355,7 @@ export function useDataProviders(opsi: {
     if (deletingCredentialIdRef.current !== null) return;
     deletingCredentialIdRef.current = cred.id;
     setDeletingCredentialId(cred.id);
+    const provId = selectedProvider.id;
     try {
       const confirmed = await confirmModal({
         title: t('penyedia.hapusKunciJudul', { label: cred.label }),
@@ -353,9 +365,10 @@ export function useDataProviders(opsi: {
       });
       if (!confirmed) return;
 
-      await api.credentials.delete(selectedProvider.id, cred.id);
+      await api.credentials.delete(provId, cred.id);
+      opsi.onKonfigurasiProviderBerubah(provId);
       toast.success(t('penyedia.kunciDihapusPesan', { label: cred.label }), t('penyedia.kredensialDihapus'));
-      await loadProviderDetails(selectedProvider.id);
+      await loadProviderDetails(provId);
       // FE-22 (issue #49): hapus kredensial mengubah hitungan
       // ringkasan pool — invalidasi ['providersPoolSummary'] eksplisit,
       // sama seperti toggle di atas.
@@ -375,6 +388,7 @@ export function useDataProviders(opsi: {
     if (deletingModelIdRef.current !== null) return;
     deletingModelIdRef.current = modelMapping.id;
     setDeletingModelId(modelMapping.id);
+    const provId = selectedProvider.id;
     try {
       const confirmed = await confirmModal({
         title: t('penyedia.hapusModelJudul', { nama: modelMapping.upstream_model_name }),
@@ -384,9 +398,10 @@ export function useDataProviders(opsi: {
       });
       if (!confirmed) return;
 
-      await api.providers.deleteModel(selectedProvider.id, modelMapping.id);
+      await api.providers.deleteModel(provId, modelMapping.id);
+      opsi.onModelDihapus(provId, modelMapping.id);
       toast.success(t('penyedia.modelDicopotPesan', { nama: modelMapping.upstream_model_name }), t('penyedia.modelDicopot'));
-      await loadProviderDetails(selectedProvider.id);
+      await loadProviderDetails(provId);
       // CodeRabbit PR #282: hapus pemetaan mengubah jumlah model
       // kartu — invalidasi query kanonis katalog seperti sinkron.
       await queryClient.invalidateQueries({ queryKey: ['katalogModel', 'kanonik'] });
