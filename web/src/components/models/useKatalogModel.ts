@@ -86,11 +86,11 @@ export function useKatalogModel() {
   const qHarga = useQueries({
     queries: baris.map((b) => ({
       queryKey: ['hargaPemetaan', b.pemetaan.id],
-      queryFn: () =>
+      queryFn: ({ signal }) =>
         antreanHarga(async () => {
           const res = await api.models.pricingHistory(b.pemetaan.id);
           return (res.items ?? []) as Price[];
-        }),
+        }, signal),
       staleTime: 0,
     })),
   });

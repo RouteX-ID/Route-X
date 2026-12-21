@@ -60,6 +60,10 @@ export const SystemHealth: React.FC<SystemHealthProps> = ({ onNavigate }) => {
   // Waktu kegagalan jobs terakhir dari muatInti: hasil uji yang
   // DIMULAI sebelum kegagalan itu tidak boleh menghapus penandanya.
   const gagalJobsPadaRef = useRef(0);
+  // Waktu settle jobs terakhir dari muatInti (sukses ATAU gagal):
+  // hasil uji yang dimulai sebelum/dengan waktu sama tidak boleh
+  // menimpa daftar yang lebih baru.
+  const jobsSettlePadaRef = useRef(0);
 
   // ---- Pemutus sirkuit + konteks gema konfigurasinya ----
   const [breakers, setBreakers] = useState<CircuitBreakerStatus[]>([]);
@@ -90,9 +94,9 @@ export const SystemHealth: React.FC<SystemHealthProps> = ({ onNavigate }) => {
 
   const uji = useUjiLangsung({
     onJobsSegar: (segar, mulaiPada) => {
+      if (mulaiPada <= jobsSettlePadaRef.current) return;
       setJobs(segar);
       setJobsTerukur(true);
-      if (mulaiPada < gagalJobsPadaRef.current) return;
       setJobsGagal(false);
       setGalatInti((g) => {
         if (!g || typeof g === 'string') return g;
@@ -106,9 +110,29 @@ export const SystemHealth: React.FC<SystemHealthProps> = ({ onNavigate }) => {
     const seq = ++seqInti.current;
     setMemuatInti(true);
     try {
+      const pJobs = api.system.jobs();
+      // Gerbang aksi pekerja tidak menunggu overview: keadaan jobs
+      // diterbitkan begitu permintaannya settle.
+      pJobs.then(
+        (v) => {
+          if (seq !== seqInti.current) return;
+          jobsSettlePadaRef.current = Date.now();
+          if (v) {
+            setJobs(v.items || []);
+            setJobsTerukur(true);
+          }
+          setJobsGagal(false);
+        },
+        () => {
+          if (seq !== seqInti.current) return;
+          jobsSettlePadaRef.current = Date.now();
+          gagalJobsPadaRef.current = Date.now();
+          setJobsGagal(true);
+        },
+      );
       const [rDiag, rJobs, rOverview] = await Promise.allSettled([
         api.system.diagnostics(),
-        api.system.jobs(),
+        pJobs,
         api.system.overview(),
       ]);
       if (seq !== seqInti.current) return;
@@ -123,6 +147,7 @@ export const SystemHealth: React.FC<SystemHealthProps> = ({ onNavigate }) => {
       // Daftar pekerja lama yang dipertahankan sesudah muat ulang gagal
       // tampil berpenanda data terakhir (B-668), bukan dikosongkan.
       setJobsGagal(rJobs.status === 'rejected');
+      jobsSettlePadaRef.current = Date.now();
       if (rJobs.status === 'rejected') gagalJobsPadaRef.current = Date.now();
 
       // B-413: kegagalan SALAH SATU sumber pun terlihat dan sumbernya

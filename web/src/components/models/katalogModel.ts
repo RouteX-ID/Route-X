@@ -17,21 +17,35 @@ import { hargaEfektifSekarang } from '../providers/PricingDrawer';
 export function buatAntrean(maks: number) {
   let berjalan = 0;
   const penunggu: Array<() => void> = [];
-  const ambil = (): Promise<void> => {
+  const ambil = (signal?: AbortSignal): Promise<void> => {
+    if (signal?.aborted) return Promise.reject(signal.reason);
     if (berjalan < maks) {
       berjalan += 1;
       return Promise.resolve();
     }
-    return new Promise<void>((lanjut) => penunggu.push(lanjut));
+    return new Promise<void>((lanjut, tolak) => {
+      const entri = () => {
+        signal?.removeEventListener('abort', batal);
+        lanjut();
+      };
+      const batal = () => {
+        const i = penunggu.indexOf(entri);
+        if (i >= 0) penunggu.splice(i, 1);
+        tolak(signal?.reason);
+      };
+      penunggu.push(entri);
+      signal?.addEventListener('abort', batal, { once: true });
+    });
   };
   const lepas = () => {
     const berikut = penunggu.shift();
     if (berikut) berikut();
     else berjalan -= 1;
   };
-  return async function jalankan<T>(kerja: () => Promise<T>): Promise<T> {
-    await ambil();
+  return async function jalankan<T>(kerja: () => Promise<T>, signal?: AbortSignal): Promise<T> {
+    await ambil(signal);
     try {
+      if (signal?.aborted) throw signal.reason;
       return await kerja();
     } finally {
       lepas();
