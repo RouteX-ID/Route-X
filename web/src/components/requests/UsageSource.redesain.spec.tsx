@@ -63,7 +63,11 @@ describe('W2-01 usage_source — tabel desktop', () => {
   it("lantai → penanda 'lantai' tampil di samping angka token berformat grup", () => {
     renderTabel(buatRequest({ usage_source: 'lantai' }));
     expect(screen.getByText('lantai')).toBeInTheDocument();
-    expect(screen.getByText(/86\.400 tok/)).toBeInTheDocument();
+    // Refaktor UI/UX Des 2026: kolom Token berkepala sendiri, jadi sel
+    // tabel padat memuat angka tanpa akhiran " tok"; penanda lantai
+    // tetap sebaris di sel yang sama.
+    const penanda = screen.getByText('lantai');
+    expect(penanda.closest('td')?.textContent).toBe('86.400lantai');
   });
 
   it('upstream → polos tanpa penanda', () => {

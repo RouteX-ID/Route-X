@@ -11,7 +11,10 @@ const baca = (rel: string) => readFileSync(resolve(process.cwd(), rel), 'utf-8')
 const ruleProviders = baca('src/components/routing/RuleProvidersDrawer.tsx');
 const editRule = baca('src/components/routing/EditRuleDrawer.tsx');
 const ruleCard = baca('src/components/routing/RuleCard.tsx');
-const breakers = baca('src/components/routing/CircuitBreakersPanel.tsx');
+// Refaktor UI/UX Des 2026: panel pemutus pindah ke components/health
+// dan tombol Uji Latensi ke kepala Kesehatan Sistem.
+const breakers = baca('src/components/health/CircuitBreakersPanel.tsx');
+const kesehatan = baca('src/pages/SystemHealth.tsx');
 const settingsTab = baca('src/components/providers/SettingsTab.tsx');
 const cliToolbar = baca('src/components/cli/CLIApiKeyToolbar.tsx');
 const domainTab = baca('src/components/settings/DomainTab.tsx');
@@ -58,7 +61,12 @@ describe('Sapuan B-1807–B-1820', () => {
   });
 
   it('B-1813: kartu breaker non-trip memakai permukaan samar bg-bg-surface-2/40', () => {
-    expect(breakers).toContain("'bg-bg-surface-2/40 border-border/60'");
+    // Refaktor UI/UX Des 2026: kartu per breaker diganti baris padat di
+    // SATU panel (tanpa panel di dalam panel) — tidak ada lagi
+    // permukaan kartu per breaker, samar maupun padat.
+    expect(breakers).not.toContain("'bg-bg-surface-2/40 border-border/60'");
+    expect(breakers).not.toContain('p-3 sm:p-5 rounded-xl border flex flex-col');
+    expect(breakers).toContain('className="mt-3 divide-y divide-border/60 border-t border-border/60"');
   });
 
   it('B-1814: kotak ringkasan RuleCard memakai permukaan samar bg-bg-surface-1/40', () => {
@@ -76,8 +84,9 @@ describe('Sapuan B-1807–B-1820', () => {
   });
 
   it('B-1817: tombol uji latensi Observability bernama "Uji Latensi", tegas berbeda dari "Uji Langsung Gateway"', () => {
-    expect(observability).toContain("t('observabilitas.ujiLatensi')");
-    expect(observability).toContain("aria-label={t('observabilitas.ujiLatensiAria')}");
+    expect(kesehatan).toContain("t('observabilitas.ujiLatensi')");
+    expect(kesehatan).toContain("aria-label={t('observabilitas.ujiLatensiAria')}");
+    expect(observability).not.toContain("aria-label={t('observabilitas.ujiLatensiAria')}");
   });
 
   it('B-1818: tombol aksi header Observability berukuran md (38px desktop)', () => {
@@ -85,8 +94,8 @@ describe('Sapuan B-1807–B-1820', () => {
     // (duplikat B-1817) dan tidak membuktikan size — kini regex
     // mengunci size="md" tepat sebelum aria-label tiap tombol.
     expect(observability).toMatch(/size="md"[\s\S]{0,300}aria-label=\{t\('observabilitas\.segarkanAria'\)\}/);
-    expect(observability).toMatch(/size="md"[\s\S]{0,300}aria-label=\{t\('observabilitas\.ujiLatensiAria'\)\}/);
-    expect(observability).not.toContain('aria-label="Uji latensi langsung gateway"');
+    expect(kesehatan).toMatch(/size="md"[\s\S]{0,300}aria-label=\{t\('observabilitas\.ujiLatensiAria'\)\}/);
+    expect(kesehatan).not.toContain('aria-label="Uji latensi langsung gateway"');
   });
 
   it('B-1819: tautan URL publik DomainTab 44px di ponsel, 28px di desktop', () => {

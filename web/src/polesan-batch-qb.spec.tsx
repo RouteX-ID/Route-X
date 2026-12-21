@@ -7,7 +7,7 @@ import { AuditLogs } from './pages/AuditLogs';
 import { EgressPoolCard } from './components/egress/EgressPoolCard';
 import { RateLimitCard } from './components/budgets/RateLimitCard';
 import { getScopeDisplay } from './components/budgets/utils';
-import { SystemHealthSection } from './components/observability/SystemHealthSection';
+import { PanelPekerjaLatar } from './components/health/PanelPekerjaLatar';
 import { RuleCard } from './components/routing/RuleCard';
 import { CreateAPIKeyDrawer } from './components/apikeys/CreateAPIKeyDrawer';
 import {
@@ -223,26 +223,31 @@ describe('Q-07 — nama & interval pekerja Observabilitas manusiawi', () => {
     expect(formatIntervalPekerjaan('')).toBe('');
   });
 
+  // Refaktor UI/UX Des 2026: kartu pekerja menjadi baris padat
+  // PanelPekerjaLatar (Kesehatan Sistem); jadwal tampil di kolom
+  // "Jadwal" sendiri, jadi awalan "Interval:" tidak diulang per baris.
   it('kartu pekerja menampilkan label Indonesia + nama mentah subteks + interval Indonesia', async () => {
-    mockJobs.mockResolvedValue({
-      items: [
-        {
-          name: 'partition_maintainer',
-          interval: 'every 12h',
-          last_status: 'ok',
-          last_run_at: '2026-11-20T01:00:00Z',
-          last_duration_ms: 12,
-        },
-      ],
-    });
     render(
-      <ToastProvider>
-        <SystemHealthSection />
-      </ToastProvider>,
+      <PanelPekerjaLatar
+        jobs={[
+          {
+            name: 'partition_maintainer',
+            interval: 'every 12h',
+            last_status: 'ok',
+            last_run_at: '2026-11-20T01:00:00Z',
+            last_duration_ms: 12,
+          },
+        ]}
+        memuat={false}
+        gagal={false}
+        sedangDipicu={null}
+        onJalankan={vi.fn()}
+      />,
     );
     expect(await screen.findByText('Pemelihara Partisi')).toBeInTheDocument();
     expect(screen.getByText('partition_maintainer')).toBeInTheDocument();
-    expect(screen.getByText('Interval: setiap 12 jam')).toBeInTheDocument();
+    expect(screen.getByText('setiap 12 jam')).toBeInTheDocument();
+    expect(screen.getByText('Jadwal')).toBeInTheDocument();
   });
 });
 

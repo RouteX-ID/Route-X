@@ -12,7 +12,6 @@ import { useToast } from '../context/ToastContext';
 import {
   DashboardHero,
   QuickStartGuide,
-  SystemTelemetrySection,
   PerformanceMetricsRibbon,
   LiveRequestsFeed,
   ProviderHealthMatrix,
@@ -30,7 +29,6 @@ import {
   setupSelesaiPanduan,
   type StatusPanduan,
 } from '../components/dashboard/quickstartStatus';
-import { ChevronDown, Cpu } from 'lucide-react';
 import { localeAktif } from '../lib/bahasa/inti';
 import { useBahasa } from '../lib/bahasa/BahasaProvider';
 import type { KunciBahasa } from '../lib/bahasa/kamus-id';
@@ -170,8 +168,19 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
   const [buktiResponsPertama, setBuktiResponsPertama] = useState<boolean | null>(null);
   // Penanda muat awal selesai agar status setup tidak dinilai dari data kosong.
   const [muatAwalSelesai, setMuatAwalSelesai] = useState<boolean>(false);
-  // System Telemetry collapsible — tersembunyi secara default agar Dashboard lebih ringkas
-  const [telemetryExpanded, setTelemetryExpanded] = useState<boolean>(false);
+  // Refaktor UI/UX Des 2026: jumlah sumber khusus panduan (kunci,
+  // katalog model, bukti respons) yang sudah selesai — berhasil MAUPUN
+  // gagal. Penempatan panduan baru diputuskan sesudah ketiganya tiba,
+  // agar panduan tidak melompat dari atas ke bawah sekejap sesudah
+  // tampil pada instalasi yang setup-nya sudah tuntas.
+  const [sumberPanduanSelesai, setSumberPanduanSelesai] = useState<number>(0);
+  // Posisi Panduan Cepat: 'atas' selama onboarding belum tuntas (tugas
+  // terpenting pengguna baru), 'bawah' sesudah setup selesai DAN bukti
+  // respons pertama tercatat (tinggal bahan rujukan). Dibekukan sekali
+  // per kunjungan; null = belum diputuskan (panduan belum dirender).
+  const [posisiPanduan, setPosisiPanduan] = useState<'atas' | 'bawah' | null>(null);
+  // Runtime telemetri (SystemTelemetrySection terlipat) pindah ke
+  // halaman Kesehatan Sistem — Dasbor tidak lagi memuat seksi itu.
 
   // Penanda unmount & sequence ID untuk mencegah memory leak dan stale state race conditions (P2-6)
   const mountedRef = useRef<boolean>(true);
@@ -375,6 +384,9 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
   // ketika sumber gagal).
   useEffect(() => {
     let aktif = true;
+    const tandaiSelesai = () => {
+      if (aktif) setSumberPanduanSelesai((n) => n + 1);
+    };
     api.apiKeys
       .listAll()
       .then((res) => {
@@ -394,7 +406,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
       })
       .catch(() => {
         if (aktif) setJumlahKunciAktif(null);
-      });
+      })
+      .finally(tandaiSelesai);
     api.models
       .listAll()
       .then((res) => {
@@ -405,7 +418,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
       })
       .catch(() => {
         if (aktif) setModelGagal(true);
-      });
+      })
+      .finally(tandaiSelesai);
     // Bukti respons pertama: baris sukses inferensi klien tercatat
     // dalam retensi log (from=epoch meniadakan jendela bawaan 24
     // jam endpoint; batas 200 baris sukses terbaru menyaring baris
@@ -419,7 +433,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
       })
       .catch(() => {
         if (aktif) setBuktiResponsPertama((sebelum) => sebelum ?? null);
-      });
+      })
+      .finally(tandaiSelesai);
     return () => {
       aktif = false;
     };
@@ -483,6 +498,22 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
     qsPref.collapsed ??
     (layarKecilAwal || (setupSelesai === true && buktiResponsPertama === true));
 
+  const panduanSiap = muatAwalSelesai && sumberPanduanSelesai >= 3;
+  useEffect(() => {
+    if (posisiPanduan !== null || !panduanSiap) return;
+    setPosisiPanduan(setupSelesai === true && buktiResponsPertama === true ? 'bawah' : 'atas');
+  }, [posisiPanduan, panduanSiap, setupSelesai, buktiResponsPertama]);
+  // Sumber panduan yang menggantung tidak boleh menahan panduan selamanya:
+  // 3 dtk sesudah muat awal, onboarding yang belum TERBUKTI tuntas
+  // diperlakukan belum tuntas (panduan di atas) — bukan disembunyikan.
+  useEffect(() => {
+    if (posisiPanduan !== null || !muatAwalSelesai) return;
+    const id = setTimeout(() => {
+      setPosisiPanduan((p) => p ?? 'atas');
+    }, 3000);
+    return () => clearTimeout(id);
+  }, [posisiPanduan, muatAwalSelesai]);
+
   const ubahQsPref = (pref: PrefQuickStart) => {
     setQsPref(pref);
     simpanPrefQuickStart(pref);
@@ -516,6 +547,9 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
 
   const handleShowQuickStart = () => {
     ubahQsPref({ ...qsPref, dismissed: false, collapsed: false });
+    // Dibuka eksplisit dari baris status di puncak halaman: panduan
+    // tampil tepat di bawahnya, bukan di dasar halaman di luar layar.
+    setPosisiPanduan('atas');
   };
 
   // FE-14 (issue #49): upstream sehat hanya dihitung dari
@@ -529,6 +563,19 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
     providers.length > 0 ||
     overview !== null ||
     recentRequests.length > 0;
+
+  // Panduan Cepat: dirender sesudah status setup diketahui agar tidak
+  // berkedip terentang lalu menciut; posisinya diputuskan di atas.
+  const panduan = !qsPref.dismissed ? (
+    <QuickStartGuide
+      onNavigate={onNavigate}
+      onDismiss={handleDismissQuickStart}
+      collapsed={qsCollapsed}
+      onToggleCollapse={handleToggleQuickStart}
+      status={statusPanduan}
+      modelUji={modelSiapObjek?.model_id ?? null}
+    />
+  ) : null;
 
   return (
     // W4-B09: tanpa animate-fade-in sendiri — transisi halaman App
@@ -585,7 +632,11 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
 
       {providersTerpotong && <PeringatanDaftarTerpotong sumber={t('dasbor.sumberProvider')} />}
 
-      {/* 1. HERO OPERATIONAL STATUS & ACTION BAR */}
+      {/* Refaktor UI/UX Des 2026 — urutan halaman: baris status →
+          strip KPI → grafik + umpan langsung → matriks penyedia.
+          Panduan Cepat menempati puncak hanya selama onboarding belum
+          tuntas; sesudahnya turun ke dasar sebagai rujukan. Runtime
+          telemetri pindah ke Kesehatan Sistem. */}
       <DashboardHero
         loadError={loadError}
         loadErrorIzin={loadErrorIzin}
@@ -600,25 +651,12 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
         onShowGuide={qsPref.dismissed ? handleShowQuickStart : undefined}
       />
 
-      {/* 2. ONBOARDING & QUICK-START GUIDE — dirender sesudah status setup
-          diketahui agar tidak berkedip terentang lalu menciut. */}
-      {!qsPref.dismissed && muatAwalSelesai && (
-        <QuickStartGuide
-          onNavigate={onNavigate}
-          onDismiss={handleDismissQuickStart}
-          collapsed={qsCollapsed}
-          onToggleCollapse={handleToggleQuickStart}
-          status={statusPanduan}
-          modelUji={modelSiapObjek?.model_id ?? null}
-        />
-      )}
+      {posisiPanduan === 'atas' && panduan}
 
-      {/* 3. INFERENCE PERFORMANCE METRICS RIBBON (4 CARDS) */}
       <WidgetErrorBoundary title={t('dasbor.widgetKinerja')} onRetry={() => void loadData(true)}>
         <PerformanceMetricsRibbon summary={summary} isLoading={isLoading} loadError={loadError} loadErrorIzin={loadErrorIzin} onNavigate={onNavigate} />
       </WidgetErrorBoundary>
 
-      {/* 4. TRAFFIC CHART & RECENT REQUESTS FEED */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
         <div className="lg:col-span-2">
           <WidgetErrorBoundary title={t('dasbor.widgetGrafik')} onRetry={() => void loadData(true)}>
@@ -642,7 +680,6 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
         </div>
       </div>
 
-      {/* 5. UPSTREAM PROVIDER HEALTH & STATUS MATRIX */}
       <WidgetErrorBoundary title={t('dasbor.widgetMatriks')} onRetry={() => void loadData(true)}>
         <ProviderHealthMatrix
           providers={providers}
@@ -652,36 +689,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
         />
       </WidgetErrorBoundary>
 
-      {/* 6. SYSTEM TELEMETRY — collapsible, tersembunyi secara default */}
-      <WidgetErrorBoundary title={t('dasbor.widgetRuntime')}>
-        <div className="bg-bg-surface-1/40 border border-border/60 rounded-xl">
-          <button
-            type="button"
-            onClick={() => setTelemetryExpanded((v) => !v)}
-            className="w-full flex items-center justify-between px-3 sm:px-5 py-3 hover:bg-bg-surface-2/40 transition-colors text-left cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent min-h-[44px] sm:min-h-[40px]"
-            aria-expanded={telemetryExpanded}
-            aria-label={t('dasbor.runtimeAria')}
-          >
-            <div className="flex items-center gap-2">
-              <Cpu className="w-4 h-4 text-text-secondary" aria-hidden="true" />
-              <span className="text-xs font-medium text-text-secondary">
-                {t('dasbor.widgetRuntime')}
-              </span>
-            </div>
-            <ChevronDown
-              className={`w-4 h-4 text-text-muted transition-transform duration-150 ${
-                telemetryExpanded ? 'rotate-180' : ''
-              }`}
-              aria-hidden="true"
-            />
-          </button>
-          {telemetryExpanded && (
-            <div className="p-3 sm:p-5 border-t border-border/60">
-              <SystemTelemetrySection overview={overview} />
-            </div>
-          )}
-        </div>
-      </WidgetErrorBoundary>
+      {posisiPanduan === 'bawah' && panduan}
     </div>
   );
 };

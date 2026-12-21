@@ -7,17 +7,22 @@ import { labelStatusBiaya, labelModel } from '../../lib/labelStatus';
 import { formatAngka } from '../../lib/formatToken';
 import type { RequestLog } from '../../types';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
-import {
-  getHttpStatusDotVariant,
-  getLatencyPillStyle,
-  getHttpStatusColor,
-} from './utils';
+import { getRequestDotVariant, getHttpStatusTextClass } from './utils';
 
 export interface RequestCardMobileProps {
   request: RequestLog;
   onInspect: (req: RequestLog) => void;
 }
 
+// Refaktor UI/UX Des 2026 — kartu ponsel TENANG: dua baris teks di
+// dalam panel hasil (baris berpemisah, bukan kotak per kartu). Dulu
+// empat baris dengan badge kode berbingkai, chip SSE berbingkai, pil
+// latensi berwarna, token hijau, dan garis pemisah ID di dalam kartu —
+// lima permukaan kecil bersarang dalam satu entri. Kini:
+//   1) titik status + kode + model ............ tanggal, jam
+//   2) penyedia · latensi · token · biaya (redup, angka tabular)
+// TTFT, IP klien, dan ID PENUH pindah ke drawer detail (satu ketuk),
+// yang sejak refaktor ini memuat seluruh bidang tersebut.
 export const RequestCardMobile: React.FC<RequestCardMobileProps> = ({
   request,
   onInspect,
@@ -30,8 +35,8 @@ export const RequestCardMobile: React.FC<RequestCardMobileProps> = ({
   };
 
   const { t } = useBahasa();
-  const latencyStyle = getLatencyPillStyle(request.duration_ms);
-  const statusColor = getHttpStatusColor(request.status_code);
+  const namaModel = labelModel(request.requested_model || request.model_id);
+  const namaPenyedia = request.provider_name || request.provider_id || '-';
 
   return (
     <div
@@ -40,109 +45,61 @@ export const RequestCardMobile: React.FC<RequestCardMobileProps> = ({
       onKeyDown={handleKeyDown}
       onClick={() => onInspect(request)}
       aria-label={t('permintaan.bukaDetailAria', { id: request.request_id })}
-      className="p-3 hover:bg-bg-surface-2/60 active:bg-bg-surface-2 cursor-pointer transition-colors space-y-2.5 focus:outline-none focus-visible:bg-bg-surface-2 focus-visible:ring-1 focus-visible:ring-accent min-h-[44px]"
+      className="p-3 hover:bg-bg-surface-2/60 active:bg-bg-surface-2 cursor-pointer transition-colors space-y-1 focus:outline-none focus-visible:bg-bg-surface-2 focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accent min-h-[44px]"
       data-testid={`request-card-mobile-${request.request_id}`}
     >
-      {/* Baris 1: Status Code Pill, Model, & Waktu */}
+      {/* Baris 1: status (P-03: kode SATU kali) + model, waktu di kanan. */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
-          {/* P-03: kode status tampil SATU kali — badge di bawah.
-              Titik berdiri sendiri tanpa teks kode polos pendamping. */}
-          <StatusDot
-            status={getHttpStatusDotVariant(request.status_code)}
-            label=""
-          />
-          <span
-            className={`font-mono font-bold text-xs px-1.5 py-0.5 rounded border ${statusColor.bg} ${statusColor.text} ${statusColor.border}`}
-          >
+          <StatusDot status={getRequestDotVariant(request)} label="" />
+          <span className={`font-mono text-xs font-medium tabular-nums ${getHttpStatusTextClass(request.status_code)}`}>
             {request.status_code}
           </span>
-          {/* B-1063: nilai penuh pada title elemen terpotong (pola
-              B-890/B-963); nilai yang sama juga tampil PENUH di
-              inspektor sebagai baris detail Model. */}
-          <span
-            className="font-mono text-xs font-semibold text-text-primary truncate max-w-[130px]"
-            title={labelModel(request.requested_model || request.model_id)}
-          >
-            {labelModel(request.requested_model || request.model_id)}
+          {/* B-1063: nilai penuh pada title elemen terpotong; nilai yang
+              sama tampil PENUH di drawer detail (baris Model). */}
+          <span className="text-xs font-medium text-text-primary truncate" title={namaModel}>
+            {namaModel}
           </span>
+          {request.is_stream && (
+            <span className="shrink-0 font-mono text-label text-text-muted">SSE</span>
+          )}
         </div>
-        <span className="text-label text-text-muted font-mono whitespace-nowrap">
-          {/* Tanggal + jam (audit3 V-FF-35): dulu hanya jam, sehingga
-              permintaan kemarin dan hari ini tak bisa dibedakan. */}
-          {/* S-01: kini lewat formatter TERPUSAT (formatTanggal +
-              formatWaktu) seperti permukaan lain — bentuk sebaris
-              toLocaleString lama melewati lib/formatWaktu. */}
+        {/* Tanggal + jam (audit3 V-FF-35, S-01: formatter TERPUSAT). */}
+        <span className="text-label text-text-muted tabular-nums whitespace-nowrap">
           {formatTanggal(request.created_at)}, {formatWaktu(request.created_at)}
         </span>
       </div>
 
-      {/* Baris 2: Provider, Latency Pill, dan Token */}
-      <div className="flex items-center justify-between text-label font-mono text-text-secondary gap-2">
-        <span className="text-text-muted truncate max-w-[140px] flex items-center gap-1">
-          {/* B-1063: title nilai penuh pada nama provider terpotong;
-              nilai PENUH juga tampil di inspektor (baris Provider). */}
-          <span title={request.provider_name || request.provider_id || undefined}>
-            {request.provider_name || request.provider_id || '-'}
-          </span>
-          {request.is_stream && (
-            <span className="text-label px-1 py-0.5 rounded bg-bg-surface-3 text-accent-text border border-border/50">
-              SSE
-            </span>
-          )}
-        </span>
-        <div className="flex items-center gap-2 shrink-0">
-          {/* Latency Pill */}
-          <span
-            className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-chip text-label font-mono font-bold border ${latencyStyle.bg} ${latencyStyle.text} ${latencyStyle.border}`}
-          >
-            <span className={`w-1 h-1 rounded-full ${latencyStyle.dot}`} aria-hidden="true" />
-            <span>{formatDurasiMs(request.duration_ms)}</span>
-          </span>
-          <span className="text-text-muted">·</span>
-          {/* Monospaced Token Count — format sama dengan tabel
-              desktop (W2-12; kini formatAngka id-ID, Polesan Q-04)
-              + penanda lantai W2-01 */}
-          <span className="text-emerald-400 font-semibold font-mono">
+      {/* Baris 2: penyedia lalu angka-angka redup; chevron = affordance. */}
+      <div className="flex items-center justify-between gap-2 text-label text-text-muted">
+        {/* flex-wrap: di 320px angka-angka turun ke baris berikut alih-
+            alih memeras nama penyedia menjadi elipsis kosong. */}
+        <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0">
+          <span className="max-w-full truncate text-text-secondary" title={namaPenyedia}>{namaPenyedia}</span>
+          <span aria-hidden="true">·</span>
+          <span className="tabular-nums whitespace-nowrap">{formatDurasiMs(request.duration_ms)}</span>
+          <span aria-hidden="true">·</span>
+          <span className="tabular-nums whitespace-nowrap">
             {request.total_tokens != null ? `${formatAngka(request.total_tokens)} tok` : '-'}
+            {/* W2-01: penanda lantai tetap terlihat di ponsel. */}
             {request.usage_source === 'lantai' && (
-              <span
-                className="ml-1.5 font-mono text-label font-normal text-text-muted"
-                title={t('permintaan.tokenLantaiJudul')}
-              >
+              <span className="ml-1 font-mono" title={t('permintaan.tokenLantaiJudul')}>
                 {t('permintaan.lantai')}
               </span>
             )}
           </span>
-        </div>
-      </div>
-
-      {/* Baris 3: Biaya, TTFT, & Klien — kolom yang dulu hanya ada di tabel
-          desktop (V-FF-35), padahal kartu ini satu-satunya tampilan mobile. */}
-      <div className="flex items-center justify-between text-label font-mono text-text-secondary gap-2">
-        <span className="text-text-primary font-semibold">
-          {request.unpriced ? (
-            <span className="text-amber-400" title={t('permintaan.belumAdaHargaJudul')}>
-              {labelStatusBiaya('UNPRICED')}
-            </span>
-          ) : (
-            formatUSD(request.cost_usd, 6)
-          )}
+          <span aria-hidden="true">·</span>
+          <span className="tabular-nums whitespace-nowrap">
+            {request.unpriced ? (
+              <span className="text-amber-400" title={t('permintaan.belumAdaHargaJudul')}>
+                {labelStatusBiaya('UNPRICED')}
+              </span>
+            ) : (
+              formatUSD(request.cost_usd, 6)
+            )}
+          </span>
         </span>
-        <span className="text-text-muted">
-          {request.ttft_ms != null ? `TTFT ${formatDurasiMs(request.ttft_ms)}` : 'TTFT -'}
-        </span>
-        {/* B-963: nilai penuh pada title elemen terpotong (pola B-890). */}
-        <span className="text-text-muted truncate max-w-[110px]" title={request.client_ip || undefined}>{request.client_ip || '-'}</span>
-      </div>
-
-      {/* Baris 4: ID Request & Tombol Aksi */}
-      <div className="flex items-center justify-between text-label text-text-muted font-mono pt-1.5 border-t border-border/60">
-        {/* B-963: nilai penuh pada title elemen terpotong (pola B-890). */}
-        <span className="truncate max-w-[200px]" title={request.request_id}>ID: {request.request_id}</span>
-        <span className="text-accent-text flex items-center gap-0.5 font-medium min-h-[32px] items-center">
-          {t('permintaan.detail')} <ChevronRight className="w-3 h-3" aria-hidden="true" />
-        </span>
+        <ChevronRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
       </div>
     </div>
   );

@@ -86,7 +86,9 @@ describe('PR-8 — kejujuran angka', () => {
 describe('PR-8 — sensus situs', () => {
   it.each([
     ['index.css', 'input[type="checkbox"]:not(.sr-only)'],
-    ['components/observability/SystemHealthSection.tsx', 'col-span-full p-3 sm:p-5'],
+    // Refaktor UI/UX Des 2026: keadaan kosong/gagal daftar pekerja kini
+    // baris teks di dalam SATU panel Pekerja Latar (bukan kotak kedua).
+    ['components/health/PanelPekerjaLatar.tsx', 'mt-3 py-6 text-center text-xs text-text-muted'],
     ['components/common/QueryError.tsx', 'className="p-4 rounded-xl'],
     ['pages/Egress.tsx', 'isLoading && pools.length === 0'],
     ['pages/RoutingRules.tsx', 'isRulesLoading && rules.length === 0'],
@@ -118,6 +120,9 @@ describe('PR-8 — sensus situs', () => {
     ['index.css', 'input[type="checkbox"]:not(.sr-only):checked::before'],
     ['index.css', 'input[type="checkbox"]:not(.sr-only):disabled'],
     ['components/budgets/BudgetCard.tsx', 'persenMentahMencapai'],
+    // Refaktor UI/UX Des 2026: entri navigasi palet dibangkitkan dari
+    // peta navigasi tunggal (id `nav-${nav.id}`) — Egress, Pengguna dan
+    // Webhook tetap hadir lewat entrinya di lib/navigasi.ts.
     ['components/layout/CommandPalette.tsx', 'id: `nav-${nav.id}`'],
     ['lib/navigasi.ts', "{ id: 'egress',"],
     ['lib/navigasi.ts', "{ id: 'pengguna',"],

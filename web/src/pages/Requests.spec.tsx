@@ -199,13 +199,19 @@ describe('Requests Page — Modular Architecture & Integration Spec', () => {
     );
   });
 
-  it('B-887: header kolom token berbunyi "Token & Biaya", bukan "Token & Cost"', async () => {
+  it('B-887: header kolom token & biaya berbahasa Indonesia, bukan "Cost"', async () => {
+    // Refaktor UI/UX Des 2026: kolom gabungan "Token & Biaya" dipecah
+    // menjadi kolom "Token" dan "Biaya" (satu nilai per kolom, rata
+    // kanan); kolom latensi berlabel persis "Latensi". Maksud B-887
+    // (tanpa "Cost" Inggris) tetap dikunci.
     render(<Requests />);
     await waitFor(() => {
       expect(screen.getAllByText('req-uuid-1').length).toBeGreaterThan(0);
     });
-    expect(screen.getByRole('columnheader', { name: 'Token & Biaya' })).toBeInTheDocument();
-    expect(screen.queryByRole('columnheader', { name: 'Token & Cost' })).not.toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Token' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Biaya' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Latensi' })).toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: /Cost/ })).not.toBeInTheDocument();
   });
 
   it('menampilkan empty state ketika daftar request kosong', async () => {
@@ -444,25 +450,27 @@ describe('Requests Page — Modular Architecture & Integration Spec', () => {
       expect(mockListFn).toHaveBeenCalled();
     });
 
-    const liveBtn = screen.getByRole('button', { name: /Pemantauan Berkala Nonaktif/i });
+    // Refaktor UI/UX Des 2026: sakelar kini Toggle sungguhan
+    // (role="switch") berlabel TETAP yang terlihat — bukan tombol pil
+    // yang labelnya berganti "Aktif"/"Nonaktif".
+    const liveBtn = screen.getByRole('switch', { name: 'Segarkan otomatis' });
     expect(liveBtn).toBeInTheDocument();
+    expect(screen.getByText('Segarkan otomatis')).toBeVisible();
 
-    // B-966: keadaan sakelar wajib terumumkan lewat aria-pressed.
-    expect(liveBtn).toHaveAttribute('aria-pressed', 'false');
+    // B-966: keadaan sakelar wajib terumumkan (kini aria-checked).
+    expect(liveBtn).toHaveAttribute('aria-checked', 'false');
 
     // Toggle On
     fireEvent.click(liveBtn);
-    expect(screen.getByText('Pemantauan Berkala Aktif')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Pemantauan Berkala Aktif/i })).toHaveAttribute(
-      'aria-pressed',
+    expect(screen.getByRole('switch', { name: 'Segarkan otomatis' })).toHaveAttribute(
+      'aria-checked',
       'true',
     );
 
-    // Toggle Off
-    fireEvent.click(screen.getByText('Pemantauan Berkala Aktif'));
-    expect(screen.getByText('Pemantauan Berkala Nonaktif')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Pemantauan Berkala Nonaktif/i })).toHaveAttribute(
-      'aria-pressed',
+    // Toggle Off — klik label teks terlihat juga menyalakan/mematikan.
+    fireEvent.click(screen.getByText('Segarkan otomatis'));
+    expect(screen.getByRole('switch', { name: 'Segarkan otomatis' })).toHaveAttribute(
+      'aria-checked',
       'false',
     );
   });
@@ -649,7 +657,7 @@ describe('Requests Page — Modular Architecture & Integration Spec', () => {
         items: [BARU, MOCK_REQUEST_SUCCESS],
         next_cursor: 'cursor-page-2',
       });
-      fireEvent.click(screen.getByRole('button', { name: /Pemantauan Berkala Nonaktif/i }));
+      fireEvent.click(screen.getByRole('switch', { name: 'Segarkan otomatis' }));
       // Interval polling Live menembak loadRequests asinkron: majukan
       // timer di dalam act(async) agar seluruh rantai (interval → fetch
       // tiruan → setRequests penggabungan + setLoadError) selesai di

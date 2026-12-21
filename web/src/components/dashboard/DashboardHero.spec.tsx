@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import { DashboardHero } from './DashboardHero';
 import type { SystemOverview } from '../../types';
 
@@ -194,5 +194,48 @@ describe('DashboardHero — kejujuran muatan parsial (B-346)', () => {
     expect(screen.queryByText('Beroperasi')).not.toBeInTheDocument();
     expect(screen.getByText('1/2')).toBeInTheDocument();
     expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(1);
+  });
+});
+
+// Refaktor UI/UX Des 2026: hero menjadi baris status tenang — URL
+// dasar klien bertombol salin (klaim "Tersalin" menunggu hasil
+// clipboard, pola B-1067/B-1082), tautan ke Kesehatan Sistem, dan
+// tepat SATU aksi primer; aksi lain senyap (ghost).
+describe('DashboardHero — baris status (Refaktor UI/UX Des 2026)', () => {
+  it('URL dasar origin + /v1 tampil dan tombol salin menyalinnya', async () => {
+    const tulis = vi.fn(async (_teks: string) => {});
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: tulis }, configurable: true });
+    render(<DashboardHero {...propsDasar} isLoading={false} />);
+
+    const url = `${window.location.origin}/v1`;
+    expect(screen.getByText(url)).toBeInTheDocument();
+    act(() => {
+      screen.getByRole('button', { name: 'Salin URL dasar gateway' }).click();
+    });
+    await screen.findByText('Tersalin');
+    expect(tulis).toHaveBeenCalledWith(url);
+  });
+
+  it('tautan Kesehatan Sistem menavigasi ke /system/health', () => {
+    const onNavigate = vi.fn();
+    render(<DashboardHero {...propsDasar} isLoading={false} onNavigate={onNavigate} />);
+    act(() => {
+      screen.getByRole('button', { name: /Kesehatan Sistem/ }).click();
+    });
+    expect(onNavigate).toHaveBeenCalledWith('/system/health');
+  });
+
+  it('tepat satu tombol primer (Riwayat Permintaan); Segarkan & Panduan senyap; tanpa tombol Integrasi CLI', () => {
+    const { container } = render(
+      <DashboardHero {...propsDasar} isLoading={false} onShowGuide={vi.fn()} />,
+    );
+    const primer = Array.from(container.querySelectorAll('button')).filter((b) =>
+      b.className.split(/\s+/).includes('bg-accent'),
+    );
+    expect(primer).toHaveLength(1);
+    expect(primer[0]).toHaveTextContent('Riwayat Permintaan');
+    expect(screen.getByRole('button', { name: 'Segarkan metrik dashboard' }).className).not.toContain('bg-accent');
+    expect(screen.getByRole('button', { name: 'Buka Panduan Cepat' }).className).not.toContain('bg-accent');
+    expect(screen.queryByRole('button', { name: 'Buka Integrasi CLI' })).toBeNull();
   });
 });

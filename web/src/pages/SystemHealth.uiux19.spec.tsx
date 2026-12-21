@@ -1,13 +1,18 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
-import { SystemHealthSection } from './SystemHealthSection';
-import { ToastProvider } from '../../context/ToastContext';
+import { SystemHealth } from './SystemHealth';
+import { ToastProvider } from '../context/ToastContext';
 
 // Putaran Bersih UI/UX #19 — B-1051 (Lane 3 K-10): keluarga tombol
 // uji/picu yang hanya berpenjaga lapis 2. Di berkas ini:
 // handleRunLiveTest & handleTriggerJob (picu worker latar NYATA)
 // tanpa penjaga lapis 1. Spec mengunci guard handler untuk
 // keduanya. MERAH di basis, HIJAU sesudah perbaikan.
+// Refaktor UI/UX Des 2026: SystemHealthSection dipecah ke halaman
+// Kesehatan Sistem — spec ini kini merender pages/SystemHealth dengan
+// stub API lengkap halaman itu (overview, pemutus, penyedia, aturan,
+// model); asersi perilakunya tidak berubah. Tombol per pekerja kini
+// "Jalankan" ringkas di baris padat, bernama aksesibel per pekerja.
 
 const diagMock = vi.fn();
 const jobsMock = vi.fn();
@@ -15,8 +20,8 @@ const cacheMock = vi.fn();
 const healthMock = vi.fn();
 const triggerMock = vi.fn();
 
-vi.mock('../../api/client', async () => {
-  const { ApiErrorMock } = await import('../../test/mock-bersama');
+vi.mock('../api/client', async () => {
+  const { ApiErrorMock } = await import('../test/mock-bersama');
   return {
     // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
     // binding yang hilang di factory mock melempar saat diakses kode bersama.
@@ -28,6 +33,7 @@ vi.mock('../../api/client', async () => {
         diagnostics: () => diagMock(),
         jobs: () => jobsMock(),
         cacheStats: () => cacheMock(),
+        overview: () => Promise.resolve(null),
         triggerJob: (...a: unknown[]) => triggerMock(...a),
       },
       observability: {
@@ -38,6 +44,9 @@ vi.mock('../../api/client', async () => {
       breakers: {
         list: () => Promise.resolve({ items: [] }),
       },
+      providers: { listAll: () => Promise.resolve({ items: [] }) },
+      routing: { listAll: () => Promise.resolve({ items: [] }) },
+      models: { listAll: () => Promise.resolve({ items: [] }) },
     },
   };
 });
@@ -68,7 +77,7 @@ beforeEach(() => {
 function renderSection() {
   return render(
     <ToastProvider>
-      <SystemHealthSection />
+      <SystemHealth onNavigate={vi.fn()} />
     </ToastProvider>,
   );
 }
@@ -106,7 +115,7 @@ describe('SystemHealthSection — lapis 1 uji langsung & picu worker (B-1051)', 
 
   it('picu worker berjalan: klik kedua pada worker yang sama tidak memicu kedua', async () => {
     renderSection();
-    const tombol = await screen.findByRole('button', { name: /jalankan sekarang/i });
+    const tombol = await screen.findByRole('button', { name: 'Jalankan sync-model sekarang' });
 
     let resolve!: (v: { message: string }) => void;
     const promise = new Promise<{ message: string }>((r) => {

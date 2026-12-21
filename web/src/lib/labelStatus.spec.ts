@@ -171,11 +171,14 @@ describe('sensus kanonisasi label lain (B-953, B-954, B-961, B-962)', () => {
     expect(umpan).not.toContain('Live Requests Feed');
     expect(umpan).not.toContain('Inspeksi request');
     expect(umpan).not.toContain('Jejak Audit Request');
-    expect(bacaSrc('pages/Requests.tsx')).toContain("t('permintaan.kolomStatusId')");
-    expect(bacaSrc('components/requests/RequestTableSkeleton.tsx')).toContain(
-      "t('permintaan.kolomStatusId')",
-    );
-    expect(kamusId['permintaan.kolomStatusId']).toBe('Status & ID Permintaan');
+    // Refaktor UI/UX Des 2026: kolom gabungan "Status & ID Permintaan"
+    // dipecah; kepala tabel + kerangka berbagi KepalaTabelPermintaan.
+    const kepala = bacaSrc('components/requests/KepalaTabelPermintaan.tsx');
+    expect(kepala).toContain("t('permintaan.kolomStatus')");
+    expect(kepala).toContain("t('permintaan.kolomId')");
+    expect(bacaSrc('pages/Requests.tsx')).toContain('<KepalaTabelPermintaan />');
+    expect(bacaSrc('components/requests/RequestTableSkeleton.tsx')).toContain('<KepalaTabelPermintaan />');
+    expect(kamusId['permintaan.kolomStatus']).toBe('Status');
   });
 
   it('B-961: RuleCard mengambil label strategi dari LABEL_STRATEGI kanonis', () => {
@@ -198,8 +201,10 @@ describe('sensus kanonisasi label lain (B-953, B-954, B-961, B-962)', () => {
     const grafik = bacaSrc('components/dashboard/TrafficChart.tsx');
     expect(grafik).not.toContain('P95 Latency (ms)');
     // Label metrik dipersingkat "Latensi" (instruksi Arpay 22 Nov
-    // 2026) — nama tooltip kini 'Latensi (ms)', nilai tetap p95.
-    expect(grafik).toContain("t('dasbor.latensiMs')");
+    // 2026); audit UI/UX Des 2026: nama tooltip persis "Latensi"
+    // (umum.latensi), satuan ms ikut nilai — nilai tetap p95.
+    expect(grafik).toContain("p95_latency_ms: t('umum.latensi')");
+    expect(grafik).not.toContain('dasbor.latensiMs');
     const kred = bacaSrc('components/providers/CredentialsTab.tsx') + bacaSrc('components/providers/FormTambahKredensial.tsx') + bacaSrc('components/providers/KartuSesiOAuth.tsx') + bacaSrc('components/providers/PoolKredensialStandar.tsx');
     expect(kred).not.toContain("'Antigravity Session Token'");
     expect(kred).not.toContain("'Auth Login Credential'");

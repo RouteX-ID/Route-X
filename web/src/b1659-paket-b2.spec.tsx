@@ -25,12 +25,18 @@ describe('B-1659: lantai sentuh', () => {
     // tab panel (44px ponsel / 30px desktop) — judul uji ini
     // ("berlantai 28px") merujuk lantai lama; lantai ≥28px tetap
     // terpenuhi oleh 30px desktop / 44px ponsel.
+    // Audit UI/UX Des 2026: bentuk & keadaan tab pindah ke resep
+    // bersama kelasSegmen(); lantai 44/30px tetap diserahkan TrafficChart
+    // sebagai literal per pemanggil.
     expect(baca('components/dashboard/TrafficChart.tsx')).toContain(
-      'min-h-[44px] sm:min-h-[30px] inline-flex items-center rounded capitalize',
+      "kelasSegmen(metricType === m, 'min-h-[44px] sm:min-h-[30px]')",
     );
+    expect(baca('components/common/kelasSegmen.ts')).toContain('inline-flex items-center');
   });
 
   it('tombol detail Log Audit berlantai 28px di semua lebar', () => {
+    // Tahap 2 Pantau: Log Audit (Sistem) belum migrasi — asersi perilaku saat ini;
+    // bentuk final refaktor menyusul pada tahapnya.
     expect(baca('pages/AuditLogs.tsx')).toContain(
       'rounded text-left min-h-[28px] min-w-[28px] inline-flex items-center',
     );
@@ -86,6 +92,9 @@ describe('B-1664: bilah atas ponsel + tab Pengaturan', () => {
   it('segmen merek + pil peran bersembunyi di bawah 480px', () => {
     const s = baca('components/layout/Header.tsx');
     expect(s).toContain('whitespace-nowrap max-[479px]:hidden');
+    // Refaktor UI/UX Des 2026: segmen pertama kini grup navigasi (merek
+    // hanya bila tanpa grup) dan pil peran dibuang dari tajuk — peran
+    // tinggal di baris akun bilah sisi.
     expect(s).toContain("{grup ?? 'Route-X'}");
     expect(s).not.toContain('labelPeran(');
   });

@@ -208,7 +208,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
       nomor: 1,
       judul: t('dasbor.panduanLangkah1Judul'),
       isi: t('dasbor.panduanLangkah1Isi'),
-      tujuan: '/upstreams/providers',
+      tujuan: '/gateway/providers',
       nilai: statusEfektif.penyediaAktif,
       Ikon: Server,
     },
@@ -217,7 +217,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
       nomor: 2,
       judul: t('dasbor.panduanLangkahModelJudul'),
       isi: t('dasbor.panduanLangkahModelIsi'),
-      tujuan: '/upstreams/models',
+      tujuan: '/gateway/models',
       nilai: statusEfektif.modelSiap,
       Ikon: Cpu,
     },
@@ -226,7 +226,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
       nomor: 3,
       judul: t('dasbor.panduanLangkah2Judul'),
       isi: t('dasbor.panduanLangkah2Isi'),
-      tujuan: '/client',
+      tujuan: '/access/keys',
       nilai: statusEfektif.aksesClient,
       Ikon: KeyRound,
     },
@@ -235,7 +235,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
       nomor: 4,
       judul: t('dasbor.panduanLangkahUjiJudul'),
       isi: t('dasbor.panduanLangkahUjiIsi'),
-      tujuan: '/cli-integrations',
+      tujuan: '/access/cli',
       nilai: statusEfektif.buktiResponsPertama,
       Ikon: Terminal,
     },
@@ -255,9 +255,12 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
   if (collapsed) {
     return (
       <div className="min-h-[48px] sm:min-h-0 sm:h-10 px-3 sm:px-5 bg-bg-surface-1/40 border border-border/80 rounded-card flex items-center justify-between gap-2 sm:gap-4 text-xs transition-colors shadow-sm">
-        <div className="flex items-center gap-2 truncate">
+        {/* Refaktor UI/UX Des 2026: di 320px judul dulu terpotong jadi
+            "Pandua…" — kini judul boleh dua baris dan tombol buka
+            menyusut ke ikon (nama aksesibelnya tetap aria-label). */}
+        <div className="flex items-center gap-2 min-w-0">
           <Sparkles className="w-3.5 h-3.5 text-text-secondary shrink-0" aria-hidden="true" />
-          <span className="text-text-primary font-medium truncate" title={t('dasbor.panduanJudul')}>
+          <span className="text-text-primary font-medium line-clamp-2 sm:truncate" title={t('dasbor.panduanJudul')}>
             {t('dasbor.panduanJudul')}
           </span>
         </div>
@@ -269,7 +272,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
             aria-expanded={false}
             className="inline-flex items-center gap-1 px-2.5 py-1 min-h-[44px] sm:min-h-[28px] text-xs text-text-secondary hover:text-white bg-bg-surface-1 hover:bg-bg-surface-2 border border-border rounded-md transition-colors cursor-pointer"
           >
-            <span>{t('dasbor.panduanBuka')}</span>
+            <span className="hidden min-[400px]:inline">{t('dasbor.panduanBuka')}</span>
             <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
           <button
@@ -574,7 +577,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
               size="sm"
               onClick={() => {
                 const target =
-                  selectedRecipe === 'coding' ? '/cli-integrations' : '/gateway/routing';
+                  selectedRecipe === 'coding' ? '/access/cli' : '/gateway/routing';
                 setSelectedRecipe(null);
                 onNavigate(target);
               }}

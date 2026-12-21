@@ -39,16 +39,20 @@ describe('B-1666: padanan Bahasa Indonesia', () => {
   });
 
   it('istilah tunggal: CLI Hub, Circuit Breaker, backup, Spotlight, User Agent', () => {
-    expect(baca('components/dashboard/DashboardHero.tsx')).toContain(
-      "<span>{t('dasbor.integrasiCli')}</span>",
-    );
-    const shs = baca('components/observability/SystemHealthSection.tsx');
+    // Refaktor UI/UX Des 2026: tombol "Integrasi CLI" dibuang dari baris
+    // status Dasbor (sudah ada di bilah sisi + Panduan Cepat); istilah
+    // tunggal "Integrasi CLI" tetap dikunci pada label menu navigasi.
+    expect(baca('lib/navigasi.ts')).toContain("label: 'navigasi.integrasiCli'");
+    expect(baca('components/dashboard/DashboardHero.tsx')).not.toContain('CLI Hub');
+    const shs = baca('components/health/pemeriksaan.ts');
     expect(shs).not.toContain('Circuit Breaker Upstream');
     expect(shs).toContain("'observabilitas.cekBreakerNama'");
     expect(baca('components/settings/BackupTab.tsx')).toContain(
       "t('pengaturan.sistemSiapDicadangkan')",
     );
     expect(kamusId['pengaturan.sistemSiapDicadangkan']).toBe('Sistem siap dicadangkan');
+    // Tahap 2 Pantau: Perutean (Gateway) belum migrasi — asersi perilaku saat ini;
+    // bentuk final refaktor menyusul pada tahapnya.
     expect(baca('pages/RoutingRules.tsx')).toContain('perutean.deskripsi'); expect(kamusId['perutean.deskripsi']).toContain('pantau pemutus sirkuit yang memutus rute');
     // PR-I5: label kini kunci kamus; nilai id identik literal lama.
     expect(baca('pages/AuditLogs.tsx')).toContain(">{t('audit.agenPengguna')}</dt>");

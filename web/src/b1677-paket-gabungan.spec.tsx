@@ -61,7 +61,10 @@ describe('B-1677/B-1675: token spasi 3.5 punah dari seluruh pohon produksi', () 
     expect(baca('components/apikeys/APIKeyRevealModal.tsx')).toContain('p-4 bg-bg-surface-2 rounded-inner');
     expect(baca('components/apikeys/APIKeyScopeDrawer.tsx')).toContain('justify-between p-3 hover:bg');
     expect(baca('components/requests/RequestCardMobile.tsx')).toContain('p-3 hover:bg-bg-surface-2/60');
-    expect(baca('components/requests/RequestTableSkeleton.tsx')).toContain('p-3 bg-bg-surface-2/40');
+    // Refaktor UI/UX Des 2026: kerangka ponsel = baris berpemisah p-3
+    // tanpa kotak berbingkai (panel di dalam panel hasil).
+    expect(baca('components/requests/RequestTableSkeleton.tsx')).toContain('p-3 animate-pulse');
+    expect(baca('components/requests/RequestTableSkeleton.tsx')).not.toContain('p-3 bg-bg-surface-2/40');
     expect(baca('components/settings/BackupTab.tsx')).toContain('p-4 rounded-lg text-xs');
     expect(baca('components/settings/RestoreConfirmModal.tsx')).toContain('p-4 rounded-lg bg-red-500/10');
   });
@@ -104,8 +107,11 @@ describe('B-1677/B-1670: sapuan kosakata terkunci', () => {
   });
 
   it('label Provider yang bernama menjadi Penyedia', () => {
-    expect(baca('components/providers/ShowcasePreset.tsx')).toContain("t('penyedia.totalPenyedia')");
+    // Refaktor UI/UX Des 2026: ShowcasePreset dihapus — label strip
+    // pindah ke RingkasanPenyedia; label tombol kepala "Tambah Penyedia"
+    // menggantikan judul band katalog preset yang ikut dihapus.
     expect(baca('components/providers/ShowcasePreset.tsx')).toContain("t('penyedia.katalogPreset')");
+    
     // PR-I3 (temuan Blacksmith #8): asersi nilai id dipulihkan —
     // titik pakai kunci saja tidak menjamin bunyi Indonesia lama.
     expect(kamusId['penyedia.totalPenyedia']).toBe('Total Penyedia');
@@ -113,8 +119,8 @@ describe('B-1677/B-1670: sapuan kosakata terkunci', () => {
     expect(baca('components/requests/RequestFilterBar.tsx')).toContain('permintaan.semuaPenyedia'); expect(kamusId['permintaan.semuaPenyedia']).toContain('Semua Penyedia');
     expect(baca('components/routing/RuleCard.tsx')).toContain('perutean.semuaPenyediaBawaan'); expect(kamusId['perutean.semuaPenyediaBawaan']).toContain('Semua Penyedia (Bawaan)');
     expect(baca('pages/Observability.tsx')).toContain("'observabilitas.tanpaPenyedia'");
-    expect(baca('components/routing/CircuitBreakersPanel.tsx')).toContain('perutean.seluruhSirkuitNormal'); expect(kamusId['perutean.seluruhSirkuitNormal']).toContain('Seluruh Sirkuit Penyedia Normal');
-    expect(baca('components/routing/CircuitBreakersPanel.tsx')).toContain('perutean.penyediaDipantau'); expect(kamusId['perutean.penyediaDipantau']).toContain('Penyedia Dipantau');
+    expect(baca('components/health/CircuitBreakersPanel.tsx')).toContain('perutean.seluruhSirkuitNormal'); expect(kamusId['perutean.seluruhSirkuitNormal']).toContain('Seluruh Sirkuit Penyedia Normal');
+    expect(baca('components/health/CircuitBreakersPanel.tsx')).toContain('perutean.penyediaDipantau'); expect(kamusId['perutean.penyediaDipantau']).toContain('Penyedia Dipantau');
     const label = baca('lib/labelStatus.ts');
     // PR-I5: label audit kini kunci kamus; nilai id identik.
     expect(label).toContain("'umum.aksiAuditBuatPenyedia'");
@@ -129,7 +135,8 @@ describe('B-1677/B-1670: sapuan kosakata terkunci', () => {
     expect(baca('pages/Egress.tsx')).toContain('egress.tambahPoolSekarang'); expect(kamusId['egress.tambahPoolSekarang']).toContain('Tambah Pool Egress Sekarang');
     expect(baca('pages/Egress.tsx')).toContain('egress.belumAdaPool'); expect(kamusId['egress.belumAdaPool']).toContain('Belum Ada Pool Proksi Egress');
     expect(baca('pages/Budgets.tsx')).toContain("t('anggaran.templatDev')"); expect(kamusId['anggaran.templatDev']).toContain('Templat Dev');
-    expect(baca('pages/Requests.tsx')).toContain('permintaan.pemantauanAktif'); expect(kamusId['permintaan.pemantauanAktif']).toContain('Pemantauan Berkala Aktif');
+    // Refaktor UI/UX Des 2026: pil "Pemantauan Berkala Aktif/Nonaktif" menjadi Toggle berlabel tetap.
+    expect(baca('pages/Requests.tsx')).toContain("t('permintaan.segarkanOtomatis')"); expect(kamusId['permintaan.segarkanOtomatis']).toBe('Segarkan otomatis');
     expect(baca('components/cli/CLIEnvBanner.tsx')).toContain("t('cli.stabilitasTeks')"); expect(kamusId['cli.stabilitasTeks']).toContain('berkas konfigurasi');
     expect(baca('components/cli/CLIEnvBanner.tsx')).toContain("t('cli.urlGateway')"); expect(kamusId['cli.urlGateway']).toBe('URL Gateway:');
     expect(baca('components/dashboard/QuickStartGuide.tsx')).toContain("t('dasbor.panduanEndpointOpenAi')");
@@ -182,7 +189,11 @@ describe('B-1677 putaran 2: sisa kosakata satu keluarga diselaraskan (tinjauan N
     // diselaraskan 30px → 38px mengikuti min-h desktop 38px (B-1800);
     // lantai sentuh ponsel 44px tidak berubah.
     expect(baca('pages/Client.tsx')).toContain('min-w-[44px] sm:min-w-[38px]');
-    expect(baca('components/observability/SystemHealthSection.tsx')).toContain('aria-label={t(\'observabilitas.muatUlangKesehatan\')} className="min-w-[44px] sm:min-w-0"');
+    // Refaktor UI/UX Des 2026: tombol muat ulang ikon-saja Kesehatan
+    // Sistem kini tombol "Segarkan" berlabel di kepala halaman; tombol
+    // ikon-saja yang tersisa di sana adalah "Jalankan" per baris pekerja
+    // (ikon saja di ponsel) — lantai lebar 44px ponsel dikunci di situ.
+    expect(baca('components/health/PanelPekerjaLatar.tsx')).toContain("'shrink-0 min-w-[44px] px-2.5 sm:w-[6.5rem]'");
     expect(baca('pages/Observability.tsx')).toContain('min-h-[44px] sm:min-h-[30px] min-w-[44px] sm:min-w-0');
     // B-1757 (6 Des 2026): tab rincian diselaraskan ke lantai tab
     // permukaan padat desktop 30px, sama dengan tab metrik — string
@@ -210,7 +221,8 @@ describe('B-1677 putaran 3: sisa tepat di sebelah baris yang diubah (tinjauan Ne
     const filter = baca('components/requests/RequestFilterBar.tsx');
     expect(filter).toContain('permintaan.pilihPenyedia'); expect(kamusId['permintaan.pilihPenyedia']).toContain('Pilih penyedia');
     expect(filter).toContain('permintaan.daftarPenyediaGagal'); expect(kamusId['permintaan.daftarPenyediaGagal']).toContain('Daftar penyedia gagal dimuat');
-    expect(baca('pages/Requests.tsx')).toContain("t('permintaan.kolomModelPenyedia')"); expect(kamusId['permintaan.kolomModelPenyedia']).toContain('Model & Penyedia');
+    // Refaktor UI/UX Des 2026: kolom gabungan dipecah — kolom Penyedia sendiri (KepalaTabelPermintaan).
+    expect(baca('components/requests/KepalaTabelPermintaan.tsx')).toContain("t('permintaan.penyedia')"); expect(kamusId['permintaan.penyedia']).toBe('Penyedia');
     const perutean = baca('pages/RoutingRules.tsx');
     expect(perutean).toContain("t('perutean.sumberPenyediaGalat'"); expect(kamusId['perutean.sumberPenyediaGalat']).toContain('penyedia ({pesan})');
     expect(perutean).not.toContain('push(`provider (${providersError})`)');
@@ -228,8 +240,10 @@ describe('B-1677 putaran 3: sisa tepat di sebelah baris yang diubah (tinjauan Ne
 
 describe('B-1677 putaran 5: kerangka tabel, galat pemulihan, dan modal tambah penyedia (tinjauan Neon PR #25 putaran 4)', () => {
   it('tajuk skeleton tabel Permintaan selaras dengan tabel aslinya', () => {
-    expect(baca('components/requests/RequestTableSkeleton.tsx')).toContain("t('permintaan.kolomModelPenyedia')"); expect(kamusId['permintaan.kolomModelPenyedia']).toContain('Model & Penyedia');
-    expect(baca('pages/Requests.tsx')).toContain("t('permintaan.kolomModelPenyedia')"); expect(kamusId['permintaan.kolomModelPenyedia']).toContain('Model & Penyedia');
+    // Refaktor UI/UX Des 2026: selaras kini DIJAMIN struktural — kerangka
+    // dan tabel asli merender kepala yang SAMA (KepalaTabelPermintaan).
+    expect(baca('components/requests/RequestTableSkeleton.tsx')).toContain('<KepalaTabelPermintaan />');
+    expect(baca('pages/Requests.tsx')).toContain('<KepalaTabelPermintaan />'); expect(kamusId['permintaan.penyedia']).toBe('Penyedia');
   });
 
   it('pesan galat pemulihan memakai "basis data" seperti pesan suksesnya', () => {
@@ -281,7 +295,7 @@ describe('B-1677 putaran 7: petunjuk ikatan aturan, cabang kartu pemutus, deskri
   });
 
   it('cabang kartu aktif CircuitBreakersPanel memakai "Penyedia"', () => {
-    const panel = baca('components/routing/CircuitBreakersPanel.tsx');
+    const panel = baca('components/health/CircuitBreakersPanel.tsx');
     expect(panel).toContain('perutean.penyediaUpstream'); expect(kamusId['perutean.penyediaUpstream']).toContain('Penyedia Upstream');
     expect(panel).toContain('perutean.namaPenyediaBasi'); expect(kamusId['perutean.namaPenyediaBasi']).toContain('Nama penyedia pada kartu ini berasal dari data terakhir');
     expect(panel).toContain('perutean.semuaModelPenyedia'); expect(kamusId['perutean.semuaModelPenyedia']).toContain('Semua Model Penyedia');

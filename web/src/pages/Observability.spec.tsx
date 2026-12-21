@@ -7,6 +7,9 @@ import { ToastProvider } from '../context/ToastContext';
 // kegagalan statistik cache terlihat sebagai peringatan + KPI
 // "tidak tersedia" (bukan 0,0% hijau karangan), dan kegagalan tombol
 // Uji Langsung tampil sebagai pesan galat eksplisit.
+// Refaktor UI/UX Des 2026: tombol Uji Latensi pindah ke Kesehatan
+// Sistem — asersi galat eksplisitnya kini di pages/SystemHealth.spec;
+// di sini dikunci ketiadaannya + tautan senyap ke halaman barunya.
 
 const seriesMock = vi.fn();
 const breakdownMock = vi.fn();
@@ -86,13 +89,18 @@ describe('Observability — kejujuran muatan parsial (B-225)', () => {
     expect(screen.queryByText(/Sebagian data gagal dimuat/)).not.toBeInTheDocument();
   });
 
-  it('Uji Latensi gagal → pesan galat eksplisit tampil (bukan tombol diam kembali)', async () => {
-    diagMock.mockRejectedValue(new Error('diagnostik tidak terjangkau'));
-    renderPage();
+  it('Uji Latensi tidak lagi di Analitik; tautan senyap membawa ke Kesehatan Sistem', async () => {
+    const onNavigate = vi.fn();
+    render(
+      <ToastProvider>
+        <Observability onNavigate={onNavigate} />
+      </ToastProvider>,
+    );
 
-    fireEvent.click(await screen.findByRole('button', { name: /uji latensi gateway/i }));
-
-    expect(await screen.findByText(/Uji latensi gagal: diagnostik tidak terjangkau/)).toBeInTheDocument();
+    expect(await screen.findByText('75,0%')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /uji latensi gateway/i })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /ada di Kesehatan Sistem/ }));
+    expect(onNavigate).toHaveBeenCalledWith('/system/health');
   });
 });
 
@@ -198,11 +206,14 @@ describe('Observability — strip KPI saat semua sumber gagal (B-284)', () => {
 // tingkat mengikuti urutan tampil. Sebelumnya tiga seksi halaman
 // memakai h3 dan satu-satunya h2 ("Kesehatan Sistem") tampil paling
 // bawah — outline terbalik bagi navigasi heading pembaca layar.
+// Refaktor UI/UX Des 2026: "Server Aktif & Pool Koneksi" dan "Kesehatan
+// Sistem" pindah ke halaman Kesehatan Sistem; Analitik tinggal dua
+// seksi h2 berurutan deret → komposisi.
 describe('Observability — tangga heading (B-865)', () => {
-  it('judul seksi halaman semuanya h2, tanpa loncatan tingkat, Kesehatan Sistem tampil terakhir', async () => {
+  it('judul seksi halaman semuanya h2, tanpa loncatan tingkat, hanya seksi analitik', async () => {
     renderPage();
 
-    expect(await screen.findByRole('heading', { level: 2, name: 'Kesehatan Sistem' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: 'Komposisi Lalu Lintas' })).toBeInTheDocument();
 
     const kepala = screen
       .getAllByRole('heading')
@@ -211,10 +222,11 @@ describe('Observability — tangga heading (B-865)', () => {
     for (const judul of [
       'Deret Waktu Telemetri & Analitik',
       'Komposisi Lalu Lintas',
-      'Server Aktif & Pool Koneksi',
-      'Kesehatan Sistem',
     ]) {
       expect(kepala.find((k) => k.nama === judul)?.tingkat).toBe(2);
+    }
+    for (const pindah of ['Server Aktif & Pool Koneksi', 'Kesehatan Sistem']) {
+      expect(kepala.find((k) => k.nama === pindah)).toBeUndefined();
     }
 
     // Tanpa loncatan: tingkat tidak pernah naik lebih dari satu dari
@@ -223,10 +235,10 @@ describe('Observability — tangga heading (B-865)', () => {
       expect(kepala[i].tingkat - kepala[i - 1].tingkat).toBeLessThanOrEqual(1);
     }
 
-    // Urutan tampil: Kesehatan Sistem sesudah Server Aktif.
-    const idxServer = kepala.findIndex((k) => k.nama === 'Server Aktif & Pool Koneksi');
-    const idxSehat = kepala.findIndex((k) => k.nama === 'Kesehatan Sistem');
-    expect(idxSehat).toBeGreaterThan(idxServer);
+    // Urutan tampil: deret waktu sebelum komposisi.
+    const idxDeret = kepala.findIndex((k) => k.nama === 'Deret Waktu Telemetri & Analitik');
+    const idxKomposisi = kepala.findIndex((k) => k.nama === 'Komposisi Lalu Lintas');
+    expect(idxKomposisi).toBeGreaterThan(idxDeret);
   });
 });
 

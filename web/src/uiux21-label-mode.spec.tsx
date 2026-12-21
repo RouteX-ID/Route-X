@@ -137,7 +137,9 @@ describe('B-1084: satu mode = satu label kanonis', () => {
   });
 
   it('penjaga: "Perutean Langsung" SystemTelemetrySection TIDAK diubah (label keadaan tunnel)', () => {
-    expect(baca('components/dashboard/SystemTelemetrySection.tsx')).toContain("t('dasbor.peruteanLangsung')");
+    // Refaktor UI/UX Des 2026: SystemTelemetrySection dilebur ke panel
+    // Runtime Kesehatan Sistem; label keadaan tunnel ikut pindah utuh.
+    expect(baca('components/health/PanelRuntime.tsx')).toContain("t('dasbor.peruteanLangsung')");
   });
 
   it('render: ringkasan kartu menampilkan label kanonis per mode', () => {

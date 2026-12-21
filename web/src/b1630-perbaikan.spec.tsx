@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createRef } from 'react';
 import { CLIIntegrations } from './pages/CLIIntegrations';
 import { Settings } from './pages/Settings';
-import { SystemHealthSection } from './components/observability/SystemHealthSection';
+import { SystemHealth } from './pages/SystemHealth';
 import { ProviderHealthMatrix } from './components/dashboard/ProviderHealthMatrix';
 import { QuickStartGuide } from './components/dashboard/QuickStartGuide';
 import { Header } from './components/layout/Header';
@@ -350,10 +350,19 @@ describe('B-1630 butir 3 — ikon ringkasan mengikuti status', () => {
         { name: 'oauth-refresh', interval: '5m', last_status: '', last_duration_ms: 0, last_run_at: null },
       ],
     });
-    render(<SystemHealthSection />);
-    fireEvent.click(screen.getByText('Uji Langsung Gateway'));
+    render(<SystemHealth onNavigate={vi.fn()} />);
+    // Sebelum uji: BELUM DIUJI bertanda tanya.
     expect((await screen.findAllByText('BELUM DIUJI')).length).toBeGreaterThan(0);
-    const kelas = ikonPadaLencana('BELUM DIUJI');
+    const kelasAwal = ikonPadaLencana('BELUM DIUJI');
+    expect(kelasAwal).toMatch(/lucide-(circle-help|help-circle)/);
+    expect(kelasAwal).not.toMatch(/lucide-check(\s|$)/);
+    // Refaktor UI/UX Des 2026: sesudah uji yang menyisakan butir tak
+    // terukur (pekerja belum pernah jalan) lencana kini jujur
+    // "SEBAGIAN TAK TERUKUR" — bukan lagi "BELUM DIUJI" padahal uji
+    // sudah lewat — tetap bertanda tanya, bukan centang.
+    fireEvent.click(screen.getByText('Uji Langsung Gateway'));
+    expect((await screen.findAllByText('SEBAGIAN TAK TERUKUR')).length).toBeGreaterThan(0);
+    const kelas = ikonPadaLencana('SEBAGIAN TAK TERUKUR');
     expect(kelas).toMatch(/lucide-(circle-help|help-circle)/);
     expect(kelas).not.toMatch(/lucide-check(\s|$)/);
   });
@@ -365,7 +374,7 @@ describe('B-1630 butir 3 — ikon ringkasan mengikuti status', () => {
         { name: 'oauth-refresh', interval: '5m', last_status: '', last_duration_ms: 0, last_run_at: null },
       ],
     });
-    render(<SystemHealthSection />);
+    render(<SystemHealth onNavigate={vi.fn()} />);
     fireEvent.click(screen.getByText('Uji Langsung Gateway'));
     expect((await screen.findAllByText('SEMUA SISTEM OK')).length).toBeGreaterThan(0);
     expect(ikonPadaLencana('SEMUA SISTEM OK')).toMatch(/lucide-check(\s|$)/);
@@ -378,7 +387,7 @@ describe('B-1630 butir 3 — ikon ringkasan mengikuti status', () => {
         { name: 'budget-resetter', interval: '1m', last_status: 'ok', last_duration_ms: 250, last_run_at: '2026-11-07T15:00:00Z' },
       ],
     });
-    render(<SystemHealthSection />);
+    render(<SystemHealth onNavigate={vi.fn()} />);
     fireEvent.click(screen.getByText('Uji Langsung Gateway'));
     expect((await screen.findAllByText('ADA SISTEM LURING')).length).toBeGreaterThan(0);
     const kelas = ikonPadaLencana('ADA SISTEM LURING');

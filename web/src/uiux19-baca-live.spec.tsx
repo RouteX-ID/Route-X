@@ -7,7 +7,7 @@ import { LiveRequestsFeed } from './components/dashboard/LiveRequestsFeed';
 import { KuotaSesiPanel } from './components/providers/KuotaSesiPanel';
 import { CLIToolCard } from './components/cli/CLIToolCard';
 import { QuickStartGuide } from './components/dashboard/QuickStartGuide';
-import { Observability } from './pages/Observability';
+import { SystemHealth } from './pages/SystemHealth';
 import { Login } from './pages/Login';
 import { UsersPage } from './pages/Users';
 import { CloudProvisionDrawer } from './components/egress/CloudProvisionDrawer';
@@ -68,7 +68,14 @@ vi.mock('./api/client', async () => {
         diagnostics: () => diagMock(),
         jobs: () => jobsMock(),
         triggerJob: vi.fn(),
+        // Refaktor UI/UX Des 2026: Uji Latensi pindah ke halaman
+        // Kesehatan Sistem — stub sumber halaman itu.
+        overview: vi.fn(async () => null),
       },
+      breakers: { list: vi.fn(async () => ({ items: [] })), reset: vi.fn() },
+      providers: { listAll: vi.fn(async () => ({ items: [] })) },
+      routing: { listAll: vi.fn(async () => ({ items: [] })) },
+      models: { listAll: vi.fn(async () => ({ items: [] })) },
       auth: { setupHint: () => setupHintMock() },
       users: {
         list: () => usersListMock(),
@@ -303,12 +310,16 @@ describe('B-1066 — Uji Langsung Observability mengumumkan sukses', () => {
   });
 
   it('sukses uji langsung tampil sebagai role="status" berisi latensi', async () => {
+    // Refaktor UI/UX Des 2026: tombol Uji Latensi kini di kepala halaman
+    // Kesehatan Sistem (tidak lagi di Observabilitas).
     render(
       <ToastProvider>
-        <Observability />
+        <SystemHealth onNavigate={vi.fn()} />
       </ToastProvider>,
     );
-    fireEvent.click(await screen.findByRole('button', { name: /uji latensi gateway/i }));
+    const tombol = await screen.findByRole('button', { name: /uji latensi gateway/i });
+    await waitFor(() => expect(tombol).not.toBeDisabled());
+    fireEvent.click(tombol);
     // role="status" tidak mengambil nama aksesibel dari konten
     // (nameFrom: author), jadi yang dicocokkan adalah TEKS di antara
     // elemen-elemen status yang terender.

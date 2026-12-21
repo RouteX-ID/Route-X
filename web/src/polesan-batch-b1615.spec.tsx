@@ -1,10 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { SystemHealthSection } from './components/observability/SystemHealthSection';
+import { PanelPemeriksaan } from './components/health/PanelPemeriksaan';
+import { PanelPekerjaLatar } from './components/health/PanelPekerjaLatar';
+import { PEMERIKSAAN_AWAL } from './components/health/pemeriksaan';
 import { Card } from './components/common/Card';
 import { EmptyState } from './components/common/EmptyState';
-import { CircuitBreakersPanel } from './components/routing/CircuitBreakersPanel';
-import { ToastProvider } from './context/ToastContext';
+import { CircuitBreakersPanel } from './components/health/CircuitBreakersPanel';
+import type { BackgroundJob } from './types';
 
 // Spec pengunci Batch B-1615 (keputusan Arpay 21 Nov 2026): panel
 // tembus pandang samar yang DISUKAI Arpay di Dasbor — pasangan kelas
@@ -83,12 +85,35 @@ beforeEach(() => {
   healthMock.mockReset().mockResolvedValue({ providers: [{ status: 'healthy' }] });
 });
 
-function renderSection() {
+// Refaktor UI/UX Des 2026: SystemHealthSection dipecah ke panel-panel
+// presentasional halaman Kesehatan Sistem; ketiga situs B-1615 kini
+// SATU panel samar per seksi (section) — tanpa kartu per pekerja dan
+// tanpa kartu per kerangka muat di dalamnya.
+function renderPemeriksaan() {
   return render(
-    <ToastProvider>
-      <SystemHealthSection />
-    </ToastProvider>,
+    <PanelPemeriksaan
+      checks={PEMERIKSAAN_AWAL}
+      ringkasan="belumDiuji"
+      sedangMenguji={false}
+      terakhirPada={null}
+      durasiMs={null}
+      gagal={null}
+      onJalankan={vi.fn()}
+      onNavigate={vi.fn()}
+    />,
   );
+}
+
+function renderPekerja(jobs: BackgroundJob[], memuat = false) {
+  return render(
+    <PanelPekerjaLatar jobs={jobs} memuat={memuat} gagal={false} sedangDipicu={null} onJalankan={vi.fn()} />,
+  );
+}
+
+function wadahPanel(dari: HTMLElement): HTMLElement {
+  const el = dari.closest('section');
+  if (!el) throw new Error('wadah panel (section) tidak ditemukan');
+  return el as HTMLElement;
 }
 
 // Naik dari elemen isi ke wadah kartu terluar (yang memuat rounded-card).
@@ -116,28 +141,29 @@ function expectPanelSamar(el: HTMLElement) {
 
 describe('B-1615 — panel samar untuk kartu ringkasan Observabilitas', () => {
   it('kartu Daftar Periksa Kesehatan Gateway memakai panel samar', async () => {
-    renderSection();
-    const judul = await screen.findByText('Daftar Periksa Kesehatan Gateway & Komponen Inti');
-    expectPanelSamar(wadahKartu(judul));
+    renderPemeriksaan();
+    const judul = await screen.findByRole('heading', { level: 2, name: 'Pemeriksaan' });
+    expectPanelSamar(wadahPanel(judul));
   });
 
   it('kartu worker latar memakai panel samar', async () => {
-    renderSection();
-    // Nama internal job tampil sebagai judul (label Indonesia) atau
-    // subteks mono di dalam kartu yang sama.
+    renderPekerja([JOB_OK as BackgroundJob, { ...(JOB_OK as BackgroundJob), name: 'sync-kedua' }]);
+    // Semua baris pekerja berada di SATU panel samar yang sama.
     const nama = await screen.findByText('sync-model');
-    expectPanelSamar(wadahKartu(nama));
+    const panel = wadahPanel(nama);
+    expectPanelSamar(panel);
+    expect(wadahPanel(screen.getByText('sync-kedua'))).toBe(panel);
+    expect(panel.querySelector('.rounded-card')).toBeNull();
   });
 
   it('kartu skeleton worker (keadaan muat) memakai panel samar yang sama', async () => {
-    jobsMock.mockReset().mockReturnValue(new Promise(() => {}));
-    renderSection();
-    const kerangka = Array.from(document.querySelectorAll<HTMLElement>('.animate-pulse')).filter(
-      (el) => el.className.includes('rounded-card'),
-    );
+    renderPekerja([], true);
+    const kerangka = Array.from(document.querySelectorAll<HTMLElement>('.animate-pulse'));
     expect(kerangka.length).toBe(3);
     for (const el of kerangka) {
-      expectPanelSamar(el);
+      // Baris kerangka di dalam panel samar seksi — bukan kartu sendiri.
+      expect(el.className).not.toContain('rounded-card');
+      expectPanelSamar(wadahPanel(el));
     }
   });
 
@@ -176,8 +202,11 @@ describe('B-1615 — panel samar untuk kartu ringkasan Observabilitas', () => {
         handleResetBreaker={vi.fn(async () => {})}
       />,
     );
-    const panel = document.querySelector<HTMLElement>('[class*="rounded-card"]');
+    // Refaktor UI/UX Des 2026: panel pindah ke Kesehatan Sistem sebagai
+    // SATU <section> panel samar (rounded-xl, kelas panel bersama).
+    const panel = document.querySelector<HTMLElement>('section');
     if (!panel) throw new Error('panel CircuitBreakers tidak ditemukan');
+    expect(token(panel)).toContain('rounded-xl');
     expect(token(panel)).toContain('bg-bg-surface-1/40');
     expect(token(panel)).toContain('border-border/60');
   });

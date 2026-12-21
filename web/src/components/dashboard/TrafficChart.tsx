@@ -20,6 +20,7 @@ import {
   labelRentangWaktu,
 } from '../../lib/formatWaktu';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
+import { kelasSegmen } from '../common/kelasSegmen';
 
 export interface TrafficChartProps {
   series: TimeSeriesPoint[];
@@ -97,13 +98,16 @@ const CustomDarkTooltip: React.FC<CustomDarkTooltipProps> = ({ active, payload, 
   const { t } = useBahasa();
   if (active && payload && payload.length) {
     const item = payload[0];
-    const val = typeof item.value === 'number' ? formatAngka(item.value) : item.value;
+    // Label metrik latensi terbaca persis "Latensi"; satuan ikut nilai
+    // ("812 ms"), bukan nama metrik ("Latensi (ms)").
+    const satuan = String(item.dataKey) === 'p95_latency_ms' ? ' ms' : '';
+    const val = typeof item.value === 'number' ? `${formatAngka(item.value)}${satuan}` : item.value;
     // B-962: nama metrik tooltip dari peta label Indonesia; dataKey
     // yang tidak dikenal tampil apa adanya (mentah), bukan dikarang.
     const LABEL_METRIK_TOOLTIP: Record<string, string> = {
       requests: t('umum.permintaan'),
       tokens: t('umum.token'),
-      p95_latency_ms: t('dasbor.latensiMs'),
+      p95_latency_ms: t('umum.latensi'),
     };
     const metricName = LABEL_METRIK_TOOLTIP[String(item.dataKey)] ?? String(item.dataKey);
 
@@ -189,7 +193,7 @@ export const TrafficChart: React.FC<TrafficChartProps> = ({
     puncak: nilaiPuncak != null ? formatAngka(nilaiPuncak) : '—',
   });
   return (
-    <div className="@container lg:col-span-2 h-full bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5 flex flex-col justify-between">
+    <div className="@container lg:col-span-2 h-full bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5 flex flex-col">
       {/* R-01 (Polesan #3): titik tumpuk judul↔kontrol diperluas ke
           lebar menengah — pada 640–1024px (tablet 834px terukur)
           baris sejajar membuat grup segmen terdorong keluar kartu
@@ -197,7 +201,9 @@ export const TrafficChart: React.FC<TrafficChartProps> = ({
           kontrol kini pindah ke bawah judul sampai lg (1024px). */}
       <div className="flex flex-col @[745px]:flex-row @[745px]:items-center justify-between gap-3 mb-3 sm:mb-4">
         <div className="flex items-center gap-2">
-          <BarChart3 className="w-4 h-4 text-accent-text flex-shrink-0" aria-hidden="true" />
+          {/* Refaktor UI/UX Des 2026: ikon judul netral — aksen hanya
+              untuk aksi (Calm Console), bukan ikon informasional. */}
+          <BarChart3 className="w-4 h-4 text-text-muted flex-shrink-0" aria-hidden="true" />
           <h3 className="text-sm font-medium text-text-primary tracking-tight truncate">
             {t('dasbor.judulVolume')}
           </h3>
@@ -217,21 +223,17 @@ export const TrafficChart: React.FC<TrafficChartProps> = ({
         <div
           role="group"
           aria-label={t('dasbor.pilihMetrikAria')}
-          className="flex flex-col items-start gap-2 @[510px]:flex-row @[510px]:items-center max-w-full bg-bg-surface-2/50 p-0.5 rounded-md border border-border/60 text-label font-mono"
+          className="flex flex-col items-start gap-1 @[510px]:flex-row @[510px]:items-center max-w-full bg-bg-surface-2/50 p-0.5 rounded-md border border-border/60 text-xs"
         >
           {/* Metric switcher */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1">
             {(['requests', 'tokens', 'latency'] as const).map((m) => (
               <button
                 key={m}
                 type="button"
                 onClick={() => setMetricType(m)}
                 aria-pressed={metricType === m}
-                className={`px-2.5 py-1 min-h-[44px] sm:min-h-[30px] inline-flex items-center rounded capitalize whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-accent cursor-pointer ${
-                  metricType === m
-                    ? 'bg-accent text-white font-medium shadow-sm'
-                    : 'text-text-secondary hover:text-white'
-                }`}
+                className={kelasSegmen(metricType === m, 'min-h-[44px] sm:min-h-[30px]')}
               >
                 {m === 'requests' ? t('umum.permintaan') : m === 'tokens' ? t('umum.token') : t('umum.latensi')}
               </button>
@@ -242,7 +244,7 @@ export const TrafficChart: React.FC<TrafficChartProps> = ({
             className="hidden @[510px]:block w-px self-stretch my-1 mx-1 bg-border-hover/60"
           />
           {/* Window switcher */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1">
             {(['1h', '6h', '24h', '7d'] as const).map((w) => (
               <button
                 key={w}
@@ -250,11 +252,7 @@ export const TrafficChart: React.FC<TrafficChartProps> = ({
                 onClick={() => setTimeWindow(w)}
                 aria-pressed={timeWindow === w}
                 aria-label={t('umum.rentangWaktuAria', { rentang: labelRentangWaktu(w) })}
-                className={`px-2 py-1 min-h-[44px] sm:min-h-[30px] inline-flex items-center rounded whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-accent cursor-pointer ${
-                  timeWindow === w
-                    ? 'bg-bg-surface-2 text-accent-text font-medium border border-accent/30'
-                    : 'text-text-secondary hover:text-white'
-                }`}
+                className={kelasSegmen(timeWindow === w, 'min-h-[44px] sm:min-h-[30px]')}
               >
                 {labelRentangWaktu(w)}
               </button>
@@ -263,7 +261,12 @@ export const TrafficChart: React.FC<TrafficChartProps> = ({
         </div>
       </div>
 
-      <div className="h-52 sm:h-64 w-full pt-1 sm:pt-2">
+      {/* Audit UI/UX Des 2026: wadah grafik TUMBUH mengisi tinggi panel
+          (grow) saat panel diregangkan grid ke tinggi Umpan Langsung —
+          dulu justify-between menaruh grafik di dasar panel dan
+          menyisakan ±145px ruang kosong di bawah toolbar. Tinggi dasar
+          h-52/h-64 tetap sebagai basis (paritas B-1628). */}
+      <div className="grow h-52 sm:h-64 w-full pt-1 sm:pt-2">
         {keadaan !== 'ada' || latensiBelumTerukur ? (
           <div className="h-full flex flex-col items-center justify-center text-xs text-text-muted space-y-2">
             <Activity className="w-5 h-5 text-text-muted" aria-hidden="true" />

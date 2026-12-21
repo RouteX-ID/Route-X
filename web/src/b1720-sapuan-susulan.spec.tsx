@@ -243,6 +243,8 @@ describe('B-1720: tab-bar Anggaran satu baris di 390px', () => {
     // 320px), sedangkan di 390px total 348px < 358px konten
     // sehingga tetap satu baris persis seperti B-1720, dan
     // desktop tidak berubah.
+    // Tahap 2 Pantau: Anggaran (Akses) belum migrasi — asersi perilaku saat ini;
+    // bentuk final refaktor menyusul pada tahapnya.
     expect(src).toContain('flex flex-wrap border-b border-border/80 gap-2');
     expect(src).not.toContain('flex flex-nowrap overflow-x-auto border-b border-border/80 gap-2');
     expect(hitung(src, 'text-label sm:text-xs')).toBe(2);

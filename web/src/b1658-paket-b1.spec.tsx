@@ -29,7 +29,7 @@ const kumpulkanTsx = (dir: string, awalan = ''): string[] => {
 
 describe('B-1658: kartu bersarang diratakan', () => {
   it('chip telemetri CircuitBreakers tanpa kotak berbingkai', () => {
-    const s = baca('components/routing/CircuitBreakersPanel.tsx');
+    const s = baca('components/health/CircuitBreakersPanel.tsx');
     expect(s).not.toContain('rounded-lg bg-bg-surface-1 border border-border/60 text-center');
     expect(s).not.toContain('bg-bg-surface-1/90');
     expect(s).toContain('perutean.penyediaDipantau'); expect(kamusId['perutean.penyediaDipantau']).toContain('Penyedia Dipantau');
@@ -43,7 +43,11 @@ describe('B-1658: kartu bersarang diratakan', () => {
 
 describe('B-1660: padding ganda Card hilang (padding hanya di badan)', () => {
   const berkasBadan: Array<[string, string]> = [
-    ['components/observability/SystemHealthSection.tsx', 'bodyClassName="p-3 sm:p-5 space-y-3"'],
+    // Refaktor UI/UX Des 2026: SystemHealthSection (Card ber-badan
+    // p-3 sm:p-5) dipecah ke panel Kesehatan Sistem tanpa Card — padding
+    // baku 12/20px kini pada satu kelas panel bersama.
+    ['components/health/kelas.ts', "'rounded-xl bg-bg-surface-1/40 border border-border/60 p-3 sm:p-5'"],
+    // Tahap 2 Pantau: Integrasi CLI (Akses) belum migrasi.
     ['components/cli/CLIEnvBanner.tsx', 'bodyClassName="p-3 sm:p-5 h-full flex flex-col justify-between"'],
     ['components/budgets/BudgetCard.tsx', 'bodyClassName="p-3 sm:p-5 h-full flex flex-col justify-between"'],
     ['components/budgets/RateLimitCard.tsx', 'bodyClassName="p-3 sm:p-5 h-full flex flex-col justify-between"'],
@@ -107,12 +111,15 @@ describe('B-1660: padding ganda Card hilang (padding hanya di badan)', () => {
   });
 
   it('CircuitBreakersPanel: blok status rata berpemisah (B-1668), kartu breaker p-3 sm:p-5, Segarkan 44px', () => {
-    const s = baca('components/routing/CircuitBreakersPanel.tsx');
+    const s = baca('components/health/CircuitBreakersPanel.tsx');
     // B-1668: blok status tidak lagi kotak berbingkai di dalam panel.
     expect(s).not.toContain('rounded-xl bg-bg-surface-2/60');
-    expect(s).toContain('pt-3 sm:pt-4 border-t border-border/40');
-    expect(s).toContain('p-3 sm:p-5 rounded-xl border flex flex-col');
-    expect(s).toContain('min-h-[44px] sm:min-h-[34px]');
+    // Refaktor UI/UX Des 2026: blok status tetap rata berpemisah garis
+    // atas; kartu breaker p-3 sm:p-5 diganti BARIS padat (tanpa panel
+    // di dalam panel); Segarkan memakai Button sm (44px ponsel).
+    expect(s).toContain('mt-3 pt-3 border-t border-border/60');
+    expect(s).not.toContain('p-3 sm:p-5 rounded-xl border flex flex-col');
+    expect(s).toMatch(/size="sm"[\s\S]{0,200}aria-label=\{t\('perutean\.segarkanSirkuitAria'\)\}/);
   });
 
   it('DomainTab: tombol Segarkan self-start di ponsel', () => {
@@ -120,6 +127,8 @@ describe('B-1660: padding ganda Card hilang (padding hanya di badan)', () => {
   });
 
   it('bilah filter & kunci CLI samar + padding baku', () => {
+    // Tahap 2 Pantau: Integrasi CLI (Akses) belum migrasi — asersi perilaku saat ini;
+    // bentuk final refaktor menyusul pada tahapnya.
     expect(baca('components/cli/CLIFilterToolbar.tsx')).toContain(
       'bg-bg-surface-1/40 p-3 sm:p-5 rounded-card border border-border/60',
     );

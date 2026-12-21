@@ -16,12 +16,15 @@ const hitung = (s: string, pola: string) => s.split(pola).length - 1;
 
 describe('Sapuan bahasa (sumber)', () => {
   it('B-1760: label diagnostik "Runtime Go", bukan "Go Runtime"', () => {
-    const s = baca('pages/Observability.tsx');
-    expect(s).toContain("{t('observabilitas.runtimeGo')}");
+    // Refaktor UI/UX Des 2026: kartu diagnostik pindah dari
+    // Observabilitas ke panel Runtime Kesehatan Sistem (butir data
+    // `label: t(...)`, bukan JSX `{t(...)}`).
+    const s = baca('components/health/PanelRuntime.tsx');
+    expect(s).toContain("label: t('observabilitas.runtimeGo')");
     expect(s).not.toContain('>Go Runtime<');
     // Dua butir lain temuan yang sama GUGUR oleh kunci korpus
     // PR #40 — keduanya wajib tetap ada persis seperti ini.
-    expect(s).toContain("{t('dasbor.goroutines')}");
+    expect(s).toContain("label: t('dasbor.goroutines')");
     expect(s).toContain("t('observabilitas.postgresqlPool')");
   });
 

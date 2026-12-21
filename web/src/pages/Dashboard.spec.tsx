@@ -286,9 +286,11 @@ describe('Dashboard Page — Modularity & Integration Spec', () => {
     expect(screen.getByText('Panduan Cepat Memulai Route-X')).toBeInTheDocument();
     expect(screen.getByText('Tambah Penyedia Upstream')).toBeInTheDocument();
 
-    // 3. System Telemetry Section — collapsed by default, only toggle button visible
-    expect(screen.getByText('Runtime Telemetri Gateway')).toBeInTheDocument();
-    // Sub-items hidden when collapsed (default state)
+    // 3. Refaktor UI/UX Des 2026: runtime telemetri (dulu seksi terlipat
+    // di dasar Dasbor) pindah ke Kesehatan Sistem — Dasbor tidak lagi
+    // memuatnya; baris status menautkan ke halaman itu.
+    expect(screen.queryByText('Runtime Telemetri Gateway')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Kesehatan Sistem/ })).toBeInTheDocument();
 
     // 4. Performance Metrics Ribbon
     await waitFor(() => {
@@ -400,7 +402,33 @@ describe('Dashboard Page — Modularity & Integration Spec', () => {
     });
     fireEvent.click(actionBtn);
 
-    expect(mockNavigate).toHaveBeenCalledWith('/cli-integrations');
+    // Refaktor UI/UX Des 2026: rute kanonis Integrasi CLI kini
+    // /access/cli (alamat lama /cli-integrations hanya dialihkan App).
+    expect(mockNavigate).toHaveBeenCalledWith('/access/cli');
+  });
+
+  it('Refaktor UI/UX Des 2026: urutan halaman — baris status → panduan (onboarding belum tuntas) → KPI → grafik/umpan → matriks', async () => {
+    render(<Dashboard onNavigate={mockNavigate} />);
+
+    const panduan = await screen.findByText('Panduan Cepat Memulai Route-X');
+    const kpi = screen.getByText('Total Permintaan');
+    const matriks = screen.getByText('Status Kesehatan Penyedia Upstream');
+    const status = screen.getByText('Kontrol Gateway Route-X');
+    const sebelum = (a: Node, b: Node) =>
+      Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(sebelum(status, panduan)).toBe(true);
+    expect(sebelum(panduan, kpi)).toBe(true);
+    expect(sebelum(kpi, matriks)).toBe(true);
+  });
+
+  it('Refaktor UI/UX Des 2026: onboarding tuntas (setup + respons pertama) → panduan turun ke dasar halaman', async () => {
+    mockApiKeysFn.mockImplementation(async () => ({ items: [{ id: 'key-1', enabled: true }] }));
+
+    render(<Dashboard onNavigate={mockNavigate} />);
+
+    const panduan = await screen.findByText('Panduan Cepat Memulai Route-X');
+    const matriks = screen.getByText('Status Kesehatan Penyedia Upstream');
+    expect(Boolean(matriks.compareDocumentPosition(panduan) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
   });
 
   it('dapat menutup panduan onboarding cepat secara permanen', async () => {

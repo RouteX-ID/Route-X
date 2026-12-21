@@ -145,7 +145,8 @@ describe('V-02 — lencana SSE tidak menimpa latensi baris streaming', () => {
     // baris bukan streaming.
     expect(kelas(lencana.parentElement!)).toContain('shrink-0');
     expect(kelas(lencana.parentElement!)).not.toContain('w-[34px]');
-    expect(screen.getByText('9ms')).toBeInTheDocument();
+    // Audit UI/UX Des 2026: satuan berspasi ("9 ms").
+    expect(screen.getByText('9 ms')).toBeInTheDocument();
   });
 
   it('penjaga: baris unary tidak berubah (tanpa SSE, latensi tampil)', () => {
@@ -156,6 +157,7 @@ describe('V-02 — lencana SSE tidak menimpa latensi baris streaming', () => {
       />,
     );
     expect(screen.queryByText('SSE')).toBeNull();
-    expect(screen.getByText('9ms')).toBeInTheDocument();
+    // Audit UI/UX Des 2026: satuan berspasi ("9 ms").
+    expect(screen.getByText('9 ms')).toBeInTheDocument();
   });
 });

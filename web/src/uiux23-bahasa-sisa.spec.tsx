@@ -4,7 +4,7 @@ import { render, screen } from '@testing-library/react';
 import { ToastProvider } from './context/ToastContext';
 import { APIKeyCard } from './components/apikeys/APIKeyCard';
 import { QuickStartGuide } from './components/dashboard/QuickStartGuide';
-import { SystemTelemetrySection } from './components/dashboard/SystemTelemetrySection';
+import { PanelRuntime } from './components/health/PanelRuntime';
 import { RequestInspectorModal } from './components/requests/RequestInspectorModal';
 import type { APIKey, RequestLog, SystemOverview } from './types';
 import { bacaSumber as baca } from './test/mock-bersama';
@@ -146,7 +146,10 @@ describe('B-1178: label tab "HTTP Headers" menjadi "Header HTTP"', () => {
   it('label tab di sumber berbahasa Indonesia', () => {
     const src = baca('components/requests/RequestInspectorModal.tsx');
     expect(src).not.toContain('<span>HTTP Headers</span>');
-    expect(src).toContain('<span>Header HTTP</span>');
+    expect(src).not.toContain("label: 'HTTP Headers'");
+    // Refaktor UI/UX Des 2026: tab inspektor dirender dari satu larik
+    // (kontrol segmen); labelnya kini literal di larik itu.
+    expect(src).toContain("label: 'Header HTTP'");
   });
 
   it('render: tab "Header HTTP" tampil', () => {
@@ -191,7 +194,9 @@ describe('B-1179: aria-label tablist "inspector" menjadi "pemeriksa"', () => {
 
 describe('B-1180: "offline!" menjadi "luring!" di pesan diagnostik', () => {
   it('pesan hasil uji di sumber memakai "luring!"', () => {
-    const src = baca('components/observability/SystemHealthSection.tsx');
+    // Refaktor UI/UX Des 2026: toast hasil uji kini di hook
+    // health/useUjiLangsung (pecahan SystemHealthSection).
+    const src = baca('components/health/useUjiLangsung.ts');
     expect(src).not.toContain('} offline!');
     expect(src).toContain("t('observabilitas.toastLuring'");
   });
@@ -206,14 +211,16 @@ describe('B-1181: "API native" menjadi "API bawaan"', () => {
 });
 
 describe('B-1182: satuan "cores" menjadi "inti"', () => {
+  // Refaktor UI/UX Des 2026: SystemTelemetrySection dilebur ke panel
+  // Runtime Kesehatan Sistem — kuota CPU kini sub-nilai butir CPU proksi.
   it('lencana batas CPU di sumber memakai "inti"', () => {
-    const src = baca('components/dashboard/SystemTelemetrySection.tsx');
+    const src = baca('components/health/PanelRuntime.tsx');
     expect(src).not.toContain('} cores`');
     expect(src).toContain("'dasbor.intiLain'");
   });
 
   it('render: lencana menampilkan "2,5 inti", bukan "cores"', () => {
-    render(<SystemTelemetrySection overview={MOCK_OVERVIEW} />);
+    render(<PanelRuntime overview={MOCK_OVERVIEW} diag={null} />);
     expect(screen.getByText('2,5 inti')).toBeInTheDocument();
     expect(screen.queryByText(/cores/)).not.toBeInTheDocument();
   });

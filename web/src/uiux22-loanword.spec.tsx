@@ -104,7 +104,12 @@ describe('B-1118: keluarga "Reset" menjadi "Setel Ulang"', () => {
   });
 
   it('RoutingRules: dialog breaker memakai "Setel Ulang Pemutus Sirkuit"', () => {
-    const src = baca('pages/RoutingRules.tsx');
+    // Refaktor UI/UX Des 2026: dialog reset breaker kini juga di
+    // Kesehatan Sistem — kosakata dikunci di lokasi barunya.
+    // Tahap 2 Pantau: salinan di Perutean (Gateway, belum migrasi)
+    // masih ada; penghapusannya menyusul tahap Gateway.
+    expect(baca('pages/RoutingRules.tsx')).toContain('perutean.setelUlangSirkuitJudul');
+    const src = baca('pages/SystemHealth.tsx');
     expect(src).not.toContain("title: 'Reset Circuit Breaker'");
     expect(src).not.toContain('Reset circuit breaker');
     expect(src).not.toContain("confirmText: 'Ya, Reset Breaker'");
@@ -154,12 +159,17 @@ describe('B-1118: keluarga "Reset" menjadi "Setel Ulang"', () => {
     expect(src).not.toContain('aria-label="Reset semua filter permintaan"');
     expect(src).not.toContain('Reset Filter');
     expect(src).toContain('permintaan.setelUlangAria'); expect(kamusId['permintaan.setelUlangAria']).toContain('Setel ulang semua filter permintaan');
-    expect(src).toContain('Setel Ulang Filter');
+    // Refaktor UI/UX Des 2026: dulu dicocokkan lewat komentar sumber
+    // ("Tombol Setel Ulang Filter …"); kini lewat kunci teks tombolnya.
+    expect(src).toContain("t('permintaan.setelUlangFilter')"); expect(kamusId['permintaan.setelUlangFilter']).toBe('Setel Ulang Filter');
   });
 
   it('penjaga: pengenal kode reset dipertahankan (bukan teks tampil)', () => {
     expect(baca('pages/Budgets.tsx')).toContain('handleResetBudget');
     expect(baca('pages/Budgets.tsx')).toContain('api.budgets.reset(id)');
+    // Refaktor UI/UX Des 2026: handleResetBreaker kini juga di
+    // Kesehatan Sistem; salinan Perutean menyusul dihapus tahap Gateway.
+    expect(baca('pages/SystemHealth.tsx')).toContain('handleResetBreaker');
     expect(baca('pages/RoutingRules.tsx')).toContain('handleResetBreaker');
     expect(baca('components/budgets/BudgetCard.tsx')).toContain('onReset');
   });
@@ -255,7 +265,9 @@ describe('B-1123: keluarga "Throughput" menjadi "Laju Permintaan" / "Laju I/O"',
   });
 
   it('SystemTelemetrySection: "Throughput I/O" menjadi "Laju I/O"', () => {
-    const src = baca('components/dashboard/SystemTelemetrySection.tsx');
+    // Refaktor UI/UX Des 2026: SystemTelemetrySection dilebur ke panel
+    // Runtime Kesehatan Sistem.
+    const src = baca('components/health/PanelRuntime.tsx');
     expect(src).not.toContain('Throughput I/O');
     expect(src).toContain("t('dasbor.lajuIo')");
   });
@@ -279,7 +291,9 @@ describe('B-1123: keluarga "Throughput" menjadi "Laju Permintaan" / "Laju I/O"',
 
 describe('B-1124: nama pemeriksa kesehatan memakai padanan Indonesia', () => {
   it('kelima nama diterjemahkan di kedua situs definisi SystemHealthSection', () => {
-    const src = baca('components/observability/SystemHealthSection.tsx');
+    // Refaktor UI/UX Des 2026: kedua situs definisi (awal + hasil uji)
+    // kini di components/health/pemeriksaan.ts.
+    const src = baca('components/health/pemeriksaan.ts');
     expect(src).not.toContain('Gateway Core & HTTP Proxy');
     expect(src).not.toContain('Redis Response Caching Engine');
     expect(src).not.toContain('PostgreSQL Database & Pool');

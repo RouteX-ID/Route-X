@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../api/client';
-import type { TimeSeriesPoint, BreakdownItem, Diagnostics, ObservabilitySummary, ResponseCacheStats } from '../types';
+import type { TimeSeriesPoint, BreakdownItem, ObservabilitySummary, ResponseCacheStats } from '../types';
 import { Button } from '../components/common/Button';
 import { PageHeader } from '../components/common/PageHeader';
 import {
@@ -13,14 +13,10 @@ import {
   CartesianGrid,
   type TooltipContentProps,
 } from 'recharts';
-import {
-  RefreshCw,
-  Database,
-  Zap,
-} from 'lucide-react';
+import { ArrowUpRight, RefreshCw } from 'lucide-react';
 import { QueryError } from '../components/common/QueryError';
-import { SystemHealthSection } from '../components/observability/SystemHealthSection';
 import { keadaanMuat } from '../lib/keadaanMuat';
+import { RUTE } from '../lib/navigasi';
 import {
   formatTanggalSingkat,
   formatTanggalWaktu,
@@ -34,6 +30,8 @@ import { localeAktif, t as terjemah, tJamak as terjemahJamak } from '../lib/baha
 import { useBahasa } from '../lib/bahasa/BahasaProvider';
 import type { KunciBahasa } from '../lib/bahasa/kamus-id';
 import { pesanGalatMentah } from '../utils/error';
+import { KpiStrip, KpiCell } from '../components/common/KpiStrip';
+import { kelasTrekSegmen, kelasSegmen } from '../components/common/kelasSegmen';
 
 // W4-B09: animasi bagan Recharts berjalan lewat JavaScript, bukan
 // CSS — blok prefers-reduced-motion di index.css tidak
@@ -159,10 +157,9 @@ const LABEL_IRISAN_KOSONG: Record<'provider' | 'model' | 'api_key', KunciBahasa>
 };
 
 interface ObservabilityProps {
-  // B-1208/L-06 (Putaran #25): navigasi App.navigate diteruskan ke
-  // SystemHealthSection agar kedua tombol tautannya melewati penjaga
-  // navigasi global; tanpa prop, section memakai fallback hash
-  // langsung (render mandiri di spec komponen).
+  // B-1208/L-06 (Putaran #25): navigasi App.navigate (berpenjaga).
+  // Refaktor UI/UX Des 2026: dipakai satu tautan senyap ke Kesehatan
+  // Sistem; tanpa prop (render mandiri di spec) tautan tidak dirender.
   onNavigate?: (path: string) => void;
 }
 
@@ -185,11 +182,9 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
   // lama, dan angka turunannya (KPI laju dkk.) mencampur total lama
   // dengan windowSeconds baru.
   const [summaryWindow, setSummaryWindow] = useState<string | null>(null);
-  const [diag, setDiag] = useState<Diagnostics | null>(null);
   const [cacheStats, setCacheStats] = useState<ResponseCacheStats | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | { kunci: KunciBahasa } | null>(null);
-  const [diagnosticsError, setDiagnosticsError] = useState<string | null>(null);
   // Peringatan muatan parsial (B-225): sebagian sumber gagal tetapi
   // halaman tetap tampil — kegagalannya harus terlihat, bukan diam.
   const [partialError, setPartialError] = useState<KunciBahasa[] | null>(null);
@@ -204,13 +199,6 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
   // wajib menyebut angka itu data terakhir, bukan pengukuran segar.
   const [dataTerakhirPada, setDataTerakhirPada] = useState<number | null>(null);
 
-  // Live test ping
-  const [isTestingLive, setIsTestingLive] = useState(false);
-  // B-1051: ref sinkron penjaga lapis 1 handleTestLive.
-  const testingLiveRef = React.useRef(false);
-  const [liveTestLatency, setLiveTestLatency] = useState<number | null>(null);
-  const [liveTestError, setLiveTestError] = useState<string | null>(null);
-
   // P-01: sumbu memakai formatter terpusat id-ID 24 jam (lib/formatWaktu).
   const formatXAxis = (tickItem: string) => {
     if (!tickItem) return '';
@@ -222,7 +210,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
 
   const formatYAxis = (val: number) => {
     if (metric === 'cost') return formatUSD(val, Number.isInteger(val) ? 0 : 4);
-    if (metric === 'latency') return `${formatDesimal(val, Number.isInteger(val) ? 0 : 1)}ms`;
+    if (metric === 'latency') return `${formatDesimal(val, Number.isInteger(val) ? 0 : 1)} ms`;
     if (metric === 'error_rate') return `${formatDesimal(val, Number.isInteger(val) ? 0 : 2)}%`;
     if (metric === 'throughput') return t('observabilitas.sumbuPerDetik', { nilai: formatDesimal(val, Number.isInteger(val) ? 0 : 2) });
     if (val >= 1000000) return `${formatDesimal(val / 1000000, 1)}M`;
@@ -291,17 +279,6 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
         setLoadError(null);
         setPartialError(gagal.length > 0 ? gagal : null);
       }
-
-      try {
-        const dRes = await api.system.diagnostics();
-        if (loadReqRef.current !== reqId) return;
-        setDiag(dRes);
-        setDiagnosticsError(null);
-      } catch (err: unknown) {
-        if (loadReqRef.current !== reqId) return;
-        setDiag(null);
-        setDiagnosticsError(pesanGalatMentah(err));
-      }
     } catch (err: unknown) {
       if (loadReqRef.current === reqId) {
         setLoadError(pesanGalatMentah(err));
@@ -310,31 +287,6 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
       if (loadReqRef.current === reqId) {
         setIsLoading(false);
       }
-    }
-  };
-
-  const handleTestLive = async () => {
-    // B-1051 (Putaran #19 K-10): lapis 1 di belakang tombol Uji
-    // Langsung yang ber-isLoading (ref sinkron — klik kedua sebelum
-    // render ulang pun tertahan).
-    if (testingLiveRef.current) return;
-    testingLiveRef.current = true;
-    setIsTestingLive(true);
-    setLiveTestError(null);
-    const start = performance.now();
-    try {
-      await api.system.diagnostics();
-      const end = performance.now();
-      setLiveTestLatency(Math.round(end - start));
-    } catch (err: unknown) {
-      // Kegagalan uji harus TERLIHAT (B-225): versi lama menelan galat
-      // dan tombol sekadar kembali ke label "Uji Latensi" tanpa jejak —
-      // operator tidak bisa membedakan "belum diuji" dari "uji gagal".
-      setLiveTestLatency(null);
-      setLiveTestError(pesanGalatMentah(err));
-    } finally {
-      testingLiveRef.current = false;
-      setIsTestingLive(false);
     }
   };
 
@@ -466,7 +418,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
         description={t('observabilitas.deskripsi')}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-2 bg-bg-surface-2 p-1 rounded-nav border border-border" role="group" aria-label={t('observabilitas.pilihanRentangAria')}>
+            <div className={kelasTrekSegmen} role="group" aria-label={t('observabilitas.pilihanRentangAria')}>
               {['1h', '24h', '7d', '30d'].map((w) => (
                 <button
                   key={w}
@@ -474,11 +426,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
                   aria-pressed={windowTime === w}
                   aria-label={t('umum.rentangWaktuAria', { rentang: labelRentangWaktu(w) })}
                   onClick={() => setWindowTime(w)}
-                  className={`min-h-[44px] sm:min-h-[32px] px-3 py-1 rounded-inner text-xs font-semibold transition-colors cursor-pointer ${
-                    windowTime === w
-                      ? 'bg-bg-surface-2 text-text-primary font-medium border border-border-hover/60'
-                      : 'text-text-secondary hover:text-text-primary'
-                  }`}
+                  className={kelasSegmen(windowTime === w, 'min-h-[44px] sm:min-h-[30px]')}
                 >
                   {labelRentangWaktu(w)}
                 </button>
@@ -494,45 +442,9 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
             >
               {t('umum.segarkan')}
             </Button>
-            {/* B-1662: tombol ini uji latensi ringkas, BUKAN uji
-                checklist penuh — varian diturunkan ke secondary agar
-                satu-satunya tombol primary "Uji Langsung Gateway" di
-                halaman ini adalah pada Kesehatan Sistem (dua tombol
-                bernama mirip membingungkan). B-1817: labelnya kini
-                "Uji Latensi" agar tegas berbeda dari "Uji Langsung
-                Gateway"; B-1818: ukurannya md (38px desktop) sejajar
-                tombol aksi halaman, bukan sm 30px. */}
-            <Button
-              variant="secondary"
-              size="md"
-              onClick={() => void handleTestLive()}
-              isLoading={isTestingLive}
-              aria-label={t('observabilitas.ujiLatensiAria')}
-              icon={<Zap className="w-3.5 h-3.5 text-amber-300" aria-hidden="true" />}
-            >
-              {liveTestLatency !== null ? t('observabilitas.latensiTombol', { ms: liveTestLatency }) : t('observabilitas.ujiLatensi')}
-            </Button>
           </div>
         }
       />
-
-      {/* B-1066: sukses uji langsung terumumkan lewat live region sopan
-          (role="status" + aria-live="polite", pola hasil uji
-          ModelsTab/CreateProviderModal/CLIToolCard) — sebelumnya hasil
-          sukses hanya hidup sebagai teks tombol "Latensi: Xms" yang tidak
-          pernah terumumkan ke teknologi bantu, sementara gagalnya
-          ber-role="alert". */}
-      {liveTestLatency !== null && (
-        <p role="status" aria-live="polite" className="text-xs text-emerald-400">
-          {t('observabilitas.ujiLatensiBerhasil', { ms: liveTestLatency })}
-        </p>
-      )}
-
-      {liveTestError && (
-        <p role="alert" className="text-xs text-rose-400">
-          {t('observabilitas.ujiLatensiGagal', { pesan: liveTestError })}
-        </p>
-      )}
 
       {loadError && <QueryError message={typeof loadError === 'string' ? loadError : t(loadError.kunci)} onRetry={() => void loadData()} />}
 
@@ -564,9 +476,11 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
         </div>
       )}
 
-      {/* 4 KPI Analitik Utama — Fase 4: strip polos berpemisah garis, tanpa kartu/tile ikon */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="min-w-0 bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">
+      {/* 4 KPI Analitik Utama — strip Calm Console: SATU panel samar
+          berpemisah garis rambut (KpiStrip), identik dengan strip Dasbor;
+          bukan empat kartu bertumpuk. */}
+      <KpiStrip>
+        <KpiCell>
           <span className="text-label font-medium uppercase tracking-wider text-text-muted block">
             {t('observabilitas.kpiLajuJumlah', { rentang: labelRentangWaktu(windowTime) })}
           </span>
@@ -589,9 +503,9 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
               </div>
             </>
           )}
-        </div>
+        </KpiCell>
 
-        <div className="min-w-0 bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">
+        <KpiCell>
           <span className="text-label font-medium uppercase tracking-wider text-text-muted block">
             {t('observabilitas.tingkatKesalahan')}
           </span>
@@ -624,9 +538,9 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
               </div>
             </>
           )}
-        </div>
+        </KpiCell>
 
-        <div className="min-w-0 bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">
+        <KpiCell>
           <span className="text-label font-medium uppercase tracking-wider text-text-muted block">
             {t('observabilitas.konsumsiTokenBiaya')}
           </span>
@@ -654,9 +568,9 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
               </div>
             </>
           )}
-        </div>
+        </KpiCell>
 
-        <div className="min-w-0 bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">
+        <KpiCell>
           <span className="text-label font-medium uppercase tracking-wider text-text-muted block">
             {t('observabilitas.rasioKenaCache')}
           </span>
@@ -690,15 +604,20 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
               ? t('observabilitas.statistikCacheTidakTersedia')
               : t('observabilitas.kenaEntri', { kena: cacheStats.hits ?? 0, entri: cacheStats.total_entries ?? 0 })}
           </div>
-        </div>
-      </div>
+        </KpiCell>
+      </KpiStrip>
 
       {/* Metric Selector & Main Time Series Chart */}
       <section aria-label={t('observabilitas.deretJudul')} className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           {/* B-865: judul seksi halaman = h2 (sebelumnya h3 melompat dari h1). */}
           <h2 className="text-sm font-medium text-text-primary tracking-tight">{t('observabilitas.deretJudul')}</h2>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 max-w-full" role="group" aria-label={t('observabilitas.pilihanMetrikAria')}>
+          {/* Refaktor UI/UX Des 2026: pemilih metrik memakai kontrol
+              segmen bersama (kelasTrekSegmen/kelasSegmen) seperti
+              pemilih rentang — garis bawah aksen lama mewarnai pilihan
+              informasional, padahal aksen hanya untuk aksi. Trek
+              menggulir mendatar di ponsel alih-alih membungkus. */}
+          <div className={`${kelasTrekSegmen} overflow-x-auto`} role="group" aria-label={t('observabilitas.pilihanMetrikAria')}>
             {(
               [
                 { key: 'requests', labelKunci: 'umum.permintaan' },
@@ -715,11 +634,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
                 aria-pressed={metric === m.key}
                 aria-label={t('observabilitas.metrikAria', { label: t(m.labelKunci) })}
                 onClick={() => setMetric(m.key)}
-                className={`min-h-[44px] sm:min-h-[30px] min-w-[44px] sm:min-w-0 py-1 text-label sm:text-xs transition-colors whitespace-nowrap text-center cursor-pointer border-b-2 ${
-                  metric === m.key
-                    ? 'border-accent text-text-primary font-semibold'
-                    : 'border-transparent text-text-muted hover:text-text-primary'
-                }`}
+                className={kelasSegmen(metric === m.key, 'min-h-[44px] sm:min-h-[30px] min-w-[44px] sm:min-w-0')}
               >
                 {t(m.labelKunci)}
               </button>
@@ -734,7 +649,7 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
           {isLoading && seriesAktif.length === 0 ? (
             <div className="h-full flex items-center justify-center">
               <div className="animate-pulse flex flex-col items-center gap-2.5 text-text-muted text-xs">
-                <RefreshCw className="w-5 h-5 animate-spin text-accent-text" aria-hidden="true" />
+                <RefreshCw className="w-5 h-5 animate-spin text-text-muted" aria-hidden="true" />
                 <span>{t('observabilitas.memuatTelemetri')}</span>
               </div>
             </div>
@@ -806,159 +721,95 @@ export const Observability: React.FC<ObservabilityProps> = ({ onNavigate }) => {
         )}
       </section>
 
-      {/* Breakdown Komposisi & Runtime Server */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <section aria-label={t('observabilitas.komposisiJudul')} className="lg:col-span-2 bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            {/* B-865: judul seksi halaman = h2. */}
-            <h2 className="text-sm font-medium text-text-primary tracking-tight">{t('observabilitas.komposisiJudul')}</h2>
-            <div className="flex items-center gap-4 max-w-full">
-              {(['provider', 'model', 'api_key'] as const).map((b) => (
-                <button
-                  key={b}
-                  type="button"
-                  aria-pressed={breakdownBy === b}
-                  onClick={() => setBreakdownBy(b)}
-                  className={`min-h-[44px] sm:min-h-[30px] min-w-[44px] sm:min-w-0 py-0.5 text-xs uppercase font-mono whitespace-nowrap text-center cursor-pointer transition-colors border-b-2 ${
-                    breakdownBy === b
-                      ? 'border-accent text-text-primary font-semibold'
-                      : 'border-transparent text-text-muted hover:text-text-primary'
-                  }`}
-                >
-                  {t(LABEL_BREAKDOWN[b])}
-                </button>
+      {/* Komposisi lalu lintas — Refaktor UI/UX Des 2026: kartu "Server
+          Aktif & Pool Koneksi" di sebelahnya pindah ke Kesehatan Sistem
+          (panel Runtime), jadi seksi ini selebar halaman dan barisnya
+          dua kolom di desktop agar tidak menjadi batang sepanjang layar. */}
+      <section aria-label={t('observabilitas.komposisiJudul')} className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          {/* B-865: judul seksi halaman = h2. */}
+          <h2 className="text-sm font-medium text-text-primary tracking-tight">{t('observabilitas.komposisiJudul')}</h2>
+          <div className={kelasTrekSegmen} role="group" aria-label={t('observabilitas.pilihanDimensiAria')}>
+            {(['provider', 'model', 'api_key'] as const).map((b) => (
+              <button
+                key={b}
+                type="button"
+                aria-pressed={breakdownBy === b}
+                onClick={() => setBreakdownBy(b)}
+                className={kelasSegmen(breakdownBy === b, 'min-h-[44px] sm:min-h-[30px] min-w-[44px] sm:min-w-0')}
+              >
+                {t(LABEL_BREAKDOWN[b])}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="pt-4 grid grid-cols-1 lg:grid-cols-2 gap-x-8 gap-y-3">
+          {isLoading && breakdownsAktif.length === 0 ? (
+            <div className="space-y-3 py-2 animate-pulse lg:col-span-2">
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="space-y-1.5">
+                  <div className="flex justify-between">
+                    <div className="h-3.5 bg-bg-surface-2 rounded w-24" />
+                    <div className="h-3.5 bg-bg-surface-2 rounded w-16" />
+                  </div>
+                  <div className="w-full h-2 bg-bg-surface-2 rounded-full" />
+                </div>
               ))}
             </div>
-          </div>
-          <div className="space-y-3 pt-4">
-            {isLoading && breakdownsAktif.length === 0 ? (
-              <div className="space-y-3 py-2 animate-pulse">
-                {[1, 2, 3].map((i) => (
-                  <div key={i} className="space-y-1.5">
-                    <div className="flex justify-between">
-                      <div className="h-3.5 bg-bg-surface-2 rounded w-24" />
-                      <div className="h-3.5 bg-bg-surface-2 rounded w-16" />
-                    </div>
-                    <div className="w-full h-2 bg-bg-surface-2 rounded-full" />
-                  </div>
-                ))}
-              </div>
-            ) : keadaanMuat({ memuat: isLoading, gagal: rincianGagal, jumlah: breakdownsAktif.length }) === 'gagal' ? (
-              // B-397: sumber rincian gagal — kosong berarti belum
-              // terukur, bukan "belum ada data".
-              <p className="text-xs text-text-muted py-6 text-center">{t('observabilitas.rincianBelumDimuat')}</p>
-            ) : breakdownsAktif.length === 0 ? (
-              <p className="text-xs text-text-muted py-6 text-center">{t('observabilitas.belumAdaRincian')}</p>
-            ) : (
-              breakdownsAktif.map((item) => {
-                const labelIrisan = item.name || item.id || t(LABEL_IRISAN_KOSONG[breakdownBy]);
-                return (
-                <div key={item.id} className="space-y-1">
-                  <div className="flex justify-between text-xs">
-                    <span className="font-semibold text-text-primary">{labelIrisan}</span>
-                    <span className="font-mono text-text-secondary">
-                      {tJamak('observabilitas.permintaanPersenSatu', 'observabilitas.permintaanPersenLain', item.requests ?? 0, { jumlah: formatAngka(item.requests ?? 0), persen: formatPersen(item.percentage ?? 0) })}
-                    </span>
-                  </div>
-                  {/* W2-17: semantik progressbar pada batang
-                      komposisi — nilai yang sama tersedia sebagai
-                      teks di baris di atas batang ini. */}
-                  <div
-                    role="progressbar"
-                    aria-label={t('observabilitas.pangsaAria', { label: labelIrisan })}
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    aria-valuenow={Math.round(Math.min(100, Math.max(0, item.percentage ?? 0)))}
-                    className="w-full h-[5px] bg-bg-surface-2 rounded-full overflow-hidden"
-                  >
-                    <div
-                      className="h-full bg-accent transition-all duration-500 rounded-full"
-                      style={{ width: `${Math.min(100, Math.max(2, item.percentage ?? 0))}%` }}
-                    />
-                  </div>
-                </div>
-                );
-              })
-            )}
-          </div>
-        </section>
-
-        {/* Live Pool & Diagnostics */}
-        <section aria-label={t('observabilitas.serverPoolJudul')} className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">
-          <div>
-            {/* B-865: judul seksi halaman = h2; urutan tingkat kini
-                mengikuti urutan tampil (Kesehatan Sistem h2 tampil
-                sesudah ketiga seksi ini, bukan sebelumnya). */}
-            <h2 className="text-sm font-medium text-text-primary tracking-tight">{t('observabilitas.serverPoolJudul')}</h2>
-          </div>
-          <div className="pt-4">
-          {isLoading && !diag && !diagnosticsError ? (
-            <div className="space-y-4 animate-pulse">
-              <div className="h-4 bg-bg-surface-2 rounded w-full" />
-              <div className="space-y-2 text-xs pt-1">
-                <div className="h-4 bg-bg-surface-2 rounded w-full" />
-                <div className="h-4 bg-bg-surface-2 rounded w-4/5" />
-                <div className="h-4 bg-bg-surface-2 rounded w-3/4" />
-                <div className="h-4 bg-bg-surface-2 rounded w-2/3" />
-              </div>
-            </div>
-          ) : diagnosticsError ? (
-            <QueryError message={diagnosticsError} onRetry={() => void loadData()} />
+          ) : keadaanMuat({ memuat: isLoading, gagal: rincianGagal, jumlah: breakdownsAktif.length }) === 'gagal' ? (
+            // B-397: sumber rincian gagal — kosong berarti belum
+            // terukur, bukan "belum ada data".
+            <p className="text-xs text-text-muted py-6 text-center lg:col-span-2">{t('observabilitas.rincianBelumDimuat')}</p>
+          ) : breakdownsAktif.length === 0 ? (
+            <p className="text-xs text-text-muted py-6 text-center lg:col-span-2">{t('observabilitas.belumAdaRincian')}</p>
           ) : (
-            <div className="space-y-4">
-              <div className="py-1">
-                <div className="flex items-center justify-between text-xs mb-1">
-                  <span className="text-text-secondary flex items-center gap-1.5">
-                    <Database className="w-3.5 h-3.5 text-accent-text" aria-hidden="true" />
-                    {t('observabilitas.postgresqlPool')}
-                  </span>
-                  <span className="font-mono font-bold text-text-primary">
-                    {/* B-615: blok db_pool ABSEN → "—", bukan "0 / 0"
-                        karangan (seperti SystemHealthSection yang sudah
-                        menampilkan "Blok db_pool tidak tersedia"). */}
-                    {diag?.db_pool ? `${diag.db_pool.total_conns ?? 0} / ${diag.db_pool.max_conns ?? 0}` : '—'}
+            breakdownsAktif.map((item) => {
+              const labelIrisan = item.name || item.id || t(LABEL_IRISAN_KOSONG[breakdownBy]);
+              return (
+              <div key={item.id} className="space-y-1">
+                <div className="flex justify-between text-xs">
+                  <span className="font-semibold text-text-primary">{labelIrisan}</span>
+                  <span className="font-mono text-text-secondary">
+                    {tJamak('observabilitas.permintaanPersenSatu', 'observabilitas.permintaanPersenLain', item.requests ?? 0, { jumlah: formatAngka(item.requests ?? 0), persen: formatPersen(item.percentage ?? 0) })}
                   </span>
                 </div>
-                <div className="text-label text-text-muted font-mono flex justify-between">
-                  {diag?.db_pool ? (
-                    <>
-                      <span>{t('observabilitas.nganggur', { jumlah: diag.db_pool.idle_conns ?? 0 })}</span>
-                      <span>{t('observabilitas.terpakai', { jumlah: diag.db_pool.acquired_conns ?? 0 })}</span>
-                    </>
-                  ) : (
-                    <span>{t('observabilitas.blokDbPool')}</span>
-                  )}
+                {/* W2-17: semantik progressbar pada batang
+                    komposisi — nilai yang sama tersedia sebagai
+                    teks di baris di atas batang ini. */}
+                <div
+                  role="progressbar"
+                  aria-label={t('observabilitas.pangsaAria', { label: labelIrisan })}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={Math.round(Math.min(100, Math.max(0, item.percentage ?? 0)))}
+                  className="w-full h-[5px] bg-bg-surface-2 rounded-full overflow-hidden"
+                >
+                  <div
+                    className="h-full bg-accent transition-all duration-500 rounded-full"
+                    style={{ width: `${Math.min(100, Math.max(2, item.percentage ?? 0))}%` }}
+                  />
                 </div>
               </div>
-
-              <div className="space-y-2 text-xs">
-                <div className="flex justify-between py-1 border-b border-border/40">
-                  <span className="text-text-muted">{t('observabilitas.versiGateway')}</span>
-                  <span className="font-mono font-semibold text-text-primary">{diag?.version || t('observabilitas.tidakTersedia')}</span>
-                </div>
-                <div className="flex justify-between py-1 border-b border-border/40">
-                  <span className="text-text-muted">{t('observabilitas.runtimeGo')}</span>
-                  <span className="font-mono text-text-primary">{diag?.go_version || t('observabilitas.tidakTersedia')}</span>
-                </div>
-                <div className="flex justify-between py-1 border-b border-border/40">
-                  <span className="text-text-muted">{t('dasbor.goroutines')}</span>
-                  <span className="font-mono text-text-primary">{diag?.num_goroutine ?? 0}</span>
-                </div>
-                <div className="flex justify-between py-1">
-                  <span className="text-text-muted">{t('observabilitas.memoriTerpakai')}</span>
-                  {/* B-1443: backend tidak pernah menerbitkan memory_allocated_mb;
-                      sumber nyatanya DiagnosticsDTO.memory.alloc_bytes. */}
-                  <span className="font-mono text-text-primary">{diag?.memory ? Math.round(diag.memory.alloc_bytes / 1048576) : 0} MB</span>
-                </div>
-              </div>
-            </div>
+              );
+            })
           )}
         </div>
-        </section>
-      </div>
+      </section>
 
-      {/* Kesehatan Sistem — konsolidasi isi Diagnostics (Fase 2 R6) */}
-      <SystemHealthSection onNavigate={onNavigate} />
+      {/* Refaktor UI/UX Des 2026: daftar periksa, pemutus sirkuit,
+          pekerja latar, runtime, dan Uji Latensi pindah ke halaman
+          Kesehatan Sistem. Satu tautan senyap menunjukkan jalan bagi
+          operator yang mencarinya di sini. */}
+      {onNavigate && (
+        <button
+          type="button"
+          onClick={() => onNavigate(RUTE.kesehatan)}
+          className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-[28px] text-xs text-text-secondary hover:text-text-primary hover:underline cursor-pointer rounded focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+        >
+          {t('observabilitas.tautanKesehatan')}
+          <ArrowUpRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+        </button>
+      )}
     </div>
   );
 };

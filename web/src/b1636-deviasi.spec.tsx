@@ -47,12 +47,16 @@ describe('B-1636 batch deviasi sensus simetri', () => {
   });
 
   it('DS-02: kartu SystemHealthSection ber-padding 12 ponsel / 20 desktop', () => {
-    const s = baca('components/observability/SystemHealthSection.tsx');
+    // Refaktor UI/UX Des 2026: SystemHealthSection dipecah ke panel
+    // Kesehatan Sistem yang berbagi satu kelas panel (health/kelas.ts).
+    const s = baca('components/health/kelas.ts');
     expect(s).not.toContain('p-3 sm:p-4');
     expect(s).toContain('p-3 sm:p-5');
   });
 
   it('DS-03: strip ringkasan Provider ber-padding vertikal desktop 20px', () => {
+    // Tahap 2 Pantau: Penyedia (Gateway) belum migrasi — asersi perilaku saat ini;
+    // bentuk final refaktor menyusul pada tahapnya.
     const p = baca('components/providers/ShowcasePreset.tsx');
     expect(p).toContain('px-3 py-3 sm:px-5 sm:py-5');
     expect(p).not.toContain('px-3 py-3 sm:px-5 sm:py-4');
@@ -98,6 +102,9 @@ describe('B-1636 batch deviasi sensus simetri', () => {
 
   it('DS-10 opsi A: tab Pengaturan berlantai 44px di ponsel', () => {
     const s = baca('pages/Settings.tsx');
+    // Refaktor UI/UX Des 2026: kelima tab kini dirender dari satu peta
+    // TAB_PENGATURAN — satu kelas tombol berlantai 44px ponsel dipakai
+    // semua tab (dulu empat salinan kelas yang sama).
     expect(s).toContain('{TAB_PENGATURAN.map(');
     expect(s.match(/min-h-\[44px\] lg:min-h-0/g)?.length).toBe(1);
   });

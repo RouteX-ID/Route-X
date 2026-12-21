@@ -1,7 +1,7 @@
 import React from 'react';
 import { ChevronRight } from 'lucide-react';
 import { StatusDot } from '../common/StatusDot';
-import { kelasSelIsi } from '../common/DataTableShell';
+import { kelasSelIsiPadat, kelasAngka, kelasBarisPadat } from '../common/DataTableShell';
 import { formatUSD } from '../../utils/money';
 import { labelStatusBiaya, labelModel } from '../../lib/labelStatus';
 import { formatWaktu, formatTanggalWaktu, formatDurasiMs } from '../../lib/formatWaktu';
@@ -9,9 +9,9 @@ import { formatAngka } from '../../lib/formatToken';
 import type { RequestLog } from '../../types';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 import {
-  getHttpStatusDotVariant,
-  getLatencyPillStyle,
-  getHttpStatusColor,
+  getRequestDotVariant,
+  getHttpStatusTextClass,
+  ringkasIdPermintaan,
 } from './utils';
 
 export interface RequestTableRowProps {
@@ -19,6 +19,15 @@ export interface RequestTableRowProps {
   onInspect: (req: RequestLog) => void;
 }
 
+// Refaktor UI/UX Des 2026 — baris PADAT satu baris teks. Audit
+// mengukur baris lama 63–64px: tiap sel menumpuk dua baris (status +
+// chip "Unary HTTP", model + penyedia, token + biaya, durasi + pil
+// latensi + TTFT, jam + IP) di atas py-3. Kini setiap nilai mendapat
+// kolomnya sendiri dalam satu baris (±29px), kolom angka rata kanan
+// dengan digit tabular, teks sekunder redup. Pil latensi berwarna
+// dibuang (lihat utils.ts); warna hanya pada titik/kode status.
+// Kolom yang kurang penting untuk pemindaian (TTFT, Klien, ID)
+// disembunyikan di bawah lg — nilainya PENUH tetap di drawer detail.
 export const RequestTableRow: React.FC<RequestTableRowProps> = ({
   request,
   onInspect,
@@ -31,8 +40,6 @@ export const RequestTableRow: React.FC<RequestTableRowProps> = ({
   };
 
   const { t } = useBahasa();
-  const latencyStyle = getLatencyPillStyle(request.duration_ms);
-  const statusColor = getHttpStatusColor(request.status_code);
   // S-01: baris BUKAN hari ini wajib membawa tanggal — tanpa itu
   // permintaan lama tak bisa dibedakan dari permintaan hari ini
   // (kolom ini hanya menampilkan jam). Penanda dihitung dari
@@ -43,6 +50,8 @@ export const RequestTableRow: React.FC<RequestTableRowProps> = ({
     tanggalPermintaan.getFullYear() === sekarang.getFullYear() &&
     tanggalPermintaan.getMonth() === sekarang.getMonth() &&
     tanggalPermintaan.getDate() === sekarang.getDate();
+  const namaModel = labelModel(request.requested_model || request.model_id);
+  const namaPenyedia = request.provider_name || request.provider_id || '-';
 
   return (
     <tr
@@ -51,120 +60,100 @@ export const RequestTableRow: React.FC<RequestTableRowProps> = ({
       onKeyDown={handleKeyDown}
       onClick={() => onInspect(request)}
       aria-label={t('permintaan.lihatDetailAria', { id: request.request_id, status: request.status_code })}
-      className="hover:bg-bg-surface-2/60 active:bg-bg-surface-2 cursor-pointer transition-colors group focus:outline-none focus-visible:bg-bg-surface-2 focus-visible:ring-1 focus-visible:ring-accent"
+      className={`${kelasBarisPadat} group`}
       data-testid={`request-row-${request.request_id}`}
     >
-      {/* Kolom 1: Status & Request ID */}
-      <td className={kelasSelIsi}>
-        <div className="flex items-center gap-2">
-          {/* P-03: kode status tampil SATU kali — badge di bawah.
-              Titik berdiri sendiri tanpa teks kode polos pendamping
-              (label kosong menekan label bawaan StatusDot). */}
-          <StatusDot
-            status={getHttpStatusDotVariant(request.status_code)}
-            label=""
-          />
-          <span
-            className={`font-mono font-bold text-xs px-1.5 py-0.5 rounded border ${statusColor.bg} ${statusColor.text} ${statusColor.border}`}
-          >
+      {/* Status — P-03: kode status tampil SATU kali. Titik membawa
+          status (termasuk stream 200 ber-error_type); angka netral
+          untuk 2xx, amber/rose hanya untuk 4xx/5xx. */}
+      <td className={`${kelasSelIsiPadat} whitespace-nowrap`}>
+        <span className="inline-flex items-center gap-2" title={request.error_type || undefined}>
+          <StatusDot status={getRequestDotVariant(request)} label="" />
+          <span className={`font-mono tabular-nums font-medium ${getHttpStatusTextClass(request.status_code)}`}>
             {request.status_code}
           </span>
-          {/* B-963: nilai penuh pada title elemen terpotong (pola B-890). */}
-          <span className="font-mono font-medium text-text-primary truncate max-w-[140px]" title={request.request_id}>
-            {request.request_id}
-          </span>
-        </div>
-        <div className="text-label text-text-muted font-mono mt-1 flex items-center gap-1.5">
-          <span className="px-1.5 py-0.5 rounded bg-bg-surface-3/60 text-text-secondary border border-border/50 text-label">
-            {request.is_stream ? 'Stream (SSE)' : 'Unary HTTP'}
-          </span>
-        </div>
+        </span>
       </td>
 
-      {/* Kolom 2: Model & Provider */}
-      <td className={kelasSelIsi}>
-        <div className="font-semibold text-text-primary flex items-center gap-1.5">
-          <span>{labelModel(request.requested_model || request.model_id)}</span>
-        </div>
-        {/* B-1063: title nilai penuh pada nama provider terpotong
-            (pola B-890/B-963); nilai PENUH juga tampil di inspektor. */}
-        <div
-          className="text-label text-text-muted font-mono mt-0.5 truncate max-w-[160px]"
-          title={request.provider_name || request.provider_id || undefined}
-        >
-          {request.provider_name || request.provider_id || '-'}
-        </div>
+      {/* Waktu — P-01/S-01: formatter terpusat id-ID 24 jam; baris
+          bukan-hari-ini memakai formatTanggalWaktu ("14 Nov 2026,
+          08.15"), sama persis dengan Log Audit. */}
+      <td className={`${kelasSelIsiPadat} whitespace-nowrap tabular-nums text-text-muted`}>
+        {hariIni ? formatWaktu(request.created_at) : formatTanggalWaktu(request.created_at)}
       </td>
 
-      {/* Kolom 3: Token & Biaya */}
-      <td className={kelasSelIsi}>
-        <div className="font-mono text-text-primary font-medium">
-          {request.total_tokens != null ? `${formatAngka(request.total_tokens)} tok` : '-'}
-          {/* W2-01: taksiran lantai WAJIB berlabel — teks redup yang
-              selalu terlihat (bukan hanya tooltip). 'upstream' dan
-              null (tidak tercatat) tampil polos tanpa penanda. */}
-          {request.usage_source === 'lantai' && (
-            <span
-              className="ml-1.5 font-mono text-label text-text-muted"
-              title={t('permintaan.tokenLantaiJudul')}
-            >
-              {t('permintaan.lantai')}
-            </span>
-          )}
-        </div>
-        <div className="text-label text-text-primary font-mono mt-0.5">
-          {request.unpriced ? (
-            <span className="text-amber-400" title={t('permintaan.belumAdaHargaJudul')}>
-              {labelStatusBiaya('UNPRICED')}
-            </span>
-          ) : (
-            formatUSD(request.cost_usd, 6)
-          )}
-        </div>
+      {/* Model — nilai utama baris; penanda SSE redup sebaris hanya
+          untuk stream (dulu chip "Unary HTTP"/"Stream (SSE)" berbingkai
+          di SETIAP baris). */}
+      <td className={`${kelasSelIsiPadat} whitespace-nowrap`}>
+        <span className="font-medium text-text-primary">{namaModel}</span>
+        {request.is_stream && (
+          <span className="ml-1.5 font-mono text-label text-text-muted">SSE</span>
+        )}
       </td>
 
-      {/* Kolom 4: Durasi & Latency Pill & TTFT */}
-      <td className={kelasSelIsi}>
-        <div className="flex items-center gap-1.5">
-          <span className="font-mono text-text-primary font-semibold">{formatDurasiMs(request.duration_ms)}</span>
-          {/* Latency Pill (<100ms hijau, <300ms biru, >500ms kuning) */}
+      {/* Penyedia — B-1063: title nilai penuh; lebar kolom cukup
+          untuk nama penyedia lazim sehingga pemotongan hanya terjadi
+          pada nama yang benar-benar panjang. */}
+      <td className={`${kelasSelIsiPadat} max-w-[200px]`}>
+        <span className="block truncate text-text-secondary" title={namaPenyedia}>
+          {namaPenyedia}
+        </span>
+      </td>
+
+      {/* Token — W2-01: taksiran lantai WAJIB berlabel teks redup yang
+          selalu terlihat (bukan hanya tooltip). */}
+      <td className={`${kelasSelIsiPadat} ${kelasAngka} text-text-primary`}>
+        {request.total_tokens != null ? formatAngka(request.total_tokens) : '-'}
+        {request.usage_source === 'lantai' && (
           <span
-            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-chip text-label font-mono font-bold border ${latencyStyle.bg} ${latencyStyle.text} ${latencyStyle.border}`}
-            title={t('permintaan.latensiJudul', { durasi: formatDurasiMs(request.duration_ms), label: latencyStyle.label })}
+            className="ml-1.5 font-mono text-label text-text-muted"
+            title={t('permintaan.tokenLantaiJudul')}
           >
-            <span className={`w-1.5 h-1.5 rounded-full ${latencyStyle.dot}`} aria-hidden="true" />
-            <span>{latencyStyle.label}</span>
+            {t('permintaan.lantai')}
           </span>
-        </div>
-        <div className="text-label text-text-muted font-mono mt-0.5">
-          {request.ttft_ms != null ? `TTFT: ${formatDurasiMs(request.ttft_ms)}` : '-'}
-        </div>
+        )}
       </td>
 
-      {/* Kolom 5: Waktu & Klien */}
-      <td className={kelasSelIsi}>
-        <div className="text-text-primary font-mono text-label">
-          {/* P-01: formatter terpusat id-ID 24 jam (dulu toLocaleTimeString
-              locale bawaan — tampil "4:07:24 PM" pada peramban en-US). */}
-          {/* S-01: baris bukan-hari-ini memakai formatTanggalWaktu —
-              formatter yang sama persis dengan Log Audit
-              ("14 Nov 2026, 08.15"); baris hari ini tetap jam saja. */}
-          {hariIni ? formatWaktu(request.created_at) : formatTanggalWaktu(request.created_at)}
-        </div>
-        {/* B-963: nilai penuh pada title elemen terpotong (pola B-890). */}
-        <div className="text-label text-text-muted font-mono mt-0.5 truncate max-w-[120px]" title={request.client_ip || undefined}>
-          {request.client_ip || '-'}
-        </div>
+      {/* Biaya — B-190: belum berharga ≠ gratis. */}
+      <td className={`${kelasSelIsiPadat} ${kelasAngka} text-text-primary`}>
+        {request.unpriced ? (
+          <span className="text-amber-400" title={t('permintaan.belumAdaHargaJudul')}>
+            {labelStatusBiaya('UNPRICED')}
+          </span>
+        ) : (
+          formatUSD(request.cost_usd, 6)
+        )}
       </td>
 
-      {/* Kolom 6: Aksi */}
-      <td className="py-3 px-4 text-right">
-        {/* B-1673: "Detail" kini selalu terlihat redup (opacity-60)
-            dan menyala penuh saat hover/fokus — sebelumnya
-            opacity-0 membuat kolom Aksi tampak kosong dan baris
-            tak terlihat dapat diklik. */}
-        <span className="inline-flex items-center gap-1 text-accent-text transition-opacity font-medium">
-          {t('permintaan.detail')} <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+      {/* Latensi — teks polos redup, satuan berspasi ("812 ms"). */}
+      <td className={`${kelasSelIsiPadat} ${kelasAngka} text-text-secondary`}>
+        {formatDurasiMs(request.duration_ms)}
+      </td>
+
+      {/* TTFT — hanya ada untuk stream; "—" redup bila tidak ada. */}
+      <td className={`${kelasSelIsiPadat} ${kelasAngka} text-text-muted hidden lg:table-cell`}>
+        {request.ttft_ms != null ? formatDurasiMs(request.ttft_ms) : '—'}
+      </td>
+
+      {/* Klien — B-963: title nilai penuh. */}
+      <td className={`${kelasSelIsiPadat} whitespace-nowrap font-mono text-text-muted hidden xl:table-cell`}>
+        <span title={request.client_ip || undefined}>{request.client_ip || '-'}</span>
+      </td>
+
+      {/* ID permintaan — diringkas di tengah (ringkasIdPermintaan);
+          B-963: nilai penuh pada title. */}
+      <td className={`${kelasSelIsiPadat} whitespace-nowrap font-mono text-text-muted hidden lg:table-cell`}>
+        <span title={request.request_id}>{ringkasIdPermintaan(request.request_id)}</span>
+      </td>
+
+      {/* Affordance detail — B-1673: selalu terlihat; kini teks redup
+          yang menyala saat hover baris, bukan tautan aksen di setiap
+          baris (aksen dicadangkan untuk aksi utama halaman). */}
+      <td className={`${kelasSelIsiPadat} text-right whitespace-nowrap`}>
+        <span className="inline-flex items-center gap-0.5 text-text-muted group-hover:text-text-primary transition-colors">
+          {t('permintaan.detail')}
+          <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
         </span>
       </td>
     </tr>

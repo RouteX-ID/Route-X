@@ -43,8 +43,12 @@ const MOCK_REQUEST: RequestLog = {
   created_at: '2026-09-25T10:00:00Z',
 };
 
+// Refaktor UI/UX Des 2026: baris tabel padat meringkas ID panjang di
+// TENGAH (ringkasIdPermintaan) dengan title nilai penuh; kartu ponsel
+// tenang tidak lagi memuat ID/IP (pindah ke drawer detail), dan drawer
+// kini juga menampilkan IP klien PENUH.
 describe('baca penuh nilai diagnostik (B-963)', () => {
-  it('RequestTableRow: request_id & client_ip terpotong membawa title nilai penuh', () => {
+  it('RequestTableRow: request_id ringkas & client_ip membawa title nilai penuh', () => {
     render(
       <table>
         <tbody>
@@ -52,21 +56,22 @@ describe('baca penuh nilai diagnostik (B-963)', () => {
         </tbody>
       </table>,
     );
-    const elId = screen.getByText(ID_PENUH);
+    const elId = screen.getByText('3f8a1c2e…89ab');
     expect(elId).toHaveAttribute('title', ID_PENUH);
     const elIp = screen.getByText(IP_PENUH);
     expect(elIp).toHaveAttribute('title', IP_PENUH);
   });
 
-  it('RequestCardMobile: client_ip & request_id terpotong membawa title nilai penuh', () => {
+  it('RequestCardMobile: ID/IP tidak dipotong di kartu — nilai penuh lewat label aksesibel', () => {
     render(<RequestCardMobile request={MOCK_REQUEST} onInspect={vi.fn()} />);
-    const elIp = screen.getByText(IP_PENUH);
-    expect(elIp).toHaveAttribute('title', IP_PENUH);
-    const elId = screen.getByText(`ID: ${ID_PENUH}`);
-    expect(elId).toHaveAttribute('title', ID_PENUH);
+    // Kartu tenang tidak memuat potongan ID/IP (permukaan bacanya drawer).
+    expect(screen.queryByText(IP_PENUH)).toBeNull();
+    expect(screen.queryByText(`ID: ${ID_PENUH}`)).toBeNull();
+    // ID penuh tetap terumumkan lewat nama aksesibel kartu.
+    expect(screen.getByRole('button', { name: `Buka detail permintaan ${ID_PENUH}` })).toBeInTheDocument();
   });
 
-  it('RequestInspectorModal: request_id tampil PENUH sebagai baris detail', () => {
+  it('RequestInspectorModal: request_id & IP klien tampil PENUH sebagai baris detail', () => {
     render(
       <RequestInspectorModal
         isOpen
@@ -80,5 +85,6 @@ describe('baca penuh nilai diagnostik (B-963)', () => {
     // inspector adalah permukaan baca penuh untuk pengenal ini.
     expect(screen.getByText(ID_PENUH)).toBeInTheDocument();
     expect(screen.getByText('ID Permintaan')).toBeInTheDocument();
+    expect(screen.getByText(IP_PENUH)).toBeInTheDocument();
   });
 });

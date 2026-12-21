@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
-import { SystemHealthSection } from './SystemHealthSection';
-import { ToastProvider } from '../../context/ToastContext';
+import { SystemHealth } from './SystemHealth';
+import { ToastProvider } from '../context/ToastContext';
 
 // Spec pengunci B-613 + B-614: butir supervisor di checklist Uji Langsung
 // - B-613: job yang BELUM PERNAH berjalan (last_run_at kosong) adalah
@@ -10,14 +10,18 @@ import { ToastProvider } from '../../context/ToastContext';
 // - B-614: daftar jobs kosong yang SUKSES (`[]`) berarti "tidak ada
 //   worker terdaftar", BUKAN "Data worker tidak tersedia" — yang
 //   terakhir hanya sah bila fetch jobs gagal (daftar null).
+// Refaktor UI/UX Des 2026: SystemHealthSection dipecah ke halaman
+// Kesehatan Sistem — spec ini kini merender pages/SystemHealth dengan
+// stub API lengkap halaman itu (overview, pemutus, penyedia, aturan,
+// model); asersi perilakunya tidak berubah.
 
 const diagMock = vi.fn();
 const jobsMock = vi.fn();
 const cacheMock = vi.fn();
 const healthMock = vi.fn();
 
-vi.mock('../../api/client', async () => {
-  const { ApiErrorMock } = await import('../../test/mock-bersama');
+vi.mock('../api/client', async () => {
+  const { ApiErrorMock } = await import('../test/mock-bersama');
   return {
     // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
     // binding yang hilang di factory mock melempar saat diakses kode bersama.
@@ -29,6 +33,7 @@ vi.mock('../../api/client', async () => {
         diagnostics: () => diagMock(),
         jobs: () => jobsMock(),
         cacheStats: () => cacheMock(),
+        overview: () => Promise.resolve(null),
         triggerJob: vi.fn(),
       },
       observability: {
@@ -39,6 +44,9 @@ vi.mock('../../api/client', async () => {
       breakers: {
         list: () => Promise.resolve({ items: [] }),
       },
+      providers: { listAll: () => Promise.resolve({ items: [] }) },
+      routing: { listAll: () => Promise.resolve({ items: [] }) },
+      models: { listAll: () => Promise.resolve({ items: [] }) },
     },
   };
 });
@@ -61,7 +69,7 @@ beforeEach(() => {
 function renderSection() {
   return render(
     <ToastProvider>
-      <SystemHealthSection />
+      <SystemHealth onNavigate={vi.fn()} />
     </ToastProvider>,
   );
 }

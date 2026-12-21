@@ -163,8 +163,11 @@ describe('B-1674: padding blok luar-grid pada permukaan bernama', () => {
   });
 
   it('SystemHealthSection: baris periksa kesehatan py-3', () => {
-    const s = baca('components/observability/SystemHealthSection.tsx');
-    expect(s).toContain('py-3 flex flex-col sm:flex-row');
+    // Refaktor UI/UX Des 2026: daftar periksa pindah ke panel
+    // Pemeriksaan dan dipadatkan ke rentang baris Calm Console —
+    // 44px ponsel / 34px desktop, bukan py-3/py-3.5 (56px) lama.
+    const s = baca('components/health/PanelPemeriksaan.tsx');
+    expect(s).toContain('py-2.5 sm:py-1.5 min-h-[44px] sm:min-h-[34px]');
     expect(s).not.toContain('py-3.5 flex flex-col');
   });
 

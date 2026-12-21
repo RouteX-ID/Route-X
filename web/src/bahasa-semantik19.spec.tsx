@@ -114,7 +114,9 @@ describe('B-1057: label mode/strategi Inggris polos menjadi Bahasa Indonesia', (
       tampil: ["return t('penyedia.merekLokal')"], // B-1901 badge konteks dihapus
     },
     {
-      berkas: 'components/dashboard/SystemTelemetrySection.tsx',
+      // Refaktor UI/UX Des 2026: SystemTelemetrySection dilebur ke panel
+      // Runtime Kesehatan Sistem.
+      berkas: 'components/health/PanelRuntime.tsx',
       hilang: ['Direct Routing'],
       tampil: ["t('dasbor.peruteanLangsung')"],
     },

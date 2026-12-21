@@ -9,6 +9,7 @@ import { formatDesimal } from '../../lib/formatToken';
 import type { Provider } from '../../types';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 import { t as terjemah } from '../../lib/bahasa/inti';
+import { RUTE } from '../../lib/navigasi';
 
 export interface ProviderHealthMatrixProps {
   providers: Provider[];
@@ -53,6 +54,11 @@ const getProtocolBadge = (kind: string): string => {
 // Fase 4 (Calm Console): matriks kartu provider menjadi daftar baris
 // polos berpemisah garis tipis — satu titik status per baris (StatusDot),
 // meta protokol/prioritas sebagai teks senyap di kanan.
+// Refaktor UI/UX Des 2026: baris dipadatkan (satu baris di desktop,
+// ubin ikon berbingkai dibuang), singkatan samar "P50 · W50" diganti
+// label terbaca "Prioritas 50 · Bobot 50 · Batas waktu 15 dtk"; tautan
+// ke Kesehatan Sistem (pemutus sirkuit per penyedia) ada di baris
+// status Dasbor, bukan diulang di sini.
 export const ProviderHealthMatrix: React.FC<ProviderHealthMatrixProps> = ({
   providers,
   onNavigate,
@@ -63,13 +69,15 @@ export const ProviderHealthMatrix: React.FC<ProviderHealthMatrixProps> = ({
   return (
     <div className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">
       <div className="flex items-center justify-between gap-3 mb-1">
-        <h3 className="text-sm font-medium text-text-primary tracking-tight truncate" title={t('dasbor.judulKesehatanPenyedia')}>
+        {/* Refaktor UI/UX Des 2026: judul membungkus di bawah 480px
+            (dulu "Status Kesehatan Penyedia…" terpotong di 320px). */}
+        <h3 className="min-w-0 text-sm font-medium text-text-primary tracking-tight min-[480px]:truncate" title={t('dasbor.judulKesehatanPenyedia')}>
           {t('dasbor.judulKesehatanPenyedia')}
         </h3>
         <Button
           variant="ghost"
           size="sm"
-          onClick={() => onNavigate('/upstreams/providers')}
+          onClick={() => onNavigate(RUTE.penyedia)}
           aria-label={t('dasbor.bukaKelolaPenyedia')}
           className="text-xs text-text-secondary hover:text-white"
         >
@@ -83,7 +91,7 @@ export const ProviderHealthMatrix: React.FC<ProviderHealthMatrixProps> = ({
             <p>{t('dasbor.belumAdaPenyedia')}</p>
             <button
               type="button"
-              onClick={() => onNavigate('/upstreams/providers')}
+              onClick={() => onNavigate(RUTE.penyedia)}
               className="text-text-secondary hover:text-white hover:underline font-medium cursor-pointer inline-flex items-center gap-1 min-h-[44px] px-1"
             >
               <span>{t('dasbor.tambahPenyedia')}</span>
@@ -112,7 +120,7 @@ export const ProviderHealthMatrix: React.FC<ProviderHealthMatrixProps> = ({
           </div>
         )
       ) : (
-        <div className="divide-y divide-border/60">
+        <ul className="divide-y divide-border/60">
           {providers.map((p) => {
             // FE-14 (issue #49): penyedia nonaktif selalu
             // 'disabled' walau riwayat kesehatannya 'healthy', dan
@@ -132,15 +140,15 @@ export const ProviderHealthMatrix: React.FC<ProviderHealthMatrixProps> = ({
             const protocolLabel = getProtocolBadge(p.kind);
 
             return (
-              <div key={p.id} className="py-3 flex items-center gap-3 min-w-0">
-                <div className="w-8 h-8 rounded-md bg-bg-surface-2/60 border border-border/60 flex items-center justify-center text-text-primary shrink-0">
+              <li key={p.id} className="py-2 sm:py-1.5 min-h-[44px] sm:min-h-[34px] flex items-center gap-3 min-w-0">
+                <span className="w-5 h-5 flex items-center justify-center text-text-secondary shrink-0" aria-hidden="true">
                   <ProviderBrandIcon
                     providerIdOrKind={p.kind}
                     name={p.name}
                     className="w-4 h-4"
                   />
-                </div>
-                <div className="min-w-0 flex-1">
+                </span>
+                <div className="min-w-0 flex-1 sm:flex sm:items-baseline sm:gap-3">
                   <h4 className="text-sm font-medium text-text-primary truncate">
                     {p.display_name || p.name}
                   </h4>
@@ -148,28 +156,38 @@ export const ProviderHealthMatrix: React.FC<ProviderHealthMatrixProps> = ({
                       satuan & merek ("openai · 135 ms" menjadi
                       "Openai · 135 Ms"); kind adalah pengenal mono
                       yang tampil apa adanya. */}
-                  <p className="text-label text-text-secondary font-mono truncate mt-0.5">
+                  {/* Refaktor UI/UX Des 2026 (kejujuran angka): di ponsel
+                      baris ini membungkus — truncate dulu memotong angka
+                      latensinya ("openai_compatible · 124…"). */}
+                  <p className="text-label text-text-secondary font-mono break-words sm:truncate mt-0.5 sm:mt-0">
                     {p.kind}
                     {/* B-1841: gerbang Ronde 1 Neon PR #72 dicabut —
                         backend kini menulis LatencyMS: nil saat probe
                         gagal menyiapkan adapter (health.go), jadi 0
                         adalah latensi TERUKUR dan tampil "· 0 ms";
                         hanya null (belum terukur) yang tanpa akhiran. */}
-                    {p.last_latency_ms != null ? ` · ${p.last_latency_ms} ms` : ''}
+                    {/* Audit UI/UX Des 2026 (kejujuran angka): durasi probe
+                        yang GAGAL adalah waktu-sampai-gagal, bukan latensi
+                        layanan — "Terganggu · 0 ms" terbaca sebagai penyedia
+                        super cepat. Latensi hanya tampil bila probe terakhir
+                        mendapat jawaban (sehat/terdegradasi). */}
+                    {p.last_latency_ms != null && (statusKey === 'healthy' || statusKey === 'degraded')
+                      ? ` · ${p.last_latency_ms} ms`
+                      : ''}
                   </p>
                 </div>
-                <span className="hidden md:inline text-label font-mono text-text-muted truncate">
-                  {protocolLabel} · P{p.priority} · W{p.weight} ·{' '}
+                <span className="hidden lg:inline text-label text-text-muted truncate">
+                  {protocolLabel} · {t('dasbor.prioritasBobot', { prioritas: p.priority, bobot: p.weight })} ·{' '}
                   {p.timeout_ms ? t('dasbor.timeoutDetik', { detik: formatDesimal(p.timeout_ms / 1000, p.timeout_ms % 1000 === 0 ? 0 : 1) }) : t('dasbor.timeoutBawaan')}
                 </span>
                 {/* B-955: label dari helper lokalisasi atas statusKey
                     yang sudah diturunkan di atas — nilai API mentah
                     (healthy/unknown/disabled) tidak lagi tampil. */}
-                <StatusDot status={statusKey} label={statusKey === 'neutral' ? t('umum.statusBelumDiuji') : labelKesehatan(statusKey)} />
-              </div>
+                <StatusDot status={statusKey} ping={false} label={statusKey === 'neutral' ? t('umum.statusBelumDiuji') : labelKesehatan(statusKey)} />
+              </li>
             );
           })}
-        </div>
+        </ul>
       )}
     </div>
   );

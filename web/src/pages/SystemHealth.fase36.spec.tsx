@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
-import { SystemHealthSection } from './SystemHealthSection';
-import { ToastProvider } from '../../context/ToastContext';
+import { SystemHealth } from './SystemHealth';
+import { ToastProvider } from '../context/ToastContext';
 
 // FASE 36 — B-719 (W4-K8, Putaran Bersih #23): sensus gerbang
 // aksi panel SystemHealthSection — "Jalankan Sekarang"
@@ -9,6 +9,11 @@ import { ToastProvider } from '../../context/ToastContext';
 // Reset breaker tetangganya yang sudah tergerbang pada panel
 // yang sama. Fase 36: tombol NONAKTIF dan handler menolak di
 // lapis kedua selama jobsGagal && jobs tampil.
+// Refaktor UI/UX Des 2026: SystemHealthSection dipecah ke halaman
+// Kesehatan Sistem — spec ini kini merender pages/SystemHealth dengan
+// stub API lengkap halaman itu (overview, pemutus, penyedia, aturan,
+// model); asersi perilakunya tidak berubah. Tombol per pekerja kini
+// "Jalankan" ringkas di baris padat, bernama aksesibel per pekerja.
 
 const diagMock = vi.fn();
 const jobsMock = vi.fn();
@@ -16,8 +21,8 @@ const cacheMock = vi.fn();
 const healthMock = vi.fn();
 const triggerMock = vi.fn();
 
-vi.mock('../../api/client', async () => {
-  const { ApiErrorMock } = await import('../../test/mock-bersama');
+vi.mock('../api/client', async () => {
+  const { ApiErrorMock } = await import('../test/mock-bersama');
   return {
     // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
     // binding yang hilang di factory mock melempar saat diakses kode bersama.
@@ -29,11 +34,19 @@ vi.mock('../../api/client', async () => {
         diagnostics: () => diagMock(),
         jobs: () => jobsMock(),
         cacheStats: () => cacheMock(),
+        overview: () => Promise.resolve(null),
         triggerJob: (name: string) => triggerMock(name),
       },
       observability: {
         health: () => healthMock(),
       },
+      breakers: {
+        list: () => Promise.resolve({ items: [] }),
+        reset: vi.fn(),
+      },
+      providers: { listAll: () => Promise.resolve({ items: [] }) },
+      routing: { listAll: () => Promise.resolve({ items: [] }) },
+      models: { listAll: () => Promise.resolve({ items: [] }) },
     },
   };
 });
@@ -65,7 +78,7 @@ beforeEach(() => {
 function renderSection() {
   return render(
     <ToastProvider>
-      <SystemHealthSection />
+      <SystemHealth onNavigate={vi.fn()} />
     </ToastProvider>,
   );
 }
@@ -74,7 +87,7 @@ describe('SystemHealthSection — gerbang Jalankan Sekarang atas jobs basi (B-71
   it('jobs segar → Jalankan Sekarang aktif', async () => {
     renderSection();
     expect(await screen.findByText('billing-rollup-b719')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Jalankan Sekarang/ })).not.toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Jalankan billing-rollup-b719 sekarang' })).not.toBeDisabled();
   });
 
   it('muat ulang jobs gagal → Jalankan Sekarang TERKUNCI dan triggerJob tidak terkirim', async () => {
@@ -85,7 +98,7 @@ describe('SystemHealthSection — gerbang Jalankan Sekarang atas jobs basi (B-71
     fireEvent.click(screen.getByTitle('Muat ulang data kesehatan sistem'));
     expect(await screen.findByText(/data terakhir yang berhasil dimuat/)).toBeInTheDocument();
 
-    const jalankan = screen.getByRole('button', { name: /Jalankan Sekarang/ });
+    const jalankan = screen.getByRole('button', { name: 'Jalankan billing-rollup-b719 sekarang' });
     expect(jalankan).toBeDisabled();
     fireEvent.click(jalankan);
     expect(triggerMock).not.toHaveBeenCalled();

@@ -6,7 +6,9 @@ import { TrafficChart } from './components/dashboard/TrafficChart';
 import { PerformanceMetricsRibbon } from './components/dashboard/PerformanceMetricsRibbon';
 import { LiveRequestsFeed } from './components/dashboard/LiveRequestsFeed';
 import { ProviderHealthMatrix } from './components/dashboard/ProviderHealthMatrix';
-import { SystemHealthSection } from './components/observability/SystemHealthSection';
+import { PanelPekerjaLatar } from './components/health/PanelPekerjaLatar';
+import { PanelPemeriksaan } from './components/health/PanelPemeriksaan';
+import { PEMERIKSAAN_AWAL } from './components/health/pemeriksaan';
 import { CLIFilterToolbar } from './components/cli/CLIFilterToolbar';
 import { CreateAPIKeyDrawer } from './components/apikeys/CreateAPIKeyDrawer';
 import { Client } from './pages/Client';
@@ -136,47 +138,60 @@ describe('R-01 — kontrol grafik Dasbor menumpuk di bawah judul pada lebar mene
 // posisinya sejajar antar-kartu (flex-wrap membuat lencana kartu
 // berjudul panjang jatuh ke baris kedua = tidak sejajar).
 describe('R-02 — lencana status pekerja Observabilitas tidak terpotong pada tablet', () => {
+  // Refaktor UI/UX Des 2026: kartu pekerja menjadi BARIS padat
+  // PanelPekerjaLatar (Kesehatan Sistem). Tujuan R-02/B-1662 sama:
+  // baris tidak membungkus, blok nama menyerap tekanan ruang (flex-1
+  // min-w-0), kolom lencana tidak menyusut (shrink-0) sehingga sejajar
+  // antar-baris.
   it('baris judul TIDAK membungkus + blok judul flex-1 min-w-0 + lencana shrink-0', async () => {
-    mockJobs.mockResolvedValue({
-      items: [
-        {
-          name: 'partition_maintainer',
-          interval: 'every 12h',
-          last_status: 'ok',
-          last_run_at: '2026-11-20T01:00:00Z',
-          last_duration_ms: 12,
-        },
-      ],
-    });
     render(
-      <ToastProvider>
-        <SystemHealthSection />
-      </ToastProvider>,
+      <PanelPekerjaLatar
+        jobs={[
+          {
+            name: 'partition_maintainer',
+            interval: 'every 12h',
+            last_status: 'ok',
+            last_run_at: '2026-11-20T01:00:00Z',
+            last_duration_ms: 12,
+          },
+        ]}
+        memuat={false}
+        gagal={false}
+        sedangDipicu={null}
+        onJalankan={vi.fn()}
+      />,
     );
     const lencana = await screen.findByText('BERHASIL');
-    // Naik ke baris header kartu: leluhur flex terdekat yang memuat judul.
-    let baris: Element | null = lencana;
-    while (baris && !(baris.className.includes('justify-between') && baris.className.includes('flex'))) {
-      baris = baris.parentElement;
-    }
+    const baris = lencana.closest('li');
     expect(baris).not.toBeNull();
     expect(kelas(baris!)).not.toContain('flex-wrap');
-    expect(kelas(lencana)).toContain('shrink-0');
+    expect(kelas(lencana.parentElement!)).toContain('shrink-0');
     const judul = screen.getByText('Pemelihara Partisi');
-    expect(kelas(judul.parentElement!)).toContain('min-w-0');
-    expect(kelas(judul.parentElement!)).toContain('flex-1');
+    const blokJudul = judul.closest('button')!;
+    expect(kelas(blokJudul)).toContain('min-w-0');
+    expect(kelas(blokJudul)).toContain('flex-1');
   });
 
   it('R-07: judul seksi memakai "Daftar Periksa Kesehatan"', async () => {
+    // Refaktor UI/UX Des 2026: seksi kini berjudul ringkas
+    // "Pemeriksaan" (h2) di halaman Kesehatan Sistem; istilah
+    // "Checklist" tetap tidak boleh kembali.
     render(
-      <ToastProvider>
-        <SystemHealthSection />
-      </ToastProvider>,
+      <PanelPemeriksaan
+        checks={PEMERIKSAAN_AWAL}
+        ringkasan="belumDiuji"
+        sedangMenguji={false}
+        terakhirPada={null}
+        durasiMs={null}
+        gagal={null}
+        onJalankan={vi.fn()}
+        onNavigate={vi.fn()}
+      />,
     );
     expect(
-      await screen.findByText('Daftar Periksa Kesehatan Gateway & Komponen Inti'),
+      await screen.findByRole('heading', { level: 2, name: 'Pemeriksaan' }),
     ).toBeInTheDocument();
-    expect(screen.queryByText('Checklist Kesehatan Gateway & Komponen Inti')).toBeNull();
+    expect(screen.queryByText(/Checklist/)).toBeNull();
   });
 });
 

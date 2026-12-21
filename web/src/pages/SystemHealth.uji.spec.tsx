@@ -1,12 +1,16 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
-import { SystemHealthSection } from './SystemHealthSection';
-import { ToastProvider } from '../../context/ToastContext';
+import { SystemHealth } from './SystemHealth';
+import { ToastProvider } from '../context/ToastContext';
 
 // Spec B-226: toast hasil Uji Langsung harus diturunkan dari checklist
 // FINAL yang dirender, dengan masukan SEGAR yang diambil di dalam
 // uji — bukan dari state cache/jobs hasil muatan terakhir dan bukan
 // hanya dari syarat "DB ok + tak ada provider unhealthy".
+// Refaktor UI/UX Des 2026: SystemHealthSection dipecah ke halaman
+// Kesehatan Sistem — spec ini kini merender pages/SystemHealth dengan
+// stub API lengkap halaman itu (overview, pemutus, penyedia, aturan,
+// model); asersi perilakunya tidak berubah.
 
 const diagMock = vi.fn();
 const jobsMock = vi.fn();
@@ -14,8 +18,8 @@ const cacheMock = vi.fn();
 const healthMock = vi.fn();
 const breakersMock = vi.fn();
 
-vi.mock('../../api/client', async () => {
-  const { ApiErrorMock } = await import('../../test/mock-bersama');
+vi.mock('../api/client', async () => {
+  const { ApiErrorMock } = await import('../test/mock-bersama');
   return {
     // B-1541: stub setia ekspor runtime api/client (pola Dashboard.spec) —
     // binding yang hilang di factory mock melempar saat diakses kode bersama.
@@ -27,6 +31,7 @@ vi.mock('../../api/client', async () => {
         diagnostics: () => diagMock(),
         jobs: () => jobsMock(),
         cacheStats: () => cacheMock(),
+        overview: () => Promise.resolve(null),
         triggerJob: vi.fn(),
       },
       observability: {
@@ -37,6 +42,9 @@ vi.mock('../../api/client', async () => {
       breakers: {
         list: () => breakersMock(),
       },
+      providers: { listAll: () => Promise.resolve({ items: [] }) },
+      routing: { listAll: () => Promise.resolve({ items: [] }) },
+      models: { listAll: () => Promise.resolve({ items: [] }) },
     },
   };
 });
@@ -60,7 +68,7 @@ beforeEach(() => {
 function renderSection() {
   return render(
     <ToastProvider>
-      <SystemHealthSection />
+      <SystemHealth onNavigate={vi.fn()} />
     </ToastProvider>,
   );
 }

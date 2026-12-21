@@ -330,8 +330,10 @@ describe('Batas MR-2 (penjaga): yang dinyatakan TIDAK disentuh tetap ada', () =>
     expect(srcDrawer).toContain("{t('anggaran.tokenPerMenitLabel')}"); expect(kamusId['anggaran.tokenPerMenitLabel']).toContain('TPM');
     expect(srcDrawer).toContain("{t('anggaran.permintaanPerDetikLabel')}"); expect(kamusId['anggaran.permintaanPerDetikLabel']).toContain('RPS');
     const srcBudgets = baca('pages/Budgets.tsx');
-    expect(srcBudgets).toContain("{t('anggaran.tabBatas')}"); expect(kamusId['anggaran.tabBatas']).toContain('RPM');
-    expect(kamusId['anggaran.tabBatas']).toContain('TPM');
+    // Refaktor UI/UX Des 2026: label segmen tab dipendekkan ("Batas
+    // Laju"); satuan RPM/TPM dibawa deskripsi kepala tab itu.
+    expect(srcBudgets).toContain("t('anggaran.deskripsiBatas')"); expect(kamusId['anggaran.deskripsiBatas']).toContain('RPM');
+    expect(kamusId['anggaran.deskripsiBatas']).toContain('TPM');
   });
 
   it('pengenal internal tidak diubah', () => {

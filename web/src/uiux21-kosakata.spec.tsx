@@ -27,7 +27,10 @@ import { bacaSumber as baca } from './test/mock-bersama';
 
 describe('B-1093: kosakata "Live" pada fitur uji menjadi "Langsung"', () => {
   it('Observability: tombol + aria-label + toast memakai "Latensi", bukan "Live"', () => {
-    const src = baca('pages/Observability.tsx');
+    // Refaktor UI/UX Des 2026: tombol Uji Latensi pindah dari kepala
+    // Observabilitas ke kepala Kesehatan Sistem (pages/SystemHealth).
+    expect(baca('pages/Observability.tsx')).not.toContain("t('observabilitas.ujiLatensi')");
+    const src = baca('pages/SystemHealth.tsx');
     expect(src).not.toContain("'Test Live'");
     expect(src).not.toContain('`Live: ${liveTestLatency}ms`');
     expect(src).not.toContain('aria-label="Uji latensi live gateway"');
@@ -38,20 +41,31 @@ describe('B-1093: kosakata "Live" pada fitur uji menjadi "Langsung"', () => {
     // Sistem (dua label hampir identik di satu halaman membingungkan);
     // kunci B-1093 (tanpa kata "Live") tetap berlaku penuh.
     expect(src).toContain("t('observabilitas.ujiLatensi')");
-    expect(src).toContain("t('observabilitas.latensiTombol', { ms: liveTestLatency })");
+    expect(src).toContain("t('observabilitas.latensiTombol', { ms: latensiMs })");
     expect(src).toContain("aria-label={t('observabilitas.ujiLatensiAria')}");
     expect(src).toContain("t('observabilitas.ujiLatensiBerhasil'");
     expect(src).toContain("t('observabilitas.ujiLatensiGagal'");
   });
 
   it('Observability: mekanisme live region B-1066 TIDAK disentuh', () => {
-    const src = baca('pages/Observability.tsx');
-    expect(src).toContain('role="status"');
-    expect(src).toContain('aria-live="polite"');
+    // Refaktor UI/UX Des 2026: live region hasil Uji Latensi ikut
+    // pindah ke Kesehatan Sistem; Observabilitas tetap punya live
+    // region untuk peringatan muatan parsial.
+    for (const rel of ['pages/Observability.tsx', 'pages/SystemHealth.tsx']) {
+      const src = baca(rel);
+      expect(src, rel).toContain('role="status"');
+      expect(src, rel).toContain('aria-live="polite"');
+    }
   });
 
   it('SystemHealthSection: lima detail pemeriksa + toast + judul + tombol memakai "Langsung"', () => {
-    const src = baca('components/observability/SystemHealthSection.tsx');
+    // Refaktor UI/UX Des 2026: SystemHealthSection dipecah ke
+    // components/health (logika, hook uji, panel) — penjaga membaca
+    // ketiganya; deskripsi "Daftar periksa" kini milik panel Pemeriksaan.
+    const src =
+      baca('components/health/pemeriksaan.ts') +
+      baca('components/health/useUjiLangsung.ts') +
+      baca('components/health/PanelPemeriksaan.tsx');
     expect(src).not.toContain('jalankan Uji Live');
     expect(src).not.toContain('Uji kesehatan live berhasil');
     expect(src).not.toContain("'Diagnosa Live OK'");
@@ -66,7 +80,7 @@ describe('B-1093: kosakata "Live" pada fitur uji menjadi "Langsung"', () => {
     expect(src).toContain("'observabilitas.ujiGagalDetail'");
     expect(src).toContain("t('observabilitas.ujiGagalToast'");
     // B-1662 (PR #14): "Checklist" diganti padanan "Daftar periksa".
-    expect(src).toContain("t('observabilitas.kesehatanDeskripsi')");
+    expect(src).toContain("t('kesehatan.pemeriksaanDeskripsi')");
     expect(src).toContain("t('observabilitas.ujiLangsungGateway')");
     expect(src).toContain("t('observabilitas.penandaUjiGagal'");
   });
@@ -74,8 +88,13 @@ describe('B-1093: kosakata "Live" pada fitur uji menjadi "Langsung"', () => {
   it('CommandPalette: subtitle navigasi diagnostik memakai "uji langsung"', () => {
     const src = baca('components/layout/CommandPalette.tsx');
     expect(src).not.toContain('Checklist uji live gateway');
+    // Refaktor UI/UX Des 2026: subjudul entri navigasi palet kini dibaca
+    // dari peta navigasi (t(nav.sub)); entri Kesehatan Sistem membawa
+    // kunci palet.subKesehatan di lib/navigasi.ts.
     expect(src).toContain('subtitle: t(nav.sub)');
     expect(baca('lib/navigasi.ts')).toContain("sub: 'palet.subKesehatan'");
+    expect(kamusId['palet.subKesehatan']).toMatch(/langsung/i);
+    expect(kamusId['palet.subKesehatan']).not.toMatch(/\blive\b/i);
   });
 });
 

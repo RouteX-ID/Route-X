@@ -8,6 +8,7 @@ import { formatAngka } from '../../lib/formatToken';
 import { keadaanMuat } from '../../lib/keadaanMuat';
 import { labelModel } from '../../lib/labelStatus';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
+import { RUTE } from '../../lib/navigasi';
 
 export interface LiveRequestsFeedProps {
   recentRequests: RequestLog[];
@@ -76,7 +77,7 @@ export const LiveRequestsFeed: React.FC<LiveRequestsFeedProps> = ({
               <Button
                 variant="secondary"
                 size="sm"
-                onClick={() => onNavigate('/cli-integrations')}
+                onClick={() => onNavigate(RUTE.cli)}
                 className="mt-2 text-xs"
               >
                 {t('dasbor.bukaPanduanIntegrasi')}
@@ -106,7 +107,7 @@ export const LiveRequestsFeed: React.FC<LiveRequestsFeedProps> = ({
                 <button
                   key={req.id || req.request_id}
                   type="button"
-                  onClick={() => onNavigate('/requests')}
+                  onClick={() => onNavigate(RUTE.permintaan)}
                   aria-label={t('dasbor.bukaPermintaanAria', { model: labelModel(req.requested_model || req.model_id) })}
                   title={t('dasbor.bukaHalamanPermintaan')}
                   className="w-full min-h-[44px] py-2 px-1 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1 text-left text-xs hover:bg-bg-surface-2/30 transition-colors cursor-pointer group focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
@@ -147,7 +148,9 @@ export const LiveRequestsFeed: React.FC<LiveRequestsFeedProps> = ({
                     </span>
                     {req.is_stream && (
                       <span className="inline-flex shrink-0">
-                        <span className="text-label font-mono px-1.5 py-0.5 rounded text-accent-text bg-bg-surface-3 border border-border/50 shrink-0">
+                        {/* Refaktor UI/UX Des 2026: chip SSE informasional
+                            netral (aksen hanya untuk aksi). */}
+                        <span className="text-label font-mono px-1.5 py-0.5 rounded text-text-secondary bg-bg-surface-3 border border-border/50 shrink-0">
                           SSE
                         </span>
                       </span>
@@ -163,7 +166,7 @@ export const LiveRequestsFeed: React.FC<LiveRequestsFeedProps> = ({
                       +25px keluar tombol; segmen membungkus ke
                       baris berikutnya, bukan menembus batas. */}
                   <span className="col-start-2 flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0 font-mono text-label text-text-secondary">
-                    <span className="tabular-nums whitespace-nowrap">{req.duration_ms}ms</span>
+                    <span className="tabular-nums whitespace-nowrap">{req.duration_ms} ms</span>
                     <span className="text-text-muted select-none" aria-hidden="true">·</span>
                     {/* W2-12: format sama dengan tabel Requests
                         (formatAngka id-ID — Polesan Q-04 memusatkan
@@ -202,8 +205,8 @@ export const LiveRequestsFeed: React.FC<LiveRequestsFeedProps> = ({
       <div className="mt-3 pt-2">
         <button
           type="button"
-          onClick={() => onNavigate('/requests')}
-          className="w-full py-1.5 min-h-[44px] sm:min-h-[32px] text-center text-xs text-accent-text hover:text-white font-medium rounded-md transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+          onClick={() => onNavigate(RUTE.permintaan)}
+          className="w-full py-1.5 min-h-[44px] sm:min-h-[32px] text-center text-xs text-text-secondary hover:text-text-primary hover:underline font-medium rounded-md transition-colors cursor-pointer flex items-center justify-center gap-1.5 focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
         >
           <span>{t('dasbor.inspeksiJejak')}</span>
           <ExternalLink className="w-3 h-3 text-text-muted" aria-hidden="true" />

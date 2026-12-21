@@ -2,8 +2,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '../api/client';
 import type { RequestLog, RequestEvent, RequestPayload } from '../types';
 import { getErrorMessage } from '../utils/error';
-import { DataTableShell, kelasSelIsi } from '../components/common/DataTableShell';
+import { DataTableShell } from '../components/common/DataTableShell';
 import { Button } from '../components/common/Button';
+import { Toggle } from '../components/common/Toggle';
 import { PageHeader } from '../components/common/PageHeader';
 import { QueryError } from '../components/common/QueryError';
 import { PenandaDataTerakhir } from '../components/common/PenandaDataTerakhir';
@@ -17,7 +18,8 @@ import {
   RequestTableSkeleton,
   RequestTableRow,
   RequestCardMobile,
-  RequestInspectorModal,
+  RequestInspectorDrawer,
+  KepalaTabelPermintaan,
   type RequestTabFilter,
 } from '../components/requests';
 
@@ -406,42 +408,44 @@ export const Requests: React.FC<RequestsProps> = ({ initialTab = 'all' }) => {
     setTimeRangeFilter('');
   };
 
+  // Refaktor UI/UX Des 2026: kendali halaman pindah ke ujung kanan
+  // baris perkakas. Segarkan otomatis kini Toggle sungguhan (role=
+  // "switch", aria-checked) berlabel TETAP yang terlihat — dulu tombol
+  // aria-pressed berbentuk pil status ("Pemantauan Berkala Nonaktif")
+  // yang dibaca operator sebagai indikator, bukan sakelar. Keadaan
+  // nyala tetap terbaca dari sakelarnya (B-966).
+  const kendaliHalaman = (
+    <>
+      <label className="inline-flex items-center gap-2 min-h-[44px] sm:min-h-[36px] text-xs text-text-secondary cursor-pointer select-none">
+        <Toggle
+          checked={isLiveFeed}
+          onToggle={() => setIsLiveFeed((v) => !v)}
+          ariaLabel={t('permintaan.segarkanOtomatis')}
+          title={t('permintaan.segarkanOtomatisJudul')}
+        />
+        <span aria-hidden="true">{t('permintaan.segarkanOtomatis')}</span>
+      </label>
+      {/* Di bawah sm tombol tampil ikon saja (nama tetap "Segarkan"
+          lewat aria-label/title) agar sakelar berlabel + tombol muat
+          sebaris di 320px tanpa meluap. */}
+      <Button
+        variant="secondary"
+        size="sm"
+        className="sm:min-h-[36px] min-w-[44px] sm:min-w-0"
+        onClick={() => void loadRequests()}
+        isLoading={isLoading}
+        aria-label={t('umum.segarkan')}
+        title={t('umum.segarkan')}
+        icon={<RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />}
+      >
+        <span className="hidden sm:inline">{t('umum.segarkan')}</span>
+      </Button>
+    </>
+  );
+
   return (
-    <div className="space-y-6">
-      {/* Header & Filter Bar */}
-      <PageHeader
-        description={t('permintaan.deskripsi')}
-        actions={
-          <>
-            <button
-              type="button"
-              aria-pressed={isLiveFeed}
-              onClick={() => setIsLiveFeed(!isLiveFeed)}
-              className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-inner text-xs font-semibold border transition-all cursor-pointer min-h-[44px] sm:min-h-[36px] ${
-                isLiveFeed
-                  ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
-                  : 'bg-bg-surface-2 text-text-secondary border-border hover:text-white'
-              }`}
-            >
-              <span
-                className={`w-2 h-2 rounded-full shrink-0 transition-opacity ${
-                  isLiveFeed ? 'bg-emerald-400 ring-2 ring-emerald-400/20' : 'bg-text-muted/60'
-                }`}
-              />
-              <span>{isLiveFeed ? t('permintaan.pemantauanAktif') : t('permintaan.pemantauanNonaktif')}</span>
-            </button>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => void loadRequests()}
-              isLoading={isLoading}
-              icon={<RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />}
-            >
-              {t('umum.segarkan')}
-            </Button>
-          </>
-        }
-      />
+    <div className="space-y-4">
+      <PageHeader description={t('permintaan.deskripsi')} />
 
       {loadError && (
         <QueryError message={getErrorMessage(loadError.galat)} onRetry={() => void loadRequests()} />
@@ -452,43 +456,42 @@ export const Requests: React.FC<RequestsProps> = ({ initialTab = 'all' }) => {
           bawahnya adalah data terakhir saat muat ulang gagal. */}
       {loadError != null && requests.length > 0 && <PenandaDataTerakhir />}
 
-      {/* W2-06: daftar permintaan adalah baris polos berpemisah
-          garis di atas latar halaman (sampel Calm Console), bukan
-          satu panel Card berbayang — bungkus kini div polos. */}
-      <div>
-        {/* Filter Chips & Search Bar */}
-        <RequestFilterBar
-          activeTab={activeTab}
-          onTabChange={ubahTab}
-          search={search}
-          onSearchChange={setSearch}
-          onSearchSubmit={(kw) => void loadRequests(undefined, false, kw)}
-          providerFilter={providerFilter}
-          onProviderFilterChange={setProviderFilter}
-          providers={providers}
-          providersError={providersError ? getErrorMessage(providersError.galat) : null}
-          statusFilter={statusFilter}
-          onStatusFilterChange={ubahStatusFilter}
-          timeRangeFilter={timeRangeFilter}
-          onTimeRangeFilterChange={setTimeRangeFilter}
-          onResetFilters={handleResetFilters}
-        />
+      {/* B-1631 (arahan Arpay): SATU box samar mencakup keseluruhan
+          hasil — daftar ponsel + tabel desktop + baris muat-lebih —
+          bukan box per permintaan. Refaktor UI/UX Des 2026: baris
+          perkakas (filter + kendali halaman) ikut menjadi kepala panel
+          yang sama, dipisah garis tipis; dulu ia mengambang di atas
+          panel dalam tiga lapis terpisah. */}
+      <div className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">
+        <div className="pb-3 mb-1 border-b border-border/60">
+          <RequestFilterBar
+            activeTab={activeTab}
+            onTabChange={ubahTab}
+            search={search}
+            onSearchChange={setSearch}
+            onSearchSubmit={(kw) => void loadRequests(undefined, false, kw)}
+            providerFilter={providerFilter}
+            onProviderFilterChange={setProviderFilter}
+            providers={providers}
+            providersError={providersError ? getErrorMessage(providersError.galat) : null}
+            statusFilter={statusFilter}
+            onStatusFilterChange={ubahStatusFilter}
+            timeRangeFilter={timeRangeFilter}
+            onTimeRangeFilterChange={setTimeRangeFilter}
+            onResetFilters={handleResetFilters}
+            aksiKanan={kendaliHalaman}
+          />
+        </div>
 
         {/* B-876: region hasil ber-id — dirujuk aria-controls
             kelompok filter RequestFilterBar (tombol sakelar
-            aria-pressed). Halaman inilah pemilik panelnya.
-            B-1631 (arahan Arpay, menggantikan keadaan polos W2-06
-            untuk region ini): section hasil adalah SATU box samar
-            yang mencakup keseluruhan hasil — daftar ponsel + tabel
-            desktop + baris muat-lebih — bukan box per permintaan. */}
-        <section id={ID_REGION_HASIL_PERMINTAAN} aria-label={t('permintaan.hasilFilterAria')} className="bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">
+            aria-pressed). Halaman inilah pemilik panelnya. */}
+        <section id={ID_REGION_HASIL_PERMINTAAN} aria-label={t('permintaan.hasilFilterAria')}>
         {/* B-970: pengumum live sopan JUMLAH hasil filter — section
             hasil sendiri bukan live region (mengumumkan seluruh isi
             tabel akan sangat bising, apalagi saat polling), jadi
             yang diumumkan hanya perubahan hitungannya lewat
-            role="status" + aria-live="polite" sr-only, pola
-            permukaan sehat aplikasi (DashboardHero/BackupTab).
-            Perilaku filter tidak berubah. */}
+            role="status" + aria-live="polite" sr-only. */}
         <span role="status" aria-live="polite" className="sr-only">
           {isLoading
             ? t('permintaan.memuatHasil')
@@ -524,8 +527,9 @@ export const Requests: React.FC<RequestsProps> = ({ initialTab = 'all' }) => {
           </div>
         ) : (
           <>
-            {/* Mobile Card List (sm:hidden) */}
-            <div className="sm:hidden divide-y divide-border/60">
+            {/* Mobile Card List (sm:hidden) — baris berpemisah di dalam
+                panel ini, tanpa kotak per kartu. */}
+            <div className="sm:hidden -mx-3 divide-y divide-border/60">
               {requests.map((r) => (
                 <RequestCardMobile
                   key={r.id || r.request_id}
@@ -535,19 +539,11 @@ export const Requests: React.FC<RequestsProps> = ({ initialTab = 'all' }) => {
               ))}
             </div>
 
-            {/* Desktop Table (hidden sm:block) */}
-            <DataTableShell className="hidden sm:block">
-                <thead>
-                  <tr className="border-b border-border text-text-muted font-medium text-xs bg-bg-surface-2/40">
-                    <th className={`${kelasSelIsi} font-semibold`}>{t('permintaan.kolomStatusId')}</th>
-                    <th className={`${kelasSelIsi} font-semibold`}>{t('permintaan.kolomModelPenyedia')}</th>
-                    <th className={`${kelasSelIsi} font-semibold`}>{t('permintaan.kolomTokenBiaya')}</th>
-                    <th className={`${kelasSelIsi} font-semibold`}>{t('permintaan.kolomDurasiTtft')}</th>
-                    <th className={`${kelasSelIsi} font-semibold`}>{t('permintaan.kolomWaktuKlien')}</th>
-                    <th className={`${kelasSelIsi} text-right`}>{t('permintaan.kolomAksi')}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border/60">
+            {/* Desktop Table (hidden sm:block) — baris padat ±29px
+                (Refaktor UI/UX Des 2026; dulu 63–64px). */}
+            <DataTableShell className="hidden sm:block" testId="tabel-permintaan">
+                <KepalaTabelPermintaan />
+                <tbody className="divide-y divide-border/50">
                   {requests.map((r) => (
                     <RequestTableRow
                       key={r.id || r.request_id}
@@ -560,16 +556,15 @@ export const Requests: React.FC<RequestsProps> = ({ initialTab = 'all' }) => {
           </>
         )}
         {/* B-1631: baris muat-lebih adalah bagian hasil — ia ikut
-            di dalam box samar section hasil (dipindah dari luar
-            section), sejajar pola Log Audit. */}
+            di dalam box samar section hasil, sejajar pola Log Audit. */}
         {/* UI12: tombol hanya untuk kursor milik kueri semasa dan
             tidak selama halaman pertama berjalan (handler di atas
             menolaknya juga — ini lapis tampilannya). */}
         {nextCursor && nextCursor.identitas === identitasSemasa && !isLoading && (
-          <div className="p-4 border-t border-border flex justify-center">
+          <div className="pt-3 border-t border-border/60 flex justify-center">
             <Button
               variant="secondary"
-              size="sm"
+              size="md"
               onClick={() => void loadRequests(nextCursor)}
               disabled={isLoading}
               isLoading={isLoadingMore}
@@ -581,8 +576,9 @@ export const Requests: React.FC<RequestsProps> = ({ initialTab = 'all' }) => {
         </section>
       </div>
 
-      {/* Inspector Modal */}
-      <RequestInspectorModal
+      {/* Inspektor — Refaktor UI/UX Des 2026: drawer samping lebar
+          (detail tinggal di drawer), dibuka dari baris/kartu. */}
+      <RequestInspectorDrawer
         isOpen={isInspectorOpen}
         onClose={() => setIsInspectorOpen(false)}
         request={selectedReq}

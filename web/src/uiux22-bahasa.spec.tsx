@@ -200,8 +200,10 @@ describe('B-1110: sakelar polling "Live" menjadi "Langsung"', () => {
     const src = baca('pages/Requests.tsx');
     expect(src).not.toContain('Live Polling Aktif');
     expect(src).not.toContain('Live Polling Nonaktif');
-    expect(src).toContain('permintaan.pemantauanAktif'); expect(kamusId['permintaan.pemantauanAktif']).toContain('Pemantauan Berkala Aktif');
-    expect(src).toContain('permintaan.pemantauanNonaktif'); expect(kamusId['permintaan.pemantauanNonaktif']).toContain('Pemantauan Berkala Nonaktif');
+    // Refaktor UI/UX Des 2026: pil berlabel ganda menjadi Toggle
+    // berlabel tetap Indonesia ("Segarkan otomatis"); tanpa "Live".
+    expect(src).toContain("t('permintaan.segarkanOtomatis')"); expect(kamusId['permintaan.segarkanOtomatis']).toBe('Segarkan otomatis');
+    expect(src).not.toContain('permintaan.pemantauanNonaktif'); expect(kamusId['permintaan.segarkanOtomatis']).not.toMatch(/Live/);
   });
 });
 
