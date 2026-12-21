@@ -66,11 +66,11 @@ export interface CredentialsTabProps {
   // diteruskan induk (Providers) yang memiliki handler-nya;
   // tombol alihkan kredensial itu nonaktif selama pending,
   // mengikuti pola isToggling ProviderCard.
-  togglingKeyId?: string | null;
+  togglingKeyIds?: ReadonlySet<string>;
   // B-1072 (Putaran #20 K-02): kredensial yang sedang dihapus
   // (konfirmasi/DELETE berjalan) — diteruskan induk (Providers)
   // yang memiliki handler-nya; tombol Hapus kredensial itu
-  // nonaktif selama pending, mengikuti pola togglingKeyId.
+  // nonaktif selama pending, mengikuti pola togglingKeyIds.
   deletingKeyId?: string | null;
   // B-1236 (Putaran #27): laporan keadaan kotor form kunci inline
   // ke induk (Providers) — sejajar onKotorChange SettingsTab
@@ -99,7 +99,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
   poolsTerkunci = false,
   // B-984: kredensial yang sedang ditoggle oleh induk (Providers)
   // — tombol alihkan kredensial itu nonaktif selama PUT berjalan.
-  togglingKeyId = null,
+  togglingKeyIds = new Set<string>(),
   // B-1072 (Putaran #20 K-02): kredensial yang sedang dihapus
   // oleh induk (Providers) — tombol Hapus kredensial itu
   // nonaktif selama DELETE berjalan.
@@ -154,7 +154,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
   const kuotaBerjalanRef = useRef<Set<string>>(new Set());
   // B-984: sesi OAuth yang sedang dialihkan (PUT berjalan) —
   // tombol Siaga/Aktifkan sesi itu nonaktif selama pending,
-  // mengikuti pola togglingProviderId di Providers.
+  // mengikuti pola togglingProviderIds di Providers.
   const [togglingSessionId, setTogglingSessionId] = useState<string | null>(null);
   // B-1072 (Putaran #20 K-02): sesi OAuth yang sedang dihapus —
   // pola B-1050: ref sinkron menahan klik kedua bahkan sebelum
@@ -689,7 +689,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
         copiedTokenId={copiedTokenId}
         tandaiTersalinToken={tandaiTersalinToken}
         copyWithFeedback={copyWithFeedback}
-        togglingKeyId={togglingKeyId}
+        togglingKeyIds={togglingKeyIds}
         deletingKeyId={deletingKeyId}
         handleToggleKey={handleToggleKey}
         handleDeleteKey={handleDeleteKey}

@@ -13,7 +13,7 @@ import type { Provider, ProviderModel } from '../../types';
 // B-986 (Putaran Bersih UI/UX #17, L3-K03): tombol "Tarik Model
 // Upstream" pada keadaan-kosong tanpa penjaga pending, sementara
 // tombol sinkronisasi header kolom yang sama ber-disabled=
-// {syncingId === id}. Spec ini menyamakan penjaganya: selama
+// {syncingIds === id}. Spec ini menyamakan penjaganya: selama
 // sinkronisasi berjalan tombol keadaan-kosong nonaktif dan klik
 // ulang tidak memanggil handler kedua; sesudah selesai tombol
 // aktif kembali.
@@ -77,7 +77,7 @@ describe('UIUX17 — tooltip tambah model manual disembunyikan di layar kecil (B
       <ModelsTab
         models={[MODEL]}
         selectedProvider={PROVIDER}
-        syncingId={null}
+        syncingIds={new Set()}
         testingModelId={null}
         modelTestResults={{}}
         handleSyncModels={vi.fn()}
@@ -96,12 +96,12 @@ describe('UIUX17 — tooltip tambah model manual disembunyikan di layar kecil (B
 });
 
 describe('ModelsTab — penjaga pending tombol Tarik Model Upstream keadaan-kosong (B-986)', () => {
-  it('saat syncingId menunjuk provider ini: tombol keadaan-kosong nonaktif seperti tombol header', () => {
+  it('saat syncingIds menunjuk provider ini: tombol keadaan-kosong nonaktif seperti tombol header', () => {
     render(
       <ModelsTab
         models={[]}
         selectedProvider={PROVIDER}
-        syncingId="prov-1"
+        syncingIds={new Set(['prov-1'])}
         testingModelId={null}
         modelTestResults={{}}
         handleSyncModels={vi.fn()}
@@ -118,13 +118,13 @@ describe('ModelsTab — penjaga pending tombol Tarik Model Upstream keadaan-koso
     expect(tombolHeader).toBeDisabled();
   });
 
-  it('klik saat tidak sinkron → satu panggilan; klik ulang saat syncingId terpasang → tanpa panggilan kedua', () => {
+  it('klik saat tidak sinkron → satu panggilan; klik ulang saat syncingIds terpasang → tanpa panggilan kedua', () => {
     const mockSync = vi.fn();
     const { rerender } = render(
       <ModelsTab
         models={[]}
         selectedProvider={PROVIDER}
-        syncingId={null}
+        syncingIds={new Set()}
         testingModelId={null}
         modelTestResults={{}}
         handleSyncModels={mockSync}
@@ -145,7 +145,7 @@ describe('ModelsTab — penjaga pending tombol Tarik Model Upstream keadaan-koso
       <ModelsTab
         models={[]}
         selectedProvider={PROVIDER}
-        syncingId="prov-1"
+        syncingIds={new Set(['prov-1'])}
         testingModelId={null}
         modelTestResults={{}}
         handleSyncModels={mockSync}

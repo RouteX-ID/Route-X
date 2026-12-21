@@ -36,7 +36,7 @@ export interface DrawerProviderProps {
   drawerTab: 'models' | 'credentials' | 'settings';
   pindahTabBerpenjaga: (tab: 'models' | 'credentials' | 'settings') => void;
   models: ProviderModel[];
-  syncingId: string | null;
+  syncingIds: ReadonlySet<string>;
   testingModelId: string | null;
   modelTestResults: Record<string, ModelTestResult>;
   handleSyncModels: (prov: Provider) => Promise<void>;
@@ -54,7 +54,7 @@ export interface DrawerProviderProps {
   handleDeleteKey: (cred: Credential) => Promise<void>;
   queryClient: QueryClient;
   setKredensialKotor: React.Dispatch<React.SetStateAction<boolean>>;
-  togglingKeyId: string | null;
+  togglingKeyIds: ReadonlySet<string>;
   deletingCredentialId: string | null;
   toast: CredentialsTabProps['toast'];
   confirmModal: CredentialsTabProps['confirmModal'];
@@ -92,7 +92,7 @@ export const DrawerProvider: React.FC<DrawerProviderProps> = ({
   drawerTab,
   pindahTabBerpenjaga,
   models,
-  syncingId,
+  syncingIds,
   testingModelId,
   modelTestResults,
   handleSyncModels,
@@ -110,7 +110,7 @@ export const DrawerProvider: React.FC<DrawerProviderProps> = ({
   handleDeleteKey,
   queryClient,
   setKredensialKotor,
-  togglingKeyId,
+  togglingKeyIds,
   deletingCredentialId,
   toast,
   confirmModal,
@@ -355,7 +355,7 @@ export const DrawerProvider: React.FC<DrawerProviderProps> = ({
                 <ModelsTab
                   models={models}
                   selectedProvider={selectedProvider}
-                  syncingId={syncingId}
+                  syncingIds={syncingIds}
                   testingModelId={testingModelId}
                   modelTestResults={modelTestResults}
                   handleSyncModels={handleSyncModels}
@@ -406,7 +406,7 @@ export const DrawerProvider: React.FC<DrawerProviderProps> = ({
                     queryClient.invalidateQueries({ queryKey: ['providersPoolSummary'] })
                   }
                   onKotorChange={setKredensialKotor}
-                  togglingKeyId={togglingKeyId}
+                  togglingKeyIds={togglingKeyIds}
                   deletingKeyId={deletingCredentialId}
                   loadProviderDetails={loadProviderDetails}
                   toast={toast}

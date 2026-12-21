@@ -8,6 +8,28 @@ import { useBahasa } from './bahasa/BahasaProvider';
 import { bahasaAktif } from './bahasa/inti';
 import { pesanGalatMentah } from '../utils/error';
 
+// CodeRabbit PR #282: operasi berjalan dilacak PER ID (Set ref +
+// state, pola tahap 5), bukan satu ID bersama — operasi A lalu B
+// dulu mengganti state jadi B sehingga tombol A aktif lagi dan
+// klik A lolos penjaga mengirim request kedua, lalu cleanup A
+// menghapus indikator B. Ref sinkron menolak ID yang sama bahkan
+// sebelum render ulang; `selesai` hanya melepas ID miliknya.
+function usePendingPerId() {
+  const [ids, setIds] = useState<ReadonlySet<string>>(new Set());
+  const idsRef = useRef<Set<string>>(new Set());
+  const mulai = (id: string): boolean => {
+    if (idsRef.current.has(id)) return false;
+    idsRef.current.add(id);
+    setIds(new Set(idsRef.current));
+    return true;
+  };
+  const selesai = (id: string) => {
+    idsRef.current.delete(id);
+    setIds(new Set(idsRef.current));
+  };
+  return { ids, mulai, selesai };
+}
+
 // B-1904 R7 Providers tahap 3: data + handler toggle/sync/hapus
 // halaman Providers dipindah utuh dari Providers.tsx ke hook ini.
 // Kunci query, invalidasi, penjaga klik-ganda, dan urutan toast
@@ -118,11 +140,11 @@ export function useDataProviders(opsi: {
   const [oauthSessionsError, setOauthSessionsError] = useState<string | null>(null);
 
   // Status Aksi toggle/sync/hapus (probe/uji model/preset proxy tetap di halaman)
-  const [togglingProviderId, setTogglingProviderId] = useState<string | null>(null);
-  const [syncingId, setSyncingId] = useState<string | null>(null);
+  const togglingProvider = usePendingPerId();
+  const syncing = usePendingPerId();
   // B-984: kredensial yang sedang ditoggle (PUT berjalan) —
-  // diteruskan ke CredentialsTab sebagai togglingKeyId.
-  const [togglingKeyId, setTogglingKeyId] = useState<string | null>(null);
+  // diteruskan ke CredentialsTab sebagai togglingKeyIds.
+  const togglingKey = usePendingPerId();
   // B-1072 (Putaran #20 K-02): provider / kredensial / model
   // yang sedang dihapus — pola B-1050: ref sinkron menahan klik
   // kedua bahkan sebelum render ulang; state-nya menonaktifkan
@@ -221,8 +243,7 @@ export function useDataProviders(opsi: {
     // B-1026 (pola B-984): pertahanan lapis kedua di belakang
     // Toggle kartu yang nonaktif — tidak ada PUT toggle kedua
     // atas provider yang sama selama PUT pertamanya berjalan.
-    if (togglingProviderId === prov.id) return;
-    setTogglingProviderId(prov.id);
+    if (!togglingProvider.mulai(prov.id)) return;
     try {
       await api.providers.toggle(prov.id, !prov.enabled);
       toast.success(
@@ -235,7 +256,7 @@ export function useDataProviders(opsi: {
         t('penyedia.gagalUbahStatusPenyedia', { pesan: pesanGalatMentah(err) })
       );
     } finally {
-      setTogglingProviderId((prev) => (prev === prov.id ? null : prev));
+      togglingProvider.selesai(prov.id);
     }
   };
 
@@ -243,8 +264,7 @@ export function useDataProviders(opsi: {
     // B-986: pertahanan lapis kedua di belakang tombol sinkronisasi
     // yang nonaktif — tidak ada sinkronisasi kedua atas provider
     // yang sama selama sinkronisasi pertamanya berjalan.
-    if (syncingId === prov.id) return;
-    setSyncingId(prov.id);
+    if (!syncing.mulai(prov.id)) return;
     try {
       const res = await api.providers.syncModels(prov.id);
       // Bahasa dibaca SESUDAH await: bahasa bisa diganti dari tab
@@ -268,7 +288,7 @@ export function useDataProviders(opsi: {
       const errMsg = pesanGalatMentah(err);
       toast.error(t('penyedia.gagalTarikModel', { pesan: errMsg }));
     } finally {
-      setSyncingId((prev) => (prev === prov.id ? null : prev));
+      syncing.selesai(prov.id);
     }
   };
 
@@ -313,8 +333,7 @@ export function useDataProviders(opsi: {
     // B-984: pertahanan lapis kedua di belakang tombol kartu yang
     // nonaktif — tidak ada PUT toggle kedua atas kredensial yang
     // sama selama PUT pertamanya berjalan.
-    if (togglingKeyId === cred.id) return;
-    setTogglingKeyId(cred.id);
+    if (!togglingKey.mulai(cred.id)) return;
     try {
       await api.credentials.toggle(selectedProvider.id, cred.id, !cred.enabled);
       toast.success(t(!cred.enabled ? 'penyedia.kunciDiaktifkan' : 'penyedia.kunciDinonaktifkan', { label: cred.label }), t('penyedia.statusKredensialDiubah'));
@@ -327,7 +346,7 @@ export function useDataProviders(opsi: {
     } catch (err) {
       toast.error(t('penyedia.gagalUbahStatusKunci', { pesan: pesanGalatMentah(err) }));
     } finally {
-      setTogglingKeyId((prev) => (prev === cred.id ? null : prev));
+      togglingKey.selesai(cred.id);
     }
   };
 
@@ -417,9 +436,9 @@ export function useDataProviders(opsi: {
     providerDetailsLoading,
     detailsProviderId,
     oauthSessionsError,
-    togglingProviderId,
-    syncingId,
-    togglingKeyId,
+    togglingProviderIds: togglingProvider.ids,
+    syncingIds: syncing.ids,
+    togglingKeyIds: togglingKey.ids,
     deletingProviderId,
     deletingCredentialId,
     deletingModelId,

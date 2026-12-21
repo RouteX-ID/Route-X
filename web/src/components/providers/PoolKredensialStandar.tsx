@@ -25,7 +25,7 @@ export interface PoolKredensialStandarProps {
   copiedTokenId: string | null;
   tandaiTersalinToken: (id: string | null) => void;
   copyWithFeedback: (text: string, message: string, onCopied?: () => void) => Promise<void> | void;
-  togglingKeyId: string | null;
+  togglingKeyIds: ReadonlySet<string>;
   deletingKeyId: string | null;
   handleToggleKey: (cred: Credential) => void | Promise<void>;
   handleDeleteKey: (cred: Credential) => void | Promise<void>;
@@ -43,7 +43,7 @@ export const PoolKredensialStandar: React.FC<PoolKredensialStandarProps> = ({
   copiedTokenId,
   tandaiTersalinToken,
   copyWithFeedback,
-  togglingKeyId,
+  togglingKeyIds,
   deletingKeyId,
   handleToggleKey,
   handleDeleteKey,
@@ -113,7 +113,7 @@ export const PoolKredensialStandar: React.FC<PoolKredensialStandarProps> = ({
                   <button
                     type="button"
                     onClick={() => handleToggleKey(cred)}
-                    disabled={togglingKeyId === cred.id}
+                    disabled={togglingKeyIds.has(cred.id)}
                     title={cred.enabled ? t('penyedia.alihkanSiaga') : t('penyedia.aktifkan')}
                     aria-label={cred.enabled ? t('penyedia.nonaktifkanKunciSiagaAria') : t('penyedia.aktifkanKunciApiAria')}
                     className={`p-1.5 rounded-md transition-colors cursor-pointer flex items-center gap-1 text-label min-h-[44px] sm:min-h-[36px] min-w-[44px] sm:min-w-0 justify-center disabled:opacity-50 disabled:cursor-not-allowed ${

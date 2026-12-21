@@ -26,7 +26,7 @@ import { useStatusSalin } from '../../lib/useStatusSalin';
 export interface ModelsTabProps {
   models: ProviderModel[];
   selectedProvider: Provider;
-  syncingId: string | null;
+  syncingIds: ReadonlySet<string>;
   testingModelId: string | null;
   modelTestResults: Record<string, ModelTestResult>;
   handleSyncModels: (provider: Provider) => void | Promise<void>;
@@ -52,7 +52,7 @@ export interface ModelsTabProps {
 export const ModelsTab: React.FC<ModelsTabProps> = ({
   models,
   selectedProvider,
-  syncingId,
+  syncingIds,
   testingModelId,
   modelTestResults,
   handleSyncModels,
@@ -112,11 +112,11 @@ export const ModelsTab: React.FC<ModelsTabProps> = ({
           <button
             type="button"
             onClick={() => handleSyncModels(selectedProvider)}
-            disabled={syncingId === selectedProvider.id || memuat}
+            disabled={syncingIds.has(selectedProvider.id) || memuat}
             aria-label={t('penyedia.tarikModelAria')}
             className="p-1.5 sm:p-2 min-w-[44px] min-h-[44px] sm:pointer-fine:min-w-[28px] sm:pointer-fine:min-h-[28px] rounded-lg bg-bg-surface-2 text-text-primary border border-border hover:bg-border/60 hover:text-white transition-colors cursor-pointer disabled:opacity-50 flex-shrink-0 inline-flex items-center justify-center focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
           >
-            {syncingId === selectedProvider.id ? <RefreshCw className="w-4 h-4 animate-spin" aria-hidden="true" /> : <DownloadCloud className="w-4 h-4" aria-hidden="true" />}
+            {syncingIds.has(selectedProvider.id) ? <RefreshCw className="w-4 h-4 animate-spin" aria-hidden="true" /> : <DownloadCloud className="w-4 h-4" aria-hidden="true" />}
           </button>
         </Tooltip>
         {/* B-983: hideOnMobile (keluarga B-874/B-825) — tombol paling
@@ -230,7 +230,7 @@ export const ModelsTab: React.FC<ModelsTabProps> = ({
           )}
           {!gagalMuat && !memuat && (
             <div className="pt-2 flex justify-center gap-2">
-              <Button variant="secondary" size="sm" onClick={() => handleSyncModels(selectedProvider)} disabled={syncingId === selectedProvider.id} icon={<DownloadCloud className="w-3.5 h-3.5" aria-hidden="true" />}>{t('penyedia.tarikModelUpstream')}</Button>
+              <Button variant="secondary" size="sm" onClick={() => handleSyncModels(selectedProvider)} disabled={syncingIds.has(selectedProvider.id)} icon={<DownloadCloud className="w-3.5 h-3.5" aria-hidden="true" />}>{t('penyedia.tarikModelUpstream')}</Button>
               <Button variant="primary" size="sm" onClick={onOpenAddModelModal} icon={<Plus className="w-3.5 h-3.5" aria-hidden="true" />}>{t('penyedia.tambahManual')}</Button>
             </div>
           )}

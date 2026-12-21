@@ -93,9 +93,9 @@ export const Providers: React.FC = () => {
     providerDetailsLoading,
     detailsProviderId,
     oauthSessionsError,
-    togglingProviderId,
-    syncingId,
-    togglingKeyId,
+    togglingProviderIds,
+    syncingIds,
+    togglingKeyIds,
     deletingProviderId,
     deletingCredentialId,
     deletingModelId,
@@ -508,7 +508,7 @@ export const Providers: React.FC = () => {
                 onCopyBaseUrl={(url) => void copyWithFeedback(url, t('penyedia.urlDasarDisalin'))}
                 onToggle={handleToggleProvider}
                 isProbing={probingId === p.id}
-                isToggling={togglingProviderId === p.id}
+                isToggling={togglingProviderIds.has(p.id)}
               />
             );
           })}
@@ -542,7 +542,7 @@ export const Providers: React.FC = () => {
         drawerTab={drawerTab}
         pindahTabBerpenjaga={pindahTabBerpenjaga}
         models={models}
-        syncingId={syncingId}
+        syncingIds={syncingIds}
         testingModelId={testingModelId}
         modelTestResults={modelTestResults}
         handleSyncModels={handleSyncModels}
@@ -560,7 +560,7 @@ export const Providers: React.FC = () => {
         handleDeleteKey={handleDeleteKey}
         queryClient={queryClient}
         setKredensialKotor={setKredensialKotor}
-        togglingKeyId={togglingKeyId}
+        togglingKeyIds={togglingKeyIds}
         deletingCredentialId={deletingCredentialId}
         toast={toast}
         confirmModal={confirmModal}

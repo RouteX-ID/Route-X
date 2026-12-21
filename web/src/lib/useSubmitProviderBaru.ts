@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useContext, useEffect, useRef, useState } from 'react';
+import { QueryClientContext } from '@tanstack/react-query';
 import type { Provider } from '../types';
 import type { api as apiClient } from '../api/client';
 import type { KnownProviderPreset } from '../components/providers/ProviderIcons';
@@ -60,6 +61,15 @@ export function useSubmitProviderBaru({
   tJamak,
   confirmModal,
 }: OpsiSubmitProviderBaru) {
+  // CodeRabbit PR #282: sinkronisasi wizard memanggil
+  // api.providers.syncModels langsung — pemetaan aktif berubah,
+  // jadi query kanonis katalog wajib diinvalidasi eksplisit di
+  // sini; loadData tidak menginvalidasinya. Konteks opsional
+  // (pola AddModelModal): modal bisa dirender di luar provider.
+  const queryClient = useContext(QueryClientContext);
+  const invalidasiKatalogKanonis = async () => {
+    await queryClient?.invalidateQueries({ queryKey: ['katalogModel', 'kanonik'] });
+  };
   const [currentPreset, setCurrentPreset] = useState<KnownProviderPreset | null>(initialPreset);
   const [showPresetPicker, setShowPresetPicker] = useState<boolean>(false);
 
@@ -450,6 +460,7 @@ export function useSubmitProviderBaru({
           setSavingStep(t('penyedia.menyinkronkanModel'));
           try {
             const syncRes = await api.providers.syncModels(targetExistingProvider.id);
+            await invalidasiKatalogKanonis();
             // Kegagalan parsial (HTTP 200, sebagian model gagal
             // disimpan / model basi) tidak boleh tenggelam di
             // notifikasi sukses akun (temuan Blacksmith ronde 2
@@ -552,6 +563,7 @@ export function useSubmitProviderBaru({
           setSavingStep(t('penyedia.discoveryModel'));
           try {
             const syncRes = await api.providers.syncModels(created.id);
+            await invalidasiKatalogKanonis();
             pulledCount = syncRes.count;
             // Sama seperti jalur pool: kegagalan parsial HTTP 200
             // wajib tampil sebagai peringatan, bukan sukses polos

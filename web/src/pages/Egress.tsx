@@ -32,8 +32,22 @@ export const Egress: React.FC = () => {
   const [isProvisionOpen, setIsProvisionOpen] = useState(false);
   const [editingPool, setEditingPool] = useState<EgressPool | null>(null);
 
-  // State hasil uji koneksi live probe
-  const [testingId, setTestingId] = useState<string | null>(null);
+  // State hasil uji koneksi live probe. CodeRabbit PR #282:
+  // pool yang sedang diuji dilacak PER ID (Set ref + state) —
+  // satu ID bersama membuat tombol pool A aktif lagi sesudah
+  // probe B dimulai, dan klik A mengirim probe kedua.
+  const [testingIds, setTestingIds] = useState<ReadonlySet<string>>(new Set());
+  const testingIdsRef = useRef<Set<string>>(new Set());
+  // Token run per pool: finally hanya membersihkan indikator
+  // milik run-nya sendiri (urutan A1→B→A2: finally A1 tidak
+  // boleh menghapus indikator A2).
+  const probeTokenRef = useRef<Map<string, number>>(new Map());
+  const probeTokenSeqRef = useRef(0);
+  // Seq invalidasi hasil probe: dinaikkan tiap probe baru DAN
+  // tiap mutasi pool (lihat segarkanKueriEgress), jadi hasil
+  // probe lama yang datang sesudah pool-nya dihapus/diubah
+  // tidak menampilkan banner sehat untuk pool yang sudah berubah.
+  const probeSeqRef = useRef(0);
   // B-1072 (Putaran #20 K-02): pool yang sedang dihapus — pola
   // B-1050: ref sinkron menahan klik kedua bahkan sebelum render
   // ulang; state-nya menonaktifkan tombol Hapus kartu.
@@ -85,6 +99,11 @@ export const Egress: React.FC = () => {
   // ['egressPools'] dengan staleTime 5 menit) — tanpa ini pool
   // baru tidak bisa dipilih dan pool terhapus tetap tampil di sana.
   const segarkanKueriEgress = (termasukPenyedia = false) => {
+    // CodeRabbit PR #282: mutasi pool (buat/ubah/hapus/sebar)
+    // menginvalidasi probe yang sedang berjalan — hasil lamanya
+    // diabaikan handleTestProbe lewat seq ini. Indikator uji
+    // tetap dibersihkan finally run itu sendiri via token.
+    probeSeqRef.current += 1;
     void queryClient.invalidateQueries({ queryKey: ['egressPools'] });
     if (termasukPenyedia) {
       void queryClient.invalidateQueries({ queryKey: ['providers'] });
@@ -130,17 +149,19 @@ export const Egress: React.FC = () => {
   };
 
   // Audit tahap 3: seq per lari probe — hasil/toast lari lama
-  // tidak menimpa atau menghapus feedback lari yang lebih baru,
-  // dan finally-nya tidak membuka indikator pool lain.
-  const probeSeqRef = useRef(0);
+  // tidak menimpa atau menghapus feedback lari yang lebih baru.
   const handleTestProbe = async (id: string) => {
     // B-1027 (preseden B-985): pertahanan lapis kedua di belakang
     // tombol Uji Ping yang nonaktif — tidak ada uji kedua atas
-    // pool yang sama selama uji pertamanya berjalan.
-    if (testingId === id) return;
+    // pool yang sama selama uji pertamanya berjalan (ref per ID,
+    // CodeRabbit PR #282).
+    if (testingIdsRef.current.has(id)) return;
+    testingIdsRef.current.add(id);
+    setTestingIds(new Set(testingIdsRef.current));
+    const token = ++probeTokenSeqRef.current;
+    probeTokenRef.current.set(id, token);
     const seq = ++probeSeqRef.current;
     const namaPool = pools.find((pool) => pool.id === id)?.name;
-    setTestingId(id);
     setProbeFeedback(null);
     try {
       const res = await api.egress.test(id);
@@ -176,7 +197,13 @@ export const Egress: React.FC = () => {
       const message = getErrorMessage(err);
       toast.error(t('egress.ujiKoneksiGagal', { pesan: message }), t('egress.ujiEgressGagal'), { dedupeKey: `probe-${id}` });
     } finally {
-      setTestingId((prev) => (prev === id ? null : prev));
+      // CodeRabbit PR #282: hanya run terbaru pool ini yang
+      // membersihkan indikatornya.
+      if (probeTokenRef.current.get(id) === token) {
+        probeTokenRef.current.delete(id);
+        testingIdsRef.current.delete(id);
+        setTestingIds(new Set(testingIdsRef.current));
+      }
     }
   };
   return (
@@ -293,7 +320,7 @@ export const Egress: React.FC = () => {
             <EgressPoolCard
               key={p.id}
               pool={p}
-              isTesting={testingId === p.id}
+              isTesting={testingIds.has(p.id)}
               onTestProbe={handleTestProbe}
               onEdit={(pool) => {
                 // B-691: jangan buka drawer edit dengan payload
