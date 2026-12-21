@@ -68,7 +68,7 @@ export const DrawerKatalogAcuan: React.FC<DrawerKatalogAcuanProps> = ({ isOpen, 
             onChange={(e) => setKata(e.target.value)}
             aria-label={t('model.acuanCariAria')}
             placeholder={t('model.cariPlaceholder')}
-            className="input-ringkas w-full min-h-[44px] sm:pointer-fine:min-h-[32px] pl-8 pr-2 py-1.5 text-xs bg-bg-surface-2 border border-border rounded-nav text-text-primary placeholder:text-text-muted outline-none focus:border-accent"
+            className="input-ringkas w-full min-h-[44px] pl-8 pr-2 py-1.5 text-xs bg-bg-surface-2 border border-border rounded-nav text-text-primary placeholder:text-text-muted outline-none focus:border-accent"
           />
         </div>
 

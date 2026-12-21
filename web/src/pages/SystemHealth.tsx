@@ -40,7 +40,7 @@ export interface SystemHealthProps {
   onNavigate: (path: string) => void;
 }
 
-type GalatInti = string | { sumber: KunciBahasa[]; pesan: string };
+type GalatInti = string | { sumber: KunciBahasa[]; pesanPerSumber: Partial<Record<KunciBahasa, string>> };
 
 export const SystemHealth: React.FC<SystemHealthProps> = ({ onNavigate }) => {
   const { toast, confirmModal } = useToast();
@@ -57,6 +57,9 @@ export const SystemHealth: React.FC<SystemHealthProps> = ({ onNavigate }) => {
   const [memuatInti, setMemuatInti] = useState(true);
   const [galatInti, setGalatInti] = useState<GalatInti | null>(null);
   const seqInti = useRef(0);
+  // Waktu kegagalan jobs terakhir dari muatInti: hasil uji yang
+  // DIMULAI sebelum kegagalan itu tidak boleh menghapus penandanya.
+  const gagalJobsPadaRef = useRef(0);
 
   // ---- Pemutus sirkuit + konteks gema konfigurasinya ----
   const [breakers, setBreakers] = useState<CircuitBreakerStatus[]>([]);
@@ -86,9 +89,10 @@ export const SystemHealth: React.FC<SystemHealthProps> = ({ onNavigate }) => {
   const [latensiGalat, setLatensiGalat] = useState<string | null>(null);
 
   const uji = useUjiLangsung({
-    onJobsSegar: (segar) => {
+    onJobsSegar: (segar, mulaiPada) => {
       setJobs(segar);
       setJobsTerukur(true);
+      if (mulaiPada < gagalJobsPadaRef.current) return;
       setJobsGagal(false);
       setGalatInti((g) => {
         if (!g || typeof g === 'string') return g;
@@ -119,19 +123,21 @@ export const SystemHealth: React.FC<SystemHealthProps> = ({ onNavigate }) => {
       // Daftar pekerja lama yang dipertahankan sesudah muat ulang gagal
       // tampil berpenanda data terakhir (B-668), bukan dikosongkan.
       setJobsGagal(rJobs.status === 'rejected');
+      if (rJobs.status === 'rejected') gagalJobsPadaRef.current = Date.now();
 
       // B-413: kegagalan SALAH SATU sumber pun terlihat dan sumbernya
       // DINAMAI — kegagalan jobs saja tidak boleh mengosongkan daftar
       // tanpa penanda.
-      const gagal: KunciBahasa[] = [];
-      if (rDiag.status === 'rejected') gagal.push('observabilitas.sumberDiagnostik');
-      if (rJobs.status === 'rejected') gagal.push('observabilitas.sumberDaftarWorker');
-      if (rOverview.status === 'rejected') gagal.push('observabilitas.sumberRingkasanRuntime');
+      const pesanPerSumber: Partial<Record<KunciBahasa, string>> = {};
+      if (rDiag.status === 'rejected')
+        pesanPerSumber['observabilitas.sumberDiagnostik'] = getErrorMessage(rDiag.reason);
+      if (rJobs.status === 'rejected')
+        pesanPerSumber['observabilitas.sumberDaftarWorker'] = getErrorMessage(rJobs.reason);
+      if (rOverview.status === 'rejected')
+        pesanPerSumber['observabilitas.sumberRingkasanRuntime'] = getErrorMessage(rOverview.reason);
+      const gagal = Object.keys(pesanPerSumber) as KunciBahasa[];
       if (gagal.length > 0) {
-        const pertama = [rDiag, rJobs, rOverview].find(
-          (r): r is PromiseRejectedResult => r.status === 'rejected',
-        );
-        setGalatInti({ sumber: gagal, pesan: getErrorMessage(pertama?.reason) });
+        setGalatInti({ sumber: gagal, pesanPerSumber });
       } else {
         setGalatInti(null);
       }
@@ -320,7 +326,7 @@ export const SystemHealth: React.FC<SystemHealthProps> = ({ onNavigate }) => {
               ? galatInti
               : t('observabilitas.gagalDimuatSumber', {
                   sumber: galatInti.sumber.map((k) => t(k)).join(t('umum.penghubungDan')),
-                  pesan: galatInti.pesan,
+                  pesan: galatInti.pesanPerSumber[galatInti.sumber[0]] ?? '',
                 })
           }
           onRetry={() => void muatInti()}

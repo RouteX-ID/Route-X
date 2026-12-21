@@ -35,7 +35,7 @@ export interface UjiLangsung {
 export function useUjiLangsung(opsi: {
   // Daftar pekerja segar hasil uji diteruskan ke pemilik daftar
   // pekerja agar baris pekerja konsisten dengan hasil uji (B-226).
-  onJobsSegar?: (items: BackgroundJob[]) => void;
+  onJobsSegar?: (items: BackgroundJob[], mulaiPada: number) => void;
 } = {}): UjiLangsung {
   const { toast } = useToast();
   const { t } = useBahasa();
@@ -55,6 +55,7 @@ export function useUjiLangsung(opsi: {
     menguji.current = true;
     setSedangMenguji(true);
     const mulai = performance.now();
+    const mulaiPada = Date.now();
     try {
       // B-226: semua masukan diambil SEGAR di dalam uji. Hanya
       // diagnostics yang tidak ditangkap ke null — reject-nya adalah
@@ -72,7 +73,7 @@ export function useUjiLangsung(opsi: {
       setTerakhirPada(Date.now());
       // B-637: uji yang selesai menghapus penanda gagal sebelumnya.
       setGagal(null);
-      if (jobsSegar) onJobsSegarRef.current?.(jobsSegar.items || []);
+      if (jobsSegar) onJobsSegarRef.current?.(jobsSegar.items || [], mulaiPada);
 
       const hasil = nilaiPemeriksaan({
         durasiMs: durasi,
