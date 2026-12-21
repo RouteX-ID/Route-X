@@ -375,8 +375,9 @@ describe('B-1745 lanjutan (render): opsi Select wizard hanya kunci Aktif', () =>
 describe('B-1748 (sumber): CommandPalette mendaftarkan rute /client', () => {
   it('CommandPalette.tsx memuat entri nav-client', () => {
     const src = baca('components/layout/CommandPalette.tsx');
-    expect(src).toContain("id: 'nav-client'");
-    expect(src).toContain("onNavigate('/client')");
+    expect(src).toContain('id: `nav-${nav.id}`');
+    expect(src).toContain('onNavigate(nav.path);');
+    expect(baca('lib/navigasi.ts')).toContain("kunciApi: '/access/keys'");
   });
 });
 

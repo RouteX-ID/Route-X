@@ -1,14 +1,17 @@
 import React from 'react';
 import { Menu, Search, BookOpen } from 'lucide-react';
-import { useAuth } from '../../context/AuthContext';
 import { Tooltip } from '../common/Tooltip';
 import { useGatewayStatus } from '../../lib/useGatewayStatus';
-import { labelPeran } from '../../lib/labelStatus';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 
 export interface HeaderProps {
   title: string;
   subtitle?: string;
+  // Refaktor UI/UX Des 2026: label grup peta navigasi (Pantau/Gateway/
+  // Akses/Sistem) sebagai segmen pertama remah — menggantikan merek
+  // "Route-X" yang sudah ada di bilah sisi. Tanpa grup (rute asing)
+  // merek tetap tampil.
+  grup?: string;
   onOpenMobileMenu: () => void;
   onOpenCommandPalette?: () => void;
   // B-1061: keadaan drawer navigasi mobile milik App — hamburger
@@ -19,11 +22,11 @@ export interface HeaderProps {
 export const Header: React.FC<HeaderProps> = ({
   title,
   subtitle,
+  grup,
   onOpenMobileMenu,
   onOpenCommandPalette,
   mobileMenuOpen = false,
 }) => {
-  const { principal } = useAuth();
   const statusGateway = useGatewayStatus();
   const { t } = useBahasa();
   // D02: teks status panjang yang sama dipakai tampilan ≥sm dan nama
@@ -70,7 +73,7 @@ export const Header: React.FC<HeaderProps> = ({
               di md–lg (768–1023px, sidebar 232px sudah memuat
               merek) — terukur 768px judul panjang terpotong
               75/110px dan menempel pil status (gap 0). */}
-          <span className="text-text-muted font-normal select-none shrink-0 whitespace-nowrap max-[479px]:hidden md:max-lg:hidden">Route-X</span>
+          <span className="text-text-muted font-normal select-none shrink-0 whitespace-nowrap max-[479px]:hidden md:max-lg:hidden">{grup ?? 'Route-X'}</span>
           <span className="text-text-muted/60 select-none max-[479px]:hidden md:max-lg:hidden" aria-hidden="true">
             /
           </span>
@@ -101,7 +104,10 @@ export const Header: React.FC<HeaderProps> = ({
         <div
           role="status"
           aria-label={`${t('umum.statusTelemetri')}: ${teksStatus}`}
-          className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-bg-surface-1 border border-border text-xs font-mono"
+          // Refaktor UI/UX Des 2026: fon sans seperti kontrol lain; SATU-
+          // SATUNYA indikator status gateway di kerangka (bilah sisi tidak
+          // lagi menggandakannya).
+          className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-bg-surface-1 border border-border text-xs"
         >
           <span
             className={`w-1.5 h-1.5 rounded-full shrink-0 ${
@@ -191,21 +197,15 @@ export const Header: React.FC<HeaderProps> = ({
           href="/docs"
           target="_blank"
           rel="noopener noreferrer"
-          className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1 min-h-[28px] rounded-md bg-bg-surface-1 hover:bg-bg-surface-2 border border-border hover:border-border-hover text-xs font-mono text-text-secondary hover:text-white transition-colors"
+          className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1 min-h-[28px] rounded-md bg-bg-surface-1 hover:bg-bg-surface-2 border border-border hover:border-border-hover text-xs text-text-secondary hover:text-white transition-colors"
           aria-label={t('umum.dokumentasiApiAria')}
         >
           <BookOpen className="w-3.5 h-3.5 text-text-secondary" aria-hidden="true" />
           <span>{t('umum.dokumentasiApi')}</span>
         </a>
 
-        {/* Principal Role Badge — Clean Zinc Pill */}
-        {principal && (
-          <div className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-bg-surface-2 text-text-secondary border border-border max-[479px]:hidden">
-            <span className="truncate max-w-[120px] sm:max-w-none">
-              {labelPeran(principal.roles[0])}
-            </span>
-          </div>
-        )}
+        {/* Refaktor UI/UX Des 2026: pil peran DIBUANG dari tajuk — peran
+            sudah tampil di baris akun bilah sisi (satu tempat per fakta). */}
       </div>
     </header>
   );

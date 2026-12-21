@@ -118,9 +118,10 @@ describe('PR-8 — sensus situs', () => {
     ['index.css', 'input[type="checkbox"]:not(.sr-only):checked::before'],
     ['index.css', 'input[type="checkbox"]:not(.sr-only):disabled'],
     ['components/budgets/BudgetCard.tsx', 'persenMentahMencapai'],
-    ['components/layout/CommandPalette.tsx', "id: 'nav-egress'"],
-    ['components/layout/CommandPalette.tsx', "id: 'nav-users'"],
-    ['components/layout/CommandPalette.tsx', "id: 'nav-webhooks'"],
+    ['components/layout/CommandPalette.tsx', 'id: `nav-${nav.id}`'],
+    ['lib/navigasi.ts', "{ id: 'egress',"],
+    ['lib/navigasi.ts', "{ id: 'pengguna',"],
+    ['lib/navigasi.ts', "{ id: 'webhook',"],
   ])('%s memuat %s', (rel, pola) => {
     expect(baca(rel)).toContain(pola);
   });

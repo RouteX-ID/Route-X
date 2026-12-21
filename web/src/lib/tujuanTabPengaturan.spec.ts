@@ -3,6 +3,7 @@ import {
   EVENT_TAB_PENGATURAN,
   mintaTabPengaturan,
   ambilTabPengaturanTertunda,
+  tabPengaturanDariKueri,
 } from './tujuanTabPengaturan';
 
 // UI05 (audit e175746): identitas subtab tujuan (Domain) dibawa
@@ -30,5 +31,25 @@ describe('tujuanTabPengaturan (UI05)', () => {
     } finally {
       window.removeEventListener(EVENT_TAB_PENGATURAN, pendengar);
     }
+  });
+});
+
+// Refaktor UI/UX Des 2026: semua tab Pengaturan dapat dituju (dulu
+// hanya 'domain') dan ?tab= alamat diurai ke tab yang sah.
+describe('tujuanTabPengaturan — semua tab + kueri (Refaktor UI/UX Des 2026)', () => {
+  afterEach(() => {
+    ambilTabPengaturanTertunda();
+  });
+
+  it('minta cache → tujuan tertunda cache', () => {
+    mintaTabPengaturan('cache');
+    expect(ambilTabPengaturanTertunda()).toBe('cache');
+  });
+
+  it('kueri ?tab= sah dipetakan, nilai asing/kosong diabaikan', () => {
+    expect(tabPengaturanDariKueri('cache')).toBe('cache');
+    expect(tabPengaturanDariKueri('bahasa')).toBe('bahasa');
+    expect(tabPengaturanDariKueri('limits')).toBeUndefined();
+    expect(tabPengaturanDariKueri(null)).toBeUndefined();
   });
 });

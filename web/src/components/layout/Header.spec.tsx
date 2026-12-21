@@ -202,15 +202,25 @@ describe('Header Component — Glassmorphic SOTA 2026', () => {
     expect(brand.classList.contains('shrink-0')).toBe(true);
   });
 
-  it('merender badge role admin saat principal aktif', () => {
-    render(
+  // Refaktor UI/UX Des 2026: pil peran dibuang dari tajuk — peran sudah
+  // tampil di baris akun bilah sisi (Sidebar.spec mengunci "SuperAdmin"
+  // di sana). Tajuk kini membawa segmen grup peta navigasi.
+  it('tidak menggandakan pil peran; segmen pertama remah = grup navigasi', () => {
+    const { rerender } = render(
       <Header
         title="Dashboard"
         onOpenMobileMenu={vi.fn()}
       />
     );
-
-    expect(screen.getByText('Administrator')).toBeInTheDocument();
+    expect(screen.queryByText('Administrator')).toBeNull();
+    // Tanpa grup (rute asing) merek tetap tampil.
+    expect(screen.getByText('Route-X')).toBeInTheDocument();
+    rerender(<Header title="Penyedia" grup="Gateway" onOpenMobileMenu={vi.fn()} />);
+    const grup = screen.getByText('Gateway');
+    expect(screen.queryByText('Route-X')).toBeNull();
+    expect(grup.closest('nav')).toHaveAttribute('aria-label', 'Jalur navigasi');
+    expect(grup.classList.contains('whitespace-nowrap')).toBe(true);
+    expect(grup.classList.contains('shrink-0')).toBe(true);
   });
 
   it('B-935: tooltip tombol cari hanya-ponsel disembunyikan di layar kecil (hideOnMobile, keluarga B-874)', async () => {

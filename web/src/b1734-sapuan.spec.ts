@@ -30,16 +30,19 @@ const hitung = (teks: string, pola: string): number =>
 describe('sapuan B-1734 — ikon subnav Pengaturan tidak menyusut (Settings.tsx)', () => {
   const sumber = bacaWeb('pages/Settings.tsx');
 
-  it('keempat ikon subnav membawa shrink-0', () => {
-    for (const ikon of ['Globe', 'Zap', 'Database', 'Sliders']) {
-      expect(sumber).toContain(
-        `<${ikon} className="w-4 h-4 shrink-0 text-accent-text" />`,
-      );
+  // Refaktor UI/UX Des 2026: subnav kini satu peta TAB_PENGATURAN —
+  // kelima ikon dirender lewat satu elemen <Ikon> berkelas shrink-0,
+  // warnanya netral (bukan aksen; warna hanya untuk status dan aksi).
+  it('kelima ikon subnav terdaftar dan dirender dengan shrink-0', () => {
+    for (const ikon of ['Globe', 'Zap', 'Database', 'Sliders', 'Languages']) {
+      expect(sumber).toContain(`Ikon: ${ikon},`);
     }
+    expect(sumber).toContain('<Ikon className={`w-4 h-4 shrink-0 ${');
   });
 
-  it('tidak ada ikon w-4 h-4 text-accent-text tanpa shrink-0 tersisa', () => {
+  it('tidak ada ikon w-4 h-4 tanpa shrink-0 maupun ikon subnav beraksen', () => {
     expect(sumber).not.toContain('className="w-4 h-4 text-accent-text"');
+    expect(sumber).not.toContain('w-4 h-4 shrink-0 text-accent-text');
   });
 });
 

@@ -147,6 +147,24 @@ function mutasiMempengaruhi(mutasiPathname: string, getPathname: string): boolea
   if (/^\/api\/admin\/upstreams\/providers\/[^/]+\/test-model$/.test(mutasiPathname)) {
     return getPathname === scopeAdmin('requests');
   }
+  // Pasang harga satu pemetaan hanya mengubah riwayat pemetaan itu
+  // (plus tampilan harga di penyedia/aturan) — bacaan riwayat
+  // pemetaan lain tidak boleh dibuang.
+  const hargaPemetaan = mutasiPathname.match(
+    /^\/api\/admin\/upstreams\/models\/mappings\/([^/]+)\/pricing$/,
+  );
+  if (hargaPemetaan) {
+    const daftarPemetaanPenyedia = new RegExp(
+      `^${scopeAdmin('upstreams', 'providers')}/[^/]+/models$`,
+    );
+    return (
+      getPathname ===
+        `${scopeAdmin('upstreams', 'models')}/mappings/${hargaPemetaan[1]}/pricing/history` ||
+      (diBawahScope(getPathname, scopeAdmin('upstreams', 'providers')) &&
+        !daftarPemetaanPenyedia.test(getPathname)) ||
+      diBawahScope(getPathname, scopeAdmin('gateway', 'routing-rules'))
+    );
+  }
   const scope = scopeDari(mutasiPathname);
   if (diBawahScope(getPathname, scope)) return true;
   return (BUMP_LINTAS_KOLEKSI[scope] ?? []).some((lain) => diBawahScope(getPathname, lain));
@@ -171,6 +189,32 @@ async function requestInternal<T>(
   const method = (options.method || 'GET').toUpperCase();
   const bisaDedup = method === 'GET' && !options.body && !options.signal;
   if (!bisaDedup) {
+    // GET ber-signal melewati dedup, tetapi perlindungan pascamutasi
+    // tetap berlaku: bacaan yang dimulai sebelum mutasi terdampak
+    // dibaca ulang sekali sesudahnya.
+    if (method === 'GET' && !options.body && options.signal) {
+      const durasiMs = options.timeoutMs ?? TIMEOUT_BAWAAN_MS;
+      const tenggatAkhir = Date.now() + durasiMs;
+      let generasiAwal = generasiMutasi;
+      jumlahGetTerbang += 1;
+      try {
+        let hasil = await lakukanRequest<T>(path, options, false);
+        while (adaMutasiTerdampakSejak(generasiAwal, pathnameDari(path))) {
+          const sisaMs = tenggatAkhir - Date.now();
+          if (sisaMs <= 0) {
+            throw galatFrontend(0, 'request_timeout', 'umum.permintaanMelewatiBatasWaktu', {
+              detik: Math.round(durasiMs / 1000),
+            });
+          }
+          generasiAwal = generasiMutasi;
+          hasil = await lakukanRequest<T>(path, { ...options, timeoutMs: sisaMs }, false, durasiMs);
+        }
+        return hasil;
+      } finally {
+        jumlahGetTerbang -= 1;
+        if (jumlahGetTerbang === 0) riwayatMutasi = [];
+      }
+    }
     const hasil = await lakukanRequest<T>(path, options, false);
     if (METODE_MUTASI.includes(method)) {
       generasiMutasi += 1;

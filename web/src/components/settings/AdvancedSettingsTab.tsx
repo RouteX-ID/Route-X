@@ -57,7 +57,7 @@ export const AdvancedSettingsTab: React.FC<AdvancedSettingsTabProps> = ({
     <div className="space-y-5 max-w-[660px] bg-bg-surface-1/40 border border-border/60 rounded-xl p-3 sm:p-5">
       <div className="flex flex-col sm:flex-row sm:items-start md:items-center justify-between gap-4">
         <div className="flex items-start gap-3 min-w-0">
-          <Sliders className="w-4 h-4 text-accent-text shrink-0 mt-1" />
+          <Sliders className="w-4 h-4 text-text-muted shrink-0 mt-1" />
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-sm sm:text-base font-bold text-text-primary tracking-tight">
@@ -310,7 +310,7 @@ export const AdvancedSettingsTab: React.FC<AdvancedSettingsTabProps> = ({
                       // tombol (kelas varian secondary + ukuran sm
                       // primitif Button), bukan <a> membungkus <Button>.
                       <a
-                        href="#/cli-integrations"
+                        href="#/access/cli"
                         className="relative inline-flex items-center justify-center gap-2 font-medium select-none rounded-button transition-all duration-150 focus:outline-none focus-visible:ring-1 focus-visible:ring-accent cursor-pointer bg-bg-surface-1 hover:bg-bg-surface-2 text-text-primary border border-border hover:border-border-hover shadow-sm text-xs px-3 py-1.5 min-h-[44px] sm:min-h-[30px]"
                       >
                         <span className="inline-flex shrink-0 items-center justify-center" aria-hidden="true">

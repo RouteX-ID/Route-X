@@ -116,10 +116,15 @@ describe('B-1141: tombol "Reset" drawer cakupan kunci API', () => {
 });
 
 describe('B-1142: "throughput" di subtitle CommandPalette', () => {
-  it('"throughput" hilang; "laju permintaan" tampil', () => {
+  it('"throughput" hilang; subjudul Analitik berbahasa Indonesia', () => {
     const src = baca('components/layout/CommandPalette.tsx');
     expect(src).not.toContain('throughput, dan telemetri');
-    expect(src).toContain("t('palet.subObservabilitas')");
+    // Refaktor UI/UX Des 2026: subjudul entri palet kini datang dari peta
+    // navigasi (lib/navigasi); Observabilitas bernama Analitik.
+    expect(src).toContain('subtitle: t(nav.sub)');
+    expect(baca('lib/navigasi.ts')).toContain("sub: 'palet.subAnalitik'");
+    expect(kamusId['palet.subAnalitik']).not.toMatch(/throughput/i);
+    expect(kamusId['palet.subAnalitik']).toContain('Tren permintaan');
   });
 });
 
@@ -408,7 +413,7 @@ describe('B-1167: "toggle" di toast galat perubahan status aturan', () => {
 
 describe('B-1168: "mereset" di tooltip status sirkuit basi', () => {
   it('"sebelum mereset" hilang; "sebelum menyetel ulang" tampil', () => {
-    const src = baca('components/routing/CircuitBreakersPanel.tsx');
+    const src = baca('components/health/CircuitBreakersPanel.tsx');
     expect(src).not.toContain('sebelum mereset');
     expect(src).toContain('perutean.sirkuitBasiJudul'); expect(kamusId['perutean.sirkuitBasiJudul']).toContain('sebelum menyetel ulang');
   });

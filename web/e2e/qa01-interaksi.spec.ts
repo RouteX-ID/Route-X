@@ -75,7 +75,7 @@ async function pasangFixtureCli(
 test('UI01: Enter pada tombol tutup palet menutup tanpa navigasi', async ({
   page,
 }) => {
-  await page.goto('/#/upstreams/providers');
+  await page.goto('/#/gateway/providers');
   await expect(
     page.getByRole('heading', { name: 'Penyedia', level: 1 }),
   ).toBeVisible({ timeout: 20000 });
@@ -96,7 +96,7 @@ test('UI01: Enter pada tombol tutup palet menutup tanpa navigasi', async ({
   await page.keyboard.press('Enter');
 
   await expect(inputPalet).toBeHidden();
-  expect(new URL(page.url()).hash).toBe('#/upstreams/providers');
+  expect(new URL(page.url()).hash).toBe('#/gateway/providers');
 });
 
 test('UI02: batal navigasi palet tidak menyisakan tujuan CLI', async ({
@@ -136,7 +136,7 @@ test('UI02: batal navigasi palet tidak menyisakan tujuan CLI', async ({
   // Kunjungan CLI biasa berikutnya (lewat penjaga yang sama, kini
   // disetujui) tidak boleh tersaring goose dari perintah batal tadi.
   await page.evaluate(() => {
-    window.location.hash = '#/cli-integrations';
+    window.location.hash = '#/access/cli';
   });
   await page
     .getByRole('button', { name: 'Buang Perubahan & Pindah' })
@@ -169,7 +169,7 @@ test('CL01: pindai ulang formulir bersih mengadopsi model host terbaru', async (
     });
   });
 
-  await page.goto('/#/cli-integrations');
+  await page.goto('/#/access/cli');
   await expect(page.getByText('(model-a)').first()).toBeVisible({
     timeout: 20000,
   });
@@ -226,7 +226,7 @@ test('CL02: klik lintas kartu tidak meloloskan Terapkan ganda per alat', async (
     });
   });
 
-  await page.goto('/#/cli-integrations');
+  await page.goto('/#/access/cli');
   const tombolTerapkan = page.getByRole('button', {
     name: 'Terapkan ke CLI',
   });

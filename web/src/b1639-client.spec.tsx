@@ -143,28 +143,24 @@ describe('B-1639: perilaku LAMA hilang dari Integrasi CLI', () => {
 });
 
 describe('B-1639: perilaku BARU — menu, rute, halaman Client', () => {
-  it('Sidebar: Client di grup Akses & Anggaran urutan pertama (Konsolidasi Client)', () => {
-    // Konsolidasi Client (6 Des 2026, keputusan Opsi A): Client
-    // pindah dari grup Penyedia AI & Perutean ke Akses & Anggaran
-    // sebagai entri pertama; menu Kunci API dilebur (tidak ada
-    // lagi entri rute api-keys di bilah sisi).
-    const src = baca('components/layout/Sidebar.tsx');
-    const grup = src.indexOf("title: t('navigasi.grupAkses')");
-    const klien = src.indexOf("path: '/client'", grup);
-    const pengguna = src.indexOf("path: '/access/users'", grup);
+  it('Sidebar: Kunci API di grup Akses urutan pertama (Refaktor UI/UX Des 2026)', () => {
+    const src = baca('lib/navigasi.ts');
+    const grup = src.indexOf("label: 'navigasi.grupAkses'");
+    const klien = src.indexOf("id: 'kunciApi', path: RUTE.kunciApi", grup);
+    const cli = src.indexOf("id: 'cli'", grup);
+    const grupSistem = src.indexOf("label: 'navigasi.grupSistem'");
     expect(grup).toBeGreaterThanOrEqual(0);
     expect(klien).toBeGreaterThan(grup);
-    expect(pengguna).toBeGreaterThan(klien);
-    expect(src).toContain("{ name: t('navigasi.client'), path: '/client', icon: Laptop }");
-    expect(src).not.toContain("path: '/access/api-keys'");
-    expect(src).not.toContain("name: 'Kunci API'");
+    expect(cli).toBeGreaterThan(klien);
+    expect(src.indexOf("id: 'pengguna'")).toBeGreaterThan(grupSistem);
+    expect(src).toContain("kunciApi: '/access/keys'");
   });
 
-  it('App: rute /client terdaftar dengan judul Client', () => {
+  it('App: rute /access/keys merender Client; /client lama dialihkan', () => {
     const src = baca('App.tsx');
-    expect(src).toContain("case '/client':");
-    expect(src).toContain("return terjemah('navigasi.client');");
+    expect(src).toContain('case RUTE.kunciApi:');
     expect(src).toContain('<Client />');
+    expect(baca('lib/navigasi.ts')).toContain("'/client': RUTE.kunciApi,");
   });
 
   it('Client.tsx: alur kunci khusus + peringatan + paket setup; tanpa toolbar bersama', () => {

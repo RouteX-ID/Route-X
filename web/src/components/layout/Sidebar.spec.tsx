@@ -73,7 +73,8 @@ describe('Sidebar Component — Obsidian Glass SOTA 2026', () => {
     const providersBtn = screen.getByRole('button', { name: 'Penyedia' });
     fireEvent.click(providersBtn);
 
-    expect(handleNavigate).toHaveBeenCalledWith('/upstreams/providers');
+    // Refaktor UI/UX Des 2026: rute kanonis Penyedia kini /gateway/providers.
+    expect(handleNavigate).toHaveBeenCalledWith('/gateway/providers');
     expect(handleSetMobile).toHaveBeenCalledWith(false);
   });
 
@@ -88,7 +89,9 @@ describe('Sidebar Component — Obsidian Glass SOTA 2026', () => {
     );
     await act(async () => {});
 
-    const routingBtn = screen.getByRole('button', { name: 'Perutean & Failover' });
+    // Refaktor UI/UX Des 2026: menu bernama "Perutean" (failover adalah
+    // isi halaman, bukan nama menu).
+    const routingBtn = screen.getByRole('button', { name: 'Perutean' });
     expect(routingBtn).toHaveAttribute('aria-current', 'page');
   });
 
@@ -97,7 +100,7 @@ describe('Sidebar Component — Obsidian Glass SOTA 2026', () => {
   it('menandai item aktif pada rute ber-query (?tab=limits)', async () => {
     render(
       <Sidebar
-        currentPath="/gateway/budgets?tab=limits"
+        currentPath="/access/budgets?tab=limits"
         onNavigate={vi.fn()}
         isMobileOpen={false}
         setIsMobileOpen={vi.fn()}
@@ -329,5 +332,52 @@ describe('Sidebar — disclosure penciuut (B-859)', () => {
       'aria-expanded',
       'false',
     );
+  });
+});
+
+// Refaktor UI/UX Des 2026: bilah sisi diturunkan dari peta navigasi
+// tunggal — empat grup bertugas tunggal (Pantau/Gateway/Akses/Sistem) —
+// dan lencana jumlah alat CLI netral (informasi, bukan status/aksi).
+describe('Sidebar — peta navigasi tunggal (Refaktor UI/UX Des 2026)', () => {
+  beforeEach(() => {
+    mockUseAuth.mockReturnValue({
+      user: { id: 'usr-admin', display_name: 'Architect Bob', email: 'bob@routex.io' },
+      principal: { roles: ['SuperAdmin'] },
+      logout: mockLogout,
+    });
+  });
+
+  it('grup dan urutan item mengikuti peta navigasi', async () => {
+    render(
+      <Sidebar currentPath="/" onNavigate={vi.fn()} isMobileOpen={false} setIsMobileOpen={vi.fn()} />,
+    );
+    await act(async () => {});
+    const nav = screen.getByRole('navigation', { name: 'Navigasi Utama' });
+    const grup = Array.from(nav.children).map((g) => ({
+      judul: g.firstElementChild?.textContent,
+      item: Array.from(g.querySelectorAll('button')).map((b) => b.getAttribute('aria-label')),
+    }));
+    expect(grup).toEqual([
+      { judul: 'Pantau', item: ['Dasbor', 'Permintaan', 'Analitik'] },
+      { judul: 'Gateway', item: ['Penyedia', 'Model & Harga', 'Perutean', 'Pool Egress'] },
+      { judul: 'Akses', item: ['Kunci API', 'Integrasi CLI', 'Anggaran & Batas Laju'] },
+      {
+        judul: 'Sistem',
+        item: ['Kesehatan Sistem', 'Webhook', 'Log Audit', 'Pengguna', 'Pengaturan'],
+      },
+    ]);
+  });
+
+  it('ikon item aktif netral dan footer akun tanpa kartu berbingkai', async () => {
+    const { container } = render(
+      <Sidebar currentPath="/system/health" onNavigate={vi.fn()} isMobileOpen={false} setIsMobileOpen={vi.fn()} />,
+    );
+    await act(async () => {});
+    const btn = screen.getByRole('button', { name: 'Kesehatan Sistem' });
+    expect(btn).toHaveAttribute('aria-current', 'page');
+    const ikon = btn.querySelector('svg')!;
+    expect(ikon.getAttribute('class')).toContain('text-text-primary');
+    expect(ikon.getAttribute('class')).not.toContain('text-accent-text');
+    expect(container.querySelector('.bg-bg-surface-1\\/60')).toBeNull();
   });
 });

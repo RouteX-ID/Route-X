@@ -296,7 +296,7 @@ export const CacheTab: React.FC<CacheTabProps> = ({ onKotorChange }) => {
           panel ±496px, judul 65x72px lagi) — xl yang aman. */}
       <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
         <div className="flex items-center gap-3 min-w-0">
-          <Zap className="w-5 h-5 text-accent-text shrink-0" aria-hidden="true" />
+          <Zap className="w-5 h-5 text-text-muted shrink-0" aria-hidden="true" />
           <div>
             <div className="flex items-center gap-2">
               {/* B-865: judul tab = h2, sejajar DomainTab/BackupTab/
@@ -401,7 +401,9 @@ export const CacheTab: React.FC<CacheTabProps> = ({ onKotorChange }) => {
         <div className="py-3 flex items-center justify-between gap-4">
           <div>
             <span className="text-label text-text-muted block">{t('pengaturan.kenaCacheHemat')}</span>
-            <span className="text-label text-emerald-400/80 block mt-0.5">
+            {/* Refaktor UI/UX Des 2026: keterangan statis, bukan status —
+                netral (dulu hijau emerald seolah nilai sehat). */}
+            <span className="text-label text-text-secondary block mt-0.5">
               {t('pengaturan.dilayaniLokal')}
             </span>
           </div>

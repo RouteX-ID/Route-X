@@ -97,7 +97,7 @@ export const StatusDot: React.FC<StatusDotProps> = ({
         </span>
       )}
       {typeof latencyMs === 'number' && latencyMs >= 0 && (
-        <span className="text-label text-text-muted font-mono">{latencyMs}ms</span>
+        <span className="text-label text-text-muted font-mono tabular-nums">{latencyMs} ms</span>
       )}
     </div>
   );

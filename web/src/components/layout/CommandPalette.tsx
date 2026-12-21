@@ -2,20 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import FocusTrap from 'focus-trap-react';
 import {
   Search,
-  LayoutDashboard,
-  Terminal,
-  Activity,
-  Server,
-  GitFork,
   Code2,
-  Laptop,
-  Coins,
-  Sliders,
-  ScrollText,
-  HeartPulse,
-  Network,
-  Users,
-  Webhook,
   Copy,
   Globe,
   ArrowRight,
@@ -30,6 +17,7 @@ import { buatPenandaOverlay } from '../../lib/tumpukanOverlay';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 import { __acquireBodyLock, __releaseBodyLock } from '../../lib/kunciBody';
 import { pesanGalatMentah } from '../../utils/error';
+import { GRUP_NAVIGASI, RUTE } from '../../lib/navigasi';
 
 
 export interface CommandPaletteProps {
@@ -130,181 +118,31 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
   // Daftar aksi dan navigasi terdaftar
   const items: PaletteItem[] = [
-    // Navigasi
-    {
-      id: 'nav-dashboard',
-      sinonim: 'dashboard dasbor beranda home ringkasan summary',
-      title: t('navigasi.dasbor'),
-      subtitle: t('palet.subDasbor'),
-      category: t('palet.kategoriNavigasi'),
-      icon: LayoutDashboard,
-      action: () => {
-        onNavigate('/');
-        onClose();
-      },
-    },
-    {
-      id: 'nav-requests',
-      sinonim: 'requests permintaan galat errors error riwayat history',
-      title: t('navigasi.permintaan'),
-      subtitle: t('palet.subPermintaan'),
-      category: t('palet.kategoriNavigasi'),
-      icon: Terminal,
-      action: () => {
-        onNavigate('/requests');
-        onClose();
-      },
-    },
-    {
-      id: 'nav-cli',
-      sinonim: 'cli integrasi integrations terminal perkakas tools',
-      title: t('navigasi.integrasiCli'),
-      subtitle: t('palet.subCli'),
-      category: t('palet.kategoriNavigasi'),
-      icon: Code2,
-      badge: jumlahToolCli !== null ? tJamak('palet.alatSatu', 'palet.alatLain', jumlahToolCli) : undefined,
-      action: () => {
-        onNavigate('/cli-integrations');
-        onClose();
-      },
-    },
-    {
-      id: 'nav-routing',
-      sinonim: 'routing perutean failover combo alias prioritas priority',
-      title: t('navigasi.perutean'),
-      subtitle: t('palet.subPerutean'),
-      category: t('palet.kategoriNavigasi'),
-      icon: GitFork,
-      action: () => {
-        onNavigate('/gateway/routing');
-        onClose();
-      },
-    },
-    {
-      id: 'nav-providers',
-      sinonim: 'providers penyedia provider model upstream koneksi connection',
-      title: t('navigasi.penyedia'),
-      subtitle: t('palet.subPenyedia'),
-      category: t('palet.kategoriNavigasi'),
-      icon: Server,
-      action: () => {
-        onNavigate('/upstreams/providers');
-        onClose();
-      },
-    },
-    {
-      // B-1748 + Konsolidasi Client (6 Des 2026): entri nav-apikeys
-      // dilebur ke sini — satu entri kanonik untuk kunci + perangkat
-      // (rute /client sebelumnya tidak terdaftar di palet perintah —
-      // halaman hanya bisa dicapai lewat bilah sisi).
-      id: 'nav-client',
-      sinonim: 'client klien kunci api key apikey perangkat device hubungkan connect',
-      title: t('navigasi.client'),
-      subtitle: t('palet.subClient'),
-      category: t('palet.kategoriNavigasi'),
-      icon: Laptop,
-      action: () => {
-        onNavigate('/client');
-        onClose();
-      },
-    },
-    {
-      id: 'nav-observability',
-      sinonim: 'observability observabilitas telemetri telemetry metrik metrics grafik chart latensi latency',
-      title: t('navigasi.observabilitas'),
-      subtitle: t('palet.subObservabilitas'),
-      category: t('palet.kategoriNavigasi'),
-      icon: Activity,
-      action: () => {
-        onNavigate('/observability');
-        onClose();
-      },
-    },
-    {
-      id: 'nav-budgets',
-      sinonim: 'budgets budget anggaran batas laju rate limit limits biaya cost plafon',
-      title: t('navigasi.anggaran'),
-      subtitle: t('palet.subAnggaran'),
-      category: t('palet.kategoriNavigasi'),
-      icon: Coins,
-      action: () => {
-        onNavigate('/gateway/budgets');
-        onClose();
-      },
-    },
-    {
-      id: 'nav-settings',
-      sinonim: 'settings pengaturan konfigurasi configuration domain ssl',
-      title: t('navigasi.pengaturan'),
-      subtitle: t('palet.subPengaturan'),
-      category: t('palet.kategoriNavigasi'),
-      icon: Sliders,
-      action: () => {
-        onNavigate('/system/settings');
-        onClose();
-      },
-    },
-    {
-      id: 'nav-audit-logs',
-      sinonim: 'audit log jejak trail administratif administrative',
-      title: t('navigasi.logAudit'),
-      subtitle: t('palet.subLogAudit'),
-      category: t('palet.kategoriNavigasi'),
-      icon: ScrollText,
-      action: () => {
-        onNavigate('/system/audit-logs');
-        onClose();
-      },
-    },
-    {
-      id: 'nav-diagnostics',
-      sinonim: 'diagnostics diagnostik kesehatan health sistem system uji test',
-      title: t('palet.kesehatanSistem'),
-      subtitle: t('palet.subKesehatan'),
-      category: t('palet.kategoriNavigasi'),
-      icon: HeartPulse,
-      action: () => {
-        onNavigate('/observability');
-        onClose();
-      },
-    },
-
-    {
-      id: 'nav-egress',
-      sinonim: 'egress pool proksi proxy keluar outbound',
-      title: t('navigasi.poolEgress'),
-      subtitle: t('palet.subPoolEgress'),
-      category: t('palet.kategoriNavigasi'),
-      icon: Network,
-      action: () => {
-        onNavigate('/upstreams/egress');
-        onClose();
-      },
-    },
-    {
-      id: 'nav-users',
-      sinonim: 'users pengguna user akun account admin administrator sesi session',
-      title: t('navigasi.pengguna'),
-      subtitle: t('palet.subPengguna'),
-      category: t('palet.kategoriNavigasi'),
-      icon: Users,
-      action: () => {
-        onNavigate('/access/users');
-        onClose();
-      },
-    },
-    {
-      id: 'nav-webhooks',
-      sinonim: 'webhooks webhook notifikasi notification peristiwa event',
-      title: t('navigasi.webhook'),
-      subtitle: t('palet.subWebhook'),
-      category: t('palet.kategoriNavigasi'),
-      icon: Webhook,
-      action: () => {
-        onNavigate('/system/webhooks');
-        onClose();
-      },
-    },
+    // Refaktor UI/UX Des 2026: entri navigasi diturunkan dari peta
+    // navigasi tunggal (lib/navigasi) dan dikelompokkan per grup bilah
+    // sisi (Pantau / Gateway / Akses / Sistem) — palet dan bilah sisi
+    // kini satu peta. Entri ganda "Kesehatan Sistem" yang dulu membuka
+    // Observabilitas hilang: Kesehatan Sistem kini halaman sendiri.
+    ...GRUP_NAVIGASI.flatMap((grup) =>
+      grup.item.map(
+        (nav): PaletteItem => ({
+          id: `nav-${nav.id}`,
+          sinonim: nav.sinonim,
+          title: t(nav.label),
+          subtitle: t(nav.sub),
+          category: t(grup.label),
+          icon: nav.ikon,
+          badge:
+            nav.path === RUTE.cli && jumlahToolCli !== null
+              ? tJamak('palet.alatSatu', 'palet.alatLain', jumlahToolCli)
+              : undefined,
+          action: () => {
+            onNavigate(nav.path);
+            onClose();
+          },
+        }),
+      ),
+    ),
 
     // Aksi Cepat
     {
@@ -340,7 +178,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         if (onAturDomain) {
           onAturDomain();
         } else {
-          onNavigate('/system/settings');
+          onNavigate(RUTE.pengaturan);
         }
         onClose();
       },
@@ -381,7 +219,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         // CLI biasa berikutnya ikut tersaring. Kini pemilihan tool
         // adalah callback niat navigasi: hanya berjalan sesudah
         // persetujuan, dan batal/diganti membuangnya bersih.
-        onNavigate('/cli-integrations', () => onSelectCLI?.(toolId));
+        onNavigate(RUTE.cli, () => onSelectCLI?.(toolId));
         onClose();
       },
     })),
@@ -609,9 +447,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                     </div>
 
                     <div className="flex items-center gap-2 shrink-0 ml-3">
-                      <span className="text-label text-text-muted uppercase font-mono px-2 py-0.5 rounded-md bg-bg-surface-2/80 border border-border/50 hidden sm:inline-block">
-                        {item.category}
-                      </span>
+                      {/* Refaktor UI/UX Des 2026: chip kategori per baris
+                          dibuang — ia mengulang judul grup tepat di atasnya. */}
                       {isSelected ? (
                         <CornerDownLeft className="w-3.5 h-3.5 text-text-secondary" aria-hidden="true" />
                       ) : (

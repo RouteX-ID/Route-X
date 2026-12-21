@@ -86,7 +86,8 @@ describe('B-1664: bilah atas ponsel + tab Pengaturan', () => {
   it('segmen merek + pil peran bersembunyi di bawah 480px', () => {
     const s = baca('components/layout/Header.tsx');
     expect(s).toContain('whitespace-nowrap max-[479px]:hidden');
-    expect(s).toContain('border border-border max-[479px]:hidden');
+    expect(s).toContain("{grup ?? 'Route-X'}");
+    expect(s).not.toContain('labelPeran(');
   });
 
   it('tab Pengaturan grid 2 kolom di ponsel', () => {

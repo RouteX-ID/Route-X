@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { CircuitBreakersPanel } from '../components/routing/CircuitBreakersPanel';
+import { CircuitBreakersPanel } from '../components/health/CircuitBreakersPanel';
 import type { CircuitBreakerStatus, Model, Provider, RoutingRule } from '../types';
 import { kamusId } from './bahasa/kamus-id';
 import { bacaSumber as baca } from '../test/mock-bersama';
@@ -80,7 +80,7 @@ const propsDasar = {
 
 describe('B-1237: sumber CircuitBreakersPanel memakai "aturan" pada kalimat tampil', () => {
   it('frasa tampil lama hilang dan frasa tampil baru hadir persis', () => {
-    const src = baca('components/routing/CircuitBreakersPanel.tsx');
+    const src = baca('components/health/CircuitBreakersPanel.tsx');
     // Negatif: frasa tampil lama (bentuk persis di sumber).
     expect(src).not.toContain('Belum terukur (daftar rule/model gagal dimuat)');
     expect(src).not.toContain('dari rule &quot;');

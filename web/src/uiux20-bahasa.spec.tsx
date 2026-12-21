@@ -29,16 +29,24 @@ describe('B-1075: kata status gateway "Live"/"Online" menjadi "Aktif"', () => {
     const src = baca('components/layout/Sidebar.tsx');
     expect(src).not.toContain("'Gateway Live'");
     expect(src).not.toMatch(/>\s*'Live'\s*:/);
-    expect(src).toContain("t('umum.gatewayAktif')");
-    expect(src).toContain("t('umum.aktif')");
-    expect(src).toContain("t('umum.terputus')");
+    // Refaktor UI/UX Des 2026: status gateway dibuang dari bilah sisi —
+    // Header adalah satu-satunya tempatnya; kosakata B-1075 dikunci di sana.
+    expect(src).not.toContain('useGatewayStatus');
+    const header = baca('components/layout/Header.tsx');
+    expect(header).not.toContain("'Gateway Live'");
+    expect(header).toContain("t('umum.gatewayAktif')");
+    expect(header).toContain("t('umum.aktif')");
+    expect(header).toContain("t('umum.terputus')");
   });
 
   it('Observability: judul seksi "Server Live & Pool Koneksi" menjadi "Server Aktif & Pool Koneksi"', () => {
-    const src = baca('pages/Observability.tsx');
-    expect(src).not.toContain('Server Live & Pool Koneksi');
-    expect(src).toContain("aria-label={t('observabilitas.serverPoolJudul')}");
-    expect(src).toContain("{t('observabilitas.serverPoolJudul')}</h2>");
+    // Refaktor UI/UX Des 2026: kartu itu dilebur ke panel Runtime
+    // Kesehatan Sistem (berjudul h2 + aria-labelledby); kosakata
+    // "Live" tetap tidak boleh kembali di kedua berkas.
+    const runtime = baca('components/health/PanelRuntime.tsx');
+    expect(baca('pages/Observability.tsx') + runtime).not.toContain('Server Live & Pool Koneksi');
+    expect(runtime).toContain('aria-labelledby={idJudul}');
+    expect(runtime).toContain("{t('kesehatan.runtimeJudul')}");
   });
 });
 
@@ -98,8 +106,14 @@ describe('B-1078: judul kotak info OAuth berbahasa Indonesia', () => {
 });
 
 describe('B-1079: kategori pemeriksa + lencana ringkasan SystemHealthSection', () => {
+  // Refaktor UI/UX Des 2026: SystemHealthSection dipecah — kedua situs
+  // definisi pemeriksaan (awal + hasil uji) kini di health/pemeriksaan.ts
+  // dan lencana ringkasannya di health/PanelPemeriksaan.tsx.
+  const sumberPemeriksaan = () =>
+    baca('components/health/pemeriksaan.ts') + baca('components/health/PanelPemeriksaan.tsx');
+
   it('kelima kategori Inggris menjadi Indonesia di kedua situs definisi', () => {
-    const src = baca('components/observability/SystemHealthSection.tsx');
+    const src = sumberPemeriksaan();
     expect(src).not.toContain("category: 'Core System'");
     expect(src).not.toContain("category: 'Cache & Memory'");
     expect(src).not.toContain("category: 'Persistence'");
@@ -111,7 +125,7 @@ describe('B-1079: kategori pemeriksa + lencana ringkasan SystemHealthSection', (
   });
 
   it('lencana "ADA SISTEM OFFLINE" menjadi "ADA SISTEM LURING"', () => {
-    const src = baca('components/observability/SystemHealthSection.tsx');
+    const src = sumberPemeriksaan();
     expect(src).not.toContain('ADA SISTEM OFFLINE');
     expect(src).toContain("label: t('observabilitas.lencanaLuring')");
   });
@@ -121,7 +135,7 @@ describe('B-1079: kategori pemeriksa + lencana ringkasan SystemHealthSection', (
   // "SEMUA SISTEM OK" tetap dipertahankan. Hitungan 2 situs per nama
   // sejajar asersi kategori B-1079 di atas.
   it('nama pemeriksa berbahasa Indonesia; "SEMUA SISTEM OK" dipertahankan', () => {
-    const src = baca('components/observability/SystemHealthSection.tsx');
+    const src = sumberPemeriksaan();
     for (const lama of [
       'Gateway Core & HTTP Proxy',
       'Redis Response Caching Engine',

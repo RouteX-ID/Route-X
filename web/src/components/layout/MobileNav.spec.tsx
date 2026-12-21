@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { MobileNav } from './MobileNav';
 
 // MR-E (Putaran Bersih UI/UX #1): navigasi bawah adalah permukaan
@@ -35,5 +35,30 @@ describe('MobileNav (MR-E)', () => {
     );
     const btn = screen.getByRole('button', { name: 'Permintaan' });
     expect(btn).toHaveAttribute('aria-current', 'page');
+  });
+});
+
+// Refaktor UI/UX Des 2026: empat tujuan diturunkan dari peta navigasi
+// tunggal (lib/navigasi) — label, ikon, dan path sama dengan bilah sisi —
+// dan ikon item aktif netral (warna hanya untuk status & aksi).
+describe('MobileNav — peta navigasi tunggal (Refaktor UI/UX Des 2026)', () => {
+  it('empat tujuan + Lainnya, menavigasi ke path kanonis', () => {
+    const onNavigate = vi.fn();
+    render(<MobileNav currentPath="/" onNavigate={onNavigate} onOpenMore={vi.fn()} />);
+    const nav = screen.getByRole('navigation', { name: 'Navigasi Bawah Mobile' });
+    const label = Array.from(nav.querySelectorAll('button')).map((b) => b.getAttribute('aria-label'));
+    expect(label).toEqual(['Dasbor', 'Permintaan', 'Penyedia', 'Kunci API', 'Lainnya, buka semua menu']);
+    fireEvent.click(screen.getByRole('button', { name: 'Penyedia' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Kunci API' }));
+    expect(onNavigate.mock.calls).toEqual([['/gateway/providers'], ['/access/keys']]);
+  });
+
+  it('ikon item aktif netral, bukan aksen', () => {
+    render(<MobileNav currentPath="/access/keys" onNavigate={vi.fn()} onOpenMore={vi.fn()} />);
+    const btn = screen.getByRole('button', { name: 'Kunci API' });
+    expect(btn).toHaveAttribute('aria-current', 'page');
+    const ikon = btn.querySelector('span');
+    expect(ikon!.className).toContain('text-text-primary');
+    expect(ikon!.className).not.toContain('text-accent-text');
   });
 });
