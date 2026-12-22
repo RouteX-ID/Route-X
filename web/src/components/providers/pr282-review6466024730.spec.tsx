@@ -247,7 +247,7 @@ describe('review 6466024730 temuan 1 — preflight sesi PUT tertunda', () => {
     expect(peristiwaBeforeUnload()).toBe(false);
   });
 
-  it('preflight gagal terverifikasi (/me galat): pilihan tertunda sama dibatalkan tanpa PUT', async () => {
+  it('preflight gagal terverifikasi (/me galat): pilihan tertunda dibatalkan tanpa PUT dan diumumkan (review 6467147286)', async () => {
     catatIdentitasSesi('sesi-masuk-1');
     const me = vi.fn(async () => {
       throw new Error('jaringan putus');
@@ -277,7 +277,13 @@ describe('review 6466024730 temuan 1 — preflight sesi PUT tertunda', () => {
     ]);
     expect(toast.success).not.toHaveBeenCalled();
     expect(toast.error).not.toHaveBeenCalled();
-    expect(toast.info).not.toHaveBeenCalled();
+    // Review 6467147286: kegagalan verifikasi transien bukan
+    // sesi pengganti — operator pemrakarsa diberi tahu
+    // pilihannya belum diterapkan dan bisa memilih lagi.
+    expect(toast.info).toHaveBeenCalledTimes(1);
+    expect(toast.info.mock.calls[0][0]).toMatch(
+      /Identitas sesi Anda tidak dapat diverifikasi.*belum diterapkan/,
+    );
   });
 
   it('sesi server sama: PUT tertunda lolos preflight dan terkirim seperti sebelumnya', async () => {

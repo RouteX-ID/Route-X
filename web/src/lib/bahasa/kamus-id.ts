@@ -922,6 +922,8 @@ export const kamusId = {
   'penyedia.jalurKeluarKonflikJudul': 'Jalur Keluar Berubah di Konsol Lain',
   'penyedia.jalurKeluarVerifikasiGagalPesan': 'Assignment jalur keluar kini tidak dapat diverifikasi — pilihan Anda belum diterapkan agar tidak menimpa perubahan konsol lain. Tampilan disegarkan; pilih lagi.',
   'penyedia.jalurKeluarVerifikasiGagalJudul': 'Verifikasi Jalur Keluar Gagal',
+  'penyedia.jalurKeluarVerifikasiSesiGagalPesan': 'Identitas sesi Anda tidak dapat diverifikasi — pilihan jalur keluar belum diterapkan. Tampilan disegarkan; pilih lagi sesudah koneksi/sesi pulih.',
+  'penyedia.jalurKeluarVerifikasiSesiGagalJudul': 'Verifikasi Sesi Gagal',
   'penyedia.strategiDiubahPesan': 'Strategi antar-akun diubah ke: {strategi}',
   'penyedia.roundRobinBebanSeimbang': 'Round Robin (Beban Seimbang)',
   'penyedia.priorityFailoverUtamaCadangan': 'Priority Failover (Utama -> Cadangan)',

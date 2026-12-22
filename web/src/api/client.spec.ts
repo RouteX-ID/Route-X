@@ -178,6 +178,43 @@ describe('dedup GET (V-FF-32)', () => {
     await expect(baru).resolves.toMatchObject({ status: 'ok' });
   });
 
+  it('review 6467147286: /me preflight dan daftar kredensial cek konflik ber-signal tidak meminjam promise dedup lama', async () => {
+    // Promise /me lama (tanpa signal, mis. refresh AuthContext
+    // yang mulai sebelum sesi berganti di tab lain) masih
+    // terbang; preflight sesi kerja tertunda ber-signal wajib
+    // fetch sendiri agar identitas lama tidak meloloskan PUT
+    // antrean di bawah cookie sesi pengganti. Pola sama untuk
+    // bacaan assignment cek konflik (credentials.list
+    // ber-signal) terhadap daftar tampilan yang sedang terbang.
+    const penyelesai: Array<(r: Response) => void> = [];
+    fetchMock.mockImplementation(
+      () =>
+        new Promise<Response>((resolve) => {
+          penyelesai.push(resolve);
+        }),
+    );
+    const meLama = api.auth.me();
+    const mePreflight = api.auth.me(new AbortController().signal);
+    const daftarTampil = api.credentials.list('prov-a');
+    const daftarKonflik = api.credentials.list(
+      'prov-a',
+      new AbortController().signal,
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+    penyelesai[0](responsJson(200, { session_id: 'sesi-lama' }));
+    penyelesai[1](responsJson(200, { session_id: 'sesi-baru' }));
+    penyelesai[2](responsJson(200, { items: [{ id: 'cred-1', egress_pool_id: 'pool-a' }] }));
+    penyelesai[3](responsJson(200, { items: [{ id: 'cred-1', egress_pool_id: 'pool-d' }] }));
+    await expect(meLama).resolves.toMatchObject({ session_id: 'sesi-lama' });
+    await expect(mePreflight).resolves.toMatchObject({ session_id: 'sesi-baru' });
+    await expect(daftarTampil).resolves.toMatchObject({
+      items: [{ egress_pool_id: 'pool-a' }],
+    });
+    await expect(daftarKonflik).resolves.toMatchObject({
+      items: [{ egress_pool_id: 'pool-d' }],
+    });
+  });
+
   it('PR-8 ronde 5: GET pra-DELETE yang ditahan tidak dipakai ulang sesudah DELETE — refresh segar, respons lama dibaca ulang', async () => {
     let selesaikanGetLama: (r: Response) => void = () => {};
     let panggilanGet = 0;

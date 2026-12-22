@@ -135,8 +135,15 @@ export const grupProviders = {
 };
 
 export const grupCredentials = {
-  list: (providerId: string) =>
-    request<{ items: Credential[] }>(`/api/admin/upstreams/providers/${encodeURIComponent(providerId)}/credentials`),
+  // Sapuan review 6467147286: signal opsional untuk bacaan
+  // assignment yang menjadi prasyarat kesegaran cek konflik
+  // pilihan egress tertunda — GET ber-signal melewati dedup
+  // request.ts, jadi bacaan itu tidak meminjam promise daftar
+  // yang mulai berjalan sebelum konsol lain mengubah
+  // assignment. Signal tidak pernah diabort pemanggil; tanpa
+  // signal perilaku dedup lama tetap untuk bacaan tampilan.
+  list: (providerId: string, signal?: AbortSignal) =>
+    request<{ items: Credential[] }>(`/api/admin/upstreams/providers/${encodeURIComponent(providerId)}/credentials`, { signal }),
   create: (providerId: string, data: { label: string; api_key: string; expires_at?: string; egress_pool_id?: string | null }) =>
     request<Credential>(`/api/admin/upstreams/providers/${encodeURIComponent(providerId)}/credentials`, {
       method: 'POST',

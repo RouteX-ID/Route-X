@@ -922,6 +922,8 @@ export const kamusEn: Record<KunciBahasa, string> = {
   'penyedia.jalurKeluarKonflikJudul': 'Outbound Route Changed in Another Console',
   'penyedia.jalurKeluarVerifikasiGagalPesan': 'The current outbound route assignment could not be verified — your choice was not applied so it cannot overwrite a change from another console. The view was refreshed; choose again.',
   'penyedia.jalurKeluarVerifikasiGagalJudul': 'Outbound Route Verification Failed',
+  'penyedia.jalurKeluarVerifikasiSesiGagalPesan': 'Your session identity could not be verified — your outbound route choice was not applied. The view was refreshed; choose again once the connection/session recovers.',
+  'penyedia.jalurKeluarVerifikasiSesiGagalJudul': 'Session Verification Failed',
   'penyedia.strategiDiubahPesan': 'Inter-account strategy changed to: {strategi}',
   'penyedia.roundRobinBebanSeimbang': 'Round Robin (Balanced Load)',
   'penyedia.priorityFailoverUtamaCadangan': 'Priority Failover (Primary -> Backup)',

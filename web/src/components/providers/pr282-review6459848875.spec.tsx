@@ -213,7 +213,12 @@ describe('review 6459848875 — koalesensi target-sama wajib memenuhi assignment
     await waitFor(() => expect(loadProviderDetails).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1));
     expect(toast.error).not.toHaveBeenCalled();
-    expect(listCredentials).toHaveBeenCalledWith('prov-uji');
+    // Sapuan review 6467147286: bacaan assignment verifikasi
+    // ber-signal segar agar tidak meminjam promise dedup lama.
+    expect(listCredentials).toHaveBeenCalledWith(
+      'prov-uji',
+      expect.any(AbortSignal),
+    );
     expect(setEgressPool.mock.calls).toEqual([
       ['prov-uji', 'cred-1', 'pool-a'],
       ['prov-uji', 'cred-1', 'pool-a'],
