@@ -69,8 +69,11 @@ describe('B-1684: lantai tinggi tombol strategi rotasi + sub-tab autentikasi', (
   });
 
   it('jarak antar tombol strategi rotasi 8px (gap-2), bukan 4px (PR #26 putaran 1)', () => {
+    // Review 6459848875 (sapuan overflow 320px): kelompok strategi
+    // kini flex-wrap agar dua tombol whitespace-nowrap tidak
+    // melampaui panel layar kecil — jarak gap-2 tidak berubah.
     expect(kredensial).toContain(
-      'flex items-center gap-2 bg-bg-surface p-1 rounded-lg border border-border',
+      'flex flex-wrap items-center gap-2 bg-bg-surface p-1 rounded-lg border border-border',
     );
     expect(kredensial).not.toContain(
       'flex items-center gap-1 bg-bg-surface p-1 rounded-lg border border-border',

@@ -75,7 +75,12 @@ export const PoolKredensialStandar: React.FC<PoolKredensialStandarProps> = ({
                   : 'border-border/60 bg-bg-surface-2/15'
               }`}
             >
-              <div className="flex items-center justify-between gap-2">
+              {/* Sapuan review 6459848875: kepala kartu tersusun
+                  vertikal sebelum sm seperti KartuSesiOAuth — pada
+                  mode priority lencana status + lencana utama +
+                  tombol salin 44px + kelompok aksi 2×44px melampaui
+                  isi kartu ±228px pada viewport 320px. */}
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-center gap-1.5 min-w-0 flex-1">
                   {/* B-902: kata status titik+teks mengikuti pola lencana
                       sesi di KartuSesiOAuth — status tidak lagi warna semata. */}
@@ -109,7 +114,10 @@ export const PoolKredensialStandar: React.FC<PoolKredensialStandarProps> = ({
                     {copiedTokenId === cred.id ? <Check className="w-3 h-3 text-emerald-400" aria-hidden="true" /> : <Copy className="w-3 h-3" aria-hidden="true" />}
                   </button>
                 </div>
-                <div className="flex items-center gap-2 flex-shrink-0">
+                {/* Sapuan review 6459848875: kelompok aksi boleh
+                    membungkus bila ruang kurang, lantai 44px
+                    tombolnya dipertahankan. */}
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={() => handleToggleKey(cred)}

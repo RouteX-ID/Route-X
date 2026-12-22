@@ -492,7 +492,21 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     try {
       let target = poolId;
       let generasiTarget = rantai.generasi;
+      // Review 6459848875: pilihan yang lebih baru bernilai SAMA
+      // dengan target yang sedang/sudah dikirim tidak boleh
+      // dilebur hanya berdasar perbandingan target — PUT pertama
+      // bisa tidak commit, atau tulis sah bersamaan memindahkan
+      // kredensial ke pool lain sebelum reload rincian
+      // membacanya, sehingga keadaan server hasil rekonsiliasi
+      // tidak memenuhi pilihan terbaru itu. Koalesensi target-sama
+      // wajib diverifikasi terhadap assignment server terbaca
+      // sesudah reload (di bawah); bendera ini mencatat adanya
+      // generasi lebih baru yang dilebur di putaran PUT agar
+      // pemeriksaan sesudah reload tetap berjalan walau
+      // generasiTarget sudah dimajukan menyamainya.
+      let perluVerifikasiServer = false;
       for (;;) {
+        perluVerifikasiServer = false;
         for (;;) {
           // PUT antrean hanya untuk generasi terbaru kredensial
           // ini: pilihan yang lebih baru (instance mana pun)
@@ -507,10 +521,12 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
           } catch (err: unknown) {
             galatTerakhir = err;
           }
-          if (
-            rantai.generasi === generasiTarget ||
-            rantai.pilihanTerakhir === target
-          ) {
+          if (rantai.generasi === generasiTarget) break;
+          if (rantai.pilihanTerakhir === target) {
+            // Pilihan terbaru sama dengan target terkirim:
+            // jangan putuskan lebur di sini — assignment server
+            // sesudah reload yang menentukan (review 6459848875).
+            perluVerifikasiServer = true;
             generasiTarget = rantai.generasi;
             break;
           }
@@ -541,9 +557,49 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
         // pilihan terakhir. Review 6458630649: pemeriksaan yang
         // sama menutup pilihan instance hasil remount — generasi
         // barunya menggantikan antrean lama di registry yang sama.
-        if (rantai.generasi === generasiTarget) break;
-        if (rantai.pilihanTerakhir === target) {
+        if (rantai.pilihanTerakhir !== target) {
+          target = rantai.pilihanTerakhir;
           generasiTarget = rantai.generasi;
+          continue;
+        }
+        if (rantai.generasi === generasiTarget && !perluVerifikasiServer) {
+          break;
+        }
+        // Review 6459848875: pilihan terbaru bernilai sama dengan
+        // target sebelumnya (mis. operator memilih pool X lagi
+        // dari tab hasil remount selagi kredensial menampilkan
+        // pool Y karena PUT pertama ke X tidak commit atau tulis
+        // bersamaan memindahkannya ke Y, dan rekonsiliasi
+        // ringkasan masih pending). Melebur hanya berdasar
+        // kesamaan target membuang pilihan itu dan melaporkan
+        // hasil percobaan sebelumnya — Y bisa tetap aktif walau
+        // notifikasi sukses. Lebur hanya bila assignment server
+        // terbaca sesudah reload benar-benar memenuhi pilihan
+        // terbaru; bila tidak (atau tidak terbaca), bawa pilihan
+        // terbaru lewat PUT + reload berikutnya. Assignment yang
+        // terbukti memenuhi pilihan juga membersihkan galat
+        // percobaan sebelumnya (PUT terapan tanpa respons) agar
+        // toast jujur terhadap hasil akhir.
+        let assignmentServer: string | null | undefined;
+        try {
+          const daftar = await api.credentials.list(provId);
+          const kredensial = daftar.items?.find((k) => k.id === credId);
+          assignmentServer = kredensial
+            ? (kredensial.egress_pool_id ?? null)
+            : undefined;
+        } catch {
+          assignmentServer = undefined;
+        }
+        if (rantai.pilihanTerakhir !== target) {
+          // Pilihan bergerak lagi selagi verifikasi berjalan —
+          // pilihan terbaru itu yang dilanjutkan, bukan hasil
+          // verifikasi atas target lama.
+          target = rantai.pilihanTerakhir;
+          generasiTarget = rantai.generasi;
+          continue;
+        }
+        if (assignmentServer === rantai.pilihanTerakhir) {
+          galatTerakhir = null;
           break;
         }
         target = rantai.pilihanTerakhir;
@@ -966,7 +1022,10 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
               </span>
             </div>
           </div>
-          <div className="flex items-center gap-2 bg-bg-surface p-1 rounded-lg border border-border">
+          {/* Sapuan review 6459848875: dua tombol strategi
+              whitespace-nowrap bersama melampaui isi panel pada
+              viewport 320px — kelompoknya boleh membungkus. */}
+          <div className="flex flex-wrap items-center gap-2 bg-bg-surface p-1 rounded-lg border border-border">
             <button
               type="button"
               aria-pressed={currentStrategy === 'round_robin'}

@@ -101,7 +101,12 @@ export const KartuSesiOAuth: React.FC<KartuSesiOAuthProps> = ({
                       : 'border-border/60 bg-bg-surface-2/20'
                   }`}
                 >
-                  <div className="flex items-start justify-between gap-2.5">
+                  {/* Review 6459848875: kepala kartu tersusun vertikal
+                      sebelum breakpoint sm — kelompok aksi lima tombol
+                      berlantai 44px butuh ≥252px, melebihi isi kartu
+                      ±228px pada viewport 320px, sehingga baris
+                      mendatar membuatnya melampaui kartu. */}
+                  <div className="flex flex-col gap-2.5 sm:flex-row sm:items-start sm:justify-between">
                     <div className="flex items-center gap-2.5 min-w-0 flex-1">
                       {/* B-1437: backend tidak pernah menerbitkan avatar_url —
                           avatar selalu inisial huruf dari email akun. */}
@@ -171,8 +176,13 @@ export const KartuSesiOAuth: React.FC<KartuSesiOAuthProps> = ({
                         layar kecil dan pointer kasar; penyusutan
                         desktop hanya pointer halus
                         (sm:pointer-fine:min-h-0/min-w-0, pola audit
-                        tahap 3 tombol mata CredentialsTab). */}
-                    <div className="flex items-center gap-2 shrink-0 pt-0.5">
+                        tahap 3 tombol mata CredentialsTab).
+                        Review 6459848875: kelompok ini boleh
+                        membungkus (flex-wrap, tanpa shrink-0) bila
+                        ruang masih kurang sesudah susunan vertikal
+                        pra-sm di atas — lantai 44px kelima tombol
+                        dipertahankan, yang mengalah susunannya. */}
+                    <div className="flex flex-wrap items-center gap-2 pt-0.5">
                       <button
                         type="button"
                         onClick={() => handleToggleOAuthSession(session)}
