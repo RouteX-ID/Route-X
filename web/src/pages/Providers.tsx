@@ -1052,7 +1052,13 @@ export const Providers: React.FC = () => {
         const errorDetail = res.error ? `: ${res.error}` : '';
         toast.error(t('penyedia.probeGagalDetail', { nama: provName, status: labelKesehatan(res.status).toUpperCase(), detail: errorDetail }) + labelLama, t('penyedia.probeGagal'));
       }
-      await loadData();
+      // Review 6464864035: probe hanya mengubah kesehatan
+      // penyedia — segarkan daftar penyedia saja. loadData()
+      // ikut memuat ulang pool egress, dan reload itu
+      // menandai hasil uji model yang memakai pool egress
+      // (termasuk milik penyedia lain) sebagai belum
+      // terverifikasi walau pool tidak berubah.
+      await refetchProviders();
     } catch (err: unknown) {
       const errMsg = pesanGalatMentah(err);
       const labelLama =
@@ -1063,8 +1069,10 @@ export const Providers: React.FC = () => {
       // Sapuan review 6463615657: backend mencatat kesehatan
       // probe sebelum merespons — galat transport pun wajib
       // memuat ulang daftar seperti jalur sukses, agar kartu
-      // tidak menampilkan status kesehatan lama.
-      await loadData();
+      // tidak menampilkan status kesehatan lama. Review
+      // 6464864035: muat ulang itu daftar penyedia saja
+      // (alasan di jalur sukses di atas), bukan loadData().
+      await refetchProviders();
     } finally {
       // Hanya lepas indikator milik probe ini.
       probing.selesai(prov.id);
@@ -1341,16 +1349,24 @@ export const Providers: React.FC = () => {
         egress_pool_id: poolId ?? undefined,
       });
       toast.success(t('penyedia.jalurProxyDiubahPesan', { nama: poolName }), t('penyedia.jalurProxyDiubah'));
-      await loadData();
+      // Sapuan review 6464864035: preset hanya mengubah
+      // assignment egress penyedia ini (terbaca dari daftar
+      // penyedia) — segarkan daftar itu saja. loadData()
+      // ikut memuat ulang definisi pool egress dan menandai
+      // hasil uji model penyedia LAIN yang memakai pool
+      // sebagai belum terverifikasi walau pool tidak berubah.
+      await refetchProviders();
     } catch (err) {
       toast.error(t('penyedia.gagalUbahJalurProxy', { pesan: pesanGalatMentah(err) }));
       // Sapuan review 6447791558: PUT yang gagal bisa saja sudah
       // terapan di server (respons hilang) — hasil uji jalur
       // lama tidak boleh tampil sebagai keadaan kini; invalidasi
       // aman + muat ulang membaca egress sebenarnya (efek sidik
-      // mencatatnya bila memang berubah).
+      // mencatatnya bila memang berubah). Sapuan review
+      // 6464864035: bacaan konfirmasi itu daftar penyedia saja
+      // (alasan di jalur sukses di atas), bukan loadData().
       invalidasiHasilUjiProvider(provId);
-      await loadData();
+      await refetchProviders();
     } finally {
       setSelectingProxyPresetPerProvider((prev) => {
         if (prev[provId] !== (poolId ?? 'direct')) return prev;

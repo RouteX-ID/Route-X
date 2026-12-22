@@ -6066,3 +6066,158 @@ describe('PR #282 review 6463615657 — panel probe vs invalidasi permanen + cat
     expect(probeA).not.toBeDisabled();
   });
 });
+
+describe('PR #282 review 6464864035 — probe + preset egress hanya menyegarkan daftar penyedia', () => {
+  // Probe hanya mengubah kesehatan penyedia. Refresh sesudah
+  // probe (gagal transport maupun sukses, sapuan pola sama)
+  // wajib daftar penyedia saja: memuat ulang pool egress
+  // menandai hasil uji model yang memakai pool itu sebagai
+  // belum terverifikasi walau pool tidak berubah.
+  const buatModelAlpha = (): ProviderModel => ({
+    id: 'pm-a',
+    model_id: 'model-a',
+    provider_id: 'prov-a',
+    upstream_model_name: 'model-alpha',
+    enabled: true,
+    created_at: '2026-01-01T00:00:00Z',
+  });
+
+  const pasangHasilUjiModelBerPool = async () => {
+    mockListAll.mockResolvedValue({
+      items: [{ ...PROV_A, egress_pool_id: 'pool-a' }, PROV_B],
+    });
+    mockEgressList.mockResolvedValue({ items: [POOL_A] });
+    mockModels.mockResolvedValue({ items: [buatModelAlpha()] });
+    mockTestModel.mockResolvedValue({ status: 'healthy', latency_ms: 10 });
+    mockCredentialsList.mockResolvedValue({ items: [] });
+    mockListOAuthSessions.mockResolvedValue({ items: [] });
+    render(bungkus(<Providers />));
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Kelola model dan akun penyedia Provider Alpha',
+      }),
+    );
+    const tombolUji = await screen.findByRole('button', {
+      name: 'Uji inferensi model model-alpha',
+    });
+    await act(async () => {
+      fireEvent.click(tombolUji);
+    });
+    expect(await screen.findByText(/Uji ok · 10 ms/)).toBeInTheDocument();
+    expect(
+      screen.queryByText(/konfigurasi kini belum terverifikasi/),
+    ).toBeNull();
+    return {
+      jumlahProvider: mockListAll.mock.calls.length,
+      jumlahEgress: mockEgressList.mock.calls.length,
+      jumlahKredensial: mockCredentialsList.mock.calls.length,
+    };
+  };
+
+  const klikProbeAlpha = async () => {
+    const probeA = screen.getByRole('button', {
+      name: 'Uji latensi koneksi Provider Alpha',
+    });
+    await act(async () => {
+      fireEvent.click(probeA);
+    });
+    expect(probeA).not.toBeDisabled();
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('probe gagal transport: kesehatan disegarkan, pool egress + ringkasan tidak dimuat ulang, hasil uji model tetap terverifikasi', async () => {
+    const awal = await pasangHasilUjiModelBerPool();
+    mockProbe.mockRejectedValue(new Error('jaringan putus'));
+
+    await klikProbeAlpha();
+
+    await vi.waitFor(() =>
+      expect(mockListAll.mock.calls.length).toBeGreaterThan(
+        awal.jumlahProvider,
+      ),
+    );
+    expect(mockEgressList.mock.calls.length).toBe(awal.jumlahEgress);
+    expect(mockCredentialsList.mock.calls.length).toBe(
+      awal.jumlahKredensial,
+    );
+    expect(screen.getByText(/Uji ok · 10 ms/)).toBeInTheDocument();
+    expect(
+      screen.queryByText(/konfigurasi kini belum terverifikasi/),
+    ).toBeNull();
+  });
+
+  it('sapuan: probe sukses pola yang sama — hanya daftar penyedia yang disegarkan', async () => {
+    const awal = await pasangHasilUjiModelBerPool();
+    mockProbe.mockResolvedValue({ status: 'healthy', latency_ms: 12 });
+
+    await klikProbeAlpha();
+
+    await vi.waitFor(() =>
+      expect(mockListAll.mock.calls.length).toBeGreaterThan(
+        awal.jumlahProvider,
+      ),
+    );
+    expect(mockEgressList.mock.calls.length).toBe(awal.jumlahEgress);
+    expect(mockCredentialsList.mock.calls.length).toBe(
+      awal.jumlahKredensial,
+    );
+    expect(screen.getByText(/Uji ok · 10 ms/)).toBeInTheDocument();
+    expect(
+      screen.queryByText(/konfigurasi kini belum terverifikasi/),
+    ).toBeNull();
+  });
+
+  // Sapuan pola sama: preset egress drawer hanya mengubah
+  // assignment penyedia ini — refresh-nya daftar penyedia
+  // saja, bukan loadData() yang memuat ulang pool egress.
+  const klikPresetPoolAlpha = async () => {
+    fireEvent.click(
+      await screen.findByRole('tab', { name: /Pengaturan & Proksi/ }),
+    );
+    await act(async () => {
+      fireEvent.click(
+        await screen.findByRole('button', { name: /Pool Alpha/ }),
+      );
+    });
+  };
+
+  it('sapuan drawer egress: preset sukses hanya menyegarkan daftar penyedia', async () => {
+    const awal = await pasangHasilUjiModelBerPool();
+    mockUpdateProvider.mockResolvedValue({});
+
+    await klikPresetPoolAlpha();
+
+    await vi.waitFor(() =>
+      expect(mockListAll.mock.calls.length).toBeGreaterThan(
+        awal.jumlahProvider,
+      ),
+    );
+    expect(mockUpdateProvider).toHaveBeenCalledWith('prov-a', {
+      egress_pool_id: 'pool-a',
+    });
+    expect(mockEgressList.mock.calls.length).toBe(awal.jumlahEgress);
+    expect(mockCredentialsList.mock.calls.length).toBe(
+      awal.jumlahKredensial,
+    );
+  });
+
+  it('sapuan drawer egress: preset gagal hanya menyegarkan daftar penyedia', async () => {
+    const awal = await pasangHasilUjiModelBerPool();
+    mockUpdateProvider.mockRejectedValue(new Error('respons hilang'));
+
+    await klikPresetPoolAlpha();
+
+    await vi.waitFor(() =>
+      expect(mockListAll.mock.calls.length).toBeGreaterThan(
+        awal.jumlahProvider,
+      ),
+    );
+    expect(mockEgressList.mock.calls.length).toBe(awal.jumlahEgress);
+    expect(mockCredentialsList.mock.calls.length).toBe(
+      awal.jumlahKredensial,
+    );
+  });
+});

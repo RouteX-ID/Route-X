@@ -160,9 +160,16 @@ export interface CredentialsTabProps {
 // sebelum commit, pilihan terbaru yang dilanjutkan.
 // Review 6462316853: satu pilihan operator beserta konteks
 // penerimaannya. `terlihat` adalah assignment yang tampil di
-// instance penerima saat operator memilih (undefined bila
-// kredensial/sesinya tidak ada di daftar tampil instance
-// itu). `antreBerisiko` menandai pilihan yang tidak langsung
+// selector PEMRAKARSA saat operator memilih (review
+// 6464864035: diteruskan pemanggil dari barisnya sendiri —
+// selector OAuth mencatat assignment sesi yang ditampilkannya,
+// selector standar mencatat assignment baris kredensialnya;
+// daftar kredensial dan sesi dimuat terpisah, jadi mengambil
+// nilai terlihat dari daftar lain bisa mencatat assignment
+// lebih lama dari yang operator lihat dan menolak perubahan
+// sah sebagai konflik). Undefined bila pemrakarsa tidak
+// mengetahui assignment tampilnya. `antreBerisiko` menandai
+// pilihan yang tidak langsung
 // terkirim melainkan tertunda di belakang rekonsiliasi/
 // verifikasi rantai berjalan, atau diterima instance hasil
 // remount selagi rantai instance lain berjalan — pilihan
@@ -223,6 +230,46 @@ interface RantaiEgressKredensial {
   selesai: Promise<void>;
   tandaiSelesai: () => void;
   tungguSebelumnya: Promise<void> | null;
+  // Review 6464864035: rantai pendahulu yang ditunggu rantai
+  // penerus ini (pergantian sesi maupun penutupan biasa).
+  // Runner penerus membaca hasil tulis terakhir pendahulu
+  // darinya SESUDAH penahanan lepas — PUT pendahulu bisa
+  // masih terbang saat penerus dibuat, jadi nilainya belum
+  // ada pada saat pembuatan. Referensi dilepas sesudah
+  // disalin ke targetTerkirimTerakhir di bawah.
+  rantaiSebelumnya: RantaiEgressKredensial | null;
+  // Target PUT terakhir yang rantai ini (atau pendahulu yang
+  // ditunggunya) sendiri terbitkan: assignment server yang
+  // sama dengannya adalah hasil tulis rantai itu, bukan
+  // perubahan konsol lain, jadi bukan konflik bagi pilihan
+  // tertunda berikutnya. Hidup di objek rantai (bukan
+  // variabel lokal runner) agar rantai penerus mewarisinya —
+  // tanpa itu PUT pendahulu yang menyimpan pool B selagi
+  // penerus menunggu terbaca penerus sebagai konflik konsol
+  // lain dan pilihan penerusnya dibuang.
+  targetTerkirimTerakhir: string | null | undefined;
+  // Review 6464864035: PUT rantai ini sedang terbang —
+  // rantai penerus yang dibuat selagi itu mencatatnya,
+  // karena hasil PUT yang mendarat selagi penerus menunggu
+  // adalah pembanding yang dikenal penerus (temuan 2),
+  // berbeda dari assignment yang BARU berubah menjadi
+  // target PUT lama yang sudah lama selesai selagi penerus
+  // menunggu: itu perubahan konsol lain sungguhan (9574
+  // review 6463615657) dan tetap konflik.
+  putSedangTerbang: boolean;
+  // Penerus ini dibuat selagi PUT pendahulu (atau PUT yang
+  // ditunggu pendahulu) masih terbang.
+  menungguHasilPendahuluTerbang: boolean;
+  // Snapshot assignment server saat rantai penerus ini
+  // dibuat (null untuk rantai pertama): bila PUT pendahulu
+  // sudah selesai sebelum penerus dibuat, hasil pendahulu
+  // hanya dikenal penerus bila assignment SUDAH sama
+  // dengannya saat pilihan penerus dibuat — assignment
+  // yang baru menjadi nilai itu selagi penerus menunggu
+  // adalah perubahan eksternal, bukan hasil pendahulu.
+  snapshotAssignmentSaatDibuat: Promise<
+    string | null | undefined
+  > | null;
   // Review 6460980223: pendengar penyelesaian dari instance
   // yang menerima pilihan antrean selagi rantai instance lain
   // berjalan — instance penerima menandai pending-nya sendiri
@@ -664,31 +711,50 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     setIsAddingKeyInline(true);
   };
 
-  const handleUpdateAccountEgress = async (credId: string, poolId: string | null) => {
+  // Review 6464864035: `terlihat` diteruskan selector
+  // pemrakarsa dari baris yang ditampilkannya sendiri
+  // (KartuSesiOAuth: session.egress_pool_id; standar:
+  // cred.egress_pool_id) — bukan diturunkan di sini dari
+  // daftar lain, karena daftar kredensial dan sesi OAuth
+  // dimuat terpisah dan bisa berbeda umur assignment-nya.
+  // Sapuan pola sama: identitas sesi pemilik juga diteruskan
+  // pemrakarsa OAuth (session.id) — lookup daftar sesi di
+  // bawah hanya cadangan bagi selector standar.
+  const handleUpdateAccountEgress = async (
+    credId: string,
+    poolId: string | null,
+    terlihat: string | null | undefined,
+    sesiPemilikDariPemrakarsa?: string | null,
+  ) => {
     // B-682: pertahanan lapis kedua di belakang Select yang
     // nonaktif — tidak ada tulis jalur egress di atas daftar
     // pool yang gagal dimuat.
     if (poolsTerkunci) return;
     if (!selectedProvider) return;
     const provId = selectedProvider.id;
-    // Review 6462316853: assignment yang operator lihat di
-    // instance INI saat memilih — pembanding cek konflik
-    // pilihan tertunda. Kredensial di daftar tampil adalah
-    // sumbernya; sesi OAuth pemilik kredensial itu cadangannya
-    // (tab sesi bisa tampil tanpa baris kredensialnya).
-    const kredensialTerlihat = credentials.find((c) => c.id === credId);
+    // Sesi OAuth pemilik kredensial ini (bila ada di daftar
+    // tampil) hanya untuk invalidasi kuota sesinya — bukan
+    // sumber nilai terlihat di atas.
     const sesiTerlihat = oauthSessions.find(
       (s) => s.credential_id === credId,
     );
-    const terlihat = kredensialTerlihat
-      ? (kredensialTerlihat.egress_pool_id ?? null)
-      : sesiTerlihat
-        ? (sesiTerlihat.egress_pool_id ?? null)
-        : undefined;
+    const bacaAssignmentServer = async (): Promise<
+      string | null | undefined
+    > => {
+      try {
+        const daftar = await api.credentials.list(provId);
+        const kredensial = daftar.items?.find((k) => k.id === credId);
+        return kredensial
+          ? (kredensial.egress_pool_id ?? null)
+          : undefined;
+      } catch {
+        return undefined;
+      }
+    };
     const sesiKini = identitasSesiKini();
     const rekonsiliasiSaya = (id: string) => invalidasiDanMuatUlang(id);
     const buatRantai = (
-      tungguSebelumnya: Promise<void> | null,
+      rantaiSebelumnya: RantaiEgressKredensial | null,
     ): RantaiEgressKredensial => {
       let tandaiSelesai!: () => void;
       const selesai = new Promise<void>((resolve) => {
@@ -714,9 +780,27 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
         menutup: false,
         selesai,
         tandaiSelesai,
-        tungguSebelumnya,
+        tungguSebelumnya: rantaiSebelumnya?.selesai ?? null,
+        rantaiSebelumnya,
+        targetTerkirimTerakhir: undefined,
+        putSedangTerbang: false,
+        menungguHasilPendahuluTerbang:
+          rantaiSebelumnya !== null &&
+          (rantaiSebelumnya.putSedangTerbang ||
+            rantaiSebelumnya.menungguHasilPendahuluTerbang),
+        snapshotAssignmentSaatDibuat:
+          rantaiSebelumnya !== null ? bacaAssignmentServer() : null,
         invalidasiKuotaTerakhir: invalidasiKuotaSesi,
-        sesiPemilikId: sesiTerlihat?.id ?? null,
+        // Sapuan review 6464864035: identitas sesi pemilik
+        // yang sudah diketahui rantai pendahulu tidak hilang
+        // saat rantai penerus dibuat instance yang daftar
+        // sesinya tidak memuat kredensial ini — invalidasi
+        // kuota sesudah PUT penerus tetap menyentuh sesi itu.
+        sesiPemilikId:
+          sesiPemilikDariPemrakarsa ??
+          sesiTerlihat?.id ??
+          rantaiSebelumnya?.sesiPemilikId ??
+          null,
         pendengarSelesai: new Set(),
         lepasPendingPemilik: null,
       };
@@ -750,7 +834,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
       if (sebelumnya.sesiPemrakarsa !== sesiKini) {
         sebelumnya.dibatalkanSesi = true;
       }
-      rantai = buatRantai(sebelumnya.selesai);
+      rantai = buatRantai(sebelumnya);
       rantaiEgressPerKredensial.set(credId, rantai);
       segarkanPenjagaEgress();
     } else if (!rantai) {
@@ -790,7 +874,11 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     // instance halaman lama pemilik rantai.
     rantai.rekonsiliasiTerakhir = rekonsiliasiSaya;
     rantai.invalidasiKuotaTerakhir = invalidasiKuotaSesi;
-    if (sesiTerlihat) rantai.sesiPemilikId = sesiTerlihat.id;
+    if (sesiPemilikDariPemrakarsa) {
+      rantai.sesiPemilikId = sesiPemilikDariPemrakarsa;
+    } else if (sesiTerlihat) {
+      rantai.sesiPemilikId = sesiTerlihat.id;
+    }
     if (rantai.berjalan) {
       // Review 6460980223: pilihan antrean ini diterima
       // instance INI (termasuk hasil remount selagi
@@ -826,19 +914,6 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     let konflikKonsolLain = false;
     let verifikasiKonflikGagal = false;
     let perluRekonsiliasiAkhir = false;
-    const bacaAssignmentServer = async (): Promise<
-      string | null | undefined
-    > => {
-      try {
-        const daftar = await api.credentials.list(provId);
-        const kredensial = daftar.items?.find((k) => k.id === credId);
-        return kredensial
-          ? (kredensial.egress_pool_id ?? null)
-          : undefined;
-      } catch {
-        return undefined;
-      }
-    };
     try {
       // Rantai sesi/instance sebelumnya (bila ada) selesai
       // dulu — satu penulis per kredensial lintas sesi.
@@ -856,13 +931,48 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
       // instance selagi PUT penerus terbang kembali
       // serialisasi biasa B-1045, bukan pilihan berisiko.
       rantai.tungguSebelumnya = null;
+      // Review 6464864035: hasil tulis pendahulu yang baru
+      // saja ditunggu adalah pembanding yang dikenal rantai
+      // penerus ini — assignment server yang sama dengannya
+      // (PUT pendahulu menyimpan pool itu selagi penerus
+      // menunggu, termasuk yang galatnya mungkin terapan
+      // tanpa respons) bukan perubahan konsol lain, jadi
+      // bukan konflik bagi pilihan penerus. Dibaca di sini,
+      // sesudah penahanan lepas, karena PUT pendahulu bisa
+      // masih terbang saat penerus dibuat. Pewarisan dibatasi
+      // snapshot/terbang di bawah agar perubahan eksternal
+      // sungguhan yang kebetulan kembali ke target PUT lama
+      // (9574 review 6463615657) tetap konflik. Disalin
+      // walau rantai ini sendiri sudah dibatalkan sesi
+      // selagi menunggu, agar penerus berikutnya tetap
+      // mewarisi pembandingnya.
+      if (rantai.rantaiSebelumnya) {
+        const targetPendahulu =
+          rantai.rantaiSebelumnya.targetTerkirimTerakhir;
+        // Hasil pendahulu dikenal penerus hanya bila PUT-nya
+        // masih terbang saat penerus dibuat (mendarat selagi
+        // penerus menunggu), atau assignment server sudah
+        // sama dengannya saat pilihan penerus dibuat. Tanpa
+        // keduanya, assignment yang kini sama dengan target
+        // PUT lama yang sudah selesai adalah perubahan
+        // konsol lain selagi penerus menunggu (9574) —
+        // pemeriksaan konflik di bawah tetap menghentikannya.
+        const snapshot = rantai.snapshotAssignmentSaatDibuat
+          ? await rantai.snapshotAssignmentSaatDibuat
+          : undefined;
+        if (
+          targetPendahulu !== undefined &&
+          (rantai.menungguHasilPendahuluTerbang ||
+            snapshot === targetPendahulu)
+        ) {
+          rantai.targetTerkirimTerakhir = targetPendahulu;
+        }
+        rantai.menungguHasilPendahuluTerbang = false;
+        rantai.snapshotAssignmentSaatDibuat = null;
+        rantai.rantaiSebelumnya = null;
+      }
       let target = rantai.pilihanTerakhir;
       let generasiTarget = rantai.generasi;
-      // Target PUT terakhir yang rantai INI sendiri terbitkan:
-      // assignment server yang sama dengannya adalah hasil
-      // tulis rantai ini, bukan perubahan konsol lain, jadi
-      // bukan konflik bagi pilihan tertunda berikutnya.
-      let targetTerkirimTerakhir: string | null | undefined;
       // Review 6459848875: pilihan yang lebih baru bernilai SAMA
       // dengan target yang sedang/sudah dikirim tidak boleh
       // dilebur hanya berdasar perbandingan target — PUT pertama
@@ -930,7 +1040,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
             }
             if (
               assignmentKini !== rantai.pilihan.terlihat &&
-              assignmentKini !== targetTerkirimTerakhir
+              assignmentKini !== rantai.targetTerkirimTerakhir
             ) {
               konflikKonsolLain = true;
               perluRekonsiliasiAkhir = true;
@@ -939,13 +1049,15 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
             }
           }
           rantai.fase = 'put';
+          rantai.putSedangTerbang = true;
           try {
             await api.credentials.setEgressPool(provId, credId, target);
             galatTerakhir = null;
           } catch (err: unknown) {
             galatTerakhir = err;
           }
-          targetTerkirimTerakhir = target;
+          rantai.putSedangTerbang = false;
+          rantai.targetTerkirimTerakhir = target;
           if (rantai.dibatalkanSesi) {
             berhenti = true;
             break;
@@ -1072,7 +1184,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
           }
           if (
             assignmentServer !== rantai.pilihan.terlihat &&
-            assignmentServer !== targetTerkirimTerakhir
+            assignmentServer !== rantai.targetTerkirimTerakhir
           ) {
             konflikKonsolLain = true;
             perluRekonsiliasiAkhir = true;

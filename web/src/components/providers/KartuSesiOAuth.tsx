@@ -37,7 +37,17 @@ export interface KartuSesiOAuthProps {
   handleRefreshOAuthSession: (sessionId: string) => Promise<void>;
   handleMuatKuota: (sessionId: string, refresh: boolean) => Promise<void>;
   handleDeleteOAuthSession: (session: OAuthSession) => Promise<void>;
-  handleUpdateAccountEgress: (credId: string, poolId: string | null) => Promise<void>;
+  // Review 6464864035: argumen ketiga adalah assignment yang
+  // selector ini sendiri tampilkan (session.egress_pool_id)
+  // — pembanding konflik antrean wajib dari sumber yang
+  // operator lihat, bukan daftar kredensial yang dimuat
+  // terpisah dan bisa lebih lama assignment-nya.
+  handleUpdateAccountEgress: (
+    credId: string,
+    poolId: string | null,
+    terlihat: string | null | undefined,
+    sesiPemilikId: string | null,
+  ) => Promise<void>;
 }
 
 export const KartuSesiOAuth: React.FC<KartuSesiOAuthProps> = ({
@@ -280,7 +290,7 @@ export const KartuSesiOAuth: React.FC<KartuSesiOAuthProps> = ({
                         className="[&>button]:min-h-[44px] [&>button]:sm:min-h-[32px]"
                         aria-label={t('penyedia.jalurKeluarUntukAkunAria', { email: session.account_email || t('penyedia.akunGoogle') })}
                         value={session.egress_pool_id || ''}
-                        onChange={(val) => handleUpdateAccountEgress(session.credential_id, val || null)}
+                        onChange={(val) => handleUpdateAccountEgress(session.credential_id, val || null, session.egress_pool_id ?? null, session.id)}
                         placeholder={t('penyedia.ikutiPenyediaLangsung')}
                         options={[
                           { value: '', label: t('penyedia.ikutiPenyediaLangsung') },

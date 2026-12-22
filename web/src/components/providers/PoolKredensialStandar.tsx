@@ -32,7 +32,15 @@ export interface PoolKredensialStandarProps {
   poolsTerkunci: boolean;
   egressPendingIds: ReadonlySet<string>;
   egressPools: EgressPool[];
-  handleUpdateAccountEgress: (credId: string, poolId: string | null) => Promise<void>;
+  // Review 6464864035: argumen ketiga adalah assignment yang
+  // selector baris ini sendiri tampilkan
+  // (cred.egress_pool_id) — pembanding konflik antrean wajib
+  // dari sumber yang operator lihat.
+  handleUpdateAccountEgress: (
+    credId: string,
+    poolId: string | null,
+    terlihat: string | null | undefined,
+  ) => Promise<void>;
 }
 
 export const PoolKredensialStandar: React.FC<PoolKredensialStandarProps> = ({
@@ -156,7 +164,7 @@ export const PoolKredensialStandar: React.FC<PoolKredensialStandarProps> = ({
                     className="[&>button]:min-h-[44px] [&>button]:sm:min-h-[32px]"
                     aria-label={t('penyedia.jalurKeluarUntukKredensialAria', { label: cred.label })}
                     value={cred.egress_pool_id || ''}
-                    onChange={(val) => handleUpdateAccountEgress(cred.id, val || null)}
+                    onChange={(val) => handleUpdateAccountEgress(cred.id, val || null, cred.egress_pool_id ?? null)}
                     placeholder={t('penyedia.ikutiPenyediaLangsung')}
                     options={[
                       { value: '', label: t('penyedia.ikutiPenyediaLangsung') },
