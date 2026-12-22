@@ -20,9 +20,9 @@ import type { api as ApiClient } from '../api/client';
 // 2. Wizard provider (useSubmitProviderBaru) yang memanggil
 //    api.providers.syncModels langsung menginvalidasi query
 //    kanonis katalog eksplisit, tidak mengandalkan loadData.
-// 3. Mutasi pool Egress menginvalidasi probe berjalan: hasil
-//    probe lama sesudah pool lain dihapus tidak menampilkan
-//    banner sehat.
+// 3. Mutasi pool Egress menginvalidasi probe berjalan
+//    (diperhalus review 6451222859: hanya mutasi pool yang
+//    sama; pool lain dihapus tidak membuang probe ini).
 // 4. Finally probe hanya membersihkan indikator run-nya sendiri
 //    (token per operasi).
 // Review 6444390123: penyelesaian async disampaikan ke
@@ -72,6 +72,12 @@ import type { api as ApiClient } from '../api/client';
 // melewati reload dilabeli belum terverifikasi untuk
 // konfigurasi kini, observasi jalur basi dibersihkan/diikat
 // sesi uji; sapuan banner probe Egress melewati reload daftar.
+// Review 6451222859: rekonsiliasi probe lama tidak menghapus
+// panel probe terbaru, mutasi hanya membatalkan probe pool
+// yang sama, galat sesi OAuth tidak melewati penandaan belum
+// terverifikasi, entri model hilang di Map observasi adalah
+// pemetaan terhapus yang menolak penyelesaian uji; sapuan
+// galat rincian + reload egress gagal.
 
 vi.mock('focus-trap-react', async () => {
   const { Passthrough } = await import('../test/mock-bersama');
@@ -125,6 +131,8 @@ const mockToggle = vi.fn();
 const mockEgressList = vi.fn();
 const mockEgressTest = vi.fn();
 const mockEgressDelete = vi.fn();
+const mockEgressCreate = vi.fn(async (_payload: unknown) => ({}));
+const mockEgressUpdate = vi.fn(async (_id: string, _payload: unknown) => ({}));
 const mockProbe = vi.fn();
 const mockTestModel = vi.fn();
 const mockModels = vi.fn();
@@ -179,8 +187,9 @@ vi.mock('../api/client', async () => {
       },
       egress: {
         list: () => mockEgressList(),
-        create: vi.fn(),
-        update: vi.fn(),
+        create: (payload: unknown) => mockEgressCreate(payload),
+        update: (id: string, payload: unknown) =>
+          mockEgressUpdate(id, payload),
         delete: (id: string) => mockEgressDelete(id),
         test: (id: string) => mockEgressTest(id),
         provisionCloudflare: vi.fn(),
@@ -375,7 +384,7 @@ describe('PR #282 temuan 3+4 — probe Egress per ID + invalidasi mutasi', () =>
     expect(ujiB).not.toBeDisabled();
   });
 
-  it('probe berjalan lalu pool lain dihapus: hasil probe lama tidak menampilkan banner', async () => {
+  it('probe berjalan lalu pool lain dihapus: probe pool ini tidak ikut dibatalkan (review 6451222859)', async () => {
     const tunda = tundaPerId<ReturnType<typeof hasilSehat>>();
     mockEgressTest.mockImplementation((id: string) => tunda.impl(id));
     render(bungkus(<Egress />));
@@ -385,7 +394,8 @@ describe('PR #282 temuan 3+4 — probe Egress per ID + invalidasi mutasi', () =>
     fireEvent.click(ujiA);
     expect(mockEgressTest).toHaveBeenCalledWith('pool-a');
 
-    // Mutasi pool (hapus Pool Beta) menginvalidasi probe berjalan.
+    // Mutasi pool lain (hapus Pool Beta) tidak membatalkan
+    // probe Pool Alpha — pembatalan mutasi per pool yang sama.
     mockEgressList.mockResolvedValue({ items: [POOL_A] });
     const hapus = screen.getAllByRole('button', { name: /Hapus/ });
     await act(async () => {
@@ -398,7 +408,7 @@ describe('PR #282 temuan 3+4 — probe Egress per ID + invalidasi mutasi', () =>
     await act(async () => {
       tunda.selesaikan('pool-a', hasilSehat('203.0.113.9'));
     });
-    expect(screen.queryByText(/203\.0\.113\.9/)).toBeNull();
+    expect(await screen.findByText(/203\.0\.113\.9/)).toBeInTheDocument();
     // Indikator uji tetap dibersihkan finally run itu sendiri.
     const [ujiASesudah] = screen.getAllByRole('button', { name: /Uji Ping/ });
     expect(ujiASesudah).not.toBeDisabled();
@@ -3131,5 +3141,304 @@ describe('PR #282 review 6450553323 — uji ditahan saat rincian dimuat + rotasi
     await vi.waitFor(() =>
       expect(screen.queryByText(/203\.0\.113\.7/)).toBeNull(),
     );
+  });
+});
+
+describe('PR #282 review 6451222859 — rekonsiliasi probe, mutasi per pool, label galat OAuth, pemetaan terhapus', () => {
+  const hasilSehat = (ip: string) => ({
+    status: 'healthy',
+    latency_ms: 42,
+    exit_ip: ip,
+    country: 'Germany',
+    datacenter: 'FRA-1',
+    checked_at: new Date().toISOString(),
+    message: 'Proxy merespons',
+  });
+
+  const buatModel = (id: string, nama: string): ProviderModel => ({
+    id,
+    model_id: `model-${id}`,
+    provider_id: 'prov-a',
+    upstream_model_name: nama,
+    enabled: true,
+    created_at: '2026-01-01T00:00:00Z',
+  });
+
+  const kredensial: Credential = {
+    id: 'cred-1',
+    provider_id: 'prov-a',
+    label: 'Kunci Utama',
+    masked_hint: 'sk-…1234',
+    enabled: true,
+    is_primary: true,
+    weight: 1,
+    created_at: '2026-01-01T00:00:00Z',
+    updated_at: '2026-01-01T00:00:00Z',
+  };
+
+  const bukaDrawerAlpha = async () => {
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Kelola model dan akun penyedia Provider Alpha',
+      }),
+    );
+    return screen.findByRole('button', {
+      name: 'Uji inferensi model model-alpha',
+    });
+  };
+
+  const ujiModelSukses = async () => {
+    const uji = await bukaDrawerAlpha();
+    await vi.waitFor(() => expect(uji).not.toBeDisabled());
+    await act(async () => {
+      fireEvent.click(uji);
+    });
+    expect(await screen.findByText(/Uji ok · 10 ms/)).toBeInTheDocument();
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockListAll.mockResolvedValue({ items: [PROV_A, PROV_B] });
+    mockEgressList.mockResolvedValue({ items: [POOL_A, POOL_B] });
+    mockEgressDelete.mockResolvedValue({});
+    mockEgressCreate.mockResolvedValue({});
+    mockEgressUpdate.mockResolvedValue({});
+    mockModels.mockResolvedValue({
+      items: [buatModel('pm-a', 'model-alpha'), buatModel('pm-b', 'model-beta')],
+    });
+    mockCredentialsList.mockResolvedValue({ items: [] });
+    mockListOAuthSessions.mockResolvedValue({ items: [] });
+    mockTestModel.mockResolvedValue({ status: 'healthy', latency_ms: 10 });
+    mockToggle.mockResolvedValue({});
+    mockUpdateProvider.mockResolvedValue({});
+  });
+
+  it('refresh rekonsiliasi probe lama yang mendarat belakangan tidak menghapus panel IP probe terbaru', async () => {
+    const tunda = tundaPerId<ReturnType<typeof hasilSehat>>();
+    mockEgressTest.mockImplementation((id: string) => tunda.impl(id));
+    render(bungkus(<Egress />));
+    expect(await screen.findByText('Pool Alpha')).toBeInTheDocument();
+
+    const [ujiA, ujiB] = screen.getAllByRole('button', { name: /Uji Ping/ });
+    fireEvent.click(ujiA);
+    fireEvent.click(ujiB);
+    expect(mockEgressTest).toHaveBeenCalledTimes(2);
+
+    // Probe terbaru (B) selesai lebih dulu: panel IP-nya terpasang.
+    await act(async () => {
+      tunda.selesaikan('pool-b', hasilSehat('203.0.113.2'));
+    });
+    expect(await screen.findByText(/203\.0\.113\.2/)).toBeInTheDocument();
+
+    // Probe lama (A, tergantikan) selesai belakangan: hasilnya
+    // dibuang, tetapi refresh rekonsiliasinya (daftar tetap
+    // menyegarkan kesehatan tersimpan endpoint probe) tidak
+    // menghapus panel probe terbaru.
+    const daftarSebelum = mockEgressList.mock.calls.length;
+    await act(async () => {
+      tunda.selesaikan('pool-a', hasilSehat('203.0.113.1'));
+    });
+    await vi.waitFor(() =>
+      expect(mockEgressList.mock.calls.length).toBeGreaterThan(daftarSebelum),
+    );
+    expect(screen.getByText(/203\.0\.113\.2/)).toBeInTheDocument();
+    expect(screen.queryByText(/203\.0\.113\.1/)).toBeNull();
+  });
+
+  it('buat pool baru + ubah pool B selagi probe A berjalan: probe A tetap menampilkan panel', async () => {
+    const tunda = tundaPerId<ReturnType<typeof hasilSehat>>();
+    mockEgressTest.mockImplementation((id: string) => tunda.impl(id));
+    render(bungkus(<Egress />));
+    expect(await screen.findByText('Pool Alpha')).toBeInTheDocument();
+
+    const [ujiA] = screen.getAllByRole('button', { name: /Uji Ping/ });
+    fireEvent.click(ujiA);
+    expect(mockEgressTest).toHaveBeenCalledWith('pool-a');
+
+    // Buat pool baru selagi probe A berjalan.
+    fireEvent.click(screen.getByRole('button', { name: 'Tambah Pool' }));
+    fireEvent.change(await screen.findByLabelText(/Nama Pool/), {
+      target: { value: 'Pool Gamma' },
+    });
+    fireEvent.change(screen.getByLabelText(/URL Proksi Lengkap/), {
+      target: { value: 'http://proxy-gamma.corp:8080' },
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Simpan Pool Egress' }));
+    });
+    expect(mockEgressCreate).toHaveBeenCalledTimes(1);
+
+    // Ubah pool B selagi probe A masih berjalan.
+    const ubah = screen.getAllByRole('button', { name: 'Ubah' });
+    fireEvent.click(ubah[ubah.length - 1]);
+    await act(async () => {
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Simpan Perubahan' }),
+      );
+    });
+    expect(mockEgressUpdate).toHaveBeenCalledWith(
+      'pool-b',
+      expect.anything(),
+    );
+
+    // Kedua mutasi itu bukan pool A: hasil probe A sah tampil.
+    await act(async () => {
+      tunda.selesaikan('pool-a', hasilSehat('203.0.113.3'));
+    });
+    expect(await screen.findByText(/203\.0\.113\.3/)).toBeInTheDocument();
+  });
+
+  it('ubah pool yang sama selagi probe-nya berjalan: hasil probe konfigurasi lama dibuang', async () => {
+    const tunda = tundaPerId<ReturnType<typeof hasilSehat>>();
+    mockEgressTest.mockImplementation((id: string) => tunda.impl(id));
+    render(bungkus(<Egress />));
+    expect(await screen.findByText('Pool Alpha')).toBeInTheDocument();
+
+    const [ujiA] = screen.getAllByRole('button', { name: /Uji Ping/ });
+    fireEvent.click(ujiA);
+    expect(mockEgressTest).toHaveBeenCalledWith('pool-a');
+
+    const [ubahA] = screen.getAllByRole('button', { name: 'Ubah' });
+    fireEvent.click(ubahA);
+    await act(async () => {
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Simpan Perubahan' }),
+      );
+    });
+    expect(mockEgressUpdate).toHaveBeenCalledWith(
+      'pool-a',
+      expect.anything(),
+    );
+
+    await act(async () => {
+      tunda.selesaikan('pool-a', hasilSehat('203.0.113.4'));
+    });
+    expect(screen.queryByText(/203\.0\.113\.4/)).toBeNull();
+    const [ujiASesudah] = screen.getAllByRole('button', { name: /Uji Ping/ });
+    expect(ujiASesudah).not.toBeDisabled();
+  });
+
+  it('reload berakhir galat sesi OAuth: hasil uji lama dilabeli belum terverifikasi, label hilang hanya saat uji baru menimpa', async () => {
+    mockCredentialsList.mockResolvedValue({ items: [kredensial] });
+    render(bungkus(<Providers />));
+    await ujiModelSukses();
+    expect(
+      screen.queryByText(/konfigurasi kini belum terverifikasi/),
+    ).toBeNull();
+
+    // Reload rincian: kredensial/model terbaca sama persis,
+    // sesi OAuth gagal — early-return galat tidak boleh
+    // melewati penandaan hasil lama.
+    mockListOAuthSessions.mockRejectedValue(new Error('oauth tumbang'));
+    const uji = await bukaDrawerAlpha();
+    expect(
+      await screen.findByText(/Sesi OAuth gagal dimuat: hasil uji tetap disimpan/),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByText(/konfigurasi kini belum terverifikasi/),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Uji ok · 10 ms/)).toBeInTheDocument();
+
+    // Uji baru (tetap boleh saat galat sesi OAuth) menimpa
+    // hasil lama: label hilang dan tidak dipasang ulang oleh
+    // efek yang berjalan lagi selama galat itu bertahan.
+    await vi.waitFor(() => expect(uji).not.toBeDisabled());
+    await act(async () => {
+      fireEvent.click(uji);
+    });
+    expect(await screen.findByText(/Uji ok · 10 ms/)).toBeInTheDocument();
+    expect(
+      screen.queryByText(/konfigurasi kini belum terverifikasi/),
+    ).toBeNull();
+    expect(
+      screen.getByText(/Sesi OAuth gagal dimuat: hasil uji tetap disimpan/),
+    ).toBeInTheDocument();
+  });
+
+  it('sapuan reload egress berakhir galat: hasil rute ber-pool egress dilabeli belum terverifikasi', async () => {
+    const provEgress = { ...PROV_A, egress_pool_id: 'pool-a' };
+    mockListAll.mockResolvedValue({ items: [provEgress, PROV_B] });
+    render(bungkus(<Providers />));
+    await ujiModelSukses();
+    expect(
+      screen.queryByText(/konfigurasi kini belum terverifikasi/),
+    ).toBeNull();
+
+    // Reload daftar egress gagal (toggle memicu invalidasi):
+    // stempel dataUpdatedAt tidak berubah, tetapi hasil lama
+    // melewati reload yang tidak dapat membuktikan userinfo
+    // yang sama — dilabeli, bukan hijau polos.
+    mockEgressList.mockRejectedValue(new Error('egress tumbang'));
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('switch', {
+          name: 'Nonaktifkan penyedia Provider Alpha',
+        }),
+      );
+    });
+    expect(
+      await screen.findByText(/konfigurasi kini belum terverifikasi/),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Uji ok · 10 ms/)).toBeInTheDocument();
+  });
+
+  it('pemetaan model dihapus selagi uji berjalan: penyelesaian ditolak tanpa simpan/toast sukses', async () => {
+    let selesaikanUji!: (v: { status: string; latency_ms: number }) => void;
+    mockTestModel.mockImplementation(
+      () =>
+        new Promise<{ status: string; latency_ms: number }>((res) => {
+          selesaikanUji = res;
+        }),
+    );
+    render(bungkus(<Providers />));
+    const uji = await bukaDrawerAlpha();
+    await vi.waitFor(() => expect(uji).not.toBeDisabled());
+    fireEvent.click(uji);
+    expect(mockTestModel).toHaveBeenCalledWith('prov-a', 'model-alpha');
+
+    // Reload rincian selagi uji berjalan membaca pemetaan
+    // model-alpha sudah hilang (dihapus konsol lain): entri
+    // hilang di Map observasi provider adalah perubahan.
+    mockModels.mockResolvedValue({ items: [buatModel('pm-b', 'model-beta')] });
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Kelola model dan akun penyedia Provider Alpha',
+      }),
+    );
+    expect(
+      await screen.findByRole('button', {
+        name: 'Uji inferensi model model-beta',
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', {
+        name: 'Uji inferensi model model-alpha',
+      }),
+    ).toBeNull();
+
+    await act(async () => {
+      selesaikanUji({ status: 'healthy', latency_ms: 10 });
+    });
+    const panggilanSukses = (
+      useToast().toast.success as ReturnType<typeof vi.fn>
+    ).mock.calls;
+    expect(
+      panggilanSukses.some(([pesan]) =>
+        String(pesan).includes('model-alpha'),
+      ),
+    ).toBe(false);
+
+    // Pemetaan terbaca lagi sesudahnya: hasil uji yang ditolak
+    // tidak pernah tersimpan di sampingnya.
+    mockModels.mockResolvedValue({
+      items: [buatModel('pm-a', 'model-alpha'), buatModel('pm-b', 'model-beta')],
+    });
+    await bukaDrawerAlpha();
+    expect(
+      await screen.findByRole('button', {
+        name: 'Uji inferensi model model-alpha',
+      }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Uji ok · 10 ms/)).toBeNull();
   });
 });

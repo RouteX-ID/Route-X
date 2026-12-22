@@ -132,6 +132,12 @@ export const Providers: React.FC = () => {
     // penyelesaian disimpan sudah berlabel, bukan dibuang.
     diperbaruiEgressSaatUji: number;
     observasiRincianSaatUji: number;
+    // Sapuan review 6451222859: stempel galat reload egress
+    // saat uji dimulai — reload egress gagal sesudahnya sama
+    // tidak dapat membuktikan userinfo yang sama seperti
+    // reload sukses berstempel baru, jadi hasil yang
+    // melewatinya ikut dilabeli (lihat efek egress).
+    galatEgressSaatUji: number;
     melewatiReloadBelumTerverifikasi: boolean;
   }
   const sidikTerujiRef = useRef<Map<string, SidikTeruji>>(new Map());
@@ -253,6 +259,7 @@ export const Providers: React.FC = () => {
     providersVersiPermintaan,
     poolsData,
     poolsDataUpdatedAt,
+    poolsErrorUpdatedAt,
     isPoolsError,
     egressPools,
     poolsSummary,
@@ -308,6 +315,12 @@ export const Providers: React.FC = () => {
   useEffect(() => {
     poolsDataUpdatedAtRef.current = poolsDataUpdatedAt;
   }, [poolsDataUpdatedAt]);
+  // Sapuan review 6451222859: cermin stempel galat reload
+  // egress, pasangan cermin di atas untuk reload yang gagal.
+  const poolsErrorUpdatedAtRef = useRef(poolsErrorUpdatedAt);
+  useEffect(() => {
+    poolsErrorUpdatedAtRef.current = poolsErrorUpdatedAt;
+  }, [poolsErrorUpdatedAt]);
   // Review 6450553323: nomor observasi rincian — naik tiap muat
   // rincian selesai (providerDetailsLoading true→false), apa pun
   // hasilnya. Uji menangkap nomor saat dimulai; reload rincian
@@ -662,44 +675,61 @@ export const Providers: React.FC = () => {
       observasiRincianRef.current += 1;
     }
     rincianDimuatSebelumnyaRef.current = providerDetailsLoading;
-    if (
-      !detailsProviderId ||
-      providerDetailsLoading ||
-      providerDetailsError ||
-      oauthSessionsError
-    ) {
+    if (providerDetailsLoading) return;
+    // Galat rincian mengosongkan detailsProviderId (muatan
+    // kredensial/model gagal sebelum ID dipasang) — provider
+    // terpilih adalah pemilik reload yang gagal itu.
+    const provId = detailsProviderId ?? selectedProvider?.id;
+    if (!provId) return;
+    // Review 6450553323: reload rincian yang tiba sesudah uji
+    // dimulai (nomor observasi rincian naik dari tangkapan uji)
+    // tidak dapat membuktikan secret yang sama masih
+    // terpasang bila pool kredensial/sesi tidak kosong atau rute
+    // memakai pool egress — rotasi tertopeng masked_hint/userinfo
+    // menghasilkan sidik yang sama persis. Hasil lama dilabeli
+    // belum terverifikasi untuk konfigurasi kini; uji yang
+    // masih berjalan ditandai agar penyelesaiannya disimpan
+    // sudah berlabel. Efek yang berjalan lagi hanya karena
+    // modelTestResults berubah membaca nomor observasi yang
+    // sama dengan tangkapan uji baru dan tidak menandai apa
+    // pun — label hanya hilang saat uji baru menimpa hasil lama.
+    // Review 6451222859: penandaan ini WAJIB sebelum keluar
+    // pada galat sesi OAuth (dan sapuan: galat rincian) —
+    // reload yang berakhir galat sama tidak dapat membuktikan
+    // secret yang sama, dan early-return lama melewati
+    // penandaan itu sehingga hasil lama tampil tanpa label
+    // selama galatnya bertahan. Perbandingan/invalidasi di
+    // bawah tetap hanya pada reload utuh.
+    const tandaiMelewatiReloadRincian = () => {
+      for (const [kunci, snap] of sidikTerujiRef.current) {
+        if (!kunci.startsWith(`${provId}:`)) continue;
+        const melewatiReload =
+          observasiRincianRef.current > snap.observasiRincianSaatUji;
+        if (
+          melewatiReload &&
+          ((snap.pool !== null && snap.pool !== '') ||
+            snap.idPoolRelevan.length > 0)
+        ) {
+          snap.melewatiReloadBelumTerverifikasi = true;
+          tandaiBelumTerverifikasi(
+            provId,
+            kunci.slice(provId.length + 1),
+          );
+        }
+      }
+    };
+    if (providerDetailsError || oauthSessionsError) {
+      tandaiMelewatiReloadRincian();
       return;
     }
-    const provId = detailsProviderId;
+    if (!detailsProviderId) return;
     const poolKini = sidikPoolKredensial(credentials, oauthSessions);
     poolTeramatiRef.current.set(provId, poolKini);
     modelTeramatiRef.current.set(
       provId,
       new Map(models.map((m) => [m.id, sidikPemetaanModel(m)])),
     );
-    // Review 6450553323: reload rincian yang tiba sesudah uji
-    // dimulai (nomor observasi rincian naik dari tangkapan uji)
-    // tidak dapat membuktikan secret yang sama masih
-    // terpasang bila pool kredensial/sesi tidak kosong atau rute
-    // memakai pool egress — rotasi tertopeng masked_hint/userinfo
-    // menghasilkan sidik yang sama persis. Hasil yang bertahan
-    // perbandingan di bawah dilabeli belum terverifikasi untuk
-    // konfigurasi kini; uji yang masih berjalan ditandai agar
-    // penyelesaiannya disimpan sudah berlabel. Efek yang berjalan
-    // lagi hanya karena modelTestResults berubah membaca larik
-    // yang sama dengan tangkapan uji dan tidak menandai apa pun.
-    for (const [kunci, snap] of sidikTerujiRef.current) {
-      if (!kunci.startsWith(`${provId}:`)) continue;
-      const melewatiReload =
-        observasiRincianRef.current > snap.observasiRincianSaatUji;
-      if (
-        melewatiReload &&
-        ((snap.pool !== null && snap.pool !== '') ||
-          snap.idPoolRelevan.length > 0)
-      ) {
-        snap.melewatiReloadBelumTerverifikasi = true;
-      }
-    }
+    tandaiMelewatiReloadRincian();
     const hasil = modelTestResults[provId];
     if (!hasil) return;
     for (const modelId of Object.keys(hasil)) {
@@ -728,6 +758,7 @@ export const Providers: React.FC = () => {
     providerDetailsLoading,
     providerDetailsError,
     oauthSessionsError,
+    selectedProvider,
     modelTestResults,
   ]);
   // Sapuan review 6449798751: isi pool egress relevan terbaca
@@ -736,8 +767,33 @@ export const Providers: React.FC = () => {
   // menginvalidasi hasil uji jalur lama. Daftar yang gagal
   // dimuat ulang tidak membuktikan apa pun (hasil dipertahankan
   // berpenanda egress basi di daftar/drawer).
+  // Sapuan review 6451222859: pola yang sama dengan galat sesi
+  // OAuth di efek rincian — reload egress yang berakhir galat
+  // tidak boleh melewati penandaan belum-terverifikasi hanya
+  // karena early-return; hasil rute ber-pool egress yang
+  // melewatinya dilabeli, uji berjalan ditandai agar
+  // penyelesaiannya disimpan berlabel. Label hanya hilang
+  // saat uji baru menimpa (tangkapan stempel galatnya kini).
   useEffect(() => {
-    if (poolsData == null || isPoolsError) return;
+    if (poolsData == null || isPoolsError) {
+      if (isPoolsError) {
+        for (const [kunci, snap] of sidikTerujiRef.current) {
+          if (
+            snap.idPoolRelevan.length === 0 ||
+            poolsErrorUpdatedAt === snap.galatEgressSaatUji
+          ) {
+            continue;
+          }
+          snap.melewatiReloadBelumTerverifikasi = true;
+          const pisah = kunci.indexOf(':');
+          tandaiBelumTerverifikasi(
+            kunci.slice(0, pisah),
+            kunci.slice(pisah + 1),
+          );
+        }
+      }
+      return;
+    }
     for (const [kunci, snap] of sidikTerujiRef.current) {
       const kini = sidikJalurEgress(egressPools, snap.idPoolRelevan);
       jalurTeramatiRef.current.set(kunci, kini);
@@ -754,7 +810,8 @@ export const Providers: React.FC = () => {
       // penyelesaiannya disimpan berlabel, bukan dibuang senyap.
       const melewatiReloadEgress =
         snap.idPoolRelevan.length > 0 &&
-        poolsDataUpdatedAt !== snap.diperbaruiEgressSaatUji;
+        (poolsDataUpdatedAt !== snap.diperbaruiEgressSaatUji ||
+          poolsErrorUpdatedAt !== snap.galatEgressSaatUji);
       if (melewatiReloadEgress) {
         snap.melewatiReloadBelumTerverifikasi = true;
       }
@@ -776,7 +833,7 @@ export const Providers: React.FC = () => {
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [egressPools, poolsData, poolsDataUpdatedAt, isPoolsError, modelTestResults]);
+  }, [egressPools, poolsData, poolsDataUpdatedAt, poolsErrorUpdatedAt, isPoolsError, modelTestResults]);
   // B-1234 (Putaran #27): keadaan kotor drawer secara keseluruhan
   // (tab mana pun yang sedang aktif) — satu-satunya rumusan yang
   // dipakai kedua penjaga lokal dan registrasi global di bawah.
@@ -971,6 +1028,7 @@ export const Providers: React.FC = () => {
       idPoolRelevan,
       diperbaruiEgressSaatUji: poolsDataUpdatedAt,
       observasiRincianSaatUji: observasiRincianRef.current,
+      galatEgressSaatUji: poolsErrorUpdatedAt,
       melewatiReloadBelumTerverifikasi: false,
     };
     sidikTerujiRef.current.set(`${provId}:${modelMapping.id}`, sidikTeruji);
@@ -982,9 +1040,17 @@ export const Providers: React.FC = () => {
     // berbeda dari sidik teruji yang membuang penyelesaian.
     // Cek generasi konfigurasi di bawah tetap berlaku penuh.
     const poolTeramatiAwal = poolTeramatiRef.current.get(provId);
-    const modelTeramatiAwal = modelTeramatiRef.current
-      .get(provId)
-      ?.get(modelMapping.id);
+    // Review 6451222859: referensi Map observasi provider saat
+    // uji dimulai adalah garis dasar keberadaan entri model —
+    // Map baru (reload rincian selagi uji berjalan) yang tidak
+    // memuat entri model ini berarti pemetaannya dihapus,
+    // bukan observasi yang belum tersedia. Map yang sama
+    // persis dengan garis dasar tidak berubah, jadi entri yang
+    // memang sudah tidak ada saat uji dimulai (mis. model baru
+    // terbaca pada reload bergalat sesi OAuth) tidak
+    // menghalangi hasil sah uji ini.
+    const petaModelTeramatiAwal = modelTeramatiRef.current.get(provId);
+    const modelTeramatiAwal = petaModelTeramatiAwal?.get(modelMapping.id);
     const jalurTeramatiAwal = jalurTeramatiRef.current.get(
       `${provId}:${modelMapping.id}`,
     );
@@ -1008,9 +1074,21 @@ export const Providers: React.FC = () => {
       ) {
         return false;
       }
-      const modelTeramati = modelTeramatiRef.current
-        .get(provId)
-        ?.get(modelMapping.id);
+      const petaModelTeramati = modelTeramatiRef.current.get(provId);
+      // Review 6451222859: entri model hilang di Map observasi
+      // provider yang baru teramati selagi uji berjalan adalah
+      // perubahan (pemetaan dihapus konsol lain) — penyelesaian
+      // ditolak sebelum simpan/toast sukses, bukan diperlakukan
+      // sebagai observasi belum tersedia. Cek generasi +
+      // garis dasar sesi di atas/bawah tetap berlaku.
+      if (
+        petaModelTeramati !== undefined &&
+        petaModelTeramati !== petaModelTeramatiAwal &&
+        !petaModelTeramati.has(modelMapping.id)
+      ) {
+        return false;
+      }
+      const modelTeramati = petaModelTeramati?.get(modelMapping.id);
       if (
         modelTeramati !== undefined &&
         modelTeramati !== modelTeramatiAwal &&
@@ -1047,8 +1125,10 @@ export const Providers: React.FC = () => {
             // belum sempat menandai snapshot ini.
             ...((sidikTeruji.melewatiReloadBelumTerverifikasi ||
               (sidikTeruji.idPoolRelevan.length > 0 &&
-                poolsDataUpdatedAtRef.current !==
-                  sidikTeruji.diperbaruiEgressSaatUji)) && {
+                (poolsDataUpdatedAtRef.current !==
+                  sidikTeruji.diperbaruiEgressSaatUji ||
+                  poolsErrorUpdatedAtRef.current !==
+                    sidikTeruji.galatEgressSaatUji))) && {
               konfigurasiKiniBelumTerverifikasi: true,
             }),
           },
