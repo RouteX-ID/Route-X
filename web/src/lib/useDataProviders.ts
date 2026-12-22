@@ -53,7 +53,12 @@ export function useDataProviders(opsi: {
   const providersTerpotong = !!provsData?.terpotong;
   const providersVersiPermintaan = provsData?.versiPermintaan ?? 0;
 
-  const { data: poolsData, isError: isPoolsError, isFetching: poolsFetching } = useQuery({
+  // Review 6450553323: dataUpdatedAt ikut diekspos — reload
+  // egress yang isinya identik (rotasi userinfo tertopeng hint
+  // yang sama) mempertahankan identitas data lewat structural
+  // sharing, jadi hanya stempel ini yang membuktikan daftar
+  // pool benar-benar dibaca ulang sesudah suatu uji model.
+  const { data: poolsData, dataUpdatedAt: poolsDataUpdatedAt, isError: isPoolsError, isFetching: poolsFetching } = useQuery({
     queryKey: ['egressPools'],
     queryFn: async () => {
       const res = await api.egress.list();
@@ -467,6 +472,7 @@ export function useDataProviders(opsi: {
     providersTerpotong,
     providersVersiPermintaan,
     poolsData,
+    poolsDataUpdatedAt,
     isPoolsError,
     egressPools,
     poolsSummary,

@@ -55,6 +55,11 @@ export interface DrawerProviderProps {
   setIsAddModelModalOpen: React.Dispatch<React.SetStateAction<boolean>>;
   copyWithFeedback: (text: string, successMessage: string, onSuccess?: () => void) => Promise<void>;
   keadaanRincian: KeadaanMuat;
+  // Review 6450553323: rincian masih dimuat (termasuk fase sesi
+  // OAuth sesudah model tampil) — diteruskan ke ModelsTab untuk
+  // menahan tombol uji model. keadaanRincian tidak cukup: ia
+  // membaca 'ada' begitu rincian milik provider terpilih.
+  providerDetailsLoading: boolean;
   oauthSessionsError: string | null;
   credentials: Credential[];
   oauthSessions: OAuthSession[];
@@ -126,6 +131,7 @@ export const DrawerProvider: React.FC<DrawerProviderProps> = ({
   setIsAddModelModalOpen,
   copyWithFeedback,
   keadaanRincian,
+  providerDetailsLoading,
   oauthSessionsError,
   credentials,
   oauthSessions,
@@ -391,6 +397,8 @@ export const DrawerProvider: React.FC<DrawerProviderProps> = ({
                   copyWithFeedback={copyWithFeedback}
                   gagalMuat={keadaanRincian === 'gagal' || keadaanRincian === 'memuat'}
                   memuat={keadaanRincian === 'memuat'}
+                  ujiDitahan={providerDetailsLoading}
+                  galatSesiOauth={oauthSessionsError != null}
                 />
               </div>
             )}

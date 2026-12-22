@@ -47,6 +47,18 @@ export interface ModelsTabProps {
   // Audit tahap 3: rincian penyedia sedang dimuat — spinner +
   // aria-busy, tombol Tarik/Tambah nonaktif selama memuat.
   memuat?: boolean;
+  // Review 6450553323: rincian (termasuk sesi OAuth) masih
+  // dimuat — tombol uji model nonaktif + penjelasan terlihat.
+  // Uji yang dimulai sekarang menangkap snapshot pool null dan
+  // penyelesaiannya dibuang sesudah inferensi berbayar berjalan;
+  // menahan uji sampai rincian selesai adalah satu-satunya
+  // urutan yang tidak membuang biaya itu. Berbeda dari `memuat`
+  // di atas: model bisa sudah tampil selagi sesi OAuth dimuat.
+  ujiDitahan?: boolean;
+  // Review 6450553323: sesi OAuth gagal dimuat — uji tetap boleh
+  // dan hasilnya disimpan, tetapi penanda galatnya wajib terlihat
+  // di tab yang menampilkan hasil itu, bukan hanya tab kredensial.
+  galatSesiOauth?: boolean;
 }
 
 export const ModelsTab: React.FC<ModelsTabProps> = ({
@@ -63,6 +75,8 @@ export const ModelsTab: React.FC<ModelsTabProps> = ({
   copyWithFeedback,
   gagalMuat = false,
   memuat = false,
+  ujiDitahan = false,
+  galatSesiOauth = false,
 }) => {
   const { t, tJamak } = useBahasa();
   const [modelSearch, setModelSearch] = useState('');
@@ -144,6 +158,20 @@ export const ModelsTab: React.FC<ModelsTabProps> = ({
         {tJamak('penyedia.modelDitampilkanSatu', 'penyedia.modelDitampilkanLain', filteredModels.length)}
       </span>
 
+      {/* Review 6450553323: penjelasan terlihat mengapa tombol uji
+          nonaktif / hasil uji berpenanda galat — penahanan tanpa
+          alasan terbaca sebagai tombol rusak. */}
+      {ujiDitahan && filteredModels.length > 0 && (
+        <p role="status" className="text-xs text-amber-300 border border-amber-500/30 bg-amber-500/10 rounded-lg p-3">
+          {t('penyedia.ujiDitahanRincianDimuat')}
+        </p>
+      )}
+      {!ujiDitahan && galatSesiOauth && filteredModels.length > 0 && (
+        <p role="status" className="text-xs text-amber-300 border border-amber-500/30 bg-amber-500/10 rounded-lg p-3">
+          {t('penyedia.ujiSesiOauthGagal')}
+        </p>
+      )}
+
       {filteredModels.length > 0 ? (
         <div className="space-y-2.5 min-h-0 max-h-[45dvh] sm:max-h-[40dvh] overflow-y-auto overscroll-contain pr-0.5 scrollbar-thin">
           {filteredModels.map((model) => {
@@ -176,7 +204,7 @@ export const ModelsTab: React.FC<ModelsTabProps> = ({
                   <button
                     type="button"
                     onClick={() => handleTestModel(model)}
-                    disabled={isTesting}
+                    disabled={isTesting || ujiDitahan}
                     aria-label={t('penyedia.ujiInferensiAria', { nama: model.upstream_model_name })}
                     className="p-1.5 rounded-md text-text-muted hover:text-white hover:bg-bg-surface transition-colors cursor-pointer disabled:opacity-50 flex-shrink-0 min-w-[44px] min-h-[44px] sm:pointer-fine:min-w-[28px] sm:pointer-fine:min-h-[28px] inline-flex items-center justify-center"
                   >
@@ -205,10 +233,10 @@ export const ModelsTab: React.FC<ModelsTabProps> = ({
                   // B-968: hasil uji tiba asinkron — wadahnya live
                   // region sopan (role="status" + aria-live="polite",
                   // pola DashboardHero/BackupTab) agar terumumkan.
-                  <div role="status" aria-live="polite" className={`px-2 py-1.5 rounded-lg border text-label flex items-center justify-between gap-2 animate-fade-in ${testResult.ok ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300' : 'bg-red-500/10 border-red-500/30 text-red-300'}`}>
+                  <div role="status" aria-live="polite" className={`px-2 py-1.5 rounded-lg border text-label flex items-center justify-between gap-2 animate-fade-in ${testResult.konfigurasiKiniBelumTerverifikasi ? 'bg-amber-500/10 border-amber-500/30 text-amber-300' : testResult.ok ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300' : 'bg-red-500/10 border-red-500/30 text-red-300'}`}>
                     <span className="flex items-center gap-1.5 min-w-0 font-bold truncate">
-                      {testResult.ok ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 flex-shrink-0" aria-hidden="true" /> : <AlertTriangle className="w-3.5 h-3.5 text-red-400 flex-shrink-0" aria-hidden="true" />}
-                      <span className="truncate">{testResult.ok ? t('penyedia.ujiOk') : t('penyedia.ujiGagalLabel')}{(testResult.ok || testResult.latency_ms > 0) && ` · ${testResult.latency_ms} ms`}</span>
+                      {testResult.ok && !testResult.konfigurasiKiniBelumTerverifikasi ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 flex-shrink-0" aria-hidden="true" /> : <AlertTriangle className={`w-3.5 h-3.5 flex-shrink-0 ${testResult.konfigurasiKiniBelumTerverifikasi ? 'text-amber-400' : 'text-red-400'}`} aria-hidden="true" />}
+                      <span className="truncate">{testResult.ok ? t('penyedia.ujiOk') : t('penyedia.ujiGagalLabel')}{(testResult.ok || testResult.latency_ms > 0) && ` · ${testResult.latency_ms} ms`}{testResult.konfigurasiKiniBelumTerverifikasi && ` · ${t('penyedia.ujiKonfigurasiKiniBelumTerverifikasi')}`}</span>
                     </span>
                     <span className="font-mono flex-shrink-0 text-label">{testResult.timestamp}</span>
                   </div>

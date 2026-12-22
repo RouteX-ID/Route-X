@@ -54,6 +54,30 @@ export const Egress: React.FC = () => {
   const [deletingPoolId, setDeletingPoolId] = useState<string | null>(null);
   const deletingPoolIdRef = useRef<string | null>(null);
   const [probeFeedback, setProbeFeedback] = useState<EgressProbeFeedbackData | null>(null);
+  // Sapuan review 6450553323: banner probe adalah bukti jalur
+  // saat probe berjalan. Reload daftar pool sesudahnya tidak
+  // dapat membedakan rotasi userinfo URL proxy (masked_hint
+  // menutupnya, sidik sama), jadi banner tidak boleh awet
+  // melewati reload itu sebagai bukti jalur kini. Cermin ref +
+  // versi data tampil saat probe selesai mengikat banner ke
+  // sesi probe-nya: reload pasca-probe sendiri tidak
+  // membersihkannya, reload berikutnya yang datanya diterapkan
+  // membersihkannya (pola edit/hapus pool yang sudah ada).
+  const probeFeedbackRef = useRef<EgressProbeFeedbackData | null>(null);
+  const versiFeedbackRef = useRef(0);
+  const tetapkanProbeFeedback = (
+    berikut:
+      | EgressProbeFeedbackData
+      | null
+      | ((prev: EgressProbeFeedbackData | null) => EgressProbeFeedbackData | null),
+  ) => {
+    const nilai =
+      typeof berikut === 'function'
+        ? berikut(probeFeedbackRef.current)
+        : berikut;
+    probeFeedbackRef.current = nilai;
+    setProbeFeedback(nilai);
+  };
 
   // Audit tahap 3: penjaga balapan muat — panggilan lama yang
   // selesai belakangan tidak menimpa data yang lebih baru, dan
@@ -69,13 +93,25 @@ export const Egress: React.FC = () => {
   // (galat hanya dibersihkan keberhasilan permintaan terakhir).
   const loadSeqRef = useRef(0);
   const versiDataTampilRef = useRef(0);
-  const loadPools = async () => {
+  const loadPools = async (dariProbe = false) => {
     const seq = ++loadSeqRef.current;
     setIsLoading(true);
     try {
       const res = await api.egress.list();
       if (seq <= versiDataTampilRef.current) return;
       versiDataTampilRef.current = seq;
+      // Sapuan review 6450553323: data reload yang diterapkan
+      // sesudah banner probe terpasang membersihkan banner itu
+      // (rotasi userinfo tertopeng tidak terbedakan) — kecuali
+      // reload pasca-probe sendiri yang memang bagian dari sesi
+      // probe tersebut.
+      if (
+        !dariProbe &&
+        probeFeedbackRef.current &&
+        seq > versiFeedbackRef.current
+      ) {
+        tetapkanProbeFeedback(null);
+      }
       setPools(res.items || []);
       if (loadSeqRef.current === seq) setLoadError(null);
     } catch (err: unknown) {
@@ -147,7 +183,7 @@ export const Egress: React.FC = () => {
       // FE-12: hasil ping milik pool yang baru dihapus tidak boleh
       // tertinggal tampil.
       // Audit tahap 3: baca state terbaru, bukan closure basi.
-      setProbeFeedback((prev) => (prev?.poolId === id ? null : prev));
+      tetapkanProbeFeedback((prev) => (prev?.poolId === id ? null : prev));
       segarkanKueriEgress(true);
       void loadPools();
     } catch (err: unknown) {
@@ -173,7 +209,7 @@ export const Egress: React.FC = () => {
     probeTokenRef.current.set(id, token);
     const seq = ++probeSeqRef.current;
     const namaPool = pools.find((pool) => pool.id === id)?.name;
-    setProbeFeedback(null);
+    tetapkanProbeFeedback(null);
     try {
       const res = await api.egress.test(id);
       // CodeRabbit PR #282: endpoint probe menyimpan kesehatan
@@ -190,21 +226,24 @@ export const Egress: React.FC = () => {
 
       if (isHealthy) {
         // Tampilkan panel telemetri kaya di halaman (Exit IP, Edge PoP, Region, Latensi)
-        setProbeFeedback({ poolId: id, poolName: namaPool, result: res });
+        tetapkanProbeFeedback({ poolId: id, poolName: namaPool, result: res });
+        // Sapuan review 6450553323: ikat banner ke versi data
+        // tampil sesi probe ini (lihat probeFeedbackRef).
+        versiFeedbackRef.current = versiDataTampilRef.current;
       } else {
         // Redam banner error in-page; pusatkan notifikasi kegagalan secara tunggal ke Toast
-        setProbeFeedback(null);
+        tetapkanProbeFeedback(null);
         const errorDetail =
           res.message || res.error || t('egress.proksiTidakMerespons');
         toast.error(errorDetail, t('egress.ujiEgressGagal'), { dedupeKey: `probe-${id}` });
       }
-      void loadPools();
+      void loadPools(true);
     } catch (err: unknown) {
       if (probeSeqRef.current !== seq) {
         void loadPools();
         return;
       }
-      setProbeFeedback(null);
+      tetapkanProbeFeedback(null);
       const message = getErrorMessage(err);
       toast.error(t('egress.ujiKoneksiGagal', { pesan: message }), t('egress.ujiEgressGagal'), { dedupeKey: `probe-${id}` });
     } finally {
@@ -279,7 +318,7 @@ export const Egress: React.FC = () => {
       {loadError != null && pools.length > 0 && <PenandaDataTerakhir />}
 
       {/* Notifikasi Hasil Test Probe */}
-      <EgressProbeFeedback feedback={probeFeedback} onDismiss={() => setProbeFeedback(null)} />
+      <EgressProbeFeedback feedback={probeFeedback} onDismiss={() => tetapkanProbeFeedback(null)} />
 
       {/* Daftar Baris Egress Pool (W3-04) */}
       {isLoading && pools.length === 0 ? (
@@ -365,7 +404,7 @@ export const Egress: React.FC = () => {
           // lama untuk pool ini tidak lagi menggambarkan dirinya.
           if (editingPool) {
             const idDiubah = editingPool.id;
-            setProbeFeedback((prev) => (prev?.poolId === idDiubah ? null : prev));
+            tetapkanProbeFeedback((prev) => (prev?.poolId === idDiubah ? null : prev));
           }
           segarkanKueriEgress();
           void loadPools();

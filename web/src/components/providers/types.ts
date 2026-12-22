@@ -26,4 +26,12 @@ export interface ModelTestResult {
   timestamp: string;
   error?: string;
   message?: string;
+  // Review 6450553323: hasil ini melewati reload rincian/egress
+  // sesudah uji, pada konfigurasi yang rotasi rahasianya tidak
+  // dapat dibedakan API (userinfo URL proxy tertopeng hint,
+  // secret kredensial tertopeng masked_hint). Hasil tetap
+  // ditampilkan sebagai catatan uji saat itu, tetapi dilabeli
+  // belum terverifikasi untuk konfigurasi kini — bukan bukti
+  // jalur/kredensial yang terbaca sesudah reload itu.
+  konfigurasiKiniBelumTerverifikasi?: boolean;
 }
