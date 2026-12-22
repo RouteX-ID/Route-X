@@ -507,7 +507,7 @@ describe('CredentialsTab — live region hasil kuota (B-1007)', () => {
   it('cabang memuat kuota terumumkan lewat role=status aria-live=polite', async () => {
     renderTab(buatApiKuota(vi.fn(() => new Promise(() => {}))));
     fireEvent.click(
-      screen.getByRole('button', { name: 'Lihat kuota akun akun@example.com' }),
+      screen.getByRole('button', { name: 'Muat kuota akun akun@example.com (boleh dari cache)' }),
     );
     const memuat = await screen.findByText('Memuat kuota…');
     expect(memuat).toHaveAttribute('role', 'status');
@@ -517,7 +517,7 @@ describe('CredentialsTab — live region hasil kuota (B-1007)', () => {
   it('cabang sukses kuota berada di dalam live region sopan', async () => {
     renderTab(buatApiKuota(vi.fn(async () => KUOTA_OK)));
     fireEvent.click(
-      screen.getByRole('button', { name: 'Lihat kuota akun akun@example.com' }),
+      screen.getByRole('button', { name: 'Muat kuota akun akun@example.com (boleh dari cache)' }),
     );
     const isi = await screen.findByText('Tidak ada grup kuota pada respons ini.');
     const region = isi.closest('[role="status"]');
@@ -534,7 +534,7 @@ describe('CredentialsTab — live region hasil kuota (B-1007)', () => {
       ),
     );
     fireEvent.click(
-      screen.getByRole('button', { name: 'Lihat kuota akun akun@example.com' }),
+      screen.getByRole('button', { name: 'Muat kuota akun akun@example.com (boleh dari cache)' }),
     );
     const galat = await screen.findByText('Gagal memuat kuota; coba lagi');
     expect(galat).toHaveAttribute('role', 'alert');

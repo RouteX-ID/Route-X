@@ -463,35 +463,48 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     try {
       let target = poolId;
       for (;;) {
-        try {
-          await api.credentials.setEgressPool(provId, credId, target);
-          galatTerakhir = null;
-        } catch (err: unknown) {
-          galatTerakhir = err;
+        for (;;) {
+          try {
+            await api.credentials.setEgressPool(provId, credId, target);
+            galatTerakhir = null;
+          } catch (err: unknown) {
+            galatTerakhir = err;
+          }
+          const berikutnya = egressPilihanTerakhirRef.current.get(credId);
+          if (berikutnya === undefined || berikutnya === target) break;
+          target = berikutnya;
         }
-        const berikutnya = egressPilihanTerakhirRef.current.get(credId);
-        if (berikutnya === undefined || berikutnya === target) break;
-        target = berikutnya;
+        // Jalur kredensial berubah — atau, pada galat, mungkin
+        // berubah: PUT rantai sebelumnya bisa sudah sukses dan
+        // PUT gagal bisa terapan tanpa respons (sapuan review
+        // 6447791558). Hasil uji jalur lama + panel kuota sesi
+        // pemilik kredensial ini basi pada kedua keadaan.
+        const sesiPemilik = oauthSessions.find(
+          (s) => s.credential_id === credId,
+        );
+        if (sesiPemilik) invalidasiKuotaSesi(sesiPemilik.id);
+        await invalidasiDanMuatUlang(provId);
+        // Review 6457592944: Select pool tetap aktif selama reload
+        // ini — pilihan yang dicatat operator selagi reload
+        // berjalan masuk egressPilihanTerakhirRef lalu handler-nya
+        // keluar karena rantai ini masih berjalan. Pilihan itu
+        // TIDAK boleh dibuang finally di bawah (select kembali ke
+        // nilai server tanpa PUT/toast): sesudah reload selesai
+        // periksa pilihan terakhir, dan bila beda dari target
+        // terkirim lanjutkan rantai PUT+reload sebelum ref/pending
+        // dibersihkan. Hanya penyelesaian rantai terakhir yang
+        // mengumumkan hasil — penyelesaian PUT usang tidak menimpa
+        // keadaan pilihan terakhir.
+        const sesudahReload = egressPilihanTerakhirRef.current.get(credId);
+        if (sesudahReload === undefined || sesudahReload === target) break;
+        target = sesudahReload;
       }
-      // Hanya penyelesaian rantai terakhir yang mengumumkan hasil
-      // dan memuat ulang — penyelesaian PUT usang tidak menimpa
-      // keadaan pilihan terakhir.
-      // Jalur kredensial berubah — atau, pada galat, mungkin
-      // berubah: PUT rantai sebelumnya bisa sudah sukses dan
-      // PUT gagal bisa terapan tanpa respons (sapuan review
-      // 6447791558). Hasil uji jalur lama + panel kuota sesi
-      // pemilik kredensial ini basi pada kedua keadaan.
-      const sesiPemilik = oauthSessions.find(
-        (s) => s.credential_id === credId,
-      );
-      if (sesiPemilik) invalidasiKuotaSesi(sesiPemilik.id);
       if (galatTerakhir) {
         const errMsg = pesanGalatMentah(galatTerakhir);
         toast.error(t('penyedia.gagalUbahJalurKeluar', { pesan: errMsg }));
       } else {
         toast.success(t('penyedia.jalurKeluarDiperbaruiPesan'), t('penyedia.jalurKeluarDiperbarui'));
       }
-      await invalidasiDanMuatUlang(provId);
     } finally {
       egressBerjalanRef.current.delete(credId);
       egressPilihanTerakhirRef.current.delete(credId);

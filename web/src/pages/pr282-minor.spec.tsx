@@ -917,7 +917,7 @@ describe('PR #282 review 6444390123 — penyelesaian ke pemrakarsa + sapuan', ()
     }
     render(<HarnessKuota />);
     fireEvent.click(
-      screen.getByRole('button', { name: 'Lihat kuota akun akun@example.com' }),
+      screen.getByRole('button', { name: 'Muat kuota akun akun@example.com (boleh dari cache)' }),
     );
     // Tab dilepas selagi muat berjalan, lalu muat selesai.
     fireEvent.click(screen.getByRole('button', { name: 'alihkan tab' }));
@@ -1393,7 +1393,7 @@ describe('PR #282 review 6445528173 — generasi konfigurasi + reset simulasi + 
     }
     render(<HarnessKuota />);
     fireEvent.click(
-      screen.getByRole('button', { name: 'Lihat kuota akun akun@example.com' }),
+      screen.getByRole('button', { name: 'Muat kuota akun akun@example.com (boleh dari cache)' }),
     );
     await act(async () => {
       penyelesaiKuota[0](dataKuota);
@@ -1419,7 +1419,7 @@ describe('PR #282 review 6445528173 — generasi konfigurasi + reset simulasi + 
     // Muat kuota berjalan lalu refresh lagi: penyelesaian muat
     // lama tidak menghidupkan panel.
     fireEvent.click(
-      screen.getByRole('button', { name: 'Lihat kuota akun akun@example.com' }),
+      screen.getByRole('button', { name: 'Muat kuota akun akun@example.com (boleh dari cache)' }),
     );
     await act(async () => {
       fireEvent.click(
@@ -1668,7 +1668,7 @@ describe('PR #282 review 6446646794 — invalidasi sebelum muat ulang + generasi
     render(<HarnessKuotaBersama />);
     // Instance 1 memulai muat kuota (masih berjalan).
     fireEvent.click(
-      screen.getByRole('button', { name: 'Lihat kuota akun akun@example.com' }),
+      screen.getByRole('button', { name: 'Muat kuota akun akun@example.com (boleh dari cache)' }),
     );
     // Tab unmount/remount: instance 2 me-refresh token sesi yang
     // sama — invalidasinya wajib membuang muat instance 1.
@@ -3653,7 +3653,7 @@ describe('PR #282 review 6451829319 — galat kuota tidak awet melewati buka ula
     );
     fireEvent.click(await screen.findByRole('tab', { name: /Kunci API/ }));
     return screen.findByRole('button', {
-      name: /kuota akun akun@example\.com/,
+      name: /Muat kuota akun akun@example\.com \(boleh dari cache\)/,
     });
   };
 
@@ -4147,7 +4147,7 @@ describe('PR #282 review 6452445830 — hasil berbayar berlabel lama + kuota ant
     }
     render(<HarnessKuotaEpoch />);
     const tombolKuota = () =>
-      screen.getByRole('button', { name: /kuota akun akun@example\.com/ });
+      screen.getByRole('button', { name: /Muat kuota akun akun@example\.com \(boleh dari cache\)/ });
 
     // Muat epoch lama berjalan.
     fireEvent.click(tombolKuota());
@@ -4202,8 +4202,14 @@ describe('PR #282 review 6452445830 — hasil berbayar berlabel lama + kuota ant
     // Sapuan generasi: muat berjalan lalu invalidasi generasi
     // menghapus entri — klik berikutnya juga menahan fetch
     // sampai muat lama selesai, lalu fetch segar; penyelesaian
-    // muat lama dibuang.
-    fireEvent.click(tombolKuota());
+    // muat lama dibuang. Muat berjalan ini Segarkan upstream
+    // eksplisit (review 6457592944: tombol terpisah sesudah data
+    // tampil, bukan tombol Kuota yang berubah makna).
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Segarkan kuota akun akun@example.com dari upstream',
+      }),
+    );
     expect(penyelesai).toHaveLength(3);
     fireEvent.click(
       screen.getByRole('button', { name: 'Invalidasi Generasi Kuota' }),
@@ -4549,7 +4555,7 @@ describe('PR #282 review 6453040817 — galat probe independen, hasil lama awet,
     }
     render(<HarnessKuotaRemount />);
     const tombolKuota = () =>
-      screen.getByRole('button', { name: /kuota akun akun@example\.com/ });
+      screen.getByRole('button', { name: /Muat kuota akun akun@example\.com \(boleh dari cache\)/ });
 
     // Muat lama berjalan, lalu reload epoch + tab unmount/remount.
     fireEvent.click(tombolKuota());

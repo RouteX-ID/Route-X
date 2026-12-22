@@ -196,15 +196,20 @@ export const KartuSesiOAuth: React.FC<KartuSesiOAuthProps> = ({
                         <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin text-accent-text' : ''}`} aria-hidden="true" />
                       </button>
 
-                      {/* Kuota: klik pertama memuat (cache backend), sesudah
-                          data tampil tombol yang sama menjadi Segarkan
-                          (refresh=true) — satu tombol, bukan dua. */}
+                      {/* Kuota (review 6457592944): dua aksi TERPISAH.
+                          Tombol Kuota selalu lookup cache-eligible
+                          (refresh=false) — termasuk sesudah hasil awet
+                          tampil, hasil lama tidak menghilangkan jalur
+                          cache itu. Sesudah data tampil, tombol
+                          Segarkan terpisah menawarkan refresh upstream
+                          eksplisit (refresh=true). Label/title/aria
+                          kedua aksi menyebut jalurnya masing-masing. */}
                       <button
                         type="button"
-                        onClick={() => void handleMuatKuota(session.id, Boolean(kuota?.data))}
+                        onClick={() => void handleMuatKuota(session.id, false)}
                         disabled={kuota?.memuat}
-                        title={kuota?.data ? t('penyedia.segarkanKuotaUpstream') : t('penyedia.lihatKuotaAkun')}
-                        aria-label={kuota?.data ? t('penyedia.segarkanKuotaAkunAria', { email: session.account_email }) : t('penyedia.lihatKuotaAkunAria', { email: session.account_email })}
+                        title={t('penyedia.muatKuotaCache')}
+                        aria-label={t('penyedia.muatKuotaCacheAria', { email: session.account_email })}
                         className="p-1.5 rounded-lg border border-border bg-bg-surface text-text-muted hover:text-white hover:bg-bg-surface-2 transition-colors cursor-pointer disabled:opacity-50 flex items-center gap-1"
                       >
                         {kuota?.memuat ? (
@@ -213,9 +218,25 @@ export const KartuSesiOAuth: React.FC<KartuSesiOAuthProps> = ({
                           <Gauge className="w-3.5 h-3.5" aria-hidden="true" />
                         )}
                         <span className="text-label font-medium hidden sm:inline">
-                          {kuota?.data ? t('penyedia.segarkan') : t('penyedia.kuota')}
+                          {t('penyedia.kuota')}
                         </span>
                       </button>
+
+                      {kuota?.data && (
+                        <button
+                          type="button"
+                          onClick={() => void handleMuatKuota(session.id, true)}
+                          disabled={kuota?.memuat}
+                          title={t('penyedia.segarkanKuotaUpstream')}
+                          aria-label={t('penyedia.segarkanKuotaAkunAria', { email: session.account_email })}
+                          className="p-1.5 rounded-lg border border-border bg-bg-surface text-text-muted hover:text-white hover:bg-bg-surface-2 transition-colors cursor-pointer disabled:opacity-50 flex items-center gap-1"
+                        >
+                          <RefreshCw className={`w-3.5 h-3.5 ${kuota?.memuat ? 'animate-spin text-accent-text' : ''}`} aria-hidden="true" />
+                          <span className="text-label font-medium hidden sm:inline">
+                            {t('penyedia.segarkan')}
+                          </span>
+                        </button>
+                      )}
 
                       <button
                         type="button"
@@ -262,11 +283,17 @@ export const KartuSesiOAuth: React.FC<KartuSesiOAuthProps> = ({
                       tombol Kuota diklik untuk sesi ini. */}
                   {kuota && (
                     <div className="mt-2.5 pt-2.5 border-t border-border/40">
-                      {kuota.galat ? (
-                        <div className="p-2 rounded-lg border text-label leading-relaxed bg-red-500/10 text-red-400 border-red-500/30" role="alert">
+                      {/* Review 6457592944: hasil tampil dipertahankan
+                          selama lookup berikutnya berjalan dan bila
+                          lookup itu gagal — galat tampil sebagai
+                          pemberitahuan di atas panel lama (berlabel
+                          waktu ambilnya), bukan menggantikannya. */}
+                      {kuota.galat && (
+                        <div className={`p-2 rounded-lg border text-label leading-relaxed bg-red-500/10 text-red-400 border-red-500/30 ${kuota.data ? 'mb-2.5' : ''}`} role="alert">
                           {t('penyedia.gagalMuatKuotaCoba')}
                         </div>
-                      ) : kuota.data ? (
+                      )}
+                      {kuota.data ? (
                         // B-1007: hasil kuota sukses tiba asinkron
                         // sesudah klik — bungkus panel dalam live
                         // region sopan (role="status" +
@@ -276,9 +303,9 @@ export const KartuSesiOAuth: React.FC<KartuSesiOAuthProps> = ({
                         <div role="status" aria-live="polite">
                           <KuotaSesiPanel data={kuota.data} />
                         </div>
-                      ) : (
+                      ) : !kuota.galat ? (
                         <p role="status" aria-live="polite" className="text-label text-text-muted">{t('penyedia.memuatKuota')}</p>
-                      )}
+                      ) : null}
                     </div>
                   )}
                 </div>
