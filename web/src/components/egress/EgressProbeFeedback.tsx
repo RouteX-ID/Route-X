@@ -8,6 +8,12 @@ export interface EgressProbeFeedbackData {
   // Audit tahap 3: banner menyebut pool pemilik hasil agar
   // tidak salah atribusi saat beberapa pool diuji berurutan.
   poolName?: string;
+  // Review 6454452066: bukti probe (IP/negara/PoP) yang sudah
+  // tidak dapat diklaim sebagai jalur kini — konfigurasi pool
+  // berubah sejak probe, atau reload biasa yang tidak dapat
+  // membedakan rotasi kredensial tertopeng — dipertahankan
+  // berlabel historis, bukan dihapus.
+  historis?: boolean;
   result: EgressProbeResult;
 }
 
@@ -75,6 +81,9 @@ export const EgressProbeFeedback: React.FC<EgressProbeFeedbackProps> = ({
               ? t('egress.gatewayMerespons', { status: result.http_status })
               : t('egress.koneksiBerhasil')}
         </p>
+        {feedback.historis && (
+          <p className="font-medium">{t('egress.hasilProbeHistoris')}</p>
+        )}
         {result.exit_ip && (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-label text-text-secondary font-mono">
             <span>

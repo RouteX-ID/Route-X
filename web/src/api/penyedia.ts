@@ -114,8 +114,9 @@ export const grupProviders = {
       `/api/admin/upstreams/providers/${encodeURIComponent(id)}/oauth/sessions/${encodeURIComponent(sessionId)}`,
       { method: 'DELETE' }
     ),
-  // Kuota per sesi OAuth: refresh=false memakai cache backend bila ada;
-  // refresh=true memaksa pengambilan segar dari upstream. Nilai boolean
+  // Kuota per sesi OAuth: refresh=false memakai cache backend bila ada
+  // (cache kosong / hasil gagal tak tersimpan tetap memanggil upstream,
+  // review 6454452066); refresh=true memaksa pengambilan segar. Nilai boolean
   // ditulis literal sesudah "?" mengikuti pola observability/summary —
   // ekspresi kondisional yang memuat "?" di dalam ${} memutus literal
   // URL sebelum kurungnya tertutup dan gerbang yatim (B-314) tidak lagi

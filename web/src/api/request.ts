@@ -52,7 +52,7 @@ let generasiMutasi = 0;
 // memicu REPLAY bacaan berkerja upstream (lihat
 // bacaanBerkerjaUpstream) — tulis provider lain yang ditolak
 // tanpa mengubah state tidak boleh menghabiskan panggilan
-// upstream kedua untuk kuota refresh yang sedang terbang.
+// upstream kedua untuk kuota yang sedang terbang.
 let riwayatMutasi: { generasi: number; pathname: string; gagal: boolean }[] =
   [];
 let jumlahGetTerbang = 0;
@@ -179,23 +179,25 @@ function mutasiMempengaruhi(mutasiPathname: string, getPathname: string): boolea
   return (BUMP_LINTAS_KOLEKSI[scope] ?? []).some((lain) => diBawahScope(getPathname, lain));
 }
 
-// Review 6453683757: bacaan yang TIDAK aman di-replay otomatis
-// karena replay-nya sendiri berkerja ke upstream, bukan sekadar
-// membaca koleksi lokal server. Satu-satunya bentuk itu di
-// klien ini: kuota sesi OAuth dengan refresh=true, yang
-// memaksa pengambilan segar dari upstream (penyedia.ts);
-// refresh=false memakai cache backend dan tetap aman
-// di-replay. Sapuan tahap 3: GET lain (daftar/rincian/
-// observabilitas/harga acuan katalog lokal) membaca state
-// server sendiri, dan request berkerja upstream lain
-// (probe/uji model/ping webhook) adalah POST mutasi yang
-// tidak pernah di-replay mekanisme ini.
+// Review 6453683757 + 6454452066: bacaan yang TIDAK aman
+// di-replay otomatis karena replay-nya sendiri berkerja ke
+// upstream, bukan sekadar membaca koleksi lokal server.
+// Satu-satunya bentuk itu di klien ini: kuota sesi OAuth
+// (penyedia.ts) pada KEDUA variannya — refresh=true memaksa
+// pengambilan segar dari upstream, dan refresh=false pun
+// bisa memanggil upstream saat cache backend kosong (hasil
+// gagal tidak tersimpan di cache, jadi replay-nya
+// menghabiskan panggilan upstream kedua juga). Sapuan tahap
+// 3: GET lain (daftar/rincian/observabilitas/harga acuan
+// katalog lokal) membaca state server sendiri, dan request
+// berkerja upstream lain (probe/uji model/ping webhook)
+// adalah POST mutasi yang tidak pernah di-replay mekanisme
+// ini. Invalidasi dedup pra-mutasi dan replay bacaan
+// koleksi biasa oleh mutasi gagal tetap berlaku.
 function bacaanBerkerjaUpstream(path: string): boolean {
-  const [pathname, query = ''] = path.split('?');
-  return (
-    /^\/api\/admin\/upstreams\/providers\/[^/]+\/oauth\/sessions\/[^/]+\/quota$/.test(
-      pathname,
-    ) && new URLSearchParams(query).get('refresh') === 'true'
+  const pathname = path.split('?')[0];
+  return /^\/api\/admin\/upstreams\/providers\/[^/]+\/oauth\/sessions\/[^/]+\/quota$/.test(
+    pathname,
   );
 }
 
@@ -274,7 +276,7 @@ async function requestInternal<T>(
     // hanya berbiaya satu bacaan ulang itu. Review 6453683757:
     // biaya itu tidak boleh berupa panggilan upstream kedua —
     // entri gagal ditandai agar replay bacaan berkerja
-    // upstream (kuota refresh=true) tidak dipicu olehnya,
+    // upstream (kuota kedua varian refresh) tidak dipicu olehnya,
     // sementara bacaan koleksi biasa tetap dibaca ulang dan
     // dedup pra-mutasi tetap tidak dipakai ulang.
     const catatMutasi = (gagal: boolean) => {
