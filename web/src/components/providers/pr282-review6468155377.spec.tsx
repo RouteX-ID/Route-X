@@ -31,7 +31,12 @@ import type { EgressPool, OAuthSession, Provider } from '../../types';
 //    kedua (anti-dedup, tiga arah) kini tepat sebelum
 //    setEgressPool pada jalur yang melewati bacaan konflik
 //    itu, dengan disposisi yang sama seperti preflight
-//    pertama. Sapuan: putaran berikutnya/koalesensi
+//    pertama. (Review 6469202673 memperkecil jeda sesudah
+//    bacaan konflik itu: preflight kedua kini PARALEL
+//    dengan bacaan konflik terakhir, bukan berurutan
+//    sesudahnya — urutan terkunci di bawah diperbarui ke
+//    bentuk paralel itu, disposisinya sama.) Sapuan:
+//    putaran berikutnya/koalesensi
 //    target-sama kembali ke preflight kepala putaran
 //    sesudah await rekonsiliasi/verifikasinya dan tanpa
 //    bacaan konflik baru preflight itu sudah await
@@ -305,14 +310,17 @@ describe('review 6468155377 temuan 1 — preflight await terakhir muat kuota ter
     });
     // Dispatch fetch adalah langkah berikutnya sesudah
     // preflight: tidak ada bacaan lain di antaranya.
+    // Review 6469202673: sesudah fetch ada cek ulang sesi
+    // sebelum hasil kuota tertunda diakui/ditampilkan.
     expect(oauthSessionQuota).toHaveBeenCalledTimes(1);
-    expect(urutan).toEqual(['me', 'kuota']);
+    await waitFor(() => expect(me).toHaveBeenCalledTimes(2));
+    expect(urutan).toEqual(['me', 'kuota', 'me']);
     expect(listCredentials).not.toHaveBeenCalled();
   });
 });
 
-describe('review 6468155377 temuan 2 — preflight kedua tepat sebelum PUT sesudah bacaan konflik', () => {
-  it('sesi sama pada preflight kedua: urutan me → bacaan konflik → me → PUT, tepat dua preflight', async () => {
+describe('review 6468155377 temuan 2 — preflight kedua sebelum PUT (paralel bacaan konflik sejak review 6469202673)', () => {
+  it('sesi sama pada preflight kedua: urutan me → (me ∥ bacaan konflik) → PUT, tepat dua preflight', async () => {
     const urutan: string[] = [];
     const me = vi.fn(async (_signal?: AbortSignal) => {
       urutan.push('me');
@@ -322,7 +330,9 @@ describe('review 6468155377 temuan 2 — preflight kedua tepat sebelum PUT sesud
       me,
       urutan,
     });
-    expect(me).toHaveBeenCalledTimes(1);
+    // Preflight kedua sudah mulai PARALEL selagi bacaan
+    // konflik masih tertahan (review 6469202673).
+    expect(me).toHaveBeenCalledTimes(2);
 
     await act(async () => {
       keadaan.selesaikanBacaanKonflik();
@@ -338,8 +348,9 @@ describe('review 6468155377 temuan 2 — preflight kedua tepat sebelum PUT sesud
       ['prov-uji', 'cred-1', 'pool-b'],
     ]);
     // Sesudah PUT Alpha jalur cepat: preflight pertama,
-    // bacaan konflik, preflight kedua, baru dispatch PUT.
-    expect(urutan).toEqual(['put:pool-a', 'me', 'list', 'me', 'put:pool-b']);
+    // lalu preflight kedua paralel bacaan konflik, baru
+    // dispatch PUT tepat sesudah keduanya selesai.
+    expect(urutan).toEqual(['put:pool-a', 'me', 'me', 'list', 'put:pool-b']);
     await waitFor(() => expect(ariaBusySelector()).toBe('false'));
   });
 

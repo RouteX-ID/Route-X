@@ -1044,6 +1044,36 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     // (bacaan konflik) — lihat preflight kedua di bawah.
     let putTertunda = rantai.tungguSebelumnya !== null;
     let batalPreflightSesi = false;
+    // Review 6469202673: disposisi tiga arah preflight yang
+    // sama di semua titiknya (kepala putaran, paralel bacaan
+    // konflik, cek ulang sesudah bacaan yang melebur pilihan
+    // menjadi sukses, verifikasi koalesensi). Berbeda batal
+    // senyap + rekonsiliasi akhir jujur tanpa toast di sesi
+    // pengganti; gagal fail-closed dengan toast verifikasi
+    // sesi yang bisa dicoba ulang. Keduanya TIDAK
+    // mempertahankan pilihan untuk diterbitkan belakangan —
+    // sesi/assignment bisa berubah selagi menunggu, jadi
+    // pemulihan yang aman adalah operator memilih ulang
+    // terhadap tampilan segar sesudah rekonsiliasi finally
+    // dan pending lepas (keputusan fail-closed review
+    // 6469202673 temuan 2, dicatat eksplisit di sini dan di
+    // titik kegagalan bacaan assignment di bawah).
+    const terapkanDisposisiPreflight = (
+      hasil: HasilPreflightSesi,
+    ): 'sama' | 'berhenti' => {
+      if (hasil === 'berbeda') {
+        batalPreflightSesi = true;
+        rantai.dibatalkanSesi = true;
+        perluRekonsiliasiAkhir = true;
+        return 'berhenti';
+      }
+      if (hasil === 'gagal') {
+        verifikasiSesiGagal = true;
+        perluRekonsiliasiAkhir = true;
+        return 'berhenti';
+      }
+      return 'sama';
+    };
     try {
       // Rantai sesi/instance sebelumnya (bila ada) selesai
       // dulu — satu penulis per kredensial lintas sesi.
@@ -1143,16 +1173,25 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
             target = rantai.pilihanTerakhir;
             generasiTarget = rantai.generasi;
           }
-          // Review 6468155377: bacaan konflik di bawah adalah
-          // await perantara sesudah preflight pertama —
-          // cookie bisa berganti di tab lain selagi bacaan
-          // itu berjalan tanpa listener identitas dokumen ini
-          // mencatatnya. Bendera ini menandai jalur putaran
-          // ini melewati await perantara itu agar preflight
-          // kedua tepat sebelum dispatch PUT berjalan;
-          // jalur tanpa await perantara tidak preflight ganda
-          // karena preflight pertama sudah await terakhirnya.
-          let bacaanKonflikSesudahPreflight = false;
+          // Review 6469202673 (minor 5024450328): preflight
+          // kedua TIDAK lagi berurutan sesudah bacaan konflik
+          // — urutan lama membuka jeda sebesar preflight penuh
+          // di antara bacaan konflik terakhir dan dispatch
+          // PUT, tempat konsol lain bisa menyimpan assignment
+          // yang lalu tertimpa PUT ini. Preflight kedua kini
+          // berjalan PARALEL dengan bacaan konflik terakhir
+          // (keduanya selesai sebelum PUT), jadi jeda sesudah
+          // bacaan konflik hanyalah sisa preflight yang belum
+          // selesai saat bacaan itu tiba — tidak pernah lebih
+          // besar dari urutan berurutan, dan nol bila
+          // preflight selesai lebih dulu. Hasil bacaan hanya
+          // dipakai bila preflight paralelnya 'sama': bacaan
+          // yang ternyata berjalan di bawah sesi pengganti
+          // tidak mengakui/menolak apa pun. Sisa jeda itu
+          // sendiri (assignment berubah sesudah bacaan
+          // konflik terakhir, sebelum PUT tiba) hanya bisa
+          // ditutup prasyarat atomik/versi assignment di
+          // server — backlog B-1979, di luar lingkup web.
           // Review 6466024730: preflight identitas sesi untuk
           // PUT tertunda, SEBELUM cek konflik/koalesensi di
           // bawah — bacaan assignment di bawah sesi pengganti
@@ -1183,16 +1222,14 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
               berhenti = true;
               break;
             }
-            if (hasilPreflight === 'berbeda') {
-              batalPreflightSesi = true;
-              rantai.dibatalkanSesi = true;
-              perluRekonsiliasiAkhir = true;
-              berhenti = true;
-              break;
-            }
-            if (hasilPreflight === 'gagal') {
-              verifikasiSesiGagal = true;
-              perluRekonsiliasiAkhir = true;
+            // Review 6469202673 temuan 2: preflight yang
+            // gagal transien di sini fail-closed — pilihan
+            // tertunda dilepas (pending lepas di finally,
+            // toast verifikasi sesi sesudahnya, tampilan
+            // disegarkan rekonsiliasi akhir) dan TIDAK
+            // dipertahankan untuk diterbitkan belakangan;
+            // operator memilih ulang terhadap tampilan segar.
+            if (terapkanDisposisiPreflight(hasilPreflight) === 'berhenti') {
               berhenti = true;
               break;
             }
@@ -1212,28 +1249,102 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
           // ronde lalu. Assignment yang tidak terbaca juga
           // menghentikan pilihan tertunda itu: menerbitkannya
           // buta adalah penimpaan senyap yang sama.
+          // Review 6469202673 sapuan jeda: bacaan konflik
+          // segar di putaran ini berjalan walau pilihan sudah
+          // pernah dicek konflik di fase verifikasi koalesensi
+          // sebelumnya (sudahDicekKonflik) — tanpa bacaan
+          // segar itu, prasyarat konflik terakhirnya adalah
+          // bacaan verifikasi lama dan jeda berurutan
+          // preflight kepala putaran membuka celah yang sama
+          // seperti minor 5024450328 sebelum dispatch PUT.
           if (
             rantai.pilihan.antreBerisiko &&
-            !rantai.pilihan.sudahDicekKonflik &&
             rantai.pilihan.target === target &&
             rantai.generasi === generasiTarget
           ) {
             rantai.fase = 'verifikasi';
-            const assignmentKini = await bacaAssignmentServer();
-            bacaanKonflikSesudahPreflight = true;
+            // Preflight kedua + bacaan konflik terakhir
+            // paralel (komentar urutan di kepala putaran).
+            // Pilihan yang tiba selagi keduanya berjalan
+            // mengulang putaran untuk pilihan terbaru
+            // (preflight + cek konfliknya sendiri), sesudah
+            // disposisi sesi putaran ini dinilai: sesi
+            // berbeda/gagal membatalkan rantai pemrakarsa
+            // yang sama, termasuk pilihan yang baru tiba itu.
+            const [hasilPreflightKedua, assignmentKini] = putTertunda
+              ? await Promise.all([
+                  periksaSesiPemrakarsaDiServer(
+                    api,
+                    rantai.sesiPemrakarsa,
+                  ),
+                  bacaAssignmentServer(),
+                ])
+              : [
+                  'sama' as HasilPreflightSesi,
+                  await bacaAssignmentServer(),
+                ];
             if (rantai.dibatalkanSesi) {
+              berhenti = true;
+              break;
+            }
+            if (
+              terapkanDisposisiPreflight(hasilPreflightKedua) ===
+              'berhenti'
+            ) {
               berhenti = true;
               break;
             }
             if (rantai.generasi !== generasiTarget) continue;
             rantai.pilihan.sudahDicekKonflik = true;
             if (assignmentKini === undefined) {
+              // Review 6469202673 temuan 2: bacaan assignment
+              // yang gagal transien fail-closed sama seperti
+              // preflight gagal — pilihan dilepas dengan
+              // toast verifikasi + rekonsiliasi tampilan
+              // segar + pending lepas di finally, TIDAK
+              // dipertahankan untuk diterbitkan belakangan;
+              // memilih ulang terhadap tampilan segar adalah
+              // jalur pemulihannya.
               verifikasiKonflikGagal = true;
               perluRekonsiliasiAkhir = true;
               berhenti = true;
               break;
             }
             if (assignmentKini === target) {
+              // Review 6469202673 temuan 1: rute yang cocok
+              // teramati dari bacaan ini BUKAN pengakuan
+              // pilihan pemrakarsa. Cookie bisa berganti di
+              // antara preflight (pertama maupun paralel) dan
+              // bacaan assignment ini, lalu sesi pengganti
+              // berakses baca memasok nilai yang cocok —
+              // server tidak pernah menerima tulis untuk
+              // pilihan itu, jadi membersihkan galat +
+              // toast sukses di sini mengakui pilihan atas
+              // bacaan sesi pengganti. Periksa ulang sesi
+              // pemrakarsa SESUDAH bacaan ini, sebelum
+              // pengakuan sukses apa pun: berbeda batal
+              // senyap + rekonsiliasi jujur tanpa toast
+              // sukses, gagal toast verifikasi sesi yang
+              // bisa dicoba ulang tanpa pengakuan sukses.
+              // Pilihan yang tiba selagi cek ulang berjalan
+              // mengulang putaran untuk pilihan terbaru.
+              const hasilCekUlang =
+                await periksaSesiPemrakarsaDiServer(
+                  api,
+                  rantai.sesiPemrakarsa,
+                );
+              if (rantai.dibatalkanSesi) {
+                berhenti = true;
+                break;
+              }
+              if (
+                terapkanDisposisiPreflight(hasilCekUlang) ===
+                'berhenti'
+              ) {
+                berhenti = true;
+                break;
+              }
+              if (rantai.generasi !== generasiTarget) continue;
               galatTerakhir = null;
               perluRekonsiliasiAkhir = true;
               berhenti = true;
@@ -1248,55 +1359,15 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
               berhenti = true;
               break;
             }
-          }
-          // Review 6468155377 (minor 5023674514): preflight
-          // sesi kedua tepat sebelum PUT pada jalur yang
-          // melewati bacaan konflik sesudah preflight
-          // pertama — sesi yang berganti di tab lain selama
-          // bacaan konflik itu tidak boleh menerima simpanan
-          // pilihan sesi lama. Anti-dedup + tiga arah yang
-          // sama seperti preflight pertama: berbeda batal
-          // senyap + rekonsiliasi akhir jujur, gagal toast
-          // verifikasi sesi yang bisa dicoba ulang; keduanya
-          // berhenti tanpa PUT dan invalidasi kuota PUT yang
-          // sudah dicoba rantai ini tetap jalan di finally
-          // (putBelumDiinvalidasiKuota tidak disentuh di
-          // sini). Pilihan yang tiba selagi preflight kedua
-          // berjalan mengulang putaran untuk pilihan terbaru
-          // (preflight + cek konfliknya sendiri). Sapuan
-          // jalur tertunda lain: putaran berikutnya dan
-          // koalesensi target-sama kembali ke preflight di
-          // kepala putaran ini sesudah await rekonsiliasi/
-          // verifikasinya, dan tanpa bacaan konflik baru
-          // preflight itu sudah await terakhir sebelum PUT —
-          // tidak ada preflight ganda yang tidak perlu. Sisa
-          // balapan sesudah preflight terakhir ini lolos
-          // adalah batas B-1978 di atas.
-          if (putTertunda && bacaanKonflikSesudahPreflight) {
-            rantai.fase = 'verifikasi';
-            const hasilPreflightKedua =
-              await periksaSesiPemrakarsaDiServer(
-                api,
-                rantai.sesiPemrakarsa,
-              );
-            if (rantai.dibatalkanSesi) {
-              berhenti = true;
-              break;
-            }
-            if (hasilPreflightKedua === 'berbeda') {
-              batalPreflightSesi = true;
-              rantai.dibatalkanSesi = true;
-              perluRekonsiliasiAkhir = true;
-              berhenti = true;
-              break;
-            }
-            if (hasilPreflightKedua === 'gagal') {
-              verifikasiSesiGagal = true;
-              perluRekonsiliasiAkhir = true;
-              berhenti = true;
-              break;
-            }
-            if (rantai.generasi !== generasiTarget) continue;
+            // Lolos konflik: dispatch PUT tepat sesudah blok
+            // ini — tidak ada await lain di antara selesainya
+            // pasangan paralel di atas dan dispatch, dan
+            // invalidasi kuota PUT yang sudah dicoba rantai
+            // ini tetap jalan di finally pada cabang batal
+            // mana pun (putBelumDiinvalidasiKuota tidak
+            // disentuh di sini). Sisa balapan sesudah
+            // preflight terakhir lolos adalah batas B-1978;
+            // sisa jeda bacaan-konflik→PUT adalah B-1979.
           }
           rantai.fase = 'put';
           rantai.putSedangTerbang = true;
@@ -1422,15 +1493,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
             rantai.sesiPemrakarsa,
           );
           if (rantai.dibatalkanSesi) break;
-          if (hasilPreflight === 'berbeda') {
-            batalPreflightSesi = true;
-            rantai.dibatalkanSesi = true;
-            perluRekonsiliasiAkhir = true;
-            break;
-          }
-          if (hasilPreflight === 'gagal') {
-            verifikasiSesiGagal = true;
-            perluRekonsiliasiAkhir = true;
+          if (terapkanDisposisiPreflight(hasilPreflight) === 'berhenti') {
             break;
           }
           if (rantai.pilihanTerakhir !== target) {
@@ -1457,6 +1520,37 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
           continue;
         }
         if (assignmentServer === rantai.pilihanTerakhir) {
+          // Review 6469202673 temuan 1 (sapuan lebur
+          // koalesensi lain): sama seperti lebur di cek
+          // konflik pra-PUT, rute cocok yang teramati dari
+          // bacaan verifikasi ini bukan pengakuan pilihan
+          // pemrakarsa — cookie bisa berganti di antara
+          // preflight verifikasi di atas dan bacaan ini,
+          // lalu sesi pengganti memasok nilai yang cocok
+          // tanpa server pernah menerima tulis pilihan itu.
+          // Cek ulang sesi pemrakarsa sesudah bacaan,
+          // sebelum membersihkan galat/toast sukses:
+          // berbeda batal senyap + rekonsiliasi jujur,
+          // gagal toast verifikasi sesi bisa coba ulang,
+          // keduanya tanpa pengakuan sukses. Pilihan yang
+          // tiba selagi cek ulang berjalan dilanjutkan
+          // lewat putaran berikutnya, bukan dilebur.
+          const hasilCekUlang = await periksaSesiPemrakarsaDiServer(
+            api,
+            rantai.sesiPemrakarsa,
+          );
+          if (rantai.dibatalkanSesi) break;
+          if (terapkanDisposisiPreflight(hasilCekUlang) === 'berhenti') {
+            break;
+          }
+          if (
+            rantai.generasi !== generasiSebelumVerifikasi ||
+            rantai.pilihanTerakhir !== target
+          ) {
+            target = rantai.pilihanTerakhir;
+            generasiTarget = rantai.generasi;
+            continue;
+          }
           galatTerakhir = null;
           break;
         }
@@ -1475,6 +1569,10 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
         ) {
           rantai.pilihan.sudahDicekKonflik = true;
           if (assignmentServer === undefined) {
+            // Review 6469202673 temuan 2: fail-closed yang
+            // sama — pilihan dilepas dengan toast +
+            // rekonsiliasi segar + pending lepas, tidak
+            // dipertahankan untuk diterbitkan belakangan.
             verifikasiKonflikGagal = true;
             perluRekonsiliasiAkhir = true;
             break;
@@ -1747,6 +1845,11 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     // dibersihkan finally dan guard muat menolak klik Kuota
     // berikutnya sampai reload rincian/pindah halaman.
     let muatKuotaDibatalkanUsang = false;
+    // Review 6469202673 sapuan temuan 1: muat tertunda yang
+    // melewati preflight sesi wajib cek ulang sesi sesudah
+    // fetch-nya, sebelum hasilnya diakui/ditampilkan —
+    // lihat titik pendaratan hasil di bawah.
+    const muatKuotaTertunda = berjalan !== undefined;
     try {
       if (berjalan) {
         await berjalan.selesai;
@@ -1846,6 +1949,48 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
       if (muatKuotaUsang() || sesiKuotaBerubah()) {
         muatKuotaDibatalkanUsang = true;
         return;
+      }
+      // Review 6469202673 sapuan temuan 1: hasil fetch kuota
+      // tertunda yang bertumpu preflight di atas tidak boleh
+      // diakui/ditampilkan hanya berdasar bacaan itu —
+      // cookie bisa berganti di antara preflight dan fetch,
+      // lalu sesi pengganti memasok hasil yang tampil
+      // sebagai hasil muat pemrakarsa. Cek ulang sesi
+      // pemrakarsa sesudah fetch, sebelum hasil mendarat:
+      // berbeda hasil dibuang senyap sebagai usang (entri
+      // kosong dihapus finally, snapshot lama dipertahankan
+      // apa adanya), gagal galat panel yang bisa dimuat
+      // ulang tanpa mengakui hasil itu. Fetch seketika
+      // tanpa penahanan tidak melewati preflight dan tidak
+      // dicek ulang, sama seperti sebelumnya. (Probe/uji
+      // model di halaman penyedia juga dispatch seketika
+      // tanpa antrean/preflight dan hasilnya adalah respons
+      // probe itu sendiri, bukan bacaan sesudah preflight —
+      // sapuan menemukan tidak ada pengakuan semacam itu
+      // di sana.)
+      if (muatKuotaTertunda) {
+        const hasilCekUlangKuota =
+          await periksaSesiPemrakarsaDiServer(api, sesiMuatKuota);
+        if (muatKuotaUsang() || sesiKuotaBerubah()) {
+          muatKuotaDibatalkanUsang = true;
+          return;
+        }
+        if (hasilCekUlangKuota === 'berbeda') {
+          muatKuotaDibatalkanUsang = true;
+          return;
+        }
+        if (hasilCekUlangKuota === 'gagal') {
+          setKuotaPerSesi((prev) => ({
+            ...prev,
+            [sessionId]: {
+              ...prev[sessionId],
+              memuat: false,
+              galat: true,
+              providerId: provId,
+            },
+          }));
+          return;
+        }
       }
       // Review 6458630649: kegagalan upstream tiba sebagai DTO
       // HTTP 200 berstatus selain ok/tidak_ada_data (token
