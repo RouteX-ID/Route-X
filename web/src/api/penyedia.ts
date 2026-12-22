@@ -120,9 +120,16 @@ export const grupProviders = {
   // ekspresi kondisional yang memuat "?" di dalam ${} memutus literal
   // URL sebelum kurungnya tertutup dan gerbang yatim (B-314) tidak lagi
   // mengenali panggilan ini sebagai pemanggil endpoint-nya.
-  oauthSessionQuota: (id: string, sessionId: string, refresh = false) =>
+  // Review 6452445830: signal identitas per muat dari pemanggil
+  // — GET ber-signal melewati dedup request.ts, sehingga muat
+  // kuota epoch baru tidak meminjam promise GET identik epoch
+  // lama (galat pra-reload tidak muncul lagi lewat dedup).
+  // Signal itu tidak pernah diabort pemanggil; penyelesaian
+  // tetap dinilai cek generasi+epoch di CredentialsTab.
+  oauthSessionQuota: (id: string, sessionId: string, refresh = false, signal?: AbortSignal) =>
     request<KuotaSesi>(
-      `/api/admin/upstreams/providers/${encodeURIComponent(id)}/oauth/sessions/${encodeURIComponent(sessionId)}/quota?refresh=${refresh}`
+      `/api/admin/upstreams/providers/${encodeURIComponent(id)}/oauth/sessions/${encodeURIComponent(sessionId)}/quota?refresh=${refresh}`,
+      { signal }
     ),
 };
 

@@ -147,6 +147,37 @@ describe('dedup GET (V-FF-32)', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
+  it('review 6452445830: kuota sesi ber-signal identitas per muat tidak meminjam promise dedup GET identik', async () => {
+    // Muat kuota epoch lama masih terbang; muat epoch baru
+    // (signal identitas baru dari CredentialsTab) wajib fetch
+    // jaringan sendiri — galat pra-reload tidak boleh muncul
+    // lagi lewat promise dedup yang sama.
+    const penyelesai: Array<(r: Response) => void> = [];
+    fetchMock.mockImplementation(
+      () =>
+        new Promise<Response>((resolve) => {
+          penyelesai.push(resolve);
+        }),
+    );
+    const lama = api.providers.oauthSessionQuota(
+      'prov-a',
+      'sesi-1',
+      false,
+      new AbortController().signal,
+    );
+    const baru = api.providers.oauthSessionQuota(
+      'prov-a',
+      'sesi-1',
+      false,
+      new AbortController().signal,
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    penyelesai[0](responsJson(200, { status: 'galat_lama' }));
+    penyelesai[1](responsJson(200, { status: 'ok' }));
+    await expect(lama).resolves.toMatchObject({ status: 'galat_lama' });
+    await expect(baru).resolves.toMatchObject({ status: 'ok' });
+  });
+
   it('PR-8 ronde 5: GET pra-DELETE yang ditahan tidak dipakai ulang sesudah DELETE — refresh segar, respons lama dibaca ulang', async () => {
     let selesaikanGetLama: (r: Response) => void = () => {};
     let panggilanGet = 0;

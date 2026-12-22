@@ -209,7 +209,14 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
   // render ulang menonaktifkan tombolnya.
   const strategiBerjalanRef = useRef(false);
   // (refresh OAuth kini dijaga ref Set di dalam refreshingOAuth.)
-  const kuotaBerjalanRef = useRef<Set<string>>(new Set());
+  // Review 6452445830: guard muat kuota terikat token
+  // generasi:epoch muat pemiliknya, bukan sekadar ID sesi —
+  // epoch reload/generasi invalidasi yang membersihkan bendera
+  // memuat tampil mengaktifkan lagi tombolnya, jadi klik
+  // berikutnya wajib benar-benar memuat (bukan no-op oleh guard
+  // muat lama), dan finally muat lama tidak boleh menghapus
+  // guard muat penggantinya.
+  const kuotaBerjalanRef = useRef<Map<string, string>>(new Map());
   // B-984 + CodeRabbit PR #282: sesi OAuth yang sedang dialihkan
   // (PUT berjalan) dilacak per ID — tombol Siaga/Aktifkan sesi itu
   // nonaktif selama pending, toggle sesi lain tidak
@@ -544,12 +551,6 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     // B-1051 (keluarga K-10, temuan enumerasi kode): tombol Kuota/
     // Segarkan kuota hanya berpenjaga lapis 2 (disabled saat
     // memuat) — lapis 1 per sesi ditambahkan dengan pola yang sama.
-    // Sapuan review 6444390123: ref ini lokal tab dan reset saat
-    // tab unmount — bendera `memuat` pada state kuota milik
-    // halaman ikut dijaga agar muat kedua tidak terbit sesudah
-    // operator kembali selagi muat pertama masih berjalan.
-    if (kuotaBerjalanRef.current.has(sessionId)) return;
-    if (kuotaPerSesi[sessionId]?.memuat) return;
     const provId = selectedProvider.id;
     const generasiKuota = generasiKuotaRef.current.get(sessionId) ?? 0;
     // Review 6451829319: epoch reload rincian provider saat muat
@@ -563,7 +564,20 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     const muatKuotaUsang = () =>
       (generasiKuotaRef.current.get(sessionId) ?? 0) !== generasiKuota ||
       (epochReloadKuotaRef.current.get(provId) ?? 0) !== epochReloadKuota;
-    kuotaBerjalanRef.current.add(sessionId);
+    // Review 6452445830: guard terikat token generasi:epoch
+    // (lihat kuotaBerjalanRef). Muat berjalan pada token yang
+    // sama menahan klik kedua; token berbeda berarti epoch/
+    // generasi sudah bergerak dan bendera memuat tampil sudah
+    // dibersihkan halaman/invalidasi — klik ini muat pengganti
+    // yang sah, bukan no-op. Sapuan review 6444390123: ref ini
+    // lokal tab dan reset saat tab unmount — bendera `memuat`
+    // halaman tanpa guard lokal (muat instance lama, epoch sama)
+    // tetap menahan muat kedua sesudah operator kembali.
+    const tokenKuota = `${generasiKuota}:${epochReloadKuota}`;
+    const tokenBerjalan = kuotaBerjalanRef.current.get(sessionId);
+    if (tokenBerjalan === tokenKuota) return;
+    if (kuotaPerSesi[sessionId]?.memuat && tokenBerjalan === undefined) return;
+    kuotaBerjalanRef.current.set(sessionId, tokenKuota);
     setKuotaPerSesi((prev) => ({
       ...prev,
       // providerId pemilik dicatat agar reload rincian provider
@@ -576,7 +590,18 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
       },
     }));
     try {
-      const data = await api.providers.oauthSessionQuota(provId, sessionId, refresh);
+      // Review 6452445830: signal identitas per muat memisahkan
+      // request jaringan antar-epoch/generasi — GET identik
+      // tanpa signal berbagi promise dedup klien, sehingga muat
+      // epoch baru bisa meminjam penyelesaian (termasuk galat)
+      // muat pra-reload. Signal tidak pernah diabort: cek
+      // generasi+epoch di bawah tetap menilai sukses/gagalnya.
+      const data = await api.providers.oauthSessionQuota(
+        provId,
+        sessionId,
+        refresh,
+        new AbortController().signal,
+      );
       // Sesi di-refresh/dihapus/diganti jalurnya selagi muat
       // berjalan, atau rincian provider dimuat ulang
       // sesudahnya: hasil ini milik keadaan lama, jangan
@@ -596,7 +621,11 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
         [sessionId]: { ...prev[sessionId], memuat: false, galat: true },
       }));
     } finally {
-      kuotaBerjalanRef.current.delete(sessionId);
+      // Review 6452445830: hanya lepas guard milik muat ini —
+      // finally muat lama tidak menghapus guard penggantinya.
+      if (kuotaBerjalanRef.current.get(sessionId) === tokenKuota) {
+        kuotaBerjalanRef.current.delete(sessionId);
+      }
     }
   };
 

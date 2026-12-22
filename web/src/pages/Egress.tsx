@@ -251,6 +251,15 @@ export const Egress: React.FC = () => {
     const probeUsang = () =>
       probeSeqRef.current !== seq ||
       (generasiProbePoolRef.current.get(id) ?? 0) !== generasiPool;
+    // Review 6452445830 (sapuan pola uji model): probe yang
+    // tergantikan probe lebih baru milik operator sendiri tetap
+    // senyap (panel/toast milik lari terbaru), tetapi probe
+    // yang pool-nya diubah selagi berjalan adalah permintaan
+    // asal yang hasilnya wajib dilaporkan berlabel konfigurasi
+    // pool lama — bukan dibuang senyap, bukan banner kini.
+    const konfigurasiPoolBerubah = () =>
+      probeSeqRef.current === seq &&
+      (generasiProbePoolRef.current.get(id) ?? 0) !== generasiPool;
     const namaPool = pools.find((pool) => pool.id === id)?.name;
     tetapkanProbeFeedback(null);
     try {
@@ -262,6 +271,26 @@ export const Egress: React.FC = () => {
       // ini, bukan refresh biasa — panel probe terbaru yang
       // sudah terpasang tidak ikut terhapus olehnya.
       if (probeUsang()) {
+        if (konfigurasiPoolBerubah()) {
+          const labelLama = ` · ${t('egress.hasilProbeKonfigurasiLama')}`;
+          if (
+            (res.status === 'healthy' || res.success === true) &&
+            typeof res.latency_ms === 'number'
+          ) {
+            toast.success(
+              `${namaPool ?? id} · ${res.latency_ms} ms${labelLama}`,
+              undefined,
+              { dedupeKey: `probe-${id}` },
+            );
+          } else {
+            toast.error(
+              (res.message || res.error || t('egress.proksiTidakMerespons')) +
+                labelLama,
+              t('egress.ujiEgressGagal'),
+              { dedupeKey: `probe-${id}` },
+            );
+          }
+        }
         void loadPools(seq);
         return;
       }
@@ -289,6 +318,14 @@ export const Egress: React.FC = () => {
       void loadPools(seq);
     } catch (err: unknown) {
       if (probeUsang()) {
+        if (konfigurasiPoolBerubah()) {
+          toast.error(
+            t('egress.ujiKoneksiGagal', { pesan: getErrorMessage(err) }) +
+              ` · ${t('egress.hasilProbeKonfigurasiLama')}`,
+            t('egress.ujiEgressGagal'),
+            { dedupeKey: `probe-${id}` },
+          );
+        }
         void loadPools(seq);
         return;
       }

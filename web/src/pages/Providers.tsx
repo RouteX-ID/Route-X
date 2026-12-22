@@ -989,25 +989,31 @@ export const Providers: React.FC = () => {
     // dimulai — penyelesaian sesudah konfigurasi berubah tidak
     // diumumkan sebagai kesehatan konfigurasi baru (daftar tetap
     // disegarkan agar sidik + status server terbaru terbaca).
+    // Review 6452445830 (sapuan pola uji model): permintaan asal
+    // sudah terkirim, jadi hasilnya tetap dilaporkan operator
+    // berlabel konfigurasi lama — bukan dibuang senyap dan bukan
+    // bukti konfigurasi kini.
     const generasiProbe = generasiKini(prov.id);
     try {
       const res = await api.providers.probe(prov.id);
-      if (generasiKini(prov.id) !== generasiProbe) {
-        await loadData();
-        return;
-      }
+      const labelLama =
+        generasiKini(prov.id) !== generasiProbe
+          ? ` · ${t('penyedia.hasilUjiKonfigurasiLama')}`
+          : '';
       if (res.status === 'healthy') {
-        toast.success(t('penyedia.probeSehat', { nama: provName, latensi: res.latency_ms }), t('penyedia.probeSelesai'));
+        toast.success(t('penyedia.probeSehat', { nama: provName, latensi: res.latency_ms }) + labelLama, t('penyedia.probeSelesai'));
       } else {
         const errorDetail = res.error ? `: ${res.error}` : '';
-        toast.error(t('penyedia.probeGagalDetail', { nama: provName, status: labelKesehatan(res.status).toUpperCase(), detail: errorDetail }), t('penyedia.probeGagal'));
+        toast.error(t('penyedia.probeGagalDetail', { nama: provName, status: labelKesehatan(res.status).toUpperCase(), detail: errorDetail }) + labelLama, t('penyedia.probeGagal'));
       }
       await loadData();
     } catch (err: unknown) {
-      if (generasiKini(prov.id) === generasiProbe) {
-        const errMsg = pesanGalatMentah(err);
-        toast.error(t('penyedia.probeGalat', { pesan: errMsg }));
-      }
+      const errMsg = pesanGalatMentah(err);
+      const labelLama =
+        generasiKini(prov.id) !== generasiProbe
+          ? ` · ${t('penyedia.hasilUjiKonfigurasiLama')}`
+          : '';
+      toast.error(t('penyedia.probeGalat', { pesan: errMsg }) + labelLama);
     } finally {
       // Hanya lepas indikator milik probe ini.
       probing.selesai(prov.id);
@@ -1045,9 +1051,13 @@ export const Providers: React.FC = () => {
     // Review 6445528173: tangkap generasi konfigurasi provider +
     // model saat uji dimulai. Konfigurasi berubah selagi uji
     // berjalan (URL/egress/kredensial/hapus pemetaan) →
-    // penyelesaian ini milik konfigurasi lama: tidak disimpan,
-    // tidak diumumkan. Pindah provider saja tidak menaikkan
-    // generasi, jadi pengiriman ke pemrakarsa tetap berlaku.
+    // penyelesaian ini milik konfigurasi lama: tidak disimpan
+    // sebagai verifikasi kini. Review 6452445830: inferensi
+    // berbayarnya sudah terkirim, jadi hasil permintaan asal
+    // tetap wajib dilaporkan operator lewat toast berlabel
+    // konfigurasi lama/belum terverifikasi — tidak dibuang
+    // senyap. Pindah provider saja tidak menaikkan generasi,
+    // jadi pengiriman ke pemrakarsa tetap berlaku.
     const generasiUji = generasiKini(provId);
     const generasiModel = generasiKini(`${provId}:${modelMapping.id}`);
     // Review 6449798751: tangkap sidik keadaan yang diuji ini
@@ -1192,32 +1202,44 @@ export const Providers: React.FC = () => {
         provId,
         modelMapping.upstream_model_name
       );
-      if (!generasiMasihSama()) return;
       const isOk = res.status === 'healthy' || res.status === 'ok' || res.status === 'success';
-
-      simpanHasil({
-        ok: isOk,
-        latency_ms: res.latency_ms,
-        timestamp: formatWaktu(new Date()),
-        error: res.error,
-        message: res.message,
-      });
+      // Review 6452445830: konfigurasi berubah selagi inferensi
+      // berjalan (mis. perubahan kredensial selesai di antaranya)
+      // → hasil ini bukan bukti konfigurasi baru, jadi TIDAK
+      // disimpan; tetapi permintaan berbayar asal sudah terkirim
+      // dan hasilnya tetap dilaporkan berlabel konfigurasi lama.
+      const labelLama = generasiMasihSama()
+        ? ''
+        : ` · ${t('penyedia.hasilUjiKonfigurasiLama')}`;
+      if (!labelLama) {
+        simpanHasil({
+          ok: isOk,
+          latency_ms: res.latency_ms,
+          timestamp: formatWaktu(new Date()),
+          error: res.error,
+          message: res.message,
+        });
+      }
 
       if (isOk) {
-        toast.success(t('penyedia.modelAktifUji', { nama: modelMapping.upstream_model_name, latensi: res.latency_ms }), t('penyedia.ujiModelSelesai'));
+        toast.success(t('penyedia.modelAktifUji', { nama: modelMapping.upstream_model_name, latensi: res.latency_ms }) + labelLama, t('penyedia.ujiModelSelesai'));
       } else {
-        toast.error(t('penyedia.modelGagalUji', { nama: modelMapping.upstream_model_name, pesan: res.error || t('penyedia.galatInferensi') }));
+        toast.error(t('penyedia.modelGagalUji', { nama: modelMapping.upstream_model_name, pesan: res.error || t('penyedia.galatInferensi') }) + labelLama);
       }
     } catch (err: unknown) {
-      if (!generasiMasihSama()) return;
       const errMsg = pesanGalatMentah(err);
-      simpanHasil({
-        ok: false,
-        latency_ms: 0,
-        timestamp: formatWaktu(new Date()),
-        error: errMsg,
-      });
-      toast.error(t('penyedia.gagalUjiModel', { pesan: errMsg }));
+      const labelLama = generasiMasihSama()
+        ? ''
+        : ` · ${t('penyedia.hasilUjiKonfigurasiLama')}`;
+      if (!labelLama) {
+        simpanHasil({
+          ok: false,
+          latency_ms: 0,
+          timestamp: formatWaktu(new Date()),
+          error: errMsg,
+        });
+      }
+      toast.error(t('penyedia.gagalUjiModel', { pesan: errMsg }) + labelLama);
     } finally {
       // Hanya lepas indikator milik uji ini.
       testingModel.selesai(modelMapping.id);
