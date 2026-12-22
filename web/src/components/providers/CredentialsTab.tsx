@@ -27,6 +27,11 @@ import {
   identitasSesiKini,
   dengarkanPerubahanIdentitasSesi,
 } from '../../lib/identitasSesi';
+import {
+  daftarkanPenerimaRekonsiliasi,
+  penerimaRekonsiliasiAktif,
+  type PenerimaRekonsiliasiPenyedia,
+} from '../../lib/penerimaRekonsiliasiPenyedia';
 import type { FieldProviderTermutasi, KeadaanKuotaSesi, MuatKuotaBerjalan } from './types';
 
 export interface CredentialsTabProps {
@@ -618,7 +623,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     new Map(),
   );
   const kuotaBerjalanRef = kuotaBerjalanRefProp ?? kuotaBerjalanRefLokal;
-  const invalidasiKuotaSesi = (sessionId: string) => {
+  const invalidasiKuotaSesiSendiri = (sessionId: string) => {
     generasiKuotaRef.current.set(
       sessionId,
       (generasiKuotaRef.current.get(sessionId) ?? 0) + 1,
@@ -634,11 +639,97 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
   // (generasi hasil uji naik sinkron di dalam callback) dan
   // reload rincian berjalan paralel dengannya — bukan sesudah
   // refetch invalidasi selesai.
-  const invalidasiDanMuatUlang = async (provId: string) => {
+  const invalidasiDanMuatUlangSendiri = async (provId: string) => {
     await Promise.all([
       onMutasiKredensial?.(provId),
       loadProviderDetails(provId),
     ]);
+  };
+  // Review Blacksmith PR h-black01#1 ronde 1 temuan 2:
+  // instance tab ini mendaftarkan diri sebagai penerima
+  // rekonsiliasi aktif (sesi + penyedia) selama terpasang.
+  // Penyelesaian mutasi instance lama — rantai PUT egress
+  // registry modul yang bertahan lintas remount halaman,
+  // maupun mutasi tab lain yang tiba sesudah operator
+  // kembali dan membuka kredensial yang sama TANPA pilihan
+  // baru — menyegarkan halaman yang kini tampil lewat
+  // penerima ini, bukan closure halaman lama. Callback
+  // penerima membaca props terbaru lewat ref agar identitas
+  // penerima stabil per instance; registrasi mengikuti
+  // pergantian identitas sesi dan dilepas saat unmount.
+  const rekonsiliasiSendiriRef = useRef({
+    rekonsiliasi: invalidasiDanMuatUlangSendiri,
+    invalidasiKuota: invalidasiKuotaSesiSendiri,
+    muatUlangRincian: loadProviderDetails,
+  });
+  rekonsiliasiSendiriRef.current = {
+    rekonsiliasi: invalidasiDanMuatUlangSendiri,
+    invalidasiKuota: invalidasiKuotaSesiSendiri,
+    muatUlangRincian: loadProviderDetails,
+  };
+  const penerimaSayaRef =
+    useRef<PenerimaRekonsiliasiPenyedia | null>(null);
+  if (penerimaSayaRef.current === null) {
+    penerimaSayaRef.current = {
+      rekonsiliasi: (providerId) =>
+        rekonsiliasiSendiriRef.current.rekonsiliasi(providerId),
+      invalidasiKuota: (sessionId) =>
+        rekonsiliasiSendiriRef.current.invalidasiKuota(sessionId),
+      muatUlangRincian: (providerId) =>
+        rekonsiliasiSendiriRef.current.muatUlangRincian(providerId),
+    };
+  }
+  const providerPenerimaId = selectedProvider?.id;
+  useEffect(() => {
+    if (!providerPenerimaId) return;
+    const penerima = penerimaSayaRef.current;
+    if (!penerima) return;
+    let lepas = daftarkanPenerimaRekonsiliasi(
+      identitasSesiKini(),
+      providerPenerimaId,
+      penerima,
+    );
+    const lepasDengar = dengarkanPerubahanIdentitasSesi((baru) => {
+      lepas();
+      lepas = daftarkanPenerimaRekonsiliasi(
+        baru,
+        providerPenerimaId,
+        penerima,
+      );
+    });
+    return () => {
+      lepasDengar();
+      lepas();
+    };
+  }, [providerPenerimaId]);
+  // Pembungkus penyelesaian: penerima aktif instance LAIN
+  // (halaman hasil remount) yang disegarkan; tanpa penerima
+  // lain perilaku lama instance ini yang berjalan (termasuk
+  // pindah tab dalam halaman yang sama — rincian halaman
+  // itu tetap dimuat ulang closure ini).
+  const invalidasiKuotaSesi = (sessionId: string) => {
+    const penerima = selectedProvider
+      ? penerimaRekonsiliasiAktif(
+          identitasSesiKini(),
+          selectedProvider.id,
+        )
+      : null;
+    if (penerima && penerima !== penerimaSayaRef.current) {
+      penerima.invalidasiKuota(sessionId);
+      return;
+    }
+    invalidasiKuotaSesiSendiri(sessionId);
+  };
+  const invalidasiDanMuatUlang = async (provId: string) => {
+    const penerima = penerimaRekonsiliasiAktif(
+      identitasSesiKini(),
+      provId,
+    );
+    if (penerima && penerima !== penerimaSayaRef.current) {
+      await penerima.rekonsiliasi(provId);
+      return;
+    }
+    await invalidasiDanMuatUlangSendiri(provId);
   };
   // B-1236 (perbaikan presisi): potret keadaan form tepat saat
   // dibuka — {api_key, authFallbackInput, inlineEgressPoolId}

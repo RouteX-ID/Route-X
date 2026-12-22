@@ -10,6 +10,7 @@ import { useToast } from '../context/ToastContext';
 import { useBahasa } from './bahasa/BahasaProvider';
 import { bahasaAktif } from './bahasa/inti';
 import { pesanGalatMentah } from '../utils/error';
+import { segarkanKatalogKanonis } from '../components/models/useKatalogModel';
 import type { FormProviderBaru } from '../components/providers/FieldRegistrasiProvider';
 
 // State formulir + handler submit provider baru (B-1904 R7
@@ -74,7 +75,10 @@ export function useSubmitProviderBaru({
   // (pola AddModelModal): modal bisa dirender di luar provider.
   const queryClient = useContext(QueryClientContext);
   const invalidasiKatalogKanonis = async () => {
-    await queryClient?.invalidateQueries({ queryKey: ['katalogModel', 'kanonik'] });
+    // Review Blacksmith PR h-black01#1 ronde 1 temuan 4:
+    // batalkan bacaan katalog terbang sebelum invalidasi —
+    // lihat segarkanKatalogKanonis.
+    if (queryClient) await segarkanKatalogKanonis(queryClient);
   };
   const [currentPreset, setCurrentPreset] = useState<KnownProviderPreset | null>(initialPreset);
   const [showPresetPicker, setShowPresetPicker] = useState<boolean>(false);

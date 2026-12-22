@@ -9,6 +9,9 @@ import { bahasaAktif } from './bahasa/inti';
 import { pesanGalatMentah } from '../utils/error';
 import { usePendingPerId } from './usePendingPerId';
 import { muatDaftarProvider } from './daftarProvider';
+import { segarkanKatalogKanonis } from '../components/models/useKatalogModel';
+import { identitasSesiKini } from './identitasSesi';
+import { penerimaRekonsiliasiAktif } from './penerimaRekonsiliasiPenyedia';
 
 // B-1904 R7 Providers tahap 3: data + handler toggle/sync/hapus
 // halaman Providers dipindah utuh dari Providers.tsx ke hook ini.
@@ -184,9 +187,26 @@ export function useDataProviders(opsi: {
     queryKey: string[],
     providerId: string,
   ) => {
+    // Review Blacksmith PR h-black01#1 ronde 1 temuan 4:
+    // katalog kanonis berhalaman wajib dibatalkan dulu
+    // bacaan terbangnya sebelum invalidasi (lihat
+    // segarkanKatalogKanonis); query lain tetap invalidasi
+    // biasa. Temuan 2 (sapuan): rincian dimuat ulang lewat
+    // penerima aktif halaman yang kini tampil bila ada —
+    // penyelesaian hook instance lama sesudah remount tidak
+    // menyegarkan state rincian halaman baru lewat closure
+    // lamanya. Invalidasi query-nya sendiri global.
+    const penerima = penerimaRekonsiliasiAktif(
+      identitasSesiKini(),
+      providerId,
+    );
     await Promise.all([
-      queryClient.invalidateQueries({ queryKey }),
-      loadProviderDetails(providerId),
+      queryKey[0] === 'katalogModel' && queryKey[1] === 'kanonik'
+        ? segarkanKatalogKanonis(queryClient)
+        : queryClient.invalidateQueries({ queryKey }),
+      penerima
+        ? penerima.muatUlangRincian(providerId)
+        : loadProviderDetails(providerId),
     ]);
   };
 
@@ -366,7 +386,13 @@ export function useDataProviders(opsi: {
       // + rincian dimuat ulang membaca keadaan sebenarnya.
       // Drawer tidak ditutup: penghapusan belum terkonfirmasi.
       opsi.onKonfigurasiProviderBerubah(prov.id);
-      await Promise.all([loadData(), loadProviderDetails(prov.id)]);
+      await Promise.all([
+        loadData(),
+        // Sapuan temuan 2: rincian halaman aktif hasil
+        // remount yang disegarkan, bukan closure lama.
+        penerimaRekonsiliasiAktif(identitasSesiKini(), prov.id)
+          ?.muatUlangRincian(prov.id) ?? loadProviderDetails(prov.id),
+      ]);
     } finally {
       deletingProviderIdRef.current = null;
       setDeletingProviderId(null);

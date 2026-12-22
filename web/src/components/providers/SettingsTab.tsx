@@ -9,7 +9,7 @@ import { Tooltip } from '../common/Tooltip';
 import { Globe, Trash2, Check, AlertTriangle } from 'lucide-react';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 import type { KunciBahasa } from '../../lib/bahasa/kamus-id';
-import { pesanGalatMentah } from '../../utils/error';
+import { galatTanpaPerubahan, pesanGalatMentah } from '../../utils/error';
 import type { FieldProviderTermutasi } from './types';
 
 export interface SettingsTabProps {
@@ -202,7 +202,14 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
       toast.success(t('penyedia.konfigurasiDiperbaruiPesan'), t('penyedia.konfigurasiDiperbarui'));
       await loadData();
     } catch (err: unknown) {
-      onGalatMutasiKonfigurasi?.(provId);
+      // Review Blacksmith PR h-black01#1 ronde 1 temuan 3:
+      // 400 no_changes adalah penolakan definitif — tidak ada
+      // yang diterapkan, jadi bukti uji konfigurasi kini tetap
+      // sah dan tidak diinvalidasi. Galat ambigu (timeout/
+      // jaringan) tetap rekonsiliasi seperti sebelumnya.
+      if (!galatTanpaPerubahan(err)) {
+        onGalatMutasiKonfigurasi?.(provId);
+      }
       const errMsg = pesanGalatMentah(err);
       // B-1043: galat server menetap inline di form (role="alert"
       // lewat GalatField); toast dipertahankan sebagai pengumuman.
@@ -229,7 +236,13 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
       );
       await loadData();
     } catch (err: unknown) {
-      onGalatMutasiKonfigurasi?.(provId);
+      // Sapuan temuan 3 yang sama: konsol lain yang sudah
+      // membalik sakelar ini membuat PUT nilai-sama ditolak
+      // 400 no_changes — tidak ada yang diterapkan upaya ini,
+      // bukti uji tidak diinvalidasi karenanya.
+      if (!galatTanpaPerubahan(err)) {
+        onGalatMutasiKonfigurasi?.(provId);
+      }
       const errMsg = pesanGalatMentah(err);
       toast.error(t('penyedia.gagalUbahMitigasi', { pesan: errMsg }));
     } finally {

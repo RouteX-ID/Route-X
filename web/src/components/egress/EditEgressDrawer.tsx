@@ -11,7 +11,7 @@ import { usePenjagaPerubahan } from '../../lib/usePenjagaPerubahan';
 import { useDaftarkanPemeriksaKotor } from '../../lib/useDaftarkanPemeriksaKotor';
 import type { EgressPool } from '../../types';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
-import { pesanGalatMentah } from '../../utils/error';
+import { galatTanpaPerubahan, pesanGalatMentah } from '../../utils/error';
 
 interface EditEgressFormData {
   name: string;
@@ -122,7 +122,11 @@ export const EditEgressDrawer: React.FC<EditEgressDrawerProps> = ({
       // daftar membaca konfigurasi sebenarnya, agar panel
       // konfigurasi lama tidak pulih sebagai bukti kini.
       // Bukan klaim sukses: toast galat tetap, drawer terbuka.
-      onSuccess();
+      // Review Blacksmith PR h-black01#1 ronde 1 temuan 3:
+      // 400 no_changes terbukti tidak menerapkan apa pun —
+      // bukti probe konfigurasi kini tetap sah, callback
+      // invalidasi tidak dipanggil untuk penolakan itu.
+      if (!galatTanpaPerubahan(err)) onSuccess();
     } finally {
       setIsSubmitting(false);
     }

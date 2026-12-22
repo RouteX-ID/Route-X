@@ -238,3 +238,28 @@ export function getErrorMessage(
 export function pesanGalatMentah(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
+
+/**
+ * Penolakan definitif "tidak ada perubahan" (review Blacksmith
+ * PR h-black01#1 ronde 1 temuan 3): API menjawab 400
+ * `no_changes` hanya bila tidak ada satu pun field yang
+ * berbeda dari keadaan tersimpan, jadi mutasi itu TERBUKTI
+ * tidak diterapkan — berbeda dari timeout/jaringan terputus
+ * yang ambigu (respons bisa hilang sesudah server commit).
+ * Pemanggil yang menginvalidasi bukti uji/probe pada galat
+ * ambigu wajib melewati invalidasi itu untuk penolakan ini,
+ * agar simpan tanpa perubahan tidak menghapus bukti yang
+ * masih sah. Pemeriksaan struktural atas kontrak ApiError
+ * (name 'ApiError' + status + code, api/inti.ts) — bukan
+ * instanceof — agar tetap benar lintas instans modul/mock
+ * kelas galat yang sama.
+ */
+export function galatTanpaPerubahan(err: unknown): boolean {
+  if (typeof err !== 'object' || err === null) return false;
+  const galat = err as { name?: unknown; status?: unknown; code?: unknown };
+  return (
+    galat.name === 'ApiError' &&
+    galat.status === 400 &&
+    galat.code === 'no_changes'
+  );
+}

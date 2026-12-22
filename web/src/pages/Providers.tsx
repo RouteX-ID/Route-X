@@ -48,7 +48,7 @@ import { usePendingPerId } from '../lib/usePendingPerId';
 import { labelKesehatan } from '../lib/labelStatus';
 import { formatWaktu } from '../lib/formatWaktu';
 import { useBahasa } from '../lib/bahasa/BahasaProvider';
-import { pesanGalatMentah } from '../utils/error';
+import { galatTanpaPerubahan, pesanGalatMentah } from '../utils/error';
 import { versiPermintaanDaftarProviderKini } from '../lib/daftarProvider';
 
 export { matchPresetForProvider, matchExistingProvider };
@@ -553,6 +553,29 @@ export const Providers: React.FC = () => {
   const fieldLokalRef = useRef<
     Map<string, Partial<Record<keyof FieldProviderTermutasi, EntriFieldLokal>>>
   >(new Map());
+  // Review Blacksmith PR h-black01#1 ronde 1 temuan 1:
+  // overlay field lokal yang masih hidup sebagai gabungan
+  // siap tempel — satu logika untuk efek sidik di bawah dan
+  // pembukaan drawer, agar snapshot kartu lama tidak pernah
+  // menjadi sumber inisialisasi form sebelum overlay-nya
+  // diterapkan.
+  const overlayFieldLokal = (
+    providerId: string,
+  ): FieldProviderTermutasi => {
+    const gabungan: FieldProviderTermutasi = {};
+    const lokal = fieldLokalRef.current.get(providerId);
+    if (lokal) {
+      for (const kunci of Object.keys(lokal) as Array<
+        keyof FieldProviderTermutasi
+      >) {
+        const entri = lokal[kunci];
+        if (entri) {
+          (gabungan as Record<string, unknown>)[kunci] = entri.nilai;
+        }
+      }
+    }
+    return gabungan;
+  };
   // Versi daftar tertinggi yang sudah diproses efek sidik:
   // respons yang tiba tidak berurutan (versi lebih rendah dari
   // yang sudah diproses) adalah bacaan yang lebih lama dari
@@ -644,18 +667,8 @@ export const Providers: React.FC = () => {
     if (selectedProvider) {
       const gabungan: FieldProviderTermutasi = {
         ...fieldDiterima.get(selectedProvider.id),
+        ...overlayFieldLokal(selectedProvider.id),
       };
-      const lokal = fieldLokalRef.current.get(selectedProvider.id);
-      if (lokal) {
-        for (const kunci of Object.keys(lokal) as Array<
-          keyof FieldProviderTermutasi
-        >) {
-          const entri = lokal[kunci];
-          if (entri) {
-            (gabungan as Record<string, unknown>)[kunci] = entri.nilai;
-          }
-        }
-      }
       const perluGabung = (
         Object.keys(gabungan) as Array<keyof FieldProviderTermutasi>
       ).some(
@@ -1014,7 +1027,17 @@ export const Providers: React.FC = () => {
 
   // Buka Drawer Konfigurasi untuk Provider Tertentu
   const handleOpenDrawer = (prov: Provider, tab: 'models' | 'credentials' | 'settings' = 'models') => {
-    pilihProvider(prov);
+    // Review Blacksmith PR h-black01#1 ronde 1 temuan 1:
+    // overlay mutasi lokal yang belum terkonfirmasi bacaan
+    // daftar diterapkan SEBELUM provider dipilih — snapshot
+    // kartu bisa pra-mutasi (GET konfirmasi belum selesai),
+    // dan form Pengaturan hanya diinisialisasi ulang saat ID
+    // berganti, jadi overlay yang baru diterapkan efek sidik
+    // sesudahnya tidak memperbaiki input yang sudah terisi
+    // nilai lama (simpan nama saja lalu mengirim URL lama).
+    // Penjaga ID SettingsTab tetap: refetch tidak menimpa
+    // draf yang sedang diedit.
+    pilihProvider({ ...prov, ...overlayFieldLokal(prov.id) });
     setDrawerTab(tab);
     setIsDrawerOpen(true);
     loadProviderDetails(prov.id);
@@ -1365,7 +1388,14 @@ export const Providers: React.FC = () => {
       // mencatatnya bila memang berubah). Sapuan review
       // 6464864035: bacaan konfirmasi itu daftar penyedia saja
       // (alasan di jalur sukses di atas), bukan loadData().
-      invalidasiHasilUjiProvider(provId);
+      // Sapuan temuan 3 Blacksmith PR h-black01#1 ronde 1:
+      // memilih preset yang sudah aktif ditolak 400
+      // no_changes — terbukti tidak diterapkan, bukti uji
+      // jalur kini tidak diinvalidasi karenanya (bacaan
+      // konfirmasi tetap berjalan).
+      if (!galatTanpaPerubahan(err)) {
+        invalidasiHasilUjiProvider(provId);
+      }
       await refetchProviders();
     } finally {
       setSelectingProxyPresetPerProvider((prev) => {

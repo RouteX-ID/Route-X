@@ -228,11 +228,15 @@ export const PricingDrawer: React.FC<PricingDrawerProps> = ({ mapping, provider,
       }
       // Sapuan review 6447791558: pasang harga yang gagal bisa
       // terapan di server — katalog + riwayat harga dimuat
-      // ulang membaca harga sebenarnya.
+      // ulang membaca harga sebenarnya. Sapuan temuan 4
+      // Blacksmith PR h-black01#1 ronde 1: batalkan dulu
+      // bacaan harga terbang seperti jalur sukses di atas —
+      // invalidasi saja memakai ulang promise pra-simpan itu
+      // dan harga lama tampil sebagai harga kini.
       onHargaBerubah?.(mapping.id);
-      void queryClient?.invalidateQueries({
-        queryKey: ['hargaPemetaan', mapping.id],
-      });
+      void queryClient
+        ?.cancelQueries({ queryKey: ['hargaPemetaan', mapping.id] })
+        .then(() => queryClient.invalidateQueries({ queryKey: ['hargaPemetaan', mapping.id] }));
       if (mappingIdRef.current === mapping.id) await muat();
     } finally {
       setMenyimpan(false);

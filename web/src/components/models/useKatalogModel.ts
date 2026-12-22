@@ -1,5 +1,10 @@
 import { useMemo } from 'react';
-import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  useQueries,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query';
 import { api } from '../../api/client';
 import type { Model, Price, Provider, ProviderModel } from '../../types';
 import { pesanGalatMentah } from '../../utils/error';
@@ -30,6 +35,23 @@ const antreanHarga = buatAntrean(4);
 const antreanPemetaan = buatAntrean(4);
 
 const KUNCI_KANONIK = ['katalogModel', 'kanonik'] as const;
+
+// Review Blacksmith PR h-black01#1 ronde 1 temuan 4:
+// katalog kanonis dimuat berhalaman (listAll mengikuti
+// kursor). invalidateQueries saja dapat memakai ulang
+// promise muat awal yang masih terbang — halaman pertama
+// yang sudah diterima sebelum mutasi tidak diminta ulang,
+// jadi hitungan model kartu menghitung pemetaan yang baru
+// dihapus/ditambah. Batalkan dulu bacaan terbang itu (pola
+// segarkanHarga di bawah), baru invalidasi memaksa bacaan
+// pascamutasi utuh. Hanya kunci kanonik; invalidasi query
+// lain tidak berubah.
+export async function segarkanKatalogKanonis(
+  client: QueryClient,
+): Promise<void> {
+  await client.cancelQueries({ queryKey: KUNCI_KANONIK });
+  await client.invalidateQueries({ queryKey: KUNCI_KANONIK });
+}
 
 export function useModelKanonik() {
   return useQuery({
