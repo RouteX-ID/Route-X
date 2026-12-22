@@ -14,6 +14,11 @@ export interface EgressProbeFeedbackData {
   // membedakan rotasi kredensial tertopeng — dipertahankan
   // berlabel historis, bukan dihapus.
   historis?: boolean;
+  // Review 6455343332: hasil sehat probe yang pool-nya diubah
+  // lokal selagi probe berjalan disimpan sebagai entri
+  // historis berlabel konfigurasi lama dengan telemetri penuh
+  // (IP keluar/negara/PoP), bukan hanya toast nama+latensi.
+  konfigurasiLama?: boolean;
   result: EgressProbeResult;
 }
 
@@ -81,8 +86,14 @@ export const EgressProbeFeedback: React.FC<EgressProbeFeedbackProps> = ({
               ? t('egress.gatewayMerespons', { status: result.http_status })
               : t('egress.koneksiBerhasil')}
         </p>
-        {feedback.historis && (
-          <p className="font-medium">{t('egress.hasilProbeHistoris')}</p>
+        {(feedback.konfigurasiLama || feedback.historis) && (
+          <p className="font-medium">
+            {t(
+              feedback.konfigurasiLama
+                ? 'egress.hasilProbeKonfigurasiLamaPanel'
+                : 'egress.hasilProbeHistoris',
+            )}
+          </p>
         )}
         {result.exit_ip && (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-label text-text-secondary font-mono">

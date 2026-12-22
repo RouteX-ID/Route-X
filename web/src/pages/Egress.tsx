@@ -69,8 +69,10 @@ export const Egress: React.FC = () => {
   // Generasi mutasi per pool: naik hanya saat pool itu sendiri
   // diubah/dihapus (lihat segarkanKueriEgress). Probe menangkap
   // generasi pool-nya saat dimulai; penyelesaian sesudah
-  // generasi itu naik milik konfigurasi lama dan dilaporkan
-  // toast berlabel, bukan panel kini.
+  // generasi itu naik milik konfigurasi lama — hasil sehatnya
+  // disimpan entri historis berlabel konfigurasi lama dengan
+  // telemetri penuh (review 6455343332), bukan panel kini dan
+  // bukan hanya toast nama+latensi.
   const generasiProbePoolRef = useRef<Map<string, number>>(new Map());
   // B-1072 (Putaran #20 K-02): pool yang sedang dihapus — pola
   // B-1050: ref sinkron menahan klik kedua bahkan sebelum render
@@ -95,6 +97,16 @@ export const Egress: React.FC = () => {
     // rekonsiliasi → tetap bukti kini. Kesehatan/latensi/
     // updated_at dikecualikan — probe sendiri menulisnya.
     sidikKonfigurasi: string | null;
+    // Review 6455343332: versi permintaan daftar terakhir yang
+    // sudah diterbitkan saat entri ini disimpan. Hanya bacaan
+    // daftar yang diterbitkan SESUDAH entri tersimpan (versi
+    // lebih besar) yang segar untuk entri ini — bacaan itu
+    // memastikan pool absen/berubah tanpa peduli seq probe
+    // pemilik entri. Permintaan yang sudah berjalan sebelum
+    // entri tersimpan bisa mendahului pembuatan pool-nya dan
+    // tidak memangkas panelnya; rekonsiliasi probe pemiliknya
+    // sendiri yang menilai.
+    versiPermintaanDaftarSaatSimpan: number;
   }
   const sidikKonfigurasiPool = (pool: EgressPool): string =>
     JSON.stringify([
@@ -194,6 +206,7 @@ export const Egress: React.FC = () => {
         versiData: versiDataTampilRef.current,
         seq,
         sidikKonfigurasi,
+        versiPermintaanDaftarSaatSimpan: loadSeqRef.current,
       });
       return berikut;
     });
@@ -208,8 +221,9 @@ export const Egress: React.FC = () => {
   // sesi probe itu sendiri, dan membersihkan entri pool lain
   // di sana membuang bukti yang baru saja disimpan per pool
   // (probe B selesai sesudah A: rekonsiliasi B menghapus panel
-  // A). Entri pool yang probe-nya gagal/berkonfigurasi lama
-  // sudah dibersihkan saat probe itu dimulai.
+  // A). Entri pool yang probe-nya gagal sudah dibersihkan
+  // saat probe itu dimulai; hasil sehat berkonfigurasi lama
+  // disimpan historis berlabel (review 6455343332).
   // Review 6454452066: kedua jenis reload kini membandingkan
   // konfigurasi terbaca terhadap snapshot pemilik feedback —
   // pool berubah dilabeli historis (termasuk pada
@@ -218,7 +232,12 @@ export const Egress: React.FC = () => {
   // reload biasa tetap mengakhiri klaim kini semua entri
   // lama (rotasi kredensial tertopeng tidak terbedakan)
   // tetapi buktinya awet berlabel historis, tidak dihapus.
-  const loadPools = async (rekonsiliasiProbeSeq?: number) => {
+  // Review 6455343332: kesegaran bacaan untuk satu entri
+  // dinilai dari versi permintaan daftar, bukan seq probe
+  // pemilik entri/rekonsiliasi — panel yatim dulu dipertahankan
+  // hanya karena seq probe pemiliknya lebih besar dari seq
+  // rekonsiliasi yang daftar segarnya memastikan pool absen.
+  const loadPools = async (rekonsiliasiProbe = false) => {
     const seq = ++loadSeqRef.current;
     setIsLoading(true);
     try {
@@ -235,12 +254,20 @@ export const Egress: React.FC = () => {
       // dengan snapshot pemilik feedback; konfigurasi yang
       // berubah pada reload mana pun (termasuk rekonsiliasi
       // probe pool lain) dilabeli historis. Sapuan
-      // 6453683757: entri pool yang sudah tidak ada di daftar
-      // yang diterapkan adalah panel yatim (pool dihapus
-      // konsol lain) dan dipangkas pada reload mana pun,
-      // kecuali entri probe yang lebih baru dari rekonsiliasi
-      // ini — daftar rekonsiliasi lama bisa mendahului
-      // pembuatan pool entri baru itu.
+      // 6453683757 + review 6455343332: entri pool yang sudah
+      // tidak ada di daftar segar yang diterapkan adalah panel
+      // yatim (pool dihapus konsol lain) dan dipangkas tanpa
+      // peduli seq probe pemiliknya — segar berarti permintaan
+      // daftar ini diterbitkan sesudah entri tersimpan (versi
+      // permintaan daftar lebih besar dari versi saat simpan).
+      // Permintaan yang sudah berjalan sebelum entri tersimpan
+      // bisa mendahului pembuatan pool entri itu, jadi bacaan
+      // lama itu tidak memangkas/menilai rekonsiliasi atasnya;
+      // rekonsiliasi probe pemiliknya sendiri (diterbitkan
+      // sesudah entri tersimpan) yang menilai. Bacaan lama
+      // juga tidak menimpa state baru: penjaga versiDataTampil
+      // di atas membuang bacaan yang lebih lama dari data
+      // tampil.
       const poolTerdaftar = new Map(
         (res.items || []).map((p) => [p.id, p] as const),
       );
@@ -248,31 +275,25 @@ export const Egress: React.FC = () => {
         let berikut: Map<string, EntriProbePool> | null = null;
         for (const [poolId, entri] of prev) {
           const poolKini = poolTerdaftar.get(poolId);
-          const yatim =
-            poolKini === undefined &&
-            (rekonsiliasiProbeSeq === undefined ||
-              entri.seq <= rekonsiliasiProbeSeq);
-          if (yatim) {
-            berikut ??= new Map(prev);
-            berikut.delete(poolId);
+          const daftarSegarUntukEntri =
+            seq > entri.versiPermintaanDaftarSaatSimpan;
+          if (poolKini === undefined) {
+            if (daftarSegarUntukEntri) {
+              berikut ??= new Map(prev);
+              berikut.delete(poolId);
+            }
             continue;
           }
-          // Entri probe yang lebih baru dari rekonsiliasi ini
-          // tidak dinilai daftar rekonsiliasi lama itu —
-          // rekonsiliasinya sendiri yang membandingkan.
-          if (
-            poolKini === undefined ||
-            entri.feedback.historis ||
-            (rekonsiliasiProbeSeq !== undefined &&
-              entri.seq > rekonsiliasiProbeSeq)
-          ) {
-            continue;
-          }
+          if (entri.feedback.historis) continue;
+          // Rekonsiliasi dari permintaan yang mendahului entri
+          // tidak menilai entri itu; rekonsiliasi segar menilai
+          // tanpa peduli seq probe pemilik entri.
+          if (rekonsiliasiProbe && !daftarSegarUntukEntri) continue;
           const konfigurasiBerubah =
             entri.sidikKonfigurasi === null ||
             entri.sidikKonfigurasi !== sidikKonfigurasiPool(poolKini);
           const kedaluwarsaReloadBiasa =
-            rekonsiliasiProbeSeq === undefined && seq > entri.versiData;
+            !rekonsiliasiProbe && seq > entri.versiData;
           if (konfigurasiBerubah || kedaluwarsaReloadBiasa) {
             berikut ??= new Map(prev);
             berikut.set(poolId, {
@@ -402,7 +423,8 @@ export const Egress: React.FC = () => {
     // Review 6452445830 (sapuan pola uji model): probe yang
     // pool-nya diubah selagi berjalan adalah permintaan asal
     // yang hasilnya wajib dilaporkan berlabel konfigurasi pool
-    // lama — bukan dibuang senyap, bukan banner kini.
+    // lama — bukan dibuang senyap, bukan banner kini; hasil
+    // sehatnya entri historis bertelemetri penuh (6455343332).
     // Review 6453040817: label itu dinilai tanpa syarat seq —
     // pool yang diubah DAN tergantikan probe pool lain tetap
     // hasil konfigurasi lama. Kegagalan probe tergantikan
@@ -464,15 +486,45 @@ export const Egress: React.FC = () => {
       const isHealthy =
         (res.status === 'healthy' || res.success === true) &&
         typeof res.latency_ms === 'number';
-      if (konfigurasiPoolBerubah() || poolSudahTerhapusDiketahui()) {
-        // Hasil konfigurasi pool lama / pool yang sudah
-        // diketahui terhapus dari daftar terbaru: dilaporkan
-        // toast berlabel, bukan panel kini (review 6452445830
-        // + 6454452066) — berlaku juga bila probe ini
-        // tergantikan probe pool lain (review 6453040817).
-        // Entri pool ini sudah dibersihkan saat probe dimulai;
-        // entri pool lain tidak disentuh.
+      if (poolSudahTerhapusDiketahui()) {
+        // Pool sudah diketahui terhapus dari daftar terbaru:
+        // dilaporkan toast berlabel, tanpa panel yatim (review
+        // 6454452066) — berlaku juga bila probe ini tergantikan
+        // probe pool lain (review 6453040817). Entri pool ini
+        // sudah dibersihkan saat probe dimulai; entri pool lain
+        // tidak disentuh.
         if (isHealthy) {
+          toast.success(
+            `${namaPool ?? id} · ${res.latency_ms} ms${labelKonfigurasiLama()}`,
+            undefined,
+            { dedupeKey: kunciDedupProbe },
+          );
+        } else {
+          umumkanGalatProbe(
+            res.message || res.error || t('egress.proksiTidakMerespons'),
+          );
+        }
+      } else if (konfigurasiPoolBerubah()) {
+        // Review 6455343332: edit lokal pool menaikkan generasi
+        // sebelum probe kembali — hasil sehatnya milik
+        // konfigurasi lama dan telemetri penuhnya (IP keluar/
+        // negara/PoP) tidak boleh hilang menyisakan toast
+        // nama+latensi. Simpan sebagai entri historis berlabel
+        // konfigurasi lama (bukan panel kini) di samping toast
+        // berlabel yang sama; kegagalan tetap toast galat
+        // bernama pool berlabel lama.
+        if (isHealthy) {
+          simpanProbeFeedbackPool(
+            {
+              poolId: id,
+              poolName: namaPool,
+              historis: true,
+              konfigurasiLama: true,
+              result: res,
+            },
+            seq,
+            sidikKonfigurasiAwal,
+          );
           toast.success(
             `${namaPool ?? id} · ${res.latency_ms} ms${labelKonfigurasiLama()}`,
             undefined,
@@ -507,7 +559,7 @@ export const Egress: React.FC = () => {
           res.message || res.error || t('egress.proksiTidakMerespons'),
         );
       }
-      void loadPools(seq);
+      void loadPools(true);
     } catch (err: unknown) {
       // Review 6453040817: galat jaringan probe tergantikan
       // pool lain juga tidak ditekan — sama seperti respons
@@ -516,7 +568,7 @@ export const Egress: React.FC = () => {
       umumkanGalatProbe(
         t('egress.ujiKoneksiGagal', { pesan: getErrorMessage(err) }),
       );
-      if (probeUsang()) void loadPools(seq);
+      if (probeUsang()) void loadPools(true);
     } finally {
       // CodeRabbit PR #282: hanya run terbaru pool ini yang
       // membersihkan indikatornya.

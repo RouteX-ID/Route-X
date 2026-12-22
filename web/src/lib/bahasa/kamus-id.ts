@@ -1719,6 +1719,7 @@ export const kamusId = {
   'egress.ujiKoneksiGagal': 'Uji koneksi egress gagal: {pesan}',
   'egress.hasilProbeKonfigurasiLama': 'hasil konfigurasi pool lama — konfigurasi kini belum terverifikasi',
   'egress.hasilProbeHistoris': 'Hasil historis — jalur kini belum terverifikasi',
+  'egress.hasilProbeKonfigurasiLamaPanel': 'Hasil konfigurasi pool lama — konfigurasi kini belum terverifikasi',
   'egress.tanpaNama': 'tanpa nama',
   'egress.proksiJenis': 'PROKSI',
   'egress.terhubung': 'Terhubung',

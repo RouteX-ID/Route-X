@@ -1719,6 +1719,7 @@ export const kamusEn: Record<KunciBahasa, string> = {
   'egress.ujiKoneksiGagal': 'Egress connection test failed: {pesan}',
   'egress.hasilProbeKonfigurasiLama': 'result for the previous pool configuration — current configuration not yet verified',
   'egress.hasilProbeHistoris': 'Historical result — current path not yet verified',
+  'egress.hasilProbeKonfigurasiLamaPanel': 'Result for the previous pool configuration — current configuration not yet verified',
   'egress.tanpaNama': 'unnamed',
   'egress.proksiJenis': 'PROXY',
   'egress.terhubung': 'Connected',

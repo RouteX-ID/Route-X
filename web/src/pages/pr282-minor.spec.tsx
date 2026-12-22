@@ -135,6 +135,14 @@ import type { MuatKuotaBerjalan } from '../components/providers/types';
 // panel kini, entri pool lain awet); kuota refresh=false
 // juga berkerja upstream untuk replay mutasi gagal (spec
 // klien, dedup + bacaan koleksi biasa tetap terlindungi).
+// Review 6455343332: edit lokal pool selagi probe berjalan
+// (generasi naik sebelum probe kembali) menyimpan hasil sehat
+// sebagai entri historis berlabel konfigurasi lama dengan
+// telemetri penuh, bukan hanya toast nama+latensi; panel yatim
+// dinilai dari versi permintaan daftar — daftar segar yang
+// diterbitkan sesudah entri tersimpan memangkas/menandai
+// historis tanpa peduli seq probe pemilik, bacaan yang sudah
+// berjalan sebelum entri tersimpan tidak memangkasnya.
 
 vi.mock('focus-trap-react', async () => {
   const { Passthrough } = await import('../test/mock-bersama');
@@ -3420,7 +3428,7 @@ describe('PR #282 review 6451222859 — rekonsiliasi probe, mutasi per pool, lab
     expect(await screen.findByText(/203\.0\.113\.3/)).toBeInTheDocument();
   });
 
-  it('ubah pool yang sama selagi probe-nya berjalan: toast hasil berlabel konfigurasi pool lama, tanpa banner kini', async () => {
+  it('ubah pool yang sama selagi probe-nya berjalan: entri historis konfigurasi lama bertelemetri + toast berlabel, tanpa banner kini (6455343332)', async () => {
     const tunda = tundaPerId<ReturnType<typeof hasilSehat>>();
     mockEgressTest.mockImplementation((id: string) => tunda.impl(id));
     render(bungkus(<Egress />));
@@ -3445,9 +3453,16 @@ describe('PR #282 review 6451222859 — rekonsiliasi probe, mutasi per pool, lab
     await act(async () => {
       tunda.selesaikan('pool-a', hasilSehat('203.0.113.4'));
     });
-    // Banner hasil kini tidak terpasang, tetapi hasil probe
-    // asal tetap dilaporkan toast berlabel konfigurasi lama.
-    expect(screen.queryByText(/203\.0\.113\.4/)).toBeNull();
+    // Banner hasil kini tidak terpasang; hasil probe asal
+    // awet sebagai entri historis berlabel konfigurasi lama
+    // dengan telemetri penuh (review 6455343332) dan tetap
+    // dilaporkan toast berlabel yang sama.
+    expect(await screen.findByText(/203\.0\.113\.4/)).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /Hasil konfigurasi pool lama — konfigurasi kini belum terverifikasi/,
+      ),
+    ).toBeInTheDocument();
     const panggilanSukses = (
       useToast().toast.success as ReturnType<typeof vi.fn>
     ).mock.calls;
@@ -5020,5 +5035,222 @@ describe('PR #282 review 6454452066 — bukti probe historis + snapshot konfigur
     ).toBe(true);
     expect(screen.queryByText(/203\.0\.113\.1/)).toBeNull();
     expect(screen.getByText(/203\.0\.113\.2/)).toBeInTheDocument();
+  });
+});
+
+describe('PR #282 review 6455343332 — entri historis konfigurasi lama + versi permintaan daftar', () => {
+  const hasilSehat = (ip: string, negara: string, pop: string) => ({
+    status: 'healthy',
+    latency_ms: 42,
+    exit_ip: ip,
+    country: negara,
+    datacenter: pop,
+    checked_at: new Date().toISOString(),
+    message: 'Proxy merespons',
+  });
+  const labelKonfigurasiLamaPanel =
+    /Hasil konfigurasi pool lama — konfigurasi kini belum terverifikasi/;
+  const labelHistoris = /Hasil historis — jalur kini belum terverifikasi/;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockListAll.mockResolvedValue({ items: [PROV_A, PROV_B] });
+    mockEgressList.mockResolvedValue({ items: [POOL_A, POOL_B] });
+    mockEgressUpdate.mockResolvedValue({});
+    mockToggle.mockResolvedValue({});
+    mockCredentialToggle.mockResolvedValue({});
+    mockListOAuthSessions.mockResolvedValue({ items: [] });
+  });
+
+  it('arsitektur: edit lokal pool A selagi probe berjalan → entri historis konfigurasi lama bertelemetri penuh + toast berlabel', async () => {
+    const tunda = tundaPerId<ReturnType<typeof hasilSehat>>();
+    mockEgressTest.mockImplementation((id: string) => tunda.impl(id));
+    render(bungkus(<Egress />));
+    expect(await screen.findByText('Pool Alpha')).toBeInTheDocument();
+    const [ujiA, ujiB] = screen.getAllByRole('button', { name: /Uji Ping/ });
+
+    // Bukti pool B terpasang lebih dulu.
+    fireEvent.click(ujiB);
+    await act(async () => {
+      tunda.selesaikan('pool-b', hasilSehat('203.0.113.2', 'France', 'CDG-1'));
+    });
+    expect(await screen.findByText(/203\.0\.113\.2/)).toBeInTheDocument();
+
+    // Probe A berjalan; pool A diubah lokal (generasi naik)
+    // sebelum probe kembali.
+    fireEvent.click(ujiA);
+    mockEgressList.mockResolvedValue({
+      items: [{ ...POOL_A, weight: 50 }, POOL_B],
+    });
+    const ubah = screen.getAllByRole('button', { name: 'Ubah' });
+    fireEvent.click(ubah[0]);
+    await act(async () => {
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Simpan Perubahan' }),
+      );
+    });
+    expect(mockEgressUpdate).toHaveBeenCalledWith(
+      'pool-a',
+      expect.anything(),
+    );
+
+    // Hasil sehat konfigurasi lama: telemetri penuh awet
+    // sebagai entri historis berlabel konfigurasi lama —
+    // bukan hanya toast nama+latensi, bukan panel kini.
+    await act(async () => {
+      tunda.selesaikan('pool-a', hasilSehat('203.0.113.1', 'Germany', 'FRA-1'));
+    });
+    expect(await screen.findByText(/203\.0\.113\.1/)).toBeInTheDocument();
+    expect(screen.getByText('Germany')).toBeInTheDocument();
+    expect(screen.getByText('FRA-1')).toBeInTheDocument();
+    expect(screen.getByText(labelKonfigurasiLamaPanel)).toBeInTheDocument();
+    const panggilanSukses = (
+      useToast().toast.success as ReturnType<typeof vi.fn>
+    ).mock.calls;
+    expect(
+      panggilanSukses.some(
+        ([pesan]) =>
+          String(pesan).includes('Pool Alpha') &&
+          String(pesan).includes('hasil konfigurasi pool lama'),
+      ),
+    ).toBe(true);
+    // Bukti pool B tetap tampil (reload edit A melabelinya
+    // historis, telemetrinya tidak hilang).
+    expect(screen.getByText(/203\.0\.113\.2/)).toBeInTheDocument();
+    expect(screen.getByText('France')).toBeInTheDocument();
+    expect(screen.getByText('CDG-1')).toBeInTheDocument();
+  });
+
+  // Antrean bacaan daftar tertunda: tiap panggilan list
+  // sesudah muat awal menunggu penyelesaian eksplisit agar
+  // urutan terbit vs tersimpan entri terkendali.
+  const antreDaftarTertunda = () => {
+    const penyelesai: Array<(v: { items: EgressPool[] }) => void> = [];
+    let panggilan = 0;
+    mockEgressList.mockImplementation(() => {
+      panggilan += 1;
+      if (panggilan === 1) {
+        return Promise.resolve({ items: [POOL_A, POOL_B] });
+      }
+      return new Promise<{ items: EgressPool[] }>((res) => {
+        penyelesai.push(res);
+      });
+    });
+    return penyelesai;
+  };
+
+  it('minor: daftar segar memastikan pool absen memangkas panel yatim tanpa peduli seq probe pemilik', async () => {
+    const daftar = antreDaftarTertunda();
+    const tunda = tundaPerId<ReturnType<typeof hasilSehat>>();
+    mockEgressTest.mockImplementation((id: string) => tunda.impl(id));
+    render(bungkus(<Egress />));
+    expect(await screen.findByText('Pool Alpha')).toBeInTheDocument();
+    const [ujiA, ujiB] = screen.getAllByRole('button', { name: /Uji Ping/ });
+
+    // Probe B mulai lebih dulu (seq pemilik rekonsiliasi
+    // lebih kecil), probe A sesudahnya dan selesai lebih
+    // dulu: panel A tersimpan, rekonsiliasinya membaca A ada.
+    fireEvent.click(ujiB);
+    fireEvent.click(ujiA);
+    await act(async () => {
+      tunda.selesaikan('pool-a', hasilSehat('203.0.113.1', 'Germany', 'FRA-1'));
+    });
+    expect(await screen.findByText(/203\.0\.113\.1/)).toBeInTheDocument();
+    await act(async () => {
+      daftar[0]({ items: [POOL_A, POOL_B] });
+    });
+    expect(screen.getByText(/203\.0\.113\.1/)).toBeInTheDocument();
+
+    // Probe B selesai; rekonsiliasinya diterbitkan SESUDAH
+    // entri A tersimpan (daftar segar untuk entri A) dan
+    // memastikan A absen (dihapus konsol lain). Panel A
+    // dipangkas walau seq probe pemiliknya lebih besar dari
+    // seq probe rekonsiliasi ini.
+    await act(async () => {
+      tunda.selesaikan('pool-b', hasilSehat('203.0.113.2', 'France', 'CDG-1'));
+    });
+    expect(await screen.findByText(/203\.0\.113\.2/)).toBeInTheDocument();
+    await act(async () => {
+      daftar[1]({ items: [POOL_B] });
+    });
+    await vi.waitFor(() =>
+      expect(screen.queryByText(/203\.0\.113\.1/)).toBeNull(),
+    );
+    expect(screen.getByText(/203\.0\.113\.2/)).toBeInTheDocument();
+  });
+
+  it('minor: daftar segar menandai historis panel berubah tanpa peduli seq probe pemilik', async () => {
+    const daftar = antreDaftarTertunda();
+    const tunda = tundaPerId<ReturnType<typeof hasilSehat>>();
+    mockEgressTest.mockImplementation((id: string) => tunda.impl(id));
+    render(bungkus(<Egress />));
+    expect(await screen.findByText('Pool Alpha')).toBeInTheDocument();
+    const [ujiA, ujiB] = screen.getAllByRole('button', { name: /Uji Ping/ });
+
+    fireEvent.click(ujiB);
+    fireEvent.click(ujiA);
+    await act(async () => {
+      tunda.selesaikan('pool-a', hasilSehat('203.0.113.1', 'Germany', 'FRA-1'));
+    });
+    expect(await screen.findByText(/203\.0\.113\.1/)).toBeInTheDocument();
+    await act(async () => {
+      daftar[0]({ items: [POOL_A, POOL_B] });
+    });
+    expect(screen.queryByText(labelHistoris)).toBeNull();
+
+    // Rekonsiliasi B (seq pemilik lebih kecil) diterbitkan
+    // sesudah entri A tersimpan dan membaca konfigurasi A
+    // berubah: A dilabeli historis bertelemetri awet, B yang
+    // tidak berubah tetap bukti kini.
+    await act(async () => {
+      tunda.selesaikan('pool-b', hasilSehat('203.0.113.2', 'France', 'CDG-1'));
+    });
+    expect(await screen.findByText(/203\.0\.113\.2/)).toBeInTheDocument();
+    await act(async () => {
+      daftar[1]({ items: [{ ...POOL_A, weight: 25 }, POOL_B] });
+    });
+    await vi.waitFor(() =>
+      expect(screen.getAllByText(labelHistoris)).toHaveLength(1),
+    );
+    expect(screen.getByText(/203\.0\.113\.1/)).toBeInTheDocument();
+    expect(screen.getByText('Germany')).toBeInTheDocument();
+    expect(screen.getByText(/203\.0\.113\.2/)).toBeInTheDocument();
+  });
+
+  it('bacaan daftar yang sudah berjalan sebelum entri tersimpan tidak memangkas panelnya', async () => {
+    const daftar = antreDaftarTertunda();
+    const tunda = tundaPerId<ReturnType<typeof hasilSehat>>();
+    mockEgressTest.mockImplementation((id: string) => tunda.impl(id));
+    render(bungkus(<Egress />));
+    expect(await screen.findByText('Pool Alpha')).toBeInTheDocument();
+    const [ujiA, ujiB] = screen.getAllByRole('button', { name: /Uji Ping/ });
+
+    // Probe B selesai lebih dulu: rekonsiliasinya (daftar[0])
+    // diterbitkan sebelum entri A ada dan snapshot-nya belum
+    // memuat A (pool baru dibuat sesudah snapshot itu).
+    fireEvent.click(ujiB);
+    fireEvent.click(ujiA);
+    await act(async () => {
+      tunda.selesaikan('pool-b', hasilSehat('203.0.113.2', 'France', 'CDG-1'));
+    });
+    expect(await screen.findByText(/203\.0\.113\.2/)).toBeInTheDocument();
+    await act(async () => {
+      tunda.selesaikan('pool-a', hasilSehat('203.0.113.1', 'Germany', 'FRA-1'));
+    });
+    expect(await screen.findByText(/203\.0\.113\.1/)).toBeInTheDocument();
+
+    // Bacaan lama daftar[0] tiba sesudah entri A tersimpan
+    // tanpa A: tidak memangkas panel A. Rekonsiliasi A
+    // sendiri (daftar[1], segar) membaca A ada dan panelnya
+    // tetap bukti kini.
+    await act(async () => {
+      daftar[0]({ items: [POOL_B] });
+    });
+    expect(screen.getByText(/203\.0\.113\.1/)).toBeInTheDocument();
+    await act(async () => {
+      daftar[1]({ items: [POOL_A, POOL_B] });
+    });
+    expect(screen.getByText(/203\.0\.113\.1/)).toBeInTheDocument();
+    expect(screen.queryByText(labelHistoris)).toBeNull();
   });
 });
