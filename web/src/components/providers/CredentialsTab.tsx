@@ -596,8 +596,17 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     // sampai muat lama benar-benar selesai, nilai ulang
     // keusangan sesudah penahanan (epoch/generasi yang bergerak
     // lagi selagi menahan membatalkan fetch ini tanpa biaya
-    // upstream), lalu fetch segar dengan refresh=true agar
-    // cache hasil fetch lama pun tidak disajikan ulang.
+    // upstream), lalu fetch dengan pilihan refresh pemanggil
+    // apa adanya (review 6456531246). Retry cache-eligible
+    // (tombol Kuota tanpa data, refresh=false) tidak dipaksa
+    // refresh=true hanya karena sempat menahan fetch:
+    // pemaksaan itu melewati cache backend yang masih valid
+    // dan galat upstream-nya menghilangkan data yang cache
+    // itu bisa sajikan. Verifikasi segar adalah pilihan
+    // eksplisit operator (tombol Segarkan sesudah data tampil,
+    // refresh=true) — hanya pilihan itu yang mengganti slot
+    // cache; hasil lama yang dibuang cek epoch/generasi di
+    // klien tidak dengan sendirinya mengganti slot itu.
     // Registri berjalan milik halaman membuat penahanan ini
     // tetap berlaku sesudah tab unmount/remount; fallback lokal
     // uji unit tanpa induk: bendera memuat halaman tanpa entri
@@ -638,12 +647,15 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
       // epoch baru bisa meminjam penyelesaian (termasuk galat)
       // muat pra-reload. Signal tidak pernah diabort: cek
       // generasi+epoch di bawah tetap menilai sukses/gagalnya.
-      // Muat yang sempat menahan fetch memaksa refresh segar
-      // (review 6453040817 di atas).
+      // Pilihan refresh pemanggil diteruskan apa adanya walau
+      // muat ini sempat menahan fetch (review 6456531246 di
+      // atas) — penahanan memisahkan dedup backend, bukan
+      // menaikkan retry cache-eligible menjadi verifikasi
+      // segar paksa.
       const data = await api.providers.oauthSessionQuota(
         provId,
         sessionId,
-        berjalan ? true : refresh,
+        refresh,
         new AbortController().signal,
       );
       // Sesi di-refresh/dihapus/diganti jalurnya selagi muat
