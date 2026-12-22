@@ -22,7 +22,7 @@ import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 import { pesanGalatMentah } from '../../utils/error';
 import { useStatusSalin } from '../../lib/useStatusSalin';
 import { usePendingPerId } from '../../lib/usePendingPerId';
-import type { FieldProviderTermutasi, KeadaanKuotaSesi } from './types';
+import type { FieldProviderTermutasi, KeadaanKuotaSesi, MuatKuotaBerjalan } from './types';
 
 export interface CredentialsTabProps {
   selectedProvider: Provider;
@@ -131,6 +131,14 @@ export interface CredentialsTabProps {
   // token lama sebelum refresh di konsol lain) tidak terbit
   // sesudah laci dibuka lagi. Opsional: fallback ref lokal.
   epochReloadKuotaRef?: React.RefObject<Map<string, number>>;
+  // Review 6453040817: registri muat kuota berjalan milik
+  // halaman (token generasi:epoch + promise selesai) —
+  // muat epoch/generasi baru yang dimulai selagi muat lama
+  // berjalan menahan fetch-nya sampai muat lama selesai lalu
+  // fetch segar, karena dedup backend (cache.klaim) menyajikan
+  // hasil fetch lama yang sama ke request baru walau signal
+  // frontend-nya terpisah. Opsional: fallback ref lokal.
+  kuotaBerjalanRef?: React.RefObject<Map<string, MuatKuotaBerjalan>>;
 }
 
 export const CredentialsTab: React.FC<CredentialsTabProps> = ({
@@ -163,6 +171,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
   setKuotaPerSesi: setKuotaPerSesiProp,
   generasiKuotaRef: generasiKuotaRefProp,
   epochReloadKuotaRef: epochReloadKuotaRefProp,
+  kuotaBerjalanRef: kuotaBerjalanRefProp,
 }) => {
   const { t } = useBahasa();
   const [isAddingKeyInline, setIsAddingKeyInline] = useState(false);
@@ -215,8 +224,11 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
   // memuat tampil mengaktifkan lagi tombolnya, jadi klik
   // berikutnya wajib benar-benar memuat (bukan no-op oleh guard
   // muat lama), dan finally muat lama tidak boleh menghapus
-  // guard muat penggantinya.
-  const kuotaBerjalanRef = useRef<Map<string, string>>(new Map());
+  // guard muat penggantinya. Review 6453040817: registri ini
+  // milik halaman bila diteruskan (fallback lokal di bawah,
+  // sesudah kuotaPerSesi/generasi/epoch) dan entri-nya membawa
+  // promise selesai muat pemiliknya untuk penahanan fetch
+  // epoch baru (lihat handleMuatKuota).
   // B-984 + CodeRabbit PR #282: sesi OAuth yang sedang dialihkan
   // (PUT berjalan) dilacak per ID — tombol Siaga/Aktifkan sesi itu
   // nonaktif selama pending, toggle sesi lain tidak
@@ -264,6 +276,10 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
   const epochReloadKuotaRefLokal = useRef<Map<string, number>>(new Map());
   const epochReloadKuotaRef =
     epochReloadKuotaRefProp ?? epochReloadKuotaRefLokal;
+  const kuotaBerjalanRefLokal = useRef<Map<string, MuatKuotaBerjalan>>(
+    new Map(),
+  );
+  const kuotaBerjalanRef = kuotaBerjalanRefProp ?? kuotaBerjalanRefLokal;
   const invalidasiKuotaSesi = (sessionId: string) => {
     generasiKuotaRef.current.set(
       sessionId,
@@ -569,15 +585,33 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     // sama menahan klik kedua; token berbeda berarti epoch/
     // generasi sudah bergerak dan bendera memuat tampil sudah
     // dibersihkan halaman/invalidasi — klik ini muat pengganti
-    // yang sah, bukan no-op. Sapuan review 6444390123: ref ini
-    // lokal tab dan reset saat tab unmount — bendera `memuat`
-    // halaman tanpa guard lokal (muat instance lama, epoch sama)
-    // tetap menahan muat kedua sesudah operator kembali.
+    // yang sah, bukan no-op.
+    // Review 6453040817: muat pengganti itu TIDAK langsung
+    // fetch selagi muat lama berjalan. Signal identitas per
+    // muat hanya memisahkan dedup klien; dedup backend
+    // (cache.klaim) tetap menunggu fetch lama dan menyajikan
+    // hasil pra-reload yang sama ke request epoch baru, dan
+    // cek epoch muat baru meloloskannya sebagai keadaan kini.
+    // Cara jujur terkecil tanpa ubah backend: tahan fetch
+    // sampai muat lama benar-benar selesai, nilai ulang
+    // keusangan sesudah penahanan (epoch/generasi yang bergerak
+    // lagi selagi menahan membatalkan fetch ini tanpa biaya
+    // upstream), lalu fetch segar dengan refresh=true agar
+    // cache hasil fetch lama pun tidak disajikan ulang.
+    // Registri berjalan milik halaman membuat penahanan ini
+    // tetap berlaku sesudah tab unmount/remount; fallback lokal
+    // uji unit tanpa induk: bendera memuat halaman tanpa entri
+    // registri tetap menahan muat kedua.
     const tokenKuota = `${generasiKuota}:${epochReloadKuota}`;
-    const tokenBerjalan = kuotaBerjalanRef.current.get(sessionId);
-    if (tokenBerjalan === tokenKuota) return;
-    if (kuotaPerSesi[sessionId]?.memuat && tokenBerjalan === undefined) return;
-    kuotaBerjalanRef.current.set(sessionId, tokenKuota);
+    const berjalan = kuotaBerjalanRef.current.get(sessionId);
+    if (berjalan?.token === tokenKuota) return;
+    if (kuotaPerSesi[sessionId]?.memuat && berjalan === undefined) return;
+    let tandaiSelesai!: () => void;
+    const selesai = new Promise<void>((resolve) => {
+      tandaiSelesai = resolve;
+    });
+    const entriBerjalan: MuatKuotaBerjalan = { token: tokenKuota, selesai };
+    kuotaBerjalanRef.current.set(sessionId, entriBerjalan);
     setKuotaPerSesi((prev) => ({
       ...prev,
       // providerId pemilik dicatat agar reload rincian provider
@@ -590,16 +624,26 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
       },
     }));
     try {
+      if (berjalan) {
+        await berjalan.selesai;
+        // Epoch/generasi bergerak lagi selagi menahan: muat ini
+        // sudah usang sebelum fetch-nya terbit — jangan fetch,
+        // jangan sentuh state (pembersih epoch/invalidasi dan
+        // muat pengganti berikutnya pemilik bendera memuat).
+        if (muatKuotaUsang()) return;
+      }
       // Review 6452445830: signal identitas per muat memisahkan
       // request jaringan antar-epoch/generasi — GET identik
       // tanpa signal berbagi promise dedup klien, sehingga muat
       // epoch baru bisa meminjam penyelesaian (termasuk galat)
       // muat pra-reload. Signal tidak pernah diabort: cek
       // generasi+epoch di bawah tetap menilai sukses/gagalnya.
+      // Muat yang sempat menahan fetch memaksa refresh segar
+      // (review 6453040817 di atas).
       const data = await api.providers.oauthSessionQuota(
         provId,
         sessionId,
-        refresh,
+        berjalan ? true : refresh,
         new AbortController().signal,
       );
       // Sesi di-refresh/dihapus/diganti jalurnya selagi muat
@@ -623,9 +667,12 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     } finally {
       // Review 6452445830: hanya lepas guard milik muat ini —
       // finally muat lama tidak menghapus guard penggantinya.
-      if (kuotaBerjalanRef.current.get(sessionId) === tokenKuota) {
+      // Promise selesai selalu di-resolve agar muat pengganti
+      // yang menahan fetch-nya terbangun pada semua jalur.
+      if (kuotaBerjalanRef.current.get(sessionId) === entriBerjalan) {
         kuotaBerjalanRef.current.delete(sessionId);
       }
+      tandaiSelesai();
     }
   };
 

@@ -34,6 +34,22 @@ export interface KeadaanKuotaSesi {
   providerId?: string;
 }
 
+// Review 6453040817: muat kuota yang sedang berjalan per sesi,
+// milik halaman Providers (pemilik kuotaPerSesi/generasi/epoch)
+// agar terbaca instance CredentialsTab berikutnya sesudah
+// unmount. Token = generasi:epoch pemilik muat; selesai =
+// promise yang resolve saat muat itu benar-benar berakhir
+// (termasuk jalur dibuang epoch/generasi). Muat epoch baru yang
+// dimulai selagi muat lama berjalan MENAHAN fetch-nya sampai
+// promise ini selesai, lalu fetch segar (refresh) — signal
+// frontend saja tidak menutup dedup backend (cache.klaim
+// menunggu fetch lama dan menyajikan hasil pra-reload yang
+// sama ke request epoch baru).
+export interface MuatKuotaBerjalan {
+  token: string;
+  selesai: Promise<void>;
+}
+
 export interface ModelTestResult {
   ok: boolean;
   latency_ms: number;
@@ -48,4 +64,14 @@ export interface ModelTestResult {
   // belum terverifikasi untuk konfigurasi kini — bukan bukti
   // jalur/kredensial yang terbaca sesudah reload itu.
   konfigurasiKiniBelumTerverifikasi?: boolean;
+  // Review 6453040817: uji berbayar selesai SESUDAH konfigurasi
+  // berubah selagi inferensi berjalan. Hasilnya disimpan awet
+  // di baris model berlabel konfigurasi lama (toast saja hilang
+  // bila terlewat operator), selalu bersama
+  // konfigurasiKiniBelumTerverifikasi — catatan permintaan
+  // asal, bukan bukti konfigurasi kini. Reload rincian/egress
+  // tidak menghapusnya (sidik terujinya sudah diinvalidasi
+  // mutasi itu); uji baru menimpanya, mutasi/invalidasi
+  // berikutnya membersihkannya seperti hasil lain.
+  hasilKonfigurasiLama?: boolean;
 }

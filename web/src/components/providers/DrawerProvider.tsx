@@ -15,7 +15,7 @@ import { ProviderBrandIcon } from './ProviderIcons';
 import { ModelsTab } from './ModelsTab';
 import { CredentialsTab, type CredentialsTabProps } from './CredentialsTab';
 import { SettingsTab } from './SettingsTab';
-import type { FieldProviderTermutasi, KeadaanKuotaSesi, ModelTestResult } from './types';
+import type { FieldProviderTermutasi, KeadaanKuotaSesi, ModelTestResult, MuatKuotaBerjalan } from './types';
 import type { KeadaanMuat } from '../../lib/keadaanMuat';
 import { labelKesehatan } from '../../lib/labelStatus';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
@@ -52,6 +52,10 @@ export interface DrawerProviderProps {
   // halaman — muat kuota yang dimulai sebelum reload rincian
   // providernya dibuang penyelesaiannya di CredentialsTab.
   epochReloadKuotaRef: React.RefObject<Map<string, number>>;
+  // Review 6453040817: registri muat kuota berjalan milik
+  // halaman — muat epoch baru menahan fetch sampai muat lama
+  // selesai agar tidak meminjam hasil pra-reload dedup backend.
+  kuotaBerjalanRef: React.RefObject<Map<string, MuatKuotaBerjalan>>;
   handleSyncModels: (prov: Provider) => Promise<void>;
   handleTestModel: (modelMapping: ProviderModel) => Promise<void>;
   handleDeleteModel: (modelMapping: ProviderModel) => Promise<void>;
@@ -129,6 +133,7 @@ export const DrawerProvider: React.FC<DrawerProviderProps> = ({
   setKuotaPerSesi,
   generasiKuotaRef,
   epochReloadKuotaRef,
+  kuotaBerjalanRef,
   handleSyncModels,
   handleTestModel,
   handleDeleteModel,
@@ -459,6 +464,7 @@ export const DrawerProvider: React.FC<DrawerProviderProps> = ({
                   setKuotaPerSesi={setKuotaPerSesi}
                   generasiKuotaRef={generasiKuotaRef}
                   epochReloadKuotaRef={epochReloadKuotaRef}
+                  kuotaBerjalanRef={kuotaBerjalanRef}
                   onSidikKonfigurasiBerubah={onSidikKonfigurasiBerubah}
                   onUpdateProvider={(providerId, field) => {
                     // Sapuan review 6444390123 + 6447791558:

@@ -30,6 +30,7 @@ import type {
   FieldProviderTermutasi,
   KeadaanKuotaSesi,
   ModelTestResult,
+  MuatKuotaBerjalan,
 } from '../components/providers/types';
 import { useToast } from '../context/ToastContext';
 import { PageHeader } from '../components/common/PageHeader';
@@ -84,8 +85,12 @@ export const Providers: React.FC = () => {
   // basi. Generasi konfigurasi per provider (dan per model untuk
   // hapus pemetaan) dinaikkan tiap mutasi terkait: hasil lama
   // dibuang, dan penyelesaian uji/probe yang tiba sesudah
-  // perubahan (generasi tangkapan ≠ generasi kini) tidak disimpan
-  // dan tidak diumumkan sebagai keadaan konfigurasi baru.
+  // perubahan (generasi tangkapan ≠ generasi kini) tidak
+  // diumumkan sebagai keadaan konfigurasi baru. Review
+  // 6453040817: penyelesaian uji model berbayar itu kini
+  // disimpan berlabel hasil konfigurasi lama/belum
+  // terverifikasi di baris modelnya (toast saja terlewat
+  // hilang), bukan sebagai verifikasi kini.
   // Pengiriman lintas pindah provider (review 6444390123) tetap:
   // pindah provider bukan mutasi konfigurasi.
   const generasiKonfigurasiRef = useRef<Map<string, number>>(new Map());
@@ -248,6 +253,14 @@ export const Providers: React.FC = () => {
   // bendera memuat-nya di sini juga — penyelesaiannya dibuang,
   // jadi tidak ada yang meresetnya dan tombol Kuota terkunci.
   const epochReloadKuotaRef = useRef<Map<string, number>>(new Map());
+  // Review 6453040817: registri muat kuota berjalan ikut milik
+  // halaman (lihat MuatKuotaBerjalan) — instance tab baru
+  // sesudah unmount wajib tahu muat lama masih berjalan agar
+  // fetch epoch barunya ditahan sampai muat lama selesai,
+  // bukan meminjam hasil pra-reload dari dedup backend.
+  const kuotaBerjalanRef = useRef<Map<string, MuatKuotaBerjalan>>(
+    new Map(),
+  );
   const bersihkanGalatKuotaSaatReloadRincian = (providerId: string) => {
     epochReloadKuotaRef.current.set(
       providerId,
@@ -786,6 +799,12 @@ export const Providers: React.FC = () => {
     const hasil = modelTestResults[provId];
     if (!hasil) return;
     for (const modelId of Object.keys(hasil)) {
+      // Review 6453040817: catatan hasil konfigurasi lama
+      // memang tidak punya sidik teruji yang cocok (mutasinya
+      // menghapus sidik itu) — reload rincian berikutnya tidak
+      // boleh menghapus catatan berlabel itu; ia bukan klaim
+      // konfigurasi kini yang perlu dibuktikan perbandingan ini.
+      if (hasil[modelId].hasilKonfigurasiLama) continue;
       const snap = sidikTerujiRef.current.get(`${provId}:${modelId}`);
       const modelKini = models.find((m) => m.id === modelId);
       if (
@@ -848,11 +867,17 @@ export const Providers: React.FC = () => {
       return;
     }
     for (const [kunci, snap] of sidikTerujiRef.current) {
-      const kini = sidikJalurEgress(egressPools, snap.idPoolRelevan);
-      jalurTeramatiRef.current.set(kunci, kini);
       const pisah = kunci.indexOf(':');
       const provId = kunci.slice(0, pisah);
       const modelId = kunci.slice(pisah + 1);
+      // Review 6453040817 (sapuan efek rincian): catatan hasil
+      // konfigurasi lama tidak diinvalidasi perbandingan jalur
+      // egress — labelnya sudah menyatakan bukan bukti kini.
+      if (modelTestResults[provId]?.[modelId]?.hasilKonfigurasiLama) {
+        continue;
+      }
+      const kini = sidikJalurEgress(egressPools, snap.idPoolRelevan);
+      jalurTeramatiRef.current.set(kunci, kini);
       // Review 6450553323: daftar egress dibaca ulang sesudah uji
       // dimulai (stempel dataUpdatedAt berubah — identitas data
       // bisa tetap sama lewat structural sharing) pada rute
@@ -1054,9 +1079,11 @@ export const Providers: React.FC = () => {
     // penyelesaian ini milik konfigurasi lama: tidak disimpan
     // sebagai verifikasi kini. Review 6452445830: inferensi
     // berbayarnya sudah terkirim, jadi hasil permintaan asal
-    // tetap wajib dilaporkan operator lewat toast berlabel
-    // konfigurasi lama/belum terverifikasi — tidak dibuang
-    // senyap. Pindah provider saja tidak menaikkan generasi,
+    // tetap wajib dilaporkan operator berlabel konfigurasi
+    // lama/belum terverifikasi — tidak dibuang senyap. Review
+    // 6453040817: laporan itu awet di baris model berlabel
+    // sama di samping toast-nya. Pindah provider saja tidak
+    // menaikkan generasi,
     // jadi pengiriman ke pemrakarsa tetap berlaku.
     const generasiUji = generasiKini(provId);
     const generasiModel = generasiKini(`${provId}:${modelMapping.id}`);
@@ -1172,7 +1199,7 @@ export const Providers: React.FC = () => {
       }
       return true;
     };
-    const simpanHasil = (hasil: ModelTestResult) =>
+    const simpanHasil = (hasil: ModelTestResult, hasilLama = false) =>
       setModelTestResults((prev) => ({
         ...prev,
         [provId]: {
@@ -1186,7 +1213,11 @@ export const Providers: React.FC = () => {
             // sebagai bukti konfigurasi kini. Stempel egress
             // dibaca dari cermin ref karena efek reload bisa
             // belum sempat menandai snapshot ini.
-            ...((sidikTeruji.melewatiReloadBelumTerverifikasi ||
+            // Review 6453040817: hasil konfigurasi lama selalu
+            // berlabel itu + penanda hasilKonfigurasiLama agar
+            // awet di baris model sesudah toast terlewat.
+            ...((hasilLama ||
+              sidikTeruji.melewatiReloadBelumTerverifikasi ||
               (sidikTeruji.idPoolRelevan.length > 0 &&
                 (poolsDataUpdatedAtRef.current !==
                   sidikTeruji.diperbaruiEgressSaatUji ||
@@ -1194,6 +1225,7 @@ export const Providers: React.FC = () => {
                     sidikTeruji.galatEgressSaatUji))) && {
               konfigurasiKiniBelumTerverifikasi: true,
             }),
+            ...(hasilLama && { hasilKonfigurasiLama: true }),
           },
         },
       }));
@@ -1205,21 +1237,26 @@ export const Providers: React.FC = () => {
       const isOk = res.status === 'healthy' || res.status === 'ok' || res.status === 'success';
       // Review 6452445830: konfigurasi berubah selagi inferensi
       // berjalan (mis. perubahan kredensial selesai di antaranya)
-      // → hasil ini bukan bukti konfigurasi baru, jadi TIDAK
-      // disimpan; tetapi permintaan berbayar asal sudah terkirim
-      // dan hasilnya tetap dilaporkan berlabel konfigurasi lama.
-      const labelLama = generasiMasihSama()
-        ? ''
-        : ` · ${t('penyedia.hasilUjiKonfigurasiLama')}`;
-      if (!labelLama) {
-        simpanHasil({
+      // → hasil ini bukan bukti konfigurasi baru; permintaan
+      // berbayar asal sudah terkirim dan hasilnya tetap
+      // dilaporkan berlabel konfigurasi lama. Review 6453040817:
+      // laporan itu tidak hanya toast — hasil disimpan awet
+      // berlabel konfigurasi lama/belum terverifikasi di baris
+      // model (simpanHasil hasilLama), toast tetap disampaikan.
+      const hasilLama = !generasiMasihSama();
+      const labelLama = hasilLama
+        ? ` · ${t('penyedia.hasilUjiKonfigurasiLama')}`
+        : '';
+      simpanHasil(
+        {
           ok: isOk,
           latency_ms: res.latency_ms,
           timestamp: formatWaktu(new Date()),
           error: res.error,
           message: res.message,
-        });
-      }
+        },
+        hasilLama,
+      );
 
       if (isOk) {
         toast.success(t('penyedia.modelAktifUji', { nama: modelMapping.upstream_model_name, latensi: res.latency_ms }) + labelLama, t('penyedia.ujiModelSelesai'));
@@ -1228,17 +1265,22 @@ export const Providers: React.FC = () => {
       }
     } catch (err: unknown) {
       const errMsg = pesanGalatMentah(err);
-      const labelLama = generasiMasihSama()
-        ? ''
-        : ` · ${t('penyedia.hasilUjiKonfigurasiLama')}`;
-      if (!labelLama) {
-        simpanHasil({
+      // Sapuan review 6453040817: jalur galat sama — hasil
+      // konfigurasi lama disimpan berlabel di baris model,
+      // bukan hanya toast yang bisa terlewat.
+      const hasilLama = !generasiMasihSama();
+      const labelLama = hasilLama
+        ? ` · ${t('penyedia.hasilUjiKonfigurasiLama')}`
+        : '';
+      simpanHasil(
+        {
           ok: false,
           latency_ms: 0,
           timestamp: formatWaktu(new Date()),
           error: errMsg,
-        });
-      }
+        },
+        hasilLama,
+      );
       toast.error(t('penyedia.gagalUjiModel', { pesan: errMsg }) + labelLama);
     } finally {
       // Hanya lepas indikator milik uji ini.
@@ -1530,6 +1572,7 @@ export const Providers: React.FC = () => {
         setKuotaPerSesi={setKuotaPerSesi}
         generasiKuotaRef={generasiKuotaRef}
         epochReloadKuotaRef={epochReloadKuotaRef}
+        kuotaBerjalanRef={kuotaBerjalanRef}
         handleSyncModels={handleSyncModels}
         handleTestModel={handleTestModel}
         handleDeleteModel={handleDeleteModel}

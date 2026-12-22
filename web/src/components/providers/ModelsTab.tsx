@@ -233,10 +233,14 @@ export const ModelsTab: React.FC<ModelsTabProps> = ({
                   // B-968: hasil uji tiba asinkron — wadahnya live
                   // region sopan (role="status" + aria-live="polite",
                   // pola DashboardHero/BackupTab) agar terumumkan.
-                  <div role="status" aria-live="polite" className={`px-2 py-1.5 rounded-lg border text-label flex items-center justify-between gap-2 animate-fade-in ${testResult.konfigurasiKiniBelumTerverifikasi ? 'bg-amber-500/10 border-amber-500/30 text-amber-300' : testResult.ok ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300' : 'bg-red-500/10 border-red-500/30 text-red-300'}`}>
+                  <div role="status" aria-live="polite" className={`px-2 py-1.5 rounded-lg border text-label flex items-center justify-between gap-2 animate-fade-in ${testResult.konfigurasiKiniBelumTerverifikasi || testResult.hasilKonfigurasiLama ? 'bg-amber-500/10 border-amber-500/30 text-amber-300' : testResult.ok ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300' : 'bg-red-500/10 border-red-500/30 text-red-300'}`}>
                     <span className="flex items-center gap-1.5 min-w-0 font-bold truncate">
-                      {testResult.ok && !testResult.konfigurasiKiniBelumTerverifikasi ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 flex-shrink-0" aria-hidden="true" /> : <AlertTriangle className={`w-3.5 h-3.5 flex-shrink-0 ${testResult.konfigurasiKiniBelumTerverifikasi ? 'text-amber-400' : 'text-red-400'}`} aria-hidden="true" />}
-                      <span className="truncate">{testResult.ok ? t('penyedia.ujiOk') : t('penyedia.ujiGagalLabel')}{(testResult.ok || testResult.latency_ms > 0) && ` · ${testResult.latency_ms} ms`}{testResult.konfigurasiKiniBelumTerverifikasi && ` · ${t('penyedia.ujiKonfigurasiKiniBelumTerverifikasi')}`}</span>
+                      {testResult.ok && !testResult.konfigurasiKiniBelumTerverifikasi && !testResult.hasilKonfigurasiLama ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 flex-shrink-0" aria-hidden="true" /> : <AlertTriangle className={`w-3.5 h-3.5 flex-shrink-0 ${testResult.konfigurasiKiniBelumTerverifikasi || testResult.hasilKonfigurasiLama ? 'text-amber-400' : 'text-red-400'}`} aria-hidden="true" />}
+                      {/* Review 6453040817: hasil konfigurasi lama
+                          awet di baris ini berlabel penuhnya
+                          (frasa itu sudah memuat belum
+                          terverifikasi) — bukan bukti kini. */}
+                      <span className="truncate">{testResult.ok ? t('penyedia.ujiOk') : t('penyedia.ujiGagalLabel')}{(testResult.ok || testResult.latency_ms > 0) && ` · ${testResult.latency_ms} ms`}{testResult.hasilKonfigurasiLama ? ` · ${t('penyedia.hasilUjiKonfigurasiLama')}` : testResult.konfigurasiKiniBelumTerverifikasi && ` · ${t('penyedia.ujiKonfigurasiKiniBelumTerverifikasi')}`}</span>
                     </span>
                     <span className="font-mono flex-shrink-0 text-label">{testResult.timestamp}</span>
                   </div>

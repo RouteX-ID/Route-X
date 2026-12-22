@@ -44,8 +44,13 @@ export const Egress: React.FC = () => {
   const probeTokenRef = useRef<Map<string, number>>(new Map());
   const probeTokenSeqRef = useRef(0);
   // Seq supersesi probe: dinaikkan tiap probe baru — panel
-  // tunggal milik probe terakhir yang dimulai, hasil probe
-  // yang tergantikan tidak menimpa/mengumumkan apa pun.
+  // bersama tunggal milik probe terakhir yang dimulai, hasil
+  // probe yang tergantikan tidak menimpa panel itu.
+  // Review 6453040817: panel bersama bukan alasan menekan
+  // notifikasi kegagalan pool independen — probe A yang gagal
+  // sesudah probe B dimulai tetap wajib toast galat bernama
+  // pool A (sukses tergantikan tetap senyap: kesehatan pool
+  // terbaca dari daftar hasil rekonsiliasi, panel milik B).
   // Review 6451222859: mutasi pool TIDAK lagi menaikkan seq
   // global ini (probe pool A ikut dibuang saat pool baru
   // dibuat / pool B diubah); pembatalan mutasi per pool lewat
@@ -252,15 +257,35 @@ export const Egress: React.FC = () => {
       probeSeqRef.current !== seq ||
       (generasiProbePoolRef.current.get(id) ?? 0) !== generasiPool;
     // Review 6452445830 (sapuan pola uji model): probe yang
-    // tergantikan probe lebih baru milik operator sendiri tetap
-    // senyap (panel/toast milik lari terbaru), tetapi probe
-    // yang pool-nya diubah selagi berjalan adalah permintaan
-    // asal yang hasilnya wajib dilaporkan berlabel konfigurasi
-    // pool lama — bukan dibuang senyap, bukan banner kini.
+    // pool-nya diubah selagi berjalan adalah permintaan asal
+    // yang hasilnya wajib dilaporkan berlabel konfigurasi pool
+    // lama — bukan dibuang senyap, bukan banner kini.
+    // Review 6453040817: label itu dinilai tanpa syarat seq —
+    // pool yang diubah DAN tergantikan probe pool lain tetap
+    // hasil konfigurasi lama. Kegagalan probe tergantikan
+    // (pool independen) juga wajib toast bernama pool di
+    // bawah; hanya sukses tergantikan berkonfigurasi sama
+    // yang senyap (panel milik probe terakhir).
     const konfigurasiPoolBerubah = () =>
-      probeSeqRef.current === seq &&
       (generasiProbePoolRef.current.get(id) ?? 0) !== generasiPool;
     const namaPool = pools.find((pool) => pool.id === id)?.name;
+    // Review 6453040817: kunci dedup toast menyertakan token
+    // run ini di SEMUA jalur sukses/galat — kunci per pool
+    // saja membuat toast run berikutnya atas pool yang sama
+    // tertelan dedup toast run sebelumnya yang masih tampil,
+    // padahal itu kegagalan baru. Dalam satu run kuncinya
+    // tetap sama persis.
+    const kunciDedupProbe = `probe-${id}-${token}`;
+    const labelKonfigurasiLama = () =>
+      konfigurasiPoolBerubah()
+        ? ` · ${t('egress.hasilProbeKonfigurasiLama')}`
+        : '';
+    const umumkanGalatProbe = (detail: string) =>
+      toast.error(
+        `${namaPool ?? id} · ${detail}${labelKonfigurasiLama()}`,
+        t('egress.ujiEgressGagal'),
+        { dedupeKey: kunciDedupProbe },
+      );
     tetapkanProbeFeedback(null);
     try {
       const res = await api.egress.test(id);
@@ -270,34 +295,30 @@ export const Egress: React.FC = () => {
       // Review 6451222859: penyegaran itu rekonsiliasi probe
       // ini, bukan refresh biasa — panel probe terbaru yang
       // sudah terpasang tidak ikut terhapus olehnya.
-      if (probeUsang()) {
-        if (konfigurasiPoolBerubah()) {
-          const labelLama = ` · ${t('egress.hasilProbeKonfigurasiLama')}`;
-          if (
-            (res.status === 'healthy' || res.success === true) &&
-            typeof res.latency_ms === 'number'
-          ) {
-            toast.success(
-              `${namaPool ?? id} · ${res.latency_ms} ms${labelLama}`,
-              undefined,
-              { dedupeKey: `probe-${id}` },
-            );
-          } else {
-            toast.error(
-              (res.message || res.error || t('egress.proksiTidakMerespons')) +
-                labelLama,
-              t('egress.ujiEgressGagal'),
-              { dedupeKey: `probe-${id}` },
-            );
-          }
-        }
-        void loadPools(seq);
-        return;
-      }
-
       const isHealthy =
         (res.status === 'healthy' || res.success === true) &&
         typeof res.latency_ms === 'number';
+      if (probeUsang()) {
+        if (!isHealthy) {
+          // Review 6453040817: kegagalan pool independen tidak
+          // ditekan supersesi panel — toast galat bernama pool
+          // ini (berlabel konfigurasi lama bila pool-nya juga
+          // diubah selagi probe berjalan).
+          umumkanGalatProbe(
+            res.message || res.error || t('egress.proksiTidakMerespons'),
+          );
+        } else if (konfigurasiPoolBerubah()) {
+          toast.success(
+            `${namaPool ?? id} · ${res.latency_ms} ms${labelKonfigurasiLama()}`,
+            undefined,
+            { dedupeKey: kunciDedupProbe },
+          );
+        }
+        // Sukses tergantikan berkonfigurasi sama: senyap,
+        // panel milik probe terakhir yang dimulai.
+        void loadPools(seq);
+        return;
+      }
 
       if (isHealthy) {
         // Tampilkan panel telemetri kaya di halaman (Exit IP, Edge PoP, Region, Latensi)
@@ -309,29 +330,26 @@ export const Egress: React.FC = () => {
         versiFeedbackRef.current = versiDataTampilRef.current;
         seqFeedbackRef.current = seq;
       } else {
-        // Redam banner error in-page; pusatkan notifikasi kegagalan secara tunggal ke Toast
+        // Redam banner error in-page; pusatkan notifikasi
+        // kegagalan secara tunggal ke Toast bernama pool
+        // (sapuan review 6453040817: semua jalur galat probe
+        // menyebut pool-nya, bukan hanya yang tergantikan).
         tetapkanProbeFeedback(null);
-        const errorDetail =
-          res.message || res.error || t('egress.proksiTidakMerespons');
-        toast.error(errorDetail, t('egress.ujiEgressGagal'), { dedupeKey: `probe-${id}` });
+        umumkanGalatProbe(
+          res.message || res.error || t('egress.proksiTidakMerespons'),
+        );
       }
       void loadPools(seq);
     } catch (err: unknown) {
-      if (probeUsang()) {
-        if (konfigurasiPoolBerubah()) {
-          toast.error(
-            t('egress.ujiKoneksiGagal', { pesan: getErrorMessage(err) }) +
-              ` · ${t('egress.hasilProbeKonfigurasiLama')}`,
-            t('egress.ujiEgressGagal'),
-            { dedupeKey: `probe-${id}` },
-          );
-        }
-        void loadPools(seq);
-        return;
-      }
-      tetapkanProbeFeedback(null);
-      const message = getErrorMessage(err);
-      toast.error(t('egress.ujiKoneksiGagal', { pesan: message }), t('egress.ujiEgressGagal'), { dedupeKey: `probe-${id}` });
+      // Review 6453040817: galat jaringan probe tergantikan
+      // pool lain juga tidak ditekan — sama seperti respons
+      // tidak sehat di atas. Panel hanya dibersihkan bila
+      // probe ini masih pemiliknya (bukan usang).
+      if (!probeUsang()) tetapkanProbeFeedback(null);
+      umumkanGalatProbe(
+        t('egress.ujiKoneksiGagal', { pesan: getErrorMessage(err) }),
+      );
+      if (probeUsang()) void loadPools(seq);
     } finally {
       // CodeRabbit PR #282: hanya run terbaru pool ini yang
       // membersihkan indikatornya.

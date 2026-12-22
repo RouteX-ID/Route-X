@@ -13,6 +13,7 @@ import { useToast } from '../context/ToastContext';
 import { useSubmitProviderBaru } from '../lib/useSubmitProviderBaru';
 import type { Provider, EgressPool, ProviderModel, Model, SimulasiRoutingHasil, OAuthSession, KuotaSesi, RoutingRule, Credential } from '../types';
 import type { api as ApiClient } from '../api/client';
+import type { MuatKuotaBerjalan } from '../components/providers/types';
 
 // CodeRabbit PR #282 (review 6441069164) — 4 temuan minor:
 // 1. Pending toggle/sync/kunci di useDataProviders dilacak per ID:
@@ -95,6 +96,19 @@ import type { api as ApiClient } from '../api/client';
 // diambil_pada dipertahankan); sapuan galat awet tanpa
 // penanda umur tahap 3 (galat simulasi RoutingRules, galat
 // validasi drawer buat/edit aturan).
+// Review 6453040817: panel probe Egress bersama milik probe
+// terakhir tetapi kegagalan pool independen yang tergantikan
+// tetap toast galat bernama pool (sukses tergantikan senyap);
+// hasil uji model berbayar konfigurasi lama awet berlabel di
+// baris model di samping toast (reload rincian/egress tidak
+// menghapus catatan berlabel itu, uji baru menimpanya); muat
+// kuota epoch baru menahan fetch sampai muat lama selesai lalu
+// fetch segar refresh — signal frontend tidak menutup dedup
+// backend cache.klaim yang menyajikan hasil pra-reload;
+// kunci dedup toast probe menyertakan token run di semua
+// jalur. Sapuan: nama pool di semua toast galat probe,
+// registri muat kuota berjalan milik halaman lintas remount,
+// epoch bergerak lagi selagi menahan membatalkan fetch tengah.
 
 vi.mock('focus-trap-react', async () => {
   const { Passthrough } = await import('../test/mock-bersama');
@@ -988,7 +1002,7 @@ describe('PR #282 review 6445528173 — generasi konfigurasi + reset simulasi + 
     expect(screen.queryByText(/Uji ok · 10 ms/)).toBeNull();
   });
 
-  it('uji selesai sesudah URL berubah: toast hasil berlabel konfigurasi lama, tidak tersimpan (review 6452445830)', async () => {
+  it('uji selesai sesudah URL berubah: toast + baris model berlabel konfigurasi lama, bukan verifikasi kini (review 6452445830+6453040817)', async () => {
     let selesaikanUji!: (v: { status: string; latency_ms: number }) => void;
     mockTestModel.mockImplementation(
       () =>
@@ -1022,9 +1036,15 @@ describe('PR #282 review 6445528173 — generasi konfigurasi + reset simulasi + 
       ),
     ).toBe(true);
 
-    // Tetapi tidak disimpan sebagai verifikasi konfigurasi kini.
+    // Review 6453040817: tersimpan awet di baris model berlabel
+    // konfigurasi lama/belum terverifikasi — bukan verifikasi
+    // konfigurasi kini, dan tidak hilang bila toast terlewat.
     await kembaliKeTabModel();
-    expect(screen.queryByText(/Uji ok · 10 ms/)).toBeNull();
+    expect(
+      await screen.findByText(
+        /Uji ok · 10 ms · hasil konfigurasi lama — konfigurasi kini belum terverifikasi/,
+      ),
+    ).toBeInTheDocument();
   });
 
   it('sapuan: preset egress berubah menginvalidasi hasil uji jalur lama', async () => {
@@ -2581,10 +2601,15 @@ describe('PR #282 review 6448865019 — versi permintaan daftar vs overlay lokal
     await act(async () => {
       selesaikanUji({ status: 'healthy', latency_ms: 10 });
     });
-    // Penyelesaian uji konfigurasi tak aktif tidak disimpan/
-    // tampil sebagai verifikasi kini; hasil berbayar asal tetap
-    // dilaporkan toast berlabel konfigurasi lama (6452445830).
-    expect(screen.queryByText(/Uji ok · 10 ms/)).toBeNull();
+    // Penyelesaian uji konfigurasi tak aktif tidak tampil
+    // sebagai verifikasi kini; hasil berbayar asal dilaporkan
+    // toast + awet berlabel konfigurasi lama di baris model
+    // (6452445830 + 6453040817).
+    expect(
+      await screen.findByText(
+        /Uji ok · 10 ms · hasil konfigurasi lama — konfigurasi kini belum terverifikasi/,
+      ),
+    ).toBeInTheDocument();
     expect(useToast().toast.success).toHaveBeenCalledWith(
       expect.stringContaining('hasil konfigurasi lama'),
       expect.anything(),
@@ -3060,6 +3085,14 @@ describe('PR #282 review 6450553323 — uji ditahan saat rincian dimuat + rotasi
     mockListAll.mockResolvedValue({ items: [provEgress, PROV_B] });
     mockEgressList.mockResolvedValue({ items: [POOL_A] });
     render(bungkus(<Providers />));
+    // Daftar egress wajib terukur SEBELUM uji dimulai: stempel
+    // awal 0 yang baru terisi selagi inferensi berjalan adalah
+    // observasi pertama yang sah dilabeli produk, bukan reload
+    // yang diuji di sini (flake suite penuh di bawah beban).
+    await vi.waitFor(() => expect(mockEgressList).toHaveBeenCalled());
+    await act(async () => {
+      await new Promise((res) => setTimeout(res, 0));
+    });
     await ujiModelSukses();
     expect(
       screen.queryByText(/konfigurasi kini belum terverifikasi/),
@@ -3443,7 +3476,7 @@ describe('PR #282 review 6451222859 — rekonsiliasi probe, mutasi per pool, lab
     expect(screen.getByText(/Uji ok · 10 ms/)).toBeInTheDocument();
   });
 
-  it('pemetaan model dihapus selagi uji berjalan: toast berlabel konfigurasi lama, tanpa simpan', async () => {
+  it('pemetaan model dihapus selagi uji berjalan: toast berlabel konfigurasi lama, pemetaan terbaca lagi menampilkan catatan berlabel bukan verifikasi kini', async () => {
     let selesaikanUji!: (v: { status: string; latency_ms: number }) => void;
     mockTestModel.mockImplementation(
       () =>
@@ -3491,8 +3524,9 @@ describe('PR #282 review 6451222859 — rekonsiliasi probe, mutasi per pool, lab
       ),
     ).toBe(true);
 
-    // Pemetaan terbaca lagi sesudahnya: hasil uji konfigurasi lama
-    // tidak pernah tersimpan di sampingnya.
+    // Pemetaan terbaca lagi sesudahnya (review 6453040817):
+    // catatan hasil berbayar konfigurasi lama tampil berlabel
+    // di sampingnya — bukan verifikasi konfigurasi kini.
     mockModels.mockResolvedValue({
       items: [buatModel('pm-a', 'model-alpha'), buatModel('pm-b', 'model-beta')],
     });
@@ -3502,7 +3536,11 @@ describe('PR #282 review 6451222859 — rekonsiliasi probe, mutasi per pool, lab
         name: 'Uji inferensi model model-alpha',
       }),
     ).toBeInTheDocument();
-    expect(screen.queryByText(/Uji ok · 10 ms/)).toBeNull();
+    expect(
+      await screen.findByText(
+        /Uji ok · 10 ms · hasil konfigurasi lama — konfigurasi kini belum terverifikasi/,
+      ),
+    ).toBeInTheDocument();
   });
 });
 
@@ -3835,7 +3873,7 @@ describe('PR #282 review 6452445830 — hasil berbayar berlabel lama + kuota ant
     expect(mockCredentialToggle).toHaveBeenCalledWith('prov-a', 'cred-1', false);
   };
 
-  it('perubahan kredensial selesai selagi inferensi: toast sukses berlabel lama, hasil tidak tersimpan', async () => {
+  it('perubahan kredensial selesai selagi inferensi: toast sukses berlabel lama + hasil awet berlabel di baris model', async () => {
     let selesaikanUji!: (v: { status: string; latency_ms: number }) => void;
     mockTestModel.mockImplementation(
       () =>
@@ -3864,10 +3902,16 @@ describe('PR #282 review 6452445830 — hasil berbayar berlabel lama + kuota ant
     await screen.findByRole('button', {
       name: 'Uji inferensi model model-alpha',
     });
-    expect(screen.queryByText(/Uji ok · 10 ms/)).toBeNull();
+    // Review 6453040817: hasil berbayar konfigurasi lama awet
+    // berlabel di baris model, bukan hanya toast.
+    expect(
+      await screen.findByText(
+        /Uji ok · 10 ms · hasil konfigurasi lama — konfigurasi kini belum terverifikasi/,
+      ),
+    ).toBeInTheDocument();
   });
 
-  it('inferensi gagal sesudah kredensial berubah: toast galat berlabel lama, hasil tidak tersimpan', async () => {
+  it('inferensi gagal sesudah kredensial berubah: toast galat berlabel lama + hasil awet berlabel di baris model', async () => {
     let tolakUji!: (e: Error) => void;
     mockTestModel.mockImplementation(
       () =>
@@ -3895,10 +3939,14 @@ describe('PR #282 review 6452445830 — hasil berbayar berlabel lama + kuota ant
     await screen.findByRole('button', {
       name: 'Uji inferensi model model-alpha',
     });
-    expect(screen.queryByText(/Uji gagal/)).toBeNull();
+    expect(
+      await screen.findByText(
+        /Uji gagal · hasil konfigurasi lama — konfigurasi kini belum terverifikasi/,
+      ),
+    ).toBeInTheDocument();
   });
 
-  it('kuota: epoch/generasi bergerak membersihkan memuat — klik berikutnya memuat sungguhan, signal terpisah, finally lama tidak menghapus guard pengganti', async () => {
+  it('kuota: epoch/generasi bergerak — klik berikutnya menahan fetch sampai muat lama selesai lalu fetch segar, finally lama tidak menghapus guard pengganti (review 6453040817)', async () => {
     const sesiOAuth = {
       id: 'sesi-1',
       provider_id: 'prov-a',
@@ -3924,6 +3972,7 @@ describe('PR #282 review 6452445830 — hasil berbayar berlabel lama + kuota ant
       rej: (e: Error) => void;
     }> = [];
     const signalMuat: Array<AbortSignal | undefined> = [];
+    const refreshMuat: Array<boolean | undefined> = [];
     const apiStub = {
       credentials: {
         setEgressPool: vi.fn(async () => ({})),
@@ -3936,9 +3985,10 @@ describe('PR #282 review 6452445830 — hasil berbayar berlabel lama + kuota ant
           (
             _provId: string,
             _sessionId: string,
-            _refresh?: boolean,
+            refresh?: boolean,
             signal?: AbortSignal,
           ) => {
+            refreshMuat.push(refresh);
             signalMuat.push(signal);
             return new Promise<KuotaSesi>((res, rej) => {
               penyelesai.push({ res, rej });
@@ -3962,6 +4012,7 @@ describe('PR #282 review 6452445830 — hasil berbayar berlabel lama + kuota ant
       >({});
       const generasiKuotaRef = useRef<Map<string, number>>(new Map());
       const epochReloadKuotaRef = useRef<Map<string, number>>(new Map());
+      const kuotaBerjalanRef = useRef<Map<string, MuatKuotaBerjalan>>(new Map());
       return (
         <>
           <button
@@ -4011,6 +4062,7 @@ describe('PR #282 review 6452445830 — hasil berbayar berlabel lama + kuota ant
             setKuotaPerSesi={setKuotaPerSesi}
             generasiKuotaRef={generasiKuotaRef}
             epochReloadKuotaRef={epochReloadKuotaRef}
+            kuotaBerjalanRef={kuotaBerjalanRef}
           />
         </>
       );
@@ -4025,26 +4077,34 @@ describe('PR #282 review 6452445830 — hasil berbayar berlabel lama + kuota ant
     expect(tombolKuota()).toBeDisabled();
 
     // Epoch naik + memuat dibersihkan: tombol aktif lagi dan
-    // kliknya WAJIB menerbitkan request jaringan baru (guard
-    // lama tidak membuatnya no-op), dengan signal identitas
-    // berbeda agar tidak meminjam promise dedup epoch lama.
+    // kliknya muat pengganti yang sah (bukan no-op guard lama),
+    // TETAPI fetch-nya ditahan selagi muat lama berjalan —
+    // request epoch baru yang terbit sekarang akan menunggu
+    // dedup backend (cache.klaim) dan menerima hasil
+    // pra-reload yang sama. Bendera memuat tetap tampil.
     fireEvent.click(
       screen.getByRole('button', { name: 'Reload Rincian Epoch Naik' }),
     );
     expect(tombolKuota()).not.toBeDisabled();
     fireEvent.click(tombolKuota());
-    expect(penyelesai).toHaveLength(2);
-    expect(signalMuat[0]).toBeInstanceOf(AbortSignal);
-    expect(signalMuat[1]).toBeInstanceOf(AbortSignal);
-    expect(signalMuat[1]).not.toBe(signalMuat[0]);
+    expect(penyelesai).toHaveLength(1);
+    expect(screen.getByText('Memuat kuota…')).toBeInTheDocument();
     expect(tombolKuota()).toBeDisabled();
 
-    // Galat pra-epoch mendarat: dibuang, dan finally-nya tidak
-    // menghapus guard/memuat muat pengganti.
+    // Galat pra-epoch mendarat: dibuang (tidak tampil di epoch
+    // baru), finally-nya tidak menghapus guard/memuat pengganti,
+    // dan pengganti BARU fetch segar sesudahnya: signal
+    // identitas berbeda + refresh=true (cache fetch lama tidak
+    // disajikan ulang).
     await act(async () => {
       penyelesai[0].rej(new Error('token lama ditolak'));
     });
     expect(screen.queryByText('Gagal memuat kuota; coba lagi')).toBeNull();
+    expect(penyelesai).toHaveLength(2);
+    expect(signalMuat[0]).toBeInstanceOf(AbortSignal);
+    expect(signalMuat[1]).toBeInstanceOf(AbortSignal);
+    expect(signalMuat[1]).not.toBe(signalMuat[0]);
+    expect(refreshMuat[1]).toBe(true);
     expect(screen.getByText('Memuat kuota…')).toBeInTheDocument();
     expect(tombolKuota()).toBeDisabled();
 
@@ -4058,8 +4118,9 @@ describe('PR #282 review 6452445830 — hasil berbayar berlabel lama + kuota ant
     expect(tombolKuota()).not.toBeDisabled();
 
     // Sapuan generasi: muat berjalan lalu invalidasi generasi
-    // menghapus entri — klik berikutnya juga muat sungguhan,
-    // penyelesaian muat lama dibuang.
+    // menghapus entri — klik berikutnya juga menahan fetch
+    // sampai muat lama selesai, lalu fetch segar; penyelesaian
+    // muat lama dibuang.
     fireEvent.click(tombolKuota());
     expect(penyelesai).toHaveLength(3);
     fireEvent.click(
@@ -4067,17 +4128,373 @@ describe('PR #282 review 6452445830 — hasil berbayar berlabel lama + kuota ant
     );
     expect(tombolKuota()).not.toBeDisabled();
     fireEvent.click(tombolKuota());
-    expect(penyelesai).toHaveLength(4);
-    expect(signalMuat[3]).not.toBe(signalMuat[2]);
+    expect(penyelesai).toHaveLength(3);
+    expect(screen.getByText('Memuat kuota…')).toBeInTheDocument();
     await act(async () => {
       penyelesai[2].res(kuotaOk);
     });
+    expect(penyelesai).toHaveLength(4);
+    expect(signalMuat[3]).not.toBe(signalMuat[2]);
+    expect(refreshMuat[3]).toBe(true);
     expect(screen.getByText('Memuat kuota…')).toBeInTheDocument();
     await act(async () => {
       penyelesai[3].rej(new Error('jaringan tumbang'));
     });
     expect(
       await screen.findByText('Gagal memuat kuota; coba lagi'),
+    ).toBeInTheDocument();
+  });
+});
+
+describe('PR #282 review 6453040817 — galat probe independen, hasil lama awet, dedup kuota backend, kunci dedup ber-token', () => {
+  const hasilSehat = (ip: string) => ({
+    status: 'healthy',
+    latency_ms: 42,
+    exit_ip: ip,
+    country: 'Germany',
+    datacenter: 'FRA-1',
+    checked_at: new Date().toISOString(),
+    message: 'Proxy merespons',
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockListAll.mockResolvedValue({ items: [PROV_A, PROV_B] });
+    mockEgressList.mockResolvedValue({ items: [POOL_A, POOL_B] });
+  });
+
+  it('Egress: probe A tidak sehat sesudah B mulai tetap toast galat bernama Pool Alpha; panel milik B; kunci dedup per run', async () => {
+    const penyelesai = new Map<
+      string,
+      Array<{ res: (v: unknown) => void; rej: (e: Error) => void }>
+    >();
+    mockEgressTest.mockImplementation(
+      (id: string) =>
+        new Promise((res, rej) => {
+          const antre = penyelesai.get(id) ?? [];
+          antre.push({ res, rej });
+          penyelesai.set(id, antre);
+        }),
+    );
+    render(bungkus(<Egress />));
+    expect(await screen.findByText('Pool Alpha')).toBeInTheDocument();
+    const [ujiA, ujiB] = screen.getAllByRole('button', { name: /Uji Ping/ });
+    fireEvent.click(ujiA);
+    fireEvent.click(ujiB);
+    expect(mockEgressTest).toHaveBeenCalledTimes(2);
+
+    // A gagal sesudah B dimulai: kegagalan pool independen
+    // tidak ditekan supersesi panel bersama.
+    await act(async () => {
+      penyelesai.get('pool-a')![0].res({
+        status: 'unhealthy',
+        success: false,
+        message: 'proxy Alpha menolak koneksi',
+        checked_at: new Date().toISOString(),
+      });
+    });
+    const panggilanGalat = (
+      useToast().toast.error as ReturnType<typeof vi.fn>
+    ).mock.calls;
+    expect(panggilanGalat).toHaveLength(1);
+    expect(String(panggilanGalat[0][0])).toContain('Pool Alpha');
+    expect(String(panggilanGalat[0][0])).toContain(
+      'proxy Alpha menolak koneksi',
+    );
+    expect(panggilanGalat[0][2]).toEqual({ dedupeKey: 'probe-pool-a-1' });
+    expect(ujiA).not.toBeDisabled();
+    expect(ujiB).toBeDisabled();
+
+    // Run ulang A atas pool yang sama: kunci dedup berbeda
+    // (token run), toast kegagalan baru tidak tertelan dedup
+    // toast run sebelumnya.
+    fireEvent.click(ujiA);
+    expect(mockEgressTest).toHaveBeenCalledTimes(3);
+    await act(async () => {
+      penyelesai.get('pool-a')![1].res({
+        status: 'unhealthy',
+        success: false,
+        message: 'proxy Alpha masih menolak',
+        checked_at: new Date().toISOString(),
+      });
+    });
+    const panggilanGalat2 = (
+      useToast().toast.error as ReturnType<typeof vi.fn>
+    ).mock.calls;
+    expect(panggilanGalat2).toHaveLength(2);
+    expect(panggilanGalat2[1][2]).toEqual({ dedupeKey: 'probe-pool-a-3' });
+
+    // Sukses B yang tergantikan run ulang A tetap senyap:
+    // panel bersama milik probe terakhir yang dimulai.
+    await act(async () => {
+      penyelesai.get('pool-b')![0].res(hasilSehat('203.0.113.2'));
+    });
+    expect(screen.queryByText(/203\.0\.113\.2/)).toBeNull();
+  });
+
+  it('Egress: probe A galat jaringan sesudah B mulai tetap toast bernama Pool Alpha, panel B tampil', async () => {
+    const penyelesai = new Map<
+      string,
+      { res: (v: unknown) => void; rej: (e: Error) => void }
+    >();
+    mockEgressTest.mockImplementation(
+      (id: string) =>
+        new Promise((res, rej) => {
+          penyelesai.set(id, { res, rej });
+        }),
+    );
+    render(bungkus(<Egress />));
+    expect(await screen.findByText('Pool Alpha')).toBeInTheDocument();
+    const [ujiA, ujiB] = screen.getAllByRole('button', { name: /Uji Ping/ });
+    fireEvent.click(ujiA);
+    fireEvent.click(ujiB);
+
+    await act(async () => {
+      penyelesai.get('pool-a')!.rej(new Error('timeout Alpha'));
+    });
+    const panggilanGalat = (
+      useToast().toast.error as ReturnType<typeof vi.fn>
+    ).mock.calls;
+    expect(panggilanGalat).toHaveLength(1);
+    expect(String(panggilanGalat[0][0])).toContain('Pool Alpha');
+    expect(String(panggilanGalat[0][0])).toContain('timeout Alpha');
+    expect(panggilanGalat[0][2]).toEqual({ dedupeKey: 'probe-pool-a-1' });
+
+    await act(async () => {
+      penyelesai.get('pool-b')!.res(hasilSehat('203.0.113.5'));
+    });
+    expect(await screen.findByText(/203\.0\.113\.5/)).toBeInTheDocument();
+  });
+
+  it('Providers: hasil konfigurasi lama awet melewati buka ulang laci (reload rincian), uji baru menimpanya tanpa label lama', async () => {
+    const model: ProviderModel = {
+      id: 'pm-a',
+      model_id: 'model-pm-a',
+      provider_id: 'prov-a',
+      upstream_model_name: 'model-alpha',
+      enabled: true,
+      created_at: '2026-01-01T00:00:00Z',
+    };
+    const kredensial: Credential = {
+      id: 'cred-1',
+      provider_id: 'prov-a',
+      label: 'Kunci Utama',
+      masked_hint: 'sk-…1234',
+      enabled: true,
+      is_primary: true,
+      weight: 1,
+      created_at: '2026-01-01T00:00:00Z',
+      updated_at: '2026-01-01T00:00:00Z',
+    };
+    mockEgressList.mockResolvedValue({ items: [] });
+    mockModels.mockResolvedValue({ items: [model] });
+    mockCredentialsList.mockResolvedValue({ items: [kredensial] });
+    mockCredentialToggle.mockResolvedValue({});
+    mockListOAuthSessions.mockResolvedValue({ items: [] });
+    let selesaikanUji!: (v: { status: string; latency_ms: number }) => void;
+    mockTestModel.mockImplementationOnce(
+      () =>
+        new Promise<{ status: string; latency_ms: number }>((res) => {
+          selesaikanUji = res;
+        }),
+    );
+    render(bungkus(<Providers />));
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Kelola model dan akun penyedia Provider Alpha',
+      }),
+    );
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Uji inferensi model model-alpha',
+      }),
+    );
+    fireEvent.click(await screen.findByRole('tab', { name: /Kunci API/ }));
+    await act(async () => {
+      fireEvent.click(
+        await screen.findByRole('button', {
+          name: 'Nonaktifkan kunci API ke mode siaga',
+        }),
+      );
+    });
+    await act(async () => {
+      selesaikanUji({ status: 'healthy', latency_ms: 10 });
+    });
+    fireEvent.click(
+      await screen.findByRole('tab', { name: /Model Upstream/ }),
+    );
+    expect(
+      await screen.findByText(/hasil konfigurasi lama — konfigurasi kini belum terverifikasi/),
+    ).toBeInTheDocument();
+
+    // Tutup-buka laci = reload rincian: sidik teruji hasil lama
+    // sudah diinvalidasi mutasi kredensial, tetapi catatan
+    // berlabelnya tidak boleh ikut terhapus perbandingan reload.
+    const laci = await screen.findByRole('dialog');
+    fireEvent.click(within(laci).getByRole('button', { name: 'Tutup panel' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Kelola model dan akun penyedia Provider Alpha',
+      }),
+    );
+    expect(
+      await screen.findByText(
+        /Uji ok · 10 ms · hasil konfigurasi lama — konfigurasi kini belum terverifikasi/,
+      ),
+    ).toBeInTheDocument();
+
+    // Uji baru konfigurasi kini menimpa catatan lama tanpa label.
+    mockTestModel.mockResolvedValue({ status: 'healthy', latency_ms: 12 });
+    await act(async () => {
+      fireEvent.click(
+        await screen.findByRole('button', {
+          name: 'Uji inferensi model model-alpha',
+        }),
+      );
+    });
+    expect(await screen.findByText(/Uji ok · 12 ms/)).toBeInTheDocument();
+    expect(screen.queryByText(/hasil konfigurasi lama/)).toBeNull();
+  });
+
+  it('CredentialsTab: muat epoch baru sesudah remount menahan fetch sampai muat lama selesai; epoch bergerak lagi membatalkan penahan tengah', async () => {
+    const sesiOAuth = {
+      id: 'sesi-1',
+      provider_id: 'prov-a',
+      credential_id: 'cred-1',
+      account_email: 'akun@example.com',
+      client_id: 'client-uji',
+      redirect_uri: 'https://example.com/callback',
+      scopes: [],
+      enabled: true,
+      created_at: '2026-01-01T00:00:00Z',
+      updated_at: '2026-01-01T00:00:00Z',
+    } as unknown as OAuthSession;
+    const kuotaOk = {
+      session_id: 'sesi-1',
+      account_email: 'akun@example.com',
+      status: 'ok',
+      diambil_pada: '2026-12-22T01:00:00Z',
+      dari_cache: false,
+      groups: [],
+    } as KuotaSesi;
+    const penyelesai: Array<{
+      res: (v: KuotaSesi) => void;
+      rej: (e: Error) => void;
+    }> = [];
+    const refreshMuat: Array<boolean | undefined> = [];
+    const apiStub = {
+      credentials: {
+        setEgressPool: vi.fn(async () => ({})),
+        create: vi.fn(async () => ({})),
+      },
+      providers: {
+        setCredentialStrategy: vi.fn(async () => ({})),
+        refreshOAuth: vi.fn(async () => ({})),
+        oauthSessionQuota: vi.fn(
+          (_provId: string, _sessionId: string, refresh?: boolean) => {
+            refreshMuat.push(refresh);
+            return new Promise<KuotaSesi>((res, rej) => {
+              penyelesai.push({ res, rej });
+            });
+          },
+        ),
+        toggleOAuthSession: vi.fn(async () => ({})),
+        deleteOAuthSession: vi.fn(async () => ({})),
+        oauthExchange: vi.fn(async () => ({ account_email: 'akun@example.com' })),
+      },
+    } as unknown as typeof ApiClient;
+
+    function HarnessKuotaRemount() {
+      const [kuotaPerSesi, setKuotaPerSesi] = useState<
+        Record<string, { memuat: boolean; data?: KuotaSesi; galat?: boolean; providerId?: string }>
+      >({});
+      const [tabTampil, setTabTampil] = useState(true);
+      const generasiKuotaRef = useRef<Map<string, number>>(new Map());
+      const epochReloadKuotaRef = useRef<Map<string, number>>(new Map());
+      const kuotaBerjalanRef = useRef<Map<string, MuatKuotaBerjalan>>(
+        new Map(),
+      );
+      return (
+        <>
+          <button
+            type="button"
+            onClick={() => {
+              epochReloadKuotaRef.current.set(
+                'prov-a',
+                (epochReloadKuotaRef.current.get('prov-a') ?? 0) + 1,
+              );
+              setKuotaPerSesi((prev) => {
+                const berikut = { ...prev };
+                delete berikut['sesi-1'];
+                return berikut;
+              });
+            }}
+          >
+            Reload Epoch Naik
+          </button>
+          <button type="button" onClick={() => setTabTampil((v) => !v)}>
+            Alih Tab
+          </button>
+          {tabTampil && (
+            <CredentialsTab
+              selectedProvider={PROV_A}
+              credentials={[]}
+              oauthSessions={[sesiOAuth]}
+              handleToggleKey={vi.fn()}
+              handleDeleteKey={vi.fn()}
+              loadProviderDetails={vi.fn(async () => {})}
+              toast={{ success: vi.fn(), error: vi.fn(), info: vi.fn() }}
+              confirmModal={vi.fn(async () => true)}
+              api={apiStub}
+              copyWithFeedback={vi.fn()}
+              kuotaPerSesi={kuotaPerSesi}
+              setKuotaPerSesi={setKuotaPerSesi}
+              generasiKuotaRef={generasiKuotaRef}
+              epochReloadKuotaRef={epochReloadKuotaRef}
+              kuotaBerjalanRef={kuotaBerjalanRef}
+            />
+          )}
+        </>
+      );
+    }
+    render(<HarnessKuotaRemount />);
+    const tombolKuota = () =>
+      screen.getByRole('button', { name: /kuota akun akun@example\.com/ });
+
+    // Muat lama berjalan, lalu reload epoch + tab unmount/remount.
+    fireEvent.click(tombolKuota());
+    expect(penyelesai).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Reload Epoch Naik' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Alih Tab' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Alih Tab' }));
+    expect(tombolKuota()).not.toBeDisabled();
+
+    // Klik epoch baru di instance tab baru: fetch ditahan
+    // (registri berjalan milik halaman), bukan request kedua
+    // yang meminjam hasil pra-reload dedup backend.
+    fireEvent.click(tombolKuota());
+    expect(penyelesai).toHaveLength(1);
+    expect(screen.getByText('Memuat kuota…')).toBeInTheDocument();
+
+    // Epoch bergerak LAGI selagi penahan tengah menunggu, lalu
+    // klik berikutnya: penahan tengah batal fetch saat terbangun,
+    // klik terakhir yang fetch segar — total tetap 2 request.
+    fireEvent.click(screen.getByRole('button', { name: 'Reload Epoch Naik' }));
+    expect(tombolKuota()).not.toBeDisabled();
+    fireEvent.click(tombolKuota());
+    expect(penyelesai).toHaveLength(1);
+    await act(async () => {
+      penyelesai[0].rej(new Error('token pra-reload ditolak'));
+    });
+    expect(screen.queryByText('Gagal memuat kuota; coba lagi')).toBeNull();
+    expect(penyelesai).toHaveLength(2);
+    expect(refreshMuat[1]).toBe(true);
+    await act(async () => {
+      penyelesai[1].res(kuotaOk);
+    });
+    expect(
+      await screen.findByText('Tidak ada grup kuota pada respons ini.'),
     ).toBeInTheDocument();
   });
 });
