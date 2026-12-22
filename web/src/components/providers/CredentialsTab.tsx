@@ -260,16 +260,22 @@ interface RantaiEgressKredensial {
   // Penerus ini dibuat selagi PUT pendahulu (atau PUT yang
   // ditunggu pendahulu) masih terbang.
   menungguHasilPendahuluTerbang: boolean;
-  // Snapshot assignment server saat rantai penerus ini
-  // dibuat (null untuk rantai pertama): bila PUT pendahulu
-  // sudah selesai sebelum penerus dibuat, hasil pendahulu
-  // hanya dikenal penerus bila assignment SUDAH sama
-  // dengannya saat pilihan penerus dibuat — assignment
-  // yang baru menjadi nilai itu selagi penerus menunggu
-  // adalah perubahan eksternal, bukan hasil pendahulu.
-  snapshotAssignmentSaatDibuat: Promise<
-    string | null | undefined
-  > | null;
+  // Review 6466024730: tidak ada snapshot GET assignment
+  // saat penerus dibuat. GET yang baru dimulai saat pilihan
+  // diterima bisa dibaca server SESUDAH assignment berubah,
+  // jadi kesamaannya dengan target PUT pendahulu yang sudah
+  // selesai tidak membuktikan target itu sudah tersimpan
+  // saat operator memilih — konsol lain yang menyimpan
+  // nilai yang sama selagi penerus menunggu akan terbaca
+  // sebagai hasil pendahulu dan tertimpa PUT penerus.
+  // Hasil pendahulu yang sudah selesai hanya dikenal
+  // penerus dari pengamatan yang sudah ada saat pilihan
+  // diterima: nilai terlihat selector pemrakarsa
+  // (pilihan.terlihat). PUT pendahulu yang benar-benar
+  // masih terbang saat penerus dibuat tetap diwariskan
+  // lewat menungguHasilPendahuluTerbang di atas, karena
+  // hasil yang mendarat selagi penerus menunggu memang
+  // hasil tulis rantai itu sendiri.
   // Review 6460980223: pendengar penyelesaian dari instance
   // yang menerima pilihan antrean selagi rantai instance lain
   // berjalan — instance penerima menandai pending-nya sendiri
@@ -288,6 +294,41 @@ interface RantaiEgressKredensial {
   // sesi, sama seperti pending penerima lewat pendengarSelesai.
   lepasPendingPemilik: (() => void) | null;
 }
+
+// Review 6466024730: identitas sesi kini dibaca langsung
+// dari server lewat endpoint /me yang sama dengan yang
+// dipakai AuthContext (api.auth.me; bentuk responsnya
+// principal terbungkus atau datar, identitasnya
+// session_id ?? session.id — persis ekstraksi AuthContext).
+// Registri identitas dalam dokumen hanya mengetahui
+// pergantian sesi yang diamati dokumen ini; login di tab
+// lain mengganti cookie tanpa dokumen asal mengetahuinya,
+// jadi kerja tertunda yang akan terbit wajib memeriksa
+// identitas ke server, bukan hanya registri lokal.
+type ResponsMeSesi = {
+  principal?: { session_id?: string; session?: { id?: string } };
+  session_id?: string;
+  session?: { id?: string };
+};
+const sesiPemrakarsaMasihSamaDiServer = async (
+  api: typeof apiClient,
+  sesiPemrakarsa: string | null,
+): Promise<boolean> => {
+  try {
+    const res = (await api.auth.me()) as unknown as ResponsMeSesi | null;
+    const principal = res?.principal ?? res;
+    const identitasServer =
+      principal?.session_id ?? principal?.session?.id ?? null;
+    return identitasServer === sesiPemrakarsa;
+  } catch {
+    // Gagal terverifikasi (401 sesi mati, jaringan, respons
+    // tak terbaca) sama dengan berbeda: kerja tertunda tidak
+    // diterbitkan buta di bawah sesi yang tidak terbukti
+    // sesi pemrakarsanya.
+    return false;
+  }
+};
+
 const rantaiEgressPerKredensial = new Map<string, RantaiEgressKredensial>();
 // Review 6463615657: semua rantai yang masih hidup, termasuk
 // rantai lama yang entri registry-nya sudah digantikan rantai
@@ -771,7 +812,15 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
           sudahDicekKonflik: false,
         },
         berjalan: false,
-        fase: 'put',
+        // Review 6466024730: rantai penerus yang menunggu
+        // pendahulunya berada di fase verifikasi sejak
+        // dibuat, bukan 'put' — jalur cepat serialisasi
+        // B-1045 hanya sah saat PUT benar-benar berjalan.
+        // Pilihan yang diterima selagi penantian/pemrosesan
+        // pendahulu adalah pilihan tertunda berisiko (cek
+        // konflik + preflight sesi wajib), bukan pilihan
+        // cepat sesama instance.
+        fase: rantaiSebelumnya !== null ? 'verifikasi' : 'put',
         sesiPemrakarsa: sesiKini,
         dibatalkanSesi: false,
         instancePemilik: instanceTabId,
@@ -788,8 +837,6 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
           rantaiSebelumnya !== null &&
           (rantaiSebelumnya.putSedangTerbang ||
             rantaiSebelumnya.menungguHasilPendahuluTerbang),
-        snapshotAssignmentSaatDibuat:
-          rantaiSebelumnya !== null ? bacaAssignmentServer() : null,
         invalidasiKuotaTerakhir: invalidasiKuotaSesi,
         // Sapuan review 6464864035: identitas sesi pemilik
         // yang sudah diketahui rantai pendahulu tidak hilang
@@ -914,6 +961,29 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     let konflikKonsolLain = false;
     let verifikasiKonflikGagal = false;
     let perluRekonsiliasiAkhir = false;
+    // Review 6466024730: PUT yang sempat tertunda/mengantre
+    // (rantai penerus menunggu pendahulunya, pilihan antrean
+    // di belakang PUT/rekonsiliasi/verifikasi, retry dan
+    // putaran berikutnya rantai ini) wajib preflight
+    // identitas sesi ke server sebelum terbit — login di tab
+    // lain bisa mengganti cookie tanpa dokumen ini
+    // mengetahuinya, dan PUT antrean sesi lama tidak boleh
+    // commit + teraudit di bawah sesi pengganti. PUT
+    // seketika jalur cepat (rantai baru tanpa penantian,
+    // terbit sinkron saat pilihan dibuat di bawah sesi saat
+    // memilih) tidak perlu preflight: tidak ada jendela
+    // tertunda tempat cookie bisa berganti di antara
+    // pilihan dan penerbitan. Sisa jendela balapan yang
+    // tidak bisa ditutup sisi UI tanpa ikatan sesi di
+    // server: sesi berganti SESUDAH preflight lolos tetapi
+    // sebelum PUT tiba di server — PUT itu masih bisa
+    // terbit memakai cookie sesi pengganti. Preflight
+    // mempersempit jendela itu dari seluruh masa antrean
+    // menjadi selang preflight→PUT; penutupan penuh butuh
+    // ikatan sesi pemrakarsa di server (di luar lingkup
+    // UI/UX tahap ini).
+    let putTertunda = rantai.tungguSebelumnya !== null;
+    let batalPreflightSesi = false;
     try {
       // Rantai sesi/instance sebelumnya (bila ada) selesai
       // dulu — satu penulis per kredensial lintas sesi.
@@ -927,10 +997,18 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
       // menerbitkan pool yang sudah diganti operator lebih
       // dulu — trafik bisa memakai rute itu sebelum koreksi,
       // dan rute itu menetap bila koreksinya gagal.
-      // Penahanan lepas di sini agar pilihan cepat sesama
-      // instance selagi PUT penerus terbang kembali
-      // serialisasi biasa B-1045, bukan pilihan berisiko.
-      rantai.tungguSebelumnya = null;
+      // Review 6466024730: penahanan TIDAK dilepas sebelum
+      // pemrosesan hasil pendahulu di bawah selesai, dan
+      // fase rantai penerus tetap 'verifikasi' selama
+      // penantian + pemrosesan itu. Melepas tungguSebelumnya
+      // lebih dulu selagi fase masih 'put' membuat pilihan
+      // baru instance pemilik terbaca antreBerisiko=false
+      // dan melewati cek konflik, sehingga bisa menimpa
+      // assignment konsol lain. Status menunggu dipertahankan
+      // sampai snapshot/pemrosesan pendahulu tuntas; sesudah
+      // itu pilihan cepat sesama instance selagi PUT penerus
+      // benar-benar terbang kembali serialisasi biasa
+      // B-1045, bukan pilihan berisiko.
       // Review 6464864035: hasil tulis pendahulu yang baru
       // saja ditunggu adalah pembanding yang dikenal rantai
       // penerus ini — assignment server yang sama dengannya
@@ -938,39 +1016,46 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
       // menunggu, termasuk yang galatnya mungkin terapan
       // tanpa respons) bukan perubahan konsol lain, jadi
       // bukan konflik bagi pilihan penerus. Dibaca di sini,
-      // sesudah penahanan lepas, karena PUT pendahulu bisa
+      // sesudah penantian selesai, karena PUT pendahulu bisa
       // masih terbang saat penerus dibuat. Pewarisan dibatasi
-      // snapshot/terbang di bawah agar perubahan eksternal
-      // sungguhan yang kebetulan kembali ke target PUT lama
-      // (9574 review 6463615657) tetap konflik. Disalin
-      // walau rantai ini sendiri sudah dibatalkan sesi
-      // selagi menunggu, agar penerus berikutnya tetap
+      // terbang/nilai-terlihat di bawah agar perubahan
+      // eksternal sungguhan yang kebetulan kembali ke target
+      // PUT lama (9574 review 6463615657) tetap konflik.
+      // Disalin walau rantai ini sendiri sudah dibatalkan
+      // sesi selagi menunggu, agar penerus berikutnya tetap
       // mewarisi pembandingnya.
       if (rantai.rantaiSebelumnya) {
         const targetPendahulu =
           rantai.rantaiSebelumnya.targetTerkirimTerakhir;
-        // Hasil pendahulu dikenal penerus hanya bila PUT-nya
-        // masih terbang saat penerus dibuat (mendarat selagi
-        // penerus menunggu), atau assignment server sudah
-        // sama dengannya saat pilihan penerus dibuat. Tanpa
-        // keduanya, assignment yang kini sama dengan target
-        // PUT lama yang sudah selesai adalah perubahan
-        // konsol lain selagi penerus menunggu (9574) —
-        // pemeriksaan konflik di bawah tetap menghentikannya.
-        const snapshot = rantai.snapshotAssignmentSaatDibuat
-          ? await rantai.snapshotAssignmentSaatDibuat
-          : undefined;
+        // Review 6466024730: hasil pendahulu dikenal penerus
+        // hanya bila PUT-nya benar-benar masih terbang saat
+        // penerus dibuat (mendarat selagi penerus menunggu),
+        // atau nilai yang TERLIHAT selector pemrakarsa saat
+        // pilihan penerus diterima sudah sama dengannya —
+        // pengamatan yang sudah tersedia saat pilihan
+        // diterima itu. GET assignment yang baru dimulai
+        // saat penerus dibuat bukan bukti nilai saat pilihan
+        // dibuat: server bisa membacanya sesudah konsol lain
+        // menyimpan nilai yang sama dengan target PUT lama,
+        // dan kesamaan itu akan mewariskan hasil pendahulu
+        // palsu yang meloloskan PUT penerus menimpa simpanan
+        // eksternal tersebut. Tanpa keduanya, assignment
+        // yang kini sama dengan target PUT lama yang sudah
+        // selesai diperlakukan sebagai perubahan konsol lain
+        // selagi penerus menunggu (9574) — pemeriksaan
+        // konflik di bawah tetap menghentikannya, dan
+        // operator memilih lagi sesudah tampilan segar.
         if (
           targetPendahulu !== undefined &&
           (rantai.menungguHasilPendahuluTerbang ||
-            snapshot === targetPendahulu)
+            rantai.pilihan.terlihat === targetPendahulu)
         ) {
           rantai.targetTerkirimTerakhir = targetPendahulu;
         }
         rantai.menungguHasilPendahuluTerbang = false;
-        rantai.snapshotAssignmentSaatDibuat = null;
         rantai.rantaiSebelumnya = null;
       }
+      rantai.tungguSebelumnya = null;
       let target = rantai.pilihanTerakhir;
       let generasiTarget = rantai.generasi;
       // Review 6459848875: pilihan yang lebih baru bernilai SAMA
@@ -997,6 +1082,40 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
           if (rantai.generasi !== generasiTarget) {
             target = rantai.pilihanTerakhir;
             generasiTarget = rantai.generasi;
+          }
+          // Review 6466024730: preflight identitas sesi untuk
+          // PUT tertunda, SEBELUM cek konflik/koalesensi di
+          // bawah — bacaan assignment di bawah sesi pengganti
+          // tidak boleh melebur pilihan antrean menjadi
+          // sukses palsu, apalagi menerbitkan PUT-nya.
+          // Identitas kini dibaca langsung dari server (/me)
+          // dan dicocokkan dengan sesi pemrakarsa rantai;
+          // berbeda/gagal terverifikasi membatalkan pilihan
+          // tanpa PUT, tanpa toast sukses/gagal palsu di sesi
+          // pengganti, pending/penjaga dilepas finally, dan
+          // tampilan disegarkan jujur lewat rekonsiliasi
+          // akhir finally. Pilihan yang tiba selagi preflight
+          // berjalan adalah pilihan tertunda berikutnya:
+          // generasi bergerak, putaran ini mengulang
+          // preflight + cek konflik untuk pilihan terbaru.
+          if (putTertunda) {
+            rantai.fase = 'verifikasi';
+            const sesiSama = await sesiPemrakarsaMasihSamaDiServer(
+              api,
+              rantai.sesiPemrakarsa,
+            );
+            if (rantai.dibatalkanSesi) {
+              berhenti = true;
+              break;
+            }
+            if (!sesiSama) {
+              batalPreflightSesi = true;
+              rantai.dibatalkanSesi = true;
+              perluRekonsiliasiAkhir = true;
+              berhenti = true;
+              break;
+            }
+            if (rantai.generasi !== generasiTarget) continue;
           }
           // Review 6462316853: sebelum menerbitkan PUT pilihan
           // yang sempat mengantre di belakang rekonsiliasi,
@@ -1050,6 +1169,12 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
           }
           rantai.fase = 'put';
           rantai.putSedangTerbang = true;
+          // Review 6466024730: PUT berikutnya rantai ini
+          // (pilihan antrean di belakang PUT ini, retry,
+          // putaran sesudah rekonsiliasi/verifikasi) adalah
+          // PUT tertunda — preflight sesi wajib sebelum
+          // terbit, walau PUT pertama jalur cepat tidak.
+          putTertunda = true;
           try {
             await api.credentials.setEgressPool(provId, credId, target);
             galatTerakhir = null;
@@ -1142,6 +1267,32 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
         // belum terverifikasi snapshot ini: lanjutkan PUT +
         // reload, jangan lebur.
         rantai.fase = 'verifikasi';
+        // Review 6466024730: pilihan target-sama yang
+        // mengantre di belakang rekonsiliasi adalah pilihan
+        // tertunda — verifikasi koalesensinya tidak boleh
+        // melebur menjadi sukses di bawah sesi pengganti
+        // tab lain. Preflight sesi yang sama seperti PUT
+        // tertunda sebelum bacaan verifikasi; berbeda/gagal
+        // membatalkan tanpa PUT dan tanpa toast palsu,
+        // tampilan disegarkan rekonsiliasi akhir finally.
+        if (putTertunda) {
+          const sesiSama = await sesiPemrakarsaMasihSamaDiServer(
+            api,
+            rantai.sesiPemrakarsa,
+          );
+          if (rantai.dibatalkanSesi) break;
+          if (!sesiSama) {
+            batalPreflightSesi = true;
+            rantai.dibatalkanSesi = true;
+            perluRekonsiliasiAkhir = true;
+            break;
+          }
+          if (rantai.pilihanTerakhir !== target) {
+            target = rantai.pilihanTerakhir;
+            generasiTarget = rantai.generasi;
+            continue;
+          }
+        }
         const generasiSebelumVerifikasi = rantai.generasi;
         const assignmentServer = await bacaAssignmentServer();
         if (rantai.dibatalkanSesi) break;
@@ -1208,7 +1359,15 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
       // di bawah sesi penerus. Kegagalan reload tampil
       // sebagai galat halaman penerima; pending tetap dilepas.
       const perluRekonsiliasiPenerima =
-        !rantai.dibatalkanSesi &&
+        // Review 6466024730: pengecualian pembatalan
+        // preflight sesi — pilihan antrean dibatalkan tanpa
+        // PUT, tetapi tampilan tetap disegarkan jujur ke
+        // keadaan server kini (di bawah sesi yang kini
+        // berlaku), bukan dibiarkan menampilkan assignment
+        // pilihan yang tidak pernah diterapkan. Pembatalan
+        // sesi yang diamati dalam dokumen mempertahankan
+        // perilaku lama: tanpa rekonsiliasi di sesi penerus.
+        (!rantai.dibatalkanSesi || batalPreflightSesi) &&
         rantai.rekonsiliasiTerakhir !== null &&
         (perluRekonsiliasiAkhir ||
           (rantai.generasi > rantai.generasiRekonsiliasiTerakhir &&
@@ -1247,7 +1406,10 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     // Review 6462316853: rantai sesi yang berakhir dibuang
     // jujur tanpa toast apa pun di sesi penerus — pilihan
     // belum terkirimnya tidak pernah diterbitkan dan tidak
-    // diklaim berhasil/gagal.
+    // diklaim berhasil/gagal. Review 6466024730: pembatalan
+    // preflight sesi (pergantian sesi dari tab lain yang
+    // baru diketahui lewat /me) sama: tanpa toast
+    // sukses/gagal palsu di sesi pengganti.
     if (rantai.dibatalkanSesi) return;
     if (konflikKonsolLain) {
       const pesan = t('penyedia.jalurKeluarKonflikPesan');
@@ -1424,6 +1586,35 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
           muatKuotaDibatalkanUsang = true;
           return;
         }
+        // Sapuan review 6466024730: fetch kuota yang tertunda
+        // di belakang muat lama adalah kerja tertunda yang
+        // sama seperti PUT antrean egress — ikatan sesi dalam
+        // dokumen tidak mengetahui login di tab lain yang
+        // mengganti cookie selagi fetch ini menahan. Sebelum
+        // fetch tertunda terbit, identitas sesi kini
+        // diverifikasi langsung dari server (/me) dan
+        // dicocokkan dengan sesi pemrakarsa muat ini;
+        // berbeda/gagal terverifikasi membatalkan fetch tanpa
+        // menerbitkannya di bawah sesi pengganti dan tanpa
+        // mendaratkan hasilnya ke panel sesi lama. Fetch
+        // seketika tanpa penahanan tidak perlu preflight:
+        // terbit saat klik di bawah sesi saat itu. Sisa
+        // jendela balapan preflight→fetch sama seperti PUT
+        // antrean: sesi yang berganti sesudah preflight
+        // lolos masih bisa menerima fetch ini — batas UI
+        // tanpa ikatan sesi di server.
+        const sesiKuotaSama = await sesiPemrakarsaMasihSamaDiServer(
+          api,
+          sesiMuatKuota,
+        );
+        if (
+          !sesiKuotaSama ||
+          muatKuotaUsang() ||
+          sesiKuotaBerubah()
+        ) {
+          muatKuotaDibatalkanUsang = true;
+          return;
+        }
       }
       // Review 6452445830: signal identitas per muat memisahkan
       // request jaringan antar-epoch/generasi — GET identik
@@ -1516,14 +1707,28 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
       if (kuotaBerjalanRef.current.get(sessionId) === entriBerjalan) {
         kuotaBerjalanRef.current.delete(sessionId);
         if (muatKuotaDibatalkanUsang) {
-          setKuotaPerSesi((prev) =>
-            prev[sessionId]?.memuat
-              ? {
-                  ...prev,
-                  [sessionId]: { ...prev[sessionId], memuat: false },
-                }
-              : prev,
-          );
+          setKuotaPerSesi((prev) => {
+            const entri = prev[sessionId];
+            if (!entri?.memuat) return prev;
+            // Review 6466024730: entri yang belum memiliki
+            // data maupun galat (muat pertama dibatalkan
+            // usang, mis. identitas sesi berubah selagi
+            // berjalan) dihapus seluruhnya — menyisakannya
+            // dengan memuat:false membuat panel menetap
+            // menampilkan "memuat kuota" tanpa spinner
+            // walau tombol Kuota sudah aktif lagi. Entri
+            // yang sudah berisi hasil/galat dipertahankan
+            // isinya, hanya bendera memuat yang dilepas.
+            if (!entri.data && !entri.galat) {
+              const berikut = { ...prev };
+              delete berikut[sessionId];
+              return berikut;
+            }
+            return {
+              ...prev,
+              [sessionId]: { ...entri, memuat: false },
+            };
+          });
         }
       }
       tandaiSelesai();

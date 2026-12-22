@@ -4052,6 +4052,10 @@ describe('PR #282 review 6452445830 — hasil berbayar berlabel lama + kuota ant
     const signalMuat: Array<AbortSignal | undefined> = [];
     const refreshMuat: Array<boolean | undefined> = [];
     const apiStub = {
+      // Review 6466024730: preflight sesi fetch kuota tertunda
+      // membaca /me; identitas registri uji ini null, server
+      // sama null.
+      auth: { me: vi.fn(async () => ({})) },
       credentials: {
         setEgressPool: vi.fn(async () => ({})),
         create: vi.fn(async () => ({})),
@@ -4479,6 +4483,10 @@ describe('PR #282 review 6453040817 — galat probe independen, hasil lama awet,
     }> = [];
     const refreshMuat: Array<boolean | undefined> = [];
     const apiStub = {
+      // Review 6466024730: preflight sesi fetch kuota tertunda
+      // membaca /me; identitas registri uji ini null, server
+      // sama null.
+      auth: { me: vi.fn(async () => ({})) },
       credentials: {
         setEgressPool: vi.fn(async () => ({})),
         create: vi.fn(async () => ({})),

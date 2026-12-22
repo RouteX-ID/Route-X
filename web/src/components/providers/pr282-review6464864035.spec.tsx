@@ -1,7 +1,10 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
 import { CredentialsTab } from './CredentialsTab';
-import { catatIdentitasSesi } from '../../lib/identitasSesi';
+import {
+  catatIdentitasSesi,
+  identitasSesiKini,
+} from '../../lib/identitasSesi';
 import type { api as ApiClient } from '../../api/client';
 import type {
   Credential,
@@ -74,6 +77,15 @@ const buatApi = (overrides: {
   listCredentials?: unknown;
 }) =>
   ({
+    // Review 6466024730: preflight sesi PUT/fetch tertunda
+    // membaca /me — mock server mengembalikan identitas
+    // sesi registri kini (sesi yang sama), kecuali uji
+    // yang menimpa auth.me sendiri.
+    auth: {
+      me: vi.fn(async () => ({
+        session_id: identitasSesiKini() ?? undefined,
+      })),
+    },
     credentials: {
       setEgressPool: overrides.setEgressPool ?? vi.fn(async () => ({})),
       list:
@@ -432,9 +444,12 @@ describe('review 6464864035 temuan 2 — hasil PUT pendahulu dikenal rantai pene
     // pool-b lagi (target sama, melebur sesudah verifikasi);
     // rantai masuk finally dan rekonsiliasi penerima
     // tertahan — rantai sedang menutup.
-    renderTabOAuth(api, reloadPenerima.loadProviderDetails, toast, {
-      sesi: sesiTampil,
-    });
+    const instancePenerima = renderTabOAuth(
+      api,
+      reloadPenerima.loadProviderDetails,
+      toast,
+      { sesi: sesiTampil },
+    );
     await pilihPoolOAuth(/Pool Beta/);
     await act(async () => {
       reloadLama.selesaikanReloadPertama();
@@ -443,8 +458,17 @@ describe('review 6464864035 temuan 2 — hasil PUT pendahulu dikenal rantai pene
       expect(reloadPenerima.loadProviderDetails).toHaveBeenCalledTimes(1),
     );
 
-    // Pilihan penerus dari tampilan pool-a; server pool-b
+    // Review 6466024730: hasil PUT pendahulu yang sudah
+    // selesai hanya dikenal penerus dari nilai terlihat
+    // selector pemrakarsa saat pilihan diterima, bukan GET
+    // snapshot yang baru dimulai. Tampilan yang sudah
+    // menyusul hasil pendahulu (pool-b) adalah bukti itu;
+    // pilihan penerus dari tampilan pool-b, server pool-b
     // adalah hasil PUT pendahulu, bukan konsol lain.
+    instancePenerima.unmount();
+    renderTabOAuth(api, reloadPenerima.loadProviderDetails, toast, {
+      sesi: { ...SESI, egress_pool_id: 'pool-b' } as OAuthSession,
+    });
     await pilihPoolOAuth(/Pool Gamma/);
     await act(async () => {
       reloadPenerima.selesaikanReloadPertama();

@@ -72,6 +72,9 @@ const mockToastSuccess = vi.fn();
 const mockToastError = vi.fn();
 
 const apiStub = {
+  // Review 6466024730: preflight sesi PUT tertunda membaca
+  // /me; identitas registri uji ini null, server sama null.
+  auth: { me: vi.fn(async () => ({})) },
   credentials: { setEgressPool: (...a: unknown[]) => mockSetEgress(...a) },
   providers: {
     setCredentialStrategy: (...a: unknown[]) => mockSetStrategy(...a),

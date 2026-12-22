@@ -1,7 +1,10 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
 import { CredentialsTab } from './CredentialsTab';
-import { catatIdentitasSesi } from '../../lib/identitasSesi';
+import {
+  catatIdentitasSesi,
+  identitasSesiKini,
+} from '../../lib/identitasSesi';
 import type { api as ApiClient } from '../../api/client';
 import type { EgressPool, OAuthSession, Provider } from '../../types';
 
@@ -78,6 +81,15 @@ const buatApi = (overrides: {
   oauthSessionQuota?: unknown;
 }) =>
   ({
+    // Review 6466024730: preflight sesi PUT/fetch tertunda
+    // membaca /me — mock server mengembalikan identitas
+    // sesi registri kini (sesi yang sama), kecuali uji
+    // yang menimpa auth.me sendiri.
+    auth: {
+      me: vi.fn(async () => ({
+        session_id: identitasSesiKini() ?? undefined,
+      })),
+    },
     credentials: {
       setEgressPool: overrides.setEgressPool ?? vi.fn(async () => ({})),
       list:
