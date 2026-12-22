@@ -5479,3 +5479,153 @@ describe('PR #282 review 6456531246 — batas kesegaran probe-mulai + penanda po
     expect(screen.getByText(/203\.0\.113\.7/)).toBeInTheDocument();
   });
 });
+
+describe('PR #282 review 6460980223 — observasi kesehatan lebih baru bertentangan melabeli panel probe historis', () => {
+  const labelHistoris = /Hasil historis — jalur kini belum terverifikasi/;
+  const hasilSehatPada = (ip: string, checkedAt: string) => ({
+    status: 'healthy',
+    latency_ms: 42,
+    exit_ip: ip,
+    country: 'Germany',
+    datacenter: 'FRA-1',
+    checked_at: checkedAt,
+    message: 'Proxy merespons',
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockListAll.mockResolvedValue({ items: [PROV_A, PROV_B] });
+    mockEgressList.mockResolvedValue({ items: [POOL_A, POOL_B] });
+    mockEgressUpdate.mockResolvedValue({});
+    mockToggle.mockResolvedValue({});
+    mockCredentialToggle.mockResolvedValue({});
+    mockListOAuthSessions.mockResolvedValue({ items: [] });
+  });
+
+  // Panel sukses pool A terpasang pada checked_at 10:00,
+  // konfigurasi A tidak berubah sesudahnya.
+  const pasangPanelA = async () => {
+    const tunda = tundaPerId<ReturnType<typeof hasilSehatPada>>();
+    mockEgressTest.mockImplementation((id: string) => tunda.impl(id));
+    render(bungkus(<Egress />));
+    expect(await screen.findByText('Pool Alpha')).toBeInTheDocument();
+    const [ujiA] = screen.getAllByRole('button', { name: /Uji Ping/ });
+    fireEvent.click(ujiA);
+    await act(async () => {
+      tunda.selesaikan(
+        'pool-a',
+        hasilSehatPada('203.0.113.1', '2026-12-22T10:00:00.000Z'),
+      );
+    });
+    expect(await screen.findByText(/203\.0\.113\.1/)).toBeInTheDocument();
+    expect(screen.queryByText(labelHistoris)).toBeNull();
+    return tunda;
+  };
+
+  const probeB = async (
+    tunda: ReturnType<typeof tundaPerId<ReturnType<typeof hasilSehatPada>>>,
+  ) => {
+    const [, ujiB] = screen.getAllByRole('button', { name: /Uji Ping/ });
+    fireEvent.click(ujiB);
+    await act(async () => {
+      tunda.selesaikan(
+        'pool-b',
+        hasilSehatPada('203.0.113.2', '2026-12-22T10:10:00.000Z'),
+      );
+    });
+    expect(await screen.findByText(/203\.0\.113\.2/)).toBeInTheDocument();
+  };
+
+  it('konsol lain mencatat unhealthy lebih baru untuk A, probe B me-refresh kartu: panel A historis bertelemetri awet, panel B tetap kini', async () => {
+    const tunda = await pasangPanelA();
+
+    // Konfigurasi A persis sama; yang berubah hanya observasi
+    // kesehatan: unhealthy pada 10:05, sesudah panel A 10:00.
+    // Rekonsiliasi probe B membaca kartu A unhealthy — panel
+    // sukses lama tidak boleh tampil tanpa label historis di
+    // sampingnya.
+    mockEgressList.mockResolvedValue({
+      items: [
+        {
+          ...POOL_A,
+          last_health_status: 'unhealthy',
+          last_health_at: '2026-12-22T10:05:00.000Z',
+          last_latency_ms: null,
+        },
+        {
+          ...POOL_B,
+          last_health_status: 'healthy',
+          last_health_at: '2026-12-22T10:10:01.000Z',
+        },
+      ],
+    });
+    await probeB(tunda);
+
+    expect(await screen.findByText('Tidak Terhubung')).toBeInTheDocument();
+    await vi.waitFor(() =>
+      expect(screen.getAllByText(labelHistoris)).toHaveLength(1),
+    );
+    // Bukti A awet berlabel, bukan dihapus; panel B kini
+    // tanpa label (rekonsiliasi sendiri: stempel sesaat
+    // sesudah checked_at, status sama).
+    expect(screen.getByText(/203\.0\.113\.1/)).toBeInTheDocument();
+    expect(screen.getByText(/203\.0\.113\.2/)).toBeInTheDocument();
+  });
+
+  it('observasi healthy lebih baru untuk A tidak melabeli panel A historis', async () => {
+    const tunda = await pasangPanelA();
+
+    mockEgressList.mockResolvedValue({
+      items: [
+        {
+          ...POOL_A,
+          last_health_status: 'healthy',
+          last_health_at: '2026-12-22T10:05:00.000Z',
+        },
+        {
+          ...POOL_B,
+          last_health_status: 'healthy',
+          last_health_at: '2026-12-22T10:10:01.000Z',
+        },
+      ],
+    });
+    await probeB(tunda);
+
+    await act(async () => {
+      await new Promise((res) => setTimeout(res, 5));
+    });
+    expect(screen.queryByText(labelHistoris)).toBeNull();
+    expect(screen.getByText(/203\.0\.113\.1/)).toBeInTheDocument();
+  });
+
+  it('observasi unhealthy yang stempelnya lebih lama dari panel A tidak melabelinya historis', async () => {
+    const tunda = await pasangPanelA();
+
+    // Kartu membaca unhealthy 09:55, panel sukses A 10:00
+    // adalah bukti yang lebih baru — perbandingan stempel,
+    // bukan sekadar perbedaan status, yang menentukan.
+    mockEgressList.mockResolvedValue({
+      items: [
+        {
+          ...POOL_A,
+          last_health_status: 'unhealthy',
+          last_health_at: '2026-12-22T09:55:00.000Z',
+          last_latency_ms: null,
+        },
+        {
+          ...POOL_B,
+          last_health_status: 'healthy',
+          last_health_at: '2026-12-22T10:10:01.000Z',
+        },
+      ],
+    });
+    await probeB(tunda);
+
+    expect(await screen.findByText('Tidak Terhubung')).toBeInTheDocument();
+    await act(async () => {
+      await new Promise((res) => setTimeout(res, 5));
+    });
+    expect(screen.queryByText(labelHistoris)).toBeNull();
+    expect(screen.getByText(/203\.0\.113\.1/)).toBeInTheDocument();
+  });
+});

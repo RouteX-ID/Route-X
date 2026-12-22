@@ -329,6 +329,46 @@ export const Egress: React.FC = () => {
             continue;
           }
           if (entri.feedback.historis) continue;
+          // Review 6460980223: observasi kesehatan yang lebih
+          // baru untuk pool ini yang BERTENTANGAN dengan panel
+          // (konsol lain mencatat probe unhealthy sesudah panel
+          // sukses ini, lalu probe pool berbeda me-refresh
+          // kartu jadi unhealthy) wajib melabeli panel lama
+          // historis — membandingkan konfigurasi saja tidak
+          // menangkapnya karena konfigurasi tidak berubah.
+          // Pembandingnya stempel observasi: last_health_at
+          // kartu vs checked_at panel. Rekonsiliasi probe
+          // sendiri menulis last_health_at sesaat sesudah
+          // checked_at tetapi statusnya sama dengan panel,
+          // jadi tidak ikut terlabeli; observasi bertentangan
+          // yang stempelnya lebih lama dari panel juga tidak
+          // (panel adalah bukti yang lebih baru). Stempel itu
+          // sendiri membuktikan kesegaran observasinya, jadi
+          // penilaian ini berlaku walau permintaan daftarnya
+          // mendahului entri tersimpan — snapshot yang memuat
+          // observasi sesudah checked_at panel membuktikan
+          // panel itu sudah tergantikan.
+          const stempelPanel = Date.parse(
+            entri.feedback.result.checked_at,
+          );
+          const stempelKesehatanKini = poolKini.last_health_at
+            ? Date.parse(poolKini.last_health_at)
+            : Number.NaN;
+          const observasiKesehatanLebihBaruBertentangan =
+            poolKini.last_health_status !== undefined &&
+            poolKini.last_health_status !==
+              entri.feedback.result.status &&
+            Number.isFinite(stempelPanel) &&
+            Number.isFinite(stempelKesehatanKini) &&
+            stempelKesehatanKini > stempelPanel;
+          if (observasiKesehatanLebihBaruBertentangan) {
+            berikut ??= new Map(prev);
+            berikut.set(poolId, {
+              ...entri,
+              feedback: { ...entri.feedback, historis: true },
+            });
+            continue;
+          }
           // Rekonsiliasi dari permintaan yang mendahului entri
           // tidak menilai entri itu; rekonsiliasi segar menilai
           // tanpa peduli seq probe pemilik entri.

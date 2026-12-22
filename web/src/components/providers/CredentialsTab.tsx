@@ -22,6 +22,7 @@ import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 import { pesanGalatMentah } from '../../utils/error';
 import { useStatusSalin } from '../../lib/useStatusSalin';
 import { usePendingPerId } from '../../lib/usePendingPerId';
+import { daftarkanPenjagaKeluarDokumen } from '../../lib/penjagaNavigasi';
 import type { FieldProviderTermutasi, KeadaanKuotaSesi, MuatKuotaBerjalan } from './types';
 
 export interface CredentialsTabProps {
@@ -157,8 +158,42 @@ interface RantaiEgressKredensial {
   generasi: number;
   pilihanTerakhir: string | null;
   berjalan: boolean;
+  // Review 6460980223: pendengar penyelesaian dari instance
+  // yang menerima pilihan antrean selagi rantai instance lain
+  // berjalan — instance penerima menandai pending-nya sendiri
+  // (aria-busy selector-nya), dan finally rantai pemilik
+  // memanggil pendengar ini agar tanda itu lepas tepat saat
+  // rantai terakhir selesai, bukan menempel selamanya.
+  pendengarSelesai: Set<() => void>;
 }
 const rantaiEgressPerKredensial = new Map<string, RantaiEgressKredensial>();
+
+// Review 6460980223: pilihan yang diterima operator tidak
+// boleh hanya hidup di registry modul tanpa jejak — muat
+// ulang/tutup tab sebelum rekonsiliasi melepas antrean
+// menghilangkan pilihan yang belum terkirim tanpa pernah
+// mencapai server. Selama sekurang-kurangnya satu rantai
+// hidup di registry (PUT terbang, antrean menunggu
+// rekonsiliasi, atau verifikasi assignment berjalan —
+// semuanya belum terkonfirmasi server), keluar dokumen
+// ditahan penjaga beforeunload; navigasi internal SPA tidak
+// ditahan karena rantai modul tetap berjalan sesudah tab
+// unmount. Penjaga dipasang/dilepas mengikuti isi registry,
+// bukan umur instance mana pun.
+let lepasPenjagaEgress: (() => void) | null = null;
+const segarkanPenjagaEgress = () => {
+  if (rantaiEgressPerKredensial.size > 0 && lepasPenjagaEgress === null) {
+    lepasPenjagaEgress = daftarkanPenjagaKeluarDokumen(
+      () => rantaiEgressPerKredensial.size > 0,
+    );
+  } else if (
+    rantaiEgressPerKredensial.size === 0 &&
+    lepasPenjagaEgress !== null
+  ) {
+    lepasPenjagaEgress();
+    lepasPenjagaEgress = null;
+  }
+};
 
 export const CredentialsTab: React.FC<CredentialsTabProps> = ({
   selectedProvider,
@@ -480,12 +515,32 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     // gugur dan tidak menimpa pilihan yang lebih baru.
     let rantai = rantaiEgressPerKredensial.get(credId);
     if (!rantai) {
-      rantai = { generasi: 0, pilihanTerakhir: poolId, berjalan: false };
+      rantai = {
+        generasi: 0,
+        pilihanTerakhir: poolId,
+        berjalan: false,
+        pendengarSelesai: new Set(),
+      };
       rantaiEgressPerKredensial.set(credId, rantai);
+      segarkanPenjagaEgress();
     }
     rantai.generasi += 1;
     rantai.pilihanTerakhir = poolId;
-    if (rantai.berjalan) return;
+    if (rantai.berjalan) {
+      // Review 6460980223: pilihan antrean ini diterima
+      // instance INI (termasuk hasil remount selagi
+      // rekonsiliasi ringkasan pool sebelumnya pending) —
+      // pending wajib terlihat di instance penerima ini juga,
+      // bukan hanya instance pemilik rantai yang mungkin
+      // sudah unmount. Finally rantai pemilik melepas tanda
+      // ini lewat pendengarSelesai; penjaga beforeunload
+      // registry (segarkanPenjagaEgress) mencegah pilihan
+      // antrean ini hilang senyap oleh muat ulang/tutup tab
+      // sebelum PUT-nya terkirim.
+      egressPending.mulai(credId);
+      rantai.pendengarSelesai.add(() => egressPending.selesai(credId));
+      return;
+    }
     rantai.berjalan = true;
     egressPending.mulai(credId);
     let galatTerakhir: unknown = null;
@@ -580,6 +635,18 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
         // terbukti memenuhi pilihan juga membersihkan galat
         // percobaan sebelumnya (PUT terapan tanpa respons) agar
         // toast jujur terhadap hasil akhir.
+        // Review 6460980223: generasi diambil SEBELUM GET
+        // verifikasi dan dibandingkan lagi sesudahnya.
+        // Membandingkan nilai saja tidak cukup: operator yang
+        // memilih X lagi selagi GET berjalan menaikkan
+        // generasi tetapi nilainya tetap X, dan GET yang tiba
+        // belakangan bisa membawa X dari snapshot sebelum
+        // konsol lain menulis Y — melebur atas snapshot itu
+        // mengakhiri rantai dengan toast sukses padahal server
+        // tetap Y. Generasi berubah berarti pilihan terbaru
+        // belum terverifikasi snapshot ini: lanjutkan PUT +
+        // reload, jangan lebur.
+        const generasiSebelumVerifikasi = rantai.generasi;
         let assignmentServer: string | null | undefined;
         try {
           const daftar = await api.credentials.list(provId);
@@ -590,10 +657,14 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
         } catch {
           assignmentServer = undefined;
         }
-        if (rantai.pilihanTerakhir !== target) {
-          // Pilihan bergerak lagi selagi verifikasi berjalan —
-          // pilihan terbaru itu yang dilanjutkan, bukan hasil
-          // verifikasi atas target lama.
+        if (
+          rantai.generasi !== generasiSebelumVerifikasi ||
+          rantai.pilihanTerakhir !== target
+        ) {
+          // Pilihan bergerak lagi selagi verifikasi berjalan
+          // (termasuk memilih nilai yang sama lagi) — pilihan
+          // terbaru itu yang dilanjutkan lewat PUT + reload,
+          // bukan hasil verifikasi atas snapshot lama.
           target = rantai.pilihanTerakhir;
           generasiTarget = rantai.generasi;
           continue;
@@ -616,6 +687,13 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
       if (rantaiEgressPerKredensial.get(credId) === rantai) {
         rantaiEgressPerKredensial.delete(credId);
       }
+      // Review 6460980223: rantai terakhir selesai — penjaga
+      // keluar-dokumen dilepas bila registry kosong, dan
+      // tanda pending instance penerima antrean dilepas
+      // bersama tanda pemilik rantai ini.
+      segarkanPenjagaEgress();
+      for (const pendengar of rantai.pendengarSelesai) pendengar();
+      rantai.pendengarSelesai.clear();
       egressPending.selesai(credId);
     }
   };

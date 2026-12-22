@@ -51,8 +51,25 @@ export function adaPerubahanBelumTersimpan(): boolean {
 // ini sebaik yang peramban sediakan, bukan jaminan mutlak.
 let jumlahPermukaanKotor = 0;
 
+// Review 6460980223: pemeriksa khusus keluar-dokumen, terpisah
+// dari registri kotor navigasi internal di atas. Ada keadaan
+// yang TIDAK hilang oleh navigasi internal SPA (rantai tulis
+// egress per kredensial hidup di registry modul dan tetap
+// berjalan sesudah tab-nya unmount) tetapi hilang senyap oleh
+// muat ulang/tutup tab sebelum terkonfirmasi server. Keadaan
+// seperti itu mendaftarkan pemeriksanya di sini: beforeunload
+// ditahan, navigasi internal tidak ikut ditahan.
+const pemeriksaKeluarDokumen = new Set<PemeriksaKotor>();
+
 const tanganiBeforeUnload = (peristiwa: BeforeUnloadEvent): void => {
-  if (!adaPerubahanBelumTersimpan()) return;
+  let adaKeluarDokumenTertahan = false;
+  for (const pemeriksa of pemeriksaKeluarDokumen) {
+    if (pemeriksa()) {
+      adaKeluarDokumenTertahan = true;
+      break;
+    }
+  }
+  if (!adaPerubahanBelumTersimpan() && !adaKeluarDokumenTertahan) return;
   peristiwa.preventDefault();
   // Chrome lama mensyaratkan returnValue terisi untuk dialog.
   peristiwa.returnValue = '';
@@ -71,5 +88,24 @@ export function pasangPenjagaKeluarDokumen(): () => void {
     if (jumlahPermukaanKotor === 0) {
       window.removeEventListener('beforeunload', tanganiBeforeUnload);
     }
+  };
+}
+
+// Review 6460980223: daftarkan pemeriksa keluar-dokumen saja
+// (lihat pemeriksaKeluarDokumen di atas) — listener tunggal
+// yang sama dipasang lewat penghitung rujukan yang sama, dan
+// pemeriksa dievaluasi lazim saat peristiwa tiba sehingga
+// pendaftaran yang sudah basi tidak menahan keluar.
+export function daftarkanPenjagaKeluarDokumen(
+  pemeriksa: PemeriksaKotor,
+): () => void {
+  pemeriksaKeluarDokumen.add(pemeriksa);
+  const lepasListener = pasangPenjagaKeluarDokumen();
+  let dilepas = false;
+  return () => {
+    if (dilepas) return;
+    dilepas = true;
+    pemeriksaKeluarDokumen.delete(pemeriksa);
+    lepasListener();
   };
 }
