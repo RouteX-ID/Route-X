@@ -613,6 +613,143 @@ describe('dedup GET (V-FF-32)', () => {
     expect(panggilanGet.get(urlRequests as string)).toBe(2);
     expect(panggilanGet.get('/api/admin/upstreams/providers')).toBe(1);
   });
+
+  it('review 6453683757: tulis provider lain ditolak tidak me-replay kuota refresh=true, daftar biasa tetap dibaca ulang', async () => {
+    // Kuota refresh=true berkerja ke upstream: replay otomatis
+    // oleh mekanisme mutasi gagal menghabiskan panggilan
+    // upstream kedua walau tulis provider lain ditolak tanpa
+    // mengubah state. Bacaan koleksi biasa pada jendela yang
+    // sama tetap dibaca ulang (perlindungan review 6449798751).
+    let selesaikanKuota: (r: Response) => void = () => {};
+    let selesaikanDaftar: (r: Response) => void = () => {};
+    let panggilanKuota = 0;
+    let panggilanDaftar = 0;
+    fetchMock.mockImplementation((url: string, init: RequestInit) => {
+      if ((init.method || 'GET') === 'PUT') {
+        return Promise.resolve(
+          responsJson(400, {
+            error: { code: 'validasi_gagal', message: 'ditolak' },
+          }),
+        );
+      }
+      if (url.includes('/quota')) {
+        panggilanKuota += 1;
+        return new Promise<Response>((resolve) => {
+          selesaikanKuota = resolve;
+        });
+      }
+      panggilanDaftar += 1;
+      if (panggilanDaftar === 1) {
+        return new Promise<Response>((resolve) => {
+          selesaikanDaftar = resolve;
+        });
+      }
+      return Promise.resolve(
+        responsJson(200, { items: [{ id: 'prov-a' }, { id: 'prov-b' }] }),
+      );
+    });
+
+    const kuota = api.providers.oauthSessionQuota(
+      'prov-a',
+      'sesi-1',
+      true,
+      new AbortController().signal,
+    );
+    const daftar = api.providers.list();
+    await expect(
+      api.providers.update('prov-b', { name: 'ditolak' }),
+    ).rejects.toMatchObject({ status: 400 });
+
+    selesaikanKuota(responsJson(200, { status: 'ok', groups: [] }));
+    selesaikanDaftar(responsJson(200, { items: [{ id: 'prov-a' }] }));
+    await expect(kuota).resolves.toMatchObject({ status: 'ok' });
+    // Daftar pra-mutasi dibaca ulang; kuota tidak di-replay.
+    await expect(daftar).resolves.toEqual({
+      items: [{ id: 'prov-a' }, { id: 'prov-b' }],
+    });
+    expect(panggilanKuota).toBe(1);
+    expect(panggilanDaftar).toBe(2);
+  });
+
+  it('review 6453683757: mutasi sukses tetap me-replay kuota refresh=true; refresh=false aman di-replay mutasi gagal', async () => {
+    // State terbukti berubah oleh mutasi sukses: kuota
+    // pra-mutasi dibaca ulang sekali. Kuota refresh=false
+    // memakai cache backend, jadi replay oleh mutasi gagal
+    // tetap berlaku seperti bacaan biasa.
+    const penahanKuota: Array<(r: Response) => void> = [];
+    let putSukses = true;
+    fetchMock.mockImplementation((url: string, init: RequestInit) => {
+      if ((init.method || 'GET') === 'PUT') {
+        return Promise.resolve(
+          putSukses
+            ? responsJson(200, { id: 'prov-b' })
+            : responsJson(400, {
+                error: { code: 'validasi_gagal', message: 'ditolak' },
+              }),
+        );
+      }
+      return new Promise<Response>((resolve) => {
+        penahanKuota.push(resolve);
+      });
+    });
+
+    const kuotaRefresh = api.providers.oauthSessionQuota(
+      'prov-a',
+      'sesi-1',
+      true,
+      new AbortController().signal,
+    );
+    await api.providers.update('prov-b', { name: 'baru' });
+    penahanKuota[0](responsJson(200, { status: 'lama', groups: [] }));
+    await vi.waitFor(() => expect(penahanKuota).toHaveLength(2));
+    penahanKuota[1](responsJson(200, { status: 'baru', groups: [] }));
+    await expect(kuotaRefresh).resolves.toMatchObject({ status: 'baru' });
+
+    putSukses = false;
+    const kuotaCache = api.providers.oauthSessionQuota(
+      'prov-a',
+      'sesi-1',
+      false,
+      new AbortController().signal,
+    );
+    await expect(
+      api.providers.update('prov-b', { name: 'ditolak' }),
+    ).rejects.toMatchObject({ status: 400 });
+    penahanKuota[2](responsJson(200, { status: 'lama', groups: [] }));
+    await vi.waitFor(() => expect(penahanKuota).toHaveLength(4));
+    penahanKuota[3](responsJson(200, { status: 'baru', groups: [] }));
+    await expect(kuotaCache).resolves.toMatchObject({ status: 'baru' });
+  });
+
+  it('review 6453683757: dedup kuota pra-mutasi gagal tidak dipakai ulang pemanggil berikutnya, tanpa replay otomatis', async () => {
+    // Perlindungan dedup ronde sebelumnya dipertahankan:
+    // pemanggil eksplisit baru sesudah mutasi gagal fetch
+    // sendiri (tidak meminjam promise pra-mutasi), sedangkan
+    // pemanggil lama tidak di-replay otomatis — total tepat
+    // dua fetch untuk dua pemanggil.
+    const penahanKuota: Array<(r: Response) => void> = [];
+    fetchMock.mockImplementation((_url: string, init: RequestInit) => {
+      if ((init.method || 'GET') === 'PUT') {
+        return Promise.reject(new TypeError('respons hilang'));
+      }
+      return new Promise<Response>((resolve) => {
+        penahanKuota.push(resolve);
+      });
+    });
+
+    const lama = api.providers.oauthSessionQuota('prov-a', 'sesi-1', true);
+    await expect(
+      api.providers.update('prov-b', { name: 'baru' }),
+    ).rejects.toMatchObject({ code: 'network_error' });
+    const baru = api.providers.oauthSessionQuota('prov-a', 'sesi-1', true);
+    expect(penahanKuota).toHaveLength(2);
+
+    penahanKuota[0](responsJson(200, { status: 'lama', groups: [] }));
+    penahanKuota[1](responsJson(200, { status: 'baru', groups: [] }));
+    await expect(lama).resolves.toMatchObject({ status: 'lama' });
+    await expect(baru).resolves.toMatchObject({ status: 'baru' });
+    expect(penahanKuota).toHaveLength(2);
+  });
 });
 
 describe('timeout (V-FF-23)', () => {

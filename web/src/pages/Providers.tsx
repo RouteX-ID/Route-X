@@ -870,14 +870,32 @@ export const Providers: React.FC = () => {
       const pisah = kunci.indexOf(':');
       const provId = kunci.slice(0, pisah);
       const modelId = kunci.slice(pisah + 1);
+      // Review 6453683757: observasi jalur dicatat SEBELUM
+      // pengecualian hasil konfigurasi lama di bawah. Hasil
+      // lama yang masih tampil bisa berdampingan dengan uji
+      // BARU yang sedang berjalan atas kunci yang sama
+      // (sidikTerujiRef sudah milik uji baru itu) — melewati
+      // pencatatan ini membuat perubahan pool selagi uji baru
+      // berjalan tidak terlihat cek generasi penyelesaiannya:
+      // toast sukses tanpa label lama, lalu hasil yang baru
+      // disimpan itu dihapus efek berikutnya begitu
+      // perbandingan jalur akhirnya berjalan. Garis dasar
+      // snap.jalur yang belum terukur juga diikat di sini,
+      // sama seperti jalur non-legacy.
+      const kini = sidikJalurEgress(egressPools, snap.idPoolRelevan);
+      jalurTeramatiRef.current.set(kunci, kini);
+      if (snap.jalur === null) {
+        snap.jalur = kini;
+      }
       // Review 6453040817 (sapuan efek rincian): catatan hasil
       // konfigurasi lama tidak diinvalidasi perbandingan jalur
       // egress — labelnya sudah menyatakan bukan bukti kini.
+      // Pengecualian ini hanya menahan penandaan/invalidasi
+      // hasil tersimpan itu; observasi di atas tetap tercatat
+      // untuk uji berjalan/berikutnya.
       if (modelTestResults[provId]?.[modelId]?.hasilKonfigurasiLama) {
         continue;
       }
-      const kini = sidikJalurEgress(egressPools, snap.idPoolRelevan);
-      jalurTeramatiRef.current.set(kunci, kini);
       // Review 6450553323: daftar egress dibaca ulang sesudah uji
       // dimulai (stempel dataUpdatedAt berubah — identitas data
       // bisa tetap sama lewat structural sharing) pada rute
@@ -892,13 +910,6 @@ export const Providers: React.FC = () => {
           poolsErrorUpdatedAt !== snap.galatEgressSaatUji);
       if (melewatiReloadEgress) {
         snap.melewatiReloadBelumTerverifikasi = true;
-      }
-      if (snap.jalur === null) {
-        snap.jalur = kini;
-        if (melewatiReloadEgress && modelTestResults[provId]?.[modelId]) {
-          tandaiBelumTerverifikasi(provId, modelId);
-        }
-        continue;
       }
       if (kini === snap.jalur) {
         if (melewatiReloadEgress && modelTestResults[provId]?.[modelId]) {

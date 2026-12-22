@@ -529,7 +529,7 @@ describe('Egress — audit tahap 3: seq muat + probe', () => {
     expect(screen.getByText('US HTTP Gateway')).toBeInTheDocument();
   });
 
-  it('probe lama tidak menulis feedback / membuka indikator probe pool lain', async () => {
+  it('probe lama menulis panel per pool-nya sendiri / tidak membuka indikator probe pool lain', async () => {
     renderEgress();
     await screen.findByText('Singapore SOCKS5');
 
@@ -542,18 +542,25 @@ describe('Egress — audit tahap 3: seq muat + probe', () => {
     fireEvent.click(tombolUji()[1]); // pool US — lari lebih baru
     expect(tombolUji()[1]).toHaveAttribute('aria-busy', 'true');
 
-    // Probe lama (Singapore) selesai belakangan: feedback-nya
-    // diabaikan dan indikator pool US tetap berjalan.
+    // Probe lama (Singapore) selesai belakangan: buktinya
+    // disimpan panel per pool-nya sendiri (review 6453683757)
+    // dan indikator pool US tetap berjalan.
     await act(async () => {
       penunda.get('pool-sg-1')!({ status: 'healthy', latency_ms: 9, message: 'ok' } as EgressProbeResult);
     });
-    expect(screen.queryByText(/Uji Koneksi Berhasil/)).toBeNull();
+    expect(
+      await screen.findByText(/Uji Koneksi Berhasil — Singapore SOCKS5/),
+    ).toBeInTheDocument();
     expect(tombolUji()[1]).toHaveAttribute('aria-busy', 'true');
 
-    // Probe terbaru selesai: banner tampil menyebut nama pool-nya.
+    // Probe terbaru selesai: panelnya tampil di atas panel
+    // Singapore, keduanya menyebut nama pool-nya.
     await act(async () => {
       penunda.get('pool-us-2')!({ status: 'healthy', latency_ms: 20, message: 'ok' } as EgressProbeResult);
     });
     await screen.findByText(/Uji Koneksi Berhasil — US HTTP Gateway/);
+    expect(
+      screen.getByText(/Uji Koneksi Berhasil — Singapore SOCKS5/),
+    ).toBeInTheDocument();
   });
 });

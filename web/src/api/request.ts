@@ -45,7 +45,16 @@ const getSedangTerbang = new Map<string, GetTerbang>();
 //   waktu yang dipakai, bukan timeout segar, sehingga mutasi
 //   berulang tidak dapat memperpanjang kunci melewati tenggat itu.
 let generasiMutasi = 0;
-let riwayatMutasi: { generasi: number; pathname: string }[] = [];
+// Review 6453683757: riwayat membedakan mutasi sukses dari
+// mutasi gagal. Keduanya menginvalidasi bacaan koleksi biasa
+// (review 6449798751: mutasi gagal bisa sudah terapan dan
+// responsnya hilang), tetapi hanya mutasi sukses yang boleh
+// memicu REPLAY bacaan berkerja upstream (lihat
+// bacaanBerkerjaUpstream) — tulis provider lain yang ditolak
+// tanpa mengubah state tidak boleh menghabiskan panggilan
+// upstream kedua untuk kuota refresh yang sedang terbang.
+let riwayatMutasi: { generasi: number; pathname: string; gagal: boolean }[] =
+  [];
 let jumlahGetTerbang = 0;
 
 function pathnameDari(path: string): string {
@@ -170,9 +179,45 @@ function mutasiMempengaruhi(mutasiPathname: string, getPathname: string): boolea
   return (BUMP_LINTAS_KOLEKSI[scope] ?? []).some((lain) => diBawahScope(getPathname, lain));
 }
 
-function adaMutasiTerdampakSejak(generasiAwal: number, getPathname: string): boolean {
+// Review 6453683757: bacaan yang TIDAK aman di-replay otomatis
+// karena replay-nya sendiri berkerja ke upstream, bukan sekadar
+// membaca koleksi lokal server. Satu-satunya bentuk itu di
+// klien ini: kuota sesi OAuth dengan refresh=true, yang
+// memaksa pengambilan segar dari upstream (penyedia.ts);
+// refresh=false memakai cache backend dan tetap aman
+// di-replay. Sapuan tahap 3: GET lain (daftar/rincian/
+// observabilitas/harga acuan katalog lokal) membaca state
+// server sendiri, dan request berkerja upstream lain
+// (probe/uji model/ping webhook) adalah POST mutasi yang
+// tidak pernah di-replay mekanisme ini.
+function bacaanBerkerjaUpstream(path: string): boolean {
+  const [pathname, query = ''] = path.split('?');
+  return (
+    /^\/api\/admin\/upstreams\/providers\/[^/]+\/oauth\/sessions\/[^/]+\/quota$/.test(
+      pathname,
+    ) && new URLSearchParams(query).get('refresh') === 'true'
+  );
+}
+
+function adaMutasiTerdampakSejak(
+  generasiAwal: number,
+  getPath: string,
+  untukReplay = false,
+): boolean {
+  const getPathname = pathnameDari(getPath);
+  // Replay bacaan berkerja upstream hanya dipicu mutasi yang
+  // terbukti sukses mengubah state; mutasi gagal tetap
+  // menginvalidasi bacaan biasa dan tetap memblokir pemakaian
+  // ulang promise dedup pra-mutasi oleh pemanggil berikutnya
+  // (untukReplay=false, perlindungan review 6449798751) —
+  // pemanggil eksplisit baru memang meminta bacaan baru,
+  // sedangkan replay otomatis tidak diminta siapa pun.
+  const hanyaSukses = untukReplay && bacaanBerkerjaUpstream(getPath);
   return riwayatMutasi.some(
-    (m) => m.generasi > generasiAwal && mutasiMempengaruhi(m.pathname, getPathname),
+    (m) =>
+      m.generasi > generasiAwal &&
+      !(hanyaSukses && m.gagal) &&
+      mutasiMempengaruhi(m.pathname, getPathname),
   );
 }
 
@@ -191,7 +236,9 @@ async function requestInternal<T>(
   if (!bisaDedup) {
     // GET ber-signal melewati dedup, tetapi perlindungan pascamutasi
     // tetap berlaku: bacaan yang dimulai sebelum mutasi terdampak
-    // dibaca ulang sekali sesudahnya.
+    // dibaca ulang sekali sesudahnya — kecuali replay bacaan
+    // berkerja upstream oleh mutasi gagal (review 6453683757,
+    // lihat adaMutasiTerdampakSejak).
     if (method === 'GET' && !options.body && options.signal) {
       const durasiMs = options.timeoutMs ?? TIMEOUT_BAWAAN_MS;
       const tenggatAkhir = Date.now() + durasiMs;
@@ -199,7 +246,7 @@ async function requestInternal<T>(
       jumlahGetTerbang += 1;
       try {
         let hasil = await lakukanRequest<T>(path, options, false);
-        while (adaMutasiTerdampakSejak(generasiAwal, pathnameDari(path))) {
+        while (adaMutasiTerdampakSejak(generasiAwal, path, true)) {
           const sisaMs = tenggatAkhir - Date.now();
           if (sisaMs <= 0) {
             throw galatFrontend(0, 'request_timeout', 'umum.permintaanMelewatiBatasWaktu', {
@@ -224,24 +271,33 @@ async function requestInternal<T>(
     // atas data pra-mutasi). Mencatatnya memaksa fetch segar
     // untuk pemanggil berikutnya dan bacaan ulang untuk
     // pemanggil GET lama; mutasi yang memang ditolak server
-    // hanya berbiaya satu bacaan ulang itu.
-    const catatMutasi = () => {
+    // hanya berbiaya satu bacaan ulang itu. Review 6453683757:
+    // biaya itu tidak boleh berupa panggilan upstream kedua —
+    // entri gagal ditandai agar replay bacaan berkerja
+    // upstream (kuota refresh=true) tidak dipicu olehnya,
+    // sementara bacaan koleksi biasa tetap dibaca ulang dan
+    // dedup pra-mutasi tetap tidak dipakai ulang.
+    const catatMutasi = (gagal: boolean) => {
       if (!METODE_MUTASI.includes(method)) return;
       generasiMutasi += 1;
       // Tanpa GET terbang tidak ada bacaan lama yang perlu dilindungi;
       // riwayat hanya hidup selama ada bacaan yang tumpang tindih.
       if (jumlahGetTerbang > 0) {
-        riwayatMutasi.push({ generasi: generasiMutasi, pathname: pathnameDari(path) });
+        riwayatMutasi.push({
+          generasi: generasiMutasi,
+          pathname: pathnameDari(path),
+          gagal,
+        });
       }
     };
     let hasil: T;
     try {
       hasil = await lakukanRequest<T>(path, options, false);
     } catch (err) {
-      catatMutasi();
+      catatMutasi(true);
       throw err;
     }
-    catatMutasi();
+    catatMutasi(false);
     return hasil;
   }
   const timeoutMs = options.timeoutMs ?? TIMEOUT_BAWAAN_MS;
@@ -254,7 +310,7 @@ async function requestInternal<T>(
     // terdampak sejak ia mulai, dan tenggatnya tidak melewati
     // tenggat pemanggil ini (bacaan ulang tidak boleh meminjam
     // tenggat yang lebih panjang dari tenggat aslinya).
-    !adaMutasiTerdampakSejak(ada.generasiAwal, pathnameDari(path)) &&
+    !adaMutasiTerdampakSejak(ada.generasiAwal, path) &&
     ada.tenggatAkhir <= tenggatAkhir
   ) {
     return ada.janji as Promise<T>;
@@ -265,7 +321,7 @@ async function requestInternal<T>(
     // Galat (termasuk timeout) diteruskan tanpa bacaan ulang —
     // lihat catatan ronde 6 di atas.
     const hasil = await lakukanRequest<T>(path, options, false, durasiTenggatMs);
-    if (adaMutasiTerdampakSejak(generasiAwal, pathnameDari(path))) {
+    if (adaMutasiTerdampakSejak(generasiAwal, path, true)) {
       const sisaMs = tenggatAkhir - Date.now();
       if (sisaMs <= 0) {
         throw galatFrontend(0, 'request_timeout', 'umum.permintaanMelewatiBatasWaktu', {
