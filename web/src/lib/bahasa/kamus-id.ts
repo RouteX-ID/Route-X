@@ -927,6 +927,7 @@ export const kamusId = {
   'penyedia.tokenDiperbarui': 'Token Diperbarui',
   'penyedia.gagalSegarkanToken': 'Gagal menyegarkan token: {pesan}',
   'penyedia.gagalMuatKuotaCoba': 'Gagal memuat kuota; coba lagi',
+  'penyedia.kuotaPercobaanTerakhirGagal': 'Percobaan terakhir gagal mengambil kuota — menampilkan snapshot terakhir yang berhasil di bawah.',
   'penyedia.akunDiaktifkan': 'Akun {email} diaktifkan',
   'penyedia.akunDialihkanSiaga': 'Akun {email} dialihkan ke Siaga',
   'penyedia.statusAkunDiubah': 'Status Akun Diubah',

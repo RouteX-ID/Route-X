@@ -927,6 +927,7 @@ export const kamusEn: Record<KunciBahasa, string> = {
   'penyedia.tokenDiperbarui': 'Token Refreshed',
   'penyedia.gagalSegarkanToken': 'Failed to refresh the token: {pesan}',
   'penyedia.gagalMuatKuotaCoba': 'Failed to load quota; try again',
+  'penyedia.kuotaPercobaanTerakhirGagal': 'The last attempt failed to fetch quota — showing the last successful snapshot below.',
   'penyedia.akunDiaktifkan': 'Account {email} activated',
   'penyedia.akunDialihkanSiaga': 'Account {email} switched to Standby',
   'penyedia.statusAkunDiubah': 'Account Status Changed',

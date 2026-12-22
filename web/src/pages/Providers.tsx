@@ -277,7 +277,17 @@ export const Providers: React.FC = () => {
             entri.data.status === 'tidak_ada_data')
             ? entri.data
             : undefined;
-        if (!entri.galat && !entri.memuat && entri.data === dataSah) {
+        // Review 6458630649: percobaanGagal (kegagalan DTO 200 di
+        // atas snapshot usable) basi sesudah reload sama seperti
+        // galat transport — snapshot usable dipertahankan,
+        // pemberitahuan percobaan lamanya dibersihkan entri
+        // bangun ulang di bawah.
+        if (
+          !entri.galat &&
+          !entri.percobaanGagal &&
+          !entri.memuat &&
+          entri.data === dataSah
+        ) {
           continue;
         }
         berubah = true;

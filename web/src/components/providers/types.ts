@@ -32,6 +32,16 @@ export interface KeadaanKuotaSesi {
   data?: KuotaSesi;
   galat?: boolean;
   providerId?: string;
+  // Review 6458630649: status percobaan terakhir yang gagal di
+  // DALAM DTO (HTTP 200 berstatus selain ok/tidak_ada_data),
+  // terpisah dari snapshot usable di data. Kegagalan upstream
+  // semacam itu tidak boleh menghapus snapshot kuota terakhir
+  // yang usable (berstempel diambil_pada di panelnya) —
+  // percobaan gagalnya ditampilkan sebagai pemberitahuan di
+  // atas snapshot lama, pola yang sama seperti galat transport
+  // (galat=true). Hanya terisi bila snapshot usable memang ada;
+  // tanpa snapshot, DTO gagal itu sendiri yang tampil di data.
+  percobaanGagal?: KuotaSesi;
 }
 
 // Review 6453040817: muat kuota yang sedang berjalan per sesi,

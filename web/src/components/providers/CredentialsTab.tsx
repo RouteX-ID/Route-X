@@ -141,6 +141,25 @@ export interface CredentialsTabProps {
   kuotaBerjalanRef?: React.RefObject<Map<string, MuatKuotaBerjalan>>;
 }
 
+// Review 6458630649: pemilik tulis jalur egress per kredensial
+// hidup di registry modul, bukan ref instance tab. Pilihan yang
+// diantre selama reload pasca-PUT dicatat instance terpasang;
+// bila operator pindah tab lalu kembali (remount) dan menyimpan
+// pilihan berbeda sebelum rekonsiliasi lama selesai, antrean
+// instance lama tidak boleh mengeluarkan PUT-nya dan menimpa
+// pilihan yang lebih baru (server memperbarui per credential ID
+// tanpa cek versi). Satu rantai per kredensial lintas remount:
+// setiap pilihan dari instance mana pun menaikkan generasi dan
+// menimpa pilihanTerakhir, rantai yang berjalan hanya menerbitkan
+// PUT untuk generasi terbaru — antrean generasi lama gugur
+// sebelum commit, pilihan terbaru yang dilanjutkan.
+interface RantaiEgressKredensial {
+  generasi: number;
+  pilihanTerakhir: string | null;
+  berjalan: boolean;
+}
+const rantaiEgressPerKredensial = new Map<string, RantaiEgressKredensial>();
+
 export const CredentialsTab: React.FC<CredentialsTabProps> = ({
   selectedProvider,
   credentials,
@@ -210,9 +229,9 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
   // itu. Penggantian cepat tidak menerbitkan PUT balapan: pilihan
   // terakhir dikirim sesudah PUT berjalan selesai, sehingga yang
   // menang di server selalu pilihan terakhir operator (bukan
-  // respons yang kebetulan tiba belakangan).
-  const egressBerjalanRef = useRef<Set<string>>(new Set());
-  const egressPilihanTerakhirRef = useRef<Map<string, string | null>>(new Map());
+  // respons yang kebetulan tiba belakangan). Review 6458630649:
+  // rantai itu kini registry modul rantaiEgressPerKredensial di
+  // atas (satu pemilik tulis lintas remount), bukan ref instance.
   // B-1051 (K-10): ref sinkron penjaga lapis 1 untuk strategi —
   // state pending saja tidak menahan klik kedua yang tiba sebelum
   // render ulang menonaktifkan tombolnya.
@@ -455,24 +474,48 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     // PUT target ini sudah berjalan, pilihan ini TIDAK diterbitkan
     // sebagai PUT balapan — rantai yang berjalan mengambilnya
     // sesudah PUT-nya selesai (pilihan terakhir yang menang).
-    egressPilihanTerakhirRef.current.set(credId, poolId);
-    if (egressBerjalanRef.current.has(credId)) return;
-    egressBerjalanRef.current.add(credId);
+    // Review 6458630649: catatan itu di registry modul per
+    // kredensial — pilihan dari instance hasil remount menaikkan
+    // generasi rantai yang sama, sehingga antrean instance lama
+    // gugur dan tidak menimpa pilihan yang lebih baru.
+    let rantai = rantaiEgressPerKredensial.get(credId);
+    if (!rantai) {
+      rantai = { generasi: 0, pilihanTerakhir: poolId, berjalan: false };
+      rantaiEgressPerKredensial.set(credId, rantai);
+    }
+    rantai.generasi += 1;
+    rantai.pilihanTerakhir = poolId;
+    if (rantai.berjalan) return;
+    rantai.berjalan = true;
     egressPending.mulai(credId);
     let galatTerakhir: unknown = null;
     try {
       let target = poolId;
+      let generasiTarget = rantai.generasi;
       for (;;) {
         for (;;) {
+          // PUT antrean hanya untuk generasi terbaru kredensial
+          // ini: pilihan yang lebih baru (instance mana pun)
+          // menggantikan target sebelum commit, bukan sesudahnya.
+          if (rantai.generasi !== generasiTarget) {
+            target = rantai.pilihanTerakhir;
+            generasiTarget = rantai.generasi;
+          }
           try {
             await api.credentials.setEgressPool(provId, credId, target);
             galatTerakhir = null;
           } catch (err: unknown) {
             galatTerakhir = err;
           }
-          const berikutnya = egressPilihanTerakhirRef.current.get(credId);
-          if (berikutnya === undefined || berikutnya === target) break;
-          target = berikutnya;
+          if (
+            rantai.generasi === generasiTarget ||
+            rantai.pilihanTerakhir === target
+          ) {
+            generasiTarget = rantai.generasi;
+            break;
+          }
+          target = rantai.pilihanTerakhir;
+          generasiTarget = rantai.generasi;
         }
         // Jalur kredensial berubah — atau, pada galat, mungkin
         // berubah: PUT rantai sebelumnya bisa sudah sukses dan
@@ -486,18 +529,25 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
         await invalidasiDanMuatUlang(provId);
         // Review 6457592944: Select pool tetap aktif selama reload
         // ini — pilihan yang dicatat operator selagi reload
-        // berjalan masuk egressPilihanTerakhirRef lalu handler-nya
-        // keluar karena rantai ini masih berjalan. Pilihan itu
-        // TIDAK boleh dibuang finally di bawah (select kembali ke
-        // nilai server tanpa PUT/toast): sesudah reload selesai
-        // periksa pilihan terakhir, dan bila beda dari target
-        // terkirim lanjutkan rantai PUT+reload sebelum ref/pending
-        // dibersihkan. Hanya penyelesaian rantai terakhir yang
-        // mengumumkan hasil — penyelesaian PUT usang tidak menimpa
-        // keadaan pilihan terakhir.
-        const sesudahReload = egressPilihanTerakhirRef.current.get(credId);
-        if (sesudahReload === undefined || sesudahReload === target) break;
-        target = sesudahReload;
+        // berjalan masuk registry rantai lalu handler-nya keluar
+        // karena rantai ini masih berjalan. Pilihan itu TIDAK
+        // boleh dibuang finally di bawah (select kembali ke nilai
+        // server tanpa PUT/toast): sesudah reload selesai periksa
+        // generasi/pilihan terakhir, dan bila generasi lebih baru
+        // dengan pilihan beda dari target terkirim lanjutkan
+        // rantai PUT+reload sebelum registry/pending dibersihkan.
+        // Hanya penyelesaian rantai terakhir yang mengumumkan
+        // hasil — penyelesaian PUT usang tidak menimpa keadaan
+        // pilihan terakhir. Review 6458630649: pemeriksaan yang
+        // sama menutup pilihan instance hasil remount — generasi
+        // barunya menggantikan antrean lama di registry yang sama.
+        if (rantai.generasi === generasiTarget) break;
+        if (rantai.pilihanTerakhir === target) {
+          generasiTarget = rantai.generasi;
+          break;
+        }
+        target = rantai.pilihanTerakhir;
+        generasiTarget = rantai.generasi;
       }
       if (galatTerakhir) {
         const errMsg = pesanGalatMentah(galatTerakhir);
@@ -506,8 +556,10 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
         toast.success(t('penyedia.jalurKeluarDiperbaruiPesan'), t('penyedia.jalurKeluarDiperbarui'));
       }
     } finally {
-      egressBerjalanRef.current.delete(credId);
-      egressPilihanTerakhirRef.current.delete(credId);
+      rantai.berjalan = false;
+      if (rantaiEgressPerKredensial.get(credId) === rantai) {
+        rantaiEgressPerKredensial.delete(credId);
+      }
       egressPending.selesai(credId);
     }
   };
@@ -642,6 +694,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
         ...prev[sessionId],
         memuat: true,
         galat: undefined,
+        percobaanGagal: undefined,
         providerId: provId,
       },
     }));
@@ -676,15 +729,51 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
       // sesudahnya: hasil ini milik keadaan lama, jangan
       // hidupkan panelnya lagi.
       if (muatKuotaUsang()) return;
-      setKuotaPerSesi((prev) => ({
-        ...prev,
-        [sessionId]: { memuat: false, data, providerId: provId },
-      }));
+      // Review 6458630649: kegagalan upstream tiba sebagai DTO
+      // HTTP 200 berstatus selain ok/tidak_ada_data (token
+      // kedaluwarsa, akses ditolak, egress tidak tersedia,
+      // gagal — lihat StatusKuotaSesi). DTO semacam itu tidak
+      // boleh mengganti snapshot usable terakhir yang tampil:
+      // snapshot dipertahankan (berstempel diambil_pada di
+      // panelnya) dan kegagalan percobaan ini dicatat terpisah
+      // sebagai percobaanGagal untuk pemberitahuan jujur di
+      // atasnya, pola yang sama seperti galat transport di
+      // bawah. Tanpa snapshot usable sebelumnya DTO gagal itu
+      // sendiri yang tampil. Status ok/tidak_ada_data adalah
+      // keadaan usable (konvensi dataSah halaman) dan
+      // menggantikan snapshot seperti biasa.
+      const dataUsable =
+        data.status === 'ok' || data.status === 'tidak_ada_data';
+      setKuotaPerSesi((prev) => {
+        const lama = prev[sessionId];
+        const snapshotUsable =
+          lama?.data &&
+          (lama.data.status === 'ok' ||
+            lama.data.status === 'tidak_ada_data')
+            ? lama.data
+            : undefined;
+        if (!dataUsable && snapshotUsable) {
+          return {
+            ...prev,
+            [sessionId]: {
+              memuat: false,
+              data: snapshotUsable,
+              percobaanGagal: data,
+              providerId: provId,
+            },
+          };
+        }
+        return {
+          ...prev,
+          [sessionId]: { memuat: false, data, providerId: provId },
+        };
+      });
     } catch {
       if (muatKuotaUsang()) return;
-      // Kegagalan jaringan/request: DTO kuota tidak tiba sama sekali.
-      // Tampilkan galat lokal yang jujur menggantikan panel — status
-      // gagal DI DALAM DTO (respons 200) ditangani KuotaSesiPanel.
+      // Kegagalan jaringan/request: DTO kuota tidak tiba sama
+      // sekali. Galat lokal yang jujur tampil di atas panel lama
+      // bila ada (review 6457592944); status gagal DI DALAM DTO
+      // (respons 200) ditangani jalur sukses di atas.
       setKuotaPerSesi((prev) => ({
         ...prev,
         [sessionId]: { ...prev[sessionId], memuat: false, galat: true },

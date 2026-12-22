@@ -165,7 +165,13 @@ export const KartuSesiOAuth: React.FC<KartuSesiOAuthProps> = ({
                       </div>
                     </div>
 
-                    {/* Actions: Siaga Toggle, Refresh Now, Delete */}
+                    {/* Actions: Siaga Toggle, Refresh Now, Delete.
+                        Review 6458630649: seluruh tombol aksi baris
+                        ini berlantai sentuh 44px (min-h/min-w) di
+                        layar kecil dan pointer kasar; penyusutan
+                        desktop hanya pointer halus
+                        (sm:pointer-fine:min-h-0/min-w-0, pola audit
+                        tahap 3 tombol mata CredentialsTab). */}
                     <div className="flex items-center gap-2 shrink-0 pt-0.5">
                       <button
                         type="button"
@@ -173,7 +179,7 @@ export const KartuSesiOAuth: React.FC<KartuSesiOAuthProps> = ({
                         disabled={togglingSessionIds.has(session.id)}
                         title={session.enabled ? t('penyedia.alihkanSiagaTitle') : t('penyedia.aktifkanAkun')}
                         aria-label={session.enabled ? t('penyedia.nonaktifkanOauthSiagaAria') : t('penyedia.aktifkanOauthAria')}
-                        className={`p-1.5 rounded-lg border text-xs transition-colors cursor-pointer flex items-center gap-1 disabled:opacity-50 disabled:cursor-not-allowed ${
+                        className={`p-1.5 rounded-lg border text-xs transition-colors cursor-pointer flex items-center justify-center gap-1 min-h-[44px] min-w-[44px] sm:pointer-fine:min-h-0 sm:pointer-fine:min-w-0 disabled:opacity-50 disabled:cursor-not-allowed ${
                           session.enabled
                             ? 'bg-bg-surface border-border text-amber-400 hover:bg-amber-500/10 hover:border-amber-500/30'
                             : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/20'
@@ -191,7 +197,7 @@ export const KartuSesiOAuth: React.FC<KartuSesiOAuthProps> = ({
                         disabled={isRefreshing}
                         title={t('penyedia.segarkanTokenTitle')}
                         aria-label={t('penyedia.segarkanTokenTitle')}
-                        className="p-1.5 rounded-lg border border-border bg-bg-surface text-text-muted hover:text-white hover:bg-bg-surface-2 transition-colors cursor-pointer disabled:opacity-50"
+                        className="p-1.5 rounded-lg border border-border bg-bg-surface text-text-muted hover:text-white hover:bg-bg-surface-2 transition-colors cursor-pointer disabled:opacity-50 flex items-center justify-center min-h-[44px] min-w-[44px] sm:pointer-fine:min-h-0 sm:pointer-fine:min-w-0"
                       >
                         <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin text-accent-text' : ''}`} aria-hidden="true" />
                       </button>
@@ -210,7 +216,7 @@ export const KartuSesiOAuth: React.FC<KartuSesiOAuthProps> = ({
                         disabled={kuota?.memuat}
                         title={t('penyedia.muatKuotaCache')}
                         aria-label={t('penyedia.muatKuotaCacheAria', { email: session.account_email })}
-                        className="p-1.5 rounded-lg border border-border bg-bg-surface text-text-muted hover:text-white hover:bg-bg-surface-2 transition-colors cursor-pointer disabled:opacity-50 flex items-center gap-1"
+                        className="p-1.5 rounded-lg border border-border bg-bg-surface text-text-muted hover:text-white hover:bg-bg-surface-2 transition-colors cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1 min-h-[44px] min-w-[44px] sm:pointer-fine:min-h-0 sm:pointer-fine:min-w-0"
                       >
                         {kuota?.memuat ? (
                           <RefreshCw className="w-3.5 h-3.5 animate-spin text-accent-text" aria-hidden="true" />
@@ -229,7 +235,7 @@ export const KartuSesiOAuth: React.FC<KartuSesiOAuthProps> = ({
                           disabled={kuota?.memuat}
                           title={t('penyedia.segarkanKuotaUpstream')}
                           aria-label={t('penyedia.segarkanKuotaAkunAria', { email: session.account_email })}
-                          className="p-1.5 rounded-lg border border-border bg-bg-surface text-text-muted hover:text-white hover:bg-bg-surface-2 transition-colors cursor-pointer disabled:opacity-50 flex items-center gap-1"
+                          className="p-1.5 rounded-lg border border-border bg-bg-surface text-text-muted hover:text-white hover:bg-bg-surface-2 transition-colors cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1 min-h-[44px] min-w-[44px] sm:pointer-fine:min-h-0 sm:pointer-fine:min-w-0"
                         >
                           <RefreshCw className={`w-3.5 h-3.5 ${kuota?.memuat ? 'animate-spin text-accent-text' : ''}`} aria-hidden="true" />
                           <span className="text-label font-medium hidden sm:inline">
@@ -244,7 +250,7 @@ export const KartuSesiOAuth: React.FC<KartuSesiOAuthProps> = ({
                         disabled={deletingSessionId === session.id}
                         title={t('penyedia.hapusAkunPoolTitle')}
                         aria-label={t('penyedia.hapusOauthPoolAria')}
-                        className="p-1.5 rounded-lg border border-border bg-bg-surface text-text-muted hover:text-red-400 hover:bg-red-500/10 hover:border-red-500/30 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                        className="p-1.5 rounded-lg border border-border bg-bg-surface text-text-muted hover:text-red-400 hover:bg-red-500/10 hover:border-red-500/30 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center min-h-[44px] min-w-[44px] sm:pointer-fine:min-h-0 sm:pointer-fine:min-w-0"
                       >
                         <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                       </button>
@@ -291,6 +297,29 @@ export const KartuSesiOAuth: React.FC<KartuSesiOAuthProps> = ({
                       {kuota.galat && (
                         <div className={`p-2 rounded-lg border text-label leading-relaxed bg-red-500/10 text-red-400 border-red-500/30 ${kuota.data ? 'mb-2.5' : ''}`} role="alert">
                           {t('penyedia.gagalMuatKuotaCoba')}
+                        </div>
+                      )}
+                      {/* Review 6458630649: percobaan terakhir gagal
+                          di dalam DTO (HTTP 200 berstatus galat
+                          upstream) — snapshot usable terakhir tetap
+                          tampil di bawah berstempel diambil_pada-nya,
+                          kegagalannya berlabel jujur di sini, bukan
+                          menggantikan snapshot itu. Gaya kotak
+                          mengikuti PesanStatusKuota: gangguan jalur
+                          egress amber, galat akun/upstream merah. */}
+                      {kuota.percobaanGagal && kuota.data && (
+                        <div
+                          className={`p-2 rounded-lg border text-label leading-relaxed mb-2.5 ${
+                            kuota.percobaanGagal.status === 'egress_tidak_tersedia'
+                              ? 'bg-amber-500/10 text-amber-400 border-amber-500/30'
+                              : 'bg-red-500/10 text-red-400 border-red-500/30'
+                          }`}
+                          role="alert"
+                        >
+                          {t('penyedia.kuotaPercobaanTerakhirGagal')}
+                          {kuota.percobaanGagal.pesan
+                            ? ` ${kuota.percobaanGagal.pesan}`
+                            : ''}
                         </div>
                       )}
                       {kuota.data ? (
