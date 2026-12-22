@@ -1,7 +1,7 @@
 import React from 'react';
 import type { QueryClient } from '@tanstack/react-query';
 import type { api as apiClient } from '../../api/client';
-import type { Provider, Credential, EgressPool, ProviderModel, OAuthSession, KuotaSesi } from '../../types';
+import type { Provider, Credential, EgressPool, ProviderModel, OAuthSession } from '../../types';
 import { Button } from '../common/Button';
 import { Drawer } from '../common/Drawer';
 import { Tooltip } from '../common/Tooltip';
@@ -15,7 +15,7 @@ import { ProviderBrandIcon } from './ProviderIcons';
 import { ModelsTab } from './ModelsTab';
 import { CredentialsTab, type CredentialsTabProps } from './CredentialsTab';
 import { SettingsTab } from './SettingsTab';
-import type { FieldProviderTermutasi, ModelTestResult } from './types';
+import type { FieldProviderTermutasi, KeadaanKuotaSesi, ModelTestResult } from './types';
 import type { KeadaanMuat } from '../../lib/keadaanMuat';
 import { labelKesehatan } from '../../lib/labelStatus';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
@@ -41,13 +41,17 @@ export interface DrawerProviderProps {
   modelTestResults: Record<string, ModelTestResult>;
   // Sapuan review 6444390123: kuota sesi milik halaman (awet
   // lintas tutup laci/pindah tab), diteruskan ke CredentialsTab.
-  kuotaPerSesi: Record<string, { memuat: boolean; data?: KuotaSesi; galat?: boolean }>;
+  kuotaPerSesi: Record<string, KeadaanKuotaSesi>;
   setKuotaPerSesi: React.Dispatch<
-    React.SetStateAction<Record<string, { memuat: boolean; data?: KuotaSesi; galat?: boolean }>>
+    React.SetStateAction<Record<string, KeadaanKuotaSesi>>
   >;
   // Review 6446646794: generasi kuota milik halaman, diteruskan
   // ke CredentialsTab agar semua instance tab berbagi generasi.
   generasiKuotaRef: React.RefObject<Map<string, number>>;
+  // Review 6451829319: epoch reload rincian per provider milik
+  // halaman — muat kuota yang dimulai sebelum reload rincian
+  // providernya dibuang penyelesaiannya di CredentialsTab.
+  epochReloadKuotaRef: React.RefObject<Map<string, number>>;
   handleSyncModels: (prov: Provider) => Promise<void>;
   handleTestModel: (modelMapping: ProviderModel) => Promise<void>;
   handleDeleteModel: (modelMapping: ProviderModel) => Promise<void>;
@@ -124,6 +128,7 @@ export const DrawerProvider: React.FC<DrawerProviderProps> = ({
   kuotaPerSesi,
   setKuotaPerSesi,
   generasiKuotaRef,
+  epochReloadKuotaRef,
   handleSyncModels,
   handleTestModel,
   handleDeleteModel,
@@ -453,6 +458,7 @@ export const DrawerProvider: React.FC<DrawerProviderProps> = ({
                   kuotaPerSesi={kuotaPerSesi}
                   setKuotaPerSesi={setKuotaPerSesi}
                   generasiKuotaRef={generasiKuotaRef}
+                  epochReloadKuotaRef={epochReloadKuotaRef}
                   onSidikKonfigurasiBerubah={onSidikKonfigurasiBerubah}
                   onUpdateProvider={(providerId, field) => {
                     // Sapuan review 6444390123 + 6447791558:

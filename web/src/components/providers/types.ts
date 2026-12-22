@@ -1,4 +1,4 @@
-import type { Provider } from '../../types';
+import type { KuotaSesi, Provider } from '../../types';
 
 // Review 6447791558: kontrak callback simpan provider hanya
 // membawa ID + field yang benar-benar dimutasi pemrakarsa —
@@ -19,6 +19,20 @@ export type FieldProviderTermutasi = Partial<
     | 'kind'
   >
 >;
+
+// Keadaan panel kuota satu sesi OAuth di halaman Providers
+// (awet lintas tutup laci/pindah tab). providerId pemilik sesi
+// ikut dicatat saat muat kuota dimulai: reload rincian provider
+// itu (termasuk buka ulang laci) hanya membersihkan galat kuota
+// provider tersebut, bukan panel provider lain. Galat jaringan
+// (galat=true) tidak berstempel waktu; data DTO membawa
+// diambil_pada di panelnya.
+export interface KeadaanKuotaSesi {
+  memuat: boolean;
+  data?: KuotaSesi;
+  galat?: boolean;
+  providerId?: string;
+}
 
 export interface ModelTestResult {
   ok: boolean;

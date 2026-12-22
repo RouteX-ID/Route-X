@@ -1,5 +1,6 @@
 import React from 'react';
-import type { Credential, EgressPool, OAuthSession, KuotaSesi } from '../../types';
+import type { Credential, EgressPool, OAuthSession } from '../../types';
+import type { KeadaanKuotaSesi } from './types';
 import { KuotaSesiPanel } from './KuotaSesiPanel';
 import { Badge } from '../common/Badge';
 import { Select } from '../common/Select';
@@ -26,7 +27,7 @@ export interface KartuSesiOAuthProps {
   peringkatCadangan: Map<string, number>;
   formatExpiry: (expiresAtStr?: string) => { text: string; color: string } | null;
   refreshingOAuthIds: ReadonlySet<string>;
-  kuotaPerSesi: Record<string, { memuat: boolean; data?: KuotaSesi; galat?: boolean }>;
+  kuotaPerSesi: Record<string, KeadaanKuotaSesi>;
   togglingSessionIds: ReadonlySet<string>;
   deletingSessionId: string | null;
   poolsTerkunci: boolean;

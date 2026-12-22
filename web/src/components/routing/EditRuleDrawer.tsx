@@ -153,6 +153,14 @@ export const EditRuleDrawer: React.FC<EditRuleDrawerProps> = ({
   useEffect(() => {
     if (!rule || !isOpen) return;
 
+    // Sapuan review 6451829319: galat validasi upaya simpan
+    // sebelumnya tidak ikut ke form yang baru diinisialisasi
+    // ini — buka ulang (aturan sama atau lain) mulai bersih,
+    // bukan menampilkan galat lama tanpa penanda umur.
+    setGalatModel(null);
+    setGalatProvider(null);
+    setGalatRegistry(null);
+
     const detected = getRuleMode(rule, models);
     const mMode = detected.mode;
 

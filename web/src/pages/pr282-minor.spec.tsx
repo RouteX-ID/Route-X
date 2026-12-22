@@ -6,6 +6,8 @@ import { Providers } from './Providers';
 import { Egress } from './Egress';
 import { RoutingRules } from './RoutingRules';
 import { CredentialsTab } from '../components/providers/CredentialsTab';
+import { CreateRuleDrawer } from '../components/routing/CreateRuleDrawer';
+import { EditRuleDrawer } from '../components/routing/EditRuleDrawer';
 import { AddModelModal } from '../components/providers/AddModelModal';
 import { useToast } from '../context/ToastContext';
 import { useSubmitProviderBaru } from '../lib/useSubmitProviderBaru';
@@ -78,6 +80,13 @@ import type { api as ApiClient } from '../api/client';
 // terverifikasi, entri model hilang di Map observasi adalah
 // pemetaan terhapus yang menolak penyelesaian uji; sapuan
 // galat rincian + reload egress gagal.
+// Review 6451829319: galat kuota OAuth awet di halaman tidak
+// melewati buka ulang laci/reload rincian (galat jaringan +
+// DTO berstatus galat dikosongkan, epoch reload membuang
+// penyelesaian muat pra-reload, hasil sukses berstempel
+// diambil_pada dipertahankan); sapuan galat awet tanpa
+// penanda umur tahap 3 (galat simulasi RoutingRules, galat
+// validasi drawer buat/edit aturan).
 
 vi.mock('focus-trap-react', async () => {
   const { Passthrough } = await import('../test/mock-bersama');
@@ -150,6 +159,10 @@ const mockListOAuthSessions = vi.fn(async (_id: string) => ({ items: [] as OAuth
 const mockRefreshOAuth = vi.fn(async (_provId: string, _sessionId: string) => ({}));
 const mockDeleteModel = vi.fn(async (_provId: string, _modelId: string) => ({}));
 const mockCredentialToggle = vi.fn(async (_provId: string, _credId: string, _enabled: boolean) => ({}));
+const mockOAuthSessionQuota = vi.fn(
+  async (_provId: string, _sessionId: string, _refresh?: boolean) =>
+    ({}) as KuotaSesi,
+);
 
 vi.mock('../api/client', async () => {
   const { ApiErrorMock } = await import('../test/mock-bersama');
@@ -163,6 +176,11 @@ vi.mock('../api/client', async () => {
         listOAuthSessions: (id: string) => mockListOAuthSessions(id),
         refreshOAuth: (provId: string, sessionId: string) =>
           mockRefreshOAuth(provId, sessionId),
+        oauthSessionQuota: (
+          provId: string,
+          sessionId: string,
+          refresh?: boolean,
+        ) => mockOAuthSessionQuota(provId, sessionId, refresh),
         deleteModel: (provId: string, modelId: string) =>
           mockDeleteModel(provId, modelId),
         models: (id: string) => mockModels(id),
@@ -3440,5 +3458,276 @@ describe('PR #282 review 6451222859 — rekonsiliasi probe, mutasi per pool, lab
       }),
     ).toBeInTheDocument();
     expect(screen.queryByText(/Uji ok · 10 ms/)).toBeNull();
+  });
+});
+
+describe('PR #282 review 6451829319 — galat kuota tidak awet melewati buka ulang + sapuan galat tanpa penanda umur', () => {
+  const sesi = {
+    id: 'sesi-1',
+    provider_id: 'prov-a',
+    credential_id: 'cred-1',
+    account_email: 'akun@example.com',
+    client_id: 'client-uji',
+    redirect_uri: 'https://example.com/callback',
+    scopes: [],
+    enabled: true,
+    created_at: '2026-01-01T00:00:00Z',
+    updated_at: '2026-01-01T00:00:00Z',
+  } as unknown as OAuthSession;
+
+  const kuotaOk = {
+    session_id: 'sesi-1',
+    account_email: 'akun@example.com',
+    status: 'ok',
+    diambil_pada: '2026-12-22T01:00:00Z',
+    dari_cache: false,
+    groups: [],
+  } as KuotaSesi;
+
+  const bukaTabKredensialAlpha = async () => {
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Kelola model dan akun penyedia Provider Alpha',
+      }),
+    );
+    fireEvent.click(await screen.findByRole('tab', { name: /Kunci API/ }));
+    return screen.findByRole('button', {
+      name: /kuota akun akun@example\.com/,
+    });
+  };
+
+  const tutupLaci = async () => {
+    const laci = await screen.findByRole('dialog');
+    fireEvent.click(within(laci).getByRole('button', { name: 'Tutup panel' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockListAll.mockResolvedValue({ items: [PROV_A, PROV_B] });
+    mockEgressList.mockResolvedValue({ items: [] });
+    mockModels.mockResolvedValue({ items: [] });
+    mockCredentialsList.mockResolvedValue({ items: [] });
+    mockListOAuthSessions.mockImplementation(async (id: string) => ({
+      items: id === 'prov-a' ? [sesi] : [],
+    }));
+  });
+
+  it('galat jaringan kuota hilang saat laci dibuka lagi; hasil sukses berstempel diambil_pada dipertahankan', async () => {
+    mockOAuthSessionQuota
+      .mockRejectedValueOnce(new Error('jaringan tumbang'))
+      .mockResolvedValue(kuotaOk);
+    render(bungkus(<Providers />));
+
+    const tombolKuota = await bukaTabKredensialAlpha();
+    fireEvent.click(tombolKuota);
+    expect(
+      await screen.findByText('Gagal memuat kuota; coba lagi'),
+    ).toBeInTheDocument();
+
+    // Tutup-buka laci = reload rincian: galat lama (mis. token
+    // sebelum refresh konsol lain) tidak tampil lagi.
+    await tutupLaci();
+    const tombolLagi = await bukaTabKredensialAlpha();
+    expect(screen.queryByText('Gagal memuat kuota; coba lagi')).toBeNull();
+    expect(tombolLagi).not.toBeDisabled();
+
+    fireEvent.click(tombolLagi);
+    expect(
+      await screen.findByText('Tidak ada grup kuota pada respons ini.'),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Diambil /)).toBeInTheDocument();
+
+    // Hasil sukses berstempel waktu ambil sah awet melewati
+    // buka ulang berikutnya.
+    await tutupLaci();
+    await bukaTabKredensialAlpha();
+    expect(
+      await screen.findByText('Tidak ada grup kuota pada respons ini.'),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Diambil /)).toBeInTheDocument();
+    expect(screen.queryByText('Gagal memuat kuota; coba lagi')).toBeNull();
+  });
+
+  it('muat kuota berjalan saat laci dibuka lagi: penyelesaian galat lama dibuang, tombol tidak terkunci memuat', async () => {
+    let tolakKuota!: (e: Error) => void;
+    mockOAuthSessionQuota
+      .mockImplementationOnce(
+        () =>
+          new Promise<KuotaSesi>((_res, rej) => {
+            tolakKuota = rej;
+          }),
+      )
+      .mockResolvedValue(kuotaOk);
+    render(bungkus(<Providers />));
+
+    const tombolKuota = await bukaTabKredensialAlpha();
+    fireEvent.click(tombolKuota);
+    expect(await screen.findByText('Memuat kuota…')).toBeInTheDocument();
+    expect(tombolKuota).toBeDisabled();
+
+    // Buka ulang selagi muat berjalan (refresh eksternal bisa
+    // terjadi di antaranya): epoch reload naik, bendera memuat
+    // dilepas, panel lama tidak mengunci tombol.
+    await tutupLaci();
+    const tombolLagi = await bukaTabKredensialAlpha();
+    expect(screen.queryByText('Memuat kuota…')).toBeNull();
+    expect(tombolLagi).not.toBeDisabled();
+
+    // Galat muat pra-reload yang baru mendarat tidak terbit.
+    await act(async () => {
+      tolakKuota(new Error('token lama ditolak'));
+    });
+    expect(screen.queryByText('Gagal memuat kuota; coba lagi')).toBeNull();
+    expect(tombolLagi).not.toBeDisabled();
+
+    // Muat baru sesudahnya berjalan normal.
+    fireEvent.click(tombolLagi);
+    expect(
+      await screen.findByText('Tidak ada grup kuota pada respons ini.'),
+    ).toBeInTheDocument();
+  });
+
+  it('DTO kuota berstatus galat (token kedaluwarsa) hilang saat laci dibuka lagi', async () => {
+    mockOAuthSessionQuota.mockResolvedValue({
+      ...kuotaOk,
+      status: 'token_kedaluwarsa',
+      pesan: 'Token sesi kedaluwarsa; refresh token dulu.',
+    } as KuotaSesi);
+    render(bungkus(<Providers />));
+
+    fireEvent.click(await bukaTabKredensialAlpha());
+    expect(
+      await screen.findByText('Token sesi kedaluwarsa; refresh token dulu.'),
+    ).toBeInTheDocument();
+
+    await tutupLaci();
+    const tombolLagi = await bukaTabKredensialAlpha();
+    expect(
+      screen.queryByText('Token sesi kedaluwarsa; refresh token dulu.'),
+    ).toBeNull();
+    expect(tombolLagi).not.toBeDisabled();
+  });
+
+  it('sapuan: galat simulasi RoutingRules hilang saat laci dibuka lagi, lari berjalan tidak menerbitkan galat lama', async () => {
+    const modelKatalog: Model = {
+      id: 'm-1',
+      model_id: 'gpt-5',
+      display_name: 'GPT-5',
+      capabilities: [],
+      enabled: true,
+      routing_priority: 0,
+      created_at: '',
+      updated_at: '',
+    };
+    mockRoutingListAll.mockResolvedValue({ items: [] });
+    mockModelsListAll.mockResolvedValue({ items: [modelKatalog] });
+    mockSimulate.mockRejectedValueOnce(new Error('simulasi tumbang'));
+    render(bungkus(<RoutingRules />));
+    await screen.findByText('Belum Ada Aturan Perutean Aktif');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Simulasi Perutean' }));
+    const laci = await screen.findByRole('dialog');
+    const pemicu = within(laci).getByText('-- Pilih Model --').closest('button');
+    fireEvent.click(pemicu!);
+    fireEvent.click(await screen.findByRole('option', { name: /gpt-5/ }));
+    fireEvent.click(
+      within(laci).getByRole('button', { name: 'Jalankan Simulasi' }),
+    );
+    expect(
+      await within(laci).findByText(/Simulasi gagal: simulasi tumbang/),
+    ).toBeInTheDocument();
+
+    // Buka ulang: galat tanpa penanda umur hilang, masukan bertahan.
+    fireEvent.click(within(laci).getByRole('button', { name: 'Tutup panel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Simulasi Perutean' }));
+    const laciLagi = await screen.findByRole('dialog');
+    expect(
+      within(laciLagi).queryByText(/Simulasi gagal: simulasi tumbang/),
+    ).toBeNull();
+    const jalankan = within(laciLagi).getByRole('button', {
+      name: 'Jalankan Simulasi',
+    });
+    expect(jalankan).not.toBeDisabled();
+
+    // Lari berjalan lalu laci ditutup-dibuka: seq lari naik,
+    // galat lari lama yang mendarat sesudahnya tidak terbit.
+    let tolakSimulasi!: (e: Error) => void;
+    mockSimulate.mockImplementationOnce(
+      () =>
+        new Promise<SimulasiRoutingHasil>((_res, rej) => {
+          tolakSimulasi = rej;
+        }),
+    );
+    fireEvent.click(jalankan);
+    fireEvent.click(
+      within(laciLagi).getByRole('button', { name: 'Tutup panel' }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Simulasi Perutean' }));
+    const laciKetiga = await screen.findByRole('dialog');
+    expect(
+      within(laciKetiga).getByRole('button', { name: 'Jalankan Simulasi' }),
+    ).not.toBeDisabled();
+    await act(async () => {
+      tolakSimulasi(new Error('lari lama tumbang'));
+    });
+    expect(
+      within(laciKetiga).queryByText(/Simulasi gagal: lari lama tumbang/),
+    ).toBeNull();
+  });
+
+  it('sapuan: galat validasi drawer buat aturan tidak awet ke buka berikutnya', async () => {
+    const props = {
+      onClose: vi.fn(),
+      models: [] as Model[],
+      providers: [] as Provider[],
+      onSuccess: vi.fn(),
+    };
+    const { rerender } = render(<CreateRuleDrawer isOpen {...props} />);
+    fireEvent.click(screen.getByRole('button', { name: /Buat Aturan|Simpan/ }));
+    expect(
+      await screen.findByText(/Pilih model target dulu/),
+    ).toBeInTheDocument();
+
+    const laci = await screen.findByRole('dialog');
+    fireEvent.click(within(laci).getByRole('button', { name: 'Tutup panel' }));
+    rerender(<CreateRuleDrawer isOpen={false} {...props} />);
+    rerender(<CreateRuleDrawer isOpen {...props} />);
+    expect(screen.queryByText(/Pilih model target dulu/)).toBeNull();
+  });
+
+  it('sapuan: galat validasi drawer edit aturan tidak awet ke buka berikutnya', async () => {
+    const rule = {
+      id: 'r-1',
+      name: 'aturan-uji',
+      description: '',
+      priority: 100,
+      strategy: 'priority',
+      max_attempts: 3,
+      backoff_ms: 200,
+      failure_threshold: 5,
+      open_duration_ms: 30000,
+      half_open_probes: 2,
+      match_model_id: '',
+      providers: [],
+    } as unknown as RoutingRule;
+    const props = {
+      onClose: vi.fn(),
+      rule,
+      models: [] as Model[],
+      providers: [] as Provider[],
+      onSuccess: vi.fn(),
+    };
+    const { rerender } = render(<EditRuleDrawer isOpen {...props} />);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Simpan Perubahan' }),
+    );
+    expect(
+      await screen.findByText(/Pilih model target dulu/),
+    ).toBeInTheDocument();
+
+    rerender(<EditRuleDrawer isOpen={false} {...props} />);
+    rerender(<EditRuleDrawer isOpen {...props} />);
+    expect(screen.queryByText(/Pilih model target dulu/)).toBeNull();
   });
 });

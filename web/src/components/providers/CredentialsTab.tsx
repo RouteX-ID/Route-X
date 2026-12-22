@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useMemo, useRef } from 'react';
-import type { Provider, Credential, EgressPool, OAuthSession, KuotaSesi } from '../../types';
+import type { Provider, Credential, EgressPool, OAuthSession } from '../../types';
 import type { api as apiClient } from '../../api/client';
 import { Button } from '../common/Button';
 import { FormTambahKredensial } from './FormTambahKredensial';
@@ -22,7 +22,7 @@ import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 import { pesanGalatMentah } from '../../utils/error';
 import { useStatusSalin } from '../../lib/useStatusSalin';
 import { usePendingPerId } from '../../lib/usePendingPerId';
-import type { FieldProviderTermutasi } from './types';
+import type { FieldProviderTermutasi, KeadaanKuotaSesi } from './types';
 
 export interface CredentialsTabProps {
   selectedProvider: Provider;
@@ -113,9 +113,9 @@ export interface CredentialsTabProps {
   // ke sesi pemrakarsa dan pulih saat operator kembali, bukan
   // hilang bersama state lokal tab. Opsional agar uji unit tab
   // ini tanpa induk halaman tetap sah (fallback state lokal).
-  kuotaPerSesi?: Record<string, { memuat: boolean; data?: KuotaSesi; galat?: boolean }>;
+  kuotaPerSesi?: Record<string, KeadaanKuotaSesi>;
   setKuotaPerSesi?: React.Dispatch<
-    React.SetStateAction<Record<string, { memuat: boolean; data?: KuotaSesi; galat?: boolean }>>
+    React.SetStateAction<Record<string, KeadaanKuotaSesi>>
   >;
   // Review 6446646794: generasi kuota per sesi milik pemilik
   // kuotaPerSesi (halaman), bukan ref lokal instance tab ini —
@@ -124,6 +124,13 @@ export interface CredentialsTabProps {
   // hanya terjadi bila keduanya membaca generasi yang sama.
   // Opsional: fallback ref lokal untuk uji unit tanpa induk.
   generasiKuotaRef?: React.RefObject<Map<string, number>>;
+  // Review 6451829319: epoch reload rincian per provider milik
+  // halaman — reload rincian (termasuk buka ulang laci)
+  // menaikkannya, dan muat kuota yang dimulai sebelum reload
+  // itu dibuang penyelesaiannya agar galat pra-reload (mis.
+  // token lama sebelum refresh di konsol lain) tidak terbit
+  // sesudah laci dibuka lagi. Opsional: fallback ref lokal.
+  epochReloadKuotaRef?: React.RefObject<Map<string, number>>;
 }
 
 export const CredentialsTab: React.FC<CredentialsTabProps> = ({
@@ -155,6 +162,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
   kuotaPerSesi: kuotaPerSesiProp,
   setKuotaPerSesi: setKuotaPerSesiProp,
   generasiKuotaRef: generasiKuotaRefProp,
+  epochReloadKuotaRef: epochReloadKuotaRefProp,
 }) => {
   const { t } = useBahasa();
   const [isAddingKeyInline, setIsAddingKeyInline] = useState(false);
@@ -232,7 +240,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
   // tetap sah dipanggil dari closure tab yang sudah unmount —
   // penyelesaian muat kuota mendarat di sesi pemrakarsanya.
   const [kuotaPerSesiLokal, setKuotaPerSesiLokal] = useState<
-    Record<string, { memuat: boolean; data?: KuotaSesi; galat?: boolean }>
+    Record<string, KeadaanKuotaSesi>
   >({});
   const kuotaPerSesi = kuotaPerSesiProp ?? kuotaPerSesiLokal;
   const setKuotaPerSesi = setKuotaPerSesiProp ?? setKuotaPerSesiLokal;
@@ -246,6 +254,9 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
   // waktu ambil (diambil_pada di panel), bukan klaim sesi aktif.
   const generasiKuotaRefLokal = useRef<Map<string, number>>(new Map());
   const generasiKuotaRef = generasiKuotaRefProp ?? generasiKuotaRefLokal;
+  const epochReloadKuotaRefLokal = useRef<Map<string, number>>(new Map());
+  const epochReloadKuotaRef =
+    epochReloadKuotaRefProp ?? epochReloadKuotaRefLokal;
   const invalidasiKuotaSesi = (sessionId: string) => {
     generasiKuotaRef.current.set(
       sessionId,
@@ -541,20 +552,42 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     if (kuotaPerSesi[sessionId]?.memuat) return;
     const provId = selectedProvider.id;
     const generasiKuota = generasiKuotaRef.current.get(sessionId) ?? 0;
+    // Review 6451829319: epoch reload rincian provider saat muat
+    // dimulai — reload rincian berikutnya (buka ulang laci,
+    // coba lagi, sesudah mutasi) menaikkannya dan penyelesaian
+    // muat ini dibuang: keadaan sesi sudah diamati ulang
+    // sesudah muat ini dimulai, jadi galatnya (mis. token lama
+    // sebelum refresh konsol lain) bukan keadaan kini. Bendera
+    // memuat entri ini dilepas halaman saat reload itu.
+    const epochReloadKuota = epochReloadKuotaRef.current.get(provId) ?? 0;
+    const muatKuotaUsang = () =>
+      (generasiKuotaRef.current.get(sessionId) ?? 0) !== generasiKuota ||
+      (epochReloadKuotaRef.current.get(provId) ?? 0) !== epochReloadKuota;
     kuotaBerjalanRef.current.add(sessionId);
     setKuotaPerSesi((prev) => ({
       ...prev,
-      [sessionId]: { ...prev[sessionId], memuat: true, galat: undefined },
+      // providerId pemilik dicatat agar reload rincian provider
+      // ini saja yang membersihkan galat entri ini (halaman).
+      [sessionId]: {
+        ...prev[sessionId],
+        memuat: true,
+        galat: undefined,
+        providerId: provId,
+      },
     }));
     try {
       const data = await api.providers.oauthSessionQuota(provId, sessionId, refresh);
       // Sesi di-refresh/dihapus/diganti jalurnya selagi muat
-      // berjalan: hasil ini milik keadaan lama, jangan hidupkan
-      // panelnya lagi.
-      if ((generasiKuotaRef.current.get(sessionId) ?? 0) !== generasiKuota) return;
-      setKuotaPerSesi((prev) => ({ ...prev, [sessionId]: { memuat: false, data } }));
+      // berjalan, atau rincian provider dimuat ulang
+      // sesudahnya: hasil ini milik keadaan lama, jangan
+      // hidupkan panelnya lagi.
+      if (muatKuotaUsang()) return;
+      setKuotaPerSesi((prev) => ({
+        ...prev,
+        [sessionId]: { memuat: false, data, providerId: provId },
+      }));
     } catch {
-      if ((generasiKuotaRef.current.get(sessionId) ?? 0) !== generasiKuota) return;
+      if (muatKuotaUsang()) return;
       // Kegagalan jaringan/request: DTO kuota tidak tiba sama sekali.
       // Tampilkan galat lokal yang jujur menggantikan panel — status
       // gagal DI DALAM DTO (respons 200) ditangani KuotaSesiPanel.

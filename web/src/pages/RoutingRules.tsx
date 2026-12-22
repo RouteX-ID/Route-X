@@ -98,6 +98,24 @@ export const RoutingRules: React.FC = () => {
       lari: prev.lari + 1,
     }));
 
+  // Sapuan review 6451829319: galat simulasi awet di halaman
+  // tanpa penanda umur — tutup-buka laci tidak boleh
+  // menampilkannya lagi sebagai keadaan kini (aturan/model
+  // bisa berubah konsol lain di antaranya), dan lari yang
+  // masih berjalan saat laci dibuka lagi tidak boleh
+  // menerbitkan galat lama sesudahnya. Buka laci mengosongkan
+  // galat + menaikkan seq lari + melepas berjalan; masukan
+  // dan hasil sukses tetap pulih seperti perilaku terkunci
+  // review 6444390123.
+  const bukaSimulasi = () => {
+    setKeadaanSimulasi((prev) =>
+      prev.galat === null && !prev.berjalan
+        ? prev
+        : { ...prev, galat: null, berjalan: false, lari: prev.lari + 1 },
+    );
+    setIsSimulasiOpen(true);
+  };
+
   // Audit tahap 3: penjaga balapan muat — panggilan lama yang
   // selesai belakangan tidak menimpa data yang lebih baru, dan
   // hanya panggilan terakhir yang mematikan loading.
@@ -362,7 +380,7 @@ export const RoutingRules: React.FC = () => {
             <Button
               variant="secondary"
               size="md"
-              onClick={() => setIsSimulasiOpen(true)}
+              onClick={bukaSimulasi}
               icon={<FlaskConical className="w-3.5 h-3.5" aria-hidden="true" />}
               className="whitespace-nowrap"
             >

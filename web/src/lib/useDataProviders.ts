@@ -31,6 +31,14 @@ export function useDataProviders(opsi: {
   // kredensial tidak berubah, riwayatnya sah dipertahankan.
   onKonfigurasiProviderBerubah: (providerId: string) => void;
   onModelDihapus: (providerId: string, modelId: string) => void;
+  // Review 6451829319: reload rincian yang benar-benar berjalan
+  // (buka ulang laci, coba lagi, sesudah mutasi) adalah
+  // pengamatan keadaan sesi terbaru — halaman membersihkan
+  // galat kuota lama provider itu dan menaikkan epoch
+  // reload-nya agar muat kuota yang dimulai sebelumnya tidak
+  // menerbitkan galat basi sesudahnya. Dipanggil sinkron di
+  // awal loadProviderDetails, hanya untuk panel aktif.
+  onReloadRincianDimulai: (providerId: string) => void;
 }) {
   const { toast, confirmModal } = useToast();
   const { t } = useBahasa();
@@ -204,6 +212,13 @@ export function useDataProviders(opsi: {
     // SEBELUM menaikkan nomor permintaan — menaikkannya akan
     // membatalkan muatan provider aktif yang sedang berjalan.
     if (providerAktifIdRef.current !== providerId) return;
+    // Review 6451829319: reload ini pengamatan sesi terbaru —
+    // galat kuota lama provider ini dibersihkan + epoch
+    // reload-nya naik sebelum fetch apa pun, jadi penyelesaian
+    // muat kuota pra-reload tidak menerbitkan galat basi di
+    // tengah/sesudah reload. Muat ulang provider bukan panel
+    // aktif di atas tidak menyentuh kuota provider mana pun.
+    opsi.onReloadRincianDimulai(providerId);
     const reqId = ++providerDetailsReqRef.current;
     setProviderDetailsError(null);
     setOauthSessionsError(null);

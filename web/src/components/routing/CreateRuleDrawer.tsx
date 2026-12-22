@@ -129,6 +129,13 @@ export const CreateRuleDrawer: React.FC<CreateRuleDrawerProps> = ({
     setVirtualAlias('');
     setCreatePipeline(pipelineKosong());
     setShowAdvanced(false);
+    // Sapuan review 6451829319: galat validasi upaya kirim
+    // sebelumnya ikut direset — form yang dibuka lagi bersih
+    // tidak boleh menampilkan galat lama tanpa penanda umur
+    // di atas isian yang sudah dikosongkan.
+    setGalatModel(null);
+    setGalatProvider(null);
+    setGalatRegistry(null);
   };
 
   // B-1053 (Putaran #19 K-12): penjaga perubahan belum tersimpan —

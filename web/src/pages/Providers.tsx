@@ -3,7 +3,6 @@ import { api } from '../api/client';
 import type {
   Provider,
   ProviderModel,
-  KuotaSesi,
   Credential,
   OAuthSession,
   EgressPool,
@@ -27,7 +26,11 @@ import { AddModelModal } from '../components/providers/AddModelModal';
 import { ProviderCard } from '../components/providers/ProviderCard';
 import { RingkasanPenyedia } from '../components/providers/RingkasanPenyedia';
 import { useModelKanonik } from '../components/models/useKatalogModel';
-import type { FieldProviderTermutasi, ModelTestResult } from '../components/providers/types';
+import type {
+  FieldProviderTermutasi,
+  KeadaanKuotaSesi,
+  ModelTestResult,
+} from '../components/providers/types';
 import { useToast } from '../context/ToastContext';
 import { PageHeader } from '../components/common/PageHeader';
 import { QueryError } from '../components/common/QueryError';
@@ -221,7 +224,7 @@ export const Providers: React.FC = () => {
   // yang baru selesai sesudahnya) hilang. Kini di halaman, per
   // sesi, diteruskan ke tab sebagai props.
   const [kuotaPerSesi, setKuotaPerSesi] = useState<
-    Record<string, { memuat: boolean; data?: KuotaSesi; galat?: boolean }>
+    Record<string, KeadaanKuotaSesi>
   >({});
   // Review 6446646794: generasi kuota per sesi ikut milik
   // halaman (pemilik kuotaPerSesi di atas), diteruskan ke semua
@@ -229,6 +232,51 @@ export const Providers: React.FC = () => {
   // wajib membuang muat kuota yang dimulai instance lama sebelum
   // unmount; ref lokal per instance tidak pernah melihatnya.
   const generasiKuotaRef = useRef<Map<string, number>>(new Map());
+  // Review 6451829319: galat kuota tidak berstempel umur (galat
+  // jaringan boolean; DTO berstatus galat hanya berlabel kecil
+  // diambil_pada di kaki panel) tidak boleh awet melewati buka
+  // ulang laci/reload rincian — refresh token sesi yang sama di
+  // konsol lain sesudah galat itu membuat galat lama tampil
+  // sebagai keadaan kini, dan muat kuota yang berjalan saat
+  // refresh eksternal itu bisa menerbitkan galat basi sesudah
+  // laci dibuka lagi. Reload rincian provider menaikkan epoch
+  // reload provider itu (penyelesaian muat kuota yang dimulai
+  // sebelum reload dibuang CredentialsTab) dan mengosongkan
+  // galat tersimpan sesi-sesi provider itu; hasil sukses/
+  // tidak-ada-data berstempel diambil_pada dipertahankan apa
+  // adanya. Entri memuat yang dibuang epoch-nya wajib dilepas
+  // bendera memuat-nya di sini juga — penyelesaiannya dibuang,
+  // jadi tidak ada yang meresetnya dan tombol Kuota terkunci.
+  const epochReloadKuotaRef = useRef<Map<string, number>>(new Map());
+  const bersihkanGalatKuotaSaatReloadRincian = (providerId: string) => {
+    epochReloadKuotaRef.current.set(
+      providerId,
+      (epochReloadKuotaRef.current.get(providerId) ?? 0) + 1,
+    );
+    setKuotaPerSesi((prev) => {
+      let berubah = false;
+      const berikut: Record<string, KeadaanKuotaSesi> = { ...prev };
+      for (const [sessionId, entri] of Object.entries(prev)) {
+        if (entri.providerId !== providerId) continue;
+        const dataSah =
+          entri.data &&
+          (entri.data.status === 'ok' ||
+            entri.data.status === 'tidak_ada_data')
+            ? entri.data
+            : undefined;
+        if (!entri.galat && !entri.memuat && entri.data === dataSah) {
+          continue;
+        }
+        berubah = true;
+        if (dataSah) {
+          berikut[sessionId] = { memuat: false, data: dataSah, providerId };
+        } else {
+          delete berikut[sessionId];
+        }
+      }
+      return berubah ? berikut : prev;
+    });
+  };
   // Audit tahap 3: copyTimersRef lama tidak pernah diisi timer
   // apa pun (deadcode) — dihapus beserta efek cleanup-nya.
 
@@ -306,6 +354,11 @@ export const Providers: React.FC = () => {
     // pemetaan hanya menginvalidasi hasil model itu sendiri.
     onKonfigurasiProviderBerubah: invalidasiHasilUjiProvider,
     onModelDihapus: invalidasiHasilUjiModel,
+    // Review 6451829319: setiap reload rincian yang benar-benar
+    // berjalan (buka ulang laci, coba lagi, sesudah mutasi)
+    // membersihkan galat kuota lama provider itu + menaikkan
+    // epoch reload-nya — lihat bersihkanGalatKuotaSaatReloadRincian.
+    onReloadRincianDimulai: bersihkanGalatKuotaSaatReloadRincian,
   });
   // Review 6450553323: cermin stempel reload egress untuk dibaca
   // penyelesaian uji model — closure handleTestModel menangkap
@@ -1454,6 +1507,7 @@ export const Providers: React.FC = () => {
         kuotaPerSesi={kuotaPerSesi}
         setKuotaPerSesi={setKuotaPerSesi}
         generasiKuotaRef={generasiKuotaRef}
+        epochReloadKuotaRef={epochReloadKuotaRef}
         handleSyncModels={handleSyncModels}
         handleTestModel={handleTestModel}
         handleDeleteModel={handleDeleteModel}
