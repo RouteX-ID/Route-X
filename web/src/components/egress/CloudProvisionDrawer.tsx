@@ -183,6 +183,10 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
     } catch (err: unknown) {
       const message = pesanGalatMentah(err);
       setGalat(message ? { galat: err } : { kunci: 'egress.gagalCfGateway' });
+      // Sapuan review 6463615657: penyebaran yang gagal bisa
+      // terapan sebagian di server — daftar disegarkan lewat
+      // callback induk; galat di atas tetap tampil.
+      onSuccess();
     } finally {
       setIsLoading(false);
     }
@@ -220,6 +224,9 @@ export const CloudProvisionDrawer: React.FC<CloudProvisionDrawerProps> = ({
     } catch (err: unknown) {
       const message = pesanGalatMentah(err);
       setGalat(message ? { galat: err } : { kunci: 'egress.gagalDeno' });
+      // Sapuan review 6463615657: sama seperti Cloudflare di
+      // atas — daftar disegarkan membaca keadaan sebenarnya.
+      onSuccess();
     } finally {
       setIsLoading(false);
     }

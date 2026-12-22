@@ -242,6 +242,11 @@ export const RoutingRules: React.FC = () => {
       void loadRules();
     } catch (err: unknown) {
       toast.error(t('perutean.gagalUbahStatusAturan', { pesan: getErrorMessage(err) }));
+      // Sapuan review 6463615657: PUT toggle gagal bisa
+      // terapan di server — simulasi direset + daftar dimuat
+      // ulang membaca status sebenarnya.
+      resetSimulasi();
+      void loadRules();
     } finally {
       // Hanya lepas indikator milik aturan ini.
       togglingRule.selesai(r.id);
@@ -278,6 +283,11 @@ export const RoutingRules: React.FC = () => {
       void loadRules();
     } catch (err: unknown) {
       toast.error(t('perutean.gagalMenghapus', { pesan: getErrorMessage(err) }));
+      // Sapuan review 6463615657: DELETE gagal bisa terapan
+      // di server — simulasi direset + daftar dimuat ulang
+      // membaca keadaan sebenarnya.
+      resetSimulasi();
+      void loadRules();
     } finally {
       deletingRuleIdRef.current = null;
       setDeletingRuleId(null);

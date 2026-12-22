@@ -116,6 +116,13 @@ export const EditEgressDrawer: React.FC<EditEgressDrawerProps> = ({
     } catch (err: unknown) {
       const message = pesanGalatMentah(err);
       toast.error(t('egress.gagalMemperbaruiPool', { pesan: message }));
+      // Sapuan review 6463615657: edit yang gagal bisa
+      // terapan di server (respons hilang) — callback induk
+      // melabeli panel probe historis permanen + menyegarkan
+      // daftar membaca konfigurasi sebenarnya, agar panel
+      // konfigurasi lama tidak pulih sebagai bukti kini.
+      // Bukan klaim sukses: toast galat tetap, drawer terbuka.
+      onSuccess();
     } finally {
       setIsSubmitting(false);
     }

@@ -1060,6 +1060,11 @@ export const Providers: React.FC = () => {
           ? ` · ${t('penyedia.hasilUjiKonfigurasiLama')}`
           : '';
       toast.error(t('penyedia.probeGalat', { pesan: errMsg }) + labelLama);
+      // Sapuan review 6463615657: backend mencatat kesehatan
+      // probe sebelum merespons — galat transport pun wajib
+      // memuat ulang daftar seperti jalur sukses, agar kartu
+      // tidak menampilkan status kesehatan lama.
+      await loadData();
     } finally {
       // Hanya lepas indikator milik probe ini.
       probing.selesai(prov.id);

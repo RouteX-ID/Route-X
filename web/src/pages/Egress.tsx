@@ -156,6 +156,20 @@ export const Egress: React.FC = () => {
     // reload biasa, pertentangan terbukti) tidak berpenanda
     // ini dan tidak pernah dipulihkan.
     historisSementara?: boolean;
+    // Review 6463615657: kedaluwarsa reload biasa yang
+    // menempel pada label sementara di atas. Reload biasa
+    // pra-simpan yang snapshot-nya bertentangan menetapkan
+    // historisSementara lalu berhenti sebelum pemeriksaan
+    // kedaluwarsaReloadBiasa — padahal reload biasa itu
+    // (seq sesudah versi data panel) mengakhiri klaim kini
+    // karena rotasi kredensial tertopeng tidak terbedakan
+    // sidik masked_hint. Penanda terpisah ini membuat
+    // rekonsiliasi pemilik probe menetapkan historis
+    // PERMANEN, bukan memulihkan panel bukti kini, walau
+    // probe menyimpan healthy ber-sidik sama. Snapshot
+    // pra-simpan rekonsiliasi probe yang hanya bertentangan
+    // tidak berpenanda ini dan pemulihannya tetap berlaku.
+    kedaluwarsaSementara?: boolean;
   }
   const sidikKonfigurasiPool = (pool: EgressPool): string =>
     JSON.stringify([
@@ -217,10 +231,28 @@ export const Egress: React.FC = () => {
   const tandaiProbeFeedbackHistoris = (poolId: string) => {
     tetapkanProbeFeedbackPerPool((prev) => {
       const entri = prev.get(poolId);
-      if (!entri || entri.feedback.historis) return prev;
+      // Review 6463615657: edit pool adalah invalidasi
+      // PERMANEN walau label historisnya sudah benar sebagai
+      // label SEMENTARA — penanda sementara wajib dicabut di
+      // sini juga, bukan hanya saat historis baru ditetapkan.
+      // Tanpa itu rekonsiliasi berjalan yang membaca snapshot
+      // sebelum PATCH edit commit masih cocok konfigurasi
+      // lama dan memulihkan panel konfigurasi lama sebagai
+      // bukti kini; label historis edit bertahan sampai
+      // probe baru memverifikasi konfigurasi baru.
+      if (
+        !entri ||
+        (entri.feedback.historis &&
+          !entri.historisSementara &&
+          !entri.kedaluwarsaSementara)
+      ) {
+        return prev;
+      }
       const berikut = new Map(prev);
       berikut.set(poolId, {
         ...entri,
+        historisSementara: false,
+        kedaluwarsaSementara: false,
         feedback: { ...entri.feedback, historis: true },
       });
       return berikut;
@@ -401,7 +433,22 @@ export const Egress: React.FC = () => {
             if (!bacaanSesudahEntriTersimpan) {
               // Bacaan pra-simpan lain tidak menilai ulang dan
               // tidak menetapkan permanen lewat jalur
-              // kedaluwarsa di bawah.
+              // kedaluwarsa di bawah. Sapuan review
+              // 6463615657: reload biasa pra-simpan kedua
+              // tetap mencatat kedaluwarsanya pada label
+              // sementara yang sudah ada, sama seperti cabang
+              // pertentangan pertama di bawah.
+              if (
+                !rekonsiliasiProbe &&
+                seq > entri.versiData &&
+                !entri.kedaluwarsaSementara
+              ) {
+                berikut ??= new Map(prev);
+                berikut.set(poolId, {
+                  ...entri,
+                  kedaluwarsaSementara: true,
+                });
+              }
               continue;
             } else if (!rekonsiliasiProbe) {
               // Reload biasa sesudah entri tersimpan menetapkan
@@ -413,12 +460,20 @@ export const Egress: React.FC = () => {
                 entri.sidikKonfigurasi !== sidikKonfigurasiPool(poolKini);
               if (
                 observasiKesehatanLebihBaruBertentangan ||
-                konfigurasiBerubahSementara
+                konfigurasiBerubahSementara ||
+                // Review 6463615657: kedaluwarsa reload biasa
+                // yang menempel pada label sementara ini
+                // menetapkan historis permanen di sini —
+                // healthy ber-sidik sama tidak memulihkan
+                // panel yang klaim kinanya sudah berakhir
+                // oleh reload biasa itu.
+                entri.kedaluwarsaSementara
               ) {
                 berikut ??= new Map(prev);
                 berikut.set(poolId, {
                   ...entri,
                   historisSementara: false,
+                  kedaluwarsaSementara: false,
                 });
               } else if (poolKini.last_health_status !== undefined) {
                 // Rekonsiliasi membuktikan keadaan kini tidak
@@ -429,6 +484,7 @@ export const Egress: React.FC = () => {
                 berikut.set(poolId, {
                   ...entri,
                   historisSementara: false,
+                  kedaluwarsaSementara: false,
                   feedback: { ...entri.feedback, historis: false },
                 });
               }
@@ -442,6 +498,20 @@ export const Egress: React.FC = () => {
             berikut.set(poolId, {
               ...entri,
               historisSementara: !bacaanSesudahEntriTersimpan,
+              // Review 6463615657: cabang pra-simpan ini
+              // berhenti sebelum pemeriksaan
+              // kedaluwarsaReloadBiasa di bawah — reload
+              // biasa pra-simpan yang seq-nya sesudah versi
+              // data panel dicatat sebagai kedaluwarsa
+              // sementara agar pemulihan rekonsiliasi tidak
+              // menghapusnya. Bacaan rekonsiliasi probe
+              // pra-simpan yang hanya bertentangan tidak
+              // berpenanda ini.
+              kedaluwarsaSementara:
+                entri.kedaluwarsaSementara ||
+                (!rekonsiliasiProbe &&
+                  !bacaanSesudahEntriTersimpan &&
+                  seq > entri.versiData),
               feedback: { ...entri.feedback, historis: true },
             });
             continue;
@@ -460,6 +530,7 @@ export const Egress: React.FC = () => {
             berikut.set(poolId, {
               ...entri,
               historisSementara: false,
+              kedaluwarsaSementara: false,
               feedback: { ...entri.feedback, historis: true },
             });
           }
@@ -561,6 +632,12 @@ export const Egress: React.FC = () => {
     } catch (err: unknown) {
       const message = getErrorMessage(err);
       toast.error(t('egress.gagalHapusPool', { pesan: message }));
+      // Sapuan review 6463615657: DELETE gagal bisa terapan
+      // di server (respons hilang) — daftar + cache halaman
+      // lain disegarkan membaca keadaan sebenarnya, bukan
+      // menampilkan pool yang mungkin sudah terhapus.
+      segarkanKueriEgress(true);
+      void loadPools();
     } finally {
       deletingPoolIdRef.current = null;
       setDeletingPoolId(null);
@@ -590,9 +667,6 @@ export const Egress: React.FC = () => {
     // probe yang lebih baru ATAU pool yang sama diubah/dihapus
     // selagi probe berjalan.
     const generasiPool = generasiProbePoolRef.current.get(id) ?? 0;
-    const probeUsang = () =>
-      probeSeqRef.current !== seq ||
-      (generasiProbePoolRef.current.get(id) ?? 0) !== generasiPool;
     // Review 6452445830 (sapuan pola uji model): probe yang
     // pool-nya diubah selagi berjalan adalah permintaan asal
     // yang hasilnya wajib dilaporkan berlabel konfigurasi pool
@@ -758,7 +832,14 @@ export const Egress: React.FC = () => {
       umumkanGalatProbe(
         t('egress.ujiKoneksiGagal', { pesan: getErrorMessage(err) }),
       );
-      if (probeUsang()) void loadPools(true);
+      // Review 6463615657: backend mencatat kesehatan pool
+      // sebelum merespons, jadi galat transport run terbaru
+      // pun wajib memuat ulang daftar — kartu tidak boleh
+      // menampilkan last_health_status lama sampai muat
+      // ulang manual, sejajar jalur sukses yang selalu
+      // loadPools(true). Perilaku panel probe usang
+      // (generasi/seq) tidak berubah.
+      void loadPools(true);
     } finally {
       // CodeRabbit PR #282: hanya run terbaru pool ini yang
       // membersihkan indikatornya.

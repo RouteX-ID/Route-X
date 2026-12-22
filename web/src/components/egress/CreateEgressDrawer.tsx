@@ -84,6 +84,12 @@ export const CreateEgressDrawer: React.FC<CreateEgressDrawerProps> = ({
     } catch (err: unknown) {
       const message = pesanGalatMentah(err);
       toast.error(t('egress.gagalMembuatPool', { pesan: message }));
+      // Sapuan review 6463615657: buat pool yang gagal bisa
+      // terapan di server (respons hilang) — daftar disegarkan
+      // lewat callback induk membaca keadaan sebenarnya.
+      // Ini bukan klaim sukses: toast galat di atas tetap dan
+      // drawer tetap terbuka untuk percobaan operator.
+      onSuccess();
     } finally {
       setIsSubmitting(false);
     }

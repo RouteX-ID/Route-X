@@ -5729,14 +5729,22 @@ describe('PR #282 review 6462316853 — checked_at bukan batas akhir penulisan p
     });
   };
 
-  it('rekonsiliasi membuktikan healthy sesudah penulisan probe: label sementara dicabut, panel pulih bukti kini', async () => {
+  // Review 6463615657 (9648): bacaan pra-simpan di urutan
+  // ini adalah reload BIASA manual — kedaluwarsanya menempel
+  // pada label sementara, jadi rekonsiliasi healthy ber-sidik
+  // sama menetapkan historis permanen, bukan memulihkan
+  // panel (rotasi kredensial tertopeng tidak terbedakan).
+  // Pemulihan snapshot pra-simpan yang hanya bertentangan
+  // (rekonsiliasi probe) diuji describe 6463615657 di bawah.
+  it('9648: reload biasa pra-simpan + rekonsiliasi healthy: label historis permanen, panel tidak pulih', async () => {
     await jalankanUrutan({
       last_health_status: 'healthy',
       last_health_at: '2026-12-22T10:06:00.000Z',
     });
-    await vi.waitFor(() =>
-      expect(screen.queryByText(labelHistoris)).toBeNull(),
-    );
+    await act(async () => {
+      await new Promise((res) => setTimeout(res, 5));
+    });
+    expect(screen.getByText(labelHistoris)).toBeInTheDocument();
     expect(screen.getByText(/203\.0\.113\.1/)).toBeInTheDocument();
   });
 
@@ -5751,5 +5759,310 @@ describe('PR #282 review 6462316853 — checked_at bukan batas akhir penulisan p
     });
     expect(screen.getByText(labelHistoris)).toBeInTheDocument();
     expect(screen.getByText(/203\.0\.113\.1/)).toBeInTheDocument();
+  });
+});
+
+describe('PR #282 review 6463615657 — panel probe vs invalidasi permanen + catch menyegarkan daftar', () => {
+  const labelHistoris = /Hasil historis — jalur kini belum terverifikasi/;
+  const hasilSehatPada = (ip: string, checkedAt: string) => ({
+    status: 'healthy',
+    latency_ms: 42,
+    exit_ip: ip,
+    country: 'Germany',
+    datacenter: 'FRA-1',
+    checked_at: checkedAt,
+    message: 'Proxy merespons',
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockListAll.mockResolvedValue({ items: [PROV_A, PROV_B] });
+    mockEgressUpdate.mockResolvedValue({});
+    mockToggle.mockResolvedValue({});
+    mockCredentialToggle.mockResolvedValue({});
+    mockListOAuthSessions.mockResolvedValue({ items: [] });
+  });
+
+  // Antrean bacaan daftar: muat awal langsung, bacaan
+  // berikutnya tertahan sampai dilepas uji per urutan terbit.
+  const antreDaftar = () => {
+    const penyelesai: Array<(v: { items: EgressPool[] }) => void> = [];
+    let panggilan = 0;
+    mockEgressList.mockImplementation(() => {
+      panggilan += 1;
+      if (panggilan === 1) {
+        return Promise.resolve({ items: [POOL_A, POOL_B] });
+      }
+      return new Promise<{ items: EgressPool[] }>((res) => {
+        penyelesai.push(res);
+      });
+    });
+    return penyelesai;
+  };
+
+  // Snapshot pra-simpan dari REKONSILIASI probe pool lain:
+  // probe B selesai selagi probe A berjalan, rekonsiliasi B
+  // (bacaan kedua) membaca A unhealthy 10:05; probe A
+  // selesai menulis healthy + panel; bacaan pra-simpan tiba
+  // sesudah panel terpasang → label historis sementara.
+  const pasangLabelSementaraRekonsiliasi = async (
+    daftar: Array<(v: { items: EgressPool[] }) => void>,
+    bukaEditA = false,
+  ) => {
+    const tunda = tundaPerId<ReturnType<typeof hasilSehatPada>>();
+    mockEgressTest.mockImplementation((id: string) => tunda.impl(id));
+    render(bungkus(<Egress />));
+    expect(await screen.findByText('Pool Alpha')).toBeInTheDocument();
+    if (bukaEditA) {
+      const [ubahA] = screen.getAllByRole('button', { name: 'Ubah' });
+      fireEvent.click(ubahA);
+      expect(
+        await screen.findByRole('button', { name: 'Simpan Perubahan' }),
+      ).toBeInTheDocument();
+    }
+    const [ujiA, ujiB] = screen.getAllByRole('button', { name: /Uji Ping/ });
+    fireEvent.click(ujiA);
+    fireEvent.click(ujiB);
+    await act(async () => {
+      tunda.selesaikan(
+        'pool-b',
+        hasilSehatPada('203.0.113.2', '2026-12-22T10:10:00.000Z'),
+      );
+    });
+    expect(await screen.findByText(/203\.0\.113\.2/)).toBeInTheDocument();
+    await vi.waitFor(() => expect(mockEgressList).toHaveBeenCalledTimes(2));
+    await act(async () => {
+      tunda.selesaikan(
+        'pool-a',
+        hasilSehatPada('203.0.113.1', '2026-12-22T10:00:00.000Z'),
+      );
+    });
+    expect(await screen.findByText(/203\.0\.113\.1/)).toBeInTheDocument();
+    await vi.waitFor(() => expect(mockEgressList).toHaveBeenCalledTimes(3));
+    expect(screen.queryByText(labelHistoris)).toBeNull();
+    // Bacaan pra-simpan (rekonsiliasi B) tiba: A unhealthy
+    // 10:05 sesudah checked_at panel A.
+    await act(async () => {
+      daftar[0]({
+        items: [
+          {
+            ...POOL_A,
+            last_health_status: 'unhealthy',
+            last_health_at: '2026-12-22T10:05:00.000Z',
+            last_latency_ms: null,
+          } as EgressPool,
+          {
+            ...POOL_B,
+            last_health_status: 'healthy',
+            last_health_at: '2026-12-22T10:10:01.000Z',
+          } as EgressPool,
+        ],
+      });
+    });
+    expect(await screen.findByText(labelHistoris)).toBeInTheDocument();
+  };
+
+  const selesaikanRekonsiliasiASehat = async (
+    daftar: Array<(v: { items: EgressPool[] }) => void>,
+    indeks = 1,
+  ) => {
+    await act(async () => {
+      daftar[indeks]({
+        items: [
+          {
+            ...POOL_A,
+            last_health_status: 'healthy',
+            last_health_at: '2026-12-22T10:06:00.000Z',
+          } as EgressPool,
+          {
+            ...POOL_B,
+            last_health_status: 'healthy',
+            last_health_at: '2026-12-22T10:10:01.000Z',
+          } as EgressPool,
+        ],
+      });
+    });
+  };
+
+  it('pemulihan snapshot pra-simpan rekonsiliasi yang hanya bertentangan tetap berlaku', async () => {
+    const daftar = antreDaftar();
+    await pasangLabelSementaraRekonsiliasi(daftar);
+    await selesaikanRekonsiliasiASehat(daftar);
+    await vi.waitFor(() =>
+      expect(screen.queryByText(labelHistoris)).toBeNull(),
+    );
+    expect(screen.getByText(/203\.0\.113\.1/)).toBeInTheDocument();
+    expect(screen.getByText(/203\.0\.113\.2/)).toBeInTheDocument();
+  });
+
+  it('9629: edit berhasil saat label sementara — rekonsiliasi snapshot konfigurasi lama tidak memulihkan panel', async () => {
+    const daftar = antreDaftar();
+    await pasangLabelSementaraRekonsiliasi(daftar, true);
+
+    // Edit pool A berhasil selagi rekonsiliasi pemilik probe
+    // masih berjalan: invalidasi permanen, reload biasa
+    // sesudah edit diterbitkan (bacaan keempat, tertahan).
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Simpan Perubahan' }),
+      );
+    });
+    expect(mockEgressUpdate).toHaveBeenCalledWith(
+      'pool-a',
+      expect.anything(),
+    );
+    await vi.waitFor(() => expect(mockEgressList).toHaveBeenCalledTimes(4));
+
+    // Rekonsiliasi berjalan membaca snapshot sebelum PATCH
+    // edit commit (healthy, konfigurasi lama cocok) — panel
+    // tidak boleh pulih sebagai bukti kini.
+    await selesaikanRekonsiliasiASehat(daftar);
+    await act(async () => {
+      await new Promise((res) => setTimeout(res, 5));
+    });
+    expect(screen.getByText(labelHistoris)).toBeInTheDocument();
+    expect(screen.getByText(/203\.0\.113\.1/)).toBeInTheDocument();
+
+    // Reload sesudah edit membaca konfigurasi baru: label
+    // historis A tetap, bukti awet. Reload biasa itu juga
+    // mengakhiri klaim kini panel B (kedaluwarsa reload
+    // biasa), jadi kedua panel berlabel historis.
+    await act(async () => {
+      daftar[2]({
+        items: [{ ...POOL_A, weight: 50 } as EgressPool, POOL_B],
+      });
+    });
+    expect(screen.getAllByText(labelHistoris)).toHaveLength(2);
+    expect(screen.getByText(/203\.0\.113\.1/)).toBeInTheDocument();
+  });
+
+  it('9663: probe gagal transport run terbaru memuat ulang daftar, kartu membaca kesehatan tercatat backend', async () => {
+    let jumlahList = 0;
+    mockEgressList.mockImplementation(() => {
+      jumlahList += 1;
+      if (jumlahList === 1) {
+        return Promise.resolve({ items: [POOL_A, POOL_B] });
+      }
+      return Promise.resolve({
+        items: [
+          {
+            ...POOL_A,
+            last_health_status: 'unhealthy',
+            last_health_at: '2026-12-22T10:05:00.000Z',
+            last_latency_ms: null,
+          } as EgressPool,
+          POOL_B,
+        ],
+      });
+    });
+    mockEgressTest.mockRejectedValue(new Error('jaringan putus'));
+    render(bungkus(<Egress />));
+    expect(await screen.findByText('Pool Alpha')).toBeInTheDocument();
+    expect(screen.queryByText('Tidak Terhubung')).toBeNull();
+
+    const [ujiA] = screen.getAllByRole('button', { name: /Uji Ping/ });
+    await act(async () => {
+      fireEvent.click(ujiA);
+    });
+
+    // Toast galat tetap tampil dan daftar dimuat ulang tanpa
+    // muat manual: kartu A membaca unhealthy tercatat.
+    expect(await screen.findByText('Tidak Terhubung')).toBeInTheDocument();
+    expect(mockEgressList).toHaveBeenCalledTimes(2);
+    const panggilanGalat = (
+      useToast().toast.error as ReturnType<typeof vi.fn>
+    ).mock.calls;
+    expect(
+      panggilanGalat.some(([pesan]) =>
+        String(pesan).includes('Pool Alpha'),
+      ),
+    ).toBe(true);
+  });
+
+  it('sapuan: hapus pool gagal transport tetap menyegarkan daftar', async () => {
+    let jumlahList = 0;
+    mockEgressList.mockImplementation(() => {
+      jumlahList += 1;
+      if (jumlahList === 1) {
+        return Promise.resolve({ items: [POOL_A, POOL_B] });
+      }
+      return Promise.resolve({ items: [POOL_B] });
+    });
+    mockEgressDelete.mockRejectedValue(new Error('jaringan putus'));
+    render(bungkus(<Egress />));
+    expect(await screen.findByText('Pool Alpha')).toBeInTheDocument();
+
+    const [hapusA] = screen.getAllByRole('button', { name: /Hapus/ });
+    await act(async () => {
+      fireEvent.click(hapusA);
+    });
+
+    // DELETE mungkin terapan: daftar dibaca ulang dan pool A
+    // yang sudah tidak ada di server hilang dari kartu.
+    await vi.waitFor(() =>
+      expect(screen.queryByText('Pool Alpha')).toBeNull(),
+    );
+    expect(mockEgressList).toHaveBeenCalledTimes(2);
+  });
+
+  it('sapuan: toggle aturan gagal transport tetap memuat ulang daftar aturan', async () => {
+    const aturan: RoutingRule = {
+      id: 'r-1',
+      name: 'Utama',
+      description: '',
+      priority: 50,
+      match_model_id: 'm-1',
+      match_capabilities: [],
+      strategy: 'priority',
+      max_attempts: 1,
+      backoff_ms: 200,
+      failure_threshold: 5,
+      open_duration_ms: 30000,
+      half_open_probes: 2,
+      enabled: true,
+      created_at: '',
+      updated_at: '',
+    };
+    let jumlahList = 0;
+    mockRoutingListAll.mockImplementation(() => {
+      jumlahList += 1;
+      return Promise.resolve({
+        items: [{ ...aturan, enabled: jumlahList === 1 }],
+      });
+    });
+    mockModelsListAll.mockResolvedValue({ items: [] });
+    mockRoutingToggle.mockRejectedValue(new Error('jaringan putus'));
+    render(bungkus(<RoutingRules />));
+    expect(await screen.findByText('Utama')).toBeInTheDocument();
+
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('switch', { name: 'Nonaktifkan aturan Utama' }),
+      );
+    });
+
+    // PUT mungkin terapan: daftar dibaca ulang (switch kini
+    // menawarkan pengaktifan kembali).
+    expect(
+      await screen.findByRole('switch', { name: 'Aktifkan aturan Utama' }),
+    ).toBeInTheDocument();
+    expect(mockRoutingListAll).toHaveBeenCalledTimes(2);
+  });
+
+  it('sapuan: probe provider gagal transport tetap memuat ulang daftar provider', async () => {
+    mockEgressList.mockResolvedValue({ items: [] });
+    mockProbe.mockRejectedValue(new Error('jaringan putus'));
+    render(bungkus(<Providers />));
+    const probeA = await screen.findByRole('button', {
+      name: 'Uji latensi koneksi Provider Alpha',
+    });
+    const jumlahListAwal = mockListAll.mock.calls.length;
+    await act(async () => {
+      fireEvent.click(probeA);
+    });
+    await vi.waitFor(() =>
+      expect(mockListAll.mock.calls.length).toBeGreaterThan(jumlahListAwal),
+    );
+    expect(probeA).not.toBeDisabled();
   });
 });
