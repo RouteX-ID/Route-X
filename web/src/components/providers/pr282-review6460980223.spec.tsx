@@ -212,14 +212,24 @@ describe('review 6460980223 — verifikasi egress menolak snapshot saat generasi
     let selesaikanVerifikasi!: (v: {
       items: { id: string; egress_pool_id: string }[];
     }) => void;
-    const listCredentials = vi.fn(
-      () =>
-        new Promise<{ items: { id: string; egress_pool_id: string }[] }>(
-          (res) => {
-            selesaikanVerifikasi = res;
-          },
-        ),
-    );
+    let jumlahList = 0;
+    const listCredentials = vi.fn(() => {
+      jumlahList += 1;
+      // Review 6462316853: bacaan berikutnya adalah cek
+      // konflik pra-PUT pilihan tertunda — assignment kini
+      // pool-b sama dengan yang operator lihat saat memilih,
+      // jadi bukan konflik dan PUT pool-a diterbitkan.
+      if (jumlahList > 1) {
+        return Promise.resolve({
+          items: [{ id: 'cred-1', egress_pool_id: 'pool-b' }],
+        });
+      }
+      return new Promise<{ items: { id: string; egress_pool_id: string }[] }>(
+        (res) => {
+          selesaikanVerifikasi = res;
+        },
+      );
+    });
     const { loadProviderDetails, selesaikanReloadPertama } =
       buatReloadTertahan();
     const toast = { success: vi.fn(), error: vi.fn(), info: vi.fn() };

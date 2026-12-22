@@ -5629,3 +5629,127 @@ describe('PR #282 review 6460980223 — observasi kesehatan lebih baru bertentan
     expect(screen.getByText(/203\.0\.113\.1/)).toBeInTheDocument();
   });
 });
+
+describe('PR #282 review 6462316853 — checked_at bukan batas akhir penulisan probe', () => {
+  const labelHistoris = /Hasil historis — jalur kini belum terverifikasi/;
+  const hasilSehatPada = (checkedAt: string) => ({
+    status: 'healthy',
+    latency_ms: 42,
+    exit_ip: '203.0.113.1',
+    country: 'Germany',
+    datacenter: 'FRA-1',
+    checked_at: checkedAt,
+    message: 'Proxy merespons',
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockListAll.mockResolvedValue({ items: [PROV_A, PROV_B] });
+    mockEgressUpdate.mockResolvedValue({});
+    mockToggle.mockResolvedValue({});
+    mockCredentialToggle.mockResolvedValue({});
+    mockListOAuthSessions.mockResolvedValue({ items: [] });
+  });
+
+  // Urutan temuan: probe A mencatat checked_at 10:00; bacaan
+  // daftar yang dimulai sebelum hasil probe tersimpan membaca
+  // unhealthy konsol lain 10:05; probe A selesai menulis
+  // healthy dan memasang panel; respons daftar pra-simpan
+  // tiba sesudah panel terpasang; rekonsiliasi pemilik probe
+  // membaca keadaan sesudah penulisan sukses itu.
+  const jalankanUrutan = async (
+    kesehatanRekonsiliasi: Record<string, unknown>,
+  ) => {
+    let selesaikanDaftarPraSimpan!: (v: unknown) => void;
+    let selesaikanRekonsiliasi!: (v: unknown) => void;
+    let jumlahList = 0;
+    mockEgressList.mockImplementation(() => {
+      jumlahList += 1;
+      if (jumlahList === 1) {
+        return Promise.resolve({ items: [POOL_A, POOL_B] });
+      }
+      if (jumlahList === 2) {
+        return new Promise((res) => {
+          selesaikanDaftarPraSimpan = res;
+        });
+      }
+      return new Promise((res) => {
+        selesaikanRekonsiliasi = res;
+      });
+    });
+    const tunda = tundaPerId<ReturnType<typeof hasilSehatPada>>();
+    mockEgressTest.mockImplementation((id: string) => tunda.impl(id));
+    render(bungkus(<Egress />));
+    expect(await screen.findByText('Pool Alpha')).toBeInTheDocument();
+
+    const [ujiA] = screen.getAllByRole('button', { name: /Uji Ping/ });
+    fireEvent.click(ujiA);
+    // Bacaan daftar dimulai selagi probe A berjalan (sebelum
+    // hasil probe tersimpan) — snapshot-nya unhealthy 10:05.
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Muat ulang daftar pool egress' }),
+    );
+    await vi.waitFor(() => expect(mockEgressList).toHaveBeenCalledTimes(2));
+
+    // Probe A selesai: menulis healthy, panel sukses terpasang,
+    // rekonsiliasi pemilik probe diterbitkan (bacaan ketiga).
+    await act(async () => {
+      tunda.selesaikan(
+        'pool-a',
+        hasilSehatPada('2026-12-22T10:00:00.000Z'),
+      );
+    });
+    expect(await screen.findByText(/203\.0\.113\.1/)).toBeInTheDocument();
+    await vi.waitFor(() => expect(mockEgressList).toHaveBeenCalledTimes(3));
+    expect(screen.queryByText(labelHistoris)).toBeNull();
+
+    // Respons daftar pra-simpan tiba: unhealthy 10:05 sesudah
+    // checked_at — label historis SEMENTARA, belum permanen.
+    await act(async () => {
+      selesaikanDaftarPraSimpan({
+        items: [
+          {
+            ...POOL_A,
+            last_health_status: 'unhealthy',
+            last_health_at: '2026-12-22T10:05:00.000Z',
+            last_latency_ms: null,
+          },
+          POOL_B,
+        ],
+      });
+    });
+    expect(await screen.findByText(labelHistoris)).toBeInTheDocument();
+
+    // Rekonsiliasi pemilik probe membaca keadaan sesudah
+    // penulisan sukses probe A.
+    await act(async () => {
+      selesaikanRekonsiliasi({
+        items: [{ ...POOL_A, ...kesehatanRekonsiliasi }, POOL_B],
+      });
+    });
+  };
+
+  it('rekonsiliasi membuktikan healthy sesudah penulisan probe: label sementara dicabut, panel pulih bukti kini', async () => {
+    await jalankanUrutan({
+      last_health_status: 'healthy',
+      last_health_at: '2026-12-22T10:06:00.000Z',
+    });
+    await vi.waitFor(() =>
+      expect(screen.queryByText(labelHistoris)).toBeNull(),
+    );
+    expect(screen.getByText(/203\.0\.113\.1/)).toBeInTheDocument();
+  });
+
+  it('rekonsiliasi membuktikan unhealthy lebih baru tetap berlaku: label historis menjadi permanen', async () => {
+    await jalankanUrutan({
+      last_health_status: 'unhealthy',
+      last_health_at: '2026-12-22T10:05:00.000Z',
+      last_latency_ms: null,
+    });
+    await act(async () => {
+      await new Promise((res) => setTimeout(res, 5));
+    });
+    expect(screen.getByText(labelHistoris)).toBeInTheDocument();
+    expect(screen.getByText(/203\.0\.113\.1/)).toBeInTheDocument();
+  });
+});

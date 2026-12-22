@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { AuthProvider, useAuth } from './AuthContext';
 import { queryClient } from '../lib/queryClient';
+import { identitasSesiKini, catatIdentitasSesi } from '../lib/identitasSesi';
 import type { Principal } from '../types';
 
 const mockMe = vi.fn();
@@ -74,6 +75,7 @@ describe('AuthContext — Provider & Value Memoization Spec', () => {
   // tengah jalan tidak membocorkan isi cache ke uji berikutnya.
   afterEach(() => {
     queryClient.clear();
+    catatIdentitasSesi(null);
   });
 
   it('menginisialisasi sesi dari api.auth.me saat mount', async () => {
@@ -364,5 +366,40 @@ describe('AuthContext — Provider & Value Memoization Spec', () => {
       expect(screen.getByTestId('auth-user')).toHaveTextContent('anonymous');
     });
     expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
+  });
+
+  // Review 6462316853: identitas sesi registri modul mengikuti
+  // sesi masuk — dicatat saat /me/login membuktikan sesi, dan
+  // diakhiri sejak logout dimulai, agar kerja tertunda
+  // registry modul terikat sesi pemrakarsanya.
+  it('identitas sesi registri modul dicatat saat masuk dan diakhiri saat logout', async () => {
+    mockMe.mockResolvedValueOnce(null);
+    mockLogin.mockResolvedValueOnce({
+      principal: MOCK_PRINCIPAL,
+      csrf_token: 'csrf-uji',
+    });
+    mockLogout.mockResolvedValueOnce(undefined);
+
+    render(
+      <AuthProvider>
+        <TestConsumer />
+      </AuthProvider>
+    );
+    await waitFor(() => {
+      expect(screen.getByTestId('auth-loading')).toHaveTextContent('ready');
+    });
+    expect(identitasSesiKini()).toBeNull();
+
+    fireEvent.click(screen.getByText('Login'));
+    await waitFor(() => {
+      expect(screen.getByTestId('auth-user')).toHaveTextContent('admin@routex.internal');
+    });
+    expect(identitasSesiKini()).toBe('sess-123');
+
+    fireEvent.click(screen.getByText('Logout'));
+    await waitFor(() => {
+      expect(screen.getByTestId('auth-user')).toHaveTextContent('anonymous');
+    });
+    expect(identitasSesiKini()).toBeNull();
   });
 });

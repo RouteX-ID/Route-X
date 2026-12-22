@@ -140,6 +140,22 @@ export const Egress: React.FC = () => {
     // terbit sebelum entri ini tersimpan bukan penilai entri
     // ini — rekonsiliasi pemiliknya sendiri yang menilai).
     versiPermintaanDaftarSaatProbeMulai: number;
+    // Review 6462316853: label historis SEMENTARA dari bacaan
+    // daftar yang dimulai sebelum hasil probe ini tersimpan.
+    // checked_at panel diambil backend sebelum pembacaan body
+    // dan penulisan RecordHealth, jadi observasi bertentangan
+    // berstempel sesudah checked_at pada snapshot pra-simpan
+    // belum membuktikan snapshot itu menggantikan hasil probe
+    // ini — penulisan sukses probe bisa sesudah observasi itu
+    // dan menggantikannya. Label sementara ini hanya
+    // ditetapkan permanen atau dicabut oleh rekonsiliasi
+    // pemilik probe (bacaan sesudah entri tersimpan): terbukti
+    // observasi bertentangan lebih baru → permanen; terbukti
+    // status sama/observasi lebih lama → panel pulih sebagai
+    // bukti kini. Historis permanen (konfigurasi berubah,
+    // reload biasa, pertentangan terbukti) tidak berpenanda
+    // ini dan tidak pernah dipulihkan.
+    historisSementara?: boolean;
   }
   const sidikKonfigurasiPool = (pool: EgressPool): string =>
     JSON.stringify([
@@ -328,7 +344,9 @@ export const Egress: React.FC = () => {
             }
             continue;
           }
-          if (entri.feedback.historis) continue;
+          if (entri.feedback.historis && !entri.historisSementara) {
+            continue;
+          }
           // Review 6460980223: observasi kesehatan yang lebih
           // baru untuk pool ini yang BERTENTANGAN dengan panel
           // (konsol lain mencatat probe unhealthy sesudah panel
@@ -342,12 +360,23 @@ export const Egress: React.FC = () => {
           // checked_at tetapi statusnya sama dengan panel,
           // jadi tidak ikut terlabeli; observasi bertentangan
           // yang stempelnya lebih lama dari panel juga tidak
-          // (panel adalah bukti yang lebih baru). Stempel itu
-          // sendiri membuktikan kesegaran observasinya, jadi
-          // penilaian ini berlaku walau permintaan daftarnya
-          // mendahului entri tersimpan — snapshot yang memuat
-          // observasi sesudah checked_at panel membuktikan
-          // panel itu sudah tergantikan.
+          // (panel adalah bukti yang lebih baru).
+          // Review 6462316853: checked_at BUKAN batas akhir
+          // penulisan hasil probe — stempel itu diambil sebelum
+          // pembacaan body dan penulisan RecordHealth, jadi
+          // snapshot daftar yang dimulai sebelum hasil probe
+          // tersimpan bisa memuat observasi bertentangan
+          // berstempel sesudah checked_at yang sebenarnya
+          // sudah digantikan penulisan sukses probe ini.
+          // Snapshot pra-simpan seperti itu hanya melabeli
+          // historis SEMENTARA; rekonsiliasi pemilik probe
+          // (bacaan yang dimulai sesudah entri tersimpan) yang
+          // mengonfirmasi: pertentangan terbukti → permanen,
+          // status sama/observasi lebih lama → label dicabut
+          // dan panel pulih sebagai bukti kini. Bacaan yang
+          // dimulai sesudah entri tersimpan membaca keadaan
+          // sesudah penulisan probe, jadi pertentangannya
+          // langsung permanen seperti semula.
           const stempelPanel = Date.parse(
             entri.feedback.result.checked_at,
           );
@@ -361,10 +390,58 @@ export const Egress: React.FC = () => {
             Number.isFinite(stempelPanel) &&
             Number.isFinite(stempelKesehatanKini) &&
             stempelKesehatanKini > stempelPanel;
-          if (observasiKesehatanLebihBaruBertentangan) {
+          const bacaanSesudahEntriTersimpan =
+            seq > entri.versiPermintaanDaftarSaatSimpan;
+          if (entri.historisSementara) {
+            // Hanya rekonsiliasi sesudah entri tersimpan yang
+            // menyelesaikan label sementara; bacaan pra-simpan
+            // lain tidak menilai ulang, dan reload biasa
+            // sesudahnya menetapkan historis permanen lewat
+            // jalur konfigurasi/kedaluwarsa di bawah.
+            if (!bacaanSesudahEntriTersimpan) {
+              // Bacaan pra-simpan lain tidak menilai ulang dan
+              // tidak menetapkan permanen lewat jalur
+              // kedaluwarsa di bawah.
+              continue;
+            } else if (!rekonsiliasiProbe) {
+              // Reload biasa sesudah entri tersimpan menetapkan
+              // historis permanen lewat jalur
+              // konfigurasi/kedaluwarsa di bawah.
+            } else {
+              const konfigurasiBerubahSementara =
+                entri.sidikKonfigurasi === null ||
+                entri.sidikKonfigurasi !== sidikKonfigurasiPool(poolKini);
+              if (
+                observasiKesehatanLebihBaruBertentangan ||
+                konfigurasiBerubahSementara
+              ) {
+                berikut ??= new Map(prev);
+                berikut.set(poolId, {
+                  ...entri,
+                  historisSementara: false,
+                });
+              } else if (poolKini.last_health_status !== undefined) {
+                // Rekonsiliasi membuktikan keadaan kini tidak
+                // bertentangan lebih baru dari panel — snapshot
+                // pra-simpan tadi sudah digantikan penulisan
+                // sukses probe ini; panel pulih bukti kini.
+                berikut ??= new Map(prev);
+                berikut.set(poolId, {
+                  ...entri,
+                  historisSementara: false,
+                  feedback: { ...entri.feedback, historis: false },
+                });
+              }
+              // Status kesehatan tak terbaca: label sementara
+              // dipertahankan — belum terverifikasi adalah
+              // label yang jujur sampai bacaan berikutnya.
+              continue;
+            }
+          } else if (observasiKesehatanLebihBaruBertentangan) {
             berikut ??= new Map(prev);
             berikut.set(poolId, {
               ...entri,
+              historisSementara: !bacaanSesudahEntriTersimpan,
               feedback: { ...entri.feedback, historis: true },
             });
             continue;
@@ -382,6 +459,7 @@ export const Egress: React.FC = () => {
             berikut ??= new Map(prev);
             berikut.set(poolId, {
               ...entri,
+              historisSementara: false,
               feedback: { ...entri.feedback, historis: true },
             });
           }

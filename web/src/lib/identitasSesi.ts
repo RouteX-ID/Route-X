@@ -1,0 +1,40 @@
+// Identitas sesi masuk kini di tingkat modul (review
+// 6462316853): kerja tertunda yang hidup di registry modul
+// (rantai tulis egress per kredensial di CredentialsTab)
+// melintasi remount komponen, jadi ia tidak bisa membaca
+// identitas sesi dari hook/context instance mana pun —
+// instance pemrakarsanya bisa sudah unmount saat pilihan
+// antreannya akhirnya diterbitkan. AuthContext mencatat
+// identitas sesi (session_id principal) ke registri ini pada
+// login, refresh /me, logout, dan kematian sesi; kerja
+// tertunda mengikat dirinya ke identitas saat pilihan
+// diterima dan membuang pilihan yang belum terkirim begitu
+// identitas itu berubah/berakhir, agar PUT-nya tidak pernah
+// terbit memakai cookie/CSRF sesi penerus di dokumen yang
+// sama. Null berarti tidak ada sesi yang diketahui (belum
+// masuk, sudah keluar, atau permukaan uji tanpa AuthProvider).
+let identitasKini: string | null = null;
+
+const pendengarPerubahan = new Set<(identitas: string | null) => void>();
+
+export const identitasSesiKini = (): string | null => identitasKini;
+
+// Catat identitas sesi kini; pendengar hanya dipanggil bila
+// identitas benar-benar berubah (refresh /me berkala dengan
+// sesi yang sama tidak mengganggu kerja tertunda sesi itu).
+export const catatIdentitasSesi = (identitas: string | null): void => {
+  if (identitas === identitasKini) return;
+  identitasKini = identitas;
+  for (const pendengar of [...pendengarPerubahan]) {
+    pendengar(identitas);
+  }
+};
+
+export const dengarkanPerubahanIdentitasSesi = (
+  pendengar: (identitas: string | null) => void,
+): (() => void) => {
+  pendengarPerubahan.add(pendengar);
+  return () => {
+    pendengarPerubahan.delete(pendengar);
+  };
+};

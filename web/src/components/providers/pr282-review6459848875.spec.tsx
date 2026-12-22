@@ -238,7 +238,11 @@ describe('review 6459848875 — koalesensi target-sama wajib memenuhi assignment
     await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1));
     expect(toast.error).not.toHaveBeenCalled();
     expect(setEgressPool).toHaveBeenCalledTimes(1);
-    expect(loadProviderDetails).toHaveBeenCalledTimes(1);
+    // Review 6462316853: koalesensi pilihan penerima hasil
+    // remount wajib merekonsiliasi instance penerima itu
+    // sebelum pending-nya lepas (reload kedua), agar halaman
+    // baru tidak tetap menampilkan assignment sebelumnya.
+    expect(loadProviderDetails).toHaveBeenCalledTimes(2);
   });
 
   it('PUT pertama gagal tetapi terapan di server: pilihan sama selama reload dilebur berdasar assignment, toast jujur sukses', async () => {

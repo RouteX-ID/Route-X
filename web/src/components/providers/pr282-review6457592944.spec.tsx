@@ -73,6 +73,13 @@ const buatApi = (overrides: {
   ({
     credentials: {
       setEgressPool: overrides.setEgressPool ?? vi.fn(async () => ({})),
+      // Review 6462316853: pilihan tertunda dicek terhadap
+      // assignment server kini sebelum PUT diterbitkan —
+      // assignment kini pool-a adalah hasil PUT rantai ini
+      // sendiri, bukan konflik konsol lain.
+      list: vi.fn(async () => ({
+        items: [{ id: 'cred-1', egress_pool_id: 'pool-a' }],
+      })),
     },
     providers: {
       setCredentialStrategy: vi.fn(async () => ({})),
