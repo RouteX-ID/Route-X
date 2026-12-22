@@ -1005,6 +1005,27 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     // pilihan tidak hilang senyap dan bisa dipilih lagi
     // sesudah sesi/koneksi pulih.
     let verifikasiSesiGagal = false;
+    // Review 6470121744 temuan 1: kedua cabang lebur tanpa
+    // PUT (assignment kini sudah target pada cek konflik,
+    // assignment server memenuhi pilihan pada verifikasi
+    // koalesensi target-sama) hanya MENGAMATI penulis lain
+    // sudah memilih pool yang sama — server tidak menerima
+    // tulis untuk pilihan operator ini. Akhir rantai
+    // semacam itu dilaporkan terpisah dari sukses tulis:
+    // toast jujur "sudah sesuai pilihan (teramati)", bukan
+    // "berhasil diperbarui". Bendera ini hanya disetel
+    // sesudah cek ulang sesi sesudah bacaan lolos 'sama'
+    // dan generasi stabil, tepat sebelum rantai berhenti;
+    // jalur PUT sungguhan tetap toast sukses tulis biasa.
+    // Sapuan pengakuan sukses tahap 3 lain: strategi,
+    // refresh token, toggle/hapus sesi, tambah kredensial,
+    // hapus pool, harga, konfigurasi — semuanya sesudah
+    // mutasi yang benar-benar diterbitkan dan di-await;
+    // probe egress mengakui respons probe itu sendiri
+    // berlabel keadaan konfigurasinya; muat kuota
+    // cache-eligible sudah berlabel boleh-dari-cache dan
+    // nilai snapshot apa adanya berstempel diambil_pada.
+    let cocokTeramatiTanpaPut = false;
     // Review 6467147286: PUT yang sudah dicoba rantai ini
     // (berhasil, atau gagal yang mungkin terapan tanpa
     // respons) membuat snapshot kuota sesi pemilik basi.
@@ -1164,6 +1185,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
       for (;;) {
         if (rantai.dibatalkanSesi) break;
         perluVerifikasiServer = false;
+        cocokTeramatiTanpaPut = false;
         let berhenti = false;
         for (;;) {
           // PUT antrean hanya untuk generasi terbaru kredensial
@@ -1187,7 +1209,13 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
           // preflight selesai lebih dulu. Hasil bacaan hanya
           // dipakai bila preflight paralelnya 'sama': bacaan
           // yang ternyata berjalan di bawah sesi pengganti
-          // tidak mengakui/menolak apa pun. Sisa jeda itu
+          // tidak mengakui/menolak apa pun. Review 6470121744
+          // minor 5025169603 menambahkan cek sesi sekuensial
+          // sesudah bacaan itu pada cabang lolos konflik
+          // (cookie bisa berganti selagi bacaan menunggu
+          // sesudah pasangan paralel selesai) — cek itu
+          // await terakhir sebelum dispatch PUT, lihat titik
+          // dispatch di bawah. Sisa jeda itu
           // sendiri (assignment berubah sesudah bacaan
           // konflik terakhir, sebelum PUT tiba) hanya bisa
           // ditutup prasyarat atomik/versi assignment di
@@ -1345,7 +1373,13 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                 break;
               }
               if (rantai.generasi !== generasiTarget) continue;
+              // Review 6470121744 temuan 1: cocok teramati
+              // tanpa PUT — galat sebelumnya boleh dibersihkan
+              // sesudah cek ulang sesi di atas, tetapi akhir
+              // rantai dilaporkan sebagai teramati, bukan
+              // sukses tulis pilihan ini.
               galatTerakhir = null;
+              cocokTeramatiTanpaPut = true;
               perluRekonsiliasiAkhir = true;
               berhenti = true;
               break;
@@ -1359,15 +1393,66 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
               berhenti = true;
               break;
             }
-            // Lolos konflik: dispatch PUT tepat sesudah blok
-            // ini — tidak ada await lain di antara selesainya
-            // pasangan paralel di atas dan dispatch, dan
-            // invalidasi kuota PUT yang sudah dicoba rantai
-            // ini tetap jalan di finally pada cabang batal
-            // mana pun (putBelumDiinvalidasiKuota tidak
-            // disentuh di sini). Sisa balapan sesudah
-            // preflight terakhir lolos adalah batas B-1978;
-            // sisa jeda bacaan-konflik→PUT adalah B-1979.
+            // Lolos konflik. Invalidasi kuota PUT yang sudah
+            // dicoba rantai ini tetap jalan di finally pada
+            // cabang batal mana pun (putBelumDiinvalidasiKuota
+            // tidak disentuh di sini).
+            // Review 6470121744 minor 5025169603: pasangan
+            // paralel di atas bisa selesai saat sesi masih
+            // pemrakarsa, lalu cookie berganti selagi bacaan
+            // assignment masih menunggu — cabang lolos
+            // konflik ini sebelumnya meneruskan pilihan sesi
+            // lama ke PUT tanpa pemeriksaan sesi baru (cek
+            // ulang yang ada hanya cabang assignment ===
+            // target). Pemeriksaan sesi SEKUENSIAL anti-dedup
+            // tiga arah sesudah bacaan assignment terakhir
+            // ini, sebelum dispatch PUT pilihan tertunda:
+            // sesudah await periksa pembatalan dokumen,
+            // terapkan disposisi sesi (berbeda batal senyap +
+            // rekonsiliasi jujur, gagal fail-closed toast
+            // verifikasi sesi), periksa generasi — pilihan
+            // yang tiba selagi cek berjalan mengulang putaran
+            // untuk pilihan terbaru. Cek ini berjalan SEBELUM
+            // fase 'put'/putSedangTerbang ditandai di bawah,
+            // agar pembatalan/pengulangan tidak meninggalkan
+            // status terbang yang keliru. Urutan akhir tetap
+            // sempit: cek sekuensial ini adalah await
+            // TERAKHIR sebelum dispatch PUT; jeda
+            // bacaan-konflik→PUT kini sebesar cek itu (tukar
+            // tambah yang disadari terhadap minor 5024450328:
+            // pasangan paralel tetap membuktikan sesi saat
+            // bacaan berjalan, cek sekuensial membuktikan
+            // sesi tepat sebelum tulis). Sapuan cabang
+            // dispatch tertunda lain: verifikasi koalesensi
+            // yang tidak cocok mengulang putaran lewat
+            // preflight kepala + blok konflik ini lagi, dan
+            // pilihan tertunda tanpa cek konflik dispatch
+            // tepat sesudah preflight kepalanya — tidak ada
+            // cabang yang lolos prasyarat bacaan sesudah
+            // pemeriksaan sesi terakhirnya. Sisa balapan
+            // sesudah cek terakhir lolos adalah batas
+            // B-1978; sisa jeda assignment berubah sesudah
+            // bacaan konflik
+            // adalah B-1979.
+            if (putTertunda) {
+              const hasilCekTerakhir =
+                await periksaSesiPemrakarsaDiServer(
+                  api,
+                  rantai.sesiPemrakarsa,
+                );
+              if (rantai.dibatalkanSesi) {
+                berhenti = true;
+                break;
+              }
+              if (
+                terapkanDisposisiPreflight(hasilCekTerakhir) ===
+                'berhenti'
+              ) {
+                berhenti = true;
+                break;
+              }
+              if (rantai.generasi !== generasiTarget) continue;
+            }
           }
           rantai.fase = 'put';
           rantai.putSedangTerbang = true;
@@ -1551,7 +1636,13 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
             generasiTarget = rantai.generasi;
             continue;
           }
+          // Review 6470121744 temuan 1: lebur koalesensi ini
+          // juga tanpa PUT untuk pilihan terbaru — cocok
+          // teramati dilaporkan apa adanya, bukan sukses
+          // tulis. Galat percobaan sebelumnya tetap
+          // dibersihkan sesudah cek ulang sesi di atas.
           galatTerakhir = null;
+          cocokTeramatiTanpaPut = true;
           break;
         }
         // Review 6462316853: bacaan verifikasi ini sekaligus
@@ -1692,6 +1783,11 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     } else if (galatTerakhir) {
       const errMsg = pesanGalatMentah(galatTerakhir);
       toast.error(t('penyedia.gagalUbahJalurKeluar', { pesan: errMsg }));
+    } else if (cocokTeramatiTanpaPut) {
+      // Review 6470121744 temuan 1: rute sudah sesuai
+      // pilihan teramati di server tanpa tulis pilihan ini
+      // — label terpisah dari sukses tulis di bawah.
+      toast.success(t('penyedia.jalurKeluarSudahSesuaiPesan'), t('penyedia.jalurKeluarSudahSesuaiJudul'));
     } else {
       toast.success(t('penyedia.jalurKeluarDiperbaruiPesan'), t('penyedia.jalurKeluarDiperbarui'));
     }
@@ -1980,6 +2076,20 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
           return;
         }
         if (hasilCekUlangKuota === 'gagal') {
+          // Review 6470121744 temuan 2 — keputusan
+          // fail-closed dipertahankan dan batasnya eksplisit:
+          // fetch di atas bisa sudah sukses di server
+          // (termasuk kerja upstream/cache terisi), tetapi
+          // hasil yang sesinya belum terverifikasi TIDAK
+          // diterbitkan/ditampilkan, dan respons asli itu
+          // tidak disimpan untuk dipulihkan retry. Pemulihan
+          // yang terlihat: galat panel ini tampil di atas
+          // snapshot lama yang dipertahankan spread prev
+          // (berstempel diambil_pada), memuat lepas sehingga
+          // tombol Kuota cache-eligible (dan Segarkan bila
+          // snapshot ada) aktif lagi, dan muat ulang adalah
+          // fetch BARU — bukan pemulihan respons yang hilang
+          // ini. Jalur itu dikunci spec review 6470121744.
           setKuotaPerSesi((prev) => ({
             ...prev,
             [sessionId]: {
@@ -2035,6 +2145,37 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
       if (muatKuotaUsang() || sesiKuotaBerubah()) {
         muatKuotaDibatalkanUsang = true;
         return;
+      }
+      // Review 6470121744 temuan 3: catch muat kuota
+      // TERTUNDA sebelumnya hanya memeriksa identitas lokal
+      // lalu menulis galat — fetch tertunda yang gagal saat
+      // cookie sudah berganti di tab lain (event identitas
+      // lokal belum datang) menampilkan galat untuk keadaan
+      // sesi baru. Samakan dengan jalur sukses muat
+      // tertunda: periksa sesi pemrakarsa di server sebelum
+      // menulis galat. Berbeda batal tanpa galat (usang:
+      // entri kosong dihapus finally, snapshot lama utuh);
+      // gagal/sama tulis galat seperti sebelumnya. Gerbang
+      // muatKuotaTertunda dipertahankan agar muat seketika
+      // tanpa penahanan tidak menambah request /me tiap
+      // kegagalan jaringan. Sapuan catch tertunda lain
+      // tahap 3: rantai egress sudah tiga arah di semua
+      // titiknya dan akhir galat PUT-nya digerbang
+      // pembatalan sesi; probe egress dispatch seketika
+      // tanpa antrean/preflight. Sesudah await cek ini
+      // identitas lokal/generasi dinilai ulang seperti
+      // titik cek lain.
+      if (muatKuotaTertunda) {
+        const hasilCekCatchKuota =
+          await periksaSesiPemrakarsaDiServer(api, sesiMuatKuota);
+        if (muatKuotaUsang() || sesiKuotaBerubah()) {
+          muatKuotaDibatalkanUsang = true;
+          return;
+        }
+        if (hasilCekCatchKuota === 'berbeda') {
+          muatKuotaDibatalkanUsang = true;
+          return;
+        }
       }
       // Kegagalan jaringan/request: DTO kuota tidak tiba sama
       // sekali. Galat lokal yang jujur tampil di atas panel lama

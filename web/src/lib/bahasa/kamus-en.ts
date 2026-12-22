@@ -918,6 +918,8 @@ export const kamusEn: Record<KunciBahasa, string> = {
   'penyedia.gagalUbahJalurKeluar': 'Failed to change the outbound route: {pesan}',
   'penyedia.jalurKeluarDiperbaruiPesan': 'Account outbound route updated',
   'penyedia.jalurKeluarDiperbarui': 'Outbound Route Updated',
+  'penyedia.jalurKeluarSudahSesuaiPesan': 'The account outbound route already matches your choice (observed on the server); no new change was sent.',
+  'penyedia.jalurKeluarSudahSesuaiJudul': 'Outbound Route Already Matches Your Choice',
   'penyedia.jalurKeluarKonflikPesan': 'The outbound route assignment changed from another console — your choice was not applied. The view was refreshed to the current state; choose again if you still want it.',
   'penyedia.jalurKeluarKonflikJudul': 'Outbound Route Changed in Another Console',
   'penyedia.jalurKeluarVerifikasiGagalPesan': 'The current outbound route assignment could not be verified — your choice was not applied so it cannot overwrite a change from another console. The view was refreshed; choose again.',

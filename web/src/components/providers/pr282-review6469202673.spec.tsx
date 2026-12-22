@@ -531,7 +531,11 @@ describe('review 6469202673 temuan 3 — preflight kedua paralel bacaan konflik 
       ['prov-uji', 'cred-1', 'pool-c'],
     ]);
     expect(listCredentials).toHaveBeenCalledTimes(2);
-    expect(me).toHaveBeenCalledTimes(4);
+    // Review 6470121744 minor 5025169603: putaran Gamma
+    // yang lolos konflik menambah cek sesi sekuensial
+    // sesudah bacaan assignment, tepat sebelum dispatch
+    // PUT — total /me naik satu dari 4 menjadi 5.
+    expect(me).toHaveBeenCalledTimes(5);
     await waitFor(() => expect(ariaBusySelector()).toBe('false'));
   });
 });

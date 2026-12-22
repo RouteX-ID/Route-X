@@ -320,7 +320,7 @@ describe('review 6468155377 temuan 1 — preflight await terakhir muat kuota ter
 });
 
 describe('review 6468155377 temuan 2 — preflight kedua sebelum PUT (paralel bacaan konflik sejak review 6469202673)', () => {
-  it('sesi sama pada preflight kedua: urutan me → (me ∥ bacaan konflik) → PUT, tepat dua preflight', async () => {
+  it('sesi sama pada preflight kedua: urutan me → (me ∥ bacaan konflik) → cek sekuensial → PUT', async () => {
     const urutan: string[] = [];
     const me = vi.fn(async (_signal?: AbortSignal) => {
       urutan.push('me');
@@ -339,7 +339,10 @@ describe('review 6468155377 temuan 2 — preflight kedua sebelum PUT (paralel ba
     });
 
     await waitFor(() => expect(keadaan.toast.success).toHaveBeenCalledTimes(1));
-    expect(me).toHaveBeenCalledTimes(2);
+    // Review 6470121744 minor 5025169603: cek sesi
+    // sekuensial sesudah bacaan assignment menambah satu
+    // /me tepat sebelum dispatch PUT.
+    expect(me).toHaveBeenCalledTimes(3);
     for (const panggilan of me.mock.calls) {
       expect(panggilan[0]).toBeInstanceOf(AbortSignal);
     }
@@ -348,9 +351,10 @@ describe('review 6468155377 temuan 2 — preflight kedua sebelum PUT (paralel ba
       ['prov-uji', 'cred-1', 'pool-b'],
     ]);
     // Sesudah PUT Alpha jalur cepat: preflight pertama,
-    // lalu preflight kedua paralel bacaan konflik, baru
-    // dispatch PUT tepat sesudah keduanya selesai.
-    expect(urutan).toEqual(['put:pool-a', 'me', 'me', 'list', 'put:pool-b']);
+    // preflight kedua paralel bacaan konflik, cek sesi
+    // sekuensial sesudah bacaan (review 6470121744), baru
+    // dispatch PUT tepat sesudah cek terakhir itu.
+    expect(urutan).toEqual(['put:pool-a', 'me', 'me', 'list', 'me', 'put:pool-b']);
     await waitFor(() => expect(ariaBusySelector()).toBe('false'));
   });
 
@@ -400,13 +404,14 @@ describe('review 6468155377 temuan 2 — preflight kedua sebelum PUT (paralel ba
     const listCredentials = vi.fn(async () => ({
       items: [{ id: 'cred-1', egress_pool_id: assignmentServer }],
     }));
-    // Beta: preflight pertama + kedua lolos. Gamma:
-    // preflight pertama lolos, preflight kedua (sesudah
-    // bacaan konfliknya) gagal transien.
+    // Beta: preflight pertama + kedua + cek sekuensial
+    // sesudah bacaan (review 6470121744) lolos. Gamma:
+    // preflight pertama lolos, preflight kedua paralel
+    // bacaan konfliknya gagal transien.
     let jumlahMe = 0;
     const me = vi.fn(async () => {
       jumlahMe += 1;
-      if (jumlahMe === 4) throw new Error('jaringan putus');
+      if (jumlahMe === 5) throw new Error('jaringan putus');
       return { session_id: 'sesi-masuk-1' };
     });
     const toast = { success: vi.fn(), error: vi.fn(), info: vi.fn() };
@@ -428,7 +433,7 @@ describe('review 6468155377 temuan 2 — preflight kedua sebelum PUT (paralel ba
       reload.selesaikanReloadPertama();
     });
     await waitFor(() => expect(setEgressPool).toHaveBeenCalledTimes(2));
-    expect(me).toHaveBeenCalledTimes(2);
+    expect(me).toHaveBeenCalledTimes(3);
 
     // Pilihan Gamma dari instance hasil remount selagi PUT
     // Beta terbang: antre berisiko, jadi putarannya melewati
@@ -450,7 +455,7 @@ describe('review 6468155377 temuan 2 — preflight kedua sebelum PUT (paralel ba
     expect(toast.info.mock.calls[0][0]).toMatch(
       /Identitas sesi Anda tidak dapat diverifikasi.*belum diterapkan.*pilih lagi/,
     );
-    expect(me).toHaveBeenCalledTimes(4);
+    expect(me).toHaveBeenCalledTimes(5);
     // PUT Gamma yang belum terverifikasi tetap batal.
     expect(setEgressPool.mock.calls).toEqual([
       ['prov-uji', 'cred-1', 'pool-a'],

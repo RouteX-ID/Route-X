@@ -918,6 +918,8 @@ export const kamusId = {
   'penyedia.gagalUbahJalurKeluar': 'Gagal mengubah jalur keluar: {pesan}',
   'penyedia.jalurKeluarDiperbaruiPesan': 'Jalur keluar akun berhasil diperbarui',
   'penyedia.jalurKeluarDiperbarui': 'Jalur Keluar Diperbarui',
+  'penyedia.jalurKeluarSudahSesuaiPesan': 'Jalur keluar akun sudah sesuai pilihan Anda (teramati di server); tidak ada perubahan baru yang dikirim.',
+  'penyedia.jalurKeluarSudahSesuaiJudul': 'Jalur Keluar Sudah Sesuai Pilihan',
   'penyedia.jalurKeluarKonflikPesan': 'Assignment jalur keluar berubah dari konsol lain — pilihan Anda belum diterapkan. Tampilan disegarkan ke keadaan kini; pilih lagi bila masih diinginkan.',
   'penyedia.jalurKeluarKonflikJudul': 'Jalur Keluar Berubah di Konsol Lain',
   'penyedia.jalurKeluarVerifikasiGagalPesan': 'Assignment jalur keluar kini tidak dapat diverifikasi — pilihan Anda belum diterapkan agar tidak menimpa perubahan konsol lain. Tampilan disegarkan; pilih lagi.',
