@@ -1037,7 +1037,11 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     // mempersempit jendela itu dari seluruh masa antrean
     // menjadi selang preflight→PUT; penutupan penuh butuh
     // ikatan sesi pemrakarsa di server (di luar lingkup
-    // UI/UX tahap ini).
+    // UI/UX tahap ini, didisposisi koordinator ke backlog
+    // B-1978). Review 6468155377 mempersempit selang itu
+    // lagi di web: preflight terakhir wajib tepat sebelum
+    // dispatch PUT, sesudah await perantara mana pun
+    // (bacaan konflik) — lihat preflight kedua di bawah.
     let putTertunda = rantai.tungguSebelumnya !== null;
     let batalPreflightSesi = false;
     try {
@@ -1139,6 +1143,16 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
             target = rantai.pilihanTerakhir;
             generasiTarget = rantai.generasi;
           }
+          // Review 6468155377: bacaan konflik di bawah adalah
+          // await perantara sesudah preflight pertama —
+          // cookie bisa berganti di tab lain selagi bacaan
+          // itu berjalan tanpa listener identitas dokumen ini
+          // mencatatnya. Bendera ini menandai jalur putaran
+          // ini melewati await perantara itu agar preflight
+          // kedua tepat sebelum dispatch PUT berjalan;
+          // jalur tanpa await perantara tidak preflight ganda
+          // karena preflight pertama sudah await terakhirnya.
+          let bacaanKonflikSesudahPreflight = false;
           // Review 6466024730: preflight identitas sesi untuk
           // PUT tertunda, SEBELUM cek konflik/koalesensi di
           // bawah — bacaan assignment di bawah sesi pengganti
@@ -1206,6 +1220,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
           ) {
             rantai.fase = 'verifikasi';
             const assignmentKini = await bacaAssignmentServer();
+            bacaanKonflikSesudahPreflight = true;
             if (rantai.dibatalkanSesi) {
               berhenti = true;
               break;
@@ -1233,6 +1248,55 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
               berhenti = true;
               break;
             }
+          }
+          // Review 6468155377 (minor 5023674514): preflight
+          // sesi kedua tepat sebelum PUT pada jalur yang
+          // melewati bacaan konflik sesudah preflight
+          // pertama — sesi yang berganti di tab lain selama
+          // bacaan konflik itu tidak boleh menerima simpanan
+          // pilihan sesi lama. Anti-dedup + tiga arah yang
+          // sama seperti preflight pertama: berbeda batal
+          // senyap + rekonsiliasi akhir jujur, gagal toast
+          // verifikasi sesi yang bisa dicoba ulang; keduanya
+          // berhenti tanpa PUT dan invalidasi kuota PUT yang
+          // sudah dicoba rantai ini tetap jalan di finally
+          // (putBelumDiinvalidasiKuota tidak disentuh di
+          // sini). Pilihan yang tiba selagi preflight kedua
+          // berjalan mengulang putaran untuk pilihan terbaru
+          // (preflight + cek konfliknya sendiri). Sapuan
+          // jalur tertunda lain: putaran berikutnya dan
+          // koalesensi target-sama kembali ke preflight di
+          // kepala putaran ini sesudah await rekonsiliasi/
+          // verifikasinya, dan tanpa bacaan konflik baru
+          // preflight itu sudah await terakhir sebelum PUT —
+          // tidak ada preflight ganda yang tidak perlu. Sisa
+          // balapan sesudah preflight terakhir ini lolos
+          // adalah batas B-1978 di atas.
+          if (putTertunda && bacaanKonflikSesudahPreflight) {
+            rantai.fase = 'verifikasi';
+            const hasilPreflightKedua =
+              await periksaSesiPemrakarsaDiServer(
+                api,
+                rantai.sesiPemrakarsa,
+              );
+            if (rantai.dibatalkanSesi) {
+              berhenti = true;
+              break;
+            }
+            if (hasilPreflightKedua === 'berbeda') {
+              batalPreflightSesi = true;
+              rantai.dibatalkanSesi = true;
+              perluRekonsiliasiAkhir = true;
+              berhenti = true;
+              break;
+            }
+            if (hasilPreflightKedua === 'gagal') {
+              verifikasiSesiGagal = true;
+              perluRekonsiliasiAkhir = true;
+              berhenti = true;
+              break;
+            }
+            if (rantai.generasi !== generasiTarget) continue;
           }
           rantai.fase = 'put';
           rantai.putSedangTerbang = true;
@@ -1709,10 +1773,23 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
         // memuat lagi — panel kosong tidak terhapus senyap.
         // Fetch seketika tanpa penahanan tidak perlu
         // preflight: terbit saat klik di bawah sesi saat itu.
-        // Sisa jendela balapan preflight→fetch sama seperti
-        // PUT antrean: sesi yang berganti sesudah preflight
-        // lolos masih bisa menerima fetch ini — batas UI
-        // tanpa ikatan sesi di server.
+        // Review 6468155377: preflight ini adalah await
+        // TERAKHIR sebelum fetch kuota tertunda diterbitkan
+        // di bawah — di antara preflight lolos dan dispatch
+        // fetch hanya ada cek sinkron usang/sesi dan cabang
+        // disposisi tiga arah, tanpa await perantara apa
+        // pun. Jangan sisipkan await (bacaan/penantian lain)
+        // di antara keduanya tanpa memindahkan/mengulang
+        // preflight ke tepat sebelum dispatch; urutan ini
+        // dikunci spec review 6468155377. Sisa jendela
+        // balapan preflight→fetch sama seperti PUT antrean:
+        // sesi yang berganti sesudah preflight lolos tetapi
+        // sebelum fetch tiba masih bisa membuat fetch itu
+        // memakai kredensial OAuth tersimpan untuk kerja
+        // upstream (cache miss/refresh sah) — penutupan
+        // penuh butuh ikatan sesi di server, didisposisi
+        // koordinator ke backlog B-1978 (termasuk perluasan
+        // cakupan muat kuota tertunda ini).
         const hasilPreflightKuota = await periksaSesiPemrakarsaDiServer(
           api,
           sesiMuatKuota,
