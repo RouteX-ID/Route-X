@@ -168,7 +168,7 @@ describe('BudgetCard — sisa/kelebihan teks (D12)', () => {
 
   it('nol terpakai: Sisa penuh sebesar batas', () => {
     renderBudget({ spent_usd: '0', max_spend_usd: '100.00' });
-    expect(screen.getByText('Sisa $100')).toBeInTheDocument();
+    expect(screen.getByText('Sisa $100.00')).toBeInTheDocument();
   });
 
   it('hampir habis: sisa desimal eksak kecil tetap terbaca', () => {
@@ -176,15 +176,15 @@ describe('BudgetCard — sisa/kelebihan teks (D12)', () => {
     expect(screen.getByText('Sisa $0.0001')).toBeInTheDocument();
   });
 
-  it('tepat batas: Sisa $0, bukan melebihi', () => {
+  it('tepat batas: Sisa $0.00, bukan melebihi', () => {
     renderBudget({ spent_usd: '100.00', max_spend_usd: '100.00' });
-    expect(screen.getByText('Sisa $0')).toBeInTheDocument();
+    expect(screen.getByText('Sisa $0.00')).toBeInTheDocument();
     expect(screen.queryByText(/Melebihi batas/)).not.toBeInTheDocument();
   });
 
   it('melampaui: Melebihi batas sebesar kelebihannya', () => {
     renderBudget({ spent_usd: '112.50', max_spend_usd: '100.00' });
-    expect(screen.getByText('Melebihi batas $12.5')).toBeInTheDocument();
+    expect(screen.getByText('Melebihi batas $12.50')).toBeInTheDocument();
     expect(screen.queryByText(/^Sisa /)).not.toBeInTheDocument();
   });
 
@@ -203,12 +203,12 @@ describe('BudgetCard — sisa/kelebihan teks (D12)', () => {
   it('en: Remaining / Over limit by', () => {
     aturBahasaAktif('en');
     renderBudget({ spent_usd: '25.00', max_spend_usd: '100.00' });
-    expect(screen.getByText('Remaining $75')).toBeInTheDocument();
+    expect(screen.getByText('Remaining $75.00')).toBeInTheDocument();
   });
 
   it('en melampaui: Over limit by', () => {
     aturBahasaAktif('en');
     renderBudget({ spent_usd: '112.50', max_spend_usd: '100.00' });
-    expect(screen.getByText('Over limit by $12.5')).toBeInTheDocument();
+    expect(screen.getByText('Over limit by $12.50')).toBeInTheDocument();
   });
 });

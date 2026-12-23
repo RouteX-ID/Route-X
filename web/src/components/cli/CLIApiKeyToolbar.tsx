@@ -161,17 +161,17 @@ export const CLIApiKeyToolbar: React.FC<CLIApiKeyToolbarProps> = ({
                     );
                   }
                 }}
-                className={`group px-2.5 py-0.5 min-h-[44px] sm:pointer-fine:min-h-[28px] rounded text-label font-mono border transition-colors flex items-center gap-1 ${
+                className={`group px-2.5 py-0.5 min-h-[44px] sm:pointer-fine:min-h-[28px] rounded text-label font-mono border transition-colors flex flex-wrap items-center gap-x-1 max-w-full text-left ${
                   labelStatus
                     ? 'bg-bg-surface-2/50 text-text-muted border-border/60 hover:text-text-secondary'
                     : 'bg-bg-surface-2 hover:bg-bg-surface-3 text-text-secondary hover:text-white border-border'
                 }`}
               >
-                <span className={`font-medium ${labelStatus ? 'text-text-muted group-hover:text-text-secondary' : 'text-text-primary group-hover:text-white'}`}>{k.name}</span>
+                <span className={`font-medium min-w-0 break-words ${labelStatus ? 'text-text-muted group-hover:text-text-secondary' : 'text-text-primary group-hover:text-white'}`}>{k.name}</span>
                 <span className={labelStatus ? 'text-text-muted group-hover:text-text-secondary' : 'text-text-secondary group-hover:text-white'}>({k.masked_key})</span>
                 {labelStatus && (
                   <span
-                    className={`font-sans font-semibold ${
+                    className={`font-sans font-semibold whitespace-nowrap ${
                       statusChip === 'Dicabut'
                         ? 'text-red-300/90'
                         : statusChip === 'Kedaluwarsa'

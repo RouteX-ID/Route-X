@@ -17,20 +17,25 @@ interface SelKpiProps {
   nilai: React.ReactNode | null;
   // Warna hanya untuk status; bawaan netral.
   nada?: NadaKpi;
+  // Nilai berupa teks panjang (alamat): membungkus penuh, bukan
+  // terpotong — ujung alamat justru bagian yang perlu terbaca.
+  bungkus?: boolean;
   testId?: string;
 }
 
 // Sel KPI ringkas grup Akses (tahap 4 refaktor UI/UX): satu resep label
 // + nilai di dalam KpiStrip, sama dengan strip ringkasan Penyedia.
-export const SelKpi: React.FC<SelKpiProps> = ({ label, nilai, nada = 'netral', testId }) => (
-  <KpiCell data-testid={testId}>
-    <span className="text-label font-medium uppercase tracking-wider text-text-muted truncate block">
+export const SelKpi: React.FC<SelKpiProps> = ({ label, nilai, nada = 'netral', bungkus = false, testId }) => (
+  // Label membungkus di ponsel sempit; nilai didorong ke dasar sel agar
+  // tetap sejajar dengan sel di sebelahnya.
+  <KpiCell data-testid={testId} className="flex flex-col">
+    <span className="text-label font-medium uppercase tracking-wider text-text-muted block text-balance min-[480px]:truncate">
       {label}
     </span>
     <div
-      className={`mt-1.5 text-xl leading-none font-semibold tabular-nums tracking-tight truncate ${
-        nilai === null ? 'text-text-muted' : warnaNada[nada]
-      }`}
+      className={`mt-auto pt-1.5 text-xl font-semibold tabular-nums tracking-tight ${
+        bungkus && nilai !== null ? 'leading-tight break-all' : 'leading-none truncate'
+      } ${nilai === null ? 'text-text-muted' : warnaNada[nada]}`}
     >
       {nilai === null ? '—' : nilai}
     </div>

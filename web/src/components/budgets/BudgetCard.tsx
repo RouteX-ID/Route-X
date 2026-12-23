@@ -108,7 +108,7 @@ export const BudgetCard: React.FC<BudgetCardProps> = ({
         : 'success';
   const teksSelisih = selisih
     ? t(selisih.jenis === 'melebihi' ? 'anggaran.melebihiBatas' : 'anggaran.sisa', {
-        nilai: formatUSD(selisih.nilai, 6),
+        nilai: formatUSD(selisih.nilai, 6, 2),
       })
     : null;
 
@@ -132,7 +132,7 @@ export const BudgetCard: React.FC<BudgetCardProps> = ({
       <div className="min-w-0">
         <div className="flex items-center justify-between gap-3 text-xs mb-1.5">
           <span className="font-mono tabular-nums text-text-primary truncate">
-            {formatUSD(budget.spent_usd, 4)} / {formatUSD(budget.max_spend_usd, 2)}
+            {formatUSD(budget.spent_usd, 4, 2)} / {formatUSD(budget.max_spend_usd, 2, 2)}
           </span>
           <Badge variant={varianPersen}>{pctTampil}%</Badge>
         </div>
@@ -212,10 +212,10 @@ export const BudgetCard: React.FC<BudgetCardProps> = ({
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2.5 text-xs">
           <dt className="text-text-muted">{t('anggaran.detailTerpakai')}</dt>
           <dd className="text-text-primary font-mono tabular-nums break-words">
-            {formatUSD(budget.spent_usd, 6)} ({pctTampil}%)
+            {formatUSD(budget.spent_usd, 6, 2)} ({pctTampil}%)
           </dd>
           <dt className="text-text-muted">{t('anggaran.detailPlafon')}</dt>
-          <dd className="text-text-primary font-mono tabular-nums break-words">{formatUSD(budget.max_spend_usd, 2)}</dd>
+          <dd className="text-text-primary font-mono tabular-nums break-words">{formatUSD(budget.max_spend_usd, 2, 2)}</dd>
           <dt className="text-text-muted">{t('anggaran.detailSelisih')}</dt>
           <dd className="text-text-primary font-mono tabular-nums break-words">{teksSelisih ?? '—'}</dd>
           <dt className="text-text-muted">{t('anggaran.detailAmbang')}</dt>

@@ -230,6 +230,8 @@ describe('B-1640 (render): daftar klien datar (Konsolidasi Client)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Ubah klien Laptop Pemilik' }));
 
     const isianRpm = await screen.findByLabelText(/Batas RPM/);
+    // Petunjuk cakupan menyebut tombol yang memang ada di drawer Detail.
+    expect(isianRpm.closest('[role="dialog"]')).toHaveTextContent('lewat tombol Atur Cakupan di Detail kunci ini.');
     fireEvent.change(isianRpm, { target: { value: '120' } });
     fireEvent.click(screen.getByRole('button', { name: 'Simpan Perubahan' }));
 

@@ -73,6 +73,15 @@ describe('money utility', () => {
       expect(formatUSD('50.00', 2)).toBe('$50');
     });
 
+    it('digitMinimum mempertahankan dua desimal tanpa memotong pecahan yang lebih rinci', () => {
+      expect(formatUSD('18.9', 4, 2)).toBe('$18.90');
+      expect(formatUSD('1000', 2, 2)).toBe('$1,000.00');
+      expect(formatUSD('0', 4, 2)).toBe('$0.00');
+      expect(formatUSD('0.0001', 6, 2)).toBe('$0.0001');
+      // Tidak pernah melampaui fractionDigits.
+      expect(formatUSD('18.9', 0, 2)).toBe('$19');
+    });
+
     it('mempertahankan tanda negatif pada angka desimal', () => {
       expect(formatUSD(-25.5, 2)).toBe('$-25.5');
       expect(formatUSD('-100.25', 2)).toBe('$-100.25');

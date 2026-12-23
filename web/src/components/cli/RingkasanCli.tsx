@@ -41,7 +41,8 @@ export const RingkasanCli: React.FC<RingkasanCliProps> = ({ tools, publicBaseURL
       <SelKpi label={t('cli.kpiBelumDikonfigurasi')} nilai={belum} nada={belum ? 'peringatan' : 'netral'} />
       <SelKpi
         label={t('cli.kpiUrlGateway')}
-        nilai={tools && <code className="text-xs font-mono font-normal select-all">{publicBaseURL}/v1</code>}
+        bungkus
+        nilai={tools && <code className="block text-xs font-mono font-normal select-all">{publicBaseURL}/v1</code>}
       />
     </KpiStrip>
   );
