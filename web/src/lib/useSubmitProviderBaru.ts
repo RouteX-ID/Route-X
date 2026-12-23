@@ -7,7 +7,7 @@ import {
   normalisasiHostUrl,
   type KnownProviderPreset,
 } from '../components/providers/ProviderIcons';
-import { matchExistingProvider, slugNamaProvider, galatProviderBaru, galatUrlDasar, pesanHasilSinkron, type GalatProviderBaru } from '../components/providers/providerMatching';
+import { matchExistingProvider, slugNamaProvider, namaProviderBebas, alasanTargetPoolTidakSah, galatProviderBaru, galatUrlDasar, pesanHasilSinkron, type GalatProviderBaru } from '../components/providers/providerMatching';
 import { extractAuthTokenFromInput, type PetunjukEkstraksi } from '../utils/authExtractor';
 import type { KunciBahasa } from './bahasa/kamus-id';
 import { useToast } from '../context/ToastContext';
@@ -33,6 +33,10 @@ import {
 import { penerimaRekonsiliasiAktif } from './penerimaRekonsiliasiPenyedia';
 import { umumkanMutasiPemetaanKePerutean } from './penerimaMutasiHalaman';
 import { umumkanInvalidasiHasilUji } from './penerimaKonfigurasiPenyedia';
+import {
+  catatBaselineKredensial,
+  catatBaselineSesiOAuth,
+} from './kesehatanPenyedia';
 
 // State formulir + handler submit provider baru (B-1904 R7
 // CreateProviderModal tahap 4): setupPreset, pilihPreset, dan
@@ -392,16 +396,8 @@ export function useSubmitProviderBaru({
   // bersama — dipakai penerapan awal DAN pemulihan
   // daftar pertama (nama otomatis dihitung ulang dari
   // daftar yang baru tiba, draf lain tidak disentuh).
-  const namaKustomBebas = (daftar: Provider[]) => {
-    const terpakaiKustom = new Set(daftar.map((p) => p.name));
-    let nomorKustom = 2;
-    let namaKustom = 'custom-provider';
-    while (terpakaiKustom.has(namaKustom)) {
-      namaKustom = `custom-provider-${nomorKustom}`;
-      nomorKustom += 1;
-    }
-    return namaKustom;
-  };
+  const namaKustomBebas = (daftar: Provider[]) =>
+    namaProviderBebas('custom-provider', daftar);
   const terapkanFormKustom = () => {
     pasangLabelBawaan({ kunci: 'penyedia.kunciUtama' });
     const namaKustom = namaKustomBebas(providers);
@@ -471,7 +467,9 @@ export function useSubmitProviderBaru({
         );
         pasangLabelBawaan({ kunci: 'penyedia.akunUtama' });
         const provBaru = {
-          name: preset.name,
+          // Ronde 21 temuan 9: slug otomatis bebas tabrakan
+          // sejak setup, bukan hanya saat pindah mode.
+          name: namaProviderBebas(preset.name, providers),
           display_name: preset.displayName,
           kind: preset.kind,
           base_url: preset.baseUrl,
@@ -736,18 +734,13 @@ export function useSubmitProviderBaru({
     setModalMode('create_new');
     if (currentPreset) {
       if (currentPreset.id === 'azure') setShowAdvanced(true);
-      const existingCount = (providers || []).filter(
-        (p) => p.kind === currentPreset.kind || p.name === currentPreset.name || p.name.startsWith(currentPreset.name + '-')
-      ).length;
-      // Ronde 10 temuan 13: cari suffix yang benar-benar
-      // bebas (daftar bernomor bolong tidak bertabrakan).
-      const terpakai = new Set((providers || []).map((p) => p.name));
-      let nomor = 2;
-      let uniqueName = existingCount > 0 ? `${currentPreset.name}-${nomor}` : currentPreset.name;
-      while (terpakai.has(slugNamaProvider(uniqueName))) {
-        nomor += 1;
-        uniqueName = `${currentPreset.name}-${nomor}`;
-      }
+      // Ronde 10 temuan 13 + ronde 21 temuan 9: helper
+      // nama bebas bersama (suffix bolong terisi, dasar
+      // bebas tanpa suffix paksa).
+      const uniqueName = namaProviderBebas(
+        currentPreset.name,
+        providers || [],
+      );
       setNewProv({
         name: uniqueName,
         display_name: currentPreset.displayName,
@@ -922,14 +915,8 @@ export function useSubmitProviderBaru({
       // switchToCreateNew; nama manual tidak ditimpa.
       const awal = potretFormRef.current;
       if (awal && newProv.name === awal.name) {
-        const terpakai = new Set(providers.map((p) => p.name));
-        if (terpakai.has(slugNamaProvider(newProv.name))) {
-          let nomor = 2;
-          let name = `${currentPreset.name}-${nomor}`;
-          while (terpakai.has(slugNamaProvider(name))) {
-            nomor += 1;
-            name = `${currentPreset.name}-${nomor}`;
-          }
+        const name = namaProviderBebas(currentPreset.name, providers);
+        if (name !== newProv.name) {
           setNewProv((prev) => ({ ...prev, name }));
           potretFormRef.current = { ...awal, name };
         }
@@ -1239,6 +1226,30 @@ export function useSubmitProviderBaru({
           setIsSaving(false);
           return;
         }
+        // Ronde 21 temuan 2: target efektif divalidasi
+        // ulang sebelum POST — template Azure belum diisi
+        // atau vendor berubah oleh refetch menahan POST,
+        // draf kunci/label dipertahankan untuk koreksi.
+        const alasanTarget = alasanTargetPoolTidakSah(
+          currentPreset,
+          targetExistingProvider,
+        );
+        if (alasanTarget) {
+          toast.error(
+            t(
+              alasanTarget === 'url'
+                ? 'penyedia.targetEndpointBelumLengkap'
+                : 'penyedia.targetVendorBerubah',
+              {
+                nama:
+                  targetExistingProvider.display_name ||
+                  targetExistingProvider.name,
+              },
+            ),
+          );
+          setIsSaving(false);
+          return;
+        }
         if (!effectiveApiKey) {
           setPercobaanGagal((n) => n + 1);
           setGalatToken(true);
@@ -1271,16 +1282,37 @@ export function useSubmitProviderBaru({
           sesiAsalSubmit,
           async () => {
             if (isOauth) {
-              return api.providers.oauthExchange(targetExistingProvider.id, {
-                code: effectiveApiKey,
-                egress_pool_id: poolPilihanId || undefined,
-              });
+              const hasilOauth = await api.providers.oauthExchange(
+                targetExistingProvider.id,
+                {
+                  code: effectiveApiKey,
+                  egress_pool_id: poolPilihanId || undefined,
+                },
+              );
+              if (hasilOauth.session?.id) {
+                catatBaselineSesiOAuth(
+                  sesiAsalSubmit,
+                  targetExistingProvider.id,
+                  hasilOauth.session,
+                );
+              }
+              return hasilOauth;
             }
-            await api.credentials.create(targetExistingProvider.id, {
+            const dtoKredensial = await api.credentials.create(
+              targetExistingProvider.id,
+              {
               label: finalLabel,
             api_key: effectiveApiKey,
-              egress_pool_id: poolPilihanId || undefined,
-            });
+                egress_pool_id: poolPilihanId || undefined,
+              },
+            );
+            if (dtoKredensial?.id) {
+              catatBaselineKredensial(
+                sesiAsalSubmit,
+                targetExistingProvider.id,
+                dtoKredensial,
+              );
+            }
             return null;
           },
         );
@@ -1531,20 +1563,34 @@ export function useSubmitProviderBaru({
                   if (!mendukungGoogleOAuth(created.kind, created.base_url)) {
                     throw new Error(t('penyedia.oauthGoogleDitolak'));
                   }
-                  return api.providers.oauthExchange(created.id, {
-                    code: effectiveApiKey,
-                    // FE-04 (issue #49): teruskan pool egress
-                    // pilihan operator — tanpa ini penukaran
-                    // token berjalan dari IP server, menembus
-                    // kebijakan egress.
-                    egress_pool_id: poolPilihanId || undefined,
-                  });
+                  const hasilOauth = await api.providers.oauthExchange(
+                    created.id,
+                    {
+                      code: effectiveApiKey,
+                      egress_pool_id: poolPilihanId || undefined,
+                    },
+                  );
+                  if (hasilOauth.session?.id) {
+                    catatBaselineSesiOAuth(
+                      sesiAsalSubmit,
+                      created.id,
+                      hasilOauth.session,
+                    );
+                  }
+                  return hasilOauth;
                 }
                 const finalLabel = accountLabel.trim() || t('penyedia.namaBawaanKunciUtama');
-                await api.credentials.create(created.id, {
+                const dtoKredensial = await api.credentials.create(created.id, {
                   label: finalLabel,
                 api_key: effectiveApiKey,
                 });
+                if (dtoKredensial?.id) {
+                  catatBaselineKredensial(
+                    sesiAsalSubmit,
+                    created.id,
+                    dtoKredensial,
+                  );
+                }
                 return null;
               },
             );

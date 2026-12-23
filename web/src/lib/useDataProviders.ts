@@ -28,10 +28,11 @@ import {
 import { penerimaRekonsiliasiAktif } from './penerimaRekonsiliasiPenyedia';
 import {
   daftarPoolTerakhirDiterima,
+  tangkapPermintaanPool,
   terimaDaftarPool,
   urutanDaftarPoolTerakhirDiterima,
-  urutanPermintaanPoolBerikutnya,
 } from './daftarPool';
+import { rekonsiliasiPoolHilang } from './rekonsiliasiPool';
 import { umumkanMutasiPemetaanKePerutean } from './penerimaMutasiHalaman';
 import {
   umumkanInvalidasiHasilUji,
@@ -210,16 +211,38 @@ export function useDataProviders(opsi: {
       // bersama halaman Egress — urutan diambil saat GET
       // dimulai, hasil basi (bacaan lebih baru sudah
       // diterima) tidak menimpa cache/registri.
-      const urutan = urutanPermintaanPoolBerikutnya();
+      const token = tangkapPermintaanPool();
+      const sesiAwalPool = identitasSesiKini();
       const res = await api.egress.list();
       const items = res.items || [];
-      if (terimaDaftarPool(urutan, items)) return items;
+      const penerimaan = terimaDaftarPool(token, items);
+      if (penerimaan.sesiBerubah) {
+        // Ronde 21 temuan 1: lempar agar retry queryFn
+        // berjalan di sesi baru; items sesi lama tidak
+        // mengisi cache sesi baru.
+        throw new Error('sesi-berubah');
+      }
+      if (penerimaan.diterima) {
+        void rekonsiliasiPoolHilang(
+          queryClient,
+          sesiAwalPool,
+          token.generasi,
+          penerimaan.hilangIds,
+          new Set(items.map((x) => x.id)),
+          token.urutan,
+        );
+        return items;
+      }
       return daftarPoolTerakhirDiterima()?.items ?? items;
     },
   });
   const egressPools: EgressPool[] = poolsData ?? [];
   useEffect(() => {
-    if (poolsData && !isPoolsError) {
+    if (
+      poolsData &&
+      !isPoolsError &&
+      daftarPoolTerakhirDiterima() !== null
+    ) {
       catatSidikDefinisiPool(
         identitasSesiKini(),
         poolsData,
@@ -297,7 +320,6 @@ export function useDataProviders(opsi: {
               ],
               {
                 parsial: gagalKredensial || gagalOAuth,
-                poolUtama: p.egress_pool_id ?? null,
                 urutanPerSumber: {
                   ...(gagalKredensial ? {} : { 'cred:': urutanCred }),
                   ...(gagalOAuth ? {} : { 'oauth:': urutanOAuth }),
@@ -416,7 +438,14 @@ export function useDataProviders(opsi: {
         : prev,
     );
     const aktif = providerAktifIdRef.current;
-    if (aktif) void loadProviderDetails(aktif);
+    // Ronde 21 temuan 5: pengumuman pool hilang yang
+    // tidak direferensikan rincian aktif tidak memuat
+    // ulang rincian (label rotasi tertopeng palsu).
+    const terkait =
+      selectedProvider?.egress_pool_id === poolId ||
+      credentials.some((c) => c.egress_pool_id === poolId) ||
+      oauthSessions.some((sesi) => sesi.egress_pool_id === poolId);
+    if (aktif && terkait) void loadProviderDetails(aktif);
   });
 
   // Status Aksi toggle/sync/hapus (probe/uji model/preset proxy tetap di halaman)

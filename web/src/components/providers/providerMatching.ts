@@ -142,10 +142,14 @@ const endpointAzureDeploymentKonkret = (baseUrl: string): boolean => {
   }
   if (!infoAzure(u) || templateAzureBelumDiisi(u)) return false;
   const segmen = u.pathname.split('/');
+  // Ronde 21 temuan 3: pola baku tepat sampai nama
+  // deployment (slash ekor sah); segmen ekstra sesudahnya
+  // bukan preset baku dan tetap bisa dikoreksi manual.
   return (
     segmen[1] === 'openai' &&
     segmen[2] === 'deployments' &&
-    segmenKonkretAzure(segmen[3], 'deployment')
+    segmenKonkretAzure(segmen[3], 'deployment') &&
+    (segmen.length === 4 || (segmen.length === 5 && segmen[4] === ''))
   );
 };
 
@@ -156,10 +160,45 @@ const vendorDariNama = (name: string): VendorOpenAI | null => {
   return null;
 };
 
-const klasifikasiVendorOpenAI = (p: Provider): VendorOpenAI | null =>
-  p.kind !== 'openai'
-    ? null
-    : endpointVendorResmi(p.base_url || '') ?? vendorDariNama(p.name || '');
+const apakahTemplateAzure = (baseUrl: string): boolean => {
+  try {
+    return templateAzureBelumDiisi(new URL((baseUrl || '').trim()));
+  } catch {
+    return false;
+  }
+};
+
+const klasifikasiVendorOpenAI = (p: Provider): VendorOpenAI | null => {
+  if (p.kind !== 'openai') return null;
+  // Ronde 21 temuan 2: template Azure belum diisi bukan
+  // relay ambigu — nama tidak boleh mengklasifikasikannya
+  // sebagai vendor mana pun.
+  if (apakahTemplateAzure(p.base_url || '')) return null;
+  return endpointVendorResmi(p.base_url || '') ?? vendorDariNama(p.name || '');
+};
+
+// Ronde 21 temuan 3: izin menyunting endpoint Azure
+// berparameter, terpisah dari klasifikasi merek —
+// deployment konkret/template/bersegmen-ekstra semua
+// tetap punya editor URL di Pengaturan.
+export const endpointAzureBerparameter = (
+  p: Provider | null | undefined,
+): boolean => {
+  if (!p || p.kind !== 'openai') return false;
+  let u: URL;
+  try {
+    u = new URL((p.base_url || '').trim());
+  } catch {
+    return false;
+  }
+  if (!infoAzure(u)) return false;
+  const segmen = u.pathname.split('/');
+  return (
+    segmen[1] === 'openai' &&
+    segmen[2] === 'deployments' &&
+    segmen.length >= 4
+  );
+};
 
 export const matchPresetForProvider = (
   provider: Provider | null | undefined
@@ -392,7 +431,9 @@ export const matchExistingProvider = (
   // deployment Azure) > nama persis > nama bersuffix.
   if (preset.id === 'azure' || preset.id === 'openai') {
     const kandidatVendor = daftar.filter(
-      (p) => klasifikasiVendorOpenAI(p) === preset.id,
+      (p) =>
+        klasifikasiVendorOpenAI(p) === preset.id &&
+        !galatUrlDasar(p.base_url || ''),
     );
     return (
       kandidatVendor.find(
@@ -438,6 +479,41 @@ export const matchExistingProvider = (
 export function slugNamaProvider(nama: string): string {
   return nama.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '-');
 }
+
+// Ronde 21 temuan 9: satu pencarian nama bebas untuk
+// setupPreset, perpindahan mode, dan daftar terlambat —
+// suffix berlubang terisi, dasar bebas tanpa suffix paksa.
+export function namaProviderBebas(
+  namaDasar: string,
+  providers: Provider[],
+): string {
+  const terpakai = new Set(providers.map((p) => p.name));
+  const dasar = slugNamaProvider(namaDasar);
+  let nama = dasar;
+  let nomor = 2;
+  while (terpakai.has(nama)) {
+    nama = `${dasar}-${nomor}`;
+    nomor += 1;
+  }
+  return nama;
+}
+
+// Ronde 21 temuan 2: predikat target add_to_pool —
+// template Azure tidak sah untuk preset apa pun; target
+// Azure/OpenAI wajib URL sah + vendor sama dengan preset
+// (refetch bisa mengganti vendor pada ID yang sama).
+export type AlasanTargetPoolTidakSah = 'url' | 'vendor';
+export const alasanTargetPoolTidakSah = (
+  preset: KnownProviderPreset | null,
+  target: Provider,
+): AlasanTargetPoolTidakSah | null => {
+  if (apakahTemplateAzure(target.base_url || '')) return 'url';
+  if (preset?.id === 'azure' || preset?.id === 'openai') {
+    if (galatUrlDasar(target.base_url || '')) return 'url';
+    if (klasifikasiVendorOpenAI(target) !== preset.id) return 'vendor';
+  }
+  return null;
+};
 
 /** Field pemilik galat validasi form provider baru (B-945). */
 type FieldProviderBaru = 'name' | 'display_name' | 'base_url';

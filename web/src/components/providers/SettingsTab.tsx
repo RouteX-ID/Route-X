@@ -20,7 +20,10 @@ import {
   umumkanGalatKonfigurasi,
   umumkanKonfigurasiAktif,
 } from '../../lib/penerimaKonfigurasiPenyedia';
-import { galatUrlDasar } from './providerMatching';
+import {
+  endpointAzureBerparameter,
+  galatUrlDasar,
+} from './providerMatching';
 import { normalisasiHostUrl } from './ProviderIcons';
 
 export interface SettingsTabProps {
@@ -494,7 +497,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
         // Galat ambigu: invalidasi hasil uji di halaman
         // aktif sesi asal + muat ulang konfigurasi
         // sebenarnya (sapuan ronde 8 temuan 1/7).
-        umumkanGalatKonfigurasi(sesiAsalSimpan, provId);
+        umumkanGalatKonfigurasi(sesiAsalSimpan, provId, payload);
         void loadData();
       }
       const errMsg = pesanGalatMentah(err);
@@ -610,6 +613,9 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
           klasifikasi baru berlaku sesudah simpan/batal
           (formKotor kembali false). */}
       {(isManualProvider ||
+        // Ronde 21 temuan 3: endpoint Azure berparameter
+        // selalu punya editor URL walau mereknya preset.
+        endpointAzureBerparameter(selectedProvider) ||
         formKotor ||
         // Ronde 15 temuan 7 + ronde 17 temuan 10: skema
         // ATAU hostname kapital perlu form koreksi walau

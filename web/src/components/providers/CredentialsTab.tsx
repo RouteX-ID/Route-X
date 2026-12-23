@@ -17,13 +17,14 @@ import {
   type KnownProviderPreset,
 } from './ProviderIcons';
 import {
+  alasanTargetPoolTidakSah,
   matchPresetForProvider,
   presetGoogleEfektif,
 } from './providerMatching';
 import { extractAuthTokenFromInput, type PetunjukEkstraksi } from '../../utils/authExtractor';
 import type { KunciBahasa } from '../../lib/bahasa/kamus-id';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
-import { pesanGalatMentah } from '../../utils/error';
+import { galatTanpaPerubahan, pesanGalatMentah } from '../../utils/error';
 import { useStatusSalin } from '../../lib/useStatusSalin';
 import { usePendingPerId } from '../../lib/usePendingPerId';
 import { daftarkanPenjagaKeluarDokumen } from '../../lib/penjagaNavigasi';
@@ -34,7 +35,10 @@ import {
 } from '../../lib/identitasSesi';
 import { penerimaRekonsiliasiAktif } from '../../lib/penerimaRekonsiliasiPenyedia';
 import {
+  catatBaselineKredensial,
+  catatBaselineSesiOAuth,
   hapusBaselineEntitasPool,
+  perbaruiBaselineEgressEntitasPool,
   perbaruiBaselineEnabledEntitasPool,
 } from '../../lib/kesehatanPenyedia';
 import {
@@ -1767,6 +1771,20 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
                 berhenti = true;
                 break;
               }
+              perbaruiBaselineEgressEntitasPool(
+                rantai.sesiPemrakarsa,
+                provId,
+                `cred:${credId}`,
+                target,
+              );
+              if (rantai.sesiPemilikId) {
+                perbaruiBaselineEgressEntitasPool(
+                  rantai.sesiPemrakarsa,
+                  provId,
+                  `oauth:${rantai.sesiPemilikId}`,
+                  target,
+                );
+              }
               galatTerakhir = null;
               cocokTeramatiTanpaPut = true;
               perluRekonsiliasiAkhir = true;
@@ -1777,6 +1795,12 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
               assignmentKini !== rantai.pilihan.terlihat &&
               assignmentKini !== rantai.targetTerkirimTerakhir
             ) {
+              perbaruiBaselineEgressEntitasPool(
+                rantai.sesiPemrakarsa,
+                provId,
+                `cred:${credId}`,
+                assignmentKini,
+              );
               konflikKonsolLain = true;
               perluRekonsiliasiAkhir = true;
               berhenti = true;
@@ -1870,10 +1894,47 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
           // normal sesudah loop ini sempat berjalan.
           putBelumDiinvalidasiKuota = true;
           try {
-            await api.credentials.setEgressPool(provId, credId, target);
+            const hasilPut = await api.credentials.setEgressPool(
+              provId,
+              credId,
+              target,
+            );
+            // Ronde 21 temuan 8: baseline DTO sebelum
+            // rekonsiliasi/invalidasi.
+            if (hasilPut?.id) {
+              catatBaselineKredensial(
+                rantai.sesiPemrakarsa,
+                provId,
+                hasilPut,
+              );
+            }
+            if (rantai.sesiPemilikId) {
+              perbaruiBaselineEgressEntitasPool(
+                rantai.sesiPemrakarsa,
+                provId,
+                `oauth:${rantai.sesiPemilikId}`,
+                target,
+              );
+            }
             galatTerakhir = null;
           } catch (err: unknown) {
             galatTerakhir = err;
+            if (galatTanpaPerubahan(err)) {
+              perbaruiBaselineEgressEntitasPool(
+                rantai.sesiPemrakarsa,
+                provId,
+                `cred:${credId}`,
+                target,
+              );
+              if (rantai.sesiPemilikId) {
+                perbaruiBaselineEgressEntitasPool(
+                  rantai.sesiPemrakarsa,
+                  provId,
+                  `oauth:${rantai.sesiPemilikId}`,
+                  target,
+                );
+              }
+            }
           }
           rantai.putSedangTerbang = false;
           rantai.targetTerkirimTerakhir = target;
@@ -2047,6 +2108,20 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
             perluRekonsiliasiAkhir = true;
             break;
           }
+          perbaruiBaselineEgressEntitasPool(
+            rantai.sesiPemrakarsa,
+            provId,
+            `cred:${credId}`,
+            assignmentServer,
+          );
+          if (rantai.sesiPemilikId) {
+            perbaruiBaselineEgressEntitasPool(
+              rantai.sesiPemrakarsa,
+              provId,
+              `oauth:${rantai.sesiPemilikId}`,
+              assignmentServer,
+            );
+          }
           galatTerakhir = null;
           cocokTeramatiTanpaPut = true;
           break;
@@ -2078,6 +2153,12 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
             assignmentServer !== rantai.pilihan.terlihat &&
             assignmentServer !== rantai.targetTerkirimTerakhir
           ) {
+            perbaruiBaselineEgressEntitasPool(
+              rantai.sesiPemrakarsa,
+              provId,
+              `cred:${credId}`,
+              assignmentServer,
+            );
             konflikKonsolLain = true;
             perluRekonsiliasiAkhir = true;
             break;
@@ -2898,6 +2979,16 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
       ? newKeyForm.api_key.trim()
       : (authExtractedToken.trim() || authFallbackInput.trim());
 
+    // Ronde 21 temuan 2 (sapuan): pintu inline tidak
+    // POST ke penyedia template Azure belum diisi.
+    if (alasanTargetPoolTidakSah(null, selectedProvider)) {
+      toast.error(
+        t('penyedia.targetEndpointBelumLengkap', {
+          nama: selectedProvider.display_name || selectedProvider.name,
+        }),
+      );
+      return;
+    }
     if (!keySecret) {
       setGalatSecret(true);
       toast.error(t('penyedia.secretWajib'), t('penyedia.dataKredensialTidakLengkap'));
@@ -2927,17 +3018,23 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
               code: keySecret,
               egress_pool_id: inlineEgressPoolId || undefined,
             });
+            if (oauthRes.session?.id) {
+              catatBaselineSesiOAuth(sesiAsal, provId, oauthRes.session);
+            }
             // Ronde 10 temuan 5: toast di dalam callback
             // POST pun terikat sesi asal.
             if (identitasSesiKini() === sesiAsal) {
               toast.success(t('penyedia.akunGoogleDihubungkan', { email: oauthRes.account_email || 'Antigravity' }), t('penyedia.akunDihubungkan'));
             }
           } else {
-            await api.credentials.create(provId, {
+            const dtoKredensial = await api.credentials.create(provId, {
               label: keyLabel,
               api_key: keySecret,
               egress_pool_id: inlineEgressPoolId || undefined,
             });
+            if (dtoKredensial?.id) {
+              catatBaselineKredensial(sesiAsal, provId, dtoKredensial);
+            }
             if (identitasSesiKini() === sesiAsal) {
               toast.success(t('penyedia.kredensialDitambahkanEnkripsi'), t('penyedia.kredensialDitambahkan'));
             }

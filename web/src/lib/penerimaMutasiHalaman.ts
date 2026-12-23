@@ -3,6 +3,7 @@ import {
   dengarkanPerubahanIdentitasSesi,
   identitasSesiKini,
 } from './identitasSesi';
+import type { HasilMutasiPool } from './kesehatanPenyedia';
 
 // Penerima penyelesaian mutasi halaman yang AKTIF tampil
 // (review Blacksmith PR h-black01#1 ronde 7 temuan 4):
@@ -29,6 +30,8 @@ export type RekonsiliasiMutasiHalaman = (
   jalurBerubah?: boolean,
   // Ronde 20 temuan 10: jenis penanda mutasi pool.
   jenisMutasi?: 'edit' | 'delete-confirmed' | 'ambiguous',
+  // Ronde 21 temuan 6: baseline DTO / ekspektasi ambigu.
+  hasilMutasi?: HasilMutasiPool,
 ) => void;
 
 const penerimaPerKunci = new Map<
@@ -80,6 +83,7 @@ export function usePenerimaMutasiHalaman(
       idTerhapus,
       jalurBerubah,
       jenisMutasi,
+      hasilMutasi,
     ) =>
       callbackRef.current(
         idBerubah,
@@ -87,6 +91,7 @@ export function usePenerimaMutasiHalaman(
         idTerhapus,
         jalurBerubah,
         jenisMutasi,
+        hasilMutasi,
       );
   }
   useEffect(() => {

@@ -880,6 +880,8 @@ export const kamusEn: Record<KunciBahasa, string> = {
   'penyedia.ikutiPenyediaLangsung': 'Follow Provider / Direct (Default)',
   'penyedia.poolTidakTersedia': 'The selected pool ({id}) is no longer available — choose another outbound route.',
   'penyedia.targetTidakTersedia': 'The target provider ({nama}) is no longer available — the account was not added. Reload the list and choose another provider.',
+  'penyedia.targetEndpointBelumLengkap': 'The target provider endpoint ({nama}) is incomplete — the account was not added. Complete its URL in Settings or create a new entity.',
+  'penyedia.targetVendorBerubah': 'The target provider ({nama}) no longer matches the selected preset — the account was not added. Choose the provider or preset again.',
   'penyedia.kunciWajibTambahAkun': 'A key is required to add an account to an existing provider.',
   'penyedia.ikutiPenyediaDeskripsiModal': 'Direct connection from the server or the provider default pool',
   'penyedia.protokolRegion': 'Protocol: {protokol} · Region: {region}',

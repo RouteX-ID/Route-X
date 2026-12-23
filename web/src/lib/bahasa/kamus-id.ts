@@ -880,6 +880,8 @@ export const kamusId = {
   'penyedia.ikutiPenyediaLangsung': 'Ikuti Penyedia / Langsung (Bawaan)',
   'penyedia.poolTidakTersedia': 'Pool pilihan ({id}) tidak tersedia lagi — pilih jalur keluar lain.',
   'penyedia.targetTidakTersedia': 'Penyedia tujuan ({nama}) tidak tersedia lagi — akun tidak ditambahkan. Muat ulang daftar lalu pilih penyedia lain.',
+  'penyedia.targetEndpointBelumLengkap': 'Endpoint penyedia tujuan ({nama}) belum lengkap — akun tidak ditambahkan. Lengkapi URL-nya di Pengaturan atau buat entitas baru.',
+  'penyedia.targetVendorBerubah': 'Penyedia tujuan ({nama}) sudah tidak sesuai preset yang dipilih — akun tidak ditambahkan. Pilih ulang penyedia atau preset.',
   'penyedia.kunciWajibTambahAkun': 'Kunci wajib diisi untuk menambah akun ke penyedia yang sudah ada.',
   'penyedia.ikutiPenyediaDeskripsiModal': 'Koneksi langsung dari server atau pool bawaan penyedia',
   'penyedia.protokolRegion': 'Protokol: {protokol} · Region: {region}',

@@ -6,6 +6,8 @@ import { ApiError } from '../api/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { umumkanEntitasTerhapus } from '../lib/entitasTerhapus';
 import { identitasSesiKini } from '../lib/identitasSesi';
+import { umumkanKonfigurasiAktif } from '../lib/penerimaKonfigurasiPenyedia';
+import { versiPermintaanDaftarProviderKini } from '../lib/daftarProvider';
 import type {
   ObservabilitySummary,
   TimeSeriesPoint,
@@ -962,5 +964,86 @@ describe('Dashboard — daftar terpotong tidak menaikkan versi baris tak teramat
       },
       { timeout: 10000 },
     );
+  });
+});
+
+// Blacksmith ronde 21 temuan 4 + 10.
+describe('Dashboard — proyeksi efektif + metadata satu hasil penerimaan', () => {
+  it('#4 baris retensi mentah A tampil sebagai overlay B; cache tetap mentah', async () => {
+    mockSummaryFn.mockImplementation(async () => MOCK_SUMMARY);
+    mockSeriesFn.mockImplementation(async () => ({ points: MOCK_SERIES }));
+    mockOverviewFn.mockImplementation(async () => MOCK_OVERVIEW);
+    mockRequestsFn.mockImplementation(async () => ({ items: MOCK_REQUESTS }));
+    mockProvidersFn.mockImplementation(async () => ({
+      items: [MOCK_PROVIDERS[1]],
+      terpotong: true,
+    }) as never);
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    queryClient.setQueryData(['providers'], {
+      items: MOCK_PROVIDERS,
+      terpotong: false,
+      versiPermintaan: 0,
+      versiBaris: { 'prov-openai': 0, 'prov-anthropic': 0 },
+    });
+    act(() => {
+      umumkanKonfigurasiAktif(identitasSesiKini(), 'prov-openai', {
+        display_name: 'OpenAI Overlay B',
+      });
+    });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <Dashboard onNavigate={vi.fn()} />
+      </QueryClientProvider>,
+    );
+    expect(
+      await screen.findByText('OpenAI Overlay B', {}, { timeout: 10000 }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('OpenAI Production')).toBeNull();
+    const cache = queryClient.getQueryData<{
+      items: Provider[];
+      terpotong: boolean;
+      versiBaris: Record<string, number>;
+    }>(['providers']);
+    expect(cache?.terpotong).toBe(true);
+    expect(
+      cache?.items.find((x) => x.id === 'prov-openai')?.display_name,
+    ).toBe('OpenAI Production');
+    expect(cache?.versiBaris['prov-openai']).toBe(0);
+  });
+
+  it('#10 cache lebih baru terpotong: metadata dari cache, bukan respons ditolak', async () => {
+    mockSummaryFn.mockImplementation(async () => MOCK_SUMMARY);
+    mockSeriesFn.mockImplementation(async () => ({ points: MOCK_SERIES }));
+    mockOverviewFn.mockImplementation(async () => MOCK_OVERVIEW);
+    mockRequestsFn.mockImplementation(async () => ({ items: MOCK_REQUESTS }));
+    mockProvidersFn.mockImplementation(async () => ({
+      items: [MOCK_PROVIDERS[0]],
+      terpotong: false,
+    }) as never);
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const versiCache = versiPermintaanDaftarProviderKini() + 100;
+    queryClient.setQueryData(['providers'], {
+      items: MOCK_PROVIDERS,
+      terpotong: true,
+      versiPermintaan: versiCache,
+      versiBaris: { 'prov-openai': versiCache, 'prov-anthropic': versiCache },
+    });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <Dashboard onNavigate={vi.fn()} />
+      </QueryClientProvider>,
+    );
+    expect(
+      await screen.findByText(/mungkin tidak lengkap/, {}, { timeout: 10000 }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Claude Anthropic')).toBeInTheDocument();
+    const cache = queryClient.getQueryData<{ terpotong: boolean }>([
+      'providers',
+    ]);
+    expect(cache?.terpotong).toBe(true);
   });
 });

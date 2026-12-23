@@ -6,6 +6,7 @@ import {
   catatPerubahanDefinisiPool,
   catatDependensiPoolPenyedia,
   catatBaselineEntitasPool,
+  catatBaselineKredensial,
   catatSnapshotKesehatanServer,
   bersihkanRegistriKesehatanSesi,
   catatSidikDefinisiPool,
@@ -264,11 +265,11 @@ describe('kesehatanPenyedia — dependensi semantik + sidik pool (ronde 18)', ()
   });
   it('baseline dependensi Direct tidak mengubah versi probe', () => {
     const sesi = 'sesi-r18-baseline';
-    const sebelum = versiDependensiPoolPenyedia(sesi, 'prov-r18-base', null);
+    const sebelum = versiDependensiPoolPenyedia(sesi, 'prov-r18-base');
     catatDependensiPoolPenyedia(sesi, 'prov-r18-base', [], {
       awalanLengkap: ['cred:'], pemetaanEntitas: { 'cred:c1': '|1' },
     });
-    expect(versiDependensiPoolPenyedia(sesi, 'prov-r18-base', null)).toBe(sebelum);
+    expect(versiDependensiPoolPenyedia(sesi, 'prov-r18-base')).toBe(sebelum);
   });
 });
 
@@ -376,7 +377,7 @@ describe('kesehatanPenyedia — watermark per sumber + penanda + batch (ronde 20
       ['prov-r20-amb', 'pool-amb', 'ambiguous'],
     ] as const) {
       catatDependensiPoolPenyedia(sesi, prov, [pool], {
-        pemetaanEntitas: {},
+        pemetaanEntitas: { 'cred:c1': `${pool}|1` },
         awalanLengkap: ['cred:', 'oauth:'],
       });
       catatSidikDefinisiPool(sesi, [{ id: pool, kind: 'http', enabled: true }], false);
@@ -433,6 +434,163 @@ describe('kesehatanPenyedia — watermark per sumber + penanda + batch (ronde 20
       expect(generasiKesehatan(sesi, prov)).toBe(g0 + 1);
     }
     expect(render).toBe(renderAwal + 1);
+    catatIdentitasSesi(null);
+  });
+});
+
+describe('kesehatanPenyedia — baseline DTO + observasi utama (ronde 21)', () => {
+  it('#6 edit DTO baseline: GET cocok dedup, GET beda invalidasi sekali', () => {
+    const sesi = 'sesi-r21-dto-pool';
+    catatIdentitasSesi(sesi);
+    catatDependensiPoolPenyedia(sesi, 'prov-r21-dto', [], {
+      pemetaanEntitas: { 'cred:c1': 'pool-r21|1' },
+      awalanLengkap: ['cred:'],
+    });
+    catatSidikDefinisiPool(sesi, [
+      { id: 'pool-r21', kind: 'http', enabled: true, masked_hint: 'a' },
+    ], false);
+    const g0 = generasiKesehatan(sesi, 'prov-r21-dto');
+    catatPerubahanDefinisiPool(sesi, 'pool-r21', 'edit', {
+      baseline: { kind: 'socks5', enabled: true, masked_hint: 'b' },
+    });
+    expect(generasiKesehatan(sesi, 'prov-r21-dto')).toBe(g0 + 1);
+    catatSidikDefinisiPool(sesi, [
+      { id: 'pool-r21', kind: 'socks5', enabled: true, masked_hint: 'b' },
+    ], false);
+    expect(generasiKesehatan(sesi, 'prov-r21-dto')).toBe(g0 + 1);
+    // Edit kedua lalu perubahan eksternal C sesudahnya.
+    catatPerubahanDefinisiPool(sesi, 'pool-r21', 'edit', {
+      baseline: { kind: 'socks5', enabled: false, masked_hint: 'b' },
+    });
+    expect(generasiKesehatan(sesi, 'prov-r21-dto')).toBe(g0 + 2);
+    catatSidikDefinisiPool(sesi, [
+      { id: 'pool-r21', kind: 'http', enabled: false, masked_hint: 'b' },
+    ], false);
+    expect(generasiKesehatan(sesi, 'prov-r21-dto')).toBe(g0 + 3);
+    catatSidikDefinisiPool(sesi, [
+      { id: 'pool-r21', kind: 'http', enabled: false, masked_hint: 'b' },
+    ], false);
+    expect(generasiKesehatan(sesi, 'prov-r21-dto')).toBe(g0 + 3);
+    catatIdentitasSesi(null);
+  });
+
+  it('#6 ambigu: ekspektasi eksak dedup, kembali lama dedup, beda invalidasi', () => {
+    const sesi = 'sesi-r21-amb-pool';
+    catatIdentitasSesi(sesi);
+    catatDependensiPoolPenyedia(sesi, 'prov-r21-amb', [], {
+      pemetaanEntitas: { 'cred:c1': 'pool-r21-amb|1' },
+      awalanLengkap: ['cred:'],
+    });
+    catatSidikDefinisiPool(sesi, [
+      { id: 'pool-r21-amb', kind: 'http', enabled: true, masked_hint: 'a' },
+    ], false);
+    const g0 = generasiKesehatan(sesi, 'prov-r21-amb');
+    catatPerubahanDefinisiPool(sesi, 'pool-r21-amb', 'ambiguous', {
+      ekspektasi: { kind: 'socks5', enabled: true, masked_hint: 'a' },
+    });
+    catatSidikDefinisiPool(sesi, [
+      { id: 'pool-r21-amb', kind: 'socks5', enabled: true, masked_hint: 'a' },
+    ], false);
+    expect(generasiKesehatan(sesi, 'prov-r21-amb')).toBe(g0 + 1);
+    catatPerubahanDefinisiPool(sesi, 'pool-r21-amb', 'ambiguous', {
+      ekspektasi: { kind: 'http', enabled: true, masked_hint: null },
+    });
+    catatSidikDefinisiPool(sesi, [
+      { id: 'pool-r21-amb', kind: 'http', enabled: true, masked_hint: 'c' },
+    ], false);
+    expect(generasiKesehatan(sesi, 'prov-r21-amb')).toBe(g0 + 3);
+    catatIdentitasSesi(null);
+  });
+
+  it('#7 pool utama observasi: ringkasan lama tidak memundurkan Q', () => {
+    const sesi = 'sesi-r21-utama';
+    catatIdentitasSesi(sesi);
+    catatSidikKesehatanAwal(
+      sesi,
+      'prov-r21-utama',
+      { egress_pool_id: 'pool-p' },
+      null,
+      { versiBaris: 5 },
+    );
+    umumkanKonfigurasiAktif(sesi, 'prov-r21-utama', {
+      egress_pool_id: 'pool-q',
+    });
+    // Ringkasan lama membawa dependensi P (sumber basi
+    // ditolak watermark-nya sendiri di jalur nyata).
+    catatDependensiPoolPenyedia(sesi, 'prov-r21-utama', ['pool-p'], {
+      pemetaanEntitas: {},
+      awalanLengkap: ['cred:', 'oauth:'],
+    });
+    catatSidikDefinisiPool(sesi, [
+      { id: 'pool-p', kind: 'http', enabled: true },
+      { id: 'pool-q', kind: 'http', enabled: true },
+    ], false);
+    const g0 = generasiKesehatan(sesi, 'prov-r21-utama');
+    catatPerubahanDefinisiPool(sesi, 'pool-p', 'edit', {
+      baseline: { kind: 'http', enabled: false, masked_hint: '' },
+    });
+    expect(generasiKesehatan(sesi, 'prov-r21-utama')).toBe(g0);
+    catatPerubahanDefinisiPool(sesi, 'pool-q', 'edit', {
+      baseline: { kind: 'http', enabled: false, masked_hint: '' },
+    });
+    expect(generasiKesehatan(sesi, 'prov-r21-utama')).toBe(g0 + 1);
+    catatIdentitasSesi(null);
+  });
+
+  it('#8 ekspektasi DTO: bacaan lengkap pertama cocok senyap, absen invalidasi', () => {
+    const sesi = 'sesi-r21-ekspektasi';
+    catatIdentitasSesi(sesi);
+    catatBaselineKredensial(sesi, 'prov-r21-eks', {
+      id: 'c-baru',
+      egress_pool_id: 'pool-q',
+      enabled: true,
+    });
+    const g0 = generasiKesehatan(sesi, 'prov-r21-eks');
+    catatDependensiPoolPenyedia(sesi, 'prov-r21-eks', [], {
+      pemetaanEntitas: {
+        'cred:c-lama': 'pool-p|1',
+        'cred:c-baru': 'pool-q|1',
+      },
+      awalanLengkap: ['cred:'],
+    });
+    expect(generasiKesehatan(sesi, 'prov-r21-eks')).toBe(g0);
+    catatBaselineKredensial(sesi, 'prov-r21-eks2', {
+      id: 'c-hilang',
+      egress_pool_id: 'pool-q',
+      enabled: true,
+    });
+    const g1 = generasiKesehatan(sesi, 'prov-r21-eks2');
+    catatDependensiPoolPenyedia(sesi, 'prov-r21-eks2', [], {
+      pemetaanEntitas: { 'cred:c-lama': 'pool-p|1' },
+      awalanLengkap: ['cred:'],
+    });
+    expect(generasiKesehatan(sesi, 'prov-r21-eks2')).toBe(g1 + 1);
+    catatIdentitasSesi(null);
+  });
+
+  it('#8 baseline assignment DTO: GET konfirmasi cocok tanpa bump kedua', () => {
+    const sesi = 'sesi-r21-assign';
+    catatIdentitasSesi(sesi);
+    catatDependensiPoolPenyedia(sesi, 'prov-r21-assign', [], {
+      pemetaanEntitas: { 'cred:c1': 'pool-p|1' },
+      awalanLengkap: ['cred:'],
+    });
+    catatBaselineKredensial(sesi, 'prov-r21-assign', {
+      id: 'c1',
+      egress_pool_id: 'pool-q',
+      enabled: true,
+    });
+    const g0 = generasiKesehatan(sesi, 'prov-r21-assign');
+    catatDependensiPoolPenyedia(sesi, 'prov-r21-assign', [], {
+      pemetaanEntitas: { 'cred:c1': 'pool-q|1' },
+      awalanLengkap: ['cred:'],
+    });
+    expect(generasiKesehatan(sesi, 'prov-r21-assign')).toBe(g0);
+    catatDependensiPoolPenyedia(sesi, 'prov-r21-assign', [], {
+      pemetaanEntitas: { 'cred:c1': 'pool-r|1' },
+      awalanLengkap: ['cred:'],
+    });
+    expect(generasiKesehatan(sesi, 'prov-r21-assign')).toBe(g0 + 1);
     catatIdentitasSesi(null);
   });
 });

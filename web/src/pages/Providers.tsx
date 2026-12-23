@@ -92,6 +92,8 @@ import {
   entriOverlayKonfigurasi,
   hapusFieldOverlayKonfigurasi,
   overlayKonfigurasi,
+  proyeksikanPenyediaEfektif,
+  useVersiOverlayKonfigurasi,
   umumkanGalatKonfigurasi,
   umumkanHasilUji,
   umumkanKonfigurasiAktif,
@@ -886,9 +888,8 @@ const IsiProviders: React.FC = () => {
   // overlay hidup di registry modul, jadi tanpa penanda
   // ini kartu/modal tidak tahu field terkonfirmasi baru
   // selagi GET konfirmasi tertahan.
-  const [versiOverlay, setVersiOverlay] = useState(0);
-  const tandaiOverlayBerubah = () =>
-    setVersiOverlay((n) => n + 1);
+  // Ronde 21 temuan 4: pemicu overlay registry bersama.
+  const versiOverlay = useVersiOverlayKonfigurasi();
   // Ronde 9 temuan 4: satu proyeksi konfigurasi efektif
   // untuk konsumen UI (kartu + salin URL + egress +
   // Tambah Kunci, wisaya pencocokan preset) — overlay
@@ -899,11 +900,20 @@ const IsiProviders: React.FC = () => {
   // server berbeda (C) menggantikan B di semua konsumen.
   const providersTampil = useMemo(
     () =>
-      providers.map((p) => ({ ...p, ...overlayFieldLokal(p.id) })),
-    // overlayFieldLokal membaca registry modul; versiOverlay
-    // adalah pemicu render penerbitan/penggugurannya.
+      proyeksikanPenyediaEfektif(
+        sesiOverlay,
+        providers,
+        providersVersiBaris,
+        providersVersiPermintaan,
+      ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [providers, versiOverlay, sesiOverlay],
+    [
+      providers,
+      versiOverlay,
+      sesiOverlay,
+      providersVersiBaris,
+      providersVersiPermintaan,
+    ],
   );
   // Versi daftar tertinggi yang sudah diproses efek sidik:
   // respons yang tiba tidak berurutan (versi lebih rendah dari
@@ -992,6 +1002,10 @@ const IsiProviders: React.FC = () => {
             dialek: komponen.dialek,
           },
           p.updated_at,
+          {
+            versiBaris:
+              providersVersiBaris[p.id] ?? providersVersiPermintaan,
+          },
         );
         if (catatSidik(p.id, komponen) || overlayBerbedaDiterima) {
           invalidasiHasilUjiProvider(p.id);
@@ -1024,6 +1038,10 @@ const IsiProviders: React.FC = () => {
           dialek: komponenAwal.dialek,
         },
         selectedProvider.updated_at,
+        {
+          versiBaris:
+            providersVersiBaris[selectedProvider.id] ?? 0,
+        },
       );
     }
     // Perbaiki objek terpilih secara parsial: field yang baru
@@ -1031,7 +1049,6 @@ const IsiProviders: React.FC = () => {
     // overlay yang masih hidup mempertahankan nilai lokalnya —
     // field lain objek terpilih tidak disentuh (perubahan
     // bersamaan tidak tertimpa snapshot mana pun).
-    if (fieldDiterima.size > 0) tandaiOverlayBerubah();
     if (selectedProvider) {
       const gabungan: FieldProviderTermutasi = {
         ...fieldDiterima.get(selectedProvider.id),
@@ -1079,7 +1096,6 @@ const IsiProviders: React.FC = () => {
     field: FieldProviderTermutasi,
     versiMutasi: number,
   ) => {
-    tandaiOverlayBerubah();
     catatOverlayKonfigurasi(
       identitasSesiKini(),
       providerId,
@@ -1230,10 +1246,6 @@ const IsiProviders: React.FC = () => {
           ],
           {
             parsial: Boolean(providerDetailsError || oauthSessionsError),
-            poolUtama:
-              selectedProvider?.id === provId
-                ? selectedProvider.egress_pool_id ?? null
-                : undefined,
             urutanPerSumber: {
               ...(providerDetailsError
                 ? {}
@@ -1532,7 +1544,6 @@ const IsiProviders: React.FC = () => {
     const versiPoolProbe = versiDependensiPoolPenyedia(
       sesiAsalProbe,
       prov.id,
-      prov.egress_pool_id,
     );
     try {
       const res = await api.providers.probe(prov.id);
@@ -1553,11 +1564,8 @@ const IsiProviders: React.FC = () => {
       // (konfigurasi sama) tidak memasang/membersihkan.
       const generasiBerubah =
         generasiKesehatan(sesiAsalProbe, prov.id) !== generasiProbe ||
-        versiDependensiPoolPenyedia(
-          sesiAsalProbe,
-          prov.id,
-          prov.egress_pool_id,
-        ) !== versiPoolProbe;
+        versiDependensiPoolPenyedia(sesiAsalProbe, prov.id) !==
+        versiPoolProbe;
       if (generasiBerubah) {
         tandaiKesehatanBelumTerverifikasi(sesiAsalProbe, prov.id);
       }
@@ -1594,11 +1602,8 @@ const IsiProviders: React.FC = () => {
       if (
         !generasiBerubah &&
         generasiKesehatan(sesiAsalProbe, prov.id) === generasiProbe &&
-        versiDependensiPoolPenyedia(
-          sesiAsalProbe,
-          prov.id,
-          prov.egress_pool_id,
-        ) === versiPoolProbe &&
+        versiDependensiPoolPenyedia(sesiAsalProbe, prov.id) ===
+          versiPoolProbe &&
         (res.status === 'healthy' ||
           res.status === 'degraded' ||
           res.status === 'unhealthy')
@@ -2085,7 +2090,9 @@ const IsiProviders: React.FC = () => {
         // Galat ambigu: invalidasi di halaman aktif sesi
         // asal (sapuan ronde 8 temuan 1), bukan hanya
         // instance lama ini.
-        umumkanGalatKonfigurasi(sesiAsalPreset, provId);
+        umumkanGalatKonfigurasi(sesiAsalPreset, provId, {
+          egress_pool_id: poolId ?? '',
+        });
       }
       if (identitasSesiKini() === sesiAsalPreset) {
         await refetchProviders();

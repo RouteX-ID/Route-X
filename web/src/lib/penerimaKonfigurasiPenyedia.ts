@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 import {
   dengarkanPerubahanIdentitasSesi,
   identitasSesiKini,
@@ -6,8 +6,12 @@ import {
 import { versiPermintaanDaftarProviderKini } from './daftarProvider';
 import {
   catatPerubahanKonfigurasiKesehatan,
+  tandaiBatasMutasiPoolUtamaAmbigu,
   umumkanFieldPengukuranKesehatan,
+  type FieldPengukuranKesehatan,
 } from './kesehatanPenyedia';
+import { presetGoogleEfektif } from '../components/providers/providerMatching';
+import type { Provider } from '../types';
 import type {
   FieldProviderTermutasi,
   ModelTestResult,
@@ -165,6 +169,28 @@ const overlayPerKunci = new Map<
   Partial<Record<keyof FieldProviderTermutasi, EntriOverlayKonfigurasi>>
 >();
 
+// Ronde 21 temuan 4: pemicu render overlay bersama —
+// Dasbor dan Penyedia sama-sama berlangganan, PUT yang
+// selesai selagi Dasbor terpasang langsung terproyeksi.
+let versiOverlayRegistry = 0;
+const pendengarOverlay = new Set<() => void>();
+const naikkanVersiOverlay = (): void => {
+  versiOverlayRegistry += 1;
+  for (const fn of [...pendengarOverlay]) fn();
+};
+export function useVersiOverlayKonfigurasi(): number {
+  return useSyncExternalStore(
+    (fn) => {
+      pendengarOverlay.add(fn);
+      return () => {
+        pendengarOverlay.delete(fn);
+      };
+    },
+    () => versiOverlayRegistry,
+    () => versiOverlayRegistry,
+  );
+}
+
 const kunciOverlay = (sesi: string | null, providerId: string) =>
   JSON.stringify([sesi, providerId]);
 
@@ -182,6 +208,7 @@ export function catatOverlayKonfigurasi(
     lokal[k] = { nilai: field[k], versiMutasi };
   }
   overlayPerKunci.set(kunci, lokal);
+  naikkanVersiOverlay();
 }
 
 export function entriOverlayKonfigurasi(
@@ -221,9 +248,73 @@ export function hapusFieldOverlayKonfigurasi(
 ): void {
   const kunci = kunciOverlay(sesi, providerId);
   const lokal = overlayPerKunci.get(kunci);
-  if (!lokal) return;
+  if (!lokal || !(field in lokal)) return;
   delete lokal[field];
   if (Object.keys(lokal).length === 0) overlayPerKunci.delete(kunci);
+  naikkanVersiOverlay();
+}
+
+// Ronde 21 temuan 5: pool terbukti hilang dari daftar
+// lengkap — overlay egress_pool_id bernilai pool itu
+// dilepas agar proyeksi tidak memasangnya kembali.
+export function lepaskanOverlayPoolHilang(
+  sesi: string | null,
+  poolId: string,
+): void {
+  let berubah = false;
+  for (const [kunci, lokal] of [...overlayPerKunci]) {
+    const [sesiKunci] = JSON.parse(kunci) as [string | null, string];
+    if (sesiKunci !== sesi) continue;
+    if (lokal.egress_pool_id?.nilai === poolId) {
+      delete lokal.egress_pool_id;
+      if (Object.keys(lokal).length === 0) overlayPerKunci.delete(kunci);
+      berubah = true;
+    }
+  }
+  if (berubah) naikkanVersiOverlay();
+}
+
+// Ronde 21 temuan 4: proyeksi konfigurasi efektif
+// bersama Dasbor + Penyedia, sadar versi baris, tanpa
+// efek samping (kedaluwarsa overlay tetap pemilik efek
+// Penyedia). Field ditempel hanya bila baris belum
+// dibaca pascamutasi.
+export function proyeksikanPenyediaEfektif(
+  sesi: string | null,
+  items: Provider[],
+  versiBaris: Record<string, number>,
+  versiPermintaan: number,
+): Provider[] {
+  return items.map((p) => {
+    const lokal = entriOverlayKonfigurasi(sesi, p.id);
+    if (!lokal) return p;
+    const versi = versiBaris[p.id] ?? versiPermintaan;
+    const gabungan: Record<string, unknown> = { ...p };
+    let ada = false;
+    for (const k of Object.keys(lokal) as Array<
+      keyof FieldProviderTermutasi
+    >) {
+      const entri = lokal[k];
+      if (entri && versi <= entri.versiMutasi) {
+        gabungan[k] = entri.nilai;
+        ada = true;
+      }
+    }
+    return ada ? (gabungan as unknown as Provider) : p;
+  });
+}
+
+export function fieldPengukuranEfektif(
+  p: Provider,
+): FieldPengukuranKesehatan {
+  return {
+    base_url: p.base_url,
+    kind: p.kind,
+    egress_pool_id: p.egress_pool_id ?? '',
+    credential_strategy: p.credential_strategy ?? '',
+    system_as_user: p.system_as_user ?? false,
+    dialek: presetGoogleEfektif(p)?.id ?? '',
+  };
 }
 
 // Terbitkan field konfigurasi yang terkonfirmasi server
@@ -244,7 +335,9 @@ export function umumkanKonfigurasiAktif(
   // terkonfirmasi menandai kesehatan belum terverifikasi
   // di registri modul walau tanpa penerima aktif.
   // Nama tampilan/prioritas/bobot tidak memengaruhi.
-  umumkanFieldPengukuranKesehatan(sesiAsal, providerId, field);
+  umumkanFieldPengukuranKesehatan(sesiAsal, providerId, field, {
+    batasMutasi: versiMutasi,
+  });
   catatOverlayKonfigurasi(sesiAsal, providerId, field, versiMutasi);
   penerimaKonfigurasiAktif(sesiAsal)?.catatKonfigurasi(
     providerId,
@@ -261,7 +354,17 @@ export function umumkanKonfigurasiAktif(
 export function umumkanGalatKonfigurasi(
   sesiAsal: string | null,
   providerId: string,
+  field?: FieldProviderTermutasi,
 ): void {
+  // Ronde 21 temuan 7: galat ambigu egress menaikkan
+  // batas mutasi observasi pool utama.
+  if (field && 'egress_pool_id' in field) {
+    tandaiBatasMutasiPoolUtamaAmbigu(
+      sesiAsal,
+      providerId,
+      versiPermintaanDaftarProviderKini(),
+    );
+  }
   catatPerubahanKonfigurasiKesehatan(sesiAsal, providerId);
   penerimaKonfigurasiAktif(sesiAsal)?.galatKonfigurasi(providerId);
 }

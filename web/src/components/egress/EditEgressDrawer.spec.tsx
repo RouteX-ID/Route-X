@@ -118,11 +118,10 @@ describe('EditEgressDrawer — payload parsial (ronde 17)', () => {
     expect(perbarui).toHaveBeenCalledWith('pool-1', {
       description: 'Catatan baru',
     });
-    expect(onSuccess).toHaveBeenCalledWith(
-      null,
-      'pool-1',
-      false,
-      'edit',
-    );
+    // Ronde 21 temuan 6: mock DTO kosong jatuh ke jalur
+    // ambigu ber-ekspektasi, bukan baseline karangan.
+    expect(onSuccess).toHaveBeenCalledWith(null, 'pool-1', false, 'ambiguous', {
+      ekspektasi: { kind: 'socks5', enabled: true, masked_hint: '' },
+    });
   });
 });

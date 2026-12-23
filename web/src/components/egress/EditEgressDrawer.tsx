@@ -19,6 +19,7 @@ import {
 import type { EgressPool } from '../../types';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 import { galatTanpaPerubahan, pesanGalatMentah } from '../../utils/error';
+import type { HasilMutasiPool } from '../../lib/kesehatanPenyedia';
 
 interface EditEgressFormData {
   name: string;
@@ -40,6 +41,7 @@ export interface EditEgressDrawerProps {
     // Ronde 20 temuan 10: edit terkonfirmasi vs galat
     // ambigu yang mungkin terapan di server.
     jenisMutasi?: 'edit' | 'ambiguous',
+    hasilMutasi?: HasilMutasiPool,
   ) => void;
 }
 
@@ -196,11 +198,40 @@ export const EditEgressDrawer: React.FC<EditEgressDrawerProps> = ({
     setIsSubmitting(true);
     const generasi = generasiLapisan.tangkap();
     try {
-      await api.egress.update(pool.id, payload);
+      const dto = await api.egress.update(pool.id, payload);
       if (identitasSesiKini() === sesiAsalSimpan) {
         toast.success(t('egress.poolDiperbarui'), t('egress.perubahanDisimpan'));
       }
-      onSuccess(sesiAsalSimpan, poolIdSimpan, jalurBerubah, 'edit');
+      // Ronde 21 temuan 6: DTO PUT adalah baseline
+      // definisi baru; DTO tak valid jatuh ke ambigu.
+      const dtoSah =
+        dto &&
+        dto.id === poolIdSimpan &&
+        typeof dto.kind === 'string' &&
+        typeof dto.enabled === 'boolean';
+      onSuccess(
+        sesiAsalSimpan,
+        poolIdSimpan,
+        jalurBerubah,
+        dtoSah ? 'edit' : 'ambiguous',
+        dtoSah
+          ? {
+              baseline: {
+                kind: dto.kind,
+                enabled: dto.enabled,
+                masked_hint: dto.masked_hint ?? '',
+              },
+            }
+          : {
+              ekspektasi: {
+                kind: payload.kind ?? potretAwal.kind,
+                enabled: payload.enabled ?? potretAwal.enabled,
+                masked_hint: payload.proxy_url
+                  ? null
+                  : (pool.masked_hint ?? ''),
+              },
+            },
+      );
       if (generasiLapisan.masihAktif(generasi) && identitasSesiKini() === sesiAsalSimpan) onClose();
     } catch (err: unknown) {
       const message = pesanGalatMentah(err);
@@ -224,7 +255,15 @@ export const EditEgressDrawer: React.FC<EditEgressDrawerProps> = ({
       // berjalan agar bukti lama tidak diklaim bukti
       // konfigurasi baru.
       if (!galatTanpaPerubahan(err) || formKotorSaatSubmit) {
-        onSuccess(sesiAsalSimpan, poolIdSimpan, jalurBerubah, 'ambiguous');
+        onSuccess(sesiAsalSimpan, poolIdSimpan, jalurBerubah, 'ambiguous', {
+          ekspektasi: {
+            kind: payload.kind ?? potretAwal.kind,
+            enabled: payload.enabled ?? potretAwal.enabled,
+            masked_hint: payload.proxy_url
+              ? null
+              : (pool.masked_hint ?? ''),
+          },
+        });
       }
     } finally {
       pendingSimpan.selesai(kunciSimpan);

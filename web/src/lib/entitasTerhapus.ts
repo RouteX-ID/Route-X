@@ -9,7 +9,10 @@ import { identitasSesiKini } from './identitasSesi';
 // itu terbuka di halaman baru — entitasnya sudah hilang
 // dari daftar, tetapi snapshot drawer-nya masih bisa
 // diaksi (simpan edit / pasang harga ke entitas yang
-// sudah tidak ada). Penyedia memakai kontrak penerima
+// sudah tidak ada). Ronde 21 temuan 5: ketiadaan pool
+// di daftar egress LENGKAP yang diterima juga bukti
+// (endpoint tidak berhalaman/terpotong) dan diumumkan
+// jalur rekonsiliasiPool. Penyedia memakai kontrak penerima
 // rekonsiliasi halaman (penerimaRekonsiliasiPenyedia)
 // karena state-nya milik halaman Penyedia; pool +
 // pemetaan tidak punya halaman pemilik tunggal (drawer

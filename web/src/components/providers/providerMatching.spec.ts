@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { slugNamaProvider, validasiProviderBaru, galatProviderBaru, apakahPenyediaManual, galatUrlDasar, matchPresetForProvider, matchExistingProvider } from './providerMatching';
+import { slugNamaProvider, validasiProviderBaru, galatProviderBaru, apakahPenyediaManual, galatUrlDasar, matchPresetForProvider, matchExistingProvider, alasanTargetPoolTidakSah, endpointAzureBerparameter, namaProviderBebas } from './providerMatching';
 import { mendukungGoogleOAuth, normalisasiHostUrl, KNOWN_PROVIDERS } from './ProviderIcons';
 import type { Provider } from '../../types';
 
@@ -349,5 +349,73 @@ describe('ronde 20 — klasifikasi vendor Azure/OpenAI + template Azure', () => 
     ]) {
       expect(galatUrlDasar(url), url).toBeNull();
     }
+  });
+});
+
+describe('ronde 21 — template Azure, editor deployment, nama bebas', () => {
+  const buat = (o: Record<string, unknown>) => o as unknown as Provider;
+  const openai = KNOWN_PROVIDERS.find((x) => x.id === 'openai')!;
+  const azure = KNOWN_PROVIDERS.find((x) => x.id === 'azure')!;
+  const google = KNOWN_PROVIDERS.find((x) => x.id === 'google')!;
+  const TEMPLATE = [
+    'https://RESOURCE.openai.azure.com/openai/deployments/DEPLOYMENT',
+    'https://res.openai.azure.com/openai/deployments/DEPLOYMENT',
+    'https://RESOURCE.openai.azure.com/openai/deployments/mydep',
+    'https://resource.openai.azure.com/openai/deployments/deployment',
+    'https://res.openai.azure.com/openai/deployments/',
+    'https://res.openai.azure.com/openai/deployments',
+  ];
+
+  it('#2 template penuh/parsial tidak terklasifikasi dari nama', () => {
+    for (const base_url of TEMPLATE) {
+      for (const name of ['azure-openai', 'azure-openai-2', 'openai-main', 'corp']) {
+        const p = buat({ id: 'p', name, display_name: 'X', kind: 'openai', base_url });
+        expect(matchPresetForProvider(p), `${name} ${base_url}`).toBeNull();
+        expect(matchExistingProvider(azure, [p])).toBeNull();
+        expect(matchExistingProvider(openai, [p])).toBeNull();
+        expect(alasanTargetPoolTidakSah(azure, p)).toBe('url');
+        expect(alasanTargetPoolTidakSah(null, p)).toBe('url');
+      }
+    }
+    const relayAzure = buat({ id: 'a', name: 'azure-openai', display_name: 'X', kind: 'openai', base_url: 'https://relay.example.com/v1' });
+    const relayOpenai = buat({ id: 'o', name: 'openai-main', display_name: 'X', kind: 'openai', base_url: 'https://relay.example.com/v1' });
+    expect(matchExistingProvider(azure, [relayAzure])?.id).toBe('a');
+    expect(matchExistingProvider(openai, [relayOpenai])?.id).toBe('o');
+  });
+
+  it('#2 alasan target pool: vendor berubah vs sah', () => {
+    const mk = (name: string, base_url: string, kind = 'openai') =>
+      buat({ id: 'p', name, display_name: 'X', kind, base_url });
+    expect(alasanTargetPoolTidakSah(azure, mk('azure-openai', 'https://api.openai.com/v1'))).toBe('vendor');
+    expect(alasanTargetPoolTidakSah(azure, mk('corp', 'https://relay.example.com/v1'))).toBe('vendor');
+    expect(alasanTargetPoolTidakSah(azure, mk('azure-openai', 'https://relay.example.com/v1'))).toBeNull();
+    expect(alasanTargetPoolTidakSah(azure, mk('corp-prod', 'https://res.openai.azure.com/openai/deployments/dep-a'))).toBeNull();
+    expect(alasanTargetPoolTidakSah(null, mk('corp', 'https://relay.example.com/v1'))).toBeNull();
+    expect(alasanTargetPoolTidakSah(google, mk('google', '', 'google'))).toBeNull();
+  });
+
+  it('#3 pola deployment tepat + predikat editor berparameter', () => {
+    const mk = (name: string, base_url: string, kind = 'openai') =>
+      buat({ id: 'p', name, display_name: 'X', kind, base_url });
+    const tepat = 'https://res.openai.azure.com/openai/deployments/dep-a';
+    expect(apakahPenyediaManual(mk('azure-openai', tepat))).toBe(false);
+    expect(apakahPenyediaManual(mk('azure-openai-2', `${tepat}/`))).toBe(false);
+    expect(apakahPenyediaManual(mk('azure-openai', `${tepat}/chat/completions`))).toBe(true);
+    expect(endpointAzureBerparameter(mk('azure-openai', tepat))).toBe(true);
+    expect(endpointAzureBerparameter(mk('azure-openai', `${tepat}/chat/completions`))).toBe(true);
+    expect(endpointAzureBerparameter(mk('azure-openai', TEMPLATE[0]))).toBe(true);
+    expect(endpointAzureBerparameter(mk('openai-main', 'https://api.openai.com/v1'))).toBe(false);
+    expect(endpointAzureBerparameter(mk('azure-openai', 'https://relay.example.com/v1'))).toBe(false);
+    expect(endpointAzureBerparameter(mk('azure-openai', tepat, 'anthropic'))).toBe(false);
+  });
+
+  it('#9 nama bebas: dasar, suffix, lubang', () => {
+    const daftar = (...names: string[]) =>
+      names.map((name) => buat({ id: name, name, display_name: name, kind: 'openai', base_url: 'https://api.openai.com/v1' }));
+    expect(namaProviderBebas('azure-openai', daftar())).toBe('azure-openai');
+    expect(namaProviderBebas('azure-openai', daftar('azure-openai'))).toBe('azure-openai-2');
+    expect(namaProviderBebas('azure-openai', daftar('azure-openai', 'azure-openai-3'))).toBe('azure-openai-2');
+    expect(namaProviderBebas('azure-openai', daftar('azure-openai', 'azure-openai-2', 'azure-openai-3'))).toBe('azure-openai-4');
+    expect(namaProviderBebas('azure-openai', daftar('azure-openai-2'))).toBe('azure-openai');
   });
 });
