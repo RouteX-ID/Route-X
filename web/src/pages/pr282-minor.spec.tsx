@@ -3,6 +3,7 @@ import { render, screen, fireEvent, act, renderHook, within } from '@testing-lib
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { Providers } from './Providers';
+import { Models } from './Models';
 import { Egress } from './Egress';
 import { RoutingRules } from './RoutingRules';
 import { CredentialsTab } from '../components/providers/CredentialsTab';
@@ -284,6 +285,7 @@ vi.mock('../api/client', async () => {
       },
       models: {
         listAll: () => mockModelsListAll(),
+        pricingHistory: async () => ({ items: [] }),
       },
       egress: {
         list: () => mockEgressList(),
@@ -3526,10 +3528,16 @@ describe('PR #282 review 6451222859 — rekonsiliasi probe, mutasi per pool, lab
     await act(async () => {
       fireEvent.click(uji);
     });
-    expect(await screen.findByText(/Uji ok · 10 ms/)).toBeInTheDocument();
-    expect(
-      screen.queryByText(/konfigurasi kini belum terverifikasi/),
-    ).toBeNull();
+    // Hasil uji lama sudah tampil sebelum uji baru selesai,
+    // jadi keberadaannya bukan bukti uji baru mendarat —
+    // tunggu labelnya benar-benar hilang (determinisme;
+    // asersi sesaat di sini pernah flake di CI).
+    await vi.waitFor(() =>
+      expect(
+        screen.queryByText(/konfigurasi kini belum terverifikasi/),
+      ).toBeNull(),
+    );
+    expect(screen.getByText(/Uji ok · 10 ms/)).toBeInTheDocument();
     expect(
       screen.getByText(/Sesi OAuth gagal dimuat: hasil uji tetap disimpan/),
     ).toBeInTheDocument();
@@ -6669,5 +6677,436 @@ describe('Blacksmith PR h-black01#1 ronde 1 — overlay, penerima remount, no_ch
     expect(pesanGagal.closest('[role="status"]')?.className).toContain(
       'flex-wrap',
     );
+  });
+});
+
+// Review Blacksmith PR h-black01#1 ronde 2 (7972599805):
+// 1. no_changes tidak mempertahankan konfigurasi lama bila
+//    konsol lain sudah menerapkan nilai yang diminta
+//    (sakelar system_as_user, form penyedia, edit pool).
+// 2. Penerima rekonsiliasi milik halaman, bukan tab
+//    Kredensial — pindah tab Model / langsung tab Model
+//    tetap menerima penyelesaian PUT lama.
+// 3. Katalog Model & Harga tidak menampilkan pemetaan yang
+//    sudah dihapus (kanonis + pemetaan penyedia disegarkan).
+describe('Blacksmith PR h-black01#1 ronde 2 — no_changes eksternal, penerima halaman, katalog pemetaan', () => {
+  const modelAlpha: ProviderModel = {
+    id: 'pm-a',
+    model_id: 'model-a',
+    provider_id: 'prov-a',
+    upstream_model_name: 'model-alpha',
+    enabled: true,
+    created_at: '2026-01-01T00:00:00Z',
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockListAll.mockResolvedValue({ items: [PROV_A, PROV_B] });
+    mockEgressList.mockResolvedValue({ items: [] });
+    mockModels.mockResolvedValue({ items: [modelAlpha] });
+    mockModelsListAll.mockResolvedValue({ items: [] });
+    mockCredentialsList.mockResolvedValue({ items: [] });
+    mockListOAuthSessions.mockResolvedValue({ items: [] });
+    mockUpdateProvider.mockResolvedValue({});
+    mockTestModel.mockResolvedValue({ status: 'healthy', latency_ms: 10 });
+  });
+
+  const bukaDrawerAlpha = async () => {
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Kelola model dan akun penyedia Provider Alpha',
+      }),
+    );
+    return screen.findByRole('button', {
+      name: 'Uji inferensi model model-alpha',
+    });
+  };
+
+  it('temuan 1: sakelar system_as_user ditolak no_changes karena konsol lain mendahului — sakelar ikut server, klik berikutnya mengirim false, bukti lama gugur', async () => {
+    const provGoogle = {
+      ...PROV_A,
+      kind: 'google' as Provider['kind'],
+      system_as_user: false,
+    };
+    mockListAll.mockResolvedValue({ items: [provGoogle, PROV_B] });
+    render(bungkus(<Providers />));
+    const tombolUji = await bukaDrawerAlpha();
+    await act(async () => {
+      fireEvent.click(tombolUji);
+    });
+    expect(await screen.findByText(/Uji ok · 10 ms/)).toBeInTheDocument();
+
+    // Konsol lain mengaktifkan mitigasi lebih dulu; PUT
+    // nilai-sama kita ditolak no_changes dan daftar segar
+    // membawa nilai server yang sebenarnya.
+    mockUpdateProvider.mockRejectedValueOnce(
+      new ApiError(400, 'no_changes', 'tidak ada perubahan yang diminta'),
+    );
+    mockListAll.mockResolvedValue({
+      items: [{ ...provGoogle, system_as_user: true }, PROV_B],
+    });
+    fireEvent.click(
+      await screen.findByRole('tab', { name: /Pengaturan & Proksi/ }),
+    );
+    const sakelar = await screen.findByRole('switch', {
+      name: /System prompt sebagai pesan user/,
+    });
+    expect(sakelar).toHaveAttribute('aria-checked', 'false');
+    await act(async () => {
+      fireEvent.click(sakelar);
+    });
+    expect(mockUpdateProvider).toHaveBeenCalledWith('prov-a', {
+      system_as_user: true,
+    });
+    await vi.waitFor(() =>
+      expect(
+        screen.getByRole('switch', {
+          name: /System prompt sebagai pesan user/,
+        }),
+      ).toHaveAttribute('aria-checked', 'true'),
+    );
+
+    // Hasil uji konfigurasi lama tidak diklaim bukti baru.
+    fireEvent.click(await screen.findByRole('tab', { name: /Model Upstream/ }));
+    await vi.waitFor(() =>
+      expect(screen.queryByText(/Uji ok · 10 ms/)).toBeNull(),
+    );
+
+    // Klik berikutnya mematikan (false), bukan mengulang true.
+    mockListAll.mockResolvedValue({ items: [provGoogle, PROV_B] });
+    fireEvent.click(
+      await screen.findByRole('tab', { name: /Pengaturan & Proksi/ }),
+    );
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('switch', {
+          name: /System prompt sebagai pesan user/,
+        }),
+      );
+    });
+    expect(mockUpdateProvider).toHaveBeenLastCalledWith('prov-a', {
+      system_as_user: false,
+    });
+    await vi.waitFor(() =>
+      expect(
+        screen.getByRole('switch', {
+          name: /System prompt sebagai pesan user/,
+        }),
+      ).toHaveAttribute('aria-checked', 'false'),
+    );
+  });
+
+  it('temuan 1: simpan form URL yang sudah diterapkan konsol lain (no_changes) menyegarkan daftar; sidik menggugurkan bukti lama', async () => {
+    render(bungkus(<Providers />));
+    const tombolUji = await bukaDrawerAlpha();
+    await act(async () => {
+      fireEvent.click(tombolUji);
+    });
+    expect(await screen.findByText(/Uji ok · 10 ms/)).toBeInTheDocument();
+
+    fireEvent.click(
+      await screen.findByRole('tab', { name: /Pengaturan & Proksi/ }),
+    );
+    fireEvent.change(await screen.findByLabelText('URL Dasar Endpoint'), {
+      target: { value: 'https://api-eksternal.example.com/v9' },
+    });
+    mockUpdateProvider.mockRejectedValueOnce(
+      new ApiError(400, 'no_changes', 'tidak ada perubahan yang diminta'),
+    );
+    mockListAll.mockResolvedValue({
+      items: [
+        { ...PROV_A, base_url: 'https://api-eksternal.example.com/v9' },
+        PROV_B,
+      ],
+    });
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Simpan Konfigurasi' }),
+      );
+    });
+    expect(
+      await screen.findByText(/tidak ada perubahan yang diminta/),
+    ).toBeInTheDocument();
+    // Daftar segar terbaca: URL server tampil, bukan snapshot lama.
+    await vi.waitFor(() =>
+      expect(
+        (screen.getByLabelText('URL Dasar Endpoint') as HTMLInputElement)
+          .value,
+      ).toBe('https://api-eksternal.example.com/v9'),
+    );
+    fireEvent.click(await screen.findByRole('tab', { name: /Model Upstream/ }));
+    await vi.waitFor(() =>
+      expect(screen.queryByText(/Uji ok · 10 ms/)).toBeNull(),
+    );
+  });
+
+  it('temuan 1: edit pool nilai baru ditolak no_changes (sudah diterapkan konsol lain) melabeli panel probe historis', async () => {
+    const labelHistoris = /Hasil historis — jalur kini belum terverifikasi/;
+    mockEgressList.mockResolvedValue({ items: [POOL_A] });
+    mockEgressTest.mockResolvedValue({
+      status: 'healthy',
+      latency_ms: 42,
+      exit_ip: '203.0.113.1',
+      country: 'Germany',
+      datacenter: 'FRA-1',
+      checked_at: new Date().toISOString(),
+      message: 'Proxy merespons',
+    });
+    render(bungkus(<Egress />));
+    expect(await screen.findByText('Pool Alpha')).toBeInTheDocument();
+    const [ujiA] = screen.getAllByRole('button', { name: /Uji Ping/ });
+    await act(async () => {
+      fireEvent.click(ujiA);
+    });
+    expect(await screen.findByText(/203\.0\.113\.1/)).toBeInTheDocument();
+    expect(screen.queryByText(labelHistoris)).toBeNull();
+
+    // Sunting nama ke nilai yang ternyata sudah diterapkan
+    // konsol lain: submit kotor ditolak no_changes, bukti
+    // probe konfigurasi lama tidak lagi sah.
+    mockEgressUpdate.mockRejectedValueOnce(
+      new ApiError(400, 'no_changes', 'tidak ada perubahan yang diminta'),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Ubah' }));
+    fireEvent.change(await screen.findByLabelText('Nama Pool *'), {
+      target: { value: 'Pool Eksternal' },
+    });
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Simpan Perubahan' }),
+      );
+    });
+    expect(mockEgressUpdate).toHaveBeenCalledWith(
+      'pool-a',
+      expect.objectContaining({ name: 'Pool Eksternal' }),
+    );
+    expect(await screen.findByText(labelHistoris)).toBeInTheDocument();
+  });
+
+  // Skenario temuan 2: PUT egress tertahan, halaman Penyedia
+  // remount penuh (QueryClient sama), tanpa pilihan kedua.
+  const buatSkenarioPutTertahan = async () => {
+    const sesiAwal = {
+      id: 'sesi-1',
+      provider_id: 'prov-a',
+      credential_id: 'cred-1',
+      account_email: 'akun@example.com',
+      client_id: 'client-uji',
+      redirect_uri: 'https://example.com/callback',
+      scopes: [],
+      enabled: true,
+      egress_pool_id: 'pool-a',
+      created_at: '2026-01-01T00:00:00Z',
+      updated_at: '2026-01-01T00:00:00Z',
+    } as unknown as OAuthSession;
+    let putSelesai = false;
+    mockEgressList.mockResolvedValue({ items: [POOL_A, POOL_B] });
+    mockModels.mockResolvedValue({ items: [] });
+    mockCredentialsList.mockImplementation(async () => ({
+      items: [
+        {
+          id: 'cred-1',
+          label: 'oauth:akun@example.com',
+          egress_pool_id: putSelesai ? 'pool-b' : 'pool-a',
+        },
+      ] as unknown as Credential[],
+    }));
+    mockListOAuthSessions.mockImplementation(async (id: string) => ({
+      items:
+        id === 'prov-a'
+          ? [
+              {
+                ...sesiAwal,
+                egress_pool_id: putSelesai ? 'pool-b' : 'pool-a',
+              } as OAuthSession,
+            ]
+          : [],
+    }));
+    mockOAuthSessionQuota.mockResolvedValue({
+      session_id: 'sesi-1',
+      account_email: 'akun@example.com',
+      status: 'ok',
+      diambil_pada: '2026-12-22T01:00:00Z',
+      dari_cache: false,
+      groups: [],
+    } as KuotaSesi);
+    let selesaikanPutMentah!: (v: Record<string, never>) => void;
+    mockSetEgressPool.mockImplementation(
+      () =>
+        new Promise<Record<string, never>>((res) => {
+          selesaikanPutMentah = res;
+        }),
+    );
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const halaman = (
+      <QueryClientProvider client={queryClient}>
+        <Providers />
+      </QueryClientProvider>
+    );
+    const bukaDrawer = async () => {
+      fireEvent.click(
+        await screen.findByRole('button', {
+          name: 'Kelola model dan akun penyedia Provider Alpha',
+        }),
+      );
+    };
+    const bukaKredensial = async () => {
+      await bukaDrawer();
+      fireEvent.click(await screen.findByRole('tab', { name: /Kunci API/ }));
+      return screen.findByRole('button', {
+        name: /Jalur Keluar \(Proksi\) untuk akun akun@example\.com/,
+      });
+    };
+    const pertama = render(halaman);
+    const selectorPertama = await bukaKredensial();
+    fireEvent.click(selectorPertama);
+    await act(async () => {
+      fireEvent.click(await screen.findByRole('option', { name: /Pool Beta/ }));
+    });
+    expect(mockSetEgressPool).toHaveBeenCalledTimes(1);
+    expect(mockSetEgressPool).toHaveBeenCalledWith('prov-a', 'cred-1', 'pool-b');
+    pertama.unmount();
+    return {
+      halaman,
+      bukaDrawer,
+      bukaKredensial,
+      selesaikanPut: async () => {
+        putSelesai = true;
+        await act(async () => {
+          selesaikanPutMentah({});
+        });
+      },
+    };
+  };
+
+  it('temuan 2: pindah tab Model sebelum PUT lama selesai — kembali Kredensial pool baru tampil, kuota jalur lama hilang, satu PUT', async () => {
+    const skenario = await buatSkenarioPutTertahan();
+    render(skenario.halaman);
+    const selectorBaru = await skenario.bukaKredensial();
+    await vi.waitFor(() =>
+      expect(selectorBaru.textContent).toContain('Pool Alpha'),
+    );
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: /Muat kuota akun akun@example\.com \(boleh dari cache\)/,
+      }),
+    );
+    expect(
+      await screen.findByText('Tidak ada grup kuota pada respons ini.'),
+    ).toBeInTheDocument();
+
+    // Tab Kredensial tidak lagi tampil saat PUT selesai:
+    // penerima halaman tetap menerima rekonsiliasinya.
+    fireEvent.click(await screen.findByRole('tab', { name: /Model Upstream/ }));
+    await skenario.selesaikanPut();
+
+    fireEvent.click(await screen.findByRole('tab', { name: /Kunci API/ }));
+    await vi.waitFor(() =>
+      expect(
+        screen.getByRole('button', {
+          name: /Jalur Keluar \(Proksi\) untuk akun akun@example\.com/,
+        }).textContent,
+      ).toContain('Pool Beta'),
+    );
+    await vi.waitFor(() =>
+      expect(
+        screen.queryByText('Tidak ada grup kuota pada respons ini.'),
+      ).toBeNull(),
+    );
+    expect(mockSetEgressPool).toHaveBeenCalledTimes(1);
+  });
+
+  it('temuan 2: halaman baru langsung tab Model saat PUT lama selesai — Kredensial menampilkan pool baru, satu PUT', async () => {
+    const skenario = await buatSkenarioPutTertahan();
+    render(skenario.halaman);
+    await skenario.bukaDrawer();
+    const tabModel = await screen.findByRole('tab', {
+      name: /Model Upstream/,
+    });
+    expect(tabModel).toHaveAttribute('aria-selected', 'true');
+    await skenario.selesaikanPut();
+
+    fireEvent.click(await screen.findByRole('tab', { name: /Kunci API/ }));
+    await vi.waitFor(() =>
+      expect(
+        screen.getByRole('button', {
+          name: /Jalur Keluar \(Proksi\) untuk akun akun@example\.com/,
+        }).textContent,
+      ).toContain('Pool Beta'),
+    );
+    expect(mockSetEgressPool).toHaveBeenCalledTimes(1);
+  });
+
+  it('temuan 3: hapus pemetaan tertahan lalu buka Model & Harga (QueryClient sama) — baris + aksi harga hilang sesudah DELETE selesai tanpa navigasi', async () => {
+    let terhapus = false;
+    mockModels.mockImplementation(async (id: string) => ({
+      items: id === 'prov-a' && !terhapus ? [modelAlpha] : [],
+    }));
+    mockModelsListAll.mockImplementation(async () => ({
+      items: terhapus
+        ? []
+        : [
+            {
+              id: 'model-a',
+              model_id: 'model-alpha',
+              providers: [{ provider_id: 'prov-a' }],
+            } as unknown as Model,
+          ],
+    }));
+    let selesaikanDelete!: () => void;
+    mockDeleteModel.mockImplementation(
+      () =>
+        new Promise<Record<string, never>>((res) => {
+          selesaikanDelete = () => {
+            terhapus = true;
+            res({});
+          };
+        }),
+    );
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <Providers />
+      </QueryClientProvider>,
+    );
+    await bukaDrawerAlpha();
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Hapus model model-alpha' }),
+      );
+    });
+    expect(mockDeleteModel).toHaveBeenCalledWith('prov-a', 'pm-a');
+
+    // Tautan Model & Harga selagi DELETE tertahan: baris
+    // pemetaan lama termuat dan terlihat lebih dulu.
+    render(
+      <QueryClientProvider client={queryClient}>
+        <Models onNavigate={vi.fn()} />
+      </QueryClientProvider>,
+    );
+    expect(
+      await screen.findByTestId('baris-model-pm-a'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', {
+        name: 'Atur harga model-alpha di Provider Alpha',
+      }),
+    ).toBeInTheDocument();
+
+    await act(async () => {
+      selesaikanDelete();
+    });
+    await vi.waitFor(() =>
+      expect(screen.queryByTestId('baris-model-pm-a')).toBeNull(),
+    );
+    expect(
+      screen.queryByRole('button', {
+        name: 'Atur harga model-alpha di Provider Alpha',
+      }),
+    ).toBeNull();
   });
 });

@@ -1,3 +1,9 @@
+import { useEffect, useRef } from 'react';
+import {
+  dengarkanPerubahanIdentitasSesi,
+  identitasSesiKini,
+} from './identitasSesi';
+
 // Penerima rekonsiliasi penyedia yang AKTIF tampil
 // (review Blacksmith PR h-black01#1 ronde 1 temuan 2):
 // penyelesaian mutasi yang hidup lintas remount halaman
@@ -7,14 +13,20 @@
 // memanggil callback instance halaman lama — state rincian
 // + kuota halaman yang kini tampil tidak ikut disegarkan,
 // selector bisa tetap menampilkan assignment lama sesudah
-// toast sukses. Tab kredensial yang terpasang mendaftarkan
-// dirinya di sini selama lifecycle-nya, beridentitas sesi +
-// penyedia; penyelesaian mutasi mengambil penerima aktif
-// itu dan hanya jatuh ke callback pemrakarsanya bila tidak
-// ada penerima aktif (drawer tertutup/pindah tab — rincian
-// dimuat ulang saat dibuka lagi). Registrasi dilepas
-// cleanup unmount; tumpukan per kunci agar instance hasil
-// remount yang terdaftar belakangan yang menang.
+// toast sukses. Halaman Penyedia (pemilik state rincian +
+// kuota) mendaftarkan dirinya di sini selama lifecycle-nya,
+// beridentitas sesi + penyedia terpilih; penyelesaian
+// mutasi mengambil penerima aktif itu dan hanya jatuh ke
+// callback pemrakarsanya bila tidak ada penerima aktif
+// (penyedia lain yang terpilih — rincian dimuat ulang saat
+// dibuka lagi). Review Blacksmith PR h-black01#1 ronde 2
+// temuan 2: registrasi TIDAK lagi ikut lifecycle tab
+// Kredensial — pindah tab Model/Pengaturan tidak melepas
+// penerima, dan halaman baru yang langsung membuka tab
+// Model tetap menerima rekonsiliasi penyelesaian lama.
+// Registrasi dilepas cleanup unmount halaman; tumpukan per
+// kunci agar instance hasil remount yang terdaftar
+// belakangan yang menang.
 export interface PenerimaRekonsiliasiPenyedia {
   // Invalidasi ringkasan + muat ulang rincian penyedia ini
   // pada halaman penerima (callback onMutasiKredensial +
@@ -37,7 +49,7 @@ const penerimaPerKunci = new Map<
 const kunciPenerima = (sesi: string | null, providerId: string) =>
   JSON.stringify([sesi, providerId]);
 
-export function daftarkanPenerimaRekonsiliasi(
+function daftarkanPenerimaRekonsiliasi(
   sesi: string | null,
   providerId: string,
   penerima: PenerimaRekonsiliasiPenyedia,
@@ -64,4 +76,46 @@ export function penerimaRekonsiliasiAktif(
   // Set menjaga urutan sisip: penerima terdaftar terakhir
   // (instance hasil remount) adalah yang kini tampil.
   return [...tumpukan][tumpukan.size - 1];
+}
+
+// Review Blacksmith PR h-black01#1 ronde 2 temuan 2:
+// registrasi penerima milik halaman pemilik state
+// (Providers), bukan tab Kredensial yang lifecycle-nya
+// sempit. Callback dibaca lewat ref agar identitas
+// penerima stabil per instance halaman; registrasi hanya
+// mengikuti penyedia terpilih + pergantian identitas sesi
+// — tab drawer yang sedang tampil BUKAN dependensi.
+export function usePenerimaRekonsiliasiPenyedia(
+  providerId: string | null | undefined,
+  callback: PenerimaRekonsiliasiPenyedia,
+): void {
+  const callbackRef = useRef(callback);
+  callbackRef.current = callback;
+  const penerimaRef = useRef<PenerimaRekonsiliasiPenyedia | null>(null);
+  if (penerimaRef.current === null) {
+    penerimaRef.current = {
+      rekonsiliasi: (id) => callbackRef.current.rekonsiliasi(id),
+      invalidasiKuota: (sessionId) =>
+        callbackRef.current.invalidasiKuota(sessionId),
+      muatUlangRincian: (id) => callbackRef.current.muatUlangRincian(id),
+    };
+  }
+  useEffect(() => {
+    if (!providerId) return;
+    const penerima = penerimaRef.current;
+    if (!penerima) return;
+    let lepas = daftarkanPenerimaRekonsiliasi(
+      identitasSesiKini(),
+      providerId,
+      penerima,
+    );
+    const lepasDengar = dengarkanPerubahanIdentitasSesi((baru) => {
+      lepas();
+      lepas = daftarkanPenerimaRekonsiliasi(baru, providerId, penerima);
+    });
+    return () => {
+      lepasDengar();
+      lepas();
+    };
+  }, [providerId]);
 }

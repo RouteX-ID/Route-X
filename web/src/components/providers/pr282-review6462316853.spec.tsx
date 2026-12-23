@@ -1,6 +1,10 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
-import { CredentialsTab } from './CredentialsTab';
+import { useState } from 'react';
+import { CredentialsTab, type CredentialsTabProps } from './CredentialsTab';
+import { usePenerimaRekonsiliasiPenyedia } from '../../lib/penerimaRekonsiliasiPenyedia';
+import type { KeadaanKuotaSesi } from './types';
+import type { KuotaSesi } from '../../types';
 import {
   catatIdentitasSesi,
   identitasSesiKini,
@@ -79,6 +83,7 @@ const buatApi = (overrides: {
   setEgressPool?: unknown;
   listCredentials?: unknown;
   oauthSessionQuota?: unknown;
+  refreshOAuth?: unknown;
 }) =>
   ({
     // Review 6466024730: preflight sesi PUT/fetch tertunda
@@ -100,7 +105,7 @@ const buatApi = (overrides: {
     },
     providers: {
       setCredentialStrategy: vi.fn(async () => ({})),
-      refreshOAuth: vi.fn(async () => ({})),
+      refreshOAuth: overrides.refreshOAuth ?? vi.fn(async () => ({})),
       oauthSessionQuota:
         overrides.oauthSessionQuota ?? vi.fn(async () => ({})),
       toggleOAuthSession: vi.fn(async () => ({})),
@@ -471,5 +476,199 @@ describe('review 6462316853 — rekonsiliasi instance penerima sebelum pending l
     await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1));
     expect(setEgressPool).toHaveBeenCalledTimes(1);
     expect(loadLama).toHaveBeenCalledTimes(1);
+  });
+});
+
+// Review Blacksmith PR h-black01#1 ronde 2 temuan 4:
+// invalidasi kuota operasi lama terikat sesi asal —
+// penyelesaian PUT egress / refresh token sesi pertama
+// sesudah operator keluar-masuk kembali tidak menghapus
+// snapshot + generasi kuota sesi kedua lewat penerima
+// barunya. Harness di bawah meniru halaman Providers:
+// registrasi penerima level halaman + state kuota milik
+// halaman itu sendiri (dua instance, dua state terpisah).
+describe('Blacksmith ronde 2 temuan 4 — invalidasi kuota terikat sesi asal', () => {
+  const snapshotKuota: Record<string, KeadaanKuotaSesi> = {
+    'sesi-1': {
+      memuat: false,
+      providerId: 'prov-uji',
+      data: {
+        session_id: 'sesi-1',
+        account_email: 'akun@example.com',
+        status: 'ok',
+        diambil_pada: '2026-12-22T01:00:00Z',
+        dari_cache: false,
+        groups: [],
+      } as KuotaSesi,
+    },
+  };
+
+  const HalamanKuotaUji = ({
+    api,
+    toast,
+    kuotaAwal,
+    generasiKuotaRef,
+  }: {
+    api: ReturnType<typeof buatApi>;
+    toast: CredentialsTabProps['toast'];
+    kuotaAwal: Record<string, KeadaanKuotaSesi>;
+    generasiKuotaRef: { current: Map<string, number> };
+  }) => {
+    const [kuotaPerSesi, setKuotaPerSesi] =
+      useState<Record<string, KeadaanKuotaSesi>>(kuotaAwal);
+    usePenerimaRekonsiliasiPenyedia(PROVIDER.id, {
+      muatUlangRincian: async () => {},
+      invalidasiKuota: (sessionId) => {
+        generasiKuotaRef.current.set(
+          sessionId,
+          (generasiKuotaRef.current.get(sessionId) ?? 0) + 1,
+        );
+        setKuotaPerSesi((prev) => {
+          const berikut = { ...prev };
+          delete berikut[sessionId];
+          return berikut;
+        });
+      },
+      rekonsiliasi: async () => {},
+    });
+    return (
+      <CredentialsTab
+        selectedProvider={PROVIDER}
+        credentials={[]}
+        oauthSessions={[{ ...SESI, egress_pool_id: 'pool-a' } as OAuthSession]}
+        egressPools={[POOL_A, POOL_B, POOL_C]}
+        handleToggleKey={vi.fn()}
+        handleDeleteKey={vi.fn()}
+        loadProviderDetails={vi.fn(async () => {})}
+        toast={toast}
+        confirmModal={vi.fn(async () => true)}
+        api={api}
+        copyWithFeedback={vi.fn()}
+        kuotaPerSesi={kuotaPerSesi}
+        setKuotaPerSesi={setKuotaPerSesi}
+        generasiKuotaRef={generasiKuotaRef}
+      />
+    );
+  };
+
+  it('PUT egress sesi pertama selesai sesudah kuota sesi kedua tampil: generasi + snapshot sesi kedua utuh', async () => {
+    catatIdentitasSesi('sesi-masuk-1');
+    let selesaikanPut!: (v: Record<string, never>) => void;
+    const setEgressPool = vi.fn(
+      () =>
+        new Promise<Record<string, never>>((res) => {
+          selesaikanPut = res;
+        }),
+    );
+    const api = buatApi({ setEgressPool });
+    const toast = { success: vi.fn(), error: vi.fn(), info: vi.fn() };
+    const generasiPertama = { current: new Map<string, number>() };
+    const generasiKedua = {
+      current: new Map<string, number>([['sesi-1', 7]]),
+    };
+
+    const instancePertama = render(
+      <HalamanKuotaUji
+        api={api}
+        toast={toast}
+        kuotaAwal={{}}
+        generasiKuotaRef={generasiPertama}
+      />,
+    );
+    await pilihPool(/Pool Beta/);
+    expect(setEgressPool).toHaveBeenCalledTimes(1);
+
+    // Keluar lalu masuk kembali selagi PUT terbang; sesi
+    // kedua membuka penyedia yang sama dan kuotanya tampil.
+    instancePertama.unmount();
+    await act(async () => {
+      catatIdentitasSesi(null);
+      catatIdentitasSesi('sesi-masuk-2');
+    });
+    render(
+      <HalamanKuotaUji
+        api={api}
+        toast={toast}
+        kuotaAwal={snapshotKuota}
+        generasiKuotaRef={generasiKedua}
+      />,
+    );
+    expect(
+      await screen.findByText('Tidak ada grup kuota pada respons ini.'),
+    ).toBeInTheDocument();
+
+    await act(async () => {
+      selesaikanPut({});
+    });
+    await act(async () => {
+      await new Promise((res) => setTimeout(res, 5));
+    });
+
+    expect(
+      screen.getByText('Tidak ada grup kuota pada respons ini.'),
+    ).toBeInTheDocument();
+    expect(generasiKedua.current.get('sesi-1')).toBe(7);
+    expect(setEgressPool).toHaveBeenCalledTimes(1);
+  });
+
+  it('sapuan mutasi langsung: refresh token sesi pertama selesai sesudah kuota sesi kedua tampil tidak menginvalidasinya', async () => {
+    catatIdentitasSesi('sesi-masuk-1');
+    let selesaikanRefresh!: (v: Record<string, never>) => void;
+    const refreshOAuth = vi.fn(
+      () =>
+        new Promise<Record<string, never>>((res) => {
+          selesaikanRefresh = res;
+        }),
+    );
+    const api = buatApi({ refreshOAuth });
+    const toast = { success: vi.fn(), error: vi.fn(), info: vi.fn() };
+    const generasiPertama = { current: new Map<string, number>() };
+    const generasiKedua = {
+      current: new Map<string, number>([['sesi-1', 3]]),
+    };
+
+    const instancePertama = render(
+      <HalamanKuotaUji
+        api={api}
+        toast={toast}
+        kuotaAwal={{}}
+        generasiKuotaRef={generasiPertama}
+      />,
+    );
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Segarkan token akses OAuth sekarang',
+      }),
+    );
+    expect(refreshOAuth).toHaveBeenCalledTimes(1);
+
+    instancePertama.unmount();
+    await act(async () => {
+      catatIdentitasSesi(null);
+      catatIdentitasSesi('sesi-masuk-2');
+    });
+    render(
+      <HalamanKuotaUji
+        api={api}
+        toast={toast}
+        kuotaAwal={snapshotKuota}
+        generasiKuotaRef={generasiKedua}
+      />,
+    );
+    expect(
+      await screen.findByText('Tidak ada grup kuota pada respons ini.'),
+    ).toBeInTheDocument();
+
+    await act(async () => {
+      selesaikanRefresh({});
+    });
+    await act(async () => {
+      await new Promise((res) => setTimeout(res, 5));
+    });
+
+    expect(
+      screen.getByText('Tidak ada grup kuota pada respons ini.'),
+    ).toBeInTheDocument();
+    expect(generasiKedua.current.get('sesi-1')).toBe(3);
   });
 });

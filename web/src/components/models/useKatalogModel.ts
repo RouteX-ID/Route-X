@@ -44,13 +44,29 @@ const KUNCI_KANONIK = ['katalogModel', 'kanonik'] as const;
 // jadi hitungan model kartu menghitung pemetaan yang baru
 // dihapus/ditambah. Batalkan dulu bacaan terbang itu (pola
 // segarkanHarga di bawah), baru invalidasi memaksa bacaan
-// pascamutasi utuh. Hanya kunci kanonik; invalidasi query
-// lain tidak berubah.
-export async function segarkanKatalogKanonis(
+// pascamutasi utuh.
+// Review ronde 2 temuan 3: baris katalog Model & Harga
+// dibentuk susunBaris() dari query pemetaan per penyedia
+// (['katalogModel','pemetaan',providerId]), bukan dari
+// kanonis — menyegarkan kanonis saja membiarkan baris +
+// aksi harga pemetaan yang baru dihapus tetap tampil di
+// halaman katalog yang termuat selagi DELETE berjalan.
+// Helper mutasi pemetaan ini membatalkan + menginvalidasi
+// KEDUA kunci, terarah ke penyedia pemrakarsa saja agar
+// pemetaan penyedia lain tidak dimuat ulang tanpa perlu.
+export async function segarkanKatalogPemetaan(
   client: QueryClient,
+  providerId: string,
 ): Promise<void> {
-  await client.cancelQueries({ queryKey: KUNCI_KANONIK });
-  await client.invalidateQueries({ queryKey: KUNCI_KANONIK });
+  const kunciPemetaan = ['katalogModel', 'pemetaan', providerId];
+  await Promise.all([
+    client.cancelQueries({ queryKey: KUNCI_KANONIK }),
+    client.cancelQueries({ queryKey: kunciPemetaan }),
+  ]);
+  await Promise.all([
+    client.invalidateQueries({ queryKey: KUNCI_KANONIK }),
+    client.invalidateQueries({ queryKey: kunciPemetaan }),
+  ]);
 }
 
 export function useModelKanonik() {
@@ -152,11 +168,20 @@ export function useKatalogModel() {
   };
 
   const segarkanSemua = async () => {
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ['providers'] }),
-      queryClient.invalidateQueries({ queryKey: ['katalogModel'] }),
-      queryClient.invalidateQueries({ queryKey: ['hargaPemetaan'] }),
-    ]);
+    // Sapuan review Blacksmith ronde 2 temuan 5: penyegaran
+    // sesudah mutasi (tambah model dari katalog) tidak boleh
+    // memakai ulang promise bacaan pra-mutasi yang masih
+    // terbang — batalkan dulu ketiga sumbernya, baru
+    // invalidasi memaksa bacaan pascamutasi.
+    const saringan = [
+      { queryKey: ['providers'] },
+      { queryKey: ['katalogModel'] },
+      { queryKey: ['hargaPemetaan'] },
+    ];
+    await Promise.all(saringan.map((f) => queryClient.cancelQueries(f)));
+    await Promise.all(
+      saringan.map((f) => queryClient.invalidateQueries(f)),
+    );
   };
 
   return {
@@ -169,7 +194,15 @@ export function useKatalogModel() {
     pemetaanGagalTotal: null,
     pemetaanGagalPer: gagalPer,
     muatUlangPemetaan: () =>
-      void queryClient.invalidateQueries({ queryKey: ['katalogModel', 'pemetaan'] }),
+      // Sapuan temuan 5 yang sama: coba lagi sesudah galat
+      // tidak memakai ulang bacaan pemetaan yang terbang.
+      void queryClient
+        .cancelQueries({ queryKey: ['katalogModel', 'pemetaan'] })
+        .then(() =>
+          queryClient.invalidateQueries({
+            queryKey: ['katalogModel', 'pemetaan'],
+          }),
+        ),
     kanonikMemuat: qKanonik.isLoading,
     kanonikGagal: qKanonik.isError && !qKanonik.data,
     kanonikTerpotong: !!qKanonik.data?.terpotong,

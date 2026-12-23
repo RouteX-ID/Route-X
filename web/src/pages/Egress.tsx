@@ -21,6 +21,8 @@ import {
 } from '../components/egress';
 import { useBahasa } from '../lib/bahasa/BahasaProvider';
 import { getErrorMessage } from '../utils/error';
+import { segarkanDaftarProvider } from '../lib/daftarProvider';
+import { segarkanRingkasanPool } from '../lib/useDataProviders';
 
 export const Egress: React.FC = () => {
   const { toast, confirmModal } = useToast();
@@ -588,10 +590,19 @@ export const Egress: React.FC = () => {
         (generasiProbePoolRef.current.get(poolBerubahId) ?? 0) + 1,
       );
     }
-    void queryClient.invalidateQueries({ queryKey: ['egressPools'] });
+    // Sapuan review Blacksmith ronde 2 temuan 5: mutasi
+    // pool tidak boleh memakai ulang bacaan pra-mutasi yang
+    // terbang di halaman Penyedia — daftar pool, daftar
+    // penyedia berhalaman, dan ringkasan agregat semuanya
+    // cancel+invalidate.
+    void (async () => {
+      const saringan = { queryKey: ['egressPools'] };
+      await queryClient.cancelQueries(saringan);
+      await queryClient.invalidateQueries(saringan);
+    })();
     if (termasukPenyedia) {
-      void queryClient.invalidateQueries({ queryKey: ['providers'] });
-      void queryClient.invalidateQueries({ queryKey: ['providersPoolSummary'] });
+      void segarkanDaftarProvider(queryClient);
+      void segarkanRingkasanPool(queryClient);
     }
   };
 

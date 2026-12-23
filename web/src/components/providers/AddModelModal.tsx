@@ -10,7 +10,7 @@ import { Select } from '../common/Select';
 import { Plus } from 'lucide-react';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
 import { pesanGalatMentah } from '../../utils/error';
-import { segarkanKatalogKanonis } from '../models/useKatalogModel';
+import { segarkanKatalogPemetaan } from '../models/useKatalogModel';
 
 export interface AddModelModalProps {
   isOpen: boolean;
@@ -110,9 +110,12 @@ export const AddModelModal: React.FC<AddModelModalProps> = ({
       }
       // Review 6447791558: invalidasi katalog dimulai segera
       // sesudah mutasi, reload rincian paralel dengannya —
-      // tidak menunggu refetch katalog selesai.
+      // tidak menunggu refetch katalog selesai. Ronde 2
+      // temuan 3: kanonis + pemetaan penyedia tujuan.
       await Promise.all([
-        queryClient ? segarkanKatalogKanonis(queryClient) : undefined,
+        queryClient
+          ? segarkanKatalogPemetaan(queryClient, penyediaTujuan.id)
+          : undefined,
         loadProviderDetails(penyediaTujuan.id),
       ]);
     } catch (err: unknown) {
@@ -121,7 +124,9 @@ export const AddModelModal: React.FC<AddModelModalProps> = ({
       // Sapuan review 6447791558: tambah model yang gagal bisa
       // terapan di server — katalog + rincian dimuat ulang.
       await Promise.all([
-        queryClient ? segarkanKatalogKanonis(queryClient) : undefined,
+        queryClient
+          ? segarkanKatalogPemetaan(queryClient, penyediaTujuan.id)
+          : undefined,
         loadProviderDetails(penyediaTujuan.id),
       ]);
     } finally {

@@ -43,7 +43,11 @@ import { copyTextToClipboard } from '../utils/clipboard';
 import { keadaanMuat, teksHitungKeadaan } from '../lib/keadaanMuat';
 import { usePenjagaPerubahan } from '../lib/usePenjagaPerubahan';
 import { useDaftarkanPemeriksaKotor } from '../lib/useDaftarkanPemeriksaKotor';
-import { useDataProviders } from '../lib/useDataProviders';
+import {
+  segarkanRingkasanPool,
+  useDataProviders,
+} from '../lib/useDataProviders';
+import { usePenerimaRekonsiliasiPenyedia } from '../lib/penerimaRekonsiliasiPenyedia';
 import { usePendingPerId } from '../lib/usePendingPerId';
 import { labelKesehatan } from '../lib/labelStatus';
 import { formatWaktu } from '../lib/formatWaktu';
@@ -382,6 +386,37 @@ export const Providers: React.FC = () => {
     // membersihkan galat kuota lama provider itu + menaikkan
     // epoch reload-nya — lihat bersihkanGalatKuotaSaatReloadRincian.
     onReloadRincianDimulai: bersihkanGalatKuotaSaatReloadRincian,
+  });
+  // Review Blacksmith PR h-black01#1 ronde 2 temuan 2:
+  // penerima rekonsiliasi didaftarkan HALAMAN ini (pemilik
+  // kuotaPerSesi/generasiKuotaRef/loadProviderDetails),
+  // bukan tab Kredensial — pindah tab Model/Pengaturan
+  // tidak melepasnya dan halaman baru yang langsung
+  // membuka tab Model tetap menerima penyelesaian mutasi
+  // lama (rantai PUT egress, sinkron/hapus model) untuk
+  // penyedia terpilih. drawerTab sengaja bukan dependensi.
+  const invalidasiKuotaSesiSendiri = (sessionId: string) => {
+    generasiKuotaRef.current.set(
+      sessionId,
+      (generasiKuotaRef.current.get(sessionId) ?? 0) + 1,
+    );
+    setKuotaPerSesi((prev) => {
+      if (!(sessionId in prev)) return prev;
+      const berikut = { ...prev };
+      delete berikut[sessionId];
+      return berikut;
+    });
+  };
+  usePenerimaRekonsiliasiPenyedia(selectedProvider?.id, {
+    muatUlangRincian: loadProviderDetails,
+    invalidasiKuota: invalidasiKuotaSesiSendiri,
+    rekonsiliasi: async (providerId) => {
+      invalidasiHasilUjiProvider(providerId);
+      await Promise.all([
+        segarkanRingkasanPool(queryClient),
+        loadProviderDetails(providerId),
+      ]);
+    },
   });
   // Review 6450553323: cermin stempel reload egress untuk dibaca
   // penyelesaian uji model — closure handleTestModel menangkap
@@ -1679,6 +1714,7 @@ export const Providers: React.FC = () => {
         setSettingsKotor={setSettingsKotor}
         onKonfigurasiProviderBerubah={invalidasiHasilUjiProvider}
         onSidikKonfigurasiBerubah={catatPerubahanKonfigurasi}
+        refetchProviders={refetchProviders}
       />
 
       {/* ------------------------------------------------------------------- */}

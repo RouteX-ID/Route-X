@@ -63,6 +63,14 @@ export interface SettingsTabProps {
   // mengubah server-side — induk menginvalidasi hasil uji +
   // memuat ulang konfigurasi sebenarnya.
   onGalatMutasiKonfigurasi?: (providerId: string) => void;
+  // Review Blacksmith PR h-black01#1 ronde 2 temuan 1:
+  // penolakan no_changes membuktikan permintaan ini tidak
+  // menulis, BUKAN snapshot lokal sama dengan server —
+  // konsol lain bisa sudah menerapkan nilai yang diminta.
+  // Segarkan daftar penyedia saja (bukan loadData penuh
+  // yang ikut memuat ulang pool egress) agar tampilan +
+  // perbandingan sidik membaca keadaan server sebenarnya.
+  refetchProviders?: () => Promise<unknown>;
 }
 
 export const SettingsTab: React.FC<SettingsTabProps> = ({
@@ -80,6 +88,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
   onKotorChange,
   onSidikKonfigurasiBerubah,
   onGalatMutasiKonfigurasi,
+  refetchProviders,
 }) => {
   const { t } = useBahasa();
   const [configForm, setConfigForm] = useState({
@@ -202,12 +211,21 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
       toast.success(t('penyedia.konfigurasiDiperbaruiPesan'), t('penyedia.konfigurasiDiperbarui'));
       await loadData();
     } catch (err: unknown) {
-      // Review Blacksmith PR h-black01#1 ronde 1 temuan 3:
-      // 400 no_changes adalah penolakan definitif — tidak ada
-      // yang diterapkan, jadi bukti uji konfigurasi kini tetap
-      // sah dan tidak diinvalidasi. Galat ambigu (timeout/
-      // jaringan) tetap rekonsiliasi seperti sebelumnya.
-      if (!galatTanpaPerubahan(err)) {
+      // Review Blacksmith PR h-black01#1 ronde 1 temuan 3 +
+      // ronde 2 temuan 1: 400 no_changes adalah penolakan
+      // definitif — permintaan ini tidak menerapkan apa pun,
+      // tetapi nilai form bisa saja sudah diterapkan konsol
+      // lain selagi snapshot lokal masih lama. Jangan
+      // invalidasi bukti membabi buta dan jangan pula
+      // mempertahankannya membabi buta: segarkan daftar
+      // penyedia saja, perbandingan sidik halaman yang
+      // menentukan invalidasi (sama = bukti tetap sah, beda
+      // = konfigurasi server memang berubah). Galat ambigu
+      // (timeout/jaringan) tetap rekonsiliasi seperti
+      // sebelumnya.
+      if (galatTanpaPerubahan(err)) {
+        await refetchProviders?.();
+      } else {
         onGalatMutasiKonfigurasi?.(provId);
       }
       const errMsg = pesanGalatMentah(err);
@@ -236,11 +254,21 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
       );
       await loadData();
     } catch (err: unknown) {
-      // Sapuan temuan 3 yang sama: konsol lain yang sudah
-      // membalik sakelar ini membuat PUT nilai-sama ditolak
-      // 400 no_changes — tidak ada yang diterapkan upaya ini,
-      // bukti uji tidak diinvalidasi karenanya.
-      if (!galatTanpaPerubahan(err)) {
+      // Review ronde 2 temuan 1: nilai tujuan sakelar selalu
+      // berlawanan snapshot lokal, jadi no_changes di sini
+      // membuktikan server SUDAH bernilai tujuan itu (konsol
+      // lain membaliknya lebih dulu) — snapshot lokal basi.
+      // Catat nilai terkonfirmasi server sebagai sidik
+      // (menginvalidasi bukti uji konfigurasi lama) dan
+      // segarkan daftar penyedia saja; klik berikutnya lalu
+      // mengirim nilai lawan yang benar, bukan mengulang
+      // nilai yang sama. Galat ambigu tetap rekonsiliasi.
+      if (galatTanpaPerubahan(err)) {
+        onSidikKonfigurasiBerubah?.(provId, {
+          system_as_user: berikut,
+        });
+        await refetchProviders?.();
+      } else {
         onGalatMutasiKonfigurasi?.(provId);
       }
       const errMsg = pesanGalatMentah(err);

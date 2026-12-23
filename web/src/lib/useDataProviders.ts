@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query';
 import { api } from '../api/client';
 import type { Provider, Credential, EgressPool, ProviderModel, OAuthSession } from '../types';
 import { pesanHasilSinkron } from '../components/providers/providerMatching';
@@ -8,8 +12,11 @@ import { useBahasa } from './bahasa/BahasaProvider';
 import { bahasaAktif } from './bahasa/inti';
 import { pesanGalatMentah } from '../utils/error';
 import { usePendingPerId } from './usePendingPerId';
-import { muatDaftarProvider } from './daftarProvider';
-import { segarkanKatalogKanonis } from '../components/models/useKatalogModel';
+import {
+  muatDaftarProvider,
+  segarkanDaftarProvider,
+} from './daftarProvider';
+import { segarkanKatalogPemetaan } from '../components/models/useKatalogModel';
 import { identitasSesiKini } from './identitasSesi';
 import { penerimaRekonsiliasiAktif } from './penerimaRekonsiliasiPenyedia';
 
@@ -23,6 +30,23 @@ import { penerimaRekonsiliasiAktif } from './penerimaRekonsiliasiPenyedia';
 // Hasil uji model TIDAK direset saat rincian dimuat ulang
 // (CodeRabbit PR #282 review 6444390123): hasil itu milik
 // provider pemrakarsa dan harus pulih saat operator kembali.
+// Review Blacksmith PR h-black01#1 ronde 2 temuan 5:
+// ringkasan pool adalah query agregat Promise.all per
+// penyedia — invalidasi biasa sesudah mutasi kredensial
+// dapat memakai ulang promise agregat pra-mutasi yang
+// masih terbang (penyedia lain lambat), sehingga kartu
+// penyedia yang dimutasi tetap menampilkan kredensial
+// aktif walau drawer sudah menunjukkan siaga. Batalkan
+// dulu bacaan terbang itu, baru invalidasi memaksa bacaan
+// pascamutasi utuh (pola katalog ronde 1).
+export async function segarkanRingkasanPool(
+  client: QueryClient,
+): Promise<void> {
+  const saringan = { queryKey: ['providersPoolSummary'] };
+  await client.cancelQueries(saringan);
+  await client.invalidateQueries(saringan);
+}
+
 export function useDataProviders(opsi: {
   onProviderDihapus: (providerId: string, masihAktif: boolean) => void;
   // Review 6445528173: mutasi pool kredensial (toggle/hapus
@@ -172,10 +196,20 @@ export function useDataProviders(opsi: {
   // Load Data Utama
   // ---------------------------------------------------------------------------
   const loadData = async () => {
+    // Sapuan temuan 5: ketiga sumber dimuat ulang sesudah
+    // mutasi — daftar penyedia berhalaman dan ringkasan
+    // agregat wajib cancel+invalidate agar bacaan
+    // pra-mutasi yang terbang tidak dipakai ulang; daftar
+    // pool egress pola yang sama (bacaan pra-edit pool
+    // tidak boleh menetap sebagai definisi kini).
     await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ['providers'] }),
-      queryClient.invalidateQueries({ queryKey: ['providersPoolSummary'] }),
-      queryClient.invalidateQueries({ queryKey: ['egressPools'] }),
+      segarkanDaftarProvider(queryClient),
+      segarkanRingkasanPool(queryClient),
+      (async () => {
+        const saringan = { queryKey: ['egressPools'] };
+        await queryClient.cancelQueries(saringan);
+        await queryClient.invalidateQueries(saringan);
+      })(),
     ]);
   };
 
@@ -186,24 +220,34 @@ export function useDataProviders(opsi: {
   const invalidasiDanMuatUlang = async (
     queryKey: string[],
     providerId: string,
+    // Review ronde 2 temuan 4 (sapuan): penerima dicari
+    // dengan identitas sesi saat operasi DIMULAI, bukan
+    // sesi yang kebetulan aktif saat penyelesaian tiba —
+    // penyelesaian operasi sesi lama tidak boleh
+    // menyegarkan/menginvalidasi state sesi penerus lewat
+    // penerima barunya. Tanpa penerima sesi asal, fallback
+    // closure pemrakarsa + invalidasi query global di
+    // bawah tetap berjalan.
+    sesiAsal: string | null,
   ) => {
-    // Review Blacksmith PR h-black01#1 ronde 1 temuan 4:
-    // katalog kanonis berhalaman wajib dibatalkan dulu
-    // bacaan terbangnya sebelum invalidasi (lihat
-    // segarkanKatalogKanonis); query lain tetap invalidasi
-    // biasa. Temuan 2 (sapuan): rincian dimuat ulang lewat
-    // penerima aktif halaman yang kini tampil bila ada —
-    // penyelesaian hook instance lama sesudah remount tidak
-    // menyegarkan state rincian halaman baru lewat closure
-    // lamanya. Invalidasi query-nya sendiri global.
-    const penerima = penerimaRekonsiliasiAktif(
-      identitasSesiKini(),
-      providerId,
-    );
+    // Review Blacksmith PR h-black01#1 ronde 1 temuan 4 +
+    // ronde 2 temuan 3: mutasi pemetaan menyegarkan katalog
+    // kanonis DAN pemetaan penyedia ini (cancel+invalidate
+    // keduanya, lihat segarkanKatalogPemetaan); ringkasan
+    // pool agregat pola yang sama (temuan 5, lihat
+    // segarkanRingkasanPool). Temuan 2 (sapuan): rincian
+    // dimuat ulang lewat penerima aktif halaman yang kini
+    // tampil bila ada — penyelesaian hook instance lama
+    // sesudah remount tidak menyegarkan state rincian
+    // halaman baru lewat closure lamanya. Invalidasi
+    // query-nya sendiri global.
+    const penerima = penerimaRekonsiliasiAktif(sesiAsal, providerId);
     await Promise.all([
       queryKey[0] === 'katalogModel' && queryKey[1] === 'kanonik'
-        ? segarkanKatalogKanonis(queryClient)
-        : queryClient.invalidateQueries({ queryKey }),
+        ? segarkanKatalogPemetaan(queryClient, providerId)
+        : queryKey[0] === 'providersPoolSummary'
+          ? segarkanRingkasanPool(queryClient)
+          : queryClient.invalidateQueries({ queryKey }),
       penerima
         ? penerima.muatUlangRincian(providerId)
         : loadProviderDetails(providerId),
@@ -317,6 +361,7 @@ export function useDataProviders(opsi: {
     // yang nonaktif — tidak ada sinkronisasi kedua atas provider
     // yang sama selama sinkronisasi pertamanya berjalan.
     if (!syncing.mulai(prov.id)) return;
+    const sesiAsal = identitasSesiKini();
     try {
       const res = await api.providers.syncModels(prov.id);
       // Bahasa dibaca SESUDAH await: bahasa bisa diganti dari tab
@@ -329,7 +374,7 @@ export function useDataProviders(opsi: {
       // jadi cache itu wajib diinvalidasi, staleTime 0 saja tidak
       // memicu muat ulang sesudah mutasi. Review 6447791558:
       // invalidasi dimulai segera, reload rincian paralel.
-      await invalidasiDanMuatUlang(['katalogModel', 'kanonik'], prov.id);
+      await invalidasiDanMuatUlang(['katalogModel', 'kanonik'], prov.id, sesiAsal);
       // Catatan FE-22 (PR-F1, ronde 1 Neon): daftar model global TIDAK
       // lagi dikonsumsi lewat TanStack Query — halaman APIKeys lama
       // dilebur ke Client pada konsolidasi 6 Des 2026 dan seluruh
@@ -342,7 +387,7 @@ export function useDataProviders(opsi: {
       // Sapuan review 6447791558: sinkron gagal bisa terapan
       // sebagian di server — katalog + rincian dimuat ulang
       // membaca pemetaan sebenarnya.
-      await invalidasiDanMuatUlang(['katalogModel', 'kanonik'], prov.id);
+      await invalidasiDanMuatUlang(['katalogModel', 'kanonik'], prov.id, sesiAsal);
     } finally {
       syncing.selesai(prov.id);
     }
@@ -356,6 +401,7 @@ export function useDataProviders(opsi: {
     if (deletingProviderIdRef.current !== null) return;
     deletingProviderIdRef.current = prov.id;
     setDeletingProviderId(prov.id);
+    const sesiAsal = identitasSesiKini();
     try {
       const confirmed = await confirmModal({
         title: t('penyedia.hapusPenyediaJudul', { nama: prov.display_name || prov.name }),
@@ -390,7 +436,7 @@ export function useDataProviders(opsi: {
         loadData(),
         // Sapuan temuan 2: rincian halaman aktif hasil
         // remount yang disegarkan, bukan closure lama.
-        penerimaRekonsiliasiAktif(identitasSesiKini(), prov.id)
+        penerimaRekonsiliasiAktif(sesiAsal, prov.id)
           ?.muatUlangRincian(prov.id) ?? loadProviderDetails(prov.id),
       ]);
     } finally {
@@ -410,6 +456,7 @@ export function useDataProviders(opsi: {
     // sama selama PUT pertamanya berjalan.
     if (!togglingKey.mulai(cred.id)) return;
     const provId = selectedProvider.id;
+    const sesiAsal = identitasSesiKini();
     try {
       await api.credentials.toggle(provId, cred.id, !cred.enabled);
       opsi.onKonfigurasiProviderBerubah(provId);
@@ -418,14 +465,14 @@ export function useDataProviders(opsi: {
       // ringkasan pool — loadProviderDetails hanya menyegarkan state
       // lokal drawer, jadi ['providersPoolSummary'] wajib diinvalidasi
       // eksplisit agar kartu pool tidak basi sampai staleTime lewat.
-      await invalidasiDanMuatUlang(['providersPoolSummary'], provId);
+      await invalidasiDanMuatUlang(['providersPoolSummary'], provId, sesiAsal);
     } catch (err) {
       toast.error(t('penyedia.gagalUbahStatusKunci', { pesan: pesanGalatMentah(err) }));
       // Sapuan review 6447791558: toggle gagal bisa terapan di
       // server — generasi hasil uji + ringkasan + rincian
       // disegarkan membaca pool sebenarnya.
       opsi.onKonfigurasiProviderBerubah(provId);
-      await invalidasiDanMuatUlang(['providersPoolSummary'], provId);
+      await invalidasiDanMuatUlang(['providersPoolSummary'], provId, sesiAsal);
     } finally {
       togglingKey.selesai(cred.id);
     }
@@ -439,6 +486,7 @@ export function useDataProviders(opsi: {
     deletingCredentialIdRef.current = cred.id;
     setDeletingCredentialId(cred.id);
     const provId = selectedProvider.id;
+    const sesiAsal = identitasSesiKini();
     try {
       const confirmed = await confirmModal({
         title: t('penyedia.hapusKunciJudul', { label: cred.label }),
@@ -454,13 +502,13 @@ export function useDataProviders(opsi: {
       // FE-22 (issue #49): hapus kredensial mengubah hitungan
       // ringkasan pool — invalidasi ['providersPoolSummary'] eksplisit,
       // sama seperti toggle di atas.
-      await invalidasiDanMuatUlang(['providersPoolSummary'], provId);
+      await invalidasiDanMuatUlang(['providersPoolSummary'], provId, sesiAsal);
     } catch (err) {
       toast.error(t('penyedia.gagalHapusKunci', { pesan: pesanGalatMentah(err) }));
       // Sapuan review 6447791558: DELETE gagal bisa terapan di
       // server — invalidasi aman + reload pool sebenarnya.
       opsi.onKonfigurasiProviderBerubah(provId);
-      await invalidasiDanMuatUlang(['providersPoolSummary'], provId);
+      await invalidasiDanMuatUlang(['providersPoolSummary'], provId, sesiAsal);
     } finally {
       deletingCredentialIdRef.current = null;
       setDeletingCredentialId(null);
@@ -475,6 +523,7 @@ export function useDataProviders(opsi: {
     deletingModelIdRef.current = modelMapping.id;
     setDeletingModelId(modelMapping.id);
     const provId = selectedProvider.id;
+    const sesiAsal = identitasSesiKini();
     try {
       const confirmed = await confirmModal({
         title: t('penyedia.hapusModelJudul', { nama: modelMapping.upstream_model_name }),
@@ -490,14 +539,14 @@ export function useDataProviders(opsi: {
       // CodeRabbit PR #282: hapus pemetaan mengubah jumlah model
       // kartu — invalidasi query kanonis katalog seperti sinkron,
       // reload rincian paralel dengannya (review 6447791558).
-      await invalidasiDanMuatUlang(['katalogModel', 'kanonik'], provId);
+      await invalidasiDanMuatUlang(['katalogModel', 'kanonik'], provId, sesiAsal);
     } catch (err) {
       toast.error(t('penyedia.gagalHapusModel', { pesan: pesanGalatMentah(err) }));
       // Sapuan review 6447791558: DELETE gagal bisa terapan di
       // server — hasil uji model itu + katalog + rincian
       // disegarkan membaca pemetaan sebenarnya.
       opsi.onModelDihapus(provId, modelMapping.id);
-      await invalidasiDanMuatUlang(['katalogModel', 'kanonik'], provId);
+      await invalidasiDanMuatUlang(['katalogModel', 'kanonik'], provId, sesiAsal);
     } finally {
       deletingModelIdRef.current = null;
       setDeletingModelId(null);

@@ -10,7 +10,7 @@ import { useToast } from '../context/ToastContext';
 import { useBahasa } from './bahasa/BahasaProvider';
 import { bahasaAktif } from './bahasa/inti';
 import { pesanGalatMentah } from '../utils/error';
-import { segarkanKatalogKanonis } from '../components/models/useKatalogModel';
+import { segarkanKatalogPemetaan } from '../components/models/useKatalogModel';
 import type { FormProviderBaru } from '../components/providers/FieldRegistrasiProvider';
 
 // State formulir + handler submit provider baru (B-1904 R7
@@ -74,11 +74,14 @@ export function useSubmitProviderBaru({
   // sini; loadData tidak menginvalidasinya. Konteks opsional
   // (pola AddModelModal): modal bisa dirender di luar provider.
   const queryClient = useContext(QueryClientContext);
-  const invalidasiKatalogKanonis = async () => {
-    // Review Blacksmith PR h-black01#1 ronde 1 temuan 4:
-    // batalkan bacaan katalog terbang sebelum invalidasi —
-    // lihat segarkanKatalogKanonis.
-    if (queryClient) await segarkanKatalogKanonis(queryClient);
+  const invalidasiKatalogPemetaan = async (providerId: string) => {
+    // Review Blacksmith PR h-black01#1 ronde 1 temuan 4 +
+    // ronde 2 temuan 3: batalkan bacaan katalog kanonis +
+    // pemetaan penyedia ini yang terbang sebelum invalidasi
+    // — lihat segarkanKatalogPemetaan.
+    if (queryClient) {
+      await segarkanKatalogPemetaan(queryClient, providerId);
+    }
   };
   const [currentPreset, setCurrentPreset] = useState<KnownProviderPreset | null>(initialPreset);
   const [showPresetPicker, setShowPresetPicker] = useState<boolean>(false);
@@ -521,7 +524,7 @@ export function useSubmitProviderBaru({
             const syncRes = await api.providers.syncModels(targetExistingProvider.id);
             // Review 6447791558: invalidasi dimulai segera,
             // tidak menahan loadData sesudahnya.
-            void invalidasiKatalogKanonis();
+            void invalidasiKatalogPemetaan(targetExistingProvider.id);
             // Kegagalan parsial (HTTP 200, sebagian model gagal
             // disimpan / model basi) tidak boleh tenggelam di
             // notifikasi sukses akun (temuan Blacksmith ronde 2
@@ -539,7 +542,7 @@ export function useSubmitProviderBaru({
           } catch {
             // Sinkron gagal bisa terapan sebagian (sapuan review
             // 6447791558): katalog tetap diinvalidasi.
-            void invalidasiKatalogKanonis();
+            void invalidasiKatalogPemetaan(targetExistingProvider.id);
           }
         }
 
@@ -632,7 +635,7 @@ export function useSubmitProviderBaru({
           setSavingStep(t('penyedia.discoveryModel'));
           try {
             const syncRes = await api.providers.syncModels(created.id);
-            void invalidasiKatalogKanonis();
+            void invalidasiKatalogPemetaan(created.id);
             pulledCount = syncRes.count;
             // Sama seperti jalur pool: kegagalan parsial HTTP 200
             // wajib tampil sebagai peringatan, bukan sukses polos
@@ -650,7 +653,7 @@ export function useSubmitProviderBaru({
             syncWarning = () => t('penyedia.sinkronisasiModelGagal', { pesan: errMsg });
             // Sinkron gagal bisa terapan sebagian: katalog
             // tetap diinvalidasi (sapuan review 6447791558).
-            void invalidasiKatalogKanonis();
+            void invalidasiKatalogPemetaan(created.id);
           }
         }
 

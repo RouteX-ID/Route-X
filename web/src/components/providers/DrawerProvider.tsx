@@ -19,6 +19,7 @@ import type { FieldProviderTermutasi, KeadaanKuotaSesi, ModelTestResult, MuatKuo
 import type { KeadaanMuat } from '../../lib/keadaanMuat';
 import { labelKesehatan } from '../../lib/labelStatus';
 import { useBahasa } from '../../lib/bahasa/BahasaProvider';
+import { segarkanRingkasanPool } from '../../lib/useDataProviders';
 
 export interface DrawerProviderProps {
   isDrawerOpen: boolean;
@@ -101,6 +102,10 @@ export interface DrawerProviderProps {
     providerId: string,
     field: FieldProviderTermutasi,
   ) => void;
+  // Review Blacksmith ronde 2 temuan 1: segarkan daftar
+  // penyedia saja sesudah penolakan no_changes di
+  // SettingsTab (pola refetchProviders halaman).
+  refetchProviders: () => Promise<unknown>;
 }
 
 // B-1904 R7 Providers tahap 2: cangkang drawer konfigurasi + header +
@@ -164,6 +169,7 @@ export const DrawerProvider: React.FC<DrawerProviderProps> = ({
   setSettingsKotor,
   onKonfigurasiProviderBerubah,
   onSidikKonfigurasiBerubah,
+  refetchProviders,
 }) => {
   const { t } = useBahasa();
 
@@ -450,7 +456,9 @@ export const DrawerProvider: React.FC<DrawerProviderProps> = ({
                     // mutasi A sesudah B dibuka menginvalidasi
                     // hasil uji A, bukan B.
                     onKonfigurasiProviderBerubah(providerId);
-                    return queryClient.invalidateQueries({ queryKey: ['providersPoolSummary'] });
+                    // Ronde 2 temuan 5: ringkasan agregat
+                    // cancel+invalidate, bukan invalidasi biasa.
+                    return segarkanRingkasanPool(queryClient);
                   }}
                   onKotorChange={setKredensialKotor}
                   togglingKeyIds={togglingKeyIds}
@@ -499,6 +507,7 @@ export const DrawerProvider: React.FC<DrawerProviderProps> = ({
                   toast={toast}
                   api={api}
                   onKotorChange={setSettingsKotor}
+                  refetchProviders={refetchProviders}
                   onSidikKonfigurasiBerubah={onSidikKonfigurasiBerubah}
                   onGalatMutasiKonfigurasi={(providerId) => {
                     // Sapuan review 6447791558: simpan yang gagal

@@ -1,3 +1,4 @@
+import type { QueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
 import type { Provider } from '../types';
 
@@ -50,4 +51,22 @@ export async function muatDaftarProvider(): Promise<{
       !!(res as { terpotong?: boolean }).terpotong,
     versiPermintaan,
   };
+}
+
+// Sapuan review Blacksmith PR h-black01#1 ronde 2 temuan 5:
+// daftar penyedia dimuat berhalaman seperti katalog
+// kanonis — invalidasi biasa sesudah mutasi dapat memakai
+// ulang promise bacaan pra-mutasi yang masih terbang,
+// sehingga kartu/drawer menampilkan konfigurasi lama
+// sampai refetch berikutnya (overlay versi permintaan di
+// atas hanya menjaga field termutasi, bukan seluruh
+// daftar). Batalkan dulu bacaan terbang itu, baru
+// invalidasi memaksa bacaan pascamutasi berstempel versi
+// baru.
+export async function segarkanDaftarProvider(
+  client: QueryClient,
+): Promise<void> {
+  const saringan = { queryKey: ['providers'] };
+  await client.cancelQueries(saringan);
+  await client.invalidateQueries(saringan);
 }

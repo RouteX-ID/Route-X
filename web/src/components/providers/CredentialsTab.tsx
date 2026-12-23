@@ -27,11 +27,7 @@ import {
   identitasSesiKini,
   dengarkanPerubahanIdentitasSesi,
 } from '../../lib/identitasSesi';
-import {
-  daftarkanPenerimaRekonsiliasi,
-  penerimaRekonsiliasiAktif,
-  type PenerimaRekonsiliasiPenyedia,
-} from '../../lib/penerimaRekonsiliasiPenyedia';
+import { penerimaRekonsiliasiAktif } from '../../lib/penerimaRekonsiliasiPenyedia';
 import type { FieldProviderTermutasi, KeadaanKuotaSesi, MuatKuotaBerjalan } from './types';
 
 export interface CredentialsTabProps {
@@ -645,87 +641,45 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
       loadProviderDetails(provId),
     ]);
   };
-  // Review Blacksmith PR h-black01#1 ronde 1 temuan 2:
-  // instance tab ini mendaftarkan diri sebagai penerima
-  // rekonsiliasi aktif (sesi + penyedia) selama terpasang.
-  // Penyelesaian mutasi instance lama — rantai PUT egress
-  // registry modul yang bertahan lintas remount halaman,
-  // maupun mutasi tab lain yang tiba sesudah operator
-  // kembali dan membuka kredensial yang sama TANPA pilihan
-  // baru — menyegarkan halaman yang kini tampil lewat
-  // penerima ini, bukan closure halaman lama. Callback
-  // penerima membaca props terbaru lewat ref agar identitas
-  // penerima stabil per instance; registrasi mengikuti
-  // pergantian identitas sesi dan dilepas saat unmount.
-  const rekonsiliasiSendiriRef = useRef({
-    rekonsiliasi: invalidasiDanMuatUlangSendiri,
-    invalidasiKuota: invalidasiKuotaSesiSendiri,
-    muatUlangRincian: loadProviderDetails,
-  });
-  rekonsiliasiSendiriRef.current = {
-    rekonsiliasi: invalidasiDanMuatUlangSendiri,
-    invalidasiKuota: invalidasiKuotaSesiSendiri,
-    muatUlangRincian: loadProviderDetails,
-  };
-  const penerimaSayaRef =
-    useRef<PenerimaRekonsiliasiPenyedia | null>(null);
-  if (penerimaSayaRef.current === null) {
-    penerimaSayaRef.current = {
-      rekonsiliasi: (providerId) =>
-        rekonsiliasiSendiriRef.current.rekonsiliasi(providerId),
-      invalidasiKuota: (sessionId) =>
-        rekonsiliasiSendiriRef.current.invalidasiKuota(sessionId),
-      muatUlangRincian: (providerId) =>
-        rekonsiliasiSendiriRef.current.muatUlangRincian(providerId),
-    };
-  }
-  const providerPenerimaId = selectedProvider?.id;
-  useEffect(() => {
-    if (!providerPenerimaId) return;
-    const penerima = penerimaSayaRef.current;
-    if (!penerima) return;
-    let lepas = daftarkanPenerimaRekonsiliasi(
-      identitasSesiKini(),
-      providerPenerimaId,
-      penerima,
-    );
-    const lepasDengar = dengarkanPerubahanIdentitasSesi((baru) => {
-      lepas();
-      lepas = daftarkanPenerimaRekonsiliasi(
-        baru,
-        providerPenerimaId,
-        penerima,
-      );
-    });
-    return () => {
-      lepasDengar();
-      lepas();
-    };
-  }, [providerPenerimaId]);
-  // Pembungkus penyelesaian: penerima aktif instance LAIN
-  // (halaman hasil remount) yang disegarkan; tanpa penerima
-  // lain perilaku lama instance ini yang berjalan (termasuk
-  // pindah tab dalam halaman yang sama — rincian halaman
-  // itu tetap dimuat ulang closure ini).
-  const invalidasiKuotaSesi = (sessionId: string) => {
-    const penerima = selectedProvider
-      ? penerimaRekonsiliasiAktif(
-          identitasSesiKini(),
-          selectedProvider.id,
-        )
-      : null;
-    if (penerima && penerima !== penerimaSayaRef.current) {
+  // Review Blacksmith PR h-black01#1 ronde 2 temuan 2:
+  // registrasi penerima rekonsiliasi milik halaman
+  // Providers (pemilik state rincian + kuota), BUKAN tab
+  // ini — pindah tab Model/Pengaturan tidak lagi melepas
+  // penerima, dan halaman baru yang langsung membuka tab
+  // Model tetap menerima penyelesaian mutasi lama.
+  // Pembungkus penyelesaian di bawah mencari penerima
+  // halaman yang kini tampil; tanpa penerima (uji unit
+  // tab tanpa halaman, penyedia lain yang terpilih)
+  // perilaku instance ini yang berjalan.
+  //
+  // Review ronde 2 temuan 4: pencarian penerima + invalidasi
+  // kuota terikat identitas sesi saat operasi DIMULAI
+  // (sesiAsal), bukan sesi yang kebetulan aktif saat
+  // penyelesaian tiba. Penyelesaian operasi sesi lama
+  // sesudah operator keluar-masuk kembali tidak boleh
+  // menghapus snapshot/generasi kuota sesi penerus lewat
+  // penerima barunya; invalidasi PUT yang sudah dicoba
+  // tetapi pilihan lanjutannya batal DALAM sesi yang sama
+  // tetap berjalan (identitas kini == sesiAsal).
+  const invalidasiKuotaSesi = (
+    sessionId: string,
+    sesiAsal: string | null,
+    provId: string,
+  ) => {
+    if (identitasSesiKini() !== sesiAsal) return;
+    const penerima = penerimaRekonsiliasiAktif(sesiAsal, provId);
+    if (penerima) {
       penerima.invalidasiKuota(sessionId);
       return;
     }
     invalidasiKuotaSesiSendiri(sessionId);
   };
-  const invalidasiDanMuatUlang = async (provId: string) => {
-    const penerima = penerimaRekonsiliasiAktif(
-      identitasSesiKini(),
-      provId,
-    );
-    if (penerima && penerima !== penerimaSayaRef.current) {
+  const invalidasiDanMuatUlang = async (
+    provId: string,
+    sesiAsal: string | null,
+  ) => {
+    const penerima = penerimaRekonsiliasiAktif(sesiAsal, provId);
+    if (penerima) {
       await penerima.rekonsiliasi(provId);
       return;
     }
@@ -922,7 +876,13 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
       }
     };
     const sesiKini = identitasSesiKini();
-    const rekonsiliasiSaya = (id: string) => invalidasiDanMuatUlang(id);
+    // Ronde 2 temuan 4: callback rantai terikat sesi saat
+    // pilihan diterima (sesiKini), bukan sesi aktif saat
+    // rantai selesai.
+    const rekonsiliasiSaya = (id: string) =>
+      invalidasiDanMuatUlang(id, sesiKini);
+    const invalidasiKuotaSaya = (id: string) =>
+      invalidasiKuotaSesi(id, sesiKini, provId);
     const buatRantai = (
       rantaiSebelumnya: RantaiEgressKredensial | null,
     ): RantaiEgressKredensial => {
@@ -966,7 +926,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
           rantaiSebelumnya !== null &&
           (rantaiSebelumnya.putSedangTerbang ||
             rantaiSebelumnya.menungguHasilPendahuluTerbang),
-        invalidasiKuotaTerakhir: invalidasiKuotaSesi,
+        invalidasiKuotaTerakhir: invalidasiKuotaSaya,
         // Sapuan review 6464864035: identitas sesi pemilik
         // yang sudah diketahui rantai pendahulu tidak hilang
         // saat rantai penerus dibuat instance yang daftar
@@ -1049,7 +1009,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     // kuota instance penerima terbaru menggantikan closure
     // instance halaman lama pemilik rantai.
     rantai.rekonsiliasiTerakhir = rekonsiliasiSaya;
-    rantai.invalidasiKuotaTerakhir = invalidasiKuotaSesi;
+    rantai.invalidasiKuotaTerakhir = invalidasiKuotaSaya;
     if (sesiPemilikDariPemrakarsa) {
       rantai.sesiPemilikId = sesiPemilikDariPemrakarsa;
     } else if (sesiTerlihat) {
@@ -1924,12 +1884,13 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     // (pola B-1027, ref Set sinkron per ID).
     if (!refreshingOAuth.mulai(sessionId)) return;
     const provId = selectedProvider.id;
+    const sesiAsal = identitasSesiKini();
     try {
       await api.providers.refreshOAuth(provId, sessionId);
       // Token baru: hasil uji + panel kuota token lama basi.
-      invalidasiKuotaSesi(sessionId);
+      invalidasiKuotaSesi(sessionId, sesiAsal, provId);
       toast.success(t('penyedia.tokenDiperbaruiPesan'), t('penyedia.tokenDiperbarui'));
-      await invalidasiDanMuatUlang(provId);
+      await invalidasiDanMuatUlang(provId, sesiAsal);
     } catch (err: unknown) {
       const errMsg = pesanGalatMentah(err);
       toast.error(t('penyedia.gagalSegarkanToken', { pesan: errMsg }));
@@ -1939,8 +1900,8 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
       // tidak bisa dibedakan dari yang tidak mengubah apa pun,
       // jadi invalidasi aman + reload rincian membaca status
       // sesi sebenarnya.
-      invalidasiKuotaSesi(sessionId);
-      await invalidasiDanMuatUlang(provId);
+      invalidasiKuotaSesi(sessionId, sesiAsal, provId);
+      await invalidasiDanMuatUlang(provId, sesiAsal);
     } finally {
       refreshingOAuth.selesai(sessionId);
     }
@@ -2325,19 +2286,20 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     // selama PUT pertamanya berjalan.
     if (!togglingSession.mulai(session.id)) return;
     const provId = selectedProvider.id;
+    const sesiAsal = identitasSesiKini();
     try {
       await api.providers.toggleOAuthSession(provId, session.id, !session.enabled);
       toast.success(!session.enabled ? t('penyedia.akunDiaktifkan', { email: session.account_email }) : t('penyedia.akunDialihkanSiaga', { email: session.account_email }), t('penyedia.statusAkunDiubah'));
       // FE-22: hitungan akun aktif pada ringkasan pool berubah.
       // Review 6445528173: pool aktif berubah → hasil uji lama
       // provider ini diinvalidasi lewat callback yang sama.
-      await invalidasiDanMuatUlang(provId);
+      await invalidasiDanMuatUlang(provId, sesiAsal);
     } catch (err: unknown) {
       const errMsg = pesanGalatMentah(err);
       toast.error(t('penyedia.gagalUbahStatusAkun', { pesan: errMsg }));
       // Sapuan review 6447791558: toggle gagal bisa terapan di
       // server — invalidasi aman + reload status sebenarnya.
-      await invalidasiDanMuatUlang(provId);
+      await invalidasiDanMuatUlang(provId, sesiAsal);
     } finally {
       togglingSession.selesai(session.id);
     }
@@ -2353,6 +2315,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
     deletingSessionIdRef.current = session.id;
     setDeletingSessionId(session.id);
     const provId = selectedProvider.id;
+    let sesiAsal = identitasSesiKini();
     try {
       const confirmed = await confirmModal({
         title: t('penyedia.hapusAkunJudul', { email: session.account_email }),
@@ -2361,18 +2324,21 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
         danger: true,
       });
       if (!confirmed) return;
+      // Operasi mutasi dimulai sesudah konfirmasi: ikat
+      // sesi yang menerbitkan DELETE ini.
+      sesiAsal = identitasSesiKini();
       await api.providers.deleteOAuthSession(provId, session.id);
-      invalidasiKuotaSesi(session.id);
+      invalidasiKuotaSesi(session.id, sesiAsal, provId);
       toast.success(t('penyedia.akunDihapusPesan', { email: session.account_email }), t('penyedia.akunDihapus'));
       // FE-22: hitungan akun pada ringkasan pool berubah.
-      await invalidasiDanMuatUlang(provId);
+      await invalidasiDanMuatUlang(provId, sesiAsal);
     } catch (err: unknown) {
       const errMsg = pesanGalatMentah(err);
       toast.error(t('penyedia.gagalHapusAkun', { pesan: errMsg }));
       // Sapuan review 6447791558: DELETE gagal bisa terapan di
       // server — panel kuota + hasil uji sesi itu basi.
-      invalidasiKuotaSesi(session.id);
-      await invalidasiDanMuatUlang(provId);
+      invalidasiKuotaSesi(session.id, sesiAsal, provId);
+      await invalidasiDanMuatUlang(provId, sesiAsal);
     } finally {
       deletingSessionIdRef.current = null;
       setDeletingSessionId(null);
@@ -2408,6 +2374,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
 
     setIsSavingKey(true);
     const provId = selectedProvider.id;
+    const sesiAsal = identitasSesiKini();
     try {
       if (isAntigravity) {
         const oauthRes = await api.providers.oauthExchange(provId, {
@@ -2425,7 +2392,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
       }
       resetInlineForm();
       // FE-22: kredensial/sesi baru mengubah hitungan ringkasan pool.
-      await invalidasiDanMuatUlang(provId);
+      await invalidasiDanMuatUlang(provId, sesiAsal);
     } catch (err: unknown) {
       const errMsg = pesanGalatMentah(err);
       toast.error(t('penyedia.gagalTambahKredensial', { pesan: errMsg }));
@@ -2433,7 +2400,7 @@ export const CredentialsTab: React.FC<CredentialsTabProps> = ({
       // gagal bisa terapan di server — pool mungkin berubah,
       // jadi hasil uji lama diinvalidasi + rincian dimuat ulang
       // (form tetap terbuka untuk percobaan operator).
-      await invalidasiDanMuatUlang(provId);
+      await invalidasiDanMuatUlang(provId, sesiAsal);
     } finally {
       setIsSavingKey(false);
     }

@@ -185,4 +185,65 @@ describe('Providers — invalidasi cache pasca mutasi (FE-22, PR-F1)', () => {
       expect(dipanggilDenganKunci(mataInvalidasi, 'providersPoolSummary')).toBe(true),
     );
   });
+
+  // Review Blacksmith PR h-black01#1 ronde 2 temuan 5:
+  // ringkasan pool agregat Promise.all — respons penyedia B
+  // tertunda selagi operator menonaktifkan kredensial A.
+  // Invalidasi biasa memakai ulang promise agregat lama
+  // sehingga kartu A tetap "1 Kredensial Aktif"; helper
+  // cancel+invalidate memaksa bacaan pascamutasi.
+  it('ringkasan B tertunda + toggle kredensial A: kartu A menampilkan 0 kredensial aktif sesudah mutasi', async () => {
+    const PROVIDER_B = {
+      ...PROVIDER,
+      id: 'prov-f1-b',
+      name: 'penyedia-f1-b',
+      display_name: 'Penyedia F1 B',
+    } as Provider;
+    let kredensialAktif = true;
+    let selesaikanB!: (v: { items: Credential[] }) => void;
+    let jumlahPanggilanB = 0;
+    mockListAll.mockResolvedValue({ items: [PROVIDER, PROVIDER_B] });
+    mockOAuthList.mockResolvedValue({ items: [] });
+    mockCredentialsList.mockImplementation(async (id: string) => {
+      if (id === PROVIDER_B.id) {
+        jumlahPanggilanB += 1;
+        if (jumlahPanggilanB === 1) {
+          return new Promise<{ items: Credential[] }>((res) => {
+            selesaikanB = res;
+          });
+        }
+        return { items: [] };
+      }
+      return { items: [{ ...KREDENSIAL, enabled: kredensialAktif }] };
+    });
+    mockToggle.mockImplementation(async () => {
+      kredensialAktif = false;
+      return {};
+    });
+
+    renderHalaman();
+    await bukaDrawer();
+    fireEvent.click(await screen.findByRole('tab', { name: /Kunci API/ }));
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Nonaktifkan kunci API ke mode siaga',
+      }),
+    );
+    await waitFor(() => expect(mockToggle).toHaveBeenCalledTimes(1));
+
+    // Angka kartu A benar sesudah mutasi, bukan hanya
+    // invalidateQueries terpanggil.
+    expect(
+      await screen.findByText(/0 Kredensial Aktif/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/1 Kredensial Aktif/)).toBeNull();
+
+    // Respons agregat lama yang tiba belakangan tidak
+    // menghidupkan angka lama.
+    selesaikanB({ items: [] });
+    await waitFor(() =>
+      expect(screen.getByText(/0 Kredensial Aktif/)).toBeInTheDocument(),
+    );
+    expect(screen.queryByText(/1 Kredensial Aktif/)).toBeNull();
+  });
 });

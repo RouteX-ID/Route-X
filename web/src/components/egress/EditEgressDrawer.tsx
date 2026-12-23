@@ -95,6 +95,14 @@ export const EditEgressDrawer: React.FC<EditEgressDrawerProps> = ({
       return;
     }
     setGalatNama(false);
+    // Review Blacksmith ronde 2 temuan 1: kekotoran form
+    // ditangkap saat submit dimulai — pembeda submit tanpa
+    // suntingan (no_changes membuktikan konfigurasi kini
+    // sama, bukti probe tetap sah) dari submit nilai baru
+    // yang ditolak no_changes (konsol lain sudah menerapkan
+    // nilai itu, bukti konfigurasi lama tidak sah lagi).
+    const formKotorSaatSubmit =
+      JSON.stringify(editForm) !== JSON.stringify(potretAwal);
 
     setIsSubmitting(true);
     try {
@@ -122,11 +130,19 @@ export const EditEgressDrawer: React.FC<EditEgressDrawerProps> = ({
       // daftar membaca konfigurasi sebenarnya, agar panel
       // konfigurasi lama tidak pulih sebagai bukti kini.
       // Bukan klaim sukses: toast galat tetap, drawer terbuka.
-      // Review Blacksmith PR h-black01#1 ronde 1 temuan 3:
-      // 400 no_changes terbukti tidak menerapkan apa pun —
-      // bukti probe konfigurasi kini tetap sah, callback
-      // invalidasi tidak dipanggil untuk penolakan itu.
-      if (!galatTanpaPerubahan(err)) onSuccess();
+      // Review Blacksmith PR h-black01#1 ronde 1 temuan 3 +
+      // ronde 2 temuan 1: 400 no_changes membuktikan
+      // permintaan ini tidak menerapkan apa pun, bukan
+      // snapshot lokal sama dengan server. Submit tanpa
+      // suntingan: konfigurasi kini memang sama, bukti
+      // probe tetap sah. Submit nilai baru yang ditolak
+      // no_changes: konsol lain sudah menerapkan nilai itu
+      // — callback invalidasi + penyegaran daftar tetap
+      // berjalan agar bukti lama tidak diklaim bukti
+      // konfigurasi baru.
+      if (!galatTanpaPerubahan(err) || formKotorSaatSubmit) {
+        onSuccess();
+      }
     } finally {
       setIsSubmitting(false);
     }
