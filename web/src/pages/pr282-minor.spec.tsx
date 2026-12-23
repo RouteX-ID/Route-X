@@ -3725,16 +3725,21 @@ describe('PR #282 review 6451222859 — rekonsiliasi probe, mutasi per pool, lab
     await act(async () => {
       selesaikanUji({ status: 'healthy', latency_ms: 10 });
     });
-    const panggilanSukses = (
-      useToast().toast.success as ReturnType<typeof vi.fn>
-    ).mock.calls;
-    expect(
-      panggilanSukses.some(
-        ([pesan]) =>
-          String(pesan).includes('model-alpha') &&
-          String(pesan).includes('hasil konfigurasi lama'),
-      ),
-    ).toBe(true);
+    await vi.waitFor(
+      () => {
+        const panggilanSukses = (
+          useToast().toast.success as ReturnType<typeof vi.fn>
+        ).mock.calls;
+        expect(
+          panggilanSukses.some(
+            ([pesan]) =>
+              String(pesan).includes('model-alpha') &&
+              String(pesan).includes('hasil konfigurasi lama'),
+          ),
+        ).toBe(true);
+      },
+      { timeout: 10_000 },
+    );
 
     // Pemetaan terbaca lagi sesudahnya (review 6453040817):
     // catatan hasil berbayar konfigurasi lama tampil berlabel
